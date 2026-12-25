@@ -16,9 +16,9 @@ import (
 func TestNewAuthorizationPort_RoleLimitsForUser(t *testing.T) {
 	repo := testutil.NewMockEntityRepository()
 	repo.Seed("UserRole",
-		map[string]any{"id": "ur-sup", "auth_user_id": "sup-1", "tenant_id": "t1", "company_id": "c1", "role_type": "supervisor", "status": "active", "is_active": true},
-		map[string]any{"id": "ur-mgr", "auth_user_id": "mgr-1", "tenant_id": "t1", "company_id": "c1", "role_type": "manager", "status": "active", "is_active": true},
-		map[string]any{"id": "ur-cash", "auth_user_id": "cash-1", "tenant_id": "t1", "company_id": "c1", "role_type": "cashier", "status": "active", "is_active": true},
+		map[string]any{"id": "ur-sup", "member_id": "sup-1", "tenant_id": "t1", "company_id": "c1", "role_type": "supervisor", "status": "active", "is_active": true},
+		map[string]any{"id": "ur-mgr", "member_id": "mgr-1", "tenant_id": "t1", "company_id": "c1", "role_type": "manager", "status": "active", "is_active": true},
+		map[string]any{"id": "ur-cash", "member_id": "cash-1", "tenant_id": "t1", "company_id": "c1", "role_type": "cashier", "status": "active", "is_active": true},
 	)
 	port := NewAuthorizationPort(crud.NewCRUDPort(repo), NewAuthcorePermissionEngine())
 	ctx := tenant.WithScope(context.Background(), tenant.Scope{TenantID: "t1", CompanyID: "c1", UserID: "admin-1", Role: "tenant_admin"})

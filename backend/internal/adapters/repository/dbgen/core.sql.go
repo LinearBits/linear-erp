@@ -12,7 +12,7 @@ import (
 )
 
 const getTenantByID = `-- name: GetTenantByID :one
-SELECT id, name, created_at, updated_at, deleted_at, created_by_id, created_by, is_sample, settings, code, is_active, logo_url, subscription_status, industry, subscription_plan, tags, version, archived, is_system, host, mfa_enforcement, oidc_enabled, oidc_provider_label, oidc_issuer, oidc_client_id, oidc_client_secret_enc, oidc_domain_allowlist, archived_at, oidc_trust_provider_email, tenant_type, owner_profile_id
+SELECT id, name, created_at, updated_at, deleted_at, created_by_id, created_by, is_sample, settings, code, is_active, logo_url, subscription_status, industry, subscription_plan, tags, version, archived, is_system, host, mfa_enforcement, oidc_enabled, oidc_provider_label, oidc_issuer, oidc_client_id, oidc_domain_allowlist, archived_at, oidc_trust_provider_email, tenant_type, owner_profile_id, audit_retention_days
 FROM tenants
 WHERE id = $1 AND deleted_at IS NULL
 `
@@ -46,18 +46,18 @@ func (q *Queries) GetTenantByID(ctx context.Context, id pgtype.UUID) (Tenant, er
 		&i.OidcProviderLabel,
 		&i.OidcIssuer,
 		&i.OidcClientID,
-		&i.OidcClientSecretEnc,
 		&i.OidcDomainAllowlist,
 		&i.ArchivedAt,
 		&i.OidcTrustProviderEmail,
 		&i.TenantType,
 		&i.OwnerProfileID,
+		&i.AuditRetentionDays,
 	)
 	return i, err
 }
 
 const listTenants = `-- name: ListTenants :many
-SELECT id, name, created_at, updated_at, deleted_at, created_by_id, created_by, is_sample, settings, code, is_active, logo_url, subscription_status, industry, subscription_plan, tags, version, archived, is_system, host, mfa_enforcement, oidc_enabled, oidc_provider_label, oidc_issuer, oidc_client_id, oidc_client_secret_enc, oidc_domain_allowlist, archived_at, oidc_trust_provider_email, tenant_type, owner_profile_id
+SELECT id, name, created_at, updated_at, deleted_at, created_by_id, created_by, is_sample, settings, code, is_active, logo_url, subscription_status, industry, subscription_plan, tags, version, archived, is_system, host, mfa_enforcement, oidc_enabled, oidc_provider_label, oidc_issuer, oidc_client_id, oidc_domain_allowlist, archived_at, oidc_trust_provider_email, tenant_type, owner_profile_id, audit_retention_days
 FROM tenants
 WHERE deleted_at IS NULL
 ORDER BY created_at
@@ -99,12 +99,12 @@ func (q *Queries) ListTenants(ctx context.Context) ([]Tenant, error) {
 			&i.OidcProviderLabel,
 			&i.OidcIssuer,
 			&i.OidcClientID,
-			&i.OidcClientSecretEnc,
 			&i.OidcDomainAllowlist,
 			&i.ArchivedAt,
 			&i.OidcTrustProviderEmail,
 			&i.TenantType,
 			&i.OwnerProfileID,
+			&i.AuditRetentionDays,
 		); err != nil {
 			return nil, err
 		}

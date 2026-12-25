@@ -36,7 +36,7 @@ var authManifest = pluginkit.New("auth").
 	PermSet("accesscontrol", "view", "manage").
 	Perm("employee", "view").
 	Perm("pos", "view").
-	EntityWithRestrictedFieldsAndListPolicy("user", "users", pluginkit.FlagTenantScoped|pluginkit.FlagGlobal|pluginkit.FlagDefaultActive, []string{
+	EntityWithRestrictedFieldsAndListPolicy("user", "workspace_members", pluginkit.FlagTenantScoped|pluginkit.FlagGlobal|pluginkit.FlagDefaultActive, []string{
 		"status", "employee_id", "must_change_password", "password", "password_hash", "password_reset_token", "invitation_token",
 	}, []string{"email"}, []string{"full_name"}).
 	WithEntityLifecycle(nil, "active", []string{"email"}).
@@ -50,7 +50,7 @@ var authManifest = pluginkit.New("auth").
 	// A generic save may still set the name.
 	// A custom-role picker lists is_system_role=false only.
 	EntityWithRestrictedFieldsAndListPolicy("role", "roles", pluginkit.FlagTenantScoped|pluginkit.FlagCompanyScoped|pluginkit.FlagGlobal|pluginkit.FlagArchivable|pluginkit.FlagDefaultActive, []string{
-		"is_active", "base_role_type", "auth_user_id", "user_id",
+		"is_active", "base_role_type", "member_id", "user_id",
 		"permissions", "is_system_role", "is_system", "page_access", "module_access", "restrictions",
 		"data_scope", "field_permissions",
 	}, []string{"is_system_role"}, nil).
@@ -59,12 +59,11 @@ var authManifest = pluginkit.New("auth").
 	// company_id; a grant is read within its own tenant only.
 	EntityWithPolicy("rolepermission", "role_permissions", pluginkit.FlagTenantScoped).
 	WithEntityReadOnly().
-	// user_roles has no user_id column: a user_id filter matched every
-	// assignment in the tenant, so the holder is filtered by auth_user_id only.
+	// user_roles links each workspace member via member_id and optional identity via user_id.
 	EntityWithRestrictedFieldsAndListPolicy("userrole", "user_roles", pluginkit.FlagTenantScoped|pluginkit.FlagGlobal, []string{
-		"is_active", "role_type", "auth_user_id", "user_id",
+		"is_active", "role_type", "member_id", "user_id",
 	}, []string{
-		"auth_user_id", "is_active", "role_id", "role_type", "role_name", "base_role_type",
+		"member_id", "is_active", "role_id", "role_type", "role_name", "base_role_type",
 	}, nil).
 	WithEntityReadOnly().
 	// Seed owns role templates. A generic write cannot plant permissions

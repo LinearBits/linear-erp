@@ -80,6 +80,10 @@ func (r *PostgresRepository) JoinCards(ctx context.Context, keep, joined string)
 	}
 	sets := make([]string, 0, len(TakenOver))
 	for _, column := range TakenOver {
+		if column == "user_id" {
+			sets = append(sets, "user_id = COALESCE(k.user_id, j.user_id)")
+			continue
+		}
 		sets = append(sets, fmt.Sprintf("%[1]s = COALESCE(NULLIF(k.%[1]s, ''), j.%[1]s)", column))
 	}
 	// The other card is read as it was, before it lets go of the telephone

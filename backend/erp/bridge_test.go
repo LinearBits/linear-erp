@@ -81,7 +81,7 @@ func TestLearnLinkedProfileIDsQuery_UsesUnionAndKeysetLimit(t *testing.T) {
 	if strings.Contains(trainingservice.LearnLinkedProfileIDsQuery, "u.employee_id = emp.id OR emp.user_id = u.id") {
 		t.Fatal("LearnLinkedProfileIDs must not use index-defeating OR join")
 	}
-	for _, want := range []string{"UNION", "u.employee_id = emp.id", "u.id = emp.user_id", "u.pad_profile_id::text > $2::text", "LIMIT $3"} {
+	for _, want := range []string{"UNION", "u.employee_id = emp.id", "u.id = emp.user_id", "u.user_id::text > $2::text", "LIMIT $3"} {
 		if !strings.Contains(trainingservice.LearnLinkedProfileIDsQuery, want) {
 			t.Fatalf("LearnLinkedProfileIDsQuery missing %q", want)
 		}

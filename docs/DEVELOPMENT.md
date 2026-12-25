@@ -172,7 +172,7 @@ Before you start:
 - The database name must contain the word `test` or `integration`, such as `erp_integration_test`. Names that also contain `dev`, `staging` or `production` are refused.
 - Configure the host's [local backend](https://github.com/LinearBits/linear-bits/blob/main/docs/TESTING.md).
 
-Test both table layouts, each on its own empty database: once with `ERP_SUITE_SCHEMAS` empty, then again with `ERP_SUITE_SCHEMAS=none`. Use the same value for the migration and the tests.
+All ERP tables live inside the unified `erp` business schema configured by the host's modular migrations (`erp/001_erp_schema.sql`).
 
 Create two disposable databases, then run from the repository root:
 
@@ -194,7 +194,7 @@ node scripts/integration-tests.mjs ./internal/modules/finance/...
 node scripts/integration-tests.mjs --shard=1/3
 ```
 
-A test that skips because it found no database fails the run. CI runs both layouts on every pull request, in three shards each. When a change needs a new migration, push the linear-bits branch under the same name as the linear-erp branch: the `check-database` job migrates with that branch when it exists, and with `main` otherwise.
+A test that skips because it found no database fails the run. For a change that needs a new migration or host contract, push the linear-bits branch under the same name as the linear-erp branch. CI resolves that branch once per pull request, falling back to `main`. The Go checks, three database shards and three web shards use the same host commit.
 
 ### Other test databases
 

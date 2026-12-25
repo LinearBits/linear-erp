@@ -363,6 +363,10 @@ func buildWhereParts(entity string, filters map[string]any, baseIdx int) ([]stri
 				parts = append(parts, columnExpr+" IS NULL")
 				continue
 			}
+			if s, ok := v.(string); ok && s == noOwnerColumnID {
+				parts = append(parts, "FALSE")
+				continue
+			}
 			parts = append(parts, fmt.Sprintf("%s = $%d", columnExpr, baseIdx+len(args)))
 			args = append(args, v)
 		}

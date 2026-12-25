@@ -19,7 +19,6 @@ import (
 	"github.com/LinearBits/linear-erp/internal/pkg/pgerr"
 	"github.com/LinearBits/linear-erp/internal/platform/pluginkit"
 	"github.com/LinearBits/linear-erp/internal/platform/suiteownership"
-	"github.com/LinearBits/linear-erp/internal/platform/suiteschema"
 	"github.com/LinearBits/linear-erp/internal/suites"
 	"github.com/LinearBits/linear-erp/internal/testutil"
 )
@@ -72,8 +71,6 @@ func newFilledDatabase(t *testing.T, ctx context.Context) *filledDatabase {
 	})
 	db := &filledDatabase{Pool: open(name), columns: map[string][]filledColumn{}}
 	require.NoError(t, testutil.MigrateDatabase(t, ctx, db.Pool))
-	_, err = suiteschema.Apply(ctx, db.Pool, pluginkit.All(), nil)
-	require.NoError(t, err)
 	db.readTables(t, ctx)
 	// The rows are made up from the column types. Which values a column allows is
 	// not what these tests are about; which row points at which is.
@@ -90,7 +87,8 @@ func newFilledDatabase(t *testing.T, ctx context.Context) *filledDatabase {
 func (db *filledDatabase) readTables(t *testing.T, ctx context.Context) {
 	t.Helper()
 	rows, err := db.Query(ctx, `
-		SELECT c.relname, a.attname, format_type(a.atttypid, NULL), a.attgenerated = '' AND a.attidentity = '',
+		SELECT CASE WHEN n.nspname = 'erp' AND c.relname LIKE 'ml\_%' ESCAPE '\' THEN n.nspname || '.' || c.relname ELSE c.relname END,
+		       a.attname, format_type(a.atttypid, NULL), a.attgenerated = '' AND a.attidentity = '',
 		       COALESCE(rc.relname, ''), COALESCE(ra.attname, ''), n.nspname = ANY ($1)
 		  FROM pg_class c
 		  JOIN pg_namespace n ON n.oid = c.relnamespace AND n.nspname = ANY ($1 || ARRAY['public'])
@@ -115,7 +113,7 @@ func (db *filledDatabase) readTables(t *testing.T, ctx context.Context) {
 		inSuite[table] = suite
 	}
 	require.NoError(t, rows.Err())
-	// With ERP_SUITE_SCHEMAS=none a suite's tables are in public, next to the host's.
+	// Identify ERP-owned tenant tables in the unified `erp` schema via suite ownership.
 	owners, err := suiteownership.Build(pluginkit.All())
 	require.NoError(t, err)
 	owned := map[string]bool{"tenants": true}
@@ -220,6 +218,10 @@ func (db *filledDatabase) row(tenantID, table string, k int) map[string]any {
 	return out
 }
 
+func sanitizeTable(name string) string {
+	return pgx.Identifier(strings.Split(name, ".")).Sanitize()
+}
+
 func (db *filledDatabase) fill(t *testing.T, ctx context.Context, tenantID string, tables []string) {
 	t.Helper()
 	conn, err := db.Acquire(ctx)
@@ -239,11 +241,9 @@ func (db *filledDatabase) fill(t *testing.T, ctx context.Context, tenantID strin
 			raw, err := json.Marshal(record)
 			require.NoError(t, err)
 			list := strings.Join(columns, ", ")
-			_, err = conn.Exec(ctx, fmt.Sprintf(`INSERT INTO %[1]s (%[2]s) SELECT %[2]s FROM jsonb_populate_record(NULL::%[1]s, $1::jsonb)`, pgx.Identifier{table}.Sanitize(), list), string(raw))
-			// Some tables hold one row for the whole workspace, and one of the
-			// platform's holds one for the whole server.
-			single := k > 0 || table == "admin_feedback_digest_settings"
-			if err != nil && !(single && pgerr.IsUniqueViolation(err)) {
+			_, err = conn.Exec(ctx, fmt.Sprintf(`INSERT INTO %[1]s (%[2]s) SELECT %[2]s FROM jsonb_populate_record(NULL::%[1]s, $1::jsonb)`, pgx.Identifier(strings.Split(table, ".")).Sanitize(), list), string(raw))
+			// Some tables hold one row for the whole workspace.
+			if err != nil && (k == 0 || !pgerr.IsUniqueViolation(err)) {
 				t.Errorf("fill %s: %v", table, err)
 			}
 		}
@@ -265,12 +265,12 @@ func (db *filledDatabase) addWorkspace(t *testing.T, ctx context.Context, name s
 // hostFingerprints says what the host's own tables hold, for every workspace.
 func (db *filledDatabase) hostFingerprints(t *testing.T, ctx context.Context) map[string]string {
 	t.Helper()
-	require.Contains(t, db.shared, "profiles")
+	require.Contains(t, db.shared, "modules")
 	out := map[string]string{}
 	for _, table := range db.shared {
 		var print string
 		require.NoError(t, db.QueryRow(ctx, fmt.Sprintf(`SELECT count(*) || ':' || md5(COALESCE(string_agg(md5(x::text), '' ORDER BY md5(x::text)), '')) FROM %s x`,
-			pgx.Identifier{table}.Sanitize())).Scan(&print), table)
+			pgx.Identifier(strings.Split(table, ".")).Sanitize())).Scan(&print), table)
 		out[table] = print
 	}
 	return out
@@ -288,7 +288,7 @@ func (db *filledDatabase) fingerprints(t *testing.T, ctx context.Context, tenant
 		var print string
 		require.NoError(t, db.QueryRow(ctx, fmt.Sprintf(
 			`SELECT count(*) || ':' || md5(COALESCE(string_agg(md5(x::text), '' ORDER BY md5(x::text)), '')) FROM %s x WHERE %s = $1`,
-			pgx.Identifier{table}.Sanitize(), scope), tenantID).Scan(&print), table)
+			pgx.Identifier(strings.Split(table, ".")).Sanitize(), scope), tenantID).Scan(&print), table)
 		out[table] = print
 	}
 	return out

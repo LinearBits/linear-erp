@@ -223,7 +223,7 @@ func (s *Service) Save(ctx context.Context, companyName string, c Change) (*Acco
 	}
 	scope := tenant.FromContext(ctx)
 	var to string
-	if err := db.Querier(ctx, s.pool).QueryRow(ctx, `SELECT email FROM users WHERE tenant_id = $1 AND id = $2`, scope.TenantID, scope.UserID).Scan(&to); err != nil && !errors.Is(err, pgx.ErrNoRows) {
+	if err := db.Querier(ctx, s.pool).QueryRow(ctx, `SELECT email FROM workspace_members WHERE tenant_id = $1 AND id = $2`, scope.TenantID, scope.UserID).Scan(&to); err != nil && !errors.Is(err, pgx.ErrNoRows) {
 		return nil, fmt.Errorf("companymail: read the user: %w", err)
 	}
 	if to == "" {

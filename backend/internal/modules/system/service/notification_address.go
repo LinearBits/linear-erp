@@ -37,8 +37,8 @@ func addressNotification(ctx context.Context, deps pluginkit.ServiceDeps, data m
 		return
 	}
 	var profileID string
-	err := deps.DB.QueryRow(ctx, `SELECT pad_profile_id::text FROM users
-		WHERE id::text = $1 AND deleted_at IS NULL AND pad_profile_id IS NOT NULL`, userID).Scan(&profileID)
+	err := deps.DB.QueryRow(ctx, `SELECT user_id::text FROM workspace_members
+		WHERE id::text = $1 AND deleted_at IS NULL AND user_id IS NOT NULL`, userID).Scan(&profileID)
 	switch {
 	case err == nil:
 		data["profile_id"] = profileID

@@ -130,7 +130,7 @@ func checkPartyRef(ctx context.Context, port partyReader, ref PartyRef, id strin
 			return refused
 		}
 	case PartyUser:
-		rows, _, err := port.List(ctx, "UserRole", map[string]any{"auth_user_id": id}, 1, 0)
+		rows, _, err := port.List(ctx, "UserRole", map[string]any{"member_id": id}, 1, 0)
 		if err != nil {
 			if apperr.IsBadRequest(err) {
 				return refused

@@ -64,7 +64,7 @@ func (s *rolesShop) person(name string) (email, id string) {
 	s.t.Helper()
 	email, id = uniqueEmail(name), uuid.NewString()
 	_, err := s.pool.Exec(s.ctx, `
-		INSERT INTO users (id, tenant_id, email, password_hash, full_name, status, linearbits_member, default_tenant_id, default_company_id, created_at, updated_at)
+		INSERT INTO workspace_members (id, tenant_id, email, password_hash, full_name, status, linearbits_member, default_tenant_id, default_company_id, created_at, updated_at)
 		VALUES ($1, $2, $3, 'x', $4, 'active', true, $2, $5, now(), now())`, id, s.tenantID, email, name, s.companyID)
 	require.NoError(s.t, err)
 	return email, id
@@ -161,7 +161,7 @@ func deepString(v any, key string) string {
 func (s *rolesShop) activeRoles(userID, companyID string) []string {
 	s.t.Helper()
 	rows, err := s.pool.Query(s.ctx, `SELECT role_type FROM user_roles
-		WHERE auth_user_id = $1 AND tenant_id = $2 AND company_id = $3 AND is_active AND deleted_at IS NULL ORDER BY role_type`, userID, s.tenantID, companyID)
+		WHERE member_id = $1 AND tenant_id = $2 AND company_id = $3 AND is_active AND deleted_at IS NULL ORDER BY role_type`, userID, s.tenantID, companyID)
 	require.NoError(s.t, err)
 	defer rows.Close()
 	out := []string{}
@@ -276,11 +276,11 @@ func TestSeveralRolesStayInTheirCompanyAndWorkspace(t *testing.T) {
 
 	t.Run("a role of another workspace gives nothing here", func(t *testing.T) {
 		away := openRolesShop(ctx, t, rt, pool, "Far Away")
-		_, err := pool.Exec(ctx, `INSERT INTO users (id, tenant_id, email, password_hash, full_name, status, linearbits_member, created_at, updated_at)
+		_, err := pool.Exec(ctx, `INSERT INTO workspace_members (id, tenant_id, email, password_hash, full_name, status, linearbits_member, created_at, updated_at)
 			VALUES ($1, $2, $3, 'x', 'Omar', 'active', true, now(), now())`, uuid.NewString(), away.tenantID, email)
 		require.NoError(t, err)
 		var awayID string
-		require.NoError(t, pool.QueryRow(ctx, `SELECT id FROM users WHERE tenant_id = $1 AND email = $2`, away.tenantID, email).Scan(&awayID))
+		require.NoError(t, pool.QueryRow(ctx, `SELECT id FROM workspace_members WHERE tenant_id = $1 AND email = $2`, away.tenantID, email).Scan(&awayID))
 		away.give(awayID, "company_admin")
 		require.Contains(t, away.may(away.companyID, email, "JournalEntry"), "JournalEntry")
 		require.Equal(t, []string{"Sale"}, shop.may(shop.companyID, email, "Sale", "JournalEntry"))
@@ -361,7 +361,7 @@ func TestASecondRoleDoesNotRaiseWhatACallerMayGive(t *testing.T) {
 	t.Run("the generic record routes are no way round", func(t *testing.T) {
 		for _, caller := range []string{till, boss} {
 			code, _ := shop.callIn(shop.companyID, caller, http.MethodPost, "/api/v1/entities/UserRole", map[string]any{
-				"auth_user_id": target, "role_type": "company_admin", "company_id": shop.companyID, "is_active": true,
+				"member_id": target, "role_type": "company_admin", "company_id": shop.companyID, "is_active": true,
 			})
 			require.GreaterOrEqual(t, code, http.StatusBadRequest)
 			require.Less(t, code, http.StatusInternalServerError)
@@ -536,7 +536,7 @@ func TestPeopleJoinWithSeveralRoles(t *testing.T) {
 		})
 	}
 	accounts := func(email string) (n int) {
-		require.NoError(t, pool.QueryRow(ctx, `SELECT count(*) FROM users WHERE tenant_id = $1 AND email = $2`, shop.tenantID, email).Scan(&n))
+		require.NoError(t, pool.QueryRow(ctx, `SELECT count(*) FROM workspace_members WHERE tenant_id = $1 AND email = $2`, shop.tenantID, email).Scan(&n))
 		return n
 	}
 
@@ -546,7 +546,7 @@ func TestPeopleJoinWithSeveralRoles(t *testing.T) {
 		require.Equal(t, http.StatusOK, code, "%+v", resp)
 		require.ElementsMatch(t, all, shop.may(shop.companyID, email, all...))
 		var branches []string
-		require.NoError(t, pool.QueryRow(ctx, `SELECT ur.warehouse_ids FROM user_roles ur JOIN users u ON u.id = ur.auth_user_id
+		require.NoError(t, pool.QueryRow(ctx, `SELECT ur.warehouse_ids FROM user_roles ur JOIN workspace_members u ON u.id = ur.member_id
 			WHERE u.email = $1 AND ur.role_id = $2`, email, keeper).Scan(&branches))
 		require.Equal(t, []string{north}, branches)
 	})

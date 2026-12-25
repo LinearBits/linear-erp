@@ -21,10 +21,10 @@ var (
 	// Index and sequence names, read from the migrations that create them.
 	// Postgres puts an index in its table's schema, so a CREATE INDEX never
 	// qualifies the index name.
-	migrationCreateIndex = regexp.MustCompile(`(?is)\bCREATE\s+(?:UNIQUE\s+)?INDEX\s+(?:CONCURRENTLY\s+)?(?:IF\s+NOT\s+EXISTS\s+)?"?([a-z_][a-z0-9_]*)"?\s+ON\s+(?:ONLY\s+)?(?:(?:public|kernel|commerce|supply|finance|people|crm_ops|analytics|automation)\.)?"?([a-z_][a-z0-9_]*)"?`)
-	migrationRenameIndex = regexp.MustCompile(`(?is)\bALTER\s+INDEX\s+(?:IF\s+EXISTS\s+)?(?:(?:public|kernel|commerce|supply|finance|people|crm_ops|analytics|automation)\.)?"?([a-z_][a-z0-9_]*)"?\s+RENAME\s+TO\s+"?([a-z_][a-z0-9_]*)"?`)
-	migrationSequence    = regexp.MustCompile(`(?is)\b(?:CREATE|ALTER)\s+SEQUENCE\s+(?:IF\s+(?:NOT\s+)?EXISTS\s+)?(?:(?:public|kernel|commerce|supply|finance|people|crm_ops|analytics|automation)\.)?"?([a-z_][a-z0-9_]*)"?([^;]*)`)
-	sequenceOwnedBy      = regexp.MustCompile(`(?is)\bOWNED\s+BY\s+(?:(?:public|kernel|commerce|supply|finance|people|crm_ops|analytics|automation)\.)?"?([a-z_][a-z0-9_]*)"?\.`)
+	migrationCreateIndex = regexp.MustCompile(`(?is)\bCREATE\s+(?:UNIQUE\s+)?INDEX\s+(?:CONCURRENTLY\s+)?(?:IF\s+NOT\s+EXISTS\s+)?"?([a-z_][a-z0-9_]*)"?\s+ON\s+(?:ONLY\s+)?(?:(?:public|erp|kernel|commerce|supply|finance|people|crm_ops|analytics|automation)\.)?"?([a-z_][a-z0-9_]*)"?`)
+	migrationRenameIndex = regexp.MustCompile(`(?is)\bALTER\s+INDEX\s+(?:IF\s+EXISTS\s+)?(?:(?:public|erp|kernel|commerce|supply|finance|people|crm_ops|analytics|automation)\.)?"?([a-z_][a-z0-9_]*)"?\s+RENAME\s+TO\s+"?([a-z_][a-z0-9_]*)"?`)
+	migrationSequence    = regexp.MustCompile(`(?is)\b(?:CREATE|ALTER)\s+SEQUENCE\s+(?:IF\s+(?:NOT\s+)?EXISTS\s+)?(?:(?:public|erp|kernel|commerce|supply|finance|people|crm_ops|analytics|automation)\.)?"?([a-z_][a-z0-9_]*)"?([^;]*)`)
+	sequenceOwnedBy      = regexp.MustCompile(`(?is)\bOWNED\s+BY\s+(?:(?:public|erp|kernel|commerce|supply|finance|people|crm_ops|analytics|automation)\.)?"?([a-z_][a-z0-9_]*)"?\.`)
 )
 
 // qualifiedRefs knows every name that moves with a suite table: the table,
@@ -192,10 +192,9 @@ func TestSuiteTables_AreNotNamedPublicQualified(t *testing.T) {
 			if err != nil || d.IsDir() || !strings.HasSuffix(path, ".go") {
 				return err
 			}
-			// suiteschema rewrites these names and this gate checks them; their
-			// tests spell them on purpose.
+			// This gate checks qualified names; its own test file spells them on purpose.
 			slash := filepath.ToSlash(path)
-			if strings.Contains(slash, "/internal/platform/suiteschema/") || strings.HasSuffix(slash, "/internal/quality/schema_qualified_refs_test.go") {
+			if strings.HasSuffix(slash, "/internal/quality/schema_qualified_refs_test.go") {
 				return nil
 			}
 			raw, err := os.ReadFile(path)
@@ -252,17 +251,17 @@ func TestSuiteTablesInSQLCQueriesUseSearchPath(t *testing.T) {
 	}
 }
 
-// A suite table named with its suite schema resolves only in the split layout:
-// under ERP_SUITE_SCHEMAS=none the table is in public and the statement fails.
+// ERP tables live in the `erp` schema and use search_path rather than retired suite schemas.
 func TestSuiteTablesInGoSQLUseSearchPath(t *testing.T) {
 	refs := suiteQualifiedRefs(t)
 	root := erpBackendRoot(t)
-	qualified := regexp.MustCompile(`(?i)\b(?:from|join|into|update|table|only)\s+"?(?:` + strings.Join(suites.Schemas(), "|") + `)"?\."?([a-z_][a-z0-9_]*)"?`)
+	schemas := append([]string{"kernel", "commerce", "supply", "finance", "people", "crm_ops", "analytics", "automation"}, suites.Schemas()...)
+	qualified := regexp.MustCompile(`(?i)\b(?:from|join|into|update|table|only)\s+"?(?:` + strings.Join(schemas, "|") + `)"?\."?([a-z_][a-z0-9_]*)"?`)
 	for _, dir := range []string{"internal", "cmd", "erp"} {
 		err := filepath.WalkDir(filepath.Join(root, dir), func(path string, d os.DirEntry, err error) error {
 			slash := filepath.ToSlash(path)
 			if err != nil || d.IsDir() || !strings.HasSuffix(path, ".go") ||
-				strings.Contains(slash, "/internal/platform/suiteschema/") || strings.HasSuffix(slash, "/internal/quality/schema_qualified_refs_test.go") {
+				strings.HasSuffix(slash, "/erp/privacy_plan.go") || strings.HasSuffix(slash, "/internal/quality/schema_qualified_refs_test.go") {
 				return err
 			}
 			raw, err := os.ReadFile(path)
@@ -272,7 +271,7 @@ func TestSuiteTablesInGoSQLUseSearchPath(t *testing.T) {
 			for _, hit := range qualified.FindAllStringSubmatch(string(raw), -1) {
 				if refs.movableTables[strings.ToLower(hit[1])] {
 					rel, _ := filepath.Rel(root, path)
-					t.Errorf("%s: %q does not resolve when ERP_SUITE_SCHEMAS keeps the table in public; drop the schema", rel, hit[0])
+					t.Errorf("%s: %q uses a schema-qualified ERP table instead of search_path", rel, hit[0])
 				}
 			}
 			return nil

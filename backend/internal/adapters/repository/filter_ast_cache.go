@@ -78,7 +78,7 @@ func (r *PostgresEntityRepository) compileEntityFilterQuery(
 // row's owner.
 var tenantlessSetupAdminOwnerColumn = map[string]string{
 	"user":        "id",
-	"userrole":    "auth_user_id",
+	"userrole":    "member_id",
 	"usersession": "user_id",
 	"tenant":      "created_by_id",
 }

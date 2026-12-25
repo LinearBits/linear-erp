@@ -53,7 +53,7 @@ func TestSharing_CollaboratorsAreTenantUsers_Integration(t *testing.T) {
 		companyID, tenantID); err != nil {
 		t.Fatalf("insert company: %v", err)
 	}
-	if _, err := tx.Exec(ctx, `INSERT INTO users (id, tenant_id, email, password_hash) VALUES ($1, $3, $4, 'x'), ($2, $3, $5, 'x')`,
+	if _, err := tx.Exec(ctx, `INSERT INTO workspace_members (id, tenant_id, email, password_hash) VALUES ($1, $3, $4, 'x'), ($2, $3, $5, 'x')`,
 		owner, collab, tenantID, "share-owner-"+owner+"@test.local", collabEmail); err != nil {
 		t.Fatalf("insert users: %v", err)
 	}
@@ -61,7 +61,7 @@ func TestSharing_CollaboratorsAreTenantUsers_Integration(t *testing.T) {
 	// company of the tenant does not and is refused.
 	other := uuid.NewString()
 	otherEmail := "share-other-" + other + "@test.local"
-	if _, err := tx.Exec(ctx, `INSERT INTO users (id, tenant_id, email, password_hash) VALUES ($1, $2, $3, 'x')`,
+	if _, err := tx.Exec(ctx, `INSERT INTO workspace_members (id, tenant_id, email, password_hash) VALUES ($1, $2, $3, 'x')`,
 		other, tenantID, otherEmail); err != nil {
 		t.Fatalf("insert other user: %v", err)
 	}
@@ -70,7 +70,7 @@ func TestSharing_CollaboratorsAreTenantUsers_Integration(t *testing.T) {
 		otherCompany, tenantID); err != nil {
 		t.Fatalf("insert other company: %v", err)
 	}
-	if _, err := tx.Exec(ctx, `INSERT INTO user_roles (id, tenant_id, company_id, auth_user_id, role_type, is_active)
+	if _, err := tx.Exec(ctx, `INSERT INTO user_roles (id, tenant_id, company_id, member_id, role_type, is_active)
 		VALUES ($1, $3, $4, $2, 'cashier', true), ($5, $3, $7, $6, 'cashier', true)`,
 		uuid.NewString(), collab, tenantID, companyID, uuid.NewString(), other, otherCompany); err != nil {
 		t.Fatalf("insert roles: %v", err)

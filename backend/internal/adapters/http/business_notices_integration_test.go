@@ -283,9 +283,10 @@ func TestLeaveNewsReachesTheEmployee(t *testing.T) {
 	w.exec(`INSERT INTO employees (id, tenant_id, company_id, user_id, full_name, employment_status) VALUES ($1, $2, $3, $4, 'Sami', 'active')`, employee, w.tenantID, w.companyID, account)
 	w.exec(`INSERT INTO leave_types (id, tenant_id, company_id, name, days_per_year, is_paid) VALUES ($1, $2, $3, 'Annual', 21, true)`, typeID, w.tenantID, w.companyID)
 	w.deps.Registry.Register(plugincaps.CapHRAccounts, hridentity.New(w.db))
+	const managerUserID = "00000000-0000-4000-8000-000000000701"
 	take := func(month time.Month) string {
 		start := time.Date(w.now.Year()+1, month, 3, 0, 0, 0, 0, time.UTC)
-		leave, err := hr.CreateLeaveRequest(w.scope("manager-user"), hrtypes.CreateLeaveRequest{EmployeeID: employee, LeaveTypeID: typeID, StartDate: start, EndDate: start.AddDate(0, 0, 6)})
+		leave, err := hr.CreateLeaveRequest(w.scope(managerUserID), hrtypes.CreateLeaveRequest{EmployeeID: employee, LeaveTypeID: typeID, StartDate: start, EndDate: start.AddDate(0, 0, 6)})
 		if err != nil {
 			t.Fatal(err)
 		}
@@ -293,14 +294,14 @@ func TestLeaveNewsReachesTheEmployee(t *testing.T) {
 	}
 	id := take(time.March)
 	closed := map[string]any{"entity_type": approvalchain.RecordLeaveRequest, "entity_id": id}
-	if err := approvalchain.ApplyOutcome(w.scope("manager-user"), closed, approvalchain.StatusApproved); err != nil {
+	if err := approvalchain.ApplyOutcome(w.scope(managerUserID), closed, approvalchain.StatusApproved); err != nil {
 		t.Fatal(err)
 	}
 	// Decided through its approval request: that notice is approval.decided's.
 	if got := w.notices("approval"); len(got[account]) != 0 {
 		t.Fatalf("notices = %+v", got)
 	}
-	if _, err := hr.CancelLeaveRequest(w.scope("manager-user"), hrtypes.CancelLeaveRequest{ID: id}); err != nil {
+	if _, err := hr.CancelLeaveRequest(w.scope(managerUserID), hrtypes.CancelLeaveRequest{ID: id}); err != nil {
 		t.Fatal(err)
 	}
 	got := w.notices("approval")[account]
@@ -313,7 +314,7 @@ func TestLeaveNewsReachesTheEmployee(t *testing.T) {
 	}
 	// Decided with no approval request, delivered twice.
 	direct := events.Event{
-		Type: events.LeaveRejected, TenantID: w.tenantID, CompanyID: w.companyID, EntityID: uuid.NewString(), ActorID: "manager-user", Timestamp: time.Now(),
+		Type: events.LeaveRejected, TenantID: w.tenantID, CompanyID: w.companyID, EntityID: uuid.NewString(), ActorID: managerUserID, Timestamp: time.Now(),
 		Payload: map[string]any{"employee_id": employee, "leave_type_name": "Annual", "start_date": "2027-06-01", "end_date": "2027-06-01"},
 	}
 	w.bus.Publish(w.ctx, direct)
@@ -329,13 +330,13 @@ func TestNoticesStayInTheirCompany(t *testing.T) {
 	other := uuid.NewString()
 	testutil.SeedIntegrationTenantAndCompany(w.ctx, t, w.db, w.tenantID, other, "IT Comms", "Other Shop")
 	stranger := uuid.NewString()
-	w.exec(`INSERT INTO users (id, tenant_id, email, password_hash, status) VALUES ($1, $2, $3, 'x', 'active')`, stranger, w.tenantID, stranger+"@example.com")
-	w.exec(`INSERT INTO user_roles (id, tenant_id, company_id, auth_user_id, role_type, is_active, status) VALUES ($1, $2, $3, $4, 'manager', true, 'active')`,
+	w.exec(`INSERT INTO workspace_members (id, tenant_id, email, password_hash, status) VALUES ($1, $2, $3, 'x', 'active')`, stranger, w.tenantID, stranger+"@example.com")
+	w.exec(`INSERT INTO user_roles (id, tenant_id, company_id, member_id, role_type, is_active, status) VALUES ($1, $2, $3, $4, 'manager', true, 'active')`,
 		uuid.NewString(), w.tenantID, other, stranger)
 	expired := w.member("inventory_manager")
-	w.exec(`UPDATE user_roles SET expires_at = now() - interval '1 day' WHERE auth_user_id = $1`, expired)
+	w.exec(`UPDATE user_roles SET expires_at = now() - interval '1 day' WHERE member_id = $1`, expired)
 	left := w.member("inventory_manager")
-	w.exec(`UPDATE users SET status = 'inactive' WHERE id = $1`, left)
+	w.exec(`UPDATE workspace_members SET status = 'inactive' WHERE id = $1`, left)
 	w.bus.Publish(w.ctx, w.lowStock("p1", "Blue mug"))
 	w.must(http.MethodPost, "/entities/Ticket", map[string]any{"subject": "Slow", "priority": "urgent", "opened_at": time.Now().Add(-2 * time.Hour).Format(time.RFC3339)})
 	w.monitor()

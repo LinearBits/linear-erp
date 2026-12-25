@@ -10,7 +10,7 @@ import (
 
 func TestRestrictTenantlessSetupAdminReads(t *testing.T) {
 	setup := tenant.WithScope(context.Background(), tenant.Scope{UserID: "u1", Role: "setup_admin"})
-	cases := map[string]string{"User": "id", "UserRole": "auth_user_id", "UserSession": "user_id", "Tenant": "created_by_id"}
+	cases := map[string]string{"User": "id", "UserRole": "member_id", "UserSession": "user_id", "Tenant": "created_by_id"}
 	for entity, col := range cases {
 		got := restrictTenantlessSetupAdminReads(setup, entity, map[string]any{"status": "active"})
 		if got[col] != "u1" || got["status"] != "active" {

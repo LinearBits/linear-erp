@@ -173,13 +173,18 @@ func publishedSeedRules(t *testing.T, companyDir string) (rules []*seededRule, t
 func firstSeedRoleHolder(t *testing.T, path, roleType string) string {
 	t.Helper()
 	var userRoles []struct {
+		MemberID   string `json:"member_id"`
 		AuthUserID string `json:"auth_user_id"`
 		RoleType   string `json:"role_type"`
 	}
 	readSeedFile(t, path, &userRoles)
 	for _, ur := range userRoles {
-		if ur.RoleType == roleType && ur.AuthUserID != "" {
-			return ur.AuthUserID
+		uid := ur.MemberID
+		if uid == "" {
+			uid = ur.AuthUserID
+		}
+		if ur.RoleType == roleType && uid != "" {
+			return uid
 		}
 	}
 	return ""

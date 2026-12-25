@@ -63,7 +63,7 @@ func listInvitationsForEmail(ctx context.Context, db invitationQuerier, normaliz
 		  FROM company_invitations ci
 		  JOIN tenants t ON t.id = ci.tenant_id
 		  LEFT JOIN companies c ON c.id = ci.company_id
-		  LEFT JOIN users inviter ON inviter.id::text = ci.invited_by
+		  LEFT JOIN workspace_members inviter ON inviter.id = ci.invited_by
 		 WHERE lower(ci.email) = $1
 		   AND ci.status = 'pending'
 		   AND ci.deleted_at IS NULL
@@ -179,7 +179,7 @@ func (a invitationAcceptance) accept(ctx context.Context, req AcceptInvitationRe
 		inv := invtypes.Invitation{ID: invitationID, TenantID: tenantID, CompanyID: companyID}
 		var roles []byte
 		err := q.QueryRow(txCtx, `
-			SELECT COALESCE(role, ''), COALESCE(invited_by, ''), roles
+			SELECT COALESCE(role, ''), COALESCE(invited_by::text, ''), roles
 			  FROM company_invitations
 			 WHERE id = $1 AND tenant_id = $2::uuid AND lower(email) = $3
 			   AND status = 'pending' AND deleted_at IS NULL AND expires_at > now()
@@ -205,11 +205,11 @@ func (a invitationAcceptance) accept(ctx context.Context, req AcceptInvitationRe
 		padProfile := nullableUUID(req.ProfileID)
 		var userID, status, linkedProfile string
 		err = q.QueryRow(txCtx, `
-			SELECT id, COALESCE(status, 'active'), COALESCE(pad_profile_id::text, '')
-			  FROM users
+			SELECT id, COALESCE(status, 'active'), COALESCE(user_id::text, '')
+			  FROM workspace_members
 			 WHERE tenant_id = $1::uuid AND deleted_at IS NULL
-			   AND (lower(email) = $2 OR ($3::uuid IS NOT NULL AND pad_profile_id = $3::uuid))
-			 ORDER BY (pad_profile_id = $3::uuid) IS TRUE DESC, created_at ASC
+			   AND (lower(email) = $2 OR ($3::uuid IS NOT NULL AND user_id = $3::uuid))
+			 ORDER BY (user_id = $3::uuid) IS TRUE DESC, created_at ASC
 			 LIMIT 1`, tenantID, email, padProfile).Scan(&userID, &status, &linkedProfile)
 		switch {
 		case errors.Is(err, pgx.ErrNoRows):
@@ -252,8 +252,8 @@ func (a invitationAcceptance) accept(ctx context.Context, req AcceptInvitationRe
 		}
 		if padProfile != nil {
 			if _, err := q.Exec(txCtx, `
-				UPDATE users
-				   SET pad_profile_id = COALESCE(pad_profile_id, $2::uuid),
+				UPDATE workspace_members
+				   SET user_id = COALESCE(user_id, $2::uuid),
 				       linearbits_member = true,
 				       updated_at = now()
 				 WHERE id = $1`, userID, padProfile); err != nil {

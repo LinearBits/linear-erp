@@ -57,13 +57,13 @@ func TestNewAuthorizationPort_Authorize_AllowsPlatformAdmin(t *testing.T) {
 }
 
 // GetPermissions resolves the caller's effective permissions from the active
-// UserRole row (filtered by auth_user_id + is_active) via the role registry.
+// UserRole row (filtered by member_id + is_active) via the role registry.
 func TestNewAuthorizationPort_GetPermissions(t *testing.T) {
 	repo := testutil.NewMockEntityRepository()
 	repo.Seed("UserRole", map[string]any{
-		"id":           "ur1",
-		"auth_user_id": "u1",
-		"tenant_id":    "t1",
+		"id":        "ur1",
+		"member_id": "u1",
+		"tenant_id": "t1",
 		"role_id":      "role-admin",
 		"role_type":    "platform_admin",
 		"is_active":    true,
@@ -91,7 +91,7 @@ func TestNewAuthorizationPort_GetPermissions_IgnoresNonEffectiveAdminRows(t *tes
 		t.Run(test.name, func(t *testing.T) {
 			repo := testutil.NewMockEntityRepository()
 			row := map[string]any{
-				"id": "ur1", "auth_user_id": "u1", "tenant_id": "t1",
+				"id": "ur1", "member_id": "u1", "tenant_id": "t1",
 				"role_type": "platform_admin", "is_active": true,
 			}
 			for key, value := range test.row {
@@ -118,23 +118,23 @@ func TestNewAuthorizationPort_GetPermissions_UsesSelectedCompanyOrTenantWideRole
 	repo := testutil.NewMockEntityRepository()
 	repo.Seed("UserRole",
 		map[string]any{
-			"id": "company-two-admin", "auth_user_id": "u1", "tenant_id": "t1", "company_id": "c2",
+			"id": "company-two-admin", "member_id": "u1", "tenant_id": "t1", "company_id": "c2",
 			"role_type": "company_admin", "status": "active", "is_active": true,
 		},
 		map[string]any{
-			"id": "company-one-cashier", "auth_user_id": "u1", "tenant_id": "t1", "company_id": "c1",
+			"id": "company-one-cashier", "member_id": "u1", "tenant_id": "t1", "company_id": "c1",
 			"role_type": "cashier", "status": "active", "is_active": true, "is_default": true,
 		},
 		map[string]any{
-			"id": "company-one-pending-admin", "auth_user_id": "u1", "tenant_id": "t1", "company_id": "c1",
+			"id": "company-one-pending-admin", "member_id": "u1", "tenant_id": "t1", "company_id": "c1",
 			"role_type": "company_admin", "status": "pending", "is_active": true,
 		},
 		map[string]any{
-			"id": "company-one-future-admin", "auth_user_id": "u1", "tenant_id": "t1", "company_id": "c1",
+			"id": "company-one-future-admin", "member_id": "u1", "tenant_id": "t1", "company_id": "c1",
 			"role_type": "company_admin", "status": "active", "is_active": true, "valid_from": now.Add(time.Hour),
 		},
 		map[string]any{
-			"id": "company-one-expired-admin", "auth_user_id": "u1", "tenant_id": "t1", "company_id": "c1",
+			"id": "company-one-expired-admin", "member_id": "u1", "tenant_id": "t1", "company_id": "c1",
 			"role_type": "company_admin", "status": "active", "is_active": true, "expires_at": now.Add(-time.Hour),
 		},
 	)
@@ -152,7 +152,7 @@ func TestNewAuthorizationPort_GetPermissions_UsesSelectedCompanyOrTenantWideRole
 	engine.roles = nil
 
 	repo.Seed("UserRole", map[string]any{
-		"id": "tenant-admin", "auth_user_id": "u1", "tenant_id": "t1",
+		"id": "tenant-admin", "member_id": "u1", "tenant_id": "t1",
 		"role_type": "tenant_admin", "status": "active", "is_active": true,
 	})
 	if _, err := port.GetPermissions(ctx, "u1", "t1"); err != nil {
@@ -177,12 +177,12 @@ func TestNewAuthorizationPort_GetPermissions_BlankCompanyUsesCanonicalLandingCom
 			repo := testutil.NewMockEntityRepository()
 			repo.Seed("UserRole",
 				map[string]any{
-					"id": "company-two-admin", "auth_user_id": "u1", "tenant_id": "t1", "company_id": "c2",
+					"id": "company-two-admin", "member_id": "u1", "tenant_id": "t1", "company_id": "c2",
 					"role_type": "company_admin", "status": "active", "is_active": true,
 					"is_default": test.companyTwoIsDefault,
 				},
 				map[string]any{
-					"id": "company-one-cashier", "auth_user_id": "u1", "tenant_id": "t1", "company_id": "c1",
+					"id": "company-one-cashier", "member_id": "u1", "tenant_id": "t1", "company_id": "c1",
 					"role_type": "cashier", "status": "active", "is_active": true,
 				},
 			)
@@ -252,8 +252,8 @@ func TestNewAuthorizationPort_CheckPermission_FailsClosedWithoutRole(t *testing.
 func TestNewAuthorizationPort_Authorize_EvaluatesRequestedUser(t *testing.T) {
 	repo := testutil.NewMockEntityRepository()
 	repo.Seed("UserRole",
-		map[string]any{"id": "ur-mgr", "auth_user_id": "mgr-1", "tenant_id": "t1", "company_id": "c1", "role_type": "manager", "status": "active", "is_active": true},
-		map[string]any{"id": "ur-cashier", "auth_user_id": "cashier-2", "tenant_id": "t1", "company_id": "c1", "role_type": "cashier", "status": "active", "is_active": true},
+		map[string]any{"id": "ur-mgr", "member_id": "mgr-1", "tenant_id": "t1", "company_id": "c1", "role_type": "manager", "status": "active", "is_active": true},
+		map[string]any{"id": "ur-cashier", "member_id": "cashier-2", "tenant_id": "t1", "company_id": "c1", "role_type": "cashier", "status": "active", "is_active": true},
 	)
 	port := NewAuthorizationPort(crud.NewCRUDPort(repo), NewAuthcorePermissionEngine())
 	req := func(user string) plugincaps.AuthorizeRequest {
@@ -282,9 +282,9 @@ func TestNewAuthorizationPort_Authorize_EvaluatesRequestedUser(t *testing.T) {
 func TestNewAuthorizationPort_Authorize_EvaluatesRequestedUserOverCallerClaims(t *testing.T) {
 	repo := testutil.NewMockEntityRepository()
 	repo.Seed("UserRole",
-		map[string]any{"id": "ur-mgr", "auth_user_id": "mgr-1", "tenant_id": "t1", "company_id": "c1", "role_type": "manager", "status": "active", "is_active": true},
-		map[string]any{"id": "ur-cashier", "auth_user_id": "cashier-2", "tenant_id": "t1", "company_id": "c1", "role_type": "cashier", "status": "active", "is_active": true},
-		map[string]any{"id": "ur-owner", "auth_user_id": "owner-1", "tenant_id": "t1", "role_type": "tenant_admin", "status": "active", "is_active": true},
+		map[string]any{"id": "ur-mgr", "member_id": "mgr-1", "tenant_id": "t1", "company_id": "c1", "role_type": "manager", "status": "active", "is_active": true},
+		map[string]any{"id": "ur-cashier", "member_id": "cashier-2", "tenant_id": "t1", "company_id": "c1", "role_type": "cashier", "status": "active", "is_active": true},
+		map[string]any{"id": "ur-owner", "member_id": "owner-1", "tenant_id": "t1", "role_type": "tenant_admin", "status": "active", "is_active": true},
 	)
 	port := NewAuthorizationPort(crud.NewCRUDPort(repo), NewAuthcorePermissionEngine())
 	withClaims := func(userID, role, company string) context.Context {
@@ -334,7 +334,7 @@ func (e *claimsCapturingEngine) CheckPermission(ctx context.Context, _, _ string
 func TestNewAuthorizationPort_Authorize_CustomRoleApproverInheritsBaseRole(t *testing.T) {
 	repo := testutil.NewMockEntityRepository()
 	repo.Seed("UserRole", map[string]any{
-		"id": "ur-1", "auth_user_id": "shift-lead", "tenant_id": "t1", "company_id": "c1",
+		"id": "ur-1", "member_id": "shift-lead", "tenant_id": "t1", "company_id": "c1",
 		"role_type": "shift_lead", "role_id": "role-1", "status": "active", "is_active": true,
 	})
 	repo.Seed("Role", map[string]any{"id": "role-1", "tenant_id": "t1", "base_role_type": "manager"})
@@ -357,7 +357,7 @@ func TestNewAuthorizationPort_Authorize_CustomRoleApproverInheritsBaseRole(t *te
 func TestNewAuthorizationPort_Authorize_SystemContextEvaluatesNamedUser(t *testing.T) {
 	repo := testutil.NewMockEntityRepository()
 	repo.Seed("UserRole", map[string]any{
-		"id": "ur-owner", "auth_user_id": "owner-1", "tenant_id": "t1", "company_id": "c1",
+		"id": "ur-owner", "member_id": "owner-1", "tenant_id": "t1", "company_id": "c1",
 		"role_type": "manager", "status": "active", "is_active": true,
 	})
 	engine := &claimsCapturingEngine{}

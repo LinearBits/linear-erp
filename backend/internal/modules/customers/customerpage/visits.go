@@ -190,7 +190,7 @@ func (s *Service) visitsOf(ctx context.Context, customerID string) (*Visits, err
 	}
 	scope := tenant.FromContext(ctx)
 	rows, err := db.Querier(ctx, s.deps.DB).Query(ctx, `SELECT v.id, v.email, v.created_at,
-			COALESCE((SELECT COALESCE(NULLIF(u.full_name, ''), u.email) FROM users u WHERE u.id = v.created_by_id AND u.tenant_id = v.tenant_id), ''),
+			COALESCE((SELECT COALESCE(NULLIF(u.full_name, ''), u.email) FROM workspace_members u WHERE u.id::text = v.created_by_id AND u.tenant_id = v.tenant_id), ''),
 			v.opened_at, COALESCE(v.ip_address, ''), COALESCE(v.device, ''), v.mail_error,
 			CASE WHEN v.ended_at IS NOT NULL OR v.session_expires_at <= $4 THEN '`+stateEnded+`'
 				WHEN v.opened_at IS NOT NULL THEN '`+stateInside+`'

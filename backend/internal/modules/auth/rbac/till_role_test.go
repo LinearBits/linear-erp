@@ -58,7 +58,7 @@ func TestRoleChangesCarryTheTillRole(t *testing.T) {
 			svc, repo, _ := roleMutationService(t)
 			repo.Seed("Company", map[string]any{"id": "c1", "tenant_id": "t1"})
 			repo.Seed("UserRole", map[string]any{
-				"id": "r1", "auth_user_id": "mona", "tenant_id": "t1", "company_id": "c1",
+				"id": "r1", "member_id": "mona", "tenant_id": "t1", "company_id": "c1",
 				"role_type": "manager", "base_role_type": "manager", "status": "active", "is_active": true, "is_default": true,
 			})
 			repo.Seed("Employee",

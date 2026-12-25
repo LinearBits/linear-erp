@@ -25,7 +25,7 @@ func (r *postgresUserRepository) FindByOIDCSubject(
 		return nil, types.ErrUserNotFound
 	}
 	scope := tenant.FromContext(ctx)
-	q := `SELECT ` + userColumns + ` FROM users
+	q := `SELECT ` + userColumns + ` FROM workspace_members
 		WHERE oidc_issuer = $1 AND oidc_subject = $2 AND deleted_at IS NULL`
 	args := []any{issuer, subject}
 	if scope.TenantID != "" {
@@ -55,7 +55,7 @@ func (r *postgresUserRepository) LinkOIDCIdentity(
 		return fmt.Errorf("user id, issuer, and subject are required")
 	}
 	tag, err := r.querier(ctx).Exec(ctx, `
-		UPDATE users
+		UPDATE workspace_members
 		SET oidc_issuer = $1, oidc_subject = $2, updated_at = NOW()
 		WHERE id = $3
 		  AND deleted_at IS NULL

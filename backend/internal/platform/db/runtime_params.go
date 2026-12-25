@@ -45,8 +45,8 @@ func ApplyDefaultRuntimeParams(params map[string]string, statementTimeoutMs int)
 		params["timezone"] = "UTC"
 	}
 	if params["search_path"] == "" {
-		// Unqualified table names resolve whether a suite's tables are still
-		// in public or already in the suite's schema (internal/platform/suiteschema).
+		// Resolve ERP tables from the unified `erp` schema while leaving
+		// non-ERP schemas (e.g. `identity`, `public`) behind it.
 		params["search_path"] = suites.SearchPath()
 	}
 }

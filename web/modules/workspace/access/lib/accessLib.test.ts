@@ -93,7 +93,7 @@ describe('role assignments', () => {
   const payload = {
     items: [
       {
-        assignment: { id: 'a1', auth_user_id: 'u1', role_type: 'Cashier', status: 'active' },
+        assignment: { id: 'a1', member_id: 'u1', role_type: 'Cashier', status: 'active' },
         assignment_ids: ['a1', 'a1b'],
         display_name: 'Mona',
         email: 'mona@example.com',
@@ -102,7 +102,7 @@ describe('role assignments', () => {
       {
         assignment: {
           id: 'a2',
-          auth_user_id: 'u1',
+          member_id: 'u1',
           role_type: 'manager',
           role_id: 'r9',
           status: 'active',
@@ -111,7 +111,7 @@ describe('role assignments', () => {
         role_name: 'Floor lead',
         email: 'mona@example.com',
       },
-      { assignment: { id: 'a3', auth_user_id: 'u2', role_type: 'cashier', status: 'pending' } },
+      { assignment: { id: 'a3', member_id: 'u2', role_type: 'cashier', status: 'pending' } },
       { assignment: {} },
     ],
     total: 3,

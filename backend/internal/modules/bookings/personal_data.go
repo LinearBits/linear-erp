@@ -13,10 +13,4 @@ var personalData = []pluginkit.PersonalTable{
 			{Where: "t.appointment_start > now() AND t.status IN ('draft', 'scheduled', 'confirmed') AND NOT COALESCE(t.voided, false)", Reason: "Bookings still to come: %d. Cancel them first."},
 		},
 	},
-	{
-		Table: "calendly_booking_outbox", Of: pluginkit.PersonCustomer, Label: "Booking messages",
-		OnlyNamed: true,
-		Where:     "t.delivered_at IS NOT NULL AND t.booking_id::text IN (SELECT a.id FROM appointments a WHERE a.tenant_id = $1 AND a.customer_id = $2)",
-		Clear:     []string{"payload"},
-	},
 }

@@ -50,6 +50,13 @@ func (f tillFixture) openedLongAgo(t *testing.T) {
 // charged it.
 func TestQueuedSaleKeepsTheTaxRateItWasRungUpAt(t *testing.T) {
 	till := newTillFixture(t)
+	var began time.Time
+	if err := till.db.QueryRow(till.ctx, `SELECT clock_timestamp()`).Scan(&began); err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(func() {
+		_, _ = till.db.Exec(context.WithoutCancel(till.ctx), `DELETE FROM tax_rate_history WHERE company_id = $1 AND (in_force_from >= $2 OR in_force_from <= $2 - interval '1 day')`, till.companyID, began)
+	})
 	till.openedLongAgo(t)
 	till.salesTax(t, 5)
 	seedSaleJournalChart(till.ctx, t, till.db, till.tenantID, till.companyID, []saleJournalAccount{{"2200", "Sales Tax Payable", "liability", "sales_tax_payable"}})
@@ -58,7 +65,7 @@ func TestQueuedSaleKeepsTheTaxRateItWasRungUpAt(t *testing.T) {
 		Config: testutil.Config(), DB: till.db, TxMgr: till.services.txMgr,
 	}), taxrepo.NewPostgresRepository(till.db)).Rules()
 	var rule, zone string
-	if err := till.db.QueryRow(till.ctx, `SELECT id, tax_zone_id FROM tax_rules WHERE company_id = $1 AND is_active`, till.companyID).Scan(&rule, &zone); err != nil {
+	if err := till.db.QueryRow(till.ctx, `SELECT id, tax_zone_id FROM tax_rules WHERE company_id = $1 AND is_active AND NOT archived AND deleted_at IS NULL`, till.companyID).Scan(&rule, &zone); err != nil {
 		t.Fatal(err)
 	}
 	charge := func(rate float64) {
@@ -142,10 +149,13 @@ func TestQueuedSaleKeepsTheTaxRateItWasRungUpAt(t *testing.T) {
 	})
 
 	t.Run("a second tax, archived since", func(t *testing.T) {
-		levy, err := rules.Create(till.scoped, map[string]any{"name": "Levy", "rate": 1.0, "tax_zone_id": zone, "company_id": till.companyID, "tenant_id": till.tenantID})
+		levy, err := rules.Create(till.scoped, map[string]any{"name": "Levy-" + uuid.NewString(), "rate": 1.0, "tax_zone_id": zone, "company_id": till.companyID, "tenant_id": till.tenantID})
 		if err != nil {
 			t.Fatal(err)
 		}
+		t.Cleanup(func() {
+			_, _ = till.db.Exec(context.WithoutCancel(till.ctx), `UPDATE tax_rules SET is_active = false, deleted_at = now() WHERE id = $1`, levy["id"])
+		})
 		whileCharged := time.Now()
 		if _, err := rules.Archive(till.scoped, levy["id"].(string)); err != nil {
 			t.Fatal(err)

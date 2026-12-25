@@ -40,10 +40,10 @@ func TestWorkspaceLifecycle(t *testing.T) {
 	other, err := provision(ctx, rt, neighbour, "Next Door")
 	require.NoError(t, err)
 	managerID := uuid.NewString()
-	_, err = pool.Exec(ctx, `INSERT INTO users (id, tenant_id, email, password_hash, full_name, status) VALUES ($1, $2, $3, 'x', 'Manager', 'active')`,
+	_, err = pool.Exec(ctx, `INSERT INTO workspace_members (id, tenant_id, email, password_hash, full_name, status) VALUES ($1, $2, $3, 'x', 'Manager', 'active')`,
 		managerID, shop.TenantID, manager)
 	require.NoError(t, err)
-	_, err = pool.Exec(ctx, `INSERT INTO user_roles (id, auth_user_id, tenant_id, company_id, role_type, is_default, is_active, status, assigned_date)
+	_, err = pool.Exec(ctx, `INSERT INTO user_roles (id, member_id, tenant_id, company_id, role_type, is_default, is_active, status, assigned_date)
 		VALUES ($1, $2, $3::uuid, $4, 'company_admin', true, true, 'active', now())`, uuid.NewString(), managerID, shop.TenantID, shop.CompanyID)
 	require.NoError(t, err)
 	for tenantID, companyID := range map[string]string{shop.TenantID: shop.CompanyID, other.TenantID: other.CompanyID} {
@@ -249,8 +249,8 @@ func TestAnOwnerDoesNotUndoAnOperatorsDeletion(t *testing.T) {
 	home, err := provision(ctx, rt, operator, "Operators Own")
 	require.NoError(t, err)
 	var ownerID, operatorID string
-	require.NoError(t, pool.QueryRow(ctx, `SELECT id FROM users WHERE tenant_id = $1 AND email = $2`, shop.TenantID, owner).Scan(&ownerID))
-	require.NoError(t, pool.QueryRow(ctx, `SELECT id FROM users WHERE tenant_id = $1 AND email = $2`, home.TenantID, operator).Scan(&operatorID))
+	require.NoError(t, pool.QueryRow(ctx, `SELECT id FROM workspace_members WHERE tenant_id = $1 AND email = $2`, shop.TenantID, owner).Scan(&ownerID))
+	require.NoError(t, pool.QueryRow(ctx, `SELECT id FROM workspace_members WHERE tenant_id = $1 AND email = $2`, home.TenantID, operator).Scan(&operatorID))
 	workspaces := rt.workspaceData()
 
 	for name, by := range map[string]string{"an operator": operatorID, "nobody known": ""} {

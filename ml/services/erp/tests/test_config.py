@@ -14,6 +14,7 @@ def test_nested_env(monkeypatch) -> None:
     monkeypatch.setenv("LINEAR_ML_USE_SYNTHETIC", "false")
     s = Settings(_env_file=None)
     assert s.db.url == "postgresql+psycopg://x/y"
+    assert s.db.ml_schema == "erp"
     assert s.mlflow.experiment == "exp-test"
     assert s.use_synthetic is False
 

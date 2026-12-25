@@ -317,13 +317,13 @@ func TestMemberRecordsLinkWithinTheirWorkspace(t *testing.T) {
 	owned, err := provision(ctx, rt, email, "Delta Linking")
 	require.NoError(t, err)
 	var ownerEmployee string
-	require.NoError(t, pool.QueryRow(ctx, `SELECT COALESCE(employee_id, '') FROM users WHERE id = $1`, owned.ERPUserID).Scan(&ownerEmployee))
+	require.NoError(t, pool.QueryRow(ctx, `SELECT COALESCE(employee_id, '') FROM workspace_members WHERE id = $1`, owned.ERPUserID).Scan(&ownerEmployee))
 
 	staffEmail := uniqueEmail("staff")
 	inv := seedInvitation(ctx, t, pool, staffEmail, owned.TenantID, owned.CompanyID, "manager", time.Now().Add(time.Hour))
 	joined, err := rt.AcceptInvitationForEmail(ctx, AcceptInvitationRequest{Email: staffEmail, InvitationID: inv})
 	require.NoError(t, err)
-	_, err = pool.Exec(ctx, `UPDATE users SET employee_id = NULL WHERE id = $1`, joined.ERPUserID)
+	_, err = pool.Exec(ctx, `UPDATE workspace_members SET employee_id = NULL WHERE id = $1`, joined.ERPUserID)
 	require.NoError(t, err)
 	_, err = pool.Exec(ctx, `DELETE FROM employees WHERE tenant_id = $1::uuid AND (user_id = $2 OR lower(email) = $3)`,
 		owned.TenantID, joined.ERPUserID, staffEmail)
@@ -350,11 +350,11 @@ func TestMemberRecordsLinkWithinTheirWorkspace(t *testing.T) {
 	require.NoError(t, err)
 
 	var linkedUser, foreignUser, userEmployee, userCustomer, customerUser string
-	require.NoError(t, pool.QueryRow(ctx, `SELECT COALESCE(user_id, '') FROM employees WHERE id = $1`, employeeID).Scan(&linkedUser))
-	require.NoError(t, pool.QueryRow(ctx, `SELECT COALESCE(user_id, '') FROM employees WHERE id = $1`, foreignEmployee).Scan(&foreignUser))
-	require.NoError(t, pool.QueryRow(ctx, `SELECT COALESCE(employee_id, ''), COALESCE(customer_id, '') FROM users WHERE id = $1`,
+	require.NoError(t, pool.QueryRow(ctx, `SELECT COALESCE(user_id::text, '') FROM employees WHERE id = $1`, employeeID).Scan(&linkedUser))
+	require.NoError(t, pool.QueryRow(ctx, `SELECT COALESCE(user_id::text, '') FROM employees WHERE id = $1`, foreignEmployee).Scan(&foreignUser))
+	require.NoError(t, pool.QueryRow(ctx, `SELECT COALESCE(employee_id, ''), COALESCE(customer_id, '') FROM workspace_members WHERE id = $1`,
 		joined.ERPUserID).Scan(&userEmployee, &userCustomer))
-	require.NoError(t, pool.QueryRow(ctx, `SELECT COALESCE(user_id, '') FROM customers WHERE id = $1`, customerID).Scan(&customerUser))
+	require.NoError(t, pool.QueryRow(ctx, `SELECT COALESCE(user_id::text, '') FROM customers WHERE id = $1`, customerID).Scan(&customerUser))
 	require.Equal(t, joined.ERPUserID, linkedUser, "the employee is linked to the member's account")
 	require.Equal(t, employeeID, userEmployee, "and the account to the employee")
 	require.Empty(t, foreignUser, "never across workspaces")
@@ -370,8 +370,8 @@ func TestMemberRecordsLinkWithinTheirWorkspace(t *testing.T) {
 		branchEmployee, owned.TenantID, branch, email)
 	require.NoError(t, err)
 	var ownerAfter, branchUser string
-	require.NoError(t, pool.QueryRow(ctx, `SELECT COALESCE(employee_id, '') FROM users WHERE id = $1`, owned.ERPUserID).Scan(&ownerAfter))
-	require.NoError(t, pool.QueryRow(ctx, `SELECT COALESCE(user_id, '') FROM employees WHERE id = $1`, branchEmployee).Scan(&branchUser))
+	require.NoError(t, pool.QueryRow(ctx, `SELECT COALESCE(employee_id, '') FROM workspace_members WHERE id = $1`, owned.ERPUserID).Scan(&ownerAfter))
+	require.NoError(t, pool.QueryRow(ctx, `SELECT COALESCE(user_id::text, '') FROM employees WHERE id = $1`, branchEmployee).Scan(&branchUser))
 	require.Equal(t, owned.ERPUserID, branchUser, "the branch's employee record is the owner's")
 	require.NotEmpty(t, ownerEmployee)
 	require.Equal(t, ownerEmployee, ownerAfter, "the account keeps the employee record it already had")
@@ -386,9 +386,9 @@ func TestMemberRecordsLinkWithinTheirWorkspace(t *testing.T) {
 	require.Equal(t, customerID, presence[0].Customers[0].ID)
 
 	profileID := uuid.NewString()
-	_, err = pool.Exec(ctx, `INSERT INTO public.profiles (id) VALUES ($1::uuid)`, profileID)
+	_, err = pool.Exec(ctx, `INSERT INTO identity.users (id) VALUES ($1::uuid)`, profileID)
 	require.NoError(t, err)
-	_, err = pool.Exec(ctx, `UPDATE users SET pad_profile_id = $2::uuid WHERE id = $1`, owned.ERPUserID, profileID)
+	_, err = pool.Exec(ctx, `UPDATE workspace_members SET user_id = $2::uuid WHERE id = $1`, owned.ERPUserID, profileID)
 	require.NoError(t, err)
 	accounts, err := rt.AccountsForPeople(ctx, []PersonRef{
 		{ProfileID: profileID},

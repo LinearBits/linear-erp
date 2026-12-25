@@ -61,8 +61,8 @@ func RegisterWorkflowRunNotifications(bus *events.Bus, deps pluginkit.ServiceDep
 		active: func(ctx context.Context, userID string) bool {
 			scope := tenant.FromContext(ctx)
 			var found bool
-			err := deps.DB.QueryRow(ctx, `SELECT EXISTS (SELECT 1 FROM user_roles ur JOIN users u ON u.id = ur.auth_user_id
-				WHERE ur.auth_user_id = $1::uuid AND ur.tenant_id = $2::uuid
+			err := deps.DB.QueryRow(ctx, `SELECT EXISTS (SELECT 1 FROM user_roles ur JOIN workspace_members u ON u.id = ur.member_id
+				WHERE ur.member_id = $1::uuid AND ur.tenant_id = $2::uuid
 				  AND (ur.company_id = $3 OR ur.company_id IS NULL OR ur.company_id = '')
 				  AND ur.is_active IS TRUE AND ur.deleted_at IS NULL
 				  AND (ur.expires_at IS NULL OR ur.expires_at > now())

@@ -22,6 +22,7 @@ import (
 	"github.com/redis/go-redis/v9"
 
 	platformauth "github.com/LinearBits/linear-erp/internal/platform/authcore"
+	"github.com/LinearBits/linear-erp/internal/platform/db"
 	"github.com/LinearBits/linear-erp/internal/platform/pluginkit"
 	"github.com/LinearBits/linear-erp/internal/platform/tenant"
 	"github.com/LinearBits/linear-erp/internal/testutil"
@@ -69,7 +70,12 @@ func TestOpenAPIContractInProcess(t *testing.T) {
 	ctx, cancel := context.WithTimeout(context.Background(), 5*time.Minute)
 	defer cancel()
 
-	pool, err := pgxpool.New(ctx, dbURL)
+	poolCfg, err := pgxpool.ParseConfig(dbURL)
+	if err != nil {
+		t.Fatalf("parse openapi contract db config: %v", err)
+	}
+	db.ApplyDefaultRuntimeParams(poolCfg.ConnConfig.RuntimeParams, 0)
+	pool, err := pgxpool.NewWithConfig(ctx, poolCfg)
 	if err != nil {
 		t.Fatalf("connect openapi contract db: %v", err)
 	}
@@ -315,7 +321,7 @@ func seedOpenAPIContractIdentity(
 	if err := userRepo.Create(writeCtx, user); err != nil {
 		t.Fatalf("seed user: %v", err)
 	}
-	if _, err := pool.Exec(ctx, `INSERT INTO user_roles (id, auth_user_id, tenant_id, company_id, role_type, is_active, created_at, updated_at)
+	if _, err := pool.Exec(ctx, `INSERT INTO user_roles (id, member_id, tenant_id, company_id, role_type, is_active, created_at, updated_at)
 		VALUES ($1, $2, $3, NULL, 'tenant_admin', true, NOW(), NOW())`,
 		uuid.New().String(), userID, tenantID); err != nil {
 		t.Fatalf("seed user role: %v", err)

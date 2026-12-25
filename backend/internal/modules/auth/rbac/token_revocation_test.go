@@ -22,7 +22,7 @@ func revokingRoleService(t *testing.T) (*Service, *recordingRevoker) {
 	svc, repo, _ := roleMutationService(t)
 	repo.Seed("UserRole",
 		map[string]any{
-			"id": "target-manager", "auth_user_id": "target", "tenant_id": "t1", "company_id": "c1",
+			"id": "target-manager", "member_id": "target", "tenant_id": "t1", "company_id": "c1",
 			"role_type": "manager", "status": "active", "is_active": true, "is_default": true,
 		},
 	)

@@ -80,7 +80,7 @@ class PromoUplift(TabularSupervisedTask):
     domain: ClassVar[str] = "pricing"
     title: ClassVar[str] = "Promotion uplift"
     description: ClassVar[str] = "Estimate incremental units driven by a promotion."
-    output_target: ClassVar[str] = "ml.predictions"
+    output_target: ClassVar[str] = "erp.ml_predictions"
 
     objective: ClassVar[str] = "regression"
     sql: ClassVar[str] = SQL

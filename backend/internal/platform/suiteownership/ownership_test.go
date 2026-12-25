@@ -62,10 +62,10 @@ func TestBuildRefusesAmbiguousOrUnknownOwners(t *testing.T) {
 }
 
 func TestSearchPathListsPublicThenEverySuiteSchema(t *testing.T) {
-	if got := suites.SearchPath(); got != "public, kernel, commerce, supply, finance, people, crm_ops, analytics, automation" {
+	if got := suites.SearchPath(); got != "erp, public" {
 		t.Fatalf("SearchPath() = %q", got)
 	}
-	if !suites.IsPinnedPublicTable("erp_schema_migrations") || !suites.IsPinnedPublicTable("schema_migrations") {
+	if !suites.IsPinnedPublicTable("schema_migrations") || !suites.IsPinnedPublicTable("seed_metadata") {
 		t.Fatal("migration ledgers must stay in public")
 	}
 	if suites.IsPinnedPublicTable("sales") {

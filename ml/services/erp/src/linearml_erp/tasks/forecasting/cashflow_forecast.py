@@ -40,7 +40,7 @@ class CashflowForecast(TimeSeriesForecastTask):
     domain: ClassVar[str] = "forecasting"
     title: ClassVar[str] = "Cashflow forecast"
     description: ClassVar[str] = "Forecast net daily cash position for treasury planning."
-    output_target: ClassVar[str] = "ml.predictions"
+    output_target: ClassVar[str] = "erp.ml_predictions"
 
     lookback: ClassVar[int] = 30
     horizon: ClassVar[int] = 14

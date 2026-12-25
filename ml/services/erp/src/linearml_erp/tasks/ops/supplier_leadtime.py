@@ -82,7 +82,7 @@ class SupplierLeadtime(TabularSupervisedTask):
     domain: ClassVar[str] = "ops"
     title: ClassVar[str] = "Supplier lead time"
     description: ClassVar[str] = "Predict purchase-order lead time for better planning."
-    output_target: ClassVar[str] = "ml.predictions"
+    output_target: ClassVar[str] = "erp.ml_predictions"
 
     objective: ClassVar[str] = "regression"
     sql: ClassVar[str] = SQL

@@ -69,7 +69,7 @@ func (r *Runtime) keepSignInTime(ctx context.Context, tenantID, userID string, a
 	}
 	err := r.inBypassTx(ctx, func(txCtx context.Context, tx pgx.Tx) error {
 		_, err := tx.Exec(txCtx, `
-			UPDATE users SET last_login_at = $3
+			UPDATE workspace_members SET last_login_at = $3
 			 WHERE tenant_id = $1::uuid AND id = $2 AND (last_login_at IS NULL OR last_login_at < $3)`, tenantID, userID, at)
 		return err
 	})

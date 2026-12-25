@@ -37,8 +37,8 @@ func rewriteUserCompanyFilter(entity string, filters map[string]any) {
 func userCompanyMembershipPart(placeholder int) string {
 	return fmt.Sprintf(`EXISTS (
 	SELECT 1 FROM user_roles ur
-	WHERE ur.auth_user_id = users.id
-		AND ur.tenant_id = users.tenant_id
+	WHERE ur.member_id = workspace_members.id
+		AND ur.tenant_id = workspace_members.tenant_id
 		AND ur.deleted_at IS NULL
 		AND ur.is_active = true
 		AND (ur.status IS NULL OR BTRIM(ur.status) = '' OR LOWER(BTRIM(ur.status)) = 'active')

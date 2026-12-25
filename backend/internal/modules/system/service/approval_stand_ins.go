@@ -160,7 +160,7 @@ func (s *approvalStandIns) approvers(ctx context.Context) ([]standInPerson, erro
 		ids = append(ids, h.UserID)
 	}
 	rows, err := postgres.Querier(ctx, s.deps.DB).Query(ctx, `SELECT id::text, COALESCE(NULLIF(btrim(full_name), ''), 'Unnamed user')
-		FROM users WHERE tenant_id = $1::uuid AND id::text = ANY($2) ORDER BY 2, 1`, scope.TenantID, ids)
+		FROM workspace_members WHERE tenant_id = $1::uuid AND id::text = ANY($2) ORDER BY 2, 1`, scope.TenantID, ids)
 	if err != nil {
 		return nil, err
 	}
@@ -205,8 +205,8 @@ func (s *approvalStandIns) load(ctx context.Context, q db.DBTX, today, id string
 			s.stand_in_id, COALESCE(NULLIF(btrim(b.full_name), ''), 'Unnamed user'),
 			to_char(s.starts_on, 'YYYY-MM-DD'), to_char(s.ends_on, 'YYYY-MM-DD'), s.record_types, s.created_by_id, s.ended_at IS NOT NULL
 		FROM approval_stand_ins s
-		JOIN users a ON a.tenant_id = s.tenant_id AND a.id = s.approver_id
-		JOIN users b ON b.tenant_id = s.tenant_id AND b.id = s.stand_in_id
+		JOIN workspace_members a ON a.tenant_id = s.tenant_id AND a.id = s.approver_id
+		JOIN workspace_members b ON b.tenant_id = s.tenant_id AND b.id = s.stand_in_id
 		WHERE s.tenant_id = $1::uuid AND s.company_id = $2 AND ($3 = '' OR s.id = $3)
 		ORDER BY (s.ended_at IS NULL AND s.ends_on >= $4::date) DESC, s.ends_on DESC, s.created_at DESC, s.id LIMIT ` + fmt.Sprint(standInsListed)
 	if locked {
@@ -434,7 +434,7 @@ func (s *approvalStandIns) checkOverlap(ctx context.Context, q db.DBTX, next App
 	scope := tenant.FromContext(ctx)
 	var name, from, to string
 	err := q.QueryRow(ctx, `SELECT COALESCE(NULLIF(btrim(u.full_name), ''), 'Unnamed user'), to_char(s.starts_on, 'YYYY-MM-DD'), to_char(s.ends_on, 'YYYY-MM-DD')
-		FROM approval_stand_ins s JOIN users u ON u.tenant_id = s.tenant_id AND u.id = s.stand_in_id
+		FROM approval_stand_ins s JOIN workspace_members u ON u.tenant_id = s.tenant_id AND u.id = s.stand_in_id
 		WHERE s.tenant_id = $1::uuid AND s.company_id = $2 AND s.approver_id = $3 AND s.id <> $4 AND s.ended_at IS NULL
 		  AND s.starts_on <= $6::date AND s.ends_on >= $5::date
 		  AND (s.record_types = '{}' OR $7::text[] = '{}' OR s.record_types && $7::text[])

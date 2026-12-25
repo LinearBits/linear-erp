@@ -173,11 +173,11 @@ const loadColumnsSQL = `
 			JOIN pg_attribute target_column
 				ON target_column.attrelid = target.oid AND target_column.attnum = target_key.attnum
 			WHERE constraint_row.contype = 'f'
-				AND source_namespace.nspname = ANY (current_schemas(false))
-				AND target_namespace.nspname = ANY (current_schemas(false))
+				AND source_namespace.nspname = 'erp'
+				AND target_namespace.nspname = 'erp'
 				AND target_column.attname = 'id'
 		) fk ON fk.table_name = c.table_name AND fk.column_name = c.column_name
-		WHERE c.table_schema = ANY (current_schemas(false))
+		WHERE c.table_schema = 'erp'
 		ORDER BY c.table_name, c.ordinal_position, fk.foreign_table_name`
 
 func loadColumnsFromDB() (map[string][]columnMeta, error) {
@@ -195,17 +195,6 @@ func loadColumnsFromDB() (map[string][]columnMeta, error) {
 		return nil, fmt.Errorf("connect: %w", err)
 	}
 	defer pool.Close()
-
-	// Relationships come from foreign keys: a database with cross-suite keys
-	// decoupled (the default; ERP_DECOUPLE_SUITE_FKS=0 keeps them) would drop them from the schemas.
-	var decoupled int
-	if err := pool.QueryRow(ctx, `SELECT CASE WHEN to_regclass('public.suite_fk_archive') IS NULL THEN 0
-		ELSE (SELECT count(*) FROM public.suite_fk_archive) END`).Scan(&decoupled); err != nil {
-		return nil, fmt.Errorf("check decoupled foreign keys: %w", err)
-	}
-	if decoupled > 0 {
-		return nil, fmt.Errorf("%d cross-suite foreign keys are decoupled in this database; generate against one migrated with ERP_DECOUPLE_SUITE_FKS=0", decoupled)
-	}
 
 	rows, err := pool.Query(ctx, loadColumnsSQL)
 	if err != nil {

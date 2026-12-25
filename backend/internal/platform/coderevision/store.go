@@ -216,7 +216,7 @@ func (s *Store) ListWithOptions(ctx context.Context, resourceType, resourceID st
 	sk := scopeForResource(ctx, resourceType, resourceID)
 	q := `SELECT id, COALESCE(tenant_id::text,''), COALESCE(company_id,''), scope_level, resource_type, resource_id,
 		revision_number, content, content_hash, COALESCE(change_summary,''), status,
-		COALESCE(submitted_by_id,''), submitted_at, COALESCE(approved_by_id,''), approved_at,
+		COALESCE(submitted_by_id::text,''), submitted_at, COALESCE(approved_by_id::text,''), approved_at,
 		COALESCE(rejection_reason,''), COALESCE(parent_revision_id,''), COALESCE(created_by_id,''), created_at
 		FROM code_revisions
 		WHERE COALESCE(tenant_id::text,'') = COALESCE($1::text,'')
@@ -243,7 +243,7 @@ func (s *Store) ListPending(ctx context.Context, resourceType string, limit int)
 	scope := tenant.FromContext(ctx)
 	const q = `SELECT id, COALESCE(tenant_id::text,''), COALESCE(company_id,''), scope_level, resource_type, resource_id,
 		revision_number, content, content_hash, COALESCE(change_summary,''), status,
-		COALESCE(submitted_by_id,''), submitted_at, COALESCE(approved_by_id,''), approved_at,
+		COALESCE(submitted_by_id::text,''), submitted_at, COALESCE(approved_by_id::text,''), approved_at,
 		COALESCE(rejection_reason,''), COALESCE(parent_revision_id,''), COALESCE(created_by_id,''), created_at
 		FROM code_revisions
 		WHERE status = 'pending_approval'
@@ -271,7 +271,7 @@ func (s *Store) Get(ctx context.Context, id string) (*Revision, error) {
 	scope := tenant.FromContext(ctx)
 	q := `SELECT id, COALESCE(tenant_id::text,''), COALESCE(company_id,''), scope_level, resource_type, resource_id,
 		revision_number, content, content_hash, COALESCE(change_summary,''), status,
-		COALESCE(submitted_by_id,''), submitted_at, COALESCE(approved_by_id,''), approved_at,
+		COALESCE(submitted_by_id::text,''), submitted_at, COALESCE(approved_by_id::text,''), approved_at,
 		COALESCE(rejection_reason,''), COALESCE(parent_revision_id,''), COALESCE(created_by_id,''), created_at
 		FROM code_revisions WHERE id = $1`
 	args := []any{id}

@@ -67,14 +67,14 @@ func refreshScopeSQL(scope RefreshScope) (string, []any) {
 	switch {
 	case scope.Table == "tenants":
 		where, args = "t.id::text = $1", []any{scope.TenantID}
-	case scope.Table == "users":
+	case scope.Table == "workspace_members":
 		company := "company_id IS NULL"
 		args = []any{scope.TenantID}
 		if scope.CompanyID != "" {
 			company = "company_id::text = $2"
 			args = append(args, scope.CompanyID)
 		}
-		where = "t.tenant_id::text = $1 AND t.id::text IN (SELECT auth_user_id::text FROM user_roles WHERE tenant_id::text = $1 AND " +
+		where = "t.tenant_id::text = $1 AND t.id::text IN (SELECT member_id::text FROM user_roles WHERE tenant_id::text = $1 AND " +
 			company + " AND deleted_at IS NULL AND is_active IS NOT FALSE)"
 	case scope.CompanyID != "":
 		where, args = "t.company_id::text = $1", []any{scope.CompanyID}
@@ -92,7 +92,7 @@ func refreshScopeSQL(scope RefreshScope) (string, []any) {
 }
 
 func (s *pgRefreshSource) ScopeRows(ctx context.Context, scope RefreshScope) ([]map[string]any, error) {
-	if scope.Table != "tenants" && scope.Table != "users" && !scope.HasTenant && scope.CompanyID == "" {
+	if scope.Table != "tenants" && scope.Table != "workspace_members" && !scope.HasTenant && scope.CompanyID == "" {
 		return nil, fmt.Errorf("table %s has no tenant_id to scope a tenant file by", scope.Table)
 	}
 	query, args := refreshScopeSQL(scope)
@@ -173,20 +173,14 @@ func unqualifiedTable(name string) string {
 	return strings.Trim(name, `"`)
 }
 
-// ForeignKeys lists the schema's references, those the suite layout decoupled
-// (public.suite_fk_archive) included.
+// ForeignKeys lists the erp schema's native foreign key references.
 func (s *pgRefreshSource) ForeignKeys(ctx context.Context) ([]RefreshForeignKey, error) {
 	rows, err := s.conn.Query(ctx, `SELECT c.conrelid::regclass::text, pg_get_constraintdef(c.oid)
-		FROM pg_constraint c WHERE c.contype = 'f'
-		UNION ALL
-		SELECT table_name, definition FROM public.suite_fk_archive
-		WHERE to_regclass('public.suite_fk_archive') IS NOT NULL`)
+		FROM pg_constraint c
+		JOIN pg_namespace n ON n.oid = c.connamespace
+		WHERE c.contype = 'f' AND n.nspname = 'erp'`)
 	if err != nil {
-		rows, err = s.conn.Query(ctx, `SELECT c.conrelid::regclass::text, pg_get_constraintdef(c.oid)
-			FROM pg_constraint c WHERE c.contype = 'f'`)
-		if err != nil {
-			return nil, err
-		}
+		return nil, err
 	}
 	defer rows.Close()
 	var out []RefreshForeignKey

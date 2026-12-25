@@ -34,7 +34,7 @@ func TestFKIndexGate_CriticalForeignKeysIndexed(t *testing.T) {
 
 func indexExistsForColumn(sql, table, column string) bool {
 	patterns := []*regexp.Regexp{
-		regexp.MustCompile(`(?is)CREATE\s+(?:UNIQUE\s+)?INDEX\s+(?:IF\s+NOT\s+EXISTS\s+)?\S+\s+ON\s+(?:ONLY\s+)?(?:(?:public|kernel|commerce|supply|finance|people|crm_ops|analytics|automation)\.)?` + regexp.QuoteMeta(table) + `\s*(?:USING\s+\w+\s*)?\([^)]*\b` + regexp.QuoteMeta(column) + `\b`),
+		regexp.MustCompile(`(?is)CREATE\s+(?:UNIQUE\s+)?INDEX\s+(?:IF\s+NOT\s+EXISTS\s+)?\S+\s+ON\s+(?:ONLY\s+)?(?:(?:public|erp|kernel|commerce|supply|finance|people|crm_ops|analytics|automation)\.)?` + regexp.QuoteMeta(table) + `\s*(?:USING\s+\w+\s*)?\([^)]*\b` + regexp.QuoteMeta(column) + `\b`),
 	}
 	for _, re := range patterns {
 		if re.MatchString(sql) {

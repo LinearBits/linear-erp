@@ -57,7 +57,7 @@ func (s *Service) ListRoleAssignments(ctx context.Context, req types.RoleAssignm
 		Search:           strings.TrimSpace(req.Search),
 		RoleTypes:        req.RoleTypes,
 		Pagination:       pagination.ResolveWithMax(req.Page, req.Size, 100),
-		AssignmentFields: access.ReadableFields(ctx, "userrole", "id", "auth_user_id", "tenant_id", "company_id",
+		AssignmentFields: access.ReadableFields(ctx, "userrole", "id", "member_id", "tenant_id", "company_id",
 			"role_id", "role_type", "status", "is_active", "approval_note", "valid_from", "expires_at", "warehouse_ids"),
 		UserFields:    access.ReadableDirectoryFields(ctx, "user", "full_name", "email"),
 		RoleFields:    access.ReadableDirectoryFields(ctx, "role", "name"),

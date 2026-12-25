@@ -45,7 +45,7 @@ func TestCreatePosStaff_RefusedPINLeavesNoAccount(t *testing.T) {
 	testutil.SeedIntegrationTenantAndCompany(ctx, t, pool, tenantID, companyID, "POS staff", "POS staff")
 	t.Cleanup(func() {
 		bg := context.Background()
-		for _, table := range []string{"user_roles", "employees", "users", "companies"} {
+		for _, table := range []string{"user_roles", "employees", "workspace_members", "companies"} {
 			_, _ = pool.Exec(bg, `DELETE FROM `+table+` WHERE tenant_id::text = $1`, tenantID)
 		}
 		_, _ = pool.Exec(bg, `DELETE FROM tenants WHERE id::text = $1`, tenantID)
@@ -70,7 +70,7 @@ func TestCreatePosStaff_RefusedPINLeavesNoAccount(t *testing.T) {
 	if err := create("Ana Test", "4821"); !apperr.IsConflict(err) {
 		t.Fatalf("a PIN in use: err = %v, want conflict", err)
 	}
-	for table, want := range map[string]int{"employees": 1, "users": 1, "user_roles": 1} {
+	for table, want := range map[string]int{"employees": 1, "workspace_members": 1, "user_roles": 1} {
 		var got int
 		if err := pool.QueryRow(ctx, `SELECT count(*) FROM `+table+` WHERE tenant_id::text = $1`, tenantID).Scan(&got); err != nil {
 			t.Fatal(err)

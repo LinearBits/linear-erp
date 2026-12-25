@@ -64,7 +64,7 @@ func TestVerifyEmployeePIN_LinkedUsesOwnUserRole(t *testing.T) {
 		"e-mgr": {"id": "e-mgr", "tenant_id": "t1", "company_id": "c1", "user_id": "u-mgr", "pos_pin_hash": mustPINHash(t, "4242"), "pos_role": "cashier"},
 	}
 	repo.data["UserRole"] = map[string]map[string]any{
-		"ur-mgr": {"id": "ur-mgr", "auth_user_id": "u-mgr", "tenant_id": "t1", "role_type": "manager", "is_active": true},
+		"ur-mgr": {"id": "ur-mgr", "member_id": "u-mgr", "tenant_id": "t1", "role_type": "manager", "is_active": true},
 	}
 	userRepo := &stubUserRepo{usersByID: map[string]*types.User{"u-mgr": {ID: "u-mgr", Status: "active"}}}
 	deps := withAuthorization(testDeps(repo, userRepo, nil), capabilities.NewAuthorizationPort(repo, capabilities.NewAuthcorePermissionEngine()))
@@ -115,8 +115,8 @@ func TestVerifyEmployeePIN_LinkedUsesOwnCompanyAssignment(t *testing.T) {
 		"e-mgr": {"id": "e-mgr", "tenant_id": "t1", "company_id": "c1", "user_id": "u-mgr", "pos_pin_hash": mustPINHash(t, "4242"), "pos_role": "cashier"},
 	}
 	base.data["UserRole"] = map[string]map[string]any{
-		"ur-mgr":   {"id": "ur-mgr", "auth_user_id": "u-mgr", "tenant_id": "t1", "company_id": "c1", "role_type": "manager", "is_active": true},
-		"ur-other": {"id": "ur-other", "auth_user_id": "u-mgr", "tenant_id": "t1", "company_id": "c2", "role_type": "company_admin", "is_active": true},
+		"ur-mgr":   {"id": "ur-mgr", "member_id": "u-mgr", "tenant_id": "t1", "company_id": "c1", "role_type": "manager", "is_active": true},
+		"ur-other": {"id": "ur-other", "member_id": "u-mgr", "tenant_id": "t1", "company_id": "c2", "role_type": "company_admin", "is_active": true},
 	}
 	repo := companyScopedUserRoles{base}
 	userRepo := &stubUserRepo{usersByID: map[string]*types.User{"u-mgr": {ID: "u-mgr", Status: "active"}}}

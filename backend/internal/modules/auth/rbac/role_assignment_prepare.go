@@ -203,7 +203,7 @@ func (s *Service) givePreparedRole(
 	rows, _, err := repo.ListForUpdate(
 		txCtx,
 		"UserRole",
-		map[string]any{"auth_user_id": prepared.userID, "tenant_id": prepared.resolved.TenantID},
+		map[string]any{"member_id": prepared.userID, "tenant_id": prepared.resolved.TenantID},
 		maxRoleAssignmentRows,
 		0,
 	)
@@ -300,7 +300,7 @@ func (s *Service) givePreparedRole(
 	}
 
 	payload["id"] = uuid.NewString()
-	payload["auth_user_id"] = prepared.userID
+	payload["member_id"] = prepared.userID
 	payload["assigned_by"] = strings.TrimSpace(prepared.resolved.UserID)
 	payload["assigned_date"] = time.Now().UTC()
 	if prepared.resolved.TenantID != "" {
@@ -356,6 +356,6 @@ func (s *Service) ensureAssigneeEmployee(ctx context.Context, assignment map[str
 		return nil
 	}
 	return authrepo.EnsureCompanyEmployee(ctx, s.crud, s.users,
-		conv.AsString(assignment["auth_user_id"]), conv.AsString(assignment["tenant_id"]), companyID,
+		conv.AsString(assignment["member_id"]), conv.AsString(assignment["tenant_id"]), companyID,
 		normalizeRoleType(conv.AsString(assignment["role_type"])))
 }

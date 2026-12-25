@@ -76,7 +76,7 @@ func TestPOSPINSessionCompanyScopeIntegration(t *testing.T) {
 			userID := uuid.NewString()
 			pinHash, err := bcrypt.GenerateFromPassword([]byte("1234"), bcrypt.MinCost)
 			require.NoError(t, err)
-			_, err = db.Exec(ctx, `INSERT INTO users (id, tenant_id, email, password_hash, status) VALUES ($1, $2, $3, $4, 'active')`, userID, tenantID, userID+"@example.test", string(pinHash))
+			_, err = db.Exec(ctx, `INSERT INTO workspace_members (id, tenant_id, email, password_hash, status) VALUES ($1, $2, $3, $4, 'active')`, userID, tenantID, userID+"@example.test", string(pinHash))
 			require.NoError(t, err)
 			_, err = db.Exec(ctx, `INSERT INTO employees (id, tenant_id, company_id, user_id, first_name, employment_status, pos_role, pos_pin_hash) VALUES ($1, $2, $3, $4, 'POS PIN scope', 'active', $5, $6)`, uuid.NewString(), tenantID, companyID, userID, tc.employeeRole, string(pinHash))
 			require.NoError(t, err)

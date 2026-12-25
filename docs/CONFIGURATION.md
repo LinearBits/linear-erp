@@ -3,7 +3,6 @@
 Settings that change how Linear ERP is built and run. When the ERP is embedded, set them in the LinearBits host's environment. The host's [`backend/.env.example`](https://github.com/LinearBits/linear-bits/blob/main/backend/.env.example) shows each host setting in context.
 
 - [Choose what is included](#choose-what-is-included)
-- [Suite schemas](#suite-schemas)
 - [Required settings](#required-settings)
 - [Database](#database)
 - [Workspaces and access](#workspaces-and-access)
@@ -25,19 +24,7 @@ Never commit a real value for a secret. Use placeholders in examples.
 | `LINEARBITS_REQUIRE_ERP_SOURCE` | unset | `1` makes the host's web build fail when this repository is not checked out beside it. |
 | `TENANT_TOGGLEABLE_PLUGINS` | empty (CLI/Docker shop defaults to `*`) | Optional backend modules a workspace administrator may turn on, as a comma-separated list. `*` allows all. Empty allows only those that ship switched on. |
 
-Suite names are `commerce`, `supply`, `finance`, `people`, `crm-ops`, `analytics` and `automation`. [Architecture](ARCHITECTURE.md#three-independent-switches) explains how these switches differ.
-
-To narrow the backend at compile time, use the [build tags](ARCHITECTURE.md#build-tags).
-
-## Suite schemas
-
-| Setting | Default | Effect |
-| --- | --- | --- |
-| `ERP_SUITE_SCHEMAS` | every suite | Suites whose tables live in their own PostgreSQL schema. `none` keeps every table in `public`. A list names some suites. |
-| `ERP_DECOUPLE_SUITE_FKS` | off | `1` moves foreign keys between business suites out of the database and into entity API checks. |
-| `MIGRATE_LOCK_TIMEOUT` | `10s` | How long the move into suite schemas waits for a table lock. `0` waits without a limit. |
-
-A new database needs none of these. A database that already holds ERP data in `public` moves its tables the next time the host migrates, unless you set `ERP_SUITE_SCHEMAS=none` first. Take a backup, then move one suite at a time. The host's [database guide](https://github.com/LinearBits/linear-bits/blob/main/docs/DATABASE.md) gives the order and the rollback steps.
+Suite names are `commerce`, `supply`, `finance`, `people`, `crm-ops`, `analytics` and `automation`. [Architecture](ARCHITECTURE.md#three-independent-switches) explains how these switches differ. All ERP database tables reside together in the unified `erp` PostgreSQL schema (`erp, public` session search path); see the host's [database guide](https://github.com/LinearBits/linear-bits/blob/main/docs/DATABASE.md).
 
 ## Required settings
 
@@ -188,6 +175,4 @@ Test databases have their own variables. See [PostgreSQL tests](DEVELOPMENT.md#l
 | `APP_ENCRYPTION_KEY is required` | No encryption key | Run `openssl rand -hex 32` and set the result. |
 | `JWT_SECRET is required` | No signing secret | Set one, or `ALLOW_EPHEMERAL_JWT=1` for a disposable development process. |
 | `no RLS bypass pool is configured (RLS_BYPASS_DATABASE_URL)` | Cross-tenant work has no role to run on | Create the bypass role and set the URL. |
-| `Unknown ERP suite "..." in VITE_ERP_SUITES` | A typo in the suite list | Use a name from [the suite list](#choose-what-is-included). |
-| `ERP_SUITE_SCHEMAS: unknown suite "..."` | A typo in the schema list | Use `all`, `none` or a suite name. |
 | `erp_not_mounted` in an API response | The host is running without an ERP runtime | Check the host's startup log for lines that begin with `erp`. |

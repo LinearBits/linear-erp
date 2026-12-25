@@ -32,7 +32,7 @@ func (w *importWorld) colleague(fields string, grants ...string) string {
 	w.t.Helper()
 	user := w.member("employee")
 	role := seedCustomRole(w.ctx, w.t, w.db, w.tenantID, fields, grants...)
-	w.exec(`UPDATE user_roles SET role_id = $2 WHERE auth_user_id = $1`, user, role)
+	w.exec(`UPDATE user_roles SET role_id = $2 WHERE member_id = $1`, user, role)
 	return user
 }
 
@@ -102,11 +102,11 @@ func TestAnImportDoesNotGuessHiddenValues(t *testing.T) {
 // that moment.
 func TestAnImportStopsWithTheRightsOfItsOwner(t *testing.T) {
 	for name, withdraw := range map[string]string{
-		"their role was taken away":   `UPDATE user_roles SET is_active = false WHERE auth_user_id = $1`,
-		"their account was suspended": `UPDATE users SET status = 'suspended' WHERE id = $1`,
-		"their account was closed":    `UPDATE users SET is_active = false WHERE id = $1`,
-		"their account was deleted":   `UPDATE users SET deleted_at = now() WHERE id = $1`,
-		"their workspace was deleted": `UPDATE tenants SET deleted_at = now(), is_active = false WHERE id = (SELECT tenant_id FROM users WHERE id = $1)`,
+		"their role was taken away":   `UPDATE user_roles SET is_active = false WHERE member_id = $1`,
+		"their account was suspended": `UPDATE workspace_members SET status = 'suspended' WHERE id = $1`,
+		"their account was closed":    `UPDATE workspace_members SET is_active = false WHERE id = $1`,
+		"their account was deleted":   `UPDATE workspace_members SET deleted_at = now() WHERE id = $1`,
+		"their workspace was deleted": `UPDATE tenants SET deleted_at = now(), is_active = false WHERE id = (SELECT tenant_id FROM workspace_members WHERE id = $1)`,
 	} {
 		t.Run(name, func(t *testing.T) {
 			w := newImportWorld(t)
@@ -131,9 +131,10 @@ func TestAnImportStopsWithTheRightsOfItsOwner(t *testing.T) {
 // import would then add again.
 func TestAnImportFindsTheRecordAmongArchivedOnes(t *testing.T) {
 	w := newImportWorld(t)
-	const keep = "zz-in-use"
+	keep := "zz-in-use-" + uuid.NewString()
+	oldPrefix := "old-" + uuid.NewString() + "-"
 	w.exec(`INSERT INTO departments (id, tenant_id, company_id, name, description) VALUES ($1, $2, $3, 'Sales', 'Shop')`, keep, w.tenantID, w.companyID)
-	w.exec(`INSERT INTO departments (id, tenant_id, company_id, name, archived) SELECT 'old-' || n, $1, $2, 'Sales', true FROM generate_series(1, 120) n`, w.tenantID, w.companyID)
+	w.exec(`INSERT INTO departments (id, tenant_id, company_id, name, archived) SELECT $3 || n, $1, $2, 'Sales', true FROM generate_series(1, 120) n`, w.tenantID, w.companyID, oldPrefix)
 	user := w.colleague(`{}`, "department:view", "department:create", "department:edit")
 	run, err := w.checked(w.as(user), exportservice.NewImport{Entity: "Department", OnMatch: "update", MatchField: "name"}, map[string]any{"name": "sales", "description": "Online"})
 	if err != nil {

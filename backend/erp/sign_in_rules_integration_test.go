@@ -28,14 +28,17 @@ type signInCaller struct {
 
 // signedIn is a person and how, and how long ago, they signed in to LinearBits.
 type signedIn struct {
-	email, method string
-	ago           time.Duration
+	email, profile, method string
+	ago                    time.Duration
 }
 
 func (c signInCaller) headers(who signedIn) http.Header {
 	h := http.Header{}
 	h.Set("Content-Type", "application/json")
 	h.Set("X-Test-Pad-Email", who.email)
+	if who.profile != "" {
+		h.Set("X-Test-Pad-Profile", who.profile)
+	}
 	h.Set("X-Test-Pad-Method", who.method)
 	h.Set("X-Test-Pad-Signed-In", time.Now().Add(-who.ago).UTC().Format(time.RFC3339))
 	h.Set("X-Tenant-ID", c.tenantID)
@@ -81,14 +84,15 @@ func TestWorkspaceSignInRules(t *testing.T) {
 	other, err := provision(ctx, rt, uniqueEmail("rules-other"), "Other Store")
 	require.NoError(t, err)
 	invite := seedInvitation(ctx, t, pool, managerEmail, ws.TenantID, ws.CompanyID, "manager", time.Now().Add(time.Hour))
-	manager, err := rt.AcceptInvitationForEmail(ctx, AcceptInvitationRequest{Email: managerEmail, InvitationID: invite})
+	managerProfile := uuid.NewString()
+	manager, err := rt.AcceptInvitationForEmail(ctx, AcceptInvitationRequest{ProfileID: managerProfile, Email: managerEmail, InvitationID: invite})
 	require.NoError(t, err)
 
 	c := signInCaller{t: t, rt: rt, tenantID: ws.TenantID, companyID: ws.CompanyID}
 	owner := signedIn{email: ownerEmail, method: "google", ago: time.Minute}
-	byPassword := signedIn{email: managerEmail, method: "password", ago: 3 * time.Hour}
-	byGoogle := signedIn{email: managerEmail, method: "google", ago: 3 * time.Hour}
-	unsaid := signedIn{email: managerEmail, ago: 3 * time.Hour}
+	byPassword := signedIn{email: managerEmail, profile: managerProfile, method: "password", ago: 3 * time.Hour}
+	byGoogle := signedIn{email: managerEmail, profile: managerProfile, method: "google", ago: 3 * time.Hour}
+	unsaid := signedIn{email: managerEmail, profile: managerProfile, ago: 3 * time.Hour}
 	open := func(who signedIn, want int) map[string]any {
 		t.Helper()
 		code, out := c.opens(who)
@@ -145,7 +149,7 @@ func TestWorkspaceSignInRules(t *testing.T) {
 		require.NoError(t, err)
 		find := func(method string) int {
 			ctx := erpcontract.WithSignIn(ctx, erpcontract.SignIn{Method: method, At: time.Now()})
-			hits, err := rt.SearchWorkspaceEntities(ctx, "", managerEmail, ws.TenantID, sku, 10)
+			hits, err := rt.SearchWorkspaceEntities(ctx, managerProfile, managerEmail, ws.TenantID, sku, 10)
 			require.NoError(t, err)
 			return len(hits)
 		}
@@ -161,7 +165,7 @@ func TestWorkspaceSignInRules(t *testing.T) {
 		as := func(method string) context.Context {
 			return erpcontract.WithSignIn(ctx, erpcontract.SignIn{Method: method, At: time.Now()})
 		}
-		profileID := uuid.NewString()
+		profileID := managerProfile
 		all := func(ctx context.Context) map[string]error {
 			errs := map[string]error{}
 			_, errs["entities"] = rt.ListWorkspaceEntities(ctx, profileID, managerEmail, ws.TenantID, ws.CompanyID)
@@ -207,7 +211,7 @@ func TestWorkspaceSignInRules(t *testing.T) {
 		for _, on := range [][2]bool{{true, false}, {false, true}} {
 			allow(on[0], on[1])
 			refusedAll(as("google"), "only from the networks")
-			hits, err := rt.SearchWorkspaceEntities(as("google"), "", managerEmail, ws.TenantID, "Lamp", 10)
+			hits, err := rt.SearchWorkspaceEntities(as("google"), managerProfile, managerEmail, ws.TenantID, "Lamp", 10)
 			require.NoError(t, err)
 			require.Empty(t, hits)
 		}
@@ -223,15 +227,15 @@ func TestWorkspaceSignInRules(t *testing.T) {
 		c.save(withPassword, `{"max_session_hours":0}`)
 
 		second := uuid.NewString()
-		_, err := pool.Exec(ctx, `INSERT INTO users (id, tenant_id, email, password_hash, full_name, status, created_at, updated_at)
+		_, err := pool.Exec(ctx, `INSERT INTO workspace_members (id, tenant_id, email, password_hash, full_name, status, created_at, updated_at)
 			VALUES ($1, $2, $3, 'x', 'Second Owner', 'active', now(), now())`, second, ws.TenantID, uniqueEmail("rules-second"))
 		require.NoError(t, err)
-		_, err = pool.Exec(ctx, `INSERT INTO user_roles (id, auth_user_id, tenant_id, role_type, is_active, status, assigned_date, created_at, updated_at)
+		_, err = pool.Exec(ctx, `INSERT INTO user_roles (id, member_id, tenant_id, role_type, is_active, status, assigned_date, created_at, updated_at)
 			VALUES (gen_random_uuid(), $1, $2::uuid, 'tenant_admin', true, 'active', now(), now(), now())`, second, ws.TenantID)
 		require.NoError(t, err)
 		require.Eventually(t, func() bool { code, _ := c.opens(withPassword); return code == http.StatusForbidden }, 20*time.Second, 500*time.Millisecond,
 			"with another owner, the rule holds for this one too")
-		_, err = pool.Exec(ctx, `UPDATE users SET status = 'inactive' WHERE id = $1`, second)
+		_, err = pool.Exec(ctx, `UPDATE workspace_members SET status = 'inactive' WHERE id = $1`, second)
 		require.NoError(t, err)
 		require.Eventually(t, func() bool { code, _ := c.opens(withPassword); return code == http.StatusOK }, 20*time.Second, 500*time.Millisecond,
 			"alone again, the owner is let in")
@@ -264,7 +268,7 @@ func TestWorkspaceSignInRules(t *testing.T) {
 		conn, code := dial(byPassword)
 		require.Nil(t, conn)
 		require.Equal(t, http.StatusForbidden, code)
-		conn, code = dial(signedIn{email: managerEmail, method: "password", ago: 2*time.Hour - 4*time.Second})
+		conn, code = dial(signedIn{email: managerEmail, profile: managerProfile, method: "password", ago: 2*time.Hour - 4*time.Second})
 		require.NotNil(t, conn, "answered %d", code)
 		defer conn.Close()
 		require.NoError(t, conn.SetReadDeadline(time.Now().Add(20*time.Second)))
@@ -276,7 +280,14 @@ func TestWorkspaceSignInRules(t *testing.T) {
 	})
 
 	t.Run("a token cannot carry a member past the rules", func(t *testing.T) {
-		token, err := rt.app.ModuleServices().Deps.JWT.GenerateTokenFromClaims(sessionClaimsIn(t, rt, managerEmail, ws.TenantID))
+		claimReq := httptest.NewRequest(http.MethodGet, "/api/v1/bootstrap/context", nil)
+		claimReq.Header.Set("X-Test-Pad-Email", managerEmail)
+		claimReq.Header.Set("X-Test-Pad-Profile", managerProfile)
+		claimReq.Header.Set("X-Tenant-ID", ws.TenantID)
+		cl, err := rt.resolveRequestSessionClaims(claimReq)
+		require.NoError(t, err)
+		require.NotNil(t, cl)
+		token, err := rt.app.ModuleServices().Deps.JWT.GenerateTokenFromClaims(cl)
 		require.NoError(t, err)
 		req := httptest.NewRequest(http.MethodGet, "/api/v1/entities/Product", nil)
 		req.Header.Set("Authorization", "Bearer "+token)
@@ -305,6 +316,6 @@ func ownerEmailOf(ctx context.Context, t *testing.T, rt *Runtime, ws *ProvisionW
 	t.Helper()
 	services := rt.app.ModuleServices()
 	var email string
-	require.NoError(t, services.Deps.DB.QueryRow(ctx, `SELECT email FROM users WHERE id = $1`, ws.ERPUserID).Scan(&email))
+	require.NoError(t, services.Deps.DB.QueryRow(ctx, `SELECT email FROM workspace_members WHERE id = $1`, ws.ERPUserID).Scan(&email))
 	return email
 }

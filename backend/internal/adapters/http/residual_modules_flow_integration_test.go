@@ -65,7 +65,7 @@ func residualFunctionHandler(
 	if err != nil {
 		t.Fatalf("new function handler: %v", err)
 	}
-	return testutil.NewIntegrationScopeMiddleware(tenantID, companyID, "it-"+userSuffix, "tenant_admin")(fh.Routes())
+	return testutil.NewIntegrationScopeMiddleware(tenantID, companyID, uuid.NewSHA1(uuid.NameSpaceOID, []byte("it-"+userSuffix)).String(), "tenant_admin")(fh.Routes())
 }
 
 // lifecycleFlowHandler stores row as entity in the integration tenant,

@@ -29,13 +29,13 @@ func TestUserStatusChecker(t *testing.T) {
 			t.Fatal(err)
 		}
 	}
-	if _, err := admin.Exec(ctx, `INSERT INTO users (id, tenant_id, email, password_hash, status) VALUES ($1, $2, $1 || '@example.com', 'x', 'active'), ($3, NULL, $3 || '@example.com', 'x', 'active')`, userID, tenantID, platformUser); err != nil {
+	if _, err := admin.Exec(ctx, `INSERT INTO workspace_members (id, tenant_id, email, password_hash, status) VALUES ($1::uuid, $2, $1 || '@example.com', 'x', 'active'), ($3::uuid, NULL, $3 || '@example.com', 'x', 'active')`, userID, tenantID, platformUser); err != nil {
 		t.Fatal(err)
 	}
 	t.Cleanup(func() {
 		bg := context.Background()
-		_, _ = admin.Exec(bg, `DELETE FROM users WHERE id = ANY($1)`, []string{userID, platformUser})
-		_, _ = admin.Exec(bg, `DELETE FROM tenants WHERE id = ANY($1)`, []string{tenantID, otherTenant})
+		_, _ = admin.Exec(bg, `DELETE FROM workspace_members WHERE id = ANY($1::uuid[])`, []string{userID, platformUser})
+		_, _ = admin.Exec(bg, `DELETE FROM tenants WHERE id = ANY($1::uuid[])`, []string{tenantID, otherTenant})
 	})
 
 	checker := authcore.NewDBUserStatusChecker(authcore.NewPoolDBTX(testutil.OpenIntegrationRLSDBPool(t, ctx)))
@@ -64,7 +64,7 @@ func TestUserStatusChecker(t *testing.T) {
 	if check(userID, tenantID) {
 		t.Fatal("a user of a deleted tenant passes")
 	}
-	if _, err := admin.Exec(ctx, `UPDATE users SET status = 'suspended' WHERE id = $1`, platformUser); err != nil {
+	if _, err := admin.Exec(ctx, `UPDATE workspace_members SET status = 'suspended' WHERE id = $1`, platformUser); err != nil {
 		t.Fatal(err)
 	}
 	if check(platformUser, "") {

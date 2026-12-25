@@ -125,7 +125,7 @@ const (
 				  AND c.company_id = workflows.company_id),
 			COALESCE((SELECT c.role FROM workflow_collaborators c
 				WHERE c.workflow_id = workflows.id AND c.tenant_id = workflows.tenant_id
-				  AND c.company_id = workflows.company_id AND c.user_id = ` + documentCallerArg + ` LIMIT 1), ''),
+				  AND c.company_id = workflows.company_id AND c.user_id::text = ` + documentCallerArg + ` LIMIT 1), ''),
 			last_run.id, last_run.status, last_run.mode, last_run.started_at, last_run.ended_at, last_run.created_at,
 			run_stats.runs, run_stats.succeeded, run_stats.failed`
 
@@ -133,7 +133,7 @@ const (
 	// and last run. The last run is the first entry of the workflow's
 	// newest-first run index (idx_workflow_executions_workflow_recent).
 	documentJoins = ` JOIN workflows ON workflows.id = page.id
-		LEFT JOIN users owner ON owner.id = workflows.created_by AND owner.tenant_id = workflows.tenant_id
+		LEFT JOIN workspace_members owner ON owner.id::text = workflows.created_by AND owner.tenant_id = workflows.tenant_id
 		LEFT JOIN workflow_shares share ON share.workflow_id = workflows.id
 			AND share.tenant_id = workflows.tenant_id AND share.company_id = workflows.company_id
 		LEFT JOIN LATERAL (

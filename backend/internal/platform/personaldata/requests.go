@@ -59,7 +59,7 @@ type Held struct {
 	NameStays int64 `json:"name_stays,omitempty"`
 }
 
-const accountName = `COALESCE((SELECT COALESCE(NULLIF(u.full_name, ''), u.email) FROM users u WHERE u.id = %s AND u.tenant_id = r.tenant_id), '')`
+const accountName = `COALESCE((SELECT COALESCE(NULLIF(u.full_name, ''), u.email) FROM workspace_members u WHERE u.id::text = %s AND u.tenant_id = r.tenant_id), '')`
 
 var requestColumns = `r.id, r.person_kind, r.person_id, r.person_name, r.kind, r.status, r.received_on::text, r.due_on::text,
 	COALESCE(r.note, ''), r.requested_by_id, ` + fmt.Sprintf(accountName, "r.requested_by_id") + `, ` + fmt.Sprintf(accountName, "r.decided_by_id") + `,

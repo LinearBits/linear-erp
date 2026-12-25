@@ -190,7 +190,7 @@ func (s *Service) change(ctx context.Context, request Request, t personalTable, 
 
 func (s *Service) redactCopies(ctx context.Context, request Request, ids, fields, called, accounts []string) error {
 	var n int64
-	if err := s.querier(ctx).QueryRow(ctx, `SELECT public.redact_erased_person($1, $2, $3, $4, $5)`,
+	if err := s.querier(ctx).QueryRow(ctx, `SELECT redact_erased_person($1, $2, $3, $4, $5)`,
 		request.ID, append(slices.Clone(ids), request.PersonID), fields, orEmpty(called), orEmpty(accounts)).Scan(&n); err != nil {
 		return fmt.Errorf("remove the person from the history: %w", err)
 	}

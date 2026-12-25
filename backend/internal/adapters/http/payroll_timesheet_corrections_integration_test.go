@@ -17,7 +17,7 @@ import (
 func (f *payrollFlow) staff(name string, rate float64) (employeeID, userID string) {
 	f.t.Helper()
 	userID = uuid.NewString()
-	f.exec(`INSERT INTO users (id, tenant_id, email, password_hash, full_name, status) VALUES ($1, $2, $3, 'x', $4, 'active')`,
+	f.exec(`INSERT INTO workspace_members (id, tenant_id, email, password_hash, full_name, status) VALUES ($1, $2, $3, 'x', $4, 'active')`,
 		userID, f.tenantID, userID+"@example.test", name)
 	return f.employee(name, map[string]any{"user_id": userID, "salary_type": "hourly", "hourly_rate": rate}), userID
 }

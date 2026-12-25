@@ -62,7 +62,7 @@ func seedShop(ctx context.Context, t *testing.T, pool *pgxpool.Pool, key []byte,
 	t.Cleanup(func() {
 		for _, table := range []string{
 			"employees", "workflow_executions", "workflows", "workflow_secrets", "webhook_delivery_queue", "webhooks",
-			"user_preferences", "company_mail_accounts", "users", "companies",
+			"user_preferences", "company_mail_accounts", "tenant_oidc_secrets", "workspace_members", "companies",
 		} {
 			_, _ = pool.Exec(context.Background(), `DELETE FROM `+table+` WHERE tenant_id = $1`, s.tenant)
 		}
@@ -79,8 +79,8 @@ func seedShop(ctx context.Context, t *testing.T, pool *pgxpool.Pool, key []byte,
 		require.NoError(t, err)
 		return sealed
 	}
-	exec(`UPDATE tenants SET oidc_client_secret_enc = $2 WHERE id = $1`, s.tenant, seal("workspace-secrets", s.tenant, "oidc"))
-	exec(`INSERT INTO users (id, tenant_id, email, password_hash) VALUES ($1, $2, $3, 'x')`, s.user, s.tenant, s.user+"@example.test")
+	exec(`INSERT INTO tenant_oidc_secrets (tenant_id, oidc_client_secret_enc) VALUES ($1, $2)`, s.tenant, seal("workspace-secrets", s.tenant, "oidc"))
+	exec(`INSERT INTO workspace_members (id, tenant_id, email, password_hash) VALUES ($1, $2, $3, 'x')`, s.user, s.tenant, s.user+"@example.test")
 	exec(`INSERT INTO user_preferences (tenant_id, user_id, security_settings) VALUES ($1, $2, jsonb_build_object('two_factor_enabled', true, 'totp_secret', $3::text, 'totp_secret_pending', $4::text, 'totp_last_step', 7))`,
 		s.tenant, s.user, seal("mfa-secrets", s.user, "seed"), seal("mfa-secrets", s.user, "pending"))
 	exec(`INSERT INTO company_mail_accounts (id, tenant_id, company_id, host, port, username, password_sealed, from_address) VALUES ($1, $2, $3, 'mail.example.test', 587, 'shop', $4, 'shop@example.test')`,
@@ -111,7 +111,7 @@ func (s shop) hire(ctx context.Context, t *testing.T, pool *pgxpool.Pool, key []
 func (s shop) opens(ctx context.Context, t *testing.T, pool *pgxpool.Pool, key []byte) {
 	t.Helper()
 	for want, q := range map[string]struct{ purpose, scope, sql, arg string }{
-		"oidc":       {"workspace-secrets", s.tenant, `SELECT oidc_client_secret_enc FROM tenants WHERE id = $1::uuid`, s.tenant},
+		"oidc":       {"workspace-secrets", s.tenant, `SELECT oidc_client_secret_enc FROM tenant_oidc_secrets WHERE tenant_id = $1::uuid`, s.tenant},
 		"seed":       {"mfa-secrets", s.user, `SELECT security_settings->>'totp_secret' FROM user_preferences WHERE user_id = $1`, s.user},
 		"pending":    {"mfa-secrets", s.user, `SELECT security_settings->>'totp_secret_pending' FROM user_preferences WHERE user_id = $1`, s.user},
 		"mail":       {"company-mail", s.company, `SELECT password_sealed FROM company_mail_accounts WHERE id = 'cm-' || $1`, s.user},
@@ -291,13 +291,11 @@ func TestEveryColumnForASealedValueIsATarget(t *testing.T) {
 		"system_settings.is_encrypted":                  "a yes or no",
 		"online_orders.secret_hash":                     "a one-way hash of the guest's link",
 		"ws_tickets.sealed":                             "sealed with the ticket itself, for under a minute",
-		"calendly_calendar_connections.credentials_enc": "sealed by the host with SECRETS_ENCRYPTION_KEY",
-		"calendly_calendar_oauth_states.verifier_enc":   "sealed by the host with SECRETS_ENCRYPTION_KEY",
 	}
 	for _, target := range targets {
 		known[target.table+"."+target.column] = "a target"
 	}
-	// By owner, not by schema: with ERP_SUITE_SCHEMAS=none the tables are in public.
+	// Filter by suite ownership across the `erp` schema.
 	owners, err := suiteownership.Build(pluginkit.All())
 	require.NoError(t, err)
 	rows, err := pool.Query(ctx, `SELECT table_name || '.' || column_name FROM information_schema.columns

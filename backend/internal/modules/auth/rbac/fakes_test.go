@@ -111,7 +111,7 @@ func (c repositoryRoleRows) Update(ctx context.Context, entity, id string, paylo
 			return nil, err
 		}
 		defaults, _, err := c.CRUDPort.List(ctx, entity, map[string]any{
-			"auth_user_id": row["auth_user_id"], "tenant_id": row["tenant_id"], "is_default": true,
+			"member_id": row["member_id"], "tenant_id": row["tenant_id"], "is_default": true,
 		}, 10, 0)
 		if err != nil {
 			return nil, err

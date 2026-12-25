@@ -45,7 +45,7 @@ func (r *postgresUserRepository) effectiveRoleRows(
 		       ur.warehouse_ids
 		FROM user_roles ur
 		LEFT JOIN roles r ON r.id = ur.role_id
-		WHERE ur.auth_user_id = $1
+		WHERE ur.member_id = $1
 		  AND `+effectiveUserRolePredicate+openCompanyRolePredicate+scopeClause, args...)
 	if err != nil {
 		return nil, err
@@ -182,7 +182,7 @@ func (r *postgresUserRepository) UserHasActiveRoleForCompany(ctx context.Context
 	err := r.readQuerier(ctx).QueryRow(ctx, `
 		SELECT EXISTS (
 			SELECT 1 FROM user_roles ur
-			WHERE ur.auth_user_id = $1
+			WHERE ur.member_id = $1
 			  AND ur.company_id = $2
 			  AND `+effectiveUserRolePredicate+openCompanyRolePredicate+`
 		)

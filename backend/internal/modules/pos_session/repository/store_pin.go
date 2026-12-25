@@ -29,7 +29,7 @@ import (
 func accountRoleInSQL(roles string) string {
 	return `EXISTS (
 			SELECT 1 FROM user_roles ur
-			WHERE ur.auth_user_id = u.id AND ur.tenant_id = u.tenant_id AND ur.deleted_at IS NULL
+			WHERE ur.member_id = u.id AND ur.tenant_id = u.tenant_id AND ur.deleted_at IS NULL
 				AND COALESCE(ur.is_active, true)
 				AND LOWER(COALESCE(NULLIF(ur.status, ''), 'active')) = 'active'
 				AND (ur.valid_from IS NULL OR ur.valid_from <= NOW())
@@ -51,7 +51,7 @@ const roleReachesTillSQL = `(cardinality(ur.warehouse_ids) = 0 OR e.till_warehou
 // does not let such a person in either.
 const staffElsewhereSQL = `COALESCE((
 		SELECT NOT bool_or(` + roleReachesTillSQL + `) FROM user_roles ur
-		WHERE ur.auth_user_id = u.id AND ur.tenant_id = u.tenant_id AND ur.deleted_at IS NULL
+		WHERE ur.member_id = u.id AND ur.tenant_id = u.tenant_id AND ur.deleted_at IS NULL
 			AND COALESCE(ur.is_active, true)
 			AND LOWER(COALESCE(NULLIF(ur.status, ''), 'active')) = 'active'
 			AND (ur.valid_from IS NULL OR ur.valid_from <= NOW())
@@ -70,7 +70,7 @@ const (
 // in the workspace. Only then does the HR record's pos_role say what they may
 // do at the till.
 const neverGrantedSQL = `NOT EXISTS (
-			SELECT 1 FROM user_roles ur WHERE ur.auth_user_id = u.id AND ur.tenant_id = u.tenant_id
+			SELECT 1 FROM user_roles ur WHERE ur.member_id = u.id AND ur.tenant_id = u.tenant_id
 		)`
 
 // posRoleTierSQL maps an employee to the PIN role tier: pos_admin, supervisor
@@ -102,7 +102,7 @@ func tillAssignmentSQL(column string) string {
 	return `COALESCE((
 		SELECT ` + column + ` FROM user_roles ur
 		LEFT JOIN roles r ON r.id = ur.role_id AND r.deleted_at IS NULL
-		WHERE ur.auth_user_id = u.id AND ur.tenant_id = u.tenant_id AND ur.deleted_at IS NULL
+		WHERE ur.member_id = u.id AND ur.tenant_id = u.tenant_id AND ur.deleted_at IS NULL
 			AND COALESCE(ur.is_active, true)
 			AND LOWER(COALESCE(NULLIF(ur.status, ''), 'active')) = 'active'
 			AND (ur.valid_from IS NULL OR ur.valid_from <= NOW())
@@ -140,7 +140,7 @@ const heldRolesSQL = `COALESCE((
 				'c', COALESCE(ur.company_id, ''), 'w', ur.warehouse_ids)
 			ORDER BY array_position(` + tillRoleOrderSQL + `, LOWER(COALESCE(NULLIF(ur.base_role_type, ''), ur.role_type, ''))), ur.created_at, ur.id)
 		FROM user_roles ur
-		WHERE ur.auth_user_id = u.id AND ur.tenant_id = u.tenant_id AND ur.deleted_at IS NULL
+		WHERE ur.member_id = u.id AND ur.tenant_id = u.tenant_id AND ur.deleted_at IS NULL
 			AND COALESCE(ur.is_active, true)
 			AND LOWER(COALESCE(NULLIF(ur.status, ''), 'active')) = 'active'
 			AND (ur.valid_from IS NULL OR ur.valid_from <= NOW())
@@ -195,7 +195,7 @@ func (s *Store) LoadPin(ctx context.Context, tenantID, companyID, userID, wareho
 			COALESCE(e.allowed_warehouse_ids, '{}'::text[]), COALESCE(e.allowed_register_ids, '{}'::text[]),
 			`+heldRolesSQL+`
 		FROM `+fmt.Sprintf(tillStaffRecordsetSQL, "$4")+`
-		JOIN users u ON u.id = e.user_id AND u.tenant_id::text = e.tenant_id AND `+activeUserSQL+`
+		JOIN workspace_members u ON u.id::text = e.user_id AND u.tenant_id::text = e.tenant_id AND `+activeUserSQL+`
 		JOIN companies c ON c.id = e.company_id AND c.tenant_id::text = e.tenant_id
 			AND c.deleted_at IS NULL AND COALESCE(c.is_active, true) AND NOT COALESCE(c.archived, false)
 		WHERE e.user_id = $1 AND e.tenant_id = $2 AND e.company_id = $3 AND `+activeEmployeeSQL+`

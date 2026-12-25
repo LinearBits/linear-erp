@@ -30,7 +30,7 @@ func newAccessWorld(t *testing.T) *approvalsWorld {
 func (w *approvalsWorld) give(user, role, roleID string, branches ...string) string {
 	w.t.Helper()
 	id := uuid.NewString()
-	w.exec(`INSERT INTO user_roles (id, tenant_id, company_id, auth_user_id, role_type, role_id, is_active, status, warehouse_ids)
+	w.exec(`INSERT INTO user_roles (id, tenant_id, company_id, member_id, role_type, role_id, is_active, status, warehouse_ids)
 		VALUES ($1, $2, $3, $4, $5, NULLIF($6, ''), true, 'active', COALESCE($7::text[], '{}'))`, id, w.tenantID, w.companyID, user, role, roleID, branches)
 	return id
 }
@@ -170,11 +170,11 @@ func TestAccessReviewIsSignedOffAsItWasSeen(t *testing.T) {
 	branch := uuid.NewString()
 	w.exec(`INSERT INTO warehouses (id, tenant_id, company_id, name) VALUES ($1, $2, $3, 'Giza branch')`, branch, w.tenantID, w.companyID)
 	cashier := w.member("cashier", branch)
-	w.exec(`UPDATE users SET last_login_at = '2026-11-02T09:00:00Z' WHERE id = $1`, cashier)
+	w.exec(`UPDATE workspace_members SET last_login_at = '2026-11-02T09:00:00Z' WHERE id = $1`, cashier)
 	suspended := w.member("sales_rep")
-	w.exec(`UPDATE users SET status = 'suspended' WHERE id = $1`, suspended)
+	w.exec(`UPDATE workspace_members SET status = 'suspended' WHERE id = $1`, suspended)
 	left := w.member("viewer")
-	w.exec(`UPDATE user_roles SET is_active = false WHERE auth_user_id = $1`, left)
+	w.exec(`UPDATE user_roles SET is_active = false WHERE member_id = $1`, left)
 
 	review := w.ok(admin, "company_admin", "getAccessReview", nil)
 	if n := len(review["people"].([]any)); n != 4 {
@@ -245,7 +245,7 @@ func TestAccessReviewIsSignedOffAsItWasSeen(t *testing.T) {
 func TestAccessReviewForgetsAnErasedPerson(t *testing.T) {
 	w := newAccessWorld(t)
 	admin, clerk := w.member("company_admin"), w.member("cashier")
-	w.exec(`UPDATE users SET last_login_at = '2026-11-02T09:00:00Z' WHERE id = ANY ($1)`, []string{admin, clerk})
+	w.exec(`UPDATE workspace_members SET last_login_at = '2026-11-02T09:00:00Z' WHERE id = ANY ($1::uuid[])`, []string{admin, clerk})
 	seen := w.ok(admin, "company_admin", "getAccessReview", nil)["fingerprint"]
 	w.ok(admin, "company_admin", "signOffAccessReview", map[string]any{"fingerprint": seen, "note": ""})
 	for _, table := range authPersonalData() {

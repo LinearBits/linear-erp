@@ -33,7 +33,7 @@ class Sentiment(TextClassifierTask):
     domain: ClassVar[str] = "nlp"
     title: ClassVar[str] = "Sentiment analysis"
     description: ClassVar[str] = "Classify customer feedback as positive or negative."
-    output_target: ClassVar[str] = "ml.predictions"
+    output_target: ClassVar[str] = "erp.ml_predictions"
 
     objective: ClassVar[str] = "binary"
     num_classes: ClassVar[int] = 2

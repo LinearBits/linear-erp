@@ -16,7 +16,7 @@ func openAPIPeopleCreateFixtures(
 
 	employeeID := refs["employee"]
 	var reviewerID string
-	if err := pool.QueryRow(ctx, `SELECT employee_id FROM users WHERE id = $1 AND tenant_id = $2`, userID, tenantID).Scan(&reviewerID); err != nil {
+	if err := pool.QueryRow(ctx, `SELECT employee_id FROM workspace_members WHERE id = $1 AND tenant_id = $2`, userID, tenantID).Scan(&reviewerID); err != nil {
 		t.Fatalf("find performance review fixture reviewer: %v", err)
 	}
 

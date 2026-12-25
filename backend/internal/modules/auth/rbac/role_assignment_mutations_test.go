@@ -56,7 +56,7 @@ func roleMutationService(t *testing.T) (*Service, *testutil.MockEntityRepository
 func TestAssignUserRole_PendingElevationIsNeverActive(t *testing.T) {
 	svc, repo, audits := roleMutationService(t)
 	repo.Seed("UserRole", map[string]any{
-		"id": "requester-admin", "auth_user_id": "requester", "tenant_id": "t1",
+		"id": "requester-admin", "member_id": "requester", "tenant_id": "t1",
 		"role_type": "tenant_admin", "status": "active", "is_active": true, "is_default": true,
 	})
 	ctx := tenant.WithScope(context.Background(), tenant.Scope{
@@ -202,7 +202,7 @@ func TestAssignUserRoles_RejectsCompanyOutsideCallerTenant(t *testing.T) {
 func TestAssignUserRole_ProtectsSoleTenantAdminFromScheduledReplacement(t *testing.T) {
 	svc, repo, _ := roleMutationService(t)
 	repo.Seed("UserRole", map[string]any{
-		"id": "only-admin", "auth_user_id": "target", "tenant_id": "t1",
+		"id": "only-admin", "member_id": "target", "tenant_id": "t1",
 		"role_type": "tenant_admin", "status": "active", "is_active": true, "is_default": true,
 	})
 	start := time.Now().Add(time.Hour).UTC().Format(time.RFC3339)
@@ -223,7 +223,7 @@ func TestAssignUserRole_ProtectsSoleTenantAdminFromScheduledReplacement(t *testi
 func TestUpdateUserRoleAssignment_ActivationEnforcesHierarchy(t *testing.T) {
 	svc, repo, _ := roleMutationService(t)
 	repo.Seed("UserRole", map[string]any{
-		"id": "pending-admin", "auth_user_id": "target", "tenant_id": "t1", "company_id": "c1",
+		"id": "pending-admin", "member_id": "target", "tenant_id": "t1", "company_id": "c1",
 		"role_type": "tenant_admin", "status": "pending", "is_active": false,
 	})
 	status := "active"
@@ -246,7 +246,7 @@ func TestUpdateUserRoleAssignment_ActivationEnforcesHierarchy(t *testing.T) {
 func TestRevokeUserRole_ProtectsLastActiveTenantAdmin(t *testing.T) {
 	svc, repo, _ := roleMutationService(t)
 	repo.Seed("UserRole", map[string]any{
-		"id": "only-admin", "auth_user_id": "admin-1", "tenant_id": "t1",
+		"id": "only-admin", "member_id": "admin-1", "tenant_id": "t1",
 		"role_type": "tenant_admin", "status": "active", "is_active": true, "is_default": true,
 	})
 	ctx := tenant.WithScope(context.Background(), tenant.Scope{
@@ -264,7 +264,7 @@ func TestRevokeUserRole_ProtectsLastActiveTenantAdmin(t *testing.T) {
 func TestUpdateUserRoleAssignment_RejectsExpiryOnSoleTenantAdmin(t *testing.T) {
 	svc, repo, _ := roleMutationService(t)
 	repo.Seed("UserRole", map[string]any{
-		"id": "only-admin", "auth_user_id": "admin-1", "tenant_id": "t1",
+		"id": "only-admin", "member_id": "admin-1", "tenant_id": "t1",
 		"role_type": "tenant_admin", "status": "active", "is_active": true, "is_default": true,
 	})
 	expiresAt := time.Now().Add(24 * time.Hour).UTC().Format(time.RFC3339)
@@ -286,11 +286,11 @@ func TestRevokeUserRole_PromotesAnotherDefaultAndAudits(t *testing.T) {
 	svc, repo, audits := roleMutationService(t)
 	repo.Seed("UserRole",
 		map[string]any{
-			"id": "default-role", "auth_user_id": "target", "tenant_id": "t1", "company_id": "c1",
+			"id": "default-role", "member_id": "target", "tenant_id": "t1", "company_id": "c1",
 			"role_type": "manager", "status": "active", "is_active": true, "is_default": true,
 		},
 		map[string]any{
-			"id": "other-role", "auth_user_id": "target", "tenant_id": "t1", "company_id": "c2",
+			"id": "other-role", "member_id": "target", "tenant_id": "t1", "company_id": "c2",
 			"role_type": "cashier", "status": "active", "is_active": true, "is_default": false,
 		},
 	)
@@ -325,11 +325,11 @@ func TestRevokeUserRoles_AtomicallyRejectsCrossCompanySet(t *testing.T) {
 	svc, repo, audits := roleMutationService(t)
 	repo.Seed("UserRole",
 		map[string]any{
-			"id": "company-one", "auth_user_id": "target", "tenant_id": "t1", "company_id": "c1",
+			"id": "company-one", "member_id": "target", "tenant_id": "t1", "company_id": "c1",
 			"role_type": "cashier", "status": "active", "is_active": true,
 		},
 		map[string]any{
-			"id": "company-two", "auth_user_id": "target", "tenant_id": "t1", "company_id": "c2",
+			"id": "company-two", "member_id": "target", "tenant_id": "t1", "company_id": "c2",
 			"role_type": "cashier", "status": "active", "is_active": true,
 		},
 	)
@@ -352,11 +352,11 @@ func TestRevokeUserRoles_TenantAdminRevokesAuthorizedSet(t *testing.T) {
 	svc, repo, audits := roleMutationService(t)
 	repo.Seed("UserRole",
 		map[string]any{
-			"id": "company-one", "auth_user_id": "target", "tenant_id": "t1", "company_id": "c1",
+			"id": "company-one", "member_id": "target", "tenant_id": "t1", "company_id": "c1",
 			"role_type": "manager", "status": "active", "is_active": true, "is_default": true,
 		},
 		map[string]any{
-			"id": "company-two", "auth_user_id": "target", "tenant_id": "t1", "company_id": "c2",
+			"id": "company-two", "member_id": "target", "tenant_id": "t1", "company_id": "c2",
 			"role_type": "cashier", "status": "active", "is_active": true,
 		},
 	)
@@ -384,29 +384,29 @@ func TestRevokeUserRoles_NeutralizesPendingFutureAndInactiveAssignments(t *testi
 	svc, repo, audits := roleMutationService(t)
 	repo.Seed("UserRole",
 		map[string]any{
-			"id": "pending", "auth_user_id": "target", "tenant_id": "t1", "company_id": "c1",
+			"id": "pending", "member_id": "target", "tenant_id": "t1", "company_id": "c1",
 			"role_type": "cashier", "status": "pending", "is_active": false, "is_default": true,
 		},
 		map[string]any{
-			"id": "future", "auth_user_id": "target", "tenant_id": "t1", "company_id": "c1",
+			"id": "future", "member_id": "target", "tenant_id": "t1", "company_id": "c1",
 			"role_type": "viewer", "status": "active", "is_active": true, "is_default": false,
 			"valid_from": time.Now().Add(time.Hour).UTC(),
 		},
 		map[string]any{
-			"id": "inactive", "auth_user_id": "target", "tenant_id": "t1", "company_id": "c1",
+			"id": "inactive", "member_id": "target", "tenant_id": "t1", "company_id": "c1",
 			"role_type": "viewer", "status": "inactive", "is_active": false, "is_default": false,
 		},
 		map[string]any{
-			"id": "rejected", "auth_user_id": "target", "tenant_id": "t1", "company_id": "c1",
+			"id": "rejected", "member_id": "target", "tenant_id": "t1", "company_id": "c1",
 			"role_type": "viewer", "status": "rejected", "is_active": false, "is_default": false,
 		},
 		map[string]any{
-			"id": "expired", "auth_user_id": "target", "tenant_id": "t1", "company_id": "c1",
+			"id": "expired", "member_id": "target", "tenant_id": "t1", "company_id": "c1",
 			"role_type": "viewer", "status": "active", "is_active": true, "is_default": false,
 			"expires_at": time.Now().Add(-time.Hour).UTC(),
 		},
 		map[string]any{
-			"id": "already-revoked", "auth_user_id": "target", "tenant_id": "t1", "company_id": "c1",
+			"id": "already-revoked", "member_id": "target", "tenant_id": "t1", "company_id": "c1",
 			"role_type": "viewer", "status": "revoked", "is_active": false, "is_default": false,
 		},
 	)
@@ -437,11 +437,11 @@ func TestRevokeUserRoles_RejectsTenantWideRowForCompanyAdminBeforeMutation(t *te
 	svc, repo, _ := roleMutationService(t)
 	repo.Seed("UserRole",
 		map[string]any{
-			"id": "company-role", "auth_user_id": "target", "tenant_id": "t1", "company_id": "c1",
+			"id": "company-role", "member_id": "target", "tenant_id": "t1", "company_id": "c1",
 			"role_type": "cashier", "status": "active", "is_active": true,
 		},
 		map[string]any{
-			"id": "tenant-role", "auth_user_id": "target", "tenant_id": "t1",
+			"id": "tenant-role", "member_id": "target", "tenant_id": "t1",
 			"role_type": "tenant_admin", "status": "active", "is_active": true,
 		},
 	)
@@ -464,11 +464,11 @@ func TestUpdateUserRoleAssignment_DefaultIsAtomicAndScoped(t *testing.T) {
 	svc, repo, _ := roleMutationService(t)
 	repo.Seed("UserRole",
 		map[string]any{
-			"id": "old-default", "auth_user_id": "target", "tenant_id": "t1", "company_id": "c1",
+			"id": "old-default", "member_id": "target", "tenant_id": "t1", "company_id": "c1",
 			"role_type": "manager", "status": "active", "is_active": true, "is_default": true,
 		},
 		map[string]any{
-			"id": "new-default", "auth_user_id": "target", "tenant_id": "t1", "company_id": "c2",
+			"id": "new-default", "member_id": "target", "tenant_id": "t1", "company_id": "c2",
 			"role_type": "cashier", "status": "active", "is_active": true, "is_default": false,
 		},
 	)
@@ -490,11 +490,11 @@ func TestUpdateUserRoleAssignment_DefaultSyncsUserLandingCompanyInsideTransactio
 	repo := testutil.NewMockEntityRepository()
 	repo.Seed("UserRole",
 		map[string]any{
-			"id": "old-default", "auth_user_id": "target", "tenant_id": "t1", "company_id": "c1",
+			"id": "old-default", "member_id": "target", "tenant_id": "t1", "company_id": "c1",
 			"role_type": "manager", "status": "active", "is_active": true, "is_default": true,
 		},
 		map[string]any{
-			"id": "new-default", "auth_user_id": "target", "tenant_id": "t1", "company_id": "c2",
+			"id": "new-default", "member_id": "target", "tenant_id": "t1", "company_id": "c2",
 			"role_type": "cashier", "status": "active", "is_active": true, "is_default": false,
 		},
 	)
@@ -533,15 +533,15 @@ func TestUpdateUserRoleAssignment_TenantWideDefaultSyncsDeterministicLandingComp
 	repo := testutil.NewMockEntityRepository()
 	repo.Seed("UserRole",
 		map[string]any{
-			"id": "tenant-default", "auth_user_id": "target", "tenant_id": "t1",
+			"id": "tenant-default", "member_id": "target", "tenant_id": "t1",
 			"role_type": "tenant_admin", "status": "active", "is_active": true, "is_default": false,
 		},
 		map[string]any{
-			"id": "company-two", "auth_user_id": "target", "tenant_id": "t1", "company_id": "c2",
+			"id": "company-two", "member_id": "target", "tenant_id": "t1", "company_id": "c2",
 			"role_type": "cashier", "status": "active", "is_active": true, "is_default": false,
 		},
 		map[string]any{
-			"id": "company-one", "auth_user_id": "target", "tenant_id": "t1", "company_id": "c1",
+			"id": "company-one", "member_id": "target", "tenant_id": "t1", "company_id": "c1",
 			"role_type": "cashier", "status": "active", "is_active": true, "is_default": false,
 		},
 	)
@@ -570,7 +570,7 @@ func TestUpdateUserRoleAssignment_TenantWideDefaultSyncsDeterministicLandingComp
 func TestUpdateUserRoleAssignment_CompanyAdminCannotChangeTenantDefault(t *testing.T) {
 	svc, repo, _ := roleMutationService(t)
 	repo.Seed("UserRole", map[string]any{
-		"id": "assignment", "auth_user_id": "target", "tenant_id": "t1", "company_id": "c1",
+		"id": "assignment", "member_id": "target", "tenant_id": "t1", "company_id": "c1",
 		"role_type": "cashier", "status": "active", "is_active": true, "is_default": false,
 	})
 	makeDefault := true
@@ -595,7 +595,7 @@ func TestUpdateUserRoleAssignment_ExactRoleEditValidatesCustomRole(t *testing.T)
 		"base_role_type": "cashier", "is_active": true,
 	})
 	repo.Seed("UserRole", map[string]any{
-		"id": "assignment", "auth_user_id": "target", "tenant_id": "t1", "company_id": "c1",
+		"id": "assignment", "member_id": "target", "tenant_id": "t1", "company_id": "c1",
 		"role_type": "manager", "status": "active", "is_active": true, "is_default": true,
 	})
 	roleType := "cashier"
@@ -617,7 +617,7 @@ func TestUpdateUserRoleAssignment_ExactRoleEditValidatesCustomRole(t *testing.T)
 func TestUpdateUserRoleAssignment_RejectsCrossCompanyMutation(t *testing.T) {
 	svc, repo, _ := roleMutationService(t)
 	repo.Seed("UserRole", map[string]any{
-		"id": "other-company", "auth_user_id": "target", "tenant_id": "t1", "company_id": "c2",
+		"id": "other-company", "member_id": "target", "tenant_id": "t1", "company_id": "c2",
 		"role_type": "cashier", "status": "active", "is_active": true,
 	})
 	inactive := false
@@ -634,7 +634,7 @@ func TestUpdateUserRoleAssignment_RejectsCrossCompanyMutation(t *testing.T) {
 func TestUpdateUserRoleAssignment_AuditsTargetCompanyScope(t *testing.T) {
 	svc, repo, audits := roleMutationService(t)
 	repo.Seed("UserRole", map[string]any{
-		"id": "other-company", "auth_user_id": "target", "tenant_id": "t1", "company_id": "c2",
+		"id": "other-company", "member_id": "target", "tenant_id": "t1", "company_id": "c2",
 		"role_type": "cashier", "status": "active", "is_active": true,
 	})
 	inactive := false
@@ -749,11 +749,11 @@ func TestUpdateUserRoleAssignment_SchedulingDefaultPromotesEffectiveFallback(t *
 	svc, repo, _ := roleMutationService(t)
 	repo.Seed("UserRole",
 		map[string]any{
-			"id": "scheduled", "auth_user_id": "target", "tenant_id": "t1", "company_id": "c1",
+			"id": "scheduled", "member_id": "target", "tenant_id": "t1", "company_id": "c1",
 			"role_type": "cashier", "status": "active", "is_active": true, "is_default": true,
 		},
 		map[string]any{
-			"id": "fallback", "auth_user_id": "target", "tenant_id": "t1", "company_id": "c1",
+			"id": "fallback", "member_id": "target", "tenant_id": "t1", "company_id": "c1",
 			"role_type": "viewer", "status": "active", "is_active": true, "is_default": false,
 		},
 	)
@@ -808,7 +808,7 @@ func TestAssignUserRole_RejectsNonContinuousSoleTenantAdmin(t *testing.T) {
 func TestUpdateUserRoleAssignment_EnforcesRoleScopeParity(t *testing.T) {
 	svc, repo, _ := roleMutationService(t)
 	repo.Seed("UserRole", map[string]any{
-		"id": "assignment", "auth_user_id": "target", "tenant_id": "t1", "company_id": "c1",
+		"id": "assignment", "member_id": "target", "tenant_id": "t1", "company_id": "c1",
 		"role_type": "cashier", "status": "active", "is_active": true,
 	})
 	tenantAdmin := "tenant_admin"
@@ -824,11 +824,11 @@ func TestUpdateUserRoleAssignment_CompanyAdminCanDeactivateAndPreserveDefault(t 
 	svc, repo, _ := roleMutationService(t)
 	repo.Seed("UserRole",
 		map[string]any{
-			"id": "old-default", "auth_user_id": "target", "tenant_id": "t1", "company_id": "c1",
+			"id": "old-default", "member_id": "target", "tenant_id": "t1", "company_id": "c1",
 			"role_type": "cashier", "status": "active", "is_active": true, "is_default": true,
 		},
 		map[string]any{
-			"id": "fallback", "auth_user_id": "target", "tenant_id": "t1", "company_id": "c1",
+			"id": "fallback", "member_id": "target", "tenant_id": "t1", "company_id": "c1",
 			"role_type": "viewer", "status": "active", "is_active": true, "is_default": false,
 		},
 	)
@@ -883,7 +883,7 @@ func TestRoleChange_BaseRoleTypeFollowsRoleType(t *testing.T) {
 	// An invitation or tenant provisioning stores base_role_type next to
 	// role_type, and sign-in reads it first.
 	seed := map[string]any{
-		"id": "assignment", "auth_user_id": "target", "tenant_id": "t1", "company_id": "c1",
+		"id": "assignment", "member_id": "target", "tenant_id": "t1", "company_id": "c1",
 		"role_type": "manager", "base_role_type": "manager", "status": "active", "is_active": true, "is_default": true,
 	}
 	ctx := tenant.WithScope(context.Background(), tenant.Scope{
@@ -922,7 +922,7 @@ func TestRoleChange_BaseRoleTypeFollowsRoleType(t *testing.T) {
 func TestRevokeUserRole_ScheduledGrantNeedsTheRankOfAnActiveOne(t *testing.T) {
 	svc, repo, _ := roleMutationService(t)
 	repo.Seed("UserRole", map[string]any{
-		"id": "scheduled-admin", "auth_user_id": "target", "tenant_id": "t1", "company_id": "c1",
+		"id": "scheduled-admin", "member_id": "target", "tenant_id": "t1", "company_id": "c1",
 		"role_type": "company_admin", "status": "active", "is_active": true,
 		"valid_from": time.Now().Add(time.Hour).UTC(),
 	})
@@ -947,15 +947,15 @@ func TestRoleAssignment_CompanyCallerLeavesDefaultHeldInAnotherCompany(t *testin
 	repo := testutil.NewMockEntityRepository()
 	repo.Seed("UserRole",
 		map[string]any{
-			"id": "staff-other-company", "auth_user_id": "staff", "tenant_id": "t1", "company_id": "c2",
+			"id": "staff-other-company", "member_id": "staff", "tenant_id": "t1", "company_id": "c2",
 			"role_type": "cashier", "status": "active", "is_active": true, "is_default": true,
 		},
 		map[string]any{
-			"id": "staff-own-company", "auth_user_id": "staff", "tenant_id": "t1", "company_id": "c1",
+			"id": "staff-own-company", "member_id": "staff", "tenant_id": "t1", "company_id": "c1",
 			"role_type": "cashier", "status": "active", "is_active": true, "is_default": false,
 		},
 		map[string]any{
-			"id": "newcomer-other-company", "auth_user_id": "newcomer", "tenant_id": "t1", "company_id": "c2",
+			"id": "newcomer-other-company", "member_id": "newcomer", "tenant_id": "t1", "company_id": "c2",
 			"role_type": "cashier", "status": "active", "is_active": true, "is_default": true,
 		},
 	)

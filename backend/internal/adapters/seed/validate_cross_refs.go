@@ -61,18 +61,18 @@ func validateCrossFileRefs(seedDataDir, profile string) error {
 	for i, r := range roles {
 		if _, ok := r["user_id"]; ok {
 			return fmt.Errorf(
-				"user_roles.json: role at index %d (id=%s): remove obsolete user_id field; use auth_user_id only",
+				"user_roles.json: role at index %d (id=%s): remove obsolete user_id field; use member_id only",
 				i,
 				strVal(r["id"]),
 			)
 		}
-		uid := strVal(r["auth_user_id"])
+		uid := seedUserRoleMemberID(r)
 		if uid == "" {
-			return fmt.Errorf("user_roles.json: role at index %d (id=%s): auth_user_id is required", i, strVal(r["id"]))
+			return fmt.Errorf("user_roles.json: role at index %d (id=%s): member_id is required", i, strVal(r["id"]))
 		}
 		if !userIDs[uid] {
 			return fmt.Errorf(
-				"user_roles.json: role at index %d (id=%s): auth_user_id %q not found in users.json",
+				"user_roles.json: role at index %d (id=%s): member_id %q not found in users.json",
 				i,
 				strVal(r["id"]),
 				uid,

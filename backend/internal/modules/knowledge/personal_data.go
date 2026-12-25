@@ -7,7 +7,7 @@ var personalData = []pluginkit.PersonalTable{
 	{
 		Table: "documents", Of: pluginkit.PersonEmployee, Label: "Documents",
 		OnlyNamed: true,
-		Where:     "t.author_id = ANY ($3)",
+		Where:     "t.author_id::text = ANY ($3)",
 		Names:     []string{"author_name"},
 	},
 	{

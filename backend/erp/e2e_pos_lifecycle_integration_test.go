@@ -49,9 +49,9 @@ func TestE2E_MultiWorkspaceSubdomainBulkUploadMultiLocationPOSAndReports(t *test
 
 	profileID := uuid.NewString()
 	ownerEmail := uniqueEmail("retail-owner")
-	_, err := pool.Exec(ctx, `INSERT INTO profiles (id, email, display_name) VALUES ($1, $2, 'Retail Owner')`, profileID, ownerEmail)
+	_, err := pool.Exec(ctx, `INSERT INTO identity.users (id, email, display_name) VALUES ($1, $2, 'Retail Owner')`, profileID, ownerEmail)
 	require.NoError(t, err)
-	t.Cleanup(func() { _, _ = pool.Exec(context.Background(), `DELETE FROM profiles WHERE id = $1`, profileID) })
+	t.Cleanup(func() { _, _ = pool.Exec(context.Background(), `DELETE FROM identity.users WHERE id = $1`, profileID) })
 
 	// -------------------------------------------------------------------------
 	// 1. Multi-workspace creation with custom subdomains + host resolution
@@ -358,7 +358,7 @@ func TestE2E_MultiWorkspaceSubdomainBulkUploadMultiLocationPOSAndReports(t *test
 	// Confirm POS-only staff have users.pos_only = true and do not show up in back-office workspace listings.
 	var posOnlyEmail string
 	var isPosOnly bool
-	require.NoError(t, pool.QueryRow(ctx, `SELECT email, pos_only FROM users WHERE id = $1`, cashierDtUser).Scan(&posOnlyEmail, &isPosOnly))
+	require.NoError(t, pool.QueryRow(ctx, `SELECT email, pos_only FROM workspace_members WHERE id = $1`, cashierDtUser).Scan(&posOnlyEmail, &isPosOnly))
 	require.True(t, isPosOnly)
 	posWorkspaces, err := rt.ListWorkspacesForEmail(ctx, posOnlyEmail)
 	require.NoError(t, err)

@@ -49,7 +49,7 @@ func TestPrivateWorkflowVisibility_Integration(t *testing.T) {
 		_, _ = pool.Exec(c, `DELETE FROM workflow_collaborators WHERE workflow_id = $1`, wf.ID)
 		_, _ = pool.Exec(c, `DELETE FROM workflow_shares WHERE workflow_id = $1`, wf.ID)
 		_, _ = pool.Exec(c, `DELETE FROM workflows WHERE id = $1`, wf.ID)
-		_, _ = pool.Exec(c, `DELETE FROM users WHERE id = $1`, collab)
+		_, _ = pool.Exec(c, `DELETE FROM workspace_members WHERE id = $1`, collab)
 	})
 	if got, err := store.GetWorkflow(as(owner), wf.ID); err != nil || got.CreatedBy != owner {
 		t.Fatalf("new workflow: owner=%v err=%v", got, err)
@@ -82,7 +82,7 @@ func TestPrivateWorkflowVisibility_Integration(t *testing.T) {
 		}
 	}
 
-	if _, err := pool.Exec(tenant.BypassContext(base), `INSERT INTO users (id, email, password_hash, tenant_id) VALUES ($1, $2, 'x', $3)`,
+	if _, err := pool.Exec(tenant.BypassContext(base), `INSERT INTO workspace_members (id, email, password_hash, tenant_id) VALUES ($1, $2, 'x', $3)`,
 		collab, collabEmail, tenantID); err != nil {
 		t.Fatalf("seed collaborator: %v", err)
 	}

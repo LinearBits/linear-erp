@@ -214,7 +214,7 @@ func (s *Service) endCompanyRoles(ctx context.Context, user *types.User, employe
 	}
 	tenantID := stringutil.FirstNonEmpty(scope.TenantID, user.TenantID)
 	rows, _, err := s.crud.List(ctx, "UserRole", map[string]any{
-		"auth_user_id": user.ID, "tenant_id": tenantID, "company_id": companyID, "__skip_total": true,
+		"member_id": user.ID, "tenant_id": tenantID, "company_id": companyID, "__skip_total": true,
 	}, 100, 0)
 	if err != nil {
 		return apperr.Internal("list the person's roles in the company", err)

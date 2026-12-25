@@ -59,15 +59,15 @@ func TestUserRole_filterAllowlist_survivesPluginBootstrap(t *testing.T) {
 		t.Fatalf("bootstrap plugins: %v", err)
 	}
 	err := entitypolicy.ValidateFilterFields("UserRole", map[string]any{
-		"auth_user_id": map[string]any{"$in": []string{"u1"}},
-		"is_active":    true,
-		"tenant_id":    "t1",
+		"member_id": map[string]any{"$in": []string{"u1"}},
+		"is_active": true,
+		"tenant_id": "t1",
 	})
 	if err != nil {
 		t.Fatalf("expected bootstrap UserRole filters to pass: %v", err)
 	}
 	allowed := entitypolicy.AllowedFilterFields("UserRole")
-	for _, field := range []string{"auth_user_id", "is_active"} {
+	for _, field := range []string{"member_id", "is_active"} {
 		if !slices.Contains(allowed, field) {
 			t.Fatalf("missing %q in AllowedFilterFields after bootstrap: %v", field, allowed)
 		}

@@ -31,6 +31,8 @@ func tableRequiresTenantScope(table string) bool {
 		"companies",
 		"user",
 		"users",
+		"workspacemember",
+		"workspacemembers",
 		"auditlog",
 		"auditlogs":
 		return false
@@ -47,7 +49,7 @@ func tableRequiresTenantScope(table string) bool {
 // and row-level security is off for platform and job contexts.
 func tableHasOptionalTenantColumn(table string) bool {
 	switch normalizeTableName(table) {
-	case "company", "companies", "user", "users", "userrole", "userroles", "auditlog", "auditlogs":
+	case "company", "companies", "user", "users", "workspacemember", "workspacemembers", "userrole", "userroles", "auditlog", "auditlogs":
 		return true
 	default:
 		return false

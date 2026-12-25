@@ -1,4 +1,4 @@
-"""Postgres access layer (read-only for the ERP; owns the ``ml`` schema).
+"""Postgres access layer (read-only for the ERP; owns ``erp.ml_*`` prediction tables).
 
 All engine creation is lazy so the package imports fine with no database. Data
 pulls should go through ``linearml_erp.core.data_access`` which adds tenant scoping
@@ -42,11 +42,12 @@ class SchemaError(RuntimeError):
 @lru_cache(maxsize=1)
 def _build_engine_cached() -> Engine:
     s = get_settings().db
+    ml_schema = _validate_pg_ident(s.ml_schema, kind="schema")
     connect_args: dict[str, Any] = {}
     if s.url.startswith("postgresql"):
         connect_args = {
             "connect_timeout": s.connect_timeout,
-            "options": f"-c statement_timeout={s.statement_timeout_ms}",
+            "options": f"-c statement_timeout={s.statement_timeout_ms} -c search_path={ml_schema},public",
         }
     return create_engine(
         s.url,
@@ -96,12 +97,22 @@ def _apply_rls(conn: Any, tenant_id: str | None) -> None:
     s = get_settings().db
     if not s.url.startswith("postgresql"):
         return
+    ml_schema = _validate_pg_ident(s.ml_schema, kind="schema")
     if tenant_id:
         conn.execute(
-            text("SELECT set_config('app.tenant_id', :tid, true)"), {"tid": str(tenant_id)}
+            text(
+                f"SELECT set_config('app.tenant_id', :tid, true), "
+                f"set_config('search_path', '{ml_schema}, public', true)"
+            ),
+            {"tid": str(tenant_id)},
         )
         return
-    conn.execute(text("SELECT set_config('app.tenant_id', '', true)"))
+    conn.execute(
+        text(
+            f"SELECT set_config('app.tenant_id', '', true), "
+            f"set_config('search_path', '{ml_schema}, public', true)"
+        )
+    )
     if s.pooled_bypass_rls:
         _require_bypass_role(conn, s.url)
 

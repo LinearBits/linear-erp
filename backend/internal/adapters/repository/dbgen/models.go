@@ -51,6 +51,8 @@ type Sale struct {
 	IdempotencyKey    pgtype.Text        `json:"idempotency_key"`
 	Voided            pgtype.Bool        `json:"voided"`
 	RequestHash       pgtype.Text        `json:"request_hash"`
+	OrderType         pgtype.Text        `json:"order_type"`
+	SalesRepID        pgtype.Text        `json:"sales_rep_id"`
 }
 
 type Tenant struct {
@@ -79,10 +81,10 @@ type Tenant struct {
 	OidcProviderLabel      pgtype.Text        `json:"oidc_provider_label"`
 	OidcIssuer             pgtype.Text        `json:"oidc_issuer"`
 	OidcClientID           pgtype.Text        `json:"oidc_client_id"`
-	OidcClientSecretEnc    pgtype.Text        `json:"oidc_client_secret_enc"`
 	OidcDomainAllowlist    []byte             `json:"oidc_domain_allowlist"`
 	ArchivedAt             pgtype.Timestamptz `json:"archived_at"`
 	OidcTrustProviderEmail bool               `json:"oidc_trust_provider_email"`
 	TenantType             string             `json:"tenant_type"`
 	OwnerProfileID         pgtype.UUID        `json:"owner_profile_id"`
+	AuditRetentionDays     pgtype.Int4        `json:"audit_retention_days"`
 }

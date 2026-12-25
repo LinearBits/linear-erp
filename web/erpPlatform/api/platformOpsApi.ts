@@ -129,7 +129,7 @@ interface PlatformAccessRow {
   readonly tenant_id?: string | null;
   readonly name?: string;
   readonly role_type?: string;
-  readonly auth_user_id?: string;
+  readonly member_id?: string;
   readonly is_active?: boolean;
   readonly created_at?: string;
   readonly [key: string]: unknown;

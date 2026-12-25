@@ -196,7 +196,7 @@ func TestMyTrainingKeepsEmployeeScopeAndCompletionHistory(t *testing.T) {
 	row := must(t)
 	mine, peer := f.employee(t), f.employee(t)
 	userID := uuid.NewString()
-	if _, err := f.db.Exec(f.ctx, `INSERT INTO users (id, tenant_id, email, password_hash) VALUES ($1,$2,$3,'unused')`, userID, f.tenantID, userID+"@example.com"); err != nil {
+	if _, err := f.db.Exec(f.ctx, `INSERT INTO workspace_members (id, tenant_id, email, password_hash) VALUES ($1,$2,$3,'unused')`, userID, f.tenantID, userID+"@example.com"); err != nil {
 		t.Fatal(err)
 	}
 	if _, err := f.db.Exec(f.ctx, `UPDATE employees SET user_id=$1 WHERE id=$2`, userID, mine); err != nil {

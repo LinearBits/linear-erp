@@ -1,10 +1,7 @@
-// Package refguard enforces, in the entity API, the cross-suite foreign keys
-// the database no longer does once ERP_DECOUPLE_SUITE_FKS has dropped them
-// (internal/platform/suiteschema archives each in public.suite_fk_archive): a
-// write may not point at a record that does not exist, and a hard delete may
-// not remove a record still referenced (or clears/cascades the reference as
-// the archived key said). Errors read exactly like the database's own
-// foreign-key violation (errors_core.go, SQLSTATE 23503).
+// Package refguard enforces referential checks in the entity API for
+// polymorphic or decoupled targets: a write may not point at a record that does
+// not exist, and a hard delete may not remove a record still referenced. Errors
+// read like PostgreSQL foreign-key violations (errors_core.go, SQLSTATE 23503).
 package refguard
 
 import (
@@ -126,37 +123,11 @@ func (ix *Index) Len() int {
 	return n
 }
 
-// Load reads public.suite_fk_archive; a database without it has no
-// decoupled keys.
-func Load(ctx context.Context, q Querier) (*Index, error) {
-	var present bool
-	if err := q.QueryRow(ctx, `SELECT to_regclass('public.suite_fk_archive') IS NOT NULL`).Scan(&present); err != nil {
-		return nil, fmt.Errorf("refguard: check archive: %w", err)
-	}
-	if !present {
-		return NewIndex(nil), nil
-	}
-	rows, err := q.Query(ctx, `SELECT table_name, constraint_name, definition FROM public.suite_fk_archive ORDER BY 1, 2`)
-	if err != nil {
-		return nil, fmt.Errorf("refguard: read archive: %w", err)
-	}
-	defer rows.Close()
-	var refs []Ref
-	for rows.Next() {
-		var table, constraint, definition string
-		if err := rows.Scan(&table, &constraint, &definition); err != nil {
-			return nil, err
-		}
-		ref, err := Parse(table, constraint, definition)
-		if err != nil {
-			return nil, err
-		}
-		refs = append(refs, ref)
-	}
-	if err := rows.Err(); err != nil {
-		return nil, err
-	}
-	return NewIndex(refs), nil
+// Load returns an empty Index: all ERP tables now reside in the single unified
+// `erp` schema, so `public.suite_fk_archive` and cross-suite FK decoupling are
+// retired and foreign keys are enforced directly by PostgreSQL.
+func Load(_ context.Context, _ Querier) (*Index, error) {
+	return NewIndex(nil), nil
 }
 
 // Guard caches the index, loaded from the pool Bind gave it, and reloads it

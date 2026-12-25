@@ -9,7 +9,6 @@ import (
 	"testing"
 	"time"
 
-	"github.com/jackc/pgx/v5"
 	"github.com/stretchr/testify/require"
 
 	"github.com/LinearBits/linear-erp/internal/platform/customermerge"
@@ -34,7 +33,7 @@ func TestCustomerRecords_MoveFromEveryTable(t *testing.T) {
 		require.NoError(t, err, sql)
 	}
 	last := func(table, set string, args ...any) {
-		name := pgx.Identifier{table}.Sanitize()
+		name := sanitizeTable(table)
 		run(fmt.Sprintf(`UPDATE %s SET %s WHERE tenant_id = $1 AND ctid = (SELECT max(ctid) FROM %s WHERE tenant_id = $1)`, name, set, name), append([]any{shop}, args...)...)
 	}
 	run(`DO $$ DECLARE k record; BEGIN
@@ -43,7 +42,7 @@ func TestCustomerRecords_MoveFromEveryTable(t *testing.T) {
 		LOOP EXECUTE format('ALTER TABLE %s DROP CONSTRAINT %I', k.t, k.conname); END LOOP;
 	END $$`)
 	for _, table := range db.tables {
-		run(`ALTER TABLE ` + pgx.Identifier{table}.Sanitize() + ` DISABLE TRIGGER USER`)
+		run(`ALTER TABLE ` + sanitizeTable(table) + ` DISABLE TRIGGER USER`)
 		for _, col := range db.columns[table] {
 			if col.name == "customer_id" && col.settable && col.kind == "text" {
 				last(table, `customer_id = $2`, joined)
@@ -67,7 +66,7 @@ func TestCustomerRecords_MoveFromEveryTable(t *testing.T) {
 	}
 	last("parked_orders", `customer = jsonb_build_object('id', $2::text, 'name', 'Ana')`, joined)
 
-	run(`UPDATE users SET customer_id = NULL WHERE tenant_id = $1 AND customer_id = $2`, shop, keep)
+	run(`UPDATE workspace_members SET customer_id = NULL WHERE tenant_id = $1 AND customer_id = $2`, shop, keep)
 
 	// named lists the tables with a row that names the customer in any column.
 	named := func(id string) []string {
@@ -75,7 +74,7 @@ func TestCustomerRecords_MoveFromEveryTable(t *testing.T) {
 		for _, table := range db.tables {
 			var found bool
 			require.NoError(t, db.QueryRow(ctx, fmt.Sprintf(`SELECT EXISTS (SELECT 1 FROM %s x WHERE tenant_id = $1 AND to_jsonb(x)::text LIKE '%%' || $2 || '%%')`,
-				pgx.Identifier{table}.Sanitize()), shop, id).Scan(&found), table)
+				sanitizeTable(table)), shop, id).Scan(&found), table)
 			if found {
 				out = append(out, table)
 			}

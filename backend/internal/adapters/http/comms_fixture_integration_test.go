@@ -111,9 +111,9 @@ func newCommsWorld(t *testing.T, build ...func(pluginkit.ServiceDeps) pluginkit.
 func (w *commsWorld) member(role string, branches ...string) string {
 	w.t.Helper()
 	id := uuid.NewString()
-	w.exec(`INSERT INTO users (id, tenant_id, email, full_name, password_hash, status) VALUES ($1, $2, $3, $4, 'x', 'active')`,
+	w.exec(`INSERT INTO workspace_members (id, tenant_id, email, full_name, password_hash, status) VALUES ($1, $2, $3, $4, 'x', 'active')`,
 		id, w.tenantID, id[:8]+"@staff.example.com", role+" "+id[:4])
-	w.exec(`INSERT INTO user_roles (id, tenant_id, company_id, auth_user_id, role_type, is_active, status, warehouse_ids)
+	w.exec(`INSERT INTO user_roles (id, tenant_id, company_id, member_id, role_type, is_active, status, warehouse_ids)
 		VALUES ($1, $2, $3, $4, $5, true, 'active', COALESCE($6::text[], '{}'))`, uuid.NewString(), w.tenantID, w.companyID, id, role, branches)
 	return id
 }
@@ -136,9 +136,11 @@ func (w *commsWorld) sendAs(user, companyID, method, path string, body any) *htt
 	return rec
 }
 
+const itCommsUserID = "00000000-0000-4000-8000-000000000301"
+
 func (w *commsWorld) send(method, path string, body any) *httptest.ResponseRecorder {
 	w.t.Helper()
-	return w.sendAs("it-comms-user", w.companyID, method, path, body)
+	return w.sendAs(itCommsUserID, w.companyID, method, path, body)
 }
 
 // must sends and returns the record in the answer.

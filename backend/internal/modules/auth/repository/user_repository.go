@@ -52,7 +52,7 @@ type UserRepository interface {
 		tenantID, companyID string,
 		limit, offset int,
 	) ([]types.User, int64, error)
-	// GetEffectiveRoleForUser returns the highest-privilege role for the user from user_roles (auth_user_id) only.
+	// GetEffectiveRoleForUser returns the highest-privilege role for the user from user_roles (member_id) only.
 	GetEffectiveRoleForUser(ctx context.Context, userID string) (string, error)
 	// GetEffectiveRolesForUser returns the types of all of them, strongest first.
 	GetEffectiveRolesForUser(ctx context.Context, userID string) ([]string, error)

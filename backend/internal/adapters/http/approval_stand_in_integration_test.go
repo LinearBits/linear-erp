@@ -221,7 +221,7 @@ func TestStandInKeepsToTheApproversRights(t *testing.T) {
 	w.exec(`UPDATE approval_stand_ins SET record_types = '{}', starts_on = $2::date, ends_on = $2::date WHERE tenant_id = $1`, w.tenantID, w.day(-3))
 	w.refused(supervisor, "supervisor", "decideApprovalRequest", decide(waiting), "You are not one of")
 	w.exec(`UPDATE approval_stand_ins SET starts_on = $2::date, ends_on = $3::date WHERE tenant_id = $1`, w.tenantID, w.day(-3), w.day(3))
-	w.exec(`UPDATE user_roles SET is_active = false WHERE auth_user_id = $1`, manager)
+	w.exec(`UPDATE user_roles SET is_active = false WHERE member_id = $1`, manager)
 	w.refused(supervisor, "supervisor", "decideApprovalRequest", decide(waiting), "You are not one of")
 }
 
@@ -233,11 +233,11 @@ func TestStandInOfSomebodyWithoutAccessDecidesNothing(t *testing.T) {
 	w.chain(`[{"name":"One","approver":{"type":"role","role":"manager"},"required_approvals":1}]`)
 	w.ok(manager, "manager", "saveApprovalStandIn", map[string]any{"stand_in_id": supervisor, "starts_on": w.day(0), "ends_on": w.day(1)})
 	for _, stop := range []struct{ what, by, back string }{
-		{"account switched off", `UPDATE users SET is_active = false WHERE id = $1`, `UPDATE users SET is_active = true WHERE id = $1`},
-		{"account suspended", `UPDATE users SET status = 'suspended' WHERE id = $1`, `UPDATE users SET status = 'active' WHERE id = $1`},
-		{"role suspended", `UPDATE user_roles SET status = 'suspended', is_active = false WHERE auth_user_id = $1`, `UPDATE user_roles SET status = 'active', is_active = true WHERE auth_user_id = $1`},
-		{"role not begun", `UPDATE user_roles SET valid_from = now() + interval '1 day' WHERE auth_user_id = $1`, `UPDATE user_roles SET valid_from = NULL WHERE auth_user_id = $1`},
-		{"role over", `UPDATE user_roles SET expires_at = now() - interval '1 day' WHERE auth_user_id = $1`, `UPDATE user_roles SET expires_at = NULL WHERE auth_user_id = $1`},
+		{"account switched off", `UPDATE workspace_members SET is_active = false WHERE id = $1`, `UPDATE workspace_members SET is_active = true WHERE id = $1`},
+		{"account suspended", `UPDATE workspace_members SET status = 'suspended' WHERE id = $1`, `UPDATE workspace_members SET status = 'active' WHERE id = $1`},
+		{"role suspended", `UPDATE user_roles SET status = 'suspended', is_active = false WHERE member_id = $1`, `UPDATE user_roles SET status = 'active', is_active = true WHERE member_id = $1`},
+		{"role not begun", `UPDATE user_roles SET valid_from = now() + interval '1 day' WHERE member_id = $1`, `UPDATE user_roles SET valid_from = NULL WHERE member_id = $1`},
+		{"role over", `UPDATE user_roles SET expires_at = now() - interval '1 day' WHERE member_id = $1`, `UPDATE user_roles SET expires_at = NULL WHERE member_id = $1`},
 	} {
 		_, request := w.creditRequest(w.member("company_admin"))
 		w.exec(stop.by, manager)

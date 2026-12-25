@@ -66,7 +66,7 @@ export function readAssignmentDirectory(payload: unknown): AssignmentDirectory {
     rows.push({
       key: allIds[0]!,
       ids: allIds,
-      userId: text(a['auth_user_id']),
+      userId: text(a['member_id']),
       name: text(item['display_name']),
       email: text(item['email']),
       roleType,

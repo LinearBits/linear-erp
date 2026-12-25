@@ -48,7 +48,7 @@ func (b *financeBooks) onlyTenantRows(table, other string) {
 	role := "rls_" + uuid.NewString()[:8]
 	for _, q := range []string{
 		`CREATE ROLE ` + role + ` NOLOGIN`,
-		`GRANT USAGE ON SCHEMA public, finance TO ` + role,
+		`GRANT USAGE ON SCHEMA public, erp TO ` + role,
 		`GRANT SELECT ON ` + table + ` TO ` + role,
 		`SET LOCAL ROLE ` + role,
 	} {

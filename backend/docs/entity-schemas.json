@@ -3368,6 +3368,7 @@
           "type": "string"
         },
         "user_id": {
+          "format": "uuid",
           "type": "string",
           "x-ref-entity": "user"
         },
@@ -4502,6 +4503,7 @@
         },
         "article_json": {},
         "author_id": {
+          "format": "uuid",
           "type": "string",
           "x-ref-entity": "user"
         },
@@ -4989,6 +4991,7 @@
           "type": "string"
         },
         "user_id": {
+          "format": "uuid",
           "type": "string",
           "x-ref-entity": "user"
         },
@@ -5885,6 +5888,7 @@
         "created_by_id": {
           "type": "string"
         },
+        "custom_fields": {},
         "deleted_at": {
           "format": "date-time",
           "type": "string"
@@ -7825,6 +7829,7 @@
         "created_by_id": {
           "type": "string"
         },
+        "custom_fields": {},
         "dedupe_key": {
           "type": "string"
         },
@@ -8220,6 +8225,7 @@
         "created_by_id": {
           "type": "string"
         },
+        "custom_fields": {},
         "days": {
           "type": "number"
         },
@@ -9286,6 +9292,7 @@
         "cart": {},
         "cart_discount": {},
         "cashier_id": {
+          "format": "uuid",
           "type": "string",
           "x-ref-entity": "user"
         },
@@ -9411,6 +9418,7 @@
         "currency": {
           "type": "string"
         },
+        "custom_fields": {},
         "customer_id": {
           "type": "string",
           "x-ref-entity": "customer"
@@ -12224,6 +12232,7 @@
         "created_by_id": {
           "type": "string"
         },
+        "custom_fields": {},
         "decided_at": {
           "format": "date-time",
           "type": "string"
@@ -12307,6 +12316,7 @@
         "currency": {
           "type": "string"
         },
+        "custom_fields": {},
         "customer_id": {
           "type": "string",
           "x-ref-entity": "customer"
@@ -13040,6 +13050,7 @@
         "created_by_id": {
           "type": "string"
         },
+        "custom_fields": {},
         "customer_id": {
           "type": "string",
           "x-ref-entity": "customer"
@@ -13379,6 +13390,7 @@
         "currency": {
           "type": "string"
         },
+        "custom_fields": {},
         "customer_id": {
           "type": "string",
           "x-ref-entity": "customer"
@@ -14119,6 +14131,7 @@
         "created_by_id": {
           "type": "string"
         },
+        "custom_fields": {},
         "customer_id": {
           "type": "string"
         },
@@ -16880,9 +16893,6 @@
         "oidc_client_id": {
           "type": "string"
         },
-        "oidc_client_secret_enc": {
-          "type": "string"
-        },
         "oidc_domain_allowlist": {},
         "oidc_enabled": {
           "type": "boolean"
@@ -18508,6 +18518,7 @@
           "type": "string"
         },
         "id": {
+          "format": "uuid",
           "type": "string"
         },
         "invitation_expires": {
@@ -18575,10 +18586,6 @@
         "onboarding_skipped": {
           "type": "boolean"
         },
-        "pad_profile_id": {
-          "format": "uuid",
-          "type": "string"
-        },
         "page_visits": {},
         "password_hash": {
           "type": "string"
@@ -18629,6 +18636,10 @@
         "theme_preferences": {},
         "updated_at": {
           "format": "date-time",
+          "type": "string"
+        },
+        "user_id": {
+          "format": "uuid",
           "type": "string"
         },
         "version": {
@@ -18687,6 +18698,7 @@
           "type": "string"
         },
         "user_id": {
+          "format": "uuid",
           "type": "string",
           "x-ref-entity": "user"
         },
@@ -18714,10 +18726,6 @@
           "format": "date-time",
           "type": "string"
         },
-        "auth_user_id": {
-          "type": "string",
-          "x-ref-entity": "user"
-        },
         "base_role_type": {
           "type": "string"
         },
@@ -18744,6 +18752,7 @@
           "type": "string"
         },
         "id": {
+          "format": "uuid",
           "type": "string"
         },
         "is_active": {
@@ -18757,6 +18766,11 @@
         },
         "is_system": {
           "type": "boolean"
+        },
+        "member_id": {
+          "format": "uuid",
+          "type": "string",
+          "x-ref-entity": "user"
         },
         "permissions": {},
         "role_id": {
@@ -18779,6 +18793,10 @@
         },
         "updated_at": {
           "format": "date-time",
+          "type": "string"
+        },
+        "user_id": {
+          "format": "uuid",
           "type": "string"
         },
         "valid_from": {

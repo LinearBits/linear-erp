@@ -31,6 +31,7 @@ type campaignApp struct {
 	server  *mailbox.Server
 	public  http.Handler
 	segment string
+	bossID  string
 }
 
 func newCampaignApp(t *testing.T) *campaignApp {
@@ -38,15 +39,33 @@ func newCampaignApp(t *testing.T) *campaignApp {
 	t.Setenv("ALLOW_PRIVATE_IPS", "true")
 	s := newSegmentApp(t)
 	s.exec(`DELETE FROM outbound_emails`)
-	s.exec(`INSERT INTO users (id, tenant_id, email, full_name, password_hash, status) VALUES ('boss', $1, 'boss@nile.example', 'Boss', 'x', 'active')
-		ON CONFLICT (id) DO UPDATE SET tenant_id = EXCLUDED.tenant_id, email = EXCLUDED.email`, s.tenantID)
-	c := &campaignApp{segmentApp: s, server: mailbox.Serve(t, "secret")}
+	s.exec(`DELETE FROM workspace_members WHERE email = 'boss@nile.example'`)
+	bossID := uuid.NewString()
+	s.exec(`INSERT INTO workspace_members (id, tenant_id, email, full_name, password_hash, status) VALUES ($1, $2, 'boss@nile.example', 'Boss', 'x', 'active')`, bossID, s.tenantID)
+	t.Cleanup(func() { s.exec(`DELETE FROM workspace_members WHERE id = $1`, bossID) })
+	c := &campaignApp{segmentApp: s, server: mailbox.Serve(t, "secret"), bossID: bossID}
 	open := chi.NewRouter()
 	s.module.RegisterPublicRoutes(open)
 	c.public = open
 	c.segment = s.segment("EVERYBODY")
 	s.rules(c.segment, "all", map[string]any{"field": "last_purchase", "op": "never"})
 	return c
+}
+
+func (c *campaignApp) manager() tenant.Scope { return c.scope(c.bossID, "manager") }
+
+func (c *campaignApp) boss(fn string, payload map[string]any) map[string]any {
+	c.t.Helper()
+	code, out := c.call(c.manager(), fn, payload)
+	require.Equal(c.t, http.StatusOK, code, "%s: %v", fn, out)
+	return out
+}
+
+func (c *campaignApp) refused(want int, fn string, payload map[string]any) string {
+	c.t.Helper()
+	code, out := c.call(c.manager(), fn, payload)
+	require.Equal(c.t, want, code, "%s: %v", fn, out)
+	return answers(c.t, out, nil)
 }
 
 func (c *campaignApp) ownMail(perDay int) {

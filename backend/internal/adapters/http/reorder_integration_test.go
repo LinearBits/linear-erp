@@ -12,6 +12,7 @@ import (
 	"github.com/jackc/pgx/v5"
 
 	purchasingservice "github.com/LinearBits/linear-erp/internal/modules/purchasing/service"
+	"github.com/LinearBits/linear-erp/internal/platform/db"
 	"github.com/LinearBits/linear-erp/internal/testutil"
 )
 
@@ -308,7 +309,12 @@ func assertTenantSeesNothing(t *testing.T, a *buyingApp, otherTenant, table stri
 	if err != nil {
 		t.Fatal(err)
 	}
-	conn, err := pgx.Connect(a.ctx, url)
+	cfg, err := pgx.ParseConfig(url)
+	if err != nil {
+		t.Fatal(err)
+	}
+	db.ApplyDefaultRuntimeParams(cfg.RuntimeParams, 0)
+	conn, err := pgx.ConnectConfig(a.ctx, cfg)
 	if err != nil {
 		t.Fatal(err)
 	}

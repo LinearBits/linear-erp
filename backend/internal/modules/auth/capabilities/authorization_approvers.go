@@ -89,7 +89,7 @@ func (p *authorizationPort) companyMembers(ctx context.Context, tenantID, compan
 	rolesByUser := make(map[string][]map[string]any)
 	var userOrder []string
 	for _, row := range rows {
-		uid := strings.TrimSpace(conv.AsString(row["auth_user_id"]))
+		uid := strings.TrimSpace(conv.AsString(row["member_id"]))
 		rowCompany := strings.TrimSpace(conv.AsString(row["company_id"]))
 		if uid == "" || (rowCompany != "" && rowCompany != companyID) {
 			continue

@@ -193,7 +193,7 @@ func (s *Service) tenantWideRole(ctx context.Context, userID, tenantID string) (
 	if strings.TrimSpace(tenantID) == "" {
 		return "", nil
 	}
-	rows, _, err := s.crud.List(ctx, "UserRole", map[string]any{"auth_user_id": userID, "tenant_id": tenantID}, 100, 0)
+	rows, _, err := s.crud.List(ctx, "UserRole", map[string]any{"member_id": userID, "tenant_id": tenantID}, 100, 0)
 	if err != nil {
 		return "", logging.LogInfraErrorAndReturn(
 			ctx, "auth.user_companies.list_roles_failed", "auth.service", "list_user_roles", err,

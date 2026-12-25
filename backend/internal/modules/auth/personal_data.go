@@ -6,7 +6,7 @@ import "github.com/LinearBits/linear-erp/internal/platform/pluginkit"
 // customer. A team member can be a customer too.
 const staffAccount = `(t.employee_id IS NOT NULL OR EXISTS (
 	SELECT 1 FROM user_roles r
-	 WHERE r.auth_user_id = t.id AND r.deleted_at IS NULL AND r.is_active
+	 WHERE r.member_id = t.id AND r.deleted_at IS NULL AND r.is_active
 	   AND lower(COALESCE(NULLIF(r.base_role_type, ''), r.role_type, '')) <> 'customer'))`
 
 // accountOpen is an account that can still sign in.
@@ -16,7 +16,7 @@ const accountOpen = `t.deleted_at IS NULL AND COALESCE(t.is_active, true) AND lo
 // personalData is what a sign-in account and its sessions keep about the person.
 var personalData = []pluginkit.PersonalTable{
 	{
-		Table: "users", Of: pluginkit.PersonEmployee, Label: "Sign-in account",
+		Table: "workspace_members", Of: pluginkit.PersonEmployee, Label: "Sign-in account",
 		Account: true,
 		Where:   "t.employee_id = $2",
 		Names:   []string{"full_name"},
@@ -24,7 +24,7 @@ var personalData = []pluginkit.PersonalTable{
 			"mobile", "position", "department_name", "badge_id", "barcode", "address", "city", "state", "zip_code", "country",
 			"emergency_contact_name", "emergency_contact_phone", "emergency_contact_relation", "bio", "social_links",
 			"skills", "password_hash", "pos_pin_hash", "invitation_token", "password_reset_token", "oidc_issuer",
-			"oidc_subject", "current_session", "page_visits", "pad_profile_id", "last_login", "last_login_at",
+			"oidc_subject", "current_session", "page_visits", "user_id", "last_login", "last_login_at",
 		},
 		Files:    []string{"avatar_url"},
 		Internal: []string{"page_visits", "current_session"},
@@ -39,7 +39,7 @@ var personalData = []pluginkit.PersonalTable{
 		},
 	},
 	{
-		Table: "users", Of: pluginkit.PersonCustomer, Label: "Sign-in account",
+		Table: "workspace_members", Of: pluginkit.PersonCustomer, Label: "Sign-in account",
 		Account: true,
 		Where:   "t.customer_id = $2 AND NOT " + staffAccount,
 		Names:   []string{"full_name"},
@@ -47,7 +47,7 @@ var personalData = []pluginkit.PersonalTable{
 			"mobile", "position", "department_name", "badge_id", "barcode", "address", "city", "state", "zip_code", "country",
 			"emergency_contact_name", "emergency_contact_phone", "emergency_contact_relation", "bio", "social_links",
 			"skills", "password_hash", "pos_pin_hash", "invitation_token", "password_reset_token", "oidc_issuer",
-			"oidc_subject", "current_session", "page_visits", "pad_profile_id", "last_login", "last_login_at",
+			"oidc_subject", "current_session", "page_visits", "user_id", "last_login", "last_login_at",
 		},
 		Files:    []string{"avatar_url"},
 		Internal: []string{"page_visits", "current_session"},
@@ -62,7 +62,7 @@ var personalData = []pluginkit.PersonalTable{
 		},
 	},
 	{
-		Table: "users", Of: pluginkit.PersonCustomer, Label: "Link to a team member's account",
+		Table: "workspace_members", Of: pluginkit.PersonCustomer, Label: "Link to a team member's account",
 		OnlyNamed: true,
 		Where:     "t.customer_id = $2 AND " + staffAccount,
 		Set: map[string]string{

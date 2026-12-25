@@ -70,7 +70,7 @@ func TestPOSStaffClockIntegration(t *testing.T) {
 		require.NoError(t, err)
 	}
 	t.Cleanup(func() {
-		for _, table := range []string{"attendance", "pos_audit_log", "pos_devices", "employees", "users", "registers", "tax_zones", "companies"} {
+		for _, table := range []string{"attendance", "pos_audit_log", "pos_devices", "employees", "workspace_members", "registers", "tax_zones", "companies"} {
 			_, _ = db.Exec(context.Background(), "DELETE FROM "+table+" WHERE tenant_id = $1", tenantID)
 		}
 		_, _ = db.Exec(context.Background(), `DELETE FROM tenants WHERE id = $1`, tenantID)
@@ -81,7 +81,7 @@ func TestPOSStaffClockIntegration(t *testing.T) {
 	person := func(company, badge string) (userID, employeeID string) {
 		t.Helper()
 		userID, employeeID = uuid.NewString(), uuid.NewString()
-		exec(`INSERT INTO users (id, tenant_id, email, password_hash, status) VALUES ($1, $2, $3, 'x', 'active')`, userID, tenantID, userID+"@example.test")
+		exec(`INSERT INTO workspace_members (id, tenant_id, email, password_hash, status) VALUES ($1, $2, $3, 'x', 'active')`, userID, tenantID, userID+"@example.test")
 		exec(`INSERT INTO employees (id, tenant_id, company_id, user_id, full_name, employment_status, pos_role, pos_pin_hash, badge_id)
 			VALUES ($1, $2, $3, $4, 'Till Clocker', 'active', 'cashier', $5, NULLIF($6, ''))`, employeeID, tenantID, company, userID, string(pinHash), badge)
 		return userID, employeeID

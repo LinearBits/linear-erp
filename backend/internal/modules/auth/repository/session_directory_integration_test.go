@@ -51,19 +51,19 @@ func TestSessionDirectorySearchPaginationAndPolicy(t *testing.T) {
 			id text PRIMARY KEY, tenant_id uuid, company_id text, user_id text, full_name text,
 			email text, archived boolean DEFAULT false, deleted_at timestamptz, created_by_id text
 		);
-		CREATE TABLE users (
+		CREATE TABLE workspace_members (
 			id text PRIMARY KEY, tenant_id uuid, full_name text, email text, deleted_at timestamptz
 		);
 		CREATE TABLE user_roles (
-			auth_user_id text, tenant_id uuid, company_id text, is_active boolean DEFAULT true,
+			member_id text, tenant_id uuid, company_id text, is_active boolean DEFAULT true,
 			status text DEFAULT 'active', deleted_at timestamptz, valid_from timestamptz, expires_at timestamptz
 		);
 		INSERT INTO employees (id, tenant_id, company_id, full_name, email, created_by_id) VALUES
 			('staff', '11111111-1111-1111-1111-111111111111', 'acme', 'Alex Anwar', 'alex%test@example.net', 'creator');
-		INSERT INTO users (id, tenant_id, full_name, email) VALUES
+		INSERT INTO workspace_members (id, tenant_id, full_name, email) VALUES
 			('member', '11111111-1111-1111-1111-111111111111', 'Mina Karim', 'mina@example.net'),
 			('outside', '11111111-1111-1111-1111-111111111111', 'Hidden account', 'outside@example.net');
-		INSERT INTO user_roles (auth_user_id, tenant_id, company_id, status) VALUES
+		INSERT INTO user_roles (member_id, tenant_id, company_id, status) VALUES
 			('member', '11111111-1111-1111-1111-111111111111', NULL, 'active'),
 			('outside', '11111111-1111-1111-1111-111111111111', 'other-company', 'active'),
 			('outside', '11111111-1111-1111-1111-111111111111', 'acme', 'pending');

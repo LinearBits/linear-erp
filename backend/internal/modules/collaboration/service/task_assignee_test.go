@@ -30,7 +30,7 @@ func (a activeAssignees) AssigneeNames(_ context.Context, ids []string) (map[str
 func TestTaskAssigneeIsAnActiveMemberNamedByTheServer(t *testing.T) {
 	repo := testutil.NewMockEntityRepository()
 	for _, id := range []string{"lead", "omar", "former"} {
-		repo.Seed("UserRole", map[string]any{"id": "role-" + id, "tenant_id": "t1", "company_id": "c1", "auth_user_id": id})
+		repo.Seed("UserRole", map[string]any{"id": "role-" + id, "tenant_id": "t1", "company_id": "c1", "member_id": id})
 	}
 	deps := depstest.Complete(pluginkit.ServiceDeps{CRUD: crud.NewCRUDPort(repo), Config: testutil.Config()})
 	tasks := NewTaskService(deps).(*taskService)

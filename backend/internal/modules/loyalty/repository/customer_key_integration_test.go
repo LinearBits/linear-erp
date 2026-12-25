@@ -16,7 +16,6 @@ import (
 	loyaltysvc "github.com/LinearBits/linear-erp/internal/modules/loyalty/service"
 	"github.com/LinearBits/linear-erp/internal/platform/db"
 	"github.com/LinearBits/linear-erp/internal/platform/pluginkit"
-	"github.com/LinearBits/linear-erp/internal/platform/refguard"
 	"github.com/LinearBits/linear-erp/internal/platform/tenant"
 	"github.com/LinearBits/linear-erp/internal/testutil"
 	"github.com/LinearBits/linear-erp/internal/testutil/depstest"
@@ -30,8 +29,6 @@ func TestAwardPointsNeedsACustomerOfTheCompany(t *testing.T) {
 	defer cancel()
 	pool := testutil.OpenIntegrationPool(t, ctx)
 	tenantID, companyID := testutil.SeedDefaultFlowTenantAndCompany(ctx, t, pool)
-	refguard.Default().Bind(pool)
-	t.Cleanup(func() { refguard.Default().Bind(nil) })
 	customerID, missing := uuid.NewString(), uuid.NewString()
 	if _, err := pool.Exec(ctx, `INSERT INTO customers (id, tenant_id, company_id, full_name) VALUES ($1, $2, $3, 'Loyalty Key Customer')`,
 		customerID, tenantID, companyID); err != nil {

@@ -120,9 +120,9 @@ func (s *Store) LoadCashierBundleForRegister(ctx context.Context, tenantID, comp
 		COALESCE(e.pos_pin_hash, '') AS pin_hash,
 		COALESCE(u.updated_at, NOW()) AS updated_at,
 		NULLIF(e.badge_id, '') AS badge_id
-	FROM users u
+	FROM workspace_members u
 	INNER JOIN ` + fmt.Sprintf(tillStaffRecordsetSQL, "$2") + `
-		ON e.user_id = u.id
+		ON e.user_id = u.id::text
 		AND e.tenant_id = u.tenant_id::text
 		AND ` + activeEmployeeSQL + `
 	WHERE u.tenant_id = $1

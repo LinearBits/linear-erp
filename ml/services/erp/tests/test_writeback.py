@@ -44,10 +44,12 @@ def test_normalize_picks_entity_column() -> None:
 
 
 def test_ml_table_routing() -> None:
-    assert writeback._ml_table("ml.recommendations") == "recommendations"
-    assert writeback._ml_table("ml.predictions") == "predictions"
-    assert writeback._ml_table("ai_predictions") == "predictions"
-    assert writeback._ml_table(None) == "predictions"
+    assert writeback._ml_table("erp.ml_recommendations") == "ml_recommendations"
+    assert writeback._ml_table("erp.ml_predictions") == "ml_predictions"
+    assert writeback._ml_table("ml.recommendations") == "ml_recommendations"
+    assert writeback._ml_table("ml.predictions") == "ml_predictions"
+    assert writeback._ml_table("ai_predictions") == "ml_predictions"
+    assert writeback._ml_table(None) == "ml_predictions"
 
 
 # --------------------------------------------------------------------------- #
@@ -109,7 +111,7 @@ def test_forecasts_stay_in_the_ml_schema_with_erp_writes_on(monkeypatch: Any) ->
     preds = Predictions(df, "forecasting.demand_forecast", value_col="prediction")
     out = writeback.write("forecasting.demand_forecast", preds, _ctx(), "forecast_predictions")
     assert out["rows"] == 1
-    assert written == ["predictions"]
+    assert written == ["ml_predictions"]
     assert not rec.many and not rec.one
 
 
@@ -258,7 +260,7 @@ def test_db_pooled_reads_never_set_a_bypass_setting(monkeypatch: Any) -> None:
         return _FakeEngine()
 
     monkeypatch.setattr(db, "get_engine", lambda: _engine(_FakeConn(bypasses=False)))
-    db.execute("UPDATE ml.runs SET updated_at = now()")
+    db.execute("UPDATE erp.ml_runs SET updated_at = now()")
     assert "set_config('app.tenant_id', ''" in executed[0]
     assert not any("bypass_rls" in stmt for stmt in executed)
 

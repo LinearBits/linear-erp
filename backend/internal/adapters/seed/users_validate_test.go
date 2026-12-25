@@ -19,7 +19,7 @@ func TestValidateUserRolesJSON_SpecialtyRoles(t *testing.T) {
 	} {
 		t.Run(role, func(t *testing.T) {
 			err := validateUserRolesJSON([]map[string]any{{
-				"id": "ur1", "auth_user_id": "u1", "role_type": role,
+				"id": "ur1", "member_id": "u1", "role_type": role,
 			}})
 			if err != nil {
 				t.Fatal(err)

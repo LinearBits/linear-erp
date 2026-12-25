@@ -12,7 +12,7 @@ type RoleAssignmentDirectoryRequest struct {
 
 type DirectoryRoleAssignment struct {
 	ID           string     `json:"id,omitempty"`
-	AuthUserID   string     `json:"auth_user_id,omitempty"`
+	MemberID     string     `json:"member_id,omitempty"`
 	TenantID     string     `json:"tenant_id,omitempty"`
 	CompanyID    *string    `json:"company_id,omitempty"`
 	RoleID       string     `json:"role_id,omitempty"`

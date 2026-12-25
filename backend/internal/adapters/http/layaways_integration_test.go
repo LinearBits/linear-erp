@@ -304,7 +304,7 @@ func TestLayawayCancelled(t *testing.T) {
 	}
 	require.Equal(t, 4.0, said())
 	owner := uuid.NewString()
-	f.exec(`INSERT INTO users (id, tenant_id, email, full_name, status) VALUES ($1, $2, $1 || '@example.test', 'Owner', 'active')`, owner, f.tenantID)
+	f.exec(`INSERT INTO workspace_members (id, tenant_id, email, full_name, status) VALUES ($1::uuid, $2, $1 || '@example.test', 'Owner', 'active')`, owner, f.tenantID)
 	privacy := personaldata.New(testutil.Config(), f.db, f.deps.TxMgr, f.port)
 	asOwner := tenant.WithScope(f.ctx, tenant.Scope{TenantID: f.tenantID, CompanyID: f.companyID, UserID: owner, Role: "owner"})
 	request, err := privacy.Create(asOwner, personaldata.NewRequest{PersonKind: pluginkit.PersonCustomer, PersonID: f.customer, Kind: personaldata.KindErase})

@@ -277,7 +277,7 @@ func (t personalTable) newChange(names bool, replacement string, base int) (*cha
 	}
 	if _, ok := t.column("raw_payload"); ok && !slices.Contains(t.Clear, "raw_payload") {
 		fields := c.fields
-		c.set("raw_payload", "public.redact_json_fields(t.raw_payload, "+c.arg(fields)+"::text[])")
+		c.set("raw_payload", "redact_json_fields(t.raw_payload, "+c.arg(fields)+"::text[])")
 		c.fields = fields
 	}
 	return c, nil

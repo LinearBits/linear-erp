@@ -56,8 +56,8 @@ type payrollFlow struct {
 
 // flow users: who runs payroll, who approves it, and an employee.
 const (
-	flowRunner   = "it-payroll-runner"
-	flowApprover = "it-payroll-approver"
+	flowRunner   = "00000000-0000-4000-8000-000000000101"
+	flowApprover = "00000000-0000-4000-8000-000000000102"
 )
 
 func newPayrollFlow(t *testing.T) *payrollFlow {
@@ -75,7 +75,7 @@ func newPayrollFlow(t *testing.T) *payrollFlow {
 		for _, table := range []string{
 			"final_settlement_lines", "final_settlements", "leave_balance_adjustments", "leave_balances", "employee_loan_entries", "employee_loans", "payroll_payments", "payroll_pay_items", "payroll_remittances", "payroll_liabilities", "payroll_leave_days", "payroll_paid_days", "system_settings", "entity_revisions", "transaction_ledgers", "journals",
 			"payslip_lines", "timesheet_entries", "timesheets", "attendance", "shifts", "schedules", "payslips", "payroll_runs", "leave_requests", "leave_types",
-			"employee_salary_components", "salary_components", "company_holidays", "payroll_tax_brackets", "employees", "users",
+			"employee_salary_components", "salary_components", "company_holidays", "payroll_tax_brackets", "employees", "workspace_members",
 			"posting_accounts", "chart_of_accounts", "event_outbox", "audit_logs",
 		} {
 			_, _ = db.Exec(bg, `DELETE FROM `+table+` WHERE tenant_id = $1`, f.tenantID)

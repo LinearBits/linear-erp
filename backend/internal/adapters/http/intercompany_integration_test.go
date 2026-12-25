@@ -33,10 +33,10 @@ func (s *sisterBooks) user(t *testing.T, name string, roles map[*financeBooks]st
 	t.Helper()
 	b := s.ours
 	id := uuid.NewString()
-	b.exec(b.ctx, `INSERT INTO users (id, tenant_id, email, password_hash, full_name, status) VALUES ($1, $2, $3, 'x', $4, 'active')`,
+	b.exec(b.ctx, `INSERT INTO workspace_members (id, tenant_id, email, password_hash, full_name, status) VALUES ($1, $2, $3, 'x', $4, 'active')`,
 		id, b.tenantID, id+"@example.test", name)
 	for books, role := range roles {
-		b.exec(b.ctx, `INSERT INTO user_roles (id, auth_user_id, tenant_id, company_id, role_type, warehouse_ids, is_active, created_at, updated_at)
+		b.exec(b.ctx, `INSERT INTO user_roles (id, member_id, tenant_id, company_id, role_type, warehouse_ids, is_active, created_at, updated_at)
 			VALUES ($1, $2, $3, $4, $5, '{}', true, NOW(), NOW())`, uuid.NewString(), id, b.tenantID, books.companyID, role)
 	}
 	return id

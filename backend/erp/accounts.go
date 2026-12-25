@@ -17,7 +17,7 @@ import (
 // through the LinearBits platform-owner path (resolvePlatformAdminClaims).
 const operatorAccountSQL = `(u.is_platform_operator OR EXISTS (
 	SELECT 1 FROM user_roles op
-	 WHERE op.auth_user_id = u.id
+	 WHERE op.member_id = u.id
 	   AND op.tenant_id IS NULL
 	   AND op.role_type = 'platform_admin'
 	   AND op.deleted_at IS NULL))`
@@ -34,13 +34,13 @@ func emailHasOperatorAccount(ctx context.Context, q rowQuerier, email string) (b
 	var taken bool
 	err := q.QueryRow(ctx, `
 		SELECT EXISTS (
-		  SELECT 1 FROM users u
+		  SELECT 1 FROM workspace_members u
 		   WHERE lower(u.email) = $1
 		     AND u.deleted_at IS NULL
 		     AND NOT u.is_platform_operator
 		     AND EXISTS (
 		       SELECT 1 FROM user_roles op
-		        WHERE op.auth_user_id = u.id
+		        WHERE op.member_id = u.id
 		          AND op.tenant_id IS NULL
 		          AND op.role_type = 'platform_admin'
 		          AND op.deleted_at IS NULL

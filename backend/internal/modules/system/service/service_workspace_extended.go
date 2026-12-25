@@ -64,11 +64,13 @@ func (s *DefaultService) loadTenantOIDCByID(ctx context.Context, tenantID string
 	var label, issuer, clientID, secretEnc string
 	var allowlist json.RawMessage
 	err := s.dbPool.QueryRow(ctx,
-		`SELECT COALESCE(oidc_enabled, FALSE), COALESCE(oidc_provider_label, ''),
-		        COALESCE(oidc_issuer, ''), COALESCE(oidc_client_id, ''),
-		        COALESCE(oidc_client_secret_enc, ''), COALESCE(oidc_domain_allowlist, '[]'::jsonb),
-		        oidc_trust_provider_email
-		 FROM tenants WHERE id = $1 AND deleted_at IS NULL`,
+		`SELECT COALESCE(t.oidc_enabled, FALSE), COALESCE(t.oidc_provider_label, ''),
+		        COALESCE(t.oidc_issuer, ''), COALESCE(t.oidc_client_id, ''),
+		        COALESCE(s.oidc_client_secret_enc, ''), COALESCE(t.oidc_domain_allowlist, '[]'::jsonb),
+		        t.oidc_trust_provider_email
+		 FROM tenants t
+		 LEFT JOIN tenant_oidc_secrets s ON s.tenant_id = t.id
+		 WHERE t.id = $1 AND t.deleted_at IS NULL`,
 		tenantID,
 	).Scan(&enabled, &label, &issuer, &clientID, &secretEnc, &allowlist, &trustEmail)
 	if err != nil {

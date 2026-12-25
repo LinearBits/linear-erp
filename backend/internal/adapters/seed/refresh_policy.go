@@ -71,7 +71,7 @@ func refreshSeedOwnedReason(scopeRel string) string {
 // a refresh never changes them on a kept row.
 var refreshPreserved = map[string]map[string]bool{
 	// An account's employee and default company agree (validateUserEmployeeLinks).
-	"users": {"employee_id": true, "default_company_id": true},
+	"workspace_members": {"employee_id": true, "default_company_id": true},
 	// A barcode belongs to one product or variant (product_barcodes): the seed
 	// keeps a product's barcode on its variant.
 	"products": {"barcode": true},
@@ -87,7 +87,7 @@ var refreshPreservedEverywhere = []string{"currency"}
 
 // refreshNeverRetained are access grants: a row the source no longer grants
 // is removed even while other rows reference it.
-var refreshNeverRetained = map[string]bool{"users": true, "user_roles": true}
+var refreshNeverRetained = map[string]bool{"workspace_members": true, "user_roles": true}
 
 // refreshLifecycleColumns take a newer source row's empty value too: it
 // restores a deleted or archived row.
@@ -128,7 +128,7 @@ func refreshPolicyFor(table string, opts RefreshOptions) refreshPolicy {
 	switch table {
 	case "gift_card_pins":
 		p.key = "gift_card_id"
-	case "users":
+	case "workspace_members":
 		p.aliases = map[string]string{"created_date": "created_at", "updated_date": "updated_at"}
 		p.updatedAt = "updated_date"
 		p.drop = map[string]bool{"password": true, "seed_role": true}

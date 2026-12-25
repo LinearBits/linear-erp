@@ -96,7 +96,7 @@ func (s *ImportService) step(ctx context.Context, d dueImport) {
 func (s *ImportService) accountOpen(ctx context.Context, userID string) error {
 	var active *bool
 	var status string
-	err := s.db.QueryRow(ctx, `SELECT is_active, COALESCE(status, '') FROM users WHERE id = $1 AND tenant_id = $2 AND deleted_at IS NULL`,
+	err := s.db.QueryRow(ctx, `SELECT is_active, COALESCE(status, '') FROM workspace_members WHERE id = $1 AND tenant_id = $2 AND deleted_at IS NULL`,
 		userID, tenant.FromContext(ctx).TenantID).Scan(&active, &status)
 	if err != nil && !errors.Is(err, pgx.ErrNoRows) {
 		return err

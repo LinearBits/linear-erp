@@ -83,7 +83,7 @@ func TestLeaveReviewDetailsHTTPFlow(t *testing.T) {
 		VALUES ($1,$3,$4,$5,$6,2030,2.5,0), ($2,$3,$4,$5,$6,2031,3,0)`,
 		uuid.NewString(), uuid.NewString(), tenantID, companyID, employee, leaveType)
 
-	const assigned = "it-assigned-leave-reviewer"
+	const assigned = "00000000-0000-4000-8000-000000000901"
 	scope := tenant.Scope{TenantID: tenantID, CompanyID: companyID, UserID: assigned, Role: "manager"}
 	repo := repository.NewPostgresEntityRepository(database)
 	chain := approvalchain.Chain{ID: "test-leave-chain", Name: "Leave", RecordType: approvalchain.RecordLeaveRequest, Active: true,

@@ -2399,7 +2399,7 @@ func TestUpdateUser_ResendingTheHeldRoleIsNotAnAssignment(t *testing.T) {
 	if updated.Mobile != "0100200300" {
 		t.Fatalf("mobile = %q, want the saved one", updated.Mobile)
 	}
-	if n := repo.countFieldValue("UserRole", "auth_user_id", "peer-1"); n != 0 {
+	if n := repo.countFieldValue("UserRole", "member_id", "peer-1"); n != 0 {
 		t.Fatalf("role rows written for an unchanged role = %d, want 0", n)
 	}
 

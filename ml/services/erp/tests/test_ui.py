@@ -54,14 +54,14 @@ def test_trained_map_keys_match_catalog() -> None:
 # --------------------------------------------------------------------------- #
 def test_predictions_sql_full_filters() -> None:
     sql, params = lib.predictions_sql(
-        "predictions",
+        "ml_predictions",
         task="customer.churn",
         tenant_id="t1",
         company_id="c1",
         since=date(2026, 1, 1),
         limit=50,
     )
-    assert '"ml"."predictions"' in sql
+    assert '"erp"."ml_predictions"' in sql
     assert "task = :task" in sql
     assert "tenant_id = :tenant_id" in sql
     assert "company_id = :company_id" in sql
@@ -89,7 +89,7 @@ def test_predictions_sql_limit_is_clamped() -> None:
     assert lo["limit"] == 1
 
 
-@pytest.mark.parametrize("bad", ["preds; DROP TABLE x", "a b", "ml.predictions", "", "1abc"])
+@pytest.mark.parametrize("bad", ["preds; DROP TABLE x", "a b", "erp.ml_predictions", "", "1abc"])
 def test_predictions_sql_rejects_unsafe_table(bad: str) -> None:
     with pytest.raises(ValueError, match="unsafe table"):
         lib.predictions_sql(bad)
@@ -97,7 +97,7 @@ def test_predictions_sql_rejects_unsafe_table(bad: str) -> None:
 
 def test_predictions_sql_rejects_unsafe_schema() -> None:
     with pytest.raises(ValueError, match="unsafe schema"):
-        lib.predictions_sql("predictions", schema="ml; DROP SCHEMA public")
+        lib.predictions_sql("ml_predictions", schema="erp; DROP SCHEMA public")
 
 
 # --------------------------------------------------------------------------- #

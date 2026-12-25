@@ -59,7 +59,7 @@ func TestGenericUserRoleCreateUsesAuthenticatedActor(t *testing.T) {
 	if err != nil {
 		t.Fatalf("Create UserRole: %v", err)
 	}
-	if created["auth_user_id"] != "actor-1" || created["assigned_by"] != "actor-1" {
+	if created["member_id"] != "actor-1" || created["assigned_by"] != "actor-1" {
 		t.Fatalf("trusted actor fields = %#v", created)
 	}
 }

@@ -113,16 +113,16 @@ func (r *Runtime) AccountsForPeople(ctx context.Context, refs []PersonRef) (map[
 		       u.tenant_id::text,
 		       COALESCE(t.name, ''),
 		       COALESCE(u.status, 'active'),
-		       CASE WHEN u.pad_profile_id = ref.profile_id THEN 'profile' ELSE 'email' END,
+		       CASE WHEN u.user_id = ref.profile_id THEN 'profile' ELSE 'email' END,
 		       COALESCE(u.employee_id, ''),
 		       COALESCE(u.customer_id, '')
 		  FROM UNNEST($1::uuid[], $2::text[]) AS ref(profile_id, email)
-		  JOIN users u
+		  JOIN workspace_members u
 		    ON u.deleted_at IS NULL
 		   AND NOT u.is_platform_operator
 		   AND u.tenant_id IS NOT NULL
-		   AND (u.pad_profile_id = ref.profile_id
-		        OR (u.pad_profile_id IS NULL AND ref.email <> '' AND lower(u.email) = ref.email))
+		   AND (u.user_id = ref.profile_id
+		        OR (u.user_id IS NULL AND ref.email <> '' AND lower(u.email) = ref.email))
 		  JOIN tenants t ON t.id = u.tenant_id AND t.deleted_at IS NULL
 		 ORDER BY 1, 4, 2`, profileIDs, emails)
 	if err != nil {

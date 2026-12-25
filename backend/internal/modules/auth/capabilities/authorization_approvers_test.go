@@ -16,7 +16,7 @@ import (
 
 func TestAuthorizationPort_CountCompanyApprovers(t *testing.T) {
 	role := func(id, user, company, roleType string, active bool) map[string]any {
-		return map[string]any{"id": id, "auth_user_id": user, "tenant_id": "t1", "company_id": company, "role_type": roleType, "status": "active", "is_active": active}
+		return map[string]any{"id": id, "member_id": user, "tenant_id": "t1", "company_id": company, "role_type": roleType, "status": "active", "is_active": active}
 	}
 	user := func(id, status string) map[string]any {
 		return map[string]any{"id": id, "tenant_id": "t1", "status": status}
@@ -120,7 +120,7 @@ func TestAuthorizationPort_CountCompanyApprovers_BatchesQueriesAndMemoizesRoles(
 		"id": "custom-mgr-role", "tenant_id": "t1", "base_role_type": "manager",
 	})
 	repo.Seed("UserRole", map[string]any{
-		"id": "r-owner", "auth_user_id": "owner-1", "tenant_id": "t1", "company_id": "c1",
+		"id": "r-owner", "member_id": "owner-1", "tenant_id": "t1", "company_id": "c1",
 		"role_type": "owner", "status": "active", "is_active": true,
 	})
 	repo.Seed("User", map[string]any{"id": "owner-1", "tenant_id": "t1", "status": "active"})
@@ -129,7 +129,7 @@ func TestAuthorizationPort_CountCompanyApprovers_BatchesQueriesAndMemoizesRoles(
 	for i := 0; i < 80; i++ {
 		uid := fmt.Sprintf("cashier-%d", i)
 		repo.Seed("UserRole", map[string]any{
-			"id": fmt.Sprintf("ur-c-%d", i), "auth_user_id": uid, "tenant_id": "t1", "company_id": "c1",
+			"id": fmt.Sprintf("ur-c-%d", i), "member_id": uid, "tenant_id": "t1", "company_id": "c1",
 			"role_type": "cashier", "status": "active", "is_active": true,
 		})
 		repo.Seed("User", map[string]any{"id": uid, "tenant_id": "t1", "status": "active"})
@@ -142,7 +142,7 @@ func TestAuthorizationPort_CountCompanyApprovers_BatchesQueriesAndMemoizesRoles(
 			status = "inactive"
 		}
 		repo.Seed("UserRole", map[string]any{
-			"id": fmt.Sprintf("ur-m-%d", i), "auth_user_id": uid, "tenant_id": "t1", "company_id": "c1",
+			"id": fmt.Sprintf("ur-m-%d", i), "member_id": uid, "tenant_id": "t1", "company_id": "c1",
 			"role_type": "manager", "status": "active", "is_active": true,
 		})
 		repo.Seed("User", map[string]any{"id": uid, "tenant_id": "t1", "status": status})
@@ -151,7 +151,7 @@ func TestAuthorizationPort_CountCompanyApprovers_BatchesQueriesAndMemoizesRoles(
 		uid := fmt.Sprintf("custom-mgr-%d", i)
 		// Custom role without base_role_type on UserRole; uses manager role_type so default RBAC resolves while still inheriting Role.base_role_type.
 		repo.Seed("UserRole", map[string]any{
-			"id": fmt.Sprintf("ur-cm-%d", i), "auth_user_id": uid, "tenant_id": "t1", "company_id": "c1",
+			"id": fmt.Sprintf("ur-cm-%d", i), "member_id": uid, "tenant_id": "t1", "company_id": "c1",
 			"role_type": "manager", "role_id": "custom-mgr-role", "status": "active", "is_active": true,
 		})
 		repo.Seed("User", map[string]any{"id": uid, "tenant_id": "t1", "status": "active"})
@@ -187,9 +187,9 @@ func TestAuthorizationPort_CountCompanyApprovers_BatchesQueriesAndMemoizesRoles(
 	// Also verify zero User queries when only non-approver roles exist besides caller.
 	onlyCashiers := testutil.NewMockEntityRepository()
 	onlyCashiers.Seed("UserRole",
-		map[string]any{"id": "r1", "auth_user_id": "owner-1", "tenant_id": "t1", "company_id": "c1", "role_type": "owner", "status": "active", "is_active": true},
-		map[string]any{"id": "r2", "auth_user_id": "c1-user", "tenant_id": "t1", "company_id": "c1", "role_type": "cashier", "status": "active", "is_active": true},
-		map[string]any{"id": "r3", "auth_user_id": "c2-user", "tenant_id": "t1", "company_id": "c1", "role_type": "cashier", "status": "active", "is_active": true},
+		map[string]any{"id": "r1", "member_id": "owner-1", "tenant_id": "t1", "company_id": "c1", "role_type": "owner", "status": "active", "is_active": true},
+		map[string]any{"id": "r2", "member_id": "c1-user", "tenant_id": "t1", "company_id": "c1", "role_type": "cashier", "status": "active", "is_active": true},
+		map[string]any{"id": "r3", "member_id": "c2-user", "tenant_id": "t1", "company_id": "c1", "role_type": "cashier", "status": "active", "is_active": true},
 	)
 	cashierCRUD := &countingCRUDPort{CRUDPort: crud.NewCRUDPort(onlyCashiers)}
 	cashierPort := NewAuthorizationPort(cashierCRUD, NewAuthcorePermissionEngine())

@@ -20,7 +20,7 @@ import (
 
 const employeeChangeColumns = `c.id, c.employee_id, c.kind, c.source, c.effective_from, c.changes, c.previous,
 	COALESCE(c.reason, ''), c.status, COALESCE(c.problem, ''), c.applied_at, c.created_at,
-	COALESCE((SELECT u.full_name FROM users u WHERE u.id = c.created_by_id AND u.tenant_id = c.tenant_id), '')`
+	COALESCE((SELECT u.full_name FROM workspace_members u WHERE u.id::text = c.created_by_id AND u.tenant_id = c.tenant_id), '')`
 
 func scanEmployeeChange(row pgx.Row) (types.EmployeeChange, error) {
 	var c types.EmployeeChange

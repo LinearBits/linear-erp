@@ -21,7 +21,7 @@ func (r *Repository) ClaimWebhookEvent(ctx context.Context, evt *types.StripeWeb
 	var insertedID string
 	err = r.Querier(ctx).QueryRow(ctx, `
 		INSERT INTO billing.stripe_webhook_events (id, event_id, source, event_type, api_version, tenant_id, payload)
-		VALUES ($1, $2, 'erp', $3, NULLIF($4, ''), COALESCE(NULLIF($5, '')::uuid, kernel.system_tenant_id()), $6)
+		VALUES ($1, $2, 'erp', $3, NULLIF($4, ''), COALESCE(NULLIF($5, '')::uuid, system_tenant_id()), $6)
 		ON CONFLICT (event_id) DO NOTHING
 		RETURNING id`,
 		evt.ID, evt.StripeEventID, evt.EventType, evt.APIVersion, evt.TenantID, evt.Payload,

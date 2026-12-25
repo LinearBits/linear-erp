@@ -4,24 +4,33 @@ package http_test
 
 import (
 	"context"
-	"os"
-	"path/filepath"
 	"testing"
 
 	"github.com/jackc/pgx/v5"
 	"github.com/stretchr/testify/require"
-
-	"github.com/LinearBits/linear-erp/internal/testutil/schemasql"
 )
 
 // Orders from before finance kept their payment status get the one finance
 // would give them.
 func TestOldOrdersGetThePaymentStatusFinanceKeeps(t *testing.T) {
-	fill, err := filepath.Glob(filepath.Join(schemasql.MigrationsDir(), "*_erp_sales_order_payment_status.sql"))
-	require.NoError(t, err)
-	require.Len(t, fill, 1)
-	upgrade, err := os.ReadFile(fill[0])
-	require.NoError(t, err)
+	// Consolidated from 20261223920100_erp_sales_order_payment_status.sql
+	upgrade := `UPDATE sales_orders o
+SET payment_status = CASE
+        WHEN o.status = 'invoiced' AND i.issued > 0 AND i.due < 0.00005 THEN 'paid'
+        WHEN o.total > 0 AND i.paid >= o.total - 0.00005 THEN 'paid'
+        WHEN i.paid > 0 THEN 'partially_paid'
+        ELSE 'unpaid' END
+FROM (
+    SELECT s.id, COUNT(i.id) AS issued, COALESCE(SUM(i.amount_paid), 0) AS paid, COALESCE(SUM(i.balance_due), 0) AS due
+    FROM sales_orders s
+    LEFT JOIN invoices i
+      ON i.tenant_id = s.tenant_id AND i.company_id = s.company_id AND i.sales_order_id = s.id
+     AND i.deleted_at IS NULL AND i.status IN ('sent', 'partially_paid', 'paid', 'overdue')
+     AND COALESCE(i.invoice_type, 'sales') = 'sales'
+    WHERE s.payment_status IS NULL
+    GROUP BY s.id
+) i
+WHERE i.id = o.id AND o.payment_status IS NULL;`
 
 	f := newDepositFixture(t, "Upgrade")
 	crate := f.product("crate", 3, 400, nil)

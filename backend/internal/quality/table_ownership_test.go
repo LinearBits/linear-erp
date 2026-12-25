@@ -18,10 +18,10 @@ import (
 
 var (
 	migrationLineComment = regexp.MustCompile(`--[^\n]*`)
-	migrationCreateTable = regexp.MustCompile(`(?is)\bCREATE\s+(?:UNLOGGED\s+)?TABLE\s+(?:IF\s+NOT\s+EXISTS\s+)?(?:(public|kernel|commerce|supply|finance|people|crm_ops|analytics|automation|ml)\.)?"?([a-z_][a-z0-9_]*)"?`)
+	migrationCreateTable = regexp.MustCompile(`(?is)\bCREATE\s+(?:UNLOGGED\s+)?TABLE\s+(?:IF\s+NOT\s+EXISTS\s+)?(?:(public|erp|kernel|commerce|supply|finance|people|crm_ops|analytics|automation|ml)\.)?"?([a-z_][a-z0-9_]*)"?`)
 	migrationTempTable   = regexp.MustCompile(`(?is)\bCREATE\s+(?:LOCAL\s+|GLOBAL\s+)?TEMP(?:ORARY)?\s+TABLE`)
-	migrationRenameTable = regexp.MustCompile(`(?is)\bALTER\s+TABLE\s+(?:IF\s+EXISTS\s+)?(?:ONLY\s+)?(?:(?:public|kernel|commerce|supply|finance|people|crm_ops|analytics|automation)\.)?"?([a-z_][a-z0-9_]*)"?\s+RENAME\s+TO\s+"?([a-z_][a-z0-9_]*)"?`)
-	migrationDropTable   = regexp.MustCompile(`(?is)\bDROP\s+TABLE\s+(?:IF\s+EXISTS\s+)?((?:(?:(?:public|kernel|commerce|supply|finance|people|crm_ops|analytics|automation|ml)\.)?"?[a-z_][a-z0-9_]*"?\s*,\s*)*(?:(?:public|kernel|commerce|supply|finance|people|crm_ops|analytics|automation|ml)\.)?"?[a-z_][a-z0-9_]*"?)`)
+	migrationRenameTable = regexp.MustCompile(`(?is)\bALTER\s+TABLE\s+(?:IF\s+EXISTS\s+)?(?:ONLY\s+)?(?:(?:public|erp|kernel|commerce|supply|finance|people|crm_ops|analytics|automation)\.)?"?([a-z_][a-z0-9_]*)"?\s+RENAME\s+TO\s+"?([a-z_][a-z0-9_]*)"?`)
+	migrationDropTable   = regexp.MustCompile(`(?is)\bDROP\s+TABLE\s+(?:IF\s+EXISTS\s+)?((?:(?:(?:public|erp|kernel|commerce|supply|finance|people|crm_ops|analytics|automation|ml)\.)?"?[a-z_][a-z0-9_]*"?\s*,\s*)*(?:(?:public|erp|kernel|commerce|supply|finance|people|crm_ops|analytics|automation|ml)\.)?"?[a-z_][a-z0-9_]*"?)`)
 )
 
 type migrationTableEvent struct {
@@ -48,7 +48,7 @@ func migratedTables(t *testing.T) map[string]bool {
 			if m[2] >= 0 && m[3] >= 0 {
 				schema = strings.ToLower(sql[m[2]:m[3]])
 			}
-			// External non-ERP schemas (e.g. `ml.predictions`) are not owned by ERP suites.
+			// External non-ERP schemas (e.g. `identity`, `platform`) are not owned by ERP suites.
 			if schema == "ml" {
 				continue
 			}
@@ -62,7 +62,8 @@ func migratedTables(t *testing.T) map[string]bool {
 		}
 		for _, m := range migrationDropTable.FindAllStringSubmatchIndex(sql, -1) {
 			for _, name := range strings.Split(sql[m[2]:m[3]], ",") {
-				name = strings.Trim(strings.TrimSpace(strings.TrimPrefix(strings.TrimSpace(name), "public.")), `"`)
+				name = strings.TrimSpace(name)
+				name = strings.Trim(strings.TrimPrefix(strings.TrimPrefix(name, "public."), "erp."), `"`)
 				events = append(events, migrationTableEvent{pos: m[0], kind: 'd', a: name})
 			}
 		}

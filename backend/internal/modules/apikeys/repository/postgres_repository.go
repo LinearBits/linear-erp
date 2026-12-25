@@ -228,7 +228,7 @@ func (r *Repository) Verify(ctx context.Context, rawKey string) (*types.APIKey, 
 	q := `SELECT k.id, k.company_id, COALESCE(k.tenant_id::text,''), k.name, k.key_prefix, COALESCE(k.scopes, '{}'),
 		k.expires_at, k.last_used_at, k.created_by, k.created_at, k.updated_at, k.rate_limit_per_min
 		FROM company_api_keys k
-		JOIN users u ON u.id = k.created_by
+		JOIN workspace_members u ON u.id = k.created_by
 		JOIN companies c ON c.id = k.company_id AND c.tenant_id = k.tenant_id
 		JOIN tenants t ON t.id = k.tenant_id
 		WHERE k.key_hash = $1 AND k.deleted_at IS NULL

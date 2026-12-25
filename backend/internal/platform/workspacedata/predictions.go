@@ -13,16 +13,21 @@ import (
 
 // predictionSchema belongs to the prediction service (ml/services/erp), which
 // makes its own tables there. A server without that service may not have it.
-const predictionSchema = "ml"
+const (
+	predictionSchema = "erp"
+	predictionPrefix = "ml_"
+)
 
-func isPredictionTable(name string) bool { return strings.HasPrefix(name, predictionSchema+".") }
+func isPredictionTable(name string) bool {
+	return strings.HasPrefix(name, predictionSchema+"."+predictionPrefix)
+}
 
 // quotedTable is the name of a table for a query. Those of the suites have no
 // schema in it: the search path finds them wherever they live.
 func quotedTable(name string) string { return pgx.Identifier(strings.Split(name, ".")).Sanitize() }
 
 // predictionTables lists what the prediction service wrote about workspaces,
-// each called by its schema and name. There are none without the schema.
+// each called by its schema and name.
 func predictionTables(ctx context.Context, q dbpkg.DBTX) ([]table, error) {
 	rows, err := q.Query(ctx, `
 		SELECT n.nspname || '.' || c.relname, has_schema_privilege(n.oid, 'USAGE') AND has_table_privilege(c.oid, 'SELECT'),
@@ -31,8 +36,9 @@ func predictionTables(ctx context.Context, q dbpkg.DBTX) ([]table, error) {
 		  JOIN pg_namespace n ON n.oid = c.relnamespace AND n.nspname = $1
 		  JOIN pg_attribute a ON a.attrelid = c.oid AND a.attnum > 0 AND NOT a.attisdropped
 		 WHERE c.relkind IN ('r', 'p') AND NOT c.relispartition
+		   AND c.relname LIKE $2 ESCAPE '\'
 		   AND EXISTS (SELECT 1 FROM pg_attribute t WHERE t.attrelid = c.oid AND t.attname = 'tenant_id' AND NOT t.attisdropped)
-		 ORDER BY c.relname, a.attnum`, predictionSchema)
+		 ORDER BY c.relname, a.attnum`, predictionSchema, `ml\_%`)
 	if err != nil {
 		return nil, fmt.Errorf("read the prediction tables: %w", err)
 	}

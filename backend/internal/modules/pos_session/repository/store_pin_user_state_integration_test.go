@@ -46,7 +46,7 @@ func TestPINLoginRefusesAccountsThatMayNotSignIn(t *testing.T) {
 	defer pool.Close()
 
 	if _, err := pool.Exec(ctx, `
-		CREATE TABLE users (
+		CREATE TABLE workspace_members (
 			id text PRIMARY KEY, tenant_id text, full_name text, email text,
 			status text DEFAULT 'active', is_active boolean DEFAULT true,
 			updated_at timestamptz DEFAULT NOW(), deleted_at timestamptz
@@ -59,7 +59,7 @@ func TestPINLoginRefusesAccountsThatMayNotSignIn(t *testing.T) {
 			deleted_at timestamptz
 		);
 		CREATE TABLE user_roles (
-			id text PRIMARY KEY, auth_user_id text, tenant_id text, company_id text,
+			id text PRIMARY KEY, member_id text, tenant_id text, company_id text,
 			role_type text, base_role_type text, is_active boolean DEFAULT true, status text,
 			valid_from timestamptz, expires_at timestamptz, deleted_at timestamptz, role_id text, warehouse_ids text[] NOT NULL DEFAULT '{}',
 			created_at timestamptz DEFAULT NOW()
@@ -70,7 +70,7 @@ func TestPINLoginRefusesAccountsThatMayNotSignIn(t *testing.T) {
 			archived boolean DEFAULT false, deleted_at timestamptz
 		);
 		INSERT INTO companies (id, tenant_id) VALUES ('c1', 't1');
-		INSERT INTO users (id, tenant_id, full_name, status, is_active) VALUES
+		INSERT INTO workspace_members (id, tenant_id, full_name, status, is_active) VALUES
 			('u-ok', 't1', 'Working', 'active', true),
 			('u-null', 't1', 'No status', NULL, NULL),
 			('u-suspended', 't1', 'Suspended', 'suspended', true),
@@ -80,7 +80,7 @@ func TestPINLoginRefusesAccountsThatMayNotSignIn(t *testing.T) {
 			('u-notice', 't1', 'Last day is ahead', 'active', true),
 			('u-viewer', 't1', 'Viewer', 'active', true);
 		INSERT INTO employees (id, user_id, tenant_id, company_id, pos_role, pos_pin_hash, employment_status)
-		SELECT 'e-' || id, id, 't1', 'c1', CASE WHEN id = 'u-viewer' THEN 'viewer' ELSE 'cashier' END, 'hash', 'active' FROM users;
+		SELECT 'e-' || id, id, 't1', 'c1', CASE WHEN id = 'u-viewer' THEN 'viewer' ELSE 'cashier' END, 'hash', 'active' FROM workspace_members;
 		UPDATE employees SET termination_date = (now() AT TIME ZONE 'UTC')::date + CASE user_id WHEN 'u-left' THEN -1 ELSE 2 END
 		WHERE user_id IN ('u-left', 'u-notice');
 	`); err != nil {

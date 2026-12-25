@@ -39,7 +39,7 @@ class DemandForecast(TimeSeriesForecastTask):
     domain: ClassVar[str] = "forecasting"
     title: ClassVar[str] = "Demand forecast (SKU x day)"
     description: ClassVar[str] = "Forecast per-product daily demand for the next horizon."
-    output_target: ClassVar[str] = "ml.predictions"
+    output_target: ClassVar[str] = "erp.ml_predictions"
 
     id_col: ClassVar[str] = "series_id"
     date_col: ClassVar[str] = "ds"

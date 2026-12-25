@@ -300,9 +300,12 @@ func (s *Service) finishErasure(ctx context.Context, tenantID string) error {
 			UPDATE tenants
 			   SET name = $2, host = NULL, code = NULL, logo_url = NULL, industry = NULL, settings = '{}'::jsonb, tags = '{}',
 			       created_by = NULL, created_by_id = NULL, owner_profile_id = NULL, oidc_enabled = false, oidc_provider_label = NULL,
-			       oidc_issuer = NULL, oidc_client_id = NULL, oidc_client_secret_enc = NULL, oidc_domain_allowlist = '[]'::jsonb,
+			       oidc_issuer = NULL, oidc_client_id = NULL, oidc_domain_allowlist = '[]'::jsonb,
 			       updated_at = now()
 			 WHERE id = $1 AND deleted_at IS NOT NULL`, tenantID, erasedName); err != nil {
+			return err
+		}
+		if _, err := q.Exec(ctx, `DELETE FROM tenant_oidc_secrets WHERE tenant_id = $1`, tenantID); err != nil {
 			return err
 		}
 		return s.auditErasure(ctx, tenantID, "workspace_erased", map[string]any{"deletion_id": id, "rows": rows})

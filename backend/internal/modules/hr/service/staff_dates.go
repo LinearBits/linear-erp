@@ -25,7 +25,7 @@ const (
 // that passed counts only while the employee is still marked as on probation.
 const staffDatesSQL = `
 WITH staff AS (
-	SELECT id, COALESCE(full_name, '') AS full_name, COALESCE(user_id, '') AS user_id,
+	SELECT id, COALESCE(full_name, '') AS full_name, COALESCE(user_id::text, '') AS user_id,
 		probation_end_date::date AS probation_end, LOWER(COALESCE(employment_status, 'active')) AS state
 	FROM employees
 	WHERE tenant_id = $1::uuid AND company_id = $2 AND deleted_at IS NULL AND NOT COALESCE(archived, false)

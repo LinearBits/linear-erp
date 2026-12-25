@@ -13,7 +13,7 @@ func TestEnsureUserRole_CreatesRow(t *testing.T) {
 	if err := svc.EnsureUserRole(ctx, "u-new", "cashier", "t1", "c1"); err != nil {
 		t.Fatal(err)
 	}
-	items, _, err := repo.List(ctx, "UserRole", map[string]any{"auth_user_id": "u-new"}, 10, 0)
+	items, _, err := repo.List(ctx, "UserRole", map[string]any{"member_id": "u-new"}, 10, 0)
 	if err != nil || len(items) != 1 {
 		t.Fatalf("items=%d err=%v", len(items), err)
 	}
@@ -22,7 +22,7 @@ func TestEnsureUserRole_CreatesRow(t *testing.T) {
 func TestEnsureUserRole_SkipsUnchangedRole(t *testing.T) {
 	svc, repo := rbacSvcWithRepo(t)
 	repo.Seed("UserRole", map[string]any{
-		"id": "legacy-role-id", "auth_user_id": "u-existing", "role_type": "company_admin",
+		"id": "legacy-role-id", "member_id": "u-existing", "role_type": "company_admin",
 		"tenant_id": "t1", "company_id": "c1", "is_active": true,
 	})
 	audited := false
@@ -42,7 +42,7 @@ func TestEnsureUserRole_SkipsUnchangedRole(t *testing.T) {
 func TestEnsureUserRole_ReactivatesRevokedAssignment(t *testing.T) {
 	svc, repo := rbacSvcWithRepo(t)
 	repo.Seed("UserRole", map[string]any{
-		"id": "revoked-role", "auth_user_id": "u-existing", "role_type": "company_admin",
+		"id": "revoked-role", "member_id": "u-existing", "role_type": "company_admin",
 		"tenant_id": "t1", "company_id": "c1", "is_active": false, "status": "inactive",
 	})
 
@@ -64,7 +64,7 @@ func TestEnsureUserRole_ReactivatesRevokedAssignment(t *testing.T) {
 func TestEnsureUserRole_ClearsStaleCustomRoleWhenBaseRoleChanges(t *testing.T) {
 	svc, repo := rbacSvcWithRepo(t)
 	repo.Seed("UserRole", map[string]any{
-		"id": "custom-role", "auth_user_id": "u-existing", "role_type": "manager",
+		"id": "custom-role", "member_id": "u-existing", "role_type": "manager",
 		"role_id": "manager-custom", "tenant_id": "t1", "company_id": "c1", "is_active": true,
 	})
 
@@ -86,7 +86,7 @@ func TestEnsureUserRole_ClearsStaleCustomRoleWhenBaseRoleChanges(t *testing.T) {
 func TestEnsureUserRole_RejectsMutatingEqualPrivilegeAssignment(t *testing.T) {
 	svc, repo := rbacSvcWithRepo(t)
 	repo.Seed("UserRole", map[string]any{
-		"id": "manager-role", "auth_user_id": "u-existing", "role_type": "manager",
+		"id": "manager-role", "member_id": "u-existing", "role_type": "manager",
 		"tenant_id": "t1", "company_id": "c1", "is_active": true,
 	})
 	ctx := tenant.WithScope(context.Background(), tenant.Scope{
@@ -109,11 +109,11 @@ func TestEnsureUserRole_UpdatesTheActiveRowNotAnOlderRevokedOne(t *testing.T) {
 	svc, repo := rbacSvcWithRepo(t)
 	repo.Seed("UserRole",
 		map[string]any{
-			"id": "a-revoked", "auth_user_id": "u1", "tenant_id": "t1", "company_id": "c1",
+			"id": "a-revoked", "member_id": "u1", "tenant_id": "t1", "company_id": "c1",
 			"role_type": "cashier", "status": "revoked", "is_active": false,
 		},
 		map[string]any{
-			"id": "b-active", "auth_user_id": "u1", "tenant_id": "t1", "company_id": "c1",
+			"id": "b-active", "member_id": "u1", "tenant_id": "t1", "company_id": "c1",
 			"role_type": "cashier", "status": "active", "is_active": true,
 		},
 	)
@@ -138,7 +138,7 @@ func TestEnsureUserRole_CompanyCallerCannotGrantInAnotherCompany(t *testing.T) {
 	if err := svc.EnsureUserRole(ctx, "u1", "cashier", "t1", "c2"); err == nil {
 		t.Fatal("expected a grant outside the caller's company to be refused")
 	}
-	rows, _, err := repo.List(ctx, "UserRole", map[string]any{"auth_user_id": "u1"}, 10, 0)
+	rows, _, err := repo.List(ctx, "UserRole", map[string]any{"member_id": "u1"}, 10, 0)
 	if err != nil {
 		t.Fatal(err)
 	}

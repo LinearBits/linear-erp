@@ -10,15 +10,13 @@ import (
 
 	entityrepo "github.com/LinearBits/linear-erp/internal/adapters/repository"
 	"github.com/LinearBits/linear-erp/internal/platform/entityregistry"
-	"github.com/LinearBits/linear-erp/internal/platform/refguard"
 	"github.com/LinearBits/linear-erp/internal/platform/tenant"
 	"github.com/LinearBits/linear-erp/internal/testutil"
 )
 
 // A customer interaction keys its target through generated columns
-// (employee_target_id from entity_type and entity_id). With the key coupled
-// the database refuses a missing employee; decoupled (ERP_DECOUPLE_SUITE_FKS)
-// the entity API must, on the row as written, on create and on update alike.
+// (employee_target_id from entity_type and entity_id). Refguard must also
+// enforce target existence in the entity API on create and on update alike.
 func TestWrittenRowsKeepTheirDecoupledKeys(t *testing.T) {
 	ctx := context.Background()
 	pool := testutil.OpenIntegrationPool(t, ctx)
@@ -41,8 +39,6 @@ func TestWrittenRowsKeepTheirDecoupledKeys(t *testing.T) {
 	entityregistry.SetDefaultRegistryForTest(entities)
 	t.Cleanup(func() { entityregistry.SetDefaultRegistryForTest(original) })
 	entities.Register(entityregistry.EntityDefinition{Name: "CustomerInteraction", TableName: "customer_interactions"})
-	refguard.Default().Bind(pool)
-	t.Cleanup(func() { refguard.Default().Bind(nil) })
 
 	repo := entityrepo.NewPostgresEntityRepository(pool)
 	scoped := tenant.WithScope(ctx, tenant.Scope{TenantID: tenantID, CompanyID: companyID, UserID: "u1"})

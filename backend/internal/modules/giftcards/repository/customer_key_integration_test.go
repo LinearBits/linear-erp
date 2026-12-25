@@ -11,7 +11,6 @@ import (
 
 	"github.com/LinearBits/linear-erp/internal/modules/giftcards/repository"
 	"github.com/LinearBits/linear-erp/internal/modules/giftcards/types"
-	"github.com/LinearBits/linear-erp/internal/platform/refguard"
 	"github.com/LinearBits/linear-erp/internal/platform/tenant"
 )
 
@@ -22,8 +21,6 @@ func TestGiftCardNeedsACustomerOfTheCompany(t *testing.T) {
 	pool := openGCPool(t)
 	tenantID, companyID := uuid.NewString(), "integ-gc-key-"+uuid.NewString()[:8]
 	seedGCTenantCompany(t, pool, tenantID, companyID)
-	refguard.Default().Bind(pool)
-	t.Cleanup(func() { refguard.Default().Bind(nil) })
 	customerID := uuid.NewString()
 	bg := context.Background()
 	if _, err := pool.Exec(bg, `INSERT INTO customers (id, tenant_id, company_id, full_name) VALUES ($1, $2, $3, 'Gift Card Key Customer')`,

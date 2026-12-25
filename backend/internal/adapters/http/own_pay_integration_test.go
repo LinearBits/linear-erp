@@ -70,15 +70,15 @@ func TestNobodyChangesTheirOwnPay(t *testing.T) {
 	allowed(owner, http.MethodPut, "/Employee/"+olga, map[string]any{"salary": 9500})
 	// An account that is closed is no second owner; one that works is.
 	partner := f.login(map[string]string{"": "owner"})
-	f.exec(`UPDATE users SET status = 'inactive' WHERE id = $1`, partner)
+	f.exec(`UPDATE workspace_members SET status = 'inactive' WHERE id = $1`, partner)
 	f.call(owner, "changeEmployeePay", raise(olga, "2026-07-01", 9900))
-	f.exec(`UPDATE users SET status = 'active' WHERE id = $1`, partner)
+	f.exec(`UPDATE workspace_members SET status = 'active' WHERE id = $1`, partner)
 	f.refused(owner, "changeEmployeePay", raise(olga, "2026-08-01", 12000), http.StatusForbidden)
 	refused(owner, http.MethodPut, "/Employee/"+olga, map[string]any{"salary": 12000})
 	f.call(partner, "changeEmployeePay", raise(olga, "2026-08-01", 12000))
 
 	other := uuid.NewString()
-	f.exec(`INSERT INTO users (id, tenant_id, email, status) VALUES ($1, $2, $3, 'active')`, other, f.tenantID, other+"@example.test")
+	f.exec(`INSERT INTO workspace_members (id, tenant_id, email, status) VALUES ($1, $2, $3, 'active')`, other, f.tenantID, other+"@example.test")
 	stranger := f.employee("Nobody", map[string]any{"salary": 1000, "user_id": other})
 	f.refused(other, "changeEmployeePay", raise(stranger, "2026-07-01", 2000), http.StatusForbidden)
 }

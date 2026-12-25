@@ -285,18 +285,18 @@ func (r *Runtime) SyncPadProfile(ctx context.Context, profileID, email, displayN
 	}
 	err := r.inBypassTx(ctx, func(txCtx context.Context, tx pgx.Tx) error {
 		_, err := tx.Exec(txCtx, `
-			UPDATE users
-			   SET pad_profile_id = COALESCE(pad_profile_id, $2::uuid),
+			UPDATE workspace_members
+			   SET user_id = COALESCE(user_id, $2::uuid),
 			       full_name = CASE
-			           WHEN $3 <> '' AND (linearbits_member OR pad_profile_id = $2::uuid OR is_platform_operator)
+			           WHEN $3 <> '' AND (linearbits_member OR user_id = $2::uuid OR is_platform_operator)
 			           THEN $3
 			           ELSE full_name
 			       END,
 			       updated_at = $4
 			 WHERE deleted_at IS NULL
 			   AND (
-			       ($2::uuid IS NOT NULL AND pad_profile_id = $2::uuid)
-			       OR (lower(email) = $1 AND COALESCE(is_verified, true) = true AND (linearbits_member OR is_platform_operator) AND pad_profile_id IS NULL)
+			       ($2::uuid IS NOT NULL AND user_id = $2::uuid)
+			       OR (lower(email) = $1 AND COALESCE(is_verified, true) = true AND (linearbits_member OR is_platform_operator) AND user_id IS NULL)
 			   )`,
 			normalized, padProfile, name, time.Now().UTC())
 		return err
@@ -450,20 +450,20 @@ func (r *Runtime) resolveUnscopedSessionClaims(ctx context.Context, profileID, e
 			SELECT u.id,
 			       COALESCE((
 			           SELECT NULLIF(ur.role_type, '') FROM user_roles ur
-			            WHERE ur.auth_user_id = u.id
+			            WHERE ur.member_id = u.id
 			              AND ur.tenant_id IS NULL
 			              AND ur.deleted_at IS NULL
 			              AND COALESCE(ur.is_active, true) = true
 			            ORDER BY ur.is_default DESC NULLS LAST, ur.created_at ASC
 			            LIMIT 1
 			       ), 'member')
-			  FROM users u
-			 WHERE (u.pad_profile_id = $2::uuid OR (u.pad_profile_id IS NULL AND lower(u.email) = $1 AND COALESCE(u.is_verified, true) = true))
+			  FROM workspace_members u
+			 WHERE (u.user_id = $2::uuid OR (u.user_id IS NULL AND lower(u.email) = $1 AND COALESCE(u.is_verified, true) = true))
 			   AND u.tenant_id IS NULL
 			   AND u.deleted_at IS NULL
 			   AND `+identity.UsableAccountSQL("u")+`
 			   AND NOT `+operatorAccountSQL+`
-			 ORDER BY (u.pad_profile_id IS NOT NULL) DESC, u.created_at ASC
+			 ORDER BY (u.user_id IS NOT NULL) DESC, u.created_at ASC
 			 LIMIT 1`, email, nullableUUID(profileID)).Scan(&userID, &role)
 		if errors.Is(err, pgx.ErrNoRows) {
 			return nil, nil
@@ -488,7 +488,7 @@ func (r *Runtime) ensurePlatformAdminUser(ctx context.Context, profileID, email,
 		}
 		err := tx.QueryRow(ctx, `
 			SELECT u.id, u.email
-			  FROM users u
+			  FROM workspace_members u
 			 WHERE (u.id = $1 OR (lower(u.email) = $2 AND u.is_platform_operator))
 			   AND u.tenant_id IS NULL
 			   AND u.deleted_at IS NULL
@@ -498,9 +498,9 @@ func (r *Runtime) ensurePlatformAdminUser(ctx context.Context, profileID, email,
 		if err == nil {
 			if operatorEmail != email || padProfile != nil {
 				if _, err := tx.Exec(ctx, `
-					UPDATE users
+					UPDATE workspace_members
 					   SET email = $2,
-					       pad_profile_id = COALESCE($3::uuid, pad_profile_id),
+					       user_id = COALESCE($3::uuid, user_id),
 					       is_platform_operator = true,
 					       linearbits_member = true,
 					       password_hash = NULL,
@@ -524,9 +524,9 @@ func (r *Runtime) ensurePlatformAdminUser(ctx context.Context, profileID, email,
 		}
 		now := time.Now().UTC()
 		if _, err := tx.Exec(ctx, `
-			INSERT INTO users (
+			INSERT INTO workspace_members (
 				id, tenant_id, email, password_hash, full_name, status,
-				linearbits_member, is_platform_operator, pad_profile_id, created_at, updated_at
+				linearbits_member, is_platform_operator, user_id, created_at, updated_at
 			) VALUES ($1, NULL, $2, NULL, $3, 'active', true, true, $4::uuid, $5, $5)
 			ON CONFLICT (id) DO UPDATE SET
 				email = EXCLUDED.email,
@@ -535,7 +535,7 @@ func (r *Runtime) ensurePlatformAdminUser(ctx context.Context, profileID, email,
 				status = 'active',
 				linearbits_member = true,
 				is_platform_operator = true,
-				pad_profile_id = COALESCE(EXCLUDED.pad_profile_id, users.pad_profile_id),
+				user_id = COALESCE(EXCLUDED.user_id, workspace_members.user_id),
 				deleted_at = NULL,
 				updated_at = EXCLUDED.updated_at`,
 			userID, operatorEmail, name, padProfile, now); err != nil {
@@ -543,7 +543,7 @@ func (r *Runtime) ensurePlatformAdminUser(ctx context.Context, profileID, email,
 		}
 		if _, err := tx.Exec(ctx, `
 			INSERT INTO user_roles (
-				id, auth_user_id, tenant_id, company_id, role_type, is_default, is_active, status, created_at, updated_at
+				id, member_id, tenant_id, company_id, role_type, is_default, is_active, status, created_at, updated_at
 			) VALUES ($1, $2, NULL, NULL, 'platform_admin', true, true, 'active', $3, $3)
 			ON CONFLICT (id) DO UPDATE SET
 				role_type = 'platform_admin',

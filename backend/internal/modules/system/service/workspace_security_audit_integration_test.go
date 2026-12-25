@@ -31,7 +31,7 @@ func TestWorkspaceSecurityChangesAreAudited(t *testing.T) {
 	admin := testutil.OpenIntegrationPool(t, ctx)
 	tenantID, companyID, userID := uuid.NewString(), uuid.NewString(), uuid.NewString()
 	testutil.SeedIntegrationTenantAndCompany(ctx, t, admin, tenantID, companyID, "workspace audit test", "Shop")
-	if _, err := admin.Exec(ctx, `INSERT INTO users (id, tenant_id, email, full_name, password_hash) VALUES ($1, $2, $3, 'Mona Adel', 'x')`,
+	if _, err := admin.Exec(ctx, `INSERT INTO workspace_members (id, tenant_id, email, full_name, password_hash) VALUES ($1, $2, $3, 'Mona Adel', 'x')`,
 		userID, tenantID, userID+"@example.test"); err != nil {
 		t.Fatal(err)
 	}

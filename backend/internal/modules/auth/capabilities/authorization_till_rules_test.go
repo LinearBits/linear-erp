@@ -39,7 +39,7 @@ func TestAuthorize_AtATillKeepsWhatAnotherBranchsRoleNeverAllows(t *testing.T) {
 	t.Cleanup(func() { platformauth.SetABACEvaluator(platformauth.NewRolePolicyABACEvaluator()) })
 
 	role := func(user, id, kind string, more map[string]any) map[string]any {
-		row := map[string]any{"id": user + id, "auth_user_id": user, "tenant_id": "t1", "company_id": "c1", "role_type": kind, "status": "active", "is_active": true}
+		row := map[string]any{"id": user + id, "member_id": user, "tenant_id": "t1", "company_id": "c1", "role_type": kind, "status": "active", "is_active": true}
 		for k, v := range more {
 			row[k] = v
 		}

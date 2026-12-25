@@ -126,10 +126,11 @@ func auditUserRoleRevokedIfNeeded(ctx context.Context, entityName, id string, be
 		return
 	}
 	platformauth.AuditUserRoleAssignment(ctx, id, "user_role.revoked", map[string]any{
-		"auth_user_id": Stringify(before["auth_user_id"]),
-		"role_type":    Stringify(before["role_type"]),
-		"tenant_id":    Stringify(before["tenant_id"]),
-		"company_id":   Stringify(before["company_id"]),
+		"member_id":  Stringify(before["member_id"]),
+		"user_id":    Stringify(before["user_id"]),
+		"role_type":  Stringify(before["role_type"]),
+		"tenant_id":  Stringify(before["tenant_id"]),
+		"company_id": Stringify(before["company_id"]),
 	})
 	publishRBACInvalidationAfterCommit(ctx, "")
 }

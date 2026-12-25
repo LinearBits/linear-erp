@@ -24,7 +24,7 @@ func (p *payslipRecipientsPort) PayslipRecipients(ctx context.Context, companyID
 	rows, err := postgres.Querier(ctx, p.pool).Query(ctx, `SELECT p.id, e.user_id, p.period_start, p.period_end
 		FROM payslips p JOIN employees e ON e.id = p.employee_id AND e.company_id = p.company_id
 		WHERE p.payroll_run_id = $1 AND p.company_id = $2 AND p.deleted_at IS NULL AND p.status = 'paid'
-		  AND coalesce(e.user_id, '') <> ''`, payrollRunID, companyID)
+		  AND e.user_id IS NOT NULL`, payrollRunID, companyID)
 	if err != nil {
 		return nil, fmt.Errorf("list payslip recipients: %w", err)
 	}

@@ -76,7 +76,8 @@ func TestHRLeaveLifecycleIntegration(t *testing.T) {
 	entityRepo := repository.NewPostgresEntityRepository(db)
 	deps := httpTestDepsWith(crud.NewCRUDPort(entityRepo), pluginkit.ServiceDeps{Config: testutil.Config(), DB: db, TxMgr: typedrepo.NewTxManager(db)})
 	svc := hrservice.NewService(deps)
-	hrCtx := tenant.WithScope(ctx, tenant.Scope{TenantID: tenantID, CompanyID: companyID, UserID: "it-hr-reviewer", Role: "tenant_admin"})
+	const hrReviewerID = "00000000-0000-4000-8000-000000000801"
+	hrCtx := tenant.WithScope(ctx, tenant.Scope{TenantID: tenantID, CompanyID: companyID, UserID: hrReviewerID, Role: "tenant_admin"})
 
 	created, err := svc.CreateLeaveRequest(hrCtx, hrtypes.CreateLeaveRequest{EmployeeID: empID, LeaveTypeID: typeID, StartDate: start, EndDate: end, Reason: "trip"})
 	if err != nil {
@@ -107,7 +108,7 @@ func TestHRLeaveLifecycleIntegration(t *testing.T) {
 		t.Fatalf("approve: %v", err)
 	}
 	var approvedStatus, reviewer string
-	if err := db.QueryRow(ctx, `SELECT status, approved_by FROM leave_requests WHERE id = $1`, created.ID).Scan(&approvedStatus, &reviewer); err != nil || approvedStatus != "approved" || reviewer != "it-hr-reviewer" {
+	if err := db.QueryRow(ctx, `SELECT status, approved_by FROM leave_requests WHERE id = $1`, created.ID).Scan(&approvedStatus, &reviewer); err != nil || approvedStatus != "approved" || reviewer != hrReviewerID {
 		t.Fatalf("approved = %s by %s (%v)", approvedStatus, reviewer, err)
 	}
 	if err := approvalchain.ApplyOutcome(hrCtx, closed, approvalchain.StatusApproved); err == nil {
@@ -182,7 +183,7 @@ func TestHRAttendanceClockIntegration(t *testing.T) {
 		} {
 			_, _ = db.Exec(c, q, companyID)
 		}
-		_, _ = db.Exec(c, `DELETE FROM users WHERE id = $1`, userID)
+		_, _ = db.Exec(c, `DELETE FROM workspace_members WHERE id = $1`, userID)
 	}
 	cleanup()
 	t.Cleanup(cleanup)
@@ -192,7 +193,7 @@ func TestHRAttendanceClockIntegration(t *testing.T) {
 			t.Fatalf("%s: %v", q, err)
 		}
 	}
-	mustExec(`INSERT INTO users (id, tenant_id, email, password_hash) VALUES ($1, $2, 'clock-flow@example.test', 'x')`, userID, tenantID)
+	mustExec(`INSERT INTO workspace_members (id, tenant_id, email, password_hash) VALUES ($1, $2, 'clock-flow@example.test', 'x')`, userID, tenantID)
 	mustExec(`INSERT INTO employees (id, tenant_id, company_id, full_name, employment_status, user_id) VALUES ($1, $2, $3, 'Clocker', 'active', $4)`, empID, tenantID, companyID, userID)
 
 	entityRepo := repository.NewPostgresEntityRepository(db)

@@ -61,11 +61,11 @@ func TestPOSManagerApprovedForceCloseHTTP(t *testing.T) {
 	hash, err := bcrypt.GenerateFromPassword([]byte("4242"), bcrypt.MinCost)
 	require.NoError(t, err)
 	for _, user := range []struct{ id, employee, role string }{{userID, employeeID, "cashier"}, {managerID, managerEmployeeID, "manager"}} {
-		_, err = db.Exec(ctx, `INSERT INTO users (id,tenant_id,email,password_hash,status) VALUES ($1,$2,$3,$4,'active')`, user.id, tenantID, user.id+"@example.test", string(hash))
+		_, err = db.Exec(ctx, `INSERT INTO workspace_members (id,tenant_id,email,password_hash,status) VALUES ($1,$2,$3,$4,'active')`, user.id, tenantID, user.id+"@example.test", string(hash))
 		require.NoError(t, err)
 		_, err = db.Exec(ctx, `INSERT INTO employees (id,tenant_id,company_id,user_id,first_name,employment_status,pos_role,pos_pin_hash) VALUES ($1,$2,$3,$4,'Force close','active',$5,$6)`, user.employee, tenantID, companyID, user.id, user.role, string(hash))
 		require.NoError(t, err)
-		_, err = db.Exec(ctx, `INSERT INTO user_roles (id,tenant_id,company_id,auth_user_id,role_type,is_active,status) VALUES ($1,$2,$3,$4,$5,true,'active')`, uuid.NewString(), tenantID, companyID, user.id, user.role)
+		_, err = db.Exec(ctx, `INSERT INTO user_roles (id,tenant_id,company_id,member_id,role_type,is_active,status) VALUES ($1,$2,$3,$4,$5,true,'active')`, uuid.NewString(), tenantID, companyID, user.id, user.role)
 		require.NoError(t, err)
 	}
 	entityRepo := repository.NewPostgresEntityRepository(db)
@@ -150,7 +150,7 @@ func TestPOSManagerApprovedForceCloseHTTP(t *testing.T) {
 		otherCompanyID := uuid.NewString()
 		testutil.SeedIntegrationTenantAndCompany(ctx, t, db, tenantID, otherCompanyID, "POS force close tenant", "Other POS force close company")
 		otherRoleID, tenantRoleID := uuid.NewString(), uuid.NewString()
-		_, err := db.Exec(ctx, `INSERT INTO user_roles (id,tenant_id,company_id,auth_user_id,role_type,is_active,status) VALUES ($1,$2,$3,$4,'cashier',true,'active')`, otherRoleID, tenantID, otherCompanyID, managerID)
+		_, err := db.Exec(ctx, `INSERT INTO user_roles (id,tenant_id,company_id,member_id,role_type,is_active,status) VALUES ($1,$2,$3,$4,'cashier',true,'active')`, otherRoleID, tenantID, otherCompanyID, managerID)
 		require.NoError(t, err)
 		defer func() {
 			_, err := db.Exec(ctx, `DELETE FROM user_roles WHERE id IN ($1,$2)`, otherRoleID, tenantRoleID)
@@ -177,7 +177,7 @@ func TestPOSManagerApprovedForceCloseHTTP(t *testing.T) {
 		foreign := request(companyID)
 		foreign.TenantID = uuid.NewString()
 		require.False(t, authorizer.Authorize(caller, foreign).Allowed)
-		_, err = db.Exec(ctx, `INSERT INTO user_roles (id,tenant_id,auth_user_id,role_type,is_active,status) VALUES ($1,$2,$3,'manager',true,'active')`, tenantRoleID, tenantID, managerID)
+		_, err = db.Exec(ctx, `INSERT INTO user_roles (id,tenant_id,member_id,role_type,is_active,status) VALUES ($1,$2,$3,'manager',true,'active')`, tenantRoleID, tenantID, managerID)
 		require.NoError(t, err)
 		for _, company := range []string{companyID, otherCompanyID} {
 			authority := authorizer.Authorize(caller, request(company))
@@ -212,10 +212,10 @@ func TestPOSManagerApprovedForceCloseHTTP(t *testing.T) {
 	t.Run("revoked manager authority preserves session", func(t *testing.T) {
 		registerID, sessionID := seedSession()
 		approvalToken := issue(approval.ActionForceCloseSession, sessionID)
-		_, err := db.Exec(ctx, `UPDATE user_roles SET is_active=false WHERE auth_user_id=$1 AND company_id=$2`, managerID, companyID)
+		_, err := db.Exec(ctx, `UPDATE user_roles SET is_active=false WHERE member_id=$1 AND company_id=$2`, managerID, companyID)
 		require.NoError(t, err)
 		defer func() {
-			_, err := db.Exec(ctx, `UPDATE user_roles SET is_active=true WHERE auth_user_id=$1 AND company_id=$2`, managerID, companyID)
+			_, err := db.Exec(ctx, `UPDATE user_roles SET is_active=true WHERE member_id=$1 AND company_id=$2`, managerID, companyID)
 			require.NoError(t, err)
 		}()
 		response := invoke(handler, caller, "sessionOperations", closePayload(sessionID, approvalToken))

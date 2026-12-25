@@ -252,7 +252,6 @@ These are the settings you are most likely to need. [Configuration](docs/CONFIGU
 | `ERP_ENABLED` | `auto` | Starts the ERP when the database holds its tables. `true` makes a failure fatal, `false` turns it off. |
 | `APP_ENCRYPTION_KEY` | none, required | Encrypts stored secrets. Generate it with `openssl rand -hex 32`. |
 | `VITE_ERP_SUITES` | all | Suites in the web build, for example `commerce,supply`. |
-| `ERP_SUITE_SCHEMAS` | every suite | Which suites keep their tables in their own PostgreSQL schema. |
 | `TENANT_TOGGLEABLE_PLUGINS` | empty | Optional modules a workspace administrator may turn on. |
 
 ## Repository layout

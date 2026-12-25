@@ -30,15 +30,15 @@ func TestUserStatusCheckerAppliesTheSharedAccountRule(t *testing.T) {
 		t.Fatal(err)
 	}
 	if _, err := admin.Exec(ctx, `
-		INSERT INTO users (id, tenant_id, email, password_hash, status, is_active) VALUES
-			($1, $4, $1 || '@example.com', 'x', 'active', true),
-			($2, $4, $2 || '@example.com', 'x', 'active', false),
-			($3, $4, $3 || '@example.com', 'x', 'pending', true)`, on, off, pending, tenantID); err != nil {
+		INSERT INTO workspace_members (id, tenant_id, email, password_hash, status, is_active) VALUES
+			($1::uuid, $4, $1 || '@example.com', 'x', 'active', true),
+			($2::uuid, $4, $2 || '@example.com', 'x', 'active', false),
+			($3::uuid, $4, $3 || '@example.com', 'x', 'pending', true)`, on, off, pending, tenantID); err != nil {
 		t.Fatal(err)
 	}
 	t.Cleanup(func() {
 		bg := context.Background()
-		_, _ = admin.Exec(bg, `DELETE FROM users WHERE id = ANY($1)`, []string{on, off, pending})
+		_, _ = admin.Exec(bg, `DELETE FROM workspace_members WHERE id = ANY($1::uuid[])`, []string{on, off, pending})
 		_, _ = admin.Exec(bg, `DELETE FROM tenants WHERE id = $1`, tenantID)
 	})
 

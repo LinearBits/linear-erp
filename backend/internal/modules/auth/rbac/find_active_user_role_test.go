@@ -10,18 +10,18 @@ import (
 	"github.com/LinearBits/linear-erp/internal/testutil"
 )
 
-// user_roles keys the account by auth_user_id; the lookup must match the
+// user_roles keys the account by member_id; the lookup must match the
 // account and the role type, and nothing else.
 func TestFindActiveUserRole_MatchesAccountAndRole(t *testing.T) {
 	repo := testutil.NewMockEntityRepository()
 	repo.Seed("UserRole", map[string]any{
-		"id": "r-other-role", "auth_user_id": "u1", "tenant_id": "t1", "role_type": "cashier", "is_active": true,
+		"id": "r-other-role", "member_id": "u1", "tenant_id": "t1", "role_type": "cashier", "is_active": true,
 	})
 	repo.Seed("UserRole", map[string]any{
-		"id": "r-other-user", "auth_user_id": "u2", "tenant_id": "t1", "role_type": "manager", "is_active": true,
+		"id": "r-other-user", "member_id": "u2", "tenant_id": "t1", "role_type": "manager", "is_active": true,
 	})
 	repo.Seed("UserRole", map[string]any{
-		"id": "r-match", "auth_user_id": "u1", "tenant_id": "t1", "role_type": "manager", "is_active": true,
+		"id": "r-match", "member_id": "u1", "tenant_id": "t1", "role_type": "manager", "is_active": true,
 	})
 	svc := NewService(Deps{
 		CRUD:  crud.NewCRUDPort(repo),
@@ -50,10 +50,10 @@ func TestFindActiveUserRole_MatchesAccountAndRole(t *testing.T) {
 func TestFindActiveUserRole_CompanyScoped(t *testing.T) {
 	repo := testutil.NewMockEntityRepository()
 	repo.Seed("UserRole", map[string]any{
-		"id": "r-a", "auth_user_id": "u1", "tenant_id": "t1", "company_id": "cA", "role_type": "manager", "is_active": true,
+		"id": "r-a", "member_id": "u1", "tenant_id": "t1", "company_id": "cA", "role_type": "manager", "is_active": true,
 	})
 	repo.Seed("UserRole", map[string]any{
-		"id": "r-admin", "auth_user_id": "u1", "tenant_id": "t1", "role_type": "tenant_admin", "is_active": true,
+		"id": "r-admin", "member_id": "u1", "tenant_id": "t1", "role_type": "tenant_admin", "is_active": true,
 	})
 	svc := NewService(Deps{
 		CRUD:  crud.NewCRUDPort(repo),

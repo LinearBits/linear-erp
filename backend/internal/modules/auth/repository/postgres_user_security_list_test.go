@@ -37,16 +37,16 @@ func TestRemoveSecurityListItemPostgres(t *testing.T) {
 	const codes = 10
 	seed := func(t *testing.T) (string, string) {
 		t.Helper()
-		tenantID, userID := uuid.NewString(), "sec-list-"+uuid.NewString()
+		tenantID, userID := uuid.NewString(), uuid.NewString()
 		t.Cleanup(func() {
 			_, _ = pool.Exec(context.Background(), `DELETE FROM user_preferences WHERE tenant_id = $1`, tenantID)
-			_, _ = pool.Exec(context.Background(), `DELETE FROM users WHERE id = $1`, userID)
+			_, _ = pool.Exec(context.Background(), `DELETE FROM workspace_members WHERE id = $1`, userID)
 			_, _ = pool.Exec(context.Background(), `DELETE FROM tenants WHERE id = $1`, tenantID)
 		})
 		if _, err := pool.Exec(ctx, `INSERT INTO tenants (id, name) VALUES ($1, 'security list test')`, tenantID); err != nil {
 			t.Fatalf("insert tenant: %v", err)
 		}
-		if _, err := pool.Exec(ctx, `INSERT INTO users (id, tenant_id, email, password_hash, status) VALUES ($1, $2, $3, 'x', 'active')`,
+		if _, err := pool.Exec(ctx, `INSERT INTO workspace_members (id, tenant_id, email, password_hash, status) VALUES ($1, $2, $3, 'x', 'active')`,
 			userID, tenantID, userID+"@example.com"); err != nil {
 			t.Fatalf("insert user: %v", err)
 		}

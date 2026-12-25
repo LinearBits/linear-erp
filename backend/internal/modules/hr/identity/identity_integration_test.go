@@ -22,9 +22,9 @@ func TestEmployeeAccountsPostgres(t *testing.T) {
 	testutil.SeedIntegrationTenantAndCompany(ctx, t, pool, tenantID, otherCompany, "HR Tenant", "Other Shop")
 	t.Cleanup(func() {
 		bg := context.Background()
-		_, _ = pool.Exec(bg, `UPDATE users SET employee_id = NULL WHERE tenant_id = $1`, tenantID)
+		_, _ = pool.Exec(bg, `UPDATE workspace_members SET employee_id = NULL WHERE tenant_id = $1`, tenantID)
 		_, _ = pool.Exec(bg, `DELETE FROM employees WHERE tenant_id = $1`, tenantID)
-		_, _ = pool.Exec(bg, `DELETE FROM users WHERE tenant_id = $1`, tenantID)
+		_, _ = pool.Exec(bg, `DELETE FROM workspace_members WHERE tenant_id = $1`, tenantID)
 		_, _ = pool.Exec(bg, `DELETE FROM tax_zones WHERE tenant_id = $1`, tenantID)
 		_, _ = pool.Exec(bg, `DELETE FROM companies WHERE tenant_id = $1`, tenantID)
 		_, _ = pool.Exec(bg, `DELETE FROM tenants WHERE id = $1`, tenantID)
@@ -37,7 +37,7 @@ func TestEmployeeAccountsPostgres(t *testing.T) {
 	}
 	cashier, leaver, owner := uuid.NewString(), uuid.NewString(), uuid.NewString()
 	for _, u := range []string{cashier, leaver, owner} {
-		exec(`INSERT INTO users (id, tenant_id, email, password_hash) VALUES ($1, $2, $3, 'x')`, u, tenantID, u+"@example.test")
+		exec(`INSERT INTO workspace_members (id, tenant_id, email, password_hash) VALUES ($1, $2, $3, 'x')`, u, tenantID, u+"@example.test")
 	}
 	cashierEmployee, leaverEmployee := uuid.NewString(), uuid.NewString()
 	employee := `INSERT INTO employees (id, tenant_id, company_id, user_id, full_name, email, pos_role, pos_pin_hash, badge_id, employment_status, created_by_id)

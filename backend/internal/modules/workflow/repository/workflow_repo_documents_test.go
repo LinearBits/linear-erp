@@ -228,13 +228,13 @@ func TestListWorkflowDocuments_JoinsOntoThePageOnly(t *testing.T) {
 			t.Errorf("the page subquery is missing %q", fragment)
 		}
 	}
-	for _, fragment := range []string{"LATERAL", "workflow_executions", "users owner", "workflow_shares share"} {
+	for _, fragment := range []string{"LATERAL", "workflow_executions", "workspace_members owner", "workflow_shares share"} {
 		if strings.Contains(page, fragment) {
 			t.Errorf("the page subquery contains %q: that lookup would run for every matching workflow", fragment)
 		}
 	}
 	for _, fragment := range []string{
-		"JOIN workflows ON workflows.id = page.id", "LEFT JOIN users owner", "LEFT JOIN workflow_shares share",
+		"JOIN workflows ON workflows.id = page.id", "LEFT JOIN workspace_members owner", "LEFT JOIN workflow_shares share",
 		"LEFT JOIN LATERAL", "FROM workflow_executions e",
 		"ORDER BY workflows.updated_at DESC, workflows.id DESC",
 	} {

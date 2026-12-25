@@ -31,7 +31,7 @@ type Role struct {
 type UserRole struct {
 	store.BaseModel
 	UserID       string          `json:"user_id"       db:"user_id"`
-	AuthUserID   string          `json:"auth_user_id"  db:"auth_user_id"`
+	MemberID     string          `json:"member_id"     db:"member_id"`
 	RoleID       string          `json:"role_id"       db:"role_id"`
 	RoleType     string          `json:"role_type"     db:"role_type"`
 	AssignedBy   string          `json:"assigned_by"   db:"assigned_by"`

@@ -306,7 +306,7 @@ func RefreshTenantBundle(ctx context.Context, source RefreshSource, bundleDir st
 			HasTenant: hasCol["tenant_id"], HasCompany: hasCol["company_id"],
 		}
 		scope.TenantLevel = f.companyID == "" && scope.HasCompany && companyFiles[f.scopeRel]
-		if f.companyID != "" && !scope.HasCompany && f.table != "users" {
+		if f.companyID != "" && !scope.HasCompany && f.table != "workspace_members" {
 			result.Note = "company file of a table without company_id"
 			results = append(results, result)
 			continue
@@ -341,7 +341,7 @@ func RefreshTenantBundle(ctx context.Context, source RefreshSource, bundleDir st
 				result.Unmapped++
 				continue
 			}
-			if f.table == "users" && !isBundleAccountEmail(strVal(row["email"]), domains, listed) {
+			if f.table == "workspace_members" && !isBundleAccountEmail(strVal(row["email"]), domains, listed) {
 				result.Unmapped++
 				continue
 			}

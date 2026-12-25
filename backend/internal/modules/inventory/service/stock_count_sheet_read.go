@@ -183,8 +183,8 @@ func countPeople(ctx context.Context, q db.DBTX, resolved tenant.ResolvedScope, 
 	if len(ids) == 0 {
 		return people, nil
 	}
-	rows, err := q.Query(ctx, `SELECT id, COALESCE(NULLIF(full_name, ''), split_part(email, '@', 1), '') FROM users
-		WHERE tenant_id = $1::uuid AND id = ANY($2)`, resolved.TenantID, ids)
+	rows, err := q.Query(ctx, `SELECT id, COALESCE(NULLIF(full_name, ''), split_part(email, '@', 1), '') FROM workspace_members
+		WHERE tenant_id = $1::uuid AND id::text = ANY($2)`, resolved.TenantID, ids)
 	if err != nil {
 		return nil, fmt.Errorf("name who counted: %w", err)
 	}

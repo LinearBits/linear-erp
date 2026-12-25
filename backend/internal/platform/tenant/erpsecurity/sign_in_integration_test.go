@@ -25,11 +25,11 @@ func TestSignInRulesInTheStore(t *testing.T) {
 	// alone holds the whole workspace; clerk only one company.
 	alone, clerk := uuid.NewString(), uuid.NewString()
 	for user, role := range map[string]string{alone: "tenant_admin", clerk: "company_admin"} {
-		if _, err := admin.Exec(ctx, `INSERT INTO users (id, tenant_id, email, full_name, status) VALUES ($1, $2, $3, 'Someone', 'active')`,
+		if _, err := admin.Exec(ctx, `INSERT INTO workspace_members (id, tenant_id, email, full_name, status) VALUES ($1, $2, $3, 'Someone', 'active')`,
 			user, tenantID, user+"@example.test"); err != nil {
 			t.Fatal(err)
 		}
-		if _, err := admin.Exec(ctx, `INSERT INTO user_roles (id, auth_user_id, tenant_id, company_id, role_type, is_active, status, created_at, updated_at)
+		if _, err := admin.Exec(ctx, `INSERT INTO user_roles (id, member_id, tenant_id, company_id, role_type, is_active, status, created_at, updated_at)
 			VALUES (gen_random_uuid(), $1, $2, $3, $4, true, 'active', now(), now())`,
 			user, tenantID, map[string]any{"tenant_admin": nil, "company_admin": companyID}[role], role); err != nil {
 			t.Fatal(err)

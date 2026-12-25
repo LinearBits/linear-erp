@@ -69,7 +69,8 @@ func openCheckoutShop(ctx context.Context, t *testing.T) *checkoutShop {
 	s.remoteAddr = fmt.Sprintf("10.%d.%d.%d:1234", from[0], from[1], from[2])
 
 	email, profileID := uniqueEmail("checkout-owner"), uuid.NewString()
-	s.exec(ctx, `INSERT INTO profiles (id, email, display_name) VALUES ($1, $2, 'Checkout Owner')`, profileID, email)
+	s.exec(ctx, `INSERT INTO identity.users (id, email, display_name) VALUES ($1, $2, 'Checkout Owner')`, profileID, email)
+	t.Cleanup(func() { _, _ = pool.Exec(context.Background(), `DELETE FROM identity.users WHERE id = $1`, profileID) })
 	rate, inclusive := 10.0, false
 	ws, err := s.rt.ProvisionWorkspaceForPadUser(ctx, ProvisionWorkspaceRequest{
 		ProfileID: profileID, Email: email, DisplayName: "Checkout Owner",

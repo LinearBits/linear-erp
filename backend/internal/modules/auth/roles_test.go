@@ -223,12 +223,12 @@ func TestServices_AssignUserRoleAddsToTheRolesHeld(t *testing.T) {
 	}
 	repo.data["UserRole"] = map[string]map[string]any{
 		"assignment-1": {
-			"id":           "assignment-1",
-			"auth_user_id": "u1",
-			"tenant_id":    "t1",
-			"company_id":   "c1",
-			"role_type":    "cashier",
-			"is_active":    true,
+			"id":         "assignment-1",
+			"member_id":  "u1",
+			"tenant_id":  "t1",
+			"company_id": "c1",
+			"role_type":  "cashier",
+			"is_active":  true,
 		},
 	}
 	svc := NewServices(testDeps(repo, userRepo, nil), userRepo)
@@ -343,7 +343,7 @@ func TestServices_AssignTenantAdminReactivatesTenantScopedRole(t *testing.T) {
 	repo := newStubEntityRepo()
 	repo.data["UserRole"] = map[string]map[string]any{
 		"revoked-admin": {
-			"id": "revoked-admin", "auth_user_id": "u1", "tenant_id": "t1",
+			"id": "revoked-admin", "member_id": "u1", "tenant_id": "t1",
 			"role_type": "tenant_admin", "is_active": false, "status": "inactive",
 		},
 	}
@@ -371,7 +371,7 @@ func TestServices_AssignTenantAdminUpdatesExistingTenantScopeInPlace(t *testing.
 	repo := newStubEntityRepo()
 	repo.data["UserRole"] = map[string]map[string]any{
 		"existing-scope": {
-			"id": "existing-scope", "auth_user_id": "u1", "tenant_id": "t1",
+			"id": "existing-scope", "member_id": "u1", "tenant_id": "t1",
 			"role_type": "manager", "role_id": "custom-manager", "is_active": true, "status": "active",
 		},
 	}
@@ -410,16 +410,16 @@ func TestServices_GetUserRoles(t *testing.T) {
 	// Setup user roles in repo
 	repo.data["UserRole"] = map[string]map[string]any{
 		"r1": {
-			"id":           "r1",
-			"auth_user_id": "u1",
-			"tenant_id":    "t1",
-			"role_type":    "manager",
+			"id":        "r1",
+			"member_id": "u1",
+			"tenant_id": "t1",
+			"role_type": "manager",
 		},
 		"r2": {
-			"id":           "r2",
-			"auth_user_id": "u2",
-			"tenant_id":    "t1",
-			"role_type":    "cashier",
+			"id":        "r2",
+			"member_id": "u2",
+			"tenant_id": "t1",
+			"role_type": "cashier",
 		},
 	}
 
@@ -431,8 +431,8 @@ func TestServices_GetUserRoles(t *testing.T) {
 	if len(roles) != 1 {
 		t.Errorf("expected 1 role; got %d", len(roles))
 	}
-	if got := repo.lastListFilters["auth_user_id"]; got != "u1" {
-		t.Fatalf("auth_user_id filter=%v, want u1", got)
+	if got := repo.lastListFilters["member_id"]; got != "u1" {
+		t.Fatalf("member_id filter=%v, want u1", got)
 	}
 }
 
@@ -442,8 +442,8 @@ func TestServices_GetUserRoles_TenantAdminEquivalents(t *testing.T) {
 	repo := newStubEntityRepo()
 	svc := NewServices(testDeps(repo, &stubUserRepo{}, nil), &stubUserRepo{})
 	repo.data["UserRole"] = map[string]map[string]any{
-		"company-one": {"id": "company-one", "auth_user_id": "u1", "tenant_id": "t1", "company_id": "c1", "role_type": "cashier", "is_active": true},
-		"company-two": {"id": "company-two", "auth_user_id": "u1", "tenant_id": "t1", "company_id": "c2", "role_type": "cashier", "is_active": true},
+		"company-one": {"id": "company-one", "member_id": "u1", "tenant_id": "t1", "company_id": "c1", "role_type": "cashier", "is_active": true},
+		"company-two": {"id": "company-two", "member_id": "u1", "tenant_id": "t1", "company_id": "c2", "role_type": "cashier", "is_active": true},
 	}
 	for _, role := range []string{"tenant_admin", "owner", "admin"} {
 		ctx := tenant.WithScope(context.Background(), tenant.Scope{TenantID: "t1", CompanyID: "c1", UserID: "boss", Role: role})
@@ -461,11 +461,11 @@ func TestServices_GetUserRolesScopesManagersToTenantAndCurrentCompany(t *testing
 		TenantID: "t1", CompanyID: "c1", UserID: "manager", Role: "manager",
 	})
 	repo.data["UserRole"] = map[string]map[string]any{
-		"tenant-wide":  {"id": "tenant-wide", "auth_user_id": "u1", "tenant_id": "t1", "role_type": "manager", "is_active": true},
-		"company-one":  {"id": "company-one", "auth_user_id": "u1", "tenant_id": "t1", "company_id": "c1", "role_type": "cashier", "is_active": true},
-		"company-two":  {"id": "company-two", "auth_user_id": "u1", "tenant_id": "t1", "company_id": "c2", "role_type": "cashier", "is_active": true},
-		"other-tenant": {"id": "other-tenant", "auth_user_id": "u1", "tenant_id": "t2", "company_id": "c1", "role_type": "cashier", "is_active": true},
-		"global":       {"id": "global", "auth_user_id": "u1", "role_type": "platform_admin", "is_active": true},
+		"tenant-wide":  {"id": "tenant-wide", "member_id": "u1", "tenant_id": "t1", "role_type": "manager", "is_active": true},
+		"company-one":  {"id": "company-one", "member_id": "u1", "tenant_id": "t1", "company_id": "c1", "role_type": "cashier", "is_active": true},
+		"company-two":  {"id": "company-two", "member_id": "u1", "tenant_id": "t1", "company_id": "c2", "role_type": "cashier", "is_active": true},
+		"other-tenant": {"id": "other-tenant", "member_id": "u1", "tenant_id": "t2", "company_id": "c1", "role_type": "cashier", "is_active": true},
+		"global":       {"id": "global", "member_id": "u1", "role_type": "platform_admin", "is_active": true},
 	}
 
 	roles, err := svc.RBAC.GetUserRoles(ctx, types.GetUserRolesRequest{UserID: "u1", TenantID: "t1", CompanyID: "c1"})

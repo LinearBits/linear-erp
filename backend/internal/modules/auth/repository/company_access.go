@@ -58,10 +58,10 @@ SELECT ur.id, u.id, COALESCE(btrim(u.full_name), ''), COALESCE(btrim(u.email), '
   COALESCE(CASE WHEN NOT COALESCE(r.is_system_role, false) THEN NULLIF(btrim(r.name), '') END, ''),
   ur.expires_at
 FROM user_roles ur
-JOIN users u ON u.id = ur.auth_user_id AND u.tenant_id = ur.tenant_id AND u.deleted_at IS NULL
+JOIN workspace_members u ON u.id = ur.member_id AND u.tenant_id = ur.tenant_id AND u.deleted_at IS NULL
 LEFT JOIN roles r ON r.id = ur.role_id AND r.deleted_at IS NULL AND (r.tenant_id = ur.tenant_id OR r.tenant_id IS NULL)
 WHERE ur.tenant_id = $1::uuid AND (ur.company_id = $2 OR ur.company_id IS NULL OR ur.company_id = '')
-  AND ($3 = '' OR u.id = $3)
+  AND ($3 = '' OR u.id::text = $3)
   AND lower(COALESCE(NULLIF(btrim(ur.base_role_type), ''), btrim(ur.role_type), '')) NOT IN ('customer', 'platform_admin')
   AND ` + effectiveUserRolePredicate + `
 ORDER BY lower(COALESCE(NULLIF(btrim(u.full_name), ''), u.email)), u.id, ur.created_at, ur.id`

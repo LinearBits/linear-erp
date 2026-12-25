@@ -26,9 +26,11 @@ import (
 )
 
 const (
-	logicIntTenantID  = testutil.LogicIntTenantUUID
-	logicIntCompanyID = "logic-int-company"
-	logicIntLogicKey  = "pricing.resolve"
+	logicIntTenantID   = testutil.LogicIntTenantUUID
+	logicIntCompanyID  = "logic-int-company"
+	logicIntUserID     = "d1000001-0001-4001-8001-000000000001"
+	logicIntApproverID = "d1000001-0001-4001-8001-000000000002"
+	logicIntLogicKey   = "pricing.resolve"
 )
 
 func ensureLogicIntegrationFixtures(ctx context.Context, t *testing.T, db *pgxpool.Pool) {
@@ -63,10 +65,10 @@ func ensureLogicIntegrationFixtures(ctx context.Context, t *testing.T, db *pgxpo
 		logicIntCompanyID, logicIntTenantID, "Logic Integration Company"); err != nil {
 		t.Fatalf("insert company: %v", err)
 	}
-	if _, err := db.Exec(ctx, `INSERT INTO users (id, tenant_id, email, password_hash)
-		VALUES ('logic-int-user', $1, 'logic-int-user@example.invalid', 'integration-only'),
-		       ('logic-int-approver', $1, 'logic-int-approver@example.invalid', 'integration-only')
-		ON CONFLICT (id) DO NOTHING`, logicIntTenantID); err != nil {
+	if _, err := db.Exec(ctx, `INSERT INTO workspace_members (id, tenant_id, email, password_hash)
+		VALUES ($2, $1, 'logic-int-user@example.invalid', 'integration-only'),
+		       ($3, $1, 'logic-int-approver@example.invalid', 'integration-only')
+		ON CONFLICT (id) DO NOTHING`, logicIntTenantID, logicIntUserID, logicIntApproverID); err != nil {
 		t.Fatalf("insert revision actors: %v", err)
 	}
 	if _, err := db.Exec(ctx, `INSERT INTO products (id, tenant_id, company_id, name, price) VALUES ($1, $2, $3, $4, $5) ON CONFLICT (id) DO NOTHING`,
@@ -96,7 +98,7 @@ func withLogicIntegrationScope(ctx context.Context) context.Context {
 	return tenant.WithScope(ctx, tenant.Scope{
 		TenantID:  logicIntTenantID,
 		CompanyID: logicIntCompanyID,
-		UserID:    "logic-int-user",
+		UserID:    logicIntUserID,
 		Role:      "tenant_admin",
 	})
 }
@@ -218,7 +220,7 @@ func TestLogicLifecycle_PublishAndRevert(t *testing.T) {
 	approverCtx := tenant.WithScope(ctx, tenant.Scope{
 		TenantID:  logicIntTenantID,
 		CompanyID: logicIntCompanyID,
-		UserID:    "logic-int-approver",
+		UserID:    logicIntApproverID,
 		Role:      "tenant_admin",
 	})
 	_, err = svc.ApproveLogicRevision(approverCtx, logicIntLogicKey, rev.ID)

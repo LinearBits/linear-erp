@@ -51,7 +51,7 @@ func TestPlatformSeededLookupRowsVisibleUnderRLS(t *testing.T) {
 			"END IF; END $$;"); err != nil {
 			t.Fatalf("provision %s: %v", role, err)
 		}
-		for _, schema := range []string{"public", "kernel", "finance", "commerce", "crm_ops"} {
+		for _, schema := range []string{"public", "erp"} {
 			var exists bool
 			if err := adminPool.QueryRow(ctx, `SELECT to_regnamespace($1) IS NOT NULL`, schema).Scan(&exists); err != nil {
 				t.Fatalf("check schema %s: %v", schema, err)

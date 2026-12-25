@@ -61,13 +61,13 @@ var (
 )
 
 const employeeIdentitiesSQL = `
-	SELECT id, COALESCE(user_id, ''), COALESCE(full_name, ''), COALESCE(email, '')
+	SELECT id, COALESCE(user_id::text, ''), COALESCE(full_name, ''), COALESCE(email, '')
 	FROM employees
 	WHERE tenant_id = $1::uuid AND company_id = $2
 		AND deleted_at IS NULL AND NOT COALESCE(archived, false)
 		AND ($3 = '' OR id = $3)
 		AND ($4 = '' OR created_by_id = $4)
-		AND (id = ANY($5::text[]) OR user_id = ANY($5::text[]))
+		AND (id = ANY($5::text[]) OR user_id::text = ANY($5::text[]))
 	ORDER BY id`
 
 // EmployeeIdentities implements plugincaps.HRAccountsPort.
@@ -99,7 +99,7 @@ func (p *Port) EmployeeIdentities(ctx context.Context, q plugincaps.EmployeeIden
 // ClearAccountCredentials implements plugincaps.HRAccountsPort.
 func (p *Port) ClearAccountCredentials(ctx context.Context, tenantID, userID, employeeID string) error {
 	_, err := postgres.Querier(ctx, p.pool).Exec(ctx, `UPDATE employees SET pos_pin_hash = NULL, pos_pin_fingerprint = NULL, badge_id = NULL, updated_at = NOW()
-		WHERE (user_id = $1 OR id = NULLIF($2, '')) AND ($3 = '' OR tenant_id = NULLIF($3, '')::uuid)`, userID, employeeID, tenantID)
+		WHERE (user_id::text = $1 OR id = NULLIF($2, '')) AND ($3 = '' OR tenant_id = NULLIF($3, '')::uuid)`, userID, employeeID, tenantID)
 	return err
 }
 
@@ -134,7 +134,7 @@ func (p *Port) EnsureOwnerEmployee(ctx context.Context, owner plugincaps.OwnerEm
 	q := postgres.Querier(ctx, p.pool)
 	var employeeID string
 	if err := q.QueryRow(ctx, `SELECT COALESCE((SELECT e.id FROM employees e
-		WHERE e.user_id = $1 AND e.company_id = $2 AND e.deleted_at IS NULL LIMIT 1), '')`,
+		WHERE e.user_id::text = $1 AND e.company_id = $2 AND e.deleted_at IS NULL LIMIT 1), '')`,
 		owner.UserID, owner.CompanyID,
 	).Scan(&employeeID); err != nil {
 		return "", false, fmt.Errorf("find owner employee: %w", err)
@@ -171,7 +171,7 @@ func (p *Port) AccountEmployments(ctx context.Context, tenantID, userID, linkedE
 		SELECT id, COALESCE(company_id, ''), LOWER(COALESCE(employment_status, 'active')), termination_date, leaving_status IS NOT NULL, `+companyTimezoneSQL+`
 		FROM employees
 		WHERE tenant_id = $1::uuid AND deleted_at IS NULL AND NOT COALESCE(archived, false)
-			AND (user_id = NULLIF($2, '') OR id = NULLIF($3, ''))
+			AND (user_id::text = NULLIF($2, '') OR id = NULLIF($3, ''))
 		ORDER BY company_id, id`, tenantID, userID, linkedEmployeeID)
 	if err != nil {
 		return nil, fmt.Errorf("list account employments: %w", err)
@@ -196,17 +196,17 @@ func (p *Port) AccountEmployments(ctx context.Context, tenantID, userID, linkedE
 }
 
 var tillStaffSQL = `
-	SELECT id, COALESCE(user_id, ''), COALESCE(tenant_id::text, ''), COALESCE(company_id, ''),
+	SELECT id, COALESCE(user_id::text, ''), COALESCE(tenant_id::text, ''), COALESCE(company_id, ''),
 		COALESCE(full_name, ''), COALESCE(pos_role, ''), COALESCE(pos_pin_hash, ''),
 		COALESCE(badge_id, ''), COALESCE(employment_status, 'active'),
 		COALESCE(allowed_warehouse_ids, '{}'::text[]),
 		COALESCE(allowed_register_ids, '{}'::text[]), last_pos_login_at,
 		termination_date, leaving_status IS NOT NULL, ` + companyTimezoneSQL + `
 	FROM employees
-	WHERE tenant_id = $1 AND deleted_at IS NULL AND COALESCE(user_id, '') <> ''
+	WHERE tenant_id = $1 AND deleted_at IS NULL AND user_id IS NOT NULL
 		AND ` + platformidentity.EmploymentWorksTillSQL("employment_status") + `
 		AND ($2 = '' OR company_id = $2)
-		AND ($3 = '' OR user_id = $3)
+		AND ($3 = '' OR user_id::text = $3)
 	ORDER BY id`
 
 // TillStaff implements plugincaps.HRTillStaffPort.
@@ -276,7 +276,7 @@ func (p *Port) workingUserID(ctx context.Context, column, tenantID, companyID st
 		return "", nil
 	}
 	ctx = postgres.ReadQueryCtx(ctx, p.pool)
-	rows, err := postgres.Querier(ctx, p.pool).Query(ctx, `SELECT COALESCE(user_id,''), termination_date, leaving_status IS NOT NULL, `+companyTimezoneSQL+`
+	rows, err := postgres.Querier(ctx, p.pool).Query(ctx, `SELECT COALESCE(user_id::text,''), termination_date, leaving_status IS NOT NULL, `+companyTimezoneSQL+`
 		FROM employees
 		WHERE `+column+` = ANY($1::text[]) AND tenant_id = $2 AND company_id = $3 AND deleted_at IS NULL
 			AND NOT COALESCE(archived, false)

@@ -25,16 +25,16 @@ func TestPostgresTokenStore(t *testing.T) {
 	st := NewPostgresTokenStore(testutil.OpenIntegrationRLSDBPool(t, ctx))
 
 	tenantID := uuid.NewString()
-	userID := "auth-token-test-" + uuid.NewString()
+	userID := uuid.NewString()
 	if _, err := admin.Exec(ctx, `INSERT INTO tenants (id, name) VALUES ($1, 'auth token test')`, tenantID); err != nil {
 		t.Fatal(err)
 	}
-	if _, err := admin.Exec(ctx, `INSERT INTO users (id, tenant_id, email, password_hash) VALUES ($1, $2, $1 || '@example.com', 'x')`, userID, tenantID); err != nil {
+	if _, err := admin.Exec(ctx, `INSERT INTO workspace_members (id, tenant_id, email, password_hash) VALUES ($1::uuid, $2, $1 || '@example.com', 'x')`, userID, tenantID); err != nil {
 		t.Fatal(err)
 	}
 	t.Cleanup(func() {
 		bg := context.Background()
-		_, _ = admin.Exec(bg, `DELETE FROM users WHERE id = $1`, userID)
+		_, _ = admin.Exec(bg, `DELETE FROM workspace_members WHERE id = $1`, userID)
 		_, _ = admin.Exec(bg, `DELETE FROM tenants WHERE id = $1`, tenantID)
 	})
 

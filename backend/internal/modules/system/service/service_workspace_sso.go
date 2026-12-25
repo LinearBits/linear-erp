@@ -25,11 +25,13 @@ func (s *DefaultService) GetTenantSsoConfig(ctx context.Context, _ struct{}) (*t
 	var label, issuer, clientID, secretEnc, host string
 	var allowlist json.RawMessage
 	err = postgres.Querier(ctx, s.dbPool).QueryRow(ctx,
-		`SELECT COALESCE(oidc_enabled, FALSE), COALESCE(oidc_provider_label, ''),
-		        COALESCE(oidc_issuer, ''), COALESCE(oidc_client_id, ''),
-		        COALESCE(oidc_client_secret_enc, ''), COALESCE(oidc_domain_allowlist, '[]'::jsonb),
-		        oidc_trust_provider_email, COALESCE(host, '')
-		 FROM tenants WHERE id = $1 AND deleted_at IS NULL`,
+		`SELECT COALESCE(t.oidc_enabled, FALSE), COALESCE(t.oidc_provider_label, ''),
+		        COALESCE(t.oidc_issuer, ''), COALESCE(t.oidc_client_id, ''),
+		        COALESCE(s.oidc_client_secret_enc, ''), COALESCE(t.oidc_domain_allowlist, '[]'::jsonb),
+		        t.oidc_trust_provider_email, COALESCE(t.host, '')
+		 FROM tenants t
+		 LEFT JOIN tenant_oidc_secrets s ON s.tenant_id = t.id
+		 WHERE t.id = $1 AND t.deleted_at IS NULL`,
 		scope.TenantID,
 	).Scan(&enabled, &label, &issuer, &clientID, &secretEnc, &allowlist, &trustEmail, &host)
 	if err != nil {
@@ -100,14 +102,13 @@ func (s *DefaultService) UpdateTenantSsoConfig(ctx context.Context, req types.Up
 		args = append(args, strings.TrimSpace(*req.ClientID))
 		argN++
 	}
+	var secretEnc string
 	if req.ClientSecret != nil && strings.TrimSpace(*req.ClientSecret) != "" {
 		enc, err := s.encryptWorkspaceSecret(scope.TenantID, *req.ClientSecret)
 		if err != nil {
 			return nil, apperr.Internal("encrypt oidc client secret", err)
 		}
-		sets = append(sets, fmt.Sprintf("oidc_client_secret_enc = $%d", argN))
-		args = append(args, enc)
-		argN++
+		secretEnc = enc
 	}
 	if req.DomainAllowlist != nil {
 		raw, _ := json.Marshal(req.DomainAllowlist)
@@ -120,7 +121,7 @@ func (s *DefaultService) UpdateTenantSsoConfig(ctx context.Context, req types.Up
 		args = append(args, *req.TrustProviderEmail)
 	}
 
-	if len(sets) == 1 {
+	if len(sets) == 1 && secretEnc == "" {
 		return s.GetTenantSsoConfig(ctx, struct{}{})
 	}
 
@@ -162,15 +163,17 @@ func (s *DefaultService) UpdateTenantSsoConfig(ctx context.Context, req types.Up
 		}
 	}
 
-	query := fmt.Sprintf(`UPDATE tenants SET %s WHERE id = $1 AND deleted_at IS NULL`, strings.Join(sets, ", "))
-	secretReplaced := req.ClientSecret != nil && strings.TrimSpace(*req.ClientSecret) != ""
-	return s.changeSsoConfig(ctx, scope.TenantID, "update", secretReplaced, query, args...)
+	var query string
+	if len(sets) > 1 {
+		query = fmt.Sprintf(`UPDATE tenants SET %s WHERE id = $1 AND deleted_at IS NULL`, strings.Join(sets, ", "))
+	}
+	secretReplaced := secretEnc != ""
+	return s.changeSsoConfig(ctx, scope.TenantID, "update", secretReplaced, query, args, secretEnc, false)
 }
 
-// changeSsoConfig runs query on the workspace and records in the same
-// transaction how its single sign-on changed, and returns the result. The client
-// secret is only ever recorded as replaced.
-func (s *DefaultService) changeSsoConfig(ctx context.Context, tenantID, action string, secretReplaced bool, query string, args ...any) (*types.TenantSsoConfigResponse, error) {
+// changeSsoConfig runs query and optional OIDC secret write on the workspace
+// inside one transaction and records how its single sign-on changed.
+func (s *DefaultService) changeSsoConfig(ctx context.Context, tenantID, action string, secretReplaced bool, query string, args []any, secretEnc string, deleteSecret bool) (*types.TenantSsoConfigResponse, error) {
 	var saved *types.TenantSsoConfigResponse
 	err := postgres.WithAudit(ctx, s.dbPool, func(ctx context.Context) (*audit.Entry, error) {
 		q := postgres.Querier(ctx, s.dbPool)
@@ -181,8 +184,24 @@ func (s *DefaultService) changeSsoConfig(ctx context.Context, tenantID, action s
 		if err != nil {
 			return nil, err
 		}
-		if _, err := q.Exec(ctx, query, args...); err != nil {
-			return nil, err
+		if query != "" {
+			if _, err := q.Exec(ctx, query, args...); err != nil {
+				return nil, err
+			}
+		}
+		if deleteSecret {
+			if _, err := q.Exec(ctx, `DELETE FROM tenant_oidc_secrets WHERE tenant_id = $1`, tenantID); err != nil {
+				return nil, err
+			}
+		} else if secretEnc != "" {
+			if _, err := q.Exec(ctx, `
+				INSERT INTO tenant_oidc_secrets (tenant_id, oidc_client_secret_enc, updated_at)
+				VALUES ($1, $2, NOW())
+				ON CONFLICT (tenant_id) DO UPDATE SET
+					oidc_client_secret_enc = EXCLUDED.oidc_client_secret_enc,
+					updated_at = NOW()`, tenantID, secretEnc); err != nil {
+				return nil, err
+			}
 		}
 		if saved, err = s.GetTenantSsoConfig(ctx, struct{}{}); err != nil {
 			return nil, err
@@ -222,8 +241,8 @@ func (s *DefaultService) DeleteTenantSsoConfig(ctx context.Context, _ struct{}) 
 	}
 	return s.changeSsoConfig(ctx, scope.TenantID, "delete", false,
 		`UPDATE tenants SET oidc_enabled = FALSE, oidc_provider_label = NULL, oidc_issuer = NULL,
-		 oidc_client_id = NULL, oidc_client_secret_enc = NULL, oidc_domain_allowlist = '[]'::jsonb,
+		 oidc_client_id = NULL, oidc_domain_allowlist = '[]'::jsonb,
 		 oidc_trust_provider_email = FALSE, updated_at = NOW() WHERE id = $1 AND deleted_at IS NULL`,
-		scope.TenantID,
+		[]any{scope.TenantID}, "", true,
 	)
 }

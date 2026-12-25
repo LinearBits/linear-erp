@@ -15,7 +15,7 @@ import (
 func TestTaskAssigneeIsToldUnlessTheyAssignedThemselves(t *testing.T) {
 	repo := testutil.NewMockEntityRepository()
 	for _, id := range []string{"lead", "omar", "nadia"} {
-		repo.Seed("UserRole", map[string]any{"id": "role-" + id, "tenant_id": "t1", "company_id": "c1", "auth_user_id": id})
+		repo.Seed("UserRole", map[string]any{"id": "role-" + id, "tenant_id": "t1", "company_id": "c1", "member_id": id})
 	}
 	repo.Seed("User", map[string]any{"id": "lead", "tenant_id": "t1", "full_name": "Amira Hassan"})
 	deps := depstest.Complete(pluginkit.ServiceDeps{CRUD: crud.NewCRUDPort(repo), Config: testutil.Config()})
@@ -95,7 +95,7 @@ func TestTaskAssigneeIsToldUnlessTheyAssignedThemselves(t *testing.T) {
 func TestTaskAssigneeWhoMayNotViewTheTaskIsNotTold(t *testing.T) {
 	repo := testutil.NewMockEntityRepository()
 	for _, id := range []string{"lead", "omar", "nadia", "karim"} {
-		repo.Seed("UserRole", map[string]any{"id": "role-" + id, "tenant_id": "t1", "company_id": "c1", "auth_user_id": id})
+		repo.Seed("UserRole", map[string]any{"id": "role-" + id, "tenant_id": "t1", "company_id": "c1", "member_id": id})
 	}
 	deps := depstest.Complete(pluginkit.ServiceDeps{CRUD: crud.NewCRUDPort(repo), Config: testutil.Config()})
 	notes := &notesRecorder{}

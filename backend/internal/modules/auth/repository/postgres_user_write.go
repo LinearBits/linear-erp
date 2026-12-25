@@ -33,7 +33,7 @@ func (r *postgresUserRepository) Create(ctx context.Context, u *types.User) erro
 		}
 	}
 
-	const q = `INSERT INTO users (
+	const q = `INSERT INTO workspace_members (
 		id, tenant_id, email, password_hash, full_name, status,
 		employee_id, mobile, position, department_name,
 		hire_date, avatar_url, badge_id, barcode, employee_number,
@@ -112,7 +112,7 @@ func (r *postgresUserRepository) Update(ctx context.Context, u *types.User) erro
 	u.UpdatedAt = time.Now()
 	args = append(args, u.UpdatedAt)
 	args, where := userUpdateScope(ctx, u, args)
-	q := fmt.Sprintf(`UPDATE users SET
+	q := fmt.Sprintf(`UPDATE workspace_members SET
 		tenant_id=$2, email=$3, full_name=$4, status=$5,
 		employee_id=$6, mobile=$7, position=$8, department_name=$9,
 		hire_date=$10, avatar_url=$11, badge_id=$12, barcode=$13, employee_number=$14,
@@ -124,7 +124,7 @@ func (r *postgresUserRepository) Update(ctx context.Context, u *types.User) erro
 		page_visits=$40, table_columns=$41, pos_config=$42, app_id=$43, is_verified=$44, is_service=$45, collaborator_role=$46,
 		password_reset_token=$47, password_reset_expires=$48, password_last_changed=$49, must_change_password=$50,
 		view_preferences=$51, app_settings=$52, email_preferences=$53,
-		pad_profile_id=CASE WHEN linearbits_member OR lower(email)=lower($3) THEN pad_profile_id END,
+		user_id=CASE WHEN linearbits_member OR lower(email)=lower($3) THEN user_id END,
 		updated_at=$54
 	WHERE %s`, where)
 	_, err := r.querier(ctx).Exec(ctx, q, args...)
@@ -144,7 +144,7 @@ func (r *postgresUserRepository) UpdatePassword(ctx context.Context, u *types.Us
 	done := false
 	u.MustChangePassword = &done
 	args, where := userUpdateScope(ctx, u, []any{u.ID, u.PasswordHash, u.UpdatedAt})
-	if _, err := r.querier(ctx).Exec(ctx, `UPDATE users SET password_hash=$2, must_change_password=false, updated_at=$3 WHERE `+where, args...); err != nil {
+	if _, err := r.querier(ctx).Exec(ctx, `UPDATE workspace_members SET password_hash=$2, must_change_password=false, updated_at=$3 WHERE `+where, args...); err != nil {
 		return fmt.Errorf("update user password: %w", err)
 	}
 	return nil
@@ -180,16 +180,16 @@ func (r *postgresUserRepository) Upsert(ctx context.Context, u *types.User) erro
 	// Build tenant WHERE guard for the update path (required).
 	var updateWhere string
 	if strings.TrimSpace(scope.TenantID) != "" {
-		updateWhere = " WHERE users.tenant_id = $2"
+		updateWhere = " WHERE workspace_members.tenant_id = $2"
 	} else if strings.TrimSpace(u.TenantID) == "" {
-		updateWhere = " WHERE users.tenant_id IS NULL"
+		updateWhere = " WHERE workspace_members.tenant_id IS NULL"
 	} else if scope.IsSuperAdmin() || scope.IsSetupAdmin() {
-		updateWhere = " WHERE users.tenant_id = $2"
+		updateWhere = " WHERE workspace_members.tenant_id = $2"
 	} else {
 		return fmt.Errorf("upsert user: tenant scope required for update path")
 	}
 
-	q := fmt.Sprintf(`INSERT INTO users (
+	q := fmt.Sprintf(`INSERT INTO workspace_members (
 		id, tenant_id, email, password_hash, full_name, status,
 		employee_id, mobile, position, department_name,
 		hire_date, avatar_url, badge_id, barcode, employee_number,
@@ -255,7 +255,7 @@ func (r *postgresUserRepository) UpdateMeProfile(
 	displayName string,
 	firstTimeExperienceDismissed, onboardingCompleted, onboardingSkipped, onboardingChecklistDismissed *bool,
 ) error {
-	const q = `UPDATE users SET full_name=$2,
+	const q = `UPDATE workspace_members SET full_name=$2,
 		first_time_experience_dismissed = COALESCE($3::boolean, first_time_experience_dismissed),
 		onboarding_completed = COALESCE($4::boolean, onboarding_completed),
 		onboarding_skipped = COALESCE($5::boolean, onboarding_skipped),
@@ -287,7 +287,7 @@ func (r *postgresUserRepository) UpdateMeProfile(
 // an unscoped update (it would change nothing, silently): without a scope the
 // write bypasses RLS, keyed by the authenticated user's id.
 func (r *postgresUserRepository) UpdateLastLogin(ctx context.Context, id string) error {
-	const q = `UPDATE users SET last_login_at = $2 WHERE id = $1`
+	const q = `UPDATE workspace_members SET last_login_at = $2 WHERE id = $1`
 	if tenant.FromContext(ctx).TenantID == "" {
 		ctx = tenant.BypassContext(ctx)
 	}

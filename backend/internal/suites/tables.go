@@ -5,12 +5,12 @@ import "strings"
 // tableOwners names the owning module of every table that no plugin manifest
 // declares as an entity: platform ledgers, queues, audit and token tables,
 // migration backups. Together with manifest entities it gives every ERP table
-// exactly one owning suite (internal/quality checks this against the
-// migrations), which decides the schema the table lives in once its suite is
-// moved out of public (internal/platform/suiteschema).
+// a single owning module (internal/quality checks this against the migrations),
+// and all ERP business tables live in the unified erp schema.
 var tableOwners = map[string]string{
 	"ai_tenant_quotas":                             "ai",
 	"ai_usage_monthly":                             "ai",
+	"ml_predictions":                               "ai",
 	"company_api_keys":                             "apikeys",
 	"record_attachments":                           "attachments",
 	"access_reviews":                               "auth",
@@ -24,32 +24,13 @@ var tableOwners = map[string]string{
 	"stripe_payment_methods":                       "billing",
 	"stripe_subscriptions":                         "billing",
 	"booking_pages":                                "bookings",
-	"calendly_availability_overrides":              "bookings",
-	"calendly_availability_rules":                  "bookings",
-	"calendly_booking_calendar_events":             "bookings",
-	"calendly_booking_outbox":                      "bookings",
-	"calendly_booking_reminders":                   "bookings",
-	"calendly_calendar_connections":                "bookings",
-	"calendly_calendar_links":                      "bookings",
-	"calendly_calendar_oauth_states":               "bookings",
-	"calendly_event_types":                         "bookings",
-	"collab_boards":                                "collaboration",
-	"collab_room_bans":                             "collaboration",
 	"employee_certifications":                      "hr",
 	"employee_changes":                             "hr",
 	"staff_date_reminders":                         "hr",
 	"document_tombstones":                          "knowledge",
-	"admin_feedback_digest_deliveries":             "support",
-	"admin_feedback_digest_settings":               "support",
-	"feedback_saved_replies":                       "support",
-	"product_feedback_screenshots":                 "support",
-	"notification_email_outbox":                    "system",
-	"notification_preferences":                     "system",
 	"workspace_mail_days":                          "system",
 	"company_mail_accounts":                        "system",
 	"outbound_emails":                              "system",
-	"migration_000097_pricing_graph_backup":        "catalog",
-	"noor_product_thumbnail_backups":               "catalog",
 	"product_barcodes":                             "catalog",
 	"product_components":                           "catalog",
 	"customer_balance_split_log":                   "customers",
@@ -78,7 +59,6 @@ var tableOwners = map[string]string{
 	"intercompany_payments":                        "finance",
 	"invoice_allocations":                          "finance",
 	"journal_post_requests":                        "finance",
-	"migration_000096_invoice_metadata_state":      "finance",
 	"posting_accounts":                             "finance",
 	"revenue_schedule_lines":                       "finance",
 	"gift_card_pins":                               "giftcards",
@@ -98,7 +78,6 @@ var tableOwners = map[string]string{
 	"online_order_pages":                           "pos",
 	"online_orders":                                "pos",
 	"pos_audit_log":                                "pos",
-	"pos_currency_relabel_000342":                  "pos",
 	"pos_devices":                                  "pos",
 	"pos_ephemeral_kv":                             "pos",
 	"pos_tenant_security":                          "pos",
@@ -108,9 +87,6 @@ var tableOwners = map[string]string{
 	"invoice_emails":                               "sales",
 	"layaways":                                     "sales",
 	"recurring_invoice_runs":                       "sales",
-	"migration_000093_coupon_discount_type_backup": "promotions",
-	"migration_000094_promotion_rows_backup":       "promotions",
-	"migration_000094_promotion_schema_state":      "promotions",
 	"interview_canvas_sessions":                    "recruitment",
 	"report_schedule_runs":                         "reports",
 	"report_schedules":                             "reports",
@@ -130,6 +106,7 @@ var tableOwners = map[string]string{
 	"event_outbox_dead":                            "system",
 	"event_outbox_deliveries":                      "system",
 	"tenant_erp_security":                          "system",
+	"tenant_oidc_secrets":                          "system",
 	"tenant_plugin_settings":                       "system",
 	"tenant_settings":                              "system",
 	"tax_rate_history":                             "tax",
@@ -168,14 +145,10 @@ var tableOwners = map[string]string{
 	"workflows_tags_mapping":                       "workflow",
 }
 
-// pinnedPublicTables never leave public: the migration ledger, the retired
-// ERP runner's ledger a database it migrated keeps (the ERP baseline adoption
-// reads it), and the bookkeeping read before any suite layout is known.
+// pinnedPublicTables never leave public: the shared migration ledger.
 var pinnedPublicTables = map[string]bool{
-	"erp_schema_migrations": true,
-	"schema_migrations":     true,
-	"seed_metadata":         true,
-	"suite_fk_archive":      true,
+	"schema_migrations": true,
+	"seed_metadata":     true,
 }
 
 // UnlistedTables returns every table → module entry of tableOwners.
@@ -192,19 +165,13 @@ func IsPinnedPublicTable(table string) bool {
 	return pinnedPublicTables[strings.ToLower(table)]
 }
 
-// Schemas returns every suite's Postgres schema in catalog order (kernel first).
+// Schemas returns the PostgreSQL schemas holding ERP tables (unified `erp`).
 func Schemas() []string {
-	out := make([]string, 0, len(catalog))
-	for _, s := range catalog {
-		out = append(out, s.Schema)
-	}
-	return out
+	return []string{"erp"}
 }
 
-// SearchPath is the search_path ERP sessions run with: public first (shared
-// types and functions, migration ledgers, Pad's own tables in a shared
-// database), then every suite schema. Unqualified table names resolve wherever
-// the table currently lives, so code and migrations work in either layout.
+// SearchPath is the search_path ERP sessions run with: unified `erp` first so
+// all ERP queries resolve within the ERP schema, then `public` for extensions.
 func SearchPath() string {
-	return "public, " + strings.Join(Schemas(), ", ")
+	return "erp, public"
 }

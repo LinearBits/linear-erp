@@ -62,12 +62,12 @@ func TestAuthFullHTTPFlow(t *testing.T) {
 	// Ensure tenant and users exist (idempotent: delete then insert so test is repeatable)
 	_, _ = db.Exec(
 		ctx,
-		`DELETE FROM user_roles WHERE auth_user_id IN (SELECT id FROM users WHERE tenant_id = $1)`,
+		`DELETE FROM user_roles WHERE member_id IN (SELECT id FROM workspace_members WHERE tenant_id = $1)`,
 		authIntTenantID,
 	)
-	_, _ = db.Exec(ctx, `DELETE FROM user_roles WHERE auth_user_id IN ($1, $2)`, authIntAdminID, authIntCashierID)
-	_, _ = db.Exec(ctx, `DELETE FROM users WHERE id IN ($1, $2)`, authIntAdminID, authIntCashierID)
-	_, _ = db.Exec(ctx, `DELETE FROM users WHERE tenant_id = $1`, authIntTenantID)
+	_, _ = db.Exec(ctx, `DELETE FROM user_roles WHERE member_id IN ($1, $2)`, authIntAdminID, authIntCashierID)
+	_, _ = db.Exec(ctx, `DELETE FROM workspace_members WHERE id IN ($1, $2)`, authIntAdminID, authIntCashierID)
+	_, _ = db.Exec(ctx, `DELETE FROM workspace_members WHERE tenant_id = $1`, authIntTenantID)
 	_, _ = db.Exec(
 		ctx,
 		`DELETE FROM employees WHERE tenant_id = $1 AND id IN ($2, $3)`,
@@ -110,10 +110,10 @@ func TestAuthFullHTTPFlow(t *testing.T) {
 	cashierHash, _ := bcrypt.GenerateFromPassword([]byte(cashierPassword), bcrypt.DefaultCost)
 
 	userRepo := authrepo.NewUserRepository(db)
-	if _, err := db.Exec(ctx, `DELETE FROM user_roles WHERE auth_user_id IN ($1, $2)`, authIntAdminID, authIntCashierID); err != nil {
+	if _, err := db.Exec(ctx, `DELETE FROM user_roles WHERE member_id IN ($1, $2)`, authIntAdminID, authIntCashierID); err != nil {
 		t.Fatalf("cleanup user roles: %v", err)
 	}
-	if _, err := db.Exec(ctx, `DELETE FROM users WHERE id IN ($1, $2) OR email IN ($3, $4)`, authIntAdminID, authIntCashierID, adminEmail, cashierEmail); err != nil {
+	if _, err := db.Exec(ctx, `DELETE FROM workspace_members WHERE id IN ($1, $2) OR email IN ($3, $4)`, authIntAdminID, authIntCashierID, adminEmail, cashierEmail); err != nil {
 		t.Fatalf("cleanup users: %v", err)
 	}
 	adminUser := &types.User{
@@ -142,12 +142,12 @@ func TestAuthFullHTTPFlow(t *testing.T) {
 		t.Fatalf("create cashier user: %v", err)
 	}
 	// Create user_roles for RBAC (role resolution at login)
-	if _, err := db.Exec(ctx, `INSERT INTO user_roles (id, auth_user_id, tenant_id, company_id, role_type, is_active, created_at, updated_at)
+	if _, err := db.Exec(ctx, `INSERT INTO user_roles (id, member_id, tenant_id, company_id, role_type, is_active, created_at, updated_at)
 		VALUES ($1, $2, $3, NULL, 'tenant_admin', true, NOW(), NOW())
 		ON CONFLICT (id) DO UPDATE SET role_type = 'tenant_admin'`, uuid.NewString(), authIntAdminID, authIntTenantID); err != nil {
 		t.Fatalf("create admin user_roles: %v", err)
 	}
-	if _, err := db.Exec(ctx, `INSERT INTO user_roles (id, auth_user_id, tenant_id, company_id, role_type, is_active, created_at, updated_at)
+	if _, err := db.Exec(ctx, `INSERT INTO user_roles (id, member_id, tenant_id, company_id, role_type, is_active, created_at, updated_at)
 		VALUES ($1, $2, $3, NULL, 'cashier', true, NOW(), NOW())
 		ON CONFLICT (id) DO UPDATE SET role_type = 'cashier'`, uuid.NewString(), authIntCashierID, authIntTenantID); err != nil {
 		t.Fatalf("create cashier user_roles: %v", err)
@@ -283,7 +283,7 @@ func TestAuthFullHTTPFlow(t *testing.T) {
 		})
 		cashierDefaults := func() (tenantID, companyID *string) {
 			t.Helper()
-			if err := db.QueryRow(ctx, `SELECT default_tenant_id::text, default_company_id FROM users WHERE id = $1`, authIntCashierID).
+			if err := db.QueryRow(ctx, `SELECT default_tenant_id::text, default_company_id FROM workspace_members WHERE id = $1`, authIntCashierID).
 				Scan(&tenantID, &companyID); err != nil {
 				t.Fatalf("read cashier defaults: %v", err)
 			}
@@ -301,7 +301,7 @@ func TestAuthFullHTTPFlow(t *testing.T) {
 		}
 
 		var assignmentID string
-		if err := db.QueryRow(ctx, `SELECT id FROM user_roles WHERE auth_user_id = $1 AND company_id = $2 AND deleted_at IS NULL`,
+		if err := db.QueryRow(ctx, `SELECT id FROM user_roles WHERE member_id = $1 AND company_id = $2 AND deleted_at IS NULL`,
 			authIntCashierID, authIntCompanyID).Scan(&assignmentID); err != nil {
 			t.Fatalf("read the company assignment: %v", err)
 		}

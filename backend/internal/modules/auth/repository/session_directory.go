@@ -171,11 +171,11 @@ WITH visible AS (
     ORDER BY (e.id = s.owner_id) DESC, e.id
     LIMIT 1
   ) employee ON true
-  LEFT JOIN users u ON cardinality($10::text[]) > 0
-    AND u.id = s.owner_id AND u.tenant_id = $1::uuid AND u.deleted_at IS NULL
+  LEFT JOIN workspace_members u ON cardinality($10::text[]) > 0
+    AND u.id::text = s.owner_id AND u.tenant_id = $1::uuid AND u.deleted_at IS NULL
     AND EXISTS (
       SELECT 1 FROM user_roles ur
-      WHERE ur.auth_user_id = u.id AND ur.tenant_id = u.tenant_id
+      WHERE ur.member_id = u.id AND ur.tenant_id = u.tenant_id
         AND (ur.company_id = $2 OR ur.company_id IS NULL OR ur.company_id = '')
         AND ` + effectiveUserRolePredicate + `
     )

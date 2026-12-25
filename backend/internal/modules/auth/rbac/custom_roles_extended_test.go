@@ -216,7 +216,7 @@ func customRoleSvcOnRepositoryRules(t *testing.T) (*Service, *testutil.MockEntit
 func TestDeleteCustomRole_ArchivesTheRoleAndRemovesItsGrants(t *testing.T) {
 	svc, repo := customRoleSvcOnRepositoryRules(t)
 	repo.Seed("UserRole", map[string]any{
-		"id": "former-holder", "auth_user_id": "u1", "tenant_id": "t1", "company_id": "c1",
+		"id": "former-holder", "member_id": "u1", "tenant_id": "t1", "company_id": "c1",
 		"role_type": "cashier", "role_id": "r-del", "status": "revoked", "is_active": false,
 	})
 	ctx := tenant.WithScope(context.Background(), tenant.Scope{
@@ -246,7 +246,7 @@ func TestDeleteCustomRole_ArchivesTheRoleAndRemovesItsGrants(t *testing.T) {
 func TestDeleteCustomRole_RefusesARoleStillAssigned(t *testing.T) {
 	svc, repo := customRoleSvcOnRepositoryRules(t)
 	repo.Seed("UserRole", map[string]any{
-		"id": "holder", "auth_user_id": "u1", "tenant_id": "t1", "company_id": "c1",
+		"id": "holder", "member_id": "u1", "tenant_id": "t1", "company_id": "c1",
 		"role_type": "cashier", "role_id": "r-del", "status": "active", "is_active": true,
 	})
 	ctx := tenant.WithScope(context.Background(), tenant.Scope{

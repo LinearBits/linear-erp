@@ -49,7 +49,7 @@ func TestPINRoleTierCountsOnlyAccountRolesInForce(t *testing.T) {
 	defer pool.Close()
 
 	if _, err := pool.Exec(ctx, `
-		CREATE TABLE users (
+		CREATE TABLE workspace_members (
 			id text PRIMARY KEY, tenant_id text, full_name text, email text,
 			status text DEFAULT 'active', is_active boolean DEFAULT true,
 			updated_at timestamptz DEFAULT NOW(), deleted_at timestamptz
@@ -62,7 +62,7 @@ func TestPINRoleTierCountsOnlyAccountRolesInForce(t *testing.T) {
 			deleted_at timestamptz
 		);
 		CREATE TABLE user_roles (
-			id text PRIMARY KEY, auth_user_id text, tenant_id text, company_id text,
+			id text PRIMARY KEY, member_id text, tenant_id text, company_id text,
 			role_type text, base_role_type text, is_active boolean DEFAULT true, status text,
 			valid_from timestamptz, expires_at timestamptz, deleted_at timestamptz, role_id text, warehouse_ids text[] NOT NULL DEFAULT '{}',
 			created_at timestamptz DEFAULT NOW()
@@ -73,7 +73,7 @@ func TestPINRoleTierCountsOnlyAccountRolesInForce(t *testing.T) {
 			archived boolean DEFAULT false, deleted_at timestamptz
 		);
 		INSERT INTO companies (id, tenant_id) VALUES ('c1', 't1');
-		INSERT INTO users (id, tenant_id, full_name) VALUES
+		INSERT INTO workspace_members (id, tenant_id, full_name) VALUES
 			('u-admin', 't1', 'Admin'), ('u-tenant-admin', 't1', 'Tenant admin'),
 			('u-scheduled', 't1', 'Scheduled'), ('u-expired', 't1', 'Expired'),
 			('u-revoked', 't1', 'Revoked'), ('u-off', 't1', 'Switched off'),
@@ -84,9 +84,9 @@ func TestPINRoleTierCountsOnlyAccountRolesInForce(t *testing.T) {
 			('u-lost-one', 't1', 'Lost the stronger role');
 		INSERT INTO roles (id, name) VALUES ('shift-lead', 'Shift lead'), ('till-hand', 'Till hand');
 		INSERT INTO employees (id, user_id, tenant_id, company_id, pos_role, pos_pin_hash, employment_status)
-		SELECT 'e-' || id, id, 't1', 'c1', 'cashier', 'hash', 'active' FROM users;
+		SELECT 'e-' || id, id, 't1', 'c1', 'cashier', 'hash', 'active' FROM workspace_members;
 		UPDATE employees SET pos_role = 'Manager' WHERE user_id IN ('u-demoted', 'u-removed', 'u-viewer', 'u-legacy');
-		INSERT INTO user_roles (id, auth_user_id, tenant_id, company_id, role_type, base_role_type, is_active, status, valid_from, expires_at) VALUES
+		INSERT INTO user_roles (id, member_id, tenant_id, company_id, role_type, base_role_type, is_active, status, valid_from, expires_at) VALUES
 			('r-admin', 'u-admin', 't1', 'c1', 'company_admin', 'company_admin', true, 'active', NULL, NULL),
 			('r-tenant-admin', 'u-tenant-admin', 't1', NULL, 'tenant_admin', 'tenant_admin', true, 'active', NOW() - interval '1 day', NULL),
 			('r-scheduled', 'u-scheduled', 't1', NULL, 'company_admin', 'company_admin', true, 'active', NOW() + interval '30 days', NULL),

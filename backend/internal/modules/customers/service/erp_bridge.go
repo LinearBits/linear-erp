@@ -30,13 +30,13 @@ func ListMemberCustomersForUsers(ctx context.Context, pool db.Pool, userIDs []st
 	rows, err := pool.Query(ctx, `
 		SELECT u.id, cu.id, COALESCE(cu.company_id, ''), COALESCE(c.name, ''),
 		       COALESCE(cu.full_name, ''), COALESCE(cu.status, '')
-		  FROM users u
+		  FROM workspace_members u
 		  JOIN customers cu
 		    ON cu.tenant_id = u.tenant_id
 		   AND (cu.user_id = u.id OR cu.id = u.customer_id)
 		   AND cu.deleted_at IS NULL
 		  LEFT JOIN companies c ON c.id = cu.company_id
-		 WHERE u.id = ANY($1::text[])
+		 WHERE u.id::text = ANY($1::text[])
 		 ORDER BY 1, 4, 2`, userIDs)
 	if err != nil {
 		return nil, fmt.Errorf("customers list member records: %w", err)
@@ -75,8 +75,8 @@ func FindCustomerByEmail(ctx context.Context, q pgx.Tx, tenantID, companyID, ema
 func FindLinkableMemberUser(ctx context.Context, q pgx.Tx, tenantID, profileID string) (string, error) {
 	var userID string
 	err := q.QueryRow(ctx, `
-		SELECT u.id FROM users u
-		 WHERE u.tenant_id = $1::uuid AND u.pad_profile_id = $2::uuid AND u.deleted_at IS NULL
+		SELECT u.id FROM workspace_members u
+		 WHERE u.tenant_id = $1::uuid AND u.user_id = $2::uuid AND u.deleted_at IS NULL
 		   AND NOT EXISTS (SELECT 1 FROM customers c WHERE c.user_id = u.id AND c.deleted_at IS NULL)
 		 ORDER BY u.created_at, u.id
 		 LIMIT 1`, tenantID, profileID).Scan(&userID)

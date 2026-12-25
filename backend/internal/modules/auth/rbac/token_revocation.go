@@ -19,7 +19,7 @@ type TokenRevoker interface {
 // revokeAssignmentHolderTokens is revokeAccessTokens for the user an
 // assignment row belongs to.
 func (s *Service) revokeAssignmentHolderTokens(ctx context.Context, assignment map[string]any) {
-	s.revokeAccessTokens(ctx, conv.AsString(assignment["auth_user_id"]))
+	s.revokeAccessTokens(ctx, conv.AsString(assignment["member_id"]))
 }
 
 // revokeAccessTokens ends the user's current access tokens once the role

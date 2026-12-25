@@ -23,10 +23,10 @@ func TestWhatARoleNeverAllowsHoldsAtTheTill(t *testing.T) {
 	till := openCheckoutShop(ctx, t)
 	var cashier, builtIn string
 	require.NoError(t, till.pool.QueryRow(ctx, `SELECT user_id FROM employees WHERE tenant_id = $1::uuid AND full_name = 'Cara Cashier'`, till.tenantID).Scan(&cashier))
-	require.NoError(t, till.pool.QueryRow(ctx, `SELECT id FROM user_roles WHERE auth_user_id = $1`, cashier).Scan(&builtIn))
+	require.NoError(t, till.pool.QueryRow(ctx, `SELECT id FROM user_roles WHERE member_id = $1`, cashier).Scan(&builtIn))
 	shop := &rolesShop{t: t, ctx: ctx, rt: till.rt, pool: till.pool, tenantID: till.tenantID, companyID: till.companyID}
 	boss, bossID := shop.person("boss")
-	shop.insert("user_roles", map[string]any{"auth_user_id": bossID, "role_type": "tenant_admin", "status": "active", "is_active": true, "company_id": nil})
+	shop.insert("user_roles", map[string]any{"member_id": bossID, "role_type": "tenant_admin", "status": "active", "is_active": true, "company_id": nil})
 	shop.owner = boss
 
 	at := func(method, path string, body any) (int, map[string]any) {
@@ -88,10 +88,10 @@ func TestATillSignInKeepsToThePersonsBranches(t *testing.T) {
 	till := openCheckoutShop(ctx, t)
 	var cashier, builtIn string
 	require.NoError(t, till.pool.QueryRow(ctx, `SELECT user_id FROM employees WHERE tenant_id = $1::uuid AND full_name = 'Cara Cashier'`, till.tenantID).Scan(&cashier))
-	require.NoError(t, till.pool.QueryRow(ctx, `SELECT id FROM user_roles WHERE auth_user_id = $1`, cashier).Scan(&builtIn))
+	require.NoError(t, till.pool.QueryRow(ctx, `SELECT id FROM user_roles WHERE member_id = $1`, cashier).Scan(&builtIn))
 	shop := &rolesShop{t: t, ctx: ctx, rt: till.rt, pool: till.pool, tenantID: till.tenantID, companyID: till.companyID}
 	boss, bossID := shop.person("boss")
-	shop.insert("user_roles", map[string]any{"auth_user_id": bossID, "role_type": "tenant_admin", "status": "active", "is_active": true, "company_id": nil})
+	shop.insert("user_roles", map[string]any{"member_id": bossID, "role_type": "tenant_admin", "status": "active", "is_active": true, "company_id": nil})
 	shop.owner = boss
 	south := shop.branch("South")
 	register := shop.insert("registers", map[string]any{"name": "South till", "code": "SOUTH-1", "warehouse_id": south, "is_active": true})
@@ -112,7 +112,7 @@ func TestATillSignInKeepsToThePersonsBranches(t *testing.T) {
 	require.Equal(t, http.StatusOK, code)
 	till.signIn(ctx, cashier)
 	require.Equal(t, http.StatusOK, open(), "a supervisor of every branch")
-	require.NoError(t, till.pool.QueryRow(ctx, `UPDATE user_roles SET warehouse_ids = ARRAY[$2] WHERE auth_user_id = $1 AND role_type = 'supervisor' RETURNING id`, cashier, till.id("warehouse")).Scan(&builtIn))
+	require.NoError(t, till.pool.QueryRow(ctx, `UPDATE user_roles SET warehouse_ids = ARRAY[$2] WHERE member_id = $1 AND role_type = 'supervisor' RETURNING id`, cashier, till.id("warehouse")).Scan(&builtIn))
 	till.signIn(ctx, cashier)
 	require.Contains(t, []int{http.StatusForbidden, http.StatusNotFound}, open())
 	till.cashSale(ctx)

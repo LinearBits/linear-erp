@@ -59,7 +59,7 @@ class ResumeMatching(TextEmbeddingTask):
     description: ClassVar[str] = (
         "Embed resumes and job postings with shared MiniLM (384-d) for semantic matching."
     )
-    output_target: ClassVar[str] = "ml.predictions"
+    output_target: ClassVar[str] = "erp.ml_predictions"
 
     dim: ClassVar[int] = MINILM_DIM
     sql: ClassVar[str] = SQL

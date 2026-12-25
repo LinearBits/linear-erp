@@ -135,7 +135,7 @@ func (s *Service) GetPlatformUsers(
 		if !authrepo.UserRoleEffectiveAt(role, now) {
 			continue
 		}
-		id := strings.TrimSpace(conv.AsString(role["auth_user_id"]))
+		id := strings.TrimSpace(conv.AsString(role["member_id"]))
 		if id == "" {
 			continue
 		}

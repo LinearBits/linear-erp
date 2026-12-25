@@ -55,7 +55,7 @@ func TestClockAttendance_DoubleTapOpensOneShift(t *testing.T) {
 	testutil.SeedIntegrationTenantAndCompany(ctx, t, pool, tenantID, companyID, "Double tap", "Double tap")
 	t.Cleanup(func() {
 		bg := context.Background()
-		for _, table := range []string{"attendance", "employees", "users", "companies"} {
+		for _, table := range []string{"attendance", "employees", "workspace_members", "companies"} {
 			_, _ = pool.Exec(bg, `DELETE FROM `+table+` WHERE tenant_id::text = $1`, tenantID)
 		}
 		_, _ = pool.Exec(bg, `DELETE FROM tenants WHERE id::text = $1`, tenantID)
@@ -64,7 +64,7 @@ func TestClockAttendance_DoubleTapOpensOneShift(t *testing.T) {
 		sql  string
 		args []any
 	}{
-		{`INSERT INTO users (id, tenant_id, email, password_hash) VALUES ($1, $2, $3, 'x')`, []any{userID, tenantID, userID + "@example.test"}},
+		{`INSERT INTO workspace_members (id, tenant_id, email, password_hash) VALUES ($1, $2, $3, 'x')`, []any{userID, tenantID, userID + "@example.test"}},
 		{`INSERT INTO employees (id, tenant_id, company_id, full_name, employment_status, user_id) VALUES ($1, $2, $3, 'Clocker', 'active', $4)`,
 			[]any{employeeID, tenantID, companyID, userID}},
 	} {

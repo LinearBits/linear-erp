@@ -170,12 +170,7 @@ Usage page.
 
 ### Database schemas
 
-ERP tables are created by the host's migrations in `linear-bits/backend/db/migrations`. After migrating, the ERP moves each suite's tables into that suite's schema. The move runs in one transaction under an advisory lock, so two servers starting together cannot collide.
-
-- `ERP_SUITE_SCHEMAS` chooses the layout. Unset means one schema per suite, the kernel included. `none` keeps every table in `public`. A list places only the named suites in their own schema. Before you deploy to a database that already holds ERP data in `public`, read [suite schemas](CONFIGURATION.md#suite-schemas).
-- `ERP_DECOUPLE_SUITE_FKS=1` replaces foreign keys between suites with checks in the entity API ([`refguard`](../backend/internal/platform/refguard)). Those checks cover entity API writes only, not SQL inside modules. The keys stay in the database by default.
-
-The implementation is [`suiteschema`](../backend/internal/platform/suiteschema). The search path lists `public` first, then each suite schema, so queries use unqualified table names in both layouts.
+ERP tables are created by the host's modular migrations (`linear-bits/backend/db/migrations/erp/`) directly inside the unified `erp` business schema (`erp.tenants`, `erp.companies`, `erp.workspace_members`, `erp.user_roles`, `erp.ml_predictions`, and all ERP modules). The session `search_path` lists `erp` first (`erp, public`), configured automatically by [`suites`](../backend/internal/suites/tables.go) and [`db.RuntimeParams`](../backend/internal/platform/db/runtime_params.go), so queries use unqualified table names without schema drift.
 
 ## Backend structure
 

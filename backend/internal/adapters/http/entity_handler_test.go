@@ -501,25 +501,25 @@ func TestEntityHandler_ReadScope_AllowsCompanyEntityWithoutCompanyContext(t *tes
 func TestEntityHandler_UserRoleFilter_allowsAuthUserAndActive(t *testing.T) {
 	repo := newMockRepo()
 	_, _ = repo.Create(t.Context(), "UserRole", map[string]any{
-		"id":           "7e7b15ff-0167-5b1b-9a40-6be6b44c8cba1",
-		"auth_user_id": "u1",
-		"is_active":    true,
-		"tenant_id":    "test-tenant",
-		"role_type":    "tenant_admin",
+		"id":        "7e7b15ff-0167-5b1b-9a40-6be6b44c8cba1",
+		"member_id": "u1",
+		"is_active": true,
+		"tenant_id": "test-tenant",
+		"role_type": "tenant_admin",
 	})
 	handler := entityHandlerWithTenantOnlyScope(repo)
 
 	resp := doEntityPost(t, handler, "/UserRole/filter", map[string]any{
 		"filters": map[string]any{
-			"auth_user_id": "u1",
-			"is_active":    true,
+			"member_id": "u1",
+			"is_active": true,
 		},
 		"page": 1,
 		"size": 10,
 	})
 	if resp.Code != http.StatusOK {
 		t.Fatalf(
-			"UserRole filter with auth_user_id/is_active: expected 200, got %d (body=%s)",
+			"UserRole filter with member_id/is_active: expected 200, got %d (body=%s)",
 			resp.Code,
 			resp.Body.String(),
 		)
@@ -529,20 +529,20 @@ func TestEntityHandler_UserRoleFilter_allowsAuthUserAndActive(t *testing.T) {
 func TestEntityHandler_UserRoleFilter_allowsFieldsProjection(t *testing.T) {
 	repo := newMockRepo()
 	_, _ = repo.Create(t.Context(), "UserRole", map[string]any{
-		"id":           "7e7b15ff-0167-5b1b-9a40-6be6b44c8cba1",
-		"auth_user_id": "u1",
-		"is_active":    true,
-		"tenant_id":    "test-tenant",
-		"role_type":    "tenant_admin",
+		"id":        "7e7b15ff-0167-5b1b-9a40-6be6b44c8cba1",
+		"member_id": "u1",
+		"is_active": true,
+		"tenant_id": "test-tenant",
+		"role_type": "tenant_admin",
 	})
 	handler := entityHandlerWithTenantOnlyScope(repo)
 
 	resp := doEntityPost(t, handler, "/UserRole/filter", map[string]any{
 		"filters": map[string]any{
-			"auth_user_id": "u1",
-			"is_active":    true,
+			"member_id": "u1",
+			"is_active": true,
 		},
-		"fields": []string{"auth_user_id", "role_type"},
+		"fields": []string{"member_id", "role_type"},
 		"page":   1,
 		"size":   10,
 	})

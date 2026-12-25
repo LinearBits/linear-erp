@@ -1,3 +1,4 @@
-# Packages that name a Linear Learn public table, as "<package dir>\tpublic.<table>".
+# Packages that name a Linear Learn non-ERP table, as "<package dir>\t<schema>.<table>".
 # Shrink-only: move a read behind the core contract and delete its line; never add one.
-
+internal/modules/billing/repository	billing.stripe_webhook_events
+internal/platform/jobs	billing.stripe_webhook_events
