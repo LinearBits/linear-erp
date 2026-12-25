@@ -194,7 +194,7 @@ node scripts/integration-tests.mjs ./internal/modules/finance/...
 node scripts/integration-tests.mjs --shard=1/3
 ```
 
-A test that skips because it found no database fails the run. CI runs both layouts on every pull request, in three shards each. When a change needs a new migration, push the linear-bits branch under the same name as the linear-erp branch: the `check-database` job migrates with that branch when it exists, and with `main` otherwise.
+A test that skips because it found no database fails the run. For a change that needs a new migration or host contract, push the linear-bits branch under the same name as the linear-erp branch. CI resolves that branch once per pull request, falling back to `main`. The Go checks, three database shards and three web shards use the same host commit.
 
 ### Other test databases
 

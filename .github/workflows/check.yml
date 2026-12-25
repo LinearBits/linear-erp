@@ -9,7 +9,29 @@ permissions:
   contents: read
 
 jobs:
+  host:
+    runs-on: ubuntu-latest
+    outputs:
+      revision: ${{ steps.host.outputs.revision }}
+    steps:
+      - name: Resolve the matching LinearBits revision
+        id: host
+        env:
+          HEAD_REF: ${{ github.head_ref }}
+        run: |
+          repo=https://github.com/LinearBits/linear-bits.git
+          revision=
+          if [ -n "$HEAD_REF" ]; then
+            revision=$(git ls-remote "$repo" "refs/heads/$HEAD_REF" | cut -f1)
+          fi
+          if [ -z "$revision" ]; then
+            revision=$(git ls-remote "$repo" refs/heads/main | cut -f1)
+          fi
+          test -n "$revision"
+          echo "revision=$revision" >> "$GITHUB_OUTPUT"
+
   check:
+    needs: host
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
@@ -21,7 +43,7 @@ jobs:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
         with:
           repository: LinearBits/linear-bits
-          ref: main
+          ref: ${{ needs.host.outputs.revision }}
           path: linear-bits
           sparse-checkout: backend
           persist-credentials: false
@@ -51,6 +73,7 @@ jobs:
   # The tests behind the `integration` build tag on PostgreSQL 18 against the
   # unified erp schema. A test that skips for want of a database fails the job.
   check-database:
+    needs: host
     name: check-database (${{ matrix.shard }}/3)
     runs-on: ubuntu-latest
     timeout-minutes: 40
@@ -81,23 +104,10 @@ jobs:
         with:
           path: linear-erp
           persist-credentials: false
-      # The ERP's migrations live in the host. A change that needs one is a pair
-      # of branches with the same name, so use that host branch when it exists.
-      - name: Choose the host branch
-        id: host
-        env:
-          HEAD_REF: ${{ github.head_ref }}
-        run: |
-          ref=main
-          if [ -n "$HEAD_REF" ] && git ls-remote --exit-code https://github.com/LinearBits/linear-bits.git "refs/heads/$HEAD_REF" >/dev/null 2>&1; then
-            ref="$HEAD_REF"
-          fi
-          echo "Host branch: $ref"
-          echo "ref=$ref" >> "$GITHUB_OUTPUT"
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
         with:
           repository: LinearBits/linear-bits
-          ref: ${{ steps.host.outputs.ref }}
+          ref: ${{ needs.host.outputs.revision }}
           path: linear-bits
           sparse-checkout: backend
           persist-credentials: false
@@ -164,9 +174,10 @@ jobs:
 
   # The ERP web tests and the generated list fields and menu
   # (web/apps/erp/kit/fields/, shell/menu/), on the host's toolchain at its main
-  # with the sibling repos that main pins: the tests render the shared shell,
+  # with the sibling repos that the host pins: the tests render the shared shell,
   # which shows Learn, Jobs and Memory Language modules beside the ERP's.
   check-web:
+    needs: host
     runs-on: ubuntu-latest
     timeout-minutes: 20
     strategy:
@@ -183,7 +194,7 @@ jobs:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
         with:
           repository: LinearBits/linear-bits
-          ref: main
+          ref: ${{ needs.host.outputs.revision }}
           path: linear-bits
           persist-credentials: false
       - name: Read the host's pinned sibling revisions
