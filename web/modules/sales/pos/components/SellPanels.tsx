@@ -85,6 +85,7 @@ export function SellPanels({
   customerId,
   couponCode = '',
   exchangeCredit = null,
+  prepaid = 0,
   selectedTable = null,
   pricing,
   checkout,
@@ -119,6 +120,8 @@ export function SellPanels({
   readonly customerId: string;
   readonly couponCode?: string | undefined;
   readonly exchangeCredit?: ExchangeCreditSelection | null | undefined;
+  /** What the guest of the online order in the cart paid on the ordering page. */
+  readonly prepaid?: number | undefined;
   readonly selectedTable?: SelectedTable | null | undefined;
   readonly pricing: ReturnType<typeof useTillPricing>;
   readonly checkout: ReturnType<typeof useCheckout>;
@@ -197,6 +200,7 @@ export function SellPanels({
           loyalty={loyalty}
           storeCreditBalance={storeCreditBalance}
           exchangeCredit={exchangeCredit}
+          prepaid={prepaid}
           account={account}
           online={online}
           accepted={{ ...(tenders.data ?? { cash: true, card: true }), giftCard: giftCards }}

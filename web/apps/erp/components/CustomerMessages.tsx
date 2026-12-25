@@ -30,9 +30,13 @@ interface MessagesResponse {
   readonly on: boolean;
   readonly to: string;
   readonly messages: readonly CustomerMessage[];
+  /** Text messages: whether the company sends them, the phone on the record, and those written. */
+  readonly texts_on?: boolean;
+  readonly text_to?: string;
+  readonly texts?: readonly CustomerMessage[];
 }
 
-/** The records whose customer is emailed, and the function that lists the emails. */
+/** The records whose customer is emailed or texted, and the function that lists the messages. */
 const LISTED_BY: Readonly<Record<string, string>> = {
   Appointment: 'listAppointmentMessages',
   Reservation: 'listReservationMessages',
@@ -57,14 +61,20 @@ const STATUS: Readonly<
 const SENDING_RECHECK_MS = 3000;
 const SENDING_SOON_MS = 2 * 60_000;
 
-function MessageRow({ message }: { readonly message: CustomerMessage }) {
+function MessageRow({
+  message,
+  fallback = 'Email',
+}: {
+  readonly message: CustomerMessage;
+  readonly fallback?: string;
+}) {
   const waits = message.status === 'queued' && Date.parse(message.send_at) > Date.now();
   const meta = waits
     ? { icon: Clock3Icon, tone: 'text-ink3', label: 'Goes out' }
     : STATUS[message.status];
   const Icon = meta.icon;
   const at = message.status === 'sent' ? message.sent_at : waits ? message.send_at : null;
-  const name = MESSAGE[message.kind.slice(message.kind.lastIndexOf('_') + 1)] ?? 'Email';
+  const name = MESSAGE[message.kind.slice(message.kind.lastIndexOf('_') + 1)] ?? fallback;
   return (
     <li className={cn(chromeText.sm, 'flex flex-wrap items-baseline gap-x-2 gap-y-0.5 py-1')}>
       <span className="font-medium text-ink">{name}</span>
@@ -81,9 +91,47 @@ function MessageRow({ message }: { readonly message: CustomerMessage }) {
   );
 }
 
+const isSending = (m: CustomerMessage) =>
+  m.status === 'queued' &&
+  Date.parse(m.send_at) <= Date.now() &&
+  Date.now() - Date.parse(m.send_at) < SENDING_SOON_MS;
+
+/** The texts of a record, shown only where the company texts or once did. */
+function TextMessages({ data }: { readonly data: MessagesResponse }) {
+  const texts = data.texts ?? [];
+  if (!data.texts_on && texts.length === 0) return null;
+  return (
+    <div className="mt-2 border-t border-edge/50 pt-2">
+      <h3 className={cn(chromeText.xs, 'm-0 font-medium text-ink2')}>
+        Text messages to the customer
+      </h3>
+      {texts.length > 0 ? (
+        <ul
+          aria-label="Text messages to the customer"
+          className="m-0 list-none divide-y divide-edge/50 p-0"
+        >
+          {texts.map((message, index) => (
+            <MessageRow
+              key={`${message.kind}:${message.send_at}:${index}`}
+              message={message}
+              fallback="Text"
+            />
+          ))}
+        </ul>
+      ) : (
+        <p className={cn(chromeText.xs, 'm-0 mt-1 text-ink3')}>
+          {data.text_to
+            ? 'No texts yet. The next change is texted to the customer.'
+            : 'Add a phone number to text the customer about changes.'}
+        </p>
+      )}
+    </div>
+  );
+}
+
 /**
- * What the customer of an appointment or reservation was emailed: each
- * message, where it went and whether it arrived. Nothing for other records.
+ * What the customer of an appointment or reservation was emailed and texted:
+ * each message, where it went and whether it arrived. Nothing for other records.
  */
 export function CustomerMessages({
   entity,
@@ -98,12 +146,7 @@ export function CustomerMessages({
     callErpFunction<MessagesResponse>(fn ?? '', { id }, signal),
   );
   const { data, reload, updatedAt } = messages;
-  const sending = data?.messages.some(
-    (m) =>
-      m.status === 'queued' &&
-      Date.parse(m.send_at) <= Date.now() &&
-      Date.now() - Date.parse(m.send_at) < SENDING_SOON_MS,
-  );
+  const sending = data?.messages.some(isSending) || data?.texts?.some(isSending);
   useEffect(() => {
     if (!sending) return undefined;
     const timer = window.setTimeout(reload, SENDING_RECHECK_MS);
@@ -137,6 +180,7 @@ export function CustomerMessages({
       ) : (
         <p className={cn(chromeText.xs, 'm-0 mt-1 text-ink3')}>{empty}</p>
       )}
+      {data && <TextMessages data={data} />}
       {data && !data.on && canReadModuleSettings('bookings', can) && (
         <ButtonLink
           to={erpModulePath('settings', 'configure/bookings')}

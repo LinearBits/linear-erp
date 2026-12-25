@@ -12,11 +12,14 @@ import { formatMoneyTotal } from '@erp/kit/format';
 import { isSortable } from '@erp/kit/sortFields';
 import { updateEntity } from '@erp-platform/api/client';
 import { useErpUndo } from '@erp/hooks/useErpUndo';
+import { ArchivedBadge } from './ArchivedRibbon';
 import type { DataTableColumn } from './DataTable';
 import type { ErpBoardColumn } from './ErpBoard';
 import { FieldValue, type FieldValueContext } from './FieldValue';
 import { PendingApprovalLink } from './PendingApprovalLink';
 import { errorText, NUMERIC, OTHER_BOARD_STATUS } from './useEntityTableParams';
+
+const ARCHIVED = { kind: 'archived', label: 'Archived', tone: 'warn' } as const;
 
 interface UseEntityTablePresentationArgs {
   surface: ErpEntitySurface;
@@ -100,12 +103,20 @@ export function useEntityTablePresentation({
   );
 
   const columns: DataTableColumn<ErpRecord>[] = [
-    ...shownFields.map((field) => ({
+    ...shownFields.map((field, index) => ({
       key: field.key,
       header: field.label,
       align: NUMERIC.has(field.type) ? ('right' as const) : ('left' as const),
       sortable: isSortable(surface.entity, field.key),
-      render: (record: ErpRecord) => <FieldValue field={field} record={record} context={context} />,
+      render: (record: ErpRecord) =>
+        index === 0 && record.archived === true ? (
+          <span className="inline-flex max-w-full items-center gap-1.5">
+            <FieldValue field={field} record={record} context={context} />
+            <ArchivedBadge state={ARCHIVED} />
+          </span>
+        ) : (
+          <FieldValue field={field} record={record} context={context} />
+        ),
     })),
     ...(actions.length
       ? [

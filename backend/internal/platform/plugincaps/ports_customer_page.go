@@ -51,6 +51,12 @@ type CustomerPapersPort interface {
 	// not found.
 	CustomerDocument(ctx context.Context, customerID, document, id string) (any, error)
 	CustomerDocumentPDF(ctx context.Context, customerID, document, id string) (any, error)
+	// PayCustomerDocument opens a payment provider's page to pay what is due of
+	// one of the customer's invoices and answers with its address; page is the
+	// public page the customer comes back to. CustomerDocumentPaid is
+	// CustomerDocument once they are back.
+	PayCustomerDocument(ctx context.Context, customerID, document, id, page string) (any, error)
+	CustomerDocumentPaid(ctx context.Context, customerID, document, id string) (any, error)
 }
 
 // CustomerPoints is where a customer stands in the loyalty program.

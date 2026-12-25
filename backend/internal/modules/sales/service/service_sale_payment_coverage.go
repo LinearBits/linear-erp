@@ -59,6 +59,7 @@ var checkoutTenderMethods = map[string]bool{
 	"cash": true, "card": true, "mobile_payment": true, "bank_transfer": true,
 	tenderMethodCheck: true, tenderMethodAccountCredit: true, tenderMethodStoreCredit: true,
 	tenderMethodGiftCard: true, tenderMethodLoyaltyPoints: true, exchangeCreditTender: true,
+	prepaidOrderTender: true,
 }
 
 // checkoutTenderMethod accepts a known tender and refuses anything else: an
@@ -376,7 +377,7 @@ func storedValueTendered(lines []sale.Tender) decimal.Decimal {
 	for _, t := range lines {
 		switch t.Method {
 		case tenderMethodGiftCard, tenderMethodLoyaltyPoints, tenderMethodStoreCredit,
-			tenderMethodAccountCredit, exchangeCreditTender:
+			tenderMethodAccountCredit, exchangeCreditTender, prepaidOrderTender:
 			total = total.Add(t.Amount)
 		}
 	}

@@ -39,9 +39,12 @@ export function PaymentList({
   entries,
   busy,
   money,
+  fixed = '',
   onRemove,
 }: {
   readonly entries: readonly TenderEntry[];
+  /** The payment that cannot be taken off: the guest made it already. */
+  readonly fixed?: string | undefined;
   readonly busy: boolean;
   readonly money: (n: number) => string;
   readonly onRemove: (id: string) => void;
@@ -62,14 +65,16 @@ export function PaymentList({
             </span>
             <span className={cn(chromeText.sm, 'min-w-0 flex-1 truncate text-ink')}>{label}</span>
             <span className={cn(chromeText.sm, 'erp-num text-ink')}>{money(entry.amount)}</span>
-            <Btn
-              size="xs"
-              variant="quiet"
-              aria-label={`Remove ${label}`}
-              icon={<XIcon className="size-3" />}
-              disabled={busy}
-              onClick={() => onRemove(entry.id)}
-            />
+            {entry.id !== fixed && (
+              <Btn
+                size="xs"
+                variant="quiet"
+                aria-label={`Remove ${label}`}
+                icon={<XIcon className="size-3" />}
+                disabled={busy}
+                onClick={() => onRemove(entry.id)}
+              />
+            )}
           </li>
         );
       })}

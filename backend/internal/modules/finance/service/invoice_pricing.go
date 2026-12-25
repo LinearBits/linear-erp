@@ -60,6 +60,10 @@ type invoiceLine struct {
 	MembershipPeriodID string `json:"membership_period_id,omitempty"`
 	// Restock marks a sales credit note line whose goods came back.
 	Restock bool `json:"restock,omitempty"`
+	// NoStock marks a sales invoice line that bills a booking's cancellation
+	// or no-show fee: its product names the tax, and nothing is handed over,
+	// so nothing leaves stock and nothing of it can be restocked.
+	NoStock bool `json:"no_stock,omitempty"`
 	// SerialNumbers and Batches are the units a line of a tracked product ships
 	// (sales) or takes back (a restocking credit note). Inventory checks them
 	// when the document moves the stock.
@@ -434,6 +438,12 @@ func (s *DefaultService) priceInvoice(ctx context.Context, doc map[string]any) e
 		}
 		if countSet(lines[i].TicketTypeID, lines[i].AppointmentID, lines[i].MembershipPeriodID) > 1 {
 			return apperr.Validation("a line bills an event ticket, a booking or a membership, not more than one")
+		}
+		if kind != invoicekind.Sales {
+			lines[i].NoStock = false
+		}
+		if lines[i].NoStock && lines[i].AppointmentID == "" {
+			return apperr.Validation("only a line that bills a booking's fee can leave its goods in stock")
 		}
 		if lines[i].ProductID == "" && strings.TrimSpace(l.Description+l.ProductName) == "" {
 			return apperr.Validation("each line needs a product or a description")

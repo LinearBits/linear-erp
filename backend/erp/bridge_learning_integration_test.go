@@ -12,7 +12,9 @@ import (
 	"github.com/jackc/pgx/v5/pgxpool"
 	"github.com/stretchr/testify/require"
 
+	"github.com/LinearBits/linear-bits/shared/erpcontract"
 	"github.com/LinearBits/linear-erp/internal/platform/crud"
+	"github.com/LinearBits/linear-erp/internal/platform/tenant/erpsecurity"
 )
 
 // openEntityRuntime opens a runtime whose entity services are its own: the
@@ -206,4 +208,41 @@ func TestImportLearnCoursesEnforcesTrainingCreate(t *testing.T) {
 	_, err = rt.ImportLearnCourses(ctx, ImportLearnCoursesRequest{Email: uniqueEmail("stranger"), TenantID: ws.tenantID, CompanyID: ws.companyID, Courses: []LearnCatalogCourse{course}})
 	require.True(t, errors.As(err, &ce), "want a client error, got %v", err)
 	require.Equal(t, 403, ce.Status)
+}
+
+func TestImportLearnCoursesOpensOnlyFromTheWorkspaceNetworks(t *testing.T) {
+	ctx, cancel := context.WithTimeout(context.Background(), 3*time.Minute)
+	defer cancel()
+	rt, pool := openEntityRuntime(ctx, t)
+	ws := newLearnWorkspace(ctx, t, rt, pool)
+	require.NoError(t, rt.app.ModuleServices().Deps.TenantSecurity.Upsert(ctx, erpsecurity.Settings{
+		TenantID: ws.tenantID, AllowedCIDRs: []string{"203.0.113.0/24"}, EnforceOnWeb: true,
+	}))
+	learnID := "it-net-" + uuid.NewString()[:8]
+	req := ImportLearnCoursesRequest{ProfileID: ws.profileID, Email: ws.email, TenantID: ws.tenantID, CompanyID: ws.companyID,
+		Courses: []LearnCatalogCourse{{ID: learnID, Title: "Networks", TopicCount: 1, ItemCount: 2, EstimatedHours: 1}}}
+	imported := func() int {
+		var n int
+		require.NoError(t, pool.QueryRow(ctx, `SELECT count(*) FROM training_courses WHERE tenant_id = $1::uuid AND course_code = $2`,
+			ws.tenantID, LearnCourseCode(learnID)).Scan(&n))
+		return n
+	}
+
+	for name, outside := range map[string]context.Context{
+		"another network": erpcontract.WithClientIP(ctx, "198.51.100.4"),
+		"no address":      ctx,
+	} {
+		_, err := rt.ImportLearnCourses(outside, req)
+		var refused *ClientError
+		require.ErrorAs(t, err, &refused, name)
+		require.Equal(t, 403, refused.Status, name)
+		require.Contains(t, refused.Message, "only from the networks", name)
+		require.Zero(t, imported(), name)
+	}
+
+	res, err := rt.ImportLearnCourses(erpcontract.WithClientIP(ctx, "203.0.113.20"), req)
+	require.NoError(t, err)
+	require.Len(t, res.Courses, 1)
+	require.True(t, res.Courses[0].Created)
+	require.Equal(t, 1, imported())
 }

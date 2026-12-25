@@ -1,5 +1,6 @@
-import { useRef, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { useQuery } from '@tanstack/react-query';
+import { useNavigate, useSearchParams } from 'react-router-dom';
 import { ShoppingBagIcon } from 'lucide-react';
 import { Btn, chromeText, cn, EmptyState, Skeleton } from '@linearbits/sdk/ui';
 import { useAppRuntime } from '@/lib/runtime/RuntimeContext';
@@ -10,25 +11,74 @@ import { ErpFormError } from '@erp/components/ErpFormError';
 import { ConfirmDialog } from '@erp/components/Sheet';
 import { bookingError } from './bookingParts';
 import { CompanyPanel, useCompanyPageTitle, usePageToken } from './CompanyPage';
-import { cancelOrderVisit, fetchOrderVisit, type OrderVisit } from './orderApi';
+import { cameBackAs, usePaidRead, type CameBack } from './OnlinePayment';
+import { OrderAlerts, useOrderAlerts } from './OrderAlerts';
+import { cancelOrderVisit, fetchOrderPaid, fetchOrderVisit, type OrderVisit } from './orderApi';
+import { keepOrderLink, keptOrderLink } from './orderLink';
 import { LineDetail, OrderFrame, OrderTotals, orderTime } from './orderParts';
+import { OrderPay, unpaidStanding } from './OrderPay';
 
 const LOOK_EVERY_MS = 20_000;
 
-/** `/erp/order/status#<token>`: a guest's own order, to follow it or call it off. */
+/**
+ * `/erp/order/status#<token>`: a guest's own order, to follow it or call it off.
+ * A guest who paid comes back to `/erp/order/status?pay=…` without the link,
+ * which this tab kept.
+ */
 export function OrderVisitPage() {
-  const token = usePageToken();
-  return <Visit key={token} token={token} />;
+  const inAddress = usePageToken();
+  const [params] = useSearchParams();
+  const navigate = useNavigate();
+  const [arrival] = useState(() => {
+    const cameBack = cameBackAs(params.get('pay'));
+    return { cameBack, token: cameBack && !inAddress ? keptOrderLink() : '' };
+  });
+  const token = inAddress || arrival.token;
+  const returning = params.has('pay');
+  useEffect(() => {
+    if (!returning) return;
+    keepOrderLink('');
+    void navigate(
+      { search: '', hash: token ? `#${encodeURIComponent(token)}` : '' },
+      { replace: true },
+    );
+  }, [returning, token, navigate]);
+  if (arrival.cameBack && !token)
+    return (
+      <OrderFrame title="Your order">
+        <CompanyPanel>
+          <EmptyState
+            icon={<ShoppingBagIcon />}
+            title="Open your order link again"
+            hint="This tab no longer knows which order you were paying. Open the link you were given when you sent the order: it shows whether the order is paid."
+          />
+        </CompanyPanel>
+      </OrderFrame>
+    );
+  return <Visit key={token} token={token} cameBack={arrival.cameBack} />;
+}
+
+/** How the guest hears about the order besides this page. */
+function alsoTold({ emailed, texted }: OrderVisit): string {
+  if (emailed && texted) return 'We also email and text you when your order changes.';
+  if (emailed) return 'We also email you when your order changes.';
+  if (texted) return 'We also text you when your order changes.';
+  return 'Keep it open, or save its link: no email or text message is sent.';
 }
 
 const isOver = ({ status }: OrderVisit) =>
   status === 'completed' || status === 'declined' || status === 'cancelled';
+
+/** Nothing about the order changes any more, its money included. */
+const isSettled = (visit: OrderVisit) => isOver(visit) && visit.pay?.state !== 'returning';
 
 /** Where the order stands, and what the guest can expect. */
 function standing(visit: OrderVisit): { readonly title: string; readonly detail: string } {
   const zone = visit.company.time_zone;
   const delivery = visit.order_type === 'delivery';
   const at = (iso: string | undefined) => (iso ? orderTime(iso, zone) : '');
+  const unpaid = unpaidStanding(visit);
+  if (unpaid) return unpaid;
   switch (visit.status) {
     case 'new':
       return {
@@ -63,18 +113,32 @@ function standing(visit: OrderVisit): { readonly title: string; readonly detail:
   }
 }
 
-function Visit({ token }: { readonly token: string }) {
+function Visit({
+  token,
+  cameBack,
+}: {
+  readonly token: string;
+  readonly cameBack: CameBack | null;
+}) {
   const { queryClient } = useAppRuntime();
   const queryKey = ['erp', 'guest', 'order', token];
+  const alerts = useOrderAlerts();
+  const paid = usePaidRead(
+    cameBack,
+    (signal) => fetchOrderVisit(token, signal),
+    (signal) => fetchOrderPaid(token, signal),
+  );
   const query = useQuery(
     {
       queryKey,
-      queryFn: ({ signal }) => fetchOrderVisit(token, signal),
+      queryFn: ({ signal }) => paid.read(signal),
       ...LIVE_QUERY,
       // Looked at again by itself, and when the guest comes back to the page.
       staleTime: 0,
-      enabled: ({ state }) => !(state.data && isOver(state.data)),
+      enabled: ({ state }) => !(state.data && isSettled(state.data)),
       refetchInterval: LOOK_EVERY_MS,
+      // A guest who asked to be notified is looked for while the page is out of sight too.
+      refetchIntervalInBackground: alerts.state === 'on',
       refetchOnWindowFocus: 'always',
     },
     queryClient,
@@ -145,9 +209,10 @@ function Visit({ token }: { readonly token: string }) {
           <p className={cn(chromeText.sm, 'm-0 text-ink3')}>
             {stale
               ? 'No connection right now. This page tries again by itself.'
-              : 'This page refreshes by itself. Keep it open, or save its link: no email is sent.'}
+              : `This page refreshes by itself. ${alsoTold(visit)}`}
           </p>
         )}
+        <OrderAlerts alerts={alerts} visit={visit} title={title} detail={detail} over={over} />
         <ul className="m-0 flex list-none flex-col divide-y divide-edge/60 border-t border-edge p-0">
           {visit.lines.map((line, index) => (
             <li key={index} className="flex items-start gap-3 py-2 text-sm text-ink">
@@ -163,10 +228,24 @@ function Visit({ token }: { readonly token: string }) {
           ))}
         </ul>
         <OrderTotals order={visit} />
-        {!over && (
-          <p className="m-0 text-sm text-ink2">
-            {visit.order_type === 'delivery' ? 'You pay on delivery.' : 'You pay when you collect.'}
-          </p>
+        {visit.pay ? (
+          <OrderPay
+            visit={visit}
+            token={token}
+            cameBack={cameBack}
+            onCheck={() => {
+              paid.askNext();
+              void query.refetch();
+            }}
+          />
+        ) : (
+          !over && (
+            <p className="m-0 text-sm text-ink2">
+              {visit.order_type === 'delivery'
+                ? 'You pay on delivery.'
+                : 'You pay when you collect.'}
+            </p>
+          )
         )}
         {visit.status === 'new' && (
           <Btn variant="ghost" className="w-fit" onClick={() => setCancelling(true)}>
@@ -177,7 +256,11 @@ function Visit({ token }: { readonly token: string }) {
       <ConfirmDialog
         open={cancelling}
         title="Cancel this order?"
-        body="The restaurant has not started on it yet."
+        body={
+          visit.pay?.state === 'paid'
+            ? 'The restaurant has not started on it yet. Your payment goes back to your card.'
+            : 'The restaurant has not started on it yet.'
+        }
         confirmLabel="Cancel the order"
         cancelLabel="Keep it"
         tone="danger"

@@ -2,6 +2,9 @@
 export type PadDigit = '0' | '1' | '2' | '3' | '4' | '5' | '6' | '7' | '8' | '9';
 export type PadKey = PadDigit | '.' | 'back';
 
+/** Whether the cashier keeps the number pad on screen. */
+export const KEYPAD_MODES = ['shown', 'hidden'] as const;
+
 /** The longest number the pad types. */
 const MAX_LENGTH = 9;
 

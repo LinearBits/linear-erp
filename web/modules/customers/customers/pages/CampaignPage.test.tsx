@@ -10,6 +10,8 @@ const mocks = vi.hoisted(() => ({
   row: undefined as Record<string, unknown> | undefined,
   preview: {} as Record<string, unknown>,
   progress: {} as Record<string, unknown>,
+  mail: undefined as Record<string, unknown> | undefined,
+  keys: [] as string[],
   denied: new Set<string>(),
 }));
 vi.mock('@linearbits/sdk/ui', async (importOriginal) => ({
@@ -31,16 +33,20 @@ vi.mock('@erp-platform/api/useErpResource', () => ({
           ? mocks.preview
           : key.startsWith('customers:campaign-progress')
             ? mocks.progress
-            : {
-                total: 1,
-                people: [
-                  {
-                    customer: { id: 'c1', full_name: 'Amal', email: 'amal@example.com' },
-                    status: 'failed',
-                    reason: 'The address does not exist.',
-                  },
-                ],
-              },
+            : key.startsWith('customers:campaign-mail')
+              ? mocks.mail
+              : (mocks.keys.push(key),
+                {
+                  total: 1,
+                  people: [
+                    {
+                      customer: { id: 'c1', full_name: 'Amal', email: 'amal@example.com' },
+                      status: 'failed',
+                      reason: 'The address does not exist.',
+                      opened_at: '2026-03-02T09:00:00Z',
+                    },
+                  ],
+                }),
     error: key?.startsWith('entity:') && !mocks.row ? 'gone' : null,
     errorStatus: mocks.row ? null : 404,
     loading: false,
@@ -67,6 +73,8 @@ afterEach(() => {
   cleanup();
   vi.clearAllMocks();
   mocks.row = undefined;
+  mocks.mail = undefined;
+  mocks.keys.length = 0;
   mocks.denied.clear();
 });
 
@@ -150,7 +158,103 @@ describe('An email campaign', () => {
       subject: 'New',
       message: 'Come and see',
       segment_id: 's1',
+      track_engagement: false,
     });
+    cleanup();
+    show({ status: 'sent', track_engagement: true, button_label: '', button_url: '' });
+    await press('Use it again');
+    expect(mocks.create).toHaveBeenLastCalledWith(
+      'CustomerCampaign',
+      expect.objectContaining({ track_engagement: true }),
+    );
+  });
+
+  it('shows the email as the server wrote it, in a frame that runs nothing', () => {
+    const html =
+      '<html><body><p>Hi <strong>Customer name</strong></p><script>x()</script></body></html>';
+    mocks.mail = { subject: 'New for Customer name', html, counted: true };
+    const { container } = show({ message: '**Hi** <script>x()</script>', track_engagement: true });
+    const frame = screen.getByTitle('The email as a customer gets it');
+    expect(frame.tagName).toBe('IFRAME');
+    expect(frame.getAttribute('sandbox')).toBe('');
+    expect(frame.getAttribute('srcdoc')).toBe(html);
+    expect(container.querySelector('script')).toBeNull();
+    expect(container.textContent).not.toContain('x()');
+    expect(screen.getByText('New for Customer name')).toBeTruthy();
+    expect(screen.getByText(/Opens and clicks will be counted, but not for a test\./)).toBeTruthy();
+  });
+
+  it('falls back to the words as typed, never as HTML, and says when nothing is counted', () => {
+    const { container } = show({ message: 'See <img src=x onerror=x()> **now**' });
+    expect(screen.queryByTitle('The email as a customer gets it')).toBeNull();
+    expect(screen.getByText('See <img src=x onerror=x()> **now**')).toBeTruthy();
+    expect(container.querySelector('img')).toBeNull();
+    expect(
+      screen.getByText(/Opens and clicks will not be counted\. Edit the campaign/),
+    ).toBeTruthy();
+  });
+
+  it('shows who opened it, who followed a link and which', async () => {
+    mocks.progress = {
+      status: 'sent',
+      waiting_for: '',
+      people: { sent: 8 },
+      unsubscribed: 0,
+      counted: true,
+      opened: 4,
+      clicked: 2,
+      links: [
+        { url: 'https://nile.example/shop', label: 'our shop', people: 2, clicks: 5 },
+        { url: 'https://nile.example/blog', people: 0, clicks: 0 },
+      ],
+    };
+    show({ status: 'sent', track_engagement: true });
+    const tile = (label: string) =>
+      screen.getByText(label, { selector: '.erp-stat *' }).closest('.erp-stat')!;
+    expect(tile('Opened').textContent).toContain('4');
+    expect(tile('Opened').textContent).toContain('About 50% of those sent. A rough count.');
+    expect(tile('Followed a link').textContent).toContain('25% of those sent');
+    const links = screen.getByRole('table', { name: 'Links of the email' });
+    const rows = within(links).getAllByRole('row');
+    expect(rows).toHaveLength(3);
+    expect(rows[1]!.textContent).toContain('our shop');
+    expect(rows[1]!.textContent).toContain('https://nile.example/shop');
+    expect(rows[1]!.textContent).toContain('25% of those sent');
+    expect(within(rows[1]!).getAllByRole('cell').at(-1)!.textContent).toBe('5');
+    expect(within(links).queryByRole('link')).toBeNull();
+    expect(screen.getByText(/Opens are a rough count/)).toBeTruthy();
+
+    const people = screen.getByRole('table', { name: 'People of the campaign' });
+    expect(within(people).getByRole('columnheader', { name: 'Opened' })).toBeTruthy();
+    expect(within(people).getByRole('columnheader', { name: 'Followed a link' })).toBeTruthy();
+    await act(async () =>
+      fireEvent.change(screen.getByRole('combobox', { name: 'Opened or not' }), {
+        target: { value: 'unopened' },
+      }),
+    );
+    expect(mocks.keys.at(-1)).toBe('customers:campaign-people:m1::unopened:0');
+  });
+
+  it('shows no counts for a campaign that did not count', () => {
+    mocks.progress = {
+      status: 'sent',
+      waiting_for: '',
+      people: { sent: 8 },
+      unsubscribed: 0,
+      counted: false,
+      opened: 0,
+      clicked: 0,
+      links: [],
+    };
+    show({ status: 'sent' });
+    expect(screen.getByText('Sent', { selector: '.erp-stat *' })).toBeTruthy();
+    expect(screen.queryByText('Opened', { selector: '.erp-stat *' })).toBeNull();
+    expect(screen.queryByRole('table', { name: 'Links of the email' })).toBeNull();
+    expect(screen.queryByRole('combobox', { name: 'Opened or not' })).toBeNull();
+    const people = screen.getByRole('table', { name: 'People of the campaign' });
+    expect(within(people).queryByRole('columnheader', { name: 'Opened' })).toBeNull();
+    expect(screen.getByText(/Opens and clicks are not counted\./)).toBeTruthy();
+    expect(mocks.keys.at(-1)).toBe('customers:campaign-people:m1:::0');
   });
 
   it('is not sent by who may only write it', () => {

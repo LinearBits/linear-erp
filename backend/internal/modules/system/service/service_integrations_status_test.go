@@ -87,7 +87,7 @@ func TestGetPlatformIntegrationStatusUsesCompleteRuntimeSMSConfiguration(t *test
 
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
-			svc := &DefaultService{smsSvc: sms.NewService(tt.cfg)}
+			svc := &DefaultService{smsSvc: sms.NewService(tt.cfg, nil)}
 			got, err := svc.GetPlatformIntegrationStatus(context.Background(), struct{}{})
 			if err != nil {
 				t.Fatal(err)

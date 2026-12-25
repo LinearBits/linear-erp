@@ -17,6 +17,7 @@ import (
 	apperr "github.com/LinearBits/linear-erp/internal/platform/errors"
 	"github.com/LinearBits/linear-erp/internal/platform/observability"
 	"github.com/LinearBits/linear-erp/internal/platform/plugincaps"
+	"github.com/LinearBits/linear-erp/internal/platform/pluginkit"
 	"github.com/LinearBits/linear-erp/internal/platform/tenant"
 )
 
@@ -35,13 +36,19 @@ func (s *Service) applyTicketTransition(ctx context.Context, spanName string, da
 // free type issues the ticket at once. A priced type bills it: it raises an
 // issued sales invoice for the customer at the type's price, and the invoice
 // issues the ticket for its line, so the ticket is billed once, on that
-// invoice.
+// invoice. A type sold as a product tracked by serial number or batch ships
+// the units the request names ("warehouse_id", "serial_numbers", "batches");
+// inventory chooses the ones left out.
 func (s *Service) IssueNewTicket(ctx context.Context, req map[string]any) (map[string]any, error) {
 	ctx, span := observability.StartServiceSpan(ctx, "service.Service.IssueNewTicket")
 	defer span.End()
 	typeID := strings.TrimSpace(conv.AsString(req["ticket_type_id"]))
 	if typeID == "" {
 		return nil, apperr.Validation("ticket_type_id is required")
+	}
+	var units plugincaps.UnitPick
+	if err := conv.ToStruct(req, &units); err != nil {
+		return nil, apperr.Validation("the serial numbers or batches of the ticket cannot be read")
 	}
 	var created map[string]any
 	err := s.deps.TxMgr.WithTx(ctx, func(txCtx context.Context, _ db.Tx) error {
@@ -55,7 +62,7 @@ func (s *Service) IssueNewTicket(ctx context.Context, req map[string]any) (map[s
 		}
 		customerID := strings.TrimSpace(conv.AsString(req["customer_id"]))
 		if price := conv.ToFloat64(ticketType["price"]); price > 0 {
-			created, err = s.billBoxOfficeTicket(txCtx, ticketType, customerID, price)
+			created, err = s.billBoxOfficeTicket(txCtx, ticketType, customerID, price, units)
 			return err
 		}
 		created, err = s.issueTicket(txCtx, port, issueRequest{
@@ -73,8 +80,9 @@ func (s *Service) IssueNewTicket(ctx context.Context, req map[string]any) (map[s
 }
 
 // billBoxOfficeTicket raises the invoice for one priced ticket and returns the
-// ticket its line issued, with the invoice's id and number.
-func (s *Service) billBoxOfficeTicket(ctx context.Context, ticketType map[string]any, customerID string, price float64) (map[string]any, error) {
+// ticket its line issued, with the invoice's id and number. units are the ones
+// the seller named for a type sold as a tracked product.
+func (s *Service) billBoxOfficeTicket(ctx context.Context, ticketType map[string]any, customerID string, price float64, units plugincaps.UnitPick) (map[string]any, error) {
 	if customerID == "" {
 		return nil, apperr.Validation("This ticket has a price. Choose the customer to bill for it.").
 			WithDetails(map[string]any{"reason": "customer_required"})
@@ -92,6 +100,9 @@ func (s *Service) billBoxOfficeTicket(ctx context.Context, ticketType map[string
 	}
 	if product := strings.TrimSpace(conv.AsString(ticketType["product_id"])); product != "" {
 		line["product_id"] = product
+		if err := pluginkit.NameLineUnits(ctx, s.deps.Registry, line, units); err != nil {
+			return nil, err
+		}
 	}
 	payload := map[string]any{
 		"invoice_type": "sales",

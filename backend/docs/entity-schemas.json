@@ -3398,6 +3398,9 @@
         "button_url": {
           "type": "string"
         },
+        "clicked_count": {
+          "type": "integer"
+        },
         "company_id": {
           "type": "string"
         },
@@ -3430,6 +3433,9 @@
         },
         "name": {
           "type": "string"
+        },
+        "opened_count": {
+          "type": "integer"
         },
         "people_count": {
           "type": "integer"
@@ -3464,6 +3470,9 @@
         "tenant_id": {
           "format": "uuid",
           "type": "string"
+        },
+        "track_engagement": {
+          "type": "boolean"
         },
         "updated_at": {
           "format": "date-time",

@@ -17,6 +17,7 @@ import (
 	platformaudit "github.com/LinearBits/linear-erp/internal/platform/audit"
 	platformauth "github.com/LinearBits/linear-erp/internal/platform/authcore"
 	"github.com/LinearBits/linear-erp/internal/platform/companymail"
+	"github.com/LinearBits/linear-erp/internal/platform/companytext"
 	platformcfg "github.com/LinearBits/linear-erp/internal/platform/config"
 	"github.com/LinearBits/linear-erp/internal/platform/crud"
 	"github.com/LinearBits/linear-erp/internal/platform/db"
@@ -29,8 +30,10 @@ import (
 	"github.com/LinearBits/linear-erp/internal/platform/logging"
 	"github.com/LinearBits/linear-erp/internal/platform/mailallowance"
 	"github.com/LinearBits/linear-erp/internal/platform/mailqueue"
+	"github.com/LinearBits/linear-erp/internal/platform/onlinepay"
 	"github.com/LinearBits/linear-erp/internal/platform/pluginkit"
 	"github.com/LinearBits/linear-erp/internal/platform/tenant/erpsecurity"
+	"github.com/LinearBits/linear-erp/internal/platform/textqueue"
 )
 
 func wireModuleServices(
@@ -106,11 +109,14 @@ func wireModuleServicesWithOptions(
 		handoffStore = platformauth.NewHandoffCodeStore(rdb)
 	}
 
+	egress := pluginkit.NewSafeEgress(0)
+	companyText := companytext.New(cfg, rwPool, auditWriter, egress)
+
 	deps := pluginkit.ServiceDeps{
 		Config:       cfg,
 		Embedded:     opts.Embedded,
 		Clock:        pluginkit.SystemClock{},
-		EgressPort:   pluginkit.NewSafeEgress(0),
+		EgressPort:   egress,
 		TxMgr:        txMgr,
 		EventBus:     eventBus,
 		Outbox:       eventOutbox,
@@ -123,10 +129,13 @@ func wireModuleServicesWithOptions(
 		EmailSvc:     emailSvc,
 		Mail:         mailqueue.New(rwPool, txMgr, emailSvc, time.Now),
 		CompanyMail:  companyMail,
+		Texts:        textqueue.New(rwPool, txMgr, companyText, time.Now),
+		CompanyText:  companyText,
 		Registry:     registry,
 		CRUD:         crudPort,
 		EntityCRUD:   crudRegistry.Binder(),
 	}
+	deps.OnlinePay = onlinepay.New(cfg, rwPool, txMgr, auditWriter, deps.Clock.Now, onlinepay.NewStripe(deps.EgressPort, ""))
 	deps.CompanyAccess = queries
 	deps.TenantSecurity = erpsecurity.NewStore(rwPool)
 	if opts.SessionResolver != nil {

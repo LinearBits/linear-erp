@@ -55,7 +55,9 @@ const closed: OnlineOrderPageSettings = {
   sold_out_ids: [],
   delivery_product_id: '',
   warehouse_id: '',
+  payment: 'shop',
   table_service: true,
+  pay_online_ready: false,
 };
 const show = () =>
   render(
@@ -96,7 +98,7 @@ it('opens the page once it has a menu and opening hours', async () => {
   });
   press('Save');
   await waitFor(() => expect(call).toHaveBeenCalledTimes(1));
-  const { link: _link, table_service: _service, ...rest } = closed;
+  const { link: _link, table_service: _service, pay_online_ready: _ready, ...rest } = closed;
   expect(call).toHaveBeenCalledWith('saveOnlineOrderPage', {
     ...rest,
     open: true,
@@ -131,8 +133,43 @@ it('makes a new link only after a second thought', async () => {
   await waitFor(() => expect(call).toHaveBeenCalledWith('replaceOnlineOrderLink', {}));
 });
 
+it('offers payment on the page only when the payment account takes it', async () => {
+  show();
+  const choice = (name: RegExp) => screen.getByRole('radio', { name }) as HTMLButtonElement;
+  expect(choice(/^At the shop or on delivery/).getAttribute('aria-checked')).toBe('true');
+  expect(choice(/^Online or at the shop/).disabled).toBe(true);
+  expect(choice(/^Online only/).disabled).toBe(true);
+  expect(screen.getByRole('link', { name: 'Online payment settings' }).getAttribute('href')).toBe(
+    '/erp/settings/online-payments',
+  );
+  cleanup();
+
+  state.page = { ...closed, pay_online_ready: true };
+  show();
+  expect(screen.queryByRole('link', { name: 'Online payment settings' })).toBeNull();
+  fireEvent.click(choice(/^Online only/));
+  expect(choice(/^Online only/).getAttribute('aria-checked')).toBe('true');
+  press('Save');
+  await waitFor(() => expect(call).toHaveBeenCalledTimes(1));
+  expect(call.mock.calls[0]?.[1]).toMatchObject({ payment: 'online' });
+  expect(call.mock.calls[0]?.[1]).not.toHaveProperty('pay_online_ready');
+});
+
+it('says what guests get while the payment account is away', () => {
+  state.page = { ...closed, payment: 'online' };
+  show();
+  expect(screen.getByText(/so the page takes no orders/)).toBeTruthy();
+  expect((screen.getByRole('radio', { name: /^Online only/ }) as HTMLButtonElement).disabled).toBe(
+    false,
+  );
+  cleanup();
+  state.page = { ...closed, payment: 'choice' };
+  show();
+  expect(screen.getByText(/so guests pay at the shop/)).toBeTruthy();
+});
+
 describe('what stands in the way of saving', () => {
-  const { link: _link, table_service: _service, ...draft } = closed;
+  const { link: _link, table_service: _service, pay_online_ready: _ready, ...draft } = closed;
 
   it('checks the numbers and that something is offered', () => {
     expect(draftProblem(draft, true)).toBe('');

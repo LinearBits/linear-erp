@@ -12,6 +12,7 @@ import { QuotationAnswerSection } from '@erp/components/ShareLinkButton';
 import { StatusChip } from '@erp/components/CommerceBlocks';
 import { ErpSection } from '@erp/components/PageKit';
 import { EInvoiceSection } from '@erp/components/EInvoiceSection';
+import { InvoiceOnlinePayments } from '@erp/components/OnlinePaymentList';
 import { SisterDocument } from '@erp/components/SisterDocument';
 import { text, type DocumentSpec, type DocumentTotals, type PaymentState } from '../lib/documents';
 import { SALESPERSON } from '../lib/composerFields';
@@ -197,6 +198,7 @@ export function DocumentInspector({
         </Block>
       )}
 
+      {spec.kind === 'invoice' && status.value !== 'draft' && <InvoiceOnlinePayments id={id} />}
       {spec.kind === 'quotation' && ANSWERED.has(status.value) && (
         <QuotationAnswerSection id={id} />
       )}

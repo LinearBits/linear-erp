@@ -20,6 +20,7 @@ import {
 } from './orderApi';
 import { groupsOf, keepBasket, setQuantity, unitPrice, type Basket } from './orderBasket';
 import { QuantityStepper } from './OrderItemSheet';
+import { leaveToPay } from './OrderPay';
 import { LineDetail, OrderTotals, orderTime } from './orderParts';
 import { TurnstileBox } from './TurnstileBox';
 
@@ -102,9 +103,11 @@ export function OrderCheckout({
   const [when, setWhen] = useState('');
   const [name, setName] = useState('');
   const [phone, setPhone] = useState('');
+  const [email, setEmail] = useState('');
   const [address, setAddress] = useState('');
   const [note, setNote] = useState('');
   const [website, setWebsite] = useState('');
+  const [byCard, setByCard] = useState(false);
   const [turnstileToken, setTurnstileToken] = useState('');
   const [captchaReset, setCaptchaReset] = useState(0);
   const [captchaError, setCaptchaError] = useState<string | null>(null);
@@ -119,6 +122,7 @@ export function OrderCheckout({
   const money = (n: number) => formatMoney(n, page.currency);
   // A time that passed while the page stood open is no longer among them.
   const time = page.times.includes(when) ? when : '';
+  const payOnline = page.payment === 'online' || (page.payment === 'choice' && byCard);
 
   const submit = async (event: FormEvent) => {
     event.preventDefault();
@@ -134,20 +138,27 @@ export function OrderCheckout({
         wanted_at: time,
         name,
         phone,
+        ...(page.emails && email.trim() ? { email: email.trim() } : {}),
         address: delivery ? address : '',
         note,
         website,
         request_id: basket.requestId,
+        ...(payOnline ? { pay_online: true } : {}),
         ...(turnstileToken ? { turnstile_token: turnstileToken } : {}),
       });
       keepBasket(link, null);
-      void navigate(`/erp/order/status#${visit.token ?? ''}`);
+      const token = visit.token ?? '';
+      // The order's own page comes first, so Back from the payment page lands on it.
+      void navigate(`/erp/order/status#${token}`);
+      if (token && visit.pay?.state === 'awaiting' && visit.pay.can_pay)
+        // When this fails, the order's page offers the payment again.
+        await leaveToPay(token).catch(() => undefined);
     } catch (err) {
       setError(bookingError(err, 'Could not send your order. Please try again.'));
       setBusy(false);
       if (needsCaptcha) setCaptchaReset((n) => n + 1);
       if (refusal(err) === 'price_changed') setAttempt((n) => n + 1);
-      else if (err instanceof ErpApiError && err.status === 422) onReload();
+      else if (err instanceof ErpApiError && (err.status === 422 || err.status === 409)) onReload();
     }
   };
 
@@ -265,7 +276,15 @@ export function OrderCheckout({
             onChange={(e) => setName(e.target.value)}
           />
         </Field>
-        <Field label="Phone" required hint="We call you if there is a question about your order.">
+        <Field
+          label="Phone"
+          required
+          hint={
+            page.texts
+              ? 'We text you when your order is accepted and when it is ready, and call you if there is a question.'
+              : 'We call you if there is a question about your order.'
+          }
+        >
           <TextInput
             required
             type="tel"
@@ -275,6 +294,21 @@ export function OrderCheckout({
             onChange={(e) => setPhone(e.target.value)}
           />
         </Field>
+        {page.emails && (
+          <Field
+            label="Email"
+            hint="Optional. We email you when your order is accepted and when it is ready."
+          >
+            <TextInput
+              type="email"
+              inputMode="email"
+              maxLength={254}
+              autoComplete="email"
+              value={email}
+              onChange={(e) => setEmail(e.target.value)}
+            />
+          </Field>
+        )}
         {delivery && (
           <Field label="Address" required>
             <TextArea
@@ -296,6 +330,17 @@ export function OrderCheckout({
             onChange={(e) => setNote(e.target.value)}
           />
         </Field>
+        {page.payment === 'choice' && (
+          <Segments<'shop' | 'card'>
+            label="How you pay"
+            value={byCard ? 'card' : 'shop'}
+            onChange={(next) => setByCard(next === 'card')}
+            options={[
+              { value: 'shop', label: delivery ? 'On delivery' : 'When I collect' },
+              { value: 'card', label: 'Now, by card' },
+            ]}
+          />
+        )}
         <div aria-hidden="true" className="absolute -left-[200vw] size-px overflow-hidden">
           <input
             tabIndex={-1}
@@ -345,10 +390,14 @@ export function OrderCheckout({
           }
           className="min-h-10 w-full pointer-coarse:min-h-11 sm:w-fit"
         >
-          {quote.current && priced ? `Send the order · ${money(priced.total)}` : 'Send the order'}
+          {`${payOnline ? 'Send and pay' : 'Send the order'}${quote.current && priced ? ` · ${money(priced.total)}` : ''}`}
         </Btn>
         <p className={cn(chromeText.sm, 'm-0 text-ink3')}>
-          {delivery ? 'You pay on delivery.' : 'You pay when you collect.'}
+          {payOnline
+            ? 'You pay by card on the next page. We start on your order once it is paid.'
+            : delivery
+              ? 'You pay on delivery.'
+              : 'You pay when you collect.'}
         </p>
       </form>
     </CompanyPanel>

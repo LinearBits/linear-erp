@@ -11,11 +11,15 @@ import { ErpSection } from '@erp/components/PageKit';
 import { Sheet } from '@erp/components/Sheet';
 import { APPOINTMENT_FIELDS, APPOINTMENT_REFS } from '../statuses';
 import { appointmentLabel } from './AppointmentChip';
+import { feeHeading, isNoShow } from '../lib/cancellation';
 import { CancellationPanel } from './CancellationPanel';
 
 const SHOWN = 10;
 
-/** Cancelled bookings whose fee or refund nobody decided yet. Nothing shows when there are none. */
+/**
+ * Cancelled and missed bookings whose fee or refund nobody decided yet. Nothing
+ * shows when there are none.
+ */
 export function CancellationsWaiting({ onChanged }: { readonly onChanged: () => void }) {
   const [open, setOpen] = useState<ErpRecord | null>(null);
   const waiting = useErpResource('entity:Appointment:cancellations-waiting', (signal) =>
@@ -33,7 +37,7 @@ export function CancellationsWaiting({ onChanged }: { readonly onChanged: () => 
     return (
       <LoadFailed
         quiet
-        what="cancellations waiting for a decision"
+        what="cancellations and no-shows waiting for a decision"
         error={waiting.error}
         onRetry={waiting.reload}
       />
@@ -46,7 +50,7 @@ export function CancellationsWaiting({ onChanged }: { readonly onChanged: () => 
       {rows.length > 0 && (
         <ErpSection
           id="cancellations-waiting"
-          title="Cancellations to charge or refund"
+          title="Cancellations and no-shows to charge or refund"
           count={waiting.data?.total}
           landmark
         >
@@ -65,6 +69,9 @@ export function CancellationsWaiting({ onChanged }: { readonly onChanged: () => 
                 >
                   <span className="min-w-0 flex-1 truncate">{appointmentLabel(record, refs)}</span>
                   <span className={cn(chromeText.xs, 'text-ink3')}>
+                    {isNoShow(record) ? 'No-show' : 'Cancelled'}
+                  </span>
+                  <span className={cn(chromeText.xs, 'text-ink3')}>
                     {dayMediumLabel(dayOfInstant(record['appointment_start']) ?? '')}
                   </span>
                 </button>
@@ -80,7 +87,7 @@ export function CancellationsWaiting({ onChanged }: { readonly onChanged: () => 
         open={open !== null}
         onClose={() => setOpen(null)}
         title={open ? appointmentLabel(open, refs) : 'Appointment'}
-        subtitle="Cancellation fee and refund"
+        subtitle={feeHeading(open)}
       >
         {open?.id && <CancellationPanel key={open.id} recordId={open.id} onChanged={onChanged} />}
       </Sheet>

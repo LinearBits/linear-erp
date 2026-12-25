@@ -392,6 +392,43 @@ describe('Integrations', () => {
     }
   });
 
+  it('says the truth about text messages: the company’s own account, or none', () => {
+    const row = () =>
+      within(screen.getByRole('list', { name: 'Platform services' }))
+        .getByText('Text messages')
+        .closest('li')!;
+    mocks.fixtures['access:delivery-status'] = {
+      ...(mocks.fixtures['access:delivery-status'] as object),
+      sms: true,
+    };
+    mocks.fixtures['access:company-text'] = { account: null };
+    renderAt(<IntegrationsPage />);
+    expect(row().textContent).toContain('No customer is texted yet');
+    expect(row().textContent).toContain('Not set up');
+    expect(within(row()).getByRole('link').getAttribute('href')).toBe('/erp/settings/texts');
+    cleanup();
+
+    mocks.fixtures['access:company-text'] = { account: { sender: '+15550100', problem: '' } };
+    renderAt(<IntegrationsPage />);
+    expect(row().textContent).toContain('Customers are texted from +15550100');
+    expect(row().textContent).toContain('Ready');
+    cleanup();
+
+    mocks.fixtures['access:company-text'] = {
+      account: { sender: '+15550100', problem: 'Twilio refused the sign-in.' },
+    };
+    renderAt(<IntegrationsPage />);
+    expect(row().textContent).toContain('the last text was not sent: Twilio refused the sign-in.');
+    expect(row().textContent).toContain('Not set up');
+    cleanup();
+
+    mocks.denied.add('settings:configure');
+    renderAt(<IntegrationsPage />);
+    expect(screen.getByRole('list', { name: 'Platform services' }).textContent).not.toContain(
+      'Text messages',
+    );
+  });
+
   it('does not report the size of a sample as the number of webhooks', () => {
     mocks.fixtures['access:webhooks:count'] = { items: [{ id: 'sample' }] };
     renderAt(<IntegrationsPage />);

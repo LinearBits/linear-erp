@@ -18,12 +18,22 @@ type CompanyMail struct {
 	Details []MailDetail
 	// Message is what a person wrote; its line breaks are kept.
 	Message string
-	Outro   []string
-	Button  MailButton
-	Tables  []MailTable
-	Footer  []string
+	// MessageHTML is Message as HTML that is safe to send as it is, such as
+	// package mailmarkup renders. Without it Message is escaped.
+	MessageHTML template.HTML
+	Outro       []string
+	Button      MailButton
+	// ButtonVia is where the button of the HTML goes when that is an address
+	// which counts the click and sends the reader on to Button.URL. The text
+	// shows Button.URL.
+	ButtonVia string
+	Tables    []MailTable
+	Footer    []string
 	// FooterLink stands under the footer, such as the way to stop these mails.
 	FooterLink MailButton
+	// Pixel is the address of an image nobody sees. Loading it tells the
+	// sender that the mail was opened.
+	Pixel string
 }
 
 // MailDetail is one line of facts: "When", "Mon 4 Jan 2027, 10:30".
@@ -79,14 +89,15 @@ var companyMailTemplate = template.Must(template.New("company_mail").Funcs(templ
               {{end}}{{if .Details}}<table role="presentation" cellpadding="0" cellspacing="0" border="0" style="margin:0 0 16px">
                 {{range .Details}}<tr><td style="padding:4px 16px 4px 0;color:` + ColorFaint + `;font-size:13px;vertical-align:top;white-space:nowrap">{{.Label}}</td><td dir="auto" style="padding:4px 0;color:` + ColorText + `;font-size:14px;line-height:1.5">{{.Value}}</td></tr>
                 {{end}}</table>
-              {{end}}{{if .Message}}<div dir="auto" style="margin:0 0 16px;color:` + ColorText + `;font-size:15px;line-height:1.6;white-space:pre-wrap;word-break:break-word">{{.Message}}</div>
+              {{end}}{{if .MessageHTML}}<div dir="auto" style="margin:0 0 16px;color:` + ColorText + `;font-size:15px;line-height:1.6;word-break:break-word">{{.MessageHTML}}</div>
+              {{else if .Message}}<div dir="auto" style="margin:0 0 16px;color:` + ColorText + `;font-size:15px;line-height:1.6;white-space:pre-wrap;word-break:break-word">{{.Message}}</div>
               {{end}}{{range .Tables}}{{$columns := .Columns}}{{if .Title}}<h2 dir="auto" style="margin:8px 0 4px;color:` + ColorText + `;font-size:15px;font-weight:600;line-height:1.4">{{.Title}}</h2>
               {{end}}<table width="100%" cellpadding="0" cellspacing="0" border="0" style="margin:0 0 16px;border-collapse:collapse">
                 <tr>{{range .Columns}}<th style="padding:6px 8px;border-bottom:2px solid ` + ColorBorder + `;color:` + ColorMuted + `;font-size:12px;font-weight:600;text-align:{{if .Numeric}}right{{else}}left{{end}}">{{.Label}}</th>{{end}}</tr>
                 {{range .Rows}}{{$strong := .Strong}}<tr>{{range $i, $cell := .Cells}}<td dir="auto" style="padding:6px 8px;border-bottom:1px solid ` + ColorBorder + `;color:` + ColorText + `;font-size:13px;{{if $strong}}font-weight:600;{{end}}text-align:{{if numeric $columns $i}}right;white-space:nowrap{{else}}left{{end}}">{{$cell}}</td>{{end}}</tr>
                 {{end}}</table>
               {{if .Note}}<p style="margin:0 0 16px;color:` + ColorFaint + `;font-size:12px;line-height:1.5">{{.Note}}</p>
-              {{end}}{{end}}{{if .Button.URL}}<table role="presentation" cellpadding="0" cellspacing="0" border="0" style="margin:0 0 16px"><tr><td style="background-color:` + ColorAccent + `;border-radius:8px"><a href="{{.Button.URL}}" style="display:inline-block;padding:10px 18px;font-size:14px;font-weight:600;color:#ffffff;text-decoration:none">{{.Button.Label}}</a></td></tr></table>
+              {{end}}{{end}}{{if .Button.URL}}<table role="presentation" cellpadding="0" cellspacing="0" border="0" style="margin:0 0 16px"><tr><td style="background-color:` + ColorAccent + `;border-radius:8px"><a href="{{if .ButtonVia}}{{.ButtonVia}}{{else}}{{.Button.URL}}{{end}}" style="display:inline-block;padding:10px 18px;font-size:14px;font-weight:600;color:#ffffff;text-decoration:none">{{.Button.Label}}</a></td></tr></table>
               {{end}}{{range .Outro}}<p dir="auto" style="margin:0 0 12px;color:` + ColorMuted + `;font-size:13px;line-height:1.6">{{.}}</p>
               {{end}}</td>
           </tr>
@@ -96,7 +107,8 @@ var companyMailTemplate = template.Must(template.New("company_mail").Funcs(templ
         </table>
       </td>
     </tr>
-  </table>
+  </table>{{if .Pixel}}
+  <img src="{{.Pixel}}" width="1" height="1" alt="" style="display:block;width:1px;height:1px;border:0">{{end}}
 </body>
 </html>`))
 

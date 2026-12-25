@@ -430,7 +430,8 @@ export const RECEIVING_SETTINGS: ModuleSettingsSchema = {
 export const BOOKINGS_SETTINGS: ModuleSettingsSchema = {
   category: 'bookings',
   title: 'Bookings',
-  description: 'What customers are emailed about their visits, and when a table deposit goes back.',
+  description:
+    'What customers are emailed about their visits, what a missed appointment costs, and when a table deposit goes back.',
   backendModules: MODULE_SETTINGS_BACKEND_MODULES.bookings,
   sections: [
     {
@@ -460,6 +461,41 @@ export const BOOKINGS_SETTINGS: ModuleSettingsSchema = {
           unit: 'hours',
           zeroLabel: 'No reminder',
           hint: '0 sends no reminder.',
+        },
+      ],
+    },
+    {
+      title: 'No-shows',
+      fields: [
+        {
+          key: 'no_show_fee_percent',
+          label: 'Charge a customer who does not come',
+          type: 'number',
+          defaultValue: 0,
+          min: 0,
+          max: 100,
+          unit: '% of the price',
+          zeroLabel: 'No fee',
+          hint: 'When you mark an appointment as a no-show, its customer is billed this share of the price on an invoice at once. A booking without a customer, or one already paid, waits on the Bookings page for you to decide. 0 charges nothing.',
+        },
+      ],
+    },
+    {
+      title: 'Text messages to customers',
+      fields: [
+        {
+          key: 'appointment_texts',
+          label: 'Text customers about their appointments',
+          type: 'boolean',
+          defaultValue: false,
+          hint: 'The same messages by text, to the phone number on the booking. Needs your own Twilio account: set it up under Settings, Text messages.',
+        },
+        {
+          key: 'reservation_texts',
+          label: 'Text guests about their table reservations',
+          type: 'boolean',
+          defaultValue: false,
+          hint: 'The same, for reservations.',
         },
       ],
     },

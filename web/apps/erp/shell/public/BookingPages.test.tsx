@@ -94,6 +94,16 @@ it('books a free time and hands over the link to change it', async () => {
   ).toBe('/erp/book/manage#secret-token');
 });
 
+it('says a text message is coming when the business sends them', async () => {
+  api.bookVisit.mockResolvedValue({ ...visit, token: 'secret-token', texted: true });
+  open('/erp/book/abcdefghijkl');
+  fireEvent.click(await timeButton(nine));
+  fireEvent.change(screen.getByLabelText(/^Name/), { target: { value: 'Nour' } });
+  fireEvent.change(screen.getByLabelText(/^Email/), { target: { value: 'nour@example.com' } });
+  fireEvent.click(screen.getByRole('button', { name: 'Book this time' }));
+  expect(await screen.findByText(/confirmation by text message/)).toBeTruthy();
+});
+
 it('sends a retry as the same booking, and reads the times again when one was taken', async () => {
   api.bookVisit
     .mockRejectedValueOnce(new Error('The connection was lost.'))

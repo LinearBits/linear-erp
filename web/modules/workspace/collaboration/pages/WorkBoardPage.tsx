@@ -28,6 +28,7 @@ import { useErpResource } from '@erp-platform/api/useErpResource';
 import { useErpBootstrap, useErpCan, useErpCurrency } from '@erp/hooks/useErpSession';
 import { useQueryParam, useQueryText } from '@erp/hooks/useQueryParam';
 import { useScreenPref, useViewMode } from '@erp/hooks/useScreenPref';
+import { FirstVisitOrArchived } from '@erp/components/ArchivedOnlyEmpty';
 import { KpiStripSkeleton, LoadFailed as RefreshFailed } from '@erp/components/CommerceBlocks';
 import { ErpPage } from '@erp/components/ErpPage';
 import { KpiRow, LoadFailed, SearchField } from '@erp/components/HubParts';
@@ -52,6 +53,7 @@ import { TaskBoard } from '../ui/TaskBoard';
 import { TASK_CARD_FIELDS } from '../ui/taskParts';
 
 const LIMIT = 200;
+const ALL_PROJECTS = taskBoardFilter('');
 
 const PRIORITIES: readonly PriorityView[] = PRIORITY_VIEWS.map((p) => p.value);
 
@@ -329,13 +331,23 @@ export default function WorkBoardPage() {
           )}
 
           {failed ? null : firstVisit ? (
-            <EmptyStatePresentational
+            <FirstVisitOrArchived
+              entity="Task"
+              scope="board"
+              filter={ALL_PROJECTS}
+              plural="tasks"
               icon={ListTodoIcon}
-              title={canCreate ? 'Add your first task' : 'No tasks yet'}
-              description="Tasks the team adds appear here by stage."
+              listPath={erpModulePath('collaboration', 'tasks')}
+              action={canCreate && <NewButton noun="task" to={newTask} />}
             >
-              {canCreate && <NewButton noun="task" to={newTask} />}
-            </EmptyStatePresentational>
+              <EmptyStatePresentational
+                icon={ListTodoIcon}
+                title={canCreate ? 'Add your first task' : 'No tasks yet'}
+                description="Tasks the team adds appear here by stage."
+              >
+                {canCreate && <NewButton noun="task" to={newTask} />}
+              </EmptyStatePresentational>
+            </FirstVisitOrArchived>
           ) : empty ? (
             <ErpEmpty
               className="py-5"

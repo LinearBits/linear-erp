@@ -63,6 +63,18 @@ func ShownCustomerEmail(ctx context.Context, port AuthorizationPort, address str
 	return shownEmail(ctx, port, "Customer", address, "the customer")
 }
 
+// ShownCustomerPhone is ShownCustomerEmail for a customer's phone number.
+func ShownCustomerPhone(ctx context.Context, port AuthorizationPort, phone string) string {
+	const field = "phone"
+	if port == nil || phone == "" {
+		return phone
+	}
+	if _, shown := port.StripReadRestrictedFields(ctx, "Customer", map[string]any{field: phone})[field]; shown {
+		return phone
+	}
+	return "the customer"
+}
+
 // ShownVendorEmail is ShownCustomerEmail for a supplier's address.
 func ShownVendorEmail(ctx context.Context, port AuthorizationPort, address string) string {
 	return shownEmail(ctx, port, "Vendor", address, "the supplier")

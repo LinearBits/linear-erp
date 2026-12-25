@@ -1,6 +1,11 @@
 import type { ErpActionInput, ErpEntityAction, ErpRecord } from '@erp/kit/entity';
 import { nounInSentence } from '@erp/kit/entity';
-import { archiveEntity, callErpFunction, updateEntity } from '@erp-platform/api/client';
+import {
+  archiveEntity,
+  callErpFunction,
+  restoreEntity,
+  updateEntity,
+} from '@erp-platform/api/client';
 
 /** Thrown by an action's `run` when the server wants a reason first (a sole approver's own adjustment). */
 export class ReasonRequired extends Error {
@@ -43,6 +48,17 @@ export function archiveRecordAction(entity: string, noun: string): ErpEntityActi
     confirm: `Archive this ${nounInSentence(noun)}? It will be removed from active lists.`,
     done: `${noun} archived`,
     run: (record) => archiveEntity(entity, recordId(record)),
+  };
+}
+
+/** Brings an archived record back into the active lists. Offered on archived records only. */
+export function restoreRecordAction(entity: string, noun: string): ErpEntityAction {
+  return {
+    id: 'restore',
+    label: 'Restore',
+    confirm: `Restore this ${nounInSentence(noun)}? It will show in active lists again.`,
+    done: `${noun} restored`,
+    run: (record) => restoreEntity(entity, recordId(record)),
   };
 }
 

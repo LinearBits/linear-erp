@@ -61,7 +61,16 @@ type OnlineOrderSale struct {
 	// Replay marks a sale taken offline and sent later: the guest has paid, so
 	// it is never refused.
 	Replay bool
+	// Total is what the sale costs without its tip. Prepaid is the part of it
+	// the sale takes from what the guest paid on the ordering page.
+	Total   float64
+	Prepaid float64
 }
+
+// PrepaidOrderTender is the tender of a till sale that takes what a guest paid
+// on the ordering page. The name has nothing of a card or of cash in it: the
+// money is neither in this till's drawer nor on its card terminal.
+const PrepaidOrderTender = "prepaid_order"
 
 // OnlineOrderSalesPort is called in the transaction of the sale and of its void.
 type OnlineOrderSalesPort interface {

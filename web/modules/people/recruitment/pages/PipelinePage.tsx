@@ -10,12 +10,14 @@ import {
   INPUT_CLS,
   useToast,
 } from '@linearbits/sdk/ui';
+import { erpModulePath } from '@erp/erpPaths';
 import { countOf, formatCount } from '@erp/kit/format';
 import { callErpFunction, updateEntity } from '@erp-platform/api/client';
 import { invalidateErpResources, useErpResource } from '@erp-platform/api/useErpResource';
 import { useErpCan } from '@erp/hooks/useErpSession';
 import { useQueryParam, useQueryText } from '@erp/hooks/useQueryParam';
 import { useScreenPref } from '@erp/hooks/useScreenPref';
+import { FirstVisitOrArchived } from '@erp/components/ArchivedOnlyEmpty';
 import { ErpBoard, type ErpBoardColumn } from '@erp/components/ErpBoard';
 import { ErpPage } from '@erp/components/ErpPage';
 import { NewButton } from '@erp/components/NewButton';
@@ -260,13 +262,24 @@ export default function PipelinePage() {
             onRetry={apps.reload}
           />
         ) : apps.data && cards.length === 0 && !filtered && view === 'all' ? (
-          <EmptyStatePresentational
+          <FirstVisitOrArchived
+            entity="JobApplication"
+            scope="pipeline"
+            plural="applications"
             icon={KanbanSquareIcon}
-            title={canCreate ? 'Add your first application' : 'No applications yet'}
-            description="Each candidate is a card here, moved from stage to stage; new applications land in Applied."
+            listPath={erpModulePath('recruitment', 'applications')}
+            action={
+              canCreate && <NewButton noun="application" to={newRecordLink('applications')} />
+            }
           >
-            {canCreate && <NewButton noun="application" to={newRecordLink('applications')} />}
-          </EmptyStatePresentational>
+            <EmptyStatePresentational
+              icon={KanbanSquareIcon}
+              title={canCreate ? 'Add your first application' : 'No applications yet'}
+              description="Each candidate is a card here, moved from stage to stage; new applications land in Applied."
+            >
+              {canCreate && <NewButton noun="application" to={newRecordLink('applications')} />}
+            </EmptyStatePresentational>
+          </FirstVisitOrArchived>
         ) : apps.data && cards.length === 0 ? (
           <div className="rounded-[var(--radius)] border border-edge bg-panel">
             {filtered ? (

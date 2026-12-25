@@ -3,7 +3,7 @@ import { formatMoney } from '@erp/kit/format';
 import { callErpFunction } from '@erp-platform/api/client';
 import { invalidateErpResources, useErpResource } from '@erp-platform/api/useErpResource';
 
-/** Where a cancelled booking's fee or refund stands. Nothing is asked when it is empty. */
+/** Where the fee or refund of a cancelled or missed booking stands. Nothing is asked when it is empty. */
 export const CANCELLATION_STATUS: readonly ErpFieldOption[] = [
   { value: 'open', label: 'To decide', tone: 'warn' },
   { value: 'settled', label: 'Settled', tone: 'good' },
@@ -15,6 +15,8 @@ export type CancellationWay = 'fee_invoice' | 'credit_note' | 'sale_return';
 /** What `getBookingCancellation` answers. Amounts are written as the document's prices are. */
 export interface Cancellation {
   readonly status?: string;
+  /** The customer did not come: the fee is the company's no-show fee, not its cancellation rule's. */
+  readonly no_show?: boolean;
   /** How it is settled; unset once nothing is left to decide. */
   readonly way?: CancellationWay;
   readonly billed: number;
@@ -39,6 +41,16 @@ export interface SettleForm {
 
 export function cancellationStatus(record: ErpRecord | null | undefined): string {
   return String(record?.['cancellation_status'] ?? '').toLowerCase();
+}
+
+/** Whether the customer did not come to this booking. */
+export function isNoShow(record: ErpRecord | null | undefined): boolean {
+  return String(record?.['status'] ?? '').toLowerCase() === 'no_show';
+}
+
+/** The heading over a booking's fee and refund. */
+export function feeHeading(record: ErpRecord | null | undefined): string {
+  return isNoShow(record) ? 'No-show fee and refund' : 'Cancellation fee and refund';
 }
 
 export function useCancellation(appointmentId: string) {
@@ -67,19 +79,26 @@ export function cancellationText(c: Cancellation): string {
   const keep = formatMoney(c.keep, c.currency);
   const back = formatMoney(c.give_back, c.currency);
   const billed = `${formatMoney(c.billed, c.currency)} billed on ${c.document_number ?? 'its document'}`;
+  const fee = c.no_show ? 'no-show fee' : 'fee';
   if (!c.status) {
-    return 'No fee and no refund. They are worked out when an appointment is cancelled, from your own cancellation rule.';
+    return c.no_show
+      ? 'No fee and no refund. Your company charges nothing for a missed appointment; you set the no-show fee in Settings, under Bookings.'
+      : 'No fee and no refund. They are worked out when an appointment is cancelled, from your own cancellation rule.';
   }
   if (c.status === 'open') {
     if (c.way === 'fee_invoice') {
-      return `Your cancellation rule asks a fee of ${keep}. Nothing is charged until you do it here.`;
+      return c.no_show
+        ? `The customer did not come, and your no-show fee is ${keep}. It could not be billed on its own, so nothing is charged until you do it here.`
+        : `Your cancellation rule asks a fee of ${keep}. Nothing is charged until you do it here.`;
     }
-    return `Your cancellation rule keeps ${keep} and gives ${back} back of the ${billed}. Tax follows that document.`;
+    return c.no_show
+      ? `The customer did not come. Your no-show fee keeps ${keep} and gives ${back} back of the ${billed}. Nothing is given back until you do it here. Tax follows that document.`
+      : `Your cancellation rule keeps ${keep} and gives ${back} back of the ${billed}. Tax follows that document.`;
   }
   if (c.settled_by === 'fee_invoice') {
     return c.status === 'waived'
-      ? `The fee of ${keep} on ${c.settled_number ?? 'its invoice'} was credited.`
-      : `The fee of ${keep} is on invoice ${c.settled_number ?? ''}`.trim() + '.';
+      ? `The ${fee} of ${keep} on ${c.settled_number ?? 'its invoice'} was credited.`
+      : `The ${fee} of ${keep} is on invoice ${c.settled_number ?? ''}`.trim() + '.';
   }
   if (c.settled_by) {
     const paper = c.settled_by === 'credit_note' ? 'credit note' : 'return';
@@ -90,7 +109,7 @@ export function cancellationText(c: Cancellation): string {
   if (c.billed > 0) {
     return `${c.give_back > 0 ? `${back} was` : 'Nothing is'} given back of the ${billed}.`;
   }
-  return `The fee of ${keep} was let go.`;
+  return `The ${fee} of ${keep} was let go.`;
 }
 
 /** The decisions open now; what the rule says comes first. */

@@ -1,0 +1,380 @@
+package onlinepay
+
+import (
+	"context"
+	"errors"
+	"fmt"
+	"log/slog"
+	"strings"
+	"sync"
+	"time"
+
+	"github.com/jackc/pgx/v5"
+
+	"github.com/LinearBits/linear-erp/internal/platform/audit"
+	"github.com/LinearBits/linear-erp/internal/platform/config"
+	"github.com/LinearBits/linear-erp/internal/platform/db"
+	apperr "github.com/LinearBits/linear-erp/internal/platform/errors"
+	"github.com/LinearBits/linear-erp/internal/platform/logging"
+	"github.com/LinearBits/linear-erp/internal/platform/secretbox"
+	"github.com/LinearBits/linear-erp/internal/platform/tenant"
+)
+
+const (
+	// SealPurpose is the key the stored secrets are sealed under.
+	SealPurpose = "online-payments"
+	// WebhookPath is where providers call, below /api/v1/public, followed by
+	// the provider's name and the company's webhook key.
+	WebhookPath = "/payment-webhooks"
+	// AccountByWebhookKeySQL finds the company a webhook address belongs to
+	// before any tenant is known (publicpage.Open).
+	AccountByWebhookKeySQL = `SELECT tenant_id::text, company_id, id FROM online_payment_accounts WHERE webhook_key = $1`
+
+	webhookKeyBytes = 24
+)
+
+// Account is a company's connection to its payment provider, as its settings
+// page shows it. It never carries a key.
+type Account struct {
+	Provider string `json:"provider"`
+	// ProviderTitle is what people call the provider.
+	ProviderTitle string `json:"provider_title"`
+	// KeyHint is the end of the secret key, to tell keys apart.
+	KeyHint string `json:"key_hint"`
+	// Live is false for a key of the provider's test mode.
+	Live bool `json:"live"`
+	// WebhookURL is the address to give the provider, "" on a server that does
+	// not know its own; WebhookEvents are the events to send there.
+	WebhookURL       string     `json:"webhook_url"`
+	WebhookEvents    []string   `json:"webhook_events"`
+	WebhookSecretSet bool       `json:"webhook_secret_set"`
+	WebhookSeenAt    *time.Time `json:"webhook_seen_at"`
+	// PayInvoices lets customers pay invoices from the invoice's page.
+	PayInvoices bool `json:"pay_invoices"`
+	// PayOrders lets the guests of the online ordering page pay there.
+	PayOrders bool       `json:"pay_orders"`
+	CheckedAt *time.Time `json:"checked_at"`
+}
+
+// Change is what a company fills in. A key or signing secret left empty keeps
+// the stored one.
+type Change struct {
+	Provider      string `json:"provider"`
+	SecretKey     string `json:"secret_key"`
+	WebhookSecret string `json:"webhook_secret"`
+	PayInvoices   *bool  `json:"pay_invoices"`
+	PayOrders     *bool  `json:"pay_orders"`
+}
+
+// Service keeps the accounts and the payments started through them.
+type Service struct {
+	cfg       config.Config
+	pool      db.Pool
+	tx        db.TxManager
+	box       *secretbox.Box
+	audit     audit.Writer
+	now       func(context.Context) time.Time
+	providers map[string]Provider
+
+	mu       sync.RWMutex
+	settlers map[string]Settler
+}
+
+// New returns the service. The first provider is the one a company gets when
+// it names none.
+func New(cfg config.Config, pool db.Pool, tx db.TxManager, writer audit.Writer, now func(context.Context) time.Time, providers ...Provider) *Service {
+	s := &Service{
+		cfg: cfg, pool: pool, tx: tx, audit: writer, now: now,
+		box:       secretbox.NewWithRotation(cfg.EncryptionKey, cfg.EncryptionKeysPrevious, SealPurpose),
+		providers: map[string]Provider{}, settlers: map[string]Settler{},
+	}
+	for _, p := range providers {
+		s.providers[p.Name()] = p
+	}
+	return s
+}
+
+func (s *Service) record(ctx context.Context, entityType, entityID, action string, payload map[string]any) {
+	if s.audit != nil {
+		s.audit.Write(ctx, entityType, entityID, action, payload)
+	}
+}
+
+type stored struct {
+	id, provider                string
+	secretSealed, webhookSealed string
+	webhookKey, keyHint         string
+	live, payInvoices           bool
+	payOrders                   bool
+	checkedAt, webhookSeenAt    *time.Time
+}
+
+func (s *Service) load(ctx context.Context) (*stored, error) {
+	if s == nil || s.pool == nil {
+		return nil, nil //nolint:nilnil // No account is an answer.
+	}
+	scope := tenant.FromContext(ctx)
+	if scope.TenantID == "" || scope.CompanyID == "" {
+		return nil, nil //nolint:nilnil // No company, no account.
+	}
+	var a stored
+	err := db.Querier(ctx, s.pool).QueryRow(ctx, `SELECT id, provider, secret_key_sealed, webhook_secret_sealed, webhook_key, key_hint,
+			live, pay_invoices, pay_orders, checked_at, webhook_seen_at
+		FROM online_payment_accounts WHERE tenant_id = $1 AND company_id = $2`, scope.TenantID, scope.CompanyID).
+		Scan(&a.id, &a.provider, &a.secretSealed, &a.webhookSealed, &a.webhookKey, &a.keyHint, &a.live, &a.payInvoices, &a.payOrders, &a.checkedAt, &a.webhookSeenAt)
+	if errors.Is(err, pgx.ErrNoRows) {
+		return nil, nil //nolint:nilnil // No account is an answer.
+	}
+	if err != nil {
+		return nil, fmt.Errorf("onlinepay: read the account: %w", err)
+	}
+	return &a, nil
+}
+
+func (s *Service) view(a *stored) *Account {
+	if a == nil {
+		return nil
+	}
+	out := &Account{
+		Provider: a.provider, ProviderTitle: a.provider, KeyHint: a.keyHint, Live: a.live,
+		WebhookSecretSet: a.webhookSealed != "", WebhookSeenAt: a.webhookSeenAt, PayInvoices: a.payInvoices, PayOrders: a.payOrders, CheckedAt: a.checkedAt,
+		WebhookEvents: []string{},
+	}
+	if p := s.providers[a.provider]; p != nil {
+		out.ProviderTitle, out.WebhookEvents = p.Title(), p.WebhookEvents()
+	}
+	if origin := s.cfg.WebOrigin(); origin != "" {
+		out.WebhookURL = origin + "/api/v1/public" + WebhookPath + "/" + a.provider + "/" + a.webhookKey
+	}
+	return out
+}
+
+// Get returns the account of the company in ctx, nil when it has none.
+func (s *Service) Get(ctx context.Context) (*Account, error) {
+	a, err := s.load(ctx)
+	return s.view(a), err
+}
+
+func (s *Service) seal(ctx context.Context, secret string) (string, error) {
+	return s.box.Seal(secret, tenant.FromContext(ctx).CompanyID)
+}
+
+func (s *Service) open(ctx context.Context, sealed string) (string, error) {
+	if sealed == "" {
+		return "", nil
+	}
+	return s.box.Open(sealed, tenant.FromContext(ctx).CompanyID)
+}
+
+func invalid(field, message string) error {
+	return apperr.Validation(message).WithDetails(map[string]any{"field": field})
+}
+
+// Save connects the company's account or changes it. A new key is tried
+// against the provider before it is kept, and customers are let pay only once
+// the provider's messages can be checked.
+func (s *Service) Save(ctx context.Context, c Change) (*Account, error) {
+	if s == nil || s.pool == nil {
+		return nil, apperr.NotImplemented("online payments need a database")
+	}
+	scope := tenant.FromContext(ctx)
+	if scope.TenantID == "" || scope.CompanyID == "" {
+		return nil, apperr.Validation("choose a company first")
+	}
+	c.Provider, c.SecretKey, c.WebhookSecret = strings.ToLower(strings.TrimSpace(c.Provider)), strings.TrimSpace(c.SecretKey), strings.TrimSpace(c.WebhookSecret)
+	before, err := s.load(ctx)
+	if err != nil {
+		return nil, err
+	}
+	row := stored{provider: c.Provider}
+	if before != nil {
+		row = *before
+		if c.Provider != "" && c.Provider != before.provider {
+			if c.SecretKey == "" {
+				return nil, invalid("secret_key", "paste the key of the new provider")
+			}
+			row.provider, row.webhookSealed = c.Provider, ""
+		}
+	} else {
+		row.webhookKey = newWebhookKey()
+	}
+	if row.provider == "" {
+		row.provider = StripeName
+	}
+	provider := s.providers[row.provider]
+	if provider == nil {
+		return nil, invalid("provider", "this payment provider is not supported")
+	}
+	changed := []string{}
+	if c.SecretKey != "" {
+		info, err := provider.CheckKey(c.SecretKey)
+		if err != nil {
+			return nil, invalid("secret_key", err.Error())
+		}
+		if err := s.tryKey(ctx, provider, c.SecretKey); err != nil {
+			return nil, err
+		}
+		// Payments opened with the old key cannot be followed with a new one.
+		if before != nil {
+			if err := s.closeOpen(ctx, before); err != nil {
+				return nil, err
+			}
+		}
+		// Test mode and live mode have separate webhook endpoints.
+		if before != nil && before.live != info.Live {
+			row.webhookSealed = ""
+		}
+		if row.secretSealed, err = s.seal(ctx, c.SecretKey); err != nil {
+			return nil, fmt.Errorf("onlinepay: seal the key: %w", err)
+		}
+		checked := s.now(ctx)
+		row.keyHint, row.live, row.checkedAt = c.SecretKey[len(c.SecretKey)-4:], info.Live, &checked
+		changed = append(changed, "secret_key")
+	}
+	if row.secretSealed == "" {
+		return nil, invalid("secret_key", "paste the secret key from "+provider.Title())
+	}
+	if c.WebhookSecret != "" {
+		if err := provider.CheckWebhookSecret(c.WebhookSecret); err != nil {
+			return nil, invalid("webhook_secret", err.Error())
+		}
+		if row.webhookSealed, err = s.seal(ctx, c.WebhookSecret); err != nil {
+			return nil, fmt.Errorf("onlinepay: seal the signing secret: %w", err)
+		}
+		changed = append(changed, "webhook_secret")
+	}
+	if c.PayInvoices != nil {
+		row.payInvoices = *c.PayInvoices
+	}
+	if c.PayOrders != nil {
+		row.payOrders = *c.PayOrders
+	}
+	if row.webhookSealed == "" {
+		if (c.PayInvoices != nil && *c.PayInvoices) || (c.PayOrders != nil && *c.PayOrders) {
+			return nil, invalid("webhook_secret", "paste the signing secret first: without it a payment cannot be confirmed")
+		}
+		row.payInvoices, row.payOrders = false, false
+	}
+	if _, err := db.Querier(ctx, s.pool).Exec(ctx, `INSERT INTO online_payment_accounts
+			(tenant_id, company_id, provider, secret_key_sealed, webhook_secret_sealed, webhook_key, key_hint, live, pay_invoices, checked_at,
+				saved_by_id, pay_orders)
+		VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, NULLIF($11, ''), $12)
+		ON CONFLICT (tenant_id, company_id) DO UPDATE SET provider = EXCLUDED.provider, secret_key_sealed = EXCLUDED.secret_key_sealed,
+			webhook_secret_sealed = EXCLUDED.webhook_secret_sealed, key_hint = EXCLUDED.key_hint, live = EXCLUDED.live,
+			pay_invoices = EXCLUDED.pay_invoices, pay_orders = EXCLUDED.pay_orders, checked_at = EXCLUDED.checked_at, saved_by_id = EXCLUDED.saved_by_id, updated_at = now()`,
+		scope.TenantID, scope.CompanyID, row.provider, row.secretSealed, row.webhookSealed, row.webhookKey, row.keyHint, row.live,
+		row.payInvoices, row.checkedAt, scope.UserID, row.payOrders); err != nil {
+		return nil, fmt.Errorf("onlinepay: keep the account: %w", err)
+	}
+	s.record(ctx, "Company", scope.CompanyID, "online_payments_changed", map[string]any{
+		"provider": row.provider, "live": row.live, "pay_invoices": row.payInvoices, "pay_orders": row.payOrders, "changed": changed,
+	})
+	return s.Get(ctx)
+}
+
+func (s *Service) tryKey(ctx context.Context, provider Provider, key string) error {
+	err := provider.Verify(ctx, key)
+	switch {
+	case err == nil:
+		return nil
+	case errors.Is(err, ErrKeyRefused):
+		return invalid("secret_key", provider.Title()+" does not know this key. Copy it again from "+provider.Title()+".")
+	case errors.Is(err, ErrKeyPermission):
+		return invalid("secret_key", "this key may not create payments. In "+provider.Title()+", give it write access to Checkout Sessions.")
+	}
+	logging.LogInfraWarning(ctx, "onlinepay.verify_failed", "onlinepay.Service.Save", "verify", err)
+	return apperr.ServiceUnavailable(provider.Title() + " could not be reached to check the key. Try again in a minute.")
+}
+
+// Remove disconnects the company's account. Payments that are still open are
+// closed at the provider first, so that nothing is paid afterwards that this
+// server would not hear of.
+func (s *Service) Remove(ctx context.Context) error {
+	before, err := s.load(ctx)
+	if err != nil || before == nil {
+		return err
+	}
+	if err := s.closeOpen(ctx, before); err != nil {
+		return err
+	}
+	scope := tenant.FromContext(ctx)
+	if _, err := db.Querier(ctx, s.pool).Exec(ctx, `DELETE FROM online_payment_accounts WHERE tenant_id = $1 AND company_id = $2`,
+		scope.TenantID, scope.CompanyID); err != nil {
+		return fmt.Errorf("onlinepay: remove the account: %w", err)
+	}
+	s.record(ctx, "Company", scope.CompanyID, "online_payments_removed", map[string]any{"provider": before.provider})
+	return nil
+}
+
+// closeOpen ends every payment of the account that can still be paid and
+// records the ones that were paid meanwhile. It refuses while one cannot be
+// ended.
+func (s *Service) closeOpen(ctx context.Context, a *stored) error {
+	open, err := s.attempts(ctx, `status IN ('created', 'processing')`, 500)
+	if err != nil || len(open) == 0 {
+		return err
+	}
+	provider := s.providers[a.provider]
+	key, err := s.open(ctx, a.secretSealed)
+	if err != nil || provider == nil || key == "" {
+		return apperr.Conflict("Some payments are still open and the stored key cannot be read to close them. Wait an hour for them to end, then try again.")
+	}
+	for i := range open {
+		switch err := s.retire(ctx, provider, key, &open[i]); {
+		case err == nil || errors.Is(err, errJustPaid):
+		case errors.Is(err, errProcessing):
+			return apperr.Conflict("A customer's payment is still being processed. Try again when it has finished.")
+		case errors.Is(err, errUnavailable):
+			return apperr.Conflict(provider.Title() + " could not be reached to close the payments that are still open. Try again in a minute.")
+		default:
+			return err
+		}
+	}
+	return nil
+}
+
+// ready returns the provider and key of a company that takes payments for
+// purpose, or errUnavailable.
+func (s *Service) ready(ctx context.Context, purpose string) (Provider, string, error) {
+	a, err := s.load(ctx)
+	if err != nil {
+		return nil, "", err
+	}
+	if a == nil || !a.takes(purpose) {
+		return nil, "", errUnavailable
+	}
+	return s.keys(ctx, a)
+}
+
+func (a *stored) takes(purpose string) bool {
+	if a.secretSealed == "" || a.webhookSealed == "" {
+		return false
+	}
+	switch purpose {
+	case PurposeInvoice:
+		return a.payInvoices
+	case PurposeOrder:
+		return a.payOrders
+	}
+	return false
+}
+
+func (s *Service) keys(ctx context.Context, a *stored) (Provider, string, error) {
+	provider := s.providers[a.provider]
+	key, err := s.open(ctx, a.secretSealed)
+	if err != nil {
+		logging.LogInfraFailure(ctx, "onlinepay.key_unreadable", "onlinepay.Service.keys", "open", err)
+	}
+	if err != nil || provider == nil || key == "" {
+		return nil, "", errUnavailable
+	}
+	return provider, key, nil
+}
+
+func (s *Service) heard(ctx context.Context) {
+	scope := tenant.FromContext(ctx)
+	if _, err := db.Querier(ctx, s.pool).Exec(ctx, `UPDATE online_payment_accounts SET webhook_seen_at = $3
+		WHERE tenant_id = $1 AND company_id = $2`, scope.TenantID, scope.CompanyID, s.now(ctx)); err != nil {
+		logging.InfraEvent(ctx, slog.LevelWarn, "onlinepay.webhook_seen_failed", logging.ErrorAttr(err))
+	}
+}

@@ -47,6 +47,7 @@ export interface BookingVisit {
   readonly last_day?: string;
   readonly token?: string;
   readonly emailed?: boolean;
+  readonly texted?: boolean;
 }
 
 export interface BookingRequest {

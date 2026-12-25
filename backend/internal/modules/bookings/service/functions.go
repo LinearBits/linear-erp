@@ -44,16 +44,36 @@ func RegisterFunctions(registry *functions.Registry, svc *Service) {
 	)
 	functions.RegisterMapLifecycleLocked(registry, "markNoShow", "appointment",
 		"appointment", plugincaps.ActionEdit, svc.deps, svc.MarkNoShow)
-	functions.RegisterMapLifecycleLocked(registry, "completeBooking", "appointment",
-		"appointment", plugincaps.ActionEdit, svc.deps, svc.CompleteBooking)
-	functions.RegisterMapLifecycleLocked(registry, "billBooking", "appointment",
-		"appointment", plugincaps.ActionEdit, svc.deps, svc.BillBooking)
+	registerBilling(registry, svc, "completeBooking", svc.completeBooking)
+	registerBilling(registry, svc, "billBooking", svc.billCompleted)
 	functions.RegisterTyped(registry, "getBookingCancellation", svc.GetCancellation,
 		functions.WithPermission("appointment", plugincaps.ActionView), functions.WithReadOnly())
 	functions.RegisterTyped(registry, settleAction, svc.SettleCancellation,
 		functions.WithPermission("appointment", plugincaps.ActionEdit))
 	functions.RegisterTyped(registry, "listAppointmentMessages", CustomerMail(svc.deps, nil).MessagesOf,
 		functions.WithPermission("appointment", plugincaps.ActionView), functions.WithReadOnly())
+}
+
+// billBookingPayload names a booking to bill. A service sold as a product
+// tracked by serial number or batch ships the units named here; inventory
+// chooses the ones left out, and the warehouse when none is named.
+type billBookingPayload struct {
+	ID string `json:"id"`
+	plugincaps.UnitPick
+}
+
+// registerBilling registers a lifecycle function of the locked appointment
+// that may raise its invoice.
+func registerBilling(registry *functions.Registry, svc *Service, name string, bill func(context.Context, map[string]any, plugincaps.UnitPick) error) {
+	functions.RegisterTyped(registry, name,
+		func(ctx context.Context, req billBookingPayload) (map[string]any, error) {
+			return persistAppointmentAction(ctx, svc.deps, name, req.ID, func(ctx context.Context, data map[string]any) error {
+				return bill(ctx, data, req.UnitPick)
+			})
+		},
+		functions.WithPermission("appointment", plugincaps.ActionEdit),
+		functions.WithLifecycle(functions.Lifecycle{Entity: "appointment"}),
+	)
 }
 
 // CancelAppointment cancels the stored appointment with its row locked.

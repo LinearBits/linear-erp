@@ -13,6 +13,18 @@ var personalData = []pluginkit.PersonalTable{
 	},
 	mailOf(pluginkit.PersonCustomer),
 	mailOf(pluginkit.PersonEmployee),
+	textsOf(pluginkit.PersonCustomer),
+}
+
+// textsOf is mailOf for text messages.
+func textsOf(kind pluginkit.PersonKind) pluginkit.PersonalTable {
+	return pluginkit.PersonalTable{
+		Table: "outbound_texts", Of: kind, Label: "Text messages sent about their records",
+		OfRecords: true,
+		Clear:     []string{"recipient", "body", "error"},
+		Set:       map[string]string{"status": "CASE WHEN t.status IN ('queued', 'sending') THEN 'cancelled' ELSE t.status END"},
+		Internal:  []string{"provider_message_id", "attempts", "round", "claimed_at", "expires_at", "error"},
+	}
 }
 
 // mailOf is the mail the company sent about the person's records. One that has

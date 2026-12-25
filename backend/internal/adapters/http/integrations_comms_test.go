@@ -5,8 +5,11 @@ import (
 	"context"
 	"encoding/json"
 	"errors"
+	"io"
 	"net/http"
 	"net/http/httptest"
+	neturl "net/url"
+	"strings"
 	"testing"
 
 	platformcfg "github.com/LinearBits/linear-erp/internal/platform/config"
@@ -232,4 +235,45 @@ func TestIntegrationsHandler_SendSMS(t *testing.T) {
 			t.Fatalf("expected 501 for partial Twilio config, got %d: %s", rr.Code, rr.Body.String())
 		}
 	})
+}
+
+type fakeTwilioEgress struct {
+	status int
+	body   string
+	form   neturl.Values
+	path   string
+}
+
+func (f *fakeTwilioEgress) Do(_ context.Context, req *http.Request) (*http.Response, error) {
+	raw, _ := io.ReadAll(req.Body)
+	f.form, _ = neturl.ParseQuery(string(raw))
+	f.path = req.URL.Path
+	return &http.Response{StatusCode: f.status, Body: io.NopCloser(strings.NewReader(f.body))}, nil
+}
+
+// /SendSMS sends through the server's one Twilio client and outbound seam.
+func TestIntegrationsHandler_SendSMSUsesTheSharedClient(t *testing.T) {
+	cfg := platformcfg.Config{TwilioAccountSID: "AC123", TwilioAuthToken: "tok", TwilioFromNumber: "+15550001111"}
+	send := func(egress *fakeTwilioEgress) *httptest.ResponseRecorder {
+		h := NewIntegrationsHandler(cfg, nil, testNoAI, testAuthz).WithEgress(egress)
+		req := httptest.NewRequest(http.MethodPost, "/SendSMS", bytes.NewReader([]byte(`{"to":"+15551234567","body":"hello"}`)))
+		req.Header.Set("Content-Type", "application/json")
+		rr := httptest.NewRecorder()
+		h.Routes().ServeHTTP(rr, withIntegrationTestAuthRequest(req, "tenant_admin"))
+		return rr
+	}
+
+	sent := &fakeTwilioEgress{status: http.StatusCreated, body: `{"sid":"SM42"}`}
+	rr := send(sent)
+	if rr.Code != http.StatusOK || !strings.Contains(rr.Body.String(), "SM42") {
+		t.Fatalf("code=%d body=%s", rr.Code, rr.Body.String())
+	}
+	if sent.path != "/2010-04-01/Accounts/AC123/Messages.json" || sent.form.Get("To") != "+15551234567" || sent.form.Get("From") != "+15550001111" || sent.form.Get("Body") != "hello" {
+		t.Fatalf("path=%s form=%v", sent.path, sent.form)
+	}
+
+	refused := send(&fakeTwilioEgress{status: http.StatusBadRequest, body: `{"code":21211,"message":"The 'To' number is not valid"}`})
+	if refused.Code != http.StatusInternalServerError || strings.Contains(refused.Body.String(), "not valid") {
+		t.Fatalf("a refusal answers 500 without Twilio's words: code=%d body=%s", refused.Code, refused.Body.String())
+	}
 }

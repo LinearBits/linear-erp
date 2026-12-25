@@ -60,8 +60,9 @@ var personalData = []pluginkit.PersonalTable{
 		// An order names its customer only once a till sale to them paid for it.
 		// Every other guest's details go 90 days after the order (online.ForgetGuests).
 		Table: "online_orders", Of: pluginkit.PersonCustomer, Label: "Online orders",
-		Names: []string{"guest_name"},
-		Clear: []string{"phone", "address", "note"},
-		Set:   map[string]string{"lines": "(SELECT COALESCE(jsonb_agg(l - 'note'), '[]'::jsonb) FROM jsonb_array_elements(t.lines) l)"},
+		Names:    []string{"guest_name"},
+		Clear:    []string{"phone", "email", "address", "note", "link_token_sealed"},
+		Set:      map[string]string{"lines": "(SELECT COALESCE(jsonb_agg(l - 'note'), '[]'::jsonb) FROM jsonb_array_elements(t.lines) l)"},
+		Internal: []string{"link_token_sealed"},
 	},
 }

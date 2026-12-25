@@ -104,6 +104,18 @@ export const downloadMyDocument = async (session: string, paper: PaperOf) =>
     }),
   );
 
+export const payMyDocument = (session: string, paper: PaperOf) =>
+  callPublicPage<{ readonly url: string }>('customer-visits/pay', {
+    body: { session, document: paper.document, id: paper.id },
+  });
+
+/** The document after the customer came back from paying: the provider is asked first. */
+export const fetchMyDocumentPaid = (session: string, paper: PaperOf, signal?: AbortSignal) =>
+  callPublicPage<SharedDocument>('customer-visits/paid', {
+    body: { session, document: paper.document, id: paper.id },
+    signal,
+  });
+
 export const fetchMyTicket = (session: string, id: string, signal?: AbortSignal) =>
   callPublicPage<CustomerTicket>('customer-visits/ticket', { body: { session, id }, signal });
 
@@ -128,5 +140,26 @@ export function saveVisit(link: string, session: string): void {
     else window.sessionStorage.removeItem(visitKey(link));
   } catch {
     // Storage is refused: the visit lasts until the page is reloaded.
+  }
+}
+
+/* The paper a customer left to pay, so that they come back to it. */
+
+const PAYING_KEY = 'erp:customer-paying';
+
+export function keepPaying(paper: PaperOf | null): void {
+  try {
+    if (paper) window.sessionStorage.setItem(PAYING_KEY, `${paper.document}.${paper.id}`);
+    else window.sessionStorage.removeItem(PAYING_KEY);
+  } catch {
+    // Storage is refused: the customer comes back to their list.
+  }
+}
+
+export function keptPaying(): string {
+  try {
+    return window.sessionStorage.getItem(PAYING_KEY) ?? '';
+  } catch {
+    return '';
   }
 }

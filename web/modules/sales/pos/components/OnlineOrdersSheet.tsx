@@ -12,6 +12,7 @@ import {
 } from '@linearbits/sdk/ui';
 import { formatCount, formatDateTime, formatMoney, formatTime } from '@erp/kit/format';
 import { invalidateErpResources } from '@erp-platform/api/useErpResource';
+import { BrowserAlertsToggle } from '@erp/components/BrowserAlertsToggle';
 import { LoadFailed, StatusChip } from '@erp/components/CommerceBlocks';
 import { Sheet } from '@erp/components/Sheet';
 import { errorText } from '../lib/errors';
@@ -23,7 +24,10 @@ import {
   markOnlineOrderReady,
   MAX_MINUTES,
   MAX_REASON,
+  onlineOrderOver,
+  onlineOrderPayment,
   onlineOrderStatus,
+  refundOnlineOrder,
   type OnlineOrder,
   type TillShift,
 } from '../lib/onlineOrders';
@@ -49,6 +53,7 @@ interface Actions {
   readonly onDecline: (reason: string) => void;
   readonly onReady: () => void;
   readonly onTakePayment: () => void;
+  readonly onRefund: () => void;
 }
 
 /** Accept with a time, or call the order off with the reason the guest reads. */
@@ -60,6 +65,7 @@ function OrderActions({
   onDecline,
   onReady,
   onTakePayment,
+  onRefund,
 }: Actions & {
   readonly order: OnlineOrder;
   readonly prepMinutes: number;
@@ -71,6 +77,15 @@ function OrderActions({
   const isNew = order.status === 'new';
   const asked = minutes.trim() === '' ? 0 : Number(minutes);
   const good = Number.isInteger(asked) && asked <= MAX_MINUTES && asked >= (later ? 0 : 1);
+  const checking = order.pay_state === 'checking';
+  const held = order.held ?? 0;
+  const owes = (order.refund_due ?? 0) > 0;
+  if (onlineOrderOver(order))
+    return owes ? (
+      <Btn variant="primary" className="w-fit" loading={busy} disabled={busy} onClick={onRefund}>
+        Refund now
+      </Btn>
+    ) : null;
   if (reason !== null) {
     return (
       <form
@@ -80,7 +95,17 @@ function OrderActions({
           onDecline(reason.trim());
         }}
       >
-        <Field label="Reason, shown to the guest" className="min-w-56 flex-1">
+        <Field
+          label="Reason, shown to the guest"
+          className="min-w-56 flex-1"
+          hint={
+            held > 0
+              ? `The ${formatMoney(held, order.currency)} the guest paid online goes back to their card.`
+              : checking
+                ? 'The payment that arrived is not refunded by itself: give it back in your payment account.'
+                : undefined
+          }
+        >
           <TextInput
             value={reason}
             autoFocus
@@ -115,14 +140,14 @@ function OrderActions({
               onChange={(e) => setMinutes(e.target.value)}
             />
           </Field>
-          <Btn variant="primary" type="submit" loading={busy} disabled={busy || !good}>
+          <Btn variant="primary" type="submit" loading={busy} disabled={busy || !good || checking}>
             Accept
           </Btn>
         </form>
       ) : (
         <>
           <Btn variant="primary" loading={busy} disabled={busy} onClick={onTakePayment}>
-            Take payment
+            {held > 0 ? 'Complete the sale' : 'Take payment'}
           </Btn>
           {order.status === 'accepted' && (
             <Btn disabled={busy} onClick={onReady}>
@@ -134,6 +159,11 @@ function OrderActions({
       <Btn variant="ghost" disabled={busy} onClick={() => setReason('')}>
         {isNew ? 'Decline' : 'Cancel order'}
       </Btn>
+      {owes && (
+        <Btn disabled={busy} onClick={onRefund}>
+          Refund now
+        </Btn>
+      )}
     </div>
   );
 }
@@ -145,11 +175,14 @@ function OrderCard({
   readonly order: OnlineOrder;
   readonly children: React.ReactNode;
 }) {
+  const payment = onlineOrderPayment(order);
+  const money = (n: number) => formatMoney(n, order.currency);
   return (
     <li className="flex flex-col gap-2 rounded-lg border border-edge bg-panel p-3">
       <div className="flex flex-wrap items-center gap-x-3 gap-y-1">
         <h3 className={cn(chromeText.sm, 'm-0 font-semibold text-ink')}>{order.number}</h3>
         <StatusChip option={onlineOrderStatus(order)} />
+        {payment && <StatusChip option={payment} />}
         <span className={cn(chromeText.sm, 'text-ink')}>{orderTypeLabel(order.order_type)}</span>
         <span className={cn(chromeText.sm, 'font-medium text-ink')}>{timing(order)}</span>
         <span
@@ -201,6 +234,26 @@ function OrderCard({
         <span>Total</span>
         <span className="erp-num">{formatMoney(order.total, order.currency)}</span>
       </p>
+      {order.pay_state === 'checking' && (
+        <p role="status" className={cn(chromeText.sm, 'm-0 text-warn')}>
+          A payment arrived for this order and is not in your books, so the order cannot be
+          accepted. Look at it under Settings, Online payments, give the money back in your payment
+          account, and decline the order.
+        </p>
+      )}
+      {(order.held ?? 0) > 0 && (
+        <p className={cn(chromeText.sm, 'm-0 text-ink2')}>
+          {`The guest paid ${money(order.held ?? 0)} online. Nothing is collected at the till unless the sale comes to more.`}
+        </p>
+      )}
+      {(order.refund_due ?? 0) > 0 && (
+        <p role="status" className={cn(chromeText.sm, 'm-0 text-bad')}>
+          {`${money(order.refund_due ?? 0)} has to go back to the guest’s card. `}
+          {order.refund_problem
+            ? `${order.refund_problem} It is tried again by itself; press Refund now to try at once.`
+            : 'It goes back by itself in a minute.'}
+        </p>
+      )}
       {children}
     </li>
   );
@@ -298,6 +351,18 @@ export function OnlineOrdersSheet({
     onReady: () =>
       void act(order, () => markOnlineOrderReady(at, order), `${order.number} is ready`),
     onTakePayment: () => void act(order, () => takePayment(order, at.registerId), ''),
+    onRefund: () =>
+      void act(
+        order,
+        async () => {
+          const after = await refundOnlineOrder(at, order);
+          if ((after.refund_due ?? 0) > 0)
+            throw new Error(
+              after.refund_problem || 'The refund was not made. Try again in a minute.',
+            );
+        },
+        `The payment for ${order.number} is on its way back to the guest`,
+      ),
   });
 
   return (
@@ -307,6 +372,12 @@ export function OnlineOrdersSheet({
       title="Online orders"
       subtitle="Sent by guests from your ordering page"
     >
+      <BrowserAlertsToggle
+        alerts={web.alerts}
+        className="mb-3"
+        offLabel="Notify me about new orders"
+        onText="This browser notifies you about new orders while the till stays open in a tab."
+      />
       {!online ? (
         <p role="status" className={cn(chromeText.sm, 'm-0 text-warn')}>
           Online orders need a connection. They are kept, and show here once the till is back
@@ -341,7 +412,7 @@ export function OnlineOrdersSheet({
                 {shift && (
                   <OrderActions
                     // Accepted, it asks something else.
-                    key={order.status}
+                    key={`${order.status}:${order.pay_state ?? ''}`}
                     order={order}
                     prepMinutes={web.prepMinutes}
                     busy={busy === order.id}

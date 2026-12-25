@@ -78,6 +78,50 @@ func (s *DefaultService) ReturnKeptDeposit(ctx context.Context, owner plugincaps
 	return nil
 }
 
+// ReturnSoldDeposit holds again what a till sale took of a document's deposits.
+func (s *DefaultService) ReturnSoldDeposit(ctx context.Context, owner plugincaps.DepositOwner, saleID string) (float64, error) {
+	ctx = s.ContextWithOp(ctx, "ReturnSoldDeposit")
+	owner, err := validDepositOwner(owner)
+	if err != nil {
+		return 0, err
+	}
+	if saleID = strings.TrimSpace(saleID); saleID == "" {
+		return 0, apperr.Validation("sale_id is required")
+	}
+	d, err := s.depositScope(ctx)
+	if err != nil {
+		return 0, err
+	}
+	var back float64
+	err = s.withJournalPostingTx(ctx, func(txCtx context.Context, _ db.Tx) error {
+		back = 0
+		deposits, err := s.depositsOf(txCtx, d, owner, true)
+		if err != nil {
+			return err
+		}
+		for _, h := range deposits {
+			for _, u := range h.uses {
+				if u.Voided || u.Kind != plugincaps.DepositSold || u.SaleID != saleID {
+					continue
+				}
+				if err := s.takeBackDepositUse(txCtx, d, u, "sale voided"); err != nil {
+					return err
+				}
+				back += u.Amount
+			}
+		}
+		return nil
+	})
+	if err != nil {
+		return 0, err
+	}
+	if back > 0 {
+		logging.LogAuditTrail(ctx, "finance.deposit.returned", "Sale", saleID, "return_sold_deposit",
+			slog.String("reference_type", owner.Type), slog.String("reference_id", owner.ID))
+	}
+	return d.round(back), nil
+}
+
 // beforeVoidDeposit prepares the void of a deposit or a deposit refund: its
 // document is locked first, and money already refunded or kept cannot be taken
 // back with the deposit it came from.
@@ -91,6 +135,10 @@ func (s *DefaultService) beforeVoidDeposit(ctx context.Context, tenantID, compan
 	}
 	if stored == nil || !isDepositPaymentType(crud.Stringify(stored["payment_type"])) || !rowInScope(stored, tenantID, companyID) {
 		return nil
+	}
+	if lowerStatus(stored["reference_type"]) == plugincaps.DepositForOnlineOrder {
+		// The order says whether it is paid, and the provider has the money.
+		return apperr.Validation("This is a guest's online payment for an online order. Call the order off at the till to give it back.")
 	}
 	d, err := s.depositScope(ctx)
 	if err != nil {
@@ -120,6 +168,8 @@ func (s *DefaultService) beforeVoidDeposit(ctx context.Context, tenantID, compan
 			return apperr.Validation("Part of this deposit was refunded. Void the refund first, then void the deposit.")
 		case plugincaps.DepositKept:
 			return apperr.Validation("Part of this deposit was kept. Take that back on the order first, then void the deposit.")
+		case plugincaps.DepositSold:
+			return apperr.Validation("A till sale took part of this deposit. Void the sale first, then void the deposit.")
 		}
 	}
 	waiting, err := s.depositRefundsAwaiting(ctx, d, paymentDepositOwner(locked), "")

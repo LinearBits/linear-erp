@@ -25,6 +25,7 @@ func TestReceiptTenderLabel_CustomMethods(t *testing.T) {
 		"_":             "Payment",
 		"échange":       "Échange",
 		"my_wallet":     "My wallet",
+		"prepaid_order": "Paid online",
 	}
 	for method, want := range cases {
 		if got := ReceiptTenderLabel(method, "en"); got != want {

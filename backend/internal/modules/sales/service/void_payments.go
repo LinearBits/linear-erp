@@ -88,10 +88,11 @@ func loadSalePaymentTenders(
 
 // voidTenderGivenBack reports whether a void gives the tender back in its own
 // transaction: cash from the drawer, store credit, the account, gift cards,
-// loyalty points and exchange credit. Card, online and bank tenders are
+// loyalty points, exchange credit and what a guest paid on the ordering page,
+// which is held for the order again. Card, online and bank tenders are
 // refunded outside the ERP.
 func voidTenderGivenBack(method string) bool {
-	if method == exchangeCreditTender {
+	if method == exchangeCreditTender || method == prepaidOrderTender {
 		return true
 	}
 	switch tender.Classify(method) {

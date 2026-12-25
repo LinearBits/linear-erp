@@ -24,7 +24,7 @@ type DepositRepository interface {
 
 const depositUseColumns = `id, deposit_id, kind, amount::float8, tax_amount::float8, used_on,
 	COALESCE(invoice_id, ''), COALESCE(allocation_id, ''), COALESCE(refund_id, ''), COALESCE(account_id, ''),
-	COALESCE(reason, ''), COALESCE(idempotency_key, ''), COALESCE(created_by, ''), voided_at IS NOT NULL`
+	COALESCE(reason, ''), COALESCE(idempotency_key, ''), COALESCE(created_by, ''), voided_at IS NOT NULL, COALESCE(sale_id, '')`
 
 // CreateDepositUse records part of a deposit as used.
 func (r *PostgresRepository) CreateDepositUse(ctx context.Context, u *financetypes.DepositUse) error {
@@ -36,13 +36,13 @@ func (r *PostgresRepository) CreateDepositUse(ctx context.Context, u *financetyp
 	return r.Querier(ctx).QueryRow(ctx, `
 		WITH deposit AS (UPDATE payments SET updated_at = now() WHERE tenant_id = $1::uuid AND company_id = $2 AND id = $3)
 		INSERT INTO deposit_uses (tenant_id, company_id, deposit_id, kind, amount, tax_amount, used_on,
-			invoice_id, allocation_id, refund_id, account_id, reason, idempotency_key, created_by)
+			invoice_id, allocation_id, refund_id, account_id, reason, idempotency_key, created_by, sale_id)
 		VALUES ($1::uuid, $2, $3, $4, $5, $6, $7, NULLIF($8, ''), NULLIF($9, ''), NULLIF($10, ''), NULLIF($11, ''),
-			NULLIF($12, ''), NULLIF($13, ''), NULLIF($14, ''))
+			NULLIF($12, ''), NULLIF($13, ''), NULLIF($14, ''), NULLIF($15, ''))
 		RETURNING id`,
 		u.TenantID, u.CompanyID, u.DepositID, u.Kind,
 		postgres.NumericFromFloat64(u.Amount), postgres.NumericFromFloat64(u.TaxAmount), u.UsedOn,
-		u.InvoiceID, u.AllocationID, u.RefundID, u.AccountID, u.Reason, u.IdempotencyKey, u.CreatedBy).Scan(&u.ID)
+		u.InvoiceID, u.AllocationID, u.RefundID, u.AccountID, u.Reason, u.IdempotencyKey, u.CreatedBy, u.SaleID).Scan(&u.ID)
 }
 
 // DepositUses returns the uses of the given deposits in the order they were
@@ -86,7 +86,7 @@ func (r *PostgresRepository) depositUses(ctx context.Context, tenantID, companyI
 	for rows.Next() {
 		u := financetypes.DepositUse{TenantID: tenantID, CompanyID: companyID}
 		if err := rows.Scan(&u.ID, &u.DepositID, &u.Kind, &u.Amount, &u.TaxAmount, &u.UsedOn,
-			&u.InvoiceID, &u.AllocationID, &u.RefundID, &u.AccountID, &u.Reason, &u.IdempotencyKey, &u.CreatedBy, &u.Voided); err != nil {
+			&u.InvoiceID, &u.AllocationID, &u.RefundID, &u.AccountID, &u.Reason, &u.IdempotencyKey, &u.CreatedBy, &u.Voided, &u.SaleID); err != nil {
 			return nil, err
 		}
 		out = append(out, u)

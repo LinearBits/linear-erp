@@ -49,6 +49,11 @@ func TracingMiddleware(next http.Handler) http.Handler {
 				span.SetAttributes(attribute.String("http.route", pattern))
 			}
 		}
+		// The span was started with the address as it came. Now that the route
+		// is known, the part of it that is a secret is taken out again.
+		if shown := loggedPath(req); shown != r.URL.Path {
+			span.SetAttributes(attribute.String("http.target", shown))
+		}
 		tenantID, companyID, userID := logging.RequestIdentityFromLogExtras(finalCtx)
 		if tenantID == "" {
 			tenantID = logging.TenantIDFromContext(finalCtx)

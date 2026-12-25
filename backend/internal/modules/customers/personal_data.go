@@ -64,9 +64,16 @@ var personalData = []pluginkit.PersonalTable{
 	},
 	{
 		Table: "customer_campaign_people", Of: pluginkit.PersonCustomer, Label: "Email campaigns they were sent",
-		Where:    "t.customer_id = $2 OR t.customer_id IN (SELECT c.id FROM customers c WHERE c.tenant_id = t.tenant_id AND c.merged_into_id = $2)",
-		Clear:    []string{"unsubscribe_hash"},
-		Internal: []string{"unsubscribe_hash"},
+		Where: "t.customer_id = $2 OR t.customer_id IN (SELECT c.id FROM customers c WHERE c.tenant_id = t.tenant_id AND c.merged_into_id = $2)",
+		// Without the hashes neither the link that stops the mail nor its image
+		// and links find the person again; that they read it goes too, and the
+		// campaign keeps only how many did.
+		Clear: []string{"unsubscribe_hash", "tracking_hash"},
+		Set: map[string]string{
+			"first_opened_at": "NULL", "last_opened_at": "NULL", "open_count": "0",
+			"first_clicked_at": "NULL", "last_clicked_at": "NULL", "click_count": "0", "clicked_link_ids": "'{}'",
+		},
+		Internal: []string{"unsubscribe_hash", "tracking_hash", "clicked_link_ids"},
 	},
 	{
 		Table: "customer_page_visits", Of: pluginkit.PersonCustomer, Label: "Visits to the customer page",

@@ -2,6 +2,7 @@ package pos
 
 import (
 	"context"
+	"log/slog"
 	"time"
 
 	"github.com/LinearBits/linear-erp/internal/adapters/repository"
@@ -13,6 +14,7 @@ import (
 	"github.com/LinearBits/linear-erp/internal/platform/features"
 	"github.com/LinearBits/linear-erp/internal/platform/functions"
 	"github.com/LinearBits/linear-erp/internal/platform/jobs"
+	"github.com/LinearBits/linear-erp/internal/platform/logging"
 	"github.com/LinearBits/linear-erp/internal/platform/plugincaps"
 	"github.com/LinearBits/linear-erp/internal/platform/pluginkit"
 )
@@ -28,6 +30,8 @@ func NewModule(svc service.Service, deps pluginkit.ServiceDeps) *POSModule {
 	m := &POSModule{svc: svc, deps: deps}
 	if till, ok := svc.(online.Till); ok {
 		m.online = online.New(deps, till)
+		m.online.RegisterMessages()
+		m.online.HandlePayments()
 	}
 	return m
 }
@@ -57,6 +61,21 @@ func (m *POSModule) RegisterJobs(jdeps pluginkit.BackgroundJobDeps, register fun
 		Run: func(ctx context.Context) {
 			// 02:00 UTC daily on one replica; RunDaily reconciles the prior UTC day.
 			jobs.RunDailyAt(ctx, pool, "pos-reconciliation", jobs.AdvisoryLockKeyPOSReconciliation, 2*time.Hour, posReconciliation.RunDaily)
+		},
+	})
+	if m.online == nil {
+		return
+	}
+	register(pluginkit.BackgroundJobSpec{
+		Name: "online-order-payments",
+		Run: func(ctx context.Context) {
+			jobs.RunPeriodicLocked(ctx, pool, "online-order-payments", jobs.AdvisoryLockKeyOnlineOrderPayments, time.Minute,
+				"job.online_order_payments.loop_started", "job.online_order_payments.loop_stopped",
+				func(ctx context.Context) {
+					if err := m.online.Sweep(ctx, pool); err != nil {
+						logging.InfraEvent(ctx, slog.LevelWarn, "job.online_order_payments.failed", logging.ErrorAttr(err))
+					}
+				})
 		},
 	})
 }

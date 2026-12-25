@@ -41,6 +41,11 @@ func saleVoidJournalKey(saleID string) string { return "sale_void:" + saleID }
 
 // saleTenderAccount is the account a resolved tender is debited to.
 func saleTenderAccount(method string) string {
+	if method == prepaidOrderTender {
+		// The money came in when the guest paid and is owed until now: the sale
+		// takes it off that, and puts nothing more into card clearing.
+		return saleAcctCustomerCredit
+	}
 	switch tender.Classify(method) {
 	case tender.Cash:
 		return saleAcctCash

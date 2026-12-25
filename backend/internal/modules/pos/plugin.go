@@ -47,6 +47,9 @@ var posManifest = pluginkit.New("pos").
 		pluginkit.Capability(plugincaps.CapFinancePost),
 		// Drawer and tender totals read the sale payments finance recorded.
 		pluginkit.Capability(plugincaps.CapFinanceDocuments),
+		// What a guest paid online for an order is held in the books until a
+		// till's sale takes it.
+		pluginkit.Capability(plugincaps.CapDepositHolding),
 		pluginkit.Capability(plugincaps.CapWorkflow),
 	).
 	// configure is Settings > POS (setPosFeatureSwitches, module settings).
@@ -136,7 +139,7 @@ var posManifest = pluginkit.New("pos").
 		"recallKitchenTicket", "getActiveKitchenTickets", "listTableChecks",
 		"splitCheckBySeat", "settleKitchenTickets", "printToShopPrinter",
 		"getOnlineOrderPage", "saveOnlineOrderPage", "replaceOnlineOrderLink",
-		"listOnlineOrders", "acceptOnlineOrder", "declineOnlineOrder", "markOnlineOrderReady",
+		"listOnlineOrders", "acceptOnlineOrder", "declineOnlineOrder", "markOnlineOrderReady", "refundOnlineOrder",
 	).
 	Publishes("pos.session.opened", "pos.session.closed", "pos.session.force_closed",
 		"pos.session.variance_exceeded", "pos.cash.adjusted").

@@ -182,6 +182,46 @@ export function buildSettingsIndex(): SettingsEntry[] {
       { needs: [], permission: 'settings:configure', focusable: false },
     ),
     ...plain(
+      'online-payments',
+      'Online payments',
+      'Your own Stripe account',
+      S('online-payments'),
+      [
+        {
+          label: 'Your own Stripe account',
+          hint: 'Take payments straight into your own account.',
+          keywords: 'stripe card payment provider secret key webhook signing secret checkout',
+        },
+        {
+          label: 'Let customers pay invoices online',
+          keywords: 'pay now button invoice link card online',
+        },
+      ],
+      { needs: [], permission: 'settings:configure', focusable: false },
+    ),
+    ...plain(
+      'texts',
+      'Text messages',
+      'Your own Twilio account',
+      S('texts'),
+      [
+        {
+          label: 'Your own Twilio account',
+          hint: 'Text customers about bookings and online orders.',
+          keywords: 'sms text message twilio account sid auth token sender phone number',
+        },
+        {
+          label: 'Text guests about online orders',
+          keywords: 'sms text online order accepted ready declined link',
+        },
+        {
+          label: 'Texts a day',
+          keywords: 'sms daily limit cap twilio bill',
+        },
+      ],
+      { needs: [], permission: 'settings:configure', focusable: false },
+    ),
+    ...plain(
       'setup',
       'Getting started',
       'Set-up steps',

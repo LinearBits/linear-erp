@@ -1,6 +1,6 @@
 # Upgrading to the December 2026 ERP release
 
-This release adds 93 ERP migrations and changes how several parts of the ERP behave. Read this page before you deploy it to a server that already has workspaces.
+This release adds 93 ERP migrations, and five more for card payments, text messages, campaign counts and online order messages, and changes how several parts of the ERP behave. Read this page before you deploy it to a server that already has workspaces.
 
 ## Before the deploy
 
@@ -43,6 +43,12 @@ Each server opens one more database connection than before, to listen for change
 | Till | The shift report has a new line for money that is not from sales. Only someone who may refund can pay back a table deposit |
 | Busy records | Two changes to the same record at the same moment can be refused with 429. Trying again works |
 | Shop installs | The nightly backup remembers its folder in `.backup-folder` |
+| Lists | Every list has **Archived**. It shows archived records too, each with **Restore**. A list whose records are all archived says so, in place of "Create your first…" |
+| Bookings | Marking a no-show bills the customer a fee once **Settings > Bookings > No-shows** holds a percentage. It starts at 0, which charges nothing |
+| Bookings and tickets | A product tracked by serial number or batch is invoiced automatically. The oldest serial number, or the batch that expires first, is taken |
+| Email campaigns | A message can hold bold and italic text, headings, lists and links. Opens and clicks are counted unless the campaign turns that off |
+| Course import and certifications | They follow the allowed-network list, like the rest of the ERP |
+| Online orders | The guest is emailed when the order is received, accepted, ready or declined, if they left an address. A company with card payments can let guests pay on the page |
 
 Workspace erasure stays off until you set `WORKSPACE_ERASURE_ENABLED=true`. [Configuration](CONFIGURATION.md) explains that setting and how to replace the encryption key.
 
@@ -53,21 +59,43 @@ A company with table service can open a public page where guests order for colle
 1. Choose the menu, the opening hours and, for delivery, the product that is charged as the fee.
 2. Save, then share the link. **New link** stops the old one at once.
 3. At the till, **Online orders** counts the new ones. Accepting an order sends it to the kitchen and tells the guest when it is ready. **Take payment** puts it in the cart, and paying the sale finishes it.
+4. To take card payment on the page, connect Stripe (see below), turn on **Let guests pay online orders on the page** under **Settings > Online payments**, and choose **How guests pay** on the ordering page: at the shop, online or at the shop, or online only. An order that must be paid online reaches the tills once it is paid, and is called off after 20 minutes without payment. A paid order shows **Paid online**, and **Complete the sale** rings it up without taking money again. Declining a paid order, or a guest cancelling one that is still new, sends the money back to the card; a refund that did not go through stays in the list as **Refund needed** with **Refund now**.
 
 The LinearBits site must be deployed with this release too: it is what leaves its own header off `/erp/order/...`.
 
+## Card payments, text messages and campaign counts
+
+All three are off until a company sets them up. They use the company's own accounts, so the server needs no new setting. It does need `APP_BASE_URL` (the host sets it from its public address) and `APP_ENCRYPTION_KEY`, as before: without the first, no address for Stripe or Twilio is shown.
+
+**Card payments (Settings > Online payments).** The company pastes a Stripe secret key (a restricted key needs write access to Checkout Sessions, and to Refunds if guests pay online orders), adds the endpoint address the page shows to Stripe (Developers > Webhooks) with these five events, and pastes the signing secret back:
+
+- `checkout.session.completed`
+- `checkout.session.async_payment_succeeded`
+- `checkout.session.async_payment_failed`
+- `checkout.session.expired`
+- `charge.refunded`
+
+After that, an invoice opened from a shared link or from the customer's own page has **Pay now**. The customer pays on Stripe's page, and the payment is recorded against the invoice when Stripe confirms it. A payment that cannot be recorded (the invoice was paid or cancelled meanwhile, or the amount differs) is kept under **Payments to check** on the same settings page and on the invoice, never dropped. The money reaches the bank as a payout: match it under **Finance > Bank reconciliation > Card payout**.
+
+**Text messages (Settings > Text messages).** The company connects its own Twilio account and sends itself a test text. To let customers stop the texts by answering STOP, it gives Twilio the address the page shows. Then it turns texts on for appointments and reservations under **Settings > Bookings**; texts about online orders have their own switch on the Text messages page. The company sets its own limit of texts a day (200 to start), and one number gets at most 10 a day.
+
+**Campaign counts.** Each campaign mail carries a small image and rewritten links, so the report can show who opened and who clicked. Sent campaigns from before this release show no counts.
+
 ## Known limits
 
-- A guest pays an online order at the shop or on delivery, not on the page. They follow it on its own link, because no email or text message is sent.
+- An online order paid on the page books its tax when the till rings it up, not when the card is charged. Stripe's fees are not booked. A return of such a sale is refunded by the till's own rules, not to the card.
+- A till that is offline cannot complete an order that was paid online.
 - An offline sale or return that arrives after an approved stock count is now offset with a reconciliation adjustment so stock on hand matches the shelf count; tracked serial/batch items that already recorded unit differences raise a warning log for review.
 - A layaway of an archived bundle can now be collected without restoring the bundle first.
 - Stand-in approvers can now decide remote till approval requests on behalf of an absent approver (recording both users).
 - Non-POS sales invoices and collected layaways now earn loyalty points when paid in full (and reverse pro rata on credit notes or voids).
 - The online ordering page now supports Cloudflare Turnstile when configured, separates cancellation rate limits from order creation, adds a per-minute burst cap, and stops declined or cancelled orders from burning the restaurant's hourly live order quota.
 - An ordering page takes 60 live orders an hour (25 unaccepted at once), and three open orders from one phone number. It does not offer products that are age-restricted, sold by weight, or tracked by serial number or batch.
-- Invoices shared by link cannot be paid online, and no-show fees are not charged automatically.
-- Booking and ticketing do not make automatic invoices for products tracked by serial number or batch.
+- Card payments go through Stripe only. For an invoice, a refund made in Stripe is flagged for review, not booked: record the credit note in the ERP as well. The ERP starts a Stripe refund only for an online order.
+- Staff cannot choose which serial number or batch a booking or a ticket takes.
+- A no-show fee is billed at once only when the booking has a customer and is not paid yet. Otherwise it waits on the Bookings page.
+- Text messages need the company's own Twilio account. Browser notifications show only while the order page, or the till, is open in a browser.
+- Opens are an estimate: a mail program that blocks pictures counts none, and one that loads them ahead counts one that nobody read.
 - An older invoice at a tax rate the country does not use is refused as an electronic invoice.
-- Course import and certifications do not check the allowed-network list.
 - Electronic invoices are made and checked here, but not sent to a tax authority. That needs an account with each authority.
 - Screens are in English. Receipts, invoices and account names can print in Arabic.

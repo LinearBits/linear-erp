@@ -19,6 +19,7 @@ import { useErpResource } from '@erp-platform/api/useErpResource';
 import { useErpBootstrap, useErpCan, useErpCurrency } from '@erp/hooks/useErpSession';
 import { useQueryParam, useQueryText } from '@erp/hooks/useQueryParam';
 import { useScreenPref, useViewMode } from '@erp/hooks/useScreenPref';
+import { FirstVisitOrArchived } from '@erp/components/ArchivedOnlyEmpty';
 import { ButtonLink } from '@erp/components/ButtonLink';
 import { LoadFailed as RefreshFailed } from '@erp/components/CommerceBlocks';
 import { ErpMenu } from '@erp/components/ErpMenu';
@@ -300,17 +301,26 @@ export default function CatalogHubPage() {
         {products.error && items.length === 0 ? null : noMatches ? (
           <NoMatches query={query} onClear={clearFilters} />
         ) : firstVisit ? (
-          <EmptyStatePresentational
+          <FirstVisitOrArchived
+            entity="Product"
+            scope="catalog-hub"
+            plural="products"
             icon={PackageSearchIcon}
-            title={canCreate ? 'Add your first product' : 'No products yet'}
-            description={
-              showStock
-                ? 'Everything you sell or stock shows here with its price and what is on hand.'
-                : 'Everything you sell or stock shows here with its price.'
-            }
+            listPath={erpModulePath('catalog', 'products')}
+            action={canCreate && <NewButton noun="product" to={NEW_PRODUCT} shortcut={false} />}
           >
-            {canCreate && <NewButton noun="product" to={NEW_PRODUCT} shortcut={false} />}
-          </EmptyStatePresentational>
+            <EmptyStatePresentational
+              icon={PackageSearchIcon}
+              title={canCreate ? 'Add your first product' : 'No products yet'}
+              description={
+                showStock
+                  ? 'Everything you sell or stock shows here with its price and what is on hand.'
+                  : 'Everything you sell or stock shows here with its price.'
+              }
+            >
+              {canCreate && <NewButton noun="product" to={NEW_PRODUCT} shortcut={false} />}
+            </EmptyStatePresentational>
+          </FirstVisitOrArchived>
         ) : view === 'list' ? (
           <ProductTable
             views={views}

@@ -62,7 +62,7 @@ func seedShop(ctx context.Context, t *testing.T, pool *pgxpool.Pool, key []byte,
 	t.Cleanup(func() {
 		for _, table := range []string{
 			"employees", "workflow_executions", "workflows", "workflow_secrets", "webhook_delivery_queue", "webhooks",
-			"user_preferences", "company_mail_accounts", "tenant_oidc_secrets", "workspace_members", "companies",
+			"user_preferences", "company_mail_accounts", "online_payment_accounts", "company_text_accounts", "online_orders", "tenant_oidc_secrets", "workspace_members", "companies",
 		} {
 			_, _ = pool.Exec(context.Background(), `DELETE FROM `+table+` WHERE tenant_id = $1`, s.tenant)
 		}
@@ -85,6 +85,13 @@ func seedShop(ctx context.Context, t *testing.T, pool *pgxpool.Pool, key []byte,
 		s.tenant, s.user, seal("mfa-secrets", s.user, "seed"), seal("mfa-secrets", s.user, "pending"))
 	exec(`INSERT INTO company_mail_accounts (id, tenant_id, company_id, host, port, username, password_sealed, from_address) VALUES ($1, $2, $3, 'mail.example.test', 587, 'shop', $4, 'shop@example.test')`,
 		"cm-"+s.user, s.tenant, s.company, seal("company-mail", s.company, "mail"))
+	exec(`INSERT INTO online_payment_accounts (id, tenant_id, company_id, provider, secret_key_sealed, webhook_secret_sealed, webhook_key) VALUES ($1, $2, $3, 'stripe', $4, $5, $1)`,
+		"op-"+s.user, s.tenant, s.company, seal("online-payments", s.company, "pay key"), seal("online-payments", s.company, "pay signing"))
+	exec(`INSERT INTO company_text_accounts (id, tenant_id, company_id, account_sid, auth_token_sealed, sender, reply_key) VALUES ($1, $2, $3, $5, $4, '+15550100000', $1)`,
+		"ct-"+s.user, s.tenant, s.company, seal("company-text", s.company, "text"), "AC"+strings.Repeat("a", 32))
+	exec(`INSERT INTO online_orders (id, tenant_id, company_id, order_number, secret_hash, request_hash, order_type, lines, link_token_sealed)
+		VALUES ($1, $2, $3, 'WEB-1', encode(sha256(('s' || $1)::bytea), 'hex'), encode(sha256(('r' || $1)::bytea), 'hex'), 'takeaway', '[]', $4)`,
+		"oo-"+s.user, s.tenant, s.company, seal("online-order-links", s.company, "link"))
 	exec(`INSERT INTO webhooks (id, tenant_id, company_id, url, secret, events) VALUES ($1, $2, $3, 'https://example.test', $4, '["*"]')`,
 		"wh-"+s.user, s.tenant, s.company, seal("webhook-secrets", "", "hook"))
 	exec(`INSERT INTO webhook_delivery_queue (id, webhook_id, tenant_id, company_id, event, url, secret, payload) VALUES ($1, $2, $3, $4, 'sale.created', 'https://example.test', $5, '{}')`,
@@ -111,13 +118,17 @@ func (s shop) hire(ctx context.Context, t *testing.T, pool *pgxpool.Pool, key []
 func (s shop) opens(ctx context.Context, t *testing.T, pool *pgxpool.Pool, key []byte) {
 	t.Helper()
 	for want, q := range map[string]struct{ purpose, scope, sql, arg string }{
-		"oidc":       {"workspace-secrets", s.tenant, `SELECT oidc_client_secret_enc FROM tenant_oidc_secrets WHERE tenant_id = $1::uuid`, s.tenant},
-		"seed":       {"mfa-secrets", s.user, `SELECT security_settings->>'totp_secret' FROM user_preferences WHERE user_id = $1`, s.user},
-		"pending":    {"mfa-secrets", s.user, `SELECT security_settings->>'totp_secret_pending' FROM user_preferences WHERE user_id = $1`, s.user},
-		"mail":       {"company-mail", s.company, `SELECT password_sealed FROM company_mail_accounts WHERE id = 'cm-' || $1`, s.user},
-		"hook":       {"webhook-secrets", "", `SELECT secret FROM webhooks WHERE id = 'wh-' || $1`, s.user},
-		"credential": {"workflow-secrets", s.company, `SELECT encrypted_value FROM workflow_secrets WHERE id = 'ws-' || $1`, s.user},
-		`{"a":1}`:    {"workflow-secrets", s.company, `SELECT input_params->>'trigger' FROM workflow_executions WHERE id = 'we-' || $1`, s.user},
+		"oidc":        {"workspace-secrets", s.tenant, `SELECT oidc_client_secret_enc FROM tenant_oidc_secrets WHERE tenant_id = $1::uuid`, s.tenant},
+		"seed":        {"mfa-secrets", s.user, `SELECT security_settings->>'totp_secret' FROM user_preferences WHERE user_id = $1`, s.user},
+		"pending":     {"mfa-secrets", s.user, `SELECT security_settings->>'totp_secret_pending' FROM user_preferences WHERE user_id = $1`, s.user},
+		"mail":        {"company-mail", s.company, `SELECT password_sealed FROM company_mail_accounts WHERE id = 'cm-' || $1`, s.user},
+		"pay key":     {"online-payments", s.company, `SELECT secret_key_sealed FROM online_payment_accounts WHERE id = 'op-' || $1`, s.user},
+		"pay signing": {"online-payments", s.company, `SELECT webhook_secret_sealed FROM online_payment_accounts WHERE id = 'op-' || $1`, s.user},
+		"text":        {"company-text", s.company, `SELECT auth_token_sealed FROM company_text_accounts WHERE id = 'ct-' || $1`, s.user},
+		"link":        {"online-order-links", s.company, `SELECT link_token_sealed FROM online_orders WHERE id = 'oo-' || $1`, s.user},
+		"hook":        {"webhook-secrets", "", `SELECT secret FROM webhooks WHERE id = 'wh-' || $1`, s.user},
+		"credential":  {"workflow-secrets", s.company, `SELECT encrypted_value FROM workflow_secrets WHERE id = 'ws-' || $1`, s.user},
+		`{"a":1}`:     {"workflow-secrets", s.company, `SELECT input_params->>'trigger' FROM workflow_executions WHERE id = 'we-' || $1`, s.user},
 	} {
 		var sealed string
 		require.NoError(t, pool.QueryRow(ctx, q.sql, q.arg).Scan(&sealed))

@@ -15,11 +15,13 @@ import (
 	"github.com/LinearBits/linear-erp/internal/pkg/companyday"
 	"github.com/LinearBits/linear-erp/internal/pkg/conv"
 	"github.com/LinearBits/linear-erp/internal/pkg/defaultwarehouse"
+	"github.com/LinearBits/linear-erp/internal/pkg/money"
 	"github.com/LinearBits/linear-erp/internal/pkg/possettings"
 	"github.com/LinearBits/linear-erp/internal/platform/db"
 	apperr "github.com/LinearBits/linear-erp/internal/platform/errors"
 	"github.com/LinearBits/linear-erp/internal/platform/logging"
 	"github.com/LinearBits/linear-erp/internal/platform/plugincaps"
+	"github.com/LinearBits/linear-erp/internal/platform/pluginkit"
 	"github.com/LinearBits/linear-erp/internal/platform/tenant"
 )
 
@@ -45,6 +47,8 @@ var (
 	errAlreadyPaid  = apperr.Conflict("This online order was already paid at a till.")
 	errOrderIsOver  = apperr.Conflict("This online order was called off, so it cannot be paid.")
 	errOrderHandled = apperr.Conflict("Somebody else already dealt with this online order.")
+	errNotPaidYet   = apperr.Conflict("The guest has not paid this online order yet.")
+	errPayReview    = apperr.Conflict("A payment for this online order could not be recorded. Look at it under Online payments, then decline the order.")
 )
 
 // Order is an online order as the tills see it.
@@ -63,18 +67,23 @@ type Order struct {
 	ReadyAt   *time.Time `json:"ready_at,omitempty"`
 	Reason    string     `json:"reason,omitempty"`
 	TicketID  string     `json:"kitchen_ticket_id,omitempty"`
+	Money
 
 	warehouseID, saleID string
 }
 
 const orderColumns = `id, order_number, status, order_type, guest_name, phone, address, note, lines, currency, prices_include_tax,
 	subtotal::float8, service_charge::float8, tax::float8, total::float8, created_at, wanted_at, ready_at, reason,
-	COALESCE(kitchen_ticket_id, ''), COALESCE(warehouse_id, ''), COALESCE(sale_id, '')`
+	COALESCE(kitchen_ticket_id, ''), COALESCE(warehouse_id, ''), COALESCE(sale_id, ''),
+	pay_online, pay_review, pay_expires_at, paid_amount::float8, sale_paid_amount::float8, refund_due_amount::float8,
+	refunded_amount::float8, refund_problem`
 
 func scanOrder(row pgx.CollectableRow) (Order, error) {
 	var o Order
 	err := row.Scan(&o.ID, &o.Number, &o.Status, &o.OrderType, &o.GuestName, &o.Phone, &o.Address, &o.Note, &o.Lines, &o.Currency, &o.PricesIncludeTax,
-		&o.Subtotal, &o.ServiceCharge, &o.Tax, &o.Total, &o.CreatedAt, &o.WantedAt, &o.ReadyAt, &o.Reason, &o.TicketID, &o.warehouseID, &o.saleID)
+		&o.Subtotal, &o.ServiceCharge, &o.Tax, &o.Total, &o.CreatedAt, &o.WantedAt, &o.ReadyAt, &o.Reason, &o.TicketID, &o.warehouseID, &o.saleID,
+		&o.PayOnline, &o.payReview, &o.payExpiresAt, &o.Paid, &o.salePaid, &o.RefundDue, &o.Refunded, &o.RefundProblem)
+	o.stand()
 	return o, err
 }
 
@@ -145,8 +154,11 @@ func (s *Service) List(ctx context.Context, req ListRequest) (*OrderList, error)
 		return nil, err
 	}
 	scope := tenant.FromContext(ctx)
+	// An order that still waits for its guest to pay is nobody's work yet, and
+	// one that is over stays until what is owed to its guest went back.
 	rows, err := db.Querier(ctx, s.deps.DB).Query(ctx, `SELECT `+orderColumns+` FROM online_orders
-		WHERE tenant_id = $1 AND company_id = $2 AND finished_at IS NULL AND ($3::text[] IS NULL OR warehouse_id IS NULL OR warehouse_id = ANY($3))
+		WHERE tenant_id = $1 AND company_id = $2 AND (finished_at IS NULL OR refund_due_amount > 0) AND NOT `+unpaidSQL+`
+			AND ($3::text[] IS NULL OR warehouse_id IS NULL OR warehouse_id = ANY($3))
 		ORDER BY created_at, id LIMIT $4`, scope.TenantID, scope.CompanyID, branches, maxListed)
 	if err != nil {
 		return nil, fmt.Errorf("list online orders: %w", err)
@@ -215,6 +227,9 @@ func (s *Service) decide(ctx context.Context, req TillRequest, action string, do
 		if out, err = s.load(ctx, o.ID, false); err != nil {
 			return err
 		}
+		if err := s.tell(ctx, out, action); err != nil {
+			return err
+		}
 		return s.audit(ctx, "OnlineOrder", o.ID, action, map[string]any{"order_number": o.Number, "from": o.Status, "to": out.Status})
 	})
 	if err != nil {
@@ -247,8 +262,14 @@ func (s *Service) Accept(ctx context.Context, req AcceptRequest) (*Accepted, err
 	}
 	out := &Accepted{}
 	order, err := s.decide(ctx, req.TillRequest, "online_order_accepted", func(ctx context.Context, q db.DBTX, o *Order) error {
-		if o.Status != statusNew {
+		switch {
+		case o.Status != statusNew:
 			return errOrderHandled
+		case o.PayState == payChecking:
+			return errPayReview
+		case o.PayOnline && o.Held <= 0:
+			// Nothing is cooked for an order its guest must pay first.
+			return errNotPaidYet
 		}
 		now := s.deps.Now(ctx)
 		readyAt := now.Add(time.Duration(req.Minutes) * time.Minute)
@@ -288,6 +309,10 @@ func (s *Service) fire(ctx context.Context, req AcceptRequest, o *Order, readyAt
 	}
 	if o.Note != "" {
 		notes = append(notes, o.Note)
+	}
+	if o.Held > 0 {
+		// Whoever hands the food over must not ask for the money again.
+		notes = append(notes, "PAID ONLINE")
 	}
 	ticket := posservice.FireKitchenTicketRequest{
 		RegisterID: req.RegisterID, SessionID: req.SessionID, OrderType: o.OrderType, TableLabel: "Online " + o.Number, Notes: strings.Join(notes, "\n"),
@@ -333,13 +358,22 @@ type DeclineRequest struct {
 	Reason string `json:"reason"`
 }
 
-// Decline calls off an order that is not paid: one the shop cannot make, or one
-// nobody collected. What the kitchen has of it is cancelled with it.
+// Decline calls off an order no till sale took the money for: one the shop
+// cannot make, or one nobody collected. What the kitchen has of it is cancelled
+// with it, and what its guest paid online goes back to them.
 func (s *Service) Decline(ctx context.Context, req DeclineRequest) (*Order, error) {
 	reason := oneLine(req.Reason)
 	if reason == "" || len([]rune(reason)) > maxReason {
 		return nil, apperr.Validation(fmt.Sprintf("tell the guest why, in at most %d characters", maxReason))
 	}
+	order, err := s.decline(ctx, req, reason)
+	if err != nil || order.RefundDue <= 0 {
+		return order, err
+	}
+	return s.afterRefund(ctx, order.ID)
+}
+
+func (s *Service) decline(ctx context.Context, req DeclineRequest, reason string) (*Order, error) {
 	return s.decide(ctx, req.TillRequest, "online_order_declined", func(ctx context.Context, q db.DBTX, o *Order) error {
 		if !slices.Contains([]string{statusNew, statusAccepted, statusReady}, o.Status) {
 			return errOrderHandled
@@ -350,7 +384,8 @@ func (s *Service) Decline(ctx context.Context, req DeclineRequest) (*Order, erro
 			}
 		}
 		scope := tenant.FromContext(ctx)
-		if _, err := q.Exec(ctx, `UPDATE online_orders SET status = 'declined', reason = $4, finished_at = now(), finished_by_id = NULLIF($5, ''), updated_at = now()
+		if _, err := q.Exec(ctx, `UPDATE online_orders SET status = 'declined', reason = $4, finished_at = now(), finished_by_id = NULLIF($5, ''),
+				refund_due_amount = `+owedBackSQL+`, updated_at = now()
 			WHERE tenant_id = $1 AND company_id = $2 AND id = $3`, scope.TenantID, scope.CompanyID, o.ID, reason, scope.UserID); err != nil {
 			return fmt.Errorf("decline the online order: %w", err)
 		}
@@ -379,9 +414,18 @@ func (s *Service) OrderSold(ctx context.Context, sale plugincaps.OnlineOrderSale
 	if err == nil {
 		err = s.payable(ctx, o, sale)
 	}
+	if err == nil && o.saleID == sale.SaleID {
+		return nil
+	}
+	var prepaid float64
+	if err == nil {
+		prepaid, err = o.prepaidFor(sale)
+	}
 	if err != nil {
 		var refused *apperr.AppError
-		if !sale.Replay || !errors.As(err, &refused) {
+		// A sale that takes what the guest paid online cannot stand without
+		// its order: nothing would be behind that tender.
+		if !sale.Replay || sale.Prepaid > 0 || !errors.As(err, &refused) {
 			return err
 		}
 		// The guest paid while the till was offline. The sale stands; what is
@@ -390,17 +434,47 @@ func (s *Service) OrderSold(ctx context.Context, sale plugincaps.OnlineOrderSale
 			slog.String("order_id", sale.OrderID), slog.String("sale_id", sale.SaleID), logging.ErrorAttr(err))
 		return s.audit(ctx, "OnlineOrder", sale.OrderID, "online_order_sale_not_linked", map[string]any{"sale_id": sale.SaleID, "why": err.Error()})
 	}
-	if o.saleID == sale.SaleID {
-		return nil
+	if prepaid > 0 {
+		deposits, err := s.deposits.Resolve(ctx)
+		if errors.Is(err, plugincaps.ErrCapabilityUnavailable) {
+			return errNoLedger
+		}
+		if err != nil {
+			return err
+		}
+		if _, err := deposits.ReleaseDeposit(ctx, plugincaps.ReleaseDepositRequest{
+			For: o.owner(), Outcome: plugincaps.DepositSold, Amount: prepaid, SaleID: sale.SaleID, IdempotencyKey: "online-order-sale:" + sale.SaleID,
+		}); err != nil {
+			return err
+		}
 	}
+	// What the sale did not take of the guest's money goes back to them.
 	scope := tenant.FromContext(ctx)
 	if _, err := db.Querier(ctx, s.deps.DB).Exec(ctx, `UPDATE online_orders SET status = 'completed', sale_id = $4, customer_id = NULLIF($5, ''),
-			register_id = COALESCE(NULLIF($6, ''), register_id), finished_at = now(), finished_by_id = NULLIF($7, ''), updated_at = now()
+			register_id = COALESCE(NULLIF($6, ''), register_id), finished_at = now(), finished_by_id = NULLIF($7, ''),
+			sale_paid_amount = $8, refund_due_amount = paid_amount - refunded_amount - $8, updated_at = now()
 		WHERE tenant_id = $1 AND company_id = $2 AND id = $3`,
-		scope.TenantID, scope.CompanyID, o.ID, sale.SaleID, sale.CustomerID, sale.RegisterID, scope.UserID); err != nil {
+		scope.TenantID, scope.CompanyID, o.ID, sale.SaleID, sale.CustomerID, sale.RegisterID, scope.UserID, prepaid); err != nil {
 		return fmt.Errorf("finish the online order: %w", err)
 	}
-	return s.audit(ctx, "OnlineOrder", o.ID, "online_order_paid", map[string]any{"order_number": o.Number, "sale_id": sale.SaleID})
+	return s.audit(ctx, "OnlineOrder", o.ID, "online_order_paid", map[string]any{"order_number": o.Number, "sale_id": sale.SaleID, "paid_online": prepaid})
+}
+
+// prepaidFor is what a sale takes of what the guest paid online: all that is
+// held for the order, up to what the sale costs. A sale that takes another
+// amount is refused, so the guest is not charged twice and no sale spends money
+// that is not there.
+func (o *Order) prepaidFor(sale plugincaps.OnlineOrderSale) (float64, error) {
+	decimals := money.Decimals(o.Currency)
+	want := money.Round(min(o.Held, max(sale.Total, 0)), decimals)
+	switch got := money.ToMinor(sale.Prepaid, decimals); {
+	case got == money.ToMinor(want, decimals):
+		return want, nil
+	case got < money.ToMinor(want, decimals):
+		return 0, apperr.Validation(fmt.Sprintf("The guest paid %s for this order online. Take %s of it as “Paid online” and collect only what is left.",
+			o.amount(o.Held), o.amount(want)))
+	}
+	return 0, apperr.Validation(fmt.Sprintf("Only %s of the guest's online payment is held for this order.", o.amount(want)))
 }
 
 // payable refuses a sale that would pay for the order a second time, before it
@@ -432,20 +506,38 @@ func (s *Service) payable(ctx context.Context, o *Order, sale plugincaps.OnlineO
 }
 
 // SaleVoided makes the order that the voided sale paid for wait for its payment
-// again, in the void's transaction. The till can also call it off.
+// again, in the void's transaction. What the sale took of the guest's online
+// payment is held for the order again. The till can also call it off, which
+// gives that money back.
 func (s *Service) SaleVoided(ctx context.Context, saleID string) error {
 	scope := tenant.FromContext(ctx)
-	var id string
-	err := db.Querier(ctx, s.deps.DB).QueryRow(ctx, `UPDATE online_orders SET status = 'ready', sale_id = NULL, customer_id = NULL,
-			finished_at = NULL, finished_by_id = NULL, updated_at = now()
-		WHERE tenant_id = $1 AND company_id = $2 AND sale_id = $3 RETURNING id`, scope.TenantID, scope.CompanyID, saleID).Scan(&id)
+	q := db.Querier(ctx, s.deps.DB)
+	var id, number string
+	var took float64
+	err := q.QueryRow(ctx, `SELECT id, order_number, sale_paid_amount::float8 FROM online_orders
+		WHERE tenant_id = $1 AND company_id = $2 AND sale_id = $3 FOR UPDATE`, scope.TenantID, scope.CompanyID, saleID).Scan(&id, &number, &took)
 	if errors.Is(err, pgx.ErrNoRows) {
 		return nil
 	}
 	if err != nil {
+		return fmt.Errorf("find the online order of a voided sale: %w", err)
+	}
+	if took > 0 {
+		deposits, err := pluginkit.ResolveToUndo[plugincaps.DepositHoldingPort](ctx, s.deps.Registry, plugincaps.CapDepositHolding)
+		if err != nil {
+			return err
+		}
+		owner := plugincaps.DepositOwner{Type: plugincaps.DepositForOnlineOrder, ID: id, Number: number}
+		if _, err := deposits.ReturnSoldDeposit(ctx, owner, saleID); err != nil {
+			return err
+		}
+	}
+	if _, err := q.Exec(ctx, `UPDATE online_orders SET status = 'ready', sale_id = NULL, customer_id = NULL,
+			finished_at = NULL, finished_by_id = NULL, sale_paid_amount = 0, updated_at = now()
+		WHERE tenant_id = $1 AND company_id = $2 AND id = $3`, scope.TenantID, scope.CompanyID, id); err != nil {
 		return fmt.Errorf("reopen the online order of a voided sale: %w", err)
 	}
-	return s.audit(ctx, "OnlineOrder", id, "online_order_sale_voided", map[string]any{"sale_id": saleID})
+	return s.audit(ctx, "OnlineOrder", id, "online_order_sale_voided", map[string]any{"sale_id": saleID, "paid_online": took})
 }
 
 var _ plugincaps.OnlineOrderSalesPort = (*Service)(nil)

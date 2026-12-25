@@ -13,6 +13,8 @@ import type { ErpFilterValue } from '@erp/kit/entityViews';
 import { useCellCopyShortcut } from '@erp/hooks/useCellCopyShortcut';
 import { usePinnedTableColumns } from '@erp/hooks/usePinnedTableColumns';
 import { DataTable, type DataTableColumn, type SortValue } from './DataTable';
+import { ArchivedOnlyEmpty, archivedOnlyTitle } from './ArchivedOnlyEmpty';
+import { ArchivedBadge } from './ArchivedRibbon';
 import { EntityBulkBar } from './EntityBulkBar';
 import { EntityFirstVisit } from './EntityFirstVisit';
 import { EntityReview, type EntityReviewControls } from './EntityReview';
@@ -85,6 +87,8 @@ interface EntityTableBoardAndGridProps {
   firstVisit?: boolean | undefined;
   /** The list is empty because every record in it is archived. */
   allArchived?: boolean | undefined;
+  /** Lists the archived records too; absent when the list is not empty because of them. */
+  onShowArchived?: (() => void) | undefined;
   /**
    * The rows or cards are the previous page's, still on screen while the next
    * one loads: nothing here opens, ticks or acts on them.
@@ -167,6 +171,7 @@ export function EntityTableBoardAndGrid({
   isStatusFiltered = false,
   firstVisit = false,
   allArchived = false,
+  onShowArchived,
   rowsHeld = false,
   boardLoading,
   boardHasData,
@@ -273,6 +278,12 @@ export function EntityTableBoardAndGrid({
           onCreate={mayCreate ? onOpenCreate : undefined}
           onReload={mode === 'board' ? onReloadBoard : onReloadResource}
         />
+      ) : mode === 'board' && groupField && allArchived ? (
+        <ArchivedOnlyEmpty
+          icon={Icon}
+          plural={surface.title.toLowerCase()}
+          onShow={onShowArchived}
+        />
       ) : mode === 'board' && groupField ? (
         <>
           {boardError && (
@@ -312,6 +323,12 @@ export function EntityTableBoardAndGrid({
                 >
                   {onRecordTitle(record)}
                 </button>
+                {record.archived === true && (
+                  <ArchivedBadge
+                    className="mt-1"
+                    state={{ kind: 'archived', label: 'Archived', tone: 'warn' }}
+                  />
+                )}
                 {boardCardFields.length > 0 && (
                   <dl className={cn(chromeText.xs, 'mt-1 flex flex-col gap-0.5 text-ink2')}>
                     {boardCardFields.map((field) => (
@@ -432,20 +449,30 @@ export function EntityTableBoardAndGrid({
                           <Icon aria-hidden="true" className="size-5" />
                         </span>
                       ),
-                      title: statusLabel
-                        ? `No ${statusLabel.toLowerCase()} ${surface.title.toLowerCase()}`
-                        : allArchived
-                          ? `All ${surface.title.toLowerCase()} are archived`
+                      title: allArchived
+                        ? archivedOnlyTitle(surface.title.toLowerCase())
+                        : statusLabel
+                          ? `No ${statusLabel.toLowerCase()} ${surface.title.toLowerCase()}`
                           : `No ${surface.title.toLowerCase()} yet`,
-                      ...(onShowAll
-                        ? {
-                            action: (
-                              <Btn variant="quiet" onClick={onShowAll}>
-                                Show all {surface.title.toLowerCase()}
-                              </Btn>
-                            ),
-                          }
-                        : {}),
+                      ...(allArchived
+                        ? onShowArchived
+                          ? {
+                              action: (
+                                <Btn variant="quiet" onClick={onShowArchived}>
+                                  Show archived
+                                </Btn>
+                              ),
+                            }
+                          : {}
+                        : onShowAll
+                          ? {
+                              action: (
+                                <Btn variant="quiet" onClick={onShowAll}>
+                                  Show all {surface.title.toLowerCase()}
+                                </Btn>
+                              ),
+                            }
+                          : {}),
                     }
               }
             />

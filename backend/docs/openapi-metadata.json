@@ -4804,6 +4804,7 @@
     "getCollectionsWorklist",
     "getCommissionPayout",
     "getCompanyMail",
+    "getCompanyText",
     "getConsolidatedStatements",
     "getCostCenterDefaults",
     "getCustomRolePermissions",
@@ -4845,6 +4846,8 @@
     "getMyShifts",
     "getMyTraining",
     "getOnlineOrderPage",
+    "getOnlinePaymentAttempts",
+    "getOnlinePayments",
     "getOpenItems",
     "getOpeningBalances",
     "getOrderDeposits",
@@ -5001,6 +5004,7 @@
     "markCommissionEntriesPaid",
     "markNoShow",
     "markOnlineOrderReady",
+    "markOnlinePaymentReviewed",
     "markPayslipPaymentFailed",
     "markPendingRefundManual",
     "markReservationNoShow",
@@ -5032,6 +5036,7 @@
     "postOpeningBalances",
     "prepareFinalSettlement",
     "previewCampaign",
+    "previewCampaignMail",
     "previewCollectionNotice",
     "previewCreditNote",
     "previewCustomerMerge",
@@ -5074,6 +5079,7 @@
     "refreshSegment",
     "refundCredit",
     "refundExchangeCredit",
+    "refundOnlineOrder",
     "refundOrderDeposit",
     "registerWebhook",
     "reimburseExpense",
@@ -5089,7 +5095,9 @@
     "removeAttachment",
     "removeBankStatementLines",
     "removeCompanyMail",
+    "removeCompanyText",
     "removeCustomerContact",
+    "removeOnlinePayments",
     "removePermissionPair",
     "removePosStaff",
     "renewMembership",
@@ -5144,12 +5152,14 @@
     "saveApprovalStandIn",
     "saveBookingPage",
     "saveCompanyMail",
+    "saveCompanyText",
     "saveCustomField",
     "saveCustomerContact",
     "saveCustomerPage",
     "saveDashboardTemplate",
     "saveModuleSettings",
     "saveOnlineOrderPage",
+    "saveOnlinePayments",
     "saveOpeningBalances",
     "savePermissionPair",
     "savePrivacySettings",
@@ -5285,6 +5295,7 @@
     "getCollectionsWorklist",
     "getCommissionPayout",
     "getCompanyMail",
+    "getCompanyText",
     "getConsolidatedStatements",
     "getCostCenterDefaults",
     "getCustomRolePermissions",
@@ -5326,6 +5337,8 @@
     "getMyShifts",
     "getMyTraining",
     "getOnlineOrderPage",
+    "getOnlinePaymentAttempts",
+    "getOnlinePayments",
     "getOpenItems",
     "getOpeningBalances",
     "getOrderDeposits",
@@ -5461,6 +5474,7 @@
     "planReplenishment",
     "platformListPlans",
     "previewCampaign",
+    "previewCampaignMail",
     "previewCollectionNotice",
     "previewCustomerMerge",
     "previewLeaveRequest",
@@ -5690,7 +5704,10 @@
       "rfq_id"
     ],
     "billBooking": [
-      "id"
+      "batches",
+      "id",
+      "serial_numbers",
+      "warehouse_id"
     ],
     "billPurchaseOrder": [
       "due_at",
@@ -5931,7 +5948,10 @@
       "statement_date"
     ],
     "completeBooking": [
-      "id"
+      "batches",
+      "id",
+      "serial_numbers",
+      "warehouse_id"
     ],
     "completeEvent": [
       "id"
@@ -6411,6 +6431,7 @@
     ],
     "getCommissionPayout": [],
     "getCompanyMail": [],
+    "getCompanyText": [],
     "getConsolidatedStatements": [
       "company_ids",
       "date_from",
@@ -6545,6 +6566,11 @@
       "offset"
     ],
     "getOnlineOrderPage": [],
+    "getOnlinePaymentAttempts": [
+      "invoice_id",
+      "needs_review"
+    ],
+    "getOnlinePayments": [],
     "getOpenItems": [
       "as_of",
       "party_id",
@@ -6973,6 +6999,7 @@
       "campaign_id",
       "limit",
       "offset",
+      "read",
       "status"
     ],
     "listCompanyUserSessions": [
@@ -7189,6 +7216,9 @@
       "register_id",
       "session_id"
     ],
+    "markOnlinePaymentReviewed": [
+      "id"
+    ],
     "markPayslipPaymentFailed": [
       "payslip_id",
       "reason",
@@ -7335,6 +7365,9 @@
     ],
     "previewCampaign": [
       "segment_id"
+    ],
+    "previewCampaignMail": [
+      "campaign_id"
     ],
     "previewCollectionNotice": [
       "customer_id",
@@ -7611,6 +7644,11 @@
       "return_id",
       "session_id"
     ],
+    "refundOnlineOrder": [
+      "order_id",
+      "register_id",
+      "session_id"
+    ],
     "refundOrderDeposit": [
       "amount",
       "approval_token",
@@ -7695,10 +7733,12 @@
       "statement_line_ids"
     ],
     "removeCompanyMail": [],
+    "removeCompanyText": [],
     "removeCustomerContact": [
       "customer_id",
       "id"
     ],
+    "removeOnlinePayments": [],
     "removePermissionPair": [
       "first",
       "second"
@@ -7971,6 +8011,14 @@
       "port",
       "username"
     ],
+    "saveCompanyText": [
+      "account_sid",
+      "auth_token",
+      "order_texts",
+      "per_day",
+      "sender",
+      "test_to"
+    ],
     "saveCustomField": [
       "all_companies",
       "entity",
@@ -8019,11 +8067,19 @@
       "message",
       "min_order",
       "open",
+      "payment",
       "prep_minutes",
       "product_ids",
       "sold_out_ids",
       "takeaway",
       "warehouse_id"
+    ],
+    "saveOnlinePayments": [
+      "pay_invoices",
+      "pay_orders",
+      "provider",
+      "secret_key",
+      "webhook_secret"
     ],
     "saveOpeningBalances": [
       "cutover_date",
@@ -8608,6 +8664,8 @@
     "GET /api/v1/public/auth/oidc/config",
     "GET /api/v1/public/booking-pages/{link}",
     "GET /api/v1/public/booking-pages/{link}/times",
+    "GET /api/v1/public/campaign-mail/l/{link}/{token}",
+    "GET /api/v1/public/campaign-mail/o/{token}",
     "GET /api/v1/public/customer-pages/{link}",
     "GET /api/v1/public/files/*",
     "GET /api/v1/public/interview-canvas/{token}",
@@ -8638,6 +8696,8 @@
     "POST /api/v1/public/customer-visits/document",
     "POST /api/v1/public/customer-visits/leave",
     "POST /api/v1/public/customer-visits/open",
+    "POST /api/v1/public/customer-visits/paid",
+    "POST /api/v1/public/customer-visits/pay",
     "POST /api/v1/public/customer-visits/pdf",
     "POST /api/v1/public/customer-visits/ticket",
     "POST /api/v1/public/customer-visits/view",
@@ -8645,7 +8705,10 @@
     "POST /api/v1/public/order-pages/{link}",
     "POST /api/v1/public/order-pages/{link}/quote",
     "POST /api/v1/public/order-visits/cancel",
+    "POST /api/v1/public/order-visits/paid",
+    "POST /api/v1/public/order-visits/pay",
     "POST /api/v1/public/order-visits/view",
+    "POST /api/v1/public/payment-webhooks/{provider}/{key}",
     "POST /api/v1/public/pos/device/cashier-bundle",
     "POST /api/v1/public/pos/device/verify",
     "POST /api/v1/public/pos/sessions/cashier-login",
@@ -8654,12 +8717,15 @@
     "POST /api/v1/public/pos/sessions/clock",
     "POST /api/v1/public/public-settings",
     "POST /api/v1/public/shared-documents/answer",
+    "POST /api/v1/public/shared-documents/paid",
+    "POST /api/v1/public/shared-documents/pay",
     "POST /api/v1/public/shared-documents/pdf",
     "POST /api/v1/public/shared-documents/view",
     "POST /api/v1/public/stop-emails",
     "POST /api/v1/public/stop-emails/view",
     "POST /api/v1/public/stop-emails/{secret}",
     "POST /api/v1/public/system/web-vitals",
+    "POST /api/v1/public/text-replies/{key}",
     "POST /api/v1/public/workflow/trigger/{tenantId}/workflows/{id}"
   ],
   "plugin_routes": [
@@ -8762,6 +8828,11 @@
       "module": "coderevision",
       "prefix": "/code-revisions",
       "public": false
+    },
+    {
+      "module": "customers",
+      "prefix": "/campaign-mail",
+      "public": true
     },
     {
       "module": "customers",
@@ -8870,8 +8941,18 @@
     },
     {
       "module": "system",
+      "prefix": "/payment-webhooks",
+      "public": true
+    },
+    {
+      "module": "system",
       "prefix": "/system",
       "public": false
+    },
+    {
+      "module": "system",
+      "prefix": "/text-replies",
+      "public": true
     },
     {
       "module": "templates",

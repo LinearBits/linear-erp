@@ -111,7 +111,7 @@ func publicDeposit(h *heldDeposit, names depositNames) plugincaps.Deposit {
 		out.Uses = append(out.Uses, plugincaps.DepositUse{
 			ID: u.ID, Kind: u.Kind, Amount: u.Amount, Day: u.UsedOn.Format(time.DateOnly),
 			InvoiceID: u.InvoiceID, InvoiceNumber: names.invoices[u.InvoiceID],
-			RefundID: u.RefundID, RefundNumber: names.refunds[u.RefundID],
+			RefundID: u.RefundID, RefundNumber: names.refunds[u.RefundID], SaleID: u.SaleID,
 			AccountID: u.AccountID, AccountName: names.accounts[u.AccountID], Reason: u.Reason,
 			RequestKey: strings.TrimSuffix(u.IdempotencyKey, ":"+h.id),
 		})

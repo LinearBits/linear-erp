@@ -1,4 +1,4 @@
-import { useEffect, useState, type ReactNode } from 'react';
+import { useEffect, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import {
   CopyPlusIcon,
@@ -10,7 +10,7 @@ import {
 } from 'lucide-react';
 import { Btn, Chip, chromeText, cn, EmptyState, Skeleton, useToast } from '@linearbits/sdk/ui';
 import { erpModulePath } from '@erp/erpPaths';
-import { countOf, formatCount } from '@erp/kit/format';
+import { countOf, formatCount, formatPercent } from '@erp/kit/format';
 import type { ErpRecord } from '@erp/kit/entity';
 import { getEntity } from '@erp-platform/api/client';
 import { useErpResource } from '@erp-platform/api/useErpResource';
@@ -22,8 +22,10 @@ import { KpiStrip } from '@erp/components/CommerceBlocks';
 import { ErpFormError } from '@erp/components/ErpFormError';
 import { ErpPage } from '@erp/components/ErpPage';
 import { LoadFailed } from '@erp/components/HubParts';
-import { ErpSection, ErpStack } from '@erp/components/PageKit';
+import { ErpStack } from '@erp/components/PageKit';
 import { ConfirmDialog } from '@erp/components/Sheet';
+import { CampaignLinks } from '../components/CampaignLinks';
+import { CampaignMail } from '../components/CampaignMail';
 import { CampaignPeople } from '../components/CampaignPeople';
 import { CampaignReach } from '../components/CampaignReach';
 import { campaignsSurface } from '../campaignsSurface';
@@ -35,6 +37,7 @@ import {
   previewKey,
   progressKey,
   sendCampaignTest,
+  shareOf,
   type CampaignProgress,
 } from '../lib/campaigns';
 import { text } from '../lib/customer360';
@@ -201,7 +204,8 @@ function CampaignScreen({ id, row }: { readonly id: string; readonly row: ErpRec
         ) : (
           <Progress progress={progress} />
         )}
-        <Words
+        <CampaignMail
+          id={id}
           row={row}
           chip={
             <Chip tone={CHIP[status as keyof typeof CHIP] ?? 'muted'}>
@@ -209,7 +213,12 @@ function CampaignScreen({ id, row }: { readonly id: string; readonly row: ErpRec
             </Chip>
           }
         />
-        {!draft && can('customers:view') && <CampaignPeople campaignId={id} />}
+        {progress.data?.counted && (
+          <CampaignLinks links={progress.data.links} sent={progress.data.people.sent ?? 0} />
+        )}
+        {!draft && can('customers:view') && (
+          <CampaignPeople campaignId={id} counted={progress.data?.counted === true} />
+        )}
       </ErpStack>
       <ConfirmDialog
         open={asking === 'startCampaign'}
@@ -244,25 +253,6 @@ function missingPart(row: ErpRecord): string {
   return '';
 }
 
-function Words({ row, chip }: { readonly row: ErpRecord; readonly chip: ReactNode }) {
-  const button = text(row['button_label']);
-  return (
-    <ErpSection title="The email" padded actions={chip}>
-      <div className={cn(chromeText.sm, 'flex max-w-xl flex-col gap-2 text-ink wrap-anywhere')}>
-        <p className="m-0 font-semibold">{text(row['subject']) || 'No subject yet'}</p>
-        <p className="m-0 whitespace-pre-line text-ink2">
-          {text(row['message']) || 'No message yet'}
-        </p>
-        {button && (
-          <p className="m-0 text-ink3">
-            {`Button: ${button}, to ${text(row['button_url']) || 'no address yet'}`}
-          </p>
-        )}
-      </div>
-    </ErpSection>
-  );
-}
-
 function Progress({
   progress,
 }: {
@@ -280,6 +270,7 @@ function Progress({
       <Skeleton ariaLabel="Loading how far it got" className="h-24" />
     );
   const { people } = data;
+  const sent = people.sent ?? 0;
   return (
     <>
       {data.waiting_for && (
@@ -295,7 +286,7 @@ function Progress({
         </p>
       )}
       <KpiStrip label="How far it got">
-        <StatTile label="Sent" value={formatCount(people.sent ?? 0)} />
+        <StatTile label="Sent" value={formatCount(sent)} />
         <StatTile
           label="Still to go"
           value={formatCount((people.waiting ?? 0) + (people.queued ?? 0))}
@@ -310,6 +301,20 @@ function Progress({
           value={formatCount(data.unsubscribed)}
           hint="By the link in this one"
         />
+        {data.counted && (
+          <>
+            <StatTile
+              label="Opened"
+              value={formatCount(data.opened)}
+              hint={`About ${formatPercent(shareOf(data.opened, sent), 0)} of those sent. A rough count.`}
+            />
+            <StatTile
+              label="Followed a link"
+              value={formatCount(data.clicked)}
+              hint={`${formatPercent(shareOf(data.clicked, sent), 0)} of those sent`}
+            />
+          </>
+        )}
       </KpiStrip>
     </>
   );

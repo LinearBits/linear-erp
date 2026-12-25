@@ -1,5 +1,6 @@
 import { useId, type RefObject } from 'react';
 import {
+  ArchiveIcon,
   Columns3Icon,
   KanbanSquareIcon,
   LayersIcon,
@@ -12,7 +13,7 @@ import {
   WorkflowIcon,
   XIcon,
 } from 'lucide-react';
-import { chromeText, cn, focusRing, INPUT_CLS } from '@linearbits/sdk/ui';
+import { chromeText, cn, focusRing, INPUT_CLS, RADIUS_CTRL } from '@linearbits/sdk/ui';
 import {
   nounInSentence,
   type ErpEntityField,
@@ -66,6 +67,10 @@ interface EntityTableToolbarProps {
   hidden: ReadonlySet<string>;
   exporting: boolean;
   emptyExport: boolean;
+  /** Archived records are listed beside the active ones. */
+  showArchived?: boolean | undefined;
+  /** Absent where the list has no archived records to show. */
+  onShowArchivedChange?: ((on: boolean) => void) | undefined;
   onStatusChange: (value: string) => void;
   onQueryChange: (value: string) => void;
   onCompositionStart: () => void;
@@ -108,6 +113,8 @@ export function EntityTableToolbar({
   hidden,
   exporting,
   emptyExport,
+  showArchived = false,
+  onShowArchivedChange,
   onStatusChange,
   onQueryChange,
   onCompositionStart,
@@ -207,6 +214,26 @@ export function EntityTableToolbar({
             searchFields: surface.searchFields,
           }}
         />
+        {onShowArchivedChange && (
+          <button
+            tabIndex={0}
+            type="button"
+            title={
+              showArchived
+                ? `Hide archived ${surface.title.toLowerCase()}`
+                : `Show archived ${surface.title.toLowerCase()} too`
+            }
+            aria-pressed={showArchived}
+            onClick={() => onShowArchivedChange(!showArchived)}
+            className={cn(
+              'erp-tool inline-flex h-7 items-center gap-1 rounded-[calc(var(--radius)-2px)] border border-transparent bg-surface-100/80 px-2 text-[0.72rem] font-medium text-ink2 transition-colors hover:border-border-control hover:bg-surface-200 hover:text-ink focus-visible:ring-2 focus-visible:ring-accent/70 focus-visible:outline-none pointer-coarse:h-11',
+              showArchived && 'border-border-control bg-surface-200 text-foreground',
+            )}
+          >
+            <ArchiveIcon aria-hidden="true" className="size-3.5" />
+            <span className="max-sm:sr-only">Archived</span>
+          </button>
+        )}
         <div className="flex min-w-0 flex-wrap items-center gap-1.5 max-sm:order-1 sm:ms-auto">
           <p
             className={cn(chromeText.xs, 'px-1 py-0.5 font-medium text-ink3 tabular-nums')}
@@ -412,6 +439,34 @@ export function EntityTableToolbar({
         )}
       </div>
 
+      {showArchived && onShowArchivedChange && (
+        <p className="mb-2.5">
+          <span
+            className={cn(
+              chromeText.xs,
+              RADIUS_CTRL,
+              'inline-flex items-center gap-1.5 border border-warn/35 bg-warnbg py-0.5 pr-0.5 pl-2 text-ink',
+            )}
+          >
+            <ArchiveIcon aria-hidden="true" className="size-3 text-warn" />
+            <span className="font-medium">
+              Archived {surface.title.toLowerCase()} are shown too
+            </span>
+            <button
+              tabIndex={0}
+              type="button"
+              aria-label={`Hide archived ${surface.title.toLowerCase()}`}
+              onClick={() => onShowArchivedChange(false)}
+              className={cn(
+                focusRing,
+                'grid size-5 place-items-center rounded text-ink3 hover:bg-surface-100 hover:text-ink',
+              )}
+            >
+              <XIcon aria-hidden="true" className="size-3" />
+            </button>
+          </span>
+        </p>
+      )}
       <EntityFilterChips
         fields={filterFields}
         filters={filters}

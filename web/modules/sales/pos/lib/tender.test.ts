@@ -138,6 +138,75 @@ describe('POS split tender', () => {
     });
   });
 
+  it('takes what a guest paid online as a tender of its own, never more than is held', () => {
+    const prepaid = (amount: number, balance = 80): TenderEntry => ({
+      id: 'prepaid',
+      method: 'prepaid_order',
+      amount,
+      balance,
+    });
+    expect(summarizeTenders(80, [prepaid(80)], 2, usd)).toMatchObject({
+      prepaid: 80,
+      card: 0,
+      cash: 0,
+      paid: 80,
+      outstanding: 0,
+      change: 0,
+      ready: true,
+    });
+    expect(summarizeTenders(95, [prepaid(80)], 2, usd)).toMatchObject({
+      outstanding: 15,
+      ready: false,
+    });
+    expect(summarizeTenders(80, [prepaid(90, 80)], 2, usd).problems).toContain(
+      'The guest paid only 80.00 online.',
+    );
+    // It pays for the order, not for a tip.
+    expect(summarizeTenders(90, [prepaid(90, 90)], 2, usd, 80).problems).toContain(
+      STORED_VALUE_PAYS_NO_TIP,
+    );
+    expect(tenderLines([prepaid(80)])).toEqual([{ label: 'Paid online', amount: 80 }]);
+
+    const lines: CartLine[] = [
+      { key: 'p1:', productId: 'p1', name: 'Meal', quantity: 1, tax: null },
+    ];
+    const totals = cartTotals([{ quantity: 1, unitPrice: 95, taxRate: 0 }], null, {
+      decimals: 2,
+      pricesIncludeTax: false,
+    });
+    const build = (tenders: TenderEntry[]) =>
+      buildCheckoutPayload({
+        session: { id: 's1', register_id: 'r1' },
+        customer: null,
+        lines: lines.map((line) => ({ line, unitPrice: 95 })),
+        totals,
+        currency: 'USD',
+        decimals: 2,
+        tenders,
+        summary: summarizeTenders(totals.total, tenders, 2, usd),
+        onlineOrderId: 'o1',
+        formatAmount: usd,
+        idempotencyKey: 'k1',
+      });
+    expect(build([prepaid(95, 95)])).toMatchObject({
+      payment_method: 'prepaid_order',
+      amount_received: 95,
+      change_given: 0,
+      online_order_id: 'o1',
+    });
+    expect(build([prepaid(95, 95)])).not.toHaveProperty('split_payments');
+    expect(build([prepaid(80), { id: 'k', method: 'cash', amount: 20 }])).toMatchObject({
+      payment_method: 'split',
+      split_payments: [
+        { method: 'prepaid_order', amount: 80 },
+        { method: 'cash', amount: 20 },
+      ],
+      amount_received: 100,
+      change_given: 5,
+      online_order_id: 'o1',
+    });
+  });
+
   it('builds a split sale: cash + card in split_payments, gift cards and points beside them', () => {
     const lines: CartLine[] = [
       {

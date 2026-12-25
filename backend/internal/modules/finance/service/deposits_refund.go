@@ -28,7 +28,19 @@ type depositPayout struct {
 	account, accountType, method string
 }
 
-func (s *DefaultService) depositPayout(ctx context.Context, d depositScope, req plugincaps.ReleaseDepositRequest) (depositPayout, error) {
+func (s *DefaultService) depositPayout(ctx context.Context, d depositScope, req plugincaps.ReleaseDepositRequest, deposits []*heldDeposit) (depositPayout, error) {
+	if req.ByProvider {
+		// The provider took the money back out of where it had put it.
+		method := crud.Stringify(deposits[0].row["payment_method"])
+		for _, h := range deposits {
+			if h.held > 0 {
+				method = crud.Stringify(h.row["payment_method"])
+				break
+			}
+		}
+		account, accountType, err := s.paymentCashAccount(ctx, d.tenantID, d.companyID, &types.Payment{PaymentMethod: method}, true)
+		return depositPayout{account: account, accountType: accountType, method: method}, err
+	}
 	if registerID := strings.TrimSpace(req.RegisterID); registerID != "" {
 		method := strings.ToLower(strings.TrimSpace(req.PaymentMethod))
 		if method == "" {
@@ -68,13 +80,16 @@ func (s *DefaultService) refundDeposit(ctx context.Context, d depositScope, req 
 	if err := refuseBeforeDeposits(deposits, amount, day); err != nil {
 		return nil, err
 	}
-	payout, err := s.depositPayout(ctx, d, req)
+	payout, err := s.depositPayout(ctx, d, req, deposits)
 	if err != nil {
 		return nil, err
 	}
-	chain, err := approvalchain.Match(ctx, s.Repo(), approvalchain.RecordCustomerRefund, amount)
-	if err != nil {
-		return nil, err
+	var chain *approvalchain.Chain
+	// What the provider gave back already has nobody left to ask.
+	if !req.ByProvider {
+		if chain, err = approvalchain.Match(ctx, s.Repo(), approvalchain.RecordCustomerRefund, amount); err != nil {
+			return nil, err
+		}
 	}
 	status := "completed"
 	if chain != nil {

@@ -156,6 +156,19 @@ describe('CartPanel lines', () => {
     expect(onPay).toHaveBeenLastCalledWith();
   });
 
+  it('completes an order its guest paid online in one tap, and asks only for the rest', () => {
+    const onPay = vi.fn();
+    const props = { lines, units: [10, 200], totals, accepted: { cash: true, card: true }, onPay };
+    const view = render(cart({ ...props, prepaid: 70 }));
+    expect(screen.queryByRole('button', { name: /^Cash/ })).toBeNull();
+    const done = screen.getByRole('button', { name: /^Complete/ });
+    expect(done.textContent).toContain('Paid online');
+    fireEvent.click(done);
+    expect(onPay).toHaveBeenLastCalledWith();
+    view.rerender(cart({ ...props, prepaid: 45 }));
+    expect(screen.getByRole('button', { name: /^Cash/ }).textContent).toContain('$25.00');
+  });
+
   it('shows the estimate, marked as updating, and the server figures once they are in', () => {
     const estimate = {
       units: [10, 200],

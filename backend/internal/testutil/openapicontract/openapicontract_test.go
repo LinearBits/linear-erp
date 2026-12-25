@@ -499,6 +499,8 @@ func TestAllowsNonJSONResponse_InfraAndWebSocket(t *testing.T) {
 		{"/api/v1/health", true},
 		{"/api/v1/ws", true},
 		{"/api/v1/workflow/tenants/{tenantId}/events/stream", true},
+		{"/api/v1/public/campaign-mail/o/{token}", true},
+		{"/api/v1/public/campaign-mail/l/{link}/{token}", true},
 		{"/api/v1/entities/account", false},
 	}
 	for _, c := range cases {

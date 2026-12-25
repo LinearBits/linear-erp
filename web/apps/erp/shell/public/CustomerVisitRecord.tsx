@@ -6,13 +6,17 @@ import { StatusChip } from '@erp/components/CommerceBlocks';
 import {
   downloadMyDocument,
   fetchMyDocument,
+  fetchMyDocumentPaid,
   fetchMyTicket,
+  keepPaying,
+  payMyDocument,
   type CustomerPageCompany,
   type PaperOf,
 } from '@erp/platform/customerPageApi';
 import { CompanyPage, CompanyPanel } from './CompanyPage';
 import { ticketStatus } from './CustomerVisitLists';
 import { DocumentView, said } from './DocumentView';
+import { PayOnline, usePaidRead, type CameBack } from './OnlinePayment';
 import { useGuestRead } from './useGuestRead';
 
 function BackButton({ onBack }: { readonly onBack: () => void }) {
@@ -90,12 +94,22 @@ export function MyDocument({
   session,
   paper,
   company,
+  cameBack,
   onBack,
   onGone,
-}: RecordProps & { readonly paper: PaperOf }) {
+}: RecordProps & {
+  readonly paper: PaperOf;
+  /** The customer has just come back from paying this paper. */
+  readonly cameBack: CameBack | null;
+}) {
+  const paid = usePaidRead(
+    cameBack,
+    (signal) => fetchMyDocument(session, paper, signal),
+    (signal) => fetchMyDocumentPaid(session, paper, signal),
+  );
   const doc = useRecord(
     ['customer-document', session, paper.document, paper.id],
-    (signal) => fetchMyDocument(session, paper, signal),
+    paid.read,
     onGone,
   );
   if (!doc.data)
@@ -113,6 +127,20 @@ export function MyDocument({
       doc={doc.data}
       savePdf={() => downloadMyDocument(session, paper)}
       actions={<BackButton onBack={onBack} />}
+      note={
+        <PayOnline
+          doc={doc.data}
+          cameBack={cameBack}
+          start={() => {
+            keepPaying(paper);
+            return payMyDocument(session, paper);
+          }}
+          onCheck={() => {
+            paid.askNext();
+            doc.retry();
+          }}
+        />
+      }
     />
   );
 }

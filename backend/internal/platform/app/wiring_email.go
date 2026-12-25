@@ -20,8 +20,3 @@ func buildPlatformEmailService(cfg platformcfg.Config, externalSend platformemai
 		ExternalMessageFunc: externalMessage,
 	}))
 }
-
-// NOTE: SMS delivery (Twilio) is wired directly in
-// internal/adapters/http/integrations_comms.go (handleSendSMS) rather than
-// through a composition-root platformsms.Service instance; there is
-// currently no second call site that needs the shared builder.

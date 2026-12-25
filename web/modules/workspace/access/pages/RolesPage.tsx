@@ -1,7 +1,14 @@
 import { useRef, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { ShieldCheckIcon } from 'lucide-react';
-import { Chip, chromeText, cn, EmptyStatePresentational, focusRing } from '@linearbits/sdk/ui';
+import {
+  Chip,
+  chromeText,
+  cn,
+  EmptyStatePresentational,
+  focusRing,
+  Skeleton,
+} from '@linearbits/sdk/ui';
 import { erpModulePath } from '@erp/erpPaths';
 import type { ErpRecord } from '@erp/kit/entity';
 import { showingOf } from '@erp/kit/format';
@@ -9,6 +16,7 @@ import { listEntities } from '@erp-platform/api/client';
 import { useErpResource } from '@erp-platform/api/useErpResource';
 import { useErpCan } from '@erp/hooks/useErpSession';
 import { useQueryText } from '@erp/hooks/useQueryParam';
+import { useArchivedOnly } from '@erp/components/useArchivedOnly';
 import { ButtonLink } from '@erp/components/ButtonLink';
 import { DataTable, type DataTableColumn } from '@erp/components/DataTable';
 import { ErpPage, ErpPanel } from '@erp/components/ErpPage';
@@ -116,6 +124,9 @@ export default function RolesPage() {
     page === 1 &&
     rows.length === 0 &&
     total === 0;
+  // Deleting a custom role archives it, so "your first" would be wrong after one was deleted.
+  const past = useArchivedOnly('Role', firstVisit, { scope: 'access' });
+  const hadRoles = past.allArchived;
 
   return (
     <ErpPage
@@ -151,14 +162,24 @@ export default function RolesPage() {
         )}
         {(roles.data || !roles.error) && (
           <div ref={listRef} className="erp-stacked-records">
-            {firstVisit ? (
+            {firstVisit && past.checking ? (
+              <Skeleton className="h-40" />
+            ) : firstVisit ? (
               <EmptyStatePresentational
                 icon={ShieldCheckIcon}
-                title={canCreate ? 'Create your first custom role' : 'No custom roles yet'}
+                title={
+                  hadRoles
+                    ? 'No custom roles now'
+                    : canCreate
+                      ? 'Create your first custom role'
+                      : 'No custom roles yet'
+                }
                 description={
-                  canCreate
-                    ? 'The built-in roles below suit most shops. Make your own when none of them fits.'
-                    : 'The built-in roles below suit most shops. Roles made for this workspace show here.'
+                  hadRoles
+                    ? 'The custom roles made here were deleted. The built-in roles below suit most shops.'
+                    : canCreate
+                      ? 'The built-in roles below suit most shops. Make your own when none of them fits.'
+                      : 'The built-in roles below suit most shops. Roles made for this workspace show here.'
                 }
               >
                 {canCreate && (

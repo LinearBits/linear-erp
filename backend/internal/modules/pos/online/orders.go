@@ -3,8 +3,6 @@ package online
 import (
 	"cmp"
 	"context"
-	"crypto/sha256"
-	"encoding/base64"
 	"errors"
 	"fmt"
 	"math"
@@ -13,6 +11,7 @@ import (
 	"time"
 
 	"github.com/jackc/pgx/v5"
+	"github.com/shopspring/decimal"
 
 	"github.com/LinearBits/linear-erp/internal/pkg/companyday"
 	"github.com/LinearBits/linear-erp/internal/pkg/conv"
@@ -59,6 +58,9 @@ var (
 	errNoOrder = apperr.NotFoundMsg("This order link is not valid.")
 	errFull    = apperr.Conflict("This page cannot take your order right now. Please call us.")
 	errReload  = apperr.Validation("Reload the page and try again.")
+
+	errPayChanged  = apperr.Conflict("This page cannot take a payment online right now. Reload it and choose again.")
+	errPayTooSmall = apperr.Validation("This order is too small to pay online.")
 )
 
 // Modifier is a choice made on a line.
@@ -113,6 +115,13 @@ type PublicPage struct {
 	Items            []Item     `json:"items"`
 	Groups           []Group    `json:"groups"`
 	TurnstileSiteKey string     `json:"turnstile_site_key,omitempty"`
+	// Emails: a guest who leaves an address is emailed about the order. Texts:
+	// the phone on the order is texted about it.
+	Emails bool `json:"emails,omitempty"`
+	Texts  bool `json:"texts,omitempty"`
+	// Payment is how guests pay: shop (at the shop or on delivery), choice (as
+	// they like) or online (by card on the page only).
+	Payment string `json:"payment"`
 }
 
 // Show returns the page behind link.
@@ -151,7 +160,11 @@ func (s *Service) Show(ctx context.Context, link string) (*PublicPage, error) {
 		// Without its fee the shop would deliver for nothing.
 		out.Delivery = out.DeliveryFee > 0
 	}
-	return out, nil
+	if out.Payment, err = s.payment(ctx, page); err != nil {
+		return nil, err
+	}
+	out.Emails, out.Texts, err = s.channels(ctx)
+	return out, err
 }
 
 func (p *Page) times(now time.Time, loc *time.Location) []time.Time {
@@ -365,23 +378,6 @@ func (m *menu) line(asked LineRequest) (Line, error) {
 	return line, nil
 }
 
-// Visit is an order as its guest sees it.
-type Visit struct {
-	Company publicpage.CompanyCard `json:"company"`
-	Number  string                 `json:"number"`
-	// Status is new, accepted, ready, completed, declined or cancelled.
-	Status    string `json:"status"`
-	OrderType string `json:"order_type"`
-	Priced
-	CreatedAt string `json:"created_at"`
-	// WantedAt is the time the guest asked for, ReadyAt when the shop says it is.
-	WantedAt string `json:"wanted_at,omitempty"`
-	ReadyAt  string `json:"ready_at,omitempty"`
-	Reason   string `json:"reason,omitempty"`
-	// Token opens the order again. It is given once, to who just sent it.
-	Token string `json:"token,omitempty"`
-}
-
 // Send makes an order on the page behind link. Orders on one page are taken one
 // at a time, so the limits hold and a repeated request finds the first.
 func (s *Service) Send(ctx context.Context, link string, req Request) (*Visit, error) {
@@ -429,6 +425,14 @@ func (s *Service) send(ctx context.Context, link string, req Request, clientIP s
 		if err := s.checkLimits(ctx, q, req.Phone); err != nil {
 			return err
 		}
+		mode, err := s.payment(ctx, page)
+		if err != nil {
+			return err
+		}
+		payOnline := mode == paymentOnline || (mode == paymentChoice && req.PayOnline)
+		if req.PayOnline && !payOnline {
+			return errPayChanged
+		}
 		loc := companyday.Location(ctx, s.deps.CRUD, scope.CompanyID)
 		if err := page.checkTime(wanted, s.deps.Now(ctx), loc); err != nil {
 			return err
@@ -445,8 +449,15 @@ func (s *Service) send(ctx context.Context, link string, req Request, clientIP s
 			return apperr.Conflict("The price changed while you were ordering. Look at the new total and send it again.").
 				WithDetails(map[string]any{"reason": "price_changed", "total": priced.Total})
 		}
-		id, err = s.insert(ctx, q, page, req, priced, wanted, token)
-		return err
+		if payOnline {
+			if ready, err := s.payReady(ctx, decimal.NewFromFloat(priced.Total), priced.Currency); err != nil || !ready {
+				return cmp.Or(err, error(errPayTooSmall))
+			}
+		}
+		if id, err = s.insert(ctx, q, page, req, priced, wanted, token, payOnline); err != nil {
+			return err
+		}
+		return s.received(ctx, id, req, token, payOnline)
 	})
 	if err != nil {
 		return nil, err
@@ -461,116 +472,50 @@ func (s *Service) send(ctx context.Context, link string, req Request, clientIP s
 
 func (s *Service) checkLimits(ctx context.Context, q db.DBTX, phone string) error {
 	scope := tenant.FromContext(ctx)
-	var underWay, pendingNew, lately int
+	var underWay, pendingNew, lately, unpaid int
 	// Declined and cancelled orders do not burn the page's live hourly quota,
 	// so clearing spam lets real guests order again. Unaccepted orders are
-	// capped separately so automated noise cannot flood the till queue.
+	// capped separately so automated noise cannot flood the till queue. An
+	// order that waits for its payment is no order for the tills yet: those
+	// have their own cap, and one whose time to pay is over counts nowhere.
 	if err := q.QueryRow(ctx, `SELECT
-			count(*) FILTER (WHERE finished_at IS NULL AND created_at > now() - interval '2 days' AND regexp_replace(phone, '\D', '', 'g') = $3),
-			count(*) FILTER (WHERE status = 'new' AND created_at > now() - interval '1 hour'),
-			count(*) FILTER (WHERE status NOT IN ('declined', 'cancelled') AND created_at > now() - interval '1 hour')
+			count(*) FILTER (WHERE finished_at IS NULL AND created_at > now() - interval '2 days' AND regexp_replace(phone, '\D', '', 'g') = $3
+				AND NOT (`+unpaidSQL+` AND pay_expires_at <= $4)),
+			count(*) FILTER (WHERE status = 'new' AND created_at > now() - interval '1 hour' AND NOT `+unpaidSQL+`),
+			count(*) FILTER (WHERE status NOT IN ('declined', 'cancelled') AND created_at > now() - interval '1 hour' AND NOT `+unpaidSQL+`),
+			count(*) FILTER (WHERE `+unpaidSQL+` AND pay_expires_at > $4)
 		FROM online_orders WHERE tenant_id = $1 AND company_id = $2 AND (finished_at IS NULL OR created_at > now() - interval '1 hour')`,
-		scope.TenantID, scope.CompanyID, digits(phone)).Scan(&underWay, &pendingNew, &lately); err != nil {
+		scope.TenantID, scope.CompanyID, digits(phone), s.deps.Now(ctx)).Scan(&underWay, &pendingNew, &lately, &unpaid); err != nil {
 		return fmt.Errorf("count online orders: %w", err)
 	}
-	if underWay >= maxOpenPerPhone || pendingNew >= maxPendingNew || lately >= maxPerHour {
+	if underWay >= maxOpenPerPhone || pendingNew >= maxPendingNew || lately >= maxPerHour || unpaid >= maxUnpaid {
 		return errFull
 	}
 	return nil
 }
 
-func (s *Service) insert(ctx context.Context, q db.DBTX, page *Page, req Request, priced *Priced, wanted *time.Time, token string) (string, error) {
+func (s *Service) insert(
+	ctx context.Context, q db.DBTX, page *Page, req Request, priced *Priced, wanted *time.Time, token string, payOnline bool,
+) (string, error) {
 	scope := tenant.FromContext(ctx)
 	number, err := docnumber.NextFormatted(ctx, q, scope.TenantID, scope.CompanyID, orderSeries, orderPrefix)
 	if err != nil {
 		return "", err
 	}
+	var payBy *time.Time
+	if payOnline {
+		until := s.deps.Now(ctx).Add(payWindow)
+		payBy = &until
+	}
 	var id string
 	if err := q.QueryRow(ctx, `INSERT INTO online_orders (tenant_id, company_id, order_number, secret_hash, request_hash, order_type, guest_name,
-			phone, address, note, lines, currency, prices_include_tax, subtotal, service_charge, tax, total, wanted_at, warehouse_id)
-		VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14, $15, $16, $17, $18, NULLIF($19, '')) RETURNING id`,
+			phone, address, note, lines, currency, prices_include_tax, subtotal, service_charge, tax, total, wanted_at, warehouse_id,
+			pay_online, pay_expires_at)
+		VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14, $15, $16, $17, $18, NULLIF($19, ''), $20, $21) RETURNING id`,
 		scope.TenantID, scope.CompanyID, number, publicpage.Hash(token), publicpage.Hash(req.RequestID), req.OrderType, req.Name,
 		req.Phone, req.Address, req.Note, priced.Lines, priced.Currency, priced.PricesIncludeTax, priced.Subtotal, priced.ServiceCharge,
-		priced.Tax, priced.Total, wanted, page.WarehouseID).Scan(&id); err != nil {
+		priced.Tax, priced.Total, wanted, page.WarehouseID, payOnline, payBy).Scan(&id); err != nil {
 		return "", fmt.Errorf("save the online order: %w", err)
 	}
 	return id, nil
-}
-
-// secretOf is the token of the order a request made at a company: only who made
-// up the request's id, at random, can work it out.
-func secretOf(companyID, requestID string) string {
-	sum := sha256.Sum256([]byte("online-order:" + companyID + ":" + requestID))
-	return base64.RawURLEncoding.EncodeToString(sum[:])
-}
-
-// order resolves the secret link of one order, like open does a page. It works
-// while the page is closed: the order is still to be collected.
-func (s *Service) order(ctx context.Context, token string) (context.Context, string, error) {
-	if !publicpage.IsSecret(token) {
-		return nil, "", errNoOrder
-	}
-	return publicpage.Open(ctx, s.deps, pluginID, `SELECT tenant_id::text, company_id, id FROM online_orders WHERE secret_hash = $1
-		AND created_at > now() - interval '`+fmt.Sprint(int(linkFor.Hours()))+` hours'`, publicpage.Hash(token), errNoOrder)
-}
-
-// Visit returns the order behind a guest's link.
-func (s *Service) Visit(ctx context.Context, token string) (*Visit, error) {
-	ctx, id, err := s.order(ctx, token)
-	if err != nil {
-		return nil, err
-	}
-	return s.visit(ctx, id)
-}
-
-// Cancel calls the order off, until the shop accepted it.
-func (s *Service) Cancel(ctx context.Context, token string) (*Visit, error) {
-	ctx, id, err := s.order(ctx, token)
-	if err != nil {
-		return nil, err
-	}
-	err = db.WithReadCommittedTx(ctx, s.deps.TxMgr, func(ctx context.Context, _ db.Tx) error {
-		o, err := s.load(ctx, id, true)
-		if err != nil {
-			return err
-		}
-		switch o.Status {
-		case statusCancelled:
-			return nil
-		case statusNew:
-		default:
-			return apperr.Conflict("We already have your order in hand. Please call us to change it.")
-		}
-		scope := tenant.FromContext(ctx)
-		if _, err := db.Querier(ctx, s.deps.DB).Exec(ctx, `UPDATE online_orders SET status = 'cancelled', finished_at = now(), updated_at = now()
-			WHERE tenant_id = $1 AND company_id = $2 AND id = $3`, scope.TenantID, scope.CompanyID, id); err != nil {
-			return fmt.Errorf("cancel the online order: %w", err)
-		}
-		return nil
-	})
-	if err != nil {
-		return nil, err
-	}
-	return s.visit(ctx, id)
-}
-
-func (s *Service) visit(ctx context.Context, id string) (*Visit, error) {
-	o, err := s.load(ctx, id, false)
-	if err != nil {
-		return nil, err
-	}
-	card, loc, err := publicpage.Card(ctx, s.deps)
-	if err != nil {
-		return nil, err
-	}
-	stamp := func(t *time.Time) string {
-		if t == nil {
-			return ""
-		}
-		return t.In(loc).Format(time.RFC3339)
-	}
-	return &Visit{
-		Company: card, Number: o.Number, Status: o.Status, OrderType: o.OrderType, Priced: o.Priced,
-		CreatedAt: stamp(&o.CreatedAt), WantedAt: stamp(o.WantedAt), ReadyAt: stamp(o.ReadyAt), Reason: cmp.Or(o.Reason, ""),
-	}, nil
 }

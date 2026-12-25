@@ -63,6 +63,14 @@ export type TenderEntry =
     }
   | {
       readonly id: string;
+      /** What the guest of an online order paid on the ordering page. */
+      readonly method: 'prepaid_order';
+      readonly amount: number;
+      /** What is held for the order. */
+      readonly balance: number;
+    }
+  | {
+      readonly id: string;
       readonly method: ReferencedMethod;
       readonly amount: number;
       /** The wallet's or bank's transaction number, or the number on the cheque. */
@@ -88,6 +96,8 @@ export interface TenderSummary {
   readonly loyalty: number;
   readonly storeCredit: number;
   readonly exchangeCredit: number;
+  /** Paid by the guest on the ordering page. */
+  readonly prepaid: number;
   readonly cash: number;
   readonly card: number;
   /** Mobile wallets, bank transfers and cheques. */
@@ -130,6 +140,7 @@ export function summarizeTenders(
   let loyalty = 0;
   let storeCredit = 0;
   let exchangeCredit = 0;
+  let prepaid = 0;
   let cash = 0;
   let card = 0;
   let referenced = 0;
@@ -157,6 +168,11 @@ export function summarizeTenders(
         problems.push(`Exchange credit holds only ${formatAmount(entry.balance)}.`);
       }
       exchangeCredit += amount;
+    } else if (entry.method === 'prepaid_order') {
+      if (amount > m(entry.balance)) {
+        problems.push(`The guest paid only ${formatAmount(entry.balance)} online.`);
+      }
+      prepaid += amount;
     } else if (entry.method === 'account_credit') {
       if (amount > m(entry.balance)) {
         problems.push(`The credit limit leaves only ${formatAmount(entry.balance)}.`);
@@ -173,14 +189,14 @@ export function summarizeTenders(
   if (gift > dueM) problems.push('Gift cards cover more than the amount due.');
   if (
     storedValueCap !== undefined &&
-    gift + loyalty + storeCredit + exchangeCredit + account > m(storedValueCap)
+    gift + loyalty + storeCredit + exchangeCredit + prepaid + account > m(storedValueCap)
   ) {
     problems.push(STORED_VALUE_PAYS_NO_TIP);
   }
   const afterGift = Math.max(0, dueM - gift);
   if (loyalty > afterGift) problems.push('Points are worth more than what is left to pay.');
   const remaining = Math.max(0, afterGift - loyalty);
-  const nonCashRemainder = storeCredit + exchangeCredit + account + referenced + card;
+  const nonCashRemainder = storeCredit + exchangeCredit + prepaid + account + referenced + card;
   if (card > remaining && nonCashRemainder === card) {
     problems.push('Card payments are more than what is left to pay.');
   } else if (nonCashRemainder > remaining) {
@@ -196,6 +212,7 @@ export function summarizeTenders(
     loyalty: fromMinor(loyalty, decimals),
     storeCredit: fromMinor(storeCredit, decimals),
     exchangeCredit: fromMinor(exchangeCredit, decimals),
+    prepaid: fromMinor(prepaid, decimals),
     cash: fromMinor(cash, decimals),
     card: fromMinor(card, decimals),
     referenced: fromMinor(referenced, decimals),
@@ -324,7 +341,12 @@ export function buildCheckoutPayload(input: {
 
   const tip = r(Math.max(0, input.tipAmount ?? 0));
   const receivedTotal = r(
-    summary.cash + summary.card + summary.referenced + summary.storeCredit + summary.exchangeCredit,
+    summary.cash +
+      summary.card +
+      summary.referenced +
+      summary.storeCredit +
+      summary.exchangeCredit +
+      summary.prepaid,
   );
 
   return {
@@ -424,6 +446,8 @@ export function tenderLines(
         return { label: 'Store credit', amount: t.amount };
       case 'exchange_credit':
         return { label: 'Exchange credit', amount: t.amount };
+      case 'prepaid_order':
+        return { label: 'Paid online', amount: t.amount };
       case 'account_credit':
         return { label: 'On account', amount: t.amount };
       default:
@@ -452,6 +476,7 @@ const PAYMENT_LABELS: Readonly<Record<string, string>> = {
   loyalty_points: 'Points',
   store_credit: 'Store credit',
   exchange_credit: 'Exchange credit',
+  prepaid_order: 'Paid online',
   account_credit: 'On account',
   credit: 'On account',
 };

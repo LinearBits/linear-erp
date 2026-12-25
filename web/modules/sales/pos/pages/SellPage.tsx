@@ -24,7 +24,7 @@ import { useKitchenOrder } from '../components/useKitchenOrder';
 import { useLineKeypad } from '../components/useLineKeypad';
 import { useLineRemoval } from '../components/useLineRemoval';
 import { useLineUnits } from '../components/useLineUnits';
-import { useOnlineOrders } from '../components/useOnlineOrders';
+import { heldFor, useOnlineOrders } from '../components/useOnlineOrders';
 import { useOrderInHand } from '../components/useOrderInHand';
 import { usePanelNotice } from '../components/usePanelNotice';
 import { useScanToSale, type ScannedItem } from '../components/useScanToSale';
@@ -48,8 +48,7 @@ import { printerManager } from '../lib/hardware/printerManager';
 import { useSaleParking } from '../lib/useSaleParking';
 import { useCartDraft } from '../lib/cartDraft';
 import { useTillPricing } from '../lib/useTillPricing';
-
-const KEYPAD_MODES = ['shown', 'hidden'] as const;
+import { KEYPAD_MODES } from '../lib/keypad';
 
 /**
  * The till. Without one it asks which to ring up on; with one it is the register, over the whole
@@ -349,6 +348,7 @@ export default function SellPage({
         customerId={customerId}
         couponCode={couponCode}
         exchangeCredit={exchangeCredit}
+        prepaid={heldFor(web.orders, order.onlineOrder)}
         selectedTable={kitchen.table}
         pricing={pricing}
         checkout={checkout}
@@ -537,6 +537,7 @@ export default function SellPage({
           couponCode={couponCode}
           promoProblem={promoProblem}
           exchangeCredit={exchangeCredit}
+          prepaid={heldFor(web.orders, order.onlineOrder)}
           hospitalityMode={hospitalityMode}
           pricesIncludeTax={taxRates?.pricesIncludeTax === true}
           problem={problem}

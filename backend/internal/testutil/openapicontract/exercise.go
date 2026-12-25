@@ -7,9 +7,17 @@ import (
 
 // AllowsNonJSONResponse reports whether a non-JSON response body is an
 // expected shape for op (infra probes, Prometheus metrics, WebSocket
-// handshake rejections, live event streams) rather than a contract regression.
+// handshake rejections, live event streams, the image and the page a mail
+// program or a reader of a campaign email is answered with) rather than a
+// contract regression.
 func AllowsNonJSONResponse(op Operation) bool {
-	return isInfraPath(op.PathTemplate) || isWebSocketPath(op.PathTemplate) || strings.HasSuffix(op.PathTemplate, "/events/stream")
+	return isInfraPath(op.PathTemplate) || isWebSocketPath(op.PathTemplate) ||
+		strings.HasSuffix(op.PathTemplate, "/events/stream") || isCampaignMailPath(op.PathTemplate)
+}
+
+// isCampaignMailPath matches the open image and the link redirect of a campaign email.
+func isCampaignMailPath(pathTemplate string) bool {
+	return strings.Contains(strings.ToLower(pathTemplate), "/public/campaign-mail/")
 }
 
 // RequiresEmptyMutationProbeBody reports whether op is a high-blast-radius

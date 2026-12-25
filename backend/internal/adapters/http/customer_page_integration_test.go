@@ -28,6 +28,7 @@ import (
 	salesservice "github.com/LinearBits/linear-erp/internal/modules/sales/service"
 	ticketsmodule "github.com/LinearBits/linear-erp/internal/modules/tickets"
 	"github.com/LinearBits/linear-erp/internal/platform/email"
+	"github.com/LinearBits/linear-erp/internal/platform/onlinepay"
 	"github.com/LinearBits/linear-erp/internal/platform/plugincaps"
 	"github.com/LinearBits/linear-erp/internal/platform/pluginkit"
 	"github.com/LinearBits/linear-erp/internal/platform/tenant"
@@ -40,15 +41,20 @@ type customerWorld struct {
 	*commsWorld
 	link string
 	off  map[string]bool
+	// pay takes online payments through stripe, a stand-in.
+	pay    *onlinepay.Service
+	stripe *stripeSim
 }
 
 func newCustomerWorld(t *testing.T) *customerWorld {
 	t.Helper()
-	w := &customerWorld{off: map[string]bool{}}
+	w := &customerWorld{off: map[string]bool{}, stripe: newStripeSim()}
 	enabled := func(_ context.Context, _, plugin string) (bool, error) { return !w.off[plugin], nil }
 	w.commsWorld = newCommsWorld(t,
 		func(d pluginkit.ServiceDeps) pluginkit.Module {
 			d.PluginEnabled = enabled
+			w.pay = onlinepay.New(d.Config, d.DB, d.TxMgr, nil, d.Clock.Now, onlinepay.NewStripe(w.stripe, ""))
+			d.OnlinePay = w.pay
 			d.Registry.Register(plugincaps.CapCustomerPapers, salesservice.NewService(d).(plugincaps.CustomerPapersPort))
 			loyalty := loyaltymodule.NewModule(d, loyaltyservice.NewService(d, loyaltyrepo.NewPostgresRepository(d.DB, nil)), loyaltyservice.NewDomain(d))
 			loyalty.RegisterCapabilities(d.Registry, nil)
@@ -550,4 +556,66 @@ func TestCustomerPageAddressIsChosenByWhoMaySeeThePapers(t *testing.T) {
 	w.call("saveCustomerPage", map[string]any{"open": false})
 	code, raw = save(clerk, map[string]any{"email": "mona@home.example.com"})
 	require.Equal(t, http.StatusOK, code, raw)
+}
+
+// A customer pays one of their own invoices from their page and comes back to
+// that page. This world keeps no books, so money that arrives waits for the
+// company: what matters here is whose invoice can be paid, and where from.
+func TestCustomerPage_PaysAnInvoiceOnline(t *testing.T) {
+	w := newCustomerWorld(t)
+	ada, bob := w.customer(w.companyID, "Ada", "ada@example.com"), w.customer(w.companyID, "Bob", "bob@example.com")
+	own, others := w.invoice(ada, "INV-1", "sales", "partially_paid", 74), w.invoice(bob, "INV-2", "sales", "sent", 114)
+	order := w.order(ada, "SO-1", "confirmed")
+	session := w.enter("ada@example.com")
+	ask := func(path, document, id string) (int, map[string]any, string) {
+		return w.use(path, map[string]any{"session": session, "document": document, "id": id})
+	}
+
+	code, doc, raw := ask("document", "invoice", own)
+	require.Equal(t, http.StatusOK, code, raw)
+	require.Nil(t, doc["online"], "an invoice was offered for payment before the company takes payments")
+	code, _, raw = ask("pay", "invoice", own)
+	require.Equal(t, http.StatusConflict, code, raw)
+
+	key := "sk_test_" + strings.Repeat("2", 20)
+	w.stripe.keys[key] = true
+	on := true
+	_, err := w.pay.Save(tenant.WithScope(w.ctx, tenant.Scope{TenantID: w.tenantID, CompanyID: w.companyID, UserID: "it-comms"}),
+		onlinepay.Change{SecretKey: key, WebhookSecret: "whsec_" + strings.Repeat("A", 24), PayInvoices: &on})
+	require.NoError(t, err)
+
+	code, doc, raw = ask("document", "invoice", own)
+	require.Equal(t, http.StatusOK, code, raw)
+	require.Equal(t, map[string]any{"state": "ready", "amount": "EGP 74.00", "partly": true}, doc["online"])
+	code, out, raw := ask("pay", "invoice", own)
+	require.Equal(t, http.StatusOK, code, raw)
+	id, ok := strings.CutPrefix(out["url"].(string), "https://checkout.stripe.com/c/pay/")
+	require.True(t, ok, raw)
+	opened := w.stripe.get(id)
+	require.Equal(t, []any{int64(7400), "EGP", "Invoice INV-1"}, []any{opened.amount, opened.currency, opened.name})
+	require.Equal(t, "https://shop.example.com/erp/my/"+w.link+"?pay=done", opened.success)
+	require.Equal(t, "https://shop.example.com/erp/my/"+w.link+"?pay=back", opened.cancel)
+	require.NotContains(t, opened.success+opened.cancel+opened.reference, session)
+
+	code, _, raw = ask("pay", "invoice", others)
+	require.Equal(t, http.StatusNotFound, code, raw)
+	code, _, raw = ask("paid", "invoice", others)
+	require.Equal(t, http.StatusNotFound, code, raw)
+	code, _, raw = ask("pay", "sales_order", order)
+	require.Equal(t, http.StatusConflict, code, raw)
+	code, _, raw = w.use("pay", map[string]any{"session": strings.Repeat("a", 43), "document": "invoice", "id": own})
+	require.Equal(t, http.StatusNotFound, code, raw)
+	require.Equal(t, 1, w.stripe.opened())
+
+	// Back without paying, then back after paying.
+	code, doc, raw = ask("paid", "invoice", own)
+	require.Equal(t, http.StatusOK, code, raw)
+	require.Equal(t, "ready", doc["online"].(map[string]any)["state"])
+	w.stripe.pay(id)
+	code, doc, raw = ask("paid", "invoice", own)
+	require.Equal(t, http.StatusOK, code, raw)
+	require.Equal(t, "received", doc["online"].(map[string]any)["state"])
+	code, _, raw = ask("pay", "invoice", own)
+	require.Equal(t, http.StatusConflict, code, raw)
+	require.Equal(t, 1, w.stripe.opened(), "money that arrived was asked for again")
 }

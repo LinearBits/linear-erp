@@ -4,8 +4,11 @@ package http_test
 
 import (
 	"bytes"
+	"crypto/sha256"
+	"encoding/hex"
 	"encoding/json"
 	"fmt"
+	"image/gif"
 	"io"
 	"mime/quotedprintable"
 	"net/http"
@@ -20,6 +23,8 @@ import (
 	"github.com/stretchr/testify/require"
 
 	"github.com/LinearBits/linear-erp/internal/platform/companymail"
+	"github.com/LinearBits/linear-erp/internal/platform/personaldata"
+	"github.com/LinearBits/linear-erp/internal/platform/pluginkit"
 	"github.com/LinearBits/linear-erp/internal/platform/tenant"
 	"github.com/LinearBits/linear-erp/internal/testutil/mailbox"
 )
@@ -197,7 +202,7 @@ func TestCampaign_GoesOnceToWhoAgreed(t *testing.T) {
 	require.Contains(t, text, "Subject: Spring for Dina")
 	require.Contains(t, text, "Dear Dina,")
 	require.Contains(t, text, "&lt;b&gt;new&lt;/b&gt;")
-	require.Contains(t, text, `href="https://nile.example/spring"`)
+	require.Contains(t, text, "See them: https://nile.example/spring")
 	require.Regexp(t, stopLink, text)
 
 	people := c.boss("listCampaignPeople", map[string]any{"campaign_id": id, "status": "sent"})
@@ -509,4 +514,339 @@ func TestCampaign_OneOfTwoWrittenMailsLeavesAfterAMerge(t *testing.T) {
 	c.tick()
 	require.Equal(t, []int{1, 0}, []int{len(c.to("amal@example.com")), len(c.to("amal@work.example"))})
 	require.Equal(t, "sent|2|1|", c.state(id))
+}
+
+var (
+	openImage   = regexp.MustCompile(`<img src="https://nile\.example/api/v1/public/campaign-mail/o/([A-Za-z0-9_-]{43})" width="1" height="1"`)
+	countedLink = regexp.MustCompile(`href="https://nile\.example/api/v1/public/campaign-mail/l/([A-Za-z0-9_-]{22})/([A-Za-z0-9_-]{43})"`)
+)
+
+// parts are the text and the HTML of a mail.
+func parts(t *testing.T, m mailbox.Received) (text, html string) {
+	t.Helper()
+	whole := body(t, m)
+	cut := strings.Index(whole, "Content-Type: text/html")
+	require.Positive(t, cut, whole)
+	return whole[:cut], whole[cut:]
+}
+
+// get asks for an address of a mail as a mail program or a browser does.
+func (c *campaignApp) get(path string) *httptest.ResponseRecorder {
+	c.t.Helper()
+	rec := httptest.NewRecorder()
+	c.public.ServeHTTP(rec, httptest.NewRequest(http.MethodGet, path, nil).WithContext(c.ctx))
+	return rec
+}
+
+// read is how many readers of a campaign opened its mail and followed a link.
+func (c *campaignApp) read(campaign string) string {
+	c.t.Helper()
+	return c.text(`SELECT concat_ws('|', opened_count, clicked_count) FROM customer_campaigns WHERE id = $1`, campaign)
+}
+
+// reader's opens, clicks and how many links they followed.
+func (c *campaignApp) did(campaign, customer string) string {
+	c.t.Helper()
+	return c.text(`SELECT concat_ws('|', open_count, click_count, cardinality(clicked_link_ids)) FROM customer_campaign_people WHERE campaign_id = $1 AND customer_id = $2`, campaign, customer)
+}
+
+func (c *campaignApp) link(campaign, address string) string {
+	c.t.Helper()
+	return c.text(`SELECT concat_ws('|', link_key, people_count, click_count) FROM customer_campaign_links WHERE campaign_id = $1 AND url = $2`, campaign, address)
+}
+
+const marked = "Dear {name},\n\n**New** things at [our shop](https://nile.example/shop?a=1&b=2) and https://nile.example/blog.\n\n- <i>one</i>\n- two"
+
+// A campaign's mail is sent with its marks as HTML, an image that tells it was
+// opened and links that go through this server. Each reader counts once, and
+// nothing says whether a token is known.
+func TestCampaign_CountsWhoOpenedAndFollowedALink(t *testing.T) {
+	c := newCampaignApp(t)
+	c.ownMail(0)
+	dina := c.reader("Dina", "dina@example.com", true)
+	amal := c.reader("Amal", "amal@example.com", true)
+	basil := c.reader("Basil", "basil@example.com", true)
+	id := c.campaign(map[string]any{"message": marked, "button_label": "See them", "button_url": "https://nile.example/spring"})
+
+	// A test and the preview show the mail and count nothing.
+	c.boss("sendCampaignTest", map[string]any{"campaign_id": id})
+	c.tick()
+	_, test := parts(t, c.to("boss@nile.example")[0])
+	require.Contains(t, test, `<strong>New</strong> things at <a href="https://nile.example/shop?a=1&amp;b=2"`)
+	require.Contains(t, test, `href="https://nile.example/spring"`)
+	require.NotContains(t, test, "campaign-mail")
+	require.NotContains(t, test, "<img")
+	preview := c.boss("previewCampaignMail", map[string]any{"campaign_id": id})
+	require.Equal(t, "Spring for Customer name", preview["subject"])
+	require.Equal(t, true, preview["counted"])
+	shown := preview["html"].(string)
+	require.Contains(t, shown, `<head><base target="_blank">`)
+	require.Contains(t, shown, "Dear Customer name,")
+	require.Contains(t, shown, `<li dir="auto" style="margin:0">&lt;i&gt;one&lt;/i&gt;</li>`)
+	require.NotContains(t, shown, "campaign-mail")
+	require.Zero(t, c.number(`SELECT count(*) FROM customer_campaign_links WHERE campaign_id = $1`, id))
+
+	c.boss("startCampaign", map[string]any{"campaign_id": id})
+	c.tick()
+	c.tick()
+	require.Equal(t, "sent|3|3|", c.state(id))
+
+	text, html := parts(t, c.to("dina@example.com")[0])
+	require.Contains(t, html, "Dear Dina,")
+	require.Contains(t, html, "<strong>New</strong> things at <a href=")
+	require.Contains(t, html, ">https://nile.example/blog</a>.")
+	require.NotContains(t, html, "<i>")
+	require.NotContains(t, html, `href="https://nile.example/shop`)
+	require.NotContains(t, html, `href="https://nile.example/blog`)
+	require.NotContains(t, html, `href="https://nile.example/spring`)
+	// The text names the real addresses and counts nothing.
+	require.Contains(t, text, "New things at our shop (https://nile.example/shop?a=1&b=2) and https://nile.example/blog.")
+	require.Contains(t, text, "- <i>one</i>\r\n- two")
+	require.Contains(t, text, "See them: https://nile.example/spring")
+	require.NotContains(t, text, "campaign-mail")
+
+	token := openImage.FindStringSubmatch(html)[1]
+	links := countedLink.FindAllStringSubmatch(html, -1)
+	require.Len(t, links, 3)
+	for _, l := range links {
+		require.Equal(t, token, l[2], "one secret names the reader")
+	}
+	require.NotEqual(t, token, stopLink.FindStringSubmatch(html)[1], "and it is not the one that stops the mail")
+	sum := sha256.Sum256([]byte(token))
+	require.Equal(t, dina, c.text(`SELECT customer_id FROM customer_campaign_people WHERE tracking_hash = $1`, hex.EncodeToString(sum[:])))
+	require.Zero(t, c.number(`SELECT count(*) FROM customer_campaign_people WHERE tracking_hash = $1 OR unsubscribe_hash = $1`, token), "the secret itself is not kept")
+	require.Zero(t, c.number(`SELECT count(*) FROM outbound_emails WHERE html_body LIKE '%campaign-mail%' AND kind <> 'campaign'`))
+
+	progress := c.boss("getCampaignProgress", map[string]any{"campaign_id": id})
+	require.Equal(t, true, progress["counted"])
+	require.Equal(t, []any{
+		map[string]any{"url": "https://nile.example/shop?a=1&b=2", "label": "our shop", "people": 0.0, "clicks": 0.0},
+		map[string]any{"url": "https://nile.example/blog", "people": 0.0, "clicks": 0.0},
+		map[string]any{"url": "https://nile.example/spring", "label": "See them", "people": 0.0, "clicks": 0.0},
+	}, progress["links"])
+	shop := strings.Split(c.link(id, "https://nile.example/shop?a=1&b=2"), "|")[0]
+	spring := strings.Split(c.link(id, "https://nile.example/spring"), "|")[0]
+	require.Contains(t, html, `/campaign-mail/l/`+shop+`/`+token+`" style="color:`)
+
+	// The image: the same answer for the reader, a stranger and nonsense.
+	seen := c.get("/campaign-mail/o/" + token)
+	require.Equal(t, http.StatusOK, seen.Code)
+	require.Equal(t, "image/gif", seen.Header().Get("Content-Type"))
+	require.Contains(t, seen.Header().Get("Cache-Control"), "no-store")
+	picture, err := gif.Decode(bytes.NewReader(seen.Body.Bytes()))
+	require.NoError(t, err)
+	require.Equal(t, 1, picture.Bounds().Dx()*picture.Bounds().Dy())
+	for _, other := range []string{strings.Repeat("A", 43), "x", token + "x", shop, "%00"} {
+		stranger := c.get("/campaign-mail/o/" + other)
+		require.Equal(t, seen.Code, stranger.Code, other)
+		require.Equal(t, seen.Body.Bytes(), stranger.Body.Bytes(), other)
+		require.Equal(t, seen.Header(), stranger.Header(), other)
+	}
+	require.Equal(t, "1|0", c.read(id))
+	c.get("/campaign-mail/o/" + token)
+	require.Equal(t, "1|0", c.read(id), "a reader counts once")
+	require.Equal(t, "2|0|0", c.did(id, dina))
+
+	// A link goes where the campaign says, whatever the request adds.
+	for _, extra := range []string{"", "?url=https://evil.example", "?next=//evil.example&redirect=https://evil.example"} {
+		went := c.get("/campaign-mail/l/" + shop + "/" + token + extra)
+		require.Equal(t, http.StatusFound, went.Code, extra)
+		require.Equal(t, "https://nile.example/shop?a=1&b=2", went.Header().Get("Location"), extra)
+		require.Contains(t, went.Header().Get("Cache-Control"), "no-store")
+	}
+	require.Equal(t, "1|1", c.read(id))
+	require.Equal(t, "2|3|1", c.did(id, dina))
+	require.Equal(t, shop+"|1|3", c.link(id, "https://nile.example/shop?a=1&b=2"))
+	require.Equal(t, http.StatusFound, c.get("/campaign-mail/l/"+spring+"/"+token).Code)
+	require.Equal(t, "1|1", c.read(id))
+	require.Equal(t, "2|4|2", c.did(id, dina))
+	require.Equal(t, spring+"|1|1", c.link(id, "https://nile.example/spring"))
+
+	// Amal's mail program shows no images. A link she follows says she read it.
+	_, hers := parts(t, c.to("amal@example.com")[0])
+	amalToken := openImage.FindStringSubmatch(hers)[1]
+	require.NotEqual(t, token, amalToken)
+	require.Equal(t, "https://nile.example/spring", c.get("/campaign-mail/l/"+spring+"/"+amalToken).Header().Get("Location"))
+	require.Equal(t, "2|2", c.read(id))
+	require.Equal(t, "1|1|1", c.did(id, amal))
+	require.Equal(t, spring+"|2|2", c.link(id, "https://nile.example/spring"))
+
+	// A link without its reader still goes there and counts nobody; one that
+	// never was says so in the words of one that is gone.
+	for _, nobody := range []string{strings.Repeat("A", 43), "x"} {
+		went := c.get("/campaign-mail/l/" + shop + "/" + nobody)
+		require.Equal(t, http.StatusFound, went.Code)
+		require.Equal(t, "https://nile.example/shop?a=1&b=2", went.Header().Get("Location"))
+	}
+	require.Equal(t, shop+"|1|3", c.link(id, "https://nile.example/shop?a=1&b=2"))
+	gone := c.get("/campaign-mail/l/" + strings.Repeat("A", 22) + "/" + token)
+	require.Equal(t, http.StatusNotFound, gone.Code)
+	require.Empty(t, gone.Header().Get("Location"))
+	for _, bad := range []string{"x", token, shop + "x", "https:%2F%2Fevil.example"} {
+		never := c.get("/campaign-mail/l/" + bad + "/" + token)
+		require.Equal(t, gone.Code, never.Code, bad)
+		require.Equal(t, gone.Body.String(), never.Body.String(), bad)
+		require.Empty(t, never.Header().Get("Location"), bad)
+	}
+	require.Equal(t, "2|2", c.read(id))
+
+	// The link of another campaign does not count for a reader of this one.
+	other := c.campaign(map[string]any{"name": "Other", "message": "See https://nile.example/other"})
+	c.boss("startCampaign", map[string]any{"campaign_id": other})
+	c.tick()
+	c.tick()
+	elsewhere := strings.Split(c.link(other, "https://nile.example/other"), "|")[0]
+	require.Equal(t, "https://nile.example/other", c.get("/campaign-mail/l/"+elsewhere+"/"+token).Header().Get("Location"))
+	require.Equal(t, elsewhere+"|0|0", c.link(other, "https://nile.example/other"))
+	require.Equal(t, "0|0", c.read(other))
+	require.Equal(t, "2|4|2", c.did(id, dina))
+
+	people := func(read string) float64 {
+		return c.boss("listCampaignPeople", map[string]any{"campaign_id": id, "read": read})["total"].(float64)
+	}
+	require.Equal(t, []float64{3, 2, 2, 1}, []float64{people(""), people("opened"), people("clicked"), people("unopened")})
+	first := c.boss("listCampaignPeople", map[string]any{"campaign_id": id, "read": "unopened"})["people"].([]any)[0].(map[string]any)
+	require.Equal(t, basil, first["customer"].(map[string]any)["id"])
+	require.Equal(t, 0.0, first["opens"])
+	require.Nil(t, first["opened_at"])
+	clicked := c.boss("listCampaignPeople", map[string]any{"campaign_id": id, "read": "clicked", "status": "sent"})["people"].([]any)
+	require.Len(t, clicked, 2)
+	for _, p := range clicked {
+		require.NotEmpty(t, p.(map[string]any)["opened_at"])
+		require.NotEmpty(t, p.(map[string]any)["clicked_at"])
+	}
+	require.Contains(t, c.refused(http.StatusUnprocessableEntity, "listCampaignPeople", map[string]any{"campaign_id": id, "read": "all"}), "read")
+	progress = c.boss("getCampaignProgress", map[string]any{"campaign_id": id})
+	require.Equal(t, []any{2.0, 2.0}, []any{progress["opened"], progress["clicked"]})
+	require.Equal(t, map[string]any{"url": "https://nile.example/spring", "label": "See them", "people": 2.0, "clicks": 2.0}, progress["links"].([]any)[2])
+
+	// Basil stops the mail by its link, Amal says no on the phone: from then
+	// on neither is counted, and their links still take them there.
+	_, his := parts(t, c.to("basil@example.com")[0])
+	basilToken := openImage.FindStringSubmatch(his)[1]
+	code, _ := c.post("/stop-emails", `{"token":"`+stopLink.FindStringSubmatch(his)[1]+`"}`)
+	require.Equal(t, http.StatusOK, code)
+	c.boss("recordCustomerConsent", map[string]any{"customer_id": amal, "kind": "marketing", "granted": false, "source": "phone"})
+	for _, no := range []string{basilToken, amalToken} {
+		require.Equal(t, seen.Body.Bytes(), c.get("/campaign-mail/o/"+no).Body.Bytes())
+		require.Equal(t, "https://nile.example/shop?a=1&b=2", c.get("/campaign-mail/l/"+shop+"/"+no).Header().Get("Location"))
+	}
+	require.Equal(t, "2|2", c.read(id))
+	require.Equal(t, "0|0|0", c.did(id, basil))
+	require.Equal(t, "1|1|1", c.did(id, amal))
+	require.Equal(t, shop+"|1|3", c.link(id, "https://nile.example/shop?a=1&b=2"))
+
+	// The image of a closed company is still an image; its links end.
+	c.exec(`UPDATE companies SET is_active = false WHERE id = $1`, c.companyID)
+	require.Equal(t, seen.Body.Bytes(), c.get("/campaign-mail/o/"+token).Body.Bytes())
+	closed := c.get("/campaign-mail/l/" + shop + "/" + token)
+	require.Equal(t, http.StatusNotFound, closed.Code)
+	require.Equal(t, gone.Body.String(), closed.Body.String())
+	c.exec(`UPDATE companies SET is_active = true WHERE id = $1`, c.companyID)
+	require.Equal(t, "2|4|2", c.did(id, dina))
+}
+
+// With the count switched off the mail has no image and its links are the
+// author's own; nothing is kept that could count a reader.
+func TestCampaign_CountsNothingWhenSwitchedOff(t *testing.T) {
+	c := newCampaignApp(t)
+	c.ownMail(0)
+	c.reader("Dina", "dina@example.com", true)
+	id := c.campaign(map[string]any{"message": marked, "button_label": "See them", "button_url": "https://nile.example/spring", "track_engagement": false})
+	require.Equal(t, false, c.boss("previewCampaignMail", map[string]any{"campaign_id": id})["counted"])
+	c.boss("startCampaign", map[string]any{"campaign_id": id})
+	c.tick()
+	c.tick()
+	require.Equal(t, "sent|1|1|", c.state(id))
+	mail := c.to("dina@example.com")[0]
+	whole := body(t, mail)
+	require.NotContains(t, whole, "campaign-mail")
+	require.NotContains(t, whole, "<img")
+	require.Contains(t, whole, `<strong>New</strong> things at <a href="https://nile.example/shop?a=1&amp;b=2"`)
+	require.Contains(t, whole, `<a href="https://nile.example/blog"`)
+	require.Contains(t, whole, `<a href="https://nile.example/spring" style="display:inline-block`)
+	require.Regexp(t, stopLink, whole)
+	require.Contains(t, mail.Data, "List-Unsubscribe: <https://nile.example/api/v1/public/stop-emails/")
+	require.Zero(t, c.number(`SELECT count(*) FROM customer_campaign_links WHERE campaign_id = $1`, id))
+	require.Zero(t, c.number(`SELECT count(*) FROM customer_campaign_people WHERE campaign_id = $1 AND tracking_hash IS NOT NULL`, id))
+	progress := c.boss("getCampaignProgress", map[string]any{"campaign_id": id})
+	require.Equal(t, false, progress["counted"])
+	require.Empty(t, progress["links"])
+
+	// Nobody but the server writes the counts, and a campaign that went out
+	// keeps its choice.
+	row, err := c.records.Create(c.as(c.manager()), "CustomerCampaign", map[string]any{"name": "X", "opened_count": 9, "clicked_count": 9})
+	require.NoError(t, err)
+	require.Equal(t, "0|0", c.read(row["id"].(string)))
+	require.Equal(t, true, row["track_engagement"])
+	_, err = c.records.Update(c.as(c.manager()), "CustomerCampaign", id, map[string]any{"track_engagement": true})
+	require.ErrorContains(t, err, "has started")
+	_, err = c.records.Create(c.as(c.manager()), "CustomerCampaign", map[string]any{"name": "Y", "message": strings.Repeat("https://nile.example/a ", 200)})
+	require.NoError(t, err, "an address that comes often is one link")
+	var many strings.Builder
+	for i := range 101 {
+		fmt.Fprintf(&many, "https://nile.example/%d ", i)
+	}
+	_, err = c.records.Create(c.as(c.manager()), "CustomerCampaign", map[string]any{"name": "Z", "message": many.String()})
+	require.ErrorContains(t, err, "too many web addresses")
+}
+
+// An erased reader is found by none of the addresses in their mail any more.
+// The campaign keeps how many read it, and its links still go where they went.
+func TestCampaign_AnErasedReaderIsNotCounted(t *testing.T) {
+	c := newCampaignApp(t)
+	c.ownMail(0)
+	dina := c.reader("Dina", "dina@example.com", true)
+	c.reader("Amal", "amal@example.com", true)
+	id := c.campaign(map[string]any{"message": "See https://nile.example/blog"})
+	c.boss("startCampaign", map[string]any{"campaign_id": id})
+	c.tick()
+	c.tick()
+	_, html := parts(t, c.to("dina@example.com")[0])
+	token := openImage.FindStringSubmatch(html)[1]
+	blog := countedLink.FindStringSubmatch(html)[1]
+	c.get("/campaign-mail/o/" + token)
+	c.get("/campaign-mail/l/" + blog + "/" + token)
+	require.Equal(t, "1|1", c.read(id))
+	require.Equal(t, "1|1|1", c.did(id, dina))
+
+	svc := personaldata.New(c.deps.Config, c.deps.DB, c.deps.TxMgr, nil)
+	r, err := svc.Create(c.as(c.scope("boss", "admin")), personaldata.NewRequest{PersonKind: pluginkit.PersonCustomer, PersonID: dina, Kind: personaldata.KindErase})
+	require.NoError(t, err)
+	_, err = svc.Erase(c.as(c.scope("chief", "admin")), r.ID, "")
+	require.NoError(t, err)
+	require.Equal(t, "0|0|0", c.did(id, dina))
+	require.Equal(t, 1.0, c.number(`SELECT count(*) FROM customer_campaign_people WHERE campaign_id = $1 AND customer_id = $2
+		AND tracking_hash IS NULL AND unsubscribe_hash IS NULL AND first_opened_at IS NULL AND last_opened_at IS NULL AND first_clicked_at IS NULL AND last_clicked_at IS NULL`, id, dina))
+	require.Zero(t, c.number(`SELECT count(*) FROM outbound_emails WHERE entity_id = $1 AND html_body LIKE '%campaign-mail%'`, dina), "their mail is not kept with its addresses")
+
+	require.Equal(t, http.StatusOK, c.get("/campaign-mail/o/"+token).Code)
+	require.Equal(t, "https://nile.example/blog", c.get("/campaign-mail/l/"+blog+"/"+token).Header().Get("Location"))
+	require.Equal(t, "0|0|0", c.did(id, dina))
+	require.Equal(t, "1|1", c.read(id), "how many read it stays")
+	require.Equal(t, blog+"|1|1", c.link(id, "https://nile.example/blog"))
+}
+
+// Two cards of one person both got the mail before they were joined. What the
+// joined one's mail counts goes on counting, for the card that is left.
+func TestCampaign_AJoinedCardsMailStillCounts(t *testing.T) {
+	c := newCampaignApp(t)
+	c.ownMail(0)
+	keep := c.reader("Amal", "amal@example.com", true)
+	joined := c.reader("Amal S", "amal@work.example", true)
+	id := c.campaign(map[string]any{"message": "See https://nile.example/blog"})
+	c.boss("startCampaign", map[string]any{"campaign_id": id})
+	c.tick()
+	c.tick()
+	_, html := parts(t, c.to("amal@work.example")[0])
+	token := openImage.FindStringSubmatch(html)[1]
+	c.get("/campaign-mail/o/" + token)
+	c.boss("mergeCustomers", map[string]any{"keep_id": keep, "join_id": joined})
+	c.get("/campaign-mail/o/" + token)
+	c.get("/campaign-mail/l/" + countedLink.FindStringSubmatch(html)[1] + "/" + token)
+	require.Equal(t, "1|1", c.read(id))
+	require.Equal(t, "2|1|1", c.did(id, joined))
+	people := c.boss("listCampaignPeople", map[string]any{"campaign_id": id, "read": "clicked"})["people"].([]any)
+	require.Len(t, people, 1)
+	require.Equal(t, keep, people[0].(map[string]any)["customer"].(map[string]any)["id"])
 }

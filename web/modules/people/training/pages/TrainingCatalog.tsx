@@ -11,6 +11,7 @@ import {
 import type { CollectedPages } from '@erp/kit/collectPages';
 import { countOf, showingOf } from '@erp/kit/format';
 import type { ErpResource } from '@erp-platform/api/useErpResource';
+import { FirstVisitOrArchived } from '@erp/components/ArchivedOnlyEmpty';
 import { LoadFailed, NoMatches, SearchField } from '@erp/components/HubParts';
 import { NewButton } from '@erp/components/NewButton';
 import {
@@ -198,13 +199,22 @@ export function TrainingCatalog({
               bare
             />
           ) : firstVisit ? (
-            <EmptyStatePresentational
+            <FirstVisitOrArchived
+              entity="TrainingCourse"
+              scope="training-hub"
+              plural="courses"
               icon={BookOpenIcon}
-              title={canCreateCourse ? 'Add your first course' : 'No courses yet'}
-              description="Employees can be enrolled in a course once it is active."
+              listPath={coursesPath()}
+              action={newCourse}
             >
-              {newCourse}
-            </EmptyStatePresentational>
+              <EmptyStatePresentational
+                icon={BookOpenIcon}
+                title={canCreateCourse ? 'Add your first course' : 'No courses yet'}
+                description="Employees can be enrolled in a course once it is active."
+              >
+                {newCourse}
+              </EmptyStatePresentational>
+            </FirstVisitOrArchived>
           ) : layout === 'table' ? (
             <CourseTable
               cards={cards}

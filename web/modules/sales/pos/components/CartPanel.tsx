@@ -51,6 +51,7 @@ export function CartPanel({
   couponCode = '',
   promoProblem = null,
   exchangeCredit = null,
+  prepaid = 0,
   hospitalityMode = false,
   pricesIncludeTax,
   problem,
@@ -104,6 +105,8 @@ export function CartPanel({
       }
     | null
     | undefined;
+  /** What the guest of the online order in the cart paid on the ordering page. */
+  readonly prepaid?: number | undefined;
   readonly hospitalityMode?: boolean | undefined;
   readonly pricesIncludeTax: boolean;
   readonly problem: string | null;
@@ -541,7 +544,10 @@ export function CartPanel({
               ? ''
               : exchangeCredit && exchangeCredit.amount >= shown.total
                 ? 'Paid by exchange'
-                : money(shown.total - (exchangeCredit?.amount ?? 0))
+                : money(Math.max(0, shown.total - prepaid - (exchangeCredit?.amount ?? 0)))
+          }
+          settled={
+            shown && !empty && prepaid > 0 && prepaid >= shown.total ? 'Paid online' : undefined
           }
           accepted={accepted}
           updating={updating}

@@ -21,6 +21,7 @@ import (
 
 	"github.com/LinearBits/linear-erp/internal/platform/crud"
 	"github.com/LinearBits/linear-erp/internal/platform/db"
+	"github.com/LinearBits/linear-erp/internal/platform/pluginkit"
 	"github.com/LinearBits/linear-erp/internal/platform/tenant"
 	"github.com/LinearBits/linear-erp/internal/testutil"
 )
@@ -35,9 +36,9 @@ type sharedFlow struct {
 	maker  string // who makes the links
 }
 
-func newSharedFlow(t *testing.T) *sharedFlow {
+func newSharedFlow(t *testing.T, setup ...func(*pluginkit.ServiceDeps)) *sharedFlow {
 	t.Helper()
-	f := &sharedFlow{pdfFlow: newPDFFlow(t), maker: "00000000-0000-4000-8000-000000000b01"}
+	f := &sharedFlow{pdfFlow: newPDFFlow(t, setup...), maker: "00000000-0000-4000-8000-000000000b01"}
 	crud.RegisterEntity("Notification", "system", f.deps)
 	r := chi.NewRouter()
 	f.sales.(interface{ MountShared(r chi.Router) }).MountShared(r)

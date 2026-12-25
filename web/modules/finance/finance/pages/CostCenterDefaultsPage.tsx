@@ -7,6 +7,7 @@ import { erpModulePath } from '@erp/erpPaths';
 import { callErpFunction, listEntities, type EntityPage } from '@erp-platform/api/client';
 import { invalidateErpResources, useErpResource } from '@erp-platform/api/useErpResource';
 import { useErpBootstrap, useErpCan } from '@erp/hooks/useErpSession';
+import { FirstVisitOrArchived } from '@erp/components/ArchivedOnlyEmpty';
 import { ButtonLink } from '@erp/components/ButtonLink';
 import { ErpFormError } from '@erp/components/ErpFormError';
 import { ErpPage } from '@erp/components/ErpPage';
@@ -174,23 +175,40 @@ export default function CostCenterDefaultsPage() {
             onRetry={defaults.reload}
           />
         ) : centersKnown && centers.length === 0 && defaults.data?.defaults?.length === 0 ? (
-          <EmptyStatePresentational
+          <FirstVisitOrArchived
+            entity="CostCenter"
+            scope="cost-center-defaults"
+            plural="cost centers"
             icon={NetworkIcon}
-            title={mayCreate ? 'Add your first cost center' : 'No cost centers yet'}
-            description={
-              mayCreate
-                ? 'Add one for each branch, department or project, then choose here which warehouses and tills belong to it.'
-                : 'Once a cost center is added, choose here which warehouses and tills belong to it.'
+            listPath={financePath('cost-centers')}
+            action={
+              mayCreate && (
+                <NewButton
+                  noun="cost center"
+                  to={financePath('cost-centers', { new: '1' })}
+                  shortcut={false}
+                />
+              )
             }
           >
-            {mayCreate && (
-              <NewButton
-                noun="cost center"
-                to={financePath('cost-centers', { new: '1' })}
-                shortcut={false}
-              />
-            )}
-          </EmptyStatePresentational>
+            <EmptyStatePresentational
+              icon={NetworkIcon}
+              title={mayCreate ? 'Add your first cost center' : 'No cost centers yet'}
+              description={
+                mayCreate
+                  ? 'Add one for each branch, department or project, then choose here which warehouses and tills belong to it.'
+                  : 'Once a cost center is added, choose here which warehouses and tills belong to it.'
+              }
+            >
+              {mayCreate && (
+                <NewButton
+                  noun="cost center"
+                  to={financePath('cost-centers', { new: '1' })}
+                  shortcut={false}
+                />
+              )}
+            </EmptyStatePresentational>
+          </FirstVisitOrArchived>
         ) : (
           <>
             {readsTills &&

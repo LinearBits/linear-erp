@@ -46,6 +46,8 @@ type SharedDocument struct {
 	Settled []documents.Total `json:"settled,omitempty"`
 	// Pay says how to pay what is still due.
 	Pay *HowToPay `json:"pay,omitempty"`
+	// Online is where paying an invoice online stands.
+	Online *OnlinePay `json:"online,omitempty"`
 	// Quotation is where a quotation stands.
 	Quotation *SharedQuotation `json:"quotation,omitempty"`
 	// Version changes with everything above. An answer names the version its
@@ -81,6 +83,16 @@ func (s *DefaultService) MountShared(r chi.Router) {
 	publicpage.Writes(r, s.deps, page+"_pdf", func(r chi.Router) {
 		r.Post("/shared-documents/pdf", publicpage.Handler(plugin, page+"_pdf", func(r *http.Request, b sharedRequest) (any, error) {
 			return s.SharedPDF(r.Context(), b.Token)
+		}))
+	})
+	publicpage.Writes(r, s.deps, page+"_pay", func(r chi.Router) {
+		r.Post("/shared-documents/pay", publicpage.Handler(plugin, page+"_pay", func(r *http.Request, b sharedRequest) (any, error) {
+			return s.PayShared(r.Context(), b.Token)
+		}))
+	})
+	publicpage.Writes(r, s.deps, page+"_paid", func(r chi.Router) {
+		r.Post("/shared-documents/paid", publicpage.Handler(plugin, page+"_paid", func(r *http.Request, b sharedRequest) (any, error) {
+			return s.SharedPaid(r.Context(), b.Token)
 		}))
 	})
 	publicpage.Writes(r, s.deps, page+"_answer", func(r chi.Router) {
@@ -240,6 +252,9 @@ func (s *DefaultService) drawRow(ctx context.Context, out *SharedDocument, kind 
 		return nil
 	}
 	out.Settled = p.settled
+	if out.Online, err = s.onlinePay(ctx, row, p.settled[len(p.settled)-1].Amount); err != nil {
+		return err
+	}
 	if conv.ToFloat64(row["balance_due"]) > 0 {
 		return s.sayHowToPay(ctx, out, p.settled[len(p.settled)-1].Amount)
 	}

@@ -13,6 +13,7 @@ import (
 	"github.com/LinearBits/linear-erp/internal/platform/functions"
 	"github.com/LinearBits/linear-erp/internal/platform/jobs"
 	"github.com/LinearBits/linear-erp/internal/platform/logging"
+	"github.com/LinearBits/linear-erp/internal/platform/onlinepay"
 	"github.com/LinearBits/linear-erp/internal/platform/plugincaps"
 	"github.com/LinearBits/linear-erp/internal/platform/pluginkit"
 )
@@ -30,6 +31,7 @@ type FinanceModule struct {
 	isPluginEnabled func(ctx context.Context, tenantID, pluginID string) bool
 	ledgerOnce      sync.Once
 	ledger          *journalRequests
+	onlinePay       *onlinepay.Service
 	pluginkit.NoOpMethods
 }
 
@@ -56,6 +58,8 @@ func init() {
 		mod.txMgr = deps.TxMgr
 		mod.outbox = deps.Outbox
 		mod.isPluginEnabled = deps.IsPluginEnabled
+		mod.onlinePay = deps.OnlinePay
+		service.HandleOnlineInvoicePayments(deps.OnlinePay, svc)
 		return mod
 	})
 }
@@ -131,6 +135,7 @@ func (m *FinanceModule) Name() string { return "finance" }
 func (m *FinanceModule) RegisterFunctions(registry any) {
 	reg := functions.MustRegistry(registry, "finance")
 	service.RegisterFunctions(reg, m.svc)
+	service.RegisterOnlinePaymentFunctions(reg, m.onlinePay)
 }
 
 // RegisterRoutes mounts nothing: finance is served by its functions and the

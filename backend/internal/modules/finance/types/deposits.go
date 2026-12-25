@@ -18,6 +18,7 @@ type DepositUse struct {
 	InvoiceID      string
 	AllocationID   string
 	RefundID       string
+	SaleID         string
 	AccountID      string
 	Reason         string
 	IdempotencyKey string

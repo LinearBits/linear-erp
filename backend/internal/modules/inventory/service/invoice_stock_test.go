@@ -22,6 +22,9 @@ func TestInvoiceStockLinesRejectMalformedItemsAndQuantity(t *testing.T) {
 			{"description": "delivery", "quantity": 1},
 			{"product_id": "p1", "quantity": 2},
 			{"product_id": "p1", "quantity": "3"},
+			// A booking's cancellation or no-show fee hands nothing over.
+			{"product_id": "p1", "quantity": 1, "no_stock": true, "appointment_id": "ap-1"},
+			{"product_id": "p2", "quantity": 1, "no_stock": true, "serial_numbers": []string{"S1"}},
 		},
 	})
 	if err != nil || len(lines) != 1 || lines[0].Quantity != 5 || lines[0].WarehouseID != "w1" {

@@ -41,6 +41,9 @@ type Service interface {
 	// PickBatches chooses the batches of outgoing lines that name none
 	// (plugincaps.BatchPickPort).
 	PickBatches(ctx context.Context, items []types.StockUpdateItem) ([][]plugincaps.StockBatch, error)
+	// PickUnits chooses the warehouse and the serial numbers or batches of a
+	// line whose document names none (plugincaps.UnitPickPort).
+	PickUnits(ctx context.Context, req plugincaps.UnitPickRequest) (plugincaps.UnitPick, error)
 	// GetProductSupply says how many of the products their parts are enough for.
 	GetProductSupply(ctx context.Context, req types.GetProductSupplyRequest) (*types.GetProductSupplyResponse, error)
 	// Items made from their parts (assemblies.go).

@@ -91,16 +91,16 @@ var customersManifest = pluginkit.New("customers").
 	// marketing. startCampaign and the job that sends it move it on; a save
 	// changes a draft only.
 	EntityWithRestrictedFieldsAndListPolicy("customercampaign", "customer_campaigns", pluginkit.FlagStandardIsolation,
-		[]string{"waiting_for", "people_count", "sent_count", "started_at", "started_by_id", "finished_at"},
+		[]string{"waiting_for", "people_count", "sent_count", "opened_count", "clicked_count", "started_at", "started_by_id", "finished_at"},
 		[]string{"segment_id"}, []string{"started_at", "people_count"}).
 	WithEntityLifecycle([]string{"draft", "sending", "sent", "stopped"}, "draft", []string{"name"}).
-	PublicRoutes(append([]string{"/stop-emails"}, customerpage.PublicRoutes...)...).
+	PublicRoutes(append([]string{"/stop-emails", "/campaign-mail"}, customerpage.PublicRoutes...)...).
 	Functions("getCustomer", "listInteractions", "logInteraction", "issueGoodwillStoreCredit", "getCustomerInsights", "listCustomerConsents", "recordCustomerConsent",
 		"listCustomerContacts", "saveCustomerContact", "removeCustomerContact",
 		"findDoubleCustomers", "previewCustomerMerge", "mergeCustomers",
 		"findEnquiryCustomers", "convertEnquiry", "settleEnquiry", "listFollowUps", "finishFollowUp",
 		"setSegmentRules", "previewSegmentRules", "refreshSegment", "listSegmentMembers", "listSegmentChoices",
-		"previewCampaign", "getCampaignProgress", "listCampaignPeople", "sendCampaignTest", "startCampaign", "stopCampaign",
+		"previewCampaign", "previewCampaignMail", "getCampaignProgress", "listCampaignPeople", "sendCampaignTest", "startCampaign", "stopCampaign",
 		"getCustomerPage", "saveCustomerPage", "replaceCustomerPageLink", "sendCustomerPageLink", "listCustomerPageVisits", "endCustomerPageVisits").
 	PersonalData(personalData...).
 	CustomerRecords(customerRecords...).

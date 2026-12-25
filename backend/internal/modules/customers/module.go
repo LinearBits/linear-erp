@@ -62,12 +62,14 @@ func (m *CustomersModule) Segments() *service.Segments { return m.segments }
 // Campaigns is the service that mails the customers of a segment.
 func (m *CustomersModule) Campaigns() *service.Campaigns { return m.mailings }
 
-// RegisterPublicRoutes mounts the page a customer opens without an account, and
-// lets the reader of a campaign mail stop the next one.
+// RegisterPublicRoutes mounts the page a customer opens without an account, lets
+// the reader of a campaign mail stop the next one, and serves the image and the
+// links of a campaign mail that counts its reading.
 func (m *CustomersModule) RegisterPublicRoutes(router any) {
 	r := pluginkit.MustChiRouter(router, "customers")
 	m.page.Mount(r)
 	m.mailings.MountStopEmails(r)
+	m.mailings.MountReading(r)
 }
 
 func (m *CustomersModule) RegisterFunctions(registry any) {

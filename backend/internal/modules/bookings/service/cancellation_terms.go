@@ -159,9 +159,11 @@ type SettleCancellationRequest struct {
 	SessionID  string `json:"session_id"`
 }
 
-// Cancellation is what a cancelled booking still owes or gets back.
+// Cancellation is what a cancelled or missed booking still owes or gets back.
 type Cancellation struct {
 	Status string `json:"status,omitempty"`
+	// NoShow tells a missed booking's fee from a cancelled one's.
+	NoShow bool `json:"no_show,omitempty"`
 	// Way is how it is settled: "fee_invoice" for a booking nobody billed,
 	// "credit_note" for one on an invoice, "sale_return" for one paid at the
 	// till, or empty when nothing is left to do.
@@ -200,7 +202,7 @@ func (s *Service) GetCancellation(ctx context.Context, req CancellationRequest) 
 
 func (s *Service) cancellation(ctx context.Context, appt map[string]any, lock bool) (*Cancellation, error) {
 	out := &Cancellation{
-		Status: cancellationStatus(appt), CustomerID: conv.AsString(appt["customer_id"]), Note: conv.AsString(appt["cancellation_note"]),
+		Status: cancellationStatus(appt), NoShow: missed(appt), CustomerID: conv.AsString(appt["customer_id"]), Note: conv.AsString(appt["cancellation_note"]),
 		InvoiceID: conv.AsString(appt["invoice_id"]), SaleID: conv.AsString(appt["sale_id"]),
 		SettledBy: conv.AsString(appt["cancellation_settled_by"]), SettledID: conv.AsString(appt["cancellation_document_id"]),
 	}
@@ -281,8 +283,8 @@ func (s *Service) refunds(ctx context.Context) (plugincaps.BookingRefundsPort, e
 	return port, err
 }
 
-// SettleCancellation charges a cancelled booking's fee or gives back what it
-// was billed beyond it, once. Doing it again after it was settled changes
+// SettleCancellation charges a cancelled or missed booking's fee or gives back
+// what it was billed beyond it, once. Doing it again after it was settled changes
 // nothing.
 func (s *Service) SettleCancellation(ctx context.Context, req SettleCancellationRequest) (*Cancellation, error) {
 	id, reason := strings.TrimSpace(req.ID), strings.TrimSpace(req.Reason)
@@ -294,7 +296,7 @@ func (s *Service) SettleCancellation(ctx context.Context, req SettleCancellation
 			return nil, apperr.Validation("say why").WithDetails(map[string]any{"field": "reason", "reason": "required"})
 		}
 	default:
-		return nil, apperr.Validation("choose what happens to this cancelled booking")
+		return nil, apperr.Validation("choose what happens to this booking's fee")
 	}
 	var out *Cancellation
 	err := s.deps.TxMgr.WithTx(ctx, func(ctx context.Context, _ db.Tx) error {
@@ -325,7 +327,10 @@ func (s *Service) SettleCancellation(ctx context.Context, req SettleCancellation
 
 func (s *Service) settle(ctx context.Context, data map[string]any, outcome, reason string, req SettleCancellationRequest) error {
 	status := cancellationStatus(data)
-	if entityplugin.StatusOf(data) != "cancelled" || status == "" {
+	switch {
+	case missed(data) && status == "":
+		return apperr.Validation("Nothing is charged for this missed booking.")
+	case (entityplugin.StatusOf(data) != "cancelled" && !missed(data)) || status == "":
 		return apperr.Validation("Your cancellation rule asks nothing for this booking.")
 	}
 	note := reason
@@ -345,7 +350,11 @@ func (s *Service) settle(ctx context.Context, data map[string]any, outcome, reas
 		}
 	}
 	if status != cancellationOpen {
-		return apperr.Conflict("This cancellation was already settled.").WithDetails(map[string]any{"reason": "already_settled"})
+		what := "This cancellation"
+		if missed(data) {
+			what = "This no-show"
+		}
+		return apperr.Conflict(what + " was already settled.").WithDetails(map[string]any{"reason": "already_settled"})
 	}
 	if note != "" {
 		data["cancellation_note"] = note
@@ -388,9 +397,11 @@ func (s *Service) chargeFee(ctx context.Context, data map[string]any, terms *Can
 		return err
 	}
 	if terms.Keep <= 0 {
-		return apperr.Validation("the cancellation fee is nothing; let it go instead")
+		return apperr.Validation("the " + strings.ToLower(feeName(data)) + " is nothing; let it go instead")
 	}
-	invoice, err := s.raiseInvoice(ctx, data, "Cancellation fee: "+name, terms.Keep, currency, productID)
+	invoice, err := s.raiseInvoice(ctx, data, bookingLine{
+		label: feeName(data) + ": " + name, price: terms.Keep, currency: currency, productID: productID, fee: true,
+	})
 	if err != nil {
 		return err
 	}
@@ -410,6 +421,9 @@ func (s *Service) giveBack(ctx context.Context, data map[string]any, terms *Canc
 	src, _ := billingSourceOf(data)
 	if reason == "" {
 		reason = fmt.Sprintf("Booking cancelled; %.*f kept under the cancellation terms", money.Decimals(terms.Currency), terms.Keep)
+		if missed(data) {
+			reason = fmt.Sprintf("The customer did not come; %.*f kept as the no-show fee", money.Decimals(terms.Currency), terms.Keep)
+		}
 	}
 	refunded, err := port.RefundBooking(ctx, plugincaps.BookingRefund{
 		Source: src, AppointmentID: conv.AsString(data["id"]), GiveBack: give, Reason: reason,

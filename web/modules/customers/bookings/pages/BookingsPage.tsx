@@ -31,7 +31,7 @@ import { PeriodStepper } from '@erp/components/PeriodStepper';
 import { QuickActionSheet } from '@erp/components/QuickActionSheet';
 import { RefreshButton } from '@erp/components/RefreshButton';
 import { Segments } from '@erp/components/Segments';
-import { APPOINTMENT_ACTIONS } from '../actions';
+import { appointmentActions } from '../actions';
 import { appointmentLabel, startTime } from '../components/AppointmentChip';
 import { BookingFigures } from '../components/BookingFigures';
 import { CancellationPanel } from '../components/CancellationPanel';
@@ -48,7 +48,8 @@ import {
   type CalendarView,
   type StatusView,
 } from '../lib/calendar';
-import { cancellationStatus } from '../lib/cancellation';
+import { cancellationStatus, feeHeading } from '../lib/cancellation';
+import { useNoShowFeePercent } from '../lib/noShowFee';
 import { APPOINTMENT_FIELDS, APPOINTMENT_REFS, APPOINTMENT_STATUS_FIELD } from '../statuses';
 
 const VIEWS = [
@@ -91,6 +92,8 @@ const SHEET_FIELDS: readonly ErpEntityField[] = [
  */
 export default function BookingsPage() {
   const can = useErpCan();
+  const noShowFee = useNoShowFeePercent();
+  const actions = useMemo(() => appointmentActions(noShowFee), [noShowFee]);
   const [view, setView] = useQueryParam<CalendarView>('view', 'day', { allowed: VIEW_VALUES });
   const [date, setDate] = useQueryParam('date', '');
   const anchor = anchorFrom(date);
@@ -435,7 +438,7 @@ export default function BookingsPage() {
         }
         fields={SHEET_FIELDS}
         refLabels={refs}
-        actions={APPOINTMENT_ACTIONS}
+        actions={actions}
         resource="appointments"
         onDone={() => invalidateErpResources('entity:Appointment:')}
         recordLink={
@@ -448,7 +451,7 @@ export default function BookingsPage() {
         }
       >
         {open?.id && cancellationStatus(open) && (
-          <ErpSection title="Cancellation fee and refund" level={3} flush>
+          <ErpSection title={feeHeading(open)} level={3} flush>
             <CancellationPanel key={open.id} recordId={open.id} onChanged={list.reload} />
           </ErpSection>
         )}

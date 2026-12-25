@@ -1,7 +1,8 @@
 // Package online is a restaurant's public ordering page: a guest with the
 // company's link picks from the menu and sends an order for collection or
-// delivery, without an account and without paying. The tills see it, accept or
-// decline it, and take the money for it like for any other order.
+// delivery, without an account. The tills see it, accept or decline it, and
+// take the money for it like for any other order, unless the guest paid by card
+// on the page (pay.go): then the till's sale takes what they paid.
 //
 // The link is the only thing that names a company, and the page answers "not
 // available" alike for a link that never existed, one that was replaced, a page
@@ -30,6 +31,7 @@ import (
 	"github.com/LinearBits/linear-erp/internal/platform/db"
 	apperr "github.com/LinearBits/linear-erp/internal/platform/errors"
 	"github.com/LinearBits/linear-erp/internal/platform/features"
+	"github.com/LinearBits/linear-erp/internal/platform/onlinepay"
 	"github.com/LinearBits/linear-erp/internal/platform/openinghours"
 	"github.com/LinearBits/linear-erp/internal/platform/plugincaps"
 	"github.com/LinearBits/linear-erp/internal/platform/pluginkit"
@@ -70,6 +72,8 @@ type Service struct {
 	catalog   plugincaps.CatalogLookupPort
 	inventory plugincaps.InventoryLookupPort
 	quotes    pluginkit.Port[plugincaps.OrderQuotePort]
+	deposits  pluginkit.Port[plugincaps.DepositHoldingPort]
+	pay       *onlinepay.Service
 	turnstile *captcha.Turnstile
 }
 
@@ -99,6 +103,8 @@ func New(deps pluginkit.ServiceDeps, till Till) *Service {
 		catalog:   pluginkit.CatalogLookupFromRegistry(deps.Registry),
 		inventory: pluginkit.InventoryLookupFromRegistry(deps.Registry),
 		quotes:    pluginkit.NewPort(deps.Registry, pluginkit.OrderQuotesCapability),
+		deposits:  pluginkit.NewPort(deps.Registry, pluginkit.DepositHoldingCapability),
+		pay:       deps.OnlinePay,
 		turnstile: verifier,
 	}
 }
@@ -122,6 +128,9 @@ type Page struct {
 	DeliveryProductID string `json:"delivery_product_id"`
 	// WarehouseID is the branch whose tills get the orders; empty for every till.
 	WarehouseID string `json:"warehouse_id"`
+	// Payment is how guests pay: shop (at the shop or on delivery), choice (as
+	// they like) or online (by card on the page only).
+	Payment string `json:"payment"`
 }
 
 // PageSettings is the page as its settings screen reads it.
@@ -130,10 +139,14 @@ type PageSettings struct {
 	// TableService: the tills serve tables (Settings > POS), without which the
 	// page stays closed.
 	TableService bool `json:"table_service"`
+	// PayOnlineReady: the company can take its guests' payments on the page
+	// (Settings > Online payments). Without it guests pay at the shop, and a
+	// page that takes online payments only takes no orders.
+	PayOnlineReady bool `json:"pay_online_ready"`
 }
 
 const pageColumns = `link_token, is_open, takeaway, delivery, hours, prep_minutes, min_order::float8, message, category_ids, product_ids,
-	sold_out_ids, COALESCE(delivery_product_id, ''), COALESCE(warehouse_id, '')`
+	sold_out_ids, COALESCE(delivery_product_id, ''), COALESCE(warehouse_id, ''), payment`
 
 // companyPage is the page of ctx's company, nil when it never had one. lock
 // holds it for the caller's transaction, so orders on it come one at a time.
@@ -147,7 +160,7 @@ func (s *Service) companyPage(ctx context.Context, lock bool) (*Page, error) {
 	var soldOutDay *time.Time
 	err := db.Querier(ctx, s.deps.DB).QueryRow(ctx, q, scope.TenantID, scope.CompanyID).Scan(
 		&p.Link, &p.Open, &p.Takeaway, &p.Delivery, &p.Hours, &p.PrepMinutes, &p.MinOrder, &p.Message, &p.CategoryIDs, &p.ProductIDs,
-		&p.SoldOutIDs, &p.DeliveryProductID, &p.WarehouseID, &soldOutDay)
+		&p.SoldOutIDs, &p.DeliveryProductID, &p.WarehouseID, &p.Payment, &soldOutDay)
 	if errors.Is(err, pgx.ErrNoRows) {
 		return nil, nil
 	}
@@ -178,9 +191,26 @@ func (s *Service) PageSettings(ctx context.Context) (*PageSettings, error) {
 		return nil, err
 	}
 	if page == nil {
-		page = &Page{Takeaway: true, Hours: []openinghours.Hours{}, PrepMinutes: 30, CategoryIDs: []string{}, ProductIDs: []string{}, SoldOutIDs: []string{}}
+		page = &Page{
+			Takeaway: true, Hours: []openinghours.Hours{}, PrepMinutes: 30, CategoryIDs: []string{}, ProductIDs: []string{}, SoldOutIDs: []string{},
+			Payment: paymentShop,
+		}
 	}
-	return &PageSettings{Page: *page, TableService: tableService(ctx)}, nil
+	ready, err := s.companyPayReady(ctx)
+	if err != nil {
+		return nil, err
+	}
+	return &PageSettings{Page: *page, TableService: tableService(ctx), PayOnlineReady: ready}, nil
+}
+
+// companyPayReady reports whether the company in ctx can take payments for
+// orders in its own currency.
+func (s *Service) companyPayReady(ctx context.Context) (bool, error) {
+	company, err := s.deps.CRUD.Get(ctx, "Company", tenant.FromContext(ctx).CompanyID)
+	if err != nil {
+		return false, err
+	}
+	return s.payReady(ctx, probeAmount, conv.AsString(company["currency"]))
 }
 
 // SavePage stores the page. The link is made on the first save and is changed
@@ -193,18 +223,18 @@ func (s *Service) SavePage(ctx context.Context, p Page) (*PageSettings, error) {
 	err := db.WithReadCommittedTx(ctx, s.deps.TxMgr, func(ctx context.Context, _ db.Tx) error {
 		if _, err := db.Querier(ctx, s.deps.DB).Exec(ctx, `INSERT INTO online_order_pages (tenant_id, company_id, link_token, is_open, takeaway, delivery,
 				hours, prep_minutes, min_order, message, category_ids, product_ids, sold_out_ids, sold_out_day, delivery_product_id, warehouse_id,
-				created_by_id, updated_by_id)
-			VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14::date, NULLIF($15, ''), NULLIF($16, ''), NULLIF($17, ''), NULLIF($17, ''))
+				created_by_id, updated_by_id, payment)
+			VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14::date, NULLIF($15, ''), NULLIF($16, ''), NULLIF($17, ''), NULLIF($17, ''), $18)
 			ON CONFLICT (tenant_id, company_id) DO UPDATE SET is_open = EXCLUDED.is_open, takeaway = EXCLUDED.takeaway, delivery = EXCLUDED.delivery,
 				hours = EXCLUDED.hours, prep_minutes = EXCLUDED.prep_minutes, min_order = EXCLUDED.min_order, message = EXCLUDED.message,
 				category_ids = EXCLUDED.category_ids, product_ids = EXCLUDED.product_ids, sold_out_ids = EXCLUDED.sold_out_ids,
 				sold_out_day = EXCLUDED.sold_out_day, delivery_product_id = EXCLUDED.delivery_product_id, warehouse_id = EXCLUDED.warehouse_id,
-				updated_by_id = EXCLUDED.updated_by_id, updated_at = now()`,
+				payment = EXCLUDED.payment, updated_by_id = EXCLUDED.updated_by_id, updated_at = now()`,
 			scope.TenantID, scope.CompanyID, publicpage.NewToken(12), p.Open, p.Takeaway, p.Delivery, p.Hours, p.PrepMinutes, p.MinOrder, p.Message,
-			p.CategoryIDs, p.ProductIDs, p.SoldOutIDs, s.soldOutDay(ctx), p.DeliveryProductID, p.WarehouseID, scope.UserID); err != nil {
+			p.CategoryIDs, p.ProductIDs, p.SoldOutIDs, s.soldOutDay(ctx), p.DeliveryProductID, p.WarehouseID, scope.UserID, p.Payment); err != nil {
 			return apperr.Internal("save the ordering page", err)
 		}
-		return s.audit(ctx, "Company", scope.CompanyID, "online_ordering_saved", map[string]any{"open": p.Open})
+		return s.audit(ctx, "Company", scope.CompanyID, "online_ordering_saved", map[string]any{"open": p.Open, "payment": p.Payment})
 	})
 	if err != nil {
 		return nil, err
@@ -237,6 +267,9 @@ func (s *Service) checkPage(ctx context.Context, p *Page) error {
 	if err := s.checkChosen(ctx, p); err != nil {
 		return err
 	}
+	if err := s.checkPayment(ctx, p); err != nil {
+		return err
+	}
 	if !p.Open {
 		return nil
 	}
@@ -261,6 +294,31 @@ func (s *Service) checkPage(ctx context.Context, p *Page) error {
 		return apperr.Validation("nothing you chose can be ordered online: it needs a price, and cannot be age-restricted, sold by weight, or tracked by serial number or batch")
 	}
 	return nil
+}
+
+// checkPayment lets a page ask its guests to pay online only once the company
+// can take the money. A page that already does keeps its choice while the
+// account is away, so saving something else on it is not refused.
+func (s *Service) checkPayment(ctx context.Context, p *Page) error {
+	switch p.Payment = strings.TrimSpace(p.Payment); p.Payment {
+	case "":
+		p.Payment = paymentShop
+		return nil
+	case paymentShop:
+		return nil
+	case paymentChoice, paymentOnline:
+	default:
+		return apperr.Validation("choose how guests pay: at the shop, online, or as they like")
+	}
+	before, err := s.companyPage(ctx, false)
+	if err != nil || (before != nil && before.Payment == p.Payment) {
+		return err
+	}
+	ready, err := s.companyPayReady(ctx)
+	if err != nil || ready {
+		return err
+	}
+	return apperr.Validation("connect your payment account under Settings > Online payments and let guests pay online orders there, before you offer it on this page")
 }
 
 // checkChosen takes categories and products that are gone off the page, and

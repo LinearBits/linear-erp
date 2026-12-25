@@ -2,13 +2,10 @@ package service
 
 import (
 	"context"
-	"crypto/rand"
-	"crypto/sha256"
-	"encoding/base64"
-	"encoding/hex"
 	"errors"
 	"fmt"
 	"slices"
+	"strconv"
 	"strings"
 	"time"
 
@@ -18,11 +15,10 @@ import (
 	"github.com/LinearBits/linear-erp/internal/modules/customers/repository"
 	"github.com/LinearBits/linear-erp/internal/platform/audit"
 	dbpkg "github.com/LinearBits/linear-erp/internal/platform/db"
-	"github.com/LinearBits/linear-erp/internal/platform/email"
 	"github.com/LinearBits/linear-erp/internal/platform/entityaccess"
 	apperr "github.com/LinearBits/linear-erp/internal/platform/errors"
 	"github.com/LinearBits/linear-erp/internal/platform/functions"
-	"github.com/LinearBits/linear-erp/internal/platform/logging"
+	"github.com/LinearBits/linear-erp/internal/platform/mailmarkup"
 	"github.com/LinearBits/linear-erp/internal/platform/mailqueue"
 	"github.com/LinearBits/linear-erp/internal/platform/plugincaps"
 	"github.com/LinearBits/linear-erp/internal/platform/pluginkit"
@@ -43,6 +39,8 @@ const (
 
 	// exampleLink stands for the secret of a real reader in a test mail.
 	exampleLink = "example"
+	// exampleName stands for the reader's name in a test mail and a preview.
+	exampleName = "Customer name"
 )
 
 // Campaigns sends one mail to the customers of a segment who agreed to
@@ -73,6 +71,8 @@ func NewCampaigns(deps pluginkit.ServiceDeps, store *repository.PostgresReposito
 func RegisterCampaignFunctions(registry *functions.Registry, c *Campaigns) {
 	company := functions.WithWholeCompany()
 	functions.RegisterTyped(registry, "previewCampaign", c.Preview,
+		functions.WithPermission(campaignResource, plugincaps.ActionView), functions.WithReadOnly(), company)
+	functions.RegisterTyped(registry, "previewCampaignMail", c.PreviewMail,
 		functions.WithPermission(campaignResource, plugincaps.ActionView), functions.WithReadOnly(), company)
 	functions.RegisterTyped(registry, "getCampaignProgress", c.Progress,
 		functions.WithPermission(campaignResource, plugincaps.ActionView), functions.WithReadOnly(), company)
@@ -107,6 +107,20 @@ type campaignProgress struct {
 	People     map[string]int64 `json:"people"`
 	// Unsubscribed is how many stopped marketing mail through this one.
 	Unsubscribed int64 `json:"unsubscribed"`
+	// Counted says whether the campaign counts opens and clicks. Opened and
+	// Clicked are people, each once.
+	Counted bool           `json:"counted"`
+	Opened  int64          `json:"opened"`
+	Clicked int64          `json:"clicked"`
+	Links   []campaignLink `json:"links"`
+}
+
+// campaignLink is an address the mail links to and how often it was followed.
+type campaignLink struct {
+	URL    string `json:"url"`
+	Label  string `json:"label,omitempty"`
+	People int64  `json:"people"`
+	Clicks int64  `json:"clicks"`
 }
 
 func (c *Campaigns) company(ctx context.Context) error {
@@ -190,6 +204,10 @@ func complete(campaign repository.Campaign) error {
 		return campaignField("message", "write the message")
 	case (campaign.ButtonLabel == "") != (campaign.ButtonURL == ""):
 		return campaignField("button_url", "a button needs both its text and its web address")
+	case campaign.ButtonURL != "" && !webAddress(campaign.ButtonURL):
+		return campaignField("button_url", "enter a web address that starts with https://")
+	case len(campaignLinks(campaign)) > maxCampaignLinks:
+		return campaignField("message", "the message links to too many web addresses; keep it under "+strconv.Itoa(maxCampaignLinks))
 	}
 	return nil
 }
@@ -234,7 +252,10 @@ func (c *Campaigns) Start(ctx context.Context, req campaignRequest) (campaignPro
 		if people == 0 {
 			return apperr.Conflict("nobody in this segment both agreed to marketing and has an email address")
 		}
-		return nil
+		if !campaign.Counts {
+			return nil
+		}
+		return c.store.AddCampaignLinks(ctx, id, newCampaignLinks(campaign))
 	})
 	if err != nil {
 		return campaignProgress{}, err
@@ -284,21 +305,29 @@ func (c *Campaigns) Progress(ctx context.Context, req campaignRequest) (campaign
 }
 
 func (c *Campaigns) progress(ctx context.Context, id string) (campaignProgress, error) {
-	var out campaignProgress
-	status, waitingFor, err := c.store.CampaignState(ctx, id)
+	out := campaignProgress{Links: []campaignLink{}}
+	state, err := c.store.CampaignState(ctx, id)
 	if err != nil {
 		return out, err
 	}
-	out.Status, out.WaitingFor = status, waitingFor
-	out.People, out.Unsubscribed, err = c.store.PeopleByStatus(ctx, id)
+	out.Status, out.WaitingFor, out.Counted, out.Opened, out.Clicked = state.Status, state.WaitingFor, state.Counts, state.Opened, state.Clicked
+	if out.People, out.Unsubscribed, err = c.store.PeopleByStatus(ctx, id); err != nil || !state.Counts {
+		return out, err
+	}
+	links, err := c.store.CampaignLinks(ctx, id)
+	for _, l := range links {
+		out.Links = append(out.Links, campaignLink{URL: l.URL, Label: l.Label, People: l.People, Clicks: l.Clicks})
+	}
 	return out, err
 }
 
 type campaignPeopleRequest struct {
 	CampaignID string `json:"campaign_id"`
 	Status     string `json:"status"`
-	Limit      int    `json:"limit"`
-	Offset     int    `json:"offset"`
+	// Read is opened, clicked or unopened: what the reader did with the mail.
+	Read   string `json:"read"`
+	Limit  int    `json:"limit"`
+	Offset int    `json:"offset"`
 }
 
 type campaignPerson struct {
@@ -306,6 +335,10 @@ type campaignPerson struct {
 	Status    string         `json:"status"`
 	Reason    string         `json:"reason,omitempty"`
 	SettledAt *time.Time     `json:"settled_at,omitempty"`
+	OpenedAt  *time.Time     `json:"opened_at,omitempty"`
+	ClickedAt *time.Time     `json:"clicked_at,omitempty"`
+	Opens     int            `json:"opens"`
+	Clicks    int            `json:"clicks"`
 }
 
 type campaignPeopleResponse struct {
@@ -332,7 +365,10 @@ func (c *Campaigns) People(ctx context.Context, req campaignPeopleRequest) (camp
 	if req.Status != "" && !slices.Contains([]string{repository.PersonWaiting, repository.PersonQueued, repository.PersonSent, repository.PersonFailed, repository.PersonSkipped}, req.Status) {
 		return out, apperr.Validation("status is waiting, queued, sent, failed or skipped").WithDetails(map[string]any{"field": "status"})
 	}
-	people, total, err := c.store.CampaignPeople(ctx, id, req.Status, req.Limit, req.Offset)
+	if req.Read != "" && !slices.Contains([]string{repository.ReadOpened, repository.ReadClicked, repository.ReadUnopened}, req.Read) {
+		return out, apperr.Validation("read is opened, clicked or unopened").WithDetails(map[string]any{"field": "read"})
+	}
+	people, total, err := c.store.CampaignPeople(ctx, id, req.Status, req.Read, req.Limit, req.Offset)
 	if err != nil {
 		return out, err
 	}
@@ -347,6 +383,7 @@ func (c *Campaigns) People(ctx context.Context, req campaignPeopleRequest) (camp
 		}
 		out.People = append(out.People, campaignPerson{
 			Customer: card(c.records.Readable(ctx, customerEntity, row)), Status: p.Status, Reason: p.Reason, SettledAt: p.SettledAt,
+			OpenedAt: p.OpenedAt, ClickedAt: p.ClickedAt, Opens: p.Opens, Clicks: p.Clicks,
 		})
 	}
 	return out, nil
@@ -394,7 +431,9 @@ func (c *Campaigns) SendTest(ctx context.Context, req campaignRequest) (campaign
 		if err != nil {
 			return err
 		}
-		mail, err := c.mail(sender, campaign, "Customer name", exampleLink)
+		// A test counts nothing: it has no image and its links go straight
+		// to where they say.
+		mail, err := c.mail(sender, campaign, mailmarkup.Parse(campaign.Message), exampleName, exampleLink, nil)
 		if err != nil {
 			return err
 		}
@@ -404,162 +443,4 @@ func (c *Campaigns) SendTest(ctx context.Context, req campaignRequest) (campaign
 		return err
 	})
 	return out, err
-}
-
-// mail is the campaign as one reader gets it. secret stops the next one.
-func (c *Campaigns) mail(sender mailqueue.Company, campaign repository.Campaign, name, secret string) (mailqueue.Mail, error) {
-	origin := c.deps.Config.WebOrigin()
-	personal := func(text string) string { return strings.ReplaceAll(text, "{name}", name) }
-	body := email.CompanyMail{
-		Company: sender.Name, Heading: mailqueue.SingleLine(personal(campaign.Subject)), Message: personal(campaign.Message),
-		Button: email.MailButton{Label: campaign.ButtonLabel, URL: campaign.ButtonURL},
-		Footer: append(sender.Signature(), "You get this mail because you told "+sender.Name+" that you want its offers."),
-		// The secret is the address's fragment, which a browser sends to no
-		// server; the mail program's own button needs it in the path.
-		FooterLink: email.MailButton{Label: "Stop these emails", URL: origin + "/erp/stop-emails#" + secret},
-	}
-	html, text, err := body.Render()
-	return mailqueue.Mail{
-		Kind: campaignMail, FromName: sender.Name, ReplyTo: sender.Email, Subject: body.Heading, HTML: html, Text: text,
-		UnsubscribeURL: origin + "/api/v1/public/stop-emails/" + secret,
-	}, err
-}
-
-// SendDue writes the next mails of every campaign that is going out, each in
-// its own company. One that cannot go on says why and holds nobody else up.
-func (c *Campaigns) SendDue(ctx context.Context) error {
-	sending, err := repository.SendingCampaigns(tenant.BypassContext(ctx), c.deps.DB, maxSendingCampaigns)
-	if err != nil {
-		return fmt.Errorf("find the campaigns that are going out: %w", err)
-	}
-	for _, d := range sending {
-		if ctx.Err() != nil {
-			return ctx.Err()
-		}
-		scoped := tenant.WithScope(ctx, tenant.Scope{TenantID: d.TenantID, CompanyID: d.CompanyID, UserID: "system", Role: "system"})
-		if !c.deps.IsPluginEnabled(scoped, d.TenantID, "customers") {
-			continue
-		}
-		if err := c.sendNext(scoped, d.ID); err != nil {
-			logging.LogInfraFailure(scoped, "customers.campaign_failed", "customers.Campaigns.SendDue", "send_next", err)
-		}
-	}
-	return nil
-}
-
-func (c *Campaigns) sendNext(ctx context.Context, id string) error {
-	perDay, waitingFor, err := c.ready(ctx)
-	if err != nil {
-		return err
-	}
-	if waitingFor != "" {
-		if err := c.store.NoteCampaign(ctx, id, waitingFor); err != nil {
-			return err
-		}
-		return c.store.FinishCampaign(ctx, id)
-	}
-	sender, err := mailqueue.LoadCompany(ctx, c.deps.CRUD, tenant.FromContext(ctx).CompanyID)
-	if err != nil {
-		return err
-	}
-	return dbpkg.WithReadCommittedTx(ctx, c.tx, func(ctx context.Context, _ dbpkg.Tx) error {
-		campaign, err := c.hold(ctx, id)
-		if err != nil || campaign.Status != campaignSending {
-			return err
-		}
-		written, err := c.store.QueuedSince(ctx, c.deps.Now(ctx).Add(-24*time.Hour))
-		if err != nil {
-			return err
-		}
-		left := perDay - written
-		people, err := c.store.NextPeople(ctx, id, max(1, min(campaignBatch, left)))
-		if err != nil {
-			return err
-		}
-		note := ""
-		if left < 1 && len(people) > 0 {
-			people, note = nil, "The number of mails you allow in a day is reached. The rest follows within a day."
-		}
-		for _, p := range people {
-			if err := c.write(ctx, sender, campaign, p); err != nil {
-				return err
-			}
-		}
-		if err := c.store.NoteCampaign(ctx, id, note); err != nil {
-			return err
-		}
-		return c.store.FinishCampaign(ctx, id)
-	})
-}
-
-// write queues one person's mail in the transaction that takes them off the
-// list, so each is written to once.
-func (c *Campaigns) write(ctx context.Context, sender mailqueue.Company, campaign repository.Campaign, p repository.CampaignPerson) error {
-	switch {
-	case !p.Agreed:
-		return c.store.SettlePerson(ctx, p.ID, repository.PersonSkipped, reasonNoConsent)
-	case mailqueue.ValidAddress(p.Email) == "":
-		return c.store.SettlePerson(ctx, p.ID, repository.PersonSkipped, reasonNoAddress)
-	}
-	secret, err := newSecret()
-	if err != nil {
-		return err
-	}
-	if err := c.store.QueuePerson(ctx, p.ID, secretHash(secret)); err != nil {
-		return err
-	}
-	mail, err := c.mail(sender, campaign, p.Name, secret)
-	if err != nil {
-		return err
-	}
-	mail.DedupeKey, mail.To = campaignMail+":"+p.ID, p.Email
-	mail.EntityType, mail.EntityID = customerEntity, p.CustomerID
-	_, err = c.deps.Mail.Enqueue(ctx, mail)
-	return err
-}
-
-func newSecret() (string, error) {
-	raw := make([]byte, 32)
-	if _, err := rand.Read(raw); err != nil {
-		return "", fmt.Errorf("make the secret of a link: %w", err)
-	}
-	return base64.RawURLEncoding.EncodeToString(raw), nil
-}
-
-func secretHash(secret string) string {
-	sum := sha256.Sum256([]byte(secret))
-	return hex.EncodeToString(sum[:])
-}
-
-func personOf(m mailqueue.Stored) string { return strings.TrimPrefix(m.DedupeKey, campaignMail+":") }
-
-// stillWanted is asked just before the mail leaves: the campaign may have been
-// stopped, or the reader may have said no, since it was written.
-func (c *Campaigns) stillWanted(ctx context.Context, m mailqueue.Stored) (bool, error) {
-	p, status, err := c.store.PersonAsked(ctx, personOf(m))
-	if errors.Is(err, pgx.ErrNoRows) {
-		return false, nil
-	}
-	return err == nil && p.Agreed && p.Status == repository.PersonQueued && status == campaignSending, err
-}
-
-func (c *Campaigns) settled(ctx context.Context, m mailqueue.Stored, outcome mailqueue.Outcome) error {
-	switch outcome.Status {
-	case mailqueue.StatusSent:
-		return c.store.SettlePerson(ctx, personOf(m), repository.PersonSent, "")
-	case mailqueue.StatusFailed:
-		return c.store.SettlePerson(ctx, personOf(m), repository.PersonFailed, outcome.Reason)
-	}
-	reason := reasonNoConsent
-	_, status, err := c.store.PersonAsked(ctx, personOf(m))
-	if errors.Is(err, pgx.ErrNoRows) {
-		return nil
-	}
-	if err != nil {
-		return err
-	}
-	if status != campaignSending {
-		reason = reasonStopped
-	}
-	return c.store.SettlePerson(ctx, personOf(m), repository.PersonSkipped, reason)
 }

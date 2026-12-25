@@ -47,6 +47,9 @@ type BillingLine struct {
 	Quantity           float64
 	// UnitNet is the line's net amount per unit, before tax.
 	UnitNet float64
+	// NoStock is a line that asks to leave its product in stock: only the fee
+	// of a cancelled or missed booking may.
+	NoStock bool
 }
 
 // BilledItem is a ticket or booking a source line billed.
