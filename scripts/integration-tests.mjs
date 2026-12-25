@@ -67,8 +67,7 @@ if (packages.length === 0) {
   console.error('No package with database tests matched.');
   process.exit(1);
 }
-const layout = process.env.ERP_SUITE_SCHEMAS?.trim() || 'unified erp schema';
-console.log(`Shard ${shard.index}/${shard.total}: ${packages.length} packages, suite layout: ${layout}`);
+console.log(`Shard ${shard.index}/${shard.total}: ${packages.length} packages, schema: erp`);
 
 // Vet reads the tagged files no other step compiles, and builds what the tests
 // import in parallel: `go test -p 1` would build it one package at a time.

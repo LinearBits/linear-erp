@@ -113,7 +113,7 @@ func (db *filledDatabase) readTables(t *testing.T, ctx context.Context) {
 		inSuite[table] = suite
 	}
 	require.NoError(t, rows.Err())
-	// With ERP_SUITE_SCHEMAS=none a suite's tables are in public, next to the host's.
+	// Identify ERP-owned tenant tables in the unified `erp` schema via suite ownership.
 	owners, err := suiteownership.Build(pluginkit.All())
 	require.NoError(t, err)
 	owned := map[string]bool{"tenants": true}

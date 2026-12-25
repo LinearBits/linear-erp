@@ -72,10 +72,7 @@ func TestCustomerInteractionTargetsOnPostgres(t *testing.T) {
 			t.Fatal(err)
 		}
 	}
-	// The employee and supplier keys cross suites. Decoupled
-	// (ERP_DECOUPLE_SUITE_FKS) they are archived and the entity API enforces
-	// them on the written row instead (refguard; see
-	// TestWrittenRowsKeepTheirDecoupledKeys), so raw SQL is not refused.
+	// The employee and supplier keys are enforced in SQL when present, and also checked by refguard in the entity API.
 	coupled := func(constraint string) bool {
 		t.Helper()
 		var ok bool

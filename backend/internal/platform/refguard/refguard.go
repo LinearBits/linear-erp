@@ -1,10 +1,7 @@
-// Package refguard enforces, in the entity API, the cross-suite foreign keys
-// the database no longer does once ERP_DECOUPLE_SUITE_FKS has dropped them
-// (internal/platform/suiteschema archives each in public.suite_fk_archive): a
-// write may not point at a record that does not exist, and a hard delete may
-// not remove a record still referenced (or clears/cascades the reference as
-// the archived key said). Errors read exactly like the database's own
-// foreign-key violation (errors_core.go, SQLSTATE 23503).
+// Package refguard enforces referential checks in the entity API for
+// polymorphic or decoupled targets: a write may not point at a record that does
+// not exist, and a hard delete may not remove a record still referenced. Errors
+// read like PostgreSQL foreign-key violations (errors_core.go, SQLSTATE 23503).
 package refguard
 
 import (

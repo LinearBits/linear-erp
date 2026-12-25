@@ -48,17 +48,15 @@ jobs:
           # the action then reports every old issue as new.
           args: --config .golangci.yml --new-from-rev=HEAD^1
 
-  # The tests behind the `integration` build tag, on PostgreSQL 18, once for each
-  # table layout ERP_SUITE_SCHEMAS allows. A test that skips for want of a
-  # database fails the job.
+  # The tests behind the `integration` build tag on PostgreSQL 18 against the
+  # unified erp schema. A test that skips for want of a database fails the job.
   check-database:
-    name: check-database (${{ matrix.layout }}, ${{ matrix.shard }}/3)
+    name: check-database (${{ matrix.shard }}/3)
     runs-on: ubuntu-latest
     timeout-minutes: 40
     strategy:
       fail-fast: false
       matrix:
-        layout: [suite-schemas, public]
         shard: [1, 2, 3]
     services:
       postgres:
@@ -76,7 +74,6 @@ jobs:
           --health-retries 20
     env:
       GOWORK: 'off'
-      ERP_SUITE_SCHEMAS: ${{ matrix.layout == 'public' && 'none' || '' }}
       INTEGRATION_DATABASE_URL: postgres://erp_test:erp_test@127.0.0.1:5432/erp_integration_test?sslmode=disable
       OPENAPI_CONTRACT_DATABASE_URL: postgres://erp_test:erp_test@127.0.0.1:5432/erp_openapi_integration_test?sslmode=disable
     steps:

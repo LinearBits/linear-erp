@@ -15,9 +15,8 @@ import (
 )
 
 // A customer interaction keys its target through generated columns
-// (employee_target_id from entity_type and entity_id). With the key coupled
-// the database refuses a missing employee; decoupled (ERP_DECOUPLE_SUITE_FKS)
-// the entity API must, on the row as written, on create and on update alike.
+// (employee_target_id from entity_type and entity_id). Refguard must also
+// enforce target existence in the entity API on create and on update alike.
 func TestWrittenRowsKeepTheirDecoupledKeys(t *testing.T) {
 	ctx := context.Background()
 	pool := testutil.OpenIntegrationPool(t, ctx)

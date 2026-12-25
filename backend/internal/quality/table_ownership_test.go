@@ -48,7 +48,7 @@ func migratedTables(t *testing.T) map[string]bool {
 			if m[2] >= 0 && m[3] >= 0 {
 				schema = strings.ToLower(sql[m[2]:m[3]])
 			}
-			// External non-ERP schemas (e.g. `ml.predictions`) are not owned by ERP suites.
+			// External non-ERP schemas (e.g. `identity`, `platform`) are not owned by ERP suites.
 			if schema == "ml" {
 				continue
 			}

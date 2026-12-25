@@ -295,7 +295,7 @@ func TestEveryColumnForASealedValueIsATarget(t *testing.T) {
 	for _, target := range targets {
 		known[target.table+"."+target.column] = "a target"
 	}
-	// By owner, not by schema: with ERP_SUITE_SCHEMAS=none the tables are in public.
+	// Filter by suite ownership across the `erp` schema.
 	owners, err := suiteownership.Build(pluginkit.All())
 	require.NoError(t, err)
 	rows, err := pool.Query(ctx, `SELECT table_name || '.' || column_name FROM information_schema.columns

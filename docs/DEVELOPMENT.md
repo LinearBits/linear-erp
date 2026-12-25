@@ -172,7 +172,7 @@ Before you start:
 - The database name must contain the word `test` or `integration`, such as `erp_integration_test`. Names that also contain `dev`, `staging` or `production` are refused.
 - Configure the host's [local backend](https://github.com/LinearBits/linear-bits/blob/main/docs/TESTING.md).
 
-Test both table layouts, each on its own empty database: once with `ERP_SUITE_SCHEMAS` empty, then again with `ERP_SUITE_SCHEMAS=none`. Use the same value for the migration and the tests.
+All ERP tables live inside the unified `erp` business schema configured by the host's modular migrations (`erp/001_erp_schema.sql`).
 
 Create two disposable databases, then run from the repository root:
 
