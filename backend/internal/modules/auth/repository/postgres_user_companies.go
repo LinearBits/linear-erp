@@ -17,8 +17,8 @@ func (r *postgresUserRepository) GetCompanyAccess(ctx context.Context, userID st
 	ctx = postgres.ReadQueryCtx(ctx, r.db)
 	const q = `
 		SELECT
-			'7e7b15ff-0167-5b1b-9a40-6be6b44c8cba' || ur.id as id,
-			$1 as user_id,
+			'7e7b15ff-0167-5b1b-9a40-6be6b44c8cba' || ur.id::text as id,
+			$1::text as user_id,
 			ur.company_id::text as company_id,
 			ur.role_id::text as role_id,
 			COALESCE(ur.role_type, COALESCE(r.base_role_type, '')) AS role_type,
@@ -26,7 +26,7 @@ func (r *postgresUserRepository) GetCompanyAccess(ctx context.Context, userID st
 			ur.created_at
 		FROM user_roles ur
 		LEFT JOIN roles r ON r.id = ur.role_id
-		WHERE ur.auth_user_id = $1
+		WHERE ur.member_id::text = $1
 			AND ` + effectiveUserRolePredicate + openCompanyRolePredicate + `
 			AND ur.company_id IS NOT NULL
 		ORDER BY ur.company_id
@@ -77,7 +77,7 @@ func (r *postgresUserRepository) AddCompanyAccess(ctx context.Context, a *types.
 	}
 	// The role is added to the ones the user has. A conflict is the same role
 	// under a lapsed or scheduled assignment, which is given again whole.
-	const q = `INSERT INTO user_roles (id, auth_user_id, tenant_id, company_id, role_id, role_type, base_role_type, is_active, status, created_at, warehouse_ids, is_default)
+	const q = `INSERT INTO user_roles (id, member_id, tenant_id, company_id, role_id, role_type, base_role_type, is_active, status, created_at, warehouse_ids, is_default)
 		VALUES (
 			$1, $2,
 			(SELECT tenant_id FROM companies WHERE id = $3),
@@ -90,12 +90,11 @@ func (r *postgresUserRepository) AddCompanyAccess(ctx context.Context, a *types.
 			$6,
 			$7,
 			NOT EXISTS (SELECT 1 FROM user_roles held
-				WHERE held.auth_user_id = $2 AND held.is_default AND held.deleted_at IS NULL
+				WHERE held.member_id = $2 AND held.is_default AND held.deleted_at IS NULL
 				  AND held.tenant_id = (SELECT tenant_id FROM companies WHERE id = $3))
 		)
-		ON CONFLICT (auth_user_id, tenant_id, company_id, (COALESCE(NULLIF(role_id, ''), lower(role_type))))
-		WHERE auth_user_id IS NOT NULL
-		  AND auth_user_id <> ''
+		ON CONFLICT (member_id, tenant_id, company_id, (COALESCE(NULLIF(role_id, ''), lower(role_type))))
+		WHERE member_id IS NOT NULL
 		  AND deleted_at IS NULL
 		  AND COALESCE(is_active, true) = true
 		DO UPDATE SET
@@ -135,7 +134,7 @@ func (r *postgresUserRepository) GetUserCompaniesForJWT(ctx context.Context, use
 		FROM user_roles ur
 		JOIN companies c ON c.id = ur.company_id AND (ur.tenant_id IS NULL OR ur.tenant_id = c.tenant_id)
 		LEFT JOIN roles r ON r.id = ur.role_id
-		WHERE ur.auth_user_id = $1
+		WHERE ur.member_id::text = $1
 		  AND ` + effectiveUserRolePredicate + `
 		  AND c.deleted_at IS NULL AND COALESCE(c.is_active, true) AND NOT COALESCE(c.archived, false)
 		  AND ur.company_id IS NOT NULL
@@ -144,7 +143,7 @@ func (r *postgresUserRepository) GetUserCompaniesForJWT(ctx context.Context, use
 		FROM user_roles ur
 		JOIN companies c ON c.tenant_id = ur.tenant_id
 		LEFT JOIN roles r ON r.id = ur.role_id
-		WHERE ur.auth_user_id = $1
+		WHERE ur.member_id::text = $1
 		  AND ` + effectiveUserRolePredicate + `
 		  AND ur.company_id IS NULL AND ur.tenant_id IS NOT NULL
 		  AND ` + tenantWideRole + ` IN ('tenant_admin', 'owner', 'admin')

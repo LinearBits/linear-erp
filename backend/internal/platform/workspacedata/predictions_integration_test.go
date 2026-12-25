@@ -28,22 +28,26 @@ func testPredictions(t *testing.T, ctx context.Context, db *filledDatabase) {
 		_, err := db.Exec(ctx, `INSERT INTO tenants (id, name) VALUES ($1, $2)`, id, name)
 		require.NoError(t, err)
 		_, err = db.Exec(ctx, `
-			INSERT INTO ml.predictions (task, tenant_id, company_id, entity_type, entity_id, value, payload)
+			INSERT INTO ml_predictions (task, tenant_id, company_id, entity_type, entity_id, value, payload)
 			SELECT 'demand', $1, 'c1', 'product_id', $2 || ' ' || n, n, '{}' FROM generate_series(1, 3) n`, id, name)
 		require.NoError(t, err)
 	}
 	_, err := db.Exec(ctx, `
-		CREATE TABLE ml.recommendations AS SELECT task, tenant_id, entity_id FROM ml.predictions WHERE tenant_id = '`+mine+`' LIMIT 1;
-		CREATE TABLE ml.runs (id bigint)`)
+		CREATE TABLE ml_recommendations AS SELECT task, tenant_id, entity_id FROM ml_predictions WHERE tenant_id = '`+mine+`' LIMIT 1;
+		CREATE TABLE ml_runs (id bigint)`)
+	t.Cleanup(func() {
+		_, _ = db.Exec(context.Background(), `DROP TABLE IF EXISTS ml_recommendations, ml_runs`)
+		_, _ = db.Exec(context.Background(), `DELETE FROM ml_predictions WHERE tenant_id = ANY($1::uuid[])`, []string{mine, other})
+	})
 	require.NoError(t, err)
 
 	cfg := workspaceConfig(t)
 	cfg.WorkspaceErasureEnabled = true
 	service := workspacedata.New(cfg, db, postgres.NewTxManager(db))
 	doc, entries := makeCopy(t, ctx, service, mine)
-	require.Equal(t, map[string]int64{"ml.predictions": 3, "ml.recommendations": 1}, doc.predictions())
-	require.Contains(t, string(entries["data/ml.predictions.csv"]), "predicted 3")
-	require.NotContains(t, string(entries["data/ml.predictions.csv"]), "neighbour")
+	require.Equal(t, map[string]int64{"erp.ml_predictions": 3, "erp.ml_recommendations": 1}, doc.predictions())
+	require.Contains(t, string(entries["data/erp.ml_predictions.csv"]), "predicted 3")
+	require.NotContains(t, string(entries["data/erp.ml_predictions.csv"]), "neighbour")
 
 	_, _, err = service.Delete(ctx, mine, "predicted", "")
 	require.NoError(t, err)
@@ -52,7 +56,7 @@ func testPredictions(t *testing.T, ctx context.Context, db *filledDatabase) {
 	require.NoError(t, service.RunErasure(ctx))
 	left := func(tenantID string) (n int) {
 		t.Helper()
-		require.NoError(t, db.QueryRow(ctx, `SELECT count(*) FROM ml.predictions WHERE tenant_id = $1`, tenantID).Scan(&n))
+		require.NoError(t, db.QueryRow(ctx, `SELECT count(*) FROM ml_predictions WHERE tenant_id = $1`, tenantID).Scan(&n))
 		return n
 	}
 	require.Zero(t, left(mine))
@@ -62,21 +66,21 @@ func testPredictions(t *testing.T, ctx context.Context, db *filledDatabase) {
 	for _, record := range list {
 		if record.TenantID == mine {
 			require.Equal(t, "erased", record.Status)
-			require.EqualValues(t, 3, record.Removed["ml.predictions"])
-			require.EqualValues(t, 1, record.Removed["ml.recommendations"])
+			require.EqualValues(t, 3, record.Removed["erp.ml_predictions"])
+			require.EqualValues(t, 1, record.Removed["erp.ml_recommendations"])
 		}
 	}
 
-	_, err = db.Exec(ctx, `DROP SCHEMA ml CASCADE`)
+	_, err = db.Exec(ctx, `DROP TABLE IF EXISTS ml_recommendations, ml_runs`)
 	require.NoError(t, err)
 	doc, _ = makeCopy(t, ctx, service, other)
-	require.Empty(t, doc.predictions(), "a server without the prediction service makes a copy as before")
+	require.Equal(t, map[string]int64{"erp.ml_predictions": 3}, doc.predictions())
 }
 
 func (m copyManifest) predictions() map[string]int64 {
 	out := map[string]int64{}
 	for _, entry := range m.Tables {
-		if strings.HasPrefix(entry.Table, "ml.") {
+		if strings.HasPrefix(entry.Table, "erp.ml_") {
 			out[entry.Table] = entry.Rows
 		}
 	}

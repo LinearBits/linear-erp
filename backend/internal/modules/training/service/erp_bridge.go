@@ -34,9 +34,9 @@ func ListOpenLearnEnrollments(ctx context.Context, pool db.Pool, profileID, cour
 		    ON c.id = e.course_id AND c.tenant_id = e.tenant_id AND c.company_id = e.company_id
 		  JOIN employees emp
 		    ON emp.id = e.employee_id AND emp.tenant_id = e.tenant_id
-		  JOIN users u
+		  JOIN workspace_members u
 		    ON u.tenant_id = e.tenant_id AND (u.employee_id = emp.id OR emp.user_id = u.id)
-		 WHERE u.pad_profile_id = $1::uuid
+		 WHERE u.user_id = $1::uuid
 		   AND u.deleted_at IS NULL
 		   AND COALESCE(u.status, 'active') = 'active'
 		   AND emp.deleted_at IS NULL
@@ -60,15 +60,15 @@ func ListOpenLearnEnrollments(ctx context.Context, pool db.Pool, profileID, cour
 // (afterProfile, afterCourseID). The caller controls bypass scope via ctx.
 func ListOpenLearnAssignments(ctx context.Context, pool db.Pool, codePrefix, afterProfile, afterCourseID string, limit int) ([]LearnAssignmentRef, error) {
 	rows, err := pool.Query(ctx, `
-		SELECT DISTINCT u.pad_profile_id::text, substr(c.course_code, length($1) + 1)
+		SELECT DISTINCT u.user_id::text, substr(c.course_code, length($1) + 1)
 		  FROM training_enrollments e
 		  JOIN training_courses c
 		    ON c.id = e.course_id AND c.tenant_id = e.tenant_id AND c.company_id = e.company_id
 		  JOIN employees emp
 		    ON emp.id = e.employee_id AND emp.tenant_id = e.tenant_id
-		  JOIN users u
+		  JOIN workspace_members u
 		    ON u.tenant_id = e.tenant_id AND (u.employee_id = emp.id OR emp.user_id = u.id)
-		 WHERE u.pad_profile_id IS NOT NULL
+		 WHERE u.user_id IS NOT NULL
 		   AND u.deleted_at IS NULL
 		   AND COALESCE(u.status, 'active') = 'active'
 		   AND emp.deleted_at IS NULL
@@ -78,7 +78,7 @@ func ListOpenLearnAssignments(ctx context.Context, pool db.Pool, codePrefix, aft
 		   AND e.status IN ('assigned', 'in_progress')
 		   AND COALESCE(e.archived, false) = false
 		   AND COALESCE(e.voided, false) = false
-		   AND (u.pad_profile_id, substr(c.course_code, length($1) + 1)) > ($2::uuid, $3::text)
+		   AND (u.user_id, substr(c.course_code, length($1) + 1)) > ($2::uuid, $3::text)
 		 ORDER BY 1, 2
 		 LIMIT $4`, codePrefix, afterProfile, afterCourseID, limit)
 	if err != nil {
@@ -94,41 +94,41 @@ func ListOpenLearnAssignments(ctx context.Context, pool db.Pool, codePrefix, aft
 // LearnLinkedProfileIDsQuery pages through distinct members with an open
 // Learn-synced training enrollment via either employee link direction.
 const LearnLinkedProfileIDsQuery = `
-	SELECT pad_profile_id
+	SELECT user_id
 	  FROM (
-	    SELECT u.pad_profile_id::text AS pad_profile_id
+	    SELECT u.user_id::text AS user_id
 	      FROM training_enrollments e
 	      JOIN training_courses c
 	        ON c.id = e.course_id AND c.tenant_id = e.tenant_id AND c.company_id = e.company_id
 	      JOIN employees emp
 	        ON emp.id = e.employee_id AND emp.tenant_id = e.tenant_id
-	      JOIN users u
+	      JOIN workspace_members u
 	        ON u.tenant_id = e.tenant_id AND u.employee_id = emp.id
-	     WHERE u.pad_profile_id IS NOT NULL
+	     WHERE u.user_id IS NOT NULL
 	       AND u.deleted_at IS NULL
 	       AND emp.deleted_at IS NULL
 	       AND upper(left(c.course_code, length($1))) = $1
 	       AND e.status IN ('assigned', 'in_progress')
 	       AND COALESCE(e.archived, false) = false
 	       AND COALESCE(e.voided, false) = false
-	       AND ($2::text = '' OR u.pad_profile_id::text > $2::text)
+	       AND ($2::text = '' OR u.user_id::text > $2::text)
 	    UNION
-	    SELECT u.pad_profile_id::text AS pad_profile_id
+	    SELECT u.user_id::text AS user_id
 	      FROM training_enrollments e
 	      JOIN training_courses c
 	        ON c.id = e.course_id AND c.tenant_id = e.tenant_id AND c.company_id = e.company_id
 	      JOIN employees emp
 	        ON emp.id = e.employee_id AND emp.tenant_id = e.tenant_id
-	      JOIN users u
+	      JOIN workspace_members u
 	        ON u.tenant_id = e.tenant_id AND u.id = emp.user_id
-	     WHERE u.pad_profile_id IS NOT NULL
+	     WHERE u.user_id IS NOT NULL
 	       AND u.deleted_at IS NULL
 	       AND emp.deleted_at IS NULL
 	       AND upper(left(c.course_code, length($1))) = $1
 	       AND e.status IN ('assigned', 'in_progress')
 	       AND COALESCE(e.archived, false) = false
 	       AND COALESCE(e.voided, false) = false
-	       AND ($2::text = '' OR u.pad_profile_id::text > $2::text)
+	       AND ($2::text = '' OR u.user_id::text > $2::text)
 	  ) linked
 	 ORDER BY 1
 	 LIMIT $3`

@@ -27,7 +27,7 @@ func TestPartyOpenBalanceFullyAllocatedFXPayments(t *testing.T) {
 	schema := fmt.Sprintf("fx_balance_%d", time.Now().UnixNano())
 	for _, statement := range []string{
 		"CREATE SCHEMA " + schema,
-		"SET LOCAL search_path = " + schema,
+		"SET LOCAL search_path = " + schema + ", erp",
 		"CREATE TABLE companies (id text, tenant_id uuid, currency text)",
 		"CREATE TABLE invoices (id text, tenant_id uuid, company_id text, customer_id text, supplier_id text, invoice_type text, currency text, balance_due numeric, exchange_rate numeric, status text, deleted_at timestamptz)",
 		"CREATE TABLE payments (id text, tenant_id uuid, company_id text, customer_id text, supplier_id text, payment_type text, currency text, amount numeric, exchange_rate numeric, status text, deleted_at timestamptz, voided_at timestamptz, voided boolean)",
@@ -78,7 +78,7 @@ func TestPartyOpenBalanceFullyAllocatedFXPayments(t *testing.T) {
 				t.Fatal(err)
 			}
 			var balance float64
-			if err := tx.QueryRow(ctx, "SELECT public.party_open_balance($1::uuid, 'c1', $2, 'party-1')::float8", tenantID, tc.side).Scan(&balance); err != nil {
+			if err := tx.QueryRow(ctx, "SELECT erp.party_open_balance($1::uuid, 'c1', $2, 'party-1')::float8", tenantID, tc.side).Scan(&balance); err != nil {
 				t.Fatal(err)
 			}
 			if balance != 0 {

@@ -56,7 +56,7 @@ var defaultListColumnsByEntity = map[string][]string{
 		"is_active", "priority", "parent_role_id", "is_system_role", "created_at", "updated_at",
 	},
 	"userrole": {
-		"id", "tenant_id", "company_id", "auth_user_id", "role_id", "role_name",
+		"id", "tenant_id", "company_id", "member_id", "user_id", "role_id", "role_name",
 		"role_type", "base_role_type", "is_active", "created_at", "updated_at",
 		// status, is_default, valid_from, and expires_at decide whether a
 		// role can be switched to and whether a note-only update wipes the

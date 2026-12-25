@@ -19,12 +19,22 @@ func buildRelationFilter(k string, inVal any, baseIdx int, args []any) (sqlFragm
 	if len(sl) > 500 {
 		return "", args, apperr.BadRequest(fmt.Sprintf("invalid $in value for %s: exceeds 500 values", k))
 	}
-	placeholders := make([]string, len(sl))
-	for i := range sl {
+	filtered := make([]any, 0, len(sl))
+	for _, one := range sl {
+		if s, ok := one.(string); ok && s == noOwnerColumnID {
+			continue
+		}
+		filtered = append(filtered, one)
+	}
+	if len(filtered) == 0 {
+		return "FALSE", args, nil
+	}
+	placeholders := make([]string, len(filtered))
+	for i := range filtered {
 		placeholders[i] = fmt.Sprintf("$%d", baseIdx+len(args)+i)
 	}
 	frag := fmt.Sprintf("%s IN (%s)", k, strings.Join(placeholders, ", "))
-	return frag, append(args, sl...), nil
+	return frag, append(args, filtered...), nil
 }
 
 // buildNumericFilter appends comparison fragments for $eq, $ne, $gte, $lte, $gt, $lt (and the

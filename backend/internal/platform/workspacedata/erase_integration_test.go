@@ -103,13 +103,16 @@ func testLateRow(t *testing.T, ctx context.Context, db *filledDatabase) {
 	require.NoError(t, err)
 	_, err = db.Exec(ctx, `UPDATE workspace_deletions SET deleted_at = now() - interval '31 days', erase_after = now() - interval '1 day' WHERE tenant_id = $1`, late)
 	require.NoError(t, err)
+	t.Cleanup(func() {
+		_, _ = db.Exec(context.Background(), `DROP TRIGGER IF EXISTS write_late_row ON posting_accounts; DROP TABLE IF EXISTS late_rows; DROP FUNCTION IF EXISTS write_late_row();`)
+	})
 	_, err = db.Exec(ctx, `
-		CREATE TABLE late_rows AS SELECT p.*, false AS written FROM posting_accounts p WHERE tenant_id = '`+late+`' LIMIT 1;
+		CREATE TABLE late_rows AS SELECT p.tenant_id AS owner_tenant_id, p.company_id, p.symbol, p.account_id, false AS written FROM posting_accounts p WHERE tenant_id = '`+late+`' LIMIT 1;
 		CREATE FUNCTION write_late_row() RETURNS trigger LANGUAGE plpgsql AS $$
 		BEGIN
 			UPDATE late_rows SET written = true WHERE NOT written;
 			IF FOUND THEN
-				INSERT INTO posting_accounts (tenant_id, company_id, symbol, account_id) SELECT tenant_id, company_id, 'late', account_id FROM late_rows;
+				INSERT INTO posting_accounts (tenant_id, company_id, symbol, account_id) SELECT owner_tenant_id, company_id, 'late', account_id FROM late_rows;
 			END IF;
 			RETURN NULL;
 		END $$;
@@ -128,8 +131,6 @@ func testLateRow(t *testing.T, ctx context.Context, db *filledDatabase) {
 // restored one, one that can still be restored, one on hold and the platform's
 // own hold rows in every table too, and keep each of them.
 func testErasure(t *testing.T, ctx context.Context, db *filledDatabase) {
-	_, err := db.Exec(ctx, `DELETE FROM admin_feedback_digest_settings`) // one row for the whole server
-	require.NoError(t, err)
 	gone := db.addWorkspace(t, ctx, "gone")
 	active := db.addWorkspace(t, ctx, "active")
 	restored := db.addWorkspace(t, ctx, "restored")
@@ -148,7 +149,7 @@ func testErasure(t *testing.T, ctx context.Context, db *filledDatabase) {
 		putFile(t, cfg.FileUploadDir, "workspace-exports/"+tenantID+"/"+uuid.NewString()+".zip")
 	}
 	for tenantID, name := range map[string]string{gone: "gone", restored: "restored", recent: "recent", held: "held"} {
-		_, _, err := service.Delete(ctx, tenantID, name, rowID(db, tenantID, "users", 0))
+		_, _, err := service.Delete(ctx, tenantID, name, rowID(db, tenantID, "workspace_members", 0))
 		require.NoError(t, err)
 		if tenantID == recent {
 			continue
@@ -156,6 +157,7 @@ func testErasure(t *testing.T, ctx context.Context, db *filledDatabase) {
 		_, err = db.Exec(ctx, `UPDATE workspace_deletions SET deleted_at = now() - interval '31 days', erase_after = now() - interval '1 day' WHERE tenant_id = $1`, tenantID)
 		require.NoError(t, err)
 	}
+	var err error
 	_, err = service.Restore(ctx, restored, "", true)
 	require.ErrorContains(t, err, "time to restore", "the owner restored it after the time was over")
 	_, err = service.Restore(ctx, restored, "operator", false)

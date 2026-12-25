@@ -157,7 +157,7 @@ func TestFileImport(t *testing.T) {
 	defer cancel()
 	till := openCheckoutShop(ctx, t)
 	shop := &rolesShop{t: t, ctx: ctx, rt: till.rt, pool: till.pool, tenantID: till.tenantID, companyID: till.companyID}
-	require.NoError(t, till.pool.QueryRow(ctx, `SELECT email, pad_profile_id::text FROM users WHERE tenant_id = $1 AND full_name = 'Checkout Owner'`, till.tenantID).Scan(&shop.owner, &shop.ownerProfile))
+	require.NoError(t, till.pool.QueryRow(ctx, `SELECT email, user_id::text FROM workspace_members WHERE tenant_id = $1 AND full_name = 'Checkout Owner'`, till.tenantID).Scan(&shop.owner, &shop.ownerProfile))
 	other := openRolesShop(ctx, t, till.rt, till.pool, "Shop Next Door")
 	im := openImporter(ctx, t, shop)
 	manager, managerID := shop.person("Manager")
@@ -248,13 +248,13 @@ func TestFileImport(t *testing.T) {
 		require.Equal(t, "", im.one(`SELECT COALESCE(entity, '') || COALESCE(started_by_id, '') FROM import_histories WHERE id = $1`, row["id"]), "a client cannot name whom the server acts for")
 
 		im.ok(im.fn(manager, "startImport", map[string]any{"id": id}))
-		im.exec(`UPDATE user_roles SET is_active = false, is_default = false WHERE auth_user_id = $1`, managerID)
+		im.exec(`UPDATE user_roles SET is_active = false, is_default = false WHERE member_id = $1`, managerID)
 		im.job.RunDue(ctx)
 		run := im.get(im.owner, id)
 		require.Equal(t, "failed", run["status"], "%v", run)
 		require.NotEmpty(t, run["problem"])
 		require.Equal(t, "0", im.one(`SELECT count(*)::text FROM customers WHERE tenant_id = $1 AND full_name = 'Mine'`, shop.tenantID))
-		im.exec(`UPDATE user_roles SET is_active = true WHERE auth_user_id = $1`, managerID)
+		im.exec(`UPDATE user_roles SET is_active = true WHERE member_id = $1`, managerID)
 		require.Equal(t, "completed", im.startAndRun(manager, id)["status"], "it goes on once they are back")
 	})
 

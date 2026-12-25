@@ -14,7 +14,7 @@ import (
 func refreshTableFor(scopeRel string, steps map[string]string) string {
 	switch scopeRel {
 	case "auth/users.json", "platform/users.json":
-		return "users"
+		return "workspace_members"
 	case "auth/user_roles.json", "platform/user_roles.json":
 		return "user_roles"
 	}

@@ -42,7 +42,7 @@ class DeliveryETA(TabularSupervisedTask):
     domain: ClassVar[str] = "ops"
     title: ClassVar[str] = "Delivery ETA"
     description: ClassVar[str] = "Predict delivery time per stop (needs geocoding upstream)."
-    output_target: ClassVar[str] = "ml.predictions"
+    output_target: ClassVar[str] = "erp.ml_predictions"
 
     objective: ClassVar[str] = "regression"
     sql: ClassVar[str] = SQL

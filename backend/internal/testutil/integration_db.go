@@ -99,7 +99,14 @@ func OpenReadCommittedIntegrationPool(tb testing.TB, ctx context.Context) *pgxpo
 // IntegrationPoolConfigForDatabase derives a pool config from a validated
 // integration DSN and pins the parsed database after all pgx overrides.
 func IntegrationPoolConfigForDatabase(dsn, database string) (*pgxpool.Config, error) {
-	return dbsafety.ConfigForDatabase(dsn, database)
+	cfg, err := dbsafety.ConfigForDatabase(dsn, database)
+	if err != nil {
+		return nil, err
+	}
+	if !strings.EqualFold(strings.TrimSpace(database), "postgres") {
+		db.ApplyDefaultRuntimeParams(cfg.ConnConfig.RuntimeParams, 0)
+	}
+	return cfg, nil
 }
 
 // IntegrationRLSDatabaseURL returns the DSN for RLS integration tests.
@@ -235,14 +242,13 @@ func ensureIntegrationRole(tb testing.TB, admin *pgxpool.Pool, roleName string, 
 	}
 
 	var granted bool
-	schemas := append([]string{"public", "billing"}, suites.Schemas()...)
+	schemas := append([]string{"public", "billing", "identity"}, suites.Schemas()...)
 	err = tx.QueryRow(ctx, rlsRoleFullyGrantedSQL, schemas, roleName).Scan(&granted)
 	require.NoError(tb, err, "inspect RLS test role privileges")
 	if !granted {
 		_, err = tx.Exec(ctx, `GRANT CONNECT ON DATABASE `+pgx.Identifier{databaseName}.Sanitize()+` TO `+role)
 		require.NoError(tb, err, "grant RLS test role database access")
-		// public and every suite schema that exists (tables move into their
-		// suite's schema under ERP_SUITE_SCHEMAS).
+		// public, shared platform/identity schemas, and erp.
 		for _, schema := range schemas {
 			var exists bool
 			require.NoError(tb, tx.QueryRow(ctx, `SELECT to_regnamespace($1) IS NOT NULL`, schema).Scan(&exists))

@@ -22,20 +22,20 @@ import (
 const closingMemberAccountsSQL = `u.deleted_at IS NULL
 	   AND u.linearbits_member
 	   AND (
-	       ($1::uuid IS NOT NULL AND u.pad_profile_id = $1::uuid)
-	       OR ($2 <> '' AND lower(u.email) = $2 AND (u.pad_profile_id IS NULL OR u.pad_profile_id = $1::uuid))
+	       ($1::uuid IS NOT NULL AND u.user_id = $1::uuid)
+	       OR ($2 <> '' AND lower(u.email) = $2 AND (u.user_id IS NULL OR u.user_id = $1::uuid))
 	   )`
 
 // detachPadProfileSQL shuts, unlinks and retires the LinearBits member
 // accounts of a closed LinearBits account. Retired (deleted_at), an account no
-// longer holds its email, profile or employee record under the users unique
+// longer holds its email, user or employee record under the workspace_members unique
 // keys, so the person can be invited back on a new LinearBits account.
 // Business records they wrote stay as they are, still naming the retired
 // account.
 const detachPadProfileSQL = `
-	UPDATE users u
+	UPDATE workspace_members u
 	   SET status = 'deactivated',
-	       pad_profile_id = NULL,
+	       user_id = NULL,
 	       employee_id = NULL,
 	       deleted_at = $3,
 	       updated_at = $3
@@ -47,20 +47,20 @@ const detachPadProfileSQL = `
 // works there: closing would leave those people with nobody to run it.
 var workspacesLeftWithoutAdminSQL = `
 	SELECT DISTINCT t.name
-	  FROM users u
-	  JOIN user_roles ur ON ur.auth_user_id = u.id AND ur.tenant_id = u.tenant_id
+	  FROM workspace_members u
+	  JOIN user_roles ur ON ur.member_id = u.id AND ur.tenant_id = u.tenant_id
 	  JOIN tenants t ON t.id = u.tenant_id AND t.deleted_at IS NULL
 	 WHERE ` + closingMemberAccountsSQL + `
 	   AND ` + workspaceAdminGrantSQL("ur") + `
 	   AND NOT EXISTS (
-	     SELECT 1 FROM users o
-	       JOIN user_roles oar ON oar.auth_user_id = o.id AND oar.tenant_id = o.tenant_id
+	     SELECT 1 FROM workspace_members o
+	       JOIN user_roles oar ON oar.member_id = o.id AND oar.tenant_id = o.tenant_id
 	      WHERE o.tenant_id = u.tenant_id AND o.id <> u.id AND o.deleted_at IS NULL
 	        AND NOT (` + closingMemberAccountsSQLFor("o") + `)
 	        AND ` + identity.UsableAccountSQL("o") + `
 	        AND ` + workspaceAdminGrantSQL("oar") + `)
 	   AND EXISTS (
-	     SELECT 1 FROM users m
+	     SELECT 1 FROM workspace_members m
 	      WHERE m.tenant_id = u.tenant_id AND m.id <> u.id AND m.deleted_at IS NULL
 	        AND NOT (` + closingMemberAccountsSQLFor("m") + `)
 	        AND ` + identity.UsableAccountSQL("m") + `)

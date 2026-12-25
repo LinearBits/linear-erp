@@ -13,7 +13,6 @@ import (
 	"github.com/LinearBits/linear-erp/internal/platform/db"
 	apperr "github.com/LinearBits/linear-erp/internal/platform/errors"
 	"github.com/LinearBits/linear-erp/internal/platform/pluginkit"
-	"github.com/LinearBits/linear-erp/internal/platform/refguard"
 	"github.com/LinearBits/linear-erp/internal/platform/tenant"
 	"github.com/LinearBits/linear-erp/internal/testutil"
 )
@@ -60,8 +59,6 @@ func TestMoveProductCompanyCarriesParticipantsInOneStatement(t *testing.T) {
 	exec(`INSERT INTO forecast_predictions (id, tenant_id, company_id, model_id, product_id, predicted_value, period_start, period_end)
 		VALUES ($1, $2::uuid, $3, $4, $5, 3, '2026-10-01', '2026-10-31')`, "fp-"+from, tn, from, model, product)
 
-	refguard.Default().Bind(pool)
-	t.Cleanup(func() { refguard.Default().Bind(nil) })
 	refusedMove := func(what, target string, participants []string) {
 		t.Helper()
 		sp, err := tx.Begin(ctx)

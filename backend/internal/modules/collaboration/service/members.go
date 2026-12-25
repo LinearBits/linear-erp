@@ -98,7 +98,7 @@ func newMemberDirectory(q memberQuerier, authz plugincaps.AuthorizationPort) *Me
 // the company, $3 whether the caller may read emails (if not, members without
 // a name are left out).
 const memberFrom = `
-FROM users u
+FROM workspace_members u
 WHERE u.tenant_id = $1::uuid
   AND u.deleted_at IS NULL
   AND COALESCE(u.is_active, TRUE)
@@ -107,7 +107,7 @@ WHERE u.tenant_id = $1::uuid
   AND ($3::boolean OR BTRIM(COALESCE(u.full_name, '')) <> '')
   AND EXISTS (
     SELECT 1 FROM user_roles ur
-    WHERE ur.auth_user_id = u.id
+    WHERE ur.member_id = u.id
       AND ur.tenant_id = u.tenant_id
       AND (ur.company_id = $2 OR ur.company_id IS NULL OR ur.company_id = '')
       AND ur.deleted_at IS NULL

@@ -51,27 +51,27 @@ func provisioningDeps(pool *pgxpool.Pool) pluginkit.ServiceDeps {
 func signupAccount(t *testing.T, ctx context.Context, pool *pgxpool.Pool, fullName string) string {
 	t.Helper()
 	userID := uuid.NewString()
-	if _, err := pool.Exec(ctx, `INSERT INTO users (id, email, password_hash, full_name) VALUES ($1, $2, 'x', $3)`,
+	if _, err := pool.Exec(ctx, `INSERT INTO workspace_members (id, email, password_hash, full_name) VALUES ($1, $2, 'x', $3)`,
 		userID, userID+"@example.test", fullName); err != nil {
 		t.Fatalf("insert user: %v", err)
 	}
-	if _, err := pool.Exec(ctx, `INSERT INTO user_roles (id, auth_user_id, role_type, base_role_type, is_active, is_default, status)
+	if _, err := pool.Exec(ctx, `INSERT INTO user_roles (id, member_id, role_type, base_role_type, is_active, is_default, status)
 		VALUES ($1, $2, 'setup_admin', 'setup_admin', true, true, 'active')`, uuid.NewString(), userID); err != nil {
 		t.Fatalf("insert signup role: %v", err)
 	}
 	t.Cleanup(func() {
 		cleanupCtx := context.Background()
 		var tenantID string
-		_ = pool.QueryRow(cleanupCtx, `SELECT COALESCE(tenant_id::text, '') FROM users WHERE id = $1`, userID).Scan(&tenantID)
-		_, _ = pool.Exec(cleanupCtx, `DELETE FROM user_roles WHERE auth_user_id = $1`, userID)
-		_, _ = pool.Exec(cleanupCtx, `UPDATE users SET employee_id = NULL WHERE id = $1`, userID)
+		_ = pool.QueryRow(cleanupCtx, `SELECT COALESCE(tenant_id::text, '') FROM workspace_members WHERE id = $1`, userID).Scan(&tenantID)
+		_, _ = pool.Exec(cleanupCtx, `DELETE FROM user_roles WHERE member_id = $1`, userID)
+		_, _ = pool.Exec(cleanupCtx, `UPDATE workspace_members SET employee_id = NULL WHERE id = $1`, userID)
 		if tenantID != "" {
 			_, _ = pool.Exec(cleanupCtx, `DELETE FROM employees WHERE tenant_id = $1`, tenantID)
 			_, _ = pool.Exec(cleanupCtx, `DELETE FROM registers WHERE tenant_id = $1`, tenantID)
 			_, _ = pool.Exec(cleanupCtx, `DELETE FROM warehouses WHERE tenant_id = $1`, tenantID)
 			_, _ = pool.Exec(cleanupCtx, `DELETE FROM tenant_modules WHERE tenant_id = $1`, tenantID)
 		}
-		_, _ = pool.Exec(cleanupCtx, `DELETE FROM users WHERE id = $1`, userID)
+		_, _ = pool.Exec(cleanupCtx, `DELETE FROM workspace_members WHERE id = $1`, userID)
 		if tenantID != "" {
 			_, _ = pool.Exec(cleanupCtx, `DELETE FROM companies WHERE tenant_id = $1`, tenantID)
 			_, _ = pool.Exec(cleanupCtx, `DELETE FROM tenants WHERE id = $1`, tenantID)
@@ -133,7 +133,7 @@ func TestProvisionTenantCreatesTheSignupAccountsWorkspace(t *testing.T) {
 	}
 
 	var userTenant, defaultCompany, linkedEmployee string
-	if err := pool.QueryRow(ctx, `SELECT COALESCE(tenant_id::text, ''), COALESCE(default_company_id, ''), COALESCE(employee_id, '') FROM users WHERE id = $1`,
+	if err := pool.QueryRow(ctx, `SELECT COALESCE(tenant_id::text, ''), COALESCE(default_company_id, ''), COALESCE(employee_id, '') FROM workspace_members WHERE id = $1`,
 		userID).Scan(&userTenant, &defaultCompany, &linkedEmployee); err != nil {
 		t.Fatalf("load owner: %v", err)
 	}
@@ -142,7 +142,7 @@ func TestProvisionTenantCreatesTheSignupAccountsWorkspace(t *testing.T) {
 	}
 
 	rows, err := pool.Query(ctx, `SELECT role_type, COALESCE(company_id, '') FROM user_roles
-		WHERE auth_user_id = $1 AND deleted_at IS NULL ORDER BY role_type`, userID)
+		WHERE member_id = $1 AND deleted_at IS NULL ORDER BY role_type`, userID)
 	if err != nil {
 		t.Fatalf("load roles: %v", err)
 	}
@@ -208,7 +208,7 @@ func TestProvisionTenantCreatesTheSignupAccountsWorkspace(t *testing.T) {
 		t.Fatalf("a taken host: %v, want 409", err)
 	}
 	var rivalTenant string
-	if err := pool.QueryRow(ctx, `SELECT COALESCE(tenant_id::text, '') FROM users WHERE id = $1`, rival).Scan(&rivalTenant); err != nil {
+	if err := pool.QueryRow(ctx, `SELECT COALESCE(tenant_id::text, '') FROM workspace_members WHERE id = $1`, rival).Scan(&rivalTenant); err != nil {
 		t.Fatalf("load rival: %v", err)
 	}
 	if rivalTenant != "" {

@@ -21,15 +21,15 @@ func (s *Service) ensureActiveDefaultAssignment(
 	assignment map[string]any,
 	resolved tenant.ResolvedScope,
 ) ([]roleAssignmentDefaultChange, error) {
-	userID := conv.AsString(assignment["auth_user_id"])
+	userID := conv.AsString(assignment["member_id"])
 	tenantID := conv.AsString(assignment["tenant_id"])
 	if userID == "" {
 		return nil, nil
 	}
 	rows, _, err := repo.ListForUpdate(ctx, "UserRole", map[string]any{
-		"auth_user_id": userID,
-		"tenant_id":    tenantID,
-		"is_active":    true,
+		"member_id": userID,
+		"tenant_id": tenantID,
+		"is_active": true,
 	}, maxRoleAssignmentRows, 0)
 	if err != nil {
 		return nil, err
@@ -106,8 +106,8 @@ func defaultHeldElsewhere(
 	scope := tenant.FromContext(ctx)
 	scope.Role = "tenant_admin"
 	rows, _, err := repo.ListForUpdate(tenant.WithScope(ctx, scope), "UserRole", map[string]any{
-		"auth_user_id": userID,
-		"tenant_id":    tenantID,
+		"member_id": userID,
+		"tenant_id": tenantID,
 	}, maxRoleAssignmentRows, 0)
 	if err != nil {
 		return false, err
@@ -125,7 +125,7 @@ func (s *Service) syncUserDefaultCompany(
 	assignment map[string]any,
 	assignments []map[string]any,
 ) error {
-	userID := strings.TrimSpace(conv.AsString(assignment["auth_user_id"]))
+	userID := strings.TrimSpace(conv.AsString(assignment["member_id"]))
 	companyID := strings.TrimSpace(conv.AsString(assignment["company_id"]))
 	if companyID == "" {
 		now := time.Now().UTC()

@@ -264,9 +264,9 @@ func (s *Service) assignTenantAdmin(ctx context.Context, userID string, bootstra
 
 	if bootstrap {
 		activeRoles, _, listErr := repo.List(ctx, "UserRole", map[string]any{
-			"auth_user_id": userID,
-			"tenant_id":    tenantID,
-			"is_active":    true,
+			"member_id": userID,
+			"tenant_id": tenantID,
+			"is_active": true,
 		}, res.Size, res.Offset)
 		if listErr != nil {
 			return authtypes.AuthActionResponse{}, s.logInfraError(ctx, "list.UserRole", listErr)
@@ -277,8 +277,8 @@ func (s *Service) assignTenantAdmin(ctx context.Context, userID string, bootstra
 	}
 
 	existing, _, err := repo.List(ctx, "UserRole", map[string]any{
-		"auth_user_id": userID,
-		"tenant_id":    tenantID,
+		"member_id": userID,
+		"tenant_id": tenantID,
 	}, res.Size, res.Offset)
 	if err != nil {
 		return authtypes.AuthActionResponse{}, s.logInfraError(ctx, "list.UserRole", err)

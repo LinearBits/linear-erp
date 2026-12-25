@@ -23,7 +23,7 @@ VALUES (
   $15, $16, $17, $18
 )
 ON CONFLICT (tenant_id, company_id, idempotency_key) WHERE idempotency_key IS NOT NULL AND idempotency_key::text <> '' DO NOTHING
-RETURNING id, company_id, tenant_id, customer_id, register_id, session_id, cashier_id, sale_number, status, subtotal, raw_payload, created_at, updated_at, deleted_at, created_by_id, created_by, is_sample, notes, amount_received, discount, cashier_name, tags, change_given, return_status, applied_promotions, customer_name, invoice_number, items, payment_method, sale_date, tax, version, currency, voided_at, voided_by_id, void_reason, total, exchange_rate, is_system, idempotency_key, voided, request_hash
+RETURNING id, company_id, tenant_id, customer_id, register_id, session_id, cashier_id, sale_number, status, subtotal, raw_payload, created_at, updated_at, deleted_at, created_by_id, created_by, is_sample, notes, amount_received, discount, cashier_name, tags, change_given, return_status, applied_promotions, customer_name, invoice_number, items, payment_method, sale_date, tax, version, currency, voided_at, voided_by_id, void_reason, total, exchange_rate, is_system, idempotency_key, voided, request_hash, order_type, sales_rep_id
 `
 
 type CreateSaleIdempotentParams struct {
@@ -112,6 +112,8 @@ func (q *Queries) CreateSaleIdempotent(ctx context.Context, arg CreateSaleIdempo
 		&i.IdempotencyKey,
 		&i.Voided,
 		&i.RequestHash,
+		&i.OrderType,
+		&i.SalesRepID,
 	)
 	return i, err
 }

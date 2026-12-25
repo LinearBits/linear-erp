@@ -334,8 +334,8 @@ func clearOtherDefaultAssignments(
 	assignment map[string]any,
 ) ([]roleAssignmentDefaultChange, error) {
 	rows, _, err := repo.ListForUpdate(ctx, "UserRole", map[string]any{
-		"auth_user_id": conv.AsString(assignment["auth_user_id"]),
-		"tenant_id":    conv.AsString(assignment["tenant_id"]),
+		"member_id": conv.AsString(assignment["member_id"]),
+		"tenant_id": conv.AsString(assignment["tenant_id"]),
 	}, maxRoleAssignmentRows, 0)
 	if err != nil {
 		return nil, err
@@ -379,7 +379,7 @@ func assignmentResponse(row map[string]any) map[string]any {
 	return map[string]any{
 		"assignment_id": conv.AsString(row["id"]),
 		"id":            conv.AsString(row["id"]),
-		"user_id":       conv.AsString(row["auth_user_id"]),
+		"user_id":       conv.AsString(row["member_id"]),
 		"role_type":     assignmentRoleType(row),
 		"role_id":       conv.AsString(row["role_id"]),
 		"tenant_id":     conv.AsString(row["tenant_id"]),

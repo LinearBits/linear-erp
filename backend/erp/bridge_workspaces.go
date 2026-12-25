@@ -137,16 +137,16 @@ func (r *Runtime) accountsInWorkspaces(ctx context.Context, email, tenantID stri
 			       COALESCE(u.tenant_id, ur.tenant_id) AS tenant_id,
 			       COALESCE(u.default_company_id, '') AS default_company_id,
 			       COALESCE(u.employee_id::text, '') AS employee_id,
-			       (u.pad_profile_id IS NOT NULL) AS profile_linked,
+			       (u.user_id IS NOT NULL) AS profile_linked,
 			       u.created_at
-			  FROM users u
+			  FROM workspace_members u
 			  LEFT JOIN user_roles ur
-			    ON ur.auth_user_id = u.id
+			    ON ur.member_id = u.id
 			   AND u.tenant_id IS NULL
 			   AND ur.deleted_at IS NULL
 			   AND COALESCE(ur.is_active, true) = true
 			   AND ur.tenant_id IS NOT NULL
-			 WHERE (u.pad_profile_id = $3::uuid OR (lower(u.email) = $1 AND COALESCE(u.is_verified, true) = true AND (NOT $4 OR u.pad_profile_id IS NULL)))
+			 WHERE (u.user_id = $3::uuid OR (lower(u.email) = $1 AND COALESCE(u.is_verified, true) = true AND (NOT $4 OR u.user_id IS NULL)))
 			   AND u.deleted_at IS NULL
 			   AND NOT COALESCE(u.pos_only, false)
 			   AND COALESCE(u.status, 'active') = 'active'
@@ -247,7 +247,7 @@ func (r *Runtime) listTenantCompaniesForUser(ctx context.Context, tenantID, user
 		       COALESCE(array_agg(ur.role_type) FILTER (WHERE COALESCE(ur.role_type, '') <> ''), '{}') AS role_types
 		  FROM companies c
 		  LEFT JOIN user_roles ur
-		    ON ur.auth_user_id = $2
+		    ON ur.member_id = $2
 		   AND ur.tenant_id = $1::uuid
 		   AND `+effectiveGrant+`
 		   AND (ur.company_id = c.id OR ur.company_id IS NULL)
@@ -301,7 +301,7 @@ func (r *Runtime) listBatchCompaniesForUsers(ctx context.Context, queries []work
 		       COALESCE(c.currency, ''),
 		       inp.workspace_role,
 		       COALESCE(array_agg(ur.role_type) FILTER (WHERE COALESCE(ur.role_type, '') <> ''), '{}') AS role_types
-		  FROM UNNEST($1::uuid[], $2::text[], $3::text[], $4::boolean[])
+		  FROM UNNEST($1::uuid[], $2::uuid[], $3::text[], $4::boolean[])
 		       AS inp(tenant_id, user_id, workspace_role, every_company)
 		  JOIN companies c
 		    ON c.tenant_id = inp.tenant_id
@@ -309,7 +309,7 @@ func (r *Runtime) listBatchCompaniesForUsers(ctx context.Context, queries []work
 		   AND c.is_active = true
 		   AND COALESCE(c.archived, false) = false
 		  LEFT JOIN user_roles ur
-		    ON ur.auth_user_id = inp.user_id
+		    ON ur.member_id = inp.user_id
 		   AND ur.tenant_id = inp.tenant_id
 		   AND `+effectiveGrant+`
 		   AND (ur.company_id = c.id OR ur.company_id IS NULL)
@@ -414,7 +414,7 @@ func (r *Runtime) ListAllTenants(ctx context.Context, limit int) ([]TenantOvervi
 		       COALESCE(t.subscription_plan, ''),
 		       t.is_active,
 		       (SELECT count(*) FROM companies c WHERE c.tenant_id = t.id AND c.deleted_at IS NULL AND c.is_active = true),
-		       (SELECT count(*) FROM users u WHERE u.tenant_id = t.id AND u.deleted_at IS NULL AND COALESCE(u.status, 'active') = 'active'),
+		       (SELECT count(*) FROM workspace_members u WHERE u.tenant_id = t.id AND u.deleted_at IS NULL AND COALESCE(u.status, 'active') = 'active'),
 		       t.created_at
 		  FROM tenants t
 		 WHERE t.deleted_at IS NULL

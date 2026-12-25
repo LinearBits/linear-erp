@@ -5,7 +5,7 @@ unit-tested without a running Streamlit server. Functions are grouped as:
 
 * **Catalog** — build the task overview table from the registry + local model
   metadata (``task_overview_df``, ``trained_map``, ``latest_metrics``).
-* **Predictions** — discover ``ml``-schema tables and build a safe, parameterised
+* **Predictions** — discover ``ml_*`` tables in the ``erp`` schema and build a safe, parameterised
   SELECT (``list_ml_tables``, ``predictions_sql``, ``load_predictions``). The
   table/schema names are validated as SQL identifiers (they can't be bound
   parameters), which blocks injection.
@@ -30,7 +30,7 @@ from linearml_erp.core import db, registry
 from linearml_erp.core.config import Settings, get_settings
 from linearml_erp.core.registry_tasks import all_tasks, by_domain, get_task
 
-# The normalised columns written by writeback._normalize into ml.<table>.
+# The normalised columns written by writeback._normalize into erp.ml_<table>.
 PREDICTION_COLUMNS = [
     "task",
     "tenant_id",
@@ -122,7 +122,7 @@ def task_info(name: str) -> dict[str, Any]:
 
 
 # --------------------------------------------------------------------------- #
-# Predictions (ml schema)
+# Predictions (erp.ml_* tables)
 # --------------------------------------------------------------------------- #
 def _safe_identifier(value: str, *, what: str) -> str:
     """Return ``value`` iff it's a bare SQL identifier, else raise.
@@ -138,7 +138,7 @@ def _safe_identifier(value: str, *, what: str) -> str:
 
 
 def predictions_sql(
-    table: str = "predictions",
+    table: str = "ml_predictions",
     *,
     task: str | None = None,
     tenant_id: str | None = None,
@@ -178,22 +178,23 @@ def predictions_sql(
 
 
 def list_ml_tables() -> list[str]:
-    """Tables present in the ml-owned schema (``["predictions"]`` fallback)."""
+    """ML prediction tables present in the configured schema (``["ml_predictions"]`` fallback)."""
     schema = get_settings().db.ml_schema
     try:
         df = db.fetch_df(
             "SELECT table_name FROM information_schema.tables "
-            "WHERE table_schema = :schema ORDER BY table_name",
+            "WHERE table_schema = :schema AND table_name LIKE 'ml\\_%' ESCAPE '\\' "
+            "ORDER BY table_name",
             {"schema": schema},
         )
         tables = [str(t) for t in df["table_name"].tolist()] if not df.empty else []
-        return tables or ["predictions"]
+        return tables or ["ml_predictions"]
     except Exception:
-        return ["predictions"]
+        return ["ml_predictions"]
 
 
 def load_predictions(
-    table: str = "predictions",
+    table: str = "ml_predictions",
     *,
     task: str | None = None,
     tenant_id: str | None = None,

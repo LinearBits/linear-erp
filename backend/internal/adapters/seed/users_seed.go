@@ -48,7 +48,7 @@ func resolveSeedAuthUserID(ctx context.Context, q sqlExecutor, idToEmail map[str
 		return "", false
 	}
 	var exists bool
-	if err := q.QueryRow(ctx, `SELECT EXISTS(SELECT 1 FROM users WHERE id = $1)`, jsonUserID).Scan(&exists); err != nil {
+	if err := q.QueryRow(ctx, `SELECT EXISTS(SELECT 1 FROM workspace_members WHERE id = $1)`, jsonUserID).Scan(&exists); err != nil {
 		lctx := logging.WithOperation(ctx, "seed", "auth_user")
 		logging.InfraEvent(
 			lctx, slog.LevelWarn, "seed.auth_user_id.check_failed",
@@ -65,7 +65,7 @@ func resolveSeedAuthUserID(ctx context.Context, q sqlExecutor, idToEmail map[str
 		return jsonUserID, false
 	}
 	var resolvedID string
-	if err := q.QueryRow(ctx, `SELECT id FROM users
+	if err := q.QueryRow(ctx, `SELECT id FROM workspace_members
 		WHERE lower(email) = lower($1) AND deleted_at IS NULL AND tenant_id IS NOT DISTINCT FROM $2::uuid
 		ORDER BY created_at LIMIT 1`, email, nullableString(tenantID)).Scan(&resolvedID); err == nil &&
 		resolvedID != "" {
@@ -107,7 +107,7 @@ func runUsersSeed(ctx context.Context, db sqlExecutor, seedDataDir, profile stri
 	strict := os.Getenv("SEED_STRICT") == "1"
 
 	const upsertQ = `
-		INSERT INTO users (
+		INSERT INTO workspace_members (
 			id, tenant_id, email, password_hash, full_name, status,
 			default_tenant_id, default_company_id,
 			onboarding_completed, is_verified, employee_id,
@@ -135,16 +135,16 @@ func runUsersSeed(ctx context.Context, db sqlExecutor, seedDataDir, profile stri
 			default_company_id = EXCLUDED.default_company_id,
 			onboarding_completed = EXCLUDED.onboarding_completed,
 			is_verified = EXCLUDED.is_verified,
-			employee_id = COALESCE(EXCLUDED.employee_id, users.employee_id),
-			position = COALESCE(EXCLUDED.position, users.position),
-			department_name = COALESCE(EXCLUDED.department_name, users.department_name),
-			employee_number = COALESCE(EXCLUDED.employee_number, users.employee_number),
-			badge_id = COALESCE(EXCLUDED.badge_id, users.badge_id),
-			barcode = COALESCE(EXCLUDED.barcode, users.barcode),
-			hire_date = COALESCE(EXCLUDED.hire_date, users.hire_date),
-			mobile = COALESCE(EXCLUDED.mobile, users.mobile),
-			current_session = COALESCE(EXCLUDED.current_session, users.current_session),
-			avatar_url = COALESCE(EXCLUDED.avatar_url, users.avatar_url),
+			employee_id = COALESCE(EXCLUDED.employee_id, workspace_members.employee_id),
+			position = COALESCE(EXCLUDED.position, workspace_members.position),
+			department_name = COALESCE(EXCLUDED.department_name, workspace_members.department_name),
+			employee_number = COALESCE(EXCLUDED.employee_number, workspace_members.employee_number),
+			badge_id = COALESCE(EXCLUDED.badge_id, workspace_members.badge_id),
+			barcode = COALESCE(EXCLUDED.barcode, workspace_members.barcode),
+			hire_date = COALESCE(EXCLUDED.hire_date, workspace_members.hire_date),
+			mobile = COALESCE(EXCLUDED.mobile, workspace_members.mobile),
+			current_session = COALESCE(EXCLUDED.current_session, workspace_members.current_session),
+			avatar_url = COALESCE(EXCLUDED.avatar_url, workspace_members.avatar_url),
 			updated_at = EXCLUDED.updated_at`
 	insertOnlyQ := upsertQ[:strings.Index(upsertQ, "ON CONFLICT")] + "ON CONFLICT (id) DO NOTHING"
 
@@ -190,10 +190,10 @@ func runUsersSeed(ctx context.Context, db sqlExecutor, seedDataDir, profile stri
 		}
 		// A member's email may name its accounts in other workspaces; it
 		// is a duplicate only for another account in the same one.
-		duplicateQ := `SELECT EXISTS(SELECT 1 FROM users WHERE email = $1 AND id <> $2)`
+		duplicateQ := `SELECT EXISTS(SELECT 1 FROM workspace_members WHERE email = $1 AND id <> $2)`
 		dupArgs := []any{u.Email, u.ID}
 		if u.LinearBitsMember {
-			duplicateQ = `SELECT EXISTS(SELECT 1 FROM users WHERE lower(email) = lower($1) AND id <> $2
+			duplicateQ = `SELECT EXISTS(SELECT 1 FROM workspace_members WHERE lower(email) = lower($1) AND id <> $2
 				AND tenant_id IS NOT DISTINCT FROM $3::uuid AND deleted_at IS NULL)`
 			dupArgs = append(dupArgs, nullableString(u.TenantID))
 		}

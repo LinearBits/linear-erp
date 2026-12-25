@@ -58,13 +58,15 @@ func TestPlatformFunctions(t *testing.T) {
 	}
 	// A deleted user is not counted.
 	userIDs := []string{uuid.NewString(), uuid.NewString()}
-	t.Cleanup(func() { _, _ = admin.Exec(context.Background(), `DELETE FROM users WHERE id = ANY($1)`, userIDs) })
+	t.Cleanup(func() {
+		_, _ = admin.Exec(context.Background(), `DELETE FROM workspace_members WHERE id = ANY($1::uuid[])`, userIDs)
+	})
 	for i, id := range userIDs {
 		var deletedAt any
 		if i == 1 {
 			deletedAt = time.Now()
 		}
-		if _, err := admin.Exec(ctx, `INSERT INTO users (id, tenant_id, email, password_hash, deleted_at) VALUES ($1, $2, $3, 'not-a-login-hash', $4)`,
+		if _, err := admin.Exec(ctx, `INSERT INTO workspace_members (id, tenant_id, email, password_hash, deleted_at) VALUES ($1, $2, $3, 'not-a-login-hash', $4)`,
 			id, tenantID, id+"@example.test", deletedAt); err != nil {
 			t.Fatal(err)
 		}

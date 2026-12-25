@@ -54,5 +54,5 @@ func privateVisibilityClause(ctx context.Context, argN int) (string, []any) {
 		        AND ws.company_id = workflows.company_id AND ws.visibility = 'private')
 		  OR EXISTS (SELECT 1 FROM workflow_collaborators wc
 		      WHERE wc.workflow_id = workflows.id AND wc.tenant_id = workflows.tenant_id
-		        AND wc.company_id = workflows.company_id AND wc.user_id = $%[1]d))`, argN), []any{userID}
+		        AND wc.company_id = workflows.company_id AND wc.user_id::text = $%[1]d))`, argN), []any{userID}
 }

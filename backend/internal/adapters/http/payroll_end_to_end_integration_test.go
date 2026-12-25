@@ -119,7 +119,7 @@ func TestPayrollMonthEndToEnd(t *testing.T) {
 	as := func(user, role string) context.Context {
 		return tenant.WithScope(ctx, tenant.Scope{TenantID: tenantID, CompanyID: companyID, UserID: user, Role: role})
 	}
-	runner, approver := as("it-payroll-runner", "manager"), as("it-payroll-approver", "manager")
+	runner, approver := as("00000000-0000-4000-8000-000000000201", "manager"), as("00000000-0000-4000-8000-000000000202", "manager")
 	if _, err := fin.SeedChartOfAccounts(runner, financetypes.SeedChartOfAccountsRequest{}); err != nil {
 		t.Fatalf("seed chart: %v", err)
 	}

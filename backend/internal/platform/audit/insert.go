@@ -59,9 +59,9 @@ func Insert(ctx context.Context, q Execer, entry Entry) error {
 			request_id, ip_address, created_at, user_email, user_name, actor_profile_id)
 		SELECT $1, $2, NULLIF($3, ''), $4, NULLIF($5, ''), NULLIF($6, ''), $7, NULLIF($8, ''), 'success',
 			$9::jsonb, $10::jsonb, NULLIF($11, ''), NULLIF($11, ''), NULLIF($12, ''), NULLIF($13, ''), NULLIF($14, ''),
-			NULLIF($15, ''), NULLIF($16, ''), $17, u.email, u.full_name, u.pad_profile_id
+			NULLIF($15, ''), NULLIF($16, ''), $17, u.email, u.full_name, u.user_id
 		FROM (SELECT 1) one
-		LEFT JOIN users u ON u.id = $11`,
+		LEFT JOIN workspace_members u ON u.id::text = NULLIF($11, '')`,
 		uuid.NewString(), entry.TenantID, entry.CompanyID, entry.EntityType, entry.EntityID, entry.EntityName,
 		entry.Action, entry.Severity, changes, metadata, entry.UserID, tenant.FromContext(ctx).Role,
 		entry.ImpersonatorID, entry.ImpersonatorRole, entry.RequestID, entry.IPAddress, entry.Timestamp)

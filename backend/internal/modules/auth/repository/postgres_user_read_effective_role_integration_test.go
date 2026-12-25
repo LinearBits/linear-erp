@@ -54,7 +54,7 @@ func TestUserRoleAccessReadsRejectNonEffectiveAssignments(t *testing.T) {
 		);
 		CREATE TABLE user_roles (
 			id text PRIMARY KEY,
-			auth_user_id text NOT NULL,
+			member_id text NOT NULL,
 			tenant_id uuid,
 			company_id text,
 			role_id text,
@@ -78,7 +78,7 @@ func TestUserRoleAccessReadsRejectNonEffectiveAssignments(t *testing.T) {
 		INSERT INTO companies (id, name, tenant_id)
 		VALUES ('company-4', 'Noor New Branch', '11111111-1111-1111-1111-111111111111');
 		INSERT INTO user_roles (
-			id, auth_user_id, tenant_id, company_id, role_type, is_active, status, valid_from, expires_at
+			id, member_id, tenant_id, company_id, role_type, is_active, status, valid_from, expires_at
 		) VALUES
 			('pending', 'pending-user', '11111111-1111-1111-1111-111111111111', 'company-1', 'manager', true, 'pending', NULL, NULL),
 			('rejected', 'rejected-user', '11111111-1111-1111-1111-111111111111', 'company-1', 'manager', true, 'rejected', NULL, NULL),
@@ -102,7 +102,7 @@ func TestUserRoleAccessReadsRejectNonEffectiveAssignments(t *testing.T) {
 			('moved-c3', 'moved-user', '11111111-1111-1111-1111-111111111111', 'company-3', 'company_admin', true, 'active', NULL, NULL),
 			('moved-c1', 'moved-user', '11111111-1111-1111-1111-111111111111', 'company-1', 'cashier', true, 'active', NULL, NULL);
 		INSERT INTO roles (id, base_role_type, name) VALUES ('shift-lead', 'supervisor', 'Shift lead');
-		INSERT INTO user_roles (id, auth_user_id, tenant_id, company_id, role_type, role_id, status, warehouse_ids, expires_at) VALUES
+		INSERT INTO user_roles (id, member_id, tenant_id, company_id, role_type, role_id, status, warehouse_ids, expires_at) VALUES
 			('jobs-books', 'jobs-user', '11111111-1111-1111-1111-111111111111', 'company-1', 'accountant', NULL, 'active', '{}', NULL),
 			('jobs-lead', 'jobs-user', '11111111-1111-1111-1111-111111111111', 'company-1', 'supervisor', 'shift-lead', 'active', '{w1}', NULL),
 			('jobs-lapsed', 'jobs-user', '11111111-1111-1111-1111-111111111111', 'company-1', 'company_admin', NULL, 'active', '{}', NOW() - INTERVAL '1 second'),

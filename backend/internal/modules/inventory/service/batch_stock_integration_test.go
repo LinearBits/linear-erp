@@ -3,8 +3,6 @@
 package service_test
 
 import (
-	"os"
-	"path/filepath"
 	"strings"
 	"sync"
 	"testing"
@@ -16,7 +14,6 @@ import (
 	apperr "github.com/LinearBits/linear-erp/internal/platform/errors"
 	"github.com/LinearBits/linear-erp/internal/platform/plugincaps"
 	"github.com/LinearBits/linear-erp/internal/platform/tenant"
-	"github.com/LinearBits/linear-erp/internal/testutil/schemasql"
 )
 
 type batchFixture struct {
@@ -458,17 +455,41 @@ func TestBatchReadsStayInTheirCompany(t *testing.T) {
 // product, less what is in transit; with several, their place stays open.
 func TestBatchStockMigrationPlacesExistingUnits(t *testing.T) {
 	f := newBatchFixture(t)
-	migration, err := os.ReadFile(filepath.Join(schemasql.MigrationsDir(), "20261222170100_erp_batch_stock.sql"))
-	if err != nil {
-		t.Fatal(err)
-	}
 	f.exec(`INSERT INTO batches (id, tenant_id, company_id, product_id, batch_number, quantity) VALUES ($1, $2::uuid, $3, $4, 'OLD', 10)`,
 		"old-"+f.companyID, f.tenantID, f.companyID, f.product)
 	f.exec(`INSERT INTO stock_transfers (id, tenant_id, company_id, from_warehouse_id, to_warehouse_id, status) VALUES ($1, $2::uuid, $3, $4, $5, 'in_transit')`,
 		"tr-"+f.companyID, f.tenantID, f.companyID, f.warehouse, f.shop)
 	f.exec(`INSERT INTO stock_transfer_items (id, tenant_id, company_id, stock_transfer_id, product_id, batch_id, quantity) VALUES ($1, $2::uuid, $3, $4, $5, $6, 4)`,
 		uuid.NewString(), f.tenantID, f.companyID, "tr-"+f.companyID, f.product, "old-"+f.companyID)
-	backfill := string(migration)[strings.LastIndex(string(migration), "DO $erp$"):]
+	// Consolidated from 20261222170100_erp_batch_stock.sql
+	backfill := `DO $erp$
+BEGIN
+    CREATE INDEX IF NOT EXISTS stock_movements_batch_id_idx ON stock_movements (batch_id) WHERE batch_id IS NOT NULL;
+
+    INSERT INTO batch_stock (tenant_id, company_id, batch_id, product_variant_id, warehouse_id, quantity)
+    SELECT placed.tenant_id, placed.company_id, placed.id, placed.variant_id, placed.warehouse_id, placed.quantity
+    FROM (
+        SELECT b.tenant_id, b.company_id, b.id,
+               CASE WHEN COUNT(DISTINCT COALESCE(sl.product_variant_id, '')) = 1 THEN MAX(sl.product_variant_id) END AS variant_id,
+               CASE WHEN COUNT(DISTINCT sl.warehouse_id) = 1 THEN MAX(sl.warehouse_id) END AS warehouse_id,
+               b.quantity - COALESCE((
+                   SELECT SUM(i.quantity)
+                   FROM stock_transfer_items i
+                   JOIN stock_transfers t ON t.id = i.stock_transfer_id
+                   WHERE i.batch_id = b.id AND i.deleted_at IS NULL AND t.deleted_at IS NULL
+                     AND LOWER(COALESCE(t.status, '')) = 'in_transit'
+               ), 0) AS quantity
+        FROM batches b
+        LEFT JOIN stock_levels sl
+          ON sl.tenant_id = b.tenant_id AND sl.company_id = b.company_id AND sl.product_id = b.product_id
+         AND sl.deleted_at IS NULL AND sl.quantity_on_hand > 0
+        WHERE b.deleted_at IS NULL AND b.quantity > 0
+          AND NOT EXISTS (SELECT 1 FROM batch_stock s WHERE s.batch_id = b.id)
+        GROUP BY b.id
+    ) placed
+    WHERE placed.quantity > 0;
+END
+$erp$;`
 	for range 2 {
 		f.exec(backfill)
 	}

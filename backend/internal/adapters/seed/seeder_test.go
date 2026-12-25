@@ -94,7 +94,7 @@ func TestValidateSeedFiles_FailsOnUserRolesCompanyRef(t *testing.T) {
 	writeJSONFile(t, seedTenantPath(profileDir, "tenants.json"), `[{"id":"t1","name":"Tenant 1"}]`)
 	writeJSONFile(t, seedTenantPath(profileDir, "companies.json"), `[{"id":"c1","tenant_id":"t1","name":"Company 1"}]`)
 	writeJSONFile(t, seedPlatformPath(profileDir, "user_roles.json"), `[
-		{"id":"ur1","auth_user_id":"u1","tenant_id":"t1","company_id":"missing-company","role_type":"viewer"}
+		{"id":"ur1","member_id":"u1","tenant_id":"t1","company_id":"missing-company","role_type":"viewer"}
 	]`)
 
 	err := ValidateSeedFiles(seedDir, "development")
@@ -117,7 +117,7 @@ func TestValidateSeedFiles_FailsOnUserRolesObsoleteUserIDKey(t *testing.T) {
 	writeJSONFile(t, seedTenantPath(profileDir, "tenants.json"), `[{"id":"t1","name":"Tenant 1"}]`)
 	writeJSONFile(t, seedTenantPath(profileDir, "companies.json"), `[{"id":"c1","tenant_id":"t1","name":"Company 1"}]`)
 	writeJSONFile(t, seedPlatformPath(profileDir, "user_roles.json"), `[
-		{"id":"ur1","auth_user_id":"u1","user_id":"u1","tenant_id":"t1","company_id":"c1","role_type":"viewer"}
+		{"id":"ur1","member_id":"u1","user_id":"u1","tenant_id":"t1","company_id":"c1","role_type":"viewer"}
 	]`)
 
 	err := ValidateSeedFiles(seedDir, "development")
@@ -144,8 +144,8 @@ func TestValidateSeedFiles_FailsOnDuplicateUsersEmployeeID(t *testing.T) {
 		{"id":"e1","tenant_id":"t1","company_id":"c1","full_name":"Employee 1","email":"e1@example.com","user_id":"u1"}
 	]`)
 	writeJSONFile(t, seedPlatformPath(profileDir, "user_roles.json"), `[
-		{"id":"ur1","auth_user_id":"u1","tenant_id":"t1","company_id":"c1","role_type":"viewer"},
-		{"id":"ur2","auth_user_id":"u2","tenant_id":"t1","company_id":"c1","role_type":"viewer"}
+		{"id":"ur1","member_id":"u1","tenant_id":"t1","company_id":"c1","role_type":"viewer"},
+		{"id":"ur2","member_id":"u2","tenant_id":"t1","company_id":"c1","role_type":"viewer"}
 	]`)
 
 	err := ValidateSeedFiles(seedDir, "development")

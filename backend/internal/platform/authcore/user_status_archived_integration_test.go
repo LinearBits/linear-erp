@@ -26,12 +26,12 @@ func TestUserStatusCheckerRefusesArchivedTenant(t *testing.T) {
 	if _, err := admin.Exec(ctx, `INSERT INTO tenants (id, name) VALUES ($1, 'archived status test')`, tenantID); err != nil {
 		t.Fatal(err)
 	}
-	if _, err := admin.Exec(ctx, `INSERT INTO users (id, tenant_id, email, password_hash, status) VALUES ($1, $2, $1 || '@example.com', 'x', 'active')`, userID, tenantID); err != nil {
+	if _, err := admin.Exec(ctx, `INSERT INTO workspace_members (id, tenant_id, email, password_hash, status) VALUES ($1::uuid, $2, $1 || '@example.com', 'x', 'active')`, userID, tenantID); err != nil {
 		t.Fatal(err)
 	}
 	t.Cleanup(func() {
 		bg := context.Background()
-		_, _ = admin.Exec(bg, `DELETE FROM users WHERE id = $1`, userID)
+		_, _ = admin.Exec(bg, `DELETE FROM workspace_members WHERE id = $1`, userID)
 		_, _ = admin.Exec(bg, `DELETE FROM tenants WHERE id = $1`, tenantID)
 	})
 

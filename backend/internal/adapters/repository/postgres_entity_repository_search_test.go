@@ -139,7 +139,7 @@ func TestCompileEntityFilterQuery_UserRoleRestrictsNonTenantAdminCompanyVisibili
 	ctx := tenant.WithScope(context.Background(), tenant.Scope{
 		TenantID: "t-1", CompanyID: "c-1", Role: "manager",
 	})
-	whereSQL, args, err := compileEntityFilterQuery(ctx, "UserRole", map[string]any{"auth_user_id": "u-1"}, 1)
+	whereSQL, args, err := compileEntityFilterQuery(ctx, "UserRole", map[string]any{"member_id": "u-1"}, 1)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -169,7 +169,7 @@ func TestCompileEntityFilterQuery_UserRoleTenantAdminSeesTenantCompanies(t *test
 	ctx := tenant.WithScope(context.Background(), tenant.Scope{
 		TenantID: "t-1", CompanyID: "c-1", Role: "tenant_admin",
 	})
-	whereSQL, args, err := compileEntityFilterQuery(ctx, "UserRole", map[string]any{"auth_user_id": "u-1"}, 1)
+	whereSQL, args, err := compileEntityFilterQuery(ctx, "UserRole", map[string]any{"member_id": "u-1"}, 1)
 	if err != nil {
 		t.Fatal(err)
 	}

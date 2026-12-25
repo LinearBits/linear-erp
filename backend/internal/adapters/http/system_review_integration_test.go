@@ -44,8 +44,8 @@ func TestStoreSignupRefusedWhileTheWorkspaceIsSuspended(t *testing.T) {
 	}
 	t.Cleanup(func() {
 		bg := context.Background()
-		_, _ = admin.Exec(bg, `DELETE FROM user_roles WHERE auth_user_id IN (SELECT id FROM users WHERE email = $1)`, email)
-		_, _ = admin.Exec(bg, `DELETE FROM users WHERE email = $1`, email)
+		_, _ = admin.Exec(bg, `DELETE FROM user_roles WHERE member_id IN (SELECT id FROM workspace_members WHERE email = $1)`, email)
+		_, _ = admin.Exec(bg, `DELETE FROM workspace_members WHERE email = $1`, email)
 		_, _ = admin.Exec(bg, `DELETE FROM customers WHERE email = $1`, email)
 		_, _ = admin.Exec(bg, `DELETE FROM document_sequences WHERE tenant_id = $1`, tenantID)
 		_, _ = admin.Exec(bg, `DELETE FROM companies WHERE id = $1`, companyID)
@@ -69,7 +69,7 @@ func TestStoreSignupRefusedWhileTheWorkspaceIsSuspended(t *testing.T) {
 		t.Fatalf("signup on a suspended workspace: want a validation error, got %v", err)
 	}
 	var users int
-	if err := admin.QueryRow(ctx, `SELECT count(*) FROM users WHERE email = $1`, email).Scan(&users); err != nil || users != 0 {
+	if err := admin.QueryRow(ctx, `SELECT count(*) FROM workspace_members WHERE email = $1`, email).Scan(&users); err != nil || users != 0 {
 		t.Fatalf("accounts made on a suspended workspace = %d (err %v)", users, err)
 	}
 

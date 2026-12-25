@@ -33,7 +33,7 @@ class PersonalizedRecs(RetrievalTask):
     domain: ClassVar[str] = "recommendations"
     title: ClassVar[str] = "Personalized recommendations"
     description: ClassVar[str] = "Per-customer product recommendations from purchase history."
-    output_target: ClassVar[str] = "ml.recommendations"
+    output_target: ClassVar[str] = "erp.ml_recommendations"
 
     user_col: ClassVar[str] = "user_id"
     item_col: ClassVar[str] = "item_id"

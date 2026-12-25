@@ -28,7 +28,7 @@ func (s *Service) carryTillRole(ctx context.Context, previous, updated map[strin
 	if !userRoleAdministrativelyActive(updated) {
 		next = ""
 	}
-	userID := strings.TrimSpace(conv.AsString(updated["auth_user_id"]))
+	userID := strings.TrimSpace(conv.AsString(updated["member_id"]))
 	if was == "" || was == next || userID == "" {
 		return nil
 	}
@@ -78,7 +78,7 @@ func (s *Service) replaceTillRole(ctx context.Context, userID, tenantID, company
 // the person holds in the company now, strongest first.
 func (s *Service) tillRolesHeld(ctx context.Context, userID, tenantID, companyID string) ([]string, error) {
 	rows, _, err := s.crud.List(ctx, "UserRole", map[string]any{
-		"auth_user_id": userID, "tenant_id": tenantID, "is_active": true, "__skip_total": true,
+		"member_id": userID, "tenant_id": tenantID, "is_active": true, "__skip_total": true,
 	}, maxRoleAssignmentRows, 0)
 	if err != nil {
 		return nil, apperr.Wrap("look up the person's roles", err)

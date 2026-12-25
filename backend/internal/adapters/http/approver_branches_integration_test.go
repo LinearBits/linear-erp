@@ -18,9 +18,9 @@ import (
 func TestApproverLimitedToAnotherBranchDoesNotCountAtATill(t *testing.T) {
 	b := newFinanceBooks(t, permissiveIntegrationAuthPort{})
 	userID := uuid.NewString()
-	b.exec(b.ctx, `INSERT INTO users (id, tenant_id, email, password_hash, full_name, status) VALUES ($1, $2, $3, 'x', 'Branch Manager', 'active')`,
+	b.exec(b.ctx, `INSERT INTO workspace_members (id, tenant_id, email, password_hash, full_name, status) VALUES ($1, $2, $3, 'x', 'Branch Manager', 'active')`,
 		userID, b.tenantID, userID+"@example.test")
-	b.exec(b.ctx, `INSERT INTO user_roles (id, auth_user_id, tenant_id, company_id, role_type, warehouse_ids, is_active) VALUES ($1, $2, $3, $4, 'manager', $5, true)`,
+	b.exec(b.ctx, `INSERT INTO user_roles (id, member_id, tenant_id, company_id, role_type, warehouse_ids, is_active) VALUES ($1, $2, $3, $4, 'manager', $5, true)`,
 		uuid.NewString(), userID, b.tenantID, b.companyID, []string{b.warehouse("Other branch")})
 	authz := authcapabilities.NewAuthorizationPort(b.crud, authcapabilities.NewAuthcorePermissionEngine())
 	ask := plugincaps.AuthorizeRequest{UserID: userID, TenantID: b.tenantID, CompanyID: b.companyID, Resource: "sale", Action: "view"}

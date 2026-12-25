@@ -142,7 +142,7 @@ func TestSchedulingHTTPFlow(t *testing.T) {
 		t.Fatalf("shift after publish: %v %v", stored, err)
 	}
 
-	asEmployee := tenant.WithScope(ctx, tenant.Scope{TenantID: tenantID, CompanyID: companyID, UserID: "it-emp-a", EmployeeID: empA})
+	asEmployee := tenant.WithScope(ctx, tenant.Scope{TenantID: tenantID, CompanyID: companyID, UserID: "00000000-0000-4000-8000-000000000501", EmployeeID: empA})
 	mine, err := svc.MyShifts(asEmployee, schedservice.MyShiftsRequest{From: "2031-03-03", To: "2031-03-10"})
 	if err != nil || len(mine) != 2 {
 		t.Fatalf("employee A's published shifts: %v %v", mine, err)

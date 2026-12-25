@@ -1,4 +1,4 @@
-"""Predictions — browse model outputs stored in the ml schema (business view)."""
+"""Predictions — browse model outputs stored in ``erp.ml_*`` (business view)."""
 
 from __future__ import annotations
 
@@ -58,11 +58,11 @@ def _charts(df: pd.DataFrame) -> None:
 
 def render() -> None:
     st.title("📈 Predictions")
-    st.caption("Model outputs written to the ml schema. Filter by task, tenant, and date.")
+    st.caption("Model outputs written to ``erp.ml_*`` tables. Filter by task, tenant, and date.")
 
     tables = lib.list_ml_tables()
     c1, c2, c3 = st.columns([2, 2, 1])
-    table = c1.selectbox("Table (ml schema)", tables)
+    table = c1.selectbox("Table (erp.ml_*)", tables)
     task = c2.text_input("Task filter", placeholder="e.g. customer.churn").strip() or None
     limit = int(c3.number_input("Max rows", min_value=10, max_value=100_000, value=1000, step=100))
 
@@ -83,7 +83,7 @@ def render() -> None:
         )
         return
 
-    st.caption(f"{len(df)} rows from ml.{table}")
+    st.caption(f"{len(df)} rows from erp.{table}")
     st.dataframe(df, use_container_width=True, hide_index=True)
     _charts(df)
     st.download_button(

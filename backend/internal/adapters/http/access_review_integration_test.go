@@ -55,7 +55,7 @@ func TestAccessReview_DemotionEndsTheMembersAccessToken(t *testing.T) {
 			{`DELETE FROM audit_logs WHERE tenant_id = $1`, tenantID},
 			{`DELETE FROM event_outbox WHERE tenant_id = $1`, tenantID},
 			{`DELETE FROM user_roles WHERE tenant_id = $1`, tenantID},
-			{`DELETE FROM users WHERE tenant_id = $1`, tenantID},
+			{`DELETE FROM workspace_members WHERE tenant_id = $1`, tenantID},
 			{`DELETE FROM companies WHERE id = $1`, companyID},
 			{`DELETE FROM tenants WHERE id = $1`, tenantID},
 		} {
@@ -82,7 +82,7 @@ func TestAccessReview_DemotionEndsTheMembersAccessToken(t *testing.T) {
 			t.Fatalf("create user: %v", err)
 		}
 	}
-	if _, err := db.Exec(ctx, `INSERT INTO user_roles (id, auth_user_id, tenant_id, company_id, role_type, is_active, is_default, created_at, updated_at)
+	if _, err := db.Exec(ctx, `INSERT INTO user_roles (id, member_id, tenant_id, company_id, role_type, is_active, is_default, created_at, updated_at)
 		VALUES ($1, $2, $3, NULL, 'tenant_admin', true, true, NOW(), NOW()),
 		       ($4, $5, $3, $6, 'manager', true, true, NOW(), NOW())`,
 		uuid.NewString(), adminID, tenantID, assignmentID, memberID, companyID); err != nil {

@@ -49,7 +49,7 @@ func newIntegrityFixture(t *testing.T, ctx context.Context) integrityFixture {
 			`DELETE FROM tickets WHERE tenant_id = $1`,
 			`DELETE FROM currencies WHERE tenant_id = $1`,
 			`DELETE FROM registers WHERE tenant_id = $1`,
-			`DELETE FROM users WHERE tenant_id = $1`,
+			`DELETE FROM workspace_members WHERE tenant_id = $1`,
 			`DELETE FROM employees WHERE tenant_id = $1`,
 			`DELETE FROM products WHERE tenant_id = $1`,
 			`DELETE FROM companies WHERE tenant_id = $1`,
@@ -139,13 +139,13 @@ func TestCompanyIntegrity_DeletedUserReleasesItsEmail(t *testing.T) {
 	ctx := integrityContext(t)
 	f := newIntegrityFixture(t, ctx)
 	email := "integrity-" + uuid.NewString() + "@example.test"
-	insert := `INSERT INTO users (id, tenant_id, email, password_hash, status) VALUES ($1, $2, $3, 'x', 'active')`
+	insert := `INSERT INTO workspace_members (id, tenant_id, email, password_hash, status) VALUES ($1, $2, $3, 'x', 'active')`
 	first := uuid.NewString()
 	mustExec(t, ctx, f.pool, insert, first, f.tenant, email)
 	_, err := f.pool.Exec(ctx, insert, uuid.NewString(), f.tenant, email)
-	refusedBy(t, err, "23505", "users_email_key")
+	refusedBy(t, err, "23505", "idx_workspace_members_email_unique")
 
-	mustExec(t, ctx, f.pool, `UPDATE users SET deleted_at = now() WHERE id = $1`, first)
+	mustExec(t, ctx, f.pool, `UPDATE workspace_members SET deleted_at = now() WHERE id = $1`, first)
 	mustExec(t, ctx, f.pool, insert, uuid.NewString(), f.tenant, email)
 }
 
@@ -186,48 +186,4 @@ func TestCompanyIntegrity_ScopedRowsNeedACompany(t *testing.T) {
 	_, err := f.pool.Exec(ctx, `INSERT INTO tickets (tenant_id, company_id, ticket_number, subject) VALUES ($1, NULL, $2, 'No company')`,
 		f.tenant, uuid.NewString())
 	refusedBy(t, err, "23514", "tickets_company_required_chk")
-}
-
-// T14: the migration backup tables are closed to the runtime role (RLS is
-// forced and the policy matches nothing), though they keep their rows.
-func TestCompanyIntegrity_BackupTablesAreClosedToTheRuntimeRole(t *testing.T) {
-	ctx := integrityContext(t)
-	admin := testutil.OpenIntegrationPool(t, ctx)
-	runtime := testutil.OpenIntegrationRLSPool(t, ctx)
-	product := "integrity-backup-" + uuid.NewString()
-	mustExec(t, ctx, admin, `INSERT INTO noor_product_thumbnail_backups (product_id, company_id, images, thumbnail_url) VALUES ($1, 'c', '{}', 'u')`, product)
-	t.Cleanup(func() {
-		_, _ = admin.Exec(context.Background(), `DELETE FROM noor_product_thumbnail_backups WHERE product_id = $1`, product)
-	})
-
-	var seen int
-	if err := runtime.QueryRow(ctx, `SELECT count(*) FROM noor_product_thumbnail_backups`).Scan(&seen); err != nil {
-		t.Fatal(err)
-	}
-	if seen != 0 {
-		t.Fatalf("the runtime role read %d backup rows", seen)
-	}
-	_, err := runtime.Exec(ctx, `INSERT INTO noor_product_thumbnail_backups (product_id, company_id, images, thumbnail_url) VALUES ($1, 'c', '{}', 'u')`, uuid.NewString())
-	var pgErr *pgconn.PgError
-	if !errors.As(err, &pgErr) || pgErr.Code != "42501" {
-		t.Fatalf("runtime insert = %v, want a row-level security refusal", err)
-	}
-
-	for _, table := range []string{
-		"migration_000093_coupon_discount_type_backup", "migration_000094_promotion_rows_backup",
-		"migration_000094_promotion_schema_state", "migration_000096_invoice_metadata_state",
-		"migration_000097_pricing_graph_backup", "noor_product_thumbnail_backups",
-	} {
-		var forced bool
-		var policies int
-		if err := admin.QueryRow(ctx, `
-			SELECT c.relforcerowsecurity,
-			       (SELECT count(*) FROM pg_policy p WHERE p.polrelid = c.oid AND p.polname = 'no_runtime_access')
-			FROM pg_class c WHERE c.oid = to_regclass($1)`, table).Scan(&forced, &policies); err != nil {
-			t.Fatalf("%s: %v", table, err)
-		}
-		if !forced || policies != 1 {
-			t.Fatalf("%s: forced RLS %v, no_runtime_access policies %d", table, forced, policies)
-		}
-	}
 }

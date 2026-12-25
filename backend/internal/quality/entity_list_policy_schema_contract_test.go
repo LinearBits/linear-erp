@@ -12,9 +12,6 @@ import (
 
 // Filter-only aliases documented in repository normalization (not real columns).
 var schemaFilterFieldAliases = map[string]map[string]string{
-	"user_roles": {
-		"user_id": "auth_user_id",
-	},
 	"warehouses": {
 		"warehouse_id": "id",
 	},

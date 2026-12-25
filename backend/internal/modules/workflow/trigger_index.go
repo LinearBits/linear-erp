@@ -90,8 +90,8 @@ func (s *Service) WorkflowsVersion(ctx context.Context) (string, error) {
 // comes with the event), reads as blanks.
 const triggerNamesSQL = `SELECT
 	COALESCE((SELECT name FROM tenants WHERE id::text = $1), ''),
-	COALESCE((SELECT email FROM users WHERE id::text = $2 AND $2 <> '' AND tenant_id::text = $1), ''),
-	COALESCE((SELECT full_name FROM users WHERE id::text = $2 AND $2 <> '' AND tenant_id::text = $1), '')`
+	COALESCE((SELECT email FROM workspace_members WHERE id::text = $2 AND $2 <> '' AND tenant_id::text = $1), ''),
+	COALESCE((SELECT full_name FROM workspace_members WHERE id::text = $2 AND $2 <> '' AND tenant_id::text = $1), '')`
 
 // TriggerNames implements workflowtriggers.EventTriggerService.
 func (s *Service) TriggerNames(ctx context.Context, actorID string) (workflowtriggers.TriggerNames, error) {

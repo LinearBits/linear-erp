@@ -172,7 +172,7 @@ func TestMergeCustomers_RefusesWhatCannotBeOne(t *testing.T) {
 		switch why {
 		case "customer portal":
 			for _, c := range []string{ana, eva} {
-				a.exec(`INSERT INTO users (id, tenant_id, email, customer_id, status) VALUES ($1, $2, $3, $4, 'active')`, uuid.NewString(), a.tenantID, uuid.NewString()+"@x.example", c)
+				a.exec(`INSERT INTO workspace_members (id, tenant_id, email, customer_id, status) VALUES ($1, $2, $3, $4, 'active')`, uuid.NewString(), a.tenantID, uuid.NewString()+"@x.example", c)
 			}
 		case "was itself merged into":
 			third := a.customer("Third", "")
@@ -181,7 +181,7 @@ func TestMergeCustomers_RefusesWhatCannotBeOne(t *testing.T) {
 		}
 		require.Contains(t, a.refused(http.StatusConflict, "mergeCustomers", ask(keep, join)), why)
 		require.Contains(t, a.boss("previewCustomerMerge", ask(keep, join))["blocked"], why)
-		a.exec(`UPDATE users SET customer_id = NULL WHERE tenant_id = $1`, a.tenantID)
+		a.exec(`UPDATE workspace_members SET customer_id = NULL WHERE tenant_id = $1`, a.tenantID)
 		a.exec(`UPDATE customers SET `+change[1]+` WHERE id = $1`, eva)
 	}
 	require.Empty(t, a.text(`SELECT COALESCE(merged_into_id, '') FROM customers WHERE id = $1`, eva))

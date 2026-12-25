@@ -29,7 +29,7 @@ func TestOpeningAWorkspaceKeepsWhenTheMemberSignedIn(t *testing.T) {
 	kept := func(want time.Duration) {
 		t.Helper()
 		var at *time.Time
-		require.NoError(t, pool.QueryRow(ctx, `SELECT last_login_at FROM users WHERE tenant_id = $1 AND email = $2`, ws.TenantID, email).Scan(&at))
+		require.NoError(t, pool.QueryRow(ctx, `SELECT last_login_at FROM workspace_members WHERE tenant_id = $1 AND email = $2`, ws.TenantID, email).Scan(&at))
 		require.NotNil(t, at)
 		require.WithinDuration(t, time.Now().Add(-want), *at, 5*time.Second)
 	}

@@ -23,8 +23,8 @@ func terminationFixture(t *testing.T, records ...plugincaps.AccountEmployment) (
 		map[string]any{"id": "emp-b", "tenant_id": "t1", "company_id": "c2", "user_id": "user-5", "employment_status": "active"},
 	)
 	repo.Seed("UserRole",
-		map[string]any{"id": "role-a", "tenant_id": "t1", "company_id": "c1", "auth_user_id": "user-5", "role_type": "cashier", "is_active": true, "status": "active"},
-		map[string]any{"id": "role-b", "tenant_id": "t1", "company_id": "c2", "auth_user_id": "user-5", "role_type": "cashier", "is_active": true, "status": "active"},
+		map[string]any{"id": "role-a", "tenant_id": "t1", "company_id": "c1", "member_id": "user-5", "role_type": "cashier", "is_active": true, "status": "active"},
+		map[string]any{"id": "role-b", "tenant_id": "t1", "company_id": "c2", "member_id": "user-5", "role_type": "cashier", "is_active": true, "status": "active"},
 	)
 	userRepo := &stubUserRepo{usersByID: map[string]*types.User{
 		"user-5": {ID: "user-5", EmployeeID: "emp-a", Status: "active", TenantID: "t1", DefaultCompanyID: "c1"},

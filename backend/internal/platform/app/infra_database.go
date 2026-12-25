@@ -16,7 +16,6 @@ import (
 	apperr "github.com/LinearBits/linear-erp/internal/platform/errors"
 	"github.com/LinearBits/linear-erp/internal/platform/logging"
 	"github.com/LinearBits/linear-erp/internal/platform/observability"
-	"github.com/LinearBits/linear-erp/internal/platform/refguard"
 	"github.com/LinearBits/linear-erp/internal/platform/resilience"
 	"github.com/LinearBits/linear-bits/shared/safe"
 )
@@ -496,12 +495,6 @@ func verifyIsolationLevel(ctx context.Context, db *pgxpool.Pool) error {
 // already exists") and the form can mark it. Best effort: without it a
 // duplicate still answers 409 with a plain sentence.
 func loadUniqueIndexColumns(ctx context.Context, pool *pgxpool.Pool) {
-	// Cross-suite foreign keys decoupled by the suite layout are checked by the
-	// entity API from now on (internal/platform/refguard). Bound before the
-	// best-effort load below: an unbound guard would enforce nothing for the
-	// life of the process, while a bound one that cannot read its keys fails
-	// the write or delete instead.
-	refguard.Default().Bind(pool)
 	rows, err := pool.Query(ctx, apperr.UniqueIndexColumnsQuery)
 	if err != nil {
 		logging.InfraEvent(logging.WithOperation(ctx, "server", "database"), slog.LevelWarn,

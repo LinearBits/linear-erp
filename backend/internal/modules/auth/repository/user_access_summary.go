@@ -46,18 +46,18 @@ func (r *UserAccessSummary) List(ctx context.Context, filter UserAccessSummaryFi
 
 const userAccessSummaryQuery = `
 WITH effective AS (
-  SELECT ur.auth_user_id AS user_id, NULLIF(BTRIM(ur.company_id), '') AS company_id,
+  SELECT ur.member_id::text AS user_id, NULLIF(BTRIM(ur.company_id), '') AS company_id,
     CASE WHEN 'role_type' = ANY($5::text[]) THEN NULLIF(LOWER(BTRIM(ur.role_type)), '') END AS role_type,
     COALESCE(NULLIF(BTRIM(r.name), ''),
       CASE WHEN 'role_name' = ANY($5::text[]) THEN NULLIF(BTRIM(ur.role_name), '') END) AS role_name,
     CASE WHEN 'warehouse_ids' = ANY($5::text[]) THEN NULLIF(cardinality(ur.warehouse_ids), 0) END AS branches
   FROM user_roles ur
-  JOIN users u ON u.id = ur.auth_user_id AND u.tenant_id = ur.tenant_id AND u.deleted_at IS NULL
+  JOIN workspace_members u ON u.id = ur.member_id AND u.tenant_id = ur.tenant_id AND u.deleted_at IS NULL
   LEFT JOIN roles r ON 'role_id' = ANY($5::text[]) AND 'name' = ANY($6::text[])
     AND r.id = ur.role_id AND r.deleted_at IS NULL AND NOT r.archived
     AND (r.tenant_id = ur.tenant_id OR (r.tenant_id IS NULL AND r.is_system_role))
     AND (r.company_id IS NULL OR r.company_id = '' OR r.company_id = ur.company_id)
-  WHERE ur.tenant_id = $1::uuid AND ur.auth_user_id = ANY($4::text[])
+  WHERE ur.tenant_id = $1::uuid AND ur.member_id::text = ANY($4::text[])
     AND ($3::boolean OR ur.company_id = $2 OR ur.company_id IS NULL OR ur.company_id = '')
     AND ` + effectiveUserRolePredicate + `
 ), summaries AS (

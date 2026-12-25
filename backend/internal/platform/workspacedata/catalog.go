@@ -71,7 +71,7 @@ func workspaceTables(ctx context.Context, q dbpkg.DBTX) ([]table, error) {
 		if err := rows.Scan(&name, &schema, &col.Name, &col.Type); err != nil {
 			return nil, fmt.Errorf("read the workspace tables: %w", err)
 		}
-		if name == tenantsTable || name == deletionsTable {
+		if name == tenantsTable || name == deletionsTable || (schema == predictionSchema && strings.HasPrefix(name, predictionPrefix)) {
 			continue
 		}
 		if _, owned := owners.Suite(name); !owned {

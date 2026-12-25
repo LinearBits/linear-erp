@@ -79,9 +79,9 @@ func (p *authorizationPort) scopeForUser(ctx context.Context, userID, tenantID, 
 		return ctx, false
 	}
 	items, err := p.activeUserRolesForCompany(ctx, tenantID, companyID, map[string]any{
-		"auth_user_id": userID,
-		"is_active":    true,
-		"tenant_id":    tenantID,
+		"member_id": userID,
+		"is_active": true,
+		"tenant_id": tenantID,
 	}, 100, 0)
 	if err != nil {
 		return ctx, false
@@ -233,8 +233,8 @@ func (p *authorizationPort) GetPermissions(ctx context.Context, userID, tenantID
 		return nil, nil
 	}
 	filters := map[string]any{
-		"auth_user_id": userID,
-		"is_active":    true,
+		"member_id": userID,
+		"is_active": true,
 	}
 	if tid := strings.TrimSpace(tenantID); tid != "" {
 		filters["tenant_id"] = tid

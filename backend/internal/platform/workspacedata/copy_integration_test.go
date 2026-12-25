@@ -52,7 +52,7 @@ var (
 	notSecrets    = map[string]bool{
 		"ai_tenant_quotas.monthly_token_limit": true, "ai_usage_monthly.tokens": true,
 		"pos_tenant_security.fingerprint_required": true, "system_settings.is_encrypted": true,
-		"users.must_change_password": true, "users.password_last_changed": true, "users.pos_pin_set_at": true,
+		"workspace_members.must_change_password": true, "workspace_members.password_last_changed": true, "workspace_members.pos_pin_set_at": true,
 		"employee_certifications.credential_id": true, "logic_process_runs.pinned": true,
 		"workflow_integrations.token_expires_at": true, "comments.is_pinned": true,
 		"interview_canvas_sessions.guest_token_expires_at": true,
@@ -143,7 +143,7 @@ func testCopy(t *testing.T, ctx context.Context, db *filledDatabase) {
 			scope = "id"
 		}
 		var stored int64
-		require.NoError(t, db.QueryRow(ctx, fmt.Sprintf(`SELECT count(*) FROM %s WHERE %s = $1`, pgx.Identifier{entry.Table}.Sanitize(), scope), owner).Scan(&stored))
+		require.NoError(t, db.QueryRow(ctx, fmt.Sprintf(`SELECT count(*) FROM %s WHERE %s = $1`, pgx.Identifier(strings.Split(entry.Table, ".")).Sanitize(), scope), owner).Scan(&stored))
 		if entry.Table != "audit_logs" { // opening the link wrote another entry
 			require.Equal(t, stored, entry.Rows, entry.Table)
 		}

@@ -63,10 +63,10 @@ func TestConsolidatedStatementsAddUpTheCompaniesTheCallerMayRead(t *testing.T) {
 	}
 
 	userID := uuid.NewString()
-	b.exec(b.ctx, `INSERT INTO users (id, tenant_id, email, password_hash, full_name, status) VALUES ($1, $2, $3, 'x', 'Group Accountant', 'active')`,
+	b.exec(b.ctx, `INSERT INTO workspace_members (id, tenant_id, email, password_hash, full_name, status) VALUES ($1, $2, $3, 'x', 'Group Accountant', 'active')`,
 		userID, b.tenantID, userID+"@example.test")
 	role := func(books *financeBooks, name string, warehouses []string) {
-		b.exec(b.ctx, `INSERT INTO user_roles (id, auth_user_id, tenant_id, company_id, role_type, warehouse_ids, is_active, created_at, updated_at)
+		b.exec(b.ctx, `INSERT INTO user_roles (id, member_id, tenant_id, company_id, role_type, warehouse_ids, is_active, created_at, updated_at)
 			VALUES ($1, $2, $3, $4, $5, $6, true, NOW(), NOW())`, uuid.NewString(), userID, b.tenantID, books.companyID, name, warehouses)
 	}
 	role(b, "accountant", []string{})
@@ -133,7 +133,7 @@ func TestConsolidatedStatementsAddUpTheCompaniesTheCallerMayRead(t *testing.T) {
 	require.NoError(t, err)
 	require.Equal(t, []string{"Books Co"}, companyNames(report), "a till is bound to its company")
 
-	b.exec(b.ctx, `UPDATE user_roles SET is_active = false WHERE auth_user_id = $1 AND company_id = $2`, userID, europe.companyID)
+	b.exec(b.ctx, `UPDATE user_roles SET is_active = false WHERE member_id = $1 AND company_id = $2`, userID, europe.companyID)
 	_, err = b.call(ctx, "getConsolidatedStatements", period(b.companyID, europe.companyID))
 	require.Equal(t, http.StatusForbidden, apperr.HTTPStatus(err), "a role taken away counts at once: %v", err)
 }

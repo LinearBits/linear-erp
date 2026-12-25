@@ -127,7 +127,7 @@ func TestMergeRefreshRowsMakesUsersLinearBitsMembersWithoutCredentials(t *testin
 		{"id": "u1", "email": "a@b.co", "password_hash": "$2a$10$x", "updated_at": "2026-01-01T00:00:00Z"},
 		{"id": "u2", "email": "c@d.co", "password_hash": "$2a$10$y", "current_session": {"t": 1}, "updated_at": "2026-01-02T00:00:00Z"}
 	]`)
-	m := mergeRefreshRows(doc, []string{"id", "email", "password", "seed_role", "current_session", "updated_date"}, source, nil, refreshPolicyFor("users", RefreshOptions{}))
+	m := mergeRefreshRows(doc, []string{"id", "email", "password", "seed_role", "current_session", "updated_date"}, source, nil, refreshPolicyFor("workspace_members", RefreshOptions{}))
 	if m.result.Updated != 1 || m.result.Added != 1 {
 		t.Fatalf("counts = %+v", m.result)
 	}
@@ -207,8 +207,8 @@ func TestRefreshScopeSQL(t *testing.T) {
 		want  string
 	}{
 		{RefreshScope{Table: "tenants", Key: "id", TenantID: "t"}, `t.id::text = $1`},
-		{RefreshScope{Table: "users", Key: "id", TenantID: "t", CompanyID: "c"}, `t.tenant_id::text = $1 AND t.id::text IN (SELECT auth_user_id::text FROM user_roles WHERE tenant_id::text = $1 AND company_id::text = $2 AND deleted_at IS NULL AND is_active IS NOT FALSE)`},
-		{RefreshScope{Table: "users", Key: "id", TenantID: "t"}, `AND company_id IS NULL AND deleted_at IS NULL`},
+		{RefreshScope{Table: "workspace_members", Key: "id", TenantID: "t", CompanyID: "c"}, `t.tenant_id::text = $1 AND t.id::text IN (SELECT member_id::text FROM user_roles WHERE tenant_id::text = $1 AND company_id::text = $2 AND deleted_at IS NULL AND is_active IS NOT FALSE)`},
+		{RefreshScope{Table: "workspace_members", Key: "id", TenantID: "t"}, `AND company_id IS NULL AND deleted_at IS NULL`},
 		{RefreshScope{Table: "sales", Key: "id", TenantID: "t", CompanyID: "c", HasTenant: true}, `t.company_id::text = $1 AND t.tenant_id::text = $2`},
 		{RefreshScope{Table: "user_roles", Key: "id", TenantID: "t", TenantLevel: true, HasTenant: true}, `t.tenant_id::text = $1 AND t.company_id IS NULL`},
 		{RefreshScope{Table: "gift_card_pins", Key: "gift_card_id", TenantID: "t", HasTenant: true}, `ORDER BY t."gift_card_id"::text`},
@@ -442,7 +442,7 @@ func TestRefreshDropsSoftDeletedRows(t *testing.T) {
 		sourceRows(t, `[{"id":"p1","deleted_at":null}]`),
 		map[string]any{"p2": "2026-02-01T00:00:00Z", "p3": "2026-02-01T00:00:00Z"}, refreshPolicyFor("products", RefreshOptions{}))
 	users := mergeRefreshRows(mustRefreshDoc(t, "[\n  {\"id\":\"u1\"}\n]\n"), []string{"id"}, nil,
-		map[string]any{"u1": "2026-02-01T00:00:00Z"}, refreshPolicyFor("users", RefreshOptions{}))
+		map[string]any{"u1": "2026-02-01T00:00:00Z"}, refreshPolicyFor("workspace_members", RefreshOptions{}))
 	lines := mergeRefreshRows(mustRefreshDoc(t, "[\n  {\"id\":\"l1\",\"product_id\":\"p2\",\"created_by_id\":\"u1\"}\n]\n"),
 		[]string{"id", "product_id", "created_by_id"}, sourceRows(t, `[{"id":"l1","product_id":"p2","created_by_id":"u1"}]`), nil,
 		refreshPolicyFor("sale_items", RefreshOptions{}))
@@ -581,7 +581,7 @@ func newBundleRefreshSource(t *testing.T, bundleDir string) *bundleRefreshSource
 				continue
 			}
 			seen[key] = true
-			if table == "users" {
+			if table == "workspace_members" {
 				row["created_at"], row["updated_at"] = row["created_date"], row["updated_date"]
 			}
 			src.rows[table] = append(src.rows[table], row)
@@ -606,14 +606,14 @@ func (s *bundleRefreshSource) TableColumns(_ context.Context, table string) ([]s
 
 func (s *bundleRefreshSource) ScopeRows(_ context.Context, scope RefreshScope) ([]map[string]any, error) {
 	var out []map[string]any
-	if scope.Table == "users" {
+	if scope.Table == "workspace_members" {
 		holders := map[string]bool{}
 		for _, r := range s.roles {
 			if strVal(r["tenant_id"]) == scope.TenantID && strVal(r["company_id"]) == scope.CompanyID && r["deleted_at"] == nil {
-				holders[strVal(r["auth_user_id"])] = true
+				holders[seedUserRoleMemberID(r)] = true
 			}
 		}
-		for _, u := range s.rows["users"] {
+		for _, u := range s.rows["workspace_members"] {
 			if holders[strVal(u["id"])] && strVal(u["tenant_id"]) == scope.TenantID {
 				out = append(out, u)
 			}

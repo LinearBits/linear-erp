@@ -11,11 +11,11 @@ import (
 	"github.com/LinearBits/linear-erp/internal/platform/tenant"
 )
 
-// SeedFlowAPIKeyUser inserts a users row so company_api_keys.created_by FK succeeds.
+// SeedFlowAPIKeyUser inserts a workspace_members row so company_api_keys.created_by FK succeeds.
 func SeedFlowAPIKeyUser(ctx context.Context, tb testing.TB, db *pgxpool.Pool, tenantID string) {
 	tb.Helper()
 	_, err := db.Exec(ctx, `
-		INSERT INTO users (id, tenant_id, email, password_hash, full_name, status)
+		INSERT INTO workspace_members (id, tenant_id, email, password_hash, full_name, status)
 		VALUES ($1, $2, 'flow-apikey@example.com', 'x', 'Flow API Key User', 'active')
 		ON CONFLICT (id) DO UPDATE SET
 			tenant_id = EXCLUDED.tenant_id,

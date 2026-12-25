@@ -56,7 +56,7 @@ func (r *RoleAssignmentDirectory) List(ctx context.Context, filter RoleAssignmen
 const roleAssignmentDirectoryQuery = `
 WITH classified AS (
   SELECT ur.id, ur.created_at, ur.is_default,
-    COALESCE(BTRIM(ur.auth_user_id), '') AS subject,
+    COALESCE(ur.member_id::text, '') AS subject,
     COALESCE(BTRIM(ur.company_id), '') AS company,
     COALESCE(NULLIF(BTRIM(ur.role_id), ''), LOWER(BTRIM(ur.role_type)), '') AS role_key,
     COALESCE(NULLIF(LOWER(BTRIM(ur.status)), ''), 'active') AS status,
@@ -85,17 +85,17 @@ WITH classified AS (
   ) ELSE 0 END
 ), enriched AS (
   SELECT g.*, labels.*,
-    CASE WHEN 'auth_user_id' = ANY($7::text[]) THEN NULLIF(BTRIM(a.auth_user_id), '') END AS subject,
+    CASE WHEN 'member_id' = ANY($7::text[]) THEN NULLIF(a.member_id::text, '') END AS subject,
     CASE WHEN 'role_type' = ANY($7::text[]) THEN NULLIF(LOWER(BTRIM(a.role_type)), '') END AS role_type,
     CASE WHEN 'role_id' = ANY($7::text[]) THEN NULLIF(BTRIM(a.role_id), '') END AS role_id,
     CASE WHEN 'company_id' = ANY($7::text[]) THEN COALESCE(NULLIF(BTRIM(a.company_id), ''), 'Tenant-wide') END AS company
   FROM candidates g
   JOIN user_roles a ON a.id = g.row_key
-  LEFT JOIN users u ON 'auth_user_id' = ANY($7::text[]) AND cardinality($8::text[]) > 0
-    AND u.id = a.auth_user_id AND u.tenant_id = $1::uuid AND u.deleted_at IS NULL
+  LEFT JOIN workspace_members u ON 'member_id' = ANY($7::text[]) AND cardinality($8::text[]) > 0
+    AND u.id = a.member_id AND u.tenant_id = $1::uuid AND u.deleted_at IS NULL
     AND ($2 = '' OR EXISTS (
       SELECT 1 FROM user_roles ur
-      WHERE ur.auth_user_id = u.id AND ur.tenant_id = u.tenant_id
+      WHERE ur.member_id = u.id AND ur.tenant_id = u.tenant_id
         AND (ur.company_id = $2 OR ur.company_id IS NULL OR ur.company_id = '')
         AND ` + effectiveUserRolePredicate + `
     ))
@@ -134,7 +134,7 @@ SELECT
     SELECT jsonb_agg(jsonb_build_object(
       'assignment', jsonb_strip_nulls(jsonb_build_object(
         'id', CASE WHEN 'id' = ANY($7::text[]) THEN a.id END,
-        'auth_user_id', p.subject,
+        'member_id', p.subject,
         'tenant_id', CASE WHEN 'tenant_id' = ANY($7::text[]) THEN a.tenant_id END,
         'company_id', CASE WHEN 'company_id' = ANY($7::text[]) THEN COALESCE(a.company_id, '') END,
         'role_id', p.role_id,

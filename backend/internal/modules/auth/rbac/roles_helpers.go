@@ -48,7 +48,7 @@ func (s *Service) auditUserRoleAssignment(
 	rowID, action, userID, roleType, tenantID, companyID, previousRole string,
 ) {
 	s.audit.Write(ctx, "UserRole", rowID, action, map[string]any{
-		"auth_user_id":  userID,
+		"member_id":     userID,
 		"role_type":     roleType,
 		"tenant_id":     tenantID,
 		"company_id":    companyID,

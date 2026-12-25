@@ -25,7 +25,7 @@ func (r *PostgresRepository) Consents(ctx context.Context, customerID string) ([
 	scope := tenant.FromContext(ctx)
 	rows, err := db.Querier(ctx, r.Pool).Query(ctx, `
 		SELECT c.kind, c.granted, c.source,
-		       COALESCE((SELECT COALESCE(NULLIF(u.full_name, ''), u.email) FROM users u WHERE u.id = c.recorded_by_id AND u.tenant_id = c.tenant_id), ''),
+		       COALESCE((SELECT COALESCE(NULLIF(u.full_name, ''), u.email) FROM workspace_members u WHERE u.id::text = c.recorded_by_id AND u.tenant_id = c.tenant_id), ''),
 		       c.recorded_at
 		  FROM customer_consents c
 		 WHERE c.tenant_id = $1 AND c.company_id = $2 AND c.customer_id = $3

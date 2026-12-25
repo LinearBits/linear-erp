@@ -78,7 +78,7 @@ func CheckNamedApprover(ctx context.Context, q rowQuerier, userID string) (strin
 	}
 	scope := tenant.FromContext(ctx)
 	rows, err := q.Query(ctx, approverAssignmentsQuery+`
-  AND ur.auth_user_id::text = $3`, scope.TenantID, scope.CompanyID, userID)
+  AND ur.member_id::text = $3`, scope.TenantID, scope.CompanyID, userID)
 	if err != nil {
 		return "", fmt.Errorf("look up the roles of a named approver: %w", err)
 	}
@@ -123,9 +123,9 @@ var roleCountsToday = `
 // users of the caller's company (and the tenant-wide ones): the user, the
 // base role type of the assignment and the custom role it carries, if any.
 var approverAssignmentsQuery = `
-SELECT DISTINCT ur.auth_user_id::text, lower(coalesce(ur.role_type, '')), coalesce(ur.role_id::text, '')
+SELECT DISTINCT ur.member_id::text, lower(coalesce(ur.role_type, '')), coalesce(ur.role_id::text, '')
 FROM user_roles ur
-JOIN users u ON u.id = ur.auth_user_id
+JOIN workspace_members u ON u.id = ur.member_id
 WHERE ur.tenant_id = $1::uuid
   AND (ur.company_id = $2 OR ur.company_id IS NULL OR ur.company_id = '')
   AND ` + roleCountsToday
@@ -142,8 +142,8 @@ WHERE id::text = ANY($1) AND deleted_at IS NULL
 // an active role in the caller's company (or a tenant-wide one).
 var activeMembersQuery = `
 SELECT DISTINCT u.id::text
-FROM users u
-JOIN user_roles ur ON ur.auth_user_id = u.id
+FROM workspace_members u
+JOIN user_roles ur ON ur.member_id = u.id
 WHERE u.id::text = ANY($3)
   AND u.tenant_id = $1::uuid
   AND ur.tenant_id = $1::uuid
@@ -330,7 +330,7 @@ func UserSatisfiesRole(ctx context.Context, userID, required string) (bool, erro
 	}
 	scope := tenant.FromContext(ctx)
 	rows, err := q.Query(ctx, approverAssignmentsQuery+`
-  AND ur.auth_user_id::text = $3`, scope.TenantID, scope.CompanyID, userID)
+  AND ur.member_id::text = $3`, scope.TenantID, scope.CompanyID, userID)
 	if err != nil {
 		return false, fmt.Errorf("look up approver roles: %w", err)
 	}

@@ -250,7 +250,7 @@ export function PlatformGovernanceTab() {
           read={accessRows}
           label="access rows"
           empty="No access rows found"
-          terms={(row) => [row.name, row.id, row.role_type, row.tenant_id, row.auth_user_id]}
+          terms={(row) => [row.name, row.id, row.role_type, row.tenant_id, row.member_id]}
           title="Cross-Tenant Roles & Assignments"
           actions={
             <Segments

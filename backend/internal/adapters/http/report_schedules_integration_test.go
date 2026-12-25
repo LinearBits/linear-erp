@@ -250,7 +250,7 @@ func TestReportScheduleFollowsItsOwnersAccess(t *testing.T) {
 	r.mustAs(owner, "saveReportSchedule", draft(map[string]any{"recipients": []string{"owner@example.test"}}))
 
 	// Demoted: the report stops, and the page says why.
-	r.exec(`UPDATE user_roles SET role_type = 'cashier' WHERE auth_user_id = $1`, owner)
+	r.exec(`UPDATE user_roles SET role_type = 'cashier' WHERE member_id = $1`, owner)
 	r.now = r.inDays(0, 7).UTC()
 	r.runDue()
 	r.wantMails("owner@example.test")
@@ -260,7 +260,7 @@ func TestReportScheduleFollowsItsOwnersAccess(t *testing.T) {
 	}
 
 	// Gone from the company: the same.
-	r.exec(`UPDATE user_roles SET is_active = false WHERE auth_user_id = $1`, owner)
+	r.exec(`UPDATE user_roles SET is_active = false WHERE member_id = $1`, owner)
 	r.now = r.inDays(1, 7).UTC()
 	r.runDue()
 	r.wantMails("owner@example.test")
@@ -271,7 +271,7 @@ func TestReportScheduleFollowsItsOwnersAccess(t *testing.T) {
 		delete(form, answered)
 	}
 	saved := r.mustAs(watcher, "saveReportSchedule", form)
-	if name, _ := saved["runs_as"].(string); name != r.text(`SELECT full_name FROM users WHERE id = $1`, watcher) {
+	if name, _ := saved["runs_as"].(string); name != r.text(`SELECT full_name FROM workspace_members WHERE id = $1`, watcher) {
 		t.Fatalf("runs as %q", name)
 	}
 	r.now = r.inDays(1, 7).UTC()
@@ -341,9 +341,9 @@ func TestReportSchedulesStayInTheirCompany(t *testing.T) {
 	r.exec(`INSERT INTO companies (id, tenant_id, name, currency) VALUES ($1, $2, 'Sister Co', 'EGP')`, sister, r.tenantID)
 	for _, scope := range []tenant.Scope{{TenantID: otherTenant, CompanyID: otherCompany}, {TenantID: r.tenantID, CompanyID: sister}} {
 		stranger := uuid.NewString()
-		r.exec(`INSERT INTO users (id, tenant_id, email, full_name, password_hash, status) VALUES ($1, $2, $3, 'Stranger', 'x', 'active')`,
+		r.exec(`INSERT INTO workspace_members (id, tenant_id, email, full_name, password_hash, status) VALUES ($1, $2, $3, 'Stranger', 'x', 'active')`,
 			stranger, scope.TenantID, stranger[:8]+"@other.example.com")
-		r.exec(`INSERT INTO user_roles (id, tenant_id, company_id, auth_user_id, role_type, is_active, status)
+		r.exec(`INSERT INTO user_roles (id, tenant_id, company_id, member_id, role_type, is_active, status)
 			VALUES ($1, $2, $3, $4, 'accountant', true, 'active')`, uuid.NewString(), scope.TenantID, scope.CompanyID, stranger)
 		if _, page := r.asIn(scope, stranger, "listReportSchedules", map[string]any{}); len(page["schedules"].([]any)) != 0 {
 			t.Errorf("%s sees %v", scope.CompanyID, page["schedules"])

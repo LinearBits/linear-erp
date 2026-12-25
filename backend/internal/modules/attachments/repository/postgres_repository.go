@@ -157,8 +157,8 @@ func (r *repo) UserNames(ctx context.Context, tenantID string, ids []string) (ma
 	if len(ids) == 0 {
 		return out, nil
 	}
-	rows, err := r.Querier(ctx).Query(ctx, `SELECT id, COALESCE(NULLIF(full_name, ''), email, '') FROM users
-		WHERE tenant_id = $1 AND id = ANY($2)`, tenantID, ids)
+	rows, err := r.Querier(ctx).Query(ctx, `SELECT id, COALESCE(NULLIF(full_name, ''), email, '') FROM workspace_members
+		WHERE tenant_id = $1 AND id::text = ANY($2)`, tenantID, ids)
 	if err != nil {
 		return nil, err
 	}

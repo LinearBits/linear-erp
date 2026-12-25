@@ -145,7 +145,7 @@ func (s *Service) givesRole(ctx context.Context, row map[string]any, role assign
 func (s *Service) refuseRoleHeldTwice(ctx context.Context, row map[string]any, role assignedRole) error {
 	tenantID, companyID := strings.TrimSpace(conv.AsString(row["tenant_id"])), strings.TrimSpace(conv.AsString(row["company_id"]))
 	rows, _, err := s.crud.ListForUpdate(ctx, "UserRole", map[string]any{
-		"auth_user_id": conv.AsString(row["auth_user_id"]), "tenant_id": tenantID,
+		"member_id": conv.AsString(row["member_id"]), "tenant_id": tenantID,
 	}, maxRoleAssignmentRows, 0)
 	if err != nil {
 		return err

@@ -292,7 +292,7 @@ func (r *PostgresRepository) CampaignPeople(ctx context.Context, campaignID, sta
 // UserEmail is the address of one of the workspace's users, "" without one.
 func (r *PostgresRepository) UserEmail(ctx context.Context, userID string) (string, error) {
 	var address string
-	err := db.Querier(ctx, r.Pool).QueryRow(ctx, `SELECT COALESCE(email, '') FROM users WHERE tenant_id = $1 AND id = $2 AND deleted_at IS NULL`,
+	err := db.Querier(ctx, r.Pool).QueryRow(ctx, `SELECT COALESCE(email, '') FROM workspace_members WHERE tenant_id = $1 AND id = $2 AND deleted_at IS NULL`,
 		tenant.FromContext(ctx).TenantID, userID).Scan(&address)
 	if errors.Is(err, pgx.ErrNoRows) {
 		return "", nil

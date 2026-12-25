@@ -33,7 +33,7 @@ func TestAssignUserRole_CustomRoleGrantsMustBeHeldByTheCaller(t *testing.T) {
 	if apperr.HTTPStatus(err) != http.StatusForbidden || !strings.Contains(err.Error(), "grants a permission") {
 		t.Fatalf("manager assigning a role with an unheld grant: err = %v, want 403", err)
 	}
-	rows, _, _ := repo.List(manager, "UserRole", map[string]any{"auth_user_id": "target"}, 10, 0)
+	rows, _, _ := repo.List(manager, "UserRole", map[string]any{"member_id": "target"}, 10, 0)
 	if len(rows) != 0 {
 		t.Fatalf("refused assignment left rows: %v", rows)
 	}

@@ -28,9 +28,9 @@ func TestAcceptInvitationFollowsTheMembersProfile(t *testing.T) {
 	profile := func(email string) string {
 		t.Helper()
 		id := uuid.NewString()
-		_, err := pool.Exec(ctx, `INSERT INTO profiles (id, email) VALUES ($1, $2)`, id, email)
+		_, err := pool.Exec(ctx, `INSERT INTO identity.users (id, email) VALUES ($1, $2)`, id, email)
 		require.NoError(t, err)
-		t.Cleanup(func() { _, _ = pool.Exec(context.Background(), `DELETE FROM profiles WHERE id = $1`, id) })
+		t.Cleanup(func() { _, _ = pool.Exec(context.Background(), `DELETE FROM identity.users WHERE id = $1`, id) })
 		return id
 	}
 
@@ -46,7 +46,7 @@ func TestAcceptInvitationFollowsTheMembersProfile(t *testing.T) {
 		require.NoError(t, err)
 		require.Equal(t, joined.ERPUserID, res.ERPUserID, "no second account in the workspace for the same member")
 		var accounts int
-		require.NoError(t, pool.QueryRow(ctx, `SELECT count(*) FROM users WHERE tenant_id = $1 AND pad_profile_id = $2`, tenantID, profileID).Scan(&accounts))
+		require.NoError(t, pool.QueryRow(ctx, `SELECT count(*) FROM workspace_members WHERE tenant_id = $1 AND user_id = $2`, tenantID, profileID).Scan(&accounts))
 		require.Equal(t, 1, accounts)
 	})
 
@@ -79,7 +79,7 @@ func TestAcceptInvitationFollowsTheMembersProfile(t *testing.T) {
 		require.True(t, errors.As(err, &clientErr), "got %v", err)
 		require.Equal(t, http.StatusConflict, clientErr.Status)
 		var role string
-		require.NoError(t, pool.QueryRow(ctx, `SELECT role_type FROM user_roles WHERE auth_user_id = $1 AND company_id = $2 AND deleted_at IS NULL`,
+		require.NoError(t, pool.QueryRow(ctx, `SELECT role_type FROM user_roles WHERE member_id = $1 AND company_id = $2 AND deleted_at IS NULL`,
 			joined.ERPUserID, companyID).Scan(&role))
 		require.Equal(t, "manager", role)
 	})
@@ -93,7 +93,7 @@ func TestAcceptInvitationFollowsTheMembersProfile(t *testing.T) {
 
 		rt.SyncPadProfile(ctx, profile(email), email, "Someone Else")
 		var name, linked string
-		require.NoError(t, pool.QueryRow(ctx, `SELECT full_name, pad_profile_id::text FROM users WHERE id = $1`, res.ERPUserID).Scan(&name, &linked))
+		require.NoError(t, pool.QueryRow(ctx, `SELECT full_name, user_id::text FROM workspace_members WHERE id = $1`, res.ERPUserID).Scan(&name, &linked))
 		require.Equal(t, "Account Owner", name)
 		require.Equal(t, owner, linked)
 	})

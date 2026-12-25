@@ -189,7 +189,7 @@ func TestAppointmentMailGoesToTheRightAddressOnly(t *testing.T) {
 	host := uuid.NewString()
 	w.exec(`INSERT INTO appointments (id, tenant_id, company_id, booking_origin, status, appointment_start, invitee_email, invitee_name)
 		VALUES ($1, $2, $3, 'interview', 'scheduled', $4, 'candidate@example.com', 'Lina')`, host, w.tenantID, w.companyID, w.inDays(5, 9))
-	w.sendAs("it-comms-user", w.companyID, http.MethodPut, "/entities/Appointment/"+host, map[string]any{"appointment_start": w.inDays(6, 9).Format(time.RFC3339)})
+	w.sendAs(itCommsUserID, w.companyID, http.MethodPut, "/entities/Appointment/"+host, map[string]any{"appointment_start": w.inDays(6, 9).Format(time.RFC3339)})
 	w.wantMails("candidate@example.com")
 }
 
@@ -252,7 +252,7 @@ func TestVisitMailFailureIsShownAndStaysInItsCompany(t *testing.T) {
 	}
 	other := uuid.NewString()
 	testutil.SeedIntegrationTenantAndCompany(w.ctx, t, w.db, w.tenantID, other, "IT Comms", "Other Shop")
-	if rec := w.sendAs("it-comms-user", other, http.MethodPost, "/functions/listAppointmentMessages", map[string]any{"id": id}); rec.Code != http.StatusNotFound {
+	if rec := w.sendAs(itCommsUserID, other, http.MethodPost, "/functions/listAppointmentMessages", map[string]any{"id": id}); rec.Code != http.StatusNotFound {
 		t.Fatalf("another company reads the messages: %d %s", rec.Code, rec.Body)
 	}
 }

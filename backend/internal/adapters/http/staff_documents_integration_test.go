@@ -82,15 +82,15 @@ func newPapersFlow(t *testing.T) *papersFlow {
 	testutil.SeedIntegrationTenantAndCompany(ctx, t, f.owner, f.tenantID, f.company, "Papers", "Papers")
 	pool := testutil.OpenIntegrationRLSDBPool(t, ctx)
 	scope := func(user, role string) tenant.Scope {
-		return tenant.Scope{TenantID: f.tenantID, CompanyID: f.company, UserID: user + "-" + f.company, Role: role, EmployeeID: uuid.NewString()}
+		return tenant.Scope{TenantID: f.tenantID, CompanyID: f.company, UserID: uuid.NewString(), Role: role, EmployeeID: uuid.NewString()}
 	}
 	f.hr, f.staff, f.other = scope("hr", "manager"), scope("staff", "employee"), scope("other", "employee")
 	for name, sc := range map[string]tenant.Scope{"Hana HR": f.hr, "Sami Staff": f.staff, "Omar Other": f.other} {
-		f.exec(`INSERT INTO users (id, tenant_id, email, full_name, created_at, updated_at) VALUES ($1, $2, $3, $4, now(), now())`,
+		f.exec(`INSERT INTO workspace_members (id, tenant_id, email, full_name, created_at, updated_at) VALUES ($1, $2, $3, $4, now(), now())`,
 			sc.UserID, f.tenantID, sc.UserID+"@example.test", name)
 		f.exec(`INSERT INTO employees (id, tenant_id, company_id, full_name, employment_status, user_id) VALUES ($1, $2, $3, $4, 'active', $5)`,
 			sc.EmployeeID, f.tenantID, f.company, name, sc.UserID)
-		f.exec(`INSERT INTO user_roles (id, auth_user_id, tenant_id, company_id, role_type, is_active, created_at, updated_at) VALUES ($1, $2, $3, $4, $5, true, now(), now())`,
+		f.exec(`INSERT INTO user_roles (id, member_id, tenant_id, company_id, role_type, is_active, created_at, updated_at) VALUES ($1, $2, $3, $4, $5, true, now(), now())`,
 			uuid.NewString(), sc.UserID, f.tenantID, f.company, sc.Role)
 	}
 
@@ -484,7 +484,7 @@ func TestStaffDates_RemindedOncePerReminderDay(t *testing.T) {
 func TestStaffDates_NotToldToAClosedAccountOrWorkspace(t *testing.T) {
 	f := newPapersFlow(t)
 	f.add(f.hr, "EmployeeDocument", map[string]any{"employee_id": f.staff.EmployeeID, "doc_type": "passport", "expires_on": "2026-12-10"})
-	f.exec(`UPDATE users SET status = 'suspended' WHERE id = $1`, f.hr.UserID)
+	f.exec(`UPDATE workspace_members SET status = 'suspended' WHERE id = $1`, f.hr.UserID)
 	f.exec(`UPDATE tenants SET deleted_at = now() WHERE id::text = $1`, f.tenantID)
 	everywhere := func() {
 		require.NoError(t, f.papers.RemindEveryCompany(f.ctx, testutil.OpenIntegrationRLSDBPool(t, f.ctx),

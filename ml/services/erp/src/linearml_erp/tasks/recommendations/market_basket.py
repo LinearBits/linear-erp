@@ -48,7 +48,7 @@ class MarketBasket(RetrievalTask):
         "Frequently-bought-together via a two-tower retrieval model "
         "(popularity fallback for unknown baskets / cold-start)."
     )
-    output_target: ClassVar[str] = "ml.recommendations"
+    output_target: ClassVar[str] = "erp.ml_recommendations"
 
     user_col: ClassVar[str] = "basket_id"
     item_col: ClassVar[str] = "product_id"

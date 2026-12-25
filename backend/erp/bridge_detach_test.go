@@ -73,9 +73,9 @@ func TestDetachPadProfileAccountsShutsOnlyLinearBitsMemberAccounts(t *testing.T)
 		t.Fatalf("detached ids = %v, want [u-detached-1 u-detached-2]", ids)
 	}
 	for _, want := range []string{
-		"status = 'deactivated'", "pad_profile_id = NULL", "deleted_at = $3", "AND u.linearbits_member", "u.deleted_at IS NULL", "RETURNING u.id::text",
+		"status = 'deactivated'", "user_id = NULL", "deleted_at = $3", "AND u.linearbits_member", "u.deleted_at IS NULL", "RETURNING u.id::text",
 		// An address matched without the profile must be linked to no other profile.
-		"lower(u.email) = $2 AND (u.pad_profile_id IS NULL OR u.pad_profile_id = $1::uuid)",
+		"lower(u.email) = $2 AND (u.user_id IS NULL OR u.user_id = $1::uuid)",
 	} {
 		if !strings.Contains(q.sql, want) {
 			t.Fatalf("detach SQL lacks %q:\n%s", want, q.sql)

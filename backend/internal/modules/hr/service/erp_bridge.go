@@ -85,7 +85,7 @@ const ReleaseClosedEmployeesSQL = `
 	       pos_pin_fingerprint = NULL,
 	       badge_id = NULL,
 	       updated_at = $2
-	 WHERE user_id = ANY($1::text[])`
+	 WHERE user_id::text = ANY($1::text[])`
 
 // ReleaseClosedEmployees frees the employee records linked to retired user IDs.
 func ReleaseClosedEmployees(ctx context.Context, q ExecQuerier, userIDs []string, now time.Time) error {
@@ -104,14 +104,14 @@ func FindActiveEmployeesForProfile(ctx context.Context, pool db.Pool, profileID 
 	rows, err := pool.Query(ctx, `
 		SELECT DISTINCT e.tenant_id::text, COALESCE(e.company_id, ''), e.id
 		  FROM employees e
-		  LEFT JOIN users u
+		  LEFT JOIN workspace_members u
 		    ON u.tenant_id = e.tenant_id
 		   AND u.deleted_at IS NULL
 		   AND COALESCE(u.status, 'active') = 'active'
 		   AND (u.employee_id = e.id OR e.user_id = u.id)
 		 WHERE e.deleted_at IS NULL
 		   AND COALESCE(e.employment_status, 'active') NOT IN ('terminated', 'resigned')
-		   AND (e.profile_id = $1::uuid OR u.pad_profile_id = $1::uuid)
+		   AND (e.profile_id = $1::uuid OR u.user_id = $1::uuid)
 		 ORDER BY e.tenant_id::text, e.id`, profileID)
 	if err != nil {
 		return nil, fmt.Errorf("erp sync cert lookup employees: %w", err)
@@ -312,13 +312,13 @@ func ListMemberEmployeesForUsers(ctx context.Context, pool db.Pool, userIDs []st
 		SELECT u.id, e.id, COALESCE(e.company_id, ''), COALESCE(c.name, ''),
 		       COALESCE(NULLIF(e.full_name, ''), btrim(COALESCE(e.first_name, '') || ' ' || COALESCE(e.last_name, '')), ''),
 		       COALESCE(e.employment_status, '')
-		  FROM users u
+		  FROM workspace_members u
 		  JOIN employees e
 		    ON e.tenant_id = u.tenant_id
 		   AND (e.user_id = u.id OR e.id = u.employee_id)
 		   AND e.deleted_at IS NULL
 		  LEFT JOIN companies c ON c.id = e.company_id
-		 WHERE u.id = ANY($1::text[])
+		 WHERE u.id::text = ANY($1::text[])
 		 ORDER BY 1, 4, 2`, userIDs)
 	if err != nil {
 		return nil, fmt.Errorf("hr list member records: %w", err)

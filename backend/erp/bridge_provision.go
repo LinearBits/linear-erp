@@ -164,12 +164,12 @@ func countOwnedWorkspaces(ctx context.Context, db rowQuerier, email string, padP
 	err := db.QueryRow(ctx, `
 		SELECT COUNT(DISTINCT t.id),
 		       COALESCE(MAX(CASE WHEN $3 <> '' AND lower(COALESCE(t.host, '')) = $3 THEN u.id::text END), '')
-		  FROM users u
+		  FROM workspace_members u
 		  JOIN tenants t
 		    ON t.id = u.tenant_id
-		   AND t.created_by_id = u.id
+		   AND t.created_by_id = u.id::text
 		   AND t.deleted_at IS NULL
-		 WHERE (u.pad_profile_id = $2::uuid OR (lower(u.email) = $1 AND (u.pad_profile_id IS NULL OR $2::uuid IS NULL)))
+		 WHERE (u.user_id = $2::uuid OR (lower(u.email) = $1 AND (u.user_id IS NULL OR $2::uuid IS NULL)))
 		   AND u.deleted_at IS NULL
 		   AND NOT `+operatorAccountSQL, email, padProfile, host).Scan(&owned, &sameHostUserID)
 	if err != nil {
@@ -184,8 +184,8 @@ func findUnscopedOwnableUser(ctx context.Context, db rowQuerier, email string, p
 	var userID string
 	err := db.QueryRow(ctx, `
 		SELECT u.id
-		  FROM users u
-		 WHERE (u.pad_profile_id = $2::uuid OR (lower(u.email) = $1 AND (u.pad_profile_id IS NULL OR $2::uuid IS NULL)))
+		  FROM workspace_members u
+		 WHERE (u.user_id = $2::uuid OR (lower(u.email) = $1 AND (u.user_id IS NULL OR $2::uuid IS NULL)))
 		   AND u.deleted_at IS NULL
 		   AND u.tenant_id IS NULL
 		   AND NOT `+operatorAccountSQL+`
@@ -216,9 +216,9 @@ func unjoinedAccountBlocksNewMember(ctx context.Context, db rowQuerier, email st
 	var blocked bool
 	err := db.QueryRow(ctx, `
 		SELECT EXISTS (
-		  SELECT 1 FROM users u
+		  SELECT 1 FROM workspace_members u
 		   WHERE u.tenant_id IS NULL AND u.deleted_at IS NULL AND NOT u.is_platform_operator
-		     AND (u.pad_profile_id = $2::uuid OR (u.linearbits_member AND lower(u.email) = $1)))`,
+		     AND (u.user_id = $2::uuid OR (u.linearbits_member AND lower(u.email) = $1)))`,
 		email, padProfile).Scan(&blocked)
 	if err != nil {
 		return false, fmt.Errorf("check unjoined member accounts: %w", err)
@@ -252,8 +252,8 @@ func (r *Runtime) ensureUnscopedUserForProvisioning(ctx context.Context, profile
 			userID = sameHostUserID
 			if padProfile != nil {
 				if _, err := tx.Exec(ctx, `
-					UPDATE users
-					   SET pad_profile_id = COALESCE(pad_profile_id, $2::uuid)
+					UPDATE workspace_members
+					   SET user_id = COALESCE(user_id, $2::uuid)
 					 WHERE id = $1`, userID, padProfile); err != nil {
 					return fmt.Errorf("link pad profile to erp user: %w", err)
 				}
@@ -278,8 +278,8 @@ func (r *Runtime) ensureUnscopedUserForProvisioning(ctx context.Context, profile
 			userID = candidateID
 			if padProfile != nil {
 				if _, err := tx.Exec(ctx, `
-					UPDATE users
-					   SET pad_profile_id = COALESCE(pad_profile_id, $2::uuid)
+					UPDATE workspace_members
+					   SET user_id = COALESCE(user_id, $2::uuid)
 					 WHERE id = $1`, userID, padProfile); err != nil {
 					return fmt.Errorf("link pad profile to erp user: %w", err)
 				}
@@ -296,8 +296,8 @@ func (r *Runtime) ensureUnscopedUserForProvisioning(ctx context.Context, profile
 		now := time.Now().UTC()
 		userID = uuid.NewString()
 		if _, err := tx.Exec(ctx, `
-			INSERT INTO users (
-				id, tenant_id, email, password_hash, full_name, status, linearbits_member, pad_profile_id, created_at, updated_at
+			INSERT INTO workspace_members (
+				id, tenant_id, email, password_hash, full_name, status, linearbits_member, user_id, created_at, updated_at
 			) VALUES ($1, NULL, $2, NULL, $3, 'active', true, $4::uuid, $5, $5)`,
 			userID, email, memberName(displayName, email), padProfile, now); err != nil {
 			return fmt.Errorf("erp create member account: %w", err)

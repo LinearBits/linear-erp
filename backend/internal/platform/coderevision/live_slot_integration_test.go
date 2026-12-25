@@ -94,7 +94,7 @@ func seedTenantWithUser(t *testing.T, ctx context.Context, pool *pgxpool.Pool) s
 	t.Cleanup(func() {
 		for _, sql := range []string{
 			`DELETE FROM code_revisions WHERE tenant_id = $1::uuid`,
-			`DELETE FROM users WHERE id = $1`,
+			`DELETE FROM workspace_members WHERE id = $1`,
 			`DELETE FROM tenants WHERE id = $1::uuid`,
 		} {
 			if _, err := pool.Exec(context.Background(), sql, id); err != nil {
@@ -102,8 +102,8 @@ func seedTenantWithUser(t *testing.T, ctx context.Context, pool *pgxpool.Pool) s
 			}
 		}
 	})
-	if _, err := pool.Exec(ctx, `INSERT INTO users (id,tenant_id,email,password_hash,status)
-		VALUES ($1,$2::uuid,$1 || '@example.test','x','active')`, id, id); err != nil {
+	if _, err := pool.Exec(ctx, `INSERT INTO workspace_members (id,tenant_id,email,password_hash,status)
+		VALUES ($1::uuid,$2::uuid,$1 || '@example.test','x','active')`, id, id); err != nil {
 		t.Fatal(err)
 	}
 	return id

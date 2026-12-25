@@ -21,7 +21,7 @@ func TestPayslipRecipientsPostgres(t *testing.T) {
 	testutil.SeedIntegrationTenantAndCompany(ctx, t, pool, tenantID, companyID, "Payslip Tenant", "Payslip Shop")
 	t.Cleanup(func() {
 		bg := context.Background()
-		for _, table := range []string{"payslips", "payroll_runs", "employees", "users", "tax_zones", "companies"} {
+		for _, table := range []string{"payslips", "payroll_runs", "employees", "workspace_members", "tax_zones", "companies"} {
 			_, _ = pool.Exec(bg, `DELETE FROM `+table+` WHERE tenant_id = $1`, tenantID)
 		}
 		_, _ = pool.Exec(bg, `DELETE FROM tenants WHERE id = $1`, tenantID)
@@ -34,7 +34,7 @@ func TestPayslipRecipientsPostgres(t *testing.T) {
 	}
 	user, formerUser, unpaidUser, unpaid := uuid.NewString(), uuid.NewString(), uuid.NewString(), uuid.NewString()
 	for _, u := range []string{user, formerUser, unpaidUser} {
-		exec(`INSERT INTO users (id, tenant_id, email, password_hash) VALUES ($1, $2, $3, 'x')`, u, tenantID, u+"@example.test")
+		exec(`INSERT INTO workspace_members (id, tenant_id, email, password_hash) VALUES ($1, $2, $3, 'x')`, u, tenantID, u+"@example.test")
 	}
 	withLogin, withoutLogin, withDeletedSlip := uuid.NewString(), uuid.NewString(), uuid.NewString()
 	exec(`INSERT INTO employees (id, tenant_id, company_id, user_id) VALUES ($1, $2, $3, $4), ($5, $2, $3, NULL), ($6, $2, $3, $7)`,

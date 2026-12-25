@@ -44,9 +44,9 @@ func (f *payrollFlow) withAccounts() {
 func (f *payrollFlow) login(roles map[string]string) string {
 	f.t.Helper()
 	id := uuid.NewString()
-	f.exec(`INSERT INTO users (id, tenant_id, email, status) VALUES ($1, $2, $3, 'active')`, id, f.tenantID, id+"@example.test")
+	f.exec(`INSERT INTO workspace_members (id, tenant_id, email, status) VALUES ($1, $2, $3, 'active')`, id, f.tenantID, id+"@example.test")
 	for company, role := range roles {
-		f.exec(`INSERT INTO user_roles (id, auth_user_id, tenant_id, company_id, role_type, is_active) VALUES ($1, $2, $3, NULLIF($4, ''), $5, true)`, uuid.NewString(), id, f.tenantID, company, role)
+		f.exec(`INSERT INTO user_roles (id, member_id, tenant_id, company_id, role_type, is_active) VALUES ($1, $2, $3, NULLIF($4, ''), $5, true)`, uuid.NewString(), id, f.tenantID, company, role)
 	}
 	f.t.Cleanup(func() {
 		_, _ = f.db.Exec(context.Background(), `DELETE FROM user_roles WHERE tenant_id = $1`, f.tenantID)
@@ -69,7 +69,7 @@ func (f *payrollFlow) secondCompany() string {
 
 func (f *payrollFlow) loginStatus(user string) any {
 	f.t.Helper()
-	return f.row(`SELECT status FROM users WHERE id = $1`, user)["status"]
+	return f.row(`SELECT status FROM workspace_members WHERE id = $1`, user)["status"]
 }
 
 // The job that ends employments leaves a workspace somebody who can run it,
@@ -106,9 +106,9 @@ func TestLeaverJobAndLogins(t *testing.T) {
 	require.Equal(t, "resigned", f.row(`SELECT employment_status FROM employees WHERE id = $1`, clerkRecord)["employment_status"])
 	require.Equal(t, "active", f.loginStatus(shopper))
 	require.Equal(t, "resigned", f.row(`SELECT employment_status FROM employees WHERE id = $1`, auditorRecord)["employment_status"])
-	require.Equal(t, 0, f.count(`SELECT count(*) FROM user_roles WHERE auth_user_id = $1 AND company_id = $2 AND is_active`, auditor, f.companyID))
+	require.Equal(t, 0, f.count(`SELECT count(*) FROM user_roles WHERE member_id = $1 AND company_id = $2 AND is_active`, auditor, f.companyID))
 	require.Equal(t, "active", f.loginStatus(auditor), "still has a role in the second company")
-	require.Equal(t, 1, f.count(`SELECT count(*) FROM user_roles WHERE auth_user_id = $1 AND company_id = $2 AND is_active`, auditor, second))
+	require.Equal(t, 1, f.count(`SELECT count(*) FROM user_roles WHERE member_id = $1 AND company_id = $2 AND is_active`, auditor, second))
 }
 
 // The leave somebody booked for after their last day is not taken: it is paid

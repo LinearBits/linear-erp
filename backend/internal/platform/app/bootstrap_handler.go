@@ -282,7 +282,7 @@ func (h *bootstrapHandler) loadUserRoleRows(ctx context.Context, subjectIDs []st
 	const q = `SELECT to_jsonb(ur) || jsonb_strip_nulls(jsonb_build_object('role_name', NULLIF(btrim(r.name), '')))
 		FROM user_roles ur
 		LEFT JOIN roles r ON r.id = ur.role_id AND r.deleted_at IS NULL AND (r.tenant_id = ur.tenant_id OR r.tenant_id IS NULL)
-		WHERE ur.auth_user_id = ANY($1)
+		WHERE ur.member_id::text = ANY($1)
 		  AND COALESCE(ur.is_active, true) = true
 		  AND ur.deleted_at IS NULL
 		  AND (ur.status IS NULL OR trim(ur.status) = '' OR lower(trim(ur.status)) = 'active')

@@ -145,10 +145,10 @@ func (s *Service) callerCollaboratorRole(ctx context.Context, workflowID string)
 // inside a transaction: the row is locked FOR SHARE, so the user cannot be
 // deleted before the collaborator row that references it is written.
 func (r *Repository) tenantUserIDByEmail(ctx context.Context, email string) (string, error) {
-	const q = `SELECT u.id FROM users u
+	const q = `SELECT u.id FROM workspace_members u
 		WHERE lower(u.email) = lower($1) AND u.tenant_id = $2 AND u.deleted_at IS NULL
 		  AND EXISTS (SELECT 1 FROM user_roles ur
-			WHERE ur.auth_user_id = u.id AND ur.tenant_id = $2
+			WHERE ur.member_id = u.id AND ur.tenant_id = $2
 			  AND (ur.company_id = $3 OR ur.company_id IS NULL OR ur.company_id = '')
 			  AND ur.is_active IS TRUE AND ur.deleted_at IS NULL)
 		ORDER BY u.id LIMIT 1

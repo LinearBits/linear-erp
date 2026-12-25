@@ -135,7 +135,7 @@ func TestTenantSsoConfigDBPaths(t *testing.T) {
 	if _, err := svc.DeleteTenantSsoConfig(ctx, struct{}{}); err != nil {
 		t.Fatalf("delete sso: %v", err)
 	}
-	if !strings.Contains(pool.lastExecSQL, "oidc_client_secret_enc = NULL") || !strings.Contains(pool.lastExecSQL, "oidc_trust_provider_email = FALSE") {
+	if !strings.Contains(pool.lastExecSQL, "DELETE FROM tenant_oidc_secrets") {
 		t.Fatalf("expected delete sso SQL, got %q", pool.lastExecSQL)
 	}
 }

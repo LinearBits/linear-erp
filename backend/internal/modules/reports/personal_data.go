@@ -7,7 +7,7 @@ import "github.com/LinearBits/linear-erp/internal/platform/pluginkit"
 var personalData = []pluginkit.PersonalTable{
 	{
 		Table: "report_schedules", Of: pluginkit.PersonEmployee, Label: "Reports sent to them by email",
-		Where: `EXISTS (SELECT 1 FROM users u, unnest(t.recipients) AS mail (address)
+		Where: `EXISTS (SELECT 1 FROM workspace_members u, unnest(t.recipients) AS mail (address)
 			WHERE u.id::text = ANY ($3) AND lower(u.email) = lower(mail.address))`,
 		Internal: []string{"recipients"},
 		Blockers: []pluginkit.PersonalBlocker{

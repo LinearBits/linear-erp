@@ -80,13 +80,13 @@ func seedInvitation(ctx context.Context, t *testing.T, pool *pgxpool.Pool, email
 	t.Helper()
 	inviter := uuid.NewString()
 	_, err := pool.Exec(ctx, `
-		INSERT INTO users (id, tenant_id, email, password_hash, full_name, status, created_at, updated_at)
+		INSERT INTO workspace_members (id, tenant_id, email, password_hash, full_name, status, created_at, updated_at)
 		VALUES ($1, $2, $3, 'x', 'Workspace Owner', 'active', now(), now())`,
 		inviter, tenantID, "owner-"+inviter[:8]+"@example.com")
 	require.NoError(t, err, "insert inviter")
 	// Accepting re-checks that the inviter may still grant the role.
 	_, err = pool.Exec(ctx, `
-		INSERT INTO user_roles (id, auth_user_id, tenant_id, company_id, role_type, is_default, is_active, status, assigned_date, created_at, updated_at)
+		INSERT INTO user_roles (id, member_id, tenant_id, company_id, role_type, is_default, is_active, status, assigned_date, created_at, updated_at)
 		VALUES ($1, $2, $3::uuid, $4, 'company_admin', true, true, 'active', now(), now(), now())`,
 		uuid.NewString(), inviter, tenantID, companyID)
 	require.NoError(t, err, "grant inviter")
@@ -173,9 +173,9 @@ func TestLinearBitsMemberBelongsToManyWorkspaces(t *testing.T) {
 
 	t.Run("a linked member keeps the workspace after changing email", func(t *testing.T) {
 		profileID, originalEmail := uuid.NewString(), uniqueEmail("linked")
-		_, err := pool.Exec(ctx, `INSERT INTO profiles (id, email) VALUES ($1, $2)`, profileID, originalEmail)
+		_, err := pool.Exec(ctx, `INSERT INTO identity.users (id, email) VALUES ($1, $2)`, profileID, originalEmail)
 		require.NoError(t, err)
-		t.Cleanup(func() { _, _ = pool.Exec(context.Background(), `DELETE FROM profiles WHERE id = $1`, profileID) })
+		t.Cleanup(func() { _, _ = pool.Exec(context.Background(), `DELETE FROM identity.users WHERE id = $1`, profileID) })
 		owned, err := rt.ProvisionWorkspaceForPadUser(ctx, ProvisionWorkspaceRequest{
 			ProfileID: profileID, Email: originalEmail, DisplayName: "Linked Member",
 			StoreName: "Linked Store", Host: "linked-" + uuid.NewString()[:8], Currency: "USD", Timezone: "UTC",
@@ -183,10 +183,11 @@ func TestLinearBitsMemberBelongsToManyWorkspaces(t *testing.T) {
 		require.NoError(t, err)
 
 		newEmail := uniqueEmail("updated")
-		_, err = pool.Exec(ctx, `UPDATE profiles SET email = $2, display_name = $3 WHERE id = $1`, profileID, newEmail, "Renamed Member")
+		_, err = pool.Exec(ctx, `UPDATE identity.users SET email = $2, display_name = $3 WHERE id = $1`, profileID, newEmail, "Renamed Member")
 		require.NoError(t, err)
+		rt.SyncPadProfile(ctx, profileID, newEmail, "Renamed Member")
 		var fullName string
-		require.NoError(t, pool.QueryRow(ctx, `SELECT full_name FROM users WHERE id = $1`, owned.ERPUserID).Scan(&fullName))
+		require.NoError(t, pool.QueryRow(ctx, `SELECT full_name FROM workspace_members WHERE id = $1`, owned.ERPUserID).Scan(&fullName))
 		require.Equal(t, "Renamed Member", fullName)
 		workspaces, err := rt.ListWorkspacesForProfile(ctx, profileID, newEmail)
 		require.NoError(t, err)
@@ -229,9 +230,9 @@ func TestLinearBitsMemberBelongsToManyWorkspaces(t *testing.T) {
 		owned, err := provision(ctx, rt, uniqueEmail("search-owner"), "Search Store")
 		require.NoError(t, err)
 		profileID, repEmail := uuid.NewString(), uniqueEmail("search-rep")
-		_, err = pool.Exec(ctx, `INSERT INTO profiles (id, email) VALUES ($1, $2)`, profileID, repEmail)
+		_, err = pool.Exec(ctx, `INSERT INTO identity.users (id, email) VALUES ($1, $2)`, profileID, repEmail)
 		require.NoError(t, err)
-		t.Cleanup(func() { _, _ = pool.Exec(context.Background(), `DELETE FROM profiles WHERE id = $1`, profileID) })
+		t.Cleanup(func() { _, _ = pool.Exec(context.Background(), `DELETE FROM identity.users WHERE id = $1`, profileID) })
 		invite := seedInvitation(ctx, t, pool, repEmail, owned.TenantID, owned.CompanyID, "sales_rep", time.Now().Add(time.Hour))
 		rep, err := rt.AcceptInvitationForEmail(ctx, AcceptInvitationRequest{ProfileID: profileID, Email: repEmail, InvitationID: invite})
 		require.NoError(t, err)
@@ -274,7 +275,7 @@ func TestLinearBitsMemberBelongsToManyWorkspaces(t *testing.T) {
 		var accountTenant, employeeID, fullName string
 		var member bool
 		require.NoError(t, pool.QueryRow(ctx, `
-			SELECT tenant_id::text, COALESCE(employee_id, ''), full_name, linearbits_member FROM users WHERE id = $1`,
+			SELECT tenant_id::text, COALESCE(employee_id, ''), full_name, linearbits_member FROM workspace_members WHERE id = $1`,
 			res.ERPUserID).Scan(&accountTenant, &employeeID, &fullName, &member))
 		require.Equal(t, tenantB, accountTenant)
 		require.True(t, member)
@@ -326,7 +327,7 @@ func TestLinearBitsMemberBelongsToManyWorkspaces(t *testing.T) {
 			openWorkspace(ctx, t, rt, email, tenantB, branch)
 			var role string
 			require.NoError(t, pool.QueryRow(ctx, `
-				SELECT role_type FROM user_roles WHERE auth_user_id = $1 AND company_id = $2 AND deleted_at IS NULL`,
+				SELECT role_type FROM user_roles WHERE member_id = $1 AND company_id = $2 AND deleted_at IS NULL`,
 				res.ERPUserID, branch).Scan(&role))
 			require.Equal(t, "cashier", role)
 
@@ -388,7 +389,7 @@ func TestLinearBitsMemberBelongsToManyWorkspaces(t *testing.T) {
 
 		tenantS, companyS := newWorkspace(ctx, t, pool, "Sage Shop")
 		_, err = pool.Exec(ctx, `
-			INSERT INTO users (id, tenant_id, email, password_hash, full_name, status, created_at, updated_at)
+			INSERT INTO workspace_members (id, tenant_id, email, password_hash, full_name, status, created_at, updated_at)
 			VALUES ($1, $2, $3, 'x', 'Shut Person', 'suspended', now(), now())`, uuid.NewString(), tenantS, email)
 		require.NoError(t, err)
 		shut := seedInvitation(ctx, t, pool, email, tenantS, companyS, "manager", time.Now().Add(time.Hour))
@@ -400,11 +401,11 @@ func TestLinearBitsMemberBelongsToManyWorkspaces(t *testing.T) {
 		operator := uniqueEmail("operator")
 		operatorID := uuid.NewString()
 		_, err = pool.Exec(ctx, `
-			INSERT INTO users (id, tenant_id, email, password_hash, full_name, status, created_at, updated_at)
+			INSERT INTO workspace_members (id, tenant_id, email, password_hash, full_name, status, created_at, updated_at)
 			VALUES ($1, NULL, $2, 'x', 'Operator', 'active', now(), now())`, operatorID, operator)
 		require.NoError(t, err)
 		_, err = pool.Exec(ctx, `
-			INSERT INTO user_roles (id, auth_user_id, tenant_id, role_type, is_active, status, created_at)
+			INSERT INTO user_roles (id, member_id, tenant_id, role_type, is_active, status, created_at)
 			VALUES ($1, $2, NULL, 'platform_admin', true, 'active', now())`, uuid.NewString(), operatorID)
 		require.NoError(t, err)
 		opInv := seedInvitation(ctx, t, pool, operator, tenantE, companyE, "manager", time.Now().Add(time.Hour))
@@ -441,11 +442,11 @@ func TestLinearBitsMemberBelongsToManyWorkspaces(t *testing.T) {
 		operator := uniqueEmail("operator-unscoped")
 		operatorID := uuid.NewString()
 		_, err = pool.Exec(ctx, `
-			INSERT INTO users (id, tenant_id, email, password_hash, full_name, status, created_at, updated_at)
+			INSERT INTO workspace_members (id, tenant_id, email, password_hash, full_name, status, created_at, updated_at)
 			VALUES ($1, NULL, $2, 'x', 'Operator', 'active', now(), now())`, operatorID, operator)
 		require.NoError(t, err)
 		_, err = pool.Exec(ctx, `
-			INSERT INTO user_roles (id, auth_user_id, tenant_id, role_type, is_active, status, created_at)
+			INSERT INTO user_roles (id, member_id, tenant_id, role_type, is_active, status, created_at)
 			VALUES ($1, $2, NULL, 'platform_admin', true, 'active', now())`, uuid.NewString(), operatorID)
 		require.NoError(t, err)
 		userID, role = unscoped(operator)
@@ -458,7 +459,7 @@ func TestLinearBitsMemberBelongsToManyWorkspaces(t *testing.T) {
 		tenantG, _ := newWorkspace(ctx, t, pool, "Grape Goods")
 		insert := func(tenantID string, member bool) error {
 			_, err := pool.Exec(ctx, `
-				INSERT INTO users (id, tenant_id, email, password_hash, full_name, status, linearbits_member, created_at, updated_at)
+				INSERT INTO workspace_members (id, tenant_id, email, password_hash, full_name, status, linearbits_member, created_at, updated_at)
 				VALUES ($1, $2, $3, 'x', 'Native', 'active', $4, now(), now())`, uuid.NewString(), tenantID, email, member)
 			return err
 		}

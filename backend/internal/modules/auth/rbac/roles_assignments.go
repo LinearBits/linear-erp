@@ -45,7 +45,7 @@ func (s *Service) GetUserRoles(
 		return nil, apperr.Validation("user_id is required")
 	}
 
-	filters := map[string]any{"auth_user_id": userID}
+	filters := map[string]any{"member_id": userID}
 	if resolved.TenantID != "" {
 		filters["tenant_id"] = resolved.TenantID
 	}
@@ -73,7 +73,7 @@ func (s *Service) GetUserRoles(
 		}
 		result = append(result, authtypes.UserRoleRecord{
 			ID:        conv.AsString(role["id"]),
-			UserID:    conv.AsString(role["auth_user_id"]),
+			UserID:    conv.AsString(role["member_id"]),
 			RoleType:  conv.AsString(role["role_type"]),
 			TenantID:  roleTenantID,
 			CompanyID: roleCompanyID,
@@ -139,7 +139,7 @@ func (s *Service) ChangeUserRole(ctx context.Context, userID, fromRole, toRole, 
 	if strings.TrimSpace(toRole) == "" {
 		return none, apperr.Validation("to_role is required")
 	}
-	filters := map[string]any{"auth_user_id": userID, "tenant_id": resolved.TenantID}
+	filters := map[string]any{"member_id": userID, "tenant_id": resolved.TenantID}
 	if fromRole = strings.TrimSpace(fromRole); fromRole != "" {
 		filters["role_type"] = normalizeRoleType(fromRole)
 	}
@@ -164,10 +164,10 @@ func (s *Service) ChangeUserRole(ctx context.Context, userID, fromRole, toRole, 
 
 // FindActiveUserRole returns the user's role row of roleType that is in
 // effect now, or nil when there is none. user_roles keys the account by
-// auth_user_id. A non-empty companyID limits the match to that company's
+// member_id. A non-empty companyID limits the match to that company's
 // assignment or a tenant-wide one (no company).
 func (s *Service) FindActiveUserRole(ctx context.Context, userID, tenantID, companyID, roleType string) (map[string]any, error) {
-	filters := map[string]any{"auth_user_id": userID, "role_type": roleType}
+	filters := map[string]any{"member_id": userID, "role_type": roleType}
 	if tenantID != "" {
 		filters["tenant_id"] = tenantID
 	}
@@ -222,7 +222,7 @@ func (s *Service) ensureUserRole(
 
 	repo := s.crud
 	res := pagination.Resolve(1, 100)
-	existing, _, err := repo.List(ctx, "UserRole", map[string]any{"auth_user_id": userID}, res.Size, res.Offset)
+	existing, _, err := repo.List(ctx, "UserRole", map[string]any{"member_id": userID}, res.Size, res.Offset)
 	if err != nil {
 		return err
 	}
@@ -307,7 +307,7 @@ func (s *Service) ensureUserRole(
 	}
 	payload := map[string]any{
 		"id":             uuid.New().String(),
-		"auth_user_id":   userID,
+		"member_id":      userID,
 		"role_type":      roleType,
 		"base_role_type": roleType,
 		"is_active":      true,
@@ -331,7 +331,7 @@ func (s *Service) ensureUserRole(
 		// A concurrent request can create the same row between the lookup
 		// and this insert (unique violation); retry as an update.
 		if pgerr.IsUniqueConflict(err) && !entitlements.IsLimit(err) {
-			if refreshed, _, listErr := repo.List(ctx, "UserRole", map[string]any{"auth_user_id": userID}, res.Size, res.Offset); listErr == nil {
+			if refreshed, _, listErr := repo.List(ctx, "UserRole", map[string]any{"member_id": userID}, res.Size, res.Offset); listErr == nil {
 				if found, updateErr := reassign(refreshed); found {
 					return updateErr
 				}

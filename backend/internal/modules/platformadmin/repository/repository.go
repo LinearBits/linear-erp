@@ -41,7 +41,7 @@ func (r *Repository) AuditLogs(ctx context.Context, tenantID string, actions []s
 		  'user_email', COALESCE(NULLIF(a.user_email, ''), u.email),
 		  'user_name', COALESCE(NULLIF(a.user_name, ''), u.full_name))
 		FROM audit_log_history a
-		LEFT JOIN users u ON u.id::text = a.actor_id
+		LEFT JOIN workspace_members u ON u.id::text = a.actor_id
 		WHERE ($1::uuid IS NULL OR a.tenant_id = $1)
 		  AND (COALESCE(cardinality($2::text[]), 0) = 0 OR a.action = ANY($2))
 		  AND ($3::timestamptz IS NULL OR a.created_at >= $3)
@@ -153,7 +153,7 @@ func (r *Repository) TenantSummaries(ctx context.Context, activeEmployees map[st
 		  SELECT u.tenant_id,
 		         COUNT(*) AS user_count,
 		         MAX(GREATEST(u.last_login_at, u.last_login)) AS last_login_at
-		    FROM users u
+		    FROM workspace_members u
 		   WHERE u.deleted_at IS NULL
 		     AND NOT COALESCE(u.is_service, FALSE)
 		   GROUP BY u.tenant_id
@@ -173,15 +173,15 @@ func (r *Repository) TenantSummaries(ctx context.Context, activeEmployees map[st
 		         ou.tenant_id,
 		         ou.email,
 		         ou.full_name
-		    FROM users ou
+		    FROM workspace_members ou
 		    JOIN tenants t2 ON t2.id = ou.tenant_id AND t2.deleted_at IS NULL
 		    LEFT JOIN user_roles ur
-		      ON ur.auth_user_id = ou.id::text
+		      ON ur.member_id = ou.id
 		     AND ur.tenant_id = ou.tenant_id
 		     AND ur.deleted_at IS NULL
 		     AND ur.role_type = 'tenant_admin'
 		   WHERE ou.deleted_at IS NULL
-		     AND (ou.id::text = t2.created_by_id OR ur.auth_user_id IS NOT NULL)
+		     AND (ou.id::text = t2.created_by_id OR ur.member_id IS NOT NULL)
 		   ORDER BY ou.tenant_id, (ou.id::text = t2.created_by_id) DESC, ou.created_at, ou.id
 		)
 		SELECT jsonb_build_object(

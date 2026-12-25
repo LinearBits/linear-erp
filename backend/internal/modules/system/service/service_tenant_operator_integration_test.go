@@ -26,7 +26,7 @@ func TestProvisionTenantByAnOperatorCreatesOneOwnedWorkspace(t *testing.T) {
 	svc := NewService(provisioningDeps(pool), nil, systemrepo.NewRepository(pool)).(*DefaultService)
 
 	operatorID := uuid.NewString()
-	if _, err := pool.Exec(ctx, `INSERT INTO users (id, email, password_hash, full_name, is_platform_operator) VALUES ($1, $2, 'x', 'Operator', true)`,
+	if _, err := pool.Exec(ctx, `INSERT INTO workspace_members (id, email, password_hash, full_name, is_platform_operator) VALUES ($1, $2, 'x', 'Operator', true)`,
 		operatorID, operatorID+"@example.test"); err != nil {
 		t.Fatalf("insert operator: %v", err)
 	}
@@ -36,14 +36,14 @@ func TestProvisionTenantByAnOperatorCreatesOneOwnedWorkspace(t *testing.T) {
 		c := context.Background()
 		var tenantID string
 		_ = pool.QueryRow(c, `SELECT COALESCE(id::text, '') FROM tenants WHERE lower(host) = $1`, host).Scan(&tenantID)
-		_, _ = pool.Exec(c, `DELETE FROM user_roles WHERE auth_user_id IN (SELECT id FROM users WHERE lower(email) = $1)`, ownerEmail)
-		_, _ = pool.Exec(c, `UPDATE users SET employee_id = NULL WHERE lower(email) = $1`, ownerEmail)
+		_, _ = pool.Exec(c, `DELETE FROM user_roles WHERE member_id IN (SELECT id FROM workspace_members WHERE lower(email) = $1)`, ownerEmail)
+		_, _ = pool.Exec(c, `UPDATE workspace_members SET employee_id = NULL WHERE lower(email) = $1`, ownerEmail)
 		if tenantID != "" {
 			for _, table := range []string{"employees", "registers", "warehouses", "tenant_modules"} {
 				_, _ = pool.Exec(c, `DELETE FROM `+table+` WHERE tenant_id = $1`, tenantID)
 			}
 		}
-		_, _ = pool.Exec(c, `DELETE FROM users WHERE lower(email) = $1 OR id = $2`, ownerEmail, operatorID)
+		_, _ = pool.Exec(c, `DELETE FROM workspace_members WHERE lower(email) = $1 OR id = $2`, ownerEmail, operatorID)
 		if tenantID != "" {
 			_, _ = pool.Exec(c, `DELETE FROM companies WHERE tenant_id = $1`, tenantID)
 			_, _ = pool.Exec(c, `DELETE FROM tenants WHERE id = $1`, tenantID)
@@ -80,9 +80,9 @@ func TestProvisionTenantByAnOperatorCreatesOneOwnedWorkspace(t *testing.T) {
 
 	var owners, tenants int
 	if err := pool.QueryRow(ctx, `
-		SELECT (SELECT count(*) FROM users u
-		          JOIN user_roles ur ON ur.auth_user_id = u.id AND ur.tenant_id = u.tenant_id AND ur.company_id IS NULL AND ur.role_type = 'tenant_admin'
-		          JOIN tenants t ON t.id = u.tenant_id AND t.created_by_id = u.id
+		SELECT (SELECT count(*) FROM workspace_members u
+		          JOIN user_roles ur ON ur.member_id = u.id AND ur.tenant_id = u.tenant_id AND ur.company_id IS NULL AND ur.role_type = 'tenant_admin'
+		          JOIN tenants t ON t.id = u.tenant_id AND t.created_by_id = u.id::text
 		         WHERE lower(u.email) = $1 AND u.linearbits_member AND u.tenant_id = $2::uuid),
 		       (SELECT count(*) FROM tenants WHERE lower(host) = $3)`, ownerEmail, tenantIDs[0], host).Scan(&owners, &tenants); err != nil {
 		t.Fatalf("load owner: %v", err)

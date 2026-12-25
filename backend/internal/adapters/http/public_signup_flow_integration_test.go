@@ -45,7 +45,7 @@ func TestPublicSignupHTTPFlow(t *testing.T) {
 	ownerEmail := "signup-owner-" + suffix + "@example.com"
 	t.Cleanup(func() {
 		bg := context.Background()
-		_, _ = admin.Exec(bg, `DELETE FROM users WHERE email IN ($1, $2)`, customerEmail, ownerEmail)
+		_, _ = admin.Exec(bg, `DELETE FROM workspace_members WHERE email IN ($1, $2)`, customerEmail, ownerEmail)
 		_, _ = admin.Exec(bg, `DELETE FROM customers WHERE email = $1`, customerEmail)
 	})
 
@@ -90,9 +90,9 @@ func TestPublicSignupHTTPFlow(t *testing.T) {
 	var employeeID *string
 	if err := admin.QueryRow(ctx, `
 SELECT ur.role_type, c.company_id, u.tenant_id::text, u.employee_id
-  FROM users u
+  FROM workspace_members u
   JOIN customers c ON c.id = u.customer_id
-  JOIN user_roles ur ON ur.auth_user_id = u.id AND ur.deleted_at IS NULL
+  JOIN user_roles ur ON ur.member_id = u.id AND ur.deleted_at IS NULL
  WHERE u.id = $1`, res.UserID).Scan(&role, &customerCompany, &userTenant, &employeeID); err != nil {
 		t.Fatalf("customer account not linked to a customer row: %v", err)
 	}
@@ -122,7 +122,7 @@ SELECT ur.role_type, c.company_id, u.tenant_id::text, u.employee_id
 	}
 	var verified *bool
 	var ownerRole string
-	if err := admin.QueryRow(ctx, `SELECT u.is_verified, ur.role_type FROM users u JOIN user_roles ur ON ur.auth_user_id = u.id WHERE u.id = $1`, owner.UserID).Scan(&verified, &ownerRole); err != nil {
+	if err := admin.QueryRow(ctx, `SELECT u.is_verified, ur.role_type FROM workspace_members u JOIN user_roles ur ON ur.member_id = u.id WHERE u.id = $1`, owner.UserID).Scan(&verified, &ownerRole); err != nil {
 		t.Fatal(err)
 	}
 	if verified == nil || *verified || ownerRole != "setup_admin" {

@@ -37,7 +37,7 @@ type sharedFlow struct {
 
 func newSharedFlow(t *testing.T) *sharedFlow {
 	t.Helper()
-	f := &sharedFlow{pdfFlow: newPDFFlow(t), maker: "boss"}
+	f := &sharedFlow{pdfFlow: newPDFFlow(t), maker: "00000000-0000-4000-8000-000000000b01"}
 	crud.RegisterEntity("Notification", "system", f.deps)
 	r := chi.NewRouter()
 	f.sales.(interface{ MountShared(r chi.Router) }).MountShared(r)
@@ -74,7 +74,7 @@ func (f *sharedFlow) link(document, id string) string {
 
 func (f *sharedFlow) links(document, id string) []map[string]any {
 	f.t.Helper()
-	code, out := f.call(f.scope("boss", "manager"), "listDocumentLinks", map[string]any{"document": document, "id": id})
+	code, out := f.call(f.scope(f.maker, "manager"), "listDocumentLinks", map[string]any{"document": document, "id": id})
 	require.Equal(f.t, http.StatusOK, code, out)
 	return records(out["links"])
 }
@@ -166,7 +166,7 @@ func TestSharedDocument_EveryDocumentOpens(t *testing.T) {
 		// Nothing that is stored opens the link.
 		require.Equal(t, "0", f.text(`SELECT count(*)::text FROM document_share_links l WHERE to_jsonb(l)::text LIKE '%' || $1 || '%'`, token))
 	}
-	require.Equal(t, "5", f.text(`SELECT count(*)::text FROM audit_logs WHERE tenant_id = $1::uuid AND action = 'share_link_created' AND user_id = 'boss'`, f.tenantID))
+	require.Equal(t, "5", f.text(`SELECT count(*)::text FROM audit_logs WHERE tenant_id = $1::uuid AND action = 'share_link_created' AND user_id = $2`, f.tenantID, f.maker))
 }
 
 func TestSharedInvoice_SaysHowToPayWhileItIsDue(t *testing.T) {
@@ -189,7 +189,7 @@ func TestSharedInvoice_SaysHowToPayWhileItIsDue(t *testing.T) {
 
 func TestSharedDocument_NothingUntilSwitchedOn(t *testing.T) {
 	f := newSharedFlow(t)
-	manager := f.scope("boss", "manager")
+	manager := f.scope(f.maker, "manager")
 	quotation := f.sent(f.customer("boss"))
 	token := f.link("quotation", quotation)
 	f.exec(`DELETE FROM system_settings WHERE tenant_id = $1::uuid`, f.tenantID)
@@ -236,7 +236,7 @@ func TestSharedDocument_ADeadLinkTellsNothing(t *testing.T) {
 		f.exec(change[1], linkID)
 	}
 	alive()
-	manager := f.scope("boss", "manager")
+	manager := f.scope(f.maker, "manager")
 	for range 2 {
 		code, out := f.call(manager, "revokeDocumentLink", map[string]any{"link_id": linkID})
 		require.Equal(t, http.StatusOK, code, out)
@@ -263,8 +263,8 @@ func (f *sharedFlow) version(token string) string {
 func TestSharedQuotation_IsAnsweredOnce(t *testing.T) {
 	f := newSharedFlow(t)
 	f.maker = uuid.NewString()
-	f.exec(`INSERT INTO users (id, tenant_id, email, full_name, password_hash, status) VALUES ($1, $2, $1 || '@nile.test', 'Boss', 'x', 'active')`, f.maker, f.tenantID)
-	f.exec(`INSERT INTO user_roles (id, tenant_id, company_id, auth_user_id, role_type, is_active, status) VALUES ($1, $2, $3, $4, 'manager', true, 'active')`,
+	f.exec(`INSERT INTO workspace_members (id, tenant_id, email, full_name, password_hash, status) VALUES ($1::uuid, $2, $1 || '@nile.test', 'Boss', 'x', 'active')`, f.maker, f.tenantID)
+	f.exec(`INSERT INTO user_roles (id, tenant_id, company_id, member_id, role_type, is_active, status) VALUES ($1, $2, $3, $4, 'manager', true, 'active')`,
 		uuid.NewString(), f.tenantID, f.company, f.maker)
 	quotation := f.sent(f.customer("boss"))
 	tokens := []string{f.link("quotation", quotation), f.link("quotation", quotation)}
@@ -380,7 +380,7 @@ func TestSharedDocument_OpensNothingElse(t *testing.T) {
 	f.set(otherTenant, otherCompany, "share_links_enabled", "true")
 	f.set(f.tenantID, sister, "share_links_enabled", "true")
 	linkID := f.links("invoice", invoice)[0]["id"].(string)
-	stranger, elsewhere := f.scope("boss", "tenant_admin"), f.scope("boss", "tenant_admin")
+	stranger, elsewhere := f.scope(f.maker, "tenant_admin"), f.scope(f.maker, "tenant_admin")
 	stranger.TenantID, stranger.CompanyID, elsewhere.CompanyID = otherTenant, otherCompany, sister
 	for who, sc := range map[string]tenant.Scope{"another workspace": stranger, "another company": elsewhere} {
 		for fn, payload := range map[string]map[string]any{
@@ -424,11 +424,11 @@ func TestSharedDocument_WhoMayGiveALinkOut(t *testing.T) {
 		"somebody who only reads":     {f.scope("eye", "viewer"), "invoice", invoice, http.StatusForbidden},
 		"an employee":                 {f.scope("staff", "employee"), "invoice", invoice, http.StatusForbidden},
 		"an employee, statement":      {f.scope("staff", "employee"), "statement", customer, http.StatusForbidden},
-		"a draft quotation":           {f.scope("boss", "manager"), "quotation", f.quotation(), http.StatusConflict},
-		"a draft invoice":             {f.scope("boss", "manager"), "invoice", f.invoice("sales", "draft", customer), http.StatusConflict},
-		"a voided invoice":            {f.scope("boss", "manager"), "invoice", f.invoice("sales", "voided", customer), http.StatusConflict},
-		"a supplier's bill":           {f.scope("boss", "manager"), "invoice", f.invoice("purchase", "sent", f.supplier()), http.StatusUnprocessableEntity},
-		"a document that is not ours": {f.scope("boss", "manager"), "payslip", invoice, http.StatusUnprocessableEntity},
+		"a draft quotation":           {f.scope(f.maker, "manager"), "quotation", f.quotation(), http.StatusConflict},
+		"a draft invoice":             {f.scope(f.maker, "manager"), "invoice", f.invoice("sales", "draft", customer), http.StatusConflict},
+		"a voided invoice":            {f.scope(f.maker, "manager"), "invoice", f.invoice("sales", "voided", customer), http.StatusConflict},
+		"a supplier's bill":           {f.scope(f.maker, "manager"), "invoice", f.invoice("purchase", "sent", f.supplier()), http.StatusUnprocessableEntity},
+		"a document that is not ours": {f.scope(f.maker, "manager"), "payslip", invoice, http.StatusUnprocessableEntity},
 	} {
 		if code, out := f.call(tc.sc, "createDocumentLink", map[string]any{"document": tc.document, "id": tc.id}); code != tc.want {
 			t.Errorf("%s: %d %.200v, want %d", who, code, out, tc.want)
@@ -440,7 +440,7 @@ var mailedLink = regexp.MustCompile(`https://shop\.example\.com/erp/shared#([A-Z
 
 func TestDocumentEmail_CarriesTheLink(t *testing.T) {
 	f := newSharedFlow(t)
-	manager := f.scope("boss", "manager")
+	manager := f.scope(f.maker, "manager")
 	customer := f.customer("boss")
 	quotation := f.sent(customer)
 	f.exec(`UPDATE quotations SET status = 'draft' WHERE id = $1`, quotation)
@@ -476,7 +476,7 @@ func TestDocumentEmail_CarriesTheLink(t *testing.T) {
 func TestInvoiceEmail_QueuedKeepsItsLink(t *testing.T) {
 	f := newSharedFlow(t)
 	invoice := f.invoice("sales", "sent", f.customer("boss"))
-	f.queue(invoice, "boss")
+	f.queue(invoice, f.maker)
 	var tried []string
 	f.mail.fail = errors.New("smtp: refused")
 	f.runQueue()

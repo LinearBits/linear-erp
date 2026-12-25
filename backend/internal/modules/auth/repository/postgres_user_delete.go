@@ -32,7 +32,7 @@ func (r *postgresUserRepository) DeleteIdentity(ctx context.Context, u *types.Us
 		}
 	}
 	args, where := userUpdateScope(ctx, u, []any{u.ID})
-	tag, err := q.Exec(ctx, `DELETE FROM users WHERE `+where, args...)
+	tag, err := q.Exec(ctx, `DELETE FROM workspace_members WHERE `+where, args...)
 	if err != nil {
 		return fmt.Errorf("delete user: %w", err)
 	}
@@ -51,8 +51,8 @@ func (r *postgresUserRepository) HasOtherActiveAdmin(ctx context.Context, tenant
 	err := r.querier(ctx).QueryRow(ctx, `
 		SELECT EXISTS (
 			SELECT 1 FROM user_roles ur
-			JOIN users u ON u.id = ur.auth_user_id
-			WHERE ur.tenant_id = $1::uuid AND ur.auth_user_id <> $2
+			JOIN workspace_members u ON u.id = ur.member_id
+			WHERE ur.tenant_id = $1::uuid AND ur.member_id <> $2
 			  AND (LOWER(ur.role_type) IN ('tenant_admin', 'owner', 'admin', 'company_admin')
 			    OR LOWER(COALESCE(ur.base_role_type, '')) IN ('tenant_admin', 'owner', 'admin', 'company_admin'))
 			  AND (NOT $3 OR (

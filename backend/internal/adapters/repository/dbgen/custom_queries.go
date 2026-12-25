@@ -23,7 +23,7 @@ func (q *Queries) CheckUserCompanyAccess(ctx context.Context, userID, companyID,
 					SELECT 1
 					FROM user_roles ur
 					LEFT JOIN roles r ON r.id = ur.role_id
-					WHERE ur.auth_user_id = $1
+					WHERE ur.member_id = $1
 					  AND COALESCE(ur.is_active, true) = true
 					  AND ur.deleted_at IS NULL
 					  AND (ur.status IS NULL OR trim(ur.status) = '' OR lower(trim(ur.status)) = 'active')
@@ -46,7 +46,7 @@ func (q *Queries) CheckUserCompanyAccess(ctx context.Context, userID, companyID,
 					SELECT 1
 					FROM user_roles ur
 					LEFT JOIN roles r ON r.id = ur.role_id
-					WHERE ur.auth_user_id = $1
+					WHERE ur.member_id = $1
 					  AND COALESCE(ur.is_active, true) = true
 					  AND ur.deleted_at IS NULL
 					  AND (ur.status IS NULL OR trim(ur.status) = '' OR lower(trim(ur.status)) = 'active')
@@ -72,7 +72,7 @@ func (q *Queries) CheckUserTenantAccess(ctx context.Context, userID, tenantID st
 		SELECT EXISTS (
 			SELECT 1
 			FROM user_roles ur
-			WHERE ur.auth_user_id = $1
+			WHERE ur.member_id = $1
 			  AND ur.tenant_id = $2
 			  AND COALESCE(ur.is_active, true) = true
 			  AND ur.deleted_at IS NULL

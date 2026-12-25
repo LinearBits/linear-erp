@@ -33,7 +33,7 @@ class RevenueForecast(TimeSeriesForecastTask):
     domain: ClassVar[str] = "forecasting"
     title: ClassVar[str] = "Revenue forecast (location x day)"
     description: ClassVar[str] = "Forecast daily revenue per location for the next horizon."
-    output_target: ClassVar[str] = "ml.predictions"
+    output_target: ClassVar[str] = "erp.ml_predictions"
 
     lookback: ClassVar[int] = 30
     horizon: ClassVar[int] = 14

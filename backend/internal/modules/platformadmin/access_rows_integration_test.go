@@ -34,7 +34,7 @@ func TestPlatformAccessRows(t *testing.T) {
 	assignmentIDs := []string{uuid.NewString(), uuid.NewString()}
 	t.Cleanup(func() {
 		_, _ = admin.Exec(context.Background(), `DELETE FROM user_roles WHERE id = ANY($1)`, assignmentIDs)
-		_, _ = admin.Exec(context.Background(), `DELETE FROM users WHERE id = $1`, userID)
+		_, _ = admin.Exec(context.Background(), `DELETE FROM workspace_members WHERE id = $1`, userID)
 		_, _ = admin.Exec(context.Background(), `DELETE FROM roles WHERE id = ANY($1)`, roleIDs)
 		_, _ = admin.Exec(context.Background(), `DELETE FROM tenants WHERE id::text = ANY($1)`, tenantIDs)
 	})
@@ -54,7 +54,7 @@ func TestPlatformAccessRows(t *testing.T) {
 			t.Fatal(err)
 		}
 	}
-	if _, err := admin.Exec(ctx, `INSERT INTO users (id, email, password_hash) VALUES ($1, $2, 'not-a-login-hash')`, userID, userID+"@example.test"); err != nil {
+	if _, err := admin.Exec(ctx, `INSERT INTO workspace_members (id, email, password_hash) VALUES ($1, $2, 'not-a-login-hash')`, userID, userID+"@example.test"); err != nil {
 		t.Fatal(err)
 	}
 	for i, id := range assignmentIDs {
@@ -66,7 +66,7 @@ func TestPlatformAccessRows(t *testing.T) {
 			roleID = roleIDs[1]
 			roleType = "cashier"
 		}
-		if _, err := admin.Exec(ctx, `INSERT INTO user_roles (id, auth_user_id, role_id, tenant_id, role_type, created_at) VALUES ($1, $2, $3, $4, $5, $6)`, id, userID, roleID, tenantID, roleType, baseTime.Add(time.Duration(10+i)*time.Minute)); err != nil {
+		if _, err := admin.Exec(ctx, `INSERT INTO user_roles (id, member_id, role_id, tenant_id, role_type, created_at) VALUES ($1, $2, $3, $4, $5, $6)`, id, userID, roleID, tenantID, roleType, baseTime.Add(time.Duration(10+i)*time.Minute)); err != nil {
 			t.Fatal(err)
 		}
 	}

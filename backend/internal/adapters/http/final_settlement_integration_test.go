@@ -144,7 +144,7 @@ func TestFinalSettlementShipsWithoutFigures(t *testing.T) {
 	f := newPayrollFlow(t)
 	f.today("2026-06-20")
 	account := uuid.NewString()
-	f.exec(`INSERT INTO users (id, tenant_id, email, status) VALUES ($1, $2, $3, 'active')`, account, f.tenantID, account+"@example.test")
+	f.exec(`INSERT INTO workspace_members (id, tenant_id, email, status) VALUES ($1, $2, $3, 'active')`, account, f.tenantID, account+"@example.test")
 	omar := f.employee("Omar", map[string]any{"salary": 3000, "hire_date": "2016-01-01", "user_id": account})
 	who := map[string]any{"employee_id": omar}
 	require.Contains(t, f.call(flowRunner, "getFinalSettlement", who)["blocked"], "last working day")

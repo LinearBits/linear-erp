@@ -27,7 +27,6 @@ import (
 	"github.com/LinearBits/linear-erp/internal/platform/crud"
 	"github.com/LinearBits/linear-erp/internal/platform/industrypacks"
 	"github.com/LinearBits/linear-erp/internal/platform/pluginkit"
-	"github.com/LinearBits/linear-erp/internal/platform/refguard"
 	"github.com/LinearBits/linear-erp/internal/platform/tenant"
 	"github.com/LinearBits/linear-erp/internal/testutil"
 	"github.com/LinearBits/linear-erp/internal/testutil/depstest"
@@ -59,10 +58,6 @@ func newPackFixture(t *testing.T) packFixture {
 		_, _ = pool.Exec(bg, `DELETE FROM companies WHERE id = $1`, companyID)
 		_, _ = pool.Exec(bg, `DELETE FROM tenants WHERE id = $1`, tenantID)
 	})
-	// Entity writes check cross-suite references through the guard, bound to
-	// this test's pool as boot binds it to the server's.
-	refguard.Default().Bind(pool)
-	t.Cleanup(func() { refguard.Default().Bind(nil) })
 	host, reader, err := bootstrapPlugins(ctx, pool)
 	if err != nil {
 		t.Fatal(err)

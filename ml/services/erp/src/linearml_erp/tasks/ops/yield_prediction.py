@@ -50,7 +50,7 @@ class YieldPrediction(TabularSupervisedTask):
     domain: ClassVar[str] = "ops"
     title: ClassVar[str] = "Manufacturing yield"
     description: ClassVar[str] = "Predict production yield to reduce waste and rework."
-    output_target: ClassVar[str] = "ml.predictions"
+    output_target: ClassVar[str] = "erp.ml_predictions"
 
     objective: ClassVar[str] = "regression"
     sql: ClassVar[str] = SQL

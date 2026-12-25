@@ -189,7 +189,7 @@ const fields: ErpSuiteFields = {
       'archived',
       'name',
       'number',
-      'auth_user_id',
+      'member_id',
       'is_active',
       'role_id',
       'role_type',

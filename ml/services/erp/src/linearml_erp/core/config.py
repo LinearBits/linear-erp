@@ -25,7 +25,7 @@ class DBSettings(BaseModel):
     """Postgres connection. Use a READ-ONLY role for the ERP database."""
 
     url: str = "postgresql+psycopg://localhost:5432/linearbits"
-    ml_schema: str = "ml"  # schema this service OWNS for predictions/metadata
+    ml_schema: str = "erp"  # ERP schema holds ml_* predictions/metadata tables
     connect_timeout: int = 10
     statement_timeout_ms: int = 60_000
     pool_size: int = 5

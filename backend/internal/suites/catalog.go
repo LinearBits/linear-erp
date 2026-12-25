@@ -37,7 +37,7 @@ var catalog = []SuiteSpec{
 	{
 		ID:     SuiteKernel,
 		Title:  "Platform Kernel",
-		Schema: "kernel",
+		Schema: "erp",
 		Core:   true,
 		Modules: []string{
 			"apikeys",
@@ -53,7 +53,7 @@ var catalog = []SuiteSpec{
 	{
 		ID:     SuiteCommerce,
 		Title:  "Commerce & POS",
-		Schema: "commerce",
+		Schema: "erp",
 		Modules: []string{
 			"b2b",
 			"catalog",
@@ -70,7 +70,7 @@ var catalog = []SuiteSpec{
 	{
 		ID:     SuiteSupply,
 		Title:  "Supply Chain & Inventory",
-		Schema: "supply",
+		Schema: "erp",
 		Modules: []string{
 			"forecasting",
 			"inventory",
@@ -82,7 +82,7 @@ var catalog = []SuiteSpec{
 	{
 		ID:     SuiteFinance,
 		Title:  "Finance & Accounting",
-		Schema: "finance",
+		Schema: "erp",
 		Modules: []string{
 			"assets",
 			"budgeting",
@@ -93,7 +93,7 @@ var catalog = []SuiteSpec{
 	{
 		ID:     SuitePeople,
 		Title:  "People & HR",
-		Schema: "people",
+		Schema: "erp",
 		Modules: []string{
 			"benefits",
 			"commissions",
@@ -110,7 +110,7 @@ var catalog = []SuiteSpec{
 	{
 		ID:     SuiteCRMOps,
 		Title:  "CRM & Service Operations",
-		Schema: "crm_ops",
+		Schema: "erp",
 		Modules: []string{
 			"bookings",
 			"collaboration",
@@ -128,7 +128,7 @@ var catalog = []SuiteSpec{
 	{
 		ID:     SuiteAnalytics,
 		Title:  "Analytics & Reporting",
-		Schema: "analytics",
+		Schema: "erp",
 		Modules: []string{
 			"dashboard",
 			"export",
@@ -138,7 +138,7 @@ var catalog = []SuiteSpec{
 	{
 		ID:     SuiteAutomation,
 		Title:  "Automation & AI",
-		Schema: "automation",
+		Schema: "erp",
 		Modules: []string{
 			"ai",
 			"edge_functions",

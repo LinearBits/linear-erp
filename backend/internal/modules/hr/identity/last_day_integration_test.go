@@ -23,7 +23,7 @@ func TestLastWorkingDayEndsTillAccess(t *testing.T) {
 	tenantID, companyID, userID, employeeID := uuid.NewString(), uuid.NewString(), uuid.NewString(), uuid.NewString()
 	testutil.SeedIntegrationTenantAndCompany(ctx, t, pool, tenantID, companyID, "Last day", "Last day")
 	t.Cleanup(func() {
-		for _, table := range []string{"employees", "users", "companies"} {
+		for _, table := range []string{"employees", "workspace_members", "companies"} {
 			_, _ = pool.Exec(context.Background(), `DELETE FROM `+table+` WHERE tenant_id = $1`, tenantID)
 		}
 		_, _ = pool.Exec(context.Background(), `DELETE FROM tenants WHERE id = $1`, tenantID)
@@ -35,7 +35,7 @@ func TestLastWorkingDayEndsTillAccess(t *testing.T) {
 	}
 	// Cairo is ahead of UTC: 30 June ends there at 21:00 UTC.
 	exec(`UPDATE companies SET timezone = 'Africa/Cairo' WHERE id = $1`, companyID)
-	exec(`INSERT INTO users (id, tenant_id, email, status) VALUES ($1, $2, $3, 'active')`, userID, tenantID, userID+"@example.test")
+	exec(`INSERT INTO workspace_members (id, tenant_id, email, status) VALUES ($1, $2, $3, 'active')`, userID, tenantID, userID+"@example.test")
 	exec(`INSERT INTO employees (id, tenant_id, company_id, user_id, full_name, employment_status, leaving_status, pos_role, badge_id, pos_pin_fingerprint, termination_date)
 		VALUES ($1, $2, $3, $4, 'Leaver', 'active', 'resigned', 'cashier', 'B-1', 'fp-1', '2026-06-30')`, employeeID, tenantID, companyID, userID)
 
@@ -81,12 +81,12 @@ func TestAnOldUnmarkedLastDayDoesNotCloseTheTill(t *testing.T) {
 	tenantID, companyID, userID := uuid.NewString(), uuid.NewString(), uuid.NewString()
 	testutil.SeedIntegrationTenantAndCompany(ctx, t, pool, tenantID, companyID, "Stayed on", "Stayed on")
 	t.Cleanup(func() {
-		for _, table := range []string{"employees", "users", "companies"} {
+		for _, table := range []string{"employees", "workspace_members", "companies"} {
 			_, _ = pool.Exec(context.Background(), `DELETE FROM `+table+` WHERE tenant_id = $1`, tenantID)
 		}
 		_, _ = pool.Exec(context.Background(), `DELETE FROM tenants WHERE id = $1`, tenantID)
 	})
-	_, err := pool.Exec(ctx, `INSERT INTO users (id, tenant_id, email, status) VALUES ($1, $2, $3, 'active')`, userID, tenantID, userID+"@example.test")
+	_, err := pool.Exec(ctx, `INSERT INTO workspace_members (id, tenant_id, email, status) VALUES ($1, $2, $3, 'active')`, userID, tenantID, userID+"@example.test")
 	require.NoError(t, err)
 	_, err = pool.Exec(ctx, `INSERT INTO employees (id, tenant_id, company_id, user_id, full_name, employment_status, pos_role, badge_id, termination_date)
 		VALUES ($1, $2, $3, $4, 'Contract renewed', 'active', 'cashier', 'B-2', '2025-12-31')`, uuid.NewString(), tenantID, companyID, userID)

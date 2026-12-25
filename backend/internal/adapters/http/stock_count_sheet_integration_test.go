@@ -137,8 +137,8 @@ func (r *countRoom) wantOnHand(step, product string, want float64) {
 }
 
 var (
-	counterOne = caller{user: "it-counter-1", role: "manager"}
-	counterTwo = caller{user: "it-counter-2", role: "manager"}
+	counterOne = caller{user: "d2000001-0001-4001-8001-000000000001", role: "manager"}
+	counterTwo = caller{user: "d2000001-0001-4001-8001-000000000002", role: "manager"}
 )
 
 // Two people count one warehouse, leave it and go on, find something the books
@@ -171,7 +171,7 @@ func TestStockCountSheetSharedAndResumed(t *testing.T) {
 	r.saved(counterTwo, id, map[string]any{"product_id": tea, "counted_quantity": 20, "counted_at": countedAt.Format(time.RFC3339Nano)})
 	r.saved(counterTwo, id, map[string]any{"product_id": found, "counted_quantity": 4, "seen_counted_at": ""})
 
-	r.exec(`INSERT INTO users (id, tenant_id, email, full_name) VALUES ($1, $2, $1 || '@example.test', 'Ada Counter') ON CONFLICT (id) DO UPDATE SET tenant_id = $2`, counterOne.user, r.tenantID)
+	r.exec(`INSERT INTO workspace_members (id, tenant_id, email, full_name) VALUES ($1::uuid, $2, $1 || '@example.test', 'Ada Counter') ON CONFLICT (id) DO UPDATE SET tenant_id = $2`, counterOne.user, r.tenantID)
 	page := r.call(http.StatusOK, counterTwo, "getStockCountSheet", map[string]any{"stock_count_id": id})
 	if people := page["people"].(map[string]any); people[counterOne.user] != "Ada Counter" || page["total"] != 4.0 || page["counted"] != 3.0 {
 		t.Fatalf("who counted = %v", page)

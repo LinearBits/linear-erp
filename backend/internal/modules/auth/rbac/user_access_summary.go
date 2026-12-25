@@ -46,8 +46,8 @@ func (s *Service) ListUserAccessSummaries(ctx context.Context, req types.UserAcc
 	}
 	slices.Sort(userIDs)
 	userIDs = slices.Compact(userIDs)
-	assignmentFields := access.ReadableFields(ctx, "userrole", "auth_user_id", "company_id", "role_id", "role_type", "role_name", "warehouse_ids")
-	if len(userIDs) == 0 || !slices.Contains(assignmentFields, "auth_user_id") {
+	assignmentFields := access.ReadableFields(ctx, "userrole", "member_id", "company_id", "role_id", "role_type", "role_name", "warehouse_ids")
+	if len(userIDs) == 0 || !slices.Contains(assignmentFields, "member_id") {
 		return types.UserAccessSummaryResponse{Items: []types.UserAccessSummary{}}, nil
 	}
 	items, err := s.accessSummaries.List(ctx, repository.UserAccessSummaryFilter{

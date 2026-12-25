@@ -96,7 +96,7 @@ func PrepareGenericUserRoleCreate(ctx context.Context, data map[string]any) erro
 	if actorID == "" {
 		return apperr.Unauthorized("authenticated user is required")
 	}
-	data["auth_user_id"] = actorID
+	data["member_id"] = actorID
 	data["assigned_by"] = actorID
 	data["created_by"] = actorID
 	return nil

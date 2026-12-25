@@ -27,13 +27,13 @@ func TestAttachOwnerToTenantRejectsCrossTenantAndStaleDefaults(t *testing.T) {
 	}
 	t.Cleanup(func() {
 		cleanupCtx := context.Background()
-		_, _ = pool.Exec(cleanupCtx, `DELETE FROM users WHERE id = ANY($1::text[])`, []string{firstUserID, secondUserID})
+		_, _ = pool.Exec(cleanupCtx, `DELETE FROM workspace_members WHERE id = ANY($1::uuid[])`, []string{firstUserID, secondUserID})
 		_, _ = pool.Exec(cleanupCtx, `DELETE FROM tenants WHERE id = $1`, tenantID)
 	})
-	if _, err := pool.Exec(ctx, `INSERT INTO users (id, email, password_hash) VALUES ($1, $3, 'test-only'), ($2, $4, 'test-only')`, firstUserID, secondUserID, email, strings.ToUpper(email)); err != nil {
+	if _, err := pool.Exec(ctx, `INSERT INTO workspace_members (id, email, password_hash) VALUES ($1, $3, 'test-only'), ($2, $4, 'test-only')`, firstUserID, secondUserID, email, strings.ToUpper(email)); err != nil {
 		t.Fatalf("insert admins: %v", err)
 	}
-	if _, err := pool.Exec(ctx, `UPDATE users SET tenant_id = $2 WHERE id = $1`, firstUserID, tenantID); err != nil {
+	if _, err := pool.Exec(ctx, `UPDATE workspace_members SET tenant_id = $2 WHERE id = $1`, firstUserID, tenantID); err != nil {
 		t.Fatalf("assign first admin: %v", err)
 	}
 	staleTenantID := uuid.NewString()
@@ -46,18 +46,18 @@ func TestAttachOwnerToTenantRejectsCrossTenantAndStaleDefaults(t *testing.T) {
 	}
 	t.Cleanup(func() {
 		cleanupCtx := context.Background()
-		_, _ = pool.Exec(cleanupCtx, `DELETE FROM users WHERE id = $1`, secondUserID)
+		_, _ = pool.Exec(cleanupCtx, `DELETE FROM workspace_members WHERE id = $1`, secondUserID)
 		_, _ = pool.Exec(cleanupCtx, `DELETE FROM companies WHERE id = $1`, staleCompanyID)
 		_, _ = pool.Exec(cleanupCtx, `DELETE FROM tenants WHERE id = $1`, staleTenantID)
 	})
-	if _, err := pool.Exec(ctx, `UPDATE users SET default_tenant_id = $2, default_company_id = $3 WHERE id = $1`, secondUserID, staleTenantID, staleCompanyID); err != nil {
+	if _, err := pool.Exec(ctx, `UPDATE workspace_members SET default_tenant_id = $2, default_company_id = $3 WHERE id = $1`, secondUserID, staleTenantID, staleCompanyID); err != nil {
 		t.Fatalf("set stale admin defaults: %v", err)
 	}
 	if err := repo.AttachOwnerToTenant(ctx, secondUserID, uuid.NewString(), uuid.NewString()); !errors.Is(err, ErrOwnerTenantConflict) {
 		t.Fatalf("stale-default attach error = %v", err)
 	}
 	var secondTenantID string
-	if err := pool.QueryRow(ctx, `SELECT COALESCE(tenant_id::text, '') FROM users WHERE id = $1`, secondUserID).Scan(&secondTenantID); err != nil {
+	if err := pool.QueryRow(ctx, `SELECT COALESCE(tenant_id::text, '') FROM workspace_members WHERE id = $1`, secondUserID).Scan(&secondTenantID); err != nil {
 		t.Fatalf("read stale-default admin tenant: %v", err)
 	}
 	if secondTenantID != "" {

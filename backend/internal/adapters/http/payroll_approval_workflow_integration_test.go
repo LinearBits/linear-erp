@@ -86,7 +86,8 @@ func TestPayrollRunApprovalThroughWorkflow(t *testing.T) {
 	as := func(user, role string) context.Context {
 		return tenant.WithScope(ctx, tenant.Scope{TenantID: tenantID, CompanyID: companyID, UserID: user, Role: role})
 	}
-	runner, approver := as("wf-payroll-runner", "manager"), as("wf-payroll-approver", "manager")
+	const wfApproverID = "00000000-0000-4000-8000-000000000c02"
+	runner, approver := as("00000000-0000-4000-8000-000000000c01", "manager"), as(wfApproverID, "manager")
 	if _, err := fin.SeedChartOfAccounts(runner, financetypes.SeedChartOfAccountsRequest{}); err != nil {
 		t.Fatalf("seed chart: %v", err)
 	}
@@ -171,7 +172,7 @@ func TestPayrollRunApprovalThroughWorkflow(t *testing.T) {
 	}
 	var approvedBy string
 	_ = pool.QueryRow(ctx, `SELECT COALESCE(approved_by, '') FROM payroll_runs WHERE id = $1`, started.PayrollRunID).Scan(&approvedBy)
-	if approvedBy != "wf-payroll-approver" {
+	if approvedBy != wfApproverID {
 		t.Fatalf("approved_by = %q, want the deciding approver", approvedBy)
 	}
 

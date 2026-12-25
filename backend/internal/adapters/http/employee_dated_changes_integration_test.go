@@ -181,7 +181,7 @@ func TestEmployeeChangesStayInTheirCompanyAndHidePay(t *testing.T) {
 	f := newPayrollFlow(t)
 	f.today("2026-06-01")
 	account := uuid.NewString()
-	f.exec(`INSERT INTO users (id, tenant_id, email, status) VALUES ($1, $2, $3, 'active')`, account, f.tenantID, account+"@example.test")
+	f.exec(`INSERT INTO workspace_members (id, tenant_id, email, status) VALUES ($1, $2, $3, 'active')`, account, f.tenantID, account+"@example.test")
 	mona := f.employee("Mona", map[string]any{"salary": 3000, "user_id": account})
 	pay := f.call(flowRunner, "changeEmployeePay", map[string]any{"employee_id": mona, "effective_from": "2026-06-16", "salary": 3600, "reason": "promotion"})
 	f.call(flowRunner, "changeEmployeeJob", map[string]any{"employee_id": mona, "effective_from": "2026-06-16", "job_title": "Lead"})
@@ -272,9 +272,9 @@ func TestALastDayDoesNotCloseAHigherLogin(t *testing.T) {
 	})
 	person := func(name, role string) (user, employee string) {
 		employee, user = f.employee(name, nil), uuid.NewString()
-		f.exec(`INSERT INTO users (id, tenant_id, email, full_name, status, employee_id, default_company_id, default_tenant_id) VALUES ($1, $2, $3, $4, 'active', $5, $6, $2)`,
+		f.exec(`INSERT INTO workspace_members (id, tenant_id, email, full_name, status, employee_id, default_company_id, default_tenant_id) VALUES ($1, $2, $3, $4, 'active', $5, $6, $2)`,
 			user, f.tenantID, user+"@example.test", name, employee, f.companyID)
-		f.exec(`INSERT INTO user_roles (id, tenant_id, company_id, auth_user_id, role_type, status, is_active) VALUES ($1, $2, $3, $4, $5, 'active', true)`,
+		f.exec(`INSERT INTO user_roles (id, tenant_id, company_id, member_id, role_type, status, is_active) VALUES ($1, $2, $3, $4, $5, 'active', true)`,
 			uuid.NewString(), f.tenantID, f.companyID, user, role)
 		f.exec(`UPDATE employees SET user_id = $1 WHERE id = $2`, user, employee)
 		return user, employee
@@ -287,7 +287,7 @@ func TestALastDayDoesNotCloseAHigherLogin(t *testing.T) {
 	job := hrservice.NewEmploymentDayJob(f.db, f.people, nil)
 	today := f.today("2026-06-10")
 	login := func(user string) string {
-		return conv.AsString(f.row(`SELECT status FROM users WHERE id = $1`, user)["status"])
+		return conv.AsString(f.row(`SELECT status FROM workspace_members WHERE id = $1`, user)["status"])
 	}
 
 	_, err := f.people.Employees().Update(asManager, ownersRecord, map[string]any{"employment_status": "terminated"})

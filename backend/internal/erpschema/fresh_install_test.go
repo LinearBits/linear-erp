@@ -13,6 +13,7 @@ import (
 
 	"github.com/LinearBits/linear-bits/shared/migrate"
 
+	"github.com/LinearBits/linear-erp/internal/platform/db"
 	"github.com/LinearBits/linear-erp/internal/testutil"
 )
 
@@ -35,6 +36,9 @@ func openDatabase(t *testing.T, ctx context.Context, dsn, database string) *pgxp
 	cfg, err := testutil.IntegrationPoolConfigForDatabase(dsn, database)
 	if err != nil {
 		t.Fatal(err)
+	}
+	if database != "postgres" {
+		db.ApplyDefaultRuntimeParams(cfg.ConnConfig.RuntimeParams, 0)
 	}
 	pool, err := pgxpool.NewWithConfig(ctx, cfg)
 	if err != nil {
@@ -84,11 +88,11 @@ func TestFreshInstallMigratesOnceIntoOneLedger(t *testing.T) {
 	}
 
 	for _, table := range []string{
-		"kernel.tenants", "kernel.companies", "kernel.audit_logs", "kernel.notifications",
-		"commerce.products", "commerce.sales",
-		"people.employees", "people.employee_certifications",
-		"crm_ops.appointments", "crm_ops.tickets", "crm_ops.documents", "crm_ops.collab_boards",
-		"automation.workflows", "billing.stripe_webhook_events", "public.profiles",
+		"erp.tenants", "erp.companies", "erp.audit_logs", "erp.notifications",
+		"erp.workspace_members", "erp.user_roles", "erp.tenant_oidc_secrets",
+		"erp.products", "erp.sales", "erp.employees", "erp.employee_certifications",
+		"erp.appointments", "erp.workflows", "erp.ml_predictions",
+		"billing.stripe_webhook_events", "identity.users", "platform.audit_logs",
 	} {
 		var exists bool
 		if err := pool.QueryRow(ctx, `SELECT to_regclass($1) IS NOT NULL`, table).Scan(&exists); err != nil || !exists {
@@ -111,7 +115,6 @@ func assertStandardTenantPolicies(ctx context.Context, t *testing.T, pool *pgxpo
 	}
 	defer rows.Close()
 	const uuidTenant = "(tenant_id = (NULLIF(current_setting('app.tenant_id'::text, true), ''::text))::uuid)"
-	const textTenant = "(tenant_id = NULLIF(current_setting('app.tenant_id'::text, true), ''::text))"
 	n := 0
 	for rows.Next() {
 		var table, qual, check string
@@ -119,11 +122,7 @@ func assertStandardTenantPolicies(ctx context.Context, t *testing.T, pool *pgxpo
 			t.Fatal(err)
 		}
 		n++
-		want := uuidTenant
-		if table == "ml.predictions" {
-			want = textTenant
-		}
-		if qual != want || check != want {
+		if qual != uuidTenant || check != uuidTenant {
 			t.Errorf("table %s has a non-standard tenant_isolation policy: USING %s WITH CHECK %s", table, qual, check)
 		}
 	}

@@ -39,7 +39,7 @@ func TestRoleAssignmentDirectoryPaginatesGroupsWithinScope(t *testing.T) {
 	defer pool.Close()
 
 	_, err = pool.Exec(ctx, `
-		CREATE TABLE users (
+		CREATE TABLE workspace_members (
 			id text PRIMARY KEY, tenant_id uuid, full_name text, email text, deleted_at timestamptz
 		);
 		CREATE TABLE roles (
@@ -50,11 +50,11 @@ func TestRoleAssignmentDirectoryPaginatesGroupsWithinScope(t *testing.T) {
 		);
 		CREATE TABLE user_roles (
 			id text PRIMARY KEY, tenant_id uuid, company_id text, role_id text, role_type text,
-			auth_user_id text, status text, is_active boolean DEFAULT true, is_default boolean DEFAULT false,
+			member_id text, status text, is_active boolean DEFAULT true, is_default boolean DEFAULT false,
 			created_at timestamptz DEFAULT NOW(), deleted_at timestamptz, approval_note text,
 			valid_from timestamptz, expires_at timestamptz, warehouse_ids text[] NOT NULL DEFAULT '{}'
 		);
-		INSERT INTO users VALUES
+		INSERT INTO workspace_members VALUES
 			('early-user', '11111111-1111-1111-1111-111111111111', 'Dina Jones', 'hidden%dina@example.invalid', NULL),
 			('another-tenant-user', '22222222-2222-2222-2222-222222222222', 'Other Tenant', NULL, NULL);
 		INSERT INTO roles VALUES
@@ -62,12 +62,12 @@ func TestRoleAssignmentDirectoryPaginatesGroupsWithinScope(t *testing.T) {
 		INSERT INTO companies (id, tenant_id, name) VALUES
 			('company-1', '11111111-1111-1111-1111-111111111111', 'Noor Shop'),
 			('company-2', '11111111-1111-1111-1111-111111111111', 'Branch Two');
-		INSERT INTO user_roles (id, tenant_id, company_id, auth_user_id, role_type, status, created_at)
+		INSERT INTO user_roles (id, tenant_id, company_id, member_id, role_type, status, created_at)
 		SELECT 'recent-' || n::text, '11111111-1111-1111-1111-111111111111', 'company-1',
 			'recent-user-' || n::text, 'manager', 'active', NOW() - n * interval '1 second'
 		FROM generate_series(1, 1005) n;
 		INSERT INTO user_roles (
-			id, tenant_id, company_id, auth_user_id, role_type, role_id, status,
+			id, tenant_id, company_id, member_id, role_type, role_id, status,
 			is_active, is_default, created_at, expires_at
 		) VALUES
 			('early-a', '11111111-1111-1111-1111-111111111111', 'company-1', 'early-user', 'inventory_manager', 'custom', '', true, false, NOW() - interval '5 days', NULL),
@@ -84,7 +84,7 @@ func TestRoleAssignmentDirectoryPaginatesGroupsWithinScope(t *testing.T) {
 	filter := RoleAssignmentDirectoryFilter{
 		TenantID: "11111111-1111-1111-1111-111111111111", CompanyID: "company-1",
 		Status: "all", Pagination: pagination.Resolve(1, 25),
-		AssignmentFields: []string{"id", "auth_user_id", "tenant_id", "company_id", "role_type", "role_id", "status", "is_active", "valid_from", "expires_at"},
+		AssignmentFields: []string{"id", "member_id", "tenant_id", "company_id", "role_type", "role_id", "status", "is_active", "valid_from", "expires_at"},
 		UserFields:       []string{"full_name", "email"},
 		RoleFields:       []string{"name"},
 		CompanyFields:    []string{"name"},
@@ -145,7 +145,7 @@ func TestRoleAssignmentDirectoryPaginatesGroupsWithinScope(t *testing.T) {
 	require.Empty(t, list(filter).Items)
 
 	filter.Search = "Dina Jones"
-	filter.AssignmentFields = []string{"auth_user_id", "role_type"}
+	filter.AssignmentFields = []string{"member_id", "role_type"}
 	mask := list(filter)
 	require.NotEmpty(t, mask.Items)
 	for _, item := range mask.Items {

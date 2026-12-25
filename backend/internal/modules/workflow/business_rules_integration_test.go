@@ -52,7 +52,7 @@ func TestBusinessRuleStep_DecidesThePublishedCompanyRule_Integration(t *testing.
 	if err != nil {
 		t.Fatalf("submit for approval: %v", err)
 	}
-	approver := tenant.WithScope(ctx, tenant.Scope{TenantID: logicIntTenantID, CompanyID: logicIntCompanyID, UserID: "logic-int-approver", Role: "tenant_admin"})
+	approver := tenant.WithScope(ctx, tenant.Scope{TenantID: logicIntTenantID, CompanyID: logicIntCompanyID, UserID: logicIntApproverID, Role: "tenant_admin"})
 	if _, err := svc.ApproveLogicRevision(approver, logicIntLogicKey, rev.ID); err != nil {
 		t.Fatalf("approve revision: %v", err)
 	}

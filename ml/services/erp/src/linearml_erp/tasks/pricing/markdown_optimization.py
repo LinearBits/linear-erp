@@ -62,7 +62,7 @@ class MarkdownOptimization(TabularSupervisedTask):
     domain: ClassVar[str] = "pricing"
     title: ClassVar[str] = "Markdown optimization"
     description: ClassVar[str] = "Predict sell-through to set optimal markdown before expiry."
-    output_target: ClassVar[str] = "ml.predictions"
+    output_target: ClassVar[str] = "erp.ml_predictions"
 
     objective: ClassVar[str] = "regression"
     sql: ClassVar[str] = SQL

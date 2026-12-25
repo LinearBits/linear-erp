@@ -27,7 +27,7 @@ func TestBridgeAcceptRechecksTheInviter(t *testing.T) {
 	inv := seedInvitation(ctx, t, pool, email, tenantID, companyID, "manager", time.Now().Add(time.Hour))
 	_, err := pool.Exec(ctx, `
 		UPDATE user_roles SET role_type = 'cashier'
-		 WHERE auth_user_id = (SELECT invited_by FROM company_invitations WHERE id = $1)`, inv)
+		 WHERE member_id = (SELECT invited_by FROM company_invitations WHERE id = $1)`, inv)
 	require.NoError(t, err)
 
 	_, err = rt.AcceptInvitationForEmail(ctx, AcceptInvitationRequest{Email: email, InvitationID: inv})
@@ -39,7 +39,7 @@ func TestBridgeAcceptRechecksTheInviter(t *testing.T) {
 	require.NoError(t, pool.QueryRow(ctx, `SELECT status FROM company_invitations WHERE id = $1`, inv).Scan(&status))
 	require.Equal(t, "pending", status)
 	var joined bool
-	require.NoError(t, pool.QueryRow(ctx, `SELECT EXISTS (SELECT 1 FROM users WHERE lower(email) = $1 AND tenant_id = $2)`, email, tenantID).Scan(&joined))
+	require.NoError(t, pool.QueryRow(ctx, `SELECT EXISTS (SELECT 1 FROM workspace_members WHERE lower(email) = $1 AND tenant_id = $2)`, email, tenantID).Scan(&joined))
 	require.False(t, joined, "a refused accept must not add the member")
 }
 
@@ -57,7 +57,7 @@ func TestProvisionSkipsLegacyAccountsThatCannotOwn(t *testing.T) {
 		t.Helper()
 		id := uuid.NewString()
 		_, err := pool.Exec(ctx, `
-			INSERT INTO users (id, tenant_id, email, password_hash, full_name, status, linearbits_member, default_tenant_id, default_company_id, is_verified, created_at, updated_at)
+			INSERT INTO workspace_members (id, tenant_id, email, password_hash, full_name, status, linearbits_member, default_tenant_id, default_company_id, is_verified, created_at, updated_at)
 			VALUES ($1, NULL, $2, CASE WHEN $3 THEN NULL ELSE 'x' END, 'Legacy', 'active', $3, $4, $5, $6, now(), now())`,
 			id, email, member, legacyTenant, legacyCompany, verified)
 		require.NoError(t, err)
@@ -75,7 +75,7 @@ func TestProvisionSkipsLegacyAccountsThatCannotOwn(t *testing.T) {
 		require.NoError(t, err)
 		require.NotEqual(t, legacy, res.ERPUserID, "the legacy account cannot own a workspace")
 		var tenantID *string
-		require.NoError(t, pool.QueryRow(ctx, `SELECT tenant_id::text FROM users WHERE id = $1`, legacy).Scan(&tenantID))
+		require.NoError(t, pool.QueryRow(ctx, `SELECT tenant_id::text FROM workspace_members WHERE id = $1`, legacy).Scan(&tenantID))
 		require.Nil(t, tenantID, "the legacy account is left as it was")
 	})
 
@@ -84,7 +84,7 @@ func TestProvisionSkipsLegacyAccountsThatCannotOwn(t *testing.T) {
 		unverified := false
 		id := uuid.NewString()
 		_, err := pool.Exec(ctx, `
-			INSERT INTO users (id, tenant_id, email, password_hash, full_name, status, is_verified, created_at, updated_at)
+			INSERT INTO workspace_members (id, tenant_id, email, password_hash, full_name, status, is_verified, created_at, updated_at)
 			VALUES ($1, NULL, $2, 'x', 'Unverified', 'active', $3, now(), now())`, id, email, &unverified)
 		require.NoError(t, err)
 		res, err := provision(ctx, rt, email, "Proven Owner")
@@ -118,9 +118,9 @@ func TestDetachPadProfileGuardsOtherProfilesAndFreesTheEmail(t *testing.T) {
 	profile := func(email string) string {
 		t.Helper()
 		id := uuid.NewString()
-		_, err := pool.Exec(ctx, `INSERT INTO profiles (id, email) VALUES ($1, $2)`, id, email)
+		_, err := pool.Exec(ctx, `INSERT INTO identity.users (id, email) VALUES ($1, $2)`, id, email)
 		require.NoError(t, err)
-		t.Cleanup(func() { _, _ = pool.Exec(context.Background(), `DELETE FROM profiles WHERE id = $1`, id) })
+		t.Cleanup(func() { _, _ = pool.Exec(context.Background(), `DELETE FROM identity.users WHERE id = $1`, id) })
 		return id
 	}
 	provisionFor := func(profileID, email, store string) *ProvisionWorkspaceResult {
@@ -150,7 +150,7 @@ func TestDetachPadProfileGuardsOtherProfilesAndFreesTheEmail(t *testing.T) {
 
 	colleague := uuid.NewString()
 	_, err = pool.Exec(ctx, `
-		INSERT INTO users (id, tenant_id, email, password_hash, full_name, status, created_at, updated_at)
+		INSERT INTO workspace_members (id, tenant_id, email, password_hash, full_name, status, created_at, updated_at)
 		VALUES ($1, $2, $3, 'x', 'Colleague', 'active', now(), now())`,
 		colleague, owned.TenantID, uniqueEmail("colleague"))
 	require.NoError(t, err)
@@ -159,7 +159,7 @@ func TestDetachPadProfileGuardsOtherProfilesAndFreesTheEmail(t *testing.T) {
 	require.Equal(t, []string{"Closing Owner Shop"}, names, "the colleague would be left with no admin")
 
 	_, err = pool.Exec(ctx, `
-		INSERT INTO user_roles (id, auth_user_id, tenant_id, company_id, role_type, base_role_type, is_active, status, assigned_date, created_at, updated_at)
+		INSERT INTO user_roles (id, member_id, tenant_id, company_id, role_type, base_role_type, is_active, status, assigned_date, created_at, updated_at)
 		VALUES ($1, $2, $3::uuid, NULL, 'tenant_admin', 'tenant_admin', true, 'active', now(), now(), now())`,
 		uuid.NewString(), colleague, owned.TenantID)
 	require.NoError(t, err)
@@ -169,9 +169,9 @@ func TestDetachPadProfileGuardsOtherProfilesAndFreesTheEmail(t *testing.T) {
 
 	require.NoError(t, rt.DetachPadProfile(ctx, closing, email))
 	var closedGone, otherLive bool
-	require.NoError(t, pool.QueryRow(ctx, `SELECT deleted_at IS NOT NULL AND status = 'deactivated' AND pad_profile_id IS NULL FROM users WHERE id = $1`, owned.ERPUserID).Scan(&closedGone))
+	require.NoError(t, pool.QueryRow(ctx, `SELECT deleted_at IS NOT NULL AND status = 'deactivated' AND user_id IS NULL FROM workspace_members WHERE id = $1`, owned.ERPUserID).Scan(&closedGone))
 	require.True(t, closedGone, "the closing member's account is shut")
-	require.NoError(t, pool.QueryRow(ctx, `SELECT deleted_at IS NULL AND status = 'active' AND pad_profile_id = $2 FROM users WHERE id = $1`, others.ERPUserID, other).Scan(&otherLive))
+	require.NoError(t, pool.QueryRow(ctx, `SELECT deleted_at IS NULL AND status = 'active' AND user_id = $2 FROM workspace_members WHERE id = $1`, others.ERPUserID, other).Scan(&otherLive))
 	require.True(t, otherLive, "an account under the same address linked to another profile is not the closing member's")
 	var linkedEmployees, tillCredentials int
 	require.NoError(t, pool.QueryRow(ctx, `
@@ -181,7 +181,7 @@ func TestDetachPadProfileGuardsOtherProfilesAndFreesTheEmail(t *testing.T) {
 	require.Zero(t, tillCredentials, "a freed employee record keeps no till PIN or badge")
 
 	// The address is free again: the person is invited back on a new account.
-	_, err = pool.Exec(ctx, `UPDATE profiles SET email = 'erased-' || id || '@example.invalid' WHERE id = $1`, closing)
+	_, err = pool.Exec(ctx, `UPDATE identity.users SET email = 'erased-' || id || '@example.invalid' WHERE id = $1`, closing)
 	require.NoError(t, err, "closure anonymizes the profile")
 	returning := profile(email)
 	inv := seedInvitation(ctx, t, pool, email, owned.TenantID, owned.CompanyID, "cashier", time.Now().Add(time.Hour))

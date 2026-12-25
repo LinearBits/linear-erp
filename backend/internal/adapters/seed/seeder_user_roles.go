@@ -66,7 +66,7 @@ func runUserRolesSeed(ctx context.Context, db *pgxpool.Pool, seedDataDir, profil
 
 	const upsertQ = `
 		INSERT INTO user_roles (
-			id, auth_user_id, tenant_id, company_id, role_type,
+			id, member_id, tenant_id, company_id, role_type,
 			is_default, is_active, status, assigned_by, assigned_date,
 			created_at, updated_at, created_by_id
 		) VALUES (
@@ -75,7 +75,7 @@ func runUserRolesSeed(ctx context.Context, db *pgxpool.Pool, seedDataDir, profil
 			$11, $12, $13
 		)
 		ON CONFLICT (id) DO UPDATE SET
-			auth_user_id  = EXCLUDED.auth_user_id,
+			member_id     = EXCLUDED.member_id,
 			tenant_id     = EXCLUDED.tenant_id,
 			company_id    = EXCLUDED.company_id,
 			role_type     = EXCLUDED.role_type,
@@ -108,7 +108,10 @@ func runUserRolesSeed(ctx context.Context, db *pgxpool.Pool, seedDataDir, profil
 				logging.InfraEvent(urctx, slog.LevelWarn, "seed.user_roles.skip_empty_id")
 				return nil
 			}
-			rawAuthUserID, _ := r["auth_user_id"].(string)
+			rawAuthUserID, _ := r["member_id"].(string)
+			if rawAuthUserID == "" {
+				rawAuthUserID, _ = r["auth_user_id"].(string)
+			}
 			authUserID, resolved := resolveSeedAuthUserID(ctx, tx, idToEmail, rawAuthUserID, strVal(r["tenant_id"]))
 			if authUserID == "" || !resolved {
 				err := fmt.Errorf("unresolved auth_user_id for role %s (input auth_user_id=%q)", id, rawAuthUserID)
@@ -212,7 +215,7 @@ func clearConflictingUserRoles(ctx context.Context, tx pgx.Tx, id, authUserID st
 	if _, err := tx.Exec(
 		ctx,
 		`DELETE FROM user_roles
-		 WHERE auth_user_id = $1 AND tenant_id IS NOT DISTINCT FROM $2::uuid AND company_id IS NOT DISTINCT FROM $3
+		 WHERE member_id = $1 AND tenant_id IS NOT DISTINCT FROM $2::uuid AND company_id IS NOT DISTINCT FROM $3
 		   AND LOWER(role_type) = LOWER($4) AND NULLIF(role_id, '') IS NULL AND id <> $5`,
 		authUserID, tenantID, companyID, roleType, id,
 	); err != nil {
@@ -226,7 +229,7 @@ func clearConflictingUserRoles(ctx context.Context, tx pgx.Tx, id, authUserID st
 		if _, err := tx.Exec(ctx, `
 			UPDATE user_roles
 			SET is_default = false, updated_at = NOW()
-			WHERE auth_user_id = $1
+			WHERE member_id = $1
 			  AND tenant_id = $2
 			  AND id <> $3
 			  AND deleted_at IS NULL
@@ -239,7 +242,7 @@ func clearConflictingUserRoles(ctx context.Context, tx pgx.Tx, id, authUserID st
 	if _, err := tx.Exec(ctx, `
 		UPDATE user_roles
 		SET is_default = false, updated_at = NOW()
-		WHERE auth_user_id = $1
+		WHERE member_id = $1
 		  AND tenant_id IS NULL
 		  AND id <> $2
 		  AND deleted_at IS NULL
@@ -343,7 +346,7 @@ func (s *Seeder) LinkEmployeeUsers(ctx context.Context) error {
 			continue
 		}
 		tag, err := tx.Exec(ctx,
-			`UPDATE employees SET user_id = $1 WHERE id = $2 AND (user_id IS NULL OR user_id = '')`,
+			`UPDATE employees SET user_id = $1 WHERE id = $2 AND user_id IS NULL`,
 			resolvedUID, id)
 		if err != nil {
 			return fmt.Errorf("link employees: update employee %q: %w", id, err)

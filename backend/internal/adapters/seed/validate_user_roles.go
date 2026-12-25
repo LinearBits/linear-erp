@@ -53,6 +53,13 @@ func validateUserRolesJSON(roles []map[string]any) error {
 
 // validateUserRoleDuplicateScopes refuses the same role twice for one user in
 // one company. Several different roles are fine.
+func seedUserRoleMemberID(r map[string]any) string {
+	if id := strVal(r["member_id"]); id != "" {
+		return id
+	}
+	return strVal(r["auth_user_id"])
+}
+
 func validateUserRoleDuplicateScopes(roles []map[string]any) error {
 	type scopeEntry struct {
 		id  string
@@ -60,7 +67,7 @@ func validateUserRoleDuplicateScopes(roles []map[string]any) error {
 	}
 	byScope := map[string][]scopeEntry{}
 	for i, r := range roles {
-		uid := strVal(r["auth_user_id"])
+		uid := seedUserRoleMemberID(r)
 		if uid == "" {
 			continue
 		}
@@ -76,7 +83,7 @@ func validateUserRoleDuplicateScopes(roles []map[string]any) error {
 			ids[j] = e.id
 		}
 		return fmt.Errorf(
-			"user_roles.json: duplicate scope auth_user_id|company_id|role_type=%q with different ids: %v (give each role once per company)",
+			"user_roles.json: duplicate scope member_id|company_id|role_type=%q with different ids: %v (give each role once per company)",
 			key,
 			ids,
 		)
@@ -99,7 +106,7 @@ func validateUserRoleDuplicateDefaults(roles []map[string]any) error {
 		if !isSeedDefault(r) {
 			continue
 		}
-		uid := strVal(r["auth_user_id"])
+		uid := seedUserRoleMemberID(r)
 		if uid == "" {
 			continue
 		}
@@ -111,7 +118,7 @@ func validateUserRoleDuplicateDefaults(roles []map[string]any) error {
 			continue
 		}
 		return fmt.Errorf(
-			"user_roles.json: multiple is_default=true rows for auth_user_id|tenant_id=%q: %v (one default per tenant)",
+			"user_roles.json: multiple is_default=true rows for member_id|tenant_id=%q: %v (one default per tenant)",
 			key,
 			ids,
 		)
@@ -122,7 +129,7 @@ func validateUserRoleDuplicateDefaults(roles []map[string]any) error {
 func validateUserRoleCoverage(users, roles []map[string]any) error {
 	assigned := map[string]bool{}
 	for _, r := range roles {
-		if uid := strVal(r["auth_user_id"]); uid != "" {
+		if uid := seedUserRoleMemberID(r); uid != "" {
 			assigned[uid] = true
 		}
 	}

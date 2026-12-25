@@ -27,7 +27,7 @@ func TestCompanyMailServer(t *testing.T) {
 	company := func(name string) context.Context {
 		tenantID, companyID, userID := uuid.NewString(), uuid.NewString(), uuid.NewString()
 		testutil.SeedIntegrationTenantAndCompany(ctx, t, admin, tenantID, companyID, "IT Mail", name)
-		_, err := admin.Exec(ctx, `INSERT INTO users (id, tenant_id, email, full_name, password_hash, status)
+		_, err := admin.Exec(ctx, `INSERT INTO workspace_members (id, tenant_id, email, full_name, password_hash, status)
 			VALUES ($1, $2, $3, 'Owner', 'x', 'active')`, userID, tenantID, userID[:8]+"@owner.example.com")
 		require.NoError(t, err)
 		return tenant.WithScope(ctx, tenant.Scope{TenantID: tenantID, CompanyID: companyID, UserID: userID})

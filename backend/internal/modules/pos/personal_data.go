@@ -41,7 +41,7 @@ var personalData = []pluginkit.PersonalTable{
 	},
 	{
 		Table: "pos_user_activity", Of: pluginkit.PersonEmployee, Label: "Till searches",
-		Where: "t.user_id = ANY ($3)",
+		Where: "t.user_id::text = ANY ($3)",
 		Clear: []string{"query"},
 	},
 	{

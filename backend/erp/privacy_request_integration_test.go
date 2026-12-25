@@ -26,7 +26,7 @@ func TestPrivacyRequest(t *testing.T) {
 	t.Setenv("FILE_UPLOAD_DIR", t.TempDir())
 	till := openCheckoutShop(ctx, t)
 	shop := &rolesShop{t: t, ctx: ctx, rt: till.rt, pool: till.pool, tenantID: till.tenantID, companyID: till.companyID}
-	require.NoError(t, till.pool.QueryRow(ctx, `SELECT email, pad_profile_id::text FROM users WHERE tenant_id = $1 AND full_name = 'Checkout Owner'`, till.tenantID).Scan(&shop.owner, &shop.ownerProfile))
+	require.NoError(t, till.pool.QueryRow(ctx, `SELECT email, user_id::text FROM workspace_members WHERE tenant_id = $1 AND full_name = 'Checkout Owner'`, till.tenantID).Scan(&shop.owner, &shop.ownerProfile))
 	other := openRolesShop(ctx, t, till.rt, till.pool, "Shop Next Door")
 	managerEmail, managerID := shop.person("Manager")
 	shop.give(managerID, "manager")
@@ -187,7 +187,7 @@ func TestPrivacyRequest(t *testing.T) {
 		ok(shop.fn(shop.owner, "decidePrivacyRequest", map[string]any{"id": id, "decision": "erase"}))
 		require.Equal(t, "Former employee", one(`SELECT cashier_name FROM sales WHERE id = $1`, saleID))
 		require.Equal(t, saleTotal, one(`SELECT total::text FROM sales WHERE id = $1`, saleID))
-		require.Equal(t, "Former employee|Former employee|deactivated", one(`SELECT e.full_name || '|' || u.full_name || '|' || u.status FROM employees e JOIN users u ON u.employee_id = e.id WHERE e.id = $1`, employee))
+		require.Equal(t, "Former employee|Former employee|deactivated", one(`SELECT e.full_name || '|' || u.full_name || '|' || u.status FROM employees e JOIN workspace_members u ON u.employee_id = e.id WHERE e.id = $1`, employee))
 		require.Equal(t, "0", one(`SELECT count(*)::text FROM audit_logs x WHERE tenant_id = $1 AND x::text LIKE '%BADGE-CO%'`, shop.tenantID))
 	})
 

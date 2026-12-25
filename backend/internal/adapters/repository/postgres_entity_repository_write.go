@@ -243,7 +243,7 @@ func (r *PostgresEntityRepository) dropUnknownFilterColumns(ctx context.Context,
 		userMemberOfCompanyFilterKey:    true,
 		entitypolicy.RowAlternativesKey: true,
 	}
-	if table == "users" {
+	if table == "users" || table == "workspace_members" {
 		rewriteUserCompanyFilter("User", filters)
 	}
 	r.resolveOwnerFilterColumn(ctx, table, filters)

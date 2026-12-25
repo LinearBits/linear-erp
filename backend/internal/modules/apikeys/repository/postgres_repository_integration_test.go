@@ -29,14 +29,14 @@ func TestAPIKeyLifecycle(t *testing.T) {
 	defer cancel()
 	admin := testutil.OpenIntegrationPool(t, ctx)
 
-	tenantID, companyID, userID := uuid.NewString(), "apikey-co-"+uuid.NewString(), "apikey-user-"+uuid.NewString()
+	tenantID, companyID, userID := uuid.NewString(), "apikey-co-"+uuid.NewString(), uuid.NewString()
 	for _, stmt := range []struct {
 		sql  string
 		args []any
 	}{
 		{`INSERT INTO tenants (id, name) VALUES ($1, 'api key test')`, []any{tenantID}},
 		{`INSERT INTO companies (id, tenant_id, name, currency) VALUES ($1, $2, 'api key co', 'USD')`, []any{companyID, tenantID}},
-		{`INSERT INTO users (id, tenant_id, email, password_hash) VALUES ($1, $2, $1 || '@example.com', 'x')`, []any{userID, tenantID}},
+		{`INSERT INTO workspace_members (id, tenant_id, email, password_hash) VALUES ($1::uuid, $2, $1 || '@example.com', 'x')`, []any{userID, tenantID}},
 	} {
 		if _, err := admin.Exec(ctx, stmt.sql, stmt.args...); err != nil {
 			t.Fatal(err)
@@ -45,7 +45,7 @@ func TestAPIKeyLifecycle(t *testing.T) {
 	t.Cleanup(func() {
 		bg := context.Background()
 		_, _ = admin.Exec(bg, `DELETE FROM company_api_keys WHERE tenant_id = $1`, tenantID)
-		_, _ = admin.Exec(bg, `DELETE FROM users WHERE id = $1`, userID)
+		_, _ = admin.Exec(bg, `DELETE FROM workspace_members WHERE id = $1`, userID)
 		_, _ = admin.Exec(bg, `DELETE FROM companies WHERE id = $1`, companyID)
 		_, _ = admin.Exec(bg, `DELETE FROM tenants WHERE id = $1`, tenantID)
 	})
@@ -67,7 +67,7 @@ func TestAPIKeyLifecycle(t *testing.T) {
 
 	// A key stops working with its creator's account.
 	for _, status := range []string{"suspended", "inactive"} {
-		if _, err := admin.Exec(ctx, `UPDATE users SET status = $2 WHERE id = $1`, userID, status); err != nil {
+		if _, err := admin.Exec(ctx, `UPDATE workspace_members SET status = $2 WHERE id = $1`, userID, status); err != nil {
 			t.Fatal(err)
 		}
 		if got, err := svc.Verify(anon, raw); err != nil || got != nil {
@@ -79,8 +79,8 @@ func TestAPIKeyLifecycle(t *testing.T) {
 	}{
 		{
 			name: "creator disabled", id: userID,
-			disable: `UPDATE users SET status = 'active', is_active = false WHERE id = $1`,
-			restore: `UPDATE users SET is_active = true WHERE id = $1`,
+			disable: `UPDATE workspace_members SET status = 'active', is_active = false WHERE id = $1`,
+			restore: `UPDATE workspace_members SET is_active = true WHERE id = $1`,
 		},
 		{
 			name: "company disabled", id: companyID,
@@ -116,13 +116,13 @@ func TestAPIKeyLifecycle(t *testing.T) {
 			t.Fatalf("%s: key did not recover after reactivation (%+v, %v)", scenario.name, got, err)
 		}
 	}
-	if _, err := admin.Exec(ctx, `UPDATE users SET status = 'active', deleted_at = now() WHERE id = $1`, userID); err != nil {
+	if _, err := admin.Exec(ctx, `UPDATE workspace_members SET status = 'active', deleted_at = now() WHERE id = $1`, userID); err != nil {
 		t.Fatal(err)
 	}
 	if got, _ := svc.Verify(anon, raw); got != nil {
 		t.Fatal("creator deleted: key still verifies")
 	}
-	if _, err := admin.Exec(ctx, `UPDATE users SET deleted_at = NULL WHERE id = $1`, userID); err != nil {
+	if _, err := admin.Exec(ctx, `UPDATE workspace_members SET deleted_at = NULL WHERE id = $1`, userID); err != nil {
 		t.Fatal(err)
 	}
 
@@ -253,7 +253,7 @@ func TestNoKeyWithoutItsAuditEntry(t *testing.T) {
 	tenantID, companyID := uuid.NewString(), "apikey-co-"+uuid.NewString()
 	testutil.SeedIntegrationTenantAndCompany(ctx, t, admin, tenantID, companyID, "api key audit test", "api key co")
 	userID := uuid.NewString()
-	if _, err := admin.Exec(ctx, `INSERT INTO users (id, tenant_id, email, password_hash) VALUES ($1, $2, $1 || '@example.com', 'x')`, userID, tenantID); err != nil {
+	if _, err := admin.Exec(ctx, `INSERT INTO workspace_members (id, tenant_id, email, password_hash) VALUES ($1::uuid, $2, $1 || '@example.com', 'x')`, userID, tenantID); err != nil {
 		t.Fatal(err)
 	}
 	repo := repository.NewRepository(testutil.OpenIntegrationRLSDBPool(t, ctx))

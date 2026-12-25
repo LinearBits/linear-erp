@@ -18,7 +18,6 @@ import (
 
 	"github.com/google/uuid"
 	"github.com/gorilla/websocket"
-	"github.com/jackc/pgx/v5/pgxpool"
 
 	adaptershttp "github.com/LinearBits/linear-erp/internal/adapters/http"
 	"github.com/LinearBits/linear-erp/internal/domain/events"
@@ -39,11 +38,7 @@ func TestServerProcess(t *testing.T) {
 		return
 	}
 	ctx := context.Background()
-	pool, err := pgxpool.New(ctx, testutil.RequireIntegrationDB(t))
-	if err != nil {
-		t.Fatal(err)
-	}
-	defer pool.Close()
+	pool := testutil.OpenIntegrationPool(t, ctx)
 	handler, cleanup, jwtMgr, eventBus, err := newServerForTest(pool, nil)
 	if err != nil {
 		t.Fatal(err)
@@ -80,6 +75,7 @@ func startServerProcess(t *testing.T) (url string) {
 	t.Helper()
 	cmd := exec.CommandContext(t.Context(), os.Args[0], "-test.run=^TestServerProcess$", "-test.v")
 	cmd.Env = append(os.Environ(), serverProcess+"=1", "APP_ENV=development", "RATE_LIMIT_PER_MIN=100000",
+		"DATABASE_URL="+testutil.RequireIntegrationDB(t),
 		"JWT_SECRET=two-servers-on-one-database-test-secret-0123456789", "APP_ENCRYPTION_KEY="+strings.Repeat("0123456789abcdef", 4))
 	stdin, err := cmd.StdinPipe()
 	if err != nil {
@@ -219,8 +215,8 @@ func TestTwoServersActAsOne(t *testing.T) {
 		exec(`INSERT INTO companies (id, tenant_id, name, currency) VALUES ($1, $2, 'Shop', 'USD')`, company, tenant)
 	}
 	for user, tenant := range map[string]string{amina: tenantID, bilal: tenantID, carol: otherTenant} {
-		exec(`INSERT INTO users (id, tenant_id, email, full_name, status) VALUES ($1, $2, $3, 'Someone', 'active')`, user, tenant, user+"@test.local")
-		exec(`INSERT INTO user_roles (id, auth_user_id, tenant_id, company_id, role_type, is_active, created_at, updated_at)
+		exec(`INSERT INTO workspace_members (id, tenant_id, email, full_name, status) VALUES ($1, $2, $3, 'Someone', 'active')`, user, tenant, user+"@test.local")
+		exec(`INSERT INTO user_roles (id, member_id, tenant_id, company_id, role_type, is_active, created_at, updated_at)
 			VALUES (gen_random_uuid(), $1, $2, NULL, 'tenant_admin', true, NOW(), NOW())`, user, tenant)
 	}
 	t.Cleanup(func() {

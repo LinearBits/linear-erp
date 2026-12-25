@@ -67,7 +67,7 @@ if (packages.length === 0) {
   console.error('No package with database tests matched.');
   process.exit(1);
 }
-const layout = process.env.ERP_SUITE_SCHEMAS?.trim() || 'every suite in its own schema';
+const layout = process.env.ERP_SUITE_SCHEMAS?.trim() || 'unified erp schema';
 console.log(`Shard ${shard.index}/${shard.total}: ${packages.length} packages, suite layout: ${layout}`);
 
 // Vet reads the tagged files no other step compiles, and builds what the tests

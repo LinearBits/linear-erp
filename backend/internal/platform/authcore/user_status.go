@@ -128,7 +128,7 @@ func (c *dbUserStatusChecker) IsUserActive(ctx context.Context, userID, tenantID
 		          SELECT 1 FROM tenants t
 		           WHERE t.id = u.tenant_id AND t.deleted_at IS NULL AND COALESCE(t.is_active, TRUE)
 		             AND NOT COALESCE(t.archived, FALSE))
-		   FROM users u
+		   FROM workspace_members u
 		  WHERE u.id = $1 AND u.deleted_at IS NULL
 		    AND u.tenant_id IS NOT DISTINCT FROM NULLIF($2, '')::uuid`,
 		userID, tenantID,

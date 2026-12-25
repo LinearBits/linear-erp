@@ -20,7 +20,7 @@ func identityTableColumns(t *testing.T, table string) map[string]struct{} {
 	sql := loadIdentitySchemaSQL(t)
 	var marker string
 	start := -1
-	for _, prefix := range []string{"kernel.", "public.", ""} {
+	for _, prefix := range []string{"erp.", "kernel.", "public.", ""} {
 		candidate := "CREATE TABLE " + prefix + table + " (\n"
 		if idx := strings.Index(sql, candidate); idx >= 0 {
 			marker = candidate
@@ -99,5 +99,5 @@ func TestAuthEntityRestrictedFields_matchIdentitySchema(t *testing.T) {
 
 	assertFieldsOnTable(t, "roles", []string{"base_role_type", "is_active"}, "Role identity schema")
 	assertFieldsNotOnTable(t, "roles", []string{"role_type", "status", "is_system"}, "roles table legacy columns")
-	assertFieldsNotOnTable(t, "users", []string{"role_type"}, "users table legacy columns")
+	assertFieldsNotOnTable(t, "workspace_members", []string{"role_type"}, "workspace_members table legacy columns")
 }

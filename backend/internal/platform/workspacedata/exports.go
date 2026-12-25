@@ -38,7 +38,7 @@ type Export struct {
 }
 
 const exportColumns = `e.id, e.status, e.size_bytes, e.record_count, e.file_count, e.files_missing,
-	COALESCE((SELECT COALESCE(NULLIF(u.full_name, ''), u.email) FROM users u WHERE u.id = e.requested_by_id AND u.tenant_id = e.tenant_id), ''),
+	COALESCE((SELECT COALESCE(NULLIF(u.full_name, ''), u.email) FROM workspace_members u WHERE u.id::text = e.requested_by_id AND u.tenant_id = e.tenant_id), ''),
 	e.created_at, e.finished_at, e.expires_at`
 
 func scanExport(row pgx.Row) (Export, error) {

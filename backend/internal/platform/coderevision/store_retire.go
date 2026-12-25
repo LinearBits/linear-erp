@@ -89,7 +89,7 @@ func (s *Store) Retire(ctx context.Context, resourceType, resourceID string, opt
 // locks their rows until the transaction ends, so a concurrent approval cannot
 // publish a revision between the permission check and the retire.
 func (s *Store) lockOpenRevisions(ctx context.Context, sk scopeKey) ([]openRevision, error) {
-	const q = `SELECT id, status, COALESCE(submitted_by_id,'') FROM code_revisions
+	const q = `SELECT id, status, COALESCE(submitted_by_id::text,'') FROM code_revisions
 		WHERE COALESCE(tenant_id::text,'') = COALESCE($1::text,'')
 		  AND COALESCE(company_id,'') = COALESCE($2::text,'')
 		  AND resource_type = $3 AND resource_id = $4

@@ -120,11 +120,11 @@ func (r *PostgresRepository) ProvisioningOwnerAccount(ctx context.Context, email
 	}
 	var userID string
 	err := q.QueryRow(ctx, `
-		SELECT u.id FROM users u
+		SELECT u.id FROM workspace_members u
 		 WHERE lower(u.email) = $1 AND u.deleted_at IS NULL AND NOT u.is_platform_operator
 		   AND ((`+identity.WorkspaceOwnableSQL("u", "NULL")+`) OR EXISTS (
 		     SELECT 1 FROM tenants t
-		      WHERE t.id = u.tenant_id AND t.created_by_id = u.id AND t.deleted_at IS NULL))
+		      WHERE t.id = u.tenant_id AND t.created_by_id = u.id::text AND t.deleted_at IS NULL))
 		 ORDER BY (u.tenant_id IS NOT NULL) DESC, u.created_at ASC
 		 LIMIT 1`, email).Scan(&userID)
 	if err == nil {
@@ -136,11 +136,11 @@ func (r *PostgresRepository) ProvisioningOwnerAccount(ctx context.Context, email
 	var blocked bool
 	if err := q.QueryRow(ctx, `
 		SELECT EXISTS (
-		  SELECT 1 FROM users u
+		  SELECT 1 FROM workspace_members u
 		   WHERE lower(u.email) = $1 AND u.deleted_at IS NULL
 		     AND (u.is_platform_operator OR (u.tenant_id IS NULL AND u.linearbits_member)
 		          OR EXISTS (SELECT 1 FROM user_roles op
-		                      WHERE op.auth_user_id = u.id AND op.tenant_id IS NULL
+		                      WHERE op.member_id = u.id AND op.tenant_id IS NULL
 		                        AND op.role_type = 'platform_admin' AND op.deleted_at IS NULL)))`,
 		email).Scan(&blocked); err != nil {
 		return "", fmt.Errorf("check workspace owner email: %w", err)
@@ -151,7 +151,7 @@ func (r *PostgresRepository) ProvisioningOwnerAccount(ctx context.Context, email
 	userID = uuid.NewString()
 	name, _, _ := strings.Cut(email, "@")
 	if _, err := q.Exec(ctx, `
-		INSERT INTO users (id, tenant_id, email, password_hash, full_name, status, linearbits_member, created_at, updated_at)
+		INSERT INTO workspace_members (id, tenant_id, email, password_hash, full_name, status, linearbits_member, created_at, updated_at)
 		VALUES ($1, NULL, $2, NULL, $3, 'active', true, now(), now())`, userID, email, name); err != nil {
 		// users_linearbits_member_unjoined_email_key: a concurrent provisioning
 		// created it after this snapshot; the retry finds it.
@@ -183,7 +183,7 @@ func (r *PostgresRepository) FindOwnerWorkspace(ctx context.Context, userID stri
 	// Locking the user row lets PostgreSQL reject that stale read and retry.
 	err := r.Querier(ctx).QueryRow(ctx, `
 		SELECT COALESCE(u.tenant_id::text, ''), COALESCE(BTRIM(u.default_company_id), ''), COALESCE(t.host, '')
-		FROM users u
+		FROM workspace_members u
 		LEFT JOIN tenants t ON t.id = u.tenant_id AND t.deleted_at IS NULL
 		WHERE u.id = $1 AND u.deleted_at IS NULL
 		FOR UPDATE OF u`, userID,
@@ -255,11 +255,11 @@ func workspaceCode(name, tenantID string) string {
 
 func (r *PostgresRepository) LinkWorkspaceOwnerProfile(ctx context.Context, userID, tenantID string) error {
 	if _, err := r.Querier(ctx).Exec(ctx, `
-		UPDATE tenants t SET owner_profile_id = u.pad_profile_id
-		FROM users u
+		UPDATE tenants t SET owner_profile_id = u.user_id
+		FROM workspace_members u
 		WHERE t.id = $1::uuid AND t.owner_profile_id IS NULL
-		  AND t.created_by_id = u.id AND u.id = $2 AND u.tenant_id = t.id
-		  AND u.pad_profile_id IS NOT NULL`, tenantID, userID); err != nil {
+		  AND t.created_by_id = u.id::text AND u.id = $2 AND u.tenant_id = t.id
+		  AND u.user_id IS NOT NULL`, tenantID, userID); err != nil {
 		return fmt.Errorf("link workspace owner profile: %w", err)
 	}
 	return nil
@@ -270,13 +270,13 @@ func (r *PostgresRepository) AttachOwnerToTenant(ctx context.Context, userID, te
 	// row still names it (users_role_assignment_scope_trg), and the owner is a
 	// tenant_admin from here on.
 	if _, err := r.Querier(ctx).Exec(ctx,
-		`DELETE FROM user_roles WHERE auth_user_id = $1 AND tenant_id IS NULL AND role_type = 'setup_admin'`,
+		`DELETE FROM user_roles WHERE member_id = $1 AND tenant_id IS NULL AND role_type = 'setup_admin'`,
 		userID,
 	); err != nil {
 		return fmt.Errorf("retire signup role: %w", err)
 	}
 	tag, err := r.Querier(ctx).Exec(ctx, `
-		UPDATE users SET
+		UPDATE workspace_members SET
 			tenant_id          = COALESCE(tenant_id, $2::uuid),
 			default_tenant_id  = COALESCE(default_tenant_id, $2::uuid),
 			default_company_id = COALESCE(NULLIF(BTRIM(default_company_id), ''), $3::text),
@@ -298,11 +298,11 @@ func (r *PostgresRepository) AttachOwnerToTenant(ctx context.Context, userID, te
 
 func (r *PostgresRepository) EnsureTenantAdminRoleTenantScope(ctx context.Context, userID, tenantID string, now time.Time) error {
 	_, err := r.Querier(ctx).Exec(ctx, `
-		INSERT INTO user_roles (id, auth_user_id, tenant_id, company_id, role_type, base_role_type, role_name, is_active, status, assigned_date, created_at, updated_at)
+		INSERT INTO user_roles (id, member_id, tenant_id, company_id, role_type, base_role_type, role_name, is_active, status, assigned_date, created_at, updated_at)
 		SELECT $1, $2, $3, NULL, 'tenant_admin', 'tenant_admin', 'Tenant Admin', true, 'active', $4, $4, $4
 		WHERE NOT EXISTS (
 			SELECT 1 FROM user_roles
-			WHERE auth_user_id = $2 AND tenant_id = $3 AND company_id IS NULL
+			WHERE member_id = $2 AND tenant_id = $3 AND company_id IS NULL
 			  AND role_type = 'tenant_admin' AND deleted_at IS NULL AND COALESCE(is_active, true) = true
 		)`,
 		uuid.New().String(), userID, tenantID, now,
@@ -315,11 +315,11 @@ func (r *PostgresRepository) EnsureTenantAdminRoleTenantScope(ctx context.Contex
 
 func (r *PostgresRepository) EnsureCompanyAdminRoleCompanyScope(ctx context.Context, userID, tenantID, companyID string, now time.Time) error {
 	_, err := r.Querier(ctx).Exec(ctx, `
-		INSERT INTO user_roles (id, auth_user_id, tenant_id, company_id, role_type, base_role_type, role_name, is_active, status, assigned_date, created_at, updated_at)
+		INSERT INTO user_roles (id, member_id, tenant_id, company_id, role_type, base_role_type, role_name, is_active, status, assigned_date, created_at, updated_at)
 		SELECT $1, $2, $3, $4, 'company_admin', 'company_admin', 'Company Admin', true, 'active', $5, $5, $5
 		WHERE NOT EXISTS (
 			SELECT 1 FROM user_roles
-			WHERE auth_user_id = $2 AND company_id = $4
+			WHERE member_id = $2 AND company_id = $4
 			  AND deleted_at IS NULL AND COALESCE(is_active, true) = true
 		)`,
 		uuid.New().String(), userID, tenantID, companyID, now,
@@ -335,7 +335,7 @@ func (r *PostgresRepository) LoadOwnerAccount(ctx context.Context, userID string
 	err := r.Querier(ctx).QueryRow(ctx, `
 		SELECT u.email, BTRIM(COALESCE(u.full_name, '')),
 			COALESCE(NULLIF(BTRIM(u.employee_id), ''), '')
-		FROM users u WHERE u.id = $1`, userID,
+		FROM workspace_members u WHERE u.id = $1`, userID,
 	).Scan(&a.Email, &a.FullName, &a.EmployeeID)
 	if err != nil {
 		return OwnerAccount{}, fmt.Errorf("load owner for employee record: %w", err)
@@ -345,7 +345,7 @@ func (r *PostgresRepository) LoadOwnerAccount(ctx context.Context, userID string
 
 func (r *PostgresRepository) LinkOwnerEmployee(ctx context.Context, userID, employeeID string) error {
 	if _, err := r.Querier(ctx).Exec(ctx,
-		`UPDATE users SET employee_id = $2, updated_at = NOW() WHERE id = $1`, userID, employeeID,
+		`UPDATE workspace_members SET employee_id = $2, updated_at = NOW() WHERE id = $1`, userID, employeeID,
 	); err != nil {
 		return fmt.Errorf("link owner employee: %w", err)
 	}

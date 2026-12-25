@@ -26,7 +26,7 @@ func (s *DefaultService) sendWorkspaceWelcome(ctx context.Context, ownerID strin
 		bg, cancel := context.WithTimeout(tenant.DetachedScopeContext(ctx, "system", "workspace_welcome", scope), 30*time.Second)
 		defer cancel()
 		var email, name string
-		if err := s.dbPool.QueryRow(bg, `SELECT email, COALESCE(full_name, '') FROM users WHERE id = $1`, ownerID).Scan(&email, &name); err != nil {
+		if err := s.dbPool.QueryRow(bg, `SELECT email, COALESCE(full_name, '') FROM workspace_members WHERE id = $1`, ownerID).Scan(&email, &name); err != nil {
 			logging.InfraEvent(bg, slog.LevelWarn, "system.workspace_welcome.owner_lookup_failed", logging.ErrorAttr(err))
 			return
 		}

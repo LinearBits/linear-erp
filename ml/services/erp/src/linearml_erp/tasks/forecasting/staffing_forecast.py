@@ -35,7 +35,7 @@ class StaffingForecast(TimeSeriesForecastTask):
     description: ClassVar[str] = (
         "Forecast daily transaction volume per location for shift planning."
     )
-    output_target: ClassVar[str] = "ml.predictions"
+    output_target: ClassVar[str] = "erp.ml_predictions"
 
     lookback: ClassVar[int] = 28
     horizon: ClassVar[int] = 7

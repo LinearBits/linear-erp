@@ -378,7 +378,7 @@ func (s *Service) mutateRoleAssignment(
 			return metaErr
 		}
 		if metadata.isActive || roleChanged {
-			if ownErr := refuseOwnRoles(txCtx, conv.AsString(row["auth_user_id"])); ownErr != nil {
+			if ownErr := refuseOwnRoles(txCtx, conv.AsString(row["member_id"])); ownErr != nil {
 				return ownErr
 			}
 		}

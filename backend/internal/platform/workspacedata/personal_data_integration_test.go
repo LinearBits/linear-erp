@@ -9,7 +9,6 @@ import (
 	"encoding/json"
 	"fmt"
 	"io"
-	"maps"
 	"os"
 	"path/filepath"
 	"regexp"
@@ -56,16 +55,12 @@ var notPersonal = map[string]string{
 	"payroll_leave_days":               onlyLinks,
 	"payroll_paid_days":                onlyLinks,
 	"pos_terminal_configs":             onlyLinks,
-	"notification_email_outbox":        shortLived,
 	"company_invitations":              shortLived,
 	"companies":                        business,
 	"warehouses":                       business,
 	"vendors":                          business,
 	"tenants":                          business,
 	"stripe_customers":                 business,
-	"calendly_calendar_connections":    hostAccount,
-	"calendly_booking_calendar_events": hostAccount,
-	"calendly_calendar_links":          hostAccount,
 	"privacy_settings":                 "it holds the words that stand where a name was",
 }
 
@@ -122,7 +117,7 @@ func testPersonalDataIsDeclared(t *testing.T, db *filledDatabase) {
 
 var (
 	matchedByPerson  = regexp.MustCompile(`t\.([a-z_]+)(?:::text)? = \$2`)
-	matchedByAccount = regexp.MustCompile(`t\.([a-z_]+) = ANY \(\$3\)`)
+	matchedByAccount = regexp.MustCompile(`t\.([a-z_]+)(?:::text)? = ANY \(\$3\)`)
 )
 
 // person is one customer or employee of a filled workspace and everything the
@@ -141,7 +136,7 @@ func rowID(db *filledDatabase, tenantID, table string, k int) string {
 // states an erasure accepts.
 func givePerson(t *testing.T, ctx context.Context, db *filledDatabase, tenantID string, kind pluginkit.PersonKind) person {
 	t.Helper()
-	p := person{kind: kind, account: rowID(db, tenantID, "users", 0)}
+	p := person{kind: kind, account: rowID(db, tenantID, "workspace_members", 0)}
 	for _, list := range declaredTables() {
 		for _, d := range list {
 			if d.Of == kind {
@@ -160,7 +155,7 @@ func givePerson(t *testing.T, ctx context.Context, db *filledDatabase, tenantID 
 	require.NoError(t, err)
 	defer func() { _, _ = conn.Exec(context.Background(), `RESET session_replication_role`) }()
 	set := func(table, assignment string, args ...any) {
-		_, err := conn.Exec(ctx, fmt.Sprintf(`UPDATE %s t SET %s WHERE t.tenant_id = $1 AND t.id::text = $2`, pgx.Identifier{table}.Sanitize(), assignment),
+		_, err := conn.Exec(ctx, fmt.Sprintf(`UPDATE %s t SET %s WHERE t.tenant_id = $1 AND t.id::text = $2`, sanitizeTable(table), assignment),
 			append([]any{tenantID, rowID(db, tenantID, table, 0)}, args...)...)
 		require.NoError(t, err, "%s: %s", table, assignment)
 	}
@@ -187,21 +182,17 @@ func givePerson(t *testing.T, ctx context.Context, db *filledDatabase, tenantID 
 			set(d.Table, pgx.Identifier{m[1]}.Sanitize()+" = $3", p.account)
 		}
 	}
-	account := rowID(db, tenantID, "users", 0)
+	account := rowID(db, tenantID, "workspace_members", 0)
 	if kind == pluginkit.PersonCustomer {
 		set("customers", "anonymized_at = NULL, merged_into_id = NULL, account_balance = 0, store_credit_balance = 0")
 		set("parked_orders", "customer = jsonb_build_object('id', $3::text, 'name', 'cart of ' || $3::text)", p.id)
 		set("online_orders", "lines = jsonb_build_array(jsonb_build_object('name', 'Soup', 'note', 'no salt for ' || $3::text))", p.id)
 		set("comments", "entity_type = 'customer'")
 		set("tasks", "linked_entity_type = 'Customer'")
-		// The first message of the outbox is about the booking; its id is a counter.
-		_, err = conn.Exec(ctx, `UPDATE calendly_booking_outbox SET booking_id = $2::uuid, delivered_at = now()
-			WHERE id = (SELECT min(id) FROM calendly_booking_outbox WHERE tenant_id = $1)`, tenantID, rowID(db, tenantID, "appointments", 0))
-		require.NoError(t, err)
-		_, err = conn.Exec(ctx, `UPDATE users SET customer_id = $2, employee_id = NULL, status = 'deactivated' WHERE id = $1`, account, p.id)
+		_, err = conn.Exec(ctx, `UPDATE workspace_members SET customer_id = $2, employee_id = NULL, status = 'deactivated' WHERE id = $1`, account, p.id)
 	} else {
 		set("employees", "anonymized_at = NULL, employment_status = 'resigned'")
-		_, err = conn.Exec(ctx, `UPDATE users SET employee_id = $2, customer_id = NULL, status = 'deactivated' WHERE id = $1`, account, p.id)
+		_, err = conn.Exec(ctx, `UPDATE workspace_members SET employee_id = $2, customer_id = NULL, status = 'deactivated' WHERE id = $1`, account, p.id)
 	}
 	require.NoError(t, err)
 	_, err = conn.Exec(ctx, `UPDATE user_roles SET is_active = false WHERE tenant_id = $1`, tenantID)
@@ -223,7 +214,7 @@ func (db *filledDatabase) rowsOf(t *testing.T, ctx context.Context, tenantID str
 	t.Helper()
 	out := map[string]map[string]map[string]any{}
 	for _, table := range db.tables {
-		rows, err := db.Query(ctx, fmt.Sprintf(`SELECT to_jsonb(x) FROM %s x WHERE tenant_id = $1`, pgx.Identifier{table}.Sanitize()), tenantID)
+		rows, err := db.Query(ctx, fmt.Sprintf(`SELECT to_jsonb(x) FROM %s x WHERE tenant_id = $1`, sanitizeTable(table)), tenantID)
 		require.NoError(t, err, table)
 		list, err := pgx.CollectRows(rows, pgx.RowTo[map[string]any])
 		require.NoError(t, err, table)
@@ -290,8 +281,8 @@ func testPersonIsErased(t *testing.T, ctx context.Context, db *filledDatabase, k
 	nextDoor := db.fingerprints(t, ctx, neighbour)
 
 	svc := personaldata.New(cfg, db.Pool, postgres.NewTxManager(db.Pool), nil)
-	scoped := tenant.WithScope(ctx, tenant.Scope{TenantID: shop, CompanyID: company, UserID: rowID(db, shop, "users", 1), Role: "owner"})
-	strangers := tenant.WithScope(ctx, tenant.Scope{TenantID: neighbour, CompanyID: rowID(db, neighbour, "companies", 0), UserID: rowID(db, neighbour, "users", 1), Role: "owner"})
+	scoped := tenant.WithScope(ctx, tenant.Scope{TenantID: shop, CompanyID: company, UserID: rowID(db, shop, "workspace_members", 1), Role: "owner"})
+	strangers := tenant.WithScope(ctx, tenant.Scope{TenantID: neighbour, CompanyID: rowID(db, neighbour, "companies", 0), UserID: rowID(db, neighbour, "workspace_members", 1), Role: "owner"})
 
 	_, err = svc.Create(strangers, personaldata.NewRequest{PersonKind: kind, PersonID: p.id, Kind: personaldata.KindErase})
 	require.Error(t, err, "another workspace asked for this person")
@@ -309,7 +300,7 @@ func testPersonIsErased(t *testing.T, ctx context.Context, db *filledDatabase, k
 		schedule := rowID(db, shop, "report_schedules", 0)
 		var others []string
 		require.NoError(t, db.QueryRow(ctx, `SELECT recipients FROM report_schedules WHERE tenant_id = $1 AND id = $2`, shop, schedule).Scan(&others))
-		_, err = db.Exec(ctx, `UPDATE report_schedules t SET recipients = ARRAY['books@example.test', (SELECT upper(email) FROM users WHERE id::text = $2)]
+		_, err = db.Exec(ctx, `UPDATE report_schedules t SET recipients = ARRAY['books@example.test', (SELECT upper(email) FROM workspace_members WHERE id::text = $2)]
 			WHERE t.tenant_id = $1 AND t.id = $3`, shop, p.account, schedule)
 		require.NoError(t, err)
 		details, err := svc.Get(scoped, request.ID)
@@ -328,7 +319,7 @@ func testPersonIsErased(t *testing.T, ctx context.Context, db *filledDatabase, k
 	require.Contains(t, archive["README.txt"], ".csv")
 	require.Subset(t, keys(archive), []string{"files/picture.png", "files/scan", "files/issued"})
 	for file, text := range archive {
-		require.NotContains(t, text, rowID(db, shop, "users", 1), "%s holds someone else's data", file)
+		require.NotContains(t, text, rowID(db, shop, "workspace_members", 1), "%s holds someone else's data", file)
 	}
 	require.Contains(t, archive["README.txt"]+archive[map[string]string{"customers": "customer-details.csv", "employees": "staff-file.csv"}[personTable]], email)
 
@@ -368,9 +359,6 @@ func testPersonIsErased(t *testing.T, ctx context.Context, db *filledDatabase, k
 			personal[d.Table] = map[string]bool{"raw_payload": true, "updated_at": true}
 		}
 		id := rowID(db, shop, d.Table, 0)
-		if d.Table == "calendly_booking_outbox" {
-			id = slices.Min(slices.Collect(maps.Keys(before[d.Table])))
-		}
 		was, is := before[d.Table][id], after[d.Table][id]
 		require.NotNil(t, was, d.Table)
 		require.NotNil(t, is, "%s: the record itself is gone", d.Table)
@@ -378,7 +366,7 @@ func testPersonIsErased(t *testing.T, ctx context.Context, db *filledDatabase, k
 			personal[d.Table][column] = true
 			_, assigned := d.Set[column]
 			// These say which account it was, and the account is erased itself.
-			if assigned || column == "user_id" || column == "profile_id" || column == "pad_profile_id" {
+			if assigned || column == "user_id" || column == "profile_id" {
 				continue
 			}
 			if text, ok := was[column].(string); ok && len(text) >= 32 {
@@ -476,7 +464,7 @@ func TestPersonalData_InEveryTable(t *testing.T) {
 	// Triggers that check one record against another refuse made-up rows. They are
 	// covered by TestPrivacyRequest in erp, on records the application wrote.
 	for _, table := range db.tables {
-		_, err := db.Exec(ctx, `ALTER TABLE `+pgx.Identifier{table}.Sanitize()+` DISABLE TRIGGER USER`)
+		_, err := db.Exec(ctx, `ALTER TABLE `+sanitizeTable(table)+` DISABLE TRIGGER USER`)
 		require.NoError(t, err)
 	}
 	t.Run("every table that names a person is declared", func(t *testing.T) { testPersonalDataIsDeclared(t, db) })

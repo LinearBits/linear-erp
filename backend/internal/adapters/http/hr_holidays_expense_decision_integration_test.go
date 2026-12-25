@@ -98,7 +98,7 @@ func TestPayrollHolidaysAndManualTimesheetEntries(t *testing.T) {
 		deps.Registry.Register(plugincaps.CapHRCalendar, cal)
 	}
 	svc := payrollservice.New(deps)
-	scoped := tenant.WithScope(ctx, tenant.Scope{TenantID: tenantID, CompanyID: companyID, UserID: "it-payroll-user", Role: "tenant_admin"})
+	scoped := tenant.WithScope(ctx, tenant.Scope{TenantID: tenantID, CompanyID: companyID, UserID: "00000000-0000-4000-8000-000000000601", Role: "tenant_admin"})
 	res, err := svc.ProcessPayroll(scoped, payrolltypes.ProcessPayrollRequest{PeriodStart: "2026-06-01", PeriodEnd: "2026-06-30", RunNumber: "PR-HOLIDAY-1"})
 	if err != nil {
 		t.Fatal(err)

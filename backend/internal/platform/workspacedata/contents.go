@@ -13,23 +13,20 @@ import (
 // leftOutTables are not part of a copy: they hold sign-in material or the
 // server's own bookkeeping, and nothing of the business.
 var leftOutTables = map[string]string{
-	"approval_token_nonces":            "one-time approval links",
-	"auth_tokens":                      "sign-in tokens",
-	"auth_totp_used_steps":             "sign-in codes",
-	"calendly_calendar_oauth_states":   "calendar connections being set up",
-	"document_locks":                   "who has a record open right now",
-	"event_outbox":                     "messages between parts of the server",
-	"event_outbox_dead":                "messages between parts of the server",
-	"event_outbox_deliveries":          "messages between parts of the server",
-	"gift_card_pins":                   "gift card PINs",
-	"http_idempotency_keys":            "repeated requests the server recognises",
-	"idempotency_records":              "repeated requests the server recognises",
-	"notification_email_outbox":        "emails waiting to be sent",
-	"user_sessions":                    "sign-in sessions",
-	"webhook_delivery_queue":           "webhook calls waiting to be sent",
-	"workspace_exports":                "the list of these copies",
-	"plugin_webhook_dead_letters":      "webhook calls that failed",
-	"admin_feedback_digest_deliveries": "emails waiting to be sent",
+	"approval_token_nonces":       "one-time approval links",
+	"auth_tokens":                 "sign-in tokens",
+	"auth_totp_used_steps":        "sign-in codes",
+	"document_locks":              "who has a record open right now",
+	"event_outbox":                "messages between parts of the server",
+	"event_outbox_dead":           "messages between parts of the server",
+	"event_outbox_deliveries":     "messages between parts of the server",
+	"gift_card_pins":              "gift card PINs",
+	"http_idempotency_keys":       "repeated requests the server recognises",
+	"idempotency_records":         "repeated requests the server recognises",
+	"user_sessions":               "sign-in sessions",
+	"webhook_delivery_queue":      "webhook calls waiting to be sent",
+	"workspace_exports":           "the list of these copies",
+	"plugin_webhook_dead_letters": "webhook calls that failed",
 }
 
 var (

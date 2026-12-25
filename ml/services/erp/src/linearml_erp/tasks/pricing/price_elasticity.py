@@ -52,7 +52,7 @@ class PriceElasticity(TabularSupervisedTask):
     domain: ClassVar[str] = "pricing"
     title: ClassVar[str] = "Price elasticity"
     description: ClassVar[str] = "Model demand as a function of price to find optimal pricing."
-    output_target: ClassVar[str] = "ml.predictions"
+    output_target: ClassVar[str] = "erp.ml_predictions"
 
     objective: ClassVar[str] = "regression"
     sql: ClassVar[str] = SQL

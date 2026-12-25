@@ -16,7 +16,7 @@ func init() {
 		TenantScoped:  true,
 		CompanyScoped: false,
 		AllowedFilterFields: entitypolicy.MergeDefaultFilterFields(
-			"auth_user_id", "user_id", "is_active", "role_id", "role_type", "role_name", "base_role_type",
+			"member_id", "user_id", "is_active", "role_id", "role_type", "role_name", "base_role_type",
 		),
 	})
 	entitypolicy.Register("notification", entitypolicy.Behavior{

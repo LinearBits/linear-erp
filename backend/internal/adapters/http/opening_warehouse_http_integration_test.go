@@ -5,15 +5,12 @@ package http_test
 import (
 	"context"
 	"net/http"
-	"os"
-	"path/filepath"
 	"strings"
 	"testing"
 
 	"github.com/google/uuid"
 
 	"github.com/LinearBits/linear-erp/internal/testutil"
-	"github.com/LinearBits/linear-erp/internal/testutil/schemasql"
 )
 
 func TestOpeningWarehouseStockHTTPFlow(t *testing.T) {
@@ -222,11 +219,36 @@ func TestBatchExpiryCalendarMigration(t *testing.T) {
           '[{"product_id":"p","batch_number":"B","expiry_date":"2030-05-31"}]');`); err != nil {
 		t.Fatal(err)
 	}
-	migration, err := os.ReadFile(filepath.Join(schemasql.MigrationsDir(), "20261202213500_erp_batch_expiry_calendar_date.sql"))
-	if err != nil {
-		t.Fatal(err)
-	}
-	if _, err := tx.Exec(ctx, string(migration)); err != nil {
+	// Consolidated from 20261202213500_erp_batch_expiry_calendar_date.sql
+	migration := `
+CREATE TEMP TABLE erp_batch_receipt_expiries ON COMMIT DROP AS
+SELECT DISTINCT ON (b.id) b.id, candidate.day
+FROM goods_receipts r
+CROSS JOIN LATERAL jsonb_array_elements(
+    CASE WHEN jsonb_typeof(r.items) = 'array' THEN r.items ELSE '[]'::jsonb END
+) item
+JOIN batches b ON b.tenant_id = r.tenant_id AND b.company_id = r.company_id
+    AND b.product_id = item->>'product_id' AND b.batch_number = item->>'batch_number'
+CROSS JOIN LATERAL (VALUES
+    ((b.expiry_date AT TIME ZONE 'UTC')::date - 1),
+    ((b.expiry_date AT TIME ZONE 'UTC')::date),
+    ((b.expiry_date AT TIME ZONE 'UTC')::date + 1)
+) candidate(day)
+WHERE b.expiry_date IS NOT NULL AND r.status = 'received'
+    AND item->>'expiry_date' = to_char(candidate.day, 'YYYY-MM-DD')
+    AND abs(extract(epoch FROM (b.expiry_date AT TIME ZONE 'UTC') - candidate.day::timestamp)) <= 14 * 3600
+ORDER BY b.id, r.created_at, r.id;
+
+ALTER TABLE batches ALTER COLUMN expiry_date TYPE date USING
+    CASE WHEN (expiry_date AT TIME ZONE 'UTC')::time = time '00:00'
+         THEN (expiry_date AT TIME ZONE 'UTC')::date
+         ELSE expiry_date::date END;
+
+UPDATE batches b
+SET expiry_date = r.day
+FROM erp_batch_receipt_expiries r
+WHERE b.id = r.id AND b.expiry_date IS DISTINCT FROM r.day;`
+	if _, err := tx.Exec(ctx, migration); err != nil {
 		t.Fatal(err)
 	}
 	for _, zone := range []string{"America/Chicago", "Pacific/Kiritimati"} {

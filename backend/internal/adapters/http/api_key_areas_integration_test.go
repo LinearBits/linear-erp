@@ -164,7 +164,7 @@ func TestAPIKeyAreasStayWithinTheirCreator(t *testing.T) {
 	}
 	staff := func(roleID string, branches ...string) string {
 		id := w.member("employee")
-		w.exec(`UPDATE user_roles SET role_id = $2, warehouse_ids = COALESCE($3::text[], '{}') WHERE auth_user_id = $1`, id, roleID, branches)
+		w.exec(`UPDATE user_roles SET role_id = $2, warehouse_ids = COALESCE($3::text[], '{}') WHERE member_id = $1`, id, roleID, branches)
 		return id
 	}
 	refused := func(user, says string, scopes ...string) {
@@ -215,9 +215,9 @@ func TestAPIKeyAreasStayWithinTheirCreator(t *testing.T) {
 	}
 
 	// The key loses what its creator loses, at the next request.
-	w.exec(`UPDATE user_roles SET warehouse_ids = ARRAY[$2] WHERE auth_user_id = $1`, keeper, uuid.NewString())
+	w.exec(`UPDATE user_roles SET warehouse_ids = ARRAY[$2] WHERE member_id = $1`, keeper, uuid.NewString())
 	w.wants(secret, http.MethodGet, "/entities/Vendor", nil, http.StatusUnauthorized)
-	w.exec(`UPDATE user_roles SET warehouse_ids = '{}', role_id = $2 WHERE auth_user_id = $1`, keeper, custom(`{}`, "warehouse:view"))
+	w.exec(`UPDATE user_roles SET warehouse_ids = '{}', role_id = $2 WHERE member_id = $1`, keeper, custom(`{}`, "warehouse:view"))
 	w.wants(secret, http.MethodGet, "/entities/Warehouse", nil, http.StatusOK)
 	w.wants(secret, http.MethodGet, "/entities/Vendor", nil, http.StatusForbidden)
 }

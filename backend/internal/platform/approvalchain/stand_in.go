@@ -115,7 +115,7 @@ func StandInsOf(ctx context.Context, q rowQuerier, userID string, now time.Time)
 	}
 	scope := tenant.FromContext(ctx)
 	rows, err := q.Query(ctx, approverAssignmentsQuery+`
-  AND ur.auth_user_id::text = ANY($3)`, scope.TenantID, scope.CompanyID, ids)
+  AND ur.member_id::text = ANY($3)`, scope.TenantID, scope.CompanyID, ids)
 	if err != nil {
 		return nil, fmt.Errorf("look up the roles of absent approvers: %w", err)
 	}

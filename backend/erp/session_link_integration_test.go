@@ -27,17 +27,17 @@ func TestOpeningAWorkspaceLinksTheAccountToTheProfile(t *testing.T) {
 
 	newProfile := func(email string) string {
 		id := uuid.NewString()
-		_, err := pool.Exec(ctx, `INSERT INTO profiles (id, email) VALUES ($1, $2)`, id, email)
+		_, err := pool.Exec(ctx, `INSERT INTO identity.users (id, email) VALUES ($1, $2)`, id, email)
 		require.NoError(t, err)
-		t.Cleanup(func() { _, _ = pool.Exec(context.Background(), `DELETE FROM profiles WHERE id = $1`, id) })
+		t.Cleanup(func() { _, _ = pool.Exec(context.Background(), `DELETE FROM identity.users WHERE id = $1`, id) })
 		return id
 	}
 	newAccount := func(email string) string {
 		id := uuid.NewString()
-		_, err := pool.Exec(ctx, `INSERT INTO users (id, tenant_id, email, password_hash, full_name, status, default_tenant_id, default_company_id, created_at, updated_at)
+		_, err := pool.Exec(ctx, `INSERT INTO workspace_members (id, tenant_id, email, password_hash, full_name, status, default_tenant_id, default_company_id, created_at, updated_at)
 			VALUES ($1, $2, $3, 'x', 'Added by hand', 'active', $2, $4, now(), now())`, id, tenantID, email, companyID)
 		require.NoError(t, err)
-		_, err = pool.Exec(ctx, `INSERT INTO user_roles (id, auth_user_id, tenant_id, company_id, role_type, is_active, is_default, created_at, updated_at)
+		_, err = pool.Exec(ctx, `INSERT INTO user_roles (id, member_id, tenant_id, company_id, role_type, is_active, is_default, created_at, updated_at)
 			VALUES ($1, $2, $3, $4, 'cashier', true, true, now(), now())`, uuid.NewString(), id, tenantID, companyID)
 		require.NoError(t, err)
 		return id
@@ -55,7 +55,7 @@ func TestOpeningAWorkspaceLinksTheAccountToTheProfile(t *testing.T) {
 	}
 	linked := func(userID string) string {
 		var id string
-		require.NoError(t, pool.QueryRow(ctx, `SELECT COALESCE(pad_profile_id::text, '') FROM users WHERE id = $1`, userID).Scan(&id))
+		require.NoError(t, pool.QueryRow(ctx, `SELECT COALESCE(user_id::text, '') FROM workspace_members WHERE id = $1`, userID).Scan(&id))
 		return id
 	}
 

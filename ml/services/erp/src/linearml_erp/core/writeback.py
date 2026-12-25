@@ -2,8 +2,9 @@
 
 Two destinations:
 
-* **Safe default** — the Python-owned ``ml.<table>`` schema (or a Parquet file
-  when the DB is unavailable). Nothing in the ERP's business tables is touched.
+* **Safe default** — the ``erp.ml_*`` prediction tables (``erp`` schema, ``ml_``
+  prefix; or a Parquet file when the DB is unavailable). Nothing in the ERP's
+  business tables is touched.
 * **Opt-in ERP adapters** — when ``settings.write_to_erp`` is true, predictions
   are routed by each task's ``output_target`` into the ERP's own tables
   (``ai_predictions``, ``customers.ai_segment*``, pgvector embedding columns). These require a WRITABLE role and are never used
@@ -91,11 +92,13 @@ def _vector_literal(vec: Any) -> str | None:
 # Safe default: the ml-owned schema (Parquet fallback).
 # --------------------------------------------------------------------------- #
 def _ml_table(target: str | None) -> str:
-    if target and target.startswith("ml."):
-        name = target.split(".", 1)[1]
-        if name.isidentifier():
-            return name
-    return "predictions"
+    if target:
+        name: str | None = None
+        if target.startswith(("erp.ml_", "ml.")):
+            name = target.split(".", 1)[1]
+        if name and name.isidentifier():
+            return name if name.startswith("ml_") else f"ml_{name}"
+    return "ml_predictions"
 
 
 def _normalize(task: str, preds: Predictions, ctx: TenantCtx) -> pd.DataFrame:
@@ -121,7 +124,7 @@ def _normalize(task: str, preds: Predictions, ctx: TenantCtx) -> pd.DataFrame:
 
 
 def _write_ml(task: str, preds: Predictions, ctx: TenantCtx, target: str | None) -> dict[str, Any]:
-    """Write to ``ml.<table>`` with a Parquet fallback if the DB is unavailable."""
+    """Write to ``erp.ml_*`` with a Parquet fallback if the DB is unavailable."""
     table = _ml_table(target)
     norm = _normalize(task, preds, ctx)
     try:
@@ -148,16 +151,16 @@ def write(
     task: str,
     preds: Predictions,
     ctx: TenantCtx,
-    output_target: str = "ml.predictions",
+    output_target: str = "erp.ml_predictions",
 ) -> dict[str, Any]:
     """Persist predictions, routing by ``output_target``.
 
-    The safe ml schema is always used unless ``settings.write_to_erp`` is on and
-    the target names an ERP destination. ERP adapter failures fall back to the
-    ml schema so scoring never crashes on a writeback error.
+    The safe ``erp.ml_*`` tables are always used unless ``settings.write_to_erp``
+    is on and the target names an ERP destination. ERP adapter failures fall
+    back to ``erp.ml_*`` so scoring never crashes on a writeback error.
     """
-    target = output_target or "ml.predictions"
-    if get_settings().write_to_erp and not target.startswith("ml."):
+    target = output_target or "erp.ml_predictions"
+    if get_settings().write_to_erp and not target.startswith(("erp.ml_", "ml.")):
         try:
             return _write_erp(task, preds, ctx, target)
         except Exception as exc:

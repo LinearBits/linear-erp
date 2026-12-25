@@ -62,7 +62,7 @@ func TestBootstrapAssignTenantAdmin_RejectsExistingRole(t *testing.T) {
 	t.Setenv("APP_ENV", "development")
 
 	svc := bootstrapSvcWithRoles(t, []map[string]any{{
-		"id": "r1", "auth_user_id": "u1", "tenant_id": testBootstrapTenantID,
+		"id": "r1", "member_id": "u1", "tenant_id": testBootstrapTenantID,
 		"role_type": "cashier", "is_active": true,
 	}})
 	ctx := bootstrapCtx("u1")
@@ -101,7 +101,7 @@ func TestBootstrapAssignTenantAdmin_RejectsExistingTenantAdmin(t *testing.T) {
 	t.Setenv("APP_ENV", "development")
 
 	svc := bootstrapSvcWithRoles(t, []map[string]any{{
-		"id": "r1", "auth_user_id": "u1", "tenant_id": testBootstrapTenantID,
+		"id": "r1", "member_id": "u1", "tenant_id": testBootstrapTenantID,
 		"role_type": "tenant_admin", "is_active": true,
 	}})
 	ctx := bootstrapCtx("u1")

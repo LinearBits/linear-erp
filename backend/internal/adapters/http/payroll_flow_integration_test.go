@@ -61,7 +61,7 @@ func TestPayrollHTTPFlow(t *testing.T) {
 		if err != nil {
 			t.Fatalf("new function handler: %v", err)
 		}
-		handler := testutil.NewIntegrationScopeMiddleware(tenantID, companyID, "it-payroll-user", "tenant_admin")(fh.Routes())
+		handler := testutil.NewIntegrationScopeMiddleware(tenantID, companyID, "00000000-0000-4000-8000-000000000601", "tenant_admin")(fh.Routes())
 
 		body, _ := json.Marshal(map[string]any{
 			"payroll_run_id": testutil.PayrollRunID,
@@ -119,7 +119,7 @@ func TestPayrollHTTPFlow(t *testing.T) {
 		if err != nil {
 			t.Fatalf("new function handler: %v", err)
 		}
-		handler := testutil.NewIntegrationScopeMiddleware(tenantID, companyID, "it-payroll-user", "tenant_admin")(fh.Routes())
+		handler := testutil.NewIntegrationScopeMiddleware(tenantID, companyID, "00000000-0000-4000-8000-000000000601", "tenant_admin")(fh.Routes())
 
 		body, _ := json.Marshal(map[string]any{
 			"tenant_id":  tenantID,

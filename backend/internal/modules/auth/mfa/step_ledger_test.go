@@ -3,7 +3,6 @@ package mfa
 import (
 	"context"
 	"errors"
-	"strconv"
 	"sync"
 	"sync/atomic"
 	"testing"
@@ -148,19 +147,19 @@ func TestPostgresTOTPStepLedger(t *testing.T) {
 	// Users are unique per run so the shared database's rows never collide.
 	// A step belongs to an account and carries that account's own tenant:
 	// u1 and u4 are tenant accounts, u2 and u3 tenant-less ones.
-	run := "totp-ledger-" + strconv.FormatInt(time.Now().UnixNano(), 36) + "-"
-	u1, u2, u3, u4 := run+"u1", run+"u2", run+"u3", run+"u4"
+	u1, u2, u3, u4 := uuid.NewString(), uuid.NewString(), uuid.NewString(), uuid.NewString()
+	userIDs := []string{u1, u2, u3, u4}
 	tenantID := uuid.NewString()
 	t.Cleanup(func() {
-		_, _ = pool.Exec(context.Background(), `DELETE FROM auth_totp_used_steps WHERE user_id LIKE $1`, run+"%")
-		_, _ = pool.Exec(context.Background(), `DELETE FROM users WHERE id LIKE $1`, run+"%")
+		_, _ = pool.Exec(context.Background(), `DELETE FROM auth_totp_used_steps WHERE user_id = ANY($1::uuid[])`, userIDs)
+		_, _ = pool.Exec(context.Background(), `DELETE FROM workspace_members WHERE id = ANY($1::uuid[])`, userIDs)
 		_, _ = pool.Exec(context.Background(), `DELETE FROM tenants WHERE id = $1`, tenantID)
 	})
 	if _, err := pool.Exec(ctx, `INSERT INTO tenants (id, name) VALUES ($1, 'totp ledger tenant')`, tenantID); err != nil {
 		t.Fatalf("insert tenant: %v", err)
 	}
 	for userID, userTenant := range map[string]*string{u1: &tenantID, u2: nil, u3: nil, u4: &tenantID} {
-		if _, err := pool.Exec(ctx, `INSERT INTO users (id, tenant_id, email, password_hash, status) VALUES ($1, $2, $3, 'x', 'active')`,
+		if _, err := pool.Exec(ctx, `INSERT INTO workspace_members (id, tenant_id, email, password_hash, status) VALUES ($1, $2, $3, 'x', 'active')`,
 			userID, userTenant, userID+"@example.com"); err != nil {
 			t.Fatalf("insert user %s: %v", userID, err)
 		}

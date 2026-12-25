@@ -71,7 +71,7 @@ func newTableWorld(t *testing.T, source string) *tableWorld {
 		d.Registry.Register(plugincaps.CapVisitDeposits, salesservice.NewService(d).(plugincaps.VisitDepositsPort))
 		return reservationsmodule.NewModule(d)
 	})}
-	if _, err := finance.SeedChartOfAccounts(w.scope("it-comms-user"), financetypes.SeedChartOfAccountsRequest{}); err != nil {
+	if _, err := finance.SeedChartOfAccounts(w.scope(itCommsUserID), financetypes.SeedChartOfAccountsRequest{}); err != nil {
 		t.Fatalf("seed the chart of accounts: %v", err)
 	}
 	house := uuid.NewString()
@@ -317,7 +317,7 @@ func TestReservation_MoneyGoesBackByWhoMayRefund(t *testing.T) {
 		req := httptest.NewRequest(http.MethodPost, "/functions/"+function, bytes.NewReader(raw))
 		req.Header.Set("Content-Type", "application/json")
 		rec := httptest.NewRecorder()
-		testutil.NewIntegrationScopeMiddleware(w.tenantID, w.companyID, "it-comms-user", role)(w.api).ServeHTTP(rec, req)
+		testutil.NewIntegrationScopeMiddleware(w.tenantID, w.companyID, itCommsUserID, role)(w.api).ServeHTTP(rec, req)
 		return rec
 	}
 	undo := map[string]any{"id": id, "reason": "Wrong guest", "idempotency_key": "undo"}

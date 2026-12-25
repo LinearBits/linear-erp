@@ -26,7 +26,7 @@ var defaultListEntityTables = map[string]string{
 	"entityrevisions":  "entity_revisions",
 	"role":             "roles",
 	"userrole":         "user_roles",
-	"user":             "users",
+	"user":             "workspace_members",
 	"workflow":         "workflows",
 	"workflowtemplate": "workflow_templates",
 	"notification":     "notifications",

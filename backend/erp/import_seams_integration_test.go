@@ -22,7 +22,7 @@ func openAppShop(ctx context.Context, t *testing.T, apps ...string) (*checkoutSh
 	t.Cleanup(func() { crud.SetDefaultRegistryForTest(registered) })
 	till := openCheckoutShop(ctx, t)
 	shop := &rolesShop{t: t, ctx: ctx, rt: till.rt, pool: till.pool, tenantID: till.tenantID, companyID: till.companyID}
-	require.NoError(t, till.pool.QueryRow(ctx, `SELECT email, pad_profile_id::text FROM users WHERE tenant_id = $1 AND full_name = 'Checkout Owner'`, till.tenantID).Scan(&shop.owner, &shop.ownerProfile))
+	require.NoError(t, till.pool.QueryRow(ctx, `SELECT email, user_id::text FROM workspace_members WHERE tenant_id = $1 AND full_name = 'Checkout Owner'`, till.tenantID).Scan(&shop.owner, &shop.ownerProfile))
 	im := openImporter(ctx, t, shop)
 	for _, app := range apps {
 		im.exec(`INSERT INTO tenant_modules (id, tenant_id, company_id, module_id, module_code, enabled, status, created_at, updated_at, raw_payload)

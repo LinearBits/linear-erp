@@ -19,10 +19,10 @@ func (r *Runtime) linkProfile(ctx context.Context, userID, profileID, email stri
 	}
 	err := r.inBypassTx(ctx, func(txCtx context.Context, tx pgx.Tx) error {
 		_, err := tx.Exec(txCtx, `
-			UPDATE users u SET pad_profile_id = $2::uuid, updated_at = now()
-			 WHERE u.id = $1 AND u.pad_profile_id IS NULL AND u.deleted_at IS NULL AND lower(u.email) = $3
-			   AND NOT EXISTS (SELECT 1 FROM users o
-			                    WHERE o.pad_profile_id = $2::uuid AND o.deleted_at IS NULL
+			UPDATE workspace_members u SET user_id = $2::uuid, updated_at = now()
+			 WHERE u.id = $1 AND u.user_id IS NULL AND u.deleted_at IS NULL AND lower(u.email) = $3
+			   AND NOT EXISTS (SELECT 1 FROM workspace_members o
+			                    WHERE o.user_id = $2::uuid AND o.deleted_at IS NULL
 			                      AND o.tenant_id IS NOT DISTINCT FROM u.tenant_id)`,
 			userID, padProfile, email)
 		return err

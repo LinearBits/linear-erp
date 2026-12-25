@@ -43,7 +43,7 @@ func newEmptyMigratedDB(t *testing.T, ctx context.Context) *pgxpool.Pool {
 		_, _ = admin.Exec(context.Background(), "SELECT pg_terminate_backend(pid) FROM pg_stat_activity WHERE datname = $1 AND pid <> pg_backend_pid()", name)
 		_, _ = admin.Exec(context.Background(), "DROP DATABASE IF EXISTS "+pgx.Identifier{name}.Sanitize())
 	})
-	cfg, err := dbsafety.ConfigForDatabase(dsn, name)
+	cfg, err := testutil.IntegrationPoolConfigForDatabase(dsn, name)
 	if err != nil {
 		t.Fatal(err)
 	}

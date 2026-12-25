@@ -52,17 +52,27 @@ func rowTestSQL(col string, value any, arg func(any) string) (string, error) {
 	case nil:
 		return "COALESCE(" + col + "::text, '') = ''", nil
 	case string:
+		if v == "-no-owner-" {
+			return "FALSE", nil
+		}
 		return col + " = " + arg(v), nil
 	case map[string]any:
 		values, ok := v["$in"].([]any)
 		if !ok || len(v) != 1 {
 			break
 		}
-		if len(values) == 0 {
+		filtered := make([]any, 0, len(values))
+		for _, one := range values {
+			if s, ok := one.(string); ok && s == "-no-owner-" {
+				continue
+			}
+			filtered = append(filtered, one)
+		}
+		if len(filtered) == 0 {
 			return "FALSE", nil
 		}
-		placeholders := make([]string, len(values))
-		for i, one := range values {
+		placeholders := make([]string, len(filtered))
+		for i, one := range filtered {
 			placeholders[i] = arg(one)
 		}
 		return col + " IN (" + strings.Join(placeholders, ", ") + ")", nil

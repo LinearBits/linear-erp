@@ -45,7 +45,7 @@ func (im *importer) left(text string) []string {
 	rows, err := im.pool.Query(im.ctx, `
 		SELECT DISTINCT quote_ident(n.nspname) || '.' || quote_ident(c.relname) FROM pg_class c JOIN pg_namespace n ON n.oid = c.relnamespace
 		  JOIN pg_attribute a ON a.attrelid = c.oid AND a.attname = 'tenant_id' AND NOT a.attisdropped
-		 WHERE c.relkind = 'r' AND n.nspname IN ('public','kernel','commerce','supply','finance','people','crm_ops','analytics','automation')`)
+		 WHERE c.relkind = 'r' AND n.nspname IN ('public','erp')`)
 	require.NoError(im.at, err)
 	var tables []string
 	for rows.Next() {
@@ -130,7 +130,7 @@ func TestErasureReachesWhatOtherAppsKeep(t *testing.T) {
 	t.Run("an employee's papers go and the shop's work stays", func(t *testing.T) {
 		im.at = t
 		employee := im.one(`SELECT id FROM employees WHERE tenant_id = $1 AND full_name = 'Cara Cashier'`, im.tenantID)
-		account := im.one(`SELECT id FROM users WHERE tenant_id = $1 AND employee_id = $2`, im.tenantID, employee)
+		account := im.one(`SELECT id FROM workspace_members WHERE tenant_id = $1 AND employee_id = $2`, im.tenantID, employee)
 		session := im.one(`SELECT id FROM cashier_sessions WHERE tenant_id = $1 LIMIT 1`, im.tenantID)
 		paper := im.save("EmployeeDocument", map[string]any{"employee_id": employee, "doc_type": "passport", "title": "Passport"})["id"].(string)
 		task := im.save("Task", map[string]any{"title": "Fix the freezer"})["id"].(string)

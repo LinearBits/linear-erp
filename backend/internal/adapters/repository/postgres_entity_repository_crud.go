@@ -188,8 +188,8 @@ func (r *PostgresEntityRepository) prepareCreate(ctx context.Context, entity str
 	}
 	if entityKey == "userrole" &&
 		userRoleRequiresAuthUserID(payload) &&
-		strings.TrimSpace(asString(payload["auth_user_id"])) == "" {
-		return nil, apperr.BadRequest("auth_user_id is required for active UserRole")
+		strings.TrimSpace(asString(payload["member_id"])) == "" {
+		return nil, apperr.BadRequest("member_id is required for active UserRole")
 	}
 
 	if strings.TrimSpace(asString(payload["id"])) == "" {

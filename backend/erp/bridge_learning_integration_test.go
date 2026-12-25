@@ -36,13 +36,13 @@ func newLearnWorkspace(ctx context.Context, t *testing.T, rt *Runtime, pool *pgx
 	res, err := provision(ctx, rt, email, "Learn Co "+uuid.NewString()[:6])
 	require.NoError(t, err)
 	ws := learnWorkspace{tenantID: res.TenantID, companyID: res.CompanyID, userID: res.ERPUserID, profileID: uuid.NewString(), email: email}
-	_, err = pool.Exec(ctx, `INSERT INTO public.profiles (id) VALUES ($1::uuid)`, ws.profileID)
+	_, err = pool.Exec(ctx, `INSERT INTO identity.users (id) VALUES ($1::uuid)`, ws.profileID)
 	require.NoError(t, err)
-	_, err = pool.Exec(ctx, `UPDATE users SET pad_profile_id = $2::uuid WHERE id = $1`, ws.userID, ws.profileID)
+	_, err = pool.Exec(ctx, `UPDATE workspace_members SET user_id = $2::uuid WHERE id = $1`, ws.userID, ws.profileID)
 	require.NoError(t, err)
 	require.NoError(t, pool.QueryRow(ctx, `
 		SELECT e.id FROM employees e
-		 WHERE e.tenant_id = $1::uuid AND e.company_id = $2 AND (e.user_id = $3 OR e.id = (SELECT employee_id FROM users WHERE id = $3))
+		 WHERE e.tenant_id = $1::uuid AND e.company_id = $2 AND (e.user_id = $3 OR e.id = (SELECT employee_id FROM workspace_members WHERE id = $3))
 		 LIMIT 1`, ws.tenantID, ws.companyID, ws.userID).Scan(&ws.employeeID), "the owner has an employee record")
 	// Training is an optional app a new shop workspace starts without.
 	_, err = pool.Exec(ctx, `UPDATE tenant_modules SET enabled = true WHERE tenant_id = $1::uuid AND module_code = 'training'`, ws.tenantID)
@@ -190,11 +190,11 @@ func TestImportLearnCoursesEnforcesTrainingCreate(t *testing.T) {
 	cashier := uniqueEmail("cashier")
 	cashierID := uuid.NewString()
 	_, err = pool.Exec(ctx, `
-		INSERT INTO users (id, tenant_id, email, full_name, status, linearbits_member, created_at, updated_at)
+		INSERT INTO workspace_members (id, tenant_id, email, full_name, status, linearbits_member, created_at, updated_at)
 		VALUES ($1, $2::uuid, $3, 'Cashier', 'active', true, now(), now())`, cashierID, ws.tenantID, cashier)
 	require.NoError(t, err)
 	_, err = pool.Exec(ctx, `
-		INSERT INTO user_roles (id, auth_user_id, tenant_id, company_id, role_type, is_default, is_active, status, assigned_date, created_at, updated_at)
+		INSERT INTO user_roles (id, member_id, tenant_id, company_id, role_type, is_default, is_active, status, assigned_date, created_at, updated_at)
 		VALUES ($1, $2, $3::uuid, $4, 'pos_cashier', true, true, 'active', now(), now(), now())`, uuid.NewString(), cashierID, ws.tenantID, ws.companyID)
 	require.NoError(t, err)
 	_, err = rt.ImportLearnCourses(ctx, ImportLearnCoursesRequest{Email: cashier, TenantID: ws.tenantID, CompanyID: ws.companyID, Courses: []LearnCatalogCourse{course}})

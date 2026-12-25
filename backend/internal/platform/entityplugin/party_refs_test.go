@@ -30,9 +30,9 @@ func (d companyDirectory) Get(_ context.Context, entity, id string) (map[string]
 }
 
 func (d companyDirectory) List(_ context.Context, _ string, filters map[string]any, _, _ int32) ([]map[string]any, int64, error) {
-	id, _ := filters["auth_user_id"].(string)
+	id, _ := filters["member_id"].(string)
 	if d.users[id] {
-		return []map[string]any{{"auth_user_id": id}}, 1, nil
+		return []map[string]any{{"member_id": id}}, 1, nil
 	}
 	return nil, 0, nil
 }

@@ -73,7 +73,11 @@ func newFixture(t *testing.T) *fixture {
 	testutil.SeedIntegrationTenantAndCompany(ctx, t, db, tenantID, companyID, "Flow Integration Tenant", "Performance IT")
 	port := crud.NewCRUDPort(repository.NewPostgresEntityRepository(db))
 	reg := pluginkit.NewServiceRegistry()
-	reg.Register(plugincaps.CapAuthorization, approverAuth{approvers: map[string]bool{"hr-user": true, "reviewer-approver": true}})
+	const (
+		perfHRUserID       = "00000000-0000-4000-8000-000000000401"
+		perfApproverUserID = "00000000-0000-4000-8000-000000000402"
+	)
+	reg.Register(plugincaps.CapAuthorization, approverAuth{approvers: map[string]bool{perfHRUserID: true, perfApproverUserID: true}})
 	txMgr := typedrepo.NewTxManager(db)
 	return &fixture{
 		ctx: ctx, db: db, port: port, txMgr: txMgr, tenantID: tenantID, companyID: companyID,
@@ -152,7 +156,7 @@ func TestMyReviewsPicksPublishedHistoryBeforeLimiting(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	out, err := f.svc.GetMyReviews(f.as("reviewee-user", employee), nil)
+	out, err := f.svc.GetMyReviews(f.as("00000000-0000-4000-8000-000000000403", employee), nil)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -165,10 +169,10 @@ func TestMyReviewsPicksPublishedHistoryBeforeLimiting(t *testing.T) {
 func TestPerformanceReviewLifecycle(t *testing.T) {
 	f := newFixture(t)
 	reviewee, reviewer, other := f.employee(t), f.employee(t), f.employee(t)
-	asReviewee := f.as("reviewee-user", reviewee)
-	asReviewer := f.as("reviewer-user", reviewer)
-	asOther := f.as("other-user", other)
-	asHR := f.as("hr-user", "")
+	asReviewee := f.as("00000000-0000-4000-8000-000000000403", reviewee)
+	asReviewer := f.as("00000000-0000-4000-8000-000000000404", reviewer)
+	asOther := f.as("00000000-0000-4000-8000-000000000405", other)
+	asHR := f.as("00000000-0000-4000-8000-000000000401", "")
 
 	if _, err := f.create(asReviewee, "PerformanceReview", f.svc.NormalizeReviewCreate, map[string]any{
 		"employee_id": reviewee, "reviewer_id": reviewer, "review_period_start": "2026-01-01", "review_period_end": "2026-06-30",
@@ -236,7 +240,7 @@ func TestPerformanceReviewLifecycle(t *testing.T) {
 		t.Fatalf("an approver may submit on the reviewer's behalf: %v", err)
 	}
 	// The reviewer holds approve too, but a review needs a second person.
-	if _, err := f.svc.ApproveReview(f.as("reviewer-approver", reviewer), map[string]any{"id": id}); !apperr.IsForbidden(err) {
+	if _, err := f.svc.ApproveReview(f.as("00000000-0000-4000-8000-000000000402", reviewer), map[string]any{"id": id}); !apperr.IsForbidden(err) {
 		t.Fatalf("reviewer approving their own review: want forbidden, got %v", err)
 	}
 
@@ -247,7 +251,7 @@ func TestPerformanceReviewLifecycle(t *testing.T) {
 		t.Fatalf("reviewee approving: want forbidden, got %v", err)
 	}
 	approved, err := f.svc.ApproveReview(asHR, map[string]any{"id": id})
-	if err != nil || status(t, approved) != "approved" || approved.(map[string]any)["approved_by_id"] != "hr-user" {
+	if err != nil || status(t, approved) != "approved" || approved.(map[string]any)["approved_by_id"] != "00000000-0000-4000-8000-000000000401" {
 		t.Fatalf("approve: %v %#v", err, approved)
 	}
 	if _, err := f.svc.ApproveReview(asHR, map[string]any{"id": id}); err == nil {

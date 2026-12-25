@@ -295,9 +295,9 @@ func openCompanies(ctx context.Context, q db.DBTX, tenantID string) (map[string]
 // operators are nobody's staff. $2 is the email of an account to leave out, $3 a
 // company to take as closed and $4 one to take as open.
 const peopleSQL = `
-SELECT count(DISTINCT ur.auth_user_id)
+SELECT count(DISTINCT ur.member_id)
   FROM user_roles ur
-  JOIN users u ON u.id = ur.auth_user_id
+  JOIN workspace_members u ON u.id = ur.member_id
   LEFT JOIN companies c ON c.id = ur.company_id
  WHERE ur.tenant_id = $1::uuid AND ur.deleted_at IS NULL AND u.deleted_at IS NULL
    AND ($2 = '' OR lower(u.email) <> lower($2))

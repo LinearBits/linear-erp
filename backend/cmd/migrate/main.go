@@ -21,8 +21,6 @@ import (
 	"github.com/LinearBits/linear-erp/internal/platform/config"
 	"github.com/LinearBits/linear-erp/internal/platform/dbsafety"
 	"github.com/LinearBits/linear-erp/internal/platform/logging"
-	"github.com/LinearBits/linear-erp/internal/platform/pluginkit"
-	"github.com/LinearBits/linear-erp/internal/platform/suiteschema"
 )
 
 func main() {
@@ -104,11 +102,7 @@ func run() error {
 	if cli.HasArg("--dry-run") {
 		return dryRun(ctx, pool, tree)
 	}
-	if err := tree.Migrate(ctx, pool, migrate.ApprovalFromEnv()); err != nil {
-		return err
-	}
-	_, err = suiteschema.Apply(ctx, pool, pluginkit.All(), nil)
-	return err
+	return tree.Migrate(ctx, pool, migrate.ApprovalFromEnv())
 }
 
 // dryRun lists the migrations a run would apply, changing nothing.

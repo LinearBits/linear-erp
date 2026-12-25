@@ -28,7 +28,7 @@ class BaseTask(ABC):
     domain: ClassVar[str] = "base"
     title: ClassVar[str] = "Base task"
     description: ClassVar[str] = ""
-    output_target: ClassVar[str] = "ml.predictions"
+    output_target: ClassVar[str] = "erp.ml_predictions"
     default_config: ClassVar[TaskConfig] = TaskConfig()
 
     # ----- modelling hooks (implemented by archetypes / concrete tasks) ----- #

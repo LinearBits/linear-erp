@@ -142,7 +142,7 @@ func TestAPlanCoversSoManyPeople(t *testing.T) {
 	shop.refusedBy("people", code, body, says)
 	var left int
 	require.NoError(t, shop.pool.QueryRow(shop.ctx, `SELECT (SELECT count(*) FROM employees WHERE tenant_id = $1 AND full_name IN ('Dan', 'Eve'))
-		+ (SELECT count(*) FROM users WHERE tenant_id = $1 AND full_name IN ('Dan', 'Eve'))
+		+ (SELECT count(*) FROM workspace_members WHERE tenant_id = $1 AND full_name IN ('Dan', 'Eve'))
 		+ (SELECT count(*) FROM company_invitations WHERE tenant_id = $1)`, shop.tenantID).Scan(&left))
 	require.Zero(t, left, "a refusal leaves nothing behind")
 

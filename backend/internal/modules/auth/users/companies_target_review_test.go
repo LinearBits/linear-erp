@@ -30,7 +30,7 @@ func TestGetUserCompanies_AnotherAccountShowsItsOwnAccess(t *testing.T) {
 		map[string]any{"id": "c-2", "tenant_id": "t1", "name": "Second Shop", "is_active": true},
 	)
 	store.Seed("UserRole", map[string]any{
-		"id": "ur-peer", "auth_user_id": "peer-admin", "tenant_id": "t1",
+		"id": "ur-peer", "member_id": "peer-admin", "tenant_id": "t1",
 		"role_type": "tenant_admin", "status": "active", "is_active": true,
 	})
 	repo := companyAccessRepo{fakeUsers: &fakeUsers{}, access: map[string][]types.UserCompanyAccess{

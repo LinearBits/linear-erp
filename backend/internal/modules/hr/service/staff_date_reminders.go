@@ -206,7 +206,7 @@ func (s *StaffRecords) companyUsers(ctx context.Context) ([]string, error) {
 				return nil, fmt.Errorf("list the company's users: %w", err)
 			}
 			for _, row := range rows {
-				if id := conv.AsString(row["auth_user_id"]); id != "" && !slices.Contains(users, id) {
+				if id := conv.AsString(row["member_id"]); id != "" && !slices.Contains(users, id) {
 					users = append(users, id)
 				}
 			}
@@ -217,7 +217,7 @@ func (s *StaffRecords) companyUsers(ctx context.Context) ([]string, error) {
 		}
 	}
 	// A suspended account keeps its roles, and a notice can be emailed.
-	open, err := postgres.Querier(ctx, s.deps.DB).Query(ctx, `SELECT u.id::text FROM users u
+	open, err := postgres.Querier(ctx, s.deps.DB).Query(ctx, `SELECT u.id::text FROM workspace_members u
 		WHERE u.tenant_id = $1::uuid AND u.id::text = ANY($2) AND u.deleted_at IS NULL AND `+identity.UsableAccountSQL("u")+` ORDER BY 1`,
 		tenant.FromContext(ctx).TenantID, users)
 	if err != nil {

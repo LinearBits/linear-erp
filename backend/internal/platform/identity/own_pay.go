@@ -47,9 +47,9 @@ func onlyOwner(ctx context.Context, q db.DBTX) (bool, error) {
 	}
 	var only bool
 	err := q.QueryRow(ctx, `
-		SELECT COALESCE(bool_and(ur.auth_user_id = $3), false)
+		SELECT COALESCE(bool_and(ur.member_id = $3), false)
 		  FROM user_roles ur
-		  JOIN users u ON u.id = ur.auth_user_id
+		  JOIN workspace_members u ON u.id = ur.member_id
 		 WHERE ur.tenant_id = $1::uuid AND ur.deleted_at IS NULL AND u.deleted_at IS NULL
 		   AND (COALESCE(ur.company_id, '') = '' OR ur.company_id = $2)
 		   AND lower(COALESCE(NULLIF(btrim(ur.base_role_type), ''), btrim(ur.role_type), '')) IN ('owner', 'tenant_admin', 'admin')

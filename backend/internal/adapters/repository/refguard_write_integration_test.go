@@ -10,7 +10,6 @@ import (
 
 	entityrepo "github.com/LinearBits/linear-erp/internal/adapters/repository"
 	"github.com/LinearBits/linear-erp/internal/platform/entityregistry"
-	"github.com/LinearBits/linear-erp/internal/platform/refguard"
 	"github.com/LinearBits/linear-erp/internal/platform/tenant"
 	"github.com/LinearBits/linear-erp/internal/testutil"
 )
@@ -41,8 +40,6 @@ func TestWrittenRowsKeepTheirDecoupledKeys(t *testing.T) {
 	entityregistry.SetDefaultRegistryForTest(entities)
 	t.Cleanup(func() { entityregistry.SetDefaultRegistryForTest(original) })
 	entities.Register(entityregistry.EntityDefinition{Name: "CustomerInteraction", TableName: "customer_interactions"})
-	refguard.Default().Bind(pool)
-	t.Cleanup(func() { refguard.Default().Bind(nil) })
 
 	repo := entityrepo.NewPostgresEntityRepository(pool)
 	scoped := tenant.WithScope(ctx, tenant.Scope{TenantID: tenantID, CompanyID: companyID, UserID: "u1"})

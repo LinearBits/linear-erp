@@ -8,14 +8,11 @@ import (
 	"time"
 
 	"github.com/LinearBits/linear-erp/internal/platform/app"
-	"github.com/LinearBits/linear-erp/internal/platform/pluginkit"
-	"github.com/LinearBits/linear-erp/internal/platform/suiteschema"
 	"github.com/LinearBits/linear-erp/internal/testutil"
 )
 
 // TestUnifiedSuiteLayoutReconcilesCleanly verifies that a greenfield database
-// starts in canonical suite schemas and reconciles cleanly across both "all"
-// and "none" layouts.
+// places every ERP table in the unified `erp` schema.
 func TestUnifiedSuiteLayoutReconcilesCleanly(t *testing.T) {
 	if testing.Short() {
 		t.Skip("skipping suite layout test in short mode")
@@ -34,25 +31,13 @@ func TestUnifiedSuiteLayoutReconcilesCleanly(t *testing.T) {
 		t.Fatalf("fresh install failed: %v", err)
 	}
 
-	for _, tc := range []struct {
-		layout     string
-		wantSchema string
-	}{
-		{layout: "all", wantSchema: "kernel"},
-		{layout: "none", wantSchema: "public"},
-		{layout: "all", wantSchema: "kernel"},
-	} {
-		t.Setenv(suiteschema.EnvSuiteSchemas, tc.layout)
-		t.Setenv(suiteschema.EnvDecoupleFKs, "0")
-		if _, err := suiteschema.Apply(ctx, pool, pluginkit.All(), nil); err != nil {
-			t.Fatalf("reconcile %s: %v", tc.layout, err)
-		}
+	for _, table := range []string{"tenants", "workspace_members", "user_roles", "companies", "products", "sales", "invoices", "customers", "employees", "ml_predictions"} {
 		var schema string
-		if err := pool.QueryRow(ctx, `SELECT n.nspname FROM pg_class c JOIN pg_namespace n ON n.oid = c.relnamespace WHERE c.relname = 'tenants'`).Scan(&schema); err != nil {
-			t.Fatal(err)
+		if err := pool.QueryRow(ctx, `SELECT n.nspname FROM pg_class c JOIN pg_namespace n ON n.oid = c.relnamespace WHERE c.relname = $1 AND n.nspname = 'erp'`, table).Scan(&schema); err != nil {
+			t.Fatalf("table %s in erp schema: %v", table, err)
 		}
-		if schema != tc.wantSchema {
-			t.Fatalf("layout %s placed tenants in %s, want %s", tc.layout, schema, tc.wantSchema)
+		if schema != "erp" {
+			t.Fatalf("table %s schema = %s, want erp", table, schema)
 		}
 	}
 }

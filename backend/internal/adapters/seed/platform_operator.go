@@ -142,9 +142,9 @@ func upsertPlatformOperatorUser(
 	err := tx.QueryRow(ctx, `
 		SELECT u.id, u.tenant_id IS NULL AND NOT EXISTS (
 			SELECT 1 FROM user_roles r
-			WHERE r.auth_user_id = u.id AND r.deleted_at IS NULL
+			WHERE r.member_id = u.id AND r.deleted_at IS NULL
 			  AND (r.tenant_id IS NOT NULL OR r.company_id IS NOT NULL OR r.role_type <> 'platform_admin'))
-		FROM users u WHERE lower(u.email) = $1
+		FROM workspace_members u WHERE lower(u.email) = $1
 		ORDER BY (u.tenant_id IS NULL) DESC LIMIT 1`, email).Scan(&existingID, &operatorOwned)
 	if err != nil && !errors.Is(err, pgx.ErrNoRows) {
 		return "", false, fmt.Errorf("platform operator: lookup user: %w", err)
@@ -154,7 +154,7 @@ func upsertPlatformOperatorUser(
 	}
 	if existingID != "" {
 		_, err = tx.Exec(ctx, `
-			UPDATE users
+			UPDATE workspace_members
 			SET password_hash = $2,
 			    full_name = COALESCE(NULLIF(full_name, ''), 'Platform Admin'),
 			    status = 'active',
@@ -172,7 +172,7 @@ func upsertPlatformOperatorUser(
 
 	userID := uuid.NewSHA1(uuid.NameSpaceOID, []byte("linearbits.platform_operator.user:"+email)).String()
 	_, err = tx.Exec(ctx, `
-		INSERT INTO users (
+		INSERT INTO workspace_members (
 			id, tenant_id, email, password_hash, full_name,
 			status, created_at, updated_at
 		) VALUES (
@@ -191,7 +191,7 @@ func upsertPlatformOperatorRole(ctx context.Context, tx pgx.Tx, userID, email st
 	err := tx.QueryRow(ctx, `
 		SELECT id
 		FROM user_roles
-		WHERE auth_user_id = $1
+		WHERE member_id = $1
 		  AND tenant_id IS NULL
 		  AND company_id IS NULL
 		  AND deleted_at IS NULL
@@ -219,7 +219,7 @@ func upsertPlatformOperatorRole(ctx context.Context, tx pgx.Tx, userID, email st
 	roleID = uuid.NewSHA1(uuid.NameSpaceOID, []byte("linearbits.platform_operator.role:"+email)).String()
 	_, err = tx.Exec(ctx, `
 		INSERT INTO user_roles (
-			id, auth_user_id, tenant_id, company_id, role_type,
+			id, member_id, tenant_id, company_id, role_type,
 			is_default, is_active, status, created_at, updated_at
 		) VALUES (
 			$1, $2, NULL, NULL, 'platform_admin',
@@ -231,7 +231,7 @@ func upsertPlatformOperatorRole(ctx context.Context, tx pgx.Tx, userID, email st
 		-- way it is brought back as the active operator role instead of failing
 		-- the boot on a duplicate key.
 		ON CONFLICT (id) DO UPDATE SET
-			auth_user_id = EXCLUDED.auth_user_id,
+			member_id = EXCLUDED.member_id,
 			role_type = 'platform_admin',
 			is_default = true,
 			is_active = true,

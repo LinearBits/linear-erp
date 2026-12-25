@@ -236,7 +236,7 @@ func (s *Service) Review(ctx context.Context, _ struct{}) (*ReviewResponse, erro
 func (s *Service) signed(ctx context.Context, q db.DBTX, scope tenant.Scope, id string) ([]SignedReview, error) {
 	rows, err := q.Query(ctx, `SELECT r.id, r.signed_off_by, COALESCE(NULLIF(btrim(u.full_name), ''), ''), r.created_at, r.note, r.people_count, r.conflict_count,
 			CASE WHEN $3 <> '' THEN r.people END
-		FROM access_reviews r LEFT JOIN users u ON u.tenant_id = r.tenant_id AND u.id = r.signed_off_by
+		FROM access_reviews r LEFT JOIN workspace_members u ON u.tenant_id = r.tenant_id AND u.id::text = r.signed_off_by
 		WHERE r.tenant_id = $1::uuid AND r.company_id = $2 AND ($3 = '' OR r.id = $3)
 		ORDER BY r.created_at DESC, r.id LIMIT $4`, scope.TenantID, scope.CompanyID, id, reviewsListed)
 	if err != nil {
@@ -279,8 +279,8 @@ func (s *Service) Signed(ctx context.Context, req SignedReviewRequest) (*SignedR
 	for i, p := range review.People {
 		ids[i] = p.UserID
 	}
-	rows, err := q.Query(ctx, `SELECT id, COALESCE(btrim(full_name), ''), COALESCE(btrim(email), '') FROM users
-		WHERE tenant_id = $1::uuid AND id = ANY($2) AND deleted_at IS NULL`, scope.TenantID, ids)
+	rows, err := q.Query(ctx, `SELECT id, COALESCE(btrim(full_name), ''), COALESCE(btrim(email), '') FROM workspace_members
+		WHERE tenant_id = $1::uuid AND id::text = ANY($2) AND deleted_at IS NULL`, scope.TenantID, ids)
 	if err != nil {
 		return nil, err
 	}

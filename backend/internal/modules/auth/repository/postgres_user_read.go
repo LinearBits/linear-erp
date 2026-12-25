@@ -62,7 +62,7 @@ const openCompanyRolePredicate = `
 // initial discovery step does not widen access.
 func (r *postgresUserRepository) FindByEmail(ctx context.Context, email string) (*types.User, error) {
 	scope := tenant.FromContext(ctx)
-	q := `SELECT ` + userColumns + ` FROM users WHERE email = $1 AND deleted_at IS NULL`
+	q := `SELECT ` + userColumns + ` FROM workspace_members WHERE email = $1 AND deleted_at IS NULL`
 	args := []any{email}
 	if scope.TenantID != "" {
 		q += ` AND tenant_id = $2`
@@ -99,7 +99,7 @@ func (r *postgresUserRepository) FindByID(ctx context.Context, id string) (*type
 		return nil, apperr.BadRequest("user_id is required")
 	}
 	scope := tenant.FromContext(ctx)
-	q := `SELECT ` + userColumns + ` FROM users WHERE id = $1 AND deleted_at IS NULL`
+	q := `SELECT ` + userColumns + ` FROM workspace_members WHERE id = $1 AND deleted_at IS NULL`
 	args := []any{id}
 	if scope.TenantID != "" {
 		q += ` AND tenant_id = $2`
@@ -124,7 +124,7 @@ func (r *postgresUserRepository) FindByEmployeeID(ctx context.Context, employeeI
 		return nil, apperr.BadRequest("employee_id is required")
 	}
 	scope := tenant.FromContext(ctx)
-	q := `SELECT ` + userColumns + ` FROM users WHERE employee_id = $1 AND deleted_at IS NULL`
+	q := `SELECT ` + userColumns + ` FROM workspace_members WHERE employee_id = $1 AND deleted_at IS NULL`
 	args := []any{employeeID}
 	if scope.TenantID != "" {
 		q += ` AND tenant_id = $2`
@@ -155,7 +155,7 @@ func (r *postgresUserRepository) FindByIDForAuth(ctx context.Context, id string)
 	// Principal lookup by verified auth id is cross-tenant by design. users is
 	// FORCE RLS, so an empty request scope would hide the caller's own row.
 	ctx = tenant.BypassContext(ctx)
-	q := `SELECT ` + userColumns + ` FROM users WHERE id = $1 AND deleted_at IS NULL`
+	q := `SELECT ` + userColumns + ` FROM workspace_members WHERE id = $1 AND deleted_at IS NULL`
 	u, err := scanUser(r.readQuerier(ctx).QueryRow(ctx, q, id))
 	if errors.Is(err, pgx.ErrNoRows) {
 		return nil, types.ErrUserNotFound
@@ -261,7 +261,7 @@ func (r *postgresUserRepository) SetDeveloperMode(ctx context.Context, userID st
 		return fmt.Errorf("user id is required")
 	}
 	_, err := r.querier(ctx).Exec(ctx, `
-		UPDATE users SET developer_mode = $1, updated_at = NOW() WHERE id = $2
+		UPDATE workspace_members SET developer_mode = $1, updated_at = NOW() WHERE id = $2
 	`, enabled, uid)
 	return err
 }
@@ -273,7 +273,7 @@ func (r *postgresUserRepository) ResolveTenantForUser(ctx context.Context, userI
 	err := r.readQuerier(ctx).QueryRow(ctx, `
 		SELECT COALESCE(tenant_id::text, '')
 		FROM user_roles ur
-		WHERE ur.auth_user_id = $1
+		WHERE ur.member_id = $1
 		  AND ur.tenant_id IS NOT NULL
 		  AND `+effectiveUserRolePredicate+openCompanyRolePredicate+`
 		ORDER BY ur.created_at DESC
@@ -309,10 +309,10 @@ func (r *postgresUserRepository) ListByTenant(
 		offset = 0
 	}
 	var total int64
-	if err := r.readQuerier(ctx).QueryRow(ctx, `SELECT count(*) FROM users WHERE tenant_id = $1 AND deleted_at IS NULL`, tenantID).Scan(&total); err != nil {
+	if err := r.readQuerier(ctx).QueryRow(ctx, `SELECT count(*) FROM workspace_members WHERE tenant_id = $1 AND deleted_at IS NULL`, tenantID).Scan(&total); err != nil {
 		return nil, 0, logUserRepoError(ctx, "auth.user_repo.count_by_tenant_failed", "count_by_tenant", fmt.Errorf("count users by tenant: %w", err))
 	}
-	listQ := `SELECT ` + userColumns + ` FROM users WHERE tenant_id = $1 AND deleted_at IS NULL ORDER BY created_at DESC LIMIT $2 OFFSET $3`
+	listQ := `SELECT ` + userColumns + ` FROM workspace_members WHERE tenant_id = $1 AND deleted_at IS NULL ORDER BY created_at DESC LIMIT $2 OFFSET $3`
 	rows, err := r.readQuerier(ctx).Query(ctx, listQ, tenantID, limit, offset)
 	if err != nil {
 		return nil, 0, logUserRepoError(ctx, "auth.user_repo.list_by_tenant_failed", "list_by_tenant", fmt.Errorf("list users by tenant: %w", err))
@@ -344,8 +344,8 @@ func (r *postgresUserRepository) ListUsers(ctx context.Context, filter types.Use
 		args = append(args, companyID)
 		where += fmt.Sprintf(` AND EXISTS (
 		SELECT 1 FROM user_roles ur
-		WHERE ur.auth_user_id = users.id
-			AND ur.tenant_id = users.tenant_id
+		WHERE ur.member_id = workspace_members.id
+			AND ur.tenant_id = workspace_members.tenant_id
 			AND `+effectiveUserRolePredicate+`
 			AND (ur.company_id::text = $%d OR ur.company_id IS NULL OR ur.company_id = '')
 	)`, len(args))
@@ -359,11 +359,11 @@ func (r *postgresUserRepository) ListUsers(ctx context.Context, filter types.Use
 		where += fmt.Sprintf(` AND lower(COALESCE(status, '')) = $%d`, len(args))
 	}
 	var total int64
-	if err := r.readQuerier(ctx).QueryRow(ctx, `SELECT count(*) FROM users WHERE `+where, args...).Scan(&total); err != nil {
+	if err := r.readQuerier(ctx).QueryRow(ctx, `SELECT count(*) FROM workspace_members WHERE `+where, args...).Scan(&total); err != nil {
 		return nil, 0, logUserRepoError(ctx, "auth.user_repo.count_users_failed", "count_users", fmt.Errorf("count users: %w", err))
 	}
 	pageArgs := append(append([]any{}, args...), limit, offset)
-	listQ := fmt.Sprintf(`SELECT `+userColumns+` FROM users WHERE `+where+` ORDER BY created_at DESC, id LIMIT $%d OFFSET $%d`, len(args)+1, len(args)+2)
+	listQ := fmt.Sprintf(`SELECT `+userColumns+` FROM workspace_members WHERE `+where+` ORDER BY created_at DESC, id LIMIT $%d OFFSET $%d`, len(args)+1, len(args)+2)
 	rows, err := r.readQuerier(ctx).Query(ctx, listQ, pageArgs...)
 	if err != nil {
 		return nil, 0, logUserRepoError(ctx, "auth.user_repo.list_users_failed", "list_users", fmt.Errorf("list users: %w", err))
@@ -404,16 +404,16 @@ func (r *postgresUserRepository) ListByTenantForCompany(
 	// (tenant administrators belong to every company of the tenant).
 	member := `tenant_id = $1 AND deleted_at IS NULL AND EXISTS (
 		SELECT 1 FROM user_roles ur
-		WHERE ur.auth_user_id = users.id
-			AND ur.tenant_id = users.tenant_id
+		WHERE ur.member_id = workspace_members.id
+			AND ur.tenant_id = workspace_members.tenant_id
 			AND ` + effectiveUserRolePredicate + `
 			AND (ur.company_id::text = $2 OR ur.company_id IS NULL OR ur.company_id = '')
 	)`
 	var total int64
-	if err := r.readQuerier(ctx).QueryRow(ctx, `SELECT count(*) FROM users WHERE `+member, tenantID, companyID).Scan(&total); err != nil {
+	if err := r.readQuerier(ctx).QueryRow(ctx, `SELECT count(*) FROM workspace_members WHERE `+member, tenantID, companyID).Scan(&total); err != nil {
 		return nil, 0, logUserRepoError(ctx, "auth.user_repo.count_users_by_tenant_company_failed", "count_users_by_tenant_company", fmt.Errorf("count users by tenant/company: %w", err))
 	}
-	listQ := `SELECT ` + userColumns + ` FROM users WHERE ` + member + ` ORDER BY created_at DESC LIMIT $3 OFFSET $4`
+	listQ := `SELECT ` + userColumns + ` FROM workspace_members WHERE ` + member + ` ORDER BY created_at DESC LIMIT $3 OFFSET $4`
 	rows, err := r.readQuerier(ctx).Query(ctx, listQ, tenantID, companyID, limit, offset)
 	if err != nil {
 		return nil, 0, logUserRepoError(ctx, "auth.user_repo.list_users_by_tenant_company_failed", "list_users_by_tenant_company", fmt.Errorf("list users by tenant/company: %w", err))

@@ -81,7 +81,7 @@ func loadNotificationRecipient(ctx context.Context, deps pluginkit.ServiceDeps, 
 	}
 	var r recipientDelivery
 	err := deps.DB.QueryRow(ctx, `SELECT coalesce(u.email, ''), up.notification_preferences
-		FROM users u LEFT JOIN user_preferences up ON up.user_id = u.id::text AND up.deleted_at IS NULL
+		FROM workspace_members u LEFT JOIN user_preferences up ON up.user_id = u.id AND up.deleted_at IS NULL
 		WHERE u.id::text = $1 LIMIT 1`, userID).Scan(&r.email, &r.prefs)
 	if err != nil {
 		return recipientDelivery{}, false

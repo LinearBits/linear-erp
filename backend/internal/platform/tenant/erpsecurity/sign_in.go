@@ -206,9 +206,9 @@ func (s *Store) IsSoleOwner(ctx context.Context, tenantID, userID string) (bool,
 	ctx, cancel := context.WithTimeout(ctx, 5*time.Second)
 	defer cancel()
 	err := s.pool.QueryRow(ctx, `
-		SELECT COALESCE(bool_or(ur.auth_user_id = $2), false), COALESCE(bool_or(ur.auth_user_id <> $2), false)
+		SELECT COALESCE(bool_or(ur.member_id::text = $2), false), COALESCE(bool_or(ur.member_id::text <> $2), false)
 		  FROM user_roles ur
-		  JOIN users u ON u.id = ur.auth_user_id
+		  JOIN workspace_members u ON u.id = ur.member_id
 		 WHERE ur.tenant_id = $1::uuid AND u.deleted_at IS NULL
 		   AND `+identity.UsableAccountSQL("u")+` AND `+holdsWorkspace, tenantID, userID).Scan(&holds, &others)
 	if err != nil {

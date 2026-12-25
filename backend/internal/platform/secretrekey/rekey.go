@@ -18,6 +18,7 @@ import (
 // target is one place where sealed values are stored.
 type target struct {
 	table string
+	idCol string
 	// column holds the value itself, or JSON that holds it under jsonKey.
 	column, jsonKey string
 	idType          string
@@ -25,6 +26,13 @@ type target struct {
 	// scope is the SQL expression a value is bound to: the associated data its
 	// writer sealed it with, byte for byte.
 	scope string
+}
+
+func (t target) pkCol() string {
+	if t.idCol != "" {
+		return t.idCol
+	}
+	return "id"
 }
 
 func (t target) name() string {
@@ -35,9 +43,9 @@ func (t target) name() string {
 }
 
 var targets = []target{
-	{table: "tenants", column: "oidc_client_secret_enc", idType: "uuid", purpose: "workspace-secrets", scope: "id::text"},
-	{table: "user_preferences", column: "security_settings", jsonKey: "totp_secret", idType: "text", purpose: "mfa-secrets", scope: "user_id"},
-	{table: "user_preferences", column: "security_settings", jsonKey: "totp_secret_pending", idType: "text", purpose: "mfa-secrets", scope: "user_id"},
+	{table: "tenant_oidc_secrets", idCol: "tenant_id", column: "oidc_client_secret_enc", idType: "uuid", purpose: "workspace-secrets", scope: "tenant_id::text"},
+	{table: "user_preferences", column: "security_settings", jsonKey: "totp_secret", idType: "text", purpose: "mfa-secrets", scope: "user_id::text"},
+	{table: "user_preferences", column: "security_settings", jsonKey: "totp_secret_pending", idType: "text", purpose: "mfa-secrets", scope: "user_id::text"},
 	{table: "company_mail_accounts", column: "password_sealed", idType: "text", purpose: "company-mail", scope: "company_id"},
 	{table: "webhooks", column: "secret", idType: "text", purpose: "webhook-secrets", scope: "''"},
 	{table: "webhook_delivery_queue", column: "secret", idType: "text", purpose: "webhook-secrets", scope: "''"},
@@ -127,12 +135,13 @@ func (t target) value() string {
 }
 
 func (t target) selectSQL(first, lock bool) string {
+	pk := t.pkCol()
 	after := "$1::text IS NULL AND "
 	if !first {
-		after = "id > $1::text::" + t.idType + " AND "
+		after = pk + " > $1::text::" + t.idType + " AND "
 	}
-	sql := `SELECT id::text, ` + t.scope + `, ` + t.value() + ` FROM ` + t.table + `
-		WHERE ` + after + `COALESCE(` + t.value() + `, '') <> '' ORDER BY id LIMIT $2`
+	sql := `SELECT ` + pk + `::text, ` + t.scope + `, ` + t.value() + ` FROM ` + t.table + `
+		WHERE ` + after + `COALESCE(` + t.value() + `, '') <> '' ORDER BY ` + pk + ` LIMIT $2`
 	if lock {
 		sql += ` FOR UPDATE`
 	}
@@ -145,7 +154,7 @@ func (t target) updateSQL() string {
 		set = t.column + ` = jsonb_set(` + t.column + `, '{` + t.jsonKey + `}', to_jsonb($2::text))`
 	}
 	// updated_at stays: the record did not change for anyone who looks at it.
-	return `UPDATE ` + t.table + ` SET ` + set + ` WHERE id = $1::text::` + t.idType
+	return `UPDATE ` + t.table + ` SET ` + set + ` WHERE ` + t.pkCol() + ` = $1::text::` + t.idType
 }
 
 func resealTarget(ctx context.Context, conn *pgx.Conn, t target, opts Options) (Summary, error) {

@@ -39,7 +39,7 @@ type Deletion struct {
 }
 
 const deletionColumns = `d.id, d.tenant_id::text, t.name, d.status, d.deleted_at,
-	COALESCE((SELECT COALESCE(NULLIF(u.full_name, ''), u.email) FROM users u WHERE u.id = d.deleted_by_id), ''),
+	COALESCE((SELECT COALESCE(NULLIF(u.full_name, ''), u.email) FROM workspace_members u WHERE u.id::text = d.deleted_by_id), ''),
 	d.erase_after, t.tenant_type = 'organization' AND NOT COALESCE(t.is_system, false), d.on_hold, COALESCE(d.hold_reason, ''),
 	COALESCE(d.planned, '{}'::jsonb), d.removed, d.files_planned, d.files_removed, d.erase_started_at, d.erased_at, COALESCE(d.error, '')`
 
@@ -119,8 +119,8 @@ type Restored struct {
 // DeletedByMemberSQL holds for a row d of workspace_deletions that somebody of
 // the workspace itself deleted. Its owner may undo that, and not what an
 // operator of the platform did.
-const DeletedByMemberSQL = `EXISTS (SELECT 1 FROM users u WHERE u.id = d.deleted_by_id AND (u.tenant_id = d.tenant_id
-	OR EXISTS (SELECT 1 FROM user_roles r WHERE r.auth_user_id = u.id AND r.tenant_id = d.tenant_id)))`
+const DeletedByMemberSQL = `EXISTS (SELECT 1 FROM workspace_members u WHERE u.id::text = d.deleted_by_id AND (u.tenant_id = d.tenant_id
+	OR EXISTS (SELECT 1 FROM user_roles r WHERE r.member_id = u.id AND r.tenant_id = d.tenant_id)))`
 
 // Restore brings a deleted workspace back as it was. An owner can do it until
 // the grace period ends, when it was deleted from inside; an operator until

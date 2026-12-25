@@ -75,9 +75,9 @@ func SQL(t testing.TB) string {
 }
 
 var (
-	createTable = regexp.MustCompile(`(?is)CREATE TABLE (?:IF NOT EXISTS )?(?:(?:public|kernel|commerce|supply|finance|people|crm_ops|analytics|automation)\.)?([a-z0-9_]+)\s*\((.*?)\n[ \t]*\);`)
+	createTable = regexp.MustCompile(`(?is)CREATE TABLE (?:IF NOT EXISTS )?(?:(?:public|erp|kernel|commerce|supply|finance|people|crm_ops|analytics|automation)\.)?([a-z0-9_]+)\s*\((.*?)\n[ \t]*\);`)
 	columnLine  = regexp.MustCompile(`^\s*"?([a-zA-Z_][a-zA-Z0-9_]*)"?\s+`)
-	alterTable  = regexp.MustCompile(`(?is)ALTER TABLE (?:ONLY )?(?:IF EXISTS )?(?:(?:public|kernel|commerce|supply|finance|people|crm_ops|analytics|automation)\.)?([a-z0-9_]+)\s+(.*?);`)
+	alterTable  = regexp.MustCompile(`(?is)ALTER TABLE (?:ONLY )?(?:IF EXISTS )?(?:(?:public|erp|kernel|commerce|supply|finance|people|crm_ops|analytics|automation)\.)?([a-z0-9_]+)\s+(.*?);`)
 	addColumn   = regexp.MustCompile(`(?i)ADD COLUMN (?:IF NOT EXISTS )?"?([a-z0-9_]+)"?`)
 	dropColumn  = regexp.MustCompile(`(?i)DROP COLUMN (?:IF EXISTS )?"?([a-z0-9_]+)"?`)
 	renameCol   = regexp.MustCompile(`(?i)RENAME COLUMN "?([a-z0-9_]+)"? TO "?([a-z0-9_]+)"?`)
@@ -133,7 +133,8 @@ func Columns(t testing.TB) map[string]map[string]bool {
 				continue
 			}
 			for _, name := range strings.Split(m[1], ",") {
-				name = strings.TrimSpace(strings.TrimPrefix(strings.TrimSpace(name), "public."))
+				name = strings.TrimSpace(name)
+				name = strings.TrimPrefix(strings.TrimPrefix(name, "public."), "erp.")
 				delete(out, name)
 			}
 		}

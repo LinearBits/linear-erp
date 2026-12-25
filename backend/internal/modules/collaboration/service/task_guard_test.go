@@ -13,7 +13,7 @@ import (
 
 func TestTaskStatusStaysOnTheTaskListOrHelpDesk(t *testing.T) {
 	repo := testutil.NewMockEntityRepository()
-	repo.Seed("UserRole", map[string]any{"id": "role-1", "auth_user_id": "user-1"})
+	repo.Seed("UserRole", map[string]any{"id": "role-1", "member_id": "user-1"})
 	deps := depstest.Complete(pluginkit.ServiceDeps{CRUD: crud.NewCRUDPort(repo), Config: testutil.Config()})
 	tasks := NewTaskService(deps)
 	ctx := context.Background()
@@ -50,7 +50,7 @@ func TestTaskStatusStaysOnTheTaskListOrHelpDesk(t *testing.T) {
 // id from another workspace.
 func TestTaskAssigneeIsAUserOfTheCompany(t *testing.T) {
 	repo := testutil.NewMockEntityRepository()
-	repo.Seed("UserRole", map[string]any{"id": "role-1", "tenant_id": "t1", "company_id": "c1", "auth_user_id": "colleague"})
+	repo.Seed("UserRole", map[string]any{"id": "role-1", "tenant_id": "t1", "company_id": "c1", "member_id": "colleague"})
 	deps := depstest.Complete(pluginkit.ServiceDeps{CRUD: crud.NewCRUDPort(repo), Config: testutil.Config()})
 	tasks := NewTaskService(deps)
 	ctx := tenant.WithScope(context.Background(), tenant.Scope{UserID: "colleague", TenantID: "t1", CompanyID: "c1"})

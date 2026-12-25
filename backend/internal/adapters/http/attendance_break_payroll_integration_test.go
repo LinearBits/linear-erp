@@ -32,7 +32,7 @@ func TestAttendanceBreakThroughHourlyPayrollHTTP(t *testing.T) {
 	testutil.SeedIntegrationTenantAndCompany(ctx, t, db, tenantID, companyID, "Attendance Tenant", "Attendance Co")
 	t.Cleanup(func() {
 		bg := context.Background()
-		for _, table := range []string{"payslips", "timesheet_entries", "timesheets", "payroll_runs", "attendance", "employees", "users", "payroll_tax_brackets", "tax_zones", "entity_revisions", "event_outbox", "audit_logs"} {
+		for _, table := range []string{"payslips", "timesheet_entries", "timesheets", "payroll_runs", "attendance", "employees", "workspace_members", "payroll_tax_brackets", "tax_zones", "entity_revisions", "event_outbox", "audit_logs"} {
 			_, err := db.Exec(bg, "DELETE FROM "+table+" WHERE tenant_id=$1", tenantID)
 			if err != nil {
 				t.Errorf("clean up %s: %v", table, err)
@@ -43,7 +43,7 @@ func TestAttendanceBreakThroughHourlyPayrollHTTP(t *testing.T) {
 		_, err = db.Exec(bg, "DELETE FROM tenants WHERE id=$1", tenantID)
 		require.NoError(t, err)
 	})
-	_, err := db.Exec(ctx, `INSERT INTO users (id,tenant_id,email,password_hash,full_name,status)
+	_, err := db.Exec(ctx, `INSERT INTO workspace_members (id,tenant_id,email,password_hash,full_name,status)
 	 VALUES ($1,$2,$3,'x','Hourly employee','active')`, userID, tenantID, userID+"@example.test")
 	require.NoError(t, err)
 	_, err = db.Exec(ctx, `INSERT INTO employees (id,tenant_id,company_id,user_id,full_name,employment_status,salary_type,hourly_rate,hire_date)

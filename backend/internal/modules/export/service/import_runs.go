@@ -180,7 +180,7 @@ func (s *ImportService) Create(ctx context.Context, in NewImport) (ImportRun, er
 			       request_key, started_by_id, created_by_id, imported_by, import_date, total_records,
 			       successful_records, failed_records, processed_records, progress_percentage)
 			VALUES ($1, $2, $3, lower($4), $4, NULLIF($5, ''), NULLIF($6, ''), 'draft', $7, NULLIF($8, ''), $9, $10, $10,
-			        (SELECT COALESCE(NULLIF(u.full_name, ''), u.email) FROM users u WHERE u.id = $10 AND u.tenant_id = $2), $11, $12, 0, 0, 0, 0)
+			        (SELECT COALESCE(NULLIF(u.full_name, ''), u.email) FROM workspace_members u WHERE u.id::text = $10 AND u.tenant_id = $2), $11, $12, 0, 0, 0, 0)
 			ON CONFLICT (tenant_id, company_id, request_key) WHERE request_key IS NOT NULL DO NOTHING`,
 			uuid.NewString(), scope.TenantID, scope.CompanyID, entity, strings.TrimSpace(in.EntityLabel), strings.TrimSpace(in.FileName),
 			in.OnMatch, in.MatchField, key, scope.UserID, s.now(), in.TotalRows); err != nil {
