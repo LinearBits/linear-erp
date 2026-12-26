@@ -35,9 +35,9 @@ const (
 const dueRecurringInvoicesSQL = `
 SELECT r.id, r.tenant_id::text, r.company_id
 FROM recurring_invoices r
-JOIN tenants t ON t.id = r.tenant_id AND t.deleted_at IS NULL AND COALESCE(t.is_active, true)
+JOIN tenants t ON t.id = r.tenant_id AND t.deleted_at IS NULL AND COALESCE(t.is_active, true) AND NOT COALESCE(t.archived, false)
 JOIN companies c ON c.id = r.company_id AND c.tenant_id = r.tenant_id
-  AND c.deleted_at IS NULL AND COALESCE(c.is_active, true)
+  AND c.deleted_at IS NULL AND COALESCE(c.is_active, true) AND NOT COALESCE(c.archived, false)
 WHERE r.status = 'active' AND r.deleted_at IS NULL AND r.next_date <= $1::date AND r.id > $2
 ORDER BY r.id
 LIMIT $3`

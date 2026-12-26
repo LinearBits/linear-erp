@@ -12,6 +12,8 @@ import (
 	"github.com/LinearBits/linear-erp/internal/pkg/money"
 	apperr "github.com/LinearBits/linear-erp/internal/platform/errors"
 	"github.com/LinearBits/linear-erp/internal/platform/pagination"
+	"github.com/LinearBits/linear-erp/internal/platform/plugincaps"
+	"github.com/LinearBits/linear-erp/internal/platform/pluginkit"
 	"github.com/LinearBits/linear-erp/internal/platform/tenant"
 )
 
@@ -54,6 +56,13 @@ func (s *Service) GetMyPayslips(ctx context.Context, req types.MyPayslipsRequest
 // GetPayrollYearSummary totals each employee's issued payslips of a year:
 // what payroll staff need for year-end statements.
 func (s *Service) GetPayrollYearSummary(ctx context.Context, req types.PayrollYearSummaryRequest) (*types.PayrollYearSummaryResponse, error) {
+	authz := pluginkit.AuthorizationFromRegistry(s.deps.Registry)
+	if err := authz.CheckPermission(ctx, "employeecompensation", plugincaps.ActionView); err != nil {
+		return nil, err
+	}
+	if plugincaps.SeesPartOfCompany(ctx, authz, "payrollrun") {
+		return nil, apperr.Forbidden("The payroll year summary covers the whole company, and your role covers only part of it.")
+	}
 	if req.Year < 2000 || req.Year > 2100 {
 		return nil, apperr.Validation("year must be a calendar year")
 	}

@@ -7,6 +7,7 @@ import (
 	"testing"
 
 	"github.com/LinearBits/linear-erp/internal/pkg/csvcell"
+	"github.com/LinearBits/linear-erp/internal/platform/entitypolicy"
 	"github.com/LinearBits/linear-erp/internal/platform/tenant"
 	"github.com/LinearBits/linear-erp/internal/testutil/authztest"
 )
@@ -142,6 +143,9 @@ func TestExport_StripsStoredSecrets(t *testing.T) {
 // Filtering by a field the export leaves out would disclose it through the
 // rows the filter selects.
 func TestExport_RefusesFiltersOnUnreadableFields(t *testing.T) {
+	entitypolicy.Register("Product", entitypolicy.Behavior{
+		AllowedFilterFields: entitypolicy.MergeDefaultFilterFields("is_active"),
+	})
 	listed := false
 	repo := &mockExportRepo{
 		listFunc: func(context.Context, string, map[string]any, int32, int32) ([]map[string]any, int64, error) {

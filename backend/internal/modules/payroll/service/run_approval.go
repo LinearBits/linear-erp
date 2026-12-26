@@ -41,21 +41,38 @@ func (p *payrollRunPort) SubmitPayrollRun(ctx context.Context, req payrolltypes.
 		if status != runCalculated {
 			return apperr.Validation(fmt.Sprintf("payroll run status %q cannot be submitted for approval; only calculated runs can be", status))
 		}
+		slips, err := runPayslips(txCtx, p.crud, req.CompanyID, req.PayrollRunID)
+		if err != nil {
+			return err
+		}
+		excluded := make([]string, 0, len(slips)+1)
+		if creator := strings.TrimSpace(conv.FirstString(run, "created_by_id")); creator != "" {
+			excluded = append(excluded, creator)
+		}
+		seenEmp := make(map[string]bool, len(slips))
+		for _, slip := range slips {
+			empID := strings.TrimSpace(conv.FirstString(slip, "employee_id"))
+			if empID == "" || seenEmp[empID] {
+				continue
+			}
+			seenEmp[empID] = true
+			if emp, empErr := p.crud.Get(txCtx, "Employee", empID); empErr == nil && emp != nil {
+				if uid := strings.TrimSpace(conv.FirstString(emp, "user_id")); uid != "" {
+					excluded = append(excluded, uid)
+				}
+			}
+		}
 		decimals := runDecimals(run)
 		net, _ := conv.AsFloat64(run["total_net"])
 		scope := tenant.FromContext(txCtx)
 		routed, err := route.SubmitEntityApproval(txCtx, p.crud, approvalchain.RecordPayrollRun, req.PayrollRunID,
-			conv.FirstString(run, "run_number"), money.Round(net, decimals), scope.Role, conv.FirstString(run, "created_by_id"))
+			conv.FirstString(run, "run_number"), money.Round(net, decimals), scope.Role, excluded...)
 		if err != nil {
 			return err
 		}
 		if conv.AsString(routed["status"]) == approvalchain.StatusApproved {
 			// The rules approve the run outright: nobody is asked, and the
 			// policy is recorded as its approver.
-			slips, err := runPayslips(txCtx, p.crud, req.CompanyID, req.PayrollRunID)
-			if err != nil {
-				return err
-			}
 			result, err = p.finalizeApproval(txCtx, req, run, slips, payrollPolicyApprover)
 			return err
 		}
@@ -100,8 +117,26 @@ func (p *payrollRunPort) applyApprovalOutcome(ctx context.Context, runID, decisi
 		if approver == "" {
 			approver = payrollPolicyApprover
 		}
-		_, err = p.finalizeApproval(ctx, req, run, slips, approver)
-		return err
+		selfApproved := false
+		if approver != payrollPolicyApprover {
+			paid, err := p.approverIsPaidOnRun(ctx, req.CompanyID, approver, slips)
+			if err != nil {
+				return err
+			}
+			if paid {
+				if err := p.soleApproverError(ctx); err != nil {
+					return apperr.Forbidden("you are paid on this payroll run; someone else must approve it")
+				}
+				selfApproved = true
+			}
+		}
+		if _, err := p.finalizeApproval(ctx, req, run, slips, approver); err != nil {
+			return err
+		}
+		if selfApproved {
+			p.auditSelfApproval(ctx, runID)
+		}
+		return nil
 	}
 	reason = strings.TrimSpace(reason)
 	if reason == "" {

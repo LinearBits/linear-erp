@@ -248,19 +248,34 @@ func (r *Runtime) DescribeWorkspaceEntity(ctx context.Context, profileID, verifi
 
 	if r.app.DBPool() != nil && strings.TrimSpace(def.TableName) != "" {
 		pgSchema := strings.TrimSpace(def.Schema)
-		if pgSchema == "" {
-			pgSchema = "public"
+		var colQuery string
+		var colArgs []any
+		if pgSchema != "" {
+			colQuery = `
+				SELECT a.attname, format_type(a.atttypid, a.atttypmod), NOT a.attnotnull, pg_get_expr(ad.adbin, ad.adrelid)
+				FROM pg_attribute a
+				JOIN pg_class c ON c.oid = a.attrelid
+				JOIN pg_namespace n ON n.oid = c.relnamespace
+				LEFT JOIN pg_attrdef ad ON ad.adrelid = a.attrelid AND ad.adnum = a.attnum
+				WHERE n.nspname = $1 AND c.relname = $2 AND a.attnum > 0 AND NOT a.attisdropped
+				ORDER BY a.attnum`
+			colArgs = []any{pgSchema, def.TableName}
+		} else {
+			colQuery = `
+				SELECT a.attname, format_type(a.atttypid, a.atttypmod), NOT a.attnotnull, pg_get_expr(ad.adbin, ad.adrelid)
+				FROM pg_attribute a
+				JOIN pg_class c ON c.oid = a.attrelid
+				LEFT JOIN pg_attrdef ad ON ad.adrelid = a.attrelid AND ad.adnum = a.attnum
+				WHERE pg_table_is_visible(c.oid) AND c.relname = $1 AND a.attnum > 0 AND NOT a.attisdropped
+				ORDER BY a.attnum`
+			colArgs = []any{def.TableName}
 		}
-		rows, qErr := r.app.DBPool().Query(ctx, `
-			SELECT column_name, data_type, is_nullable, column_default
-			FROM information_schema.columns
-			WHERE table_schema = $1 AND table_name = $2
-			ORDER BY ordinal_position
-		`, pgSchema, def.TableName)
+		rows, qErr := r.app.DBPool().Query(ctx, colQuery, colArgs...)
 		if qErr == nil {
 			defer rows.Close()
 			for rows.Next() {
-				var colName, dataType, isNullable string
+				var colName, dataType string
+				var isNullable bool
 				var colDefault *string
 				if scanErr := rows.Scan(&colName, &dataType, &isNullable, &colDefault); scanErr != nil {
 					continue
@@ -278,7 +293,7 @@ func (r *Runtime) DescribeWorkspaceEntity(ctx context.Context, profileID, verifi
 				schema.Columns = append(schema.Columns, erpcontract.ERPEntityColumn{
 					Name:       colName,
 					DataType:   dataType,
-					Nullable:   strings.EqualFold(isNullable, "YES"),
+					Nullable:   isNullable,
 					Default:    defStr,
 					Writable:   writable,
 					Restricted: isRestricted,

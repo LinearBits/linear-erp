@@ -70,6 +70,6 @@ func (m *Module) RegisterJobs(jdeps pluginkit.BackgroundJobDeps, register func(p
 func (m *Module) RegisterRoutes(router any) {
 	r := pluginkit.MustChiRouter(router, "export")
 	r.Route("/export", func(r chi.Router) {
-		exporthttp.NewRoutes(m.svc, m.authz).Mount(r)
+		exporthttp.NewRoutes(m.svc, m.authz).WithPluginEnabled(m.deps.IsPluginEnabled).Mount(r)
 	})
 }

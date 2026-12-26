@@ -93,6 +93,15 @@ func (h *Handler) ServeWS(w http.ResponseWriter, r *http.Request) {
 			platformhttp.RespondError(w, r, statusErr)
 			return
 		}
+		var admitEndsAt time.Time
+		if h.tenantSecurity != nil {
+			var admitErr error
+			admitEndsAt, admitErr = platformhttp.AdmitSocket(r.Context(), h.tenantSecurity, r, claims, session.TenantID)
+			if admitErr != nil {
+				platformhttp.RespondError(w, r, admitErr)
+				return
+			}
+		}
 		ctx, authErr := h.authorizeInterviewer(r.Context(), claims, session.TenantID, session.CompanyID)
 		if authErr != nil {
 			platformhttp.RespondError(w, r, authErr)
@@ -104,6 +113,9 @@ func (h *Handler) ServeWS(w http.ResponseWriter, r *http.Request) {
 		userID = claims.UserID
 		if claims.ExpiresAt != nil {
 			tokenExpiresAt = claims.ExpiresAt.Time
+		}
+		if !admitEndsAt.IsZero() && (tokenExpiresAt.IsZero() || admitEndsAt.Before(tokenExpiresAt)) {
+			tokenExpiresAt = admitEndsAt
 		}
 	}
 	if role == "guest" {
@@ -196,6 +208,14 @@ func (h *Handler) ServeWS(w http.ResponseWriter, r *http.Request) {
 					_ = peerConn.writeJSON(map[string]any{"type": "error", "message": "account is not active"})
 					_ = peerConn.close()
 					return
+				}
+				if h.companyAccess != nil && session.CompanyID != "" {
+					allowed, cerr := h.companyAccess(ctx, userID, session.CompanyID, session.TenantID)
+					if cerr != nil || !allowed {
+						_ = peerConn.writeJSON(map[string]any{"type": "error", "message": "access denied"})
+						_ = peerConn.close()
+						return
+					}
 				}
 			case <-t.C:
 				if err := peerConn.writePing(); err != nil {

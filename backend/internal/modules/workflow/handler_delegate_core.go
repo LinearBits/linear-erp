@@ -6,6 +6,7 @@ import (
 	corehandlers "github.com/LinearBits/linear-erp/internal/modules/workflow/adapters/core"
 	workflowrepo "github.com/LinearBits/linear-erp/internal/modules/workflow/repository"
 	apperr "github.com/LinearBits/linear-erp/internal/platform/errors"
+	platformhttp "github.com/LinearBits/linear-erp/internal/platform/http"
 	"github.com/LinearBits/linear-erp/internal/platform/plugincaps"
 	"github.com/LinearBits/linear-erp/internal/platform/tenant"
 )
@@ -31,6 +32,14 @@ func (h *Handler) checkPluginEnabled(ctx context.Context) error {
 func (h *Handler) coreHTTP() *corehandlers.HTTP {
 	h.coreHTTPOnce.Do(func() {
 		svc := h.coreService()
+		var ts platformhttp.TenantSecuritySource
+		if h.tenantSecurity.TenantSecurity != nil {
+			ts = h.tenantSecurity.TenantSecurity
+		}
+		var companyAccess func(ctx context.Context, userID, companyID, tenantID string) (bool, error)
+		if h.tenantSecurity.CompanyAccess != nil {
+			companyAccess = h.tenantSecurity.CompanyAccess.CheckUserCompanyAccess
+		}
 		h.coreHTTPCached = corehandlers.NewHTTP(corehandlers.HTTPDeps{
 			Svc:                 svc,
 			JWT:                 h.JWT,
@@ -45,6 +54,8 @@ func (h *Handler) coreHTTP() *corehandlers.HTTP {
 			AuthEdit:            h.authEdit,
 			DecodeJSON:          decodeJSON,
 			CheckPluginEnabled:  h.checkPluginEnabled,
+			TenantSecurity:      ts,
+			CompanyAccess:       companyAccess,
 			CheckViewByCtx: func(ctx context.Context) error {
 				return authorizationPort().CheckPermission(ctx, resource, plugincaps.ActionView)
 			},

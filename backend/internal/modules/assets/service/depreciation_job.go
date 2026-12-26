@@ -31,9 +31,9 @@ func NewDepreciationJob(pool db.Pool, svc *Service, pluginEnabled func(ctx conte
 const depreciationCompaniesSQL = `
 SELECT DISTINCT ds.tenant_id::text, ds.company_id
 FROM depreciation_schedules ds
-JOIN tenants t ON t.id = ds.tenant_id AND t.deleted_at IS NULL AND COALESCE(t.is_active, true)
+JOIN tenants t ON t.id = ds.tenant_id AND t.deleted_at IS NULL AND COALESCE(t.is_active, true) AND NOT COALESCE(t.archived, false)
 JOIN companies c ON c.id = ds.company_id AND c.tenant_id = ds.tenant_id
-  AND c.deleted_at IS NULL AND COALESCE(c.is_active, true)
+  AND c.deleted_at IS NULL AND COALESCE(c.is_active, true) AND NOT COALESCE(c.archived, false)
 WHERE ds.status = 'active' AND NOT COALESCE(ds.archived, false)`
 
 // RunDaily depreciates every company through last month. One company's

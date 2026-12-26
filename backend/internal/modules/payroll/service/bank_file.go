@@ -11,6 +11,8 @@ import (
 	"github.com/LinearBits/linear-erp/internal/pkg/money"
 	apperr "github.com/LinearBits/linear-erp/internal/platform/errors"
 	"github.com/LinearBits/linear-erp/internal/platform/pagination"
+	"github.com/LinearBits/linear-erp/internal/platform/plugincaps"
+	"github.com/LinearBits/linear-erp/internal/platform/pluginkit"
 )
 
 // PayrollBankFile lists what the bank pays each employee of an approved run:
@@ -18,6 +20,16 @@ import (
 // paid run, or for one payment: those paid already). Employees without a bank
 // account are listed apart, to be paid another way.
 func (p *payrollRunPort) PayrollBankFile(ctx context.Context, req payrolltypes.PayrollBankFileRequest) (payrolltypes.PayrollBankFile, error) {
+	authz := p.authz
+	if authz == nil {
+		authz = pluginkit.AuthorizationFromRegistry(p.registry)
+	}
+	if err := authz.CheckPermission(ctx, "employeecompensation", plugincaps.ActionView); err != nil {
+		return payrolltypes.PayrollBankFile{}, err
+	}
+	if plugincaps.SeesPartOfCompany(ctx, authz, "payrollrun") {
+		return payrolltypes.PayrollBankFile{}, apperr.Forbidden("The payroll bank file covers the whole company, and your role covers only part of it.")
+	}
 	if err := runScope(ctx, &req.TenantID, &req.CompanyID, &req.PayrollRunID); err != nil {
 		return payrolltypes.PayrollBankFile{}, err
 	}

@@ -38,9 +38,24 @@ func (b *bookingInvoices) Create(ctx context.Context, data map[string]any) (map[
 	return data, nil
 }
 
+type allowInvoiceAuthz struct{ plugincaps.AuthorizationPort }
+
+func (allowInvoiceAuthz) CheckPermission(context.Context, string, string) error { return nil }
+func (allowInvoiceAuthz) PassesDataScope(context.Context, string, map[string]any) bool {
+	return true
+}
+func (allowInvoiceAuthz) BranchLimit(context.Context, string, string) ([]string, bool) {
+	return nil, false
+}
+func (allowInvoiceAuthz) RoleRecordFilters(_ context.Context, _ string, filters map[string]any) map[string]any {
+	return filters
+}
+
 func bookingFixture(t *testing.T) (*Service, *testutil.MockEntityRepository, *bookingInvoices) {
 	t.Helper()
 	deps, repo := depstest.Stored(t, "BookingService", map[string]any{"id": "svc-cut", "name": "Haircut", "price": 40, "product_id": "prod-cut"})
+	deps.Registry.Register(plugincaps.CapAuthorization, allowInvoiceAuthz{})
+	repo.Seed("Warehouse", map[string]any{"id": "wh-main", "name": "Main"}, map[string]any{"id": "wh-shop", "name": "Shop"})
 	repo.Seed("Appointment",
 		map[string]any{"id": "ap-1", "status": "confirmed", "customer_id": "cu-1", "service_id": "svc-cut", "appointment_start": "2026-12-20T10:00:00Z"},
 		map[string]any{"id": "ap-free", "status": "confirmed", "customer_id": "cu-1", "service_id": "svc-cut", "price": 0, "appointment_start": "2026-12-20T11:00:00Z"},

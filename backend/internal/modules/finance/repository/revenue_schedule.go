@@ -208,9 +208,9 @@ func RevenueScheduleDue(ctx context.Context, pool db.Pool, day time.Time) ([]fin
 	rows, err := pool.Query(tenant.BypassContext(ctx), `
 		SELECT DISTINCT l.tenant_id::text, l.company_id
 		FROM revenue_schedule_lines l
-		JOIN tenants t ON t.id = l.tenant_id AND t.deleted_at IS NULL AND COALESCE(t.is_active, true)
+		JOIN tenants t ON t.id = l.tenant_id AND t.deleted_at IS NULL AND COALESCE(t.is_active, true) AND NOT COALESCE(t.archived, false)
 		JOIN companies c ON c.id = l.company_id AND c.tenant_id = l.tenant_id
-		  AND c.deleted_at IS NULL AND COALESCE(c.is_active, true)
+		  AND c.deleted_at IS NULL AND COALESCE(c.is_active, true) AND NOT COALESCE(c.archived, false)
 		WHERE l.status = 'pending' AND l.recognition_date <= $1::date
 		ORDER BY 1, 2`, day.Format(time.DateOnly))
 	if err != nil {

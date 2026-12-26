@@ -176,8 +176,8 @@ func (r *Repository) claimQueueItems(ctx context.Context, limit int, eligibility
 		WITH picked AS MATERIALIZED (
 			SELECT q.id
 			FROM webhook_delivery_queue q
-			JOIN tenants t ON t.id = q.tenant_id AND t.deleted_at IS NULL AND COALESCE(t.is_active, true)
-			JOIN companies c ON c.id = q.company_id AND c.tenant_id = q.tenant_id AND c.deleted_at IS NULL AND COALESCE(c.is_active, true)
+			JOIN tenants t ON t.id = q.tenant_id AND t.deleted_at IS NULL AND COALESCE(t.is_active, true) AND NOT COALESCE(t.archived, false)
+			JOIN companies c ON c.id = q.company_id AND c.tenant_id = q.tenant_id AND c.deleted_at IS NULL AND COALESCE(c.is_active, true) AND NOT COALESCE(c.archived, false)
 			WHERE q.status = 'pending' AND q.deleted_at IS NULL AND `+eligibility+`
 			ORDER BY q.`+orderColumn+` ASC, q.id ASC
 			FOR UPDATE OF q SKIP LOCKED

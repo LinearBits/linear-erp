@@ -281,6 +281,34 @@ type bookingLine struct {
 
 // raiseInvoice issues the sales invoice with one line for a booking.
 func (s *Service) raiseInvoice(ctx context.Context, data map[string]any, in bookingLine) (map[string]any, error) {
+	authz := pluginkit.AuthorizationFromRegistry(s.deps.Registry)
+	if err := authz.CheckPermission(ctx, "invoice", plugincaps.ActionCreate); err != nil {
+		return nil, err
+	}
+	if wid := strings.TrimSpace(in.units.WarehouseID); wid != "" {
+		wh, err := s.deps.CRUD.Get(ctx, "Warehouse", wid)
+		if err != nil {
+			return nil, err
+		}
+		if wh == nil || conv.AsString(wh["company_id"]) != tenant.FromContext(ctx).CompanyID {
+			return nil, apperr.NotFound("Warehouse", wid)
+		}
+		if allowed, limited := plugincaps.StrictBranchLimit(ctx, authz, "invoice", plugincaps.ActionCreate); limited {
+			ok := false
+			for _, id := range allowed {
+				if id == wid {
+					ok = true
+					break
+				}
+			}
+			if !ok {
+				return nil, apperr.Forbidden("this warehouse is outside your scope")
+			}
+		}
+		if !authz.PassesDataScope(ctx, "warehouse", wh) {
+			return nil, apperr.Forbidden("this warehouse is outside your scope")
+		}
+	}
 	customerID := strings.TrimSpace(conv.AsString(data["customer_id"]))
 	if customerID == "" {
 		return nil, apperr.Validation("This booking has a price. Add its customer so it can be billed.").

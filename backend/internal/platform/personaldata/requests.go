@@ -292,15 +292,15 @@ func (s *Service) Get(ctx context.Context, id string) (Details, error) {
 		}
 		var stays string
 		if t.Document != "" && request.Kind == KindErase && settings.KeepNamesYears > 0 {
-			stays = "count(*) FILTER (WHERE " + t.documentDay() + " > $4)"
+			stays = "count(*) FILTER (WHERE " + t.documentDay() + " > $5)"
 		} else {
-			stays = "count(*) FILTER (WHERE $4::date IS NULL)"
+			stays = "count(*) FILTER (WHERE $5::date IS NULL)"
 		}
 		var held Held
 		held.Label = t.Label
 		// #nosec G201 -- declared by the module that owns the table.
 		if err := s.querier(ctx).QueryRow(ctx, `SELECT count(*), `+stays+` `+t.from(),
-			scope(ctx), request.PersonID, accounts, s.keptSince(ctx, settings.KeepNamesYears)).Scan(&held.Records, &held.NameStays); err != nil {
+			scope(ctx), request.PersonID, accounts, companyScope(ctx), s.keptSince(ctx, settings.KeepNamesYears)).Scan(&held.Records, &held.NameStays); err != nil {
 			return out, fmt.Errorf("count %s: %w", t.Table, err)
 		}
 		totals.add(held)
@@ -312,7 +312,8 @@ func (s *Service) Get(ctx context.Context, id string) (Details, error) {
 	return out, err
 }
 
-func scope(ctx context.Context) string { return tenant.FromContext(ctx).TenantID }
+func scope(ctx context.Context) string        { return tenant.FromContext(ctx).TenantID }
+func companyScope(ctx context.Context) string { return tenant.FromContext(ctx).CompanyID }
 
 // keptSince is the first day whose documents keep their names.
 func (s *Service) keptSince(ctx context.Context, years int) time.Time {
@@ -359,7 +360,7 @@ func (s *Service) ids(ctx context.Context, t personalTable, personID string, acc
 	if limit > 0 {
 		query += fmt.Sprintf(" LIMIT %d", limit)
 	}
-	rows, err := s.querier(ctx).Query(ctx, query, append([]any{scope(ctx), personID, accounts}, args...)...)
+	rows, err := s.querier(ctx).Query(ctx, query, append([]any{scope(ctx), personID, accounts, companyScope(ctx)}, args...)...)
 	if err != nil {
 		return nil, fmt.Errorf("find rows of %s: %w", t.Table, err)
 	}
@@ -378,7 +379,7 @@ func (s *Service) blockers(ctx context.Context, list []personalTable, personID s
 			var n int64
 			// #nosec G201 -- declared by the module that owns the table.
 			if err := s.querier(ctx).QueryRow(ctx, `SELECT count(*) `+t.from()+` AND (`+blocker.Where+`)`,
-				scope(ctx), personID, accounts).Scan(&n); err != nil {
+				scope(ctx), personID, accounts, companyScope(ctx)).Scan(&n); err != nil {
 				return nil, fmt.Errorf("check %s: %w", t.Table, err)
 			}
 			switch {

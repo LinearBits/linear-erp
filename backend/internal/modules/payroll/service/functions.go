@@ -38,7 +38,7 @@ func RegisterFunctions(registry *functions.Registry, svc *Service, runs RunActio
 	// Everyone reads their own issued payslips; payroll staff the year's totals.
 	functions.RegisterTyped(registry, "getMyPayslips", svc.GetMyPayslips, functions.WithAllowAll(), functions.WithReadOnly())
 	functions.RegisterTyped(registry, "getPayrollYearSummary", svc.GetPayrollYearSummary,
-		functions.WithPermission("payrollrun", plugincaps.ActionView), functions.WithReadOnly())
+		functions.WithPermission("payrollrun", plugincaps.ActionView), functions.WithReadOnly(), functions.WithWholeCompany())
 	// The register names what each person is paid and their tax and insurance
 	// numbers: it needs employeecompensation:view as well.
 	functions.RegisterTyped(registry, "getPayrollRegister", svc.GetPayrollRegister,
@@ -79,7 +79,7 @@ func RegisterFunctions(registry *functions.Registry, svc *Service, runs RunActio
 	// The bank file is part of paying a run.
 	functions.RegisterTyped(registry, "getPayrollBankFile", func(ctx context.Context, req payrolltypes.PayrollBankFileRequest) (any, error) {
 		return runs.PayrollBankFile(ctx, req)
-	}, functions.WithPermission("payrollrun", plugincaps.ActionEdit), functions.WithReadOnly())
+	}, functions.WithPermission("payrollrun", plugincaps.ActionEdit), functions.WithReadOnly(), functions.WithWholeCompany())
 	// Paying withholdings over is a payment duty like paying a run.
 	functions.RegisterTyped(registry, "remitPayrollLiability", func(ctx context.Context, req payrolltypes.RemitPayrollLiabilityRequest) (any, error) {
 		return runs.RemitPayrollLiability(ctx, req)
