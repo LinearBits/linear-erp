@@ -265,7 +265,7 @@ func (s *Service) Accept(ctx context.Context, req AcceptRequest) (*Accepted, err
 		switch {
 		case o.Status != statusNew:
 			return errOrderHandled
-		case o.PayState == payChecking:
+		case o.payReview || o.PayState == payChecking:
 			return errPayReview
 		case o.PayOnline && o.Held <= 0:
 			// Nothing is cooked for an order its guest must pay first.
@@ -482,6 +482,9 @@ func (o *Order) prepaidFor(sale plugincaps.OnlineOrderSale) (float64, error) {
 func (s *Service) payable(ctx context.Context, o *Order, sale plugincaps.OnlineOrderSale) error {
 	switch o.Status {
 	case statusAccepted, statusReady:
+		if o.payReview {
+			return errPayReview
+		}
 	case statusNew:
 		return errNotForSale
 	case statusCompleted:

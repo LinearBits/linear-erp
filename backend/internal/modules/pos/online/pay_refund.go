@@ -194,7 +194,7 @@ func (s *Service) Sweep(ctx context.Context, pool db.Pool) error {
 	}
 	rows, err := pool.Query(tenant.BypassContext(ctx), `SELECT tenant_id::text, company_id, id, refund_due_amount > 0, created_at
 		FROM online_orders
-		WHERE `+unpaidSQL+` OR (refund_due_amount > 0 AND created_at > now() - interval '2 days'
+		WHERE `+unpaidSQL+` OR (refund_due_amount > 0
 			AND (refund_problem = '' OR updated_at < now() - interval '10 minutes'))
 		ORDER BY created_at LIMIT $1`, sweepBatch)
 	if err != nil {

@@ -57,6 +57,8 @@ const (
 	// ReviewRefunded: money was given back at the provider; the books were not
 	// changed.
 	ReviewRefunded = "refunded"
+	// ReviewRefundFailed: a refund accepted by the provider later failed or was canceled.
+	ReviewRefundFailed = "refund_failed"
 )
 
 // Attempt is one try to pay a record online.
@@ -79,7 +81,9 @@ type Attempt struct {
 	PaidAt            *time.Time `json:"paid_at,omitempty"`
 	RefundedMinor     int64      `json:"-"`
 	// Refunded is what was given back at the provider so far.
-	Refunded decimal.Decimal `json:"refunded"`
+	Refunded    decimal.Decimal `json:"refunded"`
+	FeeMinor    int64           `json:"-"`
+	FeeCurrency string          `json:"-"`
 	// PaymentID is the payment in the books, when there is one.
 	PaymentID    string     `json:"payment_id,omitempty"`
 	ReviewReason string     `json:"review_reason,omitempty"`
@@ -108,14 +112,14 @@ func (a *Attempt) NeedsReview() bool {
 
 const attemptColumns = `id, provider, purpose, reference_id, amount::text, amount_minor, currency, status,
 	COALESCE(provider_session_id, ''), COALESCE(provider_payment_id, ''), COALESCE(checkout_url, ''), return_url, expires_at, paid_at,
-	refunded_minor, COALESCE(payment_id, ''), review_reason, review_note, reviewed_at, created_at, updated_at`
+	refunded_minor, fee_minor, fee_currency, COALESCE(payment_id, ''), review_reason, review_note, reviewed_at, created_at, updated_at`
 
 func (s *Service) scan(row pgx.Row) (*Attempt, error) {
 	var a Attempt
 	var amount string
 	err := row.Scan(&a.ID, &a.Provider, &a.Purpose, &a.ReferenceID, &amount, &a.AmountMinor, &a.Currency, &a.Status,
 		&a.SessionID, &a.ProviderPaymentID, &a.CheckoutURL, &a.ReturnURL, &a.ExpiresAt, &a.PaidAt,
-		&a.RefundedMinor, &a.PaymentID, &a.ReviewReason, &a.ReviewNote, &a.ReviewedAt, &a.CreatedAt, &a.UpdatedAt)
+		&a.RefundedMinor, &a.FeeMinor, &a.FeeCurrency, &a.PaymentID, &a.ReviewReason, &a.ReviewNote, &a.ReviewedAt, &a.CreatedAt, &a.UpdatedAt)
 	if errors.Is(err, pgx.ErrNoRows) {
 		return nil, nil //nolint:nilnil // No attempt is an answer.
 	}

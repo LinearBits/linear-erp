@@ -465,3 +465,42 @@ func TestReturnable(t *testing.T) {
 		}
 	}
 }
+
+func TestStripePinsAPIVersionHeader(t *testing.T) {
+	fake := &fakeStripe{
+		answer: func(r *http.Request, _ url.Values) (int, string) {
+			if got := r.Header.Get("Stripe-Version"); got != StripeAPIVersion {
+				t.Errorf("Stripe-Version = %q, want %q", got, StripeAPIVersion)
+			}
+			return http.StatusOK, `{"id":"` + testSession + `","object":"checkout.session","status":"open","payment_status":"unpaid","amount_total":1000,"currency":"usd","url":"https://checkout.stripe.com/pay/test"}`
+		},
+	}
+	stripe := NewStripe(fake, "https://stripe.test")
+	if _, err := stripe.Checkout(context.Background(), testKey, testSession); err != nil {
+		t.Fatalf("Checkout: %v", err)
+	}
+	if len(fake.calls) != 1 || !strings.Contains(fake.calls[0].URL.RawQuery, "payment_intent.latest_charge.balance_transaction") {
+		t.Fatalf("expected balance_transaction expand on Checkout GET, got %+v", fake.calls)
+	}
+}
+
+func TestStripeParsesRefundFailedWebhookAndExpandedFee(t *testing.T) {
+	now := time.Unix(1_800_000_000, 0)
+	stripe := NewStripe(nil, "")
+	for _, eventType := range []string{"charge.refund.updated", "refund.failed"} {
+		payload := []byte(`{"id":"evt_1FailEvent0001","type":"` + eventType + `","data":{"object":{"id":"re_1Fail","payment_intent":"` + testPayment + `","amount":500,"currency":"usd","status":"failed","failure_reason":"expired_or_canceled_card"}}}`)
+		ev, err := stripe.ParseWebhook(payload, sign(payload, testSecret, now), testSecret, now)
+		if err != nil {
+			t.Fatalf("%s parse error: %v", eventType, err)
+		}
+		if ev.Kind != EventRefundFailed || ev.RefundID != "re_1Fail" || ev.PaymentID != testPayment || ev.RefundedMinor != 500 || ev.FailureReason != "expired_or_canceled_card" {
+			t.Fatalf("%s unexpected event: %+v", eventType, ev)
+		}
+	}
+	// Non-failed status stays EventOther.
+	okPayload := []byte(`{"id":"evt_1SuccEvent0001","type":"charge.refund.updated","data":{"object":{"id":"re_1Ok","payment_intent":"` + testPayment + `","amount":500,"currency":"usd","status":"succeeded"}}}`)
+	ev, err := stripe.ParseWebhook(okPayload, sign(okPayload, testSecret, now), testSecret, now)
+	if err != nil || ev.Kind != EventOther {
+		t.Fatalf("succeeded update should be EventOther, got %+v err=%v", ev, err)
+	}
+}
