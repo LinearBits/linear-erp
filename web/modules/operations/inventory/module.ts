@@ -9,6 +9,7 @@ import {
   FingerprintIcon,
   Grid3x3Icon,
   HammerIcon,
+  PackageCheckIcon,
   PackageOpenIcon,
   PackagePlusIcon,
   ReceiptIcon,
@@ -58,6 +59,17 @@ export default defineModule({
   category: 'Operations',
   order: 30,
   backendModules: ['inventory', 'receiving'],
+  recordExtensions: [
+    {
+      id: 'appointment-unit-pick',
+      slot: 'action',
+      entity: 'Appointment',
+      title: 'Pick unit & bill',
+      icon: PackageCheckIcon,
+      permission: 'appointments:update',
+      load: () => import('./components/AppointmentUnitsAction'),
+    },
+  ],
   pages: [
     {
       path: '',

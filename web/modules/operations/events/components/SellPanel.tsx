@@ -12,6 +12,12 @@ import { ErpFormError, focusFirstInvalid } from '@erp/components/ErpFormError';
 import { LoadFailed } from '@erp/components/HubParts';
 import { ErpSection, ErpStack } from '@erp/components/PageKit';
 import { RefPicker } from '@erp/components/RefPicker';
+import {
+  EMPTY_UNIT_PICK,
+  unitPickPayload,
+  UnitPickFields,
+  type UnitPickSelection,
+} from '@erp/components/UnitPickFields';
 import { EVENT_REF } from '../lib/fields';
 import { errorText, TYPE_FIELDS } from '../lib/boxOffice';
 import { ResultNote } from './ResultNote';
@@ -43,6 +49,7 @@ export function SellPanel({
   const [holder, setHolder] = useState('');
   const [customerId, setCustomerId] = useState('');
   const [customerError, setCustomerError] = useState<string | null>(null);
+  const [unitPick, setUnitPick] = useState<UnitPickSelection>(EMPTY_UNIT_PICK);
   const formRef = useRef<HTMLFormElement>(null);
   const [saving, setSaving] = useState(false);
   const [typeError, setTypeError] = useState<string | null>(null);
@@ -77,6 +84,8 @@ export function SellPanel({
     }
   }, [eventId, picked, rows]);
   const pickedRow = rows.find((row) => String(row.id) === picked);
+  const pickedProductId =
+    typeof pickedRow?.['product_id'] === 'string' ? pickedRow['product_id'] : '';
   const priced = Number(pickedRow?.['price'] ?? 0) > 0;
 
   const optionLabel = (row: ErpRecord) => {
@@ -114,15 +123,16 @@ export function SellPanel({
         ticket_type_id: picked,
         ...(holder.trim() ? { name: holder.trim() } : {}),
         ...(customerId ? { customer_id: customerId } : {}),
+        ...unitPickPayload(unitPick),
       });
-      invalidateErpResources('entity:IssuedTicket:');
-      invalidateErpResources('entity:TicketType:');
+      invalidateErpResources('entity:IssuedTicket:', 'entity:TicketType:', 'entity:SerialNumber:', 'entity:Batch:');
       if (issued?.['invoice_id']) invalidateErpResources('entity:Invoice:');
       const code = issued?.['ticket_code'];
       const invoice = issued?.['invoice_number'];
       setLastCode(typeof code === 'string' ? code : null);
       setLastInvoice(typeof invoice === 'string' && invoice ? invoice : null);
       setHolder('');
+      setUnitPick(EMPTY_UNIT_PICK);
       toast.push(
         invoice ? `Ticket sold and billed on ${String(invoice)}` : 'Ticket sold',
         'success',
@@ -173,6 +183,7 @@ export function SellPanel({
               onChange={(e) => {
                 setTypeId(e.target.value);
                 setTypeError(null);
+                setUnitPick(EMPTY_UNIT_PICK);
               }}
             >
               <option value="">Choose…</option>
@@ -217,6 +228,14 @@ export function SellPanel({
               autoComplete="off"
             />
           </Field>
+          {pickedProductId && (
+            <UnitPickFields
+              productId={pickedProductId}
+              value={unitPick}
+              onChange={setUnitPick}
+              disabled={!canSell || saving}
+            />
+          )}
           <div>
             <Btn variant="primary" type="submit" loading={saving} disabled={!canSell}>
               {saving ? 'Issuing…' : 'Issue ticket'}

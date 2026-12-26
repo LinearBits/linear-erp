@@ -4972,6 +4972,7 @@
     "listMadeItems",
     "listMakeableItems",
     "listMentionableMembers",
+    "listOnlineOrderMessages",
     "listOnlineOrders",
     "listPendingRefunds",
     "listPendingSaleJournals",
@@ -5449,6 +5450,7 @@
     "listMadeItems",
     "listMakeableItems",
     "listMentionableMembers",
+    "listOnlineOrderMessages",
     "listOnlineOrders",
     "listPendingRefunds",
     "listPendingSaleJournals",
@@ -7065,6 +7067,10 @@
       "ids",
       "limit",
       "q"
+    ],
+    "listOnlineOrderMessages": [
+      "order_id",
+      "register_id"
     ],
     "listOnlineOrders": [
       "register_id"

@@ -16,6 +16,7 @@ export const TYPE_FIELDS = [
   'id',
   'name',
   'event_id',
+  'product_id',
   'price',
   'currency',
   'quantity_available',

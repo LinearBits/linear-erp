@@ -34,6 +34,7 @@ import {
 import type { OnlineOrderRef } from '../lib/parked';
 import { orderTypeLabel, readTableService } from '../lib/tableService';
 import type { useSaleParking } from '../lib/useSaleParking';
+import { OnlineOrderMessages } from './OnlineOrderMessages';
 import type { OnlineOrders } from './useOnlineOrders';
 
 /** A time, with its day when that is not today. */
@@ -419,6 +420,7 @@ export function OnlineOrdersSheet({
                     {...actionsOf(order, shift)}
                   />
                 )}
+                <OnlineOrderMessages registerId={shift?.registerId ?? ''} orderId={order.id} />
               </OrderCard>
             ))}
           </ul>
