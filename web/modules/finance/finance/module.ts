@@ -29,9 +29,9 @@ import {
   WavesIcon,
 } from 'lucide-react';
 import { defineModule } from '@linearbits/sdk';
-import { bankRulesSurface, signOffsSurface, transfersSurface } from './cashSurfaces';
-import { accountsSurface, journalsSurface, ledgerSurface } from './ledgerSurfaces';
-import { billsSurface, expensesSurface, paymentsSurface } from './moneySurfaces';
+import { bankRulesSurface, signOffsSurface, transfersSurface } from './surfaces/cashSurfaces';
+import { accountsSurface, journalsSurface, ledgerSurface } from './surfaces/ledgerSurfaces';
+import { billsSurface, expensesSurface, paymentsSurface } from './surfaces/moneySurfaces';
 import {
   costCentersSurface,
   currenciesSurface,
@@ -41,8 +41,8 @@ import {
   withholdingTypesSurface,
   taxPaymentsSurface,
   taxReturnsSurface,
-} from './setupSurfaces';
-import { supplierCreditsSurface } from './supplierCreditsSurface';
+} from './surfaces/setupSurfaces';
+import { supplierCreditsSurface } from './surfaces/supplierCreditsSurface';
 
 /** Finance (linear-erp `domains/finance`; backend plugin `finance`, module code `accounting`). */
 export default defineModule({

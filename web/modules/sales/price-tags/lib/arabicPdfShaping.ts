@@ -1,4 +1,4 @@
-import type { FontWeight } from '../types';
+import type { FontWeight } from './types';
 import table from './cairoPdfShaping.json';
 
 /**

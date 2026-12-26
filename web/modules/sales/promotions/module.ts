@@ -1,9 +1,9 @@
 import { BadgePercentIcon, LayoutDashboardIcon, SlidersHorizontalIcon } from 'lucide-react';
 import { defineEntitySurface, type ErpFormPreset } from '@erp/kit/entity';
 import { defineModule } from '@linearbits/sdk';
-import { LIFECYCLE } from './actions';
+import { LIFECYCLE } from './lib/actions';
 import { SPEND_TIER_ROWS } from './lib/tierRows';
-import { PROMOTION_STATUSES, PROMOTION_TYPES } from './statuses';
+import { PROMOTION_STATUSES, PROMOTION_TYPES } from './lib/statuses';
 
 const PROMOTION_PRESETS: readonly ErpFormPreset[] = [
   {

@@ -12,7 +12,7 @@ import {
   SquareDashedMousePointerIcon,
 } from 'lucide-react';
 import type { JSX } from 'react';
-import type { Frame, LabelElement, LabelNodeShape, Product } from '../../types';
+import type { Frame, LabelElement, LabelNodeShape, Product } from '../../lib/types';
 import { useProjectStore } from '../../store/projectStore';
 import { isAspectLocked } from '../../lib/snapping';
 import { isRuleHidden } from '../../lib/visibility';

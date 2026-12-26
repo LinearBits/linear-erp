@@ -13,7 +13,7 @@ import type {
   TextElement,
   TextStroke,
   TextStyle,
-} from '../types';
+} from './types';
 import { getLabelSize } from '../catalog/sizes';
 
 export interface RefitSize {

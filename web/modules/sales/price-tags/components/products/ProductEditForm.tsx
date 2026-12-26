@@ -2,7 +2,7 @@ import { useEffect, useId, useMemo, useState } from 'react';
 import type { JSX } from 'react';
 import { CopyIcon, Maximize2Icon, TagIcon, Trash2Icon } from 'lucide-react';
 import { countLabel } from '@/lib/utils/plural';
-import type { Product } from '../../types';
+import type { Product } from '../../lib/types';
 import { useProjectStore } from '../../store/projectStore';
 import {
   CURRENCIES,

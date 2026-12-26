@@ -1,5 +1,5 @@
 import { describe, expect, it, vi } from 'vitest';
-import type { LabelData, LabelElement } from '../../types';
+import type { LabelData, LabelElement } from '../../lib/types';
 import { DEFAULT_BRAND_PALETTE } from '../../lib/brandKit';
 import { BADGES } from '../../lib/badges';
 import { MemoryStorage } from '../../test/memoryStorage';

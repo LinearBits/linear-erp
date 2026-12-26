@@ -27,7 +27,7 @@ import { LoadFailed } from '@erp/components/HubParts';
 import { ErpGrid, ErpSection, ErpStack, ErpToolbar } from '@erp/components/PageKit';
 import { useUnsavedChanges } from '@erp/components/UnsavedChanges';
 import { CardLink, CELL, TextLink } from '../components/links';
-import { refreshStock } from '../fields';
+import { refreshStock } from '../lib/fields';
 
 interface ReturnResult {
   readonly receipt_number?: string;
@@ -527,7 +527,7 @@ export default function ReturnToSupplierPage() {
     : [];
 
   return (
-    <ErpPage
+    <ErpPage size="default"
       icon={Undo2Icon}
       eyebrow="Inventory"
       title="Return to supplier"

@@ -32,7 +32,7 @@ vi.mock('@erp/hooks/useErpSession', () => ({
   useErpCan: () => () => true,
   useErpCurrency: () => 'USD',
 }));
-vi.mock('../useSavedPivots', () => ({ useSavedPivots: () => [[], saved.change] }));
+vi.mock('../hooks/useSavedPivots', () => ({ useSavedPivots: () => [[], saved.change] }));
 vi.mock('@erp/components/ErpPage', () => ({
   ErpPage: ({
     title,

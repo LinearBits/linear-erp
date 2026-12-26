@@ -3,8 +3,8 @@ import { defineEntitySurface, type ErpFormPreset } from '@erp/kit/entity';
 import { ISO_CURRENCY_OPTIONS } from '@erp/kit/formDefaults';
 import { CUSTOMER_PAYMENT_TERMS } from '@erp/kit/paymentTerms';
 import { defineModule } from '@linearbits/sdk';
-import { SUBSCRIPTION_ACTIONS } from './actions';
-import { BILLING_CYCLES, EMAIL_INVOICES, SUBSCRIPTION_STATUSES } from './statuses';
+import { SUBSCRIPTION_ACTIONS } from './lib/actions';
+import { BILLING_CYCLES, EMAIL_INVOICES, SUBSCRIPTION_STATUSES } from './lib/statuses';
 
 const PLAN_PRESETS: readonly ErpFormPreset[] = [
   {

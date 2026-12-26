@@ -20,7 +20,7 @@ import { focusLanding } from '@erp/components/focusRescue';
 import { ErpStack } from '@erp/components/PageKit';
 import { Sheet } from '@erp/components/Sheet';
 import { useUnsavedChanges } from '@erp/components/UnsavedChanges';
-import { refreshStock } from '../fields';
+import { refreshStock } from '../lib/fields';
 import {
   buildLandedCostPayload,
   currencyDecimals,

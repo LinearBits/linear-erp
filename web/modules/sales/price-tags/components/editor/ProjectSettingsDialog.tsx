@@ -10,7 +10,7 @@ import {
   VariableIcon,
   XIcon,
 } from 'lucide-react';
-import type { CurrencyCode, ProjectSettings, ProjectSummary } from '../../types';
+import type { CurrencyCode, ProjectSettings, ProjectSummary } from '../../lib/types';
 import { useModalDialog } from '../../hooks/useModalDialog';
 import { useProjectStore } from '../../store/projectStore';
 import { listProjects } from '../../store/persistence';

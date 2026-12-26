@@ -9,7 +9,7 @@ import { ErpFormError } from '@erp/components/ErpFormError';
 import { ErpStack } from '@erp/components/PageKit';
 import { Sheet } from '@erp/components/Sheet';
 import { ToneDot } from '@erp/components/ToneDot';
-import { webhookEventLabel } from '../webhookEvents';
+import { webhookEventLabel } from '../lib/webhookEvents';
 import { formatDuration } from '../lib/webhookLogs';
 import {
   defaultTestEvent,
@@ -19,7 +19,7 @@ import {
   type TestSendResult,
 } from '../lib/webhookTest';
 import { errorText, hostOf } from '../lib/format';
-import { DetailList } from '../ui/DetailList';
+import { DetailList } from '../components/DetailList';
 
 export interface TestableWebhook {
   readonly id: string;

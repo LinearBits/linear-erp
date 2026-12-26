@@ -36,7 +36,7 @@ import {
 } from '../lib/pipeline';
 import { actionDoneText } from '@erp/components/entityActions';
 import { errorText, percent } from '../lib/format';
-import { PipelineCard } from '../ui/PipelineCard';
+import { PipelineCard } from '../components/PipelineCard';
 import { actionConfirmTitle } from '@erp/kit/actionRules';
 
 /** Cards loaded per column; the column says how many there are in all. */
@@ -167,7 +167,7 @@ export default function PipelinePage() {
   const mayCompose = can('quotations:create');
 
   return (
-    <ErpPage
+    <ErpPage size="large"
       icon={KanbanSquareIcon}
       eyebrow="Sales"
       title="Pipeline"

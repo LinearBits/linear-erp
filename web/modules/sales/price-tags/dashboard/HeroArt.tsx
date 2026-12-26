@@ -1,5 +1,5 @@
 import { memo } from 'react';
-import type { ProjectSettings } from '../types';
+import type { ProjectSettings } from '../lib/types';
 import { getTemplate } from '@linearbits/label-templates';
 import { TemplatePreview } from '../components/label/TemplatePreview';
 

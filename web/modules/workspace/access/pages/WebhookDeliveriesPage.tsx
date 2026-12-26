@@ -21,7 +21,7 @@ import { Sheet } from '@erp/components/Sheet';
 import { StatusCode } from '@erp/components/StatusCode';
 import { ToneDot } from '@erp/components/ToneDot';
 import { StatTile } from '@erp/components/charts/StatParts';
-import { webhookEventLabel } from '../webhookEvents';
+import { webhookEventLabel } from '../lib/webhookEvents';
 import {
   DELIVERY_OUTCOMES,
   deliveryOutcome,
@@ -34,7 +34,7 @@ import {
 } from '../lib/webhookLogs';
 import { formatDateTime, hostOf } from '../lib/format';
 import { usePageParam } from '../lib/urlParams';
-import { ListPager } from '../ui/ListPager';
+import { ListPager } from '../components/ListPager';
 import { DeliveryDetail } from './DeliveryDetail';
 import { SendTestSheet } from './SendTestSheet';
 
@@ -213,7 +213,7 @@ export default function WebhookDeliveriesPage() {
 
   if (hook.data === null) {
     return (
-      <ErpPage icon={WebhookIcon} eyebrow="People and access" title="Webhook deliveries">
+      <ErpPage size="large" icon={WebhookIcon} eyebrow="People and access" title="Webhook deliveries">
         <LoadFailed
           title="This webhook is not in this workspace"
           hint="It may have been deleted."
@@ -224,7 +224,7 @@ export default function WebhookDeliveriesPage() {
   }
 
   return (
-    <ErpPage
+    <ErpPage size="large"
       icon={ActivityIcon}
       eyebrow="People and access"
       title={hook.data ? `Deliveries to ${hostOf(hook.data.url)}` : 'Webhook deliveries'}

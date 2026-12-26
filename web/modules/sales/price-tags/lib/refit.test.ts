@@ -6,7 +6,7 @@ import type {
   PriceElement,
   ShapeElement,
   TextElement,
-} from '../types';
+} from './types';
 import { refitBackground, refitElements, stockExtras } from './refit';
 
 const SMALL = { widthMm: 60, heightMm: 30 };

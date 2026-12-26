@@ -30,10 +30,10 @@ import {
   type WorkflowRun,
 } from '../lib/runs';
 import { listWorkflows, WORKFLOWS_KEY } from '../lib/workflowApi';
-import { TextLink } from '../ui/links';
-import { RunStatusChip } from '../ui/RunStatusChip';
-import { usePolling } from '../ui/usePolling';
-import { WhenCell } from '../ui/WhenCell';
+import { TextLink } from '../components/links';
+import { RunStatusChip } from '../components/RunStatusChip';
+import { usePolling } from '../components/usePolling';
+import { WhenCell } from '../components/WhenCell';
 
 const PAGE_SIZE = 25;
 const LIVE_POLL_MS = 4000;
@@ -140,7 +140,7 @@ export default function RunsPage() {
   );
 
   return (
-    <ErpPage
+    <ErpPage size="default"
       icon={ActivityIcon}
       eyebrow="Workflows"
       title="Runs"

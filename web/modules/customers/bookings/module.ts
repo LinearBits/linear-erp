@@ -1,9 +1,9 @@
 import { CalendarCheckIcon, CalendarDaysIcon, GlobeIcon } from 'lucide-react';
 import { defineEntitySurface } from '@erp/kit/entity';
 import { defineModule } from '@linearbits/sdk';
-import { APPOINTMENT_ACTIONS } from './actions';
+import { APPOINTMENT_ACTIONS } from './lib/actions';
 import { CANCELLATION_STATUS } from './lib/cancellation';
-import { APPOINTMENT_STATUS } from './statuses';
+import { APPOINTMENT_STATUS } from './lib/statuses';
 
 const SERVICE_STATUS = [
   { value: 'active', label: 'Active', tone: 'good' },

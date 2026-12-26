@@ -43,7 +43,7 @@ const PORTS = [
 export default function CompanyEmailPage() {
   const mail = useErpResource(COMPANY_MAIL_KEY, loadCompanyMail);
   return (
-    <ErpPage
+    <ErpPage size="small"
       icon={MailIcon}
       eyebrow="Settings"
       title="Company email"

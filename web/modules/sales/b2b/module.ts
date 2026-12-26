@@ -3,7 +3,7 @@ import { defineEntitySurface, type ErpEntityAction } from '@erp/kit/entity';
 import { ISO_CURRENCY_OPTIONS } from '@erp/kit/formDefaults';
 import { callForRecord } from '@erp/components/entityActions';
 import { defineModule } from '@linearbits/sdk';
-import { CONTRACT_STATUSES } from './statuses';
+import { CONTRACT_STATUSES } from './lib/statuses';
 
 const CONTRACT_ACTIONS: readonly ErpEntityAction[] = [
   {

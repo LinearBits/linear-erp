@@ -28,7 +28,7 @@ import { RefreshButton } from '@erp/components/RefreshButton';
 import { RecordLoadFailed } from '@erp/components/RecordLoadFailed';
 import { ErpColumns, ErpStack, SplitView } from '@erp/components/PageKit';
 import { useUnsavedChanges } from '@erp/components/UnsavedChanges';
-import { articleBlocks } from '../articleText';
+import { articleBlocks } from '../lib/articleText';
 import {
   ArticleFields,
   ArticleStatusBar,
@@ -51,7 +51,7 @@ import {
 import { articlesPath, editorPath } from '../lib/paths';
 import { recordText as text } from '../lib/record';
 import { reviewState } from '../lib/review';
-import { useDocumentLock } from '../useDocumentLock';
+import { useDocumentLock } from '../hooks/useDocumentLock';
 
 const MODE_VALUES: readonly EditorMode[] = EDITOR_MODES.map((m) => m.value);
 const MODE_PARAMS: readonly (EditorMode | '')[] = MODE_VALUES;
@@ -82,7 +82,7 @@ export default function ArticleEditorPage() {
 
   if (id && !article.data) {
     return (
-      <ErpPage icon={PenLineIcon} eyebrow="Knowledge" title="Article">
+      <ErpPage size="default" icon={PenLineIcon} eyebrow="Knowledge" title="Article">
         {article.error ? (
           <RecordLoadFailed
             noun="article"
@@ -334,7 +334,7 @@ function ArticleEditor({
   );
 
   return (
-    <ErpPage
+    <ErpPage size="default"
       icon={PenLineIcon}
       eyebrow="Knowledge"
       title={id ? draft.title || 'Untitled article' : 'New article'}

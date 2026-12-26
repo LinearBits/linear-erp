@@ -24,9 +24,9 @@ import { BreakdownList, StatTile, StatTileSkeleton } from '@erp/components/chart
 import { KpiRow, LoadFailed } from '@erp/components/HubParts';
 import { SeeAll } from '@erp/components/CommerceBlocks';
 import { StudioQuickActions, type StudioQuickAction } from '@erp/components/StudioStatBar';
-import { loadLeaveOverlapping, loadPendingLeave } from '../data';
-import { useDepartments, useLeaveTypeNames, useStaff } from '../hooks';
-import { profileLink } from '../links';
+import { loadLeaveOverlapping, loadPendingLeave } from '../lib/data';
+import { useDepartments, useLeaveTypeNames, useStaff } from '../hooks/hooks';
+import { profileLink } from '../lib/links';
 import {
   headcountByDepartment,
   hiresAround,
@@ -34,10 +34,10 @@ import {
   statusMix,
   type Person,
 } from '../lib/people';
-import { useStaffDates } from '../ui/documents/useStaffDocuments';
-import { ComingUpCard } from '../ui/hub/ComingUpCard';
-import { PeopleScreens } from '../ui/hub/PeopleScreens';
-import { ListSkeleton, PersonLine } from '../ui/hub/PersonLine';
+import { useStaffDates } from '../components/documents/useStaffDocuments';
+import { ComingUpCard } from '../components/hub/ComingUpCard';
+import { PeopleScreens } from '../components/hub/PeopleScreens';
+import { ListSkeleton, PersonLine } from '../components/hub/PersonLine';
 
 const HIRE_WINDOW_DAYS = 30;
 const PENDING_SHOWN = 6;
@@ -96,7 +96,7 @@ export default function PeopleHubPage() {
     `${formatPercent((count / people.length) * 100, 0)} of staff`;
 
   return (
-    <ErpPage
+    <ErpPage size="default"
       icon={UsersIcon}
       eyebrow="HR"
       title="People hub"

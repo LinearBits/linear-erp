@@ -28,7 +28,7 @@ import {
   type PrivacyRequestDetails,
 } from '../lib/privacy';
 import { errorText, formatDay } from '../lib/format';
-import { SettingsSkeleton } from '../ui/SettingsSection';
+import { SettingsSkeleton } from '../components/SettingsSection';
 
 const headingCls = cn(chromeText.sm, 'm-0 font-semibold text-ink');
 

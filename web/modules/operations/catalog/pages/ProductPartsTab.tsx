@@ -26,7 +26,7 @@ import {
   type ProductPartList,
   type ProductParts,
 } from '../lib/productParts';
-import { TextLink } from '../ui/links';
+import { TextLink } from '../components/links';
 import { PanelError, PanelSkeleton } from './ProductDetailParts';
 import { ProductPartRow } from './ProductPartRow';
 

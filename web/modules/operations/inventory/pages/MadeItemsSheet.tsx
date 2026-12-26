@@ -7,7 +7,7 @@ import { ErpFormError } from '@erp/components/ErpFormError';
 import { ErpStack } from '@erp/components/PageKit';
 import { Sheet } from '@erp/components/Sheet';
 import { Timestamp } from '@erp/components/Timestamp';
-import { refreshStock } from '../fields';
+import { refreshStock } from '../lib/fields';
 import { partKey, takenFrom, type MadeItems } from '../lib/makeItems';
 
 function UndoForm({

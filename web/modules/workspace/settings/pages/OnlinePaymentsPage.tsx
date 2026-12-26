@@ -37,7 +37,7 @@ import {
 export default function OnlinePaymentsPage() {
   const read = useErpResource(ONLINE_PAYMENTS_KEY, loadOnlinePayments);
   return (
-    <ErpPage
+    <ErpPage size="small"
       icon={CreditCardIcon}
       eyebrow="Settings"
       title="Online payments"

@@ -34,7 +34,7 @@ import {
 } from '../lib/helpDesk';
 import { errorText, textOf } from '../lib/records';
 import { backendOn, supportRecordPath } from '../lib/supportBoard';
-import { HitList, hitOf } from '../ui/HitList';
+import { HitList, hitOf } from '../components/HitList';
 
 const RESULTS = 8;
 
@@ -162,7 +162,7 @@ export default function HelpDeskPage() {
     articleHits.length === 0;
 
   return (
-    <ErpPage
+    <ErpPage size="default"
       icon={HelpCircleIcon}
       eyebrow="Support"
       title="Help desk"

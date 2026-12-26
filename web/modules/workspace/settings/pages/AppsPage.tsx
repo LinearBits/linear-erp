@@ -16,10 +16,10 @@ import { LoadFailed, NoMatches, SearchField } from '@erp/components/HubParts';
 import { ErpGrid, ErpSection, ErpStack, ErpToolbar, ViewToggle } from '@erp/components/PageKit';
 import { RefreshButton } from '@erp/components/RefreshButton';
 import { ConfirmDialog } from '@erp/components/Sheet';
-import { countApps, groupApps, type TenantApp } from '../apps';
+import { countApps, groupApps, type TenantApp } from '../lib/apps';
 import { errorText } from '../lib/common';
 import { ReadOnlyNote } from '../components/SettingsParts';
-import { useAppCatalogue } from '../data';
+import { useAppCatalogue } from '../lib/data';
 
 const APP_STATES = ['all', 'enabled', 'available', 'excluded'] as const;
 type AppState = (typeof APP_STATES)[number];
@@ -257,7 +257,7 @@ export default function AppsPage() {
   };
 
   return (
-    <ErpPage
+    <ErpPage size="small"
       icon={PuzzleIcon}
       eyebrow="Settings"
       title="Apps"

@@ -3,7 +3,7 @@ import { ArrowUpRightIcon, Building2Icon, UserRoundIcon } from 'lucide-react';
 import { chromeText, cn, focusRing, RADIUS_CTRL, RADIUS_SHELL } from '@linearbits/sdk/ui';
 import { humanize } from '@erp/kit/entity';
 import { countOf, formatCount } from '@erp/kit/format';
-import { recordLink } from '../links';
+import { recordLink } from '../lib/links';
 import { orgNodeLabel, type OrgNode } from '../lib/orgChart';
 import type { Person } from '../lib/people';
 

@@ -1,5 +1,5 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import type { FontToken, ResolvedLabel } from '../types';
+import type { FontToken, ResolvedLabel } from './types';
 import { cssFontFileFor, getFont } from './fonts';
 import { fontFaceCss } from './fontLoader';
 

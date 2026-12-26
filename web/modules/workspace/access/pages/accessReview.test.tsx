@@ -17,7 +17,7 @@ vi.mock('@erp-platform/api/client', async (importOriginal) => ({
 }));
 
 import { invalidateErpResources } from '@erp-platform/api/useErpResource';
-import { PairWarning } from '../ui/PairWarning';
+import { PairWarning } from '../components/PairWarning';
 import AccessReviewPage from './AccessReviewPage';
 
 const pair = {

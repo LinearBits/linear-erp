@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import { ArrowRightIcon, LockIcon } from 'lucide-react';
 import { useScreenPref } from '@erp/hooks/useScreenPref';
-import type { ProjectDoc, ProjectSummary } from '../types';
+import type { ProjectDoc, ProjectSummary } from '../lib/types';
 import { AppHeader } from '../components/app/AppHeader';
 import { navigateTo } from '../components/app/appNavigation';
 import { focusableElements } from '../hooks/useModalDialog';

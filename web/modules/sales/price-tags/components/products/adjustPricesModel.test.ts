@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import type { Product, ProjectSettings } from '../../types';
+import type { Product, ProjectSettings } from '../../lib/types';
 import { formatMoney } from '../../lib/pricing';
 import { formatOfferDate } from '../../lib/dates';
 import { planBulkPricing, type BulkPricingPlan } from '../../lib/bulkPricing';

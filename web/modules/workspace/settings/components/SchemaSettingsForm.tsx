@@ -20,7 +20,7 @@ import {
   type SettingField,
   type SettingValue,
 } from '../lib/settingsSchema';
-import { useModuleSettingsRows } from '../data';
+import { useModuleSettingsRows } from '../lib/data';
 import { errorText, isRefused } from '../lib/common';
 import { SettingsGroup, SettingsSectionNav } from './BusinessSettingsLayout';
 import { SettingCards, SettingRow, SettingRows, SETTINGS_COLUMN } from './SettingRows';

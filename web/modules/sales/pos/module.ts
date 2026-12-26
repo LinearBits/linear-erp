@@ -23,7 +23,7 @@ import {
   receiptTemplatesSurface,
   registersSurface,
   terminalConfigsSurface,
-} from './catalogSurfaces';
+} from './surfaces/catalogSurfaces';
 import {
   cashierLedgerSurface,
   cashMovementsSurface,
@@ -31,7 +31,7 @@ import {
   saleItemsSurface,
   salePromotionClaimsSurface,
   sessionsSurface,
-} from './surfaces';
+} from './lib/surfaces';
 
 /**
  * Point of sale (linear-erp `domains/pos`). The till (Sell) rings a sale on an

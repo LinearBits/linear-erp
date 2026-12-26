@@ -1,5 +1,5 @@
 import { memo, useMemo } from 'react';
-import type { Product, ProjectSettings } from '../../types';
+import type { Product, ProjectSettings } from '../../lib/types';
 import { useFontsVersion } from '../../hooks/useFontsVersion';
 import { resolveLabel } from '../../lib/labelRender';
 import { MM_TO_PX } from '../../lib/units';

@@ -1,6 +1,6 @@
 import { useEffect, useId, useMemo, useRef, useState } from 'react';
 import { AlertCircleIcon, PlusIcon, Trash2Icon } from 'lucide-react';
-import type { ProjectVariable } from '../../types';
+import type { ProjectVariable } from '../../lib/types';
 import { useProjectStore } from '../../store/projectStore';
 import {
   MAX_VARIABLES,

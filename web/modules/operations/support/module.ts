@@ -7,7 +7,7 @@ import {
 } from 'lucide-react';
 import { defineEntitySurface } from '@erp/kit/entity';
 import { defineModule } from '@linearbits/sdk';
-import { supportSurface } from './supportSurface';
+import { supportSurface } from './surfaces/supportSurface';
 
 /**
  * Customer support (linear-erp `domains/support`; backend modules `support`

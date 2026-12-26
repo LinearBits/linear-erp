@@ -15,8 +15,8 @@ import {
   type RuleGroup,
   type RuleValue,
   type StoreRule,
-} from '../storeRules';
-import { useModuleSettingsRows } from '../data';
+} from '../lib/storeRules';
+import { useModuleSettingsRows } from '../lib/data';
 import { errorText } from '../lib/common';
 import { PrinterRuleInput } from './PrinterRuleInput';
 import { SettingCards, SettingRow, SettingRows, SETTINGS_COLUMN } from './SettingRows';

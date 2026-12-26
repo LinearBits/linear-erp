@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 import type { ErpRecord } from '@erp/kit/entity';
 import { distinctField, filterCompanies, companyPlace } from './companies';
 import { countOf, formatDate } from '@erp/kit/format';
-import type { ApiKey } from '../api';
+import type { ApiKey } from './api';
 import { sortApiKeys } from './apiKeySort';
 import {
   dayOf,

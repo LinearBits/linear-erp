@@ -5,7 +5,7 @@ import { packLabel, packsOfLine } from '@erp/kit/itemUnits';
 import { linePicksText } from '@erp/kit/trackingPicks';
 import { callErpFunction } from '@erp-platform/api/client';
 import { invalidateErpResources } from '@erp-platform/api/useErpResource';
-import { SALES_DELIVERY_STATUSES } from '../statuses';
+import { SALES_DELIVERY_STATUSES } from './statuses';
 import { rawItems, text } from './documents';
 import { shipLines, type ShipLine } from './shipLines';
 

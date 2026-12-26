@@ -10,8 +10,8 @@ import {
   restoreWorkflowRevision,
   type WorkflowRevision,
 } from '../lib/workflowApi';
-import { ReadGate } from '../ui/ReadGate';
-import { RevisionList } from '../ui/RevisionList';
+import { ReadGate } from '../components/ReadGate';
+import { RevisionList } from '../components/RevisionList';
 
 /** The workflow's saved versions; restoring one puts it back in the draft and reloads the designer. */
 export function RevisionsSheet({

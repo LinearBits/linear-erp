@@ -25,14 +25,14 @@ import { Segments } from '@erp/components/Segments';
 import { StatTile } from '@erp/components/charts/StatParts';
 import { KpiStripSkeleton } from '@erp/components/CommerceBlocks';
 import { KpiRow, LoadFailed, NoMatches } from '@erp/components/HubParts';
-import { loadAttendanceBetween, loadHolidays, loadLeaveOverlapping } from '../data';
-import { useDepartments, usePatchParams, useStaff, useWeekend } from '../hooks';
-import { useEmployeeNames } from '../useEmployeeNames';
+import { loadAttendanceBetween, loadHolidays, loadLeaveOverlapping } from '../lib/data';
+import { useDepartments, usePatchParams, useStaff, useWeekend } from '../hooks/hooks';
+import { useEmployeeNames } from '../hooks/useEmployeeNames';
 import { attendanceGrid, clockedInAt, hoursText, monthOf, visibleDays } from '../lib/attendance';
 import { calendarWindow, holidaysInWindow, shiftAnchor } from '../lib/leaveCalendar';
-import { AttendanceLegend, AttendanceMonthGrid } from '../ui/AttendanceMonthGrid';
-import { ClockCard } from '../ui/ClockCard';
-import { NotOnTimesheet } from '../ui/NotOnTimesheet';
+import { AttendanceLegend, AttendanceMonthGrid } from '../components/AttendanceMonthGrid';
+import { ClockCard } from '../components/ClockCard';
+import { NotOnTimesheet } from '../components/NotOnTimesheet';
 
 type Show = 'all' | 'issues';
 const SHOWS: readonly { readonly value: Show; readonly label: string }[] = [
@@ -150,7 +150,7 @@ export default function AttendancePage() {
     .join(', ');
 
   return (
-    <ErpPage
+    <ErpPage size="default"
       icon={CalendarClockIcon}
       eyebrow="HR"
       title="Time clock"

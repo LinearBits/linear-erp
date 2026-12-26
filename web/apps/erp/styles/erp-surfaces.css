@@ -786,6 +786,9 @@ tr:hover > td.erp-col-pinned {
   :where(.erp-page__body, .erp-split__aside) {
     overflow: visible !important;
   }
+  :where(.erp-page [data-slot='page-container']) {
+    max-width: none !important;
+  }
   :where(.erp-split__aside) {
     position: static !important;
     max-height: none !important;

@@ -25,14 +25,14 @@ import { RefreshButton } from '@erp/components/RefreshButton';
 import { ConfirmDialog } from '@erp/components/Sheet';
 import { RecordLoadFailed } from '@erp/components/RecordLoadFailed';
 import { useUnsavedChanges } from '@erp/components/UnsavedChanges';
-import { LIFECYCLE } from '../actions';
+import { LIFECYCLE } from '../lib/actions';
 import { useRulesDraft } from '../hooks/useRulesDraft';
 import { rulesPayload, sectionOfField, type RulesDraft } from '../lib/promotionRules';
 import { promotionStatusOption } from '../lib/promotionsHub';
-import { PROMOTION_TYPES } from '../statuses';
-import { DiscountSection } from '../ui/DiscountSection';
-import { RulePreview } from '../ui/RulePreview';
-import { TargetingSections } from '../ui/TargetingSections';
+import { PROMOTION_TYPES } from '../lib/statuses';
+import { DiscountSection } from '../components/DiscountSection';
+import { RulePreview } from '../components/RulePreview';
+import { TargetingSections } from '../components/TargetingSections';
 
 function errorText(err: unknown, fallback: string): string {
   return err instanceof Error && err.message ? err.message : fallback;
@@ -41,7 +41,7 @@ function errorText(err: unknown, fallback: string): string {
 function PickPromotion() {
   const navigate = useNavigate();
   return (
-    <ErpPage
+    <ErpPage size="default"
       icon={BadgePercentIcon}
       eyebrow="Promotions"
       title="Rules and targeting"
@@ -127,7 +127,7 @@ function RulesScreen({ id }: { readonly id: string }) {
 
   if (!record || !current) {
     return (
-      <ErpPage icon={BadgePercentIcon} eyebrow="Promotions" title="Promotion">
+      <ErpPage size="default" icon={BadgePercentIcon} eyebrow="Promotions" title="Promotion">
         {promotion.error ? (
           <RecordLoadFailed
             noun="promotion"
@@ -197,7 +197,7 @@ function RulesScreen({ id }: { readonly id: string }) {
   const cap = Number(record['max_uses']) || 0;
 
   return (
-    <ErpPage
+    <ErpPage size="default"
       icon={BadgePercentIcon}
       eyebrow="Promotion"
       title={name}

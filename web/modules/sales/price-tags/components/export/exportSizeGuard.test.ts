@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import type { LabelData } from '../../types';
+import type { LabelData } from '../../lib/types';
 import type { SheetItem } from '../../lib/sheetItems';
 import {
   describeBatchFailure,

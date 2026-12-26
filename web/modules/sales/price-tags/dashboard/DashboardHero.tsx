@@ -1,6 +1,6 @@
 import { ArrowRightIcon, MoonIcon, PlusIcon, SunIcon, SunriseIcon, UploadIcon } from 'lucide-react';
 import { formatDateTime } from '@erp/kit/format';
-import type { ProjectSettings, ProjectSummary } from '../types';
+import type { ProjectSettings, ProjectSummary } from '../lib/types';
 import { tooltipProps } from '../components/app/useTooltip';
 import { greetingFor, greetingLine, pluralize, relativeTime } from './dashboardData';
 import { appLink } from './navLink';

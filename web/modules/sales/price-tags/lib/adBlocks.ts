@@ -1,5 +1,5 @@
 import { memoizeByObject } from '@/lib/utils/pureMemo';
-import type { Frame, LabelData, LabelElement, Mm, PriceElement, TextStyle } from '../types';
+import type { Frame, LabelData, LabelElement, Mm, PriceElement, TextStyle } from './types';
 import { hexMix, inkOn, paintStops, type BrandPalette } from './brandKit';
 import { shapeOutlinePoints } from './labelRender';
 import { backdropColours, clearestFrame, type BareCopy } from './adBlockPlacement';

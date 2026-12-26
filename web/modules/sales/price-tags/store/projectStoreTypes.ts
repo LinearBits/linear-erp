@@ -12,7 +12,7 @@ import type {
   SheetConfig,
   ShowWhen,
   TextStyle,
-} from '../types';
+} from '../lib/types';
 import type { BulkPricingPlan, PriceAdjustment } from '../lib/bulkPricing';
 import type { BulkStylePatch } from '../lib/bulkStyle';
 import type { FindOptions, FindTarget } from '../lib/findReplace';

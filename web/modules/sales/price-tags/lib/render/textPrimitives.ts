@@ -9,7 +9,7 @@ import type {
   TextLine,
   TextStroke,
   TextStyle,
-} from '../../types';
+} from '../types';
 import { resolveBindings, resolvePreviewBindings, type BindingContext } from '../bindings';
 import { containsArabic, resolveFontToken, resolveTextDirection } from '../fonts';
 import { fitText, wrapText, type MeasureSpec, type TextMeasurer } from '../textMeasure';

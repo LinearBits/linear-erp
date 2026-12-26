@@ -68,7 +68,7 @@ export default function AppConfigurationPage() {
   const app = apps.find((item) => item.id === appId);
 
   return (
-    <ErpPage
+    <ErpPage size="small"
       icon={app?.icon ?? SlidersHorizontalIcon}
       title={app ? `${app.title} configuration` : 'App configuration'}
       description={

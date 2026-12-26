@@ -40,9 +40,9 @@ import {
   windowRefunds,
   type ReturnWindowTotals,
 } from '../lib/returnsHub';
-import { LatestReturnsSection } from '../ui/LatestReturnsSection';
-import { loadPendingRefunds, PendingRefundsSection } from '../ui/PendingRefundsSection';
-import { loadRmaBoard, RmaBoardSection } from '../ui/RmaBoardSection';
+import { LatestReturnsSection } from '../components/LatestReturnsSection';
+import { loadPendingRefunds, PendingRefundsSection } from '../components/PendingRefundsSection';
+import { loadRmaBoard, RmaBoardSection } from '../components/RmaBoardSection';
 
 type Span = '30' | '90' | '365';
 const SPANS: readonly { value: Span; label: string }[] = [
@@ -136,7 +136,7 @@ export default function ReturnsHubPage() {
     (rmaOn && !board.data && !board.error) || (refundsOn && !refunds.data && !refunds.error);
 
   return (
-    <ErpPage
+    <ErpPage size="default"
       icon={RotateCcwIcon}
       eyebrow="Returns"
       title="Returns"

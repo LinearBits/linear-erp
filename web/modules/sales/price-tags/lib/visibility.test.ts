@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import type { LabelElement, Product, ProjectSettings, ShowWhen, ShowWhenField } from '../types';
+import type { LabelElement, Product, ProjectSettings, ShowWhen, ShowWhenField } from './types';
 import {
   SHOW_WHEN_FIELDS,
   isRuleHidden,

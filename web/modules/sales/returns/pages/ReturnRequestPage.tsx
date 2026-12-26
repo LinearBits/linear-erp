@@ -28,7 +28,7 @@ import { LoadFailed } from '@erp/components/HubParts';
 import { ErpSection, ErpStack } from '@erp/components/PageKit';
 import { RefreshButton } from '@erp/components/RefreshButton';
 import { Timestamp } from '@erp/components/Timestamp';
-import { RMA_STEPS } from '../actions';
+import { RMA_STEPS } from '../lib/actions';
 import {
   adjustmentPath,
   conditionLabel,
@@ -41,12 +41,12 @@ import {
   type ReturnSource,
 } from '../lib/returnRequest';
 import { priorityOption, rmaEligibilitySummary } from '../lib/returnsHub';
-import { RMA_OUTCOMES, RMA_REQUEST_STATUSES } from '../statuses';
-import { LinkDocumentSheet } from '../ui/LinkDocumentSheet';
-import { ReceiveSheet } from '../ui/ReceiveSheet';
-import { SettleSheet } from '../ui/SettleSheet';
-import { StepSheet } from '../ui/StepSheet';
-import { errorText } from '../ui/shared';
+import { RMA_OUTCOMES, RMA_REQUEST_STATUSES } from '../lib/statuses';
+import { LinkDocumentSheet } from '../components/LinkDocumentSheet';
+import { ReceiveSheet } from '../components/ReceiveSheet';
+import { SettleSheet } from '../components/SettleSheet';
+import { StepSheet } from '../components/StepSheet';
+import { errorText } from '../components/shared';
 
 const REQUESTS = erpModulePath('returns', 'rma-requests');
 const LINK = 'rounded text-[var(--eh-ink,var(--accent))] hover:underline';
@@ -137,7 +137,7 @@ export default function ReturnRequestPage() {
 
   if (row === null)
     return (
-      <ErpPage icon={PackageXIcon} eyebrow="Returns" title="RMA request not found">
+      <ErpPage size="default" icon={PackageXIcon} eyebrow="Returns" title="RMA request not found">
         <EmptyState
           title="This request was not found"
           hint="It may belong to another company."
@@ -158,7 +158,7 @@ export default function ReturnRequestPage() {
   const statusOption = RMA_REQUEST_STATUSES.find((option) => option.value === status);
 
   return (
-    <ErpPage
+    <ErpPage size="default"
       icon={PackageXIcon}
       eyebrow="Returns · RMA request"
       title={title}

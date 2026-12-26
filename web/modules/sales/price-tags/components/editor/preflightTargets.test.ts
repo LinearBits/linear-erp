@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import type { LabelNodeShape, Product } from '../../types';
+import type { LabelNodeShape, Product } from '../../lib/types';
 import { preflightJumps, splitJumps } from './preflightTargets';
 
 const node: LabelNodeShape = {

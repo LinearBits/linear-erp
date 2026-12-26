@@ -1,6 +1,6 @@
 import { useMemo, useRef } from 'react';
 import { ImageOffIcon, LayoutTemplateIcon } from 'lucide-react';
-import type { ProjectDoc, ResolvedLabel } from '../types';
+import type { ProjectDoc, ResolvedLabel } from '../lib/types';
 import { useFontsVersion } from '../hooks/useFontsVersion';
 import { resolveLabel } from '../lib/labelRender';
 import { MM_TO_PX } from '../lib/units';

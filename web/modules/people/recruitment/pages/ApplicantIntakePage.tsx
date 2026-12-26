@@ -10,7 +10,7 @@ import {
   type ApplicantHandoff,
 } from '@/lib/resume/applicantHandoff';
 import { applicationLink, newRecordLink, recruitmentPath } from '../lib/links';
-import { CreateApplicantSheet } from '../ui/CreateApplicantSheet';
+import { CreateApplicantSheet } from '../components/CreateApplicantSheet';
 
 /**
  * `/erp/recruitment/intake`: files a stashed applicant intake payload as a new
@@ -24,7 +24,7 @@ export default function ApplicantIntakePage() {
   useEffect(() => clearApplicantHandoff(), []);
 
   return (
-    <ErpPage
+    <ErpPage size="default"
       icon={UserPlusIcon}
       eyebrow="Recruitment"
       title="Add applicant"

@@ -26,7 +26,7 @@ import {
   Undo2Icon,
 } from 'lucide-react';
 import { formatTime } from '@erp/kit/format';
-import type { ElementType } from '../../types';
+import type { ElementType } from '../../lib/types';
 import { createElement } from '../../lib/elementFactory';
 import { importImageFile } from '../../lib/imageImport';
 import { useProjectStore } from '../../store/projectStore';

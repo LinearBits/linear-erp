@@ -1,6 +1,6 @@
 import { erpModulePath } from '@erp/erpPaths';
 import { canReadModuleSettings } from '@erp/kit/settingsPermissions';
-import { RULE_GROUPS, type RuleGroup } from '../storeRules';
+import { RULE_GROUPS, type RuleGroup } from './storeRules';
 import { POS_FEATURES } from './posSettings';
 import { SELF_SERVICE_FIELDS } from './myProfile';
 import { MODULE_SETTINGS, RECEIVING_SETTINGS, type ModuleSettingsSchema } from './settingsSchema';

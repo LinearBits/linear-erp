@@ -16,12 +16,12 @@ import { StatTile } from '@erp/components/charts/StatParts';
 import { rangeTitle } from '../lib/periods';
 import { profitLossLines } from '../lib/statementLines';
 import { num, percentChange, type ProfitLoss } from '../lib/statements';
-import { AccountBalances } from '../ui/AccountBalances';
-import { PeriodControls } from '../ui/PeriodControls';
-import { StatementActions } from '../ui/ReportParts';
-import { StatementTable } from '../ui/StatementTable';
-import { usePeriodRange } from '../ui/usePeriodRange';
-import { useStatement } from '../ui/useStatement';
+import { AccountBalances } from '../components/AccountBalances';
+import { PeriodControls } from '../components/PeriodControls';
+import { StatementActions } from '../components/ReportParts';
+import { StatementTable } from '../components/StatementTable';
+import { usePeriodRange } from '../components/usePeriodRange';
+import { useStatement } from '../components/useStatement';
 
 /**
  * Profit and loss over a period (`getProfitLoss`): revenue less cost of sales
@@ -50,7 +50,7 @@ export default function ProfitLossPage() {
   const changeNote = period.compare === 'year' ? 'vs last year' : 'vs previous';
 
   return (
-    <ErpPage
+    <ErpPage size="large"
       icon={TrendingUpIcon}
       eyebrow="Finance"
       title="Profit and loss"

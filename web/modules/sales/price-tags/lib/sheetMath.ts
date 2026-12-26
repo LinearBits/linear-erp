@@ -5,7 +5,7 @@ import type {
   ResolvedPrimitive,
   SheetConfig,
   SheetPreset,
-} from '../types';
+} from './types';
 import { resolvePageSize } from './units';
 
 export interface SheetCell {

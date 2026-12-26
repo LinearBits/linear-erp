@@ -2,7 +2,7 @@ import { createElement } from 'react';
 import { renderToStaticMarkup } from 'react-dom/server';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import type { ProjectState } from '../../store/projectStore';
-import type { LabelElement, LabelNodeShape } from '../../types';
+import type { LabelElement, LabelNodeShape } from '../../lib/types';
 
 // renderToStaticMarkup reads useSyncExternalStore's server snapshot, which for
 // zustand is the store's initial state, so the panel is fed state directly.

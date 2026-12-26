@@ -47,11 +47,11 @@ import {
   subscriptionCurrency,
   subscriptionTotals,
 } from '../lib/subscriptionsHub';
-import { SUBSCRIPTION_STATUSES } from '../statuses';
-import { DeferredRevenue } from '../ui/DeferredRevenue';
-import { NextBill } from '../ui/NextBill';
-import { StepDialog, type PendingStep } from '../ui/StepDialog';
-import { stepKey, SubList } from '../ui/SubscriptionList';
+import { SUBSCRIPTION_STATUSES } from '../lib/statuses';
+import { DeferredRevenue } from '../components/DeferredRevenue';
+import { NextBill } from '../components/NextBill';
+import { StepDialog, type PendingStep } from '../components/StepDialog';
+import { stepKey, SubList } from '../components/SubscriptionList';
 
 const CHURN_DAYS = 30;
 
@@ -153,7 +153,7 @@ export default function SubscriptionsHubPage() {
   const listProps = { loading: firstLoad, amountOf, onAction, running: runningStep } as const;
 
   return (
-    <ErpPage
+    <ErpPage size="default"
       icon={RepeatIcon}
       eyebrow="Subscriptions"
       title="Subscriptions"

@@ -1,4 +1,4 @@
-import type { Mm, SizeCategory, SizeDef } from '../types';
+import type { Mm, SizeCategory, SizeDef } from '../lib/types';
 import { formatMm } from '../lib/units';
 import { LABEL_STOCK_LINES, printersForStock, stockDesignSize } from './labelPrinters';
 

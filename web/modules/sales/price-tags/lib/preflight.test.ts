@@ -11,7 +11,7 @@ import type {
   ProjectSettings,
   TextElement,
   TextStyle,
-} from '../types';
+} from './types';
 import { DEFAULT_TEXT_STYLE } from './elementFactory';
 import {
   buildPreflightReport,

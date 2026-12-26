@@ -31,7 +31,7 @@ import {
   LOGIC_CATALOG_KEY,
   LOGIC_TEMPLATES_KEY,
 } from '../lib/logicStudio';
-import { RuleCard, RuleSheet } from '../ui/RuleParts';
+import { RuleCard, RuleSheet } from '../components/RuleParts';
 
 const RULE_GRID_MIN = '17rem';
 const SOURCES: readonly SourceFilter[] = ['company', 'tenant', 'platform'];
@@ -83,7 +83,7 @@ export default function LogicCatalogPage() {
     ));
 
   return (
-    <ErpPage
+    <ErpPage size="default"
       icon={BookOpenIcon}
       eyebrow="Workflows"
       title="Business rules"

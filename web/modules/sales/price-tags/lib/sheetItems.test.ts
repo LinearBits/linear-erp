@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import type { LabelNodeShape, Product, SheetConfig } from '../types';
+import type { LabelNodeShape, Product, SheetConfig } from './types';
 import { getSheetPreset } from '../catalog/sheetPresets';
 import { DEFAULT_SHEET } from '../store/defaults';
 import {

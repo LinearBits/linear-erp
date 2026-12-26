@@ -9,11 +9,11 @@ import { ErpStack } from '@erp/components/PageKit';
 import { RefreshButton } from '@erp/components/RefreshButton';
 import { StatTile } from '@erp/components/charts/StatParts';
 import { KpiRow, LoadFailed } from '@erp/components/HubParts';
-import { getSsoConfig } from '../workspace';
-import { isWorkspaceOwner } from '../workspaceAdmin';
-import { useErpAuthMode } from '../authMode';
-import { LinearBitsSignInPanel } from '../ui/LinearBitsSignInPanel';
-import { SettingsSection } from '../ui/SettingsSection';
+import { getSsoConfig } from '../lib/workspace';
+import { isWorkspaceOwner } from '../lib/workspaceAdmin';
+import { useErpAuthMode } from '../lib/authMode';
+import { LinearBitsSignInPanel } from '../components/LinearBitsSignInPanel';
+import { SettingsSection } from '../components/SettingsSection';
 import { hostOf } from '../lib/format';
 import { SsoForm } from './SsoForm';
 
@@ -29,7 +29,7 @@ function WorkspaceSsoPage() {
   const s = sso.data;
 
   return (
-    <ErpPage
+    <ErpPage size="default"
       icon={KeySquareIcon}
       eyebrow="Workspace"
       title="Single sign-on"
@@ -121,7 +121,7 @@ function LinearBitsSsoPage() {
   const s = sso.data;
   const saved = s && (s.enabled || s.issuer || s.clientId);
   return (
-    <ErpPage
+    <ErpPage size="default"
       icon={KeySquareIcon}
       eyebrow="Workspace"
       title="Single sign-on"

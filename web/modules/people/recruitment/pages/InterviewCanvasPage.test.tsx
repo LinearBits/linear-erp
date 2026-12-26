@@ -4,7 +4,7 @@ import { cleanup, fireEvent, render, screen, within } from '@testing-library/rea
 import { MemoryRouter, Route, Routes, useLocation } from 'react-router-dom';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { DEFAULT_ERP_PREFS, updateErpPrefs } from '@erp/hooks/useErpPrefs';
-import type { InterviewSession } from '../data';
+import type { InterviewSession } from '../lib/data';
 
 const ROOM = 'recruitment:interviews:canvas:s1';
 

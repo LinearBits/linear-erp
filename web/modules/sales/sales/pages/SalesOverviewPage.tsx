@@ -35,17 +35,17 @@ import {
   winRate,
 } from '../lib/overview';
 import { BILLED_PAGE, BILLED_PAGES } from '../lib/overviewLoad';
-import { FootNote, HeaderNote } from '../ui/layout';
-import { SalesKpis } from '../ui/OverviewKpis';
-import { PastDuePanel } from '../ui/PastDuePanel';
+import { FootNote, HeaderNote } from '../components/layout';
+import { SalesKpis } from '../components/OverviewKpis';
+import { PastDuePanel } from '../components/PastDuePanel';
 import {
   CommercialSnapshot,
   FunnelList,
   LatestDocuments,
   SalesToolLinks,
   TopCustomerList,
-} from '../ui/OverviewLists';
-import { useOverviewLoads } from '../ui/useOverviewLoads';
+} from '../components/OverviewLists';
+import { useOverviewLoads } from '../components/useOverviewLoads';
 
 type Span = '30' | '90' | '365';
 const SPANS: readonly Span[] = ['30', '90', '365'];
@@ -143,7 +143,7 @@ export default function SalesOverviewPage() {
   const billedFailed = billed.error !== null && !billed.data;
 
   return (
-    <ErpPage
+    <ErpPage size="large"
       icon={TrendingUpIcon}
       eyebrow="Sales"
       title="Sales overview"

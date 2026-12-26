@@ -7,7 +7,7 @@ import { ErpPage } from '@erp/components/ErpPage';
 import { LoadFailed } from '@erp/components/HubParts';
 import { useErpSession } from '@erp/hooks/useErpSession';
 import { WorkflowDesigner } from '../designer/WorkflowDesigner';
-import { TextLink } from '../ui/links';
+import { TextLink } from '../components/links';
 import { useWorkflowDocument } from './useWorkflowDocument';
 
 /**
@@ -31,7 +31,7 @@ export default function WorkflowDesignerPage() {
 
   const back = <TextLink to={erpModulePath('workflow')}>Back to workflows</TextLink>;
   return (
-    <ErpPage icon={WorkflowIcon} eyebrow="Workflows" title="Workflow designer" fill>
+    <ErpPage size="full" icon={WorkflowIcon} eyebrow="Workflows" title="Workflow designer" fill>
       <div className="flex flex-1 items-center justify-center p-8">
         {load.status === 'loading' ? (
           <div className="flex items-center gap-3" aria-busy="true">

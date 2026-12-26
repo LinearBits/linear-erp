@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { readFileSync } from 'node:fs';
 import { createRequire } from 'node:module';
 import { brotliDecompressSync } from 'node:zlib';
-import type { FontToken, ResolvedTextPrimitive, TextLine } from '../types';
+import type { FontToken, ResolvedTextPrimitive, TextLine } from './types';
 import { FONTS } from './fonts';
 import { baselineInLineBox, textBaselines } from './textLayout';
 import { ptToMm } from './units';

@@ -30,12 +30,12 @@ import type { PlanKind } from '../lib/planAccounts';
 import { budgetingPath, budgetStatus } from '../lib/presentation';
 import { usePlannerData } from '../lib/usePlannerData';
 import { usePlanWriter } from '../lib/usePlanWriter';
-import { AddAccountSelect } from '../ui/AddAccountSelect';
-import { PlanForecast } from '../ui/PlanForecast';
-import { PlanGrid } from '../ui/PlanGrid';
-import { PlanSummary } from '../ui/PlanSummary';
-import { RowsSkeleton } from '../ui/RowsSkeleton';
-import { ToolbarSelect } from '../ui/ToolbarSelect';
+import { AddAccountSelect } from '../components/AddAccountSelect';
+import { PlanForecast } from '../components/PlanForecast';
+import { PlanGrid } from '../components/PlanGrid';
+import { PlanSummary } from '../components/PlanSummary';
+import { RowsSkeleton } from '../components/RowsSkeleton';
+import { ToolbarSelect } from '../components/ToolbarSelect';
 
 const KINDS: readonly { readonly value: PlanKind; readonly label: string }[] = [
   { value: 'expense', label: 'Costs' },

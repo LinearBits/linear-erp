@@ -1,4 +1,4 @@
-import type { ElementType, LabelElement, ShapeKind } from '../../types';
+import type { ElementType, LabelElement, ShapeKind } from '../../lib/types';
 import { moveToIndex, sameOrder } from '../../lib/layerOrder';
 import { elementDisplayName } from './inspectorMath';
 

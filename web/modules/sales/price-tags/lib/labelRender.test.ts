@@ -15,7 +15,7 @@ import type {
   ResolvedTextPrimitive,
   ShapeElement,
   Symbology,
-} from '../types';
+} from './types';
 import { createElement, DEFAULT_PRICE_STYLE, DEFAULT_TEXT_STYLE } from './elementFactory';
 import {
   barcodeCaptionSize,

@@ -18,7 +18,7 @@ import {
   GRID_ROW_HEAD,
   GRID_SCROLL,
   GRID_TABLE,
-} from '../ui/gridTable';
+} from '../components/gridTable';
 
 export interface MatrixColumn extends MatrixRole {
   readonly system: boolean;

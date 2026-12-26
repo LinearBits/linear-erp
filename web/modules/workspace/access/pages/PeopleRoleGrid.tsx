@@ -17,7 +17,7 @@ import {
   GRID_ROW_HEAD,
   GRID_SCROLL,
   GRID_TABLE,
-} from '../ui/gridTable';
+} from '../components/gridTable';
 
 /** People down, roles across: each cell shows the state of that person's role. */
 export function PeopleRoleGrid({

@@ -1,4 +1,4 @@
-import type { Product, ProjectSettings, ProjectVariable } from '../types';
+import type { Product, ProjectSettings, ProjectVariable } from './types';
 import {
   CURRENCIES,
   UNIT_LABELS,

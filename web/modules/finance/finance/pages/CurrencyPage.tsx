@@ -20,11 +20,11 @@ import {
   CurrencyFormSheet,
   NEW_CURRENCY,
   type CurrencyDraft,
-} from '../ui/CurrencyCatalog';
-import { ConvertTool, rateFormat, RevalueTool } from '../ui/CurrencyTools';
-import { CELL, HEAD_CELL, NUM_HEAD, PanelSkeleton } from '../ui/ReportParts';
-import { Sparkline } from '../ui/Sparkline';
-import { useUrlParams } from '../ui/useUrlParams';
+} from '../components/CurrencyCatalog';
+import { ConvertTool, rateFormat, RevalueTool } from '../components/CurrencyTools';
+import { CELL, HEAD_CELL, NUM_HEAD, PanelSkeleton } from '../components/ReportParts';
+import { Sparkline } from '../components/Sparkline';
+import { useUrlParams } from '../components/useUrlParams';
 
 /** Rates older than this are flagged; documents should not convert at a stale rate. */
 const STALE_DAYS = 30;

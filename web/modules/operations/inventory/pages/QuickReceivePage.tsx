@@ -13,7 +13,7 @@ import { ErpGrid, ErpSection, ErpStack, ErpToolbar } from '@erp/components/PageK
 import { useUnsavedChanges } from '@erp/components/UnsavedChanges';
 import { RefPicker } from '@erp/components/RefPicker';
 import { ReceivedPanel } from '../components/ReceivedPanel';
-import { refreshStock } from '../fields';
+import { refreshStock } from '../lib/fields';
 import {
   buildQuickReceivePayload,
   companyReceiptDay,
@@ -204,7 +204,7 @@ export default function QuickReceivePage() {
   };
 
   return (
-    <ErpPage
+    <ErpPage size="default"
       icon={PackagePlusIcon}
       eyebrow="Inventory"
       title="Receive without an order"

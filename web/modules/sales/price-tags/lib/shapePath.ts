@@ -1,5 +1,5 @@
 import { MAX_PATH_VERTICES } from '@linearbits/label-templates';
-import type { ShapeElement, ShapeKind } from '../types';
+import type { ShapeElement, ShapeKind } from './types';
 
 export type PathVertex = { x: number; y: number };
 

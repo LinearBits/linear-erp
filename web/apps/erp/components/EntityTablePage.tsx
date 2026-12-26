@@ -362,7 +362,7 @@ export function EntityTablePage({
   );
 
   return (
-    <ErpPage
+    <ErpPage size="full"
       icon={icon}
       eyebrow={moduleTitle}
       title={surface.title}

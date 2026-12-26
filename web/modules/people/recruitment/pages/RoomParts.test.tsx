@@ -2,7 +2,7 @@
 import { cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import { MemoryRouter } from 'react-router-dom';
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import type { InterviewSession } from '../data';
+import type { InterviewSession } from '../lib/data';
 import { RoomActions, RoomStatus } from './RoomParts';
 
 const data = vi.hoisted(() => ({
@@ -12,7 +12,7 @@ const data = vi.hoisted(() => ({
   setInterviewGuestLink: vi.fn(() => Promise.resolve()),
   updateInterviewSession: vi.fn(() => Promise.resolve()),
 }));
-vi.mock('../data', () => data);
+vi.mock('../lib/data', () => data);
 
 afterEach(() => {
   cleanup();

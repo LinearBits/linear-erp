@@ -182,7 +182,7 @@ export default function ProductDetailPage() {
 
   if (product.error && !p) {
     return (
-      <ErpPage icon={PackageIcon} eyebrow="Catalog" title="Product">
+      <ErpPage size="default" icon={PackageIcon} eyebrow="Catalog" title="Product">
         <LoadFailed
           title="Could not load this product."
           error={product.error}
@@ -193,7 +193,7 @@ export default function ProductDetailPage() {
   }
   if (product.data === null) {
     return (
-      <ErpPage icon={PackageIcon} eyebrow="Catalog" title="Product not found">
+      <ErpPage size="default" icon={PackageIcon} eyebrow="Catalog" title="Product not found">
         <ErpEmpty
           className="py-3"
           icon={<PackageIcon />}
@@ -213,7 +213,7 @@ export default function ProductDetailPage() {
   }
   if (!p) {
     return (
-      <ErpPage icon={PackageIcon} eyebrow="Catalog" title="Product">
+      <ErpPage size="default" icon={PackageIcon} eyebrow="Catalog" title="Product">
         <ErpStack>
           <Skeleton className="h-24" ariaLabel="Loading the product" />
           <KpiStripSkeleton count={6} />
@@ -254,7 +254,7 @@ export default function ProductDetailPage() {
   const tabLabel = tabs.find((t) => t.value === activeTab)?.label ?? 'Overview';
 
   return (
-    <ErpPage
+    <ErpPage size="default"
       icon={PackageIcon}
       eyebrow="Catalog · Product"
       title={name}

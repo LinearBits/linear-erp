@@ -38,16 +38,16 @@ import { paymentLabel } from '../lib/payments';
 import { readPayrollRegister } from '../lib/payrollRegister';
 import { readBankFile, runEmployerCost, visibleRunPayslips } from '../lib/payslip';
 import { num, text } from '../lib/values';
-import { PAYROLL_RUN_ACTIONS, PAYROLL_RUN_TYPE, payrollRunStatusOption } from '../runLifecycle';
-import { MissingNumbers } from '../ui/MissingNumbers';
-import { BankFileSection } from '../ui/BankFileSection';
-import { DayStamp } from '../ui/DayStamp';
-import { PayRunSheet } from '../ui/PayRunSheet';
-import { RecordPicker } from '../ui/RecordPicker';
-import { RunPayments } from '../ui/RunPayments';
-import { RunPayslips } from '../ui/RunPayslips';
-import { RunSteps } from '../ui/RunSteps';
-import { SectionLoadFailed } from '../ui/SectionLoadFailed';
+import { PAYROLL_RUN_ACTIONS, PAYROLL_RUN_TYPE, payrollRunStatusOption } from '../lib/runLifecycle';
+import { MissingNumbers } from '../components/MissingNumbers';
+import { BankFileSection } from '../components/BankFileSection';
+import { DayStamp } from '../components/DayStamp';
+import { PayRunSheet } from '../components/PayRunSheet';
+import { RecordPicker } from '../components/RecordPicker';
+import { RunPayments } from '../components/RunPayments';
+import { RunPayslips } from '../components/RunPayslips';
+import { RunSteps } from '../components/RunSteps';
+import { SectionLoadFailed } from '../components/SectionLoadFailed';
 
 const SLIP_FIELDS = [
   'id',

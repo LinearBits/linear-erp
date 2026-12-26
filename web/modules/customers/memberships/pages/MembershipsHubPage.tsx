@@ -31,7 +31,7 @@ import {
   LoadFailed as RefreshFailed,
   SeeAll,
 } from '@erp/components/CommerceBlocks';
-import { MEMBER_ACTIONS } from '../actions';
+import { MEMBER_ACTIONS } from '../lib/actions';
 import { MemberList, MemberRow } from '../components/MemberRow';
 import { MembershipSaleSheet } from '../components/MembershipSaleSheet';
 import { MoveMembersUpButton } from '../components/MoveMembersUpButton';
@@ -189,7 +189,7 @@ export default function MembershipsHubPage() {
     mayRenew ? { label: 'Renew', run: () => setSale(String(row.id ?? '')) } : undefined;
 
   return (
-    <ErpPage
+    <ErpPage size="default"
       icon={BadgeCheckIcon}
       eyebrow="Memberships"
       title="Memberships"

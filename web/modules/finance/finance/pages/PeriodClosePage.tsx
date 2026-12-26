@@ -41,17 +41,17 @@ import {
 import { useScreenPref } from '@erp/hooks/useScreenPref';
 import { RefreshButton } from '@erp/components/RefreshButton';
 import { ConfirmDialog } from '@erp/components/Sheet';
-import { fiscalPeriodsSurface } from '../setupSurfaces';
+import { fiscalPeriodsSurface } from '../surfaces/setupSurfaces';
 import { financePath } from '../lib/links';
 import { closeSummary, defaultClosePeriod, periodActions, readPeriods } from '../lib/periodClose';
 import { rangeTitle } from '../lib/periods';
 import { num } from '../lib/statements';
-import { CloseChecklist } from '../ui/CloseChecklist';
-import { Notice } from '../ui/Notice';
-import { CloseProgress, PeriodList, UnpostedJournals } from '../ui/PeriodCloseParts';
-import { PanelSkeleton } from '../ui/ReportParts';
-import { useCloseChecks } from '../ui/useCloseChecks';
-import { useUrlParams } from '../ui/useUrlParams';
+import { CloseChecklist } from '../components/CloseChecklist';
+import { Notice } from '../components/Notice';
+import { CloseProgress, PeriodList, UnpostedJournals } from '../components/PeriodCloseParts';
+import { PanelSkeleton } from '../components/ReportParts';
+import { useCloseChecks } from '../components/useCloseChecks';
+import { useUrlParams } from '../components/useUrlParams';
 
 const STATUS_OPTIONS: readonly ErpFieldOption[] =
   fiscalPeriodsSurface.fields.find((f) => f.key === 'status')?.options ?? [];

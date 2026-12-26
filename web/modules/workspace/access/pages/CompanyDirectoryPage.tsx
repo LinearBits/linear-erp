@@ -20,7 +20,7 @@ import { Segments } from '@erp/components/Segments';
 import { Sheet } from '@erp/components/Sheet';
 import { StatTile, StatTileSkeleton } from '@erp/components/charts/StatParts';
 import { KpiRow, LoadFailed, noMatchesEmpty, SearchField } from '@erp/components/HubParts';
-import { countMembers } from '../workspace';
+import { countMembers } from '../lib/workspace';
 import {
   companyField as str,
   companyId,
@@ -139,7 +139,7 @@ export default function CompanyDirectoryPage() {
   };
 
   return (
-    <ErpPage
+    <ErpPage size="large"
       icon={Building2Icon}
       eyebrow="Workspace"
       title="Company directory"

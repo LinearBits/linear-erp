@@ -1,5 +1,5 @@
 import { beforeEach, describe, expect, it } from 'vitest';
-import type { LabelElement } from '../../types';
+import type { LabelElement } from '../../lib/types';
 import { createElement } from '../../lib/elementFactory';
 import {
   clearStyleClipboard,

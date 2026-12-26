@@ -374,7 +374,7 @@ export default function DocReaderPage() {
   if (isRetiredDoc(id)) return <Navigate to={docsPaths.home} replace />;
   if (!docEntry(id)) {
     return (
-      <ErpPage title="Doc not found">
+      <ErpPage size="default" title="Doc not found">
         <div className="flex flex-1 items-center justify-center p-[calc(var(--erp-section-gap,1.25rem)*1.5)]">
           <EmptyState
             icon={<FileQuestionIcon />}

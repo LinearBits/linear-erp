@@ -38,7 +38,7 @@ import {
   type OutlookPeriod,
 } from '../lib/forecastOutlook';
 import { budgetingPath } from '../lib/presentation';
-import { ForecastChart } from '../ui/ForecastChart';
+import { ForecastChart } from '../components/ForecastChart';
 
 const REF_FIELDS: readonly ErpEntityField[] = [
   { key: 'product_id', label: 'Product', type: 'ref', refEntity: 'Product' },

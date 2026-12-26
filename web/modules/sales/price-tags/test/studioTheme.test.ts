@@ -2,7 +2,7 @@ import { expect, it } from 'vitest';
 import { readStudioCss } from './studioCss';
 
 const root = 'src/modules/sales/price-tags/';
-const styles = readStudioCss(root + 'styles.css');
+const styles = readStudioCss(root + 'styles/styles.css');
 
 it('defines every corner radius used by products and their dialogs', () => {
   const products = readStudioCss(root + 'components/products/products.css');

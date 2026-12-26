@@ -18,8 +18,8 @@ import { ReportCsvButton } from '@erp/components/ReportCsvButton';
 import { StatTile } from '@erp/components/charts/StatParts';
 import { rangeTitle, yearStart } from '../lib/periods';
 import type { TrialBalance, TrialBalanceRow } from '../lib/statements';
-import { BalanceChip, CELL } from '../ui/ReportParts';
-import { useStatement } from '../ui/useStatement';
+import { BalanceChip, CELL } from '../components/ReportParts';
+import { useStatement } from '../components/useStatement';
 
 const SORT_VALUES = {
   account_code: (row: TrialBalanceRow) => row.account_code,
@@ -107,7 +107,7 @@ export default function TrialBalancePage() {
   }, [currency]);
 
   return (
-    <ErpPage
+    <ErpPage size="large"
       icon={ScaleIcon}
       eyebrow="Finance"
       title="Trial balance"

@@ -20,7 +20,7 @@ import {
   type DocKind,
 } from '../lib/orderComposer';
 import { nextKey } from '../lib/priceListItems';
-import { ComposerForm } from '../ui/ComposerForm';
+import { ComposerForm } from '../components/ComposerForm';
 
 /**
  * Writes a sales document: `?type=` starts a new one, `?type=&id=` edits a
@@ -57,7 +57,7 @@ function NewDocument({ requested }: { readonly requested: DocKind }) {
 
   if (kinds.length === 0) {
     return (
-      <ErpPage icon={FilePlus2Icon} eyebrow="Sales" title="New sales document">
+      <ErpPage size="default" icon={FilePlus2Icon} eyebrow="Sales" title="New sales document">
         <p className={cn(chromeText.sm, 'text-ink3')}>
           Your role cannot create quotations, sales orders, or invoices. Ask an administrator for
           access.
@@ -66,7 +66,7 @@ function NewDocument({ requested }: { readonly requested: DocKind }) {
     );
   }
   return (
-    <ErpPage
+    <ErpPage size="default"
       icon={FilePlus2Icon}
       eyebrow="Sales"
       title="New sales document"
@@ -116,7 +116,7 @@ function SavedDocument({
 
   if (!record || !allowed || !(copy ? isCopyable(kind, record) : isEditable(kind, record))) {
     return (
-      <ErpPage icon={FilePlus2Icon} eyebrow="Sales" title={title}>
+      <ErpPage size="default" icon={FilePlus2Icon} eyebrow="Sales" title={title}>
         {!allowed ? (
           <p className={cn(chromeText.sm, 'text-ink3')}>
             {`Your role cannot ${copy ? 'create' : 'edit'} ${noun}s. Ask an administrator for access.`}
@@ -146,7 +146,7 @@ function SavedDocument({
     );
   }
   return (
-    <ErpPage
+    <ErpPage size="default"
       icon={FilePlus2Icon}
       eyebrow="Sales"
       title={title}

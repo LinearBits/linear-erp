@@ -2,7 +2,7 @@ import { useMemo } from 'react';
 import type { ErpRecord } from '@erp/kit/entity';
 import { listEntities } from '@erp-platform/api/client';
 import { useErpResource } from '@erp-platform/api/useErpResource';
-import { canGrantRole, grantableRoles, roleLabel } from '../roles';
+import { canGrantRole, grantableRoles, roleLabel } from './roles';
 import { needsBranches } from './roleRules';
 
 /** A role somebody may be given: a built-in one, or one the workspace made. */

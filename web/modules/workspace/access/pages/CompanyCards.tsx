@@ -3,7 +3,7 @@ import { Chip, chromeText, cn, focusRing, RADIUS_CTRL, RADIUS_SHELL } from '@lin
 import type { ErpRecord } from '@erp/kit/entity';
 import type { DataTableColumn } from '@erp/components/DataTable';
 import { companyField as str, companyPlace, isActiveCompany } from '../lib/companies';
-import type { CursorMark } from '../ui/cursorMark';
+import type { CursorMark } from '../components/cursorMark';
 
 export interface CompanyMarks {
   readonly isCurrent: boolean;

@@ -1,4 +1,4 @@
-import type { Symbology } from '../types';
+import type { Symbology } from './types';
 import {
   CODE128_CODE_B,
   CODE128_CODE_C,

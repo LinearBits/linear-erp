@@ -8,7 +8,7 @@ import type {
   ResolvedLabel,
   ResolvedPrimitive,
   ResolvedRectPrimitive,
-} from '../../types';
+} from '../types';
 import { isIdentityAffine, type LabelPlacement } from '../labelPrinterLayout';
 import { bleedArtworkFrame, hasBleed, NO_BLEED, type LabelBleed } from '../sheetMath';
 import {

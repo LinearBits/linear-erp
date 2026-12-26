@@ -9,7 +9,7 @@ import { useErpCurrency } from '@erp/hooks/useErpSession';
 import { LoadFailed } from '@erp/components/HubParts';
 import { Sheet } from '@erp/components/Sheet';
 import { guestName, partySize } from '../lib/labels';
-import { RESERVATION_FIELDS } from '../statuses';
+import { RESERVATION_FIELDS } from '../lib/statuses';
 import { DepositPanel } from './DepositPanel';
 import { InspectorBlock } from './InspectorBlock';
 

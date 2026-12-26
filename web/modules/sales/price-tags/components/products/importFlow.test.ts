@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import type { Product } from '../../types';
+import type { Product } from '../../lib/types';
 import { buildProducts, guessMapping, parseCsvText, SAMPLE_CSV } from '../../lib/csvImport';
 import {
   columnLetter,

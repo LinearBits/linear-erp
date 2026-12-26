@@ -12,7 +12,7 @@ import {
   summarizeRunSteps,
 } from '../lib/runTimeline';
 import { runPresentation, type WorkflowRun } from '../lib/runs';
-import { RunStatusChip } from '../ui/RunStatusChip';
+import { RunStatusChip } from '../components/RunStatusChip';
 
 /** The latest test run, inline on the canvas: status, progress, the error, and where to look next. */
 export function TestRunPanel({

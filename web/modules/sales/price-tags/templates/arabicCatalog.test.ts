@@ -3,7 +3,7 @@ import { getTemplate } from '@linearbits/label-templates';
 import { getLabelSize } from '../catalog/sizes';
 import { resolveLabel } from '../lib/labelRender';
 import { approximateMeasurer } from '../lib/textMeasure';
-import type { ProjectSettings, ResolvedTextPrimitive } from '../types';
+import type { ProjectSettings, ResolvedTextPrimitive } from '../lib/types';
 import { instantiateTemplate, templateSampleProduct } from './instantiate';
 
 describe('Thursday offer poster', () => {

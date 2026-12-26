@@ -20,20 +20,20 @@ import {
 import { defineEntitySurface } from '@erp/kit/entity';
 import { defineModule } from '@linearbits/sdk';
 import { callErpFunction } from '@erp-platform/api/client';
-import { ADJUSTMENT_TYPES, PRODUCT_REF, refreshStock, VARIANT_REF, WAREHOUSE_REF } from './fields';
+import { ADJUSTMENT_TYPES, PRODUCT_REF, refreshStock, VARIANT_REF, WAREHOUSE_REF } from './lib/fields';
 import {
   countsSurface,
   reservationsSurface,
   transferItemsSurface,
   transfersSurface,
-} from './flows';
+} from './lib/flows';
 import {
   batchesSurface,
   levelsSurface,
   receiptsSurface,
   serialsSurface,
   warehousesSurface,
-} from './surfaces';
+} from './lib/surfaces';
 
 /**
  * Inventory (linear-erp `domains/inventory` stock screens; backend modules

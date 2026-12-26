@@ -7,7 +7,7 @@ import {
   weekStartOf,
 } from '@erp/kit/days';
 import type { ErpRecord } from '@erp/kit/entity';
-import { NO_SHOW_GRACE_MS, OPEN_APPOINTMENT } from '../statuses';
+import { NO_SHOW_GRACE_MS, OPEN_APPOINTMENT } from './statuses';
 
 /**
  * The bookings calendar on the company's calendar days (the viewer's own

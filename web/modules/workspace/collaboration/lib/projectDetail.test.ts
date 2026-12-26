@@ -9,7 +9,7 @@ import {
   UNASSIGNED,
 } from './projectDetail';
 import { dayBucket, groupNotifications, isNotificationGrouping } from './notificationGroups';
-import { NOTIFICATION_FIELDS } from '../notifications';
+import { NOTIFICATION_FIELDS } from './notifications';
 
 const now = new Date('2026-11-28T12:00:00');
 

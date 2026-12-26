@@ -97,12 +97,9 @@
   container: erp-page / inline-size;
   --erp-page-gutter: clamp(0.75rem, 3cqi, var(--hpad, 1rem));
 }
-/* The shared page header and the body line up on one gutter. */
+/* The shared page header and body share one gutter; PageContainer owns max-width centering. */
 .erp-page {
   --erp-page-pad: var(--erp-page-gutter);
-}
-.erp-page[data-width='contained'] {
-  --erp-page-pad: max(var(--erp-page-gutter), calc((100% - var(--erp-content-max)) / 2));
 }
 :where(.erp-page > .erp-page__body:not(.erp-page__body--fill)) {
   padding-inline: var(--erp-page-pad);

@@ -3,9 +3,11 @@ import { PinIcon, PinOffIcon, Rows3Icon, Rows4Icon, type LucideIcon } from 'luci
 import {
   cn,
   focusRing,
+  PageContainer,
   RADIUS_CTRL,
   useModuleScreen,
   WorkspacePageHeader,
+  type PageContainerSize,
 } from '@linearbits/sdk/ui';
 import { pageTitle, useDocumentTitle } from '@/shell/erpHostSeam';
 import {
@@ -78,6 +80,7 @@ export function ErpPage({
   children,
   bodyClassName,
   fill = false,
+  size = 'default',
 }: {
   readonly icon?: LucideIcon | undefined;
   readonly eyebrow?: string | undefined;
@@ -88,6 +91,8 @@ export function ErpPage({
   readonly bodyClassName?: string | undefined;
   /** The body fills the remaining height instead of scrolling (canvases). */
   readonly fill?: boolean;
+  /** Content width tier (`PageContainer`): `small` forms, `default` details, `large` reports, `full` tables/canvases. */
+  readonly size?: PageContainerSize | undefined;
 }) {
   const titleId = useId();
   const screen = useModuleScreen();
@@ -97,14 +102,18 @@ export function ErpPage({
   const [registry] = useState(createSectionRegistry);
   useDocumentTitle(pageTitle(eyebrow && eyebrow !== title ? `${title} · ${eyebrow}` : title));
   const TileIcon = Icon ?? screen?.icon;
+  const semanticSize: PageContainerSize = fill ? 'full' : size;
+  const resolvedSize: PageContainerSize = fill || contentWidth === 'full' ? 'full' : semanticSize;
   return (
     <section
       className="erp-page flex min-h-0 min-w-0 flex-1 flex-col bg-studio"
       aria-labelledby={titleId}
       data-width={fill ? 'full' : contentWidth}
+      data-size={semanticSize}
     >
       <WorkspacePageHeader
         id={titleId}
+        containerSize={resolvedSize}
         className="erp-page__header px-[var(--erp-page-pad)] sm:px-[var(--erp-page-pad)]"
         icon={TileIcon && <TileIcon strokeWidth={1.5} />}
         eyebrow={eyebrow !== title ? eyebrow : undefined}
@@ -141,7 +150,14 @@ export function ErpPage({
           bodyClassName,
         )}
       >
-        <SectionRegistryProvider value={registry}>{children}</SectionRegistryProvider>
+        <SectionRegistryProvider value={registry}>
+          <PageContainer
+            size={resolvedSize}
+            className={fill ? 'flex min-h-0 flex-1 flex-col px-0 sm:px-0' : 'px-0 sm:px-0'}
+          >
+            {children}
+          </PageContainer>
+        </SectionRegistryProvider>
       </div>
     </section>
   );

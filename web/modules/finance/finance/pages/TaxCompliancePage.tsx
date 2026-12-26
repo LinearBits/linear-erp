@@ -46,10 +46,10 @@ import {
 } from '../lib/taxFiling';
 import { TAX_DUE_FIELDS, taxDueRows, taxDueTotals, type TaxDueReturn } from '../lib/taxDue';
 import type { WithholdingReport } from '../lib/withholding';
-import { filingColumns } from '../ui/filingColumns';
-import { TaxDueSection } from '../ui/TaxDueSection';
-import { statementPayload } from '../ui/useStatement';
-import { useUrlParams } from '../ui/useUrlParams';
+import { filingColumns } from '../components/filingColumns';
+import { TaxDueSection } from '../components/TaxDueSection';
+import { statementPayload } from '../components/useStatement';
+import { useUrlParams } from '../components/useUrlParams';
 
 const STATES: readonly FilingState[] = ['open', 'to-generate', 'draft', 'submitted', 'approved'];
 

@@ -1,6 +1,6 @@
 import { DEFAULT_SIZE_ID, getLabelSize, makeLabelSize } from '../../catalog/sizes';
 import { usedTokens } from '../../lib/bindings';
-import type { LabelData, Product } from '../../types';
+import type { LabelData, Product } from '../../lib/types';
 import { DEFAULT_FIELD_STEP, formatFieldValue } from '../inspector/inspectorMath';
 
 export type ZoomBand = 'near' | 'mid' | 'far';

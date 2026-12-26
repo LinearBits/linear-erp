@@ -13,8 +13,8 @@ import { Segments } from '@erp/components/Segments';
 import { StatTile } from '@erp/components/charts/StatParts';
 import { KpiStripSkeleton } from '@erp/components/CommerceBlocks';
 import { KpiRow, LoadFailed } from '@erp/components/HubParts';
-import { loadEmployeeNames, loadHolidays, loadLeaveOverlapping } from '../data';
-import { useLeaveTypeNames, usePatchParams, useWeekend } from '../hooks';
+import { loadEmployeeNames, loadHolidays, loadLeaveOverlapping } from '../lib/data';
+import { useLeaveTypeNames, usePatchParams, useWeekend } from '../hooks/hooks';
 import { isWeekend } from '../lib/attendance';
 import {
   CALENDAR_SPANS,
@@ -26,7 +26,7 @@ import {
   type CalendarSpan,
 } from '../lib/leaveCalendar';
 import type { LeaveRow } from '../lib/people';
-import { LeaveCalendarGrid } from '../ui/LeaveCalendarGrid';
+import { LeaveCalendarGrid } from '../components/LeaveCalendarGrid';
 
 type Scope = 'approved' | 'all';
 const SCOPES: readonly { readonly value: Scope; readonly label: string }[] = [
@@ -102,7 +102,7 @@ export default function LeaveCalendarPage() {
   const period = span === 'month' ? 'this month' : 'this week';
 
   return (
-    <ErpPage
+    <ErpPage size="full"
       icon={CalendarDaysIcon}
       eyebrow="HR"
       title="Leave calendar"

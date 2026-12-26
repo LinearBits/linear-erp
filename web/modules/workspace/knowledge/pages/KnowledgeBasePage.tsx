@@ -32,7 +32,7 @@ import { useListCursor } from '@erp/components/pageKeys';
 import { ArticleView } from '../components/ArticleView';
 import { articlesPath, editorPath } from '../lib/paths';
 import { recordText } from '../lib/record';
-import { useBookmarks } from '../useBookmarks';
+import { useBookmarks } from '../hooks/useBookmarks';
 
 const PAGE_SIZE = 20;
 const LIST_FIELDS = ['id', 'title', 'category', 'author_name', 'updated_at'];
@@ -265,7 +265,7 @@ export default function KnowledgeBasePage() {
   }
 
   return (
-    <ErpPage
+    <ErpPage size="default"
       icon={BookOpenIcon}
       eyebrow="Knowledge"
       title="Knowledge base"

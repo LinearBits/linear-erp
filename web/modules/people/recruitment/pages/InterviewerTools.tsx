@@ -16,10 +16,10 @@ import {
 } from '@linearbits/sdk/ui';
 import { invalidateErpResources } from '@erp-platform/api/useErpResource';
 import { ErpStack } from '@erp/components/PageKit';
-import { updateInterviewSession, type InterviewQuestion, type InterviewSession } from '../data';
+import { updateInterviewSession, type InterviewQuestion, type InterviewSession } from '../lib/data';
 import { errorText } from '../lib/links';
 import { scorecardRevision } from '../lib/scorecard';
-import { Scorecard } from '../ui/Scorecard';
+import { Scorecard } from '../components/Scorecard';
 
 type ToolTab = 'notes' | 'questions' | 'scorecard';
 const TABS: readonly ToolTab[] = ['notes', 'questions', 'scorecard'];

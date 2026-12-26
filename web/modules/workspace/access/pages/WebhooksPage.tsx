@@ -16,11 +16,11 @@ import { useScreenPref } from '@erp/hooks/useScreenPref';
 import { RefreshButton } from '@erp/components/RefreshButton';
 import { ConfirmDialog, Sheet } from '@erp/components/Sheet';
 import { useUnsavedChanges } from '@erp/components/UnsavedChanges';
-import { webhookEventLabel } from '../webhookEvents';
+import { webhookEventLabel } from '../lib/webhookEvents';
 import { errorText, hostOf } from '../lib/format';
 import { usePageParam } from '../lib/urlParams';
-import { ListPager } from '../ui/ListPager';
-import { When } from '../ui/When';
+import { ListPager } from '../components/ListPager';
+import { When } from '../components/When';
 import { DeadLetterQueue } from './DeadLetterQueue';
 import { NewWebhookForm } from './NewWebhookForm';
 import { SendTestSheet } from './SendTestSheet';
@@ -198,7 +198,7 @@ export default function WebhooksPage() {
   ];
 
   return (
-    <ErpPage
+    <ErpPage size="default"
       icon={WebhookIcon}
       eyebrow="People and access"
       title="Webhooks"

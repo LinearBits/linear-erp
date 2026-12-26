@@ -19,10 +19,10 @@ import { ConfirmDialog } from '@erp/components/Sheet';
 import { personPath } from '../lib/assignments';
 import { deviceLabel, errorText } from '../lib/format';
 import { usePageParam } from '../lib/urlParams';
-import { useErpAuthMode } from '../authMode';
-import { LinearBitsSignInPanel } from '../ui/LinearBitsSignInPanel';
-import { ListPager } from '../ui/ListPager';
-import { When } from '../ui/When';
+import { useErpAuthMode } from '../lib/authMode';
+import { LinearBitsSignInPanel } from '../components/LinearBitsSignInPanel';
+import { ListPager } from '../components/ListPager';
+import { When } from '../components/When';
 import type { SessionRow as MemberSession } from './PersonPanels';
 
 const PAGE_SIZE = 25;
@@ -166,7 +166,7 @@ function WorkspaceSessionsPage() {
   ];
 
   return (
-    <ErpPage
+    <ErpPage size="default"
       icon={MonitorSmartphoneIcon}
       eyebrow="People and access"
       title="Sessions"
@@ -269,7 +269,7 @@ export default function SessionsPage() {
   const mode = useErpAuthMode();
   if (mode === 'workspace') return <WorkspaceSessionsPage />;
   return (
-    <ErpPage
+    <ErpPage size="default"
       icon={MonitorSmartphoneIcon}
       eyebrow="People and access"
       title="Sessions"

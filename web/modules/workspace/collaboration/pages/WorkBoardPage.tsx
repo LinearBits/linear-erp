@@ -49,8 +49,8 @@ import {
   type TaskView,
 } from '../lib/taskBoard';
 import { boardStats, compareTasks, taskBoardFilter } from '../lib/workBoard';
-import { TaskBoard } from '../ui/TaskBoard';
-import { TASK_CARD_FIELDS } from '../ui/taskParts';
+import { TaskBoard } from '../components/TaskBoard';
+import { TASK_CARD_FIELDS } from '../components/taskParts';
 
 const LIMIT = 200;
 const ALL_PROJECTS = taskBoardFilter('');
@@ -180,7 +180,7 @@ export default function WorkBoardPage() {
   ];
 
   return (
-    <ErpPage
+    <ErpPage size="full"
       icon={KanbanSquareIcon}
       eyebrow="Collaboration"
       title="Work board"

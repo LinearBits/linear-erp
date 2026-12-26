@@ -1,5 +1,5 @@
 import type { ErpTone } from '@erp/kit/entity';
-import { WEBHOOK_EVENT_GROUPS, webhookEventLabel } from '../webhookEvents';
+import { WEBHOOK_EVENT_GROUPS, webhookEventLabel } from './webhookEvents';
 
 /**
  * A webhook's test send (`sendTestWebhook`): a signed sample of one event,

@@ -1,4 +1,4 @@
-import type { BarcodeElement, Product, Symbology } from '../types';
+import type { BarcodeElement, Product, Symbology } from './types';
 import { encodeBarcode, isValidBarcode, type BarcodeResult } from './barcode';
 
 export function codeSourceValue(

@@ -1,7 +1,7 @@
 import { useEffect, useMemo, useState } from 'react';
 import { Pager } from '@linearbits/sdk/ui';
 import { formatCount } from '@erp/kit/format';
-import type { Product } from '../../types';
+import type { Product } from '../../lib/types';
 
 const PAGE_SIZE = 50;
 

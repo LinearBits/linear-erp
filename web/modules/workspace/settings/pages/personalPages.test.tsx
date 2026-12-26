@@ -124,7 +124,7 @@ vi.mock('@erp/components/ErpPage', () => ({
 import MyProfilePage from './MyProfilePage';
 import PreferencesPage from './PreferencesPage';
 import SecurityBillingPage from './SecurityBillingPage';
-import { loadBillingOverview } from '../data';
+import { loadBillingOverview } from '../lib/data';
 
 afterEach(() => {
   cleanup();

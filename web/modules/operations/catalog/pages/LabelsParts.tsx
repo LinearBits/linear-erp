@@ -30,7 +30,7 @@ import { LoadFailed, NoMatches, SearchField } from '@erp/components/HubParts';
 import { ErpSection } from '@erp/components/PageKit';
 import { LABEL_PRODUCT_FIELDS } from '../lib/labelReads';
 import { clampCopies, labelCode, type LabelItem, type LabelPreset } from '../lib/labels';
-import { LabelSheet, ScaledPreview, type FaceOptions } from '../ui/LabelSheet';
+import { LabelSheet, ScaledPreview, type FaceOptions } from '../components/LabelSheet';
 
 const RESULTS = 8;
 

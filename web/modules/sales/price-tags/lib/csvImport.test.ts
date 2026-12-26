@@ -1,6 +1,6 @@
 import Papa from 'papaparse';
 import { describe, expect, it } from 'vitest';
-import type { Product } from '../types';
+import type { Product } from './types';
 import {
   buildProducts,
   decodeCsvBytes,

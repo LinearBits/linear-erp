@@ -36,11 +36,11 @@ import {
 } from '../lib/costCenters';
 import { financePath } from '../lib/links';
 import { rangeTitle } from '../lib/periods';
-import { CostCenterTable, StatementColumns } from '../ui/CostCenterTables';
-import { PeriodControls } from '../ui/PeriodControls';
-import { PanelSkeleton } from '../ui/ReportParts';
-import { usePeriodRange } from '../ui/usePeriodRange';
-import { statementPayload } from '../ui/useStatement';
+import { CostCenterTable, StatementColumns } from '../components/CostCenterTables';
+import { PeriodControls } from '../components/PeriodControls';
+import { PanelSkeleton } from '../components/ReportParts';
+import { usePeriodRange } from '../components/usePeriodRange';
+import { statementPayload } from '../components/useStatement';
 
 const NONE: readonly ErpRecord[] = [];
 

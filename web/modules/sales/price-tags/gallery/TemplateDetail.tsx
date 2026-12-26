@@ -4,7 +4,7 @@ import type { LabelTemplate, TemplateTheme } from '@linearbits/label-templates';
 import { SIZE_CATEGORIES } from '../catalog/sizes';
 import { tooltipProps } from '../components/app/useTooltip';
 import { TemplatePreview } from '../components/label/TemplatePreview';
-import type { ProjectSettings } from '../types';
+import type { ProjectSettings } from '../lib/types';
 import { classNames, languageLabel } from './GalleryCards';
 import { SizeChooser, ThemeSwatches } from './TemplateOptions';
 import { filterLabel } from './GalleryToolbar';

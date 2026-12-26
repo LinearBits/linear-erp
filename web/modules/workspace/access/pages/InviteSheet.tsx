@@ -7,13 +7,13 @@ import { useOwnBranches } from '@erp/hooks/useRoleView';
 import { ErpFormError, focusFirstInvalid } from '@erp/components/ErpFormError';
 import { Sheet } from '@erp/components/Sheet';
 import { useUnsavedChanges } from '@erp/components/UnsavedChanges';
-import { createInvitation, isEmailTaken, type CreatedInvitation } from '../api';
-import { CopyValue } from '../CopyValue';
-import { useErpAuthMode } from '../authMode';
+import { createInvitation, isEmailTaken, type CreatedInvitation } from '../lib/api';
+import { CopyValue } from '../components/CopyValue';
+import { useErpAuthMode } from '../lib/authMode';
 import { errorText } from '../lib/format';
 import { missingBranches, roleGrant, sameList, useRoleChoices } from '../lib/roleChoices';
-import { PairWarning } from '../ui/PairWarning';
-import { BranchesField, RoleChecklist } from '../ui/RoleChecklist';
+import { PairWarning } from '../components/PairWarning';
+import { BranchesField, RoleChecklist } from '../components/RoleChecklist';
 
 const EMAIL_RE = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 

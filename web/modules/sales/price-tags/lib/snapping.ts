@@ -1,4 +1,4 @@
-import type { Frame, LabelElement, Mm } from '../types';
+import type { Frame, LabelElement, Mm } from './types';
 import { MM_TO_PX } from './units';
 
 /** How close, in screen pixels, an edge must come before it snaps. */

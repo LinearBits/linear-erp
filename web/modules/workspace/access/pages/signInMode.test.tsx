@@ -6,7 +6,7 @@ import type { ReactNode } from 'react';
 import { MemoryRouter, Route, Routes } from 'react-router-dom';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { connectErpWorkspace, resetErpSessionForTests } from '@erp-platform/api/session';
-import { erpAuthModeOf } from '../authMode';
+import { erpAuthModeOf } from '../lib/authMode';
 
 const mocks = vi.hoisted(() => ({
   authMode: undefined as string | undefined,

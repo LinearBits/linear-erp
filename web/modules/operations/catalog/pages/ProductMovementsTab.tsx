@@ -13,7 +13,7 @@ import { Segments } from '@erp/components/Segments';
 import { StockFlowChart } from '@erp/components/StockFlowChart';
 import { Timestamp } from '@erp/components/Timestamp';
 import { movedAt, movementTypeFilter, sortMovements } from '../lib/product';
-import { TextLink } from '../ui/links';
+import { TextLink } from '../components/links';
 import { useProductMovements } from './ProductDetailParts';
 
 const FLOW_RANGES = [

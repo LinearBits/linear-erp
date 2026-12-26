@@ -50,8 +50,8 @@ import {
   SegmentCard,
   segmentColumns,
   sortSegments,
-} from '../ui/AudienceParts';
-import { FootNote, HeaderNote } from '../ui/layout';
+} from '../components/AudienceParts';
+import { FootNote, HeaderNote } from '../components/layout';
 
 const SEGMENT_VIEWS = ['cards', 'table'] as const;
 type SegmentView = (typeof SEGMENT_VIEWS)[number];
@@ -142,7 +142,7 @@ export default function AudiencesPage() {
   };
 
   return (
-    <ErpPage
+    <ErpPage size="large"
       icon={FilterIcon}
       eyebrow="Sales"
       title="Groups and segments"

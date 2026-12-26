@@ -28,7 +28,7 @@ import { ErpPage } from '@erp/components/ErpPage';
 import { LoadFailed } from '@erp/components/HubParts';
 import { ErpSection, ErpStack, ErpSwitch } from '@erp/components/PageKit';
 import { SettingsSectionNav } from '../components/BusinessSettingsLayout';
-import { loadBillingOverview } from '../data';
+import { loadBillingOverview } from '../lib/data';
 import { errorText } from '../lib/common';
 import { useFocusKeeper, useSettingsDraft } from '../components/settingsForm';
 import { SettingRow, SETTINGS_COLUMN } from '../components/SettingRows';
@@ -200,7 +200,7 @@ export default function SecurityBillingPage() {
   const hasDualCycle = plans.some((p) => p.dualCycle);
 
   return (
-    <ErpPage
+    <ErpPage size="small"
       icon={ShieldCheckIcon}
       eyebrow="Settings"
       title="Security & billing"

@@ -1,4 +1,4 @@
-import { SalesDocumentView } from '../ui/SalesDocumentView';
+import { SalesDocumentView } from '../components/SalesDocumentView';
 
 /** `/erp/sales/quotation?id=…`: a quotation as the customer sees it, with its next steps. */
 export default function QuotationDocumentPage() {

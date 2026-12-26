@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import type { Gradient, LabelData, PriceElement, ShapeElement, TextElement } from '../types';
+import type { Gradient, LabelData, PriceElement, ShapeElement, TextElement } from './types';
 import { makeLabelSize } from '../catalog/sizes';
 import { getTemplate } from '@linearbits/label-templates';
 import { instantiateCustomTemplate } from '../templates/customTemplates';

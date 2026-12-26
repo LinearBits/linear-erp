@@ -5,7 +5,7 @@ import { ACTION_GROUPS, WORKFLOW_ACTIONS } from '../lib/actions';
 import { useAutomationCatalog } from '../lib/automationCatalog';
 import { KIND_TITLES } from '../lib/graph';
 import type { WorkflowNodeKind } from '../lib/types';
-import { actionIcon, KIND_VISUALS } from '../ui/visuals';
+import { actionIcon, KIND_VISUALS } from '../components/visuals';
 
 /** What a palette item adds: a step kind, or an action step preset to one action. */
 export interface PaletteItem {

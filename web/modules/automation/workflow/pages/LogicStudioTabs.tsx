@@ -7,9 +7,9 @@ import { readExplanation } from '../decision-graph/trace';
 import type { LogicRule, LogicTemplate } from '../lib/logicCatalog';
 import type { EvaluateMode } from '../lib/logicStudio';
 import type { WorkflowRevision } from '../lib/workflowApi';
-import { JsonBlock } from '../ui/JsonBlock';
-import { ReadGate, type ReadState } from '../ui/ReadGate';
-import { RevisionList } from '../ui/RevisionList';
+import { JsonBlock } from '../components/JsonBlock';
+import { ReadGate, type ReadState } from '../components/ReadGate';
+import { RevisionList } from '../components/RevisionList';
 import { LogicRevisionDiffSheet } from './LogicRevisionDiffSheet';
 import { LogicScenarioRunner } from './LogicScenarioRunner';
 

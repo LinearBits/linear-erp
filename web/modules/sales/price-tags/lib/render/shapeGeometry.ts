@@ -6,7 +6,7 @@ import type {
   Product,
   ResolvedPrimitive,
   ShapeElement,
-} from '../../types';
+} from '../types';
 import { sanitizePathVertices } from '../shapePath';
 import { visibleShadow } from './textPrimitives';
 

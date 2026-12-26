@@ -39,8 +39,8 @@ import {
   type BarcodeHit,
   type VariantImportResult,
 } from '../lib/variantImport';
-import { Barcode } from '../ui/Barcode';
-import { isPlainClick } from '../ui/links';
+import { Barcode } from '../components/Barcode';
+import { isPlainClick } from '../components/links';
 
 interface BarcodeValidationResult {
   readonly valid?: boolean;
@@ -201,7 +201,7 @@ export default function VariantImportPage() {
   };
 
   return (
-    <ErpPage
+    <ErpPage size="default"
       icon={UploadIcon}
       eyebrow="Catalog"
       title="Import variants"

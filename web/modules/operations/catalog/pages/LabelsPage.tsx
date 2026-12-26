@@ -35,7 +35,7 @@ import {
   presetById,
   type LabelItem,
 } from '../lib/labels';
-import { printCss, LabelSheet, type FaceOptions } from '../ui/LabelSheet';
+import { printCss, LabelSheet, type FaceOptions } from '../components/LabelSheet';
 import { AddProductsSection, LabelList, PreviewPane, SheetPager } from './LabelsParts';
 
 const MAX_PRELOAD = 100;

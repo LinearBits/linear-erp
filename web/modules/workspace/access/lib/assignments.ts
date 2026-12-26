@@ -1,6 +1,6 @@
 import { erpModulePath } from '@erp/erpPaths';
 import type { ErpTone } from '@erp/kit/entity';
-import { heldRoleLabel } from '../roles';
+import { heldRoleLabel } from './roles';
 
 /**
  * Role assignments as `listRoleAssignments` returns them (one directory row

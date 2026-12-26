@@ -1,5 +1,5 @@
 import { escapeRegExp } from '@linearbits/shared/escapeRegExp';
-import type { LabelElement, LabelNodeShape } from '../types';
+import type { LabelElement, LabelNodeShape } from './types';
 
 /**
  * Find and replace over literal design text: text element content and the

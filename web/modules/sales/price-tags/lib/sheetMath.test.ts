@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest';
-import type { SheetConfig } from '../types';
+import type { SheetConfig } from './types';
 import { SHEET_PRESETS, getSheetPreset } from '../catalog/sheetPresets';
 import {
   cellOrigin,

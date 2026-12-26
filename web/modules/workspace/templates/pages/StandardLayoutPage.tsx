@@ -43,7 +43,7 @@ export default function StandardLayoutPage() {
   };
 
   return (
-    <ErpPage
+    <ErpPage size="default"
       icon={FileCode2Icon}
       eyebrow="Templates"
       title="Standard layout"

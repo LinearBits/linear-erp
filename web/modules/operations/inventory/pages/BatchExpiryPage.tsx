@@ -237,7 +237,7 @@ export default function BatchExpiryPage() {
   ];
 
   return (
-    <ErpPage
+    <ErpPage size="large"
       icon={CalendarClockIcon}
       eyebrow="Inventory"
       title="Expiry"

@@ -3,10 +3,10 @@ import { chromeText, cn, Field, TextInput } from '@linearbits/sdk/ui';
 import { invalidateErpResources, useErpResource } from '@erp-platform/api/useErpResource';
 import { ErpFormError, focusFirstInvalid } from '@erp/components/ErpFormError';
 import { formatCount } from '@erp/kit/format';
-import { createApiKey, loadKeyScopes } from '../api';
+import { createApiKey, loadKeyScopes } from '../lib/api';
 import { API_KEY_SETS, areaScopes, type KeyAreaChoice } from '../lib/apiKeyAreas';
 import { errorText } from '../lib/format';
-import { KeyAreas } from '../ui/KeyAreas';
+import { KeyAreas } from '../components/KeyAreas';
 
 const DEFAULT_SCOPES: readonly string[] = ['read:sales'];
 

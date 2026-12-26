@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import type { Product, ProjectSettings } from '../types';
+import type { Product, ProjectSettings } from './types';
 import {
   adjustmentIssue,
   adjustProductPrice,

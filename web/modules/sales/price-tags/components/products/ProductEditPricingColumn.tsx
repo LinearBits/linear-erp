@@ -1,6 +1,6 @@
 import type { JSX } from 'react';
 import { MinusIcon, PlusIcon } from 'lucide-react';
-import type { CurrencyCode, Product } from '../../types';
+import type { CurrencyCode, Product } from '../../lib/types';
 import { CURRENCIES, formatMoney, MIN_DEAL_QTY } from '../../lib/pricing';
 import { clampPrintCopies, MAX_PRINT_COPIES } from '../../lib/sheetMath';
 import { resolveDealQty, stepCopies, UNIT_OPTIONS, unitFromSelect } from './productList';

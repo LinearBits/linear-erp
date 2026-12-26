@@ -1,5 +1,5 @@
 import { beforeEach, describe, expect, it } from 'vitest';
-import type { Frame, ShapeElement, TextElement } from '../../types';
+import type { Frame, ShapeElement, TextElement } from '../../lib/types';
 import { DEFAULT_PRICE_STYLE, DEFAULT_TEXT_STYLE } from '../../lib/elementFactory';
 import { emptyDoc } from '../../store/defaults';
 import { useProjectStore } from '../../store/projectStore';

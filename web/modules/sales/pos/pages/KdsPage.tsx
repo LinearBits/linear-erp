@@ -116,7 +116,7 @@ export default function KdsPage() {
 
   return (
     <div className={fullscreen ? 'fixed inset-0 z-40 overflow-y-auto bg-canvas p-3' : 'contents'}>
-      <ErpPage
+      <ErpPage size="full"
         icon={ChefHatIcon}
         eyebrow="Point of sale"
         title="Kitchen display"

@@ -6,7 +6,7 @@ import type {
   Product,
   ProjectSettings,
   UnitOfMeasure,
-} from '../../types';
+} from '../../lib/types';
 import {
   CURRENCIES,
   chargedPrice,

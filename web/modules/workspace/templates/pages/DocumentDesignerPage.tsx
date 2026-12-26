@@ -20,7 +20,7 @@ import { DesignerPreview, PREVIEW_WIDTHS, type PreviewWidth } from '../component
 import { MarkupEditor } from '../components/MarkupEditor';
 import { PartialForm } from '../components/PartialForm';
 import { SampleDataPanel } from '../components/SampleDataPanel';
-import { useLivePreview } from '../useLivePreview';
+import { useLivePreview } from '../hooks/useLivePreview';
 
 const STARTER = `{{> document_styles}}
 {{> company_header}}
@@ -223,7 +223,7 @@ export default function DocumentDesignerPage() {
   };
 
   return (
-    <ErpPage
+    <ErpPage size="full"
       icon={FileCode2Icon}
       eyebrow="Templates"
       title="Document designer"

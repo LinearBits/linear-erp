@@ -1,4 +1,4 @@
-import type { Symbology } from '../types';
+import type { Symbology } from './types';
 
 export const L_CODES = [
   '0001101',

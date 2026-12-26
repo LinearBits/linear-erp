@@ -28,7 +28,7 @@ import {
 import { errorText } from '../lib/common';
 import { SettingRow, SettingRows, SETTINGS_COLUMN } from '../components/SettingRows';
 import { ReadOnlyNote } from '../components/SettingsParts';
-import { usePostingAccounts } from '../data';
+import { usePostingAccounts } from '../lib/data';
 
 const ACCOUNT_LIMIT = 200;
 

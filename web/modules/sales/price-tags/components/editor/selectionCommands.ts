@@ -1,4 +1,4 @@
-import type { LabelElement } from '../../types';
+import type { LabelElement } from '../../lib/types';
 import { FONTS } from '../../lib/fonts';
 import { selectSameIds, selectSameKey, type SelectSameCriterion } from '../../lib/selectSame';
 import { copyStyleToClipboard, styleOnClipboard } from '../../lib/styleClipboard';

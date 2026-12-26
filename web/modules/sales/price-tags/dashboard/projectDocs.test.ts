@@ -1,6 +1,6 @@
 import { describe, expect, it, vi } from 'vitest';
 import { emptyDoc } from '../store/defaults';
-import type { ProjectDoc } from '../types';
+import type { ProjectDoc } from '../lib/types';
 import { createDocCache } from './projectDocs';
 
 function loader() {

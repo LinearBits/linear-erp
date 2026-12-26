@@ -8,7 +8,7 @@ import {
   type LabelPrinter,
   type LabelStock,
 } from '../catalog/labelPrinters';
-import type { Mm } from '../types';
+import type { Mm } from './types';
 import type { LabelPlacementOptions, LabelRotation, LabelScaling } from './labelPrinterLayout';
 import { STORAGE_PREFIX, readJson, writeJson } from './storage';
 import { clamp } from '@/lib/utils/clamp';

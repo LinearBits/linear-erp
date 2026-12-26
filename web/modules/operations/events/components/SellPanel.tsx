@@ -12,7 +12,7 @@ import { ErpFormError, focusFirstInvalid } from '@erp/components/ErpFormError';
 import { LoadFailed } from '@erp/components/HubParts';
 import { ErpSection, ErpStack } from '@erp/components/PageKit';
 import { RefPicker } from '@erp/components/RefPicker';
-import { EVENT_REF } from '../fields';
+import { EVENT_REF } from '../lib/fields';
 import { errorText, TYPE_FIELDS } from '../lib/boxOffice';
 import { ResultNote } from './ResultNote';
 

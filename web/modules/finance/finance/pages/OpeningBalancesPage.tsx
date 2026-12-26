@@ -19,14 +19,14 @@ import {
   type LineDraft,
   type OpeningSide,
 } from '../lib/openingBalances';
-import { Notice } from '../ui/Notice';
-import { OpeningCheckSection } from '../ui/OpeningCheck';
-import { OpeningDocumentsSection } from '../ui/OpeningDocumentsSection';
-import { OpeningLinesSection } from '../ui/OpeningLinesSection';
-import { OpeningPosted, ReverseOpeningSheet } from '../ui/OpeningPosted';
-import { PanelSkeleton } from '../ui/ReportParts';
-import { useAccounts } from '../ui/useAccounts';
-import { useOpeningBalances } from '../ui/useOpeningBalances';
+import { Notice } from '../components/Notice';
+import { OpeningCheckSection } from '../components/OpeningCheck';
+import { OpeningDocumentsSection } from '../components/OpeningDocumentsSection';
+import { OpeningLinesSection } from '../components/OpeningLinesSection';
+import { OpeningPosted, ReverseOpeningSheet } from '../components/OpeningPosted';
+import { PanelSkeleton } from '../components/ReportParts';
+import { useAccounts } from '../components/useAccounts';
+import { useOpeningBalances } from '../components/useOpeningBalances';
 
 /** Rows read from a file, waiting for the word to replace the ones there. */
 interface Replacement {
@@ -128,7 +128,7 @@ export default function OpeningBalancesPage() {
 
   const failed = !set && opening.resource.error ? opening.resource.error : null;
   return (
-    <ErpPage
+    <ErpPage size="small"
       icon={DoorOpenIcon}
       eyebrow="Finance"
       title="Opening balances"

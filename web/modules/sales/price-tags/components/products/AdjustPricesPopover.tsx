@@ -1,7 +1,7 @@
 import { useCallback, useId, useMemo, useState } from 'react';
 import { BadgePercentIcon } from 'lucide-react';
 import { countOf } from '@erp/kit/format';
-import type { Product } from '../../types';
+import type { Product } from '../../lib/types';
 import { usePopoverDismiss } from '../../hooks/usePopoverDismiss';
 import { useProjectStore } from '../../store/projectStore';
 import { CURRENCIES } from '../../lib/pricing';

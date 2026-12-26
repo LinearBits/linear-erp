@@ -33,9 +33,9 @@ import {
   type ReportRange,
   type SalesReportView,
 } from '../lib/salesReport';
-import { EmptyPanel, ReportLoading } from '../ui/ReportParts';
-import { ReportRangeBar } from '../ui/ReportRangeBar';
-import { useReportRange } from '../useReportParams';
+import { EmptyPanel, ReportLoading } from '../components/ReportParts';
+import { ReportRangeBar } from '../components/ReportRangeBar';
+import { useReportRange } from '../hooks/useReportParams';
 
 const PRODUCT_LIMIT = 20;
 
@@ -495,7 +495,7 @@ export default function SalesReportPage() {
   }
 
   return (
-    <ErpPage
+    <ErpPage size="large"
       icon={BarChart3Icon}
       eyebrow="Reports"
       title="Sales report"

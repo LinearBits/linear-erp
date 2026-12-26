@@ -21,7 +21,7 @@ import { CanvasDotBackground } from '@/lib/canvas/canvasDotGrid';
 import { ErpStack, ErpToolbar } from '@erp/components/PageKit';
 import { countOf } from '@erp/kit/format';
 import { scenarioInput } from '../decision-table/ScenarioTest';
-import { JsonBlock } from '../ui/JsonBlock';
+import { JsonBlock } from '../components/JsonBlock';
 import {
   graphProblems,
   graphToJdm,

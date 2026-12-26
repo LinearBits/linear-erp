@@ -26,8 +26,8 @@ import {
   type PrivacyStatus,
 } from '../lib/privacy';
 import { usePageParam } from '../lib/urlParams';
-import { ListPager } from '../ui/ListPager';
-import { When } from '../ui/When';
+import { ListPager } from '../components/ListPager';
+import { When } from '../components/When';
 import { NewPrivacyRequestSheet } from './NewPrivacyRequestSheet';
 import { PrivacyRequestSheet } from './PrivacyRequestSheet';
 import { PrivacySettingsSheet } from './PrivacySettingsSheet';
@@ -118,7 +118,7 @@ export default function PrivacyPage() {
   const newOpen = canCreate && (adding || person !== null);
 
   return (
-    <ErpPage
+    <ErpPage size="default"
       icon={UserRoundXIcon}
       eyebrow="People and access"
       title="Privacy requests"

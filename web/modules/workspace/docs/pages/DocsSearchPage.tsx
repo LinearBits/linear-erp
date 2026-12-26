@@ -162,7 +162,7 @@ export default function DocsSearchPage() {
   });
 
   return (
-    <ErpPage title="Search docs" description="Every doc, searched by title, heading, and text.">
+    <ErpPage size="default" title="Search docs" description="Every doc, searched by title, heading, and text.">
       <ErpStack tight className="mx-auto w-full max-w-[52rem]">
         <ErpToolbar
           sticky

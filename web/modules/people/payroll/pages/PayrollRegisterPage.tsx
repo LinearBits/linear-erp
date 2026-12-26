@@ -35,7 +35,7 @@ import {
   sumField,
   type RegisterEmployee,
 } from '../lib/payrollRegister';
-import { MissingNumbers } from '../ui/MissingNumbers';
+import { MissingNumbers } from '../components/MissingNumbers';
 
 const LINK = cn(
   focusRing,
@@ -50,7 +50,7 @@ export default function PayrollRegisterPage() {
   const can = useErpCan();
   if (!can('employeecompensation:view'))
     return (
-      <ErpPage icon={TablePropertiesIcon} eyebrow="Payroll" title="Payroll register">
+      <ErpPage size="large" icon={TablePropertiesIcon} eyebrow="Payroll" title="Payroll register">
         <EmptyState
           icon={<LockIcon />}
           title="Pay details are hidden"
@@ -127,7 +127,7 @@ function Register() {
   );
 
   return (
-    <ErpPage
+    <ErpPage size="large"
       icon={TablePropertiesIcon}
       eyebrow="Payroll"
       title="Payroll register"

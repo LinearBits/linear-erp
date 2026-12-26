@@ -7,7 +7,7 @@ import { createRuntimeToken, type AppRuntime } from '@/lib/runtime/appRuntimeTyp
 import { currentAppRuntime } from '@/lib/runtime/currentAppRuntime';
 import { currentAccountSession } from '@/lib/session/accountSession';
 import { readJson, writeJson } from '../lib/storage';
-import type { ProjectDoc, ProjectSummary } from '../types';
+import type { ProjectDoc, ProjectSummary } from '../lib/types';
 
 const EXTENSION = 'erp-price-tags';
 const INDEX = 'projects.index.v1';

@@ -14,7 +14,7 @@ import { RefPicker } from '@erp/components/RefPicker';
 import { TRACKING_UNKNOWN, useTracking } from '@erp/components/productTracking';
 import { useUnsavedChanges } from '@erp/components/UnsavedChanges';
 import { useDefaultCost } from '../lib/useDefaultCost';
-import { ADJUSTMENT_TYPES, refreshStock } from '../fields';
+import { ADJUSTMENT_TYPES, refreshStock } from '../lib/fields';
 import { BatchInput, parseSerials, SerialEntry, SerialSelect } from './tracking';
 
 function newId(): string {
@@ -201,7 +201,7 @@ export default function AdjustStockPage() {
   };
 
   return (
-    <ErpPage
+    <ErpPage size="default"
       icon={SlidersHorizontalIcon}
       eyebrow="Inventory"
       title="Adjust stock"

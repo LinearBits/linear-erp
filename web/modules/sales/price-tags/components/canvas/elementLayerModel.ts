@@ -1,6 +1,6 @@
 import type { CSSProperties } from 'react';
 import { BringToFrontIcon, ChevronDownIcon, ChevronUpIcon, SendToBackIcon } from 'lucide-react';
-import type { Frame, LabelElement } from '../../types';
+import type { Frame, LabelElement } from '../../lib/types';
 import { pxToMm } from '../../lib/units';
 import { type ResizeHandle, rotatedHandle } from '../../lib/snapping';
 import { useProjectStore } from '../../store/projectStore';

@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { createElement } from 'react';
 import { renderToStaticMarkup } from 'react-dom/server';
 import { jsPDF } from 'jspdf';
-import type { ResolvedLabel, ResolvedPrimitive, ResolvedRectPrimitive } from '../types';
+import type { ResolvedLabel, ResolvedPrimitive, ResolvedRectPrimitive } from './types';
 import { LabelCanvas } from '../components/label/LabelCanvas';
 import { drawLabel } from './pdfExport';
 import { labelToSvg } from './svgExport';

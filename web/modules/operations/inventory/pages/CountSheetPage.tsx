@@ -306,7 +306,7 @@ export default function CountSheetPage() {
 
   if (sheet.loadError instanceof ErpApiError && sheet.loadError.status === 404) {
     return (
-      <ErpPage icon={ClipboardCheckIcon} eyebrow="Inventory" title="Count not found">
+      <ErpPage size="default" icon={ClipboardCheckIcon} eyebrow="Inventory" title="Count not found">
         <EmptyState
           title="This count was not found"
           hint="It may belong to another company."
@@ -330,7 +330,7 @@ export default function CountSheetPage() {
   ].filter(Boolean);
 
   return (
-    <ErpPage
+    <ErpPage size="default"
       icon={ClipboardCheckIcon}
       eyebrow="Inventory · Stock count"
       title={header ? `Count ${header.count_number}` : 'Stock count'}

@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { checkRows, rowsFromValue } from '@erp/kit/rows';
 import { formFields } from '@erp/kit/entity';
-import { recurringSurface } from '../recurringSurface';
+import { recurringSurface } from '../surfaces/recurringSurface';
 import { firstRepeatDay, scheduleProblem, scheduleText } from './recurring';
 
 describe('firstRepeatDay', () => {

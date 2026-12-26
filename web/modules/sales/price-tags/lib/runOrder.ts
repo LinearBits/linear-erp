@@ -1,4 +1,4 @@
-import type { TextRun } from '../types';
+import type { TextRun } from './types';
 import { inferTextDirection } from './fonts';
 
 /** Runs laid out as one bidi isolate, and the direction their text is shaped in. */

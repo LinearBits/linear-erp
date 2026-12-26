@@ -11,14 +11,14 @@ import {
   TablePropertiesIcon,
 } from 'lucide-react';
 import { defineModule } from '@linearbits/sdk';
-import { loansSurface } from './loansSurface';
-import { payItemsSurface } from './payItemsSurface';
-import { settlementsSurface } from './settlementsSurface';
+import { loansSurface } from './surfaces/loansSurface';
+import { payItemsSurface } from './surfaces/payItemsSurface';
+import { settlementsSurface } from './surfaces/settlementsSurface';
 import {
   salaryAssignmentsSurface,
   salaryComponentsSurface,
   taxBracketsSurface,
-} from './setupSurfaces';
+} from './surfaces/setupSurfaces';
 import {
   leaveDaysSurface,
   paidDaysSurface,
@@ -27,7 +27,7 @@ import {
   payslipsSurface,
   remittancesSurface,
   runsSurface,
-} from './surfaces';
+} from './lib/surfaces';
 
 /**
  * Payroll (linear-erp `domains/payroll`). Runs and payslips are written by

@@ -19,7 +19,7 @@ import {
   SparklesIcon,
   TagIcon,
 } from 'lucide-react';
-import type { LabelNodeShape } from '../../types';
+import type { LabelNodeShape } from '../../lib/types';
 import { AD_BLOCK_MIME, AD_BLOCKS, type AdBlockKind } from '../../lib/adBlocks';
 import { BADGE_LANGUAGES, type BadgeId, type BadgeLanguage } from '../../lib/badges';
 import { useProjectStore } from '../../store/projectStore';

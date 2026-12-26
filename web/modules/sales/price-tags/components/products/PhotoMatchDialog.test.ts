@@ -2,7 +2,7 @@ import { createElement } from 'react';
 import { renderToStaticMarkup } from 'react-dom/server';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import type { ProjectState } from '../../store/projectStore';
-import type { Product } from '../../types';
+import type { Product } from '../../lib/types';
 
 // renderToStaticMarkup reads zustand's server snapshot, so components are fed
 // state directly.

@@ -28,14 +28,14 @@ import { StatTile } from '@erp/components/charts/StatParts';
 import { balanceFromTrialBalance, normalSide, runningLedger, type LedgerRow } from '../lib/ledger';
 import { rangeTitle } from '../lib/periods';
 import type { TrialBalance, TrialBalanceRow } from '../lib/statements';
-import { accountMovementColumns, ledgerRowColumns, OPENING_ID } from '../ui/ledgerColumns';
-import { Notice } from '../ui/Notice';
-import { PeriodControls } from '../ui/PeriodControls';
-import { CELL } from '../ui/ReportParts';
-import { usePeriodRange } from '../ui/usePeriodRange';
-import { useLedgerLines } from '../ui/useLedgerLines';
-import { useStatement } from '../ui/useStatement';
-import { useUrlParams } from '../ui/useUrlParams';
+import { accountMovementColumns, ledgerRowColumns, OPENING_ID } from '../components/ledgerColumns';
+import { Notice } from '../components/Notice';
+import { PeriodControls } from '../components/PeriodControls';
+import { CELL } from '../components/ReportParts';
+import { usePeriodRange } from '../components/usePeriodRange';
+import { useLedgerLines } from '../components/useLedgerLines';
+import { useStatement } from '../components/useStatement';
+import { useUrlParams } from '../components/useUrlParams';
 
 const PAGE_SIZE = 200;
 const ACCOUNT_FIELDS = [
@@ -174,7 +174,7 @@ export default function AccountLedgerPage() {
   const ledgerMissing = !lines.data || !opening.data;
 
   return (
-    <ErpPage
+    <ErpPage size="large"
       icon={BookOpenTextIcon}
       eyebrow="Finance"
       title={accountLabel ? `Ledger: ${accountLabel}` : 'Account ledger'}

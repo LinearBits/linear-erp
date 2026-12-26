@@ -3,8 +3,8 @@ import { Chip, chromeText, cn, EmptyState } from '@linearbits/sdk/ui';
 import { ErpSection } from '@erp/components/PageKit';
 import { Timestamp } from '@erp/components/Timestamp';
 import type { LogicExecutionRow } from '../lib/logicStudio';
-import { JsonBlock } from '../ui/JsonBlock';
-import { ReadGate, type ReadState } from '../ui/ReadGate';
+import { JsonBlock } from '../components/JsonBlock';
+import { ReadGate, type ReadState } from '../components/ReadGate';
 
 /** Recent recorded executions of one business rule (`GET /logic/{key}/executions`). */
 export function ExecutionsTab({

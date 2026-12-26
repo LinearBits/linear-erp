@@ -1,5 +1,5 @@
 import { countLabel as plural } from '@/lib/utils/plural';
-import type { Product } from '../../types';
+import type { Product } from '../../lib/types';
 import {
   PRODUCT_FIELDS,
   type ColumnMapping,

@@ -1,6 +1,6 @@
 import { beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { ConfirmOptions } from '@/lib/chrome/confirmDialogStore';
-import type { LabelNodeShape, ProjectDoc } from '../types';
+import type { LabelNodeShape, ProjectDoc } from '../lib/types';
 import { emptyDoc } from './defaults';
 import { publishAccountSession, resetAccountSessionForTests } from '@/lib/session/accountSession';
 import {

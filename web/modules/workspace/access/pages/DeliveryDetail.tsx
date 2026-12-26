@@ -12,7 +12,7 @@ import { StatusCode } from '@erp/components/StatusCode';
 import { ErrorCodeTooltip } from '@erp/components/studio/feedback/ErrorCodeTooltip';
 import { TimestampInfo } from '@erp/components/TimestampInfo';
 import { ToneDot } from '@erp/components/ToneDot';
-import { webhookEventLabel } from '../webhookEvents';
+import { webhookEventLabel } from '../lib/webhookEvents';
 import {
   deliveryOutcome,
   formatDuration,
@@ -21,7 +21,7 @@ import {
   type DeliveryRow,
 } from '../lib/webhookLogs';
 import { errorText, formatDateTime } from '../lib/format';
-import { DetailList } from '../ui/DetailList';
+import { DetailList } from '../components/DetailList';
 
 /** One delivery: its outcome, timing, answer and body, with "Send again" once it gave up. */
 export function DeliveryDetail({

@@ -1,4 +1,4 @@
-import type { LabelData, LabelNodeShape, Product, SheetConfig } from '../types';
+import type { LabelData, LabelNodeShape, Product, SheetConfig } from './types';
 import { clampPrintCopies, expandRunItems, isPrintCopies } from './sheetMath';
 
 export interface SheetItem {

@@ -30,7 +30,7 @@ import { SettingRow, SettingRows, SETTINGS_COLUMN } from '../components/SettingR
 import { FactRow, SaveBar } from '../components/SettingsParts';
 import { useSettingFocus } from '../components/useSettingFocus';
 import { useSettingsDraftGuard } from '../components/useSettingsDraftGuard';
-import { useMe } from '../data';
+import { useMe } from '../lib/data';
 import {
   useFocusKeeper,
   useInvalidFocus,
@@ -169,7 +169,7 @@ export default function MyProfilePage() {
   const status = str(u?.['status']);
 
   return (
-    <ErpPage
+    <ErpPage size="default"
       icon={UserCircleIcon}
       eyebrow="Settings"
       title="My profile"

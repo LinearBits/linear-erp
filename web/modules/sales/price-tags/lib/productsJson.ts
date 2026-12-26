@@ -1,4 +1,4 @@
-import type { CurrencyCode, Product } from '../types';
+import type { CurrencyCode, Product } from './types';
 import { PRODUCT_FIELDS } from './csvImport';
 import { productCellText } from './xlsxExport';
 import { CURRENCIES } from './pricing';

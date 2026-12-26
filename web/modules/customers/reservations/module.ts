@@ -2,7 +2,7 @@ import { ArmchairIcon, LayoutGridIcon } from 'lucide-react';
 import { defineEntitySurface } from '@erp/kit/entity';
 import { defineModule } from '@linearbits/sdk';
 import { DEPOSIT_STATUS } from './lib/deposit';
-import { RESERVATION_ACTIONS, RESERVATION_STATUS } from './statuses';
+import { RESERVATION_ACTIONS, RESERVATION_STATUS } from './lib/statuses';
 
 const LAYOUT_STATUS = [
   { value: 'active', label: 'Active', tone: 'good' },

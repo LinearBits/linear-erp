@@ -19,8 +19,8 @@ import {
   VENDOR_TAX_TREATMENTS,
 } from './lib/options';
 import type { OrderStep } from './lib/procurement';
-import { requestsSurface } from './requestsSurface';
-import { supplierPricesSurface } from './supplierPricesSurface';
+import { requestsSurface } from './surfaces/requestsSurface';
+import { supplierPricesSurface } from './surfaces/supplierPricesSurface';
 
 const BANK_HINT = 'Shown to and changed by people with supplier bank rights only.';
 

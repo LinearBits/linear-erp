@@ -26,8 +26,8 @@ import {
   repeatedOptionName,
   type OptionSet,
 } from '../lib/variantMatrix';
-import { isPlainClick } from '../ui/links';
-import type { VariantOption } from '../ui/VariantMatrix';
+import { isPlainClick } from '../components/links';
+import type { VariantOption } from '../components/VariantMatrix';
 import {
   amountError,
   OptionsSection,
@@ -266,7 +266,7 @@ function VariantGenerator() {
 
   if (!productId) {
     return (
-      <ErpPage
+      <ErpPage size="default"
         icon={Wand2Icon}
         eyebrow="Catalog"
         title="Generate variants"
@@ -290,7 +290,7 @@ function VariantGenerator() {
   const productName = p ? str(p['name']) || 'Unnamed product' : 'Product';
 
   return (
-    <ErpPage
+    <ErpPage size="default"
       icon={Wand2Icon}
       eyebrow="Catalog"
       title="Generate variants"

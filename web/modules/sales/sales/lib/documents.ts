@@ -10,14 +10,14 @@ import {
   QUOTATION_ACTIONS,
   SALES_ORDER_ACTIONS,
   SHIP_FROM_WAREHOUSE,
-} from '../actions';
+} from './actions';
 import {
   CREDIT_NOTE_STATUSES,
   INVOICE_SOURCES,
   INVOICE_STATUSES,
   QUOTATION_STATUSES,
   SALES_ORDER_STATUSES,
-} from '../statuses';
+} from './statuses';
 
 /**
  * Sales documents (quotation, sales order, invoice, credit note) as one shape

@@ -29,7 +29,7 @@ import {
   summarizeSales,
   type SalesPeriod,
 } from '../lib/salesLedger';
-import { salesSurface } from '../surfaces';
+import { salesSurface } from '../lib/surfaces';
 
 const PAGE_SIZE = 25;
 const STATUS_TABS = ['', 'completed', 'partially_refunded', 'refunded', 'voided'] as const;
@@ -179,7 +179,7 @@ export default function SalesLedgerPage() {
   ];
 
   return (
-    <ErpPage
+    <ErpPage size="large"
       icon={ReceiptIcon}
       eyebrow="Point of sale"
       title="Sales"

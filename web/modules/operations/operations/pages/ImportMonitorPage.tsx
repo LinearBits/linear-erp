@@ -38,9 +38,9 @@ import {
   recordNumber,
   recordText,
 } from '../lib/importMonitor';
-import { ImportLogSheet } from '../ui/ImportLogSheet';
-import { ImportStatus, RefreshFailed } from '../ui/PanelParts';
-import { RunningImports } from '../ui/RunningImports';
+import { ImportLogSheet } from '../components/ImportLogSheet';
+import { ImportStatus, RefreshFailed } from '../components/PanelParts';
+import { RunningImports } from '../components/RunningImports';
 
 const POLL_MS = 4000;
 const RECENT = 25;
@@ -244,7 +244,7 @@ export default function ImportMonitorPage() {
   ];
 
   return (
-    <ErpPage
+    <ErpPage size="large"
       icon={ListChecksIcon}
       eyebrow="Operations"
       title="Import monitor"

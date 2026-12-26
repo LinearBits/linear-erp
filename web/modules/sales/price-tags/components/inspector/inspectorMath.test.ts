@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import type { LabelElement, ShapeElement, TextElement } from '../../types';
+import type { LabelElement, ShapeElement, TextElement } from '../../lib/types';
 import {
   clampNumber,
   colorOpacity,

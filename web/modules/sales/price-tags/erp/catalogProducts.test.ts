@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { formatCount } from '@erp/kit/format';
-import type { Product } from '../types';
+import type { Product } from '../lib/types';
 import { shiftMinorUnits } from '../lib/pricing';
 import {
   catalogCurrencyNote,

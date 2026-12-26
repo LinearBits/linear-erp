@@ -12,9 +12,9 @@ import {
   TruckIcon,
 } from 'lucide-react';
 import { defineModule } from '@linearbits/sdk';
-import { DOCUMENT_SURFACES } from './documentSurfaces';
-import { PRICING_SURFACES } from './pricingSurfaces';
-import { recurringSurface } from './recurringSurface';
+import { DOCUMENT_SURFACES } from './surfaces/documentSurfaces';
+import { PRICING_SURFACES } from './surfaces/pricingSurfaces';
+import { recurringSurface } from './surfaces/recurringSurface';
 
 /**
  * Sales (linear-erp `domains/sales`). Quotations, orders, and invoices carry

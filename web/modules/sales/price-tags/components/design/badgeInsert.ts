@@ -1,6 +1,6 @@
 import { createRuntimeToken } from '@/lib/runtime/appRuntimeTypes';
 import { currentAppRuntime } from '@/lib/runtime/currentAppRuntime';
-import type { LabelNodeShape, Mm } from '../../types';
+import type { LabelNodeShape, Mm } from '../../lib/types';
 import { AD_BLOCKS, buildAdBlock, type AdBlockKind, type BlockContext } from '../../lib/adBlocks';
 import { buildBadge, getBadge, type BadgeId, type BadgeLanguage } from '../../lib/badges';
 import { useProjectStore, type ProjectState } from '../../store/projectStore';

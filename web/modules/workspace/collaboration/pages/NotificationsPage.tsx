@@ -39,9 +39,9 @@ import {
   markNotificationsRead,
   NOTIFICATION_FIELDS,
   NOTIFICATIONS_KEY,
-} from '../notifications';
-import { ListSkeleton } from '../ui/ListSkeleton';
-import { NotificationRow } from '../ui/NotificationRow';
+} from '../lib/notifications';
+import { ListSkeleton } from '../components/ListSkeleton';
+import { NotificationRow } from '../components/NotificationRow';
 
 const VIEWS = ['unread', 'all'] as const;
 type View = (typeof VIEWS)[number];
@@ -234,7 +234,7 @@ export default function NotificationsPage() {
   );
 
   return (
-    <ErpPage
+    <ErpPage size="small"
       icon={BellIcon}
       eyebrow="Collaboration"
       title="Notifications"

@@ -16,14 +16,14 @@ import { KpiRow } from '@erp/components/HubParts';
 import { RefreshButton } from '@erp/components/RefreshButton';
 import { useErpConfiguration } from '@erp/hooks/useErpConfiguration';
 import { StatTile, StatTileSkeleton } from '@erp/components/charts/StatParts';
-import { currentRuleValues, ruleGroup } from '../storeRules';
+import { currentRuleValues, ruleGroup } from '../lib/storeRules';
 import { RECEIVING_SETTINGS } from '../lib/settingsSchema';
 import { isRefused, readTimes, unreadableHint } from '../lib/common';
 import { RulesForm } from '../components/RulesForm';
 import { SchemaSettingsForm } from '../components/SchemaSettingsForm';
 import { BusinessSettingsLayout, SettingsGroup } from '../components/BusinessSettingsLayout';
 import { AppOffState, type SettingsLink } from '../components/SettingsParts';
-import { useModuleSettingsRows, useModulesOn } from '../data';
+import { useModuleSettingsRows, useModulesOn } from '../lib/data';
 import { useSettingFocus } from '../components/useSettingFocus';
 import { useSettingsRefresh } from '../components/useSettingsRefresh';
 
@@ -105,7 +105,7 @@ export default function InventorySettingsPage() {
   });
 
   return (
-    <ErpPage
+    <ErpPage size="default"
       icon={BoxesIcon}
       eyebrow="Settings"
       title="Inventory settings"

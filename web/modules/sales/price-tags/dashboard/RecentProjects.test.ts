@@ -1,7 +1,7 @@
 import { createElement, isValidElement, type ComponentProps, type ReactNode } from 'react';
 import { renderToStaticMarkup } from 'react-dom/server';
 import { afterAll, beforeAll, beforeEach, describe, expect, it, vi, type Mock } from 'vitest';
-import type { ProjectSummary } from '../types';
+import type { ProjectSummary } from '../lib/types';
 import { ProjectCard } from './ProjectCard';
 import { RecentProjects } from './RecentProjects';
 

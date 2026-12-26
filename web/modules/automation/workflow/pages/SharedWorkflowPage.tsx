@@ -9,7 +9,7 @@ import { ButtonLink } from '@erp/components/ButtonLink';
 import { useErpResource } from '@erp-platform/api/useErpResource';
 import { formatCount } from '@erp/kit/format';
 import { getSharedWorkflow } from '../lib/sharing';
-import { KIND_VISUALS, stepIcon, stepKindLabel, stepSummary } from '../ui/visuals';
+import { KIND_VISUALS, stepIcon, stepKindLabel, stepSummary } from '../components/visuals';
 
 /** The server answered that the link opens nothing (rather than failing to answer). */
 const linkDead = (status: number | null) => status !== null && status >= 400 && status < 500;
@@ -30,7 +30,7 @@ export default function SharedWorkflowPage() {
 
   if (!view) {
     return (
-      <ErpPage icon={EyeIcon} eyebrow="Workflows" title="Shared workflow">
+      <ErpPage size="full" icon={EyeIcon} eyebrow="Workflows" title="Shared workflow">
         {shared.error && linkDead(shared.errorStatus) ? (
           <EmptyState
             icon={<Link2OffIcon />}
@@ -56,7 +56,7 @@ export default function SharedWorkflowPage() {
   }
 
   return (
-    <ErpPage
+    <ErpPage size="full"
       icon={EyeIcon}
       eyebrow="Shared workflow"
       title={view.name}

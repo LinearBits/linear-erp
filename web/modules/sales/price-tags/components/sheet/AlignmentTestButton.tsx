@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from 'react';
 import { CrosshairIcon, Loader2Icon } from 'lucide-react';
-import type { SheetConfig, SheetPreset } from '../../types';
+import type { SheetConfig, SheetPreset } from '../../lib/types';
 import { downloadBlob, timestampSuffix } from '../../lib/download';
 import { useProjectStore } from '../../store/projectStore';
 import { alignmentFileName } from '../export/exportDialogModel';

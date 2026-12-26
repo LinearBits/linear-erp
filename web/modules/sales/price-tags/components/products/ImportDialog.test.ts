@@ -1,7 +1,7 @@
 import { createElement } from 'react';
 import { renderToStaticMarkup } from 'react-dom/server';
 import { beforeEach, describe, expect, it } from 'vitest';
-import type { Product } from '../../types';
+import type { Product } from '../../lib/types';
 import { emptyDoc } from '../../store/defaults';
 import { useProjectStore } from '../../store/projectStore';
 import { finishImport, ImportDialog } from './ImportDialog';

@@ -329,7 +329,7 @@ export function ModuleHub({ module }: { readonly module: PlatformModule }) {
   const surfaces = screens.filter((s) => s.surface);
   const lead = surfaces[0]?.surface;
   return (
-    <ErpPage
+    <ErpPage size="default"
       icon={module.icon}
       title={module.title}
       description={module.description}

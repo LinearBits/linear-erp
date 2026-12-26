@@ -9,11 +9,11 @@ import { Btn, Chip, chromeText, cn, EmptyState, Skeleton } from '@linearbits/sdk
 import { DataTable, type DataTableColumn } from '@erp/components/DataTable';
 import { LoadFailed } from '@erp/components/HubParts';
 import { ErpSection } from '@erp/components/PageKit';
-import { roleLabel } from '../roles';
+import { roleLabel } from '../lib/roles';
 import { assignmentRoleLabel, type AssignmentRow } from '../lib/assignments';
 import { deviceLabel } from '../lib/format';
-import { assignmentColumns } from '../ui/assignmentColumns';
-import { When } from '../ui/When';
+import { assignmentColumns } from '../components/assignmentColumns';
+import { When } from '../components/When';
 
 export interface CompanyAccess {
   readonly company_id: string;

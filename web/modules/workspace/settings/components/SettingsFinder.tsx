@@ -6,7 +6,7 @@ import { SearchField } from '@erp/components/HubParts';
 import { useQueryText } from '@erp/hooks/useQueryParam';
 import { useErpCan } from '@erp/hooks/useErpSession';
 import { useErpConfiguration } from '@erp/hooks/useErpConfiguration';
-import { useModulesOn } from '../data';
+import { useModulesOn } from '../lib/data';
 import { buildSettingsIndex, visibleSettings, type SettingsEntry } from '../lib/settingsIndex';
 import { matchRanges, searchSettings, settingHref } from '../lib/settingsSearch';
 

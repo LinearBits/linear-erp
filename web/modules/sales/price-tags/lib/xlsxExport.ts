@@ -1,4 +1,4 @@
-import type { CurrencyCode, Product } from '../types';
+import type { CurrencyCode, Product } from './types';
 import { importChunk } from './chunkLoad';
 import { PRODUCT_FIELDS, type ProductField } from './csvImport';
 import { CURRENCIES } from './pricing';

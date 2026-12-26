@@ -3,8 +3,8 @@ import type { FunctionComponent, ReactElement, ReactNode } from 'react';
 import { renderToStaticMarkup } from 'react-dom/server';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import type { ProjectState } from '../../store/projectStore';
-import type { LabelElement, LabelNodeShape, Product, ProjectSettings } from '../../types';
-import type { PriceElement } from '../../types';
+import type { LabelElement, LabelNodeShape, Product, ProjectSettings } from '../../lib/types';
+import type { PriceElement } from '../../lib/types';
 
 // renderToStaticMarkup reads zustand's server snapshot, so state is fed directly.
 const hoisted = vi.hoisted(() => ({

@@ -7,7 +7,7 @@ import type {
   Product,
   ProjectDoc,
   ProjectSettings,
-} from '../types';
+} from '../lib/types';
 import { sameOrder } from '../lib/layerOrder';
 import { shiftMinorUnits } from '../lib/pricing';
 import { mmToPx } from '../lib/units';

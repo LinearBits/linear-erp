@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { resolveBindings } from '../../lib/bindings';
 import { isoDay, isPastIsoDay } from '../../lib/dates';
 import type { LabelTemplate } from '@linearbits/label-templates';
-import type { Product, ProjectSettings } from '../../types';
+import type { Product, ProjectSettings } from '../../lib/types';
 import {
   TEMPLATE_SAMPLE_PRODUCT,
   sampleOfferDays,

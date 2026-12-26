@@ -5,7 +5,7 @@ import {
   parseRuleInput,
   ruleGroup,
   ruleInputText,
-} from '../storeRules';
+} from './storeRules';
 import { choosePrinter, printerChoice } from './kitchenPrinterRule';
 
 const till = ruleGroup('pos');

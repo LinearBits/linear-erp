@@ -1,6 +1,6 @@
 import { CheckCircle2Icon } from 'lucide-react';
 import { chromeText, cn, focusRing } from '@linearbits/sdk/ui';
-import { JsonBlock } from '../ui/JsonBlock';
+import { JsonBlock } from '../components/JsonBlock';
 import { branchLabel, KIND_LABEL, type DecisionGraph, type GraphNodeKind } from './graph';
 import type { TraceStep } from './trace';
 

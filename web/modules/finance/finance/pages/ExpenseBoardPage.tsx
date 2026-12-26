@@ -38,24 +38,24 @@ import {
 import { RefreshButton } from '@erp/components/RefreshButton';
 import { BreakdownList, StatTile } from '@erp/components/charts/StatParts';
 import { useViewMode } from '@erp/hooks/useScreenPref';
-import { expenseCategoryLabel as categoryLabel } from '../paymentOptions';
+import { expenseCategoryLabel as categoryLabel } from '../lib/paymentOptions';
 import { decideExpense } from '../lib/expenseDecision';
 import { categoryTotals, expenseMove, readExpenses, type ExpenseRow } from '../lib/expenses';
-import { expensesSurface } from '../moneySurfaces';
+import { expensesSurface } from '../surfaces/moneySurfaces';
 import { financePath } from '../lib/links';
 import { rangeTitle } from '../lib/periods';
 import {
   DirectExpenseSheet,
   EXPENSE_INVALIDATES,
   type DirectExpenseMode,
-} from '../ui/DirectExpenseSheet';
-import { ExpenseDetailSheet } from '../ui/ExpenseDetailSheet';
-import { EXPENSE_STAGES, ExpenseCard, expenseListColumns, stageLabel } from '../ui/expenseStages';
-import { Notice } from '../ui/Notice';
-import { RejectExpenseSheet } from '../ui/RejectExpenseSheet';
-import { PeriodControls } from '../ui/PeriodControls';
-import { usePeriodRange } from '../ui/usePeriodRange';
-import { useUrlParams } from '../ui/useUrlParams';
+} from '../components/DirectExpenseSheet';
+import { ExpenseDetailSheet } from '../components/ExpenseDetailSheet';
+import { EXPENSE_STAGES, ExpenseCard, expenseListColumns, stageLabel } from '../components/expenseStages';
+import { Notice } from '../components/Notice';
+import { RejectExpenseSheet } from '../components/RejectExpenseSheet';
+import { PeriodControls } from '../components/PeriodControls';
+import { usePeriodRange } from '../components/usePeriodRange';
+import { useUrlParams } from '../components/useUrlParams';
 
 const OPEN = new Set(['draft', 'pending', 'approved']);
 /** A drag to Approved, Rejected or Paid runs that action: it carries the action's own rules. */

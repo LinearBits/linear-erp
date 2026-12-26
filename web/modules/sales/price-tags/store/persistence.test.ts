@@ -11,7 +11,7 @@ import { buildPreflightReport } from '../lib/preflight';
 import { approximateMeasurer } from '../lib/textMeasure';
 import { ALL_TEMPLATES } from '@linearbits/label-templates';
 import { instantiateTemplate, templateSampleProduct } from '../templates/instantiate';
-import type { ProjectDoc } from '../types';
+import type { ProjectDoc } from '../lib/types';
 import { emptyDoc } from './defaults';
 import { dismissLocalOnly, localOnlyReason } from './projectCloud';
 import { docFromState, useProjectStore } from './projectStore';

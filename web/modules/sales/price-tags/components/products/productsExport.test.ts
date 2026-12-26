@@ -1,5 +1,5 @@
 import { describe, expect, it, vi } from 'vitest';
-import type { Product } from '../../types';
+import type { Product } from '../../lib/types';
 
 const hoisted = vi.hoisted(() => ({
   texts: [] as Array<{ text: string; name: string; type?: string | undefined }>,

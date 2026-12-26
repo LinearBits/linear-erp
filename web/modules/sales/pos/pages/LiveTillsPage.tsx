@@ -174,7 +174,7 @@ export default function LiveTillsPage() {
     : [registers.updatedAt, sessions.updatedAt];
 
   return (
-    <ErpPage
+    <ErpPage size="default"
       icon={MonitorIcon}
       eyebrow="Point of sale"
       title="Live tills"

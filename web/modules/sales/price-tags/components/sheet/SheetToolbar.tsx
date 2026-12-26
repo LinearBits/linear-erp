@@ -6,7 +6,7 @@ import {
   RectangleVerticalIcon,
   ScissorsIcon,
 } from 'lucide-react';
-import type { LabelNodeShape, PageSizeId, SheetConfig, SheetPreset } from '../../types';
+import type { LabelNodeShape, PageSizeId, SheetConfig, SheetPreset } from '../../lib/types';
 import { effectiveSheetScope, type SheetScope } from '../../lib/sheetItems';
 import {
   MAX_PRINT_COPIES,

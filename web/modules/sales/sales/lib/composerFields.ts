@@ -1,5 +1,5 @@
 import type { ErpEntityField } from '@erp/kit/entity';
-import { SHIP_FROM_WAREHOUSE } from '../actions';
+import { SHIP_FROM_WAREHOUSE } from './actions';
 import type { DocumentSpec } from './documents';
 
 type DocKind = DocumentSpec['entity'];

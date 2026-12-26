@@ -41,11 +41,11 @@ import {
   type ItemDraft,
   type ItemsError,
 } from '../lib/priceListItems';
-import { FootNote, HeaderNote } from '../ui/layout';
-import { OpenRecordPage } from '../ui/OpenRecordPage';
-import { PriceListItemRow } from '../ui/PriceListItemRow';
-import { PriceSimulatorSheet } from '../ui/PriceSimulatorSheet';
-import { useCatalogProducts } from '../ui/useCatalogProducts';
+import { FootNote, HeaderNote } from '../components/layout';
+import { OpenRecordPage } from '../components/OpenRecordPage';
+import { PriceListItemRow } from '../components/PriceListItemRow';
+import { PriceSimulatorSheet } from '../components/PriceSimulatorSheet';
+import { useCatalogProducts } from '../components/useCatalogProducts';
 
 /**
  * `/erp/sales/price-list?id=…`: one price list's products (linear-erp
@@ -138,7 +138,7 @@ function Editor({ id }: { readonly id: string }) {
 
   if (!record) {
     return (
-      <ErpPage icon={TagsIcon} eyebrow="Price list" title="Price list">
+      <ErpPage size="default" icon={TagsIcon} eyebrow="Price list" title="Price list">
         {list.error ? (
           <RecordLoadFailed
             noun="price list"

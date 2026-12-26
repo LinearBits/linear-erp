@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import type { LabelData, Product, SheetConfig } from '../../types';
+import type { LabelData, Product, SheetConfig } from '../../lib/types';
 import { MM_TO_PX } from '../../lib/units';
 import { MIN_ZOOM } from '../sheet/sheetPreviewModel';
 import {

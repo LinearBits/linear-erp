@@ -208,7 +208,7 @@ export default function DashboardDesignerPage() {
   ];
 
   return (
-    <ErpPage
+    <ErpPage size="full"
       icon={LayoutDashboardIcon}
       eyebrow="Dashboard"
       title="Dashboard designer"

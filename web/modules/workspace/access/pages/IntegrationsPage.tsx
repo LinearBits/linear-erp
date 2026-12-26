@@ -37,8 +37,8 @@ import {
 import { RefreshButton } from '@erp/components/RefreshButton';
 import { StatTile, StatTileSkeleton } from '@erp/components/charts/StatParts';
 import { HubLink, KpiRow, LoadFailed, NoMatches, SearchField } from '@erp/components/HubParts';
-import { isKeyExpired, listApiKeys } from '../api';
-import { getDeliveryStatus, getSsoConfig } from '../workspace';
+import { isKeyExpired, listApiKeys } from '../lib/api';
+import { getDeliveryStatus, getSsoConfig } from '../lib/workspace';
 
 interface Tool {
   readonly key: string;
@@ -254,7 +254,7 @@ export default function IntegrationsPage() {
   };
 
   return (
-    <ErpPage
+    <ErpPage size="default"
       icon={PlugIcon}
       eyebrow="Workspace"
       title="Integrations"

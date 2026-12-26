@@ -25,10 +25,10 @@ import { RefreshButton } from '@erp/components/RefreshButton';
 import { StatTile } from '@erp/components/charts/StatParts';
 import { fieldIn, progressOf, projectPagePath, taskRecordPath, text } from '../lib/records';
 import { dueInfo } from '../lib/workBoard';
-import { projectsSurface } from '../projects';
-import { tasksSurface } from '../tasks';
-import { ListSkeleton } from '../ui/ListSkeleton';
-import { Avatar } from '../ui/taskParts';
+import { projectsSurface } from '../lib/projects';
+import { tasksSurface } from '../lib/tasks';
+import { ListSkeleton } from '../components/ListSkeleton';
+import { Avatar } from '../components/taskParts';
 
 const OPEN_TASKS = { status: { $in: ['todo', 'in_progress', 'review'] } };
 
@@ -241,7 +241,7 @@ export default function CollaborationHubPage() {
   );
 
   return (
-    <ErpPage
+    <ErpPage size="default"
       icon={UsersIcon}
       eyebrow="Collaboration"
       title="Team hub"

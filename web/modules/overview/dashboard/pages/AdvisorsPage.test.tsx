@@ -34,7 +34,7 @@ const FINDINGS = [
   finding('approvals', 'info', 'Approvals waiting', '/erp/operations/approvals'),
 ];
 
-vi.mock('../useAdvisors', () => ({
+vi.mock('../hooks/useAdvisors', () => ({
   useAdvisors: () => ({
     data: { findings: FINDINGS, ran: 3, failed: [] },
     loading: false,

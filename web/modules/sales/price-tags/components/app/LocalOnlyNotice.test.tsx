@@ -12,7 +12,7 @@ import { publishAccountSession, resetAccountSessionForTests } from '@/lib/sessio
 import { emptyDoc } from '../../store/defaults';
 import { uploadProject } from '../../store/projectCloud';
 import { useProjectStore } from '../../store/projectStore';
-import type { ProjectDoc } from '../../types';
+import type { ProjectDoc } from '../../lib/types';
 import { LocalOnlyNotice } from './LocalOnlyNotice';
 
 let runtime: AppRuntime;

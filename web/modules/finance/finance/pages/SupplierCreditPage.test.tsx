@@ -3,8 +3,8 @@ import { cleanup, fireEvent, render, screen, waitFor } from '@testing-library/re
 import { MemoryRouter } from 'react-router-dom';
 import { afterEach, beforeEach, expect, it, vi } from 'vitest';
 import { invalidateErpResources } from '@erp-platform/api/useErpResource';
-import { billsSurface } from '../moneySurfaces';
-import { supplierCreditsSurface } from '../supplierCreditsSurface';
+import { billsSurface } from '../surfaces/moneySurfaces';
+import { supplierCreditsSurface } from '../surfaces/supplierCreditsSurface';
 import SupplierCreditPage from './SupplierCreditPage';
 
 const call = vi.hoisted(() =>

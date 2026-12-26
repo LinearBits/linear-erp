@@ -13,7 +13,7 @@ import type {
   ResolvedLabel,
   ResolvedTextPrimitive,
   TextElement,
-} from '../types';
+} from './types';
 import { LabelCanvas } from '../components/label/LabelCanvas';
 import { DEFAULT_SETTINGS } from '../store/defaults';
 import { DEFAULT_PRICE_STYLE, DEFAULT_TEXT_STYLE } from './elementFactory';

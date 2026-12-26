@@ -9,7 +9,7 @@ import { useRefLabels } from '@erp/hooks/useRefLabels';
 import { LoadFailed } from '@erp/components/CommerceBlocks';
 import { ErpSection } from '@erp/components/PageKit';
 import { Sheet } from '@erp/components/Sheet';
-import { APPOINTMENT_FIELDS, APPOINTMENT_REFS } from '../statuses';
+import { APPOINTMENT_FIELDS, APPOINTMENT_REFS } from '../lib/statuses';
 import { appointmentLabel } from './AppointmentChip';
 import { feeHeading, isNoShow } from '../lib/cancellation';
 import { CancellationPanel } from './CancellationPanel';

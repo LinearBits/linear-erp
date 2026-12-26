@@ -21,7 +21,7 @@ import {
 import { Sheet } from '@erp/components/Sheet';
 import { ToneDot } from '@erp/components/ToneDot';
 import { useUnsavedChanges } from '@erp/components/UnsavedChanges';
-import { canGrantRole } from '../roles';
+import { canGrantRole } from '../lib/roles';
 import {
   ASSIGNMENT_STATES,
   assignmentRoleLabel,
@@ -35,10 +35,10 @@ import {
 import { refreshAssignments, updateAssignments } from '../lib/assignmentActions';
 import { dayOf, endOfDay, errorText } from '../lib/format';
 import { missingBranches, roleGrant, sameList, useRoleChoices } from '../lib/roleChoices';
-import { DetailList } from '../ui/DetailList';
-import { PairWarning } from '../ui/PairWarning';
-import { BranchesField } from '../ui/RoleChecklist';
-import { When } from '../ui/When';
+import { DetailList } from '../components/DetailList';
+import { PairWarning } from '../components/PairWarning';
+import { BranchesField } from '../components/RoleChecklist';
+import { When } from '../components/When';
 
 export type PendingAssignment =
   | { readonly kind: 'revoke'; readonly row: AssignmentRow }

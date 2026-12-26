@@ -1,5 +1,5 @@
 import { formatDecimal } from '@erp/kit/format';
-import type { SheetConfig } from '../../types';
+import type { SheetConfig } from '../../lib/types';
 import { DEFAULT_DIGITAL_SIZE_ID } from '../../catalog/digitalSizes';
 import { slugify } from '../../lib/download';
 import type { SheetItem, SheetItemsOptions } from '../../lib/sheetItems';

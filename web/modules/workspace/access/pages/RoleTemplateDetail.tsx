@@ -9,7 +9,7 @@ import { invalidateErpResources } from '@erp-platform/api/useErpResource';
 import { useErpCan, useErpRole } from '@erp/hooks/useErpSession';
 import { ErpFormError, focusFirstInvalid } from '@erp/components/ErpFormError';
 import { ErpStack } from '@erp/components/PageKit';
-import { canGrantRole, roleLabel } from '../roles';
+import { canGrantRole, roleLabel } from '../lib/roles';
 import { resourceLabel } from '../lib/permissionAreas';
 import {
   addedGrants,
@@ -21,9 +21,9 @@ import {
 } from '../lib/permissionMatrix';
 import { errorText } from '../lib/format';
 import { areaCount, type RoleTemplate } from '../lib/roleTemplates';
-import { DetailList } from '../ui/DetailList';
-import { GrantList } from '../ui/GrantList';
-import { PairWarning } from '../ui/PairWarning';
+import { DetailList } from '../components/DetailList';
+import { GrantList } from '../components/GrantList';
+import { PairWarning } from '../components/PairWarning';
 
 const WITHHELD_SHOWN = 6;
 

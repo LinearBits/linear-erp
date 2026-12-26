@@ -26,8 +26,8 @@ import {
   type SupplierCreditPreview,
   type SupplierCreditResult,
 } from '../lib/supplierCredit';
-import { Notice } from '../ui/Notice';
-import { useRetryKey } from '../ui/useRetryKey';
+import { Notice } from '../components/Notice';
+import { useRetryKey } from '../components/useRetryKey';
 
 const emptyForm = (): CreditForm => ({
   amounts: {},

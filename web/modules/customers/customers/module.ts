@@ -11,8 +11,8 @@ import {
 import { defineEntitySurface } from '@erp/kit/entity';
 import { COUNTRY_OPTIONS } from '@erp/kit/formDefaults';
 import { defineModule } from '@linearbits/sdk';
-import { campaignsSurface } from './campaignsSurface';
-import { enquiriesSurface } from './enquiriesSurface';
+import { campaignsSurface } from './surfaces/campaignsSurface';
+import { enquiriesSurface } from './surfaces/enquiriesSurface';
 import { INTERACTION_CHANNELS, INTERACTION_DIRECTIONS } from './lib/customer360';
 
 /**

@@ -1,4 +1,4 @@
-import type { Frame, LabelBackground, LabelElement, Mm, ShapeElement } from '../types';
+import type { Frame, LabelBackground, LabelElement, Mm, ShapeElement } from './types';
 import { usedTokens } from './bindings';
 import { contrastRatio, hexMix, inkOn, paintStops } from './brandKit';
 import { shapeOutlinePoints } from './labelRender';

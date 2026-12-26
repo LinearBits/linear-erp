@@ -1,6 +1,6 @@
 import { tokenRanges, type TokenRange } from '../../lib/bindings';
 import type { ModifierHelp } from '../../lib/tokenModifiers';
-import type { ProjectVariable } from '../../types';
+import type { ProjectVariable } from '../../lib/types';
 
 export interface ModifierEdit {
   content: string;

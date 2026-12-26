@@ -31,7 +31,7 @@ import { useQueryParam } from '@erp/hooks/useQueryParam';
 import { Segments } from '@erp/components/Segments';
 import { dayRangeLabel, localIsoDay } from '@erp/kit/days';
 import { formatCount } from '@erp/kit/format';
-import { loadCompareSales, loadDashboard } from '../data';
+import { loadCompareSales, loadDashboard } from '../lib/data';
 import {
   comparePeriods,
   COVER_PERIOD,
@@ -49,10 +49,10 @@ import type { SalesContext } from '../components/SalesWidgets';
 import { WidgetBoard } from '../components/WidgetBoard';
 import { WidgetCatalogSheet } from '../components/WidgetCatalogSheet';
 import { SPAN_CLASS, WidgetBoardGrid } from '../components/WidgetFrame';
-import { useAdvisors } from '../useAdvisors';
-import { useDashboardDisplay } from '../useDashboardDisplay';
-import { useDashboardLayout } from '../useDashboardLayout';
-import { useModuleOn } from '../useModuleOn';
+import { useAdvisors } from '../hooks/useAdvisors';
+import { useDashboardDisplay } from '../hooks/useDashboardDisplay';
+import { useDashboardLayout } from '../hooks/useDashboardLayout';
+import { useModuleOn } from '../hooks/useModuleOn';
 import { erpModulePath } from '@erp/erpPaths';
 
 const PERIOD_VALUES = DASHBOARD_PERIODS.map((p) => p.value);
@@ -287,7 +287,7 @@ export default function DashboardPage() {
   const hiddenCount = layout.hidden.length;
   usePageKeys({ r: { run: refresh, label: 'Refresh dashboard' } });
   return (
-    <ErpPage
+    <ErpPage size="full"
       icon={LayoutDashboardIcon}
       eyebrow="Overview"
       title="Dashboard"

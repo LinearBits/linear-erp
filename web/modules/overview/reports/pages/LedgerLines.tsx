@@ -24,7 +24,7 @@ import {
   type LineFilter,
   type TransactionsView,
 } from '../lib/transactions';
-import { InlineField, SELECT_CLS } from '../ui/ReportParts';
+import { InlineField, SELECT_CLS } from '../components/ReportParts';
 
 const PAGE_SIZE = 50;
 const FILTER_SELECT = cn(SELECT_CLS, 'min-w-0 flex-1');

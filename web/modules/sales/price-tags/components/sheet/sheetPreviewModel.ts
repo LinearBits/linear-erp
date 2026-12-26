@@ -1,5 +1,5 @@
 import { countLabel as plural } from '@/lib/utils/plural';
-import type { LabelData, PageSizeId, SheetConfig, SheetPreset } from '../../types';
+import type { LabelData, PageSizeId, SheetConfig, SheetPreset } from '../../lib/types';
 import { getSheetPreset } from '../../catalog/sheetPresets';
 import type { SheetItem, SheetScope } from '../../lib/sheetItems';
 import {

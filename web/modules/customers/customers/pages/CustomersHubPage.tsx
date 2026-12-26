@@ -109,7 +109,7 @@ export default function CustomersHubPage() {
   const createPath = `${directory}?new=1`;
 
   return (
-    <ErpPage
+    <ErpPage size="default"
       icon={UsersIcon}
       eyebrow="Customers"
       title="Customers"

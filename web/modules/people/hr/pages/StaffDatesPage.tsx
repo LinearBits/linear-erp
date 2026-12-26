@@ -10,9 +10,9 @@ import { ErpSection, ErpStack, ErpToolbar } from '@erp/components/PageKit';
 import { RefreshButton } from '@erp/components/RefreshButton';
 import { Segments } from '@erp/components/Segments';
 import type { StaffDate } from '../lib/staffDocuments';
-import { StaffDateLine } from '../ui/documents/StaffDateLine';
-import { useStaffDates } from '../ui/documents/useStaffDocuments';
-import { ListSkeleton } from '../ui/hub/PersonLine';
+import { StaffDateLine } from '../components/documents/StaffDateLine';
+import { useStaffDates } from '../components/documents/useStaffDocuments';
+import { ListSkeleton } from '../components/hub/PersonLine';
 
 type Ahead = '30' | '60' | '180' | '366';
 const AHEAD: readonly { readonly value: Ahead; readonly label: string }[] = [
@@ -46,7 +46,7 @@ export default function StaffDatesPage() {
   const past = rows.filter((d) => d.daysLeft < 0);
   const soon = rows.filter((d) => d.daysLeft >= 0);
   return (
-    <ErpPage
+    <ErpPage size="default"
       icon={CalendarX2Icon}
       eyebrow="HR"
       title="Coming up"

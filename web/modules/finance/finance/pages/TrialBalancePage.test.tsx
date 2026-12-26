@@ -13,7 +13,7 @@ const report: { data: TrialBalance | undefined; error: string | null } = {
   error: null,
 };
 
-vi.mock('../ui/useStatement', () => ({
+vi.mock('../components/useStatement', () => ({
   useStatement: () => ({
     data: report.data,
     error: report.error,

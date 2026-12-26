@@ -1,6 +1,6 @@
 import { readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
-import type { LabelData } from '../types';
+import type { LabelData } from './types';
 import { DEFAULT_SETTINGS } from '../store/defaults';
 import { DEFAULT_TEXT_STYLE } from './elementFactory';
 import { exportSingleLabelsPdf, resolveLabelsForExport } from './pdfExport';

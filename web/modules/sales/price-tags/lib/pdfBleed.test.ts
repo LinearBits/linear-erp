@@ -10,7 +10,7 @@ import type {
   ResolvedPrimitive,
   ResolvedRectPrimitive,
   SheetConfig,
-} from '../types';
+} from './types';
 import { getSheetPreset } from '../catalog/sheetPresets';
 import { LabelCanvas } from '../components/label/LabelCanvas';
 import { SheetPage } from '../components/sheet/SheetPreview';

@@ -1,4 +1,4 @@
-import type { LabelNodeShape, PriceField, Product } from '../../types';
+import type { LabelNodeShape, PriceField, Product } from '../../lib/types';
 import type { PreflightTarget } from '../../lib/preflight';
 import { designDisplayName } from '../canvas/canvasChrome';
 import { elementDisplayName } from '../inspector/inspectorMath';

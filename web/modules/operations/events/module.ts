@@ -4,8 +4,8 @@ import { ISO_CURRENCY_OPTIONS } from '@erp/kit/formDefaults';
 import { defineModule } from '@linearbits/sdk';
 import { updateEntity } from '@erp-platform/api/client';
 import { callForRecord, saveStatus } from '@erp/components/entityActions';
-import { EVENT_REF, EVENT_STATUS_OPTIONS } from './fields';
-import { issuedTicketsSurface } from './tickets';
+import { EVENT_REF, EVENT_STATUS_OPTIONS } from './lib/fields';
+import { issuedTicketsSurface } from './lib/tickets';
 
 /** A signed change to a ticket type's places; availability is never written directly after creation. */
 async function adjustPlaces(record: ErpRecord, input: ErpActionInput): Promise<unknown> {

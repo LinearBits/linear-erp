@@ -1,7 +1,7 @@
 import { createElement } from 'react';
 import { renderToStaticMarkup } from 'react-dom/server';
 import { describe, expect, it } from 'vitest';
-import type { Product, ShowWhen } from '../../types';
+import type { Product, ShowWhen } from '../../lib/types';
 import { ShowWhenBadge, ShowWhenSection, commonShowWhen, ruleForChoice } from './ShowWhenSection';
 
 const product: Product = { id: 'p1', name: 'Green tea', price: 500 };

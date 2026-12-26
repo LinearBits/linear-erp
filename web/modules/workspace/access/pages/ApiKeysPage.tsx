@@ -24,13 +24,13 @@ import { ErpStack, ErpSwitch, ErpToolbar } from '@erp/components/PageKit';
 import { RefreshButton } from '@erp/components/RefreshButton';
 import { ConfirmDialog, Sheet } from '@erp/components/Sheet';
 import { useUnsavedChanges } from '@erp/components/UnsavedChanges';
-import { isKeyExpired, listApiKeys, revokeApiKey, rollApiKey, type ApiKey } from '../api';
-import { CopyValue } from '../CopyValue';
+import { isKeyExpired, listApiKeys, revokeApiKey, rollApiKey, type ApiKey } from '../lib/api';
+import { CopyValue } from '../components/CopyValue';
 import { CreateKeyForm } from './CreateKeyForm';
 import { scopeLabels } from '../lib/apiKeyAreas';
 import { API_KEY_SORTS, sortApiKeys, type ApiKeySort } from '../lib/apiKeySort';
 import { errorText } from '../lib/format';
-import { When } from '../ui/When';
+import { When } from '../components/When';
 
 const LIST_LABEL = 'API keys';
 
@@ -203,7 +203,7 @@ export default function ApiKeysPage() {
   ];
 
   return (
-    <ErpPage
+    <ErpPage size="default"
       icon={KeyRoundIcon}
       eyebrow="People and access"
       title="API keys"

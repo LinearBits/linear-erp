@@ -10,7 +10,7 @@ import {
   TagIcon,
   Trash2Icon,
 } from 'lucide-react';
-import type { LabelBackground, LabelSize, PunchHole } from '../../types';
+import type { LabelBackground, LabelSize, PunchHole } from '../../lib/types';
 import { orderedProducts, useProjectStore } from '../../store/projectStore';
 import {
   CUSTOM_SIZE_LIMITS,

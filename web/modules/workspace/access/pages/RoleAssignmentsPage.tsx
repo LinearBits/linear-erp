@@ -27,8 +27,8 @@ import {
 } from '../lib/assignments';
 import { usePageParam } from '../lib/urlParams';
 import { useListCursor } from '@erp/components/pageKeys';
-import { assignmentColumns } from '../ui/assignmentColumns';
-import { ListPager } from '../ui/ListPager';
+import { assignmentColumns } from '../components/assignmentColumns';
+import { ListPager } from '../components/ListPager';
 import { AssignRoleSheet } from './AssignRoleSheet';
 import { AssignmentEditor } from './AssignmentEditor';
 import { PeopleRoleGrid } from './PeopleRoleGrid';
@@ -148,7 +148,7 @@ export default function RoleAssignmentsPage() {
       : { icon: <UserCogIcon />, title: 'No assignments here' };
 
   return (
-    <ErpPage
+    <ErpPage size="large"
       icon={UserCogIcon}
       eyebrow="People and access"
       title="Role assignments"

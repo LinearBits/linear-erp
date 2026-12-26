@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { readStudioCss } from '../../test/studioCss';
 import { createElement } from 'react';
 import { renderToStaticMarkup } from 'react-dom/server';
-import type { ResolvedLabel, ResolvedPrimitive, ResolvedTextPrimitive } from '../../types';
+import type { ResolvedLabel, ResolvedPrimitive, ResolvedTextPrimitive } from '../../lib/types';
 import { MM_TO_PX } from '../../lib/units';
 import { LabelCanvas } from './LabelCanvas';
 
@@ -297,7 +297,7 @@ describe('LabelCanvas fills', () => {
 });
 
 describe('label artwork line height', () => {
-  const styles = readStudioCss('src/modules/sales/price-tags/styles.css');
+  const styles = readStudioCss('src/modules/sales/price-tags/styles/styles.css');
   const rule = (selector: string) =>
     styles.match(new RegExp(`(^|\\n)${selector.replace('.', '\\.')}\\s*{([^}]*)}`))?.[2] ?? '';
 

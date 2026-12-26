@@ -14,11 +14,11 @@ import {
   sameSettings,
   type RoleSettings,
 } from '../lib/roleRules';
-import { RoleFieldsTab } from '../ui/RoleFieldsTab';
-import { RoleNeverTab } from '../ui/RoleNeverTab';
-import { PairWarning } from '../ui/PairWarning';
-import { RolePermissionsTab } from '../ui/RolePermissionsTab';
-import { RoleRecordsTab } from '../ui/RoleRecordsTab';
+import { RoleFieldsTab } from '../components/RoleFieldsTab';
+import { RoleNeverTab } from '../components/RoleNeverTab';
+import { PairWarning } from '../components/PairWarning';
+import { RolePermissionsTab } from '../components/RolePermissionsTab';
+import { RoleRecordsTab } from '../components/RoleRecordsTab';
 
 type Tab = 'permissions' | 'records' | 'fields' | 'never';
 

@@ -11,7 +11,7 @@ import type {
   ProjectSettings,
   ResolvedLabel,
   ResolvedTextPrimitive,
-} from '../types';
+} from './types';
 import { DEFAULT_SETTINGS } from '../store/defaults';
 import { DEFAULT_PRICE_STYLE, DEFAULT_TEXT_STYLE } from './elementFactory';
 import { pdfFontStyle } from './fontLoader';

@@ -1,6 +1,6 @@
 import type { ErpEntityAction, ErpRecord } from '@erp/kit/entity';
-import { SUBSCRIPTION_ACTIONS } from '../actions';
-import { BILLING_CYCLES } from '../statuses';
+import { SUBSCRIPTION_ACTIONS } from './actions';
+import { BILLING_CYCLES } from './statuses';
 
 /**
  * Subscription figures (linear-erp `domains/subscriptions` dashboard):

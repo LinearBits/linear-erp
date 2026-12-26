@@ -10,7 +10,7 @@ import {
   settingHref,
 } from './settingsSearch';
 import { MODULE_SETTINGS } from './settingsSchema';
-import { RULE_GROUPS } from '../storeRules';
+import { RULE_GROUPS } from './storeRules';
 
 const index = buildSettingsIndex();
 

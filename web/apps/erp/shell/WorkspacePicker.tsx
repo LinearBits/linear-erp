@@ -362,7 +362,7 @@ export function WorkspacePicker({
   const gate = erpEmailGate(error);
   const adminUrl = platformAdminUrl();
   return (
-    <ErpPage
+    <ErpPage size="default"
       icon={Building2Icon}
       eyebrow="Linear ERP"
       title="Workspaces"

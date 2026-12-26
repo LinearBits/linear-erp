@@ -1,5 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import type { LabelData, ShapeElement, ShowWhen, TextElement } from '../types';
+import type { LabelData, ShapeElement, ShowWhen, TextElement } from '../lib/types';
 import { createElement } from '../lib/elementFactory';
 import { controlKey } from '../components/inspector/inspectorMath';
 import { extractStyle } from '../lib/styleClipboard';

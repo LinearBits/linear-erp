@@ -1,7 +1,7 @@
 import type { jsPDF } from 'jspdf';
 import { createRuntimeToken, type AppRuntime } from '@/lib/runtime/appRuntimeTypes';
 import { currentAppRuntime } from '@/lib/runtime/currentAppRuntime';
-import type { FontToken, FontWeight, ResolvedLabel } from '../types';
+import type { FontToken, FontWeight, ResolvedLabel } from './types';
 import { cssFontFileFor, getFont, pdfFontFileFor } from './fonts';
 
 const WEIGHTS: readonly FontWeight[] = [400, 700];

@@ -1,5 +1,5 @@
 import { fetchEntitiesById, listEntities } from '@erp-platform/api/client';
-import type { LinkedGroup } from '../ui/DocumentInspector';
+import type { LinkedGroup } from '../components/DocumentInspector';
 import type { LinkQuery } from './documentLinks';
 
 export const LINK_PERMISSION: Readonly<Record<LinkQuery['entity'], string>> = {

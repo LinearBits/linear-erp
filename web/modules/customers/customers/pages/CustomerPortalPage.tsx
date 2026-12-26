@@ -202,7 +202,7 @@ export default function CustomerPortalPage() {
   };
 
   return (
-    <ErpPage
+    <ErpPage size="default"
       icon={GlobeIcon}
       eyebrow="Customers"
       title="Customer page"

@@ -30,9 +30,9 @@ import { RefreshButton } from '@erp/components/RefreshButton';
 import { Segments } from '@erp/components/Segments';
 import { StatTile } from '@erp/components/charts/StatParts';
 import { StudioQuickActions, type StudioQuickAction } from '@erp/components/StudioStatBar';
-import { CoverageHeatmap } from '../ui/CoverageHeatmap';
-import { RotaTable } from '../ui/RotaTable';
-import { ScheduleSheet, ShiftSheet } from '../ui/RotaSheets';
+import { CoverageHeatmap } from '../components/CoverageHeatmap';
+import { RotaTable } from '../components/RotaTable';
+import { ScheduleSheet, ShiftSheet } from '../components/RotaSheets';
 import { newShiftPath } from '../lib/paths';
 import {
   buildRota,
@@ -196,7 +196,7 @@ export default function RotaPage() {
   ];
 
   return (
-    <ErpPage
+    <ErpPage size="default"
       icon={CalendarRangeIcon}
       eyebrow="Staff scheduling"
       title="Week rota"

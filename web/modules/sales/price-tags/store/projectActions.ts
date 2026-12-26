@@ -1,4 +1,4 @@
-import type { ProjectDoc } from '../types';
+import type { ProjectDoc } from '../lib/types';
 import { cleanName as cleanProjectName, duplicateName } from '../lib/names';
 import { requestConfirm } from '@/lib/chrome/confirmDialogStore';
 import { subscribeAccountSession } from '@/lib/session/accountSession';

@@ -17,7 +17,7 @@ import {
   findModuleSettings,
   type ModuleSettingsSchema,
 } from '../lib/settingsSchema';
-import { useModuleSettingsRows, useModulesOn } from '../data';
+import { useModuleSettingsRows, useModulesOn } from '../lib/data';
 import { SchemaSettingsForm } from '../components/SchemaSettingsForm';
 import { AppOffState, SettingsLinkList } from '../components/SettingsParts';
 import { useSettingFocus } from '../components/useSettingFocus';
@@ -46,7 +46,7 @@ export default function ModuleConfigPage() {
   }
 
   return (
-    <ErpPage
+    <ErpPage size="small"
       icon={SlidersHorizontalIcon}
       eyebrow="Settings"
       title={requested ? `${requested.title} settings` : 'Module settings'}
@@ -114,7 +114,7 @@ function ModuleSettingsEditor({
   useSettingsNavigationGuard(dirty ? guard : undefined);
 
   return (
-    <ErpPage
+    <ErpPage size="small"
       icon={SlidersHorizontalIcon}
       eyebrow="Settings"
       title={`${schema.title} settings`}

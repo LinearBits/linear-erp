@@ -8,7 +8,7 @@ import {
   type KeyboardEvent as ReactKeyboardEvent,
 } from 'react';
 import { AlertTriangleIcon, InfoIcon } from 'lucide-react';
-import type { ResolvedLabel, SheetConfig } from '../../types';
+import type { ResolvedLabel, SheetConfig } from '../../lib/types';
 import type { SheetItem } from '../../lib/sheetItems';
 import {
   cellOrigin,

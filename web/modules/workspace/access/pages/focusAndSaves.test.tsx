@@ -62,14 +62,14 @@ vi.mock('@erp-platform/api/client', async (importOriginal) => ({
   callErpFunction: mocks.call,
 }));
 
-vi.mock('../api', async (importOriginal) => ({
-  ...(await importOriginal<typeof import('../api')>()),
+vi.mock('../lib/api', async (importOriginal) => ({
+  ...(await importOriginal<typeof import('../lib/api')>()),
   revokeInvitation: mocks.revokeInvitation,
   resendInvitation: mocks.resendInvitation,
 }));
 
-vi.mock('../workspace', async (importOriginal) => ({
-  ...(await importOriginal<typeof import('../workspace')>()),
+vi.mock('../lib/workspace', async (importOriginal) => ({
+  ...(await importOriginal<typeof import('../lib/workspace')>()),
   saveIpAllowlist: mocks.saveIpAllowlist,
   savePosSecurity: mocks.savePosSecurity,
   updateSsoConfig: mocks.updateSsoConfig,

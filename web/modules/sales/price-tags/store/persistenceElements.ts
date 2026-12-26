@@ -13,7 +13,7 @@ import type {
   Symbology,
   TextStyle,
   VAlign,
-} from '../types';
+} from '../lib/types';
 import { DEFAULT_PRICE_STYLE, DEFAULT_TEXT_STYLE, makeId } from '../lib/elementFactory';
 import { sanitizeShapeGeometry } from '../lib/shapePath';
 import { normalizeShowWhen } from '../lib/visibility';

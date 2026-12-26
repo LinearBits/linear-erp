@@ -31,7 +31,7 @@ import { useQueryParam } from '@erp/hooks/useQueryParam';
 import { useScreenPref, useViewMode } from '@erp/hooks/useScreenPref';
 import { AdvisorCard, AdvisorRows, SEVERITY_TONE } from '../components/AdvisorCards';
 import { ADVISOR_SEVERITIES, countBySeverity, type AdvisorSeverity } from '../lib/advisors';
-import { useAdvisors } from '../useAdvisors';
+import { useAdvisors } from '../hooks/useAdvisors';
 
 type SeverityFilter = AdvisorSeverity | 'all';
 
@@ -246,7 +246,7 @@ export default function AdvisorsPage() {
   }
 
   return (
-    <ErpPage
+    <ErpPage size="default"
       icon={ShieldCheckIcon}
       eyebrow="Dashboard"
       title="Advisors"

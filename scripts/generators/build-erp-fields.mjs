@@ -22,7 +22,7 @@ const HOST_WEB = resolve(erpRepoRoot, '../linear-bits/web');
 export const FIELDS_DIR = join(erpRepoRoot, 'web/apps/erp/kit/fields');
 const FUNCTIONS_FILE = join(
   erpRepoRoot,
-  'web/modules/workspace/knowledge/apiFunctions.generated.ts',
+  'web/modules/workspace/knowledge/lib/apiFunctions.generated.ts',
 );
 
 function loadPrettier() {

@@ -14,7 +14,7 @@ import { ErpColumns, ErpStack } from '@erp/components/PageKit';
 import { RefreshButton } from '@erp/components/RefreshButton';
 import { ScheduleReportLink } from '@erp/components/ScheduleReportLink';
 import { ReportCsvButton } from '@erp/components/ReportCsvButton';
-import { loadAccountRows } from '../data';
+import { loadAccountRows } from '../lib/data';
 import {
   accountNamesFrom,
   accountText,
@@ -26,9 +26,9 @@ import {
   type AccountName,
   type RawTransactionReport,
 } from '../lib/transactions';
-import { EmptyPanel, ReportLoading } from '../ui/ReportParts';
-import { ReportRangeBar } from '../ui/ReportRangeBar';
-import { useReportRange } from '../useReportParams';
+import { EmptyPanel, ReportLoading } from '../components/ReportParts';
+import { ReportRangeBar } from '../components/ReportRangeBar';
+import { useReportRange } from '../hooks/useReportParams';
 import type { LedgerFilter } from './LedgerLines';
 import { LEDGER_COLUMNS, TransactionsBody } from './TransactionsBody';
 
@@ -117,7 +117,7 @@ export default function TransactionsReportPage() {
   }
 
   return (
-    <ErpPage
+    <ErpPage size="large"
       icon={BookOpenTextIcon}
       eyebrow="Reports"
       title="Transactions"

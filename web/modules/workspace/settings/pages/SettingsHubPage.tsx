@@ -45,7 +45,7 @@ import {
 } from '@erp/components/PageKit';
 import { MODULE_SETTINGS } from '../lib/settingsSchema';
 import { companyProfilePath } from '../lib/common';
-import { useModulesOn } from '../data';
+import { useModulesOn } from '../lib/data';
 import {
   SettingsResults,
   SettingsSearchField,
@@ -323,7 +323,7 @@ export default function SettingsHubPage() {
     : cards;
 
   return (
-    <ErpPage
+    <ErpPage size="small"
       icon={SettingsIcon}
       eyebrow="Settings"
       title="General settings"

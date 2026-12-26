@@ -1,4 +1,4 @@
-import type { Product, Symbology } from '../types';
+import type { Product, Symbology } from './types';
 import { foldArabic } from './arabicText';
 import { encodeBarcode } from './barcode';
 import { toWesternDigits } from './pricing';

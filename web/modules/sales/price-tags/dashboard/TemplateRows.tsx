@@ -8,7 +8,7 @@ import {
   StarIcon,
 } from 'lucide-react';
 import { formatDateTime } from '@erp/kit/format';
-import type { ProjectSettings } from '../types';
+import type { ProjectSettings } from '../lib/types';
 import { tooltipProps } from '../components/app/useTooltip';
 import { CardBoundary } from '../components/app/RegionBoundary';
 import { subscribeKey } from '../lib/storage';

@@ -12,7 +12,7 @@ import { HANDLE_DOT_CLASS } from '@linearbits/design/canvasMetrics';
 import { KIND_TITLES } from '../lib/graph';
 import { exitsOf } from '../lib/stepKinds';
 import type { WorkflowNode } from '../lib/types';
-import { KIND_VISUALS, PORT_TEXT, stepIcon, stepKindLabel, stepSummary } from '../ui/visuals';
+import { KIND_VISUALS, PORT_TEXT, stepIcon, stepKindLabel, stepSummary } from '../components/visuals';
 import { StepFlagsContext } from './stepFlags';
 
 /** Entry and plain exit sit level with the header icon, like n8n's ports. */

@@ -1,6 +1,6 @@
 import { memo, useEffect, useId, useMemo, useState } from 'react';
 import { CheckIcon } from 'lucide-react';
-import type { LabelData, LabelNodeShape, ProjectSettings } from '../../types';
+import type { LabelData, LabelNodeShape, ProjectSettings } from '../../lib/types';
 import {
   BADGE_LANGUAGES,
   BADGE_MIME,

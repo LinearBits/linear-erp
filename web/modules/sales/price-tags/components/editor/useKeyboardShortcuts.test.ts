@@ -1,7 +1,7 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { createAppRuntime } from '@/lib/runtime/createAppRuntime';
 import type { AppRuntime } from '@/lib/runtime/appRuntimeTypes';
-import type { PriceElement, TextElement } from '../../types';
+import type { PriceElement, TextElement } from '../../lib/types';
 import { createElement } from '../../lib/elementFactory';
 import { copyElementsToClipboard, hasElementsOnClipboard } from '../../lib/elementClipboard';
 import { clearStyleClipboard, styleOnClipboard } from '../../lib/styleClipboard';

@@ -1,6 +1,6 @@
 import type { JSX, KeyboardEvent, RefObject } from 'react';
 import { SearchXIcon } from 'lucide-react';
-import type { Product, ProjectSettings } from '../../types';
+import type { Product, ProjectSettings } from '../../lib/types';
 import { productCopy, productFigures, type ProductViewMode } from './productList';
 import { ProductEditForm } from './ProductEditForm';
 import { ProductCard, ProductCompactRow, ProductRow } from './ProductListViews';

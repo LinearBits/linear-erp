@@ -101,7 +101,7 @@ export default function BatchTracePage() {
   );
 
   return (
-    <ErpPage
+    <ErpPage size="default"
       icon={BoxesIcon}
       eyebrow="Inventory"
       title="Trace a batch"

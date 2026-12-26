@@ -28,7 +28,7 @@ import { RefreshButton } from '@erp/components/RefreshButton';
 import { ReviewQueue } from '@erp/components/ReviewQueue';
 import { Segments } from '@erp/components/Segments';
 import { usePageKeys } from '@erp/components/pageKeys';
-import { mayDecideApproval } from '../approvals';
+import { mayDecideApproval } from '../lib/approvals';
 import { recordPath, requestLabel } from '../lib/approvalChain';
 import {
   inboxEmptyReason,
@@ -40,14 +40,14 @@ import {
   type InboxBox,
   type InboxRequest,
 } from '../lib/approvalInbox';
-import { InboxEmpty } from '../ui/InboxEmpty';
-import { InboxKpis } from '../ui/InboxKpis';
-import { InboxOverview } from '../ui/InboxOverview';
-import { RefreshFailed } from '../ui/PanelParts';
-import { RequestCard } from '../ui/RequestCard';
-import { StandInNotice } from '../ui/StandInNotice';
-import { StandInSheet } from '../ui/StandInSheet';
-import { useInboxReads, useStandIns, WAITING_SIZE } from '../ui/useInboxReads';
+import { InboxEmpty } from '../components/InboxEmpty';
+import { InboxKpis } from '../components/InboxKpis';
+import { InboxOverview } from '../components/InboxOverview';
+import { RefreshFailed } from '../components/PanelParts';
+import { RequestCard } from '../components/RequestCard';
+import { StandInNotice } from '../components/StandInNotice';
+import { StandInSheet } from '../components/StandInSheet';
+import { useInboxReads, useStandIns, WAITING_SIZE } from '../components/useInboxReads';
 
 const APPROVALS_LIST = erpModulePath('operations', 'approvals');
 
@@ -270,7 +270,7 @@ export default function ApprovalsInboxPage() {
   };
 
   return (
-    <ErpPage
+    <ErpPage size="large"
       icon={InboxIcon}
       eyebrow="Operations"
       title="Approvals inbox"

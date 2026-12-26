@@ -6,7 +6,7 @@ import type {
   ResolvedModulesPrimitive,
   ResolvedTextPrimitive,
   Stroke,
-} from '../../types';
+} from '../../lib/types';
 import { containsArabic, getFont } from '../../lib/fonts';
 import { cssFilterFor } from '../../lib/imageAdjust';
 import { visualRuns } from '../../lib/runOrder';

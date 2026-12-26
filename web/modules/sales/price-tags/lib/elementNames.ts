@@ -1,4 +1,4 @@
-import type { ElementType, LabelElement, ShapeKind } from '../types';
+import type { ElementType, LabelElement, ShapeKind } from './types';
 
 export const ELEMENT_TYPE_LABELS: Record<ElementType, string> = {
   text: 'Text',

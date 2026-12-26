@@ -23,7 +23,7 @@ import {
   recordTypeLabel,
   type AuditDiff,
 } from '../lib/auditLog';
-import { ActionChip, ResultChip } from '../ui/AuditParts';
+import { ActionChip, ResultChip } from '../components/AuditParts';
 
 function DetailSection({
   title,

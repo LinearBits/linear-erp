@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from 'react';
-import type { LabelElement } from '../../types';
+import type { LabelElement } from '../../lib/types';
 import { containsArabic, getFont, resolveFontToken, resolveTextDirection } from '../../lib/fonts';
 import { MM_TO_PX } from '../../lib/units';
 import { useProjectStore } from '../../store/projectStore';

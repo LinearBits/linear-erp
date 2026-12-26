@@ -263,7 +263,7 @@ export default function RosterCheckPage() {
   ];
 
   return (
-    <ErpPage
+    <ErpPage size="full"
       icon={CalendarCheckIcon}
       eyebrow="Staff scheduling"
       title="Roster check"

@@ -5,11 +5,11 @@ import { countOf } from '@erp/kit/format';
 import { planCovers } from '@erp/kit/planLimits';
 import type { DataTableColumn } from '@erp/components/DataTable';
 import { ErpGrid } from '@erp/components/PageKit';
-import type { BillingCustomer, Invoice, PaymentMethod, Plan } from '../workspace';
-import { formatCents, invoiceTone } from '../workspaceAdmin';
+import type { BillingCustomer, Invoice, PaymentMethod, Plan } from '../lib/workspace';
+import { formatCents, invoiceTone } from '../lib/workspaceAdmin';
 import { formatDay as day } from '../lib/format';
-import { DetailList } from '../ui/DetailList';
-import { When } from '../ui/When';
+import { DetailList } from '../components/DetailList';
+import { When } from '../components/When';
 
 function DocLink({
   href,

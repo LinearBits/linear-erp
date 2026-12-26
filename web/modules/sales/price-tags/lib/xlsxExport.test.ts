@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import JSZip from 'jszip';
-import type { CurrencyCode, Product } from '../types';
+import type { CurrencyCode, Product } from './types';
 import {
   buildProductsWorkbook,
   columnName,

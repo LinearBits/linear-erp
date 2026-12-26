@@ -10,7 +10,7 @@ import {
   Undo2Icon,
   XIcon,
 } from 'lucide-react';
-import type { LabelData } from '../../types';
+import type { LabelData } from '../../lib/types';
 import { PanelBoundary } from '@erp/components/PanelBoundary';
 import { RegionFallback } from '../app/RegionBoundary';
 import { stepOutOfEditing } from '../editor/useKeyboardShortcuts';

@@ -51,8 +51,8 @@ import {
   supportKindsFor,
   supportRecordPath,
 } from '../lib/supportBoard';
-import { PriorityDot, QueueRow, QueueSkeleton } from '../ui/QueueRow';
-import { useNow } from '../ui/useNow';
+import { PriorityDot, QueueRow, QueueSkeleton } from '../components/QueueRow';
+import { useNow } from '../components/useNow';
 
 const ACTIVE_LIMIT = 200;
 const DONE_LIMIT = 100;
@@ -144,7 +144,7 @@ export default function QueuePage() {
 
   if (!kind) {
     return (
-      <ErpPage icon={ListOrderedIcon} eyebrow="Support" title="Queue">
+      <ErpPage size="large" icon={ListOrderedIcon} eyebrow="Support" title="Queue">
         <EmptyState
           icon={<ListOrderedIcon />}
           title="No support queue here"
@@ -177,7 +177,7 @@ export default function QueuePage() {
   );
 
   return (
-    <ErpPage
+    <ErpPage size="large"
       icon={ListOrderedIcon}
       eyebrow="Support"
       title="Queue"

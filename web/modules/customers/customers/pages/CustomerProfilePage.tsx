@@ -58,7 +58,7 @@ function useCount(entity: string, filter: Record<string, unknown>, enabled: bool
 /** No `?id=`: pick a customer to open. */
 function PickCustomer() {
   return (
-    <ErpPage
+    <ErpPage size="default"
       icon={UserRoundIcon}
       eyebrow="Customers"
       title="Customer profile"
@@ -234,7 +234,7 @@ function Profile({ id }: { readonly id: string }) {
   );
 
   return (
-    <ErpPage
+    <ErpPage size="default"
       icon={UserRoundIcon}
       eyebrow="Customer profile"
       title={record ? name : 'Customer'}

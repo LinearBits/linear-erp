@@ -27,9 +27,9 @@ import { Timestamp } from '@erp/components/Timestamp';
 import { num, text } from '../lib/documents';
 import { errorText } from '../lib/format';
 import { refreshSegment, storedRules } from '../lib/segmentRules';
-import { isActiveSegment, recordPath } from '../ui/AudienceParts';
-import { SegmentMembers } from '../ui/SegmentMembers';
-import { SegmentRulesEditor } from '../ui/SegmentRulesEditor';
+import { isActiveSegment, recordPath } from '../components/AudienceParts';
+import { SegmentMembers } from '../components/SegmentMembers';
+import { SegmentRulesEditor } from '../components/SegmentRulesEditor';
 
 /** `/erp/sales/segment?id=…`: who belongs in a segment, and who is in it. */
 export default function SegmentPage() {
@@ -54,7 +54,7 @@ function SegmentScreen({ id }: { readonly id: string }) {
 
   if (!row) {
     return (
-      <ErpPage icon={ShapesIcon} eyebrow="Sales" title="Customer segment">
+      <ErpPage size="default" icon={ShapesIcon} eyebrow="Sales" title="Customer segment">
         {!id || segment.errorStatus === 404 ? (
           <EmptyState
             icon={<ShapesIcon />}
@@ -104,7 +104,7 @@ function SegmentScreen({ id }: { readonly id: string }) {
     }
   };
   return (
-    <ErpPage
+    <ErpPage size="default"
       icon={ShapesIcon}
       eyebrow={isActiveSegment(row) ? 'Segment' : 'Inactive segment'}
       title={text(row['name']) || 'Segment'}

@@ -1,6 +1,6 @@
 import { type CSSProperties, memo, useId, useMemo } from 'react';
 import { ImagePlusIcon } from 'lucide-react';
-import type { Frame, ResolvedLabel, ResolvedPrimitive } from '../../types';
+import type { Frame, ResolvedLabel, ResolvedPrimitive } from '../../lib/types';
 import { containsArabic } from '../../lib/fonts';
 import { cssGradient, cssGradientOver, gradientVector } from '../../lib/gradient';
 import { bleedArtworkFrame, hasBleed, NO_BLEED, type LabelBleed } from '../../lib/sheetMath';

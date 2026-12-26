@@ -1,5 +1,5 @@
 import { LayoutTemplateIcon, MousePointerClickIcon, SquareStackIcon } from 'lucide-react';
-import type { LabelNodeShape } from '../../types';
+import type { LabelNodeShape } from '../../lib/types';
 import { useProjectStore } from '../../store/projectStore';
 import { detectShortcutPlatform, formatShortcut } from '../editor/editorChrome';
 import { ElementInspector } from './ElementInspector';

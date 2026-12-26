@@ -7,7 +7,7 @@ import type {
   ProjectSettings,
   ResolvedTextPrimitive,
   TextElement,
-} from '../types';
+} from './types';
 import { makeLabelSize } from '../catalog/sizes';
 import { templatePreviewContext } from '../components/label/TemplatePreview';
 import { templateSizeOptions } from '../gallery/galleryState';

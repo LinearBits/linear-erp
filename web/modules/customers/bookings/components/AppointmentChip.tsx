@@ -4,7 +4,7 @@ import { fieldTone, formatFieldValue, type ErpRecord } from '@erp/kit/entity';
 import { formatTime } from '@erp/kit/format';
 import { TONE_RULE, ToneDot } from '@erp/components/ToneDot';
 import { durationLabel } from '../lib/calendar';
-import { APPOINTMENT_STATUS_FIELD } from '../statuses';
+import { APPOINTMENT_STATUS_FIELD } from '../lib/statuses';
 
 /** Who an appointment is for: the customer's name, else its title. */
 export function appointmentLabel(record: ErpRecord, refs: ReadonlyMap<string, string>): string {

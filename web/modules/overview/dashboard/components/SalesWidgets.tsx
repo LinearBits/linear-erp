@@ -28,7 +28,7 @@ import {
 } from '../lib/dashboardData';
 import type { WidgetSpan } from '../lib/dashboardLayout';
 import { peakPoint } from '../lib/dashboardWidgets';
-import { useModuleOn } from '../useModuleOn';
+import { useModuleOn } from '../hooks/useModuleOn';
 import { SPAN_CLASS, WidgetFrame } from './WidgetFrame';
 import { NoSalesInPeriod } from './WidgetStates';
 import { WIDGET_ICONS } from './widgetIcons';

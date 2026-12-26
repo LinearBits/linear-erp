@@ -99,7 +99,7 @@ export default function AttributeTemplatesPage() {
   };
 
   return (
-    <ErpPage
+    <ErpPage size="default"
       icon={ShapesIcon}
       eyebrow="Catalog"
       title="Attribute templates"

@@ -7,15 +7,15 @@ import { LoadFailed } from '@erp/components/HubParts';
 import { ErpSwitch } from '@erp/components/PageKit';
 import { ConfirmDialog } from '@erp/components/Sheet';
 import { useUnsavedChanges } from '@erp/components/UnsavedChanges';
-import { ChoiceCards, ListHelp } from '../AdminControls';
+import { ChoiceCards, ListHelp } from '../components/AdminControls';
 import {
   getIpAllowlist,
   getMfaPolicy,
   saveIpAllowlist,
   saveMfaPolicy,
   type IpAllowlist,
-} from '../workspace';
-import { MFA_OPTIONS, parseCidrList, type MfaEnforcement } from '../workspaceAdmin';
+} from '../lib/workspace';
+import { MFA_OPTIONS, parseCidrList, type MfaEnforcement } from '../lib/workspaceAdmin';
 import { errorText } from '../lib/format';
 import {
   SettingForm,
@@ -23,7 +23,7 @@ import {
   SettingRows,
   SettingsSection,
   SettingsSkeleton,
-} from '../ui/SettingsSection';
+} from '../components/SettingsSection';
 
 const STRICTNESS: readonly MfaEnforcement[] = ['off', 'admins', 'all'];
 

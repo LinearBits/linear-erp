@@ -1,5 +1,5 @@
 import { DEFAULT_PRICE_STYLE, DEFAULT_TEXT_STYLE } from '@linearbits/label-templates';
-import type { ElementType, Frame, LabelElement, Mm, ShapeKind } from '../types';
+import type { ElementType, Frame, LabelElement, Mm, ShapeKind } from './types';
 
 export { DEFAULT_PRICE_STYLE, DEFAULT_TEXT_STYLE };
 

@@ -9,7 +9,7 @@ import {
   TagIcon,
   type LucideIcon,
 } from 'lucide-react';
-import type { LabelData } from '../../types';
+import type { LabelData } from '../../lib/types';
 import { getLabelSize } from '../../catalog/sizes';
 import { getTemplate } from '@linearbits/label-templates';
 import { rasterExtension, rasterLabel, type RasterFormat } from '../../lib/rasterFormat';

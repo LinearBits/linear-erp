@@ -1,7 +1,7 @@
 import { BadgeCheckIcon, LayoutDashboardIcon } from 'lucide-react';
 import { defineEntitySurface, type ErpFormPreset } from '@erp/kit/entity';
 import { defineModule } from '@linearbits/sdk';
-import { MEMBER_ACTIONS } from './actions';
+import { MEMBER_ACTIONS } from './lib/actions';
 import { BENEFIT_ROWS } from './lib/benefitRows';
 
 const TIER_PRESETS: readonly ErpFormPreset[] = [

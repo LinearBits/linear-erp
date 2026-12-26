@@ -23,7 +23,7 @@ import {
   type AccountName,
   type TransactionsView,
 } from '../lib/transactions';
-import { EmptyPanel, Notice, ShareBar } from '../ui/ReportParts';
+import { EmptyPanel, Notice, ShareBar } from '../components/ReportParts';
 import { LedgerLines, type LedgerFilter } from './LedgerLines';
 
 const BUSIEST = 8;

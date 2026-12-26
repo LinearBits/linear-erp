@@ -21,7 +21,7 @@ import {
   LockOpenIcon,
   Trash2Icon,
 } from 'lucide-react';
-import type { Frame, LabelElement, LabelNodeShape, Product } from '../../types';
+import type { Frame, LabelElement, LabelNodeShape, Product } from '../../lib/types';
 import { useProjectStore } from '../../store/projectStore';
 import {
   bulkSectionNote,

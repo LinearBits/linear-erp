@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { EMPTY_FIND_RESULT, type FindResult } from '../../lib/findReplace';
-import type { LabelNodeShape } from '../../types';
+import type { LabelNodeShape } from '../../lib/types';
 import {
   countMatches,
   currentDesignId,

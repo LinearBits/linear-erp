@@ -95,7 +95,7 @@ export default function NotificationPreferencesPage() {
   const onCount = prefs ? ALL_ROWS.filter((row) => isRowOn(prefs, channel, row)).length : 0;
 
   return (
-    <ErpPage
+    <ErpPage size="small"
       icon={SlidersHorizontalIcon}
       eyebrow="Collaboration"
       title="Notification preferences"

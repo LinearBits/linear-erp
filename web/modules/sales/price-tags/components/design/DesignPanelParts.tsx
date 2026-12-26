@@ -1,6 +1,6 @@
 import { memo, useEffect, useId, useMemo, useState, type ReactNode } from 'react';
 import { AlertCircleIcon, CheckIcon, ChevronDownIcon, PlusIcon } from 'lucide-react';
-import type { CurrencyCode, Minor, Product, ProjectSettings } from '../../types';
+import type { CurrencyCode, Minor, Product, ProjectSettings } from '../../lib/types';
 import { adBlockPreviewData, type AdBlockKind } from '../../lib/adBlocks';
 import type { BadgeLanguage } from '../../lib/badges';
 import { CURRENCIES, chargedPrice, discountPercent, parsePriceInput } from '../../lib/pricing';

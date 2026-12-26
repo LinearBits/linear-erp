@@ -1,6 +1,6 @@
 import type { ErpFieldOption, ErpRecord } from '@erp/kit/entity';
 import { formatPercent } from '@erp/kit/format';
-import { PROMOTION_STATUSES } from '../statuses';
+import { PROMOTION_STATUSES } from './statuses';
 
 /** Promotions hub figures: what is live, what ends soon, and what is used most. */
 

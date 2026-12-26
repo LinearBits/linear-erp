@@ -1,4 +1,4 @@
-import type { LabelNodeShape, ProjectVariable } from '../types';
+import type { LabelNodeShape, ProjectVariable } from './types';
 import { BINDING_TOKENS, renameToken, usedTokens } from './bindings';
 
 const MAX_VARIABLE_KEY_LENGTH = 32;

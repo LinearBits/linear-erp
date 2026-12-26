@@ -1,5 +1,5 @@
 import { memoizePure } from '@/lib/utils/pureMemo';
-import type { CurrencyCode, Minor, MultiBuy, Product, ProjectSettings } from '../types';
+import type { CurrencyCode, Minor, MultiBuy, Product, ProjectSettings } from './types';
 import {
   BASIS_DEFS,
   CURRENCIES,

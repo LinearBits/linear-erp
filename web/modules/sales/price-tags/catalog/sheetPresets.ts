@@ -1,4 +1,4 @@
-import type { SheetPreset } from '../types';
+import type { SheetPreset } from '../lib/types';
 
 export const SHEET_PRESETS = [
   {

@@ -2,7 +2,7 @@ import type { KeyboardEvent as ReactKeyboardEvent } from 'react';
 import { XIcon } from 'lucide-react';
 import { formatCount } from '@erp/kit/format';
 import { plural } from '@/lib/utils/plural';
-import type { ProjectSettings } from '../types';
+import type { ProjectSettings } from '../lib/types';
 import type { CustomTemplate } from '../templates/customTemplates';
 import type { LabelTemplate, TemplateTheme } from '@linearbits/label-templates';
 import type { TemplateGalleryDensity } from '../templates/templatePreferences';

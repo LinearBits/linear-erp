@@ -24,10 +24,10 @@ import {
   setInterviewGuestLink,
   updateInterviewSession,
   type InterviewSession,
-} from '../data';
+} from '../lib/data';
 import { isLiveSession, type RoomPeer } from '../lib/interviews';
 import { errorText, recruitmentPath } from '../lib/links';
-import { SessionStatusChip, useCopyGuestLink, useGuardedLink } from '../ui/InterviewParts';
+import { SessionStatusChip, useCopyGuestLink, useGuardedLink } from '../components/InterviewParts';
 import type { RoomSocketState } from './useRoomSocket';
 
 /** The room's header actions: guest link, canvas lock, and ending or reopening it. */

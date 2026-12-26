@@ -38,12 +38,12 @@ import {
 import { LOANS_PATH } from '../lib/paths';
 import { paymentMethodLabel } from '../lib/payments';
 import { num, text } from '../lib/values';
-import { LOAN_ACTIONS } from '../loansSurface';
-import { LoanFacts } from '../ui/LoanFacts';
-import { PayOutSheet, RepaymentSheet, RescheduleSheet } from '../ui/LoanSheets';
-import { RunSteps } from '../ui/RunSteps';
-import { SectionLoadFailed } from '../ui/SectionLoadFailed';
-import { UndoEntrySheet } from '../ui/UndoEntrySheet';
+import { LOAN_ACTIONS } from '../surfaces/loansSurface';
+import { LoanFacts } from '../components/LoanFacts';
+import { PayOutSheet, RepaymentSheet, RescheduleSheet } from '../components/LoanSheets';
+import { RunSteps } from '../components/RunSteps';
+import { SectionLoadFailed } from '../components/SectionLoadFailed';
+import { UndoEntrySheet } from '../components/UndoEntrySheet';
 
 const EMPLOYEE_FIELD: readonly ErpEntityField[] = [
   { key: 'employee_id', label: 'Employee', type: 'ref', refEntity: 'Employee' },

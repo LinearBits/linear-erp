@@ -59,9 +59,9 @@ import {
   type SupportKind,
   type SupportMove,
 } from '../lib/supportBoard';
-import { AssignedTo } from '../ui/QueueRow';
-import { StepSheet, useSupportStep } from '../ui/StepSheet';
-import { useNow } from '../ui/useNow';
+import { AssignedTo } from '../components/QueueRow';
+import { StepSheet, useSupportStep } from '../components/StepSheet';
+import { useNow } from '../components/useNow';
 
 const ACTIVE_LIMIT = 200;
 const DONE_LIMIT = 60;
@@ -263,7 +263,7 @@ export default function SupportDeskPage() {
 
   if (!kind) {
     return (
-      <ErpPage icon={LifeBuoyIcon} eyebrow="Support" title="Support desk">
+      <ErpPage size="large" icon={LifeBuoyIcon} eyebrow="Support" title="Support desk">
         <EmptyState
           icon={<LifeBuoyIcon />}
           title="No support desk here"
@@ -278,7 +278,7 @@ export default function SupportDeskPage() {
   const pendingNumber = stepper.pending ? textOf(stepper.pending.target, kind.numberField) : '';
 
   return (
-    <ErpPage
+    <ErpPage size="large"
       icon={LifeBuoyIcon}
       eyebrow="Support"
       title="Support desk"

@@ -65,10 +65,10 @@ import {
   threadStats,
   type ReplyTarget,
 } from '../lib/thread';
-import { ReplyForm } from '../ui/ReplyForm';
-import { StepSheet, useSupportStep } from '../ui/StepSheet';
-import { Bubble, SlaRow } from '../ui/ticketParts';
-import { useNow } from '../ui/useNow';
+import { ReplyForm } from '../components/ReplyForm';
+import { StepSheet, useSupportStep } from '../components/StepSheet';
+import { Bubble, SlaRow } from '../components/ticketParts';
+import { useNow } from '../components/useNow';
 
 const KIND = SUPPORT_KINDS.find((k) => k.id === 'tickets')!;
 const COMMENT_LIMIT = 200;
@@ -182,7 +182,7 @@ export default function TicketPage() {
 
   if (!id || (!record && ticket.error)) {
     return (
-      <ErpPage icon={TicketIcon} eyebrow="Support" title="Ticket">
+      <ErpPage size="default" icon={TicketIcon} eyebrow="Support" title="Ticket">
         {id ? (
           <RecordLoadFailed
             noun="ticket"
@@ -208,7 +208,7 @@ export default function TicketPage() {
   }
   if (!record) {
     return (
-      <ErpPage icon={TicketIcon} eyebrow="Support" title="Ticket">
+      <ErpPage size="default" icon={TicketIcon} eyebrow="Support" title="Ticket">
         <ErpLoading label="Loading the ticket" />
       </ErpPage>
     );
@@ -287,7 +287,7 @@ export default function TicketPage() {
   );
 
   return (
-    <ErpPage
+    <ErpPage size="default"
       icon={TicketIcon}
       eyebrow="Support"
       title={textOf(record, 'subject') || 'Untitled ticket'}

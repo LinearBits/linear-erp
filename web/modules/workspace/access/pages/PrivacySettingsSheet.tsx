@@ -13,7 +13,7 @@ import {
   type PrivacySettings,
 } from '../lib/privacy';
 import { errorText } from '../lib/format';
-import { SettingsSkeleton } from '../ui/SettingsSection';
+import { SettingsSkeleton } from '../components/SettingsSection';
 
 /** The company's rules: what stands where a name was, how long documents keep it, days to answer. */
 export function PrivacySettingsSheet({

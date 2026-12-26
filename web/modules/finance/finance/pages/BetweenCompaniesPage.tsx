@@ -22,11 +22,11 @@ import {
 } from '../lib/betweenCompanies';
 import { financePath } from '../lib/links';
 import { companyDay } from '../lib/periods';
-import { PanelSkeleton } from '../ui/ReportParts';
-import { SisterCompanyCard } from '../ui/SisterCompanies';
-import { SisterDocumentsTable } from '../ui/SisterDocumentsTable';
-import { SisterPaymentSheet } from '../ui/SisterPaymentSheet';
-import { SisterPaymentsList } from '../ui/SisterPayments';
+import { PanelSkeleton } from '../components/ReportParts';
+import { SisterCompanyCard } from '../components/SisterCompanies';
+import { SisterDocumentsTable } from '../components/SisterDocumentsTable';
+import { SisterPaymentSheet } from '../components/SisterPaymentSheet';
+import { SisterPaymentsList } from '../components/SisterPayments';
 
 /**
  * Finance → Between companies: which customer and supplier each other company

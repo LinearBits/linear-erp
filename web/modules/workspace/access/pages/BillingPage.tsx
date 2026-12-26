@@ -16,7 +16,7 @@ import { countOf, formatCount } from '@erp/kit/format';
 import { plural } from '@/lib/utils/plural';
 import { useErpResource } from '@erp-platform/api/useErpResource';
 import { useErpCan, useErpRole } from '@erp/hooks/useErpSession';
-import { isWorkspaceOwner } from '../workspaceAdmin';
+import { isWorkspaceOwner } from '../lib/workspaceAdmin';
 import { DataTable } from '@erp/components/DataTable';
 import { ErpPage } from '@erp/components/ErpPage';
 import { ErpColumns, ErpSection, ErpStack } from '@erp/components/PageKit';
@@ -30,14 +30,14 @@ import {
   listPaymentMethods,
   listPlans,
   openBillingPortal,
-} from '../workspace';
+} from '../lib/workspace';
 import {
   billingRenewal,
   billingStatus,
   daysUntil,
   formatCents,
   type BillingTone,
-} from '../workspaceAdmin';
+} from '../lib/workspaceAdmin';
 import { errorText, formatDay as day } from '../lib/format';
 import { BillingContactDetails, INVOICE_COLUMNS, PlanCards } from './BillingSections';
 
@@ -110,7 +110,7 @@ export default function BillingPage() {
     subscription.error && customer.error && invoices.error && !sub && !invoices.data;
 
   return (
-    <ErpPage
+    <ErpPage size="large"
       icon={ReceiptIcon}
       eyebrow="Workspace"
       title="Billing"

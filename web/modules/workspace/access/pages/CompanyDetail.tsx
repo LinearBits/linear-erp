@@ -7,10 +7,10 @@ import { useErpResource } from '@erp-platform/api/useErpResource';
 import { useErpCan } from '@erp/hooks/useErpSession';
 import { ButtonLink } from '@erp/components/ButtonLink';
 import { ErpStack } from '@erp/components/PageKit';
-import { countMembers } from '../workspace';
+import { countMembers } from '../lib/workspace';
 import { companyField as str, companyId, isActiveCompany } from '../lib/companies';
-import { DetailList } from '../ui/DetailList';
-import { When } from '../ui/When';
+import { DetailList } from '../components/DetailList';
+import { When } from '../components/When';
 
 /** A company's profile, its member count, and a way to switch to it or edit it. */
 export function CompanyDetail({

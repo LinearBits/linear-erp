@@ -21,9 +21,9 @@ import {
   type CostSourceType,
 } from '../lib/costCenterDefaults';
 import { financePath } from '../lib/links';
-import { CostCenterSelect } from '../ui/CostCenterSelect';
-import { CELL, HEAD_CELL, PanelSkeleton } from '../ui/ReportParts';
-import { useCostCenters } from '../ui/useCostCenters';
+import { CostCenterSelect } from '../components/CostCenterSelect';
+import { CELL, HEAD_CELL, PanelSkeleton } from '../components/ReportParts';
+import { useCostCenters } from '../components/useCostCenters';
 
 const DEFAULTS_KEY = 'fn:getCostCenterDefaults:all';
 

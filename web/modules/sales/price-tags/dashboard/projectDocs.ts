@@ -1,6 +1,6 @@
 import { createRuntimeToken, type AppRuntime } from '@/lib/runtime/appRuntimeTypes';
 import { useAppRuntime } from '@/lib/runtime/RuntimeContext';
-import type { ProjectDoc } from '../types';
+import type { ProjectDoc } from '../lib/types';
 import { loadProject } from '../store/persistence';
 
 export interface DocCache {

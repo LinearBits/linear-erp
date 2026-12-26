@@ -29,8 +29,8 @@ import { StatusChip } from '@erp/components/CommerceBlocks';
 import { ErpPanel } from '@erp/components/ErpPage';
 import { ErpSwitch, ErpToolbar } from '@erp/components/PageKit';
 import { Segments } from '@erp/components/Segments';
-import { ArticleBody } from '../ArticleBody';
-import type { ArticleBlock } from '../articleText';
+import { ArticleBody } from './ArticleBody';
+import type { ArticleBlock } from '../lib/articleText';
 import type { Draft } from '../lib/draft';
 import {
   BLOCK_KINDS,
@@ -39,7 +39,7 @@ import {
   type EditorMode,
   type OutlineEntry,
 } from '../lib/editor';
-import type { DocumentLock } from '../useDocumentLock';
+import type { DocumentLock } from '../hooks/useDocumentLock';
 
 const BLOCK_ICONS: Readonly<Record<BlockKind, LucideIcon>> = {
   h2: Heading2Icon,

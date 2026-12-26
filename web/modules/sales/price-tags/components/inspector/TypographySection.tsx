@@ -14,7 +14,7 @@ import {
   TypeIcon,
   UnderlineIcon,
 } from 'lucide-react';
-import type { FontToken, TextStyle } from '../../types';
+import type { FontToken, TextStyle } from '../../lib/types';
 import { FONTS, FONT_OPTIONS } from '../../lib/fonts';
 import {
   ColorField,

@@ -1,5 +1,5 @@
 import type { LabelStock } from '../catalog/labelPrinters';
-import type { Frame, Mm, ResolvedLabel, ResolvedTextPrimitive } from '../types';
+import type { Frame, Mm, ResolvedLabel, ResolvedTextPrimitive } from './types';
 import { ptToMm } from './units';
 
 type QuarterTurn = 0 | 90 | 180 | 270;

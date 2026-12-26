@@ -12,7 +12,7 @@ import {
   STANDARD_PERIOD,
 } from '../lib/auditRetention';
 import { errorText } from '../lib/format';
-import { SettingsSection, SettingsSkeleton } from '../ui/SettingsSection';
+import { SettingsSection, SettingsSkeleton } from '../components/SettingsSection';
 
 const KEY = 'access:security:log-retention';
 

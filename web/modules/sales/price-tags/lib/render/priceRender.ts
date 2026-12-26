@@ -9,7 +9,7 @@ import type {
   TextRun,
   TextStyle,
   UnitOfMeasure,
-} from '../../types';
+} from '../types';
 import { resolveBindings, resolvePreviewBindings } from '../bindings';
 import { figureHeight, resolveFontToken } from '../fonts';
 import {

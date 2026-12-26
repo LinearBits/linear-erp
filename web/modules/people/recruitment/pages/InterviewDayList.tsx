@@ -2,11 +2,11 @@ import { chromeText, cn, focusRing } from '@linearbits/sdk/ui';
 import { dayLongLabel, localIsoDay } from '@erp/kit/days';
 import { formatCount, formatDecimal } from '@erp/kit/format';
 import { ErpStack } from '@erp/components/PageKit';
-import type { InterviewSession } from '../data';
+import type { InterviewSession } from '../lib/data';
 import { isLiveSession } from '../lib/interviews';
 import type { Application } from '../lib/pipeline';
 import { MAX_SCORE, recommendationLabel, summarizeRubric } from '../lib/scorecard';
-import { SessionStatusChip } from '../ui/InterviewParts';
+import { SessionStatusChip } from '../components/InterviewParts';
 
 /** Rooms grouped by the day they were opened; a row opens the room's detail. */
 export function InterviewDayList({

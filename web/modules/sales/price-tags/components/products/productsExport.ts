@@ -1,6 +1,6 @@
 import { FileJsonIcon, FileSpreadsheetIcon, FileTextIcon, type LucideIcon } from 'lucide-react';
 import { orderedProducts, useProjectStore } from '../../store/projectStore';
-import type { CurrencyCode, Product } from '../../types';
+import type { CurrencyCode, Product } from '../../lib/types';
 import { productsToCsv } from '../../lib/csvImport';
 import { downloadBlob, downloadText, slugify, timestampSuffix } from '../../lib/download';
 import { productsToJson } from '../../lib/productsJson';

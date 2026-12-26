@@ -1,5 +1,5 @@
 import { once } from '@/lib/utils/pureMemo';
-import type { FontToken, FontWeight, Mm, Pt } from '../types';
+import type { FontToken, FontWeight, Mm, Pt } from './types';
 import { getFontsVersion, isFontReady } from './fontReadiness';
 import { containsArabic, getFont } from './fonts';
 import { ptToMm } from './units';

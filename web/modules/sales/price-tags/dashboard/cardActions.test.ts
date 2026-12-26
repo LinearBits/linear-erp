@@ -1,5 +1,5 @@
 import { beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
-import type { LabelNodeShape } from '../types';
+import type { LabelNodeShape } from '../lib/types';
 import { emptyDoc } from '../store/defaults';
 import { importProjectJson, listProjects, loadProject, saveProject } from '../store/persistence';
 import { useProjectStore } from '../store/projectStore';

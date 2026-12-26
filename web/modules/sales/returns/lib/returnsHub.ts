@@ -5,8 +5,8 @@ import {
   type ErpFieldOption,
   type ErpRecord,
 } from '@erp/kit/entity';
-import { RMA_STEPS } from '../actions';
-import { RMA_PRIORITIES } from '../statuses';
+import { RMA_STEPS } from './actions';
+import { RMA_PRIORITIES } from './statuses';
 
 /**
  * Returns hub figures (linear-erp `RmaHub`, `ReturnsCrossLinks`,

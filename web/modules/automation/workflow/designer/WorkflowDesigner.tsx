@@ -354,7 +354,7 @@ export function WorkflowDesigner({
   const showPalette = editable && paletteShown;
 
   return (
-    <ErpPage
+    <ErpPage size="full"
       icon={WorkflowIcon}
       eyebrow="Workflows"
       title={name.trim() || 'Untitled workflow'}
