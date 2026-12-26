@@ -62,7 +62,14 @@ func roleUsers(nc nodes.NodeContext, crud nodes.EntityCRUD, role string) ([]stri
 					return nil, err
 				}
 				for _, row := range rows {
-					if id := nodes.CoerceString(row["auth_user_id"]); id != "" && !seen[id] {
+					id := nodes.CoerceString(row["member_id"])
+					if id == "" {
+						id = nodes.CoerceString(row["auth_user_id"])
+					}
+					if id == "" {
+						id = nodes.CoerceString(row["user_id"])
+					}
+					if id != "" && !seen[id] {
 						seen[id] = true
 						users = append(users, id)
 					}

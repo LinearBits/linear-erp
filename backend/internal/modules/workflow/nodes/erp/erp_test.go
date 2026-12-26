@@ -572,7 +572,9 @@ func TestSendNotificationNodeNotifiesEveryoneHoldingARole(t *testing.T) {
 	// m4 is a manager of another company: not told. m3 holds a tenant-wide
 	// grant (no company): told.
 	assignments := []map[string]any{
+		{"member_id": "mem-1", "auth_user_id": "legacy-1", "role_type": "manager", "company_id": "c1"},
 		{"auth_user_id": "m1", "role_type": "manager", "company_id": "c1"},
+		{"user_id": "u-2", "role_type": "manager", "company_id": "c1"},
 		{"auth_user_id": "m2", "role_type": "manager", "company_id": "c1"},
 		{"auth_user_id": "m2", "base_role_type": "manager", "company_id": "c1"},
 		{"auth_user_id": "m3", "base_role_type": "manager"},
@@ -597,7 +599,7 @@ func TestSendNotificationNodeNotifiesEveryoneHoldingARole(t *testing.T) {
 	if err != nil || res.Error != "" {
 		t.Fatalf("error=%q err=%v", res.Error, err)
 	}
-	if strings.Join(recipients, ",") != "m1,m2,m3" || res.Outputs["recipients"] != 3.0 {
+	if strings.Join(recipients, ",") != "mem-1,m1,u-2,m2,m3" || res.Outputs["recipients"] != 5.0 {
 		t.Fatalf("recipients = %v, output %v", recipients, res.Outputs["recipients"])
 	}
 

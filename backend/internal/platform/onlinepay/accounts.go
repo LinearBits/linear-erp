@@ -307,30 +307,40 @@ func (s *Service) Remove(ctx context.Context) error {
 }
 
 // closeOpen ends every payment of the account that can still be paid and
-// records the ones that were paid meanwhile. It refuses while one cannot be
-// ended.
+// records the ones that were paid meanwhile. It loops in batches of 500 so a
+// busy account cannot leave open attempts behind, and refuses while any
+// payment cannot be ended.
 func (s *Service) closeOpen(ctx context.Context, a *stored) error {
-	open, err := s.attempts(ctx, `status IN ('created', 'processing')`, 500)
-	if err != nil || len(open) == 0 {
-		return err
-	}
 	provider := s.providers[a.provider]
-	key, err := s.open(ctx, a.secretSealed)
-	if err != nil || provider == nil || key == "" {
-		return apperr.Conflict("Some payments are still open and the stored key cannot be read to close them. Wait an hour for them to end, then try again.")
-	}
-	for i := range open {
-		switch err := s.retire(ctx, provider, key, &open[i]); {
-		case err == nil || errors.Is(err, errJustPaid):
-		case errors.Is(err, errProcessing):
-			return apperr.Conflict("A customer's payment is still being processed. Try again when it has finished.")
-		case errors.Is(err, errUnavailable):
-			return apperr.Conflict(provider.Title() + " could not be reached to close the payments that are still open. Try again in a minute.")
-		default:
+	var key string
+	seen := map[string]struct{}{}
+	for {
+		open, err := s.attempts(ctx, `status IN ('created', 'processing')`, 500)
+		if err != nil || len(open) == 0 {
 			return err
 		}
+		if key == "" {
+			key, err = s.open(ctx, a.secretSealed)
+			if err != nil || provider == nil || key == "" {
+				return apperr.Conflict("Some payments are still open and the stored key cannot be read to close them. Wait an hour for them to end, then try again.")
+			}
+		}
+		for i := range open {
+			if _, dup := seen[open[i].ID]; dup {
+				return apperr.Conflict("A customer's payment could not be closed. Try again in a minute.")
+			}
+			seen[open[i].ID] = struct{}{}
+			switch err := s.retire(ctx, provider, key, &open[i]); {
+			case err == nil || errors.Is(err, errJustPaid):
+			case errors.Is(err, errProcessing):
+				return apperr.Conflict("A customer's payment is still being processed. Try again when it has finished.")
+			case errors.Is(err, errUnavailable):
+				return apperr.Conflict(provider.Title() + " could not be reached to close the payments that are still open. Try again in a minute.")
+			default:
+				return err
+			}
+		}
 	}
-	return nil
 }
 
 // ready returns the provider and key of a company that takes payments for
