@@ -79,6 +79,8 @@ func (m *SystemModule) RegisterFunctions(registry any) {
 	service.RegisterCustomFieldFunctions(reg, m.deps.DB, pluginkit.AuthorizationFromRegistry(m.deps.Registry))
 	service.RegisterApprovalStandInFunctions(reg, m.deps, pluginkit.AuthorizationFromRegistry(m.deps.Registry))
 	service.RegisterCompanyMailFunctions(reg, m.deps)
+	service.RegisterOnlinePaymentFunctions(reg, m.deps)
+	service.RegisterCompanyTextFunctions(reg, m.deps)
 	service.RegisterPendingApprovals(reg, pluginkit.AuthorizationFromRegistry(m.deps.Registry), m.deps.TxMgr, m.deps.CRUD)
 }
 
@@ -94,6 +96,8 @@ func (m *SystemModule) RegisterPublicRoutes(router any) {
 	systemhttp.NewRoutes(pluginkit.AuthorizationFromRegistry(m.deps.Registry)).MountPublic(r)
 	systemhttp.MountWorkspaceExportDownload(r, m.workspaces)
 	systemhttp.MountPrivacyCopyDownload(r, m.privacy)
+	systemhttp.MountPaymentWebhooks(r, m.deps)
+	service.MountTextReplies(r, m.deps)
 }
 
 // RegisterJobs makes the copies owners ask for, finishes the erasure of people

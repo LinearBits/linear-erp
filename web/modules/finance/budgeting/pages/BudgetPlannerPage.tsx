@@ -13,6 +13,7 @@ import { countOf, currencyMinorUnits, formatMoney } from '@erp/kit/format';
 import { useErpCan, useErpCurrency } from '@erp/hooks/useErpSession';
 import { useQueryParam, useQueryText } from '@erp/hooks/useQueryParam';
 import { useScreenPref } from '@erp/hooks/useScreenPref';
+import { FirstVisitOrArchived } from '@erp/components/ArchivedOnlyEmpty';
 import { ButtonLink } from '@erp/components/ButtonLink';
 import { LoadFailed as RefreshFailed } from '@erp/components/CommerceBlocks';
 import { ErpPage } from '@erp/components/ErpPage';
@@ -171,19 +172,32 @@ export default function BudgetPlannerPage() {
       ) : budgets.data && budgetList.length === 0 ? (
         <ErpStack>
           {budgetsStale}
-          <EmptyStatePresentational
+          <FirstVisitOrArchived
+            entity="Budget"
+            scope="budgeting-planner"
+            plural="budgets"
             icon={PiggyBankIcon}
-            title={can('budget:create') ? 'Create your first budget' : 'No budgets yet'}
-            description={
-              can('budget:create')
-                ? 'Create a budget for a fiscal year, then plan its months here.'
-                : 'Budgets show here to plan month by month once one is created.'
+            listPath={budgetingPath('budgets')}
+            action={
+              can('budget:create') && (
+                <NewButton noun="budget" to={budgetingPath('budgets', 'new=1')} shortcut={false} />
+              )
             }
           >
-            {can('budget:create') && (
-              <NewButton noun="budget" to={budgetingPath('budgets', 'new=1')} shortcut={false} />
-            )}
-          </EmptyStatePresentational>
+            <EmptyStatePresentational
+              icon={PiggyBankIcon}
+              title={can('budget:create') ? 'Create your first budget' : 'No budgets yet'}
+              description={
+                can('budget:create')
+                  ? 'Create a budget for a fiscal year, then plan its months here.'
+                  : 'Budgets show here to plan month by month once one is created.'
+              }
+            >
+              {can('budget:create') && (
+                <NewButton noun="budget" to={budgetingPath('budgets', 'new=1')} shortcut={false} />
+              )}
+            </EmptyStatePresentational>
+          </FirstVisitOrArchived>
         </ErpStack>
       ) : (
         <ErpStack>

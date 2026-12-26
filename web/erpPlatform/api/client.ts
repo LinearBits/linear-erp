@@ -459,6 +459,13 @@ export async function archiveEntity(entity: string, id: string): Promise<void> {
   });
 }
 
+export async function restoreEntity(entity: string, id: string): Promise<void> {
+  await erpRequest(`${entityPath(entity)}/${encodeURIComponent(id)}/restore`, {
+    method: 'POST',
+    body: {},
+  });
+}
+
 export async function callErpFunction<T>(
   name: string,
   payload: Record<string, unknown> = {},

@@ -25,6 +25,8 @@ const api = vi.hoisted(() => ({
   sendOrder: vi.fn(),
   fetchOrderVisit: vi.fn(),
   cancelOrderVisit: vi.fn(),
+  payOrderVisit: vi.fn(),
+  fetchOrderPaid: vi.fn(),
 }));
 vi.mock('./orderApi', () => api);
 
@@ -99,6 +101,16 @@ const visit = (extra: Partial<OrderVisit> = {}): OrderVisit => ({
   ...extra,
 });
 
+const STRIPE = 'https://checkout.stripe.com/c/pay/cs_test_1';
+const leave = () => vi.spyOn(window.location, 'assign').mockImplementation(() => undefined);
+const awaiting = (extra: Partial<NonNullable<OrderVisit['pay']>> = {}): OrderVisit['pay'] => ({
+  state: 'awaiting',
+  amount: 130,
+  until: later,
+  can_pay: true,
+  ...extra,
+});
+
 const open = (path: string) =>
   render(
     <MemoryRouter initialEntries={[path]}>
@@ -129,6 +141,7 @@ afterEach(() => {
   cleanup();
   vi.useRealTimers();
   vi.clearAllMocks();
+  vi.restoreAllMocks();
 });
 
 describe('the ordering page', () => {
@@ -174,6 +187,42 @@ describe('the ordering page', () => {
     expect(body.request_id).toMatch(/^[0-9a-f]{48}$/);
     expect(api.fetchOrderVisit).toHaveBeenCalledWith('secret-token', expect.anything());
     expect(readBasket('abcdefghijkl')).toBeNull();
+  });
+
+  it('takes an email address only where the restaurant writes to its guests', async () => {
+    open('/erp/order/abcdefghijkl');
+    await orderBurger();
+    expect(screen.queryByLabelText(/^Email/)).toBeNull();
+    expect(screen.getByText('We call you if there is a question about your order.')).toBeTruthy();
+  });
+
+  it('sends the email address a guest leaves', async () => {
+    api.fetchOrderPage.mockResolvedValue({ ...page, emails: true, texts: true });
+    api.sendOrder.mockResolvedValue(visit({ token: 't' }));
+    open('/erp/order/mnopqrstuvwx');
+    await orderBurger();
+    expect(screen.getByText(/^We text you when your order is accepted/)).toBeTruthy();
+    const email = screen.getByLabelText(/^Email/);
+    expect(email).toHaveProperty('required', false);
+    expect(email).toHaveProperty('type', 'email');
+    type(/^Name/, 'Nour');
+    type(/^Phone/, '0100');
+    type(/^Email/, ' nour@example.com ');
+    fireEvent.click(await screen.findByRole('button', { name: 'Send the order · $130.00' }));
+    await waitFor(() => expect(api.sendOrder).toHaveBeenCalled());
+    expect(api.sendOrder.mock.calls[0]?.[1]).toMatchObject({ email: 'nour@example.com' });
+  });
+
+  it('sends no email address when the guest leaves none', async () => {
+    api.fetchOrderPage.mockResolvedValue({ ...page, emails: true });
+    api.sendOrder.mockResolvedValue(visit({ token: 't' }));
+    open('/erp/order/yzabcdefghij');
+    await orderBurger();
+    type(/^Name/, 'Nour');
+    type(/^Phone/, '0100');
+    fireEvent.click(await screen.findByRole('button', { name: 'Send the order · $130.00' }));
+    await waitFor(() => expect(api.sendOrder).toHaveBeenCalled());
+    expect(api.sendOrder.mock.calls[0]?.[1]).not.toHaveProperty('email');
   });
 
   it('asks for an address on delivery, and takes a later time', async () => {
@@ -340,6 +389,83 @@ describe('the ordering page', () => {
     }
   });
 
+  it('sends a guest who must pay online to the payment page, by way of the order', async () => {
+    const assign = leave();
+    api.fetchOrderPage.mockResolvedValue({ ...page, payment: 'online' });
+    api.sendOrder.mockResolvedValue(visit({ token: 'secret-token', pay: awaiting() }));
+    api.fetchOrderVisit.mockResolvedValue(visit({ pay: awaiting() }));
+    api.payOrderVisit.mockResolvedValue({ url: STRIPE });
+    open('/erp/order/abcdefghijkl');
+    await orderBurger();
+    expect(screen.queryByRole('radiogroup', { name: 'How you pay' })).toBeNull();
+    expect(screen.getByText(/^You pay by card on the next page\./)).toBeTruthy();
+    expect(screen.queryByText('You pay when you collect.')).toBeNull();
+    type(/^Name/, 'Nour');
+    type(/^Phone/, '0100');
+    fireEvent.click(await screen.findByRole('button', { name: 'Send and pay · $130.00' }));
+    await waitFor(() => expect(assign).toHaveBeenCalledWith(STRIPE));
+    expect(api.sendOrder.mock.calls[0]?.[1]).toMatchObject({ pay_online: true, total: 130 });
+    expect(api.payOrderVisit).toHaveBeenCalledWith('secret-token');
+    // The order's own page is what Back from the payment page lands on.
+    await screen.findByText('Pay to send your order to the kitchen');
+    expect(sessionStorage.getItem('erp:order-paying')).toBe('secret-token');
+  });
+
+  it('lets the guest choose how to pay where the restaurant offers both', async () => {
+    const assign = leave();
+    api.fetchOrderPage.mockResolvedValue({ ...page, payment: 'choice' });
+    api.sendOrder.mockResolvedValue(visit({ token: 't' }));
+    open('/erp/order/abcdefghijkl');
+    await orderBurger();
+    expect(screen.getByText('You pay when you collect.')).toBeTruthy();
+    type(/^Name/, 'Nour');
+    type(/^Phone/, '0100');
+    fireEvent.click(await screen.findByRole('button', { name: 'Send the order · $130.00' }));
+    await screen.findByText('We received your order');
+    expect(api.sendOrder.mock.calls[0]?.[1]).not.toHaveProperty('pay_online');
+    expect(api.payOrderVisit).not.toHaveBeenCalled();
+    expect(assign).not.toHaveBeenCalled();
+    cleanup();
+    await closed();
+
+    api.sendOrder.mockResolvedValue(visit({ token: 't2', pay: awaiting() }));
+    api.fetchOrderVisit.mockResolvedValue(visit({ pay: awaiting() }));
+    api.payOrderVisit.mockResolvedValue({ url: STRIPE });
+    open('/erp/order/mnopqrstuvwx');
+    await orderBurger();
+    press('Now, by card');
+    type(/^Name/, 'Nour');
+    type(/^Phone/, '0100');
+    fireEvent.click(await screen.findByRole('button', { name: 'Send and pay · $130.00' }));
+    await waitFor(() => expect(assign).toHaveBeenCalledWith(STRIPE));
+    expect(api.sendOrder.mock.calls[1]?.[1]).toMatchObject({ pay_online: true });
+  });
+
+  it('offers no payment on a page that takes none, and stays on the order when the payment page fails', async () => {
+    const assign = leave();
+    open('/erp/order/abcdefghijkl');
+    await orderBurger();
+    expect(screen.queryByRole('button', { name: 'Now, by card' })).toBeNull();
+    cleanup();
+    await closed();
+
+    api.fetchOrderPage.mockResolvedValue({ ...page, payment: 'online' });
+    api.sendOrder.mockResolvedValue(visit({ token: 'secret-token', pay: awaiting() }));
+    api.fetchOrderVisit.mockResolvedValue(visit({ pay: awaiting() }));
+    api.payOrderVisit.mockRejectedValue(new TypeError('Failed to fetch'));
+    open('/erp/order/mnopqrstuvwx');
+    await orderBurger();
+    type(/^Name/, 'Nour');
+    type(/^Phone/, '0100');
+    fireEvent.click(await screen.findByRole('button', { name: 'Send and pay · $130.00' }));
+    await screen.findByRole('button', { name: 'Pay $130.00 now' });
+    expect(assign).not.toHaveBeenCalled();
+    api.payOrderVisit.mockResolvedValue({ url: 'javascript:alert(1)' });
+    press('Pay $130.00 now');
+    await screen.findByText('The payment page could not be opened. Please try again.');
+    expect(assign).not.toHaveBeenCalled();
+  });
+
   it('marks what is sold out, and says when the page is gone', async () => {
     open('/erp/order/abcdefghijkl');
     expect(await screen.findByRole('button', { name: /^Fish/ })).toHaveProperty('disabled', true);
@@ -373,6 +499,19 @@ describe('the guest’s order', () => {
     expect(api.fetchOrderVisit).toHaveBeenCalledTimes(looks);
   });
 
+  it('says how else the guest hears about the order', async () => {
+    open('/erp/order/status#token-of-a-quiet-order');
+    await screen.findByText(/no email or text message is sent/);
+    cleanup();
+    api.fetchOrderVisit.mockResolvedValue(visit({ emailed: true }));
+    open('/erp/order/status#token-of-a-mailed-order');
+    await screen.findByText(/We also email you when your order changes/);
+    cleanup();
+    api.fetchOrderVisit.mockResolvedValue(visit({ emailed: true, texted: true }));
+    open('/erp/order/status#token-of-a-texted-order');
+    await screen.findByText(/We also email and text you when your order changes/);
+  });
+
   it('is cancelled by the guest after a second thought', async () => {
     api.cancelOrderVisit.mockResolvedValue(visit({ status: 'cancelled' }));
     open('/erp/order/status#secret-token');
@@ -391,6 +530,111 @@ describe('the guest’s order', () => {
     open('/erp/order/status#secret-token');
     await screen.findByText('This order was closed');
     expect(screen.getByText('Nobody finished this order.')).toBeTruthy();
+  });
+
+  it('says an order that must be paid online is not with the kitchen until it is paid', async () => {
+    const assign = leave();
+    api.fetchOrderVisit.mockResolvedValue(visit({ pay: awaiting() }));
+    api.payOrderVisit.mockResolvedValue({ url: STRIPE });
+    open('/erp/order/status#secret-token');
+    await screen.findByText('Pay to send your order to the kitchen');
+    expect(
+      screen.getByText(
+        /^We start on it once it is paid\. Pay by .+, or the order is called off\.$/,
+      ),
+    ).toBeTruthy();
+    expect(screen.queryByText('We received your order')).toBeNull();
+    expect(screen.queryByText(/^You pay (on delivery|when you collect)/)).toBeNull();
+    press('Pay $130.00 now');
+    await waitFor(() => expect(assign).toHaveBeenCalledWith(STRIPE));
+    expect(api.payOrderVisit).toHaveBeenCalledWith('secret-token');
+    expect(sessionStorage.getItem('erp:order-paying')).toBe('secret-token');
+  });
+
+  it('believes the server, not the address, when the guest comes back from paying', async () => {
+    sessionStorage.setItem('erp:order-paying', 'secret-token');
+    api.fetchOrderPaid.mockResolvedValue(visit({ pay: awaiting() }));
+    open('/erp/order/status?pay=done');
+    await screen.findByText(/^We have not heard that you paid yet\./);
+    expect(api.fetchOrderPaid).toHaveBeenCalledWith('secret-token', expect.anything());
+    expect(api.fetchOrderVisit).not.toHaveBeenCalled();
+    expect(sessionStorage.getItem('erp:order-paying')).toBeNull();
+    expect(screen.getByText('Pay to send your order to the kitchen')).toBeTruthy();
+
+    api.fetchOrderPaid.mockResolvedValue(visit({ pay: { state: 'paid', amount: 130 } }));
+    press('Check again');
+    await screen.findByText('Paid online: $130.00.');
+    expect(screen.getByText('We received your order')).toBeTruthy();
+    expect(screen.queryByRole('button', { name: /^Pay / })).toBeNull();
+    expect(screen.queryByText(/^You pay (on delivery|when you collect)/)).toBeNull();
+    expect(api.fetchOrderPaid).toHaveBeenCalledTimes(2);
+  });
+
+  it('says so when the guest comes back without paying, or the tab forgot the order', async () => {
+    sessionStorage.setItem('erp:order-paying', 'secret-token');
+    api.fetchOrderPaid.mockResolvedValue(visit({ pay: awaiting() }));
+    open('/erp/order/status?pay=back');
+    await screen.findByText('You came back without paying. You can pay when you are ready.');
+    cleanup();
+    await closed();
+    sessionStorage.clear();
+    open('/erp/order/status?pay=done');
+    await screen.findByText('Open your order link again');
+    expect(api.fetchOrderPaid).toHaveBeenCalledTimes(1);
+  });
+
+  it('tells the truth about a payment that failed, is on its way or is being checked', async () => {
+    api.fetchOrderVisit.mockResolvedValue(visit({ pay: awaiting({ last: 'failed' }) }));
+    open('/erp/order/status#a');
+    await screen.findByText(/^Your last payment did not go through\. No money was taken\./);
+    expect(screen.getByRole('button', { name: 'Pay $130.00 now' })).toBeTruthy();
+    cleanup();
+    api.fetchOrderVisit.mockResolvedValue(visit({ pay: awaiting({ last: 'expired' }) }));
+    open('/erp/order/status#b');
+    await screen.findByText(/^The payment page you opened has closed\./);
+    cleanup();
+    api.fetchOrderVisit.mockResolvedValue(visit({ pay: awaiting({ can_pay: false }) }));
+    open('/erp/order/status#c');
+    await screen.findByText('Paying online is not possible right now. Please call the restaurant.');
+    expect(screen.queryByRole('button', { name: /^Pay / })).toBeNull();
+    cleanup();
+    api.fetchOrderVisit.mockResolvedValue(visit({ pay: { state: 'processing', amount: 130 } }));
+    open('/erp/order/status#d');
+    await screen.findByText('Your payment is on its way');
+    expect(screen.queryByRole('button', { name: /^Pay / })).toBeNull();
+    expect(screen.getByRole('button', { name: 'Check again' })).toBeTruthy();
+    cleanup();
+    api.fetchOrderVisit.mockResolvedValue(visit({ pay: { state: 'checking', amount: 130 } }));
+    open('/erp/order/status#e');
+    await screen.findByText('We are checking your payment');
+    expect(screen.getByText(/You do not need to pay again\./)).toBeTruthy();
+    expect(screen.queryByRole('button', { name: /^Pay / })).toBeNull();
+  });
+
+  it('says the payment goes back when a paid order is called off, and follows it until it did', async () => {
+    vi.useFakeTimers();
+    const pass = (ms: number) => act(async () => vi.advanceTimersByTimeAsync(ms + 5));
+    api.fetchOrderVisit.mockResolvedValue(visit({ pay: { state: 'paid', amount: 130 } }));
+    api.cancelOrderVisit.mockResolvedValue(
+      visit({ status: 'cancelled', pay: { state: 'returning', amount: 130, returning: 130 } }),
+    );
+    open('/erp/order/status#secret-token');
+    await pass(0);
+    fireEvent.click(screen.getByRole('button', { name: 'Cancel the order' }));
+    await pass(0);
+    const dialog = screen.getByRole('alertdialog');
+    expect(within(dialog).getByText(/Your payment goes back to your card\./)).toBeTruthy();
+    fireEvent.click(within(dialog).getByRole('button', { name: 'Cancel the order' }));
+    await pass(0);
+    expect(screen.getByText(/^\$130\.00 is going back to your card\./)).toBeTruthy();
+    api.fetchOrderVisit.mockResolvedValue(
+      visit({ status: 'cancelled', pay: { state: 'refunded', amount: 130, returned: 130 } }),
+    );
+    await pass(20_000);
+    expect(screen.getByText(/^\$130\.00 went back to your card\./)).toBeTruthy();
+    const looks = api.fetchOrderVisit.mock.calls.length;
+    await pass(60_000);
+    expect(api.fetchOrderVisit).toHaveBeenCalledTimes(looks);
   });
 
   it('keeps what it read last through a lost connection', async () => {

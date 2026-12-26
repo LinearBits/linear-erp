@@ -10,6 +10,9 @@ const mocks = vi.hoisted(() => ({
   stale: new Set<string>(),
   reloads: new Map<string, () => void>(),
   stockCovered: null as string[] | null,
+  noProducts: false,
+  /** Products ever added, archived ones too; null while the answer is on its way. */
+  everAdded: 0 as number | null,
 }));
 
 const PRODUCTS = [
@@ -24,9 +27,11 @@ const answers: Record<string, (key: string) => unknown> = {
   'entity:StockLevel:low-stock:catalog': () => ({ count: 0 }),
   'entity:Category:catalog-filter': () => ({ items: [{ id: 'c1', name: 'Shirts' }], total: 1 }),
   'entity:Product:grid:': (key) =>
-    key.startsWith('entity:Product:grid:zzz:')
+    mocks.noProducts || key.startsWith('entity:Product:grid:zzz:')
       ? { items: [], total: 0 }
       : { items: PRODUCTS, total: 2 },
+  'entity:Product:catalog-hub:ever': () =>
+    mocks.everAdded === null ? undefined : { items: [], total: mocks.everAdded },
   'entity:StockLevel:grid:': () => ({
     items: [{ product_id: 'p1', quantity_on_hand: 7 }],
     complete: mocks.stockCovered === null,
@@ -99,6 +104,8 @@ afterEach(() => {
   mocks.stale.clear();
   mocks.reloads.clear();
   mocks.stockCovered = null;
+  mocks.noProducts = false;
+  mocks.everAdded = 0;
   updateErpPrefs(() => DEFAULT_ERP_PREFS);
 });
 
@@ -135,6 +142,30 @@ describe('CatalogHubPage', () => {
     expect(create.getAttribute('aria-keyshortcuts')).toBe('n');
     fireEvent.keyDown(document.body, { key: 'n' });
     expect(location()).toBe('/erp/catalog/products?new=1');
+  });
+
+  it('offers a first product only when none was ever added', () => {
+    mocks.noProducts = true;
+    mocks.everAdded = null;
+    renderHub();
+    expect(screen.queryByText('Add your first product')).toBeNull();
+    expect(screen.queryByText('All products are archived')).toBeNull();
+    cleanup();
+
+    mocks.everAdded = 0;
+    renderHub();
+    expect(screen.getByText('Add your first product')).toBeTruthy();
+  });
+
+  it('says every product is archived and opens the list that shows them', () => {
+    mocks.noProducts = true;
+    mocks.everAdded = 3;
+    renderHub();
+    expect(screen.getByRole('heading', { name: 'All products are archived' })).toBeTruthy();
+    expect(screen.queryByText('Add your first product')).toBeNull();
+    expect(screen.getByRole('link', { name: 'Show archived' }).getAttribute('href')).toBe(
+      '/erp/catalog/products?archived=1',
+    );
   });
 
   it('says no product matches the filters and clears them, keeping the sort', () => {

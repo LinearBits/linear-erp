@@ -2,12 +2,13 @@ package service
 
 import (
 	"context"
-	"net/url"
+	"strconv"
 	"strings"
 
 	"github.com/LinearBits/linear-erp/internal/pkg/conv"
 	"github.com/LinearBits/linear-erp/internal/platform/crud"
 	apperr "github.com/LinearBits/linear-erp/internal/platform/errors"
+	"github.com/LinearBits/linear-erp/internal/platform/mailmarkup"
 	"github.com/LinearBits/linear-erp/internal/platform/mailqueue"
 	"github.com/LinearBits/linear-erp/internal/platform/pluginkit"
 	"github.com/LinearBits/linear-erp/internal/platform/tenant"
@@ -24,7 +25,7 @@ const (
 )
 
 // campaignServerFields are written by starting and sending a campaign only.
-var campaignServerFields = []string{"status", "waiting_for", "people_count", "sent_count", "started_at", "started_by_id", "finished_at"}
+var campaignServerFields = []string{"status", "waiting_for", "people_count", "sent_count", "opened_count", "clicked_count", "started_at", "started_by_id", "finished_at"}
 
 func newCampaignService(deps pluginkit.ServiceDeps) crud.Service {
 	cfg := crud.EntityConfigFor(campaignEntity, "customers")
@@ -87,6 +88,9 @@ func prepareCampaign(ctx context.Context, deps pluginkit.ServiceDeps, data map[s
 		if len([]rune(message)) > maxCampaignMessage {
 			return campaignField("message", "the message is too long")
 		}
+		if len(mailmarkup.Parse(message).Links()) >= maxCampaignLinks {
+			return campaignField("message", "the message links to too many web addresses; keep it under "+strconv.Itoa(maxCampaignLinks))
+		}
 		data["message"] = message
 	}
 	if value, sent := data["button_url"]; sent {
@@ -116,7 +120,4 @@ func prepareCampaign(ctx context.Context, deps pluginkit.ServiceDeps, data map[s
 	return nil
 }
 
-func webAddress(address string) bool {
-	u, err := url.Parse(address)
-	return err == nil && len(address) <= 2000 && (u.Scheme == "https" || u.Scheme == "http") && u.Host != ""
-}
+func webAddress(address string) bool { return mailmarkup.Address(address) }

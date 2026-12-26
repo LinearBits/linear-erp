@@ -102,6 +102,7 @@ type customerDueSettler interface {
 
 type posMoneyServices struct {
 	sales   salesservice.Service
+	finance financeservice.Service
 	settler customerDueSettler
 	crud    plugincaps.CRUDPort
 	txMgr   *typedrepo.TxManager
@@ -136,7 +137,7 @@ func newPOSMoneyServices(t *testing.T, db *pgxpool.Pool) posMoneyServices {
 	if !ok {
 		t.Fatal("sales service does not settle customer balances")
 	}
-	return posMoneyServices{sales: salesSvc, settler: settler, crud: crudPort, txMgr: txMgr, deps: salesDeps}
+	return posMoneyServices{sales: salesSvc, finance: financeSvc, settler: settler, crud: crudPort, txMgr: txMgr, deps: salesDeps}
 }
 
 // TestPOSMoneyFlowIntegration follows money and stock through the POS flows

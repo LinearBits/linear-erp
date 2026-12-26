@@ -89,6 +89,9 @@ func TestCompleteBookingBillsItOnce(t *testing.T) {
 	}
 
 	sale := plugincaps.BillingSource{Type: plugincaps.BillingSourceSale, ID: "sale-1", CustomerID: "cu-1"}
+	if _, err := svc.BillSource(ctx, sale, []plugincaps.BillingLine{{Line: 0, AppointmentID: "ap-till", Quantity: 1, NoStock: true}}); !apperr.IsBadRequest(err) {
+		t.Fatalf("a kept booking billed without its goods leaving stock: %v", err)
+	}
 	if _, err := svc.BillSource(ctx, sale, []plugincaps.BillingLine{{Line: 0, AppointmentID: "ap-till", Quantity: 1}}); err != nil {
 		t.Fatal(err)
 	}

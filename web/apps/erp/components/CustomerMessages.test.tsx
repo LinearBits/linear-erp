@@ -66,6 +66,48 @@ it('says why nothing was sent', () => {
   expect(screen.getByText(/Add an email address/)).toBeTruthy();
 });
 
+it('lists the texts with what became of each, and why one did not go', () => {
+  state.data = {
+    on: false,
+    to: '',
+    messages: [],
+    texts_on: true,
+    text_to: '+201001234567',
+    texts: [
+      {
+        kind: 'appointment_confirmation',
+        to: '+201001234567',
+        status: 'sent',
+        send_at: '2026-12-01T10:00:00Z',
+        sent_at: '2026-12-01T10:00:05Z',
+      },
+      {
+        kind: 'appointment_change',
+        to: '+201001234567',
+        status: 'failed',
+        send_at: '2026-12-02T10:00:00Z',
+        error: 'This number asked for no more texts.',
+      },
+    ],
+  };
+  show();
+  const list = screen.getByRole('list', { name: 'Text messages to the customer' });
+  expect(list.textContent).toContain('Confirmation');
+  expect(list.textContent).toContain('Sent');
+  expect(list.textContent).toContain('+201001234567');
+  expect(screen.getByText('This number asked for no more texts.')).toBeTruthy();
+});
+
+it('says what a text needs, and keeps quiet where the company sends none', () => {
+  state.data = { on: true, to: 'mona@example.com', messages: [], texts_on: true, text_to: '' };
+  show();
+  expect(screen.getByText(/Add a phone number to text the customer/)).toBeTruthy();
+  cleanup();
+  state.data = { on: true, to: 'mona@example.com', messages: [], texts_on: false, text_to: '' };
+  show();
+  expect(screen.queryByText('Text messages to the customer')).toBeNull();
+});
+
 it('is absent on records nobody is emailed about', () => {
   const { container } = show('Invoice');
   expect(container.textContent).toBe('');

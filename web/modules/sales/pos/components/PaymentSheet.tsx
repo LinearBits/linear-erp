@@ -23,6 +23,13 @@ import {
 } from '../lib/tender';
 import { paysTheRest, tillMethods, type Method, type TillAccount } from '../lib/tillMethods';
 import {
+  EXCHANGE_ENTRY,
+  firstTenders,
+  PREPAID_ENTRY,
+  PREPAID_NEEDS_SERVER,
+  takeTitle,
+} from '../lib/firstTenders';
+import {
   GiftCardForm,
   nextTenderId,
   ReceiptView,
@@ -31,6 +38,7 @@ import {
   type TipSelection,
 } from './PaymentParts';
 import { IssuedGiftCards } from './GiftCardSale';
+import { prepaidNote } from './OnlineOrderNotes';
 import { PaymentFigures, PaymentList } from './PaymentTotals';
 import { AmountForm, MethodPicker, PointsForm } from './TenderForms';
 
@@ -40,8 +48,6 @@ export interface TillLoyalty {
   /** Money one point is worth at checkout: the server's rate, 0 when points cannot be redeemed. */
   readonly rate: number;
 }
-
-const EXCHANGE_ENTRY = 'exchange';
 
 const OFFLINE_PAYMENTS =
   'No connection. On account, store credit, gift cards and points need one, because the server holds the balance. Cash, cards, wallets, bank transfers and cheques still work.';
@@ -62,6 +68,7 @@ export function PaymentSheet({
   loyalty,
   storeCreditBalance = 0,
   exchangeCredit = null,
+  prepaid = 0,
   account = null,
   online = true,
   accepted,
@@ -96,6 +103,8 @@ export function PaymentSheet({
       }
     | null
     | undefined;
+  /** What the guest of the online order in the cart paid on the ordering page. */
+  readonly prepaid?: number | undefined;
   /** What the customer owes and may still charge; null when they may not buy on account. */
   readonly account?: TillAccount | null | undefined;
   /** Without a connection, balances the server holds cannot pay. */
@@ -150,24 +159,9 @@ export function PaymentSheet({
   const [method, setMethod] = useState<Method>(
     usable.find((m) => m.value === initialMethod)?.value ?? usable[0]?.value ?? 'gift_card',
   );
-  // Goods brought back pay for the new ones first: the shopper is never asked for it again.
-  const [entries, setEntries] = useState<readonly TenderEntry[]>(() => {
-    const covered = exchangeCredit
-      ? roundMoney(Math.min(total, exchangeCredit.amount), decimals)
-      : 0;
-    return exchangeCredit && covered > 0
-      ? [
-          {
-            id: EXCHANGE_ENTRY,
-            method: 'exchange_credit',
-            amount: covered,
-            balance: exchangeCredit.amount,
-            returnId: exchangeCredit.returnId,
-            originalSaleId: exchangeCredit.originalSaleId,
-          },
-        ]
-      : [];
-  });
+  const [entries, setEntries] = useState<readonly TenderEntry[]>(() =>
+    firstTenders(total, prepaid, exchangeCredit, decimals),
+  );
   const [tipPct, setTipPct] = useState<TipSelection>(0);
   const [customTip, setCustomTip] = useState('');
   const [amount, setAmount] = useState(initialAmount ?? '');
@@ -188,7 +182,7 @@ export function PaymentSheet({
   const completeRef = useRef<HTMLButtonElement>(null);
   const newSaleRef = useRef<HTMLButtonElement>(null);
   const { guard, prompt } = useUnsavedChanges(
-    !receipt && entries.some((e) => e.id !== EXCHANGE_ENTRY),
+    !receipt && entries.some((e) => e.id !== EXCHANGE_ENTRY && e.id !== PREPAID_ENTRY),
     {
       title: 'Drop these payments?',
       body: 'The payments added so far come off this sale.',
@@ -215,6 +209,7 @@ export function PaymentSheet({
         summary.loyalty -
         summary.storeCredit -
         summary.exchangeCredit -
+        summary.prepaid -
         summary.account,
     ),
     decimals,
@@ -341,8 +336,10 @@ export function PaymentSheet({
   /** The figures on screen: what was added, with the amount being typed on top. */
   const shown = amount.trim() === '' ? summary : final;
 
+  const takesPrepaid = entries.some((e) => e.id === PREPAID_ENTRY);
   const pay = () => {
     if (awaitingApproval) return;
+    if (takesPrepaid && !online) return setProblem(PREPAID_NEEDS_SERVER);
     if (!final.ready) {
       return setProblem(final.problems[0] ?? `${money(final.outstanding)} is still to pay.`);
     }
@@ -364,13 +361,15 @@ export function PaymentSheet({
     <Sheet
       open
       onClose={busy || (unsettled && !receipt) ? () => undefined : receipt ? onNewSale : back}
-      title={receipt ? 'Receipt' : `Take ${money(dueTotal)}`}
+      title={receipt ? 'Receipt' : takeTitle(dueTotal, summary.prepaid, decimals, money)}
       subtitle={
         receipt
           ? undefined
           : tipAmount > 0
             ? `Sale ${money(total)} + tip ${money(tipAmount)}`
-            : 'Payment'
+            : takesPrepaid && left <= 0
+              ? 'Paid online: nothing more to collect'
+              : 'Payment'
       }
       footer={
         receipt ? (
@@ -474,10 +473,16 @@ export function PaymentSheet({
                 {p}
               </p>
             ))}
+          {takesPrepaid && (
+            <p role="status" className={cn(chromeText.sm, 'm-0 text-ink2')}>
+              {prepaidNote(prepaid, total, money)}
+            </p>
+          )}
           <PaymentList
             entries={entries}
             busy={busy}
             money={money}
+            fixed={PREPAID_ENTRY}
             onRemove={(id) => {
               setEntries((list) => list.filter((e) => e.id !== id));
               if (body.current) focusLanding(body.current);
@@ -525,7 +530,7 @@ export function PaymentSheet({
                     onPoints={setPoints}
                     onAdd={addCurrent}
                   />
-                ) : method === 'loyalty' ? null : (
+                ) : method === 'loyalty' || method === 'prepaid_order' ? null : (
                   <AmountForm
                     method={method}
                     amount={amount}

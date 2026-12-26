@@ -5,6 +5,7 @@ import {
   chromeText,
   cn,
   Field,
+  focusRing,
   Notice,
   Skeleton,
   TextArea,
@@ -36,9 +37,11 @@ import { errorText } from '../lib/errors';
 import {
   draftOf,
   draftProblem,
+  ORDER_PAYMENTS,
   orderingLink,
   type OnlineOrderPageDraft,
   type OnlineOrderPageSettings,
+  type OrderPayment,
 } from '../lib/onlineOrderPage';
 import { loadPosCategories } from '../lib/posCatalogReads';
 
@@ -119,7 +122,7 @@ export default function OnlineOrderingPage() {
       icon={ShoppingBagIcon}
       eyebrow="Point of sale"
       title="Online ordering"
-      description="A page of your own where guests order for collection or delivery. The orders arrive at your tills, where they are also paid."
+      description="A page of your own where guests order for collection or delivery. The orders arrive at your tills. Guests pay there, or on the page if you let them."
       actions={<RefreshButton loading={page.loading} onClick={page.reload} />}
     >
       {page.error && !page.data ? (
@@ -213,12 +216,7 @@ export default function OnlineOrderingPage() {
             />
           </ErpSection>
 
-          <ErpSection
-            title="Collection and delivery"
-            description="Guests pay when they collect the order or when it is delivered."
-            padded
-            stack
-          >
+          <ErpSection title="Collection and delivery" padded stack>
             <ErpSwitch
               label="Collection"
               checked={draft.takeaway}
@@ -246,6 +244,15 @@ export default function OnlineOrderingPage() {
                 />
               </Field>
             )}
+          </ErpSection>
+
+          <ErpSection title="How guests pay" padded stack>
+            <PaymentChoice
+              value={draft.payment}
+              saved={saved.payment}
+              ready={saved.pay_online_ready}
+              onChange={(next) => set('payment', next)}
+            />
           </ErpSection>
 
           <ErpSection
@@ -346,5 +353,63 @@ export default function OnlineOrderingPage() {
       />
       {prompt}
     </ErpPage>
+  );
+}
+
+function PaymentChoice({
+  value,
+  saved,
+  ready,
+  onChange,
+}: {
+  readonly value: OrderPayment;
+  readonly saved: OrderPayment;
+  readonly ready: boolean;
+  readonly onChange: (next: OrderPayment) => void;
+}) {
+  return (
+    <>
+      <div role="radiogroup" aria-label="How guests pay" className="flex flex-col gap-1.5">
+        {ORDER_PAYMENTS.map((option) => {
+          const offered = option.value === 'shop' || ready || option.value === saved;
+          return (
+            <button
+              key={option.value}
+              tabIndex={offered ? 0 : -1}
+              type="button"
+              role="radio"
+              aria-checked={value === option.value}
+              disabled={!offered}
+              onClick={() => onChange(option.value)}
+              className={cn(
+                focusRing,
+                chromeText.sm,
+                'min-h-11 rounded-[var(--radius)] border px-3 py-2 text-start font-medium text-ink disabled:opacity-60',
+                value === option.value
+                  ? 'border-[var(--eh-ink)] bg-[var(--eh-soft)]'
+                  : 'border-border-control bg-control enabled:hover:border-[var(--eh-ink)]',
+              )}
+            >
+              {option.label}
+              <span className={cn(chromeText.xs, 'block font-normal text-ink3')}>
+                {option.hint}
+              </span>
+            </button>
+          );
+        })}
+      </div>
+      {!ready && (
+        <p className={cn(chromeText.sm, 'm-0 text-ink2')}>
+          {saved === 'online'
+            ? 'Your payment account cannot take payments for orders right now, so the page takes no orders. '
+            : saved === 'choice'
+              ? 'Your payment account cannot take payments for orders right now, so guests pay at the shop. '
+              : 'To take payments on the page, connect your payment account and switch on “Let guests pay online orders on the page”. '}
+          <ButtonLink to={erpModulePath('settings', 'online-payments')}>
+            Online payment settings
+          </ButtonLink>
+        </p>
+      )}
+    </>
   );
 }

@@ -123,6 +123,20 @@ describe('SupportDeskPage', () => {
     expect(screen.getByText('Create your first ticket')).toBeTruthy();
   });
 
+  it('says every ticket is archived instead of offering a first one', () => {
+    const everOnTheBoard = JSON.stringify({
+      status: { $in: ['open', 'pending', 'resolved', 'closed'] },
+    });
+    answers[`entity:Ticket:desk:ever:${everOnTheBoard}`] = { items: [], total: 4 };
+    renderDesk();
+    expect(screen.getByRole('heading', { name: 'All tickets are archived' })).toBeTruthy();
+    expect(screen.queryByText('Create your first ticket')).toBeNull();
+    expect(screen.getByRole('link', { name: 'Show archived' }).getAttribute('href')).toBe(
+      '/erp/support/tickets?archived=1',
+    );
+    expect(screen.getAllByRole('link', { name: 'New ticket' }).length).toBeGreaterThan(0);
+  });
+
   it('offers the queue of cases to someone who may not see tickets', () => {
     denied.add('tickets:view');
     renderDesk();

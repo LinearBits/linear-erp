@@ -3,6 +3,7 @@ package http
 import (
 	"context"
 	"net/http"
+	"strings"
 	"time"
 
 	"github.com/go-chi/chi/v5"
@@ -12,17 +13,16 @@ import (
 	platformhttp "github.com/LinearBits/linear-erp/internal/platform/http"
 	"github.com/LinearBits/linear-erp/internal/platform/http/ratelimit"
 	"github.com/LinearBits/linear-erp/internal/platform/plugincaps"
-	"github.com/LinearBits/linear-erp/internal/platform/resilience"
+	"github.com/LinearBits/linear-erp/internal/platform/sms"
 )
 
 type IntegrationsHandler struct {
-	cfg          platformcfg.Config
-	rdb          *redis.Client
-	emailSvc     integrationEmailService
-	twilioCB     *resilience.CircuitBreaker
-	twilioClient *http.Client
-	ai           plugincaps.AIPort
-	authz        plugincaps.AuthorizationPort
+	cfg      platformcfg.Config
+	rdb      *redis.Client
+	emailSvc integrationEmailService
+	sms      *sms.Service
+	ai       plugincaps.AIPort
+	authz    plugincaps.AuthorizationPort
 }
 
 type integrationEmailService interface {
@@ -48,22 +48,26 @@ func NewIntegrationsHandler(
 		panic("http: NewIntegrationsHandler requires an AI port and an authorizer")
 	}
 	return &IntegrationsHandler{
-		cfg:          cfg,
-		rdb:          rdb,
-		ai:           ai,
-		authz:        authz,
-		twilioCB:     newIntegrationCB("twilio"),
-		twilioClient: &http.Client{Timeout: 10 * time.Second},
+		cfg:   cfg,
+		rdb:   rdb,
+		ai:    ai,
+		authz: authz,
+		sms:   installationSMS(cfg, nil),
 	}
 }
 
-func newIntegrationCB(name string) *resilience.CircuitBreaker {
-	return resilience.NewCircuitBreaker(resilience.CircuitBreakerConfig{
-		Name:             name,
-		MaxFailures:      5,
-		ResetTimeout:     60 * time.Second,
-		HalfOpenMaxCalls: 1,
-	})
+func installationSMS(cfg platformcfg.Config, egress sms.Doer) *sms.Service {
+	return sms.NewService(sms.Config{
+		AccountSID: strings.TrimSpace(cfg.TwilioAccountSID),
+		AuthToken:  strings.TrimSpace(cfg.TwilioAuthToken),
+		FromNumber: strings.TrimSpace(cfg.TwilioFromNumber),
+	}, egress)
+}
+
+// WithEgress sends the handler's texts through the server's outbound seam.
+func (h *IntegrationsHandler) WithEgress(egress sms.Doer) *IntegrationsHandler {
+	h.sms = installationSMS(h.cfg, egress)
+	return h
 }
 
 func (h *IntegrationsHandler) Routes() http.Handler {

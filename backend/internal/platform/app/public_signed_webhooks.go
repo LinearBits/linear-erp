@@ -14,8 +14,16 @@ var signedWebhookPathPrefixes = []string{
 	"/api/v1/public/workflow/trigger/",
 	"/api/v1/public/workflow/bot/",
 	"/api/v1/public/workflow/email/",
+	// A company's own payment provider: the handler checks the provider's
+	// signature against that company's signing secret.
+	"/api/v1/public/payment-webhooks/",
 	stopEmailsPath,
+	textRepliesPath,
 }
+
+// textRepliesPath is where Twilio posts what a customer answered to a
+// company's text (X-Twilio-Signature, made with that company's auth token).
+const textRepliesPath = "/api/v1/public/text-replies/"
 
 // stopEmailsPath is where the mail program of a campaign's reader posts for
 // them (List-Unsubscribe-Post). The secret in the path is the check.

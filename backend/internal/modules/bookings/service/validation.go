@@ -10,6 +10,7 @@ import (
 	"github.com/LinearBits/linear-erp/internal/platform/crud"
 	"github.com/LinearBits/linear-erp/internal/platform/entityplugin"
 	apperr "github.com/LinearBits/linear-erp/internal/platform/errors"
+	"github.com/LinearBits/linear-erp/internal/platform/plugincaps"
 )
 
 var bookingServiceStatuses = []string{"active", "inactive"}
@@ -176,7 +177,7 @@ func (s *Service) ValidateAppointmentUpdate(ctx context.Context, id string, data
 	// However it is completed (completeBooking, a plain save, a workflow), a
 	// priced booking nobody billed is billed on an invoice in this write.
 	if status == "completed" && previousStatus != "completed" {
-		if err := s.billBooking(ctx, data); err != nil {
+		if err := s.billBooking(ctx, data, plugincaps.UnitPick{}); err != nil {
 			return err
 		}
 	}

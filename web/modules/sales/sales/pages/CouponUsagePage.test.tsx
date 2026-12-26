@@ -37,11 +37,19 @@ const redemptions = {
   capped: false,
 };
 
+const state = vi.hoisted(() => ({ noCoupons: false, everAdded: 0 }));
+
 vi.mock('@erp-platform/api/client', () => ({ createEntity: vi.fn(), listEntities: vi.fn() }));
 vi.mock('@erp-platform/api/useErpResource', () => ({
   invalidateErpResources: vi.fn(),
-  useErpResource: (key: string) => ({
-    data: key.startsWith('entity:Coupon:') ? coupons : redemptions,
+  useErpResource: (key: string | null) => ({
+    data: key?.endsWith(':ever')
+      ? { items: [], total: state.everAdded }
+      : !key?.startsWith('entity:Coupon:')
+        ? redemptions
+        : state.noCoupons
+          ? { items: [], total: 0 }
+          : coupons,
     error: null,
     errorStatus: null,
     loading: false,
@@ -85,7 +93,11 @@ const codes = () =>
     .slice(1, -1)
     .map((row) => within(row).getAllByRole('cell')[0]?.textContent);
 
-afterEach(cleanup);
+afterEach(() => {
+  cleanup();
+  state.noCoupons = false;
+  state.everAdded = 0;
+});
 
 describe('CouponUsagePage', () => {
   it("reads redemptions from the viewer's midnight on the first day", async () => {
@@ -121,6 +133,25 @@ describe('CouponUsagePage', () => {
   it('opens in the order a link names', () => {
     renderPage('/erp/sales/coupon-usage?sort=-code');
     expect(codes()).toEqual(['SAVE10', 'AUTUMN']);
+  });
+
+  it('offers a first coupon to a shop that never had one', () => {
+    state.noCoupons = true;
+    renderPage();
+    expect(screen.getByText('Add your first coupon')).toBeTruthy();
+    expect(screen.queryByText('All coupons are archived')).toBeNull();
+  });
+
+  it('says every coupon is archived and opens the list that shows them', () => {
+    state.noCoupons = true;
+    state.everAdded = 2;
+    renderPage();
+    expect(screen.getByRole('heading', { name: 'All coupons are archived' })).toBeTruthy();
+    expect(screen.queryByText('Add your first coupon')).toBeNull();
+    expect(screen.getByRole('link', { name: 'Show archived' }).getAttribute('href')).toBe(
+      '/erp/sales/coupons?archived=1',
+    );
+    expect(screen.getByRole('link', { name: 'New coupon' })).toBeTruthy();
   });
 
   it('offers a way out when the filters hide every code, and keeps them in the URL', () => {

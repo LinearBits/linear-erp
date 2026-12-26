@@ -78,6 +78,8 @@ export function tillMethods({
     account_credit: accepted.accountCredit !== false && hasCustomer && account !== null,
     store_credit: accepted.storeCredit !== false && hasCustomer && storeCredit > 0,
     exchange_credit: exchangeCredit > 0,
+    // The payment sheet adds it by itself for an order that was paid online.
+    prepaid_order: false,
     gift_card: accepted.giftCard !== false,
     loyalty: hasCustomer && points > 0 && pointsRedeemable(pointsRate),
   };

@@ -161,7 +161,10 @@ function PayBack({ customerId }: { readonly customerId: string }) {
   );
 }
 
-/** What a cancelled booking still owes or gets back under the company's rule, and the decision. */
+/**
+ * What a cancelled or missed booking still owes or gets back, under the company's
+ * cancellation rule or its no-show fee, and the decision.
+ */
 export function CancellationPanel({
   recordId,
   onChanged,
@@ -176,14 +179,16 @@ export function CancellationPanel({
     return (
       <LoadFailed
         bare
-        title="Could not load what this cancellation costs."
+        title="Could not load the fee and refund of this booking."
         error={cancellation.error}
         onRetry={cancellation.reload}
       />
     );
   }
   if (!cancellation.data) {
-    return <Skeleton className="h-10 w-full" ariaLabel="Loading what this cancellation costs" />;
+    return (
+      <Skeleton className="h-10 w-full" ariaLabel="Loading the fee and refund of this booking" />
+    );
   }
   const current = cancellation.data;
   const allowed = outcomes(current).filter((step) => {

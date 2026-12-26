@@ -53,6 +53,21 @@ export function OnlineOrdersWaiting({
   );
 }
 
+/** What a sale does with what the guest paid online. */
+export function prepaidNote(
+  held: number,
+  total: number | undefined,
+  money: (n: number) => string,
+): string {
+  const paid = `The guest paid ${money(held)} online.`;
+  if (total === undefined) return paid;
+  if (total - held > 1e-6)
+    return `${paid} This sale comes to ${money(total)}: collect ${money(total - held)} more.`;
+  if (held - total > 1e-6)
+    return `${paid} This sale comes to ${money(total)}: ${money(held - total)} goes back to their card by itself.`;
+  return `${paid} Nothing more to collect.`;
+}
+
 /** Which online order the cart pays for, and whether it comes to what the guest was told. */
 export function OnlineOrderInHand({
   order,
@@ -67,6 +82,7 @@ export function OnlineOrderInHand({
   readonly onRelease: () => void;
 }) {
   const differs = total !== undefined && Math.abs(total - order.total) > 1e-6;
+  const held = order.held ?? 0;
   return (
     <div
       role="status"
@@ -78,8 +94,10 @@ export function OnlineOrderInHand({
     >
       <span className="min-w-0 flex-1">
         {`Online order ${order.number}. `}
-        {differs &&
-          `The guest was told ${money(order.total)}, and this sale comes to ${money(total)}. Tell them before you take the money.`}
+        {held > 0
+          ? prepaidNote(held, total, money)
+          : differs &&
+            `The guest was told ${money(order.total)}, and this sale comes to ${money(total)}. Tell them before you take the money.`}
       </span>
       <Btn size="sm" variant="ghost" onClick={onRelease}>
         Not for this order

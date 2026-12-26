@@ -122,9 +122,12 @@ selling when the connection drops. `[x]` is done and checked, `[ ]` is open.
   computer in the shop (`POS_NETWORK_PRINTER`). A ticket that did not print is still on the kitchen
   display, where it can be printed again.
 - A restaurant can take orders from a public page (**Point of Sale > Online ordering**), off until
-  it is opened. Guests order without an account and pay when they collect or on delivery: the page
-  takes no payment. The till shows a new order within about 20 seconds while it is open, connected
-  and unlocked; no email or text message is sent, to the shop or to the guest.
+  it is opened. Guests order without an account and pay when they collect or on delivery, or by card
+  on the page once the company connects its own Stripe account (**Settings > Online payments**).
+  The till shows a new order within about 20 seconds while it is open, connected
+  and unlocked. The guest is emailed as the order moves on if they left an address, and texted once
+  the company connects its own Twilio account and turns order texts on (**Settings > Text
+  messages**).
 - Offline sign-in works for a cashier who unlocked that till in the last 3 days.
 - A till paired before this version must be opened once while connected.
 - The back office needs the server; only the till works without it.

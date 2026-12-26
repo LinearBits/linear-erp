@@ -83,6 +83,8 @@ type Booked struct {
 	Token string `json:"token,omitempty"`
 	// Emailed: a confirmation is on its way.
 	Emailed bool `json:"emailed,omitempty"`
+	// Texted: so is one by text message.
+	Texted bool `json:"texted,omitempty"`
 }
 
 var (
@@ -176,6 +178,11 @@ func (s *Service) Book(ctx context.Context, link string, req Request) (*Booked, 
 		return nil, err
 	}
 	out.Token, out.Emailed = token, settings.AppointmentEmails && s.deps.Mail.Available()
+	if settings.AppointmentTexts && req.Phone != "" {
+		if out.Texted, err = s.deps.Texts.Available(ctx); err != nil {
+			return nil, err
+		}
+	}
 	return out, nil
 }
 

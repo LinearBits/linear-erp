@@ -26,6 +26,7 @@ import { groupableFields } from '@erp/kit/groupRows';
 import { isSortable } from '@erp/kit/sortFields';
 import { isCustomFieldKey } from '@erp-platform/api/customFields';
 import type { SortValue } from './DataTable';
+import { ARCHIVED_PARAM } from './ArchivedOnlyEmpty';
 import { viewSearch } from './EntityViewsMenu';
 
 export const PAGE_SIZE = 25;
@@ -99,6 +100,7 @@ function sortsBy(surface: ErpEntitySurface, sort: string): boolean {
 /**
  * The list's view state lives in the URL (`?status=&q=&sort=&page=&record=`),
  * so a filtered list or an open record is a link a colleague can follow.
+ * `?archived=1` lists archived records beside the active ones.
  */
 export function useEntityTableParams(surface: ErpEntitySurface, tabValues: readonly string[]) {
   const [params, setParams] = useSearchParams();
@@ -138,6 +140,7 @@ export function useEntityTableParams(surface: ErpEntitySurface, tabValues: reado
   const q = params.get('q') ?? '';
   const record = params.get('record');
   const wantsNew = params.get('new') === '1';
+  const showArchived = params.get(ARCHIVED_PARAM) === '1';
   const openedFromGrid = state?.erpRecordSheet === true;
 
   const update = useCallback(
@@ -167,6 +170,7 @@ export function useEntityTableParams(surface: ErpEntitySurface, tabValues: reado
     q,
     record,
     wantsNew,
+    showArchived,
     filterFields,
     filters,
     listFilters,
@@ -189,6 +193,7 @@ export function useEntityTableParams(surface: ErpEntitySurface, tabValues: reado
       update({
         q: null,
         status: null,
+        [ARCHIVED_PARAM]: null,
         ...Object.fromEntries(filterFields.map((f) => [`${FILTER_PARAM_PREFIX}${f.key}`, null])),
       }),
     setMode: (value: EntityLayout) =>
@@ -204,6 +209,7 @@ export function useEntityTableParams(surface: ErpEntitySurface, tabValues: reado
         { replace: true, state },
       ),
     clearNew: () => update({ new: null }, false),
+    setShowArchived: (on: boolean) => update({ [ARCHIVED_PARAM]: on ? '1' : null }),
     setStatus: (value: string) =>
       update({ status: value === defaultStatus ? null : value === ALL ? ALL_PARAM : value }),
     setSort: (value: SortValue) =>
@@ -233,13 +239,21 @@ export function useEntityTableParams(surface: ErpEntitySurface, tabValues: reado
   };
 }
 
-/** The columns the table reads: what it shows, and what its rows' actions depend on. */
-export function tableReadFields(surface: ErpEntitySurface, statusKey: string): string[] {
+/**
+ * The columns the table reads: what it shows, and what its rows' actions
+ * depend on. A list that shows archived records reads which rows those are.
+ */
+export function tableReadFields(
+  surface: ErpEntitySurface,
+  statusKey: string,
+  withArchived = false,
+): string[] {
   const keys = new Set<string>([
     'id',
     titleFieldOf(surface),
     ...tableFields(surface).map((f) => f.key),
   ]);
+  if (withArchived) keys.add('archived');
   if (surface.actions?.length && surface.fields.some((f) => f.key === statusKey))
     keys.add(statusKey);
   for (const key of actionWhenFields(surface.actions ?? [])) keys.add(key);

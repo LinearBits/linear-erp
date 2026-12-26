@@ -25,4 +25,5 @@ func RegisterFunctions(registry *functions.Registry, s *Service) {
 	functions.RegisterTyped(registry, "acceptOnlineOrder", s.Accept, till)
 	functions.RegisterTyped(registry, "declineOnlineOrder", s.Decline, till)
 	functions.RegisterTyped(registry, "markOnlineOrderReady", s.Ready, till)
+	functions.RegisterTyped(registry, "refundOnlineOrder", s.RefundOrder, till)
 }

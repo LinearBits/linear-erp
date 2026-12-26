@@ -43,6 +43,17 @@ export interface OnlineOrder {
   readonly wanted_at?: string | undefined;
   readonly ready_at?: string | undefined;
   readonly kitchen_ticket_id?: string | undefined;
+  /** The guest pays on the ordering page, not at the till. */
+  readonly pay_online?: boolean | undefined;
+  /** `checking`, `paid`, `refund_due` or `refunded` for an order that is paid online. */
+  readonly pay_state?: string | undefined;
+  /** What arrived online; `held` of it waits for the till's sale. */
+  readonly paid?: number | undefined;
+  readonly held?: number | undefined;
+  /** What has to go back to the guest, and why the last try did not work. */
+  readonly refund_due?: number | undefined;
+  readonly refunded?: number | undefined;
+  readonly refund_problem?: string | undefined;
 }
 
 export interface OnlineOrderList {
@@ -59,7 +70,34 @@ const STATUSES: Readonly<Record<string, ErpFieldOption>> = {
   new: { value: 'new', label: 'New', tone: 'warn' },
   accepted: { value: 'accepted', label: 'Being made', tone: 'accent' },
   ready: { value: 'ready', label: 'Ready', tone: 'good' },
+  completed: { value: 'completed', label: 'Handed over' },
+  declined: { value: 'declined', label: 'Declined' },
+  cancelled: { value: 'cancelled', label: 'Cancelled' },
 };
+
+/** The order is over: it is listed only because money still has to go back. */
+export function onlineOrderOver(order: Pick<OnlineOrder, 'status'>): boolean {
+  return (
+    order.status === 'completed' || order.status === 'declined' || order.status === 'cancelled'
+  );
+}
+
+/** How the order's online payment stands, for the till; null when it is paid at the till. */
+export function onlineOrderPayment(order: OnlineOrder): ErpFieldOption | null {
+  if (!order.pay_online) return null;
+  if ((order.refund_due ?? 0) > 0)
+    return { value: 'refund_due', label: 'Refund needed', tone: 'bad' };
+  switch (order.pay_state) {
+    case 'paid':
+      return { value: 'paid', label: 'Paid online', tone: 'good' };
+    case 'checking':
+      return { value: 'checking', label: 'Payment to check', tone: 'warn' };
+    case 'refunded':
+      return { value: 'refunded', label: 'Refunded' };
+    default:
+      return null;
+  }
+}
 
 export function onlineOrderStatus(order: Pick<OnlineOrder, 'status'>): ErpFieldOption {
   return STATUSES[order.status] ?? { value: order.status, label: order.status };
@@ -99,6 +137,11 @@ export function declineOnlineOrder(shift: TillShift, order: OnlineOrder, reason:
 
 export function markOnlineOrderReady(shift: TillShift, order: OnlineOrder) {
   return callErpFunction('markOnlineOrderReady', on(shift, order));
+}
+
+/** Tries again to give back what the order owes its guest; answers with the order as it stands then. */
+export function refundOnlineOrder(shift: TillShift, order: OnlineOrder) {
+  return callErpFunction<OnlineOrder>('refundOnlineOrder', on(shift, order));
 }
 
 /**
@@ -157,6 +200,11 @@ export async function cartOfOrder(order: OnlineOrder, registerId: string): Promi
     discount: null,
     orderType: order.order_type,
     ...(order.kitchen_ticket_id ? { ticketIds: [order.kitchen_ticket_id] } : {}),
-    onlineOrder: { id: order.id, number: order.number, total: order.total },
+    onlineOrder: {
+      id: order.id,
+      number: order.number,
+      total: order.total,
+      ...((order.held ?? 0) > 0 ? { held: order.held } : {}),
+    },
   };
 }

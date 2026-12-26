@@ -11,13 +11,16 @@ import (
 	"github.com/LinearBits/linear-erp/internal/platform/audit"
 	"github.com/LinearBits/linear-erp/internal/platform/authcore/claims"
 	"github.com/LinearBits/linear-erp/internal/platform/companymail"
+	"github.com/LinearBits/linear-erp/internal/platform/companytext"
 	"github.com/LinearBits/linear-erp/internal/platform/config"
 	"github.com/LinearBits/linear-erp/internal/platform/db"
 	"github.com/LinearBits/linear-erp/internal/platform/email"
 	"github.com/LinearBits/linear-erp/internal/platform/extensions"
 	"github.com/LinearBits/linear-erp/internal/platform/mailqueue"
+	"github.com/LinearBits/linear-erp/internal/platform/onlinepay"
 	"github.com/LinearBits/linear-erp/internal/platform/plugincaps"
 	"github.com/LinearBits/linear-erp/internal/platform/tenant/erpsecurity"
+	"github.com/LinearBits/linear-erp/internal/platform/textqueue"
 )
 
 // JWTManager defines the interface for JWT token management to avoid
@@ -75,6 +78,13 @@ type ServiceDeps struct {
 	// CompanyMail keeps the mail server a company sends through instead of the
 	// installation's shared address.
 	CompanyMail *companymail.Service
+	// OnlinePay keeps the account a company takes online payments through and
+	// the payments its customers start.
+	OnlinePay *onlinepay.Service
+	// Texts queues text messages to people outside the workspace, like Mail.
+	Texts *textqueue.Queue
+	// CompanyText keeps the Twilio account a company texts its customers from.
+	CompanyText *companytext.Service
 	// Registry resolves cross-module capabilities per call. Each module gets
 	// the registry bound to its own plugin ID (ForPlugin), so its resolves are
 	// checked against its manifest's Requires/Uses.

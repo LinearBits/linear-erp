@@ -15,6 +15,8 @@ const api = vi.hoisted(() => ({
   openMyPage: vi.fn(),
   fetchMyPage: vi.fn(),
   fetchMyDocument: vi.fn(),
+  fetchMyDocumentPaid: vi.fn(),
+  payMyDocument: vi.fn(),
   downloadMyDocument: vi.fn(),
   fetchMyTicket: vi.fn(),
   leaveMyPage: vi.fn(),
@@ -100,6 +102,7 @@ afterEach(() => {
   window.sessionStorage.clear();
   vi.useRealTimers();
   vi.resetAllMocks();
+  vi.restoreAllMocks();
 });
 
 it('emails a link to the address typed and never says whether it is known', async () => {
@@ -250,4 +253,55 @@ it('tells a missing document from a visit that ended', async () => {
   open('/erp/my/shop?open=ticket.t1');
   api.fetchMyTicket.mockRejectedValue(gone('Your visit has ended.'));
   expect(await screen.findByRole('button', { name: 'Email me my link' })).toBeTruthy();
+});
+
+it('pays an invoice online and comes back to it', async () => {
+  const paper = { document: 'invoice', id: 'i.1' };
+  const invoice = {
+    document: 'invoice',
+    title: 'Invoice',
+    number: 'INV-1',
+    seller: { name: 'Nile Barber' },
+    lines: { columns: [{ title: 'Item' }], rows: [{ cells: [{ text: 'Tea' }] }] },
+    version: 'v',
+  };
+  window.sessionStorage.setItem('erp:customer-visit:shop', 's-1');
+  api.fetchMyDocument.mockResolvedValue({
+    ...invoice,
+    online: { state: 'ready', amount: 'EGP 100.00' },
+  });
+  api.payMyDocument.mockResolvedValue({ url: 'https://checkout.stripe.com/c/pay/cs_test_1' });
+  const assign = vi.spyOn(window.location, 'assign').mockImplementation(() => undefined);
+  const view = open('/erp/my/shop?open=invoice.i.1');
+  fireEvent.click(await screen.findByRole('button', { name: 'Pay EGP 100.00 now' }));
+  await waitFor(() =>
+    expect(assign).toHaveBeenCalledWith('https://checkout.stripe.com/c/pay/cs_test_1'),
+  );
+  expect(api.payMyDocument).toHaveBeenCalledWith('s-1', paper);
+  expect(api.fetchMyDocumentPaid).not.toHaveBeenCalled();
+  view.unmount();
+  await closed();
+
+  // The payment service sends them back with nothing but `?pay=`.
+  api.fetchMyDocument.mockClear();
+  api.fetchMyDocumentPaid.mockResolvedValue({
+    ...invoice,
+    online: { state: 'paid', at: '2027-01-05T09:00:00Z' },
+  });
+  open('/erp/my/shop?pay=done');
+  expect(await screen.findByText(/^Payment received on .*2027\. Thank you\.$/)).toBeTruthy();
+  expect(api.fetchMyDocumentPaid.mock.calls[0]?.slice(0, 2)).toEqual(['s-1', paper]);
+  expect(api.fetchMyDocument).not.toHaveBeenCalled();
+  expect(address()).toBe('/erp/my/shop?open=invoice.i.1');
+  expect(screen.queryByRole('button', { name: /^Pay / })).toBeNull();
+  expect(window.sessionStorage.getItem('erp:customer-paying')).toBeNull();
+});
+
+it('claims no payment the server did not see', async () => {
+  window.sessionStorage.setItem('erp:customer-visit:shop', 's-1');
+  open('/erp/my/shop?pay=done');
+  expect(await screen.findByRole('heading', { name: 'Mona Adel' })).toBeTruthy();
+  expect(address()).toBe('/erp/my/shop');
+  expect(screen.queryByText(/Payment received/)).toBeNull();
+  expect(api.fetchMyDocumentPaid).not.toHaveBeenCalled();
 });

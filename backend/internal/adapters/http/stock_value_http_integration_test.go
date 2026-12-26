@@ -9,6 +9,7 @@ import (
 
 	"github.com/google/uuid"
 
+	"github.com/LinearBits/linear-erp/internal/pkg/companyday"
 	"github.com/LinearBits/linear-erp/internal/testutil"
 )
 
@@ -17,7 +18,12 @@ import (
 func TestStockValueAsOfFollowsTheLedgerHTTPFlow(t *testing.T) {
 	f, done := newInventoryFlow(t)
 	defer done()
-	today := time.Now().UTC().Format(time.DateOnly)
+	var zone string
+	if err := f.db.QueryRow(f.ctx, `SELECT COALESCE(timezone, '') FROM companies WHERE id = $1`, f.companyID).Scan(&zone); err != nil {
+		t.Fatal(err)
+	}
+	day := companyday.Date(time.Now(), companyday.LocationNamed(zone))
+	today := day.Format(time.DateOnly)
 	inventory := func(asOf string) (stock, ledger, total float64) {
 		t.Helper()
 		report := f.mustCall("getStockValueAsOf", map[string]any{"as_of": asOf})
@@ -32,7 +38,7 @@ func TestStockValueAsOfFollowsTheLedgerHTTPFlow(t *testing.T) {
 		return stock, ledger, total
 	}
 	stockBefore, ledgerBefore, totalBefore := inventory(today)
-	yesterday := time.Now().UTC().AddDate(0, 0, -1).Format(time.DateOnly)
+	yesterday := day.AddDate(0, 0, -1).Format(time.DateOnly)
 	_, ledgerYesterday, _ := inventory(yesterday)
 
 	product := uuid.NewString()

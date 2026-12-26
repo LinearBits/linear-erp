@@ -15,6 +15,7 @@ import (
 	"github.com/LinearBits/linear-erp/internal/platform/entityplugin"
 	apperr "github.com/LinearBits/linear-erp/internal/platform/errors"
 	"github.com/LinearBits/linear-erp/internal/platform/plugincaps"
+	"github.com/LinearBits/linear-erp/internal/platform/pluginkit"
 	"github.com/LinearBits/linear-erp/internal/platform/tenant"
 )
 
@@ -57,6 +58,10 @@ func (s *Service) BillSource(ctx context.Context, src plugincaps.BillingSource, 
 		}
 		fee := false
 		switch entityplugin.StatusOf(appt) {
+		default:
+			if line.NoStock && !missedNow(ctx, line.AppointmentID) {
+				return nil, apperr.Validation("line " + fmt.Sprint(line.Line+1) + " bills a booking that was kept; only a cancellation or no-show fee can leave its goods in stock")
+			}
 		case "cancelled", "canceled", "no_show":
 			if conv.AsString(appt[field]) == src.ID {
 				break
@@ -65,7 +70,12 @@ func (s *Service) BillSource(ctx context.Context, src plugincaps.BillingSource, 
 				return nil, apperr.Validation("the booking on line " + fmt.Sprint(line.Line+1) + " was cancelled or missed; it can't be billed")
 			}
 			if want := conv.ToFloat64(appt["cancellation_fee"]); math.Abs(line.UnitNet-want) > 0.00005 {
-				return nil, apperr.Validation(fmt.Sprintf("the booking on line %d was cancelled; bill its cancellation fee of %.2f, no other amount", line.Line+1, want))
+				what := "cancelled"
+				if missed(appt) {
+					what = "missed"
+				}
+				return nil, apperr.Validation(fmt.Sprintf("the booking on line %d was %s; bill its %s of %.2f, no other amount",
+					line.Line+1, what, strings.ToLower(feeName(appt)), want))
 			}
 		}
 		if customer := strings.TrimSpace(conv.AsString(appt["customer_id"])); customer != "" && src.CustomerID != "" && customer != src.CustomerID {
@@ -231,8 +241,9 @@ func (s *Service) LineUnitPrice(ctx context.Context, line plugincaps.BillingLine
 
 // billBooking raises the issued sales invoice for a priced booking nobody has
 // billed yet. The invoice claims the booking for its line (BillSource), and
-// data, the locked row the caller saves, records it too.
-func (s *Service) billBooking(ctx context.Context, data map[string]any) error {
+// data, the locked row the caller saves, records it too. units are the ones
+// staff named for a service sold as a tracked product.
+func (s *Service) billBooking(ctx context.Context, data map[string]any, units plugincaps.UnitPick) error {
 	if alreadyBilled(data) != nil {
 		return nil
 	}
@@ -240,7 +251,9 @@ func (s *Service) billBooking(ctx context.Context, data map[string]any) error {
 	if err != nil || price <= 0 {
 		return err
 	}
-	invoice, err := s.raiseInvoice(ctx, data, "Booking: "+name, price, currency, productID)
+	invoice, err := s.raiseInvoice(ctx, data, bookingLine{
+		label: "Booking: " + name, price: price, currency: currency, productID: productID, units: units,
+	})
 	if err != nil {
 		return err
 	}
@@ -252,8 +265,22 @@ func (s *Service) billBooking(ctx context.Context, data map[string]any) error {
 	return nil
 }
 
+// bookingLine is the one line of a booking's invoice.
+type bookingLine struct {
+	label     string
+	price     float64
+	currency  string
+	productID string
+	// fee bills what a cancelled or missed booking owes. The product still
+	// names the line's tax, but nothing is handed over: no stock leaves.
+	fee bool
+	// units are the warehouse and the serial numbers or batches the line
+	// ships; inventory chooses what is left out (pluginkit.NameLineUnits).
+	units plugincaps.UnitPick
+}
+
 // raiseInvoice issues the sales invoice with one line for a booking.
-func (s *Service) raiseInvoice(ctx context.Context, data map[string]any, label string, price float64, currency, productID string) (map[string]any, error) {
+func (s *Service) raiseInvoice(ctx context.Context, data map[string]any, in bookingLine) (map[string]any, error) {
 	customerID := strings.TrimSpace(conv.AsString(data["customer_id"]))
 	if customerID == "" {
 		return nil, apperr.Validation("This booking has a price. Add its customer so it can be billed.").
@@ -263,6 +290,7 @@ func (s *Service) raiseInvoice(ctx context.Context, data map[string]any, label s
 	if err != nil {
 		return nil, err
 	}
+	label := in.label
 	if start, err := parseAppointmentTime(data, "appointment_start"); err == nil && start != nil {
 		loc := companyday.Location(ctx, s.deps.CRUD, tenant.FromContext(ctx).CompanyID)
 		label += " on " + start.In(loc).Format("2 Jan 2006 15:04")
@@ -271,10 +299,15 @@ func (s *Service) raiseInvoice(ctx context.Context, data map[string]any, label s
 		"appointment_id": conv.AsString(data["id"]),
 		"description":    label,
 		"quantity":       1,
-		"unit_price":     price,
+		"unit_price":     in.price,
 	}
-	if productID != "" {
-		line["product_id"] = productID
+	if in.productID != "" {
+		line["product_id"] = in.productID
+		if in.fee {
+			line["no_stock"] = true
+		} else if err := pluginkit.NameLineUnits(ctx, s.deps.Registry, line, in.units); err != nil {
+			return nil, err
+		}
 	}
 	payload := map[string]any{
 		"invoice_type": "sales",
@@ -282,8 +315,8 @@ func (s *Service) raiseInvoice(ctx context.Context, data map[string]any, label s
 		"customer_id":  customerID,
 		"items":        []any{line},
 	}
-	if currency != "" {
-		payload["currency"] = currency
+	if in.currency != "" {
+		payload["currency"] = in.currency
 	}
 	return creator.Create(ctx, payload)
 }
@@ -291,6 +324,10 @@ func (s *Service) raiseInvoice(ctx context.Context, data map[string]any, label s
 // CompleteBooking marks a scheduled or confirmed booking completed and bills
 // it when it has a price and was not billed at the till.
 func (s *Service) CompleteBooking(ctx context.Context, data map[string]any) error {
+	return s.completeBooking(ctx, data, plugincaps.UnitPick{})
+}
+
+func (s *Service) completeBooking(ctx context.Context, data map[string]any, units plugincaps.UnitPick) error {
 	if data != nil && db.TxFromContext(ctx) == nil {
 		return apperr.Internal("completing a booking requires a transaction", nil)
 	}
@@ -303,12 +340,16 @@ func (s *Service) CompleteBooking(ctx context.Context, data map[string]any) erro
 	}); err != nil {
 		return err
 	}
-	return s.billBooking(ctx, data)
+	return s.billBooking(ctx, data, units)
 }
 
 // BillBooking bills a completed booking that has no invoice or sale: its
 // invoice was voided or credited, or it was completed before it had a price.
 func (s *Service) BillBooking(ctx context.Context, data map[string]any) error {
+	return s.billCompleted(ctx, data, plugincaps.UnitPick{})
+}
+
+func (s *Service) billCompleted(ctx context.Context, data map[string]any, units plugincaps.UnitPick) error {
 	if data == nil {
 		return apperr.Validation("appointment is required")
 	}
@@ -328,7 +369,7 @@ func (s *Service) BillBooking(ctx context.Context, data map[string]any) error {
 	if price <= 0 {
 		return apperr.Validation("this booking has no price to bill")
 	}
-	return s.billBooking(ctx, data)
+	return s.billBooking(ctx, data, units)
 }
 
 func (s *Service) invoiceCreator() (InvoiceCreator, error) {

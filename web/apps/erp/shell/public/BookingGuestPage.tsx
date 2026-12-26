@@ -272,6 +272,15 @@ function BookingForm({
   );
 }
 
+function confirmationText(visit: BookingVisit): string {
+  if (visit.emailed && visit.texted) {
+    return 'We are sending you a confirmation by email and by text message.';
+  }
+  if (visit.emailed) return 'We are sending you a confirmation by email.';
+  if (visit.texted) return 'We are sending you a confirmation by text message.';
+  return 'Write this down or keep the link below: no email is sent.';
+}
+
 function BookedPanel({ visit }: { readonly visit: BookingVisit }) {
   const heading = useRef<HTMLDivElement>(null);
   useEffect(() => heading.current?.focus(), []);
@@ -284,11 +293,7 @@ function BookedPanel({ visit }: { readonly visit: BookingVisit }) {
         className="flex items-start gap-2 outline-none"
       >
         <CheckCircle2Icon aria-hidden="true" className="mt-0.5 size-5 shrink-0 text-good" />
-        <p className="m-0 text-sm text-ink">
-          {visit.emailed
-            ? 'We are sending you a confirmation by email.'
-            : 'Write this down or keep the link below: no email is sent.'}
-        </p>
+        <p className="m-0 text-sm text-ink">{confirmationText(visit)}</p>
       </div>
       <VisitFacts visit={visit} />
       {visit.token && (

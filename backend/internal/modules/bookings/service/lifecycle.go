@@ -58,7 +58,8 @@ func (s *Service) CancelBooking(ctx context.Context, data map[string]any, reason
 }
 
 // MarkNoShow transitions a scheduled or confirmed appointment to no_show once
-// its start time (plus a grace period) has passed.
+// its start time (plus a grace period) has passed, and charges the company's
+// no-show fee when it asks one.
 func (s *Service) MarkNoShow(ctx context.Context, data map[string]any) error {
 	if data != nil {
 		start, err := parseAppointmentTime(data, "appointment_start")
@@ -69,12 +70,16 @@ func (s *Service) MarkNoShow(ctx context.Context, data map[string]any) error {
 			return err
 		}
 	}
-	return s.applyBookingTransition(ctx, "MarkNoShow", data, entityplugin.LifecycleTransition{
+	if err := s.applyBookingTransition(ctx, "MarkNoShow", data, entityplugin.LifecycleTransition{
 		From:           []string{"scheduled", "confirmed"},
 		To:             "no_show",
 		TimestampField: "no_show_at",
 		DefaultFrom:    "scheduled",
 		AlreadyMessage: "appointment is already marked no-show",
 		FromMessage:    "appointment can only be marked no-show from scheduled or confirmed status",
-	})
+	}); err != nil {
+		return err
+	}
+	s.chargeNoShow(ctx, data)
+	return nil
 }

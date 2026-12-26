@@ -96,7 +96,8 @@ func stockLinesFromItems(items []map[string]any, headerWarehouse string) ([]invo
 	index := map[string]int{}
 	for i, item := range items {
 		productID := strings.TrimSpace(conv.AsString(item["product_id"]))
-		if productID == "" {
+		// A no_stock line bills a booking's fee: nothing is handed over.
+		if productID == "" || conv.ToBool(item["no_stock"]) {
 			continue
 		}
 		qty, ok := conv.AsFloat64(item["quantity"])

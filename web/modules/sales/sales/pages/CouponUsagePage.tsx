@@ -17,6 +17,7 @@ import { useErpResource } from '@erp-platform/api/useErpResource';
 import { useErpCan, useErpCurrency } from '@erp/hooks/useErpSession';
 import { useQueryParam } from '@erp/hooks/useQueryParam';
 import { useScreenPref } from '@erp/hooks/useScreenPref';
+import { FirstVisitOrArchived } from '@erp/components/ArchivedOnlyEmpty';
 import { ButtonLink } from '@erp/components/ButtonLink';
 import { StatTile } from '@erp/components/charts/StatParts';
 import { TrendChart } from '@erp/components/charts/TrendChart';
@@ -341,24 +342,42 @@ export default function CouponUsagePage() {
           {coupons.error && !coupons.data ? (
             <SectionLoadFailed title="Could not load coupons." onRetry={coupons.reload} quiet />
           ) : firstVisit ? (
-            <EmptyStatePresentational
+            <FirstVisitOrArchived
+              entity="Coupon"
+              scope="sales-usage"
+              plural="coupons"
               icon={BadgePercentIcon}
-              title={mayCreate ? 'Add your first coupon' : 'No coupons yet'}
-              description={
-                mayCreate
-                  ? 'Add one coupon or make a batch of codes, then see how often customers redeem each one.'
-                  : 'Codes show here with how often customers redeem them.'
+              listPath={erpModulePath('sales', 'coupons')}
+              action={
+                mayCreate && (
+                  <ButtonLink
+                    to={`${erpModulePath('sales', 'coupons')}?new=1`}
+                    icon={<PlusIcon className="size-3.5" />}
+                  >
+                    New coupon
+                  </ButtonLink>
+                )
               }
             >
-              {mayCreate && (
-                <ButtonLink
-                  to={`${erpModulePath('sales', 'coupons')}?new=1`}
-                  icon={<PlusIcon className="size-3.5" />}
-                >
-                  New coupon
-                </ButtonLink>
-              )}
-            </EmptyStatePresentational>
+              <EmptyStatePresentational
+                icon={BadgePercentIcon}
+                title={mayCreate ? 'Add your first coupon' : 'No coupons yet'}
+                description={
+                  mayCreate
+                    ? 'Add one coupon or make a batch of codes, then see how often customers redeem each one.'
+                    : 'Codes show here with how often customers redeem them.'
+                }
+              >
+                {mayCreate && (
+                  <ButtonLink
+                    to={`${erpModulePath('sales', 'coupons')}?new=1`}
+                    icon={<PlusIcon className="size-3.5" />}
+                  >
+                    New coupon
+                  </ButtonLink>
+                )}
+              </EmptyStatePresentational>
+            </FirstVisitOrArchived>
           ) : (
             <DataTable
               label="Coupons by use"

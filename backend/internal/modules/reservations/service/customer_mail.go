@@ -18,7 +18,8 @@ import (
 func CustomerMail(deps pluginkit.ServiceDeps) visitmail.Desk {
 	return visitmail.Desk{
 		Deps: deps, Entity: reservationstypes.EntityReservation, Noun: "reservation",
-		On: func(s bookingsettings.Settings) bool { return s.ReservationEmails },
+		On:      func(s bookingsettings.Settings) bool { return s.ReservationEmails },
+		TextsOn: func(s bookingsettings.Settings) bool { return s.ReservationTexts },
 		Read: func(_ context.Context, row map[string]any) (visitmail.Visit, error) {
 			status := strings.ToLower(strings.TrimSpace(conv.AsString(row["status"])))
 			v := visitmail.Visit{
@@ -26,6 +27,7 @@ func CustomerMail(deps pluginkit.ServiceDeps) visitmail.Desk {
 				Expected: (status == "scheduled" || status == "confirmed") && depositStatus(row) != depositDue, Cancelled: status == "cancelled",
 				Name: conv.AsString(row["name"]), Email: conv.AsString(row["contact_email"]),
 				CustomerID: strings.TrimSpace(conv.AsString(row["customer_id"])),
+				Phone:      conv.AsString(row["contact_phone"]),
 			}
 			at, ok := reservationTime(row["reservation_time"])
 			if !ok {

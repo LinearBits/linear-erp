@@ -54,7 +54,7 @@ export const campaignsSurface = defineEntitySurface({
       type: 'longtext',
       column: false,
       editableIn: DRAFT,
-      hint: 'Your company’s name, your address and the link to stop these emails are added for you.',
+      hint: 'Leave an empty line between paragraphs. **bold**, *italic*, # Heading, - list, 1. numbered list, [words](https://address). {name} is the customer’s name. Your company’s name, your address and the link to stop these emails are added for you.',
     },
     {
       key: 'button_label',
@@ -72,6 +72,15 @@ export const campaignsSurface = defineEntitySurface({
       column: false,
       editableIn: DRAFT,
       placeholder: 'https://',
+    },
+    {
+      key: 'track_engagement',
+      label: 'Count opens and clicks',
+      type: 'boolean',
+      column: false,
+      editableIn: DRAFT,
+      defaultValue: true,
+      hint: 'Shows who opened the email and which links they followed. Opens are a rough count: some mail apps block pictures, and some load them before anyone looks. Off: the email has no counting picture and its links go straight to your addresses.',
     },
     {
       key: 'status',

@@ -1,12 +1,14 @@
 // Package bookingsettings is what a company chose about its appointments and
-// table reservations (Settings > Bookings): email to the customer and when a
-// deposit goes back. They are system_settings rows of the "bookings" category.
-// Nothing is emailed until the company switches it on.
+// table reservations (Settings > Bookings): email to the customer, when a
+// deposit goes back and what a missed appointment costs. They are
+// system_settings rows of the "bookings" category. Nothing is emailed or
+// charged until the company switches it on.
 package bookingsettings
 
 import (
 	"context"
 	"fmt"
+	"math"
 	"strconv"
 	"strings"
 
@@ -22,8 +24,11 @@ const Category = "bookings"
 const (
 	KeyAppointmentEmails = "appointment_emails"
 	KeyReservationEmails = "reservation_emails"
+	KeyAppointmentTexts  = "appointment_texts"
+	KeyReservationTexts  = "reservation_texts"
 	KeyReminderHours     = "reminder_hours"
 	KeyDepositReturn     = "deposit_return_hours"
+	KeyNoShowFeePercent  = "no_show_fee_percent"
 )
 
 const (
@@ -34,6 +39,8 @@ const (
 	DefaultDepositReturnHours = 24
 	// MaxDepositReturnHours is thirty days.
 	MaxDepositReturnHours = 720
+
+	MaxNoShowFeePercent = 100
 )
 
 // Settings are one company's choices.
@@ -42,11 +49,18 @@ type Settings struct {
 	// is booked, moved or cancelled, and reminded.
 	AppointmentEmails bool
 	ReservationEmails bool
+	// AppointmentTexts and ReservationTexts: the same messages by text, to the
+	// phone given for the booking. They need the company's text account.
+	AppointmentTexts bool
+	ReservationTexts bool
 	// ReminderHours is how long before the time the reminder goes; 0 is none.
 	ReminderHours int
 	// DepositReturnHours is how long before the table a guest has to cancel to
 	// get the deposit back.
 	DepositReturnHours int
+	// NoShowFeePercent is the part of an appointment's price a customer who
+	// did not come is charged; 0 charges nothing.
+	NoShowFeePercent float64
 }
 
 // Lister reads system_settings rows (plugincaps.CRUDPort satisfies it).
@@ -73,10 +87,16 @@ func Load(ctx context.Context, crud Lister, companyID string) (Settings, error) 
 			out.AppointmentEmails = value.(bool)
 		case KeyReservationEmails:
 			out.ReservationEmails = value.(bool)
+		case KeyAppointmentTexts:
+			out.AppointmentTexts = value.(bool)
+		case KeyReservationTexts:
+			out.ReservationTexts = value.(bool)
 		case KeyReminderHours:
 			out.ReminderHours, _ = wholeNumber(value)
 		case KeyDepositReturn:
 			out.DepositReturnHours, _ = wholeNumber(value)
+		case KeyNoShowFeePercent:
+			out.NoShowFeePercent, _ = number(value)
 		}
 	}
 	return out, nil
@@ -90,6 +110,10 @@ func Validate(key string, value any) error {
 		if _, ok := value.(bool); !ok {
 			return apperr.Validation("emails to customers are on or off")
 		}
+	case KeyAppointmentTexts, KeyReservationTexts:
+		if _, ok := value.(bool); !ok {
+			return apperr.Validation("texts to customers are on or off")
+		}
 	case KeyReminderHours:
 		if n, ok := wholeNumber(value); !ok || n < 0 || n > MaxReminderHours {
 			return apperr.Validation(fmt.Sprintf("remind customers 0 to %d hours before", MaxReminderHours))
@@ -97,6 +121,10 @@ func Validate(key string, value any) error {
 	case KeyDepositReturn:
 		if n, ok := wholeNumber(value); !ok || n < 0 || n > MaxDepositReturnHours {
 			return apperr.Validation(fmt.Sprintf("a guest gets the deposit back when they cancel 0 to %d hours before", MaxDepositReturnHours))
+		}
+	case KeyNoShowFeePercent:
+		if n, ok := number(value); !ok || n < 0 || n > MaxNoShowFeePercent {
+			return apperr.Validation(fmt.Sprintf("a customer who does not come is charged 0 to %d percent of the price", MaxNoShowFeePercent))
 		}
 	default:
 		return apperr.Validation(fmt.Sprintf("unknown bookings setting %q", key))
@@ -124,4 +152,23 @@ func wholeNumber(value any) (int, bool) {
 		return n, err == nil
 	}
 	return 0, false
+}
+
+func number(value any) (float64, bool) {
+	var n float64
+	switch v := value.(type) {
+	case float64:
+		n = v
+	case int:
+		n = float64(v)
+	case string:
+		parsed, err := strconv.ParseFloat(strings.TrimSpace(v), 64)
+		if err != nil {
+			return 0, false
+		}
+		n = parsed
+	default:
+		return 0, false
+	}
+	return n, !math.IsNaN(n) && !math.IsInf(n, 0)
 }

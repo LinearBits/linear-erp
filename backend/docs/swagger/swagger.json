@@ -518,7 +518,7 @@
           "Functions"
         ],
         "summary": "Invoke registered function",
-        "description": "Invokes a registered server function by name. The URL path sets `functionName` (see [HandleInvoke](https://github.com/linearbits/erp)). The JSON request body is the function payload. Requires `Content-Type: application/json`.\n\n**Registered function names (from codebase scan):**\n\n- `acceptInvitation`\n- `acceptOnlineOrder`\n- `acknowledgePerformanceReview`\n- `acquireAsset`\n- `activateContract`\n- `activateDepreciationSchedule`\n- `activateMembership`\n- `activateSubscription`\n- `activateVendor`\n- `addImportRows`\n- `adjustLeaveBalance`\n- `adjustRegisterCash`\n- `adjustStock`\n- `allocateLandedCosts`\n- `allocatePayment`\n- `applyCreditNote`\n- `applyOrderDeposits`\n- `applyPaymentToOpenInvoices`\n- `applyPromotions`\n- `approveBudget`\n- `approveBudgetLine`\n- `approveCommissionEntries`\n- `approveEmployeeLoan`\n- `approveExpense`\n- `approveFinalSettlement`\n- `approveLeaveRequest`\n- `approvePayrollPayItems`\n- `approvePayrollRun`\n- `approvePerformanceReview`\n- `approvePurchaseOrder`\n- `approveRmaRequest`\n- `approveRoleChange`\n- `approveStockCount`\n- `approveTaxReport`\n- `approveTimesheet`\n- `assignDashboardToRole`\n- `assignSuperAdmin`\n- `assignTenantAdmin`\n- `assignUserRole`\n- `assignUserRoles`\n- `awardRfq`\n- `bulkUpdateProducts`\n- `bulkUpdateUserRoles`\n- `calculateCommission`\n- `calculateLoyaltyPoints`\n- `cancelBooking`\n- `cancelEmployeeChange`\n- `cancelEmployeeLoan`\n- `cancelEvent`\n- `cancelExpense`\n- `cancelFinalSettlement`\n- `cancelImport`\n- `cancelLayaway`\n- `cancelLeaveRequest`\n- `cancelPayrollPayItem`\n- `cancelPayrollRun`\n- `cancelPromotion`\n- `cancelReservation`\n- `cancelSalesDelivery`\n- `cancelSchedule`\n- `cancelShift`\n- `cancelStockCount`\n- `cancelStockTransfer`\n- `cancelSubscription`\n- `cancelTrainingEnrollment`\n- `changeEmployeeJob`\n- `changeEmployeePIN`\n- `changeEmployeePay`\n- `changeLayawayDate`\n- `changePayrollBookingDate`\n- `checkImport`\n- `checkSaleApproval`\n- `checkSchedule`\n- `checkTenantHostAvailability`\n- `claimPosRemoteApproval`\n- `clockAttendance`\n- `closeBudget`\n- `closeEmployeeAccess`\n- `closeFiscalPeriod`\n- `closeRmaRequest`\n- `closeSupportCase`\n- `closeTicket`\n- `collectLayaway`\n- `completeBankSignOff`\n- `completeEvent`\n- `completeStockCount`\n- `completeTrainingEnrollment`\n- `confirmBooking`\n- `confirmReservation`\n- `confirmSalesDelivery`\n- `convertCurrency`\n- `convertEnquiry`\n- `convertQuotation`\n- `correctPaidHours`\n- `createCustomRole`\n- `createDocumentLink`\n- `createImport`\n- `createLayaway`\n- `createLeaveRequest`\n- `createPrivacyRequest`\n- `createRmaFromDocument`\n- `createSalesDelivery`\n- `createStockCount`\n- `createStockTransfer`\n- `createUserWithDetails`\n- `decideApprovalRequest`\n- `decidePosRemoteApproval`\n- `decidePrivacyRequest`\n- `decidePurchaseRequest`\n- `declineOnlineOrder`\n- `deleteCustomRole`\n- `deleteReportSchedule`\n- `deleteTenantSsoConfig`\n- `deleteTenantWorkspace`\n- `deleteUser`\n- `deleteWebhook`\n- `deleteWidgetInstance`\n- `depositStoreCredit`\n- `discardOfflineSale`\n- `discardOpeningBalances`\n- `dispatchSalesDelivery`\n- `disposeAsset`\n- `documentLocking`\n- `draftReorderOrders`\n- `draftSisterBill`\n- `duplicateVariant`\n- `edgeFunctionsInvoke`\n- `emailPurchaseOrder`\n- `emailSaleReceipt`\n- `emailSalesDocument`\n- `endApprovalStandIn`\n- `endCustomerPageVisits`\n- `escalateSupportCase`\n- `escalateTicket`\n- `evaluateDiscountApproval`\n- `evaluateOverringPolicy`\n- `evaluatePosCheckoutValidate`\n- `evaluatePosReturnPolicy`\n- `evaluatePosSessionClosePolicy`\n- `evaluatePosSessionOpenPolicy`\n- `executeWorkflow`\n- `expirePromotion`\n- `findDoubleCustomers`\n- `findEnquiryCustomers`\n- `findShiftCover`\n- `findTillOrders`\n- `finishFollowUp`\n- `generateTaxReport`\n- `getAPAgingReport`\n- `getARAgingReport`\n- `getAccessReview`\n- `getAttendanceNotOnTimesheet`\n- `getBalanceSheet`\n- `getBankReconciliation`\n- `getBankSignOff`\n- `getBatchTrace`\n- `getBillMatching`\n- `getBookingCancellation`\n- `getBookingPage`\n- `getBudgetVsActual`\n- `getCOGSReport`\n- `getCampaignProgress`\n- `getCashFlow`\n- `getCashForecast`\n- `getCollectionHistory`\n- `getCollectionsWorklist`\n- `getCommissionPayout`\n- `getCompanyMail`\n- `getConsolidatedStatements`\n- `getCostCenterDefaults`\n- `getCustomRolePermissions`\n- `getCustomer`\n- `getCustomerInsights`\n- `getCustomerPage`\n- `getCustomerStatement`\n- `getDashboardData`\n- `getDashboardSales`\n- `getEInvoice`\n- `getEInvoiceFile`\n- `getEmployeeChanges`\n- `getFinalSettlement`\n- `getFinanceMetrics`\n- `getForecastOutlook`\n- `getHRSettings`\n- `getImport`\n- `getInventoryHubStats`\n- `getInventoryValuation`\n- `getInvoiceEmail`\n- `getInvoiceMetrics`\n- `getInvoiceQr`\n- `getItemUnits`\n- `getJournalSchedules`\n- `getKPIMetrics`\n- `getLeaveReviewDetails`\n- `getLedgerAnomalies`\n- `getLowStockItems`\n- `getMembershipPeriods`\n- `getModuleSettings`\n- `getMyApprovalRequests`\n- `getMyAttendance`\n- `getMyEmployeeProfile`\n- `getMyLeave`\n- `getMyLoans`\n- `getMyPayslips`\n- `getMyReviews`\n- `getMySessions`\n- `getMyShifts`\n- `getMyTraining`\n- `getOnlineOrderPage`\n- `getOpenItems`\n- `getOpeningBalances`\n- `getOrderDeposits`\n- `getOrderPromising`\n- `getPaidHours`\n- `getPaymentWithholding`\n- `getPayrollBankFile`\n- `getPayrollRegister`\n- `getPayrollYearSummary`\n- `getPendingApprovals`\n- `getPendingTimesheetApprovalIds`\n- `getPerformanceReviewActor`\n- `getPlatformAccessRows`\n- `getPlatformAuditLogs`\n- `getPlatformDeletedWorkspaceContents`\n- `getPlatformDeletedWorkspaces`\n- `getPlatformIntegrationStatus`\n- `getPlatformTenants`\n- `getPlatformUsers`\n- `getPosFeatureSwitches`\n- `getPosInitData`\n- `getPosTerminalConfig`\n- `getPosUsers`\n- `getPostingAccounts`\n- `getPrivacyCopyLink`\n- `getPrivacyRequest`\n- `getPrivacySettings`\n- `getProductComponents`\n- `getProductNavigation`\n- `getProductQuickStats`\n- `getProductSupply`\n- `getProductVariants`\n- `getProfitLoss`\n- `getProfitLossByCostCenter`\n- `getPurchaseOrderApproveOutcomes`\n- `getPurchaseOrderMetrics`\n- `getPurchaseOrderPdf`\n- `getQuotationMetrics`\n- `getRecentSales`\n- `getRefundableCredit`\n- `getReorderPlan`\n- `getReservationDeposit`\n- `getReturnMetrics`\n- `getRmaSource`\n- `getSaleExchangeCredit`\n- `getSaleReceipt`\n- `getSaleTaxRates`\n- `getSalesAnalytics`\n- `getSalesDeliveryParts`\n- `getSalesDocumentPdf`\n- `getSalesOrderFulfilment`\n- `getSalesOrderMetrics`\n- `getSellableTracking`\n- `getSessions`\n- `getSetupAdminEligibility`\n- `getShopDashboard`\n- `getShopSetupStatus`\n- `getSignedAccessReview`\n- `getSisterCompanies`\n- `getSisterDocument`\n- `getSisterDocuments`\n- `getSisterPaymentChoices`\n- `getSisterPayments`\n- `getStaffDatesComingUp`\n- `getStockCountSheet`\n- `getStockCountUnits`\n- `getStockValueAsOf`\n- `getSubledgerReconciliation`\n- `getSystemHealth`\n- `getTaxSummary`\n- `getTenantSsoConfig`\n- `getTenantWorkspacePolicies`\n- `getTicketReplyTarget`\n- `getTillOrder`\n- `getTopProducts`\n- `getTransactionReport`\n- `getTrialBalance`\n- `getUnsettledCardSales`\n- `getUser`\n- `getUserCompanies`\n- `getUserRoles`\n- `getUsers`\n- `getVendorScorecards`\n- `getWarehouseStock`\n- `getWebhookLogs`\n- `getWithholdingReport`\n- `getWorkflowSettingsInfo`\n- `getWorkspaceExportLink`\n- `getWorkspaceSignInRules`\n- `getWorkspaceUsage`\n- `hireApplicant`\n- `importBankStatement`\n- `importPayrollPayItems`\n- `importVariantsFromCsv`\n- `invoiceSalesOrder`\n- `issueCreditNote`\n- `issueGoodwillStoreCredit`\n- `issueTicket`\n- `keepOrderDeposit`\n- `launchPromotion`\n- `linkRmaDocument`\n- `listAppointmentMessages`\n- `listApprovalStandIns`\n- `listAssignableMembers`\n- `listAttachments`\n- `listBatchStock`\n- `listBuiltInRoles`\n- `listCampaignPeople`\n- `listCompanyUserSessions`\n- `listCustomFields`\n- `listCustomerConsents`\n- `listCustomerContacts`\n- `listCustomerPageVisits`\n- `listDashboardTemplates`\n- `listDeadLetterLogs`\n- `listDocumentLinks`\n- `listFollowUps`\n- `listInteractions`\n- `listMadeItems`\n- `listMakeableItems`\n- `listMentionableMembers`\n- `listOnlineOrders`\n- `listPendingRefunds`\n- `listPendingSaleJournals`\n- `listPermissionPairs`\n- `listPrivacyRequests`\n- `listReportDatasets`\n- `listReportFieldValues`\n- `listReportScheduleRuns`\n- `listReportSchedules`\n- `listReservationMessages`\n- `listRoleAssignments`\n- `listSalespeople`\n- `listSegmentChoices`\n- `listSegmentMembers`\n- `listUserAccessSummaries`\n- `listWebhooks`\n- `listWidgetInstances`\n- `listWidgetTypes`\n- `listWorkspaceExports`\n- `lockBudgetLine`\n- `lockFiscalPeriod`\n- `logCollectionContact`\n- `logInteraction`\n- `lookupBarcode`\n- `makeEInvoice`\n- `makeInvoiceRecurring`\n- `makeItems`\n- `markCommissionEntriesPaid`\n- `markNoShow`\n- `markOnlineOrderReady`\n- `markPayslipPaymentFailed`\n- `markPendingRefundManual`\n- `markReservationNoShow`\n- `matchBankStatementLine`\n- `matchBankStatementLines`\n- `mergeCustomers`\n- `module_background_start`\n- `module_shutdown`\n- `moveMembersUp`\n- `openPosSession`\n- `orderCustomFields`\n- `orderPurchaseRequest`\n- `pausePromotion`\n- `pauseSubscription`\n- `payOutEmployeeLoan`\n- `payPayrollRun`\n- `payTaxReturn`\n- `payoutTips`\n- `planReplenishment`\n- `platformDeleteTenant`\n- `platformHoldWorkspaceErasure`\n- `platformListPlans`\n- `platformRestoreTenant`\n- `platformRunJob`\n- `platformSavePlan`\n- `platformSetTenantActive`\n- `postDepreciationEntry`\n- `postJournal`\n- `postOpeningBalances`\n- `prepareFinalSettlement`\n- `previewCampaign`\n- `previewCollectionNotice`\n- `previewCreditNote`\n- `previewCustomerMerge`\n- `previewLeaveRequest`\n- `previewMakeItems`\n- `previewPermissionPairs`\n- `previewReceiptTemplate`\n- `previewSegmentRules`\n- `printSaleReceipt`\n- `processPayroll`\n- `processReturn`\n- `processSaleTransaction`\n- `processVoidTransaction`\n- `productEditHistory`\n- `provisionNewTenant`\n- `publicRegisterCustomer`\n- `publishEvent`\n- `publishForecast`\n- `publishSchedule`\n- `queryWidgetData`\n- `queryWidgetsData`\n- `quickReceive`\n- `quoteLayaway`\n- `quoteMembership`\n- `receivePurchaseOrder`\n- `receiveRmaRequest`\n- `receiveStockTransfer`\n- `recordCustomerConsent`\n- `recordEmployeeLoanRepayment`\n- `recordPaidExpense`\n- `recordPettyCashExpense`\n- `recordPosProductClick`\n- `recordSisterPayment`\n- `recordWithholdingCertificate`\n- `redeemReward`\n- `redeemTicket`\n- `refreshSegment`\n- `refundCredit`\n- `refundExchangeCredit`\n- `refundOrderDeposit`\n- `registerWebhook`\n- `reimburseExpense`\n- `rejectEmployeeDocument`\n- `rejectEmployeeLoan`\n- `rejectExpense`\n- `rejectLeaveRequest`\n- `rejectPerformanceReview`\n- `rejectRmaRequest`\n- `rejectTimesheet`\n- `releaseStockReservation`\n- `remitPayrollLiability`\n- `removeAttachment`\n- `removeBankStatementLines`\n- `removeCompanyMail`\n- `removeCustomerContact`\n- `removePermissionPair`\n- `renewMembership`\n- `reopenBankSignOff`\n- `reopenFiscalPeriod`\n- `reopenRmaRequest`\n- `reopenStockCount`\n- `reopenTaxReport`\n- `reopenTimesheet`\n- `replaceBookingPageLink`\n- `replaceCustomerPageLink`\n- `replaceOnlineOrderLink`\n- `requestMyLoan`\n- `requestPasswordReset`\n- `requestPosRemoteApproval`\n- `requestWorkspaceExport`\n- `rescheduleEmployeeLoan`\n- `resendTicketReply`\n- `resendVerificationEmail`\n- `reserveStock`\n- `resetPasswordWithToken`\n- `resetUserMFA`\n- `resetUserPassword`\n- `resolveBulkPrices`\n- `resolveDashboardForUser`\n- `resolveOfflineReturn`\n- `resolvePosRegisterContext`\n- `resolvePrice`\n- `resolveSupportCase`\n- `resolveTicket`\n- `resumePromotion`\n- `resumeSubscription`\n- `retireCustomField`\n- `retryDeadLetter`\n- `retryPendingSaleJournals`\n- `returnKeptDeposit`\n- `revalueForeignCurrency`\n- `reverseEmployeeLoanEntry`\n- `reverseJournal`\n- `reverseLandedCost`\n- `reverseOpeningBalances`\n- `reversePayrollRun`\n- `reverseTaxPayment`\n- `revokeDocumentLink`\n- `revokeUserRole`\n- `revokeUserRoles`\n- `revokeUserSessions`\n- `runDepreciation`\n- `runReport`\n- `saveApprovalStandIn`\n- `saveBookingPage`\n- `saveCompanyMail`\n- `saveCustomField`\n- `saveCustomerContact`\n- `saveCustomerPage`\n- `saveDashboardTemplate`\n- `saveModuleSettings`\n- `saveOnlineOrderPage`\n- `saveOpeningBalances`\n- `savePermissionPair`\n- `savePrivacySettings`\n- `saveReportSchedule`\n- `saveStockCountLines`\n- `saveWarehouseLevels`\n- `saveWidgetInstance`\n- `scheduleEvent`\n- `seedChartOfAccounts`\n- `sellMembership`\n- `sendCampaignTest`\n- `sendCollectionNotice`\n- `sendCustomerPageLink`\n- `sendPasswordResetEmail`\n- `sendReportSchedule`\n- `sendTestWebhook`\n- `sessionOperations`\n- `setBatchHold`\n- `setCostCenterDefault`\n- `setJournalRecurrence`\n- `setJournalReversalDate`\n- `setPosFeatureSwitches`\n- `setPostingAccount`\n- `setProductComponents`\n- `setReportScheduleActive`\n- `setSegmentRules`\n- `setSisterCompany`\n- `setWorkflowRuleSwitches`\n- `settleBookingCancellation`\n- `settleCardClearing`\n- `settleCustomerDue`\n- `settleEnquiry`\n- `settleReservationDeposit`\n- `settleRmaRequest`\n- `setupAdmin`\n- `shipStockTransfer`\n- `signOffAccessReview`\n- `startCampaign`\n- `startEvent`\n- `startImport`\n- `startMyTrainingEnrollment`\n- `startStockCount`\n- `startTrainingEnrollment`\n- `stopCampaign`\n- `stopJournalRecurrence`\n- `submitExpenseForApproval`\n- `submitPayrollRun`\n- `submitPerformanceReview`\n- `submitRmaRequest`\n- `submitTaxReport`\n- `submitTimesheet`\n- `suspendMembership`\n- `suspendVendor`\n- `takeOrderDeposit`\n- `takeReservationDeposit`\n- `terminateBenefitEnrollment`\n- `terminateContract`\n- `trackSession`\n- `trainForecastModel`\n- `transferFunds`\n- `undoImport`\n- `undoMadeItems`\n- `undoReservationDeposit`\n- `unmatchBankStatementLine`\n- `updateCustomRolePermissions`\n- `updateHRSettings`\n- `updateMyEmployeeProfile`\n- `updateSalesDelivery`\n- `updateTenantSsoConfig`\n- `updateTenantWorkspacePolicies`\n- `updateUser`\n- `updateUserRoleAssignment`\n- `updateWebhook`\n- `updateWorkspaceSignInRules`\n- `validateBarcodesUnique`\n- `validateInvitationToken`\n- `validatePermission`\n- `validateReturn`\n- `validateSecurityAction`\n- `verifyEmail`\n- `verifyEmployeeDocument`\n- `verifyEmployeePIN`\n- `verifyManagerCredentials`\n- `voidCommissionEntries`\n- `voidFundTransfer`\n- `voidPaymentAccounting`\n- `voidSisterPayment`\n- `voidTicket`\n- `waiveReservationDeposit`\n- `withdrawMyLoanRequest`\n- `writeOffEmployeeLoan`",
+        "description": "Invokes a registered server function by name. The URL path sets `functionName` (see [HandleInvoke](https://github.com/linearbits/erp)). The JSON request body is the function payload. Requires `Content-Type: application/json`.\n\n**Registered function names (from codebase scan):**\n\n- `acceptInvitation`\n- `acceptOnlineOrder`\n- `acknowledgePerformanceReview`\n- `acquireAsset`\n- `activateContract`\n- `activateDepreciationSchedule`\n- `activateMembership`\n- `activateSubscription`\n- `activateVendor`\n- `addImportRows`\n- `adjustLeaveBalance`\n- `adjustRegisterCash`\n- `adjustStock`\n- `allocateLandedCosts`\n- `allocatePayment`\n- `applyCreditNote`\n- `applyOrderDeposits`\n- `applyPaymentToOpenInvoices`\n- `applyPromotions`\n- `approveBudget`\n- `approveBudgetLine`\n- `approveCommissionEntries`\n- `approveEmployeeLoan`\n- `approveExpense`\n- `approveFinalSettlement`\n- `approveLeaveRequest`\n- `approvePayrollPayItems`\n- `approvePayrollRun`\n- `approvePerformanceReview`\n- `approvePurchaseOrder`\n- `approveRmaRequest`\n- `approveRoleChange`\n- `approveStockCount`\n- `approveTaxReport`\n- `approveTimesheet`\n- `assignDashboardToRole`\n- `assignSuperAdmin`\n- `assignTenantAdmin`\n- `assignUserRole`\n- `assignUserRoles`\n- `awardRfq`\n- `bulkUpdateProducts`\n- `bulkUpdateUserRoles`\n- `calculateCommission`\n- `calculateLoyaltyPoints`\n- `cancelBooking`\n- `cancelEmployeeChange`\n- `cancelEmployeeLoan`\n- `cancelEvent`\n- `cancelExpense`\n- `cancelFinalSettlement`\n- `cancelImport`\n- `cancelLayaway`\n- `cancelLeaveRequest`\n- `cancelPayrollPayItem`\n- `cancelPayrollRun`\n- `cancelPromotion`\n- `cancelReservation`\n- `cancelSalesDelivery`\n- `cancelSchedule`\n- `cancelShift`\n- `cancelStockCount`\n- `cancelStockTransfer`\n- `cancelSubscription`\n- `cancelTrainingEnrollment`\n- `changeEmployeeJob`\n- `changeEmployeePIN`\n- `changeEmployeePay`\n- `changeLayawayDate`\n- `changePayrollBookingDate`\n- `checkImport`\n- `checkSaleApproval`\n- `checkSchedule`\n- `checkTenantHostAvailability`\n- `claimPosRemoteApproval`\n- `clockAttendance`\n- `closeBudget`\n- `closeEmployeeAccess`\n- `closeFiscalPeriod`\n- `closeRmaRequest`\n- `closeSupportCase`\n- `closeTicket`\n- `collectLayaway`\n- `completeBankSignOff`\n- `completeEvent`\n- `completeStockCount`\n- `completeTrainingEnrollment`\n- `confirmBooking`\n- `confirmReservation`\n- `confirmSalesDelivery`\n- `convertCurrency`\n- `convertEnquiry`\n- `convertQuotation`\n- `correctPaidHours`\n- `createCustomRole`\n- `createDocumentLink`\n- `createImport`\n- `createLayaway`\n- `createLeaveRequest`\n- `createPrivacyRequest`\n- `createRmaFromDocument`\n- `createSalesDelivery`\n- `createStockCount`\n- `createStockTransfer`\n- `createUserWithDetails`\n- `decideApprovalRequest`\n- `decidePosRemoteApproval`\n- `decidePrivacyRequest`\n- `decidePurchaseRequest`\n- `declineOnlineOrder`\n- `deleteCustomRole`\n- `deleteReportSchedule`\n- `deleteTenantSsoConfig`\n- `deleteTenantWorkspace`\n- `deleteUser`\n- `deleteWebhook`\n- `deleteWidgetInstance`\n- `depositStoreCredit`\n- `discardOfflineSale`\n- `discardOpeningBalances`\n- `dispatchSalesDelivery`\n- `disposeAsset`\n- `documentLocking`\n- `draftReorderOrders`\n- `draftSisterBill`\n- `duplicateVariant`\n- `edgeFunctionsInvoke`\n- `emailPurchaseOrder`\n- `emailSaleReceipt`\n- `emailSalesDocument`\n- `endApprovalStandIn`\n- `endCustomerPageVisits`\n- `escalateSupportCase`\n- `escalateTicket`\n- `evaluateDiscountApproval`\n- `evaluateOverringPolicy`\n- `evaluatePosCheckoutValidate`\n- `evaluatePosReturnPolicy`\n- `evaluatePosSessionClosePolicy`\n- `evaluatePosSessionOpenPolicy`\n- `executeWorkflow`\n- `expirePromotion`\n- `findDoubleCustomers`\n- `findEnquiryCustomers`\n- `findShiftCover`\n- `findTillOrders`\n- `finishFollowUp`\n- `generateTaxReport`\n- `getAPAgingReport`\n- `getARAgingReport`\n- `getAccessReview`\n- `getAttendanceNotOnTimesheet`\n- `getBalanceSheet`\n- `getBankReconciliation`\n- `getBankSignOff`\n- `getBatchTrace`\n- `getBillMatching`\n- `getBookingCancellation`\n- `getBookingPage`\n- `getBudgetVsActual`\n- `getCOGSReport`\n- `getCampaignProgress`\n- `getCashFlow`\n- `getCashForecast`\n- `getCollectionHistory`\n- `getCollectionsWorklist`\n- `getCommissionPayout`\n- `getCompanyMail`\n- `getCompanyText`\n- `getConsolidatedStatements`\n- `getCostCenterDefaults`\n- `getCustomRolePermissions`\n- `getCustomer`\n- `getCustomerInsights`\n- `getCustomerPage`\n- `getCustomerStatement`\n- `getDashboardData`\n- `getDashboardSales`\n- `getEInvoice`\n- `getEInvoiceFile`\n- `getEmployeeChanges`\n- `getFinalSettlement`\n- `getFinanceMetrics`\n- `getForecastOutlook`\n- `getHRSettings`\n- `getImport`\n- `getInventoryHubStats`\n- `getInventoryValuation`\n- `getInvoiceEmail`\n- `getInvoiceMetrics`\n- `getInvoiceQr`\n- `getItemUnits`\n- `getJournalSchedules`\n- `getKPIMetrics`\n- `getLeaveReviewDetails`\n- `getLedgerAnomalies`\n- `getLowStockItems`\n- `getMembershipPeriods`\n- `getModuleSettings`\n- `getMyApprovalRequests`\n- `getMyAttendance`\n- `getMyEmployeeProfile`\n- `getMyLeave`\n- `getMyLoans`\n- `getMyPayslips`\n- `getMyReviews`\n- `getMySessions`\n- `getMyShifts`\n- `getMyTraining`\n- `getOnlineOrderPage`\n- `getOnlinePaymentAttempts`\n- `getOnlinePayments`\n- `getOpenItems`\n- `getOpeningBalances`\n- `getOrderDeposits`\n- `getOrderPromising`\n- `getPaidHours`\n- `getPaymentWithholding`\n- `getPayrollBankFile`\n- `getPayrollRegister`\n- `getPayrollYearSummary`\n- `getPendingApprovals`\n- `getPendingTimesheetApprovalIds`\n- `getPerformanceReviewActor`\n- `getPlatformAccessRows`\n- `getPlatformAuditLogs`\n- `getPlatformDeletedWorkspaceContents`\n- `getPlatformDeletedWorkspaces`\n- `getPlatformIntegrationStatus`\n- `getPlatformTenants`\n- `getPlatformUsers`\n- `getPosFeatureSwitches`\n- `getPosInitData`\n- `getPosTerminalConfig`\n- `getPosUsers`\n- `getPostingAccounts`\n- `getPrivacyCopyLink`\n- `getPrivacyRequest`\n- `getPrivacySettings`\n- `getProductComponents`\n- `getProductNavigation`\n- `getProductQuickStats`\n- `getProductSupply`\n- `getProductVariants`\n- `getProfitLoss`\n- `getProfitLossByCostCenter`\n- `getPurchaseOrderApproveOutcomes`\n- `getPurchaseOrderMetrics`\n- `getPurchaseOrderPdf`\n- `getQuotationMetrics`\n- `getRecentSales`\n- `getRefundableCredit`\n- `getReorderPlan`\n- `getReservationDeposit`\n- `getReturnMetrics`\n- `getRmaSource`\n- `getSaleExchangeCredit`\n- `getSaleReceipt`\n- `getSaleTaxRates`\n- `getSalesAnalytics`\n- `getSalesDeliveryParts`\n- `getSalesDocumentPdf`\n- `getSalesOrderFulfilment`\n- `getSalesOrderMetrics`\n- `getSellableTracking`\n- `getSessions`\n- `getSetupAdminEligibility`\n- `getShopDashboard`\n- `getShopSetupStatus`\n- `getSignedAccessReview`\n- `getSisterCompanies`\n- `getSisterDocument`\n- `getSisterDocuments`\n- `getSisterPaymentChoices`\n- `getSisterPayments`\n- `getStaffDatesComingUp`\n- `getStockCountSheet`\n- `getStockCountUnits`\n- `getStockValueAsOf`\n- `getSubledgerReconciliation`\n- `getSystemHealth`\n- `getTaxSummary`\n- `getTenantSsoConfig`\n- `getTenantWorkspacePolicies`\n- `getTicketReplyTarget`\n- `getTillOrder`\n- `getTopProducts`\n- `getTransactionReport`\n- `getTrialBalance`\n- `getUnsettledCardSales`\n- `getUser`\n- `getUserCompanies`\n- `getUserRoles`\n- `getUsers`\n- `getVendorScorecards`\n- `getWarehouseStock`\n- `getWebhookLogs`\n- `getWithholdingReport`\n- `getWorkflowSettingsInfo`\n- `getWorkspaceExportLink`\n- `getWorkspaceSignInRules`\n- `getWorkspaceUsage`\n- `hireApplicant`\n- `importBankStatement`\n- `importPayrollPayItems`\n- `importVariantsFromCsv`\n- `invoiceSalesOrder`\n- `issueCreditNote`\n- `issueGoodwillStoreCredit`\n- `issueTicket`\n- `keepOrderDeposit`\n- `launchPromotion`\n- `linkRmaDocument`\n- `listAppointmentMessages`\n- `listApprovalStandIns`\n- `listAssignableMembers`\n- `listAttachments`\n- `listBatchStock`\n- `listBuiltInRoles`\n- `listCampaignPeople`\n- `listCompanyUserSessions`\n- `listCustomFields`\n- `listCustomerConsents`\n- `listCustomerContacts`\n- `listCustomerPageVisits`\n- `listDashboardTemplates`\n- `listDeadLetterLogs`\n- `listDocumentLinks`\n- `listFollowUps`\n- `listInteractions`\n- `listMadeItems`\n- `listMakeableItems`\n- `listMentionableMembers`\n- `listOnlineOrders`\n- `listPendingRefunds`\n- `listPendingSaleJournals`\n- `listPermissionPairs`\n- `listPrivacyRequests`\n- `listReportDatasets`\n- `listReportFieldValues`\n- `listReportScheduleRuns`\n- `listReportSchedules`\n- `listReservationMessages`\n- `listRoleAssignments`\n- `listSalespeople`\n- `listSegmentChoices`\n- `listSegmentMembers`\n- `listUserAccessSummaries`\n- `listWebhooks`\n- `listWidgetInstances`\n- `listWidgetTypes`\n- `listWorkspaceExports`\n- `lockBudgetLine`\n- `lockFiscalPeriod`\n- `logCollectionContact`\n- `logInteraction`\n- `lookupBarcode`\n- `makeEInvoice`\n- `makeInvoiceRecurring`\n- `makeItems`\n- `markCommissionEntriesPaid`\n- `markNoShow`\n- `markOnlineOrderReady`\n- `markOnlinePaymentReviewed`\n- `markPayslipPaymentFailed`\n- `markPendingRefundManual`\n- `markReservationNoShow`\n- `matchBankStatementLine`\n- `matchBankStatementLines`\n- `mergeCustomers`\n- `module_background_start`\n- `module_shutdown`\n- `moveMembersUp`\n- `openPosSession`\n- `orderCustomFields`\n- `orderPurchaseRequest`\n- `pausePromotion`\n- `pauseSubscription`\n- `payOutEmployeeLoan`\n- `payPayrollRun`\n- `payTaxReturn`\n- `payoutTips`\n- `planReplenishment`\n- `platformDeleteTenant`\n- `platformHoldWorkspaceErasure`\n- `platformListPlans`\n- `platformRestoreTenant`\n- `platformRunJob`\n- `platformSavePlan`\n- `platformSetTenantActive`\n- `postDepreciationEntry`\n- `postJournal`\n- `postOpeningBalances`\n- `prepareFinalSettlement`\n- `previewCampaign`\n- `previewCampaignMail`\n- `previewCollectionNotice`\n- `previewCreditNote`\n- `previewCustomerMerge`\n- `previewLeaveRequest`\n- `previewMakeItems`\n- `previewPermissionPairs`\n- `previewReceiptTemplate`\n- `previewSegmentRules`\n- `printSaleReceipt`\n- `processPayroll`\n- `processReturn`\n- `processSaleTransaction`\n- `processVoidTransaction`\n- `productEditHistory`\n- `provisionNewTenant`\n- `publicRegisterCustomer`\n- `publishEvent`\n- `publishForecast`\n- `publishSchedule`\n- `queryWidgetData`\n- `queryWidgetsData`\n- `quickReceive`\n- `quoteLayaway`\n- `quoteMembership`\n- `receivePurchaseOrder`\n- `receiveRmaRequest`\n- `receiveStockTransfer`\n- `recordCustomerConsent`\n- `recordEmployeeLoanRepayment`\n- `recordPaidExpense`\n- `recordPettyCashExpense`\n- `recordPosProductClick`\n- `recordSisterPayment`\n- `recordWithholdingCertificate`\n- `redeemReward`\n- `redeemTicket`\n- `refreshSegment`\n- `refundCredit`\n- `refundExchangeCredit`\n- `refundOnlineOrder`\n- `refundOrderDeposit`\n- `registerWebhook`\n- `reimburseExpense`\n- `rejectEmployeeDocument`\n- `rejectEmployeeLoan`\n- `rejectExpense`\n- `rejectLeaveRequest`\n- `rejectPerformanceReview`\n- `rejectRmaRequest`\n- `rejectTimesheet`\n- `releaseStockReservation`\n- `remitPayrollLiability`\n- `removeAttachment`\n- `removeBankStatementLines`\n- `removeCompanyMail`\n- `removeCompanyText`\n- `removeCustomerContact`\n- `removeOnlinePayments`\n- `removePermissionPair`\n- `renewMembership`\n- `reopenBankSignOff`\n- `reopenFiscalPeriod`\n- `reopenRmaRequest`\n- `reopenStockCount`\n- `reopenTaxReport`\n- `reopenTimesheet`\n- `replaceBookingPageLink`\n- `replaceCustomerPageLink`\n- `replaceOnlineOrderLink`\n- `requestMyLoan`\n- `requestPasswordReset`\n- `requestPosRemoteApproval`\n- `requestWorkspaceExport`\n- `rescheduleEmployeeLoan`\n- `resendTicketReply`\n- `resendVerificationEmail`\n- `reserveStock`\n- `resetPasswordWithToken`\n- `resetUserMFA`\n- `resetUserPassword`\n- `resolveBulkPrices`\n- `resolveDashboardForUser`\n- `resolveOfflineReturn`\n- `resolvePosRegisterContext`\n- `resolvePrice`\n- `resolveSupportCase`\n- `resolveTicket`\n- `resumePromotion`\n- `resumeSubscription`\n- `retireCustomField`\n- `retryDeadLetter`\n- `retryPendingSaleJournals`\n- `returnKeptDeposit`\n- `revalueForeignCurrency`\n- `reverseEmployeeLoanEntry`\n- `reverseJournal`\n- `reverseLandedCost`\n- `reverseOpeningBalances`\n- `reversePayrollRun`\n- `reverseTaxPayment`\n- `revokeDocumentLink`\n- `revokeUserRole`\n- `revokeUserRoles`\n- `revokeUserSessions`\n- `runDepreciation`\n- `runReport`\n- `saveApprovalStandIn`\n- `saveBookingPage`\n- `saveCompanyMail`\n- `saveCompanyText`\n- `saveCustomField`\n- `saveCustomerContact`\n- `saveCustomerPage`\n- `saveDashboardTemplate`\n- `saveModuleSettings`\n- `saveOnlineOrderPage`\n- `saveOnlinePayments`\n- `saveOpeningBalances`\n- `savePermissionPair`\n- `savePrivacySettings`\n- `saveReportSchedule`\n- `saveStockCountLines`\n- `saveWarehouseLevels`\n- `saveWidgetInstance`\n- `scheduleEvent`\n- `seedChartOfAccounts`\n- `sellMembership`\n- `sendCampaignTest`\n- `sendCollectionNotice`\n- `sendCustomerPageLink`\n- `sendPasswordResetEmail`\n- `sendReportSchedule`\n- `sendTestWebhook`\n- `sessionOperations`\n- `setBatchHold`\n- `setCostCenterDefault`\n- `setJournalRecurrence`\n- `setJournalReversalDate`\n- `setPosFeatureSwitches`\n- `setPostingAccount`\n- `setProductComponents`\n- `setReportScheduleActive`\n- `setSegmentRules`\n- `setSisterCompany`\n- `setWorkflowRuleSwitches`\n- `settleBookingCancellation`\n- `settleCardClearing`\n- `settleCustomerDue`\n- `settleEnquiry`\n- `settleReservationDeposit`\n- `settleRmaRequest`\n- `setupAdmin`\n- `shipStockTransfer`\n- `signOffAccessReview`\n- `startCampaign`\n- `startEvent`\n- `startImport`\n- `startMyTrainingEnrollment`\n- `startStockCount`\n- `startTrainingEnrollment`\n- `stopCampaign`\n- `stopJournalRecurrence`\n- `submitExpenseForApproval`\n- `submitPayrollRun`\n- `submitPerformanceReview`\n- `submitRmaRequest`\n- `submitTaxReport`\n- `submitTimesheet`\n- `suspendMembership`\n- `suspendVendor`\n- `takeOrderDeposit`\n- `takeReservationDeposit`\n- `terminateBenefitEnrollment`\n- `terminateContract`\n- `trackSession`\n- `trainForecastModel`\n- `transferFunds`\n- `undoImport`\n- `undoMadeItems`\n- `undoReservationDeposit`\n- `unmatchBankStatementLine`\n- `updateCustomRolePermissions`\n- `updateHRSettings`\n- `updateMyEmployeeProfile`\n- `updateSalesDelivery`\n- `updateTenantSsoConfig`\n- `updateTenantWorkspacePolicies`\n- `updateUser`\n- `updateUserRoleAssignment`\n- `updateWebhook`\n- `updateWorkspaceSignInRules`\n- `validateBarcodesUnique`\n- `validateInvitationToken`\n- `validatePermission`\n- `validateReturn`\n- `validateSecurityAction`\n- `verifyEmail`\n- `verifyEmployeeDocument`\n- `verifyEmployeePIN`\n- `verifyManagerCredentials`\n- `voidCommissionEntries`\n- `voidFundTransfer`\n- `voidPaymentAccounting`\n- `voidSisterPayment`\n- `voidTicket`\n- `waiveReservationDeposit`\n- `withdrawMyLoanRequest`\n- `writeOffEmployeeLoan`",
         "parameters": [
           {
             "name": "functionName",
@@ -22679,6 +22679,10 @@
                   "phone": {
                     "type": "string"
                   },
+                  "email": {
+                    "type": "string",
+                    "description": "Optional. The guest is emailed when the order arrives, is accepted, is ready and is declined."
+                  },
                   "address": {
                     "type": "string"
                   },
@@ -22689,6 +22693,10 @@
                     "type": "string",
                     "minLength": 32,
                     "maxLength": 64
+                  },
+                  "pay_online": {
+                    "type": "boolean",
+                    "description": "The guest pays by card on the page, where the page lets them choose (`payment` is `choice`). The answer then has `pay`, and `order-visits/pay` opens the page to pay on."
                   }
                 },
                 "required": [
@@ -22970,7 +22978,7 @@
           "Modules"
         ],
         "summary": "Cancel your order",
-        "description": "Cancels the order behind the guest's own link, until the restaurant accepted it.",
+        "description": "Cancels the order behind the guest's own link, until the restaurant accepted it. What the guest paid for it online goes back to them.",
         "security": [],
         "requestBody": {
           "required": true,
@@ -23024,6 +23032,158 @@
           },
           "409": {
             "description": "The restaurant already accepted the order",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Too many requests from this address",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/public/order-visits/pay": {
+      "post": {
+        "tags": [
+          "Modules"
+        ],
+        "summary": "Start paying your order online",
+        "description": "Opens the payment provider's page for the order behind the guest's own link and answers with its address in `url`. The amount is always what the server says the order costs. Asking again while that page is open answers with the same page.",
+        "security": [],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "token": {
+                    "type": "string",
+                    "description": "The guest's own link, from the answer to the order."
+                  }
+                },
+                "required": [
+                  "token"
+                ]
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Envelope"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Invalid request",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "No open page or order behind this link",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "The order cannot be paid online now: it is paid, called off, its time to pay ran out, or the restaurant does not take online payments",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Too many requests from this address",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/public/order-visits/paid": {
+      "post": {
+        "tags": [
+          "Modules"
+        ],
+        "summary": "Come back from paying your order",
+        "description": "Asks the payment provider where the payment of the order behind the guest's own link stands, records the answer, and returns the order as `order-visits/view` does. The page shows only what the server says in `pay`.",
+        "security": [],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "token": {
+                    "type": "string",
+                    "description": "The guest's own link, from the answer to the order."
+                  }
+                },
+                "required": [
+                  "token"
+                ]
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Envelope"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Invalid request",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "No open page or order behind this link",
             "content": {
               "application/problem+json": {
                 "schema": {
@@ -23628,13 +23788,185 @@
         }
       }
     },
+    "/api/v1/public/customer-visits/pay": {
+      "post": {
+        "tags": [
+          "Modules"
+        ],
+        "summary": "Start paying one of the customer's invoices online",
+        "description": "Opens the payment provider's page for what is still due of the invoice and answers with its address in `url`.",
+        "security": [],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "session": {
+                    "type": "string"
+                  },
+                  "document": {
+                    "type": "string",
+                    "enum": [
+                      "invoice"
+                    ]
+                  },
+                  "id": {
+                    "type": "string"
+                  }
+                },
+                "required": [
+                  "session",
+                  "document",
+                  "id"
+                ]
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Envelope"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "No open visit behind this token, or no such record of this customer",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "The invoice cannot be paid online now: it is settled, a payment is being processed, or the company does not take online payments",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Something in the request is missing or not valid",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Too many requests from this address",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/public/customer-visits/paid": {
+      "post": {
+        "tags": [
+          "Modules"
+        ],
+        "summary": "Open one of the customer's invoices after paying",
+        "description": "The same answer as `document`, after asking the payment provider whether the open payment went through.",
+        "security": [],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "session": {
+                    "type": "string"
+                  },
+                  "document": {
+                    "type": "string",
+                    "enum": [
+                      "invoice"
+                    ]
+                  },
+                  "id": {
+                    "type": "string"
+                  }
+                },
+                "required": [
+                  "session",
+                  "document",
+                  "id"
+                ]
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Envelope"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "No open visit behind this token, or no such record of this customer",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Something in the request is missing or not valid",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Too many requests from this address",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/v1/public/shared-documents/view": {
       "post": {
         "tags": [
           "Modules"
         ],
         "summary": "Open a shared document",
-        "description": "A quotation, sales order, invoice, credit note or statement behind its link, and how to pay what is due.",
+        "description": "A quotation, sales order, invoice, credit note or statement behind its link, how to pay what is due, and in `online` whether an invoice can be paid online now.",
         "security": [],
         "requestBody": {
           "required": true,
@@ -23867,6 +24199,239 @@
         }
       }
     },
+    "/api/v1/public/shared-documents/pay": {
+      "post": {
+        "tags": [
+          "Modules"
+        ],
+        "summary": "Start paying a shared invoice online",
+        "description": "Opens the payment provider's page for what is still due of the invoice behind the link and answers with its address in `url`. The amount is always what the server says is due. Asking again while that page is open answers with the same page.",
+        "security": [],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "token": {
+                    "type": "string"
+                  }
+                },
+                "required": [
+                  "token"
+                ]
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Envelope"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "The link does not work: made up, expired, revoked, or switched off",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "The invoice cannot be paid online now: it is settled, a payment is being processed, or the company does not take online payments",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Something in the request is missing or not valid",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Too many requests from this address",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/public/shared-documents/paid": {
+      "post": {
+        "tags": [
+          "Modules"
+        ],
+        "summary": "Open a shared document after paying",
+        "description": "The same answer as `view`, after asking the payment provider whether the open payment went through. Nothing is taken from the request as proof of payment.",
+        "security": [],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "token": {
+                    "type": "string"
+                  }
+                },
+                "required": [
+                  "token"
+                ]
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Envelope"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "The link does not work: made up, expired, revoked, or switched off",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Something in the request is missing or not valid",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Too many requests from this address",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/public/payment-webhooks/{provider}/{key}": {
+      "post": {
+        "tags": [
+          "Modules"
+        ],
+        "summary": "Receive a payment provider's webhook",
+        "description": "The address a company pastes into its own payment provider account. The key in the path names the company; the body is believed only when its signature matches that company's signing secret. Answers 200 once what the message says is stored, so the provider sends it again otherwise.",
+        "security": [],
+        "parameters": [
+          {
+            "name": "provider",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "enum": [
+                "stripe"
+              ]
+            }
+          },
+          {
+            "name": "key",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Stored",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Envelope"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "The signature does not match, is too old, or the message cannot be read",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "No company has this address",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Too many requests from this address",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/v1/ai/bill/files": {
       "post": {
         "tags": [
@@ -24075,6 +24640,105 @@
         }
       }
     },
+    "/api/v1/public/campaign-mail/l/{link}/{token}": {
+      "get": {
+        "tags": [
+          "Modules"
+        ],
+        "summary": "Follow a link of a campaign mail",
+        "description": "Sends the reader on to the address the campaign was started with, and counts that they followed it. The address comes from the campaign, never from the request. A reader who stopped the mail is sent on and not counted.",
+        "security": [],
+        "parameters": [
+          {
+            "name": "link",
+            "in": "path",
+            "required": true,
+            "description": "The link, from the campaign mail.",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "token",
+            "in": "path",
+            "required": true,
+            "description": "The reader's own part of the link, from the campaign mail.",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "302": {
+            "description": "On to the address of the link"
+          },
+          "404": {
+            "description": "No such link, in plain words",
+            "content": {
+              "text/plain": {
+                "schema": {
+                  "type": "string"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Too many requests from this address",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "Try again in a moment",
+            "content": {
+              "text/plain": {
+                "schema": {
+                  "type": "string"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/public/campaign-mail/o/{token}": {
+      "get": {
+        "tags": [
+          "Modules"
+        ],
+        "summary": "The image that tells a campaign mail was opened",
+        "description": "Always answers the same picture of one clear dot, whoever asks and whatever the address holds, and counts the reader when the mail is one of a campaign that counts. Mail programs that block pictures or fetch them ahead make the count a rough one.",
+        "security": [],
+        "parameters": [
+          {
+            "name": "token",
+            "in": "path",
+            "required": true,
+            "description": "The reader's own address of the picture, from the campaign mail.",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "The picture",
+            "content": {
+              "image/gif": {
+                "schema": {
+                  "type": "string",
+                  "format": "binary"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/v1/public/stop-emails": {
       "post": {
         "tags": [
@@ -24263,6 +24927,92 @@
           },
           "404": {
             "description": "No open company or mail behind this link",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Too many requests from this address",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/public/text-replies/{key}": {
+      "post": {
+        "tags": [
+          "Modules"
+        ],
+        "summary": "Take a reply to a company's text messages from Twilio",
+        "description": "Twilio calls this when somebody answers a company's text. STOP ends the texts to that number and START allows them again. The request must carry Twilio's signature, made with the company's own auth token; nothing is changed without it.",
+        "security": [],
+        "parameters": [
+          {
+            "name": "key",
+            "in": "path",
+            "required": true,
+            "description": "The key in the company's replies address, shown on its Text messages settings page.",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "X-Twilio-Signature",
+            "in": "header",
+            "required": true,
+            "description": "Twilio's signature of the address and the form fields.",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/x-www-form-urlencoded": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "AccountSid": {
+                    "type": "string"
+                  },
+                  "From": {
+                    "type": "string"
+                  },
+                  "Body": {
+                    "type": "string"
+                  },
+                  "OptOutType": {
+                    "type": "string"
+                  }
+                }
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Taken. The body is an empty TwiML answer, so nothing is texted back.",
+            "content": {
+              "text/xml": {
+                "schema": {
+                  "type": "string"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "No account behind this key, or the signature is not that account's",
             "content": {
               "application/problem+json": {
                 "schema": {
@@ -28153,6 +28903,9 @@
           "button_url": {
             "type": "string"
           },
+          "clicked_count": {
+            "type": "integer"
+          },
           "company_id": {
             "type": "string"
           },
@@ -28185,6 +28938,9 @@
           },
           "name": {
             "type": "string"
+          },
+          "opened_count": {
+            "type": "integer"
           },
           "people_count": {
             "type": "integer"
@@ -28219,6 +28975,9 @@
           "tenant_id": {
             "format": "uuid",
             "type": "string"
+          },
+          "track_engagement": {
+            "type": "boolean"
           },
           "updated_at": {
             "format": "date-time",
@@ -44786,6 +45545,7 @@
     "getCollectionsWorklist",
     "getCommissionPayout",
     "getCompanyMail",
+    "getCompanyText",
     "getConsolidatedStatements",
     "getCostCenterDefaults",
     "getCustomRolePermissions",
@@ -44827,6 +45587,8 @@
     "getMyShifts",
     "getMyTraining",
     "getOnlineOrderPage",
+    "getOnlinePaymentAttempts",
+    "getOnlinePayments",
     "getOpenItems",
     "getOpeningBalances",
     "getOrderDeposits",
@@ -44983,6 +45745,7 @@
     "markCommissionEntriesPaid",
     "markNoShow",
     "markOnlineOrderReady",
+    "markOnlinePaymentReviewed",
     "markPayslipPaymentFailed",
     "markPendingRefundManual",
     "markReservationNoShow",
@@ -45014,6 +45777,7 @@
     "postOpeningBalances",
     "prepareFinalSettlement",
     "previewCampaign",
+    "previewCampaignMail",
     "previewCollectionNotice",
     "previewCreditNote",
     "previewCustomerMerge",
@@ -45056,6 +45820,7 @@
     "refreshSegment",
     "refundCredit",
     "refundExchangeCredit",
+    "refundOnlineOrder",
     "refundOrderDeposit",
     "registerWebhook",
     "reimburseExpense",
@@ -45071,7 +45836,9 @@
     "removeAttachment",
     "removeBankStatementLines",
     "removeCompanyMail",
+    "removeCompanyText",
     "removeCustomerContact",
+    "removeOnlinePayments",
     "removePermissionPair",
     "removePosStaff",
     "renewMembership",
@@ -45126,12 +45893,14 @@
     "saveApprovalStandIn",
     "saveBookingPage",
     "saveCompanyMail",
+    "saveCompanyText",
     "saveCustomField",
     "saveCustomerContact",
     "saveCustomerPage",
     "saveDashboardTemplate",
     "saveModuleSettings",
     "saveOnlineOrderPage",
+    "saveOnlinePayments",
     "saveOpeningBalances",
     "savePermissionPair",
     "savePrivacySettings",
@@ -46687,6 +47456,7 @@
     "getCollectionsWorklist",
     "getCommissionPayout",
     "getCompanyMail",
+    "getCompanyText",
     "getConsolidatedStatements",
     "getCostCenterDefaults",
     "getCustomRolePermissions",
@@ -46728,6 +47498,8 @@
     "getMyShifts",
     "getMyTraining",
     "getOnlineOrderPage",
+    "getOnlinePaymentAttempts",
+    "getOnlinePayments",
     "getOpenItems",
     "getOpeningBalances",
     "getOrderDeposits",
@@ -46863,6 +47635,7 @@
     "planReplenishment",
     "platformListPlans",
     "previewCampaign",
+    "previewCampaignMail",
     "previewCollectionNotice",
     "previewCustomerMerge",
     "previewLeaveRequest",

@@ -633,6 +633,14 @@
   },
   {
     "method": "GET",
+    "pattern": "/api/v1/public/campaign-mail/l/{link}/{token}"
+  },
+  {
+    "method": "GET",
+    "pattern": "/api/v1/public/campaign-mail/o/{token}"
+  },
+  {
+    "method": "GET",
     "pattern": "/api/v1/public/customer-pages/{link}"
   },
   {
@@ -650,6 +658,14 @@
   {
     "method": "POST",
     "pattern": "/api/v1/public/customer-visits/open"
+  },
+  {
+    "method": "POST",
+    "pattern": "/api/v1/public/customer-visits/paid"
+  },
+  {
+    "method": "POST",
+    "pattern": "/api/v1/public/customer-visits/pay"
   },
   {
     "method": "POST",
@@ -697,7 +713,19 @@
   },
   {
     "method": "POST",
+    "pattern": "/api/v1/public/order-visits/paid"
+  },
+  {
+    "method": "POST",
+    "pattern": "/api/v1/public/order-visits/pay"
+  },
+  {
+    "method": "POST",
     "pattern": "/api/v1/public/order-visits/view"
+  },
+  {
+    "method": "POST",
+    "pattern": "/api/v1/public/payment-webhooks/{provider}/{key}"
   },
   {
     "method": "POST",
@@ -737,6 +765,14 @@
   },
   {
     "method": "POST",
+    "pattern": "/api/v1/public/shared-documents/paid"
+  },
+  {
+    "method": "POST",
+    "pattern": "/api/v1/public/shared-documents/pay"
+  },
+  {
+    "method": "POST",
     "pattern": "/api/v1/public/shared-documents/pdf"
   },
   {
@@ -770,6 +806,10 @@
   {
     "method": "GET",
     "pattern": "/api/v1/public/system/workspace-exports/{id}"
+  },
+  {
+    "method": "POST",
+    "pattern": "/api/v1/public/text-replies/{key}"
   },
   {
     "method": "GET",

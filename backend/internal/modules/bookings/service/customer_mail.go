@@ -1,6 +1,7 @@
 package service
 
 import (
+	"cmp"
 	"context"
 	"strings"
 
@@ -20,12 +21,14 @@ const erpBookingOrigin = "erp"
 func CustomerMail(deps pluginkit.ServiceDeps, manageURL func(context.Context, map[string]any) (string, error)) visitmail.Desk {
 	return visitmail.Desk{
 		Deps: deps, Entity: types.EntityAppointment, Noun: "appointment", ManageURL: manageURL,
-		On: func(s bookingsettings.Settings) bool { return s.AppointmentEmails },
+		On:      func(s bookingsettings.Settings) bool { return s.AppointmentEmails },
+		TextsOn: func(s bookingsettings.Settings) bool { return s.AppointmentTexts },
 		Read: func(ctx context.Context, row map[string]any) (visitmail.Visit, error) {
 			v := visitmail.Visit{
 				Title: "Appointment",
 				Name:  conv.AsString(row["invitee_name"]), Email: conv.AsString(row["invitee_email"]),
 				CustomerID: strings.TrimSpace(conv.AsString(row["customer_id"])),
+				Phone:      cmp.Or(strings.TrimSpace(conv.AsString(row["invitee_phone"])), strings.TrimSpace(conv.AsString(row["contact_phone"]))),
 			}
 			start, err := parseAppointmentTime(row, "appointment_start")
 			if err != nil || start == nil {

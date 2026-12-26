@@ -1,4 +1,5 @@
-import { useRef, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
+import { useNavigate, useSearchParams } from 'react-router-dom';
 import { FileXIcon } from 'lucide-react';
 import {
   Btn,
@@ -17,26 +18,73 @@ import {
   answerQuotation,
   downloadSharedPdf,
   fetchSharedDocument,
+  fetchSharedPaid,
+  keepSharedLink,
+  keptSharedLink,
+  payShared,
   type QuotationAnswer,
   type SharedDocument,
 } from '@erp/platform/sharedDocumentApi';
 import { CompanyPage, CompanyPanel, useCompanyPageTitle, usePageToken } from './CompanyPage';
 import { DocumentView, said } from './DocumentView';
+import { cameBackAs, PayOnline, usePaidRead, type CameBack } from './OnlinePayment';
 import { useGuestRead } from './useGuestRead';
 
-/** `/erp/shared#<token>`: one document, for whoever has its link. */
+/**
+ * `/erp/shared#<token>`: one document, for whoever has its link. A reader who
+ * paid comes back to `/erp/shared?pay=…` without the link, which this tab kept.
+ */
 export function SharedDocumentPage() {
-  const token = usePageToken();
-  return <Shared key={token} token={token} />;
+  const inAddress = usePageToken();
+  const [params] = useSearchParams();
+  const navigate = useNavigate();
+  const [arrival] = useState(() => {
+    const cameBack = cameBackAs(params.get('pay'));
+    return { cameBack, token: cameBack && !inAddress ? keptSharedLink() : '' };
+  });
+  const token = inAddress || arrival.token;
+  const returning = params.has('pay');
+  useEffect(() => {
+    if (!returning) return;
+    keepSharedLink('');
+    void navigate(
+      { search: '', hash: token ? `#${encodeURIComponent(token)}` : '' },
+      { replace: true },
+    );
+  }, [returning, token, navigate]);
+  if (arrival.cameBack && !token)
+    return (
+      <CompanyPage title="Document">
+        <CompanyPanel>
+          <EmptyState
+            icon={<FileXIcon />}
+            title="Open your link again"
+            hint="This tab no longer knows which document you were paying. Open the link you were sent: the document shows what was paid."
+          />
+        </CompanyPanel>
+      </CompanyPage>
+    );
+  return <Shared key={token} token={token} cameBack={arrival.cameBack} />;
 }
 
-function Shared({ token }: { readonly token: string }) {
+function Shared({
+  token,
+  cameBack,
+}: {
+  readonly token: string;
+  readonly cameBack: CameBack | null;
+}) {
+  const paid = usePaidRead(
+    cameBack,
+    (signal) => fetchSharedDocument(token, signal),
+    (signal) => fetchSharedPaid(token, signal),
+  );
   const {
     data,
     error: failure,
     retry,
     put: setDoc,
-  } = useGuestRead(['shared-document', token], (signal) => fetchSharedDocument(token, signal));
+  } = useGuestRead(['shared-document', token], paid.read);
   const gone = failure instanceof ErpApiError && failure.status === 404;
   const doc = gone ? null : data;
   const error = failure ? { gone, text: said(failure, 'The document could not be opened.') } : null;
@@ -48,8 +96,13 @@ function Shared({ token }: { readonly token: string }) {
         token={token}
         doc={doc}
         problem={error?.text ?? null}
+        cameBack={cameBack}
         onChange={setDoc}
         onReload={retry}
+        onCheck={() => {
+          paid.askNext();
+          retry();
+        }}
       />
     );
   return (
@@ -84,21 +137,38 @@ function OpenDocument({
   token,
   doc,
   problem,
+  cameBack,
   onChange,
   onReload,
+  onCheck,
 }: {
   readonly token: string;
   readonly doc: SharedDocument;
   readonly problem: string | null;
+  readonly cameBack: CameBack | null;
   readonly onChange: (doc: SharedDocument) => void;
   readonly onReload: () => void;
+  readonly onCheck: () => void;
 }) {
   return (
     <DocumentView
       doc={doc}
       savePdf={() => downloadSharedPdf(token)}
       problem={problem}
-      note={<QuotationNote doc={doc} />}
+      note={
+        <>
+          <QuotationNote doc={doc} />
+          <PayOnline
+            doc={doc}
+            cameBack={cameBack}
+            start={() => {
+              keepSharedLink(token);
+              return payShared(token);
+            }}
+            onCheck={onCheck}
+          />
+        </>
+      }
     >
       {doc.quotation?.state === 'open' && (
         <AnswerForm token={token} doc={doc} onAnswered={onChange} onReload={onReload} />

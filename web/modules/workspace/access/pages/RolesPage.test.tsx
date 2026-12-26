@@ -42,6 +42,28 @@ describe('the roles page', () => {
     expect(within(builtIn).getByText('Sells at the till, takes returns.')).toBeTruthy();
   });
 
+  it('does not call a role the first once custom roles were made and deleted', async () => {
+    mocks.list.mockImplementation(
+      async (_entity: string, options: { filter?: Record<string, unknown> }) =>
+        options.filter?.['include_archived']
+          ? { items: [{ id: 'r9' }], total: 1 }
+          : { items: [], total: 0 },
+    );
+    render(
+      <MemoryRouter>
+        <RolesPage />
+      </MemoryRouter>,
+    );
+    expect(await screen.findByText('No custom roles now')).toBeTruthy();
+    expect(screen.getByText(/The custom roles made here were deleted\./)).toBeTruthy();
+    expect(screen.queryByText('Create your first custom role')).toBeNull();
+    expect(screen.getByRole('link', { name: 'Start from a template' })).toBeTruthy();
+    expect(mocks.list).toHaveBeenCalledWith(
+      'Role',
+      expect.objectContaining({ filter: { include_archived: true }, size: 1 }),
+    );
+  });
+
   it('keeps the built-in roles out of a search and out of a list that has them', async () => {
     await show([], '/?q=night');
     expect(await screen.findByText('No role matches that search')).toBeTruthy();

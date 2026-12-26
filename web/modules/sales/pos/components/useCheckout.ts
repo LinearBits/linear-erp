@@ -65,6 +65,7 @@ const NOTHING_PAID: TenderSummary = {
   loyalty: 0,
   storeCredit: 0,
   exchangeCredit: 0,
+  prepaid: 0,
   cash: 0,
   card: 0,
   referenced: 0,
@@ -446,6 +447,15 @@ export function useCheckout({
         // The server issues and loads the cards: a sale that sells one cannot wait offline.
         setPayError(
           'The connection dropped. Gift cards are sold only online: retry once the till is back online, or take the gift card off the sale.',
+        );
+      } else if (
+        scope &&
+        isLikelyOfflineError(err) &&
+        entries.some((e) => e.method === 'prepaid_order')
+      ) {
+        // Only the server knows what is held for the order: the sale cannot wait offline.
+        setPayError(
+          'The connection dropped. This order was paid online, and the sale that takes that payment needs the server: retry once the till is back online.',
         );
       } else if (
         scope &&

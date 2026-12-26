@@ -49,6 +49,14 @@ func TestReturnedBeyondInvoicedCountsEarlierNotes(t *testing.T) {
 	if _, over := returnedBeyondInvoiced(invoice, nil, note("sheet", "single", 1, true)); !over {
 		t.Fatal("a variant the invoice never sold was restocked")
 	}
+	// A booking's fee names a product and hands nothing over.
+	fee := []any{map[string]any{"product_id": "knife", "quantity": 1.0, "no_stock": true}}
+	if _, over := returnedBeyondInvoiced(fee, nil, note("knife", "", 1, true)); !over {
+		t.Fatal("a knife that never left came back from a fee invoice")
+	}
+	if _, over := returnedBeyondInvoiced(fee, nil, note("knife", "", 1, false)); over {
+		t.Fatal("crediting a fee without goods was refused")
+	}
 }
 
 // The last of three part credit notes on a tax-exclusive invoice of 1.00 +

@@ -19,6 +19,7 @@ import { useReviewResource } from '@erp/components/useReviewResource';
 import { useErpCan } from '@erp/hooks/useErpSession';
 import { useQueryParam, useQueryText } from '@erp/hooks/useQueryParam';
 import { useScreenPref } from '@erp/hooks/useScreenPref';
+import { FirstVisitOrArchived } from '@erp/components/ArchivedOnlyEmpty';
 import { DataTable, type DataTableColumn } from '@erp/components/DataTable';
 import { useIsNarrowViewport } from '@erp/components/MobileEntityCardList';
 import { ErpPage } from '@erp/components/ErpPage';
@@ -37,6 +38,7 @@ import { StockMatrixReview } from './StockMatrixReview';
 
 const PAGE_SIZE = 25;
 const PRODUCT_FIELDS = ['id', 'name', 'sku', 'reorder_level', 'unit_of_measure'];
+const TRACKED = { track_inventory: true };
 const MODES = [
   { value: 'all', label: 'All items' },
   { value: 'low', label: 'Low or out', tone: 'warn' as const },
@@ -105,7 +107,7 @@ export default function StockMatrixPage() {
           page,
           size: PAGE_SIZE,
           sort: 'name',
-          filter: { track_inventory: true },
+          filter: TRACKED,
           fields: PRODUCT_FIELDS,
           signal,
         });
@@ -416,19 +418,33 @@ export default function StockMatrixPage() {
             <Skeleton className="h-10 w-2/3" />
           </div>
         ) : firstVisit ? (
-          <EmptyStatePresentational
+          <FirstVisitOrArchived
+            entity="Product"
+            scope="stock-matrix"
+            filter={TRACKED}
+            plural="tracked products"
             icon={PackageSearchIcon}
-            title={canCreateProduct ? 'Add a product that tracks stock' : 'No tracked items yet'}
-            description="Each product that tracks stock shows here with what every warehouse holds of it."
+            listPath={canOpenProduct ? erpModulePath('catalog', 'products') : undefined}
+            action={
+              canCreateProduct && (
+                <NewButton noun="product" to={`${erpModulePath('catalog', 'products')}?new=1`} />
+              )
+            }
           >
-            {canCreateProduct ? (
-              <NewButton noun="product" to={`${erpModulePath('catalog', 'products')}?new=1`} />
-            ) : canOpenProduct ? (
-              <TextLink to={erpModulePath('catalog', 'products')} size="sm">
-                Products
-              </TextLink>
-            ) : null}
-          </EmptyStatePresentational>
+            <EmptyStatePresentational
+              icon={PackageSearchIcon}
+              title={canCreateProduct ? 'Add a product that tracks stock' : 'No tracked items yet'}
+              description="Each product that tracks stock shows here with what every warehouse holds of it."
+            >
+              {canCreateProduct ? (
+                <NewButton noun="product" to={`${erpModulePath('catalog', 'products')}?new=1`} />
+              ) : canOpenProduct ? (
+                <TextLink to={erpModulePath('catalog', 'products')} size="sm">
+                  Products
+                </TextLink>
+              ) : null}
+            </EmptyStatePresentational>
+          </FirstVisitOrArchived>
         ) : layout === 'review' && visible.length > 0 ? (
           <StockMatrixReview
             rows={visible}

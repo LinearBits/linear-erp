@@ -63,6 +63,11 @@ const AdvisoryLockKeySegments int64 = 0x6c62_6a6f_6316
 // campaigns that are going out.
 const AdvisoryLockKeyCampaigns int64 = 0x6c62_6a6f_6318
 
+// AdvisoryLockKeyOnlineOrderPayments serializes looking after the online
+// orders whose guests pay on the page: unpaid ones that ran out of time and
+// refunds that did not go through.
+const AdvisoryLockKeyOnlineOrderPayments int64 = 0x6c62_6a6f_6319
+
 // RunPeriodicLocked is RunPeriodic whose ticks run on exactly one replica: each
 // tick takes the job's Postgres advisory lock (non-blocking) and is skipped on
 // the replicas that do not get it. With a nil db (tests) the lock is a no-op.

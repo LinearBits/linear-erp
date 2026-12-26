@@ -73,7 +73,7 @@ const sold = {
 describe('CancellationPanel', () => {
   it('shows it is loading, then a failure that can be tried again', () => {
     show();
-    expect(screen.getByLabelText('Loading what this cancellation costs')).toBeTruthy();
+    expect(screen.getByLabelText('Loading the fee and refund of this booking')).toBeTruthy();
     cleanup();
     api.error = 'The server is away.';
     show();

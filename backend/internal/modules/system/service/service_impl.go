@@ -73,7 +73,7 @@ func NewService(deps pluginkit.ServiceDeps, authSvc plugincaps.AuthServicePort, 
 			AccountSID: deps.Config.TwilioAccountSID,
 			AuthToken:  deps.Config.TwilioAuthToken,
 			FromNumber: deps.Config.TwilioFromNumber,
-		}),
+		}, deps.EgressPort),
 		captcha: captcha.NewTurnstile(deps.Config.TurnstileSiteKey, deps.Config.TurnstileSecret).
 			WithExpectations(signupCaptchaExpectations(deps.Config)),
 	}

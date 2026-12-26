@@ -375,6 +375,9 @@ func returnedBeyondInvoiced(invoiceItems any, returnedBefore map[string]float64,
 	sold := map[string]float64{}
 	shippedBatches := map[string]bool{}
 	for _, l := range decodeCreditLines(invoiceItems) {
+		if l.NoStock {
+			continue
+		}
 		sold[creditLineKey(l)] += l.Quantity
 		for _, b := range l.Batches {
 			sold[creditBatchKey(l, b.BatchNumber)] += b.Quantity

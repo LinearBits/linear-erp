@@ -42,6 +42,17 @@ func (s *Service) Mount(r chi.Router) {
 	publicpage.Writes(r, s.deps, "order_page_cancel", func(r chi.Router) {
 		r.Post("/order-visits/cancel", visit(func(r *http.Request, v visitRequest) (any, error) { return s.Cancel(r.Context(), v.Token) }))
 	})
+	// Each of these asks the payment provider, so they have their own buckets.
+	publicpage.Writes(r, s.deps, "order_page_pay", func(r chi.Router) {
+		r.Post("/order-visits/pay", publicpage.Handler(pluginID, "order_visit_pay", func(r *http.Request, v visitRequest) (any, error) {
+			return s.Pay(r.Context(), v.Token)
+		}))
+	})
+	publicpage.Writes(r, s.deps, "order_page_paid", func(r chi.Router) {
+		r.Post("/order-visits/paid", publicpage.Handler(pluginID, "order_visit_paid", func(r *http.Request, v visitRequest) (any, error) {
+			return s.Paid(r.Context(), v.Token)
+		}))
+	})
 }
 
 type visitRequest struct {

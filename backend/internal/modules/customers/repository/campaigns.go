@@ -23,6 +23,24 @@ const (
 // Campaign is the mail of a campaign and how far it got.
 type Campaign struct {
 	ID, Name, SegmentID, Subject, Message, ButtonLabel, ButtonURL, Status string
+	// Counts says whether the campaign counts who opened its mail and who
+	// followed its links.
+	Counts bool
+}
+
+// CampaignState is how far a campaign got and how many of its readers opened
+// the mail and followed a link.
+type CampaignState struct {
+	Status, WaitingFor string
+	Counts             bool
+	Opened, Clicked    int64
+}
+
+// CampaignLink is an address the campaign's mail links to. Key names it in the
+// mail; People followed it, Clicks times in all.
+type CampaignLink struct {
+	ID, CampaignID, Key, URL, Label string
+	People, Clicks                  int64
 }
 
 // CampaignReach is how many members of a segment a campaign gets to.
@@ -40,6 +58,9 @@ type CampaignPerson struct {
 	ID, CustomerID, Status, Reason, Name, Email string
 	SettledAt                                   *time.Time
 	Agreed                                      bool
+	// OpenedAt and ClickedAt are the first time; Opens and Clicks count all.
+	OpenedAt, ClickedAt *time.Time
+	Opens, Clicks       int
 }
 
 // reached is the head of a query over the members of segment $3. agreed is
@@ -82,22 +103,35 @@ func (r *PostgresRepository) ReachOf(ctx context.Context, segmentID string) (Cam
 // HoldCampaign locks a campaign until the transaction ends. pgx.ErrNoRows when
 // the company has none with the id.
 func (r *PostgresRepository) HoldCampaign(ctx context.Context, id string) (Campaign, error) {
+	return r.campaign(ctx, id, " FOR UPDATE")
+}
+
+// Campaign reads a campaign. pgx.ErrNoRows when the company has none with the
+// id.
+func (r *PostgresRepository) Campaign(ctx context.Context, id string) (Campaign, error) {
+	return r.campaign(ctx, id, "")
+}
+
+func (r *PostgresRepository) campaign(ctx context.Context, id, lock string) (Campaign, error) {
 	scope := tenant.FromContext(ctx)
 	var c Campaign
 	err := db.Querier(ctx, r.Pool).QueryRow(ctx, `
-		SELECT id, name, COALESCE(segment_id, ''), subject, message, button_label, button_url, status FROM customer_campaigns
-		 WHERE tenant_id = $1 AND company_id = $2 AND id = $3 AND deleted_at IS NULL FOR UPDATE`,
+		SELECT id, name, COALESCE(segment_id, ''), subject, message, button_label, button_url, status, track_engagement FROM customer_campaigns
+		 WHERE tenant_id = $1 AND company_id = $2 AND id = $3 AND deleted_at IS NULL`+lock,
 		scope.TenantID, scope.CompanyID, id).
-		Scan(&c.ID, &c.Name, &c.SegmentID, &c.Subject, &c.Message, &c.ButtonLabel, &c.ButtonURL, &c.Status)
+		Scan(&c.ID, &c.Name, &c.SegmentID, &c.Subject, &c.Message, &c.ButtonLabel, &c.ButtonURL, &c.Status, &c.Counts)
 	return c, err
 }
 
-// CampaignState is a campaign's status and what it is waiting for.
-func (r *PostgresRepository) CampaignState(ctx context.Context, id string) (status, waitingFor string, err error) {
+// CampaignState is a campaign's status, what it is waiting for and its counts.
+func (r *PostgresRepository) CampaignState(ctx context.Context, id string) (CampaignState, error) {
 	scope := tenant.FromContext(ctx)
-	err = db.Querier(ctx, r.Pool).QueryRow(ctx, `SELECT status, waiting_for FROM customer_campaigns WHERE tenant_id = $1 AND company_id = $2 AND id = $3`,
-		scope.TenantID, scope.CompanyID, id).Scan(&status, &waitingFor)
-	return status, waitingFor, err
+	var c CampaignState
+	err := db.Querier(ctx, r.Pool).QueryRow(ctx, `
+		SELECT status, waiting_for, track_engagement, opened_count, clicked_count FROM customer_campaigns
+		 WHERE tenant_id = $1 AND company_id = $2 AND id = $3`,
+		scope.TenantID, scope.CompanyID, id).Scan(&c.Status, &c.WaitingFor, &c.Counts, &c.Opened, &c.Clicked)
+	return c, err
 }
 
 // StartCampaign puts everybody the campaign gets to on its list and sets it
@@ -173,16 +207,17 @@ const lastSaid = `CROSS JOIN LATERAL (SELECT k.granted FROM customer_consents k
 	       WHERE k.tenant_id = o.tenant_id AND k.company_id = o.company_id AND k.customer_id = COALESCE(o.merged_into_id, o.id) AND k.kind = 'marketing'
 	       ORDER BY k.recorded_at DESC, k.id DESC LIMIT 1) said`
 
-// personColumns say of a person what reached says of the members of a segment,
-// as it is now. The two conditions on the other cards are apart so that each
-// finds them by an index.
-const personColumns = `p.id, c.id, p.status, p.reason, COALESCE(c.full_name, ''), btrim(COALESCE(c.email, '')), p.settled_at,
-	COALESCE(c.consent_marketing, false) AND c.anonymized_at IS NULL AND c.deleted_at IS NULL
+// agreedNow says of card c what reached says of the members of a segment, as it
+// is now. The two conditions on the other cards are apart so that each finds
+// them by an index.
+const agreedNow = `COALESCE(c.consent_marketing, false) AND c.anonymized_at IS NULL AND c.deleted_at IS NULL
 	AND NOT EXISTS (SELECT 1 FROM customers o ` + lastSaid + `
 		 WHERE o.tenant_id = c.tenant_id AND o.company_id = c.company_id AND o.id = c.id AND NOT said.granted)
 	AND NOT EXISTS (SELECT 1 FROM customers o ` + lastSaid + `
 		 WHERE o.tenant_id = c.tenant_id AND o.company_id = c.company_id AND o.email IS NOT NULL AND o.email <> '' AND o.deleted_at IS NULL
 		   AND lower(btrim(o.email)) = lower(btrim(c.email)) AND NOT said.granted)`
+
+const personColumns = `p.id, c.id, p.status, p.reason, COALESCE(c.full_name, ''), btrim(COALESCE(c.email, '')), p.settled_at, ` + agreedNow
 
 // personFrom finds the card of a person: the one theirs was joined to, if it was.
 const personFrom = ` FROM customer_campaign_people p
@@ -221,12 +256,14 @@ func (r *PostgresRepository) PersonAsked(ctx context.Context, id string) (Campai
 	return p, status, err
 }
 
-// QueuePerson notes that the person's mail is written and what stops the next.
-func (r *PostgresRepository) QueuePerson(ctx context.Context, id, unsubscribeHash string) error {
+// QueuePerson notes that the person's mail is written, what stops the next and,
+// when the mail counts its reading, the hash of the secret that names them:
+// "" for a mail that counts nothing.
+func (r *PostgresRepository) QueuePerson(ctx context.Context, id, unsubscribeHash, trackingHash string) error {
 	scope := tenant.FromContext(ctx)
 	_, err := db.Querier(ctx, r.Pool).Exec(ctx, `
-		UPDATE customer_campaign_people SET status = 'queued', queued_at = now(), unsubscribe_hash = $4
-		 WHERE tenant_id = $1 AND company_id = $2 AND id = $3 AND status = 'waiting'`, scope.TenantID, scope.CompanyID, id, unsubscribeHash)
+		UPDATE customer_campaign_people SET status = 'queued', queued_at = now(), unsubscribe_hash = $4, tracking_hash = NULLIF($5, '')
+		 WHERE tenant_id = $1 AND company_id = $2 AND id = $3 AND status = 'waiting'`, scope.TenantID, scope.CompanyID, id, unsubscribeHash, trackingHash)
 	return err
 }
 
@@ -270,21 +307,32 @@ func (r *PostgresRepository) PeopleByStatus(ctx context.Context, campaignID stri
 	return counts, stopped, rows.Err()
 }
 
+// What a reader did with the mail, to list the people of a campaign by.
+const (
+	ReadOpened   = "opened"
+	ReadClicked  = "clicked"
+	ReadUnopened = "unopened"
+)
+
 // CampaignPeople lists the people of a campaign with one status, or all of
-// them, and how many there are.
-func (r *PostgresRepository) CampaignPeople(ctx context.Context, campaignID, status string, limit, offset int) ([]CampaignPerson, int64, error) {
+// them, and how many there are. read narrows them to who opened the mail,
+// followed a link, or got it and did neither.
+func (r *PostgresRepository) CampaignPeople(ctx context.Context, campaignID, status, read string, limit, offset int) ([]CampaignPerson, int64, error) {
 	scope := tenant.FromContext(ctx)
-	rows, err := db.Querier(ctx, r.Pool).Query(ctx, `SELECT `+personColumns+`, count(*) OVER ()`+personFrom+`
+	rows, err := db.Querier(ctx, r.Pool).Query(ctx, `SELECT `+personColumns+`, p.first_opened_at, p.first_clicked_at, p.open_count, p.click_count, count(*) OVER ()`+personFrom+`
 		 WHERE p.tenant_id = $1 AND p.company_id = $2 AND p.campaign_id = $3 AND ($4 = '' OR p.status = $4)
+		   AND CASE $7 WHEN 'opened' THEN p.first_opened_at IS NOT NULL WHEN 'clicked' THEN p.first_clicked_at IS NOT NULL
+		       WHEN 'unopened' THEN p.status = 'sent' AND p.first_opened_at IS NULL ELSE true END
 		 ORDER BY p.settled_at DESC NULLS LAST, p.created_at, p.id LIMIT $5 OFFSET $6`,
-		scope.TenantID, scope.CompanyID, campaignID, status, limit, offset)
+		scope.TenantID, scope.CompanyID, campaignID, status, limit, offset, read)
 	if err != nil {
 		return nil, 0, err
 	}
 	var total int64
 	people, err := pgx.CollectRows(rows, func(row pgx.CollectableRow) (CampaignPerson, error) {
 		var p CampaignPerson
-		return p, row.Scan(&p.ID, &p.CustomerID, &p.Status, &p.Reason, &p.Name, &p.Email, &p.SettledAt, &p.Agreed, &total)
+		return p, row.Scan(&p.ID, &p.CustomerID, &p.Status, &p.Reason, &p.Name, &p.Email, &p.SettledAt, &p.Agreed,
+			&p.OpenedAt, &p.ClickedAt, &p.Opens, &p.Clicks, &total)
 	})
 	return people, total, err
 }

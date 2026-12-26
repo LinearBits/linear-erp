@@ -88,7 +88,8 @@ func PluginSpec() entityplugin.Spec {
 		Provides:     []pluginkit.Capability{pluginkit.Capability(plugincaps.CapBookingBilling)},
 		Requires:     []pluginkit.Capability{plugincaps.CapAuthorization},
 		// The booking page offers no times on company holidays. Sales gives back
-		// what a cancelled booking was billed.
-		Uses: []pluginkit.Capability{plugincaps.CapHRCalendar, plugincaps.CapBookingRefunds},
+		// what a cancelled booking was billed. Inventory chooses the units of a
+		// service sold as a tracked product.
+		Uses: []pluginkit.Capability{plugincaps.CapHRCalendar, plugincaps.CapBookingRefunds, plugincaps.CapInventoryStock},
 	}
 }

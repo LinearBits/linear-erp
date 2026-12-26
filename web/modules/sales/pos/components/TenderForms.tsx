@@ -48,7 +48,7 @@ export function MethodPicker({
   );
 }
 
-type AmountMethod = Exclude<Method, 'gift_card' | 'loyalty'>;
+type AmountMethod = Exclude<Method, 'gift_card' | 'loyalty' | 'prepaid_order'>;
 
 const AMOUNT_LABEL: Record<AmountMethod, string> = {
   cash: 'Cash received',

@@ -8,6 +8,7 @@ import (
 	"encoding/json"
 	"net/http"
 	"net/http/httptest"
+	"strings"
 	"testing"
 	"time"
 
@@ -20,14 +21,18 @@ import (
 	typedrepo "github.com/LinearBits/linear-erp/internal/adapters/repository/postgres"
 	"github.com/LinearBits/linear-erp/internal/domain/events"
 	authcap "github.com/LinearBits/linear-erp/internal/modules/auth/capabilities"
+	"github.com/LinearBits/linear-erp/internal/platform/audit"
+	"github.com/LinearBits/linear-erp/internal/platform/companytext"
 	"github.com/LinearBits/linear-erp/internal/platform/crud"
 	"github.com/LinearBits/linear-erp/internal/platform/db"
 	"github.com/LinearBits/linear-erp/internal/platform/functions"
 	"github.com/LinearBits/linear-erp/internal/platform/mailqueue"
 	"github.com/LinearBits/linear-erp/internal/platform/pluginkit"
 	"github.com/LinearBits/linear-erp/internal/platform/tenant"
+	"github.com/LinearBits/linear-erp/internal/platform/textqueue"
 	"github.com/LinearBits/linear-erp/internal/testutil"
 	"github.com/LinearBits/linear-erp/internal/testutil/mailbox"
+	"github.com/LinearBits/linear-erp/internal/testutil/twiliofake"
 )
 
 // commsWorld is one company with the modules under test behind the entity and
@@ -44,6 +49,7 @@ type commsWorld struct {
 	bus                 *events.Bus
 	registry            *functions.Registry
 	box                 *mailbox.Box
+	twilio              *twiliofake.Twilio
 	api                 http.Handler
 	public              http.Handler
 	now                 time.Time
@@ -59,13 +65,14 @@ func newCommsWorld(t *testing.T, build ...func(pluginkit.ServiceDeps) pluginkit.
 	ctx, cancel := context.WithTimeout(context.Background(), 60*time.Second)
 	t.Cleanup(cancel)
 	w := &commsWorld{
-		t: t, db: testutil.OpenIntegrationPool(t, ctx), ctx: ctx, bus: events.NewBus(), box: &mailbox.Box{},
+		t: t, db: testutil.OpenIntegrationPool(t, ctx), ctx: ctx, bus: events.NewBus(), box: &mailbox.Box{}, twilio: &twiliofake.Twilio{},
 		tenantID: uuid.NewString(), companyID: uuid.NewString(), now: time.Now().UTC().Truncate(time.Second),
 	}
 	testutil.SeedIntegrationTenantAndCompany(ctx, t, w.db, w.tenantID, w.companyID, "IT Comms", "Nile Repairs")
 	w.app = testutil.OpenIntegrationRLSDBPool(t, ctx)
 	// The mail worker serves every tenant: start without other tests' mail.
 	w.exec(`DELETE FROM outbound_emails`)
+	w.exec(`DELETE FROM outbound_texts`)
 	previous := crud.DefaultRegistry()
 	crud.SetDefaultRegistryForTest(crud.NewServiceRegistry())
 	t.Cleanup(func() { crud.SetDefaultRegistryForTest(previous) })
@@ -74,10 +81,13 @@ func newCommsWorld(t *testing.T, build ...func(pluginkit.ServiceDeps) pluginkit.
 	config.AppBaseURL = "https://shop.example.com"
 	tx := typedrepo.NewTxManager(w.app)
 	crudPort := crud.NewCRUDPort(repository.NewPostgresEntityRepository(w.app))
+	clock := func() time.Time { return w.now }
+	texts := companytext.New(config, w.app, audit.NullWriter{}, w.twilio).WithClock(clock)
 	w.deps = httpTestDepsWith(crudPort, pluginkit.ServiceDeps{
 		EntityCRUD: crud.DefaultRegistry().Binder(),
 		Config:     config, EventBus: w.bus, TxMgr: tx, DB: w.app, Clock: commsClock{w},
-		Mail: mailqueue.New(w.app, tx, w.box, func() time.Time { return w.now }),
+		Mail:  mailqueue.New(w.app, tx, w.box, clock),
+		Texts: textqueue.New(w.app, tx, texts, clock), CompanyText: texts,
 	})
 	// Who may see and do what follows the roles seeded with member.
 	w.deps.Registry = newIntegrationRegistryAs(crudPort, authcap.NewAuthorizationPort(crudPort, authcap.NewAuthcorePermissionEngine()))
@@ -174,11 +184,48 @@ func (w *commsWorld) refuse(method, path string, body any) string {
 	return rec.Body.String()
 }
 
-// deliver runs the mail worker once.
+// deliver runs the mail worker and the text worker once.
 func (w *commsWorld) deliver() {
 	w.t.Helper()
 	if _, err := w.deps.Mail.DeliverDue(w.ctx); err != nil {
 		w.t.Fatalf("deliver mail: %v", err)
+	}
+	if _, err := w.deps.Texts.DeliverDue(w.ctx); err != nil {
+		w.t.Fatalf("deliver texts: %v", err)
+	}
+}
+
+// textAccount gives the company, which is in Egypt, its own Twilio account.
+func (w *commsWorld) textAccount(orderTexts bool) {
+	w.t.Helper()
+	w.exec(`UPDATE companies SET country = 'Egypt' WHERE id = $1`, w.companyID)
+	name := w.text(`SELECT name FROM companies WHERE id = $1`, w.companyID)
+	if _, err := w.deps.CompanyText.Save(w.scope(itCommsUserID), name, "Egypt", companytext.Change{
+		AccountSID: "AC" + strings.Repeat("a", 32), AuthToken: "0123456789abcdef0123456789abcdef",
+		Sender: "+201000000001", OrderTexts: orderTexts, TestTo: "+201000000002",
+	}); err != nil {
+		w.t.Fatalf("text account: %v", err)
+	}
+}
+
+// texted returns what was sent to a number so far.
+func (w *commsWorld) texted(to string) []string {
+	w.t.Helper()
+	w.deliver()
+	var out []string
+	for _, text := range w.twilio.Texts() {
+		if text.To == to {
+			out = append(out, text.Body)
+		}
+	}
+	return out
+}
+
+func (w *commsWorld) wantTexts(to string, bodies ...string) {
+	w.t.Helper()
+	got := w.texted(to)
+	if strings.Join(got, "\n") != strings.Join(bodies, "\n") {
+		w.t.Fatalf("texts to %s:\n%s\nwant\n%s", to, strings.Join(got, "\n"), strings.Join(bodies, "\n"))
 	}
 }
 

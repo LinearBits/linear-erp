@@ -62,6 +62,7 @@ func ItemLines(items any) ([]plugincaps.BillingLine, error) {
 			AppointmentID:      strings.TrimSpace(conv.AsString(row[FieldAppointment])),
 			MembershipPeriodID: strings.TrimSpace(conv.AsString(row[FieldMembershipPeriod])),
 			Quantity:           l.Quantity,
+			NoStock:            conv.ToBool(row["no_stock"]),
 		}
 		if l.Quantity > 0 {
 			line.UnitNet = l.Net(4) / l.Quantity

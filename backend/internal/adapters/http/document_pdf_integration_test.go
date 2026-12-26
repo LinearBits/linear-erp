@@ -51,6 +51,21 @@ type costBlindAuth struct {
 	user string
 	// roles reads what another user of the company may do.
 	roles plugincaps.AuthorizationPort
+	// told are the users who hold every permission, when a test names any.
+	told *[]string
+}
+
+func (a costBlindAuth) PermissionHolders(ctx context.Context, req plugincaps.AuthorizeRequest) ([]plugincaps.PermissionHolder, error) {
+	if a.told == nil || len(*a.told) == 0 {
+		return nil, plugincaps.ErrPermissionHoldersUnavailable
+	}
+	out := make([]plugincaps.PermissionHolder, len(*a.told))
+	for i, user := range *a.told {
+		out[i] = plugincaps.PermissionHolder{UserID: user, Ctx: tenant.WithScope(ctx, tenant.Scope{
+			TenantID: req.TenantID, CompanyID: req.CompanyID, UserID: user, Role: "tenant_admin",
+		})}
+	}
+	return out, nil
 }
 
 func (a costBlindAuth) ContextForUser(ctx context.Context, req plugincaps.AuthorizeRequest) (context.Context, error) {
@@ -83,11 +98,16 @@ type pdfFlow struct {
 	fns               http.Handler
 	files             plugincaps.AttachmentsPort
 	sales             salesservice.Service
+	books             financeservice.Service
+	registered        *functions.Registry
+	holders           []string
 	mail              *pdfMailbox
 	tenantID, company string
 }
 
-func newPDFFlow(t *testing.T) *pdfFlow {
+// newPDFFlow builds the company; setup changes its dependencies before any
+// service is made from them.
+func newPDFFlow(t *testing.T, setup ...func(*pluginkit.ServiceDeps)) *pdfFlow {
 	t.Helper()
 	ctx, cancel := context.WithTimeout(context.Background(), 90*time.Second)
 	t.Cleanup(cancel)
@@ -97,7 +117,7 @@ func newPDFFlow(t *testing.T) *pdfFlow {
 	pool := testutil.OpenIntegrationRLSDBPool(t, ctx)
 	registry := pluginkit.NewServiceRegistry()
 	port := crud.NewCRUDPort(repository.NewPostgresEntityRepository(pool))
-	auth := costBlindAuth{authztest.RealAuthorizationPort(), "blind", authcap.NewAuthorizationPort(port, authcap.NewAuthcorePermissionEngine())}
+	auth := costBlindAuth{authztest.RealAuthorizationPort(), "blind", authcap.NewAuthorizationPort(port, authcap.NewAuthcorePermissionEngine()), &f.holders}
 	registry.Register(plugincaps.CapAuthorization, auth)
 	cfg := testutil.Config()
 	cfg.StorageProvider, cfg.FileUploadDir = "local", t.TempDir()
@@ -106,6 +126,9 @@ func newPDFFlow(t *testing.T) *pdfFlow {
 		Config: cfg, CRUD: port, Registry: registry, TxMgr: typedrepo.NewTxManager(pool), DB: pool, Outbox: outbox.NewPostgresOutbox(pool),
 		EmailSvc: f.mail.service(),
 	})
+	for _, change := range setup {
+		change(&f.deps)
+	}
 	prior := crud.DefaultRegistry()
 	crud.SetDefaultRegistryForTest(crud.NewServiceRegistry())
 	t.Cleanup(func() { crud.SetDefaultRegistryForTest(prior) })
@@ -118,6 +141,7 @@ func newPDFFlow(t *testing.T) *pdfFlow {
 	registry.Register(plugincaps.CapFinanceReceivables, finance.NewFinanceReceivablesPort(books))
 	registry.Register(plugincaps.CapEInvoices, books)
 	registered := functions.NewRegistry()
+	f.books, f.registered = books, registered
 	financeservice.RegisterFunctions(registered, books)
 	f.sales = salesservice.NewService(f.deps)
 	salesservice.RegisterFunctions(registered, f.sales)

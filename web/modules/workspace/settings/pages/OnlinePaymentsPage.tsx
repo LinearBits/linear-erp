@@ -1,0 +1,340 @@
+import { useState, type FormEvent } from 'react';
+import { CreditCardIcon } from 'lucide-react';
+import {
+  Btn,
+  Chip,
+  chromeText,
+  cn,
+  FormCardFooter,
+  Skeleton,
+  TextInput,
+  useToast,
+} from '@linearbits/sdk/ui';
+import { useErpResource } from '@erp-platform/api/useErpResource';
+import { useErpCan } from '@erp/hooks/useErpSession';
+import { CopyButton } from '@erp/components/CopyButton';
+import { ErpFormError } from '@erp/components/ErpFormError';
+import { ErpPage } from '@erp/components/ErpPage';
+import { LoadFailed } from '@erp/components/HubParts';
+import { OnlinePaymentsToCheck } from '@erp/components/OnlinePaymentList';
+import { ErpSection, ErpStack, ErpSwitch } from '@erp/components/PageKit';
+import { ConfirmDialog } from '@erp/components/Sheet';
+import { Timestamp } from '@erp/components/Timestamp';
+import { useUnsavedChanges } from '@erp/components/UnsavedChanges';
+import { errorText } from '../lib/common';
+import { SettingRow, SettingRows, SETTINGS_COLUMN } from '../components/SettingRows';
+import {
+  keyProblem,
+  loadOnlinePayments,
+  ONLINE_PAYMENTS_KEY,
+  removeOnlinePayments,
+  saveOnlinePayments,
+  signingSecretProblem,
+  type OnlinePaymentAccount,
+} from '../lib/onlinePayments';
+
+/** `/erp/settings/online-payments`: the company's own payment provider account. */
+export default function OnlinePaymentsPage() {
+  const read = useErpResource(ONLINE_PAYMENTS_KEY, loadOnlinePayments);
+  return (
+    <ErpPage
+      icon={CreditCardIcon}
+      eyebrow="Settings"
+      title="Online payments"
+      description="Let customers pay an invoice from the link you send them, and guests pay an online order on its page. The money goes straight to your own Stripe account."
+    >
+      {read.data ? (
+        <PaymentsScreen account={read.data.account} />
+      ) : read.error ? (
+        <LoadFailed
+          title="Could not load the online payment settings."
+          error={read.error}
+          onRetry={read.reload}
+        />
+      ) : (
+        <Skeleton ariaLabel="Loading the online payment settings" className="h-64" />
+      )}
+    </ErpPage>
+  );
+}
+
+function nowTaken(account: OnlinePaymentAccount): string {
+  if (account.pay_invoices && account.pay_orders)
+    return 'Customers can pay invoices and online orders online.';
+  if (account.pay_invoices) return 'Customers can pay invoices online.';
+  if (account.pay_orders) return 'Guests can pay online orders on the page.';
+  return 'Customers cannot pay online yet.';
+}
+
+function PaymentsScreen({ account }: { readonly account: OnlinePaymentAccount | null }) {
+  const toast = useToast();
+  const can = useErpCan();
+  const [key, setKey] = useState('');
+  const [secret, setSecret] = useState('');
+  const [wrong, setWrong] = useState<{ field: 'key' | 'secret'; text: string } | null>(null);
+  const [busy, setBusy] = useState(false);
+  const [removing, setRemoving] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+  const { prompt } = useUnsavedChanges((key !== '' || secret !== '') && !busy);
+  const name = account?.provider_title || 'Stripe';
+
+  const run = async (work: () => Promise<unknown>, done: string) => {
+    if (busy) return;
+    setBusy(true);
+    setError(null);
+    try {
+      await work();
+      setKey('');
+      setSecret('');
+      toast.push(done, 'success');
+    } catch (err) {
+      setError(errorText(err, 'That did not work. Try again.'));
+    } finally {
+      setBusy(false);
+      setRemoving(false);
+    }
+  };
+  const saveKey = (event: FormEvent) => {
+    event.preventDefault();
+    const problem = keyProblem(key);
+    setWrong(problem ? { field: 'key', text: problem } : null);
+    if (!problem)
+      void run(() => saveOnlinePayments({ secret_key: key }), `${name} accepted the key`);
+  };
+  const saveSecret = (event: FormEvent) => {
+    event.preventDefault();
+    const problem = signingSecretProblem(secret);
+    setWrong(problem ? { field: 'secret', text: problem } : null);
+    if (!problem)
+      void run(() => saveOnlinePayments({ webhook_secret: secret }), 'Signing secret saved');
+  };
+
+  return (
+    <ErpStack>
+      {error && <ErpFormError className={SETTINGS_COLUMN}>{error}</ErpFormError>}
+      <ErpSection
+        title="What is used now"
+        className={SETTINGS_COLUMN}
+        padded
+        actions={
+          account && (
+            <Chip tone={account.live ? 'good' : 'warn'} icon={null}>
+              {account.live ? 'Live' : 'Test mode'}
+            </Chip>
+          )
+        }
+      >
+        {account ? (
+          <>
+            <p className={cn(chromeText.sm, 'm-0 text-ink2')}>
+              Connected to {name} with the key that ends in{' '}
+              <strong className="text-ink">{account.key_hint}</strong>.
+              {account.checked_at && (
+                <>
+                  {' '}
+                  Checked <Timestamp value={account.checked_at} />.
+                </>
+              )}{' '}
+              {nowTaken(account)}
+            </p>
+            {!account.live && (
+              <p className={cn(chromeText.sm, 'm-0 text-ink2')}>
+                This is a test key: no real money moves. Try a payment with one of {name}’s test
+                cards, then paste your live key.
+              </p>
+            )}
+            <p className={cn(chromeText.sm, 'm-0 text-ink2')}>
+              {account.webhook_seen_at ? (
+                <>
+                  Last message from {name}: <Timestamp value={account.webhook_seen_at} />.
+                </>
+              ) : (
+                `No message from ${name} has arrived yet.`
+              )}
+            </p>
+          </>
+        ) : (
+          <p className={cn(chromeText.sm, 'm-0 text-ink2')}>
+            Customers cannot pay online yet. Connect your own Stripe account in three steps. Each
+            payment goes straight to that account; this system never holds your money and never sees
+            a card number.
+          </p>
+        )}
+      </ErpSection>
+
+      <ErpSection
+        title="Step 1: Your Stripe key"
+        description="In Stripe, open Developers, then API keys. A restricted key is safest: give it Write access to Checkout Sessions, and to Refunds if guests pay online orders, and nothing else. Saving asks Stripe whether the key works."
+        className={SETTINGS_COLUMN}
+      >
+        <form onSubmit={saveKey} noValidate>
+          <SettingRows>
+            <SettingRow
+              label="Secret key"
+              error={wrong?.field === 'key' ? wrong.text : undefined}
+              hint={
+                account
+                  ? `Leave empty to keep the key that ends in ${account.key_hint}.`
+                  : 'It starts with sk_ or rk_. It is stored encrypted and never shown again.'
+              }
+            >
+              {(id) => (
+                <TextInput
+                  id={id}
+                  type="password"
+                  value={key}
+                  autoComplete="off"
+                  spellCheck={false}
+                  onChange={(e) => {
+                    setWrong(null);
+                    setKey(e.target.value);
+                  }}
+                />
+              )}
+            </SettingRow>
+          </SettingRows>
+          <FormCardFooter dirty={key !== ''}>
+            <Btn type="submit" variant="primary" loading={busy}>
+              {account ? 'Check and replace the key' : 'Check and connect'}
+            </Btn>
+            {account && (
+              <Btn variant="quiet" disabled={busy} onClick={() => setRemoving(true)}>
+                Disconnect
+              </Btn>
+            )}
+          </FormCardFooter>
+        </form>
+      </ErpSection>
+
+      {account && (
+        <ErpSection
+          title={`Step 2: Let ${name} tell you about payments`}
+          description={`In ${name}, open Developers, then Webhooks, and add an endpoint with this address and these events. ${name} then shows a signing secret: paste it here.`}
+          className={SETTINGS_COLUMN}
+        >
+          <form onSubmit={saveSecret} noValidate>
+            <SettingRows>
+              <SettingRow label="Endpoint address">
+                {account.webhook_url ? (
+                  <span className="flex min-w-0 items-center gap-2">
+                    <code
+                      className={cn(chromeText.xs, 'min-w-0 [overflow-wrap:anywhere] text-ink')}
+                    >
+                      {account.webhook_url}
+                    </code>
+                    <CopyButton value={account.webhook_url} label="Copy the endpoint address" />
+                  </span>
+                ) : (
+                  <span className={cn(chromeText.sm, 'text-bad')}>
+                    This server does not know its own address, so {name} cannot reach it. Ask who
+                    runs it.
+                  </span>
+                )}
+              </SettingRow>
+              <SettingRow label="Events to send" hint="Select exactly these.">
+                <ul aria-label="Events to send" className="m-0 flex list-none flex-col gap-0.5 p-0">
+                  {account.webhook_events.map((event) => (
+                    <li key={event}>
+                      <code className={cn(chromeText.xs, 'text-ink')}>{event}</code>
+                    </li>
+                  ))}
+                </ul>
+              </SettingRow>
+              <SettingRow
+                label="Signing secret"
+                error={wrong?.field === 'secret' ? wrong.text : undefined}
+                hint={
+                  account.webhook_secret_set
+                    ? 'Saved. Leave empty to keep it.'
+                    : 'It starts with whsec_. Without it a payment cannot be confirmed.'
+                }
+              >
+                {(id) => (
+                  <TextInput
+                    id={id}
+                    type="password"
+                    value={secret}
+                    autoComplete="off"
+                    spellCheck={false}
+                    onChange={(e) => {
+                      setWrong(null);
+                      setSecret(e.target.value);
+                    }}
+                  />
+                )}
+              </SettingRow>
+            </SettingRows>
+            <FormCardFooter dirty={secret !== ''}>
+              <Btn type="submit" variant="primary" loading={busy}>
+                Save the signing secret
+              </Btn>
+            </FormCardFooter>
+          </form>
+        </ErpSection>
+      )}
+
+      {account && (
+        <ErpSection
+          title="Step 3: Switch it on"
+          description={`When a payment arrives, the invoice is marked paid, or the order is shown as paid at the till, and the money waits in Card clearing. When ${name} pays out to your bank, open Finance, Bank reconciliation, and press Card payout: enter what arrived, and the rest is posted as the fee ${name} kept.`}
+          className={SETTINGS_COLUMN}
+        >
+          <SettingRows>
+            <ErpSwitch
+              className="settings-row"
+              label="Let customers pay invoices online"
+              hint={
+                account.webhook_secret_set
+                  ? 'A Pay button appears on the invoice your customer opens from your link or email, and on their own page.'
+                  : 'Finish step 2 first.'
+              }
+              checked={account.pay_invoices}
+              disabled={busy || !account.webhook_secret_set}
+              onChange={(pay_invoices) =>
+                void run(
+                  () => saveOnlinePayments({ pay_invoices }),
+                  pay_invoices
+                    ? 'Customers can now pay invoices online'
+                    : 'Customers can no longer pay invoices online',
+                )
+              }
+            />
+            <ErpSwitch
+              className="settings-row"
+              label="Let guests pay online orders on the page"
+              hint={
+                account.webhook_secret_set
+                  ? 'For a restaurant that takes orders online. Then choose how guests pay in Point of sale, Online ordering. An order you decline is refunded to the guest’s card.'
+                  : 'Finish step 2 first.'
+              }
+              checked={account.pay_orders}
+              disabled={busy || !account.webhook_secret_set}
+              onChange={(pay_orders) =>
+                void run(
+                  () => saveOnlinePayments({ pay_orders }),
+                  pay_orders
+                    ? 'Guests can now pay online orders on the page'
+                    : 'Guests can no longer pay online orders on the page',
+                )
+              }
+            />
+          </SettingRows>
+        </ErpSection>
+      )}
+
+      {account && can('payment:view') && <OnlinePaymentsToCheck className={SETTINGS_COLUMN} />}
+
+      {prompt}
+      <ConfirmDialog
+        open={removing}
+        title={`Disconnect ${name}?`}
+        body="Customers can no longer pay online. Payment pages that are still open are closed first. What was already paid stays in your books."
+        confirmLabel="Disconnect"
+        tone="danger"
+        busy={busy}
+        onConfirm={() => void run(removeOnlinePayments, `${name} is disconnected`)}
+        onClose={() => setRemoving(false)}
+      />
+    </ErpStack>
+  );
+}

@@ -35,8 +35,10 @@ type Request struct {
 	WantedAt string `json:"wanted_at"`
 	Name     string `json:"name"`
 	Phone    string `json:"phone"`
-	Address  string `json:"address"`
-	Note     string `json:"note"`
+	// Email is optional: where the guest hears what becomes of the order.
+	Email   string `json:"email"`
+	Address string `json:"address"`
+	Note    string `json:"note"`
 	// RequestID is made by the page once per order, so sending the form again
 	// returns the order it made.
 	RequestID string `json:"request_id"`
@@ -44,6 +46,9 @@ type Request struct {
 	Website string `json:"website"`
 	// TurnstileToken is checked before taking the page lock when Turnstile is configured.
 	TurnstileToken string `json:"turnstile_token"`
+	// PayOnline: the guest pays by card on the page, where the page lets them
+	// choose. A page that takes online payments only does not ask.
+	PayOnline bool `json:"pay_online"`
 }
 
 func (r *Request) check() (*time.Time, error) {
@@ -64,6 +69,9 @@ func (r *Request) check() (*time.Time, error) {
 	}
 	if r.OrderType != possettings.OrderDelivery {
 		r.Address = ""
+	}
+	if err := r.checkEmail(); err != nil {
+		return nil, err
 	}
 	if strings.TrimSpace(r.WantedAt) == "" {
 		return nil, nil

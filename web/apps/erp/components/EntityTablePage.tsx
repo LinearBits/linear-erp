@@ -2,26 +2,18 @@ import { useCallback, useEffect, useEffectEvent, useId, useMemo, useRef, useStat
 import { useLocation, useNavigationType } from 'react-router-dom';
 import type { LucideIcon } from 'lucide-react';
 import { useModuleScreen } from '@linearbits/sdk/ui';
-import {
-  isRecordLocked,
-  recordStatus,
-  tableFields,
-  type ErpEntitySurface,
-  type ErpRecord,
-} from '@erp/kit/entity';
+import { tableFields, type ErpEntitySurface, type ErpRecord } from '@erp/kit/entity';
 import { boardField, cardFields } from '@erp/kit/entityViews';
-import { getEntity, getEntityLifecycle, listEntities } from '@erp-platform/api/client';
+import { getEntity, listEntities } from '@erp-platform/api/client';
 import { invalidateErpResources } from '@erp-platform/api/useErpResource';
-import { useNeverUsed } from './useNeverUsed';
+import { useArchivedOnly } from './useArchivedOnly';
 import { useReviewResource } from './useReviewResource';
-import { useActionAvailable } from '@erp/hooks/useErpActionContext';
 import { useErpPrefs } from '@erp/hooks/useErpPrefs';
 import { applyColumnLayout } from './ColumnMenu';
 import { usePendingApprovalRows } from '@erp/hooks/usePendingApprovals';
 import { useErpCan, useErpCurrency } from '@erp/hooks/useErpSession';
 import { useRoleSurface } from '@erp/hooks/useRoleView';
 import { useRefLabels } from '@erp/hooks/useRefLabels';
-import { archiveRecordAction } from './entityActions';
 import { buildSheetPagination } from './EditPaginationBar';
 import { useSurfaceCounts } from './entityCounts';
 import { EntityTableBoardAndGrid } from './EntityTableBoardAndGrid';
@@ -40,6 +32,7 @@ import {
   tableReadFields,
   useEntityTableParams,
 } from './useEntityTableParams';
+import { useEntityRowActions } from './useEntityRowActions';
 import { useEntityTableSheetActions } from './useEntityTableSheetActions';
 
 /** Shared list, review, board, record sheets and permission-checked actions. */
@@ -79,9 +72,15 @@ export function EntityTablePage({
     [surface.statusTabs, statusOptions, surface.baseFilter, statusKey],
   );
   const view = useEntityTableParams(surface, tabValues);
-  const { status, sort, page, pageSize, q, filters, listFilters, mode } = view;
+  const { status, sort, page, pageSize, q, filters, mode } = view;
   const locationKey = useLocation().key;
   const isHistoryNavigation = useNavigationType() === 'POP';
+  const access = useEntityRowActions(surface, view.showArchived);
+  const { showArchived, mayEdit, mayBulk, canEditRecord, canDeleteRecord } = access;
+  const listFilters = useMemo(
+    () => (showArchived ? { ...view.listFilters, include_archived: true } : view.listFilters),
+    [view.listFilters, showArchived],
+  );
   const counts = useSurfaceCounts(surface, {
     q,
     enabled: tabValues.length > 0 || mode === 'board',
@@ -149,7 +148,10 @@ export function EntityTablePage({
     () => ({ ...listFilters, ...(status ? { [statusKey]: status } : {}), ...surface.baseFilter }),
     [surface.baseFilter, listFilters, status, statusKey],
   );
-  const listFields = useMemo(() => tableReadFields(surface, statusKey), [surface, statusKey]);
+  const listFields = useMemo(
+    () => tableReadFields(surface, statusKey, showArchived),
+    [surface, statusKey, showArchived],
+  );
 
   const tableKey = `${prefix}${surface.id}:${JSON.stringify(filter)}:${page}:${pageSize}:${sort ?? ''}:${q}`;
   const resource = useReviewResource(
@@ -219,37 +221,6 @@ export function EntityTablePage({
   const mayCreate =
     (surface.allowCreate === true || surface.createPage !== undefined) &&
     can(`${surface.resource}:create`);
-  const mayEdit = surface.allowEdit === true && can(`${surface.resource}:update`);
-  const hasDeletePermission = can(`${surface.resource}:delete`);
-  const hasArchivePermission = can(`${surface.resource}:update`);
-  const lifecycle = useReviewResource(
-    surface.allowDelete && (hasDeletePermission || hasArchivePermission)
-      ? `entity-lifecycle:${surface.entity}`
-      : null,
-    (signal) => getEntityLifecycle(surface.entity, signal),
-  );
-  const mayDelete = hasDeletePermission && lifecycle.data?.can_delete === true;
-  const configuredActions = surface.actions ?? [];
-  const defaultArchive =
-    hasArchivePermission &&
-    lifecycle.data?.can_delete === false &&
-    lifecycle.data.archivable &&
-    !configuredActions.some((action) => action.id === 'archive')
-      ? archiveRecordAction(surface.entity, surface.noun)
-      : null;
-  const actions = (
-    defaultArchive ? [...configuredActions, defaultArchive] : configuredActions
-  ).filter((action) => can(action.permission ?? `${surface.resource}:edit`));
-  const batchActions = actions.filter(
-    (action) => !action.input && action.reason?.required !== true,
-  );
-  const mayBulk = defaultArchive !== null || configuredActions.length > 0 || mayDelete;
-  const canEditRecord = (record: ErpRecord) => mayEdit && !isRecordLocked(surface, record);
-  const canRemoveRecord = (record: ErpRecord) =>
-    !isRecordLocked(surface, record) &&
-    (!surface.deletableIn || surface.deletableIn.includes(recordStatus(surface, record)));
-  const canDeleteRecord = (record: ErpRecord) => mayDelete && canRemoveRecord(record);
-
   const sheets = useEntityTableSheetActions({
     surface,
     prefix,
@@ -287,17 +258,7 @@ export function EntityTablePage({
   );
 
   const statusLabel = statusOptions.find((o) => o.value === status)?.label;
-  const actionAvailable = useActionAvailable();
-  const statusActionsFor = (record: ErpRecord) => {
-    const current = recordStatus(surface, record);
-    return actions.filter(
-      (a) =>
-        (!a.from || a.from.includes(current)) &&
-        (a !== defaultArchive || (record.archived !== true && canRemoveRecord(record))),
-    );
-  };
-  const actionsFor = (record: ErpRecord) =>
-    statusActionsFor(record).filter((action) => actionAvailable(action, record));
+  const { actionAvailable, statusActionsFor, actionsFor } = access;
   const recordTitle = (record: ErpRecord) => resolveRecordTitle(surface, record, context);
 
   const bulk = useEntityTableBulkAndExport({
@@ -314,7 +275,7 @@ export function EntityTablePage({
     statusLabel,
     context,
     mayBulk,
-    batchActions,
+    batchActions: access.batchActions,
     statusActionsFor,
     actionAvailable,
     canDeleteRecord,
@@ -367,7 +328,7 @@ export function EntityTablePage({
     effectivePageSize,
     total,
     statusCounts: counts.data?.statuses,
-    actions,
+    actions: access.columnActions,
     mayEdit,
     mayBulk,
     busyAction: sheets.busyAction,
@@ -386,7 +347,13 @@ export function EntityTablePage({
     !listResource.error &&
     !q &&
     Object.keys(filters).length === 0;
-  const { neverUsed: firstVisit, allArchived, checking } = useNeverUsed(surface, prefix, empty);
+  // With archived records listed, an empty list holds none of either kind.
+  const { neverUsed, allArchived, checking } = useArchivedOnly(
+    surface.entity,
+    empty && !showArchived,
+    { scope: surface.id, filter: surface.baseFilter },
+  );
+  const firstVisit = showArchived ? empty : neverUsed;
   const activeGroupByField = view.groupByFields.find((f) => f.key === view.groupBy) ?? null;
   const sheetPagination = buildSheetPagination(
     mode === 'board' ? boardRows : rows,
@@ -437,6 +404,8 @@ export function EntityTablePage({
         hidden={hidden}
         exporting={bulk.exporting}
         emptyExport={mode === 'board' ? boardRows.length === 0 : total === 0}
+        showArchived={showArchived}
+        onShowArchivedChange={showArchived || access.archivable ? view.setShowArchived : undefined}
         onStatusChange={view.setStatus}
         onQueryChange={setQuery}
         onCompositionStart={() => setComposing(true)}
@@ -473,9 +442,10 @@ export function EntityTablePage({
         isStatusFiltered={status !== view.defaultStatus}
         firstVisit={firstVisit}
         allArchived={allArchived}
-        boardLoading={board.loading}
+        onShowArchived={allArchived ? () => view.setShowArchived(true) : undefined}
+        boardLoading={board.loading || checking}
         rowsHeld={rowsHeld}
-        boardHasData={Boolean(board.data)}
+        boardHasData={Boolean(board.data) && !checking}
         boardError={board.error}
         boardErrorStatus={board.errorStatus}
         boardColumns={presentation.boardColumns}

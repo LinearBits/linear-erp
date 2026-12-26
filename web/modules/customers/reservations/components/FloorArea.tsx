@@ -1,6 +1,8 @@
 import { LayoutGridIcon } from 'lucide-react';
 import { Btn, EmptyState, EmptyStatePresentational, Skeleton } from '@linearbits/sdk/ui';
+import { erpModulePath } from '@erp/erpPaths';
 import { formatTime } from '@erp/kit/format';
+import { FirstVisitOrArchived } from '@erp/components/ArchivedOnlyEmpty';
 import { LoadFailed } from '@erp/components/HubParts';
 import { NewButton } from '@erp/components/NewButton';
 import { ErpGrid, ErpSection } from '@erp/components/PageKit';
@@ -76,17 +78,28 @@ export function FloorArea({
       ) : error ? (
         <LoadFailed title="Could not load the floor." error={error} onRetry={onRetry} />
       ) : layouts.length === 0 ? (
-        <EmptyStatePresentational
+        <FirstVisitOrArchived
+          entity="TableLayout"
+          scope="floor"
+          plural="table layouts"
           icon={LayoutGridIcon}
-          title={newLayoutHref ? 'Add your first table layout' : 'No table layouts yet'}
-          description={
-            newLayoutHref
-              ? 'Add each area of the floor and how many tables it has, then see here which are free.'
-              : 'Each area of the floor shows here with its free and booked tables once it is added.'
+          listPath={canOpenLayouts ? erpModulePath('reservations', 'tables') : undefined}
+          action={
+            newLayoutHref && <NewButton noun="table layout" to={newLayoutHref} shortcut={false} />
           }
         >
-          {newLayoutHref && <NewButton noun="table layout" to={newLayoutHref} shortcut={false} />}
-        </EmptyStatePresentational>
+          <EmptyStatePresentational
+            icon={LayoutGridIcon}
+            title={newLayoutHref ? 'Add your first table layout' : 'No table layouts yet'}
+            description={
+              newLayoutHref
+                ? 'Add each area of the floor and how many tables it has, then see here which are free.'
+                : 'Each area of the floor shows here with its free and booked tables once it is added.'
+            }
+          >
+            {newLayoutHref && <NewButton noun="table layout" to={newLayoutHref} shortcut={false} />}
+          </EmptyStatePresentational>
+        </FirstVisitOrArchived>
       ) : shown.length === 0 ? (
         <EmptyState
           icon={<LayoutGridIcon />}

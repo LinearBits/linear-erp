@@ -7,7 +7,13 @@ import { DataTable, type DataTableColumn } from '@erp/components/DataTable';
 import { LoadFailed } from '@erp/components/HubParts';
 import { ErpSection } from '@erp/components/PageKit';
 import { Timestamp } from '@erp/components/Timestamp';
-import { fetchPeople, PERSON_STATUSES, peopleKey, type CampaignPerson } from '../lib/campaigns';
+import {
+  fetchPeople,
+  PERSON_STATUSES,
+  peopleKey,
+  READ_FILTERS,
+  type CampaignPerson,
+} from '../lib/campaigns';
 import { profilePath } from '../lib/format';
 
 const PAGE = 25;
@@ -43,16 +49,43 @@ const COLUMNS: readonly DataTableColumn<CampaignPerson>[] = [
   },
 ];
 
-/** Who the campaign goes to and what became of their email. */
-export function CampaignPeople({ campaignId }: { readonly campaignId: string }) {
+const READ_COLUMNS: readonly DataTableColumn<CampaignPerson>[] = [
+  {
+    key: 'opened',
+    header: 'Opened',
+    render: (p) => (p.opened_at ? <Timestamp value={p.opened_at} /> : ''),
+  },
+  {
+    key: 'clicked',
+    header: 'Followed a link',
+    render: (p) => (p.clicked_at ? <Timestamp value={p.clicked_at} /> : ''),
+  },
+];
+
+/**
+ * Who the campaign goes to and what became of their email. With `counted`,
+ * also who opened it and who followed a link.
+ */
+export function CampaignPeople({
+  campaignId,
+  counted = false,
+}: {
+  readonly campaignId: string;
+  readonly counted?: boolean;
+}) {
   const navigate = useNavigate();
   const [status, setStatus] = useState('');
+  const [chosenRead, setRead] = useState('');
   const [page, setPage] = useState(0);
-  const people = useErpResource(peopleKey(campaignId, status, page), (signal) =>
-    fetchPeople(campaignId, status, page * PAGE, PAGE, signal),
+  const read = counted ? chosenRead : '';
+  const people = useErpResource(peopleKey(campaignId, status, read, page), (signal) =>
+    fetchPeople(campaignId, status, read, page * PAGE, PAGE, signal),
   );
   const total = people.data?.total ?? 0;
-  const columns = useMemo(() => [...COLUMNS], []);
+  const columns = useMemo(
+    () => (counted ? [...COLUMNS, ...READ_COLUMNS] : [...COLUMNS]),
+    [counted],
+  );
   return (
     <ErpSection
       title="People"
@@ -60,22 +93,42 @@ export function CampaignPeople({ campaignId }: { readonly campaignId: string }) 
       count={people.data ? total : undefined}
       bodyClassName="p-2"
       actions={
-        <select
-          aria-label="Show"
-          className={cn(INPUT_CLS, 'erp-select w-auto')}
-          value={status}
-          onChange={(e) => {
-            setStatus(e.target.value);
-            setPage(0);
-          }}
-        >
-          <option value="">Everyone</option>
-          {PERSON_STATUSES.map((s) => (
-            <option key={s.value} value={s.value}>
-              {s.label}
-            </option>
-          ))}
-        </select>
+        <>
+          <select
+            aria-label="Show"
+            className={cn(INPUT_CLS, 'erp-select w-auto')}
+            value={status}
+            onChange={(e) => {
+              setStatus(e.target.value);
+              setPage(0);
+            }}
+          >
+            <option value="">Everyone</option>
+            {PERSON_STATUSES.map((s) => (
+              <option key={s.value} value={s.value}>
+                {s.label}
+              </option>
+            ))}
+          </select>
+          {counted && (
+            <select
+              aria-label="Opened or not"
+              className={cn(INPUT_CLS, 'erp-select w-auto')}
+              value={read}
+              onChange={(e) => {
+                setRead(e.target.value);
+                setPage(0);
+              }}
+            >
+              <option value="">Opened or not</option>
+              {READ_FILTERS.map((r) => (
+                <option key={r.value} value={r.value}>
+                  {r.label}
+                </option>
+              ))}
+            </select>
+          )}
+        </>
       }
     >
       {people.error && !people.data ? (

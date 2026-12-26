@@ -1,5 +1,30 @@
 import { hoursProblem, type OpeningHours } from './openingHours';
 
+/** How the guests of the page pay: at the shop or on delivery, as they like, or on the page only. */
+export type OrderPayment = 'shop' | 'choice' | 'online';
+
+export const ORDER_PAYMENTS: readonly {
+  readonly value: OrderPayment;
+  readonly label: string;
+  readonly hint: string;
+}[] = [
+  {
+    value: 'shop',
+    label: 'At the shop or on delivery',
+    hint: 'Guests pay when they collect the order or when it is delivered.',
+  },
+  {
+    value: 'choice',
+    label: 'Online or at the shop',
+    hint: 'Each guest chooses. An order paid online arrives at your tills as paid.',
+  },
+  {
+    value: 'online',
+    label: 'Online only',
+    hint: 'An order reaches your tills once it is paid. A guest has 20 minutes to pay, then the order is called off.',
+  },
+];
+
 /** The company's online ordering page (`getOnlineOrderPage`, `saveOnlineOrderPage`). */
 export interface OnlineOrderPageSettings {
   readonly link: string;
@@ -18,14 +43,20 @@ export interface OnlineOrderPageSettings {
   readonly delivery_product_id: string;
   /** The branch whose tills get the orders; empty for every till. */
   readonly warehouse_id: string;
+  readonly payment: OrderPayment;
   /** The tills serve tables, without which the page stays closed. */
   readonly table_service: boolean;
+  /** The company can take payments for orders online (Settings, Online payments). */
+  readonly pay_online_ready: boolean;
 }
 
-export type OnlineOrderPageDraft = Omit<OnlineOrderPageSettings, 'link' | 'table_service'>;
+export type OnlineOrderPageDraft = Omit<
+  OnlineOrderPageSettings,
+  'link' | 'table_service' | 'pay_online_ready'
+>;
 
 export function draftOf(page: OnlineOrderPageSettings): OnlineOrderPageDraft {
-  const { link: _link, table_service: _service, ...draft } = page;
+  const { link: _link, table_service: _service, pay_online_ready: _ready, ...draft } = page;
   return draft;
 }
 

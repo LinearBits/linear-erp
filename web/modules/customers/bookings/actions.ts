@@ -9,12 +9,28 @@ export function bookingIsBilled(record: ErpRecord): boolean {
   return Boolean(record['invoice_id'] || record['sale_id']);
 }
 
+const NO_SHOW = 'The customer did not come. Possible from 15 minutes after the start.';
+
+/**
+ * What marking a no-show says before it is done. `feePercent` is the company's
+ * no-show fee (Settings > Bookings): 0 when it charges none, null while it is
+ * not known.
+ */
+export function noShowConfirm(feePercent: number | null): string {
+  if (feePercent === null) {
+    return `${NO_SHOW} If your company charges a no-show fee, the customer is billed for it on an invoice now.`;
+  }
+  if (feePercent <= 0) return `${NO_SHOW} Nothing is charged for it.`;
+  return `${NO_SHOW} Your no-show fee is ${feePercent}% of the price: the customer is billed for it on an invoice now. A booking without a customer, or one already paid, waits under “Cancellations and no-shows to charge or refund” for you to decide.`;
+}
+
 /**
  * Appointment lifecycle (linear-erp `appointmentLifecycleActions`): confirm,
  * cancel, no-show and complete run as bookings functions with the row locked;
  * completing a priced booking bills it, and Bill booking bills a completed one
  * whose invoice was voided or credited. Who cancels matters to the company's
- * cancellation rule, so each has its own step. Shared by the list and the
+ * cancellation rule, so each has its own step. Marking a no-show bills the
+ * company's no-show fee when it charges one. Shared by the list and the
  * calendar.
  */
 export const APPOINTMENT_ACTIONS: readonly ErpEntityAction[] = [
@@ -30,7 +46,7 @@ export const APPOINTMENT_ACTIONS: readonly ErpEntityAction[] = [
     label: 'Mark completed',
     from: ['scheduled', 'confirmed'],
     confirm:
-      'A booking with a price is billed to its customer on an invoice, unless it was charged at the till.',
+      'A booking with a price is billed to its customer on an invoice, unless it was charged at the till. A service sold as a product tracked by serial number or batch ships the unit longest in stock, or the batch that expires first.',
     run: callForRecord('completeBooking'),
     done: 'Appointment completed',
     ...onceStarted('appointment_start', 'An appointment can be completed once it has started'),
@@ -49,7 +65,7 @@ export const APPOINTMENT_ACTIONS: readonly ErpEntityAction[] = [
     id: 'no-show',
     label: 'Mark no-show',
     from: ['scheduled', 'confirmed'],
-    confirm: 'The customer did not come. Possible from 15 minutes after the start.',
+    confirm: noShowConfirm(null),
     run: callForRecord('markNoShow'),
     done: 'Appointment marked as no-show',
     when: (record, ctx) => canMarkNoShow(record, ctx.now),
@@ -80,3 +96,11 @@ export const APPOINTMENT_ACTIONS: readonly ErpEntityAction[] = [
     done: 'Appointment cancelled',
   },
 ];
+
+/** The appointment steps, with the no-show step saying what the company charges for one. */
+export function appointmentActions(noShowFeePercent: number | null): readonly ErpEntityAction[] {
+  if (noShowFeePercent === null) return APPOINTMENT_ACTIONS;
+  return APPOINTMENT_ACTIONS.map((action) =>
+    action.id === 'no-show' ? { ...action, confirm: noShowConfirm(noShowFeePercent) } : action,
+  );
+}

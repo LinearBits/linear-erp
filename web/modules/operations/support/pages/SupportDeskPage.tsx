@@ -28,6 +28,7 @@ import { useErpBootstrap, useErpCan, useErpCurrency } from '@erp/hooks/useErpSes
 import { useRefLabels } from '@erp/hooks/useRefLabels';
 import { useQueryParam } from '@erp/hooks/useQueryParam';
 import { useScreenPref } from '@erp/hooks/useScreenPref';
+import { FirstVisitOrArchived } from '@erp/components/ArchivedOnlyEmpty';
 import { ButtonLink } from '@erp/components/ButtonLink';
 import { KpiStripSkeleton } from '@erp/components/CommerceBlocks';
 import { ErpBoard } from '@erp/components/ErpBoard';
@@ -64,6 +65,10 @@ import { useNow } from '../ui/useNow';
 
 const ACTIVE_LIMIT = 200;
 const DONE_LIMIT = 60;
+const ACTIVE_STATUSES = ['open', 'pending'];
+const DONE_STATUSES = ['resolved', 'closed'];
+/** Every status the board reads, for the question of whether any record is archived. */
+const ON_THE_BOARD = { status: { $in: [...ACTIVE_STATUSES, ...DONE_STATUSES] } };
 
 const PRIORITY_FIELD: ErpEntityField = {
   key: 'priority',
@@ -163,7 +168,7 @@ export default function SupportDeskPage() {
     listEntities(entity, {
       size: ACTIVE_LIMIT,
       sort: '-created_at',
-      filter: { status: { $in: ['open', 'pending'] } },
+      filter: { status: { $in: ACTIVE_STATUSES } },
       fields,
       signal,
     }),
@@ -172,7 +177,7 @@ export default function SupportDeskPage() {
     listEntities(entity, {
       size: DONE_LIMIT,
       sort: '-updated_at',
-      filter: { status: { $in: ['resolved', 'closed'] } },
+      filter: { status: { $in: DONE_STATUSES } },
       fields,
       signal,
     }),
@@ -358,19 +363,33 @@ export default function SupportDeskPage() {
 
         {!failedFirst &&
           (!loadingFirst && records.length === 0 ? (
-            <EmptyStatePresentational
+            <FirstVisitOrArchived
+              entity={kind.entity}
+              scope="desk"
+              filter={ON_THE_BOARD}
+              plural={kind.label.toLowerCase()}
               icon={LifeBuoyIcon}
-              title={
-                mayCreate
-                  ? `Create your first ${kind.noun.toLowerCase()}`
-                  : `No ${kind.label.toLowerCase()} yet`
+              listPath={erpModulePath('support', kind.surface)}
+              action={
+                mayCreate && (
+                  <NewButton noun={kind.noun.toLowerCase()} to={newHref} shortcut={false} />
+                )
               }
-              description="New requests land in Open, then move across the board as they are escalated, resolved or closed."
             >
-              {mayCreate && (
-                <NewButton noun={kind.noun.toLowerCase()} to={newHref} shortcut={false} />
-              )}
-            </EmptyStatePresentational>
+              <EmptyStatePresentational
+                icon={LifeBuoyIcon}
+                title={
+                  mayCreate
+                    ? `Create your first ${kind.noun.toLowerCase()}`
+                    : `No ${kind.label.toLowerCase()} yet`
+                }
+                description="New requests land in Open, then move across the board as they are escalated, resolved or closed."
+              >
+                {mayCreate && (
+                  <NewButton noun={kind.noun.toLowerCase()} to={newHref} shortcut={false} />
+                )}
+              </EmptyStatePresentational>
+            </FirstVisitOrArchived>
           ) : (
             <PanelBoundary what="the board" resetKeys={[kind.id, showFinished]}>
               <ErpBoard

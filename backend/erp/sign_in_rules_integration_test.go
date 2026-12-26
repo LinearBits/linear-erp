@@ -221,6 +221,46 @@ func TestWorkspaceSignInRules(t *testing.T) {
 		}
 	})
 
+	t.Run("a host route opens only from the workspace's networks", func(t *testing.T) {
+		from := func(method, ip string) context.Context {
+			ctx := erpcontract.WithSignIn(ctx, erpcontract.SignIn{Method: method, At: time.Now()})
+			if ip == "" {
+				return ctx
+			}
+			return erpcontract.WithClientIP(ctx, ip)
+		}
+		security := rt.app.ModuleServices().Deps.TenantSecurity
+		allow := func(web, api bool) {
+			require.NoError(t, security.Upsert(ctx, erpsecurity.Settings{
+				TenantID: ws.TenantID, AllowedCIDRs: []string{"203.0.113.0/24"}, EnforceOnWeb: web, EnforceOnAPI: api,
+			}))
+		}
+		refused := func(ctx context.Context, says string) {
+			t.Helper()
+			var refused *ClientError
+			require.ErrorAs(t, rt.CheckSignIn(ctx, ws.TenantID, manager.ERPUserID), &refused)
+			require.Equal(t, http.StatusForbidden, refused.Status)
+			require.Contains(t, refused.Message, says)
+		}
+
+		allow(true, false)
+		require.NoError(t, rt.CheckSignIn(from("google", "203.0.113.9"), ws.TenantID, manager.ERPUserID))
+		for _, outside := range []string{"198.51.100.4", "2001:db8::1", "not-an-address", ""} {
+			refused(from("google", outside), "only from the networks")
+		}
+		// Being on the network does not excuse the sign-in rules.
+		refused(from("password", "203.0.113.9"), "opens only for people who signed in with Google")
+		// A workspace without a list asks nothing.
+		require.NoError(t, rt.CheckSignIn(from("google", ""), other.TenantID, other.ERPUserID))
+
+		// A host route is a person in a browser: a list kept for API keys only
+		// does not apply to it.
+		allow(false, true)
+		require.NoError(t, rt.CheckSignIn(from("google", "198.51.100.4"), ws.TenantID, manager.ERPUserID))
+		require.NoError(t, rt.CheckSignIn(from("google", ""), ws.TenantID, manager.ERPUserID))
+		allow(false, false)
+	})
+
 	t.Run("the only owner left is never shut out", func(t *testing.T) {
 		withPassword := signedIn{email: ownerEmail, method: "password", ago: time.Minute}
 		open(withPassword, http.StatusOK)

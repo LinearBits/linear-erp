@@ -9,7 +9,9 @@ import {
   LandmarkIcon,
   ListIcon,
   ListPlusIcon,
+  CreditCardIcon,
   MailIcon,
+  MessageSquareTextIcon,
   ListTreeIcon,
   PackageIcon,
   PuzzleIcon,
@@ -178,6 +180,29 @@ export default function SettingsHubPage() {
         description: 'Send receipts, invoices and campaigns from your own address.',
         keywords: 'smtp email sender from address mail server marketing',
         summary: 'Mail server · Sender address · Campaign limit',
+      });
+    if (can('settings:configure'))
+      out.push({
+        id: 'online-payments',
+        group: 'business',
+        to: erpModulePath('settings', 'online-payments'),
+        icon: CreditCardIcon,
+        title: 'Online payments',
+        description: 'Let customers pay invoices online, straight into your own Stripe account.',
+        keywords: 'stripe card pay now invoice link payment provider webhook',
+        summary: 'Stripe account · Pay button on invoices',
+      });
+    if (can('settings:configure'))
+      out.push({
+        id: 'texts',
+        group: 'business',
+        to: erpModulePath('settings', 'texts'),
+        icon: MessageSquareTextIcon,
+        title: 'Text messages',
+        description:
+          'Text customers about bookings and online orders from your own Twilio account.',
+        keywords: 'sms text message twilio phone reminder order ready stop',
+        summary: 'Twilio account · Daily limit · Order texts',
       });
     if (canAccounts)
       out.push({

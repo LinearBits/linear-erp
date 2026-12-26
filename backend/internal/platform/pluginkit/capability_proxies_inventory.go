@@ -139,6 +139,26 @@ func (p *inventoryStockProxy) PickBatches(ctx context.Context, req plugincaps.St
 
 var _ plugincaps.BatchPickPort = (*inventoryStockProxy)(nil)
 
+// UnitPickFromRegistry returns a UnitPickPort served by the CapInventoryStock
+// provider, resolved through registry on every call.
+func UnitPickFromRegistry(registry ServiceRegistry) plugincaps.UnitPickPort {
+	return &inventoryStockProxy{resolve: NewPort(registry, InventoryStockCapability).Resolve}
+}
+
+func (p *inventoryStockProxy) PickUnits(ctx context.Context, req plugincaps.UnitPickRequest) (plugincaps.UnitPick, error) {
+	port, err := p.resolve(ctx)
+	if err != nil {
+		return plugincaps.UnitPick{}, err
+	}
+	picker, ok := port.(plugincaps.UnitPickPort)
+	if !ok {
+		return plugincaps.UnitPick{}, fmt.Errorf("%s provider does not choose units", plugincaps.CapInventoryStock)
+	}
+	return picker.PickUnits(ctx, req)
+}
+
+var _ plugincaps.UnitPickPort = (*inventoryStockProxy)(nil)
+
 // InventoryTrackingFromRegistry returns an InventoryTrackingPort that resolves CapInventoryTracking through registry
 // on every call.
 func InventoryTrackingFromRegistry(registry ServiceRegistry) plugincaps.InventoryTrackingPort {

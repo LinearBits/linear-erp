@@ -40,6 +40,8 @@ export interface OnlineOrderRef {
   readonly number: string;
   /** What the guest was told it costs. */
   readonly total: number;
+  /** What the guest paid online that the sale takes as its payment. */
+  readonly held?: number | undefined;
 }
 
 export interface ParkedCart {
@@ -236,7 +238,9 @@ function parseOnlineOrder(raw: unknown): OnlineOrderRef | undefined {
   const row = raw as Record<string, unknown>;
   const id = text(row['id']);
   const total = finite(row['total']);
-  return id && total !== null ? { id, number: text(row['number']), total } : undefined;
+  if (!id || total === null) return undefined;
+  const held = finite(row['held']);
+  return { id, number: text(row['number']), total, ...(held !== null && held > 0 ? { held } : {}) };
 }
 
 /**

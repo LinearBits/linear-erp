@@ -6,7 +6,14 @@ import { FileTextIcon } from 'lucide-react';
 import { Link, MemoryRouter, useNavigate } from 'react-router-dom';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { defineEntitySurface } from '@linearbits/sdk';
-import { erpRequest, fetchEntitiesById, getEntity, listEntities } from '@erp-platform/api/client';
+import {
+  erpRequest,
+  fetchEntitiesById,
+  getEntity,
+  getEntityLifecycle,
+  listEntities,
+  restoreEntity,
+} from '@erp-platform/api/client';
 import { resetAccountCloudStorageForTests } from '@/lib/persistence/accountCloudStorage';
 import { resetAccountSessionForTests } from '@/lib/session/accountSession';
 import { ErpApiError } from '@erp-platform/api/http';
@@ -32,6 +39,7 @@ vi.mock('@erp-platform/api/client', async (importOriginal) => ({
     }),
   ),
   getEntityLifecycle: vi.fn(async () => ({ can_delete: true, archivable: false })),
+  restoreEntity: vi.fn(async () => undefined),
   erpRequest: vi.fn(),
   getEntity: vi.fn(async (_entity: string, id: string) => ORDERS.find((row) => row.id === id)),
   fetchEntitiesById: vi.fn(async (_entity: string, ids: string[]) =>
@@ -407,6 +415,31 @@ describe('EntityTablePage views', () => {
       expect(screen.getByRole('button', { name: 'New order' })).toBeTruthy();
     });
 
+    it('holds the empty state until it knows whether archived records exist', async () => {
+      let answer: (total: number) => void = () => undefined;
+      vi.mocked(listEntities).mockImplementation(async (_entity, query = {}) => {
+        const total = query.filter?.['include_archived']
+          ? await new Promise<number>((resolve) => {
+              answer = resolve;
+            })
+          : 0;
+        return { items: [], total, page: 1, size: 25, hasMore: false };
+      });
+      renderPage(defineEntitySurface({ ...deletable, allowCreate: true }));
+      await waitFor(() =>
+        expect(listEntities).toHaveBeenCalledWith(
+          'SalesOrder',
+          expect.objectContaining({ filter: { include_archived: true }, size: 1 }),
+        ),
+      );
+      expect(screen.queryByRole('heading', { name: 'Create your first order' })).toBeNull();
+      expect(screen.queryByText('No orders yet')).toBeNull();
+      expect(screen.queryByText('All orders are archived')).toBeNull();
+      answer(3);
+      await screen.findByText('All orders are archived');
+      expect(screen.queryByRole('heading', { name: 'Create your first order' })).toBeNull();
+    });
+
     it('keeps the table header for a search without matches and clears it from there', async () => {
       nothing();
       renderPage(defineEntitySurface({ ...deletable, allowCreate: true }), '/?q=zebra');
@@ -428,6 +461,121 @@ describe('EntityTablePage views', () => {
       expect(screen.queryByRole('heading', { name: 'Create your first order' })).toBeNull();
       fireEvent.click(all);
       expect(await screen.findByText('Order 1')).toBeTruthy();
+    });
+  });
+
+  describe('with archived records', () => {
+    const ARCHIVED = [
+      { ...ORDERS[0]!, status: 'open', archived: true },
+      { ...ORDERS[1]!, archived: true },
+    ];
+    const ACTIVE = { ...ORDERS[2]!, archived: false };
+    const stocked = vi.mocked(listEntities).getMockImplementation()!;
+    const policy = vi.mocked(getEntityLifecycle).getMockImplementation()!;
+    afterEach(() => {
+      vi.mocked(listEntities).mockImplementation(stocked);
+      vi.mocked(getEntityLifecycle).mockImplementation(policy);
+    });
+    /** Lists `active` alone, and the archived orders with them when those are asked for. */
+    const listing = (active: readonly (typeof ACTIVE)[] = []) => {
+      vi.mocked(getEntityLifecycle).mockImplementation(async () => ({
+        can_delete: false,
+        archivable: true,
+      }));
+      vi.mocked(listEntities).mockImplementation(async (_entity, query = {}) => {
+        const items = query.filter?.['include_archived'] ? [...ARCHIVED, ...active] : active;
+        return { items, total: items.length, page: 1, size: 25, hasMore: false };
+      });
+    };
+    const lastPage = () =>
+      vi.mocked(listEntities).mock.calls.findLast(([, params]) => (params?.size ?? 0) > 1)?.[1];
+    const archivable = defineEntitySurface({ ...deletable, allowCreate: true });
+
+    it('shows them from the empty list, marked, and hides them again', async () => {
+      listing();
+      renderPage(archivable);
+      fireEvent.click(await screen.findByRole('button', { name: 'Show archived' }));
+      const table = (await screen.findByText('Order 1')).closest('table')!;
+      expect(within(table).getAllByText('Archived')).toHaveLength(2);
+      expect(lastPage()?.filter).toMatchObject({ include_archived: true });
+      expect(lastPage()?.fields).toContain('archived');
+      expect(screen.getByText('Archived orders are shown too')).toBeTruthy();
+      expect(screen.getByRole('button', { name: 'Archived' }).getAttribute('aria-pressed')).toBe(
+        'true',
+      );
+      expect(screen.queryByRole('heading', { name: 'Create your first order' })).toBeNull();
+
+      fireEvent.click(screen.getByRole('button', { name: 'Hide archived orders' }));
+      await screen.findByText('All orders are archived');
+      expect(screen.queryByText('Archived orders are shown too')).toBeNull();
+    });
+
+    it('lists them beside the active ones from a link, and leaves on Reset', async () => {
+      listing([ACTIVE]);
+      renderPage(archivable, '/?archived=1');
+      await screen.findByText('Order 3');
+      expect(screen.getByText('Order 1')).toBeTruthy();
+      expect(lastPage()?.filter).toMatchObject({ include_archived: true });
+
+      fireEvent.click(screen.getByRole('button', { name: 'Archived' }));
+      await waitFor(() => expect(screen.queryByText('Order 1')).toBeNull());
+      expect(screen.getByText('Order 3')).toBeTruthy();
+      expect(lastPage()?.filter).not.toHaveProperty('include_archived');
+      expect(lastPage()?.fields).not.toContain('archived');
+    });
+
+    it('offers no way to them where records are never archived', async () => {
+      renderPage(archivable, '/?archived=1');
+      await screen.findByText('Order 1');
+      await waitFor(() => expect(lastPage()?.filter).not.toHaveProperty('include_archived'));
+      expect(screen.queryByText('Archived orders are shown too')).toBeNull();
+    });
+
+    it('restores one after asking, and offers an archived row nothing else', async () => {
+      listing([ACTIVE]);
+      renderPage(archivable, '/?archived=1');
+      const archivedRow = (await screen.findByText('Order 1')).closest('tr')!;
+      const activeRow = screen.getByText('Order 3').closest('tr')!;
+      expect(within(activeRow).queryByRole('button', { name: 'Restore' })).toBeNull();
+      expect(within(activeRow).getByRole('button', { name: 'Archive' })).toBeTruthy();
+      expect(within(archivedRow).queryByRole('button', { name: 'Archive' })).toBeNull();
+
+      fireEvent.click(within(archivedRow).getByRole('button', { name: 'Restore' }));
+      const step = await screen.findByRole('dialog', { name: 'Restore: Order 1' });
+      expect(
+        within(step).getByText('Restore this order? It will show in active lists again.'),
+      ).toBeTruthy();
+      expect(restoreEntity).not.toHaveBeenCalled();
+      vi.mocked(listEntities).mockClear();
+      fireEvent.click(within(step).getByRole('button', { name: 'Restore' }));
+      await waitFor(() => expect(restoreEntity).toHaveBeenCalledWith('SalesOrder', 'o1'));
+      await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
+      // The list and the count of archived records are read again.
+      await waitFor(() => expect(listEntities).toHaveBeenCalled());
+    });
+
+    it('restores every ticked archived row at once', async () => {
+      listing();
+      renderPage(archivable, '/?archived=1');
+      await screen.findByText('Order 1');
+      for (const tick of ticks()) fireEvent.click(tick);
+      fireEvent.click(within(bulkBar()!).getByRole('button', { name: 'Restore' }));
+      fireEvent.click(
+        within(await screen.findByRole('alertdialog')).getByRole('button', { name: 'Restore' }),
+      );
+      await waitFor(() => expect(restoreEntity).toHaveBeenCalledTimes(2));
+    });
+
+    it('says so on the board too, and shows them there', async () => {
+      listing();
+      renderPage(defineEntitySurface({ ...boardSurface, allowCreate: true }), '/?view=board');
+      await screen.findByRole('heading', { name: 'All orders are archived' });
+      expect(screen.queryByRole('heading', { name: 'Create your first order' })).toBeNull();
+      fireEvent.click(screen.getByRole('button', { name: 'Show archived' }));
+      const card = (await screen.findByRole('button', { name: 'Order 1' })).closest(
+        'li, article, div',
+      )!;
+      expect(within(card.parentElement!).getAllByText('Archived').length).toBeGreaterThan(0);
     });
   });
 

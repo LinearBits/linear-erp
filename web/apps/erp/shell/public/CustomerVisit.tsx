@@ -1,15 +1,22 @@
-import { useCallback, useEffect, useMemo, useRef } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { useSearchParams } from 'react-router-dom';
 import { LogOutIcon } from 'lucide-react';
 import { Btn, EmptyState, Skeleton } from '@linearbits/sdk/ui';
 import { ErpApiError } from '@erp-platform/api/http';
 import { ErpFormError } from '@erp/components/ErpFormError';
 import { Segments } from '@erp/components/Segments';
-import { fetchMyPage, leaveMyPage, type PaperOf } from '@erp/platform/customerPageApi';
+import {
+  fetchMyPage,
+  keepPaying,
+  keptPaying,
+  leaveMyPage,
+  type PaperOf,
+} from '@erp/platform/customerPageApi';
 import { CompanyPage, CompanyPanel, useCompanyPageTitle } from './CompanyPage';
 import { MyDocument, MyTicket } from './CustomerVisitRecord';
 import { PaperList, PointsPanel, TicketList } from './CustomerVisitLists';
 import { said } from './DocumentView';
+import { cameBackAs } from './OnlinePayment';
 import { useGuestRead } from './useGuestRead';
 
 type Part = 'invoices' | 'orders' | 'purchases' | 'points' | 'tickets';
@@ -36,6 +43,20 @@ export function CustomerVisit({
   readonly onEnd: (why: string) => void;
 }) {
   const [params, setParams] = useSearchParams();
+  // Back from paying (`?pay=`): the paper the customer left opens again.
+  const [arrival, setArrival] = useState(() => {
+    const cameBack = cameBackAs(params.get('pay'));
+    return cameBack ? { cameBack, open: keptPaying() } : null;
+  });
+  const returning = params.has('pay');
+  useEffect(() => {
+    if (!returning) return;
+    keepPaying(null);
+    const next = new URLSearchParams(params);
+    next.delete('pay');
+    if (arrival?.open) next.set('open', arrival.open);
+    setParams(next, { replace: true });
+  }, [returning, arrival, params, setParams]);
   const {
     data: page,
     error: failure,
@@ -95,7 +116,10 @@ export function CustomerVisit({
 
   const shown = opened(params.get('open') ?? '');
   if (page && shown) {
-    const back = () => go({ open: '' });
+    const back = () => {
+      setArrival(null);
+      go({ open: '' });
+    };
     return shown.document === 'ticket' ? (
       <MyTicket
         key={shown.id}
@@ -111,6 +135,7 @@ export function CustomerVisit({
         session={session}
         paper={shown}
         company={page.company}
+        cameBack={arrival?.open === `${shown.document}.${shown.id}` ? arrival.cameBack : null}
         onBack={back}
         onGone={reload}
       />

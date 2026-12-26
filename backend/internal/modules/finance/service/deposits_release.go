@@ -63,8 +63,10 @@ func (s *DefaultService) ReleaseDeposit(ctx context.Context, req plugincaps.Rele
 			out, err = s.keepDeposit(txCtx, d, req, day)
 		case plugincaps.DepositRefunded:
 			out, err = s.refundDeposit(txCtx, d, req, day)
+		case plugincaps.DepositSold:
+			out, err = s.sellDeposit(txCtx, d, req, day)
 		default:
-			err = apperr.Validation(`a deposit is "applied", "refunded" or "kept"`)
+			err = apperr.Validation(`a deposit is "applied", "refunded", "kept" or "sold"`)
 		}
 		if err != nil || out.Replayed {
 			return err
@@ -108,7 +110,7 @@ func releasedBefore(deposits []*heldDeposit, d depositScope, req plugincaps.Rele
 			if u.IdempotencyKey != req.IdempotencyKey+":"+h.id {
 				continue
 			}
-			if u.Kind != req.Outcome || u.InvoiceID != strings.TrimSpace(req.InvoiceID) {
+			if u.Kind != req.Outcome || u.InvoiceID != strings.TrimSpace(req.InvoiceID) || u.SaleID != strings.TrimSpace(req.SaleID) {
 				return nil, apperr.Conflict("idempotency_key already belongs to a different use of the deposit")
 			}
 			found, amount = true, amount+u.Amount
@@ -256,6 +258,45 @@ func (s *DefaultService) keepDeposit(ctx context.Context, d depositScope, req pl
 			{AccountID: h.liability, AccountType: depositLiability, CustomerID: crud.Stringify(h.row["customer_id"]), Debit: net, Notes: what},
 			{AccountID: accountID, AccountType: accountSubtype(account), Credit: net, Notes: what},
 		})
+	})
+	if err != nil {
+		return nil, err
+	}
+	return &plugincaps.DepositRelease{Amount: amount, Status: "completed", Held: heldTotal(deposits, d)}, nil
+}
+
+// sellDeposit lets a till sale take held money as its tender. The sale's own
+// journal takes it off the liability, so nothing is posted here; the use says
+// where the money went, and is taken back with the sale's void.
+func (s *DefaultService) sellDeposit(ctx context.Context, d depositScope, req plugincaps.ReleaseDepositRequest, day time.Time) (*plugincaps.DepositRelease, error) {
+	if req.SaleID = strings.TrimSpace(req.SaleID); req.SaleID == "" {
+		return nil, apperr.Validation("sale_id is required")
+	}
+	req.InvoiceID = ""
+	deposits, err := s.lockedDeposits(ctx, d, req)
+	if err != nil {
+		return nil, err
+	}
+	if replay, err := releasedBefore(deposits, d, req); err != nil || replay != nil {
+		return replay, err
+	}
+	amount, err := s.releaseAmount(ctx, d, req, deposits, "")
+	if err != nil {
+		return nil, err
+	}
+	if err := refuseBeforeDeposits(deposits, amount, day); err != nil {
+		return nil, err
+	}
+	err = s.takeFromDeposits(ctx, d, deposits, amount, func(h *heldDeposit, use types.DepositUse) error {
+		if use.TaxAmount > 0 {
+			return apperr.Validation(fmt.Sprintf("Deposit %s booked tax when it came in, so it settles an invoice, not a till sale.", h.number))
+		}
+		use.Kind, use.UsedOn, use.SaleID = plugincaps.DepositSold, day, req.SaleID
+		use.IdempotencyKey = req.IdempotencyKey + ":" + h.id
+		if err := s.financeRepo.CreateDepositUse(ctx, &use); err != nil {
+			return fmt.Errorf("record sold deposit: %w", err)
+		}
+		return nil
 	})
 	if err != nil {
 		return nil, err

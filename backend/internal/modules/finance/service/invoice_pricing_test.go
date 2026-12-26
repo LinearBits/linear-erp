@@ -55,6 +55,33 @@ func TestInvoicePricingPreservesCreditNoteSourceLine(t *testing.T) {
 	}
 }
 
+// A booking's fee line keeps its product for the tax and says that nothing is
+// handed over; no other line may say so, and a credit note's never does.
+func TestInvoicePricingKeepsNoStockOnABookingFeeOnly(t *testing.T) {
+	svc, ctx := newInvoicePricingService(t)
+	fee := func(kind string, line map[string]any) map[string]any {
+		line["product_id"], line["quantity"], line["unit_price"], line["no_stock"] = "p1", 1, 10, true
+		return map[string]any{"invoice_type": kind, "items": []map[string]any{line}}
+	}
+	doc := fee(invoicekind.TypeSales, map[string]any{"appointment_id": "ap-1"})
+	if err := svc.priceInvoice(ctx, doc); err != nil {
+		t.Fatal(err)
+	}
+	if line := doc["items"].([]map[string]any)[0]; line["no_stock"] != true || line["product_id"] != "p1" || line["tax_amount"] != 1.4 {
+		t.Fatalf("fee line = %+v", line)
+	}
+	if err := svc.priceInvoice(ctx, fee(invoicekind.TypeSales, map[string]any{})); !apperr.IsBadRequest(err) {
+		t.Fatalf("goods sold without leaving stock: %v", err)
+	}
+	note := fee(invoicekind.TypeCreditNote, map[string]any{})
+	if err := svc.priceInvoice(ctx, note); err != nil {
+		t.Fatal(err)
+	}
+	if line := note["items"].([]map[string]any)[0]; line["no_stock"] != nil {
+		t.Fatalf("credit note line = %+v", line)
+	}
+}
+
 // A new invoice is priced from its lines; client totals and payments are
 // ignored, and a draft has no number.
 func TestInvoiceCreateIsPricedByTheServer(t *testing.T) {

@@ -351,7 +351,7 @@ describe('BookingsPage', () => {
     }
   });
 
-  it('lists the cancellations waiting for a decision', () => {
+  it('lists the cancellations and no-shows waiting for a decision', () => {
     fixtures['entity:Appointment:cancellations-waiting'] = {
       items: [
         {
@@ -360,14 +360,25 @@ describe('BookingsPage', () => {
           status: 'cancelled',
           appointment_start: at('2026-12-02', '14:00'),
         },
+        {
+          id: 'w2',
+          name: 'Massage',
+          status: 'no_show',
+          appointment_start: at('2026-12-02', '16:00'),
+        },
       ],
       total: 12,
     };
     try {
       renderAt('/erp/bookings?view=day&date=2026-12-01');
-      expect(screen.getByText('11 more')).toBeTruthy();
-      fireEvent.click(screen.getByRole('button', { name: /Colour/ }));
-      expect(screen.getByRole('dialog', { name: /Colour/ })).toBeTruthy();
+      const waiting = screen.getByRole('region', {
+        name: /Cancellations and no-shows to charge or refund/,
+      });
+      expect(within(waiting).getByText('10 more')).toBeTruthy();
+      expect(within(waiting).getByRole('button', { name: /Colour.*Cancelled/ })).toBeTruthy();
+      fireEvent.click(within(waiting).getByRole('button', { name: /Massage.*No-show/ }));
+      const sheet = screen.getByRole('dialog', { name: /Massage/ });
+      expect(within(sheet).getByText('No-show fee and refund')).toBeTruthy();
     } finally {
       delete fixtures['entity:Appointment:cancellations-waiting'];
     }

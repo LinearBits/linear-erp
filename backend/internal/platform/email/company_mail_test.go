@@ -40,6 +40,39 @@ func TestCompanyMailRendersBothBodies(t *testing.T) {
 	}
 }
 
+// A message with marks is sent as the HTML made of it, the button of the HTML
+// may go through an address that counts, and the text keeps the real one.
+func TestCompanyMailWithAFormattedMessage(t *testing.T) {
+	mail := CompanyMail{
+		Company: "Nile", Heading: "Spring", Message: "Big sale", MessageHTML: `<p><strong>Big</strong> sale</p>`,
+		Button:    MailButton{Label: "See", URL: "https://nile.example/spring"},
+		ButtonVia: "https://erp.example/l/1?a=1&b=2", Pixel: "https://erp.example/o/1",
+	}
+	html, text, err := mail.Render()
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, want := range []string{
+		`line-height:1.6;word-break:break-word"><p><strong>Big</strong> sale</p></div>`,
+		`<a href="https://erp.example/l/1?a=1&amp;b=2" style="display:inline-block`,
+		`<img src="https://erp.example/o/1" width="1" height="1" alt=""`,
+	} {
+		if !strings.Contains(html, want) {
+			t.Errorf("html is missing %q", want)
+		}
+	}
+	if strings.Contains(html, "https://nile.example/spring") || strings.Contains(html, "pre-wrap") {
+		t.Error("the HTML shows the button's own address, or the message twice")
+	}
+	if !strings.Contains(text, "Big sale\n\nSee: https://nile.example/spring") || strings.Contains(text, "erp.example") {
+		t.Errorf("text = %s", text)
+	}
+	mail.ButtonVia, mail.Pixel = "", ""
+	if html, _, _ = mail.Render(); strings.Contains(html, "<img") || !strings.Contains(html, `href="https://nile.example/spring"`) {
+		t.Error("a mail that counts nothing has an image, or no button")
+	}
+}
+
 // A repeated delivery carries the Message-ID of the first, and the company's
 // name stands before the configured address.
 func TestMessageIdentity(t *testing.T) {

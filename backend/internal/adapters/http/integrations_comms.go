@@ -1,15 +1,10 @@
 package http
 
 import (
-	"context"
-	"encoding/json"
-	"fmt"
 	"html"
-	"io"
 	"log/slog"
 	"net/http"
 	"net/mail"
-	neturl "net/url"
 	"strings"
 	"time"
 
@@ -20,6 +15,7 @@ import (
 	apperr "github.com/LinearBits/linear-erp/internal/platform/errors"
 	platformhttp "github.com/LinearBits/linear-erp/internal/platform/http"
 	"github.com/LinearBits/linear-erp/internal/platform/logging"
+	"github.com/LinearBits/linear-erp/internal/platform/sms"
 )
 
 func (h *IntegrationsHandler) handleSendEmail(w http.ResponseWriter, r *http.Request) {
@@ -117,120 +113,36 @@ func (h *IntegrationsHandler) handleSendSMS(w http.ResponseWriter, r *http.Reque
 		corrID = strings.TrimSpace(v)
 	}
 
-	accountSID := strings.TrimSpace(h.cfg.TwilioAccountSID)
-	authToken := strings.TrimSpace(h.cfg.TwilioAuthToken)
-	fromNumber := strings.TrimSpace(h.cfg.TwilioFromNumber)
-	if accountSID == "" || authToken == "" || fromNumber == "" {
+	if !h.sms.Available() {
 		platformhttp.RespondError(w, r, apperr.NotImplemented("SMS delivery (Twilio not configured)"))
 		return
 	}
-
-	url := fmt.Sprintf("https://api.twilio.com/2010-04-01/Accounts/%s/Messages.json", neturl.PathEscape(accountSID))
-	formValues := neturl.Values{}
-	formValues.Set("To", to)
-	formValues.Set("From", fromNumber)
-	formValues.Set("Body", body)
-	formData := formValues.Encode()
-
-	reqCtx, cancel := context.WithTimeout(r.Context(), 10*time.Second)
-	defer cancel()
-
-	req, err := http.NewRequestWithContext(reqCtx, "POST", url, strings.NewReader(formData))
+	ictx := logging.WithOperation(r.Context(), "integrations", "sms")
+	sid, err := h.sms.Send(r.Context(), to, body)
 	if err != nil {
-		platformhttp.RespondError(w, r, apperr.Internal("failed to create SMS request", err))
-		return
-	}
-	req.SetBasicAuth(accountSID, authToken)
-	req.Header.Set("Content-Type", "application/x-www-form-urlencoded")
-
-	client := h.twilioClient
-	if client == nil {
-		client = &http.Client{Timeout: 10 * time.Second}
-	}
-	const maxTwilioResponseBytes = 64 << 10
-	var resp *http.Response
-	cbErr := h.twilioCB.Execute(reqCtx, func(ctx context.Context) error {
-		r, e := client.Do(req)
-		if e != nil {
-			if r != nil && r.Body != nil {
-				_, _ = io.Copy(io.Discard, io.LimitReader(r.Body, maxTwilioResponseBytes))
-				_ = r.Body.Close()
-			}
-			return e
-		}
-		if r.StatusCode >= 500 {
-			if r.Body != nil {
-				_, _ = io.Copy(io.Discard, io.LimitReader(r.Body, maxTwilioResponseBytes))
-				_ = r.Body.Close()
-			}
-			return fmt.Errorf("twilio HTTP %d", r.StatusCode)
-		}
-		resp = r
-		return nil
-	})
-	if cbErr != nil {
-		ictx := logging.WithOperation(r.Context(), "integrations", "sms")
 		logging.InfraEvent(
-			ictx, slog.LevelError, "integrations.sms.request_failed",
+			ictx, slog.LevelError, "integrations.sms.failed",
 			slog.String("provider", "twilio"),
 			slog.String("external_correlation_id", corrID),
 			slog.Int64("duration_ms", time.Since(start).Milliseconds()),
 			slog.String("to", redact.Phone(to)),
-			logging.ErrorAttr(cbErr),
+			logging.ErrorAttr(err),
 		)
-		platformhttp.RespondError(w, r, apperr.Internal("SMS request failed: upstream unavailable", cbErr))
-		return
-	}
-	defer func() {
-		if resp != nil && resp.Body != nil {
-			_, _ = io.Copy(io.Discard, io.LimitReader(resp.Body, maxTwilioResponseBytes))
-			_ = resp.Body.Close()
+		if sms.ProblemOf(err) == sms.ProblemPassing {
+			platformhttp.RespondError(w, r, apperr.Internal("SMS request failed: upstream unavailable", err))
+			return
 		}
-	}()
-
-	var result map[string]any
-	if err := json.NewDecoder(io.LimitReader(resp.Body, maxTwilioResponseBytes)).Decode(&result); err != nil {
-		platformhttp.RespondError(w, r, apperr.Internal("failed to parse SMS response", err))
+		platformhttp.RespondError(w, r, apperr.Internal("SMS delivery failed", nil))
 		return
 	}
-
-	if resp.StatusCode >= 400 {
-		errMsg := "SMS delivery failed"
-		if msg, ok := result["message"].(string); ok {
-			errMsg = msg
-		}
-		ictx := logging.WithOperation(r.Context(), "integrations", "sms")
-		logging.InfraEvent(
-			ictx, slog.LevelWarn, "integrations.sms.provider_error",
-			slog.String("provider", "twilio"),
-			slog.String("external_correlation_id", corrID),
-			slog.Int("http_status", resp.StatusCode),
-			slog.Int64("duration_ms", time.Since(start).Milliseconds()),
-			slog.String("outcome", "error"),
-		)
-		logging.InfraEvent(ictx, slog.LevelError, "integrations.sms.provider_details",
-			slog.Int("twilio_status", resp.StatusCode),
-			slog.String("twilio_message", errMsg),
-		)
-		platformhttp.RespondError(
-			w,
-			r,
-			apperr.Internal("SMS delivery failed", nil),
-		)
-		return
-	}
-
-	sid, _ := result["sid"].(string)
-	ictx := logging.WithOperation(r.Context(), "integrations", "sms")
 	logging.InfraEvent(
 		ictx, slog.LevelInfo, "integrations.sms.delivered",
 		slog.String("provider", "twilio"),
 		slog.String("external_correlation_id", corrID),
 		slog.String("twilio_message_sid", sid),
-		slog.Int("http_status", resp.StatusCode),
 		slog.Int64("duration_ms", time.Since(start).Milliseconds()),
 		slog.String("outcome", "sent"),
 	)
 
-	platformhttp.RespondJSON(w, http.StatusOK, map[string]any{"status": "sent", "sid": result["sid"]})
+	platformhttp.RespondJSON(w, http.StatusOK, map[string]any{"status": "sent", "sid": sid})
 }

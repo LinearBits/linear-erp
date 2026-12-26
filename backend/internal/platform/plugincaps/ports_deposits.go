@@ -28,6 +28,10 @@ const (
 	DepositForQuotation  = "quotation"
 )
 
+// DepositForOnlineOrder is what a guest paid on the ordering page before a till
+// rang the order up.
+const DepositForOnlineOrder = "online_order"
+
 // HoldDepositRequest takes a deposit. Amount is in the company's currency.
 type HoldDepositRequest struct {
 	For        DepositOwner
@@ -62,7 +66,8 @@ type DepositUse struct {
 	Amount float64 `json:"amount"`
 	Day    string  `json:"day"`
 	// InvoiceID is set when it was applied, RefundID when it was refunded,
-	// AccountID and Reason when it was kept.
+	// AccountID and Reason when it was kept, SaleID when a till sale took it.
+	SaleID        string `json:"sale_id,omitempty"`
 	InvoiceID     string `json:"invoice_id,omitempty"`
 	InvoiceNumber string `json:"invoice_number,omitempty"`
 	RefundID      string `json:"refund_id,omitempty"`
@@ -98,11 +103,14 @@ const (
 	DepositApplied  = "applied"
 	DepositRefunded = "refunded"
 	DepositKept     = "kept"
+	// DepositSold is held money a till sale took as its tender. The sale's own
+	// journal takes it off what the company owes, so the use posts nothing.
+	DepositSold = "sold"
 )
 
 // ReleaseDepositRequest lets go of money held for a document. Outcome is one of
-// DepositApplied (settles InvoiceID), DepositRefunded (paid back) or
-// DepositKept (the company's own, for Reason).
+// DepositApplied (settles InvoiceID), DepositRefunded (paid back), DepositKept
+// (the company's own, for Reason) or DepositSold (the tender of SaleID).
 type ReleaseDepositRequest struct {
 	For DepositOwner
 	// DepositID names one of the document's deposits; empty takes them oldest
@@ -113,6 +121,8 @@ type ReleaseDepositRequest struct {
 	Amount float64
 	// InvoiceID is the issued invoice it settles.
 	InvoiceID string
+	// SaleID is the till sale that takes it as its tender.
+	SaleID string
 	// A refund is paid from the till's drawer (RegisterID and SessionID, by
 	// PaymentMethod), or from PaymentAccountID.
 	PaymentMethod    string
@@ -120,6 +130,9 @@ type ReleaseDepositRequest struct {
 	RegisterID       string
 	SessionID        string
 	Reference        string
+	// ByProvider is a refund the payment provider already made: it leaves the
+	// account the deposit came into, and waits for nobody's approval.
+	ByProvider bool
 	// AccountID is the income account a kept deposit goes to.
 	AccountID string
 	Reason    string
@@ -147,6 +160,9 @@ type DepositRelease struct {
 type DepositHoldingPort interface {
 	HoldDeposit(ctx context.Context, req HoldDepositRequest) (*Deposit, error)
 	ReleaseDeposit(ctx context.Context, req ReleaseDepositRequest) (*DepositRelease, error)
+	// ReturnSoldDeposit holds again what a till sale took of a document's
+	// deposits, when the sale is voided, and returns how much that is.
+	ReturnSoldDeposit(ctx context.Context, owner DepositOwner, saleID string) (float64, error)
 }
 
 // DocumentDeposits are the deposits of a document, oldest first.

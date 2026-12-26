@@ -6,6 +6,9 @@ import { callPublicPage } from '@erp/platform/publicPageApi';
 
 export type OnlineOrderType = 'takeaway' | 'delivery';
 
+/** How guests pay: at the shop or on delivery, as they like, or by card on the page only. */
+export type OrderPayment = 'shop' | 'choice' | 'online';
+
 export interface OrderCompany {
   readonly name: string;
   readonly phone?: string;
@@ -58,6 +61,11 @@ export interface OrderPage {
   readonly items: readonly MenuItem[];
   readonly groups: readonly MenuGroup[];
   readonly turnstile_site_key?: string;
+  /** A guest who leaves an email address is emailed about the order. */
+  readonly emails?: boolean;
+  /** The guest is texted about the order, on the phone they give. */
+  readonly texts?: boolean;
+  readonly payment?: OrderPayment;
 }
 
 export interface PricedLine {
@@ -98,14 +106,40 @@ export interface OrderRequest {
   readonly wanted_at: string;
   readonly name: string;
   readonly phone: string;
+  /** Empty when the guest left none. */
+  readonly email?: string;
   readonly address: string;
   readonly note: string;
   readonly request_id: string;
+  /** The guest pays by card on the page, where the page lets them choose. */
+  readonly pay_online?: boolean;
   readonly website: string;
   readonly turnstile_token?: string;
 }
 
 export type OrderStatus = 'new' | 'accepted' | 'ready' | 'completed' | 'declined' | 'cancelled';
+
+/** Where paying an order online stands, as the server says. */
+export interface OrderPay {
+  readonly state:
+    | 'awaiting'
+    | 'processing'
+    | 'checking'
+    | 'paid'
+    | 'returning'
+    | 'refunded'
+    | 'unpaid';
+  /** What is to pay while the order waits for it, else what was paid. */
+  readonly amount: number;
+  /** When an order that is not paid is called off. */
+  readonly until?: string;
+  readonly can_pay?: boolean;
+  /** `expired` or `failed` when the newest try took no money. */
+  readonly last?: string;
+  /** On its way back to the guest, and what went back. */
+  readonly returning?: number;
+  readonly returned?: number;
+}
 
 export interface OrderVisit extends PricedOrder {
   readonly company: OrderCompany;
@@ -117,6 +151,11 @@ export interface OrderVisit extends PricedOrder {
   readonly reason?: string;
   /** Opens the order again; given once, to who just sent it. */
   readonly token?: string;
+  /** The guest is emailed, or texted, when the order changes. */
+  readonly emailed?: boolean;
+  readonly texted?: boolean;
+  /** Missing for an order that is paid at the shop or on delivery. */
+  readonly pay?: OrderPay;
 }
 
 const page = (link: string) => `order-pages/${encodeURIComponent(link)}`;
@@ -138,3 +177,11 @@ export const fetchOrderVisit = (token: string, signal?: AbortSignal) =>
 
 export const cancelOrderVisit = (token: string) =>
   callPublicPage<OrderVisit>('order-visits/cancel', { body: { token } });
+
+/** The payment provider's page for the order; the server names the amount. */
+export const payOrderVisit = (token: string) =>
+  callPublicPage<{ readonly url: string }>('order-visits/pay', { body: { token } });
+
+/** The order, after the payment provider was asked where its payment stands. */
+export const fetchOrderPaid = (token: string, signal?: AbortSignal) =>
+  callPublicPage<OrderVisit>('order-visits/paid', { body: { token }, signal });

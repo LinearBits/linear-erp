@@ -23,6 +23,7 @@ var leftOutTables = map[string]string{
 	"gift_card_pins":              "gift card PINs",
 	"http_idempotency_keys":       "repeated requests the server recognises",
 	"idempotency_records":         "repeated requests the server recognises",
+	"online_payment_events":       "payment provider messages the server recognises",
 	"user_sessions":               "sign-in sessions",
 	"webhook_delivery_queue":      "webhook calls waiting to be sent",
 	"workspace_exports":           "the list of these copies",
@@ -67,6 +68,8 @@ var secretTableColumns = map[string]bool{
 	"outbound_emails.html_body":       true,
 	"outbound_emails.text_body":       true,
 	"outbound_emails.unsubscribe_url": true,
+	// A text can carry the link that changes a booking or opens an order.
+	"outbound_texts.body": true,
 }
 
 // copiedColumns splits the columns of a table into those a copy holds and the

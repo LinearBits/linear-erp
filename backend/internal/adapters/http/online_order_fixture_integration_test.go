@@ -21,17 +21,23 @@ import (
 	posrepo "github.com/LinearBits/linear-erp/internal/modules/pos/repository"
 	posservice "github.com/LinearBits/linear-erp/internal/modules/pos/service"
 	salestypes "github.com/LinearBits/linear-erp/internal/modules/sales/types"
+	"github.com/LinearBits/linear-erp/internal/platform/audit"
 	"github.com/LinearBits/linear-erp/internal/platform/authcore"
 	"github.com/LinearBits/linear-erp/internal/platform/callscope"
+	"github.com/LinearBits/linear-erp/internal/platform/companytext"
 	"github.com/LinearBits/linear-erp/internal/platform/crud"
 	apperr "github.com/LinearBits/linear-erp/internal/platform/errors"
 	"github.com/LinearBits/linear-erp/internal/platform/features"
 	"github.com/LinearBits/linear-erp/internal/platform/functions"
+	"github.com/LinearBits/linear-erp/internal/platform/mailqueue"
 	"github.com/LinearBits/linear-erp/internal/platform/plugincaps"
 	"github.com/LinearBits/linear-erp/internal/platform/pluginkit"
 	"github.com/LinearBits/linear-erp/internal/platform/tenant"
+	"github.com/LinearBits/linear-erp/internal/platform/textqueue"
 	"github.com/LinearBits/linear-erp/internal/testutil"
 	"github.com/LinearBits/linear-erp/internal/testutil/depstest"
+	"github.com/LinearBits/linear-erp/internal/testutil/mailbox"
+	"github.com/LinearBits/linear-erp/internal/testutil/twiliofake"
 )
 
 // restaurant is a company with one open till, its table service on, and an
@@ -41,7 +47,8 @@ type restaurant struct {
 	till       tillFixture
 	flags      map[string]bool
 	posOff     bool
-	guests     int // every guest has an address of their own
+	guests     int      // every guest has an address of their own
+	holders    []string // who records payments, and is told about money that needs a look
 
 	starters, mains        string // categories
 	soup, burger, delivery string // products at 40, 100 and 15
@@ -57,7 +64,21 @@ type restaurantFlags struct{ r *restaurant }
 func (f restaurantFlags) IsEnabled(_ context.Context, name string) bool { return f.r.flags[name] }
 
 // restaurantAuth lets a cashier do everything but manage somebody else's till.
-type restaurantAuth struct{ permissiveIntegrationAuthPort }
+type restaurantAuth struct {
+	permissiveIntegrationAuthPort
+	told *[]string
+}
+
+func (a restaurantAuth) PermissionHolders(ctx context.Context, req plugincaps.AuthorizeRequest) ([]plugincaps.PermissionHolder, error) {
+	if a.told == nil {
+		return nil, plugincaps.ErrPermissionHoldersUnavailable
+	}
+	out := make([]plugincaps.PermissionHolder, len(*a.told))
+	for i, user := range *a.told {
+		out[i] = plugincaps.PermissionHolder{UserID: user, Ctx: ctx}
+	}
+	return out, nil
+}
 
 func (restaurantAuth) CheckPermission(ctx context.Context, resource, action string) error {
 	if tenant.FromContext(ctx).Role == "cashier" && resource == "pos" && action == plugincaps.ActionAdmin {
@@ -66,24 +87,33 @@ func (restaurantAuth) CheckPermission(ctx context.Context, resource, action stri
 	return nil
 }
 
-func newRestaurant(t *testing.T) *restaurant {
+// newRestaurant opens the restaurant; with changes what its pos module is given.
+func newRestaurant(t *testing.T, with ...func(*pluginkit.ServiceDeps)) *restaurant {
 	t.Helper()
 	till := newTillFixture(t)
 	r := &restaurant{till: till, flags: map[string]bool{"pos_hospitality_mode": true}}
 	r.commsWorld = commsWorld{
 		t: t, db: till.db, app: testutil.OpenIntegrationRLSDBPool(t, till.ctx), ctx: till.ctx, tenantID: till.tenantID, companyID: till.companyID,
 		now: time.Now().UTC().Truncate(time.Second), registry: functions.NewRegistry(),
+		box: &mailbox.Box{}, twilio: &twiliofake.Twilio{},
 	}
 	features.RegisterCompanyFlags(restaurantFlags{r})
 	t.Cleanup(func() { features.RegisterCompanyFlags(nil) })
 
 	crudPort := crud.NewCRUDPort(repository.NewPostgresEntityRepository(r.app))
+	config, tx, clock := testutil.Config(), typedrepo.NewTxManager(r.app), func() time.Time { return r.now }
+	config.AppBaseURL = "https://shop.example.com"
+	texts := companytext.New(config, r.app, audit.NullWriter{}, r.twilio).WithClock(clock)
 	r.deps = depstest.Complete(pluginkit.ServiceDeps{
-		CRUD: crudPort, Registry: newIntegrationRegistryAs(crudPort, restaurantAuth{}),
-		Config: testutil.Config(), DB: r.app, TxMgr: typedrepo.NewTxManager(r.app), Clock: commsClock{&r.commsWorld},
+		CRUD: crudPort, Registry: newIntegrationRegistryAs(crudPort, restaurantAuth{told: &r.holders}),
+		Config: config, DB: r.app, TxMgr: tx, Clock: commsClock{&r.commsWorld},
+		Mail: mailqueue.New(r.app, tx, r.box, clock), Texts: textqueue.New(r.app, tx, texts, clock), CompanyText: texts,
 		PluginEnabled: func(context.Context, string, string) (bool, error) { return !r.posOff, nil },
 	})
 	r.deps.Registry.Register(plugincaps.CapOrderQuotes, till.services.sales)
+	for _, change := range with {
+		change(&r.deps)
+	}
 	module := posmodule.NewModule(posservice.NewService(r.deps, posrepo.NewRepository(r.app)), r.deps)
 	module.RegisterFunctions(r.registry)
 	module.RegisterCapabilities(r.deps.Registry, nil)

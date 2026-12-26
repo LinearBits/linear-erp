@@ -7,6 +7,8 @@ import { ErpApiError } from '@erp-platform/api/http';
 import type { CartLine } from '../lib/cart';
 import { CloseTillSheet } from './CloseTillSheet';
 import { CartDiscountSheet, LineSheet } from './DiscountSheet';
+import { PREPAID_NEEDS_SERVER } from '../lib/firstTenders';
+import type { TenderEntry, TenderSummary } from '../lib/tender';
 import { PaymentSheet, UNSETTLED_PAYMENT } from './PaymentSheet';
 import { ProductSearch } from './ProductSearch';
 import { PanelGuard } from './TillPanels';
@@ -195,6 +197,55 @@ describe('PaymentSheet', () => {
       {...props}
     />
   );
+
+  it('takes what the guest paid online first, with nothing more to collect', () => {
+    const onPay = vi.fn();
+    render(sheet({ total: 80, prepaid: 80, onPay }));
+    expect(screen.getByRole('heading', { name: 'Complete the sale' })).toBeTruthy();
+    expect(screen.getByText('The guest paid $80.00 online. Nothing more to collect.')).toBeTruthy();
+    const payments = within(screen.getByRole('list', { name: 'Payments' }));
+    expect(payments.getByText('Paid online')).toBeTruthy();
+    expect(payments.queryByRole('button', { name: /^Remove/ })).toBeNull();
+    expect(screen.queryByRole('button', { name: 'Add cash' })).toBeNull();
+    fireEvent.click(screen.getByRole('button', { name: 'Complete sale' }));
+    const [tenders, summary] = onPay.mock.calls[0] as [TenderEntry[], TenderSummary];
+    expect(tenders).toEqual([{ id: 'prepaid', method: 'prepaid_order', amount: 80, balance: 80 }]);
+    expect(summary).toMatchObject({ prepaid: 80, cash: 0, card: 0, change: 0, ready: true });
+  });
+
+  it('collects only what a paid order costs more, and gives back what it costs less', () => {
+    const onPay = vi.fn();
+    const { unmount } = render(sheet({ total: 95, prepaid: 80, onPay }));
+    expect(screen.getByRole('heading', { name: 'Take $15.00' })).toBeTruthy();
+    expect(screen.getByText(/This sale comes to \$95\.00: collect \$15\.00 more\./)).toBeTruthy();
+    expect(screen.getByRole('button', { name: 'Complete sale' })).toHaveProperty('disabled', false);
+    fireEvent.click(screen.getByRole('button', { name: 'Complete sale' }));
+    const [tenders, summary] = onPay.mock.calls[0] as [TenderEntry[], TenderSummary];
+    expect(tenders.map((t) => [t.method, t.amount])).toEqual([
+      ['prepaid_order', 80],
+      ['cash', 15],
+    ]);
+    expect(summary).toMatchObject({ prepaid: 80, cash: 15, change: 0 });
+    unmount();
+
+    onPay.mockClear();
+    render(sheet({ total: 50, prepaid: 80, onPay }));
+    expect(
+      screen.getByText(/This sale comes to \$50\.00: \$30\.00 goes back to their card by itself\./),
+    ).toBeTruthy();
+    fireEvent.click(screen.getByRole('button', { name: 'Complete sale' }));
+    expect((onPay.mock.calls[0] as [TenderEntry[]])[0]).toEqual([
+      { id: 'prepaid', method: 'prepaid_order', amount: 50, balance: 80 },
+    ]);
+  });
+
+  it('does not complete a paid order without a connection', () => {
+    const onPay = vi.fn();
+    render(sheet({ total: 80, prepaid: 80, online: false, onPay }));
+    fireEvent.click(screen.getByRole('button', { name: 'Complete sale' }));
+    expect(onPay).not.toHaveBeenCalled();
+    expect(screen.getByText(PREPAID_NEEDS_SERVER)).toBeTruthy();
+  });
 
   it('offers a cheque only when the company does, and completes only with its number', () => {
     const onPay = vi.fn();

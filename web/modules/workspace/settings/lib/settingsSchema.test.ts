@@ -95,6 +95,32 @@ describe('module settings schemas', () => {
     });
   });
 
+  it('takes a no-show fee of 0 to 100 percent of the price, off by default', () => {
+    const bookings = findModuleSettings('bookings')!;
+    const fee = field('bookings', 'no_show_fee_percent');
+    expect(currentSettingValues(bookings, [])['no_show_fee_percent']).toBe(0);
+    expect(
+      currentSettingValues(bookings, [
+        { setting_key: 'no_show_fee_percent', setting_value: '12.5' },
+      ])['no_show_fee_percent'],
+    ).toBe(12.5);
+    expect(
+      currentSettingValues(bookings, [
+        { setting_key: 'no_show_fee_percent', setting_value: '250' },
+      ])['no_show_fee_percent'],
+    ).toBe(0);
+    expect(parseSettingInput(fee, '25')).toEqual({ value: 25 });
+    expect(parseSettingInput(fee, '12.5')).toEqual({ value: 12.5 });
+    expect(parseSettingInput(fee, '101')).toHaveProperty('error');
+    expect(parseSettingInput(fee, '-1')).toHaveProperty('error');
+    expect(describeSetting(fee, 0)).toBe('No fee');
+    expect(describeSetting(fee, 25)).toBe('25 % of the price');
+    const saved = currentSettingValues(bookings, []);
+    expect(changedSettingValues(bookings, saved, { ...saved, no_show_fee_percent: 25 })).toEqual([
+      { key: 'no_show_fee_percent', value: '25', data_type: 'number' },
+    ]);
+  });
+
   it('saves only changed keys as JSON text with their type', () => {
     const saved = currentSettingValues(workflow, []);
     expect(

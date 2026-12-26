@@ -38,7 +38,8 @@ func buildCoreHTTPHandlers(
 ) (*coreHTTPHandlers, error) {
 	authz := pluginkit.AuthorizationFromRegistry(services.ServiceRegistry)
 	integrationsHandler := adaptershttp.NewIntegrationsHandler(cfg, rdb, pluginkit.AIFromRegistry(services.ServiceRegistry), authz).
-		WithEmailService(services.Deps.EmailSvc)
+		WithEmailService(services.Deps.EmailSvc).
+		WithEgress(services.Deps.EgressPort)
 	entityHandler := adaptershttp.NewEntityHandler(services.Deps.CRUD, txMgr, cacheStore, eventOutbox, authz).
 		WithEventBus(eventBus).
 		WithRedis(rdb).

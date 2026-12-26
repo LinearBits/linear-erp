@@ -132,11 +132,14 @@ function ServiceRow({
   name,
   ready,
   message,
+  link,
 }: {
   readonly icon: LucideIcon;
   readonly name: string;
   readonly ready: boolean;
   readonly message: ReactNode;
+  /** Where it is set up. */
+  readonly link?: { readonly to: string; readonly label: string };
 }) {
   return (
     <li className="flex min-w-0 items-start gap-2.5 py-[var(--erp-gap,0.5rem)] first:pt-0 last:pb-0">
@@ -153,12 +156,49 @@ function ServiceRow({
       <span className="min-w-0 flex-1">
         <span className={cn(chromeText.sm, 'block font-medium text-ink')}>{name}</span>
         <span className={cn(chromeText.xs, 'block text-ink3')}>{message}</span>
+        {link && (
+          <Link to={link.to} className={cn(chromeText.xs, 'text-accent underline')}>
+            {link.label}
+          </Link>
+        )}
       </span>
       <Chip tone={ready ? 'good' : 'warn'} icon={null} className="shrink-0">
         {ready ? 'Ready' : 'Not set up'}
       </Chip>
     </li>
   );
+}
+
+/** The Twilio account the company texts its customers through (`getCompanyText`). */
+interface TextAccount {
+  readonly account: { readonly sender: string; readonly problem: string } | null;
+}
+
+/** What the text message row says: customers are texted through the company's own account only. */
+function textStatus(texts: TextAccount | undefined, failed: boolean) {
+  const account = texts?.account;
+  if (failed || !texts)
+    return {
+      ready: false,
+      message: failed
+        ? 'Could not read the text message account. Try again.'
+        : 'Checking the text message account…',
+    };
+  if (!account)
+    return {
+      ready: false,
+      message:
+        'No customer is texted yet. Add the company’s own Twilio account to text customers about bookings and online orders.',
+    };
+  if (account.problem)
+    return {
+      ready: false,
+      message: `The Twilio account is set up, but the last text was not sent: ${account.problem}`,
+    };
+  return {
+    ready: true,
+    message: `Customers are texted from ${account.sender} through the company’s own Twilio account, for the messages turned on in Settings.`,
+  };
 }
 
 /**
@@ -189,6 +229,9 @@ export default function IntegrationsPage() {
     ),
   );
   const sso = useErpResource(hooksOn ? 'access:sso' : null, getSsoConfig);
+  const texts = useErpResource(hooksOn ? 'access:company-text' : null, (signal) =>
+    callErpFunction<TextAccount>('getCompanyText', {}, signal),
+  );
 
   const matches = matchTerms(search);
   const available = useMemo(
@@ -307,7 +350,7 @@ export default function IntegrationsPage() {
           <ErpSection
             title="Platform services"
             icon={PlugIcon}
-            description="Email, text messages, sign-on and AI, as the platform provides them."
+            description="Email, sign-on and AI as the platform provides them, and the company’s own text message account."
             padded
             landmark
           >
@@ -339,16 +382,17 @@ export default function IntegrationsPage() {
                       : delivery.data.emailMessage || 'Outbound email is not configured.'
                   }
                 />
-                <ServiceRow
-                  icon={MessageSquareTextIcon}
-                  name="Text messages"
-                  ready={delivery.data.sms}
-                  message={
-                    delivery.data.sms
-                      ? 'SMS notifications are delivered.'
-                      : 'No SMS provider is configured.'
-                  }
-                />
+                {hooksOn && (
+                  <ServiceRow
+                    icon={MessageSquareTextIcon}
+                    name="Text messages"
+                    {...textStatus(texts.data ?? undefined, Boolean(texts.error))}
+                    link={{
+                      to: erpModulePath('settings', 'texts'),
+                      label: 'Text message settings',
+                    }}
+                  />
+                )}
                 <ServiceRow
                   icon={ShieldCheckIcon}
                   name="Platform sign-on"

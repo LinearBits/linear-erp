@@ -8,6 +8,7 @@ import (
 	"github.com/LinearBits/linear-erp/internal/adapters/outbox"
 	"github.com/LinearBits/linear-erp/internal/adapters/repository"
 	"github.com/LinearBits/linear-erp/internal/domain/events"
+	"github.com/LinearBits/linear-erp/internal/platform/companytext"
 	platformcfg "github.com/LinearBits/linear-erp/internal/platform/config"
 	dbpkg "github.com/LinearBits/linear-erp/internal/platform/db"
 	platformemail "github.com/LinearBits/linear-erp/internal/platform/email"
@@ -16,6 +17,7 @@ import (
 	"github.com/LinearBits/linear-erp/internal/platform/mailqueue"
 	"github.com/LinearBits/linear-erp/internal/platform/plugincaps"
 	"github.com/LinearBits/linear-erp/internal/platform/pluginkit"
+	"github.com/LinearBits/linear-erp/internal/platform/textqueue"
 )
 
 // outboundEmailRetention is how long a sent, failed or cancelled mail stays in
@@ -76,6 +78,8 @@ func startBackgroundJobs(
 			return errors.Join(
 				mailqueue.PurgeSettled(ctx, pool, time.Now(), outboundEmailRetention),
 				mailallowance.Purge(ctx, pool, time.Now(), outboundEmailRetention),
+				textqueue.PurgeSettled(ctx, pool, time.Now(), outboundEmailRetention),
+				companytext.PurgeDays(ctx, pool, time.Now(), outboundEmailRetention),
 			)
 		},
 	})
@@ -151,6 +155,7 @@ func startBackgroundJobs(
 	}
 
 	runner.RegisterCritical("mail-queue", services.Deps.Mail.Run)
+	runner.RegisterCritical("text-queue", services.Deps.Texts.Run)
 
 	// The outbox poller is part of the event-delivery backbone: if it stops,
 	// events silently stop flowing. Register as critical so panics self-heal.

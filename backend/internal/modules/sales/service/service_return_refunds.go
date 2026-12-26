@@ -143,8 +143,9 @@ func allocateRefundTenders(saleRow map[string]any, remaining []voidTender, metho
 		// return's credit. Giving it back as "exchange credit" would book a
 		// completed refund that pays nothing and make the credit spendable
 		// again, so that part is refunded in cash or store credit. Points
-		// were given back before this.
-		if t.Amount <= 0 || t.Method == exchangeCreditTender || tender.Classify(t.Method) == tender.Loyalty ||
+		// were given back before this. What a guest paid on the ordering page
+		// is not given back by this till's card terminal either.
+		if t.Amount <= 0 || t.Method == exchangeCreditTender || t.Method == prepaidOrderTender || tender.Classify(t.Method) == tender.Loyalty ||
 			(cardOnly && tender.Classify(t.Method) != tender.Card) {
 			continue
 		}

@@ -24,6 +24,19 @@ export interface SharedTotal {
   readonly strong?: boolean;
 }
 
+/** Where paying an invoice online stands. Only the server says so. */
+export interface OnlinePayment {
+  /** `received`: the money arrived and the company is checking it against the invoice. */
+  readonly state: 'ready' | 'processing' | 'received' | 'paid';
+  /** What a payment started now is for. */
+  readonly amount?: string;
+  /** Some of the invoice was paid before, so `amount` is the rest. */
+  readonly partly?: boolean;
+  /** The newest try took no money. */
+  readonly last?: 'expired' | 'failed';
+  readonly at?: string;
+}
+
 export type SharedQuotationState = 'open' | 'accepted' | 'declined' | 'expired' | 'cancelled';
 
 export interface SharedDocument {
@@ -46,6 +59,8 @@ export interface SharedDocument {
   /** Paid since it was issued, and what is still due. */
   readonly settled?: readonly SharedTotal[];
   readonly pay?: { readonly amount: string; readonly instructions: string };
+  /** Absent when the invoice cannot be paid online and never was. */
+  readonly online?: OnlinePayment;
   readonly quotation?: {
     readonly state: SharedQuotationState;
     readonly name?: string;
@@ -72,3 +87,33 @@ export const downloadSharedPdf = async (token: string) =>
 
 export const answerQuotation = (answer: QuotationAnswer) =>
   callPublicPage<SharedDocument>('shared-documents/answer', { body: answer });
+
+/** Opens the payment provider's page for what is due; the amount is the server's. */
+export const payShared = (token: string) =>
+  callPublicPage<{ readonly url: string }>('shared-documents/pay', { body: { token } });
+
+/** The document after its reader came back from paying: the provider is asked first. */
+export const fetchSharedPaid = (token: string, signal?: AbortSignal) =>
+  callPublicPage<SharedDocument>('shared-documents/paid', { body: { token }, signal });
+
+/* The payment provider is not told the link, so it cannot send the reader back
+ * to it: the tab keeps the link while its reader is away paying. */
+
+const LINK_KEY = 'erp:shared-document-paying';
+
+export function keepSharedLink(token: string): void {
+  try {
+    if (token) window.sessionStorage.setItem(LINK_KEY, token);
+    else window.sessionStorage.removeItem(LINK_KEY);
+  } catch {
+    // Storage is refused: the reader opens the link again after paying.
+  }
+}
+
+export function keptSharedLink(): string {
+  try {
+    return window.sessionStorage.getItem(LINK_KEY) ?? '';
+  } catch {
+    return '';
+  }
+}

@@ -125,6 +125,36 @@ type BatchPickPort interface {
 	PickBatches(ctx context.Context, req StockUpdateRequest) ([][]StockBatch, error)
 }
 
+// UnitPick is where a document line ships from and which units of a tracked
+// product it ships. It reads as the line's own fields do.
+type UnitPick struct {
+	WarehouseID   string       `json:"warehouse_id,omitempty"`
+	SerialNumbers []string     `json:"serial_numbers,omitempty"`
+	Batches       []StockBatch `json:"batches,omitempty"`
+}
+
+// UnitPickRequest asks which units Quantity of a product would ship.
+type UnitPickRequest struct {
+	ProductID string
+	VariantID string
+	Quantity  float64
+	// Named is what the caller already chose. It is kept, and only what is
+	// missing is chosen: the warehouse is the company's default for invoices.
+	Named UnitPick
+}
+
+// UnitPickPort chooses the units of a document that bills a product nobody
+// picks by hand, such as a completed booking or a ticket sold at the box
+// office: serial numbers longest in stock, locked for the caller's
+// transaction so no other document takes them, or batches earliest expiry
+// first. The answer is empty for a product that keeps no stock or is not
+// tracked. Too little in stock is an error that names the product. It moves
+// nothing: put the answer on the line and let the document ship it. The
+// inventory.stock provider implements it beside InventoryPort.
+type UnitPickPort interface {
+	PickUnits(ctx context.Context, req UnitPickRequest) (UnitPick, error)
+}
+
 // ---------------------------------------------------------------------------
 // inventory.lookup
 // ---------------------------------------------------------------------------

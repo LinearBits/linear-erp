@@ -18,6 +18,7 @@ import { callErpFunction, listEntities } from '@erp-platform/api/client';
 import { useErpResource } from '@erp-platform/api/useErpResource';
 import { useErpBootstrap, useErpCan, useErpCurrency } from '@erp/hooks/useErpSession';
 import { useScreenPref, useViewMode } from '@erp/hooks/useScreenPref';
+import { FirstVisitOrArchived } from '@erp/components/ArchivedOnlyEmpty';
 import { StatTile } from '@erp/components/charts/StatParts';
 import { KpiStripSkeleton, LoadFailed as InlineLoadFailed } from '@erp/components/CommerceBlocks';
 import { DataTable } from '@erp/components/DataTable';
@@ -280,22 +281,38 @@ export default function WarehouseOverviewPage() {
         ) : !warehouses.data ? (
           <Skeleton className="h-48" />
         ) : rows.length === 0 ? (
-          <EmptyStatePresentational
+          <FirstVisitOrArchived
+            entity="Warehouse"
+            scope="inventory-overview"
+            plural="warehouses"
             icon={WarehouseIcon}
-            title={canCreate ? 'Add your first warehouse' : 'No warehouses yet'}
-            description={
-              canCreate
-                ? 'Add the places stock is kept; each one is counted and valued here.'
-                : 'Each place stock is kept is counted and valued here once someone adds it.'
+            listPath={erpModulePath('inventory', 'warehouses')}
+            action={
+              canCreate && (
+                <NewButton
+                  noun="warehouse"
+                  to={`${erpModulePath('inventory', 'warehouses')}?new=1`}
+                />
+              )
             }
           >
-            {canCreate && (
-              <NewButton
-                noun="warehouse"
-                to={`${erpModulePath('inventory', 'warehouses')}?new=1`}
-              />
-            )}
-          </EmptyStatePresentational>
+            <EmptyStatePresentational
+              icon={WarehouseIcon}
+              title={canCreate ? 'Add your first warehouse' : 'No warehouses yet'}
+              description={
+                canCreate
+                  ? 'Add the places stock is kept; each one is counted and valued here.'
+                  : 'Each place stock is kept is counted and valued here once someone adds it.'
+              }
+            >
+              {canCreate && (
+                <NewButton
+                  noun="warehouse"
+                  to={`${erpModulePath('inventory', 'warehouses')}?new=1`}
+                />
+              )}
+            </EmptyStatePresentational>
+          </FirstVisitOrArchived>
         ) : (
           <>
             <ErpToolbar

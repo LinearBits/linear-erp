@@ -83,6 +83,41 @@ func (s *Service) Document(ctx context.Context, session, document, id string, pd
 	return papers.CustomerDocument(ctx, v.customerID, document, id)
 }
 
+// Pay opens a payment provider's page to pay one of the visitor's invoices.
+// Paid is the invoice once they are back from it.
+func (s *Service) Pay(ctx context.Context, session, document, id string) (any, error) {
+	return s.payment(ctx, session, document, id, true)
+}
+
+func (s *Service) Paid(ctx context.Context, session, document, id string) (any, error) {
+	return s.payment(ctx, session, document, id, false)
+}
+
+func (s *Service) payment(ctx context.Context, session, document, id string, start bool) (any, error) {
+	ctx, v, err := s.inside(ctx, session)
+	if err != nil {
+		return nil, err
+	}
+	papers, on, err := pluginkit.ResolveOptional(ctx, s.deps.Registry, pluginkit.CustomerPapersCapability)
+	if err != nil {
+		return nil, err
+	}
+	if !on {
+		return nil, errGone
+	}
+	if !start {
+		return papers.CustomerDocumentPaid(ctx, v.customerID, document, id)
+	}
+	page, err := s.companyPage(ctx, false)
+	if err != nil {
+		return nil, err
+	}
+	if page == nil || page.Link == "" {
+		return nil, errGone
+	}
+	return papers.PayCustomerDocument(ctx, v.customerID, document, id, "/my/"+page.Link)
+}
+
 // Ticket is one of the visitor's own tickets with its answers.
 func (s *Service) Ticket(ctx context.Context, session, id string) (*plugincaps.CustomerTicket, error) {
 	ctx, v, err := s.inside(ctx, session)

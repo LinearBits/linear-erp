@@ -9,10 +9,11 @@ import (
 
 // RegisterFunctions wires ticket selling and redemption into the platform
 // function registry. issueTicket sells one new ticket of a ticket type
-// ({"ticket_type_id", "customer_id"?, "name"?, "event_id"?}); redeemTicket runs
-// with the stored ticket row locked so two concurrent scans cannot both admit
-// it. voidTicket ({"id", "reason"}) voids an unused ticket and returns its unit
-// to the ticket type.
+// ({"ticket_type_id", "customer_id"?, "name"?, "event_id"?, and for a type
+// sold as a tracked product "warehouse_id"?, "serial_numbers"?, "batches"?});
+// redeemTicket runs with the stored ticket row locked so two concurrent scans
+// cannot both admit it. voidTicket ({"id", "reason"}) voids an unused ticket
+// and returns its unit to the ticket type.
 func RegisterFunctions(registry *functions.Registry, svc *Service) {
 	functions.RegisterMapFunc(registry, "issueTicket", func(ctx context.Context, payload map[string]any) (any, error) {
 		return svc.IssueNewTicket(ctx, payload)

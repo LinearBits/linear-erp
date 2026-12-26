@@ -21,6 +21,7 @@ import { useErpCan } from '@erp/hooks/useErpSession';
 import { useRefLabels } from '@erp/hooks/useRefLabels';
 import { useQueryParam } from '@erp/hooks/useQueryParam';
 import { useScreenPref } from '@erp/hooks/useScreenPref';
+import { FirstVisitOrArchived } from '@erp/components/ArchivedOnlyEmpty';
 import { LoadFailed } from '@erp/components/CommerceBlocks';
 import { ErpPage } from '@erp/components/ErpPage';
 import { NewButton } from '@erp/components/NewButton';
@@ -260,18 +261,34 @@ export default function WeeklyTimesheetPage() {
           padded
         >
           {noSheets ? (
-            <EmptyStatePresentational
+            <FirstVisitOrArchived
+              entity="Timesheet"
+              scope="weekly"
+              plural="timesheets"
               icon={ClipboardListIcon}
-              title={canCreate ? 'Create your first timesheet' : 'No timesheets yet'}
-              description="Each timesheet covers one pay period; its hours are logged here, day by day."
+              listPath={erpModulePath('timesheets', 'timesheets')}
+              action={
+                canCreate && (
+                  <NewButton
+                    noun="timesheet"
+                    to={`${erpModulePath('timesheets', 'timesheets')}?new=1`}
+                  />
+                )
+              }
             >
-              {canCreate && (
-                <NewButton
-                  noun="timesheet"
-                  to={`${erpModulePath('timesheets', 'timesheets')}?new=1`}
-                />
-              )}
-            </EmptyStatePresentational>
+              <EmptyStatePresentational
+                icon={ClipboardListIcon}
+                title={canCreate ? 'Create your first timesheet' : 'No timesheets yet'}
+                description="Each timesheet covers one pay period; its hours are logged here, day by day."
+              >
+                {canCreate && (
+                  <NewButton
+                    noun="timesheet"
+                    to={`${erpModulePath('timesheets', 'timesheets')}?new=1`}
+                  />
+                )}
+              </EmptyStatePresentational>
+            </FirstVisitOrArchived>
           ) : (
             <ErpStack
               as="form"

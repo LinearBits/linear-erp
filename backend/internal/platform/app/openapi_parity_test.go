@@ -459,6 +459,15 @@ func TestOpenAPIErrorResponsesHaveSchemas(t *testing.T) {
 					}
 					continue
 				}
+				if method == "get" && pattern == "/api/v1/public/campaign-mail/l/{link}/{token}" && (status == "404" || status == "503") {
+					// The reader of a mail follows this address in a browser, so what is wrong is said in a line of text.
+					plain, _ := content["text/plain"].(map[string]any)
+					schema, _ := plain["schema"].(map[string]any)
+					if schema["type"] != "string" {
+						t.Errorf("GET %s %s must describe the plain-text response a reader gets", pattern, status)
+					}
+					continue
+				}
 				mediaType := "application/problem+json"
 				wantRef := "#/components/schemas/ErrorEnvelope"
 				if probePaths[pattern] {

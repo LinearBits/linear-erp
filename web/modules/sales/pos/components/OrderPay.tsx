@@ -69,6 +69,7 @@ function PayButton({
 export function OrderPay({
   total,
   updating = false,
+  settled,
   accepted,
   disabled,
   waiting,
@@ -79,6 +80,8 @@ export function OrderPay({
   readonly total: string;
   /** `total` is an estimate while the server prices the order; payment waits for the answer. */
   readonly updating?: boolean;
+  /** How the order is already paid in full, e.g. "Paid online": one button completes it. */
+  readonly settled?: string | undefined;
   readonly accepted: { readonly cash: boolean; readonly card: boolean };
   readonly disabled: boolean;
   /** Payment was asked for and opens once the prices are in. */
@@ -94,7 +97,17 @@ export function OrderPay({
 }) {
   const quick = accepted.cash || accepted.card;
   const shared = { disabled, busy: waiting, detailDimmed: updating };
-  const buttons = (
+  const buttons = settled ? (
+    <PayButton
+      {...shared}
+      label="Complete"
+      detail={settled}
+      icon={<WalletCardsIcon aria-hidden="true" className="size-4 shrink-0 max-xl:hidden" />}
+      primary
+      shortcut="F9"
+      onClick={() => onPay()}
+    />
+  ) : (
     <>
       {accepted.cash && (
         <PayButton
@@ -141,7 +154,11 @@ export function OrderPay({
       <div
         className={cn(
           'pos-order__pay grid gap-1.5',
-          accepted.cash && accepted.card ? 'grid-rows-[2fr_1fr_1fr]' : 'grid-rows-[2fr_1fr]',
+          settled
+            ? 'grid-rows-1'
+            : accepted.cash && accepted.card
+              ? 'grid-rows-[2fr_1fr_1fr]'
+              : 'grid-rows-[2fr_1fr]',
         )}
       >
         {buttons}

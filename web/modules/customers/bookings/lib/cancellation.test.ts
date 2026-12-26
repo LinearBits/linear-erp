@@ -2,6 +2,8 @@ import { describe, expect, it } from 'vitest';
 import { formatMoney } from '@erp/kit/format';
 import {
   cancellationText,
+  feeHeading,
+  isNoShow,
   outcomeLabel,
   outcomePermission,
   outcomes,
@@ -63,6 +65,51 @@ describe('what a cancellation costs', () => {
     expect(cancellationText({ ...charged, status: 'waived' })).toBe(
       `The fee of ${usd(25)} was let go.`,
     );
+  });
+
+  it('calls the fee of a missed booking a no-show fee', () => {
+    const missed: Cancellation = { ...fee, no_show: true };
+    expect(cancellationText(missed)).toBe(
+      `The customer did not come, and your no-show fee is ${usd(25)}. It could not be billed on its own, so nothing is charged until you do it here.`,
+    );
+    expect(cancellationText({ ...billed, no_show: true, keep: 25, give_back: 75 })).toBe(
+      `The customer did not come. Your no-show fee keeps ${usd(25)} and gives ${usd(75)} back of the ${usd(100)} billed on INV-1. Nothing is given back until you do it here. Tax follows that document.`,
+    );
+    const { way: _way, ...charged } = missed;
+    expect(
+      cancellationText({
+        ...charged,
+        status: 'settled',
+        settled_by: 'fee_invoice',
+        settled_number: 'INV-7',
+      }),
+    ).toBe(`The no-show fee of ${usd(25)} is on invoice INV-7.`);
+    expect(
+      cancellationText({
+        ...charged,
+        status: 'waived',
+        settled_by: 'fee_invoice',
+        settled_number: 'INV-7',
+      }),
+    ).toBe(`The no-show fee of ${usd(25)} on INV-7 was credited.`);
+    expect(cancellationText({ ...charged, status: 'waived' })).toBe(
+      `The no-show fee of ${usd(25)} was let go.`,
+    );
+    expect(cancellationText({ ...charged, status: undefined })).toContain(
+      'charges nothing for a missed appointment',
+    );
+    expect(outcomes(missed)).toEqual(['apply', 'forgive']);
+    expect(outcomeLabel(missed, 'apply')).toBe(`Charge ${usd(25)}`);
+    expect(outcomePermission(missed, 'apply')).toBe('invoices:create');
+  });
+
+  it('heads the panel by what happened to the booking', () => {
+    expect(isNoShow({ id: 'a', status: 'No_Show' })).toBe(true);
+    expect(isNoShow({ id: 'a', status: 'cancelled' })).toBe(false);
+    expect(isNoShow(null)).toBe(false);
+    expect(feeHeading({ id: 'a', status: 'no_show' })).toBe('No-show fee and refund');
+    expect(feeHeading({ id: 'a', status: 'cancelled' })).toBe('Cancellation fee and refund');
+    expect(feeHeading(null)).toBe('Cancellation fee and refund');
   });
 
   it('offers what can still be decided', () => {

@@ -205,6 +205,12 @@ func (p stockPort) PickBatches(ctx context.Context, req plugincaps.StockUpdateRe
 
 var _ plugincaps.BatchPickPort = stockPort{}
 
+func (p stockPort) PickUnits(ctx context.Context, req plugincaps.UnitPickRequest) (plugincaps.UnitPick, error) {
+	return p.svc.PickUnits(ctx, req)
+}
+
+var _ plugincaps.UnitPickPort = stockPort{}
+
 func stockUpdateItems(lines []plugincaps.StockItem) []types.StockUpdateItem {
 	items := make([]types.StockUpdateItem, 0, len(lines))
 	for _, it := range lines {

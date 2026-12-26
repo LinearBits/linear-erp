@@ -58,6 +58,16 @@ func (s *Service) Mount(r chi.Router) {
 			return s.Document(ctx, v.Session, v.Document, v.ID, true)
 		}))
 	})
+	publicpage.Writes(r, s.deps, "customer_page_pay", func(r chi.Router) {
+		r.Post("/customer-visits/pay", inside("customer_page_pay", func(ctx context.Context, v visitRequest) (any, error) {
+			return s.Pay(ctx, v.Session, v.Document, v.ID)
+		}))
+	})
+	publicpage.Writes(r, s.deps, "customer_page_paid", func(r chi.Router) {
+		r.Post("/customer-visits/paid", inside("customer_page_paid", func(ctx context.Context, v visitRequest) (any, error) {
+			return s.Paid(ctx, v.Session, v.Document, v.ID)
+		}))
+	})
 	publicpage.Writes(r, s.deps, "customer_page_ask", func(r chi.Router) {
 		r.Post("/customer-pages/{link}/send", publicpage.Handler(pluginID, "customer_page_ask", func(r *http.Request, a askRequest) (any, error) {
 			return s.Ask(r.Context(), chi.URLParam(r, "link"), a.Email)
