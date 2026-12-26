@@ -19,6 +19,7 @@ import { InspectorPanel } from '../inspector/InspectorPanel';
 import { revealLayersPanel } from '../inspector/LayersPanel';
 import { Toolbar } from './Toolbar';
 import { PropsDialog } from './PropsDialog';
+import { ShortcutDialog } from './ShortcutDialog';
 import {
   commandLetter,
   detectShortcutPlatform,
@@ -46,9 +47,6 @@ const CommandPalette = lazy(() =>
 );
 const PreflightDialog = lazy(() =>
   import('./StudioTools').then((module) => ({ default: module.PreflightDialog })),
-);
-const ShortcutDialog = lazy(() =>
-  import('./StudioTools').then((module) => ({ default: module.ShortcutDialog })),
 );
 const SheetPreview = lazy(() =>
   import('../sheet/SheetPreview').then((module) => ({
@@ -530,13 +528,7 @@ export function EditorPage({ banner, onOpenTemplates, onGoHome }: EditorPageProp
           </Suspense>
         </DialogBoundary>
       ) : null}
-      {shortcutsOpen ? (
-        <DialogBoundary name="Keyboard shortcuts" onClose={() => setShortcutsOpen(false)}>
-          <Suspense fallback={null}>
-            <ShortcutDialog open onClose={() => setShortcutsOpen(false)} />
-          </Suspense>
-        </DialogBoundary>
-      ) : null}
+      <ShortcutDialog open={shortcutsOpen} onClose={() => setShortcutsOpen(false)} />
       <PropsDialog open={propsOpen} onClose={() => setPropsOpen(false)} />
       {settingsOpen ? (
         <DialogBoundary name="Project settings" onClose={() => setSettingsOpen(false)}>
