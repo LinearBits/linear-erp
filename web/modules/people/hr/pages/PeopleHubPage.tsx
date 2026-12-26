@@ -96,7 +96,8 @@ export default function PeopleHubPage() {
     `${formatPercent((count / people.length) * 100, 0)} of staff`;
 
   return (
-    <ErpPage size="default"
+    <ErpPage
+      size="default"
       icon={UsersIcon}
       eyebrow="HR"
       title="People hub"

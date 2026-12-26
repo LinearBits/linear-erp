@@ -105,7 +105,8 @@ export default function InventorySettingsPage() {
   });
 
   return (
-    <ErpPage size="default"
+    <ErpPage
+      size="default"
       icon={BoxesIcon}
       eyebrow="Settings"
       title="Inventory settings"

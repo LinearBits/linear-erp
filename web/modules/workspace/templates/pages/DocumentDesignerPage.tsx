@@ -223,7 +223,8 @@ export default function DocumentDesignerPage() {
   };
 
   return (
-    <ErpPage size="full"
+    <ErpPage
+      size="full"
       icon={FileCode2Icon}
       eyebrow="Templates"
       title="Document designer"

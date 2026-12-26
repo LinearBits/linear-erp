@@ -120,7 +120,8 @@ export default function BenefitsHubPage() {
   );
 
   return (
-    <ErpPage size="default"
+    <ErpPage
+      size="default"
       icon={HeartHandshakeIcon}
       eyebrow="Benefits"
       title="Benefits hub"

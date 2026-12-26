@@ -136,7 +136,8 @@ export default function ReturnsHubPage() {
     (rmaOn && !board.data && !board.error) || (refundsOn && !refunds.data && !refunds.error);
 
   return (
-    <ErpPage size="default"
+    <ErpPage
+      size="default"
       icon={RotateCcwIcon}
       eyebrow="Returns"
       title="Returns"

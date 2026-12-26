@@ -50,7 +50,8 @@ export default function ProfitLossPage() {
   const changeNote = period.compare === 'year' ? 'vs last year' : 'vs previous';
 
   return (
-    <ErpPage size="large"
+    <ErpPage
+      size="large"
       icon={TrendingUpIcon}
       eyebrow="Finance"
       title="Profit and loss"

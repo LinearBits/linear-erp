@@ -50,7 +50,8 @@ export default function SecurityPage() {
   const mfaLabel = MFA_OPTIONS.find((o) => o.value === mfa.data)?.label;
 
   return (
-    <ErpPage size="default"
+    <ErpPage
+      size="default"
       icon={ShieldCheckIcon}
       eyebrow="Workspace"
       title="Security"

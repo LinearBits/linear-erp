@@ -43,7 +43,8 @@ export default function CustomerDisplayPage() {
   };
 
   return (
-    <ErpPage size="default"
+    <ErpPage
+      size="default"
       icon={MonitorSmartphoneIcon}
       eyebrow="Point of sale"
       title="Customer display"

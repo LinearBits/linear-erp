@@ -84,7 +84,12 @@ function RequestScreen({ id }: { readonly id: string }) {
   const row = request.data;
   if (!row) {
     return (
-      <ErpPage size="default" icon={ShoppingBasketIcon} eyebrow="Purchasing" title="Purchase request">
+      <ErpPage
+        size="default"
+        icon={ShoppingBasketIcon}
+        eyebrow="Purchasing"
+        title="Purchase request"
+      >
         {request.errorStatus === 404 ? (
           <Missing
             title="This purchase request was not found"
@@ -106,7 +111,8 @@ function RequestScreen({ id }: { readonly id: string }) {
   const reason = str(row['decision_reason']);
   const notes = str(row['notes']);
   return (
-    <ErpPage size="default"
+    <ErpPage
+      size="default"
       icon={ShoppingBasketIcon}
       eyebrow="Purchasing · Purchase request"
       title={str(row['request_number']) || 'Purchase request'}

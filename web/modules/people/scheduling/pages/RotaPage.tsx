@@ -196,7 +196,8 @@ export default function RotaPage() {
   ];
 
   return (
-    <ErpPage size="default"
+    <ErpPage
+      size="default"
       icon={CalendarRangeIcon}
       eyebrow="Staff scheduling"
       title="Week rota"

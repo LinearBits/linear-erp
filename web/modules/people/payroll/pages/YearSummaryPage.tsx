@@ -170,7 +170,8 @@ export default function YearSummaryPage() {
   const noMatches = filtering && sorted.length > 0 && rows.length === 0;
 
   return (
-    <ErpPage size="large"
+    <ErpPage
+      size="large"
       icon={CalendarRangeIcon}
       eyebrow="Payroll"
       title="Payroll year summary"

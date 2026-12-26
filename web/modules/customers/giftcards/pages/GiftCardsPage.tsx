@@ -173,7 +173,8 @@ export default function GiftCardsPage() {
   };
 
   return (
-    <ErpPage size="large"
+    <ErpPage
+      size="large"
       icon={GiftIcon}
       eyebrow="Gift cards"
       title="Gift cards"

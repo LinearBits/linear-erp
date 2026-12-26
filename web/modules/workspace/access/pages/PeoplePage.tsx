@@ -168,7 +168,8 @@ export default function PeoplePage() {
   });
 
   return (
-    <ErpPage size="default"
+    <ErpPage
+      size="default"
       icon={UsersIcon}
       eyebrow="People and access"
       title="People"

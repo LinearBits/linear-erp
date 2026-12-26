@@ -112,7 +112,8 @@ export default function CountStartPage() {
   };
 
   return (
-    <ErpPage size="default"
+    <ErpPage
+      size="default"
       icon={ClipboardCheckIcon}
       eyebrow="Inventory"
       title="Count stock"

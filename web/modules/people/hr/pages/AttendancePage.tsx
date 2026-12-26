@@ -150,7 +150,8 @@ export default function AttendancePage() {
     .join(', ');
 
   return (
-    <ErpPage size="default"
+    <ErpPage
+      size="default"
       icon={CalendarClockIcon}
       eyebrow="HR"
       title="Time clock"

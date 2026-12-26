@@ -138,7 +138,8 @@ export default function EndOfDayPage() {
   ];
 
   return (
-    <ErpPage size="large"
+    <ErpPage
+      size="large"
       icon={CalendarCheckIcon}
       eyebrow="Point of sale"
       title="End of day"

@@ -181,7 +181,8 @@ export default function PipelinePage() {
   };
 
   return (
-    <ErpPage size="large"
+    <ErpPage
+      size="large"
       icon={KanbanSquareIcon}
       eyebrow="Recruitment"
       title="Pipeline"

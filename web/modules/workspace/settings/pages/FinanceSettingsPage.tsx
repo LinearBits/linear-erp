@@ -103,7 +103,8 @@ export default function FinanceSettingsPage() {
   });
 
   return (
-    <ErpPage size="default"
+    <ErpPage
+      size="default"
       icon={LandmarkIcon}
       eyebrow="Settings"
       title="Finance settings"

@@ -10,7 +10,12 @@ import { ChoiceCards, ListHelp } from '../components/AdminControls';
 import { getPosSecurity, savePosSecurity, type PosSecurity } from '../lib/workspace';
 import { PAIRING_OPTIONS, parseCidrList, type PairingMode } from '../lib/workspaceAdmin';
 import { errorText } from '../lib/format';
-import { SettingForm, SettingRow, SettingsSection, SettingsSkeleton } from '../components/SettingsSection';
+import {
+  SettingForm,
+  SettingRow,
+  SettingsSection,
+  SettingsSkeleton,
+} from '../components/SettingsSection';
 
 function PosForm({ saved, canEdit }: { readonly saved: PosSecurity; readonly canEdit: boolean }) {
   const toast = useToast();

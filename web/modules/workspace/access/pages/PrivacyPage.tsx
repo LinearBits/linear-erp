@@ -118,7 +118,8 @@ export default function PrivacyPage() {
   const newOpen = canCreate && (adding || person !== null);
 
   return (
-    <ErpPage size="default"
+    <ErpPage
+      size="default"
       icon={UserRoundXIcon}
       eyebrow="People and access"
       title="Privacy requests"

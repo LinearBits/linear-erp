@@ -325,7 +325,8 @@ function DocumentScreen({
   };
 
   return (
-    <ErpPage size="default"
+    <ErpPage
+      size="default"
       icon={FileTextIcon}
       eyebrow={spec.title}
       title={title}

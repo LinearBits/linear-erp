@@ -113,7 +113,8 @@ export default function SettingsIndexPage() {
 
   const shown = selected ? [selected] : groups;
   return (
-    <ErpPage size="small"
+    <ErpPage
+      size="small"
       icon={ListTreeIcon}
       eyebrow="Settings"
       title="All settings"

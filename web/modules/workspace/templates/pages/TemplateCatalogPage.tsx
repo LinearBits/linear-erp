@@ -270,7 +270,8 @@ export default function TemplateCatalogPage() {
   }
 
   return (
-    <ErpPage size="large"
+    <ErpPage
+      size="large"
       icon={LayoutTemplateIcon}
       eyebrow="Templates"
       title="Template catalog"

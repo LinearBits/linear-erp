@@ -201,7 +201,8 @@ export default function VariantImportPage() {
   };
 
   return (
-    <ErpPage size="default"
+    <ErpPage
+      size="default"
       icon={UploadIcon}
       eyebrow="Catalog"
       title="Import variants"

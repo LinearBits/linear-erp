@@ -246,7 +246,8 @@ export default function AdvisorsPage() {
   }
 
   return (
-    <ErpPage size="default"
+    <ErpPage
+      size="default"
       icon={ShieldCheckIcon}
       eyebrow="Dashboard"
       title="Advisors"

@@ -160,7 +160,8 @@ export default function TipsReportPage() {
   }, [earned]);
 
   return (
-    <ErpPage size="large"
+    <ErpPage
+      size="large"
       icon={CoinsIcon}
       eyebrow="Point of sale"
       title="Tips report"

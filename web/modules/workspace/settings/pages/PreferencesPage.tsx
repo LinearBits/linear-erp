@@ -252,7 +252,8 @@ export default function PreferencesPage() {
   );
 
   return (
-    <ErpPage size="default"
+    <ErpPage
+      size="default"
       icon={SlidersHorizontalIcon}
       eyebrow="Settings"
       title="Preferences"

@@ -166,7 +166,8 @@ function WorkspaceSessionsPage() {
   ];
 
   return (
-    <ErpPage size="default"
+    <ErpPage
+      size="default"
       icon={MonitorSmartphoneIcon}
       eyebrow="People and access"
       title="Sessions"
@@ -269,7 +270,8 @@ export default function SessionsPage() {
   const mode = useErpAuthMode();
   if (mode === 'workspace') return <WorkspaceSessionsPage />;
   return (
-    <ErpPage size="default"
+    <ErpPage
+      size="default"
       icon={MonitorSmartphoneIcon}
       eyebrow="People and access"
       title="Sessions"

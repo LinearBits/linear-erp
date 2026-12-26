@@ -152,7 +152,8 @@ export default function BankSignOffPage() {
   });
 
   return (
-    <ErpPage size="default"
+    <ErpPage
+      size="default"
       icon={StampIcon}
       eyebrow="Finance"
       title="Sign off a statement"

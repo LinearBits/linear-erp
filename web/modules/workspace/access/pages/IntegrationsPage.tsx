@@ -254,7 +254,8 @@ export default function IntegrationsPage() {
   };
 
   return (
-    <ErpPage size="default"
+    <ErpPage
+      size="default"
       icon={PlugIcon}
       eyebrow="Workspace"
       title="Integrations"

@@ -173,7 +173,8 @@ export default function BoxOfficePage() {
   const figuresLoadingFirst = tickets.loading && !tickets.data;
 
   return (
-    <ErpPage size="default"
+    <ErpPage
+      size="default"
       icon={TicketIcon}
       eyebrow="Events"
       title="Box office"

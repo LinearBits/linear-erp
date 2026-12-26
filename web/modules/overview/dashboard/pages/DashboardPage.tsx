@@ -287,7 +287,8 @@ export default function DashboardPage() {
   const hiddenCount = layout.hidden.length;
   usePageKeys({ r: { run: refresh, label: 'Refresh dashboard' } });
   return (
-    <ErpPage size="full"
+    <ErpPage
+      size="full"
       icon={LayoutDashboardIcon}
       eyebrow="Overview"
       title="Dashboard"

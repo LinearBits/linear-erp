@@ -19,7 +19,12 @@ import { RefreshButton } from '@erp/components/RefreshButton';
 import { LoadFailed as InlineLoadFailed, KpiStripSkeleton } from '@erp/components/CommerceBlocks';
 import { StatTile, StatTileSkeleton } from '@erp/components/charts/StatParts';
 import { HubLink, KpiRow, LoadFailed } from '@erp/components/HubParts';
-import { listInterviewSessions, loadApplications, loadPostings, loadStageCounts } from '../lib/data';
+import {
+  listInterviewSessions,
+  loadApplications,
+  loadPostings,
+  loadStageCounts,
+} from '../lib/data';
 import { isLiveSession } from '../lib/interviews';
 import { newRecordLink, recruitmentPath } from '../lib/links';
 import { closingSoon, hireRate, inPipeline, perPosting, stageFunnel } from '../lib/pipeline';
@@ -87,7 +92,8 @@ export default function RecruitmentHubPage() {
   };
 
   return (
-    <ErpPage size="default"
+    <ErpPage
+      size="default"
       icon={BriefcaseIcon}
       eyebrow="People"
       title="Recruitment"

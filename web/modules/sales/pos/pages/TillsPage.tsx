@@ -153,7 +153,8 @@ export default function TillsPage() {
   const close = () => setPending(null);
 
   return (
-    <ErpPage size="default"
+    <ErpPage
+      size="default"
       icon={WalletIcon}
       eyebrow="Point of sale"
       title="Open tills"

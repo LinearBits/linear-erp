@@ -72,7 +72,12 @@ export default function NewRfqPage() {
   }
 
   return (
-    <ErpPage size="default" icon={FileQuestionIcon} eyebrow="Purchasing" title="New request for quotation">
+    <ErpPage
+      size="default"
+      icon={FileQuestionIcon}
+      eyebrow="Purchasing"
+      title="New request for quotation"
+    >
       <form onSubmit={(event) => void submit(event, false)}>
         <fieldset disabled={busy} className="erp-draft-form min-w-0">
           <div className="erp-draft-frame">

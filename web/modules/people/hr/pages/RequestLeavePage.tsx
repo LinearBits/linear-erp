@@ -191,7 +191,8 @@ export default function RequestLeavePage() {
   };
 
   return (
-    <ErpPage size="default"
+    <ErpPage
+      size="default"
       icon={CalendarPlusIcon}
       eyebrow="HR"
       title="Request leave"

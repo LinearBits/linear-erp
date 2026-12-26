@@ -259,7 +259,8 @@ export default function WorkflowListPage() {
   ];
 
   return (
-    <ErpPage size="full"
+    <ErpPage
+      size="full"
       icon={WorkflowIcon}
       eyebrow="Automation"
       title="Workflows"

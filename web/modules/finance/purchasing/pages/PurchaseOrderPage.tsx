@@ -211,7 +211,8 @@ function OrderScreen({ id }: { readonly id: string }) {
   };
 
   return (
-    <ErpPage size="default"
+    <ErpPage
+      size="default"
       icon={ClipboardListIcon}
       eyebrow="Purchasing · Purchase order"
       title={str(po['order_number']) || 'Purchase order'}

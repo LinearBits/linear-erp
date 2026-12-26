@@ -214,7 +214,8 @@ export default function MovementFlowPage() {
   const ledger = `${erpModulePath('inventory', 'movements')}${ledgerFilters.size ? `?${ledgerFilters}` : ''}`;
 
   return (
-    <ErpPage size="default"
+    <ErpPage
+      size="default"
       icon={ActivityIcon}
       eyebrow="Inventory"
       title="Stock flow"

@@ -330,7 +330,8 @@ export default function CountSheetPage() {
   ].filter(Boolean);
 
   return (
-    <ErpPage size="default"
+    <ErpPage
+      size="default"
       icon={ClipboardCheckIcon}
       eyebrow="Inventory · Stock count"
       title={header ? `Count ${header.count_number}` : 'Stock count'}

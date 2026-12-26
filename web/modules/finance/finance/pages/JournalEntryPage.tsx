@@ -49,7 +49,11 @@ import { financePath } from '../lib/links';
 import { sourceDocumentLink } from '../lib/sourceDocs';
 import { JournalLinesEditor, JournalLinesView } from '../components/JournalLines';
 import { JournalHeaderFields, JournalMeta, type JournalHeader } from '../components/JournalParts';
-import { JournalScheduleFields, JournalScheduleSection, SpreadFields } from '../components/JournalSchedule';
+import {
+  JournalScheduleFields,
+  JournalScheduleSection,
+  SpreadFields,
+} from '../components/JournalSchedule';
 import { Notice } from '../components/Notice';
 import { PanelSkeleton } from '../components/ReportParts';
 import { useAccounts } from '../components/useAccounts';

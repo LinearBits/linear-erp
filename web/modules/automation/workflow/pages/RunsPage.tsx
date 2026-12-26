@@ -140,7 +140,8 @@ export default function RunsPage() {
   );
 
   return (
-    <ErpPage size="default"
+    <ErpPage
+      size="default"
       icon={ActivityIcon}
       eyebrow="Workflows"
       title="Runs"

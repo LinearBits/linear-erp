@@ -143,7 +143,8 @@ export default function SalesOverviewPage() {
   const billedFailed = billed.error !== null && !billed.data;
 
   return (
-    <ErpPage size="large"
+    <ErpPage
+      size="large"
       icon={TrendingUpIcon}
       eyebrow="Sales"
       title="Sales overview"

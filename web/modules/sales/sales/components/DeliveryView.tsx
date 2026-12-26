@@ -190,7 +190,8 @@ function DeliveryScreen({ id }: { readonly id: string }) {
   };
 
   return (
-    <ErpPage size="default"
+    <ErpPage
+      size="default"
       icon={TruckIcon}
       eyebrow="Delivery"
       title={number || 'Delivery'}

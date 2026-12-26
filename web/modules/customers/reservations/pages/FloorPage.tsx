@@ -190,7 +190,8 @@ export default function FloorPage() {
   const mayBook = can('reservations:create');
 
   return (
-    <ErpPage size="default"
+    <ErpPage
+      size="default"
       icon={LayoutGridIcon}
       eyebrow="Reservations"
       title="Floor plan"

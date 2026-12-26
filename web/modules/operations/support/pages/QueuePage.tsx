@@ -177,7 +177,8 @@ export default function QueuePage() {
   );
 
   return (
-    <ErpPage size="large"
+    <ErpPage
+      size="large"
       icon={ListOrderedIcon}
       eyebrow="Support"
       title="Queue"

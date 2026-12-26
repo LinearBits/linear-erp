@@ -143,7 +143,8 @@ export default function PosSettingsPage() {
   });
 
   return (
-    <ErpPage size="default"
+    <ErpPage
+      size="default"
       icon={StoreIcon}
       eyebrow="Settings"
       title="POS settings"

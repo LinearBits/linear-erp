@@ -125,7 +125,8 @@ export default function TeamsPage() {
         : null;
 
   return (
-    <ErpPage size="default"
+    <ErpPage
+      size="default"
       icon={Building2Icon}
       eyebrow="HR"
       title="Teams"

@@ -148,7 +148,8 @@ export default function PermissionMatrixPage() {
     rows.map((row) => [row.label, ...row.cells.map((cell) => grantSummary(cell))]);
 
   return (
-    <ErpPage size="full"
+    <ErpPage
+      size="full"
       icon={Grid3x3Icon}
       eyebrow="People and access"
       title="Permission matrix"

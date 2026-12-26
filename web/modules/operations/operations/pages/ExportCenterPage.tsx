@@ -92,7 +92,8 @@ export default function ExportCenterPage() {
   };
 
   return (
-    <ErpPage size="default"
+    <ErpPage
+      size="default"
       icon={FileDownIcon}
       eyebrow="Operations"
       title="Export data"

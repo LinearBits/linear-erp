@@ -98,7 +98,8 @@ export default function OrgChartPage() {
   const failed = (staff.error && !staff.data) || (departments.error && !departments.data);
 
   return (
-    <ErpPage size="full"
+    <ErpPage
+      size="full"
       icon={NetworkIcon}
       eyebrow="HR"
       title="Org chart"

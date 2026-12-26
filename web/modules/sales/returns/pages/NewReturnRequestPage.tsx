@@ -57,7 +57,8 @@ export default function NewReturnRequestPage() {
   };
 
   return (
-    <ErpPage size="default"
+    <ErpPage
+      size="default"
       icon={PackageXIcon}
       eyebrow="Returns"
       title="New RMA request"

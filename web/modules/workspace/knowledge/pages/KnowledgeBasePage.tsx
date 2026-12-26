@@ -265,7 +265,8 @@ export default function KnowledgeBasePage() {
   }
 
   return (
-    <ErpPage size="default"
+    <ErpPage
+      size="default"
       icon={BookOpenIcon}
       eyebrow="Knowledge"
       title="Knowledge base"

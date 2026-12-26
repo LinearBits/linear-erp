@@ -244,7 +244,8 @@ export default function ImportMonitorPage() {
   ];
 
   return (
-    <ErpPage size="large"
+    <ErpPage
+      size="large"
       icon={ListChecksIcon}
       eyebrow="Operations"
       title="Import monitor"

@@ -36,7 +36,8 @@ function ToolLinks({
 /** `/erp/dev-tools`: a door to each developer tool. */
 export default function DevToolsHubPage() {
   return (
-    <ErpPage size="default"
+    <ErpPage
+      size="default"
       icon={WrenchIcon}
       title="Developer tools"
       description="Everyday utilities for schedules, timestamps, and identifiers. They run entirely in your browser."

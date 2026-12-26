@@ -161,7 +161,7 @@ func allocateRefundTendersWithPrepaid(saleRow map[string]any, remaining []voidTe
 		// goes back through the durable refund-job queue only when the online
 		// order is confirmed paid.
 		if t.Amount <= 0 || t.Method == exchangeCreditTender || (t.Method == prepaidOrderTender && !allowPrepaid) || tender.Classify(t.Method) == tender.Loyalty ||
-			(cardOnly && tender.Classify(t.Method) != tender.Card && !(allowPrepaid && t.Method == prepaidOrderTender)) {
+			(cardOnly && tender.Classify(t.Method) != tender.Card && (!allowPrepaid || t.Method != prepaidOrderTender)) {
 			continue
 		}
 		take := math.Min(left, t.Amount)

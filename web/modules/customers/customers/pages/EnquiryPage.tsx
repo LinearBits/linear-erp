@@ -126,7 +126,8 @@ function EnquiryScreen({ id }: { readonly id: string }) {
   ];
 
   return (
-    <ErpPage size="default"
+    <ErpPage
+      size="default"
       icon={MessageCircleQuestionIcon}
       eyebrow="Enquiry"
       title={text(row['title']) || 'Enquiry'}

@@ -66,7 +66,8 @@ function NewDocument({ requested }: { readonly requested: DocKind }) {
     );
   }
   return (
-    <ErpPage size="default"
+    <ErpPage
+      size="default"
       icon={FilePlus2Icon}
       eyebrow="Sales"
       title="New sales document"
@@ -146,7 +147,8 @@ function SavedDocument({
     );
   }
   return (
-    <ErpPage size="default"
+    <ErpPage
+      size="default"
       icon={FilePlus2Icon}
       eyebrow="Sales"
       title={title}

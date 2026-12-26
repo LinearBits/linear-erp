@@ -234,7 +234,8 @@ export default function NotificationsPage() {
   );
 
   return (
-    <ErpPage size="small"
+    <ErpPage
+      size="small"
       icon={BellIcon}
       eyebrow="Collaboration"
       title="Notifications"

@@ -220,7 +220,8 @@ export default function BookingsPage() {
     setOpenId(typeof record.id === 'string' ? record.id : null);
 
   return (
-    <ErpPage size="default"
+    <ErpPage
+      size="default"
       icon={CalendarCheckIcon}
       eyebrow="Bookings"
       title="Bookings calendar"

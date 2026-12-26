@@ -117,7 +117,8 @@ export default function TransactionsReportPage() {
   }
 
   return (
-    <ErpPage size="large"
+    <ErpPage
+      size="large"
       icon={BookOpenTextIcon}
       eyebrow="Reports"
       title="Transactions"

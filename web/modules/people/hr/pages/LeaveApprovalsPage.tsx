@@ -282,7 +282,8 @@ export default function LeaveApprovalsPage() {
   };
 
   return (
-    <ErpPage size="large"
+    <ErpPage
+      size="large"
       icon={CalendarCheckIcon}
       eyebrow="HR"
       title="Leave approvals"

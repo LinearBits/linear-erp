@@ -68,7 +68,8 @@ export default function NewRequestPage() {
   }
 
   return (
-    <ErpPage size="default"
+    <ErpPage
+      size="default"
       icon={ShoppingBasketIcon}
       eyebrow="Purchasing"
       title="New purchase request"

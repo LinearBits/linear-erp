@@ -4,12 +4,7 @@ import { createRuntimeToken, type AppRuntime } from '@/lib/runtime/appRuntimeTyp
 import { currentAppRuntime } from '@/lib/runtime/currentAppRuntime';
 import { useAppRuntime } from '@/lib/runtime/RuntimeContext';
 import { currentAccountSession, subscribeAccountSession } from '@/lib/session/accountSession';
-import {
-  DEFAULT_ERP_PREFS,
-  mergeErpPrefs,
-  parseErpPrefs,
-  type ErpPrefs,
-} from './erpPrefsTypes';
+import { DEFAULT_ERP_PREFS, mergeErpPrefs, parseErpPrefs, type ErpPrefs } from './erpPrefsTypes';
 
 export {
   DEFAULT_ERP_PREFS,

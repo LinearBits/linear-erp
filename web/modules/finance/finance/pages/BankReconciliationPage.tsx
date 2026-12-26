@@ -53,7 +53,11 @@ import {
   ReconciliationProgressBar,
   StatementImportPreview,
 } from '../components/ReconciliationParts';
-import { ledgerLineColumns, MatchCell, statementLineColumns } from '../components/reconciliationColumns';
+import {
+  ledgerLineColumns,
+  MatchCell,
+  statementLineColumns,
+} from '../components/reconciliationColumns';
 import { StatementLineSheet } from '../components/StatementLineSheet';
 import { useAccounts } from '../components/useAccounts';
 import { usePeriodRange } from '../components/usePeriodRange';
@@ -191,7 +195,8 @@ export default function BankReconciliationPage() {
   }
 
   return (
-    <ErpPage size="large"
+    <ErpPage
+      size="large"
       icon={LandmarkIcon}
       eyebrow="Finance"
       title="Bank reconciliation"

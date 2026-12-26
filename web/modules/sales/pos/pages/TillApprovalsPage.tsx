@@ -312,7 +312,8 @@ export default function TillApprovalsPage() {
   );
 
   return (
-    <ErpPage size="large"
+    <ErpPage
+      size="large"
       icon={ShieldCheckIcon}
       eyebrow="Point of sale"
       title="Till approvals"

@@ -161,9 +161,9 @@ type revolutOrderBody struct {
 		Value    int64  `json:"value"`
 		Currency string `json:"currency"`
 	} `json:"order_amount"`
-	CheckoutURL        string `json:"checkout_url"`
+	CheckoutURL         string `json:"checkout_url"`
 	MerchantOrderExtRef string `json:"merchant_order_ext_ref"`
-	MerchantOrderData  *struct {
+	MerchantOrderData   *struct {
 		Reference string `json:"reference"`
 	} `json:"merchant_order_data"`
 	Payments []struct {

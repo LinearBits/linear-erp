@@ -189,7 +189,8 @@ export default function MembershipsHubPage() {
     mayRenew ? { label: 'Renew', run: () => setSale(String(row.id ?? '')) } : undefined;
 
   return (
-    <ErpPage size="default"
+    <ErpPage
+      size="default"
       icon={BadgeCheckIcon}
       eyebrow="Memberships"
       title="Memberships"

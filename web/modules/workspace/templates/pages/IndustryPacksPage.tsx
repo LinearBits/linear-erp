@@ -334,7 +334,8 @@ export default function IndustryPacksPage() {
   }
 
   return (
-    <ErpPage size="default"
+    <ErpPage
+      size="default"
       icon={PackageIcon}
       eyebrow="Templates"
       title="Industry packs"

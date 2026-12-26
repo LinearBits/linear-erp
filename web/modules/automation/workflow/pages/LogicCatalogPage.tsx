@@ -83,7 +83,8 @@ export default function LogicCatalogPage() {
     ));
 
   return (
-    <ErpPage size="default"
+    <ErpPage
+      size="default"
       icon={BookOpenIcon}
       eyebrow="Workflows"
       title="Business rules"

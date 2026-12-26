@@ -180,7 +180,8 @@ export default function ValuationReportPage() {
   ];
 
   return (
-    <ErpPage size="large"
+    <ErpPage
+      size="large"
       icon={CalculatorIcon}
       eyebrow="Inventory"
       title="Stock valuation"

@@ -24,7 +24,8 @@ export default function ApplicantIntakePage() {
   useEffect(() => clearApplicantHandoff(), []);
 
   return (
-    <ErpPage size="default"
+    <ErpPage
+      size="default"
       icon={UserPlusIcon}
       eyebrow="Recruitment"
       title="Add applicant"

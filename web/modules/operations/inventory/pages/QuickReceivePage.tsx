@@ -204,7 +204,8 @@ export default function QuickReceivePage() {
   };
 
   return (
-    <ErpPage size="default"
+    <ErpPage
+      size="default"
       icon={PackagePlusIcon}
       eyebrow="Inventory"
       title="Receive without an order"

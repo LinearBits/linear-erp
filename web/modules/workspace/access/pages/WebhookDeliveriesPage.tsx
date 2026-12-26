@@ -213,7 +213,12 @@ export default function WebhookDeliveriesPage() {
 
   if (hook.data === null) {
     return (
-      <ErpPage size="large" icon={WebhookIcon} eyebrow="People and access" title="Webhook deliveries">
+      <ErpPage
+        size="large"
+        icon={WebhookIcon}
+        eyebrow="People and access"
+        title="Webhook deliveries"
+      >
         <LoadFailed
           title="This webhook is not in this workspace"
           hint="It may have been deleted."
@@ -224,7 +229,8 @@ export default function WebhookDeliveriesPage() {
   }
 
   return (
-    <ErpPage size="large"
+    <ErpPage
+      size="large"
       icon={ActivityIcon}
       eyebrow="People and access"
       title={hook.data ? `Deliveries to ${hostOf(hook.data.url)}` : 'Webhook deliveries'}

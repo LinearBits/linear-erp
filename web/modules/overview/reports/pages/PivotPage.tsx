@@ -48,7 +48,10 @@ import { PIVOT_ENTITIES, recordNoun } from '../lib/pivotCatalog';
 import { pivotChart } from '../lib/pivotChart';
 import { isPivotView, suggestPivotName, type PivotSetup, type PivotView } from '../lib/savedPivots';
 import { PivotBars } from '../components/PivotBars';
-import { PivotDrilldownSheet, type PivotDrilldownSelection } from '../components/PivotDrilldownSheet';
+import {
+  PivotDrilldownSheet,
+  type PivotDrilldownSelection,
+} from '../components/PivotDrilldownSheet';
 import { PivotGrid } from '../components/PivotGrid';
 import { PivotSettings } from '../components/PivotSettings';
 import { EmptyPanel, Notice, ReportLoading } from '../components/ReportParts';
@@ -322,7 +325,8 @@ export default function PivotPage() {
   }
 
   return (
-    <ErpPage size="full"
+    <ErpPage
+      size="full"
       icon={Grid3x3Icon}
       eyebrow="Reports"
       title="Pivot builder"

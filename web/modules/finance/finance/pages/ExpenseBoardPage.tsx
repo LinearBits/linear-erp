@@ -50,7 +50,12 @@ import {
   type DirectExpenseMode,
 } from '../components/DirectExpenseSheet';
 import { ExpenseDetailSheet } from '../components/ExpenseDetailSheet';
-import { EXPENSE_STAGES, ExpenseCard, expenseListColumns, stageLabel } from '../components/expenseStages';
+import {
+  EXPENSE_STAGES,
+  ExpenseCard,
+  expenseListColumns,
+  stageLabel,
+} from '../components/expenseStages';
 import { Notice } from '../components/Notice';
 import { RejectExpenseSheet } from '../components/RejectExpenseSheet';
 import { PeriodControls } from '../components/PeriodControls';

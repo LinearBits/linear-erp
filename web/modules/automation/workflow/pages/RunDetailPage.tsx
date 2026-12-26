@@ -141,7 +141,14 @@ export default function RunDetailPage() {
 
   if (!run) {
     return (
-      <ErpPage size="full" icon={PlayCircleIcon} eyebrow="Runs" title="Workflow run" actions={back} fill>
+      <ErpPage
+        size="full"
+        icon={PlayCircleIcon}
+        eyebrow="Runs"
+        title="Workflow run"
+        actions={back}
+        fill
+      >
         {resource.error ? (
           <div className="flex flex-1 items-center justify-center p-8">
             <RecordLoadFailed
@@ -170,7 +177,8 @@ export default function RunDetailPage() {
   const started = formatDateTime(run.startedAt || run.createdAt);
 
   return (
-    <ErpPage size="default"
+    <ErpPage
+      size="default"
       icon={PlayCircleIcon}
       eyebrow="Runs"
       title={name}

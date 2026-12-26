@@ -107,7 +107,8 @@ export default function TrialBalancePage() {
   }, [currency]);
 
   return (
-    <ErpPage size="large"
+    <ErpPage
+      size="large"
       icon={ScaleIcon}
       eyebrow="Finance"
       title="Trial balance"

@@ -179,7 +179,8 @@ export default function SalesLedgerPage() {
   ];
 
   return (
-    <ErpPage size="large"
+    <ErpPage
+      size="large"
       icon={ReceiptIcon}
       eyebrow="Point of sale"
       title="Sales"

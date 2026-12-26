@@ -105,7 +105,8 @@ function InterviewCanvasWorkspace({
   };
 
   return (
-    <ErpPage size="full"
+    <ErpPage
+      size="full"
       icon={MonitorPlayIcon}
       eyebrow="Live interview room"
       title={session.title}
@@ -252,7 +253,12 @@ export default function InterviewCanvasPage() {
   }
   if (!session.data) {
     return (
-      <ErpPage size="full" icon={MonitorPlayIcon} eyebrow="Recruitment" title="Loading interview room…">
+      <ErpPage
+        size="full"
+        icon={MonitorPlayIcon}
+        eyebrow="Recruitment"
+        title="Loading interview room…"
+      >
         <ErpStack>
           <Skeleton className="h-12 w-full" />
           <Skeleton className="h-96 w-full" />

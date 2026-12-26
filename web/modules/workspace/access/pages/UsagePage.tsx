@@ -143,7 +143,8 @@ export default function UsagePage() {
   };
 
   return (
-    <ErpPage size="default"
+    <ErpPage
+      size="default"
       icon={ChartAreaIcon}
       eyebrow="Workspace"
       title="Usage"

@@ -201,7 +201,8 @@ export default function AdjustStockPage() {
   };
 
   return (
-    <ErpPage size="default"
+    <ErpPage
+      size="default"
       icon={SlidersHorizontalIcon}
       eyebrow="Inventory"
       title="Adjust stock"

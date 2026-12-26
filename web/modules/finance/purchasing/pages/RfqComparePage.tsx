@@ -227,7 +227,12 @@ function RfqCompare({ id }: { readonly id: string }) {
   const backLink = <BackLink to={erpModulePath('purchasing')}>Purchasing</BackLink>;
   if (rfq.error && !r) {
     return (
-      <ErpPage size="large" icon={FileQuestionIcon} eyebrow="Purchasing" title="Request for quotation">
+      <ErpPage
+        size="large"
+        icon={FileQuestionIcon}
+        eyebrow="Purchasing"
+        title="Request for quotation"
+      >
         <ErpStack>
           {backLink}
           <LoadFailed
@@ -251,7 +256,8 @@ function RfqCompare({ id }: { readonly id: string }) {
   const quotesFailed = !quotes.data && Boolean(quotes.error);
 
   return (
-    <ErpPage size="large"
+    <ErpPage
+      size="large"
       icon={FileQuestionIcon}
       eyebrow="Purchasing · RFQ"
       title={

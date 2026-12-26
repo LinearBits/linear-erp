@@ -148,7 +148,8 @@ export default function RoleAssignmentsPage() {
       : { icon: <UserCogIcon />, title: 'No assignments here' };
 
   return (
-    <ErpPage size="large"
+    <ErpPage
+      size="large"
       icon={UserCogIcon}
       eyebrow="People and access"
       title="Role assignments"

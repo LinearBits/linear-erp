@@ -140,7 +140,8 @@ export function StudioFrame({
   );
 
   return (
-    <ErpPage size="full"
+    <ErpPage
+      size="full"
       icon={icon}
       title={title ?? PAGE_NAMES[page]}
       description={description}

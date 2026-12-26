@@ -266,7 +266,8 @@ function VariantGenerator() {
 
   if (!productId) {
     return (
-      <ErpPage size="default"
+      <ErpPage
+        size="default"
         icon={Wand2Icon}
         eyebrow="Catalog"
         title="Generate variants"
@@ -290,7 +291,8 @@ function VariantGenerator() {
   const productName = p ? str(p['name']) || 'Unnamed product' : 'Product';
 
   return (
-    <ErpPage size="default"
+    <ErpPage
+      size="default"
       icon={Wand2Icon}
       eyebrow="Catalog"
       title="Generate variants"

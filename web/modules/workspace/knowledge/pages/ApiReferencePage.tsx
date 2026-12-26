@@ -126,7 +126,8 @@ export default function ApiReferencePage() {
   );
 
   return (
-    <ErpPage size="default"
+    <ErpPage
+      size="default"
       icon={Code2Icon}
       eyebrow="Knowledge"
       title="API reference"

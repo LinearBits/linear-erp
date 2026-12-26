@@ -317,7 +317,8 @@ export default function RecordPaymentPage() {
   };
 
   return (
-    <ErpPage size="default"
+    <ErpPage
+      size="default"
       icon={BanknoteIcon}
       eyebrow="Finance"
       title="Payments & allocations"

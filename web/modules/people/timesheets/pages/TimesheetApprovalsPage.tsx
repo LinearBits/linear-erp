@@ -189,7 +189,8 @@ export default function TimesheetApprovalsPage() {
     [sheets, entries, chained].find((read) => read.error && read.data !== undefined)?.error ?? null;
 
   return (
-    <ErpPage size="large"
+    <ErpPage
+      size="large"
       icon={ClipboardCheckIcon}
       eyebrow="Timesheets"
       title="Approvals"

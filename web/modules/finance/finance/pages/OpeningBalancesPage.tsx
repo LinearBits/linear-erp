@@ -128,7 +128,8 @@ export default function OpeningBalancesPage() {
 
   const failed = !set && opening.resource.error ? opening.resource.error : null;
   return (
-    <ErpPage size="small"
+    <ErpPage
+      size="small"
       icon={DoorOpenIcon}
       eyebrow="Finance"
       title="Opening balances"

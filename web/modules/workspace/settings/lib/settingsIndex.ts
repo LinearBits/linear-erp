@@ -190,7 +190,8 @@ export function buildSettingsIndex(): SettingsEntry[] {
         {
           label: 'Your own Stripe or Revolut account',
           hint: 'Take payments straight into your own account.',
-          keywords: 'stripe revolut card payment provider secret key webhook signing secret checkout',
+          keywords:
+            'stripe revolut card payment provider secret key webhook signing secret checkout',
         },
         {
           label: 'Let customers pay invoices online',

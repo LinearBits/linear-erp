@@ -167,7 +167,8 @@ export default function PipelinePage() {
   const mayCompose = can('quotations:create');
 
   return (
-    <ErpPage size="large"
+    <ErpPage
+      size="large"
       icon={KanbanSquareIcon}
       eyebrow="Sales"
       title="Pipeline"

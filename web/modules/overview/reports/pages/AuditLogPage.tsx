@@ -358,7 +358,8 @@ export default function AuditLogPage() {
   );
 
   return (
-    <ErpPage size="full"
+    <ErpPage
+      size="full"
       icon={ScrollTextIcon}
       eyebrow="Reports"
       title="Audit log"

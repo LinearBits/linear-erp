@@ -175,7 +175,8 @@ export default function RoleTemplatesPage() {
   });
 
   return (
-    <ErpPage size="large"
+    <ErpPage
+      size="large"
       icon={LayoutTemplateIcon}
       eyebrow="People and access"
       title="Role templates"

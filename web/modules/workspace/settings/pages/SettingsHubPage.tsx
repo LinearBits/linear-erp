@@ -324,7 +324,8 @@ export default function SettingsHubPage() {
     : cards;
 
   return (
-    <ErpPage size="small"
+    <ErpPage
+      size="small"
       icon={SettingsIcon}
       eyebrow="Settings"
       title="General settings"

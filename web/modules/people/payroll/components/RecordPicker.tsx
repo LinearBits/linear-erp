@@ -91,7 +91,8 @@ export function RecordPicker({
       setPage(pageCount > 1 ? String(pageCount) : null);
   }, [resource.data, resource.error, page, pageCount, setPage]);
   return (
-    <ErpPage size="default"
+    <ErpPage
+      size="default"
       icon={icon}
       eyebrow="Payroll"
       title={title}

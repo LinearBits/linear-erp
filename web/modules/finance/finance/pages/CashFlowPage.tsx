@@ -67,7 +67,8 @@ export default function CashFlowPage() {
   );
 
   return (
-    <ErpPage size="large"
+    <ErpPage
+      size="large"
       icon={WavesIcon}
       eyebrow="Finance"
       title="Cash flow"

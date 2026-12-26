@@ -191,7 +191,8 @@ export default function ProjectDetailPage() {
   const boardPath = projectBoardPath(id);
 
   return (
-    <ErpPage size="default"
+    <ErpPage
+      size="default"
       icon={FolderKanbanIcon}
       eyebrow="Projects"
       title={name}

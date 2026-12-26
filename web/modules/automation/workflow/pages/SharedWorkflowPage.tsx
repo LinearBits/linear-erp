@@ -56,7 +56,8 @@ export default function SharedWorkflowPage() {
   }
 
   return (
-    <ErpPage size="full"
+    <ErpPage
+      size="full"
       icon={EyeIcon}
       eyebrow="Shared workflow"
       title={view.name}
