@@ -88,10 +88,11 @@ func (s *Service) settleReturnRefundJob(ctx context.Context, job onlinepay.Refun
 	scope := tenant.FromContext(ctx)
 	now := s.deps.Now(ctx)
 	return db.WithReadCommittedTx(ctx, s.deps.TxMgr, func(txCtx context.Context, _ db.Tx) error {
-		if err := s.settleReturnRefundPayment(txCtx, job, back); err != nil {
+		settled, err := s.settleReturnRefundPayment(txCtx, job, back)
+		if err != nil {
 			return err
 		}
-		if job.Purpose == onlinepay.PurposeOrder && job.ReferenceID != "" {
+		if job.Purpose == onlinepay.PurposeOrder && job.ReferenceID != "" && (settled > 0 || job.SaleID == "") {
 			q := db.Querier(txCtx, s.deps.DB)
 			if _, err := q.Exec(txCtx, `UPDATE online_orders
 				SET refunded_amount = refunded_amount + $4, updated_at = $5
@@ -104,9 +105,9 @@ func (s *Service) settleReturnRefundJob(ctx context.Context, job onlinepay.Refun
 	})
 }
 
-func (s *Service) settleReturnRefundPayment(ctx context.Context, job onlinepay.RefundJob, back onlinepay.Refunded) error {
+func (s *Service) settleReturnRefundPayment(ctx context.Context, job onlinepay.RefundJob, back onlinepay.Refunded) (int, error) {
 	if job.SaleID == "" || job.ReturnID == "" || s.deps.CRUD == nil {
-		return nil
+		return 0, nil
 	}
 	scope := tenant.FromContext(ctx)
 	now := s.deps.Now(ctx)
@@ -120,8 +121,9 @@ func (s *Service) settleReturnRefundPayment(ctx context.Context, job onlinepay.R
 		"__skip_total":   true,
 	}, 50, 0)
 	if err != nil {
-		return fmt.Errorf("find pending prepaid return refund payment: %w", err)
+		return 0, fmt.Errorf("find pending prepaid return refund payment: %w", err)
 	}
+	settled := 0
 	for _, row := range rows {
 		raw, _ := row["raw_payload"].(map[string]any)
 		if raw == nil || strings.TrimSpace(conv.AsString(raw["return_id"])) != job.ReturnID {
@@ -147,8 +149,9 @@ func (s *Service) settleReturnRefundPayment(ctx context.Context, job onlinepay.R
 			patch["gateway_transaction_id"] = back.ProviderRefundID
 		}
 		if _, err := s.deps.CRUD.Update(ctx, "Payment", crud.Stringify(row["id"]), patch); err != nil {
-			return fmt.Errorf("settle prepaid return refund payment: %w", err)
+			return 0, fmt.Errorf("settle prepaid return refund payment: %w", err)
 		}
+		settled++
 	}
-	return nil
+	return settled, nil
 }

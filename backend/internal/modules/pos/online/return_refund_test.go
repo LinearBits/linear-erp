@@ -50,7 +50,7 @@ func TestSettleReturnRefundJobCompletesPendingPaymentAndClearsRefundStatus(t *te
 		CRUD: crud.NewCRUDPort(mock),
 	})}
 	// Use a dedicated test helper path by passing Purpose non-order (or check Payment update directly via s.deps.CRUD).
-	err := s.settleReturnRefundPayment(ctx, onlinepay.RefundJob{
+	settled, err := s.settleReturnRefundPayment(ctx, onlinepay.RefundJob{
 		Purpose:     onlinepay.PurposeOrder,
 		ReferenceID: "ord-1",
 		SaleID:      "sale-1",
@@ -60,6 +60,22 @@ func TestSettleReturnRefundJobCompletesPendingPaymentAndClearsRefundStatus(t *te
 	}, onlinepay.Refunded{ProviderRefundID: "re_123"})
 	if err != nil {
 		t.Fatalf("settleReturnRefundPayment: %v", err)
+	}
+	if settled != 1 {
+		t.Fatalf("settled = %d, want 1", settled)
+	}
+	// Replaying after the payment is already completed must be a no-op so
+	// online_orders.refunded_amount is never double-counted.
+	settledAgain, err := s.settleReturnRefundPayment(ctx, onlinepay.RefundJob{
+		Purpose:     onlinepay.PurposeOrder,
+		ReferenceID: "ord-1",
+		SaleID:      "sale-1",
+		ReturnID:    "ret-1",
+		Amount:      decimal.RequireFromString("12.50"),
+		Currency:    "USD",
+	}, onlinepay.Refunded{ProviderRefundID: "re_123"})
+	if err != nil || settledAgain != 0 {
+		t.Fatalf("replay settled = %d, err = %v; want 0, nil", settledAgain, err)
 	}
 	got, _ := mock.Get(ctx, "Payment", "pay-match")
 	if got["status"] != "completed" {

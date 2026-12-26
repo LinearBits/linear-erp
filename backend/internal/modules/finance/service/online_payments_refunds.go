@@ -154,6 +154,10 @@ func (s *DefaultService) refundOnlineInvoiceCard(ctx context.Context, pay *onlin
 	if err != nil {
 		return nil, err
 	}
+	now := time.Now().UTC()
+	if _, err := s.checkPostingPeriod(ctx, scope.TenantID, scope.CompanyID, now); err != nil {
+		return nil, err
+	}
 	key := fmt.Sprintf("invoice:%s:%d:%d", invoiceID,
 		money.ToMinor(refundedBefore.InexactFloat64(), decimals),
 		money.ToMinor(want.InexactFloat64(), decimals))
@@ -172,7 +176,6 @@ func (s *DefaultService) refundOnlineInvoiceCard(ctx context.Context, pay *onlin
 	}
 
 	paymentID := uuid.New().String()
-	now := time.Now().UTC()
 	partyName := strings.TrimSpace(crud.Stringify(invoice["customer_name"]))
 	txErr := s.txMgr.WithTx(ctx, func(txCtx context.Context, _ db.Tx) error {
 		number, nErr := allocatePaymentNumber(txCtx, s.deps.DB, scope.TenantID, scope.CompanyID, docnumber.PaymentSeries, docnumber.PaymentPrefix)
