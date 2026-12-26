@@ -127,7 +127,7 @@ func TestPickUnitsChoosesTheBatchesThatExpireFirst(t *testing.T) {
 	f.move("goods_receipt", "gr-soon", f.warehouse, 4, plugincaps.StockBatch{BatchNumber: "SOON", Quantity: 4, ExpiryDate: inDays(10)})
 	f.move("goods_receipt", "gr-old", f.warehouse, 3, plugincaps.StockBatch{BatchNumber: "EXPIRED", Quantity: 3, ExpiryDate: inDays(-1)})
 
-	got, err, _ := f.pick(6)
+	got, err, done := f.pick(6)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -135,6 +135,7 @@ func TestPickUnitsChoosesTheBatchesThatExpireFirst(t *testing.T) {
 	if got.WarehouseID != f.warehouse || !reflect.DeepEqual(got.Batches, want) || got.SerialNumbers != nil {
 		t.Fatalf("picked %+v, want %v from %s", got, want, f.warehouse)
 	}
+	done()
 	_, err, _ = f.pick(10)
 	if err == nil || !strings.Contains(err.Error(), "Not enough Hair dye in a batch that can be sold: 10 needed, 9 there.") {
 		t.Fatalf("more than can be sold = %v", err)

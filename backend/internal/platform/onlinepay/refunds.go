@@ -147,9 +147,9 @@ func (s *Service) Refund(ctx context.Context, o RefundOrder) (*Refunded, error) 
 			// concurrent callers with distinct keys cannot over-refund.
 			reserved := max(a.RefundedMinor, asked)
 			left := a.AmountMinor - reserved
-			// It went back already only when there is no competing reservation
-			// and this key itself is being retried or already completed.
-			back = bound != "" && a.RefundedMinor >= done+minor
+			// Match a refund already made at the provider only if no other
+			// outstanding request could account for the same money.
+			back = asked == done && a.RefundedMinor >= done+minor
 			if !back && minor > left {
 				splitTotal += max(left, 0)
 				problem = refundProblem("Only "+s.money(max(left, 0), a.Currency, a.Provider)+" of this payment is left to give back.", nil)

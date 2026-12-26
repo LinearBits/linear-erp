@@ -4,6 +4,9 @@ import (
 	"context"
 	"testing"
 
+	"github.com/jackc/pgx/v5"
+	"github.com/jackc/pgx/v5/pgconn"
+
 	payrolltypes "github.com/LinearBits/linear-erp/internal/modules/payroll/types"
 	"github.com/LinearBits/linear-erp/internal/platform/approvalchain"
 	"github.com/LinearBits/linear-erp/internal/platform/crud"
@@ -14,16 +17,14 @@ import (
 	"github.com/LinearBits/linear-erp/internal/platform/tenant"
 	"github.com/LinearBits/linear-erp/internal/testutil"
 	"github.com/LinearBits/linear-erp/internal/testutil/authztest"
-	"github.com/jackc/pgx/v5"
-	"github.com/jackc/pgx/v5/pgconn"
 )
 
 type stubPayrollAuthz struct {
 	plugincaps.AuthorizationPort
-	denyResource  string
-	denyAction    string
-	outOfScope    bool
-	partialScope  bool
+	denyResource string
+	denyAction   string
+	outOfScope   bool
+	partialScope bool
 }
 
 func (s stubPayrollAuthz) CheckPermission(_ context.Context, resource, action string) error {

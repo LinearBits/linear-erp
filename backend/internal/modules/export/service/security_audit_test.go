@@ -36,13 +36,13 @@ func TestExportScopeFiltersRejectDangerousFilters(t *testing.T) {
 	ctx := tenant.WithScope(context.Background(), tenant.Scope{TenantID: "t1", CompanyID: "c1", UserID: "u1", Role: "viewer"})
 
 	for name, filters := range map[string]map[string]any{
-		"internal key":        {"__full_row": false},
-		"json arrow":          {"raw_payload->>'secret'": "x"},
-		"json hash arrow":     {"raw_payload#>>'{a,b}'": "x"},
-		"include_deleted":     {"include_deleted": true},
-		"only_deleted":        {"only_deleted": true},
-		"unindexed filter":    {"unindexed_secret_column": "x"},
-		"unknown custom key":  {customfields.Prefix + "hidden_bonus": "100"},
+		"internal key":       {"__full_row": false},
+		"json arrow":         {"raw_payload->>'secret'": "x"},
+		"json hash arrow":    {"raw_payload#>>'{a,b}'": "x"},
+		"include_deleted":    {"include_deleted": true},
+		"only_deleted":       {"only_deleted": true},
+		"unindexed filter":   {"unindexed_secret_column": "x"},
+		"unknown custom key": {customfields.Prefix + "hidden_bonus": "100"},
 	} {
 		if _, err := svc.scopeFilters(ctx, "Product", filters); err == nil {
 			t.Errorf("%s: expected rejection, got nil", name)

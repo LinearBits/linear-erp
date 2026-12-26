@@ -44,24 +44,24 @@ const (
 )
 
 var notPersonal = map[string]string{
-	"audit_logs":                       copiesOfRows,
-	"audit_logs_archive":               copiesOfRows,
-	"workflow_collaborators":           copiesOfRows,
-	"coupon_redemptions":               onlyLinks,
-	"sale_promotion_claims":            onlyLinks,
-	"customer_balance_split_log":       onlyLinks,
-	"intercompany_partners":            onlyLinks,
-	"customer_balance_split_review":    onlyLinks,
-	"payroll_leave_days":               onlyLinks,
-	"payroll_paid_days":                onlyLinks,
-	"pos_terminal_configs":             onlyLinks,
-	"company_invitations":              shortLived,
-	"companies":                        business,
-	"warehouses":                       business,
-	"vendors":                          business,
-	"tenants":                          business,
-	"stripe_customers":                 business,
-	"privacy_settings":                 "it holds the words that stand where a name was",
+	"audit_logs":                    copiesOfRows,
+	"audit_logs_archive":            copiesOfRows,
+	"workflow_collaborators":        copiesOfRows,
+	"coupon_redemptions":            onlyLinks,
+	"sale_promotion_claims":         onlyLinks,
+	"customer_balance_split_log":    onlyLinks,
+	"intercompany_partners":         onlyLinks,
+	"customer_balance_split_review": onlyLinks,
+	"payroll_leave_days":            onlyLinks,
+	"payroll_paid_days":             onlyLinks,
+	"pos_terminal_configs":          onlyLinks,
+	"company_invitations":           shortLived,
+	"companies":                     business,
+	"warehouses":                    business,
+	"vendors":                       business,
+	"tenants":                       business,
+	"stripe_customers":              business,
+	"privacy_settings":              "it holds the words that stand where a name was",
 }
 
 func declaredTables() map[string][]pluginkit.PersonalTable {
@@ -266,8 +266,8 @@ func testPersonIsErased(t *testing.T, ctx context.Context, db *filledDatabase, k
 		if file == issued {
 			entity, id = map[string]string{"invoices": "Invoice", "payslips": "Payslip"}[legal], rowID(db, shop, legal, 0)
 		}
-		_, err := db.Exec(ctx, `UPDATE record_attachments SET storage_key = $3, entity_type = $4, entity_id = $5, removed_at = NULL, purged_at = NULL
-			WHERE tenant_id = $1 AND id = $2`, shop, rowID(db, shop, "record_attachments", i), file, entity, id)
+		_, err := db.Exec(ctx, `UPDATE record_attachments SET storage_key = $3, entity_type = $4, entity_id = $5, company_id = $6, removed_at = NULL, purged_at = NULL
+			WHERE tenant_id = $1 AND id = $2`, shop, rowID(db, shop, "record_attachments", i), file, entity, id, company)
 		require.NoError(t, err)
 	}
 	before := db.rowsOf(t, ctx, shop)

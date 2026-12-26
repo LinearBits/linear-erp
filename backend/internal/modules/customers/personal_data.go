@@ -11,7 +11,7 @@ var personalData = []pluginkit.PersonalTable{
 			{Where: "t.account_balance <> 0", Reason: "The customer has an open account balance. Settle it first."},
 			{Where: "t.store_credit_balance <> 0", Reason: "The customer still has store credit. Pay it out or use it first."},
 			{Where: "t.merged_into_id IS NOT NULL", Reason: "This card was merged into another customer. Erase that customer; this card is erased with them."},
-			{Where: "EXISTS (SELECT 1 FROM customers o WHERE o.tenant_id = $1 AND o.deleted_at IS NULL AND o.company_id <> $4 AND o.user_id IS NOT NULL AND o.user_id = ANY ($3))", Reason: "This account is still linked to a customer in another company. Remove their access there before erasing it."},
+			{Where: "EXISTS (SELECT 1 FROM customers o WHERE o.tenant_id = $1 AND o.deleted_at IS NULL AND o.company_id <> $4 AND o.user_id IS NOT NULL AND o.user_id::text = ANY ($3))", Reason: "This account is still linked to a customer in another company. Remove their access there before erasing it."},
 		},
 	}),
 	cardOf(pluginkit.PersonalTable{Label: "Cards merged into this customer", Where: "t.merged_into_id = $2"}),
