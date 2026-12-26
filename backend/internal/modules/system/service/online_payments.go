@@ -13,6 +13,8 @@ type onlinePaymentsResponse struct {
 	// Account is the company's connection to its payment provider; null while
 	// it has none.
 	Account *onlinepay.Account `json:"account"`
+	// Providers lists every payment provider available on this server.
+	Providers []onlinepay.ProviderInfo `json:"providers,omitempty"`
 }
 
 // RegisterOnlinePaymentFunctions registers the settings of the account a
@@ -20,7 +22,7 @@ type onlinePaymentsResponse struct {
 func RegisterOnlinePaymentFunctions(registry *functions.Registry, deps pluginkit.ServiceDeps) {
 	pay := deps.OnlinePay
 	answer := func(account *onlinepay.Account, err error) (onlinePaymentsResponse, error) {
-		return onlinePaymentsResponse{Account: account}, err
+		return onlinePaymentsResponse{Account: account, Providers: pay.Providers()}, err
 	}
 	configure, company := functions.WithPermission("settings", plugincaps.ActionConfigure), functions.WithWholeCompany()
 

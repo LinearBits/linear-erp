@@ -322,7 +322,23 @@ func (s *Service) Webhook(ctx context.Context, providerName string, payload []by
 	s.heard(ctx)
 	switch event.Kind {
 	case EventCheckout:
-		return s.applyCheckout(ctx, providerName, event.Checkout, event)
+		checkout := event.Checkout
+		if event.NeedsHydrate && checkout != nil && checkout.ID != "" {
+			provider, key, kErr := s.keys(ctx, account)
+			if kErr != nil {
+				return apperr.ServiceUnavailable("the payment account key could not be read to confirm this payment")
+			}
+			hydrated, cErr := provider.Checkout(ctx, key, checkout.ID)
+			if cErr != nil {
+				logging.LogInfraWarning(ctx, "onlinepay.webhook_hydrate_failed", "onlinepay.Service.Webhook", "checkout", cErr)
+				return apperr.ServiceUnavailable("the payment provider could not be reached to confirm this payment")
+			}
+			if hydrated.Reference == "" && checkout.Reference != "" {
+				hydrated.Reference = checkout.Reference
+			}
+			checkout = hydrated
+		}
+		return s.applyCheckout(ctx, providerName, checkout, event)
 	case EventRefund:
 		return s.applyRefund(ctx, providerName, event)
 	case EventRefundFailed:

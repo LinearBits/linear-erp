@@ -135,7 +135,11 @@ func wireModuleServicesWithOptions(
 		CRUD:         crudPort,
 		EntityCRUD:   crudRegistry.Binder(),
 	}
-	deps.OnlinePay = onlinepay.New(cfg, rwPool, txMgr, auditWriter, deps.Clock.Now, onlinepay.NewStripe(deps.EgressPort, ""))
+	deps.OnlinePay = onlinepay.New(
+		cfg, rwPool, txMgr, auditWriter, deps.Clock.Now,
+		onlinepay.NewStripe(deps.EgressPort, ""),
+		onlinepay.NewRevolut(deps.EgressPort, "", ""),
+	)
 	deps.CompanyAccess = queries
 	deps.TenantSecurity = erpsecurity.NewStore(rwPool)
 	if opts.SessionResolver != nil {

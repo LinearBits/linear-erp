@@ -184,13 +184,13 @@ export function buildSettingsIndex(): SettingsEntry[] {
     ...plain(
       'online-payments',
       'Online payments',
-      'Your own Stripe account',
+      'Your own Stripe or Revolut account',
       S('online-payments'),
       [
         {
-          label: 'Your own Stripe account',
+          label: 'Your own Stripe or Revolut account',
           hint: 'Take payments straight into your own account.',
-          keywords: 'stripe card payment provider secret key webhook signing secret checkout',
+          keywords: 'stripe revolut card payment provider secret key webhook signing secret checkout',
         },
         {
           label: 'Let customers pay invoices online',

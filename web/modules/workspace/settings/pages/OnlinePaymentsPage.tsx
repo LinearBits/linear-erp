@@ -1,4 +1,4 @@
-import { useState, type FormEvent } from 'react';
+import { useEffect, useState, type FormEvent } from 'react';
 import { CreditCardIcon } from 'lucide-react';
 import {
   Btn,
@@ -6,6 +6,7 @@ import {
   chromeText,
   cn,
   FormCardFooter,
+  INPUT_CLS,
   Skeleton,
   TextInput,
   useToast,
@@ -24,13 +25,16 @@ import { useUnsavedChanges } from '@erp/components/UnsavedChanges';
 import { errorText } from '../lib/common';
 import { SettingRow, SettingRows, SETTINGS_COLUMN } from '../components/SettingRows';
 import {
+  DEFAULT_PROVIDERS,
   keyProblem,
   loadOnlinePayments,
   ONLINE_PAYMENTS_KEY,
+  providerCopy,
   removeOnlinePayments,
   saveOnlinePayments,
   signingSecretProblem,
   type OnlinePaymentAccount,
+  type OnlinePaymentProviderInfo,
 } from '../lib/onlinePayments';
 
 /** `/erp/settings/online-payments`: the company's own payment provider account. */
@@ -41,10 +45,13 @@ export default function OnlinePaymentsPage() {
       icon={CreditCardIcon}
       eyebrow="Settings"
       title="Online payments"
-      description="Let customers pay an invoice from the link you send them, and guests pay an online order on its page. The money goes straight to your own Stripe account."
+      description="Let customers pay an invoice from the link you send them, and guests pay an online order on its page. The money goes straight to your own payment account."
     >
       {read.data ? (
-        <PaymentsScreen account={read.data.account} />
+        <PaymentsScreen
+          account={read.data.account}
+          providers={read.data.providers?.length ? read.data.providers : DEFAULT_PROVIDERS}
+        />
       ) : read.error ? (
         <LoadFailed
           title="Could not load the online payment settings."
@@ -66,9 +73,17 @@ function nowTaken(account: OnlinePaymentAccount): string {
   return 'Customers cannot pay online yet.';
 }
 
-function PaymentsScreen({ account }: { readonly account: OnlinePaymentAccount | null }) {
+function PaymentsScreen({
+  account,
+  providers,
+}: {
+  readonly account: OnlinePaymentAccount | null;
+  readonly providers: readonly OnlinePaymentProviderInfo[];
+}) {
   const toast = useToast();
   const can = useErpCan();
+  const activeProvider = account?.provider || providers[0]?.name || 'stripe';
+  const [selectedProvider, setSelectedProvider] = useState(activeProvider);
   const [key, setKey] = useState('');
   const [secret, setSecret] = useState('');
   const [wrong, setWrong] = useState<{ field: 'key' | 'secret'; text: string } | null>(null);
@@ -76,7 +91,16 @@ function PaymentsScreen({ account }: { readonly account: OnlinePaymentAccount | 
   const [removing, setRemoving] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const { prompt } = useUnsavedChanges((key !== '' || secret !== '') && !busy);
-  const name = account?.provider_title || 'Stripe';
+
+  useEffect(() => {
+    setSelectedProvider(activeProvider);
+  }, [activeProvider]);
+
+  const connectedName = account?.provider_title || 'Stripe';
+  const selectedInfo = providers.find((p) => p.name === selectedProvider);
+  const selectedCopy = providerCopy(selectedProvider, selectedInfo?.title);
+  const connectedCopy = providerCopy(account?.provider || 'stripe', connectedName);
+  const switching = Boolean(account && selectedProvider !== account.provider);
 
   const run = async (work: () => Promise<unknown>, done: string) => {
     if (busy) return;
@@ -96,14 +120,22 @@ function PaymentsScreen({ account }: { readonly account: OnlinePaymentAccount | 
   };
   const saveKey = (event: FormEvent) => {
     event.preventDefault();
-    const problem = keyProblem(key);
+    const problem = keyProblem(key, selectedProvider);
     setWrong(problem ? { field: 'key', text: problem } : null);
-    if (!problem)
-      void run(() => saveOnlinePayments({ secret_key: key }), `${name} accepted the key`);
+    if (!problem) {
+      const includeProvider = selectedProvider !== (account?.provider ?? 'stripe');
+      void run(
+        () =>
+          saveOnlinePayments(
+            includeProvider ? { provider: selectedProvider, secret_key: key } : { secret_key: key },
+          ),
+        `${selectedCopy.title} accepted the key`,
+      );
+    }
   };
   const saveSecret = (event: FormEvent) => {
     event.preventDefault();
-    const problem = signingSecretProblem(secret);
+    const problem = signingSecretProblem(secret, account?.provider || 'stripe');
     setWrong(problem ? { field: 'secret', text: problem } : null);
     if (!problem)
       void run(() => saveOnlinePayments({ webhook_secret: secret }), 'Signing secret saved');
@@ -127,7 +159,7 @@ function PaymentsScreen({ account }: { readonly account: OnlinePaymentAccount | 
         {account ? (
           <>
             <p className={cn(chromeText.sm, 'm-0 text-ink2')}>
-              Connected to {name} with the key that ends in{' '}
+              Connected to {connectedName} with the key that ends in{' '}
               <strong className="text-ink">{account.key_hint}</strong>.
               {account.checked_at && (
                 <>
@@ -139,43 +171,72 @@ function PaymentsScreen({ account }: { readonly account: OnlinePaymentAccount | 
             </p>
             {!account.live && (
               <p className={cn(chromeText.sm, 'm-0 text-ink2')}>
-                This is a test key: no real money moves. Try a payment with one of {name}’s test
-                cards, then paste your live key.
+                This is a test key: no real money moves. Try a payment with one of {connectedName}’s
+                test cards, then paste your live key.
               </p>
             )}
             <p className={cn(chromeText.sm, 'm-0 text-ink2')}>
               {account.webhook_seen_at ? (
                 <>
-                  Last message from {name}: <Timestamp value={account.webhook_seen_at} />.
+                  Last message from {connectedName}: <Timestamp value={account.webhook_seen_at} />.
                 </>
               ) : (
-                `No message from ${name} has arrived yet.`
+                `No message from ${connectedName} has arrived yet.`
               )}
             </p>
           </>
         ) : (
           <p className={cn(chromeText.sm, 'm-0 text-ink2')}>
-            Customers cannot pay online yet. Connect your own Stripe account in three steps. Each
-            payment goes straight to that account; this system never holds your money and never sees
-            a card number.
+            Customers cannot pay online yet. Connect your own Stripe or Revolut account in three
+            steps. Each payment goes straight to that account; this system never holds your money
+            and never sees a card number.
           </p>
         )}
       </ErpSection>
 
       <ErpSection
-        title="Step 1: Your Stripe key"
-        description="In Stripe, open Developers, then API keys. A restricted key is safest: give it Write access to Checkout Sessions, and to Refunds if guests pay online orders, and nothing else. Saving asks Stripe whether the key works."
+        title={`Step 1: Your ${selectedCopy.title} key`}
+        description={selectedCopy.keySectionDescription}
         className={SETTINGS_COLUMN}
       >
         <form onSubmit={saveKey} noValidate>
           <SettingRows>
+            {providers.length > 1 && (
+              <SettingRow
+                label="Payment provider"
+                hint={
+                  switching
+                    ? `Switching from ${connectedName} to ${selectedCopy.title} closes open payment pages first and clears the old webhook secret.`
+                    : 'Choose which provider holds your merchant account.'
+                }
+              >
+                {(id) => (
+                  <select
+                    id={id}
+                    className={cn(INPUT_CLS, 'w-full')}
+                    value={selectedProvider}
+                    disabled={busy}
+                    onChange={(e) => {
+                      setSelectedProvider(e.target.value);
+                      setWrong(null);
+                    }}
+                  >
+                    {providers.map((p) => (
+                      <option key={p.name} value={p.name}>
+                        {p.title}
+                      </option>
+                    ))}
+                  </select>
+                )}
+              </SettingRow>
+            )}
             <SettingRow
               label="Secret key"
               error={wrong?.field === 'key' ? wrong.text : undefined}
               hint={
-                account
+                account && !switching
                   ? `Leave empty to keep the key that ends in ${account.key_hint}.`
-                  : 'It starts with sk_ or rk_. It is stored encrypted and never shown again.'
+                  : selectedCopy.keyHint
               }
             >
               {(id) => (
@@ -195,7 +256,11 @@ function PaymentsScreen({ account }: { readonly account: OnlinePaymentAccount | 
           </SettingRows>
           <FormCardFooter dirty={key !== ''}>
             <Btn type="submit" variant="primary" loading={busy}>
-              {account ? 'Check and replace the key' : 'Check and connect'}
+              {switching
+                ? `Switch to ${selectedCopy.title}`
+                : account
+                  ? 'Check and replace the key'
+                  : 'Check and connect'}
             </Btn>
             {account && (
               <Btn variant="quiet" disabled={busy} onClick={() => setRemoving(true)}>
@@ -208,8 +273,8 @@ function PaymentsScreen({ account }: { readonly account: OnlinePaymentAccount | 
 
       {account && (
         <ErpSection
-          title={`Step 2: Let ${name} tell you about payments`}
-          description={`In ${name}, open Developers, then Webhooks, and add an endpoint with this address and these events. ${name} then shows a signing secret: paste it here.`}
+          title={`Step 2: Let ${connectedName} tell you about payments`}
+          description={connectedCopy.webhookSectionDescription(connectedName)}
           className={SETTINGS_COLUMN}
         >
           <form onSubmit={saveSecret} noValidate>
@@ -226,8 +291,8 @@ function PaymentsScreen({ account }: { readonly account: OnlinePaymentAccount | 
                   </span>
                 ) : (
                   <span className={cn(chromeText.sm, 'text-bad')}>
-                    This server does not know its own address, so {name} cannot reach it. Ask who
-                    runs it.
+                    This server does not know its own address, so {connectedName} cannot reach it.
+                    Ask who runs it.
                   </span>
                 )}
               </SettingRow>
@@ -246,7 +311,7 @@ function PaymentsScreen({ account }: { readonly account: OnlinePaymentAccount | 
                 hint={
                   account.webhook_secret_set
                     ? 'Saved. Leave empty to keep it.'
-                    : 'It starts with whsec_. Without it a payment cannot be confirmed.'
+                    : connectedCopy.webhookSecretHint
                 }
               >
                 {(id) => (
@@ -276,7 +341,7 @@ function PaymentsScreen({ account }: { readonly account: OnlinePaymentAccount | 
       {account && (
         <ErpSection
           title="Step 3: Switch it on"
-          description={`When a payment arrives, the invoice is marked paid, or the order is shown as paid at the till, and the money waits in Card clearing. When ${name} pays out to your bank, open Finance, Bank reconciliation, and press Card payout: enter what arrived, and the rest is posted as the fee ${name} kept.`}
+          description={`When a payment arrives, the invoice is marked paid, or the order is shown as paid at the till, and the money waits in Card clearing. When ${connectedName} pays out to your bank, open Finance, Bank reconciliation, and press Card payout: enter what arrived, and the rest is posted as the fee ${connectedName} kept.`}
           className={SETTINGS_COLUMN}
         >
           <SettingRows>
@@ -332,12 +397,12 @@ function PaymentsScreen({ account }: { readonly account: OnlinePaymentAccount | 
       {prompt}
       <ConfirmDialog
         open={removing}
-        title={`Disconnect ${name}?`}
+        title={`Disconnect ${connectedName}?`}
         body="Customers can no longer pay online. Payment pages that are still open are closed first. What was already paid stays in your books."
         confirmLabel="Disconnect"
         tone="danger"
         busy={busy}
-        onConfirm={() => void run(removeOnlinePayments, `${name} is disconnected`)}
+        onConfirm={() => void run(removeOnlinePayments, `${connectedName} is disconnected`)}
         onClose={() => setRemoving(false)}
       />
     </ErpStack>

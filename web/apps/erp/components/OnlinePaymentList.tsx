@@ -416,7 +416,7 @@ export function OnlineRefundJobs({ className }: { readonly className?: string })
   return (
     <ErpSection
       title="Card refunds in queue"
-      description="Refunds queued from returns of prepaid online orders. Failed refunds can be retried once resolved in Stripe."
+      description="Refunds queued from returns of prepaid online orders. Failed refunds can be retried once resolved with your payment provider."
       className={className}
       padded
       bodyClassName="flex flex-col gap-2"

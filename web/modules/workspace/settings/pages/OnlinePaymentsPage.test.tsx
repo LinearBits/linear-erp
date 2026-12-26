@@ -220,4 +220,58 @@ describe('Online payments', () => {
     expect(call).toHaveBeenCalledWith('removeOnlinePayments', {});
     expect(await screen.findByText(/this system never holds your money/)).toBeTruthy();
   });
+
+  it('connects Revolut as a second card payment provider', async () => {
+    const REV_KEY = 'sk_sandbox_' + '9'.repeat(20) + '4321';
+    const REV_SECRET = 'wsk_' + 'R'.repeat(24);
+    const revolutConnected = {
+      ...connected,
+      provider: 'revolut',
+      provider_title: 'Revolut',
+      key_hint: '4321',
+      webhook_url: 'https://shop.example.com/api/v1/public/payment-webhooks/revolut/abc123',
+      webhook_events: ['ORDER_COMPLETED', 'ORDER_AUTHORISED', 'ORDER_CANCELLED', 'ORDER_FAILED'],
+    };
+    call.mockImplementation(async (name: string, payload?: unknown) => {
+      const sent = (payload ?? {}) as Record<string, unknown>;
+      if (name === 'getOnlinePaymentAttempts') return { payments: [] };
+      if (name === 'getOnlineRefundJobs') return { jobs: [] };
+      if (name === 'saveOnlinePayments') {
+        state.account = { ...(state.account ?? revolutConnected) };
+        if (sent['webhook_secret']) state.account['webhook_secret_set'] = true;
+      }
+      return {
+        account: state.account,
+        providers: [
+          { name: 'stripe', title: 'Stripe', webhook_events: connected.webhook_events },
+          { name: 'revolut', title: 'Revolut', webhook_events: revolutConnected.webhook_events },
+        ],
+      };
+    });
+
+    await show();
+    fireEvent.change(screen.getByLabelText('Payment provider'), { target: { value: 'revolut' } });
+    expect(screen.getByText('Step 1: Your Revolut key')).toBeTruthy();
+
+    // Stripe key is rejected when Revolut is selected.
+    type('Secret key', KEY);
+    await press('Check and connect');
+    expect(screen.getByText(/^This looks like a Stripe key\./)).toBeTruthy();
+
+    type('Secret key', REV_KEY);
+    await press('Check and connect');
+    expect(call).toHaveBeenCalledWith('saveOnlinePayments', {
+      provider: 'revolut',
+      secret_key: REV_KEY,
+    });
+    expect(await screen.findByText(revolutConnected.webhook_url)).toBeTruthy();
+
+    type('Signing secret', SECRET);
+    await press('Save the signing secret');
+    expect(screen.getByText(/^A Revolut signing secret starts with wsk_/)).toBeTruthy();
+
+    type('Signing secret', REV_SECRET);
+    await press('Save the signing secret');
+    expect(call).toHaveBeenCalledWith('saveOnlinePayments', { webhook_secret: REV_SECRET });
+  });
 });
