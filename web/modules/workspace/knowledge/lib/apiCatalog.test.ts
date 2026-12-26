@@ -9,7 +9,7 @@ import {
 } from './apiCatalog';
 import { apiAreas, entityEndpoints, functionEndpoint } from './apiDocs';
 
-const docs = new URL('../../../../backend/docs/', import.meta.url);
+const docs = new URL('../../../../../backend/docs/', import.meta.url);
 const routes = JSON.parse(readFileSync(new URL('routes.json', docs), 'utf8')) as {
   method: string;
   pattern: string;

@@ -4,7 +4,7 @@ import { fileURLToPath } from 'node:url';
 import ts from 'typescript';
 import { expect, it } from 'vitest';
 
-const web = fileURLToPath(new URL('../../../', import.meta.url));
+const web = fileURLToPath(new URL('../../../../', import.meta.url));
 const accepted = (
   JSON.parse(readFileSync(join(web, '../backend/docs/openapi-metadata.json'), 'utf8')) as {
     function_fields: Record<string, string[]>;

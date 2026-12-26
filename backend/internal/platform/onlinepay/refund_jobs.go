@@ -183,7 +183,10 @@ func (s *Service) executeRefundJob(ctx context.Context, job *RefundJob) (*Refund
 }
 
 // ProcessRefundJobs processes pending refund jobs and failed jobs past their
-// retry backoff across tenants. Must be called outside any DB transaction.
+// retry backoff. Callers scanning across tenants must pass a context opened via
+// tenant.BypassContext (from an allowlisted sweeper); a tenant-scoped context
+// restricts processing to that tenant via RLS. Must be called outside any DB
+// transaction.
 func (s *Service) ProcessRefundJobs(ctx context.Context, pool db.Pool) error {
 	if s == nil || pool == nil {
 		return nil
@@ -191,7 +194,7 @@ func (s *Service) ProcessRefundJobs(ctx context.Context, pool db.Pool) error {
 	if db.TxFromContext(ctx) != nil {
 		return errInsideTx
 	}
-	rows, err := pool.Query(tenant.BypassContext(ctx), `SELECT tenant_id::text, company_id, `+refundJobColumns+`
+	rows, err := pool.Query(ctx, `SELECT tenant_id::text, company_id, `+refundJobColumns+`
 		FROM online_payment_refund_jobs
 		WHERE status = 'pending' OR (status = 'failed' AND updated_at < now() - interval '5 minutes')
 		ORDER BY created_at

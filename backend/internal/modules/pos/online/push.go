@@ -8,6 +8,7 @@ import (
 	"strings"
 	"time"
 
+	"github.com/LinearBits/linear-bits/shared/safe"
 	"github.com/LinearBits/linear-erp/internal/pkg/possettings"
 	"github.com/LinearBits/linear-erp/internal/platform/db"
 	apperr "github.com/LinearBits/linear-erp/internal/platform/errors"
@@ -130,11 +131,11 @@ func (s *Service) dispatchOrderPushAsync(ctx context.Context, orderID, number, o
 	}
 	scope := tenant.FromContext(ctx)
 	detached := tenant.WithScope(context.WithoutCancel(ctx), scope)
-	go func() {
-		runCtx, cancel := context.WithTimeout(detached, 10*time.Second)
+	safe.Go(detached, "pos.online_order.push", func(goCtx context.Context) {
+		runCtx, cancel := context.WithTimeout(goCtx, 10*time.Second)
 		defer cancel()
 		s.dispatchOrderPush(runCtx, orderID, number, orderType)
-	}()
+	})
 }
 
 func (s *Service) dispatchOrderPush(ctx context.Context, orderID, number, orderType string) {
@@ -157,11 +158,17 @@ func (s *Service) dispatchOrderPush(ctx context.Context, orderID, number, orderT
 	var subs []subRow
 	for rows.Next() {
 		var r subRow
-		if scanErr := rows.Scan(&r.id, &r.endpoint, &r.p256dh, &r.auth); scanErr == nil {
-			subs = append(subs, r)
+		if scanErr := rows.Scan(&r.id, &r.endpoint, &r.p256dh, &r.auth); scanErr != nil {
+			logging.InfraEvent(ctx, slog.LevelWarn, "pos.online_order.push_scan_failed", logging.ErrorAttr(scanErr))
+			continue
 		}
+		subs = append(subs, r)
 	}
 	rows.Close()
+	if err := rows.Err(); err != nil {
+		logging.InfraEvent(ctx, slog.LevelWarn, "pos.online_order.push_rows_failed", logging.ErrorAttr(err))
+		return
+	}
 	if len(subs) == 0 {
 		return
 	}

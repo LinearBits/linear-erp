@@ -192,7 +192,8 @@ func (s *Service) Sweep(ctx context.Context, pool db.Pool) error {
 	if s.pay == nil || pool == nil {
 		return nil
 	}
-	rows, err := pool.Query(tenant.BypassContext(ctx), `SELECT tenant_id::text, company_id, id, refund_due_amount > 0, created_at
+	bypassCtx := tenant.BypassContext(ctx)
+	rows, err := pool.Query(bypassCtx, `SELECT tenant_id::text, company_id, id, refund_due_amount > 0, created_at
 		FROM online_orders
 		WHERE `+unpaidSQL+` OR (refund_due_amount > 0
 			AND (refund_problem = '' OR updated_at < now() - interval '10 minutes'))
@@ -237,7 +238,7 @@ func (s *Service) Sweep(ctx context.Context, pool db.Pool) error {
 			logging.InfraEvent(ctx, slog.LevelWarn, "pos.online_order.sweep_failed", slog.String("order_id", d.id), logging.ErrorAttr(err))
 		}
 	}
-	return s.pay.ProcessRefundJobs(ctx, pool)
+	return s.pay.ProcessRefundJobs(bypassCtx, pool)
 }
 
 // follow moves an unpaid order on: called off when its time is over, else the

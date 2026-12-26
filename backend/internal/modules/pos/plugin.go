@@ -140,6 +140,8 @@ var posManifest = pluginkit.New("pos").
 		"splitCheckBySeat", "settleKitchenTickets", "printToShopPrinter",
 		"getOnlineOrderPage", "saveOnlineOrderPage", "replaceOnlineOrderLink",
 		"listOnlineOrders", "acceptOnlineOrder", "declineOnlineOrder", "markOnlineOrderReady", "refundOnlineOrder",
+		"listOnlineOrderMessages",
+		"getOnlineOrderPushConfig", "subscribeOnlineOrderPush", "unsubscribeOnlineOrderPush",
 	).
 	Publishes("pos.session.opened", "pos.session.closed", "pos.session.force_closed",
 		"pos.session.variance_exceeded", "pos.cash.adjusted").

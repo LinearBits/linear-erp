@@ -54,23 +54,29 @@ type retryRefundJobResponse struct {
 // RegisterOnlineRefundFunctions registers ERP-initiated card refunds for
 // online-paid invoices and visibility/retry controls for queued card refunds.
 func RegisterOnlineRefundFunctions(registry *functions.Registry, pay *onlinepay.Service, svc Service) {
-	s, ok := svc.(*DefaultService)
-	if !ok || pay == nil {
-		return
-	}
 	functions.RegisterTyped(registry, "refundOnlineInvoicePayment",
 		func(ctx context.Context, req refundInvoiceCardRequest) (*refundInvoiceCardResponse, error) {
+			s, ok := svc.(*DefaultService)
+			if !ok || pay == nil {
+				return nil, apperr.ServiceUnavailable("Online payments are not set up on this server.")
+			}
 			return s.refundOnlineInvoiceCard(ctx, pay, req)
 		}, functions.WithPermission("payment", plugincaps.ActionEdit), functions.WithWholeCompany())
 
 	functions.RegisterTyped(registry, "getOnlineRefundJobs",
 		func(ctx context.Context, req listRefundJobsRequest) (listRefundJobsResponse, error) {
+			if pay == nil {
+				return listRefundJobsResponse{}, apperr.ServiceUnavailable("Online payments are not set up on this server.")
+			}
 			jobs, err := pay.ListRefundJobs(ctx, req.Status)
 			return listRefundJobsResponse{Jobs: jobs}, err
 		}, functions.WithPermission("payment", plugincaps.ActionView), functions.WithReadOnly(), functions.WithWholeCompany())
 
 	functions.RegisterTyped(registry, "retryOnlineRefundJob",
 		func(ctx context.Context, req retryRefundJobRequest) (retryRefundJobResponse, error) {
+			if pay == nil {
+				return retryRefundJobResponse{}, apperr.ServiceUnavailable("Online payments are not set up on this server.")
+			}
 			job, err := pay.RetryRefundJob(ctx, req.ID)
 			return retryRefundJobResponse{Job: job}, err
 		}, functions.WithPermission("payment", plugincaps.ActionEdit), functions.WithWholeCompany())
