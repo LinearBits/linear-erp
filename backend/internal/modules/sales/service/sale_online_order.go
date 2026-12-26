@@ -59,3 +59,39 @@ func (s *DefaultService) reopenOnlineOrder(ctx context.Context, saleID string) e
 	}
 	return port.SaleVoided(ctx, saleID)
 }
+
+func (s *DefaultService) onlineOrderReturnRefundPort(ctx context.Context) (plugincaps.OnlineOrderReturnRefundPort, error) {
+	if s.deps.Registry == nil {
+		return nil, nil //nolint:nilnil // Online orders are optional.
+	}
+	port, err := pluginkit.ResolveToUndo[plugincaps.OnlineOrderSalesPort](ctx, s.deps.Registry, plugincaps.CapOnlineOrders)
+	if errors.Is(err, plugincaps.ErrCapabilityUnavailable) {
+		return nil, nil //nolint:nilnil // Online orders are optional.
+	}
+	if err != nil {
+		return nil, err
+	}
+	rr, ok := port.(plugincaps.OnlineOrderReturnRefundPort)
+	if !ok {
+		return nil, nil //nolint:nilnil // Provider does not queue return refunds.
+	}
+	return rr, nil
+}
+
+func (s *DefaultService) canRefundPrepaidOnlineOrder(ctx context.Context, saleID string) (bool, error) {
+	port, err := s.onlineOrderReturnRefundPort(ctx)
+	if err != nil || port == nil {
+		return false, err
+	}
+	return port.HasPaidOnlineOrder(ctx, saleID)
+}
+
+func (s *DefaultService) queueOnlineOrderReturnRefund(ctx context.Context, saleID, returnID string, amount float64, currency string) (bool, error) {
+	port, err := s.onlineOrderReturnRefundPort(ctx)
+	if err != nil || port == nil {
+		return false, err
+	}
+	return port.QueueReturnRefund(ctx, plugincaps.OnlineOrderReturnRefund{
+		SaleID: saleID, ReturnID: returnID, Amount: amount, Currency: currency,
+	})
+}

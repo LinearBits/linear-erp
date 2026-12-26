@@ -4848,6 +4848,7 @@
     "getOnlineOrderPage",
     "getOnlinePaymentAttempts",
     "getOnlinePayments",
+    "getOnlineRefundJobs",
     "getOpenItems",
     "getOpeningBalances",
     "getOrderDeposits",
@@ -5080,6 +5081,7 @@
     "refreshSegment",
     "refundCredit",
     "refundExchangeCredit",
+    "refundOnlineInvoicePayment",
     "refundOnlineOrder",
     "refundOrderDeposit",
     "registerWebhook",
@@ -5133,6 +5135,7 @@
     "resumeSubscription",
     "retireCustomField",
     "retryDeadLetter",
+    "retryOnlineRefundJob",
     "retryPendingSaleJournals",
     "retryRefusedStockPosting",
     "returnKeptDeposit",
@@ -5340,6 +5343,7 @@
     "getOnlineOrderPage",
     "getOnlinePaymentAttempts",
     "getOnlinePayments",
+    "getOnlineRefundJobs",
     "getOpenItems",
     "getOpeningBalances",
     "getOrderDeposits",
@@ -6573,6 +6577,9 @@
       "needs_review"
     ],
     "getOnlinePayments": [],
+    "getOnlineRefundJobs": [
+      "status"
+    ],
     "getOpenItems": [
       "as_of",
       "party_id",
@@ -7650,6 +7657,11 @@
       "return_id",
       "session_id"
     ],
+    "refundOnlineInvoicePayment": [
+      "amount",
+      "invoice_id",
+      "reason"
+    ],
     "refundOnlineOrder": [
       "order_id",
       "register_id",
@@ -7908,6 +7920,9 @@
     ],
     "retryDeadLetter": [
       "log_id"
+    ],
+    "retryOnlineRefundJob": [
+      "id"
     ],
     "retryPendingSaleJournals": [
       "limit"

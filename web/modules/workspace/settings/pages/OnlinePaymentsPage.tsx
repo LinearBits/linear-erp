@@ -16,7 +16,7 @@ import { CopyButton } from '@erp/components/CopyButton';
 import { ErpFormError } from '@erp/components/ErpFormError';
 import { ErpPage } from '@erp/components/ErpPage';
 import { LoadFailed } from '@erp/components/HubParts';
-import { OnlinePaymentsToCheck } from '@erp/components/OnlinePaymentList';
+import { OnlinePaymentsToCheck, OnlineRefundJobs } from '@erp/components/OnlinePaymentList';
 import { ErpSection, ErpStack, ErpSwitch } from '@erp/components/PageKit';
 import { ConfirmDialog } from '@erp/components/Sheet';
 import { Timestamp } from '@erp/components/Timestamp';
@@ -322,7 +322,12 @@ function PaymentsScreen({ account }: { readonly account: OnlinePaymentAccount | 
         </ErpSection>
       )}
 
-      {account && can('payment:view') && <OnlinePaymentsToCheck className={SETTINGS_COLUMN} />}
+      {account && can('payment:view') && (
+        <>
+          <OnlinePaymentsToCheck className={SETTINGS_COLUMN} />
+          <OnlineRefundJobs className={SETTINGS_COLUMN} />
+        </>
+      )}
 
       {prompt}
       <ConfirmDialog

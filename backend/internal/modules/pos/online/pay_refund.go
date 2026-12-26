@@ -237,7 +237,7 @@ func (s *Service) Sweep(ctx context.Context, pool db.Pool) error {
 			logging.InfraEvent(ctx, slog.LevelWarn, "pos.online_order.sweep_failed", slog.String("order_id", d.id), logging.ErrorAttr(err))
 		}
 	}
-	return nil
+	return s.pay.ProcessRefundJobs(ctx, pool)
 }
 
 // follow moves an unpaid order on: called off when its time is over, else the

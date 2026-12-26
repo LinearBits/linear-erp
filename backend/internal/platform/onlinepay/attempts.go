@@ -83,7 +83,8 @@ type Attempt struct {
 	// Refunded is what was given back at the provider so far.
 	Refunded    decimal.Decimal `json:"refunded"`
 	FeeMinor    int64           `json:"-"`
-	FeeCurrency string          `json:"-"`
+	Fee         decimal.Decimal `json:"fee,omitempty"`
+	FeeCurrency string          `json:"fee_currency,omitempty"`
 	// PaymentID is the payment in the books, when there is one.
 	PaymentID    string     `json:"payment_id,omitempty"`
 	ReviewReason string     `json:"review_reason,omitempty"`
@@ -131,6 +132,13 @@ func (s *Service) scan(row pgx.Row) (*Attempt, error) {
 	}
 	if p := s.providers[a.Provider]; p != nil {
 		a.Refunded = p.Major(a.RefundedMinor, a.Currency)
+		if a.FeeMinor > 0 {
+			feeCurrency := a.FeeCurrency
+			if feeCurrency == "" {
+				feeCurrency = a.Currency
+			}
+			a.Fee = p.Major(a.FeeMinor, feeCurrency)
+		}
 	}
 	return &a, nil
 }

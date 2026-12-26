@@ -136,6 +136,7 @@ func (m *FinanceModule) RegisterFunctions(registry any) {
 	reg := functions.MustRegistry(registry, "finance")
 	service.RegisterFunctions(reg, m.svc)
 	service.RegisterOnlinePaymentFunctions(reg, m.onlinePay)
+	service.RegisterOnlineRefundFunctions(reg, m.onlinePay, m.svc)
 }
 
 // RegisterRoutes mounts nothing: finance is served by its functions and the
