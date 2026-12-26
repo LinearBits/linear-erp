@@ -89,6 +89,7 @@ export function OnlineOrderMessages({
     <div className="border-t border-edge/60 pt-2">
       <button
         type="button"
+        tabIndex={0}
         aria-expanded={open}
         onClick={() => setOpen((prev) => !prev)}
         className={cn(
