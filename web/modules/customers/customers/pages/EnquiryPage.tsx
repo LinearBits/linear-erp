@@ -15,7 +15,7 @@ import { ErpSection, ErpStack } from '@erp/components/PageKit';
 import { Timestamp } from '@erp/components/Timestamp';
 import { ConvertEnquirySheet } from '../components/ConvertEnquirySheet';
 import { DateText } from '../components/ListParts';
-import { enquiriesSurface } from '../enquiriesSurface';
+import { enquiriesSurface } from '../surfaces/enquiriesSurface';
 import { num, text } from '../lib/customer360';
 import { profilePath } from '../lib/format';
 
@@ -37,7 +37,7 @@ export default function EnquiryPage() {
 
 function Frame({ children }: { readonly children: ReactNode }) {
   return (
-    <ErpPage icon={MessageCircleQuestionIcon} eyebrow="Customers" title="Enquiry">
+    <ErpPage size="default" icon={MessageCircleQuestionIcon} eyebrow="Customers" title="Enquiry">
       {children}
     </ErpPage>
   );
@@ -126,7 +126,7 @@ function EnquiryScreen({ id }: { readonly id: string }) {
   ];
 
   return (
-    <ErpPage
+    <ErpPage size="default"
       icon={MessageCircleQuestionIcon}
       eyebrow="Enquiry"
       title={text(row['title']) || 'Enquiry'}

@@ -1,4 +1,4 @@
-import type { Frame, Gradient, Mm } from '../types';
+import type { Frame, Gradient, Mm } from './types';
 
 export interface GradientVector {
   x1: Mm;

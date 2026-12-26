@@ -1,7 +1,7 @@
 import type { jsPDF } from 'jspdf';
 import type { AppRuntime } from '@/lib/runtime/appRuntimeTypes';
 import { currentAppRuntime } from '@/lib/runtime/currentAppRuntime';
-import type { Mm, ProjectSettings, ResolvedLabel, ResolvedPrimitive } from '../../types';
+import type { Mm, ProjectSettings, ResolvedLabel, ResolvedPrimitive } from '../types';
 import { importChunk } from '../chunkLoad';
 import { fontFaceCss, registerPdfFonts } from '../fontLoader';
 import { labelFontRequests, loadFonts } from '../fontReadiness';

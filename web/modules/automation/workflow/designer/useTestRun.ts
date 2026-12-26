@@ -10,7 +10,7 @@ import {
   startTestRun,
 } from '../lib/runs';
 import { errorMessage } from '../lib/workflowApi';
-import { usePolling } from '../ui/usePolling';
+import { usePolling } from '../components/usePolling';
 
 const TEST_POLL_MS = 1500;
 

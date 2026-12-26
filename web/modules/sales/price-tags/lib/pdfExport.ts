@@ -1,5 +1,5 @@
 import type { jsPDF } from 'jspdf';
-import type { Mm, ResolvedLabel, SheetConfig, SheetPreset } from '../types';
+import type { Mm, ResolvedLabel, SheetConfig, SheetPreset } from './types';
 import type { LabelStock } from '../catalog/labelPrinters';
 import { getSheetPreset } from '../catalog/sheetPresets';
 import { importChunk } from './chunkLoad';

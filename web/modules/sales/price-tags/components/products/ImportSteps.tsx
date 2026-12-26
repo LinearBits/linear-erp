@@ -7,7 +7,7 @@ import {
   CircleMinusIcon,
   HistoryIcon,
 } from 'lucide-react';
-import type { CurrencyCode } from '../../types';
+import type { CurrencyCode } from '../../lib/types';
 import {
   PRODUCT_FIELDS,
   type ColumnMapping,

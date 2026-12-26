@@ -1,5 +1,5 @@
 import { erpModulePath } from '@erp/erpPaths';
-import { recordLink } from '../links';
+import { recordLink } from './links';
 
 /** `getAttendanceNotOnTimesheet`: a day whose hours changed after its timesheet was sent or approved. */
 export interface DayNotOnTimesheet {

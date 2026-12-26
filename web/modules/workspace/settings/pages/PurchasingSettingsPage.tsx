@@ -15,9 +15,9 @@ import { SchemaSettingsForm } from '../components/SchemaSettingsForm';
 import { AppOffState, type SettingsLink } from '../components/SettingsParts';
 import { useSettingFocus } from '../components/useSettingFocus';
 import { useSettingsRefresh } from '../components/useSettingsRefresh';
-import { useModuleSettingsRows, useModulesOn } from '../data';
+import { useModuleSettingsRows, useModulesOn } from '../lib/data';
 import { RECEIVING_SETTINGS } from '../lib/settingsSchema';
-import { ruleGroup } from '../storeRules';
+import { ruleGroup } from '../lib/storeRules';
 
 const PURCHASING = ruleGroup('purchasing');
 const SECTIONS = [
@@ -65,7 +65,7 @@ export default function PurchasingSettingsPage() {
   });
 
   return (
-    <ErpPage
+    <ErpPage size="small"
       icon={ShoppingCartIcon}
       eyebrow="Settings"
       title="Purchasing settings"

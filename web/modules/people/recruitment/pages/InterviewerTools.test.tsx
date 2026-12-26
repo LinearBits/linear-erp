@@ -1,12 +1,12 @@
 // @vitest-environment happy-dom
 import { cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import type { InterviewSession } from '../data';
+import type { InterviewSession } from '../lib/data';
 import { InterviewerTools } from './InterviewerTools';
 
 const data = vi.hoisted(() => ({ updateInterviewSession: vi.fn(() => Promise.resolve()) }));
-vi.mock('../data', () => data);
-vi.mock('../ui/Scorecard', () => ({ Scorecard: () => null }));
+vi.mock('../lib/data', () => data);
+vi.mock('../components/Scorecard', () => ({ Scorecard: () => null }));
 
 afterEach(() => {
   cleanup();

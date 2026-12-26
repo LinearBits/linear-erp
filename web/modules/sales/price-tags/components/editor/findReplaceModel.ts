@@ -1,5 +1,5 @@
 import type { FindResult, FindTarget, TextRange } from '../../lib/findReplace';
-import type { LabelNodeShape } from '../../types';
+import type { LabelNodeShape } from '../../lib/types';
 import { commandLetter, pluralize } from './editorChrome';
 import type { ShortcutPlatform } from './editorChrome';
 

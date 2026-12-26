@@ -34,9 +34,9 @@ import { StatTile } from '@erp/components/charts/StatParts';
 import { budgetLines, budgetSummary, type BudgetVsActualResponse } from '../lib/budgetVsActual';
 import { fetchBudgetVsActual } from '../lib/budgetingApi';
 import { budgetingPath, budgetStatusKey, latestBudgetsNote, percent } from '../lib/presentation';
-import { BudgetList } from '../ui/BudgetList';
-import { RowsSkeleton } from '../ui/RowsSkeleton';
-import { WatchList } from '../ui/WatchList';
+import { BudgetList } from '../components/BudgetList';
+import { RowsSkeleton } from '../components/RowsSkeleton';
+import { WatchList } from '../components/WatchList';
 
 /** How many of the most used lines "Lines to watch" lists. */
 const WATCH_LIMIT = 6;

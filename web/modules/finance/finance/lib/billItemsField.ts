@@ -1,5 +1,5 @@
 import type { ErpEntityField } from '@erp/kit/entity';
-import { expenseCategoryLabel } from '../paymentOptions';
+import { expenseCategoryLabel } from './paymentOptions';
 
 const text = (value: unknown) => (typeof value === 'string' ? value.trim() : '');
 

@@ -1,8 +1,8 @@
 import { LayoutDashboardIcon, PercentIcon } from 'lucide-react';
 import { defineEntitySurface } from '@erp/kit/entity';
 import { defineModule } from '@linearbits/sdk';
-import { ENTRY_ACTIONS } from './entryActions';
-import { EARN_ON, ENTRY_STATUSES, ENTRY_TYPES, PAID_FROM, SALES_CHANNELS } from './statuses';
+import { ENTRY_ACTIONS } from './lib/entryActions';
+import { EARN_ON, ENTRY_STATUSES, ENTRY_TYPES, PAID_FROM, SALES_CHANNELS } from './lib/statuses';
 
 /**
  * Commissions (linear-erp `domains/commissions`). Till sales, invoices, returns

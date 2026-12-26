@@ -8,7 +8,7 @@ import type {
   Product,
   ProjectSettings,
   Symbology,
-} from '../types';
+} from './types';
 import { encodeBarcode, repairCheckDigit, suggestSymbology } from './barcode';
 import { BINDING_TOKENS, tokenRanges, unknownTokens, usedTokens } from './bindings';
 import { containsArabic, getFont } from './fonts';

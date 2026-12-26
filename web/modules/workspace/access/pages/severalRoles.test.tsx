@@ -22,8 +22,8 @@ vi.mock('@erp-platform/api/client', async (importOriginal) => ({
   ...(await importOriginal<typeof import('@erp-platform/api/client')>()),
   callErpFunction: mocks.call,
 }));
-vi.mock('../api', async (importOriginal) => ({
-  ...(await importOriginal<typeof import('../api')>()),
+vi.mock('../lib/api', async (importOriginal) => ({
+  ...(await importOriginal<typeof import('../lib/api')>()),
   createInvitation: mocks.createInvitation,
 }));
 vi.mock('../lib/assignmentActions', () => ({

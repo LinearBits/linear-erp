@@ -35,6 +35,7 @@ The embedded runtime refuses to start without these.
 | `APP_ENV` | Always | One of `development`, `test`, `staging` or `production`. The host fills in `development` when it is unset outside production. |
 | `APP_ENCRYPTION_KEY` | Always | Encrypts stored secrets. Generate it with `openssl rand -hex 32`. To replace it, follow the host's [rotation runbook](https://github.com/LinearBits/linear-bits/blob/main/docs/SECRETS_ENCRYPTION_KEY_ROTATION.md#erp-key). |
 | `APP_ENCRYPTION_KEY_PREVIOUS` | While the key is being replaced | Comma-separated keys that still open what the current one did not seal. A key that repeats the current one is refused. |
+| `WEB_PUSH_VAPID_PUBLIC_KEY` / `WEB_PUSH_VAPID_PRIVATE_KEY` | Optional | Base64url-encoded P-256 VAPID pair for background Web Push alerts on online orders (both must be set together). When unset, a pair is derived from `APP_ENCRYPTION_KEY` via HKDF-SHA256. |
 | `DATABASE_URL` | Always | The host's database. Staging and production need `sslmode=require` or `verify-full` and refuse the `postgres:postgres` login, unless `SINGLE_UNIT=true`. |
 | `CORS_ORIGINS` | Staging and production | Your HTTPS origins, separated by commas. The default lists local addresses, which are refused there unless `SINGLE_UNIT=true`. |
 | `JWT_SECRET` | Always, except `test` | At least 32 characters in staging and production. For a disposable development process you can set `ALLOW_EPHEMERAL_JWT=1` instead. |

@@ -7,7 +7,7 @@ import { useFocusRescue, type FocusTarget } from '@erp/components/focusRescue';
 import { LoadFailed } from '@erp/components/HubParts';
 import { ErpSection } from '@erp/components/PageKit';
 import { StatusCode } from '@erp/components/StatusCode';
-import { webhookEventLabel } from '../webhookEvents';
+import { webhookEventLabel } from '../lib/webhookEvents';
 import { errorText, hostOf } from '../lib/format';
 import { deadLetterRetryLabel } from '../lib/webhookLogs';
 

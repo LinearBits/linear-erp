@@ -43,10 +43,10 @@ import {
 } from '../lib/finalSettlement';
 import { finalPayPath, runDetailPath, SETTLEMENTS_PATH, settlementPath } from '../lib/paths';
 import { text } from '../lib/values';
-import { SETTLEMENT_ACTIONS } from '../settlementsSurface';
-import { RecordPicker } from '../ui/RecordPicker';
-import { RunSteps } from '../ui/RunSteps';
-import { SettlementSheet } from '../ui/SettlementSheet';
+import { SETTLEMENT_ACTIONS } from '../surfaces/settlementsSurface';
+import { RecordPicker } from '../components/RecordPicker';
+import { RunSteps } from '../components/RunSteps';
+import { SettlementSheet } from '../components/SettlementSheet';
 
 const LINK = cn(focusRing, 'rounded font-medium text-accent hover:underline');
 const day = (iso: string) => (iso ? dayMediumLabel(iso.slice(0, 10)) : '—');

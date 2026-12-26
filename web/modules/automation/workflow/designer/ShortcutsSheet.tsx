@@ -1,7 +1,7 @@
 import { chromeText, cn, RADIUS_CTRL } from '@linearbits/sdk/ui';
 import { ErpStack } from '@erp/components/PageKit';
 import { Sheet } from '@erp/components/Sheet';
-import { isApplePlatform, modKeyLabel } from '../ui/keys';
+import { isApplePlatform, modKeyLabel } from '../components/keys';
 
 interface Shortcut {
   readonly keys: readonly string[];

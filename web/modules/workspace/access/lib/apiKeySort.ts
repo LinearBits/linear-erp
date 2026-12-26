@@ -1,5 +1,5 @@
 import { sortRowsBy } from '@erp/kit/sort';
-import type { ApiKey } from '../api';
+import type { ApiKey } from './api';
 
 /** The orders the API keys table offers (`-` for descending), kept in `?sort=`. */
 export const API_KEY_SORTS = ['name', '-name', 'used', '-used', 'expires', '-expires'] as const;

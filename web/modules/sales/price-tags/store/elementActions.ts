@@ -1,4 +1,4 @@
-import type { LabelElement } from '../types';
+import type { LabelElement } from '../lib/types';
 import { applyBulkStyle, bulkStyleCommitKey } from '../lib/bulkStyle';
 import { duplicateElement } from '../lib/elementFactory';
 import { replaceInNodes } from '../lib/findReplace';

@@ -24,14 +24,14 @@ import { StatTile, StatTileSkeleton } from '@erp/components/charts/StatParts';
 import { readChainProgress, requestLabel } from '../lib/approvalChain';
 import { referenceOf } from '../lib/approvalInbox';
 import { ACTIVE_IMPORT, FINISHED_IMPORT, recordNumber, recordText } from '../lib/importMonitor';
-import { ChainProgress } from '../ui/ChainProgress';
+import { ChainProgress } from '../components/ChainProgress';
 import {
   ImportStatus,
   PanelEmpty,
   PanelLink,
   PanelSkeleton,
   RefreshFailed,
-} from '../ui/PanelParts';
+} from '../components/PanelParts';
 
 const INBOX = erpModulePath('operations', 'inbox');
 const IMPORT_WIZARD = erpModulePath('operations', 'import-wizard');
@@ -191,7 +191,7 @@ export default function OperationsHubPage() {
   ) : null;
 
   return (
-    <ErpPage
+    <ErpPage size="default"
       icon={ClipboardListIcon}
       eyebrow="Operations"
       title="Operations"

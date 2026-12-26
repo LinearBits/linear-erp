@@ -2,7 +2,7 @@ import { readStudioCss } from '../../test/studioCss';
 import { createElement } from 'react';
 import { renderToStaticMarkup } from 'react-dom/server';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import type { LabelElement } from '../../types';
+import type { LabelElement } from '../../lib/types';
 import { createElement as createLabelElement } from '../../lib/elementFactory';
 import { clearStyleClipboard, copyStyleToClipboard } from '../../lib/styleClipboard';
 import { emptyDoc } from '../../store/defaults';

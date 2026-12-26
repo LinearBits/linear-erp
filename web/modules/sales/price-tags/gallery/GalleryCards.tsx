@@ -2,7 +2,7 @@ import { type KeyboardEvent as ReactKeyboardEvent, type ReactNode, useMemo } fro
 import { BookmarkPlusIcon, CheckIcon, StarIcon, Trash2Icon } from 'lucide-react';
 import { Timestamp } from '@erp/components/Timestamp';
 import { formatDate } from '@erp/kit/format';
-import type { ProjectSettings } from '../types';
+import type { ProjectSettings } from '../lib/types';
 import { getLabelSize } from '../catalog/sizes';
 import { tooltipProps } from '../components/app/useTooltip';
 import { LabelCanvas } from '../components/label/LabelCanvas';

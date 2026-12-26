@@ -23,7 +23,7 @@ import { TrendChart } from '@erp/components/charts/TrendChart';
 import type { ErpResource } from '@erp-platform/api/useErpResource';
 import { num, type ScheduleMonth, type ScheduleProjection } from '../lib/depreciation';
 import { fieldText } from '../lib/format';
-import { DEPRECIATION_METHODS } from '../options';
+import { DEPRECIATION_METHODS } from '../lib/options';
 import { CELL, HEAD_ROW, RowsSkeleton } from './ListParts';
 
 type ProjectionView = 'chart' | 'table';

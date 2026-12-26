@@ -29,12 +29,12 @@ import {
 import { currencyDecimals } from '../lib/bankStatement';
 import { financePath, journalPath, recordPath } from '../lib/links';
 import { companyDay, monthStart } from '../lib/periods';
-import { MoneyAccountSelect } from '../ui/MoneyAccountSelect';
-import { Notice } from '../ui/Notice';
-import { PanelSkeleton } from '../ui/ReportParts';
-import { EarlierLines, SignOffSteps, SignOffSums } from '../ui/SignOffParts';
-import { useAccounts } from '../ui/useAccounts';
-import { useUrlParams } from '../ui/useUrlParams';
+import { MoneyAccountSelect } from '../components/MoneyAccountSelect';
+import { Notice } from '../components/Notice';
+import { PanelSkeleton } from '../components/ReportParts';
+import { EarlierLines, SignOffSteps, SignOffSums } from '../components/SignOffParts';
+import { useAccounts } from '../components/useAccounts';
+import { useUrlParams } from '../components/useUrlParams';
 
 const LINK = cn(focusRing, 'rounded font-medium text-[var(--eh-ink)] hover:underline');
 const isDay = (value: string) => /^\d{4}-\d{2}-\d{2}$/.test(value);
@@ -152,7 +152,7 @@ export default function BankSignOffPage() {
   });
 
   return (
-    <ErpPage
+    <ErpPage size="default"
       icon={StampIcon}
       eyebrow="Finance"
       title="Sign off a statement"

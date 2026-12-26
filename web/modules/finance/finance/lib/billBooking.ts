@@ -1,6 +1,6 @@
 import type { ErpRecord } from '@erp/kit/entity';
 import { ASSET_CATEGORIES } from '@erp/kit/assetCategories';
-import { EXPENSE_CATEGORIES } from '../paymentOptions';
+import { EXPENSE_CATEGORIES } from './paymentOptions';
 
 /**
  * Where a supplier bill line is booked, as one form value: `''` a general

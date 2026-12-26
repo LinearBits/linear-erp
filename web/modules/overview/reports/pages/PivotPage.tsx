@@ -21,7 +21,7 @@ import { StatTile } from '@erp/components/charts/StatParts';
 import { useScreenPref } from '@erp/hooks/useScreenPref';
 import { useErpResource } from '@erp-platform/api/useErpResource';
 import { useErpBootstrap, useErpCan, useErpCurrency } from '@erp/hooks/useErpSession';
-import { loadPivotRecords, PIVOT_MAX_PAGES, PIVOT_PAGE_SIZE } from '../data';
+import { loadPivotRecords, PIVOT_MAX_PAGES, PIVOT_PAGE_SIZE } from '../lib/data';
 import {
   buildPivot,
   countedRecords,
@@ -47,15 +47,15 @@ import {
 import { PIVOT_ENTITIES, recordNoun } from '../lib/pivotCatalog';
 import { pivotChart } from '../lib/pivotChart';
 import { isPivotView, suggestPivotName, type PivotSetup, type PivotView } from '../lib/savedPivots';
-import { PivotBars } from '../ui/PivotBars';
-import { PivotDrilldownSheet, type PivotDrilldownSelection } from '../ui/PivotDrilldownSheet';
-import { PivotGrid } from '../ui/PivotGrid';
-import { PivotSettings } from '../ui/PivotSettings';
-import { EmptyPanel, Notice, ReportLoading } from '../ui/ReportParts';
-import { SavedPivotsMenu } from '../ui/SavedPivotsMenu';
-import { useModuleOn } from '../useModuleOn';
-import { useQueryPatch } from '../useReportParams';
-import { useSavedPivots } from '../useSavedPivots';
+import { PivotBars } from '../components/PivotBars';
+import { PivotDrilldownSheet, type PivotDrilldownSelection } from '../components/PivotDrilldownSheet';
+import { PivotGrid } from '../components/PivotGrid';
+import { PivotSettings } from '../components/PivotSettings';
+import { EmptyPanel, Notice, ReportLoading } from '../components/ReportParts';
+import { SavedPivotsMenu } from '../components/SavedPivotsMenu';
+import { useModuleOn } from '../hooks/useModuleOn';
+import { useQueryPatch } from '../hooks/useReportParams';
+import { useSavedPivots } from '../hooks/useSavedPivots';
 
 const VIEW_OPTIONS: readonly ViewToggleOption<PivotView>[] = [
   { value: 'table', label: 'Table', icon: Table2Icon },
@@ -322,7 +322,7 @@ export default function PivotPage() {
   }
 
   return (
-    <ErpPage
+    <ErpPage size="full"
       icon={Grid3x3Icon}
       eyebrow="Reports"
       title="Pivot builder"

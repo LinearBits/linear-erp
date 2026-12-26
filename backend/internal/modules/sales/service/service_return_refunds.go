@@ -85,7 +85,17 @@ func (s *DefaultService) allocateReturnRefund(
 			return history, out, nil
 		}
 	}
-	rest, err := allocateRefundTenders(saleRow, remaining, req.RefundMethod, net)
+	allowPrepaid := false
+	for _, t := range remaining {
+		if t.Method == prepaidOrderTender && t.Amount > 0 {
+			allowPrepaid, err = s.canRefundPrepaidOnlineOrder(ctx, crud.Stringify(saleRow["id"]))
+			if err != nil {
+				return nil, nil, err
+			}
+			break
+		}
+	}
+	rest, err := allocateRefundTendersWithPrepaid(saleRow, remaining, req.RefundMethod, net, allowPrepaid)
 	if err != nil {
 		return nil, nil, err
 	}
@@ -111,6 +121,10 @@ func checkRefundMethod(method string, hasCustomer bool) error {
 // allocateRefundTenders refunds net, the part not given back as points or
 // held as exchange credit, through one refund method.
 func allocateRefundTenders(saleRow map[string]any, remaining []voidTender, method string, net float64) ([]returnRefundTender, error) {
+	return allocateRefundTendersWithPrepaid(saleRow, remaining, method, net, false)
+}
+
+func allocateRefundTendersWithPrepaid(saleRow map[string]any, remaining []voidTender, method string, net float64, allowPrepaid bool) ([]returnRefundTender, error) {
 	d := saleRowDecimals(saleRow)
 	switch {
 	case strings.EqualFold(strings.TrimSpace(method), exchangeCreditTender):
@@ -144,9 +158,10 @@ func allocateRefundTenders(saleRow map[string]any, remaining []voidTender, metho
 		// completed refund that pays nothing and make the credit spendable
 		// again, so that part is refunded in cash or store credit. Points
 		// were given back before this. What a guest paid on the ordering page
-		// is not given back by this till's card terminal either.
-		if t.Amount <= 0 || t.Method == exchangeCreditTender || t.Method == prepaidOrderTender || tender.Classify(t.Method) == tender.Loyalty ||
-			(cardOnly && tender.Classify(t.Method) != tender.Card) {
+		// goes back through the durable refund-job queue only when the online
+		// order is confirmed paid.
+		if t.Amount <= 0 || t.Method == exchangeCreditTender || (t.Method == prepaidOrderTender && !allowPrepaid) || tender.Classify(t.Method) == tender.Loyalty ||
+			(cardOnly && tender.Classify(t.Method) != tender.Card && !(allowPrepaid && t.Method == prepaidOrderTender)) {
 			continue
 		}
 		take := math.Min(left, t.Amount)

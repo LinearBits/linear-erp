@@ -33,7 +33,7 @@ import { Segments } from '@erp/components/Segments';
 import { Sheet } from '@erp/components/Sheet';
 import { useUnsavedChanges } from '@erp/components/UnsavedChanges';
 import { StatTile } from '@erp/components/charts/StatParts';
-import { roleLabel } from '../roles';
+import { roleLabel } from '../lib/roles';
 import {
   areaCount,
   filterTemplates,
@@ -42,7 +42,7 @@ import {
   templateCategories,
   type RoleTemplate,
 } from '../lib/roleTemplates';
-import type { CursorMark } from '../ui/cursorMark';
+import type { CursorMark } from '../components/cursorMark';
 import { RoleTemplateDetail } from './RoleTemplateDetail';
 
 const CARD_MIN = '17rem';
@@ -175,7 +175,7 @@ export default function RoleTemplatesPage() {
   });
 
   return (
-    <ErpPage
+    <ErpPage size="large"
       icon={LayoutTemplateIcon}
       eyebrow="People and access"
       title="Role templates"

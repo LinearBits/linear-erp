@@ -6,7 +6,7 @@ import type {
   ProjectSettings,
   TextElement,
   TextStroke,
-} from '../../types';
+} from '../../lib/types';
 import { ELEMENT_TYPE_LABELS } from '../../lib/elementNames';
 import { moveToIndex, sameOrder, stepInStack } from '../../lib/layerOrder';
 import { clampGroupTranslation, isAspectLocked } from '../../lib/snapping';

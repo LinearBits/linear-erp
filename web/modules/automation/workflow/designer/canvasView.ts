@@ -3,7 +3,7 @@ import { applyEdgeAppearance } from '@/lib/canvas/edgeAppearance';
 import { exitChoices, exitTarget } from '../lib/graphConnections';
 import { ERROR_PORT, exitsOf } from '../lib/stepKinds';
 import type { WorkflowEdge, WorkflowNode, WorkflowPort } from '../lib/types';
-import { PORT_STROKE } from '../ui/visuals';
+import { PORT_STROKE } from '../components/visuals';
 import { stepTitle } from './canvasHelpers';
 
 /** One exit of the selected step and the steps it may lead to. `port` null is the plain exit. */

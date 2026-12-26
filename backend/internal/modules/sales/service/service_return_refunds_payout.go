@@ -94,6 +94,18 @@ func (s *DefaultService) payReturnRefund(
 		switch {
 		case t.Method == exchangeCreditTender:
 			note += ": credit applied to the exchange sale"
+		case t.Method == prepaidOrderTender:
+			queued, err := s.queueOnlineOrderReturnRefund(ctx, saleID, p.returnID, t.Amount, currency)
+			if err != nil {
+				return nil, err
+			}
+			if !queued {
+				return nil, apperr.Conflict("could not queue the online payment refund for this sale; choose another refund method")
+			}
+			status = "pending"
+			row["refund_status"] = refundStatusPending
+			refund.RefundStatus = refundStatusPending
+			note += ": queued for automatic refund to the guest's online payment card"
 		case tender.Classify(t.Method) == tender.GiftCard:
 			cards, err := s.reloadReturnGiftCards(ctx, repo, p, t.Amount)
 			if err != nil {

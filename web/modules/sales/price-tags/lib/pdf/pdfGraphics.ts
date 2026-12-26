@@ -1,5 +1,5 @@
 import type { PatternData, jsPDF } from 'jspdf';
-import type { DropShadow, Frame, Gradient, Mm, Stroke } from '../../types';
+import type { DropShadow, Frame, Gradient, Mm, Stroke } from '../types';
 import { gradientVector } from '../gradient';
 
 export type Rgb = [number, number, number];

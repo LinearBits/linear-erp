@@ -1,5 +1,5 @@
 import { memoizePure } from '@/lib/utils/pureMemo';
-import type { ImageAdjust } from '../types';
+import type { ImageAdjust } from './types';
 
 const EPSILON = 1e-4;
 

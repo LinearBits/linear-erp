@@ -6,7 +6,7 @@ import { ErpPage, ErpPanel } from '@erp/components/ErpPage';
 import { financePath, reconciliationReturnPath } from '../lib/links';
 import { companyDay } from '../lib/periods';
 import type { TransferDraft } from '../lib/transferForm';
-import { TransferForm } from '../ui/TransferForm';
+import { TransferForm } from '../components/TransferForm';
 
 /**
  * Records money moved between two of the company's own accounts.
@@ -34,7 +34,7 @@ export default function TransferMoneyPage() {
   const back = reconciliationReturnPath(params) ?? financePath('transfers');
 
   return (
-    <ErpPage
+    <ErpPage size="default"
       icon={ArrowLeftRightIcon}
       eyebrow="Finance"
       title="Transfer money"

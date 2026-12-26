@@ -6,11 +6,11 @@ import { focusFirstInvalid } from '@erp/components/ErpFormError';
 import { LoadFailed } from '@erp/components/HubParts';
 import { ErpSwitch } from '@erp/components/PageKit';
 import { useUnsavedChanges } from '@erp/components/UnsavedChanges';
-import { ChoiceCards, ListHelp } from '../AdminControls';
-import { getPosSecurity, savePosSecurity, type PosSecurity } from '../workspace';
-import { PAIRING_OPTIONS, parseCidrList, type PairingMode } from '../workspaceAdmin';
+import { ChoiceCards, ListHelp } from '../components/AdminControls';
+import { getPosSecurity, savePosSecurity, type PosSecurity } from '../lib/workspace';
+import { PAIRING_OPTIONS, parseCidrList, type PairingMode } from '../lib/workspaceAdmin';
 import { errorText } from '../lib/format';
-import { SettingForm, SettingRow, SettingsSection, SettingsSkeleton } from '../ui/SettingsSection';
+import { SettingForm, SettingRow, SettingsSection, SettingsSkeleton } from '../components/SettingsSection';
 
 function PosForm({ saved, canEdit }: { readonly saved: PosSecurity; readonly canEdit: boolean }) {
   const toast = useToast();

@@ -121,12 +121,23 @@ type Event struct {
 	Type     string
 	Kind     EventKind
 	Checkout *Checkout
+	// NeedsHydrate asks Service.Webhook to fetch authoritative Checkout details
+	// from Provider.Checkout after signature verification (used by providers
+	// whose webhook payloads carry only the checkout id and event type).
+	NeedsHydrate bool
 	// PaymentID, RefundedMinor and Currency are a refund's.
 	PaymentID     string
 	RefundID      string
 	RefundedMinor int64
 	Currency      string
 	FailureReason string
+}
+
+// ProviderInfo describes a registered payment provider for settings screens.
+type ProviderInfo struct {
+	Name          string   `json:"name"`
+	Title         string   `json:"title"`
+	WebhookEvents []string `json:"webhook_events"`
 }
 
 // KeyInfo is what a secret key says about itself.
@@ -140,6 +151,7 @@ type RefundRequest struct {
 	Key         string
 	PaymentID   string
 	AmountMinor int64
+	Currency    string
 }
 
 // Refund is a refund the provider took.

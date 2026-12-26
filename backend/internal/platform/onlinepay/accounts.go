@@ -68,16 +68,18 @@ type Change struct {
 
 // Service keeps the accounts and the payments started through them.
 type Service struct {
-	cfg       config.Config
-	pool      db.Pool
-	tx        db.TxManager
-	box       *secretbox.Box
-	audit     audit.Writer
-	now       func(context.Context) time.Time
-	providers map[string]Provider
+	cfg           config.Config
+	pool          db.Pool
+	tx            db.TxManager
+	box           *secretbox.Box
+	audit         audit.Writer
+	now           func(context.Context) time.Time
+	providers     map[string]Provider
+	providerOrder []string
 
-	mu       sync.RWMutex
-	settlers map[string]Settler
+	mu            sync.RWMutex
+	settlers      map[string]Settler
+	refundJobDone func(context.Context, RefundJob, Refunded) error
 }
 
 // New returns the service. The first provider is the one a company gets when
@@ -89,9 +91,33 @@ func New(cfg config.Config, pool db.Pool, tx db.TxManager, writer audit.Writer, 
 		providers: map[string]Provider{}, settlers: map[string]Settler{},
 	}
 	for _, p := range providers {
+		if _, dup := s.providers[p.Name()]; !dup {
+			s.providerOrder = append(s.providerOrder, p.Name())
+		}
 		s.providers[p.Name()] = p
 	}
 	return s
+}
+
+// Providers returns every configured payment provider in registration order.
+func (s *Service) Providers() []ProviderInfo {
+	if s == nil {
+		return nil
+	}
+	out := make([]ProviderInfo, 0, len(s.providerOrder))
+	for _, name := range s.providerOrder {
+		p := s.providers[name]
+		if p == nil {
+			continue
+		}
+		events := p.WebhookEvents()
+		out = append(out, ProviderInfo{
+			Name:          p.Name(),
+			Title:         p.Title(),
+			WebhookEvents: append([]string(nil), events...),
+		})
+	}
+	return out
 }
 
 func (s *Service) record(ctx context.Context, entityType, entityID, action string, payload map[string]any) {
@@ -193,7 +219,7 @@ func (s *Service) Save(ctx context.Context, c Change) (*Account, error) {
 			if c.SecretKey == "" {
 				return nil, invalid("secret_key", "paste the key of the new provider")
 			}
-			row.provider, row.webhookSealed = c.Provider, ""
+			row.provider, row.webhookSealed, row.webhookSeenAt = c.Provider, "", nil
 		}
 	} else {
 		row.webhookKey = newWebhookKey()
@@ -222,7 +248,7 @@ func (s *Service) Save(ctx context.Context, c Change) (*Account, error) {
 		}
 		// Test mode and live mode have separate webhook endpoints.
 		if before != nil && before.live != info.Live {
-			row.webhookSealed = ""
+			row.webhookSealed, row.webhookSeenAt = "", nil
 		}
 		if row.secretSealed, err = s.seal(ctx, c.SecretKey); err != nil {
 			return nil, fmt.Errorf("onlinepay: seal the key: %w", err)
@@ -257,13 +283,14 @@ func (s *Service) Save(ctx context.Context, c Change) (*Account, error) {
 	}
 	if _, err := db.Querier(ctx, s.pool).Exec(ctx, `INSERT INTO online_payment_accounts
 			(tenant_id, company_id, provider, secret_key_sealed, webhook_secret_sealed, webhook_key, key_hint, live, pay_invoices, checked_at,
-				saved_by_id, pay_orders)
-		VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, NULLIF($11, ''), $12)
+				saved_by_id, pay_orders, webhook_seen_at)
+		VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, NULLIF($11, ''), $12, $13)
 		ON CONFLICT (tenant_id, company_id) DO UPDATE SET provider = EXCLUDED.provider, secret_key_sealed = EXCLUDED.secret_key_sealed,
 			webhook_secret_sealed = EXCLUDED.webhook_secret_sealed, key_hint = EXCLUDED.key_hint, live = EXCLUDED.live,
-			pay_invoices = EXCLUDED.pay_invoices, pay_orders = EXCLUDED.pay_orders, checked_at = EXCLUDED.checked_at, saved_by_id = EXCLUDED.saved_by_id, updated_at = now()`,
+			pay_invoices = EXCLUDED.pay_invoices, pay_orders = EXCLUDED.pay_orders, checked_at = EXCLUDED.checked_at,
+			saved_by_id = EXCLUDED.saved_by_id, webhook_seen_at = EXCLUDED.webhook_seen_at, updated_at = now()`,
 		scope.TenantID, scope.CompanyID, row.provider, row.secretSealed, row.webhookSealed, row.webhookKey, row.keyHint, row.live,
-		row.payInvoices, row.checkedAt, scope.UserID, row.payOrders); err != nil {
+		row.payInvoices, row.checkedAt, scope.UserID, row.payOrders, row.webhookSeenAt); err != nil {
 		return nil, fmt.Errorf("onlinepay: keep the account: %w", err)
 	}
 	s.record(ctx, "Company", scope.CompanyID, "online_payments_changed", map[string]any{
@@ -280,7 +307,10 @@ func (s *Service) tryKey(ctx context.Context, provider Provider, key string) err
 	case errors.Is(err, ErrKeyRefused):
 		return invalid("secret_key", provider.Title()+" does not know this key. Copy it again from "+provider.Title()+".")
 	case errors.Is(err, ErrKeyPermission):
-		return invalid("secret_key", "this key may not create payments. In "+provider.Title()+", give it write access to Checkout Sessions.")
+		if provider.Name() == StripeName {
+			return invalid("secret_key", "this key may not create payments. In "+provider.Title()+", give it write access to Checkout Sessions.")
+		}
+		return invalid("secret_key", "this key may not create payments. Check its permissions in "+provider.Title()+".")
 	}
 	logging.LogInfraWarning(ctx, "onlinepay.verify_failed", "onlinepay.Service.Save", "verify", err)
 	return apperr.ServiceUnavailable(provider.Title() + " could not be reached to check the key. Try again in a minute.")

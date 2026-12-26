@@ -25,12 +25,12 @@ import {
   ConsolidatedMismatches,
   ConsolidatedTrialBalance,
   RateField,
-} from '../ui/ConsolidatedParts';
-import { StatementColumns } from '../ui/CostCenterTables';
-import { Notice } from '../ui/Notice';
-import { PeriodControls } from '../ui/PeriodControls';
-import { PanelSkeleton } from '../ui/ReportParts';
-import { usePeriodRange } from '../ui/usePeriodRange';
+} from '../components/ConsolidatedParts';
+import { StatementColumns } from '../components/CostCenterTables';
+import { Notice } from '../components/Notice';
+import { PeriodControls } from '../components/PeriodControls';
+import { PanelSkeleton } from '../components/ReportParts';
+import { usePeriodRange } from '../components/usePeriodRange';
 
 /**
  * The profit and loss and the trial balance of several companies side by side

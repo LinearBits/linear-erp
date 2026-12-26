@@ -2,7 +2,7 @@ import { CalendarCheckIcon, CalendarRangeIcon, LayoutGridIcon } from 'lucide-rea
 import { defineEntitySurface } from '@erp/kit/entity';
 import { COMMON_TIMEZONE_OPTIONS } from '@erp/kit/formDefaults';
 import { defineModule } from '@linearbits/sdk';
-import { SCHEDULE_ACTIONS, SHIFT_ACTIONS } from './actions';
+import { SCHEDULE_ACTIONS, SHIFT_ACTIONS } from './lib/actions';
 
 const PUBLISH_STATUS = [
   { value: 'draft', label: 'Draft', tone: 'neutral', selectable: false },

@@ -400,7 +400,11 @@ func (s *Service) send(ctx context.Context, link string, req Request, clientIP s
 	// The guest's link is made from the request the browser keeps, so the answer
 	// to a repeated request can give it again although only its hash is stored.
 	token := secretOf(scope.CompanyID, req.RequestID)
-	var id string
+	var (
+		id               string
+		created          bool
+		createdPayOnline bool
+	)
 	err = db.WithReadCommittedTx(ctx, s.deps.TxMgr, func(ctx context.Context, _ db.Tx) error {
 		page, err := s.companyPage(ctx, true)
 		if err != nil {
@@ -457,6 +461,7 @@ func (s *Service) send(ctx context.Context, link string, req Request, clientIP s
 		if id, err = s.insert(ctx, q, page, req, priced, wanted, token, payOnline); err != nil {
 			return err
 		}
+		created, createdPayOnline = true, payOnline
 		return s.received(ctx, id, req, token, payOnline)
 	})
 	if err != nil {
@@ -465,6 +470,9 @@ func (s *Service) send(ctx context.Context, link string, req Request, clientIP s
 	out, err := s.visit(ctx, id)
 	if err != nil {
 		return nil, err
+	}
+	if created && !createdPayOnline {
+		s.dispatchOrderPushAsync(ctx, id, out.Number, out.OrderType)
 	}
 	out.Token = token
 	return out, nil

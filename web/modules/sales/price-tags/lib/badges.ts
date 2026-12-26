@@ -6,7 +6,7 @@ import type {
   ShapeElement,
   TextElement,
   TextStyle,
-} from '../types';
+} from './types';
 import {
   AR_LINE_HEIGHT,
   CAIRO_INK_DESCENT_EM,

@@ -3,7 +3,7 @@ import { renderToStaticMarkup } from 'react-dom/server';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import type { LabelPrintSetup } from '../../lib/labelPrinterSetup';
 import type { ProjectState } from '../../store/projectStore';
-import type { LabelNodeShape, Product, SheetConfig } from '../../types';
+import type { LabelNodeShape, Product, SheetConfig } from '../../lib/types';
 
 // renderToStaticMarkup reads useSyncExternalStore's server snapshot, which for
 // zustand is the store's initial state, so the dialog is fed state directly.

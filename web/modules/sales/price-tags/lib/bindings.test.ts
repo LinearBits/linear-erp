@@ -2,7 +2,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { getLabelSize } from '../catalog/sizes';
 import { TEMPLATES } from '@linearbits/label-templates';
 import { instantiateTemplate } from '../templates/instantiate';
-import type { Product, ProjectSettings, ResolvedPrimitive } from '../types';
+import type { Product, ProjectSettings, ResolvedPrimitive } from './types';
 import {
   BINDING_TOKENS,
   modifierIssues,

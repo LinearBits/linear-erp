@@ -8,7 +8,7 @@ import { defineModule } from '@linearbits/sdk';
 import { callErpFunction } from '@erp-platform/api/client';
 import { ASSET_CATEGORY_STARTERS, FIXED_ASSET_PRESETS } from './lib/assetPresets';
 import { SELL_ASSET } from './lib/disposal';
-import { DEPRECIATION_METHODS } from './options';
+import { DEPRECIATION_METHODS } from './lib/options';
 
 const UNCAPITALISED = ['draft', 'pending'];
 const DRAFT_ONLY = ['draft'];

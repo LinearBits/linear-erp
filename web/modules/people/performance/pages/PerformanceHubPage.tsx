@@ -209,7 +209,7 @@ export default function PerformanceHubPage() {
   );
 
   return (
-    <ErpPage
+    <ErpPage size="default"
       icon={TargetIcon}
       eyebrow="Performance"
       title="Performance hub"

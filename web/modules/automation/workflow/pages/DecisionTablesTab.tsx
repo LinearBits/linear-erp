@@ -9,7 +9,7 @@ import type { DecisionTableDoc } from '../decision-table/model';
 import { StoredTableView } from '../decision-table/StoredTableView';
 import type { LockedTable } from '../decision-table/useTableDraft';
 import type { DecisionTableRow, DecisionTableState, LintIssue } from '../lib/logicStudio';
-import { ReadGate, type ReadState } from '../ui/ReadGate';
+import { ReadGate, type ReadState } from '../components/ReadGate';
 
 const TABLE_STATES: Readonly<
   Record<DecisionTableState, { readonly label: string; readonly tone: 'good' | 'warn' | 'muted' }>

@@ -19,8 +19,8 @@ import {
   API_READ_ONLY_ENTITIES,
   API_READ_ONLY_FUNCTIONS,
   API_ROUTES,
-} from '../apiCatalog';
-import { apiAreas, entityEndpoints, functionEndpoint, type ApiRoute } from '../apiDocs';
+} from '../lib/apiCatalog';
+import { apiAreas, entityEndpoints, functionEndpoint, type ApiRoute } from '../lib/apiDocs';
 
 type Tab = 'records' | 'functions' | 'all';
 
@@ -126,7 +126,7 @@ export default function ApiReferencePage() {
   );
 
   return (
-    <ErpPage
+    <ErpPage size="default"
       icon={Code2Icon}
       eyebrow="Knowledge"
       title="API reference"

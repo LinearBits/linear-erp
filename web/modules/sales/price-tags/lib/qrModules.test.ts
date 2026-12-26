@@ -9,7 +9,7 @@ import type {
   QrElement,
   ResolvedLabel,
   ResolvedModulesPrimitive,
-} from '../types';
+} from './types';
 import { LabelCanvas } from '../components/label/LabelCanvas';
 import { DEFAULT_SETTINGS } from '../store/defaults';
 import { resolveLabel } from './labelRender';

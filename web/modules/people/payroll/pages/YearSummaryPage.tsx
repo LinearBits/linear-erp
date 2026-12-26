@@ -24,7 +24,7 @@ import { StatTile } from '@erp/components/charts/StatParts';
 import { KpiRow, LoadFailed, NoMatches, SearchField } from '@erp/components/HubParts';
 import { KpiStripSkeleton, LoadFailed as InlineLoadFailed } from '@erp/components/CommerceBlocks';
 import { RUN_PAYROLL_PATH } from '../lib/paths';
-import { YearBreakdown } from '../ui/YearBreakdown';
+import { YearBreakdown } from '../components/YearBreakdown';
 import {
   clampPayrollYear,
   effectiveTaxRate,
@@ -170,7 +170,7 @@ export default function YearSummaryPage() {
   const noMatches = filtering && sorted.length > 0 && rows.length === 0;
 
   return (
-    <ErpPage
+    <ErpPage size="large"
       icon={CalendarRangeIcon}
       eyebrow="Payroll"
       title="Payroll year summary"

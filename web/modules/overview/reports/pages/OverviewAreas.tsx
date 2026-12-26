@@ -8,7 +8,7 @@ import { callErpFunction } from '@erp-platform/api/client';
 import { StatTile } from '@erp/components/charts/StatParts';
 import { useErpResource, type ErpResource } from '@erp-platform/api/useErpResource';
 import { useErpCurrency } from '@erp/hooks/useErpSession';
-import { loadFinanceMetrics, loadInventoryStats, loadPayrollYear } from '../data';
+import { loadFinanceMetrics, loadInventoryStats, loadPayrollYear } from '../lib/data';
 import {
   pivotPath,
   salesReportPath,
@@ -19,7 +19,7 @@ import {
   type RawPayrollYear,
 } from '../lib/reportsHub';
 import { presetWindow, shapeSalesReport, type RawSalesAnalytics } from '../lib/salesReport';
-import { Area, Figures, ShareMeter, Tiles } from '../ui/OverviewArea';
+import { Area, Figures, ShareMeter, Tiles } from '../components/OverviewArea';
 
 const INVOICES_BY_DUE = `${erpModulePath('sales', 'invoices')}?sort=due_at`;
 const LOW_STOCK = erpModulePath('inventory', 'low-stock');

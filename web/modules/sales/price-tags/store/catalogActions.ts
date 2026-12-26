@@ -1,4 +1,4 @@
-import type { Product } from '../types';
+import type { Product } from '../lib/types';
 import { planBulkPricing } from '../lib/bulkPricing';
 import { makeId } from '../lib/elementFactory';
 import {

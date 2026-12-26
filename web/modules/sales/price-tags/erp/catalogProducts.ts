@@ -2,7 +2,7 @@ import type { ErpRecord } from '@erp/kit/entity';
 import { countOf } from '@erp/kit/format';
 import { num, str } from '@erp/kit/supplyStock';
 import { CURRENCIES } from '../lib/pricing';
-import type { CurrencyCode, Product, UnitOfMeasure } from '../types';
+import type { CurrencyCode, Product, UnitOfMeasure } from '../lib/types';
 
 /** Columns the import reads from the Catalog's `Product` entity. */
 export const CATALOG_PRODUCT_FIELDS = [

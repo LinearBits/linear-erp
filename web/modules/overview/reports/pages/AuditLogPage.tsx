@@ -36,7 +36,7 @@ import {
   loadAuditExport,
   loadAuditPage,
   type AuditQuery,
-} from '../data';
+} from '../lib/data';
 import {
   AUDIT_CSV_HEADER,
   AUDIT_PERIODS,
@@ -49,10 +49,10 @@ import {
   type AuditPeriod,
   type AuditView,
 } from '../lib/auditLog';
-import { auditColumns } from '../ui/AuditParts';
-import { Notice } from '../ui/ReportParts';
-import { useQueryPatch, type QueryPatch } from '../useReportParams';
-import { useWideScreen } from '../useWideScreen';
+import { auditColumns } from '../components/AuditParts';
+import { Notice } from '../components/ReportParts';
+import { useQueryPatch, type QueryPatch } from '../hooks/useReportParams';
+import { useWideScreen } from '../hooks/useWideScreen';
 import { EntryInspector, EntrySheet } from './AuditEntrySheet';
 
 const COUNTED_VIEWS: ReadonlySet<AuditView> = new Set(['all', 'update', 'failed', 'serious']);
@@ -358,7 +358,7 @@ export default function AuditLogPage() {
   );
 
   return (
-    <ErpPage
+    <ErpPage size="full"
       icon={ScrollTextIcon}
       eyebrow="Reports"
       title="Audit log"

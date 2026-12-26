@@ -18,8 +18,8 @@ vi.mock('@erp-platform/api/useErpResource', () => ({
   }),
 }));
 
-import type { Plan } from '../workspace';
-import { PlanUsage } from '../ui/PlanUsage';
+import type { Plan } from '../lib/workspace';
+import { PlanUsage } from '../components/PlanUsage';
 import { PlanCards } from './BillingSections';
 
 const plan: Plan = {

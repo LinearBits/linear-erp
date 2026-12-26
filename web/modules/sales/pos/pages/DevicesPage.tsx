@@ -155,7 +155,7 @@ export default function DevicesPage() {
   ];
 
   return (
-    <ErpPage
+    <ErpPage size="default"
       icon={MonitorSmartphoneIcon}
       eyebrow="Point of sale"
       title="Device pairing"

@@ -1,6 +1,6 @@
 import type { JSX } from 'react';
 import { CheckIcon, TriangleAlertIcon } from 'lucide-react';
-import type { BarcodeElement, Product, QrElement, Symbology } from '../../types';
+import type { BarcodeElement, Product, QrElement, Symbology } from '../../lib/types';
 import { useProjectStore } from '../../store/projectStore';
 import { SYMBOLOGY_OPTIONS, isValidBarcode, repairCheckDigit } from '../../lib/barcode';
 import { QR_EC_OPTIONS } from '../../lib/qr';

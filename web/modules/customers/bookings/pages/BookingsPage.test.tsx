@@ -6,7 +6,7 @@ import { afterEach, describe, expect, it, vi } from 'vitest';
 import { DEFAULT_ERP_PREFS, updateErpPrefs } from '@erp/hooks/useErpPrefs';
 import { localIsoDay } from '@erp/kit/days';
 import { formatMoney } from '@erp/kit/format';
-import { APPOINTMENT_FIELDS } from '../statuses';
+import { APPOINTMENT_FIELDS } from '../lib/statuses';
 
 const at = (day: string, time: string) => new Date(`${day}T${time}:00`).toISOString();
 

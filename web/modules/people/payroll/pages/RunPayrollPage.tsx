@@ -25,9 +25,9 @@ import { RefreshButton } from '@erp/components/RefreshButton';
 import { StudioQuickActions, type StudioQuickAction } from '@erp/components/StudioStatBar';
 import { loadFailureKind } from '../lib/failure';
 import { PAY_ITEMS_PATH, REGISTER_PATH, runDetailPath, RUNS_PATH } from '../lib/paths';
-import { PAYROLL_RUN_STATUS, PAYROLL_RUN_TYPE } from '../runLifecycle';
-import { CalculateRunForm } from '../ui/CalculateRunForm';
-import { SectionLoadFailed } from '../ui/SectionLoadFailed';
+import { PAYROLL_RUN_STATUS, PAYROLL_RUN_TYPE } from '../lib/runLifecycle';
+import { CalculateRunForm } from '../components/CalculateRunForm';
+import { SectionLoadFailed } from '../components/SectionLoadFailed';
 
 const RECENT = 5;
 const COLUMNS: readonly ErpEntityField[] = [
@@ -94,7 +94,7 @@ export default function RunPayrollPage() {
   );
 
   return (
-    <ErpPage
+    <ErpPage size="default"
       icon={PlayCircleIcon}
       eyebrow="Payroll"
       title="Run payroll"

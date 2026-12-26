@@ -7,7 +7,7 @@ import type {
   ResolvedTextPrimitive,
   ShapeElement,
   TextElement,
-} from '../types';
+} from './types';
 import { DEFAULT_SETTINGS } from '../store/defaults';
 import { normalizeElements } from '../store/persistence';
 import {

@@ -9,7 +9,7 @@ import { DEV_TOOLS_MODULE_ID, TOOLS } from '../shared/tools';
 export default function UuidGuidePage() {
   const meta = TOOLS.uuidGuide;
   return (
-    <ErpPage
+    <ErpPage size="default"
       icon={meta.icon}
       title={meta.title}
       description={meta.description}

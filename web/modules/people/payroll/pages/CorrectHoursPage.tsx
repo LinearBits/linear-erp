@@ -15,7 +15,7 @@ import { useReviewResource } from '@erp/components/useReviewResource';
 import { loadFailureKind } from '../lib/failure';
 import { PAY_ITEMS_PATH } from '../lib/paths';
 import { num, text } from '../lib/values';
-import { SectionLoadFailed } from '../ui/SectionLoadFailed';
+import { SectionLoadFailed } from '../components/SectionLoadFailed';
 
 interface PaidDay {
   readonly employeeName: string;

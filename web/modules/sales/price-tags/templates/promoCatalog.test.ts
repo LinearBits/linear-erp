@@ -12,7 +12,7 @@ import { baselineInLineBox, textBaselines } from '../lib/textLayout';
 import { approximateMeasurer } from '../lib/textMeasure';
 import { ptToMm } from '../lib/units';
 import { DEFAULT_SETTINGS } from '../store/defaults';
-import type { ProjectSettings, ResolvedTextPrimitive, TextElement } from '../types';
+import type { ProjectSettings, ResolvedTextPrimitive, TextElement } from '../lib/types';
 import { instantiateTemplate, templateSampleProduct } from './instantiate';
 
 const EASTERN_DIGIT = /[٠-٩]/;

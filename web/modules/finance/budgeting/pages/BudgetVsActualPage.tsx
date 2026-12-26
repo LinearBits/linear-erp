@@ -43,8 +43,8 @@ import {
 } from '../lib/budgetVsActual';
 import { fetchBudgetVsActual } from '../lib/budgetingApi';
 import { budgetingPath, lineHealthLabel, percent, shownLinesNote } from '../lib/presentation';
-import { budgetLineColumns, isoDay } from '../ui/lineColumns';
-import { ToolbarSelect } from '../ui/ToolbarSelect';
+import { budgetLineColumns, isoDay } from '../components/lineColumns';
+import { ToolbarSelect } from '../components/ToolbarSelect';
 
 const CSV_HEADER = [
   'Budget',

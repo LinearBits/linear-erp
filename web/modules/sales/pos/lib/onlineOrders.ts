@@ -111,6 +111,37 @@ export function listOnlineOrders(
   return callErpFunction<OnlineOrderList>('listOnlineOrders', { register_id: registerId }, signal);
 }
 
+export interface OnlineOrderMessage {
+  readonly kind: string;
+  readonly to: string;
+  readonly status: 'queued' | 'sent' | 'failed' | 'cancelled';
+  readonly send_at: string;
+  readonly sent_at?: string | null;
+  readonly error?: string;
+}
+
+export interface OnlineOrderMessagesResponse {
+  readonly on: boolean;
+  readonly to: string;
+  readonly messages: readonly OnlineOrderMessage[];
+  readonly texts_on: boolean;
+  readonly text_to: string;
+  readonly texts: readonly OnlineOrderMessage[];
+}
+
+/** Lists emails and texts sent to the guest of an online order (recipient-redacted by server policy). */
+export function listOnlineOrderMessages(
+  registerId: string,
+  orderId: string,
+  signal?: AbortSignal,
+): Promise<OnlineOrderMessagesResponse> {
+  return callErpFunction<OnlineOrderMessagesResponse>(
+    'listOnlineOrderMessages',
+    { register_id: registerId, order_id: orderId },
+    signal,
+  );
+}
+
 /** The till that deals with an order, and the shift run on it. */
 export interface TillShift {
   readonly registerId: string;

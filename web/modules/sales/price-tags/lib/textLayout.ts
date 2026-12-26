@@ -1,4 +1,4 @@
-import type { FontToken, Mm, ResolvedTextPrimitive } from '../types';
+import type { FontToken, Mm, ResolvedTextPrimitive } from './types';
 import { getFont } from './fonts';
 import { ptToMm } from './units';
 

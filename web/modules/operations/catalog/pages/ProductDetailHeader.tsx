@@ -9,8 +9,8 @@ import { StatTile } from '@erp/components/charts/StatParts';
 import { KpiStripSkeleton, LoadFailed } from '@erp/components/CommerceBlocks';
 import { KpiRow } from '@erp/components/HubParts';
 import { formatMargin, healthChipTone, marginTone, productTypeLabel } from '../lib/product';
-import { PrintProductCardSheet } from '../ui/PrintProductCardSheet';
-import { ProductThumb } from '../ui/ProductThumb';
+import { PrintProductCardSheet } from '../components/PrintProductCardSheet';
+import { ProductThumb } from '../components/ProductThumb';
 
 export interface QuickStats {
   readonly unit?: string;

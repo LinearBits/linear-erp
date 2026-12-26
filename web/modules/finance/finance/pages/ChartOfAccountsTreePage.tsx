@@ -37,7 +37,7 @@ import { ErpSection, ErpStack, ErpSwitch, ErpToolbar } from '@erp/components/Pag
 import { RefreshButton } from '@erp/components/RefreshButton';
 import { ReportCsvButton } from '@erp/components/ReportCsvButton';
 import { StatTile } from '@erp/components/charts/StatParts';
-import { ACCOUNT_SUBTYPES } from '../ledgerSurfaces';
+import { ACCOUNT_SUBTYPES } from '../surfaces/ledgerSurfaces';
 import {
   branchIds,
   buildAccountTree,
@@ -48,10 +48,10 @@ import {
 import { balanceFromTrialBalance, normalSide } from '../lib/ledger';
 import { financePath } from '../lib/links';
 import type { TrialBalance } from '../lib/statements';
-import { AccountTreeTable } from '../ui/AccountTreeTable';
-import { Notice } from '../ui/Notice';
-import { useAccounts } from '../ui/useAccounts';
-import { useStatement } from '../ui/useStatement';
+import { AccountTreeTable } from '../components/AccountTreeTable';
+import { Notice } from '../components/Notice';
+import { useAccounts } from '../components/useAccounts';
+import { useStatement } from '../components/useStatement';
 
 const TYPE_ICONS: Readonly<Record<string, LucideIcon>> = {
   asset: PiggyBankIcon,

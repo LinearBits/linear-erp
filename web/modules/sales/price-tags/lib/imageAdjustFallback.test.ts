@@ -1,5 +1,5 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import type { ImageAdjust } from '../types';
+import type { ImageAdjust } from './types';
 import {
   adjustPixels,
   bakeAdjustedImage,

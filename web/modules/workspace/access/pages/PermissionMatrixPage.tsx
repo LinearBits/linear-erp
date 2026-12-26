@@ -25,7 +25,7 @@ import { RefreshButton } from '@erp/components/RefreshButton';
 import { ReportCsvButton } from '@erp/components/ReportCsvButton';
 import { Segments } from '@erp/components/Segments';
 import { StatTile } from '@erp/components/charts/StatParts';
-import { roleLabel, summarizePermissions } from '../roles';
+import { roleLabel, summarizePermissions } from '../lib/roles';
 import { buildMatrix, grantSummary, indexGrants, roleReach } from '../lib/permissionMatrix';
 import { loadBuiltInRoles } from '../lib/builtInRoles';
 import { isSystemRole, roleName, text } from '../lib/roleRecords';
@@ -148,7 +148,7 @@ export default function PermissionMatrixPage() {
     rows.map((row) => [row.label, ...row.cells.map((cell) => grantSummary(cell))]);
 
   return (
-    <ErpPage
+    <ErpPage size="full"
       icon={Grid3x3Icon}
       eyebrow="People and access"
       title="Permission matrix"

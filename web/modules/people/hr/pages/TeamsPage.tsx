@@ -30,7 +30,7 @@ import { Segments } from '@erp/components/Segments';
 import { StatTile } from '@erp/components/charts/StatParts';
 import { KpiStripSkeleton } from '@erp/components/CommerceBlocks';
 import { KpiRow, LoadFailed, NoMatches, SearchField } from '@erp/components/HubParts';
-import { useDepartments, useStaff } from '../hooks';
+import { useDepartments, useStaff } from '../hooks/hooks';
 import {
   departmentCards,
   matchesDepartment,
@@ -39,8 +39,8 @@ import {
   unplaced,
   type DepartmentCard,
 } from '../lib/departments';
-import { TeamCard } from '../ui/teams/TeamCard';
-import { TeamTable } from '../ui/teams/TeamTable';
+import { TeamCard } from '../components/teams/TeamCard';
+import { TeamTable } from '../components/teams/TeamTable';
 
 type Show = 'all' | 'no-manager' | 'inactive';
 const SHOWS: readonly Show[] = ['all', 'no-manager', 'inactive'];
@@ -125,7 +125,7 @@ export default function TeamsPage() {
         : null;
 
   return (
-    <ErpPage
+    <ErpPage size="default"
       icon={Building2Icon}
       eyebrow="HR"
       title="Teams"

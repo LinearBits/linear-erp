@@ -1,5 +1,5 @@
 import { FilterIcon } from 'lucide-react';
-import type { Product, ShowWhen } from '../../types';
+import type { Product, ShowWhen } from '../../lib/types';
 import {
   SHOW_WHEN_FIELDS,
   isShowWhenField,

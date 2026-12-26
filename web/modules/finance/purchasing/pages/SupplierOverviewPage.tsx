@@ -182,7 +182,7 @@ export default function SupplierOverviewPage() {
 
   if (vendor.error && !vendor.data) {
     return (
-      <ErpPage icon={TruckIcon} eyebrow="Purchasing" title="Supplier">
+      <ErpPage size="large" icon={TruckIcon} eyebrow="Purchasing" title="Supplier">
         <LoadFailed
           title="Could not load this supplier."
           error={vendor.error}
@@ -193,7 +193,7 @@ export default function SupplierOverviewPage() {
   }
   if (vendor.data === null) {
     return (
-      <ErpPage icon={TruckIcon} eyebrow="Purchasing" title="Supplier not found">
+      <ErpPage size="large" icon={TruckIcon} eyebrow="Purchasing" title="Supplier not found">
         <EmptyState
           icon={<TruckIcon />}
           title="This supplier was not found"
@@ -208,7 +208,7 @@ export default function SupplierOverviewPage() {
   const v = vendor.data;
   if (!v) {
     return (
-      <ErpPage icon={TruckIcon} eyebrow="Purchasing" title="Supplier">
+      <ErpPage size="large" icon={TruckIcon} eyebrow="Purchasing" title="Supplier">
         <ErpStack role="status" aria-label="Loading the supplier">
           <Skeleton className="h-24" />
           <KpiStripSkeleton count={6} />
@@ -260,7 +260,7 @@ export default function SupplierOverviewPage() {
   );
 
   return (
-    <ErpPage
+    <ErpPage size="large"
       icon={TruckIcon}
       eyebrow="Purchasing · Supplier"
       title={name}

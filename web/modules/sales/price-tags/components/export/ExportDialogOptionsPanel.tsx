@@ -1,6 +1,6 @@
 import type { RefObject } from 'react';
 import { UploadIcon } from 'lucide-react';
-import type { PageSizeId, SheetConfig, SheetPreset, LabelNodeShape } from '../../types';
+import type { PageSizeId, SheetConfig, SheetPreset, LabelNodeShape } from '../../lib/types';
 import { DIGITAL_SIZES } from '../../catalog/digitalSizes';
 import type { LabelPrintSetup, resolveLabelPrinter } from '../../lib/labelPrinterSetup';
 import type { RasterFormat } from '../../lib/rasterFormat';

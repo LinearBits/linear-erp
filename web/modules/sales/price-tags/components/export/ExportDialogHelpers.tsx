@@ -6,7 +6,7 @@ import type {
   Product,
   ProjectSettings,
   ResolvedLabel,
-} from '../../types';
+} from '../../lib/types';
 import { isRuleHidden } from '../../lib/visibility';
 import {
   MAX_RASTER_QUALITY,

@@ -7,7 +7,7 @@ import type {
   ResolvedTextPrimitive,
   ShapeElement,
   TextElement,
-} from '../types';
+} from './types';
 import { makeLabelSize } from '../catalog/sizes';
 import { DEFAULT_SETTINGS } from '../store/defaults';
 import { getTemplate } from '@linearbits/label-templates';

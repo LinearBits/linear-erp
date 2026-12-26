@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import type { LabelData, Product, ProjectSettings } from '../types';
+import type { LabelData, Product, ProjectSettings } from './types';
 import { resolveLabel } from './labelRender';
 import { labelToSvg } from './svgExport';
 

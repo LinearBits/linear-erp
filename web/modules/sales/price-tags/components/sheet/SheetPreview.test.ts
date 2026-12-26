@@ -2,7 +2,7 @@ import { createElement } from 'react';
 import { renderToStaticMarkup } from 'react-dom/server';
 import { describe, expect, it, vi } from 'vitest';
 import type { ProjectState } from '../../store/projectStore';
-import type { LabelData, LabelNodeShape, SheetConfig } from '../../types';
+import type { LabelData, LabelNodeShape, SheetConfig } from '../../lib/types';
 import { getSheetPreset } from '../../catalog/sheetPresets';
 import { computeGrid, planSheet, slotRect } from '../../lib/sheetMath';
 import { useProjectStore } from '../../store/projectStore';

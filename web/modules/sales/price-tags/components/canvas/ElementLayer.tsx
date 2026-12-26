@@ -2,7 +2,7 @@ import { useCallback, useMemo, useRef, useState } from 'react';
 import { useAppRuntime } from '@/lib/runtime/RuntimeContext';
 import { useStore, useStoreApi } from '@xyflow/react';
 import { EyeOffIcon, LockIcon } from 'lucide-react';
-import type { Frame, LabelData, LabelElement } from '../../types';
+import type { Frame, LabelData, LabelElement } from '../../lib/types';
 import { MM_TO_PX } from '../../lib/units';
 import {
   RESIZE_HANDLES,

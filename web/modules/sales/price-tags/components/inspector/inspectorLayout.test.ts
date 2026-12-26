@@ -61,7 +61,7 @@ describe('inspector-grid--wide-first in narrow panels', () => {
   const NARROW_GRID_PX = 227;
 
   it('stacks at the breakpoint where the side panel narrows', () => {
-    const styles = readStudioCss('src/modules/sales/price-tags/styles.css');
+    const styles = readStudioCss('src/modules/sales/price-tags/styles/styles.css');
     expect(mediaBodies(styles, '(max-width: 1100px)')).toMatch(
       /\.editor__panel--right\s*{\s*width:\s*260px;/,
     );

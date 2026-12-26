@@ -2,7 +2,7 @@ import { useEffect, useRef, useState } from 'react';
 import { CopyIcon, PencilIcon, Trash2Icon } from 'lucide-react';
 import { formatDateTime } from '@erp/kit/format';
 import { countLabel as plural } from '@/lib/utils/plural';
-import type { ProjectSummary } from '../../types';
+import type { ProjectSummary } from '../../lib/types';
 import { relativeTime } from '../../lib/relativeTime';
 import { IconButton } from './controls';
 import type { JSX } from 'react';

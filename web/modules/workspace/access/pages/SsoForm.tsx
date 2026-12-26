@@ -6,11 +6,11 @@ import { focusFirstInvalid } from '@erp/components/ErpFormError';
 import { ErpSwitch } from '@erp/components/PageKit';
 import { ConfirmDialog } from '@erp/components/Sheet';
 import { useUnsavedChanges } from '@erp/components/UnsavedChanges';
-import { CopyValue } from '../CopyValue';
-import { removeSsoConfig, updateSsoConfig, type SsoConfig, type SsoPatch } from '../workspace';
-import { parseDomains } from '../workspaceAdmin';
+import { CopyValue } from '../components/CopyValue';
+import { removeSsoConfig, updateSsoConfig, type SsoConfig, type SsoPatch } from '../lib/workspace';
+import { parseDomains } from '../lib/workspaceAdmin';
 import { errorText } from '../lib/format';
-import { SettingForm, SettingRow } from '../ui/SettingsSection';
+import { SettingForm, SettingRow } from '../components/SettingsSection';
 
 /** Only the fields that changed, so a save never overwrites what the form did not touch. */
 function patchOf(

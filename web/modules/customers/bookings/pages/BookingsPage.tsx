@@ -31,7 +31,7 @@ import { PeriodStepper } from '@erp/components/PeriodStepper';
 import { QuickActionSheet } from '@erp/components/QuickActionSheet';
 import { RefreshButton } from '@erp/components/RefreshButton';
 import { Segments } from '@erp/components/Segments';
-import { appointmentActions } from '../actions';
+import { appointmentActions } from '../lib/actions';
 import { appointmentLabel, startTime } from '../components/AppointmentChip';
 import { BookingFigures } from '../components/BookingFigures';
 import { CancellationPanel } from '../components/CancellationPanel';
@@ -50,7 +50,7 @@ import {
 } from '../lib/calendar';
 import { cancellationStatus, feeHeading } from '../lib/cancellation';
 import { useNoShowFeePercent } from '../lib/noShowFee';
-import { APPOINTMENT_FIELDS, APPOINTMENT_REFS, APPOINTMENT_STATUS_FIELD } from '../statuses';
+import { APPOINTMENT_FIELDS, APPOINTMENT_REFS, APPOINTMENT_STATUS_FIELD } from '../lib/statuses';
 
 const VIEWS = [
   { value: 'day', label: 'Day' },
@@ -220,7 +220,7 @@ export default function BookingsPage() {
     setOpenId(typeof record.id === 'string' ? record.id : null);
 
   return (
-    <ErpPage
+    <ErpPage size="default"
       icon={CalendarCheckIcon}
       eyebrow="Bookings"
       title="Bookings calendar"

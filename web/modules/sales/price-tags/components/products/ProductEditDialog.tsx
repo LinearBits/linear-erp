@@ -7,7 +7,7 @@ import {
   type KeyboardEvent as ReactKeyboardEvent,
 } from 'react';
 import { CopyIcon, ImageIcon, ImagePlusIcon, PackageIcon, Trash2Icon, XIcon } from 'lucide-react';
-import type { Product } from '../../types';
+import type { Product } from '../../lib/types';
 import { useModalDialog } from '../../hooks/useModalDialog';
 import { useProjectStore } from '../../store/projectStore';
 import {

@@ -15,7 +15,7 @@ import { useSlashFocus } from '@erp/components/pageKeys';
 import { Timestamp } from '@erp/components/Timestamp';
 import { verdictFor } from '../lib/attendance';
 import { errorText, TICKET_READ_FIELDS } from '../lib/boxOffice';
-import { TICKET_FIELDS } from '../tickets';
+import { TICKET_FIELDS } from '../lib/tickets';
 import { ResultNote } from './ResultNote';
 
 const SHOWN_FIELDS = TICKET_FIELDS.filter(

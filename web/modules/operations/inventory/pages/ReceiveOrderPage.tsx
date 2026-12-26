@@ -109,7 +109,7 @@ export default function ReceiveOrderPage() {
   const supplierName = suppliers.data?.get(str(current?.['supplier_id']));
 
   return (
-    <ErpPage
+    <ErpPage size="default"
       icon={PackageOpenIcon}
       eyebrow="Inventory"
       title="Receive a purchase order"

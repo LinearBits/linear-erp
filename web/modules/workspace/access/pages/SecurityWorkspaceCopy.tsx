@@ -14,7 +14,7 @@ import {
   type WorkspaceCopy,
 } from '../lib/workspaceCopy';
 import { errorText, formatDateTime } from '../lib/format';
-import { SettingsSection, SettingsSkeleton } from '../ui/SettingsSection';
+import { SettingsSection, SettingsSkeleton } from '../components/SettingsSection';
 
 const POLL_MS = 5_000;
 

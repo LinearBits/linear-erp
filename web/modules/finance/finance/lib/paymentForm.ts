@@ -1,5 +1,5 @@
 import type { ErpEntityField } from '@erp/kit/entity';
-import { PAYMENT_METHODS } from '../paymentOptions';
+import { PAYMENT_METHODS } from './paymentOptions';
 
 export type Mode = 'record' | 'deposit' | 'allocate' | 'credit-note';
 export type Kind = 'receipt' | 'disbursement';

@@ -13,7 +13,7 @@ import { ErpPanel } from '@erp/components/ErpPage';
 import { LoadFailed, NoMatches } from '@erp/components/HubParts';
 import { ErpColumns, ErpSection, ErpSwitch } from '@erp/components/PageKit';
 import { healthChipTone } from '../lib/product';
-import { TextLink } from '../ui/links';
+import { TextLink } from '../components/links';
 import {
   PanelError,
   PanelSkeleton,

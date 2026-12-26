@@ -16,8 +16,8 @@ import { LoadFailed as LoadFailedLine } from '@erp/components/CommerceBlocks';
 import { LoadFailed } from '@erp/components/HubParts';
 import { ConfirmDialog } from '@erp/components/Sheet';
 import { Timestamp } from '@erp/components/Timestamp';
-import { ArticleBody } from '../ArticleBody';
-import { articleBlocks } from '../articleText';
+import { ArticleBody } from './ArticleBody';
+import { articleBlocks } from '../lib/articleText';
 import { recordText as text } from '../lib/record';
 import { lineDiff, versionText } from '../lib/editor';
 

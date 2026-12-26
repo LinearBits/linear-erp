@@ -4,7 +4,7 @@ import {
   readAccountLocalItem,
 } from '@/lib/persistence/moduleState';
 import { countLabel } from '@/lib/utils/plural';
-import type { CurrencyCode, LabelData, LabelElement, LabelSize, Product } from '../types';
+import type { CurrencyCode, LabelData, LabelElement, LabelSize, Product } from '../lib/types';
 import { getLabelSize } from '../catalog/sizes';
 import { makeId } from '../lib/elementFactory';
 import { duplicateName } from '../lib/names';

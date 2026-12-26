@@ -31,7 +31,7 @@ import { ErpGrid, ErpStack } from '@erp/components/PageKit';
 import { RefreshButton } from '@erp/components/RefreshButton';
 import { catalogStatus, isCatalogSort, type CatalogSort } from '../lib/product';
 import { onHandOfRead, stockLevelsOf } from '../lib/stockReads';
-import { ProductCard, ProductTable, productView } from '../ui/ProductCard';
+import { ProductCard, ProductTable, productView } from '../components/ProductCard';
 import { CatalogBulkEditSheet } from './CatalogBulkEditSheet';
 import {
   CATALOG_VIEWS,

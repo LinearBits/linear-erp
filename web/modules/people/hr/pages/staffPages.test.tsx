@@ -134,7 +134,7 @@ import AttendancePage from './AttendancePage';
 import EmployeeProfilePage from './EmployeeProfilePage';
 import HrSettingsPage from './HrSettingsPage';
 import MePage from './MePage';
-import { MyReviewsPanel } from '../ui/me/MyWorkPanels';
+import { MyReviewsPanel } from '../components/me/MyWorkPanels';
 
 function Where() {
   const location = useLocation();

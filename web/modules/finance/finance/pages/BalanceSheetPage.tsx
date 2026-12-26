@@ -23,12 +23,12 @@ import {
 } from '../lib/periods';
 import { balanceSheetLines } from '../lib/statementLines';
 import { currentRatio, num, percentChange, type BalanceSheet } from '../lib/statements';
-import { AccountBalances } from '../ui/AccountBalances';
-import { Notice } from '../ui/Notice';
-import { BalanceChip, StatementActions } from '../ui/ReportParts';
-import { StatementTable } from '../ui/StatementTable';
-import { useStatement } from '../ui/useStatement';
-import { useUrlParams } from '../ui/useUrlParams';
+import { AccountBalances } from '../components/AccountBalances';
+import { Notice } from '../components/Notice';
+import { BalanceChip, StatementActions } from '../components/ReportParts';
+import { StatementTable } from '../components/StatementTable';
+import { useStatement } from '../components/useStatement';
+import { useUrlParams } from '../components/useUrlParams';
 
 const COMPARE_DAY_MODES = COMPARE_MODES.map((m) =>
   m.value === 'previous' ? { ...m, label: 'A month earlier' } : m,
@@ -70,7 +70,7 @@ export default function BalanceSheetPage() {
   const unclassified = sheet?.unclassified ?? [];
 
   return (
-    <ErpPage
+    <ErpPage size="large"
       icon={ScaleIcon}
       eyebrow="Finance"
       title="Balance sheet"

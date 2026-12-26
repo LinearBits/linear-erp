@@ -2,7 +2,7 @@ import { useId } from 'react';
 import { ChevronDownIcon } from 'lucide-react';
 import { modifierIssues, tokenRanges } from '../../lib/bindings';
 import { TOKEN_MODIFIERS, type ModifierHelp } from '../../lib/tokenModifiers';
-import type { ProjectVariable } from '../../types';
+import type { ProjectVariable } from '../../lib/types';
 import { useSectionOpen } from './controls';
 import type { JSX } from 'react';
 

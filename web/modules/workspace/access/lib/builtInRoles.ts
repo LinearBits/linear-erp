@@ -1,5 +1,5 @@
 import { callErpFunction } from '@erp-platform/api/client';
-import { summarizePermissions, type PermissionLine } from '../roles';
+import { summarizePermissions, type PermissionLine } from './roles';
 import { text } from './roleRecords';
 
 /** A role every company has, with what the server lets it do. */

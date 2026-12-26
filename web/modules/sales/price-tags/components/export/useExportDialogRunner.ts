@@ -5,7 +5,7 @@ import type {
   ResolvedLabel,
   SheetConfig,
   LabelNodeShape,
-} from '../../types';
+} from '../../lib/types';
 import type { getDigitalSize } from '../../catalog/digitalSizes';
 import { downloadBlob, openPrintWindow, printPdfBlob } from '../../lib/download';
 import { fontFaceCss } from '../../lib/fontLoader';

@@ -1,6 +1,6 @@
 import type { ReactNode, RefObject } from 'react';
 import { MousePointerClickIcon } from 'lucide-react';
-import type { PageSizeId, SheetConfig, SheetPreset } from '../../types';
+import type { PageSizeId, SheetConfig, SheetPreset } from '../../lib/types';
 import type { getSheetPreset } from '../../catalog/sheetPresets';
 import type { collectSheetItems } from '../../lib/sheetItems';
 import type { planSheet } from '../../lib/sheetMath';

@@ -9,7 +9,7 @@ import type {
   ProjectSettings,
   ResolvedPolygonPrimitive,
   ResolvedTextPrimitive,
-} from '../types';
+} from '../lib/types';
 import { templatePreviewContext } from '../components/label/TemplatePreview';
 import { templateSizeOptions } from '../gallery/galleryState';
 import { instantiateTemplate } from './instantiate';

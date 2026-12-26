@@ -1,4 +1,4 @@
-import type { Mm } from '../types';
+import type { Mm } from '../lib/types';
 
 /** Social artwork is authored at 300 dpi so the mm canvas maps 1:1 to pixels. */
 export const DIGITAL_DPI = 300;

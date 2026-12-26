@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import type { LabelData, ProjectSettings, ResolvedModulesPrimitive } from '../types';
+import type { LabelData, ProjectSettings, ResolvedModulesPrimitive } from './types';
 import { encodeBarcode } from './barcode';
 import { encodeElementBarcode } from './codeSource';
 import { resolveLabel } from './labelRender';

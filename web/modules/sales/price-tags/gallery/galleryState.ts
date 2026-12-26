@@ -1,5 +1,5 @@
 import { CUSTOM_SIZE_LIMITS, LABEL_SIZES, getLabelSize, makeLabelSize } from '../catalog/sizes';
-import type { Mm, SizeDef } from '../types';
+import type { Mm, SizeDef } from '../lib/types';
 import {
   isArabicTemplate,
   matchesTemplateQuery,

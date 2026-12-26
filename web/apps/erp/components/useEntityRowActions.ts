@@ -55,8 +55,12 @@ export function useEntityRowActions(surface: ErpEntitySurface, wantsArchived: bo
     (!surface.deletableIn || surface.deletableIn.includes(recordStatus(surface, record)));
   const actionAvailable = useActionAvailable();
   const statusActionsFor = (record: ErpRecord) => {
-    // An archived record is out of use: bringing it back is the one step it takes.
-    if (record.archived === true) return actions.filter((a) => a === defaultRestore);
+    // An archived or soft-deleted record is out of use: bringing it back is the one step it takes.
+    if (
+      record.archived === true ||
+      (typeof record['deleted_at'] === 'string' && record['deleted_at'].trim() !== '')
+    )
+      return actions.filter((a) => a === defaultRestore);
     const current = recordStatus(surface, record);
     return actions.filter(
       (a) =>

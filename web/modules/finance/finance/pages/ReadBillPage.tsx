@@ -37,11 +37,11 @@ import {
 } from '../lib/billReader';
 import { usableBookings } from '../lib/billBooking';
 import { financePath, recordPath } from '../lib/links';
-import { BillLines } from '../ui/BillLines';
-import { BillSupplierNotes } from '../ui/BillSupplierNotes';
-import { useBillSupplier } from '../ui/useBillSupplier';
-import { useBookingGroups } from '../ui/useBookingGroups';
-import { useCostCenters } from '../ui/useCostCenters';
+import { BillLines } from '../components/BillLines';
+import { BillSupplierNotes } from '../components/BillSupplierNotes';
+import { useBillSupplier } from '../components/useBillSupplier';
+import { useBookingGroups } from '../components/useBookingGroups';
+import { useCostCenters } from '../components/useCostCenters';
 
 interface Read {
   readonly reading: BillReading;

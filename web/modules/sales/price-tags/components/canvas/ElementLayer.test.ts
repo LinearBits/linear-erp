@@ -31,7 +31,7 @@ import {
 import { MM_TO_PX } from '../../lib/units';
 import { emptyDoc } from '../../store/defaults';
 import { useProjectStore } from '../../store/projectStore';
-import type { Frame, LabelElement } from '../../types';
+import type { Frame, LabelElement } from '../../lib/types';
 import { detectShortcutPlatform, formatShortcut } from '../editor/editorChrome';
 import { selectionTarget } from '../editor/selectionCommands';
 import { lockedDeleteTitle } from '../inspector/inspectorMath';

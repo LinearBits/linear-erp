@@ -85,7 +85,7 @@ export default function PurchaseOrderPage() {
   const id = idParam.trim();
   if (id) return <OrderScreen key={id} id={id} />;
   return (
-    <ErpPage icon={ClipboardListIcon} eyebrow="Purchasing" title="Purchase order">
+    <ErpPage size="default" icon={ClipboardListIcon} eyebrow="Purchasing" title="Purchase order">
       <Missing title="No purchase order chosen" hint="Open one from the purchase orders list." />
     </ErpPage>
   );
@@ -150,7 +150,7 @@ function OrderScreen({ id }: { readonly id: string }) {
 
   if (!po) {
     return (
-      <ErpPage icon={ClipboardListIcon} eyebrow="Purchasing" title="Purchase order">
+      <ErpPage size="default" icon={ClipboardListIcon} eyebrow="Purchasing" title="Purchase order">
         {order.errorStatus === 404 ? (
           <Missing
             title="This purchase order was not found"
@@ -211,7 +211,7 @@ function OrderScreen({ id }: { readonly id: string }) {
   };
 
   return (
-    <ErpPage
+    <ErpPage size="default"
       icon={ClipboardListIcon}
       eyebrow="Purchasing · Purchase order"
       title={str(po['order_number']) || 'Purchase order'}

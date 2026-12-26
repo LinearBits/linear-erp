@@ -150,9 +150,11 @@ describe('ErpPage view options', () => {
 
   it('applies the chosen width to the page', () => {
     const { container } = renderPage();
+    expect(container.querySelector('.erp-page')?.getAttribute('data-size')).toBe('default');
     fireEvent.click(screen.getByRole('button', { name: 'View options' }));
     fireEvent.click(screen.getByRole('button', { name: 'Centred' }));
     expect(container.querySelector('.erp-page')?.getAttribute('data-width')).toBe('contained');
+    expect(container.querySelector('.erp-page__body [data-slot="page-container"]')?.getAttribute('data-size')).toBe('default');
   });
 });
 

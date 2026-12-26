@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import type { LabelNodeShape, ProjectVariable, TextElement } from '../types';
+import type { LabelNodeShape, ProjectVariable, TextElement } from './types';
 import { DEFAULT_TEXT_STYLE } from './elementFactory';
 import {
   MAX_VARIABLES,

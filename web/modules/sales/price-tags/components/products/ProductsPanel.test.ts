@@ -3,7 +3,7 @@ import { renderToStaticMarkup } from 'react-dom/server';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { formatCount } from '@erp/kit/format';
 import type { ProjectState } from '../../store/projectStore';
-import type { LabelElement, LabelNodeShape, Product } from '../../types';
+import type { LabelElement, LabelNodeShape, Product } from '../../lib/types';
 
 // renderToStaticMarkup reads zustand's server snapshot, so components are fed
 // state directly.

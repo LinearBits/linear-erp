@@ -12,10 +12,10 @@ import { RefreshButton } from '@erp/components/RefreshButton';
 import { useUnsavedChanges } from '@erp/components/UnsavedChanges';
 import { errorText } from '../lib/errors';
 import { changedSettings, needsPayAnchor, settingsChanged } from '../lib/hrSettings';
-import { CommissionPaySettings, type CommissionPayValues } from '../ui/CommissionPaySettings';
-import { LeavingSettings, type LeavingValues } from '../ui/LeavingSettings';
-import { TimePaySettings, type TimePayValues } from '../ui/TimePaySettings';
-import { WeekendDaysField } from '../ui/WeekendDaysField';
+import { CommissionPaySettings, type CommissionPayValues } from '../components/CommissionPaySettings';
+import { LeavingSettings, type LeavingValues } from '../components/LeavingSettings';
+import { TimePaySettings, type TimePayValues } from '../components/TimePaySettings';
+import { WeekendDaysField } from '../components/WeekendDaysField';
 
 interface HRSettings extends LeavingValues, TimePayValues, CommissionPayValues {
   readonly weekend_days?: readonly string[];
@@ -82,7 +82,7 @@ export default function HrSettingsPage() {
   };
 
   return (
-    <ErpPage
+    <ErpPage size="small"
       icon={SlidersHorizontalIcon}
       eyebrow="HR"
       title="HR & payroll settings"

@@ -26,7 +26,7 @@ import { RefPicker } from '@erp/components/RefPicker';
 import { UnitSelect, UnitsNote } from '@erp/components/UnitSelect';
 import { BinNote } from '@erp/components/BinNote';
 import { useBins } from '@erp/hooks/useBins';
-import { refreshStock } from '../fields';
+import { refreshStock } from '../lib/fields';
 import {
   buildReceiveOrderPayload,
   companyReceiptDay,

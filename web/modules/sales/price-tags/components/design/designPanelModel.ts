@@ -1,4 +1,4 @@
-import type { LabelData, Product } from '../../types';
+import type { LabelData, Product } from '../../lib/types';
 import { contrastRatio, type BrandPalette } from '../../lib/brandKit';
 import {
   BADGE_GROUPS,

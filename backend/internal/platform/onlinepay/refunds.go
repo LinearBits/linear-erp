@@ -180,7 +180,7 @@ func (s *Service) Refund(ctx context.Context, o RefundOrder) (*Refunded, error) 
 	if back {
 		return out, nil
 	}
-	refund, err := provider.Refund(ctx, key, RefundRequest{Key: row.id, PaymentID: a.ProviderPaymentID, AmountMinor: minor})
+	refund, err := provider.Refund(ctx, key, RefundRequest{Key: row.id, PaymentID: a.ProviderPaymentID, AmountMinor: minor, Currency: a.Currency})
 	switch {
 	case err == nil:
 		out.ProviderRefundID = refund.ID
@@ -408,7 +408,7 @@ func (s *Service) refundAcrossAttempts(ctx context.Context, provider Provider, o
 	var lastID, lastPayment string
 	var refundedTotal int64
 	for _, sl := range plan {
-		refund, rErr := provider.Refund(ctx, key, RefundRequest{Key: sl.rowID, PaymentID: sl.paymentID, AmountMinor: sl.minor})
+		refund, rErr := provider.Refund(ctx, key, RefundRequest{Key: sl.rowID, PaymentID: sl.paymentID, AmountMinor: sl.minor, Currency: sl.currency})
 		if rErr != nil {
 			return nil, s.refundFailed(ctx, provider, sl.rowID, rErr)
 		}

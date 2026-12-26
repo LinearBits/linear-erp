@@ -1,4 +1,4 @@
-import type { Mm } from '../types';
+import type { Mm } from '../lib/types';
 import { formatMm } from '../lib/units';
 
 type LabelStockKind = 'die-cut' | 'round' | 'continuous';

@@ -1,6 +1,6 @@
 import type { CSSProperties, ReactNode } from 'react';
 import { FileJsonIcon } from 'lucide-react';
-import type { ResolvedLabel, SheetConfig } from '../../types';
+import type { ResolvedLabel, SheetConfig } from '../../lib/types';
 import { pixelSizeFor } from '../../catalog/digitalSizes';
 import { placeLabel } from '../../lib/labelPrinterLayout';
 import type { LabelPrintSetup, resolveLabelPrinter } from '../../lib/labelPrinterSetup';

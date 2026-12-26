@@ -1,5 +1,5 @@
 import type { ErpRecord } from '@erp/kit/entity';
-import type { JournalHeader } from '../ui/JournalParts';
+import type { JournalHeader } from '../components/JournalParts';
 import { emptyLine, type JournalLineDraft } from './journalDraft';
 
 export interface JournalStarterPreset {

@@ -5,7 +5,7 @@ import type {
   Stroke,
   TextElement,
   TextStyle,
-} from '../types';
+} from './types';
 
 const BULK_TEXT_KEYS = [
   'fontToken',

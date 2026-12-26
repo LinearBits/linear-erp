@@ -118,7 +118,7 @@ export default function OnlineOrderingPage() {
   };
 
   return (
-    <ErpPage
+    <ErpPage size="default"
       icon={ShoppingBagIcon}
       eyebrow="Point of sale"
       title="Online ordering"

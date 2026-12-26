@@ -24,16 +24,16 @@ import { ErpPage } from '@erp/components/ErpPage';
 import { LoadFailed } from '@erp/components/HubParts';
 import { ErpSection, ErpStack } from '@erp/components/PageKit';
 import { useUnsavedChanges } from '@erp/components/UnsavedChanges';
-import { requestPath } from '../actions';
+import { requestPath } from '../lib/actions';
 import {
   askedLines,
   type AskDraft,
   type ReturnSource,
   type SourceLine,
 } from '../lib/returnRequest';
-import { RMA_CONDITIONS, RMA_PRIORITIES } from '../statuses';
-import { errorText } from '../ui/shared';
-import { SourcePicker, sourcePayload, type PickedSource } from '../ui/SourcePicker';
+import { RMA_CONDITIONS, RMA_PRIORITIES } from '../lib/statuses';
+import { errorText } from '../components/shared';
+import { SourcePicker, sourcePayload, type PickedSource } from '../components/SourcePicker';
 
 const NOTHING: AskDraft = { quantity: '', condition: 'opened' };
 
@@ -57,7 +57,7 @@ export default function NewReturnRequestPage() {
   };
 
   return (
-    <ErpPage
+    <ErpPage size="default"
       icon={PackageXIcon}
       eyebrow="Returns"
       title="New RMA request"

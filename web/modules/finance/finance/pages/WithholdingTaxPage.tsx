@@ -34,10 +34,10 @@ import {
   type WithholdingRow,
   type WithholdingSide,
 } from '../lib/withholding';
-import { PeriodControls } from '../ui/PeriodControls';
-import { usePeriodRange } from '../ui/usePeriodRange';
-import { statementPayload } from '../ui/useStatement';
-import { PrintCertificateSheet, RecordCertificateSheet } from '../ui/WithholdingCertificateSheets';
+import { PeriodControls } from '../components/PeriodControls';
+import { usePeriodRange } from '../components/usePeriodRange';
+import { statementPayload } from '../components/useStatement';
+import { PrintCertificateSheet, RecordCertificateSheet } from '../components/WithholdingCertificateSheets';
 
 const SIDES: readonly { readonly value: WithholdingSide; readonly label: string }[] = [
   { value: 'supplier', label: 'Deducted from suppliers' },

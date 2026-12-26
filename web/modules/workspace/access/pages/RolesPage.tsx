@@ -27,10 +27,10 @@ import { useListCursor } from '@erp/components/pageKeys';
 import { RefreshButton } from '@erp/components/RefreshButton';
 import { Sheet } from '@erp/components/Sheet';
 import { useUnsavedChanges } from '@erp/components/UnsavedChanges';
-import { COMPANY_ROLES, roleLabel } from '../roles';
+import { COMPANY_ROLES, roleLabel } from '../lib/roles';
 import { isSystemRole, roleName, text } from '../lib/roleRecords';
 import { usePageParam } from '../lib/urlParams';
-import { ListPager } from '../ui/ListPager';
+import { ListPager } from '../components/ListPager';
 import { RoleDetail } from './RoleDetail';
 
 const PAGE_SIZE = 25;
@@ -129,7 +129,7 @@ export default function RolesPage() {
   const hadRoles = past.allArchived;
 
   return (
-    <ErpPage
+    <ErpPage size="default"
       icon={ShieldCheckIcon}
       eyebrow="People and access"
       title="Roles"

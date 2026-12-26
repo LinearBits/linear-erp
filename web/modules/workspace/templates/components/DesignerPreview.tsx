@@ -9,7 +9,7 @@ import { Btn, chromeText, cn, EmptyState } from '@linearbits/sdk/ui';
 import { ErpFormError } from '@erp/components/ErpFormError';
 import { ErpSection } from '@erp/components/PageKit';
 import { Segments } from '@erp/components/Segments';
-import type { PreviewState } from '../useLivePreview';
+import type { PreviewState } from '../hooks/useLivePreview';
 
 export type PreviewWidth = 'page' | 'narrow';
 

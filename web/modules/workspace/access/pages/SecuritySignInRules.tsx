@@ -5,7 +5,7 @@ import { invalidateErpResources, useErpResource } from '@erp-platform/api/useErp
 import { LoadFailed } from '@erp/components/HubParts';
 import { ErpGrid, ErpStack } from '@erp/components/PageKit';
 import { useUnsavedChanges } from '@erp/components/UnsavedChanges';
-import { SettingSwitch } from '../AdminControls';
+import { SettingSwitch } from '../components/AdminControls';
 import { errorText } from '../lib/format';
 import {
   getSignInRules,
@@ -16,7 +16,7 @@ import {
   sessionLabel,
   type SignInRules,
 } from '../lib/signInRules';
-import { SettingsSection, SettingsSkeleton } from '../ui/SettingsSection';
+import { SettingsSection, SettingsSkeleton } from '../components/SettingsSection';
 
 const KEY = 'access:security:sign-in';
 

@@ -1,6 +1,6 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { readFileSync } from 'node:fs';
-import type { LabelData, TextElement, TextStyle } from '../types';
+import type { LabelData, TextElement, TextStyle } from './types';
 import { DEFAULT_SETTINGS } from '../store/defaults';
 import { DEFAULT_TEXT_STYLE } from './elementFactory';
 

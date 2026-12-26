@@ -1,5 +1,5 @@
 import { ClipboardCopyIcon } from 'lucide-react';
-import type { LabelNodeShape, ProjectSettings, Product } from '../../types';
+import type { LabelNodeShape, ProjectSettings, Product } from '../../lib/types';
 import { effectiveTransparent } from '../../lib/rasterFormat';
 import {
   canCopyImage,

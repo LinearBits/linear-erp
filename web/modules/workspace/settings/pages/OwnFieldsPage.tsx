@@ -141,7 +141,7 @@ export default function OwnFieldsPage() {
   );
 
   return (
-    <ErpPage
+    <ErpPage size="small"
       icon={ListPlusIcon}
       eyebrow="Settings"
       title="Your own fields"

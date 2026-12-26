@@ -12,18 +12,18 @@ import { Monogram } from '@erp/components/CommerceBlocks';
 import { LoadFailed } from '@erp/components/HubParts';
 import { useErpCan } from '@erp/hooks/useErpSession';
 import { useBackendModuleOn } from '@erp/components/ErpRegistry';
-import { profileLink } from '../links';
+import { profileLink } from '../lib/links';
 import { readMyProfile } from '../lib/selfService';
-import { ClockCard } from '../ui/ClockCard';
-import { loadMyClock, useMyReads } from '../ui/me/loaders';
-import { MyDetailsPanel } from '../ui/me/MyDetailsPanel';
-import { MyDocumentsPanel } from '../ui/me/MyDocumentsPanel';
-import { MyLeavePanel } from '../ui/me/MyLeavePanel';
-import { MyLoansPanel } from '../ui/me/MyLoansPanel';
-import { MyNumbers } from '../ui/me/MyNumbers';
-import { MyPayslipsPanel } from '../ui/me/MyPayslipsPanel';
-import { MyReviewsPanel, MyShiftsPanel, MyTrainingPanel } from '../ui/me/MyWorkPanels';
-import { PinSheet } from '../ui/me/PinSheet';
+import { ClockCard } from '../components/ClockCard';
+import { loadMyClock, useMyReads } from '../components/me/loaders';
+import { MyDetailsPanel } from '../components/me/MyDetailsPanel';
+import { MyDocumentsPanel } from '../components/me/MyDocumentsPanel';
+import { MyLeavePanel } from '../components/me/MyLeavePanel';
+import { MyLoansPanel } from '../components/me/MyLoansPanel';
+import { MyNumbers } from '../components/me/MyNumbers';
+import { MyPayslipsPanel } from '../components/me/MyPayslipsPanel';
+import { MyReviewsPanel, MyShiftsPanel, MyTrainingPanel } from '../components/me/MyWorkPanels';
+import { PinSheet } from '../components/me/PinSheet';
 
 const MY_KEYS = [
   'hr:my-profile',

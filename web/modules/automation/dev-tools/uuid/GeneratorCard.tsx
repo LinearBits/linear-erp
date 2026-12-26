@@ -7,6 +7,7 @@ import {
   Wand2Icon,
   ZapIcon,
 } from 'lucide-react';
+import { Tabs } from '@linearbits/sdk/ui';
 import { PANEL, QUICK_BUTTON, SMALL_BUTTON } from '../shared/board';
 import { CardHeading } from '../shared/CardHeading';
 import { bytesToBase64, NAMESPACES, VERSION_SUMMARY, VERSIONS, variantLabel } from './uuid-core';
@@ -72,28 +73,25 @@ export function GeneratorCard({
         </div>
       </CardHeading>
 
-      <div
-        className="version-row nodrag mt-3 flex items-center gap-1 overflow-x-auto quick-scroll nowheel"
-        role="tablist"
-        aria-label="UUID version"
-      >
+      <div className="version-row nodrag mt-3 flex items-center gap-1 overflow-x-auto quick-scroll nowheel">
         <span className="me-1 shrink-0 font-sans text-[12px] font-normal uppercase tracking-[.04em] text-ink3">
           Version
         </span>
-        {VERSIONS.map((entry) => (
-          <button
-            tabIndex={0}
-            key={entry}
-            className={`min-h-8 shrink-0 rounded-lg border px-2.5 text-[10px] font-semibold transition ${version === entry ? 'border-border-brand bg-primary-solid text-primary-solid-foreground' : 'border-border-default bg-surface-100 text-foreground-light hover:border-border-control-hover hover:bg-surface-200 hover:text-foreground'}`}
-            type="button"
-            role="tab"
-            aria-selected={version === entry}
-            title={VERSION_SUMMARY[entry]}
-            onClick={() => uuid.chooseVersion(entry)}
-          >
-            {entry === 'nil' ? 'Nil' : entry === 'max' ? 'Max' : entry}
-          </button>
-        ))}
+        <Tabs
+          unstyled
+          aria-label="UUID version"
+          className="flex items-center gap-1"
+          value={version}
+          onChange={uuid.chooseVersion}
+          items={VERSIONS.map((entry) => ({
+            id: entry,
+            label: entry === 'nil' ? 'Nil' : entry === 'max' ? 'Max' : entry,
+            buttonProps: {
+              title: VERSION_SUMMARY[entry],
+              className: `min-h-8 shrink-0 rounded-lg border px-2.5 text-[10px] font-semibold transition ${version === entry ? 'border-border-brand bg-primary-solid text-primary-solid-foreground' : 'border-border-default bg-surface-100 text-foreground-light hover:border-border-control-hover hover:bg-surface-200 hover:text-foreground'}`,
+            },
+          }))}
+        />
       </div>
 
       {hashed && (

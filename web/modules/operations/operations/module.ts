@@ -8,7 +8,7 @@ import {
 } from 'lucide-react';
 import { defineEntitySurface } from '@erp/kit/entity';
 import { defineModule } from '@linearbits/sdk';
-import { approvalsSurface } from './approvals';
+import { approvalsSurface } from './lib/approvals';
 import { canStillUndo, IMPORT_STATUS_FIELD } from './lib/importMonitor';
 import { moveImport } from './lib/importRun';
 

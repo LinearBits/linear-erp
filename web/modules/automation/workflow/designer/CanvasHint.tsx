@@ -1,6 +1,6 @@
 import { PlusIcon } from 'lucide-react';
 import { Btn, chromeText, cn, RADIUS_SHELL } from '@linearbits/sdk/ui';
-import { modKeyLabel } from '../ui/keys';
+import { modKeyLabel } from '../components/keys';
 import { canvasHintBody } from './canvasHelpers';
 
 /** Shown over a canvas with no steps past the trigger: what to do first, and the key shortcuts. */

@@ -52,7 +52,7 @@ import {
   RESERVATION_FIELDS,
   RESERVATION_REFS,
   RESERVATION_STATUS_FIELD,
-} from '../statuses';
+} from '../lib/statuses';
 
 /** The live floor re-reads its bookings this often. */
 const LIVE_REFRESH_MS = 60_000;
@@ -190,7 +190,7 @@ export default function FloorPage() {
   const mayBook = can('reservations:create');
 
   return (
-    <ErpPage
+    <ErpPage size="default"
       icon={LayoutGridIcon}
       eyebrow="Reservations"
       title="Floor plan"

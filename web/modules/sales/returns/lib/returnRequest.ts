@@ -9,7 +9,7 @@ import {
   type LinePicks,
   type TrackingOptions,
 } from '@erp/kit/trackingPicks';
-import { RMA_CONDITIONS, RMA_DISPOSITIONS } from '../statuses';
+import { RMA_CONDITIONS, RMA_DISPOSITIONS } from './statuses';
 
 /**
  * A return request from the sale it is for to how it ends: the lines a sale or

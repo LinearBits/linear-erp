@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { ALL_TEMPLATES, STOCK_SIZES } from '@linearbits/label-templates';
 import { getLabelSize } from '../catalog/sizes';
 import { sanitizeShapeGeometry } from '../lib/shapePath';
-import type { LabelElement } from '../types';
+import type { LabelElement } from '../lib/types';
 
 describe('built-in template package', () => {
   it('opens every template on stock from the size catalog', () => {

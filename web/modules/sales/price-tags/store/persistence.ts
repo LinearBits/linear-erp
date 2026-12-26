@@ -1,4 +1,4 @@
-import type { ProjectDoc, ProjectSummary } from '../types';
+import type { ProjectDoc, ProjectSummary } from '../lib/types';
 import { accountLocalKey, readAccountLocalItem } from '@/lib/persistence/moduleState';
 import { createRuntimeToken, type AppRuntime } from '@/lib/runtime/appRuntimeTypes';
 import { currentAppRuntime } from '@/lib/runtime/currentAppRuntime';

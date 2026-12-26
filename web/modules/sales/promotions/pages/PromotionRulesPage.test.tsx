@@ -41,8 +41,8 @@ vi.mock('@erp/hooks/useErpSession', () => ({
   useErpCan: () => () => true,
   useErpCurrency: () => 'USD',
 }));
-vi.mock('../ui/RulePreview', async (importOriginal) => {
-  const actual = await importOriginal<typeof import('../ui/RulePreview')>();
+vi.mock('../components/RulePreview', async (importOriginal) => {
+  const actual = await importOriginal<typeof import('../components/RulePreview')>();
   return {
     RulePreview: (props: Parameters<typeof actual.RulePreview>[0]) => {
       if (props.draft.discountValue === '13') throw new Error('Unlucky preview');

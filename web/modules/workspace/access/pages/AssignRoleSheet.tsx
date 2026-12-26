@@ -17,7 +17,7 @@ import { useOwnBranches } from '@erp/hooks/useRoleView';
 import { ErpFormError } from '@erp/components/ErpFormError';
 import { Sheet } from '@erp/components/Sheet';
 import { useUnsavedChanges } from '@erp/components/UnsavedChanges';
-import { managesEveryCompany } from '../roles';
+import { managesEveryCompany } from '../lib/roles';
 import { refreshAssignments } from '../lib/assignmentActions';
 import { endOfDay, errorText } from '../lib/format';
 import {
@@ -27,8 +27,8 @@ import {
   useRoleChoices,
   type RoleChoice,
 } from '../lib/roleChoices';
-import { PairWarning } from '../ui/PairWarning';
-import { BranchesField } from '../ui/RoleChecklist';
+import { PairWarning } from '../components/PairWarning';
+import { BranchesField } from '../components/RoleChecklist';
 
 export interface PersonOption {
   readonly id: string;

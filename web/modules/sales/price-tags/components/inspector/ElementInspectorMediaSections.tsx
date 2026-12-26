@@ -1,7 +1,7 @@
 import { useRef, useState } from 'react';
 import type { JSX } from 'react';
 import { ImageIcon, ImagePlusIcon, RotateCcwIcon } from 'lucide-react';
-import type { ImageAdjust, ImageElement, LineElement, ShapeElement } from '../../types';
+import type { ImageAdjust, ImageElement, LineElement, ShapeElement } from '../../lib/types';
 import { useProjectStore } from '../../store/projectStore';
 import { DEFAULT_SHAPE_STROKE } from '../../lib/bulkStyle';
 import { isNeutralAdjust } from '../../lib/imageAdjust';

@@ -266,7 +266,7 @@ export default function OrderPromisingPage() {
   ];
 
   return (
-    <ErpPage
+    <ErpPage size="full"
       icon={PackageSearchIcon}
       eyebrow="Sales"
       title="Order promising"

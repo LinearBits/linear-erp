@@ -9,7 +9,7 @@ import { ButtonLink } from '@erp/components/ButtonLink';
 import { LoadFailed, NoMatches, SearchField } from '@erp/components/HubParts';
 import { ErpSwitch, ErpToolbar } from '@erp/components/PageKit';
 import { TONE_RULE, ToneDot } from '@erp/components/ToneDot';
-import { RESERVATION_STATUS_FIELD } from '../statuses';
+import { RESERVATION_STATUS_FIELD } from '../lib/statuses';
 import {
   arrivalBadge,
   guestName,

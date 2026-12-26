@@ -139,7 +139,7 @@ export default function CogsReportPage() {
   ];
 
   return (
-    <ErpPage
+    <ErpPage size="large"
       icon={TrendingUpIcon}
       eyebrow="Inventory"
       title="Cost of goods sold"

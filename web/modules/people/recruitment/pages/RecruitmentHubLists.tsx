@@ -7,7 +7,7 @@ import { shareOfMax } from '@erp/kit/salesAnalytics';
 import { BreakdownList } from '@erp/components/charts/StatParts';
 import { ErpStack } from '@erp/components/PageKit';
 import { Timestamp } from '@erp/components/Timestamp';
-import type { InterviewSession } from '../data';
+import type { InterviewSession } from '../lib/data';
 import { applicationLink, interviewLink, pipelineLink } from '../lib/links';
 import {
   stageChipTone,
@@ -16,7 +16,7 @@ import {
   type FunnelStep,
   type Posting,
 } from '../lib/pipeline';
-import { LinearJobsBadge } from '../ui/LinearJobsBadge';
+import { LinearJobsBadge } from '../components/LinearJobsBadge';
 
 /** The recruitment hub's panel bodies: the stage funnel and its three short lists. */
 

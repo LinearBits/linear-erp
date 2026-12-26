@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState, type DragEvent, type RefObject } from 'react';
 import { CheckIcon, ImagePlusIcon, Loader2Icon } from 'lucide-react';
 import type { ImportedImage } from '../../lib/imageImport';
-import type { LabelNodeShape } from '../../types';
+import type { LabelNodeShape } from '../../lib/types';
 import { importImageFile } from '../../lib/imageImport';
 import { createElement } from '../../lib/elementFactory';
 import { useProjectStore } from '../../store/projectStore';

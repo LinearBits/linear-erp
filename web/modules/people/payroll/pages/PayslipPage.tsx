@@ -40,11 +40,11 @@ import {
 } from '../lib/payslip';
 import { buildPayslipHtml } from '../lib/payslipPrint';
 import { num, text } from '../lib/values';
-import { PAYSLIP_ACTIONS } from '../payslipActions';
-import { PayDetails } from '../ui/PayDetails';
-import { RecordPicker } from '../ui/RecordPicker';
-import { RunSteps } from '../ui/RunSteps';
-import { StatementTable } from '../ui/StatementTable';
+import { PAYSLIP_ACTIONS } from '../lib/payslipActions';
+import { PayDetails } from '../components/PayDetails';
+import { RecordPicker } from '../components/RecordPicker';
+import { RunSteps } from '../components/RunSteps';
+import { StatementTable } from '../components/StatementTable';
 
 const PICK_FIELDS = [
   'id',

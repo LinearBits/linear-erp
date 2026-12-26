@@ -7,7 +7,7 @@ import { LoadFailed as RefreshFailed } from '@erp/components/CommerceBlocks';
 import { LoadFailed } from '@erp/components/HubParts';
 import { ErpStack } from '@erp/components/PageKit';
 import type { LogicRule } from '../lib/logicCatalog';
-import { TextLink } from '../ui/links';
+import { TextLink } from '../components/links';
 
 export function RuleCatalogGate({
   catalog,

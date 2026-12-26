@@ -1,6 +1,6 @@
 import { describe, it, expect } from 'vitest';
 import { PAGE_SIZES } from '../lib/units';
-import type { SheetPreset, SizeCategory, SizeDef } from '../types';
+import type { SheetPreset, SizeCategory, SizeDef } from '../lib/types';
 import { findLabelStock, stockDesignSize } from './labelPrinters';
 import { SHEET_PRESETS, getSheetPreset } from './sheetPresets';
 import {

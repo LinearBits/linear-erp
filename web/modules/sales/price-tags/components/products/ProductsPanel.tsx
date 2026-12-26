@@ -13,7 +13,7 @@ import { PackageIcon, PackageOpenIcon, PlusIcon, SparklesIcon, UploadIcon } from
 import { usePageKeys } from '@erp/components/pageKeys';
 import { countOf } from '@erp/kit/format';
 import { announce } from '@linearbits/sdk/ui';
-import type { Product } from '../../types';
+import type { Product } from '../../lib/types';
 import { orderedProducts, useProjectStore } from '../../store/projectStore';
 import { sampleProducts } from '../../store/defaults';
 import { copiesFor } from '../../lib/sheetItems';

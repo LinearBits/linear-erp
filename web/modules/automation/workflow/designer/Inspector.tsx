@@ -4,9 +4,9 @@ import { Btn, chromeText, cn, Field, focusRing, RADIUS_CTRL, TextInput } from '@
 import { KIND_TITLES } from '../lib/graph';
 import type { WorkflowEdge, WorkflowNode } from '../lib/types';
 import type { WorkflowIssue } from '../lib/workflowApi';
-import { Alert } from '../ui/Alert';
-import { EnabledSwitch } from '../ui/EnabledSwitch';
-import { KIND_VISUALS, stepIcon, stepKindLabel } from '../ui/visuals';
+import { Alert } from '../components/Alert';
+import { EnabledSwitch } from '../components/EnabledSwitch';
+import { KIND_VISUALS, stepIcon, stepKindLabel } from '../components/visuals';
 import { issueCount } from './canvasHelpers';
 import type { ExitChoice } from './canvasView';
 import { SELECT_CLS, type Patch } from './fieldKit';

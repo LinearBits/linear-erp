@@ -1,7 +1,7 @@
 import { LayoutDashboardIcon, PackageXIcon, RotateCcwIcon } from 'lucide-react';
 import { defineEntitySurface } from '@erp/kit/entity';
 import { defineModule } from '@linearbits/sdk';
-import { RMA_ACTIONS } from './actions';
+import { RMA_ACTIONS } from './lib/actions';
 import {
   RMA_CONDITIONS,
   RMA_DISPOSITIONS,
@@ -9,7 +9,7 @@ import {
   RMA_OUTCOMES,
   RMA_PRIORITIES,
   RMA_REQUEST_STATUSES,
-} from './statuses';
+} from './lib/statuses';
 
 /**
  * Returns (linear-erp `domains/returns`): refunds taken at the till, and

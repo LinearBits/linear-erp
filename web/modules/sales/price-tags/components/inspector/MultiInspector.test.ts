@@ -2,7 +2,7 @@ import { createElement } from 'react';
 import { renderToStaticMarkup } from 'react-dom/server';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import type { ProjectState } from '../../store/projectStore';
-import type { LabelElement, LabelNodeShape } from '../../types';
+import type { LabelElement, LabelNodeShape } from '../../lib/types';
 
 // renderToStaticMarkup reads zustand's server snapshot, so state is fed directly.
 const hoisted = vi.hoisted(() => ({

@@ -13,7 +13,7 @@ import type {
   ResolvedTextPrimitive,
   ShapeElement,
   SheetConfig,
-} from '../types';
+} from './types';
 import { DEFAULT_SETTINGS, DEFAULT_SHEET } from '../store/defaults';
 import { DEFAULT_TEXT_STYLE } from './elementFactory';
 import { pdfFontStyle } from './fontLoader';

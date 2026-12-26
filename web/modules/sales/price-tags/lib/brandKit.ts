@@ -5,7 +5,7 @@ import type {
   LabelElement,
   ProjectSettings,
   ShapeElement,
-} from '../types';
+} from './types';
 
 export type BrandPalette = NonNullable<ProjectSettings['brandColors']>;
 

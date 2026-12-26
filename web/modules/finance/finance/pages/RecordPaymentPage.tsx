@@ -39,14 +39,14 @@ import {
 import { LEDGER_CACHES } from '../lib/ledgerCaches';
 import type { WithholdingField } from '../lib/withholding';
 import { reconciliationReturnPath } from '../lib/links';
-import { MoneyAccountSelect } from '../ui/MoneyAccountSelect';
+import { MoneyAccountSelect } from '../components/MoneyAccountSelect';
 import { createPaymentAttempt } from '../lib/paymentAttempt';
-import { DepositPayment, useDepositDocuments } from '../ui/DepositPayment';
-import { Notice } from '../ui/Notice';
-import { OpenDocumentSelect, openDocumentAmount } from '../ui/OpenDocumentSelect';
-import { PaymentWithholdingFields } from '../ui/PaymentWithholdingFields';
-import { usePaymentWithholding } from '../ui/usePaymentWithholding';
-import { useRetryKey } from '../ui/useRetryKey';
+import { DepositPayment, useDepositDocuments } from '../components/DepositPayment';
+import { Notice } from '../components/Notice';
+import { OpenDocumentSelect, openDocumentAmount } from '../components/OpenDocumentSelect';
+import { PaymentWithholdingFields } from '../components/PaymentWithholdingFields';
+import { usePaymentWithholding } from '../components/usePaymentWithholding';
+import { useRetryKey } from '../components/useRetryKey';
 
 /** What a payment or an allocation changes, so the screens reading it refresh. */
 const PAYMENT_INVALIDATES = [
@@ -317,7 +317,7 @@ export default function RecordPaymentPage() {
   };
 
   return (
-    <ErpPage
+    <ErpPage size="default"
       icon={BanknoteIcon}
       eyebrow="Finance"
       title="Payments & allocations"

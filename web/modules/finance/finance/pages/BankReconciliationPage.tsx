@@ -46,19 +46,19 @@ import { openLedgerLines, ruleSummary } from '../lib/bankMatch';
 import { financePath } from '../lib/links';
 import { accountLabel, moneyAccounts } from '../lib/moneyAccounts';
 import { companyDay } from '../lib/periods';
-import { Notice } from '../ui/Notice';
-import { PeriodControls } from '../ui/PeriodControls';
+import { Notice } from '../components/Notice';
+import { PeriodControls } from '../components/PeriodControls';
 import {
   ReconciliationKpis,
   ReconciliationProgressBar,
   StatementImportPreview,
-} from '../ui/ReconciliationParts';
-import { ledgerLineColumns, MatchCell, statementLineColumns } from '../ui/reconciliationColumns';
-import { StatementLineSheet } from '../ui/StatementLineSheet';
-import { useAccounts } from '../ui/useAccounts';
-import { usePeriodRange } from '../ui/usePeriodRange';
-import { useReconciliationActions } from '../ui/useReconciliationActions';
-import { useUrlParams } from '../ui/useUrlParams';
+} from '../components/ReconciliationParts';
+import { ledgerLineColumns, MatchCell, statementLineColumns } from '../components/reconciliationColumns';
+import { StatementLineSheet } from '../components/StatementLineSheet';
+import { useAccounts } from '../components/useAccounts';
+import { usePeriodRange } from '../components/usePeriodRange';
+import { useReconciliationActions } from '../components/useReconciliationActions';
+import { useUrlParams } from '../components/useUrlParams';
 
 type LineFilter = 'all' | 'unmatched' | 'matched';
 
@@ -191,7 +191,7 @@ export default function BankReconciliationPage() {
   }
 
   return (
-    <ErpPage
+    <ErpPage size="large"
       icon={LandmarkIcon}
       eyebrow="Finance"
       title="Bank reconciliation"

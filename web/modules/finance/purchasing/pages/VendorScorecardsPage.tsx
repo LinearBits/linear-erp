@@ -144,7 +144,7 @@ export default function VendorScorecardsPage() {
   ];
 
   return (
-    <ErpPage
+    <ErpPage size="large"
       icon={AwardIcon}
       eyebrow="Purchasing"
       title="Supplier scorecards"

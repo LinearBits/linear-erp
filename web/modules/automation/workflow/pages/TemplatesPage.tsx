@@ -35,8 +35,8 @@ import {
   type WorkflowTemplate,
 } from '../lib/templates';
 import { errorMessage, WORKFLOWS_KEY } from '../lib/workflowApi';
-import { TextLink } from '../ui/links';
-import { TemplateCard, TemplateRow, type TemplateItemProps } from '../ui/TemplateItems';
+import { TextLink } from '../components/links';
+import { TemplateCard, TemplateRow, type TemplateItemProps } from '../components/TemplateItems';
 
 const FILTERS: readonly { readonly value: TemplateFilter; readonly label: string }[] = [
   { value: 'all', label: 'All' },
@@ -128,7 +128,7 @@ export default function TemplatesPage() {
   };
 
   return (
-    <ErpPage
+    <ErpPage size="default"
       icon={LayoutTemplateIcon}
       eyebrow="Workflows"
       title="Templates"

@@ -5,7 +5,7 @@ import type {
   QrElement,
   ResolvedModulesPrimitive,
   ResolvedPrimitive,
-} from '../../types';
+} from '../types';
 import { SYMBOLOGY_LAYOUT } from '../barcode';
 import { codeSourceValue, encodeElementBarcode } from '../codeSource';
 import { encodeQr, qrModuleRects } from '../qr';

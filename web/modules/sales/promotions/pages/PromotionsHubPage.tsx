@@ -35,10 +35,10 @@ import {
   scheduled,
   typeCounts,
 } from '../lib/promotionsHub';
-import { PROMOTION_TYPES } from '../statuses';
-import { LatestPromotions } from '../ui/LatestPromotions';
-import { PromoDay, PromoRow, rulesPath } from '../ui/PromoList';
-import { PromotionSimulator } from '../ui/PromotionSimulator';
+import { PROMOTION_TYPES } from '../lib/statuses';
+import { LatestPromotions } from '../components/LatestPromotions';
+import { PromoDay, PromoRow, rulesPath } from '../components/PromoList';
+import { PromotionSimulator } from '../components/PromotionSimulator';
 
 const SAMPLE = 200;
 const STATUSES = ['draft', 'active', 'paused', 'expired', 'cancelled'] as const;

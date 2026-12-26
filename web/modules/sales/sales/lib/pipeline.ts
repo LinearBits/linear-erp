@@ -1,6 +1,6 @@
 import type { ErpEntityAction, ErpFieldOption, ErpRecord, ErpTone } from '@erp/kit/entity';
-import { QUOTATION_ACTIONS, SALES_ORDER_ACTIONS } from '../actions';
-import { QUOTATION_STATUSES, SALES_ORDER_STATUSES } from '../statuses';
+import { QUOTATION_ACTIONS, SALES_ORDER_ACTIONS } from './actions';
+import { QUOTATION_STATUSES, SALES_ORDER_STATUSES } from './statuses';
 import { dayDiff, num } from './documents';
 import { winRate as decidedShare } from './overview';
 

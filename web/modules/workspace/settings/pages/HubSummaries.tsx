@@ -5,8 +5,8 @@ import { countOf, formatCount, formatList, formatPercent } from '@erp/kit/format
 import { useErpCompany } from '@erp/hooks/useErpSession';
 import { KpiRow } from '@erp/components/HubParts';
 import { StatTile, StatTileSkeleton } from '@erp/components/charts/StatParts';
-import { countApps, groupApps } from '../apps';
-import { currentRuleValues, ruleGroup } from '../storeRules';
+import { countApps, groupApps } from '../lib/apps';
+import { currentRuleValues, ruleGroup } from '../lib/storeRules';
 import { companyProfilePath, unreadableHint } from '../lib/common';
 import {
   FISCAL_MONTHS,
@@ -29,8 +29,8 @@ import {
   useModuleSettingsRows,
   useModulesOn,
   usePostingAccounts,
-} from '../data';
-import { useSetupChecklist } from '../useSetupChecklist';
+} from '../lib/data';
+import { useSetupChecklist } from '../hooks/useSetupChecklist';
 
 /*
  * The settings hub's card summaries and tiles. Each reads the same cache

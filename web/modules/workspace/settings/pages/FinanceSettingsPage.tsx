@@ -26,7 +26,7 @@ import {
 import { companyProfilePath, unreadableHint } from '../lib/common';
 import { BusinessSettingsLayout, SettingsGroup } from '../components/BusinessSettingsLayout';
 import { ReadOnlyNote, type SettingsLink } from '../components/SettingsParts';
-import { useCompanyRecord, useModulesOn, usePostingAccounts } from '../data';
+import { useCompanyRecord, useModulesOn, usePostingAccounts } from '../lib/data';
 import { useSettingFocus } from '../components/useSettingFocus';
 import { useSettingsRefresh } from '../components/useSettingsRefresh';
 import { CompanyDefaultsForm } from './FinanceDefaultsForm';
@@ -103,7 +103,7 @@ export default function FinanceSettingsPage() {
   });
 
   return (
-    <ErpPage
+    <ErpPage size="default"
       icon={LandmarkIcon}
       eyebrow="Settings"
       title="Finance settings"

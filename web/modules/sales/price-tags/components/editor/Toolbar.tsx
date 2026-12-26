@@ -25,8 +25,9 @@ import {
   TypeIcon,
   Undo2Icon,
 } from 'lucide-react';
+import { Tabs } from '@linearbits/sdk/ui';
 import { formatTime } from '@erp/kit/format';
-import type { ElementType } from '../../types';
+import type { ElementType } from '../../lib/types';
 import { createElement } from '../../lib/elementFactory';
 import { importImageFile } from '../../lib/imageImport';
 import { useProjectStore } from '../../store/projectStore';
@@ -170,17 +171,6 @@ export function Toolbar({
     } catch (error) {
       setImageError(error instanceof Error ? error.message : 'Could not read that image.');
     }
-  };
-
-  const handleViewKeyDown = (event: KeyboardEvent<HTMLButtonElement>) => {
-    if (event.key !== 'ArrowLeft' && event.key !== 'ArrowRight') return;
-    event.preventDefault();
-    const next = view === 'design' ? 'sheet' : 'design';
-    onViewChange(next);
-    const sibling = event.currentTarget.parentElement?.querySelector<HTMLButtonElement>(
-      `[data-view="${next}"]`,
-    );
-    sibling?.focus();
   };
 
   const handleHome = (event: MouseEvent<HTMLAnchorElement>) => {
@@ -371,36 +361,39 @@ export function Toolbar({
       </div>
 
       <div className="toolbar__group toolbar__group--view">
-        <div className="toolbar__toggle" role="tablist" aria-label="View">
-          <button
-            type="button"
-            role="tab"
-            data-view="design"
-            aria-selected={view === 'design'}
-            className={view === 'design' ? 'is-active' : ''}
-            onClick={() => onViewChange('design')}
-            onKeyDown={handleViewKeyDown}
-            tabIndex={view === 'design' ? 0 : -1}
-          >
-            Design
-          </button>
-          <button
-            type="button"
-            role="tab"
-            data-view="sheet"
-            aria-label="Print sheet"
-            aria-selected={view === 'sheet'}
-            className={view === 'sheet' ? 'is-active' : ''}
-            onClick={() => onViewChange('sheet')}
-            onKeyDown={handleViewKeyDown}
-            tabIndex={view === 'sheet' ? 0 : -1}
-          >
-            <span className="toolbar__view-label">Print sheet</span>
-            <span className="toolbar__view-label--compact" aria-hidden="true">
-              Print
-            </span>
-          </button>
-        </div>
+        <Tabs
+          unstyled
+          className="toolbar__toggle"
+          aria-label="View"
+          value={view}
+          onChange={onViewChange}
+          items={[
+            {
+              id: 'design' as const,
+              label: 'Design',
+              buttonProps: {
+                'data-view': 'design',
+                className: view === 'design' ? 'is-active' : '',
+              },
+            },
+            {
+              id: 'sheet' as const,
+              label: (
+                <>
+                  <span className="toolbar__view-label">Print sheet</span>
+                  <span className="toolbar__view-label--compact" aria-hidden="true">
+                    Print
+                  </span>
+                </>
+              ),
+              buttonProps: {
+                'data-view': 'sheet',
+                'aria-label': 'Print sheet',
+                className: view === 'sheet' ? 'is-active' : '',
+              },
+            },
+          ]}
+        />
       </div>
 
       <span className="toolbar__sep" aria-hidden="true" />

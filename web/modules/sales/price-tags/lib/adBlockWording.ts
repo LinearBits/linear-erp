@@ -7,7 +7,7 @@ import type {
   ShapeElement,
   TextElement,
   TextStyle,
-} from '../types';
+} from './types';
 import { customBrandPalette, hexMix, inkOn, type BrandPalette } from './brandKit';
 import { DEFAULT_PRICE_STYLE, DEFAULT_TEXT_STYLE, makeId } from './elementFactory';
 import { baselineInLineBox } from './textLayout';

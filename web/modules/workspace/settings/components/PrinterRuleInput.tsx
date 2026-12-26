@@ -5,7 +5,7 @@ import {
   PRINTER_PLACES,
   type PrinterPlace,
 } from '../lib/kitchenPrinterRule';
-import type { StoreRule } from '../storeRuleTypes';
+import type { StoreRule } from '../lib/storeRuleTypes';
 import { SettingRow } from './SettingRows';
 
 /** Where a kitchen station prints, and the printer's address when it is on the network. */

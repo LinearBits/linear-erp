@@ -8,7 +8,7 @@ import type {
   Stroke,
   TextElement,
   TextStyle,
-} from '../types';
+} from './types';
 
 type TextBox = NonNullable<TextElement['background']>;
 

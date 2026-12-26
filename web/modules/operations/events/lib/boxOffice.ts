@@ -1,5 +1,5 @@
 import type { ErpRecord } from '@erp/kit/entity';
-import { EVENT_STATUS_OPTIONS } from '../fields';
+import { EVENT_STATUS_OPTIONS } from './fields';
 
 /** What the box office reads of events, ticket types, tickets and sessions. */
 export const EVENT_FIELDS = [
@@ -16,6 +16,7 @@ export const TYPE_FIELDS = [
   'id',
   'name',
   'event_id',
+  'product_id',
   'price',
   'currency',
   'quantity_available',

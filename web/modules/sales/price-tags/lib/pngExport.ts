@@ -1,5 +1,5 @@
 import { pixelSizeFor } from '../catalog/digitalSizes';
-import type { ResolvedLabel } from '../types';
+import type { ResolvedLabel } from './types';
 import {
   canvasFit,
   canvasHoldsPixels,

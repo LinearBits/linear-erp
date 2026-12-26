@@ -43,9 +43,9 @@ import {
   REPORT_LIBRARY,
   type HubRange,
 } from '../lib/reportsHub';
-import { PIVOTS_PREF } from '../ui/OverviewArea';
-import { useModuleOn } from '../useModuleOn';
-import { useQueryPatch } from '../useReportParams';
+import { PIVOTS_PREF } from '../components/OverviewArea';
+import { useModuleOn } from '../hooks/useModuleOn';
+import { useQueryPatch } from '../hooks/useReportParams';
 import { FinanceArea, InventoryArea, PeopleArea, SalesArea, useHubReads } from './OverviewAreas';
 
 const LIBRARY_MODES = ['cards', 'list'] as const;
@@ -110,7 +110,7 @@ export default function ReportsOverviewPage() {
   const reloadHub = () => invalidateErpResources('reports:hub:');
   usePageKeys({ r: { run: reloadHub, label: 'Refresh reports overview' } });
   return (
-    <ErpPage
+    <ErpPage size="large"
       icon={BarChart3Icon}
       eyebrow="Reports"
       title="Reports overview"

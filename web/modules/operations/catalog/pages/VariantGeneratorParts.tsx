@@ -11,8 +11,8 @@ import { LoadFailed } from '@erp/components/HubParts';
 import { ErpSection } from '@erp/components/PageKit';
 import { Segments } from '@erp/components/Segments';
 import { productTypeLabel } from '../lib/product';
-import { TextLink } from '../ui/links';
-import { OptionFieldset, type VariantOption } from '../ui/VariantMatrix';
+import { TextLink } from '../components/links';
+import { OptionFieldset, type VariantOption } from '../components/VariantMatrix';
 
 const PRICING = [
   { value: 'same', label: "Product's price" },

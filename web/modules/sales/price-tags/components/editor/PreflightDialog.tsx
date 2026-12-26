@@ -19,7 +19,7 @@ import {
   type PreflightTarget,
 } from '../../lib/preflight';
 import { useModalDialog } from '../../hooks/useModalDialog';
-import type { LabelNodeShape, Product } from '../../types';
+import type { LabelNodeShape, Product } from '../../lib/types';
 import { useProjectStore } from '../../store/projectStore';
 import { tooltipProps } from '../app/useTooltip';
 import { pluralize, sortChecksBySeverity, summarizeChecks } from './editorChrome';

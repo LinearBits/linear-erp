@@ -12,7 +12,7 @@ import {
   UploadIcon,
 } from 'lucide-react';
 import { formatDecimal } from '@erp/kit/format';
-import type { LabelNodeShape } from '../../types';
+import type { LabelNodeShape } from '../../lib/types';
 import {
   DEFAULT_BRAND_PALETTE,
   applyBrandPalette,

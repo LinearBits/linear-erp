@@ -34,9 +34,9 @@ import {
   type ProfitLoss,
   type TrialBalance,
 } from '../lib/statements';
-import { BalanceChip } from '../ui/ReportParts';
-import { usePeriodRange } from '../ui/usePeriodRange';
-import { useStatement } from '../ui/useStatement';
+import { BalanceChip } from '../components/ReportParts';
+import { usePeriodRange } from '../components/usePeriodRange';
+import { useStatement } from '../components/useStatement';
 
 interface BudgetTotals {
   readonly total_budgeted?: number;
@@ -188,7 +188,7 @@ export default function StatementsHubPage() {
   };
 
   return (
-    <ErpPage
+    <ErpPage size="large"
       icon={FileBarChartIcon}
       eyebrow="Finance"
       title="Financial statements"

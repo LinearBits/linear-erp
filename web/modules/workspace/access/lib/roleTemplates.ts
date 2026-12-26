@@ -1,6 +1,6 @@
 import { humanize, type ErpRecord } from '@erp/kit/entity';
 import { listEntities } from '@erp-platform/api/client';
-import { roleLabel, summarizePermissions } from '../roles';
+import { roleLabel, summarizePermissions } from './roles';
 import { loadBuiltInRoles } from './builtInRoles';
 import { indexGrants, type GrantIndex } from './permissionMatrix';
 import { text } from './roleRecords';

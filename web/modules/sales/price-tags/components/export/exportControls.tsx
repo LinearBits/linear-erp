@@ -1,6 +1,6 @@
 import { useId, type ReactNode } from 'react';
 import { LayoutGridIcon } from 'lucide-react';
-import type { ResolvedLabel } from '../../types';
+import type { ResolvedLabel } from '../../lib/types';
 import { LabelCanvas } from '../label/LabelCanvas';
 import { previewScale } from './exportDialogModel';
 

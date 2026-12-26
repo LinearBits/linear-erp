@@ -25,13 +25,13 @@ import {
   loadRememberedMapping,
   saveRememberedMapping,
 } from '../lib/mappingMemory';
-import { ColumnMapper } from '../ui/ColumnMapper';
-import { FileDropZone } from '../ui/FileDropZone';
-import { ImportCheck, type FileCheck } from '../ui/ImportCheck';
-import { ImportOutcome } from '../ui/ImportOutcome';
-import { ImportStepper, type ImportStep } from '../ui/ImportStepper';
-import { ImportTargetPicker } from '../ui/ImportTargetPicker';
-import { MatchChoice } from '../ui/MatchChoice';
+import { ColumnMapper } from '../components/ColumnMapper';
+import { FileDropZone } from '../components/FileDropZone';
+import { ImportCheck, type FileCheck } from '../components/ImportCheck';
+import { ImportOutcome } from '../components/ImportOutcome';
+import { ImportStepper, type ImportStep } from '../components/ImportStepper';
+import { ImportTargetPicker } from '../components/ImportTargetPicker';
+import { MatchChoice } from '../components/MatchChoice';
 
 const MAX_BYTES = 5 * 1024 * 1024;
 const MAX_ROWS = 5000;
@@ -236,7 +236,7 @@ export default function ImportWizardPage() {
 
   if (!target) {
     return (
-      <ErpPage
+      <ErpPage size="default"
         icon={FileUpIcon}
         eyebrow="Operations"
         title="Import data"
@@ -261,7 +261,7 @@ export default function ImportWizardPage() {
   }
 
   return (
-    <ErpPage
+    <ErpPage size="default"
       icon={FileUpIcon}
       eyebrow="Import data"
       title={`Import ${target.label.toLowerCase()}`}

@@ -4,7 +4,7 @@ import type {
   ResolvedLabel,
   SheetConfig,
   LabelNodeShape,
-} from '../../types';
+} from '../../lib/types';
 import { getDigitalSize, pixelSizeFor, DIGITAL_SIZES } from '../../catalog/digitalSizes';
 import { SHEET_PRESETS, getSheetPreset } from '../../catalog/sheetPresets';
 import { timestampSuffix } from '../../lib/download';

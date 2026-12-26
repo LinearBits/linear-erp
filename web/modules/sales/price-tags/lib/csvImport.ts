@@ -1,5 +1,5 @@
 import Papa from 'papaparse';
-import type { CurrencyCode, Minor, Product } from '../types';
+import type { CurrencyCode, Minor, Product } from './types';
 import {
   CURRENCIES,
   MIN_DEAL_QTY,

@@ -6,7 +6,7 @@ import { afterEach, describe, expect, it, vi } from 'vitest';
 import { erpRequest } from '@erp-platform/api/client';
 import { invalidateErpResources } from '@erp-platform/api/useErpResource';
 import { DEFAULT_ERP_PREFS, updateErpPrefs } from '@erp/hooks/useErpPrefs';
-import type { TenantApp } from '../apps';
+import type { TenantApp } from '../lib/apps';
 
 const failing = new Set<string>();
 const refused = new Set<string>();

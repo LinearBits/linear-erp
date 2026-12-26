@@ -1,7 +1,7 @@
 import type { DragEvent, JSX, KeyboardEvent, MouseEvent, ReactNode } from 'react';
 import { CopyIcon, Maximize2Icon, PrinterIcon, TagIcon } from 'lucide-react';
 import { countLabel, plural } from '@/lib/utils/plural';
-import type { Product, ProjectSettings } from '../../types';
+import type { Product, ProjectSettings } from '../../lib/types';
 import { formatMoney } from '../../lib/pricing';
 import { tooltipProps } from '../app/useTooltip';
 import { productInitials, type ProductFigures } from './productList';

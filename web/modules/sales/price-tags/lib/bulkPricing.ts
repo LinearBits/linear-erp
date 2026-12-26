@@ -1,4 +1,4 @@
-import type { Minor, Product, ProjectSettings } from '../types';
+import type { Minor, Product, ProjectSettings } from './types';
 import { applyCharmEnding, chargedPrice, CURRENCIES } from './pricing';
 
 export type PriceDirection = 'raise' | 'lower';

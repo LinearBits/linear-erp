@@ -6,7 +6,6 @@ import {
   useMemo,
   useRef,
   useState,
-  type KeyboardEvent,
 } from 'react';
 import {
   AlertCircleIcon,
@@ -19,7 +18,8 @@ import {
   SparklesIcon,
   TagIcon,
 } from 'lucide-react';
-import type { LabelNodeShape } from '../../types';
+import { Tabs, tabPanelProps } from '@linearbits/sdk/ui';
+import type { LabelNodeShape } from '../../lib/types';
 import { AD_BLOCK_MIME, AD_BLOCKS, type AdBlockKind } from '../../lib/adBlocks';
 import { BADGE_LANGUAGES, type BadgeId, type BadgeLanguage } from '../../lib/badges';
 import { useProjectStore } from '../../store/projectStore';
@@ -106,10 +106,6 @@ export function DesignPanel({
   const [announcement, setAnnouncement] = useState('');
   const [wording, setWording] = useState<BadgeLanguage>(readBadgeLanguage);
   const fileInput = useRef<HTMLInputElement>(null);
-  const tabRefs = useRef<Record<PanelTab, HTMLButtonElement | null>>({
-    create: null,
-    products: null,
-  });
   const nodes = useProjectStore((state) => state.nodes);
   const editingLabelId = useProjectStore((state) => state.editingLabelId);
   const products = useProjectStore((state) => state.products);
@@ -160,23 +156,9 @@ export function DesignPanel({
     setProductToOpen(productRequest);
   }, [productRequest]);
 
-  const selectTab = (next: PanelTab, focus = false) => {
+  const selectTab = (next: PanelTab) => {
     setTab(next);
     writePanelTab(next);
-    if (focus) tabRefs.current[next]?.focus();
-  };
-
-  const onTabKeyDown = (event: KeyboardEvent<HTMLDivElement>) => {
-    let next: PanelTab | null = null;
-    if (event.key === 'ArrowRight' || event.key === 'ArrowLeft') {
-      next = tab === 'create' ? 'products' : 'create';
-    }
-    if (event.key === 'Home') next = 'create';
-    if (event.key === 'End') next = 'products';
-    if (next === null) return;
-    event.preventDefault();
-    event.stopPropagation();
-    selectTab(next, true);
   };
 
   const chooseWording = (next: BadgeLanguage) => {
@@ -199,50 +181,36 @@ export function DesignPanel({
   return (
     <div className="design-panel">
       <div className="design-panel__tabs">
-        <div
+        <Tabs
+          unstyled
+          idPrefix={baseId}
           className="design-panel__segmented"
-          role="tablist"
           aria-label="Sidebar"
-          onKeyDown={onTabKeyDown}
-        >
-          {(['create', 'products'] as const).map((id) => {
+          value={tab}
+          onChange={selectTab}
+          items={(['create', 'products'] as const).map((id) => {
             const selected = tab === id;
             const Icon = id === 'create' ? SparklesIcon : PackageIcon;
-            return (
-              <button
-                key={id}
-                ref={(element) => {
-                  tabRefs.current[id] = element;
-                }}
-                type="button"
-                role="tab"
-                id={`${baseId}-tab-${id}`}
-                aria-selected={selected}
-                aria-controls={`${baseId}-panel`}
-                tabIndex={selected ? 0 : -1}
-                className={selected ? 'is-active' : ''}
-                onClick={() => selectTab(id)}
-              >
-                <Icon size={13} aria-hidden="true" />
-                {id === 'create' ? 'Create' : 'Products'}
-                {id === 'products' ? (
+            return {
+              id,
+              icon: <Icon size={13} aria-hidden="true" />,
+              label: id === 'create' ? 'Create' : 'Products',
+              badge:
+                id === 'products' ? (
                   <span className="design-panel__tab-count">
                     <span className="lp-sr-only">, </span>
                     {productCount}
                   </span>
-                ) : null}
-              </button>
-            );
+                ) : undefined,
+              buttonProps: {
+                className: selected ? 'is-active' : '',
+              },
+            };
           })}
-        </div>
+        />
       </div>
 
-      <div
-        role="tabpanel"
-        id={`${baseId}-panel`}
-        aria-labelledby={`${baseId}-tab-${tab}`}
-        className="design-panel__tabpanel"
-      >
+      <div {...tabPanelProps(baseId, tab)} className="design-panel__tabpanel">
         {tab === 'products' ? (
           <PanelBoundary what="the products panel" fallback={regionFallback('products panel')}>
             <Suspense fallback={<span role="status">Loading products…</span>}>

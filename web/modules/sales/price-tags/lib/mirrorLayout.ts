@@ -13,7 +13,7 @@ import type {
   ShapeElement,
   TextElement,
   TextStyle,
-} from '../types';
+} from './types';
 import { drawnTextLayout } from './labelRender';
 
 /** What the design prints with, so text is mirrored as the canvas draws it. */

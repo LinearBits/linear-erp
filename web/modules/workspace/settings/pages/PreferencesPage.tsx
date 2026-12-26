@@ -34,7 +34,7 @@ import { companyProfilePath, errorText } from '../lib/common';
 import { SettingsSectionNav } from '../components/BusinessSettingsLayout';
 import { SettingCards, SettingRow, SettingRows } from '../components/SettingRows';
 import { FactRow, SaveBar } from '../components/SettingsParts';
-import { useMe } from '../data';
+import { useMe } from '../lib/data';
 import { useSettingFocus } from '../components/useSettingFocus';
 import { useSettingsDraftGuard } from '../components/useSettingsDraftGuard';
 import { useFocusKeeper, useSaveError, useSettingsDraft } from '../components/settingsForm';
@@ -252,7 +252,7 @@ export default function PreferencesPage() {
   );
 
   return (
-    <ErpPage
+    <ErpPage size="default"
       icon={SlidersHorizontalIcon}
       eyebrow="Settings"
       title="Preferences"

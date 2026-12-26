@@ -1,4 +1,4 @@
-import type { LabelBackground, LabelElement, Mm } from '../types';
+import type { LabelBackground, LabelElement, Mm } from './types';
 import type { BrandPalette } from './brandKit';
 
 export type AdBlockKind =

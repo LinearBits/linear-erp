@@ -10,7 +10,7 @@ import {
   UploadIcon,
   XIcon,
 } from 'lucide-react';
-import type { ProjectDoc, ProjectSummary } from '../types';
+import type { ProjectDoc, ProjectSummary } from '../lib/types';
 import { tooltipProps } from '../components/app/useTooltip';
 import { useMediaQuery } from '../hooks/useMediaQuery';
 import {

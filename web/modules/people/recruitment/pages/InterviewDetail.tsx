@@ -7,7 +7,7 @@ import { useErpResource } from '@erp-platform/api/useErpResource';
 import { ButtonLink } from '@erp/components/ButtonLink';
 import { LoadFailed } from '@erp/components/CommerceBlocks';
 import { ErpStack } from '@erp/components/PageKit';
-import { getInterviewSession } from '../data';
+import { getInterviewSession } from '../lib/data';
 import { guestLinkLabel, isLiveSession, stampLabel } from '../lib/interviews';
 import { applicationLink, interviewRoomLink } from '../lib/links';
 import type { Application } from '../lib/pipeline';
@@ -17,8 +17,8 @@ import {
   scorecardRevision,
   summarizeRubric,
 } from '../lib/scorecard';
-import { SessionStatusChip, useCopyGuestLink, useGuardedLink } from '../ui/InterviewParts';
-import { Scorecard } from '../ui/Scorecard';
+import { SessionStatusChip, useCopyGuestLink, useGuardedLink } from '../components/InterviewParts';
+import { Scorecard } from '../components/Scorecard';
 
 function CopyGuestLink({ token }: { readonly token: string }) {
   const { copied, copy } = useCopyGuestLink(token);

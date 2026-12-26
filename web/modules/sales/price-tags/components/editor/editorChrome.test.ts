@@ -260,7 +260,7 @@ describe('activeDesignId', () => {
 describe('toolbar responsive rules', () => {
   /** Every `@media` block in the editor stylesheet, with its condition. */
   const blocks = [
-    ...readStudioCss('src/modules/sales/price-tags/styles.css').matchAll(
+    ...readStudioCss('src/modules/sales/price-tags/styles/styles.css').matchAll(
       /@media ([^{]+){((?:[^{}]|{[^{}]*})*)}/g,
     ),
   ].map(([, condition, body]) => ({

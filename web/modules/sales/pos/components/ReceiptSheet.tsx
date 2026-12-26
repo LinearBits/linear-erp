@@ -32,7 +32,7 @@ import { taxIsIncluded } from '../lib/receiptTypes';
 import { paymentDetailsOf, receiptLines, saleAgeCheck, saleTip } from '../lib/salesLedger';
 import { orderTypeLabel } from '../lib/tableService';
 import { paymentLabel, tenderReferences } from '../lib/tender';
-import { salesSurface } from '../surfaces';
+import { salesSurface } from '../lib/surfaces';
 import { useFieldErrors } from './focusHelpers';
 import { PrintedReceipt } from './PrintedReceipt';
 import { invalidateSaleReads } from '../lib/saleReads';

@@ -6,7 +6,7 @@ import type {
   ProjectMeta,
   ProjectSettings,
   SheetConfig,
-} from '../types';
+} from '../lib/types';
 import { makeId } from '../lib/elementFactory';
 
 export const DEFAULT_SETTINGS: ProjectSettings = {

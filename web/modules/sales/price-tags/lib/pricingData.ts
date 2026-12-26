@@ -1,4 +1,4 @@
-import type { CurrencyCode, ProjectSettings, UnitOfMeasure } from '../types';
+import type { CurrencyCode, ProjectSettings, UnitOfMeasure } from './types';
 
 export interface CurrencyDef {
   code: CurrencyCode;

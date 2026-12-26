@@ -12,9 +12,9 @@ import { useScreenPref } from '@erp/hooks/useScreenPref';
 import { RefreshButton } from '@erp/components/RefreshButton';
 import { BreakdownList, StatTile, StatTileSkeleton } from '@erp/components/charts/StatParts';
 import { KpiRow, LoadFailed } from '@erp/components/HubParts';
-import { listInvitations } from '../api';
-import { countMembers, countRecords } from '../workspace';
-import { PlanUsage } from '../ui/PlanUsage';
+import { listInvitations } from '../lib/api';
+import { countMembers, countRecords } from '../lib/workspace';
+import { PlanUsage } from '../components/PlanUsage';
 
 /** Record types counted, each shown only when its app is on and the viewer may read it. */
 const RECORD_TYPES: readonly {
@@ -143,7 +143,7 @@ export default function UsagePage() {
   };
 
   return (
-    <ErpPage
+    <ErpPage size="default"
       icon={ChartAreaIcon}
       eyebrow="Workspace"
       title="Usage"

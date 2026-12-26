@@ -15,9 +15,9 @@ import { useErpCan, useErpCurrency } from '@erp/hooks/useErpSession';
 import { formatMoney } from '@erp/kit/format';
 import { num } from '../lib/statements';
 import { TAX_RETURN_TYPES, taxReturnType } from '../lib/taxFiling';
-import { Notice } from '../ui/Notice';
-import { TaxReturnPreview } from '../ui/TaxReturnPreview';
-import { WithholdingReturnPreview } from '../ui/WithholdingReturnPreview';
+import { Notice } from '../components/Notice';
+import { TaxReturnPreview } from '../components/TaxReturnPreview';
+import { WithholdingReturnPreview } from '../components/WithholdingReturnPreview';
 
 const FIELDS: readonly ErpEntityField[] = [
   {
@@ -169,7 +169,7 @@ export default function GenerateTaxReturnPage() {
   );
 
   return (
-    <ErpPage
+    <ErpPage size="default"
       icon={FileSpreadsheetIcon}
       eyebrow="Finance"
       title="Generate tax return"

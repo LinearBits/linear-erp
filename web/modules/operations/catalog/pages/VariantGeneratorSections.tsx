@@ -21,7 +21,7 @@ import {
   type Combination,
   type OptionSet,
 } from '../lib/variantMatrix';
-import { CombinationList, MatrixGrid } from '../ui/VariantMatrix';
+import { CombinationList, MatrixGrid } from '../components/VariantMatrix';
 
 const COMBO_VIEWS = ['matrix', 'list'] as const;
 const COMBO_VIEW_OPTIONS = [

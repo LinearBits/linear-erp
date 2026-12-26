@@ -8,7 +8,7 @@ import type {
   ResolvedModulesPrimitive,
   ResolvedTextPrimitive,
   TextRun,
-} from '../../types';
+} from '../types';
 import { shapeCairoForPdf, type PdfShapedText } from '../arabicPdfShaping';
 import { importChunk } from '../chunkLoad';
 import { pdfFontStyle, registerPdfFonts, type PdfFontStyle } from '../fontLoader';

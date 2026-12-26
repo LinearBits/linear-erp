@@ -1,7 +1,7 @@
 // @vitest-environment happy-dom
 import { cleanup, render, screen } from '@testing-library/react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import type { PreviewState } from '../useLivePreview';
+import type { PreviewState } from '../hooks/useLivePreview';
 import { DesignerPreview } from './DesignerPreview';
 
 afterEach(cleanup);

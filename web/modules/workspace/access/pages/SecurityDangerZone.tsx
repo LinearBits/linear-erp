@@ -9,7 +9,7 @@ import { invalidateErpResources } from '@erp-platform/api/useErpResource';
 import { ErpFormError } from '@erp/components/ErpFormError';
 import { errorText } from '../lib/format';
 import { restoreUntilText, useWorkspaceCopies } from '../lib/workspaceCopy';
-import { SettingsSection } from '../ui/SettingsSection';
+import { SettingsSection } from '../components/SettingsSection';
 
 /** The owner's way to delete the whole workspace, confirmed by typing its name. */
 export function DangerZoneSection({ workspaceName }: { readonly workspaceName: string }) {

@@ -2,8 +2,8 @@ import { createElement } from 'react';
 import { renderToStaticMarkup } from 'react-dom/server';
 import { beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { ProjectState } from '../../store/projectStore';
-import type { LabelElement, LabelNodeShape } from '../../types';
-import type { ProjectSettings } from '../../types';
+import type { LabelElement, LabelNodeShape } from '../../lib/types';
+import type { ProjectSettings } from '../../lib/types';
 import { MemoryStorage } from '../../test/memoryStorage';
 
 // Remembered state is cached on first read, so storage is in place (with

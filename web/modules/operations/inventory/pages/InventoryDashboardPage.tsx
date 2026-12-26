@@ -42,7 +42,7 @@ import { RefreshButton } from '@erp/components/RefreshButton';
 import { Segments } from '@erp/components/Segments';
 import { StudioQuickActions, type StudioQuickAction } from '@erp/components/StudioStatBar';
 import { RefusedStockPanel } from '../components/RefusedStockPanel';
-import { refreshStock } from '../fields';
+import { refreshStock } from '../lib/fields';
 import {
   DASHBOARD_RANGES,
   FlowPanel,
@@ -170,7 +170,7 @@ export default function InventoryDashboardPage() {
   const links = QUICK_LINKS.filter((l) => can(l.permission));
 
   return (
-    <ErpPage
+    <ErpPage size="full"
       icon={BoxesIcon}
       eyebrow="Inventory"
       title="Inventory"

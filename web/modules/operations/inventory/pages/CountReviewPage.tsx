@@ -48,7 +48,7 @@ import { RefreshButton } from '@erp/components/RefreshButton';
 import { Segments } from '@erp/components/Segments';
 import { ConfirmDialog } from '@erp/components/Sheet';
 import { TextLink } from '../components/links';
-import { refreshStock } from '../fields';
+import { refreshStock } from '../lib/fields';
 import { loadReviewLines, varianceTotals, weightOf, type ReviewLine } from '../lib/countReview';
 import { COUNT_STATUS, COUNT_TYPE_LABEL, reviewColumns } from './CountReviewParts';
 
@@ -199,7 +199,7 @@ export default function CountReviewPage() {
 
   if (count.data === null) {
     return (
-      <ErpPage icon={ClipboardCheckIcon} eyebrow="Inventory" title="Count not found">
+      <ErpPage size="large" icon={ClipboardCheckIcon} eyebrow="Inventory" title="Count not found">
         <EmptyState
           title="This count was not found"
           hint="It may belong to another company."

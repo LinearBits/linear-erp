@@ -1,6 +1,6 @@
 import { fileURLToPath } from 'node:url';
 import { describe, expect, it } from 'vitest';
-import type { FontToken } from '../types';
+import type { FontToken } from './types';
 import { existsSync, readFileSync } from 'node:fs';
 import { createRequire } from 'node:module';
 import { readStudioCss } from '../test/studioCss';
@@ -92,7 +92,7 @@ describe('fontFaces.css', () => {
   it('pins Archivo Black to the line metrics exports lay text out with', () => {
     const archivo = getFont('archivo');
     const face =
-      readStudioCss(`${MODULE_DIR}/fontFaces.css`).match(
+      readStudioCss(`${MODULE_DIR}/styles/fontFaces.css`).match(
         /@font-face\s*{[^}]*"Archivo Black"[^}]*}/,
       )?.[0] ?? '';
     const percent = (property: string) =>
@@ -128,7 +128,8 @@ describe('editor font faces', () => {
             : packageFile(path!),
       )
       .filter(
-        (path) => path !== `${MODULE_DIR}/styles.css` && path !== `${MODULE_DIR}/frame/frame.css`,
+        (path) =>
+          path !== `${MODULE_DIR}/styles/styles.css` && path !== `${MODULE_DIR}/frame/frame.css`,
       );
     return sheets.flatMap((sheet) =>
       [...readStudioCss(sheet).matchAll(/@font-face\s*{([^}]*)}/g)].map(([, body]) => {

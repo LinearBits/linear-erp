@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from 'react';
-import type { CurrencyCode, LabelNodeShape, Product } from '../../types';
+import type { CurrencyCode, LabelNodeShape, Product } from '../../lib/types';
 import { findCustomTemplateByName, saveCustomTemplate } from '../../templates/customTemplates';
 import type { NoteTone } from './Note';
 

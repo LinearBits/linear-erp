@@ -1,5 +1,5 @@
 import { humanize } from '@erp/kit/entity';
-import { summarizePermissions, type PermissionLine } from '../roles';
+import { summarizePermissions, type PermissionLine } from './roles';
 import { canonicalAction, canonicalArea, resourceLabel } from './permissionAreas';
 
 /**

@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { APPOINTMENT_ACTIONS, appointmentActions, noShowConfirm } from '../actions';
+import { APPOINTMENT_ACTIONS, appointmentActions, noShowConfirm } from './actions';
 import { noShowFeePercent } from './noShowFee';
 
 const row = (value: unknown) => [

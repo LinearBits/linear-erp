@@ -47,9 +47,9 @@ import {
   REDEMPTION_PAGE,
   REDEMPTION_PAGES,
 } from '../lib/couponsLoad';
-import { FootNote, HeaderNote } from '../ui/layout';
-import { BatchCodesSheet } from '../ui/BatchCodesSheet';
-import { couponColumns, sortCouponRows, usedLabel, type CouponRow } from '../ui/CouponColumns';
+import { FootNote, HeaderNote } from '../components/layout';
+import { BatchCodesSheet } from '../components/BatchCodesSheet';
+import { couponColumns, sortCouponRows, usedLabel, type CouponRow } from '../components/CouponColumns';
 
 type Span = '7' | '30' | '90';
 const SPAN_VALUES: readonly Span[] = ['7', '30', '90'];
@@ -160,7 +160,7 @@ export default function CouponUsagePage() {
   const columns = useMemo(() => couponColumns(money, redeemedHeader), [money, redeemedHeader]);
 
   return (
-    <ErpPage
+    <ErpPage size="default"
       icon={BadgePercentIcon}
       eyebrow="Sales"
       title="Coupon usage"

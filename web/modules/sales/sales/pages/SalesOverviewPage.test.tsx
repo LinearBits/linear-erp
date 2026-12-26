@@ -16,7 +16,7 @@ function read<T>(data: T, updatedAt: number | null = Date.now() - 3 * 60_000) {
   return { data, error: null, errorStatus: null, loading: false, reload: vi.fn(), updatedAt };
 }
 
-vi.mock('../ui/useOverviewLoads', () => ({
+vi.mock('../components/useOverviewLoads', () => ({
   useOverviewLoads: (from: string) => {
     mocks.from.push(from);
     return {

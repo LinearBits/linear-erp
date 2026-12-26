@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { findLabelStock, type LabelStock } from '../catalog/labelPrinters';
-import type { ResolvedLabel, ResolvedModulesPrimitive, ResolvedTextPrimitive } from '../types';
+import type { ResolvedLabel, ResolvedModulesPrimitive, ResolvedTextPrimitive } from './types';
 import {
   applyAffine,
   contentBoundsMm,

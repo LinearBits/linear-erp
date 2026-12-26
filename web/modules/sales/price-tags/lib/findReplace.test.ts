@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import type { LabelElement, LabelNodeShape } from '../types';
+import type { LabelElement, LabelNodeShape } from './types';
 import { createElement } from './elementFactory';
 import {
   escapeRegExp,

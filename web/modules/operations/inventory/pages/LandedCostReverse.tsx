@@ -5,7 +5,7 @@ import { callErpFunction } from '@erp-platform/api/client';
 import { invalidateErpResources } from '@erp-platform/api/useErpResource';
 import { ErpFormError } from '@erp/components/ErpFormError';
 import { Timestamp } from '@erp/components/Timestamp';
-import { refreshStock } from '../fields';
+import { refreshStock } from '../lib/fields';
 
 export function ReversedNotice({ at, reason }: { readonly at: string; readonly reason: string }) {
   return (

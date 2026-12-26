@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { TEMPLATES } from '@linearbits/label-templates';
-import type { LabelData, LabelElement, Product } from '../types';
+import type { LabelData, LabelElement, Product } from '../lib/types';
 import { getLabelSize } from '../catalog/sizes';
 import { createElement } from '../lib/elementFactory';
 import { resolveLabel } from '../lib/labelRender';

@@ -24,7 +24,7 @@ import { ErpEmpty, ErpSection, ErpStack, ErpToolbar } from '@erp/components/Page
 import { RefreshButton } from '@erp/components/RefreshButton';
 import { ConfirmDialog } from '@erp/components/Sheet';
 import { useUnsavedChanges } from '@erp/components/UnsavedChanges';
-import { JOURNAL_TYPES, journalsSurface } from '../ledgerSurfaces';
+import { JOURNAL_TYPES, journalsSurface } from '../surfaces/ledgerSurfaces';
 import { currencyDecimals } from '../lib/bankStatement';
 import {
   accountRefs,
@@ -47,15 +47,15 @@ import {
 import { spreadPlan } from '../lib/journalSchedule';
 import { financePath } from '../lib/links';
 import { sourceDocumentLink } from '../lib/sourceDocs';
-import { JournalLinesEditor, JournalLinesView } from '../ui/JournalLines';
-import { JournalHeaderFields, JournalMeta, type JournalHeader } from '../ui/JournalParts';
-import { JournalScheduleFields, JournalScheduleSection, SpreadFields } from '../ui/JournalSchedule';
-import { Notice } from '../ui/Notice';
-import { PanelSkeleton } from '../ui/ReportParts';
-import { useAccounts } from '../ui/useAccounts';
-import { useCostCenters } from '../ui/useCostCenters';
-import { useJournalActions } from '../ui/useJournalActions';
-import { useJournalSchedule } from '../ui/useJournalSchedule';
+import { JournalLinesEditor, JournalLinesView } from '../components/JournalLines';
+import { JournalHeaderFields, JournalMeta, type JournalHeader } from '../components/JournalParts';
+import { JournalScheduleFields, JournalScheduleSection, SpreadFields } from '../components/JournalSchedule';
+import { Notice } from '../components/Notice';
+import { PanelSkeleton } from '../components/ReportParts';
+import { useAccounts } from '../components/useAccounts';
+import { useCostCenters } from '../components/useCostCenters';
+import { useJournalActions } from '../components/useJournalActions';
+import { useJournalSchedule } from '../components/useJournalSchedule';
 
 const STATUS_OPTIONS: readonly ErpFieldOption[] =
   journalsSurface.fields.find((f) => f.key === 'status')?.options ?? [];

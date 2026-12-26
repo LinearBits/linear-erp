@@ -13,8 +13,8 @@ import { Btn, Chip, chromeText, cn, Notice } from '@linearbits/sdk/ui';
 import { ButtonLink } from '@erp/components/ButtonLink';
 import { focusLost } from '@erp/components/focusRescue';
 import { erpModulePath } from '@erp/erpPaths';
-import { EnabledSwitch } from '../ui/EnabledSwitch';
-import { isApplePlatform } from '../ui/keys';
+import { EnabledSwitch } from '../components/EnabledSwitch';
+import { isApplePlatform } from '../components/keys';
 import { saveState } from './canvasHelpers';
 
 /** The designer's header: where to go, history, the save state, the switch, test and save. */

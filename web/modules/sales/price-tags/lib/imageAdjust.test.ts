@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import type { ImageAdjust } from '../types';
+import type { ImageAdjust } from './types';
 import { bakeAdjustedImage, cssFilterFor, isNeutralAdjust, svgFilterFor } from './imageAdjust';
 
 const SRC = 'data:image/png;base64,AAAA';

@@ -3,7 +3,7 @@ import { cleanup, fireEvent, render, screen, waitFor, within } from '@testing-li
 import type { ReactNode } from 'react';
 import { MemoryRouter } from 'react-router-dom';
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import { receiptsSurface } from '../surfaces';
+import { receiptsSurface } from '../lib/surfaces';
 import ReturnToSupplierPage from './ReturnToSupplierPage';
 
 const api = vi.hoisted(() => ({

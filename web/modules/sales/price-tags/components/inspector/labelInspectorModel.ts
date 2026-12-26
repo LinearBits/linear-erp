@@ -1,4 +1,4 @@
-import type { LabelSize } from '../../types';
+import type { LabelSize } from '../../lib/types';
 import { getLabelSize, makeLabelSize } from '../../catalog/sizes';
 import { readJson, STORAGE_PREFIX, writeJson } from '../../lib/storage';
 

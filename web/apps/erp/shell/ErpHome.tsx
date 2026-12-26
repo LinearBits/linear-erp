@@ -189,7 +189,7 @@ export function ErpHome() {
   const activeHost = activeCompanyMeta?.host || (hasCompanyHosts ? undefined : workspace?.host);
   const displayName = company?.name ?? name;
   return (
-    <ErpPage icon={HomeIcon} eyebrow={company?.name ? name : undefined} title="Home">
+    <ErpPage size="default" icon={HomeIcon} eyebrow={company?.name ? name : undefined} title="Home">
       <div className="flex flex-col gap-6">
         <ErpHomeHero
           displayName={displayName}

@@ -32,7 +32,7 @@ import {
   type BillingPlan,
   type BillingSubscription,
 } from '../lib/billing';
-import { useUrlParams } from '../ui/useUrlParams';
+import { useUrlParams } from '../components/useUrlParams';
 
 const PAGE_SIZE = 25;
 
@@ -190,7 +190,7 @@ export default function BillingHistoryPage() {
   const subFailed = subscription.error !== null && sub === undefined;
 
   return (
-    <ErpPage
+    <ErpPage size="large"
       icon={ReceiptIcon}
       eyebrow="Finance"
       title="Billing history"

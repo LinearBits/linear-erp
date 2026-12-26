@@ -1,4 +1,4 @@
-import type { LabelElement, Product, ProjectSettings, ShowWhen, ShowWhenField } from '../types';
+import type { LabelElement, Product, ProjectSettings, ShowWhen, ShowWhenField } from './types';
 import { chargedPrice, isMarkedDown, unitPrice } from './pricing';
 
 export type ShowWhenKind = ShowWhen['when'];

@@ -40,7 +40,7 @@ import {
 export default function TextMessagesPage() {
   const texts = useErpResource(COMPANY_TEXT_KEY, loadCompanyText);
   return (
-    <ErpPage
+    <ErpPage size="small"
       icon={MessageSquareTextIcon}
       eyebrow="Settings"
       title="Text messages"

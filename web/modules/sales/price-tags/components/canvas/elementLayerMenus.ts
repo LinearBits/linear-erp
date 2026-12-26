@@ -16,7 +16,7 @@ import {
   TypeIcon,
 } from 'lucide-react';
 import type { AppRuntime } from '@/lib/runtime/appRuntimeTypes';
-import type { LabelData } from '../../types';
+import type { LabelData } from '../../lib/types';
 import {
   copyElementsToClipboard,
   hasElementsOnClipboard,

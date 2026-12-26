@@ -1,5 +1,5 @@
 import { callErpFunction } from '@erp-platform/api/client';
-import { roleLabel } from '../roles';
+import { roleLabel } from './roles';
 import { formatDay } from './format';
 import { actionLabel, resourceLabel } from './permissionAreas';
 

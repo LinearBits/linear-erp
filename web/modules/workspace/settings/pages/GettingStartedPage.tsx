@@ -29,7 +29,7 @@ import { RefreshButton } from '@erp/components/RefreshButton';
 import { StatTile } from '@erp/components/charts/StatParts';
 import { companyProfilePath } from '../lib/common';
 import type { ChecklistItem, StepId } from '../lib/gettingStarted';
-import { useSetupChecklist } from '../useSetupChecklist';
+import { useSetupChecklist } from '../hooks/useSetupChecklist';
 
 const STEP_ICON: Record<StepId, LucideIcon> = {
   profile: Building2Icon,
@@ -153,7 +153,7 @@ export default function GettingStartedPage() {
     .filter(({ item }) => !hiding || item.done !== true);
 
   return (
-    <ErpPage
+    <ErpPage size="default"
       icon={CompassIcon}
       eyebrow="Settings"
       title="Getting started"

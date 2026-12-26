@@ -7,7 +7,7 @@ vi.mock('@erp-platform/api/client', () => ({
 }));
 vi.mock('@erp-platform/api/useErpResource', () => ({ invalidateErpResources: vi.fn() }));
 
-import { campaignsSurface } from '../campaignsSurface';
+import { campaignsSurface } from '../surfaces/campaignsSurface';
 import {
   fetchMailPreview,
   fetchPeople,

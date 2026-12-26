@@ -9,7 +9,16 @@ import {
   UsersIcon,
   WifiOffIcon,
 } from 'lucide-react';
-import { Btn, chromeText, cn, EmptyState, Field, focusRing, TextInput } from '@linearbits/sdk/ui';
+import {
+  Btn,
+  chromeText,
+  cn,
+  EmptyState,
+  Field,
+  focusRing,
+  Tabs,
+  TextInput,
+} from '@linearbits/sdk/ui';
 import { ErpApiError } from '@erp-platform/api/http';
 import { LoadFailed, Monogram } from '@erp/components/CommerceBlocks';
 import { errorText } from '../lib/errors';
@@ -294,60 +303,47 @@ export function TerminalLock({
             </Btn>
           </header>
 
-          <div
-            role="tablist"
+          <Tabs
+            unstyled
             aria-label="Sign-in method"
-            className="inline-flex flex-wrap gap-1 rounded-[var(--radius)] border border-border-default bg-surface-75 p-0.5"
-          >
-            <button
-              tabIndex={0}
-              type="button"
-              role="tab"
-              aria-selected={mode === 'staff'}
-              onClick={() => {
-                setMode('staff');
-                setRefused(null);
-              }}
-              className={tabCls(mode === 'staff')}
-            >
-              <UsersIcon aria-hidden="true" className="size-3.5" />
-              Staff + PIN
-            </button>
-            {allowQuickPin && (
-              <button
-                tabIndex={0}
-                type="button"
-                role="tab"
-                aria-selected={mode === 'quick-pin'}
-                onClick={() => {
-                  setMode('quick-pin');
-                  setBadge('');
-                  setPin('');
-                  setRefused(null);
-                  pinRef.current?.focus();
-                }}
-                className={tabCls(mode === 'quick-pin')}
-              >
-                <KeyRoundIcon aria-hidden="true" className="size-3.5" />
-                Quick PIN
-              </button>
-            )}
-            <button
-              tabIndex={0}
-              type="button"
-              role="tab"
-              aria-selected={mode === 'badge'}
-              onClick={() => {
-                setMode('badge');
+            value={mode}
+            onChange={(next) => {
+              setMode(next);
+              setRefused(null);
+              if (next === 'quick-pin') {
+                setBadge('');
+                setPin('');
+                pinRef.current?.focus();
+              } else if (next === 'badge') {
                 setTypingBadge(true);
-                setRefused(null);
-              }}
-              className={tabCls(mode === 'badge')}
-            >
-              <IdCardIcon aria-hidden="true" className="size-3.5" />
-              Badge / QR / NFC
-            </button>
-          </div>
+              }
+            }}
+            className="inline-flex flex-wrap gap-1 rounded-[var(--radius)] border border-border-default bg-surface-75 p-0.5"
+            items={[
+              {
+                id: 'staff' as const,
+                label: 'Staff + PIN',
+                icon: <UsersIcon aria-hidden="true" className="size-3.5" />,
+                buttonProps: { className: tabCls(mode === 'staff') },
+              },
+              ...(allowQuickPin
+                ? [
+                    {
+                      id: 'quick-pin' as const,
+                      label: 'Quick PIN',
+                      icon: <KeyRoundIcon aria-hidden="true" className="size-3.5" />,
+                      buttonProps: { className: tabCls(mode === 'quick-pin') },
+                    },
+                  ]
+                : []),
+              {
+                id: 'badge' as const,
+                label: 'Badge / QR / NFC',
+                icon: <IdCardIcon aria-hidden="true" className="size-3.5" />,
+                buttonProps: { className: tabCls(mode === 'badge') },
+              },
+            ]}
+          />
 
           {mode === 'quick-pin' && (
             <div className="rounded-[var(--radius)] border border-border-default bg-surface-100 p-4 text-sm text-ink2">

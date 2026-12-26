@@ -1,5 +1,5 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import type { ResolvedLabel } from '../types';
+import type { ResolvedLabel } from './types';
 
 /**
  * What an image export must never do: hand back a blank file, a file drawn

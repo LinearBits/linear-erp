@@ -14,7 +14,7 @@ import type {
   ProjectSettings,
   ResolvedLabel,
   SheetConfig,
-} from '../../types';
+} from '../../lib/types';
 import { EmptySheet } from './EmptySheet';
 import { useProjectStore } from '../../store/projectStore';
 import {

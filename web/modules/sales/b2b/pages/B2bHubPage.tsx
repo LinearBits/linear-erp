@@ -172,7 +172,7 @@ export default function B2bHubPage() {
   const createPath = `${list}?new=1`;
 
   return (
-    <ErpPage
+    <ErpPage size="default"
       icon={Building2Icon}
       eyebrow="B2B"
       title="Trade customers"

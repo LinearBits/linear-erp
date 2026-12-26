@@ -25,7 +25,7 @@ import { financeAdvisors } from '../lib/advisors';
 import { bucketLabels } from '../lib/aging';
 import { financePath, journalPath, recordPaymentPath } from '../lib/links';
 import { TREND_SPANS, type TrendSpan } from '../lib/periods';
-import { AgingMiniBar } from '../ui/AgingMiniBars';
+import { AgingMiniBar } from '../components/AgingMiniBars';
 import {
   AllClear,
   BillsDueList,
@@ -33,12 +33,12 @@ import {
   InvoiceLedgerSummary,
   latestJournalColumns,
   TrendFigures,
-} from '../ui/DashboardParts';
-import { HeadlineKpis, WorkingCapitalKpis } from '../ui/DashboardKpis';
-import { PanelSkeleton } from '../ui/ReportParts';
-import { RevenueExpenseChart } from '../ui/RevenueExpenseChart';
-import { AGING_LIMITS, useFinanceOverview } from '../ui/useFinanceOverview';
-import { useUrlParams } from '../ui/useUrlParams';
+} from '../components/DashboardParts';
+import { HeadlineKpis, WorkingCapitalKpis } from '../components/DashboardKpis';
+import { PanelSkeleton } from '../components/ReportParts';
+import { RevenueExpenseChart } from '../components/RevenueExpenseChart';
+import { AGING_LIMITS, useFinanceOverview } from '../components/useFinanceOverview';
+import { useUrlParams } from '../components/useUrlParams';
 
 const AGING_LABELS = bucketLabels(AGING_LIMITS);
 const BILLS_DUE_SHOWN = 6;

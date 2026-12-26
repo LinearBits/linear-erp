@@ -2,7 +2,7 @@ import { createElement, isValidElement, type ReactElement, type ReactNode } from
 import { renderToStaticMarkup } from 'react-dom/server';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { ProjectState } from '../../store/projectStore';
-import type { LabelNodeShape } from '../../types';
+import type { LabelNodeShape } from '../../lib/types';
 import { MemoryStorage } from '../../test/memoryStorage';
 
 // renderToStaticMarkup reads useSyncExternalStore's server snapshot, which for

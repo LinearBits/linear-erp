@@ -1,5 +1,5 @@
 import type { LabelTemplate } from '@linearbits/label-templates';
-import type { CurrencyCode, LabelData, Mm, Product } from '../types';
+import type { CurrencyCode, LabelData, Mm, Product } from '../lib/types';
 import { shiftMinorUnits } from '../lib/pricing';
 import { stockExtras } from '../lib/refit';
 

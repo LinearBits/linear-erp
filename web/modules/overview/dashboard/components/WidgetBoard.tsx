@@ -14,8 +14,8 @@ import {
   type DashboardWidgetId,
   type WidgetSpan,
 } from '../lib/dashboardLayout';
-import type { AdvisorsState } from '../useAdvisors';
-import { useModuleOn } from '../useModuleOn';
+import type { AdvisorsState } from '../hooks/useAdvisors';
+import { useModuleOn } from '../hooks/useModuleOn';
 import { ArrangeCell } from './ArrangeCell';
 import { announceMove } from './ArrangeControls';
 import {

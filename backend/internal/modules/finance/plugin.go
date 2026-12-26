@@ -239,6 +239,7 @@ var financeManifest = pluginkit.New("finance").
 		"getFinanceMetrics", "getInvoiceMetrics", "revalueForeignCurrency", "importBankStatement", "getBankReconciliation", "matchBankStatementLine", "unmatchBankStatementLine",
 		"matchBankStatementLines", "removeBankStatementLines", "getUnsettledCardSales", "settleCardClearing",
 		"getOnlinePaymentAttempts", "markOnlinePaymentReviewed",
+		"refundOnlineInvoicePayment", "getOnlineRefundJobs", "retryOnlineRefundJob",
 		"getBankSignOff", "completeBankSignOff", "reopenBankSignOff",
 		"approveExpense", "rejectExpense", "reimburseExpense", "cancelExpense", "recordPettyCashExpense", "recordPaidExpense",
 		"voidPaymentAccounting",

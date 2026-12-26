@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest';
-import type { Product } from '../types';
+import type { Product } from './types';
 import {
   CURRENCIES,
   CURRENCY_OPTIONS,

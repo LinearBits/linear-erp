@@ -47,10 +47,10 @@ import type {
   Stroke,
   TextStroke,
   TextStyle,
-} from '../../types';
+} from '../../lib/types';
 import { useProjectStore, type ProjectState } from '../../store/projectStore';
 import { SYMBOLOGY_OPTIONS } from '../../lib/barcode';
-import type { Symbology } from '../../types';
+import type { Symbology } from '../../lib/types';
 import { cssGradient } from '../../lib/gradient';
 import { formatVatRate } from '../../lib/pricing';
 import { roundMm } from '../../lib/units';
@@ -108,7 +108,7 @@ export const SHAPE_ICONS: Record<ShapeKind, LucideIcon> = {
 };
 
 export function priceFieldNote(
-  field: import('../../types').PriceField,
+  field: import('../../lib/types').PriceField,
   product: Product | null,
   settings: Pick<ProjectSettings, 'vatRate' | 'showUnitPrice'>,
 ): string {

@@ -56,11 +56,11 @@ import {
   type WorkflowSort,
   type WorkflowStateFilter,
 } from '../lib/workflowList';
-import { EnabledSwitch } from '../ui/EnabledSwitch';
-import { TextLink } from '../ui/links';
-import { ShareSheet } from '../ui/ShareSheet';
-import { RunStatusChip } from '../ui/RunStatusChip';
-import { WhenCell } from '../ui/WhenCell';
+import { EnabledSwitch } from '../components/EnabledSwitch';
+import { TextLink } from '../components/links';
+import { ShareSheet } from '../components/ShareSheet';
+import { RunStatusChip } from '../components/RunStatusChip';
+import { WhenCell } from '../components/WhenCell';
 
 const NO_ROWS: readonly WorkflowSummary[] = [];
 const STATES: readonly WorkflowStateFilter[] = ['all', 'on', 'off', 'failing'];
@@ -259,7 +259,7 @@ export default function WorkflowListPage() {
   ];
 
   return (
-    <ErpPage
+    <ErpPage size="full"
       icon={WorkflowIcon}
       eyebrow="Automation"
       title="Workflows"

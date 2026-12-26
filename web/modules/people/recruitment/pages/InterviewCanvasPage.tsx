@@ -21,10 +21,10 @@ import { ErpSection, ErpStack, SplitView } from '@erp/components/PageKit';
 import { RecordLoadFailed } from '@erp/components/RecordLoadFailed';
 import { PanelBoundary } from '@erp/components/PanelBoundary';
 import { useUnsavedChanges } from '@erp/components/UnsavedChanges';
-import { getInterviewSession, updateInterviewSession, type InterviewSession } from '../data';
+import { getInterviewSession, updateInterviewSession, type InterviewSession } from '../lib/data';
 import { isLiveSession } from '../lib/interviews';
 import { errorText, recruitmentPath } from '../lib/links';
-import { useKeptMounted } from '../ui/useKeptMounted';
+import { useKeptMounted } from '../components/useKeptMounted';
 import { InterviewerTools } from './InterviewerTools';
 import { RoomActions, RoomStatus } from './RoomParts';
 import { useRoomSocket } from './useRoomSocket';
@@ -105,7 +105,7 @@ function InterviewCanvasWorkspace({
   };
 
   return (
-    <ErpPage
+    <ErpPage size="full"
       icon={MonitorPlayIcon}
       eyebrow="Live interview room"
       title={session.title}
@@ -217,7 +217,7 @@ export default function InterviewCanvasPage() {
 
   if (!sessionId) {
     return (
-      <ErpPage icon={MonitorPlayIcon} eyebrow="Recruitment" title="Interview room">
+      <ErpPage size="full" icon={MonitorPlayIcon} eyebrow="Recruitment" title="Interview room">
         <EmptyState
           icon={<MonitorPlayIcon />}
           title="Missing interview session ID"
@@ -240,7 +240,7 @@ export default function InterviewCanvasPage() {
   }
   if (session.error && !session.data) {
     return (
-      <ErpPage icon={MonitorPlayIcon} eyebrow="Recruitment" title="Interview room">
+      <ErpPage size="full" icon={MonitorPlayIcon} eyebrow="Recruitment" title="Interview room">
         <RecordLoadFailed
           noun="interview room"
           title="Interview room could not load"
@@ -252,7 +252,7 @@ export default function InterviewCanvasPage() {
   }
   if (!session.data) {
     return (
-      <ErpPage icon={MonitorPlayIcon} eyebrow="Recruitment" title="Loading interview room…">
+      <ErpPage size="full" icon={MonitorPlayIcon} eyebrow="Recruitment" title="Loading interview room…">
         <ErpStack>
           <Skeleton className="h-12 w-full" />
           <Skeleton className="h-96 w-full" />

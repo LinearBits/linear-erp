@@ -1,6 +1,6 @@
 import type { ErpTone } from '@erp/kit/entity';
 import { formatCount, formatDecimal } from '@erp/kit/format';
-import { webhookEventLabel } from '../webhookEvents';
+import { webhookEventLabel } from './webhookEvents';
 import { formatDateTime, hostOf } from './format';
 
 /**

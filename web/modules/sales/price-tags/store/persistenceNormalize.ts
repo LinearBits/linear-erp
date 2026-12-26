@@ -10,7 +10,7 @@ import type {
   ProjectSummary,
   SheetConfig,
   UnitOfMeasure,
-} from '../types';
+} from '../lib/types';
 import { makeId } from '../lib/elementFactory';
 import { CURRENCIES, isValidDealQty, isVatRate } from '../lib/pricing';
 import { normalizeVariables } from '../lib/projectVariables';

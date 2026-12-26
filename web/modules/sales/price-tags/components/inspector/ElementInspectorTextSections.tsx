@@ -1,6 +1,6 @@
 import { useRef } from 'react';
 import type { JSX } from 'react';
-import type { PriceElement, PriceField, PriceStyle, Product, TextElement } from '../../types';
+import type { PriceElement, PriceField, PriceStyle, Product, TextElement } from '../../lib/types';
 import { useProjectStore } from '../../store/projectStore';
 import {
   BINDING_TOKENS,

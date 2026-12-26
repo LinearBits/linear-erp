@@ -22,8 +22,12 @@ func RegisterFunctions(registry *functions.Registry, s *Service) {
 
 	till := functions.WithPermission(pluginID, plugincaps.ActionView)
 	functions.RegisterTyped(registry, "listOnlineOrders", s.List, till, functions.WithReadOnly())
+	functions.RegisterTyped(registry, "listOnlineOrderMessages", s.Messages, till, functions.WithReadOnly())
 	functions.RegisterTyped(registry, "acceptOnlineOrder", s.Accept, till)
 	functions.RegisterTyped(registry, "declineOnlineOrder", s.Decline, till)
 	functions.RegisterTyped(registry, "markOnlineOrderReady", s.Ready, till)
 	functions.RegisterTyped(registry, "refundOnlineOrder", s.RefundOrder, till)
+	functions.RegisterTyped(registry, "getOnlineOrderPushConfig", s.PushConfig, till, functions.WithReadOnly())
+	functions.RegisterTyped(registry, "subscribeOnlineOrderPush", s.SubscribePush, till)
+	functions.RegisterTyped(registry, "unsubscribeOnlineOrderPush", s.UnsubscribePush, till)
 }

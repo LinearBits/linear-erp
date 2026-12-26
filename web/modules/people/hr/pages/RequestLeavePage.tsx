@@ -28,7 +28,7 @@ import { RefPicker } from '@erp/components/RefPicker';
 import { useUnsavedChanges } from '@erp/components/UnsavedChanges';
 import { errorText } from '../lib/errors';
 import type { MyLeaveType } from '../lib/selfService';
-import { loadMyLeave } from '../ui/me/loaders';
+import { loadMyLeave } from '../components/me/loaders';
 
 interface LeavePreview {
   readonly days?: number;
@@ -191,7 +191,7 @@ export default function RequestLeavePage() {
   };
 
   return (
-    <ErpPage
+    <ErpPage size="default"
       icon={CalendarPlusIcon}
       eyebrow="HR"
       title="Request leave"

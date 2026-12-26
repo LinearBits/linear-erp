@@ -169,7 +169,7 @@ export default function DocsHomePage() {
   const [view, setView] = useViewMode<LibraryView>(VIEW_MODES, 'cards');
   const [everyPage, setEveryPage] = useScreenPref<boolean>('everyPage', false);
   return (
-    <ErpPage
+    <ErpPage size="default"
       title="Docs library"
       description="How the Linear ERP is built: its architecture and every backend module."
     >

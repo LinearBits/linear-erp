@@ -13,20 +13,20 @@ import {
   UsersIcon,
 } from 'lucide-react';
 import { defineModule } from '@linearbits/sdk';
-import { employeeDocumentsSurface, employmentContractsSurface } from './documentSurfaces';
+import { employeeDocumentsSurface, employmentContractsSurface } from './surfaces/documentSurfaces';
 import {
   leaveAdjustmentsSurface,
   leaveBalancesSurface,
   leaveRequestsSurface,
   leaveTypesSurface,
-} from './leaveSurfaces';
+} from './surfaces/leaveSurfaces';
 import {
   attendanceSurface,
   departmentsSurface,
   employeesSurface,
   holidaysSurface,
   timeLogsSurface,
-} from './staffSurfaces';
+} from './surfaces/staffSurfaces';
 
 /**
  * HR (linear-erp `domains/hr`, the People hub): staff, departments, leave,

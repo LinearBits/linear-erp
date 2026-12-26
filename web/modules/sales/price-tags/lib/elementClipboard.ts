@@ -1,5 +1,5 @@
 import { createRuntimeToken, type AppRuntime } from '@/lib/runtime/appRuntimeTypes';
-import type { LabelElement, Mm } from '../types';
+import type { LabelElement, Mm } from './types';
 import { duplicateElement } from './elementFactory';
 import { frameBounds } from './snapping';
 

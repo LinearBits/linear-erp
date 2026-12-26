@@ -152,7 +152,7 @@ export default function OnlineBookingPage() {
   };
 
   return (
-    <ErpPage
+    <ErpPage size="default"
       icon={GlobeIcon}
       eyebrow="Bookings"
       title="Online booking"

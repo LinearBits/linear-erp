@@ -1,6 +1,6 @@
 import type { KeyboardEvent as ReactKeyboardEvent, MutableRefObject } from 'react';
 import { ChevronLeftIcon, ChevronRightIcon } from 'lucide-react';
-import type { ResolvedLabel, SheetConfig } from '../../types';
+import type { ResolvedLabel, SheetConfig } from '../../lib/types';
 import type { LabelPrintSetup, resolveLabelPrinter } from '../../lib/labelPrinterSetup';
 import type { RasterFormat } from '../../lib/rasterFormat';
 import type { SheetItem } from '../../lib/sheetItems';

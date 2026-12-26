@@ -1,7 +1,7 @@
 import { beforeEach, describe, expect, it } from 'vitest';
 import { createAppRuntime } from '@/lib/runtime/createAppRuntime';
 import type { AppRuntime } from '@/lib/runtime/appRuntimeTypes';
-import type { ShapeElement } from '../types';
+import type { ShapeElement } from './types';
 import { createElement } from './elementFactory';
 import {
   copyElementsToClipboard,

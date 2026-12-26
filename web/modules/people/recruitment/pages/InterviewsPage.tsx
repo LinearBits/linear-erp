@@ -24,7 +24,7 @@ import { StatTile } from '@erp/components/charts/StatParts';
 import { KpiStripSkeleton } from '@erp/components/CommerceBlocks';
 import { KpiRow, LoadFailed } from '@erp/components/HubParts';
 import { useUnsavedChanges } from '@erp/components/UnsavedChanges';
-import { listInterviewSessions, type InterviewSession } from '../data';
+import { listInterviewSessions, type InterviewSession } from '../lib/data';
 import { interviewStats, isLiveSession, localDayOf } from '../lib/interviews';
 import { errorText, pageParam } from '../lib/links';
 import { toApplication, type Application } from '../lib/pipeline';
@@ -128,7 +128,7 @@ export default function InterviewsPage() {
   const failed = Boolean(sessions.error) && !sessions.data;
 
   return (
-    <ErpPage
+    <ErpPage size="default"
       icon={MonitorPlayIcon}
       eyebrow="Recruitment"
       title="Interviews"

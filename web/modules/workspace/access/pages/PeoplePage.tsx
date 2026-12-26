@@ -17,10 +17,10 @@ import { useListCursor } from '@erp/components/pageKeys';
 import { RefreshButton } from '@erp/components/RefreshButton';
 import { StudioQuickActions, type StudioQuickAction } from '@erp/components/StudioStatBar';
 import { erpModulePath } from '@erp/erpPaths';
-import { heldRoleLabel, roleLabel } from '../roles';
+import { heldRoleLabel, roleLabel } from '../lib/roles';
 import { personPath } from '../lib/assignments';
 import { usePageParam } from '../lib/urlParams';
-import { ListPager } from '../ui/ListPager';
+import { ListPager } from '../components/ListPager';
 import { InvitationsPanel } from './InvitationsPanel';
 import { InviteSheet, type InviteState } from './InviteSheet';
 
@@ -168,7 +168,7 @@ export default function PeoplePage() {
   });
 
   return (
-    <ErpPage
+    <ErpPage size="default"
       icon={UsersIcon}
       eyebrow="People and access"
       title="People"

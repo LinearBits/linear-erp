@@ -169,7 +169,7 @@ export function TillStart({
   );
   if (paired) return <div className="mx-auto w-full max-w-2xl flex-1 p-4 sm:p-8">{start}</div>;
   return (
-    <ErpPage
+    <ErpPage size="default"
       icon={ShoppingCartIcon}
       eyebrow="Point of sale"
       title="Sell"

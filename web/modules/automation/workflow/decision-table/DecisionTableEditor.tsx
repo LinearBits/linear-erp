@@ -5,7 +5,7 @@ import { ErpStack, ErpToolbar } from '@erp/components/PageKit';
 import { Segments } from '@erp/components/Segments';
 import { countOf } from '@erp/kit/format';
 import type { LintIssue } from '../lib/logicStudio';
-import { Alert } from '../ui/Alert';
+import { Alert } from '../components/Alert';
 import { DecisionTableGrid } from './DecisionTableGrid';
 import { jdmToGrid } from './jdm';
 import {

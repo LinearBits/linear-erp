@@ -20,7 +20,7 @@ vi.mock('@erp/components/ErpPage', () => ({
   ErpPage: ({ children }: { children: ReactNode }) => <main>{children}</main>,
   ErpPanel: ({ children }: { children: ReactNode }) => <section>{children}</section>,
 }));
-vi.mock('../ui/TaxReturnPreview', () => ({ TaxReturnPreview: () => null }));
+vi.mock('../components/TaxReturnPreview', () => ({ TaxReturnPreview: () => null }));
 
 afterEach(() => {
   cleanup();

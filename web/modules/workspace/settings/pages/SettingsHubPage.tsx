@@ -45,7 +45,7 @@ import {
 } from '@erp/components/PageKit';
 import { MODULE_SETTINGS } from '../lib/settingsSchema';
 import { companyProfilePath } from '../lib/common';
-import { useModulesOn } from '../data';
+import { useModulesOn } from '../lib/data';
 import {
   SettingsResults,
   SettingsSearchField,
@@ -188,9 +188,10 @@ export default function SettingsHubPage() {
         to: erpModulePath('settings', 'online-payments'),
         icon: CreditCardIcon,
         title: 'Online payments',
-        description: 'Let customers pay invoices online, straight into your own Stripe account.',
-        keywords: 'stripe card pay now invoice link payment provider webhook',
-        summary: 'Stripe account · Pay button on invoices',
+        description:
+          'Let customers pay invoices online, straight into your own Stripe or Revolut account.',
+        keywords: 'stripe revolut card pay now invoice link payment provider webhook',
+        summary: 'Stripe or Revolut · Pay button on invoices',
       });
     if (can('settings:configure'))
       out.push({
@@ -323,7 +324,7 @@ export default function SettingsHubPage() {
     : cards;
 
   return (
-    <ErpPage
+    <ErpPage size="small"
       icon={SettingsIcon}
       eyebrow="Settings"
       title="General settings"

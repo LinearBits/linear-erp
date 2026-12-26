@@ -30,9 +30,9 @@ import {
   type AccessReview,
   type ReviewFilter,
 } from '../lib/duties';
-import { accessReviewColumns } from '../ui/accessReviewColumns';
-import { PermissionPairs } from '../ui/PermissionPairs';
-import { SignedReviews, SignOffSheet } from '../ui/SignOffReview';
+import { accessReviewColumns } from '../components/accessReviewColumns';
+import { PermissionPairs } from '../components/PermissionPairs';
+import { SignedReviews, SignOffSheet } from '../components/SignOffReview';
 
 const VIEWS = ['people', 'pairs', 'signed'] as const;
 type View = (typeof VIEWS)[number];
@@ -73,7 +73,7 @@ export default function AccessReviewPage() {
   );
 
   return (
-    <ErpPage
+    <ErpPage size="large"
       icon={ClipboardCheckIcon}
       eyebrow="People and access"
       title="Access review"

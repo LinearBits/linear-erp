@@ -1,4 +1,4 @@
-import type { DropShadow, Frame, Gradient, ImageAdjust, Mm, Stroke } from '../types';
+import type { DropShadow, Frame, Gradient, ImageAdjust, Mm, Stroke } from './types';
 import { gradientVector } from './gradient';
 
 export function fmt(value: number): string {

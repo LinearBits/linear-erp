@@ -15,7 +15,7 @@ import {
   type ResolvedLabelPrinter,
 } from '../../lib/labelPrinterSetup';
 import { MM_TO_PX, formatMm } from '../../lib/units';
-import type { ResolvedLabel } from '../../types';
+import type { ResolvedLabel } from '../../lib/types';
 import { LabelCanvas } from '../label/LabelCanvas';
 import { DraftNumberInput } from '../sheet/DraftNumberInput';
 import { fitZoom } from '../sheet/sheetPreviewModel';

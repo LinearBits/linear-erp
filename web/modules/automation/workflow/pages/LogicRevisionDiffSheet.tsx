@@ -2,7 +2,7 @@ import { useMemo, useState } from 'react';
 import { AuditDiffViewer, Chip, chromeText, cn, Sheet } from '@linearbits/sdk/ui';
 import { TwoOptionToggle } from '@erp/components/studio/forms/TwoOptionToggle';
 import type { WorkflowRevision } from '../lib/workflowApi';
-import { JsonBlock } from '../ui/JsonBlock';
+import { JsonBlock } from '../components/JsonBlock';
 
 export interface JsonDiffLine {
   readonly path: string;

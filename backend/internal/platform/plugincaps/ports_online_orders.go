@@ -80,3 +80,20 @@ type OnlineOrderSalesPort interface {
 	// SaleVoided makes the order the sale paid for wait for payment again.
 	SaleVoided(ctx context.Context, saleID string) error
 }
+
+// OnlineOrderReturnRefund describes a return refund that should go back to the
+// guest's online payment card via the durable refund-job queue.
+type OnlineOrderReturnRefund struct {
+	SaleID   string
+	ReturnID string
+	Amount   float64
+	Currency string
+}
+
+// OnlineOrderReturnRefundPort is optionally implemented alongside
+// OnlineOrderSalesPort so a POS return of a prepaid online order queues its
+// card refund inside the return transaction without performing HTTP calls.
+type OnlineOrderReturnRefundPort interface {
+	HasPaidOnlineOrder(ctx context.Context, saleID string) (bool, error)
+	QueueReturnRefund(ctx context.Context, req OnlineOrderReturnRefund) (bool, error)
+}

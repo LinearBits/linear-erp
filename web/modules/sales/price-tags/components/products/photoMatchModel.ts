@@ -1,4 +1,4 @@
-import type { Product } from '../../types';
+import type { Product } from '../../lib/types';
 import { matchPhotosToProducts, type PhotoMatchMethod } from '../../lib/photoMatch';
 import { photoFileProblem } from '../design/designPanelModel';
 import { formatBytes, plural } from './importFlow';

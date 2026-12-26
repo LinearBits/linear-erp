@@ -8,7 +8,7 @@ import type {
   QrElement,
   ShapeElement,
   TextElement,
-} from '../types';
+} from './types';
 import {
   PRICE_PAIR_KEYS,
   TYPOGRAPHY_KEYS,

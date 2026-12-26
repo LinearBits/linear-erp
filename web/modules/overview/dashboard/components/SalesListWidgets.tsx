@@ -12,7 +12,7 @@ import { formatMoney, formatPercent, formatQuantity } from '@erp/kit/format';
 import { useErpCan } from '@erp/hooks/useErpSession';
 import type { DashboardView, RecentSale } from '../lib/dashboardData';
 import { recordLink } from '../lib/dashboardWidgets';
-import { useModuleOn } from '../useModuleOn';
+import { useModuleOn } from '../hooks/useModuleOn';
 import type { SalesWidgetProps } from './SalesWidgets';
 import { RankedLinkList, WidgetFrame } from './WidgetFrame';
 import { WIDGET_ICONS } from './widgetIcons';

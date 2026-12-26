@@ -1,6 +1,6 @@
 import { useEffect, useId, useState, type ReactNode } from 'react';
 import { AlertCircleIcon, AlertTriangleIcon } from 'lucide-react';
-import type { CurrencyCode, Minor } from '../../types';
+import type { CurrencyCode, Minor } from '../../lib/types';
 import { useProjectStore } from '../../store/projectStore';
 import { parsePriceInput } from '../../lib/pricing';
 import { priceDraft, priceDraftError, resolvePriceCommit } from './productList';

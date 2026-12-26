@@ -33,9 +33,9 @@ import { PanelBoundary } from '@erp/components/PanelBoundary';
 import { ErasedNotice, isErased, PrivacyRequestLink } from '@erp/components/PersonPrivacy';
 import { useBackendModuleOn } from '@erp/components/ErpRegistry';
 import { RecordAutomationsButton } from '@erp/components/EntityAutomations';
-import { EmployeeAccessActions } from '../ui/profile/EmployeeAccessSheets';
-import { useDepartments, usePatchParams, useStaff } from '../hooks';
-import { profileLink, recordLink } from '../links';
+import { EmployeeAccessActions } from '../components/profile/EmployeeAccessSheets';
+import { useDepartments, usePatchParams, useStaff } from '../hooks/hooks';
+import { profileLink, recordLink } from '../lib/links';
 import { monthOf } from '../lib/attendance';
 import { latestIssuedPayslip } from '../lib/payslips';
 import { num, text } from '../lib/raw';
@@ -45,7 +45,7 @@ import {
   useProfileBalances,
   useProfileChecklist,
   useProfileEmployee,
-} from '../profileData';
+} from '../lib/profileData';
 import {
   AttendanceSection,
   dayText,
@@ -59,7 +59,7 @@ import {
   useEnrollments,
   usePayslips,
   useReviews,
-} from '../ui/ProfileSections';
+} from '../components/ProfileSections';
 
 type Tab = 'overview' | 'leave' | 'attendance' | 'pay' | 'performance' | 'training' | 'documents';
 
@@ -71,7 +71,7 @@ const reviewScore = (score: number | null | undefined) =>
 function PickEmployee() {
   const navigate = useNavigate();
   return (
-    <ErpPage
+    <ErpPage size="default"
       icon={UserRoundIcon}
       eyebrow="HR"
       title="Employee profile"
@@ -209,7 +209,7 @@ function Profile({ id }: { readonly id: string }) {
   );
 
   return (
-    <ErpPage
+    <ErpPage size="default"
       icon={UserRoundIcon}
       eyebrow="Employee profile"
       title={record ? name : 'Employee'}

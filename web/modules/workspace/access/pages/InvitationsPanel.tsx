@@ -13,10 +13,10 @@ import {
   revokeInvitation,
   type CreatedInvitation,
   type Invitation,
-} from '../api';
-import { canGrantRole, heldRoleLabel } from '../roles';
+} from '../lib/api';
+import { canGrantRole, heldRoleLabel } from '../lib/roles';
 import { errorText } from '../lib/format';
-import { When } from '../ui/When';
+import { When } from '../components/When';
 
 const LABEL = 'Invitations waiting';
 

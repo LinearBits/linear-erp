@@ -1,6 +1,6 @@
 # Upgrading to the December 2026 ERP release
 
-This release adds 93 ERP migrations, and five more for card payments, text messages, campaign counts and online order messages, and changes how several parts of the ERP behave. Read this page before you deploy it to a server that already has workspaces.
+This release adds 93 ERP migrations, and seven more for card payments, text messages, campaign counts, online order messages, prepaid return refund jobs (`erp.online_payment_refund_jobs`), and Web Push subscriptions (`erp.pos_push_subscriptions`), and changes how several parts of the ERP behave. Read this page before you deploy it to a server that already has workspaces.
 
 ## Before the deploy
 
@@ -45,10 +45,10 @@ Each server opens one more database connection than before, to listen for change
 | Shop installs | The nightly backup remembers its folder in `.backup-folder` |
 | Lists | Every list has **Archived**. It shows archived records too, each with **Restore**. A list whose records are all archived says so, in place of "Create your first…" |
 | Bookings | Marking a no-show bills the customer a fee once **Settings > Bookings > No-shows** holds a percentage. It starts at 0, which charges nothing |
-| Bookings and tickets | A product tracked by serial number or batch is invoiced automatically. The oldest serial number, or the batch that expires first, is taken |
+| Bookings and tickets | A product tracked by serial number or batch is invoiced automatically, and staff can now pick specific serial numbers or batches on bookings and event ticket sales (`UnitPickFields`) |
 | Email campaigns | A message can hold bold and italic text, headings, lists and links. Opens and clicks are counted unless the campaign turns that off |
 | Course import and certifications | They follow the allowed-network list, like the rest of the ERP |
-| Online orders | The guest is emailed when the order is received, accepted, ready or declined, if they left an address. A company with card payments can let guests pay on the page |
+| Online orders | The guest is emailed when the order is received, accepted, ready or declined, if they left an address, and staff can inspect the sent-message log from the till sheet (addresses and numbers masked). A company with card payments can let guests pay on the page and opt in to background Web Push alerts |
 
 Workspace erasure stays off until you set `WORKSPACE_ERASURE_ENABLED=true`. [Configuration](CONFIGURATION.md) explains that setting and how to replace the encryption key.
 
@@ -67,15 +67,19 @@ The LinearBits site must be deployed with this release too: it is what leaves it
 
 All three are off until a company sets them up. They use the company's own accounts, so the server needs no new setting. It does need `APP_BASE_URL` (the host sets it from its public address) and `APP_ENCRYPTION_KEY`, as before: without the first, no address for Stripe or Twilio is shown.
 
-**Card payments (Settings > Online payments).** The company pastes a Stripe secret key (a restricted key needs write access to Checkout Sessions, and to Refunds if guests pay online orders), adds the endpoint address the page shows to Stripe (Developers > Webhooks) with these five events, and pastes the signing secret back:
+**Card payments (Settings > Online payments).** A company can connect either **Stripe** or **Revolut Business (Merchant API)** behind `platform/onlinepay.Provider`. For Stripe, paste a secret or restricted key (write access to Checkout Sessions, and to Refunds if guests pay online orders), add the endpoint address the page shows in Stripe (Developers > Webhooks) with these events, and paste the `whsec_` signing secret back:
 
 - `checkout.session.completed`
 - `checkout.session.async_payment_succeeded`
 - `checkout.session.async_payment_failed`
 - `checkout.session.expired`
 - `charge.refunded`
+- `charge.refund.updated`
+- `refund.failed`
 
-After that, an invoice opened from a shared link or from the customer's own page has **Pay now**. The customer pays on Stripe's page, and the payment is recorded against the invoice when Stripe confirms it. A payment that cannot be recorded (the invoice was paid or cancelled meanwhile, or the amount differs) is kept under **Payments to check** on the same settings page and on the invoice, never dropped. The money reaches the bank as a payout: match it under **Finance > Bank reconciliation > Card payout**.
+For Revolut, select **Revolut**, paste a Merchant API secret key (`sk_sandbox_` / `sk_rev_test_` for sandbox or `sk_rev_prod_` / `sk_live_` for production), add the webhook endpoint with `ORDER_COMPLETED`, `ORDER_AUTHORISED`, `ORDER_CANCELLED`, and `ORDER_FAILED`, and paste the `wsk_` signing secret back.
+
+After that, an invoice opened from a shared link or from the customer's own page has **Pay now**. The customer pays on the provider's hosted page, and the payment is recorded against the invoice when confirmed. A payment that cannot be recorded (the invoice was paid or cancelled meanwhile, or the amount differs) is kept under **Payments to check** on the same settings page and on the invoice, never dropped. The money reaches the bank as a payout: match it under **Finance > Bank reconciliation > Card payout**.
 
 **Text messages (Settings > Text messages).** The company connects its own Twilio account and sends itself a test text. To let customers stop the texts by answering STOP, it gives Twilio the address the page shows. Then it turns texts on for appointments and reservations under **Settings > Bookings**; texts about online orders have their own switch on the Text messages page. The company sets its own limit of texts a day (200 to start), and one number gets at most 10 a day.
 
@@ -83,7 +87,7 @@ After that, an invoice opened from a shared link or from the customer's own page
 
 ## Known limits
 
-- An online order paid on the page books its tax when the till rings it up, not when the card is charged. Stripe's fees are not booked. A return of such a sale is refunded by the till's own rules, not to the card.
+- An online order paid on the page books its tax when the till rings it up, not when the card is charged. Stripe's processing fee is displayed on captured payment attempts (not auto-posted as a separate journal, to avoid double-booking against **Card payout**). Returns of prepaid online orders queue card refund jobs processed outside the database transaction and visible under **Settings > Online payments** with **Retry**.
 - A till that is offline cannot complete an order that was paid online.
 - An offline sale or return that arrives after an approved stock count is now offset with a reconciliation adjustment so stock on hand matches the shelf count; tracked serial/batch items that already recorded unit differences raise a warning log for review.
 - A layaway of an archived bundle can now be collected without restoring the bundle first.
@@ -91,10 +95,9 @@ After that, an invoice opened from a shared link or from the customer's own page
 - Non-POS sales invoices and collected layaways now earn loyalty points when paid in full (and reverse pro rata on credit notes or voids).
 - The online ordering page now supports Cloudflare Turnstile when configured, separates cancellation rate limits from order creation, adds a per-minute burst cap, and stops declined or cancelled orders from burning the restaurant's hourly live order quota.
 - An ordering page takes 60 live orders an hour (25 unaccepted at once), and three open orders from one phone number. It does not offer products that are age-restricted, sold by weight, or tracked by serial number or batch.
-- Card payments go through Stripe only. For an invoice, a refund made in Stripe is flagged for review, not booked: record the credit note in the ERP as well. The ERP starts a Stripe refund only for an online order.
-- Staff cannot choose which serial number or batch a booking or a ticket takes.
+- Card payments support **Stripe** and **Revolut Business (Merchant API)** behind `platform/onlinepay.Provider`. Staff can refund paid online invoices to the card directly from the invoice payment panel (in addition to online orders); external refunds made directly in the provider dashboard are still flagged for review.
 - A no-show fee is billed at once only when the booking has a customer and is not paid yet. Otherwise it waits on the Bookings page.
-- Text messages need the company's own Twilio account. Browser notifications show only while the order page, or the till, is open in a browser.
+- Text messages need the company's own Twilio account. Background Web Push notifications for online orders use `WEB_PUSH_VAPID_PUBLIC_KEY` and `WEB_PUSH_VAPID_PRIVATE_KEY` when set, or derive a deterministic key pair from `APP_ENCRYPTION_KEY`, with service worker scope `/erp-push/`.
 - Opens are an estimate: a mail program that blocks pictures counts none, and one that loads them ahead counts one that nobody read.
 - An older invoice at a tax rate the country does not use is refused as an electronic invoice.
 - Electronic invoices are made and checked here, but not sent to a tax authority. That needs an account with each authority.

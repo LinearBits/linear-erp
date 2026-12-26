@@ -8,7 +8,7 @@ import {
   taskGroupColumns,
   visibleTasks,
 } from './taskBoard';
-import { tasksSurface } from '../tasks';
+import { tasksSurface } from './tasks';
 
 const past = new Date(Date.now() - 3 * 86_400_000).toISOString();
 

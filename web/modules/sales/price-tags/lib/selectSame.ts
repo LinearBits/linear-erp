@@ -1,4 +1,4 @@
-import type { LabelElement } from '../types';
+import type { LabelElement } from './types';
 
 export type SelectSameCriterion = 'type' | 'font';
 

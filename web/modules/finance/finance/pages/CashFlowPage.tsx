@@ -17,11 +17,11 @@ import { shareOfMax } from '@erp/kit/salesAnalytics';
 import { rangeTitle } from '../lib/periods';
 import { cashFlowLines } from '../lib/statementLines';
 import { num, percentChange, type CashFlow } from '../lib/statements';
-import { PeriodControls } from '../ui/PeriodControls';
-import { StatementActions } from '../ui/ReportParts';
-import { StatementTable } from '../ui/StatementTable';
-import { usePeriodRange } from '../ui/usePeriodRange';
-import { useStatement } from '../ui/useStatement';
+import { PeriodControls } from '../components/PeriodControls';
+import { StatementActions } from '../components/ReportParts';
+import { StatementTable } from '../components/StatementTable';
+import { usePeriodRange } from '../components/usePeriodRange';
+import { useStatement } from '../components/useStatement';
 
 /**
  * Cash flow over a period (`getCashFlow`, indirect method): net income
@@ -67,7 +67,7 @@ export default function CashFlowPage() {
   );
 
   return (
-    <ErpPage
+    <ErpPage size="large"
       icon={WavesIcon}
       eyebrow="Finance"
       title="Cash flow"

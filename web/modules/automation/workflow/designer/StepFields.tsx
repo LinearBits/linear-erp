@@ -26,7 +26,7 @@ import {
   TRIGGER_EVENTS,
 } from '../lib/stepKinds';
 import { DELAY_UNITS, type WorkflowNode, type WorkflowNodeData } from '../lib/types';
-import { DELAY_UNIT_LABELS } from '../ui/visuals';
+import { DELAY_UNIT_LABELS } from '../components/visuals';
 import { ActionFields } from './ActionFields';
 import { EntityTypePicker } from './EntityTypePicker';
 import { MONO_CLS, SELECT_CLS, type Patch } from './fieldKit';

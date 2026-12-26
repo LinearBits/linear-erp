@@ -9,8 +9,8 @@ import {
 import { defineEntitySurface } from '@erp/kit/entity';
 import { TASK_CATEGORY_OPTIONS } from '@erp/kit/formDefaults';
 import { defineModule } from '@linearbits/sdk';
-import { projectsSurface } from './projects';
-import { PRIORITY_OPTIONS, tasksSurface } from './tasks';
+import { projectsSurface } from './lib/projects';
+import { PRIORITY_OPTIONS, tasksSurface } from './lib/tasks';
 
 const taskTemplatesSurface = defineEntitySurface({
   id: 'task-templates',

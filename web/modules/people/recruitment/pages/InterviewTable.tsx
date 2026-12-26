@@ -9,11 +9,11 @@ import {
   reopenInterviewSession,
   setInterviewGuestLink,
   type InterviewSession,
-} from '../data';
+} from '../lib/data';
 import { isLiveSession } from '../lib/interviews';
 import type { Application } from '../lib/pipeline';
 import { MAX_SCORE, recommendationLabel, summarizeRubric } from '../lib/scorecard';
-import { SessionStatusChip } from '../ui/InterviewParts';
+import { SessionStatusChip } from '../components/InterviewParts';
 
 /** Runs one room action (`action` names it while it saves) and reports `done` once it saves. */
 type RoomAction = (

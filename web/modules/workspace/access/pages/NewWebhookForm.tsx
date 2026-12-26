@@ -3,7 +3,7 @@ import { chromeText, cn, Field, TextInput } from '@linearbits/sdk/ui';
 import { callErpFunction } from '@erp-platform/api/client';
 import { invalidateErpResources } from '@erp-platform/api/useErpResource';
 import { ErpFormError, focusFirstInvalid } from '@erp/components/ErpFormError';
-import { WEBHOOK_EVENT_GROUPS } from '../webhookEvents';
+import { WEBHOOK_EVENT_GROUPS } from '../lib/webhookEvents';
 import { errorText } from '../lib/format';
 
 const DEFAULT_EVENTS: readonly string[] = ['sale.created'];

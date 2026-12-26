@@ -1,6 +1,16 @@
-import { useState } from 'react';
+import { useState, type FormEvent } from 'react';
 import { Link } from 'react-router-dom';
-import { Btn, Chip, chromeText, cn, focusRing, Skeleton } from '@linearbits/sdk/ui';
+import {
+  Btn,
+  Chip,
+  chromeText,
+  cn,
+  Field,
+  focusRing,
+  Skeleton,
+  TextInput,
+  useToast,
+} from '@linearbits/sdk/ui';
 import { erpModulePath } from '@erp/erpPaths';
 import { formatDate, formatMoney } from '@erp/kit/format';
 import { callErpFunction } from '@erp-platform/api/client';
@@ -29,6 +39,9 @@ export interface OnlinePaymentAttempt {
   readonly paid_at?: string;
   /** Given back at the provider so far. */
   readonly refunded: string | number;
+  /** Provider processing fee captured at settlement time. */
+  readonly fee?: string | number;
+  readonly fee_currency?: string;
   /** The payment in the books, when there is one. */
   readonly payment_id?: string;
   readonly review_reason?: string;
@@ -39,7 +52,23 @@ export interface OnlinePaymentAttempt {
   readonly provider_url?: string;
 }
 
+export interface OnlineRefundJob {
+  readonly id: string;
+  readonly purpose: string;
+  readonly reference_id: string;
+  readonly sale_id?: string;
+  readonly return_id?: string;
+  readonly amount: string | number;
+  readonly currency: string;
+  readonly status: 'pending' | 'done' | 'failed';
+  readonly provider_refund_id?: string;
+  readonly problem?: string;
+  readonly attempts: number;
+  readonly created_at: string;
+}
+
 const ATTEMPTS = 'fn:getOnlinePaymentAttempts';
+const REFUND_JOBS = 'fn:getOnlineRefundJobs';
 
 const STATUS: Readonly<
   Record<
@@ -59,7 +88,102 @@ const STATUS: Readonly<
 const waiting = (attempt: OnlinePaymentAttempt) =>
   Boolean(attempt.review_reason) && !attempt.reviewed_at;
 
+const refundableAmount = (attempt: OnlinePaymentAttempt) => {
+  if (attempt.purpose === 'order') return 0;
+  if (attempt.status !== 'paid' && attempt.status !== 'needs_review') return 0;
+  const total = Number(attempt.amount) || 0;
+  const refunded = Number(attempt.refunded) || 0;
+  return Math.max(0, Number((total - refunded).toFixed(6)));
+};
+
 const linkLook = cn(chromeText.xs, focusRing, 'rounded font-medium text-ink hover:underline');
+
+function InvoiceRefundForm({
+  invoiceId,
+  maxAmount,
+  currency,
+  onCancel,
+  onDone,
+}: {
+  readonly invoiceId: string;
+  readonly maxAmount: number;
+  readonly currency: string;
+  readonly onCancel: () => void;
+  readonly onDone: () => void;
+}) {
+  const toast = useToast();
+  const [amount, setAmount] = useState(String(maxAmount));
+  const [reason, setReason] = useState('');
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+
+  const submit = async (event: FormEvent) => {
+    event.preventDefault();
+    const numeric = Number(amount);
+    if (!Number.isFinite(numeric) || numeric <= 0 || numeric > maxAmount) {
+      setError(`Enter an amount up to ${formatMoney(maxAmount, currency)}.`);
+      return;
+    }
+    if (!reason.trim()) {
+      setError('Enter why this payment is being refunded.');
+      return;
+    }
+    setBusy(true);
+    setError(null);
+    try {
+      await callErpFunction('refundOnlineInvoicePayment', {
+        invoice_id: invoiceId,
+        amount: numeric,
+        reason: reason.trim(),
+      });
+      invalidateErpResources(ATTEMPTS, 'entity:Payment:', 'entity:Invoice:');
+      toast.push('Card refund sent and recorded', 'success');
+      onDone();
+    } catch (err) {
+      setError(err instanceof Error && err.message ? err.message : 'The refund did not go through.');
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  return (
+    <form
+      onSubmit={(e) => void submit(e)}
+      className="mt-1 flex flex-col gap-2 rounded-lg border border-edge bg-panel2/50 p-2.5"
+    >
+      {error && <ErpFormError>{error}</ErpFormError>}
+      <div className="flex flex-wrap items-end gap-2">
+        <Field label={`Amount (${currency})`} className="w-36">
+          <TextInput
+            value={amount}
+            inputMode="decimal"
+            autoComplete="off"
+            disabled={busy}
+            onChange={(e) => setAmount(e.target.value)}
+          />
+        </Field>
+        <Field label="Reason" className="min-w-44 flex-1">
+          <TextInput
+            value={reason}
+            maxLength={200}
+            autoComplete="off"
+            disabled={busy}
+            placeholder="e.g. Overpayment or returned goods"
+            onChange={(e) => setReason(e.target.value)}
+          />
+        </Field>
+      </div>
+      <div className="flex justify-end gap-2">
+        <Btn size="xs" variant="ghost" disabled={busy} onClick={onCancel}>
+          Cancel
+        </Btn>
+        <Btn size="xs" variant="danger" type="submit" loading={busy} disabled={busy}>
+          Send card refund
+        </Btn>
+      </div>
+    </form>
+  );
+}
 
 function Attempts({
   attempts,
@@ -71,6 +195,7 @@ function Attempts({
 }) {
   const can = useErpCan();
   const [busy, setBusy] = useState('');
+  const [refundingId, setRefundingId] = useState('');
   const [error, setError] = useState<string | null>(null);
   const checked = async (id: string) => {
     setBusy(id);
@@ -91,6 +216,8 @@ function Attempts({
         {attempts.map((attempt) => {
           const status = STATUS[attempt.status] ?? STATUS.created;
           const refunded = Number(attempt.refunded) || 0;
+          const fee = Number(attempt.fee) || 0;
+          const left = refundableAmount(attempt);
           return (
             <li key={attempt.id} className="flex min-w-0 flex-col gap-1">
               <div className="flex min-w-0 flex-wrap items-center justify-between gap-2">
@@ -106,6 +233,8 @@ function Attempts({
                   ? `Paid ${formatDate(attempt.paid_at)}`
                   : `Started ${formatDate(attempt.created_at)}`}
                 {refunded > 0 && ` · ${formatMoney(refunded, attempt.currency)} given back`}
+                {fee > 0 &&
+                  ` · fee ${formatMoney(fee, attempt.fee_currency || attempt.currency)}`}
               </p>
               {attempt.review_note && (
                 <p
@@ -150,6 +279,16 @@ function Attempts({
                     See it at the payment service
                   </a>
                 )}
+                {left > 0 && can('payment:edit') && refundingId !== attempt.id && (
+                  <Btn
+                    variant="ghost"
+                    size="xs"
+                    disabled={busy !== ''}
+                    onClick={() => setRefundingId(attempt.id)}
+                  >
+                    Refund to card
+                  </Btn>
+                )}
                 {waiting(attempt) && can('payment:edit') && (
                   <Btn
                     variant="ghost"
@@ -162,6 +301,15 @@ function Attempts({
                   </Btn>
                 )}
               </div>
+              {refundingId === attempt.id && left > 0 && (
+                <InvoiceRefundForm
+                  invoiceId={attempt.reference_id}
+                  maxAmount={left}
+                  currency={attempt.currency}
+                  onCancel={() => setRefundingId('')}
+                  onDone={() => setRefundingId('')}
+                />
+              )}
             </li>
           );
         })}
@@ -229,6 +377,97 @@ export function OnlinePaymentsToCheck({ className }: { readonly className?: stri
         />
       ) : (
         <Skeleton ariaLabel="Loading the payments to check" className="h-16" />
+      )}
+    </ErpSection>
+  );
+}
+
+/** Queued card refunds triggered by POS returns of prepaid online orders. */
+export function OnlineRefundJobs({ className }: { readonly className?: string }) {
+  const can = useErpCan();
+  const toast = useToast();
+  const [busy, setBusy] = useState('');
+  const [error, setError] = useState<string | null>(null);
+  const read = useErpResource(can('payment:view') ? REFUND_JOBS : null, (signal) =>
+    callErpFunction<{ readonly jobs: readonly OnlineRefundJob[] | null }>(
+      'getOnlineRefundJobs',
+      {},
+      signal,
+    ),
+  );
+  const jobs = (read.data?.jobs ?? []).filter((job) => job.status !== 'done');
+  if (!read.error && read.data && jobs.length === 0) return null;
+
+  const retry = async (id: string) => {
+    setBusy(id);
+    setError(null);
+    try {
+      await callErpFunction('retryOnlineRefundJob', { id });
+      invalidateErpResources(REFUND_JOBS, ATTEMPTS);
+      toast.push('Card refund completed', 'success');
+    } catch (err) {
+      setError(err instanceof Error && err.message ? err.message : 'Retry failed.');
+      read.reload();
+    } finally {
+      setBusy('');
+    }
+  };
+
+  return (
+    <ErpSection
+      title="Card refunds in queue"
+      description="Refunds queued from returns of prepaid online orders. Failed refunds can be retried once resolved with your payment provider."
+      className={className}
+      padded
+      bodyClassName="flex flex-col gap-2"
+    >
+      {error && <ErpFormError>{error}</ErpFormError>}
+      {read.error ? (
+        <LoadFailed
+          quiet
+          title="Could not load queued card refunds."
+          error={read.error}
+          onRetry={read.reload}
+        />
+      ) : !read.data ? (
+        <Skeleton ariaLabel="Loading queued card refunds" className="h-12" />
+      ) : (
+        <ul aria-label="Card refunds in queue" className="m-0 flex list-none flex-col gap-2 p-0">
+          {jobs.map((job) => (
+            <li
+              key={job.id}
+              className="flex flex-wrap items-center justify-between gap-2 rounded-lg border border-edge/70 p-2.5"
+            >
+              <div className="min-w-0 flex-1 space-y-0.5">
+                <div className="flex flex-wrap items-center gap-2">
+                  <Chip tone={job.status === 'failed' ? 'bad' : 'warn'} icon={null}>
+                    {job.status === 'failed' ? 'Retry needed' : 'Pending'}
+                  </Chip>
+                  <span className={cn(chromeText.sm, 'erp-num text-ink')}>
+                    {formatMoney(Number(job.amount) || 0, job.currency)}
+                  </span>
+                </div>
+                <p className={cn(chromeText.xs, 'm-0 text-ink3')}>
+                  Queued {formatDate(job.created_at)} · {job.attempts} attempt
+                  {job.attempts === 1 ? '' : 's'}
+                </p>
+                {job.problem && (
+                  <p className={cn(chromeText.xs, 'm-0 text-bad')}>{job.problem}</p>
+                )}
+              </div>
+              {can('payment:edit') && (
+                <Btn
+                  size="xs"
+                  loading={busy === job.id}
+                  disabled={busy !== ''}
+                  onClick={() => void retry(job.id)}
+                >
+                  Retry refund
+                </Btn>
+              )}
+            </li>
+          ))}
+        </ul>
       )}
     </ErpSection>
   );

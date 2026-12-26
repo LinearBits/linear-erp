@@ -45,3 +45,24 @@ func TestPaidOnlineNeedsItsOrder(t *testing.T) {
 		t.Fatalf("a sale without an online order: %v", err)
 	}
 }
+
+func TestAllocateRefundTendersWithPrepaid(t *testing.T) {
+	t.Parallel()
+	saleRow := map[string]any{"id": "sale-1", "currency": "USD"}
+	remaining := []voidTender{{Method: prepaidOrderTender, Amount: 45}}
+
+	if _, err := allocateRefundTendersWithPrepaid(saleRow, remaining, refundOriginalPayment, 45, false); err == nil {
+		t.Fatal("expected prepaid_order refund refused when online order is not confirmed paid")
+	}
+	got, err := allocateRefundTendersWithPrepaid(saleRow, remaining, refundOriginalPayment, 45, true)
+	if err != nil {
+		t.Fatalf("expected prepaid_order refund allowed when confirmed paid: %v", err)
+	}
+	if len(got) != 1 || got[0].Method != prepaidOrderTender || got[0].Amount != 45 {
+		t.Fatalf("unexpected refund allocation: %+v", got)
+	}
+	gotCard, err := allocateRefundTendersWithPrepaid(saleRow, remaining, "card", 20, true)
+	if err != nil || len(gotCard) != 1 || gotCard[0].Method != prepaidOrderTender || gotCard[0].Amount != 20 {
+		t.Fatalf("expected card refund to allocate prepaid_order, got %+v err=%v", gotCard, err)
+	}
+}

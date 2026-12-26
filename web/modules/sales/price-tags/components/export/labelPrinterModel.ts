@@ -14,7 +14,7 @@ import {
 import type { LabelPrintSetup } from '../../lib/labelPrinterSetup';
 import type { SheetItem } from '../../lib/sheetItems';
 import { MM_TO_PX, formatMm } from '../../lib/units';
-import type { Mm } from '../../types';
+import type { Mm } from '../../lib/types';
 import { plural, type SheetNotice } from '../sheet/sheetPreviewModel';
 
 const SIZE_TOLERANCE_MM = 0.5;

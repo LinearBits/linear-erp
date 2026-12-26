@@ -30,11 +30,11 @@ import { RefreshButton } from '@erp/components/RefreshButton';
 import { ConfirmDialog } from '@erp/components/Sheet';
 import { StatTile, StatTileSkeleton } from '@erp/components/charts/StatParts';
 import { assignmentState, type AssignmentRow } from '../lib/assignments';
-import { administersCompany } from '../roles';
+import { administersCompany } from '../lib/roles';
 import { deviceLabel, errorText, formatDateTime } from '../lib/format';
-import { useErpAuthMode } from '../authMode';
-import { canMakeWorkspaceAdmin } from '../workspaceAdmin';
-import { When } from '../ui/When';
+import { useErpAuthMode } from '../lib/authMode';
+import { canMakeWorkspaceAdmin } from '../lib/workspaceAdmin';
+import { When } from '../components/When';
 import { AssignmentEditor } from './AssignmentEditor';
 import { AssignRoleSheet } from './AssignRoleSheet';
 import { PasswordResetSheet } from './PasswordResetSheet';
@@ -168,7 +168,7 @@ export default function PersonPage() {
 
   if (user.error && !user.data) {
     return (
-      <ErpPage icon={UserRoundIcon} eyebrow="People and access" title="Member">
+      <ErpPage size="default" icon={UserRoundIcon} eyebrow="People and access" title="Member">
         <RecordLoadFailed
           noun="member"
           title="This member could not load"

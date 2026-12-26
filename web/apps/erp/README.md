@@ -777,10 +777,10 @@ The ERP follows Supabase Studio's monochrome architectural language (`styles/erp
   right-click `RowContextMenu` (`components/RowContextMenu.tsx`), and reduced-motion-safe visual
   enrichment classes in `styles/erp.css`.
 - **Domain workflows.** Sales order/quotation composition includes one-click commercial clause chips
-  (`modules/sales/sales/ui/DocumentTextTemplates.tsx`); Catalog supports side-by-side variant
-  comparison (`modules/operations/catalog/ui/VariantCompareSheet.tsx`) and printable product spec
+  (`modules/sales/sales/components/DocumentTextTemplates.tsx`); Catalog supports side-by-side variant
+  comparison (`modules/operations/catalog/components/VariantCompareSheet.tsx`) and printable product spec
   cards (`PrintProductCardSheet.tsx`); HR profiles render printable employee ID badges
-  (`modules/people/hr/ui/profile/PrintableEmployeeCardSheet.tsx`); Access role edits preview and
+  (`modules/people/hr/components/profile/PrintableEmployeeCardSheet.tsx`); Access role edits preview and
   confirm structured before/after diffs (`components/ReviewSubmitDialog.tsx`); Collaboration tasks
   include tabbed `SubtaskManager` and `TimeTracker` panels inside the task workspace sheet; and
   Pivot Builder cells open in-place `PivotDrilldownSheet` record inspection with CSV export.

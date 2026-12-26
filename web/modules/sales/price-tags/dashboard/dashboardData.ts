@@ -1,5 +1,5 @@
 import { countOf } from '@erp/kit/format';
-import type { ProjectDoc, ProjectSettings, ProjectSummary } from '../types';
+import type { ProjectDoc, ProjectSettings, ProjectSummary } from '../lib/types';
 import { foldArabic } from '../lib/arabicText';
 import { DEFAULT_BRAND_PALETTE } from '../lib/brandKit';
 import { STORAGE_BUDGET_BYTES, storageLevel, type StorageLevel } from '../lib/storage';

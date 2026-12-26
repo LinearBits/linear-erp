@@ -202,7 +202,7 @@ export default function CustomerInsightsPage() {
   ];
 
   return (
-    <ErpPage
+    <ErpPage size="large"
       icon={SparklesIcon}
       eyebrow="Customers"
       title="Customer insights"

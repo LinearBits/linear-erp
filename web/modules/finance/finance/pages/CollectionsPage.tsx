@@ -40,9 +40,9 @@ import {
   type OverdueDoc,
 } from '../lib/collections';
 import { financePath } from '../lib/links';
-import { CollectionHistory } from '../ui/CollectionHistory';
-import { LogContactSheet } from '../ui/LogContactSheet';
-import { SendNoticeSheet } from '../ui/SendNoticeSheet';
+import { CollectionHistory } from '../components/CollectionHistory';
+import { LogContactSheet } from '../components/LogContactSheet';
+import { SendNoticeSheet } from '../components/SendNoticeSheet';
 
 const accountKey = (account: CollectionAccount) => account.party_id;
 const docKey = (doc: OverdueDoc) => doc.id;

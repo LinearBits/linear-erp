@@ -23,7 +23,7 @@ import {
   UploadIcon,
 } from 'lucide-react';
 import { countOf, formatCount } from '@erp/kit/format';
-import type { ProjectSettings } from '../types';
+import type { ProjectSettings } from '../lib/types';
 import { DEFAULT_BRAND_PALETTE, contrastRatio } from '../lib/brandKit';
 import { storageNote } from '../lib/storage';
 import {

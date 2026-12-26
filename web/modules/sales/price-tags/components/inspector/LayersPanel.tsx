@@ -6,7 +6,7 @@ import type {
   PointerEvent as ReactPointerEvent,
 } from 'react';
 import { EyeIcon, EyeOffIcon, LockIcon, LockOpenIcon } from 'lucide-react';
-import type { LabelElement } from '../../types';
+import type { LabelElement } from '../../lib/types';
 import { isTypingTarget } from '../../lib/typingTarget';
 import { useProjectStore } from '../../store/projectStore';
 import { pluralize } from '../editor/editorChrome';

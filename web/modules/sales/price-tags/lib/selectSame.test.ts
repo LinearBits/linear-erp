@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import type { LabelElement, TextStyle } from '../types';
+import type { LabelElement, TextStyle } from './types';
 import { selectSameIds, selectSameKey } from './selectSame';
 
 const frame = { xMm: 0, yMm: 0, wMm: 10, hMm: 5 };

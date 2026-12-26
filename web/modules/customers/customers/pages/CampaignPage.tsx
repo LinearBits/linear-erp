@@ -28,7 +28,7 @@ import { CampaignLinks } from '../components/CampaignLinks';
 import { CampaignMail } from '../components/CampaignMail';
 import { CampaignPeople } from '../components/CampaignPeople';
 import { CampaignReach } from '../components/CampaignReach';
-import { campaignsSurface } from '../campaignsSurface';
+import { campaignsSurface } from '../surfaces/campaignsSurface';
 import {
   copyCampaign,
   fetchPreview,
@@ -58,7 +58,7 @@ export default function CampaignPage() {
   );
   if (campaign.data) return <CampaignScreen key={id} id={id} row={campaign.data} />;
   return (
-    <ErpPage icon={MegaphoneIcon} eyebrow="Customers" title="Email campaign">
+    <ErpPage size="default" icon={MegaphoneIcon} eyebrow="Customers" title="Email campaign">
       {!id || campaign.errorStatus === 404 ? (
         <EmptyState
           icon={<MegaphoneIcon />}
@@ -131,7 +131,7 @@ function CampaignScreen({ id, row }: { readonly id: string; readonly row: ErpRec
     });
 
   return (
-    <ErpPage
+    <ErpPage size="default"
       icon={MegaphoneIcon}
       eyebrow="Email campaign"
       title={text(row['name']) || 'Campaign'}

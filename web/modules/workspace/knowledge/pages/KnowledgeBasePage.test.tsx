@@ -34,7 +34,7 @@ vi.mock('@erp-platform/api/client', () => ({
   getEntity: (...args: unknown[]) => getEntity(...args) as Promise<unknown>,
   fetchEntitiesById: () => Promise.resolve([]),
 }));
-vi.mock('../useBookmarks', () => ({ useBookmarks: () => [[], vi.fn()] }));
+vi.mock('../hooks/useBookmarks', () => ({ useBookmarks: () => [[], vi.fn()] }));
 
 const ARTICLES = [
   {

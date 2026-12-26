@@ -8,7 +8,7 @@ import type {
   ResolvedPrimitive,
   ShapeElement,
   TextElement,
-} from '../types';
+} from './types';
 import { getLabelSize } from '../catalog/sizes';
 import { TEMPLATES } from '@linearbits/label-templates';
 import { instantiateTemplate } from '../templates/instantiate';

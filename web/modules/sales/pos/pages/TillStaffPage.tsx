@@ -137,7 +137,7 @@ export default function TillStaffPage() {
   const addStaff = <NewButton label="Add till staff" onClick={() => setAdding(true)} />;
 
   return (
-    <ErpPage
+    <ErpPage size="default"
       icon={UsersIcon}
       eyebrow="Point of sale"
       title="Till staff"

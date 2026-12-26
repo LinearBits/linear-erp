@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import type { LabelNodeShape, Product } from '../../types';
+import type { LabelNodeShape, Product } from '../../lib/types';
 import { parsePriceInput } from '../../lib/pricing';
 import {
   copiesKeyStep,

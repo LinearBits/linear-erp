@@ -1,6 +1,6 @@
 import { createRuntimeToken, type AppRuntime } from '@/lib/runtime/appRuntimeTypes';
 import { currentAppRuntime } from '@/lib/runtime/currentAppRuntime';
-import type { ResolvedLabel } from '../types';
+import type { ResolvedLabel } from './types';
 import { getFont } from './fonts';
 
 /**

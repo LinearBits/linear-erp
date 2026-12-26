@@ -1,5 +1,5 @@
 import { buildProducts, type ColumnMapping, type ImportResult, type ParsedCsv } from './csvImport';
-import type { CurrencyCode } from '../types';
+import type { CurrencyCode } from './types';
 
 /** Builds the products of a parsed file, reading its real number cells as the numbers they are. */
 export function buildParsedProducts(

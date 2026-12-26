@@ -5,7 +5,7 @@ import type {
   ProjectSettings,
   ResolvedLabel,
   ResolvedPrimitive,
-} from '../types';
+} from './types';
 import { elementDisplayName, shortName } from './elementNames';
 import { chargedPrice, isMarkedDown } from './pricing';
 import { defaultMeasurer, type TextMeasurer } from './textMeasure';

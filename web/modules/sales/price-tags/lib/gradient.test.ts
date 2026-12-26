@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import type { Frame } from '../types';
+import type { Frame } from './types';
 import { cssGradient, gradientVector } from './gradient';
 
 const frame: Frame = { xMm: 10, yMm: 20, wMm: 40, hMm: 30 };

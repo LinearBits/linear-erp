@@ -29,9 +29,9 @@ import {
   loadLeaveByStatus,
   loadLeaveOverlapping,
   loadReviewDetails,
-} from '../data';
-import { useLeaveTypeNames, usePatchParams, useStaff } from '../hooks';
-import { useEmployeeNames } from '../useEmployeeNames';
+} from '../lib/data';
+import { useLeaveTypeNames, usePatchParams, useStaff } from '../hooks/hooks';
+import { useEmployeeNames } from '../hooks/useEmployeeNames';
 import {
   awayAlongside,
   peakAway,
@@ -44,9 +44,9 @@ import {
 } from '../lib/leaveApprovals';
 import { errorText } from '../lib/errors';
 import type { LeaveRow } from '../lib/people';
-import { ApprovalTiles } from '../ui/approvals/ApprovalTiles';
-import { LeaveCard, type DecisionColumn as Column } from '../ui/approvals/LeaveCard';
-import { ReasonSheet } from '../ui/ReasonSheet';
+import { ApprovalTiles } from '../components/approvals/ApprovalTiles';
+import { LeaveCard, type DecisionColumn as Column } from '../components/approvals/LeaveCard';
+import { ReasonSheet } from '../components/ReasonSheet';
 
 type When = 'all' | StartWindow;
 interface BoardItem {
@@ -282,7 +282,7 @@ export default function LeaveApprovalsPage() {
   };
 
   return (
-    <ErpPage
+    <ErpPage size="large"
       icon={CalendarCheckIcon}
       eyebrow="HR"
       title="Leave approvals"

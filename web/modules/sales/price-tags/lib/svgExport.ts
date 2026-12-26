@@ -8,7 +8,7 @@ import type {
   ResolvedPrimitive,
   ResolvedTextPrimitive,
   TextRun,
-} from '../types';
+} from './types';
 import { containsArabic, getFont } from './fonts';
 import { cssFilterFor, isNeutralAdjust, svgFilterFor } from './imageAdjust';
 import { runGroups } from './runOrder';

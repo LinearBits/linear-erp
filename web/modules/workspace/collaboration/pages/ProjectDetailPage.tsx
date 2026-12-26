@@ -54,11 +54,11 @@ import {
   type TaskView,
 } from '../lib/taskBoard';
 import { compareTasks, taskBoardFilter } from '../lib/workBoard';
-import { projectsSurface } from '../projects';
-import { ProjectFigures } from '../ui/ProjectFigures';
-import { ProjectInspector, useTaskDraft } from '../ui/ProjectInspector';
-import { TaskBoard } from '../ui/TaskBoard';
-import { Avatar, TASK_CARD_FIELDS } from '../ui/taskParts';
+import { projectsSurface } from '../lib/projects';
+import { ProjectFigures } from '../components/ProjectFigures';
+import { ProjectInspector, useTaskDraft } from '../components/ProjectInspector';
+import { TaskBoard } from '../components/TaskBoard';
+import { Avatar, TASK_CARD_FIELDS } from '../components/taskParts';
 
 const LIMIT = 200;
 
@@ -147,7 +147,7 @@ export default function ProjectDetailPage() {
 
   if (!id) {
     return (
-      <ErpPage icon={FolderKanbanIcon} eyebrow="Projects" title="Project">
+      <ErpPage size="default" icon={FolderKanbanIcon} eyebrow="Projects" title="Project">
         <EmptyState
           icon={<FolderKanbanIcon />}
           title="No project picked"
@@ -164,7 +164,7 @@ export default function ProjectDetailPage() {
 
   if (!record) {
     return (
-      <ErpPage icon={FolderKanbanIcon} eyebrow="Projects" title="Project">
+      <ErpPage size="default" icon={FolderKanbanIcon} eyebrow="Projects" title="Project">
         {project.error ? (
           <RecordLoadFailed
             noun="project"
@@ -191,7 +191,7 @@ export default function ProjectDetailPage() {
   const boardPath = projectBoardPath(id);
 
   return (
-    <ErpPage
+    <ErpPage size="default"
       icon={FolderKanbanIcon}
       eyebrow="Projects"
       title={name}

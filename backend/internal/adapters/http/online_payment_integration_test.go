@@ -246,6 +246,7 @@ func newPayFlow(t *testing.T) *payFlow {
 	})
 	financeservice.HandleOnlineInvoicePayments(f.deps.OnlinePay, f.books)
 	financeservice.RegisterOnlinePaymentFunctions(f.registered, f.deps.OnlinePay)
+	financeservice.RegisterOnlineRefundFunctions(f.registered, f.deps.OnlinePay, f.books)
 	systemservice.RegisterOnlinePaymentFunctions(f.registered, f.deps)
 	r := chi.NewRouter()
 	f.sales.(interface{ MountShared(r chi.Router) }).MountShared(r)
@@ -971,4 +972,48 @@ func TestOnlinePayment_ConnectingAndRemovingTheAccount(t *testing.T) {
 	require.Nil(t, f.online(token))
 	require.Equal(t, http.StatusNotFound, f.deliver(f.shop.hook, f.shop.secret, f.stripe.event("checkout.session.expired", session)))
 	require.Equal(t, "sent", f.booksOf(f.shop, invoice).status)
+}
+
+func TestOnlinePayment_RefundsPaidInvoiceFromERP(t *testing.T) {
+	f := newPayFlow(t)
+	invoice := f.bill(f.shop, "sent")
+	token := f.linkOf(f.shop, invoice)
+	session := f.start(token)
+	f.stripe.pay(session)
+	require.Equal(t, http.StatusOK, f.deliver(f.shop.hook, f.shop.secret, f.stripe.event("checkout.session.completed", session)))
+	require.InDelta(t, 114, f.ledger(f.shop)["card_clearing"], 1e-9)
+
+	// Partial refund (40 EGP) through the ERP function must pass payment hooks,
+	// create a numbered customer_refund payment, and post a balanced journal.
+	code, out := f.call(f.admin(f.shop), "refundOnlineInvoicePayment", map[string]any{
+		"invoice_id": invoice, "amount": 40, "reason": "Damaged box",
+	})
+	require.Equal(t, http.StatusOK, code, out)
+	pid := out["payment_id"].(string)
+	refID := out["provider_refund_id"].(string)
+	require.NotEmpty(t, pid)
+	require.NotEmpty(t, refID)
+	require.Equal(t, "customer_refund|completed|card|"+refID+"|40",
+		f.text(`SELECT payment_type || '|' || status || '|' || payment_method || '|' || reference_number || '|' || amount::float8 FROM payments WHERE id = $1`, pid))
+	require.NotEmpty(t, f.text(`SELECT COALESCE(payment_number, '') FROM payments WHERE id = $1`, pid))
+	require.Equal(t, "posted|40|40",
+		f.text(`SELECT status || '|' || total_debit::float8 || '|' || total_credit::float8 FROM journals WHERE reference_type = 'payment' AND reference_id = $1`, pid))
+	ledger := f.ledger(f.shop)
+	require.InDelta(t, 74, ledger["card_clearing"], 1e-9, "%v", ledger)
+	require.InDelta(t, 40, ledger["accounts_receivable"], 1e-9, "%v", ledger)
+
+	// Over-refund is refused cleanly.
+	code, out = f.call(f.admin(f.shop), "refundOnlineInvoicePayment", map[string]any{
+		"invoice_id": invoice, "amount": 100, "reason": "Too much",
+	})
+	require.Equal(t, http.StatusUnprocessableEntity, code, out)
+
+	// Refund remaining 74 EGP to clear card_clearing back to zero.
+	code, out = f.call(f.admin(f.shop), "refundOnlineInvoicePayment", map[string]any{
+		"invoice_id": invoice, "amount": 74, "reason": "Full return",
+	})
+	require.Equal(t, http.StatusOK, code, out)
+	ledger = f.ledger(f.shop)
+	require.InDelta(t, 0, ledger["card_clearing"], 1e-9, "%v", ledger)
+	require.InDelta(t, 114, ledger["accounts_receivable"], 1e-9, "%v", ledger)
 }

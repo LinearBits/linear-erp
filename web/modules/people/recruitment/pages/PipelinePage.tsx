@@ -27,7 +27,7 @@ import { Segments } from '@erp/components/Segments';
 import { ConfirmDialog } from '@erp/components/Sheet';
 import { LoadFailed, noMatchesEmpty, SearchField } from '@erp/components/HubParts';
 import { PanelBoundary } from '@erp/components/PanelBoundary';
-import { createInterviewSession, loadApplications, loadPostings } from '../data';
+import { createInterviewSession, loadApplications, loadPostings } from '../lib/data';
 import { errorText, interviewLink, newRecordLink } from '../lib/links';
 import {
   canMoveApplication,
@@ -181,7 +181,7 @@ export default function PipelinePage() {
   };
 
   return (
-    <ErpPage
+    <ErpPage size="large"
       icon={KanbanSquareIcon}
       eyebrow="Recruitment"
       title="Pipeline"

@@ -1,5 +1,5 @@
 import { describe, expect, it, vi } from 'vitest';
-import type { LabelNodeShape, ProjectSummary } from '../types';
+import type { LabelNodeShape, ProjectSummary } from '../lib/types';
 import { DEFAULT_SETTINGS } from '../store/defaults';
 import {
   filterGalleryTemplates,

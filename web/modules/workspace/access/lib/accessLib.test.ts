@@ -1,6 +1,6 @@
 import { beforeAll, describe, expect, it } from 'vitest';
 import { registerRbacAliases } from '@linearbits/sdk';
-import { summarizePermissions } from '../roles';
+import { summarizePermissions } from './roles';
 import {
   buildPeopleGrid,
   assignmentState,

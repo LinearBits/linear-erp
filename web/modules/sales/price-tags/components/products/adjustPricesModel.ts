@@ -1,4 +1,4 @@
-import type { Product, ProjectSettings } from '../../types';
+import type { Product, ProjectSettings } from '../../lib/types';
 import { chargedPrice, formatMoney, parsePriceInput, toWesternDigits } from '../../lib/pricing';
 import { formatOfferDate } from '../../lib/dates';
 import {

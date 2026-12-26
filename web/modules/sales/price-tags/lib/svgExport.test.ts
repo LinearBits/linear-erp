@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import type { LabelData, Product, ResolvedLabel, ResolvedTextPrimitive, TextRun } from '../types';
+import type { LabelData, Product, ResolvedLabel, ResolvedTextPrimitive, TextRun } from './types';
 import { DEFAULT_SETTINGS } from '../store/defaults';
 import { DEFAULT_TEXT_STYLE } from './elementFactory';
 import { resolveLabel } from './labelRender';

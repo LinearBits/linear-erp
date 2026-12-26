@@ -1,4 +1,4 @@
-import type { Minor } from '../types';
+import type { Minor } from './types';
 
 const FLOAT_NOISE = 1e6;
 

@@ -3,7 +3,7 @@ import { cleanup, fireEvent, render, screen, waitFor } from '@testing-library/re
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { emptyDoc } from '../../store/defaults';
 import { useProjectStore } from '../../store/projectStore';
-import type { Product } from '../../types';
+import type { Product } from '../../lib/types';
 import { GeneratePopover } from './GeneratePopover';
 import { ProductEditDialog } from './ProductEditDialog';
 import { ProductEditForm } from './ProductEditForm';

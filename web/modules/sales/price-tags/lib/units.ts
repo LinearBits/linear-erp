@@ -1,4 +1,4 @@
-import type { PageSizeId } from '../types';
+import type { PageSizeId } from './types';
 
 /** CSS reference pixel: 96 dpi. */
 export const MM_TO_PX = 3.7795275590551185;

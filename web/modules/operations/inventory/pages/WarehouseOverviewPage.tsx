@@ -192,7 +192,7 @@ export default function WarehouseOverviewPage() {
   const columns = warehouseColumns(valueText, stockPending);
 
   return (
-    <ErpPage
+    <ErpPage size="large"
       icon={WarehouseIcon}
       eyebrow="Inventory"
       title="Warehouses at a glance"

@@ -1,7 +1,7 @@
 import { useEffect, useId, useRef, useState } from 'react';
 import { CopyIcon, DownloadIcon, FolderOpenIcon, PencilIcon, Trash2Icon } from 'lucide-react';
 import { formatDateTime } from '@erp/kit/format';
-import type { ProjectDoc, ProjectSummary } from '../types';
+import type { ProjectDoc, ProjectSummary } from '../lib/types';
 import { listProjects } from '../store/persistence';
 import {
   cleanProjectName,

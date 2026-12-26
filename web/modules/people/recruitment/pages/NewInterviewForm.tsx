@@ -4,7 +4,7 @@ import { useErpResource } from '@erp-platform/api/useErpResource';
 import { ErpFormError, focusFirstInvalid } from '@erp/components/ErpFormError';
 import { LoadFailed } from '@erp/components/CommerceBlocks';
 import { ErpStack } from '@erp/components/PageKit';
-import { createInterviewSession, loadApplications, type InterviewSession } from '../data';
+import { createInterviewSession, loadApplications, type InterviewSession } from '../lib/data';
 import { errorText } from '../lib/links';
 import { interviewTitleFor } from '../lib/pipeline';
 

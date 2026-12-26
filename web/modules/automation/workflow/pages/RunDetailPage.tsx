@@ -45,14 +45,14 @@ import {
 } from '../lib/runs';
 import { errorMessage, listWorkflows, WORKFLOWS_KEY } from '../lib/workflowApi';
 import { runWaterfall } from '../lib/waterfall';
-import { Alert } from '../ui/Alert';
-import { JsonBlock } from '../ui/JsonBlock';
-import { TextLink } from '../ui/links';
-import { RunWaterfall } from '../ui/RunWaterfall';
-import { RunStatusChip } from '../ui/RunStatusChip';
-import { StepItem } from '../ui/RunStepItem';
-import { usePolling } from '../ui/usePolling';
-import { WhenCell } from '../ui/WhenCell';
+import { Alert } from '../components/Alert';
+import { JsonBlock } from '../components/JsonBlock';
+import { TextLink } from '../components/links';
+import { RunWaterfall } from '../components/RunWaterfall';
+import { RunStatusChip } from '../components/RunStatusChip';
+import { StepItem } from '../components/RunStepItem';
+import { usePolling } from '../components/usePolling';
+import { WhenCell } from '../components/WhenCell';
 
 const LIVE_POLL_MS = 2000;
 
@@ -141,7 +141,7 @@ export default function RunDetailPage() {
 
   if (!run) {
     return (
-      <ErpPage icon={PlayCircleIcon} eyebrow="Runs" title="Workflow run" actions={back} fill>
+      <ErpPage size="full" icon={PlayCircleIcon} eyebrow="Runs" title="Workflow run" actions={back} fill>
         {resource.error ? (
           <div className="flex flex-1 items-center justify-center p-8">
             <RecordLoadFailed
@@ -170,7 +170,7 @@ export default function RunDetailPage() {
   const started = formatDateTime(run.startedAt || run.createdAt);
 
   return (
-    <ErpPage
+    <ErpPage size="default"
       icon={PlayCircleIcon}
       eyebrow="Runs"
       title={name}

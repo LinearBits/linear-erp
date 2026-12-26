@@ -16,8 +16,8 @@ import { LoadFailed } from '@erp/components/HubParts';
 import { useListCursor } from '@erp/components/pageKeys';
 import { ErpStack, ErpToolbar } from '@erp/components/PageKit';
 import { healthChipTone, onHandByVariant, variantPrice } from '../lib/product';
-import { TextLink } from '../ui/links';
-import { VariantCompareSheet } from '../ui/VariantCompareSheet';
+import { TextLink } from '../components/links';
+import { VariantCompareSheet } from '../components/VariantCompareSheet';
 import { useProductLevels, useProductVariants } from './ProductDetailParts';
 
 const PRICING_LABEL: Readonly<Record<string, string>> = {

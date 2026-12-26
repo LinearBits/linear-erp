@@ -9,7 +9,7 @@ import { ErpFormError } from '@erp/components/ErpFormError';
 import { LoadFailed } from '@erp/components/CommerceBlocks';
 import { ErpStack } from '@erp/components/PageKit';
 import { ConfirmDialog } from '@erp/components/Sheet';
-import { roleLabel, summarizePermissions, type PermissionLine } from '../roles';
+import { roleLabel, summarizePermissions, type PermissionLine } from '../lib/roles';
 import { errorText } from '../lib/format';
 import { resourceLabel } from '../lib/permissionAreas';
 import { isSystemRole, roleName, text } from '../lib/roleRecords';
@@ -21,9 +21,9 @@ import {
   recordsSentence,
   type RoleSettings,
 } from '../lib/roleRules';
-import { DetailList } from '../ui/DetailList';
-import { GrantList } from '../ui/GrantList';
-import { PairWarning } from '../ui/PairWarning';
+import { DetailList } from '../components/DetailList';
+import { GrantList } from '../components/GrantList';
+import { PairWarning } from '../components/PairWarning';
 import { refreshRoles, RoleEditor } from './RoleEditor';
 
 interface RoleAccess {

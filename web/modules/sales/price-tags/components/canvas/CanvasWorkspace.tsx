@@ -35,7 +35,7 @@ import {
   Trash2Icon,
 } from 'lucide-react';
 import '@xyflow/react/dist/style.css';
-import type { LabelData, LabelNodeShape } from '../../types';
+import type { LabelData, LabelNodeShape } from '../../lib/types';
 import { hasElementsOnClipboard, pasteElementsFromClipboard } from '../../lib/elementClipboard';
 import { isTypingTarget } from '../../lib/typingTarget';
 import { useProjectStore } from '../../store/projectStore';

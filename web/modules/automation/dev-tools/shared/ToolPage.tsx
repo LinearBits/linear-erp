@@ -26,7 +26,7 @@ export function ToolPage({
     };
   }, []);
   return (
-    <ErpPage
+    <ErpPage size="full"
       icon={meta.icon}
       title={meta.title}
       description={meta.description}

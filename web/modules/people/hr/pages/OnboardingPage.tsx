@@ -31,8 +31,8 @@ import { StatTile, StatTileSkeleton } from '@erp/components/charts/StatParts';
 import { KpiStripSkeleton, LoadFailed as InlineLoadFailed } from '@erp/components/CommerceBlocks';
 import { KpiRow, LoadFailed, NoMatches, SearchField } from '@erp/components/HubParts';
 import { useListCursor } from '@erp/components/pageKeys';
-import { loadChecklists } from '../data';
-import { useDepartments, usePatchParams, useStaff } from '../hooks';
+import { loadChecklists } from '../lib/data';
+import { useDepartments, usePatchParams, useStaff } from '../hooks/hooks';
 import {
   filterRoster,
   isCurrent,
@@ -40,8 +40,8 @@ import {
   onboardingTotals,
   type RosterFilter,
 } from '../lib/people';
-import { Checklist } from '../ui/onboarding/Checklist';
-import { RosterItem, type RosterLayout } from '../ui/onboarding/RosterItem';
+import { Checklist } from '../components/onboarding/Checklist';
+import { RosterItem, type RosterLayout } from '../components/onboarding/RosterItem';
 
 const NEW_HIRE_DAYS = 90;
 const FILTER_VALUES: readonly RosterFilter[] = ['all', 'open', 'none', 'done'];
@@ -165,7 +165,7 @@ export default function OnboardingPage() {
   );
 
   return (
-    <ErpPage
+    <ErpPage size="full"
       icon={ClipboardCheckIcon}
       eyebrow="HR"
       title="Onboarding"

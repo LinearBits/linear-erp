@@ -36,11 +36,11 @@ import {
 } from '../lib/liabilities';
 import { LIABILITIES_PATH, REMITTANCES_PATH } from '../lib/paths';
 import { num } from '../lib/values';
-import { LiabilityActivity } from '../ui/LiabilityActivity';
-import { LiabilityMonths, MONTHS_VIEW_OPTIONS, MONTHS_VIEWS } from '../ui/LiabilityMonths';
-import { OwedTiles } from '../ui/OwedTiles';
-import { RemitSheet, type Remitting } from '../ui/RemitSheet';
-import { SectionLoadFailed } from '../ui/SectionLoadFailed';
+import { LiabilityActivity } from '../components/LiabilityActivity';
+import { LiabilityMonths, MONTHS_VIEW_OPTIONS, MONTHS_VIEWS } from '../components/LiabilityMonths';
+import { OwedTiles } from '../components/OwedTiles';
+import { RemitSheet, type Remitting } from '../components/RemitSheet';
+import { SectionLoadFailed } from '../components/SectionLoadFailed';
 
 const RUN_FIELDS = [
   'id',
@@ -172,7 +172,7 @@ export default function LiabilityCalendarPage() {
   const landOnOwed = useFocusRescue(owedRef);
 
   return (
-    <ErpPage
+    <ErpPage size="full"
       icon={CalendarClockIcon}
       eyebrow="Payroll"
       title="Liabilities due"

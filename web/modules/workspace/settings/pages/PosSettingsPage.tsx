@@ -22,13 +22,13 @@ import { ErpPage } from '@erp/components/ErpPage';
 import { KpiRow, LoadFailed } from '@erp/components/HubParts';
 import { RefreshButton } from '@erp/components/RefreshButton';
 import { StatTile, StatTileSkeleton } from '@erp/components/charts/StatParts';
-import { currentRuleValues, ruleGroup } from '../storeRules';
+import { currentRuleValues, ruleGroup } from '../lib/storeRules';
 import { TENDERS, readRegisters } from '../lib/posSettings';
 import { unreadableHint } from '../lib/common';
 import { RulesForm } from '../components/RulesForm';
 import { BusinessSettingsLayout, SettingsGroup } from '../components/BusinessSettingsLayout';
 import { AppOffState, type SettingsLink } from '../components/SettingsParts';
-import { useModuleSettingsRows, useModulesOn } from '../data';
+import { useModuleSettingsRows, useModulesOn } from '../lib/data';
 import { useSettingFocus } from '../components/useSettingFocus';
 import { useSettingsRefresh } from '../components/useSettingsRefresh';
 import { FeatureSwitches, TerminalConfigPanel } from './PosPanels';
@@ -143,7 +143,7 @@ export default function PosSettingsPage() {
   });
 
   return (
-    <ErpPage
+    <ErpPage size="default"
       icon={StoreIcon}
       eyebrow="Settings"
       title="POS settings"

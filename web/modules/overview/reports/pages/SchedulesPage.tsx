@@ -38,9 +38,9 @@ import {
   type ScheduleDraft,
   type SchedulesPageData,
 } from '../lib/schedules';
-import { RunOutcome, ScheduleRunsSheet } from '../ui/ScheduleRuns';
-import { ScheduleSheet } from '../ui/ScheduleSheet';
-import { useQueryPatch } from '../useReportParams';
+import { RunOutcome, ScheduleRunsSheet } from '../components/ScheduleRuns';
+import { ScheduleSheet } from '../components/ScheduleSheet';
+import { useQueryPatch } from '../hooks/useReportParams';
 
 const RECHECK_MS = 3000;
 const NEW = 'new';
@@ -257,7 +257,7 @@ export default function SchedulesPage() {
   );
 
   return (
-    <ErpPage
+    <ErpPage size="full"
       icon={CalendarClockIcon}
       eyebrow="Reports"
       title="Email schedules"

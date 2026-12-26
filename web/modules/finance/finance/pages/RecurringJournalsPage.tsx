@@ -26,8 +26,8 @@ import { journalPostHeld } from '../lib/approvalHold';
 import { FREQUENCIES, type JournalSchedules, type ScheduledJournal } from '../lib/journalSchedule';
 import { LEDGER_CACHES } from '../lib/ledgerCaches';
 import { financePath, journalPath } from '../lib/links';
-import { Notice } from '../ui/Notice';
-import { PanelSkeleton } from '../ui/ReportParts';
+import { Notice } from '../components/Notice';
+import { PanelSkeleton } from '../components/ReportParts';
 
 const LINK = cn(focusRing, 'rounded text-[var(--eh-ink,var(--accent))] hover:underline');
 const dayOf = (iso: string | undefined) => (iso ? dayMediumLabel(iso) : '');

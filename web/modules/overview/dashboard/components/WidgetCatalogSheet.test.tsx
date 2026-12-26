@@ -8,7 +8,7 @@ import { resetAccountCloudStorageForTests } from '@/lib/persistence/accountCloud
 import { resetAccountSessionForTests } from '@/lib/session/accountSession';
 import { DEFAULT_ERP_PREFS, updateErpPrefs } from '@erp/hooks/useErpPrefs';
 import { DEFAULT_DASHBOARD_LAYOUT } from '../lib/dashboardLayout';
-import { useDashboardDisplay } from '../useDashboardDisplay';
+import { useDashboardDisplay } from '../hooks/useDashboardDisplay';
 import { WidgetCatalogSheet } from './WidgetCatalogSheet';
 
 function Harness() {

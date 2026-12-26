@@ -18,7 +18,7 @@ import {
   type DashboardLayout,
   type DashboardWidgetId,
 } from '../lib/dashboardLayout';
-import type { DashboardDisplay } from '../useDashboardDisplay';
+import type { DashboardDisplay } from '../hooks/useDashboardDisplay';
 import { announceMove, IconButton, SpanPicker } from './ArrangeControls';
 import { WIDGET_ICONS } from './widgetIcons';
 

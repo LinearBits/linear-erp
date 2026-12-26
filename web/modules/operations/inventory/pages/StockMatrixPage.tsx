@@ -31,7 +31,7 @@ import { RefreshButton } from '@erp/components/RefreshButton';
 import { Segments } from '@erp/components/Segments';
 import { CHIP_TONE } from '@erp/components/tones';
 import { TextLink } from '../components/links';
-import { refreshStock } from '../fields';
+import { refreshStock } from '../lib/fields';
 import { buildMatrixRows, columnTotals, filterRows, markLow, type MatrixRow } from '../lib/matrix';
 import { stockLevelsOf } from '../lib/stockReads';
 import { StockMatrixReview } from './StockMatrixReview';
@@ -291,7 +291,7 @@ export default function StockMatrixPage() {
     ) : undefined;
 
   return (
-    <ErpPage
+    <ErpPage size="full"
       icon={Grid3x3Icon}
       eyebrow="Inventory"
       title="Stock by warehouse"

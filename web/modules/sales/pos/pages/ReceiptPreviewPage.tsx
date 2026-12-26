@@ -54,7 +54,7 @@ export default function ReceiptPreviewPage() {
   );
 
   return (
-    <ErpPage
+    <ErpPage size="default"
       icon={ReceiptTextIcon}
       eyebrow="Point of sale"
       title="Receipt preview"

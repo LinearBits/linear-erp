@@ -89,7 +89,7 @@ import ChartOfAccountsTreePage from './ChartOfAccountsTreePage';
 import CurrencyPage from './CurrencyPage';
 import ExpenseBoardPage from './ExpenseBoardPage';
 import FinanceDashboardPage from './FinanceDashboardPage';
-import { FinanceShortcuts } from '../ui/DashboardParts';
+import { FinanceShortcuts } from '../components/DashboardParts';
 import PeriodClosePage from './PeriodClosePage';
 import TaxCompliancePage from './TaxCompliancePage';
 

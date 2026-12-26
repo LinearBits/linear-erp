@@ -1,7 +1,7 @@
 import { useEffect, useId, useRef, useState } from 'react';
 import type { JSX } from 'react';
 import { ImageIcon, ImagePlusIcon, MinusIcon, PlusIcon } from 'lucide-react';
-import type { CurrencyCode, Product } from '../../types';
+import type { CurrencyCode, Product } from '../../lib/types';
 import { useProjectStore } from '../../store/projectStore';
 import {
   chargedPrice,

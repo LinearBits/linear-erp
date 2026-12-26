@@ -16,7 +16,7 @@ import { RefreshButton } from '@erp/components/RefreshButton';
 import { Segments } from '@erp/components/Segments';
 import { LoadFailed } from '@erp/components/HubParts';
 import { PanelBoundary } from '@erp/components/PanelBoundary';
-import { useDepartments, usePatchParams, useStaff } from '../hooks';
+import { useDepartments, usePatchParams, useStaff } from '../hooks/hooks';
 import {
   departmentForest,
   flattenForest,
@@ -98,7 +98,7 @@ export default function OrgChartPage() {
   const failed = (staff.error && !staff.data) || (departments.error && !departments.data);
 
   return (
-    <ErpPage
+    <ErpPage size="full"
       icon={NetworkIcon}
       eyebrow="HR"
       title="Org chart"

@@ -3,7 +3,7 @@ import { HardDriveIcon, PlusIcon, TriangleAlertIcon } from 'lucide-react';
 import { formatDecimal } from '@erp/kit/format';
 import { requestConfirm } from '@/lib/chrome/confirmDialogStore';
 import { countLabel as plural } from '@/lib/utils/plural';
-import type { ProjectSettings, ProjectSummary } from '../../types';
+import type { ProjectSettings, ProjectSummary } from '../../lib/types';
 import { useProjectStore } from '../../store/projectStore';
 import { listProjects } from '../../store/persistence';
 import {

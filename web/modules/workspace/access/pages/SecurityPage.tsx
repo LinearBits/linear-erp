@@ -11,11 +11,11 @@ import { ErpStack } from '@erp/components/PageKit';
 import { RefreshButton } from '@erp/components/RefreshButton';
 import { StatTile, StatTileSkeleton } from '@erp/components/charts/StatParts';
 import { KpiRow } from '@erp/components/HubParts';
-import { AuditLinks } from '../ui/AuditLinks';
-import { getIpAllowlist, getMfaPolicy, getSsoConfig } from '../workspace';
-import { canDeleteWorkspace, isWorkspaceOwner, MFA_OPTIONS } from '../workspaceAdmin';
-import { useErpAuthMode } from '../authMode';
-import { LinearBitsSignInPanel } from '../ui/LinearBitsSignInPanel';
+import { AuditLinks } from '../components/AuditLinks';
+import { getIpAllowlist, getMfaPolicy, getSsoConfig } from '../lib/workspace';
+import { canDeleteWorkspace, isWorkspaceOwner, MFA_OPTIONS } from '../lib/workspaceAdmin';
+import { useErpAuthMode } from '../lib/authMode';
+import { LinearBitsSignInPanel } from '../components/LinearBitsSignInPanel';
 import { DangerZoneSection } from './SecurityDangerZone';
 import { WorkspaceCopySection } from './SecurityWorkspaceCopy';
 import { AllowlistSection, MfaSection } from './SecuritySignInSections';
@@ -50,7 +50,7 @@ export default function SecurityPage() {
   const mfaLabel = MFA_OPTIONS.find((o) => o.value === mfa.data)?.label;
 
   return (
-    <ErpPage
+    <ErpPage size="default"
       icon={ShieldCheckIcon}
       eyebrow="Workspace"
       title="Security"

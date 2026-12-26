@@ -1,4 +1,4 @@
-import type { FontToken, FontWeight } from '../types';
+import type { FontToken, FontWeight } from './types';
 
 export interface FontFileRef {
   weight: FontWeight;

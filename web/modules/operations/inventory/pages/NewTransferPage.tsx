@@ -18,7 +18,7 @@ import { RefPicker } from '@erp/components/RefPicker';
 import { ConfirmDialog } from '@erp/components/Sheet';
 import { readTransferLink, type TransferDraft } from '@erp/kit/transferDraft';
 import { useUnsavedChanges } from '@erp/components/UnsavedChanges';
-import { PRODUCT_REF, refreshStock, VARIANT_REF } from '../fields';
+import { PRODUCT_REF, refreshStock, VARIANT_REF } from '../lib/fields';
 import {
   availableQuantity,
   firstOverdrawnLine,
@@ -320,7 +320,7 @@ export default function NewTransferPage() {
   };
 
   return (
-    <ErpPage
+    <ErpPage size="default"
       icon={ArrowLeftRightIcon}
       eyebrow="Inventory"
       title="New transfer"

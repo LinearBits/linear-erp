@@ -4,7 +4,7 @@ import { emptyDoc } from '../store/defaults';
 import { exportProjectJson, listProjects, loadProject } from '../store/persistence';
 import { useProjectStore } from '../store/projectStore';
 import { MemoryStorage } from '../test/memoryStorage';
-import type { LabelNodeShape } from '../types';
+import type { LabelNodeShape } from '../lib/types';
 import { importProjectFile } from './importProject';
 
 const confirmMock = vi.hoisted(() => vi.fn<(options: ConfirmOptions) => Promise<boolean>>());

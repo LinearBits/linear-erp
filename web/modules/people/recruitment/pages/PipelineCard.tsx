@@ -5,7 +5,7 @@ import { chromeText, cn, focusRing } from '@linearbits/sdk/ui';
 import { dayShortLabel } from '@erp/kit/days';
 import { applicationLink } from '../lib/links';
 import type { Application } from '../lib/pipeline';
-import { LinearJobsBadge } from '../ui/LinearJobsBadge';
+import { LinearJobsBadge } from '../components/LinearJobsBadge';
 
 /** One candidate on the pipeline board: name (to the record), opening, contact, and source. */
 export function PipelineCard({

@@ -1,4 +1,4 @@
-import type { UnitOfMeasure } from '../types';
+import type { UnitOfMeasure } from './types';
 
 const UNIT_ALIASES: Record<string, UnitOfMeasure> = {
   kilo: 'kg',

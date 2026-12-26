@@ -80,7 +80,7 @@ vi.mock('@erp/components/ErpPage', () => ({
     </section>
   ),
 }));
-vi.mock('../useAdvisors', () => ({
+vi.mock('../hooks/useAdvisors', () => ({
   useAdvisors: () => ({
     data: undefined,
     loading: false,
@@ -91,7 +91,7 @@ vi.mock('../useAdvisors', () => ({
     pending: false,
   }),
 }));
-vi.mock('../useDashboardDisplay', () => ({
+vi.mock('../hooks/useDashboardDisplay', () => ({
   useDashboardDisplay: () => ({
     charts: false,
     setCharts: vi.fn(),
@@ -99,7 +99,7 @@ vi.mock('../useDashboardDisplay', () => ({
     setComparisons: vi.fn(),
   }),
 }));
-vi.mock('../useDashboardLayout', async () => {
+vi.mock('../hooks/useDashboardLayout', async () => {
   const { useState } = await import('react');
   const { DEFAULT_DASHBOARD_LAYOUT } = await import('../lib/dashboardLayout');
   type Layout = typeof DEFAULT_DASHBOARD_LAYOUT;

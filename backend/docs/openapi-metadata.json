@@ -4846,8 +4846,10 @@
     "getMyShifts",
     "getMyTraining",
     "getOnlineOrderPage",
+    "getOnlineOrderPushConfig",
     "getOnlinePaymentAttempts",
     "getOnlinePayments",
+    "getOnlineRefundJobs",
     "getOpenItems",
     "getOpeningBalances",
     "getOrderDeposits",
@@ -4972,6 +4974,7 @@
     "listMadeItems",
     "listMakeableItems",
     "listMentionableMembers",
+    "listOnlineOrderMessages",
     "listOnlineOrders",
     "listPendingRefunds",
     "listPendingSaleJournals",
@@ -5079,6 +5082,7 @@
     "refreshSegment",
     "refundCredit",
     "refundExchangeCredit",
+    "refundOnlineInvoicePayment",
     "refundOnlineOrder",
     "refundOrderDeposit",
     "registerWebhook",
@@ -5132,6 +5136,7 @@
     "resumeSubscription",
     "retireCustomField",
     "retryDeadLetter",
+    "retryOnlineRefundJob",
     "retryPendingSaleJournals",
     "retryRefusedStockPosting",
     "returnKeptDeposit",
@@ -5213,6 +5218,7 @@
     "submitRmaRequest",
     "submitTaxReport",
     "submitTimesheet",
+    "subscribeOnlineOrderPush",
     "suspendMembership",
     "suspendVendor",
     "takeOrderDeposit",
@@ -5226,6 +5232,7 @@
     "undoMadeItems",
     "undoReservationDeposit",
     "unmatchBankStatementLine",
+    "unsubscribeOnlineOrderPush",
     "updateCustomRolePermissions",
     "updateHRSettings",
     "updateKitchenTicketStatus",
@@ -5337,8 +5344,10 @@
     "getMyShifts",
     "getMyTraining",
     "getOnlineOrderPage",
+    "getOnlineOrderPushConfig",
     "getOnlinePaymentAttempts",
     "getOnlinePayments",
+    "getOnlineRefundJobs",
     "getOpenItems",
     "getOpeningBalances",
     "getOrderDeposits",
@@ -5449,6 +5458,7 @@
     "listMadeItems",
     "listMakeableItems",
     "listMentionableMembers",
+    "listOnlineOrderMessages",
     "listOnlineOrders",
     "listPendingRefunds",
     "listPendingSaleJournals",
@@ -6566,11 +6576,17 @@
       "offset"
     ],
     "getOnlineOrderPage": [],
+    "getOnlineOrderPushConfig": [
+      "endpoint"
+    ],
     "getOnlinePaymentAttempts": [
       "invoice_id",
       "needs_review"
     ],
     "getOnlinePayments": [],
+    "getOnlineRefundJobs": [
+      "status"
+    ],
     "getOpenItems": [
       "as_of",
       "party_id",
@@ -7065,6 +7081,10 @@
       "ids",
       "limit",
       "q"
+    ],
+    "listOnlineOrderMessages": [
+      "order_id",
+      "register_id"
     ],
     "listOnlineOrders": [
       "register_id"
@@ -7644,6 +7664,11 @@
       "return_id",
       "session_id"
     ],
+    "refundOnlineInvoicePayment": [
+      "amount",
+      "invoice_id",
+      "reason"
+    ],
     "refundOnlineOrder": [
       "order_id",
       "register_id",
@@ -7902,6 +7927,9 @@
     ],
     "retryDeadLetter": [
       "log_id"
+    ],
+    "retryOnlineRefundJob": [
+      "id"
     ],
     "retryPendingSaleJournals": [
       "limit"
@@ -8345,6 +8373,13 @@
     "submitTimesheet": [
       "id"
     ],
+    "subscribeOnlineOrderPush": [
+      "auth",
+      "endpoint",
+      "p256dh",
+      "register_id",
+      "user_agent"
+    ],
     "suspendMembership": [
       "id",
       "reason"
@@ -8422,6 +8457,9 @@
     ],
     "unmatchBankStatementLine": [
       "statement_line_id"
+    ],
+    "unsubscribeOnlineOrderPush": [
+      "endpoint"
     ],
     "updateCustomRolePermissions": [
       "data_scope",
