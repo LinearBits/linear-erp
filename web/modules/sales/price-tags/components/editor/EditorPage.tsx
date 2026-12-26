@@ -18,10 +18,7 @@ import { DesignPanel } from '../design/DesignPanel';
 import { InspectorPanel } from '../inspector/InspectorPanel';
 import { revealLayersPanel } from '../inspector/LayersPanel';
 import { Toolbar } from './Toolbar';
-import { CommandPalette } from './StudioTools';
-import { PreflightDialog } from './PreflightDialog';
 import { PropsDialog } from './PropsDialog';
-import { ShortcutDialog } from './ShortcutDialog';
 import {
   commandLetter,
   detectShortcutPlatform,
@@ -43,6 +40,15 @@ const PLATFORM = detectShortcutPlatform();
 
 const FindReplaceDialog = lazy(() =>
   import('./FindReplaceDialog').then((module) => ({ default: module.FindReplaceDialog })),
+);
+const CommandPalette = lazy(() =>
+  import('./StudioTools').then((module) => ({ default: module.CommandPalette })),
+);
+const PreflightDialog = lazy(() =>
+  import('./StudioTools').then((module) => ({ default: module.PreflightDialog })),
+);
+const ShortcutDialog = lazy(() =>
+  import('./StudioTools').then((module) => ({ default: module.ShortcutDialog })),
 );
 const SheetPreview = lazy(() =>
   import('../sheet/SheetPreview').then((module) => ({
@@ -489,28 +495,34 @@ export function EditorPage({ banner, onOpenTemplates, onGoHome }: EditorPageProp
           </Suspense>
         </DialogBoundary>
       ) : null}
-      <CommandPalette
-        open={commandOpen}
-        focusMode={focusMode}
-        onClose={() => setCommandOpen(false)}
-        onOpenExport={openExport}
-        onCopyDesignImage={hasDesigns && copySupported ? copyCurrentDesign : undefined}
-        onPrintAlignmentTest={printAlignmentTest}
-        onAddProduct={addProduct}
-        onOpenImport={openImport}
-        onOpenPhotoMatch={openPhotoMatch}
-        onOpenTemplates={onOpenTemplates}
-        onOpenPreflight={openPreflight}
-        onOpenShortcuts={openShortcuts}
-        onOpenFind={openFind}
-        onOpenSettings={openSettings}
-        onOpenProps={openProps}
-        onGoHome={onGoHome}
-        onToggleFocus={toggleFocus}
-        onSetView={setView}
-        onOpenPanel={openPanel}
-        onShowLayers={showLayers}
-      />
+      {commandOpen ? (
+        <DialogBoundary name="Command palette" onClose={() => setCommandOpen(false)}>
+          <Suspense fallback={null}>
+            <CommandPalette
+              open
+              focusMode={focusMode}
+              onClose={() => setCommandOpen(false)}
+              onOpenExport={openExport}
+              onCopyDesignImage={hasDesigns && copySupported ? copyCurrentDesign : undefined}
+              onPrintAlignmentTest={printAlignmentTest}
+              onAddProduct={addProduct}
+              onOpenImport={openImport}
+              onOpenPhotoMatch={openPhotoMatch}
+              onOpenTemplates={onOpenTemplates}
+              onOpenPreflight={openPreflight}
+              onOpenShortcuts={openShortcuts}
+              onOpenFind={openFind}
+              onOpenSettings={openSettings}
+              onOpenProps={openProps}
+              onGoHome={onGoHome}
+              onToggleFocus={toggleFocus}
+              onSetView={setView}
+              onOpenPanel={openPanel}
+              onShowLayers={showLayers}
+            />
+          </Suspense>
+        </DialogBoundary>
+      ) : null}
       {findOpen !== undefined ? (
         <DialogBoundary name="Find and replace" onClose={closeFind}>
           <Suspense fallback={null}>
@@ -518,7 +530,13 @@ export function EditorPage({ banner, onOpenTemplates, onGoHome }: EditorPageProp
           </Suspense>
         </DialogBoundary>
       ) : null}
-      <ShortcutDialog open={shortcutsOpen} onClose={() => setShortcutsOpen(false)} />
+      {shortcutsOpen ? (
+        <DialogBoundary name="Keyboard shortcuts" onClose={() => setShortcutsOpen(false)}>
+          <Suspense fallback={null}>
+            <ShortcutDialog open onClose={() => setShortcutsOpen(false)} />
+          </Suspense>
+        </DialogBoundary>
+      ) : null}
       <PropsDialog open={propsOpen} onClose={() => setPropsOpen(false)} />
       {settingsOpen ? (
         <DialogBoundary name="Project settings" onClose={() => setSettingsOpen(false)}>
@@ -527,14 +545,18 @@ export function EditorPage({ banner, onOpenTemplates, onGoHome }: EditorPageProp
           </Suspense>
         </DialogBoundary>
       ) : null}
-      <DialogBoundary name="Check before printing" onClose={() => setPreflightOpen(false)}>
-        <PreflightDialog
-          open={preflightOpen}
-          onClose={() => setPreflightOpen(false)}
-          onExport={openExport}
-          onJump={jumpToFix}
-        />
-      </DialogBoundary>
+      {preflightOpen ? (
+        <DialogBoundary name="Check before printing" onClose={() => setPreflightOpen(false)}>
+          <Suspense fallback={null}>
+            <PreflightDialog
+              open
+              onClose={() => setPreflightOpen(false)}
+              onExport={openExport}
+              onJump={jumpToFix}
+            />
+          </Suspense>
+        </DialogBoundary>
+      ) : null}
       <div className="editor__print-note">
         <h1>Print from the Export dialog</h1>
         <p>
