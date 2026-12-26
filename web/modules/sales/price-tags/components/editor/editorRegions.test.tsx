@@ -106,6 +106,23 @@ describe('studio regions', () => {
     expect(screen.getByRole('dialog', { name: 'Element properties' })).toBeTruthy();
   });
 
+  it('keeps the search text when Find and replace is closed and reopened', async () => {
+    broken.canvas = false;
+    broken.inspector = false;
+    openStudio();
+    const find = () =>
+      fireEvent.keyDown(document.body, { code: 'KeyF', key: 'F', ctrlKey: true, shiftKey: true });
+
+    find();
+    const input = await screen.findByLabelText('Find');
+    fireEvent.change(input, { target: { value: 'sale' } });
+    fireEvent.click(screen.getByRole('button', { name: 'Close find and replace' }));
+    expect(screen.queryByLabelText('Find')).toBeNull();
+
+    find();
+    expect(await screen.findByDisplayValue('sale')).toBeTruthy();
+  });
+
   it('loads the print sheet only when selected and keeps the design view available', async () => {
     broken.canvas = false;
     broken.inspector = false;
