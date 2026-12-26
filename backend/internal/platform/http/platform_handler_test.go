@@ -140,6 +140,30 @@ func TestRequireTenantContext_PlatformSuperuser_SysAdminLogWithoutTenantHeaderAl
 	assert.Equal(t, http.StatusNoContent, rr.Code)
 }
 
+func TestDeletedWorkspaceListWithoutTenant(t *testing.T) {
+	handler := RequireTenantContext(dbgenTenantAdapter{dbgen.New(new(MockDBTX))})(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		w.WriteHeader(http.StatusNoContent)
+	}))
+	for _, tc := range []struct {
+		role, function string
+		want           int
+	}{
+		{"platform_admin", "getPlatformDeletedWorkspaces", http.StatusNoContent},
+		{"tenant_admin", "getPlatformDeletedWorkspaces", http.StatusUnauthorized},
+		{"platform_admin", "getPlatformDeletedWorkspaceContents", http.StatusBadRequest},
+		{"platform_admin", "platformRestoreTenant", http.StatusBadRequest},
+		{"platform_admin", "platformHoldWorkspaceErasure", http.StatusBadRequest},
+	} {
+		t.Run(tc.role+"/"+tc.function, func(t *testing.T) {
+			ctx := tenant.WithScope(context.Background(), tenant.Scope{UserID: "u1", Role: tc.role})
+			req := httptest.NewRequest(http.MethodPost, "/api/v1/functions/"+tc.function, nil).WithContext(ctx)
+			rr := httptest.NewRecorder()
+			handler.ServeHTTP(rr, req)
+			assert.Equal(t, tc.want, rr.Code)
+		})
+	}
+}
+
 func TestRequireTenantContext_PlatformSuperuser_CrossTenantEntitiesWithoutTenantHeaderAllowed(t *testing.T) {
 	cases := []string{
 		"/api/v1/entities/SubscriptionPlan?size=20",
