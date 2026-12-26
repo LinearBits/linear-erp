@@ -7,7 +7,7 @@ import {
   ShieldCheckIcon,
   ShoppingCartIcon,
 } from 'lucide-react';
-import { Btn, chromeText, cn, Field, INPUT_CLS, TextInput } from '@linearbits/sdk/ui';
+import { Btn, chromeText, cn, Field, INPUT_CLS, Tabs, TextInput } from '@linearbits/sdk/ui';
 import { pickRecordLabel } from '@erp/kit/entity';
 import { erpModulePath } from '@erp/erpPaths';
 import { useErpCan } from '@erp/hooks/useErpSession';
@@ -189,40 +189,39 @@ export function TerminalPairing({
       </header>
 
       {canAdminBind && (
-        <div
-          role="tablist"
+        <Tabs
+          unstyled
           aria-label="Pairing mode"
+          value={tab}
+          onChange={setTab}
           className="grid grid-cols-2 gap-1 rounded-[var(--radius)] border border-border-default bg-surface-75 p-0.5"
-        >
-          <button
-            tabIndex={0}
-            type="button"
-            role="tab"
-            aria-selected={tab === 'code'}
-            onClick={() => setTab('code')}
-            className={cn(
-              chromeText.xs,
-              'h-8 rounded-[calc(var(--radius)-2px)] font-medium transition-colors',
-              tab === 'code' ? 'bg-surface-200 text-ink shadow-xs' : 'text-ink3 hover:text-ink',
-            )}
-          >
-            Code / QR / NFC
-          </button>
-          <button
-            tabIndex={0}
-            type="button"
-            role="tab"
-            aria-selected={tab === 'admin'}
-            onClick={() => setTab('admin')}
-            className={cn(
-              chromeText.xs,
-              'h-8 rounded-[calc(var(--radius)-2px)] font-medium transition-colors',
-              tab === 'admin' ? 'bg-surface-200 text-ink shadow-xs' : 'text-ink3 hover:text-ink',
-            )}
-          >
-            Admin direct bind
-          </button>
-        </div>
+          items={[
+            {
+              id: 'code' as const,
+              label: 'Code / QR / NFC',
+              buttonProps: {
+                className: cn(
+                  chromeText.xs,
+                  'h-8 rounded-[calc(var(--radius)-2px)] font-medium transition-colors',
+                  tab === 'code' ? 'bg-surface-200 text-ink shadow-xs' : 'text-ink3 hover:text-ink',
+                ),
+              },
+            },
+            {
+              id: 'admin' as const,
+              label: 'Admin direct bind',
+              buttonProps: {
+                className: cn(
+                  chromeText.xs,
+                  'h-8 rounded-[calc(var(--radius)-2px)] font-medium transition-colors',
+                  tab === 'admin'
+                    ? 'bg-surface-200 text-ink shadow-xs'
+                    : 'text-ink3 hover:text-ink',
+                ),
+              },
+            },
+          ]}
+        />
       )}
 
       {tab === 'admin' && canAdminBind ? (

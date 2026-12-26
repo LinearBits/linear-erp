@@ -10,6 +10,7 @@ import {
   VariableIcon,
   XIcon,
 } from 'lucide-react';
+import { Tabs } from '@linearbits/sdk/ui';
 import type { CurrencyCode, ProjectSettings, ProjectSummary } from '../../lib/types';
 import { useModalDialog } from '../../hooks/useModalDialog';
 import { useProjectStore } from '../../store/projectStore';
@@ -189,52 +190,39 @@ export function ProjectSettingsDialog({
         </div>
 
         {/* Tab navigation */}
-        <div className="project-settings-dialog__tabs" role="tablist">
-          <button
-            tabIndex={0}
-            type="button"
-            role="tab"
-            aria-selected={tab === 'general'}
-            className={tab === 'general' ? 'is-active' : ''}
-            onClick={() => setTab('general')}
-          >
-            <StoreIcon size={14} aria-hidden="true" />
-            General &amp; Pricing
-          </button>
-          <button
-            tabIndex={0}
-            type="button"
-            role="tab"
-            aria-selected={tab === 'variables'}
-            className={tab === 'variables' ? 'is-active' : ''}
-            onClick={() => setTab('variables')}
-          >
-            <VariableIcon size={14} aria-hidden="true" />
-            Dynamic Variables
-          </button>
-          <button
-            tabIndex={0}
-            type="button"
-            role="tab"
-            aria-selected={tab === 'storage'}
-            className={tab === 'storage' ? 'is-active' : ''}
-            onClick={() => setTab('storage')}
-          >
-            <HardDriveIcon size={14} aria-hidden="true" />
-            Storage &amp; Backups
-          </button>
-          <button
-            tabIndex={0}
-            type="button"
-            role="tab"
-            aria-selected={tab === 'shortcuts'}
-            className={tab === 'shortcuts' ? 'is-active' : ''}
-            onClick={() => setTab('shortcuts')}
-          >
-            <KeyboardIcon size={14} aria-hidden="true" />
-            Shortcuts
-          </button>
-        </div>
+        <Tabs
+          unstyled
+          className="project-settings-dialog__tabs"
+          aria-label="Project settings sections"
+          value={tab}
+          onChange={setTab}
+          items={[
+            {
+              id: 'general' as const,
+              label: 'General & Pricing',
+              icon: <StoreIcon size={14} aria-hidden="true" />,
+              buttonProps: { className: tab === 'general' ? 'is-active' : '' },
+            },
+            {
+              id: 'variables' as const,
+              label: 'Dynamic Variables',
+              icon: <VariableIcon size={14} aria-hidden="true" />,
+              buttonProps: { className: tab === 'variables' ? 'is-active' : '' },
+            },
+            {
+              id: 'storage' as const,
+              label: 'Storage & Backups',
+              icon: <HardDriveIcon size={14} aria-hidden="true" />,
+              buttonProps: { className: tab === 'storage' ? 'is-active' : '' },
+            },
+            {
+              id: 'shortcuts' as const,
+              label: 'Shortcuts',
+              icon: <KeyboardIcon size={14} aria-hidden="true" />,
+              buttonProps: { className: tab === 'shortcuts' ? 'is-active' : '' },
+            },
+          ]}
+        />
 
         <div className="dialog__body project-settings-dialog__body">
           {tab === 'general' ? (

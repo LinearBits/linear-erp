@@ -9,6 +9,7 @@ import {
   TriangleAlertIcon,
   XIcon,
 } from 'lucide-react';
+import { Tabs } from '@linearbits/sdk/ui';
 import { useFocusRescue } from '@erp/components/focusRescue';
 import { formatCount, formatDecimal } from '@erp/kit/format';
 import { COPY_BUTTON, CopyAction, PANEL, SMALL_BUTTON } from '../shared/board';
@@ -310,27 +311,20 @@ export function CodeCard({ epoch, onFocus }: CardProps) {
           onCopy={epoch.copy}
         />
       </CardHeading>
-      <div
+      <Tabs
+        unstyled
         className="language-tabs nowheel mt-3 flex gap-1.5 overflow-x-auto"
-        role="tablist"
         aria-label="Programming languages"
-      >
-        {CODE_LANGUAGES.map((entry) => (
-          <button
-            tabIndex={0}
-            className={`min-h-7 shrink-0 rounded-lg px-2.5 text-[8px] font-bold transition max-[620px]:min-h-8 max-[620px]:flex-1 ${language === entry ? 'is-active bg-rose-500 text-white' : 'bg-panel2 text-ink3 hover:bg-rose-500 hover:text-white'}`}
-            key={entry}
-            onClick={() => {
-              epoch.setLanguage(entry);
-            }}
-            role="tab"
-            aria-selected={language === entry}
-            type="button"
-          >
-            {entry === 'JavaScript' ? 'JS' : entry}
-          </button>
-        ))}
-      </div>
+        value={language}
+        onChange={epoch.setLanguage}
+        items={CODE_LANGUAGES.map((entry) => ({
+          id: entry,
+          label: entry === 'JavaScript' ? 'JS' : entry,
+          buttonProps: {
+            className: `min-h-7 shrink-0 rounded-lg px-2.5 text-[8px] font-bold transition max-[620px]:min-h-8 max-[620px]:flex-1 ${language === entry ? 'is-active bg-rose-500 text-white' : 'bg-panel2 text-ink3 hover:bg-rose-500 hover:text-white'}`,
+          },
+        }))}
+      />
       <pre className="code-scroll nowheel mt-2 max-h-[108px] min-h-[108px] overflow-auto rounded-[14px] border border-white/10 bg-[#151720] p-3 text-[#c9ffd5] max-[820px]:max-h-[118px] max-[820px]:min-h-[118px]">
         <code className="whitespace-pre-wrap font-mono text-[8.5px] leading-relaxed">{code}</code>
       </pre>
