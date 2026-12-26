@@ -9,6 +9,7 @@ import (
 	"github.com/LinearBits/linear-erp/internal/modules/workflow/nodes"
 	wftypes "github.com/LinearBits/linear-erp/internal/modules/workflow/types"
 	authclaims "github.com/LinearBits/linear-erp/internal/platform/authcore/claims"
+	platformhttp "github.com/LinearBits/linear-erp/internal/platform/http"
 )
 
 const workflowResource = "workflow"
@@ -73,6 +74,10 @@ type HTTPDeps struct {
 	// the tenant derived from the request context.
 	// Optional: if nil, plugin-enablement check is skipped.
 	CheckPluginEnabled func(ctx context.Context) error
+	// TenantSecurity checks the workspace IP allowlist and sign-in rules on WS upgrade.
+	TenantSecurity platformhttp.TenantSecuritySource
+	// CompanyAccess checks user↔company membership on WS upgrade and periodic re-checks.
+	CompanyAccess func(ctx context.Context, userID, companyID, tenantID string) (bool, error)
 	// CheckViewByCtx performs an RBAC view-permission check from a plain context
 	// (the WebSocket session has no *http.Request after the upgrade). It gates
 	// the session: no state is sent and no room is joined without it.

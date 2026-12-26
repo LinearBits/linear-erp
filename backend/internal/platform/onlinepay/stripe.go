@@ -87,6 +87,10 @@ var _ Provider = (*Stripe)(nil)
 func (*Stripe) Name() string  { return StripeName }
 func (*Stripe) Title() string { return "Stripe" }
 
+// StripeAPIVersion pins every outbound Stripe API call to a reviewed contract
+// version so merchant account upgrades cannot silently change response shapes.
+const StripeAPIVersion = "2025-08-27.basil"
+
 func (*Stripe) WebhookEvents() []string {
 	return []string{
 		"checkout.session.completed",
@@ -94,6 +98,8 @@ func (*Stripe) WebhookEvents() []string {
 		"checkout.session.async_payment_failed",
 		"checkout.session.expired",
 		"charge.refunded",
+		"charge.refund.updated",
+		"refund.failed",
 	}
 }
 
@@ -215,6 +221,20 @@ func (b stripeSessionBody) checkout(eventType string) (*Checkout, error) {
 	if out.PaymentID != "" && !stripePayment.MatchString(out.PaymentID) {
 		return nil, errors.New("onlinepay: stripe sent a payment id of an unknown form")
 	}
+	var expandedPI struct {
+		LatestCharge struct {
+			BalanceTransaction struct {
+				Fee      int64  `json:"fee"`
+				Currency string `json:"currency"`
+			} `json:"balance_transaction"`
+		} `json:"latest_charge"`
+	}
+	if len(b.PaymentIntent) > 0 && json.Unmarshal(b.PaymentIntent, &expandedPI) == nil {
+		if expandedPI.LatestCharge.BalanceTransaction.Fee > 0 {
+			out.FeeMinor = expandedPI.LatestCharge.BalanceTransaction.Fee
+			out.FeeCurrency = strings.ToUpper(strings.TrimSpace(expandedPI.LatestCharge.BalanceTransaction.Currency))
+		}
+	}
 	if b.ExpiresAt > 0 {
 		out.ExpiresAt = time.Unix(b.ExpiresAt, 0).UTC()
 	}
@@ -278,7 +298,7 @@ func (s *Stripe) Checkout(ctx context.Context, secretKey, id string) (*Checkout,
 		return nil, errors.New("onlinepay: not a stripe checkout session id")
 	}
 	var body stripeSessionBody
-	if err := s.call(ctx, http.MethodGet, "/v1/checkout/sessions/"+id, secretKey, "", nil, &body); err != nil {
+	if err := s.call(ctx, http.MethodGet, "/v1/checkout/sessions/"+id+"?expand[]=payment_intent.latest_charge.balance_transaction", secretKey, "", nil, &body); err != nil {
 		return nil, err
 	}
 	if body.ID != id {
@@ -330,7 +350,7 @@ func (s *Stripe) Refund(ctx context.Context, secretKey string, req RefundRequest
 	if body.ID == "" || body.Status == "failed" || body.Status == "canceled" {
 		return nil, errors.New("onlinepay: stripe did not make the refund")
 	}
-	return &Refund{ID: body.ID, AmountMinor: body.Amount, Currency: strings.ToUpper(body.Currency)}, nil
+	return &Refund{ID: body.ID, AmountMinor: body.Amount, Currency: strings.ToUpper(body.Currency), Status: body.Status}, nil
 }
 
 func (*Stripe) ParseWebhook(payload []byte, header http.Header, secret string, now time.Time) (*Event, error) {
@@ -378,6 +398,34 @@ func (*Stripe) ParseWebhook(payload []byte, header http.Header, secret string, n
 			return nil, errors.New("onlinepay: stripe sent a refund that cannot be read")
 		}
 		event.Kind, event.RefundedMinor, event.Currency = EventRefund, charge.AmountRefunded, strings.ToUpper(charge.Currency)
+	case "charge.refund.updated", "refund.failed":
+		var refund struct {
+			ID            string          `json:"id"`
+			PaymentIntent json.RawMessage `json:"payment_intent"`
+			Charge        json.RawMessage `json:"charge"`
+			Amount        int64           `json:"amount"`
+			Currency      string          `json:"currency"`
+			Status        string          `json:"status"`
+			FailureReason string          `json:"failure_reason"`
+		}
+		if err := json.Unmarshal(body.Data.Object, &refund); err != nil {
+			return nil, errors.New("onlinepay: stripe sent a refund update that cannot be read")
+		}
+		if refund.Status != "failed" && refund.Status != "canceled" {
+			return event, nil
+		}
+		event.PaymentID = stripeID(refund.PaymentIntent)
+		if event.PaymentID == "" {
+			event.PaymentID = stripeID(refund.Charge)
+		}
+		if !stripePayment.MatchString(event.PaymentID) {
+			return nil, errors.New("onlinepay: stripe sent a failed refund that cannot be read")
+		}
+		event.Kind = EventRefundFailed
+		event.RefundID = refund.ID
+		event.RefundedMinor = refund.Amount
+		event.Currency = strings.ToUpper(refund.Currency)
+		event.FailureReason = strings.TrimSpace(refund.FailureReason)
 	}
 	return event, nil
 }
@@ -441,6 +489,7 @@ func (s *Stripe) call(ctx context.Context, method, path, secretKey, idempotencyK
 		return fmt.Errorf("onlinepay: stripe request: %w", err)
 	}
 	req.Header.Set("Authorization", "Bearer "+secretKey)
+	req.Header.Set("Stripe-Version", StripeAPIVersion)
 	if form != nil {
 		req.Header.Set("Content-Type", "application/x-www-form-urlencoded")
 	}

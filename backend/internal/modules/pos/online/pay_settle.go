@@ -136,16 +136,38 @@ func (p orderPayments) Hold(ctx context.Context, a onlinepay.Attempt, why error)
 // of the wait for its payment and shows it to the tills.
 func (p orderPayments) Tell(ctx context.Context, a onlinepay.Attempt) error {
 	s := p.s
-	if a.ReviewReason == onlinepay.ReviewNotRecorded || a.ReviewReason == onlinepay.ReviewAmountMismatch {
-		scope := tenant.FromContext(ctx)
+	scope := tenant.FromContext(ctx)
+	switch a.ReviewReason {
+	case onlinepay.ReviewNotRecorded, onlinepay.ReviewAmountMismatch:
 		if _, err := db.Querier(ctx, s.deps.DB).Exec(ctx, `UPDATE online_orders SET pay_review = true, updated_at = now()
 			WHERE tenant_id = $1 AND company_id = $2 AND id = $3 AND `+unpaidSQL, scope.TenantID, scope.CompanyID, a.ReferenceID); err != nil {
 			return fmt.Errorf("show an online order whose payment needs a look: %w", err)
 		}
+	case onlinepay.ReviewRefunded:
+		// A manual provider refund must block accepting or ringing up the order
+		// as PAID ONLINE even while paid_amount > 0.
+		if _, err := db.Querier(ctx, s.deps.DB).Exec(ctx, `UPDATE online_orders SET pay_review = true, updated_at = now()
+			WHERE tenant_id = $1 AND company_id = $2 AND id = $3 AND status IN ('new', 'accepted', 'ready')`,
+			scope.TenantID, scope.CompanyID, a.ReferenceID); err != nil {
+			return fmt.Errorf("flag an online order refunded at the provider: %w", err)
+		}
+	case onlinepay.ReviewRefundFailed:
+		// An asynchronous refund failure leaves the merchant holding the money;
+		// flag the order and reopen refund_due_amount for staff reconciliation.
+		if _, err := db.Querier(ctx, s.deps.DB).Exec(ctx, `UPDATE online_orders SET pay_review = true,
+				refund_problem = $4,
+				updated_at = now()
+			WHERE tenant_id = $1 AND company_id = $2 AND id = $3`,
+			scope.TenantID, scope.CompanyID, a.ReferenceID, a.ReviewNote); err != nil {
+			return fmt.Errorf("flag an online order whose refund failed: %w", err)
+		}
 	}
 	title := "An online order's payment needs your attention"
-	if a.ReviewReason == onlinepay.ReviewRefunded {
+	switch a.ReviewReason {
+	case onlinepay.ReviewRefunded:
 		title = "An online order's payment was refunded"
+	case onlinepay.ReviewRefundFailed:
+		title = "An online order's refund failed"
 	}
 	return s.tellStaff(ctx, a.ReferenceID, title, a.ReviewNote)
 }

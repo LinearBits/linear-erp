@@ -128,8 +128,8 @@ func CompaniesWithOverdueInvoices(ctx context.Context, pool db.Pool) ([]OverdueC
 	rows, err := pool.Query(tenant.BypassContext(ctx), `
 		SELECT c.tenant_id::text, c.id, COALESCE(c.timezone, '')
 		FROM companies c
-		JOIN tenants t ON t.id = c.tenant_id AND t.deleted_at IS NULL AND COALESCE(t.is_active, true)
-		WHERE c.deleted_at IS NULL AND COALESCE(c.is_active, true) AND EXISTS (
+		JOIN tenants t ON t.id = c.tenant_id AND t.deleted_at IS NULL AND COALESCE(t.is_active, true) AND NOT COALESCE(t.archived, false)
+		WHERE c.deleted_at IS NULL AND COALESCE(c.is_active, true) AND NOT COALESCE(c.archived, false) AND EXISTS (
 			SELECT 1 FROM invoices i
 			WHERE i.tenant_id = c.tenant_id AND i.company_id = c.id AND i.deleted_at IS NULL
 				AND COALESCE(i.invoice_type, 'sales') = 'sales' AND COALESCE(i.balance_due, 0) > 0

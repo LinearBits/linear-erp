@@ -222,9 +222,9 @@ func (r *PostgresRepository) journalSchedulesWhere(ctx context.Context, tenantID
 const scheduledJournalPage = 200
 
 const activeCompanyJoin = `
-	JOIN tenants t ON t.id = j.tenant_id AND t.deleted_at IS NULL AND COALESCE(t.is_active, true)
+	JOIN tenants t ON t.id = j.tenant_id AND t.deleted_at IS NULL AND COALESCE(t.is_active, true) AND NOT COALESCE(t.archived, false)
 	JOIN companies co ON co.id = j.company_id AND co.tenant_id = j.tenant_id
-	  AND co.deleted_at IS NULL AND COALESCE(co.is_active, true)`
+	  AND co.deleted_at IS NULL AND COALESCE(co.is_active, true) AND NOT COALESCE(co.archived, false)`
 
 // CopiesToPost lists, across tenants and oldest first, the copies the
 // recurring job marked to be posted.

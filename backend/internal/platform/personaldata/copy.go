@@ -261,7 +261,7 @@ func (s *Service) copyTable(ctx context.Context, tx pgx.Tx, t personalTable, per
 		selected = append(selected, "t."+pgx.Identifier{c.Name}.Sanitize()+"::text")
 		header = append(header, c.Name)
 	}
-	rows, err := tx.Query(ctx, "SELECT "+strings.Join(selected, ", ")+" "+t.from(), scope(ctx), personID, accounts)
+	rows, err := tx.Query(ctx, "SELECT "+strings.Join(selected, ", ")+" "+t.from(), scope(ctx), personID, accounts, companyScope(ctx))
 	if err != nil {
 		return 0, err
 	}

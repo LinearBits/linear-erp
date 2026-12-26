@@ -24,6 +24,7 @@ var personalData = []pluginkit.PersonalTable{
 		},
 		Blockers: []pluginkit.PersonalBlocker{
 			{Where: "t.employment_status NOT IN ('terminated', 'resigned')", Reason: "This person still works here. End their employment first."},
+			{Where: "EXISTS (SELECT 1 FROM employees e WHERE e.tenant_id = $1 AND e.deleted_at IS NULL AND e.company_id <> $4 AND ((t.user_id IS NOT NULL AND e.user_id = t.user_id) OR e.user_id::text = ANY ($3)))", Reason: "This account is still linked to an employee in another company. Remove their access there before erasing it."},
 		},
 	},
 	{

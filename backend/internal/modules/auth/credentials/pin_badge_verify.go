@@ -192,11 +192,15 @@ func employeePINMatches(employee map[string]any, pin string) bool {
 // accepted. The token authorizes only the target the client asked for, and an
 // approver whose own limit does not reach that far is told so here.
 func (s *Service) attachApprovalToken(ctx context.Context, data map[string]any, approverUserID, tenantID, companyID string, target types.ApprovalTarget) error {
-	// The MFA-enrollment action is minted only by login, never by a manager
-	// credential; a request naming no action gets no token.
-	switch strings.ToLower(strings.TrimSpace(target.ApprovalAction)) {
-	case approval.ActionMFAEnrollment, "":
+	// A request naming no action gets no token. Any non-empty action must be in
+	// the explicit manager/POS approval allowlist so manager credentials can
+	// never mint login MFA tokens, gift-card redemption tokens, or arbitrary actions.
+	action := strings.ToLower(strings.TrimSpace(target.ApprovalAction))
+	if action == "" {
 		return nil
+	}
+	if !approval.IsManagerApprovalAction(action) {
+		return apperr.BadRequest("unsupported approval action")
 	}
 	problem, err := reach.Problem(ctx, pluginkit.AuthorizationFromRegistry(s.registry), s.crud,
 		reach.Approver{UserID: approverUserID, TenantID: tenantID, CompanyID: companyID},

@@ -39,6 +39,7 @@ type Handler struct {
 	// pluginEnabled reports whether a plugin is enabled for a tenant
 	// (pluginkit.ServiceDeps.PluginEnabled); public routes are gated on it.
 	pluginEnabled       func(ctx context.Context, tenantID, pluginID string) (bool, error)
+	tenantSecurity      pluginkit.ServiceDeps
 	coreHTTPOnce        sync.Once
 	coreHTTPCached      *corehandlers.HTTP
 	canvasHTTPOnce      sync.Once
@@ -181,6 +182,7 @@ func (m *WorkflowModule) wire() {
 		m.runtime = rt
 		m.handler = NewHandler(m.svc, m.deps.JWT, m.deps.Config.CORSOrigins)
 		m.handler.pluginEnabled = m.deps.PluginEnabled
+		m.handler.tenantSecurity = m.deps
 	})
 }
 

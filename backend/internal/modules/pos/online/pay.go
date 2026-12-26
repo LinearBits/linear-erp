@@ -86,6 +86,9 @@ type Money struct {
 	// RefundProblem is why the last try to give money back did not work, in
 	// words for the staff.
 	RefundProblem string `json:"refund_problem,omitempty"`
+	// PayReview is true whenever staff must inspect the online payment (including
+	// a manual refund or failed refund at the provider) before fulfilling/selling.
+	PayReview bool `json:"pay_review,omitempty"`
 
 	payReview    bool
 	payExpiresAt *time.Time
@@ -98,9 +101,10 @@ func (o *Order) stand() {
 	if !m.PayOnline {
 		return
 	}
+	m.PayReview = m.payReview
 	m.Held = max(0, money.Round(m.Paid-m.salePaid-m.RefundDue-m.Refunded, money.Decimals(o.Currency)))
 	switch {
-	case m.Paid <= 0 && m.payReview:
+	case m.payReview:
 		m.PayState = payChecking
 	case m.Paid <= 0 && o.Status == statusNew:
 		m.PayState = payAwaiting

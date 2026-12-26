@@ -234,7 +234,7 @@ func (r *Repository) Verify(ctx context.Context, rawKey string) (*types.APIKey, 
 		WHERE k.key_hash = $1 AND k.deleted_at IS NULL
 		  AND u.deleted_at IS NULL AND ` + identity.UsableAccountSQL("u") + `
 		  AND c.deleted_at IS NULL AND COALESCE(c.is_active, TRUE) AND NOT COALESCE(c.archived, FALSE)
-		  AND t.deleted_at IS NULL AND COALESCE(t.is_active, TRUE)`
+		  AND t.deleted_at IS NULL AND COALESCE(t.is_active, TRUE) AND NOT COALESCE(t.archived, FALSE)`
 
 	var k types.APIKey
 	err := r.Querier(ctx).QueryRow(ctx, q, h).Scan(

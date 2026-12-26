@@ -34,7 +34,17 @@ type Handler struct {
 	authz       plugincaps.AuthorizationPort
 	// pluginEnabled reports per-tenant plugin enablement.
 	pluginEnabled       func(ctx context.Context, tenantID, pluginID string) bool
+	tenantSecurity      platformhttp.TenantSecuritySource
+	companyAccess       func(ctx context.Context, userID, companyID, tenantID string) (bool, error)
 	statusCheckInterval time.Duration
+}
+
+// WithSecurityDeps attaches workspace IP/sign-in rules and company-membership checks
+// for interviewer WebSocket connections.
+func (h *Handler) WithSecurityDeps(security platformhttp.TenantSecuritySource, companyAccess func(ctx context.Context, userID, companyID, tenantID string) (bool, error)) *Handler {
+	h.tenantSecurity = security
+	h.companyAccess = companyAccess
+	return h
 }
 
 // NewHandler wires the interview canvas handler. rdb holds the shared room

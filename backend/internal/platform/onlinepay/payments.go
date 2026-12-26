@@ -325,6 +325,8 @@ func (s *Service) Webhook(ctx context.Context, providerName string, payload []by
 		return s.applyCheckout(ctx, providerName, event.Checkout, event)
 	case EventRefund:
 		return s.applyRefund(ctx, providerName, event)
+	case EventRefundFailed:
+		return s.applyRefundFailed(ctx, providerName, event)
 	}
 	return nil
 }
@@ -470,8 +472,9 @@ func (s *Service) settleStep(
 			status = StatusPaid
 		}
 		saved, err = s.set(ctx, a.ID, `status = $4, provider_session_id = $5, provider_payment_id = $6, paid_at = $7,
-				payment_id = NULLIF($8, ''), review_reason = $9, review_note = $10, reviewed_at = NULL, reviewed_by_id = NULL`, `true`,
-			status, checkout.ID, checkout.PaymentID, paidAt, out.PaymentID, out.Review, out.Note)
+				fee_minor = $8, fee_currency = $9, payment_id = NULLIF($10, ''), review_reason = $11, review_note = $12,
+				reviewed_at = NULL, reviewed_by_id = NULL`, `true`,
+			status, checkout.ID, checkout.PaymentID, paidAt, checkout.FeeMinor, checkout.FeeCurrency, out.PaymentID, out.Review, out.Note)
 		return err
 	})
 	return saved, err
@@ -517,52 +520,4 @@ func (s *Service) mismatch(a Attempt, checkout *Checkout) string {
 	return s.title(a.Provider) + " took " + s.money(checkout.AmountMinor, strings.ToUpper(checkout.Currency), a.Provider) +
 		" where " + s.money(a.AmountMinor, a.Currency, a.Provider) + " was asked for. Nothing was recorded: check the payment in " +
 		s.title(a.Provider) + " and record it by hand."
-}
-
-// applyRefund notes money given back at the provider. The books are not
-// changed: whether the invoice is open again, credited or written off is for
-// a person to say. A refund made with Refund is not news.
-func (s *Service) applyRefund(ctx context.Context, provider string, event *Event) error {
-	if db.TxFromContext(ctx) != nil {
-		return errInsideTx
-	}
-	var saved *Attempt
-	err := s.tx.WithTx(ctx, func(ctx context.Context, _ db.Tx) error {
-		saved = nil
-		if fresh, err := s.claim(ctx, provider, event); err != nil || !fresh {
-			return err
-		}
-		a, err := s.one(ctx, `provider = $3 AND provider_payment_id = $4 FOR UPDATE`, provider, event.PaymentID)
-		if err != nil || a == nil || event.RefundedMinor <= a.RefundedMinor {
-			return err
-		}
-		status := a.Status
-		if a.Status == StatusPaid && event.RefundedMinor >= a.AmountMinor {
-			status = StatusRefunded
-		}
-		// What this server asked for itself is in the books by who asked.
-		asked, _, err := s.askedBack(ctx, a.ID, "")
-		if err != nil {
-			return err
-		}
-		if event.RefundedMinor <= asked {
-			_, err = s.set(ctx, a.ID, `status = $4, refunded_minor = $5`, `true`, status, event.RefundedMinor)
-			return err
-		}
-		reason, note := ReviewRefunded, s.title(provider)+" gave back "+s.money(event.RefundedMinor, a.Currency, provider)+
-			" of this payment. Your books were not changed: record the refund there."
-		if a.NeedsReview() && a.ReviewReason != ReviewRefunded {
-			reason, note = a.ReviewReason, a.ReviewNote+" "+note
-		}
-		saved, err = s.set(ctx, a.ID, `status = $4, refunded_minor = $5, review_reason = $6, review_note = $7,
-			reviewed_at = NULL, reviewed_by_id = NULL`, `true`, status, event.RefundedMinor, reason, note)
-		return err
-	})
-	if err != nil {
-		return err
-	}
-	if saved != nil {
-		s.tell(ctx, s.settler(saved.Purpose), saved)
-	}
-	return nil
 }

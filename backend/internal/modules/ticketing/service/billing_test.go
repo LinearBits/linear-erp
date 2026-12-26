@@ -17,9 +17,24 @@ import (
 	"github.com/LinearBits/linear-erp/internal/testutil/depstest"
 )
 
+type allowInvoiceAuthz struct{ plugincaps.AuthorizationPort }
+
+func (allowInvoiceAuthz) CheckPermission(context.Context, string, string) error { return nil }
+func (allowInvoiceAuthz) PassesDataScope(context.Context, string, map[string]any) bool {
+	return true
+}
+func (allowInvoiceAuthz) BranchLimit(context.Context, string, string) ([]string, bool) {
+	return nil, false
+}
+func (allowInvoiceAuthz) RoleRecordFilters(_ context.Context, _ string, filters map[string]any) map[string]any {
+	return filters
+}
+
 func billingFixture(t *testing.T) (*Service, *testutil.MockEntityRepository, pluginkit.ServiceDeps) {
 	t.Helper()
 	deps, repo := depstest.Stored(t, "Event", map[string]any{"id": "ev-1", "status": "published", "capacity": 3})
+	deps.Registry.Register(plugincaps.CapAuthorization, allowInvoiceAuthz{})
+	repo.Seed("Warehouse", map[string]any{"id": "wh-main", "name": "Main"}, map[string]any{"id": "wh-door", "name": "Door"})
 	repo.Seed("TicketType",
 		map[string]any{"id": "tt-1", "event_id": "ev-1", "name": "Adult", "status": "active", "price": 25, "quantity_available": 10, "product_id": "prod-adult"},
 		map[string]any{"id": "tt-free", "event_id": "ev-1", "name": "Guest", "status": "active", "price": 0, "quantity_available": 10},

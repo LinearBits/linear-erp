@@ -81,6 +81,7 @@ func noShowFixture(t *testing.T, percent string) (*Service, *testutil.MockEntity
 		return row
 	}
 	deps, repo := depstest.Stored(t, "BookingService", own(map[string]any{"id": "svc-cut", "name": "Haircut", "price": 40, "product_id": "prod-cut"}))
+	deps.Registry.Register(plugincaps.CapAuthorization, allowInvoiceAuthz{})
 	now := time.Date(2026, 12, 20, 12, 0, 0, 0, time.UTC)
 	deps.Clock = pluginkit.FixedClock{Fixed: now}
 	repo.Seed("Company", map[string]any{"id": "c-1", "tenant_id": "t-1", "currency": "USD"})

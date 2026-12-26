@@ -72,6 +72,7 @@ func (s *approvalWorkflowService) List(ctx context.Context, filters map[string]a
 	if err != nil {
 		return rows, total, err
 	}
+	stripApprovalSecrets(rows...)
 	return rows, total, s.markDecidable(ctx, rows...)
 }
 
@@ -81,6 +82,7 @@ func (s *approvalWorkflowService) ListData(ctx context.Context, filters map[stri
 	if err != nil {
 		return rows, err
 	}
+	stripApprovalSecrets(rows...)
 	return rows, s.markDecidable(ctx, rows...)
 }
 
@@ -90,6 +92,7 @@ func (s *approvalWorkflowService) ListWithCursor(ctx context.Context, filters ma
 	if err != nil {
 		return rows, total, remaining, err
 	}
+	stripApprovalSecrets(rows...)
 	return rows, total, remaining, s.markDecidable(ctx, rows...)
 }
 
@@ -99,6 +102,7 @@ func (s *approvalWorkflowService) Search(ctx context.Context, query string, limi
 	if err != nil {
 		return rows, err
 	}
+	stripApprovalSecrets(rows...)
 	return rows, s.markDecidable(ctx, rows...)
 }
 
@@ -108,6 +112,7 @@ func (s *approvalWorkflowService) SearchPage(ctx context.Context, query string, 
 	if err != nil {
 		return rows, total, err
 	}
+	stripApprovalSecrets(rows...)
 	return rows, total, s.markDecidable(ctx, rows...)
 }
 
@@ -121,6 +126,7 @@ func (s *approvalWorkflowService) QueryPage(ctx context.Context, params pluginca
 	for _, group := range page.Groups {
 		rows = append(rows, group...)
 	}
+	stripApprovalSecrets(rows...)
 	return page, s.markDecidable(ctx, rows...)
 }
 
@@ -130,6 +136,7 @@ func (s *approvalWorkflowService) Get(ctx context.Context, id string) (map[strin
 	if err != nil || row == nil {
 		return row, err
 	}
+	stripApprovalSecrets(row)
 	return row, s.markDecidable(ctx, row)
 }
 
@@ -294,6 +301,22 @@ func (a approvalRequests) normalizeUpdate(ctx context.Context, id string, data m
 	if err != nil {
 		return err
 	}
+	current := strings.ToLower(strings.TrimSpace(conv.AsString(row["status"])))
+	if writesPayload && tenant.FromContext(ctx).UserID != "" {
+		if !isPendingApproval(current) {
+			return apperr.Forbidden("an approval request in status " + current + " stays decided")
+		}
+		if err := rejectForbiddenApprovalPayloadWrite(row, data); err != nil {
+			return err
+		}
+	}
+	if !isPendingApproval(current) {
+		if movesStatus && strings.ToLower(strings.TrimSpace(conv.AsString(rawStatus))) == current {
+			delete(data, "status")
+			return nil
+		}
+		return apperr.Forbidden("an approval request in status " + current + " stays decided")
+	}
 	route.KeepApprovalProcessLink(row, data)
 	keepApprovalFigures(ctx, row, data)
 	if !movesStatus {
@@ -301,13 +324,9 @@ func (a approvalRequests) normalizeUpdate(ctx context.Context, id string, data m
 	}
 	next := strings.ToLower(strings.TrimSpace(conv.AsString(rawStatus)))
 	data["status"] = next
-	current := strings.ToLower(strings.TrimSpace(conv.AsString(row["status"])))
 	if next == current {
 		delete(data, "status")
 		return nil
-	}
-	if !isPendingApproval(current) {
-		return apperr.Forbidden("an approval request in status " + current + " stays decided")
 	}
 	if approvalchain.IsChainRequest(row) {
 		return a.decideChainStage(ctx, row, next, reason, data)

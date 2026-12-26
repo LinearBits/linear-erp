@@ -131,6 +131,26 @@ func (h *HTTP) ServeWS(w http.ResponseWriter, r *http.Request) {
 		platformhttp.RespondError(w, r, statusErr)
 		return
 	}
+	var admitEndsAt time.Time
+	if h.deps.TenantSecurity != nil {
+		var admitErr error
+		admitEndsAt, admitErr = platformhttp.AdmitSocket(r.Context(), h.deps.TenantSecurity, r, claims, tenantID)
+		if admitErr != nil {
+			platformhttp.RespondError(w, r, admitErr)
+			return
+		}
+	}
+	if h.deps.CompanyAccess != nil && strings.TrimSpace(claims.CompanyID) != "" && !tenant.IsTenantAdminRole(claims.Role) {
+		allowed, cerr := h.deps.CompanyAccess(r.Context(), claims.UserID, claims.CompanyID, tenantID)
+		if cerr != nil {
+			platformhttp.RespondError(w, r, apperr.ServiceUnavailable("authorization service temporarily unavailable"))
+			return
+		}
+		if !allowed {
+			platformhttp.RespondError(w, r, apperr.Forbidden("access denied"))
+			return
+		}
+	}
 	scope := tenant.Scope{
 		TenantID: tenantID, CompanyID: claims.CompanyID,
 		UserID: claims.UserID, Role: claims.Role,
@@ -186,6 +206,9 @@ func (h *HTTP) ServeWS(w http.ResponseWriter, r *http.Request) {
 	var expiresAt time.Time
 	if claims.ExpiresAt != nil {
 		expiresAt = claims.ExpiresAt.Time
+	}
+	if !admitEndsAt.IsZero() && (expiresAt.IsZero() || admitEndsAt.Before(expiresAt)) {
+		expiresAt = admitEndsAt
 	}
 	safe.Go(ctx, "erp.workflow.ws.watch_access", func(ctx context.Context) {
 		h.wsWatchAccess(ctx, session, workflowID, claims.CompanyID, claims.Role, expiresAt, wsAccessCheckInterval)
@@ -279,6 +302,13 @@ func (h *HTTP) wsAuthorize(ctx context.Context, workflowID, companyID, role stri
 	if !workflowWSCompanyAllowed(companyID, wf.CompanyID, role) {
 		refusal := wsError("access_denied", "access denied")
 		return nil, &refusal
+	}
+	if scope := tenant.FromContext(ctx); h.deps.CompanyAccess != nil && scope.UserID != "" && strings.TrimSpace(wf.CompanyID) != "" && !tenant.IsTenantAdminRole(role) {
+		allowed, cerr := h.deps.CompanyAccess(ctx, scope.UserID, wf.CompanyID, scope.TenantID)
+		if cerr != nil || !allowed {
+			refusal := wsError("access_denied", "access denied")
+			return nil, &refusal
+		}
 	}
 	if err := h.deps.CheckViewByCtx(ctx); err != nil {
 		refusal := wsError("permission_denied", "permission denied: view access required")

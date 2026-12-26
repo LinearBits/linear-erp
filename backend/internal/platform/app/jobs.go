@@ -15,8 +15,10 @@ import (
 	"github.com/LinearBits/linear-erp/internal/platform/jobs"
 	"github.com/LinearBits/linear-erp/internal/platform/mailallowance"
 	"github.com/LinearBits/linear-erp/internal/platform/mailqueue"
+	"github.com/LinearBits/linear-erp/internal/platform/onlinepay"
 	"github.com/LinearBits/linear-erp/internal/platform/plugincaps"
 	"github.com/LinearBits/linear-erp/internal/platform/pluginkit"
+	"github.com/LinearBits/linear-erp/internal/platform/tenant"
 	"github.com/LinearBits/linear-erp/internal/platform/textqueue"
 )
 
@@ -80,6 +82,7 @@ func startBackgroundJobs(
 				mailallowance.Purge(ctx, pool, time.Now(), outboundEmailRetention),
 				textqueue.PurgeSettled(ctx, pool, time.Now(), outboundEmailRetention),
 				companytext.PurgeDays(ctx, pool, time.Now(), outboundEmailRetention),
+				onlinepay.PurgeEvents(tenant.BypassContext(ctx), pool, time.Now(), outboundEmailRetention),
 			)
 		},
 	})

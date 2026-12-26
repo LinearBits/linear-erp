@@ -25,6 +25,7 @@ func TestWhereAPaidOrderStands(t *testing.T) {
 	}{
 		{"not paid yet", statusNew, false, 0, 0, 0, 0, payAwaiting, 0, 0},
 		{"money came and is not in the books", statusNew, true, 0, 0, 0, 0, payChecking, 0, 0},
+		{"paid then manually refunded in stripe", statusNew, true, 80, 0, 0, 0, payChecking, 80, 80},
 		{"called off before it was paid", statusCancelled, false, 0, 0, 0, 0, payUnpaid, 0, 0},
 		{"paid and waiting for the till", statusAccepted, false, 80, 0, 0, 0, payPaid, 80, 80},
 		{"paid and rung up", statusCompleted, false, 80, 80, 0, 0, payPaid, 0, 0},

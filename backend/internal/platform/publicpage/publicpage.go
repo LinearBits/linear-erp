@@ -96,8 +96,8 @@ func Open(ctx context.Context, deps pluginkit.ServiceDeps, pluginID, query, key 
 	var tenantID, companyID, recordID string
 	err := deps.DB.QueryRow(tenant.BypassContext(ctx), `SELECT l.tenant_id, l.company_id, l.record_id
 		FROM (`+query+`) AS l (tenant_id, company_id, record_id)
-		JOIN tenants t ON t.id::text = l.tenant_id AND t.deleted_at IS NULL AND COALESCE(t.is_active, true)
-		JOIN companies c ON c.id = l.company_id AND c.tenant_id = t.id AND c.deleted_at IS NULL AND COALESCE(c.is_active, true)`,
+		JOIN tenants t ON t.id::text = l.tenant_id AND t.deleted_at IS NULL AND COALESCE(t.is_active, true) AND NOT COALESCE(t.archived, false)
+		JOIN companies c ON c.id = l.company_id AND c.tenant_id = t.id AND c.deleted_at IS NULL AND COALESCE(c.is_active, true) AND NOT COALESCE(c.archived, false)`,
 		key).Scan(&tenantID, &companyID, &recordID)
 	if errors.Is(err, pgx.ErrNoRows) {
 		return nil, "", notFound

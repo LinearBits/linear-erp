@@ -95,6 +95,9 @@ type Checkout struct {
 	PaymentID   string
 	AmountMinor int64
 	Currency    string
+	// FeeMinor and FeeCurrency carry the provider processing fee when available.
+	FeeMinor    int64
+	FeeCurrency string
 	ExpiresAt   time.Time
 }
 
@@ -106,6 +109,8 @@ const (
 	EventCheckout EventKind = "checkout"
 	// EventRefund carries the payment and all that was refunded of it so far.
 	EventRefund EventKind = "refund"
+	// EventRefundFailed carries a previously accepted refund that failed or was canceled asynchronously.
+	EventRefundFailed EventKind = "refund_failed"
 	// EventOther is a message this package has no use for.
 	EventOther EventKind = "other"
 )
@@ -118,8 +123,10 @@ type Event struct {
 	Checkout *Checkout
 	// PaymentID, RefundedMinor and Currency are a refund's.
 	PaymentID     string
+	RefundID      string
 	RefundedMinor int64
 	Currency      string
+	FailureReason string
 }
 
 // KeyInfo is what a secret key says about itself.
@@ -140,6 +147,7 @@ type Refund struct {
 	ID          string
 	AmountMinor int64
 	Currency    string
+	Status      string
 }
 
 // Provider is a payment provider a company has its own account with. The

@@ -97,8 +97,8 @@ func (q *Queue) claim(ctx context.Context) ([]claimed, error) {
 		out = nil
 		rows, err := db.Querier(ctx, q.pool).Query(ctx, `WITH due AS MATERIALIZED (
 				SELECT q.id FROM `+Table+` q
-				JOIN tenants t ON t.id = q.tenant_id AND t.deleted_at IS NULL AND COALESCE(t.is_active, true)
-				JOIN companies c ON c.id = q.company_id AND c.tenant_id = q.tenant_id AND c.deleted_at IS NULL AND COALESCE(c.is_active, true)
+				JOIN tenants t ON t.id = q.tenant_id AND t.deleted_at IS NULL AND COALESCE(t.is_active, true) AND NOT COALESCE(t.archived, false)
+				JOIN companies c ON c.id = q.company_id AND c.tenant_id = q.tenant_id AND c.deleted_at IS NULL AND COALESCE(c.is_active, true) AND NOT COALESCE(c.archived, false)
 				WHERE (q.status = 'queued' AND q.send_at <= $1) OR (q.status = 'sending' AND q.claimed_at < $2)
 				ORDER BY q.send_at
 				LIMIT $3

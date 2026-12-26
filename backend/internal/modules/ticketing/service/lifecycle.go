@@ -83,6 +83,34 @@ func (s *Service) IssueNewTicket(ctx context.Context, req map[string]any) (map[s
 // ticket its line issued, with the invoice's id and number. units are the ones
 // the seller named for a type sold as a tracked product.
 func (s *Service) billBoxOfficeTicket(ctx context.Context, ticketType map[string]any, customerID string, price float64, units plugincaps.UnitPick) (map[string]any, error) {
+	authz := pluginkit.AuthorizationFromRegistry(s.deps.Registry)
+	if err := authz.CheckPermission(ctx, "invoice", plugincaps.ActionCreate); err != nil {
+		return nil, err
+	}
+	if wid := strings.TrimSpace(units.WarehouseID); wid != "" {
+		wh, err := s.deps.CRUD.Get(ctx, "Warehouse", wid)
+		if err != nil {
+			return nil, err
+		}
+		if wh == nil || conv.AsString(wh["company_id"]) != tenant.FromContext(ctx).CompanyID {
+			return nil, apperr.NotFound("Warehouse", wid)
+		}
+		if allowed, limited := plugincaps.StrictBranchLimit(ctx, authz, "invoice", plugincaps.ActionCreate); limited {
+			ok := false
+			for _, id := range allowed {
+				if id == wid {
+					ok = true
+					break
+				}
+			}
+			if !ok {
+				return nil, apperr.Forbidden("this warehouse is outside your scope")
+			}
+		}
+		if !authz.PassesDataScope(ctx, "warehouse", wh) {
+			return nil, apperr.Forbidden("this warehouse is outside your scope")
+		}
+	}
 	if customerID == "" {
 		return nil, apperr.Validation("This ticket has a price. Choose the customer to bill for it.").
 			WithDetails(map[string]any{"reason": "customer_required"})

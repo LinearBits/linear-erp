@@ -209,9 +209,16 @@ func (s *stripeSim) refundEvent(intent string, amount, refunded int64) []byte {
 	s.mu.Lock()
 	defer s.mu.Unlock()
 	s.events++
+	currency := "egp"
+	for _, session := range s.sessions {
+		if session.intent == intent {
+			currency = strings.ToLower(session.currency)
+			break
+		}
+	}
 	return []byte(fmt.Sprintf(`{"id":"evt_%04dFakeRefund","object":"event","type":"charge.refunded","data":{"object":`+
-		`{"id":"ch_3FakeCharge%04d","object":"charge","payment_intent":%q,"amount":%d,"amount_refunded":%d,"currency":"egp"}}}`,
-		s.events, s.events, intent, amount, refunded))
+		`{"id":"ch_3FakeCharge%04d","object":"charge","payment_intent":%q,"amount":%d,"amount_refunded":%d,"currency":%q}}}`,
+		s.events, s.events, intent, amount, refunded, currency))
 }
 
 // payShop is a company that takes online payments.
@@ -770,8 +777,23 @@ func TestOnlinePayment_EachWebhookEvent(t *testing.T) {
 		require.Equal(t, http.StatusOK, f.deliver(f.shop.hook, f.shop.secret, f.stripe.refundEvent(intent, 11400, 4000)))
 		require.Equal(t, int64(11400), f.attempts(f.shop, invoice)[0].refunded)
 		require.Equal(t, paid, f.booksOf(f.shop, invoice))
-		// A refund of a payment this server never took is no error.
-		require.Equal(t, http.StatusOK, f.deliver(f.shop.hook, f.shop.secret, f.stripe.refundEvent("pi_3SomebodyElsesIntent01", 500, 500)))
+	})
+
+	t.Run("unrelated refund with no pending checkout", func(t *testing.T) {
+		other := newPayFlow(t)
+		event := other.stripe.refundEvent("pi_3SomebodyElsesIntent01", 500, 500)
+		require.Equal(t, http.StatusOK, other.deliver(other.shop.hook, other.shop.secret, event))
+	})
+
+	t.Run("refund before checkout completion is retried", func(t *testing.T) {
+		invoice := f.bill(f.shop, "sent")
+		session := f.start(f.linkOf(f.shop, invoice))
+		intent := f.stripe.pay(session)
+		event := f.stripe.refundEvent(intent, 11400, 11400)
+		require.Equal(t, http.StatusInternalServerError, f.deliver(f.shop.hook, f.shop.secret, event))
+		require.Equal(t, http.StatusOK, f.deliver(f.shop.hook, f.shop.secret, f.stripe.event("checkout.session.completed", session)))
+		require.Equal(t, http.StatusOK, f.deliver(f.shop.hook, f.shop.secret, event))
+		require.Equal(t, int64(11400), f.attempts(f.shop, invoice)[0].refunded)
 	})
 
 	t.Run("a message about something else", func(t *testing.T) {
@@ -889,7 +911,7 @@ func TestOnlinePayment_OnlyWhenItCanBePaid(t *testing.T) {
 	require.NotContains(t, string(shown), f.shop.secret)
 	account := out["account"].(map[string]any)
 	require.Equal(t, []any{"stripe", "Stripe", "0000", false, true}, []any{account["provider"], account["provider_title"], account["key_hint"], account["live"], account["webhook_secret_set"]})
-	require.Len(t, account["webhook_events"], 5)
+	require.Len(t, account["webhook_events"], 7)
 	stored := f.text(`SELECT secret_key_sealed || webhook_secret_sealed FROM online_payment_accounts WHERE company_id = $1`, f.shop.company)
 	require.NotContains(t, stored, f.shop.key)
 	require.NotContains(t, stored, "whsec_")

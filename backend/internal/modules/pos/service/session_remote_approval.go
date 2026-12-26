@@ -166,7 +166,7 @@ func (s *DefaultService) RequestRemoteApproval(ctx context.Context, in RemoteApp
 		return nil, apperr.Unauthorized("a signed-in user is required to request an approval")
 	}
 	action := strings.ToLower(strings.TrimSpace(in.ApprovalAction))
-	if _, ok := remoteApprovalActions[action]; !ok {
+	if !approval.IsManagerApprovalAction(action) {
 		return nil, apperr.Validation("approval_action is not remotely approvable")
 	}
 	if !validRemoteApprovalAmount(in.ApprovalAmount) || !validRemoteApprovalAmount(in.ApprovalDiscountPct) {
@@ -276,6 +276,9 @@ func (s *DefaultService) DecideRemoteApproval(ctx context.Context, in RemoteAppr
 			return apperr.Forbidden("you cannot approve your own request")
 		}
 		action, resourceID, amount := remoteApprovalBinding(req.Payload)
+		if !approval.IsManagerApprovalAction(action) {
+			return apperr.Forbidden("approval action is not allowed")
+		}
 		now := time.Now().UTC()
 		if decision == "reject" {
 			if !directAllowed {

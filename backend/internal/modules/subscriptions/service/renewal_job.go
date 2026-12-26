@@ -106,9 +106,9 @@ const renewalScanPageSize = 200
 
 const activeRenewalScopeSQL = `
 FROM customer_subscriptions s
-JOIN tenants t ON t.id = s.tenant_id AND t.deleted_at IS NULL AND COALESCE(t.is_active, true)
+JOIN tenants t ON t.id = s.tenant_id AND t.deleted_at IS NULL AND COALESCE(t.is_active, true) AND NOT COALESCE(t.archived, false)
 JOIN companies c ON c.id = s.company_id AND c.tenant_id = s.tenant_id
-  AND c.deleted_at IS NULL AND COALESCE(c.is_active, true)`
+  AND c.deleted_at IS NULL AND COALESCE(c.is_active, true) AND NOT COALESCE(c.archived, false)`
 
 // renewalCandidatesSQL over-selects: $1 is tomorrow (UTC) so every
 // timezone's today is covered, and $4..$6 (tenant, company, subscription) are
