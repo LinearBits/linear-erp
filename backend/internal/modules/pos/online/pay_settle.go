@@ -85,6 +85,7 @@ func (p orderPayments) Settle(ctx context.Context, a onlinepay.Attempt) (onlinep
 	}); err != nil {
 		return onlinepay.Outcome{}, err
 	}
+	s.dispatchOrderPushAsync(ctx, o.ID, o.Number, o.OrderType)
 	return onlinepay.Outcome{PaymentID: deposit.ID, Applied: true}, nil
 }
 

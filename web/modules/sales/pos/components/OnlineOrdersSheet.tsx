@@ -34,6 +34,7 @@ import {
 import type { OnlineOrderRef } from '../lib/parked';
 import { orderTypeLabel, readTableService } from '../lib/tableService';
 import type { useSaleParking } from '../lib/useSaleParking';
+import { BackgroundPushToggle } from './BackgroundPushToggle';
 import { OnlineOrderMessages } from './OnlineOrderMessages';
 import type { OnlineOrders } from './useOnlineOrders';
 
@@ -375,10 +376,11 @@ export function OnlineOrdersSheet({
     >
       <BrowserAlertsToggle
         alerts={web.alerts}
-        className="mb-3"
+        className="mb-2"
         offLabel="Notify me about new orders"
         onText="This browser notifies you about new orders while the till stays open in a tab."
       />
+      <BackgroundPushToggle registerId={shift?.registerId ?? ''} className="mb-3" />
       {!online ? (
         <p role="status" className={cn(chromeText.sm, 'm-0 text-warn')}>
           Online orders need a connection. They are kept, and show here once the till is back

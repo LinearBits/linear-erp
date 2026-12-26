@@ -4846,6 +4846,7 @@
     "getMyShifts",
     "getMyTraining",
     "getOnlineOrderPage",
+    "getOnlineOrderPushConfig",
     "getOnlinePaymentAttempts",
     "getOnlinePayments",
     "getOnlineRefundJobs",
@@ -5217,6 +5218,7 @@
     "submitRmaRequest",
     "submitTaxReport",
     "submitTimesheet",
+    "subscribeOnlineOrderPush",
     "suspendMembership",
     "suspendVendor",
     "takeOrderDeposit",
@@ -5230,6 +5232,7 @@
     "undoMadeItems",
     "undoReservationDeposit",
     "unmatchBankStatementLine",
+    "unsubscribeOnlineOrderPush",
     "updateCustomRolePermissions",
     "updateHRSettings",
     "updateKitchenTicketStatus",
@@ -5341,6 +5344,7 @@
     "getMyShifts",
     "getMyTraining",
     "getOnlineOrderPage",
+    "getOnlineOrderPushConfig",
     "getOnlinePaymentAttempts",
     "getOnlinePayments",
     "getOnlineRefundJobs",
@@ -6572,6 +6576,9 @@
       "offset"
     ],
     "getOnlineOrderPage": [],
+    "getOnlineOrderPushConfig": [
+      "endpoint"
+    ],
     "getOnlinePaymentAttempts": [
       "invoice_id",
       "needs_review"
@@ -8366,6 +8373,13 @@
     "submitTimesheet": [
       "id"
     ],
+    "subscribeOnlineOrderPush": [
+      "auth",
+      "endpoint",
+      "p256dh",
+      "register_id",
+      "user_agent"
+    ],
     "suspendMembership": [
       "id",
       "reason"
@@ -8443,6 +8457,9 @@
     ],
     "unmatchBankStatementLine": [
       "statement_line_id"
+    ],
+    "unsubscribeOnlineOrderPush": [
+      "endpoint"
     ],
     "updateCustomRolePermissions": [
       "data_scope",
