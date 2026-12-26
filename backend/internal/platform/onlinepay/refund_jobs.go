@@ -149,6 +149,18 @@ func (s *Service) RetryRefundJob(ctx context.Context, id string) (*RefundJob, er
 	return s.executeRefundJob(ctx, job)
 }
 
+// OnRefundJobDone registers a callback invoked after a queued refund job's
+// provider call succeeds and before the job is marked done, allowing owning
+// modules to settle pending refund payments and update order totals.
+func (s *Service) OnRefundJobDone(fn func(context.Context, RefundJob, Refunded) error) {
+	if s == nil {
+		return
+	}
+	s.mu.Lock()
+	s.refundJobDone = fn
+	s.mu.Unlock()
+}
+
 func (s *Service) executeRefundJob(ctx context.Context, job *RefundJob) (*RefundJob, error) {
 	scope := tenant.FromContext(ctx)
 	back, refundErr := s.Refund(ctx, RefundOrder{
@@ -171,6 +183,22 @@ func (s *Service) executeRefundJob(ctx context.Context, job *RefundJob) (*Refund
 			return nil, err
 		}
 		return updated, refundErr
+	}
+	s.mu.RLock()
+	onDone := s.refundJobDone
+	s.mu.RUnlock()
+	if onDone != nil && back != nil {
+		if settleErr := onDone(ctx, *job, *back); settleErr != nil {
+			problem := "The money went back to the customer's card, but settling the return record failed: " + apperr.ClientMessage(settleErr)
+			updated, uErr := scanRefundJob(db.Querier(ctx, s.pool).QueryRow(ctx, `UPDATE online_payment_refund_jobs
+				SET status = 'failed', provider_refund_id = $4, problem = $5, attempts = attempts + 1, updated_at = now()
+				WHERE tenant_id = $1 AND company_id = $2 AND id = $3
+				RETURNING `+refundJobColumns, scope.TenantID, scope.CompanyID, job.ID, back.ProviderRefundID, problem))
+			if uErr != nil {
+				return nil, uErr
+			}
+			return updated, settleErr
+		}
 	}
 	updated, err := scanRefundJob(db.Querier(ctx, s.pool).QueryRow(ctx, `UPDATE online_payment_refund_jobs
 		SET status = 'done', provider_refund_id = $4, problem = '', attempts = attempts + 1, updated_at = now()

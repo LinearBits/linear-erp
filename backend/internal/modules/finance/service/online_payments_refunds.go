@@ -7,6 +7,7 @@ import (
 	"strings"
 	"time"
 
+	"github.com/google/uuid"
 	"github.com/shopspring/decimal"
 
 	"github.com/LinearBits/linear-erp/internal/modules/finance/types"
@@ -15,6 +16,7 @@ import (
 	"github.com/LinearBits/linear-erp/internal/pkg/paymentflow"
 	"github.com/LinearBits/linear-erp/internal/platform/crud"
 	"github.com/LinearBits/linear-erp/internal/platform/db"
+	"github.com/LinearBits/linear-erp/internal/platform/docnumber"
 	apperr "github.com/LinearBits/linear-erp/internal/platform/errors"
 	"github.com/LinearBits/linear-erp/internal/platform/functions"
 	"github.com/LinearBits/linear-erp/internal/platform/onlinepay"
@@ -143,6 +145,15 @@ func (s *DefaultService) refundOnlineInvoiceCard(ctx context.Context, pay *onlin
 	if want.GreaterThan(refundable) {
 		return nil, apperr.Validation(fmt.Sprintf("Only %s %s is left to refund on this invoice's online payments.", currency, refundable.StringFixed(int32(decimals))))
 	}
+	customerID := strings.TrimSpace(crud.Stringify(invoice["customer_id"]))
+	if customerID == "" {
+		return nil, apperr.Validation("This invoice has no customer to refund.")
+	}
+	scope := tenant.FromContext(ctx)
+	cardClearingID, err := s.postingAccount(ctx, scope.TenantID, scope.CompanyID, "card_clearing")
+	if err != nil {
+		return nil, err
+	}
 	key := fmt.Sprintf("invoice:%s:%d:%d", invoiceID,
 		money.ToMinor(refundedBefore.InexactFloat64(), decimals),
 		money.ToMinor(want.InexactFloat64(), decimals))
@@ -160,34 +171,71 @@ func (s *DefaultService) refundOnlineInvoiceCard(ctx context.Context, pay *onlin
 		return nil, apperr.Conflict("The card refund could not be completed: " + msg)
 	}
 
-	var paymentID string
-	scope := tenant.FromContext(ctx)
+	paymentID := uuid.New().String()
+	now := time.Now().UTC()
+	partyName := strings.TrimSpace(crud.Stringify(invoice["customer_name"]))
 	txErr := s.txMgr.WithTx(ctx, func(txCtx context.Context, _ db.Tx) error {
-		created, cErr := s.Payments().Create(txCtx, map[string]any{
-			"tenant_id":        scope.TenantID,
-			"company_id":       scope.CompanyID,
-			"payment_type":     types.PaymentTypeCustomerRefund,
-			"direction":        paymentflow.Out,
-			"customer_id":      crud.Stringify(invoice["customer_id"]),
-			"amount":           want.InexactFloat64(),
-			"currency":         back.Currency,
-			"status":           "completed",
-			"payment_method":   "card",
-			"paid_at":          time.Now().UTC(),
-			"reference_type":   "invoice",
-			"reference_id":     invoiceID,
-			"reference_number": back.ProviderRefundID,
-			"void_reason":      reason,
+		number, nErr := allocatePaymentNumber(txCtx, s.deps.DB, scope.TenantID, scope.CompanyID, docnumber.PaymentSeries, docnumber.PaymentPrefix)
+		if nErr != nil {
+			return fmt.Errorf("payment number: %w", nErr)
+		}
+		fx, fxErr := s.documentFXFor(txCtx, scope.TenantID, scope.CompanyID, back.Currency, now, "Refund "+number)
+		if fxErr != nil {
+			return fxErr
+		}
+		row := map[string]any{
+			"id":                 paymentID,
+			"tenant_id":          scope.TenantID,
+			"company_id":         scope.CompanyID,
+			"payment_type":       types.PaymentTypeCustomerRefund,
+			"payment_number":     number,
+			"direction":          paymentflow.Out,
+			"customer_id":        customerID,
+			"amount":             want.InexactFloat64(),
+			"currency":           back.Currency,
+			"exchange_rate":      fx.Rate,
+			"status":             "completed",
+			"payment_method":     "card",
+			"bank_account":       cardClearingID,
+			"payment_account_id": cardClearingID,
+			"paid_at":            now,
+			"reference_type":     "invoice",
+			"reference_id":       invoiceID,
+			"reference_number":   back.ProviderRefundID,
+			"void_reason":        reason,
 			"raw_payload": map[string]any{
-				"source": "online_refund", "invoice_id": invoiceID, "provider_refund_id": back.ProviderRefundID, "reason": reason,
+				"source":             "online_refund",
+				"invoice_id":         invoiceID,
+				"provider_refund_id": back.ProviderRefundID,
+				"reason":             reason,
+				"idempotency_key":    "online-refund:" + key,
 			},
-			paymentKeyField: "online-refund:" + key,
-		})
-		if cErr != nil {
+			"created_at": now,
+			"updated_at": now,
+		}
+		if partyName != "" {
+			row["customer_name"] = partyName
+		}
+		if scope.UserID != "" {
+			row["created_by"], row["created_by_id"] = scope.UserID, scope.UserID
+		}
+		// Insert via the payment repository directly (matching credit_refund.go)
+		// because checkGenericPayment rejects module-owned customer_refund rows.
+		if _, cErr := s.payments.Repo().Create(txCtx, "Payment", row); cErr != nil {
 			return cErr
 		}
-		paymentID = crud.Stringify(created["id"])
-		return nil
+		refundIn := refundInput{
+			rs:       customerRefundSide,
+			partyID:  customerID,
+			amount:   want.InexactFloat64(),
+			currency: back.Currency,
+			notes:    reason,
+		}
+		relief := fx.toBase(want.InexactFloat64())
+		if _, jErr := s.postRefundJournal(txCtx, scope.TenantID, scope.CompanyID, paymentID, number, partyName, refundIn, fx, cardClearingID, "card_clearing", relief, now); jErr != nil {
+			return jErr
+		}
+		return s.refreshPartyBalances(txCtx, scope.TenantID, scope.CompanyID, customerID, "", false)
 	})
 	if txErr != nil {
 		return nil, apperr.Conflict("The money went back to the customer's card (" + back.ProviderRefundID + "), but recording the refund payment failed: " + apperr.ClientMessage(txErr))

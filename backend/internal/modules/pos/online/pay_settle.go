@@ -24,6 +24,7 @@ type orderPayments struct{ s *Service }
 func (s *Service) HandlePayments() {
 	if s.pay != nil {
 		s.pay.Handle(onlinepay.PurposeOrder, orderPayments{s})
+		s.pay.OnRefundJobDone(s.settleReturnRefundJob)
 	}
 }
 

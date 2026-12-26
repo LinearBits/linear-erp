@@ -40,10 +40,51 @@ function bufferToBase64Url(buf: ArrayBuffer | null): string {
   return btoa(binary).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '');
 }
 
+function bytesEqual(a: ArrayBuffer | null | undefined, b: Uint8Array): boolean {
+  if (!a || a.byteLength !== b.byteLength) return false;
+  const view = new Uint8Array(a);
+  for (let i = 0; i < view.length; i += 1) {
+    if (view[i] !== b[i]) return false;
+  }
+  return true;
+}
+
+async function waitForActive(reg: ServiceWorkerRegistration): Promise<ServiceWorkerRegistration> {
+  if (reg.active?.state === 'activated') return reg;
+  const worker = reg.installing ?? reg.waiting ?? reg.active;
+  if (!worker) return reg;
+  await new Promise<void>((resolve, reject) => {
+    const timer = window.setTimeout(
+      () => reject(new Error('Background alert service worker took too long to start.')),
+      10_000,
+    );
+    const done = () => {
+      window.clearTimeout(timer);
+      worker.removeEventListener('statechange', onChange);
+    };
+    const onChange = () => {
+      if (worker.state === 'activated') {
+        done();
+        resolve();
+      } else if (worker.state === 'redundant') {
+        done();
+        reject(new Error('Background alert service worker failed to activate.'));
+      }
+    };
+    if (worker.state === 'activated') {
+      done();
+      resolve();
+      return;
+    }
+    worker.addEventListener('statechange', onChange);
+  });
+  return reg;
+}
+
 async function getPushRegistration(): Promise<ServiceWorkerRegistration> {
   const existing = await navigator.serviceWorker.getRegistration(PUSH_SW_SCOPE);
-  if (existing) return existing;
-  return navigator.serviceWorker.register(PUSH_SW_URL, { scope: PUSH_SW_SCOPE });
+  const reg = existing ?? (await navigator.serviceWorker.register(PUSH_SW_URL, { scope: PUSH_SW_SCOPE }));
+  return waitForActive(reg);
 }
 
 /**
@@ -89,12 +130,16 @@ export function BackgroundPushToggle({
         return;
       }
       const reg = await getPushRegistration();
-      const sub =
-        (await reg.pushManager.getSubscription()) ??
-        (await reg.pushManager.subscribe({
-          userVisibleOnly: true,
-          applicationServerKey: base64UrlToBytes(cfg.data!.public_key!),
-        }));
+      const serverKey = base64UrlToBytes(cfg.data!.public_key!);
+      let sub = await reg.pushManager.getSubscription();
+      if (sub && !bytesEqual(sub.options?.applicationServerKey, serverKey)) {
+        await sub.unsubscribe();
+        sub = null;
+      }
+      sub ??= await reg.pushManager.subscribe({
+        userVisibleOnly: true,
+        applicationServerKey: serverKey,
+      });
       await callErpFunction('subscribeOnlineOrderPush', {
         register_id: registerId,
         endpoint: sub.endpoint,

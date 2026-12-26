@@ -65,4 +65,13 @@ var personalData = []pluginkit.PersonalTable{
 		Set:      map[string]string{"lines": "(SELECT COALESCE(jsonb_agg(l - 'note'), '[]'::jsonb) FROM jsonb_array_elements(t.lines) l)"},
 		Internal: []string{"link_token_sealed"},
 	},
+	{
+		Table: "pos_push_subscriptions", Of: pluginkit.PersonEmployee, Label: "Online order push subscriptions",
+		Where: "t.user_id = ANY ($3)",
+		Clear: []string{"p256dh", "auth", "user_agent"},
+		Set: map[string]string{
+			"endpoint":   "'revoked:' || t.id",
+			"revoked_at": "COALESCE(t.revoked_at, now())",
+		},
+	},
 }

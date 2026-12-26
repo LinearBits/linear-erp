@@ -9,7 +9,9 @@ import (
 	"github.com/jackc/pgx/v5"
 	"github.com/shopspring/decimal"
 
+	"github.com/LinearBits/linear-erp/internal/pkg/conv"
 	"github.com/LinearBits/linear-erp/internal/pkg/money"
+	"github.com/LinearBits/linear-erp/internal/platform/crud"
 	"github.com/LinearBits/linear-erp/internal/platform/db"
 	"github.com/LinearBits/linear-erp/internal/platform/onlinepay"
 	"github.com/LinearBits/linear-erp/internal/platform/plugincaps"
@@ -73,4 +75,80 @@ func (s *Service) QueueReturnRefund(ctx context.Context, req plugincaps.OnlineOr
 		return false, err
 	}
 	return true, nil
+}
+
+// settleReturnRefundJob marks the pending prepaid_order return refund Payment
+// completed (clearing refund_status to NULL per chk_payments_refund_status)
+// and updates online_orders.refunded_amount once Stripe confirms the refund.
+// Idempotent when retried after a partial failure.
+func (s *Service) settleReturnRefundJob(ctx context.Context, job onlinepay.RefundJob, back onlinepay.Refunded) error {
+	if s == nil || s.deps.DB == nil {
+		return nil
+	}
+	scope := tenant.FromContext(ctx)
+	now := s.deps.Now(ctx)
+	return db.WithReadCommittedTx(ctx, s.deps.TxMgr, func(txCtx context.Context, _ db.Tx) error {
+		if err := s.settleReturnRefundPayment(txCtx, job, back); err != nil {
+			return err
+		}
+		if job.Purpose == onlinepay.PurposeOrder && job.ReferenceID != "" {
+			q := db.Querier(txCtx, s.deps.DB)
+			if _, err := q.Exec(txCtx, `UPDATE online_orders
+				SET refunded_amount = refunded_amount + $4, updated_at = $5
+				WHERE tenant_id = $1 AND company_id = $2 AND id = $3`,
+				scope.TenantID, scope.CompanyID, job.ReferenceID, job.Amount.InexactFloat64(), now); err != nil {
+				return fmt.Errorf("record refunded amount on online order: %w", err)
+			}
+		}
+		return nil
+	})
+}
+
+func (s *Service) settleReturnRefundPayment(ctx context.Context, job onlinepay.RefundJob, back onlinepay.Refunded) error {
+	if job.SaleID == "" || job.ReturnID == "" || s.deps.CRUD == nil {
+		return nil
+	}
+	scope := tenant.FromContext(ctx)
+	now := s.deps.Now(ctx)
+	rows, _, err := s.deps.CRUD.List(ctx, "Payment", map[string]any{
+		"tenant_id":      scope.TenantID,
+		"company_id":     scope.CompanyID,
+		"reference_type": "sale",
+		"reference_id":   job.SaleID,
+		"payment_method": plugincaps.PrepaidOrderTender,
+		"status":         "pending",
+		"__skip_total":   true,
+	}, 50, 0)
+	if err != nil {
+		return fmt.Errorf("find pending prepaid return refund payment: %w", err)
+	}
+	for _, row := range rows {
+		raw, _ := row["raw_payload"].(map[string]any)
+		if raw == nil || strings.TrimSpace(conv.AsString(raw["return_id"])) != job.ReturnID {
+			continue
+		}
+		notes := strings.TrimSpace(crud.Stringify(row["void_reason"]))
+		line := "Refunded automatically to card"
+		if back.ProviderRefundID != "" {
+			line += " (" + back.ProviderRefundID + ")"
+		}
+		if notes != "" {
+			line = notes + "\n" + line
+		}
+		patch := map[string]any{
+			"status":        "completed",
+			"paid_at":       now,
+			"refund_status": nil,
+			"void_reason":   line,
+			"updated_at":    now,
+		}
+		if back.ProviderRefundID != "" {
+			patch["reference_number"] = back.ProviderRefundID
+			patch["gateway_transaction_id"] = back.ProviderRefundID
+		}
+		if _, err := s.deps.CRUD.Update(ctx, "Payment", crud.Stringify(row["id"]), patch); err != nil {
+			return fmt.Errorf("settle prepaid return refund payment: %w", err)
+		}
+	}
+	return nil
 }
