@@ -276,7 +276,7 @@ func (s *Service) Pay(ctx context.Context, token string) (*onlinepay.Started, er
 	if ready, err := s.payReady(ctx, decimal.NewFromFloat(o.Total), o.Currency); err != nil || !ready {
 		return nil, cmpError(err, errNoPay)
 	}
-	return s.pay.Start(ctx, onlinepay.Order{
+	started, err := s.pay.Start(ctx, onlinepay.Order{
 		Purpose: onlinepay.PurposeOrder, ReferenceID: o.ID,
 		Amount:   decimal.NewFromFloat(o.Total).Round(int32(money.Decimals(o.Currency))),
 		Currency: o.Currency, Description: "Order " + o.Number,
@@ -284,6 +284,22 @@ func (s *Service) Pay(ctx context.Context, token string) (*onlinepay.Started, er
 		// guest's own browser remembers which order it left to pay.
 		ReturnURL: publicpage.Address(s.deps.Config, "/order/status"),
 	})
+	if err != nil {
+		return nil, err
+	}
+	// Re-check order state after starting the provider session to close the
+	// Pay/Cancel TOCTOU window if the order was cancelled or accepted meanwhile.
+	latest, loadErr := s.load(ctx, id, false)
+	if loadErr != nil || latest.Status != statusNew || latest.PayState != payAwaiting {
+		if _, closeErr := s.pay.Close(ctx, onlinepay.PurposeOrder, id); closeErr != nil {
+			logging.LogInfraWarning(ctx, "pos.online_order.close_after_race_failed", "online.Service.Pay", "close", closeErr)
+		}
+		if loadErr != nil {
+			return nil, loadErr
+		}
+		return nil, errNoPay
+	}
+	return started, nil
 }
 
 func cmpError(err, otherwise error) error {

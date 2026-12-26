@@ -62,3 +62,19 @@ func TestCleanExpiredSessions_PublishesRowTenantAfterDelete(t *testing.T) {
 		}
 	}
 }
+
+func TestSessionOwnerUserIDPrefersCanonicalColumnsAndPayload(t *testing.T) {
+	for name, tc := range map[string]struct {
+		row  map[string]any
+		want string
+	}{
+		"user_id":            {map[string]any{"user_id": "u-canon", "auth_user_id": "u-legacy"}, "u-canon"},
+		"raw_payload map":    {map[string]any{"raw_payload": map[string]any{"auth_user_id": "u-map"}}, "u-map"},
+		"raw_payload string": {map[string]any{"raw_payload": `{"auth_user_id":"u-json"}`}, "u-json"},
+		"legacy fallback":    {map[string]any{"auth_user_id": "u-legacy"}, "u-legacy"},
+	} {
+		if got := sessionOwnerUserID(tc.row); got != tc.want {
+			t.Errorf("%s: got %q, want %q", name, got, tc.want)
+		}
+	}
+}

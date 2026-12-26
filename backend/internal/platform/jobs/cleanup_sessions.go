@@ -2,6 +2,7 @@ package jobs
 
 import (
 	"context"
+	"encoding/json"
 	"log/slog"
 	"time"
 
@@ -71,10 +72,7 @@ func cleanExpiredSessions(ctx context.Context, repo entitystore.EntityRepository
 			// Publish only once the row is gone, stamped with the session's own
 			// tenant/company, so a failed delete is not re-announced every run.
 			if pub != nil {
-				userID := conv.AsString(s["auth_user_id"])
-				if userID == "" {
-					userID = conv.AsString(s["user_id"])
-				}
+				userID := sessionOwnerUserID(s)
 				tenantID := conv.AsString(s["tenant_id"])
 				if tenantID == "" {
 					tenantID = scope.TenantID
@@ -168,4 +166,31 @@ func cleanLongRunningSessions(ctx context.Context, repo entitystore.EntityReposi
 		logging.InfraEvent(ctx, slog.LevelInfo, "job.session_cleanup.long_running_check_summary", attrs...)
 	}
 	return hadFailure
+}
+
+func sessionOwnerUserID(s map[string]any) string {
+	if id := conv.AsString(s["user_id"]); id != "" {
+		return id
+	}
+	switch raw := s["raw_payload"].(type) {
+	case map[string]any:
+		if id := conv.AsString(raw["auth_user_id"]); id != "" {
+			return id
+		}
+	case string:
+		var parsed map[string]any
+		if json.Unmarshal([]byte(raw), &parsed) == nil {
+			if id := conv.AsString(parsed["auth_user_id"]); id != "" {
+				return id
+			}
+		}
+	case []byte:
+		var parsed map[string]any
+		if json.Unmarshal(raw, &parsed) == nil {
+			if id := conv.AsString(parsed["auth_user_id"]); id != "" {
+				return id
+			}
+		}
+	}
+	return conv.AsString(s["auth_user_id"])
 }

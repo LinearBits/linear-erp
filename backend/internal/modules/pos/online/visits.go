@@ -118,6 +118,13 @@ func (s *Service) Cancel(ctx context.Context, token string) (*Visit, error) {
 	if err != nil {
 		return nil, err
 	}
+	// Sweep any provider session started concurrently between pre-close and the
+	// cancel transaction commit.
+	if before.PayState == payAwaiting && s.pay != nil {
+		if _, err := s.pay.Close(ctx, onlinepay.PurposeOrder, id); err != nil {
+			logging.LogInfraWarning(ctx, "pos.online_order.post_cancel_close_failed", "online.Service.Cancel", "close", err)
+		}
+	}
 	if owed {
 		if err := s.refund(ctx, id); err != nil {
 			logging.LogInfraWarning(ctx, "pos.online_order.refund_failed", "online.Service.Cancel", "refund", err)
