@@ -17,6 +17,7 @@ import (
 // themselves are chosen in the database (unit_pick_integration_test.go).
 func TestPickUnitsLeavesUntrackedProductsAlone(t *testing.T) {
 	repo := companyRepo()
+	repo.Seed("Warehouse", map[string]any{"id": "w-shop", "tenant_id": "t1", "company_id": "c1", "name": "Shop"})
 	product := func(id string, more map[string]any) {
 		row := map[string]any{"id": id, "tenant_id": "t1", "company_id": "c1", "name": strings.ToUpper(id[:1]) + id[1:]}
 		for k, v := range more {

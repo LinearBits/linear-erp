@@ -1,6 +1,7 @@
 package exporthttp
 
 import (
+	"context"
 	"fmt"
 	"log/slog"
 	"net/http"
@@ -9,23 +10,33 @@ import (
 	"github.com/go-chi/chi/v5"
 
 	exporttypes "github.com/LinearBits/linear-erp/internal/modules/export/types"
+	"github.com/LinearBits/linear-erp/internal/platform/crud"
 	"github.com/LinearBits/linear-erp/internal/platform/entitypolicy"
 	apperr "github.com/LinearBits/linear-erp/internal/platform/errors"
 	platformhttp "github.com/LinearBits/linear-erp/internal/platform/http"
 	"github.com/LinearBits/linear-erp/internal/platform/logging"
 	"github.com/LinearBits/linear-erp/internal/platform/plugincaps"
+	"github.com/LinearBits/linear-erp/internal/platform/pluginkit"
 	"github.com/LinearBits/linear-erp/internal/platform/tenant"
 )
 
 // Routes exposes REST export (CSV/JSON stream) with tenant scope and auth.
 type Routes struct {
-	exportSvc exporttypes.ExportService
-	authz     plugincaps.AuthorizationPort
+	exportSvc     exporttypes.ExportService
+	authz         plugincaps.AuthorizationPort
+	pluginEnabled func(ctx context.Context, tenantID, pluginID string) bool
 }
 
 // NewRoutes creates an export HTTP handler gated by authz.
 func NewRoutes(exportSvc exporttypes.ExportService, authz plugincaps.AuthorizationPort) *Routes {
 	return &Routes{exportSvc: exportSvc, authz: authz}
+}
+
+// WithPluginEnabled attaches a per-tenant plugin enablement check so disabled
+// modules cannot be exported via POST /api/v1/export.
+func (h *Routes) WithPluginEnabled(fn func(ctx context.Context, tenantID, pluginID string) bool) *Routes {
+	h.pluginEnabled = fn
+	return h
 }
 
 type exportRequest struct {
@@ -72,6 +83,14 @@ func (h *Routes) handleExport(w http.ResponseWriter, r *http.Request) {
 	if entitypolicy.IsPlatformOnly(entityName) && !tenant.FromContext(r.Context()).IsSuperAdmin() {
 		platformhttp.RespondError(w, r, apperr.Forbidden("insufficient permissions for export"))
 		return
+	}
+	if h.pluginEnabled != nil {
+		if owner := entityPluginOwner(entityName); owner != "" {
+			if !h.pluginEnabled(r.Context(), tenant.FromContext(r.Context()).TenantID, owner) {
+				platformhttp.RespondError(w, r, apperr.Forbidden("plugin is not enabled for this tenant"))
+				return
+			}
+		}
 	}
 	if err := plugincaps.CheckEntityPermission(r.Context(), h.authz, entityKey, plugincaps.ActionExport); err != nil {
 		platformhttp.RespondError(w, r, apperr.Forbidden("insufficient permissions for export"))
@@ -139,4 +158,22 @@ func (h *Routes) handleExport(w http.ResponseWriter, r *http.Request) {
 		}
 	}
 	w.Header().Set("X-Export-Status", "ok")
+}
+
+// entityPluginOwner resolves the plugin ID owning entityName from the CRUD
+// service registry first, falling back to registered plugin manifests so
+// entities without custom CRUD services are still plugin-gated.
+func entityPluginOwner(entityName string) string {
+	if owner, ok := crud.DefaultRegistry().ModuleOwner(entityName); ok && owner != "" {
+		return owner
+	}
+	want := entitypolicy.NormalizeEntity(entityName)
+	for _, m := range pluginkit.All() {
+		for _, e := range m.Entities {
+			if entitypolicy.NormalizeEntity(e.Name) == want {
+				return m.ID
+			}
+		}
+	}
+	return ""
 }

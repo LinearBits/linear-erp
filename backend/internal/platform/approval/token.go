@@ -80,6 +80,34 @@ const (
 	ActionMFAEnrollment = "mfa_enrollment"
 )
 
+// managerApprovalActions is the explicit allowlist of POS/manager approval
+// actions that may be minted via manager PIN/badge verification or remote
+// approval. Non-manager tokens (mfa_enrollment, redeem_gift_card) and unknown
+// action strings are strictly excluded.
+var managerApprovalActions = map[string]struct{}{
+	ActionVoidSale:             {},
+	ActionOpenSession:          {},
+	ActionCloseSession:         {},
+	ActionForceCloseSession:    {},
+	ActionReturnWindowOverride: {},
+	ActionProcessReturn:        {},
+	ActionResetGiftCardPIN:     {},
+	ActionResolveOfflineReturn: {},
+	ActionDiscardOfflineSale:   {},
+	ActionCashRefund:           {},
+	ActionRefundDeposit:        {},
+	ActionApplyDiscount:        {},
+	ActionPettyCash:            {},
+	ActionCashOut:              {},
+}
+
+// IsManagerApprovalAction reports whether action is an explicitly allowlisted
+// manager/POS approval action.
+func IsManagerApprovalAction(action string) bool {
+	_, ok := managerApprovalActions[normalizeAction(action)]
+	return ok
+}
+
 // Binding is what an approval authorizes: one action, optionally on one
 // resource (sale, register, session) and for one amount.
 type Binding struct {

@@ -12,6 +12,7 @@ import (
 	"github.com/LinearBits/linear-erp/internal/platform/plugincaps"
 	"github.com/LinearBits/linear-erp/internal/platform/tenant"
 	"github.com/LinearBits/linear-erp/internal/testutil"
+	"github.com/LinearBits/linear-erp/internal/testutil/authztest"
 )
 
 type bankFileEmployeeReads struct {
@@ -48,8 +49,8 @@ func TestPayrollBankFileBatchesPayeeAccounts(t *testing.T) {
 			"employee_id": id, "employee_name": id, "net_pay": 12.34, "status": "finalized"})
 	}
 	reads := &bankFileEmployeeReads{CRUDPort: crud.NewCRUDPort(repo)}
-	service := &payrollRunPort{crud: reads}
-	ctx := tenant.WithScope(t.Context(), tenant.Scope{TenantID: "t1", CompanyID: "c1"})
+	service := &payrollRunPort{crud: reads, authz: authztest.RealAuthorizationPort()}
+	ctx := tenant.WithScope(t.Context(), tenant.Scope{TenantID: "t1", CompanyID: "c1", UserID: "u1", Role: "owner"})
 	out, err := service.PayrollBankFile(ctx, payrolltypes.PayrollBankFileRequest{PayrollRunID: "run"})
 	if err != nil {
 		t.Fatal(err)
@@ -66,7 +67,7 @@ func TestPayrollBankFileBatchesPayeeAccounts(t *testing.T) {
 }
 
 func TestPayrollBankFileRejectsPartialOrInvalidPaymentData(t *testing.T) {
-	ctx := tenant.WithScope(t.Context(), tenant.Scope{TenantID: "t1", CompanyID: "c1"})
+	ctx := tenant.WithScope(t.Context(), tenant.Scope{TenantID: "t1", CompanyID: "c1", UserID: "u1", Role: "owner"})
 	for _, tc := range []struct {
 		name, runStatus, slipStatus string
 		total, slipAmount           any
@@ -85,7 +86,7 @@ func TestPayrollBankFileRejectsPartialOrInvalidPaymentData(t *testing.T) {
 				"id": "slip", "tenant_id": "t1", "company_id": "c1", "payroll_run_id": "run",
 				"employee_id": "emp", "status": tc.slipStatus, "net_pay": tc.slipAmount,
 			})
-			service := &payrollRunPort{crud: crud.NewCRUDPort(repo)}
+			service := &payrollRunPort{crud: crud.NewCRUDPort(repo), authz: authztest.RealAuthorizationPort()}
 			_, err := service.PayrollBankFile(ctx, payrolltypes.PayrollBankFileRequest{PayrollRunID: "run"})
 			if apperr.ToCode(err) != tc.want {
 				t.Fatalf("error = %v, want %s", err, tc.want)
@@ -115,8 +116,8 @@ func TestPayrollBankFileReadsArchivedLeaversAccounts(t *testing.T) {
 	repo.Seed("Payslip", map[string]any{"id": "slip", "tenant_id": "t1", "company_id": "c1", "payroll_run_id": "run",
 		"employee_id": "leaver", "employee_name": "Leaver", "net_pay": 100.0, "status": "finalized"})
 	reads := &bankFileEmployeeFilters{CRUDPort: crud.NewCRUDPort(repo)}
-	service := &payrollRunPort{crud: reads}
-	ctx := tenant.WithScope(t.Context(), tenant.Scope{TenantID: "t1", CompanyID: "c1"})
+	service := &payrollRunPort{crud: reads, authz: authztest.RealAuthorizationPort()}
+	ctx := tenant.WithScope(t.Context(), tenant.Scope{TenantID: "t1", CompanyID: "c1", UserID: "u1", Role: "owner"})
 	if _, err := service.PayrollBankFile(ctx, payrolltypes.PayrollBankFileRequest{PayrollRunID: "run"}); err != nil {
 		t.Fatal(err)
 	}

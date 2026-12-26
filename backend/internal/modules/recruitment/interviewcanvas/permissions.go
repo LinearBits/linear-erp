@@ -44,6 +44,15 @@ func (h *Handler) authorizeInterviewer(ctx context.Context, caller *claims.Claim
 	if caller.CompanyID != sessionCompany {
 		return ctx, apperr.Forbidden("company does not match interview session")
 	}
+	if h.companyAccess != nil && sessionCompany != "" {
+		allowed, cerr := h.companyAccess(ctx, caller.UserID, sessionCompany, sessionTenant)
+		if cerr != nil {
+			return ctx, apperr.ServiceUnavailable("authorization service temporarily unavailable")
+		}
+		if !allowed {
+			return ctx, apperr.Forbidden("access denied")
+		}
+	}
 	ctx = platformhttp.WithAuthenticatedClaimsContext(ctx, caller)
 	ctx = tenant.WithScope(ctx, tenant.Scope{
 		TenantID: caller.TenantID, CompanyID: caller.CompanyID, UserID: caller.UserID,

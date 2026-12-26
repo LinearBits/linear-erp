@@ -39,6 +39,11 @@ func NewModule(deps pluginkit.ServiceDeps) *Module {
 		deps.IsPluginEnabled,
 		pluginkit.AuthorizationFromRegistry(deps.Registry),
 	)
+	if deps.CompanyAccess != nil {
+		icHandler.WithSecurityDeps(deps.TenantSecurity, deps.CompanyAccess.CheckUserCompanyAccess)
+	} else if deps.TenantSecurity != nil {
+		icHandler.WithSecurityDeps(deps.TenantSecurity, nil)
+	}
 	return &Module{interviews: icHandler, Plugin: entityplugin.NewPromotedModule(deps, spec, pluginManifest, entityplugin.PromotedOptions{
 		Configurers: map[string]entityplugin.EntityConfigMutator{
 			recruitmenttypes.EntityJobPosting:     svc.JobPostingConfig(),

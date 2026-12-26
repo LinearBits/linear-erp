@@ -41,8 +41,8 @@ func (r *postgresRepository) CompaniesDraftingReorders(ctx context.Context) ([]t
 	rows, err := r.Querier(ctx).Query(ctx, `
 		SELECT c.tenant_id::text, c.id
 		FROM companies c
-		JOIN tenants t ON t.id = c.tenant_id AND t.deleted_at IS NULL AND COALESCE(t.is_active, true)
-		WHERE c.deleted_at IS NULL AND COALESCE(c.is_active, true) AND EXISTS (
+		JOIN tenants t ON t.id = c.tenant_id AND t.deleted_at IS NULL AND COALESCE(t.is_active, true) AND NOT COALESCE(t.archived, false)
+		WHERE c.deleted_at IS NULL AND COALESCE(c.is_active, true) AND NOT COALESCE(c.archived, false) AND EXISTS (
 			SELECT 1 FROM system_settings s
 			WHERE s.tenant_id = c.tenant_id AND s.company_id = c.id AND s.deleted_at IS NULL
 				AND s.category = $1 AND s.setting_key = $2)

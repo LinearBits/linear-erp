@@ -61,6 +61,13 @@ func leavingAs(emp map[string]any) string {
 }
 
 func (p *payrollRunPort) settlementEmployee(ctx context.Context, scope tenant.Scope, id string) (map[string]any, error) {
+	authz := p.authz
+	if authz == nil {
+		authz = pluginkit.AuthorizationFromRegistry(p.registry)
+	}
+	if err := authz.CheckPermission(ctx, "employeecompensation", plugincaps.ActionView); err != nil {
+		return nil, err
+	}
 	if id = strings.TrimSpace(id); id == "" {
 		return nil, apperr.Validation("say which employee")
 	}
@@ -70,6 +77,9 @@ func (p *payrollRunPort) settlementEmployee(ctx context.Context, scope tenant.Sc
 	}
 	if emp == nil || conv.AsString(emp["company_id"]) != scope.CompanyID {
 		return nil, apperr.NotFound("Employee", id)
+	}
+	if !authz.PassesDataScope(ctx, "employee", emp) {
+		return nil, apperr.Forbidden("this employee is outside your scope")
 	}
 	return emp, nil
 }

@@ -11,6 +11,8 @@ import (
 	"github.com/LinearBits/linear-erp/internal/platform/db"
 	"github.com/LinearBits/linear-erp/internal/platform/entityplugin"
 	"github.com/LinearBits/linear-erp/internal/platform/logging"
+	"github.com/LinearBits/linear-erp/internal/platform/plugincaps"
+	"github.com/LinearBits/linear-erp/internal/platform/pluginkit"
 	"github.com/LinearBits/linear-erp/internal/platform/tenant"
 )
 
@@ -90,6 +92,9 @@ func (s *Service) chargeNoShow(ctx context.Context, data map[string]any) {
 		}
 		fee, charge := noShowTerms(data, price, settings.NoShowFeePercent, currency)
 		if !charge {
+			return nil
+		}
+		if err := pluginkit.AuthorizationFromRegistry(s.deps.Registry).CheckPermission(ctx, "invoice", plugincaps.ActionCreate); err != nil {
 			return nil
 		}
 		return s.chargeFee(context.WithValue(ctx, missedNowKey{}, conv.AsString(data["id"])), data, &Cancellation{Keep: fee})

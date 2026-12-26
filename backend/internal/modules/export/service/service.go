@@ -15,8 +15,10 @@ import (
 	"github.com/LinearBits/linear-erp/internal/adapters/repository/postgres"
 	"github.com/LinearBits/linear-erp/internal/modules/export/types"
 	"github.com/LinearBits/linear-erp/internal/pkg/csvcell"
+	"github.com/LinearBits/linear-erp/internal/platform/crud"
 	"github.com/LinearBits/linear-erp/internal/platform/customfields"
 	"github.com/LinearBits/linear-erp/internal/platform/db"
+	"github.com/LinearBits/linear-erp/internal/platform/entityaccess"
 	"github.com/LinearBits/linear-erp/internal/platform/entitypolicy"
 	apperr "github.com/LinearBits/linear-erp/internal/platform/errors"
 	"github.com/LinearBits/linear-erp/internal/platform/logging"
@@ -73,6 +75,23 @@ func NewService(deps pluginkit.ServiceDeps, maxRows int64) types.ExportService {
 func (s *Service) scopeFilters(ctx context.Context, entityName string, filters map[string]any) (map[string]any, error) {
 	filters = cloneFilters(filters)
 	key := entitypolicy.NormalizeRegistryKey(entityName)
+	for field := range filters {
+		if strings.HasPrefix(field, "__") {
+			return nil, apperr.BadRequest("internal filter keys are not allowed")
+		}
+		if strings.Contains(field, "->") || strings.Contains(field, "#>") {
+			return nil, apperr.BadRequest("the export cannot be filtered by " + field)
+		}
+		if field == "include_deleted" || field == "only_deleted" {
+			if !tenant.FromContext(ctx).IsSuperAdmin() &&
+				s.authz.CheckPermission(ctx, key, plugincaps.ActionDelete) != nil {
+				return nil, apperr.Forbidden("insufficient permissions to export deleted records")
+			}
+		}
+	}
+	if err := entitypolicy.ValidateFilterFields(entityName, filters); err != nil {
+		return nil, err
+	}
 	// The probe carries the field names only. With the caller's own values a
 	// filter naming their own record (user_id = me) would read as "my own row",
 	// where pay is readable, and let a pay filter through with it.
@@ -84,6 +103,21 @@ func (s *Service) scopeFilters(ctx context.Context, entityName string, filters m
 	for field := range filters {
 		if _, ok := readable[field]; !ok || entitypolicy.IsSecretField(field) {
 			return nil, apperr.BadRequest("the export cannot be filtered by " + field)
+		}
+	}
+	if hasCustomFilter(filters) {
+		cols, err := s.customColumns(ctx, entityName)
+		if err != nil {
+			return nil, err
+		}
+		allowedCustom := make(map[string]bool, len(cols))
+		for _, c := range cols {
+			allowedCustom[c] = true
+		}
+		for field := range filters {
+			if strings.HasPrefix(field, customfields.Prefix) && !allowedCustom[field] {
+				return nil, apperr.BadRequest("the export cannot be filtered by " + field)
+			}
 		}
 	}
 	resolved, err := tenant.ResolveFromPayload(ctx, filters)
@@ -99,6 +133,29 @@ func (s *Service) scopeFilters(ctx context.Context, entityName string, filters m
 	return filters, nil
 }
 
+func hasCustomFilter(filters map[string]any) bool {
+	for field := range filters {
+		if strings.HasPrefix(field, customfields.Prefix) {
+			return true
+		}
+	}
+	return false
+}
+
+func (s *Service) listBatch(ctx context.Context, entityName string, filters map[string]any, limit, offset int32) ([]map[string]any, int64, error) {
+	if svc := crud.Get(entityName); svc != nil {
+		return svc.List(ctx, filters, limit, offset)
+	}
+	return s.repo.List(ctx, entityName, filters, limit, offset)
+}
+
+func (s *Service) countRows(ctx context.Context, entityName string, filters map[string]any) (int64, error) {
+	if svc := crud.Get(entityName); svc != nil {
+		return svc.Count(ctx, filters)
+	}
+	return s.repo.Count(ctx, entityName, filters)
+}
+
 // Count is how many rows the export of entityName with filters would write
 // (in the caller's scope) and the row limit.
 func (s *Service) Count(ctx context.Context, entityName string, filters map[string]any) (int64, int64, error) {
@@ -107,7 +164,7 @@ func (s *Service) Count(ctx context.Context, entityName string, filters map[stri
 		return 0, 0, err
 	}
 	delete(scoped, "__skip_total")
-	n, err := s.repo.Count(ctx, entityName, scoped)
+	n, err := s.countRows(ctx, entityName, scoped)
 	if err != nil {
 		return 0, 0, logging.LogInfraErrorAndReturn(ctx, "export.count_failed", "export.service", "count", err)
 	}
@@ -123,17 +180,35 @@ func cloneFilters(filters map[string]any) map[string]any {
 }
 
 // stripReadRestricted removes fields the caller's role may not read
-// (field_permissions and pay fields, as an entity list does) and the stored
-// secrets no entity response carries (credential hashes, PINs, tokens,
-// signing secrets): an export reads full rows straight from the repository.
-func (s *Service) stripReadRestricted(ctx context.Context, entityName string, items []map[string]any) {
+// (field_permissions and pay fields, as an entity list does), filters nested
+// custom_fields maps, redacts EntityRevisions snapshots via entityaccess, and
+// drops stored secrets.
+func (s *Service) stripReadRestricted(ctx context.Context, entityName string, items []map[string]any, readableCustom []string) []map[string]any {
 	authz := s.authz
 	key := entitypolicy.NormalizeRegistryKey(entityName)
+	if key == "entityrevisions" || key == "entityrevision" {
+		access := entityaccess.New(s.repo, nil, authz, entityaccess.NewResolver(crud.DefaultRegistry(), s.repo, nil, nil, nil, nil))
+		items = access.ReadableRows(ctx, entityName, items)
+	}
+	customSet := make(map[string]bool, len(readableCustom))
+	for _, name := range readableCustom {
+		customSet[strings.TrimPrefix(name, customfields.Prefix)] = true
+	}
 	for i, item := range items {
 		item = authz.StripReadRestrictedFields(ctx, key, item)
 		entitypolicy.StripSecretFields(item)
+		if rawCustom, ok := item[customfields.Column].(map[string]any); ok {
+			filtered := make(map[string]any, len(rawCustom))
+			for ck, cv := range rawCustom {
+				if customSet[ck] {
+					filtered[ck] = cv
+				}
+			}
+			item[customfields.Column] = filtered
+		}
 		items[i] = item
 	}
+	return items
 }
 
 // customColumns names a CSV column for each of the company's own fields of
@@ -212,7 +287,7 @@ func (s *Service) ExportCSV(
 		if offset > math.MaxInt32 {
 			break
 		}
-		items, _, err := s.repo.List(ctx, entityName, filters, res.Size, int32(offset))
+		items, _, err := s.listBatch(ctx, entityName, filters, res.Size, int32(offset))
 		if err != nil {
 			return logging.LogInfraErrorAndReturn(ctx, "export.list_failed", "export.service", "read_batch", err)
 		}
@@ -226,7 +301,7 @@ func (s *Service) ExportCSV(
 		if len(items) == 0 {
 			break
 		}
-		s.stripReadRestricted(ctx, entityName, items)
+		items = s.stripReadRestricted(ctx, entityName, items, customColumns)
 		spreadCustomFields(items, customColumns)
 
 		if !headerWritten {
@@ -332,6 +407,10 @@ func (s *Service) ExportJSON(ctx context.Context, entityName string, filters map
 		return logExportError(ctx, "export.scope_resolution_failed", "resolve_scope", err)
 	}
 	filters["__full_row"] = true
+	customColumns, err := s.customColumns(ctx, entityName)
+	if err != nil {
+		return logExportError(ctx, "export.custom_fields_failed", "read_custom_fields", err)
+	}
 
 	if _, err := w.Write([]byte("[")); err != nil {
 		return logging.LogInfraErrorAndReturn(ctx, "export.json.write_failed", "export.service", "write_json", err)
@@ -356,7 +435,7 @@ func (s *Service) ExportJSON(ctx context.Context, entityName string, filters map
 		if offset > math.MaxInt32 {
 			break
 		}
-		items, _, err := s.repo.List(ctx, entityName, filters, res.Size, int32(offset))
+		items, _, err := s.listBatch(ctx, entityName, filters, res.Size, int32(offset))
 		if err != nil {
 			return logging.LogInfraErrorAndReturn(ctx, "export.list_failed", "export.service", "read_batch", err)
 		}
@@ -370,7 +449,7 @@ func (s *Service) ExportJSON(ctx context.Context, entityName string, filters map
 		if len(items) == 0 {
 			break
 		}
-		s.stripReadRestricted(ctx, entityName, items)
+		items = s.stripReadRestricted(ctx, entityName, items, customColumns)
 
 		for _, item := range items {
 			if !first {
@@ -429,7 +508,7 @@ func (s *Service) hasRowAt(ctx context.Context, entityName string, filters map[s
 	if offset > math.MaxInt32 {
 		return true, nil
 	}
-	items, _, err := s.repo.List(ctx, entityName, filters, 1, int32(offset))
+	items, _, err := s.listBatch(ctx, entityName, filters, 1, int32(offset))
 	return len(items) > 0, err
 }
 

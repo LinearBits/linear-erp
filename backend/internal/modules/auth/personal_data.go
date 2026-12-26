@@ -13,6 +13,15 @@ const staffAccount = `(t.employee_id IS NOT NULL OR EXISTS (
 const accountOpen = `t.deleted_at IS NULL AND COALESCE(t.is_active, true) AND lower(btrim(t.status)) NOT IN (
 	'suspended', 'disabled', 'deleted', 'banned', 'inactive', 'locked', 'terminated', 'deactivated')`
 
+// sharedAccountOtherCompany detects workspace_members rows still linked to
+// active roles in a different company ($4). Employee/customer cross-company
+// links are blocked by their owning modules (hr, customers) to keep suite
+// boundaries clean.
+const sharedAccountOtherCompany = `EXISTS (
+	SELECT 1 FROM user_roles r
+	 WHERE r.tenant_id = $1 AND r.member_id = t.id AND r.deleted_at IS NULL AND r.is_active
+	   AND r.company_id IS NOT NULL AND r.company_id <> $4)`
+
 // personalData is what a sign-in account and its sessions keep about the person.
 var personalData = []pluginkit.PersonalTable{
 	{
@@ -36,6 +45,7 @@ var personalData = []pluginkit.PersonalTable{
 		},
 		Blockers: []pluginkit.PersonalBlocker{
 			{Where: accountOpen, Reason: "This person can still sign in. Remove their access first."},
+			{Where: sharedAccountOtherCompany, Reason: "This account is still linked to another company. Remove its access there before erasing it."},
 		},
 	},
 	{
@@ -59,6 +69,7 @@ var personalData = []pluginkit.PersonalTable{
 		},
 		Blockers: []pluginkit.PersonalBlocker{
 			{Where: accountOpen, Reason: "This customer can still sign in. Remove their access first."},
+			{Where: sharedAccountOtherCompany, Reason: "This account is still linked to another company. Remove its access there before erasing it."},
 		},
 	},
 	{
@@ -71,12 +82,12 @@ var personalData = []pluginkit.PersonalTable{
 	},
 	{
 		Table: "user_sessions", Of: pluginkit.PersonEmployee, Label: "Sign-ins",
-		Where: "t.user_id = ANY ($3)",
+		Where: "t.user_id = $2 OR t.user_id = ANY ($3) OR t.raw_payload->>'auth_user_id' = ANY ($3)",
 		Clear: []string{"ip_address", "user_agent", "browser", "location", "os", "device_type", "session_token", "raw_payload"},
 	},
 	{
 		Table: "user_sessions", Of: pluginkit.PersonCustomer, Label: "Sign-ins",
-		Where: "t.user_id = ANY ($3)",
+		Where: "t.user_id = ANY ($3) OR t.raw_payload->>'auth_user_id' = ANY ($3)",
 		Clear: []string{"ip_address", "user_agent", "browser", "location", "os", "device_type", "session_token", "raw_payload"},
 	},
 	{

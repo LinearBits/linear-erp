@@ -351,8 +351,8 @@ func (r *PostgresRepository) UserEmail(ctx context.Context, userID string) (stri
 // CompanyRecord names a record of some workspace.
 type CompanyRecord struct{ TenantID, CompanyID, ID string }
 
-const openCompany = ` JOIN tenants t ON t.id = x.tenant_id AND t.deleted_at IS NULL AND COALESCE(t.is_active, true)
-	JOIN companies o ON o.id = x.company_id AND o.tenant_id = x.tenant_id AND o.deleted_at IS NULL AND COALESCE(o.is_active, true)`
+const openCompany = ` JOIN tenants t ON t.id = x.tenant_id AND t.deleted_at IS NULL AND COALESCE(t.is_active, true) AND NOT COALESCE(t.archived, false)
+	JOIN companies o ON o.id = x.company_id AND o.tenant_id = x.tenant_id AND o.deleted_at IS NULL AND COALESCE(o.is_active, true) AND NOT COALESCE(o.archived, false)`
 
 // SendingCampaigns are the campaigns of every open company that are going out.
 // ctx is held to no tenant.

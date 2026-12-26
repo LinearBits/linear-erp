@@ -30,7 +30,8 @@ func PluginSpec() entityplugin.Spec {
 		Permissions:      []entityplugin.PermissionSpec{{Resource: "issuedticket", Actions: []string{"edit"}}},
 		Provides:         []pluginkit.Capability{pluginkit.Capability(plugincaps.CapTicketBilling)},
 		// Inventory chooses the units of a ticket type sold as a tracked product.
-		Uses: []pluginkit.Capability{plugincaps.CapInventoryStock},
+		Requires: []pluginkit.Capability{plugincaps.CapAuthorization},
+		Uses:     []pluginkit.Capability{plugincaps.CapInventoryStock},
 		Entities: []entityplugin.EntitySpec{
 			// Ticket types are managed through generic CRUD; issued tickets are
 			// written only by issueTicket, redeemTicket and voidTicket.

@@ -71,6 +71,30 @@ func (s *DefaultService) PickUnits(ctx context.Context, req plugincaps.UnitPickR
 			return out, err
 		}
 	}
+	if out.WarehouseID != "" && s.auth != nil {
+		wh, whErr := s.Repo().Get(ctx, "Warehouse", out.WarehouseID)
+		if whErr != nil {
+			return out, whErr
+		}
+		if wh == nil || strings.TrimSpace(fmt.Sprint(wh["company_id"])) != resolved.CompanyID {
+			return out, apperr.NotFound("Warehouse", out.WarehouseID)
+		}
+		if allowed, limited := plugincaps.StrictBranchLimit(ctx, s.auth, "warehouse", plugincaps.ActionView); limited {
+			ok := false
+			for _, id := range allowed {
+				if id == out.WarehouseID {
+					ok = true
+					break
+				}
+			}
+			if !ok {
+				return out, apperr.Forbidden("this warehouse is outside your scope")
+			}
+		}
+		if !s.auth.PassesDataScope(ctx, "warehouse", wh) {
+			return out, apperr.Forbidden("this warehouse is outside your scope")
+		}
+	}
 	if tracking.serial && len(out.SerialNumbers) == 0 {
 		units := math.Round(req.Quantity)
 		if math.Abs(req.Quantity-units) > trackingEpsilon {

@@ -46,6 +46,18 @@ func (t personalTable) column(name string) (column, bool) {
 
 func (t personalTable) quoted() string { return pgx.Identifier{t.Table}.Sanitize() }
 
+func (t personalTable) hasCompanyID() bool {
+	_, ok := t.column("company_id")
+	return ok
+}
+
+func (t personalTable) companyClause() string {
+	if t.hasCompanyID() {
+		return " AND t.company_id = $4"
+	}
+	return ""
+}
+
 // declared lists what every module declares about a kind of person: sign-in
 // accounts first, since other tables are matched by them.
 func declared(kind pluginkit.PersonKind) []personalTable {
@@ -131,8 +143,8 @@ func onRecord(list []personalTable, on personalTable) (string, error) {
 	entities := workspacedata.EntityNames()
 	for _, t := range list {
 		if sameEntity(entities[t.Table]) == sameEntity(on.Record) && !t.OnlyNamed && !t.OfRecords {
-			return fmt.Sprintf(`t.%s IN (SELECT t.id::text FROM %s t WHERE t.tenant_id = $1 AND (%s))`,
-				pgx.Identifier{on.RecordColumn}.Sanitize(), t.quoted(), t.Match()), nil
+			return fmt.Sprintf(`t.%s IN (SELECT t.id::text FROM %s t WHERE t.tenant_id = $1%s AND (%s))`,
+				pgx.Identifier{on.RecordColumn}.Sanitize(), t.quoted(), t.companyClause(), t.Match()), nil
 		}
 	}
 	return "", fmt.Errorf("personal data: %s hangs on %s, which nobody declares", on.Table, on.Record)
@@ -153,8 +165,8 @@ func onRecords(list []personalTable, of func(t personalTable) string) string {
 			continue
 		}
 		conditions = append(conditions, fmt.Sprintf(
-			`(lower(replace(t.entity_type, '_', '')) = '%s' AND t.entity_id IN (SELECT t.id::text FROM %s t WHERE t.tenant_id = $1 AND (%s) AND (%s)))`,
-			sameEntity(entity), t.quoted(), t.Match(), narrowed))
+			`(lower(replace(t.entity_type, '_', '')) = '%s' AND t.entity_id IN (SELECT t.id::text FROM %s t WHERE t.tenant_id = $1%s AND (%s) AND (%s)))`,
+			sameEntity(entity), t.quoted(), t.companyClause(), t.Match(), narrowed))
 	}
 	return strings.Join(conditions, " OR ")
 }
@@ -188,9 +200,10 @@ func personTable(list []personalTable) (personalTable, error) {
 }
 
 // from is the FROM and WHERE that finds the person's rows, with the parameters
-// workspace, person and accounts.
+// workspace, person, accounts and company.
 func (t personalTable) from() string {
-	return fmt.Sprintf(`FROM %s t WHERE t.tenant_id = $1 AND $2::text IS NOT NULL AND $3::text[] IS NOT NULL AND (%s)`, t.quoted(), t.Match())
+	return fmt.Sprintf(`FROM %s t WHERE t.tenant_id = $1 AND $2::text IS NOT NULL AND $3::text[] IS NOT NULL AND $4::text IS NOT NULL%s AND (%s)`,
+		t.quoted(), t.companyClause(), t.Match())
 }
 
 // documentDay is the date a document's name is kept from.
