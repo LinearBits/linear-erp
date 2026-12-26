@@ -22,7 +22,6 @@ import { CommandPalette } from './StudioTools';
 import { PreflightDialog } from './PreflightDialog';
 import { PropsDialog } from './PropsDialog';
 import { ShortcutDialog } from './ShortcutDialog';
-import { FindReplaceDialog } from './FindReplaceDialog';
 import {
   commandLetter,
   detectShortcutPlatform,
@@ -42,6 +41,9 @@ import { useCanvasPreferences } from '../canvas/canvasPreferences';
 
 const PLATFORM = detectShortcutPlatform();
 
+const FindReplaceDialog = lazy(() =>
+  import('./FindReplaceDialog').then((module) => ({ default: module.FindReplaceDialog })),
+);
 const SheetPreview = lazy(() =>
   import('../sheet/SheetPreview').then((module) => ({
     default: module.SheetPreview,
@@ -120,7 +122,7 @@ export function EditorPage({ banner, onOpenTemplates, onGoHome }: EditorPageProp
   const [commandOpen, setCommandOpen] = useState(false);
   const [shortcutsOpen, setShortcutsOpen] = useState(false);
   const [preflightOpen, setPreflightOpen] = useState(false);
-  const [findOpen, setFindOpen] = useState(false);
+  const [findOpen, setFindOpen] = useState<boolean>();
   const [settingsOpen, setSettingsOpen] = useState(false);
   const [propsOpen, setPropsOpen] = useState(false);
   const [focusMode, setFocusMode] = useState(false);
@@ -509,9 +511,13 @@ export function EditorPage({ banner, onOpenTemplates, onGoHome }: EditorPageProp
         onOpenPanel={openPanel}
         onShowLayers={showLayers}
       />
-      <DialogBoundary name="Find and replace" onClose={closeFind}>
-        <FindReplaceDialog open={findOpen} onClose={closeFind} onGoTo={goToMatch} />
-      </DialogBoundary>
+      {findOpen !== undefined ? (
+        <DialogBoundary name="Find and replace" onClose={closeFind}>
+          <Suspense fallback={null}>
+            <FindReplaceDialog open={findOpen} onClose={closeFind} onGoTo={goToMatch} />
+          </Suspense>
+        </DialogBoundary>
+      ) : null}
       <ShortcutDialog open={shortcutsOpen} onClose={() => setShortcutsOpen(false)} />
       <PropsDialog open={propsOpen} onClose={() => setPropsOpen(false)} />
       {settingsOpen ? (
