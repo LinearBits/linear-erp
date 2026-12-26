@@ -188,7 +188,7 @@ func TestReversePayrollRun(t *testing.T) {
 // The bank file pays each employee's net to their account; one without an
 // account is listed apart.
 func TestPayrollBankFile(t *testing.T) {
-	ctx := tenant.WithScope(context.Background(), tenant.Scope{TenantID: "t1", CompanyID: "c1", UserID: "approver-1"})
+	ctx := tenant.WithScope(context.Background(), tenant.Scope{TenantID: "t1", CompanyID: "c1", UserID: "approver-1", Role: "owner"})
 	mock, _, port := newPayrollPortFixture(t, "calculated",
 		map[string]any{"id": "slip-1", "employee_id": "e1", "employee_name": "Amal", "period_end": "2026-09-30", "status": "draft", "gross_pay": 5000.0, "total_deductions": 250.0, "tax_amount": 400.0, "net_pay": 4350.0},
 		map[string]any{"id": "slip-2", "employee_id": "e2", "employee_name": "Bassem", "period_end": "2026-09-30", "status": "draft", "gross_pay": 1000.0, "net_pay": 1000.0},

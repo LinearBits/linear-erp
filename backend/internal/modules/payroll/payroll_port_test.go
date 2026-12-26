@@ -13,6 +13,7 @@ import (
 	"github.com/LinearBits/linear-erp/internal/platform/pluginkit"
 	"github.com/LinearBits/linear-erp/internal/platform/tenant"
 	"github.com/LinearBits/linear-erp/internal/testutil"
+	"github.com/LinearBits/linear-erp/internal/testutil/authztest"
 	"github.com/LinearBits/linear-erp/internal/testutil/depstest"
 )
 
@@ -89,6 +90,7 @@ func newPayrollPortFixture(t *testing.T, runStatus string, slips ...map[string]a
 	port := NewPayrollRunPort(depstest.Complete(pluginkit.ServiceDeps{CRUD: crud.NewCRUDPort(mock), Registry: reg, TxMgr: payrollTestTxManager{}}))
 	finance := &recordingFinancePostPort{}
 	reg.Register(plugincaps.CapFinancePost, finance)
+	reg.Register(plugincaps.CapAuthorization, authztest.RealAuthorizationPort())
 	return mock, finance, port
 }
 
