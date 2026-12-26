@@ -29,7 +29,8 @@ function WorkspaceSsoPage() {
   const s = sso.data;
 
   return (
-    <ErpPage size="default"
+    <ErpPage
+      size="default"
       icon={KeySquareIcon}
       eyebrow="Workspace"
       title="Single sign-on"
@@ -121,7 +122,8 @@ function LinearBitsSsoPage() {
   const s = sso.data;
   const saved = s && (s.enabled || s.issuer || s.clientId);
   return (
-    <ErpPage size="default"
+    <ErpPage
+      size="default"
       icon={KeySquareIcon}
       eyebrow="Workspace"
       title="Single sign-on"

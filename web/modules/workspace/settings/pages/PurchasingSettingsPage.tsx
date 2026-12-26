@@ -65,7 +65,8 @@ export default function PurchasingSettingsPage() {
   });
 
   return (
-    <ErpPage size="small"
+    <ErpPage
+      size="small"
       icon={ShoppingCartIcon}
       eyebrow="Settings"
       title="Purchasing settings"

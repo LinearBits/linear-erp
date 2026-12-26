@@ -172,7 +172,8 @@ export default function LiabilityCalendarPage() {
   const landOnOwed = useFocusRescue(owedRef);
 
   return (
-    <ErpPage size="full"
+    <ErpPage
+      size="full"
       icon={CalendarClockIcon}
       eyebrow="Payroll"
       title="Liabilities due"

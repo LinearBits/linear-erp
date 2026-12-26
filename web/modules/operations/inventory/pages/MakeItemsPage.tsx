@@ -134,7 +134,8 @@ export default function MakeItemsPage() {
   const pages = Math.ceil((made.data?.total ?? 0) / MADE_PAGE);
 
   return (
-    <ErpPage size="default"
+    <ErpPage
+      size="default"
       icon={HammerIcon}
       eyebrow="Inventory"
       title="Make items"

@@ -77,7 +77,8 @@ export default function SerialTracePage() {
   };
 
   return (
-    <ErpPage size="default"
+    <ErpPage
+      size="default"
       icon={FingerprintIcon}
       eyebrow="Inventory"
       title="Trace a serial number"

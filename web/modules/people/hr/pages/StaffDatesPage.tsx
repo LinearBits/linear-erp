@@ -46,7 +46,8 @@ export default function StaffDatesPage() {
   const past = rows.filter((d) => d.daysLeft < 0);
   const soon = rows.filter((d) => d.daysLeft >= 0);
   return (
-    <ErpPage size="default"
+    <ErpPage
+      size="default"
       icon={CalendarX2Icon}
       eyebrow="HR"
       title="Coming up"

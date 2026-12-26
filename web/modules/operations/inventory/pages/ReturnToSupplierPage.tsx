@@ -527,7 +527,8 @@ export default function ReturnToSupplierPage() {
     : [];
 
   return (
-    <ErpPage size="default"
+    <ErpPage
+      size="default"
       icon={Undo2Icon}
       eyebrow="Inventory"
       title="Return to supplier"

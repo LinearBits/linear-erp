@@ -236,7 +236,8 @@ export default function ImportWizardPage() {
 
   if (!target) {
     return (
-      <ErpPage size="default"
+      <ErpPage
+        size="default"
         icon={FileUpIcon}
         eyebrow="Operations"
         title="Import data"
@@ -261,7 +262,8 @@ export default function ImportWizardPage() {
   }
 
   return (
-    <ErpPage size="default"
+    <ErpPage
+      size="default"
       icon={FileUpIcon}
       eyebrow="Import data"
       title={`Import ${target.label.toLowerCase()}`}

@@ -495,7 +495,8 @@ export default function SalesReportPage() {
   }
 
   return (
-    <ErpPage size="large"
+    <ErpPage
+      size="large"
       icon={BarChart3Icon}
       eyebrow="Reports"
       title="Sales report"

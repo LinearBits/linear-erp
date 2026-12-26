@@ -287,7 +287,8 @@ export default function TicketPage() {
   );
 
   return (
-    <ErpPage size="default"
+    <ErpPage
+      size="default"
       icon={TicketIcon}
       eyebrow="Support"
       title={textOf(record, 'subject') || 'Untitled ticket'}

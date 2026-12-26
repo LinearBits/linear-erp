@@ -162,7 +162,8 @@ export default function HelpDeskPage() {
     articleHits.length === 0;
 
   return (
-    <ErpPage size="default"
+    <ErpPage
+      size="default"
       icon={HelpCircleIcon}
       eyebrow="Support"
       title="Help desk"

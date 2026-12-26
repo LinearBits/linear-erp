@@ -180,7 +180,8 @@ export default function WorkBoardPage() {
   ];
 
   return (
-    <ErpPage size="full"
+    <ErpPage
+      size="full"
       icon={KanbanSquareIcon}
       eyebrow="Collaboration"
       title="Work board"

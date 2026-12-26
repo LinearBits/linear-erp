@@ -129,7 +129,8 @@ export default function RolesPage() {
   const hadRoles = past.allArchived;
 
   return (
-    <ErpPage size="default"
+    <ErpPage
+      size="default"
       icon={ShieldCheckIcon}
       eyebrow="People and access"
       title="Roles"

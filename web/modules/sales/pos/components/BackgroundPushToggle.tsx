@@ -83,7 +83,8 @@ async function waitForActive(reg: ServiceWorkerRegistration): Promise<ServiceWor
 
 async function getPushRegistration(): Promise<ServiceWorkerRegistration> {
   const existing = await navigator.serviceWorker.getRegistration(PUSH_SW_SCOPE);
-  const reg = existing ?? (await navigator.serviceWorker.register(PUSH_SW_URL, { scope: PUSH_SW_SCOPE }));
+  const reg =
+    existing ?? (await navigator.serviceWorker.register(PUSH_SW_URL, { scope: PUSH_SW_SCOPE }));
   return waitForActive(reg);
 }
 
@@ -103,20 +104,17 @@ export function BackgroundPushToggle({
   const toast = useToast();
   const [busy, setBusy] = useState(false);
   const [subscribedOverride, setSubscribedOverride] = useState<boolean | null>(null);
-  const cfg = useErpResource(
-    supported ? 'pos:online-order-push-config' : null,
-    async (signal) => {
-      let endpoint = '';
-      try {
-        const reg = await navigator.serviceWorker.getRegistration(PUSH_SW_SCOPE);
-        const sub = await reg?.pushManager.getSubscription();
-        endpoint = sub?.endpoint ?? '';
-      } catch {
-        // Ignore browser SW lookup failures; still query server availability.
-      }
-      return callErpFunction<PushConfig>('getOnlineOrderPushConfig', { endpoint }, signal);
-    },
-  );
+  const cfg = useErpResource(supported ? 'pos:online-order-push-config' : null, async (signal) => {
+    let endpoint = '';
+    try {
+      const reg = await navigator.serviceWorker.getRegistration(PUSH_SW_SCOPE);
+      const sub = await reg?.pushManager.getSubscription();
+      endpoint = sub?.endpoint ?? '';
+    } catch {
+      // Ignore browser SW lookup failures; still query server availability.
+    }
+    return callErpFunction<PushConfig>('getOnlineOrderPushConfig', { endpoint }, signal);
+  });
 
   if (!supported || !cfg.data?.enabled || !cfg.data.public_key) return null;
   const subscribed = subscribedOverride ?? cfg.data.subscribed;
@@ -187,7 +185,13 @@ export function BackgroundPushToggle({
         className={cn(chromeText.xs, 'm-0 flex flex-wrap items-center gap-2 text-ink2', className)}
       >
         <span>Background alerts stay on even when this tab is closed.</span>
-        <Btn size="xs" variant="ghost" loading={busy} disabled={busy} onClick={() => void disable()}>
+        <Btn
+          size="xs"
+          variant="ghost"
+          loading={busy}
+          disabled={busy}
+          onClick={() => void disable()}
+        >
           Turn off
         </Btn>
       </p>

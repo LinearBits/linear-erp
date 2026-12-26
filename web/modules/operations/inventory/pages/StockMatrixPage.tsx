@@ -291,7 +291,8 @@ export default function StockMatrixPage() {
     ) : undefined;
 
   return (
-    <ErpPage size="full"
+    <ErpPage
+      size="full"
       icon={Grid3x3Icon}
       eyebrow="Inventory"
       title="Stock by warehouse"

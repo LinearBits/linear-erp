@@ -71,7 +71,8 @@ const reviewScore = (score: number | null | undefined) =>
 function PickEmployee() {
   const navigate = useNavigate();
   return (
-    <ErpPage size="default"
+    <ErpPage
+      size="default"
       icon={UserRoundIcon}
       eyebrow="HR"
       title="Employee profile"
@@ -209,7 +210,8 @@ function Profile({ id }: { readonly id: string }) {
   );
 
   return (
-    <ErpPage size="default"
+    <ErpPage
+      size="default"
       icon={UserRoundIcon}
       eyebrow="Employee profile"
       title={record ? name : 'Employee'}

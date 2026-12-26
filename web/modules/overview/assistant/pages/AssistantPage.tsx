@@ -244,7 +244,8 @@ function AssistantSession({ status }: { readonly status: ErpResource<AssistantSt
   const starters = info?.available ? starterQuestions(info.topics) : [];
 
   return (
-    <ErpPage size="default"
+    <ErpPage
+      size="default"
       icon={SparklesIcon}
       eyebrow="Overview"
       title="Assistant"

@@ -198,7 +198,8 @@ export default function WebhooksPage() {
   ];
 
   return (
-    <ErpPage size="default"
+    <ErpPage
+      size="default"
       icon={WebhookIcon}
       eyebrow="People and access"
       title="Webhooks"

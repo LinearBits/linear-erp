@@ -170,7 +170,8 @@ export default function InventoryDashboardPage() {
   const links = QUICK_LINKS.filter((l) => can(l.permission));
 
   return (
-    <ErpPage size="full"
+    <ErpPage
+      size="full"
       icon={BoxesIcon}
       eyebrow="Inventory"
       title="Inventory"

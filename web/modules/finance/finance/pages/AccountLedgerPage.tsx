@@ -174,7 +174,8 @@ export default function AccountLedgerPage() {
   const ledgerMissing = !lines.data || !opening.data;
 
   return (
-    <ErpPage size="large"
+    <ErpPage
+      size="large"
       icon={BookOpenTextIcon}
       eyebrow="Finance"
       title={accountLabel ? `Ledger: ${accountLabel}` : 'Account ledger'}

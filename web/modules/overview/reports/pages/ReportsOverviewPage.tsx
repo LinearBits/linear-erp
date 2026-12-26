@@ -110,7 +110,8 @@ export default function ReportsOverviewPage() {
   const reloadHub = () => invalidateErpResources('reports:hub:');
   usePageKeys({ r: { run: reloadHub, label: 'Refresh reports overview' } });
   return (
-    <ErpPage size="large"
+    <ErpPage
+      size="large"
       icon={BarChart3Icon}
       eyebrow="Reports"
       title="Reports overview"

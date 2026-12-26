@@ -319,7 +319,8 @@ export default function ProcurementHubPage() {
   );
 
   return (
-    <ErpPage size="default"
+    <ErpPage
+      size="default"
       icon={ClipboardListIcon}
       eyebrow="Purchasing"
       title="Purchasing"

@@ -224,7 +224,8 @@ export default function EdgeFunctionsPage() {
     : undefined;
 
   return (
-    <ErpPage size="default"
+    <ErpPage
+      size="default"
       icon={Code2Icon}
       eyebrow="Automation"
       title="Edge functions studio"

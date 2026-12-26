@@ -169,7 +169,8 @@ export default function GenerateTaxReturnPage() {
   );
 
   return (
-    <ErpPage size="default"
+    <ErpPage
+      size="default"
       icon={FileSpreadsheetIcon}
       eyebrow="Finance"
       title="Generate tax return"

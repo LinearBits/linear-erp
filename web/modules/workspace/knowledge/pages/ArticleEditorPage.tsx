@@ -334,7 +334,8 @@ function ArticleEditor({
   );
 
   return (
-    <ErpPage size="default"
+    <ErpPage
+      size="default"
       icon={PenLineIcon}
       eyebrow="Knowledge"
       title={id ? draft.title || 'Untitled article' : 'New article'}

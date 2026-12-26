@@ -128,7 +128,8 @@ export default function InterviewsPage() {
   const failed = Boolean(sessions.error) && !sessions.data;
 
   return (
-    <ErpPage size="default"
+    <ErpPage
+      size="default"
       icon={MonitorPlayIcon}
       eyebrow="Recruitment"
       title="Interviews"

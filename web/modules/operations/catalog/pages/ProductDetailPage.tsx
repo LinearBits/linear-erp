@@ -254,7 +254,8 @@ export default function ProductDetailPage() {
   const tabLabel = tabs.find((t) => t.value === activeTab)?.label ?? 'Overview';
 
   return (
-    <ErpPage size="default"
+    <ErpPage
+      size="default"
       icon={PackageIcon}
       eyebrow="Catalog · Product"
       title={name}

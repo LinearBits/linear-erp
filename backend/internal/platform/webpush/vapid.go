@@ -91,12 +91,9 @@ func deriveVAPIDKeys(root []byte) (*VAPIDKeys, error) {
 }
 
 func fromECDHPrivate(privRaw, pubRaw []byte) (*VAPIDKeys, error) {
-	curve := elliptic.P256()
-	x := new(big.Int).SetBytes(pubRaw[1:33])
-	y := new(big.Int).SetBytes(pubRaw[33:65])
-	priv := &ecdsa.PrivateKey{
-		PublicKey: ecdsa.PublicKey{Curve: curve, X: x, Y: y},
-		D:         new(big.Int).SetBytes(privRaw),
+	priv, err := ecdsa.ParseRawPrivateKey(elliptic.P256(), privRaw)
+	if err != nil {
+		return nil, fmt.Errorf("webpush: invalid signing key: %w", err)
 	}
 	return &VAPIDKeys{private: priv, pubRaw: append([]byte(nil), pubRaw...)}, nil
 }

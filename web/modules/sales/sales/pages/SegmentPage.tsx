@@ -104,7 +104,8 @@ function SegmentScreen({ id }: { readonly id: string }) {
     }
   };
   return (
-    <ErpPage size="default"
+    <ErpPage
+      size="default"
       icon={ShapesIcon}
       eyebrow={isActiveSegment(row) ? 'Segment' : 'Inactive segment'}
       title={text(row['name']) || 'Segment'}

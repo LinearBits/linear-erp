@@ -203,7 +203,8 @@ export default function CommissionsHubPage() {
   };
 
   return (
-    <ErpPage size="default"
+    <ErpPage
+      size="default"
       icon={PercentIcon}
       eyebrow="Commissions"
       title="Commissions"

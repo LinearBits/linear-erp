@@ -27,7 +27,10 @@ describe('BackgroundPushToggle', () => {
 
   beforeEach(() => {
     callErpFunction.mockReset();
-    Object.defineProperty(window, 'PushManager', { configurable: true, value: function PushManager() {} });
+    Object.defineProperty(window, 'PushManager', {
+      configurable: true,
+      value: function PushManager() {},
+    });
     Object.defineProperty(window, 'Notification', {
       configurable: true,
       value: { requestPermission: vi.fn().mockResolvedValue('granted') },
@@ -95,7 +98,9 @@ describe('BackgroundPushToggle', () => {
     const btn = await screen.findByRole('button', { name: /alert me when the tab is closed/i });
     fireEvent.click(btn);
 
-    await waitFor(() => expect(register).toHaveBeenCalledWith('/erp-push-sw.js', { scope: '/erp-push/' }));
+    await waitFor(() =>
+      expect(register).toHaveBeenCalledWith('/erp-push-sw.js', { scope: '/erp-push/' }),
+    );
     // Should NOT subscribe before the worker activates.
     expect(subscribe).not.toHaveBeenCalled();
 

@@ -321,7 +321,8 @@ export default function ReportPage() {
   const starters = info && !info.reason ? starterReports(info.datasets) : [];
 
   return (
-    <ErpPage size="large"
+    <ErpPage
+      size="large"
       icon={FileBarChartIcon}
       eyebrow="Assistant"
       title="Reports in words"

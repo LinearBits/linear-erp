@@ -70,7 +70,8 @@ export default function BalanceSheetPage() {
   const unclassified = sheet?.unclassified ?? [];
 
   return (
-    <ErpPage size="large"
+    <ErpPage
+      size="large"
       icon={ScaleIcon}
       eyebrow="Finance"
       title="Balance sheet"

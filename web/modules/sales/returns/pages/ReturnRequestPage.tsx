@@ -158,7 +158,8 @@ export default function ReturnRequestPage() {
   const statusOption = RMA_REQUEST_STATUSES.find((option) => option.value === status);
 
   return (
-    <ErpPage size="default"
+    <ErpPage
+      size="default"
       icon={PackageXIcon}
       eyebrow="Returns · RMA request"
       title={title}

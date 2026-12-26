@@ -208,7 +208,8 @@ export default function LandedCostPage() {
   const firstVisit = costs.data?.total === 0 && Boolean(receipts.data);
 
   return (
-    <ErpPage size="large"
+    <ErpPage
+      size="large"
       icon={ReceiptIcon}
       eyebrow="Inventory"
       title="Landed costs"

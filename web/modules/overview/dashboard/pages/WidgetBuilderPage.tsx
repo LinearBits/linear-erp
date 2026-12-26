@@ -253,7 +253,8 @@ export default function WidgetBuilderPage() {
   }
 
   return (
-    <ErpPage size="default"
+    <ErpPage
+      size="default"
       icon={Wand2Icon}
       eyebrow="Dashboard"
       title={instanceId ? 'Edit widget' : 'Widget builder'}

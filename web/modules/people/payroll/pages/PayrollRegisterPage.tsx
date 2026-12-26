@@ -127,7 +127,8 @@ function Register() {
   );
 
   return (
-    <ErpPage size="large"
+    <ErpPage
+      size="large"
       icon={TablePropertiesIcon}
       eyebrow="Payroll"
       title="Payroll register"

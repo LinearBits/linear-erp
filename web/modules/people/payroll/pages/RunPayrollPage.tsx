@@ -94,7 +94,8 @@ export default function RunPayrollPage() {
   );
 
   return (
-    <ErpPage size="default"
+    <ErpPage
+      size="default"
       icon={PlayCircleIcon}
       eyebrow="Payroll"
       title="Run payroll"

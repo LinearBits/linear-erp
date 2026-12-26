@@ -12,18 +12,8 @@ vi.mock('@erp-platform/api/client', () => ({
   listEntities: (...args: unknown[]) => listEntities(...args) as unknown,
 }));
 vi.mock('./RefPicker', () => ({
-  RefPicker: ({
-    value,
-    onChange,
-  }: {
-    value: string;
-    onChange: (next: string) => void;
-  }) => (
-    <input
-      aria-label="Warehouse"
-      value={value}
-      onChange={(e) => onChange(e.target.value)}
-    />
+  RefPicker: ({ value, onChange }: { value: string; onChange: (next: string) => void }) => (
+    <input aria-label="Warehouse" value={value} onChange={(e) => onChange(e.target.value)} />
   ),
 }));
 
@@ -61,7 +51,9 @@ describe('UnitPickFields', () => {
     const { container } = render(
       <UnitPickFields productId="p-plain" value={EMPTY_UNIT_PICK} onChange={vi.fn()} />,
     );
-    await waitFor(() => expect(getEntity).toHaveBeenCalledWith('Product', 'p-plain', expect.any(AbortSignal)));
+    await waitFor(() =>
+      expect(getEntity).toHaveBeenCalledWith('Product', 'p-plain', expect.any(AbortSignal)),
+    );
     expect(container.querySelector('select')).toBeNull();
   });
 

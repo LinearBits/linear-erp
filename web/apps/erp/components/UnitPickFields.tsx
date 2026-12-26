@@ -53,7 +53,8 @@ export function UnitPickFields({
     cleanProductId ? `entity:Product:tracking:${cleanProductId}` : null,
     (signal) => getEntity('Product', cleanProductId, signal),
   );
-  const tracksStock = product.data?.['track_inventory'] !== false && product.data?.['product_type'] !== 'service';
+  const tracksStock =
+    product.data?.['track_inventory'] !== false && product.data?.['product_type'] !== 'service';
   const trackSerial = tracksStock && product.data?.['track_serial_numbers'] === true;
   const trackBatch = tracksStock && product.data?.['track_batches'] === true;
 
@@ -101,7 +102,8 @@ export function UnitPickFields({
       />
     );
   }
-  if (!product.data) return <Skeleton className="h-10 w-full" ariaLabel="Checking stock tracking" />;
+  if (!product.data)
+    return <Skeleton className="h-10 w-full" ariaLabel="Checking stock tracking" />;
   if (!trackSerial && !trackBatch) return null;
 
   const serialRows = serials.data?.items ?? [];
@@ -186,9 +188,10 @@ export function UnitPickFields({
               <option value="">Automatic (expires first)</option>
               {batchRows.map((row) => {
                 const num = String(row['batch_number'] ?? '');
-                const expiry = typeof row['expiry_date'] === 'string' && row['expiry_date']
-                  ? ` · expires ${formatDate(row['expiry_date'])}`
-                  : '';
+                const expiry =
+                  typeof row['expiry_date'] === 'string' && row['expiry_date']
+                    ? ` · expires ${formatDate(row['expiry_date'])}`
+                    : '';
                 return (
                   <option key={String(row.id)} value={num}>
                     {num}

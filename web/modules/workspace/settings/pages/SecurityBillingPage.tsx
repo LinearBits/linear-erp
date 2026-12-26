@@ -200,7 +200,8 @@ export default function SecurityBillingPage() {
   const hasDualCycle = plans.some((p) => p.dualCycle);
 
   return (
-    <ErpPage size="small"
+    <ErpPage
+      size="small"
       icon={ShieldCheckIcon}
       eyebrow="Settings"
       title="Security & billing"

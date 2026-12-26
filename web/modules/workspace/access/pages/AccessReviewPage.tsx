@@ -73,7 +73,8 @@ export default function AccessReviewPage() {
   );
 
   return (
-    <ErpPage size="large"
+    <ErpPage
+      size="large"
       icon={ClipboardCheckIcon}
       eyebrow="People and access"
       title="Access review"

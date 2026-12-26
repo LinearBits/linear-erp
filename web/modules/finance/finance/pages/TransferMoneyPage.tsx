@@ -34,7 +34,8 @@ export default function TransferMoneyPage() {
   const back = reconciliationReturnPath(params) ?? financePath('transfers');
 
   return (
-    <ErpPage size="default"
+    <ErpPage
+      size="default"
       icon={ArrowLeftRightIcon}
       eyebrow="Finance"
       title="Transfer money"

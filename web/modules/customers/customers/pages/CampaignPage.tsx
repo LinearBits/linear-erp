@@ -131,7 +131,8 @@ function CampaignScreen({ id, row }: { readonly id: string; readonly row: ErpRec
     });
 
   return (
-    <ErpPage size="default"
+    <ErpPage
+      size="default"
       icon={MegaphoneIcon}
       eyebrow="Email campaign"
       title={text(row['name']) || 'Campaign'}

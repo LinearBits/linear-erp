@@ -219,7 +219,8 @@ export default function ReconciliationPage() {
   );
 
   return (
-    <ErpPage size="large"
+    <ErpPage
+      size="large"
       icon={ScaleIcon}
       eyebrow="Point of sale"
       title="Reconciliation history"

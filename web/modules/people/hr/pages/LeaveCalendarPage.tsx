@@ -102,7 +102,8 @@ export default function LeaveCalendarPage() {
   const period = span === 'month' ? 'this month' : 'this week';
 
   return (
-    <ErpPage size="full"
+    <ErpPage
+      size="full"
       icon={CalendarDaysIcon}
       eyebrow="HR"
       title="Leave calendar"

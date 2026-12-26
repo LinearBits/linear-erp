@@ -320,7 +320,8 @@ export default function NewTransferPage() {
   };
 
   return (
-    <ErpPage size="default"
+    <ErpPage
+      size="default"
       icon={ArrowLeftRightIcon}
       eyebrow="Inventory"
       title="New transfer"

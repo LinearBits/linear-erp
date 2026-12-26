@@ -139,7 +139,8 @@ export default function CompanyDirectoryPage() {
   };
 
   return (
-    <ErpPage size="large"
+    <ErpPage
+      size="large"
       icon={Building2Icon}
       eyebrow="Workspace"
       title="Company directory"

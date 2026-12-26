@@ -41,7 +41,8 @@ function errorText(err: unknown, fallback: string): string {
 function PickPromotion() {
   const navigate = useNavigate();
   return (
-    <ErpPage size="default"
+    <ErpPage
+      size="default"
       icon={BadgePercentIcon}
       eyebrow="Promotions"
       title="Rules and targeting"
@@ -197,7 +198,8 @@ function RulesScreen({ id }: { readonly id: string }) {
   const cap = Number(record['max_uses']) || 0;
 
   return (
-    <ErpPage size="default"
+    <ErpPage
+      size="default"
       icon={BadgePercentIcon}
       eyebrow="Promotion"
       title={name}

@@ -257,7 +257,8 @@ export default function SchedulesPage() {
   );
 
   return (
-    <ErpPage size="full"
+    <ErpPage
+      size="full"
       icon={CalendarClockIcon}
       eyebrow="Reports"
       title="Email schedules"

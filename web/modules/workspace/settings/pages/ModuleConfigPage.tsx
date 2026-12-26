@@ -46,7 +46,8 @@ export default function ModuleConfigPage() {
   }
 
   return (
-    <ErpPage size="small"
+    <ErpPage
+      size="small"
       icon={SlidersHorizontalIcon}
       eyebrow="Settings"
       title={requested ? `${requested.title} settings` : 'Module settings'}
@@ -114,7 +115,8 @@ function ModuleSettingsEditor({
   useSettingsNavigationGuard(dirty ? guard : undefined);
 
   return (
-    <ErpPage size="small"
+    <ErpPage
+      size="small"
       icon={SlidersHorizontalIcon}
       eyebrow="Settings"
       title={`${schema.title} settings`}

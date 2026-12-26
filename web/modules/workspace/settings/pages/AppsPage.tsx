@@ -257,7 +257,8 @@ export default function AppsPage() {
   };
 
   return (
-    <ErpPage size="small"
+    <ErpPage
+      size="small"
       icon={PuzzleIcon}
       eyebrow="Settings"
       title="Apps"

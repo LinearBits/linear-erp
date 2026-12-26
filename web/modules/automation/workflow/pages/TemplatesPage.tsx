@@ -128,7 +128,8 @@ export default function TemplatesPage() {
   };
 
   return (
-    <ErpPage size="default"
+    <ErpPage
+      size="default"
       icon={LayoutTemplateIcon}
       eyebrow="Workflows"
       title="Templates"

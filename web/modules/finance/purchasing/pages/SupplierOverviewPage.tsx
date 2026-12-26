@@ -260,7 +260,8 @@ export default function SupplierOverviewPage() {
   );
 
   return (
-    <ErpPage size="large"
+    <ErpPage
+      size="large"
       icon={TruckIcon}
       eyebrow="Purchasing · Supplier"
       title={name}

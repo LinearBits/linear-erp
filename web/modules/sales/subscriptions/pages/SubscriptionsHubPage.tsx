@@ -153,7 +153,8 @@ export default function SubscriptionsHubPage() {
   const listProps = { loading: firstLoad, amountOf, onAction, running: runningStep } as const;
 
   return (
-    <ErpPage size="default"
+    <ErpPage
+      size="default"
       icon={RepeatIcon}
       eyebrow="Subscriptions"
       title="Subscriptions"

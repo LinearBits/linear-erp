@@ -21,6 +21,7 @@ func PrivacyPlan() erpcontract.PrivacyPlan {
 			{Table: "erp.user_sessions", Column: "user_id", Action: erpcontract.ErasureDelete,
 				SQL: `delete from erp.user_sessions where user_id = $1::text`},
 			{Table: "erp.user_preferences", Column: "user_id", Action: erpcontract.ErasureDelete},
+			{Table: "erp.pos_push_subscriptions", Column: "user_id", Action: erpcontract.ErasureDelete},
 			{Table: "erp.notifications", Column: "profile_id", Action: erpcontract.ErasureDelete},
 			{Table: "erp.workspace_members", Column: "user_id", Action: erpcontract.ErasureRetain,
 				Reason: "The ERP's member accounts (unified erp.workspace_members). The closure's ERP step " +
@@ -90,6 +91,7 @@ func PrivacyPlan() erpcontract.PrivacyPlan {
 			"erp.auth_totp_used_steps":   "Single-use TOTP replay-prevention state; never exported.",
 			"erp.user_sessions":          "Transient ERP session state; never exported.",
 			"erp.user_preferences":       "Per-member ERP UI preferences; workspace settings are exported through ERP workspace portability.",
+			"erp.pos_push_subscriptions": "Browser push endpoints and delivery keys are transient device credentials.",
 			"erp.notifications":          "In-app ERP workspace notification inbox; underlying business records stay in workspace storage.",
 			"erp.workflow_collaborators": "Internal workspace workflow collaborator assignment.",
 		},

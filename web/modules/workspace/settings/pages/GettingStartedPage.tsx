@@ -153,7 +153,8 @@ export default function GettingStartedPage() {
     .filter(({ item }) => !hiding || item.done !== true);
 
   return (
-    <ErpPage size="default"
+    <ErpPage
+      size="default"
       icon={CompassIcon}
       eyebrow="Settings"
       title="Getting started"

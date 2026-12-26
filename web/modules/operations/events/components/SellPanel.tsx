@@ -125,7 +125,12 @@ export function SellPanel({
         ...(customerId ? { customer_id: customerId } : {}),
         ...unitPickPayload(unitPick),
       });
-      invalidateErpResources('entity:IssuedTicket:', 'entity:TicketType:', 'entity:SerialNumber:', 'entity:Batch:');
+      invalidateErpResources(
+        'entity:IssuedTicket:',
+        'entity:TicketType:',
+        'entity:SerialNumber:',
+        'entity:Batch:',
+      );
       if (issued?.['invoice_id']) invalidateErpResources('entity:Invoice:');
       const code = issued?.['ticket_code'];
       const invoice = issued?.['invoice_number'];

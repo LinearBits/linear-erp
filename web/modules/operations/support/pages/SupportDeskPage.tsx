@@ -278,7 +278,8 @@ export default function SupportDeskPage() {
   const pendingNumber = stepper.pending ? textOf(stepper.pending.target, kind.numberField) : '';
 
   return (
-    <ErpPage size="large"
+    <ErpPage
+      size="large"
       icon={LifeBuoyIcon}
       eyebrow="Support"
       title="Support desk"

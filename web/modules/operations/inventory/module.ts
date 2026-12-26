@@ -21,7 +21,13 @@ import {
 import { defineEntitySurface } from '@erp/kit/entity';
 import { defineModule } from '@linearbits/sdk';
 import { callErpFunction } from '@erp-platform/api/client';
-import { ADJUSTMENT_TYPES, PRODUCT_REF, refreshStock, VARIANT_REF, WAREHOUSE_REF } from './lib/fields';
+import {
+  ADJUSTMENT_TYPES,
+  PRODUCT_REF,
+  refreshStock,
+  VARIANT_REF,
+  WAREHOUSE_REF,
+} from './lib/fields';
 import {
   countsSurface,
   reservationsSurface,

@@ -101,7 +101,12 @@ export default function NewPurchaseOrderPage() {
     }
   }
   return (
-    <ErpPage size="default" icon={ClipboardListIcon} eyebrow="Purchasing" title="New purchase order">
+    <ErpPage
+      size="default"
+      icon={ClipboardListIcon}
+      eyebrow="Purchasing"
+      title="New purchase order"
+    >
       <form onSubmit={(event) => void submit(event)}>
         <fieldset disabled={busy} className="erp-draft-form min-w-0">
           <div className="erp-draft-frame">

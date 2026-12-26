@@ -187,7 +187,8 @@ export default function AssetsHubPage() {
     : undefined;
 
   return (
-    <ErpPage size="default"
+    <ErpPage
+      size="default"
       icon={Building2Icon}
       eyebrow="Fixed assets"
       title="Fixed assets"

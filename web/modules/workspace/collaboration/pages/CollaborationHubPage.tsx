@@ -241,7 +241,8 @@ export default function CollaborationHubPage() {
   );
 
   return (
-    <ErpPage size="default"
+    <ErpPage
+      size="default"
       icon={UsersIcon}
       eyebrow="Collaboration"
       title="Team hub"

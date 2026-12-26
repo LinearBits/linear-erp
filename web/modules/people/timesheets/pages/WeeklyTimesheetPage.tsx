@@ -219,7 +219,8 @@ export default function WeeklyTimesheetPage() {
   };
 
   return (
-    <ErpPage size="default"
+    <ErpPage
+      size="default"
       icon={CalendarDaysIcon}
       eyebrow="Timesheets"
       title="Weekly grid"

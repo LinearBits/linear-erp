@@ -65,8 +65,7 @@ export function providerCopy(provider: string, title?: string): ProviderCopy {
         'Starts with sk_sandbox_, sk_rev_test_, sk_rev_prod_, or sk_live_. Stored encrypted and never shown again.',
       webhookSectionDescription: (n) =>
         `In ${n}, open Merchant API webhooks and add an endpoint with this address and these events. ${n} then shows a signing secret starting with wsk_: paste it here.`,
-      webhookSecretHint:
-        'It starts with wsk_. Without it a payment cannot be confirmed.',
+      webhookSecretHint: 'It starts with wsk_. Without it a payment cannot be confirmed.',
     };
   }
   const name = title || 'Stripe';
@@ -77,8 +76,7 @@ export function providerCopy(provider: string, title?: string): ProviderCopy {
     keyHint: 'It starts with sk_ or rk_. It is stored encrypted and never shown again.',
     webhookSectionDescription: (n) =>
       `In ${n}, open Developers, then Webhooks, and add an endpoint with this address and these events. ${n} then shows a signing secret: paste it here.`,
-    webhookSecretHint:
-      'It starts with whsec_. Without it a payment cannot be confirmed.',
+    webhookSecretHint: 'It starts with whsec_. Without it a payment cannot be confirmed.',
   };
 }
 

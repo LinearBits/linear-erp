@@ -191,7 +191,8 @@ export default function OperationsHubPage() {
   ) : null;
 
   return (
-    <ErpPage size="default"
+    <ErpPage
+      size="default"
       icon={ClipboardListIcon}
       eyebrow="Operations"
       title="Operations"

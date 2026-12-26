@@ -270,7 +270,8 @@ export default function ApprovalsInboxPage() {
   };
 
   return (
-    <ErpPage size="large"
+    <ErpPage
+      size="large"
       icon={InboxIcon}
       eyebrow="Operations"
       title="Approvals inbox"

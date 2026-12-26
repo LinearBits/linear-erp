@@ -169,7 +169,8 @@ export default function MyProfilePage() {
   const status = str(u?.['status']);
 
   return (
-    <ErpPage size="default"
+    <ErpPage
+      size="default"
       icon={UserCircleIcon}
       eyebrow="Settings"
       title="My profile"

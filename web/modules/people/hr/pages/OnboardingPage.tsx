@@ -165,7 +165,8 @@ export default function OnboardingPage() {
   );
 
   return (
-    <ErpPage size="full"
+    <ErpPage
+      size="full"
       icon={ClipboardCheckIcon}
       eyebrow="HR"
       title="Onboarding"

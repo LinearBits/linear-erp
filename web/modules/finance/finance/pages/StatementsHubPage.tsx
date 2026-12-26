@@ -188,7 +188,8 @@ export default function StatementsHubPage() {
   };
 
   return (
-    <ErpPage size="large"
+    <ErpPage
+      size="large"
       icon={FileBarChartIcon}
       eyebrow="Finance"
       title="Financial statements"

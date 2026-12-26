@@ -142,7 +142,8 @@ export default function AudiencesPage() {
   };
 
   return (
-    <ErpPage size="large"
+    <ErpPage
+      size="large"
       icon={FilterIcon}
       eyebrow="Sales"
       title="Groups and segments"

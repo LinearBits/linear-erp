@@ -175,7 +175,8 @@ export default function LowStockPage() {
   ];
 
   return (
-    <ErpPage size="default"
+    <ErpPage
+      size="default"
       icon={AlertTriangleIcon}
       eyebrow="Inventory"
       title="Low stock"

@@ -110,7 +110,8 @@ export default function BillingPage() {
     subscription.error && customer.error && invoices.error && !sub && !invoices.data;
 
   return (
-    <ErpPage size="large"
+    <ErpPage
+      size="large"
       icon={ReceiptIcon}
       eyebrow="Workspace"
       title="Billing"

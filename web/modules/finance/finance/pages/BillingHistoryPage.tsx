@@ -190,7 +190,8 @@ export default function BillingHistoryPage() {
   const subFailed = subscription.error !== null && sub === undefined;
 
   return (
-    <ErpPage size="large"
+    <ErpPage
+      size="large"
       icon={ReceiptIcon}
       eyebrow="Finance"
       title="Billing history"

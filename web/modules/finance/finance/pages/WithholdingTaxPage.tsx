@@ -37,7 +37,10 @@ import {
 import { PeriodControls } from '../components/PeriodControls';
 import { usePeriodRange } from '../components/usePeriodRange';
 import { statementPayload } from '../components/useStatement';
-import { PrintCertificateSheet, RecordCertificateSheet } from '../components/WithholdingCertificateSheets';
+import {
+  PrintCertificateSheet,
+  RecordCertificateSheet,
+} from '../components/WithholdingCertificateSheets';
 
 const SIDES: readonly { readonly value: WithholdingSide; readonly label: string }[] = [
   { value: 'supplier', label: 'Deducted from suppliers' },

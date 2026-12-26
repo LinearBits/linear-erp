@@ -212,7 +212,8 @@ export default function AttributeValuesPage() {
   );
   const rows = attributes.data?.items ?? [];
   return (
-    <ErpPage size="default"
+    <ErpPage
+      size="default"
       icon={ListChecksIcon}
       eyebrow="Catalog"
       title="Attribute values"

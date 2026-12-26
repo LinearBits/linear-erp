@@ -132,7 +132,8 @@ export default function TipPayoutPage() {
   });
 
   return (
-    <ErpPage size="default"
+    <ErpPage
+      size="default"
       icon={CoinsIcon}
       eyebrow="Tips"
       title="Pay out tips"

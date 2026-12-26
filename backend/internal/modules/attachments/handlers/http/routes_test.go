@@ -52,7 +52,7 @@ func (r stubRecords) Open(context.Context, string, string) (map[string]any, erro
 	}
 	return map[string]any{"status": "draft"}, nil
 }
-func (stubRecords) ShowsAll(context.Context, string, map[string]any) bool         { return true }
+func (stubRecords) ShowsAll(context.Context, string, map[string]any) bool           { return true }
 func (stubRecords) InScopeFor(context.Context, string, map[string]any, string) bool { return false }
 
 func TestHandleDownloadSetsSecurityHeaders(t *testing.T) {

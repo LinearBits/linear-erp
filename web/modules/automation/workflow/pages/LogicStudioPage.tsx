@@ -155,7 +155,8 @@ export default function LogicStudioPage() {
     });
 
   return (
-    <ErpPage size="full"
+    <ErpPage
+      size="full"
       icon={SlidersIcon}
       eyebrow="Workflows"
       title="Rules & decision tables"

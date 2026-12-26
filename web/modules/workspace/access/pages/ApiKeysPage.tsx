@@ -203,7 +203,8 @@ export default function ApiKeysPage() {
   ];
 
   return (
-    <ErpPage size="default"
+    <ErpPage
+      size="default"
       icon={KeyRoundIcon}
       eyebrow="People and access"
       title="API keys"

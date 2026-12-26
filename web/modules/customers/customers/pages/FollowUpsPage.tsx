@@ -63,7 +63,8 @@ export default function FollowUpsPage() {
     can('customerenquiry:edit') && (item.kind === 'enquiry' || can('customers:edit'));
 
   return (
-    <ErpPage size="default"
+    <ErpPage
+      size="default"
       icon={CalendarClockIcon}
       eyebrow="Customers"
       title="Follow-ups"

@@ -140,7 +140,9 @@ function InvoiceRefundForm({
       toast.push('Card refund sent and recorded', 'success');
       onDone();
     } catch (err) {
-      setError(err instanceof Error && err.message ? err.message : 'The refund did not go through.');
+      setError(
+        err instanceof Error && err.message ? err.message : 'The refund did not go through.',
+      );
     } finally {
       setBusy(false);
     }
@@ -233,8 +235,7 @@ function Attempts({
                   ? `Paid ${formatDate(attempt.paid_at)}`
                   : `Started ${formatDate(attempt.created_at)}`}
                 {refunded > 0 && ` · ${formatMoney(refunded, attempt.currency)} given back`}
-                {fee > 0 &&
-                  ` · fee ${formatMoney(fee, attempt.fee_currency || attempt.currency)}`}
+                {fee > 0 && ` · fee ${formatMoney(fee, attempt.fee_currency || attempt.currency)}`}
               </p>
               {attempt.review_note && (
                 <p
@@ -451,9 +452,7 @@ export function OnlineRefundJobs({ className }: { readonly className?: string })
                   Queued {formatDate(job.created_at)} · {job.attempts} attempt
                   {job.attempts === 1 ? '' : 's'}
                 </p>
-                {job.problem && (
-                  <p className={cn(chromeText.xs, 'm-0 text-bad')}>{job.problem}</p>
-                )}
+                {job.problem && <p className={cn(chromeText.xs, 'm-0 text-bad')}>{job.problem}</p>}
               </div>
               {can('payment:edit') && (
                 <Btn
