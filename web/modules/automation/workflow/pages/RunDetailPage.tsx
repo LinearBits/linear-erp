@@ -51,7 +51,7 @@ import { TextLink } from '../components/links';
 import { RunWaterfall } from '../components/RunWaterfall';
 import { RunStatusChip } from '../components/RunStatusChip';
 import { StepItem } from '../components/RunStepItem';
-import { usePolling } from '../components/usePolling';
+import { usePolling, WAITING_POLL_MS } from '../components/usePolling';
 import { WhenCell } from '../components/WhenCell';
 
 const LIVE_POLL_MS = 2000;
@@ -83,13 +83,14 @@ export default function RunDetailPage() {
   const retryRef = useRef<HTMLButtonElement>(null);
   const armFocus = useFocusRescue(bodyRef);
   const run = resource.data;
-  const live = run ? runPresentation(run.status).live : false;
+  const presentation = run && runPresentation(run.status);
+  const live = presentation?.live ?? false;
   const { reload } = resource;
   const tick = useCallback(() => {
     setNow(Date.now());
     reload();
   }, [reload]);
-  usePolling(live, tick, LIVE_POLL_MS);
+  usePolling(live, tick, presentation?.phase === 'waiting' ? WAITING_POLL_MS : LIVE_POLL_MS);
 
   const steps = useMemo(() => (run ? buildRunSteps(run) : []), [run]);
   const mayRun = can('workflows:manage');

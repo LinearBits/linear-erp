@@ -32,13 +32,11 @@ import {
 import { listWorkflows, WORKFLOWS_KEY } from '../lib/workflowApi';
 import { TextLink } from '../components/links';
 import { RunStatusChip } from '../components/RunStatusChip';
-import { usePolling } from '../components/usePolling';
+import { usePolling, WAITING_POLL_MS } from '../components/usePolling';
 import { WhenCell } from '../components/WhenCell';
 
 const PAGE_SIZE = 25;
 const LIVE_POLL_MS = 4000;
-/** A run waits for a decision or a time, often for days. */
-const WAITING_POLL_MS = 60_000;
 const STATUSES: readonly RunStatusTab[] = RUN_STATUS_TABS.map((tab) => tab.value);
 const ON: readonly string[] = ['1'];
 const PUSH = { push: true } as const;

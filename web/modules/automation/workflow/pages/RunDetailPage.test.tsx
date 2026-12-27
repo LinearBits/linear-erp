@@ -225,6 +225,23 @@ describe('RunDetailPage', () => {
     ).toBe(true);
   });
 
+  it.each([
+    ['executing', 2000],
+    ['paused', 60_000],
+  ])('reads a run that is %s again after %i ms', async (status, wait) => {
+    vi.useFakeTimers();
+    try {
+      mocks.run = { ...RUN, status, error: '', endedAt: '' };
+      renderPage();
+      await act(() => vi.advanceTimersByTimeAsync(wait - 100));
+      expect(mocks.reload).not.toHaveBeenCalled();
+      await act(() => vi.advanceTimersByTimeAsync(200));
+      expect(mocks.reload).toHaveBeenCalledTimes(1);
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
   it('offers a retry when the run cannot be read', () => {
     mocks.error = 'Offline';
     renderPage();
