@@ -91,6 +91,10 @@ func (p pricingPort) ApplyQuantityBreak(ctx context.Context, productID string, q
 	return p.engine.ApplyQuantityBreak(ctx, productID, quantity, currentPrice)
 }
 
+func (p pricingPort) ApplyCustomerDiscount(ctx context.Context, pricingCtx map[string]any, currentPrice float64) (float64, string, bool, error) {
+	return p.engine.ApplyCustomerDiscount(ctx, pricingCtx, currentPrice)
+}
+
 // promotionsPort adapts the sales promotion engine to the neutral sales.promotions capability.
 type promotionsPort struct {
 	engine     *service.PromotionEngine

@@ -49,6 +49,10 @@ func (s stubPricingService) ApplyQuantityBreak(_ context.Context, _ string, _, c
 	return currentPrice, false, nil
 }
 
+func (s stubPricingService) ApplyCustomerDiscount(_ context.Context, _ map[string]any, currentPrice float64) (float64, string, bool, error) {
+	return currentPrice, "", false, nil
+}
+
 type stubDecisionTableLoader struct {
 	jdm []byte
 }

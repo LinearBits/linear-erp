@@ -239,6 +239,70 @@ func (ApplyQtyBreakNode) Execute(nc nodes.NodeContext) (nodes.NodeResult, error)
 	}}, nil
 }
 
+// --- pricing-apply-customer-discount ---
+
+// customerDiscount is the answer of a rule's table that says whether the
+// customer's own discount still comes off the price it gave.
+const customerDiscount = "customer_discount"
+
+type ApplyCustomerDiscountNode struct{}
+
+var applyCustomerDiscountType = nodes.NodeType{
+	ID: "pricing-apply-customer-discount", Name: "Customer's discount", Type: "pricing-apply-customer-discount",
+	Category:    nodes.CategoryLogic,
+	Description: "Take off what the customer always gets: the trade tier's percentage, else the membership's, else the customer group's. A table that answers customer_discount = false keeps its price as it is.",
+	Icon:        "users",
+	Tags:        []string{"Logic", "Pricing", "Sales"},
+	Inputs: []nodes.Parameter{
+		{Name: "context", Type: "json", Description: "Pricing context with customer_id", Required: true},
+		{Name: "price", Type: "number", Description: "Unit price (defaults to the latest price in the context)"},
+	},
+	Outputs: []nodes.Parameter{
+		{Name: "final_price", Type: "number", Description: "Unit price after the discount"},
+		{Name: "discount_applied", Type: "boolean", Description: "Whether the customer has a discount"},
+		{Name: "context", Type: "json", Description: "Updated pricing context"},
+	},
+}
+
+func (ApplyCustomerDiscountNode) Execute(nc nodes.NodeContext) (nodes.NodeResult, error) {
+	pricing, err := envPricing(nc)
+	if err != nil {
+		return nodes.NodeResult{Error: err.Error()}, nil
+	}
+	ctx := nodes.ContextFromInputs(nc)
+	price, _, err := latestPrice(nc.Inputs["price"], ctx["unit_price"], ctx["final_price"], ctx["list_price"], ctx["base_price"])
+	if err != nil {
+		return nodes.NodeResult{Error: err.Error()}, nil
+	}
+	if givenAway(ctx) {
+		price = 0
+	}
+	if wanted, answered := ctx[customerDiscount].(bool); price == 0 || (answered && !wanted) {
+		return nodes.NodeResult{Outputs: map[string]any{"final_price": price, "discount_applied": false, "context": ctx}}, nil
+	}
+	discounted, source, applied, err := pricing.ApplyCustomerDiscount(nodes.ExecutionContext(nc.Ctx, applyCustomerDiscountType.ID), ctx, price)
+	if err != nil {
+		return nodes.NodeResult{Error: err.Error()}, nil
+	}
+	next := ctx
+	if applied {
+		next = maps.MergeAny(ctx, map[string]any{"unit_price": discounted, "final_price": discounted, "price_source": source})
+	}
+	return nodes.NodeResult{Outputs: map[string]any{
+		"final_price":      discounted,
+		"discount_applied": applied,
+		"context":          next,
+	}}, nil
+}
+
+// givenAway reports that the rule's table answered a price of zero for a
+// product that has one: the item is free, which is not a missing price.
+func givenAway(ctx map[string]any) bool {
+	answered, ok := nodes.ToNumber(ctx["unit_price"])
+	return ok && answered == 0 &&
+		(nodes.CoerceFloat64(ctx["list_price"]) > 0 || nodes.CoerceFloat64(ctx["base_price"]) > 0)
+}
+
 // --- pricing-min-price-guard ---
 
 // MinPriceGuardNode ends the pricing.resolve graph: it takes the latest price
@@ -252,7 +316,7 @@ type MinPriceGuardNode struct{}
 var minPriceGuardType = nodes.NodeType{
 	ID: "pricing-min-price-guard", Name: "Final price", Type: "pricing-min-price-guard",
 	Category:    nodes.CategoryLogic,
-	Description: "Build the pricing.resolve result from the latest price in the context. Fails when that price is not above zero. The minimum price floor is the pricing.min_price_guard rule, applied after this graph.",
+	Description: "Build the pricing.resolve result from the latest price in the context. Fails when that price is not above zero, unless the table gave the item away with a price of 0. The minimum price floor is the pricing.min_price_guard rule, applied after this graph.",
 	Icon:        "shield",
 	Tags:        []string{"Logic", "Pricing", "Sales"},
 	Inputs: []nodes.Parameter{
@@ -272,7 +336,11 @@ func (MinPriceGuardNode) Execute(nc nodes.NodeContext) (nodes.NodeResult, error)
 	if err != nil {
 		return nodes.NodeResult{Error: err.Error()}, nil
 	}
-	if guarded <= 0 {
+	free := givenAway(ctx) && nc.Inputs["price"] == nil
+	if free {
+		guarded = 0
+	}
+	if guarded <= 0 && !free {
 		return nodes.NodeResult{Error: "unit price is zero; a price must be above zero"}, nil
 	}
 	// A quantity break or a price list may be a percentage of the price, so
@@ -280,7 +348,7 @@ func (MinPriceGuardNode) Execute(nc nodes.NodeContext) (nodes.NodeResult, error)
 	decimals := money.MaxDecimals
 	if env, ok := nc.Env.(nodes.Env); ok && env.Currency != "" {
 		decimals = money.Decimals(env.Currency)
-		if guarded = money.Round(guarded, decimals); guarded <= 0 {
+		if guarded = money.Round(guarded, decimals); guarded <= 0 && !free {
 			return nodes.NodeResult{Error: "unit price rounds to zero in the company's currency; a price must be above zero"}, nil
 		}
 	}
@@ -345,5 +413,6 @@ func init() {
 	nodes.Register[ResolveVariantNode](resolveVariantType)
 	nodes.Register[ApplyPriceListNode](applyPriceListType)
 	nodes.Register[ApplyQtyBreakNode](applyQtyBreakType)
+	nodes.Register[ApplyCustomerDiscountNode](applyCustomerDiscountType)
 	nodes.Register[MinPriceGuardNode](minPriceGuardType)
 }

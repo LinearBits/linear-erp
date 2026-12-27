@@ -158,21 +158,8 @@ func (e *PricingEngine) ResolvePriceWithPrefetch(
 	}
 
 	if customerID != "" {
-		discounted := true
-		if tierDiscount, used := e.applyB2BTierDiscount(ctx, resolved.TenantID, resolved.CompanyID, customerID, resolvedPrice, now); used {
-			resolvedPrice = tierDiscount
-			priceSource = "b2b_tier"
-		} else if memDiscount, used := e.applyMembershipTierDiscount(ctx, resolved.TenantID, resolved.CompanyID, customerID, resolvedPrice, now); used {
-			resolvedPrice = memDiscount
-			priceSource = "membership_tier"
-		} else if groupDiscount, used := e.applyCustomerGroupDiscount(ctx, customerGroupID, resolvedPrice); used {
-			resolvedPrice = groupDiscount
-			priceSource = "customer_group"
-		} else {
-			discounted = false
-		}
-		if discounted {
-			resolvedPrice = roundDiscountedPrice(ctx, e.repo, resolved.CompanyID, resolvedPrice)
+		if price, source, used := e.standingDiscount(ctx, resolved.TenantID, resolved.CompanyID, customerID, customerGroupID, resolvedPrice, now); used {
+			resolvedPrice, priceSource = price, source
 		}
 	}
 
@@ -431,6 +418,27 @@ func (e *PricingEngine) membershipCurrent(ctx context.Context, companyID string,
 	}
 	end, err := validitywindow.ParseBound(raw, companyLocation(ctx, e.repo, companyID), true)
 	return err == nil && !now.After(end)
+}
+
+// standingDiscount takes off what the customer always gets: the trade tier
+// decides, else the membership, else the customer group. The price is rounded
+// to the company's minor units.
+func (e *PricingEngine) standingDiscount(
+	ctx context.Context,
+	tenantID, companyID, customerID, groupID string,
+	price float64,
+	now time.Time,
+) (discounted float64, source string, used bool) {
+	if discounted, used = e.applyB2BTierDiscount(ctx, tenantID, companyID, customerID, price, now); used {
+		source = "b2b_tier"
+	} else if discounted, used = e.applyMembershipTierDiscount(ctx, tenantID, companyID, customerID, price, now); used {
+		source = "membership_tier"
+	} else if discounted, used = e.applyCustomerGroupDiscount(ctx, groupID, price); used {
+		source = "customer_group"
+	} else {
+		return price, "", false
+	}
+	return roundDiscountedPrice(ctx, e.repo, companyID, discounted), source, true
 }
 
 func (e *PricingEngine) applyB2BTierDiscount(

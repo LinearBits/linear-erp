@@ -79,3 +79,7 @@ func (p fixturePricingCatalog) ApplyQuantityBreak(_ context.Context, productID s
 	}
 	return currentPrice, false, nil
 }
+
+func (fixturePricingCatalog) ApplyCustomerDiscount(_ context.Context, _ map[string]any, currentPrice float64) (float64, string, bool, error) {
+	return currentPrice, "", false, nil
+}

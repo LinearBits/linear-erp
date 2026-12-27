@@ -25,6 +25,10 @@ type SalesPricingPort interface {
 	ApplyPriceList(ctx context.Context, productID, customerID, customerGroupID string, basePrice float64) (listPrice float64, priceSource string, found bool, err error)
 	ApplyPriceListWithContext(ctx context.Context, pricingCtx map[string]any, basePrice float64) (listPrice float64, priceSource string, found bool, err error)
 	ApplyQuantityBreak(ctx context.Context, productID string, quantity, currentPrice float64) (finalPrice float64, applied bool, err error)
+	// ApplyCustomerDiscount takes what the customer always gets off a unit
+	// price: the trade tier's percentage, else the membership's, else the
+	// customer group's. source names which one it was.
+	ApplyCustomerDiscount(ctx context.Context, pricingCtx map[string]any, currentPrice float64) (finalPrice float64, source string, applied bool, err error)
 }
 
 // ---------------------------------------------------------------------------

@@ -970,6 +970,37 @@
     ]
   },
   {
+    "type": "pricing-apply-customer-discount",
+    "name": "Customer's discount",
+    "category": "logic",
+    "inputs": [
+      {
+        "name": "context",
+        "type": "json",
+        "required": true
+      },
+      {
+        "name": "price",
+        "type": "number",
+        "required": false
+      }
+    ],
+    "outputs": [
+      {
+        "name": "final_price",
+        "type": "number"
+      },
+      {
+        "name": "discount_applied",
+        "type": "boolean"
+      },
+      {
+        "name": "context",
+        "type": "json"
+      }
+    ]
+  },
+  {
     "type": "pricing-apply-price-list",
     "name": "Apply price list",
     "category": "logic",

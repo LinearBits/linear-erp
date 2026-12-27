@@ -152,6 +152,10 @@ func (logicIntegrationPricingPort) ApplyQuantityBreak(_ context.Context, _ strin
 	return currentPrice, false, nil
 }
 
+func (logicIntegrationPricingPort) ApplyCustomerDiscount(_ context.Context, _ map[string]any, currentPrice float64) (float64, string, bool, error) {
+	return currentPrice, "", false, nil
+}
+
 func TestLogicLifecycle_PublishAndRevert(t *testing.T) {
 	if testing.Short() {
 		t.Skip("skipping integration test in short mode")
