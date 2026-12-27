@@ -61,16 +61,19 @@ Tell shops about the first one before the deploy: it changes what customers are 
 - **The change-of-mind fee is now really kept.** The till sent a reason the store's rule did not know, so the fee under **Settings > Point of sale** was never charged. It is 15% after 14 free days unless the store set something else. The till shows goods, fee and refund before the money goes back, and only a manager can lower or waive the fee. To charge none, set it to 0 before the deploy.
 - **Refund to card** on an invoice now needs open customer credit, so issue the credit note first. It uses that credit up. A refund the payment service did not answer shows **Finish refund** and is never paid twice. An amount that needs approval goes through **Refund credit** on the customer's page. A page left open during the deploy must be reloaded before it can refund.
 - An online order's refund can be marked as given back by hand only when the card certainly did not get it.
+- **Changing the payment key** (**Settings > Online payments**) closes payment pages that are still open. When the new key cannot be shown to belong to the same provider account, the signing secret is asked for again and online payment stays off until it is pasted.
 
 **Payroll and people**
 
 - Somebody taken back by the day after their last day keeps their hire date. After a real gap with unpaid earlier days, the save asks for their final pay first, or for a new hire date.
 - A month spent wholly on unpaid leave pays no salary, and leave over New Year is checked against each year's balance.
 - Somebody rehired in the same tax year is taxed on the whole year. Runs that are already final do not change.
+- **Run payroll** says so before the run when a company has no income tax bands yet.
 
 **Stock and purchasing**
 
 - A variant without its own cost is averaged at its product's cost. Costs already stored wrong are not corrected: check them under **Inventory > Stock valuation**.
+- An approved purchase order has **Receive goods** on its page.
 - One product that cannot be ordered no longer stops the other suppliers' drafts, and the page names what was left out. Goods in transit are counted, so they are not bought twice.
 - Product files are imported 100 rows at a time and may be of any length. Only the rows that failed stay on the page.
 
@@ -84,6 +87,7 @@ Tell shops about the first one before the deploy: it changes what customers are 
 
 - An app that is off for one company is off there for connected assistants, search and course imports too.
 - Saving over a colleague's newer layout or script is refused and keeps what was typed.
+- A link or button that would leave a form with unsaved edits asks first. The browser's own Back button does not.
 - A manager can no longer switch a role back on that grants more than they may give.
 - Platform operators confirm before they suspend a tenant or deactivate, reset or delete a user, and enter plan prices as normal amounts.
 
