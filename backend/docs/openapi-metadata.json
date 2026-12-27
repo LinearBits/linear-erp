@@ -837,7 +837,8 @@
       "id",
       "name",
       "created_at",
-      "updated_at"
+      "updated_at",
+      "total_points"
     ],
     "loyaltyledger": [
       "id",
@@ -4836,6 +4837,7 @@
     "getLeaveReviewDetails",
     "getLedgerAnomalies",
     "getLowStockItems",
+    "getLoyaltyPointsOutstanding",
     "getMembershipPeriods",
     "getModuleSettings",
     "getMyApprovalRequests",
@@ -5334,6 +5336,7 @@
     "getLeaveReviewDetails",
     "getLedgerAnomalies",
     "getLowStockItems",
+    "getLoyaltyPointsOutstanding",
     "getMembershipPeriods",
     "getModuleSettings",
     "getMyApprovalRequests",
@@ -6551,6 +6554,7 @@
       "limit",
       "product_ids"
     ],
+    "getLoyaltyPointsOutstanding": [],
     "getMembershipPeriods": [
       "id"
     ],

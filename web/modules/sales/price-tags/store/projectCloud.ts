@@ -55,13 +55,15 @@ function writesFor(doc: ProjectDoc): number {
   return chars <= WHOLE_CHARS ? 2 : 2 * Math.ceil(chars / PART_CHARS) + 2;
 }
 
+function asIndex(raw: unknown): ProjectSummary[] | null {
+  return Array.isArray(raw)
+    ? (raw as ProjectSummary[]).filter((entry) => typeof entry?.id === 'string')
+    : null;
+}
+
 /** Null until this browser has recorded a list for the account. */
 function knownCloudIndex(accountId: string): ProjectSummary[] | null {
-  return readJson(accountLocalKey(CLOUD_INDEX_KEY, accountId), (raw) =>
-    Array.isArray(raw)
-      ? (raw as ProjectSummary[]).filter((entry) => typeof entry?.id === 'string')
-      : null,
-  );
+  return readJson(accountLocalKey(CLOUD_INDEX_KEY, accountId), asIndex);
 }
 
 function rememberCloudIndex(accountId: string, entries: ProjectSummary[]): void {
@@ -79,11 +81,42 @@ function cloudIndex(accountId: string, listedHere: ProjectSummary[]): ProjectSum
   return listedHere;
 }
 
+/** `ours` with what other devices listed since `sent`, the list last seen in the cloud. */
+function withListedElsewhere(
+  ours: ProjectSummary[],
+  sent: ProjectSummary[],
+  remote: ProjectSummary[],
+): ProjectSummary[] {
+  const find = (list: ProjectSummary[], id: string) => list.find((entry) => entry.id === id);
+  const merged = ours.map((entry) =>
+    find(sent, entry.id)?.updatedAt === entry.updatedAt ? (find(remote, entry.id) ?? entry) : entry,
+  );
+  // One the cloud had when last seen, and gone from here, was deleted here.
+  const added = remote.filter(({ id }) => !find(ours, id) && !find(sent, id));
+  return [...merged, ...added];
+}
+
+async function addListedElsewhere(
+  accountId: string,
+  ours: ProjectSummary[],
+  sent: string | null,
+): Promise<void> {
+  const remote = asIndex(await cloud.readCloud<unknown>(INDEX));
+  if (!remote || currentAccountSession().accountId !== accountId) return;
+  const list = JSON.stringify(ours);
+  // A list published since does this for itself.
+  if (JSON.stringify(knownCloudIndex(accountId)) !== list) return;
+  const seen = asIndex(JSON.parse(sent ?? '[]')) ?? [];
+  const merged = withListedElsewhere(ours, seen, remote);
+  if (JSON.stringify(merged) !== list) publishCloudIndex(accountId, merged);
+}
+
 function publishCloudIndex(accountId: string, entries: ProjectSummary[], attempt = 0): void {
   rememberCloudIndex(accountId, entries);
   const sentKey = accountLocalKey(CLOUD_SENT_KEY, accountId);
   const list = JSON.stringify(entries);
-  if (readJson(sentKey, (raw) => raw) === list) return;
+  const sent = readJson(sentKey, (raw) => (typeof raw === 'string' ? raw : null));
+  if (sent === list) return;
   const wait = attempt === 0 ? undefined : RETRY_MS[attempt - 1];
   scheduleAccountCloudWrite(EXTENSION, INDEX, entries, wait, (stored) => {
     if (stored) writeJson(sentKey, list);
@@ -93,6 +126,7 @@ function publishCloudIndex(accountId: string, entries: ProjectSummary[], attempt
       publishCloudIndex(accountId, entries, attempt + 1);
     }
   });
+  void addListedElsewhere(accountId, entries, sent).catch(() => undefined);
 }
 
 function idList(key: string, accountId: string): string[] {

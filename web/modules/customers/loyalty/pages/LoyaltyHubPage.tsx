@@ -32,18 +32,10 @@ import { ProgramsPanel } from '../components/ProgramsPanel';
 import { TierLadderPanel } from '../components/TierLadderPanel';
 import { TierMixPanel } from '../components/TierMixPanel';
 import { TopMembersPanel } from '../components/TopMembersPanel';
-import {
-  awardedPerDay,
-  bySource,
-  NOT_REDEEMABLE,
-  outstandingPoints,
-  summarizeLedger,
-  tierMix,
-  topMembers,
-} from '../lib/loyaltyHub';
+import { awardedPerDay, bySource, NOT_REDEEMABLE, summarizeLedger } from '../lib/loyaltyHub';
 import { readStateOf } from '../lib/readState';
 import {
-  ACCOUNT_SAMPLE,
+  LADDER_SAMPLE,
   LEDGER_CAP,
   useHubAccounts,
   useHubLedger,
@@ -101,17 +93,15 @@ export default function LoyaltyHubPage() {
   );
   const sources = useMemo(() => bySource(ledgerRows), [ledgerRows]);
   const sample = accounts.data?.sample ?? NO_ROWS;
-  const sampled = (accounts.data?.total ?? 0) > sample.length;
-  const leaders = useMemo(() => topMembers(sample), [sample]);
-  const tiers = useMemo(() => tierMix(sample), [sample]);
-  const outstanding = useMemo(() => outstandingPoints(sample), [sample]);
+  const memberCount = accounts.data?.total ?? 0;
+  const leaders = accounts.data?.leaders ?? NO_ROWS;
+  const tiers = accounts.data?.tiers;
+  const outstanding = accounts.data?.outstanding ?? null;
   /** What checkout pays for a point; 0 when it pays nothing, null when unknown here. */
   const pointValue = programs.data?.pointValue ?? null;
   const windowLabel = dayRangeLabel(from, today);
   const ledgerState = readStateOf(ledger);
   const accountsState = readStateOf(accounts);
-  const sampleNote = (verb: string) =>
-    sampled ? `${verb} among the latest ${ACCOUNT_SAMPLE} accounts.` : undefined;
 
   const mayAdjust = can('loyalty:edit');
   const [adjustFor, setAdjustFor] = useQueryParam('adjust', '');
@@ -246,17 +236,15 @@ export default function LoyaltyHubPage() {
               )}
               <StatTile
                 label="Points outstanding"
-                value={accounts.data ? formatCount(outstanding) : NOT_LOADED}
+                value={outstanding === null ? NOT_LOADED : formatCount(outstanding)}
                 hint={
-                  !accounts.data
+                  outstanding === null
                     ? undefined
                     : pointValue !== null && pointValue > 0
-                      ? `≈ ${formatMoney(outstanding * pointValue, currency)} owed${sampled ? ` · latest ${ACCOUNT_SAMPLE} accounts` : ''}`
+                      ? `≈ ${formatMoney(outstanding * pointValue, currency)} owed`
                       : pointValue === 0
                         ? NOT_REDEEMABLE
-                        : sampled
-                          ? `Across the latest ${ACCOUNT_SAMPLE} accounts`
-                          : 'On active accounts'
+                        : 'On active accounts'
                 }
                 icon={CoinsIcon}
               />
@@ -282,18 +270,14 @@ export default function LoyaltyHubPage() {
           <TopMembersPanel
             leaders={leaders}
             state={accountsState}
-            note={sampleNote('Ranked')}
             pointValue={pointValue ?? 0}
             currency={currency}
           />
 
           <ErpStack>
-            <TierMixPanel
-              tiers={tiers}
-              accounts={sample.length}
-              state={accountsState}
-              note={sampleNote('Counted')}
-            />
+            {tiers !== null && (
+              <TierMixPanel tiers={tiers ?? []} accounts={memberCount} state={accountsState} />
+            )}
             {programsOn && (
               <ProgramsPanel
                 programs={programs.data?.items}
@@ -309,6 +293,11 @@ export default function LoyaltyHubPage() {
             accountsState={accountsState}
             tiers={ladderTiers.data?.items}
             tiersState={readStateOf(ladderTiers)}
+            note={
+              memberCount > sample.length
+                ? `Placed from the latest ${LADDER_SAMPLE} accounts.`
+                : undefined
+            }
           />
 
           {ledgerOn && (
