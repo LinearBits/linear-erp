@@ -103,4 +103,23 @@ describe('WidgetSourceFields', () => {
     fireEvent.click(values.getByLabelText('Completed'));
     expect(onChange).toHaveBeenCalledWith('alertValues', 'cancelled,completed');
   });
+
+  it('groups a breakdown by any plain field, by status when nothing is picked', () => {
+    const onChange = show('pivot-chart');
+    expect(labels('Break down by')).toEqual(['Status', 'Sale']);
+    fireEvent.change(screen.getByLabelText('Break down by'), { target: { value: 'sale_number' } });
+    expect(onChange).toHaveBeenCalledWith('groupBy', 'sale_number');
+    cleanup();
+    show('kpi-metric');
+    expect(screen.queryByLabelText('Break down by')).toBeNull();
+  });
+
+  it('limits the records to one kind', () => {
+    const onChange = show('kpi-metric', { onlyField: 'status' });
+    fireEvent.change(screen.getByLabelText('Which one'), { target: { value: 'completed' } });
+    expect(onChange).toHaveBeenCalledWith('onlyValue', 'completed');
+    fireEvent.change(screen.getByLabelText('Limit to one kind, by'), { target: { value: '' } });
+    expect(onChange).toHaveBeenCalledWith('onlyField', undefined);
+    expect(onChange).toHaveBeenCalledWith('onlyValue', undefined);
+  });
 });

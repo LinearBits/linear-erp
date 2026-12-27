@@ -1,7 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { cellText, cellValue, isExactNumber, listText, splitList } from './cells';
 import {
-  DECISION_TABLE_STARTERS,
   evaluateDecisionTableLocally,
   formulaCells,
   HIT_POLICIES,
@@ -11,6 +10,7 @@ import {
   type ConditionOp,
   type DecisionTableDoc,
 } from './model';
+import { DECISION_TABLE_STARTERS } from './starters';
 
 describe('Decision Table model & local evaluator', () => {
   it('round-trips structured visual documents through backend JSON', () => {

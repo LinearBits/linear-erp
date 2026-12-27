@@ -147,3 +147,24 @@ def test_no_task_uses_broken_bind_cast() -> None:
         if _BROKEN_BIND_CAST.search(sql)
     )
     assert not offenders, f"tasks reintroduced the ':param::' bind-cast: {offenders}"
+
+
+def test_stockout_compares_a_stock_level_with_its_own_demand() -> None:
+    sql = " ".join(_sql_for("forecasting.stockout_prediction").split())
+    assert "GROUP BY sm.product_id, sm.product_variant_id, sm.warehouse_id" in sql
+    assert "d.product_variant_id IS NOT DISTINCT FROM sl.product_variant_id" in sql
+    assert "d.warehouse_id IS NOT DISTINCT FROM sl.warehouse_id" in sql
+
+
+def test_lead_scoring_features_leave_out_the_status_the_label_is_read_from() -> None:
+    task = all_tasks()["customer.lead_scoring"]
+    assert "stage" not in task.spec.all_features()
+    before_label = task.sql.split("AS deal_value")[0]
+    assert "q.status" not in before_label
+
+
+def test_cashflow_sums_amounts_in_the_company_currency() -> None:
+    sql = " ".join(_sql_for("forecasting.cashflow_forecast").split())
+    assert "THEN p.exchange_rate" in sql
+    assert "FROM exchange_rates r" in sql
+    assert "CASE WHEN bool_and(net IS NOT NULL) THEN sum(net) END AS y" in sql

@@ -129,7 +129,7 @@ func (s *DefaultService) ResolveOfflineReturn(ctx context.Context, req ResolveOf
 					return refused(denied, "approval_refused")
 				}
 				if limits.MaxRefundAmount > 0 && exceedsLimit(amount, limits.MaxRefundAmount, decimals) {
-					return refused(fmt.Sprintf("%.2f exceeds the approving user's refund limit of %.2f; a manager must approve it", amount, limits.MaxRefundAmount), "approver_limit_exceeded")
+					return refused(fmt.Sprintf("%s exceeds the approving user's refund limit of %s; a manager must approve it", money.Text(amount, decimals), money.Text(limits.MaxRefundAmount, decimals)), "approver_limit_exceeded")
 				}
 				return nil
 			},

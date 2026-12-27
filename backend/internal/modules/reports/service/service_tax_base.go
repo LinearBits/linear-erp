@@ -2,6 +2,7 @@ package service
 
 import (
 	"context"
+	"fmt"
 	"maps"
 	"math"
 	"strings"
@@ -10,6 +11,7 @@ import (
 	"github.com/LinearBits/linear-erp/internal/pkg/conv"
 	"github.com/LinearBits/linear-erp/internal/pkg/money"
 	"github.com/LinearBits/linear-erp/internal/platform/crud"
+	apperr "github.com/LinearBits/linear-erp/internal/platform/errors"
 	"github.com/LinearBits/linear-erp/internal/platform/logging"
 	"github.com/LinearBits/linear-erp/internal/platform/pagination"
 )
@@ -241,16 +243,19 @@ func invoiceTaxBase(inv map[string]any, decimals int) (taxable, exempt float64) 
 }
 
 // companyDecimals are the decimals of the company's base currency (2 when it
-// cannot be read).
-func (s *DefaultReportService) companyDecimals(ctx context.Context, companyID string) int {
+// is missing).
+func (s *DefaultReportService) companyDecimals(ctx context.Context, companyID string) (int, error) {
 	if s.repo == nil || strings.TrimSpace(companyID) == "" {
-		return 2
+		return 2, nil
 	}
 	company, err := s.repo.Get(ctx, "Company", companyID)
-	if err != nil || company == nil {
-		return 2
+	if err != nil && !apperr.IsClientStatus(err) {
+		return 0, fmt.Errorf("read the company's currency: %w", err)
 	}
-	return money.Decimals(crud.Stringify(company["currency"]))
+	if err != nil || company == nil {
+		return 2, nil
+	}
+	return money.Decimals(crud.Stringify(company["currency"])), nil
 }
 
 // taxReturnFields are the return columns the tax summary reads.

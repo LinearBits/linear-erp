@@ -35,14 +35,18 @@ func TestBillPaymentTermsDefaults(t *testing.T) {
 	now := time.Date(2026, 3, 1, 0, 0, 0, 0, time.UTC)
 
 	bill := map[string]any{"invoice_type": "purchase", "supplier_id": "missing", "invoice_date": "2026-03-01"}
-	svc.fillBillPaymentTerms(ctx, bill)
+	if err := svc.fillBillPaymentTerms(ctx, bill); err != nil {
+		t.Fatal(err)
+	}
 	if bill["payment_terms"] != "net_30" {
 		t.Fatalf("unset: terms = %v, want net_30", bill["payment_terms"])
 	}
 
 	setCompanySettings(t, svc, ctx, map[string]any{"default_bill_terms": "net_60"})
 	bill = map[string]any{"invoice_type": "purchase", "supplier_id": "missing", "invoice_date": "2026-03-01"}
-	svc.fillBillPaymentTerms(ctx, bill)
+	if err := svc.fillBillPaymentTerms(ctx, bill); err != nil {
+		t.Fatal(err)
+	}
 	if err := setInvoiceDates(bill, now); err != nil {
 		t.Fatal(err)
 	}
@@ -54,15 +58,21 @@ func TestBillPaymentTermsDefaults(t *testing.T) {
 		t.Fatal(err)
 	}
 	bill = map[string]any{"invoice_type": "purchase", "supplier_id": "v1"}
-	svc.fillBillPaymentTerms(ctx, bill)
+	if err := svc.fillBillPaymentTerms(ctx, bill); err != nil {
+		t.Fatal(err)
+	}
 	if bill["payment_terms"] != "Net 15" {
 		t.Fatalf("supplier terms = %v", bill["payment_terms"])
 	}
 
 	given := map[string]any{"invoice_type": "purchase", "supplier_id": "v1", "payment_terms": "immediate"}
-	svc.fillBillPaymentTerms(ctx, given)
+	if err := svc.fillBillPaymentTerms(ctx, given); err != nil {
+		t.Fatal(err)
+	}
 	sale := map[string]any{"invoice_type": "sales", "customer_id": "c1"}
-	svc.fillBillPaymentTerms(ctx, sale)
+	if err := svc.fillBillPaymentTerms(ctx, sale); err != nil {
+		t.Fatal(err)
+	}
 	if given["payment_terms"] != "immediate" || sale["payment_terms"] != nil {
 		t.Fatalf("given = %v, sale = %v", given["payment_terms"], sale["payment_terms"])
 	}

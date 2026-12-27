@@ -22,7 +22,7 @@ import { ErpColumns, ErpSection, ErpStack } from '@erp/components/PageKit';
 import { RefreshButton } from '@erp/components/RefreshButton';
 import { BreakdownList, StatTile, StatTileSkeleton } from '@erp/components/charts/StatParts';
 import { KpiRow, LoadFailed } from '@erp/components/HubParts';
-import { SeeAll } from '@erp/components/CommerceBlocks';
+import { SeeAll, LoadFailed as RefreshFailed } from '@erp/components/CommerceBlocks';
 import { StudioQuickActions, type StudioQuickAction } from '@erp/components/StudioStatBar';
 import { loadLeaveOverlapping, loadPendingLeave } from '../lib/data';
 import { useDepartments, useLeaveTypeNames, useStaff } from '../hooks/hooks';
@@ -174,6 +174,9 @@ export default function PeopleHubPage() {
             ] satisfies StudioQuickAction[]
           }
         />
+        {staff.data && staff.lastError && (
+          <RefreshFailed quiet what="staff" error={staff.lastError} onRetry={staff.reload} />
+        )}
         {staffFailed ? (
           <LoadFailed title="Could not load staff." error={staff.error} onRetry={staff.reload} />
         ) : (

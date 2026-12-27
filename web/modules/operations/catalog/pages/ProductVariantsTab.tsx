@@ -15,6 +15,7 @@ import { DataTable, type DataTableColumn, type SortValue } from '@erp/components
 import { LoadFailed } from '@erp/components/HubParts';
 import { useListCursor } from '@erp/components/pageKeys';
 import { ErpStack, ErpToolbar } from '@erp/components/PageKit';
+import { LoadFailed as RefreshFailed } from '@erp/components/CommerceBlocks';
 import { healthChipTone, onHandByVariant, variantPrice } from '../lib/product';
 import { TextLink } from '../components/links';
 import { VariantCompareSheet } from '../components/VariantCompareSheet';
@@ -234,7 +235,15 @@ export function ProductVariantsTab({
           </>
         }
       />
-      {variants.error ? (
+      {variants.data && variants.lastError && (
+        <RefreshFailed
+          quiet
+          what="the latest variants"
+          error={variants.lastError}
+          onRetry={variants.reload}
+        />
+      )}
+      {variants.error && !variants.data ? (
         <LoadFailed
           title="Could not load the variants."
           error={variants.error}

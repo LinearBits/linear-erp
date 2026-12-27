@@ -20,6 +20,11 @@ export interface WidgetSpec {
   readonly alertValues: string;
   /** A `WIDGET_PAGE_OPTIONS` key, for the navigation widgets. */
   readonly navPageKey: string;
+  /** What a breakdown groups by; unset groups by status. */
+  readonly groupBy?: string | undefined;
+  /** Reads only the records whose `onlyField` is `onlyValue`; unset reads them all. */
+  readonly onlyField?: string | undefined;
+  readonly onlyValue?: string | undefined;
 }
 
 export const DEFAULT_WIDGET_SPEC: WidgetSpec = {
@@ -64,9 +69,13 @@ export function withEntity(
   const columns = splitList(spec.columns).filter(has);
   const statusField = has(spec.statusField) ? spec.statusField : first((f) => f.type === 'enum');
   const statuses = fields.find((f) => f.key === statusField)?.options;
+  const keepsOnly = spec.onlyField !== undefined && has(spec.onlyField);
   return {
     ...spec,
     entity,
+    groupBy: spec.groupBy && has(spec.groupBy) ? spec.groupBy : undefined,
+    onlyField: keepsOnly ? spec.onlyField : undefined,
+    onlyValue: keepsOnly ? spec.onlyValue : undefined,
     dateField: has(dateField) ? dateField : defaultDateField(entity),
     field,
     agg: field ? spec.agg : 'count',
@@ -95,6 +104,16 @@ export function splitList(value: string): string[] {
     .filter(Boolean);
 }
 
+/** A limit that names a field and not which records: saved like this it would read every one. */
+export const isLimitUnset = (spec: WidgetSpec): boolean =>
+  Boolean(spec.onlyField?.trim()) && !spec.onlyValue?.trim();
+
+function onlyFilter(spec: WidgetSpec): { readonly filters?: Readonly<Record<string, string>> } {
+  const field = spec.onlyField?.trim();
+  const value = spec.onlyValue?.trim();
+  return field && value ? { filters: { [field]: value } } : {};
+}
+
 /** The saved `config` for a widget of `widgetType` built from the form. */
 export function buildWidgetConfig(widgetType: string, spec: WidgetSpec): Record<string, unknown> {
   const { entity, field, agg, period } = spec;
@@ -119,6 +138,7 @@ export function buildWidgetConfig(widgetType: string, spec: WidgetSpec): Record<
         valueField: field,
         agg,
         period,
+        ...onlyFilter(spec),
       };
     case 'entity-list':
       return {
@@ -126,6 +146,7 @@ export function buildWidgetConfig(widgetType: string, spec: WidgetSpec): Record<
         columns: splitList(spec.columns),
         limit: 10,
         sort: '-created_at',
+        ...onlyFilter(spec),
       };
     case 'alert-list':
       return {
@@ -134,6 +155,7 @@ export function buildWidgetConfig(widgetType: string, spec: WidgetSpec): Record<
         ...(spec.titleField.trim() ? { titleField: spec.titleField.trim() } : {}),
         alert_values: splitList(spec.alertValues),
         limit: 10,
+        ...onlyFilter(spec),
       };
     case 'kpi-grid':
       return {
@@ -141,6 +163,7 @@ export function buildWidgetConfig(widgetType: string, spec: WidgetSpec): Record<
         period,
         // The server answers lean rows unless the config names the measured field.
         ...(agg === 'count' ? {} : { valueField: field }),
+        ...onlyFilter(spec),
         metrics: [
           {
             label: 'Total',
@@ -163,6 +186,10 @@ export function buildWidgetConfig(widgetType: string, spec: WidgetSpec): Record<
         agg,
         period,
         ...(widgetType === 'pivot-chart' && agg !== 'count' ? { valueField: field } : {}),
+        ...(widgetType === 'pivot-chart' && spec.groupBy?.trim()
+          ? { group_by: spec.groupBy.trim() }
+          : {}),
+        ...onlyFilter(spec),
       };
   }
 }
@@ -190,6 +217,15 @@ function firstMetric(value: unknown): Readonly<Record<string, unknown>> {
   return typeof first === 'object' && first !== null ? (first as Record<string, unknown>) : {};
 }
 
+/** The one plain filter the form can show; anything more stays out of it. */
+function singleFilter(config: Readonly<Record<string, unknown>>): readonly [string?, string?] {
+  const filters = config['filters'];
+  if (typeof filters !== 'object' || filters === null) return [];
+  const [entry, ...more] = Object.entries(filters as Record<string, unknown>);
+  const value = text(entry?.[1]);
+  return entry && value && more.length === 0 ? [entry[0], value] : [];
+}
+
 /** The form for a saved widget's `config`, keeping `base` wherever the config says nothing. */
 export function specFromConfig(
   config: Readonly<Record<string, unknown>>,
@@ -197,8 +233,12 @@ export function specFromConfig(
 ): WidgetSpec {
   const metric = firstMetric(config['metrics']);
   const entity = text(config['entity']) ?? base.entity;
+  const [onlyField = base.onlyField, onlyValue = base.onlyValue] = singleFilter(config);
   return {
     entity,
+    groupBy: text(config['group_by']) ?? base.groupBy,
+    onlyField,
+    onlyValue,
     field:
       measure(config['field']) ??
       text(config['valueField']) ??
@@ -259,7 +299,7 @@ export function draftFromInstance(record: WidgetInstanceRecord, base: WidgetDraf
 
 /** The two forms would save the same widget: nothing was edited since `b`. */
 export function sameDraft(a: WidgetDraft, b: WidgetDraft): boolean {
-  const specKeys = Object.keys(a.spec) as (keyof WidgetSpec)[];
+  const specKeys = Object.keys({ ...a.spec, ...b.spec }) as (keyof WidgetSpec)[];
   return (
     a.dashboardKey === b.dashboardKey &&
     a.widgetType === b.widgetType &&

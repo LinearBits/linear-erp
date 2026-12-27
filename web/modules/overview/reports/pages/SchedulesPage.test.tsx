@@ -3,6 +3,7 @@ import type { ReactNode } from 'react';
 import { cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import { MemoryRouter } from 'react-router-dom';
 import { afterEach, beforeEach, expect, it, vi } from 'vitest';
+import { resetTemplateLibrariesForTests } from '@/lib/templates';
 import type { SchedulesPageData } from '../lib/schedules';
 import SchedulesPage from './SchedulesPage';
 
@@ -79,6 +80,8 @@ const show = (path = '/erp/reports/schedules') =>
   );
 
 beforeEach(() => {
+  window.localStorage.clear();
+  resetTemplateLibrariesForTests();
   state.can = () => true;
   state.page = empty;
   state.runs = undefined;
@@ -213,4 +216,37 @@ it('says when the server cannot send email, and when the list cannot be read', (
   state.error = 'The server is unavailable';
   show();
   expect(screen.getByText('Could not load the schedules.')).toBeTruthy();
+});
+
+it('fills a new schedule from a ready one, leaving who gets it to the person', async () => {
+  show();
+  fireEvent.click(screen.getAllByRole('button', { name: 'Ready schedules' })[0]!);
+  const gallery = within(screen.getByRole('dialog', { name: 'Ready schedules' }));
+  // Only for the reports this person may send.
+  expect(gallery.queryByRole('button', { name: 'Tax to declare' })).toBeNull();
+  fireEvent.click(gallery.getByRole('button', { name: 'Sales of the week' }));
+
+  const form = within(screen.getByRole('dialog', { name: 'New email schedule' }));
+  expect(form.getByLabelText(/^Report/)).toHaveProperty('value', 'sales');
+  expect(form.getByLabelText(/^Days it covers/)).toHaveProperty('value', 'last_7_days');
+  expect(form.getByLabelText(/^At/)).toHaveProperty('value', '08:00');
+  expect(form.getByLabelText(/^Send to/)).toHaveProperty('value', '');
+  fireEvent.click(form.getByRole('button', { name: 'Add schedule' }));
+  await form.findByText('Add at least one email address.');
+  expect(call).not.toHaveBeenCalled();
+});
+
+it('keeps a schedule as a template without the addresses', async () => {
+  state.page = one;
+  show();
+  fireEvent.click(screen.getByRole('button', { name: 'Change Morning sales' }));
+  fireEvent.click(screen.getByRole('button', { name: 'Save as template' }));
+  const dialog = within(await screen.findByRole('dialog', { name: 'Save as template' }));
+  expect(dialog.queryByText(/owner@example.com/)).toBeNull();
+  fireEvent.click(dialog.getByRole('button', { name: /^Save/ }));
+  await waitFor(() =>
+    expect(screen.queryByRole('dialog', { name: 'Save as template' })).toBeNull(),
+  );
+  expect(JSON.stringify({ ...window.localStorage })).toContain('Morning sales');
+  expect(JSON.stringify({ ...window.localStorage })).not.toContain('owner@example.com');
 });

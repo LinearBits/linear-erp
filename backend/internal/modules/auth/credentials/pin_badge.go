@@ -212,7 +212,7 @@ func refuseApprover(elsewhere bool) error {
 func (s *Service) validateApproverAuthority(ctx context.Context, userID, registerID, approverRoleFilter string) error {
 	roles, elsewhere, err := s.approverRoles(ctx, userID, registerID)
 	if err != nil {
-		return apperr.Forbidden("insufficient_role: unable to resolve approver authority")
+		return logging.LogInfraErrorAndReturn(ctx, "auth.credentials.approver_roles_failed", "auth.service", "approver_roles", err)
 	}
 	if !rolesSatisfyApproverFilter(roles, approverRoleFilter) {
 		return refuseApprover(elsewhere)
@@ -265,9 +265,9 @@ func (s *Service) employeeAllowedForPOSStore(
 }
 
 // findEmployeeWithFallback looks up an Employee by the given filters.
-func (s *Service) findEmployeeWithFallback(ctx context.Context, filters map[string]any) map[string]any {
+func (s *Service) findEmployeeWithFallback(ctx context.Context, filters map[string]any) (map[string]any, error) {
 	if len(filters) == 0 {
-		return nil
+		return nil, nil
 	}
 	res1 := pagination.Resolve(1, 1)
 	scope := tenant.FromContext(ctx)
@@ -278,32 +278,29 @@ func (s *Service) findEmployeeWithFallback(ctx context.Context, filters map[stri
 		filters["tenant_id"] = scope.TenantID
 	}
 	items, _, err := s.hr.ListEmployees(ctx, filters, int32(res1.Size), int32(res1.Offset))
-	if err != nil {
-		logging.InfraEvent(
-			ctx, slog.LevelWarn, "auth.credentials.employee_lookup_failed",
-			slog.String(logging.FieldFailureLocation, "auth.credentials.findEmployeeWithFallback"),
-			logging.ErrorAttr(err),
+	if err != nil && !apperr.IsClientStatus(err) {
+		return nil, logging.LogInfraErrorAndReturn(
+			ctx, "auth.credentials.employee_lookup_failed", "auth.credentials.findEmployeeWithFallback", "list_employees", err,
 		)
-		return nil
 	}
 	if len(items) == 0 {
-		return nil
+		return nil, nil
 	}
 	if scope.TenantID != "" {
 		itemTenantID := conv.AsString(items[0]["tenant_id"])
 		if strings.TrimSpace(itemTenantID) != "" &&
 			strings.TrimSpace(itemTenantID) != strings.TrimSpace(scope.TenantID) {
-			return nil
+			return nil, nil
 		}
 	}
 	if scope.CompanyID != "" {
 		itemCompanyID := conv.AsString(items[0]["company_id"])
 		if strings.TrimSpace(itemCompanyID) != "" &&
 			strings.TrimSpace(itemCompanyID) != strings.TrimSpace(scope.CompanyID) {
-			return nil
+			return nil, nil
 		}
 	}
-	return items[0]
+	return items[0], nil
 }
 
 // verifyEmployeeAccess performs common validation for POS login (status, company matching, roles).
@@ -358,7 +355,10 @@ func (s *Service) verifyEmployeeAccess(
 		// other branches.
 		elsewhere := false
 		if uid != "" {
-			_, elsewhere, _ = s.rolesAtRegister(ctx, uid, registerID)
+			var err error
+			if _, elsewhere, err = s.rolesAtRegister(ctx, uid, registerID); err != nil {
+				return nil, apperr.Internal("read the person's roles at the register", err)
+			}
 		}
 		eligible = !elsewhere
 	}
@@ -377,10 +377,13 @@ func (s *Service) verifyEmployeeAccess(
 // whose id it is). See ChangeEmployeePINDirect for currentPIN.
 func (s *Service) ChangeEmployeePIN(ctx context.Context, userID, currentPIN, newPIN string) error {
 	// 1. Try to find linked employee first
-	employee := s.findEmployeeWithFallback(ctx, map[string]any{"user_id": userID})
-	if employee == nil {
+	employee, err := s.findEmployeeWithFallback(ctx, map[string]any{"user_id": userID})
+	if employee == nil && err == nil {
 		// Fallback: try finding employee by ID directly (in case userID passed is actually employeeID)
-		employee = s.findEmployeeWithFallback(ctx, map[string]any{"id": userID})
+		employee, err = s.findEmployeeWithFallback(ctx, map[string]any{"id": userID})
+	}
+	if err != nil {
+		return err
 	}
 
 	if employee != nil {
@@ -399,11 +402,15 @@ func (s *Service) ChangeEmployeePIN(ctx context.Context, userID, currentPIN, new
 func (s *Service) ChangeOwnPIN(ctx context.Context, currentPIN, newPIN string) error {
 	scope := tenant.FromContext(ctx)
 	var employee map[string]any
+	var err error
 	if id := strings.TrimSpace(scope.EmployeeID); id != "" {
-		employee = s.findEmployeeWithFallback(ctx, map[string]any{"id": id})
+		employee, err = s.findEmployeeWithFallback(ctx, map[string]any{"id": id})
 	}
-	if employee == nil && strings.TrimSpace(scope.UserID) != "" {
-		employee = s.findEmployeeWithFallback(ctx, map[string]any{"user_id": strings.TrimSpace(scope.UserID)})
+	if err == nil && employee == nil && strings.TrimSpace(scope.UserID) != "" {
+		employee, err = s.findEmployeeWithFallback(ctx, map[string]any{"user_id": strings.TrimSpace(scope.UserID)})
+	}
+	if err != nil {
+		return err
 	}
 	if employee == nil {
 		return apperr.NotFoundMsg("you have no employee record in this company")
@@ -513,7 +520,10 @@ func (s *Service) assertCanSetEmployeePIN(ctx context.Context, employeeID string
 	if scope.IsPlatformSuperUser() || tenant.IsPlatformAdminRole(scope.Role) {
 		return nil
 	}
-	employee := s.findEmployeeWithFallback(ctx, map[string]any{"id": employeeID})
+	employee, err := s.findEmployeeWithFallback(ctx, map[string]any{"id": employeeID})
+	if err != nil {
+		return err
+	}
 	if employee == nil {
 		return apperr.NotFoundMsg("employee not found")
 	}

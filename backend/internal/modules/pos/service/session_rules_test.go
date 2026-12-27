@@ -196,6 +196,13 @@ func TestCashMovementTypes(t *testing.T) {
 			t.Fatalf("document movement %q accepted", bad)
 		}
 	}
+	for _, good := range []string{"pay_in", "refund", "expense", "tip_payout", "commission_payout"} {
+		if _, err := f.svc.AdjustRegisterCash(cashier, plugincaps.AdjustRegisterCashOpsRequest{
+			RegisterID: "reg-1", SessionID: "sess-1", Type: good, Amount: 5, IdempotencyKey: "document-" + good,
+		}); err != nil {
+			t.Fatalf("document movement %q refused: %v", good, err)
+		}
+	}
 }
 
 func TestRecordDrawerCash_RequiresIdempotencyKey(t *testing.T) {

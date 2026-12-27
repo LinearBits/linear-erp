@@ -3,9 +3,12 @@ package service
 import (
 	"context"
 	"encoding/json"
+	"errors"
 	"log/slog"
 	"strings"
 	"time"
+
+	"github.com/jackc/pgx/v5"
 
 	"github.com/LinearBits/linear-erp/internal/pkg/conv"
 	"github.com/LinearBits/linear-erp/internal/platform/db"
@@ -84,6 +87,9 @@ func loadNotificationRecipient(ctx context.Context, deps pluginkit.ServiceDeps, 
 		FROM workspace_members u LEFT JOIN user_preferences up ON up.user_id = u.id AND up.deleted_at IS NULL
 		WHERE u.id::text = $1 LIMIT 1`, userID).Scan(&r.email, &r.prefs)
 	if err != nil {
+		if !errors.Is(err, pgx.ErrNoRows) {
+			logging.InfraEvent(ctx, slog.LevelWarn, "system.notification_recipient_read_failed", logging.ErrorAttr(err), slog.String("user_id", userID))
+		}
 		return recipientDelivery{}, false
 	}
 	return r, true

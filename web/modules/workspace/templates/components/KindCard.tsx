@@ -3,9 +3,10 @@ import { EyeIcon, FileCode2Icon, StarIcon } from 'lucide-react';
 import { Btn, Chip, chromeText, cn, focusRing } from '@linearbits/sdk/ui';
 import { countOf, formatCount } from '@erp/kit/format';
 import { ErpSection } from '@erp/components/PageKit';
-import type { KindSummary } from '../lib/catalog';
+import { filterTemplates, type KindSummary } from '../lib/catalog';
+import type { PreviewTarget } from '../lib/preview';
 import { templateRecordPath } from '../lib/requests';
-import type { PreviewTarget } from './PreviewSheet';
+import { DocumentThumbnail } from './DocumentThumbnail';
 
 const LISTED = 4;
 
@@ -13,17 +14,23 @@ const LISTED = 4;
 export function KindCard({
   summary,
   showInactive,
+  query = '',
   onPreview,
 }: {
   readonly summary: KindSummary;
   readonly showInactive: boolean;
+  /** Narrows the listed templates to those holding these words. */
+  readonly query?: string | undefined;
   readonly onPreview: (target: PreviewTarget) => void;
 }) {
   const def = summary.defaultTemplate;
-  const listed = (
-    showInactive ? summary.templates : summary.templates.filter((t) => t.isActive)
-  ).slice(0, LISTED);
+  const listed = filterTemplates(summary.templates, '', showInactive, query).slice(0, LISTED);
   const standardTitle = `${summary.label}: standard layout`;
+  const prints: PreviewTarget = {
+    kind: summary.kind,
+    templateId: def?.id ?? null,
+    title: def ? def.name : standardTitle,
+  };
   return (
     <ErpSection
       id={`kind-${summary.kind}`}
@@ -37,6 +44,7 @@ export function KindCard({
         </Chip>
       }
     >
+      <DocumentThumbnail target={prints} />
       <p className={cn(chromeText.xs, 'text-ink3')}>
         Prints with{' '}
         <span className="font-medium text-ink">{def ? def.name : 'the standard layout'}</span>
@@ -93,13 +101,7 @@ export function KindCard({
           variant="ghost"
           size="xs"
           icon={<EyeIcon className="size-3.5" />}
-          onClick={() =>
-            onPreview({
-              kind: summary.kind,
-              templateId: def?.id ?? null,
-              title: def ? def.name : standardTitle,
-            })
-          }
+          onClick={() => onPreview(prints)}
         >
           Preview what prints
         </Btn>

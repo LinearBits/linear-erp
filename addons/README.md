@@ -4,7 +4,7 @@ Data packages for the ERP: starter packs, label designs and country settings. Ea
 
 | Package | Version | What it provides |
 | --- | --- | --- |
-| [`@linearbits/industry-packs`](industry-packs/README.md) | 1.0.2 | Starter packs for a shop, a café counter and a wholesaler. Each turns on a set of apps and creates receipt templates, draft business rules and switched-off workflows. |
+| [`@linearbits/industry-packs`](industry-packs/README.md) | 1.1.0 | Thirteen starter packs, such as a shop, a restaurant, a pharmacy counter, a repair workshop and an office. Each turns on a set of apps and creates receipt templates, draft business rules and switched-off workflows. |
 | [`@linearbits/label-templates`](label-templates/README.md) | 1.1.1 | 255 price tag, shelf label, sign and retail ad designs for PriceTag Studio, with the label schema they are written in. |
 | [`@linearbits/locale-egypt`](locale-egypt/README.md) | 1.0.3 | A bilingual chart of accounts, posting accounts, VAT zone and payroll income-tax bands for Egypt, in EGP. |
 

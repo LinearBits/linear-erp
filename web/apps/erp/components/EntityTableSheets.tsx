@@ -380,6 +380,7 @@ export function EntityTableSheets({
               surface={surface}
               record={sheet.record}
               seed={sheet.seed}
+              templateId={sheet.templateId}
               formId={formId}
               error={formError}
               onChangedCountChange={(count) => onSetFormDirty(count > 0, count)}

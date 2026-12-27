@@ -8,6 +8,7 @@ import (
 
 	"github.com/LinearBits/linear-erp/internal/modules/reports/types"
 	"github.com/LinearBits/linear-erp/internal/pkg/conv"
+	"github.com/LinearBits/linear-erp/internal/pkg/money"
 	"github.com/LinearBits/linear-erp/internal/platform/crud"
 	apperr "github.com/LinearBits/linear-erp/internal/platform/errors"
 	"github.com/LinearBits/linear-erp/internal/platform/logging"
@@ -237,7 +238,7 @@ func (s *DefaultReportService) GetVendorScorecards(ctx context.Context, req Vend
 			out.Summary.Grades[score.Grade]++
 		}
 	}
-	out.Summary.Spend = round2(out.Summary.Spend)
+	out.Summary.Spend = money.Round(out.Summary.Spend, money.MaxDecimals)
 	if len(scores) > limit {
 		scores, out.Truncated = scores[:limit], true
 	}
@@ -300,7 +301,7 @@ func (s *DefaultReportService) scorePricing(ctx context.Context, scope map[strin
 		if billed != "" && received != "" && billed != received {
 			continue
 		}
-		match := MatchLines(billLines(bill), receiptLines(receipt, ordered), MatchTolerance{PricePercent: scorecardPriceTolerance})
+		match := MatchLines(billLines(bill), receiptLines(receipt, ordered), MatchTolerance{PricePercent: scorecardPriceTolerance}, money.MaxDecimals)
 		tally := bySupplier[supplier]
 		if tally == nil {
 			tally = &ScorePricing{SupplierID: supplier}

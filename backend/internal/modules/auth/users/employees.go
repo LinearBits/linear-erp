@@ -19,6 +19,7 @@ import (
 	"github.com/LinearBits/linear-erp/internal/platform/entitypolicy/rowpolicy"
 	apperr "github.com/LinearBits/linear-erp/internal/platform/errors"
 	"github.com/LinearBits/linear-erp/internal/platform/logging"
+	"github.com/LinearBits/linear-erp/internal/platform/plugincaps"
 	"github.com/LinearBits/linear-erp/internal/platform/stringutil"
 	"github.com/LinearBits/linear-erp/internal/platform/tenant"
 )
@@ -159,8 +160,11 @@ func (s *Service) employeeAccount(ctx context.Context, employeeID string) (*type
 // back when a leave of absence ends.
 func (s *Service) worksElsewhere(ctx context.Context, user *types.User, employeeID, companyID, status string) (bool, error) {
 	hr, err := s.hrAccounts(ctx)
-	if err != nil || hr == nil {
+	if errors.Is(err, plugincaps.ErrCapabilityUnavailable) || (err == nil && hr == nil) {
 		return false, nil
+	}
+	if err != nil {
+		return false, apperr.Internal("find the person's employee records", err)
 	}
 	tenantID := stringutil.FirstNonEmpty(strings.TrimSpace(tenant.FromContext(ctx).TenantID), user.TenantID)
 	records, err := hr.AccountEmployments(ctx, tenantID, user.ID, user.EmployeeID)

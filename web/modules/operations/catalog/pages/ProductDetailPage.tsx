@@ -26,6 +26,7 @@ import { ErpEmpty, ErpStack } from '@erp/components/PageKit';
 import { PanelBoundary } from '@erp/components/PanelBoundary';
 import { RefreshButton } from '@erp/components/RefreshButton';
 import { RecordActions, RecordTab, useRecordTabs } from '@erp/components/RecordExtensions';
+import { RecordTemplateButton } from '@erp/components/RecordTemplateButton';
 import { Segments } from '@erp/components/Segments';
 import { holdsStock, isBundle, productTab, PRODUCT_TABS } from '../lib/product';
 import {
@@ -287,6 +288,7 @@ export default function ProductDetailPage() {
           )}
           <RecordActions entity="Product" record={p} onChanged={reload} />
           <RecordAutomationsButton entity="Product" recordId={id} recordLabel={name} record={p} />
+          <RecordTemplateButton entity="Product" record={p} />
           <RefreshButton
             loading={product.loading || stats.loading}
             onClick={reload}

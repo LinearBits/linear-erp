@@ -157,6 +157,7 @@ function RepeatInvoiceSheet({
         {error && <ErpFormError>{error}</ErpFormError>}
         <Field label="Name" required error={wrong['name']}>
           <TextInput
+            placeholder="Monthly retainer"
             value={name}
             maxLength={120}
             required

@@ -455,6 +455,18 @@ export async function installLogicTemplate(templateId: string): Promise<void> {
   });
 }
 
+/** `POST /logic/{key}/templates`: the rule's tables and definition under a name of their own. */
+export async function saveLogicTemplate(
+  ruleKey: string,
+  name: string,
+  description: string,
+): Promise<void> {
+  await erpRequest(rulePath(ruleKey, '/templates'), {
+    method: 'POST',
+    body: { name: name.trim(), description: description.trim(), tags: [] },
+  });
+}
+
 export async function setRuleSwitch(ruleKey: string, enabled: boolean): Promise<void> {
   const setting = RULE_SWITCH_SETTINGS[ruleKey];
   if (!setting || !hasRuleSwitch(ruleKey)) throw new Error(`${ruleKey} has no switch.`);

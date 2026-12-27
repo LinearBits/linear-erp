@@ -213,22 +213,24 @@ func (s *serviceImpl) documentLines(
 	}
 	decimals := money.Decimals(currency)
 	round := func(v float64) float64 { return money.Round(v, decimals) }
-	names := map[string]string{}
+
+	var refs []plugincaps.EntityRef
+	for _, l := range raw {
+		if firstString(l, "product_name", "description", "name") == "" {
+			refs = append(refs, plugincaps.EntityRef{Entity: "Product", ID: conv.AsString(l["product_id"])})
+		}
+	}
+	products, err := plugincaps.GetEach(ctx, port, refs)
+	if err != nil {
+		return nil, err
+	}
 	out := make([]map[string]any, 0, len(raw))
 	for _, l := range raw {
 		qty, unit, price := packs.Printed(l)
 		amount := conv.ToFloat64(firstValue(l, "subtotal", "line_total"))
 		name := firstString(l, "product_name", "description", "name")
 		if name == "" {
-			productID := conv.AsString(l["product_id"])
-			if _, seen := names[productID]; !seen && productID != "" {
-				product, err := port.Get(ctx, "Product", productID)
-				if err != nil && !apperr.IsNotFound(err) {
-					return nil, err
-				}
-				names[productID] = conv.AsString(product["name"])
-			}
-			name = names[productID]
+			name = conv.AsString(products[plugincaps.EntityRef{Entity: "Product", ID: conv.AsString(l["product_id"])}]["name"])
 		}
 		out = append(out, map[string]any{
 			"name": name, "sku": firstString(l, "supplier_sku", "sku"), "quantity": qty, "unit": unit,

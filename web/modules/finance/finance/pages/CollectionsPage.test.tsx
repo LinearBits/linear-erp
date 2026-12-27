@@ -1,8 +1,9 @@
 // @vitest-environment happy-dom
 import type { ReactNode } from 'react';
-import { cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
+import { act, cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import { MemoryRouter } from 'react-router-dom';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { resetTemplateLibrariesForTests } from '@/lib/templates';
 import { DEFAULT_ERP_PREFS, updateErpPrefs } from '@erp/hooks/useErpPrefs';
 import type {
   CollectionAccount,
@@ -143,6 +144,15 @@ const state = vi.hoisted(() => ({
   permissions: new Set<string>(),
 }));
 const call = vi.hoisted(() => vi.fn());
+const toast = vi.hoisted(() =>
+  vi.fn<
+    (message: string, tone?: string, action?: { label: string; onClick: () => void }) => void
+  >(),
+);
+vi.mock('@linearbits/sdk/ui', async (original) => ({
+  ...(await original<typeof import('@linearbits/sdk/ui')>()),
+  useToast: () => ({ push: toast }),
+}));
 
 vi.mock('@erp-platform/api/useErpResource', () => ({
   invalidateErpResources: vi.fn(),
@@ -160,6 +170,7 @@ vi.mock('@erp-platform/api/useErpResource', () => ({
 vi.mock('@erp-platform/api/client', () => ({ callErpFunction: call }));
 vi.mock('@erp/hooks/useErpSession', () => ({
   useErpCurrency: () => 'USD',
+  useErpCompany: () => ({ id: 'co-1', name: 'Nile Home Store', currency: 'USD' }),
   useErpCan: () => (permission: string) => state.permissions.has(permission),
 }));
 vi.mock('@erp/components/ErpPage', () => ({
@@ -300,6 +311,45 @@ describe('CollectionsPage', () => {
       }),
     );
     await waitFor(() => expect(screen.queryByRole('button', { name: 'Send email' })).toBeNull());
+  });
+
+  it('sends the tone you choose', async () => {
+    show();
+    fireEvent.click(screen.getByText('Cairo Bakery'));
+    fireEvent.click(screen.getByRole('button', { name: 'Send reminder' }));
+    const message = () => screen.getByLabelText<HTMLTextAreaElement>(/^Message/).value;
+    expect(message()).toBe('Hello Cairo Bakery');
+    fireEvent.click(screen.getByRole('button', { name: 'Formal' }));
+    expect(message()).toMatch(/^Dear Cairo Bakery,/);
+    expect(message()).toContain('€90.00 remains unpaid, and the oldest invoice is 20 days overdue');
+    expect(message()).toMatch(/Nile Home Store$/);
+    fireEvent.click(screen.getByRole('button', { name: 'Send email' }));
+    await waitFor(() => expect(call).toHaveBeenCalled());
+    const [name, sent] = call.mock.calls.at(-1) as [string, Record<string, string>];
+    expect(name).toBe('sendCollectionNotice');
+    expect(sent).toMatchObject({ stage: 'second_notice', to: 'ap@bakery.example' });
+    expect(`${sent['subject']}${sent['message']}`).not.toMatch(/\{\{|\[\[/);
+  });
+
+  it('writes what was paid in the currency of the invoices, and Undo gives the tone back', () => {
+    resetTemplateLibrariesForTests();
+    show();
+    fireEvent.click(screen.getByText('Cairo Bakery'));
+    fireEvent.click(screen.getByRole('button', { name: 'Send reminder' }));
+    const message = () => screen.getByLabelText<HTMLTextAreaElement>(/^Message/).value;
+    fireEvent.change(screen.getByLabelText(/^Subject/), { target: { value: 'About your bill' } });
+    fireEvent.click(screen.getByRole('button', { name: 'More wordings' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Part of it was paid' }));
+    fireEvent.change(screen.getByLabelText('What they paid'), { target: { value: '5000' } });
+    fireEvent.click(screen.getByRole('button', { name: /^Replace/ }));
+    expect(message()).toContain('Thank you for the €5,000');
+    expect(message()).not.toContain('$');
+
+    act(() => toast.mock.lastCall?.[2]?.onClick());
+    expect(screen.getByLabelText<HTMLInputElement>(/^Subject/).value).toBe('About your bill');
+    expect(message()).toBe('Hello Cairo Bakery');
+    fireEvent.click(screen.getByRole('button', { name: 'Formal' }));
+    expect(message()).toMatch(/^Dear Cairo Bakery,/);
   });
 
   it('keeps the reminder on screen when it is refused, and does not send without email', async () => {

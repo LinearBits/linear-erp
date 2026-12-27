@@ -15,6 +15,8 @@ export interface JournalLineDraft {
   /** As typed; empty is zero. */
   readonly debit: string;
   readonly credit: string;
+  /** The side a template puts the amount on, shown while it is still to be typed. */
+  readonly side?: 'debit' | 'credit';
 }
 
 export interface JournalHeaderDraft {

@@ -221,6 +221,7 @@ export function BatchInput({
     <ErpGrid min="14rem" fit>
       <Field label="Batch" required hint="An existing batch, or a new number." error={error}>
         <TextInput
+          placeholder="LOT-2406"
           list={listId}
           value={value}
           required

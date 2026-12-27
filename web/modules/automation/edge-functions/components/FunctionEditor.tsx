@@ -1,15 +1,15 @@
 import type { FormEvent, Ref } from 'react';
 import { CopyIcon, FileCode2Icon, SaveIcon, SparklesIcon, Trash2Icon } from 'lucide-react';
 import { Btn, Chip, chromeText, cn, Field, TextArea, TextInput } from '@linearbits/sdk/ui';
-import { ErpSection, ErpStack, ErpSwitch, ErpToolbar } from '@erp/components/PageKit';
-import { countOf } from '@erp/kit/format';
+import { ErpSection, ErpStack, ErpSwitch } from '@erp/components/PageKit';
+import { countOf, formatCount } from '@erp/kit/format';
 import type { FunctionDraft } from '../lib/functions';
-import { STARTER_TEMPLATES, type StarterTemplate } from '../lib/templates';
+import { STARTER_TEMPLATES } from '../lib/templates';
 
 export function FunctionEditor({
   draft,
   onChange,
-  onApplyTemplate,
+  onBrowseStarters,
   onSave,
   onClone,
   onDelete,
@@ -21,7 +21,7 @@ export function FunctionEditor({
 }: {
   readonly draft: FunctionDraft;
   readonly onChange: (patch: Partial<FunctionDraft>) => void;
-  readonly onApplyTemplate: (template: StarterTemplate) => void;
+  readonly onBrowseStarters: () => void;
   readonly onSave: () => void;
   readonly onClone: () => void;
   readonly onDelete?: (() => void) | undefined;
@@ -81,28 +81,19 @@ export function FunctionEditor({
       }
     >
       <ErpStack as="form" tight onSubmit={handleSubmit} className="@container">
-        <ErpToolbar
-          label="Starter templates"
-          start={
-            <>
-              <span className={cn(chromeText.xs, 'flex items-center gap-1 text-ink3')}>
-                <SparklesIcon className="size-3" aria-hidden="true" />
-                Starters:
-              </span>
-              {STARTER_TEMPLATES.map((template) => (
-                <Btn
-                  key={template.name}
-                  size="xs"
-                  variant="quiet"
-                  title={template.description}
-                  onClick={() => onApplyTemplate(template)}
-                >
-                  {template.label}
-                </Btn>
-              ))}
-            </>
-          }
-        />
+        <div className="flex flex-wrap items-center gap-2">
+          <Btn
+            size="sm"
+            variant="quiet"
+            icon={<SparklesIcon className="size-3.5" />}
+            onClick={onBrowseStarters}
+          >
+            {`Browse ${formatCount(STARTER_TEMPLATES.length)} starters`}
+          </Btn>
+          <span className={cn(chromeText.xs, 'text-ink3')}>
+            Ready functions with a sample to test. Set your own numbers first.
+          </span>
+        </div>
         <div className="grid gap-[var(--erp-gap,0.5rem)] @lg:grid-cols-2">
           <Field
             label="Function name"

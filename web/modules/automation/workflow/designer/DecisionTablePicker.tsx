@@ -5,6 +5,7 @@ import { useErpResource } from '@erp-platform/api/useErpResource';
 import { ButtonLink } from '@erp/components/ButtonLink';
 import { ruleStudioPath } from '@erp/components/automationIndex';
 import { erpModulePath } from '@erp/erpPaths';
+import { writeTextToClipboard } from '@erp/components/CopyButton';
 import {
   DECISION_TABLES_ALL_KEY,
   fetchCompanyDecisionTables,
@@ -99,9 +100,10 @@ export function DecisionTablePicker({
 
   const copyCondition = () => {
     if (!conditionSnippet) return;
-    void navigator.clipboard?.writeText(conditionSnippet).then(
-      () => toast.push('Branch condition copied', 'success'),
-      () => toast.push('Copy the expression from the hint below', 'info'),
+    void writeTextToClipboard(conditionSnippet).then((ok) =>
+      ok
+        ? toast.push('Branch condition copied', 'success')
+        : toast.push('Copy the expression from the hint below', 'info'),
     );
   };
 

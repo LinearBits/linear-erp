@@ -1,54 +1,11 @@
 import { LayoutDashboardIcon, RepeatIcon } from 'lucide-react';
-import { defineEntitySurface, type ErpFormPreset } from '@erp/kit/entity';
+import { defineEntitySurface } from '@erp/kit/entity';
 import { ISO_CURRENCY_OPTIONS } from '@erp/kit/formDefaults';
 import { CUSTOMER_PAYMENT_TERMS } from '@erp/kit/paymentTerms';
 import { defineModule } from '@linearbits/sdk';
 import { SUBSCRIPTION_ACTIONS } from './lib/actions';
 import { BILLING_CYCLES, EMAIL_INVOICES, SUBSCRIPTION_STATUSES } from './lib/statuses';
-
-const PLAN_PRESETS: readonly ErpFormPreset[] = [
-  {
-    id: 'starter-monthly',
-    label: 'Starter Monthly',
-    description: 'Entry monthly tier with immediate revenue recognition and no trial.',
-    values: {
-      name: 'Starter',
-      plan_code: 'STARTER',
-      price_monthly: 29,
-      trial_days: 0,
-      revenue_recognition: 'immediate',
-      status: 'draft',
-    },
-  },
-  {
-    id: 'pro-monthly-trial',
-    label: 'Pro Monthly (14d Trial)',
-    description: 'Standard growth plan with a 14-day free trial and annual discount.',
-    values: {
-      name: 'Pro',
-      plan_code: 'PRO',
-      price_monthly: 79,
-      price_yearly: 790,
-      trial_days: 14,
-      revenue_recognition: 'immediate',
-      status: 'draft',
-    },
-  },
-  {
-    id: 'enterprise-annual',
-    label: 'Enterprise Annual',
-    description: 'High-tier plan with deferred revenue spread across the billing period.',
-    values: {
-      name: 'Enterprise',
-      plan_code: 'ENTERPRISE',
-      price_monthly: 249,
-      price_yearly: 2490,
-      trial_days: 0,
-      revenue_recognition: 'deferred',
-      status: 'draft',
-    },
-  },
-];
+import { TRIAL_DAYS_OPTIONS } from './lib/formChoices';
 
 /**
  * Subscriptions (linear-erp `domains/subscriptions`). Status, periods, and the
@@ -89,8 +46,15 @@ export default defineModule({
       actions: SUBSCRIPTION_ACTIONS,
       allowCreate: true,
       allowEdit: true,
+      loadPresets: () => import('./lib/planPresets').then((m) => m.SUBSCRIPTION_PRESETS),
       fields: [
-        { key: 'subscription_number', label: 'Subscription #', type: 'text', column: true },
+        {
+          key: 'subscription_number',
+          label: 'Subscription #',
+          type: 'text',
+          column: true,
+          placeholder: 'SUB-1042',
+        },
         { key: 'customer_name', label: 'Customer name', type: 'text', column: true, form: false },
         {
           key: 'customer_id',
@@ -115,6 +79,7 @@ export default defineModule({
           type: 'text',
           column: true,
           hint: 'Taken from the plan; type one only for a plan not on file.',
+          placeholder: 'Pro, 5 users',
         },
         {
           key: 'billing_cycle',
@@ -126,7 +91,14 @@ export default defineModule({
           defaultValue: 'monthly',
           options: BILLING_CYCLES,
         },
-        { key: 'amount', label: 'Amount', type: 'money', required: true, column: true },
+        {
+          key: 'amount',
+          label: 'Amount',
+          type: 'money',
+          required: true,
+          column: true,
+          placeholder: '99',
+        },
         {
           key: 'status',
           label: 'Status',
@@ -200,7 +172,13 @@ export default defineModule({
           column: false,
           readOnly: true,
         },
-        { key: 'description', label: 'Description', type: 'longtext', column: false },
+        {
+          key: 'description',
+          label: 'Description',
+          type: 'longtext',
+          column: false,
+          placeholder: 'Price held for 12 months. Contact Dana about changes.',
+        },
       ],
     }),
     defineEntitySurface({
@@ -216,13 +194,27 @@ export default defineModule({
       statusTabs: ['draft', 'active', 'inactive'],
       allowCreate: true,
       allowEdit: true,
-      presets: PLAN_PRESETS,
+      loadPresets: () => import('./lib/planPresets').then((m) => m.PLAN_PRESETS),
       fields: [
-        { key: 'name', label: 'Plan', type: 'text', required: true, column: true },
-        { key: 'plan_code', label: 'Code', type: 'text', column: true },
-        { key: 'price_monthly', label: 'Monthly', type: 'money', column: true },
-        { key: 'price_yearly', label: 'Yearly', type: 'money', column: true },
-        { key: 'trial_days', label: 'Trial days', type: 'integer', column: true, defaultValue: 0 },
+        {
+          key: 'name',
+          label: 'Plan',
+          type: 'text',
+          required: true,
+          column: true,
+          placeholder: 'Pro',
+        },
+        { key: 'plan_code', label: 'Code', type: 'text', column: true, placeholder: 'PRO' },
+        { key: 'price_monthly', label: 'Monthly', type: 'money', column: true, placeholder: '49' },
+        { key: 'price_yearly', label: 'Yearly', type: 'money', column: true, placeholder: '490' },
+        {
+          key: 'trial_days',
+          label: 'Trial days',
+          type: 'integer',
+          column: true,
+          defaultValue: 0,
+          suggestions: TRIAL_DAYS_OPTIONS,
+        },
         {
           key: 'status',
           label: 'Status',
@@ -262,8 +254,15 @@ export default defineModule({
           type: 'integer',
           column: false,
           defaultValue: 0,
+          placeholder: '10',
         },
-        { key: 'description', label: 'Description', type: 'longtext', column: false },
+        {
+          key: 'description',
+          label: 'Description',
+          type: 'longtext',
+          column: false,
+          placeholder: 'For growing teams. Try it free for 14 days.',
+        },
       ],
     }),
   ],

@@ -180,6 +180,9 @@ export default function OnboardingPage() {
       }
     >
       <ErpStack>
+        {staff.data && staff.lastError && (
+          <InlineLoadFailed quiet what="staff" error={staff.lastError} onRetry={staff.reload} />
+        )}
         {staff.error && !staff.data ? (
           <LoadFailed title="Could not load staff." error={staff.error} onRetry={staff.reload} />
         ) : (

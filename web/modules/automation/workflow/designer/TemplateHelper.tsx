@@ -3,6 +3,7 @@ import { BracesIcon, ChevronDownIcon, ChevronRightIcon, CopyIcon } from 'lucide-
 import { chromeText, cn, focusRing, RADIUS_CTRL, useToast } from '@linearbits/sdk/ui';
 import { useAutomationCatalog } from '../lib/automationCatalog';
 import type { WorkflowEdge, WorkflowNode } from '../lib/types';
+import { writeTextToClipboard } from '@erp/components/CopyButton';
 
 interface VariableChip {
   readonly label: string;
@@ -113,9 +114,8 @@ export function TemplateHelper({
   }, [nodeId, nodes, edges, catalog.data]);
 
   const copy = (expr: string) => {
-    void navigator.clipboard?.writeText(expr).then(
-      () => toast.push(`Copied ${expr}`, 'success'),
-      () => toast.push(expr, 'info'),
+    void writeTextToClipboard(expr).then((ok) =>
+      ok ? toast.push(`Copied ${expr}`, 'success') : toast.push(expr, 'info'),
     );
   };
 
@@ -124,6 +124,7 @@ export function TemplateHelper({
       <button
         tabIndex={0}
         type="button"
+        aria-expanded={open}
         onClick={() => setOpen((v) => !v)}
         className={cn(
           focusRing,

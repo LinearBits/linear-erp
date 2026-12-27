@@ -19,7 +19,6 @@ import {
 import { heldForApproval } from '../lib/approvalHold';
 import { billItemsField } from '../lib/billItemsField';
 import { decideExpense } from '../lib/expenseDecision';
-import { EXPENSE_PRESETS } from '../lib/expensePresets';
 import { billCreditField } from './supplierCreditsSurface';
 
 const PAYMENT_EDITABLE = ['pending'];
@@ -345,7 +344,7 @@ export const expensesSurface = defineEntitySurface({
   allowEdit: true,
   statusTabs: ['draft', 'pending', 'approved', 'paid'],
   initialStatus: '',
-  presets: EXPENSE_PRESETS,
+  loadPresets: () => import('../lib/expensePresets').then((m) => m.EXPENSE_PRESETS),
   actions: [
     {
       id: 'submit',
@@ -426,7 +425,7 @@ export const expensesSurface = defineEntitySurface({
       label: 'Description',
       type: 'text',
       column: true,
-      placeholder: 'What was it for?',
+      placeholder: 'Printer paper and labels',
     },
     {
       key: 'category',
@@ -445,6 +444,7 @@ export const expensesSurface = defineEntitySurface({
       required: true,
       column: true,
       editableIn: ['draft', 'rejected'],
+      placeholder: '45.50',
     },
     {
       key: 'tax_amount',
@@ -453,6 +453,7 @@ export const expensesSurface = defineEntitySurface({
       column: false,
       hint: 'The tax the receipt shows. It is claimed back instead of counted as cost.',
       editableIn: ['draft', 'rejected'],
+      placeholder: '5.60',
     },
     {
       key: 'supplier_id',

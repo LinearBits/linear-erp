@@ -71,6 +71,7 @@ function SerialsFound({
     >
       <Field label="Serial number" hint="Scan or type one, then press Enter.">
         <TextInput
+          placeholder="SN-000418"
           autoFocus
           autoComplete="off"
           className="font-mono"

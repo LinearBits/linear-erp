@@ -7,6 +7,8 @@ import type { Block } from './markdown';
 import type { Inline } from './markdownInline';
 
 const DOCS_CLOUD_EXTENSION = 'erp-docs';
+/** The oldest drop off past this. */
+const MAX_BOOKMARKS = 200;
 const BOOKMARKS_KEY = 'lb.erp.docs.bookmarks.v1';
 const stateStore = createModuleStateStore(DOCS_CLOUD_EXTENSION, {
   localPrefix: 'lb.erp.docs.',
@@ -36,7 +38,7 @@ export function readDocBookmarks(accountId?: string | null): Set<string> {
 }
 
 function writeDocBookmarks(values: Iterable<string>): void {
-  const list = [...new Set(values)].slice(0, 200);
+  const list = [...new Set(values)].slice(-MAX_BOOKMARKS);
   try {
     window.localStorage.setItem(accountLocalKey(BOOKMARKS_KEY), JSON.stringify(list));
   } catch {

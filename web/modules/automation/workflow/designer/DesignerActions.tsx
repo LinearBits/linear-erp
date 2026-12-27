@@ -1,4 +1,4 @@
-import { useEffect, useRef, type MouseEventHandler } from 'react';
+import { useEffect, useRef, type MouseEventHandler, type ReactNode } from 'react';
 import {
   ActivityIcon,
   ArrowLeftIcon,
@@ -43,6 +43,7 @@ export function DesignerActions({
   onSave,
   onPublish,
   leaveVia,
+  saveTemplate,
 }: {
   readonly workflowId: string;
   readonly editable: boolean;
@@ -69,6 +70,8 @@ export function DesignerActions({
   readonly onPublish?: (() => void) | undefined;
   /** Click handler for a link out of the designer (asks first while there are unsaved changes). */
   readonly leaveVia: (to: string) => MouseEventHandler<HTMLAnchorElement>;
+  /** Shown to people who may create workflows, once there is a step to keep. */
+  readonly saveTemplate?: ReactNode;
 }) {
   const state = saveState({ editable, conflict, dirty });
   const apple = isApplePlatform();
@@ -99,6 +102,7 @@ export function DesignerActions({
       >
         Revisions
       </Btn>
+      {saveTemplate}
       {editable && (
         <>
           <Btn

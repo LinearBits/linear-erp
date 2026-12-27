@@ -14,10 +14,14 @@ export const TASK_COLUMNS: readonly { id: string; title: string; tone: ErpTone }
 
 const BOARD_STATUSES = TASK_COLUMNS.map((c) => c.id);
 
-/** Tasks linked to a project carry it as `linked_entity_type: 'Project'`. */
+/**
+ * Tasks linked to a project carry it as `linked_entity_type: 'Project'`. The
+ * steps under a task are ticked off inside it, so they are no cards of their own.
+ */
 export function taskBoardFilter(projectId: string): Record<string, unknown> {
   return {
     status: { $in: BOARD_STATUSES },
+    parent_task_id: null,
     ...(projectId ? { linked_entity_type: 'Project', linked_entity_id: projectId } : {}),
   };
 }

@@ -233,6 +233,7 @@ export default function CountStartPage() {
                 hint="“A-” counts A-1, A-2 and so on. Blank for every bin."
               >
                 <TextInput
+                  placeholder="A-"
                   className="max-w-40"
                   autoComplete="off"
                   maxLength={40}
@@ -242,7 +243,12 @@ export default function CountStartPage() {
               </Field>
             </ErpColumns>
             <Field label="Notes">
-              <TextArea rows={2} value={notes} onChange={(e) => setNotes(e.target.value)} />
+              <TextArea
+                placeholder="Monthly count of the fast sellers."
+                rows={2}
+                value={notes}
+                onChange={(e) => setNotes(e.target.value)}
+              />
             </Field>
             {error && <ErpFormError>{error}</ErpFormError>}
             <ErpToolbar

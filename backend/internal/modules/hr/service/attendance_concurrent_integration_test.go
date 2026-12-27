@@ -48,6 +48,7 @@ func TestClockAttendance_DoubleTapOpensOneShift(t *testing.T) {
 			EntityWithPolicy("timesheetentry", "timesheet_entries", pluginkit.FlagTenantScoped|pluginkit.FlagCompanyScoped).
 			EntityWithPolicy("company", "companies", pluginkit.FlagTenantScoped).
 			EntityWithPolicy("companysettings", "company_settings", pluginkit.FlagTenantScoped|pluginkit.FlagCompanyScoped).
+			EntityWithPolicy("systemsetting", "system_settings", pluginkit.FlagStandardIsolation).
 			Build(),
 	})
 

@@ -20,6 +20,7 @@ export const ERP_ENTITY_MENU_KEYS = [
   'title',
   'description',
   'noun',
+  'entity',
   'resource',
   'allowCreate',
   'createPage',

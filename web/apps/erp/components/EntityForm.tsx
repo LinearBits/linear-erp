@@ -1,4 +1,5 @@
 import {
+  Suspense,
   useEffect,
   useId,
   useLayoutEffect,
@@ -7,54 +8,47 @@ import {
   useState,
   type FormEvent,
 } from 'react';
-import { Undo2Icon } from 'lucide-react';
-import { cn, Field, focusRing, INPUT_CLS, TextArea, TextInput } from '@linearbits/sdk/ui';
+import { LayoutTemplateIcon, Undo2Icon } from 'lucide-react';
+import {
+  chromeText,
+  cn,
+  Field,
+  focusRing,
+  INPUT_CLS,
+  TextArea,
+  TextInput,
+} from '@linearbits/sdk/ui';
 import { isCustomFieldKey } from '@erp-platform/api/customFields';
 import {
   coerceFormValue,
   isFieldEditable,
   FieldValueError,
   formFields,
-  inputValueOf,
   type ErpEntityField,
   type ErpEntitySurface,
-  type ErpFormPreset,
   type ErpRecord,
 } from '@erp/kit/entity';
 import { splitAdvanced } from '@erp/kit/advancedFields';
+import { applyTemplateValues, draftRecord, initialDraft, type FormDraft } from '@erp/kit/formDraft';
 import type { ErpFormDefaultContext } from '@erp/kit/formDefaults';
+import {
+  fieldPlaceholder,
+  movingWording,
+  resolveRecordValues,
+  type RecordValues,
+} from '@erp/kit/recordTemplates';
 import { rowsSpec } from '@erp/kit/rows';
 import { useErpCompany } from '@erp/hooks/useErpSession';
 import { AdvancedOptions } from './AdvancedOptions';
-import { EntityFormPresets } from './EntityFormPresets';
+import { EntityFormTemplates } from './EntityFormTemplates';
 import { ErpFormError, focusFirstInvalid } from './ErpFormError';
+import { RecordTemplateSave } from './lazyTemplates';
 import { RefPicker } from './RefPicker';
 import { RowsField } from './RowsField';
 import { SelectOrCustomInput } from './SelectOrCustomInput';
 import { UnitValuePicker } from './UnitValuePicker';
+import type { RecordTemplate } from './useRecordTemplates';
 import './recordForm.css';
-
-type Draft = Record<string, string | boolean>;
-
-function initialDraft(
-  fields: readonly ErpEntityField[],
-  record: ErpRecord | null,
-  seed: ErpRecord | null,
-  defaultContext?: ErpFormDefaultContext,
-): Draft {
-  const draft: Draft = {};
-  const isNew = record === null;
-  for (const field of fields) {
-    const value = record ? record[field.key] : seed?.[field.key];
-    draft[field.key] =
-      field.type === 'boolean'
-        ? value === undefined || value === null
-          ? isNew && field.defaultValue === true
-          : value === true
-        : inputValueOf(field, value, isNew, defaultContext);
-  }
-  return draft;
-}
 
 function inputType(field: ErpEntityField): string {
   switch (field.type) {
@@ -228,7 +222,7 @@ export function FieldInput({
           field.type !== 'longtext' && 'font-mono',
         )}
         value={String(value)}
-        placeholder={field.placeholder}
+        placeholder={fieldPlaceholder(field)}
         onChange={(e) => onChange(e.target.value)}
       />
     );
@@ -247,7 +241,7 @@ export function FieldInput({
       }
       value={String(value)}
       placeholder={
-        field.placeholder ??
+        fieldPlaceholder(field) ??
         (field.type === 'ref' ? `${field.refEntity ?? 'Record'} ID` : undefined)
       }
       onChange={(e) => onChange(e.target.value)}
@@ -268,11 +262,14 @@ export function EntityForm({
   onChangedCountChange,
   error,
   seed,
+  templateId,
 }: {
   readonly surface: ErpEntitySurface;
   readonly record: ErpRecord | null;
   /** Starting values for a new record (a duplicate of another). */
   readonly seed?: ErpRecord | null | undefined;
+  /** A new record's template, chosen before the form opened. */
+  readonly templateId?: string | undefined;
   readonly formId: string;
   readonly onSubmit: (payload: Record<string, unknown>) => void;
   /** Whether the draft differs from what the form opened with. */
@@ -287,25 +284,37 @@ export function EntityForm({
     () => ({ currency: company?.currency, timezone: company?.timezone }),
     [company?.currency, company?.timezone],
   );
-  const fields = formFields(surface, isNew);
+  const fields = useMemo(() => formFields(surface, isNew), [isNew, surface]);
   const formRef = useRef<HTMLFormElement>(null);
   const restoreFocus = useRef<HTMLElement | null>(null);
-  const [initial, setInitial] = useState<Draft>(() =>
+  const [initial, setInitial] = useState<FormDraft>(() =>
     initialDraft(fields, record, seed ?? null, defaultContext),
   );
-  const [defaults] = useState<Draft>(() => initialDraft(fields, null, null, defaultContext));
-  const [draft, setDraft] = useState<Draft>(initial);
-  const [activePresetId, setActivePresetId] = useState<string | null>(null);
+  const [defaults] = useState<FormDraft>(() => initialDraft(fields, null, null, defaultContext));
+  const [draft, setDraft] = useState<FormDraft>(initial);
+  /** What the form would hold had nothing been typed: its start, with the template laid over it. */
+  const [base, setBase] = useState<FormDraft>(initial);
+  const [template, setTemplate] = useState<RecordTemplate | null>(null);
+  const [kept, setKept] = useState<readonly ErpEntityField[]>([]);
+  const [keeping, setKeeping] = useState<{
+    readonly record: ErpRecord;
+    readonly wording: RecordValues;
+  } | null>(null);
 
-  const applyPreset = (preset: ErpFormPreset | null) => {
+  const applyTemplate = (next: RecordTemplate | null) => {
     setValueError(null);
-    if (!preset) {
-      setActivePresetId(null);
-      setDraft(initial);
-      return;
-    }
-    setActivePresetId(preset.id);
-    setDraft(initialDraft(fields, null, preset.values, defaultContext));
+    const applied = applyTemplateValues({
+      fields,
+      initial,
+      base,
+      draft,
+      values: next ? resolveRecordValues(next.payload) : {},
+      defaultContext,
+    });
+    setTemplate(next);
+    setBase(applied.base);
+    setDraft(applied.draft);
+    setKept(applied.kept);
   };
   useLayoutEffect(() => {
     restoreFocus.current
@@ -315,6 +324,7 @@ export function EntityForm({
       ?.focus();
     restoreFocus.current = null;
   }, [draft]);
+  const defaultRecord = useMemo(() => draftRecord(fields, defaults), [defaults, fields]);
   const errorId = useId();
   const changedCount = useMemo(
     () => fields.filter((f) => draft[f.key] !== initial[f.key]).length,
@@ -409,6 +419,7 @@ export function EntityForm({
               onChange={update}
               onAutoSelect={(id) => {
                 setInitial((prev) => ({ ...prev, [field.key]: id }));
+                setBase((prev) => ({ ...prev, [field.key]: id }));
                 update(id);
               }}
             />
@@ -439,6 +450,8 @@ export function EntityForm({
       id={formId}
       onSubmit={submit}
       onKeyDown={(event) => {
+        // A template dialog opens from here, so its keys bubble to this form too.
+        if (!event.currentTarget.contains(event.target as Node)) return;
         if ((event.metaKey || event.ctrlKey) && !event.altKey) {
           const k = event.key.toLowerCase();
           if (k === 's' || k === 'enter') {
@@ -451,11 +464,20 @@ export function EntityForm({
       aria-describedby={error ? errorId : undefined}
     >
       {error && <ErpFormError id={errorId}>{error}</ErpFormError>}
-      {isNew && !seed && surface.presets && surface.presets.length > 0 && (
-        <EntityFormPresets
-          presets={surface.presets}
-          activeId={activePresetId}
-          onSelect={applyPreset}
+      {isNew && !seed && (
+        <EntityFormTemplates
+          surface={surface}
+          activeId={template?.id ?? null}
+          startWith={templateId}
+          kept={kept}
+          onPick={applyTemplate}
+          onReplaceKept={() => {
+            setDraft((prev) => ({
+              ...prev,
+              ...Object.fromEntries(kept.map((field) => [field.key, base[field.key] ?? ''])),
+            }));
+            setKept([]);
+          }}
         />
       )}
       {split ? (
@@ -471,6 +493,37 @@ export function EntityForm({
       )}
       {advanced.length > 0 && (
         <AdvancedOptions reveal={revealAdvanced}>{advanced.map(renderField)}</AdvancedOptions>
+      )}
+      {isNew && dirty && (
+        <p className={cn(chromeText.xs, 'mt-2 mb-0')}>
+          <button
+            tabIndex={0}
+            type="button"
+            className={cn(
+              focusRing,
+              'inline-flex items-center gap-1.5 rounded py-0.5 font-medium text-ink2 hover:text-ink pointer-coarse:min-h-11',
+            )}
+            onClick={() =>
+              setKeeping({
+                record: draftRecord(fields, draft),
+                wording: movingWording(fields, template?.payload ?? {}, base, draft),
+              })
+            }
+          >
+            <LayoutTemplateIcon aria-hidden="true" className="size-3.5" />
+            Save as template
+          </button>
+        </p>
+      )}
+      {keeping && (
+        <Suspense fallback={null}>
+          <RecordTemplateSave
+            surface={surface}
+            {...keeping}
+            defaults={defaultRecord}
+            onClose={() => setKeeping(null)}
+          />
+        </Suspense>
       )}
     </form>
   );

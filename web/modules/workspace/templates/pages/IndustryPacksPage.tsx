@@ -6,6 +6,7 @@ import {
   PackageIcon,
   PowerIcon,
 } from 'lucide-react';
+import { bundlePreview, packNextSteps } from '@linearbits/industry-packs';
 import {
   Btn,
   Chip,
@@ -58,6 +59,34 @@ const STATUS: Record<PackItemStatus, StatusLook> = {
 
 const PACKS_TEMPLATE = '18rem minmax(0, 1fr)';
 
+/** What one bundle does once it is there; nothing for a bundle this version does not know. */
+function BundleDetails({ id }: { readonly id: string }) {
+  const preview = bundlePreview(id);
+  if (!preview) return null;
+  return (
+    <details className={cn(chromeText.xs, 'text-ink2')}>
+      <summary className={cn(focusRing, 'cursor-pointer')}>What it does</summary>
+      <p className="mt-1">{preview.when}</p>
+      <ul className="list-disc ps-5">
+        {preview.does.map((line) => (
+          <li key={line}>{line}</li>
+        ))}
+      </ul>
+      {preview.receipt && (
+        <ol
+          aria-label="The receipt from top to bottom"
+          className="my-1 rounded-[var(--radius)] border border-dashed border-edge px-3 py-2 text-center"
+        >
+          {preview.receipt.map((line) => (
+            <li key={line}>{line}</li>
+          ))}
+        </ol>
+      )}
+      <p className="text-ink3">{preview.arrives}</p>
+    </details>
+  );
+}
+
 /** The pack's apps and bundles: what applying it turns on and creates. */
 function PackContents({ pack }: { readonly pack: IndustryPack }) {
   return (
@@ -90,6 +119,7 @@ function PackContents({ pack }: { readonly pack: IndustryPack }) {
               {bundle.description && (
                 <span className={cn(chromeText.xs, 'text-ink3')}>{bundle.description}</span>
               )}
+              <BundleDetails id={bundle.id} />
             </li>
           ))}
         </ul>
@@ -323,6 +353,16 @@ export default function IndustryPacksPage() {
               <>
                 <ResultRows title="Apps" items={shownResult.apps} />
                 <ResultRows title="Created" items={shownResult.bundles} />
+                <section aria-label="What to do next" className="flex flex-col gap-1.5">
+                  <GroupTitle>What to do next</GroupTitle>
+                  <ol className={cn(chromeText.sm, 'list-decimal ps-5 text-ink2')}>
+                    {packNextSteps({ bundleIds: pack.bundles.map((item) => item.id) }).map(
+                      (step) => (
+                        <li key={step}>{step}</li>
+                      ),
+                    )}
+                  </ol>
+                </section>
               </>
             ) : (
               <PackContents pack={pack} />

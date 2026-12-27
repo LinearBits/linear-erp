@@ -14,7 +14,7 @@ import { callErpFunction } from '@erp-platform/api/client';
 import { useErpResource } from '@erp-platform/api/useErpResource';
 import { useErpCan, useErpCurrency } from '@erp/hooks/useErpSession';
 import { ButtonLink } from '@erp/components/ButtonLink';
-import { KpiStripSkeleton } from '@erp/components/CommerceBlocks';
+import { KpiStripSkeleton, LoadFailed as RefreshFailed } from '@erp/components/CommerceBlocks';
 import { DataTable, type DataTableColumn } from '@erp/components/DataTable';
 import { ErpPage } from '@erp/components/ErpPage';
 import { KpiRow, LoadFailed } from '@erp/components/HubParts';
@@ -212,6 +212,14 @@ export default function WithholdingTaxPage() {
             />
           }
         />
+        {report.data && report.lastError && (
+          <RefreshFailed
+            quiet
+            what="the withholding tax"
+            error={report.lastError}
+            onRetry={report.reload}
+          />
+        )}
         {report.loading && !data ? (
           <KpiStripSkeleton count={2} />
         ) : data ? (

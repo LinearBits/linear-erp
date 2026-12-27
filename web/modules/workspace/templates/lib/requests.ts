@@ -1,7 +1,7 @@
 import { erpModulePath } from '@erp/erpPaths';
-import { erpRequest } from '@erp-platform/api/client';
+import { erpRequest, getEntity } from '@erp-platform/api/client';
 import { unwrapData } from '@erp-platform/api/http';
-import { readPartials, type DocumentKind, type PartialRow } from './catalog';
+import { isDocumentKind, readPartials, type DocumentKind, type PartialRow } from './catalog';
 
 /** The built-in layout's markup (`GET /templates/standard`). */
 export async function loadStandardLayout(signal: AbortSignal): Promise<string> {
@@ -9,6 +9,34 @@ export async function loadStandardLayout(signal: AbortSignal): Promise<string> {
     await erpRequest('/api/v1/templates/standard', { signal }),
   );
   return typeof body?.content === 'string' ? body.content : '';
+}
+
+interface CopySource {
+  readonly name: string;
+  readonly category?: DocumentKind | undefined;
+  readonly content: string;
+}
+
+/** What the designer's `?from=` names: `standard`, a starter's id, or a saved template's. */
+export async function loadCopySource(from: string, signal: AbortSignal): Promise<CopySource> {
+  if (from === 'standard') {
+    return { name: 'Copy of the standard layout', content: await loadStandardLayout(signal) };
+  }
+  const { starterDocument } = await import('./starterDocumentTemplates');
+  const starter = starterDocument(from);
+  if (starter) {
+    return {
+      name: `${starter.name} (copy)`,
+      category: starter.category,
+      content: starter.content,
+    };
+  }
+  const row = await getEntity('Template', from, signal);
+  return {
+    name: `${String(row['name'] ?? 'Template')} (copy)`,
+    category: isDocumentKind(row['category']) ? row['category'] : undefined,
+    content: String(row['content'] ?? ''),
+  };
 }
 
 /** The company's partials (`GET /templates/partials`). */
@@ -30,6 +58,11 @@ export function designerPath(kind: DocumentKind, templateId: string | null): str
   return `${erpModulePath('templates', 'designer')}?kind=${kind}${
     templateId ? `&template=${encodeURIComponent(templateId)}` : '&from=standard'
   }`;
+}
+
+/** The designer on an unsaved copy of a saved template or of a starter. */
+export function customizePath(kind: DocumentKind, sourceId: string): string {
+  return `${erpModulePath('templates', 'designer')}?kind=${kind}&from=${encodeURIComponent(sourceId)}`;
 }
 
 /** The designer's anchor for its new-partial form. */

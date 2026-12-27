@@ -99,6 +99,7 @@ export function OwnFieldSheet({
             hint="What people see on the form, for example “Delivery area”."
           >
             <TextInput
+              placeholder="Delivery zone"
               ref={nameRef}
               required
               maxLength={80}
@@ -132,6 +133,7 @@ export function OwnFieldSheet({
               hint="One on each line. Records that hold a choice you take away keep it."
             >
               <TextArea
+                placeholder={'North\nSouth\nCity center'}
                 rows={5}
                 required
                 value={draft.options}
@@ -141,6 +143,7 @@ export function OwnFieldSheet({
           )}
           <Field label="Help text" hint="A short note under the field. You can leave it empty.">
             <TextInput
+              placeholder="Used to plan the delivery routes."
               maxLength={200}
               value={draft.help}
               onChange={(event) => change({ help: event.target.value })}

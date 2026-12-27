@@ -383,12 +383,39 @@ type WorkflowTemplate struct {
 	// Builtin marks a template shipped with the platform rather than saved by
 	// a company; ids do not tell them apart.
 	Builtin bool `json:"builtin,omitempty"`
+	// Settings are the values a built-in template asks for before a workflow
+	// is made from it; the graph above holds their defaults.
+	Settings []TemplateSetting `json:"settings,omitempty"`
+	// SettingTexts are the texts that change with the settings.
+	SettingTexts *TemplateTexts `json:"settingTexts,omitempty"`
 
 	TenantID  string `json:"-"`
 	CompanyID string `json:"-"`
 
 	CreatedAt time.Time `json:"createdAt"`
 	UpdatedAt time.Time `json:"updatedAt"`
+}
+
+// TemplateSetting is one value to choose before a workflow is made from a
+// built-in template: an amount, a count, a percent, a number of days, an hour
+// or an approver role. Min and Max bound the numbers.
+type TemplateSetting struct {
+	Key     string  `json:"key"`
+	Label   string  `json:"label"`
+	Help    string  `json:"help,omitempty"`
+	Kind    string  `json:"kind"`
+	Default string  `json:"default"`
+	Min     float64 `json:"min"`
+	Max     float64 `json:"max"`
+}
+
+// TemplateTexts are a template's description and step names (by step id) with
+// [[key]] where a setting's value goes.
+type TemplateTexts struct {
+	Description string            `json:"description,omitempty"`
+	Steps       map[string]string `json:"steps,omitempty"`
+	// Roles names the setting that picks who a step addresses, by step id.
+	Roles map[string]string `json:"roles,omitempty"`
 }
 
 // Graph returns the template's nodes, edges and view as a WorkflowGraph for persistence.

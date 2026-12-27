@@ -115,6 +115,9 @@ type InstantiateTemplateRequest struct {
 	// template is installed in it: step names and the texts its steps send
 	// (titles, messages, emails). Empty or unknown installs the English one.
 	Language string `json:"language,omitempty"`
+	// Settings are the values for the template's settings by key, as text
+	// ("1500", "manager"). A setting left out keeps its default.
+	Settings map[string]string `json:"settings,omitempty"`
 }
 
 // UpdateTemplateRequest is the body accepted by PUT /{tenantId}/canvas/templates/{id}.

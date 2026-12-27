@@ -190,6 +190,7 @@ export function ReturnMoneySheet({
       )}
       <Field label="Reason" required error={fields.errorOf('reason')}>
         <TextArea
+          placeholder="The item arrived damaged."
           rows={2}
           name="reason"
           required

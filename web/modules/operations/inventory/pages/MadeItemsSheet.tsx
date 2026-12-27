@@ -70,6 +70,7 @@ function UndoForm({
       {error && <ErpFormError id={errorId}>{error}</ErpFormError>}
       <Field label="Reason" required>
         <TextInput
+          placeholder="Made in the wrong size."
           autoFocus
           value={reason}
           maxLength={200}

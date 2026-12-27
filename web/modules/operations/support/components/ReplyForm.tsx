@@ -6,9 +6,27 @@ import { invalidateErpResources } from '@erp-platform/api/useErpResource';
 import { ErpFormError } from '@erp/components/ErpFormError';
 import { ErpSwitch } from '@erp/components/PageKit';
 import { usePageKeys } from '@erp/components/pageKeys';
+import { blankProblem } from '@erp/components/templates/textTemplate';
+import { TextTemplateBar } from '@erp/components/templates/TextTemplateBar';
+import { useTemplateFacts } from '@erp/components/templates/useTemplateFacts';
 import { useUnsavedChanges } from '@erp/components/UnsavedChanges';
 import { errorText } from '../lib/records';
+import {
+  INTERNAL_REPLIES,
+  REPLY_CATEGORIES,
+  REPLY_LIMIT,
+  REPLY_PARTS,
+  REPLY_VARIABLES,
+} from '../lib/replyParts';
+import { REPLY_TEMPLATES } from '../lib/replyTemplates';
 import type { ReplyTarget } from '../lib/thread';
+
+/** What a saved reply can say about the ticket without being told. */
+export interface TicketFacts {
+  readonly customer?: string | undefined;
+  readonly ticket?: string | undefined;
+  readonly subject?: string | undefined;
+}
 
 function whoGetsIt(internal: boolean, target: ReplyTarget | null | undefined): string {
   if (internal) return 'Only your team sees a note. It is never emailed.';
@@ -23,15 +41,18 @@ function whoGetsIt(internal: boolean, target: ReplyTarget | null | undefined): s
  * Posts a reply to the customer, or an internal note for the team, on one
  * ticket. The server emails the reply to `target`, which the form names before
  * anything is sent; without an address the reply is saved on the ticket only.
- * `r` jumps to the box; leaving the page with a draft asks first.
+ * `r` jumps to the box; leaving the page with a draft asks first. `about` fills
+ * the saved replies; one with a blank left in it is not sent.
  */
 export function ReplyForm({
   ticketId,
   target,
+  about,
 }: {
   readonly ticketId: string;
   /** Undefined while it loads, null when it could not be read. */
   readonly target: ReplyTarget | null | undefined;
+  readonly about?: TicketFacts | undefined;
 }) {
   const toast = useToast();
   const boxRef = useRef<HTMLTextAreaElement>(null);
@@ -41,12 +62,18 @@ export function ReplyForm({
   const [internal, setInternal] = useState(false);
   const [sending, setSending] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const { facts, currency } = useTemplateFacts({ ...about });
   useUnsavedChanges(body.trim() !== '');
   usePageKeys({ r: { run: () => boxRef.current?.focus(), label: 'Write a reply' } });
 
   const send = async (event?: FormEvent) => {
     event?.preventDefault();
     if (!body.trim() || sending) return;
+    const blanks = internal ? null : blankProblem(body);
+    if (blanks) {
+      setError(blanks);
+      return;
+    }
     setSending(true);
     setError(null);
     try {
@@ -85,7 +112,7 @@ export function ReplyForm({
           aria-keyshortcuts="r"
           aria-describedby={`${whoId} ${sendHintId}`}
           rows={4}
-          maxLength={10000}
+          maxLength={REPLY_LIMIT}
           placeholder={
             internal ? 'What the team should know' : 'Write the answer the customer gets'
           }
@@ -93,6 +120,29 @@ export function ReplyForm({
           onKeyDown={onKeyDown}
         />
       </Field>
+      <TextTemplateBar
+        surface="support-reply"
+        label="Saved replies"
+        builtIn={REPLY_TEMPLATES}
+        parts={REPLY_PARTS}
+        categories={REPLY_CATEGORIES}
+        variables={REPLY_VARIABLES}
+        facts={facts}
+        factsLabel="From this ticket"
+        currency={currency}
+        current={{ body }}
+        useLabel="Use this reply"
+        saveCategory={internal ? INTERNAL_REPLIES : 'first'}
+        disabled={sending}
+        onUse={(next, template) => {
+          setBody(next['body'] ?? '');
+          setError(null);
+          // Only this way round: a note must never turn into an email by itself.
+          if (template?.category === INTERNAL_REPLIES) setInternal(true);
+          // Once the sheet has given its focus back.
+          requestAnimationFrame(() => boxRef.current?.focus());
+        }}
+      />
       <p
         id={whoId}
         className={cn(

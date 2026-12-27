@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState, type FormEvent } from 'react';
+import { useEffect, useId, useRef, useState, type FormEvent } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { PackageXIcon } from 'lucide-react';
 import {
@@ -25,6 +25,7 @@ import { LoadFailed } from '@erp/components/HubParts';
 import { ErpSection, ErpStack } from '@erp/components/PageKit';
 import { useUnsavedChanges } from '@erp/components/UnsavedChanges';
 import { requestPath } from '../lib/actions';
+import { RETURN_REASON_OPTIONS } from '../lib/formChoices';
 import {
   askedLines,
   type AskDraft,
@@ -103,6 +104,7 @@ function RequestForm({
   const [id] = useState(() => crypto.randomUUID());
   const [drafts, setDrafts] = useState<Readonly<Record<number, AskDraft>>>({});
   const [reason, setReason] = useState('');
+  const reasonsId = useId();
   const [priority, setPriority] = useState('normal');
   const [details, setDetails] = useState('');
   const [attempt, setAttempt] = useState(0);
@@ -264,6 +266,7 @@ function RequestForm({
             <TextInput
               value={reason}
               maxLength={1000}
+              list={reasonsId}
               placeholder="For example: arrived broken"
               onChange={(e) => {
                 setReason(e.target.value);
@@ -271,6 +274,11 @@ function RequestForm({
               }}
             />
           </Field>
+          <datalist id={reasonsId}>
+            {RETURN_REASON_OPTIONS.map((option) => (
+              <option key={option.value} value={option.value} />
+            ))}
+          </datalist>
           <Field label="Priority">
             <select
               className={cn(INPUT_CLS, 'erp-select')}
@@ -285,7 +293,12 @@ function RequestForm({
             </select>
           </Field>
           <Field label="Details" className="sm:col-span-2">
-            <TextArea rows={3} value={details} onChange={(e) => setDetails(e.target.value)} />
+            <TextArea
+              rows={3}
+              placeholder="The lid was cracked when the parcel was opened. Photos are attached."
+              value={details}
+              onChange={(e) => setDetails(e.target.value)}
+            />
           </Field>
         </div>
       </ErpSection>

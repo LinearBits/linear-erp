@@ -79,7 +79,10 @@ func (s *DefaultReportService) withholdingFigures(ctx context.Context, resolved 
 	if err != nil {
 		return nil, err
 	}
-	decimals := s.companyDecimals(ctx, resolved.CompanyID)
+	decimals, err := s.companyDecimals(ctx, resolved.CompanyID)
+	if err != nil {
+		return nil, err
+	}
 	due, own := money.Round(everything-declared, decimals), money.Round(inPeriod, decimals)
 	return map[string]any{
 		"total_sales": 0.0, "taxable_sales": 0.0, "tax_collected": own, "total_purchases": 0.0, "tax_paid": 0.0, "net_tax": own,

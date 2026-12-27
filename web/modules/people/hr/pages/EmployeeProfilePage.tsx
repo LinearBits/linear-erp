@@ -7,6 +7,7 @@ import {
   GraduationCapIcon,
   NetworkIcon,
   PencilIcon,
+  ScrollTextIcon,
   StarIcon,
   UserRoundIcon,
 } from 'lucide-react';
@@ -27,7 +28,12 @@ import { RefreshButton } from '@erp/components/RefreshButton';
 import { RecordActions, RecordTab, useRecordTabs } from '@erp/components/RecordExtensions';
 import { Segments } from '@erp/components/Segments';
 import { StatTile } from '@erp/components/charts/StatParts';
-import { KpiStrip, KpiStripSkeleton, SeeAll } from '@erp/components/CommerceBlocks';
+import {
+  KpiStrip,
+  KpiStripSkeleton,
+  SeeAll,
+  LoadFailed as RefreshFailed,
+} from '@erp/components/CommerceBlocks';
 import { RecordLoadFailed } from '@erp/components/RecordLoadFailed';
 import { PanelBoundary } from '@erp/components/PanelBoundary';
 import { ErasedNotice, isErased, PrivacyRequestLink } from '@erp/components/PersonPrivacy';
@@ -239,6 +245,15 @@ function Profile({ id }: { readonly id: string }) {
           >
             Org chart
           </ButtonLink>
+          {record && !isErased(record) && on('templates') && can('templates:view') && (
+            <ButtonLink
+              to={`${erpModulePath('templates', 'letters')}?employee=${encodeURIComponent(id)}`}
+              variant="quiet"
+              icon={<ScrollTextIcon className="size-3.5" />}
+            >
+              Write a letter
+            </ButtonLink>
+          )}
           <PrivacyRequestLink kind="employee" id={id} record={record} />
           {record && !isErased(record) && (
             <EmployeeAccessActions
@@ -287,6 +302,14 @@ function Profile({ id }: { readonly id: string }) {
         </ErpStack>
       ) : (
         <ErpStack>
+          {employee.data && employee.lastError && (
+            <RefreshFailed
+              quiet
+              what="this employee"
+              error={employee.lastError}
+              onRetry={employee.reload}
+            />
+          )}
           <ArchivedRibbon record={record} statusField="employment_status" />
           <ErasedNotice record={record} />
           <ProfileBanner

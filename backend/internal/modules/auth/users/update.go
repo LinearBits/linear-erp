@@ -268,9 +268,11 @@ func (s *Service) UpdateUser(
 		user.RoleType = req.RoleType
 	}
 	if req.HireDate != "" {
-		if parsed, parseErr := conv.ParseDate(req.HireDate); parseErr == nil {
-			user.HireDate = &parsed
+		parsed, parseErr := conv.ParseDate(req.HireDate)
+		if parseErr != nil {
+			return nil, apperr.Validation("the hire date must be a date like 2026-03-31").WithDetails(map[string]any{"field": "hire_date"})
 		}
+		user.HireDate = &parsed
 	}
 	if req.Status != "" {
 		user.Status = req.Status

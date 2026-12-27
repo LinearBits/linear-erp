@@ -14,18 +14,21 @@ import (
 )
 
 // companyFinanceSettings is the company's row (base currency and the settings
-// jsonb that Settings → Finance saves). An unreadable company reads as no
-// settings: the readers then use their defaults.
-func (s *DefaultService) companyFinanceSettings(ctx context.Context, companyID string) (base string, settings map[string]any) {
+// jsonb that Settings → Finance saves). A company that is gone has no settings
+// and its readers use their defaults; one that cannot be read is an error.
+func (s *DefaultService) companyFinanceSettings(ctx context.Context, companyID string) (base string, settings map[string]any, err error) {
 	settings = map[string]any{}
 	if s.Repo() == nil || strings.TrimSpace(companyID) == "" {
-		return "", settings
+		return "", settings, nil
 	}
 	company, err := s.Repo().Get(ctx, "Company", companyID)
-	if err != nil || company == nil {
-		return "", settings
+	if err != nil && !apperr.IsClientStatus(err) {
+		return "", settings, err
 	}
-	return crud.Stringify(company["currency"]), financesettings.Settings(company["settings"])
+	if err != nil || company == nil {
+		return "", settings, nil
+	}
+	return crud.Stringify(company["currency"]), financesettings.Settings(company["settings"]), nil
 }
 
 // checkDocumentCurrency refuses an invoice in a currency the company does not
@@ -40,7 +43,10 @@ func (s *DefaultService) checkDocumentCurrency(ctx context.Context, doc map[stri
 	if companyID == "" {
 		companyID = tenant.FromContext(ctx).CompanyID
 	}
-	base, settings := s.companyFinanceSettings(ctx, companyID)
+	base, settings, err := s.companyFinanceSettings(ctx, companyID)
+	if err != nil {
+		return err
+	}
 	if base == "" || financesettings.CurrencyAllowed(settings, base, code) {
 		return nil
 	}
@@ -51,17 +57,21 @@ func (s *DefaultService) checkDocumentCurrency(ctx context.Context, doc map[stri
 // fillBillPaymentTerms gives a supplier bill being issued without a due date
 // or terms its supplier's payment terms, else the company's default bill
 // terms (Settings → Finance → Bills).
-func (s *DefaultService) fillBillPaymentTerms(ctx context.Context, doc map[string]any) {
+func (s *DefaultService) fillBillPaymentTerms(ctx context.Context, doc map[string]any) error {
 	if !isSupplierBill(doc) || dateValueProvided(doc["due_at"]) ||
 		strings.TrimSpace(conv.AsString(doc["payment_terms"])) != "" {
-		return
+		return nil
 	}
 	if supplierID := strings.TrimSpace(conv.AsString(doc["supplier_id"])); supplierID != "" && s.Repo() != nil {
-		if supplier, err := s.Repo().Get(ctx, "Vendor", supplierID); err == nil && supplier != nil {
+		supplier, err := s.Repo().Get(ctx, "Vendor", supplierID)
+		if err != nil && !apperr.IsClientStatus(err) {
+			return err
+		}
+		if err == nil && supplier != nil {
 			if terms := strings.TrimSpace(conv.AsString(supplier["payment_terms"])); terms != "" {
 				if _, err := paymentTermDays(terms); err == nil {
 					doc["payment_terms"] = terms
-					return
+					return nil
 				}
 			}
 		}
@@ -70,6 +80,10 @@ func (s *DefaultService) fillBillPaymentTerms(ctx context.Context, doc map[strin
 	if companyID == "" {
 		companyID = tenant.FromContext(ctx).CompanyID
 	}
-	_, settings := s.companyFinanceSettings(ctx, companyID)
+	_, settings, err := s.companyFinanceSettings(ctx, companyID)
+	if err != nil {
+		return err
+	}
 	doc["payment_terms"] = financesettings.BillTerms(settings)
+	return nil
 }

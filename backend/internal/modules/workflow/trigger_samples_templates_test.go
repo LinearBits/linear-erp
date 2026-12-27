@@ -37,6 +37,23 @@ func sampleEventOfTemplate(spec builtinTemplateSpec) string {
 	return ""
 }
 
+// sampleOfTemplate is the first sample of the template's event about the
+// record type its trigger is limited to (any type when it is not).
+func sampleOfTemplate(spec builtinTemplateSpec, list []frontendtest.TriggerSample) (frontendtest.TriggerSample, bool) {
+	var entityType any
+	for _, node := range spec.Nodes {
+		if node.Type == erpEventTriggerType {
+			entityType = node.Set["entityType"]
+		}
+	}
+	for _, sample := range list {
+		if entityType == nil || sample.Trigger.Payload["entity_type"] == entityType {
+			return sample, true
+		}
+	}
+	return frontendtest.TriggerSample{}, false
+}
+
 func TestTriggerSamples_CoverBuiltinTemplates(t *testing.T) {
 	samples := frontendtest.TriggerSamples(t)
 	covered := 0
@@ -46,12 +63,11 @@ func TestTriggerSamples_CoverBuiltinTemplates(t *testing.T) {
 			continue
 		}
 		covered++
-		list := samples[event]
-		if len(list) == 0 {
+		sample, ok := sampleOfTemplate(spec, samples[event])
+		if !ok {
 			t.Errorf("%s: no sample for its trigger %s", spec.ID, event)
 			continue
 		}
-		sample := list[0]
 		for _, node := range spec.Nodes {
 			for _, value := range node.Set {
 				text, _ := value.(string)
@@ -133,20 +149,36 @@ func (c *templateRunCRUD) createdOf() []string {
 	return out
 }
 
-// templateRunFunctions answers the report function the weekly review calls.
+// templateRunFunctions answers the report functions the templates call.
 type templateRunFunctions struct{}
 
 func (templateRunFunctions) Call(_ context.Context, function string, _ map[string]any) (any, error) {
-	if function != "getLowStockItems" {
+	switch function {
+	case "getLowStockItems":
+		return map[string]any{
+			"count": 2,
+			"items": []any{
+				map[string]any{"name": "Tea", "sku": "TEA-1", "on_hand": 1, "threshold": 5},
+				map[string]any{"name": "Sugar", "sku": "SUG-1", "on_hand": 0, "threshold": 10},
+			},
+		}, nil
+	case "getSalesAnalytics":
+		return map[string]any{
+			"date_from": "2026-10-04", "date_to": "2026-10-10", "timezone": "Africa/Cairo",
+			"sales": 1250.5, "returns": 50.5, "net": 1200.0, "transactions": 84.0, "average_sale": 14.89,
+			"daily": []any{map[string]any{"date": "2026-10-04", "sales": 1250.5, "returns": 50.5, "net": 1200.0, "transactions": 84.0}},
+			"by_product": []any{
+				map[string]any{"product_id": "p1", "name": "Olive oil", "sku": "OL-1", "category": "Pantry", "quantity": 32.0, "revenue": 480.0},
+			},
+		}, nil
+	case "getInventoryValuation":
+		return map[string]any{
+			"total_value": 98000.0, "valuation_method": "average", "unknown_cost_rows": 1.0, "negative_stock_rows": 0.0,
+			"rows": []any{map[string]any{"product_name": "Tea", "quantity": 5.0, "unit_cost": 12.0, "total_value": 60.0}},
+		}, nil
+	default:
 		return nil, fmt.Errorf("unexpected ERP function %q", function)
 	}
-	return map[string]any{
-		"count": 2,
-		"items": []any{
-			map[string]any{"name": "Tea", "sku": "TEA-1", "on_hand": 1, "threshold": 5},
-			map[string]any{"name": "Sugar", "sku": "SUG-1", "on_hand": 0, "threshold": 10},
-		},
-	}, nil
 }
 
 type templateRunMail struct{ messages []platformemail.Message }
@@ -209,6 +241,39 @@ func TestBuiltinTemplates_RunOnTheirSamples(t *testing.T) {
 		"erp-rma-eligibility-triage":    {wftypes.StatusCompleted, []string{"Task"}, 0},
 		"erp-payment-failed-dunning":    {wftypes.StatusCompleted, []string{"Notification", "Task"}, 0},
 		"erp-vip-customer-welcome":      {wftypes.StatusCompleted, []string{"Notification"}, 0},
+
+		"erp-large-discount-check":         {wftypes.StatusCompleted, nil, 0},
+		"erp-voided-sale-review":           {wftypes.StatusWaiting, nil, 0},
+		"erp-daily-sales-summary":          {wftypes.StatusCompleted, []string{"Notification"}, 0},
+		"erp-weekly-best-sellers":          {wftypes.StatusCompleted, []string{"Task", "Notification"}, 0},
+		"erp-expired-quotation-win-back":   {wftypes.StatusCompleted, []string{"Task", "Notification"}, 0},
+		"erp-order-not-started":            {wftypes.StatusWaiting, nil, 0},
+		"erp-large-gift-card-check":        {wftypes.StatusCompleted, []string{"Notification", "Task"}, 0},
+		"erp-promotion-launch-checklist":   {wftypes.StatusWaiting, []string{"Task", "Task"}, 0},
+		"erp-cash-paid-out-check":          {wftypes.StatusCompleted, []string{"Notification", "Task"}, 0},
+		"erp-new-customer-check-in":        {wftypes.StatusWaiting, nil, 0},
+		"erp-approved-return-not-received": {wftypes.StatusWaiting, nil, 0},
+		"erp-low-stock-purchase-request":   {wftypes.StatusWaiting, nil, 0},
+		"erp-monthly-stock-value":          {wftypes.StatusCompleted, []string{"Task", "Notification"}, 0},
+		"erp-stock-count-variance":         {wftypes.StatusCompleted, []string{"Notification", "Task"}, 0},
+		"erp-stock-write-off-check":        {wftypes.StatusCompleted, []string{"Notification", "Task"}, 0},
+		"erp-transfer-not-received":        {wftypes.StatusWaiting, nil, 0},
+		"erp-late-purchase-order":          {wftypes.StatusWaiting, nil, 0},
+		"erp-slow-supplier-quote":          {wftypes.StatusCompleted, []string{"Notification"}, 0},
+		"erp-supplier-contract-renewal":    {wftypes.StatusCompleted, nil, 0},
+		"erp-wholesale-contract-renewal":   {wftypes.StatusCompleted, nil, 0},
+		"erp-new-supplier-check":           {wftypes.StatusWaiting, []string{"Task"}, 0},
+		"erp-overdue-invoice-steps":        {wftypes.StatusWaiting, []string{"Task"}, 0},
+		"erp-failed-payment-follow-up":     {wftypes.StatusWaiting, []string{"Task"}, 0},
+		"erp-large-bill-decision":          {wftypes.StatusWaiting, nil, 0},
+		"erp-bills-due-soon":               {wftypes.StatusCompleted, nil, 0},
+		"erp-budget-exceeded-decision":     {wftypes.StatusWaiting, nil, 0},
+		"erp-paid-invoice-thanks":          {wftypes.StatusCompleted, []string{"Task"}, 0},
+		"erp-period-closed-handover":       {wftypes.StatusWaiting, nil, 0},
+		"erp-leave-handover":               {wftypes.StatusCompleted, []string{"Task", "Notification"}, 0},
+		"erp-probation-review":             {wftypes.StatusWaiting, nil, 0},
+		"erp-new-admin-access-check":       {wftypes.StatusCompleted, nil, 0},
+		"erp-late-ticket-escalation":       {wftypes.StatusCompleted, []string{"Notification", "Task"}, 0},
 	}
 	for _, spec := range builtinTemplateSpecs() {
 		expect, known := want[spec.ID]
@@ -218,27 +283,16 @@ func TestBuiltinTemplates_RunOnTheirSamples(t *testing.T) {
 		}
 		t.Run(spec.ID, func(t *testing.T) {
 			event := sampleEventOfTemplate(spec)
-			list := samples[event]
-			if len(list) == 0 {
+			sample, ok := sampleOfTemplate(spec, samples[event])
+			if !ok {
 				t.Fatalf("no sample for %s", event)
 			}
-			sample := list[0]
 			crud := &templateRunCRUD{}
 			mail := &templateRunMail{}
 			rules := templateRunRules{svc: newUnitService()}
 			env := nodes.Env{CRUD: crud, Functions: templateRunFunctions{}, Email: mail, Rules: rules, TestRun: true}
 			if sample.Trigger.Kind == "erp_event" {
-				now := time.Now().UTC()
-				env.ERPTrigger = &nodes.ERPTriggerData{
-					EventType: event, TenantID: "11111111-1111-1111-1111-111111111111",
-					CompanyID: "22222222-2222-2222-2222-222222222222", ActorID: "u1",
-					EntityID: sample.Trigger.EntityID,
-					Payload: triggers.TriggerPayload(events.Event{
-						Type: events.Type(event), ActorID: "u1", EntityID: sample.Trigger.EntityID,
-						Payload: sample.Trigger.Payload, Timestamp: now,
-					}),
-					Timestamp: now.Format(time.RFC3339Nano),
-				}
+				env.ERPTrigger = sampleTrigger(sample)
 			}
 			tpl := materializeTemplate(spec)
 			wf := &wftypes.Workflow{ID: spec.ID, Name: spec.Name, Nodes: tpl.Nodes, Edges: tpl.Edges}
@@ -256,6 +310,21 @@ func TestBuiltinTemplates_RunOnTheirSamples(t *testing.T) {
 				t.Fatalf("sent %d emails, want %d", len(mail.messages), expect.emails)
 			}
 		})
+	}
+}
+
+// sampleTrigger is the event a run started by a sample gets.
+func sampleTrigger(sample frontendtest.TriggerSample) *nodes.ERPTriggerData {
+	now := time.Now().UTC()
+	return &nodes.ERPTriggerData{
+		EventType: sample.Trigger.EventType, TenantID: "11111111-1111-1111-1111-111111111111",
+		CompanyID: "22222222-2222-2222-2222-222222222222", ActorID: "u1",
+		EntityID: sample.Trigger.EntityID,
+		Payload: triggers.TriggerPayload(events.Event{
+			Type: events.Type(sample.Trigger.EventType), ActorID: "u1", EntityID: sample.Trigger.EntityID,
+			Payload: sample.Trigger.Payload, Timestamp: now,
+		}),
+		Timestamp: now.Format(time.RFC3339Nano),
 	}
 }
 

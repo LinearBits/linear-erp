@@ -92,7 +92,15 @@ export function CardLedger({
         <ScrollTextIcon aria-hidden="true" className="size-3.5 text-ink3" />
         Ledger
       </h3>
-      {ledger.error ? (
+      {ledger.data && ledger.lastError && (
+        <LoadFailed
+          quiet
+          what="the latest entries"
+          error={ledger.lastError}
+          onRetry={ledger.reload}
+        />
+      )}
+      {ledger.error && !ledger.data ? (
         <LoadFailed what="the card’s ledger" error={ledger.error} onRetry={ledger.reload} />
       ) : ledger.loading && !ledger.data ? (
         <Skeleton className="h-24 w-full" />

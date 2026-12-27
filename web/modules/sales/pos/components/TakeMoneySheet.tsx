@@ -63,6 +63,7 @@ export function MethodFields({
       {isReferenced(method) && (
         <Field label="Transfer, wallet or check number" required error={referenceError}>
           <TextInput
+            placeholder="TRF-20418"
             name="reference"
             maxLength={120}
             autoComplete="off"

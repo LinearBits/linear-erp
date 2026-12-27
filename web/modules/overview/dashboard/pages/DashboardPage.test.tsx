@@ -297,4 +297,28 @@ describe('DashboardPage', () => {
     expect(invalidate).toHaveBeenCalledWith('dashboard:widget:');
     expect(invalidate).toHaveBeenCalledWith('dashboard:custom:');
   });
+
+  it('starts over from a template, from the toolbar, an empty board or Customize', async () => {
+    state.hideAll = true;
+    render(pageAt('?period=90d'));
+    fireEvent.click(await screen.findByRole('button', { name: 'Use a template' }));
+    fireEvent.click(await screen.findByRole('button', { name: 'Just the numbers' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Use this dashboard' }));
+    expect(await screen.findByText('2/10 widgets')).toBeTruthy();
+
+    fireEvent.click(screen.getByRole('button', { name: /^Customize the dashboard/ }));
+    fireEvent.click(await screen.findByRole('button', { name: 'See templates' }));
+    const dialog = within(await screen.findByRole('dialog', { name: 'Dashboard templates' }));
+    fireEvent.click(dialog.getByRole('button', { name: 'Warehouse' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Use this dashboard' }));
+    expect(screen.getByLabelText('Query').textContent).toBe('?period=7d');
+  });
+
+  it('opens the templates from a link once, leaving the rest of the address', async () => {
+    render(pageAt('?templates=1&period=7d'));
+    expect(await screen.findByRole('dialog', { name: 'Dashboard templates' })).toBeTruthy();
+    expect(screen.getByLabelText('Query').textContent).toBe('?period=7d');
+    fireEvent.keyDown(document.activeElement ?? document.body, { key: 'Escape' });
+    await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
+  });
 });

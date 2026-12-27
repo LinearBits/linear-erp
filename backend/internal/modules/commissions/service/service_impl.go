@@ -405,7 +405,10 @@ func (s *Service) onReturnCompleted(ctx context.Context, evt events.Event) error
 		reason = "return " + num
 	}
 	today := s.companyDay(ctx, s.deps.Now(ctx))
-	daysSinceSale, returnReason := clawbackReturnContext(ctx, crudPort, saleID, ret, reason, s.deps.Now(ctx))
+	daysSinceSale, returnReason, err := clawbackReturnContext(ctx, crudPort, saleID, ret, reason, s.deps.Now(ctx))
+	if err != nil {
+		return err
+	}
 	err = s.withTx(ctx, func(txCtx context.Context) error {
 		entries, _, listErr := crudPort.ListForUpdate(txCtx, entityCommissionEntry, map[string]any{
 			"tenant_id":  scope.TenantID,

@@ -14,6 +14,7 @@ import { ErpColumns, ErpStack } from '@erp/components/PageKit';
 import { RefreshButton } from '@erp/components/RefreshButton';
 import { ScheduleReportLink } from '@erp/components/ScheduleReportLink';
 import { ReportCsvButton } from '@erp/components/ReportCsvButton';
+import { LoadFailed as RefreshFailed } from '@erp/components/CommerceBlocks';
 import { loadAccountRows } from '../lib/data';
 import {
   accountNamesFrom,
@@ -171,6 +172,14 @@ export default function TransactionsReportPage() {
             )
           }
         />
+        {view && resource.lastError && (
+          <RefreshFailed
+            quiet
+            what="the ledger lines"
+            error={resource.lastError}
+            onRetry={resource.reload}
+          />
+        )}
         {body}
       </ErpStack>
     </ErpPage>

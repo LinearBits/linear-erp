@@ -17,8 +17,9 @@ import { BreakdownList, StatTile } from '@erp/components/charts/StatParts';
 import { TrendChart } from '@erp/components/charts/TrendChart';
 import { shareOfMax, type TopProduct } from '@erp/kit/salesAnalytics';
 import { dayRangeLabel, localIsoDay } from '@erp/kit/days';
-import { formatCount, formatMoney, formatQuantity } from '@erp/kit/format';
+import { formatCount, formatMoney, formatQuantity, countOf } from '@erp/kit/format';
 import { sortRowsBy } from '@erp/kit/sort';
+import { LoadFailed as RefreshFailed } from '@erp/components/CommerceBlocks';
 import {
   DEFAULT_REPORT_GRANULARITY,
   DEFAULT_REPORT_RANGE,
@@ -232,7 +233,7 @@ function ReportBody({
                     rows={view.locations.map((loc, i) => ({
                       key: loc.id || `${loc.name}-${i}`,
                       name: loc.name,
-                      detail: `${formatCount(loc.transactions)} sales`,
+                      detail: countOf(loc.transactions, 'sale'),
                       value: money(loc.net),
                       share: shareOfMax(loc.net, locationValues),
                     }))}
@@ -254,8 +255,8 @@ function ReportBody({
                       key: reg.id || `${reg.name}-${i}`,
                       name: reg.name,
                       detail: reg.warehouseName
-                        ? `${reg.warehouseName} · ${formatCount(reg.transactions)} sales`
-                        : `${formatCount(reg.transactions)} sales`,
+                        ? `${reg.warehouseName} · ${countOf(reg.transactions, 'sale')}`
+                        : countOf(reg.transactions, 'sale'),
                       value: money(reg.net),
                       share: shareOfMax(reg.net, registerValues),
                     }))}
@@ -579,6 +580,14 @@ export default function SalesReportPage() {
           )}
           <ErpSwitch checked={compare} onChange={setCompare} label="Compare previous period" />
         </ErpToolbar>
+        {view && resource.lastError && (
+          <RefreshFailed
+            quiet
+            what="the report"
+            error={resource.lastError}
+            onRetry={resource.reload}
+          />
+        )}
         {body}
       </ErpStack>
     </ErpPage>

@@ -314,6 +314,14 @@ export default function LeaveApprovalsPage() {
             busy={loading}
           />
         )}
+        {pending.data && pending.lastError && (
+          <InlineLoadFailed
+            quiet
+            what="the waiting requests"
+            error={pending.lastError}
+            onRetry={pending.reload}
+          />
+        )}
         {reviews.error && (
           <InlineLoadFailed
             quiet={reviews.data !== undefined}

@@ -194,7 +194,7 @@ export function TemplatesInspector({
             className="py-4"
             icon={<LayoutDashboardIcon />}
             title="No templates saved yet"
-            hint="Name one below to save this dashboard’s layout."
+            hint="Name one below, then give it to a role."
           />
         ) : (
           <ul className="divide-y divide-edge rounded-[var(--radius)] border border-edge">

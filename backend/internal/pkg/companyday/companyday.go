@@ -5,6 +5,7 @@ package companyday
 
 import (
 	"context"
+	"log/slog"
 	"strings"
 	"time"
 
@@ -35,6 +36,9 @@ func Location(ctx context.Context, reader CompanyReader, companyID string) *time
 		return time.UTC
 	}
 	company, err := reader.Get(ctx, "Company", companyID)
+	if err != nil {
+		slog.WarnContext(ctx, "company time zone unreadable; the day is taken in UTC", "company_id", companyID, "error", err)
+	}
 	if err != nil || company == nil {
 		return time.UTC
 	}

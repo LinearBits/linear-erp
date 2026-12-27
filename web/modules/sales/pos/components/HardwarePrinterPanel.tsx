@@ -204,7 +204,11 @@ export function HardwarePrinterPanel({
           />
           <div className="grid gap-3 sm:grid-cols-2">
             <Field label="Printer label">
-              <TextInput value={label} onChange={(e) => setLabel(e.target.value)} />
+              <TextInput
+                placeholder="Kitchen printer"
+                value={label}
+                onChange={(e) => setLabel(e.target.value)}
+              />
             </Field>
             <Field label="Paper width">
               <select
@@ -239,6 +243,7 @@ export function HardwarePrinterPanel({
               {usbMethod === 'webserial' && (
                 <Field label="Baud rate" hint="Usually 9600 or 115200. The printer’s manual says.">
                   <TextInput
+                    placeholder="9600"
                     inputMode="numeric"
                     value={baudRate}
                     onChange={(e) => setBaudRate(e.target.value)}

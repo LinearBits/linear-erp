@@ -219,6 +219,7 @@ export function SettleSheet({
             error={errorOf('fee')}
           >
             <TextInput
+              placeholder="10"
               inputMode="decimal"
               autoComplete="off"
               value={draft.fee}
@@ -285,6 +286,7 @@ export function SettleSheet({
                   {draft.cardDone && (
                     <Field label="Terminal receipt number">
                       <TextInput
+                        placeholder="004512"
                         autoComplete="off"
                         value={draft.cardReference}
                         onChange={(e) => set({ cardReference: e.target.value })}
@@ -325,6 +327,7 @@ export function SettleSheet({
               </Loaded>
               <Field label="Reference" hint="For example the bank transfer number.">
                 <TextInput
+                  placeholder="TRF-20418"
                   autoComplete="off"
                   value={draft.reference}
                   onChange={(e) => set({ reference: e.target.value })}

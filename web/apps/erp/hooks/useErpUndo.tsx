@@ -82,6 +82,10 @@ export function ErpUndoProvider({ children }: { readonly children: ReactNode }) 
     }, UNDO_TOAST_DURATION_MS);
   }, []);
 
+  const holdBar = () => {
+    if (timerRef.current) clearTimeout(timerRef.current);
+  };
+
   useEffect(
     () => () => {
       if (timerRef.current) clearTimeout(timerRef.current);
@@ -220,15 +224,21 @@ export function ErpUndoProvider({ children }: { readonly children: ReactNode }) 
       {children}
       {activeItem && (
         <div
-          role="status"
-          aria-live="polite"
+          role={errorText ? 'alert' : 'status'}
+          aria-live={errorText ? 'assertive' : 'polite'}
           data-print="hide"
+          onPointerEnter={holdBar}
+          onPointerLeave={() => scheduleHide(activeItem.id)}
+          onFocus={holdBar}
+          onBlur={() => scheduleHide(activeItem.id)}
           className={cn(
             chromeText.xs,
             'erp-undo-bar fixed end-4 bottom-[max(1rem,env(safe-area-inset-bottom))] z-40 flex max-w-[min(24rem,calc(100vw-2rem))] items-center gap-2 rounded-[var(--radius)] border border-edge bg-panel px-3 py-2 text-ink shadow-lg',
           )}
         >
-          <span className="min-w-0 flex-1 truncate font-medium">
+          <span
+            className={cn('min-w-0 flex-1 font-medium', errorText ? 'break-words' : 'truncate')}
+          >
             {errorText
               ? errorText
               : activeItem.undone

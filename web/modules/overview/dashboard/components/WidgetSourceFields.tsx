@@ -35,10 +35,13 @@ const choicesOf = (fields: readonly ErpEntityField[]): readonly SelectChoice[] =
 export function WidgetSourceFields({
   widgetType,
   spec,
+  limitError,
   onChange,
 }: {
   readonly widgetType: string;
   readonly spec: WidgetSpec;
+  /** Why the limit cannot be used as it stands. */
+  readonly limitError?: string | undefined;
   readonly onChange: <K extends keyof WidgetSpec>(key: K, value: WidgetSpec[K]) => void;
 }) {
   const headingId = useId();
@@ -48,6 +51,10 @@ export function WidgetSourceFields({
   const statuses = fields.find((f) => f.key === spec.statusField)?.options ?? [];
   const columns = splitList(spec.columns);
   const alertValues = splitList(spec.alertValues);
+  const groups = choicesOf(fields.filter((f) => f.type === 'enum' || f.type === 'text'));
+  const onlyField = spec.onlyField ?? '';
+  const onlyValue = spec.onlyValue ?? '';
+  const onlyOptions = fields.find((f) => f.key === onlyField)?.options ?? [];
   const select = (
     label: string,
     key: 'field' | 'titleField' | 'statusField',
@@ -114,6 +121,59 @@ export function WidgetSourceFields({
           )}
         </ErpGrid>
       )}
+
+      {widgetType === 'pivot-chart' && (
+        <SelectField
+          label="Break down by"
+          value={spec.groupBy ?? ''}
+          onChange={(value) => onChange('groupBy', value || undefined)}
+          options={[
+            { value: '', label: 'Status' },
+            ...withHeld(
+              groups.filter((group) => group.value !== 'status'),
+              [spec.groupBy ?? ''],
+            ),
+          ]}
+        />
+      )}
+
+      <ErpGrid min="13rem" fit>
+        <SelectField
+          label="Limit to one kind, by"
+          value={onlyField}
+          onChange={(value) => {
+            onChange('onlyField', value || undefined);
+            onChange('onlyValue', undefined);
+          }}
+          options={[
+            { value: '', label: 'Nothing, read every record' },
+            ...withHeld(choicesOf(fields.filter((f) => f.type === 'enum')), [onlyField]),
+          ]}
+        />
+        {onlyField && onlyOptions.length > 0 && (
+          <SelectField
+            label="Which one"
+            value={onlyValue}
+            error={limitError}
+            onChange={(value) => onChange('onlyValue', value || undefined)}
+            options={[{ value: '', label: 'Choose one' }, ...withHeld(onlyOptions, [onlyValue])]}
+          />
+        )}
+        {onlyField && onlyOptions.length === 0 && (
+          <Field
+            label="Which one"
+            hint="As it is stored, such as sales or purchase."
+            {...(limitError ? { error: limitError } : {})}
+          >
+            <TextInput
+              value={onlyValue}
+              autoComplete="off"
+              placeholder="sales"
+              onChange={(e) => onChange('onlyValue', e.target.value || undefined)}
+            />
+          </Field>
+        )}
+      </ErpGrid>
 
       {widgetType === 'entity-list' && (
         <ChoiceChecklist

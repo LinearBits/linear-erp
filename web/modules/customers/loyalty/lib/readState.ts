@@ -6,8 +6,9 @@ export interface ReadState {
 }
 
 /**
- * A resource's read state for a panel. It counts as loading only until its
- * first answer, so a reload keeps the figures already on screen.
+ * A resource's read state for a panel. It counts as loading or failed only
+ * until its first answer, so a reload keeps the figures already on screen; the
+ * page says when one failed.
  */
 export function readStateOf(resource: {
   readonly data: unknown;
@@ -17,7 +18,7 @@ export function readStateOf(resource: {
 }): ReadState {
   return {
     loading: resource.loading && resource.data === undefined,
-    error: resource.error,
+    error: resource.data === undefined ? resource.error : null,
     onRetry: resource.reload,
   };
 }

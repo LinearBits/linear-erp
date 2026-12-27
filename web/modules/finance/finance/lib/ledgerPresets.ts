@@ -1,0 +1,297 @@
+import type { ErpFormPreset, ErpStarterTemplate } from '@erp/kit/entity';
+
+export const ACCOUNT_PRESETS: readonly ErpFormPreset[] = [
+  {
+    id: 'bank',
+    label: 'Bank account',
+    category: 'What you own',
+    description: 'One for each account you hold. Payments post into it.',
+    values: { account_name: 'Bank account', account_type: 'asset', account_subtype: 'cash' },
+  },
+  {
+    id: 'equipment',
+    label: 'Equipment',
+    category: 'What you own',
+    description: 'Things you keep and use for years.',
+    values: { account_name: 'Equipment', account_type: 'asset', account_subtype: 'fixed_asset' },
+  },
+  {
+    id: 'prepaid',
+    label: 'Costs paid ahead',
+    category: 'What you own',
+    description: 'Insurance or rent paid for later months.',
+    values: {
+      account_name: 'Prepaid costs',
+      account_type: 'asset',
+      account_subtype: 'prepaid_expense',
+    },
+  },
+  {
+    id: 'company-card',
+    label: 'Company card',
+    category: 'What you owe',
+    description: 'Spending on a credit card until you pay it off.',
+    values: {
+      account_name: 'Company card',
+      account_type: 'liability',
+      account_subtype: 'credit_card',
+    },
+  },
+  {
+    id: 'loan',
+    label: 'Bank loan',
+    category: 'What you owe',
+    description: 'A loan paid back over more than a year.',
+    values: {
+      account_name: 'Bank loan',
+      account_type: 'liability',
+      account_subtype: 'long_term_liability',
+    },
+  },
+  {
+    id: 'owner-money',
+    label: 'Money from the owner',
+    category: 'What you owe',
+    description: 'What the owners put into the company.',
+    values: {
+      account_name: 'Owner contributions',
+      account_type: 'equity',
+      account_subtype: 'equity',
+    },
+  },
+  {
+    id: 'services',
+    label: 'Income from services',
+    category: 'Income',
+    description: 'Work, repairs and advice, apart from goods.',
+    values: {
+      account_name: 'Service income',
+      account_type: 'revenue',
+      account_subtype: 'service_revenue',
+    },
+  },
+  {
+    id: 'other-income',
+    label: 'Other income',
+    category: 'Income',
+    description: 'Interest, rent received and small extras.',
+    values: {
+      account_name: 'Other income',
+      account_type: 'revenue',
+      account_subtype: 'other_revenue',
+    },
+  },
+  {
+    id: 'software-cost',
+    label: 'Software and subscriptions',
+    category: 'Costs',
+    description: 'Tools paid each month or year.',
+    values: {
+      account_name: 'Software and subscriptions',
+      account_type: 'expense',
+      account_subtype: 'operating_expense',
+    },
+  },
+  {
+    id: 'insurance',
+    label: 'Insurance',
+    category: 'Costs',
+    description: 'Premises, stock and vehicle insurance.',
+    values: {
+      account_name: 'Insurance',
+      account_type: 'expense',
+      account_subtype: 'operating_expense',
+    },
+  },
+  {
+    id: 'bank-charges',
+    label: 'Bank and card charges',
+    category: 'Costs',
+    description: 'Monthly fees and card processing.',
+    values: {
+      account_name: 'Bank and card charges',
+      account_type: 'expense',
+      account_subtype: 'operating_expense',
+    },
+  },
+];
+
+export const BANK_RULE_PRESETS: readonly ErpFormPreset[] = [
+  {
+    id: 'bank-fee',
+    label: 'Monthly bank fee',
+    category: 'Money out',
+    description: 'Pick the account for bank charges.',
+    values: {
+      name: 'Monthly bank fee',
+      match_text: 'monthly fee',
+      direction: 'out',
+      note: 'Monthly bank fee',
+      is_active: true,
+    },
+  },
+  {
+    id: 'card-fees',
+    label: 'Card processing fees',
+    category: 'Money out',
+    description: 'Pick the account for card charges.',
+    values: {
+      name: 'Card processing fees',
+      match_text: 'merchant fee',
+      direction: 'out',
+      note: 'Card processing fees',
+      is_active: true,
+    },
+  },
+  {
+    id: 'electricity',
+    label: 'Electricity bill',
+    category: 'Money out',
+    description: 'Pick the account for utilities. Change the text to your supplier’s name.',
+    values: {
+      name: 'Electricity',
+      match_text: 'electricity',
+      direction: 'out',
+      note: 'Electricity bill',
+      is_active: true,
+    },
+  },
+  {
+    id: 'internet',
+    label: 'Phone and internet',
+    category: 'Money out',
+    description: 'Pick the account for utilities. Change the text to your provider’s name.',
+    values: {
+      name: 'Phone and internet',
+      match_text: 'telecom',
+      direction: 'out',
+      note: 'Phone and internet',
+      is_active: true,
+    },
+  },
+  {
+    id: 'insurance',
+    label: 'Insurance',
+    category: 'Money out',
+    description: 'Pick the account for insurance.',
+    values: {
+      name: 'Insurance',
+      match_text: 'insurance',
+      direction: 'out',
+      note: 'Insurance payment',
+      is_active: true,
+    },
+  },
+  {
+    id: 'loan-interest',
+    label: 'Loan interest',
+    category: 'Money out',
+    description: 'Pick the account for interest. The loan itself is a separate line.',
+    values: {
+      name: 'Loan interest',
+      match_text: 'loan interest',
+      direction: 'out',
+      note: 'Interest on the bank loan',
+      is_active: true,
+    },
+  },
+  {
+    id: 'interest-in',
+    label: 'Interest received',
+    category: 'Money in',
+    description: 'Pick the account for other income.',
+    values: {
+      name: 'Interest received',
+      match_text: 'interest',
+      direction: 'in',
+      note: 'Interest from the bank',
+      is_active: true,
+    },
+  },
+];
+
+export const COST_CENTER_PRESETS: readonly ErpFormPreset[] = [
+  {
+    id: 'branch',
+    label: 'Branch or shop',
+    description: 'See what each place earns and costs.',
+    values: { kind: 'branch', status: 'active' },
+  },
+  {
+    id: 'department',
+    label: 'Department',
+    description: 'See what each team spends.',
+    values: { kind: 'department', status: 'active' },
+  },
+  {
+    id: 'project',
+    label: 'Project or event',
+    description: 'Make it inactive when the work ends.',
+    values: { kind: 'project', status: 'active' },
+  },
+  {
+    id: 'vehicle',
+    label: 'Vehicle',
+    description: 'See what each van or car costs you.',
+    values: { code: 'VEH', name: 'Delivery van', kind: 'project', status: 'active' },
+  },
+];
+
+export const COST_CENTER_STARTERS: readonly ErpStarterTemplate[] = [
+  {
+    id: 'main-branch',
+    label: 'Main branch',
+    category: 'Branches',
+    description: 'Your first shop or office.',
+    matchField: 'code',
+    payload: { code: 'BR-MAIN', name: 'Main branch', kind: 'branch', status: 'active' },
+  },
+  {
+    id: 'online',
+    label: 'Online store',
+    category: 'Branches',
+    description: 'Sales and costs of the website.',
+    matchField: 'code',
+    payload: { code: 'BR-WEB', name: 'Online store', kind: 'branch', status: 'active' },
+  },
+  {
+    id: 'admin',
+    label: 'Administration',
+    category: 'Departments',
+    description: 'Office, accounting and management.',
+    matchField: 'code',
+    payload: { code: 'ADM', name: 'Administration', kind: 'department', status: 'active' },
+  },
+  {
+    id: 'sales',
+    label: 'Sales',
+    category: 'Departments',
+    description: 'Sales staff and shop floor.',
+    matchField: 'code',
+    payload: { code: 'SALES', name: 'Sales', kind: 'department', status: 'active' },
+  },
+  {
+    id: 'marketing',
+    label: 'Marketing',
+    category: 'Departments',
+    description: 'Ads, events and design.',
+    matchField: 'code',
+    payload: { code: 'MKT', name: 'Marketing', kind: 'department', status: 'active' },
+  },
+  {
+    id: 'warehouse',
+    label: 'Warehouse',
+    category: 'Departments',
+    description: 'Storage, picking and packing.',
+    matchField: 'code',
+    payload: { code: 'WH', name: 'Warehouse', kind: 'department', status: 'active' },
+  },
+  {
+    id: 'delivery',
+    label: 'Delivery',
+    category: 'Departments',
+    description: 'Drivers, fuel and couriers.',
+    matchField: 'code',
+    payload: { code: 'DEL', name: 'Delivery', kind: 'department', status: 'active' },
+  },
+];

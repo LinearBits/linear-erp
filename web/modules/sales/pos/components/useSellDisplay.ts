@@ -1,5 +1,6 @@
 import { useMemo } from 'react';
 import { useHref } from 'react-router-dom';
+import { useToast } from '@linearbits/sdk/ui';
 import { ERP_PATHS } from '@erp/erpPaths';
 import { useErpBootstrap, useErpCompany } from '@erp/hooks/useErpSession';
 import type { ErpRecord } from '@erp/kit/entity';
@@ -41,6 +42,7 @@ export function useSellDisplay({
   readonly totals: CartTotals | null;
 }): () => void {
   const href = useHref(`${ERP_PATHS.posCustomerScreen}?register=${encodeURIComponent(registerId)}`);
+  const toast = useToast();
   const shopName = useErpCompany()?.name ?? '';
   const loyalty = useErpBootstrap().data?.enabledModules.has('loyalty') === true;
   const offers = useMemo<readonly DisplayOffer[]>(
@@ -85,5 +87,17 @@ export function useSellDisplay({
     ],
   );
   useDisplayPublisher(registerId || null, display);
-  return () => window.open(href, `customer-display-${registerId}`, 'popup,width=1024,height=768');
+  return () => {
+    const opened = window.open(
+      href,
+      `customer-display-${registerId}`,
+      'popup,width=1024,height=768',
+    );
+    if (!opened) {
+      toast.push(
+        'The browser blocked the customer display. Allow pop-ups for this site, then try again.',
+        'error',
+      );
+    }
+  };
 }

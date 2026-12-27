@@ -83,6 +83,7 @@ export function ReverseLandedCostForm({
       {error && <ErpFormError id={errorId}>{error}</ErpFormError>}
       <Field label="Reason" required>
         <TextInput
+          placeholder="The freight bill was for another shipment."
           autoFocus
           value={reason}
           maxLength={200}

@@ -10,8 +10,8 @@ from typing import Any
 import pandas as pd
 import pytest
 
-from linearml_erp.core import data_access, registry, tracking, writeback
-from linearml_erp.core.base_task import BaseTask
+from linearml_erp.core import data_access, registry, serving, tracking, writeback
+from linearml_erp.core.base_task import BaseTask, ModelNotTrained
 from linearml_erp.core.features.spec import FeatureSpec
 from linearml_erp.core.schemas import Dataset, Predictions, TaskConfig
 from linearml_erp.core.tenancy import TenantCtx
@@ -291,3 +291,33 @@ def test_vision_records_where_its_images_come_from(
     assert data_access.last_data_source() == "labeled_images"
     _Vision().prepare_scoring_data(ctx)
     assert data_access.last_data_source() == "infer_images"
+
+
+def test_a_model_of_an_older_definition_is_not_served_or_used_as_the_incumbent(
+    safety_runtime: _Run, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    monkeypatch.setattr(data_access, "last_data_source", lambda: "postgres")
+    monkeypatch.setattr(
+        _TinyTask,
+        "default_config",
+        TaskConfig(epochs=1, promotion_metric="accuracy", promotion_direction="maximize"),
+    )
+    ctx = TenantCtx(tenant_id="tenant-a", company_id="company-a")
+    task = _TinyTask()
+    monkeypatch.setattr(task, "fit", lambda model, ds, cfg: (model, {"accuracy": 0.99}))
+    assert task.run_training(ctx).promoted
+
+    class _Redefined(_TinyTask):
+        definition_version = 2
+
+    redefined = _Redefined()
+    monkeypatch.setattr(serving, "get_task", lambda _name: redefined)
+    with pytest.raises(ModelNotTrained, match="older definition"):
+        redefined.run_scoring(ctx, write=False)
+    with pytest.raises(ModelNotTrained, match="older definition"):
+        serving.Predictor().predict(redefined.name, ctx)
+
+    result = redefined.run_training(ctx)
+    assert result.promoted
+    assert result.promotion["incumbent_metric"] is None
+    assert len(redefined.run_scoring(ctx, write=False).frame) == 2

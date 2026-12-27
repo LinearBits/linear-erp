@@ -52,16 +52,19 @@ func (s *Service) VerifyEmployeePIN(
 
 	// 1. Resolve Employee record
 	if req.EmployeeID != "" {
-		employee = s.findEmployeeWithFallback(ctx, map[string]any{"id": req.EmployeeID})
+		employee, err = s.findEmployeeWithFallback(ctx, map[string]any{"id": req.EmployeeID})
 	}
-	if employee == nil && req.UserID != "" {
+	if err == nil && employee == nil && req.UserID != "" {
 		// Try finding by direct ID or linked user_id
-		employee = s.findEmployeeWithFallback(ctx, map[string]any{"id": req.UserID})
-		if employee == nil {
-			employee = s.findEmployeeWithFallback(ctx, map[string]any{"user_id": req.UserID})
+		employee, err = s.findEmployeeWithFallback(ctx, map[string]any{"id": req.UserID})
+		if err == nil && employee == nil {
+			employee, err = s.findEmployeeWithFallback(ctx, map[string]any{"user_id": req.UserID})
 		}
 	}
 
+	if err != nil {
+		return types.AuthActionResponse{}, err
+	}
 	if employee == nil {
 		s.recordCredentialFailure(ctx, posCredAttemptWindow, callerLimit)
 		return types.AuthActionResponse{}, apperr.Forbidden("invalid pin")

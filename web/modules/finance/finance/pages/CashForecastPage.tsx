@@ -23,6 +23,7 @@ import { ErpStack, ErpToolbar } from '@erp/components/PageKit';
 import { RefreshButton } from '@erp/components/RefreshButton';
 import { Segments } from '@erp/components/Segments';
 import { StatTile, StatTileSkeleton } from '@erp/components/charts/StatParts';
+import { LoadFailed as RefreshFailed } from '@erp/components/CommerceBlocks';
 import {
   forecastPayload,
   forecastTone,
@@ -207,7 +208,11 @@ export default function CashForecastPage() {
           <ButtonLink size="sm" variant="quiet" to={financePath('ap-aging')}>
             Payables aging
           </ButtonLink>
-          <RefreshButton loading={resource.loading} onClick={resource.reload} />
+          <RefreshButton
+            loading={resource.loading}
+            onClick={resource.reload}
+            updatedAt={resource.updatedAt}
+          />
         </>
       }
     >
@@ -234,6 +239,14 @@ export default function CashForecastPage() {
             </>
           }
         />
+        {resource.data && resource.lastError && (
+          <RefreshFailed
+            quiet
+            what="the cash forecast"
+            error={resource.lastError}
+            onRetry={resource.reload}
+          />
+        )}
         {resource.error !== null && !forecast && (
           <LoadFailed
             title="Could not load the cash forecast"

@@ -1621,5 +1621,477 @@
     "is_active": true,
     "usage_count": 0,
     "version": 1
+  },
+  {
+    "id": "b9ea3d21-db63-58a6-952d-2f48eecc99d4",
+    "tenant_id": null,
+    "company_id": null,
+    "name": "Returns Desk",
+    "permissions": {
+      "return": {
+        "view": true,
+        "create": true,
+        "edit": true
+      },
+      "customer": {
+        "view": true,
+        "edit": true
+      }
+    },
+    "raw_payload": {},
+    "created_at": "2026-12-26T00:00:00Z",
+    "updated_at": "2026-12-26T00:00:00Z",
+    "deleted_at": null,
+    "created_by_id": "971bbbde-ee6a-5918-8b41-1f93ee54fcc5",
+    "created_by": null,
+    "template_code": "returns_desk",
+    "description": "Takes returns and exchanges at the counter and keeps customer details right. Voiding a sale stays with a supervisor.",
+    "category": "sales",
+    "base_role_type": "cashier",
+    "is_system_template": true,
+    "is_active": true,
+    "usage_count": 0,
+    "version": 1
+  },
+  {
+    "id": "bde7ba40-01a1-5aed-ae63-1d82c8642145",
+    "tenant_id": null,
+    "company_id": null,
+    "name": "Stock Counter",
+    "permissions": {
+      "stockcount": {
+        "view": true,
+        "create": true,
+        "edit": true
+      },
+      "product": {
+        "view": true
+      },
+      "productvariant": {
+        "view": true
+      },
+      "stocklevel": {
+        "view": true
+      },
+      "warehouse": {
+        "view": true
+      },
+      "batch": {
+        "view": true
+      },
+      "serialnumber": {
+        "view": true
+      }
+    },
+    "raw_payload": {},
+    "created_at": "2026-12-26T00:00:00Z",
+    "updated_at": "2026-12-26T00:00:00Z",
+    "deleted_at": null,
+    "created_by_id": "971bbbde-ee6a-5918-8b41-1f93ee54fcc5",
+    "created_by": null,
+    "template_code": "stock_counter",
+    "description": "Counts stock and writes the numbers down. Someone else approves the count.",
+    "category": "inventory",
+    "base_role_type": "employee",
+    "is_system_template": true,
+    "is_active": true,
+    "usage_count": 0,
+    "version": 1
+  },
+  {
+    "id": "560df530-dc87-5d75-b201-9239fae634ab",
+    "tenant_id": null,
+    "company_id": null,
+    "name": "Receiving Clerk",
+    "permissions": {
+      "goodsreceipt": {
+        "view": true,
+        "create": true,
+        "edit": true
+      },
+      "purchaseorder": {
+        "view": true,
+        "receive": true
+      },
+      "product": {
+        "view": true
+      },
+      "productvariant": {
+        "view": true
+      },
+      "stocklevel": {
+        "view": true
+      },
+      "vendor": {
+        "view": true
+      },
+      "warehouse": {
+        "view": true
+      },
+      "batch": {
+        "view": true,
+        "create": true
+      },
+      "serialnumber": {
+        "view": true,
+        "create": true
+      }
+    },
+    "raw_payload": {},
+    "created_at": "2026-12-26T00:00:00Z",
+    "updated_at": "2026-12-26T00:00:00Z",
+    "deleted_at": null,
+    "created_by_id": "971bbbde-ee6a-5918-8b41-1f93ee54fcc5",
+    "created_by": null,
+    "template_code": "receiving_clerk",
+    "description": "Checks deliveries in against purchase orders and records batches and serial numbers. Cannot order goods.",
+    "category": "inventory",
+    "base_role_type": "employee",
+    "is_system_template": true,
+    "is_active": true,
+    "usage_count": 0,
+    "version": 1
+  },
+  {
+    "id": "e140e1e9-0e60-54de-bf46-a8fc78a9d7e8",
+    "tenant_id": null,
+    "company_id": null,
+    "name": "Buyer",
+    "permissions": {
+      "purchaserequest": {
+        "view": true,
+        "create": true,
+        "edit": true
+      },
+      "rfq": {
+        "view": true,
+        "create": true,
+        "edit": true
+      },
+      "vendorquotation": {
+        "view": true,
+        "create": true,
+        "edit": true
+      },
+      "purchaseorder": {
+        "view": true,
+        "create": true,
+        "edit": true
+      },
+      "vendor": {
+        "view": true
+      },
+      "product": {
+        "view": true
+      },
+      "productvariant": {
+        "view": true
+      },
+      "stocklevel": {
+        "view": true
+      },
+      "warehouse": {
+        "view": true
+      }
+    },
+    "raw_payload": {},
+    "created_at": "2026-12-26T00:00:00Z",
+    "updated_at": "2026-12-26T00:00:00Z",
+    "deleted_at": null,
+    "created_by_id": "971bbbde-ee6a-5918-8b41-1f93ee54fcc5",
+    "created_by": null,
+    "template_code": "buyer",
+    "description": "Asks suppliers for prices and writes purchase orders. Someone else approves the order and receives the goods.",
+    "category": "purchasing",
+    "base_role_type": "employee",
+    "is_system_template": true,
+    "is_active": true,
+    "usage_count": 0,
+    "version": 1
+  },
+  {
+    "id": "6e7e3596-1a48-58b1-bdd6-90947ecd235c",
+    "tenant_id": null,
+    "company_id": null,
+    "name": "Accounts Payable Clerk",
+    "permissions": {
+      "invoice": {
+        "view": true,
+        "create": true,
+        "edit": true
+      },
+      "accountspayable": {
+        "view": true,
+        "create": true,
+        "edit": true
+      },
+      "purchaseorder": {
+        "view": true
+      },
+      "payment": {
+        "view": true
+      },
+      "vendor": {
+        "view": true
+      },
+      "product": {
+        "view": true
+      },
+      "account": {
+        "view": true
+      },
+      "taxrule": {
+        "view": true
+      }
+    },
+    "raw_payload": {},
+    "created_at": "2026-12-26T00:00:00Z",
+    "updated_at": "2026-12-26T00:00:00Z",
+    "deleted_at": null,
+    "created_by_id": "971bbbde-ee6a-5918-8b41-1f93ee54fcc5",
+    "created_by": null,
+    "template_code": "accounts_payable_clerk",
+    "description": "Enters supplier bills and matches them to orders. Paying them stays with the accountant.",
+    "category": "finance",
+    "base_role_type": "employee",
+    "is_system_template": true,
+    "is_active": true,
+    "usage_count": 0,
+    "version": 1
+  },
+  {
+    "id": "59827810-7b66-53f8-af74-641b736f2eb8",
+    "tenant_id": null,
+    "company_id": null,
+    "name": "Collections Clerk",
+    "permissions": {
+      "invoice": {
+        "view": true
+      },
+      "accountsreceivable": {
+        "view": true,
+        "edit": true
+      },
+      "customer": {
+        "view": true
+      },
+      "payment": {
+        "view": true
+      },
+      "customertransaction": {
+        "view": true
+      },
+      "report": {
+        "view": true
+      }
+    },
+    "raw_payload": {},
+    "created_at": "2026-12-26T00:00:00Z",
+    "updated_at": "2026-12-26T00:00:00Z",
+    "deleted_at": null,
+    "created_by_id": "971bbbde-ee6a-5918-8b41-1f93ee54fcc5",
+    "created_by": null,
+    "template_code": "collections_clerk",
+    "description": "Follows up on unpaid customer invoices. Reads payments but does not record them.",
+    "category": "finance",
+    "base_role_type": "employee",
+    "is_system_template": true,
+    "is_active": true,
+    "usage_count": 0,
+    "version": 1
+  },
+  {
+    "id": "bc6ed84f-ad72-5216-991d-d7c1ba47c192",
+    "tenant_id": null,
+    "company_id": null,
+    "name": "Payroll Preparer",
+    "permissions": {
+      "payrollrun": {
+        "view": true,
+        "create": true
+      },
+      "payslip": {
+        "view": true
+      },
+      "employeecompensation": {
+        "view": true
+      },
+      "employee": {
+        "view": true
+      },
+      "department": {
+        "view": true
+      },
+      "timesheets": {
+        "view": true
+      },
+      "timesheetentries": {
+        "view": true
+      }
+    },
+    "raw_payload": {},
+    "created_at": "2026-12-26T00:00:00Z",
+    "updated_at": "2026-12-26T00:00:00Z",
+    "deleted_at": null,
+    "created_by_id": "971bbbde-ee6a-5918-8b41-1f93ee54fcc5",
+    "created_by": null,
+    "template_code": "payroll_preparer",
+    "description": "Checks hours and prepares the payroll run. Someone else approves and pays it.",
+    "category": "people",
+    "base_role_type": "employee",
+    "is_system_template": true,
+    "is_active": true,
+    "usage_count": 0,
+    "version": 1
+  },
+  {
+    "id": "8f09b835-2a30-561e-8465-1ee489569732",
+    "tenant_id": null,
+    "company_id": null,
+    "name": "Recruiter",
+    "permissions": {
+      "jobpostings": {
+        "view": true,
+        "create": true,
+        "edit": true
+      },
+      "jobapplications": {
+        "view": true,
+        "create": true,
+        "edit": true
+      },
+      "employee": {
+        "view": true
+      },
+      "department": {
+        "view": true
+      }
+    },
+    "raw_payload": {},
+    "created_at": "2026-12-26T00:00:00Z",
+    "updated_at": "2026-12-26T00:00:00Z",
+    "deleted_at": null,
+    "created_by_id": "971bbbde-ee6a-5918-8b41-1f93ee54fcc5",
+    "created_by": null,
+    "template_code": "recruiter",
+    "description": "Posts job openings and moves applicants through interviews. Does not see pay.",
+    "category": "people",
+    "base_role_type": "employee",
+    "is_system_template": true,
+    "is_active": true,
+    "usage_count": 0,
+    "version": 1
+  },
+  {
+    "id": "bce5c294-0572-5f42-bdb9-379012665be1",
+    "tenant_id": null,
+    "company_id": null,
+    "name": "Support Agent",
+    "permissions": {
+      "tickets": {
+        "view": true,
+        "create": true,
+        "edit": true
+      },
+      "ticketcomments": {
+        "view": true,
+        "create": true,
+        "edit": true
+      },
+      "supportcases": {
+        "view": true,
+        "create": true,
+        "edit": true
+      },
+      "supportarticles": {
+        "view": true
+      },
+      "customer": {
+        "view": true
+      },
+      "product": {
+        "view": true
+      },
+      "sale": {
+        "view": true
+      },
+      "salesorder": {
+        "view": true
+      },
+      "return": {
+        "view": true
+      }
+    },
+    "raw_payload": {},
+    "created_at": "2026-12-26T00:00:00Z",
+    "updated_at": "2026-12-26T00:00:00Z",
+    "deleted_at": null,
+    "created_by_id": "971bbbde-ee6a-5918-8b41-1f93ee54fcc5",
+    "created_by": null,
+    "template_code": "support_agent",
+    "description": "Answers support tickets and looks up the orders behind them. Cannot refund or change an order.",
+    "category": "support",
+    "base_role_type": "employee",
+    "is_system_template": true,
+    "is_active": true,
+    "usage_count": 0,
+    "version": 1
+  },
+  {
+    "id": "48831e81-cc75-5da7-b1f5-5227b8a0261c",
+    "tenant_id": null,
+    "company_id": null,
+    "name": "External Auditor",
+    "permissions": {
+      "account": {
+        "view": true
+      },
+      "journalentry": {
+        "view": true
+      },
+      "invoice": {
+        "view": true
+      },
+      "payment": {
+        "view": true
+      },
+      "sale": {
+        "view": true
+      },
+      "return": {
+        "view": true
+      },
+      "taxreport": {
+        "view": true
+      },
+      "budget": {
+        "view": true
+      },
+      "fiscalperiod": {
+        "view": true
+      },
+      "report": {
+        "view": true,
+        "export": true
+      },
+      "auditlog": {
+        "view": true,
+        "export": true
+      }
+    },
+    "raw_payload": {},
+    "created_at": "2026-12-26T00:00:00Z",
+    "updated_at": "2026-12-26T00:00:00Z",
+    "deleted_at": null,
+    "created_by_id": "971bbbde-ee6a-5918-8b41-1f93ee54fcc5",
+    "created_by": null,
+    "template_code": "external_auditor",
+    "description": "Reads the books, sales and the audit log, and exports reports. Cannot change any of them.",
+    "category": "finance",
+    "base_role_type": "employee",
+    "is_system_template": true,
+    "is_active": true,
+    "usage_count": 0,
+    "version": 1
   }
 ]

@@ -12,6 +12,7 @@ import {
   useToast,
 } from '@linearbits/sdk/ui';
 import { ErpStack, ErpSwitch } from '@erp/components/PageKit';
+import { writeTextToClipboard } from '@erp/components/CopyButton';
 import { DecisionTableGrid } from '../decision-table/DecisionTableGrid';
 import { HIT_POLICIES, type HitPolicy } from '../decision-table/model';
 import {
@@ -51,9 +52,8 @@ function SchemaFieldChips({
           key={field}
           type="button"
           onClick={() => {
-            void navigator.clipboard?.writeText(field).then(
-              () => toast.push(`Copied ${field}`, 'success'),
-              () => toast.push(field, 'info'),
+            void writeTextToClipboard(field).then((ok) =>
+              ok ? toast.push(`Copied ${field}`, 'success') : toast.push(field, 'info'),
             );
           }}
           className={cn(

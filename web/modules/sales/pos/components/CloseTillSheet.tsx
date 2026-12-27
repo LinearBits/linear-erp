@@ -390,7 +390,12 @@ export function CloseTillSheet({
           </p>
         )}
       <Field label="Notes" hint="Say why when the count differs.">
-        <TextArea rows={2} value={notes} onChange={(e) => setNotes(e.target.value)} />
+        <TextArea
+          placeholder="Two torn bills set aside for the bank."
+          rows={2}
+          value={notes}
+          onChange={(e) => setNotes(e.target.value)}
+        />
       </Field>
       {recount !== null && (
         <label className={cn(chromeText.sm, 'flex items-center gap-2 text-ink2')}>

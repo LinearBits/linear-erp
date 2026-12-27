@@ -98,6 +98,9 @@ func (s *Service) syncEmployeeStatus(ctx context.Context, employeeID, userStatus
 		return
 	}
 	employee, err := s.crud.Get(ctx, "Employee", employeeID)
+	if err != nil && !apperr.IsNotFound(err) {
+		s.logBestEffortSyncFailure(ctx, "employee_status_read", employeeID, status, err)
+	}
 	if err != nil || employee == nil {
 		return
 	}

@@ -23,7 +23,7 @@
       "wf.pos.cash.check",
       "wf.return.refund.review"
     ],
-    "version": "1.0.2",
+    "version": "1.1.0",
     "status": "published"
   },
   {
@@ -46,13 +46,13 @@
       "logic.promotions.stack",
       "wf.pos.cash.check"
     ],
-    "version": "1.0.2",
+    "version": "1.1.0",
     "status": "published"
   },
   {
     "id": "pack.wholesale",
     "name": "Wholesale starter pack",
-    "description": "A trade counter with A4 receipts, discount approval thresholds, purchasing and VIP/trade customer onboarding.",
+    "description": "A trade counter with A4 receipts, discount approval, credit limit checks, quotation follow-up, purchasing and trade customer onboarding.",
     "industries": [
       "wholesale"
     ],
@@ -62,15 +62,19 @@
       "sales",
       "purchasing",
       "vendors",
+      "customers",
       "b2b"
     ],
     "bundle_ids": [
       "doc.receipt.a4",
       "logic.sales.discount.approval",
       "wf.customer.onboarding",
-      "wf.vip.customer.onboarding"
+      "wf.vip.customer.onboarding",
+      "wf.credit.limit.check",
+      "wf.quotation.follow.up",
+      "wf.goods.received.bill"
     ],
-    "version": "1.0.2",
+    "version": "1.1.0",
     "status": "published"
   },
   {
@@ -100,7 +104,7 @@
       "wf.low.stock.auto.po",
       "wf.payment.failed.dunning"
     ],
-    "version": "1.0.2",
+    "version": "1.1.0",
     "status": "published"
   },
   {
@@ -114,6 +118,7 @@
     ],
     "required_modules": [
       "pos",
+      "sales",
       "bookings",
       "reservations",
       "customers",
@@ -127,7 +132,222 @@
       "wf.pos.cash.check",
       "wf.customer.onboarding"
     ],
-    "version": "1.0.2",
+    "version": "1.1.0",
+    "status": "published"
+  },
+  {
+    "id": "pack.grocery",
+    "name": "Grocery and convenience pack",
+    "description": "A busy till with short receipts, supplier deliveries, weekly stock reviews and a cash check at closing.",
+    "industries": [
+      "grocery",
+      "convenience",
+      "supermarket"
+    ],
+    "required_modules": [
+      "pos",
+      "inventory",
+      "sales",
+      "purchasing",
+      "vendors",
+      "promotions"
+    ],
+    "bundle_ids": [
+      "doc.receipt.compact",
+      "logic.promotions.stack",
+      "wf.low.stock.reorder",
+      "wf.weekly.stock.review",
+      "wf.goods.received.bill",
+      "wf.pos.cash.check"
+    ],
+    "version": "1.1.0",
+    "status": "published"
+  },
+  {
+    "id": "pack.fashion",
+    "name": "Clothing and shoes pack",
+    "description": "A shop with exchanges, promotions, loyalty tiers, refund reviews and price change checks.",
+    "industries": [
+      "fashion",
+      "clothing",
+      "shoes"
+    ],
+    "required_modules": [
+      "pos",
+      "inventory",
+      "sales",
+      "catalog",
+      "promotions",
+      "loyalty",
+      "returns"
+    ],
+    "bundle_ids": [
+      "doc.receipt.exchange",
+      "logic.pos.return.policy",
+      "logic.promotions.stack",
+      "wf.low.stock.reorder",
+      "wf.return.refund.review",
+      "wf.loyalty.tier.up",
+      "wf.price.change.review"
+    ],
+    "version": "1.1.0",
+    "status": "published"
+  },
+  {
+    "id": "pack.electronics",
+    "name": "Electronics shop pack",
+    "description": "Proof of purchase on A4, a clear return policy, return requests, and checks on large sales and low margins.",
+    "industries": [
+      "electronics",
+      "phones",
+      "appliances"
+    ],
+    "required_modules": [
+      "pos",
+      "inventory",
+      "sales",
+      "catalog",
+      "returns",
+      "rma",
+      "support"
+    ],
+    "bundle_ids": [
+      "doc.receipt.warranty",
+      "logic.pos.return.policy",
+      "wf.rma.eligibility.triage",
+      "wf.high.value.sale",
+      "wf.price.change.review",
+      "wf.low.stock.reorder"
+    ],
+    "version": "1.1.0",
+    "status": "published"
+  },
+  {
+    "id": "pack.pharmacy",
+    "name": "Pharmacy counter pack",
+    "description": "A till with a pharmacist line on the receipt, weekly stock reviews, supplier deliveries and a cash check at closing.",
+    "industries": [
+      "pharmacy",
+      "health"
+    ],
+    "required_modules": [
+      "pos",
+      "inventory",
+      "sales",
+      "purchasing",
+      "vendors"
+    ],
+    "bundle_ids": [
+      "doc.receipt.pharmacy",
+      "wf.low.stock.reorder",
+      "wf.weekly.stock.review",
+      "wf.goods.received.bill",
+      "wf.pos.cash.check"
+    ],
+    "version": "1.1.0",
+    "status": "published"
+  },
+  {
+    "id": "pack.restaurant",
+    "name": "Restaurant pack",
+    "description": "Tables, tips and shifts, with a large-type receipt, weekly stock reviews and a cash check at closing.",
+    "industries": [
+      "restaurant",
+      "bar",
+      "hospitality"
+    ],
+    "required_modules": [
+      "pos",
+      "inventory",
+      "sales",
+      "reservations",
+      "tips",
+      "hr",
+      "scheduling"
+    ],
+    "bundle_ids": [
+      "doc.receipt.counter",
+      "wf.pos.cash.check",
+      "wf.weekly.stock.review",
+      "wf.new.hire"
+    ],
+    "version": "1.1.0",
+    "status": "published"
+  },
+  {
+    "id": "pack.repair",
+    "name": "Repair and workshop pack",
+    "description": "Booked jobs with an A4 proof of purchase, quotation follow-up, overdue invoices and a welcome for new customers.",
+    "industries": [
+      "repair",
+      "workshop",
+      "garage"
+    ],
+    "required_modules": [
+      "pos",
+      "inventory",
+      "sales",
+      "customers",
+      "finance",
+      "bookings",
+      "support"
+    ],
+    "bundle_ids": [
+      "doc.receipt.warranty",
+      "wf.customer.onboarding",
+      "wf.quotation.follow.up",
+      "wf.overdue.invoice",
+      "wf.low.stock.reorder"
+    ],
+    "version": "1.1.0",
+    "status": "published"
+  },
+  {
+    "id": "pack.office",
+    "name": "Office and consulting pack",
+    "description": "Work sold by quotation and invoice, with follow-ups on both, credit checks and expense reviews. No till.",
+    "industries": [
+      "consulting",
+      "agency",
+      "office"
+    ],
+    "required_modules": [
+      "sales",
+      "customers",
+      "finance",
+      "timesheets"
+    ],
+    "bundle_ids": [
+      "doc.receipt.a4",
+      "wf.quotation.follow.up",
+      "wf.overdue.invoice",
+      "wf.credit.limit.check",
+      "wf.expense.review"
+    ],
+    "version": "1.1.0",
+    "status": "published"
+  },
+  {
+    "id": "pack.team",
+    "name": "Team and payroll pack",
+    "description": "For any business with staff: hiring and leaving checklists, leave requests, timesheets and a second look before salaries are paid.",
+    "industries": [
+      "any business",
+      "staff"
+    ],
+    "required_modules": [
+      "hr",
+      "payroll",
+      "timesheets",
+      "scheduling"
+    ],
+    "bundle_ids": [
+      "wf.new.hire",
+      "wf.leaver",
+      "wf.leave.review",
+      "wf.payroll.release"
+    ],
+    "version": "1.1.0",
     "status": "published"
   }
 ]

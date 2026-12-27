@@ -28,7 +28,7 @@ import {
   parseDelayNumber,
   RECORD_TYPE_EVENTS,
   STATUS_CHANGE_EVENT,
-  TRIGGER_EVENTS,
+  triggerEventLabel,
 } from '../lib/stepKinds';
 import type { DelayUnit, WorkflowNodeData, WorkflowNodeKind, WorkflowPort } from '../lib/types';
 
@@ -123,8 +123,7 @@ export function stepSummary(kind: WorkflowNodeKind, data: WorkflowNodeData): str
       const event = data.event?.trim() ?? '';
       if (event === CUSTOM_CRON_EVENT)
         return data.cron?.trim() ? `On schedule ${data.cron.trim()}` : 'Add a cron schedule';
-      const label =
-        TRIGGER_EVENTS.find((e) => e.value === event)?.label ?? (event || 'Choose how it starts');
+      const label = triggerEventLabel(event) || 'Choose how it starts';
       const scope =
         RECORD_TYPE_EVENTS.has(event) && data.entityType?.trim()
           ? ` · ${data.entityType.trim()}`

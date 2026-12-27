@@ -108,6 +108,7 @@ export function AddPosStaffSheet({
             hint="They join the staff list too, without ERP access."
           >
             <TextInput
+              placeholder="Sam Carter"
               value={fullName}
               onChange={(e) => setFullName(e.target.value)}
               autoComplete="off"

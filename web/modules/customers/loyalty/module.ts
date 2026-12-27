@@ -4,6 +4,7 @@ import { defineEntitySurface } from '@erp/kit/entity';
 import { defineModule } from '@linearbits/sdk';
 import { LEDGER_TYPES, PROGRAM_STATUSES } from './lib/loyaltyOptions';
 import { REWARD_EXPIRED, redeemReward, rewardExpired } from './lib/rewards';
+import { LOYALTY_TIER_OPTIONS } from './lib/formChoices';
 
 const ACCOUNT_STATUSES = [
   { value: 'active', label: 'Active', tone: 'good' },
@@ -88,7 +89,13 @@ export default defineModule({
           required: true,
           column: true,
         },
-        { key: 'tier', label: 'Tier', type: 'text', column: true },
+        {
+          key: 'tier',
+          label: 'Tier',
+          type: 'text',
+          column: true,
+          suggestions: LOYALTY_TIER_OPTIONS,
+        },
         { key: 'total_points', label: 'Balance', type: 'number', column: true, readOnly: true },
         { key: 'total_earned', label: 'Earned', type: 'number', column: true, readOnly: true },
         { key: 'total_redeemed', label: 'Redeemed', type: 'number', column: true, readOnly: true },
@@ -101,8 +108,14 @@ export default defineModule({
           defaultValue: 'active',
           options: ACCOUNT_STATUSES,
         },
-        { key: 'joined_at', label: 'Joined', type: 'date', column: false },
-        { key: 'name', label: 'Account name', type: 'text', column: false },
+        { key: 'joined_at', label: 'Joined', type: 'date', column: false, defaultFrom: 'today' },
+        {
+          key: 'name',
+          label: 'Account name',
+          type: 'text',
+          column: false,
+          placeholder: 'Haddad family',
+        },
       ],
     }),
     defineEntitySurface({
@@ -163,8 +176,16 @@ export default defineModule({
       searchFields: ['name'],
       allowCreate: true,
       allowEdit: true,
+      loadPresets: () => import('./lib/loyaltyPresets').then((m) => m.LOYALTY_PROGRAM_PRESETS),
       fields: [
-        { key: 'name', label: 'Program', type: 'text', required: true, column: true },
+        {
+          key: 'name',
+          label: 'Program',
+          type: 'text',
+          required: true,
+          column: true,
+          placeholder: 'Points club',
+        },
         {
           key: 'points_per_unit',
           label: 'Points per currency unit',
@@ -172,6 +193,7 @@ export default defineModule({
           required: true,
           column: true,
           defaultValue: 1,
+          placeholder: '1',
         },
         {
           key: 'redemption_rate',
@@ -181,6 +203,7 @@ export default defineModule({
           column: true,
           defaultValue: 0.01,
           hint: '0.01 with 1 point per unit gives 1% back.',
+          placeholder: '0.01',
         },
         {
           key: 'status',
@@ -198,6 +221,7 @@ export default defineModule({
           column: false,
           defaultValue: 0,
           hint: 'Every customer added while this program is active gets these once, imported ones too. 0 gives none.',
+          placeholder: '100',
         },
         {
           key: 'block_archive_with_points',
@@ -223,8 +247,16 @@ export default defineModule({
       statusTabs: ['available', 'redeemed', 'expired', 'cancelled'],
       allowCreate: true,
       allowEdit: true,
+      loadPresets: () => import('./lib/loyaltyPresets').then((m) => m.LOYALTY_REWARD_PRESETS),
       fields: [
-        { key: 'name', label: 'Reward', type: 'text', required: true, column: true },
+        {
+          key: 'name',
+          label: 'Reward',
+          type: 'text',
+          required: true,
+          column: true,
+          placeholder: 'Free coffee',
+        },
         {
           key: 'points_cost',
           label: 'Points cost',
@@ -232,6 +264,7 @@ export default defineModule({
           column: true,
           defaultValue: 0,
           editableIn: ['available'],
+          placeholder: '100',
         },
         {
           key: 'status',
@@ -255,7 +288,13 @@ export default defineModule({
           column: true,
           readOnly: true,
         },
-        { key: 'description', label: 'Description', type: 'longtext', column: false },
+        {
+          key: 'description',
+          label: 'Description',
+          type: 'longtext',
+          column: false,
+          placeholder: 'Any regular size drink. One per visit.',
+        },
       ],
       actions: [
         {

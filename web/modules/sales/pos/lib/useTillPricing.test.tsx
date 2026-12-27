@@ -2,10 +2,17 @@
 import { act, renderHook } from '@testing-library/react';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import type { CartLine } from './cart';
-import { useTillPricing } from './useTillPricing';
+import { setCompanyTimeZone } from '@erp/kit/days';
+import { listEntities } from '@erp-platform/api/client';
+import { evaluateCartPromotions } from './posApi';
+import { couponValidToday, useTillPricing } from './useTillPricing';
 
 type Read = { data?: unknown; error?: string | null; errorStatus?: number | null };
-const state = vi.hoisted(() => ({ reads: {} as Record<string, unknown>, reload: vi.fn() }));
+const state = vi.hoisted(() => ({
+  reads: {} as Record<string, unknown>,
+  loaders: new Map<string, (signal: AbortSignal) => Promise<unknown>>(),
+  reload: vi.fn(),
+}));
 
 vi.mock('@erp-platform/api/client', () => ({
   callErpFunction: vi.fn(),
@@ -14,7 +21,8 @@ vi.mock('@erp-platform/api/client', () => ({
 }));
 vi.mock('@erp/hooks/useErpSession', () => ({ useErpBootstrap: () => ({ data: undefined }) }));
 vi.mock('@erp-platform/api/useErpResource', () => ({
-  useErpResource: (key: string | null) => {
+  useErpResource: (key: string | null, load: (signal: AbortSignal) => Promise<unknown>) => {
+    if (key) state.loaders.set(key.split(':').slice(0, 2).join(':'), load);
     const prefix = Object.keys(state.reads).find((k) => key?.startsWith(k));
     const hit = (prefix ? state.reads[prefix] : {}) as Read;
     return { data: undefined, error: null, errorStatus: null, reload: state.reload, ...hit };
@@ -51,6 +59,10 @@ const render = (lines: readonly CartLine[]) =>
     { initialProps: { lines } },
   );
 
+vi.mock('./posApi', async (importOriginal) => ({
+  ...(await importOriginal<typeof import('./posApi')>()),
+  evaluateCartPromotions: vi.fn(),
+}));
 vi.mock('./checkout', async (importOriginal) => ({
   ...(await importOriginal<typeof import('./checkout')>()),
   lineTaxRate: () => 0,
@@ -163,5 +175,53 @@ describe('useTillPricing while a changed cart is priced', () => {
     const { result } = render([line({ listPrice: 5 })]);
     expect(result.current.estimate).toBeNull();
     expect(result.current.problem).toContain('not for sale');
+  });
+});
+
+describe('a coupon the till looks up', () => {
+  it('says the check failed instead of that the coupon does not apply', async () => {
+    state.reads = {
+      'pos:tax-rates': { data: { ...rates, pricesIncludeTax: true } },
+      'pos:register-context': { data: { ctx: null, init: null } },
+      'pos:prices': priced(25),
+    };
+    vi.mocked(evaluateCartPromotions).mockResolvedValue({
+      appliedPromotions: [],
+      totalDiscount: 0,
+      lineDiscounts: [],
+    });
+    vi.mocked(listEntities).mockRejectedValue(new Error('The server is away.'));
+    renderHook(() =>
+      useTillPricing({
+        registerId: 'r1',
+        customerId: '',
+        lines: [line()],
+        cartDiscount: null,
+        companyCurrency: 'EGP',
+        couponCode: 'SAVE10',
+      }),
+    );
+    await expect(
+      state.loaders.get('pos:promos')?.(new AbortController().signal),
+    ).resolves.toMatchObject({ totalDiscount: 0, problem: 'The server is away.' });
+  });
+});
+
+describe('couponValidToday', () => {
+  it('goes by the day of the company, not of the device', () => {
+    vi.useFakeTimers({ now: Date.parse('2026-12-26T22:30:00Z') });
+    try {
+      // Already the 27th in Cairo.
+      setCompanyTimeZone('Africa/Cairo');
+      expect(couponValidToday({ valid_to: '2026-12-26' })).toBe(false);
+      expect(couponValidToday({ valid_from: '2026-12-27' })).toBe(true);
+      // Still the 26th in Chicago.
+      setCompanyTimeZone('America/Chicago');
+      expect(couponValidToday({ valid_to: '2026-12-26' })).toBe(true);
+      expect(couponValidToday({ valid_from: '2026-12-27' })).toBe(false);
+    } finally {
+      setCompanyTimeZone(undefined);
+      vi.useRealTimers();
+    }
   });
 });

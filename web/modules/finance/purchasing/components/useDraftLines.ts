@@ -3,6 +3,7 @@ import { collectPages } from '@erp/kit/collectPages';
 import { listEntities } from '@erp-platform/api/client';
 import { useErpResource } from '@erp-platform/api/useErpResource';
 import { packValues, useItemUnits } from '@erp/kit/itemUnits';
+import type { PurchaseTemplateLine } from '../lib/purchaseTemplates';
 import { listedPriceOf } from '../lib/supplierPrices';
 import { useSupplierPrices } from './useSupplierPrices';
 
@@ -17,6 +18,18 @@ const newLine = () => ({
   typed: null as string | null,
 });
 type DraftLine = ReturnType<typeof newLine>;
+
+/** Whether nobody touched a line since it was added, or put in by a template (`laid`). */
+function untouched(line: DraftLine, laid: DraftLine | undefined): boolean {
+  const was = laid ?? newLine();
+  return (
+    line.typed === null &&
+    line.product === was.product &&
+    (!was.variant || line.variant === was.variant) &&
+    line.quantity === was.quantity &&
+    line.unit === was.unit
+  );
+}
 
 /** The lines of an order or RFQ being entered. An order's are priced from its supplier's list. */
 export function useDraftLines(
@@ -45,6 +58,7 @@ export function useDraftLines(
   });
   const [removed, setRemoved] = useState<{ line: DraftLine; index: number } | null>(null);
   const autoPicked = useRef(new Set<string>());
+  const laid = useRef<ReadonlyMap<string, DraftLine>>(new Map());
   const productIds = [...new Set(lines.map((line) => line.product).filter(Boolean))].sort();
   const variants = useErpResource(
     productIds.length ? `entity:ProductVariant:${kind}:${JSON.stringify(productIds)}` : null,
@@ -140,6 +154,21 @@ export function useDraftLines(
     ]);
     setRemoved(null);
   };
+  /** Puts a template's lines in; those of the last one make way unless they were changed. */
+  const layLines = (items: readonly PurchaseTemplateLine[]) => {
+    const added = items.map((item) => ({
+      ...newLine(),
+      ...item,
+      unit: kind === 'purchase' ? item.unit : '',
+    }));
+    const before = laid.current;
+    laid.current = new Map(added.map((line) => [line.key, line]));
+    setRemoved(null);
+    setLines((current) => {
+      const next = [...current.filter((line) => !untouched(line, before.get(line.key))), ...added];
+      return next.length ? next : [newLine()];
+    });
+  };
   const resetPrices = () => {
     setRemoved(null);
     setLines((current) => current.map((line) => ({ ...line, typed: null })));
@@ -156,6 +185,7 @@ export function useDraftLines(
     remove,
     removed,
     restore,
+    layLines,
     resetPrices,
     priceError: prices.error,
   };

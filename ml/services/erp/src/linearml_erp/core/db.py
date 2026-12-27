@@ -186,7 +186,8 @@ def executemany(
     """Run a parameterised INSERT/UPDATE for many rows in one transaction.
 
     Used by the opt-in ERP writeback adapters where we need explicit ``CAST``s
-    (uuid/jsonb/vector) that pandas ``to_sql`` can't express. Returns row count.
+    (uuid/jsonb/vector) that pandas ``to_sql`` can't express. Returns the rows
+    the database changed: an update of a record that is gone changes none.
     """
     if not rows:
         return 0
@@ -196,32 +197,50 @@ def executemany(
         resolved_tenant_id = None if raw_tid is None else str(raw_tid)
     with get_engine().begin() as conn:
         _apply_rls(conn, resolved_tenant_id)
-        conn.execute(text(sql), rows)
-    return len(rows)
+        changed = conn.execute(text(sql), rows).rowcount
+    return changed if changed >= 0 else len(rows)
 
 
 def ensure_ml_schema(schema: str | None = None) -> None:
-    """Create the ML-owned schema if it doesn't exist."""
+    """Create the ML-owned schema if it doesn't exist.
+
+    The lookup comes first because ``CREATE SCHEMA IF NOT EXISTS`` asks for the
+    CREATE privilege on the database even when the schema is there.
+    """
     target = _validate_pg_ident(schema or get_settings().db.ml_schema, kind="schema")
-    execute(f'CREATE SCHEMA IF NOT EXISTS "{target}"')
+    with get_engine().begin() as conn:
+        found = conn.execute(
+            text("SELECT 1 FROM pg_namespace WHERE nspname = :schema"), {"schema": target}
+        ).scalar()
+        if not found:
+            conn.execute(text(f'CREATE SCHEMA "{target}"'))
+
+
+# The prediction columns whose type is not that of the value sent for them.
+_ML_COLUMN_CASTS = {"tenant_id": "uuid", "payload": "jsonb"}
 
 
 def write_df(
-    df: pd.DataFrame, table: str, if_exists: str = "append", schema: str | None = None
+    df: pd.DataFrame, table: str, schema: str | None = None, *, tenant_id: str | None = None
 ) -> int:
-    """Write a DataFrame into the ML-owned schema. Returns row count."""
+    """Append a DataFrame to a table of the ML-owned schema. Returns row count.
+
+    The table's row-level security accepts only rows of ``app.tenant_id``, so
+    the insert runs in ``tenant_id``'s scope.
+    """
     if df.empty:
         return 0
     target_schema = _validate_pg_ident(schema or get_settings().db.ml_schema, kind="schema")
     target_table = _validate_pg_ident(table, kind="table")
-    ensure_ml_schema(target_schema)
-    df.to_sql(
-        target_table,
-        get_engine(),
-        schema=target_schema,
-        if_exists=if_exists,
-        index=False,
-        method="multi",
-        chunksize=1000,
+    columns = [_validate_pg_ident(str(c), kind="column") for c in df.columns]
+    values = ", ".join(
+        f"CAST(:{c} AS {_ML_COLUMN_CASTS[c]})" if c in _ML_COLUMN_CASTS else f":{c}"
+        for c in columns
     )
-    return len(df)
+    names = ", ".join(f'"{c}"' for c in columns)
+    ensure_ml_schema(target_schema)
+    return executemany(
+        f'INSERT INTO "{target_schema}"."{target_table}" ({names}) VALUES ({values})',
+        df.astype(object).where(df.notna(), None).to_dict(orient="records"),
+        tenant_id=tenant_id,
+    )

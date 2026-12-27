@@ -3,6 +3,7 @@ import { defineEntitySurface } from '@erp/kit/entity';
 import { EXCHANGE_RATE_SOURCE_OPTIONS, ISO_CURRENCY_OPTIONS } from '@erp/kit/formDefaults';
 import { COST_CENTER_KINDS } from '../lib/costCenterOptions';
 import { TAX_RETURN_TYPES } from '../lib/taxFiling';
+import { DECIMAL_OPTIONS } from '../lib/formChoices';
 
 export const costCentersSurface = defineEntitySurface({
   id: 'cost-centers',
@@ -19,9 +20,25 @@ export const costCentersSurface = defineEntitySurface({
   allowCreate: true,
   allowEdit: true,
   allowDelete: true,
+  loadStarterTemplates: () => import('../lib/ledgerPresets').then((m) => m.COST_CENTER_STARTERS),
+  loadPresets: () => import('../lib/ledgerPresets').then((m) => m.COST_CENTER_PRESETS),
   fields: [
-    { key: 'code', label: 'Code', type: 'text', required: true, column: true },
-    { key: 'name', label: 'Name', type: 'text', required: true, column: true },
+    {
+      key: 'code',
+      label: 'Code',
+      type: 'text',
+      required: true,
+      column: true,
+      placeholder: 'BR-01',
+    },
+    {
+      key: 'name',
+      label: 'Name',
+      type: 'text',
+      required: true,
+      column: true,
+      placeholder: 'Main branch',
+    },
     {
       key: 'kind',
       label: 'Kind',
@@ -59,6 +76,7 @@ export const exchangeRatesSurface = defineEntitySurface({
   allowCreate: true,
   allowEdit: true,
   allowDelete: true,
+  loadPresets: () => import('../lib/currencyPresets').then((m) => m.EXCHANGE_RATE_PRESETS),
   fields: [
     {
       key: 'effective_date',
@@ -97,6 +115,7 @@ export const exchangeRatesSurface = defineEntitySurface({
       required: true,
       column: true,
       hint: 'One unit of the from currency is this many units of the to currency.',
+      placeholder: '1.0850',
     },
     {
       key: 'source',
@@ -106,7 +125,13 @@ export const exchangeRatesSurface = defineEntitySurface({
       defaultValue: 'manual',
       suggestions: EXCHANGE_RATE_SOURCE_OPTIONS,
     },
-    { key: 'notes', label: 'Notes', type: 'longtext', column: false },
+    {
+      key: 'notes',
+      label: 'Notes',
+      type: 'longtext',
+      column: false,
+      placeholder: 'From the central bank’s website at 10:00.',
+    },
   ],
 });
 
@@ -155,6 +180,7 @@ export const fiscalPeriodsSurface = defineEntitySurface({
       done: 'Period locked',
     },
   ],
+  loadPresets: () => import('../lib/setupPresets').then((m) => m.FISCAL_PERIOD_PRESETS),
   fields: [
     {
       key: 'name',
@@ -440,6 +466,8 @@ export const currenciesSurface = defineEntitySurface({
   lockedWhen: { is_system: true },
   allowCreate: true,
   allowEdit: true,
+  loadStarterTemplates: () => import('../lib/currencyPresets').then((m) => m.CURRENCY_STARTERS),
+  loadPresets: () => import('../lib/currencyPresets').then((m) => m.CURRENCY_PRESETS),
   fields: [
     {
       key: 'code',
@@ -450,7 +478,14 @@ export const currenciesSurface = defineEntitySurface({
       placeholder: 'USD',
       hint: 'Three-letter ISO currency code.',
     },
-    { key: 'name', label: 'Name', type: 'text', required: true, column: true },
+    {
+      key: 'name',
+      label: 'Name',
+      type: 'text',
+      required: true,
+      column: true,
+      placeholder: 'US dollar',
+    },
     { key: 'symbol', label: 'Symbol', type: 'text', column: true, placeholder: '$' },
     {
       key: 'decimal_places',
@@ -458,6 +493,7 @@ export const currenciesSurface = defineEntitySurface({
       type: 'integer',
       column: true,
       defaultValue: 2,
+      suggestions: DECIMAL_OPTIONS,
     },
     { key: 'is_active', label: 'Active', type: 'boolean', column: true, defaultValue: true },
     { key: 'is_system', label: 'Built in', type: 'boolean', column: false, readOnly: true },
@@ -480,8 +516,9 @@ export const withholdingTypesSurface = defineEntitySurface({
   allowEdit: true,
   allowDelete: true,
   invalidates: ['fn:getPaymentWithholding:'],
+  loadPresets: () => import('../lib/setupPresets').then((m) => m.WITHHOLDING_PRESETS),
   fields: [
-    { key: 'code', label: 'Code', type: 'text', required: true, column: true },
+    { key: 'code', label: 'Code', type: 'text', required: true, column: true, placeholder: 'PROF' },
     {
       key: 'name',
       label: 'Name',
@@ -509,6 +546,7 @@ export const withholdingTypesSurface = defineEntitySurface({
       required: true,
       column: true,
       hint: 'Percent of the amount before VAT.',
+      placeholder: '3',
     },
     {
       key: 'minimum_amount',
@@ -516,6 +554,7 @@ export const withholdingTypesSurface = defineEntitySurface({
       type: 'money',
       column: true,
       hint: 'No tax is deducted from a bill below this, before VAT. Leave empty for no minimum.',
+      placeholder: '300',
     },
     { key: 'is_active', label: 'In use', type: 'boolean', column: true, defaultValue: true },
   ],

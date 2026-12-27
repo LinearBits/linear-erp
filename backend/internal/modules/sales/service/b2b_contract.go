@@ -3,7 +3,6 @@ package service
 import (
 	"context"
 	"fmt"
-	"log/slog"
 	"strings"
 	"time"
 
@@ -11,7 +10,6 @@ import (
 	"github.com/LinearBits/linear-erp/internal/pkg/money"
 	"github.com/LinearBits/linear-erp/internal/pkg/validitywindow"
 	apperr "github.com/LinearBits/linear-erp/internal/platform/errors"
-	"github.com/LinearBits/linear-erp/internal/platform/logging"
 	"github.com/LinearBits/linear-erp/internal/platform/plugincaps"
 	"github.com/LinearBits/linear-erp/internal/platform/tenant"
 )
@@ -44,9 +42,9 @@ func b2bContractBounds(c map[string]any, loc *time.Location) (start, end time.Ti
 // nothing moves a lapsed contract out of active, so its start/end days
 // decide. Of overlapping ones, the one that started last prices (then the
 // one activated last), so the price does not depend on the list order.
-func currentB2BContract(ctx context.Context, repo plugincaps.CRUDPort, tenantID, companyID, customerID string, now time.Time) (map[string]any, bool) {
+func currentB2BContract(ctx context.Context, repo plugincaps.CRUDPort, tenantID, companyID, customerID string, now time.Time) (map[string]any, error) {
 	if repo == nil || strings.TrimSpace(customerID) == "" {
-		return nil, false
+		return nil, nil
 	}
 	rows, err := cachedCustomerRows(ctx, "B2bContract", tenantID, companyID, customerID, func() ([]map[string]any, error) {
 		filters := activeCustomerFilters(tenantID, companyID, customerID)
@@ -54,12 +52,8 @@ func currentB2BContract(ctx context.Context, repo plugincaps.CRUDPort, tenantID,
 		rows, _, err := repo.List(ctx, "B2bContract", filters, b2bContractScan, 0)
 		return rows, err
 	})
-	if err != nil {
-		if !apperr.IsNotFound(err) {
-			logging.InfraEvent(ctx, slog.LevelWarn, "sales.pricing.customer_tier_lookup_failed", logging.ErrorAttr(err),
-				slog.String("entity", "B2bContract"), slog.String("customer_id", customerID))
-		}
-		return nil, false
+	if err != nil && !apperr.IsClientStatus(err) {
+		return nil, fmt.Errorf("read the customer's B2B contracts: %w", err)
 	}
 	loc := companyLocation(ctx, repo, companyID)
 	var best map[string]any
@@ -73,7 +67,7 @@ func currentB2BContract(ctx context.Context, repo plugincaps.CRUDPort, tenantID,
 			best, bestStart = row, start
 		}
 	}
-	return best, best != nil
+	return best, nil
 }
 
 func laterB2BContract(start time.Time, c map[string]any, bestStart time.Time, best map[string]any) bool {
@@ -110,8 +104,11 @@ func (s *DefaultService) refuseB2BOrderBelowMinimum(ctx context.Context, order m
 	if tenantID == "" {
 		tenantID = tenant.FromContext(ctx).TenantID
 	}
-	contract, ok := currentB2BContract(ctx, repo, tenantID, companyID, customerID, s.deps.Now(ctx))
-	if !ok || strings.TrimSpace(conv.AsString(contract["tier_id"])) == "" {
+	contract, err := currentB2BContract(ctx, repo, tenantID, companyID, customerID, s.deps.Now(ctx))
+	if err != nil {
+		return err
+	}
+	if strings.TrimSpace(conv.AsString(contract["tier_id"])) == "" {
 		return nil
 	}
 	tier, err := repo.Get(ctx, "B2bTier", conv.AsString(contract["tier_id"]))

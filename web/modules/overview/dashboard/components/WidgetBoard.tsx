@@ -14,6 +14,7 @@ import {
   type DashboardWidgetId,
   type WidgetSpan,
 } from '../lib/dashboardLayout';
+import { widgetBlock } from '../lib/widgetAccess';
 import type { AdvisorsState } from '../hooks/useAdvisors';
 import { useModuleOn } from '../hooks/useModuleOn';
 import { ArrangeCell } from './ArrangeCell';
@@ -67,6 +68,8 @@ export function WidgetBoard({
   const on = useModuleOn();
   const { view, currency } = ctx;
   const shown = visibleWidgets(layout);
+  const allowed = (id: DashboardWidgetId) =>
+    widgetBlock(id, { can, on, hasChecks: advisors.checks.length > 0 }) === null;
 
   const render = (id: DashboardWidgetId, span: WidgetSpan): ReactNode => {
     if (view.neverSold && SALES_WIDGETS.has(id)) return null;
@@ -86,11 +89,9 @@ export function WidgetBoard({
       case 'attention':
         return <AttentionWidget advisors={advisors} span={span} />;
       case 'low-stock':
-        return on(['inventory']) && can('stocklevel:view') ? <LowStockWidget span={span} /> : null;
+        return allowed(id) ? <LowStockWidget span={span} /> : null;
       case 'receivables':
-        return on(['accounting']) && can('reports:view') ? (
-          <ReceivablesWidget currency={currency} span={span} />
-        ) : null;
+        return allowed(id) ? <ReceivablesWidget currency={currency} span={span} /> : null;
       case 'shortcuts':
         return <ShortcutsWidget span={span} />;
     }

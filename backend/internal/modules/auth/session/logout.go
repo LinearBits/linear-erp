@@ -82,7 +82,11 @@ func (s *Service) Logout(ctx context.Context, userID, sessionID, refreshToken st
 	}
 	sessionID = strings.TrimSpace(sessionID)
 	if sessionID == "" && strings.TrimSpace(refreshToken) != "" {
-		if rec, getErr := s.refreshStore.Get(ctx, refreshToken); getErr == nil && rec != nil && rec.UserID == userID {
+		rec, getErr := s.refreshStore.Get(ctx, refreshToken)
+		if getErr != nil {
+			return s.logInfraError(ctx, "find.Session", getErr)
+		}
+		if rec != nil && rec.UserID == userID {
 			sessionID = rec.FamilyID
 		}
 	}

@@ -192,4 +192,65 @@ describe('POS Kitchen Display Page', () => {
       }),
     );
   });
+
+  it('says when a refresh fails and keeps the tickets, with the wait still counting', async () => {
+    vi.useFakeTimers({
+      toFake: ['setInterval', 'clearInterval', 'Date'],
+      now: Date.parse('2026-12-26T12:00:00Z'),
+    });
+    try {
+      let down = false;
+      vi.mocked(callErpFunction).mockImplementation(async () => {
+        if (down) throw new Error('The server did not answer.');
+        return {
+          tickets: [
+            {
+              id: 'kt-1',
+              ticket_number: 'KT-0001',
+              table_label: 'Table 4',
+              status: 'new',
+              station: 'grill',
+              course: 'main',
+              fired_at: '2026-12-26T11:55:00Z',
+              items: [],
+            },
+          ],
+        };
+      });
+      render(
+        <MemoryRouter initialEntries={['/erp/pos/kds']}>
+          <KdsPage />
+        </MemoryRouter>,
+      );
+      expect(await screen.findByText('5m')).toBeTruthy();
+      down = true;
+      await act(async () => {
+        await new Promise((resolve) => setTimeout(resolve, 20));
+        vi.advanceTimersByTime(6 * 60_000);
+      });
+      expect(await screen.findByText(/Could not load the latest tickets/)).toBeTruthy();
+      expect(screen.getByText('Table 4')).toBeTruthy();
+      expect(screen.getByText('11m')).toBeTruthy();
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
+  it('names the chosen station when it has no tickets, and Escape leaves full screen', async () => {
+    vi.mocked(callErpFunction).mockResolvedValue({ tickets: [] });
+    render(
+      <MemoryRouter initialEntries={['/erp/pos/kds']}>
+        <KdsPage />
+      </MemoryRouter>,
+    );
+    expect(await screen.findByText('No open kitchen tickets')).toBeTruthy();
+    fireEvent.click(screen.getByRole('button', { name: 'Bar' }));
+    expect(await screen.findByText('No tickets for Bar')).toBeTruthy();
+    fireEvent.click(screen.getByRole('button', { name: 'Show all stations' }));
+    expect(await screen.findByText('No open kitchen tickets')).toBeTruthy();
+
+    fireEvent.click(screen.getByRole('button', { name: 'Full screen' }));
+    fireEvent.keyDown(document, { key: 'Escape' });
+    expect(screen.getByRole('button', { name: 'Full screen' })).toBeTruthy();
+  });
 });

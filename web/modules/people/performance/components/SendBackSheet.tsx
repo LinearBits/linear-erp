@@ -92,6 +92,7 @@ export function SendBackSheet({
           </p>
           <Field label="What should change" required>
             <TextArea
+              placeholder="Please add an example for the teamwork score."
               value={reason}
               rows={3}
               required

@@ -159,6 +159,7 @@ export function SettlementSheet({
       </Btn>
       <Field label="Notes" hint="Printed on the settlement.">
         <TextArea
+          placeholder="The last week is paid with this settlement."
           value={notes}
           rows={3}
           maxLength={500}

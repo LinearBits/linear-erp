@@ -240,6 +240,7 @@ function IssueForm({
       <div className="grid gap-3 sm:grid-cols-4">
         <Field label="Supplier invoice number">
           <TextInput
+            placeholder="INV-20418"
             name="supplier_invoice_ref"
             value={ref}
             onChange={(e) => setRef(e.target.value)}

@@ -59,6 +59,10 @@ import { ProjectFigures } from '../components/ProjectFigures';
 import { ProjectInspector, useTaskDraft } from '../components/ProjectInspector';
 import { TaskBoard } from '../components/TaskBoard';
 import { Avatar, TASK_CARD_FIELDS } from '../components/taskParts';
+import {
+  SaveAsTemplateButton,
+  TaskFromTemplateButton,
+} from '../components/templates/TemplateButtons';
 
 const LIMIT = 200;
 
@@ -201,7 +205,12 @@ export default function ProjectDetailPage() {
         .join(' · ')}
       actions={
         <>
-          {can('tasks:create') && <NewButton noun="task" onClick={startTask} />}
+          {can('tasks:create') && (
+            <>
+              <NewButton noun="task" onClick={startTask} />
+              <TaskFromTemplateButton project={record} />
+            </>
+          )}
           <ButtonLink
             to={boardPath}
             variant="ghost"
@@ -218,6 +227,7 @@ export default function ProjectDetailPage() {
               Edit and status
             </ButtonLink>
           )}
+          {can('projects:create') && <SaveAsTemplateButton kind="project" id={id} />}
           <RecordActions entity="Project" record={record} onChanged={refresh} />
           <RefreshButton
             loading={project.loading || tasks.loading}

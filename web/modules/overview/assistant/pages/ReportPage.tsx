@@ -14,6 +14,7 @@ import { csvFileName } from '@erp/kit/csv';
 import { formatCount, formatMoney, formatQuantity } from '@erp/kit/format';
 import { useErpCurrency } from '@erp/hooks/useErpSession';
 import { useErpResource } from '@erp-platform/api/useErpResource';
+import { saveBlob } from '@erp-platform/api/attachments';
 import { DataTable, type DataTableColumn } from '@erp/components/DataTable';
 import { ErpPage, ErpPanel } from '@erp/components/ErpPage';
 import { LoadFailed } from '@erp/components/HubParts';
@@ -52,14 +53,7 @@ const UNAVAILABLE = {
 } as const;
 
 function download(report: ReportResult, title: string) {
-  const url = URL.createObjectURL(
-    new Blob([reportCsv(report)], { type: 'text/csv;charset=utf-8' }),
-  );
-  const link = document.createElement('a');
-  link.href = url;
-  link.download = csvFileName(title);
-  link.click();
-  window.setTimeout(() => URL.revokeObjectURL(url), 1000);
+  saveBlob(new Blob([reportCsv(report)], { type: 'text/csv;charset=utf-8' }), csvFileName(title));
 }
 
 function Bars({

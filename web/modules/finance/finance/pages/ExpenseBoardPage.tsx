@@ -20,7 +20,7 @@ import { useActionAvailable } from '@erp/hooks/useErpActionContext';
 import { usePendingApprovalRows } from '@erp/hooks/usePendingApprovals';
 import { actionWhenFields, pendingApprovalOf } from '@erp/kit/actionRules';
 import { ButtonLink } from '@erp/components/ButtonLink';
-import { KpiStripSkeleton } from '@erp/components/CommerceBlocks';
+import { KpiStripSkeleton, LoadFailed as RefreshFailed } from '@erp/components/CommerceBlocks';
 import { DataTable } from '@erp/components/DataTable';
 import { ErpBoard } from '@erp/components/ErpBoard';
 import { ErpPage } from '@erp/components/ErpPage';
@@ -314,6 +314,9 @@ export default function ExpenseBoardPage() {
           </KpiRow>
         )}
 
+        {list.data && list.lastError && (
+          <RefreshFailed quiet what="the expenses" error={list.lastError} onRetry={list.reload} />
+        )}
         {error && !rejecting && <Notice>{error}</Notice>}
         {unread > 0 && (
           <Notice tone="warn" size="xs">

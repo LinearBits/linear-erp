@@ -115,8 +115,10 @@ export function buildEntityStatusPipeline({
       const actionLabel = action.label.toLowerCase();
       return (
         idLower === valLower ||
-        idLower.endsWith(`_${valLower}`) ||
-        idLower.endsWith(`-${valLower}`) ||
+        // "cancel-approved" cancels an approved order: a destructive action's id
+        // names where it starts from as often as where it leads.
+        (!action.danger &&
+          (idLower.endsWith(`_${valLower}`) || idLower.endsWith(`-${valLower}`))) ||
         actionLabel === lblLower ||
         actionLabel.includes(lblLower)
       );

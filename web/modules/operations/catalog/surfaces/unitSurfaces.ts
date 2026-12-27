@@ -1,0 +1,140 @@
+import { defineEntitySurface, type ErpEntityField } from '@erp/kit/entity';
+import { PACK_SIZE_OPTIONS } from '../lib/formChoices';
+
+export const ACTIVE: ErpEntityField = {
+  key: 'is_active',
+  label: 'Active',
+  type: 'boolean',
+  column: true,
+  defaultValue: true,
+};
+
+/** What products are counted, weighed and sold in: `UnitOfMeasure`. */
+export const unitsSurface = defineEntitySurface({
+  id: 'units',
+  entity: 'UnitOfMeasure',
+  title: 'Units of measure',
+  noun: 'Unit',
+  description: 'The units products are counted and sold in, and how they convert to a base unit.',
+  resource: 'unitofmeasure',
+  titleField: 'name',
+  defaultSort: 'name',
+  searchFields: ['name', 'abbreviation', 'code'],
+  // The units the platform ships are shared by every company and written by none.
+  lockedWhen: { is_system: true },
+  allowCreate: true,
+  allowEdit: true,
+  allowDelete: false,
+  loadStarterTemplates: () => import('../lib/unitPresets').then((m) => m.UNIT_STARTERS),
+  loadPresets: () => import('../lib/unitPresets').then((m) => m.UNIT_PRESETS),
+  fields: [
+    {
+      key: 'name',
+      label: 'Name',
+      type: 'text',
+      required: true,
+      column: true,
+      placeholder: 'Kilogram',
+    },
+    {
+      key: 'abbreviation',
+      label: 'Short form',
+      type: 'text',
+      required: true,
+      column: true,
+      placeholder: 'kg',
+    },
+    {
+      key: 'uom_type',
+      label: 'Measures',
+      type: 'enum',
+      column: true,
+      defaultValue: 'quantity',
+      options: [
+        { value: 'quantity', label: 'Quantity' },
+        { value: 'weight', label: 'Weight' },
+        { value: 'length', label: 'Length' },
+        { value: 'volume', label: 'Volume' },
+        { value: 'area', label: 'Area' },
+        { value: 'time', label: 'Time' },
+        { value: 'other', label: 'Other' },
+      ],
+    },
+    {
+      key: 'base_unit_id',
+      label: 'Base unit',
+      type: 'ref',
+      refEntity: 'UnitOfMeasure',
+      column: true,
+    },
+    {
+      key: 'conversion_factor',
+      label: 'Base units per unit',
+      type: 'number',
+      column: true,
+      defaultValue: 1,
+      placeholder: '12',
+    },
+    { key: 'is_base_unit', label: 'Is a base unit', type: 'boolean', column: false },
+    ACTIVE,
+    {
+      key: 'description',
+      label: 'Description',
+      type: 'longtext',
+      column: false,
+      placeholder: 'Used for goods sold by weight.',
+    },
+    { key: 'is_system', label: 'Built in', type: 'boolean', column: false, readOnly: true },
+  ],
+});
+
+/** The boxes and pallets goods are packed in: `Package`. */
+export const packagesSurface = defineEntitySurface({
+  id: 'packages',
+  entity: 'Package',
+  title: 'Package types',
+  noun: 'Package type',
+  description: 'Reusable pack sizes (a case of 12, a pallet) products are bought and sold in.',
+  resource: 'product',
+  titleField: 'name',
+  defaultSort: 'name',
+  searchFields: ['name', 'barcode'],
+  allowCreate: true,
+  allowEdit: true,
+  allowDelete: false,
+  loadStarterTemplates: () => import('../lib/unitPresets').then((m) => m.PACKAGE_STARTERS),
+  fields: [
+    {
+      key: 'name',
+      label: 'Name',
+      type: 'text',
+      required: true,
+      column: true,
+      placeholder: 'Case of 24',
+    },
+    {
+      key: 'units_per_package',
+      label: 'Units per package',
+      type: 'integer',
+      required: true,
+      column: true,
+      defaultValue: 1,
+      suggestions: PACK_SIZE_OPTIONS,
+    },
+    {
+      key: 'barcode',
+      label: 'Barcode',
+      type: 'text',
+      column: true,
+      placeholder: '14006381333938',
+    },
+    ACTIVE,
+    {
+      key: 'description',
+      label: 'Description',
+      type: 'longtext',
+      column: false,
+      placeholder: 'How it arrives from the supplier.',
+    },
+  ],
+});

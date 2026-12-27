@@ -1,9 +1,11 @@
 import { useState, type FormEvent } from 'react';
 import { PlusIcon } from 'lucide-react';
-import { Btn, cn, Field, INPUT_CLS, TextInput } from '@linearbits/sdk/ui';
+import { Btn, chromeText, cn, Field, INPUT_CLS, TextInput } from '@linearbits/sdk/ui';
 import { ErpStack } from '@erp/components/PageKit';
 import { Sheet, SheetCancel } from '@erp/components/Sheet';
-import { DECISION_TABLE_STARTERS, type DecisionTableDoc } from '../decision-table/model';
+import type { DecisionTableDoc } from '../decision-table/model';
+import { rowsInWords } from '../decision-table/tableInWords';
+import { useTableStarters } from '../decision-table/useTableStarters';
 import { CUSTOM_RULE_PREFIX } from '../lib/logicCatalog';
 
 const CUSTOM_SLUG_RE = /^[a-z0-9](?:[a-z0-9._-]{0,61}[a-z0-9])?$/;
@@ -55,6 +57,10 @@ export function CreateCustomTableSheet({
   const [slugTouched, setSlugTouched] = useState(false);
   const [starterId, setStarterId] = useState('blank');
 
+  const { view } = useTableStarters();
+  const starter = view.templates.find((item) => item.id === starterId);
+  const starterDoc = starter?.payload.doc ?? BLANK_CUSTOM_DOC;
+
   const trimmedName = name.trim();
   const normalizedSlug = slug.trim().toLowerCase();
   const logicKey = `${CUSTOM_RULE_PREFIX}${normalizedSlug}`;
@@ -80,9 +86,9 @@ export function CreateCustomTableSheet({
   const handleSubmit = async (e: FormEvent) => {
     e.preventDefault();
     if (!canSubmit) return;
-    const starter = DECISION_TABLE_STARTERS.find((s) => s.id === starterId);
-    const created = await onCreate(logicKey, trimmedName, starter ? starter.doc : BLANK_CUSTOM_DOC);
+    const created = await onCreate(logicKey, trimmedName, starterDoc);
     if (!created) return;
+    if (starter) view.library.markUsed(starter.id);
     setName('');
     setSlug('');
     setSlugTouched(false);
@@ -130,20 +136,32 @@ export function CreateCustomTableSheet({
               />
             </div>
           </Field>
-          <Field label="Starter template">
+          <Field label="Start from" hint={starter?.description}>
             <select
               className={cn(INPUT_CLS, 'erp-select')}
               value={starterId}
               onChange={(e) => setStarterId(e.target.value)}
             >
               <option value="blank">Blank table (1 input, 1 output, catch-all row)</option>
-              {DECISION_TABLE_STARTERS.map((s) => (
-                <option key={s.id} value={s.id}>
-                  {s.name}
+              {view.templates.map((item) => (
+                <option key={item.id} value={item.id}>
+                  {item.title}
                 </option>
               ))}
             </select>
           </Field>
+          {starter && (
+            <section className="flex flex-col gap-1.5">
+              <h3 className={cn(chromeText.sm, 'm-0 font-semibold text-ink')}>What it decides</h3>
+              <ol
+                className={cn(chromeText.xs, 'm-0 flex list-decimal flex-col gap-1 ps-5 text-ink2')}
+              >
+                {rowsInWords(starterDoc).map((row) => (
+                  <li key={row}>{row}</li>
+                ))}
+              </ol>
+            </section>
+          )}
           <div className="flex justify-end gap-2 pt-2">
             <SheetCancel />
             <Btn

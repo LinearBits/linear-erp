@@ -83,6 +83,7 @@ function TakeBackSheet({
         hint="Each company gets a journal that undoes its side. Both see the reason."
       >
         <TextArea
+          placeholder="Paid from the wrong company account."
           rows={3}
           maxLength={500}
           value={reason}

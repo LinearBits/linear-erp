@@ -2,7 +2,7 @@
  * @vitest-environment happy-dom
  */
 import { cleanup, fireEvent, render, screen } from '@testing-library/react';
-import { afterEach, describe, expect, it } from 'vitest';
+import { afterEach, describe, expect, it, vi } from 'vitest';
 import { buildErrorTroubleshootingPrompt, ErrorCodeTooltip } from './ErrorCodeTooltip';
 
 afterEach(cleanup);
@@ -27,5 +27,13 @@ describe('studio/feedback components', () => {
     );
     fireEvent.blur(trigger, { relatedTarget: null });
     expect(screen.queryByRole('dialog', { name: 'Details for ERP-409' })).toBeNull();
+
+    fireEvent.click(trigger);
+    const behind = vi.fn();
+    window.addEventListener('keydown', behind);
+    fireEvent.keyDown(trigger, { key: 'Escape' });
+    window.removeEventListener('keydown', behind);
+    expect(screen.queryByRole('dialog', { name: 'Details for ERP-409' })).toBeNull();
+    expect(behind).not.toHaveBeenCalled();
   });
 });

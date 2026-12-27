@@ -10,8 +10,15 @@ import (
 	"github.com/LinearBits/linear-erp/internal/modules/workflow/nodes/erp"
 	workflowservice "github.com/LinearBits/linear-erp/internal/modules/workflow/service"
 	wftypes "github.com/LinearBits/linear-erp/internal/modules/workflow/types"
+	"github.com/LinearBits/linear-erp/internal/platform/entityregistry"
 	"github.com/LinearBits/linear-erp/internal/platform/tenant"
 )
+
+// The modules register their record types when the server starts; a trigger
+// limited to one is checked against that list.
+func init() {
+	entityregistry.Register(entityregistry.EntityDefinition{Name: "Vendor", TableName: "vendors"})
+}
 
 // erpTemplateExpectations is what the gallery ships for every module: the
 // event (or schedule) each flow starts on, the module it is filed under and
@@ -42,6 +49,39 @@ var erpTemplateExpectations = map[string]struct {
 	"erp-rma-eligibility-triage":    {"rma.submitted", "rma", businessRuleType},
 	"erp-payment-failed-dunning":    {"payment.failed", "subscriptions", businessRuleType},
 	"erp-vip-customer-welcome":      {"customer.created", "customers", conditionType},
+
+	"erp-large-discount-check":         {"sale.discount.applied", "sales", conditionType},
+	"erp-voided-sale-review":           {"sale.voided", "sales", requestApprovalType},
+	"erp-daily-sales-summary":          {"0 21 * * *", "sales", conditionType},
+	"erp-weekly-best-sellers":          {weeklySchedule, "sales", conditionType},
+	"erp-expired-quotation-win-back":   {"quotation.expired", "sales", conditionType},
+	"erp-order-not-started":            {"sales_order.confirmed", "sales", conditionType},
+	"erp-large-gift-card-check":        {"gift_card.issued", "giftcards", conditionType},
+	"erp-promotion-launch-checklist":   {"promotion.launched", "promotions", conditionType},
+	"erp-cash-paid-out-check":          {"pos.cash.adjusted", "pos", conditionType},
+	"erp-new-customer-check-in":        {"customer.created", "customers", conditionType},
+	"erp-approved-return-not-received": {"rma.approved", "rma", conditionType},
+	"erp-low-stock-purchase-request":   {"stock.low", "purchasing", requestApprovalType},
+	"erp-monthly-stock-value":          {"0 6 1 * *", "inventory", conditionType},
+	"erp-stock-count-variance":         {"stock_count.submitted", "inventory", conditionType},
+	"erp-stock-write-off-check":        {"stock.adjusted", "inventory", conditionType},
+	"erp-transfer-not-received":        {"stock_transfer.shipped", "inventory", conditionType},
+	"erp-late-purchase-order":          {"purchase_order.sent", "purchasing", conditionType},
+	"erp-slow-supplier-quote":          {"vendor_quotation.received", "purchasing", conditionType},
+	"erp-supplier-contract-renewal":    {weeklySchedule, "vendors", conditionType},
+	"erp-wholesale-contract-renewal":   {weeklySchedule, "b2b", conditionType},
+	"erp-new-supplier-check":           {"entity.created", "vendors", requestApprovalType},
+	"erp-overdue-invoice-steps":        {"invoice.became_overdue", "finance", requestApprovalType},
+	"erp-failed-payment-follow-up":     {"payment.failed", "finance", conditionType},
+	"erp-large-bill-decision":          {"bill.issued", "finance", requestApprovalType},
+	"erp-bills-due-soon":               {weeklySchedule, "finance", conditionType},
+	"erp-budget-exceeded-decision":     {"budget.exceeded", "budgeting", requestApprovalType},
+	"erp-paid-invoice-thanks":          {"invoice.paid", "finance", conditionType},
+	"erp-period-closed-handover":       {"fiscal_period.closed", "finance", requestApprovalType},
+	"erp-leave-handover":               {"leave.approved", "hr", conditionType},
+	"erp-probation-review":             {"employee.hired", "hr", conditionType},
+	"erp-new-admin-access-check":       {"user.created", "auth", conditionType},
+	"erp-late-ticket-escalation":       {"ticket.sla_breached", "tickets", conditionType},
 }
 
 // Every template the gallery offers must be something the studio can open and

@@ -165,6 +165,7 @@ export function CreateApplicantSheet({
         {error && error.field === null && <ErpFormError>{error.message}</ErpFormError>}
         <Field label="Candidate" required {...fieldError('candidate_name')}>
           <TextInput
+            placeholder="Maria Lopez"
             required
             autoComplete="off"
             value={draft.candidate_name}
@@ -173,6 +174,7 @@ export function CreateApplicantSheet({
         </Field>
         <Field label="Email" required {...fieldError('candidate_email')}>
           <TextInput
+            placeholder="maria@example.com"
             required
             type="email"
             inputMode="email"
@@ -267,6 +269,7 @@ export function CreateApplicantSheet({
         )}
         <Field label="Notes" hint="A digest of the parsed résumé; edit freely.">
           <TextArea
+            placeholder="Referred by a colleague. Can work weekends."
             rows={12}
             value={draft.description}
             onChange={(event) => set('description')(event.currentTarget.value)}

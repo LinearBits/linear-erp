@@ -239,6 +239,7 @@ function MakeForm({
       )}
       <Field label="Note">
         <TextInput
+          placeholder="Morning batch"
           value={note}
           maxLength={500}
           onChange={(e) => change(() => setNote(e.target.value))}

@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import {
+  BookmarkPlusIcon,
   CopyPlusIcon,
   MailCheckIcon,
   MegaphoneIcon,
@@ -24,11 +25,18 @@ import { ErpPage } from '@erp/components/ErpPage';
 import { LoadFailed } from '@erp/components/HubParts';
 import { ErpStack } from '@erp/components/PageKit';
 import { ConfirmDialog } from '@erp/components/Sheet';
+import { useTextTemplates } from '@erp/components/templates/useTextTemplates';
 import { CampaignLinks } from '../components/CampaignLinks';
 import { CampaignMail } from '../components/CampaignMail';
 import { CampaignPeople } from '../components/CampaignPeople';
 import { CampaignReach } from '../components/CampaignReach';
 import { campaignsSurface } from '../surfaces/campaignsSurface';
+import {
+  CAMPAIGN_CATEGORIES,
+  CAMPAIGN_PARTS,
+  CAMPAIGN_TEMPLATES,
+  CAMPAIGN_VARIABLES,
+} from '../lib/campaignTemplates';
 import {
   copyCampaign,
   fetchPreview,
@@ -105,6 +113,13 @@ function CampaignScreen({ id, row }: { readonly id: string; readonly row: ErpRec
 
   const mayEdit = can('customercampaign:edit');
   const maySend = can('customercampaign:publish');
+  const templates = useTextTemplates({
+    surface: 'customer-campaign',
+    builtIn: CAMPAIGN_TEMPLATES,
+    parts: CAMPAIGN_PARTS,
+    categories: CAMPAIGN_CATEGORIES,
+    variables: CAMPAIGN_VARIABLES,
+  });
   const missing = missingPart(row);
   const ready = preview.data?.mail_ready === true && !missing;
   const willGet = preview.data?.will_get ?? 0;
@@ -138,6 +153,20 @@ function CampaignScreen({ id, row }: { readonly id: string; readonly row: ErpRec
       title={text(row['name']) || 'Campaign'}
       actions={
         <>
+          {text(row['message']) && can('customercampaign:create') && (
+            <Btn
+              variant="quiet"
+              icon={<BookmarkPlusIcon className="size-3.5" />}
+              onClick={() =>
+                templates.saveAs(
+                  Object.fromEntries(CAMPAIGN_PARTS.map(({ key }) => [key, text(row[key])])),
+                  { title: text(row['name']) },
+                )
+              }
+            >
+              Save as template
+            </Btn>
+          )}
           {draft && mayEdit && (
             <ButtonLink
               variant="quiet"
@@ -240,6 +269,7 @@ function CampaignScreen({ id, row }: { readonly id: string; readonly row: ErpRec
         onConfirm={() => void move('stopCampaign')}
         onClose={() => setAsking(null)}
       />
+      {templates.editor}
     </ErpPage>
   );
 }

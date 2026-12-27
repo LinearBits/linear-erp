@@ -5,48 +5,10 @@ import {
   MonitorPlayIcon,
 } from 'lucide-react';
 import { callForRecord, saveStatus } from '@erp/components/entityActions';
-import { defineEntitySurface, type ErpFormPreset } from '@erp/kit/entity';
+import { defineEntitySurface } from '@erp/kit/entity';
 import { ISO_CURRENCY_OPTIONS } from '@erp/kit/formDefaults';
 import { defineModule } from '@linearbits/sdk';
-
-const JOB_POSTING_PRESETS: readonly ErpFormPreset[] = [
-  {
-    id: 'full-time-onsite',
-    label: 'Full-time On-site',
-    description: 'Standard full-time store, warehouse, or office position.',
-    values: {
-      employment_type: 'full_time',
-      location: 'On-site',
-    },
-  },
-  {
-    id: 'full-time-remote',
-    label: 'Full-time Remote',
-    description: 'Full-time distributed role working remotely.',
-    values: {
-      employment_type: 'full_time',
-      location: 'Remote',
-    },
-  },
-  {
-    id: 'part-time-shift',
-    label: 'Part-time Shift',
-    description: 'Flexible part-time or weekend shift role.',
-    values: {
-      employment_type: 'part_time',
-      location: 'On-site',
-    },
-  },
-  {
-    id: 'internship',
-    label: 'Internship',
-    description: 'Entry-level or seasonal internship placement.',
-    values: {
-      employment_type: 'intern',
-      location: 'Hybrid',
-    },
-  },
-];
+import { WORK_PLACE_OPTIONS } from './lib/formChoices';
 
 /**
  * Recruitment (linear-erp `domains/recruitment`): job openings and the
@@ -113,7 +75,7 @@ export default defineModule({
       allowEdit: true,
       allowDelete: true,
       statusTabs: ['active', 'draft', 'inactive'],
-      presets: JOB_POSTING_PRESETS,
+      loadPresets: () => import('./lib/recruitmentPresets').then((m) => m.JOB_POSTING_PRESETS),
       actions: [
         {
           id: 'open',
@@ -133,9 +95,29 @@ export default defineModule({
         },
       ],
       fields: [
-        { key: 'name', label: 'Job title', type: 'text', required: true, column: true },
-        { key: 'department', label: 'Department', type: 'text', column: true },
-        { key: 'location', label: 'Location', type: 'text', column: true },
+        {
+          key: 'name',
+          label: 'Job title',
+          type: 'text',
+          required: true,
+          column: true,
+          placeholder: 'Sales associate',
+        },
+        {
+          key: 'department',
+          label: 'Department',
+          type: 'text',
+          column: true,
+          placeholder: 'Sales & Retail',
+        },
+        {
+          key: 'location',
+          label: 'Location',
+          type: 'text',
+          column: true,
+          placeholder: 'Main branch',
+          suggestions: WORK_PLACE_OPTIONS,
+        },
         {
           key: 'employment_type',
           label: 'Type',
@@ -169,8 +151,20 @@ export default defineModule({
             { value: 'inactive', label: 'Closed', tone: 'warn' },
           ],
         },
-        { key: 'salary_min', label: 'Salary from', type: 'money', column: false },
-        { key: 'salary_max', label: 'Salary to', type: 'money', column: false },
+        {
+          key: 'salary_min',
+          label: 'Salary from',
+          type: 'money',
+          column: false,
+          placeholder: '2500',
+        },
+        {
+          key: 'salary_max',
+          label: 'Salary to',
+          type: 'money',
+          column: false,
+          placeholder: '3200',
+        },
         {
           key: 'currency',
           label: 'Currency',
@@ -182,7 +176,13 @@ export default defineModule({
           placeholder: 'e.g. EGP',
           hint: 'The three-letter code the salary range is in.',
         },
-        { key: 'description', label: 'Description', type: 'longtext', column: false },
+        {
+          key: 'description',
+          label: 'Description',
+          type: 'longtext',
+          column: false,
+          placeholder: 'About the job, what you will do, and what we look for.',
+        },
       ],
     }),
     defineEntitySurface({
@@ -249,9 +249,24 @@ export default defineModule({
           done: 'Applicant hired: their employee record is in HR',
         },
       ],
+      loadPresets: () => import('./lib/recruitmentPresets').then((m) => m.JOB_APPLICATION_PRESETS),
       fields: [
-        { key: 'candidate_name', label: 'Candidate', type: 'text', required: true, column: true },
-        { key: 'candidate_email', label: 'Email', type: 'email', required: true, column: true },
+        {
+          key: 'candidate_name',
+          label: 'Candidate',
+          type: 'text',
+          required: true,
+          column: true,
+          placeholder: 'Sara Kim',
+        },
+        {
+          key: 'candidate_email',
+          label: 'Email',
+          type: 'email',
+          required: true,
+          column: true,
+          placeholder: 'sara@example.com',
+        },
         {
           key: 'job_posting_id',
           label: 'Opening',
@@ -284,8 +299,20 @@ export default defineModule({
           column: true,
           defaultFrom: 'today',
         },
-        { key: 'resume_url', label: 'Résumé link', type: 'url', column: false },
-        { key: 'description', label: 'Notes', type: 'longtext', column: false },
+        {
+          key: 'resume_url',
+          label: 'Résumé link',
+          type: 'url',
+          column: false,
+          placeholder: 'https://example.com/sara-kim-resume.pdf',
+        },
+        {
+          key: 'description',
+          label: 'Notes',
+          type: 'longtext',
+          column: false,
+          placeholder: 'How they heard about us, and a first impression.',
+        },
         {
           key: 'employee_id',
           label: 'Employee record',

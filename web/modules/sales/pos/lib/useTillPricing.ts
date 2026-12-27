@@ -1,6 +1,8 @@
 import { useEffect, useMemo, useRef } from 'react';
 import { pickRecordLabel } from '@erp/kit/entity';
 import { useErpBootstrap } from '@erp/hooks/useErpSession';
+import { localIsoDay } from '@erp/kit/days';
+import { formatMoney } from '@erp/kit/format';
 import { callErpFunction, getEntity, listEntities } from '@erp-platform/api/client';
 import { useErpResource } from '@erp-platform/api/useErpResource';
 import { reachedTier } from './packTiers';
@@ -35,9 +37,9 @@ const warehouseIdOf = (ctx: Record<string, unknown> | null | undefined): string 
   return typeof id === 'string' ? id : '';
 };
 
-/** Whether today is inside the coupon's valid_from..valid_to days (the server's whole-day rule). */
-function couponValidToday(coupon: Record<string, unknown>): boolean {
-  const today = new Date().toLocaleDateString('en-CA');
+/** Whether today is inside the coupon's valid_from..valid_to days in the company's time zone (the server's whole-day rule). */
+export function couponValidToday(coupon: Record<string, unknown>): boolean {
+  const today = localIsoDay();
   const from = typeof coupon['valid_from'] === 'string' ? coupon['valid_from'].slice(0, 10) : '';
   const to = typeof coupon['valid_to'] === 'string' ? coupon['valid_to'].slice(0, 10) : '';
   return (!from || today >= from) && (!to || today <= to);
@@ -324,8 +326,8 @@ export function useTillPricing({
           filter: { code: trimmedCoupon },
           size: 5,
           signal,
-        }).catch(() => null);
-        const match = (couponPage?.items ?? []).find(
+        });
+        const match = couponPage.items.find(
           (c) =>
             !c['archived'] &&
             String(c['status'] ?? '').toLowerCase() === 'active' &&
@@ -340,7 +342,7 @@ export function useTillPricing({
             return {
               ...res,
               standaloneCouponDiscount: 0,
-              problem: `Coupon "${trimmedCoupon}" requires a minimum order of ${minOrder}.`,
+              problem: `Coupon "${trimmedCoupon}" requires a minimum order of ${formatMoney(minOrder, companyCurrency)}.`,
             };
           }
           // As the server applies it: on the subtotal after the lines' own discounts.

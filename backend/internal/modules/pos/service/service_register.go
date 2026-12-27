@@ -68,10 +68,12 @@ var drawerCashTypes = map[string]bool{types.CashMovementCashIn: true, types.Cash
 
 // documentCashTypes are the drawer side of another module's document (a
 // customer settlement or gift card paid in cash, a cash refund, a petty-cash
-// expense, a tip paid out); that document's journal already books the cash.
+// expense, a tip or commission paid out); that document's journal already books
+// the cash.
 var documentCashTypes = map[string]bool{
 	types.CashMovementPayIn: true, types.CashMovementRefund: true,
 	types.CashMovementExpense: true, types.CashMovementTipPayout: true,
+	types.CashMovementCommissionPayout: true,
 }
 
 // RecordDrawerCashRequest records a float from the safe (cash_in) or a drop
@@ -278,8 +280,8 @@ func (s *DefaultService) RecordDrawerCash(ctx context.Context, req RecordDrawerC
 }
 
 // AdjustRegisterCash records the drawer side of another module's document
-// (settlement, gift card, refund, expense, tip payout); that module journals
-// the document.
+// (settlement, gift card, refund, expense, tip or commission payout); that
+// module journals the document.
 func (s *DefaultService) AdjustRegisterCash(
 	ctx context.Context,
 	req plugincaps.AdjustRegisterCashOpsRequest,

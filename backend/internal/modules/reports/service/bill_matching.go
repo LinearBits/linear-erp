@@ -4,6 +4,8 @@ import (
 	"math"
 	"sort"
 	"strings"
+
+	"github.com/LinearBits/linear-erp/internal/pkg/money"
 )
 
 // Three-way matching holds a supplier's bill against what was ordered and
@@ -159,8 +161,8 @@ func LessBilled(receipt []MatchReceiptLine, billed []MatchBillLine) []MatchRecei
 // MatchLines holds a bill's lines against a receipt's, product by product. A
 // product on several lines of either document is taken as one line at its
 // average price. Lines pair by product and variant; a line without a product
-// pairs by its description.
-func MatchLines(bill []MatchBillLine, receipt []MatchReceiptLine, tolerance MatchTolerance) LinesMatch {
+// pairs by its description. Amounts are rounded to the bill currency's decimals.
+func MatchLines(bill []MatchBillLine, receipt []MatchReceiptLine, tolerance MatchTolerance, decimals int) LinesMatch {
 	billed := map[string]*matchSide{}
 	received := map[string]*matchSide{}
 	var order []string
@@ -209,7 +211,7 @@ func MatchLines(bill []MatchBillLine, receipt []MatchReceiptLine, tolerance Matc
 			Issues: []string{},
 		}
 		expected := r.quantity * r.price()
-		line.Variance = round2(b.amount - expected)
+		line.Variance = money.Round(b.amount-expected, decimals)
 		out.Billed += b.amount
 		out.Expected += expected
 
@@ -251,8 +253,8 @@ func MatchLines(bill []MatchBillLine, receipt []MatchReceiptLine, tolerance Matc
 		}
 		return math.Abs(a.Variance) > math.Abs(b.Variance)
 	})
-	out.Billed, out.Expected = round2(out.Billed), round2(out.Expected)
-	out.Variance = round2(out.Billed - out.Expected)
+	out.Billed, out.Expected = money.Round(out.Billed, decimals), money.Round(out.Expected, decimals)
+	out.Variance = money.Round(out.Billed-out.Expected, decimals)
 	switch {
 	case priceOff && quantityOff:
 		out.Verdict = MatchPriceQuantity

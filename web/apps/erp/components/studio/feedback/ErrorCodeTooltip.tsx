@@ -51,13 +51,15 @@ export function ErrorCodeTooltip({
       if (rootRef.current && !rootRef.current.contains(event.target as Node)) setOpen(false);
     };
     const onKeyDown = (event: KeyboardEvent) => {
-      if (event.key === 'Escape') setOpen(false);
+      if (event.key !== 'Escape') return;
+      event.stopPropagation();
+      setOpen(false);
     };
     document.addEventListener('mousedown', onPointerDown);
-    document.addEventListener('keydown', onKeyDown);
+    document.addEventListener('keydown', onKeyDown, true);
     return () => {
       document.removeEventListener('mousedown', onPointerDown);
-      document.removeEventListener('keydown', onKeyDown);
+      document.removeEventListener('keydown', onKeyDown, true);
     };
   }, [open]);
 
@@ -104,44 +106,51 @@ export function ErrorCodeTooltip({
       </button>
 
       {open && (
-        <div
-          id={panelId}
-          role="dialog"
-          aria-label={`Details for ${errorCode}`}
-          className="absolute start-0 bottom-full z-50 mb-1.5 w-80 max-w-[calc(100vw-2rem)] overflow-hidden rounded-[var(--radius)] border border-border-overlay bg-overlay shadow-theme-lg"
-        >
-          <div className="flex items-center justify-between gap-2 border-b border-border-default px-3.5 py-2">
-            <span className={cn(chromeText.xs, 'truncate font-mono uppercase text-ink2')}>
-              {errorCode}
-            </span>
-            {service && (
-              <span className={cn(chromeText.tight, 'shrink-0 text-ink3')}>{service}</span>
-            )}
-          </div>
-          <div className="px-3.5 py-2.5">
-            <p className={cn(chromeText.xs, 'leading-relaxed text-ink')}>
-              {description ?? 'No description available for this error code.'}
-            </p>
-          </div>
-          <div className="flex items-center justify-between gap-2 border-t border-border-default bg-surface-75 px-3.5 py-2">
-            {docsUrl ? (
-              <a
-                href={docsUrl}
-                target="_blank"
-                rel="noreferrer"
-                className={cn(
-                  focusRing,
-                  chromeText.tight,
-                  'inline-flex items-center gap-1 rounded font-mono font-semibold text-accent hover:underline',
-                )}
-              >
-                <span>{docsLabel}</span>
-                <ExternalLinkIcon aria-hidden="true" className="size-3" />
-              </a>
-            ) : (
-              <span />
-            )}
-            <CopyButton value={prompt} text="Copy prompt" label={`Copy prompt for ${errorCode}`} />
+        // The gap above the button is padding, so the pointer can cross it to the panel.
+        <div className="absolute start-0 bottom-full z-50 w-80 max-w-[calc(100vw-2rem)] pb-1.5">
+          <div
+            id={panelId}
+            role="dialog"
+            aria-label={`Details for ${errorCode}`}
+            className="overflow-hidden rounded-[var(--radius)] border border-border-overlay bg-overlay shadow-theme-lg"
+          >
+            <div className="flex items-center justify-between gap-2 border-b border-border-default px-3.5 py-2">
+              <span className={cn(chromeText.xs, 'truncate font-mono uppercase text-ink2')}>
+                {errorCode}
+              </span>
+              {service && (
+                <span className={cn(chromeText.tight, 'shrink-0 text-ink3')}>{service}</span>
+              )}
+            </div>
+            <div className="px-3.5 py-2.5">
+              <p className={cn(chromeText.xs, 'leading-relaxed text-ink')}>
+                {description ?? 'No description available for this error code.'}
+              </p>
+            </div>
+            <div className="flex items-center justify-between gap-2 border-t border-border-default bg-surface-75 px-3.5 py-2">
+              {docsUrl ? (
+                <a
+                  href={docsUrl}
+                  target="_blank"
+                  rel="noreferrer"
+                  className={cn(
+                    focusRing,
+                    chromeText.tight,
+                    'inline-flex items-center gap-1 rounded font-mono font-semibold text-accent hover:underline',
+                  )}
+                >
+                  <span>{docsLabel}</span>
+                  <ExternalLinkIcon aria-hidden="true" className="size-3" />
+                </a>
+              ) : (
+                <span />
+              )}
+              <CopyButton
+                value={prompt}
+                text="Copy prompt"
+                label={`Copy prompt for ${errorCode}`}
+              />
+            </div>
           </div>
         </div>
       )}

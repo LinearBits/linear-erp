@@ -339,6 +339,9 @@ func (s *DefaultService) reloadReturnGiftCards(ctx context.Context, repo pluginc
 	out := make([]map[string]any, 0, len(shares))
 	for _, sh := range shares {
 		card, err := repo.Get(ctx, "GiftCard", sh.card.CardID)
+		if err != nil && !apperr.IsClientStatus(err) {
+			return nil, apperr.Wrap("read gift card", err)
+		}
 		if err != nil || card == nil || crud.Stringify(card["company_id"]) != p.companyID {
 			return nil, apperr.Validation("a gift card this sale was paid with no longer exists; choose store credit or cash")
 		}

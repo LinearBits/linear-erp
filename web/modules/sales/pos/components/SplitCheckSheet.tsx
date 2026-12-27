@@ -2,9 +2,9 @@ import { useState } from 'react';
 import { Btn, chromeText, cn, Field, Skeleton, TextInput } from '@linearbits/sdk/ui';
 import { formatMoney } from '@erp/kit/format';
 import { useErpResource } from '@erp-platform/api/useErpResource';
-import { ErpFormError } from '@erp/components/ErpFormError';
 import { Segments } from '@erp/components/Segments';
 import { Sheet } from '@erp/components/Sheet';
+import { LoadFailed } from '@erp/components/CommerceBlocks';
 import { splitCheckBySeat } from '../lib/posHospitalityApi';
 import type { SplitCheckItem } from '../lib/splitCheck';
 
@@ -68,7 +68,15 @@ export function SplitCheckSheet({
           ]}
         />
         {mode === 'even' && (
-          <Field label="Number of guests" hint="Between 2 and 100.">
+          <Field
+            label="Number of guests"
+            hint="Between 2 and 100."
+            error={
+              ways.trim() !== '' && Number(ways) !== guests
+                ? `Enter a whole number from 2 to 100. The shares below are for ${guests}.`
+                : undefined
+            }
+          >
             <TextInput
               inputMode="numeric"
               value={ways}
@@ -77,7 +85,9 @@ export function SplitCheckSheet({
             />
           </Field>
         )}
-        {split.error && <ErpFormError>{split.error}</ErpFormError>}
+        {split.error && (
+          <LoadFailed quiet what="the split" error={split.error} onRetry={split.reload} />
+        )}
         {pending
           ? !split.error && <Skeleton className="h-32 w-full" ariaLabel="Calculating split check" />
           : split.data && (

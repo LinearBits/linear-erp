@@ -118,13 +118,19 @@ func TestPricingRequestCache_CustomerRows(t *testing.T) {
 		price    float64
 		reads    int
 	}{
-		{"cust-b2b", 100, 1}, // the read fails, and is not remembered
+		{"cust-b2b", 0, 1}, // the read fails: no price without the discount, and it is not remembered
 		{"cust-b2b", 80, 2},
 		{"cust-b2b", 80, 2},
 		{"cust-plain", 100, 3},
 		{"cust-plain", 100, 3}, // no contract is remembered too
 	} {
 		out, err := engine.ResolvePrice(ctx, types.ResolvePriceRequest{ProductID: "p1", CustomerID: step.customer, Quantity: 1, Channel: "pos"})
+		if step.price == 0 {
+			if err == nil {
+				t.Fatalf("step %d (%s): priced at %v without the contract", i, step.customer, out.FinalPrice)
+			}
+			continue
+		}
 		if err != nil {
 			t.Fatal(err)
 		}
