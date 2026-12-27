@@ -39,7 +39,9 @@ func departmentCosts(ctx context.Context, crud plugincaps.CRUDPort, pool db.Pool
 	for _, slip := range slips {
 		employeeIDs = append(employeeIDs, conv.FirstString(slip, "employee_id"))
 	}
-	employees, err := allRows(ctx, crud.List, "Employee", map[string]any{"company_id": companyID, "id": map[string]any{"$in": employeeIDs}})
+	employees, err := allRows(ctx, crud.List, "Employee", map[string]any{
+		"company_id": companyID, "id": map[string]any{"$in": employeeIDs}, "include_archived": true,
+	})
 	if err != nil {
 		return nil, fmt.Errorf("load the departments of paid employees: %w", err)
 	}
