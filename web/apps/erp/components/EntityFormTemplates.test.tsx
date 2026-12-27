@@ -61,7 +61,7 @@ describe('templates on a create form', () => {
     expect([field('Name').value, field('Unit').value]).toEqual(['Fitting', '']);
   });
 
-  it('saves the filled-in form as a template without sending the form', () => {
+  it('saves the filled-in form as a template without sending the form', async () => {
     const submit = vi.fn();
     render(<EntityForm formId="f" surface={surface} record={null} onSubmit={submit} />);
     expect(screen.queryByRole('button', { name: 'Save as template' })).toBeNull();
@@ -69,7 +69,7 @@ describe('templates on a create form', () => {
     type('Unit', 'visit');
     fireEvent.click(screen.getByRole('button', { name: 'Save as template' }));
 
-    const dialog = screen.getByRole('dialog', { name: 'Save as template' });
+    const dialog = await screen.findByRole('dialog', { name: 'Save as template' });
     expect(within(dialog).getByRole<HTMLInputElement>('checkbox', { name: /Name/ }).checked).toBe(
       false,
     );
@@ -85,7 +85,7 @@ describe('templates on a create form', () => {
     expect(screen.getByRole('button', { name: 'Visit' })).toBeTruthy();
   });
 
-  it('puts own and starred templates first and lists all of them in the gallery', () => {
+  it('puts own and starred templates first and lists all of them in the gallery', async () => {
     library().save({ title: 'My usual', payload: { unit: 'box' } });
     library().setStar('goods', true);
     render(<EntityForm formId="f" surface={surface} record={null} onSubmit={vi.fn()} />);
@@ -98,7 +98,7 @@ describe('templates on a create form', () => {
 
     fireEvent.click(within(region).getByRole('button', { name: 'Manage' }));
     const sheet = screen.getByRole('dialog', { name: 'Product templates' });
-    fireEvent.click(within(sheet).getByRole('button', { name: 'My usual' }));
+    fireEvent.click(await within(sheet).findByRole('button', { name: 'My usual' }));
     expect(field('Unit').value).toBe('box');
     expect(library().getState().used).toHaveProperty(library().getState().items[0]!.id);
   });

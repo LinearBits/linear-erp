@@ -11,10 +11,10 @@ import {
 import {
   keepableValues,
   pickValues,
-  recordTemplateSurface,
   templateKeepables,
   type RecordValues,
 } from '@erp/kit/recordTemplates';
+import { recordTemplateSurface } from '@erp/kit/templateLinks';
 import { useErpCompany } from '@erp/hooks/useErpSession';
 import { useRefLabels } from '@erp/hooks/useRefLabels';
 import type { RecordTemplate } from './useRecordTemplates';

@@ -4,7 +4,7 @@ import { useSavedTemplates } from '@/lib/templates';
 import { useErpResource } from '@erp-platform/api/useErpResource';
 import { ErpRegistryContext } from '@erp/components/registryContext';
 import type { ErpEntitySurface, ErpFormPreset } from '@erp/kit/entity';
-import { recordTemplateSurface } from '@erp/kit/recordTemplates';
+import { recordTemplateSurface } from '@erp/kit/templateLinks';
 import { erpModulePath } from '@erp/erpPaths';
 
 /** One kind of record that can start from a template. */

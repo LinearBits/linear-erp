@@ -1,8 +1,8 @@
-import { useState } from 'react';
+import { Suspense, useState } from 'react';
 import { LayoutTemplateIcon } from 'lucide-react';
 import { Btn } from '@linearbits/sdk/ui';
 import type { ErpRecord } from '@erp/kit/entity';
-import { RecordTemplateSave } from './RecordTemplateSave';
+import { RecordTemplateSave } from './lazyTemplates';
 import { useCreatableEntitySurface } from './registryContext';
 
 /** "Save as template" on a record's own page, for someone who may add records like it. */
@@ -25,11 +25,11 @@ export function RecordTemplateButton({
         title="Save as template"
         onClick={() => setOpen(true)}
       />
-      <RecordTemplateSave
-        surface={surface}
-        record={open ? record : null}
-        onClose={() => setOpen(false)}
-      />
+      {open && (
+        <Suspense fallback={null}>
+          <RecordTemplateSave surface={surface} record={record} onClose={() => setOpen(false)} />
+        </Suspense>
+      )}
     </>
   );
 }

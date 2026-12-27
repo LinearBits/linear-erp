@@ -4,7 +4,7 @@ import { afterEach, describe, expect, it, vi } from 'vitest';
 import type { ErpEntitySurface } from '@erp/kit/entity';
 import { resolveDynamicDefault } from '@erp/kit/formDefaults';
 import { createEntity } from '@erp-platform/api/client';
-import { EntityStarterGrid } from './EntityStarterGallery';
+import { EntityStarterGrid } from './EntityStarterGrid';
 import { SelectOrCustomInput } from './SelectOrCustomInput';
 import { pickAutoDefaultRecord } from './useRefAutoDefault';
 

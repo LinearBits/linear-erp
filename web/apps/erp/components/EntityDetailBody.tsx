@@ -1,4 +1,4 @@
-import { useId, useMemo, useState } from 'react';
+import { Suspense, useId, useMemo, useState } from 'react';
 import {
   ChevronDownIcon,
   CopyIcon,
@@ -27,7 +27,7 @@ import { EntityRevisionsPanel } from './EntityRevisions';
 import type { FieldValueContext } from './FieldValue';
 import { RecordActions, RecordPanels } from './RecordExtensions';
 import { RecordProperties } from './RecordProperties';
-import { RecordTemplateSave } from './RecordTemplateSave';
+import { RecordTemplateSave } from './lazyTemplates';
 import { SisterDocument } from './SisterDocument';
 import { RecordLogicDecisionHints } from './RecordLogicDecisionHints';
 import { RelatedRecords } from './RelatedRecords';
@@ -353,11 +353,15 @@ export function EntityDetailBody({
           />
         </div>
       )}
-      <RecordTemplateSave
-        surface={surface}
-        record={keeping ? openRecord : null}
-        onClose={() => setKeeping(false)}
-      />
+      {keeping && (
+        <Suspense fallback={null}>
+          <RecordTemplateSave
+            surface={surface}
+            record={openRecord}
+            onClose={() => setKeeping(false)}
+          />
+        </Suspense>
+      )}
     </>
   );
 }

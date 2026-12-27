@@ -25,7 +25,7 @@ import { usePlatformHostValue } from '@erp/hooks/useErpHost';
 import { useErpBootstrap, useErpCan, useErpSession } from '@erp/hooks/useErpSession';
 import { useErpViewerAccess } from '@erp/hooks/useErpViewerAccess';
 import { useErpWorkspaces } from '@erp/hooks/useErpWorkspaces';
-import { recordTemplateSurface, withTemplate } from '@erp/kit/recordTemplates';
+import { recordTemplateSurface, withTemplate } from '@erp/kit/templateLinks';
 import { ERP_MENU, isErpModuleEnabled } from './moduleMenu';
 import { isErpOnlyHref, opensOutsideErp, screenCreateHref, searchScreens } from './screens';
 

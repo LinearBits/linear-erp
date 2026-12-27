@@ -3,7 +3,8 @@ import type { TemplateDefinition } from '@linearbits/shared/templates';
 import { useRankedTemplates, useTemplateGalleryActions, useTemplateLibrary } from '@/lib/templates';
 import type { ErpEntitySurface, ErpFormPreset } from '@erp/kit/entity';
 import { useSurfacePresets } from '@erp/hooks/useSurfaceTemplates';
-import { recordTemplateSurface, type RecordValues } from '@erp/kit/recordTemplates';
+import type { RecordValues } from '@erp/kit/recordTemplates';
+import { recordTemplateSurface } from '@erp/kit/templateLinks';
 
 export type RecordTemplate = TemplateDefinition<RecordValues>;
 

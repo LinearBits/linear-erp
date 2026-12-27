@@ -6,7 +6,7 @@ import { Field, INPUT_CLS } from '@linearbits/design/ui/formControls';
 import { useMediaQuery } from '@/lib/utils/useMediaQuery';
 import { countOf, formatCount } from '@erp/kit/format';
 import { nounInSentence } from '@erp/kit/entity';
-import { withTemplate } from '@erp/kit/recordTemplates';
+import { withTemplate } from '@erp/kit/templateLinks';
 import { matchTerms } from '@erp/kit/termSearch';
 import { useQueryParam } from '@erp/hooks/useQueryParam';
 import { ButtonLink } from '@erp/components/ButtonLink';

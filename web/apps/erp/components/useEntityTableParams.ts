@@ -11,7 +11,7 @@ import {
   type ErpEntitySurface,
   type ErpRecord,
 } from '@erp/kit/entity';
-import { TEMPLATE_PARAM } from '@erp/kit/recordTemplates';
+import { TEMPLATE_PARAM } from '@erp/kit/templateLinks';
 import { actionWhenFields } from '@erp/kit/actionRules';
 import type { FieldValueContext } from './FieldValue';
 import {

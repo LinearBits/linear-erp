@@ -1,10 +1,9 @@
-import { useEffect, useMemo, useRef, useState } from 'react';
+import { Suspense, useEffect, useMemo, useRef, useState } from 'react';
 import { LayoutTemplateIcon, XIcon } from 'lucide-react';
 import { chromeText, cn, focusRing, RADIUS_CTRL } from '@linearbits/sdk/ui';
 import { nounInSentence, type ErpEntityField, type ErpEntitySurface } from '@erp/kit/entity';
 import { formatList } from '@erp/kit/format';
-import { RecordTemplateGallery } from './RecordTemplateGallery';
-import { RecordTemplateSave } from './RecordTemplateSave';
+import { RecordTemplateGallery, RecordTemplateSave } from './lazyTemplates';
 import { Sheet } from './Sheet';
 import { useRecordTemplates, type RecordTemplate } from './useRecordTemplates';
 
@@ -137,20 +136,30 @@ export function EntityFormTemplates({
           title={`${surface.noun} templates`}
           subtitle={`Pick one to start the ${nounInSentence(surface.noun)}`}
         >
-          <RecordTemplateGallery
-            surface={surface}
-            gallery={gallery}
-            activeId={activeId}
-            onEdit={setEditing}
-            onPick={(template) => {
-              setBrowsing(false);
-              pick(template);
-            }}
-            gridClassName="@3xl:grid-cols-2"
-          />
+          <Suspense fallback={null}>
+            <RecordTemplateGallery
+              surface={surface}
+              gallery={gallery}
+              activeId={activeId}
+              onEdit={setEditing}
+              onPick={(template) => {
+                setBrowsing(false);
+                pick(template);
+              }}
+              gridClassName="@3xl:grid-cols-2"
+            />
+          </Suspense>
         </Sheet>
       )}
-      <RecordTemplateSave surface={surface} editing={editing} onClose={() => setEditing(null)} />
+      {editing && (
+        <Suspense fallback={null}>
+          <RecordTemplateSave
+            surface={surface}
+            editing={editing}
+            onClose={() => setEditing(null)}
+          />
+        </Suspense>
+      )}
     </div>
   );
 }

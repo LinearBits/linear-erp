@@ -6,7 +6,7 @@ import { afterEach, describe, expect, it } from 'vitest';
 import type { PlatformModule } from '@linearbits/sdk';
 import { templateLibrary } from '@/lib/templates';
 import type { ErpEntitySurface } from '@erp/kit/entity';
-import { recordTemplateSurface } from '@erp/kit/recordTemplates';
+import { recordTemplateSurface } from '@erp/kit/templateLinks';
 import { RecordTemplateButton } from './RecordTemplateButton';
 import { ErpRegistryContext } from './registryContext';
 
@@ -51,10 +51,10 @@ function show(can: (permission?: string) => boolean = () => true) {
 afterEach(cleanup);
 
 describe('RecordTemplateButton', () => {
-  it('saves what repeats from the record, where its form will offer it', () => {
+  it('saves what repeats from the record, where its form will offer it', async () => {
     show();
     fireEvent.click(screen.getByRole('button', { name: 'Save as template' }));
-    fireEvent.click(screen.getByRole('button', { name: 'Save template' }));
+    fireEvent.click(await screen.findByRole('button', { name: 'Save template' }));
     const { items } = templateLibrary('erp', recordTemplateSurface(surface)).getState();
     expect(items.map((item) => item.payload)).toEqual([{ reorder_point: 10 }]);
   });

@@ -1,4 +1,5 @@
 import {
+  Suspense,
   useEffect,
   useId,
   useLayoutEffect,
@@ -36,7 +37,7 @@ import { useErpCompany } from '@erp/hooks/useErpSession';
 import { AdvancedOptions } from './AdvancedOptions';
 import { EntityFormTemplates } from './EntityFormTemplates';
 import { ErpFormError, focusFirstInvalid } from './ErpFormError';
-import { RecordTemplateSave } from './RecordTemplateSave';
+import { RecordTemplateSave } from './lazyTemplates';
 import { RefPicker } from './RefPicker';
 import { RowsField } from './RowsField';
 import { SelectOrCustomInput } from './SelectOrCustomInput';
@@ -499,12 +500,16 @@ export function EntityForm({
           </button>
         </p>
       )}
-      <RecordTemplateSave
-        surface={surface}
-        record={keeping}
-        defaults={defaultRecord}
-        onClose={() => setKeeping(null)}
-      />
+      {keeping && (
+        <Suspense fallback={null}>
+          <RecordTemplateSave
+            surface={surface}
+            record={keeping}
+            defaults={defaultRecord}
+            onClose={() => setKeeping(null)}
+          />
+        </Suspense>
+      )}
     </form>
   );
 }
