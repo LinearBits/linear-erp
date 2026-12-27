@@ -1422,6 +1422,54 @@ describe('per-account project storage', () => {
     );
   });
 
+  it('keeps what another device listed while this one stayed open', async () => {
+    const listing = (doc: ProjectDoc) => ({
+      id: doc.meta.id,
+      name: doc.meta.name,
+      updatedAt: doc.meta.updatedAt,
+      labelCount: doc.nodes.length,
+      productCount: doc.productOrder.length,
+    });
+    await withCloud(
+      {},
+      async (cloud) => {
+        const autosave = startAutosave();
+        try {
+          await vi.advanceTimersByTimeAsync(1_000);
+          const shared = validDoc('Shared');
+          const mine = validDoc('Mine');
+          expect(saveProject(shared)).toBe(true);
+          expect(saveProject(mine)).toBe(true);
+          await vi.advanceTimersByTimeAsync(3_000);
+          expect(cloudNames(cloud).sort()).toEqual(['Mine', 'Shared']);
+
+          // Another device adds a project and edits the shared one.
+          const theirs = validDoc('Made elsewhere');
+          const later = { ...edited(shared, 'Shared, edited elsewhere') };
+          cloud.set(`project.${theirs.meta.id}`, theirs);
+          cloud.set(`project.${shared.meta.id}`, later);
+          cloud.set('projects.index.v1', [theirs, later, mine].map(listing));
+
+          await vi.advanceTimersByTimeAsync(20_000);
+          expect(saveProject(edited(mine, 'Mine, edited'))).toBe(true);
+          await vi.advanceTimersByTimeAsync(3_000);
+          expect(cloudNames(cloud).sort()).toEqual([
+            'Made elsewhere',
+            'Mine, edited',
+            'Shared, edited elsewhere',
+          ]);
+
+          deleteProject(mine.meta.id);
+          await vi.advanceTimersByTimeAsync(3_000);
+          expect(cloudNames(cloud).sort()).toEqual(['Made elsewhere', 'Shared, edited elsewhere']);
+        } finally {
+          autosave.stop();
+        }
+      },
+      [['projects.index.v1', []]],
+    );
+  });
+
   it('says once that a project too large to sync is saved on this device only', async () => {
     await withCloud({}, async (cloud) => {
       const doc = validDoc('Photo wall');

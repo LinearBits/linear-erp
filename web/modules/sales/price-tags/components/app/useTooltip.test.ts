@@ -93,7 +93,7 @@ describe('placeTooltip', () => {
   const viewport = { width: 1000, height: 700 };
   const size = { width: 100, height: 24 };
 
-  it('centres the tooltip 8 px under its control', () => {
+  it('centers the tooltip 8 px under its control', () => {
     expect(placeTooltip(rect(480, 10, 40, 32), size, viewport)).toEqual({
       left: 450,
       top: 50,
@@ -255,7 +255,7 @@ describe('createTooltipController', () => {
     expect(shown).toEqual([]);
   });
 
-  it('shows neighbours at once, until the pointer has been away a while', () => {
+  it('shows neighbors at once, until the pointer has been away a while', () => {
     const { page, hover, visible } = setup();
     const first = new FakeElement(page, { 'data-tip': 'Bold' });
     const second = new FakeElement(page, { 'data-tip': 'Italic' });

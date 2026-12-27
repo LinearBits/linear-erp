@@ -104,7 +104,7 @@ export function PasswordStrengthBar({
             <li
               key={rule.key}
               className={cn(
-                'inline-flex items-center gap-1 rounded-full border px-1.5 py-0.5 text-[11px]',
+                'inline-flex items-center gap-1 rounded-full border px-1.5 py-0.5 text-[12px]',
                 rule.met
                   ? 'border-good/35 bg-goodbg text-good'
                   : 'border-edge bg-panel2/60 text-ink3',

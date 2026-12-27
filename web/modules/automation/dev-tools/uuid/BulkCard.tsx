@@ -7,7 +7,7 @@ import type { BulkOptions } from './uuid-snippets';
 import type { UuidCardProps } from './UuidCards';
 
 const BULK_PRESETS = [10, 50, 100, 500, 1000];
-const BULK_ON = 'border-amber-500 text-amber-600 dark:text-amber-400';
+const BULK_ON = 'border-warn text-warn';
 const SHAPES: readonly (readonly [keyof BulkOptions, string])[] = [
   ['upper', 'ABC'],
   ['hyphens', 'a-b'],
@@ -22,11 +22,11 @@ export function BulkCard({ uuid, onFocus }: UuidCardProps) {
   const { bulkCount, bulkLines, bulkOptions } = bulk;
   return (
     <section
-      className={`card bulk-card w-full p-[15px] before:from-amber-500 min-[621px]:ps-8 max-[620px]:pt-8 ${PANEL}`}
+      className={`card bulk-card w-full p-[15px] before:from-warn min-[621px]:ps-8 max-[620px]:pt-8 ${PANEL}`}
     >
       <CardHeading
         kind="compact"
-        eyebrow="text-amber-600 dark:text-amber-400"
+        eyebrow="text-warn"
         step="04"
         icon={<LayersIcon size={12} />}
         lead="Scale"
@@ -45,11 +45,11 @@ export function BulkCard({ uuid, onFocus }: UuidCardProps) {
           <DicesIcon size={14} />
         </button>
       </CardHeading>
-      <div className="bulk-hero mt-3 rounded-[14px] bg-amber-50 p-3 dark:bg-amber-400/10">
+      <div className="bulk-hero mt-3 rounded-[14px] bg-warnbg p-3">
         <strong className="block font-[family-name:var(--font-playful)] text-2xl font-semibold leading-none tracking-[-.025em]">
           {formatCount(bulkCount)} × {bulk.bulkVersion}
         </strong>
-        <span className="mt-1.5 block font-mono text-[8px] font-semibold tabular-nums text-amber-600 dark:text-amber-400">
+        <span className="mt-1.5 block font-mono text-[12px] font-semibold tabular-nums text-warn">
           {countOf(bulkCount * 16, 'byte')} of identifier ·{' '}
           {!BULK_VERSIONS.includes(version)
             ? `${version} is deterministic — bulk mints v4`
@@ -57,7 +57,7 @@ export function BulkCard({ uuid, onFocus }: UuidCardProps) {
         </span>
       </div>
       <input
-        className="bulk-range mt-4 h-1 w-full cursor-pointer accent-amber-500"
+        className="bulk-range mt-4 h-1 w-full cursor-pointer accent-warn"
         type="range"
         min="1"
         max="1000"
@@ -65,7 +65,7 @@ export function BulkCard({ uuid, onFocus }: UuidCardProps) {
         onChange={(event) => bulk.setBulkCount(Number(event.target.value))}
         aria-label="How many identifiers to mint"
       />
-      <div className="range-labels mt-1.5 flex justify-between text-[8px] font-semibold text-ink3">
+      <div className="range-labels mt-1.5 flex justify-between text-[12px] font-semibold text-ink3">
         <span>1</span>
         <span>{formatCount(500)}</span>
         <span>{formatCount(1000)}</span>
@@ -102,7 +102,7 @@ export function BulkCard({ uuid, onFocus }: UuidCardProps) {
           </button>
         ))}
       </div>
-      <div className="bulk-preview code-scroll nowheel mt-2.5 max-h-[92px] overflow-y-auto rounded-[10px] border border-edge bg-panel2 p-2 font-mono text-[9px] leading-relaxed tabular-nums text-ink2">
+      <div className="bulk-preview code-scroll nowheel mt-2.5 max-h-[92px] overflow-y-auto rounded-[10px] border border-edge bg-panel2 p-2 font-mono text-[12px] leading-relaxed tabular-nums text-ink2">
         {bulkLines.slice(0, 6).map((line, index) => (
           <div className="truncate" key={index}>
             {line}

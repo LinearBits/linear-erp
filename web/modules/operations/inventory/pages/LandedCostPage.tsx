@@ -268,7 +268,7 @@ export default function LandedCostPage() {
             <StatTile
               label="Total landed"
               value={money(totalLanded)}
-              hint={sampled ? `Latest ${formatCount(rows.length)}` : 'Capitalised into cost'}
+              hint={sampled ? `Latest ${formatCount(rows.length)}` : 'Capitalized into cost'}
             />
             <StatTile
               label="Receipts without costs"

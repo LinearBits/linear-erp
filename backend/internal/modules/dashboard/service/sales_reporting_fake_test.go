@@ -86,8 +86,17 @@ func (m *memSalesReporting) RevenueByCategory(_ context.Context, w plugincaps.Sa
 	return []plugincaps.CategoryRevenue{}, m.record(w)
 }
 
-func (m *memSalesReporting) WindowTotals(_ context.Context, w plugincaps.SalesWindow) (plugincaps.SalesWindowTotals, error) {
-	return plugincaps.SalesWindowTotals{}, m.record(w)
+func (m *memSalesReporting) WindowTotals(ctx context.Context, w plugincaps.SalesWindow) (plugincaps.SalesWindowTotals, error) {
+	daily, err := m.DailyRevenue(ctx, w)
+	var out plugincaps.SalesWindowTotals
+	for _, d := range daily {
+		out.Count, out.Total, out.Net = out.Count+d.Transactions, out.Total+d.Sales, out.Net+d.Net
+	}
+	return out, err
+}
+
+func (m *memSalesReporting) RevenueBySaleField(_ context.Context, w plugincaps.SalesWindow, _ string, _ int) ([]plugincaps.SaleFieldRevenue, error) {
+	return []plugincaps.SaleFieldRevenue{}, m.record(w)
 }
 
 func (m *memSalesReporting) WindowDocumentIDs(_ context.Context, w plugincaps.SalesWindow) ([]string, []string, error) {

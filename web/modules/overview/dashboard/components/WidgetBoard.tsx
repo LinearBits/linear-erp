@@ -105,7 +105,7 @@ export function WidgetBoard({
     return (
       <ErpEmpty
         title="No configured widgets are available"
-        hint="Use Customise to choose other widgets for this workspace."
+        hint="Use Customize to choose other widgets for this workspace."
       />
     );
   }
@@ -144,7 +144,7 @@ export function WidgetBoard({
             onResize={(next) => updateLayout((current) => resizeWidget(current, id, next))}
             onHide={() => {
               updateLayout((current) => toggleWidget(current, id));
-              announce(`${title} hidden. Bring it back from Customise.`);
+              announce(`${title} hidden. Bring it back from Customize.`);
             }}
           >
             {node}

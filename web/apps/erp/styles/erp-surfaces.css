@@ -37,7 +37,7 @@
   justify-content: space-between;
   gap: 0.25rem;
   color: var(--studio-ink, var(--text-2));
-  font-size: 0.8125rem;
+  font-size: max(0.8125rem, 12px);
   overflow-wrap: anywhere;
 }
 .erp-overview > * > span svg {
@@ -61,7 +61,7 @@
   .erp-overview > * > span {
     min-block-size: 2.5em;
     align-items: start;
-    font-size: 0.75rem;
+    font-size: max(0.75rem, 12px);
   }
 }
 .erp-hero__identity {
@@ -296,7 +296,7 @@
   border-radius: 4px;
   padding: 0 0.3rem;
   font-family: var(--font-mono);
-  font-size: 0.7rem;
+  font-size: max(0.75rem, 12px);
   color: var(--foreground-light, var(--text-2));
   background: var(--surface-75, var(--surface-2));
 }
@@ -424,7 +424,7 @@
   overflow-wrap: anywhere;
   gap: 0.3rem;
   padding: 0.3rem 0.65rem;
-  font-size: 0.72rem;
+  font-size: max(0.75rem, 12px);
   font-weight: 500;
   line-height: 1.25;
   color: var(--ink3);
@@ -864,4 +864,9 @@ tr:hover > td.erp-col-pinned {
     min-width: 44px;
     min-height: 44px;
   }
+}
+
+/* The desktop root size is 90%, which would draw these labels under 12px. */
+.erp-app .heading-meta {
+  font-size: max(0.75rem, 12px);
 }

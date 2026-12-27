@@ -26,6 +26,7 @@ import { errorText } from '../lib/common';
 import { SettingRow, SettingRows, SETTINGS_COLUMN } from '../components/SettingRows';
 import {
   DEFAULT_PROVIDERS,
+  keyModeUnknown,
   keyProblem,
   loadOnlinePayments,
   ONLINE_PAYMENTS_KEY,
@@ -86,10 +87,14 @@ function PaymentsScreen({
   const activeProvider = account?.provider || providers[0]?.name || 'stripe';
   const [selectedProvider, setSelectedProvider] = useState(activeProvider);
   const [key, setKey] = useState('');
+  const [mode, setMode] = useState<'' | 'sandbox' | 'live'>('');
   const [secret, setSecret] = useState('');
-  const [wrong, setWrong] = useState<{ field: 'key' | 'secret'; text: string } | null>(null);
+  const [wrong, setWrong] = useState<{ field: 'key' | 'mode' | 'secret'; text: string } | null>(
+    null,
+  );
   const [busy, setBusy] = useState(false);
   const [removing, setRemoving] = useState(false);
+  const [secretRemoved, setSecretRemoved] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const { prompt } = useUnsavedChanges((key !== '' || secret !== '') && !busy);
 
@@ -101,16 +106,16 @@ function PaymentsScreen({
   const selectedInfo = providers.find((p) => p.name === selectedProvider);
   const selectedCopy = providerCopy(selectedProvider, selectedInfo?.title);
   const connectedCopy = providerCopy(account?.provider || 'stripe', connectedName);
+  const askMode = keyModeUnknown(key, selectedProvider);
   const switching = Boolean(account && selectedProvider !== account.provider);
 
-  const run = async (work: () => Promise<unknown>, done: string) => {
+  const run = async (work: () => Promise<unknown>, done: string, clear?: () => void) => {
     if (busy) return;
     setBusy(true);
     setError(null);
     try {
       await work();
-      setKey('');
-      setSecret('');
+      clear?.();
       toast.push(done, 'success');
     } catch (err) {
       setError(errorText(err, 'That did not work. Try again.'));
@@ -123,14 +128,28 @@ function PaymentsScreen({
     event.preventDefault();
     const problem = keyProblem(key, selectedProvider);
     setWrong(problem ? { field: 'key', text: problem } : null);
+    if (!problem && askMode && !mode) {
+      setWrong({ field: 'mode', text: 'Choose sandbox or live.' });
+      return;
+    }
     if (!problem) {
       const includeProvider = selectedProvider !== (account?.provider ?? 'stripe');
       void run(
-        () =>
-          saveOnlinePayments(
-            includeProvider ? { provider: selectedProvider, secret_key: key } : { secret_key: key },
-          ),
+        async () => {
+          const next = await saveOnlinePayments({
+            ...(includeProvider ? { provider: selectedProvider } : {}),
+            secret_key: key,
+            ...(askMode ? { live: mode === 'live' } : {}),
+          });
+          if (account?.webhook_secret_set) setSecretRemoved(!next.account?.webhook_secret_set);
+        },
         `${selectedCopy.title} accepted the key`,
+        () => {
+          setKey('');
+          setMode('');
+          // The secret was typed for the provider that was just replaced.
+          if (switching) setSecret('');
+        },
       );
     }
   };
@@ -139,7 +158,11 @@ function PaymentsScreen({
     const problem = signingSecretProblem(secret, account?.provider || 'stripe');
     setWrong(problem ? { field: 'secret', text: problem } : null);
     if (!problem)
-      void run(() => saveOnlinePayments({ webhook_secret: secret }), 'Signing secret saved');
+      void run(
+        () => saveOnlinePayments({ webhook_secret: secret }),
+        'Signing secret saved',
+        () => setSecret(''),
+      );
   };
 
   return (
@@ -254,6 +277,30 @@ function PaymentsScreen({
                 />
               )}
             </SettingRow>
+            {askMode && (
+              <SettingRow
+                label="Account of this key"
+                error={wrong?.field === 'mode' ? wrong.text : undefined}
+                hint={`The key does not say which ${selectedCopy.title} account it is from.`}
+              >
+                {(id) => (
+                  <select
+                    id={id}
+                    className={cn(INPUT_CLS, 'w-full')}
+                    value={mode}
+                    disabled={busy}
+                    onChange={(e) => {
+                      setWrong(null);
+                      setMode(e.target.value as typeof mode);
+                    }}
+                  >
+                    <option value="">Choose one</option>
+                    <option value="sandbox">Sandbox, for tests</option>
+                    <option value="live">Live, for real payments</option>
+                  </select>
+                )}
+              </SettingRow>
+            )}
           </SettingRows>
           <FormCardFooter dirty={key !== ''}>
             <Btn type="submit" variant="primary" loading={busy}>
@@ -279,6 +326,17 @@ function PaymentsScreen({
           className={SETTINGS_COLUMN}
         >
           <form onSubmit={saveSecret} noValidate>
+            {secretRemoved && !account.webhook_secret_set && (
+              <p
+                role="status"
+                aria-label="Signing secret needed"
+                className={cn(chromeText.sm, 'm-0 px-4 pt-3 text-warn')}
+              >
+                The old signing secret was removed, because the new key may be of another{' '}
+                {connectedName} account. Customers cannot pay online now. Paste the signing secret
+                of that account here, then switch payments on again in step 3.
+              </p>
+            )}
             <SettingRows>
               <SettingRow label="Endpoint address">
                 {account.webhook_url ? (
@@ -403,7 +461,13 @@ function PaymentsScreen({
         confirmLabel="Disconnect"
         tone="danger"
         busy={busy}
-        onConfirm={() => void run(removeOnlinePayments, `${connectedName} is disconnected`)}
+        onConfirm={() =>
+          void run(removeOnlinePayments, `${connectedName} is disconnected`, () => {
+            setKey('');
+            setMode('');
+            setSecret('');
+          })
+        }
         onClose={() => setRemoving(false)}
       />
     </ErpStack>

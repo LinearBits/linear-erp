@@ -87,7 +87,7 @@ describe('ariaKeyShortcut', () => {
 });
 
 describe('editor deep links', () => {
-  it('recognises only import and export', () => {
+  it('recognizes only import and export', () => {
     expect(parseEditorDeepLink('?open=import')).toBe('import');
     expect(parseEditorDeepLink('?open=export&x=1')).toBe('export');
     expect(parseEditorDeepLink('?open=brand')).toBe('brand');
@@ -106,7 +106,7 @@ describe('editor deep links', () => {
 });
 
 describe('clampTooltipLeft', () => {
-  it('centres when there is room', () => {
+  it('centers when there is room', () => {
     expect(clampTooltipLeft(500, 100, 1000)).toBe(450);
   });
 

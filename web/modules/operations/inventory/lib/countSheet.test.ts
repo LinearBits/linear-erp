@@ -39,7 +39,7 @@ describe('count sheet', () => {
     expect(isCountType('weekly')).toBe(false);
   });
 
-  it('summarises counted lines, differences and units over and short', () => {
+  it('summarizes counted lines, differences and units over and short', () => {
     const summary = summarizeCount(lines, { 'p1|': '8', 'p2|v1': '6', 'p2|v2': 'x' });
     expect(summary).toEqual({
       lines: 3,

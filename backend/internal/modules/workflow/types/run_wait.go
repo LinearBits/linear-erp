@@ -27,6 +27,10 @@ type RunWait struct {
 	// Result is the waiting step's outputs once the wait is over; nil for a
 	// timer, whose outputs are worked out when it resumes.
 	Result map[string]any
+	// SealedOutputs holds, encrypted, the real outputs of the completed steps
+	// whose record is masked: the steps after the wait need the values that
+	// run history must not show. Empty when no record is masked.
+	SealedOutputs string
 	// ParkedAt is when the run parked.
 	ParkedAt time.Time
 }

@@ -16,7 +16,7 @@ func TestRequestedBy(t *testing.T) {
 		"requester_ids": []any{"hr-officer", "employee"},
 	}}
 	if !requestedBy(chain, "employee") || !requestedBy(chain, "hr-officer") {
-		t.Fatal("a chain request's requesters must be recognised")
+		t.Fatal("a chain request's requesters must be recognized")
 	}
 	if requestedBy(chain, "someone-else") {
 		t.Fatal("another user is not the requester")

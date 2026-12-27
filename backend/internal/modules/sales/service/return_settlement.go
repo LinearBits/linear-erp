@@ -246,7 +246,8 @@ func (s *DefaultService) settleSaleReturn(ctx context.Context, req plugincaps.Re
 		SaleID: req.Source.SaleID, IdempotencyKey: "rma:" + req.RequestID, RefundMethod: method,
 		Reason: req.Reason, Notes: "Return request " + req.RequestNumber,
 		RegisterID: req.RegisterID, SessionID: req.SessionID, RestockingFeePercent: req.RestockingFeePercent,
-		ApprovalToken: req.ApprovalToken, WindowOverrideToken: req.WindowOverrideToken,
+		RestockingFeeGiven: req.RestockingFeeGiven,
+		ApprovalToken:      req.ApprovalToken, WindowOverrideToken: req.WindowOverrideToken,
 		CashRefundApprovalToken: req.CashRefundApprovalToken,
 		CardRefundConfirmed:     req.CardRefundConfirmed, CardRefundReference: req.CardRefundReference,
 		AskedAt: req.RequestedAt,
@@ -277,6 +278,7 @@ func (s *DefaultService) settleSaleReturn(ctx context.Context, req plugincaps.Re
 	return &plugincaps.ReturnSettled{
 		DocumentType: "return", DocumentID: res.ReturnID, ReturnID: res.ReturnID, ReturnNumber: res.ReturnNumber,
 		Currency: doc.Currency, Credited: res.NetRefund, RestockingFee: res.RestockingFee,
+		RestockingFeePercent: res.RestockingFeePercent,
 	}, nil
 }
 
@@ -330,6 +332,7 @@ func (s *DefaultService) settleInvoiceReturn(ctx context.Context, req plugincaps
 			DocumentType: "credit_note", DocumentID: note.CreditNoteID,
 			CreditNoteID: note.CreditNoteID, CreditNoteNumber: note.CreditNoteNumber,
 			Currency: note.Currency, Credited: note.Total, RestockingFee: money.FromMinor(fees, d),
+			RestockingFeePercent: req.RestockingFeePercent,
 		}
 		switch req.Outcome {
 		case plugincaps.ReturnOutcomeRefund:

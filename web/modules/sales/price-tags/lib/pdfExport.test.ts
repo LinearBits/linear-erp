@@ -81,7 +81,7 @@ describe('withRotation', () => {
     expect(content).toMatch(/^Q$/m);
   });
 
-  it('rotates 90 degrees clockwise around the frame centre in page space', () => {
+  it('rotates 90 degrees clockwise around the frame center in page space', () => {
     const doc = makeDoc();
     withRotation(doc, { ...frame, rotationDeg: 90 }, 0, 0, () => undefined);
     const match = pageContent(doc).match(/^(\S+) (\S+) (\S+) (\S+) (\S+) (\S+) cm$/m);
@@ -105,7 +105,7 @@ describe('withRotation', () => {
     expect(100 - (b! * cx + d! * cy + f!) / k).toBeCloseTo(15, 6);
   });
 
-  it('offsets the rotation centre by the label origin', () => {
+  it('offsets the rotation center by the label origin', () => {
     const doc = makeDoc();
     withRotation(doc, { ...frame, rotationDeg: 180 }, 30, 40, () => undefined);
     const match = pageContent(doc).match(/^(\S+) (\S+) (\S+) (\S+) (\S+) (\S+) cm$/m);
@@ -449,7 +449,7 @@ describe('alignment test page', () => {
     expect(content).toContain('nudge none');
   });
 
-  it('draws the outlines and the centre crosshair at the calibrated nudge', () => {
+  it('draws the outlines and the center crosshair at the calibrated nudge', () => {
     const { doc, content } = draw({ x: 2, y: -1 });
     const k = doc.internal.scaleFactor;
     const [first] = content.split('\n').filter((line) => / re$/.test(line));
@@ -843,7 +843,7 @@ function cmMatrix(doc: jsPDF): number[] | null {
 }
 
 describe('PDF line rotation', () => {
-  it('rotates a rule about its frame centre', () => {
+  it('rotates a rule about its frame center', () => {
     const doc = makeDoc();
     drawLabel(doc, lineLabel(90), 0, 0);
     const m = cmMatrix(doc);
@@ -1403,7 +1403,7 @@ describe('PDF text tracking and decorations', () => {
 });
 
 describe('PDF barcode caption', () => {
-  it('tracks the digits by 0.12em and centres the tracked row, as the canvas and SVG do', () => {
+  it('tracks the digits by 0.12em and centers the tracked row, as the canvas and SVG do', () => {
     const doc = makeDoc();
     registerFacesFromDisk(doc, 'inter');
     drawLabel(

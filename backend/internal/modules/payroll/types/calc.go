@@ -63,6 +63,9 @@ type PayslipPreviewDTO struct {
 	Hourly *bool `json:"-"`
 	// HourlyRate is what an hour was paid at; nil unless Hourly is true.
 	HourlyRate *float64 `json:"-"`
+	// SalaryPaidThrough is the last day whose salary the payslip pays; nil when
+	// it pays none.
+	SalaryPaidThrough *string `json:"-"`
 	// PaidDays are the days off the payslip pays and TakenBackDays the earlier
 	// ones (payroll_paid_days ids) it takes back.
 	PaidDays      []PayrollPaidDayDTO `json:"-"`

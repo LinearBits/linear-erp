@@ -40,10 +40,10 @@ export function RecognizeExpiredButton({
       setOpen(false);
       invalidateGiftCards();
       if (res.cards === 0 && res.failed.length === 0) {
-        toast.push('No expired balances were left to recognise.', 'info');
+        toast.push('No expired balances were left to recognize.', 'info');
       } else {
         toast.push(
-          `${formatMoney(res.amount, res.currency || currency)} from ${cardsWord(res.cards)} recognised as income`,
+          `${formatMoney(res.amount, res.currency || currency)} from ${cardsWord(res.cards)} recognized as income`,
           'success',
         );
       }
@@ -55,7 +55,7 @@ export function RecognizeExpiredButton({
         );
       }
     } catch (err) {
-      toast.push(errorText(err, 'The expired balances were not recognised.'), 'error');
+      toast.push(errorText(err, 'The expired balances were not recognized.'), 'error');
     } finally {
       setBusy(false);
     }
@@ -68,13 +68,13 @@ export function RecognizeExpiredButton({
         icon={<HourglassIcon aria-hidden="true" className="size-3.5" />}
         onClick={() => setOpen(true)}
       >
-        Recognise expired balances
+        Recognize expired balances
       </Btn>
       <ConfirmDialog
         open={open}
-        title="Recognise expired balances as income?"
+        title="Recognize expired balances as income?"
         body={`${held} is left on ${cardsWord(expiredCards)} whose expiry has passed. It moves from gift card liability to gift card breakage income, dated today, and the cards are emptied. Extending a card’s expiry later puts its balance back.`}
-        confirmLabel={`Recognise ${held}`}
+        confirmLabel={`Recognize ${held}`}
         cancelLabel="Not now"
         tone="primary"
         busy={busy}

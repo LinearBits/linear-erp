@@ -78,7 +78,10 @@ type ProcessReturnRequest struct {
 	RegisterID           string  `json:"register_id"`
 	SessionID            string  `json:"session_id"`
 	RestockingFeePercent float64 `json:"restocking_fee_percent"`
-	ReturnWindowDays     int     `json:"return_window_days"`
+	// RestockingFeeGiven marks the fee as decided by a person: see
+	// plugincaps.ValidateReturnRequest.
+	RestockingFeeGiven bool `json:"-"`
+	ReturnWindowDays   int  `json:"return_window_days"`
 	// ApprovalToken (action process_return, resource sale, amount net refund)
 	// lets a caller without refund authority process this return.
 	ApprovalToken string `json:"approval_token"`
@@ -128,17 +131,19 @@ type ProcessReturnRefund struct {
 
 // ProcessReturnResponse is the committed return.
 type ProcessReturnResponse struct {
-	Success       bool                  `json:"success"`
-	Idempotent    bool                  `json:"idempotent"`
-	ReturnID      string                `json:"return_id"`
-	ReturnNumber  string                `json:"return_number"`
-	Return        map[string]any        `json:"return"`
-	NetRefund     float64               `json:"net_refund"`
-	TaxRefund     float64               `json:"tax_refund"`
-	RestockingFee float64               `json:"restocking_fee"`
-	Refunds       []ProcessReturnRefund `json:"refunds"`
-	Sale          map[string]any        `json:"sale,omitempty"`
-	JournalStatus string                `json:"journal_status,omitempty"`
+	Success       bool           `json:"success"`
+	Idempotent    bool           `json:"idempotent"`
+	ReturnID      string         `json:"return_id"`
+	ReturnNumber  string         `json:"return_number"`
+	Return        map[string]any `json:"return"`
+	NetRefund     float64        `json:"net_refund"`
+	TaxRefund     float64        `json:"tax_refund"`
+	RestockingFee float64        `json:"restocking_fee"`
+	// RestockingFeePercent is the fee the return was made at.
+	RestockingFeePercent float64               `json:"-"`
+	Refunds              []ProcessReturnRefund `json:"refunds"`
+	Sale                 map[string]any        `json:"sale,omitempty"`
+	JournalStatus        string                `json:"journal_status,omitempty"`
 	// LateReturn marks an offline return booked on its session after a
 	// manager force-closed it.
 	LateReturn bool `json:"late_return,omitempty"`

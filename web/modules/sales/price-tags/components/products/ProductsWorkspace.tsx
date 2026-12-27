@@ -1,4 +1,4 @@
-import { lazy, Suspense, useCallback, useState } from 'react';
+import { lazy, useCallback, useState } from 'react';
 import type { JSX, ReactNode } from 'react';
 import { PanelBoundary } from '@erp/components/PanelBoundary';
 import { useQueryText } from '@erp/hooks/useQueryParam';
@@ -61,26 +61,22 @@ export function ProductsWorkspace({ banner }: { banner?: ReactNode | undefined }
       </div>
       {importRequest ? (
         <DialogBoundary name="Import products" onClose={() => setImportRequest(null)}>
-          <Suspense fallback={null}>
-            <ImportDialog
-              open
-              initialFiles={importRequest.files}
-              onImported={importRequest.onImported}
-              onClose={() => setImportRequest(null)}
-            />
-          </Suspense>
+          <ImportDialog
+            open
+            initialFiles={importRequest.files}
+            onImported={importRequest.onImported}
+            onClose={() => setImportRequest(null)}
+          />
         </DialogBoundary>
       ) : null}
       {photoMatch ? (
         <DialogBoundary name="Match photos" onClose={() => setPhotoMatch(null)}>
-          <Suspense fallback={null}>
-            <PhotoMatchDialog
-              open
-              initialFiles={photoMatch.files}
-              onImported={photoMatch.onImported}
-              onClose={() => setPhotoMatch(null)}
-            />
-          </Suspense>
+          <PhotoMatchDialog
+            open
+            initialFiles={photoMatch.files}
+            onImported={photoMatch.onImported}
+            onClose={() => setPhotoMatch(null)}
+          />
         </DialogBoundary>
       ) : null}
       <StudioToastHost />

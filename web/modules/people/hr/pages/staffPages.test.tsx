@@ -246,6 +246,18 @@ describe('AttendancePage', () => {
     expect(screen.getByText(/^Updated/)).toBeTruthy();
   });
 
+  it('says days off could not load instead of counting them as missed', () => {
+    state.failing = 'entity:LeaveRequest:hr-month';
+    show(<AttendancePage />, '/?month=2020-01');
+    expect(screen.getByText('Could not load leave and holidays')).toBeTruthy();
+    expect(screen.getByRole('button', { name: 'Try again' })).toBeTruthy();
+    const figures = screen.getByLabelText("The month's attendance");
+    for (const label of ['Attendance', 'Not recorded'])
+      expect(
+        within(figures).getByText(label).closest('dt')?.nextElementSibling?.textContent,
+      ).toMatch(/^—/);
+  });
+
   it('clears a department filter that leaves nobody to show', () => {
     show(<AttendancePage />, '/?dept=d2');
     const month = screen.getByRole('region', { name: /^Month at a glance/ });

@@ -1,4 +1,4 @@
-import { useState, type FormEvent } from 'react';
+import { useEffect, useState, type FormEvent } from 'react';
 import { Link } from 'react-router-dom';
 import { ClockIcon, ListPlusIcon } from 'lucide-react';
 import { Btn, Button, Field, Notice, Skeleton, TextInput, useToast } from '@linearbits/sdk/ui';
@@ -7,6 +7,7 @@ import { formatMoney, formatQuantity } from '@erp/kit/format';
 import { callErpFunction } from '@erp-platform/api/client';
 import { invalidateErpResources } from '@erp-platform/api/useErpResource';
 import { useQueryParam } from '@erp/hooks/useQueryParam';
+import { useUnsavedChanges } from '@erp/components/UnsavedChanges';
 import { ErpFormError } from '@erp/components/ErpFormError';
 import { ErpPage } from '@erp/components/ErpPage';
 import { ErpSection, ErpStack, ErpToolbar } from '@erp/components/PageKit';
@@ -56,6 +57,10 @@ export default function CorrectHoursPage() {
   const [dayParam, setDay] = useQueryParam('day', '');
   const [suggested] = useQueryParam('hours', '');
   const [done, setDone] = useState<Corrected | null>(null);
+  const [dirty, setDirty] = useState(false);
+  const { guard, prompt } = useUnsavedChanges(dirty, {
+    body: 'The correction for this day has not been saved.',
+  });
   const day = isIsoDay(dayParam) ? dayParam : '';
   const key = timesheet && day ? `entity:PayrollPayItem:paid-hours:${timesheet}:${day}` : null;
   const paid = useReviewResource(key, async (signal) =>
@@ -111,14 +116,17 @@ export default function CorrectHoursPage() {
                     filter={APPROVED}
                     allowCreate={false}
                     value={timesheet}
-                    onChange={(id) => setTimesheet(id || null)}
+                    onChange={(id) => guard(() => setTimesheet(id || null))}
                   />
                 </Field>
                 <Field label="Day" required>
                   <TextInput
                     type="date"
                     value={day}
-                    onChange={(e) => setDay(e.target.value || null)}
+                    onChange={(e) => {
+                      const { value } = e.target;
+                      guard(() => setDay(value || null));
+                    }}
                   />
                 </Field>
               </>
@@ -145,6 +153,7 @@ export default function CorrectHoursPage() {
                 day={day}
                 paid={paid.data}
                 suggested={suggested}
+                onDirty={setDirty}
                 onSaved={(result) => {
                   setDone(result);
                   invalidateErpResources('entity:PayrollPayItem:');
@@ -161,6 +170,7 @@ export default function CorrectHoursPage() {
           </ErpSection>
         )}
       </ErpStack>
+      {prompt}
     </ErpPage>
   );
 }
@@ -170,21 +180,28 @@ function CorrectionForm({
   day,
   paid,
   suggested,
+  onDirty,
   onSaved,
 }: {
   readonly timesheet: string;
   readonly day: string;
   readonly paid: PaidDay;
   readonly suggested: string;
+  readonly onDirty: (dirty: boolean) => void;
   readonly onSaved: (result: Corrected) => void;
 }) {
   const toast = useToast();
-  const [hours, setHours] = useState(() =>
-    suggested !== '' && num(suggested) !== paid.hours ? String(num(suggested)) : '',
-  );
+  const start = suggested !== '' && num(suggested) !== paid.hours ? String(num(suggested)) : '';
+  const [hours, setHours] = useState(start);
   const [reason, setReason] = useState('');
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const [saved, setSaved] = useState(false);
+  const dirty = !saved && (hours !== start || Boolean(reason.trim()));
+  useEffect(() => {
+    onDirty(dirty);
+    return () => onDirty(false);
+  }, [dirty, onDirty]);
   const typed = hours.trim() === '' ? null : Number(hours);
   const wrongHours =
     typed !== null && (!Number.isFinite(typed) || typed < 0 || typed > 24)
@@ -210,6 +227,7 @@ function CorrectionForm({
           reason: reason.trim(),
         },
       );
+      setSaved(true);
       toast.push('Correction saved as a draft pay item', 'success');
       onSaved({
         employeeName: paid.employeeName,
@@ -245,7 +263,10 @@ function CorrectionForm({
           autoComplete="off"
           value={hours}
           required
-          onChange={(e) => setHours(e.target.value)}
+          onChange={(e) => {
+            setHours(e.target.value);
+            setSaved(false);
+          }}
         />
       </Field>
       <Field label="Why" required hint="Kept on the pay item.">
@@ -253,7 +274,10 @@ function CorrectionForm({
           value={reason}
           maxLength={500}
           required
-          onChange={(e) => setReason(e.target.value)}
+          onChange={(e) => {
+            setReason(e.target.value);
+            setSaved(false);
+          }}
         />
       </Field>
       <div>

@@ -72,7 +72,7 @@ describe('pasteElementsFromClipboardAt', () => {
     frame: { xMm, yMm, wMm, hMm },
   });
 
-  it('centres the pasted group on the requested point', () => {
+  it('centers the pasted group on the requested point', () => {
     copyElementsToClipboard([shapeAt(2, 2, 10, 4), shapeAt(14, 8, 6, 6)], runtime);
 
     const pasted = pasteElementsFromClipboardAt({ xMm: 30, yMm: 15 }, 60, 30, runtime);
@@ -92,7 +92,7 @@ describe('pasteElementsFromClipboardAt', () => {
     expect(pasted!.frame).toEqual({ xMm: 50, yMm: 0, wMm: 10, hMm: 4 });
   });
 
-  it('centres a group larger than the label without clamping it', () => {
+  it('centers a group larger than the label without clamping it', () => {
     copyElementsToClipboard([shapeAt(0, 0, 80, 4)], runtime);
 
     const [pasted] = pasteElementsFromClipboardAt({ xMm: 30, yMm: 15 }, 60, 30, runtime);

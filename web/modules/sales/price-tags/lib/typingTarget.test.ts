@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { isTypingTarget } from './typingTarget';
 
 describe('isTypingTarget', () => {
-  it('recognises typing targets', () => {
+  it('recognizes typing targets', () => {
     expect(isTypingTarget({ tagName: 'INPUT' })).toBe(true);
     expect(isTypingTarget({ tagName: 'TEXTAREA' })).toBe(true);
     expect(isTypingTarget({ tagName: 'SELECT' })).toBe(true);

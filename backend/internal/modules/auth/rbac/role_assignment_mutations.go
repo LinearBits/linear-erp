@@ -382,6 +382,16 @@ func (s *Service) mutateRoleAssignment(
 				return ownErr
 			}
 		}
+		// Turning a role back on gives it again, so it is judged as when it was
+		// first given: the role may since have been deleted, or grant more than
+		// this caller may give.
+		switchedOn := metadata.isActive && metadata.status == "active" && !wasEffective &&
+			(!userRoleAdministrativelyActive(row) || req.ValidFrom != nil || req.ExpiresAt != nil)
+		if switchedOn && !roleChanged {
+			if _, giveErr := s.assignableRole(txCtx, roleID, roleType, rowTenantID, rowCompanyID); giveErr != nil {
+				return giveErr
+			}
+		}
 		willBeEffective := assignmentMetadataEffective(metadata, time.Now().UTC())
 		if metadata.isDefault != nil && *metadata.isDefault && !willBeEffective {
 			if req.IsDefault != nil && *req.IsDefault {

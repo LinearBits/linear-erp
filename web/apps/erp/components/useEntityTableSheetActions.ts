@@ -15,6 +15,7 @@ import { createRetryKey } from '@erp/kit/retryKey';
 import { ErpApiError } from '@erp-platform/api/http';
 import { createEntity, deleteEntity, updateEntity } from '@erp-platform/api/client';
 import { invalidateErpResources } from '@erp-platform/api/useErpResource';
+import { undoableEdit } from '@erp/hooks/undoableEdit';
 import { useErpUndo } from '@erp/hooks/useErpUndo';
 import { actionDoneText, ReasonRequired } from './entityActions';
 import { useUnsavedChanges } from './UnsavedChanges';
@@ -46,7 +47,7 @@ export function useEntityTableSheetActions({
 }: UseEntityTableSheetActionsArgs) {
   const toast = useToast();
   const navigate = useNavigate();
-  const { pushUndo } = useErpUndo();
+  const { pushUndo, versions } = useErpUndo();
 
   const [sheet, setSheet] = useState<SheetState>({ kind: 'closed' });
   const [formError, setFormError] = useState<string | null>(null);
@@ -240,7 +241,7 @@ export function useEntityTableSheetActions({
         for (const key of Object.keys(payload)) {
           priorValues[key] = sheet.record?.[key] ?? null;
         }
-        await updateEntity(
+        const saved = await updateEntity(
           surface.entity,
           id,
           payload,
@@ -248,14 +249,16 @@ export function useEntityTableSheetActions({
         );
         pushUndo({
           label: `Updated ${nounInSentence(surface.noun)}`,
-          undo: async () => {
-            await updateEntity(surface.entity, id, priorValues);
-            invalidateAfterWrite();
-          },
-          redo: async () => {
-            await updateEntity(surface.entity, id, payload);
-            invalidateAfterWrite();
-          },
+          ...undoableEdit({
+            versions,
+            entity: surface.entity,
+            id,
+            edited: sheet.record,
+            saved,
+            before: priorValues,
+            after: payload,
+            onWritten: invalidateAfterWrite,
+          }),
           invalidatePrefixes: [prefix, ...(surface.invalidates ?? [])],
         });
       } else {

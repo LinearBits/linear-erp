@@ -63,7 +63,7 @@ func checkTenderReferences(p saleParams) error {
 		given[ref.Method] = true
 	}
 	if paidWith[tenderMethodCheck] && !given[tenderMethodCheck] {
-		return apperr.Validation("a cheque payment needs the cheque number (payment_details.tender_references)")
+		return apperr.Validation("a check payment needs the check number (payment_details.tender_references)")
 	}
 	return nil
 }

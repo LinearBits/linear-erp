@@ -94,7 +94,7 @@ export function CopyableIdPill({
       )}
       title={`${label}: ${id}`}
     >
-      <span className="text-[10px] font-sans font-semibold tracking-wide text-ink3 uppercase">
+      <span className="text-[12px] font-sans font-semibold tracking-wide text-ink3 uppercase">
         {label}
       </span>
       <span className="truncate">{short}</span>

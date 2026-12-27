@@ -65,7 +65,7 @@ export function ProductPartRow({
           )}
         </Field>
         {sizes && sizes.length > 0 && (
-          <Field label="Size or colour" required dense>
+          <Field label="Size or color" required dense>
             <select
               className={cn(INPUT_CLS, 'erp-select')}
               value={part.variantId}

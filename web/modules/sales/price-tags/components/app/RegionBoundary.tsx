@@ -1,5 +1,5 @@
-import type { ReactNode } from 'react';
-import { RotateCwIcon, TriangleAlertIcon } from 'lucide-react';
+import { Suspense, type ReactNode } from 'react';
+import { Loader2Icon, RotateCwIcon, TriangleAlertIcon } from 'lucide-react';
 import { PanelBoundary } from '@erp/components/PanelBoundary';
 import './regionBoundary.css';
 import type { JSX } from 'react';
@@ -71,6 +71,18 @@ export function dialogFallback(
   };
 }
 
+/** Stands in for a dialog whose code is still loading. */
+export function DialogLoading({ name }: { name: string }): JSX.Element {
+  return (
+    <div className="region-dialog region-dialog--loading" role="presentation">
+      <p className="region-dialog__status" role="status">
+        <Loader2Icon size={16} aria-hidden="true" />
+        Opening {name}…
+      </p>
+    </div>
+  );
+}
+
 export function DialogBoundary({
   name,
   onClose,
@@ -82,7 +94,7 @@ export function DialogBoundary({
 }): JSX.Element {
   return (
     <PanelBoundary what={`the ${name} dialog`} fallback={dialogFallback(name, onClose)}>
-      {children}
+      <Suspense fallback={<DialogLoading name={name} />}>{children}</Suspense>
     </PanelBoundary>
   );
 }

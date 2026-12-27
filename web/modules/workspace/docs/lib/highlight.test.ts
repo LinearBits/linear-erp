@@ -9,7 +9,7 @@ describe('highlightCode', () => {
     expect(grammarFor('')).toBeUndefined();
   });
 
-  it('returns light and dark colours per token, line by line', async () => {
+  it('returns light and dark colors per token, line by line', async () => {
     const lines = await highlightCode('package main\nfunc main() {}', 'go');
     expect(lines).toHaveLength(2);
     expect(lines?.map((line) => line.map((token) => token.content).join(''))).toEqual([

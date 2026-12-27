@@ -10,6 +10,7 @@ import { CustomFieldInputs } from '@erp/components/CustomFields';
 import { FieldInput } from '@erp/components/EntityForm';
 import { ErpPage, ErpPanel } from '@erp/components/ErpPage';
 import { ErpStack } from '@erp/components/PageKit';
+import { useUnsavedChanges } from '@erp/components/UnsavedChanges';
 import {
   BILL_DATE,
   BILL_FILE_ACCEPT,
@@ -127,6 +128,15 @@ export default function ReadBillPage() {
   const [problems, setProblems] = useState<readonly string[]>([]);
   const [duplicate, setDuplicate] = useState<ExistingBill | null>(null);
   const [saved, setSaved] = useState<SavedBill | null>(null);
+  const [touched, setTouched] = useState(false);
+  const { guard, prompt } = useUnsavedChanges(
+    draft !== null && !saved && (read !== null || touched || custom.dirty),
+    {
+      title: 'Start over?',
+      body: 'This bill is not saved. Starting over clears everything entered here.',
+      confirmLabel: 'Start over',
+    },
+  );
   const inFlight = useRef<AbortController | null>(null);
   const picker = useRef<HTMLInputElement>(null);
 
@@ -158,6 +168,7 @@ export default function ReadBillPage() {
     setProblems([]);
     setDuplicate(null);
     setSaved(null);
+    setTouched(false);
     if (picker.current) picker.current.value = '';
   };
 
@@ -203,6 +214,7 @@ export default function ReadBillPage() {
 
   const change = (patch: Partial<BillDraft>) => {
     setDraft((current) => (current ? { ...current, ...patch } : current));
+    setTouched(true);
     setProblems([]);
     setDuplicate(null);
   };
@@ -454,7 +466,7 @@ export default function ReadBillPage() {
                     posted until you issue the bill.
                   </p>
                   <div className="flex flex-wrap gap-2">
-                    <Btn disabled={busy === 'saving'} onClick={startOver}>
+                    <Btn disabled={busy === 'saving'} onClick={() => guard(startOver)}>
                       Start over
                     </Btn>
                     <Btn
@@ -511,6 +523,7 @@ export default function ReadBillPage() {
           </ErpPanel>
         )}
       </ErpStack>
+      {prompt}
     </ErpPage>
   );
 }

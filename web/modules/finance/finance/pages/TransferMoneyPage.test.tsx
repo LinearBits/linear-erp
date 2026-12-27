@@ -182,7 +182,7 @@ describe('Transfer money', () => {
 });
 
 describe('Record payment', () => {
-  it('names the account the money comes out of and the cheque number', async () => {
+  it('names the account the money comes out of and the check number', async () => {
     renderAt(<RecordPaymentPage />, '?kind=disbursement&party=s1&amount=40');
     expect(options(/^Paid from/)).toEqual([
       'The usual account for this method',
@@ -192,7 +192,7 @@ describe('Record payment', () => {
       '2050 Company Visa',
     ]);
     type(/^Paid from/, 'euro');
-    type(/^Cheque or transfer number/, ' CHQ-88 ');
+    type(/^Check or transfer number/, ' CHQ-88 ');
     fireEvent.submit(screen.getByLabelText(/^Amount/).closest('form') as HTMLFormElement);
     await waitFor(() =>
       expect(mocks.create).toHaveBeenCalledWith(
@@ -221,6 +221,6 @@ describe('Record payment', () => {
     expect(value(/^Paid into/)).toBe('bank');
     expect(value(/^Method/)).toBe('bank_transfer');
     expect(value(/^Date/)).toBe('2026-12-15T12:00');
-    expect(value(/^Cheque or transfer number/)).toBe('TT1');
+    expect(value(/^Check or transfer number/)).toBe('TT1');
   });
 });

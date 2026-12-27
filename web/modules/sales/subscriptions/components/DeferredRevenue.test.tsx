@@ -71,11 +71,11 @@ describe('DeferredRevenue', () => {
     expect(view.container.textContent).toBe('');
   });
 
-  it('shows recognised and deferred revenue and the next month ends', () => {
+  it('shows recognized and deferred revenue and the next month ends', () => {
     read.data = schedule;
     render(<DeferredRevenue enabled />);
     const section = screen.getByText('Deferred revenue').closest('section') as HTMLElement;
-    expect(within(section).getByText(/200\.00 recognised/)).toBeTruthy();
+    expect(within(section).getByText(/200\.00 recognized/)).toBeTruthy();
     expect(within(section).getByText(/1,000\.00 billed ahead of the service/)).toBeTruthy();
     expect(within(section).getByText(dayMediumLabel('2027-03-31'))).toBeTruthy();
     expect(within(section).queryByText(dayMediumLabel('2027-02-28'))).toBeNull();

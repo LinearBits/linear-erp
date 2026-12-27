@@ -77,7 +77,7 @@ func newPaidRestaurant(t *testing.T, payment string) *paidRestaurant {
 		}, onlinepay.NewStripe(p.stripe, ""))
 	})
 	clean := func() {
-		for _, table := range []string{"online_payment_refunds", "online_payment_attempts", "online_payment_events", "online_payment_accounts"} {
+		for _, table := range []string{"online_payment_refund_jobs", "online_payment_refunds", "online_payment_attempts", "online_payment_events", "online_payment_accounts"} {
 			if _, err := p.db.Exec(context.Background(), `DELETE FROM `+table+` WHERE tenant_id = $1`, p.tenantID); err != nil {
 				t.Error(err)
 			}

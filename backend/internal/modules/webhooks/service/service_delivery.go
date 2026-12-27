@@ -84,49 +84,14 @@ func (s *DefaultWebhookService) DeliverWebhook(
 
 	now := time.Now()
 	queueItems := make([]map[string]any, 0, len(hooks))
-	var deliveryErrors []error
 	for _, hook := range hooks {
 		hookURL, _ := hook["url"].(string)
-		hookSecretStored, _ := hook["secret"].(string)
-		hookSecret, err := s.resolveHookSecret(hookSecretStored)
-		if err != nil {
-			deliveryErrors = append(deliveryErrors, fmt.Errorf("resolve secret for webhook %s: %w", conv.AsString(hook["id"]), err))
-			_ = logging.LogInfraErrorAndReturn(
-				ctx,
-				"webhook.delivery.secret_decrypt_failed",
-				"webhook.service",
-				"decrypt_secret",
-				err,
-			)
-			continue
-		}
+		// Copied sealed: the worker opens it, and a secret that cannot be
+		// opened uses up that hook's own retries.
+		hookSecret, _ := hook["secret"].(string)
 		hookID, _ := hook["id"].(string)
 
 		if hookURL == "" {
-			continue
-		}
-
-		storedSecret, encErr := s.crypto.encrypt(hookSecret)
-		if encErr != nil {
-			deliveryErrors = append(deliveryErrors, fmt.Errorf("encrypt delivery secret for webhook %s: %w", hookID, encErr))
-			_ = logging.LogInfraErrorAndReturn(
-				ctx,
-				"webhook.delivery.secret_encrypt_failed",
-				"webhook.service",
-				"encrypt_secret",
-				encErr,
-			)
-			continue
-		}
-		if len(storedSecret) > 255 {
-			deliveryErrors = append(deliveryErrors, fmt.Errorf("delivery secret for webhook %s exceeds the supported length", hookID))
-			_ = logging.LogInfraErrorAndReturn(
-				ctx,
-				"webhook.delivery.secret_too_long",
-				"webhook.service",
-				"check_secret_length",
-				fmt.Errorf("encrypted secret length %d exceeds queue column limit (255); skipping hook %s", len(storedSecret), hookID),
-			)
 			continue
 		}
 
@@ -137,7 +102,7 @@ func (s *DefaultWebhookService) DeliverWebhook(
 			"company_id":  companyID,
 			"event":       event,
 			"url":         hookURL,
-			"secret":      storedSecret,
+			"secret":      hookSecret,
 			"payload":     payload,
 			"status":      "pending",
 			"attempts":    0,
@@ -146,12 +111,12 @@ func (s *DefaultWebhookService) DeliverWebhook(
 		})
 	}
 	if len(queueItems) == 0 {
-		return errors.Join(deliveryErrors...)
+		return nil
 	}
 	if err := s.repo.EnqueueDeliveries(ctx, queueItems); err != nil {
 		return logging.LogInfraErrorAndReturn(ctx, "webhook.delivery.enqueue_failed", "webhook.service", "enqueue_batch", err)
 	}
-	return errors.Join(deliveryErrors...)
+	return nil
 }
 
 // deliveryQueueID is the queue row id for one event and hook. For a bus event

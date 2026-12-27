@@ -59,7 +59,7 @@ function SchemaFieldChips({
           className={cn(
             focusRing,
             RADIUS_CTRL,
-            'inline-flex items-center gap-1 border border-edge bg-panel2 px-1.5 py-0.5 font-mono text-[11px] text-ink hover:border-accent hover:text-accent',
+            'inline-flex items-center gap-1 border border-edge bg-panel2 px-1.5 py-0.5 font-mono text-[12px] text-ink hover:border-accent hover:text-accent',
           )}
         >
           <CopyIcon aria-hidden="true" className="size-2.5 opacity-60" />

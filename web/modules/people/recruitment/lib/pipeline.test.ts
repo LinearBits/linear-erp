@@ -58,7 +58,7 @@ describe('recruitment pipeline', () => {
     expect(toPosting({ id: 'p', closing_date: '2026-12-01' })?.closingDate).toBe('2026-12-01');
   });
 
-  it('recognises applications mirrored from Linear Jobs and links only same-origin /jobs/ paths', () => {
+  it('recognizes applications mirrored from Linear Jobs and links only same-origin /jobs/ paths', () => {
     const href = '/jobs/employer/candidates?org=org-1&applicant=sub-1';
     expect(linearJobsOrigin({ id: 'a' })).toBeNull();
     expect(linearJobsOrigin({ id: 'a', external_source: 'csv', resume_url: href })).toBeNull();

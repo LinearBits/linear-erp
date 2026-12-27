@@ -43,8 +43,8 @@ export const RULE_GROUPS: readonly RuleGroup[] = [
           },
           {
             key: 'offer_check',
-            label: 'Offer cheques',
-            hint: 'The cashier types the cheque number.',
+            label: 'Offer checks',
+            hint: 'The cashier types the check number.',
             type: 'boolean',
             defaultValue: false,
           },

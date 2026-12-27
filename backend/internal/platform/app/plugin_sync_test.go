@@ -171,7 +171,7 @@ func TestModuleSyncStore_AliasedModuleRestoresTombstonedCatalogueRow(t *testing.
 		t.Fatalf("first call should update alias row, got %s", execCalls[0].sql)
 	}
 	if !strings.Contains(execCalls[1].sql, "deleted_at = NULL") {
-		t.Fatalf("second call should restore the latest catalogue row, got %s", execCalls[1].sql)
+		t.Fatalf("second call should restore the latest catalog row, got %s", execCalls[1].sql)
 	}
 }
 

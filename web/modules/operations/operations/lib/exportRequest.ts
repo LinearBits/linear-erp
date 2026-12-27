@@ -48,13 +48,14 @@ interface ExportForm {
   readonly entity: ExportableEntity;
   readonly customEntity: string;
   readonly format: ExportFormat;
-  readonly columns: string;
+  readonly columns: readonly string[];
   readonly filters: string;
 }
 
 /**
  * The export request for the form: a custom entity name wins over the picked
- * one, blank columns or filter send none, and a filter must be a JSON object
+ * one, no columns or filter send none (a JSON file always has every column), and
+ * a filter must be a JSON object
  * (`null`, `0`, `false` and `''` count as none).
  */
 export function exportRequest(
@@ -66,22 +67,22 @@ export function exportRequest(
     try {
       value = JSON.parse(form.filters);
     } catch {
-      return { filterError: 'The filter is not valid JSON.' };
+      return {
+        filterError: 'The filter is not written correctly. Use the form {"status": "active"}.',
+      };
     }
     if (value && (typeof value !== 'object' || Array.isArray(value))) {
-      return { filterError: 'The filter must be a JSON object, like {"status": "active"}.' };
+      return {
+        filterError: 'The filter must name a field and its value, like {"status": "active"}.',
+      };
     }
     filters = value ? (value as Record<string, unknown>) : null;
   }
-  const columns = form.columns
-    .split(',')
-    .map((c) => c.trim())
-    .filter(Boolean);
   return {
     request: {
       entity_name: form.customEntity.trim() || form.entity,
       format: form.format,
-      ...(columns.length > 0 ? { columns } : {}),
+      ...(form.format === 'csv' && form.columns.length > 0 ? { columns: form.columns } : {}),
       ...(filters ? { filters } : {}),
     },
   };

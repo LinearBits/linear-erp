@@ -85,6 +85,23 @@ const press = (name: string) =>
 const saved = () => call.mock.calls.filter(([name]) => name === 'saveOnlinePayments');
 
 describe('Online payments', () => {
+  it('keeps what is typed in one field when another is saved', async () => {
+    state.account = { ...connected, webhook_secret_set: true };
+    await show();
+    const value = (label: string) => (screen.getByLabelText(label) as HTMLInputElement).value;
+    type('Signing secret', SECRET);
+    type('Secret key', KEY);
+    await act(async () =>
+      fireEvent.click(screen.getByRole('switch', { name: /Let customers pay invoices online/ })),
+    );
+    expect([value('Secret key'), value('Signing secret')]).toEqual([KEY, SECRET]);
+    await press('Check and replace the key');
+    expect([value('Secret key'), value('Signing secret')]).toEqual(['', SECRET]);
+    type('Secret key', KEY);
+    await press('Save the signing secret');
+    expect([value('Secret key'), value('Signing secret')]).toEqual([KEY, '']);
+  });
+
   it('connects an account in three steps and never shows the key again', async () => {
     await show();
     expect(screen.getByText(/this system never holds your money/)).toBeTruthy();
@@ -127,6 +144,27 @@ describe('Online payments', () => {
     );
     expect(call).toHaveBeenCalledWith('saveOnlinePayments', { pay_invoices: true });
     expect(await screen.findByText(/Customers can pay invoices online\./)).toBeTruthy();
+  });
+
+  it('says that a key of another account needs its own signing secret', async () => {
+    state.account = { ...connected, webhook_secret_set: true, pay_invoices: true };
+    await show();
+    type('Secret key', KEY);
+    await press('Check and replace the key');
+    expect(screen.queryByText(/The old signing secret was removed/)).toBeNull();
+
+    call.mockImplementationOnce(async () => {
+      state.account = { ...connected };
+      return { account: state.account };
+    });
+    type('Secret key', KEY);
+    await press('Check and replace the key');
+    expect(screen.getByRole('status', { name: 'Signing secret needed' }).textContent).toContain(
+      'The old signing secret was removed',
+    );
+    type('Signing secret', SECRET);
+    await press('Save the signing secret');
+    expect(screen.queryByText(/The old signing secret was removed/)).toBeNull();
   });
 
   it('lets guests pay online orders with a switch of its own, off until asked', async () => {
@@ -257,6 +295,26 @@ describe('Online payments', () => {
     type('Secret key', KEY);
     await press('Check and connect');
     expect(screen.getByText(/^This looks like a Stripe key\./)).toBeTruthy();
+
+    // A key that does not say its account needs an answer first.
+    const PLAIN_KEY = 'sk_' + 'Ab1-'.repeat(12) + '4321';
+    type('Secret key', PLAIN_KEY);
+    await press('Check and connect');
+    expect(screen.getByText('Choose sandbox or live.')).toBeTruthy();
+    expect(call).not.toHaveBeenCalledWith('saveOnlinePayments', expect.anything());
+    fireEvent.change(screen.getByLabelText('Account of this key'), { target: { value: 'live' } });
+    await press('Check and connect');
+    expect(call).toHaveBeenCalledWith('saveOnlinePayments', {
+      provider: 'revolut',
+      secret_key: PLAIN_KEY,
+      live: true,
+    });
+    state.account = null;
+    cleanup();
+    resetErpResourcesForTests();
+    call.mockClear();
+    await show();
+    fireEvent.change(screen.getByLabelText('Payment provider'), { target: { value: 'revolut' } });
 
     type('Secret key', REV_KEY);
     await press('Check and connect');

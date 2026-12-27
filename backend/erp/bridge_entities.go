@@ -33,7 +33,6 @@ type erpEntitySession struct {
 	auth      plugincaps.AuthorizationPort
 	repo      plugincaps.CRUDPort
 	access    *entityaccess.Service
-	preloaded map[string]bool
 }
 
 func (r *Runtime) openERPEntitySession(
@@ -103,12 +102,6 @@ func (r *Runtime) openERPEntitySession(
 		services.Deps.TxMgr,
 	)
 	access := entityaccess.New(repo, services.Deps.TxMgr, auth, resolver)
-	preloaded := make(map[string]bool, len(ws.EnabledModules))
-	for _, mod := range ws.EnabledModules {
-		if code := strings.ToLower(strings.TrimSpace(mod)); code != "" {
-			preloaded[code] = true
-		}
-	}
 	return &erpEntitySession{
 		ws:        ws,
 		companyID: cl.CompanyID,
@@ -117,7 +110,6 @@ func (r *Runtime) openERPEntitySession(
 		auth:      auth,
 		repo:      repo,
 		access:    access,
-		preloaded: preloaded,
 	}, nil
 }
 
@@ -132,11 +124,7 @@ func (r *Runtime) resolveERPEntityDef(ctx context.Context, s *erpEntitySession, 
 	}
 	mod, hasMod := s.services.CRUDRegistry.ModuleOwner(def.CanonicalName)
 	if hasMod && mod != "" {
-		enabled := s.preloaded[strings.ToLower(mod)]
-		if !enabled {
-			enabled = r.pluginOn(ctx, s.ws.TenantID, mod)
-		}
-		if !enabled {
+		if !r.pluginOn(ctx, s.ws.TenantID, s.companyID, mod) {
 			return entityregistry.EntityDefinition{}, "", &erpcontract.ClientError{Status: 403, Message: "module for this ERP entity is not enabled in this workspace"}
 		}
 	}
@@ -184,10 +172,7 @@ func (r *Runtime) ListWorkspaceEntities(ctx context.Context, profileID, verified
 			key := strings.ToLower(mod)
 			enabled, known := modEnabled[key]
 			if !known {
-				enabled = s.preloaded[key]
-				if !enabled {
-					enabled = r.pluginOn(ctx, s.ws.TenantID, mod)
-				}
+				enabled = r.pluginOn(ctx, s.ws.TenantID, s.companyID, mod)
 				modEnabled[key] = enabled
 			}
 			if !enabled {
@@ -324,6 +309,10 @@ func (r *Runtime) ListWorkspaceRecords(ctx context.Context, profileID, verifiedE
 	if hasInternalKeys(params.Filters) {
 		return nil, &erpcontract.ClientError{Status: 400, Message: "internal filter keys starting with __ are not allowed"}
 	}
+	sortField := strings.TrimPrefix(strings.TrimSpace(params.Sort), "-")
+	if err := s.access.CheckReadableQuery(s.scoped, def.CanonicalName, params.Filters, sortField); err != nil {
+		return nil, toMCPClientError(err)
+	}
 	limit := params.Limit
 	if limit <= 0 {
 		limit = defaultERPRecordLimit
@@ -353,8 +342,7 @@ func (r *Runtime) ListWorkspaceRecords(ctx context.Context, profileID, verifiedE
 	sortExpr := strings.TrimSpace(params.Sort)
 	if query != "" || sortExpr != "" {
 		if sortExpr != "" {
-			sortCol := strings.TrimPrefix(sortExpr, "-")
-			if !entitypolicy.IsAllowedSortField(def.CanonicalName, sortCol) {
+			if !entitypolicy.IsAllowedSortField(def.CanonicalName, sortField) {
 				return nil, &erpcontract.ClientError{Status: 400, Message: "unsupported sort field for " + def.CanonicalName}
 			}
 		} else {

@@ -1,6 +1,7 @@
 import { humanize } from '@erp/kit/entity';
 import { summarizePermissions, type PermissionLine } from './roles';
 import { canonicalAction, canonicalArea, resourceLabel } from './permissionAreas';
+import type { RoleSettings } from './roleRules';
 
 /**
  * Roles × resources, read-only. Every role's grants are reduced to canonical
@@ -46,13 +47,71 @@ export function indexGrants(lines: readonly PermissionLine[]): GrantIndex {
   return index;
 }
 
-/** The grant a role has on `resource`, falling back to its `*` row like the ERP does. */
+/**
+ * The grant a role has on `resource`. As on the server, a row for the area
+ * replaces the `*` row, so a role with everything can still be held to less there.
+ */
 export function grantFor(index: GrantIndex, resource: string): Grant {
-  const own = index.get(resource);
-  const star = index.get('*');
-  if (own?.all || star?.all) return ALL;
-  if (!own && !star) return NONE;
-  return { all: false, actions: new Set([...(star?.actions ?? []), ...(own?.actions ?? [])]) };
+  const grant = index.get(resource) ?? index.get('*');
+  if (!grant) return NONE;
+  return grant.all ? ALL : grant;
+}
+
+/** What "every action" stands for once one of them is taken away. */
+const EVERY_ACTION = [
+  ...MATRIX_ACTIONS,
+  'access',
+  'approve',
+  'archive',
+  'assign',
+  'configure',
+  'export',
+  'import',
+  'manage',
+  'publish',
+  'receive',
+  'restore',
+  'void',
+];
+
+/**
+ * What a custom role allows in the end: the built-in role underneath, then its
+ * own grants and refusals, less what it never allows.
+ */
+export function customRoleGrants(settings: RoleSettings): GrantIndex {
+  const base = indexGrants(
+    Object.entries(settings.base).map(([resource, actions]) => ({
+      resource,
+      actions: [...actions],
+    })),
+  );
+  const areas = new Set([
+    ...base.keys(),
+    ...settings.permissions.map((p) => p.resource),
+    ...settings.never.map((n) => canonicalArea(n.resource)).filter((area) => area !== '*'),
+  ]);
+  const index = new Map<string, Grant>();
+  for (const area of areas) {
+    const under = grantFor(base, area);
+    const own = settings.permissions.filter((p) => p.resource === area);
+    const never = settings.never
+      .filter((n) => n.resource === '*' || canonicalArea(n.resource) === area)
+      .map((n) => canonicalAction(n.action));
+    const refused = new Set([...own.filter((p) => !p.granted).map((p) => p.action), ...never]);
+    if (refused.has('*')) {
+      index.set(area, NONE);
+      continue;
+    }
+    if (under.all && refused.size === 0) {
+      index.set(area, ALL);
+      continue;
+    }
+    const actions = new Set(under.all ? EVERY_ACTION : under.actions);
+    for (const p of own) if (p.granted) actions.add(p.action);
+    for (const action of refused) actions.delete(action);
+    index.set(area, { all: false, actions });
+  }
+  return index;
 }
 
 export function grants(grant: Grant, action: string): boolean {

@@ -78,10 +78,11 @@ func (r *Runtime) SyncLearnCourseProgress(ctx context.Context, progress LearnCou
 	enabled := map[string]bool{}
 	var errs []error
 	for _, ref := range refs {
-		on, known := enabled[ref.TenantID]
+		company := ref.TenantID + "/" + ref.CompanyID
+		on, known := enabled[company]
 		if !known {
-			on = r.pluginOn(ctx, ref.TenantID, trainingPluginID)
-			enabled[ref.TenantID] = on
+			on = r.pluginOn(ctx, ref.TenantID, ref.CompanyID, trainingPluginID)
+			enabled[company] = on
 		}
 		if !on {
 			continue
@@ -92,7 +93,7 @@ func (r *Runtime) SyncLearnCourseProgress(ctx context.Context, progress LearnCou
 			StartedAt: progress.StartedAt, CompletedAt: progress.CompletedAt,
 		})
 		if err != nil {
-			errs = append(errs, fmt.Errorf("training enrolment %s: %w", ref.ID, err))
+			errs = append(errs, fmt.Errorf("training enrollment %s: %w", ref.ID, err))
 			continue
 		}
 		switch outcome {
@@ -153,12 +154,14 @@ func (r *Runtime) LearnLinkedProfileIDs(ctx context.Context) ([]string, error) {
 	return trainingservice.ListLearnLinkedProfileIDs(tenant.BypassContext(ctx), r.app.DBPool(), LearnCourseCodePrefix, learnLinkedProfilesPageSize, learnLinkedProfilesMaxRows)
 }
 
-func (r *Runtime) pluginOn(ctx context.Context, tenantID, pluginID string) bool {
+// pluginOn reports whether an app is on for a company, whose own switch wins
+// over the workspace's.
+func (r *Runtime) pluginOn(ctx context.Context, tenantID, companyID, pluginID string) bool {
 	services := r.app.ModuleServices()
 	if services == nil || services.Deps.PluginEnabled == nil {
 		return true
 	}
-	on, err := services.Deps.PluginEnabled(tenant.BypassContext(ctx), tenantID, pluginID)
+	on, err := services.Deps.PluginEnabled(tenant.WithScope(ctx, tenant.Scope{TenantID: tenantID, CompanyID: companyID}), tenantID, pluginID)
 	return err == nil && on
 }
 
@@ -187,7 +190,7 @@ func (r *Runtime) ImportLearnCourses(ctx context.Context, req ImportLearnCourses
 	if err := r.CheckSignIn(ctx, cl.TenantID, cl.UserID); err != nil {
 		return nil, err
 	}
-	if !r.pluginOn(ctx, cl.TenantID, trainingPluginID) {
+	if !r.pluginOn(ctx, cl.TenantID, cl.CompanyID, trainingPluginID) {
 		return nil, &ClientError{Status: 403, Message: "Training is turned off in this workspace."}
 	}
 	scoped := memberScope(ctx, cl)

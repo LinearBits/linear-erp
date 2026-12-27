@@ -96,7 +96,7 @@ export function Monogram({
       data-erp-hue={hueForName(name || '?')}
       className={cn(
         'erp-chip erp-chip--solid font-semibold',
-        size === 'sm' && 'size-6 text-[0.625rem]',
+        size === 'sm' && 'size-6 text-[12px]',
         size === 'md' && 'size-8 text-xs',
         size === 'lg' && 'size-11 text-sm',
       )}

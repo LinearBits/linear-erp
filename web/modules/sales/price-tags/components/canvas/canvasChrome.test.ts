@@ -112,8 +112,8 @@ describe('warningSummary', () => {
   });
 });
 
-describe('colour contrast', () => {
-  it('parses hex and rgb colours', () => {
+describe('color contrast', () => {
+  it('parses hex and rgb colors', () => {
     expect(parseCssColor('#fff')).toEqual({ r: 255, g: 255, b: 255 });
     expect(parseCssColor('#0B57D0')).toEqual({ r: 11, g: 87, b: 208 });
     expect(parseCssColor('#11223380')).toEqual({ r: 17, g: 34, b: 51 });

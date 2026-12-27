@@ -60,6 +60,19 @@ vi.mock('@erp/hooks/useErpSession', async (importOriginal) => ({
   ...(await importOriginal<typeof import('@erp/hooks/useErpSession')>()),
   useErpCan: () => () => true,
 }));
+vi.mock('./ManagerApproval', async (importOriginal) => {
+  const { ManagerApproval } = await importOriginal<typeof import('./ManagerApproval')>();
+  return {
+    ManagerApproval: (props: Parameters<typeof ManagerApproval>[0]) => (
+      <>
+        <ManagerApproval {...props} />
+        <button tabIndex={0} type="button" onClick={() => props.onApproved('token-1')}>
+          Approve it
+        </button>
+      </>
+    ),
+  };
+});
 vi.mock('@linearbits/sdk/ui', async (importOriginal) => ({
   ...(await importOriginal<typeof import('@linearbits/sdk/ui')>()),
   useToast: () => ({ push: vi.fn() }),
@@ -385,5 +398,78 @@ describe('ReturnSheet', () => {
     // Both the cashier's picked return quantity ($10.00 refund) and manager approval prompt survive!
     expect(screen.getByRole('button', { name: /Refund \$10\.00/ })).toBeTruthy();
     expect(screen.getByText('A refund needs a manager')).toBeTruthy();
+  });
+
+  it('refunds nothing before the server has worked the refund out', async () => {
+    const cashSale = { ...SALE, payment_method: 'cash' };
+    state.reads.set('entity:Sale:record:', cashSale);
+    render(
+      <ReturnSheet
+        session={{ id: 'sess-1', register_id: 'reg-1' }}
+        currency="USD"
+        initialSaleId="sale-1"
+        onClose={vi.fn()}
+      />,
+    );
+    fireEvent.click(screen.getByRole('button', { name: 'One more Mug' }));
+    expect((screen.getByRole('button', { name: 'Refund' }) as HTMLButtonElement).disabled).toBe(
+      true,
+    );
+    fireEvent.submit(screen.getByRole('textbox', { name: 'Notes' }).closest('form')!);
+    await settle();
+    expect(state.callErpFunction).not.toHaveBeenCalledWith('processReturn', expect.anything());
+  });
+
+  it('shows the fee of a return past the window once a manager let it in, before refunding', async () => {
+    const cashSale = { ...SALE, payment_method: 'cash' };
+    state.reads.set('entity:Sale:record:', cashSale);
+    const preview = { valid: true, reason: '', reasonCode: '', issues: [], tax: 0 };
+    state.reads.set('pos:return-preview:sale-1:Changed mind:0x1:window-1', {
+      ...preview,
+      subtotal: 8.5,
+      fee: 1.5,
+      net: 8.5,
+    });
+    state.reads.set('pos:return-preview:', {
+      ...preview,
+      valid: false,
+      reason: 'The return window has expired',
+      reasonCode: 'return_window_expired',
+      subtotal: 0,
+      fee: 0,
+      net: 0,
+    });
+    state.callErpFunction.mockImplementation(async (fn: string, body?: unknown) => {
+      if (fn === 'processReturn' && !(body as Record<string, unknown>)['window_override_token']) {
+        throw new ErpApiError('The return window has expired', 422, 'validation', {
+          reason: 'return_window_expired',
+          approval_action: 'return_window_override',
+        });
+      }
+      return { return_id: 'return-1', return_number: 'RET-1', net_refund: 8.5, refunds: [] };
+    });
+    render(
+      <ReturnSheet
+        session={{ id: 'sess-1', register_id: 'reg-1' }}
+        currency="USD"
+        initialSaleId="sale-1"
+        onClose={vi.fn()}
+      />,
+    );
+    fireEvent.click(screen.getByRole('button', { name: 'One more Mug' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Refund' }));
+    await settle();
+    const refunds = () => state.callErpFunction.mock.calls.filter(([fn]) => fn === 'processReturn');
+    expect(refunds()).toHaveLength(1);
+
+    fireEvent.click(screen.getByRole('button', { name: 'Approve it' }));
+    await settle();
+    expect(refunds()).toHaveLength(1);
+    expect(screen.getByText('Restocking fee')).toBeTruthy();
+
+    fireEvent.click(screen.getByRole('button', { name: /Refund \$8\.50/ }));
+    await settle();
+    expect(refunds()).toHaveLength(2);
+    expect(refunds()[1]?.[1]).toMatchObject({ window_override_token: 'token-1' });
   });
 });

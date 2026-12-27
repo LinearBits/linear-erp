@@ -98,7 +98,7 @@ describe('product tabs data', () => {
     expect(map.get('')).toBe(4);
   });
 
-  it('summarises purchases per supplier, latest price and weighted average', () => {
+  it('summarizes purchases per supplier, latest price and weighted average', () => {
     const orders = new Map(
       [
         {

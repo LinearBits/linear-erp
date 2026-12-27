@@ -153,9 +153,7 @@ export default function ReconciliationPage() {
     {
       key: 'session',
       header: 'Session',
-      render: (r) => (
-        <span className="font-mono">{r.sessionNumber || r.sessionId.slice(0, 8) || '—'}</span>
-      ),
+      render: (r) => <span className="font-mono">{r.sessionNumber || '—'}</span>,
     },
     { key: 'cashier', header: 'Cashier', render: (r) => r.cashierName || '—' },
     {

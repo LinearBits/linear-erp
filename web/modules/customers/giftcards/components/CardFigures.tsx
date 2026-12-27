@@ -23,7 +23,7 @@ function owedHint(f: GiftCardFigures, currency: string | undefined): string {
 function expiredHint(f: GiftCardFigures, currency: string | undefined): string {
   const taken = f.recognizedCards > 0 ? `From ${cardsWord(f.recognizedCards)}` : 'Nothing yet';
   if (f.expiredValue <= 0) return `${taken}; no expired balance is waiting`;
-  return `${taken}; ${formatMoney(f.expiredValue, currency)} on ${cardsWord(f.expiredCards)} still waits to be recognised`;
+  return `${taken}; ${formatMoney(f.expiredValue, currency)} on ${cardsWord(f.expiredCards)} still waits to be recognized`;
 }
 
 /**

@@ -39,7 +39,7 @@ describe('DIGITAL_SIZES', () => {
     });
   });
 
-  it('derives millimetres at 300 dpi', () => {
+  it('derives millimeters at 300 dpi', () => {
     expect(DIGITAL_DPI).toBe(300);
     expect(pxToMmAtDigitalDpi(1080)).toBeCloseTo(91.44, 6);
     expect(pxToMmAtDigitalDpi(300)).toBeCloseTo(25.4, 6);

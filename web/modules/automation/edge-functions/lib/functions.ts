@@ -9,6 +9,12 @@ export interface EdgeFunction {
   readonly description: string;
   readonly active: boolean;
   readonly scriptBody: string;
+  readonly updatedAt?: string | undefined;
+}
+
+export function versionOf(record: Readonly<Record<string, unknown>>): string | undefined {
+  const at = record['updated_at'];
+  return typeof at === 'string' ? at : undefined;
 }
 
 export function toEdgeFunction(record: ErpRecord): EdgeFunction {
@@ -19,6 +25,7 @@ export function toEdgeFunction(record: ErpRecord): EdgeFunction {
     description: String(record['description'] ?? ''),
     active: record['active'] === true,
     scriptBody: typeof body === 'string' ? body : '',
+    updatedAt: versionOf(record),
   };
 }
 
@@ -29,6 +36,8 @@ export interface FunctionDraft {
   readonly description: string;
   readonly active: boolean;
   readonly body: string;
+  /** The saved version being edited; a save names it, so it never replaces a newer one. */
+  readonly updatedAt?: string | undefined;
 }
 
 export const EMPTY_DRAFT: FunctionDraft = {
@@ -46,6 +55,7 @@ export function draftFrom(fn: EdgeFunction): FunctionDraft {
     description: fn.description,
     active: fn.active,
     body: fn.scriptBody.trim() ? fn.scriptBody : DEFAULT_BODY,
+    updatedAt: fn.updatedAt,
   };
 }
 
@@ -61,7 +71,12 @@ export function sameDraft(a: FunctionDraft, b: FunctionDraft): boolean {
 }
 
 export function cloneDraft(draft: FunctionDraft): FunctionDraft {
-  return { ...draft, id: '', name: draft.name ? `${draft.name}-copy` : 'new-function' };
+  return {
+    ...draft,
+    id: '',
+    name: draft.name ? `${draft.name}-copy` : 'new-function',
+    updatedAt: undefined,
+  };
 }
 
 /** Fills the draft from a starter; a saved function keeps its name. */

@@ -37,7 +37,7 @@ func (j *ReorderJob) RunDaily(ctx context.Context) error {
 		return err
 	}
 	runID := "daily:" + j.now().UTC().Format(time.DateOnly)
-	drafted, failed := 0, 0
+	drafted, skipped, failed := 0, 0, 0
 	for _, company := range companies {
 		if !pluginkit.CompanyHasApps(ctx, j.pluginEnabled, company.TenantID, company.CompanyID, "purchasing") {
 			continue
@@ -50,9 +50,10 @@ func (j *ReorderJob) RunDaily(ctx context.Context) error {
 			continue
 		}
 		drafted += len(out.Orders)
+		skipped += len(out.Skipped)
 	}
 	logging.InfraEvent(ctx, slog.LevelInfo, "purchasing.reorder_drafts.completed",
-		slog.Int("orders", drafted), slog.Int("companies_failed", failed))
+		slog.Int("orders", drafted), slog.Int("skipped", skipped), slog.Int("companies_failed", failed))
 	if failed > 0 {
 		return fmt.Errorf("purchase orders could not be drafted for %d companies", failed)
 	}

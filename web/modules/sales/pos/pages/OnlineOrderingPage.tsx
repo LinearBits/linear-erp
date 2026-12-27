@@ -22,6 +22,7 @@ import { ErpFormError } from '@erp/components/ErpFormError';
 import { ErpPage } from '@erp/components/ErpPage';
 import { LoadFailed } from '@erp/components/HubParts';
 import { ErpGrid, ErpSection, ErpStack, ErpSwitch } from '@erp/components/PageKit';
+import { NumberBox } from '@erp/components/NumberBox';
 import { RefPicker } from '@erp/components/RefPicker';
 import { RefreshButton } from '@erp/components/RefreshButton';
 import { ConfirmDialog } from '@erp/components/Sheet';
@@ -283,14 +284,7 @@ export default function OnlineOrderingPage() {
                 label={currency ? `Smallest order (${currency})` : 'Smallest order'}
                 hint="Without the delivery fee. 0 for any order."
               >
-                <TextInput
-                  type="number"
-                  inputMode="decimal"
-                  min="0"
-                  step="any"
-                  value={String(draft.min_order)}
-                  onChange={(e) => set('min_order', Number(e.target.value))}
-                />
+                <NumberBox value={draft.min_order} onValue={(next) => set('min_order', next)} />
               </Field>
               <Field label="Branch" hint="Whose tills get the orders. Empty: every till.">
                 <RefPicker

@@ -28,6 +28,7 @@ import (
 	systemhttp "github.com/LinearBits/linear-erp/internal/modules/system/handlers/http"
 	systemservice "github.com/LinearBits/linear-erp/internal/modules/system/service"
 	"github.com/LinearBits/linear-erp/internal/platform/onlinepay"
+	"github.com/LinearBits/linear-erp/internal/platform/plugincaps"
 	"github.com/LinearBits/linear-erp/internal/platform/pluginkit"
 	"github.com/LinearBits/linear-erp/internal/platform/tenant"
 )
@@ -45,6 +46,7 @@ type revolutSim struct {
 	mu     sync.Mutex
 	keys   map[string]bool
 	orders map[string]*revolutOrderSim
+	hosts  []string
 }
 
 func newRevolutSim() *revolutSim {
@@ -60,6 +62,7 @@ func (s *revolutSim) Do(_ context.Context, r *http.Request) (*http.Response, err
 	}
 	s.mu.Lock()
 	defer s.mu.Unlock()
+	s.hosts = append(s.hosts, r.URL.Host)
 	key := strings.TrimPrefix(r.Header.Get("Authorization"), "Bearer ")
 	if !s.keys[key] {
 		return jsonResponse(http.StatusUnauthorized, `{"code":"unauthorized","message":"bad key"}`), nil
@@ -169,8 +172,9 @@ func TestOnlinePayment_RevolutConnectPayWebhookAndRefund(t *testing.T) {
 			onlinepay.NewRevolut(rev, "", ""),
 		)
 	})
+	sf.deps.Registry.Register(plugincaps.CapTaxCalculation, integrationTaxPort(sf.owner))
 	financeservice.HandleOnlineInvoicePayments(sf.deps.OnlinePay, sf.books)
-	financeservice.RegisterOnlinePaymentFunctions(sf.registered, sf.deps.OnlinePay)
+	financeservice.RegisterOnlinePaymentFunctions(sf.registered, sf.deps.OnlinePay, sf.books)
 	financeservice.RegisterOnlineRefundFunctions(sf.registered, sf.deps.OnlinePay, sf.books)
 	systemservice.RegisterOnlinePaymentFunctions(sf.registered, sf.deps)
 	r := chi.NewRouter()
@@ -255,9 +259,14 @@ func TestOnlinePayment_RevolutConnectPayWebhookAndRefund(t *testing.T) {
 	require.Equal(t, "revolut|paid|195|EUR", sf.text(`SELECT provider || '|' || status || '|' || fee_minor || '|' || fee_currency FROM online_payment_attempts WHERE reference_id = $1`, invoiceID))
 	require.NotEmpty(t, sf.text(`SELECT COALESCE(webhook_seen_at::text, '') FROM online_payment_accounts WHERE company_id = $1`, sf.company))
 
-	// Staff issues a partial refund (50 EUR) from ERP through Revolut.
+	// Staff credits the returned item and refunds it (50 EUR) from ERP through Revolut.
+	_, err = sf.books.Invoices().Create(tenant.WithScope(sf.ctx, admin), map[string]any{
+		"invoice_type": "credit_note", "status": "sent", "customer_id": customerID, "credited_invoice_id": invoiceID, "currency": "EUR",
+		"items": []any{map[string]any{"description": "Returned item", "quantity": 1, "unit_price": 50, "tax_rate": 0}},
+	})
+	require.NoError(t, err)
 	code, refOut := sf.call(admin, "refundOnlineInvoicePayment", map[string]any{
-		"invoice_id": invoiceID, "amount": 50, "reason": "Returned item",
+		"invoice_id": invoiceID, "amount": 50, "reason": "Returned item", "idempotency_key": "returned-item",
 	})
 	require.Equal(t, http.StatusOK, code, refOut)
 	require.NotEmpty(t, refOut["payment_id"])
@@ -275,4 +284,39 @@ func TestOnlinePayment_RevolutConnectPayWebhookAndRefund(t *testing.T) {
 	require.Equal(t, "stripe", swAcc["provider"])
 	require.Equal(t, false, swAcc["webhook_secret_set"])
 	require.Nil(t, swAcc["webhook_seen_at"])
+}
+
+// A key that does not say whether it is a sandbox key is kept once somebody
+// says so, and then used against that Revolut.
+func TestOnlinePayment_RevolutKeyThatDoesNotSayItsMode(t *testing.T) {
+	rev := newRevolutSim()
+	sf := newSharedFlow(t, func(d *pluginkit.ServiceDeps) {
+		d.OnlinePay = onlinepay.New(d.Config, d.DB, d.TxMgr, nil, func(context.Context) time.Time { return time.Now() },
+			onlinepay.NewStripe(newStripeSim(), ""), onlinepay.NewRevolut(rev, "", ""))
+	})
+	systemservice.RegisterOnlinePaymentFunctions(sf.registered, sf.deps)
+	admin := tenant.Scope{TenantID: sf.tenantID, CompanyID: sf.company, UserID: sf.maker, Role: "tenant_admin"}
+	key := "sk_" + strings.Repeat("Ab1-", 12) + "9_zZ"
+	rev.keys[key] = true
+
+	code, out := sf.call(admin, "saveOnlinePayments", map[string]any{"provider": "revolut", "secret_key": key})
+	require.Equal(t, http.StatusUnprocessableEntity, code, out)
+	require.Contains(t, fmt.Sprint(out), "sandbox or your live account")
+	require.Empty(t, rev.hosts)
+
+	for _, mode := range []struct {
+		live bool
+		host string
+	}{{false, "sandbox-merchant.revolut.com"}, {true, "merchant.revolut.com"}} {
+		rev.hosts = nil
+		code, out = sf.call(admin, "saveOnlinePayments", map[string]any{"provider": "revolut", "secret_key": key, "live": mode.live})
+		require.Equal(t, http.StatusOK, code, out)
+		account := out["account"].(map[string]any)
+		require.Equal(t, mode.live, account["live"])
+		require.Equal(t, "9_zZ", account["key_hint"])
+		for _, host := range rev.hosts {
+			require.Equal(t, mode.host, host)
+		}
+		require.NotEmpty(t, rev.hosts)
+	}
 }

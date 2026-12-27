@@ -263,7 +263,7 @@ export function ProductVariantsTab({
           empty={{
             icon: <Wand2Icon />,
             title: 'No variants',
-            hint: 'Sizes, colours and other versions each get their own SKU and stock. Generate them from attributes.',
+            hint: 'Sizes, colors and other versions each get their own SKU and stock. Generate them from attributes.',
           }}
         />
       )}

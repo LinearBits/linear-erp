@@ -85,7 +85,7 @@ function EmptyBoard({
       hint="Every widget is hidden. Pick the ones you want back."
       action={
         <Btn ref={customiseRef} variant="primary" onClick={onCustomise}>
-          Customise
+          Customize
         </Btn>
       }
     />
@@ -104,7 +104,7 @@ function ArrangeHint() {
     >
       <MoveIcon aria-hidden="true" className="size-4 shrink-0 text-accent" strokeWidth={1.5} />
       Drag a widget by its bar to move it, or use its arrows. S, M and L set its width. Hidden
-      widgets come back from Customise.
+      widgets come back from Customize.
     </p>
   );
 }
@@ -376,11 +376,11 @@ export default function DashboardPage() {
                   onClick={() => setCustomising(true)}
                   aria-label={
                     hiddenCount > 0
-                      ? `Customise the dashboard (${formatCount(hiddenCount)} hidden)`
-                      : 'Customise the dashboard'
+                      ? `Customize the dashboard (${formatCount(hiddenCount)} hidden)`
+                      : 'Customize the dashboard'
                   }
                 >
-                  Customise
+                  Customize
                   {hiddenCount > 0 && (
                     <span className="ms-1 rounded bg-surface-200 px-1.5 font-mono text-foreground tabular-nums">
                       {formatCount(hiddenCount)}

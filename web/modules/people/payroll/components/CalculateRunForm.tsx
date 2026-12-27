@@ -1,7 +1,16 @@
 import { useEffect, useMemo, useRef, useState, type FormEvent } from 'react';
 import { Link } from 'react-router-dom';
 import { CalculatorIcon } from 'lucide-react';
-import { Btn, chromeText, cn, Field, focusRing, TextInput, useToast } from '@linearbits/sdk/ui';
+import {
+  Btn,
+  chromeText,
+  cn,
+  Field,
+  focusRing,
+  Notice,
+  TextInput,
+  useToast,
+} from '@linearbits/sdk/ui';
 import {
   addDays,
   dayMediumLabel,
@@ -20,7 +29,7 @@ import { useQueryParam } from '@erp/hooks/useQueryParam';
 import { ErpFormError, focusFirstInvalid } from '@erp/components/ErpFormError';
 import { ErpSection, ErpStack, ErpToolbar } from '@erp/components/PageKit';
 import { Segments } from '@erp/components/Segments';
-import { PAY_ITEMS_PATH, runDetailPath } from '../lib/paths';
+import { PAY_ITEMS_PATH, runDetailPath, TAX_BRACKETS_PATH } from '../lib/paths';
 
 const DATE_FIELD = 'w-full sm:w-40';
 
@@ -98,7 +107,10 @@ export function CalculateRunForm({
     runType === 'final' && validRange ? `entity:Employee:left:${periodStart}:${periodEnd}` : null,
     (signal) =>
       listEntities('Employee', {
-        filter: { termination_date: { $gte: periodStart, $lte: periodEnd } },
+        filter: {
+          termination_date: { $gte: periodStart, $lte: periodEnd },
+          include_archived: true,
+        },
         sort: 'termination_date',
         size: 200,
         fields: ['id', 'full_name', 'termination_date'],
@@ -114,6 +126,14 @@ export function CalculateRunForm({
         fields: ['id'],
         signal,
       }),
+  );
+  const bands = useReviewResource('entity:PayrollTaxBracket:any-active', (signal) =>
+    listEntities('PayrollTaxBracket', {
+      filter: { is_active: true },
+      size: 1,
+      fields: ['id'],
+      signal,
+    }),
   );
   const people = leavers.data?.items ?? [];
   const chosen = people.map((p) => String(p.id ?? '')).filter((id) => left.has(id));
@@ -181,6 +201,24 @@ export function CalculateRunForm({
       description={ABOUT[runType]}
     >
       <ErpStack as="form" tight ref={formRef} onSubmit={(e) => void calculate(e)}>
+        {bands.data?.total === 0 && (
+          <Notice
+            badge="Setup"
+            badgeTone="warning"
+            title="Add your income tax bands first"
+            description={
+              <>
+                A run fails without them. One 0% band with no upper limit means no income tax.{' '}
+                <Link
+                  className={cn(focusRing, 'font-medium text-accent hover:underline')}
+                  to={TAX_BRACKETS_PATH}
+                >
+                  Open tax brackets
+                </Link>
+              </>
+            }
+          />
+        )}
         {error && <ErpFormError>{error}</ErpFormError>}
         <Segments
           label="What this run pays"

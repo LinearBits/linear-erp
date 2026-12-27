@@ -174,32 +174,32 @@ export function TerminalLockStatusBar({
       )}
     >
       <div className="flex flex-wrap items-center gap-x-3 gap-y-1">
-        <span className="inline-flex items-center gap-1 font-mono text-[0.6875rem]">
+        <span className="inline-flex items-center gap-1 font-mono text-[12px]">
           {offline ? (
             <WifiOffIcon aria-hidden="true" className="size-3 text-warn" />
           ) : (
             <WifiIcon aria-hidden="true" className="size-3 text-good" />
           )}
-          {offline ? 'Offline cache' : 'Connected'}
+          {offline ? 'Offline' : 'Connected'}
         </span>
         {registerId && (
-          <span className="inline-flex items-center gap-1 font-mono text-[0.6875rem]">
-            REG {registerId.slice(0, 8)}
+          <span className="inline-flex items-center gap-1 font-mono text-[12px]">
+            Register ID
             <CopyButton value={registerId} label="Copy register ID" />
           </span>
         )}
         {offlineCount > 0 && (
-          <span className="font-mono text-[0.6875rem] tabular-nums">
-            {offlineCount} offline-ready
+          <span className="font-mono text-[12px] tabular-nums">
+            {offlineCount} can sign in offline
           </span>
         )}
-        <span className="hidden font-mono text-[0.6875rem] sm:inline">
-          Methods: PIN{allowQuickPin ? ' · Quick PIN' : ''} · Badge · QR
-          {nfcReady ? ' · NFC' : ''}
+        <span className="hidden font-mono text-[12px] sm:inline">
+          Sign in with PIN{allowQuickPin ? ' · Quick PIN' : ''} · Badge · QR
+          {nfcReady ? ' · Tap card' : ''}
         </span>
       </div>
       <div className="flex items-center gap-3">
-        <span className="hidden font-mono text-[0.6875rem] md:inline">
+        <span className="hidden font-mono text-[12px] md:inline">
           <kbd className="erp-kbd">0–9</kbd> <kbd className="erp-kbd">Enter</kbd>{' '}
           <kbd className="erp-kbd">Esc</kbd>
         </span>

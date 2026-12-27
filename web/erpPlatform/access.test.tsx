@@ -73,7 +73,7 @@ describe('ERP platform access', () => {
   it('opens the console read-only when no access is passed', async () => {
     render(<ErpPlatformConsole tab="health" />);
     expect(screen.getByText('Read-only ERP Platform access (erp-platform: view)')).toBeTruthy();
-    const debug = (await screen.findByRole('button', { name: 'DEBUG' })) as HTMLButtonElement;
+    const debug = (await screen.findByRole('button', { name: 'Debug' })) as HTMLButtonElement;
     expect(debug.disabled).toBe(true);
     expect(debug.title).toBe(ERP_PLATFORM_MANAGE_HINT);
   });

@@ -194,7 +194,7 @@ describe('price cents that are all zeros', () => {
     expect(priceRuns(7250, { centsStyle: 'inline' })).toEqual(['72', '.50']);
   });
 
-  it('recognises Arabic-Indic zeros', () => {
+  it('recognizes Arabic-Indic zeros', () => {
     expect(priceRuns(7000, { arabicNumerals: true })).toEqual(['٧٠']);
   });
 
@@ -612,7 +612,7 @@ describe('title case', () => {
     style: { ...DEFAULT_TEXT_STYLE, textCase: 'titlecase' },
   });
 
-  it('capitalises the first letter of a word, accented or not', () => {
+  it('capitalizes the first letter of a word, accented or not', () => {
     expect(elementPrintedText(titled('äpfel und öl'), null, settings)).toBe('Äpfel Und Öl');
     expect(elementPrintedText(titled('ÉCLAIR au chocolat, 1kg'), null, settings)).toBe(
       'Éclair Au Chocolat, 1kg',

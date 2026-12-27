@@ -28,7 +28,7 @@ export const AD_BLOCKS: readonly AdBlockDefinition[] = [
   {
     id: 'price-lockup',
     name: 'Price lockup',
-    description: 'Was price, new price and colour panel',
+    description: 'Was price, new price and color panel',
   },
   {
     id: 'discount-badge',

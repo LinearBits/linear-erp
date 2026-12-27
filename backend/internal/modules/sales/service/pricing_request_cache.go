@@ -225,11 +225,11 @@ func (e *PricingEngine) variantRecord(ctx context.Context, id string) (map[strin
 	return cachedRow(ctx, "ProductVariant", id, func() (map[string]any, error) { return e.catalogLookup.GetVariantRecord(ctx, id) })
 }
 
-// companyNow is the current time in the company's timezone (UTC when it has
-// none). Price list windows are whole days there; priceListEffective reads
-// the zone from this value.
+// companyNow is the time a cart is priced at (sellingTime) in the company's
+// timezone (UTC when it has none). Price list windows are whole days there;
+// priceListEffective reads the zone from this value.
 func (e *PricingEngine) companyNow(ctx context.Context, companyID string) time.Time {
-	now := time.Now()
+	now := sellingTime(ctx)
 	if e.repo == nil || strings.TrimSpace(companyID) == "" {
 		return now.UTC()
 	}

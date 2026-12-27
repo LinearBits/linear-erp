@@ -1,6 +1,8 @@
 import { useMemo } from 'react';
 import { Field, Hint, TextInput } from '@linearbits/sdk/ui';
-import { humanize } from '@erp/kit/entity';
+import { pluralNoun } from '@erp/kit/actionRules';
+import { useModuleTitle } from '@erp/components/registryContext';
+import { entityNoun, humanize } from '@erp/kit/entity';
 import { useAutomationCatalog } from '../lib/automationCatalog';
 import { MONO_CLS, SELECT_CLS } from './fieldKit';
 
@@ -22,6 +24,7 @@ export function LifecycleActionPicker({
   readonly onValue: (value: string) => void;
 }) {
   const catalog = useAutomationCatalog();
+  const moduleTitle = useModuleTitle();
   const current = typeof value === 'string' ? value.trim() : '';
   const targetEntity = entityType.trim();
 
@@ -37,7 +40,7 @@ export function LifecycleActionPicker({
       <Field
         label={label}
         required={required}
-        hint="Enter the lifecycle action verb (e.g. approve)."
+        hint="The action list did not load. Type the action, such as approve."
       >
         <TextInput
           className={MONO_CLS}
@@ -49,6 +52,7 @@ export function LifecycleActionPicker({
     );
   }
 
+  const nouns = pluralNoun(entityNoun(targetEntity));
   const selected = actions.find((a) => a.action === current);
   const unknown = Boolean(current && targetEntity && catalog.data && !selected);
 
@@ -59,9 +63,9 @@ export function LifecycleActionPicker({
         required={required}
         error={
           selected && !selected.moduleEnabled
-            ? `Module "${selected.module}" is disabled for this workspace.`
+            ? `The ${moduleTitle(selected.module)} app is turned off for this workspace.`
             : unknown
-              ? `"${current}" is not available on ${targetEntity}.`
+              ? `${humanize(current)} is not available for ${nouns}. Choose another action.`
               : undefined
         }
       >
@@ -77,33 +81,23 @@ export function LifecycleActionPicker({
               : !catalog.data
                 ? 'Loading actions…'
                 : actions.length === 0
-                  ? `No lifecycle actions on ${targetEntity}`
+                  ? `No actions for ${nouns}`
                   : 'Choose an action'}
           </option>
-          {unknown && <option value={current}>{current}</option>}
+          {unknown && <option value={current}>{humanize(current)}</option>}
           {actions.map((a) => (
             <option key={a.action} value={a.action}>
               {humanize(a.action)}
               {a.reason === 'required' ? ' (reason required)' : ''}
-              {a.moduleEnabled ? '' : ' (module off)'}
+              {a.moduleEnabled ? '' : ' (app turned off)'}
             </option>
           ))}
         </select>
       </Field>
-      {selected && (
-        <Hint>
-          {selected.function ? (
-            <>
-              Calls module function <code>{selected.function}</code>.{' '}
-            </>
-          ) : null}
-          {selected.reason === 'required'
-            ? 'Fill the Reason field below — this action requires one.'
-            : selected.reason === 'optional'
-              ? 'Accepts an optional Reason note.'
-              : null}
-        </Hint>
+      {selected?.reason === 'required' && (
+        <Hint>This action needs a reason. Fill in Reason below.</Hint>
       )}
+      {selected?.reason === 'optional' && <Hint>You can add a reason below.</Hint>}
     </>
   );
 }

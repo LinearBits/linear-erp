@@ -18,6 +18,7 @@ const IDLE: Resource = { data: undefined, error: null, loading: false };
 
 const state = vi.hoisted(() => ({
   recent: { data: undefined, error: null, loading: false } as Resource,
+  bands: { data: undefined, error: null, loading: false } as Resource,
   reload: vi.fn(),
   toast: vi.fn(),
   can: true,
@@ -25,7 +26,11 @@ const state = vi.hoisted(() => ({
 
 vi.mock('@erp-platform/api/useErpResource', () => ({
   invalidateErpResources: vi.fn(),
-  useErpResource: () => ({ ...state.recent, errorStatus: null, reload: state.reload }),
+  useErpResource: (key: string | null) => ({
+    ...(key?.startsWith('entity:PayrollTaxBracket:') ? state.bands : state.recent),
+    errorStatus: null,
+    reload: state.reload,
+  }),
 }));
 vi.mock('@erp-platform/api/client', () => ({
   callErpFunction: vi.fn(),
@@ -82,6 +87,7 @@ const page = () => (
 afterEach(() => {
   cleanup();
   state.recent = IDLE;
+  state.bands = IDLE;
   state.reload.mockReset();
   state.toast.mockReset();
   state.can = true;
@@ -208,6 +214,24 @@ describe('RunPayrollPage', () => {
       fireEvent.click(screen.getByRole('button', { name: 'Calculate run' }));
     });
     expect(vi.mocked(callErpFunction).mock.calls[0]?.[1]).not.toHaveProperty('pay_date');
+  });
+
+  it('says before a run that income tax bands are missing, and leads to them', () => {
+    state.bands = { data: { items: [], total: 0 }, error: null, loading: false };
+    render(page());
+    expect(screen.getByText('Add your income tax bands first')).toBeTruthy();
+    expect(screen.getByRole('link', { name: 'Open tax brackets' }).getAttribute('href')).toBe(
+      '/erp/payroll/tax-brackets',
+    );
+  });
+
+  it.each([
+    ['are there', { data: { items: [{ id: 'b1' }], total: 1 }, error: null, loading: false }],
+    ['could not be read', { data: undefined, error: 'Offline', loading: false }],
+  ])('says nothing about tax bands that %s', (_what, bands) => {
+    state.bands = bands;
+    render(page());
+    expect(screen.queryByText('Add your income tax bands first')).toBeNull();
   });
 
   it('leaves the calculate form out for a viewer who cannot create runs', () => {

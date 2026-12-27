@@ -96,7 +96,7 @@ describe('gallery tooltips', () => {
     navigateTo('templates', undefined, runtime);
     const html = render();
     expect(html).toMatch(
-      /aria-label="Favourite [^"]+" data-tip="Add to favourites" data-tip-shortcut="F" aria-keyshortcuts="F"/,
+      /aria-label="Favorite [^"]+" data-tip="Add to favorites" data-tip-shortcut="F" aria-keyshortcuts="F"/,
     );
     expect(html).toMatch(/aria-label="Back to studio"(?: tabindex="0")? data-tip="Back to studio"/);
     expect(html).toContain('data-tip="Comfortable — larger previews"');

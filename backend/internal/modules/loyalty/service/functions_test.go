@@ -3,6 +3,7 @@ package service
 import (
 	"context"
 	"encoding/json"
+	"fmt"
 	"strings"
 	"testing"
 	"time"
@@ -129,5 +130,31 @@ func TestRejectLoyaltyLedgerAmountChange(t *testing.T) {
 		if err := RejectLoyaltyLedgerAmountChange(context.Background(), tt.patch); (err != nil) != tt.wantErr {
 			t.Fatalf("patch %v: err = %v, wantErr %v", tt.patch, err, tt.wantErr)
 		}
+	}
+}
+
+func TestPointsOutstandingCountsEveryActiveAccount(t *testing.T) {
+	ctx := testutil.AdminContext(t)
+	repo := testutil.NewMockEntityRepository()
+	for i := range 250 {
+		repo.Seed("LoyaltyAccount", map[string]any{
+			"id": fmt.Sprintf("acc-%d", i), "status": "active", "total_points": 10.0,
+			"tenant_id": tenant.FromContext(ctx).TenantID,
+		})
+	}
+	repo.Seed("LoyaltyAccount", map[string]any{
+		"id": "acc-off", "status": "suspended", "total_points": 9000.0,
+		"tenant_id": tenant.FromContext(ctx).TenantID,
+	})
+	registry := pluginkit.NewServiceRegistry()
+	registry.Register(plugincaps.CapAuthorization, authztest.RealAuthorizationPort())
+	reg := functions.NewRegistry()
+	RegisterFunctions(reg, NewDomain(depstest.Complete(pluginkit.ServiceDeps{CRUD: crud.NewCRUDPort(repo), Registry: registry})), nil)
+	out, err := reg.Dispatch(ctx, "getLoyaltyPointsOutstanding", json.RawMessage(`{}`))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if got := out.(pointsOutstanding).Points; got != 2500 {
+		t.Fatalf("outstanding = %v, want 2500 over the 250 active accounts", got)
 	}
 }

@@ -19,7 +19,6 @@ import (
 	apperr "github.com/LinearBits/linear-erp/internal/platform/errors"
 	platformhttp "github.com/LinearBits/linear-erp/internal/platform/http"
 	"github.com/LinearBits/linear-erp/internal/platform/logging"
-	"github.com/LinearBits/linear-erp/internal/platform/tenant"
 )
 
 // --- Utility functions ---
@@ -145,26 +144,9 @@ func validateSearchAndGroupParams(entity, groupBy string, groupBuckets bool, sea
 	return nil
 }
 
-// unreadableFields returns the named fields the caller's role may not read
-// (field permissions, employee pay), as the row redaction would drop them.
+// unreadableFields is entityaccess.UnreadableFields for the entity's handler.
 func (h *EntityHandler) unreadableFields(ctx context.Context, entity string, fields []string) map[string]bool {
-	probe := make(map[string]any, len(fields))
-	for _, field := range fields {
-		if field = strings.TrimSpace(field); field != "" {
-			probe[field] = true
-		}
-	}
-	if len(probe) == 0 {
-		return nil
-	}
-	readable := h.access().Readable(ctx, entity, probe)
-	hidden := make(map[string]bool)
-	for field := range probe {
-		if _, ok := readable[field]; !ok {
-			hidden[field] = true
-		}
-	}
-	return hidden
+	return h.access().UnreadableFields(ctx, entity, fields)
 }
 
 // readableSearchFields keeps the named search fields the caller's role may
@@ -192,7 +174,7 @@ func readableSearchFields(fields []string, hidden map[string]bool) []string {
 // a custom rule, facet or autocomplete filter, as a stored secret is
 // (entitypolicy.SecretFields).
 func (h *EntityHandler) restrictQueryToReadableFields(ctx context.Context, entity string, req *entityPageRequest) error {
-	filtered, sorted := clientFilterFields(ctx, req.Filters), sortParamFields(req.Sort)
+	filtered, sorted := entityaccess.FilterFields(ctx, req.Filters), sortParamFields(req.Sort)
 	fields := append([]string{req.GroupBy}, req.SearchFields...)
 	fields = append(fields, advancedQueryFields(req.Query)...)
 	fields = append(fields, filtered...)
@@ -216,34 +198,6 @@ func (h *EntityHandler) restrictQueryToReadableFields(ctx context.Context, entit
 	req.SearchFields = readableSearchFields(req.SearchFields, hidden)
 	req.Query = withoutAdvancedQueryFields(req.Query, hidden)
 	return nil
-}
-
-// clientFilterFields lists, in a fixed order, the fields the client's filters
-// test: the keys of the request, before the server adds its own (data scope,
-// soft delete, projection). A JSON path key (metadata->>'sku') tests its
-// column and the record field of that name. tenant_id and company_id are left out when the session carries one:
-// the repository replaces what the client sent with the session's
-// (tenant.EnforceTenantScope), so the key tests nothing.
-func clientFilterFields(ctx context.Context, filters map[string]any) []string {
-	scope := tenant.FromContext(ctx)
-	fields := make([]string, 0, len(filters))
-	for _, key := range slices.Sorted(maps.Keys(filters)) {
-		field, jsonKey, isPath := strings.Cut(key, "->>")
-		field = strings.TrimSpace(field)
-		if (field == "tenant_id" && scope.TenantID != "") || (field == "company_id" && scope.CompanyID != "") {
-			continue
-		}
-		fields = append(fields, field)
-		// raw_payload->>'salary' tests the record's own salary field: a role
-		// that may not read salary may not filter on its JSON copy either.
-		if jsonKey = strings.Trim(strings.TrimSpace(jsonKey), "'"); isPath && jsonKey != "" {
-			fields = append(fields, jsonKey)
-			if field == customfields.Column {
-				fields = append(fields, customfields.Prefix+jsonKey)
-			}
-		}
-	}
-	return fields
 }
 
 // sortKeyField is the field one key of a sort parameter ("-created_at") orders by.

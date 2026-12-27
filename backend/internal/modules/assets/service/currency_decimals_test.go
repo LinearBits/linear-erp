@@ -20,7 +20,7 @@ func TestAcquireAsset_KeepsAThreeDecimalCost(t *testing.T) {
 		t.Fatal(err)
 	}
 	if got := fin.requests[0].Lines[0].Debit; got != 1.255 {
-		t.Fatalf("capitalised at %v, want 1.255 KWD", got)
+		t.Fatalf("capitalized at %v, want 1.255 KWD", got)
 	}
 	if stored, _ := port.Get(ctx, "FixedAsset", "asset-1"); stored["current_value"] != 1.255 {
 		t.Fatalf("book value = %v, want 1.255", stored["current_value"])

@@ -184,7 +184,7 @@ export function ExportSheetOptions({
           </label>
         </div>
         <SwitchField
-          label="Centre the grid on the page"
+          label="Center the grid on the page"
           hint="Equal white space on every side"
           checked={preset ? false : sheet.centerOnPage}
           disabled={preset !== null}

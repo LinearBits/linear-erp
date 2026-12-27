@@ -224,7 +224,7 @@ func TestEmployeeLoanRepaymentHTTP(t *testing.T) {
 	f.refused(flowRunner, "recordEmployeeLoanRepayment", repay(uuid.NewString(), 1), http.StatusConflict)
 
 	// The cheque bounced: it is owed again, and planned again.
-	undo := map[string]any{"entry_id": last, "reason": "cheque came back"}
+	undo := map[string]any{"entry_id": last, "reason": "check came back"}
 	f.refused(flowApprover, "reverseEmployeeLoanEntry", map[string]any{"entry_id": last}, http.StatusUnprocessableEntity)
 	other := uuid.NewString()
 	require.Equal(t, http.StatusNotFound, f.serve(f.fns, other, other, flowApprover, http.MethodPost, "/reverseEmployeeLoanEntry", undo).Code)

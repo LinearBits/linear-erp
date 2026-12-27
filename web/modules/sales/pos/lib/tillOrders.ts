@@ -138,7 +138,7 @@ export function depositMethods(
 /** What is wrong with the reference of a payment, null when nothing is. */
 export function referenceProblem({ method, reference }: TillMoney): string | null {
   return isReferenced(method) && !reference.trim()
-    ? 'Enter the number on the transfer, wallet message or cheque.'
+    ? 'Enter the number on the transfer, wallet message or check.'
     : null;
 }
 

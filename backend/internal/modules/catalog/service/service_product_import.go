@@ -111,6 +111,7 @@ func (s *DefaultService) ImportProducts(
 		Rows:   make([]types.ProductImportRowOutcome, 0, len(req.Products)),
 	}
 	seenSKUs := make(map[string]int, len(req.Products))
+	seenNames := map[string]int{}            // a preview saves nothing a later row could clash with
 	plannedCategories := map[string]string{} // lower -> display name
 	createdCategories := []string{}
 	canEditChecked := false
@@ -245,6 +246,23 @@ func (s *DefaultService) ImportProducts(
 		}
 
 		if req.DryRun {
+			nameKey := strings.ToLower(outcome.Name)
+			nameErr := s.rejectDuplicateFields(ctx, "Product", existingID,
+				map[string]any{"company_id": resolved.CompanyID, "name": outcome.Name}, productUniqueFields)
+			if nameErr != nil && !apperr.IsClientStatus(nameErr) {
+				return nil, nameErr
+			}
+			if firstRow, dup := seenNames[nameKey]; nameErr == nil && dup {
+				nameErr = apperr.Conflict(fmt.Sprintf("a product with this name is already on row %d", firstRow))
+			}
+			if nameErr != nil {
+				outcome.Action = "error"
+				outcome.Error = apperr.ClientMessage(nameErr)
+				result.Failed++
+				result.Rows = append(result.Rows, outcome)
+				continue
+			}
+			seenNames[nameKey] = rowNum
 			if existingID != "" {
 				outcome.Action = "update"
 				outcome.ProductID = existingID

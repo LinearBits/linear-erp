@@ -101,7 +101,7 @@ describe('placeBlock', () => {
     priceElement({ xMm: 21.6, yMm: 12.6, wMm: 36, hMm: 12.6 }),
   ];
 
-  it('centres a clicked block on an empty label', () => {
+  it('centers a clicked block on an empty label', () => {
     expect(placeBlock({ widthMm: 100, heightMm: 60 }, 20, 10)).toEqual({
       xMm: 40,
       yMm: 25,
@@ -122,7 +122,7 @@ describe('placeBlock', () => {
     expect(frame.yMm + frame.hMm).toBeLessThanOrEqual(30);
   });
 
-  it('still centres on a drop point, however crowded it is', () => {
+  it('still centers on a drop point, however crowded it is', () => {
     const frame = placeBlock(
       {
         widthMm: 60,
@@ -467,8 +467,8 @@ function resolvedCopy(
   );
 }
 
-describe('ad block colours', () => {
-  it('keeps the stock colours while the brand kit is untouched', () => {
+describe('ad block colors', () => {
+  it('keeps the stock colors while the brand kit is untouched', () => {
     for (const brandColors of [undefined, { ...DEFAULT_BRAND_PALETTE }]) {
       const fills = AD_BLOCKS.flatMap(({ id }) =>
         shapesOf(buildAdBlock(id, { widthMm: 100, heightMm: 70, brandColors })).map(
@@ -479,7 +479,7 @@ describe('ad block colours', () => {
     }
   });
 
-  it('paints every block from a customised brand kit', () => {
+  it('paints every block from a customized brand kit', () => {
     const build = (id: AdBlockKind) =>
       buildAdBlock(id, { widthMm: 100, heightMm: 70, brandColors: BRAND });
     expect(copyOf(build('headline'))[0]!.style.color).toBe(BRAND.secondary);

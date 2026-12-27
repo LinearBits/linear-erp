@@ -79,7 +79,7 @@ export function AddProductsSection({
   return (
     <ErpSection
       title="Add products"
-      description="Active products; one with sizes or colours adds a label per variant."
+      description="Active products; one with sizes or colors adds a label per variant."
       padded
       landmark
       bodyClassName="flex flex-col gap-[var(--erp-gap,0.5rem)]"
@@ -219,7 +219,7 @@ export function LabelList({
         <EmptyState
           icon={<TagIcon />}
           title="No labels yet"
-          hint="Add products above. A product with sizes or colours gets a label per variant."
+          hint="Add products above. A product with sizes or colors gets a label per variant."
         />
       ) : (
         <LabelRows

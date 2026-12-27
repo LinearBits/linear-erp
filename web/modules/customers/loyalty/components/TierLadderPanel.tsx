@@ -96,12 +96,15 @@ export function TierLadderPanel({
   accountsState,
   tiers,
   tiersState,
+  note,
 }: {
   readonly accounts: readonly ErpRecord[];
   readonly accountsState: ReadState;
   /** Membership tiers, once read. */
   readonly tiers: readonly ErpRecord[] | undefined;
   readonly tiersState: ReadState;
+  /** Shown under the title when the ladder covers only a sample. */
+  readonly note?: string | undefined;
 }) {
   const can = useErpCan();
   const toast = useToast();
@@ -164,6 +167,7 @@ export function TierLadderPanel({
     <ErpSection
       title="Tier ladder"
       icon={ChartNoAxesColumnIncreasingIcon}
+      description={ladder.length > 0 ? note : undefined}
       padded
       landmark
       actions={<SeeAll to={tiersPath}>Tiers</SeeAll>}

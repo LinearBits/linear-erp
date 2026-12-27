@@ -313,7 +313,7 @@ func TestBookingPageOffersOnlyWhatIsOpen(t *testing.T) {
 			r["service_id"] = hidden
 			return r
 		}(),
-		"filled in by a programme": func() map[string]any { r := guest(p, w.inDays(2, 10), "a@example.com"); r["website"] = "x"; return r }(),
+		"filled in by a program": func() map[string]any { r := guest(p, w.inDays(2, 10), "a@example.com"); r["website"] = "x"; return r }(),
 	} {
 		if code, _, raw := w.visit("10.0.0.1", http.MethodPost, "/booking-pages/"+p.link, req); code < 400 || code >= 500 {
 			t.Errorf("%s: %d %s", name, code, raw)

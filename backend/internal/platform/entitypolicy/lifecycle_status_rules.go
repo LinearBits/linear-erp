@@ -202,7 +202,7 @@ var lifecycleStatusRules = map[string]lifecycleStatusRule{
 	// one may be archived.
 	"benefitenrollment": {
 		free: statusSet("active"), sealed: statusSet("active"), archivable: statusSet("terminated"),
-		removalHint: map[string]string{"active": "an active enrolment is still deducted from pay; terminate it before archiving or deleting it"},
+		removalHint: map[string]string{"active": "an active enrollment is still deducted from pay; terminate it before archiving or deleting it"},
 	},
 	// A benefit plan starts draft or active. An edit may move draft to
 	// active, active to retired, or retired back to active. The normalizer

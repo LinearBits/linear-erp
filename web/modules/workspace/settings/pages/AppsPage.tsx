@@ -378,7 +378,7 @@ export default function AppsPage() {
             <EmptyState
               icon={<PuzzleIcon />}
               title="No apps to show"
-              hint="Refresh to read the catalogue again."
+              hint="Refresh to read the catalog again."
               action={
                 <Btn variant="ghost" onClick={catalogue.reload}>
                   Refresh

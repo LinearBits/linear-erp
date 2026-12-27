@@ -180,8 +180,8 @@ func TestValidateLogicBundleReport_GoldenFixturesGateOnlyThePlatformTemplate(t *
 		wantStatus string
 		wantValid  bool
 	}{
-		{name: "a customised company rule may answer differently", source: wftypes.LogicSourceCompany, wantStatus: checkStatusWarn, wantValid: true},
-		{name: "a customised tenant template may answer differently", source: logicSourceTenant, wantStatus: checkStatusWarn, wantValid: true},
+		{name: "a customized company rule may answer differently", source: wftypes.LogicSourceCompany, wantStatus: checkStatusWarn, wantValid: true},
+		{name: "a customized tenant template may answer differently", source: logicSourceTenant, wantStatus: checkStatusWarn, wantValid: true},
 		{name: "the platform template must keep its reference cases", source: logicSourcePlatform, wantStatus: checkStatusFail, wantValid: false},
 	}
 	for _, tt := range tests {

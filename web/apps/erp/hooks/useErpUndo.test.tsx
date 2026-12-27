@@ -3,7 +3,7 @@
  */
 import { act, cleanup, fireEvent, render, screen } from '@testing-library/react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import { ErpUndoProvider, useErpUndo } from './useErpUndo';
+import { ErpUndoProvider, UNDO_KEY_MAX_AGE_MS, useErpUndo } from './useErpUndo';
 
 afterEach(() => {
   cleanup();
@@ -68,5 +68,21 @@ describe('ErpUndoProvider', () => {
       );
     });
     expect(undo).toHaveBeenCalledTimes(1);
+  });
+
+  it('leaves an edit made a while ago alone when Cmd/Ctrl+Z is pressed', async () => {
+    vi.useFakeTimers();
+    const undo = vi.fn();
+    render(
+      <ErpUndoProvider>
+        <Trigger onUndo={undo} />
+      </ErpUndoProvider>,
+    );
+    fireEvent.click(screen.getByRole('button', { name: 'Trigger' }));
+    act(() => vi.advanceTimersByTime(UNDO_KEY_MAX_AGE_MS + 1));
+    await act(async () => {
+      fireEvent.keyDown(window, { key: 'z', ctrlKey: true });
+    });
+    expect(undo).not.toHaveBeenCalled();
   });
 });

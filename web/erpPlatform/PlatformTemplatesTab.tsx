@@ -10,6 +10,8 @@ import {
   TextInput,
   useToast,
 } from '@linearbits/sdk/ui';
+import { DataTable, type DataTableColumn } from '@erp/components/DataTable';
+import { humanize } from '@erp/kit/entity';
 import { requestConfirm } from '@/lib/chrome/confirmDialogStore';
 import {
   deletePlatformLogicTemplate,
@@ -144,7 +146,7 @@ export function PlatformTemplatesTab({
       toast.push('Saved', 'success');
       setEditing(null);
     } catch (err) {
-      toast.push(err instanceof Error ? err.message : 'Save failed', 'error');
+      toast.push(err instanceof Error ? err.message : 'Could not save the entry', 'error');
     } finally {
       setSaving(false);
     }
@@ -167,9 +169,65 @@ export function PlatformTemplatesTab({
         kind === 'workflow' ? 'platform:wf-templates' : 'platform:logic-templates',
       );
     } catch (err) {
-      toast.push(err instanceof Error ? err.message : 'Delete failed', 'error');
+      toast.push(err instanceof Error ? err.message : 'Could not delete the template', 'error');
     }
   };
+
+  const settingColumns: readonly DataTableColumn<Record<string, unknown>>[] = [
+    {
+      key: 'category',
+      header: 'Category',
+      render: (row) => humanize(String(row['category'] ?? '—')),
+    },
+    {
+      key: 'key',
+      header: 'Key',
+      wrap: true,
+      render: (row) => (
+        <span className="font-mono text-ink">{String(row['setting_key'] ?? '—')}</span>
+      ),
+    },
+    {
+      key: 'value',
+      header: 'Value',
+      wrap: true,
+      render: (row) => (
+        <span className="line-clamp-2 font-mono">{JSON.stringify(row['setting_value'] ?? '')}</span>
+      ),
+    },
+    {
+      key: 'actions',
+      header: 'Actions',
+      headerHidden: true,
+      align: 'right',
+      render: (row) => (
+        <Btn
+          size="xs"
+          variant="ghost"
+          icon={<PencilIcon className="size-3" />}
+          onClick={() =>
+            openEditor({
+              kind: 'settings',
+              id: String(row['id']),
+              name: '',
+              keyOrCode: String(row['setting_key'] ?? ''),
+              description: String(row['description'] ?? ''),
+              payload: JSON.stringify(
+                {
+                  category: row['category'] ?? 'general',
+                  setting_value: row['setting_value'] ?? '',
+                },
+                null,
+                2,
+              ),
+            })
+          }
+        >
+          {canManage ? 'Edit' : 'View'}
+        </Btn>
+      ),
+    },
+  ];
 
   return (
     <div className="space-y-4">
@@ -180,9 +238,9 @@ export function PlatformTemplatesTab({
             if (next !== sub) guard(() => setSub(next));
           }}
           options={[
-            { value: 'workflow', label: 'Workflow Templates' },
-            { value: 'logic', label: 'Logic Defaults' },
-            { value: 'settings', label: 'System Settings' },
+            { value: 'workflow', label: 'Workflow templates' },
+            { value: 'logic', label: 'Logic defaults' },
+            { value: 'settings', label: 'System settings' },
           ]}
           label="Platform registries"
         />
@@ -207,7 +265,7 @@ export function PlatformTemplatesTab({
 
       {sub === 'workflow' && (
         <PlatformCollection
-          title="Platform Workflow Templates"
+          title="Workflow templates"
           read={workflowTemplates}
           label="workflow templates"
           empty="No platform workflow templates"
@@ -280,7 +338,7 @@ export function PlatformTemplatesTab({
 
       {sub === 'logic' && (
         <PlatformCollection
-          title="Platform Logic Engine Templates"
+          title="Logic defaults"
           read={logicTemplates}
           label="logic templates"
           empty="No platform logic templates"
@@ -346,7 +404,7 @@ export function PlatformTemplatesTab({
 
       {sub === 'settings' && (
         <PlatformCollection
-          title="Platform System Settings"
+          title="System settings"
           read={systemSettings}
           label="settings"
           empty="No system settings"
@@ -358,72 +416,14 @@ export function PlatformTemplatesTab({
           ]}
         >
           {(visible) => (
-            <div className="overflow-x-auto">
-              <table
-                aria-label="System settings"
-                className="erp-directory erp-directory--settings w-full text-left text-xs"
-              >
-                <thead className="border-b border-edge bg-panel2 text-ink3 uppercase">
-                  <tr>
-                    <th scope="col" className="px-3 py-2">
-                      Category
-                    </th>
-                    <th scope="col" className="px-3 py-2">
-                      Key
-                    </th>
-                    <th scope="col" className="px-3 py-2">
-                      Value
-                    </th>
-                    <th scope="col" className="px-3 py-2 text-right">
-                      Actions
-                    </th>
-                  </tr>
-                </thead>
-                <tbody className="divide-y divide-edge">
-                  {visible.map((row) => {
-                    const id = String(row['id']);
-                    return (
-                      <tr key={id} className="hover:bg-panel2/60">
-                        <td className="px-3 py-2 text-ink3">{String(row['category'] ?? '—')}</td>
-                        <td className="px-3 py-2 font-mono text-ink">
-                          {String(row['setting_key'] ?? '—')}
-                        </td>
-                        <td className="px-3 py-2 font-mono text-ink2">
-                          <span className="line-clamp-2">
-                            {JSON.stringify(row['setting_value'] ?? '')}
-                          </span>
-                        </td>
-                        <td className="px-3 py-2 text-right">
-                          <Btn
-                            size="xs"
-                            variant="ghost"
-                            icon={<PencilIcon className="size-3" />}
-                            onClick={() =>
-                              openEditor({
-                                kind: 'settings',
-                                id,
-                                name: '',
-                                keyOrCode: String(row['setting_key'] ?? ''),
-                                description: String(row['description'] ?? ''),
-                                payload: JSON.stringify(
-                                  {
-                                    category: row['category'] ?? 'general',
-                                    setting_value: row['setting_value'] ?? '',
-                                  },
-                                  null,
-                                  2,
-                                ),
-                              })
-                            }
-                          >
-                            {canManage ? 'Edit' : 'View'}
-                          </Btn>
-                        </td>
-                      </tr>
-                    );
-                  })}
-                </tbody>
-              </table>
+            <div className="erp-directory erp-directory--settings">
+              <DataTable
+                label="System settings"
+                columns={settingColumns}
+                rows={visible}
+                rowKey={(row) => String(row['id'])}
+                empty={{ title: 'No system settings' }}
+              />
             </div>
           )}
         </PlatformCollection>
@@ -453,7 +453,7 @@ export function PlatformTemplatesTab({
                 </Field>
               )}
               {editing.kind !== 'workflow' && (
-                <Field label={editing.kind === 'logic' ? 'Logic Key' : 'Setting Key'} dense>
+                <Field label={editing.kind === 'logic' ? 'Logic key' : 'Setting key'} dense>
                   <TextInput
                     value={editing.keyOrCode}
                     onChange={(e) => setEditing({ ...editing, keyOrCode: e.target.value })}

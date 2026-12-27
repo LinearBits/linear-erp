@@ -340,7 +340,7 @@ export function ShapeSections({
         title="Fill"
         summary={element.gradient ? 'Gradient' : element.fill.toUpperCase()}
       >
-        <ColorField label="Colour" value={element.fill} onChange={(fill) => patch({ fill })} />
+        <ColorField label="Color" value={element.fill} onChange={(fill) => patch({ fill })} />
         <GradientFields
           gradient={element.gradient}
           fallbackFrom={element.fill}

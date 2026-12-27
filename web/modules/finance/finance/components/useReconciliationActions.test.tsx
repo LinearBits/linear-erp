@@ -32,8 +32,9 @@ function deferred<T>() {
 }
 
 function fileEvent(name: string, source: Promise<string> = Promise.resolve(CSV)) {
+  const arrayBuffer = () => source.then((text) => new TextEncoder().encode(text).buffer);
   return {
-    target: { files: [{ name, text: () => source }], value: name },
+    target: { files: [{ name, arrayBuffer }], value: name },
   } as unknown as ChangeEvent<HTMLInputElement>;
 }
 

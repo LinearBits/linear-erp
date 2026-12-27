@@ -27,7 +27,7 @@ export function DayCashPanels({
     {
       key: 'other',
       name: 'Other',
-      detail: 'Bank transfers, cheques, on account, credit, gift cards and points',
+      detail: 'Bank transfers, checks, on account, credit, gift cards and points',
       value: summary.tenders.other,
     },
   ];

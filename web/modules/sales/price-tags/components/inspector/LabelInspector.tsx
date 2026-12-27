@@ -21,7 +21,7 @@ import {
 } from '../../catalog/sizes';
 import { formatMoney } from '../../lib/pricing';
 import { roundMm } from '../../lib/units';
-import { GradientFields } from './ElementInspector';
+import { GradientFields } from './ElementInspectorShared';
 import {
   ColorField,
   InspectorEmpty,
@@ -348,7 +348,7 @@ export function LabelInspector({ nodeId }: LabelInspectorProps): JSX.Element {
           {hasBorder && (
             <div className="inspector__nested">
               <ColorField
-                label="Border colour"
+                label="Border color"
                 value={data.background.borderColor ?? '#16191d'}
                 onChange={(borderColor) => patchBackground({ borderColor }, `bg-border:${nodeId}`)}
               />
@@ -420,7 +420,7 @@ export function LabelInspector({ nodeId }: LabelInspectorProps): JSX.Element {
                 onChange={(align) => patchPunchHole({ align })}
                 options={[
                   { value: 'left', label: 'Left' },
-                  { value: 'center', label: 'Centre' },
+                  { value: 'center', label: 'Center' },
                   { value: 'right', label: 'Right' },
                 ]}
               />

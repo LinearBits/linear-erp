@@ -3,6 +3,7 @@ import { LayoutTemplateIcon } from 'lucide-react';
 import { Btn, Field, TextInput, useToast } from '@linearbits/sdk/ui';
 import { saveTemplatePartial } from '@erp-platform/api/platformApi';
 import { invalidateErpResources } from '@erp-platform/api/useErpResource';
+import { useUnsavedChanges } from '@erp/components/UnsavedChanges';
 import { ErpSection, ErpToolbar, useExpandSection } from '@erp/components/PageKit';
 import { errorText, PARTIALS_ANCHOR } from '../lib/requests';
 
@@ -15,6 +16,8 @@ export function PartialForm({ count }: { readonly count: number }) {
   const [body, setBody] = useState('');
   const [saving, setSaving] = useState(false);
   const nameRef = useRef<HTMLInputElement>(null);
+
+  useUnsavedChanges(Boolean(name.trim() || body.trim()));
 
   const expandSection = useExpandSection();
 

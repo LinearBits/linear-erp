@@ -37,8 +37,8 @@ beforeEach(() => {
   useProjectStore.getState().loadDoc(emptyDoc('Brand kit test'));
 });
 
-describe('BrandKitPanel colours', () => {
-  it("edits each campaign colour with the inspector's colour field", () => {
+describe('BrandKitPanel colors', () => {
+  it("edits each campaign color with the inspector's color field", () => {
     const html = palette(render({ primary: '#0b57d0', secondary: '#172033', accent: '#e11d48' }));
     expect(html.match(/class="field color-field"/g)).toHaveLength(3);
     for (const [label, hex] of [
@@ -48,7 +48,7 @@ describe('BrandKitPanel colours', () => {
     ]) {
       expect(html).toContain(`aria-label="${label} hex value"`);
       expect(html).toContain(`value="${hex}"`);
-      expect(html).toContain(`aria-label="${label}: open colour picker"`);
+      expect(html).toContain(`aria-label="${label}: open color picker"`);
     }
     // No quick swatches: the kit is where those colours come from.
     expect(html).not.toContain('color-field__swatches');
@@ -56,7 +56,7 @@ describe('BrandKitPanel colours', () => {
     expect(html).not.toContain('brand-kit__chip');
   });
 
-  it('keeps the colour preview in the collapsed summary', () => {
+  it('keeps the color preview in the collapsed summary', () => {
     const html = render({
       primary: '#0b57d0',
       secondary: '#172033',
@@ -84,7 +84,7 @@ describe('BrandKitPanel colours', () => {
       /aria-label="Remove store logo"(?: tabindex="0")? data-tip="Remove store logo"/,
     );
     expect(html).toMatch(
-      /aria-label="Primary: open colour picker"(?: tabindex="0")? data-tip="Open colour picker"/,
+      /aria-label="Primary: open color picker"(?: tabindex="0")? data-tip="Open color picker"/,
     );
     expect(html).not.toMatch(/<(input|button)[^>]*class="brand-kit__icon-button"[^>]*title=/);
     expect(html).not.toMatch(/<input[^>]*type="color"[^>]*title=/);
@@ -157,8 +157,8 @@ describe('BrandKitPanel logo upload', () => {
   });
 });
 
-describe('BrandKitPanel Apply colours', () => {
-  it("recolours a red promo's backdrop in one undoable step", () => {
+describe('BrandKitPanel Apply colors', () => {
+  it("recolors a red promo's backdrop in one undoable step", () => {
     const store = useProjectStore.getState();
     const template = getTemplate('promo-discount-smile');
     const data = instantiateTemplate({
@@ -178,7 +178,7 @@ describe('BrandKitPanel Apply colours', () => {
       return null;
     };
     renderToStaticMarkup(createElement(Probe));
-    const apply = findButton(panel, 'Apply colours');
+    const apply = findButton(panel, 'Apply colors');
     expect(apply).not.toBeNull();
 
     const depth = useProjectStore.getState().past.length;

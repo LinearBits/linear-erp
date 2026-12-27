@@ -348,7 +348,7 @@ export function EmptyCanvas({
                 type="button"
                 className="canvas-empty__preset"
                 onClick={() => onStartBlank(preset.sizeId)}
-                aria-label={`Start blank ${preset.label}, ${formatMm(size.widthMm)} by ${formatMm(size.heightMm)} millimetres`}
+                aria-label={`Start blank ${preset.label}, ${formatMm(size.widthMm)} by ${formatMm(size.heightMm)} millimeters`}
               >
                 <span className="canvas-empty__glyph-frame" aria-hidden="true">
                   <span className="canvas-empty__glyph" style={glyph} />

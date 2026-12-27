@@ -13,7 +13,6 @@ import {
   isVoided,
   ledgerSource,
   newAdjustKey,
-  outstandingPoints,
   pointValueOf,
   recentEntries,
   rewardRate,
@@ -23,7 +22,6 @@ import {
   tierMix,
   tierMultiplier,
   tierProgress,
-  topMembers,
 } from './loyaltyHub';
 
 describe('summarizeLedger', () => {
@@ -100,20 +98,12 @@ describe('accounts', () => {
     { id: '4', total_points: '15', status: 'active' },
   ];
 
-  it('ranks active members by balance', () => {
-    expect(topMembers(accounts, 2).map((a) => a.id)).toEqual(['2', '1']);
-  });
-
-  it('counts accounts per tier', () => {
-    expect(tierMix(accounts)).toEqual([
+  it('names the accounts without a tier and orders the split by size', () => {
+    expect(tierMix({ Silver: 1, Ungrouped: 1, Gold: 2, ' ': 3 })).toEqual([
+      { tier: 'No tier', count: 4 },
       { tier: 'Gold', count: 2 },
-      { tier: 'No tier', count: 1 },
       { tier: 'Silver', count: 1 },
     ]);
-  });
-
-  it('sums points still to spend on active accounts', () => {
-    expect(outstandingPoints(accounts)).toBe(455);
   });
 
   it('turns a program into its reward rate', () => {

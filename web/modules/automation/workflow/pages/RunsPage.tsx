@@ -1,4 +1,4 @@
-import { useCallback, useMemo, useState } from 'react';
+import { useCallback, useEffect, useMemo, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { ActivityIcon } from 'lucide-react';
 import { chromeText, cn, EmptyStatePresentational, INPUT_CLS, Pager } from '@linearbits/sdk/ui';
@@ -32,7 +32,7 @@ import {
 import { listWorkflows, WORKFLOWS_KEY } from '../lib/workflowApi';
 import { TextLink } from '../components/links';
 import { RunStatusChip } from '../components/RunStatusChip';
-import { usePolling } from '../components/usePolling';
+import { usePolling, WAITING_POLL_MS } from '../components/usePolling';
 import { WhenCell } from '../components/WhenCell';
 
 const PAGE_SIZE = 25;
@@ -65,13 +65,23 @@ export default function RunsPage() {
     [workflows.data],
   );
   const runs = resource.data?.runs ?? [];
-  const live = runs.some((run) => runPresentation(run.status).live);
+  const live = runs.map((run) => runPresentation(run.status)).filter((shown) => shown.live);
+  const working = live.some((shown) => shown.phase !== 'waiting');
   const { reload } = resource;
   const tick = useCallback(() => {
     setNow(Date.now());
     reload();
   }, [reload]);
-  usePolling(live, tick, LIVE_POLL_MS);
+  usePolling(live.length > 0, tick, working ? LIVE_POLL_MS : WAITING_POLL_MS);
+
+  const lastPage = resource.data
+    ? Math.max(1, Math.ceil(resource.data.total / resource.data.size))
+    : page;
+  const pastEnd =
+    resource.data?.runs.length === 0 && !resource.loading && !resource.error && page > lastPage;
+  useEffect(() => {
+    if (pastEnd) setPage(lastPage > 1 ? String(lastPage) : null);
+  }, [pastEnd, lastPage, setPage]);
 
   const firstPage = () => setPage(null, PUSH);
   const clearFilters = () => {

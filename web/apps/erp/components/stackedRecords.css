@@ -59,7 +59,7 @@
   .erp-stacked-records td[data-field-label]:not(:first-child)::before {
     content: attr(data-field-label) / '';
     color: var(--text-3);
-    font-size: 0.75rem;
+    font-size: max(0.75rem, 12px);
   }
   .erp-stacked-records .erp-table tbody td:not([data-field-label]):empty {
     display: none;

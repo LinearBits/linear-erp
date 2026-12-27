@@ -7,9 +7,11 @@ import {
   SparklesIcon,
   WorkflowIcon,
 } from 'lucide-react';
-import { Btn, Chip, chromeText, cn, EmptyState, useToast } from '@linearbits/sdk/ui';
+import { Btn, Chip, chromeText, cn, EmptyState, Skeleton, useToast } from '@linearbits/sdk/ui';
 import { erpModulePath } from '@erp/erpPaths';
-import type { ErpRecord } from '@erp/kit/entity';
+import { pluralNoun } from '@erp/kit/actionRules';
+import { entityNoun, humanize, type ErpRecord } from '@erp/kit/entity';
+import { formatDateTime } from '@erp/kit/format';
 import { callErpFunction, erpRequest } from '@erp-platform/api/client';
 import { unwrapData } from '@erp-platform/api/http';
 import { currentSelection } from '@erp-platform/api/session';
@@ -23,6 +25,7 @@ import {
   workflowDesignerPath,
   type WorkflowIndexEntry,
 } from './automationIndex';
+import { ButtonLink } from './ButtonLink';
 import { LoadErrorNotice } from './EntityTableBoardAndGrid';
 import { Sheet } from './Sheet';
 
@@ -62,6 +65,12 @@ export async function runEntityWorkflow(
   }
 }
 
+const countOf = (rows: readonly unknown[] | undefined) => (rows ? ` (${rows.length})` : '');
+
+function ListSkeleton({ label }: { readonly label: string }) {
+  return <Skeleton className="h-10 w-full" ariaLabel={label} />;
+}
+
 /**
  * Contextual automations drawer mounted on every EntityTablePage: lists all
  * workflows and business rules attached to an entity type, shows recent
@@ -85,6 +94,7 @@ export function EntityAutomationsSheet({
   readonly onClose: () => void;
 }) {
   const toast = useToast();
+  const records = pluralNoun(entityNoun(entity));
   const can = useErpCan();
   const serverCompanyId = useErpBootstrap().data?.companyId;
   const [runningId, setRunningId] = useState<string | null>(null);
@@ -130,10 +140,13 @@ export function EntityAutomationsSheet({
     setRunningId(wf.id);
     try {
       await runEntityWorkflow(wf.id, entity, recordId, serverCompanyId);
-      toast.push(`Triggered "${wf.name}"`, 'success');
+      toast.push(`Started “${wf.name}”`, 'success');
       invalidateErpResources('entity-automations:runs:');
     } catch (err) {
-      toast.push(err instanceof Error ? err.message : 'Could not run workflow.', 'error');
+      toast.push(
+        err instanceof Error ? err.message : 'Could not start the workflow. Try again.',
+        'error',
+      );
     } finally {
       setRunningId(null);
     }
@@ -143,8 +156,8 @@ export function EntityAutomationsSheet({
     <Sheet
       open={open}
       onClose={onClose}
-      title={recordLabel ? `Automations · ${recordLabel}` : `Automations · ${entity}`}
-      subtitle="Workflows, business rules, and recent runs linked to this entity"
+      title={recordLabel ? `Automations · ${recordLabel}` : `Automations · ${humanize(records)}`}
+      subtitle="Workflows, business rules, and recent runs for these records"
       footer={
         <>
           <Btn
@@ -158,38 +171,39 @@ export function EntityAutomationsSheet({
           >
             Refresh
           </Btn>
-          <Link
+          <ButtonLink
             to={erpModulePath('workflow')}
-            className="inline-flex h-8 items-center gap-1.5 rounded-[var(--radius)] border border-edge bg-panel px-3 text-xs font-medium text-ink hover:bg-panel2"
+            icon={<WorkflowIcon className="size-3.5" aria-hidden="true" />}
           >
-            <WorkflowIcon className="size-3.5" aria-hidden="true" />
             Open Workflows
-          </Link>
+          </ButtonLink>
         </>
       }
     >
       <div className="flex flex-col gap-4">
         <section>
           <h3 className={cn(chromeText.xs, 'mb-2 font-semibold tracking-wide text-ink3 uppercase')}>
-            Linked workflows ({(workflows.data ?? []).length})
+            Linked workflows{countOf(workflows.data)}
           </h3>
-          {workflows.error && workflows.errorStatus !== 403 && !workflows.data?.length ? (
+          {workflows.error && !workflows.data?.length ? (
             <LoadErrorNotice
               title="Linked workflows"
               error={workflows.error}
               status={workflows.errorStatus}
               onRetry={workflows.reload}
             />
-          ) : (workflows.data ?? []).length === 0 ? (
+          ) : !workflows.data ? (
+            <ListSkeleton label="Loading linked workflows" />
+          ) : workflows.data.length === 0 ? (
             <EmptyState
               className="py-5"
               icon={<WorkflowIcon />}
-              title={`No workflows target ${entity}`}
-              hint="Create an event-driven workflow in Automation → Workflows to react to changes here."
+              title={`No workflows for ${records} yet`}
+              hint="Create one under Automation → Workflows to act when a record changes."
             />
           ) : (
             <ul className="divide-y divide-edge rounded-[var(--radius)] border border-edge bg-panel">
-              {(workflows.data ?? []).map((wf) => (
+              {workflows.data.map((wf) => (
                 <li key={wf.id} className="flex items-center justify-between gap-2 px-3 py-2">
                   <div className="min-w-0">
                     <p className={cn(chromeText.sm, 'truncate font-medium text-ink')}>{wf.name}</p>
@@ -197,7 +211,9 @@ export function EntityAutomationsSheet({
                       <Chip tone={wf.enabled ? 'good' : 'muted'} icon={null}>
                         {wf.enabled ? 'Active' : 'Paused'}
                       </Chip>
-                      <span className={cn(chromeText.xs, 'text-ink3')}>{wf.trigger}</span>
+                      <span className={cn(chromeText.xs, 'text-ink3')}>
+                        {humanize(wf.trigger.replaceAll('.', ' '))}
+                      </span>
                     </div>
                   </div>
                   <div className="flex items-center gap-1">
@@ -212,13 +228,13 @@ export function EntityAutomationsSheet({
                         Run
                       </Btn>
                     )}
-                    <Link
+                    <ButtonLink
+                      size="xs"
                       to={workflowDesignerPath(wf.id)}
-                      className="inline-flex h-7 items-center gap-1 rounded-[var(--radius)] border border-edge bg-panel2 px-2 text-xs text-ink2 hover:text-ink"
+                      icon={<ExternalLinkIcon className="size-3" aria-hidden="true" />}
                     >
-                      <ExternalLinkIcon className="size-3" aria-hidden="true" />
                       Edit
-                    </Link>
+                    </ButtonLink>
                   </div>
                 </li>
               ))}
@@ -256,7 +272,9 @@ export function EntityAutomationsSheet({
                         )}
                       >
                         {decision.outcome && (
-                          <span className="font-medium text-ink2">{decision.outcome}</span>
+                          <span className="font-medium text-ink2">
+                            {humanize(decision.outcome)}
+                          </span>
                         )}
                         <span>
                           {decision.source === 'tenant'
@@ -267,16 +285,17 @@ export function EntityAutomationsSheet({
                         </span>
                       </p>
                     </div>
-                    <Link
+                    <ButtonLink
+                      size="xs"
+                      className="shrink-0"
                       to={ruleStudioPath(
                         decision.key,
                         decision.revision > 0 ? 'revisions' : undefined,
                       )}
-                      className="inline-flex h-7 shrink-0 items-center gap-1 rounded-[var(--radius)] border border-edge bg-panel2 px-2 text-xs text-ink2 hover:text-ink"
+                      icon={<SparklesIcon className="size-3" aria-hidden="true" />}
                     >
-                      <SparklesIcon className="size-3" aria-hidden="true" />
                       Open rule
-                    </Link>
+                    </ButtonLink>
                   </li>
                 ))}
               </ul>
@@ -289,38 +308,43 @@ export function EntityAutomationsSheet({
             <h3
               className={cn(chromeText.xs, 'mb-2 font-semibold tracking-wide text-ink3 uppercase')}
             >
-              Business rules ({(rules.data ?? []).length})
+              Business rules{countOf(rules.data)}
             </h3>
-            {rules.error && rules.errorStatus !== 403 && !rules.data?.length ? (
+            {rules.error && !rules.data?.length ? (
               <LoadErrorNotice
                 title="Business rules"
                 error={rules.error}
                 status={rules.errorStatus}
                 onRetry={rules.reload}
               />
-            ) : (rules.data ?? []).length === 0 ? (
-              <p className={cn(chromeText.xs, 'text-ink3')}>
-                No business rules scoped to {entity}.
-              </p>
+            ) : !rules.data ? (
+              <ListSkeleton label="Loading business rules" />
+            ) : rules.data.length === 0 ? (
+              <p
+                className={cn(chromeText.xs, 'text-ink3')}
+              >{`No business rules for ${records}.`}</p>
             ) : (
               <ul className="divide-y divide-edge rounded-[var(--radius)] border border-edge bg-panel">
-                {(rules.data ?? []).map((rule) => (
+                {rules.data.map((rule) => (
                   <li key={rule.key} className="flex items-center justify-between gap-2 px-3 py-2">
                     <div className="min-w-0">
                       <p className={cn(chromeText.sm, 'truncate font-medium text-ink')}>
                         {rule.title}
                       </p>
-                      <p className={cn(chromeText.xs, 'truncate font-mono text-ink3')}>
-                        {rule.key}
-                      </p>
+                      {rule.description && (
+                        <p className={cn(chromeText.xs, 'truncate text-ink3')}>
+                          {rule.description}
+                        </p>
+                      )}
                     </div>
-                    <Link
+                    <ButtonLink
+                      size="xs"
+                      className="shrink-0"
                       to={ruleStudioPath(rule.key)}
-                      className="inline-flex h-7 items-center gap-1 rounded-[var(--radius)] border border-edge bg-panel2 px-2 text-xs text-ink2 hover:text-ink"
+                      icon={<SparklesIcon className="size-3" aria-hidden="true" />}
                     >
-                      <SparklesIcon className="size-3" aria-hidden="true" />
-                      Rules Studio
-                    </Link>
+                      Open rule
+                    </ButtonLink>
                   </li>
                 ))}
               </ul>
@@ -330,20 +354,22 @@ export function EntityAutomationsSheet({
 
         <section>
           <h3 className={cn(chromeText.xs, 'mb-2 font-semibold tracking-wide text-ink3 uppercase')}>
-            Recent executions ({(executions.data ?? []).length})
+            Recent runs{countOf(executions.data)}
           </h3>
           {executions.error && !executions.data?.length ? (
             <LoadErrorNotice
-              title="Recent executions"
+              title="Recent runs"
               error={executions.error}
               status={executions.errorStatus}
               onRetry={executions.reload}
             />
-          ) : (executions.data ?? []).length === 0 ? (
-            <p className={cn(chromeText.xs, 'text-ink3')}>No recent runs recorded for this view.</p>
+          ) : !executions.data ? (
+            <ListSkeleton label="Loading recent runs" />
+          ) : executions.data.length === 0 ? (
+            <p className={cn(chromeText.xs, 'text-ink3')}>No recent runs.</p>
           ) : (
             <ul className="divide-y divide-edge rounded-[var(--radius)] border border-edge bg-panel">
-              {(executions.data ?? []).map((run) => {
+              {executions.data.map((run) => {
                 const status = String(run['status'] ?? 'unknown').toLowerCase();
                 return (
                   <li
@@ -358,10 +384,15 @@ export function EntityAutomationsSheet({
                         )}
                         className={cn(
                           chromeText.xs,
-                          'block truncate font-mono text-[var(--eh-ink)] hover:underline',
+                          'block truncate text-[var(--eh-ink)] hover:underline',
                         )}
                       >
-                        Run {String(run.id).slice(0, 8)}
+                        {[
+                          String(run['workflowName'] ?? '') || 'Workflow run',
+                          formatDateTime(run['startedAt']),
+                        ]
+                          .filter(Boolean)
+                          .join(' · ')}
                       </Link>
                       {String(run['error'] ?? '') && (
                         <p className={cn(chromeText.xs, 'truncate text-bad')}>
@@ -373,7 +404,7 @@ export function EntityAutomationsSheet({
                       tone={status === 'completed' ? 'good' : status === 'error' ? 'bad' : 'warn'}
                       icon={null}
                     >
-                      {status}
+                      {humanize(status)}
                     </Chip>
                   </li>
                 );

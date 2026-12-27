@@ -245,7 +245,7 @@ export default function SellPage({
     onSavedOffline: () => setOfflinePendingCount((n) => n + 1),
   });
   const { receipt, lastSaleId } = checkout;
-  useUnsavedChanges(lines.length > 0 && receipt === null);
+  useUnsavedChanges(lines.length > 0 && receipt === null, { keptOnLeave: true });
   const sessionId = session ? String(session.id ?? '') : '';
   const inHand = {
     lines,

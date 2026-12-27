@@ -1,6 +1,7 @@
 import { useId, useState, type FormEvent } from 'react';
 import { ClipboardCheckIcon, HistoryIcon } from 'lucide-react';
 import { Btn, chromeText, cn, Field, Skeleton, TextArea, useToast } from '@linearbits/sdk/ui';
+import { dayMediumLabel } from '@erp/kit/days';
 import { formatCount } from '@erp/kit/format';
 import { callErpFunction } from '@erp-platform/api/client';
 import { invalidateErpResources, useErpResource } from '@erp-platform/api/useErpResource';
@@ -156,7 +157,7 @@ function SignedReviewSheet({
       footer={
         <>
           <ReportCsvButton
-            title={`Access review ${review.at.slice(0, 10)}`}
+            title={`Access review ${dayMediumLabel(review.at.slice(0, 10))}`}
             header={REVIEW_CSV_HEADER}
             rows={() => reviewCsvRows(rows)}
             disabled={!full.data}

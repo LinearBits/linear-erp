@@ -32,7 +32,7 @@ export function MatchChoice({
   if (fields.length === 0) {
     return (
       <p className={cn(chromeText.xs, 'text-ink3')}>
-        {`Every row is added. To recognise records that are already there, match ${formatList(usable, 'or')} to a column.`}
+        {`Every row is added. To recognize records that are already there, match ${formatList(usable, 'or')} to a column.`}
       </p>
     );
   }
@@ -56,7 +56,7 @@ export function MatchChoice({
           }
         />
         {choice.onMatch !== 'add' && (
-          <Field label="Recognise it by">
+          <Field label="Recognize it by">
             <select
               className={cn(INPUT_CLS, 'erp-select')}
               value={choice.field}

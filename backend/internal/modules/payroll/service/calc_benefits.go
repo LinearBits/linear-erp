@@ -65,7 +65,7 @@ func payrollBenefits(
 		"include_archived": true,
 	})
 	if err != nil {
-		return nil, fmt.Errorf("list benefit enrolments: %w", err)
+		return nil, fmt.Errorf("list benefit enrollments: %w", err)
 	}
 	if len(enrolments) == 0 {
 		return nil, nil

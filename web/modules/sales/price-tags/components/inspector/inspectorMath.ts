@@ -321,7 +321,7 @@ export function quickSwatches(
   const recentSwatches = recent
     .filter((color) => !taken.has(color))
     .slice(0, recentLimit)
-    .map((color) => ({ color, label: 'Recent colour' }));
+    .map((color) => ({ color, label: 'Recent color' }));
   return { brand: brandSwatches, recent: recentSwatches };
 }
 

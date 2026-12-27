@@ -79,7 +79,7 @@ describe('chart of accounts tree', () => {
     expect(expenses.roots.map((n) => n.id)).toEqual(['rent', 'loop-a', 'loop-b']);
   });
 
-  it('draws rows depth first and honours collapsed branches and groups', () => {
+  it('draws rows depth first and honors collapsed branches and groups', () => {
     const groups = buildAccountTree(ACCOUNTS, BALANCES);
     const open = visibleRows(groups, { collapsed: new Set() });
     expect(

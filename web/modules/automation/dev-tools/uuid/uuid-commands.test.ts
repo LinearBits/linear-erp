@@ -37,7 +37,7 @@ const find = (commands: ReturnType<typeof uuidCommands>, id: string) =>
   commands.find((command) => command.id === id);
 
 describe('uuidCommands', () => {
-  it('names each version, with Nil and Max capitalised', () => {
+  it('names each version, with Nil and Max capitalized', () => {
     const commands = uuidCommands(context());
     expect(find(commands, 'version-nil')?.label).toMatch(/^Switch to Nil — /);
     expect(find(commands, 'version-v7')?.label).toMatch(/^Switch to v7 — /);

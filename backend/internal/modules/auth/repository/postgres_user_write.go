@@ -87,7 +87,8 @@ func (r *postgresUserRepository) Create(ctx context.Context, u *types.User) erro
 
 // Update writes the account's profile and settings columns. The password
 // hash is not among them (UpdatePassword): a profile save from a stale
-// in-memory user must never put an old password back.
+// in-memory user must never put an old password back. Neither is the status
+// (UpdateStatus): it would reopen an account suspended since the user was read.
 //
 // An account an administrator made is linked to a LinearBits profile by its
 // email, so moving it to another email drops that link: the next person to
@@ -95,7 +96,7 @@ func (r *postgresUserRepository) Create(ctx context.Context, u *types.User) erro
 // invitation keeps their account whatever its email.
 func (r *postgresUserRepository) Update(ctx context.Context, u *types.User) error {
 	args := []any{
-		u.ID, nullString(u.TenantID), u.Email, u.FullName, u.Status,
+		u.ID, nullString(u.TenantID), u.Email, u.FullName,
 		nullString(u.EmployeeID), u.Mobile, u.Position, u.DepartmentName,
 		u.HireDate, u.AvatarURL, u.BadgeID, u.Barcode, u.EmployeeNumber,
 		u.Address, u.City, u.State, u.ZipCode, u.Country,
@@ -113,23 +114,33 @@ func (r *postgresUserRepository) Update(ctx context.Context, u *types.User) erro
 	args = append(args, u.UpdatedAt)
 	args, where := userUpdateScope(ctx, u, args)
 	q := fmt.Sprintf(`UPDATE workspace_members SET
-		tenant_id=$2, email=$3, full_name=$4, status=$5,
-		employee_id=$6, mobile=$7, position=$8, department_name=$9,
-		hire_date=$10, avatar_url=$11, badge_id=$12, barcode=$13, employee_number=$14,
-		address=$15, city=$16, state=$17, zip_code=$18, country=$19,
-		emergency_contact_name=$20, emergency_contact_phone=$21, emergency_contact_relation=$22,
-		bio=$23, social_links=$24, skills=$25, manager_id=$26, default_tenant_id=$27, default_company_id=$28,
-		invitation_token=$29, invitation_expires=$30, current_session=$31, theme_preferences=$32, layout_settings=$33,
-		onboarding_completed=$34, onboarding_goal=$35, onboarding_completed_at=$36, onboarding_skipped=$37, onboarding_checklist_dismissed=$38, first_time_experience_dismissed=$39,
-		page_visits=$40, table_columns=$41, pos_config=$42, app_id=$43, is_verified=$44, is_service=$45, collaborator_role=$46,
-		password_reset_token=$47, password_reset_expires=$48, password_last_changed=$49, must_change_password=$50,
-		view_preferences=$51, app_settings=$52, email_preferences=$53,
+		tenant_id=$2, email=$3, full_name=$4,
+		employee_id=$5, mobile=$6, position=$7, department_name=$8,
+		hire_date=$9, avatar_url=$10, badge_id=$11, barcode=$12, employee_number=$13,
+		address=$14, city=$15, state=$16, zip_code=$17, country=$18,
+		emergency_contact_name=$19, emergency_contact_phone=$20, emergency_contact_relation=$21,
+		bio=$22, social_links=$23, skills=$24, manager_id=$25, default_tenant_id=$26, default_company_id=$27,
+		invitation_token=$28, invitation_expires=$29, current_session=$30, theme_preferences=$31, layout_settings=$32,
+		onboarding_completed=$33, onboarding_goal=$34, onboarding_completed_at=$35, onboarding_skipped=$36, onboarding_checklist_dismissed=$37, first_time_experience_dismissed=$38,
+		page_visits=$39, table_columns=$40, pos_config=$41, app_id=$42, is_verified=$43, is_service=$44, collaborator_role=$45,
+		password_reset_token=$46, password_reset_expires=$47, password_last_changed=$48, must_change_password=$49,
+		view_preferences=$50, app_settings=$51, email_preferences=$52,
 		user_id=CASE WHEN linearbits_member OR lower(email)=lower($3) THEN user_id END,
-		updated_at=$54
+		updated_at=$53
 	WHERE %s`, where)
 	_, err := r.querier(ctx).Exec(ctx, q, args...)
 	if err != nil {
 		return fmt.Errorf("update user: %w", err)
+	}
+	return nil
+}
+
+// UpdateStatus stores whether the account may sign in and nothing else.
+func (r *postgresUserRepository) UpdateStatus(ctx context.Context, u *types.User) error {
+	u.UpdatedAt = time.Now()
+	args, where := userUpdateScope(ctx, u, []any{u.ID, u.Status, u.UpdatedAt})
+	if _, err := r.querier(ctx).Exec(ctx, `UPDATE workspace_members SET status=$2, updated_at=$3 WHERE `+where, args...); err != nil {
+		return fmt.Errorf("update user status: %w", err)
 	}
 	return nil
 }

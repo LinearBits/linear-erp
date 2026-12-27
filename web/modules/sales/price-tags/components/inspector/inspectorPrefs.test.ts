@@ -75,7 +75,7 @@ function summaryOf(html: string, title: string): string | undefined {
 }
 
 describe('a collapsed Adjustments section', () => {
-  it('summarises the photo by what prints', async () => {
+  it('summarizes the photo by what prints', async () => {
     const { createElement: createLabelElement } = await import('../../lib/elementFactory');
     const { ElementInspector } = await import('./ElementInspector');
     const render = (adjust: Partial<LabelElement> = {}) => {

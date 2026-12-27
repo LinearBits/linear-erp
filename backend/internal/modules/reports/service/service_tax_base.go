@@ -2,6 +2,7 @@ package service
 
 import (
 	"context"
+	"maps"
 	"math"
 	"strings"
 
@@ -9,7 +10,8 @@ import (
 	"github.com/LinearBits/linear-erp/internal/pkg/conv"
 	"github.com/LinearBits/linear-erp/internal/pkg/money"
 	"github.com/LinearBits/linear-erp/internal/platform/crud"
-	apperr "github.com/LinearBits/linear-erp/internal/platform/errors"
+	"github.com/LinearBits/linear-erp/internal/platform/logging"
+	"github.com/LinearBits/linear-erp/internal/platform/pagination"
 )
 
 // invoiceVoided: the invoice was issued and then cancelled or voided (a draft
@@ -40,7 +42,7 @@ func (s *DefaultReportService) crossPeriodVoidBases(
 	}
 	loc := s.companyLocation(ctx, companyID)
 	reversalFilters := func() map[string]any {
-		f := map[string]any{"__skip_total": true, "journal_type": "reversal", "reference_type": "invoice",
+		f := map[string]any{"journal_type": "reversal", "reference_type": "invoice",
 			"__fields": []string{"id", "reference_id", "journal_date", "status"}}
 		for k, v := range scopeFilters {
 			f[k] = v
@@ -67,19 +69,17 @@ func (s *DefaultReportService) crossPeriodVoidBases(
 		}
 		f := reversalFilters()
 		f["reference_id"] = map[string]any{"$in": ids}
-		journals, _, err := s.listAll(ctx, "JournalEntry", f)
-		if err != nil {
-			return err
-		}
-		for _, j := range journals {
+		if err := s.eachRow(ctx, "JournalEntry", f, func(j map[string]any) {
 			inv := byID[crud.Stringify(j["reference_id"])]
 			if inv == nil {
-				continue
+				return
 			}
 			if inWindow, dated := reversalInWindow(j); dated && !inWindow {
 				addBase(inv, 1, true)
 				delete(byID, crud.Stringify(j["reference_id"]))
 			}
+		}); err != nil {
+			return err
 		}
 	}
 	// Voided in the window, dated outside it: comes off the window.
@@ -87,30 +87,24 @@ func (s *DefaultReportService) crossPeriodVoidBases(
 	if padded := s.documentDateRange(ctx, companyID, req.DateFrom, req.DateTo); padded != nil {
 		f["journal_date"] = padded
 	}
-	journals, _, err := s.listAll(ctx, "JournalEntry", f)
-	if err != nil {
-		return err
-	}
 	var ids []string
-	for _, j := range journals {
+	if err := s.eachRow(ctx, "JournalEntry", f, func(j map[string]any) {
 		if inWindow, dated := reversalInWindow(j); dated && inWindow {
 			if id := crud.Stringify(j["reference_id"]); id != "" {
 				ids = append(ids, id)
 			}
 		}
+	}); err != nil {
+		return err
 	}
 	for start := 0; start < len(ids); start += chunk {
-		f := map[string]any{"__skip_total": true, "id": map[string]any{"$in": ids[start:min(start+chunk, len(ids))]}}
+		f := map[string]any{"id": map[string]any{"$in": ids[start:min(start+chunk, len(ids))]}}
 		for k, v := range scopeFilters {
 			f[k] = v
 		}
-		invoices, err := s.listTaxInvoices(ctx, f)
-		if err != nil {
-			return err
-		}
-		for _, inv := range invoices {
+		if err := s.eachTaxInvoice(ctx, f, func(inv map[string]any) {
 			if !invoiceVoided(inv) {
-				continue
+				return
 			}
 			t, ok := rowTime(inv["invoice_date"])
 			if !ok {
@@ -119,50 +113,46 @@ func (s *DefaultReportService) crossPeriodVoidBases(
 			if ok && !inReportWindow(t, req.DateFrom, req.DateTo, loc) {
 				addBase(inv, -1, false)
 			}
+		}); err != nil {
+			return err
 		}
 	}
 	return nil
 }
 
-// listInvoicesForPeriod lists invoices dated in the report window: by
+// eachInvoiceForPeriod visits the invoices dated in the report window: by
 // invoice_date (as a calendar date in the company's timezone), plus undated
 // invoices by created_at.
-func (s *DefaultReportService) listInvoicesForPeriod(
+func (s *DefaultReportService) eachInvoiceForPeriod(
 	ctx context.Context,
 	scopeFilters map[string]any,
 	companyID string,
 	req types.ReportRequest,
-) ([]map[string]any, error) {
-	dated := map[string]any{"__skip_total": true}
+	visit func(inv map[string]any),
+) error {
+	dated := map[string]any{}
 	for k, v := range scopeFilters {
 		dated[k] = v
 	}
 	padded := s.documentDateRange(ctx, companyID, req.DateFrom, req.DateTo)
 	if padded == nil {
-		return s.listTaxInvoices(ctx, dated)
+		return s.eachTaxInvoice(ctx, dated, visit)
 	}
 	dated["invoice_date"] = padded
-	candidates, err := s.listTaxInvoices(ctx, dated)
-	if err != nil {
-		return nil, err
-	}
 	loc := s.companyLocation(ctx, companyID)
-	rows := make([]map[string]any, 0, len(candidates))
-	for _, row := range candidates {
-		if t, ok := rowTime(row["invoice_date"]); ok && inReportWindow(t, req.DateFrom, req.DateTo, loc) {
-			rows = append(rows, row)
+	if err := s.eachTaxInvoice(ctx, dated, func(inv map[string]any) {
+		if t, ok := rowTime(inv["invoice_date"]); ok && inReportWindow(t, req.DateFrom, req.DateTo, loc) {
+			visit(inv)
 		}
+	}); err != nil {
+		return err
 	}
-	undated := map[string]any{"__skip_total": true, "invoice_date": nil,
+	undated := map[string]any{"invoice_date": nil,
 		"created_at": s.timestampRange(ctx, companyID, req.DateFrom, req.DateTo)}
 	for k, v := range scopeFilters {
 		undated[k] = v
 	}
-	more, err := s.listTaxInvoices(ctx, undated)
-	if err != nil {
-		return nil, err
-	}
-	return append(rows, more...), nil
+	return s.eachTaxInvoice(ctx, undated, visit)
 }
 
 // taxInvoiceFields are the invoice columns the tax summary reads. An Invoice
@@ -170,19 +160,31 @@ func (s *DefaultReportService) listInvoicesForPeriod(
 // as an undated, untaxed sales invoice.
 var taxInvoiceFields = []string{"id", "invoice_type", "status", "tax", "subtotal", "discount", "items", "invoice_date", "created_at", "exchange_rate", "currency"}
 
-// listTaxInvoices leaves out opening invoices and bills: their tax was
+// eachTaxInvoice leaves out opening invoices and bills: their tax was
 // declared from the books they come from.
-func (s *DefaultReportService) listTaxInvoices(ctx context.Context, filters map[string]any) ([]map[string]any, error) {
+func (s *DefaultReportService) eachTaxInvoice(ctx context.Context, filters map[string]any, visit func(inv map[string]any)) error {
 	filters["is_opening"] = map[string]any{"$ne": true}
 	filters["__fields"] = taxInvoiceFields
-	rows, capped, err := s.listAll(ctx, "Invoice", filters)
-	if err != nil {
-		return nil, err
+	return s.eachRow(ctx, "Invoice", filters, visit)
+}
+
+// eachRow visits every matching row, however many, a page at a time. A tax
+// return cannot leave rows out, nor be narrowed to fewer days.
+func (s *DefaultReportService) eachRow(ctx context.Context, entity string, filters map[string]any, visit func(row map[string]any)) error {
+	cursor := ""
+	for {
+		rows, _, remaining, err := s.repo.ListWithCursor(ctx, entity, maps.Clone(filters), pagination.ScanPageSize, cursor)
+		if err != nil {
+			return logging.LogInfraErrorAndReturn(ctx, "reports.each_row.failed", "reports.service", "each_row", err)
+		}
+		for _, row := range rows {
+			visit(row)
+		}
+		if remaining == 0 || len(rows) == 0 {
+			return nil
+		}
+		cursor = crud.Stringify(rows[len(rows)-1]["id"])
 	}
-	if capped {
-		return nil, apperr.Validation("tax report exceeds the invoice row limit; narrow the date range")
-	}
-	return rows, nil
 }
 
 // invoiceTaxBase splits an invoice's net amount (after line and header
@@ -272,27 +274,22 @@ func (s *DefaultReportService) returnTaxBase(
 		queries = []map[string]any{{"return_date": window}, {"return_date": nil, "created_at": window}}
 	}
 	for _, dates := range queries {
-		filters := map[string]any{"__skip_total": true, "__fields": taxReturnFields, "status": "completed"}
+		filters := map[string]any{"__fields": taxReturnFields, "status": "completed"}
 		for k, v := range scopeFilters {
 			filters[k] = v
 		}
 		for k, v := range dates {
 			filters[k] = v
 		}
-		rows, capped, listErr := s.listAll(ctx, "Return", filters)
-		if listErr != nil {
-			return 0, 0, listErr
-		}
-		if capped {
-			return 0, 0, apperr.Validation("tax report exceeds the return row limit; narrow the date range")
-		}
-		for _, row := range rows {
+		if err := s.eachRow(ctx, "Return", filters, func(row map[string]any) {
 			if returnVoided(row) {
-				continue
+				return
 			}
 			t, e := returnLinesTaxBase(row, decimals)
 			taxable += t
 			exempt += e
+		}); err != nil {
+			return 0, 0, err
 		}
 	}
 	return taxable, exempt, nil

@@ -66,7 +66,7 @@ export function StudioStatBar({
         const inner = (
           <>
             <span className="flex min-w-0 items-center justify-between gap-1.5">
-              <span className="flex min-w-0 items-center gap-1.5 font-mono text-[0.625rem] font-medium tracking-[0.06em] text-ink3 uppercase">
+              <span className="flex min-w-0 items-center gap-1.5 font-mono text-[12px] font-medium tracking-[0.06em] text-ink3 uppercase">
                 {item.tone && item.tone !== 'neutral' && (
                   <span
                     aria-hidden="true"
@@ -204,7 +204,7 @@ export function StudioFilterPills<T extends string>({
             {opt.count !== undefined && (
               <span
                 className={cn(
-                  'rounded px-1 font-mono text-[0.625rem] tabular-nums',
+                  'rounded px-1 font-mono text-[12px] tabular-nums',
                   active ? 'bg-surface-300/80 text-ink' : 'bg-surface-200/80 text-ink3',
                 )}
               >
@@ -264,7 +264,7 @@ export function StudioQuickActions({
             <Icon aria-hidden="true" className="size-3.5 shrink-0" strokeWidth={1.6} />
             <span>{action.label}</span>
             {action.kbd && (
-              <kbd className="erp-kbd hidden font-mono text-[0.625rem] sm:inline-flex">
+              <kbd className="erp-kbd hidden font-mono text-[12px] sm:inline-flex">
                 {action.kbd}
               </kbd>
             )}

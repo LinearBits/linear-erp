@@ -228,7 +228,7 @@ export const SALES_SETTINGS: ModuleSettingsSchema = {
         },
         {
           key: 'gift_card_auto_breakage',
-          label: 'Recognise expired balances as income every day',
+          label: 'Recognize expired balances as income every day',
           type: 'boolean',
           defaultValue: false,
           hint: 'Value left on expired cards moves from gift card liability to gift card breakage income. Leave this off where unclaimed balances must be handed over to the state.',

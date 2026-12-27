@@ -194,7 +194,7 @@ export function PublicProductOverviewPage() {
                               {mod.description}
                             </p>
                           </div>
-                          <div className="flex flex-wrap items-center justify-between gap-2 border-t border-border-muted pt-2.5 text-[11px] text-foreground-light">
+                          <div className="flex flex-wrap items-center justify-between gap-2 border-t border-border-muted pt-2.5 text-[12px] text-foreground-light">
                             <span>{mod.highlights[0]}</span>
                             {featureCount > 0 && (
                               <span className="font-semibold text-accent">
@@ -416,7 +416,7 @@ export function PublicModulePage() {
                         {feat.summary}
                       </p>
                       {bullets.length > 0 && (
-                        <ul className="flex flex-wrap gap-x-3 gap-y-1 border-t border-border-muted pt-2 text-[11px] text-foreground-light">
+                        <ul className="flex flex-wrap gap-x-3 gap-y-1 border-t border-border-muted pt-2 text-[12px] text-foreground-light">
                           {bullets.map((bullet) => (
                             <li key={bullet} className="inline-flex items-center gap-1">
                               <CheckIcon

@@ -69,7 +69,9 @@ describe('AccessGuard', () => {
       </MemoryRouter>,
     );
     expect(screen.queryByText('secret page')).toBeNull();
-    expect(screen.getByText('This workspace could not be loaded')).toBeTruthy();
+    expect(
+      screen.getByRole('heading', { level: 1, name: 'This workspace could not be loaded' }),
+    ).toBeTruthy();
     fireEvent.click(screen.getByRole('button', { name: 'Try again' }));
     expect(reload).toHaveBeenCalled();
   });
@@ -92,6 +94,7 @@ describe('AccessGuard', () => {
       </MemoryRouter>,
     );
     expect(screen.queryByText('restricted page')).toBeNull();
+    expect(screen.getByRole('heading', { level: 1 })).toBeTruthy();
     const alert = screen.getByRole('alert');
     expect(alert.textContent).toContain('access HR');
     expect(alert.textContent).toContain('employee:manage');

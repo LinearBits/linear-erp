@@ -66,7 +66,7 @@ describe('CardLedger', () => {
         balance_after: 0,
         reference_type: 'BREAKAGE',
         reference_id: 'b1',
-        description: 'Expired: unused balance recognised as income',
+        description: 'Expired: unused balance recognized as income',
       },
       { id: 'issue', transaction_type: 'ISSUE', amount: 25, balance_after: 25 },
     ];
@@ -74,7 +74,7 @@ describe('CardLedger', () => {
     expect(total('Expired, taken to income')).toBe('$25.00');
     const table = screen.getByRole('table', { name: 'Ledger entries' });
     expect(table.textContent).toContain('Expired balance taken to income');
-    expect(table.textContent).toContain('Expired: unused balance recognised as income');
+    expect(table.textContent).toContain('Expired: unused balance recognized as income');
   });
 
   it('links a sale’s entry to the sale from its reference, and a replacement to the other card', () => {

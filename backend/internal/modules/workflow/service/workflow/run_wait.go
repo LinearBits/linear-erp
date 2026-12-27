@@ -2,6 +2,7 @@ package workflowsvc
 
 import (
 	"context"
+	"encoding/json"
 	"errors"
 	"fmt"
 	"log/slog"
@@ -10,14 +11,16 @@ import (
 	"strings"
 	"time"
 
+	"github.com/LinearBits/linear-bits/shared/safe"
+
 	"github.com/LinearBits/linear-erp/internal/modules/workflow/nodes"
 	"github.com/LinearBits/linear-erp/internal/modules/workflow/nodes/flowcontrol"
+	"github.com/LinearBits/linear-erp/internal/modules/workflow/redact"
 	wftypes "github.com/LinearBits/linear-erp/internal/modules/workflow/types"
 	"github.com/LinearBits/linear-erp/internal/platform/db"
 	apperr "github.com/LinearBits/linear-erp/internal/platform/errors"
 	"github.com/LinearBits/linear-erp/internal/platform/logging"
 	"github.com/LinearBits/linear-erp/internal/platform/tenant"
-	"github.com/LinearBits/linear-bits/shared/safe"
 )
 
 // A run parks at a step that waits for something outside it (an approver's
@@ -123,6 +126,11 @@ func (s *Service) storePark(ctx context.Context, final *wftypes.WorkflowExecutio
 	}
 	step := &final.NodeExecutions[idx]
 	wait := &wftypes.RunWait{ExecutionID: final.ID, TenantID: final.TenantID, CompanyID: final.CompanyID, NodeID: step.NodeID}
+	sealed, err := s.sealMaskedOutputs(final)
+	if err != nil {
+		return err
+	}
+	wait.SealedOutputs = sealed
 	recorded := maps.Clone(step.Outputs)
 	return s.cfg.RunInTx(ctx, func(txCtx context.Context) error {
 		step.Outputs = maps.Clone(recorded)
@@ -152,6 +160,49 @@ func (s *Service) storePark(ctx context.Context, final *wftypes.WorkflowExecutio
 		}
 		return s.cfg.Waits.InsertRunWait(txCtx, wait)
 	})
+}
+
+// sealMaskedOutputs encrypts the outputs of the completed steps that run
+// history masks, which the resumed run could not read back from it.
+func (s *Service) sealMaskedOutputs(run *wftypes.WorkflowExecution) (string, error) {
+	masked := map[string]map[string]any{}
+	for _, ne := range run.NodeExecutions {
+		outputs, held := run.Results[ne.NodeID]
+		if held && ne.Status == wftypes.StatusCompleted &&
+			(hasMaskedValue(ne.Outputs) || hasMaskedValue(redact.Value(outputs))) {
+			masked[ne.NodeID] = outputs
+		}
+	}
+	if len(masked) == 0 {
+		return "", nil
+	}
+	if s.cfg.TriggerVault == nil {
+		return "", errors.New("this server has no encryption key to keep the secret values the next steps may need")
+	}
+	sealed, err := s.seal(masked, run.CompanyID)
+	if err != nil {
+		return "", fmt.Errorf("keep the outputs of the steps before the wait: %w", err)
+	}
+	return sealed, nil
+}
+
+// openMaskedOutputs reads back what sealMaskedOutputs kept.
+func (s *Service) openMaskedOutputs(wait wftypes.RunWait) (map[string]map[string]any, error) {
+	if wait.SealedOutputs == "" {
+		return nil, nil
+	}
+	if s.cfg.TriggerVault == nil {
+		return nil, errors.New("the secret values this run needs to continue cannot be read on this server")
+	}
+	raw, err := s.cfg.TriggerVault.Decrypt(wait.SealedOutputs, wait.CompanyID)
+	if err != nil {
+		return nil, fmt.Errorf("the secret values this run needs to continue cannot be read: %w", err)
+	}
+	var outputs map[string]map[string]any
+	if err := json.Unmarshal([]byte(raw), &outputs); err != nil {
+		return nil, fmt.Errorf("the secret values this run needs to continue cannot be read: %w", err)
+	}
+	return outputs, nil
 }
 
 // askWithStarter adds whoever started the run by hand to the requesters of

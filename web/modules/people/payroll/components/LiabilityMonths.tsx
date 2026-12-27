@@ -96,7 +96,7 @@ function MonthTable({ year, rows, selected, onSelect, money }: MonthsProps) {
         <span className="inline-flex items-center gap-1.5 font-medium text-ink">
           {monthLabel(row.month, 'long')}
           {row.month === selected && (
-            <span className="rounded-full bg-[var(--eh-soft)] px-1.5 text-[0.68rem] leading-4 font-semibold text-[var(--eh-ink)]">
+            <span className="rounded-full bg-[var(--eh-soft)] px-1.5 text-[12px] leading-4 font-semibold text-[var(--eh-ink)]">
               Selected
             </span>
           )}

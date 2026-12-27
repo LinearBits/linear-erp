@@ -14,7 +14,7 @@ describe('cssGradient', () => {
     );
   });
 
-  it('keeps the stop colours verbatim', () => {
+  it('keeps the stop colors verbatim', () => {
     expect(cssGradient({ from: 'rgba(0,0,0,0.5)', to: '#ff0044', angleDeg: -45 })).toBe(
       'linear-gradient(45deg, rgba(0,0,0,0.5), #ff0044)',
     );

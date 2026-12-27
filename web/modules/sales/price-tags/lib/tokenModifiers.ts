@@ -31,7 +31,7 @@ export interface ModifierHelp {
 export const TOKEN_MODIFIERS: readonly ModifierHelp[] = [
   { id: 'upper', snippet: 'upper', description: 'CAPITAL LETTERS' },
   { id: 'lower', snippet: 'lower', description: 'lower-case letters' },
-  { id: 'title', snippet: 'title', description: 'Capitalise Each Word' },
+  { id: 'title', snippet: 'title', description: 'Capitalize Each Word' },
   {
     id: 'truncate',
     snippet: 'truncate:20',

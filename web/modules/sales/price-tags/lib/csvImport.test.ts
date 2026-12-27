@@ -395,7 +395,7 @@ describe('buildProducts', () => {
     const rows = [
       ['A', 'كجم'],
       ['B', 'GM'],
-      ['C', 'Litre'],
+      ['C', 'Liter'],
       ['D', 'pcs'],
       ['E', 'عبوة'],
       ['F', 'meter'],

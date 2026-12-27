@@ -1553,7 +1553,7 @@ describe('history commits', () => {
     expect(keyAfter(() => store().updateLabel(nodeId, { name: 'Renamed' }))).toBeNull();
   });
 
-  it('coalesces keyed design edits such as a dragged background colour', () => {
+  it('coalesces keyed design edits such as a dragged background color', () => {
     const { nodeId, depth } = addTwoElements();
     const fill = (value: string) =>
       store().updateLabel(

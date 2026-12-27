@@ -105,7 +105,7 @@ function Fact({ label, value }: { readonly label: string; readonly value: string
  * What to buy, and when, to serve the published demand forecasts
  * (`planReplenishment`). Each product is projected day by day from its stock,
  * its open purchase orders and its forecast; the ticked ones become one draft
- * purchase order per supplier.
+ * purchase order per supplier and warehouse.
  */
 export default function ReplenishmentPlanPage() {
   const can = useErpCan();
@@ -175,6 +175,7 @@ export default function ReplenishmentPlanPage() {
       for (const group of groups) {
         await createEntity('PurchaseOrder', {
           supplier_id: group.supplierId,
+          ...(group.warehouseId ? { warehouse_id: group.warehouseId } : {}),
           status: 'draft',
           currency,
           issued_at: today,

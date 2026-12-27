@@ -177,7 +177,7 @@ export function TerminalPairing({
       <header className="space-y-1.5">
         <div className="flex items-center gap-2 text-accent-text">
           <Link2Icon className="size-5" aria-hidden="true" />
-          <span className="font-mono text-[0.6875rem] tracking-[0.08em] uppercase">
+          <span className="font-mono text-[12px] tracking-[0.08em] uppercase">
             POS terminal setup
           </span>
         </div>

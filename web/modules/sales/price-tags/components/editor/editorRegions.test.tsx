@@ -91,7 +91,7 @@ describe('studio regions', () => {
     expect(screen.queryByText('This properties panel can’t be shown.')).toBeNull();
   });
 
-  it('opens Element properties with Ctrl+I on a layout that types another script', () => {
+  it('opens Element properties with Ctrl+I on a layout that types another script', async () => {
     broken.canvas = false;
     broken.inspector = false;
     openStudio();
@@ -103,7 +103,7 @@ describe('studio regions', () => {
     );
 
     fireEvent.keyDown(document.body, { key: 'ه', code: 'KeyI', ctrlKey: true });
-    expect(screen.getByRole('dialog', { name: 'Element properties' })).toBeTruthy();
+    expect(await screen.findByRole('dialog', { name: 'Element properties' })).toBeTruthy();
   });
 
   it('keeps the search text when Find and replace is closed and reopened', async () => {

@@ -37,7 +37,7 @@ describe('raster format facts', () => {
     expect(RASTER_FORMAT_ORDER.map(isLossyRaster)).toEqual([false, true, true]);
   });
 
-  it('recognises only the three raster formats', () => {
+  it('recognizes only the three raster formats', () => {
     expect(RASTER_FORMAT_ORDER.every(isRasterFormat)).toBe(true);
     for (const value of ['jpg', 'PNG', 'pdf', '', null, 1, undefined])
       expect(isRasterFormat(value)).toBe(false);

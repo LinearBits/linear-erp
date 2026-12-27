@@ -578,6 +578,7 @@ const fields: ErpSuiteFields = {
     coupon: ['id', 'name', 'created_at', 'updated_at', 'code'],
     endofdaysnapshot: ['id', 'name', 'created_at', 'updated_at', 'snapshot_date'],
     giftcard: ['id', 'name', 'created_at', 'updated_at', 'issued_date'],
+    loyaltyaccount: ['id', 'name', 'created_at', 'updated_at', 'total_points'],
     poskitchenticket: ['id', 'name', 'created_at', 'updated_at', 'fired_at'],
     posmodifiergroup: ['id', 'name', 'created_at', 'updated_at', 'display_order'],
     posmodifieroption: ['id', 'name', 'created_at', 'updated_at', 'display_order'],

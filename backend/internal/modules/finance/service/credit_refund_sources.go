@@ -3,6 +3,7 @@ package service
 import (
 	"context"
 	"fmt"
+	"math"
 	"sort"
 	"strings"
 	"time"
@@ -145,7 +146,7 @@ type refundSource struct {
 	rate     float64
 	open     float64
 	used     float64
-	row      map[string]any // the credit note (locked when listed with lock)
+	row      map[string]any // the credit note or payment (locked when listed with lock)
 }
 
 // refundSources lists a party's open credits oldest first. With lock the
@@ -215,7 +216,7 @@ func (s *DefaultService) refundSources(ctx context.Context, tenantID, companyID 
 		out = append(out, refundSource{
 			kind: types.AllocationPayment, id: id, number: crud.Stringify(payment["payment_number"]),
 			currency: documentCurrency(payment, base), date: date, rate: rate, open: open,
-			used: roundAlloc(conv.ToFloat64(payment["amount"])-open, payment),
+			used: roundAlloc(conv.ToFloat64(payment["amount"])-open, payment), row: payment,
 		})
 	}
 	sort.SliceStable(out, func(i, j int) bool {
@@ -406,4 +407,40 @@ func (s *DefaultService) restoreRefundedCredit(ctx context.Context, tenantID, co
 		}
 	}
 	return nil
+}
+
+// consumeRefundSources takes a refund's amount out of the credits, in their
+// order, and returns what each gave and the base amount the control account is
+// relieved of, at the rates the credits were booked at.
+func (s *DefaultService) consumeRefundSources(
+	ctx context.Context, tenantID, companyID, base, refundID string, in refundInput, day time.Time, sources []refundSource, actor string,
+) ([]types.RefundedCredit, float64, error) {
+	var credits []types.RefundedCredit
+	baseDecimals := money.Decimals(base)
+	left := in.amount
+	var relief float64
+	for _, src := range sources {
+		if left <= 0 {
+			break
+		}
+		take := money.Round(math.Min(left, src.open), money.Decimals(in.currency))
+		if take <= 0 {
+			continue
+		}
+		if err := s.financeRepo.CreateCreditRefundAllocation(ctx, &types.CreditRefundAllocation{
+			TenantID: tenantID, CompanyID: companyID, RefundID: refundID, SourceType: src.kind, SourceID: src.id,
+			Amount: take, AllocatedOn: day, CreatedBy: actor,
+		}); err != nil {
+			return nil, 0, fmt.Errorf("record refunded credit: %w", err)
+		}
+		if src.kind == types.AllocationCreditNote {
+			if err := s.setInvoiceSettlement(ctx, src.row, src.used+take, src.open-take, day); err != nil {
+				return nil, 0, err
+			}
+		}
+		relief = money.Round(relief+cumulativeBase(src.used, take, src.rate, baseDecimals), baseDecimals)
+		left = money.Round(left-take, money.Decimals(in.currency))
+		credits = append(credits, types.RefundedCredit{Kind: src.kind, ID: src.id, Number: src.number, Amount: take})
+	}
+	return credits, relief, nil
 }

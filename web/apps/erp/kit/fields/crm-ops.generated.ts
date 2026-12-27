@@ -167,6 +167,7 @@ const fields: ErpSuiteFields = {
       'entity_id',
       'employee_id',
       'is_public',
+      'approval_status',
     ],
     documentversion: [
       'id',
@@ -239,6 +240,7 @@ const fields: ErpSuiteFields = {
       'number',
       'customer_id',
       'membership_tier_id',
+      'expires_at',
     ],
     reservation: [
       'id',
@@ -366,6 +368,7 @@ const fields: ErpSuiteFields = {
     customersegment: ['id', 'name', 'created_at', 'updated_at', 'customer_count'],
     customertransaction: ['id', 'name', 'created_at', 'updated_at', 'transaction_date'],
     eventsession: ['id', 'name', 'created_at', 'updated_at', 'starts_at'],
+    member: ['id', 'name', 'created_at', 'updated_at', 'expires_at'],
     reservation: ['id', 'name', 'created_at', 'updated_at', 'reservation_time'],
     task: ['id', 'name', 'created_at', 'updated_at', 'due_at'],
   },

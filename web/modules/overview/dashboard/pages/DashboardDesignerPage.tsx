@@ -10,6 +10,7 @@ import {
   Wand2Icon,
 } from 'lucide-react';
 import { Btn, Chip, chromeText, cn, focusRing, useToast } from '@linearbits/sdk/ui';
+import { humanize } from '@erp/kit/entity';
 import { formatCount } from '@erp/kit/format';
 import { invalidateErpResources, useErpResource } from '@erp-platform/api/useErpResource';
 import { useErpCan, useErpCompanyId, useErpSession } from '@erp/hooks/useErpSession';
@@ -36,6 +37,7 @@ import {
   DASHBOARD_SURFACE_CHOICES,
   DASHBOARD_SURFACES,
   WIDGET_TYPES_FALLBACK,
+  widgetSizeLabel,
   deleteRemoteWidgetInstance,
   listRemoteDashboardTemplates,
   listRemoteWidgetInstances,
@@ -129,12 +131,18 @@ export default function DashboardDesignerPage() {
       focusPoolAfterRemove.current = true;
       invalidateErpResources('dashboard:designer:pool:');
     } catch (err) {
-      toast.push(err instanceof Error ? err.message : 'Failed to remove widget', 'error');
+      toast.push(
+        err instanceof Error ? err.message : 'Could not remove the widget. Try again.',
+        'error',
+      );
     } finally {
       setDeletingId(null);
       setRemoving(null);
     }
   };
+
+  const typeTitle = (key: string) =>
+    typesList.find((option) => option.type === key)?.title ?? humanize(key);
 
   const poolColumns: readonly DataTableColumn<WidgetInstanceRecord>[] = [
     {
@@ -144,7 +152,7 @@ export default function DashboardDesignerPage() {
         <div>
           <p className="font-medium text-ink">{inst.title}</p>
           <p className={cn(chromeText.xs, 'text-ink3')}>
-            {inst.widget_type_key} · size {inst.default_size || 'md'}
+            {typeTitle(inst.widget_type_key)} · {widgetSizeLabel(inst.default_size)}
           </p>
         </div>
       ),
@@ -276,7 +284,7 @@ export default function DashboardDesignerPage() {
               companyId={companyId}
               dashboardKey={dashboardKey}
               canConfigure={canConfigure}
-              templates={templateList}
+              templates={templates.data}
               error={templates.error}
               onRetry={templates.reload}
               drafts={templateDrafts}

@@ -10263,6 +10263,10 @@
           "format": "date",
           "type": "string"
         },
+        "salary_paid_through": {
+          "format": "date",
+          "type": "string"
+        },
         "status": {
           "type": "string"
         },

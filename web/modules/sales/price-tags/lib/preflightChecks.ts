@@ -464,7 +464,7 @@ export function verb(count: number, singular: string, pluralForm: string): strin
 const UNIT_BASIS_LABEL: Record<ProjectSettings['unitPriceBasis'], string> = {
   kg: 'kg',
   '100g': '100 g',
-  l: 'litre',
+  l: 'liter',
   '100ml': '100 ml',
 };
 
@@ -478,7 +478,7 @@ const BASIS_BASE: Record<ProjectSettings['unitPriceBasis'], 'mass' | 'volume'> =
 /** What a product is sold by, and the basis setting that would fit it. */
 const BASE_FIX = {
   mass: { sold: 'weight', basis: 'Per kg' },
-  volume: { sold: 'volume', basis: 'Per litre' },
+  volume: { sold: 'volume', basis: 'Per liter' },
 } as const;
 
 /** Why a unit price cannot be worked out — each wants different advice. */

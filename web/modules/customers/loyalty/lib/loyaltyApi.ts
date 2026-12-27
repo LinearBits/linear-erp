@@ -1,18 +1,21 @@
 import { localDayStart } from '@erp/kit/days';
 import type { ErpRecord } from '@erp/kit/entity';
-import { erpRequest, listEntities } from '@erp-platform/api/client';
+import { callErpFunction, erpRequest, listEntities } from '@erp-platform/api/client';
 import { ErpApiError, unwrapData } from '@erp-platform/api/http';
 import { useErpResource } from '@erp-platform/api/useErpResource';
-import { customerPoints, pointValueOf } from './loyaltyHub';
+import { customerPoints, pointValueOf, tierMix } from './loyaltyHub';
 
-/** The hub's reads: the ledger over a window, a sample of accounts, and the programs. */
+/** The hub's reads: the ledger over a window, the accounts, and the programs. */
 
 const LEDGER_PAGE = 200;
 const LEDGER_PAGES = 5;
 /** The most ledger entries the hub reads for a window. */
 export const LEDGER_CAP = LEDGER_PAGE * LEDGER_PAGES;
-/** The newest accounts the hub ranks and splits by tier. */
-export const ACCOUNT_SAMPLE = 200;
+/** The newest accounts the tier ladder places. */
+export const LADDER_SAMPLE = 200;
+const TOP_MEMBERS = 8;
+/** The most tiers one answer splits the accounts by. */
+const TIER_VALUES = 100;
 
 /** Every ledger entry since `from`, a page at a time up to the cap. */
 async function loadLedger(from: string, signal: AbortSignal) {
@@ -49,33 +52,58 @@ export function useHubLedger(from: string, enabled: boolean) {
   );
 }
 
-/** The newest accounts, every account, and the active ones. */
+const ACCOUNT_FIELDS = [
+  'id',
+  'customer_id',
+  'tier',
+  'tier_id',
+  'total_points',
+  'total_earned',
+  'total_redeemed',
+  'status',
+];
+
+/** Null when the viewer's role hides what the figure is made of. */
+async function unlessHidden<T>(read: Promise<T>): Promise<T | null> {
+  try {
+    return await read;
+  } catch (err) {
+    if (err instanceof ErpApiError && err.status === 403) return null;
+    throw err;
+  }
+}
+
+/**
+ * Figures over every account (how many, the active ones, the split by tier,
+ * the points left to spend, the largest balances) and the newest accounts.
+ */
 export function useHubAccounts() {
   return useErpResource('entity:LoyaltyAccount:hub', async (signal) => {
-    const [sample, active] = await Promise.all([
+    const [sample, leaders, byTier, outstanding] = await Promise.all([
       listEntities('LoyaltyAccount', {
         sort: '-created_at',
-        size: ACCOUNT_SAMPLE,
-        fields: [
-          'id',
-          'customer_id',
-          'tier',
-          'tier_id',
-          'total_points',
-          'total_earned',
-          'total_redeemed',
-          'status',
-        ],
+        size: LADDER_SAMPLE,
+        fields: ACCOUNT_FIELDS,
         signal,
       }),
       listEntities('LoyaltyAccount', {
         filter: { status: 'active' },
-        size: 1,
-        fields: ['id'],
+        sort: '-total_points',
+        size: TOP_MEMBERS,
+        fields: ACCOUNT_FIELDS,
         signal,
       }),
+      unlessHidden(listEntities('LoyaltyAccount', { size: TIER_VALUES, groupBy: 'tier', signal })),
+      unlessHidden(callErpFunction<{ points: number }>('getLoyaltyPointsOutstanding', {}, signal)),
     ]);
-    return { sample: sample.items, total: sample.total, active: active.total };
+    return {
+      sample: sample.items,
+      total: sample.total,
+      active: leaders.total,
+      leaders: leaders.items,
+      tiers: byTier?.groupCounts ? tierMix(byTier.groupCounts) : null,
+      outstanding: outstanding?.points ?? null,
+    };
   });
 }
 

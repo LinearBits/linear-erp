@@ -150,7 +150,7 @@ test('hover cannot mask a copy result', () => {
   }
 });
 
-test('no colour is authored outside the token blocks', () => {
+test('no color is authored outside the token blocks', () => {
   // Everything after the dark token block is component CSS and must be token-driven.
   const lastRoot = css.lastIndexOf(DARK);
   assert.ok(lastRoot > 0, 'expected the dark token block');

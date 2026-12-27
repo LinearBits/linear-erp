@@ -1,10 +1,8 @@
-import { useRef } from 'react';
 import { PrinterIcon } from 'lucide-react';
 import { Btn, Chip, chromeText, cn } from '@linearbits/sdk/ui';
 import type { ErpRecord } from '@erp/kit/entity';
 import { formatMoney } from '@erp/kit/format';
 import { num, str } from '@erp/kit/supplyStock';
-import { printElement } from '@erp/components/printFrame';
 import { Sheet } from '@erp/components/Sheet';
 import { productTypeLabel } from '../lib/product';
 import { Barcode } from './Barcode';
@@ -30,7 +28,6 @@ export function PrintProductCardSheet({
   readonly unit: string;
   readonly currency: string | undefined;
 }) {
-  const cardRef = useRef<HTMLDivElement>(null);
   const name = str(product['name']) || 'Unnamed product';
   const sku = str(product['sku']);
   const barcode = str(product['barcode']) || sku;
@@ -51,19 +48,14 @@ export function PrintProductCardSheet({
           <Btn
             variant="primary"
             icon={<PrinterIcon className="size-3.5" />}
-            onClick={() => {
-              if (cardRef.current) printElement(cardRef.current, `${name} — Product card`);
-            }}
+            onClick={() => window.print()}
           >
             Print card
           </Btn>
         </>
       }
     >
-      <div
-        ref={cardRef}
-        className="mx-auto max-w-md rounded-xl border border-edge bg-panel p-5 text-ink shadow-sm"
-      >
+      <div className="mx-auto max-w-md rounded-xl border border-edge bg-panel p-5 text-ink shadow-sm">
         <div className="flex items-start gap-4">
           <span className="size-20 shrink-0 overflow-hidden rounded-lg border border-edge bg-panel2">
             <ProductThumb

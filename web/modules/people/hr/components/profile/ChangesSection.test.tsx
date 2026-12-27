@@ -98,6 +98,26 @@ describe('pay and job history', () => {
     await waitFor(() => expect(call).toHaveBeenCalledWith('cancelEmployeeChange', { id: 'c2' }));
   });
 
+  it('leaves out a field the change kept as it was', () => {
+    state.answer = {
+      ...history,
+      changes: [
+        {
+          id: 'c3',
+          kind: 'pay',
+          source: 'dated',
+          effective_from: '2026-01-05',
+          status: 'applied',
+          changes: { salary: 3000, salary_type: 'monthly' },
+          previous: { salary: null, salary_type: 'monthly' },
+        },
+      ],
+    };
+    show();
+    expect(screen.getByText(/Salary: none to \$3,000/)).toBeTruthy();
+    expect(screen.queryByText(/Pay basis/)).toBeNull();
+  });
+
   it('plans a raise with its day and its reason, and asks for both', async () => {
     show();
     fireEvent.click(screen.getByRole('button', { name: 'Change pay' }));

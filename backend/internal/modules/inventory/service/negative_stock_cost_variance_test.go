@@ -71,3 +71,42 @@ func TestReceiptIntoPositiveStockBooksNoCostDifference(t *testing.T) {
 		t.Fatalf("journals = %+v, want none", ledger.entries)
 	}
 }
+
+// A variant without a cost of its own is stocked and sold at its product's, so
+// a receipt blends with, and differs from, that cost.
+func TestReceiptOfVariantWithoutCostUsesTheProductCost(t *testing.T) {
+	for name, tc := range map[string]struct {
+		onHand, receive, cost, want float64
+		journals                    int
+	}{
+		"stock on hand blends at the product cost":  {onHand: 10, receive: 10, cost: 10, want: 9},
+		"oversold at the product cost":              {onHand: -5, receive: 5, cost: 8, want: 8},
+		"oversold and received dearer than it left": {onHand: -5, receive: 5, cost: 9, want: 9, journals: 1},
+	} {
+		t.Run(name, func(t *testing.T) {
+			repo := companyRepo()
+			repo.Seed("Product", map[string]any{"id": "p1", "tenant_id": "t1", "company_id": "c1", "cost_price": 8.0, "product_type": "goods"})
+			repo.Seed("ProductVariant", map[string]any{"id": "v1", "tenant_id": "t1", "company_id": "c1", "product_id": "p1", "cost_price": nil})
+			repo.Seed("StockLevel", map[string]any{"id": "sl-1", "tenant_id": "t1", "company_id": "c1", "product_id": "p1", "product_variant_id": "v1", "warehouse_id": "w-a", "quantity_on_hand": tc.onHand})
+			svc := NewService(inventoryTestDeps(crud.NewCRUDPort(repo))).(*DefaultService)
+			ledger := &recordingLandedCostFinance{}
+			svc.finance = ledger
+			ctx := tenant.WithScope(context.Background(), tenant.Scope{TenantID: "t1", CompanyID: "c1", Role: "admin"})
+
+			cmd := stockMutationCommand{ProductID: "p1", VariantID: "v1", WarehouseID: "w-a", Delta: tc.receive, UnitCost: tc.cost, ReferenceType: "goods_receipt", ReferenceID: "gr-1"}
+			if err := svc.applyInboundWeightedAverageCost(ctx, cmd); err != nil {
+				t.Fatal(err)
+			}
+			variant, _ := repo.Get(ctx, "ProductVariant", "v1")
+			if got := conv.ToFloat64(variant["cost_price"]); got != tc.want {
+				t.Fatalf("variant cost = %v, want %v", got, tc.want)
+			}
+			if len(ledger.entries) != tc.journals {
+				t.Fatalf("journals = %+v, want %d", ledger.entries, tc.journals)
+			}
+			if tc.journals == 1 && ledger.entries[0].Lines[0].Debit+ledger.entries[0].Lines[0].Credit != 5 {
+				t.Fatalf("lines = %+v, want the 5 it cost more", ledger.entries[0].Lines)
+			}
+		})
+	}
+}

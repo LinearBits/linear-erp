@@ -78,7 +78,7 @@ export function RegisterByType({
           className="py-8"
           icon={<Building2Icon />}
           title="No assets yet"
-          hint="Add what the company owns for the long term, then capitalise it to start depreciating."
+          hint="Add what the company owns for the long term, then capitalize it to start depreciating."
           action={createTo ? <NewButton noun="asset" to={createTo} shortcut={false} /> : undefined}
         />
       ) : rows.length === 0 ? (

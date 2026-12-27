@@ -39,6 +39,11 @@ func (r *accountRepo) HasOtherActiveAdmin(_ context.Context, _, userID string, t
 	return false, nil
 }
 
+func (r *accountRepo) UpdateStatus(_ context.Context, u *types.User) error {
+	r.accounts[u.ID].Status = u.Status
+	return nil
+}
+
 func (r *accountRepo) Update(_ context.Context, u *types.User) error {
 	if _, ok := r.accounts[u.ID]; !ok {
 		return types.ErrUserNotFound

@@ -73,9 +73,10 @@ type payrollInputs struct {
 	payItems map[string][]payItem
 	// itemsOnly is an off-cycle run: it pays pay items and nothing else.
 	itemsOnly bool
-	// paidElsewhere names the other run that already pays an employee's
-	// salary for part of the period: this one pays them hours and items only.
-	paidElsewhere map[string]string
+	// paidElsewhere is the other run that already pays an employee's salary
+	// for part of the period: this one pays them the days after it, hours and
+	// items only.
+	paidElsewhere map[string]otherSalary
 }
 
 // isHourly reports whether the employee is paid hourly_rate per approved

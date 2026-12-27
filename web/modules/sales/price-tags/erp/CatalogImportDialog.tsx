@@ -8,6 +8,7 @@ import {
   SearchIcon,
   XIcon,
 } from 'lucide-react';
+import { useUnsavedChanges } from '@linearbits/sdk/ui';
 import type { ErpRecord } from '@erp/kit/entity';
 import { formatCount, formatMoney } from '@erp/kit/format';
 import { num, str } from '@erp/kit/supplyStock';
@@ -60,7 +61,6 @@ export function CatalogImportDialog({
 }): JSX.Element {
   const baseId = useId();
   const searchRef = useRef<HTMLInputElement>(null);
-  const dialogRef = useModalDialog<HTMLDivElement>(true, onClose, searchRef);
   const projectCurrency = useProjectStore((state) => state.settings.currency);
   const existing = useProjectStore((state) => state.products);
   const imported = useMemo(() => importedCatalogProducts(existing), [existing]);
@@ -72,6 +72,11 @@ export function CatalogImportDialog({
   const [busy, setBusy] = useState<'picked' | 'all' | null>(null);
   const [failure, setFailure] = useState<string | null>(null);
   const abortRef = useRef<AbortController | null>(null);
+  const { guard, prompt } = useUnsavedChanges(picked.size > 0 && busy === null, {
+    body: 'The products you picked have not been imported.',
+  });
+  const close = () => guard(onClose);
+  const dialogRef = useModalDialog<HTMLDivElement>(true, close, searchRef);
 
   useEffect(() => {
     const timer = window.setTimeout(() => {
@@ -172,7 +177,7 @@ export function CatalogImportDialog({
       className="dialog-backdrop"
       role="presentation"
       onClick={(event) => {
-        if (event.target === event.currentTarget && !busy) onClose();
+        if (event.target === event.currentTarget && !busy) close();
       }}
     >
       <div
@@ -200,7 +205,7 @@ export function CatalogImportDialog({
           <button
             type="button"
             className="dialog__close"
-            onClick={onClose}
+            onClick={close}
             aria-label="Close dialog"
             tabIndex={0}
             {...tooltipProps('Close', 'esc')}
@@ -276,76 +281,78 @@ export function CatalogImportDialog({
               ) : null}
             </div>
           ) : (
-            <table
-              className="catalog-import__table"
-              aria-label="Catalog products"
-              aria-busy={list.loading}
-            >
-              <thead>
-                <tr>
-                  <th scope="col" className="catalog-import__check">
-                    <input
-                      type="checkbox"
-                      checked={allOnPage}
-                      aria-label={allOnPage ? 'Clear this page' : 'Pick this page'}
-                      onChange={togglePage}
-                    />
-                  </th>
-                  <th scope="col">Product</th>
-                  <th scope="col">SKU</th>
-                  <th scope="col">Barcode</th>
-                  <th scope="col" className="catalog-import__price">
-                    Price
-                  </th>
-                </tr>
-              </thead>
-              <tbody>
-                {rows.map((row) => {
-                  const id = String(row.id);
-                  const inProject = imported.has(id);
-                  return (
-                    <tr
-                      key={id}
-                      className={picked.has(id) ? 'is-picked' : undefined}
-                      onClick={(event) => {
-                        if ((event.target as HTMLElement).closest('input')) return;
-                        toggle(row);
-                      }}
-                    >
-                      <td className="catalog-import__check">
-                        <input
-                          type="checkbox"
-                          checked={picked.has(id)}
-                          aria-label={`Pick ${str(row['name']) || 'product'}`}
-                          onChange={() => toggle(row)}
-                        />
-                      </td>
-                      <td>
-                        <span className="catalog-import__name">
-                          {str(row['name']) || 'Untitled product'}
-                        </span>
-                        {hasVariants(row) ? (
-                          <span className="catalog-import__tag">Variants</span>
-                        ) : null}
-                        {sellsAtTill(row) ? null : (
-                          <span className="catalog-import__tag">Not sold at the till</span>
-                        )}
-                        {inProject ? (
-                          <span className="catalog-import__tag catalog-import__tag--in">
-                            In this project
+            <div className="catalog-import__scroll">
+              <table
+                className="catalog-import__table"
+                aria-label="Catalog products"
+                aria-busy={list.loading}
+              >
+                <thead>
+                  <tr>
+                    <th scope="col" className="catalog-import__check">
+                      <input
+                        type="checkbox"
+                        checked={allOnPage}
+                        aria-label={allOnPage ? 'Clear this page' : 'Pick this page'}
+                        onChange={togglePage}
+                      />
+                    </th>
+                    <th scope="col">Product</th>
+                    <th scope="col">SKU</th>
+                    <th scope="col">Barcode</th>
+                    <th scope="col" className="catalog-import__price">
+                      Price
+                    </th>
+                  </tr>
+                </thead>
+                <tbody>
+                  {rows.map((row) => {
+                    const id = String(row.id);
+                    const inProject = imported.has(id);
+                    return (
+                      <tr
+                        key={id}
+                        className={picked.has(id) ? 'is-picked' : undefined}
+                        onClick={(event) => {
+                          if ((event.target as HTMLElement).closest('input')) return;
+                          toggle(row);
+                        }}
+                      >
+                        <td className="catalog-import__check">
+                          <input
+                            type="checkbox"
+                            checked={picked.has(id)}
+                            aria-label={`Pick ${str(row['name']) || 'product'}`}
+                            onChange={() => toggle(row)}
+                          />
+                        </td>
+                        <td>
+                          <span className="catalog-import__name">
+                            {str(row['name']) || 'Untitled product'}
                           </span>
-                        ) : null}
-                      </td>
-                      <td>{str(row['sku']) || '—'}</td>
-                      <td>{str(row['barcode']) || '—'}</td>
-                      <td className="catalog-import__price">
-                        {formatMoney(num(row['price']), workspaceCurrency)}
-                      </td>
-                    </tr>
-                  );
-                })}
-              </tbody>
-            </table>
+                          {hasVariants(row) ? (
+                            <span className="catalog-import__tag">Variants</span>
+                          ) : null}
+                          {sellsAtTill(row) ? null : (
+                            <span className="catalog-import__tag">Not sold at the till</span>
+                          )}
+                          {inProject ? (
+                            <span className="catalog-import__tag catalog-import__tag--in">
+                              In this project
+                            </span>
+                          ) : null}
+                        </td>
+                        <td>{str(row['sku']) || '—'}</td>
+                        <td>{str(row['barcode']) || '—'}</td>
+                        <td className="catalog-import__price">
+                          {formatMoney(num(row['price']), workspaceCurrency)}
+                        </td>
+                      </tr>
+                    );
+                  })}
+                </tbody>
+              </table>
+            </div>
           )}
         </div>
 
@@ -412,6 +419,7 @@ export function CatalogImportDialog({
           </button>
         </div>
       </div>
+      {prompt}
     </div>
   );
 }

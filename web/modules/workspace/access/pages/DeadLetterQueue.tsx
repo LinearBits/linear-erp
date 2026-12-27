@@ -11,7 +11,7 @@ import { webhookEventLabel } from '../lib/webhookEvents';
 import { errorText, hostOf } from '../lib/format';
 import { deadLetterRetryLabel } from '../lib/webhookLogs';
 
-const LIST_LABEL = 'Dead-letter deliveries';
+const LIST_LABEL = 'Failed deliveries';
 
 interface DeadLetter {
   readonly id?: string;
@@ -57,11 +57,11 @@ export function DeadLetterQueue({
         readonly message?: string;
       } | null>('retryDeadLetter', { log_id: logId });
       if (result?.success === false) toast.push(result.message || 'It failed again.', 'error');
-      else toast.push('Dead-letter delivery retried.', 'success');
+      else toast.push('Delivery sent again.', 'success');
       rescue();
       deadLetters.reload();
     } catch (err) {
-      toast.push(errorText(err, 'Retry failed.'), 'error');
+      toast.push(errorText(err, 'Could not send it again. Try again.'), 'error');
     } finally {
       setRetryingLogId(null);
     }
@@ -70,17 +70,17 @@ export function DeadLetterQueue({
   if (deadItems.length === 0 && !failed) return null;
   return (
     <ErpSection
-      title="Dead-letter queue"
+      title="Failed deliveries"
       icon={AlertTriangleIcon}
       count={deadLetters.data ? (deadLetters.data.total ?? deadItems.length) : undefined}
-      description="Deliveries the ERP stopped retrying. Fix the receiving end, then retry."
+      description="Messages the ERP gave up sending. Fix the address that receives them, then send again."
       landmark
     >
       {failed ? (
         <LoadFailed
           bare
           quiet={pageFailed}
-          title="The dead-letter queue could not load"
+          title="Could not load the failed deliveries"
           error={deadLetters.error}
           onRetry={deadLetters.reload}
         />

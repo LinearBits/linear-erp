@@ -2,6 +2,7 @@ import { GitBranchIcon, SlidersIcon, Table2Icon } from 'lucide-react';
 import { Chip, chromeText, cn, focusRing } from '@linearbits/sdk/ui';
 import { ButtonLink } from '@erp/components/ButtonLink';
 import { erpModulePath } from '@erp/erpPaths';
+import { useModuleTitle } from '@erp/components/registryContext';
 import { humanize } from '@erp/kit/entity';
 import { countOf } from '@erp/kit/format';
 import { ErpStack } from '@erp/components/PageKit';
@@ -119,9 +120,10 @@ export function RuleSheet({
   readonly templates: readonly LogicTemplate[];
   readonly onClose: () => void;
 }) {
+  const moduleTitle = useModuleTitle();
   const facts: readonly (readonly [string, string])[] = rule
     ? [
-        ['Module', isCustomRule(rule) ? 'Custom tables' : humanize(rule.module)],
+        ['Module', isCustomRule(rule) ? 'Custom tables' : moduleTitle(rule.module)],
         ['Runs as', rule.representation ? humanize(rule.representation) : '—'],
         ['Live version', isCustomRule(rule) ? 'Custom table' : sourceLabel(rule.source)],
         ['Status', rule.hasUnpublishedChanges ? 'Unpublished changes' : humanize(rule.status)],

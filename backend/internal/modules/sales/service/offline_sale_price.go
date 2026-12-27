@@ -15,6 +15,25 @@ import (
 // till without a connection sells at the prices and tax rates it last saw.
 const offlineTillWindow = 7 * 24 * time.Hour
 
+type soldAtKey struct{}
+
+// withSoldAt judges what runs for a time (price lists, promotions, coupons,
+// contracts, memberships) at the moment an offline till rang the sale up.
+func withSoldAt(ctx context.Context, queuedAt *time.Time) context.Context {
+	if queuedAt == nil {
+		return ctx
+	}
+	return context.WithValue(ctx, soldAtKey{}, *queuedAt)
+}
+
+// sellingTime is the moment a cart is priced at: now, but for a queued sale.
+func sellingTime(ctx context.Context) time.Time {
+	if at, ok := ctx.Value(soldAtKey{}).(time.Time); ok {
+		return at
+	}
+	return time.Now()
+}
+
 // queuedPrices are the catalog prices an offline till may have rung a queued
 // sale up at. The customer has paid and left, so a sale priced at one of them
 // is booked at what was charged instead of being refused.

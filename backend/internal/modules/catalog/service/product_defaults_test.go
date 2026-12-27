@@ -82,7 +82,7 @@ func TestVariantDefaultsFromProduct(t *testing.T) {
 	data := map[string]any{
 		"company_id": "c1",
 		"product_id": "p1",
-		"attributes": map[string]any{"Size": "M", "Colour": "Red"},
+		"attributes": map[string]any{"Size": "M", "Color": "Red"},
 	}
 	if err := svc.variantDefaultsFromProduct(ctx, data); err != nil {
 		t.Fatal(err)
@@ -150,7 +150,7 @@ func TestVariantSKUKeepsTheProductSKUWhole(t *testing.T) {
 	mock := testutil.NewMockEntityRepository()
 	mock.Seed("Product", map[string]any{"id": "p1", "company_id": "c1", "name": "Cotton T-shirt", "sku": "tshirt", "cost_price": 95.0})
 	svc := &DefaultService{repo: crud.NewCRUDPort(mock)}
-	data := map[string]any{"company_id": "c1", "product_id": "p1", "attributes": map[string]any{"Colour": "Black", "Size": "S"}}
+	data := map[string]any{"company_id": "c1", "product_id": "p1", "attributes": map[string]any{"Color": "Black", "Size": "S"}}
 	if err := svc.variantDefaultsFromProduct(context.Background(), data); err != nil {
 		t.Fatal(err)
 	}

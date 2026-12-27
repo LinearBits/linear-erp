@@ -311,6 +311,7 @@ func TestDefaultConfigService_QueryWidgetData(t *testing.T) {
 		data: types.DashboardDataResponse{Metrics: map[string]any{"total_customers": 12, "low_stock_count": int64(14)}, StockAlerts: []map[string]any{{"id": "p-low"}}},
 	}
 	svc := newConfigTestService(t, nil, repo, dash)
+	svc.metrics = repository.NewPortReaderFrom(newMemSalesReporting(), nil, nil, nil)
 
 	t.Run("financial-summary", func(t *testing.T) {
 		out, err := svc.QueryWidgetData(ctx, types.QueryWidgetDataRequest{
@@ -647,6 +648,7 @@ func TestQueryEntityAggregate_Avg(t *testing.T) {
 		"id": "s1", "tenant_id": "tenant-test", "company_id": "company-test", "total": 200.0,
 	})
 	svc := newConfigTestService(t, nil, repo, nil)
+	svc.metrics = repository.NewPortReaderFrom(newMemSalesReporting(), nil, nil, nil)
 	out, err := svc.queryEntityAggregate(adminCtx(t), "tenant-test", "company-test", "Sale", map[string]any{
 		"field": "total", "agg": "avg",
 	})

@@ -18,9 +18,6 @@ import (
 	"github.com/LinearBits/linear-erp/internal/platform/pluginkit"
 )
 
-// maxConsolidatedCompanies caps the companies of one tenant that are read.
-const maxConsolidatedCompanies = 100
-
 // readableCompany is a company whose books the caller may read, with the
 // context that reads them.
 type readableCompany struct {
@@ -104,8 +101,10 @@ func (s *DefaultReportService) readableCompanies(ctx context.Context, tenantID, 
 	if err != nil {
 		return nil, 0, err
 	}
-	rows, _, err := s.repo.List(ctx, "Company", map[string]any{"tenant_id": tenantID, "deleted_at": nil, "__skip_total": true}, maxConsolidatedCompanies, 0)
-	if err != nil {
+	var rows []map[string]any
+	if err := s.eachRow(ctx, "Company", map[string]any{"tenant_id": tenantID, "deleted_at": nil}, func(row map[string]any) {
+		rows = append(rows, row)
+	}); err != nil {
 		return nil, 0, logging.LogAndReturn(ctx, "reports.consolidated.companies_failed", fmt.Errorf("list companies: %w", err))
 	}
 	var companies []readableCompany

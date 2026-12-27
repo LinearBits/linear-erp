@@ -284,7 +284,7 @@ describe('showsTransformHandles', () => {
     expect(showsTransformHandles(locked, true, 1)).toBe(false);
   });
 
-  it('hides them across a multi-selection, where they cover its centre', () => {
+  it('hides them across a multi-selection, where they cover its center', () => {
     // A stacked badge puts one element's bottom-middle handle and the next
     // element's top-middle handle exactly on the group's centre.
     expect(showsTransformHandles(free, true, 3)).toBe(false);
@@ -404,7 +404,7 @@ describe('Alt-drag duplicate', () => {
     expect(duplicateDragReady(drag.travel, drag.step, zoom)).toBe(true);
   });
 
-  it('recognises copies that ended back on their start', () => {
+  it('recognizes copies that ended back on their start', () => {
     const size = { labelWidthMm: 60, labelHeightMm: 30 };
     const copy = createLabelElement('shape', size);
     const base = new Map([[copy.id, { ...copy.frame }]]);

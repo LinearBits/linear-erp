@@ -100,15 +100,14 @@ export default function DevicesPage() {
     {
       key: 'register_id',
       header: 'Register',
-      render: (d) => registerNames.get(d.register_id) ?? d.register_id.slice(0, 8),
+      render: (d) => registerNames.get(d.register_id) ?? '—',
     },
     {
       key: 'label',
       header: 'Terminal',
       render: (d) => (
         <span className="inline-flex items-center gap-1">
-          <span>{d.label || '—'}</span>
-          <span className="font-mono text-[0.6875rem] text-ink3">{d.device_id.slice(0, 8)}</span>
+          <span>{d.label || 'Unnamed terminal'}</span>
           <CopyButton value={d.device_id} label="Copy device ID" revealOnHover />
         </span>
       ),

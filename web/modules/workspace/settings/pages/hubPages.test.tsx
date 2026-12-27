@@ -333,7 +333,7 @@ describe('AppsPage', () => {
     expect(excluded.queryByRole('button', { name: 'Activate Payroll' })).toBeNull();
   });
 
-  it('filters the visible app catalogue by status and keeps search when resetting a group', () => {
+  it('filters the visible app catalog by status and keeps search when resetting a group', () => {
     renderAt('/erp/settings/apps', <AppsPage />);
     const status = within(screen.getByRole('group', { name: 'App status' }));
     expect(status.getByRole('button', { name: 'All 4' })).toBeTruthy();

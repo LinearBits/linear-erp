@@ -34,7 +34,28 @@ interface PendingRefund {
   readonly currency?: string;
   readonly payment_method?: string;
   readonly created_at?: string;
+  /** Where the refund stands that goes back to the card by itself. */
+  readonly card_refund?: 'sending' | 'sent' | 'unsure' | 'refused';
+  readonly card_problem?: string;
 }
+
+const CARD_REFUND: Readonly<
+  Record<
+    NonNullable<PendingRefund['card_refund']>,
+    { readonly label: string; readonly hint: string }
+  >
+> = {
+  sending: { label: 'Going to the card', hint: 'This refund is sent to the card by itself.' },
+  sent: {
+    label: 'Back on the card',
+    hint: 'Press Retry refund under Settings > Online payments to finish the record.',
+  },
+  unsure: {
+    label: 'Not confirmed',
+    hint: 'The payment service did not answer, so the money may already be on its way. Press Retry refund under Settings > Online payments to find out.',
+  },
+  refused: { label: 'Card refund failed', hint: '' },
+};
 
 export interface PendingRefundList {
   readonly items?: readonly PendingRefund[];
@@ -167,6 +188,9 @@ export function PendingRefundsSection({
                   const pid = pr.payment_id || pr.id || String(index);
                   const label = pr.return_number || pr.sale_number || pid;
                   const amount = Number(pr.amount ?? 0);
+                  const card = pr.card_refund && CARD_REFUND[pr.card_refund];
+                  const byHand = !card || pr.card_refund === 'refused';
+                  const hint = card && (card.hint || pr.card_problem);
                   return (
                     <li
                       key={pid}
@@ -188,9 +212,9 @@ export function PendingRefundsSection({
                         {formatMoney(amount, pr.currency || currency)}
                       </span>
                       <Chip tone="warn" icon={null}>
-                        Awaiting refund
+                        {card ? card.label : 'Awaiting refund'}
                       </Chip>
-                      {can('sales:void') && (
+                      {byHand && can('sales:void') && (
                         <Btn
                           size="xs"
                           variant="quiet"
@@ -211,6 +235,7 @@ export function PendingRefundsSection({
                           Mark refunded manually
                         </Btn>
                       )}
+                      {hint && <p className={cn(chromeText.xs, 'm-0 w-full text-ink3')}>{hint}</p>}
                     </li>
                   );
                 })}

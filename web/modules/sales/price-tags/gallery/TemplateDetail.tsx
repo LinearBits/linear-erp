@@ -114,9 +114,9 @@ export function TemplateDetail({
                 favorite && 'is-favorite',
               )}
               aria-pressed={favorite}
-              aria-label={`Favourite ${template.name}`}
+              aria-label={`Favorite ${template.name}`}
               tabIndex={0}
-              {...tooltipProps(favorite ? 'Remove from favourites' : 'Add to favourites')}
+              {...tooltipProps(favorite ? 'Remove from favorites' : 'Add to favorites')}
               onClick={onToggleFavorite}
             >
               <StarIcon size={16} aria-hidden="true" />

@@ -1,8 +1,8 @@
+import { lazy, Suspense, useEffect } from 'react';
 import { LayoutTemplateIcon, MousePointerClickIcon, SquareStackIcon } from 'lucide-react';
 import type { LabelNodeShape } from '../../lib/types';
 import { useProjectStore } from '../../store/projectStore';
 import { detectShortcutPlatform, formatShortcut } from '../editor/editorChrome';
-import { ElementInspector } from './ElementInspector';
 import { LabelInspector } from './LabelInspector';
 import { LayersPanel } from './LayersPanel';
 import { ProjectInspector } from './ProjectInspector';
@@ -10,6 +10,11 @@ import './inspector.css';
 import type { JSX } from 'react';
 
 const PLATFORM = detectShortcutPlatform();
+
+const loadElementInspector = () => import('./ElementInspector');
+const ElementInspector = lazy(() =>
+  loadElementInspector().then((module) => ({ default: module.ElementInspector })),
+);
 
 function NothingSelected({
   hasDesigns,
@@ -78,12 +83,20 @@ export function InspectorPanel(): JSX.Element {
     return count === 1 ? found : null;
   });
 
+  // Fetched when a design opens for editing, so it is there for the first element picked.
+  const editing = editingLabelId !== null;
+  useEffect(() => {
+    if (editing) loadElementInspector().catch(() => undefined);
+  }, [editing]);
+
   if (editingLabelId)
     return (
       <>
         <LayersPanel key={`layers:${editingLabelId}`} nodeId={editingLabelId} />
         {selectionKey !== '' ? (
-          <ElementInspector key={`${editingLabelId}:${selectionKey}`} nodeId={editingLabelId} />
+          <Suspense fallback={<p role="status">Loading properties…</p>}>
+            <ElementInspector key={`${editingLabelId}:${selectionKey}`} nodeId={editingLabelId} />
+          </Suspense>
         ) : (
           <LabelInspector key={editingLabelId} nodeId={editingLabelId} />
         )}

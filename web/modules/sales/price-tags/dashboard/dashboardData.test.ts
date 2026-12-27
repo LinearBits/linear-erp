@@ -305,7 +305,7 @@ describe('checklist', () => {
     expect(all.next).toBeNull();
   });
 
-  it('detects a brand kit from name, logo or non-default colours', () => {
+  it('detects a brand kit from name, logo or non-default colors', () => {
     expect(hasBrandKit(undefined)).toBe(false);
     expect(hasBrandKit(DEFAULT_SETTINGS)).toBe(false);
     expect(hasBrandKit({ ...DEFAULT_SETTINGS, storeName: '  ' })).toBe(false);
@@ -470,7 +470,7 @@ describe('stray file drops', () => {
     preventDefault: vi.fn(),
   });
 
-  it('recognises drags that carry files', () => {
+  it('recognizes drags that carry files', () => {
     expect(hasDraggedFiles({ types: ['Files'] })).toBe(true);
     expect(hasDraggedFiles({ types: ['text/plain', 'text/uri-list'] })).toBe(false);
     expect(hasDraggedFiles(null)).toBe(false);
@@ -518,7 +518,7 @@ describe('validateProjectFile', () => {
 describe('template suggestions', () => {
   const templates = ['a', 'b', 'c', 'd', 'e'].map((id) => ({ id }));
 
-  it('orders favourites, then recents, then featured, without repeats', () => {
+  it('orders favorites, then recents, then featured, without repeats', () => {
     const result = suggestTemplates(
       templates,
       { favoriteIds: ['c', 'missing'], recentIds: ['c', 'a'] },

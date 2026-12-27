@@ -25,6 +25,7 @@ func (s *Service) HandlePayments() {
 	if s.pay != nil {
 		s.pay.Handle(onlinepay.PurposeOrder, orderPayments{s})
 		s.pay.OnRefundJobDone(s.settleReturnRefundJob)
+		s.pay.RefundJobGivenBack(s.returnRefundGivenBack)
 	}
 }
 

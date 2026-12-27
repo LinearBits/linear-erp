@@ -31,14 +31,14 @@ export function OrderAction({
       className={cn(
         chromeText.xs,
         focusRing,
-        'flex min-h-11 min-w-0 flex-1 touch-manipulation flex-col items-center justify-center gap-1 rounded-[var(--radius)] border px-1 py-1 font-medium transition-colors disabled:opacity-40 motion-reduce:transition-none',
+        'flex min-h-11 min-w-fit flex-1 touch-manipulation flex-col items-center justify-center gap-1 rounded-[var(--radius)] border px-1 py-1 font-medium transition-colors disabled:opacity-40 motion-reduce:transition-none',
         active
           ? 'border-[var(--eh-ink)] bg-[var(--eh-soft)] text-[var(--eh-ink)]'
           : 'border-edge bg-panel text-ink2 enabled:hover:border-[var(--eh-ink)] enabled:hover:text-ink',
       )}
     >
       {icon}
-      <span className="max-w-full truncate">{label}</span>
+      <span className="whitespace-nowrap">{label}</span>
     </button>
   );
 }

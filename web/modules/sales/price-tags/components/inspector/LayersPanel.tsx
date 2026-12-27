@@ -11,7 +11,7 @@ import { isTypingTarget } from '../../lib/typingTarget';
 import { useProjectStore } from '../../store/projectStore';
 import { pluralize } from '../editor/editorChrome';
 import { IconButton, InlineNameInput, InspectorSection, openSection } from './controls';
-import { ELEMENT_ICONS, SHAPE_ICONS } from './ElementInspector';
+import { ELEMENT_ICONS, SHAPE_ICONS } from './ElementInspectorShared';
 import {
   dropChangesOrder,
   dropGapFor,

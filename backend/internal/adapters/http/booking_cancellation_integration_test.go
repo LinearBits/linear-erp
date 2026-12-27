@@ -68,14 +68,14 @@ func newCancellationFlow(t *testing.T, source string) *cancellationFlow {
 	module := bookings.NewModule(f.deps)
 	module.RegisterRoutes(chi.NewRouter())
 	f.guest = f.create("Customer", map[string]any{"full_name": "Mona"})
-	f.service = f.create("BookingService", map[string]any{"name": "Colour", "price": 100, "duration_minutes": 60, "status": "active"})
+	f.service = f.create("BookingService", map[string]any{"name": "Color", "price": 100, "duration_minutes": 60, "status": "active"})
 	return f
 }
 
 func (f *cancellationFlow) booking(in time.Duration) string {
 	start := time.Now().UTC().Add(in)
 	return f.create("Appointment", map[string]any{
-		"name": "Colour", "status": "confirmed", "customer_id": f.guest, "service_id": f.service,
+		"name": "Color", "status": "confirmed", "customer_id": f.guest, "service_id": f.service,
 		"appointment_start": start.Format(time.RFC3339), "appointment_end": start.Add(time.Hour).Format(time.RFC3339),
 	})
 }
@@ -152,7 +152,7 @@ func TestBookingCancellation_FeeInvoice(t *testing.T) {
 	for _, price := range []float64{100, 24} {
 		if _, err := f.finance.Invoices().Create(f.scope, map[string]any{
 			"invoice_type": "sales", "status": "sent", "customer_id": f.guest,
-			"items": []any{map[string]any{"description": "Colour", "appointment_id": id, "quantity": 1, "unit_price": price}},
+			"items": []any{map[string]any{"description": "Color", "appointment_id": id, "quantity": 1, "unit_price": price}},
 		}); err == nil {
 			t.Fatalf("billed %v for a cancelled booking with a fee of 25", price)
 		}
@@ -212,7 +212,7 @@ func (f *cancellationFlow) bill(id string) string {
 	f.t.Helper()
 	invoice, err := f.finance.Invoices().Create(f.scope, map[string]any{
 		"invoice_type": "sales", "status": "sent", "customer_id": f.guest,
-		"items": []any{map[string]any{"description": "Colour", "appointment_id": id, "quantity": 1, "unit_price": 100}},
+		"items": []any{map[string]any{"description": "Color", "appointment_id": id, "quantity": 1, "unit_price": 100}},
 	})
 	f.must("bill the booking", err)
 	return conv.AsString(invoice["id"])
@@ -403,7 +403,7 @@ func TestBookingCancellation_PaidAtTheTill(t *testing.T) {
 	till := f.create("Register", map[string]any{"name": "Front", "warehouse_id": house, "status": "open"})
 	cashier := f.create("Employee", map[string]any{"full_name": "Till"})
 	session := f.create("CashierSession", map[string]any{"register_id": till, "cashier_id": cashier, "status": "open", "opening_balance": 0})
-	product := f.create("Product", map[string]any{"name": "Colour", "sku": "COL-" + uuid.NewString()[:8], "price": 100, "track_inventory": false})
+	product := f.create("Product", map[string]any{"name": "Color", "sku": "COL-" + uuid.NewString()[:8], "price": 100, "track_inventory": false})
 	f.set("BookingService", f.service, map[string]any{"product_id": product})
 	id := f.booking(3 * time.Hour)
 	hundred := decimal.NewFromInt(100)

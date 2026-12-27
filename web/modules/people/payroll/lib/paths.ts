@@ -12,6 +12,8 @@ export const LIABILITIES_PATH = erpModulePath('payroll', 'liabilities');
 
 export const SETTLEMENTS_PATH = erpModulePath('payroll', 'settlements');
 
+export const TAX_BRACKETS_PATH = erpModulePath('payroll', 'tax-brackets');
+
 export const REGISTER_PATH = erpModulePath('payroll', 'register');
 
 export function runDetailPath(id: string): string {

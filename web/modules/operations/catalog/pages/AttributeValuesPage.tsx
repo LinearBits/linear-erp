@@ -217,7 +217,7 @@ export default function AttributeValuesPage() {
       icon={ListChecksIcon}
       eyebrow="Catalog"
       title="Attribute values"
-      description="The values each attribute offers, such as its sizes or colours. Variants are built from them."
+      description="The values each attribute offers, such as its sizes or colors. Variants are built from them."
       actions={
         <ButtonLink
           to={erpModulePath('catalog', 'attribute-templates')}

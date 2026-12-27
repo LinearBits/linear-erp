@@ -171,7 +171,7 @@ const menus: readonly ErpModuleMenu[] = [
       {
         id: 'variants',
         title: 'Variants',
-        description: 'Sizes, colours, and other versions of a product, each with its own SKU.',
+        description: 'Sizes, colors, and other versions of a product, each with its own SKU.',
         noun: 'Variant',
         resource: 'productvariant',
         allowCreate: true,
@@ -206,7 +206,7 @@ const menus: readonly ErpModuleMenu[] = [
         id: 'attributes',
         title: 'Attributes',
         description:
-          'Properties such as size or colour that products carry and variants are built from. Change their values under Attribute values.',
+          'Properties such as size or color that products carry and variants are built from. Change their values under Attribute values.',
         noun: 'Attribute',
         resource: 'productattribute',
         allowCreate: true,
@@ -528,7 +528,7 @@ const menus: readonly ErpModuleMenu[] = [
     id: 'returns',
     suite: 'commerce',
     title: 'Returns',
-    description: 'Refunds given at the till and return authorisations waiting for review.',
+    description: 'Refunds given at the till and return authorizations waiting for review.',
     icon: RotateCcw,
     category: 'Sales',
     order: 60,
@@ -574,7 +574,7 @@ const menus: readonly ErpModuleMenu[] = [
       {
         id: 'rma-items',
         title: 'RMA items',
-        description: 'The goods on each return authorisation, their condition, and where they go.',
+        description: 'The goods on each return authorization, their condition, and where they go.',
         noun: 'RMA item',
         resource: 'rma_items',
         allowCreate: true,

@@ -35,24 +35,24 @@ func TestNormalizeEnrollmentDates(t *testing.T) {
 		t.Fatalf("dates: %#v %v", data, err)
 	}
 	if err := normalizeEnrollmentDates(map[string]any{"enrolled_at": "2026-01-10", "due_date": "2026-01-09"}, nil); err == nil {
-		t.Fatal("due before enrolment must fail")
+		t.Fatal("due before enrollment must fail")
 	}
 	if err := normalizeEnrollmentDates(map[string]any{}, nil); err == nil {
 		t.Fatal("enrolled_at is required on create")
 	}
 	stored := map[string]any{"enrolled_at": "2026-01-10", "due_date": "2026-02-01"}
 	if err := normalizeEnrollmentDates(map[string]any{"due_date": "2026-01-01"}, stored); err == nil {
-		t.Fatal("update: due before the stored enrolment date must fail")
+		t.Fatal("update: due before the stored enrollment date must fail")
 	}
 	if err := normalizeEnrollmentDates(map[string]any{"enrolled_at": "2026-03-01"}, stored); err == nil {
-		t.Fatal("update: enrolment after the stored due date must fail")
+		t.Fatal("update: enrollment after the stored due date must fail")
 	}
 	started := map[string]any{"enrolled_at": "2026-01-10", "started_at": "2026-01-12"}
 	if err := normalizeEnrollmentDates(map[string]any{"enrolled_at": "2026-01-13"}, started); err == nil {
-		t.Fatal("update: enrolment after the training started must fail")
+		t.Fatal("update: enrollment after the training started must fail")
 	}
 	if err := normalizeEnrollmentDates(map[string]any{"enrolled_at": "2026-01-12"}, started); err != nil {
-		t.Fatalf("update: enrolment on the start day is fine: %v", err)
+		t.Fatalf("update: enrollment on the start day is fine: %v", err)
 	}
 	if err := normalizeEnrollmentDates(map[string]any{"due_date": "2026-02-01"}, started); err != nil {
 		t.Fatalf("update: due date alone is fine once started: %v", err)

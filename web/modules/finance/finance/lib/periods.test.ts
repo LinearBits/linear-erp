@@ -36,7 +36,7 @@ describe('finance report periods', () => {
     });
   });
 
-  it('recognises a preset range and reports custom ones as null', () => {
+  it('recognizes a preset range and reports custom ones as null', () => {
     expect(presetOf({ from: '2026-10-01', to: '2026-10-31' }, TODAY)).toBe('last-month');
     expect(presetOf({ from: '2026-10-02', to: '2026-10-31' }, TODAY)).toBeNull();
   });

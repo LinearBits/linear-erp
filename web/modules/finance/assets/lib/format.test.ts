@@ -17,7 +17,7 @@ describe('asset formatting helpers', () => {
     expect(entryMonth(undefined)).toBe('');
   });
 
-  it('recognises a YYYY-MM month', () => {
+  it('recognizes a YYYY-MM month', () => {
     expect(isMonth('2026-03')).toBe(true);
     expect(isMonth('2026-3')).toBe(false);
     expect(isMonth('')).toBe(false);

@@ -64,7 +64,7 @@ export function ImportLearnSheet({
       onImported();
       toast.push(`Imported “${item.title}” from Linear Learn`, 'success');
     } catch (err: unknown) {
-      setImportError(errorText(err, 'Could not import course into Training.'));
+      setImportError(errorText(err, 'Could not import the course. Try again.'));
     } finally {
       setImportingCode(null);
     }
@@ -76,8 +76,8 @@ export function ImportLearnSheet({
     <Sheet
       open={open}
       onClose={importing ? () => undefined : close}
-      title="Import from Linear Learn Catalog"
-      subtitle="Import official Linear Learn courses (public.courses) into your workspace’s Training catalog so employees can be enrolled and launch the interactive course directly."
+      title="Import from Linear Learn"
+      subtitle="Add Linear Learn courses to your training catalog, so you can enroll employees and they can open the course from here."
       footer={
         <Btn variant="quiet" disabled={importing} onClick={close}>
           Close
@@ -95,7 +95,7 @@ export function ImportLearnSheet({
             </ErpStack>
           ) : catalog.error && !courses ? (
             <LoadFailed
-              title="Linear Learn courses could not load"
+              title="Could not load the Linear Learn courses"
               error={catalog.error}
               onRetry={catalog.reload}
             />
@@ -103,7 +103,7 @@ export function ImportLearnSheet({
             <EmptyState
               icon={<BookOpenIcon />}
               title="No Linear Learn courses available"
-              hint="Seed the Pad course catalog to import courses into ERP Training."
+              hint="Linear Learn has no published courses yet. Check again later."
             />
           ) : (
             <ErpStack as="ul" tight ref={listRef} aria-label="Linear Learn courses">

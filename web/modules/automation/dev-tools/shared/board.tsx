@@ -15,13 +15,13 @@ export const PANEL =
   'relative min-w-0 overflow-hidden rounded-[var(--radius)] border border-border-default bg-surface-100';
 export const CARD_HEADING = 'flex items-start justify-between gap-3';
 export const EYEBROW =
-  'inline-flex items-center gap-1.5 whitespace-nowrap text-[8px] font-extrabold uppercase tracking-[.11em]';
+  'inline-flex flex-wrap items-center gap-1.5 whitespace-nowrap text-[12px] font-extrabold uppercase tracking-[.11em]';
 export const STEP_BADGE =
-  'grid size-5 shrink-0 place-items-center rounded-full border border-current bg-current/5 font-mono text-[7px] tracking-tight';
+  'grid size-6 shrink-0 place-items-center rounded-full border border-current bg-current/5 font-mono text-[12px] tracking-tight';
 export const ACTION_BADGE =
-  'rounded-full bg-current/10 px-1.5 py-0.5 text-[7px] not-italic tracking-[.08em]';
+  'rounded-full bg-current/10 px-1.5 py-0.5 text-[12px] not-italic tracking-[.08em]';
 const SMALL_BUTTON_SHAPE =
-  'inline-flex min-h-7 items-center justify-center gap-1 whitespace-nowrap rounded-lg border bg-panel px-2.5 text-[9px] font-semibold transition hover:-translate-y-px hover:border-[var(--eh)] hover:text-[var(--eh-ink)]';
+  'inline-flex min-h-7 items-center justify-center gap-1 whitespace-nowrap rounded-lg border bg-panel px-2.5 text-[12px] font-semibold transition hover:-translate-y-px hover:border-[var(--eh)] hover:text-[var(--eh-ink)]';
 const SMALL_BUTTON_IDLE = 'border-edge text-ink3';
 export const SMALL_BUTTON = `${SMALL_BUTTON_SHAPE} ${SMALL_BUTTON_IDLE}`;
 
@@ -134,10 +134,10 @@ const DESKTOP_POSITIONS: readonly Point[] = [
 ];
 const COMPACT_POSITIONS: readonly Point[] = [
   { x: 20, y: 20 },
-  { x: 62, y: 470 },
-  { x: -22, y: 900 },
-  { x: 58, y: 1330 },
-  { x: -10, y: 1760 },
+  { x: 62, y: 610 },
+  { x: -22, y: 1020 },
+  { x: 58, y: 1500 },
+  { x: -10, y: 2040 },
 ];
 const DESKTOP_SCATTER: readonly Point[] = [
   { x: -40, y: -10 },

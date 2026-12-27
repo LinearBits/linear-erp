@@ -63,6 +63,12 @@ func (s *Service) Begin(ctx context.Context, userID string) (*types.MFAEnrollmen
 
 // Confirm validates a TOTP code against the pending secret and activates MFA.
 func (s *Service) Confirm(ctx context.Context, userID, code string) (*types.MFAEnrollmentStatus, error) {
+	return s.confirm(ctx, userID, code, func() error { return nil })
+}
+
+// confirm is Confirm with a last step that can still refuse, run once the code
+// is right and before the authenticator goes on.
+func (s *Service) confirm(ctx context.Context, userID, code string, last func() error) (*types.MFAEnrollmentStatus, error) {
 	user, settings, err := s.prepareCodeAction(ctx, userID, code, "confirm")
 	if err != nil {
 		return nil, err
@@ -81,6 +87,9 @@ func (s *Service) Confirm(ctx context.Context, userID, code string) (*types.MFAE
 	secret, err := s.sealSecret(user.ID, pending)
 	if err != nil {
 		return nil, apperr.Internal("encrypt mfa secret", err)
+	}
+	if err := last(); err != nil {
+		return nil, err
 	}
 	// The recovery codes are written with the secret: an authenticator never
 	// goes live without a way back in.

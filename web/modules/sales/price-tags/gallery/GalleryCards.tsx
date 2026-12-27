@@ -297,8 +297,8 @@ export function TemplateCard({
         )}
         tabIndex={grid.tabbable ? 0 : -1}
         aria-pressed={favorite}
-        aria-label={`Favourite ${template.name}`}
-        {...tooltipProps(favorite ? 'Remove from favourites' : 'Add to favourites', 'f')}
+        aria-label={`Favorite ${template.name}`}
+        {...tooltipProps(favorite ? 'Remove from favorites' : 'Add to favorites', 'f')}
         onClick={onToggleFavorite}
         onAnimationEnd={onPopEnd}
       >

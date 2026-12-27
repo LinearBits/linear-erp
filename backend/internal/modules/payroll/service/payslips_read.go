@@ -8,6 +8,7 @@ import (
 	"time"
 
 	types "github.com/LinearBits/linear-erp/internal/modules/payroll/types" //nolint:depguard
+	"github.com/LinearBits/linear-erp/internal/pkg/companyday"
 	"github.com/LinearBits/linear-erp/internal/pkg/conv"
 	"github.com/LinearBits/linear-erp/internal/pkg/money"
 	apperr "github.com/LinearBits/linear-erp/internal/platform/errors"
@@ -31,7 +32,7 @@ func (s *Service) GetMyPayslips(ctx context.Context, req types.MyPayslipsRequest
 	}
 	year := req.Year
 	if year == 0 {
-		year = time.Now().UTC().Year()
+		year = companyday.Today(ctx, s.deps.CRUD, tenant.FromContext(ctx).CompanyID, time.Now()).Year()
 	}
 	if year < 2000 || year > 2100 {
 		return nil, apperr.Validation("year must be a calendar year")

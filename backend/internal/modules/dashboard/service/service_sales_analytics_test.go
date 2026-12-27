@@ -125,6 +125,20 @@ func TestGetSalesAnalytics_GranularityFiltersAndComparison(t *testing.T) {
 		}
 	})
 
+	t.Run("a window the clocks go forward in is compared with as many days", func(t *testing.T) {
+		repo.Seed("Company", map[string]any{"id": "c1", "tenant_id": "t1", "timezone": "America/New_York"})
+		t.Cleanup(func() { repo.Seed("Company", map[string]any{"id": "c1", "tenant_id": "t1", "timezone": "UTC"}) })
+		res, err := svc.GetSalesAnalytics(adminScopeCtx(), types.SalesAnalyticsRequest{
+			DateFrom: "2026-03-01", DateTo: "2026-03-30", ComparePrevious: true,
+		})
+		if err != nil {
+			t.Fatal(err)
+		}
+		if res.PreviousPeriod == nil || res.PreviousPeriod.DateFrom != "2026-01-30" || res.PreviousPeriod.DateTo != "2026-02-28" {
+			t.Fatalf("previous period = %+v, want the 30 days 2026-01-30..2026-02-28", res.PreviousPeriod)
+		}
+	})
+
 	t.Run("weekly granularity supports multi-year historical windows up to 5 years", func(t *testing.T) {
 		res, err := svc.GetSalesAnalytics(adminScopeCtx(), types.SalesAnalyticsRequest{
 			DateFrom:    "2023-01-01",

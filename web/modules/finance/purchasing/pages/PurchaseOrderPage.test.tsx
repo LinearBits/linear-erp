@@ -17,10 +17,10 @@ const api = vi.hoisted(() => ({
   deleteEntity: vi.fn(),
   callErpFunction: vi.fn(async (_name: string): Promise<unknown> => ({ prices: [] })),
 }));
-const access = vi.hoisted(() => ({ edit: true }));
+const access = vi.hoisted(() => ({ edit: true, modules: ['purchasing', 'receiving'] }));
 vi.mock('@erp-platform/api/client', () => api);
 vi.mock('@erp/hooks/useErpSession', () => ({
-  useErpBootstrap: () => ({ data: undefined }),
+  useErpBootstrap: () => ({ data: { enabledModules: new Set(access.modules) } }),
   useErpCan: () => (permission: string | undefined) =>
     permission !== 'purchaseorder:edit' || access.edit,
   useErpCurrency: () => 'USD',
@@ -145,6 +145,7 @@ function renderPage(id: string) {
 
 beforeEach(() => {
   access.edit = true;
+  access.modules = ['purchasing', 'receiving'];
 });
 afterEach(() => {
   cleanup();
@@ -178,6 +179,34 @@ describe('PurchaseOrderPage', () => {
       'PurchaseOrderItem',
       expect.objectContaining({ filter: { purchase_order_id: 'view' } }),
     );
+  });
+
+  it.each(['approved', 'sent', 'partially_received'])(
+    'leads from a %s order to receiving its goods',
+    async (status) => {
+      serve(order(status, status), [paper('l1')]);
+      renderPage(status);
+      const link = await screen.findByRole('link', { name: 'Receive goods' });
+      expect(link.getAttribute('href')).toBe(`/erp/inventory/receive?order=${status}`);
+    },
+  );
+
+  it.each(['draft', 'submitted', 'received'])(
+    'offers no receiving on a %s order',
+    async (status) => {
+      serve(order(status, status), [paper('l1')]);
+      renderPage(status);
+      await screen.findByRole('heading', { name: `PO-${status}` });
+      expect(screen.queryByRole('link', { name: 'Receive goods' })).toBeNull();
+    },
+  );
+
+  it('offers no receiving where the receiving app is off', async () => {
+    access.modules = ['purchasing'];
+    serve(order('off', 'approved'), [paper('l1')]);
+    renderPage('off');
+    await screen.findByRole('heading', { name: 'PO-off' });
+    expect(screen.queryByRole('link', { name: 'Receive goods' })).toBeNull();
   });
 
   it('reads every page of a long order', async () => {

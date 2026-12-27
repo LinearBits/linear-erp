@@ -1,5 +1,7 @@
 package types
 
+import "time"
+
 // CustomRolePermissionEntry represents a single resource+action grant.
 type CustomRolePermissionEntry struct {
 	Resource string `json:"resource"`
@@ -19,7 +21,10 @@ type CreateCustomRoleRequest struct {
 // UpdateCustomRolePermissionsRequest replaces permissions for a custom role.
 // A rule left out keeps what is stored; an empty one removes it.
 type UpdateCustomRolePermissionsRequest struct {
-	RoleID      string                      `json:"role_id"`
+	RoleID string `json:"role_id"`
+	// UpdatedAt is the updated_at of the copy that was edited: a role saved
+	// since then is refused. Left out, nothing is compared.
+	UpdatedAt   *time.Time                  `json:"updated_at,omitempty"`
 	Permissions []CustomRolePermissionEntry `json:"permissions"`
 	CustomRoleRules
 }
@@ -76,5 +81,7 @@ type CustomRoleResponse struct {
 	// BasePermissions is what the built-in role under this one allows, by
 	// record type: it counts wherever Permissions says nothing.
 	BasePermissions map[string][]string `json:"base_permissions,omitempty"`
+	// UpdatedAt goes back with updateCustomRolePermissions.
+	UpdatedAt *time.Time `json:"updated_at,omitempty"`
 	CustomRoleRules
 }

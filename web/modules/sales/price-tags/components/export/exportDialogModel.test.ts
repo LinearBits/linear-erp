@@ -470,7 +470,7 @@ describe('exportSuccessDetail', () => {
         pixels: { width: 1080, height: 1920 },
         art: { width: 1080, height: 540 },
       }),
-    ).toBe('1080 × 1920 px · Artwork centred');
+    ).toBe('1080 × 1920 px · Artwork centered');
     expect(detail({ format: 'svg' })).toBe('60 × 30 mm · Fonts embedded');
     expect(detail({ format: 'json' })).toBe(
       '6 designs · 12 products · Sheet setup and settings included',
@@ -589,7 +589,7 @@ describe('exportSpecRows', () => {
         pixels: { width: 1080, height: 1080 },
         art: { width: 1080, height: 540 },
       }).Artwork,
-    ).toBe('1080 × 540 px, centred');
+    ).toBe('1080 × 540 px, centered');
   });
 
   it('describes JPEG and WebP images with their quality', () => {
@@ -709,7 +709,7 @@ describe('exportSpecRows', () => {
     expect(sheetItemsOptionsForFormat('zip').productCopies).toBe(false);
   });
 
-  it('summarises pages and project contents', () => {
+  it('summarizes pages and project contents', () => {
     expect(values({ format: 'tags' }).Pages).toBe('24 pages');
     expect(values({ format: 'tags', mixedSizes: true })['Trim size']).toBe(
       'Each design’s own size',

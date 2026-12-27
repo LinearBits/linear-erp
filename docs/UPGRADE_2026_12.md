@@ -52,6 +52,53 @@ Each server opens one more database connection than before, to listen for change
 
 Workspace erasure stays off until you set `WORKSPACE_ERASURE_ENABLED=true`. [Configuration](CONFIGURATION.md) explains that setting and how to replace the encryption key.
 
+## Fixes that change what people see (December 27)
+
+Tell shops about the first one before the deploy: it changes what customers are paid back.
+
+**Returns and refunds**
+
+- **The change-of-mind fee is now really kept.** The till sent a reason the store's rule did not know, so the fee under **Settings > Point of sale** was never charged. It is 15% after 14 free days unless the store set something else. The till shows goods, fee and refund before the money goes back, and only a manager can lower or waive the fee. To charge none, set it to 0 before the deploy.
+- **Refund to card** on an invoice now needs open customer credit, so issue the credit note first. It uses that credit up. A refund the payment service did not answer shows **Finish refund** and is never paid twice. An amount that needs approval goes through **Refund credit** on the customer's page. A page left open during the deploy must be reloaded before it can refund.
+- An online order's refund can be marked as given back by hand only when the card certainly did not get it.
+- **Changing the payment key** (**Settings > Online payments**) closes payment pages that are still open. When the new key cannot be shown to belong to the same provider account, the signing secret is asked for again and online payment stays off until it is pasted.
+
+**Payroll and people**
+
+- Somebody taken back by the day after their last day keeps their hire date. After a real gap with unpaid earlier days, the save asks for their final pay first, or for a new hire date.
+- A month spent wholly on unpaid leave pays no salary, and leave over New Year is checked against each year's balance.
+- Somebody rehired in the same tax year is taxed on the whole year. Runs that are already final do not change.
+- **Run payroll** says so before the run when a company has no income tax bands yet.
+
+**Stock and purchasing**
+
+- A variant without its own cost is averaged at its product's cost. Costs already stored wrong are not corrected: check them under **Inventory > Stock valuation**.
+- An approved purchase order has **Receive goods** on its page.
+- One product that cannot be ordered no longer stops the other suppliers' drafts, and the page names what was left out. Goods in transit are counted, so they are not bought twice.
+- Product files are imported 100 rows at a time and may be of any length. Only the rows that failed stay on the page.
+
+**Reports and dashboards**
+
+- Tax returns and payment-method totals read every document of the period.
+- Custom Sale widgets show net revenue and leave out voided and unfinished sales, so some figures go down.
+- Undo leaves a record alone when somebody else changed it since.
+
+**Access and apps**
+
+- An app that is off for one company is off there for connected assistants, search and course imports too.
+- Saving over a colleague's newer layout or script is refused and keeps what was typed.
+- A link or button that would leave a form with unsaved edits asks first. The browser's own Back button does not.
+- A manager can no longer switch a role back on that grants more than they may give.
+- Platform operators confirm before they suspend a tenant or deactivate, reset or delete a user, and enter plan prices as normal amounts.
+
+**Selling**
+
+- A sale rung up offline is judged at the prices, promotions and coupons of that moment.
+- Two people can no longer book the last table or the same appointment time.
+- The kitchen screen's buttons read **Start prep**, **Mark ready**, **Mark served** and **Send back**.
+
+**Before the new servers start, run the migrations.** They add `payslips.salary_paid_through`, `workflow_run_waits.sealed_outputs` and the refund job claims, and the new code needs all three.
+
 ## Online ordering for restaurants
 
 A company with table service can open a public page where guests order for collection or delivery. It is off for every company until somebody who may configure the point of sale opens it under **Point of Sale > Online ordering**. It needs no new setting on the server.
@@ -77,7 +124,7 @@ All three are off until a company sets them up. They use the company's own accou
 - `charge.refund.updated`
 - `refund.failed`
 
-For Revolut, select **Revolut**, paste a Merchant API secret key (`sk_sandbox_` / `sk_rev_test_` for sandbox or `sk_rev_prod_` / `sk_live_` for production), add the webhook endpoint with `ORDER_COMPLETED`, `ORDER_AUTHORISED`, `ORDER_CANCELLED`, and `ORDER_FAILED`, and paste the `wsk_` signing secret back.
+For Revolut, select **Revolut**, paste a Merchant API secret key (it starts with `sk_`) and, when the key does not say so itself, choose sandbox or live, add the webhook endpoint with `ORDER_COMPLETED`, `ORDER_AUTHORISED`, `ORDER_CANCELLED`, and `ORDER_FAILED`, and paste the `wsk_` signing secret back.
 
 After that, an invoice opened from a shared link or from the customer's own page has **Pay now**. The customer pays on the provider's hosted page, and the payment is recorded against the invoice when confirmed. A payment that cannot be recorded (the invoice was paid or cancelled meanwhile, or the amount differs) is kept under **Payments to check** on the same settings page and on the invoice, never dropped. The money reaches the bank as a payout: match it under **Finance > Bank reconciliation > Card payout**.
 
@@ -87,7 +134,7 @@ After that, an invoice opened from a shared link or from the customer's own page
 
 ## Known limits
 
-- An online order paid on the page books its tax when the till rings it up, not when the card is charged. Stripe's processing fee is displayed on captured payment attempts (not auto-posted as a separate journal, to avoid double-booking against **Card payout**). Returns of prepaid online orders queue card refund jobs processed outside the database transaction and visible under **Settings > Online payments** with **Retry**.
+- An online order paid on the page books its tax when the till rings it up, not when the card is charged. Stripe's processing fee is displayed on captured payment attempts (not auto-posted as a separate journal, to avoid double-booking against **Card payout**). Returns of prepaid online orders queue card refund jobs processed outside the database transaction and visible under **Settings > Online payments** with **Retry**. A refund that fails is tried again by itself for almost two days, then waits for **Retry**. Under **Returns**, one can be marked as given back by hand only when the card certainly did not get it, which also ends the card refund.
 - A till that is offline cannot complete an order that was paid online.
 - An offline sale or return that arrives after an approved stock count is now offset with a reconciliation adjustment so stock on hand matches the shelf count; tracked serial/batch items that already recorded unit differences raise a warning log for review.
 - A layaway of an archived bundle can now be collected without restoring the bundle first.

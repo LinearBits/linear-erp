@@ -146,31 +146,18 @@ export function awardedPerDay(
   }));
 }
 
-/** Accounts by points balance, largest first. */
-export function topMembers(accounts: readonly ErpRecord[], limit = 8): readonly ErpRecord[] {
-  return [...accounts]
-    .filter(isActiveAccount)
-    .sort((a, b) => num(b['total_points']) - num(a['total_points']))
-    .slice(0, limit);
-}
-
-/** How many accounts sit in each tier; accounts without one are "No tier". */
+/** Accounts per stored tier, largest first; the server lists those without one as "Ungrouped". */
 export function tierMix(
-  accounts: readonly ErpRecord[],
+  counts: Readonly<Record<string, number>>,
 ): readonly { readonly tier: string; readonly count: number }[] {
-  const counts = new Map<string, number>();
-  for (const account of accounts) {
-    const tier = String(account['tier'] ?? '').trim() || 'No tier';
-    counts.set(tier, (counts.get(tier) ?? 0) + 1);
+  const merged = new Map<string, number>();
+  for (const [stored, count] of Object.entries(counts)) {
+    const tier = stored === 'Ungrouped' ? 'No tier' : stored.trim() || 'No tier';
+    merged.set(tier, (merged.get(tier) ?? 0) + count);
   }
-  return [...counts.entries()]
+  return [...merged.entries()]
     .map(([tier, count]) => ({ tier, count }))
     .sort((a, b) => b.count - a.count || a.tier.localeCompare(b.tier));
-}
-
-/** Points still to be spent across active accounts. */
-export function outstandingPoints(accounts: readonly ErpRecord[]): number {
-  return accounts.filter(isActiveAccount).reduce((sum, a) => sum + num(a['total_points']), 0);
 }
 
 /** What one point is worth back, as a percent of spend: 1 pt/unit at 0.01 → 1%. */

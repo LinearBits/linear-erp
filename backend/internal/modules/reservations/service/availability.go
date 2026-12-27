@@ -11,6 +11,7 @@ import (
 	reservationstypes "github.com/LinearBits/linear-erp/internal/modules/reservations/types"
 	"github.com/LinearBits/linear-erp/internal/pkg/conv"
 	"github.com/LinearBits/linear-erp/internal/platform/crud"
+	"github.com/LinearBits/linear-erp/internal/platform/db"
 	apperr "github.com/LinearBits/linear-erp/internal/platform/errors"
 	"github.com/LinearBits/linear-erp/internal/platform/pagination"
 	"github.com/LinearBits/linear-erp/internal/platform/pluginkit"
@@ -50,14 +51,22 @@ func (s *Service) checkTableAvailability(ctx context.Context, id string, data ma
 	}
 	port := s.deps.CRUD
 	// Locking the table layout serialises concurrent bookings of the same
-	// table inside their write transactions, so two cannot both pass the
-	// overlap count below.
+	// table inside their write transactions. Those run at repeatable read,
+	// where the lock alone does not show the count below a booking saved after
+	// this one began. With the layout written as well, the later of two fails to
+	// serialize instead; its transaction is retried and then sees the first.
 	locked, _, err := port.ListForUpdate(ctx, "TableLayout", map[string]any{"id": tableID}, 1, 0)
 	if err != nil && !apperr.IsNotFound(err) {
 		return err
 	}
 	if len(locked) == 0 {
 		return apperr.Validation("table_layout_id does not exist")
+	}
+	if tx := db.TxFromContext(ctx); tx != nil {
+		if _, err := tx.Exec(ctx, `UPDATE table_layouts SET updated_at = updated_at WHERE id = $1 AND tenant_id::text = $2`,
+			tableID, tenant.FromContext(ctx).TenantID); err != nil {
+			return fmt.Errorf("lock table layout: %w", err)
+		}
 	}
 	table := locked[0]
 	if status := strings.TrimSpace(conv.AsString(table["status"])); strings.EqualFold(status, "inactive") ||

@@ -292,19 +292,13 @@ export function RuleSwitchesTab({
   readonly onToggle: (ruleKey: string, enabled: boolean) => void;
 }) {
   return (
-    <ErpSection
-      id="rule-switches"
-      title="Workspace logic rule switches"
-      count={rules.length}
-      landmark
-      padded
-    >
+    <ErpSection id="rule-switches" title="Rules in use" count={rules.length} landmark padded>
       <ErpStack tight>
         <Notice
-          badge="Runtime"
+          badge="Good to know"
           badgeTone="default"
-          title="Control which business rules run the custom Logic Engine vs built-in defaults"
-          description="Toggling a switch off immediately falls back to deterministic Go defaults for that rule without deleting your tables."
+          title="Choose which rules use your own tables"
+          description="Turn a rule off and the ERP uses its built-in behavior at once. Your tables are kept."
         />
         <ReadGate read={read} ready={switches !== undefined} what="the rule switches">
           <ul
@@ -317,12 +311,7 @@ export function RuleSwitchesTab({
                 <li key={rule.key} className="px-3 py-2.5">
                   <ErpSwitch
                     label={rule.title}
-                    hint={
-                      <>
-                        <span className="font-mono">{rule.key}</span>
-                        {` · ${enabled ? 'Custom logic on' : 'Using default'}`}
-                      </>
-                    }
+                    hint={enabled ? 'Uses your own tables' : 'Uses the built-in behavior'}
                     checked={enabled}
                     busy={busy}
                     disabled={!mayConfigure}

@@ -161,7 +161,7 @@ describe('sales documents', () => {
     expect(amount('USD', 0.004)).toBeNull();
   });
 
-  it('finds neighbours on filterable columns', () => {
+  it('finds neighbors on filterable columns', () => {
     expect(linkQueries('quotation', { id: 'q' })).toEqual([
       { id: 'orders', label: 'Sales order', entity: 'SalesOrder', filter: { quotation_id: 'q' } },
     ]);

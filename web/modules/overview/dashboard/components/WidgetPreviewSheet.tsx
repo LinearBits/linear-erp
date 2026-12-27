@@ -64,20 +64,20 @@ export function WidgetPreviewSheet({
       open={preview !== null}
       onClose={onClose}
       title={preview?.target.title ?? 'Widget preview'}
-      subtitle={preview ? `Type: ${preview.target.widget_type_key}` : undefined}
+      subtitle="What this widget reads from your records now."
     >
       {preview?.loading ? (
-        <div role="status" aria-label="Running live widget query">
+        <div role="status" aria-label="Loading the widget preview">
           <SkeletonText lines={6} />
         </div>
       ) : preview?.error ? (
         <LoadFailed
-          title="The widget query failed"
+          title="Could not preview this widget"
           error={preview.error}
           onRetry={() => onRetry(preview.target)}
         />
       ) : (
-        <JsonBlock label="Query response" className="max-h-96">
+        <JsonBlock label="What it reads now" className="max-h-96">
           {JSON.stringify(preview?.data ?? null, null, 2)}
         </JsonBlock>
       )}

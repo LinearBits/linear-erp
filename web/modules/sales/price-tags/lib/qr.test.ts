@@ -51,7 +51,7 @@ describe('qrModuleRects', () => {
     }
   });
 
-  it('fits the module block into the shorter dimension, centred', () => {
+  it('fits the module block into the shorter dimension, centered', () => {
     const { matrix } = encodeQr('HELLO WORLD', 'M');
     const margin = 2;
     const rects = qrModuleRects(matrix!, 50, 25, margin);

@@ -47,7 +47,7 @@ func ListOpenLearnEnrollments(ctx context.Context, pool db.Pool, profileID, cour
 		   AND COALESCE(e.voided, false) = false
 		 ORDER BY e.id`, profileID, courseCode)
 	if err != nil {
-		return nil, fmt.Errorf("erp list learn enrolments: %w", err)
+		return nil, fmt.Errorf("erp list learn enrollments: %w", err)
 	}
 	return pgx.CollectRows(rows, func(row pgx.CollectableRow) (LearnEnrollmentRef, error) {
 		var ref LearnEnrollmentRef

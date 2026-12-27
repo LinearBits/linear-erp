@@ -110,7 +110,7 @@ describe('handBackFocus', () => {
     expect(restoring).toBe(true);
   });
 
-  it('keeps the old behaviour without a fallback, or when it finds nothing', () => {
+  it('keeps the old behavior without a fallback, or when it finds nothing', () => {
     const { doc, route, make } = fakePage();
 
     handBackFocus(asElement(route));

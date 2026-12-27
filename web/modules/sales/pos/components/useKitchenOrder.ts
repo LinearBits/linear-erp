@@ -148,7 +148,7 @@ export function useKitchenOrder({
     void settleKitchenTickets({ ...settlement, saleId })
       .catch((err: unknown) =>
         toast.push(
-          `The sale is booked, but its kitchen tickets were not closed (${errorText(err, 'no reply')}). Ring or cancel what is missing, or bump them on the kitchen display.`,
+          `The sale is booked, but its kitchen tickets were not closed (${errorText(err, 'no reply')}). Ring or cancel what is missing, or mark them served on the kitchen display.`,
           'warn',
         ),
       )

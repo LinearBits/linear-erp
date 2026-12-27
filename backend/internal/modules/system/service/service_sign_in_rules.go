@@ -91,23 +91,24 @@ func (s signInRules) update(ctx context.Context, req updateSignInRulesRequest) (
 	if !applies {
 		return nil, apperr.Conflict("sign-in rules apply only where people sign in with LinearBits")
 	}
-	settings, err := s.store.Get(ctx, scope.TenantID)
-	if err != nil {
-		return nil, apperr.Wrap("load sign-in rules", err)
+	if req.MaxSessionHours != nil && (*req.MaxSessionHours < 0 || *req.MaxSessionHours > erpsecurity.MaxSessionHoursLimit) {
+		return nil, apperr.Validation(fmt.Sprintf("a sign-in can count for 1 to %d hours", erpsecurity.MaxSessionHoursLimit))
 	}
-	rules := settings.SignIn
-	if req.MaxSessionHours != nil {
-		if *req.MaxSessionHours < 0 || *req.MaxSessionHours > erpsecurity.MaxSessionHoursLimit {
-			return nil, apperr.Validation(fmt.Sprintf("a sign-in can count for 1 to %d hours", erpsecurity.MaxSessionHoursLimit))
-		}
-		rules.MaxSessionHours = *req.MaxSessionHours
-	}
+	var methods []string
 	if req.AllowedMethods != nil {
-		if rules.Methods, err = chosenMethods(ctx, *req.AllowedMethods, offered); err != nil {
+		if methods, err = chosenMethods(ctx, *req.AllowedMethods, offered); err != nil {
 			return nil, err
 		}
 	}
-	if err := s.store.SaveSignInRules(ctx, scope.TenantID, rules); err != nil {
+	rules, err := s.store.SaveSignInRules(ctx, scope.TenantID, func(rules *erpsecurity.SignInRules) {
+		if req.MaxSessionHours != nil {
+			rules.MaxSessionHours = *req.MaxSessionHours
+		}
+		if req.AllowedMethods != nil {
+			rules.Methods = methods
+		}
+	})
+	if err != nil {
 		return nil, apperr.Wrap("save sign-in rules", err)
 	}
 	// Live connections close and open again under the new rules.

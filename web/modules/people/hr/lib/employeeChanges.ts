@@ -70,7 +70,7 @@ export interface ChangedField {
   readonly after: string;
 }
 
-/** What a change changes, in words. */
+/** What a change changes, in words; a field sent along unchanged is left out. */
 export function changedFields(
   change: EmployeeChange,
   names: Readonly<Record<string, string>>,
@@ -85,10 +85,12 @@ export function changedFields(
     return field === 'salary_type' ? humanize(text(value)) : text(value);
   };
   const known = Object.keys(change.previous).length > 0;
-  return FIELD_ORDER.filter((field) => field in change.changes).map((field) => ({
-    field,
-    label: FIELD_LABELS[field] ?? humanize(field),
-    before: known ? say(field, change.previous[field]) : undefined,
-    after: say(field, change.changes[field]),
-  }));
+  return FIELD_ORDER.filter((field) => field in change.changes)
+    .map((field) => ({
+      field,
+      label: FIELD_LABELS[field] ?? humanize(field),
+      before: known ? say(field, change.previous[field]) : undefined,
+      after: say(field, change.changes[field]),
+    }))
+    .filter((field) => field.before !== field.after);
 }

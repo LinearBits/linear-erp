@@ -143,7 +143,7 @@ func TestAnthropicChat_SendsTheConversationAndReadsTheAnswer(t *testing.T) {
 
 func TestAnthropicGenerateText_SendsTheSystemPromptApart(t *testing.T) {
 	svc, _, calls := claudeService(t, config.Config{AnthropicAPIKey: "k", AnthropicModel: "claude-sonnet-5-5"}, http.StatusOK, claudeAnswer)
-	text, model, provider, err := svc.GenerateSimple(tenantCtx(), "Summarise this order.", "Be brief.", "gpt-4o")
+	text, model, provider, err := svc.GenerateSimple(tenantCtx(), "Summarize this order.", "Be brief.", "gpt-4o")
 	if err != nil || text == "" || provider != types.ProviderAnthropic || model != "claude-opus-5-5" {
 		t.Fatalf("generate = %q %q %q, %v", text, model, provider, err)
 	}

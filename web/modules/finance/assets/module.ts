@@ -58,13 +58,13 @@ export default defineModule({
       actions: [
         {
           id: 'acquire',
-          label: 'Capitalise (paid)',
+          label: 'Capitalize (paid)',
           from: ['draft', 'pending'],
           confirm:
             'Books the asset at its purchase cost, paid from the bank, and puts it in use. Bought on credit? Enter the supplier’s bill instead, and book its line to this asset.',
           run: (record) =>
             callErpFunction('acquireAsset', { id: record.id, payment_method: 'bank' }),
-          done: 'Asset capitalised',
+          done: 'Asset capitalized',
         },
         {
           id: 'write-off',

@@ -193,7 +193,7 @@ func TestWorkspaceLifecycle(t *testing.T) {
 		require.Equal(t, "Erased workspace", name)
 		require.Equal(t, "erased", status)
 
-		require.Equal(t, 1, customersOf(ctx, t, pool, other.TenantID), "the neighbour lost records")
+		require.Equal(t, 1, customersOf(ctx, t, pool, other.TenantID), "the neighbor lost records")
 		openWorkspace(ctx, t, rt, neighbour, other.TenantID)
 		code, body = call(neighbour, other.TenantID, other.CompanyID, "requestWorkspaceExport", map[string]any{})
 		require.Equal(t, http.StatusOK, code, "%v", body)

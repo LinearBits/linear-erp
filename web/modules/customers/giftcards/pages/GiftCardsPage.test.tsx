@@ -228,27 +228,27 @@ describe('GiftCardsPage', () => {
     const tiles = screen.getByLabelText('Gift card figures').textContent ?? '';
     expect(tiles).toContain('Expired, taken to income');
     expect(tiles).toMatch(/40(\.00)?/);
-    expect(tiles).toMatch(/From 2 cards; \$?35(\.00)? on 1 card still waits to be recognised/);
+    expect(tiles).toMatch(/From 2 cards; \$?35(\.00)? on 1 card still waits to be recognized/);
   });
 
-  it('recognises expired balances as income after a plain-language confirm', async () => {
+  it('recognizes expired balances as income after a plain-language confirm', async () => {
     list.data = { items: [CARD], total: 1 };
     figures.data = { ...FIGURES, canRecognizeBreakage: true };
     writes.breakage.mockResolvedValue({ amount: 35, cards: 1, currency: 'USD', failed: [] });
     renderPage();
-    fireEvent.click(screen.getByRole('button', { name: 'Recognise expired balances' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Recognize expired balances' }));
     const dialog = screen.getByRole('alertdialog', {
-      name: 'Recognise expired balances as income?',
+      name: 'Recognize expired balances as income?',
     });
     expect(dialog.textContent).toMatch(/left on 1 card whose expiry has passed/);
     expect(dialog.textContent).toContain('gift card breakage income');
     expect(writes.breakage).not.toHaveBeenCalled();
     await act(async () => {
-      fireEvent.click(within(dialog).getByRole('button', { name: /^Recognise / }));
+      fireEvent.click(within(dialog).getByRole('button', { name: /^Recognize / }));
     });
     expect(writes.breakage).toHaveBeenCalledTimes(1);
     expect(writes.toast).toHaveBeenCalledWith(
-      expect.stringMatching(/35(\.00)? from 1 card recognised as income/),
+      expect.stringMatching(/35(\.00)? from 1 card recognized as income/),
       'success',
     );
   });
@@ -260,17 +260,17 @@ describe('GiftCardsPage', () => {
     list.data = { items: [CARD], total: 1 };
     figures.data = { ...FIGURES, canRecognizeBreakage: capability };
     renderPage();
-    expect(Boolean(screen.queryByRole('button', { name: 'Recognise expired balances' }))).toBe(
+    expect(Boolean(screen.queryByRole('button', { name: 'Recognize expired balances' }))).toBe(
       available,
     );
     expect(writes.breakage).not.toHaveBeenCalled();
   });
 
-  it('offers no recognise action when no expired card holds value', () => {
+  it('offers no recognize action when no expired card holds value', () => {
     list.data = { items: [CARD], total: 1 };
     figures.data = { ...FIGURES, expiredValue: 0, expiredCards: 0 };
     renderPage();
-    expect(screen.queryByRole('button', { name: 'Recognise expired balances' })).toBeNull();
+    expect(screen.queryByRole('button', { name: 'Recognize expired balances' })).toBeNull();
     expect(screen.getByLabelText('Gift card figures').textContent).not.toContain(
       'Expired, taken to income',
     );

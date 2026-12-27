@@ -23,10 +23,12 @@ import {
 import { unwrapData } from '@erp-platform/api/http';
 import { useErpResource } from '@erp-platform/api/useErpResource';
 import { useErpRole, useErpSession } from '@erp/hooks/useErpSession';
+import { humanize } from '@erp/kit/entity';
 import { formatMinorUnits } from '@erp/kit/format';
 import { ErpPage } from '@erp/components/ErpPage';
 import { LoadFailed } from '@erp/components/HubParts';
 import { ErpSection, ErpStack, ErpSwitch } from '@erp/components/PageKit';
+import { Segments } from '@erp/components/Segments';
 import { SettingsSectionNav } from '../components/BusinessSettingsLayout';
 import { loadBillingOverview } from '../lib/data';
 import { errorText } from '../lib/common';
@@ -311,27 +313,15 @@ export default function SecurityBillingPage() {
           actions={
             <div className="flex items-center gap-1.5">
               {hasDualCycle && (
-                <div
-                  role="group"
-                  aria-label="Billing cycle"
-                  className="inline-flex rounded-[var(--radius)] border border-edge p-0.5 text-xs"
-                >
-                  {(['monthly', 'yearly'] as const).map((c) => (
-                    <button
-                      tabIndex={0}
-                      key={c}
-                      type="button"
-                      aria-pressed={selectedCycle === c}
-                      onClick={() => setSelectedCycle(c)}
-                      className={cn(
-                        'rounded px-2 py-0.5 font-medium capitalize',
-                        selectedCycle === c ? 'bg-panel2 text-ink' : 'text-ink3 hover:text-ink',
-                      )}
-                    >
-                      {c}
-                    </button>
-                  ))}
-                </div>
+                <Segments
+                  label="Billing cycle"
+                  value={selectedCycle}
+                  onChange={setSelectedCycle}
+                  options={[
+                    { value: 'monthly', label: 'Monthly' },
+                    { value: 'yearly', label: 'Yearly' },
+                  ]}
+                />
               )}
               <Btn
                 size="xs"
@@ -375,12 +365,12 @@ export default function SecurityBillingPage() {
                     {String(sub['plan_name'] ?? sub['plan_code'] ?? sub['plan_id'] ?? 'Active')}
                   </div>
                   <div className={cn(chromeText.xs, 'text-ink3')}>
-                    Status: {String(sub['status'] ?? 'active')}
+                    Status: {humanize(String(sub['status'] ?? 'active'))}
                   </div>
                 </div>
               ) : (
                 <p className={cn(chromeText.xs, 'text-ink3')}>
-                  Managed by LinearBits workspace entitlements.
+                  No paid subscription. The apps this workspace may use are set by LinearBits.
                 </p>
               )}
               {plans.length === 0 ? (

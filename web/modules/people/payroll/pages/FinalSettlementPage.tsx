@@ -80,7 +80,7 @@ function PickLeaver() {
         size: 15,
         sort: '-termination_date',
         fields: ['id', 'full_name', 'job_title', 'termination_date'],
-        filter: { termination_date: { $gte: '1900-01-01' } },
+        filter: { termination_date: { $gte: '1900-01-01' }, include_archived: true },
       }}
       recordPath={settlementPath}
       empty={{

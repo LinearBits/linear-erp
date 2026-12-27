@@ -211,6 +211,27 @@ func TestPortReader_RevenueByTenderChunksLargeIDLists(t *testing.T) {
 	}
 }
 
+// A document of any day of a long window is counted once.
+func TestPortReader_RevenueByTenderCoversALongWindowInParts(t *testing.T) {
+	sales := &fakeSales{saleIDs: []string{"s"}, returnIDs: []string{"r"}}
+	start, end := time.Date(2023, 1, 1, 0, 0, 0, 0, time.UTC), time.Date(2026, 1, 1, 0, 0, 0, 0, time.UTC)
+	out, err := NewPortReaderFrom(sales, &chunkRecordingFinance{}, nil, nil).RevenueByTender(context.Background(),
+		SalesWindow{TenantID: "t1", CompanyID: "c1", Start: start, End: end})
+	if err != nil {
+		t.Fatal(err)
+	}
+	next := start
+	for _, w := range sales.windows {
+		if !w.Start.Equal(next) || !w.End.After(w.Start) || w.End.Sub(w.Start) > tenderWindowPart {
+			t.Fatalf("part %v..%v does not follow %v", w.Start, w.End, next)
+		}
+		next = w.End
+	}
+	if !next.Equal(end) || len(sales.windows) != 36 || len(out) != 1 || out[0].Taken != 36 || out[0].Refunded != 36 {
+		t.Fatalf("%d parts up to %v, tenders %+v", len(sales.windows), next, out)
+	}
+}
+
 func TestPortReader_RecentActivityMergesNewestFirst(t *testing.T) {
 	at := func(m int) time.Time { return time.Date(2026, 9, 1, 12, m, 0, 0, time.UTC) }
 	sales := &fakeSales{recent: []plugincaps.RecentDocument{

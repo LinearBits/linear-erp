@@ -111,7 +111,7 @@ describe('insertBadge', () => {
     expect(overlapArea(seal!.frame, elements[1]!.frame)).toBeLessThan(20);
   });
 
-  it('centres a dropped badge on the drop point', () => {
+  it('centers a dropped badge on the drop point', () => {
     const nodeId = addDesign(100, 80);
     insertBadge(nodeId, 'vegan', 'en', { xMm: 30, yMm: 40 });
     const [seal] = store().nodes[0]!.data.elements;
@@ -119,7 +119,7 @@ describe('insertBadge', () => {
     expect(seal!.frame.yMm + seal!.frame.hMm / 2).toBeCloseTo(40, 6);
   });
 
-  it('colours the badge from a customised brand kit only', () => {
+  it('colors the badge from a customized brand kit only', () => {
     const nodeId = addDesign();
     insertBadge(nodeId, 'organic', 'en');
     const stock = store().nodes[0]!.data.elements[0] as ShapeElement;
@@ -164,7 +164,7 @@ describe('insertAdBlock', () => {
     expect(store().nodes[0]!.data.elements).toHaveLength(0);
   });
 
-  it('colours the block from a customised brand kit, in the chosen wording', () => {
+  it('colors the block from a customized brand kit, in the chosen wording', () => {
     const nodeId = addDesign();
     insertAdBlock(nodeId, 'cta-ribbon', 'en');
     const stock = store().nodes[0]!.data.elements[0] as ShapeElement;
@@ -238,7 +238,7 @@ describe('insertAdBlock', () => {
     );
   });
 
-  it('centres a dropped block on the drop point', () => {
+  it('centers a dropped block on the drop point', () => {
     const nodeId = addDesign(100, 80);
     insertAdBlock(nodeId, 'price-lockup', 'ar', { xMm: 40, yMm: 30 });
     const [panel] = store().nodes[0]!.data.elements;

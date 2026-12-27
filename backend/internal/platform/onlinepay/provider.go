@@ -54,6 +54,11 @@ func (e *ProviderError) Error() string {
 	return "onlinepay: the provider answered " + http.StatusText(e.Status) + ": " + e.Message
 }
 
+// refundNotMade is a provider's answer that the refund itself came to nothing.
+func refundNotMade(state string) error {
+	return &ProviderError{Status: http.StatusPaymentRequired, Code: "refund_" + state, Message: "the refund came to nothing (" + state + ")"}
+}
+
 // CheckoutState is where a payment on the provider's page stands.
 type CheckoutState string
 
@@ -144,6 +149,15 @@ type ProviderInfo struct {
 type KeyInfo struct {
 	// Live is false for a key of the provider's test mode.
 	Live bool
+	// ModeUnknown is true for a good key that does not say whether it is a test
+	// key; the company then has to.
+	ModeUnknown bool
+}
+
+// modeKeeper is a provider whose keys may not say their mode. KeyWithMode is
+// the key as it is stored and handed back to the provider.
+type modeKeeper interface {
+	KeyWithMode(secretKey string, live bool) string
 }
 
 // RefundRequest gives money of a payment back. AmountMinor 0 is all of it.

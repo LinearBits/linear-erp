@@ -16,7 +16,7 @@ vi.mock('@erp-platform/api/useErpResource', () => ({
       items: [
         {
           id: 'a1',
-          attribute_name: 'Colour',
+          attribute_name: 'Color',
           attribute_code: 'color',
           updated_at: '2026-12-01T00:00:00Z',
           values: [
@@ -59,7 +59,7 @@ function renderPage() {
   );
 }
 
-const valueList = () => screen.getByRole('list', { name: 'Colour values' });
+const valueList = () => screen.getByRole('list', { name: 'Color values' });
 
 afterEach(() => {
   cleanup();
@@ -75,7 +75,7 @@ describe('AttributeValuesPage', () => {
     });
   });
 
-  it('removes and adds values, then saves them as objects keeping their colours', async () => {
+  it('removes and adds values, then saves them as objects keeping their colors', async () => {
     mocks.updateEntity.mockResolvedValue({});
     renderPage();
     expect(
@@ -84,12 +84,12 @@ describe('AttributeValuesPage', () => {
         .map((li) => li.textContent),
     ).toEqual(['Blue', 'Red']);
     fireEvent.click(screen.getByRole('button', { name: 'Remove Blue' }));
-    fireEvent.change(screen.getByRole('textbox', { name: 'New Colour values' }), {
+    fireEvent.change(screen.getByRole('textbox', { name: 'New Color values' }), {
       target: { value: 'Green, red' },
     });
     fireEvent.click(screen.getByRole('button', { name: 'Add' }));
     expect(screen.getByText('Already listed: red.')).toBeTruthy();
-    fireEvent.click(screen.getByRole('button', { name: 'Save Colour values' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Save Color values' }));
     await waitFor(() =>
       expect(mocks.updateEntity).toHaveBeenCalledWith(
         'ProductAttribute',
@@ -106,6 +106,6 @@ describe('AttributeValuesPage', () => {
     renderPage();
     expect(valueList().textContent).toContain('Red');
     expect(screen.queryByRole('button', { name: 'Remove Red' })).toBeNull();
-    expect(screen.queryByRole('textbox', { name: 'New Colour values' })).toBeNull();
+    expect(screen.queryByRole('textbox', { name: 'New Color values' })).toBeNull();
   });
 });

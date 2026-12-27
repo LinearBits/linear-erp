@@ -165,7 +165,7 @@ export function QrCodeScannerSheet({
             />
             <p
               role="status"
-              className="absolute inset-x-0 bottom-0 bg-black/70 px-3 py-1.5 text-center font-mono text-[0.6875rem] text-white"
+              className="absolute inset-x-0 bottom-0 bg-black/70 px-3 py-1.5 text-center font-mono text-[12px] text-white"
             >
               {status === 'starting'
                 ? 'Opening camera…'

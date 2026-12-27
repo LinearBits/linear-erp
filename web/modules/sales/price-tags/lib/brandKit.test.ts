@@ -62,7 +62,7 @@ const design: LabelData = {
 };
 
 describe('brand kit', () => {
-  it('applies semantic campaign colours without mutating the source', () => {
+  it('applies semantic campaign colors without mutating the source', () => {
     const branded = applyBrandPalette(design, {
       primary: '#112233',
       secondary: '#334455',
@@ -78,7 +78,7 @@ describe('brand kit', () => {
     expect(branded.elements[2]).toMatchObject({ fill: '#f5efe3' });
   });
 
-  it('paints claim seals primary and crescents with the offer colour', () => {
+  it('paints claim seals primary and crescents with the offer color', () => {
     const palette = {
       primary: '#112233',
       secondary: '#334455',
@@ -112,7 +112,7 @@ describe('brand kit', () => {
     ]);
   });
 
-  it('treats only a changed palette as a customised kit', () => {
+  it('treats only a changed palette as a customized kit', () => {
     expect(customBrandPalette(undefined)).toBeNull();
     expect(customBrandPalette({ ...DEFAULT_BRAND_PALETTE })).toBeNull();
     expect(
@@ -174,13 +174,13 @@ function darkerEnd(gradient: Gradient): 'from' | 'to' {
 }
 
 describe('brand kit gradients', () => {
-  it('mixes hex colours channel by channel', () => {
+  it('mixes hex colors channel by channel', () => {
     expect(hexMix('#ff0066', '#000000', 0)).toBe('#ff0066');
     expect(hexMix('#ff0066', '#000000', 1)).toBe('#000000');
     expect(hexMix('#000000', '#ffffff', 0.5)).toBe('#808080');
   });
 
-  it('redraws a gradient around the brand colour with the same shading', () => {
+  it('redraws a gradient around the brand color with the same shading', () => {
     const [lightFirst, darkFirst, faded] = applyBrandPalette(
       {
         ...design,
@@ -223,7 +223,7 @@ describe('brand kit gradients', () => {
   });
 
   it.each(['promo-wholesale-gold', 'sale-band-banner'])(
-    'makes Apply colours visible on the gradient shapes of %s',
+    'makes Apply colors visible on the gradient shapes of %s',
     (id) => {
       const template = getTemplate(id);
       for (const theme of template.themes) {
@@ -251,7 +251,7 @@ describe('brand kit gradients', () => {
     },
   );
 
-  it('leaves gradients on shapes the kit does not recolour', () => {
+  it('leaves gradients on shapes the kit does not recolor', () => {
     const decoration = shapeWith('Photo mat', {
       from: '#ffffff',
       to: '#f4f4f4',
@@ -275,7 +275,7 @@ describe('brand kit label border', () => {
     );
   };
 
-  it('moves a border with the recoloured shape that shared its colour', () => {
+  it('moves a border with the recolored shape that shared its color', () => {
     for (const themeId of ['red', 'orange', 'yellow']) {
       const sale = branded('shelf-sale', themeId);
       const banner = sale.elements.find((element) => element.name === 'banner') as ShapeElement;
@@ -285,7 +285,7 @@ describe('brand kit label border', () => {
     expect(branded('ramadan-offer', 'ramadan').background.borderColor).toBe(KIT.primary);
   });
 
-  it('follows the copy when no shape shared the border colour', () => {
+  it('follows the copy when no shape shared the border color', () => {
     expect(branded('holiday-deal', 'xmas').background.borderColor).toBe(KIT.secondary);
     expect(branded('hangtag-minimal', 'navy').background.borderColor).toBe(KIT.secondary);
   });
@@ -300,7 +300,7 @@ describe('brand kit label border', () => {
   });
 });
 
-describe('brand kit coloured backdrops', () => {
+describe('brand kit colored backdrops', () => {
   const build = (id: string, themeId?: string) => {
     const template = getTemplate(id);
     return instantiateTemplate({
@@ -315,7 +315,7 @@ describe('brand kit coloured backdrops', () => {
     accent: '#7c3aed',
   };
 
-  it("redraws a red promo's graded backdrop around the kit colour", () => {
+  it("redraws a red promo's graded backdrop around the kit color", () => {
     for (const id of [
       'promo-discount-smile',
       'promo-discount-leaderboard',
@@ -336,7 +336,7 @@ describe('brand kit coloured backdrops', () => {
     }
   });
 
-  it('recolours a flat coloured backdrop and keeps its copy legible', () => {
+  it('recolors a flat colored backdrop and keeps its copy legible', () => {
     for (const themeId of ['red', 'yellow']) {
       const data = build('percent-banner', themeId);
       const branded = applyBrandPalette(data, KIT);
@@ -381,7 +381,7 @@ describe('brand kit coloured backdrops', () => {
     }
   });
 
-  it('keeps the artwork on it visible by taking a kit colour it left free', () => {
+  it('keeps the artwork on it visible by taking a kit color it left free', () => {
     // The wholesale promo's rays take the primary, so the backdrop takes
     // the offer colour; the Thursday poster uses both, so it takes the ink.
     for (const themeId of ['festive-red', 'emerald-gold']) {
@@ -397,7 +397,7 @@ describe('brand kit coloured backdrops', () => {
     ).toBe(QA_KIT.primary);
   });
 
-  it('stays one with a band painted in its own colour', () => {
+  it('stays one with a band painted in its own color', () => {
     const branded = applyBrandPalette(build('sale-band-banner', 'solid-red'), QA_KIT);
     const band = branded.elements.find((element) => element.id === 'band') as ShapeElement;
     expect(band.fill).toBe(QA_KIT.primary);
@@ -441,7 +441,7 @@ describe('brand kit coloured backdrops', () => {
     ).toBe(confetti);
   });
 
-  it("moves a border drawn in the backdrop's colour with it", () => {
+  it("moves a border drawn in the backdrop's color with it", () => {
     const branded = applyBrandPalette(
       {
         ...design,
@@ -461,7 +461,7 @@ describe('brand kit coloured backdrops', () => {
   });
 });
 
-describe('brand kit copy on recoloured fills', () => {
+describe('brand kit copy on recolored fills', () => {
   const shelfSale = (themeId: string, palette = KIT) =>
     applyBrandPalette(
       instantiateTemplate({
@@ -507,7 +507,7 @@ describe('brand kit copy on recoloured fills', () => {
     expect(branded.style.color).toBe(highlighted.style.color);
   });
 
-  it('gives prices on a recoloured panel an ink instead of the panel colour', () => {
+  it('gives prices on a recolored panel an ink instead of the panel color', () => {
     const lockup = buildAdBlock('price-lockup', { widthMm: 100, heightMm: 70 });
     const yellowKit = { ...KIT, accent: '#ffd21e' };
     const [panel, was, now] = applyBrandPalette({ ...design, elements: lockup }, yellowKit)
@@ -543,7 +543,7 @@ describe('brand kit roles in Arabic designs', () => {
       (element) => element.fill,
     );
 
-  it("recolours the smile promo's gold ornaments, named in Arabic", () => {
+  it("recolors the smile promo's gold ornaments, named in Arabic", () => {
     for (const theme of getTemplate('promo-discount-smile').themes) {
       const data = build('promo-discount-smile', theme.id);
       const branded = shapes(applyBrandPalette(data, KIT));
@@ -558,7 +558,7 @@ describe('brand kit roles in Arabic designs', () => {
     }
   });
 
-  it("gives the slanted promo's wedge the offer colour and keeps its copy legible", () => {
+  it("gives the slanted promo's wedge the offer color and keeps its copy legible", () => {
     const data = build('promo-slanted-percent', 'lime-red');
     const branded = applyBrandPalette(data, KIT);
     const wedge = branded.elements.find((element) => element.id === 'wedge');

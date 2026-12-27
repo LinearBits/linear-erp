@@ -122,7 +122,7 @@ func (s *Service) calculatePayrollRun(ctx context.Context, run payrollRunRef) er
 	}
 	inputs.benefits, err = payrollBenefits(ctx, crudPort, tenantID, companyID, period)
 	if err != nil {
-		return payrollInputError{"Benefit enrolments could not be loaded", err}
+		return payrollInputError{"Benefit enrollments could not be loaded", err}
 	}
 
 	inputs.settings, err = hrsettings.Load(ctx, crudPort, companyID)
@@ -235,6 +235,7 @@ func (s *Service) calculatePayrollRun(ctx context.Context, run payrollRunRef) er
 				"commission_pay":                p.CommissionPay,
 				"is_hourly":                     p.Hourly,
 				"hourly_rate":                   p.HourlyRate,
+				"salary_paid_through":           p.SalaryPaidThrough,
 				"status":                        "draft",
 			}); err != nil {
 				return fmt.Errorf("create payslip for %s: %w", p.EmployeeID, err)

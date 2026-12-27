@@ -392,7 +392,7 @@ export function sheetNotices(input: {
         id: 'preset-overflow',
         tone: 'warning',
         title: 'Designs are bigger than this sheet’s labels',
-        detail: `A ${size} design spills past the ${presetSize} labels and prints onto its neighbours. Resize the design, or switch to the auto grid.`,
+        detail: `A ${size} design spills past the ${presetSize} labels and prints onto its neighbors. Resize the design, or switch to the auto grid.`,
         actions: [{ label: 'Use auto grid', patch: { presetId: null } }],
       });
     } else if (
@@ -403,7 +403,7 @@ export function sheetNotices(input: {
         id: 'preset-underfill',
         tone: 'info',
         title: 'Designs are smaller than the labels',
-        detail: `Each ${size} design is centred on a ${presetSize} label, leaving a white border around it.`,
+        detail: `Each ${size} design is centered on a ${presetSize} label, leaving a white border around it.`,
         actions: [],
       });
     }
@@ -439,7 +439,7 @@ export function sheetNotices(input: {
       notices.push({
         id: 'crop-overlap',
         tone: 'warning',
-        title: 'Crop marks will print over neighbouring designs',
+        title: 'Crop marks will print over neighboring designs',
         detail: `Crop marks need ${formatMm(reach)} mm of clear space between designs, but the gap is ${formatMm(gap)} mm.`,
         actions,
       });

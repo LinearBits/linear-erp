@@ -198,7 +198,7 @@ export const SHORTCUT_GROUPS: ReadonlyArray<{
       { keys: ['shift+drag'], label: 'Move along one axis' },
       { keys: ['mod+drag'], label: 'Move or resize without snapping' },
       { keys: ['shift+drag'], label: 'Resize keeping proportions' },
-      { keys: ['alt+drag'], label: 'Resize from the centre' },
+      { keys: ['alt+drag'], label: 'Resize from the center' },
       { keys: ['shift+drag'], label: 'Rotate in 15° steps' },
     ],
   },

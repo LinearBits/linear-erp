@@ -2,7 +2,7 @@
 import { act, cleanup, fireEvent, render, screen } from '@testing-library/react';
 import { MemoryRouter } from 'react-router-dom';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { callErpFunction } from '@erp-platform/api/client';
+import { callErpFunction, listEntities } from '@erp-platform/api/client';
 import { CalculateRunForm } from './CalculateRunForm';
 
 const state = vi.hoisted(() => ({
@@ -12,7 +12,8 @@ const state = vi.hoisted(() => ({
 }));
 
 vi.mock('@erp/components/useReviewResource', () => ({
-  useReviewResource: (key: string | null) => ({
+  useReviewResource: (key: string | null, load: (signal: AbortSignal) => unknown) => ({
+    load: key?.startsWith('entity:Employee') && load(new AbortController().signal),
     data: key?.startsWith('entity:Employee')
       ? { items: state.leavers, total: state.leavers.length }
       : key
@@ -63,6 +64,16 @@ describe('CalculateRunForm', () => {
     expect(screen.getByLabelText(/^Period start/)).toHaveProperty('value', '2026-06-01');
     expect(screen.getByLabelText(/^Period end/)).toHaveProperty('value', '2026-06-30');
     expect(screen.getByRole('checkbox', { name: /Mona Ali/ })).toHaveProperty('checked', true);
+  });
+
+  it('offers people who were archived after they left', () => {
+    form();
+    fireEvent.click(screen.getByRole('button', { name: 'Final pay' }));
+    setPeriod();
+    expect(vi.mocked(listEntities).mock.lastCall?.[1]?.filter).toEqual({
+      termination_date: { $gte: '2026-06-01', $lte: '2026-06-30' },
+      include_archived: true,
+    });
   });
 
   it('pays only the chosen people who left', async () => {

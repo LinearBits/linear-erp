@@ -99,7 +99,7 @@ export function ErpModuleExplorer() {
                     </div>
                     <p className="text-xs leading-relaxed text-foreground-light">{mod.tagline}</p>
                   </div>
-                  <ul className="flex flex-wrap gap-x-3 gap-y-1 border-t border-border-muted pt-2 text-[11px] text-foreground-light">
+                  <ul className="flex flex-wrap gap-x-3 gap-y-1 border-t border-border-muted pt-2 text-[12px] text-foreground-light">
                     {mod.highlights.slice(0, 3).map((item) => (
                       <li key={item} className="inline-flex items-center gap-1">
                         <CheckIcon className="size-3 shrink-0 text-accent" aria-hidden="true" />

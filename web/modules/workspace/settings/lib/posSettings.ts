@@ -67,7 +67,7 @@ export const TENDERS = [
   { key: 'account_credit', label: 'On account', rule: 'accept_account_credit', on: true },
   { key: 'mobile_payment', label: 'Mobile wallet', rule: 'offer_mobile_payment', on: false },
   { key: 'bank_transfer', label: 'Bank transfer', rule: 'offer_bank_transfer', on: false },
-  { key: 'check', label: 'Cheque', rule: 'offer_check', on: false },
+  { key: 'check', label: 'Check', rule: 'offer_check', on: false },
 ] as const;
 
 const TILL_TIERS = ['cashier', 'supervisor', 'manager'] as const;
@@ -102,8 +102,8 @@ const CONFIG_LABELS: Readonly<Record<string, string>> = {
   customer_account_settings: 'Customer accounts',
   keyboard_shortcuts: 'Keyboard shortcuts',
   quick_actions: 'Quick actions',
-  favorite_products: 'Favourite products',
-  favorite_categories: 'Favourite categories',
+  favorite_products: 'Favorite products',
+  favorite_categories: 'Favorite categories',
 };
 
 /** A config value in a few words: counts for lists and objects, the text otherwise. */

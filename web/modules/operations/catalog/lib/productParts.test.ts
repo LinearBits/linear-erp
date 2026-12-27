@@ -15,7 +15,7 @@ const inSizes = (id: string) => id === 'shirt';
 describe('partProblem', () => {
   it('asks for the item, its size, one line per item, and an amount', () => {
     expect(partProblem([part('')], inSizes)?.field).toBe('item');
-    expect(partProblem([part('shirt')], inSizes)?.message).toMatch(/size or colour/);
+    expect(partProblem([part('shirt')], inSizes)?.message).toMatch(/size or color/);
     expect(partProblem([part('tea'), part('tea', '2')], inSizes)?.message).toMatch(/already/);
     expect(partProblem([part('tea', '0')], inSizes)?.field).toBe('quantity');
     expect(partProblem([part('tea', 'x')], inSizes)?.field).toBe('quantity');

@@ -18,7 +18,7 @@ const SLIDES: readonly [Slide, ...Slide[]] = [
   {
     icon: StarIcon,
     title: 'Earn as you shop',
-    line: 'Ask about our loyalty programme.',
+    line: 'Ask about our loyalty program.',
     offer: 'loyalty',
   },
   {
