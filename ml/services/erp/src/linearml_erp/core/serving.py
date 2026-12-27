@@ -20,7 +20,7 @@ from typing import Any
 import pandas as pd
 
 from linearml_erp.core import registry
-from linearml_erp.core.base_task import BaseTask
+from linearml_erp.core.base_task import BaseTask, ModelNotTrained
 from linearml_erp.core.features.spec import FeatureSpec
 from linearml_erp.core.logging import get_logger
 from linearml_erp.core.registry_tasks import get_task
@@ -80,7 +80,7 @@ class Predictor:
         cache_key: _CacheKey = (name, scope)
         version_dir = registry.latest_dir(name, scope=scope)
         if version_dir is None:
-            raise RuntimeError(
+            raise ModelNotTrained(
                 f"No trained model for '{name}' in scope '{scope or 'global'}'. Train it first."
             )
         version = version_dir.name

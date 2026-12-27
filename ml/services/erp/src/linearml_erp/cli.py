@@ -159,6 +159,8 @@ def export(
     from linearml_erp.core.registry_tasks import get_task
     from linearml_erp.core.task_types import VisionClassifierTask
 
+    if fmt not in ("tflite", "tfjs"):
+        raise typer.BadParameter("choose tflite or tfjs", param_hint="--fmt")
     t = get_task(task)
     if not isinstance(t, VisionClassifierTask):
         console.print(f"[red]{task} is not a vision task (no on-device export)[/red]")
@@ -175,10 +177,10 @@ def train_all(
     all_tasks_flag: bool = typer.Option(
         False,
         "--all",
-        help="Train every registered task (default: mature top-8 only)",
+        help="Train every registered task (default: the mature ones only)",
     ),
 ) -> None:
-    """Train mature (top-8) tasks by default; use --all for every task."""
+    """Train the mature tasks by default; use --all for every task."""
     from linearml_erp.core.maturity import MATURE_TASKS
     from linearml_erp.core.registry_tasks import all_tasks, get_task
     from linearml_erp.core.tenancy import TenantCtx
@@ -196,6 +198,8 @@ def train_all(
             console.print(f"[red]fail[/red] {name}: {exc}")
             failed += 1
     console.print(f"done: {ok} ok, {failed} failed (mature_only={not all_tasks_flag})")
+    if failed:
+        raise typer.Exit(1)
 
 
 @app.command("register-models")
@@ -251,16 +255,17 @@ def register_models(
 
 
 @app.command()
-def serve(host: str = "127.0.0.1", port: int = 8093, reload: bool = False) -> None:
+def serve(
+    # Containers set the address by environment; a --host given still wins.
+    host: str = typer.Option("127.0.0.1", envvar="LINEAR_ML_HOST"),
+    port: int = 8093,
+    reload: bool = False,
+) -> None:
     """Run the FastAPI serving app (loopback by default; override for containers)."""
-    import os
-
     import uvicorn
 
-    # Env override for compose/containers without changing the CLI default.
-    bind_host = os.getenv("LINEAR_ML_HOST", host)
     uvicorn.run(
-        "linearml_erp.api.app:create_app", host=bind_host, port=port, reload=reload, factory=True
+        "linearml_erp.api.app:create_app", host=host, port=port, reload=reload, factory=True
     )
 
 

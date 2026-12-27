@@ -61,6 +61,11 @@ def _jsonable(v: Any) -> Any:
     return str(v)
 
 
+def _text_id(v: Any) -> str | None:
+    """A record id as text; a missing one stays missing, not the text ``nan``."""
+    return None if pd.isna(v) else str(v)
+
+
 def _payload(rec: dict[str, Any]) -> str:
     return json.dumps({k: _jsonable(v) for k, v in rec.items()}, default=str)
 
@@ -104,7 +109,7 @@ def _ml_table(target: str | None) -> str:
 def _normalize(task: str, preds: Predictions, ctx: TenantCtx) -> pd.DataFrame:
     df = preds.frame.reset_index(drop=True)
     entity_col = _guess_entity_col(df)
-    entity_ids = df[entity_col].astype(str) if entity_col else pd.Series(df.index.astype(str))
+    entity_ids = df[entity_col].map(_text_id) if entity_col else pd.Series(df.index.astype(str))
     value = df[preds.value_col] if preds.value_col in df.columns else pd.NA
     score = df[preds.score_col] if preds.score_col and preds.score_col in df.columns else pd.NA
     payloads = df.to_dict(orient="records")
@@ -117,7 +122,7 @@ def _normalize(task: str, preds: Predictions, ctx: TenantCtx) -> pd.DataFrame:
             "entity_id": entity_ids,
             "value": value,
             "score": score,
-            "payload": [json.dumps(p, default=str) for p in payloads],
+            "payload": [_payload(p) for p in payloads],
             "created_at": datetime.now(UTC),
         }
     )
@@ -128,7 +133,7 @@ def _write_ml(task: str, preds: Predictions, ctx: TenantCtx, target: str | None)
     table = _ml_table(target)
     norm = _normalize(task, preds, ctx)
     try:
-        n = db.write_df(norm, table)
+        n = db.write_df(norm, table, tenant_id=ctx.tenant_id)
         dest = f"{get_settings().db.ml_schema}.{table}"
         log.info("writeback.db", task=task, rows=n, dest=dest)
         return {"destination": dest, "rows": n}
@@ -202,7 +207,7 @@ def to_ai_predictions(task: str, preds: Predictions, ctx: TenantCtx) -> dict[str
     entity_col = _guess_entity_col(df)
     rows: list[dict[str, Any]] = []
     for rec in df.to_dict(orient="records"):
-        eid = rec.get(entity_col) if entity_col else None
+        eid = _text_id(rec.get(entity_col)) if entity_col else None
         rows.append(
             {
                 "id": _new_id("mlp"),
@@ -210,7 +215,7 @@ def to_ai_predictions(task: str, preds: Predictions, ctx: TenantCtx) -> dict[str
                 "company_id": ctx.company_id,
                 "prediction_type": task,
                 "target_entity_type": entity_col or "row",
-                "target_entity_id": None if eid is None else str(eid),
+                "target_entity_id": eid,
                 "predicted_value": _num(rec.get(preds.value_col)),
                 "confidence": _num(rec.get(preds.score_col)) if preds.score_col else None,
                 "raw_payload": _payload(rec),
@@ -243,15 +248,16 @@ def to_customer_segments(task: str, preds: Predictions, ctx: TenantCtx) -> dict[
     id_col = _guess_entity_col(df) or "customer_id"
     rows: list[dict[str, Any]] = []
     for rec in df.to_dict(orient="records"):
-        cid = rec.get(id_col)
-        if cid is None:
+        cid = _text_id(rec.get(id_col))
+        cluster = _num(rec.get(preds.value_col))
+        if cid is None or cluster is None:
             continue
-        label = int(_num(rec.get(preds.value_col)) or 0)
+        label = int(cluster)
         dist = _num(rec.get(preds.score_col)) if preds.score_col else None
         confidence = round(1.0 / (1.0 + dist), 4) if dist is not None else None
         rows.append(
             {
-                "customer_id": str(cid),
+                "customer_id": cid,
                 "tenant_id": ctx.tenant_id,
                 "company_id": ctx.company_id,
                 "segment_name": f"Segment {label}",
@@ -298,13 +304,13 @@ def to_pgvector(
     vec_col = preds.value_col if preds.value_col in df.columns else "embedding"
     rows: list[dict[str, Any]] = []
     for rec in df.to_dict(orient="records"):
-        eid = rec.get(id_col)
+        eid = _text_id(rec.get(id_col))
         literal = _vector_literal(rec.get(vec_col))
         if eid is None or literal is None:
             continue
         rows.append(
             {
-                "entity_id": str(eid),
+                "entity_id": eid,
                 "tenant_id": ctx.tenant_id,
                 "company_id": ctx.company_id,
                 "embedding": literal,

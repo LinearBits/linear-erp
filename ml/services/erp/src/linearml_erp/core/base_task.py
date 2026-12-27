@@ -22,6 +22,14 @@ from linearml_erp.core.tenancy import TenantCtx
 log = get_logger(__name__)
 
 
+# Rows of the feature sample drift is measured against.
+REFERENCE_ROWS = 2000
+
+
+class ModelNotTrained(RuntimeError):
+    """The task has no published model in the scope it was asked for."""
+
+
 class BaseTask(ABC):
     # Identity (set by concrete tasks)
     name: ClassVar[str] = "base.task"
@@ -232,7 +240,7 @@ class BaseTask(ABC):
         artifact_scope = ctx.artifact_scope
         version_dir = registry.latest_dir(self.name, scope=artifact_scope)
         if version_dir is None:
-            raise RuntimeError(
+            raise ModelNotTrained(
                 f"No trained model for '{self.name}' in scope "
                 f"'{artifact_scope or 'global'}'. Train it first."
             )
@@ -298,7 +306,10 @@ class BaseTask(ABC):
         try:
             cols = [c for c in (ds.spec.numeric + ds.spec.categorical) if c in ds.frame.columns]
             if cols:
-                ds.frame[cols].head(2000).to_parquet(version_dir / "reference.parquet", index=False)
+                from linearml_erp.core import monitoring
+
+                sample = monitoring.baseline_sample(ds, rows=REFERENCE_ROWS)
+                sample[cols].to_parquet(version_dir / "reference.parquet", index=False)
         except Exception as exc:
             log.warning("train.reference_skip", task=self.name, error=str(exc))
 
@@ -318,6 +329,7 @@ class BaseTask(ABC):
         return preds.frame.head(limit).to_dict(orient="records")
 
     def info(self) -> dict[str, Any]:
+        cfg = self.config()
         return {
             "name": self.name,
             "domain": self.domain,
@@ -326,11 +338,11 @@ class BaseTask(ABC):
             "output_target": self.output_target,
             "archetype": type(self).__mro__[1].__name__,
             "promotion": {
-                "acceptance_min_metrics": self.config().acceptance_min_metrics,
-                "acceptance_max_metrics": self.config().acceptance_max_metrics,
-                "metric": self.config().promotion_metric,
-                "direction": self.config().promotion_direction,
-                "min_delta": self.config().promotion_min_delta,
-                "require_test": self.config().promotion_require_test,
+                "acceptance_min_metrics": cfg.acceptance_min_metrics,
+                "acceptance_max_metrics": cfg.acceptance_max_metrics,
+                "metric": cfg.promotion_metric,
+                "direction": cfg.promotion_direction,
+                "min_delta": cfg.promotion_min_delta,
+                "require_test": cfg.promotion_require_test,
             },
         }

@@ -103,7 +103,7 @@ def test_forecasts_stay_in_the_ml_schema_with_erp_writes_on(monkeypatch: Any) ->
     _enable_erp(monkeypatch, rec)
     written: list[str] = []
     monkeypatch.setattr(
-        writeback.db, "write_df", lambda df, table: written.append(table) or len(df)
+        writeback.db, "write_df", lambda df, table, **_k: written.append(table) or len(df)
     )
     df = pd.DataFrame(
         {"series_id": ["s1"], "prediction": [10.0], "forecast": [json.dumps([1.0, 2.0, 3.0])]}
@@ -199,14 +199,16 @@ def test_db_execute_and_executemany_apply_rls(monkeypatch: Any) -> None:
     executed: list[tuple[str, Any]] = []
 
     class _FakeConn:
-        def execute(self, stmt: Any, params: Any = None) -> None:
+        def execute(self, stmt: Any, params: Any = None) -> Any:
             executed.append((str(stmt), params))
+            return SimpleNamespace(rowcount=changed)
 
     class _FakeEngine:
         @contextmanager
         def begin(self):
             yield _FakeConn()
 
+    changed = 1
     monkeypatch.setattr(db, "get_engine", lambda: _FakeEngine())
 
     tid = "00000000-0000-0000-0000-000000000010"
@@ -222,6 +224,55 @@ def test_db_execute_and_executemany_apply_rls(monkeypatch: Any) -> None:
     assert "set_config('app.tenant_id'" in executed[0][0]
     assert executed[0][1] == {"tid": tid}
     assert executed[1][1] == rows
+
+    # A record that is gone changes no row, and is not reported as written.
+    changed = 0
+    assert db.executemany("UPDATE customers SET updated_at = now()", rows, tenant_id=tid) == 0
+
+
+def test_write_df_inserts_in_the_tenants_scope_without_creating_the_schema(
+    monkeypatch: Any,
+) -> None:
+    from contextlib import contextmanager
+
+    from linearml_erp.core import db
+
+    executed: list[tuple[str, Any]] = []
+
+    class _FakeConn:
+        def execute(self, stmt: Any, params: Any = None) -> Any:
+            executed.append((str(stmt), params))
+            return SimpleNamespace(rowcount=2, scalar=lambda: 1)
+
+    class _FakeEngine:
+        @contextmanager
+        def begin(self):
+            yield _FakeConn()
+
+    monkeypatch.setattr(db, "get_engine", lambda: _FakeEngine())
+    ctx = TenantCtx(tenant_id="00000000-0000-0000-0000-00000000000a", company_id="c1")
+    df = pd.DataFrame({"product_id": ["p1", None], "prediction": [3.0, float("nan")]})
+    preds = Predictions(df, "forecasting.demand_forecast", value_col="prediction")
+    out = writeback.write("forecasting.demand_forecast", preds, ctx)
+    assert out == {"destination": "erp.ml_predictions", "rows": 2}
+    assert not any("CREATE SCHEMA" in sql for sql, _ in executed)
+    sql, rows = executed[-1]
+    assert "CAST(:tenant_id AS uuid)" in sql and "CAST(:payload AS jsonb)" in sql
+    assert executed[-2][1] == {"tid": ctx.tenant_id}
+    # A missing number is null: jsonb refuses NaN, and "nan" is no record id.
+    assert json.loads(rows[1]["payload"]) == {"product_id": None, "prediction": None}
+    assert rows[1]["value"] is None and rows[1]["entity_id"] is None
+
+
+def test_customer_without_a_cluster_is_not_put_in_the_first_one(monkeypatch: Any) -> None:
+    rec = _Recorder()
+    _enable_erp(monkeypatch, rec)
+    df = pd.DataFrame(
+        {"customer_id": ["c1", "c2", None], "prediction": [0, float("nan"), 1], "distance": [1.0] * 3}
+    )
+    preds = Predictions(df, "customer.segmentation", value_col="prediction", score_col="distance")
+    writeback.write("customer.segmentation", preds, _ctx(), "customers.ai_segment*")
+    assert [r["customer_id"] for r in rec.many[0][1]] == ["c1"]
 
 
 def test_db_pooled_reads_never_set_a_bypass_setting(monkeypatch: Any) -> None:

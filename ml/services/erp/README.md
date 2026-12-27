@@ -10,7 +10,7 @@ flowchart LR
   prepare --> build["build_model"] --> train["train"] --> evaluate["evaluate"]
   evaluate --> register["register<br>MLflow"]
   register --> predict["predict"]
-  predict --> out[("ml schema")]
+  predict --> out[("erp.ml_predictions")]
   predict --> api["HTTP API"]
 ```
 
@@ -125,7 +125,7 @@ Prefix each with `uv run linear-ml-erp`. Add `--help` to a command for its optio
 | `list` | Lists the tasks by domain |
 | `info <task>` | Shows one task's features and settings |
 | `train <task>` | Trains, evaluates and registers a candidate. Useful options: `--epochs`, `--batch-size`, `--estimator`, `--cpu-threads`, `--hpo` |
-| `train-all` | Trains the 13 mature tasks. `--all` trains all 34 |
+| `train-all` | Trains the 13 mature tasks. `--all` trains all 34. Exits with 1 when one fails |
 | `score <task>` | Predicts for the latest data and stores the result. `--no-write` only shows it |
 | `monitor <task>` | Compares current data with the training data and reports drift |
 | `export <task>` | Exports a vision model for a device, as TFLite. `--fmt tfjs` needs the `tensorflowjs` package, which no extra installs |
@@ -161,6 +161,7 @@ curl -X POST http://127.0.0.1:8093/predict/customer.churn \
 - **Authentication.** `/tasks`, `/predict` and `/train` need the shared secret in `LINEAR_ML_API__API_KEY`, sent as a bearer token. Without a secret, a development server accepts every request and logs a warning. A production server refuses to start.
 - **Tenant.** The `X-Tenant-Id` and `X-Company-Id` headers win over the request body. Production always requires `X-Tenant-Id`. Elsewhere, set `LINEAR_ML_API__REQUIRE_TENANT=true` to require a tenant.
 - **Limits.** Eight predictions and one training run may be active at once. Further requests get `503` with `Retry-After`.
+- **Other answers.** `409` means the task has no trained model for this tenant yet. `503` with `data_unavailable` means the ERP data could not be read, or there is none.
 
 The ERP does not call this API. It is there for your own integrations, or you can read the stored predictions from the database.
 
@@ -191,7 +192,7 @@ Settings are environment variables that start with `LINEAR_ML_`. Two underscores
 | Setting | Default | Effect |
 | --- | --- | --- |
 | `LINEAR_ML_DB__URL` | `postgresql+psycopg://localhost:5432/linearbits` | The ERP database. Use a read-only role. |
-| `LINEAR_ML_DB__ML_SCHEMA` | `ml` | Where predictions are stored |
+| `LINEAR_ML_DB__ML_SCHEMA` | `erp` | The schema of the ERP tables and of `ml_predictions`, where predictions are stored |
 | `LINEAR_ML_DB__POOLED_BYPASS_RLS` | `false` | Allows reads across all tenants, with a role that has `BYPASSRLS` |
 | `LINEAR_ML_USE_SYNTHETIC` | `false` | Uses generated data when real data is missing |
 | `LINEAR_ML_WRITE_TO_ERP` | `false` | Also writes predictions into ERP tables. Needs a writable role. |
@@ -208,10 +209,10 @@ Settings are environment variables that start with `LINEAR_ML_`. Two underscores
 
 ## Data and safety
 
-- **Read-only by default.** The service reads through a read-only role and never changes business tables. The host's migrations create the `ml` schema and, if a role named `ml_readonly` exists, grant it access.
+- **Read-only by default.** The service reads through a read-only role and never changes business tables. The host's migrations create `erp.ml_predictions`. The role that scores needs `INSERT` on that table; without it, results go to a Parquet file in the data directory.
 - **Tenant scope.** Queries filter by tenant and company, and each connection sets `app.tenant_id` so PostgreSQL's row-level security applies as well. Reading across tenants needs `LINEAR_ML_DB__POOLED_BYPASS_RLS=true` and a read-only role with `BYPASSRLS`. The reader refuses a role without it.
 - **No silent substitutes.** If the database cannot be reached, a task fails. It uses generated data only when you turn that on.
-- **Writing to the ERP is optional.** With `LINEAR_ML_WRITE_TO_ERP=true`, predictions can go to `ai_predictions`, the customer segment columns and product embeddings. Forecasts always stay in the `ml` schema. If a write to an ERP table fails, the result goes to the `ml` schema instead, and if that fails too, to a Parquet file in the data directory.
+- **Writing to the ERP is optional.** With `LINEAR_ML_WRITE_TO_ERP=true`, predictions can go to `ai_predictions`, the customer segment columns and product embeddings. Forecasts always stay in `erp.ml_predictions`. If a write to an ERP table fails, the result goes to `erp.ml_predictions` instead, and if that fails too, to a Parquet file in the data directory.
 
 ## Choose a model
 
