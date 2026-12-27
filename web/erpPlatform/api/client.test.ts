@@ -196,6 +196,15 @@ describe('ERP client', () => {
     await expect(pending).rejects.toMatchObject({ code: 'workspace_changed' });
   });
 
+  it('keeps the Idempotency-Key a caller gives a function, so a second send runs it once', async () => {
+    const calls = installFetch(() => Response.json({ data: { ok: true } }));
+    connectErpWorkspace({ tenantId: 't1' }, 'pad-user-1');
+    await callErpFunction('issueTicket', {}, undefined, { idempotencyKey: 'k-1' });
+    await callErpFunction('issueTicket', {});
+    expect(header(calls[0]!.init, 'Idempotency-Key')).toBe('k-1');
+    expect(header(calls[1]!.init, 'Idempotency-Key')).toMatch(/.{20,}/);
+  });
+
   it('sends the version an edit started from and allows unscoped platform calls', async () => {
     const calls = installFetch(() => Response.json({ data: { id: 'r1' } }));
     connectErpWorkspace({ tenantId: 't1' }, 'pad-user-1');

@@ -10,6 +10,7 @@ import (
 	"github.com/LinearBits/linear-erp/internal/platform/db"
 	apperr "github.com/LinearBits/linear-erp/internal/platform/errors"
 	"github.com/LinearBits/linear-erp/internal/platform/logging"
+	"github.com/LinearBits/linear-erp/internal/platform/onlinepay"
 	"github.com/LinearBits/linear-erp/internal/platform/pagination"
 	"github.com/LinearBits/linear-erp/internal/platform/plugincaps"
 	"github.com/LinearBits/linear-erp/internal/platform/tenant"
@@ -60,6 +61,11 @@ type PendingRefund struct {
 	PaymentMethod string     `json:"payment_method"`
 	RefundStatus  string     `json:"refund_status"`
 	CreatedAt     *time.Time `json:"created_at,omitempty"`
+	// CardRefund is where the refund stands that is sent to the card by itself:
+	// sending, sent, unsure or refused, and CardProblem what went wrong. Only a
+	// refused one, or a refund without one, can be marked given back by hand.
+	CardRefund  string `json:"card_refund,omitempty"`
+	CardProblem string `json:"card_problem,omitempty"`
 }
 
 // ListPendingRefundsRequest pages the open refunds of the current company.
@@ -120,6 +126,18 @@ func (s *DefaultService) ListPendingRefunds(ctx context.Context, req ListPending
 			saleNumbers[crud.Stringify(saleRow["id"])] = crud.Stringify(saleRow["invoice_number"])
 		}
 	}
+	prepaid := make([]string, 0)
+	for _, row := range rows {
+		if returnID := cardRefundReturn(row); returnID != "" {
+			prepaid = append(prepaid, returnID)
+		}
+	}
+	var card map[string]onlinepay.CardRefund
+	if len(prepaid) > 0 {
+		if card, err = onlinepay.CardRefunds(ctx, db.Querier(ctx, s.deps.DB), prepaid); err != nil {
+			return nil, logging.LogInfraErrorAndReturn(ctx, "sales.refund.list_card_refunds_failed", "sales.service", "list_pending_refunds", err)
+		}
+	}
 	out := &ListPendingRefundsResponse{Items: make([]PendingRefund, 0, len(rows)), Total: total, Page: int(res.Page), Size: int(res.Size)}
 	for _, row := range rows {
 		saleID := crud.Stringify(row["reference_id"])
@@ -146,6 +164,8 @@ func (s *DefaultService) ListPendingRefunds(ctx context.Context, req ListPending
 			Currency:      crud.Stringify(row["currency"]),
 			PaymentMethod: crud.Stringify(row["payment_method"]),
 			RefundStatus:  refundStatusPending,
+			CardRefund:    card[returnID].Standing,
+			CardProblem:   card[returnID].Problem,
 		}
 		if t := conv.ToTime(row["created_at"]); !t.IsZero() {
 			item.CreatedAt = &t
@@ -164,8 +184,18 @@ type PendingRefundActionRequest struct {
 	Note      string `json:"note"`
 }
 
+// cardRefundReturn is the return whose refund is sent back to the card it was
+// paid with online, "" for every other refund.
+func cardRefundReturn(row map[string]any) string {
+	if crud.Stringify(row["payment_method"]) != plugincaps.PrepaidOrderTender {
+		return ""
+	}
+	return strings.TrimSpace(crud.Stringify(asObject(row["raw_payload"])["return_id"]))
+}
+
 // MarkPendingRefundManual records that an open refund was given back outside
-// the ERP. The refund row is locked; repeating it on a settled refund returns
+// the ERP, which ends the refund to the card it may still have waiting. The
+// refund row is locked; repeating it on a settled refund returns
 // the record unchanged.
 func (s *DefaultService) MarkPendingRefundManual(ctx context.Context, req PendingRefundActionRequest) (map[string]any, error) {
 	id := strings.TrimSpace(req.PaymentID)
@@ -191,6 +221,11 @@ func (s *DefaultService) MarkPendingRefundManual(ctx context.Context, req Pendin
 		if !refundOpen(row) {
 			out = row
 			return nil
+		}
+		if returnID := cardRefundReturn(row); returnID != "" {
+			if err := onlinepay.CancelCardRefund(txCtx, returnID); err != nil {
+				return err
+			}
 		}
 		notes := strings.TrimSpace(crud.Stringify(row["void_reason"]))
 		if notes != "" {

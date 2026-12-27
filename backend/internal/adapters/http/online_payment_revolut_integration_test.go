@@ -46,6 +46,7 @@ type revolutSim struct {
 	mu     sync.Mutex
 	keys   map[string]bool
 	orders map[string]*revolutOrderSim
+	hosts  []string
 }
 
 func newRevolutSim() *revolutSim {
@@ -61,6 +62,7 @@ func (s *revolutSim) Do(_ context.Context, r *http.Request) (*http.Response, err
 	}
 	s.mu.Lock()
 	defer s.mu.Unlock()
+	s.hosts = append(s.hosts, r.URL.Host)
 	key := strings.TrimPrefix(r.Header.Get("Authorization"), "Bearer ")
 	if !s.keys[key] {
 		return jsonResponse(http.StatusUnauthorized, `{"code":"unauthorized","message":"bad key"}`), nil
@@ -282,4 +284,39 @@ func TestOnlinePayment_RevolutConnectPayWebhookAndRefund(t *testing.T) {
 	require.Equal(t, "stripe", swAcc["provider"])
 	require.Equal(t, false, swAcc["webhook_secret_set"])
 	require.Nil(t, swAcc["webhook_seen_at"])
+}
+
+// A key that does not say whether it is a sandbox key is kept once somebody
+// says so, and then used against that Revolut.
+func TestOnlinePayment_RevolutKeyThatDoesNotSayItsMode(t *testing.T) {
+	rev := newRevolutSim()
+	sf := newSharedFlow(t, func(d *pluginkit.ServiceDeps) {
+		d.OnlinePay = onlinepay.New(d.Config, d.DB, d.TxMgr, nil, func(context.Context) time.Time { return time.Now() },
+			onlinepay.NewStripe(newStripeSim(), ""), onlinepay.NewRevolut(rev, "", ""))
+	})
+	systemservice.RegisterOnlinePaymentFunctions(sf.registered, sf.deps)
+	admin := tenant.Scope{TenantID: sf.tenantID, CompanyID: sf.company, UserID: sf.maker, Role: "tenant_admin"}
+	key := "sk_" + strings.Repeat("Ab1-", 12) + "9_zZ"
+	rev.keys[key] = true
+
+	code, out := sf.call(admin, "saveOnlinePayments", map[string]any{"provider": "revolut", "secret_key": key})
+	require.Equal(t, http.StatusUnprocessableEntity, code, out)
+	require.Contains(t, fmt.Sprint(out), "sandbox or your live account")
+	require.Empty(t, rev.hosts)
+
+	for _, mode := range []struct {
+		live bool
+		host string
+	}{{false, "sandbox-merchant.revolut.com"}, {true, "merchant.revolut.com"}} {
+		rev.hosts = nil
+		code, out = sf.call(admin, "saveOnlinePayments", map[string]any{"provider": "revolut", "secret_key": key, "live": mode.live})
+		require.Equal(t, http.StatusOK, code, out)
+		account := out["account"].(map[string]any)
+		require.Equal(t, mode.live, account["live"])
+		require.Equal(t, "9_zZ", account["key_hint"])
+		for _, host := range rev.hosts {
+			require.Equal(t, mode.host, host)
+		}
+		require.NotEmpty(t, rev.hosts)
+	}
 }

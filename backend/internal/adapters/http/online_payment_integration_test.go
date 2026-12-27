@@ -54,10 +54,13 @@ type stripeSim struct {
 	refundKeys    map[string]string
 	refundCalls   int
 	refuseRefunds bool
+	// loseRefunds takes the refund and loses the answer; onRefund runs while the
+	// provider is being asked. brokenRefunds makes Stripe fail by itself.
+	loseRefunds   bool
+	brokenRefunds bool
+	onRefund      func()
 	// refuseIntent is the one payment Stripe gives nothing back of.
 	refuseIntent string
-	// onRefund runs when Stripe is asked for a refund.
-	onRefund func()
 }
 
 type simSession struct {
@@ -85,6 +88,12 @@ func (s *simSession) json() string {
 
 func (s *stripeSim) Do(_ context.Context, r *http.Request) (*http.Response, error) {
 	s.mu.Lock()
+	onRefund := s.onRefund
+	s.mu.Unlock()
+	if onRefund != nil && r.URL.Path == "/v1/refunds" {
+		onRefund()
+	}
+	s.mu.Lock()
 	defer s.mu.Unlock()
 	answer := func(status int, body string) (*http.Response, error) {
 		return &http.Response{StatusCode: status, Body: io.NopCloser(strings.NewReader(body)), Header: http.Header{}}, nil
@@ -103,7 +112,11 @@ func (s *stripeSim) Do(_ context.Context, r *http.Request) (*http.Response, erro
 	if r.Method == http.MethodPost && r.URL.Path == "/v1/refunds" {
 		raw, _ := io.ReadAll(r.Body)
 		form, _ := url.ParseQuery(string(raw))
-		return answer(s.refund(key, r.Header.Get("Idempotency-Key"), form))
+		status, body := s.refund(key, r.Header.Get("Idempotency-Key"), form)
+		if s.loseRefunds {
+			return nil, fmt.Errorf("the answer was lost")
+		}
+		return answer(status, body)
 	}
 	path := strings.TrimPrefix(r.URL.Path, "/v1/checkout/sessions")
 	switch {
@@ -151,8 +164,8 @@ func (s *stripeSim) Do(_ context.Context, r *http.Request) (*http.Response, erro
 // refund gives money of a paid session back, once per idempotency key.
 func (s *stripeSim) refund(key, idem string, form url.Values) (int, string) {
 	s.refundCalls++
-	if s.onRefund != nil {
-		s.onRefund()
+	if s.brokenRefunds {
+		return 500, `{"error":{"type":"api_error","message":"Something went wrong."}}`
 	}
 	if s.refuseRefunds || (s.refuseIntent != "" && form.Get("payment_intent") == s.refuseIntent) {
 		return 402, `{"error":{"code":"insufficient_funds","message":"Your balance is too low for this refund."}}`
@@ -1336,14 +1349,20 @@ func TestOnlinePayment_CardRefundOverTwoPayments(t *testing.T) {
 		FROM online_payment_attempts a WHERE provider_payment_id = $1`, first.intent, second)
 	f.stripe.mu.Lock()
 	f.stripe.sessions["cs_test_second"] = &simSession{id: "cs_test_second", key: f.shop.key, intent: second, amount: 11400, currency: "EGP", status: "complete", paymentStatus: "paid"}
-	f.stripe.refuseIntent = second
+	f.stripe.refuseRefunds = true
 	f.stripe.mu.Unlock()
 	f.creditNote(invoice, 114)
 	f.creditNote("", 86)
-	code, out := f.refundCard(invoice, 200, "both")
+	code, out := f.refundCard(invoice, 200, "refused")
+	require.Equal(t, http.StatusUnprocessableEntity, code, out)
+	require.InDelta(t, 200, f.creditLeft(), 1e-9)
+	f.stripe.mu.Lock()
+	f.stripe.refuseRefunds, f.stripe.refuseIntent = false, second
+	f.stripe.mu.Unlock()
+	code, out = f.refundCard(invoice, 200, "both")
 	require.Equal(t, http.StatusConflict, code, out)
 	require.Zero(t, f.creditLeft(), "half of it is gone")
-	half := f.text(`SELECT id FROM payments WHERE company_id = $1 AND payment_type = 'customer_refund'`, f.shop.company)
+	half := f.text(`SELECT id FROM payments WHERE company_id = $1 AND payment_type = 'customer_refund' AND status = 'pending'`, f.shop.company)
 	_, err := f.books.Payments().Update(tenant.WithScope(f.ctx, f.admin(f.shop)), half, map[string]any{"status": "cancelled"})
 	require.ErrorContains(t, err, "went back")
 	f.stripe.mu.Lock()

@@ -345,8 +345,15 @@ func TestStripeRefund(t *testing.T) {
 		}
 	}
 	fake.answer = func(*http.Request, url.Values) (int, string) { return 200, `{"id":"re_1","status":"failed"}` }
-	if _, err := stripe.Refund(context.Background(), testKey, RefundRequest{Key: "k2", PaymentID: testPayment}); err == nil {
-		t.Fatal("a failed refund counted as made")
+	var refused *ProviderError
+	if _, err := stripe.Refund(context.Background(), testKey, RefundRequest{Key: "k2", PaymentID: testPayment}); !errors.As(err, &refused) {
+		t.Fatalf("a failed refund: %v, want a refusal", err)
+	}
+	fake.answer = func(*http.Request, url.Values) (int, string) {
+		return 400, `{"error":{"type":"invalid_request_error","message":"Refund amount ($20.00) is greater than unrefunded amount on charge ($10.00)"}}`
+	}
+	if _, err := stripe.Refund(context.Background(), testKey, RefundRequest{Key: "k4", PaymentID: testPayment}); !errors.Is(err, ErrAlreadyRefunded) {
+		t.Fatalf("more than what is left: %v", err)
 	}
 	fake.answer = func(*http.Request, url.Values) (int, string) {
 		return 400, `{"error":{"code":"charge_already_refunded","message":"Charge has already been refunded."}}`

@@ -5,8 +5,13 @@ import (
 	"errors"
 	"fmt"
 	"log/slog"
+	"net/http"
+	"slices"
 	"strings"
 	"time"
+
+	"github.com/jackc/pgx/v5"
+	"golang.org/x/sync/errgroup"
 
 	"github.com/LinearBits/linear-bits/shared/safe"
 
@@ -14,6 +19,7 @@ import (
 	"github.com/LinearBits/linear-erp/internal/platform/db"
 	apperr "github.com/LinearBits/linear-erp/internal/platform/errors"
 	"github.com/LinearBits/linear-erp/internal/platform/logging"
+	"github.com/LinearBits/linear-erp/internal/platform/plugincaps"
 	"github.com/LinearBits/linear-erp/internal/platform/tenant"
 	"github.com/LinearBits/linear-erp/internal/platform/webpush"
 )
@@ -126,17 +132,101 @@ func (s *Service) UnsubscribePush(ctx context.Context, req PushUnsubscribeReques
 	return map[string]any{"unsubscribed": true}, nil
 }
 
+// How the browsers are told: every one gets webpush's own few seconds, a few at
+// a time, so that slow ones do not use up the time of the others.
+const (
+	pushTime       = 30 * time.Second
+	pushesAtOnce   = 20
+	maxPushedAtAll = 100
+)
+
+// dispatchOrderPushAsync tells the staff's browsers about an order in the
+// background: after the commit when ctx is in a transaction, which is over by
+// the time they are told, and never for one that is rolled back.
 func (s *Service) dispatchOrderPushAsync(ctx context.Context, orderID, number, orderType string) {
 	if s == nil || s.deps.DB == nil {
 		return
 	}
+	detached := context.WithoutCancel(db.ContextWithTx(ctx, nil))
+	send := func() {
+		safe.Go(detached, "pos.online_order.push", func(goCtx context.Context) {
+			runCtx, cancel := context.WithTimeout(goCtx, pushTime)
+			defer cancel()
+			s.dispatchOrderPush(runCtx, orderID, number, orderType)
+		})
+	}
+	if !db.AfterCommit(ctx, send) {
+		send()
+	}
+}
+
+type pushTarget struct {
+	id, registerID string
+	webpush.Subscription
+}
+
+// pushTargets are the browsers to tell about the order: those of staff who may
+// still see it, switched on at a till of its branch.
+func (s *Service) pushTargets(ctx context.Context, orderID string) ([]pushTarget, error) {
+	o, err := s.load(ctx, orderID, false)
+	if err != nil {
+		return nil, err
+	}
 	scope := tenant.FromContext(ctx)
-	detached := tenant.WithScope(context.WithoutCancel(ctx), scope)
-	safe.Go(detached, "pos.online_order.push", func(goCtx context.Context) {
-		runCtx, cancel := context.WithTimeout(goCtx, 10*time.Second)
-		defer cancel()
-		s.dispatchOrderPush(runCtx, orderID, number, orderType)
+	holders, err := plugincaps.PermissionHolders(ctx, s.auth, plugincaps.AuthorizeRequest{
+		TenantID: scope.TenantID, CompanyID: scope.CompanyID, Resource: pluginID, Action: plugincaps.ActionView,
 	})
+	if err != nil {
+		return nil, fmt.Errorf("list who sees online orders: %w", err)
+	}
+	var users []string
+	for _, h := range holders {
+		branches, limited := plugincaps.StrictBranchLimit(h.Ctx, s.auth, pluginID, plugincaps.ActionView)
+		if o.warehouseID == "" || !limited || slices.Contains(branches, o.warehouseID) {
+			users = append(users, h.UserID)
+		}
+	}
+	if len(users) == 0 {
+		return nil, nil
+	}
+	rows, err := s.deps.DB.Query(ctx, `SELECT id, COALESCE(register_id, ''), endpoint, p256dh, auth
+		FROM pos_push_subscriptions
+		WHERE tenant_id = $1 AND company_id = $2 AND revoked_at IS NULL AND user_id = ANY($3)
+		ORDER BY updated_at DESC, id`, scope.TenantID, scope.CompanyID, users)
+	if err != nil {
+		return nil, fmt.Errorf("list push subscriptions: %w", err)
+	}
+	all, err := pgx.CollectRows(rows, func(row pgx.CollectableRow) (pushTarget, error) {
+		var t pushTarget
+		err := row.Scan(&t.id, &t.registerID, &t.Endpoint, &t.P256DH, &t.Auth)
+		return t, err
+	})
+	if err != nil {
+		return nil, fmt.Errorf("list push subscriptions: %w", err)
+	}
+	here := map[string]bool{"": true}
+	var out []pushTarget
+	for _, t := range all {
+		in, known := here[t.registerID]
+		if !known {
+			in = o.warehouseID == ""
+			if !in {
+				branch, err := s.branchOf(ctx, t.registerID)
+				if err != nil && !apperr.IsClientStatus(err) {
+					return nil, err
+				}
+				in = err == nil && branch == o.warehouseID
+			}
+			here[t.registerID] = in
+		}
+		if in {
+			out = append(out, t)
+		}
+		if len(out) == maxPushedAtAll {
+			break
+		}
+	}
+	return out, nil
 }
 
 func (s *Service) dispatchOrderPush(ctx context.Context, orderID, number, orderType string) {
@@ -144,33 +234,12 @@ func (s *Service) dispatchOrderPush(ctx context.Context, orderID, number, orderT
 	if err != nil || keys == nil {
 		return
 	}
-	scope := tenant.FromContext(ctx)
-	rows, err := s.deps.DB.Query(ctx, `SELECT id, endpoint, p256dh, auth
-		FROM pos_push_subscriptions
-		WHERE tenant_id = $1 AND company_id = $2 AND revoked_at IS NULL
-		LIMIT 100`, scope.TenantID, scope.CompanyID)
+	targets, err := s.pushTargets(ctx, orderID)
 	if err != nil {
 		logging.InfraEvent(ctx, slog.LevelWarn, "pos.online_order.push_list_failed", logging.ErrorAttr(err))
 		return
 	}
-	type subRow struct {
-		id, endpoint, p256dh, auth string
-	}
-	var subs []subRow
-	for rows.Next() {
-		var r subRow
-		if scanErr := rows.Scan(&r.id, &r.endpoint, &r.p256dh, &r.auth); scanErr != nil {
-			logging.InfraEvent(ctx, slog.LevelWarn, "pos.online_order.push_scan_failed", logging.ErrorAttr(scanErr))
-			continue
-		}
-		subs = append(subs, r)
-	}
-	rows.Close()
-	if err := rows.Err(); err != nil {
-		logging.InfraEvent(ctx, slog.LevelWarn, "pos.online_order.push_rows_failed", logging.ErrorAttr(err))
-		return
-	}
-	if len(subs) == 0 {
+	if len(targets) == 0 {
 		return
 	}
 	kindLabel := "Collection"
@@ -184,16 +253,26 @@ func (s *Service) dispatchOrderPush(ctx context.Context, orderID, number, orderT
 		Tag:   "online-order-" + orderID,
 	}
 	subject := "mailto:notifications@linearbits.local"
-	for _, sub := range subs {
-		err := webpush.Send(ctx, nil, keys, subject, webpush.Subscription{
-			Endpoint: sub.endpoint, P256DH: sub.p256dh, Auth: sub.auth,
-		}, msg)
-		if errors.Is(err, webpush.ErrSubscriptionGone) {
-			_, _ = s.deps.DB.Exec(ctx, `UPDATE pos_push_subscriptions SET revoked_at = now(), updated_at = now()
-				WHERE tenant_id = $1 AND company_id = $2 AND id = $3`, scope.TenantID, scope.CompanyID, sub.id)
-		} else if err != nil {
-			logging.InfraEvent(ctx, slog.LevelWarn, "pos.online_order.push_send_failed",
-				slog.String("sub_id", sub.id), logging.ErrorAttr(err))
-		}
+	scope := tenant.FromContext(ctx)
+	var group errgroup.Group
+	group.SetLimit(pushesAtOnce)
+	for _, to := range targets {
+		group.Go(func() error {
+			err := webpush.Send(ctx, s.pushClient, keys, subject, to.Subscription, msg)
+			if errors.Is(err, webpush.ErrSubscriptionGone) {
+				_, err = s.deps.DB.Exec(ctx, `UPDATE pos_push_subscriptions SET revoked_at = now(), updated_at = now()
+					WHERE tenant_id = $1 AND company_id = $2 AND id = $3`, scope.TenantID, scope.CompanyID, to.id)
+			}
+			if err != nil {
+				logging.InfraEvent(ctx, slog.LevelWarn, "pos.online_order.push_send_failed",
+					slog.String("sub_id", to.id), logging.ErrorAttr(err))
+			}
+			return nil
+		})
 	}
+	_ = group.Wait()
 }
+
+// UsePushClient sends the alerts to staff's browsers through client; nil is the
+// guarded one webpush makes itself.
+func (s *Service) UsePushClient(client *http.Client) { s.pushClient = client }

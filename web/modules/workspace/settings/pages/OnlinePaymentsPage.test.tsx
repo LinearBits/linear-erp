@@ -258,6 +258,26 @@ describe('Online payments', () => {
     await press('Check and connect');
     expect(screen.getByText(/^This looks like a Stripe key\./)).toBeTruthy();
 
+    // A key that does not say its account needs an answer first.
+    const PLAIN_KEY = 'sk_' + 'Ab1-'.repeat(12) + '4321';
+    type('Secret key', PLAIN_KEY);
+    await press('Check and connect');
+    expect(screen.getByText('Choose sandbox or live.')).toBeTruthy();
+    expect(call).not.toHaveBeenCalledWith('saveOnlinePayments', expect.anything());
+    fireEvent.change(screen.getByLabelText('Account of this key'), { target: { value: 'live' } });
+    await press('Check and connect');
+    expect(call).toHaveBeenCalledWith('saveOnlinePayments', {
+      provider: 'revolut',
+      secret_key: PLAIN_KEY,
+      live: true,
+    });
+    state.account = null;
+    cleanup();
+    resetErpResourcesForTests();
+    call.mockClear();
+    await show();
+    fireEvent.change(screen.getByLabelText('Payment provider'), { target: { value: 'revolut' } });
+
     type('Secret key', REV_KEY);
     await press('Check and connect');
     expect(call).toHaveBeenCalledWith('saveOnlinePayments', {

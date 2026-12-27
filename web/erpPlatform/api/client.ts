@@ -466,6 +466,7 @@ export async function restoreEntity(entity: string, id: string): Promise<void> {
   });
 }
 
+/** Runs a function; a retry that passes the first attempt's `idempotencyKey` runs it once. */
 export async function callErpFunction<T>(
   name: string,
   payload: Record<string, unknown> = {},

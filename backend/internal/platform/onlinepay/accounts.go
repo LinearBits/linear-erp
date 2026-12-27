@@ -64,6 +64,8 @@ type Change struct {
 	WebhookSecret string `json:"webhook_secret"`
 	PayInvoices   *bool  `json:"pay_invoices"`
 	PayOrders     *bool  `json:"pay_orders"`
+	// Live says which account a key belongs to that does not say so itself.
+	Live *bool `json:"live"`
 }
 
 // Service keeps the accounts and the payments started through them.
@@ -237,7 +239,15 @@ func (s *Service) Save(ctx context.Context, c Change) (*Account, error) {
 		if err != nil {
 			return nil, invalid("secret_key", err.Error())
 		}
-		if err := s.tryKey(ctx, provider, c.SecretKey); err != nil {
+		key := c.SecretKey
+		if info.ModeUnknown {
+			keeper, ok := provider.(modeKeeper)
+			if !ok || c.Live == nil {
+				return nil, invalid("live", "choose whether this key is from your sandbox or your live account")
+			}
+			info.Live, key = *c.Live, keeper.KeyWithMode(c.SecretKey, *c.Live)
+		}
+		if err := s.tryKey(ctx, provider, key); err != nil {
 			return nil, err
 		}
 		// Payments opened with the old key cannot be followed with a new one.
@@ -250,7 +260,7 @@ func (s *Service) Save(ctx context.Context, c Change) (*Account, error) {
 		if before != nil && before.live != info.Live {
 			row.webhookSealed, row.webhookSeenAt = "", nil
 		}
-		if row.secretSealed, err = s.seal(ctx, c.SecretKey); err != nil {
+		if row.secretSealed, err = s.seal(ctx, key); err != nil {
 			return nil, fmt.Errorf("onlinepay: seal the key: %w", err)
 		}
 		checked := s.now(ctx)

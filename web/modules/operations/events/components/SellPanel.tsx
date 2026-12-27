@@ -3,6 +3,7 @@ import { flushSync } from 'react-dom';
 import { CheckCircle2Icon } from 'lucide-react';
 import { Btn, Field, INPUT_CLS, TextInput, useToast } from '@linearbits/sdk/ui';
 import { pickRecordLabel, type ErpRecord } from '@erp/kit/entity';
+import { createRetryKey } from '@erp/kit/retryKey';
 import { formatCount, formatMoney } from '@erp/kit/format';
 import { callErpFunction, listEntities } from '@erp-platform/api/client';
 import { invalidateErpResources, useErpResource } from '@erp-platform/api/useErpResource';
@@ -51,6 +52,7 @@ export function SellPanel({
   const [customerError, setCustomerError] = useState<string | null>(null);
   const [unitPick, setUnitPick] = useState<UnitPickSelection>(EMPTY_UNIT_PICK);
   const formRef = useRef<HTMLFormElement>(null);
+  const retry = useRef(createRetryKey());
   const [saving, setSaving] = useState(false);
   const [typeError, setTypeError] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
@@ -118,13 +120,20 @@ export function SellPanel({
     setTypeError(null);
     setCustomerError(null);
     setError(null);
+    const payload = {
+      ticket_type_id: picked,
+      ...(holder.trim() ? { name: holder.trim() } : {}),
+      ...(customerId ? { customer_id: customerId } : {}),
+      ...unitPickPayload(unitPick),
+    };
     try {
-      const issued = await callErpFunction<Record<string, unknown> | null>('issueTicket', {
-        ticket_type_id: picked,
-        ...(holder.trim() ? { name: holder.trim() } : {}),
-        ...(customerId ? { customer_id: customerId } : {}),
-        ...unitPickPayload(unitPick),
-      });
+      const issued = await callErpFunction<Record<string, unknown> | null>(
+        'issueTicket',
+        payload,
+        undefined,
+        { idempotencyKey: retry.current.keyFor(JSON.stringify(payload)) },
+      );
+      retry.current.settle();
       invalidateErpResources(
         'entity:IssuedTicket:',
         'entity:TicketType:',
@@ -143,6 +152,7 @@ export function SellPanel({
         'success',
       );
     } catch (err) {
+      retry.current.settle(err);
       setError(errorText(err, 'The ticket was not issued.'));
     } finally {
       setSaving(false);
