@@ -2,6 +2,7 @@ import { useEffect, useMemo, useRef, useState } from 'react';
 import { ArrowLeftIcon, FileUpIcon, ListChecksIcon } from 'lucide-react';
 import { Btn, EmptyState } from '@linearbits/sdk/ui';
 import { erpModulePath } from '@erp/erpPaths';
+import { readCsvFile } from '@erp/kit/csvBytes';
 import { countOf, formatCount } from '@erp/kit/format';
 import { invalidateErpResources } from '@erp-platform/api/useErpResource';
 import { useErpBootstrap, useErpCan, useErpSession } from '@erp/hooks/useErpSession';
@@ -137,7 +138,7 @@ export default function ImportWizardPage() {
       return;
     }
     try {
-      const contents = await file.text();
+      const contents = await readCsvFile(file);
       if (id !== readId.current) return;
       const parsed = csvTable(contents);
       if (parsed.headers.length === 0 || parsed.rows.length === 0) {

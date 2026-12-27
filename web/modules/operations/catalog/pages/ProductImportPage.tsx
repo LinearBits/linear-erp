@@ -19,6 +19,7 @@ import {
   useToast,
 } from '@linearbits/sdk/ui';
 import { erpModulePath } from '@erp/erpPaths';
+import { readCsvFile } from '@erp/kit/csvBytes';
 import { countOf, formatCount } from '@erp/kit/format';
 import { callErpFunction, listEntities } from '@erp-platform/api/client';
 import { ErpApiError } from '@erp-platform/api/http';
@@ -106,7 +107,7 @@ export default function ProductImportPage() {
         const parsed = await parseXlsxTable(buf);
         applyTable(parsed.headers, parsed.rows, file.name);
       } else {
-        const text = await file.text();
+        const text = await readCsvFile(file);
         setCsvText(text);
         const parsed = parseCsvTable(text);
         applyTable(parsed.headers, parsed.rows, file.name);
