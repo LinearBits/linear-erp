@@ -11,6 +11,7 @@ import { useErpResource } from '@erp-platform/api/useErpResource';
 import { useErpBootstrap, useErpCan, useErpCurrency } from '@erp/hooks/useErpSession';
 import { CustomFieldsSection } from '@erp/components/CustomFields';
 import { RecordActions, RecordPanels } from '@erp/components/RecordExtensions';
+import { RecordTemplateButton } from '@erp/components/RecordTemplateButton';
 import { ButtonLink } from '@erp/components/ButtonLink';
 import { KpiStripSkeleton } from '@erp/components/CommerceBlocks';
 import { ErpPage } from '@erp/components/ErpPage';
@@ -278,6 +279,7 @@ export default function SupplierOverviewPage() {
             </ButtonLink>
           )}
           <RecordActions entity="Vendor" record={v} />
+          <RecordTemplateButton entity="Vendor" record={v} />
           <RefreshButton
             loading={vendor.loading || orders.loading}
             updatedAt={[vendor.updatedAt, orders.updatedAt]}

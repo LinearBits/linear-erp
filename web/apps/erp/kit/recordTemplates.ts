@@ -163,6 +163,8 @@ export function keepableValues(
       field.type === 'email' ||
       field.type === 'phone' ||
       field.type === 'datetime' ||
+      // An amount of nothing is one nobody set.
+      (field.type === 'money' && Number(value) === 0) ||
       (field.type === 'date' && !moving?.common) ||
       (field.type === 'ref' && PARTY_ENTITIES.has(field.refEntity ?? ''));
     out.push({
