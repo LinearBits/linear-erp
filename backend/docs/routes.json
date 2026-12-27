@@ -1089,6 +1089,10 @@
   },
   {
     "method": "GET",
+    "pattern": "/api/v1/workflow/tenants/{tenantId}/logic-executions"
+  },
+  {
+    "method": "GET",
     "pattern": "/api/v1/workflow/tenants/{tenantId}/logic-executions/{id}"
   },
   {
@@ -1118,6 +1122,10 @@
   {
     "method": "GET",
     "pattern": "/api/v1/workflow/tenants/{tenantId}/logic/catalog"
+  },
+  {
+    "method": "GET",
+    "pattern": "/api/v1/workflow/tenants/{tenantId}/logic/places"
   },
   {
     "method": "GET",
@@ -1174,6 +1182,10 @@
   {
     "method": "PUT",
     "pattern": "/api/v1/workflow/tenants/{tenantId}/logic/{logicKey}/graph"
+  },
+  {
+    "method": "GET",
+    "pattern": "/api/v1/workflow/tenants/{tenantId}/logic/{logicKey}/guide"
   },
   {
     "method": "POST",
@@ -1236,8 +1248,20 @@
     "pattern": "/api/v1/workflow/tenants/{tenantId}/logic/{logicKey}/templates"
   },
   {
+    "method": "POST",
+    "pattern": "/api/v1/workflow/tenants/{tenantId}/logic/{logicKey}/try"
+  },
+  {
+    "method": "POST",
+    "pattern": "/api/v1/workflow/tenants/{tenantId}/logic/{logicKey}/unpublish"
+  },
+  {
     "method": "GET",
     "pattern": "/api/v1/workflow/tenants/{tenantId}/logic/{logicKey}/validate"
+  },
+  {
+    "method": "GET",
+    "pattern": "/api/v1/workflow/tenants/{tenantId}/record-fields/{entityType}"
   },
   {
     "method": "GET",

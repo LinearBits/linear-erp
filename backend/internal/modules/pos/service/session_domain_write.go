@@ -1,6 +1,10 @@
 package service
 
-import "context"
+import (
+	"context"
+
+	"github.com/LinearBits/linear-erp/internal/platform/crud"
+)
 
 // sessionDomainWriteKey marks a write that open, close, or the session field
 // update is performing. A workflow node calling the entity service does not
@@ -8,7 +12,7 @@ import "context"
 type sessionDomainWriteKey struct{}
 
 func withSessionDomainWrite(ctx context.Context) context.Context {
-	return context.WithValue(ctx, sessionDomainWriteKey{}, true)
+	return crud.WithModuleWrite(context.WithValue(ctx, sessionDomainWriteKey{}, true))
 }
 
 func sessionDomainWrite(ctx context.Context) bool {

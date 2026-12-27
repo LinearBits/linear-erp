@@ -607,6 +607,24 @@ func (f *ruleFake) FindPublishedContaining(ctx context.Context, _ string, fragme
 	return coderevision.PublishedRef{}, false, nil
 }
 
+func (f *ruleFake) LockResource(context.Context, string, string) error { return nil }
+
+func (f *ruleFake) Retire(ctx context.Context, _, resourceID string, _ coderevision.RetireOptions) (coderevision.Retirement, error) {
+	var done coderevision.Retirement
+	for _, rev := range f.revisions {
+		if !f.inScope(ctx, rev) || rev.ResourceID != resourceID {
+			continue
+		}
+		switch rev.Status {
+		case coderevision.StatusPublished:
+			rev.Status, done.Published = coderevision.StatusSuperseded, true
+		case coderevision.StatusPendingApproval:
+			rev.Status, done.Pending = coderevision.StatusRejected, true
+		}
+	}
+	return done, nil
+}
+
 func (f *ruleFake) RunInTx(ctx context.Context, fn func(txCtx context.Context) error) error {
 	return fn(ctx)
 }

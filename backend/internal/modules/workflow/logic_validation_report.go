@@ -60,7 +60,9 @@ func (s *Service) validateLogicBundleReport(ctx context.Context, logicKey string
 	v.checkSchema("output_schema", "Output JSON Schema defined", entry.OutputSchema)
 
 	needsGraph := logicBundleNeedsGraph(logicKey, bundle)
-	v.checkTables(entry, bundle, needsGraph)
+	v.checkTables(entry, bundle, needsGraph, func() ([]decisiontable.LintIssue, error) {
+		return s.lintLogicTables(ctx, entry, bundle)
+	})
 	v.checkGraph(logicKey, bundle, needsGraph)
 	v.checkEntityLinks(logicKey, bundle)
 	v.checkGoldenFixtures(s.runLogicGoldenFixtures(ctx, logicKey, bundle), logicKey, bundle)
@@ -88,7 +90,12 @@ func (v *logicValidation) checkSchema(id, label string, schema json.RawMessage) 
 // published snapshot without one has nothing to evaluate, and only the first
 // of several would ever run), that the engine can load every table, and
 // reports the decision-table lint.
-func (v *logicValidation) checkTables(entry *workflowcatalog.Entry, bundle *workflowbundle.Bundle, needsGraph bool) {
+func (v *logicValidation) checkTables(
+	entry *workflowcatalog.Entry,
+	bundle *workflowbundle.Bundle,
+	needsGraph bool,
+	lint func() ([]decisiontable.LintIssue, error),
+) {
 	const tablesLabel = "At least one decision table"
 	switch {
 	case len(bundle.Tables) == 0 && needsGraph:
@@ -109,12 +116,19 @@ func (v *logicValidation) checkTables(entry *workflowcatalog.Entry, bundle *work
 		return
 	}
 	v.check("jdm_valid", "Decision table JDM validates", checkStatusPass, "")
-	v.checkTableLint(lintLogicTables(entry, bundle))
+	issues, err := lint()
+	if err != nil {
+		v.check("table_lint", tableLintLabel, checkStatusFail, "the fields this rule can read could not be looked up, try again: "+err.Error())
+		return
+	}
+	v.checkTableLint(issues)
 }
+
+const tableLintLabel = "Decision table rows are reachable and complete"
 
 func (v *logicValidation) checkTableLint(issues []decisiontable.LintIssue) {
 	check := workflowlifecycle.ValidationCheck{
-		ID: "table_lint", Label: "Decision table rows are reachable and complete",
+		ID: "table_lint", Label: tableLintLabel,
 		Status: checkStatusPass, Issues: issues,
 	}
 	details := make([]string, len(issues))

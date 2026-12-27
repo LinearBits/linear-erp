@@ -35,6 +35,22 @@ type Call struct {
 // function runs. It returns the payload to run it with.
 type CallGuard func(ctx context.Context, call Call) (json.RawMessage, error)
 
+// Describe is the named function as a Call has it, without a payload.
+func (r *Registry) Describe(name string) (Call, bool) {
+	r.mu.RLock()
+	defer r.mu.RUnlock()
+	_, ok := r.handlers[name]
+	return r.callLocked(name), ok
+}
+
+func (r *Registry) callLocked(name string) Call {
+	call := Call{Name: name, Permission: r.permissions[name], Branches: r.branches[name]}
+	if lifecycle, moves := r.lifecycles[name]; moves {
+		call.Record = &lifecycle
+	}
+	return call
+}
+
 // SetCallGuard installs the guard every Dispatch passes through.
 func (r *Registry) SetCallGuard(guard CallGuard) {
 	r.mu.Lock()

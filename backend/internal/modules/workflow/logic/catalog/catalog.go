@@ -23,6 +23,8 @@ type Entry struct {
 	Tags                  []string        `json:"tags,omitempty"`
 	InputSchema           json.RawMessage `json:"inputSchema,omitempty"`
 	OutputSchema          json.RawMessage `json:"outputSchema,omitempty"`
+	// Hook is set for a rule on a record or an action.
+	Hook *Hook `json:"hook,omitempty"`
 }
 
 // LogicCatalog returns platform logic definitions available to tenants.

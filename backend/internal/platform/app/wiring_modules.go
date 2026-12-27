@@ -22,6 +22,7 @@ import (
 	"github.com/LinearBits/linear-erp/internal/platform/crud"
 	"github.com/LinearBits/linear-erp/internal/platform/db"
 	platformemail "github.com/LinearBits/linear-erp/internal/platform/email"
+	"github.com/LinearBits/linear-erp/internal/platform/entityaccess"
 	"github.com/LinearBits/linear-erp/internal/platform/entityregistry"
 	"github.com/LinearBits/linear-erp/internal/platform/extensions"
 	"github.com/LinearBits/linear-erp/internal/platform/features"
@@ -109,6 +110,11 @@ func wireModuleServicesWithOptions(
 		handoffStore = platformauth.NewHandoffCodeStore(rdb)
 	}
 
+	var records *entityaccess.Resolver
+	rules := companyRules(entityRepo, rwPool, func() *entityaccess.Resolver { return records })
+	announce := rules.Outbox(eventOutbox)
+	records = entityaccess.NewResolver(crudRegistry, crudPort, eventBus, rdb, announce, txMgr)
+
 	egress := pluginkit.NewSafeEgress(0)
 	companyText := companytext.New(cfg, rwPool, auditWriter, egress)
 
@@ -119,7 +125,7 @@ func wireModuleServicesWithOptions(
 		EgressPort:   egress,
 		TxMgr:        txMgr,
 		EventBus:     eventBus,
-		Outbox:       eventOutbox,
+		Outbox:       announce,
 		Audit:        auditWriter,
 		Redis:        rdb,
 		DB:           rwPool,
@@ -134,6 +140,7 @@ func wireModuleServicesWithOptions(
 		Registry:     registry,
 		CRUD:         crudPort,
 		EntityCRUD:   crudRegistry.Binder(),
+		Rules:        rules,
 	}
 	deps.OnlinePay = onlinepay.New(
 		cfg, rwPool, txMgr, auditWriter, deps.Clock.Now,
@@ -176,6 +183,8 @@ func wireModuleServicesWithOptions(
 
 	deps.Extensions = extensions.NewRegistry(deps.PluginEnabled)
 	crudRegistry.SetExtensions(deps.Extensions)
+	crudRegistry.SetRules(deps.Rules)
+	crudRegistry.SetOutbox(deps.Outbox)
 
 	ms := &ModuleServices{
 		Deps:            deps,

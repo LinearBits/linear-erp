@@ -74,6 +74,20 @@ type UpsertDecisionTableRequest struct {
 	Version     *int64          `json:"version,omitempty"`
 }
 
+// TryRuleRequest puts a rule on a record or an action to a change that is not
+// made.
+type TryRuleRequest struct {
+	// RecordID is the record the change is about, empty for an action about
+	// none.
+	RecordID string `json:"recordId"`
+	// Changes are the fields the edit would write, the status with them.
+	Changes map[string]any `json:"changes"`
+	// Request is what the action would be asked with.
+	Request map[string]any `json:"request"`
+	// Content is the rule as it is on the screen, empty for the saved draft.
+	Content json.RawMessage `json:"content"`
+}
+
 type EvaluateDecisionTableRequest struct {
 	Input map[string]any `json:"input"`
 }

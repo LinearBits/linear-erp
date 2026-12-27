@@ -9,6 +9,7 @@ import (
 	"sync"
 	"sync/atomic"
 
+	"github.com/LinearBits/linear-erp/internal/platform/db"
 	"github.com/LinearBits/linear-erp/internal/platform/tenant"
 )
 
@@ -66,18 +67,16 @@ func SetForgetNotifier(fn func(ctx context.Context, tenantID, companyID string))
 // without firing the cross-replica forget notifier. Used when receiving a
 // remote LISTEN/NOTIFY invalidation event.
 func InvalidateLocal(tenantID, companyID string) {
+	t := strings.TrimSpace(tenantID)
+	c := strings.TrimSpace(companyID)
+	// Noted before anything is dropped: a read that finishes in between sees it.
+	recent.note(t, c)
 	invalidatorsMu.RLock()
-	if len(invalidators) == 0 {
-		invalidatorsMu.RUnlock()
-		return
-	}
 	callbacks := make([]func(string, string), 0, len(invalidators))
 	for _, fn := range invalidators {
 		callbacks = append(callbacks, fn)
 	}
 	invalidatorsMu.RUnlock()
-	t := strings.TrimSpace(tenantID)
-	c := strings.TrimSpace(companyID)
 	for _, fn := range callbacks {
 		fn(t, c)
 	}
@@ -103,13 +102,20 @@ func RegisterInvalidator(fn func(tenantID, companyID string)) (unregister func()
 
 // Forget drops everything the operation of ctx remembered about rule
 // definitions and notifies cross-request rule caches for the context's scope.
-// Called after a write that changes what a rule runs.
+// Called after a write that changes what a rule runs. A write inside a
+// transaction is announced again once it is committed: until then every other
+// request still reads what was there before.
 func Forget(ctx context.Context) {
 	if cache, ok := ctx.Value(cacheKey{}).(*Cache); ok {
 		cache.mu.Lock()
 		cache.entries = map[string]any{}
 		cache.mu.Unlock()
 	}
+	announce(ctx)
+	db.AfterCommit(ctx, func() { announce(ctx) })
+}
+
+func announce(ctx context.Context) {
 	scope := tenant.FromContext(ctx)
 	t := strings.TrimSpace(scope.TenantID)
 	c := strings.TrimSpace(scope.CompanyID)

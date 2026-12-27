@@ -18,6 +18,7 @@ import (
 	"github.com/LinearBits/linear-erp/internal/platform/pagination"
 	"github.com/LinearBits/linear-erp/internal/platform/plugincaps"
 	"github.com/LinearBits/linear-erp/internal/platform/pluginkit"
+	"github.com/LinearBits/linear-erp/internal/platform/rulehooks"
 	"github.com/LinearBits/linear-erp/internal/platform/tenant"
 )
 
@@ -73,7 +74,8 @@ func NewCRUDService(
 func NewCRUDServiceFromDeps(cfg EntityConfig, deps pluginkit.ServiceDeps) *CRUDService {
 	return NewCRUDService(cfg, deps.CRUD, deps.EventBus, deps.Redis, deps.Outbox, deps.TxMgr).
 		WithAudit(deps.Audit).
-		WithExtensions(deps.Extensions)
+		WithExtensions(deps.Extensions).
+		WithRules(deps.Rules)
 }
 
 func (s *CRUDService) subscribeToInvalidationEvents() {
@@ -94,6 +96,7 @@ func (s *CRUDService) subscribeToInvalidationEvents() {
 		events.EntityArchived,
 		events.EntityRestored,
 		events.EntityVoided,
+		events.EntityDeleted,
 	} {
 		if eventType != "" {
 			s.eventBus.Subscribe(eventType, name, handler)
@@ -110,6 +113,13 @@ func (s *CRUDService) WithAudit(writer audit.Writer) *CRUDService {
 // WithExtensions sets the registry whose hooks run around this entity's writes.
 func (s *CRUDService) WithExtensions(registry *extensions.Registry) *CRUDService {
 	s.extensions = registry
+	return s
+}
+
+// WithRules sets the judge that puts the company's own rules to this entity's
+// writes.
+func (s *CRUDService) WithRules(judge *rulehooks.Judge) *CRUDService {
+	s.rules = judge
 	return s
 }
 

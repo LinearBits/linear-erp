@@ -90,7 +90,23 @@ func validateLogicTables(bundle *workflowbundle.Bundle) error {
 }
 
 // lintLogicTables runs the decision-table lint over every table of the bundle
-// against what the rule expects from its tables.
+// against what the rule expects from its tables, or against the fields of the
+// record or the action it stands before.
+func (s *Service) lintLogicTables(ctx context.Context, entry *workflowcatalog.Entry, bundle *workflowbundle.Bundle) ([]decisiontable.LintIssue, error) {
+	if entry.Hook == nil {
+		return lintLogicTables(entry, bundle), nil
+	}
+	guide, err := s.RuleGuide(ctx, entry.Key)
+	if err != nil {
+		return nil, err
+	}
+	var issues []decisiontable.LintIssue
+	for _, table := range bundle.Tables {
+		issues = append(issues, decisiontable.LintHook(table.Content, guide)...)
+	}
+	return issues, nil
+}
+
 func lintLogicTables(entry *workflowcatalog.Entry, bundle *workflowbundle.Bundle) []decisiontable.LintIssue {
 	contract := tableLintContract(entry)
 	var issues []decisiontable.LintIssue

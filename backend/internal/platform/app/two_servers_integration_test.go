@@ -26,11 +26,12 @@ import (
 )
 
 const (
-	serverProcess = "ERP_TEST_SERVER_PROCESS"
-	serverReady   = "server is listening on "
+	serverProcess    = "ERP_TEST_SERVER_PROCESS"
+	serverBackground = "ERP_TEST_SERVER_BACKGROUND"
+	serverReady      = "server is listening on "
 )
 
-// TestServerProcess is one server of TestTwoServersActAsOne, in a process of
+// TestServerProcess is one server of the tests that run two, in a process of
 // its own: caches, tickets and limits live in package variables, so two servers
 // in one process would share them by accident.
 func TestServerProcess(t *testing.T) {
@@ -39,16 +40,26 @@ func TestServerProcess(t *testing.T) {
 	}
 	ctx := context.Background()
 	pool := testutil.OpenIntegrationPool(t, ctx)
-	handler, cleanup, jwtMgr, eventBus, err := newServerForTest(pool, nil)
+	booted, err := newTestServer(pool, nil)
 	if err != nil {
 		t.Fatal(err)
 	}
-	defer cleanup(ctx)
+	defer booted.cleanup(ctx)
+	if os.Getenv(serverBackground) == "1" {
+		background, stop := context.WithCancel(ctx)
+		defer stop()
+		booted.startBackground(background)
+	}
+	jwtMgr, eventBus := booted.core.jwtMgr, booted.bus
 	mux := http.NewServeMux()
-	mux.Handle("/", handler)
+	mux.Handle("/", booted.handler)
 	mux.HandleFunc("/test/token", func(w http.ResponseWriter, r *http.Request) {
 		q := r.URL.Query()
-		token, err := jwtMgr.GenerateTokenFromClaims(platformauth.AccessClaims(q.Get("user"), q.Get("tenant"), "", "tenant_admin"))
+		role := q.Get("role")
+		if role == "" {
+			role = "tenant_admin"
+		}
+		token, err := jwtMgr.GenerateTokenFromClaims(platformauth.AccessClaims(q.Get("user"), q.Get("tenant"), "", role))
 		if err != nil {
 			http.Error(w, err.Error(), http.StatusInternalServerError)
 			return
@@ -71,12 +82,13 @@ func TestServerProcess(t *testing.T) {
 	_, _ = io.Copy(io.Discard, os.Stdin) // until the test closes it
 }
 
-func startServerProcess(t *testing.T) (url string) {
+func startServerProcess(t *testing.T, environment ...string) (url string) {
 	t.Helper()
 	cmd := exec.CommandContext(t.Context(), os.Args[0], "-test.run=^TestServerProcess$", "-test.v")
 	cmd.Env = append(os.Environ(), serverProcess+"=1", "APP_ENV=development", "RATE_LIMIT_PER_MIN=100000",
 		"DATABASE_URL="+testutil.RequireIntegrationDB(t),
 		"JWT_SECRET=two-servers-on-one-database-test-secret-0123456789", "APP_ENCRYPTION_KEY="+strings.Repeat("0123456789abcdef", 4))
+	cmd.Env = append(cmd.Env, environment...)
 	stdin, err := cmd.StdinPipe()
 	if err != nil {
 		t.Fatal(err)
@@ -190,6 +202,11 @@ func call(t *testing.T, method, url, token, body string) (int, string) {
 	if token != "" {
 		req.Header.Set("Authorization", "Bearer "+token)
 	}
+	return send(t, req)
+}
+
+func send(t *testing.T, req *http.Request) (int, string) {
+	t.Helper()
 	resp, err := http.DefaultClient.Do(req)
 	if err != nil {
 		t.Fatal(err)

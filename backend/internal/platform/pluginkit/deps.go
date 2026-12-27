@@ -19,6 +19,7 @@ import (
 	"github.com/LinearBits/linear-erp/internal/platform/mailqueue"
 	"github.com/LinearBits/linear-erp/internal/platform/onlinepay"
 	"github.com/LinearBits/linear-erp/internal/platform/plugincaps"
+	"github.com/LinearBits/linear-erp/internal/platform/rulehooks"
 	"github.com/LinearBits/linear-erp/internal/platform/tenant/erpsecurity"
 	"github.com/LinearBits/linear-erp/internal/platform/textqueue"
 )
@@ -101,6 +102,10 @@ type ServiceDeps struct {
 	TenantSecurity *erpsecurity.Store
 	// Extensions runs the hooks other modules declared on a record's writes.
 	Extensions *extensions.Registry
+	// Rules puts the company's own rules to every record change and action. A
+	// module does not ask it: the entity services, Outbox and the function
+	// registry do.
+	Rules *rulehooks.Judge
 	// PluginEnabled reports whether a plugin is enabled for a tenant. Modules
 	// gate their event-bus subscribers and periodic jobs behind it so a
 	// disabled plugin produces no side effects. An error means enablement is

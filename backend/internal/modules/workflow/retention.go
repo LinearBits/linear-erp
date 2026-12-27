@@ -14,7 +14,7 @@ import (
 )
 
 // workflowRunPurgeBatch bounds one DELETE so a large backlog never holds a
-// long lock on workflow_executions.
+// long lock on the run tables.
 const workflowRunPurgeBatch = 1000
 
 var finishedRunStatuses = []string{"completed", "error", "cancelled", "exhausted", "skipped"}
@@ -55,8 +55,9 @@ func loadWorkflowRunRetentions(ctx context.Context, db dbpkg.Pool) ([]workflowRu
 	return out, rows.Err()
 }
 
-// PurgeRunHistory deletes each company's finished workflow runs older than its
-// configured retention window. Runs still active or waiting are never deleted.
+// PurgeRunHistory deletes each company's finished workflow runs, and the kept
+// decisions of its rules, that are older than its configured retention window.
+// Runs still active or waiting are never deleted.
 func PurgeRunHistory(ctx context.Context, db dbpkg.Pool, now time.Time) error {
 	if db == nil {
 		return nil
@@ -93,19 +94,41 @@ func PurgeRunHistory(ctx context.Context, db dbpkg.Pool, now time.Time) error {
 	return nil
 }
 
+const (
+	purgeWorkflowRuns = `
+		DELETE FROM workflow_executions
+		WHERE id IN (
+			SELECT id FROM workflow_executions
+			WHERE tenant_id = $1::uuid
+			  AND company_id = $2
+			  AND status = ANY($5)
+			  AND coalesce(ended_at, updated_at, created_at) < $3
+			LIMIT $4
+		)`
+	purgeRuleRuns = `
+		DELETE FROM logic_executions
+		WHERE id IN (
+			SELECT id FROM logic_executions
+			WHERE tenant_id = $1::uuid
+			  AND company_id = $2
+			  AND created_at < $3
+			LIMIT $4
+		)`
+)
+
 func purgeCompanyWorkflowRuns(ctx context.Context, db dbpkg.Pool, r workflowRunRetention, cutoff time.Time) (int64, error) {
+	runs, err := purgeInBatches(ctx, db, purgeWorkflowRuns, r, cutoff, finishedRunStatuses)
+	if err != nil {
+		return runs, err
+	}
+	decisions, err := purgeInBatches(ctx, db, purgeRuleRuns, r, cutoff)
+	return runs + decisions, err
+}
+
+func purgeInBatches(ctx context.Context, db dbpkg.Pool, query string, r workflowRunRetention, cutoff time.Time, more ...any) (int64, error) {
 	var total int64
 	for {
-		tag, err := db.Exec(ctx, `
-			DELETE FROM workflow_executions
-			WHERE id IN (
-				SELECT id FROM workflow_executions
-				WHERE tenant_id = $1::uuid
-				  AND company_id = $2
-				  AND status = ANY($3)
-				  AND coalesce(ended_at, updated_at, created_at) < $4
-				LIMIT $5
-			)`, r.tenantID, r.companyID, finishedRunStatuses, cutoff, workflowRunPurgeBatch)
+		tag, err := db.Exec(ctx, query, append([]any{r.tenantID, r.companyID, cutoff, workflowRunPurgeBatch}, more...)...)
 		if err != nil {
 			return total, fmt.Errorf("delete old runs of company %s: %w", r.companyID, err)
 		}

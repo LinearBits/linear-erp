@@ -79,6 +79,12 @@ func (s *Service) PublishLogic(ctx context.Context, logicKey, changeSummary stri
 	return s.logic.Publish(ctx, logicKey, changeSummary)
 }
 
+// UnpublishLogic takes the company's own version of a rule out of use. A
+// built-in rule decides by its default again, and the draft stays.
+func (s *Service) UnpublishLogic(ctx context.Context, logicKey string) (*PublishLogicResult, error) {
+	return s.logic.Unpublish(ctx, logicKey)
+}
+
 // ApproveLogicRevision publishes a pending revision as a second approver.
 func (s *Service) ApproveLogicRevision(ctx context.Context, logicKey, revisionID string) (*PublishLogicResult, error) {
 	return s.logic.Approve(ctx, logicKey, revisionID)

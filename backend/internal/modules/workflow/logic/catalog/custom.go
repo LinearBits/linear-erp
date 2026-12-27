@@ -67,13 +67,14 @@ func CustomEntryForKey(key, title, description string) *Entry {
 	}
 }
 
-// EntryOrCustomByKey returns the built-in catalog Entry for key, or a custom
-// table Entry when key matches custom.<slug>. Returns nil otherwise.
+// EntryOrCustomByKey returns the built-in catalog Entry for key, or the Entry
+// of a rule the company makes itself (see CompanyEntryForKey). Returns nil
+// otherwise.
 func EntryOrCustomByKey(key string) *Entry {
 	if entry := EntryByKey(key); entry != nil {
 		return entry
 	}
-	return CustomEntryForKey(key, "", "")
+	return CompanyEntryForKey(key, "", "")
 }
 
 // ColumnMeta describes an input or output column extracted from a JDM decision

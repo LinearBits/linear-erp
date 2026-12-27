@@ -40,7 +40,7 @@ func buildCoreHTTPHandlers(
 	integrationsHandler := adaptershttp.NewIntegrationsHandler(cfg, rdb, pluginkit.AIFromRegistry(services.ServiceRegistry), authz).
 		WithEmailService(services.Deps.EmailSvc).
 		WithEgress(services.Deps.EgressPort)
-	entityHandler := adaptershttp.NewEntityHandler(services.Deps.CRUD, txMgr, cacheStore, eventOutbox, authz).
+	entityHandler := adaptershttp.NewEntityHandler(services.Deps.CRUD, txMgr, cacheStore, services.Deps.Outbox, authz).
 		WithEventBus(eventBus).
 		WithRedis(rdb).
 		WithRegistry(services.CRUDRegistry).

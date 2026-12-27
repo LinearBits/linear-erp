@@ -25,6 +25,13 @@ func (r *lifecycleRepo) mutate(ctx context.Context, status string) (map[string]a
 	return maps.Clone(r.state), nil
 }
 
+func (r *lifecycleRepo) Get(ctx context.Context, entity, id string) (map[string]any, error) {
+	if r.state != nil {
+		return maps.Clone(r.state), nil
+	}
+	return r.stubCRUDRepo.Get(ctx, entity, id)
+}
+
 func (r *lifecycleRepo) Archive(ctx context.Context, _, _, _ string) (map[string]any, error) {
 	return r.mutate(ctx, "archived")
 }

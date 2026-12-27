@@ -11,6 +11,7 @@ import (
 	typedrepo "github.com/LinearBits/linear-erp/internal/adapters/repository/postgres"
 	"github.com/LinearBits/linear-erp/internal/modules/apikeys"
 	apikeysrepo "github.com/LinearBits/linear-erp/internal/modules/apikeys/repository"
+	"github.com/LinearBits/linear-erp/internal/platform/actionrules"
 	platformaudit "github.com/LinearBits/linear-erp/internal/platform/audit"
 	platformauth "github.com/LinearBits/linear-erp/internal/platform/authcore"
 	"github.com/LinearBits/linear-erp/internal/platform/callscope"
@@ -105,7 +106,7 @@ func wireApplicationBootCoreWithOptions(cfg platformcfg.Config, infra *Infra, op
 		logging.LogInfraFailure(logging.RootContext("server", "boot"), "server.boot.module_registration_failed", "app.New", "register_modules", err)
 		return nil, fmt.Errorf("register modules: %w", err)
 	}
-	funcRegistry.SetCallGuard(callscope.Guard(entityRepo))
+	funcRegistry.SetCallGuard(actionrules.Guard(callscope.Guard(entityRepo), services.Deps.Rules, entityRepo, funcRegistry))
 
 	if err := validateBootRegistries(services, funcRegistry); err != nil {
 		return nil, err

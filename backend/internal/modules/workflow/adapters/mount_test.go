@@ -90,6 +90,12 @@ func (stubCoreRoutes) SimulateLogic(http.ResponseWriter, *http.Request)         
 func (stubCoreRoutes) ExecuteLogic(http.ResponseWriter, *http.Request)                          {}
 func (stubCoreRoutes) ListLogicExecutions(http.ResponseWriter, *http.Request)                   {}
 func (stubCoreRoutes) GetLogicExecution(http.ResponseWriter, *http.Request)                     {}
+func (stubCoreRoutes) UnpublishLogic(http.ResponseWriter, *http.Request)                        {}
+func (stubCoreRoutes) ListRulePlaces(http.ResponseWriter, *http.Request)                        {}
+func (stubCoreRoutes) GetRuleGuide(http.ResponseWriter, *http.Request)                          {}
+func (stubCoreRoutes) TryRule(http.ResponseWriter, *http.Request)                               {}
+func (stubCoreRoutes) ListRecordDecisions(http.ResponseWriter, *http.Request)                   {}
+func (stubCoreRoutes) GetRecordFields(http.ResponseWriter, *http.Request)                       {}
 func (stubCoreRoutes) ListFeatureFlagRevisions(http.ResponseWriter, *http.Request)              {}
 func (stubCoreRoutes) SubmitFeatureFlagBundle(http.ResponseWriter, *http.Request)               {}
 func (stubCoreRoutes) ApproveFeatureFlagRevision(http.ResponseWriter, *http.Request)            {}

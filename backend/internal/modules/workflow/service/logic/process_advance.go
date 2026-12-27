@@ -354,7 +354,9 @@ func (s *Service) finishProcessRun(ctx context.Context, rec *ProcessRunRecord) (
 }
 
 func (s *Service) recordProcessExecution(ctx context.Context, rec *ProcessRunRecord) {
-	s.recordLogicExecutionFull(ctx, rec.LogicKey, rec.Checkpoint.WorkflowID, "", rec.Input, rec.Output, rec.Status, rec.Error, rec.Trace, 0)
+	s.recordLogicExecution(ctx, &LogicExecution{
+		LogicKey: rec.LogicKey, WorkflowID: rec.Checkpoint.WorkflowID, Status: rec.Status, Error: rec.Error,
+	}, rec.Input, rec.Output, rec.Trace)
 }
 
 // leaseNow is the updated_at a worker writes when it claims or heartbeats a

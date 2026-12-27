@@ -22,7 +22,20 @@ func (stubLogicService) UpdateLogicEntityLinks(_ context.Context, _ string, _ []
 func (stubLogicService) UpsertLogicGraph(_ context.Context, _ string, _ UpsertLogicGraphRequest) (any, error) {
 	return nil, nil
 }
-func (stubLogicService) PublishLogic(_ context.Context, _, _ string) (any, error)    { return nil, nil }
+func (stubLogicService) PublishLogic(_ context.Context, _, _ string) (any, error) { return nil, nil }
+func (stubLogicService) UnpublishLogic(_ context.Context, _ string) (any, error)  { return nil, nil }
+func (stubLogicService) ListRulePlaces(_ context.Context) (any, error) {
+	return map[string]any{"records": []any{}, "actions": []any{}}, nil
+}
+func (stubLogicService) RuleGuide(_ context.Context, _ string) (any, error) {
+	return map[string]any{"reads": []any{}, "answers": []any{}}, nil
+}
+func (stubLogicService) TryRule(_ context.Context, _ string, _ TryRuleRequest) (any, error) {
+	return map[string]any{"allowed": true}, nil
+}
+func (stubLogicService) ListRecordDecisions(_ context.Context, entityType, entityID string, _ int) (any, error) {
+	return []any{map[string]any{"id": "exec-1", "record": entityType + "/" + entityID}}, nil
+}
 func (stubLogicService) ListLogicRevisions(_ context.Context, _ string) (any, error) { return nil, nil }
 func (stubLogicService) ListLogicTemplates(_ context.Context) (any, error)           { return nil, nil }
 func (stubLogicService) ExportLogicBundle(_ context.Context, _ string) (any, error) {

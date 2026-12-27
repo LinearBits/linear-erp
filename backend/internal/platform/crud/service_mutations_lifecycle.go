@@ -2,6 +2,7 @@ package crud
 
 import (
 	"context"
+	"maps"
 	"strings"
 
 	"github.com/LinearBits/linear-erp/internal/domain/events"
@@ -10,6 +11,7 @@ import (
 	apperr "github.com/LinearBits/linear-erp/internal/platform/errors"
 	"github.com/LinearBits/linear-erp/internal/platform/extensions"
 	"github.com/LinearBits/linear-erp/internal/platform/logging"
+	"github.com/LinearBits/linear-erp/internal/platform/rulehooks"
 	"github.com/LinearBits/linear-erp/internal/platform/tenant"
 )
 
@@ -62,7 +64,8 @@ var lifecycleOperations = map[string]extensions.Operation{
 }
 
 // applyLifecycle runs one archive, restore or void in a transaction: the
-// repository write, the entity's AfterLifecycle hook, then the event.
+// company's rules, the repository write, the entity's AfterLifecycle hook, then
+// the event. A void is announced as the move of the status it is.
 func (s *CRUDService) applyLifecycle(
 	ctx context.Context,
 	id, action string,
@@ -73,8 +76,11 @@ func (s *CRUDService) applyLifecycle(
 	var result map[string]any
 	extension := extensions.Write{Entity: s.cfg.EntityName, Operation: lifecycleOperations[action], ID: id}
 	err := s.withTx(ctx, func(txCtx context.Context, _ db.Tx) error {
-		err := s.extensions.Before(txCtx, extension)
+		before, err := s.askLifecycle(txCtx, id, action)
 		if err != nil {
+			return err
+		}
+		if err = s.extensions.Before(txCtx, extension); err != nil {
 			return err
 		}
 		result, err = write(txCtx)
@@ -87,8 +93,12 @@ func (s *CRUDService) applyLifecycle(
 			}
 		}
 		s.extendAfterCommit(txCtx, extension)
+		payload := maps.Clone(result)
+		if action == LifecycleVoid {
+			payload = events.MarkRecordChange(payload, events.RecordUpdated, s.recordStatus(before), s.recordStatus(result))
+		}
 		scope := tenant.FromContext(txCtx)
-		return s.publishEvent(txCtx, eventType, scope.TenantID, scope.CompanyID, id, result)
+		return s.publishEvent(rulehooks.Settled(txCtx), eventType, scope.TenantID, scope.CompanyID, id, payload)
 	})
 	if err != nil {
 		return nil, logging.LogAndReturn(ctx, "crud."+action+".failed", err)

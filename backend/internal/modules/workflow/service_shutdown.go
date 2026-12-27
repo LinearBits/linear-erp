@@ -35,6 +35,7 @@ func (s *Service) Shutdown(ctx context.Context) error {
 	}
 
 	s.StopFlagCache()
+	s.hooks.close()
 	if err := s.drainRuns(ctx); err != nil {
 		logging.InfraEvent(
 			ctx,

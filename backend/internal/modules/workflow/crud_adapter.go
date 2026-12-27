@@ -16,6 +16,7 @@ import (
 	"github.com/LinearBits/linear-erp/internal/platform/functions"
 	"github.com/LinearBits/linear-erp/internal/platform/plugincaps"
 	"github.com/LinearBits/linear-erp/internal/platform/pluginkit"
+	"github.com/LinearBits/linear-erp/internal/platform/rulehooks"
 	"github.com/LinearBits/linear-erp/internal/platform/tenant"
 )
 
@@ -49,6 +50,9 @@ type ERPDeps struct {
 	// Functions returns the host's function registry; nil leaves the action
 	// and report nodes without ERP functions.
 	Functions func() *functions.Registry
+	// Rules puts the company's own rules to every write and action of the ERP;
+	// the service gives it the rules that are live.
+	Rules *rulehooks.Judge
 }
 
 // newERPAdapter wires the adapter. It returns nil when the service has no

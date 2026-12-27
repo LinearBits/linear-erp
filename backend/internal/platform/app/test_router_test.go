@@ -5,6 +5,7 @@ import (
 	"fmt"
 	"net/http"
 	"os"
+	"time"
 
 	"github.com/jackc/pgx/v5/pgxpool"
 	"github.com/redis/go-redis/v9"
@@ -26,9 +27,31 @@ func newHTTPHandlerForTest(pool *pgxpool.Pool, rdb *redis.Client) (http.Handler,
 }
 
 func newServerForTest(pool *pgxpool.Pool, rdb *redis.Client) (http.Handler, func(context.Context), *platformauth.JWTManager, *events.Bus, error) {
+	server, err := newTestServer(pool, rdb)
+	if err != nil {
+		return nil, nil, nil, nil, err
+	}
+	return server.handler, server.cleanup, server.core.jwtMgr, server.bus, nil
+}
+
+type testServer struct {
+	handler http.Handler
+	cleanup func(context.Context)
+	core    *applicationBootCore
+	bus     *events.Bus
+}
+
+// startBackground runs what a deployed server does beside its requests that
+// automations depend on: the modules' own workers and the delivery of events.
+func (s *testServer) startBackground(ctx context.Context) {
+	s.core.moduleRegistry.startBackgroundModules(ctx)
+	go s.core.eventOutbox.RunPoller(ctx, s.bus, 50*time.Millisecond, 100)
+}
+
+func newTestServer(pool *pgxpool.Pool, rdb *redis.Client) (*testServer, error) {
 	cfg, err := platformcfg.Load()
 	if err != nil {
-		return nil, nil, nil, nil, fmt.Errorf("load config: %w", err)
+		return nil, fmt.Errorf("load config: %w", err)
 	}
 	cfg.FileUploadDir = os.TempDir()
 
@@ -46,16 +69,16 @@ func newServerForTest(pool *pgxpool.Pool, rdb *redis.Client) (http.Handler, func
 	}
 	core, err := wireApplicationBootCore(cfg, infra)
 	if err != nil {
-		return nil, nil, nil, nil, err
+		return nil, err
 	}
 	stack, err := buildHTTPStack(cfg, infra, core)
 	if err != nil {
-		return nil, nil, nil, nil, err
+		return nil, err
 	}
 	cleanup := func(ctx context.Context) {
 		stack.wsHubCancel()
 		_ = stack.impersonationAuditWriter.Shutdown(ctx)
 		_ = core.auditPool.Shutdown(ctx)
 	}
-	return stack.router, cleanup, core.jwtMgr, infra.EventBus, nil
+	return &testServer{handler: stack.router, cleanup: cleanup, core: core, bus: infra.EventBus}, nil
 }

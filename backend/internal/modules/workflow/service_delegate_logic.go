@@ -16,11 +16,19 @@ func (s *Service) ExecuteLogic(ctx context.Context, logicKey string, req Execute
 }
 
 func (s *Service) ListLogicExecutions(ctx context.Context, logicKey string, limit int) ([]workflowrepo.LogicExecution, error) {
-	return s.logic.ListLogicExecutions(ctx, logicKey, limit)
+	runs, err := s.logic.ListLogicExecutions(ctx, logicKey, limit)
+	if err != nil {
+		return nil, err
+	}
+	return s.visibleRuns(ctx, logicKey, runs), nil
 }
 
 func (s *Service) GetLogicExecution(ctx context.Context, id string) (*workflowrepo.LogicExecution, error) {
-	return s.logic.GetLogicExecution(ctx, id)
+	run, err := s.logic.GetLogicExecution(ctx, id)
+	if err != nil {
+		return nil, err
+	}
+	return &s.visibleRuns(ctx, run.LogicKey, []workflowrepo.LogicExecution{*run})[0], nil
 }
 
 func (s *Service) StartLogicProcess(ctx context.Context, logicKey string, req StartLogicProcessRequest) (*LogicProcessRun, error) {

@@ -1,16 +1,17 @@
 package events
 
 // Record changes. Every write of a record through the CRUD service (create,
-// update, lifecycle action, or a module's own status write published with
-// crud.PublishStatusChange) publishes exactly one event marked as its record
-// change: the entity's own event for that change when it names one
-// (product.created, purchase_order.approved, ...), else the generic
-// entity.created, entity.updated or entity.status_changed. Further events
-// of the same write (a status event next to an entity's update event) carry
-// no mark. A "record created / updated / status changed" trigger therefore
-// matches the one marked event of a write, never two.
+// update, delete, lifecycle action, or a module's own write announced with
+// crud.PublishCreated, PublishUpdated, PublishStatusChange or PublishDeleted)
+// publishes exactly one event marked as its record change: the entity's own
+// event for that change when it names one (product.created,
+// purchase_order.approved, ...), else the generic entity.created,
+// entity.updated, entity.status_changed or entity.deleted. Further events of
+// the same write (a status event next to an entity's update event) carry no
+// mark. A "record created / updated / status changed / deleted" trigger
+// therefore matches the one marked event of a write, never two.
 const (
-	// PayloadRecordChange is RecordCreated or RecordUpdated.
+	// PayloadRecordChange is RecordCreated, RecordUpdated or RecordDeleted.
 	PayloadRecordChange = "record_change"
 	// PayloadOldStatus and PayloadNewStatus are set when the write moved the
 	// record's status (new only, on a create).
@@ -19,6 +20,7 @@ const (
 
 	RecordCreated = "created"
 	RecordUpdated = "updated"
+	RecordDeleted = "deleted"
 )
 
 // MarkRecordChange stamps payload as the record change of its write and

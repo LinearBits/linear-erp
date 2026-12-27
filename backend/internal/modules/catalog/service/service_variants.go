@@ -280,7 +280,7 @@ func (s *DefaultService) importProductVariants(ctx context.Context, productID st
 		// A standard product with variants is one that has variants, as the
 		// variant generator marks it: labels and the till list its variants.
 		if strings.TrimSpace(conv.AsString(parent["product_type"])) == "standard" {
-			if _, err := s.Update(txCtx, productID, map[string]any{"product_type": "variant"}); err != nil {
+			if _, err := s.Update(crud.WithModuleWrite(txCtx), productID, map[string]any{"product_type": "variant"}); err != nil {
 				return err
 			}
 		}

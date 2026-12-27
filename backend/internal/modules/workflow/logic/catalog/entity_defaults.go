@@ -64,6 +64,9 @@ func DefaultEntityTypesForKey(logicKey string) []string {
 		copy(out, types)
 		return out
 	}
+	if entry := HookEntryForKey(logicKey, "", ""); entry != nil && entry.Hook.Entity != "" {
+		return []string{entry.Hook.Entity}
+	}
 	return nil
 }
 

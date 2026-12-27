@@ -400,6 +400,16 @@ func (s *Service) ValidateWorkflowDependencies(ctx context.Context, wf *wftypes.
 			})
 			continue
 		}
+		if entry.StandsBeforeAChange() {
+			issues = append(issues, wftypes.GraphIssue{
+				NodeID:   ref.NodeID,
+				Field:    "ruleKey",
+				Code:     wftypes.IssueInvalidNodeSetting,
+				Severity: wftypes.IssueSeverityError,
+				Message:  hookRuleInStep(entry.Title),
+			})
+			continue
+		}
 		if entry.Module != "" && disabledModules[entry.Module] {
 			issues = append(issues, wftypes.GraphIssue{
 				NodeID:   ref.NodeID,

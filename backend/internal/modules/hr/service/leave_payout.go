@@ -11,6 +11,7 @@ import (
 	"github.com/LinearBits/linear-erp/internal/modules/hr/types"
 	"github.com/LinearBits/linear-erp/internal/pkg/conv"
 	"github.com/LinearBits/linear-erp/internal/pkg/money"
+	"github.com/LinearBits/linear-erp/internal/platform/crud"
 	"github.com/LinearBits/linear-erp/internal/platform/db"
 	"github.com/LinearBits/linear-erp/internal/platform/pagination"
 	"github.com/LinearBits/linear-erp/internal/platform/plugincaps"
@@ -165,7 +166,7 @@ func (s *DefaultService) releaseLeaveAfterLastDay(ctx context.Context, employeeI
 		if !leave.start.After(lastDay) {
 			patch = map[string]any{"end_date": lastDay.Format(time.DateOnly), "days": total, "deducted_days": left}
 		}
-		if _, err := s.leaveRequests.Update(ctx, leave.id, patch); err != nil {
+		if _, err := s.leaveRequests.Update(crud.WithModuleWrite(ctx), leave.id, patch); err != nil {
 			return err
 		}
 	}

@@ -23,6 +23,8 @@ func (s *Service) RunBusinessRule(ctx context.Context, ruleKey string, input map
 		return nodes.BusinessRuleDecision{}, apperr.BadRequest(fmt.Sprintf("%q is not a business rule", ruleKey))
 	case strings.EqualFold(entry.Kind, "process") || strings.EqualFold(entry.Representation, "process"):
 		return nodes.BusinessRuleDecision{}, apperr.BadRequest(fmt.Sprintf("%q is a process: it runs through its own steps and cannot be decided in one step", ruleKey))
+	case entry.StandsBeforeAChange():
+		return nodes.BusinessRuleDecision{}, apperr.BadRequest(hookRuleInStep(entry.Title))
 	case !features.LogicKeyEnabled(ctx, ruleKey):
 		return nodes.BusinessRuleDecision{}, apperr.Validation(fmt.Sprintf("%q is switched off for this company", ruleKey))
 	}
@@ -38,6 +40,10 @@ func (s *Service) RunBusinessRule(ctx context.Context, ruleKey string, input map
 		decision.Path = path
 	}
 	return decision, nil
+}
+
+func hookRuleInStep(title string) string {
+	return fmt.Sprintf("%q decides on its own when the change is made, so a workflow step cannot run it", title)
 }
 
 // RunBusinessRuleForTest is RunBusinessRule for workflow test runs: it runs

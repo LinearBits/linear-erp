@@ -2,6 +2,7 @@ package workflow
 
 import (
 	"encoding/json"
+	"errors"
 	"fmt"
 	"net/http"
 	"strings"
@@ -32,6 +33,24 @@ func (h *Handler) GetAutomationCatalog(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	platformhttp.RespondJSON(w, http.StatusOK, catalog)
+}
+
+// GetRecordFields handles GET /tenants/{tenantId}/record-fields/{entityType}.
+func (h *Handler) GetRecordFields(w http.ResponseWriter, r *http.Request) {
+	logging.SetRequestLogTarget(r.Context(), "workflow", "record_fields")
+	if err := h.guard(r, plugincaps.ActionView); err != nil {
+		platformhttp.RespondError(w, r, err)
+		return
+	}
+	fields, err := h.svc().RecordFields(r.Context(), chi.URLParam(r, "entityType"))
+	if err != nil {
+		if errors.Is(err, errNotFound) {
+			err = apperr.NotFoundMsg("record type not found")
+		}
+		respondAPIError(w, r, err)
+		return
+	}
+	platformhttp.RespondJSON(w, http.StatusOK, map[string]any{"fields": fields})
 }
 
 // GetDependencies handles GET /tenants/{tenantId}/dependencies?kind=...&id=...

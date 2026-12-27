@@ -17,6 +17,9 @@ type CatalogEntry struct {
 	Title          string
 	Kind           string
 	Representation string
+	// MayBeSilent marks a rule that may have nothing to say: an evaluation in
+	// which no row matched is a good one.
+	MayBeSilent bool
 }
 
 // Repository is the persistence surface for logic execution orchestration.
@@ -25,6 +28,7 @@ type Repository interface {
 	GetDecisionTableJDM(ctx context.Context, id string) ([]byte, error)
 	CreateLogicExecution(ctx context.Context, ex *LogicExecution) error
 	ListLogicExecutions(ctx context.Context, logicKey string, limit int) ([]LogicExecution, error)
+	ListRecordDecisions(ctx context.Context, entityType, entityID string, limit int) ([]LogicExecution, error)
 	GetLogicExecution(ctx context.Context, id string) (*LogicExecution, error)
 	CreateLogicProcessRun(ctx context.Context, run *ProcessRunRecord) error
 	GetLogicProcessRun(ctx context.Context, id string) (*ProcessRunRecord, error)
@@ -61,6 +65,8 @@ type RevisionStore interface {
 	ListPublishedRefs(ctx context.Context, resourceType string) (map[string]coderevision.PublishedRef, error)
 	PendingRevisionID(ctx context.Context, resourceType, resourceID string) (string, error)
 	FindPublishedContaining(ctx context.Context, resourceType string, fragment json.RawMessage) (coderevision.PublishedRef, bool, error)
+	LockResource(ctx context.Context, resourceType, resourceID string) error
+	Retire(ctx context.Context, resourceType, resourceID string, opts coderevision.RetireOptions) (coderevision.Retirement, error)
 	RunInTx(ctx context.Context, fn func(txCtx context.Context) error) error
 }
 

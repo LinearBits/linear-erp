@@ -6,9 +6,11 @@ import (
 	"strings"
 	"sync"
 
+	"github.com/LinearBits/linear-erp/internal/domain/events"
 	"github.com/LinearBits/linear-erp/internal/platform/entitypolicy"
 	"github.com/LinearBits/linear-erp/internal/platform/extensions"
 	"github.com/LinearBits/linear-erp/internal/platform/logging"
+	"github.com/LinearBits/linear-erp/internal/platform/rulehooks"
 )
 
 var (
@@ -24,6 +26,8 @@ var (
 type ServiceRegistry struct {
 	services   map[string]Service
 	extensions *extensions.Registry
+	rules      *rulehooks.Judge
+	outbox     events.OutboxWriter
 	mu         sync.RWMutex
 }
 
@@ -47,6 +51,36 @@ func (r *ServiceRegistry) Extensions() *extensions.Registry {
 	r.mu.RLock()
 	defer r.mu.RUnlock()
 	return r.extensions
+}
+
+// SetRules gives the registry the judge that puts the company's own rules to
+// the writes of entities without a service of their own.
+func (r *ServiceRegistry) SetRules(judge *rulehooks.Judge) {
+	r.mu.Lock()
+	defer r.mu.Unlock()
+	r.rules = judge
+}
+
+// Rules returns the judge set by SetRules.
+func (r *ServiceRegistry) Rules() *rulehooks.Judge {
+	r.mu.RLock()
+	defer r.mu.RUnlock()
+	return r.rules
+}
+
+// SetOutbox gives the registry where the changes of records without a service
+// of their own are announced.
+func (r *ServiceRegistry) SetOutbox(outbox events.OutboxWriter) {
+	r.mu.Lock()
+	defer r.mu.Unlock()
+	r.outbox = outbox
+}
+
+// Outbox returns the outbox set by SetOutbox.
+func (r *ServiceRegistry) Outbox() events.OutboxWriter {
+	r.mu.RLock()
+	defer r.mu.RUnlock()
+	return r.outbox
 }
 
 var defaultRegistry = NewServiceRegistry()

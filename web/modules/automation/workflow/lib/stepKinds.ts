@@ -23,6 +23,7 @@ export const RECORD_TYPE_EVENTS: ReadonlySet<string> = new Set([
   'entity.archived',
   'entity.restored',
   'entity.voided',
+  'entity.deleted',
 ]);
 export const CRON_PRESETS: Readonly<Record<string, string>> = {
   'cron.hourly': '0 * * * *',
@@ -62,6 +63,7 @@ export const TRIGGER_EVENTS: readonly {
   { group: 'Records', value: 'entity.archived', label: 'Record archived' },
   { group: 'Records', value: 'entity.restored', label: 'Record restored' },
   { group: 'Records', value: 'entity.voided', label: 'Record voided' },
+  { group: 'Records', value: 'entity.deleted', label: 'Record deleted' },
   { group: 'Sales', value: 'sale.created', label: 'Sale created' },
   { group: 'Sales', value: 'sales_order.confirmed', label: 'Sales order confirmed' },
   { group: 'Sales', value: 'return.completed', label: 'Return completed' },

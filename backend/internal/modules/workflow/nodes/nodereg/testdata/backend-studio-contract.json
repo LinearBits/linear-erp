@@ -28,6 +28,7 @@
     "employee.terminated",
     "entity.archived",
     "entity.created",
+    "entity.deleted",
     "entity.restored",
     "entity.status_changed",
     "entity.updated",

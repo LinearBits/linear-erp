@@ -8475,7 +8475,8 @@
       "field_rules",
       "permissions",
       "restrictions",
-      "role_id"
+      "role_id",
+      "updated_at"
     ],
     "updateHRSettings": [
       "absence_deduction_from",

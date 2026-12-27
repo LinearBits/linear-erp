@@ -19,6 +19,7 @@ import (
 	"github.com/LinearBits/linear-erp/internal/platform/functions"
 	"github.com/LinearBits/linear-erp/internal/platform/logging"
 	"github.com/LinearBits/linear-erp/internal/platform/plugincaps"
+	"github.com/LinearBits/linear-erp/internal/platform/rulehooks"
 	"github.com/LinearBits/linear-erp/internal/platform/scripting"
 )
 
@@ -71,6 +72,13 @@ type Service struct {
 	// erpFunctions exposes the host's live function registry for dynamic
 	// catalog discovery (lifecycle verbs registered by modules).
 	erpFunctions func() *functions.Registry
+	// erp reads records as the person who asks may see them; nil without a
+	// CRUD port.
+	erp *erpAdapter
+	// judge puts the company's own rules to the ERP's writes and actions, and
+	// knows what such a rule can read; nil on a host without it.
+	judge *rulehooks.Judge
+	hooks *hookRules
 	// audit records changes to what governs the module itself (the logic
 	// approval gate). Never nil: without a host writer nothing is recorded.
 	audit audit.Writer
@@ -118,6 +126,7 @@ func NewService(deps ServiceDeps) *Service {
 		runFeed:               runFeed{bus: deps.EventBus, outbox: deps.Outbox},
 		pluginEnabled:         deps.ERP.PluginEnabled,
 		erpFunctions:          deps.ERP.Functions,
+		judge:                 deps.ERP.Rules,
 		audit:                 deps.Audit,
 	}
 	if svc.audit == nil {
@@ -146,6 +155,7 @@ func NewService(deps ServiceDeps) *Service {
 	}
 	if erp := newERPAdapter(deps); erp != nil {
 		env.CRUD, env.Functions = erp, erp
+		svc.erp = erp
 	}
 	svc.exec = NewExecutor(nodes.Default, env)
 	svc.wireRunApprovals(deps.CRUD)
@@ -156,6 +166,8 @@ func NewService(deps ServiceDeps) *Service {
 	if svc.repo != nil && svc.repo.pool != nil {
 		svc.logic.EnableAsyncAudit(logicsvc.DefaultAsyncAuditConfig())
 	}
+	svc.hooks = newHookRules(svc)
+	svc.judge.Use(svc.hooks)
 	registerLogicRunner(svc)
 	registerLogicProcessRunner(svc)
 	svc.processWorker = NewProcessRunWorker(svc, defaultProcessWorkers, defaultProcessQueueSize)

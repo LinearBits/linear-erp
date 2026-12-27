@@ -296,6 +296,15 @@ func (v *graphValidator) checkBusinessRuleNode(step wftypes.Node, configured map
 		})
 		return
 	}
+	if entry.StandsBeforeAChange() {
+		v.report(wftypes.GraphIssue{
+			NodeID: step.ID, Field: ruleKeyField,
+			Code: wftypes.IssueInvalidBusinessRule, Severity: wftypes.IssueSeverityError,
+			Message: fmt.Sprintf("%q decides on its own when the change is made, so a workflow step cannot run it", entry.Title),
+			Params:  map[string]any{"ruleKey": ruleKey},
+		})
+		return
+	}
 	if strings.EqualFold(entry.Kind, "process") || strings.EqualFold(entry.Representation, "process") {
 		v.report(wftypes.GraphIssue{
 			NodeID: step.ID, Field: ruleKeyField,

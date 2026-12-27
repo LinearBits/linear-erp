@@ -156,6 +156,7 @@ var KnownEvents = map[string]bool{
 	string(events.EntityArchived):      true,
 	string(events.EntityRestored):      true,
 	string(events.EntityVoided):        true,
+	string(events.EntityDeleted):       true,
 	string(events.TransactionVoided):   true,
 	// Tasks
 	string(events.TaskCreated):   true,

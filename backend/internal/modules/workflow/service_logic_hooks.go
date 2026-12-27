@@ -45,7 +45,10 @@ func (p logicHooksProvider) catalogEntryByKey(key string) *logicsvc.CatalogEntry
 	if entry == nil {
 		return nil
 	}
-	return &logicsvc.CatalogEntry{Title: entry.Title, Kind: entry.Kind, Representation: entry.Representation}
+	return &logicsvc.CatalogEntry{
+		Title: entry.Title, Kind: entry.Kind, Representation: entry.Representation,
+		MayBeSilent: entry.Hook != nil,
+	}
 }
 
 func (p logicHooksProvider) withTx(ctx context.Context, fn func(txCtx context.Context) error) error {

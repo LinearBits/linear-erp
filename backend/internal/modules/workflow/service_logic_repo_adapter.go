@@ -28,6 +28,10 @@ func (a logicRepoAdapter) ListLogicExecutions(ctx context.Context, logicKey stri
 	return a.repo.ListLogicExecutions(ctx, logicKey, limit)
 }
 
+func (a logicRepoAdapter) ListRecordDecisions(ctx context.Context, entityType, entityID string, limit int) ([]logicsvc.LogicExecution, error) {
+	return a.repo.ListRecordDecisions(ctx, entityType, entityID, limit)
+}
+
 func (a logicRepoAdapter) GetLogicExecution(ctx context.Context, id string) (*logicsvc.LogicExecution, error) {
 	return a.repo.GetLogicExecution(ctx, id)
 }

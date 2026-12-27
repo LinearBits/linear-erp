@@ -12,6 +12,12 @@ func (s *Service) ListLogicExecutions(ctx context.Context, logicKey string, limi
 	return s.repo.ListLogicExecutions(ctx, logicKey, limit)
 }
 
+// ListRecordDecisions returns the recent decisions about one record.
+func (s *Service) ListRecordDecisions(ctx context.Context, entityType, entityID string, limit int) ([]LogicExecution, error) {
+	_ = s.FlushAudit(ctx)
+	return s.repo.ListRecordDecisions(ctx, entityType, entityID, limit)
+}
+
 func (s *Service) GetLogicExecution(ctx context.Context, id string) (*LogicExecution, error) {
 	_ = s.FlushAudit(ctx)
 	return s.repo.GetLogicExecution(ctx, id)

@@ -4,6 +4,8 @@ import (
 	"fmt"
 	"regexp"
 	"strings"
+
+	plogic "github.com/LinearBits/linear-erp/internal/platform/logic"
 )
 
 // Lint severities. An error blocks publishing; a warning is shown to the author.
@@ -21,6 +23,10 @@ const (
 	LintRowWithoutDecision = "row_without_decision"
 	LintUnknownInput       = "unknown_input"
 	LintUnknownOutput      = "unknown_output"
+	LintBadExpression      = "bad_expression"
+	LintUnreachableField   = "unreachable_field"
+	LintUnknownValue       = "unknown_value"
+	LintNoAnswer           = "no_answer"
 )
 
 // LintIssue is one finding about a decision table. Row is 1-based and zero
@@ -70,7 +76,7 @@ type LintContract struct {
 // inputs is unreachable, and inputs matching no row have no result. Under
 // "collect" every matching row contributes and the result is a list.
 func LintTable(jdm []byte, contract LintContract) []LintIssue {
-	var issues []LintIssue
+	issues := lintSyntax(jdm)
 	for _, table := range decisionTables(jdm) {
 		issues = append(issues, lintHitPolicy(table, contract)...)
 		issues = append(issues, lintColumns(table, contract)...)
@@ -79,6 +85,28 @@ func LintTable(jdm []byte, contract LintContract) []LintIssue {
 			issues = append(issues, lintCatchAll(table, contract)...)
 		}
 		issues = append(issues, lintDecisionFields(table, contract)...)
+	}
+	return issues
+}
+
+// lintSyntax finds the cells the engine cannot read. It does not report them
+// when it runs: the row of one never matches. A document that is none at all is
+// ValidateJDM's to report.
+func lintSyntax(jdm []byte) []LintIssue {
+	bad, err := plogic.BadExpressions(jdm)
+	if err != nil {
+		return nil
+	}
+	var issues []LintIssue
+	for _, expression := range bad {
+		where := ""
+		if expression.Column != "" {
+			where = fmt.Sprintf(" for %q", expression.Column)
+		}
+		issues = append(issues, LintIssue{
+			Code: LintBadExpression, Severity: SeverityError, Table: expression.Step, Row: expression.Row,
+			Message: fmt.Sprintf("%s%s cannot be read, so it would never match (%s)", expression.Expression, where, expression.Reason),
+		})
 	}
 	return issues
 }

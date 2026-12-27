@@ -15,6 +15,7 @@ import (
 	apperr "github.com/LinearBits/linear-erp/internal/platform/errors"
 	"github.com/LinearBits/linear-erp/internal/platform/extensions"
 	"github.com/LinearBits/linear-erp/internal/platform/logging"
+	"github.com/LinearBits/linear-erp/internal/platform/rulehooks"
 	"github.com/LinearBits/linear-erp/internal/platform/tenant"
 )
 
@@ -41,49 +42,10 @@ func (s *CRUDService) Create(ctx context.Context, input map[string]any) (map[str
 	defer func() { finish(err) }()
 
 	fn := func(txCtx context.Context, _ db.Tx) error {
-		data := tenant.FromContext(txCtx).InjectScopedData(s.cfg.EntityName, maps.Clone(input))
-
-		if s.cfg.NormalizeCreate != nil {
-			if err := s.cfg.NormalizeCreate(txCtx, data); err != nil {
-				return err
-			}
-		}
-
-		// Validate required fields after canonical normalization.
-		if err := s.Validate(txCtx, data); err != nil {
+		data, ephemeral, err := s.createUnderRules(txCtx, input)
+		if err != nil {
 			return err
 		}
-
-		// Auto-generate ID
-		if Stringify(data["id"]) == "" {
-			data["id"] = uuid.New().String()
-		}
-
-		// Set timestamps
-		now := time.Now()
-		data["created_at"] = now
-		data["updated_at"] = now
-
-		if s.cfg.DefaultStatus != "" && Stringify(data["status"]) == "" {
-			data["status"] = s.cfg.DefaultStatus
-		}
-
-		dropClientEphemeralFields(data)
-		// Before-create hook
-		if s.cfg.BeforeCreate != nil {
-			if err := s.cfg.BeforeCreate(txCtx, data); err != nil {
-				logging.InfraEvent(
-					txCtx, slog.LevelWarn, "crud.hook.before_create.failed",
-					logging.ErrorAttr(err),
-					slog.String(logging.FieldFailureLocation, "crud.service.Create"),
-					slog.String(logging.FieldFailureStep, "before_create"),
-					slog.String("entity", s.cfg.EntityName),
-				)
-				return err
-			}
-		}
-
-		ephemeral := stripEphemeralResponseFields(data)
 
 		extension := extensions.Write{
 			Entity: s.cfg.EntityName, Operation: extensions.Create, ID: Stringify(data["id"]), Values: data,
@@ -124,7 +86,7 @@ func (s *CRUDService) Create(ctx context.Context, input map[string]any) (map[str
 			}
 		}
 
-		if err := s.publishRecordCreated(txCtx, entityID, data); err != nil {
+		if err := s.publishRecordCreated(rulehooks.Settled(txCtx), entityID, data); err != nil {
 			logging.InfraEvent(
 				txCtx, slog.LevelError, "crud.create.publish_failed",
 				logging.ErrorAttr(err),
@@ -157,4 +119,53 @@ func (s *CRUDService) Create(ctx context.Context, input map[string]any) (map[str
 
 	result = entitypolicy.WithoutSecretFields(result)
 	return result, nil
+}
+
+// prepareCreate is a new record as it will be saved, with the fields that are
+// only answered to the caller apart: scoped, normalized, validated and through
+// the module's own hook.
+func (s *CRUDService) prepareCreate(ctx context.Context, input map[string]any) (data, ephemeral map[string]any, err error) {
+	data = tenant.FromContext(ctx).InjectScopedData(s.cfg.EntityName, maps.Clone(input))
+
+	if s.cfg.NormalizeCreate != nil {
+		if err := s.cfg.NormalizeCreate(ctx, data); err != nil {
+			return nil, nil, err
+		}
+	}
+
+	// Validate required fields after canonical normalization.
+	if err := s.Validate(ctx, data); err != nil {
+		return nil, nil, err
+	}
+
+	// Auto-generate ID
+	if Stringify(data["id"]) == "" {
+		data["id"] = uuid.New().String()
+	}
+
+	// Set timestamps
+	now := time.Now()
+	data["created_at"] = now
+	data["updated_at"] = now
+
+	if s.cfg.DefaultStatus != "" && Stringify(data["status"]) == "" {
+		data["status"] = s.cfg.DefaultStatus
+	}
+
+	dropClientEphemeralFields(data)
+	// Before-create hook
+	if s.cfg.BeforeCreate != nil {
+		if err := s.cfg.BeforeCreate(ctx, data); err != nil {
+			logging.InfraEvent(
+				ctx, slog.LevelWarn, "crud.hook.before_create.failed",
+				logging.ErrorAttr(err),
+				slog.String(logging.FieldFailureLocation, "crud.service.Create"),
+				slog.String(logging.FieldFailureStep, "before_create"),
+				slog.String("entity", s.cfg.EntityName),
+			)
+			return nil, nil, err
+		}
+	}
+
+	return data, stripEphemeralResponseFields(data), nil
 }

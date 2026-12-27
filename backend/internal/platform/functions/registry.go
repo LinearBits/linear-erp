@@ -260,11 +260,8 @@ func (r *Registry) Dispatch(ctx context.Context, name string, payload json.RawMe
 	ctx = logging.WithOperationName(ctx, "dispatch")
 	r.mu.RLock()
 	executor, ok := r.handlers[name]
-	permission := r.permissions[name]
-	call := Call{Name: name, Permission: permission, Branches: r.branches[name]}
-	if lifecycle, moves := r.lifecycles[name]; moves {
-		call.Record = &lifecycle
-	}
+	call := r.callLocked(name)
+	permission := call.Permission
 	guard := r.guard
 	r.mu.RUnlock()
 	if !ok {

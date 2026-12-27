@@ -71,7 +71,8 @@ func (r *Resolver) Service(entity string) crud.Service {
 	// entity.updated, entity.status_changed): an entity's own events are
 	// configured on the service its module registers.
 	svc := crud.NewCRUDService(crud.EntityConfigFor(entity, "generic"), r.repo, r.eventBus, r.rdb, r.outbox, r.txMgr).
-		WithExtensions(r.registry.Extensions())
+		WithExtensions(r.registry.Extensions()).
+		WithRules(r.registry.Rules())
 	r.generic[key] = svc
 	return svc
 }

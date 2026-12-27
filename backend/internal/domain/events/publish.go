@@ -5,12 +5,15 @@ import (
 	"log/slog"
 	"time"
 
+	apperr "github.com/LinearBits/linear-erp/internal/platform/errors"
 	"github.com/LinearBits/linear-erp/internal/platform/logging"
 	"github.com/LinearBits/linear-erp/internal/platform/tenant"
 )
 
 // PublishDomainEvent emits a domain event via outbox (when configured) or the event bus.
 // Enqueue failures are returned so callers can roll back the business transaction.
+// A company's own rule may refuse the change the event announces (rulehooks);
+// that is an answer for the caller, not a failure.
 func PublishDomainEvent(
 	ctx context.Context,
 	bus *Bus,
@@ -35,6 +38,9 @@ func PublishDomainEvent(
 		// fall back to the non-transactional bus here, as that would deliver an event
 		// for a write that may still roll back.
 		if err := outbox.Enqueue(ctx, event); err != nil {
+			if apperr.IsClientStatus(err) {
+				return err
+			}
 			logging.InfraEvent(ctx, slog.LevelError, "events.domain.enqueue_failed",
 				slog.String("event_type", string(eventType)),
 				slog.String("tenant_id", tenantID),
@@ -155,6 +161,9 @@ func PublishDomainEvents(
 	}
 	logging.DomainEvent(ctx, "events.domain.enqueue_started", attrs...)
 	if err := batcher.EnqueueBatch(ctx, batch); err != nil {
+		if apperr.IsClientStatus(err) {
+			return err
+		}
 		logging.InfraEvent(ctx, slog.LevelError, "events.domain.enqueue_failed", append(attrs,
 			slog.String(logging.FieldErrorKind, string(logging.ErrorKindInfra)),
 			slog.Bool(logging.FieldRetryable, true),

@@ -20,7 +20,7 @@ const (
 	// logic_executions (migration 000143: 'pending','running','success','error',
 	// 'skipped'). "success"/"error" are the only terminal values the constraint
 	// accepts — using "completed" here silently fails the INSERT (see the error
-	// surfacing in recordLogicExecutionFull below).
+	// surfacing in recordLogicExecution).
 	logicStatusOK    = "success"
 	logicStatusError = "error"
 )
@@ -36,7 +36,8 @@ const (
 // FallbackUsed.
 func (s *Service) ExecuteLogic(ctx context.Context, logicKey string, req ExecuteLogicRequest) (*SimulateLogicResponse, error) {
 	start := time.Now()
-	if s.hooks.CatalogEntryByKey(logicKey) == nil {
+	entry := s.hooks.CatalogEntryByKey(logicKey)
+	if entry == nil {
 		return nil, s.hooks.ErrNotFound()
 	}
 
@@ -72,10 +73,17 @@ func (s *Service) ExecuteLogic(ctx context.Context, logicKey string, req Execute
 	}
 
 	status := logicStatusOK
-	if resp.Error != "" || len(resp.Output) == 0 {
+	if resp.Error != "" || (len(resp.Output) == 0 && !entry.MayBeSilent) {
 		status = logicStatusError
 	}
-	s.recordLogicExecutionFull(ctx, logicKey, src.WorkflowID, tableID, input, resp.Output, status, resp.Error, resp.Trace, durationMs)
+	if status == logicStatusOK && req.Keep != nil && !req.Keep(resp.Output) {
+		return resp, nil
+	}
+	s.recordLogicExecution(ctx, &LogicExecution{
+		LogicKey: logicKey, WorkflowID: src.WorkflowID, DecisionTableID: tableID,
+		EntityType: req.About.Entity, EntityID: req.About.ID,
+		Status: status, Error: resp.Error, DurationMs: durationMs,
+	}, input, resp.Output, resp.Trace)
 
 	return resp, nil
 }

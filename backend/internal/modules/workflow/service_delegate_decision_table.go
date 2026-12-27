@@ -114,9 +114,13 @@ func (s *Service) ListAllCompanyDecisionTables(ctx context.Context) ([]decisiont
 		pubRevID, published := publishedByTableID[dt.ID]
 		hasUnpublished := !published || dt.DraftStatus != "published" || (dt.PublishedRevisionID != "" && dt.PublishedRevisionID != pubRevID)
 		inputs, outputs := workflowcatalog.ExtractJDMColumns(dt.Content)
-		name := dt.Name
+		entry := LogicCatalogOrCustomEntry(dt.LogicKey)
+		name, when := dt.Name, ""
+		if entry != nil && entry.Hook != nil {
+			when = entry.Hook.When
+		}
 		if name == "" {
-			if entry := LogicCatalogOrCustomEntry(dt.LogicKey); entry != nil {
+			if entry != nil {
 				name = entry.Title
 			} else {
 				name = dt.LogicKey
@@ -131,6 +135,7 @@ func (s *Service) ListAllCompanyDecisionTables(ctx context.Context) ([]decisiont
 			Published:             published,
 			HasUnpublishedChanges: hasUnpublished,
 			IsCustom:              IsCustomLogicKey(dt.LogicKey),
+			When:                  when,
 			PublishedRevisionID:   pubRevID,
 			Version:               dt.Version,
 			Inputs:                inputs,

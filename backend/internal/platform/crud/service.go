@@ -10,6 +10,7 @@ import (
 	"github.com/LinearBits/linear-erp/internal/platform/db"
 	"github.com/LinearBits/linear-erp/internal/platform/extensions"
 	"github.com/LinearBits/linear-erp/internal/platform/plugincaps"
+	"github.com/LinearBits/linear-erp/internal/platform/rulehooks"
 )
 
 // Hook is a function invoked at a specific lifecycle point (BeforeCreate,
@@ -138,6 +139,8 @@ type CRUDService struct {
 	txMgr    db.TxManager
 	// extensions runs the hooks other modules declared on this entity.
 	extensions *extensions.Registry
+	// rules puts the company's own rules to this entity's writes.
+	rules *rulehooks.Judge
 }
 
 // Config returns the EntityConfig for this service. Callers can use

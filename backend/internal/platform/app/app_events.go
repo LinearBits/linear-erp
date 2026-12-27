@@ -57,6 +57,7 @@ func setupEventSubscriptions(eventBus *events.Bus, wsHub *adaptershttp.WSHub, ca
 			events.UserCreated,
 			events.EntityArchived,
 			events.EntityRestored,
+			events.EntityDeleted,
 			events.PluginRegistered,
 			events.PluginEnabled,
 			events.PluginDisabled,

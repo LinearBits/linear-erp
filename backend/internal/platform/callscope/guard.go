@@ -84,7 +84,7 @@ func Guard(records Records) functions.CallGuard {
 		if call.Permission.AllowAll || resource == "" || !authcore.NarrowedByRole(ctx, resource, action) {
 			return call.Payload, nil
 		}
-		payload, err := decode(call.Payload)
+		payload, err := Decode(call.Payload)
 		if err != nil {
 			return nil, err
 		}
@@ -217,11 +217,11 @@ func checkRecords(ctx context.Context, records Records, call functions.Call, act
 	return nil
 }
 
-// decode reads the payload with every field name in the one spelling the
-// checks look for: a function's own decoding matches names in any case, so a
-// name spelled otherwise must not pass unseen. The same name twice is refused,
-// since which of the two counts is not certain.
-func decode(raw json.RawMessage) (map[string]any, error) {
+// Decode reads a call's payload with every field name in the one spelling the
+// checks look for (PlainName): a function's own decoding matches names in any
+// case, so a name spelled otherwise must not pass unseen. The same name twice
+// is refused, since which of the two counts is not certain.
+func Decode(raw json.RawMessage) (map[string]any, error) {
 	if len(bytes.TrimSpace(raw)) == 0 {
 		return map[string]any{}, nil
 	}
@@ -256,7 +256,7 @@ func plainNames(node any) (any, bool) {
 			if !ok {
 				return nil, false
 			}
-			key = plainName(key)
+			key = PlainName(key)
 			if _, twice := out[key]; twice {
 				return nil, false
 			}
@@ -267,9 +267,9 @@ func plainNames(node any) (any, bool) {
 	return node, true
 }
 
-// plainName folds a name the way encoding/json does (the first rune of each
+// PlainName folds a name the way encoding/json does (the first rune of each
 // case-folding orbit, so the long s counts as s), then lowers it.
-func plainName(name string) string {
+func PlainName(name string) string {
 	return strings.ToLower(strings.Map(func(r rune) rune {
 		for {
 			next := unicode.SimpleFold(r)
@@ -283,22 +283,30 @@ func plainName(name string) string {
 
 // withWarehouse adds the branch to the payload, keeping the rest as it came.
 func withWarehouse(raw json.RawMessage, warehouseID string) (json.RawMessage, error) {
+	return Fill(raw, map[string]any{"warehouse_id": warehouseID})
+}
+
+// Fill sets fields of a payload in place of whatever it names under them, in
+// any spelling, and keeps the rest as it came.
+func Fill(raw json.RawMessage, fields map[string]any) (json.RawMessage, error) {
 	payload := map[string]json.RawMessage{}
 	if len(bytes.TrimSpace(raw)) > 0 {
 		if err := json.Unmarshal(raw, &payload); err != nil || payload == nil {
 			payload = map[string]json.RawMessage{}
 		}
 	}
-	for key := range payload {
-		if plainName(key) == "warehouse_id" {
-			delete(payload, key)
+	for name, value := range fields {
+		for key := range payload {
+			if PlainName(key) == PlainName(name) {
+				delete(payload, key)
+			}
 		}
+		encoded, err := json.Marshal(value)
+		if err != nil {
+			return nil, err
+		}
+		payload[name] = encoded
 	}
-	id, err := json.Marshal(warehouseID)
-	if err != nil {
-		return nil, err
-	}
-	payload["warehouse_id"] = id
 	return json.Marshal(payload)
 }
 

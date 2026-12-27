@@ -14,8 +14,9 @@ func LogicCatalogEntryByKey(key string) *workflowcatalog.Entry {
 	return workflowcatalog.EntryByKey(key)
 }
 
-// LogicCatalogOrCustomEntry returns a built-in catalog entry or a synthetic
-// entry for a valid custom.<slug> standalone decision table key.
+// LogicCatalogOrCustomEntry returns a built-in catalog entry, or the entry of a
+// rule the company makes itself: a standalone table (custom.<slug>) or a rule on
+// a record or an action (record.<type>.<moment>, action.<function>).
 func LogicCatalogOrCustomEntry(key string) *workflowcatalog.Entry {
 	return workflowcatalog.EntryOrCustomByKey(key)
 }

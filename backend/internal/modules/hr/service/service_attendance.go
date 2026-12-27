@@ -9,6 +9,7 @@ import (
 	"github.com/LinearBits/linear-erp/internal/modules/hr/types"
 	"github.com/LinearBits/linear-erp/internal/pkg/companyday"
 	"github.com/LinearBits/linear-erp/internal/pkg/conv"
+	"github.com/LinearBits/linear-erp/internal/platform/crud"
 	"github.com/LinearBits/linear-erp/internal/platform/db"
 	apperr "github.com/LinearBits/linear-erp/internal/platform/errors"
 	"github.com/LinearBits/linear-erp/internal/platform/observability"
@@ -50,7 +51,7 @@ func (s *DefaultService) recordAttendance(ctx context.Context, req types.RecordA
 		}
 		for _, existing := range shifts {
 			if existing.ClockIn == nil || (req.ClockIn != nil && req.ClockIn.Equal(*existing.ClockIn)) {
-				row, err = s.attendance.Update(txCtx, existing.ID, fields)
+				row, err = s.attendance.Update(crud.WithModuleWrite(txCtx), existing.ID, fields)
 				return err
 			}
 		}

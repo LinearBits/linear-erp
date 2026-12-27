@@ -51,7 +51,7 @@ func registerApprovalDecision(registry *functions.Registry, requests func() crud
 			if reason != "" {
 				patch[approvalReasonField] = reason
 			}
-			return svc.Update(ctx, id, patch)
+			return svc.Update(crud.WithModuleWrite(ctx), id, patch)
 		},
 		functions.WithPermission("approvalworkflow", plugincaps.ActionApprove),
 	)

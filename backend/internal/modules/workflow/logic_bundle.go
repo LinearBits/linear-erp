@@ -9,12 +9,24 @@ import (
 	wftypes "github.com/LinearBits/linear-erp/internal/modules/workflow/types"
 	"github.com/LinearBits/linear-erp/internal/platform/coderevision"
 	apperr "github.com/LinearBits/linear-erp/internal/platform/errors"
+	"github.com/LinearBits/linear-erp/internal/platform/rulehooks"
 )
 
 // GetLogicBundle returns what the editor works on for a logic key: the company
 // draft (or the inherited template) with its publication state.
 func (s *Service) GetLogicBundle(ctx context.Context, logicKey string) (*workflowbundle.Bundle, error) {
-	return s.logic.EditorBundle(ctx, logicKey)
+	bundle, err := s.logic.EditorBundle(ctx, logicKey)
+	if err != nil || !rulehooks.Is(logicKey) {
+		return bundle, err
+	}
+	// A rule on a record or an action has no fixed input: it reads the fields
+	// of the record it stands before.
+	guide, err := s.RuleGuide(ctx, logicKey)
+	if err != nil {
+		return nil, err
+	}
+	bundle.InputSchema, bundle.OutputSchema, err = guide.Schemas()
+	return bundle, err
 }
 
 // draftLogicBundle resolves the company draft, else the tenant template, else

@@ -13,31 +13,15 @@ import (
 	"github.com/LinearBits/linear-erp/internal/platform/logging"
 )
 
-func (s *Service) recordLogicExecutionFull(
-	ctx context.Context,
-	logicKey, workflowID, tableID string,
-	input, output map[string]any,
-	status, errMsg string,
-	trace map[string]any,
-	durationMs int,
-) {
-	inJSON := marshalLogicExecutionField(ctx, "input", redact.Map(input))
-	outJSON := marshalLogicExecutionField(ctx, "output", redact.Map(output))
-	traceJSON := marshalLogicExecutionField(ctx, "trace", ScrubExecutionTrace(trace))
-	errMsg = redact.String(errMsg)
-	ex := &LogicExecution{
-		ID:              uuid.New().String(),
-		LogicKey:        logicKey,
-		WorkflowID:      workflowID,
-		DecisionTableID: tableID,
-		Status:          status,
-		Input:           inJSON,
-		Output:          outJSON,
-		Error:           errMsg,
-		Trace:           traceJSON,
-		DurationMs:      durationMs,
-		CreatedAt:       time.Now(),
-	}
+// recordLogicExecution keeps one run of a rule: ex says which rule ran, about
+// what and how it ended.
+func (s *Service) recordLogicExecution(ctx context.Context, ex *LogicExecution, input, output, trace map[string]any) {
+	ex.ID = uuid.New().String()
+	ex.Input = marshalLogicExecutionField(ctx, "input", redact.Map(input))
+	ex.Output = marshalLogicExecutionField(ctx, "output", redact.Map(output))
+	ex.Trace = marshalLogicExecutionField(ctx, "trace", ScrubExecutionTrace(trace))
+	ex.Error = redact.String(ex.Error)
+	ex.CreatedAt = time.Now()
 	if s.auditWriter != nil {
 		s.auditWriter.enqueue(ctx, ex)
 		return
@@ -51,9 +35,9 @@ func (s *Service) recordLogicExecutionFull(
 			slog.LevelError,
 			"workflow.logic.persist_execution_audit_failed",
 			logging.ErrorAttr(err),
-			slog.String("logic_key", logicKey),
-			slog.String("status", status),
-			slog.String(logging.FieldFailureLocation, "workflow.logic.runner.recordLogicExecutionFull"),
+			slog.String("logic_key", ex.LogicKey),
+			slog.String("status", ex.Status),
+			slog.String(logging.FieldFailureLocation, "workflow.logic.runner.recordLogicExecution"),
 			slog.String(logging.FieldFailureStep, "create_execution"),
 			slog.String(logging.FieldErrorKind, string(logging.ErrorKindTransient)),
 			slog.String("module", "workflow"),
@@ -71,7 +55,7 @@ func marshalLogicExecutionField(ctx context.Context, field string, v any) json.R
 			"workflow.logic.marshal_execution_field_failed",
 			logging.ErrorAttr(err),
 			slog.String("field", field),
-			slog.String(logging.FieldFailureLocation, "workflow.logic.runner.recordLogicExecutionFull"),
+			slog.String(logging.FieldFailureLocation, "workflow.logic.runner.recordLogicExecution"),
 			slog.String(logging.FieldFailureStep, "marshal_"+field),
 			slog.String(logging.FieldErrorKind, string(logging.ErrorKindDomain)),
 			slog.String("module", "workflow"),

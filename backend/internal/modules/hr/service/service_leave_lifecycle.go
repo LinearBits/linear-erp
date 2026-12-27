@@ -11,6 +11,7 @@ import (
 	"github.com/LinearBits/linear-erp/internal/modules/hr/types"
 	"github.com/LinearBits/linear-erp/internal/pkg/conv"
 	"github.com/LinearBits/linear-erp/internal/platform/approvalchain"
+	"github.com/LinearBits/linear-erp/internal/platform/crud"
 	"github.com/LinearBits/linear-erp/internal/platform/db"
 	apperr "github.com/LinearBits/linear-erp/internal/platform/errors"
 	"github.com/LinearBits/linear-erp/internal/platform/logicengine/route"
@@ -191,7 +192,7 @@ func (s *DefaultService) approveLockedLeave(ctx context.Context, rec leaveRecord
 			deducted[strconv.Itoa(year)] = drawn
 		}
 	}
-	return s.leaveRequests.Update(ctx, rec.id, map[string]any{
+	return s.leaveRequests.Update(crud.WithModuleWrite(ctx), rec.id, map[string]any{
 		"status":        "approved",
 		"approved_by":   tenant.FromContext(ctx).UserID,
 		"approved_at":   time.Now().UTC(),
@@ -207,7 +208,7 @@ func (s *DefaultService) rejectLockedLeave(ctx context.Context, rec leaveRecord,
 	if reason = strings.TrimSpace(reason); reason != "" {
 		rejection = reason
 	}
-	return s.leaveRequests.Update(ctx, rec.id, map[string]any{
+	return s.leaveRequests.Update(crud.WithModuleWrite(ctx), rec.id, map[string]any{
 		"status":           "rejected",
 		"approved_by":      tenant.FromContext(ctx).UserID,
 		"approved_at":      time.Now().UTC(),
@@ -286,7 +287,7 @@ func (s *DefaultService) CancelLeaveRequest(
 		default:
 			return apperr.Validation("only pending or approved leave requests can be cancelled")
 		}
-		row, err = s.leaveRequests.Update(txCtx, rec.id, map[string]any{
+		row, err = s.leaveRequests.Update(crud.WithModuleWrite(txCtx), rec.id, map[string]any{
 			"status":        "cancelled",
 			"deducted_days": map[string]any{},
 		})

@@ -16,7 +16,7 @@ import (
 // TestStudioContractFixture writes), with a label, a sentence and a sample
 // trigger event for each entry.
 func TestKnownEventsCountBaseline(t *testing.T) {
-	const expected = 132
+	const expected = 133
 	if len(KnownEvents) != expected {
 		t.Fatalf("KnownEvents count = %d, want %d (regenerate the studio contract fixture and add the studio label, sentence and sample)", len(KnownEvents), expected)
 	}
@@ -290,6 +290,7 @@ var knownEventEmitSites = map[events.Type]emitSite{
 	events.EntityCreated:       {file: crudRecords},
 	events.EntityUpdated:       {file: crudRecords},
 	events.EntityStatusChanged: {file: crudRecords},
+	events.EntityDeleted:       {file: crudRecords},
 	events.EntityArchived:      {file: crudLifecycle},
 	events.EntityRestored:      {file: crudLifecycle},
 	events.EntityVoided:        {file: crudLifecycle},

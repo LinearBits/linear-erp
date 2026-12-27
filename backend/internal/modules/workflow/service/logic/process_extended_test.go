@@ -91,6 +91,10 @@ func (f *processRepoFake) ListLogicExecutions(context.Context, string, int) ([]L
 	return nil, nil
 }
 
+func (f *processRepoFake) ListRecordDecisions(context.Context, string, string, int) ([]LogicExecution, error) {
+	return nil, nil
+}
+
 func (f *processRepoFake) GetLogicExecution(context.Context, string) (*LogicExecution, error) {
 	return nil, errors.New("not found")
 }

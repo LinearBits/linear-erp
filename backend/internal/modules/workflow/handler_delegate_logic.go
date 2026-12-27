@@ -43,6 +43,26 @@ func (a *logicServiceAdapter) UpsertLogicGraph(ctx context.Context, logicKey str
 	return a.svc.UpsertLogicGraph(ctx, logicKey, workflowbundle.UpsertGraphRequest{Graph: req.Graph, Version: req.Version})
 }
 
+func (a *logicServiceAdapter) UnpublishLogic(ctx context.Context, logicKey string) (any, error) {
+	return a.svc.UnpublishLogic(ctx, logicKey)
+}
+
+func (a *logicServiceAdapter) ListRulePlaces(ctx context.Context) (any, error) {
+	return a.svc.ListRulePlaces(ctx)
+}
+
+func (a *logicServiceAdapter) RuleGuide(ctx context.Context, logicKey string) (any, error) {
+	return a.svc.RuleGuide(ctx, logicKey)
+}
+
+func (a *logicServiceAdapter) TryRule(ctx context.Context, logicKey string, req workflowlogic.TryRuleRequest) (any, error) {
+	return a.svc.TryRule(ctx, logicKey, req)
+}
+
+func (a *logicServiceAdapter) ListRecordDecisions(ctx context.Context, entityType, entityID string, limit int) (any, error) {
+	return a.svc.ListRecordDecisions(ctx, entityType, entityID, limit)
+}
+
 func (a *logicServiceAdapter) PublishLogic(ctx context.Context, logicKey, changeSummary string) (any, error) {
 	return a.svc.PublishLogic(ctx, logicKey, changeSummary)
 }

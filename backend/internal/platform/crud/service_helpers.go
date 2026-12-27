@@ -89,6 +89,9 @@ func (s *CRUDService) publishEvent(
 		DedupKey:         entityID + "." + string(eventType) + "." + uuid.NewString(),
 	}
 	if err := s.outbox.Enqueue(ctx, event); err != nil {
+		if apperr.IsClientStatus(err) {
+			return err
+		}
 		logging.InfraEvent(
 			ctx, slog.LevelError, "crud.publish.outbox_enqueue_failed",
 			logging.ErrorAttr(err),
