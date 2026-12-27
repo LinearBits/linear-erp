@@ -12,21 +12,16 @@ import { HANDLE_DOT_CLASS } from '@linearbits/design/canvasMetrics';
 import { KIND_TITLES } from '../lib/graph';
 import { exitsOf } from '../lib/stepKinds';
 import type { WorkflowNode } from '../lib/types';
-import {
-  KIND_VISUALS,
-  PORT_TEXT,
-  stepIcon,
-  stepKindLabel,
-  stepSummary,
-} from '../components/visuals';
+import { stepSummary } from '../lib/stepWords';
+import { KIND_VISUALS, PORT_TEXT, stepIcon, stepKindLabel } from '../components/visuals';
 import { StepFlagsContext } from './stepFlags';
 
 /** Entry and plain exit sit level with the header icon, like n8n's ports. */
 const HEADER_PORT = { top: 30 } as const;
 
 /**
- * One workflow step on Learn's canvas skin (`.panel-node`: soft shadow, a
- * kind-coloured top rail, accent ring when selected): header, a summary line,
+ * One workflow step (`.panel-node` in `components/canvas.css`: soft shadow, a
+ * kind-colored top rail, accent ring when selected): header, a summary line,
  * then one row per named exit with its handle on the row.
  */
 const StepNode = memo(function StepNode({ id, type, data, selected }: NodeProps<WorkflowNode>) {
@@ -106,8 +101,14 @@ const StepNode = memo(function StepNode({ id, type, data, selected }: NodeProps<
           </span>
         )}
       </header>
-      <p className={cn(nodeText.xs, 'line-clamp-2 px-3 pb-3 font-mono break-all text-ink2')}>
-        {stepSummary(type, data)}
+      <p
+        className={cn(
+          nodeText.xs,
+          'px-3 pb-3 wrap-anywhere text-ink2',
+          type === 'script' && 'font-mono',
+        )}
+      >
+        <span className="line-clamp-2">{stepSummary(type, data)}</span>
       </p>
       {exits.plain && (
         <Handle

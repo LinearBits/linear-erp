@@ -51,6 +51,7 @@ const MODULES = [
 ] as unknown as readonly PlatformModule[];
 
 const SAMPLE_CATALOG: AutomationCatalog = {
+  stepTypes: {},
   entities: [
     {
       type: 'PurchaseOrder',
@@ -121,22 +122,16 @@ afterEach(() => {
 });
 
 describe('dynamic automation pickers & WhereUsedPanel', () => {
-  it('lists published and draft edge functions with digest and warns on drafts', () => {
+  it('lists the edge functions and warns about one that is not published', () => {
     state.catalog = { data: SAMPLE_CATALOG, error: null, loading: false };
     const onValue = vi.fn();
     render(
       <MemoryRouter>
-        <EdgeFunctionPicker
-          label="Edge function"
-          required
-          value="draft_hook"
-          stepId="step_fn"
-          onValue={onValue}
-        />
+        <EdgeFunctionPicker label="Edge function" required value="draft_hook" onValue={onValue} />
       </MemoryRouter>,
     );
-    expect(screen.getByText(/Draft only/i)).toBeTruthy();
-    expect(screen.getByText(/sha256:fedcba9876/)).toBeTruthy();
+    expect(screen.getByText(/It is not published yet/)).toBeTruthy();
+    expect(screen.queryByText(/sha256|outputs/)).toBeNull();
     fireEvent.change(screen.getByRole('combobox'), { target: { value: 'score_order' } });
     expect(onValue).toHaveBeenCalledWith('score_order');
   });
@@ -156,7 +151,11 @@ describe('dynamic automation pickers & WhereUsedPanel', () => {
         />
       </ErpRegistryContext.Provider>,
     );
-    expect(screen.getByText('The People app is turned off for this workspace.')).toBeTruthy();
+    expect(
+      screen.getByText(
+        'The People app is turned off for this workspace. Turn it on before you publish.',
+      ),
+    ).toBeTruthy();
   });
 
   it('cascades lifecycle actions and says when a reason is needed', () => {

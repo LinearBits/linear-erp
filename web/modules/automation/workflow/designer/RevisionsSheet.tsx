@@ -1,55 +1,83 @@
 import { useState } from 'react';
 import { HistoryIcon, RotateCcwIcon } from 'lucide-react';
 import { Btn, EmptyState, useToast } from '@linearbits/sdk/ui';
+import { useModuleTitle } from '@erp/components/registryContext';
 import { ConfirmDialog, Sheet } from '@erp/components/Sheet';
 import { useErpResource } from '@erp-platform/api/useErpResource';
+import { useErpCan } from '@erp/hooks/useErpSession';
+import { useAutomationCatalog } from '../lib/automationCatalog';
+import { refusalWords } from '../lib/issueWords';
 import {
-  errorMessage,
   isVersionConflict,
   listWorkflowRevisions,
+  PENDING_STATUS,
   restoreWorkflowRevision,
   type WorkflowRevision,
 } from '../lib/workflowApi';
 import { ReadGate } from '../components/ReadGate';
 import { RevisionList } from '../components/RevisionList';
+import { usePeopleNames } from '../components/usePeopleNames';
+import { WaitingVersion } from './WaitingVersion';
 
-/** The workflow's saved versions; restoring one puts it back in the draft and reloads the designer. */
+/**
+ * The versions of the workflow: the one that waits for approval first, to be
+ * approved or sent back, then the ones before it. Restoring one puts it in the
+ * draft and reloads the designer.
+ */
 export function RevisionsSheet({
   open,
   workflowId,
   version,
   editable,
+  unsaved,
+  runs,
   onClose,
-  onRestored,
+  onReplaced,
+  onSentBack,
 }: {
   readonly open: boolean;
   readonly workflowId: string;
   /** The updatedAt of the saved draft the restore replaces. */
   readonly version: string;
   readonly editable: boolean;
+  readonly unsaved: boolean;
+  /** What of the workflow runs now, in words. */
+  readonly runs: string;
   readonly onClose: () => void;
-  readonly onRestored: () => void;
+  /** The draft on the server is another one now. */
+  readonly onReplaced: () => void;
+  readonly onSentBack: () => void;
 }) {
   const toast = useToast();
+  const catalog = useAutomationCatalog();
+  const appTitle = useModuleTitle();
+  const can = useErpCan();
   const [pending, setPending] = useState<WorkflowRevision | null>(null);
   const [restoring, setRestoring] = useState(false);
   const revisions = useErpResource(open ? `workflow:revisions:${workflowId}` : null, (signal) =>
     listWorkflowRevisions(workflowId, signal),
   );
+  const names = usePeopleNames((revisions.data ?? []).map((rev) => rev.submittedBy));
+  const waiting = revisions.data?.find((rev) => rev.status === PENDING_STATUS);
+  const others = revisions.data?.filter((rev) => rev !== waiting) ?? [];
+  const mayApprove = editable && (can('workflowlogic:approve') || can('config_revision:approve'));
 
   const restore = async (revision: WorkflowRevision) => {
     setRestoring(true);
     try {
       await restoreWorkflowRevision(workflowId, revision.id, version);
-      toast.push('Revision restored — reloading designer', 'success');
+      toast.push(`Version ${revision.version} is in the draft. Publish it to run it.`, 'success');
       setPending(null);
       onClose();
-      onRestored();
+      onReplaced();
     } catch (err) {
       toast.push(
         isVersionConflict(err)
           ? 'Someone saved this workflow after you opened it. Reload it, then restore again.'
-          : errorMessage(err, 'Could not restore this revision.'),
+          : refusalWords(err, 'Could not restore this version.', {
+              catalog: catalog.data,
+              appTitle,
+            }),
         'error',
       );
     } finally {
@@ -62,45 +90,68 @@ export function RevisionsSheet({
       <Sheet
         open={open}
         onClose={onClose}
-        title="Workflow revisions"
-        subtitle="Audit saved versions and restore a previous revision into the draft"
+        title="Versions"
+        subtitle="What was published, by whom, and what waits for approval"
       >
-        <ReadGate read={revisions} ready={revisions.data !== undefined} what="the revisions">
-          {!revisions.data || revisions.data.length === 0 ? (
-            <EmptyState
-              className="py-8"
-              icon={<HistoryIcon />}
-              title="No saved revisions recorded yet"
-              hint="Each save keeps a version here that you can restore."
-            />
-          ) : (
-            <RevisionList
-              revisions={revisions.data}
-              className="rounded-[var(--radius)] border border-edge"
-              action={
-                editable
-                  ? (rev) => (
-                      <Btn
-                        size="xs"
-                        variant="ghost"
-                        disabled={restoring}
-                        icon={<RotateCcwIcon aria-hidden="true" className="size-3" />}
-                        onClick={() => setPending(rev)}
-                      >
-                        Restore
-                      </Btn>
-                    )
-                  : undefined
-              }
-            />
-          )}
+        <ReadGate read={revisions} ready={revisions.data !== undefined} what="the versions">
+          <div className="flex flex-col gap-3">
+            {waiting && (
+              <WaitingVersion
+                workflowId={workflowId}
+                revision={waiting}
+                sentBy={waiting.submittedBy ? names.get(waiting.submittedBy) : undefined}
+                runs={runs}
+                mayApprove={mayApprove}
+                unsaved={unsaved}
+                onDecided={(verdict) => {
+                  revisions.reload();
+                  if (verdict === 'reject') onSentBack();
+                  else {
+                    onClose();
+                    onReplaced();
+                  }
+                }}
+              />
+            )}
+            {others.length > 0 ? (
+              <RevisionList
+                revisions={others}
+                names={names}
+                className="rounded-[var(--radius)] border border-edge"
+                action={
+                  editable
+                    ? (rev) => (
+                        <Btn
+                          size="xs"
+                          variant="ghost"
+                          disabled={restoring}
+                          icon={<RotateCcwIcon aria-hidden="true" className="size-3" />}
+                          onClick={() => setPending(rev)}
+                        >
+                          Restore
+                        </Btn>
+                      )
+                    : undefined
+                }
+              />
+            ) : (
+              !waiting && (
+                <EmptyState
+                  className="py-8"
+                  icon={<HistoryIcon />}
+                  title="No version yet"
+                  hint="Publishing keeps a version here that you can come back to."
+                />
+              )
+            )}
+          </div>
         </ReadGate>
       </Sheet>
       <ConfirmDialog
         open={pending !== null}
-        title={`Restore v${pending?.version ?? ''}?`}
-        body="It replaces the draft and the designer reloads, so changes you have not saved are lost."
-        confirmLabel="Restore revision"
+        title={`Restore version ${pending?.version ?? ''}?`}
+        body="It replaces the draft and the designer reloads, so changes you have not saved are lost. What runs stays as it is until you publish."
+        confirmLabel="Restore version"
         busy={restoring}
         onConfirm={() => pending && void restore(pending)}
         onClose={() => setPending(null)}

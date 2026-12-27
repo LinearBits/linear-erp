@@ -103,7 +103,7 @@ export function Palette({
               icon={KIND_VISUALS[kind].icon}
               tile={KIND_VISUALS[kind].tile}
               label={KIND_TITLES[kind]}
-              hint={kind === 'trigger' && hasTrigger ? 'A workflow has one trigger' : hint}
+              hint={kind === 'trigger' && hasTrigger ? 'A workflow has one start' : hint}
               disabled={kind === 'trigger' && hasTrigger}
               item={{ kind }}
               onAdd={onAdd}

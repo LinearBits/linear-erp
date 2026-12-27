@@ -9,7 +9,8 @@ import { ButtonLink } from '@erp/components/ButtonLink';
 import { useErpResource } from '@erp-platform/api/useErpResource';
 import { formatCount } from '@erp/kit/format';
 import { getSharedWorkflow } from '../lib/sharing';
-import { KIND_VISUALS, stepIcon, stepKindLabel, stepSummary } from '../components/visuals';
+import { stepSummary } from '../lib/stepWords';
+import { KIND_VISUALS, stepIcon, stepKindLabel } from '../components/visuals';
 
 /** The server answered that the link opens nothing (rather than failing to answer). */
 const linkDead = (status: number | null) => status !== null && status >= 400 && status < 500;

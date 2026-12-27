@@ -1,13 +1,7 @@
 // @vitest-environment happy-dom
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { connectErpWorkspace, resetErpSessionForTests } from '@erp-platform/api/session';
-import {
-  filterTemplates,
-  instantiateTemplate,
-  listTemplates,
-  parseTemplate,
-  parseTemplates,
-} from './templates';
+import { instantiateTemplate, listTemplates, parseTemplate, parseTemplates } from './templates';
 
 const trigger = {
   id: 'start',
@@ -67,22 +61,6 @@ describe('template records', () => {
     });
     expect(list.map((t) => t.id)).toEqual(['mine', 'platform-wf:p', 'a', 'b']);
     expect(parseTemplates(null)).toEqual([]);
-  });
-
-  it('filters by words in the name, description or tags, and by source', () => {
-    const list = parseTemplates({
-      templates: [
-        { id: 'a', name: 'Chase invoices', builtin: true, tags: ['finance'] },
-        { id: 'b', name: 'Welcome a customer', description: 'Send a hello email' },
-      ],
-    });
-    expect(filterTemplates(list, 'FINANCE', 'all').map((t) => t.id)).toEqual(['a']);
-    expect(filterTemplates(list, 'finance chase', 'builtin').map((t) => t.id)).toEqual(['a']);
-    expect(filterTemplates(list, 'email welcome', 'own').map((t) => t.id)).toEqual(['b']);
-    expect(filterTemplates(list, 'email welcome', 'builtin')).toEqual([]);
-    expect(filterTemplates(list, 'hello', 'all').map((t) => t.id)).toEqual(['b']);
-    expect(filterTemplates(list, '', 'builtin').map((t) => t.id)).toEqual(['a']);
-    expect(filterTemplates(list, '', 'own').map((t) => t.id)).toEqual(['b']);
   });
 });
 

@@ -1,6 +1,7 @@
 import { erpRequest } from '@erp-platform/api/client';
 import { unwrapData } from '@erp-platform/api/http';
-import { useErpResource } from '@erp-platform/api/useErpResource';
+import { invalidateErpResources, useErpResource } from '@erp-platform/api/useErpResource';
+import { sameRecordType } from '@erp/components/automationIndex';
 import {
   AUTOMATION_CATALOG_KEY,
   broadcastAutomationChange,
@@ -14,8 +15,16 @@ import {
   type DependentWorkflow,
 } from '@erp/hooks/automationSync';
 import { type CompanyDecisionTableSummary } from './logicStudio';
+import { isFieldKind, type FieldChoice, type FieldKind } from './recordFields';
+import { taggedEntities } from './recordTags';
+import { schemaRuleFields, type RuleFieldKind } from './ruleFields';
 import { objects, record, text } from './value';
-import { parseWorkflowDocument, tenantPath, type WorkflowDocument } from './workflowApi';
+import {
+  parseWorkflowDocument,
+  tenantPath,
+  WORKFLOWS_KEY,
+  type WorkflowDocument,
+} from './workflowApi';
 
 export {
   AUTOMATION_CATALOG_KEY,
@@ -38,7 +47,17 @@ export interface CatalogEntity {
   readonly creatable: boolean;
   readonly updatable: boolean;
   readonly deletable: boolean;
+  /** Its app keeps it to itself: a workflow can start on it, and do nothing else with it. */
+  readonly announced?: boolean | undefined;
 }
+
+/** Whether an app keeps the records of a type to itself, so that nobody can list, choose or open one. */
+export const isKeptType = (
+  entities: readonly CatalogEntity[] | undefined,
+  entityType: string,
+): boolean =>
+  entities?.some(({ type, announced }) => announced === true && sameRecordType(type, entityType)) ??
+  false;
 
 export interface CatalogLifecycleAction {
   readonly entityType: string;
@@ -78,11 +97,32 @@ export interface CatalogRuleSummary {
   readonly source: string;
   readonly published: boolean;
   readonly hasUnpublishedChanges: boolean;
-  readonly inputProperties: readonly string[];
-  readonly outputProperties: readonly string[];
+  /** The facts it decides on. */
+  readonly asks: readonly FieldChoice[];
+  /** What the rule answers, for the steps after the one that asks it. */
+  readonly answers: readonly FieldChoice[];
+  /** The record types it is linked to. */
+  readonly entities: readonly string[];
+  /** Where a rule the company put on a record or an action stands. */
+  readonly hook?: CatalogRuleHook | undefined;
+}
+
+export interface CatalogRuleHook {
+  /** "When a sales order is created" */
+  readonly when: string;
+  readonly entity: string;
+  readonly moment: string;
+  readonly function: string;
+}
+
+/** What a kind of step does, in the words of the server. */
+export interface CatalogStepType {
+  readonly name: string;
+  readonly description: string;
 }
 
 export interface AutomationCatalog {
+  readonly stepTypes: Readonly<Record<string, CatalogStepType>>;
   readonly entities: readonly CatalogEntity[];
   readonly actions: readonly CatalogLifecycleAction[];
   readonly triggers: readonly CatalogTrigger[];
@@ -111,9 +151,34 @@ export interface GraphDependencies {
   readonly modules: readonly string[];
 }
 
-function schemaPropertyNames(schema: unknown): string[] {
-  const props = record(record(schema)['properties']);
-  return Object.keys(props);
+/** What a field of a rule holds, as a field of a record would; nothing for one nobody described. */
+function fieldKind(kind: RuleFieldKind): FieldKind | undefined {
+  if (isFieldKind(kind)) return kind;
+  if (kind === 'any') return undefined;
+  return kind === 'role' ? 'text' : 'data';
+}
+
+function schemaFields(schema: unknown): FieldChoice[] {
+  return schemaRuleFields(schema).map(({ path, label, kind, record: target, options }) => ({
+    name: path,
+    label,
+    kind: fieldKind(kind),
+    ...(target ? { record: target } : {}),
+    ...(options ? { options: options.map((option) => option.value) } : {}),
+  }));
+}
+
+function parseHook(raw: unknown): CatalogRuleHook | undefined {
+  const hook = record(raw);
+  const when = text(hook['when']);
+  return when
+    ? {
+        when,
+        entity: text(hook['entity']),
+        moment: text(hook['moment']),
+        function: text(hook['function']),
+      }
+    : undefined;
 }
 
 function parseTableSummary(raw: unknown): CompanyDecisionTableSummary | null {
@@ -149,6 +214,14 @@ export function parseAutomationCatalog(raw: unknown): AutomationCatalog {
     modules[key] = val !== false;
   }
   return {
+    stepTypes: Object.fromEntries(
+      objects<Record<string, unknown>>(data['nodes'])
+        .filter((node) => text(node['type']))
+        .map((node) => [
+          text(node['type']),
+          { name: text(node['name']), description: text(node['description']) },
+        ]),
+    ),
     entities: objects<Record<string, unknown>>(data['entities'])
       .map((e) => ({
         type: text(e['type']),
@@ -158,6 +231,7 @@ export function parseAutomationCatalog(raw: unknown): AutomationCatalog {
         creatable: e['creatable'] === true,
         updatable: e['updatable'] === true,
         deletable: e['deletable'] === true,
+        ...(e['announced'] === true ? { announced: true } : {}),
       }))
       .filter((e) => e.type),
     actions: objects<Record<string, unknown>>(data['actions'])
@@ -195,8 +269,10 @@ export function parseAutomationCatalog(raw: unknown): AutomationCatalog {
         source: text(r['source']),
         published: r['published'] === true,
         hasUnpublishedChanges: r['hasUnpublishedChanges'] === true,
-        inputProperties: schemaPropertyNames(r['inputSchema']),
-        outputProperties: schemaPropertyNames(r['outputSchema']),
+        asks: schemaFields(r['inputSchema']),
+        answers: schemaFields(r['outputSchema']),
+        entities: taggedEntities(r['tags']),
+        hook: parseHook(r['hook']),
       }))
       .filter((r) => r.key),
     decisionTables: objects<unknown>(data['decisionTables'])
@@ -223,6 +299,11 @@ export async function fetchAutomationCatalog(signal?: AbortSignal): Promise<Auto
 
 export function useAutomationCatalog() {
   return useErpResource(AUTOMATION_CATALOG_KEY, fetchAutomationCatalog);
+}
+
+/** For `useAutomationChangeSync` on a page that lists workflows: reads them again when one changed elsewhere. */
+export function refreshWorkflows({ kind }: AutomationChangeEvent): void {
+  if (kind === 'workflow' || kind === 'module') invalidateErpResources(WORKFLOWS_KEY);
 }
 
 export async function fetchWorkflowDependencies(

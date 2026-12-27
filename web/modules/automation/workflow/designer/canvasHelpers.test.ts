@@ -1,11 +1,13 @@
 import { describe, expect, it } from 'vitest';
 import { parseRun } from '../lib/runs';
+import type { WorkflowEdge, WorkflowNode } from '../lib/types';
 import {
   canvasHintBody,
   freeSpot,
   issueCount,
   nextEdgeId,
   removalMessage,
+  replacedByAction,
   savedViewport,
   saveState,
 } from './canvasHelpers';
@@ -21,6 +23,37 @@ describe('savedViewport', () => {
     expect(savedViewport({ viewport: { x: 10, y: -4, zoom: 0 } })).toBeUndefined();
     expect(savedViewport({ viewport: { x: '10', y: 0, zoom: 1 } })).toBeUndefined();
     expect(savedViewport(undefined)).toBeUndefined();
+  });
+});
+
+describe('replacedByAction', () => {
+  it('keeps the place, the name and the connections, without exits an action does not have', () => {
+    const nodes: WorkflowNode[] = [
+      { id: 'start', type: 'trigger', position: { x: 0, y: 0 }, data: { title: 'Start' } },
+      {
+        id: 'odd',
+        type: 'logic',
+        position: { x: 300, y: 40 },
+        data: { title: 'Round the total', backendType: 'math-round' },
+      },
+      { id: 'end', type: 'output', position: { x: 600, y: 0 }, data: { title: 'End' } },
+    ];
+    const edges: WorkflowEdge[] = [
+      { id: 'in', source: 'start', target: 'odd' },
+      { id: 'out', source: 'odd', target: 'end', data: { sourceOutput: 'rounded' } },
+      { id: 'too-big', source: 'odd', target: 'end', sourceHandle: 'overflow' },
+    ];
+    const next = replacedByAction(nodes, edges, 'odd');
+    expect(next.nodes[1]).toMatchObject({
+      id: 'odd',
+      type: 'action',
+      position: { x: 300, y: 40 },
+      data: { title: 'Round the total', actionType: 'notify' },
+    });
+    expect(next.nodes[1]?.data.backendType).toBeUndefined();
+    expect(next.edges.map(({ id }) => id)).toEqual(['in', 'out']);
+    // What the old step answered under a name is not what an action answers.
+    expect(next.edges[1]?.data?.sourceOutput).toBeUndefined();
   });
 });
 
@@ -50,6 +83,7 @@ describe('canvasHintBody', () => {
     expect(canvasHintBody(true, 'button')).not.toMatch(/palette/);
     expect(canvasHintBody(false, 'palette')).toMatch(/from the palette/);
     expect(canvasHintBody(false, 'button')).not.toMatch(/palette/);
+    expect(canvasHintBody(false, 'button')).toMatch(/^The start says when/);
   });
 });
 

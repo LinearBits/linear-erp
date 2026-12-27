@@ -3,10 +3,13 @@ import type { ReactNode } from 'react';
 import { cleanup, fireEvent, render, screen, within } from '@testing-library/react';
 import { MemoryRouter, Route, Routes, useLocation } from 'react-router-dom';
 import { afterEach, describe, expect, it, vi } from 'vitest';
+import type { PlatformModule } from '@linearbits/sdk';
 import type { RunPage, WorkflowRun } from '../lib/runs';
 
 const mocks = vi.hoisted(() => ({
   page: undefined as RunPage | undefined,
+  keys: [] as string[],
+  people: new Map<string, string>(),
   error: null as string | null,
   nameError: null as string | null,
   reloadNames: vi.fn(),
@@ -17,12 +20,21 @@ vi.mock('@erp-platform/api/useErpResource', () => ({
   invalidateErpResources: vi.fn(),
   useErpResource: (key: string | null) => {
     const runs = key?.startsWith('workflow:runs:list:') ?? false;
+    if (key && runs) mocks.keys.push(key);
     return {
       data: runs
         ? mocks.page
         : mocks.nameError
           ? undefined
-          : [{ id: 'w1', name: 'Invoice reminders' }],
+          : [
+              {
+                id: 'w1',
+                name: 'Invoice reminders',
+                trigger: 'invoice.overdue',
+                triggerEntityType: '',
+                tags: [],
+              },
+            ],
       error: runs ? mocks.error : mocks.nameError,
       errorStatus: null,
       loading: false,
@@ -32,6 +44,20 @@ vi.mock('@erp-platform/api/useErpResource', () => ({
   },
 }));
 vi.mock('@erp/hooks/useErpSession', () => ({ useErpCan: () => () => true }));
+vi.mock('../components/usePeopleNames', () => ({ usePeopleNames: () => mocks.people }));
+vi.mock('@erp/components/RefPicker', () => ({
+  RefPicker: ({
+    label,
+    value,
+    onChange,
+  }: {
+    readonly label: string;
+    readonly value: string;
+    readonly onChange: (id: string) => void;
+  }) => (
+    <input aria-label={label} value={value} onChange={(event) => onChange(event.target.value)} />
+  ),
+}));
 vi.mock('@erp/components/ErpPage', () => ({
   ErpPage: ({
     title,
@@ -49,6 +75,7 @@ vi.mock('@erp/components/ErpPage', () => ({
   ),
 }));
 
+import { ErpRegistryContext } from '@erp/components/registryContext';
 import RunsPage from './RunsPage';
 
 const RUN: WorkflowRun = {
@@ -63,7 +90,9 @@ const RUN: WorkflowRun = {
   endedAt: '2026-11-30T09:00:04Z',
   createdAt: '2026-11-30T09:00:00Z',
   entityType: '',
+  entityId: '',
   entityName: '',
+  trigger: 'manual',
   startedBy: '',
   parameters: null,
   dataHidden: '',
@@ -76,15 +105,28 @@ function Where() {
   return <output aria-label="Location">{`${location.pathname}${location.search}`}</output>;
 }
 
-function renderPage(at = '/erp/workflow/executions') {
+const MODULES = [
+  {
+    id: 'finance',
+    title: 'Finance',
+    backendModules: ['finance'],
+    entities: [{ id: 'invoices', entity: 'Invoice', resource: 'invoices' }],
+  },
+] as unknown as readonly PlatformModule[];
+
+function renderPage(at = '/erp/workflow/executions', mayOpenRecords = true) {
   render(
-    <MemoryRouter initialEntries={[at]}>
-      <Routes>
-        <Route path="/erp/workflow/executions" element={<RunsPage />} />
-        <Route path="*" element={null} />
-      </Routes>
-      <Where />
-    </MemoryRouter>,
+    <ErpRegistryContext.Provider
+      value={{ modules: MODULES, enabledModules: undefined, can: () => mayOpenRecords }}
+    >
+      <MemoryRouter initialEntries={[at]}>
+        <Routes>
+          <Route path="/erp/workflow/executions" element={<RunsPage />} />
+          <Route path="*" element={null} />
+        </Routes>
+        <Where />
+      </MemoryRouter>
+    </ErpRegistryContext.Provider>,
   );
 }
 
@@ -93,6 +135,8 @@ const where = () => screen.getByRole('status', { name: 'Location' }).textContent
 afterEach(() => {
   cleanup();
   mocks.page = undefined;
+  mocks.keys = [];
+  mocks.people = new Map();
   mocks.error = null;
   mocks.nameError = null;
   mocks.reloadNames.mockClear();
@@ -117,7 +161,11 @@ describe('RunsPage', () => {
     renderPage();
     const table = screen.getByRole('table', { name: 'Workflow runs' });
     expect(table.textContent).toContain('Invoice reminders');
-    expect(table.querySelectorAll('time')).toHaveLength(2);
+    expect(
+      within(table)
+        .getAllByRole('columnheader')
+        .map((cell) => cell.textContent),
+    ).toEqual(['Status', 'Workflow', 'Record', 'Started by', 'Started', 'Duration']);
     expect(table.querySelector('time')?.getAttribute('title')).toBeTruthy();
     expect(screen.getByText('1 run')).toBeTruthy();
     expect(document.body.textContent).toMatch(/Updated 3 min/);
@@ -127,8 +175,70 @@ describe('RunsPage', () => {
     mocks.page = { runs: [], total: 0, page: 1, size: 25 };
     renderPage('/erp/workflow/executions?status=error&workflow=w1&page=2');
     expect(screen.getByText('No run matches these filters')).toBeTruthy();
-    expect(screen.getByText('Try another status or workflow.')).toBeTruthy();
+    expect(screen.getByText('Try another status, workflow or record.')).toBeTruthy();
     expect(screen.queryByText('Turn on a workflow to see its runs')).toBeNull();
+    fireEvent.click(screen.getByRole('button', { name: 'Clear filters' }));
+    expect(where()).toBe('/erp/workflow/executions');
+  });
+
+  it('links each run to its record and names who or what started it', () => {
+    mocks.people = new Map([['user-1', 'Sara Ali']]);
+    mocks.page = {
+      runs: [
+        {
+          ...RUN,
+          startedBy: 'user-1',
+          entityType: 'Invoice',
+          entityId: 'inv-9',
+          entityName: 'INV-9',
+        },
+        { ...RUN, id: 'r2', mode: 'event', trigger: 'invoice.overdue', startedBy: '' },
+      ],
+      total: 2,
+      page: 1,
+      size: 25,
+    };
+    renderPage();
+    const record = screen.getByRole('link', { name: 'INV-9' });
+    expect(record.getAttribute('href')).toBe('/erp/finance/invoices?record=inv-9');
+    expect(screen.getByText('Sara Ali')).toBeTruthy();
+    expect(screen.getByText('Every day while an invoice is overdue')).toBeTruthy();
+    fireEvent.click(record);
+    expect(where()).toBe('/erp/finance/invoices?record=inv-9');
+  });
+
+  it('shows the record without a link to somebody who may not open it', () => {
+    mocks.page = {
+      runs: [{ ...RUN, entityType: 'Invoice', entityId: 'inv-9', entityName: 'INV-9' }],
+      total: 1,
+      page: 1,
+      size: 25,
+    };
+    renderPage('/erp/workflow/executions', false);
+    expect(screen.getByRole('table').textContent).toContain('INV-9');
+    expect(screen.queryByRole('link', { name: 'INV-9' })).toBeNull();
+  });
+
+  it('narrows to a kind of record, then to one record, through the URL', () => {
+    mocks.page = { runs: [RUN], total: 60, page: 2, size: 25 };
+    renderPage('/erp/workflow/executions?page=2');
+    fireEvent.change(screen.getByRole('combobox', { name: 'Record' }), {
+      target: { value: 'Invoice' },
+    });
+    expect(where()).toBe('/erp/workflow/executions?record=Invoice');
+    fireEvent.change(screen.getByRole('textbox', { name: 'Which invoice' }), {
+      target: { value: 'inv-9' },
+    });
+    expect(where()).toBe('/erp/workflow/executions?record=Invoice&id=inv-9');
+    expect(mocks.keys.at(-1)).toContain('Invoice|inv-9');
+    fireEvent.change(screen.getByRole('combobox', { name: 'Record' }), { target: { value: '' } });
+    expect(where()).toBe('/erp/workflow/executions');
+  });
+
+  it('opens on the record a link names and offers a way back to every run', () => {
+    mocks.page = { runs: [], total: 0, page: 1, size: 25 };
+    renderPage('/erp/workflow/executions?record=Invoice&id=inv-9');
+    expect(screen.getByText('No run matches these filters')).toBeTruthy();
     fireEvent.click(screen.getByRole('button', { name: 'Clear filters' }));
     expect(where()).toBe('/erp/workflow/executions');
   });

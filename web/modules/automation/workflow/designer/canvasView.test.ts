@@ -41,10 +41,12 @@ describe('drawing the wires', () => {
       [edge('e1', 't', 'c'), edge('e2', 'c', 'a', 'true'), edge('e3', 'c', 'b', 'false')],
     );
     expect(plain?.label).toBeUndefined();
-    expect(plain?.data).toMatchObject({ arrow: 'end' });
-    expect(plain?.data?.['stroke']).toBeUndefined();
-    expect(yes).toMatchObject({ label: 'true', data: { arrow: 'end', stroke: 'var(--good)' } });
-    expect(no).toMatchObject({ label: 'false', data: { stroke: 'var(--bad)' } });
+    expect(plain).toMatchObject({
+      style: { stroke: 'var(--text-3)' },
+      markerEnd: { color: 'var(--text-3)' },
+    });
+    expect(yes).toMatchObject({ label: 'Yes', data: { arrow: 'end', stroke: 'var(--good)' } });
+    expect(no).toMatchObject({ label: 'No', data: { stroke: 'var(--bad)' } });
   });
 
   it('keeps a label the wire already has and dashes the error exit', () => {
@@ -53,7 +55,7 @@ describe('drawing the wires', () => {
       [edge('e1', 'c', 'a', 'true', 'Big order'), edge('e2', 'a', 'b', 'onError')],
     );
     expect(named?.label).toBe('Big order');
-    expect(failing).toMatchObject({ label: 'On error', data: { dash: 'dashed' } });
+    expect(failing).toMatchObject({ label: 'If it fails', data: { dash: 'dashed' } });
   });
 });
 

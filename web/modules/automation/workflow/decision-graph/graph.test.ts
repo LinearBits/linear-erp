@@ -1,8 +1,8 @@
 import { describe, expect, it } from 'vitest';
 import { gridToJdm } from '../decision-table/jdm';
+import { EMPTY_VOCABULARY } from '../lib/ruleFields';
 import {
   branchLabel,
-  graphProblems,
   graphToJdm,
   isSingleTable,
   isTreeDocument,
@@ -11,14 +11,21 @@ import {
   type SwitchNode,
 } from './graph';
 import {
+  canRemove,
   connect,
+  deletedBy,
+  disconnect,
   newNode,
+  nextSteps,
   removeBranch,
   removeNode,
+  replaceNode,
   starterGraph,
   tableAsGraph,
 } from './graphEdit';
 import { readExplanation, tracePath } from './trace';
+import { graphProblems, treeProblems } from './treeProblems';
+import { treeWords } from './treeWords';
 
 const TABLE = {
   hitPolicy: 'first' as const,
@@ -214,9 +221,9 @@ describe('what keeps a tree from running', () => {
       edges: base.edges.filter((e) => e.id !== 'switch-small'),
     };
     const messages = graphProblems(graph).map((p) => p.message);
-    expect(messages).toContain('Order size, branch 1 is not linked to a step.');
-    expect(messages.some((m) => m.includes('otherwise branch must be the last'))).toBe(true);
-    expect(messages).toContain('Expression is not linked from any step.');
+    expect(messages).toContain('Order size, way 1 does not say which step comes next.');
+    expect(messages.some((m) => m.includes('the ways after it are never taken'))).toBe(true);
+    expect(messages).toContain('No step leads to Set values.');
   });
 
   it('names a branch two share and a link from a branch that is gone', () => {
@@ -229,8 +236,8 @@ describe('what keeps a tree from running', () => {
       ...base,
       nodes: base.nodes.map((n) => (n.id === gate.id ? twins : n)),
     }).map((p) => p.message);
-    expect(messages).toContain('Order size has two branches with one id.');
-    expect(messages).toContain('A link leaves Order size from a branch it does not have.');
+    expect(messages).toContain('Order size has two ways with one id.');
+    expect(messages).toContain('Order size is linked from a way it no longer has.');
   });
 
   it('finds a loop and a missing response', () => {
@@ -241,7 +248,7 @@ describe('what keeps a tree from running', () => {
       'switch',
     );
     const messages = graphProblems(looped).map((p) => p.message);
-    expect(messages).toContain('A tree has exactly one response step.');
+    expect(messages).toContain('A tree has exactly one answer step.');
     expect(messages.some((m) => m.includes('loop'))).toBe(true);
   });
 
@@ -255,9 +262,38 @@ describe('what keeps a tree from running', () => {
         { id: '2', key: 'total', value: '' },
       ],
     };
-    const messages = graphProblems({ nodes: [bad], edges: [] }).map((p) => p.message);
-    expect(messages).toContain('Expression: "in" is not a field name.');
-    expect(messages).toContain('Expression: total has no value.');
+    const messages = treeProblems({ nodes: [bad], edges: [] }, EMPTY_VOCABULARY).map(
+      (p) => p.message,
+    );
+    expect(messages).toContain('Set values: “in” cannot be the name of a value.');
+    expect(messages).toContain('Set values, value 2: say what the value becomes.');
+  });
+
+  it('names the test a way still needs and the cell of a table that is not finished', () => {
+    const base = starterGraph();
+    const graph: DecisionGraph = {
+      ...base,
+      nodes: base.nodes.map((node) => {
+        if (node.kind === 'switch') {
+          const [large, otherwise] = node.branches;
+          if (!large || !otherwise) throw new Error('the starter split has two ways');
+          const blank = [{ field: 'amount', cell: { op: '>=' as const, value: '' } }];
+          return { ...node, branches: [{ ...large, tests: blank }, otherwise] };
+        }
+        if (node.kind !== 'table' || !node.table) return node;
+        const [gold, ...others] = node.table.rules;
+        if (!gold) throw new Error('the starter table has rows');
+        const unsaid = { ...gold, when: { customer_tier: { op: '==' as const, value: '' } } };
+        return { ...node, table: { ...node.table, rules: [unsaid, ...others] } };
+      }),
+    };
+    const problems = treeProblems(graph, EMPTY_VOCABULARY);
+    expect(problems.map((p) => p.nodeId)).toEqual(['switch', 'large_orders']);
+    expect(problems[0]?.message).toMatch(/^Order size, way 1: add a value to compare with/);
+    expect(problems[1]?.message).toMatch(
+      /^Large order discount, Row 1, Customer tier: Add a value/,
+    );
+    expect(problems[1]?.cell).toMatchObject({ row: 1, side: 'input', field: 'customer_tier' });
   });
 });
 
@@ -280,8 +316,74 @@ describe('editing links', () => {
     expect(trimmed.edges.some((e) => e.branch === 'large')).toBe(false);
     const after = trimmed.nodes.find((n) => n.id === 'switch') as SwitchNode;
     expect(after.branches.map((b) => b.id)).toEqual(['otherwise']);
-    expect(branchLabel(after, after.branches[0]!)).toBe('Otherwise');
-    expect(branchLabel({ ...after, hitPolicy: 'collect' }, after.branches[0]!)).toBe('Always');
+    const [left] = after.branches;
+    if (!left) throw new Error('one way is left');
+    expect(branchLabel(after, left, EMPTY_VOCABULARY)).toBe('In every other case');
+    expect(branchLabel({ ...after, hitPolicy: 'collect' }, left, EMPTY_VOCABULARY)).toBe('Always');
+  });
+
+  it('keeps the document’s own settings when a step or a way is taken out', () => {
+    const graph: DecisionGraph = { ...starterGraph(), extra: { settings: { strict: true } } };
+    const gate = graph.nodes.find((n) => n.kind === 'switch') as SwitchNode;
+    expect(removeNode(graph, 'small_orders').extra).toEqual(graph.extra);
+    expect(removeBranch(graph, gate, 'large').extra).toEqual(graph.extra);
+  });
+
+  it('offers the steps that can come next, and takes a link away', () => {
+    const graph = starterGraph();
+    expect(nextSteps(graph, 'large_orders').map((step) => step.value)).toEqual([
+      'small_orders',
+      'response',
+    ]);
+    const twins = {
+      ...graph,
+      nodes: graph.nodes.map((n) => (n.id === 'small_orders' ? { ...n, name: 'Response' } : n)),
+    };
+    const named = twins.nodes.map((n) => (n.id === 'response' ? { ...n, name: 'Response' } : n));
+    expect(nextSteps({ ...twins, nodes: named }, 'large_orders').map((s) => s.label)).toEqual([
+      'Response',
+      'Response (2)',
+    ]);
+    expect(disconnect(graph, 'switch', 'large').edges.map((e) => e.id)).not.toContain(
+      'switch-large',
+    );
+    expect(disconnect(graph, 'response')).toBe(graph);
+  });
+});
+
+describe('what can be deleted', () => {
+  const step = (graph: DecisionGraph, id: string) => {
+    const found = graph.nodes.find((node) => node.id === id);
+    if (!found) throw new Error(`no step ${id}`);
+    return found;
+  };
+
+  it('is every step but the only start and the only answer', () => {
+    const graph = starterGraph();
+    expect(canRemove(graph, step(graph, 'switch'))).toBe(true);
+    expect(canRemove(graph, step(graph, 'request'))).toBe(false);
+    expect(canRemove(graph, step(graph, 'response'))).toBe(false);
+    const twoAnswers = {
+      ...graph,
+      nodes: [...graph.nodes, newNode('response', { x: 0, y: 0 })],
+    };
+    expect(canRemove(twoAnswers, step(twoAnswers, 'response'))).toBe(true);
+  });
+
+  it('is named once it is gone', () => {
+    const graph = starterGraph();
+    const gate = step(graph, 'switch') as SwitchNode;
+    expect(deletedBy(graph, removeNode(graph, 'small_orders'))).toBe(
+      '“Standard terms” was deleted.',
+    );
+    expect(deletedBy(graph, removeNode(removeNode(graph, 'small_orders'), 'switch'))).toBe(
+      '“Order size” and “Standard terms” were deleted.',
+    );
+    expect(deletedBy(graph, removeBranch(graph, gate, 'large'))).toBe(
+      'A way out of “Order size” was deleted.',
+    );
+    expect(deletedBy(graph, disconnect(graph, 'switch', 'large'))).toBeNull();
+    expect(deletedBy(graph, replaceNode(graph, { ...gate, name: 'Size' }))).toBeNull();
   });
 });
 
@@ -322,5 +424,14 @@ describe('the path a decision took', () => {
       trace: [],
       duration: '',
     });
+  });
+});
+
+describe('the words of a tree', () => {
+  it('lets a later step read what an earlier one set', () => {
+    const words = treeWords(starterGraph(), EMPTY_VOCABULARY);
+    expect(words.reads.map((group) => group.label)).toEqual(['Worked out by the tree']);
+    expect([...words.readByPath.keys()]).toEqual(['discount_percent', 'needs_approval']);
+    expect(words.loose).toBe(true);
   });
 });

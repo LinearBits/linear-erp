@@ -1,3 +1,6 @@
+import type { FieldGroups } from './fieldGroups';
+import { BUILT_IN_ROLES } from './ruleRoles';
+
 /**
  * What an action step can do (linear-erp `studio/actions/catalog.ts`): each
  * action names the executor node it is saved as and the inputs that node
@@ -9,7 +12,15 @@ type ActionFieldKind =
   | 'multiline'
   | 'select'
   | 'number'
-  | 'json'
+  | 'date'
+  /** Names with values that go to something other than a record. */
+  | 'object'
+  /** Fields of a record with values: to create it, change it or find it. */
+  | 'recordValues'
+  /** One record of the action's kind of record. */
+  | 'record'
+  | 'person'
+  | 'role'
   | 'rule'
   | 'decisionTable'
   | 'edgeFunction'
@@ -34,10 +45,18 @@ export interface ActionField {
   readonly default?: unknown;
   readonly placeholder?: string | undefined;
   readonly options?: readonly { readonly value: string; readonly label: string }[] | undefined;
-  /** A JSON field the executor reads as an object. */
+  /** What a field of names with values must be; the ones without it also take plain text. */
   readonly object?: boolean | undefined;
-  /** Read only while another field holds one of `values`. */
-  readonly appliesWhen?: { readonly field: string; readonly values: readonly string[] } | undefined;
+  /** What the step does with the fields of `recordValues`. */
+  readonly use?: 'create' | 'update' | 'find' | undefined;
+  /** Names with values that are stored inside a group. */
+  readonly groups?: FieldGroups | undefined;
+  /** Said while the field is empty, or beside what it takes. */
+  readonly hint?: string | undefined;
+  /** Read only while another field holds one of `values`, or anything when none are named. */
+  readonly appliesWhen?:
+    | { readonly field: string; readonly values?: readonly string[] | undefined }
+    | undefined;
 }
 
 export interface ActionDefinition {
@@ -57,7 +76,12 @@ const INPUT_TYPE: Readonly<Record<ActionFieldKind, ActionInputType>> = {
   multiline: 'string',
   select: 'string',
   number: 'number',
-  json: 'json',
+  date: 'string',
+  object: 'json',
+  recordValues: 'json',
+  record: 'string',
+  person: 'string',
+  role: 'string',
   rule: 'string',
   decisionTable: 'string',
   edgeFunction: 'string',
@@ -77,26 +101,32 @@ function field(
 const options = (...pairs: readonly (readonly [string, string])[]) =>
   pairs.map(([value, label]) => ({ value, label }));
 
-const RECORD_ID = field('entityId', 'text', 'Record ID', {
+const RECORD_ID = field('entityId', 'record', 'Which one', {
   required: true,
   default: '{{entity.id}}',
-  placeholder: '{{entity.id}}',
 });
-const TASK_ID = { ...RECORD_ID, label: 'Task ID' };
-const ENTITY_TYPE = field('entityType', 'entityType', 'Record type', {
-  required: true,
-  placeholder: 'Invoice',
-});
-const NEW_RECORD_DATA = field('data', 'json', 'Field values', {
+const TASK_ID = { ...RECORD_ID, label: 'Which task' };
+const ENTITY_TYPE = field('entityType', 'entityType', 'Kind of record', { required: true });
+const NEW_RECORD_DATA = field('data', 'recordValues', 'Fields to fill in', {
   required: true,
   object: true,
+  use: 'create',
+  groups: 'custom',
   placeholder: '{"status":"open","amount":"{{entity.amount}}"}',
 });
-const FIELDS_TO_UPDATE = field('data', 'json', 'Fields to update', {
+const FIELDS_TO_UPDATE = field('data', 'recordValues', 'Fields to change', {
   required: true,
   object: true,
+  use: 'update',
+  groups: 'custom',
   placeholder: '{"status":"active"}',
 });
+/** The roles that may decide an approval; a role of the company's own is based on one of them. */
+const APPROVERS = options(
+  ['supervisor', 'Supervisor'],
+  ['manager', 'Manager'],
+  ['company_admin', 'Admin'],
+);
 
 export const WORKFLOW_ACTIONS: readonly ActionDefinition[] = [
   {
@@ -110,8 +140,12 @@ export const WORKFLOW_ACTIONS: readonly ActionDefinition[] = [
         required: true,
         placeholder: '{{entity.name}} was updated',
       }),
-      field('userId', 'text', 'Send to (user ID)'),
-      field('role', 'text', 'Or everyone with role'),
+      field('userId', 'person', 'Send to', {
+        hint: 'Nobody chosen here or below: the person who started it, or the owner of the workflow.',
+      }),
+      field('role', 'role', 'Or to everyone with the role', {
+        options: BUILT_IN_ROLES.map(({ value, label }) => ({ value, label })),
+      }),
       field('notificationType', 'select', 'Type', {
         default: 'workflow',
         options: options(
@@ -121,7 +155,10 @@ export const WORKFLOW_ACTIONS: readonly ActionDefinition[] = [
           ['info', 'Info'],
         ),
       }),
-      field('actionUrl', 'text', 'Opens page', { placeholder: '/sales/invoices?id={{entity.id}}' }),
+      field('actionUrl', 'text', 'Opens another page', {
+        placeholder: '/sales/invoice?id={{entity.id}}',
+        hint: 'Empty: it opens the record.',
+      }),
     ],
   },
   {
@@ -136,8 +173,10 @@ export const WORKFLOW_ACTIONS: readonly ActionDefinition[] = [
         required: true,
         placeholder: '{{entity.name}} notification',
       }),
-      field('html', 'multiline', 'Body (HTML)', { placeholder: '<p>Hello, {{user.name}}</p>' }),
-      field('text', 'multiline', 'Body (plain text)'),
+      field('text', 'multiline', 'Message', { placeholder: 'Hello, {{user.name}}' }),
+      field('html', 'multiline', 'Message as HTML, for developers', {
+        placeholder: '<p>Hello, {{user.name}}</p>',
+      }),
     ],
   },
   {
@@ -184,49 +223,57 @@ export const WORKFLOW_ACTIONS: readonly ActionDefinition[] = [
     backendType: 'erp-find-entity',
     fields: [
       ENTITY_TYPE,
-      field('entityId', 'text', 'Record ID (for one record)', { placeholder: '{{entity.id}}' }),
-      field('filters', 'json', 'Filters', { object: true, placeholder: '{"status":"active"}' }),
-      field('limit', 'number', 'Limit'),
+      field('entityId', 'record', 'One record', {
+        hint: 'Later steps can use the fields of one record. Leave it empty to search instead.',
+      }),
+      field('filters', 'recordValues', 'Or all the ones where', {
+        object: true,
+        use: 'find',
+        placeholder: '{"status":"active"}',
+      }),
+      field('limit', 'number', 'At most', { placeholder: '100' }),
     ],
   },
   {
     id: 'business_rule',
-    label: 'Run business rule',
+    label: 'Ask a business rule',
     group: 'Rules',
     backendType: 'business-rule',
     fields: [
       field('ruleKey', 'rule', 'Business rule', { required: true }),
-      field('input', 'json', 'Facts to decide on', {
+      field('input', 'object', 'Facts to decide on', {
         object: true,
-        placeholder: 'Empty: the record that started the run',
+        groups: 'any',
+        hint: 'None: it decides on the record that started the run.',
       }),
     ],
   },
   {
     id: 'decision_table',
-    label: 'Evaluate decision table',
+    label: 'Ask a decision table',
     group: 'Rules',
     backendType: 'decision-table',
     fields: [
       field('tableId', 'decisionTable', 'Decision table', { required: true }),
-      field('input', 'json', 'Input object', {
+      field('input', 'object', 'Facts to decide on', {
         required: true,
         object: true,
+        groups: 'any',
         default: {},
-        placeholder: 'Empty object {}: uses the record that started the run',
+        hint: 'None: it decides on the record that started the run.',
       }),
     ],
   },
   {
     id: 'edge_function',
-    label: 'Call edge function',
+    label: 'Call an edge function',
     group: 'Rules',
     backendType: 'edge-function',
     fields: [
       field('functionName', 'edgeFunction', 'Edge function', { required: true }),
-      field('payload', 'json', 'Input payload', {
+      field('payload', 'object', 'What it receives', {
         object: true,
-        placeholder: 'Empty: the record that started the run',
+        hint: 'None: the record that started the run.',
       }),
     ],
   },
@@ -249,13 +296,23 @@ export const WORKFLOW_ACTIONS: readonly ActionDefinition[] = [
         default: 'role',
         options: options(['role', 'Anyone with a role'], ['user', 'One person']),
       }),
-      field('approverRole', 'text', 'Role', {
+      field('approverRole', 'role', 'Role', {
+        required: true,
+        options: APPROVERS,
         appliesWhen: { field: 'approverType', values: ['role'] },
       }),
-      field('approverUserId', 'text', 'Person (user ID)', {
+      field('approverUserId', 'person', 'Person', {
+        required: true,
         appliesWhen: { field: 'approverType', values: ['user'] },
       }),
-      field('escalateAfterHours', 'number', 'Escalate after (hours)'),
+      field('escalateAfterHours', 'number', 'Let others decide too after (hours)', {
+        hint: 'Empty: only the approver can decide.',
+      }),
+      field('escalateToRole', 'role', 'Who may decide then', {
+        required: true,
+        options: APPROVERS,
+        appliesWhen: { field: 'escalateAfterHours' },
+      }),
     ],
   },
   {
@@ -266,12 +323,12 @@ export const WORKFLOW_ACTIONS: readonly ActionDefinition[] = [
     fields: [
       field('title', 'text', 'Title', { required: true, placeholder: 'Review {{entity.name}}' }),
       field('description', 'multiline', 'Description', { placeholder: 'Auto-created by workflow' }),
-      field('assignedTo', 'text', 'Assign to (user ID)'),
+      field('assignedTo', 'person', 'Assign to'),
       field('priority', 'select', 'Priority', {
-        default: 'normal',
+        default: 'medium',
         options: options(
           ['low', 'Low'],
-          ['normal', 'Normal'],
+          ['medium', 'Medium'],
           ['high', 'High'],
           ['urgent', 'Urgent'],
         ),
@@ -296,16 +353,14 @@ export const WORKFLOW_ACTIONS: readonly ActionDefinition[] = [
   },
   {
     id: 'record_action',
-    label: 'Run module action',
+    label: 'Approve, post or cancel a record',
     group: 'Data',
     backendType: 'erp-record-action',
     fields: [
       ENTITY_TYPE,
-      field('action', 'lifecycleAction', 'Action', { required: true }),
+      field('action', 'lifecycleAction', 'What to do with it', { required: true }),
       RECORD_ID,
-      field('reason', 'text', 'Reason', {
-        placeholder: 'Required for rejections and some lifecycle actions',
-      }),
+      field('reason', 'text', 'Reason'),
     ],
   },
   {
@@ -342,8 +397,8 @@ export const WORKFLOW_ACTIONS: readonly ActionDefinition[] = [
           ['customer_activity', 'Customer activity'],
         ),
       }),
-      field('dateFrom', 'text', 'From (YYYY-MM-DD)', { placeholder: '2026-01-01' }),
-      field('dateTo', 'text', 'To (YYYY-MM-DD)', { placeholder: '{{date}}' }),
+      field('dateFrom', 'date', 'From'),
+      field('dateTo', 'date', 'To'),
       field('language', 'select', 'Language', {
         default: 'en',
         options: options(['en', 'English'], ['ar', 'Arabic']),
@@ -364,12 +419,15 @@ export const WORKFLOW_ACTIONS: readonly ActionDefinition[] = [
         default: 'POST',
         options: ['GET', 'POST', 'PUT', 'PATCH', 'DELETE'].map((m) => ({ value: m, label: m })),
       }),
-      field('headers', 'json', 'Headers', {
+      field('headers', 'object', 'Headers', {
         object: true,
         placeholder: '{"Authorization":"Bearer <token>"}',
       }),
-      field('body', 'json', 'Body', { inputType: 'any', placeholder: '{"key":"{{entity.id}}"}' }),
-      field('timeout', 'number', 'Timeout (ms)'),
+      field('body', 'object', 'What it sends', {
+        inputType: 'any',
+        placeholder: '{"key":"{{entity.id}}"}',
+      }),
+      field('timeout', 'number', 'Give up after (milliseconds)'),
     ],
   },
   // The AI steps ask the platform's language model (linear-erp
@@ -443,6 +501,10 @@ export function getAction(id: unknown): ActionDefinition | undefined {
   return typeof id === 'string' ? BY_ID.get(id.trim()) : undefined;
 }
 
+/** Fields that hold names with values. */
+export const isObjectField = (f: ActionField): boolean =>
+  f.kind === 'object' || f.kind === 'recordValues';
+
 export function hasTemplate(value: unknown): value is string {
   return typeof value === 'string' && /\{\{[\s\S]*\}\}/.test(value);
 }
@@ -456,6 +518,7 @@ export function fieldApplies(f: ActionField, params: Readonly<Record<string, unk
   const rule = f.appliesWhen;
   if (!rule) return true;
   const value = params[rule.field];
+  if (!rule.values) return !isUnset(value) && Number(value) !== 0;
   return hasTemplate(value) || (typeof value === 'string' && rule.values.includes(value));
 }
 

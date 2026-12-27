@@ -1,5 +1,7 @@
 import { callErpFunction, erpRequest } from '@erp-platform/api/client';
 import { unwrapData } from '@erp-platform/api/http';
+import { invalidateErpResources } from '@erp-platform/api/useErpResource';
+import type { AutomationChangeEvent } from '@erp/hooks/automationSync';
 import {
   readLogicCatalog,
   readLogicTemplates,
@@ -10,19 +12,26 @@ import { finiteNumber, objects, record, text } from './value';
 import { tenantPath, type WorkflowRevision } from './workflowApi';
 
 /**
- * The Logic Studio's calls (`/logic/{key}/…`, `/decision-tables/{id}/…`): a
- * rule's definition, decision tables, simulation and live execution,
- * validation, publishing, revisions, starter templates, and the workspace's
- * rule switches. Readers are tolerant: a wrong shape reads as empty.
+ * The calls behind the business rules (`/logic/{key}/…`, `/decision-tables/{id}/…`):
+ * the catalog, decision tables, trying a rule out and running it, checking,
+ * publishing, versions, starter templates, and the company's rule switches.
+ * Readers are tolerant: a wrong shape reads as empty.
  */
 
 export const LOGIC_KEY = 'workflow:logic:';
 export const LOGIC_CATALOG_KEY = `${LOGIC_KEY}catalog`;
 export const LOGIC_TEMPLATES_KEY = `${LOGIC_KEY}templates`;
 export const DECISION_TABLES_ALL_KEY = `${LOGIC_KEY}decision-tables`;
-export const SETTINGS_INFO_KEY = 'workflow:settings:info';
-export const logicDetailKey = (ruleKey: string) => `${LOGIC_KEY}detail:${ruleKey}`;
-export const logicTablesKey = (ruleKey: string) => `${LOGIC_KEY}tables:${ruleKey}`;
+/** The switches: publishing a rule can turn one on, so they are read again with the rules. */
+export const SETTINGS_INFO_KEY = `${LOGIC_KEY}switches`;
+
+/** For `useAutomationChangeSync` on a page about rules: reads them again when one changed elsewhere. */
+export function refreshRules({ kind }: AutomationChangeEvent): void {
+  if (kind === 'logic' || kind === 'decision_table' || kind === 'module') {
+    invalidateErpResources(LOGIC_KEY);
+  }
+}
+
 export const logicRevisionsKey = (ruleKey: string) => `${LOGIC_KEY}revisions:${ruleKey}`;
 export const logicExecutionsKey = (ruleKey: string) => `${LOGIC_KEY}executions:${ruleKey}`;
 
@@ -36,6 +45,9 @@ export interface LogicExecutionRow {
   readonly trace: unknown;
   readonly durationMs: number | null;
   readonly createdAt: string;
+  /** The record it was asked about; empty when it was about none. */
+  readonly entityType: string;
+  readonly entityId: string;
 }
 
 export interface DecisionTableColumn {
@@ -106,8 +118,8 @@ export type EvaluateMode = 'simulate' | 'execute';
 
 const rulePath = (ruleKey: string, tail = '') =>
   tenantPath(`/logic/${encodeURIComponent(ruleKey)}${tail}`);
-const tablePath = (tableId: string, tail = '') =>
-  tenantPath(`/decision-tables/${encodeURIComponent(tableId)}${tail}`);
+const tablePath = (tableId: string) =>
+  tenantPath(`/decision-tables/${encodeURIComponent(tableId)}`);
 
 /** A rule's decision tables, from `{ decisionTables: [...] }` or a bare list. */
 export function parseDecisionTables(raw: unknown): DecisionTableRow[] {
@@ -181,6 +193,16 @@ export function parseValidationReport(raw: unknown): ValidationReport {
   return { valid: body['valid'] !== false, checks, issues };
 }
 
+/** What was stored for a version when nobody said what they changed. */
+const NOTHING_SAID: ReadonlySet<string> = new Set([
+  'Submit logic bundle for approval',
+  'Published from ERP Logic Studio',
+  'Live restore requested from ERP Logic Studio',
+]);
+
+/** What somebody wrote about their change; empty when they wrote nothing. */
+export const saidSummary = (summary: string): string => (NOTHING_SAID.has(summary) ? '' : summary);
+
 /** A rule's revisions, from a bare list or `{ revisions: [...] }`. */
 export function parseLogicRevisions(raw: unknown): WorkflowRevision[] {
   const list = Array.isArray(raw)
@@ -196,12 +218,12 @@ export function parseLogicRevisions(raw: unknown): WorkflowRevision[] {
           ? String(version)
           : id.slice(0, 8),
       status: text(rev['status']) || 'revision',
-      summary:
-        text(rev['changeSummary']) ||
-        text(rev['change_summary']) ||
-        text(rev['summary']) ||
-        'Published rule update',
+      summary: saidSummary(
+        text(rev['changeSummary']) || text(rev['change_summary']) || text(rev['summary']),
+      ),
       createdAt: text(rev['createdAt']) || text(rev['created_at']),
+      submittedBy: text(rev['submittedById']) || text(rev['createdById']) || undefined,
+      rejectionReason: text(rev['rejectionReason']) || undefined,
       ...(rev['content'] !== undefined ? { content: rev['content'] } : {}),
     };
   });
@@ -223,6 +245,8 @@ export function parseLogicExecutions(raw: unknown): LogicExecutionRow[] {
       trace: row['trace'],
       durationMs: finiteNumber(row['durationMs']),
       createdAt: text(row['createdAt']) || text(row['created_at']),
+      entityType: text(row['entityType']),
+      entityId: text(row['entityId']),
     }))
     .filter((row) => row.id !== '');
 }
@@ -272,22 +296,6 @@ export function fetchWorkflowSettingsInfo(
   return callErpFunction<Record<string, unknown> | null>('getWorkflowSettingsInfo', {}, signal);
 }
 
-export async function fetchLogicDetail(
-  ruleKey: string,
-  signal?: AbortSignal,
-): Promise<Record<string, unknown>> {
-  return unwrapData<Record<string, unknown>>(await erpRequest(rulePath(ruleKey), { signal }));
-}
-
-export async function listDecisionTables(
-  ruleKey: string,
-  signal?: AbortSignal,
-): Promise<DecisionTableRow[]> {
-  return parseDecisionTables(
-    unwrapData<unknown>(await erpRequest(rulePath(ruleKey, '/decision-tables'), { signal })),
-  );
-}
-
 export async function fetchCompanyDecisionTables(
   signal?: AbortSignal,
 ): Promise<CompanyDecisionTableSummary[]> {
@@ -317,7 +325,7 @@ export async function listLogicExecutions(
   );
 }
 
-/** `POST /logic/{key}/simulate` (a read) or `/execute` (live) with the input. */
+/** `POST /logic/{key}/simulate` (the saved draft) or `/execute` (what is in use). The server keeps both runs. */
 export async function evaluateRule(
   ruleKey: string,
   mode: EvaluateMode,
@@ -332,7 +340,7 @@ export async function evaluateRule(
   );
 }
 
-/** `GET /logic/{key}/validate`; returns the structured validation report with lint diagnostics. */
+/** `GET /logic/{key}/validate`: what would stop the saved rule from being published. */
 export async function validateRule(ruleKey: string): Promise<ValidationReport> {
   return parseValidationReport(
     unwrapData<unknown>(await erpRequest(rulePath(ruleKey, '/validate'))),
@@ -345,14 +353,13 @@ export async function validateRule(ruleKey: string): Promise<ValidationReport> {
  */
 export async function publishRule(
   ruleKey: string,
-  changeSummary = 'Published from ERP Logic Studio',
+  changeSummary = '',
 ): Promise<'published' | 'pending'> {
-  const summary = changeSummary.trim() || 'Published from ERP Logic Studio';
   const answer = record(
     unwrapData<unknown>(
       await erpRequest(rulePath(ruleKey, '/publish'), {
         method: 'POST',
-        body: { changeSummary: summary },
+        body: { changeSummary: changeSummary.trim() },
       }),
     ),
   );
@@ -399,19 +406,6 @@ export async function deleteDecisionTable(tableId: string): Promise<void> {
   await erpRequest(tablePath(tableId), { method: 'DELETE' });
 }
 
-export async function evaluateDecisionTable(
-  tableId: string,
-  input: Record<string, unknown>,
-): Promise<unknown> {
-  return unwrapData<unknown>(
-    await erpRequest(tablePath(tableId, '/evaluate'), {
-      method: 'POST',
-      body: { input },
-      read: true,
-    }),
-  );
-}
-
 /**
  * `POST /logic/{key}/decision-tables/evaluate`: a decision document that is
  * not saved, evaluated with its trace (nothing is stored).
@@ -440,7 +434,7 @@ export async function restoreLogicRevision(ruleKey: string, revisionId: string):
 export async function requestLogicLiveRestore(
   ruleKey: string,
   revisionId: string,
-  changeSummary = 'Live restore requested from ERP Logic Studio',
+  changeSummary: string,
 ): Promise<void> {
   await erpRequest(
     rulePath(ruleKey, `/revisions/${encodeURIComponent(revisionId)}/request-live-restore`),

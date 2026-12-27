@@ -1,4 +1,5 @@
 import type { Edge, Node } from '@xyflow/react';
+import type { ConditionList } from './conditions';
 
 /**
  * The workflow graph in both shapes: as the ERP workflow API stores it
@@ -89,7 +90,12 @@ export type WorkflowNodeData = {
   cronTimezone?: string | undefined;
   entityType?: string | undefined;
   toStatus?: string | undefined;
+  /** What a condition asks, as a list of comparisons. */
+  conditions?: ConditionList | undefined;
+  /** A condition as text: one that a list cannot show, or that somebody prefers to write. */
   expression?: string | undefined;
+  /** What a condition written as text reads instead of the record that started the run. */
+  expressionInput?: unknown;
   selector?: string | undefined;
   cases?: BranchCase[] | undefined;
   actionType?: string | undefined;

@@ -1,272 +1,265 @@
-import { useMemo, type Ref } from 'react';
-import { GitForkIcon, PlusIcon, Table2Icon, Trash2Icon } from 'lucide-react';
-import { Btn, Chip, chromeText, cn, EmptyState, focusRing } from '@linearbits/sdk/ui';
-import { ErpSection, SplitView } from '@erp/components/PageKit';
-import { DecisionGraphEditor } from '../decision-graph/DecisionGraphEditor';
-import { isTreeDocument, type DecisionGraph } from '../decision-graph/graph';
-import { DecisionTableEditor } from '../decision-table/DecisionTableEditor';
-import type { DecisionTableDoc } from '../decision-table/model';
-import { StoredTableView } from '../decision-table/StoredTableView';
-import type { LockedTable } from '../decision-table/useTableDraft';
-import type { DecisionTableRow, DecisionTableState, LintIssue } from '../lib/logicStudio';
-import { ReadGate, type ReadState } from '../components/ReadGate';
+import { useEffect, useRef, type ReactNode } from 'react';
+import { PencilIcon, Table2Icon } from 'lucide-react';
+import { Btn, Chip, chromeText, cn, EmptyState, Notice } from '@linearbits/sdk/ui';
+import { ButtonLink } from '@erp/components/ButtonLink';
+import { ErpSection, ErpStack, ErpSwitch } from '@erp/components/PageKit';
+import { WhereUsedPanel } from '@erp/components/WhereUsedPanel';
+import { erpModulePath } from '@erp/erpPaths';
+import { RuleInWords } from '../decision-table/RuleInWords';
+import type { RuleProblem } from '../decision-table/ruleProblems';
+import type { TableDraft } from '../decision-table/useTableDraft';
+import type { LogicTemplate } from '../lib/logicCatalog';
+import type { DecisionTableRow } from '../lib/logicStudio';
+import { tablesInUse, tablesNotInUse, type RuleBundle, type RuleStep } from '../lib/ruleBundle';
+import type { RuleOption, RuleVocabulary } from '../lib/ruleFields';
+import { LogicExamples } from './LogicExamples';
+import { LogicLeftoverTables } from './LogicLeftoverTables';
+import { LogicRuleEditor, type EditedKind } from './LogicRuleEditor';
+import { LogicRunningRule, RunningNow } from './LogicRunningRule';
+import type { RuleActions } from './useLogicStudioActions';
+import type { RunningRule } from './useLogicStudioReads';
+import type { RuleTry } from './useRuleTry';
 
-const TABLE_STATES: Readonly<
-  Record<DecisionTableState, { readonly label: string; readonly tone: 'good' | 'warn' | 'muted' }>
-> = {
-  published: { label: 'Published', tone: 'good' },
-  changed: { label: 'Unpublished changes', tone: 'warn' },
-  draft: { label: 'Draft', tone: 'muted' },
-};
+const APPROVAL_ROUTE = 'approval.route';
+const EDGES: ReadonlySet<string> = new Set(['logic-input', 'logic-output']);
 
-export function DecisionTablesTab({
-  session,
-  tables,
-  read,
-  editingId,
-  name,
-  doc,
-  locked,
-  readOnly = false,
-  busy,
-  saving,
-  onSelect,
-  onNew,
-  onDelete,
-  onNameChange,
-  onDocChange,
-  onSave,
-  onServerEvaluate,
-  onJsonPending,
-  listRef,
-  newRef,
-  graph = null,
-  onGraphChange,
-  onNewTree,
-  onToTree,
-  onEvaluateDraft,
-  scenario = {},
-  inputFields,
-  outputFields,
-  rowIssues,
-}: {
-  /** Changes whenever another table (or a new one) is loaded into the editor. */
-  readonly session: number;
-  /** Undefined until the rule's tables are read. */
-  readonly tables: readonly DecisionTableRow[] | undefined;
-  readonly read: ReadState;
-  readonly editingId: string;
-  readonly name: string;
-  readonly doc: DecisionTableDoc;
-  /** Set when the saved table in the editor is one the grid cannot show. */
-  readonly locked: LockedTable | null;
-  /** The caller may read the rule's tables but not change them. */
-  readonly readOnly?: boolean | undefined;
-  readonly busy: boolean;
-  /** This table's save is in flight. */
-  readonly saving: boolean;
-  readonly onSelect: (table: DecisionTableRow) => void;
-  readonly onNew: () => void;
-  readonly onDelete: (table: DecisionTableRow) => void;
-  readonly onNameChange: (name: string) => void;
-  readonly onDocChange: (doc: DecisionTableDoc) => void;
-  readonly onSave: () => void;
-  readonly onServerEvaluate?: ((input: Record<string, unknown>) => Promise<unknown>) | undefined;
-  readonly onJsonPending: (pending: boolean) => void;
-  /** The saved-tables list, for keeping focus in it when a table is deleted. */
-  readonly listRef?: Ref<HTMLDivElement> | undefined;
-  /** The inspector's New button, where focus lands once no table is left. */
-  readonly newRef?: Ref<HTMLButtonElement> | undefined;
-  /** The decision tree in the editor, when the table being edited is one. */
-  readonly graph?: DecisionGraph | null | undefined;
-  readonly onGraphChange?: ((graph: DecisionGraph) => void) | undefined;
-  readonly onNewTree?: (() => void) | undefined;
-  /** Turns the table in the grid into a tree of the same table. */
-  readonly onToTree?: (() => void) | undefined;
-  /** Decides a scenario on the tree as drawn, with its trace; absent, scenarios cannot run. */
-  readonly onEvaluateDraft?:
-    | ((content: unknown, input: Record<string, unknown>) => Promise<unknown>)
-    | undefined;
-  /** A request the rule accepts, to start a scenario from. */
-  readonly scenario?: Readonly<Record<string, unknown>> | undefined;
-  readonly inputFields?: readonly string[] | undefined;
-  readonly outputFields?: readonly string[] | undefined;
-  /** Row-level lint diagnostics keyed by 1-based row number. */
-  readonly rowIssues?: ReadonlyMap<number, readonly LintIssue[]> | undefined;
-}) {
-  const trees = useMemo(
-    () => new Set((tables ?? []).filter((t) => isTreeDocument(t.content)).map((t) => t.id)),
-    [tables],
-  );
-  const savedTables = (
-    <div ref={listRef}>
-      <ReadGate
-        read={read}
-        ready={tables !== undefined}
-        what="the saved tables"
-        className="m-[var(--erp-panel-pad,0.75rem)]"
-      >
-        {!tables || tables.length === 0 ? (
-          <EmptyState
-            className="py-6"
-            icon={<Table2Icon />}
-            title="No tables yet"
-            hint="Build one in the visual grid, then create it."
-          />
-        ) : (
-          <ul className="m-0 list-none divide-y divide-edge p-0" aria-label="Saved decision tables">
-            {tables.map((table) => {
-              const label = table.name || table.id;
-              const current = editingId === table.id;
-              return (
-                <li
-                  key={table.id}
-                  data-row-key={table.id}
-                  className={cn(
-                    'flex items-center justify-between gap-2 px-3 py-2',
-                    current && 'bg-[var(--eh-soft)]',
-                  )}
-                >
-                  <button
-                    tabIndex={0}
-                    type="button"
-                    aria-pressed={current}
-                    className={cn(focusRing, 'min-w-0 flex-1 rounded-sm text-start')}
-                    onClick={() => onSelect(table)}
-                  >
-                    <span className={cn(chromeText.sm, 'block truncate font-medium text-ink')}>
-                      {label}
-                    </span>
-                    <span className="flex flex-wrap items-center gap-1">
-                      <Chip tone={TABLE_STATES[table.state].tone} icon={null}>
-                        {TABLE_STATES[table.state].label}
-                      </Chip>
-                      {trees.has(table.id) && (
-                        <Chip
-                          tone="muted"
-                          icon={<GitForkIcon aria-hidden="true" className="size-3" />}
-                        >
-                          Tree
-                        </Chip>
-                      )}
-                    </span>
-                  </button>
-                  {!readOnly && (
-                    <Btn
-                      size="xs"
-                      variant="quiet"
-                      aria-label={`Delete ${label}`}
-                      title="Delete"
-                      disabled={busy}
-                      icon={<Trash2Icon aria-hidden="true" className="size-3" />}
-                      onClick={() => onDelete(table)}
-                    />
-                  )}
-                </li>
-              );
-            })}
-          </ul>
-        )}
-      </ReadGate>
-    </div>
-  );
-
+/** An approval chain is asked before the routing rule: whoever changes the rule has to know. */
+export function ChainsComeFirst({ mayOpen }: { readonly mayOpen: boolean }) {
   return (
-    <SplitView
-      inspectorTitle="Saved tables"
-      inspector={savedTables}
-      inspectorActions={
-        readOnly ? undefined : (
-          <>
-            <Btn
-              ref={newRef}
-              size="xs"
-              variant="ghost"
-              icon={<PlusIcon aria-hidden="true" className="size-3" />}
-              onClick={onNew}
-            >
-              New
-            </Btn>
-            {onNewTree && (
-              <Btn
-                size="xs"
-                variant="ghost"
-                icon={<GitForkIcon aria-hidden="true" className="size-3" />}
-                onClick={onNewTree}
-              >
-                New tree
-              </Btn>
-            )}
-          </>
+    <Notice
+      compact
+      badge="Good to know"
+      badgeTone="default"
+      title="An approval chain comes before this rule"
+      description="Where an approval chain covers a record, its steps say who approves, and this rule is not asked. It decides for the records no chain covers."
+      actions={
+        mayOpen && (
+          <ButtonLink to={erpModulePath('workflow', 'approval-chains')} size="xs">
+            See the approval chains
+          </ButtonLink>
         )
       }
-      prefKey="saved-tables"
-      width="17rem"
-      inspectorResetKeys={[session]}
-    >
-      <ErpSection
-        id="table-editor"
-        title={
-          editingId
-            ? `${locked || readOnly ? 'Viewing' : 'Editing'}${graph ? ' tree' : ''}: ${name || editingId}`
-            : graph
-              ? 'New decision tree'
-              : 'New decision table'
+    />
+  );
+}
+
+/** The steps of a rule the ERP works through, with the one the table decides. */
+function Steps({ steps }: { readonly steps: readonly RuleStep[] }) {
+  const shown = steps.filter((step) => !EDGES.has(step.type));
+  if (shown.length < 2) return null;
+  return (
+    <div className="space-y-1.5">
+      <p className={cn(chromeText.sm, 'm-0 text-ink2')}>
+        The ERP works through these steps. The marked one is decided by the table here.
+      </p>
+      <ol aria-label="Steps of the rule" className="m-0 flex list-none flex-wrap gap-1.5 p-0">
+        {shown.map((step, index) => (
+          <li key={step.id}>
+            <Chip tone={step.type === 'decision-table' ? 'accent' : 'default'} icon={null}>
+              {index + 1}. {step.name}
+            </Chip>
+          </li>
+        ))}
+      </ol>
+    </div>
+  );
+}
+
+/**
+ * The rule itself. Until somebody changes it, what runs now is read out in
+ * words; from then on the company's version is edited here, with what runs
+ * under it. Tables no step reads are shown as what they are.
+ */
+export function DecisionTablesTab({
+  ruleKey,
+  kind,
+  bundle,
+  running,
+  words,
+  roles,
+  draft,
+  asked,
+  mayEdit,
+  maySwitch,
+  mayOpenChains,
+  templates,
+  found,
+  blockers,
+  showBlockers,
+  goTo,
+  lastTry,
+  actions,
+  onWrite,
+  onGo,
+  onArrived,
+  onSave,
+  onCheck,
+  onDiscard,
+}: {
+  readonly ruleKey: string;
+  readonly kind: EditedKind;
+  /** Null for a rule of the company's own nobody saved yet. */
+  readonly bundle: RuleBundle | null;
+  readonly running: RunningRule | null;
+  readonly words: RuleVocabulary;
+  readonly roles: readonly RuleOption[];
+  readonly draft: TableDraft;
+  /** Whether the company has the rule asked; undefined when it cannot be switched or is not known. */
+  readonly asked: boolean | undefined;
+  readonly mayEdit: boolean;
+  readonly maySwitch: boolean;
+  readonly mayOpenChains: boolean;
+  readonly templates: readonly LogicTemplate[];
+  readonly found: readonly RuleProblem[];
+  readonly blockers: readonly RuleProblem[];
+  readonly showBlockers: boolean;
+  readonly goTo: RuleProblem | null;
+  readonly lastTry: RuleTry | null;
+  readonly actions: RuleActions;
+  /** Opens the editor on a copy of what runs; without one, on a new rule. */
+  readonly onWrite: (from?: { readonly name: string; readonly content: unknown }) => void;
+  readonly onGo: (problem: RuleProblem) => void;
+  readonly onArrived: () => void;
+  readonly onSave: () => void;
+  readonly onCheck: () => void;
+  readonly onDiscard: () => void;
+}) {
+  const leftovers = useRef<HTMLDivElement>(null);
+  const unused = bundle ? tablesNotInUse(bundle) : [];
+  const stored: DecisionTableRow | undefined =
+    bundle?.source === 'company' ? tablesInUse(bundle)[0] : undefined;
+  const nothing = !stored && (running?.from ?? 'nothing') === 'nothing';
+
+  useEffect(() => {
+    if (!goTo?.leftovers) return;
+    leftovers.current?.focus();
+    onArrived();
+  }, [goTo, onArrived]);
+
+  let rule: ReactNode;
+  if (draft.open) {
+    rule = (
+      <>
+        <LogicRuleEditor
+          title={kind === 'built-in' ? 'Your version' : 'The rule'}
+          kind={kind}
+          draft={draft}
+          words={words}
+          roles={roles}
+          found={found}
+          blockers={blockers}
+          showBlockers={showBlockers}
+          goTo={goTo}
+          lastTry={lastTry}
+          running={actions.running}
+          onGo={onGo}
+          onArrived={onArrived}
+          onSave={onSave}
+          onCheck={onCheck}
+          onDiscard={onDiscard}
+        />
+        {running &&
+          running.from !== 'nothing' &&
+          (running.from !== 'here' || draft.id === '' || draft.unsaved) && (
+            <RunningNow running={running} words={words} asked={asked} />
+          )}
+      </>
+    );
+  } else if (nothing || !running) {
+    rule = (
+      <EmptyState
+        className="py-10"
+        icon={<Table2Icon />}
+        title="This rule says nothing yet"
+        hint={
+          mayEdit
+            ? 'Write down when it applies and what then happens. Nothing is decided until you publish it.'
+            : 'Nobody has written it yet.'
         }
-        collapsible={false}
-        resetKeys={[session]}
-        landmark
-        padded
-        actions={
-          !graph && !locked && !readOnly && onToTree ? (
+        action={
+          mayEdit && (
             <Btn
-              size="xs"
-              variant="ghost"
-              icon={<GitForkIcon aria-hidden="true" className="size-3" />}
-              onClick={onToTree}
-              title="Put this table in a decision tree, to add switches and more tables around it"
+              variant="primary"
+              icon={<PencilIcon aria-hidden="true" className="size-3.5" />}
+              onClick={() => onWrite()}
             >
-              Turn into a tree
+              Write the rule
             </Btn>
-          ) : undefined
+          )
         }
-      >
-        {graph && onGraphChange ? (
-          <DecisionGraphEditor
-            key={session}
-            name={name}
-            onNameChange={onNameChange}
-            graph={graph}
-            onChange={onGraphChange}
-            readOnly={readOnly}
-            onSave={readOnly ? undefined : onSave}
-            busy={busy}
-            saving={saving}
-            saveLabel={editingId ? 'Update tree' : 'Create tree'}
-            initialScenario={scenario}
-            inputFields={inputFields}
-            outputFields={outputFields}
-            onEvaluate={onEvaluateDraft}
-          />
-        ) : locked ? (
-          <StoredTableView key={session} locked={locked} onServerEvaluate={onServerEvaluate} />
-        ) : (
-          <DecisionTableEditor
-            key={session}
-            name={name}
-            onNameChange={onNameChange}
-            doc={doc}
-            onChange={onDocChange}
-            onSave={readOnly ? undefined : onSave}
-            busy={busy}
-            saving={saving}
-            saveLabel={editingId ? 'Update table' : 'Create table'}
-            onServerEvaluate={onServerEvaluate}
-            onJsonPending={onJsonPending}
-            rowIssues={rowIssues}
-          />
+      />
+    );
+  } else {
+    rule = (
+      <>
+        <LogicRunningRule
+          running={running}
+          words={words}
+          asked={asked}
+          note={
+            mayEdit
+              ? stored
+                ? undefined
+                : 'Change it to make a version of your own. It decides nothing until you publish it.'
+              : undefined
+          }
+          onChange={mayEdit && !stored ? (name, content) => onWrite({ name, content }) : undefined}
+        />
+        {stored && running.from !== 'here' && (
+          <ErpSection
+            id="rule-draft"
+            title="A draft that decides nothing yet"
+            collapsible={false}
+            landmark
+            padded
+          >
+            <RuleInWords content={stored.content} words={words} label="The draft in words" />
+          </ErpSection>
         )}
-      </ErpSection>
-    </SplitView>
+      </>
+    );
+  }
+
+  return (
+    <ErpStack>
+      {ruleKey === APPROVAL_ROUTE && <ChainsComeFirst mayOpen={mayOpenChains} />}
+      {asked !== undefined && (
+        <ErpSwitch
+          label="Ask this rule"
+          hint={
+            !asked
+              ? 'Switched off: the ERP decides without it. What you wrote is kept.'
+              : running?.example
+                ? 'Your own version decides once you publish one.'
+                : 'The version in use decides.'
+          }
+          checked={asked}
+          busy={actions.running === 'switch'}
+          disabled={!maySwitch}
+          onChange={(on) => void actions.switchRule(on)}
+        />
+      )}
+      {bundle && <Steps steps={bundle.steps} />}
+      {rule}
+      <LogicLeftoverTables
+        tables={unused}
+        words={words}
+        busy={actions.busy}
+        sectionRef={leftovers}
+        onDelete={mayEdit ? actions.removeTable : undefined}
+      />
+      {mayEdit && (
+        <LogicExamples
+          templates={templates}
+          busy={actions.busy}
+          another={running?.example ?? false}
+          replaces={draft.open || stored !== undefined}
+          onInstall={actions.installTemplate}
+        />
+      )}
+      {bundle && (
+        <WhereUsedPanel kind="rule" id={ruleKey} title="Where this rule is used" compact />
+      )}
+    </ErpStack>
   );
 }

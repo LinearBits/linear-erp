@@ -16,8 +16,8 @@ const STEP_OFFSET = 24;
 
 /**
  * A workflow wire: rounded steps from exit to entry, its label (an explicit
- * one, or the exit it leaves — "true", "Approved", a branch case) in Learn's
- * midpoint `.edge-pill`, and a remove button while it is selected.
+ * one, or the exit it leaves — "true", "Approved", a branch case) in the
+ * `.edge-pill` at its middle, and a remove button while it is selected.
  */
 const WorkflowEdgeView = memo(function WorkflowEdgeView({
   id,

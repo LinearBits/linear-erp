@@ -1,319 +1,293 @@
-import { useState, type MutableRefObject } from 'react';
+import { useState } from 'react';
 import { useToast } from '@linearbits/sdk/ui';
 import { ErpApiError } from '@erp-platform/api/http';
 import { invalidateErpResources } from '@erp-platform/api/useErpResource';
-import { graphToJdm } from '../decision-graph/graph';
-import { gridToJdm } from '../decision-table/jdm';
-import type { DecisionTableDoc } from '../decision-table/model';
-import type { useTableDraft } from '../decision-table/useTableDraft';
-import { isCustomRule, type LogicTemplate } from '../lib/logicCatalog';
+import { draftContent, type TableDraft } from '../decision-table/useTableDraft';
 import { broadcastAutomationChange } from '../lib/automationCatalog';
-import { isVersionConflict, type WorkflowRevision } from '../lib/workflowApi';
+import { isCustomRule, isHookRule, type LogicTemplate } from '../lib/logicCatalog';
 import {
   DECISION_TABLES_ALL_KEY,
   deleteDecisionTable,
   evaluateRule,
   installLogicTemplate,
   LOGIC_KEY,
-  logicTablesKey,
+  logicExecutionsKey,
   parseValidationReport,
   publishRule,
   requestLogicLiveRestore,
   restoreLogicRevision,
   saveDecisionTable,
   setRuleSwitch,
-  SETTINGS_INFO_KEY,
   validateRule,
   type DecisionTableRow,
-  type EvaluateMode,
   type ValidationReport,
 } from '../lib/logicStudio';
+import { deleteRuleDraft, unpublishRule } from '../lib/ruleGuide';
+import { errorMessage, isVersionConflict, type WorkflowRevision } from '../lib/workflowApi';
 
 export type StudioAction =
-  | 'validate'
-  | 'publish'
-  | EvaluateMode
   | 'save'
+  | 'check'
+  | 'publish'
+  | 'turn-off'
   | 'delete'
   | 'switch'
   | 'restore'
   | 'live-restore'
   | 'install'
-  | 'create-custom';
+  | 'execute';
 
-const failure = (err: unknown, fallback: string) => (err instanceof Error ? err.message : fallback);
+const CHANGED_ELSEWHERE =
+  'Somebody saved this rule after you opened it. Discard your changes to see their version, then make yours again.';
 
-/** Owns Logic Studio mutations, busy lock, validation diagnostics, and dialog state. */
+/** What to say when it is done: plainly, or as something to look at. */
+type Outcome = string | readonly [message: string, tone: 'warn'];
+
+/** What the rule's publish checks found, when that is why it was refused. */
+function refusedReport(err: unknown): ValidationReport | null {
+  if (!(err instanceof ErpApiError) || err.status !== 422 || !err.details) return null;
+  const report = parseValidationReport(err.details);
+  return report.checks.length > 0 || report.issues.length > 0 ? report : null;
+}
+
+/** Everything the pages of one rule change, one thing at a time. Each answers whether it was done. */
 export function useLogicStudioActions({
-  selectedKey,
+  ruleKey,
   draft,
-  draftRule,
-  simInput,
-  setChosenKey,
-  setTab,
-  setSimResult,
-  setValidationReport,
+  asked,
+  onReport,
 }: {
-  readonly selectedKey: string;
-  readonly draft: ReturnType<typeof useTableDraft>;
-  readonly draftRule: MutableRefObject<{ readonly chosen: string; readonly rule: string } | null>;
-  readonly simInput: string;
-  readonly setChosenKey: (key: string) => void;
-  readonly setTab: (tab: 'tables') => void;
-  readonly setSimResult: (result: { readonly value: unknown } | null) => void;
-  readonly setValidationReport: (report: ValidationReport | null) => void;
+  readonly ruleKey: string;
+  readonly draft: TableDraft;
+  /** False when the company switched the rule off; undefined while that is not known. */
+  readonly asked: boolean | undefined;
+  /** The server's findings about the saved rule; null when they no longer hold. */
+  readonly onReport: (report: ValidationReport | null) => void;
 }) {
   const toast = useToast();
   const [running, setRunning] = useState<StudioAction | null>(null);
-  const [pendingDelete, setPendingDelete] = useState<DecisionTableRow | null>(null);
-  const [pendingRestore, setPendingRestore] = useState<WorkflowRevision | null>(null);
-  const [pendingLiveRestore, setPendingLiveRestore] = useState<WorkflowRevision | null>(null);
-  const [publishOpen, setPublishOpen] = useState(false);
-  const [createCustomOpen, setCreateCustomOpen] = useState(false);
+  const own = isHookRule(ruleKey) || isCustomRule(ruleKey);
 
-  const withBusy = async (
+  const perform = async (
     action: StudioAction,
-    work: () => Promise<void>,
+    work: () => Promise<Outcome>,
     fallback: string,
   ): Promise<boolean> => {
     setRunning(action);
     try {
-      await work();
+      const outcome = await work();
+      if (typeof outcome === 'string') toast.push(outcome, 'success');
+      else toast.push(...outcome);
       return true;
     } catch (err) {
-      toast.push(failure(err, fallback), 'error');
+      toast.push(errorMessage(err, fallback), 'error');
       return false;
     } finally {
       setRunning(null);
     }
   };
 
-  const evaluate = async (mode: EvaluateMode) => {
-    if (!selectedKey) return;
-    setRunning(mode);
+  const changed = (kind: 'logic' | 'decision_table', id: string) => {
+    invalidateErpResources(LOGIC_KEY);
+    invalidateErpResources(DECISION_TABLES_ALL_KEY);
+    broadcastAutomationChange(kind, id);
+  };
+
+  const store = async (): Promise<void> => {
+    const { id, version, session, doc, graph } = draft;
+    const name = draft.name.trim();
     try {
-      const input = simInput.trim() ? (JSON.parse(simInput) as Record<string, unknown>) : {};
-      setSimResult({ value: await evaluateRule(selectedKey, mode, input) });
-      toast.push(mode === 'simulate' ? 'Simulation completed' : 'Rule executed live', 'success');
+      const stored = await saveDecisionTable(ruleKey, id, name, draftContent(draft), version);
+      draft.saved(session, { name, doc, graph }, stored);
+      onReport(null);
+      changed('decision_table', stored.id || id);
     } catch (err) {
-      setSimResult({ value: { error: failure(err, 'Failed') } });
-      toast.push(failure(err, 'Evaluation failed'), 'error');
-    } finally {
-      setRunning(null);
+      if (!isVersionConflict(err)) throw err;
+      invalidateErpResources(LOGIC_KEY);
+      throw new Error(id ? CHANGED_ELSEWHERE : errorMessage(err, CHANGED_ELSEWHERE), {
+        cause: err,
+      });
     }
   };
 
-  const validate = () => {
-    if (!selectedKey) return;
-    void withBusy(
-      'validate',
-      async () => {
-        const report = parseValidationReport(await validateRule(selectedKey));
-        setValidationReport(report);
-        const warningCount = report.issues.filter((i) => i.severity === 'warning').length;
-        toast.push(
-          !report.valid
-            ? 'Validation failed — inspect diagnostics below'
-            : warningCount > 0
-              ? `Valid with ${warningCount} lint warning${warningCount === 1 ? '' : 's'}`
-              : 'Rule bundle valid',
-          !report.valid ? 'warn' : warningCount > 0 ? 'warn' : 'success',
-        );
-      },
-      'Validation failed',
-    );
-  };
-
-  const createCustomTable = (logicKey: string, name: string, doc: DecisionTableDoc) =>
-    withBusy(
-      'create-custom',
-      async () => {
-        const jdm = gridToJdm(doc, name);
-        const stored = await saveDecisionTable(logicKey, '', name, jdm);
-        setCreateCustomOpen(false);
-        toast.push(`Custom table "${name}" created`, 'success');
-        invalidateErpResources(LOGIC_KEY);
-        invalidateErpResources(DECISION_TABLES_ALL_KEY);
-        broadcastAutomationChange('decision_table', stored.id);
-        draftRule.current = { chosen: logicKey, rule: logicKey };
-        setChosenKey(logicKey);
-        setTab('tables');
-        setValidationReport(null);
-        draft.edit({
-          id: stored.id,
-          name,
-          content: jdm,
-          state: 'draft',
-          version: stored.version,
-        });
-      },
-      'Could not create custom decision table',
-    );
-
-  const publish = (summary?: string) => {
-    if (!selectedKey) return;
-    void withBusy(
-      'publish',
-      async () => {
-        try {
-          const outcome = await publishRule(selectedKey, summary);
-          setPublishOpen(false);
-          setValidationReport(null);
-          toast.push(
-            outcome === 'pending'
-              ? 'Submitted for approval. The rule goes live once a reviewer approves it.'
-              : 'Business rule published',
-            'success',
-          );
-          invalidateErpResources(LOGIC_KEY);
-          invalidateErpResources(DECISION_TABLES_ALL_KEY);
-          broadcastAutomationChange('logic', selectedKey);
-        } catch (err) {
-          if (err instanceof ErpApiError && err.status === 422 && err.details) {
-            const report = parseValidationReport(err.details);
-            if (!report.valid || report.issues.length > 0 || report.checks.length > 0) {
-              setValidationReport(report);
-              setPublishOpen(false);
-            }
-          }
-          throw err;
-        }
-      },
-      'Publish failed',
-    );
-  };
-
-  const saveTable = () => {
-    const name = draft.name.trim();
-    if (!selectedKey || !name || draft.locked) return;
-    const { id, version, session, doc, graph } = draft;
-    void withBusy(
+  const save = () =>
+    perform(
       'save',
       async () => {
+        await store();
+        return 'Saved as a draft. It decides nothing until you publish it.';
+      },
+      'Could not save the rule.',
+    );
+
+  /** Saves what is not saved, then asks the server what would stop the rule from being published. */
+  const check = () =>
+    perform(
+      'check',
+      async () => {
+        if (draft.unsaved) await store();
+        const report = await validateRule(ruleKey);
+        onReport(report);
+        return report.valid
+          ? 'Checked. The rule can be published.'
+          : ['Checked. Something has to be put right before it can be published.', 'warn'];
+      },
+      'Could not check the rule.',
+    );
+
+  /** Saves what is not saved, then publishes it; what stops it goes to `onReport`. */
+  const publish = (summary: string) =>
+    perform(
+      'publish',
+      async () => {
+        if (draft.unsaved) await store();
         try {
-          const stored = await saveDecisionTable(
-            selectedKey,
-            id,
-            name,
-            graph ? graphToJdm(graph) : gridToJdm(doc, name),
-            version,
-          );
-          draft.saved(session, { name, doc, graph }, stored);
+          const outcome = await publishRule(ruleKey, summary);
+          onReport(null);
+          changed('logic', ruleKey);
+          if (outcome === 'pending') {
+            return 'Sent for approval. It decides once somebody else approves it.';
+          }
+          if (asked === false) return 'Published. It decides once “Ask this rule” is on.';
+          return own
+            ? 'Published. The rule is on and decides from now on.'
+            : 'Published. Your version decides from now on.';
         } catch (err) {
-          if (!id || !isVersionConflict(err)) throw err;
-          invalidateErpResources(logicTablesKey(selectedKey));
+          const report = refusedReport(err);
+          if (!report) throw err;
+          onReport(report);
           throw new Error(
-            'Someone changed this table after you opened it. Open it again from the saved tables to see their version.',
+            'It was not published: something in the rule has to be put right first.',
+            {
+              cause: err,
+            },
           );
         }
-        const noun = graph ? 'Decision tree' : 'Decision table';
-        setValidationReport(null);
-        toast.push(id ? `${noun} updated` : `${noun} created`, 'success');
-        invalidateErpResources(logicTablesKey(selectedKey));
-        invalidateErpResources(DECISION_TABLES_ALL_KEY);
-        broadcastAutomationChange('decision_table', id || selectedKey);
       },
-      'Could not save decision table',
+      'Could not publish the rule.',
     );
-  };
+
+  const turnOff = () =>
+    perform(
+      'turn-off',
+      async () => {
+        await unpublishRule(ruleKey);
+        changed('logic', ruleKey);
+        return own
+          ? 'The rule is off and decides nothing. What you wrote is kept.'
+          : 'Your version no longer decides. What you wrote is kept as a draft.';
+      },
+      'Could not turn the rule off.',
+    );
+
+  const deleteRule = () =>
+    perform(
+      'delete',
+      async () => {
+        await deleteRuleDraft(ruleKey);
+        draft.close();
+        onReport(null);
+        changed('logic', ruleKey);
+        return own ? 'The rule was deleted.' : 'Your draft was deleted.';
+      },
+      own ? 'Could not delete the rule.' : 'Could not delete your draft.',
+    );
 
   const removeTable = (table: DecisionTableRow) =>
-    void withBusy(
+    perform(
       'delete',
       async () => {
         await deleteDecisionTable(table.id);
-        setPendingDelete(null);
-        if (draft.id === table.id) draft.startNew();
-        setValidationReport(null);
-        toast.push(`${table.name || 'The decision table'} was deleted.`, 'success');
-        invalidateErpResources(logicTablesKey(selectedKey));
-        invalidateErpResources(DECISION_TABLES_ALL_KEY);
-        if (isCustomRule(selectedKey)) invalidateErpResources(LOGIC_KEY);
-        broadcastAutomationChange('decision_table', table.id);
+        if (draft.id === table.id) draft.close();
+        onReport(null);
+        changed('decision_table', table.id);
+        return `${table.name || 'The table'} was deleted.`;
       },
-      'Could not delete decision table',
+      'Could not delete the table.',
     );
 
-  const toggleRuleSwitch = (key: string, enabled: boolean) =>
-    void withBusy(
+  const switchRule = (on: boolean) =>
+    perform(
       'switch',
       async () => {
-        await setRuleSwitch(key, enabled);
-        toast.push(`${key} ${enabled ? 'enabled' : 'disabled'}`, 'success');
-        invalidateErpResources(SETTINGS_INFO_KEY);
-        invalidateErpResources(LOGIC_KEY);
-        broadcastAutomationChange('logic', key);
+        await setRuleSwitch(ruleKey, on);
+        changed('logic', ruleKey);
+        return on
+          ? 'The rule is asked again.'
+          : 'The rule is not asked. The ERP decides without it.';
       },
-      'Could not update rule switch',
+      'Could not change the switch.',
     );
 
-  const restoreRevision = (revision: WorkflowRevision) => {
-    if (!selectedKey) return;
-    void withBusy(
+  const restoreRevision = (revision: WorkflowRevision) =>
+    perform(
       'restore',
       async () => {
-        await restoreLogicRevision(selectedKey, revision.id);
-        setPendingRestore(null);
-        toast.push('Revision restored into draft', 'success');
-        invalidateErpResources(LOGIC_KEY);
-        broadcastAutomationChange('logic', selectedKey);
+        await restoreLogicRevision(ruleKey, revision.id);
+        draft.close();
+        onReport(null);
+        changed('logic', ruleKey);
+        return `Version ${revision.version} is in the editor. Publish it to put it into use.`;
       },
-      'Restore failed',
+      'Could not open that version.',
     );
-  };
 
-  const requestLiveRestore = (revision: WorkflowRevision) => {
-    if (!selectedKey) return;
-    void withBusy(
+  const requestLiveRestore = (revision: WorkflowRevision, waits: boolean) =>
+    perform(
       'live-restore',
       async () => {
-        await requestLogicLiveRestore(
-          selectedKey,
-          revision.id,
-          `Live rollback to v${revision.version} from ERP Logic Studio`,
-        );
-        setPendingLiveRestore(null);
-        toast.push(`Requested live rollback to v${revision.version}`, 'success');
-        invalidateErpResources(LOGIC_KEY);
-        broadcastAutomationChange('logic', selectedKey);
+        await requestLogicLiveRestore(ruleKey, revision.id, `Back to version ${revision.version}`);
+        changed('logic', ruleKey);
+        if (waits) {
+          return `Sent for approval. Version ${revision.version} decides once somebody else approves it.`;
+        }
+        return asked === false
+          ? `Version ${revision.version} is published again. It decides once “Ask this rule” is on.`
+          : `Version ${revision.version} decides again.`;
       },
-      'Live rollback request failed',
+      'Could not put that version back into use.',
     );
-  };
 
   const installTemplate = (template: LogicTemplate) =>
-    void withBusy(
+    perform(
       'install',
       async () => {
         await installLogicTemplate(template.id);
-        toast.push(`Installed ${template.name}`, 'success');
-        invalidateErpResources(LOGIC_KEY);
+        draft.close();
+        onReport(null);
+        changed('logic', ruleKey);
+        return `${template.name} is in the editor. Publish it to put it into use.`;
       },
-      'Install failed',
+      'Could not use that example.',
+    );
+
+  /** Asks the version in use, for real: its steps do what they do, and the run is kept. */
+  const execute = (told: Readonly<Record<string, unknown>>) =>
+    perform(
+      'execute',
+      async () => {
+        await evaluateRule(ruleKey, 'execute', { ...told });
+        invalidateErpResources(logicExecutionsKey(ruleKey));
+        return 'Done. The run is under “What it decided”.';
+      },
+      'The rule could not be run.',
     );
 
   return {
     running,
     busy: running !== null,
-    pendingDelete,
-    setPendingDelete,
-    pendingRestore,
-    setPendingRestore,
-    pendingLiveRestore,
-    setPendingLiveRestore,
-    publishOpen,
-    setPublishOpen,
-    createCustomOpen,
-    setCreateCustomOpen,
-    evaluate,
-    validate,
-    createCustomTable,
+    save,
+    check,
     publish,
-    saveTable,
+    turnOff,
+    deleteRule,
     removeTable,
-    toggleRuleSwitch,
+    switchRule,
     restoreRevision,
     requestLiveRestore,
     installTemplate,
+    execute,
   };
 }
+
+export type RuleActions = ReturnType<typeof useLogicStudioActions>;

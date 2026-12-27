@@ -1,5 +1,4 @@
 import { erpRequest } from '@erp-platform/api/client';
-import { matchTerms } from '@erp/kit/termSearch';
 import { unwrapData } from '@erp-platform/api/http';
 import { backendNodeToCanvas } from './graph';
 import type { BackendNode, WorkflowNodeData, WorkflowNodeKind } from './types';
@@ -106,22 +105,6 @@ export function parseTemplates(payload: unknown): WorkflowTemplate[] {
 }
 
 export type TemplateFilter = 'all' | 'builtin' | 'library' | 'own';
-
-/** Search over name, description and tags, narrowed to built-in, the LinearBits library, or the organization's own. */
-export function filterTemplates(
-  templates: readonly WorkflowTemplate[],
-  query: string,
-  filter: TemplateFilter,
-): WorkflowTemplate[] {
-  const matches = matchTerms(query);
-  return templates.filter((template) => {
-    if (filter === 'builtin' && template.source !== 'builtin') return false;
-    if (filter === 'library' && template.source !== 'platform') return false;
-    if (filter === 'own' && (template.source === 'builtin' || template.source === 'platform'))
-      return false;
-    return matches(template.name, template.description, ...template.tags);
-  });
-}
 
 export const TEMPLATES_KEY = 'workflow:templates';
 

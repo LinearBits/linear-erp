@@ -1,22 +1,44 @@
 import type { ReactNode } from 'react';
 import { Chip, chromeText, cn } from '@linearbits/sdk/ui';
+import { Timestamp } from '@erp/components/Timestamp';
 import { humanize } from '@erp/kit/entity';
 import type { WorkflowRevision } from '../lib/workflowApi';
-import { Timestamp } from '@erp/components/Timestamp';
+
+const STATUS_WORDS: Readonly<Record<string, string>> = {
+  published: 'Published',
+  superseded: 'Replaced',
+  pending_approval: 'Waits for approval',
+  rejected: 'Sent back',
+};
+
+/** What the server writes when nobody said what changed. */
+const NOTHING_SAID: ReadonlySet<string> = new Set([
+  'Submit workflow for approval',
+  'Submit for approval',
+  'Saved workflow version',
+]);
+
+export const changeWords = (summary: string): string => (NOTHING_SAID.has(summary) ? '' : summary);
 
 /** Saved versions, newest first as the server lists them, each with an optional action. */
 export function RevisionList({
   revisions,
+  names,
   action,
   className,
 }: {
   readonly revisions: readonly WorkflowRevision[];
+  /** The names of the people who sent them, by id. */
+  readonly names?: ReadonlyMap<string, string> | undefined;
   readonly action?: ((revision: WorkflowRevision) => ReactNode) | undefined;
   readonly className?: string | undefined;
 }) {
   return (
-    <ul aria-label="Revisions" className={cn('divide-y divide-edge', className)}>
+    <ul aria-label="Versions" className={cn('divide-y divide-edge', className)}>
       {revisions.map((rev) => {
+        const by = rev.submittedBy ? names?.get(rev.submittedBy) : undefined;
+        const summary = changeWords(rev.summary);
+        const author = by && `${summary ? 'by' : 'By'} ${by}`;
         return (
           <li
             key={rev.id}
@@ -24,22 +46,34 @@ export function RevisionList({
           >
             <div className="min-w-0">
               <div className="flex items-center gap-2">
-                <span className={cn(chromeText.sm, 'font-mono font-medium text-ink tabular-nums')}>
-                  v{rev.version}
+                <span className={cn(chromeText.sm, 'font-medium text-ink tabular-nums')}>
+                  Version {rev.version}
                 </span>
-                <Chip tone={rev.status === 'published' ? 'good' : 'default'} icon={null}>
-                  {humanize(rev.status)}
+                <Chip
+                  tone={
+                    rev.status === 'published'
+                      ? 'good'
+                      : rev.status === 'pending_approval'
+                        ? 'warn'
+                        : 'default'
+                  }
+                  icon={null}
+                >
+                  {STATUS_WORDS[rev.status] ?? humanize(rev.status)}
                 </Chip>
               </div>
               <p className={cn(chromeText.xs, 'mt-0.5 text-ink3')}>
-                {rev.summary}
+                {[summary, author].filter(Boolean).join(' · ')}
                 {rev.createdAt && (
                   <>
-                    {' · '}
+                    {(summary || author) && ' · '}
                     <Timestamp value={rev.createdAt} />
                   </>
                 )}
               </p>
+              {rev.rejectionReason && (
+                <p className={cn(chromeText.xs, 'mt-0.5 text-ink2')}>“{rev.rejectionReason}”</p>
+              )}
             </div>
             {action?.(rev)}
           </li>

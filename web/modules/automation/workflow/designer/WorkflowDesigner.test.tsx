@@ -95,6 +95,7 @@ vi.mock('../lib/runs', async (importOriginal) => ({
   startTestRun: mocks.startTestRun,
 }));
 vi.mock('@erp/hooks/useErpSession', () => ({ useErpCan: () => () => true }));
+vi.mock('../components/usePeopleNames', () => ({ usePeopleNames: () => new Map() }));
 vi.mock('@erp/components/ErpPage', () => ({
   ErpPage: ({
     title,
@@ -114,12 +115,13 @@ vi.mock('@erp/components/ErpPage', () => ({
 
 import { usePageShortcuts } from '@erp/components/pageKeys';
 import { ErpApiError } from '@erp-platform/api/http';
-import { newWorkflowGraph } from '../lib/graph';
+import { canvasGraphToBackend, createWorkflowNode } from '../lib/graph';
 import { WorkflowDesigner } from './WorkflowDesigner';
 
 const DOC: WorkflowDocument = {
   id: 'w1',
   name: 'Invoice reminders',
+  tags: [],
   enabled: false,
   updatedAt: '2026-11-30T09:00:00.000000Z',
   draftStatus: 'draft',
@@ -129,7 +131,7 @@ const DOC: WorkflowDocument = {
   pendingRevisionId: '',
   canChange: true,
   issues: [],
-  ...newWorkflowGraph(),
+  ...canvasGraphToBackend({ nodes: [createWorkflowNode('trigger', { x: 0, y: 0 })], edges: [] }),
 };
 
 function renderDesigner() {
@@ -362,13 +364,13 @@ describe('WorkflowDesigner', () => {
     await act(async () => {
       fireEvent.click(screen.getByRole('button', { name: 'Save draft' }));
     });
-    const revisions = screen.getByRole('button', { name: 'Revisions' });
-    revisions.focus();
+    const versions = screen.getByRole('button', { name: 'Versions' });
+    versions.focus();
     await act(async () => {
       fail(new ErpApiError('The workflow changed since you opened it.', 409));
     });
     expect(screen.getByRole('button', { name: 'Reload their version' })).toBeTruthy();
-    expect(document.activeElement).toBe(revisions);
+    expect(document.activeElement).toBe(versions);
   });
 
   it('opens its own shortcuts on ?, which the ERP sheet deciding after every listener leaves', async () => {
@@ -520,7 +522,7 @@ describe('WorkflowDesigner', () => {
     mocks.crash = true;
     renderDesigner();
     expect(screen.getByText('Could not show the workflow canvas.')).toBeTruthy();
-    expect(screen.getByRole('button', { name: 'Revisions' })).toBeTruthy();
+    expect(screen.getByRole('button', { name: 'Versions' })).toBeTruthy();
     expect(mocks.reportCrash).toHaveBeenCalled();
     vi.mocked(console.error).mockRestore();
   });

@@ -1,9 +1,12 @@
 import { CheckCircle2Icon, DownloadIcon, LayoutTemplateIcon } from 'lucide-react';
 import { Btn, Chip, chromeText, cn, RADIUS_CTRL, RADIUS_SHELL } from '@linearbits/sdk/ui';
-import { countOf, formatCount } from '@erp/kit/format';
-import { triggerColumnLabel } from '../lib/stepKinds';
+import { countOf, formatCount, formatList } from '@erp/kit/format';
+import { MANUAL_EVENT } from '../lib/stepKinds';
+import { startWords } from '../lib/startEvents';
+import type { TemplateNeeds } from '../lib/templateNeeds';
 import { TEMPLATE_SOURCE_LABELS, type WorkflowTemplate } from '../lib/templates';
-import { KIND_VISUALS, stepIcon, stepSummary } from './visuals';
+import { stepSummary } from '../lib/stepWords';
+import { KIND_VISUALS, stepIcon } from './visuals';
 
 const SHOWN_STEPS = 6;
 
@@ -16,19 +19,34 @@ interface TemplateInstall {
 
 export interface TemplateItemProps {
   readonly template: WorkflowTemplate;
+  readonly needs: TemplateNeeds;
+  readonly appTitle: (app: string) => string;
   readonly canUse: boolean;
-  readonly busy: boolean;
-  readonly disabled: boolean;
   readonly onUse: () => void;
   readonly install?: TemplateInstall | undefined;
 }
 
-function startsWith(template: WorkflowTemplate): string {
+export function startsWith(template: WorkflowTemplate): string {
   const trigger = template.steps.find((step) => step.kind === 'trigger');
-  return trigger ? stepSummary('trigger', trigger.data) : triggerColumnLabel(template.trigger);
+  return trigger
+    ? stepSummary('trigger', trigger.data)
+    : startWords({ event: template.trigger || MANUAL_EVENT });
 }
 
-const actionSteps = (template: WorkflowTemplate) =>
+/** What has to be there, and what is left to fill in. */
+export function NeedsLines({ needs, appTitle }: Pick<TemplateItemProps, 'needs' | 'appTitle'>) {
+  const apps = needs.apps.map(appTitle);
+  if (apps.length === 0 && needs.toFillIn.length === 0) return null;
+  return (
+    <p className={cn(chromeText.xs, 'm-0 text-ink3')}>
+      {apps.length > 0 && `Works with ${formatList(apps)}.`}
+      {needs.toFillIn.length > 0 &&
+        ` You fill in: ${needs.toFillIn.map((label) => label.toLowerCase()).join(', ')}.`}
+    </p>
+  );
+}
+
+export const actionSteps = (template: WorkflowTemplate) =>
   template.steps.filter((step) => step.kind !== 'trigger');
 
 function TemplateTile({ size }: { readonly size: 'sm' | 'md' }) {
@@ -56,7 +74,7 @@ function SourceChip({ template }: { readonly template: WorkflowTemplate }) {
 }
 
 /** Install (library templates) and Use, aligned to the end of a card or row. */
-function TemplateActions({ template, canUse, busy, disabled, onUse, install }: TemplateItemProps) {
+function TemplateActions({ template, canUse, onUse, install }: TemplateItemProps) {
   return (
     <span className="ms-auto flex shrink-0 items-center gap-2">
       {install &&
@@ -68,7 +86,6 @@ function TemplateActions({ template, canUse, busy, disabled, onUse, install }: T
         ) : (
           <Btn
             variant="ghost"
-            disabled={disabled}
             loading={install.busy}
             aria-label={`Install ${template.name} into the workspace`}
             title="Add it to the workspace's own templates, for every company"
@@ -79,14 +96,8 @@ function TemplateActions({ template, canUse, busy, disabled, onUse, install }: T
           </Btn>
         ))}
       {canUse && (
-        <Btn
-          variant="primary"
-          disabled={disabled && !busy}
-          loading={busy}
-          aria-label={`Use template ${template.name}`}
-          onClick={onUse}
-        >
-          {busy ? 'Creating…' : 'Use template'}
+        <Btn variant="primary" aria-label={`Use template ${template.name}`} onClick={onUse}>
+          Use template
         </Btn>
       )}
     </span>
@@ -107,8 +118,8 @@ export function TemplateCard(props: TemplateItemProps) {
       <div className="flex items-start gap-2">
         <TemplateTile size="md" />
         <div className="min-w-0 flex-1">
-          <h2 className={cn(chromeText.sm, 'font-semibold text-ink')}>{template.name}</h2>
-          <p className={cn(chromeText.xs, 'truncate text-ink3')}>{startsWith(template)}</p>
+          <h3 className={cn(chromeText.sm, 'font-semibold text-ink')}>{template.name}</h3>
+          <p className={cn(chromeText.xs, 'line-clamp-2 text-ink3')}>{startsWith(template)}</p>
         </div>
         <SourceChip template={template} />
       </div>
@@ -144,12 +155,8 @@ export function TemplateCard(props: TemplateItemProps) {
           )}
         </ol>
       )}
+      <NeedsLines {...props} />
       <div className="mt-auto flex items-center gap-2 pt-1">
-        {template.tags.length > 0 && (
-          <span className={cn(chromeText.xs, 'min-w-0 flex-1 truncate text-ink3')}>
-            {template.tags.slice(0, 3).join(' · ')}
-          </span>
-        )}
         <TemplateActions {...props} />
       </div>
     </li>
@@ -164,13 +171,14 @@ export function TemplateRow(props: TemplateItemProps) {
     <li className="flex flex-wrap items-center gap-x-3 gap-y-1.5 px-[var(--erp-panel-pad,0.75rem)] py-2">
       <TemplateTile size="sm" />
       <div className="min-w-[12rem] flex-1">
-        <h2 className={cn(chromeText.sm, 'truncate font-semibold text-ink')}>{template.name}</h2>
+        <h3 className={cn(chromeText.sm, 'truncate font-semibold text-ink')}>{template.name}</h3>
         <p
           className={cn(chromeText.xs, 'truncate text-ink3')}
           title={template.description || undefined}
         >
           {startsWith(template)}
         </p>
+        <NeedsLines {...props} />
       </div>
       <SourceChip template={template} />
       <span className={cn(chromeText.xs, 'erp-num w-14 text-ink3')}>{countOf(steps, 'step')}</span>

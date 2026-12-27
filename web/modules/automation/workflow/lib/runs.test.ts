@@ -19,13 +19,13 @@ import {
   parseRunPage,
   retryRun,
   runCountLabel,
-  runHeadline,
   runListKey,
-  runModeLabel,
   runPageCount,
   runPresentation,
+  runStarted,
   runUnreadable,
   skipReasonLabel,
+  startRun,
   startTestRun,
   stepPresentation,
   type WorkflowRun,
@@ -57,7 +57,9 @@ const RUN = {
       inputs: { to: 'a@b.test' },
       startedAt: '2026-11-01T10:00:01Z',
       endedAt: '2026-11-01T10:00:04Z',
-      warnings: [{ code: 'missing_field', expression: 'entity.email' }],
+      errorCode: 'required_input_missing',
+      errorParams: { input: 'to' },
+      warnings: [{ code: 'missing_field', input: 'subject', expression: 'entity.email' }],
     },
     { status: 'completed' },
   ],
@@ -94,12 +96,26 @@ describe('run presentation', () => {
     expect(runPresentation('executing')).toMatchObject({ label: 'Running', live: true });
     expect(runPresentation('paused').phase).toBe('waiting');
     expect(runPresentation('nonsense')).toMatchObject({ phase: 'unknown', live: false });
+    const live = [
+      'submitted',
+      'executing',
+      'waiting',
+      'completed',
+      'error',
+      'cancelled',
+      'skipped',
+    ];
+    expect(live.filter((status) => runPresentation(status).live)).toEqual(live.slice(0, 3));
   });
 
   it('reads a step that has not started as not started, and a finished one as done', () => {
-    expect(stepPresentation('pending').label).toBe('Not started');
+    expect(stepPresentation('pending')).toMatchObject({ label: 'Not started', live: true });
     expect(stepPresentation(undefined).label).toBe('Not started');
-    expect(stepPresentation('completed')).toMatchObject({ label: 'Done', tone: 'good' });
+    expect(stepPresentation('completed')).toMatchObject({
+      label: 'Done',
+      tone: 'good',
+      live: false,
+    });
     expect(stepPresentation('error').label).toBe('Failed');
   });
 
@@ -118,14 +134,28 @@ describe('run presentation', () => {
     ]);
   });
 
-  it('labels modes and skip reasons in words', () => {
-    expect(runModeLabel('event')).toBe('ERP event');
-    expect(runModeLabel('test')).toBe('Test run');
-    expect(runModeLabel('bot_message')).toBe('Bot message');
-    expect(runModeLabel('')).toBe('');
-    expect(runHeadline('schedule')).toBe('Scheduled run');
-    expect(runHeadline('test')).toBe('Test run');
-    expect(runHeadline('')).toBe('Run');
+  it('says who or what started a run', () => {
+    const started = (mode: string, person = '', extra: Record<string, unknown> = {}) =>
+      runStarted(run({ mode, ...extra }), person);
+    expect(started('manual', 'Sara')).toBe('Sara');
+    expect(started('manual')).toBe('Started by hand');
+    expect(started('test', 'Sara')).toBe('Sara, as a test');
+    expect(started('test')).toBe('A test');
+    expect(started('retry', 'Sara')).toBe('Sara, as a retry');
+    expect(started('schedule')).toBe('On a schedule');
+    expect(started('webhook')).toBe('Another system');
+    expect(started('event', '', { workflowTrigger: 'invoice.paid' })).toBe(
+      'When an invoice is paid',
+    );
+    expect(
+      started('event', '', { workflowTrigger: 'entity.created', entityType: 'SalesOrder' }),
+    ).toBe('When a sales order is created');
+    expect(started('event')).toBe('A change in the ERP');
+    expect(started('bot_message')).toBe('Bot message');
+    expect(started('')).toBe('');
+  });
+
+  it('says why a step did not run', () => {
     expect(skipReasonLabel('branch_not_taken')).toBe('The branch it is on was not taken');
     expect(skipReasonLabel('new_reason')).toBe('New reason');
   });
@@ -143,9 +173,31 @@ describe('run records', () => {
       dataHidden: '',
     });
     expect(parsed.steps.map((s) => s.nodeId)).toEqual(['trigger', 'send']);
-    expect(parsed.steps[1]).toMatchObject({ attempt: 2, error: 'mail server refused' });
-    expect(parsed.steps[1]?.warnings[0]).toContain('{{entity.email}}');
-    expect(parsed.steps[0]?.inputs).toBeNull();
+    expect(parsed.steps[1]).toMatchObject({
+      attempt: 2,
+      error: 'mail server refused',
+      errorCode: 'required_input_missing',
+      errorParams: { input: 'to' },
+      warnings: [{ code: 'missing_field', input: 'subject', read: 'entity.email' }],
+    });
+    expect(parsed.steps[0]).toMatchObject({ inputs: null, errorCode: '', errorParams: {} });
+  });
+
+  it('reads the record a run is about and what starts its workflow', () => {
+    expect(
+      run({
+        entityType: 'Invoice',
+        entityId: 'inv-9',
+        entityName: 'INV-9',
+        workflowTrigger: 'invoice.overdue',
+      }),
+    ).toMatchObject({
+      entityType: 'Invoice',
+      entityId: 'inv-9',
+      entityName: 'INV-9',
+      trigger: 'invoice.overdue',
+    });
+    expect(run()).toMatchObject({ entityType: '', entityId: '', trigger: '' });
   });
 
   it('rejects rows without an id or a status', () => {
@@ -192,10 +244,26 @@ describe('run records', () => {
   });
 
   it('keys each list by everything it filters on', () => {
-    const base = { status: '' as const, workflowId: '', page: 1, size: 25, includeTest: false };
-    expect(runListKey(base)).not.toBe(runListKey({ ...base, includeTest: true }));
-    expect(runListKey(base)).not.toBe(runListKey({ ...base, status: 'error' }));
-    expect(runListKey(base).startsWith('workflow:runs:')).toBe(true);
+    const base = {
+      status: '' as const,
+      workflowId: '',
+      entityType: '',
+      entityId: '',
+      page: 1,
+      size: 25,
+      includeTest: false,
+    };
+    const others = [
+      { includeTest: true },
+      { status: 'error' as const },
+      { workflowId: 'wf-1' },
+      { entityType: 'Invoice' },
+      { entityType: 'Invoice', entityId: 'inv-9' },
+      { page: 2 },
+    ];
+    const keys = [base, ...others.map((other) => ({ ...base, ...other }))].map(runListKey);
+    expect(new Set(keys).size).toBe(keys.length);
+    expect(keys.every((key) => key.startsWith('workflow:runs:'))).toBe(true);
   });
 });
 
@@ -297,14 +365,31 @@ describe('runs API', () => {
     const page = await listRuns({
       status: 'error',
       workflowId: 'wf-1',
+      entityType: 'Invoice',
+      entityId: 'inv-9',
       page: 1,
       size: 25,
       includeTest: true,
     });
     expect(page.runs[0]?.id).toBe('run-1');
     expect(calls[0]?.path).toBe(
-      '/api/v1/workflow/tenants/t1/executions?page=1&size=25&status=error&workflowId=wf-1&includeTest=1',
+      '/api/v1/workflow/tenants/t1/executions?page=1&size=25&status=error&workflowId=wf-1&entityType=Invoice&entityId=inv-9&includeTest=1',
     );
+  });
+
+  // The API refuses an id without the kind of record it belongs to.
+  it('leaves the id of a record out when nobody said which kind it is', async () => {
+    const calls = installFetch(() => Response.json({ data: { executions: [], meta: {} } }));
+    await listRuns({
+      status: '',
+      workflowId: '',
+      entityType: '',
+      entityId: 'inv-9',
+      page: 1,
+      size: 25,
+      includeTest: false,
+    });
+    expect(calls[0]?.path).toBe('/api/v1/workflow/tenants/t1/executions?page=1&size=25');
   });
 
   it('retries from the start without a body, and from the failed step with one', async () => {
@@ -331,6 +416,18 @@ describe('runs API', () => {
     const started = await startTestRun('wf 1');
     expect(started).toMatchObject({ id: 'run-3', mode: 'test' });
     expect(calls[1]?.path).toBe('/api/v1/workflow/tenants/t1/workflows/wf%201/execute/dev');
+  });
+
+  it('starts a real run for the record it is about', async () => {
+    const calls = installFetch(() =>
+      Response.json({ data: { id: 'run-4', status: 'submitted' } }, { status: 202 }),
+    );
+    await startRun('wf 1', { entityType: 'Invoice', entityId: 'inv-9' });
+    expect(calls[0]?.path).toBe('/api/v1/workflow/tenants/t1/workflows/wf%201/execute');
+    expect(JSON.parse(String(calls[0]?.init.body))).toEqual({
+      entityType: 'Invoice',
+      entityId: 'inv-9',
+    });
   });
 
   it('fails a test run start that names no run', async () => {

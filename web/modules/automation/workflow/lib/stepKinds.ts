@@ -104,14 +104,6 @@ export const TRIGGER_EVENTS: readonly {
   { group: 'Support', value: 'support_case.sla_breached', label: 'Support case resolution late' },
 ];
 
-/** The trigger column of a stored workflow (`manual`, `scheduled`, a webhook, or the ERP event) as a label. */
-export function triggerColumnLabel(trigger: string): string {
-  if (!trigger || trigger === MANUAL_EVENT) return 'Started by hand';
-  if (trigger === 'scheduled') return 'On a schedule';
-  if (trigger.includes('webhook')) return 'Webhook';
-  return TRIGGER_EVENTS.find((e) => e.value === trigger)?.label ?? trigger;
-}
-
 // ── Delay ───────────────────────────────────────────────────────────────────
 
 const DELAY_UNIT_MS: Readonly<Record<DelayUnit, number>> = {
@@ -194,7 +186,7 @@ export function exitsOf(
 ): { plain: boolean; ports: WorkflowPort[] } {
   const error: WorkflowPort[] =
     FAILABLE_KINDS.has(kind) && data.onError === 'errorPath'
-      ? [{ id: ERROR_PORT, label: 'On error', tone: 'bad' }]
+      ? [{ id: ERROR_PORT, label: 'If it fails', tone: 'bad' }]
       : [];
   switch (kind) {
     case 'output':
@@ -204,8 +196,8 @@ export function exitsOf(
       return {
         plain: false,
         ports: [
-          { id: 'true', label: 'true', tone: 'good' },
-          { id: 'false', label: 'false', tone: 'bad' },
+          { id: 'true', label: 'Yes', tone: 'good' },
+          { id: 'false', label: 'No', tone: 'bad' },
         ],
       };
     case 'branch':

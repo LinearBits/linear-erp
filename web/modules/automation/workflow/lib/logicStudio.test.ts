@@ -121,7 +121,7 @@ describe('parseLogicRevisions', () => {
         id: 'x',
         version: '0',
         status: 'revision',
-        summary: 'Published rule update',
+        summary: '',
         createdAt: '',
       },
     ]);

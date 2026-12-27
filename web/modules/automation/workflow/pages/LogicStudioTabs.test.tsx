@@ -1,61 +1,140 @@
 // @vitest-environment happy-dom
-import { cleanup, render, screen } from '@testing-library/react';
-import { afterEach, describe, expect, it, vi } from 'vitest';
-import type { LogicTemplate } from '../lib/logicCatalog';
-import { SimulatorTab } from './LogicStudioTabs';
+import { cleanup, screen, within } from '@testing-library/react';
+import { afterEach, beforeEach, describe, expect, it } from 'vitest';
+import {
+  answers,
+  button,
+  entry,
+  openWorkspace,
+  ORDER_GUIDE,
+  press,
+  refuse,
+  sent,
+  show,
+  stored,
+  toast,
+  type,
+  writes,
+} from './ruleServer.testkit';
+import LogicStudioPage from './LogicStudioPage';
 
-const TEMPLATE: LogicTemplate = {
-  id: 'variant:pricing.resolve.simple',
-  logicKey: 'pricing.resolve',
-  name: 'Simple pricing',
-  description: '',
-  module: 'pricing',
-  source: 'variant',
-  tags: [],
-  hasGraph: true,
-  hasTable: false,
-  installable: true,
-};
+const ORDERS = 'record.salesorder.create';
+const PATH = '/erp/workflow/logic-studio';
+const open = (tab = 'revisions') =>
+  show(PATH, <LogicStudioPage />, `${PATH}?rule=${ORDERS}&tab=${tab}`);
 
-const READ = { error: null, loading: false, reload: () => undefined };
-
-function renderSimulator(mayEdit: boolean, templates: readonly LogicTemplate[]) {
-  render(
-    <SimulatorTab
-      ruleKey="pricing.resolve"
-      input="{}"
-      result={null}
-      templates={templates}
-      definition={{}}
-      definitionRead={READ}
-      mayEdit={mayEdit}
-      busy={false}
-      evaluating={null}
-      onInput={vi.fn()}
-      onEvaluate={vi.fn()}
-      onInstall={vi.fn()}
-    />,
+const table = (limit: string) =>
+  stored(
+    't1',
+    'Large orders',
+    ['total'],
+    ['allowed', 'message'],
+    [[limit, 'false', '"Ask the manager"']],
   );
-}
+const version = (number: number, status: string, limit: string, over = {}) => ({
+  id: `r${number}`,
+  revisionNumber: number,
+  status,
+  changeSummary: `Limit ${number}`,
+  submittedById: 'mona',
+  createdAt: `2026-12-${10 + number}T10:00:00Z`,
+  content: { tables: [table(limit)] },
+  ...over,
+});
+const versions = () =>
+  within(screen.getByRole('list', { name: 'Versions' })).getAllByRole('listitem');
 
+let rule: Record<string, unknown>;
+
+beforeEach(() => {
+  openWorkspace();
+  rule = {
+    key: ORDERS,
+    source: 'company_override',
+    tables: [table('> 2000')],
+    publishedRevisionId: 'r3',
+    hasUnpublishedChanges: false,
+  };
+  answers({
+    'GET /logic/catalog': () => ({
+      entries: [
+        entry(ORDERS, 'Large orders', {
+          source: 'company_override',
+          hook: { when: 'When a sales order is created' },
+        }),
+      ],
+    }),
+    [`GET /logic/${ORDERS}`]: () => rule,
+    [`GET /logic/${ORDERS}/guide`]: () => ORDER_GUIDE,
+    [`GET /logic/${ORDERS}/revisions`]: () => ({
+      revisions: [
+        version(3, 'published', '> 2000'),
+        version(2, 'rejected', '> 10', { rejectionReason: 'Too low' }),
+        version(1, 'superseded', '> 1000'),
+      ],
+    }),
+  });
+});
 afterEach(cleanup);
 
-describe('SimulatorTab', () => {
-  // A tenant default already applies to every company: the server refuses to install it.
-  it('offers Install only on templates that can be installed', () => {
-    renderSimulator(true, [
-      TEMPLATE,
-      { ...TEMPLATE, id: 'tenant-tier:1', name: 'Tenant default', installable: false },
-    ]);
-    expect(screen.getByRole('button', { name: 'Install Simple pricing' })).toBeTruthy();
-    expect(screen.queryByRole('button', { name: 'Install Tenant default' })).toBeNull();
-    expect(screen.getByText('Applies already')).toBeTruthy();
+describe('the versions of a rule', () => {
+  it('says who sent each, and what it changed against the one before it', async () => {
+    await open();
+    const [live, sentBack] = versions();
+    expect(live?.textContent).toContain('Published');
+    expect(live?.textContent).toContain('Mona Adel');
+    expect(sentBack?.textContent).toContain('“Too low”');
+    await press('What version 3 changed');
+    const sheet = screen.getByRole('dialog', { name: 'What version 3 changed' });
+    const changes = within(sheet).getByRole('list', { name: 'What changes' });
+    expect(changes.textContent).toContain('Total is more than 10');
+    expect(changes.textContent).toContain('Total is more than 2,000');
   });
 
-  it('lets a reader of the rules neither run nor install them', () => {
-    renderSimulator(false, [TEMPLATE]);
-    expect(screen.queryByRole('button', { name: 'Install Simple pricing' })).toBeNull();
-    expect(screen.getByRole('button', { name: 'Simulate' }).hasAttribute('disabled')).toBe(true);
-    expect(screen.getByRole('button', { name: 'Execute' }).hasAttribute('disabled')).toBe(true);
+  // The draft is what somebody wrote: it is not replaced without a word.
+  it('puts an earlier version into the editor after asking, in place of what was there', async () => {
+    const restore = `POST /logic/${ORDERS}/revisions/r1/restore-draft`;
+    answers({
+      [restore]: () => {
+        rule = {
+          ...rule,
+          tables: [{ ...table('> 1000'), version: 2 }],
+          hasUnpublishedChanges: true,
+        };
+        return {};
+      },
+    });
+    await open('tables');
+    type('Row 1 Total value', '7777');
+    await press('Versions');
+    await press('Write on from version 1');
+    const ask = screen.getByRole('alertdialog');
+    expect(ask.textContent).toContain('It takes the place of what you wrote for this rule');
+    expect(writes()).toEqual([]);
+    await press('Write on from it', ask);
+    expect(writes()).toEqual([restore]);
+    await press('The rule');
+    expect(screen.getByLabelText<HTMLInputElement>('Row 1 Total value').value).toBe('1000');
+  });
+
+  it('puts only a version that decided before back into use', async () => {
+    const back = `POST /logic/${ORDERS}/revisions/r1/request-live-restore`;
+    answers({ [back]: () => ({}) });
+    await open();
+    expect(button('Put version 3 back into use')).toBeNull();
+    expect(button('Put version 2 back into use')).toBeNull();
+    await press('Put version 1 back into use');
+    await press('Put it back', screen.getByRole('alertdialog'));
+    expect(writes()).toEqual([back]);
+    expect(sent(back)).toEqual({ changeSummary: 'Back to version 1' });
+    expect(toast).toHaveBeenLastCalledWith('Version 1 decides again.', 'success');
+  });
+
+  it('leaves somebody who may only look with looking', async () => {
+    refuse('workflowlogic:edit', 'workflowlogic:publish');
+    await open();
+    expect(button('What version 3 changed')).toBeTruthy();
+    expect(button(/^Write on from/)).toBeNull();
+    expect(button(/back into use$/)).toBeNull();
   });
 });

@@ -1,46 +1,59 @@
 // @vitest-environment happy-dom
-import { cleanup, fireEvent, render, screen } from '@testing-library/react';
-import { afterEach, describe, expect, it, vi } from 'vitest';
-import { diffRevisionContent, LogicRevisionDiffSheet } from './LogicRevisionDiffSheet';
+import { cleanup, screen, within } from '@testing-library/react';
+import { afterEach, beforeEach, expect, it, vi } from 'vitest';
+import { openWorkspace, ORDER_GUIDE, show, stored } from './ruleServer.testkit';
+import { parseRuleGuide } from '../lib/ruleFields';
+import type { WorkflowRevision } from '../lib/workflowApi';
+import { LogicRevisionDiffSheet } from './LogicRevisionDiffSheet';
 
+const words = parseRuleGuide(ORDER_GUIDE);
+const version = (number: string, rows: readonly (readonly string[])[]): WorkflowRevision => ({
+  id: `r${number}`,
+  version: number,
+  status: 'published',
+  summary: `Limit ${number}`,
+  createdAt: '2026-12-18T10:00:00Z',
+  content: {
+    tables: [stored('t1', 'Large orders', ['total'], ['allowed', 'message'], rows)],
+  },
+});
+const compare = (revision: WorkflowRevision, earlier?: WorkflowRevision) =>
+  show(
+    '/',
+    <LogicRevisionDiffSheet
+      revision={revision}
+      earlier={earlier}
+      words={words}
+      onClose={vi.fn()}
+    />,
+  );
+const sheet = () => screen.getByRole('dialog', { name: 'What version 2 changed' });
+
+beforeEach(openWorkspace);
 afterEach(cleanup);
 
-describe('LogicRevisionDiffSheet', () => {
-  it('detects added, removed, and changed JSON paths', () => {
-    const diffs = diffRevisionContent(
-      { threshold: 100, legacy: true, nested: { a: 1 } },
-      { threshold: 250, enabled: true, nested: { a: 2 } },
-    );
-    expect(diffs).toEqual([
-      { path: 'enabled', kind: 'added', after: 'true' },
-      { path: 'legacy', kind: 'removed', before: 'true' },
-      { path: 'nested.a', kind: 'changed', before: '1', after: '2' },
-      { path: 'threshold', kind: 'changed', before: '100', after: '250' },
-    ]);
-  });
+it('says what a version changed in the words of the rule, and shows the code only below', async () => {
+  await compare(
+    version('2', [['> 2000', 'false', '"Ask the manager"']]),
+    version('1', [['> 1000', 'false', '"Ask the manager"']]),
+  );
+  expect(sheet().textContent).toContain('Against version 1, the one before it');
+  expect(sheet().textContent).toContain('“Limit 2”');
+  const changes = within(sheet()).getByRole('list', { name: 'What changes' });
+  expect(changes.textContent).toContain('Total is more than 1,000');
+  expect(changes.textContent).toContain('Total is more than 2,000');
+  expect(changes.textContent).not.toContain('nodes');
+  expect(within(sheet()).getByText('For developers: as it is stored')).toBeTruthy();
+});
 
-  it('renders diff summary and entries when open', () => {
-    render(
-      <LogicRevisionDiffSheet
-        revision={{
-          id: 'rev-2',
-          version: '2',
-          status: 'published',
-          summary: 'Raise threshold',
-          createdAt: '2026-12-18T10:00:00Z',
-          content: { threshold: 250 },
-        }}
-        baseline={{ threshold: 100 }}
-        baselineLabel="v1"
-        onClose={vi.fn()}
-      />,
-    );
-    expect(screen.getByText('Compare v2 against v1')).toBeTruthy();
-    expect(screen.getByText('1 change')).toBeTruthy();
-    expect(screen.getByText('threshold')).toBeTruthy();
+it('says when a version changed nothing', async () => {
+  const rows = [['> 1000', 'false', '"Ask the manager"']];
+  await compare(version('2', rows), version('1', rows));
+  expect(sheet().textContent).toContain('It says the same as the version before it.');
+});
 
-    fireEvent.click(screen.getByRole('button', { name: 'Line diff' }));
-    expect(screen.getByText('v2 vs v1')).toBeTruthy();
-    expect(screen.getByRole('button', { name: 'Copy diff' })).toBeTruthy();
-  });
+it('shows the first version as new', async () => {
+  await compare(version('2', [['> 1000', 'false', '"Ask the manager"']]));
+  expect(sheet().textContent).toContain('It is the first version');
+  expect(within(sheet()).getByRole('list', { name: 'What changes' }).textContent).toContain('New');
 });

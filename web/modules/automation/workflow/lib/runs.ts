@@ -2,6 +2,9 @@ import { humanize } from '@erp/kit/entity';
 import { countOf, formatCount } from '@erp/kit/format';
 import { erpRequest } from '@erp-platform/api/client';
 import { ErpApiError, unwrapData } from '@erp-platform/api/http';
+import type { RunStart } from './runSubject';
+import { startWords } from './startEvents';
+import { MANUAL_EVENT } from './stepKinds';
 import type { BackendNode } from './types';
 import { finiteNumber, objects, record, text } from './value';
 import { tenantPath } from './workflowApi';
@@ -104,33 +107,29 @@ export const RUN_STATUS_TABS = [
 
 export type RunStatusTab = (typeof RUN_STATUS_TABS)[number]['value'];
 
-const MODE_LABELS: Readonly<Record<string, string>> = {
-  manual: 'Manual',
-  test: 'Test run',
-  schedule: 'Schedule',
-  event: 'ERP event',
-  webhook: 'Webhook',
-  retry: 'Retry',
-};
-
-/** How a run started, from its `mode`. */
-export function runModeLabel(mode: unknown): string {
-  const raw = normalized(mode);
-  return MODE_LABELS[raw] ?? (raw ? humanize(raw) : '');
-}
-
-const RUN_HEADLINES: Readonly<Record<string, string>> = {
-  manual: 'Manual run',
-  test: 'Test run',
-  schedule: 'Scheduled run',
-  event: 'Run on an ERP event',
-  webhook: 'Webhook run',
-  retry: 'Retry',
-};
-
-/** What kind of run it was, as a page lede starts: "Scheduled run", "Test run". */
-export function runHeadline(mode: unknown): string {
-  return RUN_HEADLINES[normalized(mode)] ?? 'Run';
+/**
+ * What started a run: the person, the event, or the clock. `person` is their
+ * name, empty when nobody signed in did or the viewer may not see who.
+ */
+export function runStarted(run: WorkflowRun, person: string): string {
+  switch (run.mode) {
+    case 'manual':
+      return person || 'Started by hand';
+    case 'test':
+      return person ? `${person}, as a test` : 'A test';
+    case 'retry':
+      return person ? `${person}, as a retry` : 'A retry';
+    case 'schedule':
+      return 'On a schedule';
+    case 'webhook':
+      return 'Another system';
+    case 'event':
+      return run.trigger && run.trigger !== MANUAL_EVENT
+        ? startWords({ event: run.trigger, entityType: run.entityType })
+        : 'A change in the ERP';
+    default:
+      return run.mode ? humanize(run.mode) : '';
+  }
 }
 
 const SKIP_REASONS: Readonly<Record<string, string>> = {
@@ -149,10 +148,22 @@ export function skipReasonLabel(reason: string): string {
 
 // ── Records ─────────────────────────────────────────────────────────────────
 
+/** Something a step got through that its author should know: a field it read was not there. */
+export interface StepWarning {
+  readonly code: string;
+  /** The input of the step that was left blank. */
+  readonly input: string;
+  /** What it read, as template text without its braces. */
+  readonly read: string;
+}
+
 export interface RunStepRecord {
   readonly nodeId: string;
   readonly status: string;
   readonly error: string;
+  /** Why the step failed, as the engine names it; empty for a step that did not. */
+  readonly errorCode: string;
+  readonly errorParams: Readonly<Record<string, unknown>>;
   readonly skipReason: string;
   readonly attempt: number;
   readonly inputs: Readonly<Record<string, unknown>> | null;
@@ -161,7 +172,7 @@ export interface RunStepRecord {
   readonly endedAt: string;
   readonly durationMs: number | null;
   readonly itemCount: number;
-  readonly warnings: readonly string[];
+  readonly warnings: readonly StepWarning[];
   readonly reusedFrom: string;
 }
 
@@ -176,8 +187,13 @@ export interface WorkflowRun {
   readonly startedAt: string;
   readonly endedAt: string;
   readonly createdAt: string;
+  /** The record the run is about; empty when it is about none. */
   readonly entityType: string;
+  readonly entityId: string;
   readonly entityName: string;
+  /** What starts its workflow: an event, `manual`, `scheduled`. */
+  readonly trigger: string;
+  /** The id of the person who started it; empty for an automatic run. */
   readonly startedBy: string;
   readonly parameters: Readonly<Record<string, unknown>> | null;
   /** Why step data was withheld from this reader; empty when nothing was. */
@@ -192,15 +208,6 @@ function nonEmpty(value: unknown): Readonly<Record<string, unknown>> | null {
   return Object.keys(row).length > 0 ? row : null;
 }
 
-function warningText(value: Record<string, unknown>): string {
-  const code = text(value['code']);
-  const where = text(value['expression']) || text(value['path']);
-  if (code === 'missing_field' && where) {
-    return `{{${where}}} read a field the record does not have, so it was left blank`;
-  }
-  return humanize(code || 'warning');
-}
-
 function parseStep(value: Record<string, unknown>): RunStepRecord | null {
   const nodeId = text(value['nodeId']);
   if (!nodeId) return null;
@@ -209,6 +216,8 @@ function parseStep(value: Record<string, unknown>): RunStepRecord | null {
     nodeId,
     status: normalized(value['status']) || 'pending',
     error: text(value['error']),
+    errorCode: text(value['errorCode']),
+    errorParams: record(value['errorParams']),
     skipReason: text(value['skipReason']),
     attempt: finiteNumber(value['attempt']) ?? 0,
     inputs: nonEmpty(value['inputs']),
@@ -217,7 +226,11 @@ function parseStep(value: Record<string, unknown>): RunStepRecord | null {
     endedAt: text(value['endedAt']),
     durationMs: finiteNumber(value['durationMs']),
     itemCount: Array.isArray(items) ? items.length : 0,
-    warnings: objects<Record<string, unknown>>(value['warnings']).map(warningText),
+    warnings: objects<Record<string, unknown>>(value['warnings']).map((warning) => ({
+      code: text(warning['code']),
+      input: text(warning['input']),
+      read: text(warning['expression']) || text(warning['path']),
+    })),
     reusedFrom: text(value['reusedFrom']),
   };
 }
@@ -240,7 +253,9 @@ export function parseRun(value: unknown): WorkflowRun | null {
     endedAt: text(row['endedAt']),
     createdAt: text(row['createdAt']),
     entityType: text(row['entityType']),
+    entityId: text(row['entityId']),
     entityName: text(row['entityName']),
+    trigger: text(row['workflowTrigger']),
     startedBy: text(row['startedBy']),
     parameters: nonEmpty(row['parameters']),
     dataHidden:
@@ -305,6 +320,10 @@ export const RUNS_KEY = 'workflow:runs:';
 export interface RunListFilter {
   readonly status: RunStatusTab;
   readonly workflowId: string;
+  /** Runs about records of this type; empty for every run. */
+  readonly entityType: string;
+  /** One record of `entityType`; empty for all of them. */
+  readonly entityId: string;
   /** One-based. */
   readonly page: number;
   readonly size: number;
@@ -312,7 +331,8 @@ export interface RunListFilter {
 }
 
 export function runListKey(filter: RunListFilter): string {
-  return `${RUNS_KEY}list:${filter.status}|${filter.workflowId}|${filter.page}|${filter.size}|${filter.includeTest ? 1 : 0}`;
+  const { status, workflowId, entityType, entityId, page, size, includeTest } = filter;
+  return `${RUNS_KEY}list:${[status, workflowId, entityType, entityId, page, size, includeTest ? 1 : 0].join('|')}`;
 }
 
 export const runKey = (id: string) => `${RUNS_KEY}run:${id}`;
@@ -334,6 +354,8 @@ export async function listRuns(filter: RunListFilter, signal?: AbortSignal): Pro
       size: filter.size,
       status: filter.status,
       workflowId: filter.workflowId,
+      entityType: filter.entityType,
+      entityId: filter.entityType && filter.entityId,
       includeTest: filter.includeTest ? 1 : undefined,
     },
     signal,
@@ -366,15 +388,20 @@ export async function cancelRun(id: string): Promise<boolean> {
   return answer['cancelled'] === true;
 }
 
+const executePath = (workflowId: string, tail = '') =>
+  tenantPath(`/workflows/${encodeURIComponent(workflowId)}/execute${tail}`);
+
 /**
  * `POST /workflows/{id}/execute/dev`: a test run of the saved draft, on or
  * off. It stays out of the run history unless test runs are asked for.
  */
-export async function startTestRun(workflowId: string): Promise<WorkflowRun> {
+export async function startTestRun(workflowId: string, start: RunStart = {}): Promise<WorkflowRun> {
   return requireRun(
-    await erpRequest(tenantPath(`/workflows/${encodeURIComponent(workflowId)}/execute/dev`), {
-      method: 'POST',
-      body: {},
-    }),
+    await erpRequest(executePath(workflowId, '/dev'), { method: 'POST', body: start }),
   );
+}
+
+/** `POST /workflows/{id}/execute`: a real run of a workflow that is on. */
+export async function startRun(workflowId: string, start: RunStart = {}): Promise<WorkflowRun> {
+  return requireRun(await erpRequest(executePath(workflowId), { method: 'POST', body: start }));
 }

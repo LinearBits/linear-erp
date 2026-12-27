@@ -1,5 +1,5 @@
 import { useCallback, useMemo, useRef, useState, type ReactNode } from 'react';
-import { Link, useNavigate, useParams } from 'react-router-dom';
+import { useNavigate, useParams } from 'react-router-dom';
 import {
   ArrowLeftIcon,
   CircleStopIcon,
@@ -9,9 +9,9 @@ import {
   WorkflowIcon,
 } from 'lucide-react';
 import { Btn, chromeText, cn, EmptyState, Notice, useToast } from '@linearbits/sdk/ui';
-import { erpModulePath } from '@erp/erpPaths';
+import { workflowDesignerPath, workflowRunPath } from '@erp/components/automationPaths';
 import { ButtonLink } from '@erp/components/ButtonLink';
-import { humanize } from '@erp/kit/entity';
+import { CopyButton } from '@erp/components/CopyButton';
 import { ErpLoading } from '@erp/components/ErpLoading';
 import { ErpPage } from '@erp/components/ErpPage';
 import { useFocusRescue } from '@erp/components/focusRescue';
@@ -24,8 +24,11 @@ import { invalidateErpResources, useErpResource } from '@erp-platform/api/useErp
 import { useErpCan } from '@erp/hooks/useErpSession';
 import { useScreenPref } from '@erp/hooks/useScreenPref';
 import { countOf, formatCount, formatDateTime } from '@erp/kit/format';
+import { useAutomationCatalog } from '../lib/automationCatalog';
+import { runsPath } from '../lib/paths';
 import {
   buildRunSteps,
+  failedStepId,
   formatDuration,
   runDurationMs,
   summarizeRunSteps,
@@ -37,32 +40,33 @@ import {
   getRun,
   retryRun,
   runKey,
-  runHeadline,
-  runModeLabel,
   runPresentation,
+  runStarted,
   RUNS_KEY,
   type WorkflowRun,
 } from '../lib/runs';
+import { stepResult } from '../lib/stepResult';
+import { recordTitle } from '../lib/valueChoices';
 import { errorMessage, listWorkflows, WORKFLOWS_KEY } from '../lib/workflowApi';
 import { runWaterfall } from '../lib/waterfall';
-import { Alert } from '../components/Alert';
 import { JsonBlock } from '../components/JsonBlock';
 import { TextLink } from '../components/links';
+import { RecordLink } from '../components/RecordLink';
+import { RunFailure } from '../components/RunFailure';
 import { RunWaterfall } from '../components/RunWaterfall';
 import { RunStatusChip } from '../components/RunStatusChip';
 import { StepItem } from '../components/RunStepItem';
+import { usePeopleNames } from '../components/usePeopleNames';
 import { usePolling, WAITING_POLL_MS } from '../components/usePolling';
 import { WhenCell } from '../components/WhenCell';
 
 const LIVE_POLL_MS = 2000;
 
-const runPath = (id: string) => erpModulePath('workflow', `executions/${encodeURIComponent(id)}`);
-
 function Fact({ label, children }: { readonly label: string; readonly children: ReactNode }) {
   return (
     <div className="flex min-w-0 flex-col gap-0.5">
       <dt className={cn(chromeText.xs, 'text-ink3')}>{label}</dt>
-      <dd className={cn(chromeText.sm, 'm-0 min-w-0 truncate text-ink')}>{children}</dd>
+      <dd className={cn(chromeText.sm, 'm-0 min-w-0 wrap-anywhere text-ink')}>{children}</dd>
     </div>
   );
 }
@@ -75,6 +79,7 @@ export default function RunDetailPage() {
   const can = useErpCan();
   const resource = useErpResource(runId ? runKey(runId) : null, (signal) => getRun(runId, signal));
   const workflows = useErpResource(WORKFLOWS_KEY, listWorkflows);
+  const catalog = useAutomationCatalog();
   const [now, setNow] = useState(() => Date.now());
   const [busy, setBusy] = useState<'retry' | 'retry-failed' | 'cancel' | null>(null);
   const [confirmCancel, setConfirmCancel] = useState(false);
@@ -93,6 +98,10 @@ export default function RunDetailPage() {
   usePolling(live, tick, presentation?.phase === 'waiting' ? WAITING_POLL_MS : LIVE_POLL_MS);
 
   const steps = useMemo(() => (run ? buildRunSteps(run) : []), [run]);
+  const people = usePeopleNames([
+    run?.startedBy,
+    ...steps.map((step) => stepResult(step, catalog.data)?.person),
+  ]);
   const mayRun = can('workflows:manage');
 
   const retry = async (target: WorkflowRun, from: 'start' | 'failed') => {
@@ -104,7 +113,7 @@ export default function RunDetailPage() {
         from === 'failed' ? 'Retry started from the failed step.' : 'Retry started.',
         'success',
       );
-      void navigate(runPath(next.id));
+      void navigate(workflowRunPath(next.id));
     } catch (err) {
       toast.push(errorMessage(err, 'Could not retry this run.'), 'error');
     } finally {
@@ -132,7 +141,7 @@ export default function RunDetailPage() {
 
   const back = (
     <ButtonLink
-      to={erpModulePath('workflow', 'executions')}
+      to={runsPath()}
       variant="quiet"
       icon={<ArrowLeftIcon aria-hidden="true" className="size-3.5 rtl:-scale-x-100" />}
     >
@@ -156,7 +165,7 @@ export default function RunDetailPage() {
               noun="run"
               title="This run could not be opened"
               record={resource}
-              back={{ to: erpModulePath('workflow', 'executions'), label: 'All runs' }}
+              back={{ to: runsPath(), label: 'All runs' }}
             />
           </div>
         ) : (
@@ -173,9 +182,12 @@ export default function RunDetailPage() {
   const summary = summarizeRunSteps(steps);
   const waterfall = runWaterfall(run, steps, now);
   const duration = formatDuration(runDurationMs(run, now));
-  const mode = runModeLabel(run.mode);
   const failed = runPresentation(run.status).phase === 'failed';
+  const failedId = failedStepId(run);
   const started = formatDateTime(run.startedAt || run.createdAt);
+  const retryable = mayRun && canRetryRun(run.status);
+  // The server keeps no event to start from again half way.
+  const retryFromFailed = retryable && failed && run.mode !== 'event';
 
   return (
     <ErpPage
@@ -183,13 +195,13 @@ export default function RunDetailPage() {
       icon={PlayCircleIcon}
       eyebrow="Runs"
       title={name}
-      description={`${runHeadline(run.mode)}, ${started ? `started ${started}` : 'not started yet'}.`}
+      description={`${started ? `Started ${started}` : 'Not started yet'}${run.entityName ? ` for ${run.entityName}` : ''}.`}
       actions={
         <>
           {back}
           {run.workflowId && (
             <ButtonLink
-              to={erpModulePath('workflow', `canvas/${encodeURIComponent(run.workflowId)}`)}
+              to={workflowDesignerPath(run.workflowId)}
               variant="quiet"
               icon={<WorkflowIcon aria-hidden="true" className="size-3.5" />}
             >
@@ -208,9 +220,9 @@ export default function RunDetailPage() {
               Cancel run
             </Btn>
           )}
-          {mayRun && canRetryRun(run.status) && (
+          {retryable && (
             <>
-              {failed && run.mode !== 'event' && (
+              {retryFromFailed && (
                 <Btn
                   variant="ghost"
                   icon={<RotateCcwIcon aria-hidden="true" className="size-3.5" />}
@@ -265,22 +277,35 @@ export default function RunDetailPage() {
                 <span className="text-bad">{` · ${formatCount(summary.failed)} failed`}</span>
               )}
             </Fact>
-            <Fact label="Started by">{mode || '—'}</Fact>
-            {run.entityName && (
-              <Fact label={run.entityType ? humanize(run.entityType) : 'Record'}>
-                {run.entityName}
+            <Fact label="Started by">
+              {runStarted(run, people.get(run.startedBy) ?? '') || '—'}
+            </Fact>
+            {run.entityType && (
+              <Fact label={recordTitle(run.entityType)}>
+                <RecordLink entityType={run.entityType} id={run.entityId} name={run.entityName} />
+              </Fact>
+            )}
+            {run.entityType && run.entityId && (
+              <Fact label="Other runs">
+                <TextLink to={runsPath({ record: run.entityType, id: run.entityId })}>
+                  All runs for this record
+                </TextLink>
               </Fact>
             )}
             {run.retryOf && (
               <Fact label="Retry of">
-                <Link className="text-accent hover:underline" to={runPath(run.retryOf)}>
-                  The earlier run
-                </Link>
+                <TextLink to={workflowRunPath(run.retryOf)}>The earlier run</TextLink>
               </Fact>
             )}
           </ErpGrid>
         </ErpSection>
-        {run.error && <Alert tone="bad">{run.error}</Alert>}
+        {failed && (
+          <RunFailure
+            run={run}
+            step={steps.find((step) => step.nodeId === failedId)}
+            retries={retryFromFailed ? 'both' : retryable ? 'start' : 'none'}
+          />
+        )}
         {run.dataHidden && (
           <Notice
             compact
@@ -305,7 +330,7 @@ export default function RunDetailPage() {
           actions={
             steps.length > 0 && (
               <ErpSwitch
-                label="Show every step's data"
+                label="Show the data of every step"
                 checked={expandData}
                 onChange={setExpandData}
               />
@@ -319,11 +344,7 @@ export default function RunDetailPage() {
               title={live ? 'The run has not reported a step yet.' : 'This run reported no steps.'}
               action={
                 !live && run.workflowId ? (
-                  <TextLink
-                    to={erpModulePath('workflow', `canvas/${encodeURIComponent(run.workflowId)}`)}
-                  >
-                    Open the workflow
-                  </TextLink>
+                  <TextLink to={workflowDesignerPath(run.workflowId)}>Open the workflow</TextLink>
                 ) : undefined
               }
             />
@@ -334,17 +355,27 @@ export default function RunDetailPage() {
                   key={step.key}
                   step={step}
                   last={index === steps.length - 1}
+                  catalog={catalog.data}
+                  people={people}
+                  mayDecide={can('approvalworkflow:view')}
+                  runFailed={failed}
                   expandData={expandData}
                 />
               ))}
             </ol>
           )}
         </ErpSection>
-        {run.parameters && (
-          <ErpSection title="Run input" padded>
-            <JsonBlock label="Run input" value={run.parameters} />
-          </ErpSection>
-        )}
+        <ErpSection
+          title="For developers"
+          padded
+          actions={<CopyButton value={run.id} label="Copy the id of the run" text="Copy id" />}
+        >
+          {run.parameters ? (
+            <JsonBlock label="What the run started with" value={run.parameters} />
+          ) : (
+            <p className={cn(chromeText.xs, 'm-0 text-ink3')}>It started with nothing.</p>
+          )}
+        </ErpSection>
       </ErpStack>
       <ConfirmDialog
         open={confirmCancel}

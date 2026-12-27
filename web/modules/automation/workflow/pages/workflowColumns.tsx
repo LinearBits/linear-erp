@@ -1,0 +1,194 @@
+import { PlayIcon, Share2Icon, Trash2Icon } from 'lucide-react';
+import type { ReactNode } from 'react';
+import { Link } from 'react-router-dom';
+import { Btn, Chip, chromeText, cn, focusRing } from '@linearbits/sdk/ui';
+import type { DataTableColumn } from '@erp/components/DataTable';
+import { Timestamp } from '@erp/components/Timestamp';
+import { workflowRunPath } from '@erp/components/automationPaths';
+import { countOf, formatCount } from '@erp/kit/format';
+import { listedWords } from '../lib/publication';
+import { recordTitle } from '../lib/valueChoices';
+import type { WorkflowSummary } from '../lib/workflowApi';
+import type { WorkflowRow } from '../lib/workflowList';
+import { MANUAL_EVENT } from '../lib/stepKinds';
+import { EnabledSwitch } from '../components/EnabledSwitch';
+import { RunStatusChip } from '../components/RunStatusChip';
+import { WhenCell } from '../components/WhenCell';
+
+const NONE = <span className="text-ink3">—</span>;
+
+/** How the last run went, when, and how many of the last week's failed. */
+function LastRunCell({ lastRun, recent }: Pick<WorkflowSummary, 'lastRun' | 'recent'>) {
+  if (!lastRun) return <span className="text-ink3">Never</span>;
+  return (
+    <span className="flex min-w-0 flex-col items-start gap-0.5">
+      <Link
+        to={workflowRunPath(lastRun.id)}
+        className={cn(focusRing, 'inline-flex items-center gap-1.5 rounded-full')}
+        onClick={(event) => event.stopPropagation()}
+      >
+        <RunStatusChip status={lastRun.status} />
+        <span className={cn(chromeText.xs, 'text-ink3')}>
+          <Timestamp value={lastRun.at} show="relative" />
+          {lastRun.test && ', a test'}
+        </span>
+        <span className="sr-only">See the run</span>
+      </Link>
+      {recent.failed > 0 && (
+        <span className={cn(chromeText.xs, 'text-bad')}>
+          {`${formatCount(recent.failed)} of ${countOf(recent.runs, 'run')} failed this week`}
+        </span>
+      )}
+    </span>
+  );
+}
+
+function RowAction({
+  label,
+  title,
+  icon,
+  onRun,
+}: {
+  readonly label: string;
+  readonly title: string;
+  readonly icon: ReactNode;
+  readonly onRun: () => void;
+}) {
+  return (
+    <Btn
+      variant="quiet"
+      size="xs"
+      aria-label={label}
+      title={title}
+      icon={icon}
+      onClick={(event) => {
+        event.stopPropagation();
+        onRun();
+      }}
+    />
+  );
+}
+
+/** Whether somebody can start the workflow from the list. */
+const startsByHand = (row: WorkflowRow) =>
+  row.enabled && (row.trigger === '' || row.trigger === MANUAL_EVENT);
+
+export interface WorkflowColumnsContext {
+  readonly moduleTitle: (module: string) => string;
+  /** The workflow whose switch is being saved. */
+  readonly toggling: string | null;
+  readonly may: { readonly edit: boolean; readonly delete: boolean; readonly run: boolean };
+  readonly onToggle: (row: WorkflowRow, enabled: boolean) => void;
+  readonly onRun: (row: WorkflowRow) => void;
+  readonly onShare: (row: WorkflowRow) => void;
+  readonly onDelete: (row: WorkflowRow) => void;
+}
+
+export function workflowColumns({
+  moduleTitle,
+  toggling,
+  may,
+  onToggle,
+  onRun,
+  onShare,
+  onDelete,
+}: WorkflowColumnsContext): DataTableColumn<WorkflowRow>[] {
+  return [
+    {
+      key: 'name',
+      header: 'Name',
+      sortable: true,
+      render: (row) => (
+        <span className="flex min-w-0 flex-col">
+          <span className="truncate font-medium text-ink">{row.name}</span>
+          {row.description && (
+            <span className={cn(chromeText.xs, 'truncate text-ink3')}>{row.description}</span>
+          )}
+        </span>
+      ),
+    },
+    { key: 'starts', header: 'Starts', render: (row) => row.starts },
+    {
+      key: 'record',
+      header: 'Record',
+      render: (row) => (row.recordType ? recordTitle(row.recordType) : NONE),
+    },
+    {
+      key: 'app',
+      header: 'App',
+      render: (row) => (row.module ? moduleTitle(row.module) : NONE),
+    },
+    {
+      key: 'publication',
+      header: 'Version',
+      render: (row) => {
+        const words = listedWords(row);
+        return (
+          <span title={words.detail || undefined}>
+            <Chip tone={words.tone} icon={null}>
+              {words.label}
+            </Chip>
+          </span>
+        );
+      },
+    },
+    {
+      key: 'enabled',
+      header: 'On',
+      render: (row) => (
+        <EnabledSwitch
+          enabled={row.enabled}
+          busy={toggling === row.id}
+          disabled={!may.edit || !row.canChange}
+          label={`${row.enabled ? 'Turn off' : 'Turn on'} ${row.name}`}
+          onChange={(next) => onToggle(row, next)}
+        />
+      ),
+    },
+    {
+      key: 'lastRun',
+      header: 'Last run',
+      render: (row) => <LastRunCell lastRun={row.lastRun} recent={row.recent} />,
+    },
+    {
+      key: 'updatedAt',
+      header: 'Updated',
+      sortable: true,
+      render: (row) => <WhenCell value={row.updatedAt} show="relative" />,
+    },
+    {
+      key: 'actions',
+      header: 'Actions',
+      headerHidden: true,
+      align: 'right',
+      render: (row) => (
+        <span className="inline-flex items-center gap-0.5" data-print="hide">
+          {may.run && startsByHand(row) && (
+            <RowAction
+              label={`Run ${row.name} now`}
+              title="Run now"
+              icon={<PlayIcon aria-hidden="true" className="size-3.5" />}
+              onRun={() => onRun(row)}
+            />
+          )}
+          {may.edit && row.canShare && (
+            <RowAction
+              label={`Share ${row.name}`}
+              title="Share"
+              icon={<Share2Icon aria-hidden="true" className="size-3.5" />}
+              onRun={() => onShare(row)}
+            />
+          )}
+          {may.delete && row.canChange && (
+            <RowAction
+              label={`Delete ${row.name}`}
+              title="Delete"
+              icon={<Trash2Icon aria-hidden="true" className="size-3.5" />}
+              onRun={() => onDelete(row)}
+            />
+          )}
+        </span>
+      ),
+    },
+  ];
+}

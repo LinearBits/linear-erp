@@ -6,7 +6,6 @@ import {
   canvasGraphToBackend,
   canvasNodeToBackend,
   createWorkflowNode,
-  newWorkflowGraph,
 } from './graph';
 import { connectionRejection } from './graphConnections';
 import { exitsOf } from './stepKinds';
@@ -85,7 +84,11 @@ describe('loading a stored workflow', () => {
       entityType: 'Invoice',
       toStatus: 'paid',
     });
-    expect(steps[3]?.data.expression).toBe('entity.total > 1000');
+    expect(steps[3]?.data.conditions).toEqual({
+      source: '',
+      match: 'all',
+      lines: [{ field: 'total', compare: 'gt', value: { from: 'fixed', value: 1000 } }],
+    });
     expect(steps[4]?.data).toMatchObject({ delayAmount: 2, delayUnit: 'h' });
     expect(steps[5]?.data).toMatchObject({
       actionType: 'create_invoice',
@@ -256,12 +259,78 @@ describe('saving', () => {
     expect(saved.metadata).toEqual({ retries: '2' });
   });
 
+  it('writes a changed condition anew, leaving nothing of how it was stored', () => {
+    const inputsOf = (step: WorkflowNode) =>
+      Object.fromEntries(
+        (canvasNodeToBackend(step).inputs ?? []).map(({ name, value }) => [name, value]),
+      );
+    const stored = {
+      cel_expression: 'total != null && total > 1000 && status == "open"',
+      input: '{{node.find.outputs.record}}',
+    };
+    const typed = backendNodeToCanvas(node('if', 'erp-condition', stored));
+    expect(typed.data.expression).toBe(stored.cel_expression);
+    expect(inputsOf(edited(typed, { expression: 'total > 5' }))).toEqual({
+      cel_expression: 'total > 5',
+      input: stored.input,
+    });
+
+    const list = backendNodeToCanvas(
+      node('if', 'erp-condition', { ...stored, input: '{{node.find.outputs}}', note: 'mine' }),
+    );
+    expect(list.data.conditions?.source).toBe('find');
+    // Another title is no other condition.
+    expect(inputsOf(edited(list, { title: 'Large and open' }))).toEqual({
+      ...stored,
+      input: '{{node.find.outputs}}',
+      note: 'mine',
+    });
+    const [first] = list.data.conditions!.lines;
+    expect(
+      inputsOf(edited(list, { conditions: { source: '', match: 'all', lines: [first!] } })),
+    ).toEqual({ field: 'total', operator: 'gt', value: 1000, note: 'mine' });
+  });
+
+  it('edits a condition stored as field, operator and value', () => {
+    const step = backendNodeToCanvas(
+      node('if', 'erp-condition', { field: 'total', operator: 'gte', value: '500' }),
+    );
+    expect(step.type).toBe('condition');
+    const [line] = step.data.conditions!.lines;
+    const raised = { ...line!, value: { from: 'fixed' as const, value: 900 } };
+    expect(
+      canvasNodeToBackend(
+        edited(step, { conditions: { source: '', match: 'all', lines: [raised] } }),
+      ).inputs,
+    ).toEqual([
+      { name: 'field', value: 'total', type: 'string' },
+      { name: 'operator', value: 'gte', type: 'string' },
+      { name: 'value', value: 900, type: 'string' },
+    ]);
+  });
+
+  it('refuses an unfinished condition, naming the step', () => {
+    const step = {
+      ...createWorkflowNode('condition', at, {
+        conditions: { source: '', match: 'all', lines: [{ field: 'total', compare: 'gt' }] },
+      }),
+      id: 'if',
+    };
+    expect(() => canvasNodeToBackend(step)).toThrow(WorkflowGraphError);
+    try {
+      canvasNodeToBackend(step);
+    } catch (err) {
+      expect((err as WorkflowGraphError).nodeId).toBe('if');
+    }
+    expect(canvasNodeToBackend(createWorkflowNode('condition', at)).inputs).toBeUndefined();
+  });
+
   it('saves run settings and gives a step on its error path an error exit', () => {
     const step = createWorkflowNode('action', at, { onError: 'errorPath', retries: 9 });
     expect(canvasNodeToBackend(step).metadata).toEqual({ retries: '5', onError: 'errorPath' });
     expect(exitsOf('action', step.data)).toEqual({
       plain: true,
-      ports: [{ id: 'onError', label: 'On error', tone: 'bad' }],
+      ports: [{ id: 'onError', label: 'If it fails', tone: 'bad' }],
     });
   });
 
@@ -274,16 +343,19 @@ describe('saving', () => {
     try {
       canvasNodeToBackend(step);
     } catch (err) {
-      expect(err).toMatchObject({ nodeId: step.id, message: 'Field values must be valid JSON' });
+      expect(err).toMatchObject({
+        nodeId: step.id,
+        message: '“Fields to fill in” is not valid JSON',
+      });
     }
   });
 
-  it('refuses a second trigger and a delay that is not positive', () => {
+  it('refuses a second start and a delay that is not positive', () => {
     const two = {
       nodes: [createWorkflowNode('trigger', at), createWorkflowNode('trigger', at)],
       edges: [],
     };
-    expect(() => canvasGraphToBackend(two)).toThrow('only one trigger');
+    expect(() => canvasGraphToBackend(two)).toThrow('only one start');
     expect(() =>
       canvasNodeToBackend(createWorkflowNode('delay', at, { delayAmount: '0' })),
     ).toThrow('positive');
@@ -350,8 +422,11 @@ describe('saving', () => {
     expect(canvasNodeToBackend(canvas)).toEqual(stored);
   });
 
-  it('creates a workflow with one trigger that is started by hand', () => {
-    const graph = newWorkflowGraph();
+  it('stores a start by hand as a schedule that never comes', () => {
+    const graph = canvasGraphToBackend({
+      nodes: [createWorkflowNode('trigger', { x: 0, y: 0 })],
+      edges: [],
+    });
     expect(graph.nodes).toHaveLength(1);
     expect(graph.nodes[0]).toMatchObject({
       type: 'receive-scheduled-trigger',
@@ -429,7 +504,7 @@ describe('edges and notes', () => {
     const reject = (source: string, target: string, sourceHandle: string | null = null) =>
       connectionRejection({ source, target, sourceHandle }, nodes, edges);
     expect(reject(check.id, check.id)).toMatch(/itself/);
-    expect(reject(check.id, trigger.id, 'false')).toMatch(/trigger/);
+    expect(reject(check.id, trigger.id, 'false')).toMatch(/before the start/);
     expect(reject(out.id, check.id)).toMatch(/ends the run/);
     expect(reject(check.id, out.id, 'true')).toMatch(/already/);
     expect(reject(wait.id, check.id)).toMatch(/loop/);

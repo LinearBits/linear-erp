@@ -1,8 +1,8 @@
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { ActivityIcon } from 'lucide-react';
-import { chromeText, cn, EmptyStatePresentational, INPUT_CLS, Pager } from '@linearbits/sdk/ui';
-import { erpModulePath } from '@erp/erpPaths';
+import { chromeText, cn, EmptyStatePresentational, Pager } from '@linearbits/sdk/ui';
+import { workflowRunPath } from '@erp/components/automationPaths';
 import { LoadFailed as RefreshFailed } from '@erp/components/CommerceBlocks';
 import { DataTable, type DataTableColumn } from '@erp/components/DataTable';
 import { ErpPage } from '@erp/components/ErpPage';
@@ -17,21 +17,27 @@ import { Segments } from '@erp/components/Segments';
 import { useErpResource } from '@erp-platform/api/useErpResource';
 import { useErpCan } from '@erp/hooks/useErpSession';
 import { useQueryParam } from '@erp/hooks/useQueryParam';
+import { erpModulePath } from '@erp/erpPaths';
+import { recordTypeOfWorkflow } from '../lib/recordTags';
 import { formatDuration, runDurationMs } from '../lib/runTimeline';
 import {
   listRuns,
   RUN_STATUS_TABS,
   runCountLabel,
   runListKey,
-  runModeLabel,
   runPageCount,
   runPresentation,
+  runStarted,
   type RunStatusTab,
   type WorkflowRun,
 } from '../lib/runs';
 import { listWorkflows, WORKFLOWS_KEY } from '../lib/workflowApi';
+import { FilterSelect } from '../components/FilterSelect';
 import { TextLink } from '../components/links';
+import { RecordFilter } from '../components/RecordFilter';
+import { RecordLink } from '../components/RecordLink';
 import { RunStatusChip } from '../components/RunStatusChip';
+import { usePeopleNames } from '../components/usePeopleNames';
 import { usePolling, WAITING_POLL_MS } from '../components/usePolling';
 import { WhenCell } from '../components/WhenCell';
 
@@ -40,6 +46,7 @@ const LIVE_POLL_MS = 4000;
 const STATUSES: readonly RunStatusTab[] = RUN_STATUS_TABS.map((tab) => tab.value);
 const ON: readonly string[] = ['1'];
 const PUSH = { push: true } as const;
+const NO_RUNS: readonly WorkflowRun[] = [];
 
 /** `/erp/workflow/executions`: every run of the workspace's workflows, newest first. */
 export default function RunsPage() {
@@ -47,14 +54,16 @@ export default function RunsPage() {
   const mayTurnOn = useErpCan()('workflows:edit');
   const [status, setStatus] = useQueryParam<RunStatusTab>('status', '', { allowed: STATUSES });
   const [workflowId, setWorkflowId] = useQueryParam('workflow', '');
+  const [entityType, setEntityType] = useQueryParam('record', '');
+  const [entityId, setEntityId] = useQueryParam('id', '');
   const [test, setTest] = useQueryParam('test', '', { allowed: ON });
   const [pageParam, setPage] = useQueryParam('page', '');
   const includeTest = test === '1';
   const requestedPage = Number(pageParam);
   const page = Number.isSafeInteger(requestedPage) && requestedPage > 0 ? requestedPage : 1;
   const filter = useMemo(
-    () => ({ status, workflowId, page, size: PAGE_SIZE, includeTest }),
-    [status, workflowId, page, includeTest],
+    () => ({ status, workflowId, entityType, entityId, page, size: PAGE_SIZE, includeTest }),
+    [status, workflowId, entityType, entityId, page, includeTest],
   );
   const resource = useErpResource(runListKey(filter), (signal) => listRuns(filter, signal));
   const workflows = useErpResource(WORKFLOWS_KEY, listWorkflows);
@@ -64,7 +73,16 @@ export default function RunsPage() {
     () => new Map((workflows.data ?? []).map((w) => [w.id, w.name])),
     [workflows.data],
   );
-  const runs = resource.data?.runs ?? [];
+  const runs = resource.data?.runs ?? NO_RUNS;
+  const people = usePeopleNames(runs.map((run) => run.startedBy));
+  const recordTypes = useMemo(
+    () =>
+      [
+        ...(workflows.data ?? []).map(recordTypeOfWorkflow),
+        ...runs.map((run) => run.entityType),
+      ].filter(Boolean),
+    [runs, workflows.data],
+  );
   const live = runs.map((run) => runPresentation(run.status)).filter((shown) => shown.live);
   const working = live.some((shown) => shown.phase !== 'waiting');
   const { reload } = resource;
@@ -87,11 +105,12 @@ export default function RunsPage() {
   const clearFilters = () => {
     setStatus(null, PUSH);
     setWorkflowId(null, PUSH);
+    setEntityType(null, PUSH);
+    setEntityId(null, PUSH);
     firstPage();
   };
 
-  const openRun = (run: WorkflowRun) =>
-    void navigate(erpModulePath('workflow', `executions/${encodeURIComponent(run.id)}`));
+  const openRun = (run: WorkflowRun) => void navigate(workflowRunPath(run.id));
   const { activeKey } = useListCursor(runs, (run) => run.id, { onOpen: openRun });
 
   const workflowName = (run: WorkflowRun) =>
@@ -104,25 +123,27 @@ export default function RunsPage() {
     {
       key: 'workflow',
       header: 'Workflow',
-      render: (run) => (
-        <span className="flex min-w-0 flex-col">
-          <span className="truncate font-medium text-ink">{workflowName(run)}</span>
-          {run.entityName && (
-            <span className={cn(chromeText.xs, 'truncate text-ink3')}>{run.entityName}</span>
-          )}
-        </span>
-      ),
+      render: (run) => <span className="font-medium text-ink">{workflowName(run)}</span>,
     },
-    { key: 'mode', header: 'Started by', render: (run) => runModeLabel(run.mode) || '—' },
+    {
+      key: 'record',
+      header: 'Record',
+      render: (run) =>
+        run.entityType ? (
+          <RecordLink entityType={run.entityType} id={run.entityId} name={run.entityName} />
+        ) : (
+          <span className="text-ink3">—</span>
+        ),
+    },
+    {
+      key: 'startedBy',
+      header: 'Started by',
+      render: (run) => runStarted(run, people.get(run.startedBy) ?? '') || '—',
+    },
     {
       key: 'startedAt',
       header: 'Started',
       render: (run) => <WhenCell value={run.startedAt || run.createdAt} />,
-    },
-    {
-      key: 'endedAt',
-      header: 'Finished',
-      render: (run) => <WhenCell value={run.endedAt} />,
     },
     {
       key: 'duration',
@@ -134,11 +155,10 @@ export default function RunsPage() {
     },
   ];
 
-  const filtered = Boolean(status || workflowId);
+  const filtered = Boolean(status || workflowId || entityType);
   const firstVisit = !filtered && !resource.error && resource.data?.total === 0;
   const count = resource.data ? runCountLabel(resource.data.total) : '';
   const pageCount = resource.data ? runPageCount(resource.data) : 1;
-  const filteredName = workflowId ? names.get(workflowId) : undefined;
   const volumeBuckets = useMemo(
     () =>
       bucketLogVolume(
@@ -155,7 +175,7 @@ export default function RunsPage() {
       icon={ActivityIcon}
       eyebrow="Workflows"
       title="Runs"
-      description="Every time a workflow ran: what started it, how long it took, and where it stopped."
+      description="Every time a workflow ran: which record it was about, what started it, and how it ended."
       actions={
         <RefreshButton
           loading={resource.loading || workflows.loading}
@@ -186,25 +206,27 @@ export default function RunsPage() {
                   }}
                 />
               </ScrollFade>
-              <label className="flex min-w-0 max-w-full items-center gap-2">
-                <span className={cn(chromeText.xs, 'shrink-0 text-ink3')}>Workflow</span>
-                <select
-                  className={cn(INPUT_CLS, 'erp-select w-56 min-w-0 max-w-full')}
-                  value={workflowId}
-                  onChange={(e) => {
-                    setWorkflowId(e.target.value, PUSH);
-                    firstPage();
-                  }}
-                >
-                  <option value="">All workflows</option>
-                  {workflowId && !filteredName && <option value={workflowId}>This workflow</option>}
-                  {(workflows.data ?? []).map((w) => (
-                    <option key={w.id} value={w.id}>
-                      {w.name}
-                    </option>
-                  ))}
-                </select>
-              </label>
+              <FilterSelect
+                label="Workflow"
+                everything="All workflows"
+                value={workflowId}
+                current="This workflow"
+                options={[...names]}
+                onChange={(next) => {
+                  setWorkflowId(next || null, PUSH);
+                  firstPage();
+                }}
+              />
+              <RecordFilter
+                types={recordTypes}
+                type={entityType}
+                id={entityId}
+                onChange={(type, id) => {
+                  setEntityType(type || null, PUSH);
+                  setEntityId(id || null, PUSH);
+                  firstPage();
+                }}
+              />
               <ErpSwitch
                 label="Include test runs"
                 checked={includeTest}
@@ -255,7 +277,7 @@ export default function RunsPage() {
                 <EmptyStatePresentational
                   icon={ActivityIcon}
                   title={mayTurnOn ? 'Turn on a workflow to see its runs' : 'No runs yet'}
-                  description={`A run appears here each time a workflow that is on starts: by hand, on a schedule, on an ERP event, or from a webhook.${includeTest ? '' : ' Test runs show with Include test runs.'}`}
+                  description={`A run appears here each time a workflow that is on starts: when a record changes, at a set time, or when somebody starts it.${includeTest ? '' : ' Test runs show with “Include test runs”.'}`}
                 >
                   <TextLink to={erpModulePath('workflow')}>Go to workflows</TextLink>
                 </EmptyStatePresentational>
@@ -274,7 +296,7 @@ export default function RunsPage() {
                       filtered
                         ? noMatchesEmpty({
                             title: 'No run matches these filters',
-                            hint: 'Try another status or workflow.',
+                            hint: 'Try another status, workflow or record.',
                             onClear: clearFilters,
                           })
                         : { icon: <ActivityIcon />, title: 'No runs on this page' }

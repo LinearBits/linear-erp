@@ -1,22 +1,28 @@
+import type { ReactNode } from 'react';
 import { Link } from 'react-router-dom';
 import { Chip, chromeText, cn, focusRing, RADIUS_CTRL } from '@linearbits/sdk/ui';
-import { erpModulePath } from '@erp/erpPaths';
-import { ruleStudioPath } from '@erp/components/automationIndex';
-import { humanize } from '@erp/kit/entity';
+import { ruleStudioPath, workflowRunPath } from '@erp/components/automationPaths';
+import { ruleName, versionWords } from '@erp/components/automationWords';
 import { Timestamp } from '@erp/components/Timestamp';
+import { erpModulePath } from '@erp/erpPaths';
 import { countOf, formatCount } from '@erp/kit/format';
 import { TraceSteps } from '../decision-graph/TraceSteps';
 import { readExplanation, type TraceStep } from '../decision-graph/trace';
+import type { AutomationCatalog } from '../lib/automationCatalog';
+import { warningWords } from '../lib/failureHelp';
 import { formatDuration, type RunStep } from '../lib/runTimeline';
 import { skipReasonLabel, stepPresentation } from '../lib/runs';
+import { stepResult, type StepResult } from '../lib/stepResult';
+import { finiteNumber, record, text } from '../lib/value';
 import { Alert } from './Alert';
 import { JsonBlock } from './JsonBlock';
+import { RecordLink } from './RecordLink';
 import { RunStatusChip } from './RunStatusChip';
 import { KIND_VISUALS, stepIcon, stepKindLabel } from './visuals';
 
-const runPath = (id: string) => erpModulePath('workflow', `executions/${encodeURIComponent(id)}`);
+const LINK = 'text-accent underline-offset-2 hover:underline';
 
-interface DecisionTraceMeta {
+interface DecisionTrace {
   readonly steps: readonly TraceStep[];
   readonly source: string;
   readonly revision: number;
@@ -25,36 +31,51 @@ interface DecisionTraceMeta {
   readonly duration: string;
 }
 
-const SOURCE_BADGE: Readonly<
-  Record<string, { readonly label: string; readonly tone: 'good' | 'warn' | 'muted' }>
-> = {
-  published: { label: 'Published', tone: 'good' },
-  company: { label: 'Company rule', tone: 'good' },
-  tenant: { label: 'Workspace default', tone: 'muted' },
-  platform: { label: 'Platform default', tone: 'muted' },
-  draft: { label: 'Draft preview', tone: 'warn' },
-};
+/** How a rule or a table came to its answer, and whose version of it decided. */
+function decisionTrace(outputs: unknown): DecisionTrace | null {
+  const out = record(outputs);
+  const trace = record(out['trace']);
+  const read: DecisionTrace = {
+    steps: readExplanation({ trace: trace['steps'] }).trace,
+    source: text(trace['source']) || text(out['source']),
+    revision: finiteNumber(out['revision']) ?? 0,
+    ruleKey: text(trace['ruleKey']),
+    tableId: text(trace['tableId']),
+    duration: text(trace['duration']),
+  };
+  return read.steps.length > 0 || read.ruleKey || read.tableId ? read : null;
+}
 
-/** Extracts matched-rule trace steps and provenance from a decision-table or business-rule output. */
-function decisionTrace(outputs: unknown): DecisionTraceMeta | null {
-  if (!outputs || typeof outputs !== 'object') return null;
-  const out = outputs as Record<string, unknown>;
-  const trace = out['trace'];
-  if (!trace || typeof trace !== 'object') return null;
-  const t = trace as Record<string, unknown>;
-  const steps = readExplanation({ trace: t['steps'] }).trace;
-  const source =
-    typeof t['source'] === 'string'
-      ? t['source']
-      : typeof out['source'] === 'string'
-        ? out['source']
-        : '';
-  const revision = typeof out['revision'] === 'number' ? out['revision'] : 0;
-  const ruleKey = typeof t['ruleKey'] === 'string' ? t['ruleKey'] : '';
-  const tableId = typeof t['tableId'] === 'string' ? t['tableId'] : '';
-  const duration = typeof t['duration'] === 'string' ? t['duration'] : '';
-  if (steps.length === 0 && !source && !ruleKey && !tableId) return null;
-  return { steps, source, revision, ruleKey, tableId, duration };
+function traceSource({ source, revision, ruleKey }: DecisionTrace): string {
+  if (source === 'draft') return 'the draft, to try it out';
+  if (!ruleKey) return '';
+  return source === 'platform' ? 'the standard version' : versionWords(source, revision);
+}
+
+function Details({
+  title,
+  open = false,
+  children,
+}: {
+  readonly title: string;
+  readonly open?: boolean | undefined;
+  readonly children: ReactNode;
+}) {
+  return (
+    <details open={open}>
+      <summary
+        className={cn(
+          chromeText.xs,
+          focusRing,
+          RADIUS_CTRL,
+          'w-fit cursor-pointer px-1 font-medium text-accent select-none',
+        )}
+      >
+        {title}
+      </summary>
+      <div className="mt-2">{children}</div>
+    </details>
+  );
 }
 
 function StepData({
@@ -62,7 +83,7 @@ function StepData({
   title,
   value,
 }: {
-  readonly label: 'Input' | 'Output';
+  readonly label: string;
   readonly title: string;
   readonly value: unknown;
 }) {
@@ -70,37 +91,76 @@ function StepData({
     <div className="flex min-w-0 flex-col gap-1">
       <span className={cn(chromeText.xs, 'text-ink3')}>{label}</span>
       {value ? (
-        <JsonBlock label={`${label} of ${title}`} value={value} />
+        <JsonBlock label={`${label}, ${title}`} value={value} />
       ) : (
-        <span className={cn(chromeText.xs, 'text-ink3')}>None</span>
+        <span className={cn(chromeText.xs, 'text-ink3')}>Nothing</span>
       )}
     </div>
   );
 }
 
-function kindLabel(step: RunStep): string {
-  return step.kind === 'logic'
-    ? humanize(step.data.backendType ?? 'Logic step')
-    : stepKindLabel(step.kind, step.data);
+function ResultLine({
+  result,
+  people,
+  mayDecide,
+}: {
+  readonly result: StepResult;
+  readonly people: ReadonlyMap<string, string>;
+  readonly mayDecide: boolean;
+}) {
+  const person = result.person ? people.get(result.person) : undefined;
+  return (
+    <p className={cn(chromeText.sm, 'm-0 flex flex-wrap items-center gap-x-2 gap-y-1 text-ink2')}>
+      <Chip tone={result.tone} icon={null}>
+        {result.label}
+      </Chip>
+      {result.about && (
+        <RecordLink entityType={result.about.type} id={result.about.id} name={result.about.name} />
+      )}
+      {result.detail && <span className="min-w-0 break-words">{result.detail}</span>}
+      {person && <span>{result.inbox ? `${person} decides.` : `by ${person}`}</span>}
+      {result.inbox && mayDecide && (
+        <Link to={erpModulePath('operations', 'inbox')} className={cn(focusRing, LINK)}>
+          Open the approvals inbox
+        </Link>
+      )}
+    </p>
+  );
 }
 
-/** One step of a run on its timeline: kind, status, timing, problems, and its data. */
+/** One step of a run: what it is, how it went, what it decided or did, and its data for developers. */
 export function StepItem({
   step,
   last,
+  catalog,
+  people,
+  mayDecide = false,
+  runFailed = false,
   expandData = false,
 }: {
   readonly step: RunStep;
   readonly last: boolean;
-  /** Opens every step's input and output, not only a failed step's. */
+  /** The names of rules, tables and kinds of step; undefined while they are not known. */
+  readonly catalog: AutomationCatalog | undefined;
+  readonly people: ReadonlyMap<string, string>;
+  /** The viewer has an approvals inbox. */
+  readonly mayDecide?: boolean | undefined;
+  readonly runFailed?: boolean | undefined;
+  /** Opens every step's data. */
   readonly expandData?: boolean | undefined;
 }) {
   const Icon = stepIcon(step.kind, step.data);
   const rec = step.record;
-  const shown = stepPresentation(rec?.status);
-  const failed = shown.phase === 'failed';
+  const failed = stepPresentation(rec?.status).phase === 'failed';
   const decision = decisionTrace(rec?.outputs);
-  const sourceBadge = decision?.source ? SOURCE_BADGE[decision.source] : undefined;
+  const result = stepResult(step, catalog);
+  const kind =
+    step.kind === 'logic'
+      ? (catalog?.stepTypes[step.data.backendType ?? '']?.name ?? 'Step of its own kind')
+      : stepKindLabel(step.kind, step.data);
+  const rule = catalog?.rules.find(({ key }) => key === decision?.ruleKey);
+  const table = catalog?.decisionTables.find(({ id }) => id === decision?.tableId);
+  const version = decision ? traceSource(decision) : '';
   return (
     <li className="relative flex gap-3">
       <div className="flex flex-col items-center">
@@ -121,7 +181,7 @@ export function StepItem({
           <h3 className={cn(chromeText.sm, 'min-w-0 truncate font-semibold text-ink')}>
             {step.title}
           </h3>
-          <span className={cn(chromeText.xs, 'text-ink3')}>{kindLabel(step)}</span>
+          {kind !== step.title && <span className={cn(chromeText.xs, 'text-ink3')}>{kind}</span>}
           <span className="ms-auto flex items-center gap-2">
             {step.durationMs !== null && (
               <span className={cn(chromeText.xs, 'erp-num text-ink3')}>
@@ -135,8 +195,34 @@ export function StepItem({
             )}
           </span>
         </div>
+        {result && <ResultLine result={result} people={people} mayDecide={mayDecide} />}
+        {decision && (decision.ruleKey || table || version) && (
+          <p className={cn(chromeText.xs, 'm-0 text-ink3')}>
+            {decision.ruleKey && (
+              <Link to={ruleStudioPath(decision.ruleKey)} className={cn(focusRing, LINK)}>
+                {rule?.title || ruleName(decision.ruleKey)}
+              </Link>
+            )}
+            {!decision.ruleKey && table && `Decided by the table “${table.name}”`}
+            {version && `${decision.ruleKey || table ? ', ' : 'Decided by '}${version}`}
+          </p>
+        )}
+        {rec?.skipReason && (
+          <p className={cn(chromeText.xs, 'm-0 text-ink3')}>{skipReasonLabel(rec.skipReason)}</p>
+        )}
+        {rec?.error && <Alert tone="bad">{rec.error}</Alert>}
+        {failed && !runFailed && (
+          <p className={cn(chromeText.xs, 'm-0 text-ink3')}>
+            The run went on with the steps after “If it fails”.
+          </p>
+        )}
+        {rec?.warnings.map((warning, index) => (
+          <Alert key={index} tone="warn">
+            {warningWords(warning, step.data.actionType)}
+          </Alert>
+        ))}
         {rec && (rec.startedAt || rec.attempt > 1 || rec.reusedFrom || rec.itemCount > 0) && (
-          <p className={cn(chromeText.xs, 'flex flex-wrap gap-x-3 text-ink3')}>
+          <p className={cn(chromeText.xs, 'm-0 flex flex-wrap gap-x-3 text-ink3')}>
             {rec.startedAt && (
               <span>
                 Started <Timestamp value={rec.startedAt} />
@@ -147,73 +233,25 @@ export function StepItem({
             {rec.reusedFrom && (
               <span>
                 Kept from{' '}
-                <Link className="text-accent hover:underline" to={runPath(rec.reusedFrom)}>
+                <Link className={cn(focusRing, LINK)} to={workflowRunPath(rec.reusedFrom)}>
                   the earlier run
                 </Link>
               </span>
             )}
           </p>
         )}
-        {rec?.skipReason && (
-          <p className={cn(chromeText.xs, 'text-ink3')}>{skipReasonLabel(rec.skipReason)}</p>
-        )}
-        {rec?.error && <Alert tone="bad">{rec.error}</Alert>}
-        {rec?.warnings.map((warning, index) => (
-          <Alert key={index} tone="warn">
-            {warning}
-          </Alert>
-        ))}
-        {decision && (
-          <div className="flex flex-col gap-1.5">
-            {(sourceBadge || decision.revision > 0 || decision.ruleKey || decision.tableId) && (
-              <div className="flex flex-wrap items-center gap-1.5">
-                {sourceBadge && (
-                  <Chip tone={sourceBadge.tone} icon={null}>
-                    {sourceBadge.label}
-                  </Chip>
-                )}
-                {decision.revision > 0 && (
-                  <Chip tone="muted" icon={null}>
-                    {`v${decision.revision}`}
-                  </Chip>
-                )}
-                {decision.ruleKey && (
-                  <Link
-                    to={ruleStudioPath(decision.ruleKey)}
-                    className={cn(chromeText.xs, 'font-mono text-accent hover:underline')}
-                  >
-                    {decision.ruleKey}
-                  </Link>
-                )}
-                {!decision.ruleKey && decision.tableId && (
-                  <span className={cn(chromeText.xs, 'font-mono text-ink3')}>
-                    Table {decision.tableId}
-                  </span>
-                )}
-              </div>
-            )}
-            {decision.steps.length > 0 && (
-              <TraceSteps trace={decision.steps} duration={decision.duration || undefined} />
-            )}
-          </div>
+        {decision && decision.steps.length > 0 && (
+          <Details title="How it was decided">
+            <TraceSteps trace={decision.steps} duration={decision.duration || undefined} />
+          </Details>
         )}
         {(rec?.inputs || rec?.outputs) && (
-          <details className="group" open={failed || expandData}>
-            <summary
-              className={cn(
-                chromeText.xs,
-                focusRing,
-                RADIUS_CTRL,
-                'w-fit cursor-pointer px-1 font-medium text-accent select-none',
-              )}
-            >
-              Input and output
-            </summary>
-            <div className="mt-2 grid gap-[var(--erp-gap,0.5rem)] lg:grid-cols-2">
-              <StepData label="Input" title={step.title} value={rec.inputs} />
-              <StepData label="Output" title={step.title} value={rec.outputs} />
+          <Details title="Data, for developers" open={expandData}>
+            <div className="grid gap-[var(--erp-gap,0.5rem)] lg:grid-cols-2">
+              <StepData label="What it was given" title={step.title} value={rec.inputs} />
+              <StepData label="What it answered" title={step.title} value={rec.outputs} />
             </div>
-          </details>
+          </Details>
         )}
       </div>
     </li>

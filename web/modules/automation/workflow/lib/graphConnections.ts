@@ -32,7 +32,7 @@ function reaches(start: string, goal: string, edges: readonly WorkflowEdge[]): b
 
 /**
  * Why a connection cannot be drawn, or null: both ends exist and differ,
- * nothing flows into a trigger or out of an output, notes have no ports,
+ * nothing flows into the start or out of an output, notes have no ports,
  * a source port carries one edge, and the graph stays acyclic.
  */
 export function connectionRejection(
@@ -48,7 +48,7 @@ export function connectionRejection(
   if (!from || !to) return 'Drop the wire on a step';
   if (from.type === 'note' || to.type === 'note') return 'Notes have no connections';
   if (from.type === 'output') return 'An output ends the run';
-  if (to.type === 'trigger') return 'Nothing can run before the trigger';
+  if (to.type === 'trigger') return 'Nothing can run before the start';
   const port = sourcePortOf(connection);
   if (edges.some((e) => e.source === source && sourcePortOf(e) === port))
     return 'That exit already has a connection';

@@ -1,6 +1,6 @@
 import type { Viewport } from '@xyflow/react';
 import { formatCount } from '@erp/kit/format';
-import { KIND_TITLES } from '../lib/graph';
+import { createWorkflowNode, KIND_TITLES } from '../lib/graph';
 import { exitsOf } from '../lib/stepKinds';
 import type { WorkflowEdge, WorkflowNode } from '../lib/types';
 
@@ -28,6 +28,32 @@ export function prunedEdges(edges: readonly WorkflowEdge[], node: WorkflowNode):
   return edges.filter(
     (e) => e.source !== node.id || (e.sourceHandle ? ports.has(e.sourceHandle) : exits.plain),
   );
+}
+
+/**
+ * The graph with an action in the place of a step: the same spot, name and
+ * connections. Exits only the old step had are gone with it.
+ */
+export function replacedByAction(
+  nodes: readonly WorkflowNode[],
+  edges: readonly WorkflowEdge[],
+  id: string,
+): { readonly nodes: WorkflowNode[]; readonly edges: WorkflowEdge[] } {
+  const old = nodes.find((node) => node.id === id);
+  if (!old) return { nodes: [...nodes], edges: [...edges] };
+  const action = createWorkflowNode('action', old.position, { title: old.data.title });
+  const node: WorkflowNode = { ...old, type: 'action', data: action.data };
+  return {
+    nodes: nodes.map((other) => (other.id === id ? node : other)),
+    edges: prunedEdges(
+      edges.map((edge) =>
+        edge.source === id && edge.data?.sourceOutput
+          ? { ...edge, data: { ...edge.data, sourceOutput: undefined } }
+          : edge,
+      ),
+      node,
+    ),
+  };
 }
 
 export const stepTitle = (node: WorkflowNode) =>
@@ -75,14 +101,14 @@ export function saveState(state: {
 export function canvasHintBody(hasTrigger: boolean, via: 'palette' | 'button'): string {
   if (!hasTrigger) {
     return via === 'palette'
-      ? 'A trigger says when the workflow runs. Add one from the palette, then the steps it runs.'
-      : 'A trigger says when the workflow runs. Add one with Add step, then the steps it runs.';
+      ? 'The start says when the workflow runs. Add it from the palette, then the steps it runs.'
+      : 'The start says when the workflow runs. Add it with Add step, then the steps it runs.';
   }
   const add =
     via === 'palette'
       ? 'Drag a step from the palette onto the canvas, or click it to add it.'
       : 'Use Add step to pick one.';
-  return `${add} Then connect the trigger’s exit (right) to the step’s entry (left), or pick the step under Next step in the trigger’s settings.`;
+  return `${add} Then connect the start’s exit (right) to the step’s entry (left), or pick the step under Next step in the start’s settings.`;
 }
 
 interface Box {

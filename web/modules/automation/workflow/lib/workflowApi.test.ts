@@ -1,8 +1,14 @@
 // @vitest-environment happy-dom
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { ErpApiError } from '@erp-platform/api/http';
 import { connectErpWorkspace, resetErpSessionForTests } from '@erp-platform/api/session';
 import {
+  createWorkflow,
+  decideWorkflowRevision,
+  errorMessage,
   isVersionConflict,
+  parseWorkflowDocument,
+  sameVersion,
   listWorkflowRevisions,
   listWorkflows,
   rejectedIssues,
@@ -35,6 +41,65 @@ afterEach(() => {
   resetErpSessionForTests();
 });
 
+describe('the version of a workflow', () => {
+  it('is the same moment, in whichever time zone the server tells it', () => {
+    const saved = '2026-12-27T09:00:00.123456Z';
+    expect(sameVersion(saved, saved)).toBe(true);
+    expect(sameVersion(saved, '2026-12-27T11:00:00.123456+02:00')).toBe(true);
+    expect(sameVersion(saved, '2026-12-27T09:00:00.456Z')).toBe(false);
+    expect(sameVersion('', '')).toBe(true);
+    expect(sameVersion(saved, '')).toBe(false);
+  });
+});
+
+describe('a stored workflow', () => {
+  it('is off, without changes and free to edit unless the server says otherwise', () => {
+    const plain = parseWorkflowDocument({ id: 'w', name: 'Thanks', status: 'published' });
+    expect(plain).toMatchObject({
+      enabled: false,
+      hasUnpublishedChanges: false,
+      canChange: true,
+      draftStatus: 'published',
+      publishedRevisionNumber: 0,
+    });
+    expect(plain).not.toHaveProperty('view');
+    const told = parseWorkflowDocument({
+      id: 'w',
+      enabled: true,
+      hasUnpublishedChanges: true,
+      canChange: false,
+      view: { x: 1 },
+      issues: [{ code: 'cycle' }, {}],
+    });
+    expect(told).toMatchObject({
+      enabled: true,
+      hasUnpublishedChanges: true,
+      canChange: false,
+      draftStatus: 'draft',
+      view: { x: 1 },
+      issues: [
+        { severity: 'warning', code: 'cycle', message: 'cycle' },
+        { severity: 'warning', message: 'Check this step' },
+      ],
+    });
+    expect(() => parseWorkflowDocument({})).toThrow('The server returned no workflow.');
+  });
+
+  it('tells a conflict and a refused version from any other failure', () => {
+    const issues = { issues: [{ code: 'cycle' }] };
+    expect(isVersionConflict(new ErpApiError('taken', 409))).toBe(true);
+    expect(isVersionConflict(new ErpApiError('gone', 404))).toBe(false);
+    expect(isVersionConflict(new Error('offline'))).toBe(false);
+    expect(rejectedIssues(new ErpApiError('no', 422, 'validation_failed', issues))).toHaveLength(1);
+    expect(rejectedIssues(new ErpApiError('no', 500, 'internal', issues))).toBeNull();
+    expect(rejectedIssues(new ErpApiError('no', 422, 'validation_failed'))).toBeNull();
+    expect(rejectedIssues(new Error('offline'))).toBeNull();
+    expect(errorMessage(new Error('offline'), 'Not saved.')).toBe('offline');
+    expect(errorMessage(new Error(''), 'Not saved.')).toBe('Not saved.');
+    expect(errorMessage('offline', 'Not saved.')).toBe('Not saved.');
+  });
+});
+
 describe('workflow API', () => {
   it('lists automations from the tenant document list, newest first', async () => {
     const calls = installFetch(() =>
@@ -53,7 +118,17 @@ describe('workflow API', () => {
               name: 'New',
               enabled: false,
               updatedAt: '2026-02-01T00:00:00Z',
-              lastRun: { status: 'failed' },
+              trigger: 'entity.created',
+              triggerEntityType: 'SalesOrder',
+              tags: ['entity:SalesOrder', 7],
+              ownerName: 'Sara',
+              lastRun: {
+                id: 'run-1',
+                status: 'error',
+                mode: 'test',
+                createdAt: '2026-02-01T08:00:00Z',
+              },
+              runStats: { runs: 4, succeeded: 3, failed: 1 },
               canChange: true,
               canShare: false,
             },
@@ -64,10 +139,29 @@ describe('workflow API', () => {
     );
     const rows = await listWorkflows();
     expect(calls[0]?.path).toBe('/api/v1/workflow/tenants/t%201/canvas/documents?kind=workflow');
-    expect(rows.map((r) => [r.id, r.enabled, r.lastRunStatus, r.canChange, r.canShare])).toEqual([
-      ['b', false, 'failed', true, false],
-      ['a', true, undefined, true, true],
+    expect(rows.map((r) => [r.id, r.enabled, r.canChange, r.canShare])).toEqual([
+      ['b', false, true, false],
+      ['a', true, true, true],
     ]);
+    expect(rows[0]).toMatchObject({
+      trigger: 'entity.created',
+      triggerEntityType: 'SalesOrder',
+      tags: ['entity:SalesOrder'],
+      ownerName: 'Sara',
+      lastRun: { id: 'run-1', status: 'error', at: '2026-02-01T08:00:00Z', test: true },
+      recent: { runs: 4, failed: 1 },
+    });
+    expect(rows[1]).toMatchObject({ tags: [], ownerName: '', recent: { runs: 0, failed: 0 } });
+    expect(rows[1]?.lastRun).toBeUndefined();
+  });
+
+  it('creates a workflow with the record it is for, and leaves the tags out of one for none', async () => {
+    const calls = installFetch(() => Response.json({ data: { id: 'w9' } }, { status: 201 }));
+    await createWorkflow('Follow up', { nodes: [], edges: [] }, ['entity:SalesOrder']);
+    await createWorkflow('Nightly', { nodes: [], edges: [] });
+    const [first, second] = calls.map((call) => JSON.parse(String(call.init.body)));
+    expect(first).toMatchObject({ name: 'Follow up', tags: ['entity:SalesOrder'] });
+    expect(second).not.toHaveProperty('tags');
   });
 
   it('reads a revision by its number and change summary', async () => {
@@ -97,6 +191,41 @@ describe('workflow API', () => {
     ]);
   });
 
+  it('reads who sent a version and why it was sent back', async () => {
+    installFetch(() =>
+      Response.json({
+        data: {
+          revisions: [
+            {
+              id: 'r3',
+              revisionNumber: 3,
+              status: 'rejected',
+              submittedById: 'user-2',
+              rejectionReason: 'The limit is too high',
+            },
+          ],
+        },
+      }),
+    );
+    expect(await listWorkflowRevisions('w1')).toMatchObject([
+      { id: 'r3', submittedBy: 'user-2', rejectionReason: 'The limit is too high' },
+    ]);
+  });
+
+  it('approves a version that waits, or sends it back with the reason', async () => {
+    const calls = installFetch(() => Response.json({ data: {} }));
+    await decideWorkflowRevision('w 1', 'r/3', 'approve', 'ignored');
+    await decideWorkflowRevision('w 1', 'r/3', 'reject', ' The limit is too high ');
+    expect(calls.map((call) => [call.path, call.init.method, String(call.init.body)])).toEqual([
+      ['/api/v1/workflow/tenants/t%201/workflows/w%201/revisions/r%2F3/approve', 'POST', '{}'],
+      [
+        '/api/v1/workflow/tenants/t%201/workflows/w%201/revisions/r%2F3/reject',
+        'POST',
+        '{"reason":"The limit is too high"}',
+      ],
+    ]);
+  });
+
   it('saves with the version it is based on and reads a conflict as one', async () => {
     const calls = installFetch((_path, init) =>
       init.method === 'PUT'
@@ -117,10 +246,12 @@ describe('workflow API', () => {
     expect(isVersionConflict(err)).toBe(true);
     expect(calls[0]?.path).toBe('/api/v1/workflow/tenants/t%201/workflows/w1');
     expect(JSON.parse(String(calls[0]?.init.body))).toEqual(change);
+    await saveWorkflow('w1', { ...change, tags: [] }).catch(() => undefined);
+    expect(JSON.parse(String(calls[1]?.init.body))).toEqual({ ...change, tags: [] });
 
     const toggled = await setWorkflowEnabled('w1', true, 'v1');
-    expect(JSON.parse(String(calls[1]?.init.body))).toEqual({ enabled: true, version: 'v1' });
-    expect(calls[1]?.path).toBe('/api/v1/workflow/tenants/t%201/workflows/w1/enabled');
+    expect(JSON.parse(String(calls[2]?.init.body))).toEqual({ enabled: true, version: 'v1' });
+    expect(calls[2]?.path).toBe('/api/v1/workflow/tenants/t%201/workflows/w1/enabled');
     expect(toggled).toEqual({
       enabled: true,
       updatedAt: 'v2',
@@ -150,7 +281,13 @@ describe('workflow API', () => {
             details: {
               issues: [
                 { field: 'scheduleExpression', severity: 'error', message: 'invalid schedule' },
-                { nodeId: 'n2', severity: 'error', message: 'Loop' },
+                {
+                  nodeId: 'n2',
+                  severity: 'error',
+                  code: 'delay_too_long',
+                  message: 'Too long',
+                  params: { maxMs: 60000 },
+                },
               ],
             },
           },
@@ -162,8 +299,19 @@ describe('workflow API', () => {
       (e: unknown) => e,
     );
     expect(rejectedIssues(err, 'trigger_1')).toEqual([
-      { severity: 'error', message: 'invalid schedule', nodeId: 'trigger_1' },
-      { severity: 'error', message: 'Loop', nodeId: 'n2' },
+      {
+        severity: 'error',
+        message: 'invalid schedule',
+        nodeId: 'trigger_1',
+        field: 'scheduleExpression',
+      },
+      {
+        severity: 'error',
+        message: 'Too long',
+        nodeId: 'n2',
+        code: 'delay_too_long',
+        params: { maxMs: 60000 },
+      },
     ]);
     expect(rejectedIssues(new Error('Offline'))).toBeNull();
   });

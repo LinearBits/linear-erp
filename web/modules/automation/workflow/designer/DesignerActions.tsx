@@ -1,4 +1,4 @@
-import { useEffect, useRef, type MouseEventHandler } from 'react';
+import type { MouseEventHandler } from 'react';
 import {
   ActivityIcon,
   ArrowLeftIcon,
@@ -9,12 +9,12 @@ import {
   SaveIcon,
   Undo2Icon,
 } from 'lucide-react';
-import { Btn, Chip, chromeText, cn, Notice } from '@linearbits/sdk/ui';
+import { Btn, Chip, chromeText, cn, focusRing } from '@linearbits/sdk/ui';
 import { ButtonLink } from '@erp/components/ButtonLink';
-import { focusLost } from '@erp/components/focusRescue';
 import { erpModulePath } from '@erp/erpPaths';
 import { EnabledSwitch } from '../components/EnabledSwitch';
 import { isApplePlatform } from '../components/keys';
+import type { PublicationWords } from '../lib/publication';
 import { saveState } from './canvasHelpers';
 
 /** The designer's header: where to go, history, the save state, the switch, test and save. */
@@ -25,9 +25,8 @@ export function DesignerActions({
   dirty,
   saving,
   publishing,
-  publishedRevisionNumber,
-  hasUnpublishedChanges,
-  pendingRevisionId,
+  runs,
+  pending,
   canSave,
   canUndo,
   canRedo,
@@ -35,7 +34,7 @@ export function DesignerActions({
   toggling,
   mayRun,
   startingTest,
-  onRevisions,
+  onVersions,
   onUndo,
   onRedo,
   onToggle,
@@ -49,10 +48,11 @@ export function DesignerActions({
   readonly conflict: boolean;
   readonly dirty: boolean;
   readonly saving: boolean;
-  readonly publishing?: boolean | undefined;
-  readonly publishedRevisionNumber?: number | undefined;
-  readonly hasUnpublishedChanges?: boolean | undefined;
-  readonly pendingRevisionId?: string | undefined;
+  readonly publishing: boolean;
+  /** What of the workflow runs now. */
+  readonly runs: PublicationWords;
+  /** A version waits for somebody to approve it. */
+  readonly pending: boolean;
   readonly canSave: boolean;
   readonly canUndo: boolean;
   readonly canRedo: boolean;
@@ -60,12 +60,13 @@ export function DesignerActions({
   readonly toggling: boolean;
   readonly mayRun: boolean;
   readonly startingTest: boolean;
-  readonly onRevisions: () => void;
+  readonly onVersions: () => void;
   readonly onUndo: () => void;
   readonly onRedo: () => void;
   readonly onToggle: (next: boolean) => void;
   readonly onTest: () => void;
   readonly onSave: () => void;
+  /** Absent for somebody who may not publish. */
   readonly onPublish?: (() => void) | undefined;
   /** Click handler for a link out of the designer (asks first while there are unsaved changes). */
   readonly leaveVia: (to: string) => MouseEventHandler<HTMLAnchorElement>;
@@ -95,9 +96,9 @@ export function DesignerActions({
       <Btn
         variant="quiet"
         icon={<HistoryIcon aria-hidden="true" className="size-3.5" />}
-        onClick={onRevisions}
+        onClick={onVersions}
       >
-        Revisions
+        Versions
       </Btn>
       {editable && (
         <>
@@ -122,20 +123,25 @@ export function DesignerActions({
         </>
       )}
       <span aria-live="polite" className="flex items-center gap-1.5">
-        {pendingRevisionId ? (
-          <Chip tone="warn" icon={null}>
-            Pending approval
-          </Chip>
-        ) : (publishedRevisionNumber ?? 0) > 0 ? (
-          <Chip tone={hasUnpublishedChanges || dirty ? 'warn' : 'good'} icon={null}>
-            {hasUnpublishedChanges || dirty
-              ? `v${publishedRevisionNumber} live · draft edits`
-              : `Published v${publishedRevisionNumber}`}
-          </Chip>
+        {pending ? (
+          <button
+            tabIndex={0}
+            type="button"
+            title={runs.detail}
+            aria-label={`${runs.label}. See the version`}
+            onClick={onVersions}
+            className={cn(focusRing, 'rounded-full')}
+          >
+            <Chip tone={runs.tone} icon={null}>
+              {runs.label}
+            </Chip>
+          </button>
         ) : (
-          <Chip tone="default" icon={null}>
-            Draft
-          </Chip>
+          <span title={runs.detail || undefined}>
+            <Chip tone={runs.tone} icon={null}>
+              {runs.label}
+            </Chip>
+          </span>
         )}
         {state === 'saved' ? (
           <span className={cn(chromeText.xs, 'text-ink3')}>All changes saved</span>
@@ -159,7 +165,7 @@ export function DesignerActions({
           loading={startingTest}
           icon={<FlaskConicalIcon aria-hidden="true" className="size-3.5" />}
           disabled={(saving && !startingTest) || conflict || (dirty && !editable)}
-          title="Runs the saved version now, whether the workflow is on or off. Test runs stay out of the run history."
+          title="Runs the steps now, whether the workflow is on or off. Messages are sent and records change."
           onClick={onTest}
         >
           {startingTest ? 'Starting…' : dirty ? 'Save and test' : 'Test run'}
@@ -179,10 +185,14 @@ export function DesignerActions({
           {onPublish && (
             <Btn
               variant="primary"
-              loading={Boolean(publishing)}
+              loading={publishing}
               icon={<RocketIcon aria-hidden="true" className="size-3.5" />}
-              disabled={conflict || saving || Boolean(publishing)}
-              title="Checks the workflow, then makes this version the one that runs."
+              disabled={conflict || saving || publishing || pending}
+              title={
+                pending
+                  ? 'A version already waits for approval. You can publish again once it is decided on.'
+                  : 'Checks the workflow, then makes this version the one that runs.'
+              }
               onClick={onPublish}
             >
               {publishing ? 'Publishing…' : 'Publish'}
@@ -191,34 +201,6 @@ export function DesignerActions({
         </>
       )}
     </>
-  );
-}
-
-/**
- * Under the header once another save overtook this one: saving stays off until
- * a reload. Focus that the conflict stranded (Save, Save and test, or the
- * switch, now disabled) moves to the reload.
- */
-export function ConflictNotice({ onReload }: { readonly onReload: () => void }) {
-  const reloadRef = useRef<HTMLButtonElement>(null);
-  useEffect(() => {
-    if (focusLost() || document.activeElement?.matches(':disabled')) reloadRef.current?.focus();
-  }, []);
-  return (
-    <div className="border-b border-edge p-2">
-      <Notice
-        compact
-        badge="Conflict"
-        badgeTone="warning"
-        title="Someone else saved this workflow since you opened it"
-        description="Saving now would overwrite their changes, so saving is off. Reload to see their version; your unsaved changes here are discarded."
-        actions={
-          <Btn ref={reloadRef} variant="primary" size="xs" onClick={onReload}>
-            Reload their version
-          </Btn>
-        }
-      />
-    </div>
   );
 }
 

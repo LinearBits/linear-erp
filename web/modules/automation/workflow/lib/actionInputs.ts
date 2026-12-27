@@ -1,12 +1,15 @@
 import {
   fieldApplies,
   hasTemplate,
+  isObjectField,
   isUnset,
   WORKFLOW_ACTIONS,
   type ActionDefinition,
   type ActionField,
 } from './actions';
 import { WorkflowGraphError } from './errors';
+import { gatherGroups, spreadGroups } from './fieldGroups';
+import { fieldText } from './recordFields';
 
 /** An action step's settings ⇄ the executor inputs its stored node holds. */
 
@@ -18,24 +21,25 @@ function parseJson(text: string): { value: unknown } | undefined {
   }
 }
 
-const isObject = (v: unknown) => typeof v === 'object' && v !== null && !Array.isArray(v);
+const isObject = (v: unknown): v is Record<string, unknown> =>
+  typeof v === 'object' && v !== null && !Array.isArray(v);
 
-/** What a JSON field sends; refuses text the executor would misread. */
+/** What names with values send; refuses text the executor would misread. */
 function jsonFieldValue(f: ActionField, value: unknown): unknown {
   const parsed = typeof value === 'string' ? parseJson(value) : { value };
   const read = parsed ?? { value };
   if (hasTemplate(read.value)) return read.value;
   if (!parsed && f.inputType === 'json')
-    throw new WorkflowGraphError(`${f.label} must be valid JSON`);
+    throw new WorkflowGraphError(`“${f.label}” is not valid JSON`);
   if (f.object && !isObject(read.value))
-    throw new WorkflowGraphError(`${f.label} must be a JSON object`);
-  return read.value;
+    throw new WorkflowGraphError(`“${f.label}” must be a JSON object`);
+  return isObject(read.value) ? gatherGroups(read.value, f.groups) : read.value;
 }
 
 function numberFieldValue(f: ActionField, value: unknown): unknown {
   if (typeof value === 'number' || hasTemplate(value)) return value;
   const n = Number(value);
-  if (!Number.isFinite(n)) throw new WorkflowGraphError(`${f.label} must be a number`);
+  if (!Number.isFinite(n)) throw new WorkflowGraphError(`“${f.label}” must be a number`);
   return n;
 }
 
@@ -55,19 +59,43 @@ export function actionInputs(
     value,
     type: 'string',
   }));
+  // An input the step cannot run without is sent empty when nothing else was said.
+  const given = (f: ActionField) =>
+    isUnset(params[f.name]) && f.required ? f.default : params[f.name];
   const fields = action.fields
-    .filter((f) => fieldApplies(f, params) && !isUnset(params[f.name]))
+    .filter((f) => fieldApplies(f, params) && !isUnset(given(f)))
     .map((f) => {
-      const raw = params[f.name];
-      const value =
-        f.kind === 'json'
-          ? jsonFieldValue(f, raw)
-          : f.kind === 'number'
-            ? numberFieldValue(f, raw)
-            : raw;
+      const raw = given(f);
+      const value = isObjectField(f)
+        ? jsonFieldValue(f, raw)
+        : f.kind === 'number'
+          ? numberFieldValue(f, raw)
+          : raw;
       return { name: f.name, value, type: f.inputType };
     });
   return [...fixed, ...fields];
+}
+
+/**
+ * Refuses names without a value yet: a field that was added and not filled in
+ * would empty the record's field, or have the whole step refused when it runs.
+ */
+export function requireFinished(
+  action: ActionDefinition,
+  params: Readonly<Record<string, unknown>>,
+): void {
+  for (const f of action.fields.filter((other) => isObjectField(other))) {
+    const values = params[f.name];
+    if (!isObject(values)) continue;
+    if (Object.hasOwn(values, ''))
+      throw new WorkflowGraphError(`Name the empty line of “${f.label}”, or remove it`);
+    const unfinished =
+      f.kind === 'recordValues' && Object.keys(values).find((name) => values[name] === '');
+    if (unfinished)
+      throw new WorkflowGraphError(
+        `Give “${fieldText(unfinished)}” a value, or remove it from “${f.label}”`,
+      );
+  }
 }
 
 export function actionParamsFromInputs(
@@ -77,7 +105,8 @@ export function actionParamsFromInputs(
   const params: Record<string, unknown> = {};
   for (const f of action.fields) {
     const value = inputs[f.name];
-    if (value !== undefined && value !== null) params[f.name] = value;
+    if (value !== undefined && value !== null)
+      params[f.name] = isObject(value) ? spreadGroups(value, f.groups) : value;
   }
   return params;
 }

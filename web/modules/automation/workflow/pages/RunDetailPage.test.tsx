@@ -3,12 +3,17 @@ import type { ReactNode } from 'react';
 import { act, cleanup, fireEvent, render, screen, within } from '@testing-library/react';
 import { MemoryRouter, Route, Routes } from 'react-router-dom';
 import { afterEach, describe, expect, it, vi } from 'vitest';
+import type { PlatformModule } from '@linearbits/sdk';
+import type { AutomationCatalog } from '../lib/automationCatalog';
 import type { RunStepRecord, WorkflowRun } from '../lib/runs';
 
 const mocks = vi.hoisted(() => ({
   run: undefined as WorkflowRun | undefined,
   error: null as string | null,
   reload: vi.fn(),
+  catalog: undefined as AutomationCatalog | undefined,
+  people: new Map<string, string>(),
+  denied: new Set<string>(),
   retryRun: vi.fn(),
   cancelRun: vi.fn(),
 }));
@@ -18,7 +23,7 @@ vi.mock('@erp-platform/api/useErpResource', () => ({
   useErpResource: (key: string | null) => {
     const own = key?.startsWith('workflow:runs:run:') ?? false;
     return {
-      data: own ? mocks.run : [],
+      data: own ? mocks.run : key === 'workflow:automation-catalog' ? mocks.catalog : undefined,
       error: own ? mocks.error : null,
       errorStatus: null,
       loading: false,
@@ -32,7 +37,10 @@ vi.mock('../lib/runs', async (importOriginal) => ({
   retryRun: mocks.retryRun,
   cancelRun: mocks.cancelRun,
 }));
-vi.mock('@erp/hooks/useErpSession', () => ({ useErpCan: () => () => true }));
+vi.mock('../components/usePeopleNames', () => ({ usePeopleNames: () => mocks.people }));
+vi.mock('@erp/hooks/useErpSession', () => ({
+  useErpCan: () => (permission: string) => !mocks.denied.has(permission),
+}));
 vi.mock('@erp/components/ErpPage', () => ({
   ErpPage: ({
     title,
@@ -53,12 +61,15 @@ vi.mock('@erp/components/ErpPage', () => ({
   ),
 }));
 
+import { ErpRegistryContext } from '@erp/components/registryContext';
 import RunDetailPage from './RunDetailPage';
 
 const STEP: RunStepRecord = {
   nodeId: 'n1',
-  status: 'failed',
+  status: 'error',
   error: 'The mail server refused the message',
+  errorCode: 'node_failed',
+  errorParams: {},
   skipReason: '',
   attempt: 1,
   inputs: { to: 'ana@example.com' },
@@ -83,7 +94,9 @@ const RUN: WorkflowRun = {
   endedAt: '2026-11-30T09:00:04Z',
   createdAt: '2026-11-30T09:00:00Z',
   entityType: '',
+  entityId: '',
   entityName: '',
+  trigger: 'manual',
   startedBy: '',
   parameters: null,
   dataHidden: '',
@@ -91,13 +104,70 @@ const RUN: WorkflowRun = {
   definition: [],
 };
 
+const CATALOG: AutomationCatalog = {
+  stepTypes: { 'logic:custom.score': { name: 'Score the order', description: '' } },
+  entities: [],
+  actions: [],
+  triggers: [],
+  rules: [
+    {
+      key: 'custom.tier',
+      title: 'Customer tier',
+      description: '',
+      module: 'sales',
+      moduleEnabled: true,
+      kind: 'logic',
+      representation: 'table',
+      source: 'company',
+      published: true,
+      hasUnpublishedChanges: false,
+      asks: [],
+      answers: [{ name: 'tier', label: 'Tier' }],
+      entities: [],
+    },
+  ],
+  decisionTables: [
+    {
+      id: 'dt-custom-1',
+      logicKey: 'custom.carrier',
+      name: 'Carriers',
+      description: '',
+      draftStatus: 'draft',
+      published: false,
+      hasUnpublishedChanges: true,
+      isCustom: true,
+      publishedRevisionId: '',
+      version: null,
+      inputs: [],
+      outputs: [{ field: 'carrier', name: 'Carrier' }],
+      updatedAt: '',
+    },
+  ],
+  edgeFunctions: [],
+  modules: {},
+  generatedAt: '',
+};
+
+const MODULES = [
+  {
+    id: 'sales',
+    title: 'Sales',
+    backendModules: ['sales'],
+    entities: [{ id: 'orders', entity: 'SalesOrder', resource: 'sales_orders' }],
+  },
+] as unknown as readonly PlatformModule[];
+
 function renderPage() {
   const page = () => (
-    <MemoryRouter initialEntries={['/erp/workflow/executions/r1']}>
-      <Routes>
-        <Route path="/erp/workflow/executions/:runId" element={<RunDetailPage />} />
-      </Routes>
-    </MemoryRouter>
+    <ErpRegistryContext.Provider
+      value={{ modules: MODULES, enabledModules: undefined, can: () => true }}
+    >
+      <MemoryRouter initialEntries={['/erp/workflow/executions/r1']}>
+        <Routes>
+          <Route path="/erp/workflow/executions/:runId" element={<RunDetailPage />} />
+        </Routes>
+      </MemoryRouter>
+    </ErpRegistryContext.Provider>
   );
   const view = render(page());
   return () => view.rerender(page());
@@ -107,6 +177,9 @@ afterEach(() => {
   cleanup();
   mocks.run = undefined;
   mocks.error = null;
+  mocks.catalog = undefined;
+  mocks.people = new Map();
+  mocks.denied.clear();
   mocks.reload.mockClear();
   mocks.retryRun.mockReset();
   mocks.cancelRun.mockReset();
@@ -128,7 +201,7 @@ describe('RunDetailPage', () => {
   it('says the run has not started when its start time is not a date', () => {
     mocks.run = { ...RUN, startedAt: 'soon', createdAt: '' };
     renderPage();
-    expect(screen.getByText('Manual run, not started yet.')).toBeTruthy();
+    expect(screen.getByText('Not started yet.')).toBeTruthy();
   });
 
   it('asks before cancelling a live run, with a way back that is not another Cancel', () => {
@@ -160,12 +233,167 @@ describe('RunDetailPage', () => {
     expect(document.activeElement).toBe(screen.getByRole('button', { name: 'Retry' }));
   });
 
-  it('renders matched-rule trace, draft preview badge, and rule link for decision steps', () => {
+  it('names who started it and links to the record it was about and to its other runs', () => {
+    mocks.people = new Map([['user-1', 'Sara Ali']]);
+    mocks.run = {
+      ...RUN,
+      startedBy: 'user-1',
+      entityType: 'SalesOrder',
+      entityId: 'so-1',
+      entityName: 'SO-1',
+    };
+    renderPage();
+    expect(screen.getByText('Sara Ali')).toBeTruthy();
+    expect(screen.getByRole('link', { name: 'SO-1' }).getAttribute('href')).toBe(
+      '/erp/sales/orders?record=so-1',
+    );
+    expect(
+      screen.getByRole('link', { name: 'All runs for this record' }).getAttribute('href'),
+    ).toBe('/erp/workflow/executions?record=SalesOrder&id=so-1');
+    expect(screen.getByRole('region', { name: 'Invoice reminders' }).textContent).toContain(
+      'for SO-1.',
+    );
+  });
+
+  it('never shows the id of a person whose name the viewer may not see', () => {
+    mocks.run = { ...RUN, startedBy: 'user-1' };
+    renderPage();
+    expect(document.body.textContent).not.toContain('user-1');
+    expect(screen.getByText('Started by hand')).toBeTruthy();
+  });
+
+  it('says where a run stopped, why, what to do, and leads to the step', () => {
+    mocks.run = {
+      ...RUN,
+      steps: [
+        {
+          ...STEP,
+          error: 'approverRole is required',
+          errorCode: 'required_input_missing',
+          errorParams: { input: 'approverRole' },
+        },
+      ],
+      definition: [
+        {
+          id: 'n1',
+          name: 'Ask the manager',
+          type: 'workflow-request-approval',
+          position: { x: 0, y: 0 },
+          inputs: [{ name: 'title', type: 'string', value: 'Fine?' }],
+        },
+      ],
+    };
+    renderPage();
+    const alert = screen.getByRole('alert', { name: 'What went wrong' });
+    expect(alert.textContent).toContain('It stopped at “Ask the manager”');
+    expect(alert.textContent).toContain('“Role” was empty.');
+    expect(alert.textContent).toContain('“Retry from failed step” keeps what already worked.');
+    expect(
+      within(alert).getByRole('link', { name: 'Open the step to correct it' }).getAttribute('href'),
+    ).toBe('/erp/workflow/canvas/w1?step=n1');
+  });
+
+  it('does not tell somebody to retry who may not', () => {
+    mocks.denied.add('workflows:manage');
+    mocks.run = RUN;
+    renderPage();
+    const alert = screen.getByRole('alert', { name: 'What went wrong' });
+    expect(alert.textContent).not.toContain('Retry');
+    expect(screen.queryByRole('button', { name: /Retry/ })).toBeNull();
+  });
+
+  it('offers no retry half way for a run an event started', () => {
+    mocks.run = { ...RUN, mode: 'event', trigger: 'invoice.paid' };
+    renderPage();
+    expect(screen.queryByRole('button', { name: 'Retry from failed step' })).toBeNull();
+    expect(screen.getByRole('button', { name: 'Retry' })).toBeTruthy();
+    expect(screen.getByText('When an invoice is paid')).toBeTruthy();
+  });
+
+  it('says what a step waits for and where it is decided', () => {
+    mocks.people = new Map([['user-2', 'Omar Said']]);
+    mocks.run = {
+      ...RUN,
+      status: 'waiting',
+      error: '',
+      endedAt: '',
+      steps: [
+        {
+          ...STEP,
+          status: 'waiting',
+          error: '',
+          errorCode: '',
+          outputs: { waitingFor: 'approval', approverType: 'user', approver: 'user-2' },
+        },
+      ],
+      definition: [
+        {
+          id: 'n1',
+          name: 'Ask Omar',
+          type: 'workflow-request-approval',
+          position: { x: 0, y: 0 },
+          inputs: [],
+        },
+      ],
+    };
+    renderPage();
+    const steps = screen.getByRole('list', { name: 'Steps of the run' });
+    expect(steps.textContent).toContain('Waits for a decision');
+    expect(steps.textContent).toContain('Omar Said decides.');
+    expect(
+      within(steps).getByRole('link', { name: 'Open the approvals inbox' }).getAttribute('href'),
+    ).toBe('/erp/operations/inbox');
+  });
+
+  it('shows what a rule decided under its own name, with the way it was decided', () => {
+    mocks.catalog = CATALOG;
+    mocks.run = {
+      ...RUN,
+      status: 'completed',
+      error: '',
+      steps: [
+        {
+          ...STEP,
+          status: 'completed',
+          error: '',
+          errorCode: '',
+          outputs: {
+            output: { tier: 'gold' },
+            source: 'company',
+            revision: 3,
+            trace: { ruleKey: 'custom.tier', source: 'company' },
+          },
+        },
+      ],
+      definition: [
+        {
+          id: 'n1',
+          name: 'Which tier',
+          type: 'business-rule',
+          position: { x: 0, y: 0 },
+          inputs: [{ name: 'ruleKey', type: 'string', value: 'custom.tier' }],
+        },
+      ],
+    };
+    renderPage();
+    const steps = screen.getByRole('list', { name: 'Steps of the run' });
+    expect(steps.textContent).toContain('Tier: Gold');
+    expect(within(steps).getByRole('link', { name: 'Customer tier' }).getAttribute('href')).toBe(
+      '/erp/workflow/logic-studio?rule=custom.tier',
+    );
+    const shown = steps.cloneNode(true) as HTMLElement;
+    for (const part of shown.querySelectorAll('details')) part.remove();
+    expect(shown.textContent).not.toContain('custom.tier');
+  });
+
+  it('shows how a table decided, whose draft it was, and no id of it', () => {
+    mocks.catalog = CATALOG;
     const dtStep: RunStepRecord = {
       ...STEP,
       nodeId: 'dt-step',
       status: 'completed',
       error: '',
+      errorCode: '',
       outputs: {
         output: { carrier: 'express' },
         trace: {
@@ -196,14 +424,62 @@ describe('RunDetailPage', () => {
           id: 'dt-step',
           name: 'Choose carrier',
           type: 'decision-table',
+          position: { x: 0, y: 0 },
           inputs: [{ name: 'tableId', type: 'string', value: 'dt-custom-1' }],
         },
       ],
     };
     renderPage();
-    expect(screen.getByText('Draft preview')).toBeTruthy();
-    expect(screen.getByText(/Matched rule_express/)).toBeTruthy();
-    expect(screen.getByText(/Path taken · 1 step · 48µs/)).toBeTruthy();
+    const steps = screen.getByRole('list', { name: 'Steps of the run' });
+    expect(steps.textContent).toContain(
+      'Decided by the table “Carriers”, the draft, to try it out',
+    );
+    expect(steps.textContent).toContain('Carrier: Express');
+    expect(within(steps).getByText('How it was decided')).toBeTruthy();
+    expect(steps.querySelector('details')?.textContent).toContain('Shipping tier');
+  });
+
+  it('says that a field a step read was not there', () => {
+    mocks.run = {
+      ...RUN,
+      status: 'completed',
+      error: '',
+      steps: [
+        {
+          ...STEP,
+          status: 'completed',
+          error: '',
+          errorCode: '',
+          warnings: [{ code: 'missing_field', input: 'message', read: 'entity.due_date' }],
+        },
+      ],
+      definition: [
+        {
+          id: 'n1',
+          name: 'Tell them',
+          type: 'erp-send-notification',
+          position: { x: 0, y: 0 },
+          inputs: [],
+        },
+      ],
+    };
+    renderPage();
+    expect(
+      screen.getByText('‹Due date› was not there, so “Message” was left blank there.'),
+    ).toBeTruthy();
+  });
+
+  it('keeps ids and data in the parts for developers', () => {
+    mocks.run = { ...RUN, parameters: { invoiceId: 'inv-9' } };
+    renderPage();
+    const developers = screen.getByRole('heading', { name: 'For developers' }).closest('section');
+    if (!developers) throw new Error('no part for developers');
+    expect(developers.textContent).toContain('inv-9');
+    expect(within(developers).getByRole('button', { name: 'Copy id' })).toBeTruthy();
+    const details = screen.getByText('Data, for developers').closest('details');
+    expect(details?.open).toBe(false);
+    fireEvent.click(screen.getByRole('switch', { name: 'Show the data of every step' }));
+    expect(screen.getByText('Data, for developers').closest('details')?.open).toBe(true);
   });
 
   it('keeps Retry focused and busy while the retry starts', async () => {
