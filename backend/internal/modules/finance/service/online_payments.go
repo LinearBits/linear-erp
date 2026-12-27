@@ -170,6 +170,9 @@ type listOnlinePaymentsRequest struct {
 
 type listOnlinePaymentsResponse struct {
 	Payments []onlinepay.Attempt `json:"payments"`
+	// UnfinishedRefund is a card refund of the invoice that still has to be
+	// sent, or is not in the books yet.
+	UnfinishedRefund *unfinishedCardRefund `json:"unfinished_refund,omitempty"`
 }
 
 type reviewOnlinePaymentRequest struct {
@@ -182,7 +185,7 @@ type reviewOnlinePaymentResponse struct {
 
 // RegisterOnlinePaymentFunctions registers what the company's staff see of
 // the payments customers made online.
-func RegisterOnlinePaymentFunctions(registry *functions.Registry, pay *onlinepay.Service) {
+func RegisterOnlinePaymentFunctions(registry *functions.Registry, pay *onlinepay.Service, svc Service) {
 	functions.RegisterTyped(registry, "getOnlinePaymentAttempts",
 		func(ctx context.Context, req listOnlinePaymentsRequest) (listOnlinePaymentsResponse, error) {
 			f := onlinepay.AttemptFilter{NeedsReview: req.NeedsReview}
@@ -190,7 +193,11 @@ func RegisterOnlinePaymentFunctions(registry *functions.Registry, pay *onlinepay
 				f.Purpose, f.ReferenceID = onlinepay.PurposeInvoice, id
 			}
 			payments, err := pay.Attempts(ctx, f)
-			return listOnlinePaymentsResponse{Payments: payments}, err
+			out := listOnlinePaymentsResponse{Payments: payments}
+			if s, ok := svc.(*DefaultService); ok && err == nil && f.ReferenceID != "" && len(payments) > 0 {
+				out.UnfinishedRefund, err = s.unfinishedCardRefund(ctx, f.ReferenceID)
+			}
+			return out, err
 		}, functions.WithPermission("payment", plugincaps.ActionView), functions.WithReadOnly(), functions.WithWholeCompany())
 
 	functions.RegisterTyped(registry, "markOnlinePaymentReviewed",

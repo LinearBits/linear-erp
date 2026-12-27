@@ -134,12 +134,16 @@ func (s *DefaultService) applyDeposits(ctx context.Context, d depositScope, depo
 // depositUseDay is the day a deposit settles an invoice: the first day both were
 // there, or today when the books of that day are closed since.
 func (s *DefaultService) depositUseDay(ctx context.Context, d depositScope, taken time.Time, inv map[string]any) (time.Time, error) {
-	day := notBeforeInvoice(taken, inv)
-	closed, err := s.checkPostingPeriod(ctx, d.tenantID, d.companyID, day)
+	return s.openPostingDay(ctx, d.tenantID, d.companyID, notBeforeInvoice(taken, inv))
+}
+
+// openPostingDay is day, or today when the books of that day are closed.
+func (s *DefaultService) openPostingDay(ctx context.Context, tenantID, companyID string, day time.Time) (time.Time, error) {
+	closed, err := s.checkPostingPeriod(ctx, tenantID, companyID, day)
 	var refusal *apperr.AppError
 	switch {
 	case errors.As(err, &refusal) && refusal.Code == apperr.CodeValidation, err == nil && closed != nil:
-		return s.voidDay(ctx, d.companyID), nil
+		return s.voidDay(ctx, companyID), nil
 	case err != nil:
 		return time.Time{}, err
 	}
