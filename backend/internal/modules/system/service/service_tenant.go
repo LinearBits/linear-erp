@@ -154,7 +154,7 @@ func (s *DefaultService) ProvisionTenant(
 			})
 	}
 	for {
-		err = s.txMgr.WithTx(ctx, provision)
+		err = db.WithReadCommittedTx(ctx, s.txMgr, provision)
 		if !errors.Is(err, repository.ErrWorkspaceProvisioningInProgress) {
 			break
 		}
