@@ -6,6 +6,7 @@ import { CanvasDotBackground } from '@/lib/canvas/canvasDotGrid';
 import '@erp/components/canvas.css';
 import {
   layoutOrgForest,
+  ORG_LAYOUT,
   orgNodeLabel,
   orgSearchText,
   pathTo,
@@ -56,6 +57,9 @@ export function OrgCanvas({
           id: placed.id,
           type: placed.node.kind === 'person' ? 'orgPerson' : 'orgDepartment',
           position: { x: placed.x, y: placed.y },
+          // The overview map draws only cards whose size it is told.
+          initialWidth: ORG_LAYOUT.width,
+          initialHeight: ORG_LAYOUT.height,
           selected: placed.id === selectedId,
           draggable: false,
           connectable: false,
