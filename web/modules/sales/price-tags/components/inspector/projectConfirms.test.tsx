@@ -1,5 +1,5 @@
 // @vitest-environment happy-dom
-import { cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
+import { act, cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import { afterEach, beforeEach, expect, it, vi } from 'vitest';
 import { AppConfirmDialogHost } from '@/shell/chrome/AppConfirmDialogHost';
 import { emptyDoc } from '../../store/defaults';
@@ -61,3 +61,15 @@ it.each([
     expect(browserConfirm).not.toHaveBeenCalled();
   },
 );
+
+it('keeps the variable value being typed when Escape closes project settings', () => {
+  useProjectStore.getState().addVariable('campaign', 'Old name');
+  const onClose = vi.fn();
+  render(<ProjectSettingsDialog open initialTab="variables" onClose={onClose} />);
+  const field = screen.getByDisplayValue('Old name');
+  act(() => field.focus());
+  fireEvent.change(field, { target: { value: 'New name' } });
+  act(() => void fireEvent.keyDown(field, { key: 'Escape' }));
+  expect(onClose).toHaveBeenCalledTimes(1);
+  expect(JSON.stringify(useProjectStore.getState().settings)).toContain('New name');
+});

@@ -13,7 +13,7 @@ import {
 import { Tabs } from '@linearbits/sdk/ui';
 import { requestConfirm } from '@/lib/chrome/confirmDialogStore';
 import type { CurrencyCode, ProjectSettings, ProjectSummary } from '../../lib/types';
-import { useModalDialog } from '../../hooks/useModalDialog';
+import { leaveFieldThen, useModalDialog } from '../../hooks/useModalDialog';
 import { useProjectStore } from '../../store/projectStore';
 import { listProjects } from '../../store/persistence';
 import {
@@ -93,7 +93,7 @@ export function ProjectSettingsDialog({
   const renameProject = useProjectStore((state) => state.renameProject);
   const setSettings = useProjectStore((state) => state.setSettings);
 
-  const dialogRef = useModalDialog<HTMLDivElement>(open, onClose, nameInputRef);
+  const dialogRef = useModalDialog<HTMLDivElement>(open, leaveFieldThen(onClose), nameInputRef);
 
   const baseId = useId();
 
