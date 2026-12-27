@@ -82,6 +82,25 @@ func TestAcceptInvitation_RechecksInviter(t *testing.T) {
 	}
 }
 
+// Who sends an invitation again stands behind it: its first inviter may have
+// left since.
+func TestResendInvitation_ByAnotherAdminCanBeAccepted(t *testing.T) {
+	repo := newFakeRepo()
+	inv := pendingInvitation("new@example.com")
+	inv.InvitedBy = "left"
+	repo.byToken["tok"] = inv
+	svc := newTestService(repo, &fakeUsers{companyTenant: map[string]string{"co-1": "tenant-b"}}, nil).
+		WithInviterAuthorization(&inviterAuth{roles: map[string]string{"admin": "company_admin"}})
+	sent, err := svc.ResendInvitation(adminCtx(), "inv-1", "co-1")
+	if err != nil {
+		t.Fatal(err)
+	}
+	check, err := svc.ValidateInvitationToken(context.Background(), sent.Token)
+	if err != nil || !check.Valid {
+		t.Fatalf("resent invitation: %+v err=%v, want valid", check, err)
+	}
+}
+
 func TestDeleteInvitation_RequiresRankAboveTheRole(t *testing.T) {
 	users := &fakeUsers{companyTenant: map[string]string{"co-1": "tenant-b"}}
 	ctxFor := func(role string) context.Context {
