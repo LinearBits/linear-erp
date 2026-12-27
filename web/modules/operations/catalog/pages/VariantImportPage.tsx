@@ -39,6 +39,7 @@ import {
   type BarcodeHit,
   type VariantImportResult,
 } from '../lib/variantImport';
+import { IMPORT_TIMEOUT_MS } from '../lib/productImportRun';
 import { Barcode } from '../components/Barcode';
 import { isPlainClick } from '../components/links';
 
@@ -179,9 +180,14 @@ export default function VariantImportPage() {
     setBusy(true);
     setLastResult(null);
     try {
-      const res = await callErpFunction<VariantImportResult>('importVariantsFromCsv', {
-        variants: variantImportPayload(parsedRows, productId),
-      });
+      const res = await callErpFunction<VariantImportResult>(
+        'importVariantsFromCsv',
+        {
+          variants: variantImportPayload(parsedRows, productId),
+        },
+        undefined,
+        { timeoutMs: IMPORT_TIMEOUT_MS },
+      );
       setLastResult(res);
       if (res.created === parsedRows.length && importToast(res).tone === 'success') {
         setImported({ csv, productId });

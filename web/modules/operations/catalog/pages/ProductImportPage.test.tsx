@@ -90,12 +90,38 @@ describe('ProductImportPage', () => {
     await waitFor(() => expect(importButton()).toHaveProperty('disabled', false));
     expect(keyOf(0)).toBeTruthy();
     expect(keyOf(1)).toBe(keyOf(0));
-    expect((sent(0)[3] as { timeoutMs: number }).timeoutMs).toBeGreaterThan(120_000);
+    expect((sent(0)[3] as { timeoutMs: number }).timeoutMs).toBeGreaterThan(60_000);
 
     // The server answered: the next try is a new one.
     mocks.call.mockRejectedValueOnce(new Error('No'));
     fireEvent.click(importButton());
     await waitFor(() => expect(mocks.call).toHaveBeenCalledTimes(3));
     expect(keyOf(2)).not.toBe(keyOf(0));
+  });
+
+  it('sends a long file in batches and keeps the rows after a batch that failed', async () => {
+    const line = (i: number) => `Item ${i},${i === 250 ? 'S1' : `S${i}`}`;
+    paste(['name,sku', ...Array.from({ length: 250 }, (_, i) => line(i + 1))].join('\n'));
+    mocks.call.mockImplementationOnce((_: string, { products }: { products: { sku: string }[] }) =>
+      Promise.resolve({
+        dry_run: false,
+        total: products.length,
+        created: products.length,
+        updated: 0,
+        skipped: 0,
+        failed: 0,
+        rows: products.map((p, i) => ({ row: i + 1, sku: p.sku, action: 'create' })),
+      }),
+    );
+    mocks.call.mockRejectedValueOnce(new ErpApiError('The connection dropped', 0));
+    fireEvent.click(importButton());
+    await waitFor(() => expect(importButton().textContent).toBe('Import 150 products'));
+    expect((sent(0)[1] as { products: unknown[] }).products).toHaveLength(100);
+    expect(mocks.call).toHaveBeenCalledTimes(2);
+
+    mocks.call.mockRejectedValueOnce(new ErpApiError('No permission', 403));
+    fireEvent.click(importButton());
+    await waitFor(() => expect(mocks.call).toHaveBeenCalledTimes(3));
+    expect(keyOf(2)).toBe(keyOf(1));
   });
 });
