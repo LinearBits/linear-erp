@@ -44,9 +44,6 @@ func (s *Service) SubmitForApproval(ctx context.Context, logicKey, changeSummary
 	if err := s.hooks.ValidateForPublish(ctx, logicKey, bundle); err != nil {
 		return nil, err
 	}
-	if changeSummary == "" {
-		changeSummary = "Submit logic bundle for approval"
-	}
 	return s.hooks.Revisions.SubmitForApproval(ctx, coderevision.ResourceLogic, logicKey, workflowbundle.Snapshot(bundle), changeSummary)
 }
 

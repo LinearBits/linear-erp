@@ -190,6 +190,10 @@ func (v *logicValidation) checkGraph(logicKey string, bundle *workflowbundle.Bun
 		v.check("graph_structure", "Graph structure valid", checkStatusFail, err.Error())
 		return
 	}
+	if problem := workflowlifecycle.StepProblem(logicKey, bundle.Graph); problem != "" {
+		v.check("graph_structure", "Graph structure valid", checkStatusWarn, problem)
+		return
+	}
 	v.check("graph_structure", "Graph structure valid", checkStatusPass, "acyclic with logic input/output")
 }
 

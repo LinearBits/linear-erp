@@ -82,7 +82,7 @@ func Evaluate(ctx context.Context, in Input) Result {
 		logFailure(ctx, "read_spending", err)
 		return none
 	}
-	r, ok := logicinvoke.ResolveOptional(ctx, Key, map[string]any{
+	r, ok := logicinvoke.ResolveOptional(runner.ForRecord(ctx, "Customer", in.CustomerID), Key, map[string]any{
 		"points_balance":    max(in.PointsBalance, 0),
 		"points_earned":     max(in.PointsEarned, 0),
 		"lifetime_spend":    max(spent, 0),

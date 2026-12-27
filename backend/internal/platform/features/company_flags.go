@@ -264,16 +264,9 @@ func LogicKeyEnabled(ctx context.Context, logicKey string) bool {
 		return true
 	}
 	companyFlagsMu.RLock()
-	reader, own := companyFlagsReader, ownRule
+	own := ownRule
 	companyFlagsMu.RUnlock()
-	on, set := defaultCompanyFlag(flagName), false
-	switch reader := reader.(type) {
-	case nil:
-	case savedFlagReader:
-		on, set = reader.Saved(ctx, flagName)
-	default:
-		on, set = reader.IsEnabled(ctx, flagName), true
-	}
+	on, set := SavedCompanyFlag(ctx, flagName)
 	if on || set || own == nil {
 		return on
 	}
@@ -283,6 +276,22 @@ func LogicKeyEnabled(ctx context.Context, logicKey string) bool {
 		return false
 	}
 	return wrote
+}
+
+// SavedCompanyFlag is a company flag as somebody set it, or its default when
+// nobody did.
+func SavedCompanyFlag(ctx context.Context, flagName string) (on, set bool) {
+	companyFlagsMu.RLock()
+	reader := companyFlagsReader
+	companyFlagsMu.RUnlock()
+	switch reader := reader.(type) {
+	case nil:
+		return defaultCompanyFlag(flagName), false
+	case savedFlagReader:
+		return reader.Saved(ctx, flagName)
+	default:
+		return reader.IsEnabled(ctx, flagName), true
+	}
 }
 
 // CompanyFlagEnabled reports a company flag of the company in ctx (its saved

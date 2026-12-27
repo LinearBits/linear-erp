@@ -435,6 +435,22 @@ func TestTheStatusOfARecordIsWhereItsModuleKeepsIt(t *testing.T) {
 			t.Errorf("%s: %q, want %q", name, got, tc.want)
 		}
 	}
+	for name, tc := range map[string]struct {
+		entity string
+		fields []string
+		want   string
+	}{
+		"its own field":                {"RuledStaff", []string{"name", "employment_status", "is_active"}, "employment_status"},
+		"its own field is not there":   {"RuledStaff", []string{"status", "is_active"}, ""},
+		"the usual field":              {ruled, []string{"is_active", "status"}, "status"},
+		"switched on and off":          {ruled, []string{"is_active"}, "is_active"},
+		"no status of any kind":        {ruled, []string{"name"}, ""},
+		"the usual one without module": {"NoSuchRecord", []string{"status"}, "status"},
+	} {
+		if got := StatusField(tc.entity, func(field string) bool { return slices.Contains(tc.fields, field) }); got != tc.want {
+			t.Errorf("%s: the status is kept in %q, want %q", name, got, tc.want)
+		}
+	}
 }
 
 // A module that writes a record past the service announces it, and is judged

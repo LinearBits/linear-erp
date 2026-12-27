@@ -24,7 +24,7 @@ func TestLogicHTTPVerifyTenantFailure(t *testing.T) {
 	for _, fn := range []http.HandlerFunc{
 		h.SimulateLogic, h.ExecuteLogic,
 		h.ListLogicExecutions, h.GetLogicExecution, h.GetLogicBundle,
-		h.PatchLogicEntityLinks, h.UpsertLogicGraph, h.PublishLogic,
+		h.PatchLogicEntityLinks, h.UpsertLogicGraph, h.ResetLogicSteps, h.PublishLogic,
 		h.ListLogicRevisions,
 		h.ListLogicTemplates, h.ExportLogicBundle, h.ImportLogicBundle,
 		h.SaveLogicBundleTemplate, h.InstallLogicTemplate, h.ValidateLogicBundle,

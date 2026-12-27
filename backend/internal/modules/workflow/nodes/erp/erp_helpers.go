@@ -108,10 +108,14 @@ var deniedWriteModules = map[string]string{
 	"workflow": "workflows, runs and templates are written by the studio and the engine",
 }
 
+// announcedAccounts are the account records of deniedWriteModules whose changes
+// the ERP announces. Sessions, preferences and the permissions behind a role are
+// not among them.
+var announcedAccounts = map[string]bool{"Role": true, "User": true, "UserRole": true}
+
 // recordTriggerExclusions are the entity types the generic record trigger is
 // not offered for: the ERP's own plumbing, written by jobs and middleware
-// rather than by anyone's work, and the accounts and workflow records above
-// (user.* and workflow.run.* are their named events).
+// rather than by anyone's work.
 var recordTriggerExclusions = func() map[string]bool {
 	out := map[string]bool{}
 	for _, name := range []string{"AuditLog", "IdempotencyRecord", "EntityRevisions", "TemplatePartial",
@@ -214,12 +218,14 @@ func EntityTypes() []EntityTypeInfo {
 // generic record trigger (entity.created, entity.updated,
 // entity.status_changed) can be narrowed to: every record of the ERP, since a
 // write through the entity API, through a module's CRUD service or through a
-// lifecycle action publishes a record event; less the plumbing and the
-// accounts and workflow records, which have named events of their own.
+// lifecycle action publishes a record event; less the plumbing, the account
+// records nobody announces and the workflow records, which have named events of
+// their own (workflow.run.*).
 func RecordTriggerEntityTypes() []string {
 	var out []string
 	for _, entity := range erpEntities {
-		if recordTriggerExclusions[entitypolicy.NormalizeEntity(entity.Type)] || deniedWriteModules[entity.Module] != "" {
+		if recordTriggerExclusions[entitypolicy.NormalizeEntity(entity.Type)] ||
+			deniedWriteModules[entity.Module] != "" && !announcedAccounts[entity.Type] {
 			continue
 		}
 		out = append(out, entity.Type)

@@ -144,7 +144,7 @@ func TestARuleIsTriedAsItWasSaved(t *testing.T) {
 		return decisiontable.UpsertDecisionTableRequest{Name: "House rule", Content: ruleTable(t,
 			[]string{"cost"}, []string{"allowed", "message"}, []string{"> 100", "false", `"` + message + `"`})}
 	}
-	if _, _, err := svc.ruleToTry(ctx, key, nil); err == nil {
+	if _, _, err := svc.ruleToTry(ctx, key, TryRuleRequest{}); err == nil {
 		t.Fatal("a rule nobody has written yet can be tried")
 	}
 
@@ -158,11 +158,11 @@ func TestARuleIsTriedAsItWasSaved(t *testing.T) {
 	if _, err := svc.UpdateDecisionTable(ctx, saved.ID, refusing("the saved one")); err != nil {
 		t.Fatal(err)
 	}
-	table, name, err := svc.ruleToTry(ctx, key, nil)
+	table, name, err := svc.ruleToTry(ctx, key, TryRuleRequest{})
 	if err != nil || name != "House rule" || !strings.Contains(string(table), "the saved one") {
 		t.Fatalf("tried %q %s (%v), want the draft", name, table, err)
 	}
-	if _, _, err := svc.ruleToTry(tenant.WithScope(ctx, tenant.Scope{TenantID: uuid.NewString(), CompanyID: uuid.NewString()}), key, nil); err == nil {
+	if _, _, err := svc.ruleToTry(tenant.WithScope(ctx, tenant.Scope{TenantID: uuid.NewString(), CompanyID: uuid.NewString()}), key, TryRuleRequest{}); err == nil {
 		t.Fatal("another workspace tries this company's rule")
 	}
 }

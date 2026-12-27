@@ -4,7 +4,8 @@ import (
 	"context"
 	"encoding/json"
 	"fmt"
-	"sort"
+	"maps"
+	"slices"
 	"strings"
 
 	workflowbundle "github.com/LinearBits/linear-erp/internal/modules/workflow/logic/bundle"
@@ -13,6 +14,7 @@ import (
 	decisiontable "github.com/LinearBits/linear-erp/internal/modules/workflow/service/decision_table"
 	logicsvc "github.com/LinearBits/linear-erp/internal/modules/workflow/service/logic"
 	wftypes "github.com/LinearBits/linear-erp/internal/modules/workflow/types"
+	"github.com/LinearBits/linear-erp/internal/platform/logicengine/route"
 )
 
 // validateLogicGraph checks the graph of a bundle: allowed node types, one
@@ -93,8 +95,12 @@ func validateLogicTables(bundle *workflowbundle.Bundle) error {
 // against what the rule expects from its tables, or against the fields of the
 // record or the action it stands before.
 func (s *Service) lintLogicTables(ctx context.Context, entry *workflowcatalog.Entry, bundle *workflowbundle.Bundle) ([]decisiontable.LintIssue, error) {
-	if entry.Hook == nil {
-		return lintLogicTables(entry, bundle), nil
+	if !entry.StandsBeforeAChange() {
+		issues := lintLogicTables(entry, bundle)
+		if entry.Key == route.ApprovalRouteLogicKey {
+			issues = append(issues, s.lintApprovers(ctx, bundle)...)
+		}
+		return issues, nil
 	}
 	guide, err := s.RuleGuide(ctx, entry.Key)
 	if err != nil {
@@ -116,45 +122,36 @@ func lintLogicTables(entry *workflowcatalog.Entry, bundle *workflowbundle.Bundle
 	return issues
 }
 
-// tableLintContract derives what a rule expects from its decision tables.
-// Every rule reads one result object. A table-only rule feeds its table the
-// rule input (with the engine's defaults), and when no mapper adapts the
-// result the table columns are the rule's output fields.
+// tableLintContract is what a rule expects from its table: one result, of the
+// fields the catalog says the table answers, by the fields it says it reads.
 func tableLintContract(entry *workflowcatalog.Entry) decisiontable.LintContract {
 	contract := decisiontable.LintContract{
 		SingleResult:   true,
 		DecisionFields: logicsvc.DecisionFields(entry.Key),
 	}
-	if catalogUsesGraph(entry.Key) {
-		return contract
+	reads, _ := schemaFields(entry.TableInputSchema)
+	if reads != nil {
+		contract.InputFields = append(reads, slices.Sorted(maps.Keys(enrichLogicTableInput(entry.Key, nil)))...)
 	}
-	if fields := schemaProperties(entry.InputSchema); fields != nil {
-		for field := range enrichLogicTableInput(entry.Key, nil) {
-			fields = append(fields, field)
-		}
-		contract.InputFields = fields
+	if answers, _ := schemaFields(entry.TableOutputSchema); answers != nil {
+		contract.OutputFields = append(answers, logicsvc.OlderAnswers(entry.Key)...)
 	}
-	if !logicsvc.MapsTableOutput(entry.Key) {
-		contract.OutputFields = schemaProperties(entry.OutputSchema)
-	}
+	_, required := schemaFields(entry.OutputSchema)
+	contract.GoesOn = len(contract.DecisionFields) == 0 && (len(required) == 0 || workflowlifecycle.WorksOutItsAnswer(entry.Key))
 	return contract
 }
 
-// schemaProperties returns the property names a JSON Schema declares, or nil
-// when it declares none.
-func schemaProperties(schema json.RawMessage) []string {
+// schemaFields returns the names a JSON Schema declares, nil when it declares
+// none, and those it requires.
+func schemaFields(schema json.RawMessage) (declared, required []string) {
 	var doc struct {
 		Properties map[string]json.RawMessage `json:"properties"`
+		Required   []string                   `json:"required"`
 	}
 	if len(schema) == 0 || json.Unmarshal(schema, &doc) != nil || len(doc.Properties) == 0 {
-		return nil
+		return nil, nil
 	}
-	fields := make([]string, 0, len(doc.Properties))
-	for field := range doc.Properties {
-		fields = append(fields, field)
-	}
-	sort.Strings(fields)
-	return fields
+	return slices.Sorted(maps.Keys(doc.Properties)), doc.Required
 }
 
 func (s *Service) validateLogicBundleForPublish(ctx context.Context, logicKey string, bundle *workflowbundle.Bundle) error {

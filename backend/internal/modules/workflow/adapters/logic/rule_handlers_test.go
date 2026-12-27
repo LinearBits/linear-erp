@@ -6,6 +6,7 @@ import (
 	"errors"
 	"net/http"
 	"net/http/httptest"
+	"reflect"
 	"strings"
 	"testing"
 
@@ -23,6 +24,7 @@ type ruleCalls struct {
 	err   error
 	calls []string
 	tried TryRuleRequest
+	reset ResetLogicStepsRequest
 	limit int
 }
 
@@ -42,8 +44,17 @@ func (s *ruleCalls) TryRule(_ context.Context, logicKey string, req TryRuleReque
 	return s.called("try " + logicKey)
 }
 
+func (s *ruleCalls) ExecuteLogic(_ context.Context, logicKey string, _ ExecuteLogicRequest) (any, error) {
+	return s.called("run " + logicKey)
+}
+
 func (s *ruleCalls) UnpublishLogic(_ context.Context, logicKey string) (any, error) {
 	return s.called("unpublish " + logicKey)
+}
+
+func (s *ruleCalls) ResetLogicSteps(_ context.Context, logicKey string, req ResetLogicStepsRequest) (any, error) {
+	s.reset = req
+	return s.called("reset " + logicKey)
 }
 
 func (s *ruleCalls) ListRecordDecisions(_ context.Context, entityType, entityID string, limit int) (any, error) {
@@ -68,13 +79,17 @@ func ruleRoutes(svc LogicService, may ...string) http.Handler {
 	h := NewLogicHTTP(LogicHTTPDeps{
 		Svc: svc, VerifyTenant: func(*http.Request) error { return nil },
 		CheckLogicView: allowed("view"), CheckLogicEdit: allowed("edit"), CheckLogicPublish: allowed("publish"),
+		OnlyATable: func(logicKey string) bool { return logicKey != "pricing.resolve" },
 		RespondErr: platformhttp.RespondError, DecodeJSON: platformhttp.DecodeJSON, ErrNotFound: errNoSuchRule,
 	})
 	r := chi.NewRouter()
 	r.Get("/logic/places", h.ListRulePlaces)
 	r.Get("/logic/{logicKey}/guide", h.GetRuleGuide)
 	r.Post("/logic/{logicKey}/try", h.TryRule)
+	r.Post("/logic/{logicKey}/simulate", h.SimulateLogic)
+	r.Post("/logic/{logicKey}/execute", h.ExecuteLogic)
 	r.Post("/logic/{logicKey}/unpublish", h.UnpublishLogic)
+	r.Post("/logic/{logicKey}/steps/reset", h.ResetLogicSteps)
 	r.Get("/logic-executions", h.ListRecordDecisions)
 	return r
 }
@@ -87,14 +102,19 @@ func askRules(routes http.Handler, method, target, body string) *httptest.Respon
 	return rec
 }
 
-// Reading what rules can do needs the permission to see rules, trying one the
-// permission to change it, and turning one off the permission to publish.
+// Reading what rules can do and trying one needs the permission to see rules,
+// changing their steps, or trying one that runs steps, the permission to change
+// them, and turning one off the permission to publish.
 func TestRuleRoutesNeedTheirPermission(t *testing.T) {
 	for _, route := range []struct{ method, target, needs, call string }{
 		{http.MethodGet, "/logic/places", "view", "places"},
 		{http.MethodGet, "/logic/record.salesorder.create/guide", "view", "guide record.salesorder.create"},
-		{http.MethodPost, "/logic/record.salesorder.create/try", "edit", "try record.salesorder.create"},
+		{http.MethodPost, "/logic/record.salesorder.create/try", "view", "try record.salesorder.create"},
+		{http.MethodPost, "/logic/sales.credit_check/simulate", "view", "run sales.credit_check"},
+		{http.MethodPost, "/logic/pricing.resolve/simulate", "edit", "run pricing.resolve"},
+		{http.MethodPost, "/logic/sales.credit_check/execute", "edit", "run sales.credit_check"},
 		{http.MethodPost, "/logic/record.salesorder.create/unpublish", "publish", "unpublish record.salesorder.create"},
+		{http.MethodPost, "/logic/pricing.resolve/steps/reset", "edit", "reset pricing.resolve"},
 		{http.MethodGet, "/logic-executions?entityType=SalesOrder&entityId=so-1", "view", "decisions SalesOrder/so-1"},
 	} {
 		for _, held := range []string{"view", "edit", "publish"} {
@@ -125,7 +145,7 @@ func TestRuleRoutesNameWhatIsMissing(t *testing.T) {
 			t.Errorf("%s: status %d, body %s, want a 404 that names the %s", route.target, rec.Code, rec.Body, route.says)
 		}
 	}
-	refused := askRules(ruleRoutes(&ruleCalls{err: apperr.Validation("choose a record to try the rule on")}, "edit"),
+	refused := askRules(ruleRoutes(&ruleCalls{err: apperr.Validation("choose a record to try the rule on")}, "view"),
 		http.MethodPost, "/logic/record.invoice.update/try", `{}`)
 	if refused.Code != http.StatusUnprocessableEntity || !strings.Contains(refused.Body.String(), "choose a record") {
 		t.Errorf("a trial without a record: status %d, body %s, want the service's own words", refused.Code, refused.Body)
@@ -134,7 +154,7 @@ func TestRuleRoutesNameWhatIsMissing(t *testing.T) {
 
 func TestTryRulePassesOnWhatIsTried(t *testing.T) {
 	svc := &ruleCalls{}
-	routes := ruleRoutes(svc, "edit")
+	routes := ruleRoutes(svc, "view", "edit")
 	rec := askRules(routes, http.MethodPost, "/logic/record.invoice.update/try",
 		`{"recordId":"inv-1","changes":{"status":"sent"},"request":{"reason":"late"},"content":{"nodes":[]}}`)
 	if rec.Code != http.StatusOK {
@@ -145,6 +165,35 @@ func TestTryRulePassesOnWhatIsTried(t *testing.T) {
 	}
 	if bad := askRules(routes, http.MethodPost, "/logic/record.invoice.update/try", `{"changes":`); bad.Code != http.StatusBadRequest || len(svc.calls) != 1 {
 		t.Fatalf("half a request: status %d, calls %v, want it refused unread", bad.Code, svc.calls)
+	}
+}
+
+func TestResettingTheStepsNeedsNoBody(t *testing.T) {
+	version := "v-1"
+	for body, want := range map[string]ResetLogicStepsRequest{
+		"": {},
+		`{"leaveOut":["pricing-apply-price-list"],"version":"v-1"}`: {LeaveOut: []string{"pricing-apply-price-list"}, Version: &version},
+	} {
+		svc := &ruleCalls{}
+		rec := askRules(ruleRoutes(svc, "edit"), http.MethodPost, "/logic/pricing.resolve/steps/reset", body)
+		if rec.Code != http.StatusOK || !reflect.DeepEqual(svc.reset, want) {
+			t.Errorf("body %q: status %d, asked for %+v, want %+v", body, rec.Code, svc.reset, want)
+		}
+	}
+}
+
+// Whoever may only see rules tries the saved one. A rule that is still being
+// written is run for people who may change it.
+func TestTryingAnUnsavedRuleNeedsTheRightToChangeIt(t *testing.T) {
+	for content, saved := range map[string]bool{`null`: true, `{"nodes":[]}`: false, `""`: false} {
+		svc := &ruleCalls{}
+		rec := askRules(ruleRoutes(svc, "view"), http.MethodPost, "/logic/record.invoice.update/try", `{"recordId":"inv-1","content":`+content+`}`)
+		if saved && (rec.Code != http.StatusOK || len(svc.calls) != 1) {
+			t.Errorf("content %s: status %d, calls %v, want the saved rule tried", content, rec.Code, svc.calls)
+		}
+		if !saved && (rec.Code != http.StatusForbidden || len(svc.calls) != 0) {
+			t.Errorf("content %s: status %d, calls %v, want it refused before anything runs", content, rec.Code, svc.calls)
+		}
 	}
 }
 

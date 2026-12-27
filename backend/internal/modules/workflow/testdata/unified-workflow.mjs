@@ -1,7 +1,8 @@
 import assert from 'node:assert/strict';
-import { readFileSync, realpathSync } from 'node:fs';
+import { realpathSync } from 'node:fs';
 import { createRequire } from 'node:module';
 import { resolve } from 'node:path';
+import { text } from 'node:stream/consumers';
 import { pathToFileURL } from 'node:url';
 
 const host = process.argv[3];
@@ -10,7 +11,7 @@ const workflow = resolve(resolveSiblingSuite(host, 'erp').modulesDir, 'automatio
 assert.equal(realpathSync(workflow), realpathSync('web/modules/automation/workflow'));
 const require = createRequire(resolve(host, 'package.json'));
 const { createServer } = await import(pathToFileURL(require.resolve('vite')));
-const payload = JSON.parse(readFileSync(0, 'utf8'));
+const payload = JSON.parse(await text(process.stdin));
 const server = await createServer({
   root: host,
   configFile: resolve(host, 'vitest.erp.config.ts'),

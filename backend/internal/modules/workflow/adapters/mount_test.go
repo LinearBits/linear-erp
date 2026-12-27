@@ -29,6 +29,7 @@ func (stubCoreRoutes) GetDependencies(http.ResponseWriter, *http.Request)       
 func (stubCoreRoutes) GetWorkflowDependencies(http.ResponseWriter, *http.Request)               {}
 func (stubCoreRoutes) StreamAutomationChanges(http.ResponseWriter, *http.Request)               {}
 func (stubCoreRoutes) ListWorkflowRevisions(http.ResponseWriter, *http.Request)                 {}
+func (stubCoreRoutes) ListPendingWorkflowRevisions(http.ResponseWriter, *http.Request)          {}
 func (stubCoreRoutes) RestoreWorkflowDraftRevision(http.ResponseWriter, *http.Request)          {}
 func (stubCoreRoutes) ApproveWorkflowRevision(http.ResponseWriter, *http.Request)               {}
 func (stubCoreRoutes) RejectWorkflowRevision(http.ResponseWriter, *http.Request)                {}
@@ -54,6 +55,7 @@ func (stubCoreRoutes) ValidatePlatformLogicBundle(http.ResponseWriter, *http.Req
 func (stubCoreRoutes) GetLogicBundle(http.ResponseWriter, *http.Request)                        {}
 func (stubCoreRoutes) PatchLogicEntityLinks(http.ResponseWriter, *http.Request)                 {}
 func (stubCoreRoutes) UpsertLogicGraph(http.ResponseWriter, *http.Request)                      {}
+func (stubCoreRoutes) ResetLogicSteps(http.ResponseWriter, *http.Request)                       {}
 func (stubCoreRoutes) PublishLogic(http.ResponseWriter, *http.Request)                          {}
 func (stubCoreRoutes) SubmitLogicForApproval(http.ResponseWriter, *http.Request)                {}
 func (stubCoreRoutes) ExportLogicBundle(http.ResponseWriter, *http.Request)                     {}

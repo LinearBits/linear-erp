@@ -74,7 +74,8 @@ type Service struct {
 	erpFunctions func() *functions.Registry
 	// erp reads records as the person who asks may see them; nil without a
 	// CRUD port.
-	erp *erpAdapter
+	erp    *erpAdapter
+	people people
 	// judge puts the company's own rules to the ERP's writes and actions, and
 	// knows what such a rule can read; nil on a host without it.
 	judge *rulehooks.Judge
@@ -126,6 +127,7 @@ func NewService(deps ServiceDeps) *Service {
 		runFeed:               runFeed{bus: deps.EventBus, outbox: deps.Outbox},
 		pluginEnabled:         deps.ERP.PluginEnabled,
 		erpFunctions:          deps.ERP.Functions,
+		people:                people{crud: deps.CRUD},
 		judge:                 deps.ERP.Rules,
 		audit:                 deps.Audit,
 	}

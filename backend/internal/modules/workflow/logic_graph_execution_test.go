@@ -13,6 +13,7 @@ import (
 	wftypes "github.com/LinearBits/linear-erp/internal/modules/workflow/types"
 	"github.com/LinearBits/linear-erp/internal/platform/coderevision"
 	apperr "github.com/LinearBits/linear-erp/internal/platform/errors"
+	plogic "github.com/LinearBits/linear-erp/internal/platform/logic"
 	"github.com/LinearBits/linear-erp/internal/platform/tenant"
 )
 
@@ -148,9 +149,12 @@ func TestExecuteLogicGraph_EachDecisionTableNodeLoadsItsOwnTable(t *testing.T) {
 			if step["node_id"] != nodeID {
 				continue
 			}
-			outputs, _ := step["outputs"].(map[string]any)
-			result, _ := outputs["output"].(map[string]any)
-			return result["tier"]
+			changed, _ := step["changed"].([]plogic.FieldChange)
+			for _, change := range changed {
+				if change.Field == "tier" {
+					return change.After
+				}
+			}
 		}
 		return nil
 	}

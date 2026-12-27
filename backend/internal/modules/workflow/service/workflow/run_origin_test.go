@@ -33,7 +33,7 @@ func TestRunStepsCarryTheirWorkflowAsEventOrigin(t *testing.T) {
 	for name, start := range starts {
 		t.Run(name, func(t *testing.T) {
 			executor := &scriptedExecutor{}
-			svc, _ := newRunService(executor)
+			svc, repo := newRunService(executor)
 			feed := &originFeed{}
 			svc.cfg.RunFeed = feed
 			if err := start(svc); err != nil {
@@ -44,6 +44,10 @@ func TestRunStepsCarryTheirWorkflowAsEventOrigin(t *testing.T) {
 			got, ok := events.WorkflowOriginFromContext(executor.ctx(0))
 			if !ok || got != want {
 				t.Fatalf("run step origin = %+v (set %v), want %+v", got, ok, want)
+			}
+			// A rule a step asks is kept with the run that asked it.
+			if asks := nodes.RunOf(executor.ctx(0)); asks != (nodes.Run{ID: repo.onlyExecution().ID, WorkflowID: "wf-1"}) {
+				t.Fatalf("the step works for run %+v, want the one that is stored", asks)
 			}
 			payload := map[string]any{}
 			events.StampWorkflowOrigin(executor.ctx(0), payload)

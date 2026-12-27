@@ -1,6 +1,7 @@
 package workflow
 
 import (
+	"context"
 	"encoding/json"
 	"fmt"
 	"net/http"
@@ -78,6 +79,18 @@ type ListRevisionsResponse struct {
 // ListWorkflowRevisions handles GET /{tenantId}/workflows/{id}/revisions.
 func (h *Handler) ListWorkflowRevisions(w http.ResponseWriter, r *http.Request) {
 	logging.SetRequestLogTarget(r.Context(), "workflow", "list_workflow_revisions")
+	h.respondRevisions(w, r, func(ctx context.Context) ([]coderevision.Revision, error) {
+		return h.svc().ListWorkflowRevisions(ctx, chi.URLParam(r, "id"))
+	})
+}
+
+// ListPendingWorkflowRevisions handles GET /{tenantId}/workflows/revisions/pending.
+func (h *Handler) ListPendingWorkflowRevisions(w http.ResponseWriter, r *http.Request) {
+	logging.SetRequestLogTarget(r.Context(), "workflow", "list_pending_workflow_revisions")
+	h.respondRevisions(w, r, h.svc().ListPendingWorkflowRevisions)
+}
+
+func (h *Handler) respondRevisions(w http.ResponseWriter, r *http.Request, list func(context.Context) ([]coderevision.Revision, error)) {
 	if err := verifyTenant(r); err != nil {
 		platformhttp.RespondError(w, r, err)
 		return
@@ -86,7 +99,7 @@ func (h *Handler) ListWorkflowRevisions(w http.ResponseWriter, r *http.Request) 
 		platformhttp.RespondError(w, r, err)
 		return
 	}
-	revisions, err := h.svc().ListWorkflowRevisions(r.Context(), chi.URLParam(r, "id"))
+	revisions, err := list(r.Context())
 	if err != nil {
 		respondAPIError(w, r, namedNotFound(err, resource))
 		return

@@ -1,5 +1,9 @@
 # Record writes that no rule, workflow or webhook of a company hears of ("<package>\t<function>\t<change>\t<record type>").
 # Shrink-only: announce the write and delete its line. To take stock anew, delete this file and run the test once.
+auth/rbac	Service.setUserDefaultCompany	update	User
+auth/repository	postgresUserRepository.SetDeveloperMode	update	User
+auth/repository	postgresUserRepository.UpdateMeProfile	update	User
+auth/repository	postgresUserRepository.Upsert	create	User
 auth/session	Service.syncUserEmployeeMapping	update	Employee
 customers/accountsport	Port.MirrorLoyaltyBalance	update	Customer
 customers/service	Enquiries.addCustomer	create	Customer
@@ -73,4 +77,10 @@ sales/service	claimSalePromotionUse	update	Promotion
 sales/service	clearOtherDefaultReceiptTemplates	update	ReceiptTemplate
 sales/service	redeemLockedCoupon	create	CouponRedemption
 sales/service	redeemLockedCoupon	update	Coupon
+system/repository	PostgresRepository.AttachOwnerToTenant	delete	UserRole
+system/repository	PostgresRepository.AttachOwnerToTenant	update	User
 system/repository	PostgresRepository.CreateWorkspace	create	Company
+system/repository	PostgresRepository.EnsureCompanyAdminRoleCompanyScope	create	UserRole
+system/repository	PostgresRepository.EnsureTenantAdminRoleTenantScope	create	UserRole
+system/repository	PostgresRepository.LinkOwnerEmployee	update	User
+system/repository	PostgresRepository.ProvisioningOwnerAccount	create	User

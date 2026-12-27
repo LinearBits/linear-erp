@@ -7,10 +7,10 @@ import (
 	"github.com/LinearBits/linear-erp/internal/platform/rulehooks"
 )
 
-// Hook says where a rule of the company's own stands: before a change of a
-// record or before an action (platform/rulehooks).
+// Hook says when a rule is asked. A rule of the company's own on a record or an
+// action also says where it stands (platform/rulehooks).
 type Hook struct {
-	// When is the place in words: "When a sales order is created".
+	// When is the moment in words: "When a sales order is created".
 	When string `json:"when"`
 	// Entity is the record type the rule is about, "" for an action that is
 	// about none.
@@ -83,7 +83,9 @@ func IsCompanyLogicKey(key string) bool { return IsCustomLogicKey(key) || ruleho
 // StandsBeforeAChange reports whether the rule decides on a record or an action
 // of the ERP. The ERP asks it itself, with the change it is about, so no
 // workflow step runs it.
-func (e *Entry) StandsBeforeAChange() bool { return e != nil && e.Hook != nil }
+func (e *Entry) StandsBeforeAChange() bool {
+	return e != nil && e.Hook != nil && (e.Hook.Moment != "" || e.Hook.Function != "")
+}
 
 // CompanyEntryForKey is the catalog entry of a rule a company makes itself, nil
 // for any other key.

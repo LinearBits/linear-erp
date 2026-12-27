@@ -14,6 +14,7 @@ import (
 	"github.com/LinearBits/linear-erp/internal/modules/workflow/nodes/erp"
 	workflowrepo "github.com/LinearBits/linear-erp/internal/modules/workflow/repository"
 	decisiontable "github.com/LinearBits/linear-erp/internal/modules/workflow/service/decision_table"
+	wftypes "github.com/LinearBits/linear-erp/internal/modules/workflow/types"
 	"github.com/LinearBits/linear-erp/internal/platform/actionrules"
 	"github.com/LinearBits/linear-erp/internal/platform/crud"
 	"github.com/LinearBits/linear-erp/internal/platform/entityaccess"
@@ -135,11 +136,14 @@ func (s *Service) hasStatus(ctx context.Context, entity string) (bool, error) {
 	if err != nil || len(columns) == 0 {
 		return true, err
 	}
-	row := make(map[string]any, len(columns))
-	for _, column := range columns {
-		row[column.Name] = "true"
-	}
-	return crud.StatusOf(entity, row) != "", nil
+	return statusField(entity, columns) != "", nil
+}
+
+func statusField(entity string, columns []recordfields.Field) string {
+	return crud.StatusField(entity, func(name string) bool {
+		_, known := recordfields.Find(columns, name)
+		return known
+	})
 }
 
 // RuleGuide lists what a rule on a record or an action can read and answer,
@@ -153,7 +157,15 @@ func (s *Service) RuleGuide(ctx context.Context, logicKey string) (rulehooks.Gui
 	if err != nil {
 		return rulehooks.Guide{}, fmt.Errorf("read what the rule %q can decide by: %w", logicKey, err)
 	}
-	return guide.Readable(func(record string, fields []string) map[string]bool { return s.hiddenFields(ctx, record, fields) }), nil
+	guide = guide.Readable(func(record string, fields []string) map[string]bool { return s.hiddenFields(ctx, record, fields) })
+	if hook.Entity != "" {
+		columns, err := s.judge.Columns(ctx, hook.Entity)
+		if err != nil {
+			return rulehooks.Guide{}, fmt.Errorf("read the fields of %s: %w", hook.Entity, err)
+		}
+		guide.StatusField = statusField(hook.Entity, columns)
+	}
+	return guide, nil
 }
 
 func (s *Service) hookOf(logicKey string) (rulehooks.Hook, rulehooks.About, error) {
@@ -245,7 +257,7 @@ func (s *Service) TryRule(ctx context.Context, logicKey string, req TryRuleReque
 	if s.erp == nil || s.judge == nil {
 		return nil, apperr.ServiceUnavailable("this server cannot try rules on records")
 	}
-	content, name, err := s.ruleToTry(ctx, logicKey, req.Content)
+	content, name, err := s.ruleToTry(ctx, logicKey, req)
 	if err != nil {
 		return nil, err
 	}
@@ -282,9 +294,9 @@ func (s *Service) TryRule(ctx context.Context, logicKey string, req TryRuleReque
 	return trial, nil
 }
 
-func (s *Service) ruleToTry(ctx context.Context, logicKey string, content json.RawMessage) (jdm []byte, name string, err error) {
-	if len(content) > 0 && string(content) != "null" {
-		jdm, err = decisiontable.MarshalDecisionTableContent(content)
+func (s *Service) ruleToTry(ctx context.Context, logicKey string, req TryRuleRequest) (jdm []byte, name string, err error) {
+	if req.Unsaved() {
+		jdm, err = decisiontable.MarshalDecisionTableContent(req.Content)
 		return jdm, "", err
 	}
 	bundle, err := s.draftLogicBundle(ctx, logicKey)
@@ -337,18 +349,22 @@ func (s *Service) trialSubject(ctx context.Context, hook rulehooks.Hook, about r
 // RecordDecision is one decision a rule made about a record, without what it
 // read.
 type RecordDecision struct {
-	ID        string         `json:"id"`
-	LogicKey  string         `json:"logicKey"`
-	Title     string         `json:"title"`
-	When      string         `json:"when,omitempty"`
-	Status    string         `json:"status"`
-	Output    map[string]any `json:"output,omitempty"`
-	Error     string         `json:"error,omitempty"`
-	CreatedAt time.Time      `json:"createdAt"`
+	ID       string `json:"id"`
+	LogicKey string `json:"logicKey"`
+	Title    string `json:"title"`
+	When     string `json:"when,omitempty"`
+	Status   string `json:"status"`
+	// Output is what a rule of the company's own answered, Answers what a
+	// built-in one did.
+	Output    map[string]any   `json:"output,omitempty"`
+	Answers   []RuleAnswer     `json:"answers,omitempty"`
+	Error     string           `json:"error,omitempty"`
+	AskedBy   *wftypes.AskedBy `json:"askedBy,omitempty"`
+	CreatedAt time.Time        `json:"createdAt"`
 }
 
-// ListRecordDecisions returns what the company's rules decided about a record
-// the caller may open, newest first.
+// ListRecordDecisions returns what rules decided about a record the caller may
+// open, newest first.
 func (s *Service) ListRecordDecisions(ctx context.Context, entityType, entityID string, limit int) ([]RecordDecision, error) {
 	entityType, entityID = strings.TrimSpace(entityType), strings.TrimSpace(entityID)
 	if entityType == "" || entityID == "" {
@@ -367,14 +383,15 @@ func (s *Service) ListRecordDecisions(ctx context.Context, entityType, entityID 
 	if err != nil {
 		return nil, err
 	}
+	runs = s.nameAskers(ctx, runs)
 	answers, filled := make([]map[string]any, len(runs)), map[string]bool{}
 	for i, run := range runs {
 		var output map[string]any
 		if json.Unmarshal(run.Output, &output) != nil {
 			continue
 		}
-		answers[i] = rulehooks.Answer(output)
-		for name := range rulehooks.Filled(answers[i]) {
+		answers[i] = decisionAnswer(run.LogicKey, output)
+		for name := range recordFieldsIn(run.LogicKey, answers[i]) {
 			filled[name] = true
 		}
 	}
@@ -387,12 +404,12 @@ func (s *Service) ListRecordDecisions(ctx context.Context, entityType, entityID 
 			name = s.ruleNamed(ctx, run.LogicKey)
 			names[run.LogicKey] = name
 		}
-		maps.DeleteFunc(rulehooks.Filled(answers[i]), func(field string, _ any) bool { return hidden[field] })
+		maps.DeleteFunc(recordFieldsIn(run.LogicKey, answers[i]), func(field string, _ any) bool { return hidden[field] })
 		decision := RecordDecision{
 			ID: run.ID, LogicKey: run.LogicKey, Title: name.title, When: name.when, Status: run.Status, Error: run.Error,
-			CreatedAt: run.CreatedAt.UTC(),
+			Answers: titledAnswers(run.LogicKey, answers[i]), AskedBy: run.AskedBy, CreatedAt: run.CreatedAt.UTC(),
 		}
-		if len(answers[i]) > 0 {
+		if len(answers[i]) > 0 && rulehooks.Is(run.LogicKey) {
 			decision.Output = answers[i]
 		}
 		out = append(out, decision)
@@ -415,6 +432,9 @@ func (s *Service) ruleNamed(ctx context.Context, logicKey string) ruleName {
 		return name
 	}
 	name.when = entry.Hook.When
+	if !entry.StandsBeforeAChange() {
+		return name
+	}
 	if rule, err := s.hooks.Describe(ctx, logicKey); err == nil && rule.Title != "" {
 		name.title = rule.Title
 	}

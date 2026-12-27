@@ -9,7 +9,8 @@ import (
 
 // ListLogicRevisions returns the revisions of a logic key, newest first.
 func (s *Service) ListLogicRevisions(ctx context.Context, logicKey string) ([]coderevision.Revision, error) {
-	return s.logic.ListRevisions(ctx, logicKey)
+	revisions, err := s.logic.ListRevisions(ctx, logicKey)
+	return s.nameRevisions(ctx, revisions), err
 }
 
 // RollbackLogic makes the company draft equal to a revision snapshot (graph

@@ -20,6 +20,11 @@ type CatalogEntry struct {
 	// MayBeSilent marks a rule that may have nothing to say: an evaluation in
 	// which no row matched is a good one.
 	MayBeSilent bool
+	// Example marks a rule whose standard version nobody acts on.
+	Example bool
+	// RecordOf is the record a decision about input is kept with, empty when
+	// the input names none.
+	RecordOf func(input map[string]any) (entity, id string)
 }
 
 // Repository is the persistence surface for logic execution orchestration.
@@ -98,6 +103,9 @@ type Hooks struct {
 	// InheritedBundle resolves the tenant → platform template and ignores the
 	// company draft.
 	InheritedBundle func(ctx context.Context, logicKey string) (*workflowbundle.Bundle, error)
+	// Describe fills in what people read about a rule beside its content: when
+	// it is asked, what its table reads, what its steps do.
+	Describe func(ctx context.Context, bundle *workflowbundle.Bundle)
 	// ExecuteGraph runs the graph of a resolved source and reports its result.
 	ExecuteGraph func(ctx context.Context, logicKey string, src *Source, input map[string]any) *SimulateLogicResponse
 

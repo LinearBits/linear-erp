@@ -3,6 +3,7 @@ package coderevision
 import (
 	"context"
 	"encoding/json"
+	"fmt"
 	"strings"
 	"testing"
 
@@ -131,6 +132,9 @@ func TestRequestLiveRestore_RefusesASourceOutsideTheTargetScope(t *testing.T) {
 	}
 	if restored.TenantID != "tenant-1" || restored.CompanyID != "company-a" || restored.ParentRevisionID != source.ID {
 		t.Fatalf("restored revision = %+v", restored)
+	}
+	if want := fmt.Sprintf("Back to version %d", source.RevisionNumber); restored.ChangeSummary != want {
+		t.Errorf("the history says %q, want %q", restored.ChangeSummary, want)
 	}
 }
 

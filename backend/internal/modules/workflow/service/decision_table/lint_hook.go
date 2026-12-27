@@ -33,13 +33,13 @@ func LintHook(jdm []byte, guide rulehooks.Guide) []LintIssue {
 	for _, lost := range unrepeated(names.Lost) {
 		issues = append(issues, LintIssue{
 			Code: LintUnreachableField, Severity: SeverityError, Table: lost.Step, Row: lost.Row,
-			Message: fmt.Sprintf("%q does not reach this step: the step before it hands on its own results only. Turn on \"Pass input through\" there", lost.Name),
+			Message: fmt.Sprintf("%q does not reach this step: the step before it hands on its own results only. Turn on “Pass on what came in” there", lost.Name),
 		})
 	}
 	for _, step := range names.Apart {
 		issues = append(issues, LintIssue{
 			Code: LintUnconnectedStep, Severity: SeverityError, Table: step,
-			Message: "no arrow leads here from the request, so this step is never asked: draw one from the step before it, or delete the step",
+			Message: "nothing leads to this step, so it is never asked. Choose it as the next step of another one, or delete it",
 		})
 	}
 	issues = append(issues, lintAnswers(names, guide)...)
@@ -107,7 +107,8 @@ func unrepeated(references []plogic.Reference) []plogic.Reference {
 }
 
 // lintValues warns about a value a field never has: a status that is spelled
-// another way, a choice that was removed.
+// another way, a choice that was removed. An empty text asks whether the field
+// is empty.
 func lintValues(table jdmTable, guide rulehooks.Guide) []LintIssue {
 	if table.AfterStep {
 		return nil
@@ -120,7 +121,7 @@ func lintValues(table jdmTable, guide rulehooks.Guide) []LintIssue {
 		}
 		for i, rule := range table.Rules {
 			for _, value := range plogic.TextsIn(cellText(rule[input.ID])) {
-				if hasOption(field, value) {
+				if value == "" || hasOption(field, value) {
 					continue
 				}
 				message := fmt.Sprintf("%s is never %q", field.Label, value)

@@ -171,6 +171,35 @@ func TestWithdraw_OnlyTheSubmittersPendingRevision(t *testing.T) {
 	}
 }
 
+// Who sent a revision back, or took their own back, is kept with it: the
+// author reads whom to ask.
+func TestRejectAndWithdraw_KeepWhoDecided(t *testing.T) {
+	for name, tc := range map[string]struct {
+		by     string
+		decide func(*Store, context.Context) (*Revision, error)
+	}{
+		"sent back":  {"user-reviewer", func(s *Store, ctx context.Context) (*Revision, error) { return s.Reject(ctx, "rev-1", "Too low") }},
+		"taken back": {"user-submitter", func(s *Store, ctx context.Context) (*Revision, error) { return s.Withdraw(ctx, "rev-1", "Too low") }},
+	} {
+		pool := &fakePool{getRow: fakeRow{rev: baseRevision()}, execTag: pgconn.NewCommandTag("UPDATE 1")}
+		ctx := tenant.WithScope(t.Context(), tenant.Scope{UserID: tc.by, TenantID: "tenant-1", Role: "tenant_admin"})
+		rev, err := tc.decide(NewStore(pool, testutil.NoOpTxManager{}), ctx)
+		if err != nil {
+			t.Fatalf("%s: %v", name, err)
+		}
+		if rev.RejectedByID != tc.by || rev.RejectedAt == nil || rev.ApprovedByID != "" || rev.RejectionReason != "Too low" {
+			t.Errorf("%s: revision = %+v", name, rev)
+		}
+	}
+
+	stored := baseRevision()
+	stored.Status, stored.ApprovedByID = StatusRejected, "user-reviewer"
+	read, err := NewStore(&fakePool{getRow: fakeRow{rev: stored}}, testutil.NoOpTxManager{}).Get(ctxWithUser("user-submitter", "tenant-1"), "rev-1")
+	if err != nil || read.RejectedByID != "user-reviewer" || read.ApprovedByID != "" {
+		t.Errorf("read back as %+v, %v, want who sent it back and nobody who approved", read, err)
+	}
+}
+
 func TestApprove_RejectsNonPending(t *testing.T) {
 	rev := baseRevision()
 	rev.Status = StatusPublished

@@ -6,6 +6,7 @@ import (
 	"fmt"
 
 	workflowbundle "github.com/LinearBits/linear-erp/internal/modules/workflow/logic/bundle"
+	workflowlifecycle "github.com/LinearBits/linear-erp/internal/modules/workflow/logic/lifecycle"
 	wftypes "github.com/LinearBits/linear-erp/internal/modules/workflow/types"
 	"github.com/LinearBits/linear-erp/internal/platform/coderevision"
 	apperr "github.com/LinearBits/linear-erp/internal/platform/errors"
@@ -26,6 +27,7 @@ func (s *Service) GetLogicBundle(ctx context.Context, logicKey string) (*workflo
 		return nil, err
 	}
 	bundle.InputSchema, bundle.OutputSchema, err = guide.Schemas()
+	bundle.TableInputSchema, bundle.TableOutputSchema = bundle.InputSchema, bundle.OutputSchema
 	return bundle, err
 }
 
@@ -82,14 +84,21 @@ func (s *Service) UpsertLogicGraph(ctx context.Context, logicKey string, req wor
 	if len(req.Graph.Nodes) == 0 {
 		return nil, apperr.Validation("graph must contain at least one node")
 	}
-	graph := req.Graph
 	if err := s.writeLogicDraft(ctx, logicKey, func(txCtx context.Context, materialized bool) error {
 		existing, err := s.companyLogicWorkflow(txCtx, logicKey)
 		if err != nil {
 			return err
 		}
-		if existing != nil && len(graph.Tags) == 0 {
-			graph.Tags = existing.Graph().Tags
+		var now wftypes.WorkflowGraph
+		if existing != nil {
+			now = existing.Graph()
+		}
+		graph, err := workflowlifecycle.CompleteSteps(logicKey, req.Graph, now)
+		if err != nil {
+			return err
+		}
+		if len(graph.Tags) == 0 {
+			graph.Tags = now.Tags
 		}
 		_, _, err = s.repo.SaveLogicGraph(txCtx, logicKey, graph, entry.Title, graphSaveBase(req.Version, materialized))
 		return err

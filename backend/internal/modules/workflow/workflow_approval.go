@@ -43,9 +43,6 @@ func (s *Service) submitWorkflow(ctx context.Context, id, summary string, versio
 	if err := s.mayRun(ctx, wf); err != nil {
 		return nil, err
 	}
-	if summary == "" {
-		summary = "Submit workflow for approval"
-	}
 	rev, err := s.revs.SubmitForApproval(ctx, coderevision.ResourceWorkflow, id, workflowsvc.RevisionContent(wf), summary)
 	if err != nil {
 		return nil, err
@@ -207,6 +204,26 @@ func publishAndApply(
 	}
 	committed(wf)
 	return wf, nil
+}
+
+// ListPendingWorkflowRevisions returns the changes of workflows that wait for
+// approval. A revision carries the workflow's graph, so one the caller cannot
+// open is left out.
+func (s *Service) ListPendingWorkflowRevisions(ctx context.Context) ([]coderevision.Revision, error) {
+	pending, err := s.revs.ListPending(ctx, coderevision.ResourceWorkflow, 0)
+	if err != nil {
+		return nil, err
+	}
+	open := pending[:0]
+	for _, rev := range pending {
+		if _, err := s.workflowSvc().GetWorkflow(ctx, rev.ResourceID); apperr.IsNotFound(err) {
+			continue
+		} else if err != nil {
+			return nil, err
+		}
+		open = append(open, rev)
+	}
+	return s.nameRevisions(ctx, open), nil
 }
 
 // RejectWorkflowRevision rejects a pending workflow revision. A revision carries

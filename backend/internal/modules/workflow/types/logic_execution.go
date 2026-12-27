@@ -25,4 +25,16 @@ type LogicExecution struct {
 	TenantID   string          `json:"-"`
 	CompanyID  string          `json:"-"`
 	CreatedAt  time.Time       `json:"createdAt"`
+	// AskedBy is kept in the trace under "asked_by".
+	AskedBy *AskedBy `json:"askedBy,omitempty"`
+}
+
+// AskedBy says who asked a rule: the person, and the run of a workflow when one
+// asked in its work. The names are filled in for whoever reads it.
+type AskedBy struct {
+	UserID       string `json:"userId,omitempty"`
+	Name         string `json:"name,omitempty"`
+	WorkflowID   string `json:"workflowId,omitempty"`
+	WorkflowName string `json:"workflowName,omitempty"`
+	RunID        string `json:"runId,omitempty"`
 }

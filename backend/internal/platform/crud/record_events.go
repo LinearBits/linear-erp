@@ -51,11 +51,28 @@ func (s *CRUDService) recordStatus(row map[string]any) string {
 // StatusOf is the status a write of the record would go by: the field its
 // module keeps it in, or whether it is switched on.
 func StatusOf(entity string, row map[string]any) string {
+	return configuredAs(entity).recordStatus(row)
+}
+
+// StatusField is the field StatusOf goes by, "" for a type of record that has
+// no status. has says which fields the type has.
+func StatusField(entity string, has func(field string) bool) string {
+	service := configuredAs(entity)
+	switch field := service.statusField(); {
+	case has(field):
+		return field
+	case service.cfg.StatusField == "" && has(activeField):
+		return activeField
+	}
+	return ""
+}
+
+func configuredAs(entity string) *CRUDService {
 	service := &CRUDService{}
 	if configured, ok := Get(entity).(interface{ Config() EntityConfig }); ok {
 		service.cfg = configured.Config()
 	}
-	return service.recordStatus(row)
+	return service
 }
 
 func activeStatus(active bool) string {

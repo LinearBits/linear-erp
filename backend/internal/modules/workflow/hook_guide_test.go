@@ -4,6 +4,8 @@ import (
 	"context"
 	"encoding/json"
 	"errors"
+	"fmt"
+	"reflect"
 	"slices"
 	"strings"
 	"testing"
@@ -84,6 +86,9 @@ func TestRuleGuideOffersWhatThePersonMaySee(t *testing.T) {
 		}
 		if guide.CanAnswer("set.cost") != sees {
 			t.Errorf("%s: a rule can fill in the cost = %v, want %v", role, !sees, sees)
+		}
+		if guide.StatusField != "status" {
+			t.Errorf("%s: the guide keeps the status in %q", role, guide.StatusField)
 		}
 		if !guide.CanRead("name") || !guide.CanRead("user.role") || !guide.CanAnswer("set.name") || !guide.CanAnswer("allowed") {
 			t.Errorf("%s: the guide leaves out what everybody may see: %+v", role, guide)
@@ -247,6 +252,9 @@ func TestRecordDecisionsAreForWhoMayOpenTheRecord(t *testing.T) {
 	if all[0].Title != "House rule" || !strings.HasPrefix(all[0].When, "When ") || !strings.HasPrefix(all[1].Title, "When ") {
 		t.Fatalf("decisions = %+v, want the live rule by its name and the one that is off by its place", all)
 	}
+	if all[0].Answers != nil {
+		t.Errorf("a rule on a record answers %+v beside what it filled in", all[0].Answers)
+	}
 	if fills := rulehooks.Filled(all[0].Output); fills["cost"] == nil || fills["name"] != "Lamp" {
 		t.Fatalf("a manager reads that the rule filled in %v", fills)
 	}
@@ -274,6 +282,51 @@ func TestRecordDecisionsAreForWhoMayOpenTheRecord(t *testing.T) {
 		if decisions, err := ask(); err == nil {
 			t.Errorf("%s: decisions = %+v without an error", what, decisions)
 		}
+	}
+}
+
+// What a built-in rule decided is answered under the names people read, in the
+// order the rule has them, without what it left open and what the reader may
+// not see.
+func TestRecordDecisionsOfABuiltInRule(t *testing.T) {
+	svc, kept := ruleDesk(t, nil)
+	svc.erp.authz.(policyAuthz).hidden["rep"] = []string{"limit_remaining"}
+	const logicKey = "sales.credit_check"
+	keepRun(kept, logicKey, "so-1", `{"order_total":9}`, `{"rejection_reason":"","limit_remaining":0,"approved":true}`)
+	keepRun(kept, logicKey, "so-1", `{"order_total":900}`, `{"rejection_reason":"Over the limit","limit_remaining":-12.5,"approved":false,"note":"house"}`)
+
+	answered := func(role string) [][]string {
+		t.Helper()
+		decisions, err := svc.ListRecordDecisions(deskCtx(role), "SalesOrder", "so-1", 10)
+		if err != nil || len(decisions) != 2 {
+			t.Fatalf("%s: decisions = %+v, %v", role, decisions, err)
+		}
+		entry := LogicCatalogEntryByKey(logicKey)
+		var out [][]string
+		for _, decision := range decisions {
+			if decision.Title != entry.Title || decision.When != entry.Hook.When || decision.Output != nil {
+				t.Errorf("%s: decision = %+v, want the rule by its name, when it is asked, and titled answers only", role, decision)
+			}
+			var fields []string
+			for _, answer := range decision.Answers {
+				if answer.Title == "" || answer.Title == answer.Field {
+					t.Errorf("%s: the answer %q has no name people read", role, answer.Field)
+				}
+				fields = append(fields, fmt.Sprint(answer.Field, "=", answer.Value))
+			}
+			out = append(out, fields)
+		}
+		return out
+	}
+	if got, want := answered("manager"), [][]string{
+		{"approved=false", "limit_remaining=-12.5", "rejection_reason=Over the limit"}, {"approved=true", "limit_remaining=0"},
+	}; !reflect.DeepEqual(got, want) {
+		t.Errorf("a manager reads %v, want %v", got, want)
+	}
+	if got, want := answered("rep"), [][]string{
+		{"approved=false", "rejection_reason=Over the limit"}, {"approved=true"},
+	}; !reflect.DeepEqual(got, want) {
+		t.Errorf("a rep reads %v, want %v", got, want)
 	}
 }
 

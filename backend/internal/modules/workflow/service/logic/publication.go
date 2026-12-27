@@ -59,6 +59,9 @@ func (s *Service) EditorBundle(ctx context.Context, logicKey string) (*workflowb
 	if err != nil {
 		return nil, err
 	}
+	if s.hooks.Describe != nil {
+		s.hooks.Describe(ctx, bundle)
+	}
 	return bundle, nil
 }
 

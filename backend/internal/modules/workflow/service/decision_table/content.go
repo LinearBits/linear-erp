@@ -2,6 +2,7 @@ package decision_table
 
 import (
 	"encoding/json"
+	"strings"
 
 	apperr "github.com/LinearBits/linear-erp/internal/platform/errors"
 	plogic "github.com/LinearBits/linear-erp/internal/platform/logic"
@@ -118,4 +119,40 @@ type jdmTable struct {
 	// giving the rule's result.
 	AfterStep, BeforeStep bool
 	jdmTableContent
+}
+
+// Row is a row of a decision table as it is written: its conditions and its
+// answers by the field they are about, without the empty ones.
+type Row struct {
+	Table  string
+	Number int
+	// AfterStep marks a row that is reached through another step, which may have
+	// sent only some of the cases here.
+	AfterStep  bool
+	Conditions map[string]string
+	Answers    map[string]string
+}
+
+// Rows lists the rows of every table of a decision document, in order.
+func Rows(jdm []byte) []Row {
+	var rows []Row
+	for _, table := range decisionTables(jdm) {
+		for i, rule := range table.Rules {
+			rows = append(rows, Row{
+				Table: table.Name, Number: i + 1, AfterStep: table.AfterStep,
+				Conditions: writtenCells(table.Inputs, rule), Answers: writtenCells(table.Outputs, rule),
+			})
+		}
+	}
+	return rows
+}
+
+func writtenCells(columns []jdmField, rule map[string]any) map[string]string {
+	cells := make(map[string]string, len(columns))
+	for _, column := range columns {
+		if text := cellText(rule[column.ID]); text != "" {
+			cells[strings.TrimSpace(column.Field)] = text
+		}
+	}
+	return cells
 }

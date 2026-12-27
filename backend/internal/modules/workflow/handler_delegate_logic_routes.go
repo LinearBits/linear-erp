@@ -40,6 +40,10 @@ func (h *Handler) UpsertLogicGraph(w http.ResponseWriter, r *http.Request) {
 	h.forwardLogicHTTP(w, r, (*workflowlogic.LogicHTTP).UpsertLogicGraph)
 }
 
+func (h *Handler) ResetLogicSteps(w http.ResponseWriter, r *http.Request) {
+	h.forwardLogicHTTP(w, r, (*workflowlogic.LogicHTTP).ResetLogicSteps)
+}
+
 func (h *Handler) UnpublishLogic(w http.ResponseWriter, r *http.Request) {
 	h.forwardLogicHTTP(w, r, (*workflowlogic.LogicHTTP).UnpublishLogic)
 }

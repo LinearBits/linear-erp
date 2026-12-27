@@ -20,7 +20,7 @@ func (s *Service) ListLogicExecutions(ctx context.Context, logicKey string, limi
 	if err != nil {
 		return nil, err
 	}
-	return s.visibleRuns(ctx, logicKey, runs), nil
+	return s.nameAskers(ctx, s.visibleRuns(ctx, logicKey, runs)), nil
 }
 
 func (s *Service) GetLogicExecution(ctx context.Context, id string) (*workflowrepo.LogicExecution, error) {
@@ -28,7 +28,7 @@ func (s *Service) GetLogicExecution(ctx context.Context, id string) (*workflowre
 	if err != nil {
 		return nil, err
 	}
-	return &s.visibleRuns(ctx, run.LogicKey, []workflowrepo.LogicExecution{*run})[0], nil
+	return &s.nameAskers(ctx, s.visibleRuns(ctx, run.LogicKey, []workflowrepo.LogicExecution{*run}))[0], nil
 }
 
 func (s *Service) StartLogicProcess(ctx context.Context, logicKey string, req StartLogicProcessRequest) (*LogicProcessRun, error) {

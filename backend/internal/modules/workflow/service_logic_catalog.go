@@ -85,6 +85,7 @@ func (s *Service) ListLogicCatalog(ctx context.Context) ([]workflowcatalog.Entry
 	out := make([]workflowcatalog.Entry, len(catalog))
 	for i, entry := range catalog {
 		out[i] = entry
+		out[i].Switch = ruleSwitch(ctx, entry.Key)
 		if state, overridden := states[entry.Key]; overridden {
 			out[i].Source = wftypes.LogicSourceCompany
 			out[i].Published = state.Published
@@ -166,6 +167,7 @@ func (s *Service) companyOwnRules(
 		entry.Tags = catalogEntryTags(logicKey, graphs[logicKey])
 		if len(table.Content) > 0 {
 			entry.InputSchema, entry.OutputSchema = workflowcatalog.ExtractJDMSchemas(table.Content)
+			entry.TableInputSchema, entry.TableOutputSchema = entry.InputSchema, entry.OutputSchema
 		}
 		out = append(out, *entry)
 	}

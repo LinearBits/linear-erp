@@ -135,5 +135,6 @@ func (s *Service) announceRuleRevision(ctx context.Context, rev *coderevision.Re
 
 // ListPendingLogicRevisions returns pending approval revisions for logic resources in scope.
 func (s *Service) ListPendingLogicRevisions(ctx context.Context) ([]coderevision.Revision, error) {
-	return s.logic.ListPendingRevisions(ctx)
+	revisions, err := s.logic.ListPendingRevisions(ctx)
+	return s.nameRevisions(ctx, revisions), err
 }

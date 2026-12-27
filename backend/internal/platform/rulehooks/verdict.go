@@ -240,11 +240,15 @@ func callerRoles(scope tenant.Scope) []string {
 	return out
 }
 
-// RefusedBy is the detail of an error that names the rule behind it.
-const RefusedBy = "rule"
+// The details of an error that name the rule behind it: its key, and what the
+// company calls it.
+const (
+	RefusedBy      = "rule"
+	RefusedByTitle = "rule_title"
+)
 
 func details(rule Rule) map[string]any {
-	return map[string]any{RefusedBy: rule.Key, "rule_title": rule.Title}
+	return map[string]any{RefusedBy: rule.Key, RefusedByTitle: rule.Title}
 }
 
 func refusal(rule Rule, message string) error {

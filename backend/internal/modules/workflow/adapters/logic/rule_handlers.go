@@ -24,14 +24,19 @@ func (h *LogicHTTP) GetRuleGuide(w http.ResponseWriter, r *http.Request) {
 	})
 }
 
-// TryRule handles POST /{tenantId}/logic/{logicKey}/try. Nothing is saved.
+// TryRule handles POST /{tenantId}/logic/{logicKey}/try. Nothing is saved, so
+// whoever may see the rule may try it as it is saved. One that is still being
+// written is for people who may change it.
 func (h *LogicHTTP) TryRule(w http.ResponseWriter, r *http.Request) {
-	if !h.guardLogic(w, r, h.deps.CheckLogicEdit) {
+	if !h.guardLogic(w, r, h.deps.CheckLogicView) {
 		return
 	}
 	var req TryRuleRequest
 	if err := h.deps.DecodeJSON(r, &req); err != nil {
 		h.deps.RespondErr(w, r, err)
+		return
+	}
+	if req.Unsaved() && !platformhttp.ContinueOrRespond(w, r, h.deps.CheckLogicEdit(r.Context())) {
 		return
 	}
 	trial, err := h.deps.Svc.TryRule(r.Context(), chi.URLParam(r, "logicKey"), req)

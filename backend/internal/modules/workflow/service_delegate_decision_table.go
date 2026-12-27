@@ -119,7 +119,7 @@ func (s *Service) ListAllCompanyDecisionTables(ctx context.Context) ([]decisiont
 		inputs, outputs := workflowcatalog.ExtractJDMColumns(dt.Content)
 		entry := LogicCatalogOrCustomEntry(dt.LogicKey)
 		name, when := dt.Name, ""
-		if entry != nil && entry.Hook != nil {
+		if entry.StandsBeforeAChange() {
 			when = entry.Hook.When
 		}
 		if name == "" {

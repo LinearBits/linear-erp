@@ -2,6 +2,7 @@ package decision_table
 
 import (
 	"encoding/json"
+	"maps"
 	"slices"
 	"strings"
 	"testing"
@@ -166,10 +167,11 @@ func TestLintHook_WarnsOfAStatusTheRecordNeverHas(t *testing.T) {
 	jdm := orderRule(t, "first", []string{"status"}, []string{"allowed"},
 		map[string]string{"?status": `"confirmed"`, "allowed": "true"},
 		map[string]string{"?status": `"Shipped", "lost"`, "allowed": "false"},
+		map[string]string{"?status": `""`, "allowed": "true"},
 	)
 	issues := LintHook(jdm, orderGuide())
 	if got := lintCodes(issues)[LintUnknownValue]; !slices.Equal(got, []int{2, 2}) {
-		t.Fatalf("issues = %+v, want a warning for each value of row 2", issues)
+		t.Fatalf("issues = %+v, want a warning for each value of row 2 and none for the row that asks whether it is empty", issues)
 	}
 	wantIssue(t, issues, LintIssue{Code: LintUnknownValue, Severity: SeverityWarning, Row: 2}, `Status is never "Shipped"`, `Did you mean "shipped"`)
 }
@@ -221,14 +223,14 @@ func twoSteps(t *testing.T, passThrough bool) []byte {
 }
 
 func TestLintHook_AFieldTheStepBeforeDropped(t *testing.T) {
-	wantIssue(t, LintHook(twoSteps(t, false), orderGuide()), LintIssue{Code: LintUnreachableField, Severity: SeverityError}, `"status"`, "Pass input through")
+	wantIssue(t, LintHook(twoSteps(t, false), orderGuide()), LintIssue{Code: LintUnreachableField, Severity: SeverityError}, `"status"`, "Pass on what came in")
 	if issues := LintHook(twoSteps(t, true), orderGuide()); len(issues) != 0 {
 		t.Fatalf("issues = %+v, want none once the step passes the record on: risk is its own result", issues)
 	}
 }
 
 // A table whose arrow was deleted looks like a rule and stops nothing.
-func TestLintHook_ATableNoArrowLeadsTo(t *testing.T) {
+func TestLintHook_ATableNothingLeadsTo(t *testing.T) {
 	jdm := edited(t, orderRule(t, "first", []string{"total_amount"}, []string{"allowed"}, map[string]string{"?total_amount": "> 1", "allowed": "false"}),
 		func(doc map[string]any) { doc["edges"] = []any{} })
 	issues := LintHook(jdm, orderGuide())
@@ -241,5 +243,27 @@ func TestLintHook_ATableNoArrowLeadsTo(t *testing.T) {
 func TestLintHook_IgnoresADocumentItCannotRead(t *testing.T) {
 	if issues := LintHook([]byte(`{`), orderGuide()); len(issues) != 0 {
 		t.Fatalf("issues = %+v, want none: the document is refused when it is saved", issues)
+	}
+}
+
+func TestRowsAreReadByTheFieldsTheyAreAbout(t *testing.T) {
+	jdm := orderRule(t, "first", []string{"total_amount", "status"}, []string{"allowed", "message"},
+		map[string]string{"?total_amount": "> 500", "allowed": "false", "message": `"Too much"`},
+		map[string]string{"allowed": "true"})
+	rows := Rows(jdm)
+	if len(rows) != 2 || rows[0].Number != 1 || rows[1].Number != 2 || rows[0].AfterStep {
+		t.Fatalf("rows = %+v", rows)
+	}
+	if want := map[string]string{"total_amount": "> 500"}; !maps.Equal(rows[0].Conditions, want) {
+		t.Errorf("conditions = %v, want only the one that is written", rows[0].Conditions)
+	}
+	if want := map[string]string{"allowed": "false", "message": `"Too much"`}; !maps.Equal(rows[0].Answers, want) {
+		t.Errorf("answers = %v", rows[0].Answers)
+	}
+	if len(rows[1].Conditions) != 0 {
+		t.Errorf("a row for everything else has the conditions %v", rows[1].Conditions)
+	}
+	if got := Rows([]byte(`not a table`)); got != nil {
+		t.Errorf("what cannot be read has the rows %v", got)
 	}
 }

@@ -39,7 +39,7 @@ var documentLines = map[string]bool{"purchaseorderitem": true, "rmaitem": true, 
 var stamps = map[string]bool{
 	"updated_at": true, "version": true, "last_pos_login_at": true, "last_heartbeat": true,
 	"opened_count": true, "clicked_count": true, "sent_count": true, "pos_pin_fingerprint": true,
-	"online_request_id": true, "raw_payload": true,
+	"online_request_id": true, "raw_payload": true, "last_login_at": true, "oidc_issuer": true, "oidc_subject": true,
 }
 
 // TestRecordWrites_AreAnnounced follows a write up to its caller and from both

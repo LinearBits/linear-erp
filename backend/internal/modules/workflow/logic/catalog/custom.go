@@ -64,6 +64,7 @@ func CustomEntryForKey(key, title, description string) *Entry {
 		Kind:           "logic",
 		Representation: "table",
 		Source:         "company",
+		Hook:           &Hook{When: "When a workflow asks it"},
 	}
 }
 

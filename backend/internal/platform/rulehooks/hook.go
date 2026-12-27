@@ -81,11 +81,12 @@ var (
 )
 
 // When says in words where the hook stands: "When a sales order is created",
-// "Before: approve sales order". entity is the record type as it is spelled for
-// people ("SalesOrder"), "" to use the hook's own.
+// "Before a sales order is approved", "Before “POS checkout”". entity is the
+// record type as it is spelled for people ("SalesOrder"), "" to use the hook's
+// own.
 func (h Hook) When(entity string) string {
 	if h.Function != "" {
-		return "Before: " + recordfields.Inside(h.Function)
+		return before(h.Function)
 	}
 	if entity == "" {
 		entity = recordfields.Spelled(h.Entity)

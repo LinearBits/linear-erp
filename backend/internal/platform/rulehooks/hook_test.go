@@ -89,12 +89,19 @@ func TestTheMomentsARecordTypeHas(t *testing.T) {
 
 func TestAPlaceInWords(t *testing.T) {
 	for want, hook := range map[string]Hook{
-		"When a sales order is created":                     Record("salesorder", Create),
-		"When a sales order is voided":                      Record("SalesOrder", Void),
-		"When a customer is brought back from the archive":  Record("Customer", Restore),
-		"Before: approve sales order":                       Action("approveSalesOrder"),
-		"Before: POS checkout":                              Action("posCheckout"),
-		"Before: change employee PIN and tell the employee": Action("changeEmployeePIN_and_tell_the_employee"),
+		"When a sales order is created":                    Record("salesorder", Create),
+		"When a sales order is voided":                     Record("SalesOrder", Void),
+		"When a customer is brought back from the archive": Record("Customer", Restore),
+		"Before a sales order is approved":                 Action("approveSalesOrder"),
+		"Before a price list is published":                 Action("publishPriceList"),
+		// "Sales orders" is no record type, and neither is "membership" here.
+		"Before “Approve sales orders”": Action("approveSalesOrders"),
+		"Before “Sell membership”":      Action("sellMembership"),
+		// No verb says what becomes of the customer.
+		"Before “Merge customer”":                            Action("mergeCustomer"),
+		"Before “Cancel”":                                    Action("cancel"),
+		"Before “POS checkout”":                              Action("posCheckout"),
+		"Before “Change employee PIN and tell the employee”": Action("changeEmployeePIN_and_tell_the_employee"),
 	} {
 		if got := hook.When(""); got != want {
 			t.Errorf("%s reads %q, want %q", hook.Key(), got, want)

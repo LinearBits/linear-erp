@@ -20,6 +20,26 @@ func ActingUser(ctx context.Context) string {
 	return id
 }
 
+// Run names a run of a workflow.
+type Run struct {
+	ID         string
+	WorkflowID string
+}
+
+type runKey struct{}
+
+// WithRun marks ctx as the work of a run, so that a rule asked under it knows
+// which workflow asks.
+func WithRun(ctx context.Context, run Run) context.Context {
+	return context.WithValue(ctx, runKey{}, run)
+}
+
+// RunOf returns the run whose work ctx is, zero outside one.
+func RunOf(ctx context.Context) Run {
+	run, _ := ctx.Value(runKey{}).(Run)
+	return run
+}
+
 type workflowNameKey struct{}
 
 // WithWorkflowName records the name of the workflow a run belongs to, so a

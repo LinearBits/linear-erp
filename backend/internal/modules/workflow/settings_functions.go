@@ -3,6 +3,7 @@ package workflow
 import (
 	"context"
 
+	workflowcatalog "github.com/LinearBits/linear-erp/internal/modules/workflow/logic/catalog"
 	wfexec "github.com/LinearBits/linear-erp/internal/modules/workflow/orchestration/execution"
 	workflowtriggers "github.com/LinearBits/linear-erp/internal/modules/workflow/service/triggers"
 	wftypes "github.com/LinearBits/linear-erp/internal/modules/workflow/types"
@@ -56,6 +57,24 @@ const (
 	// checked (platform/app jobs: the hourly ERP monitors).
 	approvalEscalationScanMinutes = 60
 )
+
+// ruleSwitchNames are the flags of the switches by the names
+// setWorkflowRuleSwitches takes them by.
+var ruleSwitchNames = map[string]string{
+	pricingRulesFlag:   "pricing_rules",
+	promotionRulesFlag: "promotion_rules",
+	loyaltyRulesFlag:   "loyalty_rules",
+}
+
+// ruleSwitch is the company's switch of a rule, nil for a rule without one.
+func ruleSwitch(ctx context.Context, logicKey string) *workflowcatalog.Switch {
+	flag := features.LogicKeyFeatureFlag(logicKey)
+	if ruleSwitchNames[flag] == "" {
+		return nil
+	}
+	on, set := features.SavedCompanyFlag(ctx, flag)
+	return &workflowcatalog.Switch{Flag: ruleSwitchNames[flag], On: on, Set: set}
+}
 
 type companyFlagWriter interface {
 	SetCompanyFlags(ctx context.Context, flags map[string]bool) error

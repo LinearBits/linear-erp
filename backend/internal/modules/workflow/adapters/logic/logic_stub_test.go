@@ -19,6 +19,10 @@ func (stubLogicService) GetLogicBundle(_ context.Context, _ string) (any, error)
 func (stubLogicService) UpdateLogicEntityLinks(_ context.Context, _ string, _ []string) (any, error) {
 	return nil, nil
 }
+func (stubLogicService) ResetLogicSteps(_ context.Context, _ string, _ ResetLogicStepsRequest) (any, error) {
+	return map[string]any{"key": "demo"}, nil
+}
+
 func (stubLogicService) UpsertLogicGraph(_ context.Context, _ string, _ UpsertLogicGraphRequest) (any, error) {
 	return nil, nil
 }

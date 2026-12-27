@@ -10,6 +10,7 @@ type LogicService interface {
 	GetLogicBundle(ctx context.Context, logicKey string) (any, error)
 	UpdateLogicEntityLinks(ctx context.Context, logicKey string, entityTypes []string) (any, error)
 	UpsertLogicGraph(ctx context.Context, logicKey string, req UpsertLogicGraphRequest) (any, error)
+	ResetLogicSteps(ctx context.Context, logicKey string, req ResetLogicStepsRequest) (any, error)
 	PublishLogic(ctx context.Context, logicKey, changeSummary string) (any, error)
 	UnpublishLogic(ctx context.Context, logicKey string) (any, error)
 	ListRulePlaces(ctx context.Context) (any, error)

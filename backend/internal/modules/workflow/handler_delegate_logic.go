@@ -9,6 +9,7 @@ import (
 	decisiontable "github.com/LinearBits/linear-erp/internal/modules/workflow/service/decision_table"
 	apperr "github.com/LinearBits/linear-erp/internal/platform/errors"
 	"github.com/LinearBits/linear-erp/internal/platform/logicengine/route"
+	"github.com/LinearBits/linear-erp/internal/platform/logicengine/runner"
 )
 
 type logicServiceAdapter struct {
@@ -16,7 +17,7 @@ type logicServiceAdapter struct {
 }
 
 func (a *logicServiceAdapter) ExecuteLogic(ctx context.Context, logicKey string, req workflowlogic.ExecuteLogicRequest) (any, error) {
-	return a.svc.ExecuteLogic(ctx, logicKey, ExecuteLogicRequest{
+	return a.svc.ExecuteLogic(runner.OnlyAsking(ctx), logicKey, ExecuteLogicRequest{
 		Input:            req.Input,
 		TableID:          req.TableID,
 		RequirePublished: req.RequirePublished,
@@ -41,6 +42,10 @@ func (a *logicServiceAdapter) UpdateLogicEntityLinks(ctx context.Context, logicK
 
 func (a *logicServiceAdapter) UpsertLogicGraph(ctx context.Context, logicKey string, req workflowlogic.UpsertLogicGraphRequest) (any, error) {
 	return a.svc.UpsertLogicGraph(ctx, logicKey, workflowbundle.UpsertGraphRequest{Graph: req.Graph, Version: req.Version})
+}
+
+func (a *logicServiceAdapter) ResetLogicSteps(ctx context.Context, logicKey string, req workflowlogic.ResetLogicStepsRequest) (any, error) {
+	return a.svc.ResetLogicSteps(ctx, logicKey, workflowbundle.ResetStepsRequest{LeaveOut: req.LeaveOut, Version: req.Version})
 }
 
 func (a *logicServiceAdapter) UnpublishLogic(ctx context.Context, logicKey string) (any, error) {

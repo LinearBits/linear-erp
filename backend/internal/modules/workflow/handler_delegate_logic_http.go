@@ -16,6 +16,7 @@ func (h *Handler) logicHTTP() *workflowlogic.LogicHTTP {
 			CheckLogicEdit:         checkLogicEdit,
 			CheckLogicPublish:      checkLogicPublish,
 			CheckPlatformLogicRead: checkPlatformLogicRead,
+			OnlyATable:             func(logicKey string) bool { return !catalogUsesGraph(logicKey) },
 			RespondErr:             respondAPIError,
 			DecodeJSON: func(r *http.Request, v any) error {
 				return platformhttp.DecodeJSON(r, v)

@@ -56,6 +56,9 @@ type Guide struct {
 	// Loose marks an action that does not say what it is asked with: a name
 	// under request that is not listed here may still be right.
 	Loose bool `json:"loose,omitempty"`
+	// StatusField is the field the record keeps its status in: a trial of a
+	// rule on the status changes this one.
+	StatusField string `json:"statusField,omitempty"`
 
 	// takes says what else than Answers a loose action can be given.
 	takes func(name string) bool

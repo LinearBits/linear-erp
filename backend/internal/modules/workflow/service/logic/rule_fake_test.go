@@ -108,7 +108,10 @@ func (f *ruleFake) service() *Service {
 			if entry == nil {
 				return nil
 			}
-			return &CatalogEntry{Title: entry.Title, Kind: entry.Kind, Representation: entry.Representation, MayBeSilent: entry.StandsBeforeAChange()}
+			return &CatalogEntry{
+				Title: entry.Title, Kind: entry.Kind, Representation: entry.Representation, MayBeSilent: entry.StandsBeforeAChange(),
+				Example: entry.Example, RecordOf: entry.RecordOf,
+			}
 		},
 		ErrNotFound:           func() error { return errRuleNotFound },
 		ValidateLogicInput:    func(string, map[string]any) error { return nil },
