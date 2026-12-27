@@ -31,7 +31,7 @@ type fakeRepo struct {
 func newFakeRepo() *fakeRepo { return &fakeRepo{byToken: map[string]*invtypes.Invitation{}} }
 
 func (r *fakeRepo) Create(ctx context.Context, inv *invtypes.Invitation) error {
-	inv.ID, inv.Token, inv.TenantID = "inv-new", "raw-token", tenant.FromContext(ctx).TenantID
+	inv.ID, inv.Token, inv.TenantID, inv.Status = "inv-new", "raw-token", tenant.FromContext(ctx).TenantID, "pending"
 	r.created = append(r.created, inv)
 	return nil
 }

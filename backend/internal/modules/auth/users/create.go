@@ -15,7 +15,7 @@ import (
 
 	"github.com/LinearBits/linear-erp/internal/domain/events"
 	"github.com/LinearBits/linear-erp/internal/modules/auth/access"
-	"github.com/LinearBits/linear-erp/internal/modules/auth/authevents"
+	authrepo "github.com/LinearBits/linear-erp/internal/modules/auth/repository"
 	"github.com/LinearBits/linear-erp/internal/modules/auth/types" //nolint:depguard
 	"github.com/LinearBits/linear-erp/internal/pkg/conv"
 	"github.com/LinearBits/linear-erp/internal/platform/db"
@@ -115,6 +115,7 @@ func (s *Service) CreateUser(ctx context.Context, input types.CreateUserInput) (
 	}
 
 	err = s.txMgr.WithTx(ctx, func(txCtx context.Context, tx db.Tx) error {
+		announceEmployee := authrepo.AnnounceEmployeeChange
 		user.EmployeeID = strings.TrimSpace(input.EmployeeID)
 		// Staff logins get an employee record; customer logins do not. An
 		// employee of the company HR already recorded with this work email is
@@ -136,8 +137,9 @@ func (s *Service) CreateUser(ctx context.Context, input types.CreateUserInput) (
 					slog.String("user_id", userID),
 					slog.String("employee_id", user.EmployeeID),
 				)
-				return apperr.Internal("create default employee for user", err)
+				return apperr.Wrap("create default employee for user", err)
 			}
+			announceEmployee = authrepo.AnnounceHire
 		}
 
 		if user.EmployeeID != "" {
@@ -154,7 +156,7 @@ func (s *Service) CreateUser(ctx context.Context, input types.CreateUserInput) (
 		}
 
 		if user.EmployeeID != "" {
-			if err := s.syncEmployeeUserLink(txCtx, user.EmployeeID, user.ID, ""); err != nil {
+			if err := s.syncEmployeeUserLink(txCtx, user.EmployeeID, user.ID, "", announceEmployee); err != nil {
 				return err
 			}
 		}
@@ -171,7 +173,7 @@ func (s *Service) CreateUser(ctx context.Context, input types.CreateUserInput) (
 						ID: uuid.NewString(), UserID: user.ID, CompanyID: companyID,
 						RoleType: role.RoleType, RoleID: role.RoleID, WarehouseIDs: role.WarehouseIDs,
 					}); err != nil {
-						return apperr.Internal("give roles to user", err)
+						return apperr.Wrap("give roles to user", err)
 					}
 				}
 				return nil
@@ -180,13 +182,7 @@ func (s *Service) CreateUser(ctx context.Context, input types.CreateUserInput) (
 			}
 		}
 
-		s.publishUserCreated(txCtx, tenantID, companyID, user.ID, map[string]any{
-			"email":       user.Email,
-			"employee_id": user.EmployeeID,
-			"role":        stringutil.FirstNonEmpty(input.Role, input.RoleType),
-		})
-
-		return nil
+		return s.publishUserCreated(txCtx, user, stringutil.FirstNonEmpty(input.Role, input.RoleType))
 	})
 
 	if err != nil {
@@ -268,7 +264,7 @@ func (s *Service) createDefaultEmployeeForUser(
 	if strings.TrimSpace(input.HireDate) != "" {
 		payload["hire_date"] = strings.TrimSpace(input.HireDate)
 	}
-	_, err := s.crud.Create(ctx, "Employee", payload)
+	_, err := authrepo.CreateEmployee(ctx, s.crud, payload)
 	return err
 }
 
@@ -449,22 +445,22 @@ func (s *Service) CreateUserWithDetails(
 	}))
 }
 
-func (s *Service) publishUserCreated(ctx context.Context, tenantID, companyID, userID string, payload map[string]any) {
+func (s *Service) publishUserCreated(ctx context.Context, user *types.User, role string) error {
 	// A self-signup owner has no workspace yet: there is no tenant to deliver
 	// the event to (its workflows and subscribers live in one), and the
 	// outbox refuses a tenant-less event. The workspace is created at
 	// onboarding, with the owner already in it.
-	if strings.TrimSpace(tenantID) == "" {
-		return
+	if strings.TrimSpace(user.TenantID) == "" {
+		return nil
 	}
-	s.audit.Write(ctx, "User", userID, "user_created", map[string]any{
-		"email": payload["email"], "role": payload["role"], "company_id": companyID,
+	record := accountRecord(user)
+	record["role"] = role
+	if err := s.outbox.PublishEventTx(ctx, events.UserCreated, user.TenantID, user.DefaultCompanyID, user.ID,
+		events.MarkRecordChange(record, events.RecordCreated, "", user.Status)); err != nil {
+		return err
+	}
+	s.audit.Write(ctx, "User", user.ID, "user_created", map[string]any{
+		"email": user.Email, "role": role, "company_id": user.DefaultCompanyID,
 	})
-	if err := s.outbox.PublishEventTx(ctx, events.UserCreated, tenantID, companyID, userID, payload); err != nil {
-		authevents.LogFailure(ctx, "auth.event.enqueue_failed", err,
-			slog.String(logging.FieldFailureLocation, "auth.service.publishUserCreated"),
-			slog.String(logging.FieldErrorKind, string(logging.ErrorKindInfra)),
-			slog.String("event_type", string(events.UserCreated)),
-		)
-	}
+	return nil
 }

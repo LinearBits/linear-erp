@@ -27,7 +27,9 @@ import (
 // that ran low (whoever keeps stock) and a decision on somebody's leave.
 // Recipients come from the roles people hold in that company at that moment,
 // and only for a record their own roles show them. A company whose own
-// workflow already sends a notification on the same event is not told twice.
+// workflow always sends a notification on the same event is not told twice.
+// The employee is told about their leave all the same: it concerns them alone,
+// and the company's workflow may be telling somebody else.
 
 // RegisterBusinessNotifications subscribes those notices.
 func RegisterBusinessNotifications(bus *events.Bus, deps pluginkit.ServiceDeps) {
@@ -69,7 +71,7 @@ func (n *businessNotifier) unlessWorkflow(handle func(context.Context, events.Ev
 			return nil
 		}
 		ctx = tenant.WithScope(ctx, tenant.Scope{TenantID: e.TenantID, CompanyID: e.CompanyID})
-		if n.workflows.tells(ctx, e.Type) {
+		if n.workflows.tells(ctx, e) {
 			return nil
 		}
 		return handle(ctx, e)

@@ -18,6 +18,7 @@ import (
 	authrepo "github.com/LinearBits/linear-erp/internal/modules/auth/repository"
 	"github.com/LinearBits/linear-erp/internal/pkg/conv"
 	"github.com/LinearBits/linear-erp/internal/platform/audit"
+	"github.com/LinearBits/linear-erp/internal/platform/crud"
 	"github.com/LinearBits/linear-erp/internal/platform/db"
 	apperr "github.com/LinearBits/linear-erp/internal/platform/errors"
 	"github.com/LinearBits/linear-erp/internal/platform/identity"
@@ -388,5 +389,11 @@ func (s *Service) record(ctx context.Context, q db.DBTX, scope tenant.Scope, peo
 	entry := audit.NewEntry(ctx, "AccessReview", id, "create")
 	entry.EntityName = "Who has access"
 	entry.Changes = audit.Diff(map[string]any{}, map[string]any{"people": len(people), "people_with_conflicts": conflicts(people)})
-	return id, audit.Insert(ctx, q, entry)
+	if err := audit.Insert(ctx, q, entry); err != nil {
+		return "", err
+	}
+	return id, crud.PublishCreated(ctx, "AccessReview", id, map[string]any{
+		"id": id, "tenant_id": scope.TenantID, "company_id": scope.CompanyID, "signed_off_by": scope.UserID,
+		"note": note, "people_count": len(people), "conflict_count": conflicts(people),
+	})
 }

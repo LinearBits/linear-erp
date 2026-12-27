@@ -13,12 +13,14 @@ import (
 	"github.com/LinearBits/linear-erp/internal/modules/auth/types" //nolint:depguard
 	"github.com/LinearBits/linear-erp/internal/pkg/conv"
 	platformauth "github.com/LinearBits/linear-erp/internal/platform/authcore"
+	"github.com/LinearBits/linear-erp/internal/platform/crud"
 	"github.com/LinearBits/linear-erp/internal/platform/db"
 	"github.com/LinearBits/linear-erp/internal/platform/entitlements"
 	"github.com/LinearBits/linear-erp/internal/platform/entitypolicy"
 	"github.com/LinearBits/linear-erp/internal/platform/entitypolicy/rowpolicy"
 	apperr "github.com/LinearBits/linear-erp/internal/platform/errors"
 	"github.com/LinearBits/linear-erp/internal/platform/logging"
+	"github.com/LinearBits/linear-erp/internal/platform/rulehooks"
 	"github.com/LinearBits/linear-erp/internal/platform/stringutil"
 	"github.com/LinearBits/linear-erp/internal/platform/tenant"
 )
@@ -111,14 +113,21 @@ func (s *Service) syncEmployeeLogin(ctx context.Context, employeeID, employmentS
 		return err
 	}
 	deactivated := loginStatus == "inactive" && linkedUser.Status != "inactive"
+	before := *linkedUser
 	linkedUser.Status = loginStatus
 	if err := s.txMgr.WithTx(ctx, func(ctx context.Context, _ db.Tx) error {
-		return entitlements.AdmitPeople(ctx, linkedUser.TenantID, func() error {
+		if err := entitlements.AdmitPeople(ctx, linkedUser.TenantID, func() error {
 			return s.userRepo.UpdateStatus(ctx, linkedUser)
-		})
+		}); err != nil {
+			return err
+		}
+		return s.announceAccountStatus(rulehooks.Settled(ctx), &before, linkedUser)
 	}); err != nil {
 		return apperr.Wrap("carry the employment status onto the linked user account", err)
 	}
+	s.audit.Write(accountScope(ctx, linkedUser), "Auth", linkedUser.ID, "user_status_changed", map[string]any{
+		"previous_status": before.Status, "status": loginStatus, "employment_status": status,
+	})
 	if deactivated {
 		s.afterCommit(ctx, func() { s.revokeLinkedUserSessions(ctx, linkedUser.ID, employeeID) })
 	}
@@ -227,11 +236,19 @@ func (s *Service) endCompanyRoles(ctx context.Context, user *types.User, employe
 			strings.EqualFold(conv.AsString(row["status"]), "revoked") {
 			continue
 		}
-		if _, err := s.crud.Update(governed, "UserRole", conv.AsString(row["id"]), map[string]any{
-			"is_active": false, "status": "revoked",
-		}); err != nil {
+		id := conv.AsString(row["id"])
+		updated, err := s.crud.Update(governed, "UserRole", id, map[string]any{
+			"is_active": false, "status": "revoked", "is_default": false,
+		})
+		if err != nil {
 			return apperr.Internal("end the person's role in the company", err)
 		}
+		if err := crud.PublishStatusChange(rulehooks.Settled(tenant.WithRowScope(ctx, updated)), "UserRole", id, row, updated); err != nil {
+			return err
+		}
+		s.audit.Write(tenant.WithRowScope(ctx, updated), "UserRole", id, "user_role.revoked", map[string]any{
+			"member_id": user.ID, "role_type": updated["role_type"], "employee_id": employeeID,
+		})
 		ended++
 	}
 	if ended > 0 {

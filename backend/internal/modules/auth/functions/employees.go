@@ -104,6 +104,7 @@ func registerEmployeeFunctions(registry *functions.Registry, d Deps) {
 		},
 		// Checked inside the handler: requires pos:manage or employee:edit.
 		functions.WithAllowAll(),
+		functions.WithLifecycle(functions.Lifecycle{Entity: "employee", Verb: "remove_till_access", IDKey: "employee_id"}),
 	)
 }
 

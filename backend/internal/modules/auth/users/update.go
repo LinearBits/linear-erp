@@ -9,12 +9,11 @@ import (
 
 	"golang.org/x/crypto/bcrypt"
 
-	"github.com/LinearBits/linear-erp/internal/domain/events"
 	"github.com/LinearBits/linear-erp/internal/modules/auth/access"
 	"github.com/LinearBits/linear-erp/internal/modules/auth/auditscope"
-	"github.com/LinearBits/linear-erp/internal/modules/auth/authevents"
 	"github.com/LinearBits/linear-erp/internal/modules/auth/credentials"
 	"github.com/LinearBits/linear-erp/internal/modules/auth/preferences"
+	authrepo "github.com/LinearBits/linear-erp/internal/modules/auth/repository"
 	"github.com/LinearBits/linear-erp/internal/modules/auth/types" //nolint:depguard
 	"github.com/LinearBits/linear-erp/internal/pkg/conv"
 	"github.com/LinearBits/linear-erp/internal/pkg/pgerr"
@@ -321,13 +320,13 @@ func (s *Service) UpdateUser(
 		// left half-done named the wrong person on the till and on payslips.
 		if next := strings.TrimSpace(user.EmployeeID); next != prevEmployeeID {
 			if prevEmployeeID != "" {
-				if err := s.syncEmployeeUserLink(txCtx, prevEmployeeID, "", user.ID); err != nil {
+				if err := s.syncEmployeeUserLink(txCtx, prevEmployeeID, "", user.ID, authrepo.AnnounceEmployeeChange); err != nil {
 					failedStep = "employee_user_unlink"
 					return err
 				}
 			}
 			if next != "" {
-				if err := s.syncEmployeeUserLink(txCtx, next, user.ID, ""); err != nil {
+				if err := s.syncEmployeeUserLink(txCtx, next, user.ID, "", authrepo.AnnounceEmployeeChange); err != nil {
 					failedStep = "employee_user_link"
 					return err
 				}
@@ -339,7 +338,11 @@ func (s *Service) UpdateUser(
 				return err
 			}
 		}
-		return nil
+		if err := s.syncEmployeeStatus(txCtx, user.EmployeeID, req.Status); err != nil {
+			failedStep = "end_employment"
+			return err
+		}
+		return s.announceAccountChange(txCtx, &before, user)
 	}); err != nil {
 		if pgerr.IsUniqueViolationOf(err, "users_email") || pgerr.IsUniqueViolationOf(err, "users_email_key") {
 			return nil, types.ErrEmailTaken
@@ -360,16 +363,6 @@ func (s *Service) UpdateUser(
 			"previous_status": before.Status,
 			"status":          user.Status,
 		})
-		if err := s.outbox.PublishEventTx(ctx, events.UserStatusChanged, user.TenantID, user.DefaultCompanyID, user.ID, map[string]any{
-			"previous_status": before.Status,
-			"status":          user.Status,
-			"email":           user.Email,
-		}); err != nil {
-			authevents.LogFailure(ctx, "auth.event.enqueue_failed", err,
-				slog.String(logging.FieldFailureLocation, "auth.service.UpdateUser"),
-				slog.String("event_type", string(events.UserStatusChanged)),
-			)
-		}
 	}
 	if req.Password != "" || emailChanged || types.StatusBlocksAuthentication(user.Status) {
 		if err := s.sessions.RevokeAllUserCredentials(ctx, userID); err != nil {
@@ -409,7 +402,7 @@ func (s *Service) UpdateUser(
 			if posRole != "" {
 				stored = posRole
 			}
-			if _, err := s.crud.Update(ctx, "Employee", newEmployeeID, map[string]any{
+			if _, err := s.changeEmployee(ctx, newEmployeeID, map[string]any{
 				"pos_role": stored,
 			}); err != nil {
 				s.logBestEffortSyncFailure(ctx, "employee_pos_role_sync", newEmployeeID, posRole, err)
@@ -421,9 +414,6 @@ func (s *Service) UpdateUser(
 		if err := s.syncCustomerUserLink(ctx, newCustomerID, user.ID); err != nil {
 			s.logBestEffortSyncFailure(ctx, "customer_user_link", newCustomerID, user.ID, err)
 		}
-	}
-	if newEmployeeID != "" {
-		s.syncEmployeeStatus(ctx, newEmployeeID, req.Status)
 	}
 	return user, nil
 }

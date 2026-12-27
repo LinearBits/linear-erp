@@ -7,8 +7,11 @@ import (
 	"testing"
 	"time"
 
+	"github.com/LinearBits/linear-erp/internal/domain/events"
+	"github.com/LinearBits/linear-erp/internal/platform/crud"
 	apperr "github.com/LinearBits/linear-erp/internal/platform/errors"
 	"github.com/LinearBits/linear-erp/internal/platform/plugincaps"
+	"github.com/LinearBits/linear-erp/internal/testutil"
 )
 
 type taxReportLookupRepo struct {
@@ -243,5 +246,35 @@ func TestTaxSummaryBasesFollowAVoidJournaledInALaterPeriod(t *testing.T) {
 	// Both months together: the void and its invoice cancel out.
 	if taxable, _ := summary("2026-09-01", "2026-10-31"); taxable != 200 {
 		t.Errorf("September and October: taxable %v, want 200", taxable)
+	}
+}
+
+// The company's rules and workflows hear of a return that is generated, and of
+// the draft that new figures replace.
+func TestAGeneratedTaxReturnIsAnnounced(t *testing.T) {
+	recorder := testutil.NewEventRecorder()
+	registry, previous := crud.NewServiceRegistry(), crud.DefaultRegistry()
+	registry.SetOutbox(testutil.BusOutbox{Bus: recorder.Bus})
+	crud.SetDefaultRegistryForTest(registry)
+	t.Cleanup(func() { crud.SetDefaultRegistryForTest(previous) })
+
+	svc := NewService(reportsTestDeps(newMockRepo()))
+	req := GenerateTaxReportRequest{ReportType: "vat_return", PeriodStart: "2026-10-01", PeriodEnd: "2026-10-31"}
+	made, err := svc.GenerateTaxReport(testCtx(), req)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, err := svc.GenerateTaxReport(testCtx(), req); err != nil {
+		t.Fatal(err)
+	}
+	told := recorder.Events()
+	if len(told) != 2 {
+		t.Fatalf("announced %+v, want a new return and its new figures", told)
+	}
+	for i, want := range []string{events.RecordCreated, events.RecordUpdated} {
+		if change, _ := events.RecordChangeOf(told[i]); change != want || told[i].EntityID != made["id"] ||
+			told[i].Payload["entity_type"] != "TaxReport" || told[i].Payload["report_type"] != "vat_return" {
+			t.Errorf("event %d = %+v, want %s", i, told[i], want)
+		}
 	}
 }

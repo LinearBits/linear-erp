@@ -204,7 +204,8 @@ func (s *DefaultService) AcceptInvitation(ctx context.Context, req invtypes.Invi
 	tenantCtx := tenant.WithScope(ctx, tenant.Scope{TenantID: inv.TenantID, CompanyID: inv.CompanyID})
 	var userID string
 	err = s.txMgr.WithTx(tenantCtx, func(txCtx context.Context, _ db.Tx) error {
-		if err := s.repo.MarkAccepted(txCtx, inv.ID, time.Now()); err != nil {
+		at := time.Now()
+		if err := s.repo.MarkAccepted(txCtx, inv.ID, at); err != nil {
 			return err
 		}
 		if account == nil {
@@ -231,21 +232,23 @@ func (s *DefaultService) AcceptInvitation(ctx context.Context, req invtypes.Invi
 				return err
 			}
 			userID = created.ID
-			if !confirm {
-				return nil
+			if confirm {
+				// In the transaction: no set-password email, no account.
+				queued, err := s.accountSetup.SendAccountSetupEmail(txCtx, created.ID)
+				if err != nil {
+					return err
+				}
+				if !queued {
+					return errCannotConfirmEmail
+				}
 			}
-			// In the transaction: no set-password email, no account.
-			queued, err := s.accountSetup.SendAccountSetupEmail(txCtx, created.ID)
-			if err != nil {
+		} else {
+			userID = account.ID
+			if err := GiveRoles(txCtx, s.userWrite, account.ID, inv); err != nil {
 				return err
 			}
-			if !queued {
-				return errCannotConfirmEmail
-			}
-			return nil
 		}
-		userID = account.ID
-		return GiveRoles(txCtx, s.userWrite, account.ID, inv)
+		return announceAccepted(txCtx, inv, userID, at)
 	})
 	if entitlements.IsLimit(err) {
 		return nil, apperr.Conflict(NoRoomMessage)

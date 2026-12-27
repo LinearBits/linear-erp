@@ -193,8 +193,11 @@ func (s *Service) Save(ctx context.Context, req SaveRequest) (*Listed, error) {
 		at := v.next(s.deps.Now(ctx))
 		next = &at
 	}
+	saved := &stored{Schedule: v, runsAs: tenant.FromContext(ctx).UserID, nextRunAt: next}
 	if !req.New {
-		if err := s.update(ctx, v, next); err != nil {
+		if err := s.change(ctx, "update", &existing[0], saved, func(ctx context.Context) (bool, error) {
+			return true, s.update(ctx, v, next)
+		}); err != nil {
 			return nil, err
 		}
 		return s.listed(ctx, v.ID)
@@ -206,7 +209,9 @@ func (s *Service) Save(ctx context.Context, req SaveRequest) (*Listed, error) {
 	if len(all) >= maxSchedules {
 		return nil, apperr.Validation(fmt.Sprintf("A company can keep %d schedules. Delete one you no longer need.", maxSchedules))
 	}
-	if err := s.insert(ctx, v, next); err != nil {
+	if err := s.change(ctx, "create", nil, saved, func(ctx context.Context) (bool, error) {
+		return s.insert(ctx, v, next)
+	}); err != nil {
 		return nil, err
 	}
 	return s.listed(ctx, v.ID)
@@ -238,12 +243,15 @@ func (s *Service) SetActive(ctx context.Context, req ActiveRequest) (*Listed, er
 		return nil, err
 	}
 	if v.Active != req.Active {
-		var next *time.Time
+		action, is := "pause", v
+		is.Active, is.nextRunAt = req.Active, nil
 		if req.Active {
 			at := v.next(s.deps.Now(ctx))
-			next = &at
+			action, is.nextRunAt = "resume", &at
 		}
-		if err := s.setNext(ctx, v.ID, next); err != nil {
+		if err := s.change(ctx, action, &v, &is, func(ctx context.Context) (bool, error) {
+			return true, s.setNext(ctx, v.ID, is.nextRunAt)
+		}); err != nil {
 			return nil, err
 		}
 	}
@@ -266,7 +274,9 @@ func (s *Service) Delete(ctx context.Context, req IDRequest) (*Deleted, error) {
 	if err != nil {
 		return nil, err
 	}
-	if err := s.remove(ctx, v.ID); err != nil {
+	if err := s.change(ctx, "delete", &v, nil, func(ctx context.Context) (bool, error) {
+		return true, s.remove(ctx, v.ID)
+	}); err != nil {
 		return nil, err
 	}
 	return &Deleted{Deleted: true}, nil

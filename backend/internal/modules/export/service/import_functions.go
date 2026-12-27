@@ -30,8 +30,11 @@ func RegisterImportFunctions(registry *functions.Registry, imports *ImportServic
 		return imports.AddRows(ctx, req.ID, req.Rows)
 	}, functions.WithAllowAll())
 	byID("checkImport", imports.Check)
-	byID("startImport", imports.Start)
-	byID("cancelImport", imports.Cancel)
-	byID("undoImport", imports.Undo)
+	step := func(verb string) functions.RegistryOption {
+		return functions.WithLifecycle(functions.Lifecycle{Entity: "importHistory", Verb: verb})
+	}
+	byID("startImport", imports.Start, step("start"))
+	byID("cancelImport", imports.Cancel, step("cancel"))
+	byID("undoImport", imports.Undo, step("undo"))
 	byID("getImport", imports.Get, functions.WithReadOnly())
 }

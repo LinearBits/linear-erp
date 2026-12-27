@@ -328,6 +328,9 @@ func (a approvalRequests) normalizeUpdate(ctx context.Context, id string, data m
 		delete(data, "status")
 		return nil
 	}
+	if next == route.ApprovalRejected && reason == "" && tenant.FromContext(ctx).UserID != "" {
+		return errRejectionReason
+	}
 	if approvalchain.IsChainRequest(row) {
 		return a.decideChainStage(ctx, row, next, reason, data)
 	}

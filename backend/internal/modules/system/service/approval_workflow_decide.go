@@ -11,6 +11,10 @@ import (
 	"github.com/LinearBits/linear-erp/internal/platform/plugincaps"
 )
 
+// errRejectionReason: a rejection goes back to the requester, who needs to know
+// why.
+var errRejectionReason = apperr.Validation("enter the reason for rejecting this request")
+
 // decideApprovalRequest is decideApprovalRequest's payload.
 type decideApprovalRequest struct {
 	ApprovalID string `json:"approval_id"`
@@ -42,10 +46,9 @@ func registerApprovalDecision(registry *functions.Registry, requests func() crud
 			if svc == nil {
 				return nil, apperr.ServiceUnavailable("approval requests are not available")
 			}
-			// A rejection goes back to the requester, who needs to know why.
 			reason := strings.TrimSpace(req.Reason)
 			if decision == route.ApprovalRejected && reason == "" {
-				return nil, apperr.Validation("enter the reason for rejecting this request")
+				return nil, errRejectionReason
 			}
 			patch := map[string]any{"status": decision}
 			if reason != "" {
@@ -54,5 +57,9 @@ func registerApprovalDecision(registry *functions.Registry, requests func() crud
 			return svc.Update(crud.WithModuleWrite(ctx), id, patch)
 		},
 		functions.WithPermission("approvalworkflow", plugincaps.ActionApprove),
+		functions.WithLifecycle(functions.Lifecycle{
+			Entity: "approvalWorkflow", IDKey: "approval_id", ReasonKey: "reason", ActionKey: "decision",
+			Actions: []string{route.ApprovalApproved, route.ApprovalRejected, route.ApprovalCancelled},
+		}),
 	)
 }

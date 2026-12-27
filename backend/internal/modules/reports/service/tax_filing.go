@@ -90,8 +90,11 @@ func (s *DefaultReportService) GenerateTaxReport(ctx context.Context, req Genera
 			figures["due_date"] = dueDate
 		}
 		if len(rows) == 1 {
-			out, err = s.repo.Update(txCtx, "TaxReport", crud.Stringify(rows[0]["id"]), figures)
-			return err
+			id := crud.Stringify(rows[0]["id"])
+			if out, err = s.repo.Update(txCtx, "TaxReport", id, figures); err != nil {
+				return err
+			}
+			return crud.PublishUpdated(txCtx, "TaxReport", id, rows[0], out)
 		}
 		reportCode := fmt.Sprintf("%s-%s", strings.ToUpper(reportType), start.Format("2006-01"))
 		if endDay, err := time.Parse(time.DateOnly, to); err == nil && endDay.Format("2006-01") != start.Format("2006-01") {
@@ -105,8 +108,10 @@ func (s *DefaultReportService) GenerateTaxReport(ctx context.Context, req Genera
 		for k, v := range figures {
 			record[k] = v
 		}
-		out, err = s.repo.Create(txCtx, "TaxReport", record)
-		return err
+		if out, err = s.repo.Create(txCtx, "TaxReport", record); err != nil {
+			return err
+		}
+		return crud.PublishCreated(txCtx, "TaxReport", crud.Stringify(out["id"]), out)
 	})
 	if err != nil {
 		return nil, err

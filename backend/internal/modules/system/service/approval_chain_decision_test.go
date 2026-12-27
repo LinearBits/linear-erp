@@ -2,12 +2,17 @@ package service
 
 import (
 	"context"
+	"net/http"
+	"reflect"
+	"strings"
 	"testing"
 	"time"
 
 	"github.com/LinearBits/linear-erp/internal/pkg/conv"
 	"github.com/LinearBits/linear-erp/internal/platform/approvalchain"
+	"github.com/LinearBits/linear-erp/internal/platform/crud"
 	apperr "github.com/LinearBits/linear-erp/internal/platform/errors"
+	"github.com/LinearBits/linear-erp/internal/platform/functions"
 	"github.com/LinearBits/linear-erp/internal/platform/tenant"
 	"github.com/LinearBits/linear-erp/internal/testutil"
 )
@@ -118,5 +123,43 @@ func TestChainRequest_ClientCannotRewriteTheChain(t *testing.T) {
 	row, _ := repo.Get(context.Background(), approvalWorkflowEntity, "apr-chain")
 	if snap := approvalchain.SnapshotOf(row); snap == nil || snap.ID != "chain-1" || conv.ToInt(row["current_level"]) != 1 {
 		t.Fatalf("the client rewrote the chain: %#v", row)
+	}
+}
+
+// The inbox asked for the reason of a rejection, the general record API did
+// not: the requester then read "rejected" and nothing else.
+func TestARejectionByAPersonNeedsItsReason(t *testing.T) {
+	outcomes := recordOutcomes(t)
+	inbox, repo := approvalInbox()
+	seedChainRequest(t, repo)
+	seedRequest(repo, nil)
+	for id, approver := range map[string]context.Context{"apr-1": approverCtx("t1", "c1"), "apr-chain": actingAs("sup-1", "supervisor")} {
+		_, err := inbox.Update(approver, id, map[string]any{"status": "rejected", "reason": "  "})
+		if apperr.HTTPStatus(err) != http.StatusUnprocessableEntity || !strings.Contains(err.Error(), "enter the reason for rejecting this request") {
+			t.Fatalf("%s rejected without a reason: err = %v", id, err)
+		}
+		if row, _ := repo.Get(context.Background(), approvalWorkflowEntity, id); row["status"] != "pending" {
+			t.Fatalf("%s is %v, want it still pending", id, row["status"])
+		}
+	}
+	if len(*outcomes) != 0 {
+		t.Fatalf("the record moved: %+v", *outcomes)
+	}
+	if _, err := inbox.Update(systemScope(), "apr-1", map[string]any{"status": "rejected"}); err != nil {
+		t.Fatalf("the server closing a request: %v", err)
+	}
+}
+
+// A workflow step and a rule of the company find the request a decision is
+// about by the function's description.
+func TestTheApprovalDecisionNamesItsRequest(t *testing.T) {
+	registry := functions.NewRegistry()
+	registerApprovalDecision(registry, func() crud.Service { return nil })
+	want := functions.LifecycleFunction{
+		Name: "decideApprovalRequest", Entity: "ApprovalWorkflow", IDKey: "approval_id",
+		ReasonKey: "reason", ActionKey: "decision", Actions: []string{"approved", "cancelled", "rejected"},
+	}
+	if got := registry.LifecycleFunctions(); len(got) != 1 || !reflect.DeepEqual(got[0], want) {
+		t.Fatalf("described = %+v, want %+v", got, want)
 	}
 }

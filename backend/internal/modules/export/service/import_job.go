@@ -4,11 +4,13 @@ import (
 	"context"
 	"errors"
 	"log/slog"
+	"maps"
 	"time"
 
 	"github.com/jackc/pgx/v5"
 
 	"github.com/LinearBits/linear-erp/internal/platform/audit"
+	"github.com/LinearBits/linear-erp/internal/platform/crud"
 	dbpkg "github.com/LinearBits/linear-erp/internal/platform/db"
 	apperr "github.com/LinearBits/linear-erp/internal/platform/errors"
 	"github.com/LinearBits/linear-erp/internal/platform/identity"
@@ -182,16 +184,29 @@ func (s *ImportService) finish(ctx context.Context, run ImportRun, status, probl
 	if err := s.saveProgress(ctx, run, status); err != nil {
 		return err
 	}
-	if _, err := s.querier(ctx).Exec(ctx, `
+	var row map[string]any
+	if err := s.querier(ctx).QueryRow(ctx, `
 		UPDATE import_histories
 		   SET completed_at = $3::timestamptz, undo_until = $3::timestamptz + $4 * interval '1 day',
 		       metadata = CASE WHEN $5 = '' THEN metadata ELSE COALESCE(metadata, '{}'::jsonb) || jsonb_build_object('problem', $5::text) END
-		 WHERE tenant_id = $1 AND id = $2`, tenant.FromContext(ctx).TenantID, run.ID, s.now(), importUndoDays, problem); err != nil {
+		 WHERE tenant_id = $1 AND id = $2
+		RETURNING row_to_json(import_histories.*)`, tenant.FromContext(ctx).TenantID, run.ID, s.now(), importUndoDays, problem).Scan(&row); err != nil {
+		return err
+	}
+	if err := announceOutcome(ctx, run, row); err != nil {
 		return err
 	}
 	return s.audit(ctx, run, "import", map[string]any{
 		"status": status, "created": counts.Created, "updated": counts.Updated, "skipped": counts.Skipped, "left_out": counts.Refused,
 	})
+}
+
+// announceOutcome tells the company what became of the import, with the
+// figures its history shows. row is the import as it is stored now.
+func announceOutcome(ctx context.Context, run ImportRun, row map[string]any) error {
+	before := maps.Clone(row)
+	before["status"] = run.Status
+	return crud.PublishStatusChange(ctx, "ImportHistory", run.ID, before, row)
 }
 
 func (c ImportCounts) outcome() string {

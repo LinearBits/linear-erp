@@ -3,6 +3,7 @@ package functions
 import (
 	"context"
 	"encoding/json"
+	"reflect"
 	"testing"
 
 	"github.com/LinearBits/linear-erp/internal/modules/auth/types"
@@ -72,5 +73,20 @@ func TestSecurityFunctions_VerifyEmployeePIN(t *testing.T) {
 	res := out.(types.AuthActionResponse)
 	if !res.Success {
 		t.Fatalf("out=%+v", out)
+	}
+}
+
+// A workflow step and a rule of the company find the person or the role an
+// action is about by its description.
+func TestAccessActionsNameTheirRecord(t *testing.T) {
+	reg := functions.NewRegistry()
+	RegisterFunctions(reg, stubDeps(&stubAuthServiceForFunctions{}))
+	want := []functions.LifecycleFunction{
+		{Name: "deleteUser", Entity: "User", Verb: "delete", IDKey: "user_id"},
+		{Name: "removePosStaff", Entity: "Employee", Verb: "remove_till_access", IDKey: "employee_id"},
+		{Name: "revokeUserRole", Entity: "UserRole", Verb: "revoke", IDKey: "assignment_id"},
+	}
+	if got := reg.LifecycleFunctions(); !reflect.DeepEqual(got, want) {
+		t.Fatalf("described = %+v, want %+v", got, want)
 	}
 }

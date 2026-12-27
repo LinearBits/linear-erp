@@ -49,19 +49,19 @@ func (s *Service) schedules(ctx context.Context, where string, args ...any) ([]s
 }
 
 // insert stores a new schedule under id, unless one is there already: the same
-// form sent twice makes one schedule.
-func (s *Service) insert(ctx context.Context, v Schedule, next *time.Time) error {
+// form sent twice makes one schedule. It reports whether it stored one.
+func (s *Service) insert(ctx context.Context, v Schedule, next *time.Time) (bool, error) {
 	scope := tenant.FromContext(ctx)
-	_, err := db.Querier(ctx, s.deps.DB).Exec(ctx, `INSERT INTO report_schedules (id, tenant_id, company_id, name, report_type, period,
+	tag, err := db.Querier(ctx, s.deps.DB).Exec(ctx, `INSERT INTO report_schedules (id, tenant_id, company_id, name, report_type, period,
 			frequency, weekday, month_day, send_time, time_zone, recipients, is_active, next_run_at, runs_as_id, created_by_id)
 		VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14, $15, $15)
 		ON CONFLICT (id) DO NOTHING`,
 		v.ID, scope.TenantID, scope.CompanyID, v.Name, v.Report, v.Period, v.Frequency, v.Weekday, v.MonthDay, v.Time,
 		v.TimeZone, v.Recipients, v.Active, next, scope.UserID)
 	if err != nil {
-		return fmt.Errorf("schedules: add a schedule: %w", err)
+		return false, fmt.Errorf("schedules: add a schedule: %w", err)
 	}
-	return nil
+	return tag.RowsAffected() > 0, nil
 }
 
 func (s *Service) update(ctx context.Context, v Schedule, next *time.Time) error {
@@ -214,9 +214,12 @@ func (s *Service) record(ctx context.Context, v stored, o outcome) error {
 		return fmt.Errorf("schedules: record a run: %w", err)
 	}
 	if o.report != nil {
-		if err := s.queue(ctx, v, id, o); err != nil {
-			return err
-		}
+		err = s.queue(ctx, v, id, o)
+	} else {
+		err = announceFailure(ctx, v, id, o)
+	}
+	if err != nil {
+		return err
 	}
 	if _, err := db.Querier(ctx, s.deps.DB).Exec(ctx, `DELETE FROM report_schedule_runs
 		WHERE tenant_id = $1 AND schedule_id = $2 AND created_at < $3`, scope.TenantID, v.ID, s.deps.Now(ctx).Add(-keepRuns)); err != nil {

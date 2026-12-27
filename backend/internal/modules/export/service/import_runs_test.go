@@ -4,6 +4,7 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"reflect"
 	"strings"
 	"testing"
 
@@ -12,6 +13,7 @@ import (
 	"github.com/LinearBits/linear-erp/internal/platform/crud"
 	dbpkg "github.com/LinearBits/linear-erp/internal/platform/db"
 	apperr "github.com/LinearBits/linear-erp/internal/platform/errors"
+	"github.com/LinearBits/linear-erp/internal/platform/functions"
 	"github.com/LinearBits/linear-erp/internal/platform/pluginkit"
 	"github.com/LinearBits/linear-erp/internal/testutil"
 	"github.com/LinearBits/linear-erp/internal/testutil/depstest"
@@ -121,5 +123,20 @@ func TestImportHistoryKeepsServerFieldsFromClients(t *testing.T) {
 	}
 	if _, err := history.Update(ctx, fmt.Sprint(server["id"]), map[string]any{"status": "completed"}); !apperr.IsForbidden(err) {
 		t.Errorf("a client moved an import the server runs: %v", err)
+	}
+}
+
+// A workflow step and a rule of the company find the import an action is about
+// by its description.
+func TestImportActionsNameTheirImport(t *testing.T) {
+	registry := functions.NewRegistry()
+	RegisterImportFunctions(registry, &ImportService{})
+	want := []functions.LifecycleFunction{
+		{Name: "cancelImport", Entity: "ImportHistory", Verb: "cancel", IDKey: "id"},
+		{Name: "startImport", Entity: "ImportHistory", Verb: "start", IDKey: "id"},
+		{Name: "undoImport", Entity: "ImportHistory", Verb: "undo", IDKey: "id"},
+	}
+	if got := registry.LifecycleFunctions(); !reflect.DeepEqual(got, want) {
+		t.Fatalf("described = %+v, want %+v", got, want)
 	}
 }

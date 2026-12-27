@@ -155,7 +155,8 @@ func registerUserFunctions(registry *functions.Registry, d Deps) {
 		}
 		platformauth.SignOutUserEverywhere(targetUserID)
 		return map[string]any{"deleted": true, "user_id": targetUserID}, nil
-	}, functions.WithPermission("user", platformauth.ActionDelete))
+	}, functions.WithPermission("user", platformauth.ActionDelete),
+		functions.WithLifecycle(functions.Lifecycle{Entity: "user", Verb: "delete", IDKey: "user_id"}))
 
 	// An administrator turns off the authenticator of someone who lost it and
 	// its recovery codes (credential-grade, so user:admin).

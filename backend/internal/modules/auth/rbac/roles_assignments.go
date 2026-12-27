@@ -276,8 +276,11 @@ func (s *Service) ensureUserRole(
 			updates["role_id"] = nil
 		}
 		if err := s.withinPlan(mutationCtx, tenantID, func(ctx context.Context) error {
-			_, err := repo.Update(ctx, "UserRole", rid, updates)
-			return err
+			updated, err := repo.Update(ctx, "UserRole", rid, updates)
+			if err != nil {
+				return err
+			}
+			return announceRole(ctx, r, updated)
 		}); err != nil {
 			return true, err
 		}
@@ -325,8 +328,11 @@ func (s *Service) ensureUserRole(
 		payload["company_id"] = companyID
 	}
 	if err = s.withinPlan(mutationCtx, tenantID, func(ctx context.Context) error {
-		_, err := repo.Create(ctx, "UserRole", payload)
-		return err
+		created, err := repo.Create(ctx, "UserRole", payload)
+		if err != nil {
+			return err
+		}
+		return announceRole(ctx, nil, created)
 	}); err != nil {
 		// A concurrent request can create the same row between the lookup
 		// and this insert (unique violation); retry as an update.

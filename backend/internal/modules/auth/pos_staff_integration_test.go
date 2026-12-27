@@ -40,6 +40,9 @@ func TestCreatePosStaff_RefusedPINLeavesNoAccount(t *testing.T) {
 	entitywire.ManifestEntitiesInto([]pluginkit.Manifest{authManifest}, registry)
 	registry.Register(entityregistry.EntityDefinition{Name: "Employee", TableName: "employees"})
 	entitypolicy.Register("Employee", entitypolicy.Behavior{TenantScoped: true, CompanyScoped: true})
+	// HR's settings say whether a new employee gets a number.
+	registry.Register(entityregistry.EntityDefinition{Name: "SystemSetting", TableName: "system_settings"})
+	entitypolicy.Register("SystemSetting", entitypolicy.Behavior{TenantScoped: true, CompanyScoped: true})
 
 	tenantID, companyID := uuid.NewString(), uuid.NewString()
 	testutil.SeedIntegrationTenantAndCompany(ctx, t, pool, tenantID, companyID, "POS staff", "POS staff")

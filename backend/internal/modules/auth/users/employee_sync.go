@@ -13,8 +13,11 @@ import (
 	"github.com/LinearBits/linear-erp/internal/modules/auth/types"
 
 	"github.com/LinearBits/linear-erp/internal/pkg/conv"
+	"github.com/LinearBits/linear-erp/internal/platform/crud"
+	"github.com/LinearBits/linear-erp/internal/platform/db"
 	apperr "github.com/LinearBits/linear-erp/internal/platform/errors"
 	"github.com/LinearBits/linear-erp/internal/platform/logging"
+	"github.com/LinearBits/linear-erp/internal/platform/rulehooks"
 	"github.com/LinearBits/linear-erp/internal/platform/stringutil"
 	"github.com/LinearBits/linear-erp/internal/platform/tenant"
 )
@@ -22,6 +25,7 @@ import (
 func (s *Service) syncEmployeeUserLink(
 	ctx context.Context,
 	employeeID, userID, clearOnlyIfCurrent string,
+	announce func(ctx context.Context, employee map[string]any) error,
 ) error {
 	if strings.TrimSpace(employeeID) == "" {
 		return nil
@@ -53,12 +57,13 @@ func (s *Service) syncEmployeeUserLink(
 		linked = userID
 	}
 	payload := map[string]any{"user_id": linked}
-	if _, err := s.crud.Update(ctx, "Employee", employeeID, payload); err != nil {
+	employee, err := s.crud.Update(ctx, "Employee", employeeID, payload)
+	if err != nil {
 		return logging.LogInfraErrorAndReturn(
 			ctx, "auth.employee_link.update_failed", "auth.service", "update_employee_user_id", err,
 		)
 	}
-	return nil
+	return announce(ctx, employee)
 }
 
 func (s *Service) employeeLinkAvailable(ctx context.Context, employeeID, userID string) error {
@@ -91,32 +96,33 @@ func employmentStatusForUser(userStatus string) (status string, ok bool) {
 // Only termination ends the employment: suspending or deactivating a login
 // is an access decision, and making the employee inactive would drop them
 // from payroll. Reactivating changes nothing either.
-func (s *Service) syncEmployeeStatus(ctx context.Context, employeeID, userStatus string) {
+//
+// HR ends the employment, as on its own page: the last day, the till sign-in,
+// planned changes and future shifts all follow from it.
+func (s *Service) syncEmployeeStatus(ctx context.Context, employeeID, userStatus string) error {
 	employeeID = strings.TrimSpace(employeeID)
 	status, ok := employmentStatusForUser(userStatus)
 	if employeeID == "" || !ok || status != "terminated" {
-		return
+		return nil
 	}
 	employee, err := s.crud.Get(ctx, "Employee", employeeID)
-	if err != nil || employee == nil {
-		return
+	if apperr.IsNotFound(err) || apperr.IsForbidden(err) || errors.Is(err, pgx.ErrNoRows) || (err == nil && employee == nil) {
+		return nil
+	}
+	if err != nil {
+		return err
 	}
 	current := strings.ToLower(strings.TrimSpace(conv.AsString(employee["employment_status"])))
-	switch {
-	case current == status:
-		return
-	case current == "terminated" || current == "resigned":
-		return
-	case status == "active" && current != "inactive":
-		return
-	case status == "inactive" && current != "active" && current != "probation":
-		return
+	if current == "terminated" || current == "resigned" {
+		return nil
 	}
-	if _, err := s.crud.Update(ctx, "Employee", employeeID, map[string]any{
-		"employment_status": status,
-	}); err != nil {
-		s.logBestEffortSyncFailure(ctx, "employee_status", employeeID, status, err)
+	end := map[string]any{"employment_status": status}
+	if employees := crud.Get("Employee"); employees != nil {
+		_, err = employees.Update(ctx, employeeID, end)
+		return err
 	}
+	_, err = s.changeEmployee(ctx, employeeID, end)
+	return err
 }
 
 // syncEmployeeProfile carries the account fields a save changed (name,
@@ -161,7 +167,7 @@ func (s *Service) syncEmployeeProfile(ctx context.Context, employeeID string, be
 	if len(payload) == 0 {
 		return
 	}
-	if _, err := s.crud.Update(ctx, "Employee", employeeID, payload); err != nil {
+	if _, err := s.changeEmployee(ctx, employeeID, payload); err != nil {
 		s.logBestEffortSyncFailure(ctx, "employee_profile_sync", employeeID, user.ID, err)
 	}
 }
@@ -177,14 +183,18 @@ func (s *Service) logBestEffortSyncFailure(ctx context.Context, operation, emplo
 	)
 }
 
+// syncCustomerUserLink puts the account on the customer's card. Workflows are
+// told about the card when the account on it is another one.
 func (s *Service) syncCustomerUserLink(ctx context.Context, customerID, userID string) error {
-	if strings.TrimSpace(customerID) == "" {
-		return nil
-	}
-	payload := map[string]any{"user_id": userID}
-	if _, err := s.crud.Update(ctx, "Customer", customerID, payload); err != nil {
-		s.logBestEffortSyncFailure(ctx, "customer_user_link", customerID, userID, err)
-		return nil
-	}
-	return nil
+	return s.txMgr.WithTx(ctx, func(ctx context.Context, _ db.Tx) error {
+		before, err := s.crud.Get(ctx, "Customer", customerID)
+		if err != nil || conv.AsString(before["user_id"]) == userID {
+			return err
+		}
+		after, err := s.crud.Update(ctx, "Customer", customerID, map[string]any{"user_id": userID})
+		if err != nil {
+			return err
+		}
+		return crud.PublishUpdated(rulehooks.Settled(ctx), "Customer", customerID, before, after)
+	})
 }

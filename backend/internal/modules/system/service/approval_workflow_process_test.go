@@ -298,7 +298,7 @@ func TestApprovalHistory_IsWrittenByTheServerOnly(t *testing.T) {
 	if _, err := requests.Update(ctx, "apr-1", map[string]any{"status": "rejected", "reason": tooLong}); err == nil {
 		t.Fatal("a reason over the limit was accepted")
 	}
-	decided, err := requests.Update(ctx, "apr-1", map[string]any{"status": "rejected", "approvals": forged})
+	decided, err := requests.Update(ctx, "apr-1", map[string]any{"status": "rejected", "reason": "over budget", "approvals": forged})
 	if err != nil {
 		t.Fatalf("decide request: %v", err)
 	}

@@ -7,10 +7,13 @@ import (
 	"strings"
 	"testing"
 
+	"github.com/LinearBits/linear-erp/internal/domain/events"
 	"github.com/LinearBits/linear-erp/internal/modules/apikeys/types"
 	"github.com/LinearBits/linear-erp/internal/platform/audit"
+	"github.com/LinearBits/linear-erp/internal/platform/crud"
 	apperr "github.com/LinearBits/linear-erp/internal/platform/errors"
 	"github.com/LinearBits/linear-erp/internal/platform/tenant"
+	"github.com/LinearBits/linear-erp/internal/testutil"
 )
 
 type fakeAPIKeyRepo struct {
@@ -258,5 +261,50 @@ func TestKeyChangesAreAudited(t *testing.T) {
 	}
 	if c := changed["works_as_user"]; c.OldValue != "u-old" || c.NewValue != "u-new" {
 		t.Errorf("roll recorded %+v", c)
+	}
+}
+
+// The company's workflows hear of every key that is made, renewed or removed,
+// and never the key, its hash or how it starts.
+func TestKeyChangesAreAnnounced(t *testing.T) {
+	recorder := testutil.NewEventRecorder()
+	registry, previous := crud.NewServiceRegistry(), crud.DefaultRegistry()
+	registry.SetOutbox(testutil.BusOutbox{Bus: recorder.Bus})
+	crud.SetDefaultRegistryForTest(registry)
+	t.Cleanup(func() { crud.SetDefaultRegistryForTest(previous) })
+
+	svc := NewService(&fakeAPIKeyRepo{})
+	ctx := tenant.WithScope(context.Background(), tenant.Scope{TenantID: "tenant-1", UserID: "u-new"})
+	first, err := svc.Create(ctx, &types.APIKey{CompanyID: "co-1", Name: "Sync", Scopes: []string{types.ScopeReadSales}})
+	if err != nil {
+		t.Fatal(err)
+	}
+	second, err := svc.Roll(ctx, "key-1", "co-1")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := svc.Delete(ctx, "key-1", "co-1"); err != nil {
+		t.Fatal(err)
+	}
+
+	told := recorder.Events()
+	if len(told) != 3 {
+		t.Fatalf("announced %+v, want three events", told)
+	}
+	for i, want := range []struct{ change, worksAs string }{{events.RecordCreated, "u-new"}, {events.RecordUpdated, "u-new"}, {events.RecordDeleted, "u-old"}} {
+		change, _ := events.RecordChangeOf(told[i])
+		if change != want.change || told[i].TenantID != "tenant-1" || told[i].CompanyID != "co-1" || told[i].Payload["entity_type"] != "ApiKey" ||
+			told[i].Payload["name"] != "Sync" || told[i].Payload["created_by"] != want.worksAs {
+			t.Errorf("event %d = %+v, want %+v", i, told[i], want)
+		}
+		raw, err := json.Marshal(told[i])
+		if err != nil {
+			t.Fatal(err)
+		}
+		for _, secret := range []string{first, second, first[:11], second[:11], "lb_oldprefix", types.HashKey(first), types.HashKey(second)} {
+			if strings.Contains(string(raw), secret) {
+				t.Errorf("event %d holds a key or part of it: %s", i, raw)
+			}
+		}
 	}
 }

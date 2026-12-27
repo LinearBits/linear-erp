@@ -223,7 +223,7 @@ func (s *DefaultService) CreateInvitation(ctx context.Context, in CreateInvitati
 		InvitedBy:  scope.UserID,
 		LinkShared: !s.canEmailInvitations(),
 	}
-	if err := s.repo.Create(ctx, inv); err != nil {
+	if err := s.store(ctx, inv); err != nil {
 		return nil, apperr.Wrap("create invitation", err)
 	}
 	s.auditEvent(ctx, inv, "invitation.sent")
@@ -377,7 +377,7 @@ func (s *DefaultService) DeleteInvitation(ctx context.Context, invitationID, com
 	if err := authorizeRevoke(ctx, s.inviters, current); err != nil {
 		return err
 	}
-	if err := s.repo.Delete(ctx, invitationID, companyID); err != nil {
+	if err := s.revoke(ctx, current); err != nil {
 		return err
 	}
 	s.auditEvent(ctx, current, "invitation.revoked")
