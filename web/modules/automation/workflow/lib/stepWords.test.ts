@@ -48,6 +48,8 @@ describe('what a step is set to do, in words', () => {
 
   it('says how long a step waits and what a script starts with', () => {
     expect(stepSummary('delay', step({ delayAmount: '2', delayUnit: 'd' }))).toBe('Wait 2 days');
+    expect(stepSummary('delay', step({ delayAmount: 1, delayUnit: 'd' }))).toBe('Wait 1 day');
+    expect(stepSummary('delay', step({ delayAmount: 1.5, delayUnit: 'h' }))).toBe('Wait 1.5 hours');
     expect(stepSummary('delay', step({ delayAmount: '0', delayUnit: 'd' }))).toBe(
       'Set how long to wait',
     );

@@ -10,6 +10,7 @@ import { delayMilliseconds, DEFAULT_BRANCH_SELECTOR, parseDelayNumber } from './
 import { readStepValue, valueWords } from './stepValues';
 import type { DelayUnit, WorkflowNodeData, WorkflowNodeKind } from './types';
 import { plainText } from './valueChoices';
+import { plural } from '@/lib/utils/plural';
 
 export const DELAY_UNIT_LABELS: Readonly<Record<DelayUnit, string>> = {
   ms: 'milliseconds',
@@ -110,8 +111,9 @@ export function stepSummary(kind: WorkflowNodeKind, data: WorkflowNodeData): str
     }
     case 'delay': {
       const amount = parseDelayNumber(data.delayAmount ?? '');
+      const units = DELAY_UNIT_LABELS[data.delayUnit ?? 's'];
       return amount !== null && delayMilliseconds(data) !== null
-        ? `Wait ${amount} ${DELAY_UNIT_LABELS[data.delayUnit ?? 's']}`
+        ? `Wait ${amount} ${plural(amount, units.slice(0, -1), units)}`
         : 'Set how long to wait';
     }
     case 'script': {

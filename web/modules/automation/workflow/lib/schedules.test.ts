@@ -39,6 +39,7 @@ describe('schedules', () => {
   it('says when it runs, and what is missing', () => {
     expect(scheduleWords(cron('0 * * * *'))).toBe('Every hour');
     expect(scheduleWords(cron('15 * * * *'))).toBe('Every hour, 15 minutes past the hour');
+    expect(scheduleWords(cron('1 * * * *'))).toBe('Every hour, 1 minute past the hour');
     expect(scheduleWords(cron('0 17 * * 1-5'))).toBe('Monday to Friday at 17:00');
     expect(scheduleWords(cron('0 8 * * 1,4'))).toBe('Every Monday and Thursday at 08:00');
     expect(scheduleWords(cron('0 0 1 * *'))).toBe('On day 1 of every month at 00:00');

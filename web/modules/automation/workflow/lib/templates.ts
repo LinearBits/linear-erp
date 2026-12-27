@@ -1,7 +1,8 @@
 import { erpRequest } from '@erp-platform/api/client';
 import { unwrapData } from '@erp-platform/api/http';
 import { backendNodeToCanvas } from './graph';
-import type { BackendNode, WorkflowNodeData, WorkflowNodeKind } from './types';
+import { exitsOf } from './stepKinds';
+import type { BackendEdge, BackendNode, WorkflowNodeData, WorkflowNodeKind } from './types';
 import { objects, record, strings, text } from './value';
 import { parseWorkflowDocument, tenantPath, type WorkflowDocument } from './workflowApi';
 
@@ -21,11 +22,13 @@ export const TEMPLATE_SOURCE_LABELS: Readonly<Record<TemplateSource, string>> = 
   company: 'Your company',
 };
 
-interface TemplateStep {
+export interface TemplateStep {
   readonly id: string;
   readonly title: string;
   readonly kind: WorkflowNodeKind;
   readonly data: WorkflowNodeData;
+  /** The one exit that leads to it ("Yes" of a condition); none where it simply follows a step. */
+  readonly exit?: { readonly of: string; readonly title: string; readonly label: string };
 }
 
 export interface WorkflowTemplate {
@@ -59,6 +62,29 @@ function stepOf(node: BackendNode): TemplateStep | null {
   }
 }
 
+/** The steps with the exit each follows. One that several ways lead to follows none of them. */
+function withExits(steps: readonly TemplateStep[], edges: readonly BackendEdge[]): TemplateStep[] {
+  const byId = new Map(steps.map((step) => [step.id, step]));
+  return steps.map((step) => {
+    const [edge, ...others] = edges.filter((e) => text(e.target) === step.id);
+    const from = edge && others.length === 0 ? byId.get(text(edge.source)) : undefined;
+    const port =
+      from && exitsOf(from.kind, from.data).ports.find((p) => p.id === text(edge?.sourceOutput));
+    return from && port
+      ? { ...step, exit: { of: from.id, title: from.title, label: port.label } }
+      : step;
+  });
+}
+
+/** When a step runs, said before its name in a list: a step elsewhere in the list is named. */
+export function exitWords(step: TemplateStep, before: TemplateStep | undefined): string {
+  const { exit } = step;
+  if (!exit) return '';
+  return before?.id === exit.of
+    ? `When “${exit.label}”: `
+    : `When “${exit.label}” at “${exit.title}”: `;
+}
+
 /** Tags that only route the gallery (`from-template:…`, `entity:…`) are not shown. */
 function displayTags(value: unknown): string[] {
   return strings(value)
@@ -81,7 +107,7 @@ export function parseTemplate(value: unknown): WorkflowTemplate | null {
     tags: displayTags(row['tags']),
     trigger: text(row['trigger']).trim(),
     source: sourceOf(row, id),
-    steps,
+    steps: withExits(steps, objects<BackendEdge>(row['edges'])),
   };
 }
 

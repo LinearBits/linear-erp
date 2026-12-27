@@ -4,7 +4,7 @@ import { Sheet, SheetCancel } from '@erp/components/Sheet';
 import { invalidateErpResources } from '@erp-platform/api/useErpResource';
 import { stepSummary } from '../lib/stepWords';
 import type { ListedTemplate } from '../lib/templateNeeds';
-import { instantiateTemplate } from '../lib/templates';
+import { exitWords, instantiateTemplate } from '../lib/templates';
 import { errorMessage, WORKFLOWS_KEY } from '../lib/workflowApi';
 import { actionSteps, NeedsLines, startsWith } from '../components/TemplateItems';
 
@@ -84,8 +84,9 @@ export function UseTemplateSheet({
             className={cn(chromeText.sm, 'm-0 flex list-decimal flex-col gap-1.5 ps-5 text-ink2')}
           >
             <li>{startsWith(template)}</li>
-            {actionSteps(template).map((step) => (
+            {actionSteps(template).map((step, index, steps) => (
               <li key={step.id}>
+                {exitWords(step, steps[index - 1])}
                 <span className="font-medium text-ink">{step.title}</span>
                 <span className={cn(chromeText.xs, 'block text-ink3')}>
                   {stepSummary(step.kind, step.data)}

@@ -1,4 +1,4 @@
-import { formatList } from '@erp/kit/format';
+import { countOf, formatList } from '@erp/kit/format';
 import { CRON_PRESETS, CUSTOM_CRON_EVENT } from './stepKinds';
 import type { WorkflowNodeData } from './types';
 
@@ -94,7 +94,7 @@ export function scheduleWords(schedule: Schedule): string {
     case 'hour':
       return schedule.minute === 0
         ? 'Every hour'
-        : `Every hour, ${schedule.minute} minutes past the hour`;
+        : `Every hour, ${countOf(schedule.minute, 'minute')} past the hour`;
     case 'day':
       return `Every day at ${schedule.time}`;
     case 'week':

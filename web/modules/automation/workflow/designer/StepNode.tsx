@@ -1,11 +1,5 @@
-import { memo, useContext, useEffect } from 'react';
-import {
-  Handle,
-  Position,
-  useUpdateNodeInternals,
-  type NodeProps,
-  type NodeTypes,
-} from '@xyflow/react';
+import { memo, useContext } from 'react';
+import { Handle, Position, type NodeProps, type NodeTypes } from '@xyflow/react';
 import { CheckCircle2Icon, Loader2Icon, LockIcon, TriangleAlertIcon } from 'lucide-react';
 import { cn, nodeText, RADIUS_CTRL, RADIUS_SHELL } from '@linearbits/sdk/ui';
 import { HANDLE_DOT_CLASS } from '@linearbits/design/canvasMetrics';
@@ -13,6 +7,7 @@ import { KIND_TITLES } from '../lib/graph';
 import { exitsOf } from '../lib/stepKinds';
 import type { WorkflowNode } from '../lib/types';
 import { stepSummary } from '../lib/stepWords';
+import { useExitHandles } from '../components/useExitHandles';
 import { KIND_VISUALS, PORT_TEXT, stepIcon, stepKindLabel } from '../components/visuals';
 import { StepFlagsContext } from './stepFlags';
 
@@ -30,9 +25,7 @@ const StepNode = memo(function StepNode({ id, type, data, selected }: NodeProps<
   const exits = exitsOf(type, data);
   const title = data.title.trim() || KIND_TITLES[type];
   const kind = stepKindLabel(type, data);
-  const updateInternals = useUpdateNodeInternals();
-  const portKey = `${exits.plain ? '+' : ''}${exits.ports.map((p) => p.id).join('|')}`;
-  useEffect(() => updateInternals(id), [id, portKey, updateInternals]);
+  useExitHandles(id, `${exits.plain ? '+' : ''}${exits.ports.map((p) => p.id).join('|')}`);
   const flag = useContext(StepFlagsContext).get(id);
 
   return (

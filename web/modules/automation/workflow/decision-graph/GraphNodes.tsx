@@ -1,12 +1,5 @@
-import { memo, useEffect } from 'react';
-import {
-  Handle,
-  Position,
-  useUpdateNodeInternals,
-  type Node,
-  type NodeProps,
-  type NodeTypes,
-} from '@xyflow/react';
+import { memo } from 'react';
+import { Handle, Position, type Node, type NodeProps, type NodeTypes } from '@xyflow/react';
 import {
   BracesIcon,
   CheckCircle2Icon,
@@ -18,6 +11,7 @@ import {
 } from 'lucide-react';
 import { cn, nodeText, RADIUS_CTRL, RADIUS_SHELL } from '@linearbits/sdk/ui';
 import { HANDLE_DOT_CLASS } from '@linearbits/design/canvasMetrics';
+import { useExitHandles } from '../components/useExitHandles';
 import type { RuleVocabulary } from '../lib/ruleFields';
 import {
   branchLabel,
@@ -76,9 +70,7 @@ const HEADER_PORT = { top: 30 } as const;
 const StepCardNode = memo(function StepCardNode({ id, data, selected }: NodeProps<StepCard>) {
   const { step, words, ran, taken, problem } = data;
   const Icon = ICONS[step.kind];
-  const updateInternals = useUpdateNodeInternals();
-  const portKey = step.kind === 'switch' ? step.branches.map((b) => b.id).join('|') : '';
-  useEffect(() => updateInternals(id), [id, portKey, updateInternals]);
+  useExitHandles(id, step.kind === 'switch' ? step.branches.map((b) => b.id).join('|') : '');
   const skipped = ran === false;
 
   return (
