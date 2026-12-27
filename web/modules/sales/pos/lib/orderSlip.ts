@@ -1,5 +1,6 @@
 import { dayMediumLabel } from '@erp/kit/days';
 import { formatDate, formatMoney, formatQuantity, formatTime } from '@erp/kit/format';
+import { readUnlessRefused } from '@erp-platform/api/optionalRead';
 import { printHtml } from '@erp/components/printFrame';
 import type { ErpRecord } from '@erp/kit/entity';
 import { EscPosBuilder } from './hardware/escpos';
@@ -113,7 +114,7 @@ export async function printOrderSlip(
     | undefined,
   session: ErpRecord,
 ): Promise<void> {
-  const record = company ? await companyDetails(company.id).catch(() => null) : null;
+  const record = company ? await readUnlessRefused(companyDetails(company.id)) : null;
   const said = (field: string) => String(record?.[field] ?? '').trim();
   const store = [
     said('name') || company?.name || '',

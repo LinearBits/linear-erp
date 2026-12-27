@@ -326,8 +326,8 @@ export function useTillPricing({
           filter: { code: trimmedCoupon },
           size: 5,
           signal,
-        }).catch(() => null);
-        const match = (couponPage?.items ?? []).find(
+        });
+        const match = couponPage.items.find(
           (c) =>
             !c['archived'] &&
             String(c['status'] ?? '').toLowerCase() === 'active' &&
