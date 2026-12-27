@@ -14,14 +14,15 @@ import {
   Chip,
   chromeText,
   cn,
+  ConfirmDialog,
   focusRing,
   Notice,
   Sheet,
+  TextConfirmDialog,
   TextInput,
   useToast,
 } from '@linearbits/sdk/ui';
 import { getAdminUrl } from '@/lib/adminUrl';
-import { requestConfirm } from '@/lib/chrome/confirmDialogStore';
 import { navigateToAppUrl } from '@/lib/navigation/appRoute';
 import {
   assignPlatformTenantAdmin,
@@ -40,6 +41,7 @@ import { Segments } from './ui';
 import { StatTile } from './ui';
 import { usePlatformDraft, type RegisterPlatformDraft } from './usePlatformDraft';
 
+const personName = (user: PlatformUserRow) => user.full_name || user.email || 'this user';
 const userKey = (user: PlatformUserRow) => JSON.stringify([user.id, user.tenant_id ?? null]);
 
 type RoleFilter = 'all' | 'platform_admin' | 'tenant_admin' | 'inactive';
@@ -109,6 +111,7 @@ export function PlatformUsersTab({
   }, [initialQuery]);
   const [grantTenantId, setGrantTenantId] = useState('');
   const [selectedKey, setSelectedKey] = useState<string | null>(null);
+  const [question, setQuestion] = useState<'deactivate' | 'mfa' | 'delete' | null>(null);
   const [busy, setBusy] = useState(false);
 
   const users = usePlatformRead('platform:users', fetchPlatformUsers);
@@ -124,7 +127,10 @@ export function PlatformUsersTab({
     grantTenantId !== (selected.tenant_id ?? '');
   const { prompt } = usePlatformDraft(granting, onDraftGuard, GRANT_DISCARD_BODY);
   useEffect(() => {
-    if (selectedKey && !selected && !users.loading) setSelectedKey(null);
+    if (selectedKey && !selected && !users.loading) {
+      setSelectedKey(null);
+      setQuestion(null);
+    }
   }, [selectedKey, selected, users.loading]);
 
   const stats = useMemo(() => {
@@ -157,6 +163,7 @@ export function PlatformUsersTab({
     try {
       await resetPlatformUserMfa(u.id, u.tenant_id ?? undefined);
       toast.push(`MFA reset for ${u.email ?? u.id}.`, 'success');
+      setQuestion(null);
       invalidateErpResources('platform:users');
     } catch (err) {
       toast.push(err instanceof Error ? err.message : 'Could not reset MFA.', 'error');
@@ -175,6 +182,7 @@ export function PlatformUsersTab({
         u.tenant_id ?? undefined,
       );
       toast.push(next ? 'User reactivated.' : 'User deactivated.', 'success');
+      setQuestion(null);
       invalidateErpResources('platform:users');
     } catch (err) {
       toast.push(err instanceof Error ? err.message : 'Could not update user status.', 'error');
@@ -201,16 +209,11 @@ export function PlatformUsersTab({
 
   const handleDelete = async (u: PlatformUserRow) => {
     if (!canManage || busy || users.loading) return;
-    const accepted = await requestConfirm({
-      title: `Delete ${u.full_name || u.email || 'this user'}?`,
-      body: `They lose every role in ${u.tenant_name || 'this workspace'} and can no longer sign in to it. Their sales, documents and employee records stay. This cannot be undone.`,
-      confirmLabel: 'Delete user',
-    });
-    if (!accepted) return;
     setBusy(true);
     try {
       await deletePlatformUser(u.id, u.tenant_id ?? undefined);
       toast.push(`User ${u.email ?? u.id} removed.`, 'success');
+      setQuestion(null);
       setSelectedKey(null);
       invalidateErpResources('platform:users');
     } catch (err) {
@@ -428,7 +431,10 @@ export function PlatformUsersTab({
                     <UserXIcon className="size-3.5" />
                   )
                 }
-                onClick={() => void handleToggleActive(selected)}
+                onClick={() => {
+                  if (selected.is_active === false) void handleToggleActive(selected);
+                  else setQuestion('deactivate');
+                }}
               >
                 {selected.is_active === false ? 'Activate user' : 'Deactivate user'}
               </Btn>
@@ -437,7 +443,7 @@ export function PlatformUsersTab({
                 variant="quiet"
                 {...manageControl(canManage, busy || users.loading)}
                 icon={<KeyRoundIcon className="size-3.5" />}
-                onClick={() => void handleResetMfa(selected)}
+                onClick={() => setQuestion('mfa')}
               >
                 Reset MFA
               </Btn>
@@ -446,7 +452,7 @@ export function PlatformUsersTab({
                 variant="danger"
                 {...manageControl(canManage, busy || users.loading)}
                 icon={<Trash2Icon className="size-3.5" />}
-                onClick={() => void handleDelete(selected)}
+                onClick={() => setQuestion('delete')}
               >
                 Delete user
               </Btn>
@@ -480,6 +486,34 @@ export function PlatformUsersTab({
                 </div>
               </form>
             )}
+            <ConfirmDialog
+              open={question === 'deactivate'}
+              onClose={() => setQuestion(null)}
+              onConfirm={() => void handleToggleActive(selected)}
+              title={`Deactivate ${personName(selected)}?`}
+              body={`They are signed out at once and cannot sign in to ${selected.tenant_name || 'this workspace'} until you activate them again.`}
+              confirmLabel="Deactivate user"
+              busy={busy}
+            />
+            <ConfirmDialog
+              open={question === 'mfa'}
+              onClose={() => setQuestion(null)}
+              onConfirm={() => void handleResetMfa(selected)}
+              title={`Reset MFA for ${personName(selected)}?`}
+              body="Their authenticator and recovery codes stop working. They sign in without a second step until they set up MFA again."
+              confirmLabel="Reset MFA"
+              busy={busy}
+            />
+            <TextConfirmDialog
+              open={question === 'delete'}
+              onClose={() => setQuestion(null)}
+              onConfirm={() => void handleDelete(selected)}
+              title={`Delete ${personName(selected)}?`}
+              description={`They lose every role in ${selected.tenant_name || 'this workspace'} and can no longer sign in to it. Their sales, documents and employee records stay. This cannot be undone.`}
+              confirmString={selected.email || selected.full_name || selected.id}
+              confirmLabel="Delete user"
+              loading={busy}
+            />
           </div>
         )}
       </Sheet>

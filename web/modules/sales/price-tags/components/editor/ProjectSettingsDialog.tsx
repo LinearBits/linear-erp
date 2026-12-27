@@ -11,6 +11,7 @@ import {
   XIcon,
 } from 'lucide-react';
 import { Tabs } from '@linearbits/sdk/ui';
+import { requestConfirm } from '@/lib/chrome/confirmDialogStore';
 import type { CurrencyCode, ProjectSettings, ProjectSummary } from '../../lib/types';
 import { useModalDialog } from '../../hooks/useModalDialog';
 import { useProjectStore } from '../../store/projectStore';
@@ -131,23 +132,21 @@ export function ProjectSettingsDialog({
     setNotice(`Duplicated as “${summary.name} copy”.`);
   };
 
-  const [pendingDeleteId, setPendingDeleteId] = useState<string | null>(null);
-
-  const handleDeleteProject = (summary: ProjectSummary) => {
-    if (summary.id === meta.id) {
-      setNotice('Cannot delete the currently open project from settings.');
-      return;
-    }
-    if (pendingDeleteId !== summary.id) {
-      setPendingDeleteId(summary.id);
-      setNotice(`Click Delete again to permanently remove “${summary.name}”.`);
-      return;
-    }
-    setPendingDeleteId(null);
-    deleteProjectById(summary.id);
+  const handleDeleteProject = async (summary: ProjectSummary) => {
+    const confirmed = await requestConfirm({
+      title: `Delete “${summary.name}”?`,
+      body: 'This cannot be undone.',
+      confirmLabel: 'Delete project',
+    });
+    if (!confirmed) return;
+    const deleted = deleteProjectById(summary.id);
     setProjects(listProjects());
     setUsageBytes(estimateUsageBytes());
-    setNotice(`Deleted “${summary.name}”.`);
+    setNotice(
+      deleted
+        ? `Deleted “${summary.name}”.`
+        : "Couldn't delete — this browser can't save changes right now.",
+    );
   };
 
   return (
@@ -454,7 +453,7 @@ export function ProjectSettingsDialog({
                               type="button"
                               className="button button--small button--danger"
                               title="Delete project"
-                              onClick={() => handleDeleteProject(p)}
+                              onClick={() => void handleDeleteProject(p)}
                             >
                               <Trash2Icon size={13} aria-hidden="true" />
                               Delete

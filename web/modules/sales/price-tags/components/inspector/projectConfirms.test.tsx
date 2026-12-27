@@ -5,6 +5,7 @@ import { AppConfirmDialogHost } from '@/shell/chrome/AppConfirmDialogHost';
 import { emptyDoc } from '../../store/defaults';
 import { listProjects, saveProject } from '../../store/persistence';
 import { useProjectStore } from '../../store/projectStore';
+import { ProjectSettingsDialog } from '../editor/ProjectSettingsDialog';
 import { ProjectInspector } from './ProjectInspector';
 
 const browserConfirm = vi.fn(() => true);
@@ -15,12 +16,6 @@ beforeEach(() => {
   const older = emptyDoc('Old offers');
   saveProject(older);
   useProjectStore.getState().loadDoc(emptyDoc('Current'));
-  render(
-    <>
-      <ProjectInspector />
-      <AppConfirmDialogHost />
-    </>,
-  );
 });
 
 afterEach(() => {
@@ -30,24 +25,39 @@ afterEach(() => {
 });
 
 const names = () => listProjects().map((project) => project.name);
-const askDelete = () =>
-  fireEvent.click(
-    within(screen.getByText('Old offers').closest('li')!).getByRole('button', {
-      name: 'Delete project',
-    }),
-  );
+it.each([
+  ['the inspector', <ProjectInspector key="inspector" />, 'Delete project'],
+  [
+    'project settings',
+    <ProjectSettingsDialog key="settings" open initialTab="storage" onClose={() => undefined} />,
+    'Delete',
+  ],
+])(
+  'asks before deleting a project from %s, and deletes only after a yes',
+  async (_, ui, action) => {
+    render(
+      <>
+        {ui}
+        <AppConfirmDialogHost />
+      </>,
+    );
+    const askDelete = () =>
+      fireEvent.click(
+        within(screen.getByText('Old offers').closest('li')!).getByRole('button', { name: action }),
+      );
+    askDelete();
+    const dialog = await screen.findByRole('alertdialog', { name: 'Delete “Old offers”?' });
+    fireEvent.click(within(dialog).getByRole('button', { name: 'Cancel' }));
+    await waitFor(() => expect(screen.queryByRole('alertdialog')).toBeNull());
+    expect(names()).toContain('Old offers');
 
-it('asks in the app before deleting a project, and deletes only after a yes', async () => {
-  askDelete();
-  const dialog = await screen.findByRole('alertdialog', { name: 'Delete “Old offers”?' });
-  fireEvent.click(within(dialog).getByRole('button', { name: 'Cancel' }));
-  await waitFor(() => expect(screen.queryByRole('alertdialog')).toBeNull());
-  expect(names()).toContain('Old offers');
-
-  askDelete();
-  fireEvent.click(
-    within(await screen.findByRole('alertdialog')).getByRole('button', { name: 'Delete project' }),
-  );
-  await waitFor(() => expect(names()).not.toContain('Old offers'));
-  expect(browserConfirm).not.toHaveBeenCalled();
-});
+    askDelete();
+    fireEvent.click(
+      within(await screen.findByRole('alertdialog')).getByRole('button', {
+        name: 'Delete project',
+      }),
+    );
+    await waitFor(() => expect(names()).not.toContain('Old offers'));
+    expect(browserConfirm).not.toHaveBeenCalled();
+  },
+);

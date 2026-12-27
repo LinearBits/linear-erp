@@ -12,6 +12,7 @@ import {
   Chip,
   chromeText,
   cn,
+  ConfirmDialog,
   focusRing,
   Sheet,
   TextConfirmDialog,
@@ -81,6 +82,7 @@ export function PlatformTenantsTab({
   const [selectedId, setSelectedId] = useState<string | null>(null);
   const [adminEmail, setAdminEmail] = useState('');
   const [archivingId, setArchivingId] = useState<string | null>(null);
+  const [suspendingId, setSuspendingId] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
   const [provisionOpen, setProvisionOpen] = useState(false);
 
@@ -140,6 +142,7 @@ export function PlatformTenantsTab({
     try {
       await setPlatformTenantActive(tenant.id, nextActive);
       toast.push(nextActive ? `${tenant.name} reactivated` : `${tenant.name} suspended`, 'success');
+      setSuspendingId(null);
       invalidateErpResources('platform:tenants');
     } catch (err) {
       toast.push(err instanceof Error ? err.message : 'Status update failed', 'error');
@@ -312,6 +315,7 @@ export function PlatformTenantsTab({
                         onClick={() => {
                           setSelectedId(tenant.id);
                           setArchivingId(null);
+                          setSuspendingId(null);
                           setAdminEmail('');
                         }}
                         className="cursor-pointer hover:bg-panel2/60"
@@ -497,7 +501,10 @@ export function PlatformTenantsTab({
                     <PlayCircleIcon className="size-3.5" />
                   )
                 }
-                onClick={() => void handleToggleActive(selected)}
+                onClick={() => {
+                  if (isTenantActive(selected)) setSuspendingId(selected.id);
+                  else void handleToggleActive(selected);
+                }}
               >
                 {isTenantActive(selected) ? 'Suspend tenant' : 'Reactivate tenant'}
               </Btn>
@@ -549,6 +556,15 @@ export function PlatformTenantsTab({
                 Archive tenant
               </Btn>
             </div>
+            <ConfirmDialog
+              open={suspendingId === selected.id}
+              onClose={() => setSuspendingId(null)}
+              onConfirm={() => void handleToggleActive(selected)}
+              title={`Suspend ${selected.name.trim() || 'this workspace'}?`}
+              body="Every member loses access at once, until you reactivate it. Nothing is deleted."
+              confirmLabel="Suspend tenant"
+              busy={busy}
+            />
             <TextConfirmDialog
               key={selected.id}
               open={archivingId === selected.id}
@@ -557,7 +573,7 @@ export function PlatformTenantsTab({
               title={`Archive ${selected.name.trim() || 'this workspace'}?`}
               description="Every member loses access to this workspace at once."
               confirmString={selected.name}
-              confirmLabel="Confirm archive"
+              confirmLabel="Archive tenant"
               loading={busy}
             />
           </div>
