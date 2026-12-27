@@ -508,4 +508,81 @@ describe('CommissionsHubPage', () => {
       sales_channel: 'pos',
     });
   });
+
+  describe('paying an employee out', () => {
+    const owe = (...items: Record<string, unknown>[]) => {
+      loaded();
+      state.owed = {
+        ...state.owed,
+        data: {
+          items: items.map((item) => ({ status: 'approved', employee_id: 'emp-1', ...item })),
+          total: items.length,
+        },
+      };
+    };
+    const openPayOut = () => {
+      fireEvent.click(screen.getByRole('button', { name: 'Pay out Ana Ruiz' }));
+      return screen.getByRole('dialog', { name: 'Pay out Ana Ruiz' });
+    };
+
+    it('sends what they earned and the adjustment that comes off it in one request', async () => {
+      owe(
+        { id: 'sale', entry_type: 'sale', commission_amount: 20 },
+        { id: 'less', entry_type: 'manual', commission_amount: -5 },
+        { id: 'on-payslip', entry_type: 'sale', commission_amount: 7, payroll_item_id: 'p1' },
+        { id: 'bo', entry_type: 'sale', commission_amount: 9, employee_id: 'emp-2' },
+      );
+      vi.mocked(callErpFunction).mockResolvedValue({ results: [{ ok: true }, { ok: true }] });
+      render(page());
+      const sheet = openPayOut();
+      expect(within(sheet).getByText('$15.00')).toBeTruthy();
+      fireEvent.click(within(sheet).getByRole('button', { name: 'Bank' }));
+      await act(async () => {
+        fireEvent.click(within(sheet).getByRole('button', { name: 'Record $15.00 as paid' }));
+      });
+      const calls = vi
+        .mocked(callErpFunction)
+        .mock.calls.filter(([fn]) => fn === 'markCommissionEntriesPaid');
+      expect(calls.map(([, payload]) => payload)).toEqual([
+        { ids: ['less', 'sale'], payment_method: 'bank' },
+      ]);
+      expect(state.toast).toHaveBeenCalledWith('Paid Ana Ruiz $15.00.', 'success');
+      expect(state.reloadOwed).toHaveBeenCalled();
+      expect(screen.queryByRole('dialog', { name: 'Pay out Ana Ruiz' })).toBeNull();
+    });
+
+    it('stays open and says why when the server refuses an entry', async () => {
+      owe({ id: 'sale', entry_type: 'sale', commission_amount: 20 });
+      vi.mocked(callErpFunction).mockResolvedValue({
+        results: [{ ok: false, error: 'The period is closed.' }],
+        failed: 1,
+      });
+      render(page());
+      const sheet = openPayOut();
+      await act(async () => {
+        fireEvent.click(within(sheet).getByRole('button', { name: 'Record $20.00 as paid' }));
+      });
+      expect(within(sheet).getByRole('alert').textContent).toContain('The period is closed.');
+      expect(state.toast).not.toHaveBeenCalled();
+      expect(state.reloadOwed).toHaveBeenCalled();
+    });
+
+    it('is not offered for somebody who owes commission back, nor to someone who may not pay', () => {
+      owe(
+        { id: 'sale', entry_type: 'sale', commission_amount: 5 },
+        { id: 'less', entry_type: 'manual', commission_amount: -20 },
+      );
+      const view = render(page());
+      expect(screen.queryByRole('button', { name: /Pay out/ })).toBeNull();
+      view.unmount();
+      owe({ id: 'sale', entry_type: 'sale', commission_amount: 5 });
+      state.denied.add('commission_entries:edit');
+      try {
+        render(page());
+        expect(screen.queryByRole('button', { name: /Pay out/ })).toBeNull();
+      } finally {
+        state.denied.clear();
+      }
+    });
+  });
 });
