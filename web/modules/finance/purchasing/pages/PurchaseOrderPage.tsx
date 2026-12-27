@@ -1,5 +1,5 @@
 import { useState, type ReactNode } from 'react';
-import { ClipboardListIcon, ListChecksIcon, Trash2Icon } from 'lucide-react';
+import { ClipboardListIcon, ListChecksIcon, PackageCheckIcon, Trash2Icon } from 'lucide-react';
 import {
   Btn,
   Chip,
@@ -20,7 +20,7 @@ import { ErpPage } from '@erp/components/ErpPage';
 import { LoadFailed } from '@erp/components/HubParts';
 import { ErpSection, ErpStack } from '@erp/components/PageKit';
 import { erpModulePath } from '@erp/erpPaths';
-import { useErpCan, useErpCurrency } from '@erp/hooks/useErpSession';
+import { useErpBootstrap, useErpCan, useErpCurrency } from '@erp/hooks/useErpSession';
 import { useQueryParam } from '@erp/hooks/useQueryParam';
 import { collectPages } from '@erp/kit/collectPages';
 import { labelFields, pickRecordLabel, type ErpRecord } from '@erp/kit/entity';
@@ -55,6 +55,7 @@ const LINE_FIELDS = [
 ];
 /** The server takes line changes only while an order is a draft or was rejected. */
 const REWORKABLE = new Set(['draft', 'rejected']);
+const RECEIVABLE = new Set(['approved', 'sent', 'partially_received']);
 const FIGURES = ['Quantity', 'Received', 'Unit price', 'Discount', 'Line total'];
 const CELL = 'px-[var(--erp-cell-x,0.625rem)] py-[var(--erp-cell-y,0.4rem)]';
 const HEAD = cn(chromeText.xs, CELL, 'font-medium text-ink3');
@@ -93,6 +94,7 @@ export default function PurchaseOrderPage() {
 
 function OrderScreen({ id }: { readonly id: string }) {
   const can = useErpCan();
+  const enabled = useErpBootstrap().data?.enabledModules;
   const toast = useToast();
   const companyCurrency = useErpCurrency();
   const [pending, setPending] = useState<string | null>(null);
@@ -173,6 +175,10 @@ function OrderScreen({ id }: { readonly id: string }) {
   const shownStatus = orderStatus(status);
   const reworkable = REWORKABLE.has(status);
   const editable = reworkable && can('purchaseorder:edit');
+  const receivable =
+    RECEIVABLE.has(status) &&
+    can('purchaseorder:receive') &&
+    (!enabled || enabled.size === 0 || enabled.has('receiving'));
   const busy = pending !== null || order.loading || lines.loading;
   const currency = str(po['currency']) || companyCurrency;
   const money = (value: unknown) => formatMoney(num(value), currency);
@@ -218,6 +224,15 @@ function OrderScreen({ id }: { readonly id: string }) {
       title={str(po['order_number']) || 'Purchase order'}
       actions={
         <>
+          {receivable && (
+            <ButtonLink
+              variant="primary"
+              to={`${erpModulePath('inventory', 'receive')}?order=${encodeURIComponent(id)}`}
+              icon={<PackageCheckIcon className="size-3.5" />}
+            >
+              Receive goods
+            </ButtonLink>
+          )}
           <RecordActions entity="PurchaseOrder" record={po} />
           <DownloadPdfButton document="purchase_order" id={id} />
           <RecordAutomationsButton
