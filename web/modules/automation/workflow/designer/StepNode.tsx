@@ -20,7 +20,7 @@ import { StepFlagsContext } from './stepFlags';
 const HEADER_PORT = { top: 30 } as const;
 
 /**
- * One workflow step (`.panel-node` in `components/canvas.css`: soft shadow, a
+ * One workflow step (`.panel-node` in `@erp/components/canvas.css`: soft shadow, a
  * kind-colored top rail, accent ring when selected): header, a summary line,
  * then one row per named exit with its handle on the row.
  */

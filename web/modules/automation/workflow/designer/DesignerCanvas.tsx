@@ -12,7 +12,7 @@ import { TestRunPanel } from './TestRunPanel';
 import { FIT_OPTIONS, type useDesignerGraph } from './useDesignerGraph';
 import type { useTestRun } from './useTestRun';
 import { WORKFLOW_EDGE_TYPES } from './WorkflowEdge';
-import '../components/canvas.css';
+import '@erp/components/canvas.css';
 
 const FLOW_STYLE = { width: '100%', height: '100%' } as const;
 const PRO_OPTIONS = { hideAttribution: true } as const;

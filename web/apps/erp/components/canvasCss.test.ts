@@ -52,12 +52,13 @@ describe('the look of a canvas on an ERP page', () => {
     expect(css).toMatch(/__edge:is\(\.selected, :focus-visible\)[^{]*\{\s*stroke: var\(--accent\)/);
   });
 
-  it.each(['../designer/DesignerCanvas.tsx', '../decision-graph/TreeCanvas.tsx'])(
-    'is what %s draws with',
-    (path) => {
-      const canvas = read(path);
-      expect(canvas).toContain("import '../components/canvas.css';");
-      expect(canvas).toContain('className="erp-canvas ');
-    },
-  );
+  it.each([
+    'automation/workflow/designer/DesignerCanvas.tsx',
+    'automation/workflow/decision-graph/TreeCanvas.tsx',
+    'people/hr/orgChart/OrgCanvas.tsx',
+  ])('is what %s draws with', (path) => {
+    const canvas = read(`../../../modules/${path}`);
+    expect(canvas).toContain("import '@erp/components/canvas.css';");
+    expect(canvas).toContain('className="erp-canvas ');
+  });
 });

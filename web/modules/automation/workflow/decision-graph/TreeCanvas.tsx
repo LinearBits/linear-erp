@@ -14,7 +14,7 @@ import { canRemove, connect, removeNode, replaceNode } from './graphEdit';
 import { STEP_NODE_TYPES, type StepCard } from './GraphNodes';
 import { EMPTY_PATH, type TracePath, type TraceStep } from './trace';
 import type { StepProblem } from './treeProblems';
-import '../components/canvas.css';
+import '@erp/components/canvas.css';
 
 const FLOW_STYLE = { width: '100%', height: '100%' } as const;
 const PRO_OPTIONS = { hideAttribution: true } as const;

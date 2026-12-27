@@ -3,6 +3,7 @@ import { Controls, MiniMap, Panel, ReactFlow, useReactFlow, type Edge } from '@x
 import { cn, RADIUS_CTRL } from '@linearbits/sdk/ui';
 import { FIT_VIEW_DURATION_MS } from '@linearbits/design/canvasMetrics';
 import { CanvasDotBackground } from '@/lib/canvas/canvasDotGrid';
+import '@erp/components/canvas.css';
 import {
   layoutOrgForest,
   orgNodeLabel,
@@ -110,7 +111,7 @@ export function OrgCanvas({
   return (
     <ReactFlow<OrgFlowNode, Edge>
       style={FLOW_STYLE}
-      className="algo-canvas h-full w-full"
+      className="erp-canvas h-full w-full"
       nodes={nodes}
       edges={edges}
       nodeTypes={ORG_NODE_TYPES}
