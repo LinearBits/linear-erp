@@ -3,7 +3,7 @@ import type { ReactNode } from 'react';
 import { cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { ErpApiError } from '@erp-platform/api/http';
-import { invalidateErpResources } from '@erp-platform/api/useErpResource';
+import { invalidateErpResources, useErpResource } from '@erp-platform/api/useErpResource';
 import { localIsoDay } from '@erp/kit/days';
 import type { BillReading, ExtractedBill } from '../lib/billReader';
 
@@ -153,6 +153,12 @@ beforeEach(() => {
 
 afterEach(cleanup);
 
+/** Saving also refreshes the supplier's bills, so the lookup is not the last list call. */
+const duplicateLookups = () =>
+  api.list.mock.calls.filter(([, params]) =>
+    JSON.stringify(params).includes('supplier_invoice_ref'),
+  );
+
 describe('ReadBillPage', () => {
   it('takes only a document it can read', () => {
     render(<ReadBillPage />);
@@ -203,7 +209,7 @@ describe('ReadBillPage', () => {
     fireEvent.click(button('Save as draft bill'));
     await waitFor(() => expect(screen.getByLabelText('Draft bill saved')).toBeTruthy());
 
-    expect(api.list.mock.calls.at(-1)).toMatchObject([
+    expect(duplicateLookups().at(-1)).toMatchObject([
       'Invoice',
       { filter: { supplier_id: 'v-1', supplier_invoice_ref: 'INV-2041' } },
     ]);
@@ -231,6 +237,26 @@ describe('ReadBillPage', () => {
     expect(saved.getByText('Open the bill').getAttribute('href')).toBe(
       '/erp/finance/bills?record=b-9',
     );
+  });
+
+  it('refreshes the list of bills once a bill is saved', async () => {
+    const reads = vi.fn(() => Promise.resolve([]));
+    const Bills = () => {
+      useErpResource('entity:Invoice:purchase', reads);
+      return null;
+    };
+    render(
+      <>
+        <Bills />
+        <ReadBillPage />
+      </>,
+    );
+    api.attach.mockRejectedValue(new Error('the file store is down'));
+    await readIt();
+    expect(reads).toHaveBeenCalledTimes(1);
+    fireEvent.click(button('Save as draft bill'));
+    await waitFor(() => expect(screen.getByLabelText('Draft bill saved')).toBeTruthy());
+    await waitFor(() => expect(reads).toHaveBeenCalledTimes(2));
   });
 
   it('says when the ERP prices the bill differently from the document', async () => {
@@ -365,7 +391,7 @@ describe('ReadBillPage', () => {
     fireEvent.click(button('Save as draft bill'));
     await waitFor(() => expect(screen.getByLabelText('Draft bill saved')).toBeTruthy());
 
-    expect(api.list.mock.calls.at(-1)).toMatchObject([
+    expect(duplicateLookups().at(-1)).toMatchObject([
       'Invoice',
       { filter: { supplier_id: 'v-3', supplier_invoice_ref: 'FR-88' } },
     ]);
