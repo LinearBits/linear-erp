@@ -154,6 +154,25 @@ beforeEach(() => {
 afterEach(cleanup);
 
 describe('ReadBillPage', () => {
+  it('asks before a bill being entered is thrown away', async () => {
+    const leaving = () => {
+      const event = new Event('beforeunload', { cancelable: true });
+      window.dispatchEvent(event);
+      return event.defaultPrevented;
+    };
+    render(<ReadBillPage />);
+    fireEvent.click(button('Enter it by hand'));
+    expect(leaving()).toBe(false);
+    fireEvent.change(field('Supplier’s reference'), { target: { value: 'INV-9' } });
+    expect(leaving()).toBe(true);
+    fireEvent.click(button('Start over'));
+    const ask = screen.getByRole('alertdialog', { name: 'Start over?' });
+    expect(field('Supplier’s reference').value).toBe('INV-9');
+    fireEvent.click(within(ask).getByRole('button', { name: 'Start over' }));
+    expect(screen.queryByLabelText('The bill to save')).toBeNull();
+    expect(leaving()).toBe(false);
+  });
+
   it('takes only a document it can read', () => {
     render(<ReadBillPage />);
     expect(button('Read the bill').disabled).toBe(true);
