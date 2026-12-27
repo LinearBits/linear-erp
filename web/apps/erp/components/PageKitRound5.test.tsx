@@ -2,7 +2,7 @@
  * @vitest-environment happy-dom
  */
 import { act, cleanup, fireEvent, render, screen, within } from '@testing-library/react';
-import { createRef, useState } from 'react';
+import { createRef, useEffect, useState } from 'react';
 import { MemoryRouter } from 'react-router-dom';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { FileTextIcon } from 'lucide-react';
@@ -208,6 +208,31 @@ describe('sticky toolbars', () => {
     wide.matches = false;
     act(change);
     expect(body().style.getPropertyValue('--erp-sticky-offset')).toBe('');
+  });
+
+  it('is known to what scrolls into view as the page opens', () => {
+    stubLayout({ matches: true });
+    vi.stubGlobal(
+      'ResizeObserver',
+      class {
+        observe() {}
+        disconnect() {}
+      },
+    );
+    let known = '';
+    function Row() {
+      useEffect(() => {
+        known = body().style.getPropertyValue('--erp-sticky-offset');
+      }, []);
+      return null;
+    }
+    render(
+      <div className="erp-page__body" style={{ overflowY: 'auto' }}>
+        <ErpToolbar label="Find connections" sticky />
+        <Row />
+      </div>,
+    );
+    expect(known).toContain('40px');
   });
 
   it('stacks a nested bar below the page bar without adding to the offset', () => {
