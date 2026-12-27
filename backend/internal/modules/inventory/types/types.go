@@ -215,6 +215,10 @@ type LowStockItem struct {
 	// low by its own level while the company as a whole is not.
 	WarehouseID   string `json:"warehouse_id,omitempty"`
 	WarehouseName string `json:"warehouse_name,omitempty"`
+	// SuggestedQuantity and Priority are what the company's own reorder rule
+	// says to order; left out without one.
+	SuggestedQuantity float64 `json:"suggested_quantity,omitempty"`
+	Priority          string  `json:"priority,omitempty"`
 	// LowItems is, on a ByProduct row, how many of the product's items are low.
 	LowItems int64 `json:"low_items,omitempty"`
 }
@@ -254,6 +258,8 @@ type AdjustStockResponse struct {
 	// user's limit that waits for its approval request.
 	Status     string `json:"status"`
 	ApprovedBy string `json:"approved_by,omitempty"`
+	// ApprovalNote is why the company's own rule wants it approved.
+	ApprovalNote string `json:"approval_note,omitempty"`
 }
 
 type AtomicStockUpdateResponse struct {

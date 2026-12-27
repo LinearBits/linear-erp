@@ -36,13 +36,23 @@
             "outReason": "\"exceeds_role_limit\""
           },
           {
+            "_id": "rule-within-role-limit",
+            "inpRoleLimit": "> 0",
+            "inpQtyDelta": "",
+            "inpValue": "",
+            "outAllowed": "true",
+            "outApproval": "false",
+            "outMaxQty": "role_limit",
+            "outReason": "\"\""
+          },
+          {
             "_id": "rule-default-allow",
             "inpRoleLimit": "",
             "inpQtyDelta": "",
             "inpValue": "",
             "outAllowed": "true",
             "outApproval": "false",
-            "outMaxQty": "role_limit ?? 0",
+            "outMaxQty": "",
             "outReason": "\"\""
           }
         ]

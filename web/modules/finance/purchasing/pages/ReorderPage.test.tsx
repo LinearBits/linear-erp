@@ -126,6 +126,16 @@ describe('ReorderPage', () => {
     expect(screen.getByText(/^Updated/)).toBeTruthy();
   });
 
+  it('marks what the company’s own reorder rule calls urgent', () => {
+    mocks.suggestions = [
+      { ...MUG, priority: 'urgent' },
+      { ...CUP, onOrder: 0, priority: 'normal' },
+    ];
+    renderPage();
+    expect(screen.getByRole('row', { name: /Mug.*Urgent/ })).toBeTruthy();
+    expect(screen.queryByText('Normal')).toBeNull();
+  });
+
   it('does not offer to tick an item open orders already cover, and says why', () => {
     mocks.withCovered = true;
     renderPage();

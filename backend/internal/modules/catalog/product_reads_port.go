@@ -102,6 +102,7 @@ func (p *productReadsPort) ProductSupplyFacts(ctx context.Context, tenantID, com
 			GREATEST(COALESCE(p.lead_time_days, 0), 0),
 			GREATEST(COALESCE(p.reorder_quantity, 0), 0)::float8,
 			GREATEST(COALESCE(p.max_stock_level, 0), 0)::float8,
+			GREATEST(COALESCE(NULLIF(p.reorder_level, 0), p.min_stock_level, 0), 0)::float8,
 			GREATEST(COALESCE(p.cost_price, 0), 0)::float8
 		FROM products p
 		WHERE p.id = ANY($3::text[]) AND p.tenant_id = $1::uuid AND p.company_id = $2 AND p.deleted_at IS NULL`,
@@ -113,7 +114,7 @@ func (p *productReadsPort) ProductSupplyFacts(ctx context.Context, tenantID, com
 	for rows.Next() {
 		var id string
 		var f plugincaps.ProductSupplyFacts
-		if err := rows.Scan(&id, &f.Name, &f.SKU, &f.SupplierID, &f.LeadTimeDays, &f.ReorderQuantity, &f.MaxStockLevel, &f.UnitCost); err != nil {
+		if err := rows.Scan(&id, &f.Name, &f.SKU, &f.SupplierID, &f.LeadTimeDays, &f.ReorderQuantity, &f.MaxStockLevel, &f.ReorderLevel, &f.UnitCost); err != nil {
 			return nil, err
 		}
 		out[id] = f

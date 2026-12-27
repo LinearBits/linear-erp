@@ -139,45 +139,30 @@ func (s *DomainService) submit(ctx context.Context, data map[string]any) error {
 	if err := s.rederiveTotals(ctx, data, items); err != nil {
 		return err
 	}
+	return s.routeByPolicy(ctx, data, items)
+}
+
+// routeByPolicy puts a submitted order to the purchasing policy, which refuses
+// it, approves it, or leaves it to its approvers.
+func (s *DomainService) routeByPolicy(ctx context.Context, data map[string]any, items []map[string]any) error {
 	policyCtx, decisions := logicinvoke.WithDecisions(ctx)
-	policyData := data
-	if s.financePost != nil {
-		if baseTotal, fxErr := s.approvalAmount(ctx, data); fxErr == nil && baseTotal > 0 {
-			copied := make(map[string]any, len(data)+1)
-			for k, v := range data {
-				copied[k] = v
-			}
-			copied["total_amount"] = baseTotal
-			policyData = copied
-		}
-	}
-	policyOutcome, err := evaluatePurchaseOrderPolicy(policyCtx, policyData, len(items))
+	policy, err := s.askPolicy(policyCtx, data, len(items))
 	if err != nil {
 		return err
 	}
+	if policy.refused != nil {
+		return policy.refused
+	}
 	data["rejection_reason"] = nil
-	if policyOutcome.autoApprove && (!policyOutcome.requiresRFQ || strings.TrimSpace(conv.AsString(data["rfq_id"])) != "") {
+	if raw, ok := withPolicyNote(data["raw_payload"], policy); ok {
+		data["raw_payload"] = raw
+	}
+	if policy.autoApprove && !policy.requiresRFQ {
 		if err := s.applyApproval(policyCtx, data); err != nil {
 			return err
 		}
 		data["approved_by"] = "policy:" + purchasingPOPolicyLogicKey
-		if raw, ok := logicinvoke.PayloadWithDecisions(data["raw_payload"], decisions.List()); ok {
-			data["raw_payload"] = raw
-		}
-		return nil
-	}
-	if policyOutcome.requiresRFQ && strings.TrimSpace(conv.AsString(data["rfq_id"])) == "" {
-		payload, _ := conv.JSONObject(data["raw_payload"])
-		if payload == nil {
-			payload = map[string]any{}
-		}
-		payload["po_policy"] = map[string]any{
-			"requires_rfq": true,
-			"reason":       "rfq_recommended",
-		}
-		data["raw_payload"] = payload
-	}
-	if err := s.routeForApproval(policyCtx, data); err != nil {
+	} else if err := s.routeForApproval(policyCtx, data, policy); err != nil {
 		return err
 	}
 	if raw, ok := logicinvoke.PayloadWithDecisions(data["raw_payload"], decisions.List()); ok {
@@ -212,6 +197,34 @@ func (s *DomainService) rederiveTotals(ctx context.Context, data map[string]any,
 // applyApproval approves a draft or submitted order and charges its derived
 // net value against the budget in the same transaction.
 func (s *DomainService) applyApproval(ctx context.Context, data map[string]any) error {
+	return s.approveOrder(ctx, data, nil)
+}
+
+// applyDirectApproval approves an order nobody else has to approve, unless the
+// company's own purchasing policy holds it back.
+func (s *DomainService) applyDirectApproval(ctx context.Context, data map[string]any) error {
+	policyCtx, decisions := logicinvoke.WithDecisions(ctx)
+	if err := s.approveOrder(ctx, data, func(items []map[string]any) error {
+		policy, err := s.askPolicy(policyCtx, data, len(items))
+		if err != nil || !policy.own {
+			return err
+		}
+		if raw, ok := withPolicyNote(data["raw_payload"], policy); ok {
+			data["raw_payload"] = raw
+		}
+		return policy.refused
+	}); err != nil {
+		return err
+	}
+	if raw, ok := logicinvoke.PayloadWithDecisions(data["raw_payload"], decisions.List()); ok {
+		data["raw_payload"] = raw
+	}
+	return nil
+}
+
+// approveOrder approves an order once check, when given, lets its priced lines
+// through.
+func (s *DomainService) approveOrder(ctx context.Context, data map[string]any, check func(items []map[string]any) error) error {
 	fromDraft := strings.EqualFold(strings.TrimSpace(conv.AsString(data["status"])), "draft")
 	if err := s.transition(ctx, data, entityplugin.LifecycleTransition{
 		From:           []string{"draft", "submitted"},
@@ -232,6 +245,11 @@ func (s *DomainService) applyApproval(ctx context.Context, data map[string]any) 
 	// A submitted order keeps the totals its approvers were routed on.
 	if fromDraft {
 		if err := s.rederiveTotals(ctx, data, items); err != nil {
+			return err
+		}
+	}
+	if check != nil {
+		if err := check(items); err != nil {
 			return err
 		}
 	}

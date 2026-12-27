@@ -154,12 +154,17 @@ func (s *DefaultService) stockAdjustmentBeforeCreateHook(ctx context.Context, da
 		}
 		estimatedValue = unitCost * adj.qty
 	}
-	policyOutcome, err := evaluateStockAdjustmentPolicy(policyCtx, adj.qty, estimatedValue, adj.reason, scope.Role, limits.MaxStockAdjustment)
+	policyOutcome, err := evaluateStockAdjustmentPolicy(policyCtx, stockChange{
+		quantity: adj.delta(), valueAtCost: estimatedValue, adjustmentType: adj.adjustmentType, reason: adj.reason,
+		requesterRole: scope.Role, roleLimit: limits.MaxStockAdjustment,
+	})
 	if err != nil {
 		return err
 	}
-	if policyOutcome.usedLogic && policyOutcome.maxQty > 0 {
-		limits.MaxStockAdjustment = policyOutcome.maxQty
+	needsApproval := policyOutcome.needsApproval(adj.qty)
+	var asked policyApproval
+	if needsApproval && policyOutcome.own {
+		asked = policyApproval{needed: true, reason: policyOutcome.reason}
 	}
 
 	if adj.variantID != "" {
@@ -176,18 +181,20 @@ func (s *DefaultService) stockAdjustmentBeforeCreateHook(ctx context.Context, da
 		data["raw_payload"] = raw
 	}
 
-	needsApproval := (limits.MaxStockAdjustment > 0 && adj.qty > float64(limits.MaxStockAdjustment)) || policyOutcome.requiresApproval
 	if needsApproval {
 		if strings.EqualFold(adj.adjustmentType, openingStockAdjustmentType) {
 			if err := s.checkOpeningStockHistory(ctx, resolved, adj.productID, adj.variantID, adj.warehouseID, tracked.batchNumber); err != nil {
 				return err
 			}
 		}
-		pending, err := s.submitStockAdjustment(ctx, resolved, adj, scope.Role, limits.MaxStockAdjustment)
+		pending, err := s.submitStockAdjustment(ctx, resolved, adj, scope.Role, int(policyOutcome.maxQty), asked)
 		if err != nil {
 			return err
 		}
 		if pending {
+			if asked.needed {
+				data["raw_payload"] = withPolicyApproval(data["raw_payload"], asked)
+			}
 			data["status"] = stockAdjustmentPendingApproval
 			return nil
 		}

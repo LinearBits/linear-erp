@@ -30,7 +30,9 @@ func (s *DefaultService) GetInventoryHubStats(
 
 	// --- Redis Caching Start ---
 	var cacheKey string
-	if s.RDB() != nil {
+	// A change of the company's own reorder rule counts at once, so its low
+	// stock is not kept.
+	if s.RDB() != nil && !ownReorderRule(ctx) {
 		warehouseKey := req.WarehouseID
 		if warehouseKey == "" {
 			warehouseKey = "_all"

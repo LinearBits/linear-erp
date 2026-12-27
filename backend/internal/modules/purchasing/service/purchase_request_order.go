@@ -69,7 +69,7 @@ func (s *DomainService) OrderPurchaseRequest(ctx context.Context, req types.Orde
 				return err
 			}
 			drafted, err := s.draftOrder(txCtx, companyID, orderDraft{
-				id: uuid.NewString(), target: orderTarget{supplierID, conv.AsString(request["warehouse_id"])},
+				id: uuid.NewString(), target: orderTarget{supplierID: supplierID, warehouseID: conv.AsString(request["warehouse_id"])},
 				lines: orderLines, notes: notes, expectedAt: neededBy,
 				payload: map[string]any{"purchase_request_id": conv.AsString(request["id"])},
 			})

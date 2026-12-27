@@ -44,6 +44,9 @@ type ProductSupplyFacts struct {
 	// MaxStockLevel the most to hold; 0 when not set.
 	ReorderQuantity float64
 	MaxStockLevel   float64
+	// ReorderLevel is the product's reorder level, else its minimum stock; 0
+	// when neither is set.
+	ReorderLevel float64
 	// UnitCost is the product's cost price.
 	UnitCost float64
 }

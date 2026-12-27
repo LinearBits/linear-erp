@@ -25,15 +25,20 @@ import (
 // published approval rule (approval.route, which carries the purchase order
 // rows) names its approver, or approves it outright. Either way the
 // approval request is created with the order, its approvers decide it in the
-// Approvals inbox, and their decision moves the order (applyChainOutcome).
-func (s *DomainService) routeForApproval(ctx context.Context, data map[string]any) error {
+// Approvals inbox, and their decision moves the order (applyChainOutcome). They
+// also read what the company's own purchasing policy said of the order.
+func (s *DomainService) routeForApproval(ctx context.Context, data map[string]any, policy poPolicyResult) error {
 	scope := tenant.FromContext(ctx)
 	amount, err := s.approvalAmount(ctx, data)
 	if err != nil {
 		return err
 	}
+	reference := conv.AsString(data["order_number"])
+	if policy.own {
+		reference += policy.because()
+	}
 	routed, err := route.SubmitEntityApproval(ctx, s.deps.CRUD, approvalchain.RecordPurchaseOrder, conv.AsString(data["id"]),
-		conv.AsString(data["order_number"]), amount, scope.Role)
+		reference, amount, scope.Role)
 	if err != nil {
 		return err
 	}
@@ -68,8 +73,9 @@ const (
 // routing a submission follows: when the rules approve the order outright,
 // or the caller is a company administrator nobody else could approve it for,
 // the order is approved now; when the routing names another approver,
-// approving submits the order for approval instead. An order waiting for its
-// approval request is decided in the Approvals inbox, never here.
+// approving submits the order for approval instead. Either way the company's
+// own purchasing policy can hold it back. An order waiting for its approval
+// request is decided in the Approvals inbox, never here.
 func (s *DomainService) approve(ctx context.Context, data map[string]any) error {
 	switch strings.ToLower(conv.AsString(data["status"])) {
 	case "draft", "submitted":
@@ -88,14 +94,15 @@ func (s *DomainService) approve(ctx context.Context, data map[string]any) error 
 		if strings.EqualFold(conv.AsString(data["status"]), "submitted") {
 			// A submitted order no request waits for (it lost its request) is
 			// routed again.
-			if _, err := s.checkOrderable(ctx, data); err != nil {
+			items, err := s.checkOrderable(ctx, data)
+			if err != nil {
 				return err
 			}
-			return s.routeForApproval(ctx, data)
+			return s.routeByPolicy(ctx, data, items)
 		}
 		return s.submit(ctx, data)
 	}
-	return s.applyApproval(ctx, data)
+	return s.applyDirectApproval(ctx, data)
 }
 
 func errWaitingForApprovers() error {

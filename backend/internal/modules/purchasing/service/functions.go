@@ -34,6 +34,9 @@ func RegisterFunctions(registry *functions.Registry, svc *DomainService) {
 				// The routing named another approver: approving submitted it.
 				msg = "Purchase order sent for approval"
 			}
+			if action := strings.ToLower(strings.TrimSpace(req.Action)); action == "submit" || action == "approve" {
+				msg += policyRemark(po)
+			}
 			if c := strings.TrimSpace(req.Comments); c != "" {
 				msg += ": " + c
 			}

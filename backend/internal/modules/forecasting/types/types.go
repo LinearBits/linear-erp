@@ -26,8 +26,12 @@ func PluginSpec() entityplugin.Spec {
 		// A product moved to another company takes its forecasts along.
 		Provides: []pluginkit.Capability{pluginkit.Capability(plugincaps.CapForecastProductMove)},
 		Requires: []pluginkit.Capability{plugincaps.CapAuthorization},
-		// A model's product is checked against the catalog when it trains.
-		Uses: []pluginkit.Capability{pluginkit.Capability(plugincaps.CapCatalogProductReads)},
+		Uses: []pluginkit.Capability{
+			// A model's product is checked against the catalog when it trains.
+			pluginkit.Capability(plugincaps.CapCatalogProductReads),
+			// What the company's own reorder rule says about a planned product.
+			pluginkit.Capability(plugincaps.CapInventoryReorder),
+		},
 		Entities: []entityplugin.EntitySpec{
 			{
 				Name:            EntityForecastModel,

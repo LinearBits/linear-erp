@@ -1,6 +1,7 @@
 package service
 
 import (
+	"strings"
 	"testing"
 
 	"github.com/LinearBits/linear-erp/internal/modules/purchasing/types"
@@ -9,7 +10,7 @@ import (
 
 func TestQuantityToOrder(t *testing.T) {
 	for name, tc := range map[string]struct {
-		onHand, threshold, onOrder, reorder, maximum, want float64
+		onHand, threshold, onOrder, suggested, reorder, maximum, want float64
 	}{
 		"to twice the level":                     {onHand: 3, threshold: 10, want: 17},
 		"to the maximum":                         {onHand: 3, threshold: 10, maximum: 50, want: 47},
@@ -19,8 +20,10 @@ func TestQuantityToOrder(t *testing.T) {
 		"nothing when enough is coming":          {onHand: 3, threshold: 10, onOrder: 40, want: 0},
 		"whole units":                            {onHand: 2.5, threshold: 3, want: 4},
 		"one when the level is zero and it is 0": {want: 1},
+		"what the company's rule suggests":       {onHand: 3, threshold: 10, suggested: 5.5, reorder: 24, maximum: 50, want: 6},
+		"the rule's less what is coming":         {onHand: 3, threshold: 10, onOrder: 4, suggested: 12, want: 8},
 	} {
-		if got := quantityToOrder(tc.onHand, tc.threshold, tc.onOrder, tc.reorder, tc.maximum); got != tc.want {
+		if got := quantityToOrder(tc.onHand, tc.threshold, tc.onOrder, tc.suggested, tc.reorder, tc.maximum); got != tc.want {
 			t.Errorf("%s: got %v, want %v", name, got, tc.want)
 		}
 	}
@@ -50,6 +53,14 @@ func TestPlanReorder(t *testing.T) {
 	full := plugincaps.ReorderWarehouse{WarehouseID: "north", OnHand: 100, Available: 60, Threshold: 10, MaxStock: 50}
 	incoming := low("shop", 2, 10)
 	incoming.Incoming = 18
+	ruled := low("shop", 5, 7)
+	ruled.SuggestedQuantity, ruled.Priority = 30, "urgent"
+	heldBack := low("north", 30, 40)
+	heldBack.HeldBack = true
+	suggested := item(3, 10)
+	suggested[0].SuggestedQuantity, suggested[0].Priority = 25, "urgent"
+	notWanted := item(3, 10)
+	notWanted[0].HeldBack = true
 	for name, tc := range map[string]struct {
 		items   []plugincaps.ReorderItem
 		onOrder map[types.OpenOrderKey]float64
@@ -67,6 +78,10 @@ func TestPlanReorder(t *testing.T) {
 		"the company's own level is bought for none":   {items: item(3, 10), buys: []buy{{"", 17}}},
 		"what a warehouse buys counts for the company": {items: item(3, 10, low("shop", 3, 5)), buys: []buy{{"shop", 7}, {"", 10}}},
 		"every order counts for the company":           {items: item(3, 10), onOrder: onOrder("north", 17), buys: []buy{{"", 0}}},
+		"a rule's quantity moves, then is bought":      {items: item(102, 0, full, ruled), moves: []move{{"north", "shop", 10}}, buys: []buy{{"shop", 20}}},
+		"a rule's quantity is bought":                  {items: suggested, onOrder: onOrder("", 5), buys: []buy{{"", 20}}},
+		"what the rule holds back is not bought":       {items: notWanted},
+		"a warehouse held back keeps its stock":        {items: item(35, 0, heldBack, low("shop", 5, 7)), buys: []buy{{"shop", 9}}},
 	} {
 		plan := planReorder(tc.items, products, tc.onOrder)
 		if len(plan.Transfers) != len(tc.moves) || len(plan.Purchases) != len(tc.buys) {
@@ -81,6 +96,9 @@ func TestPlanReorder(t *testing.T) {
 		for i, want := range tc.buys {
 			if got := plan.Purchases[i]; got.WarehouseID != want.warehouse || got.Quantity != want.quantity || got.SupplierID != "mill" {
 				t.Errorf("%s: purchase %d = %+v, want %+v", name, i, got, want)
+			}
+			if got := plan.Purchases[i].Priority; (got == "urgent") != strings.HasPrefix(name, "a rule's") {
+				t.Errorf("%s: purchase %d has the priority %q", name, i, got)
 			}
 		}
 	}

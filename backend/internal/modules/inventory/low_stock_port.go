@@ -61,9 +61,9 @@ func (p *lowStockPort) LowStockCountAndSample(ctx context.Context, q plugincaps.
 	if len(stocked) == 0 {
 		return 0, sample, nil
 	}
-	items, err := service.LowStockItemsParam(stocked)
+	items, _, err := service.RuledItemsParam(ctx, postgres.Querier(ctx, p.pool), q.TenantID, q.CompanyID, stocked, nil)
 	if err != nil {
-		return 0, nil, logging.LogInfraErrorAndReturn(ctx, "inventory.low_stock.encode_failed", "inventory.lowStockPort.LowStockCountAndSample", "encode", err)
+		return 0, nil, logging.LogInfraErrorAndReturn(ctx, "inventory.low_stock.ruled_items_failed", "inventory.lowStockPort.LowStockCountAndSample", "ruled_items", err)
 	}
 	rows, err := postgres.Querier(ctx, p.pool).Query(ctx, lowStockSampleSQL, q.TenantID, q.CompanyID, limit, productIDs, !q.Restricted, items)
 	if err != nil {

@@ -43,6 +43,11 @@ export interface ReplenishmentItem {
   readonly expedite: boolean;
   /** The product's maximum stock is below what the forecast needs. */
   readonly capped: boolean;
+  /** The company's own reorder rule says not to order the product. */
+  readonly held_back?: boolean;
+  /** That rule's level, when stock is at or below it, and how pressing it says that is. */
+  readonly rule_level?: number;
+  readonly priority?: string;
   readonly on_hand: number;
   readonly reserved: number;
   readonly available: number;
@@ -223,6 +228,11 @@ export function defaultPicked(items: readonly ReplenishmentItem[]): Set<string> 
 /** What stands in the way of a clean plan for this item, most important first. */
 export function itemWarnings(item: ReplenishmentItem): string[] {
   const out: string[] = [];
+  if (item.held_back) out.push('Held back: your reorder rule says not to order it.');
+  if (item.rule_level)
+    out.push(
+      `At or below ${formatQuantity(item.rule_level)}, the level of your reorder rule, which decides what to order${item.priority ? ` (priority: ${item.priority})` : ''}.`,
+    );
   if (item.expedite)
     out.push(
       needsOrder(item)

@@ -77,6 +77,9 @@ type CreateStockCountResponse struct {
 	StockCountID string `json:"stock_count_id"`
 	WarehouseID  string `json:"warehouse_id"`
 	Status       string `json:"status"`
+	// ApprovalNote is why the company's own rule wants the count approved in
+	// the Approvals inbox.
+	ApprovalNote string `json:"approval_note,omitempty"`
 }
 
 type ApproveStockCountRequest struct {
@@ -85,8 +88,11 @@ type ApproveStockCountRequest struct {
 
 type ApproveStockCountResponse struct {
 	StockCountID string `json:"stock_count_id"`
+	// Status is approved, or pending_approval when the company's own rule sent
+	// the count to its approvers, for the reason in ApprovalNote.
 	Status       string `json:"status"`
 	ApprovedBy   string `json:"approved_by"`
+	ApprovalNote string `json:"approval_note,omitempty"`
 }
 
 type CancelStockCountRequest struct {

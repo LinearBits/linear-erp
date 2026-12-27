@@ -36,6 +36,7 @@ import (
 const (
 	stockCountCounting  = "in_progress"
 	stockCountCompleted = "completed"
+	stockCountApproved  = "approved"
 
 	maxCountLinesPerSave = 200
 	maxCountNoteLength   = 500

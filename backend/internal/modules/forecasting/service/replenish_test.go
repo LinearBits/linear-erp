@@ -3,6 +3,8 @@ package service
 import (
 	"testing"
 	"time"
+
+	"github.com/LinearBits/linear-erp/internal/platform/plugincaps"
 )
 
 // One unit a day: 30 in September, 31 in October.
@@ -216,5 +218,46 @@ func TestDemandRateOutsideTheForecast(t *testing.T) {
 	}
 	if demandRate(nil, date("2026-09-01")) != 0 {
 		t.Error("no forecast: no demand")
+	}
+}
+
+// The company's own reorder rule comes before the forecast for what it holds
+// back and for what is at or below its level; the rest follows the forecast.
+func TestPlanFollowsTheReorderRule(t *testing.T) {
+	onOrder := func(in PlanInput, quantity float64) PlanInput {
+		in.Receipts = []Receipt{{Quantity: quantity, Due: date("2026-09-02")}}
+		return in
+	}
+	capped := steady(60)
+	capped.MaxStock = 80
+	for name, tc := range map[string]struct {
+		in       PlanInput
+		rule     plugincaps.ReorderAdvice
+		urgency  string
+		quantity float64
+		orderBy  string
+	}{
+		"no rule":                             {in: steady(10), urgency: UrgencyOrderNow, quantity: 32, orderBy: "2026-09-06"},
+		"above the rule's level":              {in: steady(10), rule: plugincaps.ReorderAdvice{Level: 9, SuggestedQuantity: 5}, urgency: UrgencyOrderNow, quantity: 32, orderBy: "2026-09-06"},
+		"held back":                           {in: steady(2), rule: plugincaps.ReorderAdvice{Level: 9, HeldBack: true}, urgency: UrgencyCovered},
+		"what the rule suggests":              {in: steady(10), rule: plugincaps.ReorderAdvice{Level: 15, SuggestedQuantity: 12.5}, urgency: UrgencyOrderNow, quantity: 13, orderBy: "2026-09-06"},
+		"less what is on order":               {in: onOrder(steady(60), 20), rule: plugincaps.ReorderAdvice{Level: 60, SuggestedQuantity: 50}, urgency: UrgencyOrderNow, quantity: 30, orderBy: "2026-09-01"},
+		"enough on order":                     {in: onOrder(steady(60), 50), rule: plugincaps.ReorderAdvice{Level: 60, SuggestedQuantity: 50}, urgency: UrgencyCovered},
+		"no quantity: up to the forecast's":   {in: steady(10), rule: plugincaps.ReorderAdvice{Level: 15}, urgency: UrgencyOrderNow, quantity: 32, orderBy: "2026-09-06"},
+		"no quantity: up to the rule's level": {in: steady(60), rule: plugincaps.ReorderAdvice{Level: 100}, urgency: UrgencyOrderNow, quantity: 40, orderBy: "2026-09-01"},
+		"no quantity: never past the most":    {in: capped, rule: plugincaps.ReorderAdvice{Level: 100}, urgency: UrgencyOrderNow, quantity: 20, orderBy: "2026-09-01"},
+		"overdue stays overdue":               {in: steady(2), rule: plugincaps.ReorderAdvice{Level: 5, SuggestedQuantity: 6}, urgency: UrgencyOverdue, quantity: 6, orderBy: "2026-08-29"},
+	} {
+		tc.rule.Priority = "urgent"
+		plan := Plan(tc.in)
+		got := plan.follow(tc.rule, tc.in)
+		if got.Urgency != tc.urgency || got.SuggestedQuantity != tc.quantity {
+			t.Errorf("%s: %s %v, want %s %v", name, got.Urgency, got.SuggestedQuantity, tc.urgency, tc.quantity)
+		}
+		sameDay(t, name+": order by", got.OrderBy, tc.orderBy)
+		low := !tc.rule.HeldBack && tc.rule.Level > 0 && tc.in.OnHand <= tc.rule.Level
+		if got.HeldBack != tc.rule.HeldBack || (got.RuleLevel > 0) != low || (got.Priority == "urgent") != low {
+			t.Errorf("%s: held back %v, rule level %v, priority %q", name, got.HeldBack, got.RuleLevel, got.Priority)
+		}
 	}
 }

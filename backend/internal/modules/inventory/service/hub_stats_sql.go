@@ -40,7 +40,7 @@ func queryInventoryHubSQLStats(
 	if trackedIDs == nil {
 		trackedIDs = []string{}
 	}
-	items, err := LowStockItemsParam(stocked)
+	items, _, err := RuledItemsParam(ctx, pool, tenantID, companyID, stocked, nil)
 	if err != nil {
 		return stats, err
 	}

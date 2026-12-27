@@ -16,6 +16,8 @@ import (
 type reorderRuleExecutor struct {
 	output map[string]any
 	inputs []map[string]any
+	source string
+	err    string
 }
 
 func (e *reorderRuleExecutor) Execute(_ context.Context, key string, input map[string]any, _ string) (*runner.Result, error) {
@@ -23,7 +25,11 @@ func (e *reorderRuleExecutor) Execute(_ context.Context, key string, input map[s
 		return &runner.Result{}, nil
 	}
 	e.inputs = append(e.inputs, input)
-	return &runner.Result{Output: e.output, Trace: map[string]any{"source": "company", "revision": 1}}, nil
+	source := e.source
+	if source == "" {
+		source = "company"
+	}
+	return &runner.Result{Output: e.output, Trace: map[string]any{"source": source, "revision": 1}, Error: e.err}, nil
 }
 func (*reorderRuleExecutor) HasTables(context.Context, string) (bool, error)   { return true, nil }
 func (*reorderRuleExecutor) IsPublished(context.Context, string) (bool, error) { return true, nil }
@@ -101,5 +107,44 @@ func TestStockLowFollowsTheReorderPolicy(t *testing.T) {
 				t.Fatalf("decisions = %+v, want %+v", got, want)
 			}
 		})
+	}
+}
+
+// What the rule leaves out stays the item's own, and a rule of the company's own
+// never fills a warehouse past the maximum it has there.
+func TestReorderRuleAnswer(t *testing.T) {
+	item := reorderFacts{productID: "p", onHand: 4, reorderPoint: 5, reorderQuantity: 30}
+	shelf := item
+	shelf.atWarehouse, shelf.warehouseID, shelf.warehouseMax = true, "w1", 20
+	full := shelf
+	full.onHand = 20
+	for name, tc := range map[string]struct {
+		facts  reorderFacts
+		source string
+		err    string
+		output map[string]any
+		want   plugincaps.ReorderAdvice
+	}{
+		"everything":              {facts: item, output: map[string]any{"low_stock_level": 8.0, "reorder": true, "suggested_quantity": 12.5, "priority": " urgent "}, want: plugincaps.ReorderAdvice{Level: 8, SuggestedQuantity: 12.5, Priority: "urgent"}},
+		"no level of its own":     {facts: item, output: map[string]any{"low_stock_level": 0.0, "reorder": true, "suggested_quantity": -3.0}, want: plugincaps.ReorderAdvice{Level: 5}},
+		"not to be ordered":       {facts: item, output: map[string]any{"reorder": false}, want: plugincaps.ReorderAdvice{Level: 5, HeldBack: true}},
+		"it fails":                {facts: item, err: "boom", output: map[string]any{"reorder": false}, want: plugincaps.ReorderAdvice{Level: 5}},
+		"more than fits":          {facts: shelf, output: map[string]any{"reorder": true, "suggested_quantity": 100.0}, want: plugincaps.ReorderAdvice{Level: 5, SuggestedQuantity: 16}},
+		"less than fits":          {facts: shelf, output: map[string]any{"reorder": true, "suggested_quantity": 10.0}, want: plugincaps.ReorderAdvice{Level: 5, SuggestedQuantity: 10}},
+		"no quantity for a shelf": {facts: shelf, output: map[string]any{"reorder": true}, want: plugincaps.ReorderAdvice{Level: 5, SuggestedQuantity: 16}},
+		"a full shelf":            {facts: full, output: map[string]any{"reorder": true, "suggested_quantity": 10.0}, want: plugincaps.ReorderAdvice{Level: 5}},
+		"a full shelf called low": {facts: full, output: map[string]any{"reorder": true, "low_stock_level": 50.0}, want: plugincaps.ReorderAdvice{Level: 50, HeldBack: true}},
+		"the platform's":          {facts: shelf, source: "platform", output: map[string]any{"reorder": true, "suggested_quantity": 30.0}, want: plugincaps.ReorderAdvice{Level: 5, SuggestedQuantity: 30}},
+	} {
+		exec := &reorderRuleExecutor{output: tc.output, source: tc.source, err: tc.err}
+		runner.Register(exec)
+		got, _ := tc.facts.decide(context.Background())
+		runner.Register(nil)
+		if got != tc.want {
+			t.Errorf("%s: %+v, want %+v", name, got, tc.want)
+		}
+		if in := exec.inputs[0]; in["warehouse_max_stock"] != tc.facts.warehouseMax || in["on_hand"] != tc.facts.onHand {
+			t.Errorf("%s: asked with %v", name, in)
+		}
 	}
 }

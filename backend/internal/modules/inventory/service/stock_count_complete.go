@@ -20,8 +20,9 @@ import (
 
 // CompleteStockCount ends the counting: every counted line gets what the books
 // held when its shelf was counted and the difference, and the count waits for
-// approval, by its approval chain when one covers it (submitStockCount). A
-// finish sent again answers for the one that was made.
+// approval, by its approval chain when one covers it, unless the company's
+// approval rule asks nobody about it (submitStockCount). A finish sent again
+// answers for the one that was made.
 func (s *DefaultService) CompleteStockCount(ctx context.Context, req types.CompleteStockCountRequest) (*types.CompleteStockCountResponse, error) {
 	ctx, span := observability.StartServiceSpan(ctx, "service.DefaultService.CompleteStockCount")
 	defer span.End()
@@ -55,6 +56,10 @@ func (s *DefaultService) CompleteStockCount(ctx context.Context, req types.Compl
 			StockCountID: req.StockCountID, Status: stockCountCompleted, Counted: len(counted), NotCounted: len(items) - len(counted),
 		}
 		if status == stockCountCompleted {
+			return nil
+		}
+		if status == stockCountApproved && conv.AsString(count["approved_by"]) == countRuleApprover {
+			out.Status = stockCountApproved
 			return nil
 		}
 		if err := refuseUnlessCounting(status); err != nil {
@@ -93,7 +98,14 @@ func (s *DefaultService) CompleteStockCount(ctx context.Context, req types.Compl
 			return err
 		}
 		out.Counted, out.NotCounted = len(counted), len(items)-len(counted)
-		return s.submitStockCount(txCtx, resolved, updated)
+		asked, approved, err := s.submitStockCount(txCtx, resolved, updated)
+		if approved {
+			out.Status = stockCountApproved
+		}
+		if !s.countIsBlind(txCtx) {
+			out.ApprovalNote = asked.note()
+		}
+		return err
 	})
 	if err != nil {
 		return nil, s.countError(ctx, "stock_count.complete", err)

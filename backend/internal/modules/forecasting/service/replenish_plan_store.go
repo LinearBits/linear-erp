@@ -4,6 +4,7 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"strconv"
 	"time"
 
 	"github.com/LinearBits/linear-erp/internal/platform/db"
@@ -32,6 +33,47 @@ func (s *Service) productSupplyFacts(ctx context.Context, scope tenant.ResolvedS
 		return nil, fmt.Errorf("read product buying terms: %w", err)
 	}
 	return facts, nil
+}
+
+// reorderRules is what the company's own reorder rule says about the product of
+// each forecast, on its stock in the warehouses the forecast covers, by model.
+// It is empty when the company has no such rule, or no inventory.
+func (s *Service) reorderRules(ctx context.Context, scope tenant.ResolvedScope, models []planModel, facts map[string]plugincaps.ProductSupplyFacts) (map[string]plugincaps.ReorderAdvice, error) {
+	inventory, ok, err := pluginkit.ResolveOptional(ctx, s.deps.Registry, pluginkit.InventoryReorderCapability)
+	if err != nil || !ok {
+		return nil, err
+	}
+	items := map[string][]plugincaps.StockedItem{}
+	planned := map[string][]planModel{}
+	for _, m := range models {
+		f, ok := facts[m.productID]
+		if !ok {
+			continue
+		}
+		planned[m.warehouseID] = append(planned[m.warehouseID], m)
+		items[m.warehouseID] = append(items[m.warehouseID], plugincaps.StockedItem{
+			ProductID: m.productID, Name: f.Name, SKU: f.SKU, Threshold: strconv.FormatFloat(f.ReorderLevel, 'f', -1, 64),
+			ReorderQuantity: f.ReorderQuantity, MaxStockLevel: f.MaxStockLevel, UnitCost: f.UnitCost, LeadTimeDays: f.LeadTimeDays,
+		})
+	}
+	out := map[string]plugincaps.ReorderAdvice{}
+	for warehouseID, asked := range items {
+		q := plugincaps.ReorderQuery{TenantID: scope.TenantID, CompanyID: scope.CompanyID}
+		if warehouseID != "" {
+			q.WarehouseIDs, q.Restricted = []string{warehouseID}, true
+		}
+		advice, err := inventory.ReorderAdvice(ctx, q, asked)
+		if err != nil {
+			return nil, fmt.Errorf("ask the reorder rule for the plan: %w", err)
+		}
+		if advice == nil {
+			return nil, nil
+		}
+		for i, m := range planned[warehouseID] {
+			out[m.id] = advice[i]
+		}
+	}
+	return out, nil
 }
 
 // predictionsOfModel joins a model's predictions to it: only those made for

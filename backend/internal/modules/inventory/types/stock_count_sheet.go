@@ -184,6 +184,9 @@ type CompleteStockCountResponse struct {
 	Status       string `json:"status"`
 	Counted      int    `json:"counted"`
 	NotCounted   int    `json:"not_counted"`
+	// ApprovalNote is why the company's own rule wants the count approved in
+	// the Approvals inbox.
+	ApprovalNote string `json:"approval_note,omitempty"`
 }
 
 type ReopenStockCountRequest struct {

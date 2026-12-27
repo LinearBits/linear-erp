@@ -138,18 +138,19 @@ func (s *DefaultService) publishStockLowIfNeeded(
 	if minLevel <= 0 {
 		minLevel = companyLevel()
 	}
-	return s.publishStockLow(ctx, tenantID, companyID, item, warehouseID, rows, minLevel, newQty, delta)
+	return s.publishStockLow(ctx, tenantID, companyID, item, warehouseID, rows, warehouseLevel{reorder: minLevel}, newQty, delta)
 }
 
 // publishStockLow emits stock.low when newQty, delta after the move, is the
-// first at or below minLevel; the reorder rule may change the level.
+// first at or below the level of own; the reorder rule may change the level.
 func (s *DefaultService) publishStockLow(
 	ctx context.Context,
 	tenantID, companyID string,
 	item stockItem,
 	warehouseID string,
 	rows stockItemRows,
-	minLevel, newQty, delta float64,
+	own warehouseLevel,
+	newQty, delta float64,
 ) (bool, error) {
 	if delta >= 0 {
 		return false, nil
@@ -157,9 +158,9 @@ func (s *DefaultService) publishStockLow(
 	productID, variantID := item.productID, item.variantID
 	product, variant := rows.product(productID), rows.variant(variantID)
 	ctx, decisions := logicinvoke.WithDecisions(ctx)
-	policy := reorderPolicy(ctx, product, variant, productID, variantID, warehouseID, newQty, minLevel)
-	level := policy.level
-	if !policy.reorder || level <= 0 || newQty > level || newQty-delta <= level {
+	policy := reorderPolicy(ctx, product, variant, item, warehouseID, newQty, own)
+	level := policy.Level
+	if policy.HeldBack || level <= 0 || newQty > level || newQty-delta <= level {
 		return false, nil
 	}
 	name, sku := productLabel(product, variant)
@@ -177,11 +178,11 @@ func (s *DefaultService) publishStockLow(
 	if variantID != "" {
 		payload["variant_id"] = variantID
 	}
-	if policy.suggestedQuantity > 0 {
-		payload["suggested_quantity"] = policy.suggestedQuantity
+	if policy.SuggestedQuantity > 0 {
+		payload["suggested_quantity"] = policy.SuggestedQuantity
 	}
-	if policy.priority != "" {
-		payload["priority"] = policy.priority
+	if policy.Priority != "" {
+		payload["priority"] = policy.Priority
 	}
 	if err := s.PublishEventTx(ctx, events.StockLow, tenantID, companyID, productID, payload); err != nil {
 		return false, s.LogInfraError(ctx, "publish_stock_low", err)

@@ -138,6 +138,10 @@ func TestStockedItemsPostgres(t *testing.T) {
 	exec(variant, large, tenantID, companyID, shirt, "L", "", nil, "0.5", true)
 	exec(variant, plainSize, tenantID, companyID, shirt, "M", "SHIRT-M", nil, nil, true)
 	exec(variant, retiredSize, tenantID, companyID, shirt, "XL", "SHIRT-XL", "3", nil, false)
+	// What a reorder rule is told besides: a variant's own quantity and cost
+	// come before its product's.
+	exec(`UPDATE products SET reorder_quantity = 24, max_stock_level = 90, cost_price = 3.5, lead_time_days = 6 WHERE id = $1`, shirt)
+	exec(`UPDATE product_variants SET reorder_quantity = 12, cost_price = 4 WHERE id = $1`, small)
 
 	items, err := New(pool).StockedItems(ctx, tenantID, companyID)
 	if err != nil {
@@ -153,9 +157,9 @@ func TestStockedItemsPostgres(t *testing.T) {
 		{ProductID: minOnly, Name: "Min", SKU: "MIN", Threshold: "1.25"},
 		{ProductID: plain, Name: "Plain", Threshold: "0"},
 		{ProductID: salt, Name: "Salt", SKU: "SALT", Threshold: "2.5"},
-		{ProductID: shirt, VariantID: large, Name: "Shirt", VariantName: "L", SKU: "SHIRT", Threshold: "0.5"},
-		{ProductID: shirt, VariantID: plainSize, Name: "Shirt", VariantName: "M", SKU: "SHIRT-M", Threshold: "4"},
-		{ProductID: shirt, VariantID: small, Name: "Shirt", VariantName: "S", SKU: "SHIRT-S", Threshold: "10"},
+		{ProductID: shirt, VariantID: large, Name: "Shirt", VariantName: "L", SKU: "SHIRT", Threshold: "0.5", ReorderQuantity: 24, MaxStockLevel: 90, UnitCost: 3.5, LeadTimeDays: 6},
+		{ProductID: shirt, VariantID: plainSize, Name: "Shirt", VariantName: "M", SKU: "SHIRT-M", Threshold: "4", ReorderQuantity: 24, MaxStockLevel: 90, UnitCost: 3.5, LeadTimeDays: 6},
+		{ProductID: shirt, VariantID: small, Name: "Shirt", VariantName: "S", SKU: "SHIRT-S", Threshold: "10", ReorderQuantity: 12, MaxStockLevel: 90, UnitCost: 4, LeadTimeDays: 6},
 	}
 	if !slices.Equal(items, want) {
 		t.Fatalf("stocked items =\n%+v\nwant\n%+v", items, want)

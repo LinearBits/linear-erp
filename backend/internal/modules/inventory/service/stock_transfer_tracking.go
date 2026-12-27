@@ -144,6 +144,9 @@ func (s *DefaultService) receiveStockTransferLines(
 			return err
 		}
 	}
+	if err := s.checkTransferLossPolicy(ctx, resolved, id, lost); err != nil {
+		return err
+	}
 	number := conv.AsString(transfer["transfer_number"])
 	if number == "" {
 		number = id

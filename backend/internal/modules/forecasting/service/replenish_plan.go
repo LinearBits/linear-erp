@@ -81,6 +81,12 @@ type ReplenishmentItem struct {
 	Expedite          bool    `json:"expedite"`
 	// Capped: the product's maximum stock is below what the forecast needs.
 	Capped bool `json:"capped"`
+	// HeldBack: the company's own reorder rule says not to order the product.
+	// RuleLevel is the level at which that rule calls it low, when it is, and
+	// Priority how pressing the rule says that is.
+	HeldBack  bool    `json:"held_back,omitempty"`
+	RuleLevel float64 `json:"rule_level,omitempty"`
+	Priority  string  `json:"priority,omitempty"`
 
 	OnHand    float64 `json:"on_hand"`
 	Reserved  float64 `json:"reserved"`
@@ -237,7 +243,8 @@ var urgencyRank = map[string]int{UrgencyOverdue: 0, UrgencyOrderNow: 1, UrgencyS
 // stock, one for all warehouses counts all of it. A purchase order for a
 // warehouse counts there alone; of those that name none, a forecast counts the
 // share shares gives it (see receiptShares), all of them when it has none. A forecast whose
-// product the catalog no longer holds is left out.
+// product the catalog no longer holds is left out. rules is what the company's
+// own reorder rule says about each forecast's product, by model.
 //
 // Items come most urgent first, then by the day to order by, then by the
 // value of the order.
@@ -247,6 +254,7 @@ func assemblePlan(
 	receipts []receiptRow,
 	facts map[string]plugincaps.ProductSupplyFacts,
 	shares map[string]float64,
+	rules map[string]plugincaps.ReorderAdvice,
 	s planSettings,
 	today time.Time,
 ) []ReplenishmentItem {
@@ -288,7 +296,7 @@ func assemblePlan(
 			}
 			in.Receipts = append(in.Receipts, Receipt{Quantity: r.Quantity * counted, Due: r.Due})
 		}
-		plan := Plan(in)
+		plan := Plan(in).follow(rules[m.id], in)
 		item := ReplenishmentItem{
 			ModelID: m.id, ModelName: m.name, ProductID: m.productID, ProductName: f.Name, SKU: f.SKU,
 			WarehouseID: m.warehouseID, SupplierID: f.SupplierID, UnitCost: f.UnitCost,
@@ -297,6 +305,7 @@ func assemblePlan(
 			SpreadUnknown: m.sigma == nil,
 			Urgency:       plan.Urgency, SuggestedQuantity: plan.SuggestedQuantity,
 			SuggestedValue: round2(plan.SuggestedQuantity * f.UnitCost), Expedite: plan.Expedite, Capped: plan.Capped,
+			HeldBack: plan.HeldBack, RuleLevel: plan.RuleLevel, Priority: plan.Priority,
 			OnHand: round4(in.OnHand), Reserved: round4(in.Reserved), Available: plan.Available,
 			OnOrder: plan.OnOrder, OnOrderShare: round4(share),
 			OverdueOnOrder: plan.OverdueOnOrder, UndatedOnOrder: plan.UndatedOnOrder,
@@ -350,7 +359,8 @@ func derefDay(s *string) string {
 // PlanReplenishment plans what to buy for every published forecast of the
 // caller's company: each forecast's product is projected day by day from its
 // stock, its open purchase orders and the forecast (see Plan), with the
-// product's lead time, order size and stock ceiling from the catalog.
+// product's lead time, order size and stock ceiling from the catalog. A reorder
+// rule of the company's own (inventory.reorder.policy) comes before the forecast.
 func (s *Service) PlanReplenishment(ctx context.Context, req ReplenishmentRequest) (*ReplenishmentPlan, error) {
 	ctx, span := observability.StartServiceSpan(ctx, "service.Service.PlanReplenishment")
 	defer span.End()
@@ -435,7 +445,11 @@ func (s *Service) planReplenishment(ctx context.Context, req ReplenishmentReques
 		if err != nil {
 			return err
 		}
-		out.Items = assemblePlan(models, stock, receipts, facts, receiptShares(rates), settings, today)
+		rules, err := s.reorderRules(txCtx, scope, models, facts)
+		if err != nil {
+			return err
+		}
+		out.Items = assemblePlan(models, stock, receipts, facts, receiptShares(rates), rules, settings, today)
 		return nil
 	})
 	if err != nil {

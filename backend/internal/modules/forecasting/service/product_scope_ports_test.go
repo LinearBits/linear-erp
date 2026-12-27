@@ -61,3 +61,51 @@ func TestProductMovePortStatements(t *testing.T) {
 		}
 	}
 }
+
+type reorderAdvice struct {
+	plugincaps.InventoryReorderPort
+	asked map[string]string
+	ruled bool
+}
+
+func (r *reorderAdvice) ReorderAdvice(_ context.Context, q plugincaps.ReorderQuery, items []plugincaps.StockedItem) ([]plugincaps.ReorderAdvice, error) {
+	if !r.ruled {
+		return nil, nil
+	}
+	out := make([]plugincaps.ReorderAdvice, len(items))
+	for i, item := range items {
+		r.asked[strings.Join(q.WarehouseIDs, ",")] += item.SKU + " " + item.Threshold + " "
+		out[i].Level = float64(len(q.WarehouseIDs)*100 + i)
+	}
+	return out, nil
+}
+
+// Each forecast's product is put to inventory's reorder rule in the warehouse
+// the forecast covers; without inventory, or a rule, the plan has no advice.
+func TestReorderRulesAskPerWarehouse(t *testing.T) {
+	ctx := context.Background()
+	scope := tenant.ResolvedScope{Scope: tenant.Scope{TenantID: "t1", CompanyID: "c1"}}
+	models := []planModel{
+		{id: "all", productID: "rice"}, {id: "north", productID: "rice", warehouseID: "n"},
+		{id: "gone", productID: "gone"}, {id: "tea", productID: "tea", warehouseID: "n"},
+	}
+	facts := map[string]plugincaps.ProductSupplyFacts{"rice": {SKU: "RICE", ReorderLevel: 2.5}, "tea": {SKU: "TEA"}}
+	reg := pluginkit.NewServiceRegistry()
+	svc := &Service{deps: pluginkit.ServiceDeps{Registry: reg}}
+	if rules, err := svc.reorderRules(ctx, scope, models, facts); err != nil || len(rules) != 0 {
+		t.Fatalf("without inventory = %v, %v", rules, err)
+	}
+	port := &reorderAdvice{asked: map[string]string{}}
+	reg.Register(plugincaps.CapInventoryReorder, plugincaps.InventoryReorderPort(port))
+	if rules, err := svc.reorderRules(ctx, scope, models, facts); err != nil || len(rules) != 0 {
+		t.Fatalf("without a rule = %v, %v", rules, err)
+	}
+	port.ruled = true
+	rules, err := svc.reorderRules(ctx, scope, models, facts)
+	if err != nil || len(rules) != 3 || rules["all"].Level != 0 || rules["north"].Level != 100 || rules["tea"].Level != 101 {
+		t.Fatalf("rules = %+v, %v", rules, err)
+	}
+	if port.asked[""] != "RICE 2.5 " || port.asked["n"] != "RICE 2.5 TEA 0 " {
+		t.Fatalf("asked = %v", port.asked)
+	}
+}

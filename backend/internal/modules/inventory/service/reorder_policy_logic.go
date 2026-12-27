@@ -9,35 +9,75 @@ import (
 	"github.com/LinearBits/linear-erp/internal/pkg/productfields"
 	"github.com/LinearBits/linear-erp/internal/platform/crud"
 	"github.com/LinearBits/linear-erp/internal/platform/logicinvoke"
+	"github.com/LinearBits/linear-erp/internal/platform/plugincaps"
 )
 
 const inventoryReorderPolicyLogicKey = "inventory.reorder.policy"
 
-// reorderDecision is what the company's inventory.reorder.policy rule says
-// about an item whose stock went down: the level at or below which it is
-// low, whether crossing it raises stock.low, and what a reorder should ask
-// for. Without a published rule it is the item's own level and nothing else.
-type reorderDecision struct {
-	level             float64
-	reorder           bool
-	suggestedQuantity float64
-	priority          string
+// reorderFacts are the figures inventory.reorder.policy decides on.
+type reorderFacts struct {
+	productID, variantID, sku string
+	// warehouseID is the warehouse the figures are of or the stock left.
+	warehouseID string
+	// atWarehouse: the figures are that warehouse's, which has a level of its
+	// own, and warehouseMax is its own maximum (0: none).
+	atWarehouse                                            bool
+	warehouseMax                                           float64
+	onHand, reorderPoint                                   float64
+	reorderQuantity, maxStockLevel, leadTimeDays, unitCost float64
 }
 
-// reorderPolicy asks the rule about the item (a variant, or a product without
-// variants) now at onHand over every warehouse, whose own level is itemLevel
-// (0: none). The decision is recorded on the collector of ctx
-// (logicinvoke.WithDecisions) like any other rule's.
-func reorderPolicy(ctx context.Context, product, variant map[string]any, productID, variantID, warehouseID string, onHand, itemLevel float64) reorderDecision {
-	d := reorderDecision{level: itemLevel, reorder: true}
+// decide asks the rule about the item: the level at or below which it is low,
+// whether it is to be ordered, how much and how urgently. Where the rule has no
+// answer the item keeps its own level and is ordered.
+func (f reorderFacts) decide(ctx context.Context) (plugincaps.ReorderAdvice, logicinvoke.ResolveResult) {
+	d := plugincaps.ReorderAdvice{Level: f.reorderPoint}
+	r, ok := logicinvoke.ResolveOptional(ctx, inventoryReorderPolicyLogicKey, map[string]any{
+		"product_id":          f.productID,
+		"variant_id":          f.variantID,
+		"sku":                 f.sku,
+		"warehouse_id":        f.warehouseID,
+		"on_hand":             f.onHand,
+		"reorder_point":       f.reorderPoint,
+		"reorder_quantity":    max(f.reorderQuantity, 0),
+		"max_stock_level":     max(f.maxStockLevel, 0),
+		"warehouse_max_stock": f.warehouseMax,
+		"lead_time_days":      max(f.leadTimeDays, 0),
+		"unit_cost":           max(f.unitCost, 0),
+	})
+	if !ok || r.Error != "" || !r.UsedLogic {
+		return d, r
+	}
+	if level, found := logicinvoke.FloatOutput(r.Output, "low_stock_level"); found && level > 0 {
+		d.Level = level
+	}
+	if b, found := logicinvoke.BoolOutput(r.Output, "reorder"); found {
+		d.HeldBack = !b
+	}
+	if qty, found := logicinvoke.FloatOutput(r.Output, "suggested_quantity"); found && qty > 0 {
+		d.SuggestedQuantity = money.Round(qty, money.MaxDecimals)
+	}
+	d.Priority = strings.TrimSpace(crud.Stringify(r.Output["priority"]))
+	if f.warehouseMax > 0 && r.Source.Own() {
+		// A warehouse is filled up to its own maximum, never past it.
+		room := max(money.Round(f.warehouseMax-f.onHand, money.MaxDecimals), 0)
+		if d.SuggestedQuantity <= 0 || d.SuggestedQuantity > room {
+			d.SuggestedQuantity = room
+		}
+		d.HeldBack = d.HeldBack || (room == 0 && f.onHand <= d.Level)
+	}
+	return d, r
+}
+
+// reorderPolicy asks the rule about item, now at onHand: over every warehouse
+// (warehouseID is then the one the stock left), or in a warehouse with levels of
+// its own. own is the item's level or that warehouse's levels. The decision is
+// recorded on the collector of ctx (logicinvoke.WithDecisions) like any other
+// rule's.
+func reorderPolicy(ctx context.Context, product, variant map[string]any, item stockItem, warehouseID string, onHand float64, own warehouseLevel) plugincaps.ReorderAdvice {
 	reorderQty := conv.ToFloat64(variant["reorder_quantity"])
 	if reorderQty <= 0 {
 		reorderQty = conv.ToFloat64(product["reorder_quantity"])
-	}
-	// Without a rule (or one that suggests nothing), the item's own reorder
-	// quantity is what to order: the low-stock workflow tells staff.
-	if reorderQty > 0 {
-		d.suggestedQuantity = money.Round(reorderQty, money.MaxDecimals)
 	}
 	unitCost := productfields.UnitCost(variant)
 	if unitCost <= 0 {
@@ -47,31 +87,17 @@ func reorderPolicy(ctx context.Context, product, variant map[string]any, product
 	if sku == "" {
 		sku = strings.TrimSpace(conv.AsString(product["sku"]))
 	}
-	r, ok := logicinvoke.ResolveOptional(ctx, inventoryReorderPolicyLogicKey, map[string]any{
-		"product_id":       productID,
-		"variant_id":       variantID,
-		"sku":              sku,
-		"warehouse_id":     warehouseID,
-		"on_hand":          onHand,
-		"reorder_point":    itemLevel,
-		"reorder_quantity": max(reorderQty, 0),
-		"max_stock_level":  max(conv.ToFloat64(product["max_stock_level"]), 0),
-		"lead_time_days":   max(conv.ToFloat64(product["lead_time_days"]), 0),
-		"unit_cost":        max(unitCost, 0),
-	})
-	if !ok || r.Error != "" || !r.UsedLogic {
-		return d
+	d, _ := reorderFacts{
+		productID: item.productID, variantID: item.variantID, sku: sku, warehouseID: warehouseID,
+		warehouseMax: own.maximum, onHand: onHand, reorderPoint: own.reorder,
+		reorderQuantity: reorderQty, maxStockLevel: conv.ToFloat64(product["max_stock_level"]),
+		leadTimeDays: conv.ToFloat64(product["lead_time_days"]), unitCost: unitCost,
+	}.decide(ctx)
+	// Without a rule (or one that suggests nothing), the item's own reorder
+	// quantity is what to order: the low-stock workflow tells staff.
+	if d.SuggestedQuantity <= 0 && reorderQty > 0 {
+		d.SuggestedQuantity = money.Round(reorderQty, money.MaxDecimals)
 	}
-	if level, found := logicinvoke.FloatOutput(r.Output, "low_stock_level"); found && level > 0 {
-		d.level = level
-	}
-	if b, found := logicinvoke.BoolOutput(r.Output, "reorder"); found {
-		d.reorder = b
-	}
-	if qty, found := logicinvoke.FloatOutput(r.Output, "suggested_quantity"); found && qty > 0 {
-		d.suggestedQuantity = money.Round(qty, money.MaxDecimals)
-	}
-	d.priority = strings.TrimSpace(crud.Stringify(r.Output["priority"]))
 	return d
 }
 

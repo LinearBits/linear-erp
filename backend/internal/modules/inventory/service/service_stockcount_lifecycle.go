@@ -48,11 +48,19 @@ func (s *DefaultService) ApproveStockCount(ctx context.Context, req types.Approv
 	}
 	limits = s.withCompanyAdjustmentLimit(ctx, resolved, limits)
 
-	if err := s.postStockCount(ctx, resolved, req.StockCountID, approvedBy, &limits); err != nil {
+	asked, err := s.postStockCount(ctx, resolved, req.StockCountID, approvedBy, &limits)
+	if err != nil {
 		if apperr.IsBadRequest(err) || apperr.IsForbidden(err) || apperr.IsNotFound(err) || apperr.IsConflict(err) {
 			return nil, err
 		}
 		return nil, s.LogInfraError(ctx, "stock_count.approve", err)
+	}
+	if asked.needed {
+		return &types.ApproveStockCountResponse{
+			StockCountID: req.StockCountID,
+			Status:       stockAdjustmentPendingApproval,
+			ApprovalNote: asked.note(),
+		}, nil
 	}
 	return &types.ApproveStockCountResponse{
 		StockCountID: req.StockCountID,
@@ -64,11 +72,14 @@ func (s *DefaultService) ApproveStockCount(ctx context.Context, req types.Approv
 // postStockCount applies a completed count: its variances move stock at the
 // products' average cost, their value is booked against the inventory
 // adjustment account, and the count becomes approved by approvedBy. limits
-// are the direct approver's role limits; nil when an approval chain decided
-// the count. It joins the caller's transaction.
-func (s *DefaultService) postStockCount(ctx context.Context, resolved tenant.ResolvedScope, countID, approvedBy string, limits *plugincaps.RoleLimits) error {
+// are the direct approver's role limits; nil when an approval request decided
+// the count, or the approval rule asks nobody about it. A direct approval a rule
+// of the company's own wants more approval for leaves the count as it is and
+// returns what it now waits for. It joins the caller's transaction.
+func (s *DefaultService) postStockCount(ctx context.Context, resolved tenant.ResolvedScope, countID, approvedBy string, limits *plugincaps.RoleLimits) (policyApproval, error) {
 	repo := s.deps.CRUD
-	return s.withTx(ctx, func(txCtx context.Context, _ db.Tx) error {
+	var asked policyApproval
+	err := s.withTx(ctx, func(txCtx context.Context, _ db.Tx) error {
 		// The count is read under a row lock: two approvals racing must not
 		// both post the variances.
 		locked, _, lockErr := repo.ListForUpdate(txCtx, "StockCount", scopedEntityFilter(resolved, countID), 1, 0)
@@ -111,7 +122,13 @@ func (s *DefaultService) postStockCount(ctx context.Context, resolved tenant.Res
 		if err := s.refuseLateEntries(txCtx, resolved, warehouseID, items, posting.lines); err != nil {
 			return err
 		}
-		if err := s.checkStockCountAdjustmentPolicy(txCtx, posting.judged, tenant.FromContext(txCtx).Role, limits); err != nil {
+		asked, err = s.checkStockCountAdjustmentPolicy(txCtx, posting.judged, tenant.FromContext(txCtx).Role, limits)
+		if err != nil {
+			return err
+		}
+		if limits == nil {
+			asked = policyApproval{}
+		} else if asked, err = s.awaitPolicyApproval(txCtx, resolved, count, items, posting, asked); err != nil || asked.needed {
 			return err
 		}
 		now := time.Now()
@@ -156,6 +173,7 @@ func (s *DefaultService) postStockCount(ctx context.Context, resolved tenant.Res
 			"entity_type":    "stock_count",
 		})
 	})
+	return asked, err
 }
 
 // CancelStockCount abandons a count that has not been approved. An approved
