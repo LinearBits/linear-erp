@@ -2,7 +2,7 @@ import { useCallback, useEffect, useEffectEvent, useState } from 'react';
 import { useToast } from '@linearbits/sdk/ui';
 import { invalidateErpResources, useErpResource } from '@erp-platform/api/useErpResource';
 import { useAutomationChangeSync, type AutomationChangeEvent } from '../lib/automationCatalog';
-import { getWorkflow, type WorkflowDocument } from '../lib/workflowApi';
+import { getWorkflow, revisionsKey, type WorkflowDocument } from '../lib/workflowApi';
 
 /** A decision made on this page is heard here too; by then the page has taken it over itself. */
 const SETTLE_MS = 1500;
@@ -46,7 +46,7 @@ export function useDecidedElsewhere({
 
   const decided = useEffectEvent((stored: WorkflowDocument) => {
     const approved = stored.publishedRevisionId === waiting;
-    invalidateErpResources(`workflow:revisions:${workflowId}`);
+    invalidateErpResources(revisionsKey(workflowId));
     if (!approved)
       toast.push('The version that waited for approval went back to whoever sent it.', 'warn', {
         label: 'See why',

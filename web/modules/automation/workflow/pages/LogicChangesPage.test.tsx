@@ -39,19 +39,52 @@ const waiting = (over: Readonly<Record<string, unknown>> = {}) => ({
   content: { tables: [table('> 2000', '"Ask the manager"')] },
   ...over,
 });
-const change = () => {
-  const [first] = within(
-    screen.getByRole('list', { name: 'Changes that wait for approval' }),
-  ).getAllByRole('listitem');
+const firstOf = (list: string) => {
+  const [first] = within(screen.getByRole('list', { name: list })).getAllByRole('listitem');
   if (!first) throw new Error('No change waits');
   return first;
 };
+const change = () => firstOf('Business rules that wait for approval');
+const version = () => firstOf('Workflows that wait for approval');
+
+const flow = (limit: number) => ({
+  name: 'Chase invoices',
+  description: '',
+  nodes: [
+    { id: 'start', type: 'receive-manual-trigger', name: 'Start', inputs: [] },
+    {
+      id: 'large',
+      type: 'erp-condition',
+      name: 'Is it large?',
+      inputs: [
+        { name: 'field', value: 'balance_due' },
+        { name: 'operator', value: 'gt' },
+        { name: 'value', value: limit },
+      ],
+    },
+  ],
+  edges: [{ id: 'e1', source: 'start', target: 'large' }],
+});
+const waitingVersion = (over: Readonly<Record<string, unknown>> = {}) => ({
+  id: 'v4',
+  resourceId: 'w1',
+  revisionNumber: 4,
+  status: 'pending_approval',
+  changeSummary: 'Only the large ones',
+  submittedById: 'mona',
+  submittedByName: 'Mona Adel',
+  createdAt: '2026-12-26T10:00:00Z',
+  content: flow(700),
+  ...over,
+});
 
 let pending: readonly unknown[];
+let versions: readonly unknown[];
 
 beforeEach(() => {
   openWorkspace();
   pending = [waiting()];
+  versions = [];
   answers({
     'GET /logic/catalog': () => ({
       entries: [
@@ -62,6 +95,13 @@ beforeEach(() => {
       ],
     }),
     'GET /logic/revisions/pending': () => pending,
+    'GET /workflows/revisions/pending': () => ({ revisions: versions }),
+    'GET /workflows/w1/revisions': () => ({
+      revisions: [
+        waitingVersion(),
+        { id: 'v3', revisionNumber: 3, status: 'published', content: flow(600) },
+      ],
+    }),
     'GET /logic/approval-gate': () => ({ enabled: true, canChange: false }),
     [`GET /logic/${ORDERS}`]: () => ({
       key: ORDERS,
@@ -224,7 +264,118 @@ describe('the changes that wait for a second person', () => {
   it('never passes a failed read off as nothing waiting', async () => {
     answers({ 'GET /logic/revisions/pending': fails('The server is away.') });
     await open();
-    expect(screen.getByText('Could not load the changes that wait.')).toBeTruthy();
+    expect(
+      screen.getByText('Could not load the changes of business rules that wait.'),
+    ).toBeTruthy();
+    expect(screen.queryByText('Nothing waits for approval')).toBeNull();
+  });
+});
+
+describe('the workflow versions that wait for a second person', () => {
+  const APPROVE = 'POST /workflows/w1/revisions/v4/approve';
+  beforeEach(() => {
+    pending = [];
+    versions = [waitingVersion()];
+  });
+
+  it('stand beside the rules, with who sent each and what it would change', async () => {
+    pending = [waiting()];
+    await open();
+    expect(change()).toBeTruthy();
+    const item = version();
+    expect(within(item).getByRole('link', { name: 'Chase invoices' }).getAttribute('href')).toBe(
+      '/erp/workflow/canvas/w1?versions=1',
+    );
+    expect(item.textContent).toContain('Version 4 · Mona Adel sent it');
+    expect(item.textContent).toContain('“Only the large ones”');
+    const changes = within(item).getByRole('list', { name: 'What would change' });
+    expect(changes.textContent).toContain('Was: Balance due is more than 600');
+    expect(changes.textContent).toContain('Becomes: Balance due is more than 700');
+  });
+
+  it('are approved after a question, and leave the list', async () => {
+    answers({
+      [APPROVE]: () => {
+        versions = [];
+        return { id: 'w1', name: 'Chase invoices', enabled: true, nodes: [], edges: [] };
+      },
+    });
+    await open();
+    await press('Approve the version of Chase invoices');
+    expect(writes()).toEqual([]);
+    await press(
+      'Approve',
+      screen.getByRole('alertdialog', { name: 'Approve version 4 of Chase invoices?' }),
+    );
+    expect(writes()).toEqual([APPROVE]);
+    expect(toast).toHaveBeenLastCalledWith(
+      'Version 4 of Chase invoices is approved and is the one that runs.',
+      'success',
+    );
+    expect(screen.getByText('Nothing waits for approval')).toBeTruthy();
+  });
+
+  it('say when the approved workflow is turned off', async () => {
+    answers({
+      [APPROVE]: () => ({ id: 'w1', name: 'Chase', enabled: false, nodes: [], edges: [] }),
+    });
+    await open();
+    await press('Approve the version of Chase invoices');
+    await press('Approve', screen.getByRole('alertdialog'));
+    expect(toast).toHaveBeenLastCalledWith(
+      'Version 4 of Chase invoices is approved. It runs once the workflow is turned on.',
+      'success',
+    );
+  });
+
+  it('go back with the reason', async () => {
+    const reject = 'POST /workflows/w1/revisions/v4/reject';
+    answers({ [reject]: () => ({}) });
+    await open();
+    await press('Send the version of Chase invoices back');
+    type(/Why it goes back/, 'Too many');
+    await press('Send it back');
+    expect(sent(reject)).toEqual({ reason: 'Too many' });
+  });
+
+  it('are taken back by who sent them, who cannot approve them', async () => {
+    const withdraw = 'POST /workflows/w1/revisions/v4/withdraw';
+    answers({ [withdraw]: () => ({}) });
+    versions = [waitingVersion({ submittedById: 'me' })];
+    await open();
+    expect(version().textContent).toContain('You sent it');
+    expect(button(/^Approve/)).toBeNull();
+    await press('Take the version of Chase invoices back');
+    await press('Take it back', screen.getByRole('alertdialog'));
+    expect(writes()).toEqual([withdraw]);
+  });
+
+  it('offer no decision without the right to change workflows', async () => {
+    refuse('workflows:edit');
+    await open();
+    expect(button(/^Approve/)).toBeNull();
+    expect(version().textContent).toContain('edit workflows, decides on it');
+  });
+
+  it('are not asked for without the right to see workflows', async () => {
+    refuse('workflows:view');
+    await open();
+    expect(callsOf('GET /workflows/revisions/pending')).toBe(0);
+    expect(screen.getByText('Nothing waits for approval')).toBeTruthy();
+    expect(screen.queryByRole('link', { name: 'All workflows' })).toBeNull();
+  });
+
+  it('follow what somebody else does with them', async () => {
+    await open();
+    versions = [];
+    await changedElsewhere('workflow');
+    expect(screen.getByText('Nothing waits for approval')).toBeTruthy();
+  });
+
+  it('are never passed off as none after a failed read', async () => {
+    answers({ 'GET /workflows/revisions/pending': fails('The server is away.') });
+    await open();
+    expect(screen.getByText('Could not load the workflow versions that wait.')).toBeTruthy();
     expect(screen.queryByText('Nothing waits for approval')).toBeNull();
   });
 });
@@ -237,7 +388,7 @@ describe('who has to approve', () => {
     await open();
     expect(setting()).toBeNull();
     expect(screen.getByRole('region', { name: 'Who approves' }).textContent).toContain(
-      'A second person approves every change of a rule before it decides.',
+      'A second person approves every change of a rule or workflow before it takes effect.',
     );
   });
 

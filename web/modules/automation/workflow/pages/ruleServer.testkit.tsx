@@ -129,6 +129,7 @@ export function openWorkspace(): void {
   answers({
     'GET /logic/approval-gate': () => ({ enabled: false, canChange: false }),
     'GET /logic/revisions/pending': () => [],
+    'GET /workflows/revisions/pending': () => ({ revisions: [] }),
     'GET /logic/templates': () => ({ templates: [] }),
     'GET /dependencies': () => ({ workflows: [] }),
     'GET /api/v1/auth/me': () => ({ id: 'me' }),

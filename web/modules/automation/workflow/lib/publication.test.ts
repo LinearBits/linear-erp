@@ -65,5 +65,14 @@ describe('what of a workflow runs', () => {
     expect(listedWords({ ...published, status: 'draft' }).label).toBe('Changes not published');
     expect(listedWords({ enabled: true }).label).toBe('Runs what is saved');
     expect(listedWords({ enabled: false }).label).toBe('Draft');
+    expect(listedWords({ ...published, waits: true })).toEqual({
+      label: 'Waits for approval',
+      tone: 'warn',
+      waits: true,
+      detail: 'The version published last keeps running until somebody approves the change.',
+    });
+    expect(listedWords({ enabled: false, waits: true }).detail).toBe(
+      'A version waits until somebody approves it.',
+    );
   });
 });

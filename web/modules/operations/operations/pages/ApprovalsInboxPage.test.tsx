@@ -24,6 +24,8 @@ const NO_STAND_INS = {
 let standIns = NO_STAND_INS;
 const RULE_CHANGES = 'workflow:logic:pending:senders';
 let ruleChangeSenders: string[] = [];
+const WORKFLOW_VERSIONS = 'workflow:documents:waiting:senders';
+let workflowVersionSenders: string[] = [];
 const request = (id: string, type: string, createdAt = '2026-12-01T09:00:00Z') => ({
   id,
   entity_type: type,
@@ -47,9 +49,13 @@ vi.mock('@erp-platform/api/useErpResource', () => ({
     const items = key === WAITING ? waitingItems : [];
     if (key === STAND_INS)
       return { data: standIns, error: null, loading: false, lastError: null, reload: vi.fn() };
-    if (key === RULE_CHANGES)
+    if (key === RULE_CHANGES || key === WORKFLOW_VERSIONS)
       return {
-        data: failed ? undefined : ruleChangeSenders,
+        data: failed
+          ? undefined
+          : key === RULE_CHANGES
+            ? ruleChangeSenders
+            : workflowVersionSenders,
         error: failed ? 'Offline' : null,
         loading: false,
         lastError: null,
@@ -136,6 +142,7 @@ afterEach(() => {
   waitingItems = [];
   standIns = NO_STAND_INS;
   ruleChangeSenders = [];
+  workflowVersionSenders = [];
   decideCall.mockClear();
 });
 
@@ -175,14 +182,37 @@ describe('ApprovalsInboxPage', () => {
     expect(screen.queryByText(/of business rules/)).toBeNull();
   });
 
-  it('does not look as if no rule change waited when that could not be read', () => {
-    failing.add(RULE_CHANGES);
+  it('counts the versions of workflows that somebody else sent as well', () => {
+    workflowVersionSenders = ['me', 'omar'];
     renderInbox('/erp/operations/inbox');
-    const failure = screen.getByText(/the changes of business rules that wait/);
+    expect(screen.getByText('1 workflow version waits for approval')).toBeTruthy();
+    expect(screen.getByText('What runs now keeps running until then.')).toBeTruthy();
+    cleanup();
+
+    ruleChangeSenders = ['omar'];
+    renderInbox('/erp/operations/inbox');
+    expect(
+      screen.getByText('1 change of business rules and 1 workflow version wait for approval'),
+    ).toBeTruthy();
+    cleanup();
+
+    // Whoever may not change workflows is refused the decision, so it is not asked for.
+    denied.add('workflows:edit');
+    renderInbox('/erp/operations/inbox');
+    expect(screen.getByText('1 change of business rules waits for approval')).toBeTruthy();
+  });
+
+  it.each([
+    [RULE_CHANGES, /the changes of business rules that wait/],
+    [WORKFLOW_VERSIONS, /the workflow versions that wait/],
+  ])('does not look as if nothing waited when %s could not be read', (key, words) => {
+    failing.add(key);
+    renderInbox('/erp/operations/inbox');
+    const failure = screen.getByText(words);
     fireEvent.click(
       within(failure.closest('div') as HTMLElement).getByRole('button', { name: /again/i }),
     );
-    expect(reloadOf(RULE_CHANGES)).toHaveBeenCalledOnce();
+    expect(reloadOf(key)).toHaveBeenCalledOnce();
   });
 
   it('names a stand-in for the days away', async () => {

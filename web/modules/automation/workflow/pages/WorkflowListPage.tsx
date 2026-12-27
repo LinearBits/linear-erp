@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { ActivityIcon, CableIcon, LayoutTemplateIcon, WorkflowIcon } from 'lucide-react';
-import { chromeText, cn, EmptyStatePresentational, useToast } from '@linearbits/sdk/ui';
+import { chromeText, cn, EmptyStatePresentational, Notice, useToast } from '@linearbits/sdk/ui';
 import { erpModulePath } from '@erp/erpPaths';
 import { ButtonLink } from '@erp/components/ButtonLink';
 import { LoadFailed as RefreshFailed } from '@erp/components/CommerceBlocks';
@@ -20,7 +20,7 @@ import { useModuleTitle } from '@erp/components/registryContext';
 import { invalidateErpResources, useErpResource } from '@erp-platform/api/useErpResource';
 import { useErpCan } from '@erp/hooks/useErpSession';
 import { useQueryParam, useQueryText } from '@erp/hooks/useQueryParam';
-import { showingOf } from '@erp/kit/format';
+import { countOf, showingOf } from '@erp/kit/format';
 import { issueCount } from '../designer/canvasHelpers';
 import {
   refreshWorkflows,
@@ -31,6 +31,7 @@ import { issueWords } from '../lib/issueWords';
 import { connectionsPath, runsPath } from '../lib/paths';
 import { listedWords } from '../lib/publication';
 import { recordTitle } from '../lib/valueChoices';
+import { listWaitingWorkflows, WAITING_WORKFLOWS_KEY } from '../lib/waitingVersions';
 import {
   deleteWorkflow,
   errorMessage,
@@ -95,6 +96,7 @@ export default function WorkflowListPage() {
   const can = useErpCan();
   const moduleTitle = useModuleTitle();
   const resource = useErpResource(WORKFLOWS_KEY, listWorkflows);
+  const waiting = useErpResource(WAITING_WORKFLOWS_KEY, listWaitingWorkflows);
   const catalog = useAutomationCatalog();
   useAutomationChangeSync(refreshWorkflows);
   const [query, setQuery] = useQueryText('q');
@@ -115,8 +117,8 @@ export default function WorkflowListPage() {
     void navigate(erpModulePath('workflow', `canvas/${encodeURIComponent(id)}`));
 
   const all = useMemo(
-    () => workflowRows(resource.data ?? NO_ROWS, catalog.data),
-    [catalog.data, resource.data],
+    () => workflowRows(resource.data ?? NO_ROWS, catalog.data, waiting.data),
+    [catalog.data, resource.data, waiting.data],
   );
   const counts = useMemo(() => workflowStateCounts(all), [all]);
   const rows = useMemo(
@@ -139,6 +141,7 @@ export default function WorkflowListPage() {
         .map((row) => [row.recordType, recordTitle(row.recordType)] as const),
     [all, app],
   );
+  const waitingCount = all.filter((row) => row.waits).length;
   const known = resource.data ? counts : undefined;
   const stateOptions: readonly SegmentOption<WorkflowStateFilter>[] = [
     { value: 'all', label: 'All', count: known?.all },
@@ -243,13 +246,44 @@ export default function WorkflowListPage() {
           </ButtonLink>
           <RefreshButton
             loading={resource.loading}
-            onClick={resource.reload}
+            onClick={() => {
+              resource.reload();
+              waiting.reload();
+            }}
             updatedAt={resource.updatedAt}
           />
         </>
       }
     >
       <ErpStack>
+        {waitingCount > 0 && (
+          <Notice
+            compact
+            badge="Waiting"
+            badgeTone="warning"
+            title={
+              waitingCount === 1
+                ? 'A version of a workflow waits for approval'
+                : `Versions of ${countOf(waitingCount, 'workflow')} wait for approval`
+            }
+            description="What runs now keeps running until then."
+            actions={
+              can('workflowlogic:view') ? (
+                <ButtonLink size="xs" to={erpModulePath('workflow', 'logic-changes')}>
+                  See what waits
+                </ButtonLink>
+              ) : undefined
+            }
+          />
+        )}
+        {waiting.error && (
+          <RefreshFailed
+            quiet
+            what="the versions that wait for approval"
+            error={waiting.error}
+            onRetry={waiting.reload}
+          />
+        )}
         {resource.data && (
           <StudioStatBar
             label="Workflow status"

@@ -87,11 +87,21 @@ export function listedWords({
   enabled,
   publishedRevisionId,
   status,
+  waits = false,
 }: {
   readonly enabled: boolean;
   readonly publishedRevisionId?: string | undefined;
   readonly status?: string | undefined;
+  /** A version waits for somebody to approve it. */
+  readonly waits?: boolean | undefined;
 }): Pick<PublicationWords, 'label' | 'detail' | 'tone'> {
+  if (waits)
+    return {
+      ...publicationWords({ enabled, version: 0, changed: true, pending: true }),
+      ...(enabled && publishedRevisionId
+        ? { detail: 'The version published last keeps running until somebody approves the change.' }
+        : {}),
+    };
   if (!publishedRevisionId)
     return publicationWords({ enabled, version: 0, changed: true, pending: false });
   return status === 'draft'

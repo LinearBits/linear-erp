@@ -1,4 +1,4 @@
-import { useRef, useState } from 'react';
+import { useRef, useState, type ReactNode } from 'react';
 import { ClipboardCheckIcon } from 'lucide-react';
 import { EmptyState, useToast } from '@linearbits/sdk/ui';
 import { ruleName } from '@erp/components/automationWords';
@@ -9,11 +9,17 @@ import { useFocusRescue } from '@erp/components/focusRescue';
 import { ErpSection, ErpStack, ErpSwitch } from '@erp/components/PageKit';
 import { RefreshButton } from '@erp/components/RefreshButton';
 import { erpModulePath } from '@erp/erpPaths';
+import type { AutomationChangeEvent } from '@erp/hooks/automationSync';
 import { useErpViewer } from '@erp/hooks/useErpActionContext';
-import { invalidateErpResources, useErpResource } from '@erp-platform/api/useErpResource';
+import { useErpCan } from '@erp/hooks/useErpSession';
+import {
+  invalidateErpResources,
+  useErpResource,
+  type ErpResource,
+} from '@erp-platform/api/useErpResource';
 import { ReadGate } from '../components/ReadGate';
 import { usePeopleNames } from '../components/usePeopleNames';
-import { useAutomationChangeSync } from '../lib/automationCatalog';
+import { refreshWorkflows, useAutomationChangeSync } from '../lib/automationCatalog';
 import { fetchLogicCatalog, LOGIC_CATALOG_KEY, refreshRules } from '../lib/logicStudio';
 import {
   APPROVAL_GATE_KEY,
@@ -24,11 +30,13 @@ import {
   type ApprovalGate,
 } from '../lib/logicStudioApproval';
 import { ruleWhen } from '../lib/ruleStanding';
+import { listWaitingWorkflows, WAITING_WORKFLOWS_KEY } from '../lib/waitingVersions';
 import { errorMessage } from '../lib/workflowApi';
 import { LogicWaitingChange } from './LogicWaitingChange';
 import { useRuleAccess } from './useRuleAccess';
+import { WorkflowWaitingVersion } from './WorkflowWaitingVersion';
 
-/** Whether a second person approves every change of a rule: a switch for who may set it, a sentence for the others. */
+/** Whether a second person approves every change: a switch for who may set it, a sentence for the others. */
 function SecondPerson({ gate }: { readonly gate: ApprovalGate }) {
   const toast = useToast();
   const [busy, setBusy] = useState(false);
@@ -36,8 +44,8 @@ function SecondPerson({ gate }: { readonly gate: ApprovalGate }) {
     return (
       <p className="m-0 text-sm text-ink2">
         {gate.enabled
-          ? 'A second person approves every change of a rule before it decides.'
-          : 'A change of a rule decides as soon as it is published. An administrator of the workspace can have a second person approve each one.'}
+          ? 'A second person approves every change of a rule or workflow before it takes effect.'
+          : 'A change of a rule or workflow takes effect as soon as it is published. An administrator of the workspace can have a second person approve each one.'}
       </p>
     );
   }
@@ -48,8 +56,8 @@ function SecondPerson({ gate }: { readonly gate: ApprovalGate }) {
       invalidateErpResources(APPROVAL_GATE_KEY);
       toast.push(
         enabled
-          ? 'From now on a second person approves every change of a rule.'
-          : 'A change of a rule now decides as soon as it is published.',
+          ? 'From now on a second person approves every change of a rule or workflow.'
+          : 'A change of a rule or workflow now takes effect as soon as it is published.',
         'success',
       );
     } catch (err) {
@@ -60,7 +68,7 @@ function SecondPerson({ gate }: { readonly gate: ApprovalGate }) {
   };
   return (
     <ErpSwitch
-      label="Have a second person approve every change of a rule"
+      label="Have a second person approve every change of a rule or workflow"
       hint="For every company of this workspace. Changes that wait already keep waiting."
       checked={gate.enabled}
       busy={busy}
@@ -69,21 +77,81 @@ function SecondPerson({ gate }: { readonly gate: ApprovalGate }) {
   );
 }
 
-/** `/erp/workflow/logic-changes`: the changes of business rules that wait for a second person. */
+function refreshWaiting(event: AutomationChangeEvent): void {
+  refreshRules(event);
+  refreshWorkflows(event);
+}
+
+/** What waits of one kind. Without anything to show the page says so once, for both kinds. */
+function Waiting({
+  id,
+  title,
+  read,
+  count,
+  what,
+  children,
+}: {
+  readonly id: string;
+  readonly title: string;
+  readonly read: ErpResource<unknown>;
+  readonly count: number;
+  /** "the changes of business rules that wait" */
+  readonly what: string;
+  readonly children: ReactNode;
+}) {
+  if (read.data !== undefined && count === 0) return null;
+  return (
+    <ErpSection
+      id={id}
+      title={title}
+      count={read.data === undefined ? undefined : count}
+      collapsible={false}
+      landmark
+    >
+      <ReadGate
+        read={read}
+        ready={read.data !== undefined}
+        what={what}
+        className="m-[var(--erp-panel-pad,0.75rem)]"
+      >
+        <ul
+          aria-label={`${title} that wait for approval`}
+          className="m-0 list-none divide-y divide-edge p-0"
+        >
+          {children}
+        </ul>
+      </ReadGate>
+    </ErpSection>
+  );
+}
+
+/** `/erp/workflow/logic-changes`: the changes of business rules and workflows that wait for a second person. */
 export default function LogicChangesPage() {
   const may = useRuleAccess();
+  const can = useErpCan();
+  const seesWorkflows = can('workflows:view');
+  const editsWorkflows = can('workflows:edit');
   const viewer = useErpViewer();
+  const isMine = (sender: string | undefined) => Boolean(viewer.userId) && viewer.userId === sender;
   const pending = useErpResource(PENDING_RULES_KEY, listPendingRuleChanges);
+  const versions = useErpResource(
+    seesWorkflows ? WAITING_WORKFLOWS_KEY : null,
+    listWaitingWorkflows,
+  );
   const catalog = useErpResource(LOGIC_CATALOG_KEY, fetchLogicCatalog);
   const gate = useErpResource(APPROVAL_GATE_KEY, fetchApprovalGate);
   const changes = pending.data ?? [];
+  const waitingVersions = versions.data ?? [];
+  const nothingWaits =
+    pending.data?.length === 0 && (!seesWorkflows || versions.data?.length === 0);
   const names = usePeopleNames(changes.map((change) => change.submittedById));
   const list = useRef<HTMLDivElement>(null);
   useFocusRescue(list);
-  useAutomationChangeSync(refreshRules);
+  useAutomationChangeSync(refreshWaiting);
 
   const reload = () => {
     pending.reload();
+    versions.reload();
     catalog.reload();
     gate.reload();
   };
@@ -92,14 +160,15 @@ export default function LogicChangesPage() {
     <ErpPage
       size="default"
       icon={ClipboardCheckIcon}
-      eyebrow="Business rules"
+      eyebrow="Automation"
       title="Changes to approve"
-      description="Changes of business rules that wait for a second person. What decides now keeps deciding until then."
+      description="Changes of business rules and workflows that wait for a second person. What runs now keeps running until then."
       actions={
         <>
           <ButtonLink to={erpModulePath('workflow', 'logic')}>All rules</ButtonLink>
+          {seesWorkflows && <ButtonLink to={erpModulePath('workflow')}>All workflows</ButtonLink>}
           <RefreshButton
-            loading={pending.loading || catalog.loading || gate.loading}
+            loading={pending.loading || versions.loading || catalog.loading || gate.loading}
             onClick={reload}
             updatedAt={pending.updatedAt}
           />
@@ -107,65 +176,81 @@ export default function LogicChangesPage() {
       }
     >
       <ErpStack>
-        {pending.data && pending.error && (
-          <PartFailed
-            quiet
-            what="the latest changes"
-            error={pending.error}
-            onRetry={pending.reload}
-          />
+        {[pending, versions].map(
+          (read, index) =>
+            read.data &&
+            read.error && (
+              <PartFailed
+                key={index}
+                quiet
+                what="the latest changes"
+                error={read.error}
+                onRetry={read.reload}
+              />
+            ),
         )}
-        <ErpSection
-          id="rule-changes-waiting"
-          title="Waiting"
-          count={pending.data?.length}
-          collapsible={false}
-          landmark
-        >
-          <div ref={list} tabIndex={-1} className="outline-none">
-            <ReadGate
+        <div ref={list} tabIndex={-1} className="outline-none">
+          <ErpStack>
+            <Waiting
+              id="rule-changes-waiting"
+              title="Business rules"
               read={pending}
-              ready={pending.data !== undefined}
-              what="the changes that wait"
-              className="m-[var(--erp-panel-pad,0.75rem)]"
+              count={changes.length}
+              what="the changes of business rules that wait"
             >
-              {changes.length === 0 ? (
+              {changes.map((change, index) => {
+                const rule = catalog.data?.find((each) => each.key === change.ruleKey);
+                return (
+                  <LogicWaitingChange
+                    key={change.id}
+                    change={change}
+                    title={rule?.title ?? ruleName(change.ruleKey)}
+                    when={rule ? ruleWhen(rule) : ''}
+                    sentBy={names.get(change.submittedById)}
+                    mine={isMine(change.submittedById)}
+                    mayApprove={may.approve}
+                    mayPublish={may.publish}
+                    startsOpen={index === 0}
+                  />
+                );
+              })}
+            </Waiting>
+            {seesWorkflows && (
+              <Waiting
+                id="workflow-versions-waiting"
+                title="Workflows"
+                read={versions}
+                count={waitingVersions.length}
+                what="the workflow versions that wait"
+              >
+                {waitingVersions.map((waiting, index) => (
+                  <WorkflowWaitingVersion
+                    key={waiting.revision.id}
+                    waiting={waiting}
+                    mine={isMine(waiting.revision.submittedBy)}
+                    mayApprove={editsWorkflows && may.approve}
+                    mayPublish={editsWorkflows && may.publish}
+                    startsOpen={index === 0}
+                  />
+                ))}
+              </Waiting>
+            )}
+            {nothingWaits && (
+              <ErpSection id="nothing-waiting" title="Waiting" collapsible={false} landmark>
                 <EmptyState
                   className="py-8"
                   icon={<ClipboardCheckIcon />}
                   title="Nothing waits for approval"
                   hint={
                     gate.data?.enabled === false
-                      ? 'Your company does not ask a second person, so a change decides as soon as it is published.'
-                      : 'When somebody publishes a change of a rule, it waits here until a second person approves it.'
+                      ? 'Your company does not ask a second person, so a change takes effect as soon as it is published.'
+                      : 'When somebody publishes a change of a rule or workflow, it waits here until a second person approves it.'
                   }
                 />
-              ) : (
-                <ul
-                  aria-label="Changes that wait for approval"
-                  className="m-0 list-none divide-y divide-edge p-0"
-                >
-                  {changes.map((change, index) => {
-                    const rule = catalog.data?.find((each) => each.key === change.ruleKey);
-                    return (
-                      <LogicWaitingChange
-                        key={change.id}
-                        change={change}
-                        title={rule?.title ?? ruleName(change.ruleKey)}
-                        when={rule ? ruleWhen(rule) : ''}
-                        sentBy={names.get(change.submittedById)}
-                        mine={Boolean(viewer.userId) && viewer.userId === change.submittedById}
-                        mayApprove={may.approve}
-                        mayPublish={may.publish}
-                        startsOpen={index === 0}
-                      />
-                    );
-                  })}
-                </ul>
-              )}
-            </ReadGate>
-          </div>
-        </ErpSection>
+              </ErpSection>
+            )}
+          </ErpStack>
+        </div>
         <ErpSection
           id="rule-changes-setting"
           title="Who approves"

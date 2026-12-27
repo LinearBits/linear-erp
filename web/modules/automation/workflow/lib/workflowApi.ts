@@ -295,22 +295,34 @@ export interface WorkflowRevision {
   readonly submittedByName?: string | undefined;
   /** Whoever sent it closed it again before anybody decided. */
   readonly takenBack?: boolean | undefined;
+  /** Who else approved it or sent it back. */
+  readonly decidedByName?: string | undefined;
   /** Why it was sent back. */
   readonly rejectionReason?: string | undefined;
+  /** What it keeps of the workflow: its name, description, steps and wires. */
   readonly content?: unknown;
 }
 
 export const PENDING_STATUS = 'pending_approval';
 
-export async function listWorkflowRevisions(
-  id: string,
-  signal?: AbortSignal,
-): Promise<WorkflowRevision[]> {
-  const raw = unwrapData<unknown>(await erpRequest(workflowPath(id, '/revisions'), { signal }));
-  const list = Array.isArray(raw)
-    ? (raw as Record<string, unknown>[])
-    : objects<Record<string, unknown>>(record(raw)['revisions']);
-  return list.map((r) => ({
+/** Who sent a version and who decided about it, as the server names them. */
+export function revisionPeople(
+  raw: Readonly<Record<string, unknown>>,
+): Pick<WorkflowRevision, 'submittedBy' | 'submittedByName' | 'takenBack' | 'decidedByName'> {
+  const sender = text(raw['submittedById']);
+  const rejecter = text(raw['rejectedById']);
+  const decider = rejecter || text(raw['approvedById']);
+  const deciderName = text(raw[rejecter ? 'rejectedByName' : 'approvedByName']);
+  return {
+    ...(sender ? { submittedBy: sender } : {}),
+    ...(text(raw['submittedByName']) ? { submittedByName: text(raw['submittedByName']) } : {}),
+    ...(rejecter && rejecter === sender ? { takenBack: true } : {}),
+    ...(deciderName && decider !== sender ? { decidedByName: deciderName } : {}),
+  };
+}
+
+export function parseRevision(r: Readonly<Record<string, unknown>>): WorkflowRevision {
+  return {
     id: text(r['id']),
     version: String(r['version'] ?? r['revisionNumber'] ?? text(r['id']).slice(0, 8)),
     status: text(r['status']) || 'saved',
@@ -320,13 +332,23 @@ export async function listWorkflowRevisions(
       text(r['summary']) ||
       'Saved workflow version',
     createdAt: text(r['created_at']) || text(r['createdAt']),
-    ...(text(r['submittedById']) ? { submittedBy: text(r['submittedById']) } : {}),
-    ...(text(r['submittedByName']) ? { submittedByName: text(r['submittedByName']) } : {}),
-    ...(text(r['rejectedById']) && r['rejectedById'] === r['submittedById']
-      ? { takenBack: true }
-      : {}),
+    ...revisionPeople(r),
     ...(text(r['rejectionReason']) ? { rejectionReason: text(r['rejectionReason']) } : {}),
-  }));
+    content: r['content'],
+  };
+}
+
+export const revisionsKey = (workflowId: string): string => `workflow:revisions:${workflowId}`;
+
+export async function listWorkflowRevisions(
+  id: string,
+  signal?: AbortSignal,
+): Promise<WorkflowRevision[]> {
+  const raw = unwrapData<unknown>(await erpRequest(workflowPath(id, '/revisions'), { signal }));
+  const list = Array.isArray(raw)
+    ? (raw as Record<string, unknown>[])
+    : objects<Record<string, unknown>>(record(raw)['revisions']);
+  return list.map(parseRevision);
 }
 
 export type RevisionVerdict = 'approve' | 'reject' | 'withdraw';

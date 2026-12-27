@@ -13,43 +13,76 @@ import { unwrapData } from '@erp-platform/api/http';
 import { useErpResource } from '@erp-platform/api/useErpResource';
 
 export const WAITING_RULE_CHANGES_KEY = `${AUTOMATION_LOGIC_KEY}pending:senders`;
+export const WAITING_WORKFLOW_VERSIONS_KEY = 'workflow:documents:waiting:senders';
 
-/** Who sent each change of a business rule that waits for a second person. */
-async function fetchSenders(signal: AbortSignal): Promise<readonly string[]> {
-  const path = tenantWorkflowPath('/logic/revisions/pending');
-  if (!path) return [];
-  const answer = unwrapData<{
-    readonly revisions?: readonly { readonly submittedById?: string | null }[] | null;
-  } | null>(await erpRequest(path, { signal }));
-  return (answer?.revisions ?? []).map((change) => change.submittedById ?? '');
+/** Who sent each change that waits for a second person. */
+const sendersOf =
+  (list: string) =>
+  async (signal: AbortSignal): Promise<readonly string[]> => {
+    const path = tenantWorkflowPath(list);
+    if (!path) return [];
+    const answer = unwrapData<{
+      readonly revisions?: readonly { readonly submittedById?: string | null }[] | null;
+    } | null>(await erpRequest(path, { signal }));
+    return (answer?.revisions ?? []).map((change) => change.submittedById ?? '');
+  };
+const ruleSenders = sendersOf('/logic/revisions/pending');
+const workflowSenders = sendersOf('/workflows/revisions/pending');
+
+function waitingWords(rules: number, workflows: number): { title: string; description: string } {
+  const verb = rules + workflows === 1 ? 'waits' : 'wait';
+  const ofRules = `${countOf(rules, 'change')} of business rules`;
+  if (!workflows)
+    return {
+      title: `${ofRules} ${verb} for approval`,
+      description: 'What decides now keeps deciding until then.',
+    };
+  const ofWorkflows = countOf(workflows, 'workflow version');
+  return {
+    title: `${rules ? `${ofRules} and ${ofWorkflows}` : ofWorkflows} ${verb} for approval`,
+    description: 'What runs now keeps running until then.',
+  };
 }
 
-/** Leads a person who may approve changes of business rules to the ones somebody else sent. */
+/** Leads a person who may approve changes of business rules and workflows to the ones somebody else sent. */
 export function WaitingRuleChanges() {
   const can = useErpCan();
-  const { rules } = useAutomationAccess();
+  const access = useAutomationAccess();
   const { userId } = useErpViewer();
-  const approves = rules && (can('workflowlogic:approve') || can('config_revision:approve'));
-  const senders = useErpResource(approves ? WAITING_RULE_CHANGES_KEY : null, fetchSenders);
-  const failure = senders.error ?? senders.lastError;
-  const waiting = (senders.data ?? []).filter((sender) => !sender || sender !== userId).length;
+  const approves = can('workflowlogic:approve') || can('config_revision:approve');
+  const rules = useErpResource(
+    approves && access.rules ? WAITING_RULE_CHANGES_KEY : null,
+    ruleSenders,
+  );
+  const workflows = useErpResource(
+    approves && access.editWorkflows ? WAITING_WORKFLOW_VERSIONS_KEY : null,
+    workflowSenders,
+  );
+  const reads = [
+    { read: rules, what: 'the changes of business rules that wait' },
+    { read: workflows, what: 'the workflow versions that wait' },
+  ];
+  const [ofRules = 0, ofWorkflows = 0] = reads.map(
+    ({ read }) => (read.data ?? []).filter((sender) => !sender || sender !== userId).length,
+  );
+  const words = waitingWords(ofRules, ofWorkflows);
   return (
     <>
-      {failure && (
-        <LoadFailed
-          quiet
-          what="the changes of business rules that wait"
-          error={failure}
-          onRetry={senders.reload}
-        />
-      )}
-      {waiting > 0 && (
+      {reads.map(({ read, what }) => {
+        const failure = read.error ?? read.lastError;
+        return (
+          failure && (
+            <LoadFailed key={what} quiet what={what} error={failure} onRetry={read.reload} />
+          )
+        );
+      })}
+      {ofRules + ofWorkflows > 0 && (
         <Notice
           compact
-          badge="Business rules"
+          badge="Automation"
           badgeTone="warning"
-          title={`${countOf(waiting, 'change')} of business rules ${waiting === 1 ? 'waits' : 'wait'} for approval`}
-          description="What decides now keeps deciding until then."
+          title={words.title}
+          description={words.description}
           actions={
             <ButtonLink size="xs" to={erpModulePath('workflow', 'logic-changes')}>
               See what waits

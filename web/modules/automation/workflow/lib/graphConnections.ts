@@ -12,7 +12,8 @@ export interface WorkflowConnection {
   readonly data?: { readonly sourceOutput?: unknown } | undefined;
 }
 
-function sourcePortOf(c: WorkflowConnection): string | null {
+/** The named exit a wire leaves by; null for the plain one. */
+export function sourcePortOf(c: WorkflowConnection): string | null {
   const port = c.data?.sourceOutput;
   return c.sourceHandle || (typeof port === 'string' && port ? port : null);
 }

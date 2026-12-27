@@ -12,6 +12,9 @@ const mocks = vi.hoisted(() => ({
   reload: vi.fn(),
   catalog: undefined as AutomationCatalog | undefined,
   catalogError: null as string | null,
+  /** The workflows with a version that waits for approval. */
+  waiting: [] as readonly { readonly workflowId: string }[],
+  waitingError: null as string | null,
   denied: new Set<string>(),
   deleteWorkflow: vi.fn(),
   createWorkflow: vi.fn(),
@@ -28,9 +31,10 @@ vi.mock('@erp-platform/api/useErpResource', () => ({
   useErpResource: (key: string | null) => {
     const own = key === 'workflow:documents';
     const catalog = key === 'workflow:automation-catalog';
+    const waiting = key === 'workflow:documents:waiting';
     return {
-      data: own ? mocks.rows : catalog ? mocks.catalog : undefined,
-      error: own ? mocks.error : catalog ? mocks.catalogError : null,
+      data: own ? mocks.rows : catalog ? mocks.catalog : waiting ? mocks.waiting : undefined,
+      error: own ? mocks.error : catalog ? mocks.catalogError : waiting ? mocks.waitingError : null,
       errorStatus: null,
       loading: false,
       reload: own ? mocks.reload : vi.fn(),
@@ -199,6 +203,8 @@ afterEach(() => {
   mocks.error = null;
   mocks.catalog = undefined;
   mocks.catalogError = null;
+  mocks.waiting = [];
+  mocks.waitingError = null;
   mocks.denied.clear();
   mocks.reload.mockClear();
   mocks.deleteWorkflow.mockReset();
@@ -311,6 +317,28 @@ describe('WorkflowListPage', () => {
     renderPage('/erp/workflow?state=off');
     expect(screen.getByText('No workflow matches this filter')).toBeTruthy();
     expect(screen.getByText('Try another name, state, app or record.')).toBeTruthy();
+  });
+
+  it('marks a workflow whose version waits for approval, and leads to where it is decided', () => {
+    mocks.rows = [ROW, { ...ORDERS, enabled: true }];
+    mocks.waiting = [{ workflowId: 'w3' }, { workflowId: 'gone' }];
+    renderPage();
+    expect(within(row('w3')).getByText('Waits for approval')).toBeTruthy();
+    expect(within(row('w1')).queryByText('Waits for approval')).toBeNull();
+    expect(screen.getByText('A version of a workflow waits for approval')).toBeTruthy();
+    expect(screen.getByRole('link', { name: 'See what waits' }).getAttribute('href')).toBe(
+      '/erp/workflow/logic-changes',
+    );
+  });
+
+  it('says when the waiting versions could not be read, and keeps the list', () => {
+    mocks.rows = [ROW];
+    const again = renderPage();
+    expect(screen.queryByText(/for approval/)).toBeNull();
+    mocks.waitingError = 'The network is down';
+    again();
+    expect(document.body.textContent).toContain('the versions that wait for approval');
+    expect(shownIds()).toEqual(['w1']);
   });
 
   it('filters as the search is typed and writes it to the URL once typing rests', async () => {

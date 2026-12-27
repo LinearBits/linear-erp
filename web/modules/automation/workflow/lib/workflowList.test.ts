@@ -83,6 +83,7 @@ const rows = workflowRows(
     summary({ id: 'welcome-mail', trigger: 'scheduled' }),
   ],
   CATALOG,
+  [{ workflowId: 'order-desk' }],
 );
 
 const EVERY: WorkflowFilter = { query: '', state: 'all', module: '', recordType: '' };
@@ -99,6 +100,7 @@ describe('workflowRows', () => {
       ['CashierSession', 'pos', 'When a till is opened'],
       ['', '', 'On a schedule'],
     ]);
+    expect(ids(rows.filter((row) => row.waits))).toEqual(['order-desk']);
   });
 
   it('leaves the app out while nobody knows which apps there are', () => {

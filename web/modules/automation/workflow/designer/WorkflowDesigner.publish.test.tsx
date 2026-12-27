@@ -87,6 +87,10 @@ vi.mock('@erp/hooks/useErpSession', () => ({
 vi.mock('@erp/hooks/useErpActionContext', () => ({
   useErpViewer: () => ({ userId: server.viewer }),
 }));
+vi.mock('@erp/hooks/useRefLabels', async (importOriginal) => ({
+  ...(await importOriginal<typeof import('@erp/hooks/useRefLabels')>()),
+  useRefLabels: () => new Map(),
+}));
 vi.mock('@erp/components/RefPicker', () => ({
   RefPicker: ({
     label,
@@ -130,14 +134,16 @@ const node = (
   data: Partial<WorkflowNodeData>,
 ): WorkflowNode => ({ id, type, position: { x: 0, y: 0 }, data: { title: id, ...data } });
 
-const MESSAGE = node('tell', 'action', {
-  title: 'Tell the buyer',
-  actionType: 'notify',
-  params: { title: 'Order confirmed', message: 'Thank you', notificationType: 'workflow' },
-});
-const graphOf = (start: Partial<WorkflowNodeData>) =>
+const graphOf = (start: Partial<WorkflowNodeData>, message = 'Thank you') =>
   canvasGraphToBackend({
-    nodes: [node('start', 'trigger', start), MESSAGE],
+    nodes: [
+      node('start', 'trigger', start),
+      node('tell', 'action', {
+        title: 'Tell the buyer',
+        actionType: 'notify',
+        params: { title: 'Order confirmed', message, notificationType: 'workflow' },
+      }),
+    ],
     edges: [{ id: 'e1', source: 'start', target: 'tell' }],
   });
 
@@ -171,6 +177,11 @@ const APPROVED = {
   publishedRevisionNumber: 4,
   hasUnpublishedChanges: false,
 } as const;
+const contentOf = (message: string) => ({
+  name: DOC.name,
+  description: '',
+  ...graphOf({ event: 'entity.created', entityType: 'SalesOrder' }, message),
+});
 const REVISIONS = [
   {
     id: 'r-4',
@@ -180,6 +191,7 @@ const REVISIONS = [
     submittedById: 'u-2',
     submittedByName: 'Mona Adel',
     createdAt: '2026-12-26T09:00:00Z',
+    content: contentOf('Thank you, {{entity.customer_name}}'),
   },
   {
     id: 'r-3',
@@ -189,6 +201,7 @@ const REVISIONS = [
     submittedById: 'u-2',
     submittedByName: 'Mona Adel',
     createdAt: '2026-12-20T09:00:00Z',
+    content: contentOf('Thank you'),
   },
 ];
 
@@ -472,6 +485,34 @@ describe('a version that waits for approval', () => {
     expect(document.body.textContent).toContain('“Thank the buyer by name”. ');
     // Nothing was said about the version before it.
     expect(screen.getByText(/^By Mona Adel/)).toBeTruthy();
+  });
+
+  it('shows whoever decides what it would change in what runs now', async () => {
+    await open(PENDING, '?versions=1');
+    const changes = screen.getByRole('list', { name: 'What would change' });
+    const [only, ...others] = within(changes).getAllByRole('listitem');
+    expect(others).toEqual([]);
+    expect(only?.textContent).toContain('Tell the buyer · Message');
+    expect(only?.textContent).toContain('Was: Thank you');
+    expect(only?.textContent).toContain('Becomes: Thank you, ‹Customer name›');
+    fireEvent.click(screen.getByRole('button', { name: 'What would change', expanded: true }));
+    expect(screen.queryByRole('list', { name: 'What would change' })).toBeNull();
+  });
+
+  it('is shown whole when nothing runs yet, and as nothing new when it says the same', async () => {
+    const [waiting, running] = REVISIONS;
+    on('GET /workflows/w1/revisions', () => ({ revisions: [waiting] }));
+    await open(PENDING, '?versions=1');
+    expect(screen.getByText('Nothing runs yet. This is the whole workflow:')).toBeTruthy();
+    const steps = within(screen.getByRole('list', { name: 'What would change' }));
+    expect(steps.getAllByRole('listitem')).toHaveLength(2);
+    cleanup();
+    resetErpResourcesForTests();
+    on('GET /workflows/w1/revisions', () => ({
+      revisions: [{ ...waiting, content: running?.content }, running],
+    }));
+    await open(PENDING, '?versions=1');
+    expect(screen.getByText('It does the same as what runs now.')).toBeTruthy();
   });
 
   it('is found by whoever opens the workflow later', async () => {

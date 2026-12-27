@@ -13,6 +13,7 @@ import {
   listWorkflowRevisions,
   PENDING_STATUS,
   restoreWorkflowRevision,
+  revisionsKey,
   type WorkflowDocument,
   type WorkflowRevision,
 } from '../lib/workflowApi';
@@ -59,7 +60,7 @@ export function RevisionsSheet({
   const viewer = useErpViewer();
   const [pending, setPending] = useState<WorkflowRevision | null>(null);
   const [restoring, setRestoring] = useState(false);
-  const revisions = useErpResource(open ? `workflow:revisions:${workflowId}` : null, (signal) =>
+  const revisions = useErpResource(open ? revisionsKey(workflowId) : null, (signal) =>
     listWorkflowRevisions(workflowId, signal),
   );
   const waiting = revisions.data?.find((rev) => rev.status === PENDING_STATUS);

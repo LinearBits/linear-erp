@@ -16,12 +16,16 @@ export interface WorkflowRow extends WorkflowSummary {
   readonly recordType: string;
   /** The app of the record or of the event; empty for neither, or while the apps are not known. */
   readonly module: string;
+  /** A version of it waits for somebody to approve it. */
+  readonly waits: boolean;
 }
 
 export function workflowRows(
   workflows: readonly WorkflowSummary[],
   catalog: Pick<AutomationCatalog, 'entities' | 'triggers'> | undefined,
+  waiting: readonly { readonly workflowId: string }[] = [],
 ): readonly WorkflowRow[] {
+  const waits = new Set(waiting.map(({ workflowId }) => workflowId));
   const moduleOfRecord = new Map(
     catalog?.entities.map((entity) => [entity.type.toLowerCase(), entity.module]),
   );
@@ -39,6 +43,7 @@ export function workflowRows(
       }),
       module:
         moduleOfRecord.get(recordType.toLowerCase()) ?? moduleOfEvent.get(workflow.trigger) ?? '',
+      waits: waits.has(workflow.id),
     };
   });
 }
