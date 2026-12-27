@@ -416,13 +416,14 @@ describe('deleteProjectById', () => {
     saveProject(docFromCurrent());
     const guestMade = currentProjectId();
     publishAccountSession({ id: 'account-a', anonymous: false });
-    // Deleting while signed in also reads, then deletes, the account's cloud copy.
+    // Deleting while signed in also reads, then deletes, the account's cloud copy,
+    // and reads the cloud's list for what other devices added.
     const cloud = vi.fn(async () => ({ ok: true }));
     vi.stubGlobal('fetch', cloud);
     try {
       expect(deleteProjectById(guestMade)).toBe(true);
       expect(loadInitialDoc().meta.id).not.toBe(guestMade);
-      await vi.waitFor(() => expect(cloud).toHaveBeenCalledTimes(2));
+      await vi.waitFor(() => expect(cloud).toHaveBeenCalledTimes(3));
     } finally {
       vi.unstubAllGlobals();
       resetAccountSessionForTests();
