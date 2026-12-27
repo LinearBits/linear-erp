@@ -53,7 +53,8 @@ export default function LettersPage() {
     known: facts.facts,
   });
 
-  const show = (next: Readonly<Record<string, string>>) => setParams(new URLSearchParams(next));
+  const show = (next: Readonly<Record<string, string>>, replace = false) =>
+    setParams(new URLSearchParams(next), { replace });
   const open = (item: TextTemplate) => {
     const usualOf = usualReader(item.category, item.id);
     const keep = named && (named === usualOf || usualOf === 'other') ? named : null;
@@ -79,7 +80,8 @@ export default function LettersPage() {
           facts={facts}
           onReader={(next, id) => {
             setChosen(next);
-            show({ letter: template.id, ...(id ? { [next]: id } : {}) });
+            // Going back to the person before would put this one's answers under their name.
+            show({ letter: template.id, ...(id ? { [next]: id } : {}) }, true);
           }}
           onBack={() => show(named ? { [named]: params.get(named) ?? '' } : {})}
         />

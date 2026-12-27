@@ -27,7 +27,7 @@ Three good things to know:
 
 - {{first_fact}}
 - {{second_fact}}
-- Questions? Answer this email. A person reads it.
+- Questions? Answer this email.
 {{#if offer}}
 
 # A small thank you
@@ -61,12 +61,10 @@ Three good things to know:
     when: 'They bought in the store and have no online account yet',
     category: 'welcome',
     payload: {
-      subject: 'See your orders and points in one place',
+      subject: 'See your orders and invoices in one place',
       message: `Hello {name},
 
-Thank you for shopping with us. You can now see your orders, invoices and points online.
-
-It takes one minute:
+Thank you for shopping with us. You can now see your orders and invoices online:
 
 1. Open the page with the button below.
 2. Sign in with this email address.
@@ -86,13 +84,13 @@ You do not need to do this to keep shopping. It only makes the next visit faster
       subject: 'New: {{headline}}',
       message: `Hello {name},
 
-{{headline}} arrived this week. You see it before most people do.
+{{headline}} is here.
 
 What is new:
 
 {{items | list}}
 
-You find everything {{place}}. The first weeks are the best time for choice in sizes and colors.`,
+You find everything {{place}}.`,
       button_label: 'See what is new',
       button_url: '{{link}}',
     },
@@ -138,7 +136,6 @@ You find everything {{place}}. The first weeks are the best time for choice in s
         label: 'When you send it',
         type: 'choice',
         optional: false,
-        defaultValue: 'starts',
         options: [
           { value: 'starts', label: 'The sale starts' },
           { value: 'ends', label: 'The last days' },
@@ -182,7 +179,7 @@ Many of you asked for {{product}}. It is back in stock {{place}}.
 {{why_good}}
 {{#if quantity}}
 
-We have {{quantity}} of them. The next delivery has no date yet.
+We have {{quantity}} of them.
 {{/if}}`,
       button_label: 'Get yours',
       button_url: '{{link}}',
@@ -216,7 +213,7 @@ We have {{quantity}} of them. The next delivery has no date yet.
       subject: '{{first_item | capitalize}} and {{second_item}} for {{price}}',
       message: `Hello {name},
 
-People who buy {{first_item}} often come back for {{second_item}}. So we put them together:
+{{first_item | capitalize}} and {{second_item}} belong together. You can now get them as a set:
 
 **Both for {{price}}** instead of {{normal_price}}, until {{end_date | date:"full"}}.${CODE_LINE}
 
@@ -284,7 +281,7 @@ A few things are better now:
 Have a look and see for yourself.
 {{/if}}
 {{#if angle is "ask"}}
-If something was not right, we would like to know. Answer this email with one line. The manager reads every answer.
+If something was not right, we would like to know. Answer this email with one line.
 {{/if}}`,
       button_label: 'Come back',
       button_url: '{{link}}',
@@ -353,7 +350,7 @@ Ask at the counter for your balance, or look it up with the button.`,
           { value: 'double', label: 'Double points' },
         ],
       },
-      date('end_date', 'Date', '@monthEnd', ['@today+7d', '@today+14d', '@monthEnd']),
+      date('end_date', 'Date', undefined, ['@today+7d', '@today+14d', '@monthEnd']),
       {
         key: 'rule',
         label: 'What points are worth',
@@ -377,7 +374,7 @@ You are one of the people who keep {{company}} going, and we do not say thank yo
 {{highlight}}
 {{#if gift}}
 
-On your next visit, {{gift}}. Just say your name at the counter.
+On your next visit, {{gift}}.
 {{/if}}
 
 See you soon,

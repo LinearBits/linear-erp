@@ -124,13 +124,9 @@ export function LetterPaper({
         <div aria-hidden="true" style={{ height: '35mm' }} />
       )}
       <p style={{ ...S.block, textAlign: 'end' }}>
-        <bdi>{date}</bdi>
-        {reference && (
-          <>
-            <br />
-            <bdi style={{ color: MUTED, fontSize: 13 }}>{`Ref: ${reference}`}</bdi>
-          </>
-        )}
+        {date && <bdi>{date}</bdi>}
+        {date && reference && <br />}
+        {reference && <bdi style={{ color: MUTED, fontSize: 13 }}>{`Ref: ${reference}`}</bdi>}
       </p>
       {letter.to.trim() && <p style={{ ...S.block, marginBottom: 20 }}>{say(letter.to)}</p>}
       {letter.subject.trim() && (

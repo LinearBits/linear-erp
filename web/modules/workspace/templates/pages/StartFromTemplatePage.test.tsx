@@ -1,9 +1,10 @@
 // @vitest-environment happy-dom
-import { cleanup, fireEvent, render, screen, within } from '@testing-library/react';
+import { act, cleanup, fireEvent, render, screen, within } from '@testing-library/react';
 import { MemoryRouter, useLocation } from 'react-router-dom';
 import { PackageIcon } from 'lucide-react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import type { PlatformModule } from '@linearbits/sdk';
+import { resetTemplateLibrariesForTests, templateLibrary } from '@/lib/templates';
 import { resetErpResourcesForTests } from '@erp-platform/api/useErpResource';
 import { ErpRegistryContext } from '@erp/components/registryContext';
 import type { ErpEntitySurface } from '@erp/kit/entity';
@@ -78,6 +79,8 @@ afterEach(() => {
   cleanup();
   vi.restoreAllMocks();
   resetErpResourcesForTests();
+  resetTemplateLibrariesForTests();
+  localStorage.clear();
 });
 
 describe('StartFromTemplatePage', () => {
@@ -90,6 +93,18 @@ describe('StartFromTemplatePage', () => {
     expect(kinds.queryByRole('button', { name: /Attributes/ })).toBeNull();
     fireEvent.click(await screen.findByRole('button', { name: 'Fresh food' }));
     expect(address()).toBe('/erp/catalog/products?new=1&template=fresh');
+  });
+
+  it('counts and finds the first one of your own as soon as it is saved', async () => {
+    show();
+    await screen.findByRole('button', { name: 'Units 1' });
+    const mine = templateLibrary('erp', 'entity:products');
+    act(() => void mine.save({ title: 'Weekly box', payload: { reorder_point: 4 } }));
+    expect(await screen.findByRole('button', { name: 'Products 3' })).toBeTruthy();
+    fireEvent.change(screen.getByRole('searchbox', { name: 'Search every template' }), {
+      target: { value: 'weekly' },
+    });
+    expect(screen.getByRole('link', { name: /Weekly box/ })).toBeTruthy();
   });
 
   it('shows another kind when it is chosen', async () => {

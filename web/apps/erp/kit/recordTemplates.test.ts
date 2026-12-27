@@ -5,6 +5,7 @@ import {
   fieldPlaceholder,
   keepableValues,
   movingDay,
+  movingWording,
   pickValues,
   recordFacts,
   resolveRecordValues,
@@ -194,6 +195,57 @@ describe('laying a template over a form', () => {
     expect(
       draftRecord([...fields, json], { ...initial, title: ' Ana ', auto_renew: true, config: '{' }),
     ).toEqual({ title: 'Ana', auto_renew: true });
+  });
+});
+
+describe('a template made from a form that started from one', () => {
+  const values = {
+    title: 'Rent for {{@month}}',
+    end_date: '@monthEnd',
+    signed_on: '@today+2d',
+    kickoff: '@today+1dT10:00',
+    notes: 'Paid by bank transfer',
+  };
+  const { fields } = CONTRACT;
+  const initial = initialDraft(fields, null, null);
+  const laid = applyTemplateValues({
+    fields,
+    initial,
+    base: initial,
+    draft: initial,
+    values: resolveRecordValues(values),
+  });
+  const saved = (typed: Record<string, string>) => {
+    const draft = { ...laid.draft, ...typed };
+    return keepableValues(CONTRACT, draftRecord(fields, draft), {
+      wording: movingWording(fields, values, laid.base, draft),
+    }).map(({ key, value, keep }) => [key, value, keep]);
+  };
+
+  it('keeps the words and dates that move, ticked', () => {
+    expect(saved({})).toEqual([
+      ['title', 'Rent for {{@month}}', true],
+      ['end_date', '@monthEnd', true],
+      ['signed_on', '@today+2d', true],
+      ['kickoff', '@today+1dT10:00', true],
+      ['notes', 'Paid by bank transfer', true],
+    ]);
+  });
+
+  it('keeps what was typed instead as it was typed', () => {
+    const kept = saved({ title: 'Garage rent, spring', kickoff: '2031-03-04T09:00' });
+    expect(kept).toContainEqual(['title', 'Garage rent, spring', false]);
+    expect(kept).toContainEqual(['kickoff', new Date('2031-03-04T09:00').toISOString(), false]);
+    expect(kept).toContainEqual(['end_date', '@monthEnd', true]);
+  });
+
+  it('keeps a moving date that is the form’s own date only today', () => {
+    const wording = { end_date: '@monthEnd' };
+    const defaults = { end_date: '2026-12-31' };
+    const shown = keepableValues(CONTRACT, defaults, { today: '2026-12-31', defaults, wording });
+    expect(shown).toMatchObject([
+      { value: '@monthEnd', display: expect.stringMatching(/31/) as string, keep: true },
+    ]);
   });
 });
 

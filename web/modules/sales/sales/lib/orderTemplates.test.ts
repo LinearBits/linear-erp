@@ -6,6 +6,7 @@ import {
   describeOrderTemplate,
   kindsFor,
   layOrderTemplate,
+  orderTemplateElsewhere,
   orderTemplateValues,
   takeKeptValues,
   templateKinds,
@@ -63,12 +64,24 @@ describe('documents to start from', () => {
     expect(problems).toEqual([]);
     expect(new Set(ORDER_TEMPLATES.map((item) => item.title)).size).toBe(ORDER_TEMPLATES.length);
   });
+
+  it('change payment terms only when they are about them, and promise no number nobody gave', () => {
+    const paying = ORDER_TEMPLATES.filter(({ payload }) => 'payment_terms' in payload);
+    expect(paying.map((item) => item.title)).toEqual(['Pay before shipping']);
+    expect(paying[0]?.description).toContain('Payment terms become “Due on receipt”');
+    for (const { id, description = '', payload } of ORDER_TEMPLATES) {
+      const { terms = '', terms_and_conditions = '', notes = '', deposit_percent } = payload;
+      const said = `${String(terms)} ${String(terms_and_conditions)} ${String(notes)}`;
+      for (const number of said.match(/\d+%?/g) ?? []) expect(description, id).toContain(number);
+      if (deposit_percent) expect(description, id).toMatch(/\d+%|half/i);
+    }
+  });
 });
 
 describe('laying a template over a document', () => {
   it('fills the form and writes the month on the line', () => {
     const { draft } = lay('retainer-invoice', 'Invoice');
-    expect(draft.fields['payment_terms']).toBe('net_15');
+    expect(draft.fields['payment_terms']).toBe('');
     expect(draft.lines).toMatchObject([
       { description: 'Retainer for June 2026', quantity: 1, unitPrice: 0, manualPrice: false },
     ]);
@@ -106,19 +119,29 @@ describe('laying a template over a document', () => {
       'Rent for June 2026',
       'Service charge for June 2026',
     ]);
-    expect(second.draft.fields['payment_terms']).toBe('net_7');
     expect(second.draft.notes).toBe('');
 
     const none = layOrderTemplate({
       id: null,
       values: null,
       kind: 'Invoice',
-      draft: lay('rent-invoice', 'Invoice').draft,
+      draft: lay('deposit-invoice', 'Invoice').draft,
       start,
-      laid: lay('rent-invoice', 'Invoice').laid,
+      laid: lay('deposit-invoice', 'Invoice').laid,
       allowed: () => true,
     });
-    expect(none.draft.fields['payment_terms']).toBe('');
+    expect(none.draft.notes).toBe('');
+  });
+
+  it('asks for one deposit: the amount that was typed, not the template’s percent as well', () => {
+    const typed = { ...start, fields: { ...start.fields, deposit_amount: '200' } };
+    const { draft, laid } = lay('event-quote', 'Quotation', typed);
+    expect(draft.fields).toMatchObject({ deposit_amount: '200', deposit_percent: '' });
+    expect(laid.kept.map((field) => field.label)).toEqual(['Deposit']);
+    expect(takeKeptValues(draft, laid).fields).toMatchObject({
+      deposit_amount: '',
+      deposit_percent: '50',
+    });
   });
 
   it('leaves out a field the role does not see', () => {
@@ -194,6 +217,50 @@ describe('keeping a document as a template', () => {
     expect(fields.find((field) => field.key === 'due_at')?.display).toBe(
       '30 days after you use it',
     );
+  });
+
+  it('keeps the month and the days of the template it started from moving', () => {
+    const first = lay('rent-invoice', 'Invoice');
+    const [rent, charge] = first.draft.lines;
+    const priced = {
+      ...first.draft,
+      lines: [
+        { ...rent!, unitPrice: 900, manualPrice: true },
+        { ...charge!, description: 'Service charge, block B' },
+      ],
+    };
+    const own = orderTemplateValues('Invoice', priced, 'USD', TODAY, first.laid)!;
+    expect(own['lines']).toEqual([
+      { description: 'Rent for {{@month}}', quantity: 1 },
+      { description: 'Service charge, block B', quantity: 1 },
+    ]);
+    // A priced line that stays when another template is picked still knows its month.
+    const second = lay('deposit-invoice', 'Invoice', priced, first.laid);
+    const again = orderTemplateValues('Invoice', second.draft, 'USD', TODAY, second.laid)!;
+    expect(again['lines']).toContainEqual({ description: 'Rent for {{@month}}', quantity: 1 });
+
+    const bulk = lay('bulk-quote', 'Quotation');
+    expect(orderTemplateValues('Quotation', bulk.draft, 'USD', TODAY, bulk.laid)).toMatchObject({
+      valid_until: '@monthEnd',
+    });
+    const moved = { ...bulk.draft, fields: { ...bulk.draft.fields, valid_until: '2026-06-22' } };
+    expect(orderTemplateValues('Quotation', moved, 'USD', TODAY, bulk.laid)).toMatchObject({
+      valid_until: '@today+7d',
+    });
+  });
+
+  it('starts nothing of this company in another one', () => {
+    const own = { ...values, kinds: ['Invoice'], warehouse_id: 'w1', deposit_amount: 20 };
+    expect(orderTemplateElsewhere(own)).toEqual({
+      kinds: ['Invoice'],
+      currency: 'EUR',
+      due_at: '@today+30d',
+      payment_terms: 'net_30',
+      notes: 'Thank you',
+      lines: [{ description: 'Fitting', quantity: 1 }],
+    });
+    const products = { kinds: ['Invoice'], customerId: 'c1', lines: [{ productId: 'p1' }] };
+    expect(orderTemplateElsewhere(products)).toBeNull();
   });
 
   it('never brings back the price of a product', () => {

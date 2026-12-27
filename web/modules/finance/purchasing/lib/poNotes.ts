@@ -83,7 +83,7 @@ export const PO_NOTE_LIBRARY: readonly NoteTemplate[] = [
     'arrival',
     'Book a delivery slot',
     'You receive many deliveries a day',
-    'Book a delivery slot with {{contact}}, {{phone}}, at least {{hours}} hours before. Without a slot the driver may have to wait.',
+    'Book a delivery slot with {{contact}}, {{phone}}, at least {{hours}} hours before.',
     [
       contact,
       phone,
@@ -111,7 +111,7 @@ export const PO_NOTE_LIBRARY: readonly NoteTemplate[] = [
     'arrival',
     'Deliver in parts',
     'You have no room for everything at once',
-    'Deliver in {{parts}} parts: the first on {{first_date}}, the rest {{interval}}. The price stays the same for all parts.',
+    'Deliver in {{parts}} parts: the first on {{first_date}}, the rest {{interval}}.',
     [
       { key: 'parts', label: 'Number of parts', type: 'number', options: picks('2', '3', '4') },
       { key: 'first_date', label: 'First delivery', type: 'date', options: picks('@today+1w') },
@@ -128,7 +128,7 @@ export const PO_NOTE_LIBRARY: readonly NoteTemplate[] = [
     'quality',
     'Keep it cold',
     'Food, medicine or flowers',
-    'Keep the goods between {{low}} °C and {{high}} °C all the way. Bring the temperature record. We refuse goods that arrive warmer.',
+    'Keep the goods between {{low}} °C and {{high}} °C all the way. Bring the temperature record.',
     [
       { key: 'low', label: 'Coldest, in °C', type: 'number', options: picks('-22', '2') },
       { key: 'high', label: 'Warmest, in °C', type: 'number', options: picks('-18', '8') },
@@ -147,7 +147,7 @@ export const PO_NOTE_LIBRARY: readonly NoteTemplate[] = [
     'quality',
     'Papers with the goods',
     'You must be able to prove quality or origin',
-    'Send these papers with the delivery: {{papers}}. We cannot accept the goods without them.',
+    'Send these papers with the delivery: {{papers}}.',
     [
       {
         key: 'papers',

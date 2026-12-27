@@ -4,6 +4,7 @@ import {
   describePurchaseTemplate,
   layPurchaseTemplate,
   ORDER_FIELDS,
+  purchaseTemplateElsewhere,
   purchaseTemplateRows,
   purchaseTemplateValues,
   REQUEST_FIELDS,
@@ -41,6 +42,10 @@ describe('purchases to start from', () => {
     }
     expect(new Set(starts.map((item) => item.id)).size).toBe(starts.length);
   });
+});
+
+it('leaves the terms of a purchase order to the supplier', () => {
+  expect(ORDER_STARTS.filter(({ payload }) => 'terms' in payload)).toEqual([]);
 });
 
 describe('keeping a purchase as a template', () => {
@@ -89,6 +94,43 @@ describe('keeping a purchase as a template', () => {
       'expected',
     ]);
     expect(purchaseTemplateRows(values)).toContainEqual({ product: 'p1' });
+  });
+
+  it('keeps the month and the days of the template it started from moving', () => {
+    const lay = (starts: typeof ORDER_STARTS, id: string, fields: typeof ORDER_FIELDS) =>
+      layPurchaseTemplate({
+        id,
+        values: starts.find((item) => item.id === id)!.payload,
+        fields,
+        form: Object.fromEntries(fields.map((field) => [field.key, ''])),
+        laid: null,
+        today: TODAY,
+      });
+    const { form, laid } = lay(ORDER_STARTS, 'monthly-order', ORDER_FIELDS);
+    expect(form['notes']).toContain('Monthly order for July 2026');
+    expect(purchaseTemplateValues(ORDER_FIELDS, form, [], TODAY, laid)).toMatchObject({
+      expected: '@monthStart+1m',
+      notes: expect.stringContaining('Monthly order for {{@month+1m}}') as string,
+    });
+    const typed = { ...form, expected: '2026-06-22', notes: 'Call first' };
+    expect(purchaseTemplateValues(ORDER_FIELDS, typed, [], TODAY, laid)).toEqual({
+      expected: '@today+7d',
+      notes: 'Call first',
+    });
+    const rfq = lay(RFQ_STARTS, 'compare-prices', RFQ_FIELDS);
+    expect(purchaseTemplateValues(RFQ_FIELDS, rfq.form, [], TODAY, rfq.laid)).toMatchObject({
+      title: 'Price comparison, {{@month}}',
+    });
+  });
+
+  it('starts nothing of this company in another one', () => {
+    expect(purchaseTemplateElsewhere({ ...values, address: '4 River Road' })).toEqual({
+      expected: '@today+14d',
+      terms: 'net_30',
+      notes: 'Call first',
+    });
+    const products = { lines: values['lines'], supplier: 's1', suppliers: ['s1'] };
+    expect(purchaseTemplateElsewhere(products)).toBeNull();
   });
 
   it('keeps the asked suppliers of an RFQ as a list', () => {

@@ -252,7 +252,7 @@ export const CUSTOMER_GROUP_PRESETS: readonly ErpFormPreset[] = [
       name: 'Schools and charities',
       discount_percentage: 10,
       is_active: true,
-      description: 'Proof seen before joining the group.',
+      description: 'Schools, charities and other nonprofit buyers.',
     },
   },
   {
@@ -271,12 +271,12 @@ export const CUSTOMER_GROUP_PRESETS: readonly ErpFormPreset[] = [
     id: 'students-10',
     label: 'Students and seniors, 10% off',
     category: 'People',
-    description: 'Show a card at the till.',
+    description: 'Ask for a card at the till.',
     values: {
       name: 'Students and seniors',
       discount_percentage: 10,
       is_active: true,
-      description: 'Card shown at the till.',
+      description: 'Students and seniors.',
     },
   },
   {
@@ -335,7 +335,7 @@ export const CUSTOMER_GROUP_STARTERS: readonly ErpStarterTemplate[] = [
       name: 'Schools and charities',
       discount_percentage: 0,
       is_active: true,
-      description: 'Proof seen before joining the group.',
+      description: 'Schools, charities and other nonprofit buyers.',
     },
   },
 ];

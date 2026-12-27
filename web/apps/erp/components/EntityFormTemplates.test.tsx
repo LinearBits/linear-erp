@@ -5,6 +5,17 @@ import { resetTemplateLibrariesForTests, templateLibrary } from '@/lib/templates
 import type { ErpEntitySurface } from '@erp/kit/entity';
 import { EntityForm } from './EntityForm';
 
+const open = vi.hoisted(() => ({ company: undefined as string | undefined }));
+vi.mock('@erp/hooks/useErpSession', async (importOriginal) => ({
+  ...(await importOriginal<typeof import('@erp/hooks/useErpSession')>()),
+  useErpCompany: () => (open.company ? { id: open.company, name: '', isDefault: true } : undefined),
+}));
+vi.mock('./RefPicker', () => ({
+  RefPicker: ({ label, value }: { label: string; value: string }) => (
+    <input aria-label={label} readOnly value={value} />
+  ),
+}));
+
 const surface: ErpEntitySurface = {
   id: 'products',
   title: 'Products',
@@ -36,6 +47,7 @@ const library = () => templateLibrary('erp', 'entity:Product');
 beforeEach(() => {
   localStorage.clear();
   resetTemplateLibrariesForTests();
+  open.company = undefined;
 });
 afterEach(cleanup);
 
@@ -184,5 +196,95 @@ describe('templates on a create form', () => {
       />,
     );
     expect(screen.queryByRole('region', { name: 'Templates' })).toBeNull();
+  });
+
+  it('leaves out what a template points at in another company, and says so', async () => {
+    const withCategory: ErpEntitySurface = {
+      ...surface,
+      fields: [
+        ...surface.fields,
+        { key: 'category_id', label: 'Category', type: 'ref', refEntity: 'Category' },
+        { key: 'tax_id', label: 'Tax number', type: 'text' },
+      ],
+    };
+    const show = () =>
+      render(<EntityForm formId="f" surface={withCategory} record={null} onSubmit={vi.fn()} />);
+    const values = () => [field('Unit').value, field('Category').value, field('Tax number').value];
+    open.company = 'co-1';
+    show();
+    type('Unit', 'visit');
+    fireEvent.click(screen.getByRole('button', { name: 'Save as template' }));
+    const dialog = within(await screen.findByRole('dialog', { name: 'Save as template' }));
+    fireEvent.change(dialog.getByRole('textbox', { name: /^Name/ }), {
+      target: { value: 'Visit' },
+    });
+    fireEvent.click(dialog.getByRole('button', { name: 'Save template' }));
+    const saved = library().getState().items[0]!;
+    library().save({
+      ...saved,
+      payload: { ...(saved.payload as object), category_id: 'cat-1', tax_id: '555-1' },
+    });
+    cleanup();
+
+    show();
+    fireEvent.click(screen.getByRole('button', { name: 'Visit' }));
+    expect(values()).toEqual(['visit', 'cat-1', '']);
+    expect(screen.queryByText(/another company/)).toBeNull();
+    cleanup();
+
+    open.company = 'co-2';
+    show();
+    fireEvent.click(screen.getByRole('button', { name: 'Visit' }));
+    expect(values()).toEqual(['visit', '', '']);
+    expect(screen.getByRole('status').textContent).toBe(
+      'Saved in another company, so the records picked in Category are left out.',
+    );
+  });
+
+  it('keeps a save shortcut pressed in a template dialog away from the record', async () => {
+    const submit = vi.fn();
+    render(<EntityForm formId="f" surface={surface} record={null} onSubmit={submit} />);
+    type('Name', 'Site visit');
+    fireEvent.click(screen.getByRole('button', { name: 'Save as template' }));
+    const dialog = await screen.findByRole('dialog', { name: 'Save as template' });
+    const name = within(dialog).getByRole('textbox', { name: /^Name/ });
+    fireEvent.keyDown(name, { key: 'Enter', metaKey: true });
+    fireEvent.keyDown(name, { key: 's', ctrlKey: true });
+    expect(submit).not.toHaveBeenCalled();
+    fireEvent.click(within(dialog).getByRole('button', { name: 'Cancel' }));
+
+    fireEvent.keyDown(field('Name'), { key: 's', ctrlKey: true });
+    expect(submit).toHaveBeenCalledWith({ name: 'Site visit', taxable: false });
+  });
+
+  it('keeps the moving month of a template in the one saved from it', async () => {
+    const rent: ErpEntitySurface = {
+      ...surface,
+      id: 'rents',
+      entity: 'Rent',
+      presets: [
+        {
+          id: 'rent',
+          label: 'Rent',
+          values: { name: 'Rent for {{@month}}', brand: 'Due by {{@monthEnd}}', unit: 'month' },
+        },
+      ],
+    };
+    render(<EntityForm formId="f" surface={rent} record={null} onSubmit={vi.fn()} />);
+    fireEvent.click(screen.getByRole('button', { name: 'Rent' }));
+    expect(field('Name').value).toMatch(/^Rent for \p{L}+ \d{4}$/u);
+    type('Brand', 'Due on Friday');
+    fireEvent.click(screen.getByRole('button', { name: 'Save as template' }));
+    const dialog = within(await screen.findByRole('dialog', { name: 'Save as template' }));
+    const name = dialog.getByRole<HTMLInputElement>('textbox', { name: /^Name/ });
+    expect(name.value).toBe('');
+    fireEvent.change(name, { target: { value: 'Garage' } });
+    fireEvent.click(dialog.getByRole('button', { name: 'Save template' }));
+    expect(templateLibrary('erp', 'entity:Rent').getState().items).toMatchObject([
+      {
+        title: 'Garage',
+        payload: { name: 'Rent for {{@month}}', brand: 'Due on Friday', unit: 'month' },
+      },
+    ]);
   });
 });

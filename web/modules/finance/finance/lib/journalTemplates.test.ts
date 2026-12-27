@@ -5,6 +5,7 @@ import { emptyLine, type JournalLineDraft } from './journalDraft';
 import { JOURNAL_PRESETS } from './journalPresets';
 import {
   describeJournalTemplate,
+  journalTemplateElsewhere,
   journalTemplateValues,
   layJournalTemplate,
   redateJournal,
@@ -146,6 +147,54 @@ describe('keeping a journal as a template', () => {
     ]);
     expect(fields.find((field) => field.key === 'lines')?.display).toBe('Costs, Bank');
     expect(journalTemplateValues(start, [emptyLine(), emptyLine()])).toBeNull();
+  });
+
+  it('names the month of the next journal when it started from a template that does', () => {
+    const { header, lines: written, laid } = lay('accrued-expense');
+    const [debit, credit] = written;
+    const own = journalTemplateValues(
+      header,
+      [{ ...debit!, debit: '80' }, credit!],
+      '2026-06-15',
+      laid,
+    )!;
+    expect(own['description']).toBe('Accrued expense for {{@month}}');
+    const moved = redateJournal({ ...header, journal_date: '2026-05-31' }, laid);
+    expect(
+      journalTemplateValues(moved.header, written, '2026-06-15', moved.laid)?.['description'],
+    ).toBe('Accrued expense for {{@month}}');
+    const typed = { ...header, description: 'Power bill' };
+    expect(journalTemplateValues(typed, written, '2026-06-15', laid)?.['description']).toBe(
+      'Power bill',
+    );
+  });
+
+  it('still asks for the total and the months of a cost to spread', () => {
+    const { header, lines: written, laid } = lay('spread-prepaid');
+    const own = journalTemplateValues(header, written, '2026-06-15', laid)!;
+    expect(own['spread']).toBe(true);
+    expect(describeJournalTemplate(() => '')(own)).toContainEqual(
+      expect.objectContaining({ key: 'spread', keep: true, value: true }),
+    );
+    const { laid: other } = lay('accrued-expense', start, written, laid);
+    expect(journalTemplateValues(header, written, '2026-06-15', other)).not.toHaveProperty(
+      'spread',
+    );
+  });
+
+  it('leaves the accounts, cost centers and amounts of its company out in another', () => {
+    const [first, second] = lines;
+    const own = journalTemplateValues(
+      { ...start, description: 'Cleaning' },
+      [{ ...first!, cost_center_id: 'cc1' }, second!],
+      '2026-06-15',
+    )!;
+    expect(journalTemplateElsewhere(own)).toEqual({
+      type: 'general',
+      description: 'Cleaning',
+      lines: [{ memo: 'Cleaning', side: 'debit' }, { side: 'credit' }],
+    });
+    expect(journalTemplateElsewhere({ type: 'general', lines: [{ account: 'bank' }] })).toBeNull();
   });
 
   it('comes back with its sides, and with amounts only when they were kept', () => {

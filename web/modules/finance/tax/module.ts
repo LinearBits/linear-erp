@@ -2,7 +2,6 @@ import { LayoutDashboardIcon, PercentIcon } from 'lucide-react';
 import { defineEntitySurface } from '@erp/kit/entity';
 import { COUNTRY_CODE_OPTIONS } from '@erp/kit/formDefaults';
 import { defineModule } from '@linearbits/sdk';
-import { TAX_CATEGORY_OPTIONS } from './lib/formChoices';
 
 /**
  * Tax (linear-erp `domains/tax`). Prices are tax-exclusive: the rates of the
@@ -90,9 +89,8 @@ export default defineModule({
           label: 'Tax category',
           type: 'text',
           column: false,
-          hint: 'Optional: only products of this tax category are taxed at this rate.',
+          hint: 'Leave it empty to tax everything. With a category, the rate is added to the others for products of that category only.',
           placeholder: 'food',
-          suggestions: TAX_CATEGORY_OPTIONS,
         },
       ],
     }),
@@ -111,7 +109,6 @@ export default defineModule({
       allowEdit: true,
       allowDelete: true,
       loadStarterTemplates: () => import('./lib/taxPresets').then((m) => m.TAX_ZONE_STARTERS),
-      loadPresets: () => import('./lib/taxPresets').then((m) => m.TAX_ZONE_PRESETS),
       fields: [
         {
           key: 'name',

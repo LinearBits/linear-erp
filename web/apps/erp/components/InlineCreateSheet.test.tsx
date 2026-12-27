@@ -100,6 +100,51 @@ describe('InlineCreateSheet', () => {
     );
   });
 
+  it('sends a template’s hidden end time as the same local time as its start', async () => {
+    const surface: ErpEntitySurface = {
+      id: 'events',
+      entity: 'Event',
+      title: 'Events',
+      noun: 'Event',
+      resource: 'events',
+      titleField: 'name',
+      allowCreate: true,
+      presets: [
+        {
+          id: 'evening',
+          label: 'Evening',
+          values: { starts_at: '2027-01-09T17:00', ends_at: '2027-01-09T20:00', places: '40' },
+        },
+      ],
+      fields: [
+        { key: 'name', label: 'Name', type: 'text', required: true },
+        { key: 'starts_at', label: 'Starts', type: 'datetime', required: true },
+        { key: 'room', label: 'Room', type: 'text' },
+        { key: 'ends_at', label: 'Ends', type: 'datetime' },
+        { key: 'places', label: 'Places', type: 'integer' },
+      ],
+    };
+    render(
+      <InlineCreateSheet
+        open
+        surface={surface}
+        initialQuery="Tasting"
+        onClose={vi.fn()}
+        onCreated={vi.fn()}
+      />,
+    );
+    fireEvent.click(screen.getByRole('button', { name: 'Evening' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Create event' }));
+    await waitFor(() =>
+      expect(createEntity).toHaveBeenCalledWith('Event', {
+        name: 'Tasting',
+        starts_at: new Date('2027-01-09T17:00').toISOString(),
+        ends_at: new Date('2027-01-09T20:00').toISOString(),
+        places: 40,
+      }),
+    );
+  });
+
   it('asks before typed details are lost, but not for the prefilled name', () => {
     const onClose = vi.fn();
     render(

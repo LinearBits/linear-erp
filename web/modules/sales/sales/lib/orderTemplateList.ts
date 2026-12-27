@@ -19,20 +19,21 @@ const line = (description: string, quantity = 1) => ({ description, quantity });
 /**
  * Documents to start from. They hold no price and no customer: quotations and
  * orders sell products, which are picked on their lines, and an invoice may
- * have lines in words alone.
+ * have lines in words alone. Payment terms come from the customer unless the
+ * title is about them, and a text promises only what the description says.
  */
 const STARTING_DOCUMENTS: readonly StartingDocument[] = [
   {
     id: 'service-quote',
     title: 'Service quote',
-    description: 'Work at an agreed price, with a third asked for before it starts.',
+    description: 'Work at an agreed price: 30% before it starts, the rest when it is finished.',
     category: QUOTES,
     kinds: ['Quotation'],
     values: {
       valid_until: '@today+30d',
       deposit_percent: 30,
       terms:
-        'The price covers the work listed above. Anything extra is agreed in writing before we start it.\nWork is booked once the deposit is paid. The balance is due when the work is finished.',
+        'The price covers the work listed above.\nWork is booked once the deposit is paid. The balance is due when the work is finished.',
     },
   },
   {
@@ -43,22 +44,20 @@ const STARTING_DOCUMENTS: readonly StartingDocument[] = [
     kinds: ['Quotation'],
     values: {
       valid_until: '@today+14d',
-      terms:
-        'Prices are held until the date above. Items are set aside once you confirm the order.\nDelivery is not included unless it is listed above.',
+      terms: 'Prices are held until the date above.',
     },
   },
   {
     id: 'project-quote',
     title: 'Project quote in stages',
-    description: 'A longer job paid in three parts as it moves along.',
+    description: 'A longer job paid in three parts: 40% to start, 30% halfway and 30% at the end.',
     category: QUOTES,
     kinds: ['Quotation'],
     values: {
       valid_until: '@today+30d',
       deposit_percent: 40,
       terms:
-        'Payment in three parts: 40% to start, 30% halfway, and 30% when the work is handed over.\nThe timeline starts when we have the deposit and everything we need from you.',
-      notes: 'Each stage is shown to you for approval before the next one begins.',
+        'Payment in three parts: 40% to start, 30% halfway, and 30% when the work is handed over.',
     },
   },
   {
@@ -70,8 +69,7 @@ const STARTING_DOCUMENTS: readonly StartingDocument[] = [
     values: {
       valid_until: '@today+14d',
       deposit_percent: 50,
-      terms:
-        'We start making your order once you approve the final details and pay the deposit.\nColors and sizes can vary slightly from samples and pictures.',
+      terms: 'We start making your order once the deposit is paid.',
     },
   },
   {
@@ -82,21 +80,19 @@ const STARTING_DOCUMENTS: readonly StartingDocument[] = [
     kinds: ['Quotation'],
     values: {
       valid_until: '@today+14d',
-      terms:
-        'This is an estimate. If we find more work than expected, we call you with a new price before going on.\nParts we replace are kept for you to see until you collect the item.',
+      terms: 'This is an estimate. The price can change once we have opened the item.',
     },
   },
   {
     id: 'event-quote',
     title: 'Event quote',
-    description: 'A date held for a week, confirmed with a deposit.',
+    description: 'A date held for a week, confirmed with a 50% deposit.',
     category: QUOTES,
     kinds: ['Quotation'],
     values: {
       valid_until: '@today+7d',
       deposit_percent: 50,
-      terms:
-        'Your date is held until this quotation ends and is booked when the deposit is paid.\nPlease confirm the final number of guests 7 days before the event.',
+      terms: 'Your date is held until this quotation ends and is booked when the deposit is paid.',
     },
   },
   {
@@ -107,22 +103,19 @@ const STARTING_DOCUMENTS: readonly StartingDocument[] = [
     kinds: ['Quotation'],
     values: {
       valid_until: '@monthEnd',
-      deposit_percent: 25,
-      terms:
-        'These prices are for the full quantities above. A smaller order is priced again.\nLarge orders can arrive in more than one delivery.',
+      terms: 'These prices are for the full quantities above.',
     },
   },
   {
     id: 'wholesale-order',
     title: 'Wholesale order',
-    description: 'A trade customer paying in 30 days, delivered in two weeks.',
+    description: 'A trade customer, delivered in two weeks.',
     category: ORDERS,
     kinds: ['SalesOrder'],
     values: {
       delivery_date: '@today+14d',
-      payment_terms: 'net_30',
       terms_and_conditions:
-        'Please check the cartons against the delivery note on arrival and tell us about shortages within 3 days.',
+        'Please check the cartons against the delivery note on arrival and tell us about any shortage.',
     },
   },
   {
@@ -133,28 +126,26 @@ const STARTING_DOCUMENTS: readonly StartingDocument[] = [
     kinds: ['SalesOrder'],
     values: {
       delivery_date: '@today+2d',
-      payment_terms: 'immediate',
       notes: 'Rush order. Pick and pack this one first and call the customer when it leaves.',
     },
   },
   {
     id: 'preorder',
     title: 'Preorder',
-    description: 'Goods that have not arrived yet, with a part paid now.',
+    description: 'Goods that have not arrived yet: 25% now, the rest when they arrive.',
     category: ORDERS,
     kinds: ['SalesOrder'],
     values: {
       deposit_percent: 25,
-      payment_terms: 'immediate',
       notes: 'Preorder. Delivery is arranged when the goods arrive.',
-      terms_and_conditions:
-        'The balance is due when the goods arrive. We write to you with the delivery day as soon as we have it.',
+      terms_and_conditions: 'The balance is due when the goods arrive.',
     },
   },
   {
     id: 'pay-first-order',
     title: 'Pay before shipping',
-    description: 'A first order, or a customer without credit: paid in full, then sent.',
+    description:
+      'Payment terms become “Due on receipt” with 100% asked for up front. The order ships once it is paid.',
     category: ORDERS,
     kinds: ['SalesOrder'],
     values: {
@@ -171,20 +162,18 @@ const STARTING_DOCUMENTS: readonly StartingDocument[] = [
     kinds: ['SalesOrder'],
     values: {
       delivery_date: '@tomorrow',
-      payment_terms: 'immediate',
       notes: 'The customer collects this order. Keep it at the counter and check the name.',
     },
   },
   {
     id: 'weekly-order',
     title: 'Weekly standing order',
-    description: 'The usual goods for next Monday, billed by the week.',
+    description: 'The usual goods for next Monday.',
     category: ORDERS,
     kinds: ['SalesOrder'],
     values: {
       delivery_date: '@next:monday',
-      payment_terms: 'net_7',
-      notes: 'Weekly order. Changes for the next week are due by Thursday noon.',
+      notes: 'Weekly order.',
     },
   },
   {
@@ -196,18 +185,16 @@ const STARTING_DOCUMENTS: readonly StartingDocument[] = [
     values: {
       delivery_date: '@today+42d',
       deposit_percent: 50,
-      payment_terms: 'immediate',
       notes: 'Made to order. Attach the approved drawing or sample before work starts.',
     },
   },
   {
     id: 'deposit-invoice',
     title: 'Deposit invoice',
-    description: 'The first payment of a job, due straight away.',
+    description: 'The first payment of a job. The note says it is taken off the final invoice.',
     category: INVOICES,
     kinds: ['Invoice'],
     values: {
-      payment_terms: 'immediate',
       lines: [line('Deposit to book the work')],
       notes: 'This amount is taken off the final invoice.',
     },
@@ -219,9 +206,8 @@ const STARTING_DOCUMENTS: readonly StartingDocument[] = [
     category: INVOICES,
     kinds: ['Invoice'],
     values: {
-      payment_terms: 'net_7',
       lines: [line('Balance on completion')],
-      notes: 'Thank you for your business. The deposit has already been taken off.',
+      notes: 'Thank you for your business.',
     },
   },
   {
@@ -231,9 +217,7 @@ const STARTING_DOCUMENTS: readonly StartingDocument[] = [
     category: INVOICES,
     kinds: ['Invoice'],
     values: {
-      payment_terms: 'net_15',
       lines: [line('Retainer for {{@month}}')],
-      notes: 'Hours that are not used do not carry over unless we agreed otherwise.',
     },
   },
   {
@@ -243,9 +227,7 @@ const STARTING_DOCUMENTS: readonly StartingDocument[] = [
     category: INVOICES,
     kinds: ['Invoice'],
     values: {
-      payment_terms: 'net_15',
       lines: [line('Labor, hours'), line('Materials'), line('Travel')],
-      notes: 'A copy of the time sheet is available on request.',
     },
   },
   {
@@ -255,7 +237,6 @@ const STARTING_DOCUMENTS: readonly StartingDocument[] = [
     category: INVOICES,
     kinds: ['Invoice'],
     values: {
-      payment_terms: 'net_30',
       lines: [line('Consulting in {{@month}}, days'), line('Travel and lodging at cost')],
     },
   },
@@ -266,7 +247,6 @@ const STARTING_DOCUMENTS: readonly StartingDocument[] = [
     category: INVOICES,
     kinds: ['Invoice'],
     values: {
-      payment_terms: 'net_7',
       lines: [line('Rent for {{@month}}'), line('Service charge for {{@month}}')],
     },
   },
@@ -277,9 +257,7 @@ const STARTING_DOCUMENTS: readonly StartingDocument[] = [
     category: INVOICES,
     kinds: ['Invoice'],
     values: {
-      payment_terms: 'net_30',
       lines: [line('Maintenance plan for {{@quarter}}')],
-      notes: 'Includes planned visits. Repairs and parts are billed separately.',
     },
   },
   {
@@ -289,7 +267,6 @@ const STARTING_DOCUMENTS: readonly StartingDocument[] = [
     category: INVOICES,
     kinds: ['Invoice'],
     values: {
-      payment_terms: 'immediate',
       lines: [line('Delivery'), line('Installation on site')],
     },
   },
@@ -300,8 +277,7 @@ const STARTING_DOCUMENTS: readonly StartingDocument[] = [
     category: INVOICES,
     kinds: ['Invoice'],
     values: {
-      payment_terms: 'net_15',
-      lines: [line('Training session, places', 10), line('Printed course material', 10)],
+      lines: [line('Training session, places'), line('Printed course material')],
     },
   },
   {
@@ -311,9 +287,7 @@ const STARTING_DOCUMENTS: readonly StartingDocument[] = [
     category: INVOICES,
     kinds: ['Invoice'],
     values: {
-      payment_terms: 'net_15',
       lines: [line('Materials bought for you, at cost'), line('Shipping and customs, at cost')],
-      notes: 'Copies of the receipts are attached.',
     },
   },
 ];

@@ -188,7 +188,7 @@ const bundleDefinitions = [
   {
     id: 'wf.vip.customer.onboarding',
     kind: 'workflow',
-    name: 'VIP & wholesale onboarding',
+    name: 'VIP & business onboarding',
     description: 'Opens dedicated onboarding tasks for VIP and wholesale customers.',
     template: 'erp-vip-customer-welcome',
   },

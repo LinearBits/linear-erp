@@ -77,7 +77,7 @@ export const LOYALTY_REWARD_PRESETS: readonly ErpFormPreset[] = [
     values: {
       name: 'Free drink',
       points_cost: 100,
-      description: 'Any regular size drink. One per visit.',
+      description: 'Any regular size drink.',
     },
   },
   {
@@ -103,7 +103,7 @@ export const LOYALTY_REWARD_PRESETS: readonly ErpFormPreset[] = [
     label: 'Branded gift, 500 points',
     category: 'Larger rewards',
     description: 'A tote bag, a mug or a T-shirt.',
-    values: { name: 'Tote bag', points_cost: 500, description: 'While stock lasts.' },
+    values: { name: 'Tote bag', points_cost: 500, description: 'A tote bag.' },
   },
   {
     id: 'private-event',
@@ -114,7 +114,7 @@ export const LOYALTY_REWARD_PRESETS: readonly ErpFormPreset[] = [
       name: 'Private evening',
       points_cost: 1000,
       expires_at: '@today+60dT23:59',
-      description: 'One seat. We confirm the date by email.',
+      description: 'One seat.',
     },
   },
 ];

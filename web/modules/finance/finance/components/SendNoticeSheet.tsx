@@ -78,7 +78,7 @@ export function SendNoticeSheet({
       ),
   );
   const draft = preview.data?.stage === stage ? preview.data : undefined;
-  const { facts, currency } = useTemplateFacts(draft ? reminderFacts(draft) : undefined);
+  const { facts } = useTemplateFacts(draft ? reminderFacts(draft) : undefined);
   const wording = voice === 'company' || !draft ? draft : reminderInTone(stage, voice, facts);
   const words: Words = {
     to: changes.to ?? draft?.to ?? '',
@@ -230,14 +230,18 @@ export function SendNoticeSheet({
                 variables={REMINDER_VARIABLES}
                 facts={facts}
                 factsLabel="From this customer and your company"
-                currency={currency}
+                // What they paid is in the currency of their invoices, not in the company's.
+                currency={draft.totals.length === 1 ? draft.totals[0]?.currency : undefined}
                 current={{ subject: changes.subject ?? '', message: changes.message ?? '' }}
                 saveCategory={stage}
                 disabled={busy}
                 useLabel="Use this wording"
-                onUse={(next) =>
-                  change({ subject: next['subject'] ?? '', message: next['message'] ?? '' })
-                }
+                onUse={(next, template) => {
+                  if (template)
+                    change({ subject: next['subject'] ?? '', message: next['message'] ?? '' });
+                  // Undo: words nobody typed go back to those of the chosen tone.
+                  else setChanges(({ to }) => (to === undefined ? changes : { ...changes, to }));
+                }}
               />
             </div>
             <Field

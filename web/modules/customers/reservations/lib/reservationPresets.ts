@@ -60,7 +60,7 @@ export const RESERVATION_PRESETS: readonly ErpFormPreset[] = [
       reservation_time: '@today+14dT19:00',
       party_size: 15,
       status: 'pending',
-      description: 'Deposit asked:\nSet menu chosen:\nFinal number due two days before.',
+      description: 'Deposit asked:\nSet menu chosen:\nFinal number of guests by:',
     },
   },
 ];
@@ -118,7 +118,7 @@ export const TABLE_PRESETS: readonly ErpFormPreset[] = [
       area: 'Terrace',
       seat_capacity: 4,
       status: 'active',
-      description: 'Weather permitting. We move guests inside if there is room.',
+      description: 'Outside.',
     },
   },
 ];

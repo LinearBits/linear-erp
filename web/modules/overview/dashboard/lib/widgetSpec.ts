@@ -104,6 +104,10 @@ export function splitList(value: string): string[] {
     .filter(Boolean);
 }
 
+/** A limit that names a field and not which records: saved like this it would read every one. */
+export const isLimitUnset = (spec: WidgetSpec): boolean =>
+  Boolean(spec.onlyField?.trim()) && !spec.onlyValue?.trim();
+
 function onlyFilter(spec: WidgetSpec): { readonly filters?: Readonly<Record<string, string>> } {
   const field = spec.onlyField?.trim();
   const value = spec.onlyValue?.trim();

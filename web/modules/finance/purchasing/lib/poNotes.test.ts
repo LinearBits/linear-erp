@@ -10,6 +10,8 @@ describe('purchase notes', () => {
     for (const { id, text } of PO_NOTE_TEMPLATES) {
       expect(text, id).toMatch(/^[A-Z].*\.$/);
       expect(text, id).not.toMatch(/\{\{|\u2014/);
+      // Hours, heights and other limits are the company's own: `poNotes.ts` asks for them.
+      expect(text.replace('30 minutes', ''), id).not.toMatch(/\d/);
     }
   });
 

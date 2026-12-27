@@ -246,19 +246,6 @@ export const VARIANT_PRESETS: readonly ErpFormPreset[] = [
     values: { pricing_mode: 'fixed', is_active: true, allow_negative_stock: false },
   },
   {
-    id: 'last-pieces',
-    label: 'Last pieces of this one',
-    category: 'Stock',
-    description: 'Sells what is left, with no reorder.',
-    values: {
-      pricing_mode: 'same',
-      is_active: true,
-      allow_negative_stock: false,
-      reorder_level: 0,
-      reorder_quantity: 0,
-    },
-  },
-  {
     id: 'with-serial',
     label: 'Each piece has a serial number',
     category: 'Stock',

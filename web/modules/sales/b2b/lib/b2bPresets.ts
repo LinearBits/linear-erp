@@ -10,7 +10,7 @@ export const B2B_CONTRACT_PRESETS: readonly ErpFormPreset[] = [
       start_date: '@today',
       end_date: '@today+12m',
       description:
-        'Goods covered:\nOrdering: written orders by email or in the portal\nDelivery:\nPayment:\nPrice changes:\nHow either side can end it:',
+        'Goods covered:\nOrdering:\nDelivery:\nPayment:\nPrice changes:\nHow either side can end it:',
     },
   },
   {
@@ -22,7 +22,7 @@ export const B2B_CONTRACT_PRESETS: readonly ErpFormPreset[] = [
       start_date: '@yearStart+1y',
       end_date: '@yearEnd+1y',
       description:
-        'Agreement for {{@year+1y}}.\nExpected yearly volume:\nPrices held until:\nReview meeting: each quarter',
+        'Agreement for {{@year+1y}}.\nExpected yearly volume:\nPrices held until:\nReview meetings:',
     },
   },
   {
@@ -34,7 +34,7 @@ export const B2B_CONTRACT_PRESETS: readonly ErpFormPreset[] = [
       start_date: '@today',
       end_date: '@today+90d',
       description:
-        'Trial period. No minimum volume.\nWhat we will check at the end:\n- Order accuracy\n- Delivery on time\n- Payment on time',
+        'Trial period.\nWhat we will check at the end:\n- Order accuracy\n- Delivery on time\n- Payment on time',
     },
   },
   {
@@ -46,7 +46,7 @@ export const B2B_CONTRACT_PRESETS: readonly ErpFormPreset[] = [
       start_date: '@today',
       end_date: '@today+24m',
       description:
-        'Framework agreement. Each order names the goods, quantity and delivery date.\nWho may place orders:\nLead time:\nPrice review: every 6 months',
+        'Framework agreement. Each order names the goods, quantity and delivery date.\nWho may place orders:\nLead time:\nPrice review:',
     },
   },
   {
@@ -57,7 +57,7 @@ export const B2B_CONTRACT_PRESETS: readonly ErpFormPreset[] = [
     values: {
       start_date: '@today',
       description:
-        'Runs until ended in writing.\nNotice to end it:\nGoods or services covered:\nPayment:',
+        'Runs until one side ends it.\nNotice to end it:\nGoods or services covered:\nPayment:',
     },
   },
 ];
@@ -99,7 +99,7 @@ export const B2B_TIER_PRESETS: readonly ErpFormPreset[] = [
       name: 'Gold',
       discount_percent: 15,
       status: 'active',
-      description: 'Largest accounts, reviewed every year.',
+      description: 'Largest accounts.',
     },
   },
   {
@@ -112,7 +112,7 @@ export const B2B_TIER_PRESETS: readonly ErpFormPreset[] = [
       name: 'Distributor',
       discount_percent: 25,
       status: 'active',
-      description: 'Buys to sell on in an agreed area.',
+      description: 'Buys to sell on.',
     },
   },
   {
@@ -167,7 +167,7 @@ export const B2B_TIER_STARTERS: readonly ErpStarterTemplate[] = [
       name: 'Gold',
       discount_percent: 0,
       status: 'inactive',
-      description: 'Largest accounts, reviewed every year.',
+      description: 'Largest accounts.',
     },
   },
   {
@@ -180,7 +180,7 @@ export const B2B_TIER_STARTERS: readonly ErpStarterTemplate[] = [
       name: 'Distributor',
       discount_percent: 0,
       status: 'inactive',
-      description: 'Buys to sell on in an agreed area.',
+      description: 'Buys to sell on.',
     },
   },
 ];

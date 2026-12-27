@@ -1,14 +1,13 @@
 import type { ErpFormPreset } from '@erp/kit/entity';
 
+/** Payment terms and tax are left for the person to set: a kind of supplier does not decide them. */
 export const SUPPLIER_PRESETS: readonly ErpFormPreset[] = [
   {
     id: 'wholesaler',
     label: 'Wholesaler',
     category: 'Goods',
-    description: 'Regular orders, paid in 30 days.',
+    description: 'Regular orders. Keep their order days and minimum order here.',
     values: {
-      payment_terms: 'net_30',
-      tax_treatment: 'standard',
       description: 'Order days:\nMinimum order:\nDelivery days:',
     },
   },
@@ -16,10 +15,8 @@ export const SUPPLIER_PRESETS: readonly ErpFormPreset[] = [
     id: 'manufacturer-abroad',
     label: 'Factory in another country',
     category: 'Goods',
-    description: 'Paid in 60 days. Set the currency they bill in.',
+    description: 'Set the currency they bill in.',
     values: {
-      payment_terms: 'net_60',
-      tax_treatment: 'exempt',
       description: 'Production time:\nShipping terms and port:\nInspection before shipping:',
     },
   },
@@ -27,10 +24,8 @@ export const SUPPLIER_PRESETS: readonly ErpFormPreset[] = [
     id: 'local-maker',
     label: 'Local maker or farm',
     category: 'Goods',
-    description: 'Small batches, paid on delivery.',
+    description: 'Small batches, often only in season.',
     values: {
-      payment_terms: 'due_on_receipt',
-      tax_treatment: 'not_registered',
       description: 'What they make and in which season:',
     },
   },
@@ -38,10 +33,8 @@ export const SUPPLIER_PRESETS: readonly ErpFormPreset[] = [
     id: 'online-shop',
     label: 'Online shop',
     category: 'Goods',
-    description: 'Paid by card when you order.',
+    description: 'Keep the account email and the return period here.',
     values: {
-      payment_terms: 'due_on_receipt',
-      tax_treatment: 'standard',
       description: 'Account email:\nReturn period:',
     },
   },
@@ -49,10 +42,8 @@ export const SUPPLIER_PRESETS: readonly ErpFormPreset[] = [
     id: 'utility',
     label: 'Electricity, water or internet',
     category: 'Services',
-    description: 'A monthly bill, paid in 15 days.',
+    description: 'Keep the meter number and the emergency phone here.',
     values: {
-      payment_terms: 'net_15',
-      tax_treatment: 'standard',
       description: 'Contract or meter number:\nEmergency phone:',
     },
   },
@@ -60,10 +51,8 @@ export const SUPPLIER_PRESETS: readonly ErpFormPreset[] = [
     id: 'landlord',
     label: 'Landlord',
     category: 'Services',
-    description: 'Rent on the first of the month.',
+    description: 'Keep the address and the end of the lease here.',
     values: {
-      payment_terms: 'due_on_receipt',
-      tax_treatment: 'exempt',
       description: 'Property address:\nLease ends:',
     },
   },
@@ -71,10 +60,8 @@ export const SUPPLIER_PRESETS: readonly ErpFormPreset[] = [
     id: 'freelancer',
     label: 'Freelancer',
     category: 'Services',
-    description: 'Paid in 15 days, with no tax on their bills.',
+    description: 'What they do for you and their usual rate.',
     values: {
-      payment_terms: 'net_15',
-      tax_treatment: 'not_registered',
       description: 'What they do for us:\nUsual rate:',
     },
   },
@@ -82,10 +69,8 @@ export const SUPPLIER_PRESETS: readonly ErpFormPreset[] = [
     id: 'courier',
     label: 'Courier or freight',
     category: 'Services',
-    description: 'One bill for the month, paid in 30 days.',
+    description: 'Keep your account number and the pickup time here.',
     values: {
-      payment_terms: 'net_30',
-      tax_treatment: 'standard',
       description: 'Our account number:\nPickup time:\nClaims contact:',
     },
   },
@@ -95,8 +80,6 @@ export const SUPPLIER_PRESETS: readonly ErpFormPreset[] = [
     category: 'Services',
     description: 'Keep the emergency number at hand.',
     values: {
-      payment_terms: 'net_30',
-      tax_treatment: 'standard',
       description: 'What they look after:\nEmergency phone:\nResponse time agreed:',
     },
   },
@@ -104,10 +87,8 @@ export const SUPPLIER_PRESETS: readonly ErpFormPreset[] = [
     id: 'government',
     label: 'Government office',
     category: 'Services',
-    description: 'Fees and licenses, with no tax added.',
+    description: 'Fees and licenses. Keep your file number here.',
     values: {
-      payment_terms: 'due_on_receipt',
-      tax_treatment: 'exempt',
       description: 'Our file number:\nOpening hours:',
     },
   },
@@ -136,7 +117,7 @@ export const SUPPLIER_CONTRACT_PRESETS: readonly ErpFormPreset[] = [
       status: 'draft',
       start_date: '@today',
       end_date: '@today+24m',
-      description: 'Price list:\nLead time:\nPrice review: every 6 months\nWho may order:',
+      description: 'Price list:\nLead time:\nPrice review:\nWho may order:',
     },
   },
   {

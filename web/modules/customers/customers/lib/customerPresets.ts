@@ -62,7 +62,6 @@ export const CUSTOMER_PRESETS: readonly ErpFormPreset[] = [
     values: {
       customer_type: 'business',
       status: 'active',
-      allow_credit: true,
       notes: 'Shop name and area:\nBrands they carry:\nUsual order day:',
     },
   },

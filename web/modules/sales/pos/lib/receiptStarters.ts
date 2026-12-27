@@ -96,15 +96,13 @@ export const RECEIPT_TEMPLATE_STARTERS: readonly ReceiptStarter[] = [
     'Long baskets. Small type keeps the paper short, and the barcode speeds up returns.',
     {
       font_size: 'small',
-      footer_text:
-        'Please check your change and your items before you leave.\nFresh food cannot be exchanged after you leave the store.',
+      footer_text: 'Please check your change and your items before you leave.',
       show_customer_info: false,
     },
   ),
   starter('fashion', 'Fashion and Shoes', 'Shops where people come back for another size.', {
-    footer_text:
-      'Another size or color? Bring this receipt and the item with its tags on.\nSale items are exchanged, not refunded.',
-    promotional_message: 'New pieces arrive every week. Come and see them first.',
+    footer_text: 'Another size or color? Bring this receipt and the item with its tags on.',
+    promotional_message: 'Come and see our new pieces.',
   }),
   starter(
     'electronics',
@@ -125,7 +123,7 @@ export const RECEIPT_TEMPLATE_STARTERS: readonly ReceiptStarter[] = [
     'Salon and Spa',
     'Visits by appointment. Shows who served, and invites the next visit.',
     {
-      footer_text: 'Thank you for your visit.\nNot fully happy? Tell us and we will put it right.',
+      footer_text: 'Thank you for your visit.\nNot fully happy? Please tell us.',
       promotional_message: 'Book your next visit before you leave to keep your favorite time.',
       show_barcode: false,
     },
@@ -167,7 +165,7 @@ export const RECEIPT_TEMPLATE_STARTERS: readonly ReceiptStarter[] = [
     'Eid, Christmas and New Year. Turn it off again after the season.',
     {
       footer_text: 'Happy holidays from all of us.\nThank you for being our customer this year.',
-      promotional_message: 'Giving it as a gift? Keep this receipt for an exchange.',
+      promotional_message: 'Giving it as a gift? Put this receipt with it.',
     },
   ),
 ];

@@ -81,20 +81,26 @@ function onlyAccount(accounts: readonly ErpRecord[], subtypes: readonly string[]
   return '';
 }
 
+/** The words the template wrote, before their month was worked out, while `typed` still says them. */
+const wordingOf = (words: LaidWords | undefined, typed: string): string =>
+  words && words.said.trim() === typed ? words.wording.trim() : typed;
+
 /** The journal as a template's values, or null while there is nothing to repeat. */
 export function journalTemplateValues(
   header: JournalHeader,
   lines: readonly JournalLineDraft[],
   today: string = localIsoDay(),
+  laid: LaidJournalTemplate | null = null,
 ): RecordValues | null {
   const kept = lines.filter((line) => !isBlank(line));
   const description = header.description.trim();
   if (kept.length === 0 && !description) return null;
   const amounts = kept.map(({ debit, credit }) => ({ debit: debit.trim(), credit: credit.trim() }));
   const day = movingDay(header.journal_date, today);
+  const written = laid?.wording && { said: str(laid.base['description']), wording: laid.wording };
   return {
     type: header.type,
-    ...(description ? { description } : {}),
+    ...(description ? { description: wordingOf(written || undefined, description) } : {}),
     ...(header.reference_number.trim() ? { reference_number: header.reference_number.trim() } : {}),
     ...(day && header.journal_date !== today ? { journal_date: day.value } : {}),
     ...(kept.length
@@ -103,7 +109,9 @@ export function journalTemplateValues(
             const side = sideOf(line);
             return {
               ...(line.account_id ? { account: line.account_id } : {}),
-              ...(line.description.trim() ? { memo: line.description.trim() } : {}),
+              ...(line.description.trim()
+                ? { memo: wordingOf(laid?.memos.get(line.key), line.description.trim()) }
+                : {}),
               ...(line.cost_center_id ? { center: line.cost_center_id } : {}),
               ...(side ? { side } : {}),
             };
@@ -111,7 +119,19 @@ export function journalTemplateValues(
         }
       : {}),
     ...(amounts.some(({ debit, credit }) => debit || credit) ? { amounts } : {}),
+    ...(laid?.spread ? { spread: true } : {}),
   };
+}
+
+/** What a template can start in another company: its words, without that one's accounts and amounts. */
+export function journalTemplateElsewhere(values: RecordValues): RecordValues | null {
+  const lines = rows(values['lines']).map(({ memo, side }) => ({
+    ...(memo ? { memo } : {}),
+    ...(side ? { side } : {}),
+  }));
+  if (!values['description'] && !lines.some((line) => line.memo)) return null;
+  const rest = Object.entries(values).filter(([key]) => key !== 'lines' && key !== 'amounts');
+  return { ...Object.fromEntries(rest), ...(lines.length ? { lines } : {}) };
 }
 
 const SHOWN = 3;
@@ -119,7 +139,7 @@ const SHOWN = 3;
 export const describeJournalTemplate =
   (accountName: (id: string) => string) =>
   (values: RecordValues): readonly KeepableValue[] => {
-    const lines = rows(values['lines']);
+    const lines = rows(resolveRecordValues({ lines: values['lines'] })['lines']);
     const amounts = rows(values['amounts']).filter((row) => row['debit'] || row['credit']);
     const names = lines
       .slice(0, SHOWN)
@@ -152,8 +172,24 @@ export const describeJournalTemplate =
             },
           ]
         : []),
+      ...(values['spread'] === true
+        ? [
+            {
+              key: 'spread',
+              label: 'Spread over months',
+              display: 'Asks for the total and the months',
+              keep: true,
+              value: true,
+            },
+          ]
+        : []),
     ];
   };
+
+interface LaidWords {
+  readonly said: string;
+  readonly wording: string;
+}
 
 export interface LaidJournalTemplate {
   readonly id: string | null;
@@ -162,6 +198,10 @@ export interface LaidJournalTemplate {
   readonly lines: ReadonlyMap<string, JournalLineDraft>;
   /** The description before its month was worked out. */
   readonly wording: string;
+  /** The same for each line's memo, also of a line that stayed from the template before. */
+  readonly memos: ReadonlyMap<string, LaidWords>;
+  /** Asks for a total to spread over months. */
+  readonly spread: boolean;
 }
 
 const toForm = (header: JournalHeader): FormDraft => ({ ...header });
@@ -234,6 +274,7 @@ export function layJournalTemplate({
     const before = laid?.lines.get(line.key);
     return !isBlank(line) && !(before && sameLine(before, line));
   });
+  const memos = rows(values?.['lines']).map((line) => str(line['memo']));
   const next = [...own, ...added];
   while (next.length < 2) next.push(emptyLine());
   return {
@@ -245,6 +286,16 @@ export function layJournalTemplate({
       kept: applied.kept,
       lines: new Map(added.map((line) => [line.key, line])),
       wording: str(values?.['description']),
+      memos: new Map([
+        ...own.flatMap((line) => {
+          const words = laid?.memos.get(line.key);
+          return words ? [[line.key, words] as const] : [];
+        }),
+        ...added.map(
+          (line, i) => [line.key, { said: line.description, wording: memos[i] ?? '' }] as const,
+        ),
+      ]),
+      spread: values?.['spread'] === true,
     },
   };
 }

@@ -1,4 +1,4 @@
-import { useMemo, useState } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
 import { PlusIcon, SparklesIcon } from 'lucide-react';
 import { chromeText, cn, EmptyStatePresentational, focusRing } from '@linearbits/sdk/ui';
@@ -23,10 +23,21 @@ const COLUMNS = '16rem minmax(0, 1fr)';
 const MAX_FOUND = 60;
 
 /** One kind's templates, with everything the form's own list can do. */
-function KindTemplates({ kind }: { readonly kind: ListedKind }) {
+function KindTemplates({
+  kind,
+  onFirstSaved,
+}: {
+  readonly kind: ListedKind;
+  readonly onFirstSaved: () => Promise<void>;
+}) {
   const { surface, createHref } = kind;
   const navigate = useNavigate();
   const { gallery } = useRecordTemplates(surface);
+  // The list beside it knows only the kinds that had one of your own when it was read.
+  const unlisted = gallery.savedIds.size > 0 && !kind.templates.some((item) => item.own);
+  useEffect(() => {
+    if (unlisted) void onFirstSaved();
+  }, [onFirstSaved, unlisted]);
   const [editing, setEditing] = useState<RecordTemplate | null>(null);
   return (
     <ErpPanel
@@ -213,7 +224,7 @@ function FoundTemplates({
  * already filled in.
  */
 export default function StartFromTemplatePage() {
-  const { kinds, loading } = useTemplateDirectory();
+  const { kinds, loading, refresh } = useTemplateDirectory();
   const [kindParam, setKindParam] = useQueryParam('kind', '');
   const [query, setQuery] = useState('');
   const kind = kinds.find((item) => item.key === kindParam) ?? kinds[0];
@@ -253,7 +264,7 @@ export default function StartFromTemplatePage() {
           ) : (
             <ErpColumns template={COLUMNS}>
               <KindList kinds={kinds} active={kind.key} onChoose={setKindParam} />
-              <KindTemplates key={kind.key} kind={kind} />
+              <KindTemplates key={kind.key} kind={kind} onFirstSaved={refresh} />
             </ErpColumns>
           )}
         </ErpStack>

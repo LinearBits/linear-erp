@@ -27,7 +27,7 @@ export const PO_NOTE_TEMPLATES: readonly PurchaseNoteTemplate[] = [
   {
     id: 'standard-delivery',
     label: 'Standard delivery',
-    text: 'Deliver during receiving hours (09:00 to 17:00) and write the purchase order number on every carton.',
+    text: 'Deliver during our receiving hours and write the purchase order number on every carton.',
   },
   {
     id: 'urgent-rush',
@@ -52,7 +52,7 @@ export const PO_NOTE_TEMPLATES: readonly PurchaseNoteTemplate[] = [
   {
     id: 'no-substitutes',
     label: 'No substitutes',
-    text: 'Send only the items on this order. We return anything we did not agree to in writing.',
+    text: 'Send only the items on this order. Ask us before you send anything else in their place.',
   },
   {
     id: 'labels',
@@ -62,7 +62,7 @@ export const PO_NOTE_TEMPLATES: readonly PurchaseNoteTemplate[] = [
   {
     id: 'pallets',
     label: 'On pallets',
-    text: 'Deliver on standard pallets, wrapped, no higher than 1.8 meters.',
+    text: 'Deliver on standard pallets, wrapped for transport.',
   },
   {
     id: 'fragile',
@@ -77,11 +77,11 @@ export const PO_NOTE_TEMPLATES: readonly PurchaseNoteTemplate[] = [
   {
     id: 'invoice-after',
     label: 'Invoice after delivery',
-    text: 'Send the invoice after delivery and write this purchase order number on it. We cannot pay an invoice without the number.',
+    text: 'Send the invoice after delivery and write this purchase order number on it.',
   },
   {
     id: 'inspection',
     label: 'Checked on arrival',
-    text: 'We check quantity and quality on arrival. Items that do not match this order go back at your cost.',
+    text: 'We check quantity and quality on arrival and tell you about anything that does not match this order.',
   },
 ];

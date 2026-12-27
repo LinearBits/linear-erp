@@ -1,6 +1,6 @@
 /** @vitest-environment happy-dom */
 import { cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
-import { MemoryRouter, useLocation } from 'react-router-dom';
+import { MemoryRouter, useLocation, useNavigate } from 'react-router-dom';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { resetTemplateLibrariesForTests } from '@/lib/templates';
 
@@ -38,7 +38,15 @@ vi.mock('@erp/components/ErpPage', () => ({
 import LettersPage from './LettersPage';
 
 function Where() {
-  return <output aria-label="address">{useLocation().search}</output>;
+  const navigate = useNavigate();
+  return (
+    <>
+      <output aria-label="address">{useLocation().search}</output>
+      <button tabIndex={0} type="button" onClick={() => void navigate(-1)}>
+        Browser back
+      </button>
+    </>
+  );
 }
 const show = (search = '') =>
   render(
@@ -111,6 +119,25 @@ describe('LettersPage', () => {
     await waitFor(() => expect(paper()).toContain('Omar Fathy'));
     expect(paper()).not.toContain('You came late');
     expect(paper()).not.toContain('Sara');
+  });
+
+  it('goes back to the letters, not to the person before with this one’s answers', async () => {
+    show('?employee=e1');
+    fireEvent.click(screen.getByRole('button', { name: 'Written warning' }));
+    fireEvent.click(screen.getByText('Pick Employee'));
+    await waitFor(() => expect(paper()).toContain('Omar Fathy'));
+    fill(/^The facts/, 'You came late');
+    fireEvent.click(screen.getByText('Browser back'));
+    await waitFor(() => expect(screen.getByLabelText('address').textContent).toBe('?employee=e1'));
+    expect(screen.queryByRole('region', { name: 'The letter' })).toBeNull();
+  });
+
+  it('prints no date when the date is cleared', () => {
+    show('?letter=letter-warning&employee=e1');
+    expect(paper()).toMatch(/20\d\d/);
+    fill(/^Date$/, '');
+    expect(paper()).not.toContain('[[');
+    expect(paper()).not.toMatch(/Day/);
   });
 
   it('takes the name from the record, and keeps what else was typed first', () => {

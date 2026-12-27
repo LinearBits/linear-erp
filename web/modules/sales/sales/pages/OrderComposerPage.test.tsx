@@ -159,10 +159,11 @@ describe('templates of a sales document', () => {
     await waitFor(() => expect(createEntity).toHaveBeenCalledOnce());
     expect(createEntity.mock.lastCall?.[1]).toMatchObject({
       customer_id: 'customer',
-      payment_terms: 'immediate',
       notes: 'Thank you',
       items: [{ description: 'Deposit to book the work', quantity: 1, unit_price: 250 }],
     });
+    // The customer's own terms decide.
+    expect(createEntity.mock.lastCall?.[1]).not.toHaveProperty('payment_terms');
   });
 
   it('switches to the document a template is for', () => {
@@ -170,7 +171,7 @@ describe('templates of a sales document', () => {
     fireEvent.click(screen.getByRole('button', { name: /^See all/ }));
     fireEvent.click(screen.getByRole('button', { name: 'Wholesale order' }));
     expect(screen.getByLabelText<HTMLSelectElement>('Document type').value).toBe('SalesOrder');
-    expect(screen.getByLabelText<HTMLSelectElement>('Payment terms').value).toBe('net_30');
+    expect(screen.getByLabelText<HTMLSelectElement>(/^Payment terms/).value).toBe('');
   });
 
   it('leaves out documents the role cannot create', () => {
@@ -198,6 +199,7 @@ describe('templates of a sales document', () => {
     fireEvent.click(screen.getByRole('button', { name: 'Save template' }));
     const [own] = templateLibrary('erp', 'order-composer').getState().items;
     expect(own?.payload).toEqual({
+      '@company': 'company',
       kinds: ['Quotation', 'SalesOrder', 'Invoice'],
       terms: 'Pay on delivery',
       lines: [{ productId: 'product', productName: 'Shirt', quantity: 1 }],

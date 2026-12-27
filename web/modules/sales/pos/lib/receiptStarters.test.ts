@@ -24,6 +24,13 @@ describe('receipt starters', () => {
     }
   });
 
+  it('print no rule about returns that the shop did not write', () => {
+    for (const { id, payload } of RECEIPT_TEMPLATE_STARTERS) {
+      const said = `${payload.footer_text} ${payload.promotional_message}`;
+      expect(said, id).not.toMatch(/cannot be|not refunded|refund|every week|put it right/);
+    }
+  });
+
   it('draw what the switches say', () => {
     const shop = { name: 'Nile & Sons', taxId: '12-3', logo: 'https://example.com/a.png' };
     const full = sampleReceiptHtml(starter('standard-80mm'), shop, money);

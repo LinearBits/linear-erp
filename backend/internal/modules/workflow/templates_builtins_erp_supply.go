@@ -43,7 +43,8 @@ func erpSupplyTemplateSpecs() []builtinTemplateSpec {
 						"needed_by":    daysFromToday("[[days]]"),
 						"notes":        "{{entity.name}} ({{entity.sku}}): {{entity.quantity}} / {{entity.min_level}}",
 						"items": []any{map[string]any{
-							"product_id": "{{entity.product_id}}", "quantity": "{{entity.suggested_quantity}}",
+							"product_id": "{{entity.product_id}}", "product_variant_id": "{{entity.variant_id}}",
+							"quantity": "{{entity.suggested_quantity}}",
 						}},
 					}, col(3), rowTop),
 				notifyRole("notify_written", "Tell the supervisors", roleSupervisor,
@@ -126,14 +127,14 @@ func erpSupplyTemplateSpecs() []builtinTemplateSpec {
 			[]builtinNodeSpec{
 				eventTrigger("When stock is adjusted", "stock.adjusted"),
 				condition("is_large", "[[units]] units or more taken off?",
-					`adjustment_type == "decrease" && (quantity >= [[units]] || quantity <= -[[units]])`, col(1), rowMain),
+					`adjustment_type in ["remove", "damaged", "lost", "stolen", "expired", "write_off", "internal_use"] && quantity >= [[units]]`, col(1), rowMain),
 				alertRole("alert_supervisors", "Alert the supervisors", roleSupervisor,
 					"Stock taken off: {{entity.name}}",
-					"Adjustment {{entity.number}} changed the stock of {{entity.name}} ({{entity.sku}}) by {{entity.quantity}}.",
+					"Adjustment {{entity.number}} took {{entity.quantity}} of {{entity.name}} ({{entity.sku}}) off the stock.",
 					col(2), rowTop),
 				task("reason_task", "Write down the reason task",
 					"Find out why {{entity.name}} was taken off stock",
-					"Adjustment {{entity.number}} changed {{entity.name}} ({{entity.sku}}) by {{entity.quantity}}. Write down whether it was broken, expired, lost or counted wrong, and add a photo if it was damaged.",
+					"Adjustment {{entity.number}} took {{entity.quantity}} of {{entity.name}} ({{entity.sku}}) off the stock. Write down whether it was broken, expired, lost or counted wrong, and add a photo if it was damaged.",
 					"high", col(3), rowTop),
 			},
 			[]wftypes.Edge{

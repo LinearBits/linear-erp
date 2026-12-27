@@ -27,7 +27,7 @@ export const BOOKING_SERVICE_PRESETS: readonly ErpFormPreset[] = [
       capacity: 1,
       status: 'active',
       category: 'Consultations',
-      description: 'A free call to talk about what you need. No obligation.',
+      description: 'A free call to talk about what you need.',
     },
   },
   {
@@ -41,7 +41,6 @@ export const BOOKING_SERVICE_PRESETS: readonly ErpFormPreset[] = [
       capacity: 12,
       status: 'active',
       category: 'Classes',
-      description: 'Arrive 10 minutes early. Bring water and a towel.',
     },
   },
   {
@@ -55,7 +54,6 @@ export const BOOKING_SERVICE_PRESETS: readonly ErpFormPreset[] = [
       capacity: 1,
       status: 'active',
       category: 'Visits',
-      description: 'Someone over 18 must be at home. Please keep pets in another room.',
     },
   },
   {
@@ -67,6 +65,7 @@ export const BOOKING_SERVICE_PRESETS: readonly ErpFormPreset[] = [
   },
 ];
 
+/** What a service includes and what to bring is for the shop to say: customers read it when they book. */
 export const BOOKING_SERVICE_STARTERS: readonly ErpStarterTemplate[] = [
   {
     id: 'haircut',
@@ -79,7 +78,6 @@ export const BOOKING_SERVICE_STARTERS: readonly ErpStarterTemplate[] = [
       capacity: 1,
       category: 'Hair and beauty',
       status: 'inactive',
-      description: 'Wash, cut and dry.',
     },
   },
   {
@@ -93,7 +91,6 @@ export const BOOKING_SERVICE_STARTERS: readonly ErpStarterTemplate[] = [
       capacity: 1,
       category: 'Hair and beauty',
       status: 'inactive',
-      description: 'Full color with a wash and dry. A patch test is needed two days before.',
     },
   },
   {
@@ -107,7 +104,6 @@ export const BOOKING_SERVICE_STARTERS: readonly ErpStarterTemplate[] = [
       capacity: 1,
       category: 'Hair and beauty',
       status: 'inactive',
-      description: 'Shape and trim with a hot towel.',
     },
   },
   {
@@ -121,7 +117,6 @@ export const BOOKING_SERVICE_STARTERS: readonly ErpStarterTemplate[] = [
       capacity: 1,
       category: 'Hair and beauty',
       status: 'inactive',
-      description: 'Shape, cuticle care and polish.',
     },
   },
   {
@@ -149,7 +144,6 @@ export const BOOKING_SERVICE_STARTERS: readonly ErpStarterTemplate[] = [
       capacity: 1,
       category: 'Health',
       status: 'inactive',
-      description: 'Please arrive 10 minutes early to fill in your details.',
     },
   },
   {
@@ -177,7 +171,7 @@ export const BOOKING_SERVICE_STARTERS: readonly ErpStarterTemplate[] = [
       capacity: 1,
       category: 'Advice',
       status: 'inactive',
-      description: 'We look at your goals and leave with a plan of next steps.',
+      description: 'A longer talk about your goals and next steps.',
     },
   },
   {
@@ -219,7 +213,6 @@ export const BOOKING_SERVICE_STARTERS: readonly ErpStarterTemplate[] = [
       capacity: 12,
       category: 'Lessons and fitness',
       status: 'inactive',
-      description: 'Mats are provided. All levels are welcome.',
     },
   },
   {
@@ -233,7 +226,6 @@ export const BOOKING_SERVICE_STARTERS: readonly ErpStarterTemplate[] = [
       capacity: 1,
       category: 'Repairs',
       status: 'inactive',
-      description: 'We find the fault and give you a price before any repair.',
     },
   },
   {
@@ -247,7 +239,6 @@ export const BOOKING_SERVICE_STARTERS: readonly ErpStarterTemplate[] = [
       capacity: 1,
       category: 'Repairs',
       status: 'inactive',
-      description: 'Oil, filters and a safety check. Leave the car with us or wait.',
     },
   },
   {
@@ -261,7 +252,6 @@ export const BOOKING_SERVICE_STARTERS: readonly ErpStarterTemplate[] = [
       capacity: 1,
       category: 'Home services',
       status: 'inactive',
-      description: 'Kitchen, bathrooms and floors. We bring everything we need.',
     },
   },
 ];

@@ -180,7 +180,8 @@ const (
 	hasCustomerExpr    = `has(input.customer_id) && input.customer_id != null && input.customer_id != ""`
 	hasGoodsReceipt    = `has(input.goods_receipt_id) && input.goods_receipt_id != null && input.goods_receipt_id != ""`
 	cashOffByOverLimit = `variance != null && (variance > [[limit]] || variance < -[[limit]])`
-	taskStillOpenExpr  = `status != "completed" && status != "cancelled"`
+	hasReferenceExpr   = `has(input.reference_id) && input.reference_id != null && input.reference_id != ""`
+	taskStillOpenExpr  = `!(status in ["completed", "resolved", "closed"])`
 )
 
 func erpTemplateSpecs() []builtinTemplateSpec {

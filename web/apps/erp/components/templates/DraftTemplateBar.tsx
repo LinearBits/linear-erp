@@ -7,6 +7,7 @@ import { useRankedTemplates, useTemplateGalleryActions, useTemplateLibrary } fro
 import type { ErpEntityField } from '@erp/kit/entity';
 import { formatList } from '@erp/kit/format';
 import { pickValues, type KeepableValue, type RecordValues } from '@erp/kit/recordTemplates';
+import { elsewhereNote, isFromElsewhere, TEMPLATE_COMPANY } from '@erp/kit/savedTemplates';
 import { useErpCompany } from '@erp/hooks/useErpSession';
 import { useRefLabels } from '@erp/hooks/useRefLabels';
 import { RecordTemplateFacts } from '../RecordTemplateFacts';
@@ -38,6 +39,11 @@ export interface DraftTemplateBarProps {
     values: RecordValues,
     context: DraftTemplateContext,
   ) => readonly KeepableValue[];
+  /**
+   * What a template saved in another company can still start here, or null for
+   * nothing: products, customers and accounts belong to one company.
+   */
+  readonly elsewhere: (values: RecordValues) => RecordValues | null;
   /** What the page holds now; null while there is nothing worth keeping. */
   readonly current: RecordValues | null;
   /** Kept with every template saved here, such as the kind of document. */
@@ -53,6 +59,7 @@ export interface DraftTemplateBarProps {
   readonly children?: ReactNode;
 }
 
+const ELSEWHERE = elsewhereNote('the records and amounts of that company');
 const CHIP_COUNT = 5;
 
 const LINK_BTN = cn(
@@ -74,6 +81,7 @@ export function DraftTemplateBar({
   refFields = [],
   refRows,
   describe,
+  elsewhere,
   current,
   fixed,
   category,
@@ -90,7 +98,21 @@ export function DraftTemplateBar({
   const [saving, setSaving] = useState(false);
   const [editing, setEditing] = useState<DraftTemplate | null>(null);
 
-  const all = useRankedTemplates(view);
+  const company = useErpCompany()?.id;
+  const stored = useRankedTemplates(view);
+  const all = useMemo(
+    () =>
+      stored.flatMap((item) => {
+        if (!isFromElsewhere(item.payload, company)) return item;
+        const { [TEMPLATE_COMPANY]: _home, ...values } = item.payload;
+        const payload = elsewhere(values);
+        return payload ? { ...item, description: item.description ?? ELSEWHERE, payload } : [];
+      }),
+    [company, elsewhere, stored],
+  );
+  /** As it was saved, so that a new name or a copy made here loses nothing its company has. */
+  const original = (template: DraftTemplate) =>
+    stored.find((item) => item.id === template.id) ?? template;
   const ranked = useMemo(() => all.filter((item) => usable?.(item) ?? true), [all, usable]);
   const active = ranked.find((item) => item.id === activeId) ?? null;
   const first = ranked.filter((item) => near?.(item) ?? true).slice(0, CHIP_COUNT);
@@ -129,7 +151,7 @@ export function DraftTemplateBar({
             const saved = view.library.save<RecordValues>({
               title,
               category,
-              payload: { ...fixed, ...values },
+              payload: { ...fixed, ...(company ? { [TEMPLATE_COMPANY]: company } : {}), ...values },
             });
             return `Saved “${saved.title}”. Pick it when you start a ${noun}.`;
           }}
@@ -145,7 +167,9 @@ export function DraftTemplateBar({
           onClose={() => setEditing(null)}
           onSave={(title, values) => {
             const always = Object.fromEntries(
-              Object.keys(fixed ?? {}).map((key) => [key, editing.payload[key]]),
+              [TEMPLATE_COMPANY, ...Object.keys(fixed ?? {})].flatMap((key) =>
+                key in editing.payload ? [[key, editing.payload[key]] as const] : [],
+              ),
             );
             const saved = view.library.save<RecordValues>({
               ...editing,
@@ -241,9 +265,9 @@ export function DraftTemplateBar({
           {...labels}
           noun={noun}
           templates={ranked}
-          gallery={gallery}
+          gallery={{ ...gallery, onDuplicate: (item) => gallery.onDuplicate(original(item)) }}
           activeId={activeId}
-          onEdit={setEditing}
+          onEdit={(item) => setEditing(original(item))}
           onClose={() => setBrowsing(false)}
           onPick={(template) => {
             setBrowsing(false);

@@ -6,6 +6,7 @@ import { JOURNAL_PRESETS } from '../lib/journalPresets';
 import {
   describeJournalTemplate,
   headerFrom,
+  journalTemplateElsewhere,
   journalTemplateValues,
   layJournalTemplate,
   type LaidJournalTemplate,
@@ -46,7 +47,8 @@ export function JournalTemplateBar({
       noun="journal"
       builtIn={JOURNAL_PRESETS}
       describe={describe}
-      current={journalTemplateValues(header, lines)}
+      elsewhere={journalTemplateElsewhere}
+      current={journalTemplateValues(header, lines, undefined, laid)}
       activeId={laid?.id ?? null}
       kept={laid?.kept.map((field) => field.label) ?? []}
       pickable={pickable}

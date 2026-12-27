@@ -5,6 +5,8 @@ export interface TextTemplatePart extends TemplateTextPart {
   readonly maxLength?: number | undefined;
   /** What goes between typed text and added text; an empty line unless it says otherwise. */
   readonly separator?: string | undefined;
+  /** Stands by itself, so a template with no words for it leaves what is typed, also when it replaces. */
+  readonly separate?: boolean | undefined;
 }
 
 export type TextTemplateMode = 'add' | 'replace';
@@ -55,9 +57,10 @@ export function mergeTemplateText(
   mode: TextTemplateMode,
 ): TextTemplatePayload {
   const next: Record<string, string> = { ...current };
-  for (const { key, multiline, separator = '\n\n' } of parts) {
+  for (const { key, multiline, separate, separator = '\n\n' } of parts) {
     const typed = current[key] ?? '';
     const text = (filled[key] ?? '').trim();
+    if (separate && !text) continue;
     if (mode === 'replace' || !typed.trim()) next[key] = text;
     else if (multiline && text) next[key] = typed.trimEnd() + separator + text;
   }

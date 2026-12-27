@@ -35,10 +35,13 @@ const choicesOf = (fields: readonly ErpEntityField[]): readonly SelectChoice[] =
 export function WidgetSourceFields({
   widgetType,
   spec,
+  limitError,
   onChange,
 }: {
   readonly widgetType: string;
   readonly spec: WidgetSpec;
+  /** Why the limit cannot be used as it stands. */
+  readonly limitError?: string | undefined;
   readonly onChange: <K extends keyof WidgetSpec>(key: K, value: WidgetSpec[K]) => void;
 }) {
   const headingId = useId();
@@ -151,12 +154,17 @@ export function WidgetSourceFields({
           <SelectField
             label="Which one"
             value={onlyValue}
+            error={limitError}
             onChange={(value) => onChange('onlyValue', value || undefined)}
             options={[{ value: '', label: 'Choose one' }, ...withHeld(onlyOptions, [onlyValue])]}
           />
         )}
         {onlyField && onlyOptions.length === 0 && (
-          <Field label="Which one" hint="As it is stored, such as sales or purchase.">
+          <Field
+            label="Which one"
+            hint="As it is stored, such as sales or purchase."
+            {...(limitError ? { error: limitError } : {})}
+          >
             <TextInput
               value={onlyValue}
               autoComplete="off"

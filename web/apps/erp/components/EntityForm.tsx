@@ -31,7 +31,12 @@ import {
 import { splitAdvanced } from '@erp/kit/advancedFields';
 import { applyTemplateValues, draftRecord, initialDraft, type FormDraft } from '@erp/kit/formDraft';
 import type { ErpFormDefaultContext } from '@erp/kit/formDefaults';
-import { fieldPlaceholder, resolveRecordValues } from '@erp/kit/recordTemplates';
+import {
+  fieldPlaceholder,
+  movingWording,
+  resolveRecordValues,
+  type RecordValues,
+} from '@erp/kit/recordTemplates';
 import { rowsSpec } from '@erp/kit/rows';
 import { useErpCompany } from '@erp/hooks/useErpSession';
 import { AdvancedOptions } from './AdvancedOptions';
@@ -291,7 +296,10 @@ export function EntityForm({
   const [base, setBase] = useState<FormDraft>(initial);
   const [template, setTemplate] = useState<RecordTemplate | null>(null);
   const [kept, setKept] = useState<readonly ErpEntityField[]>([]);
-  const [keeping, setKeeping] = useState<ErpRecord | null>(null);
+  const [keeping, setKeeping] = useState<{
+    readonly record: ErpRecord;
+    readonly wording: RecordValues;
+  } | null>(null);
 
   const applyTemplate = (next: RecordTemplate | null) => {
     setValueError(null);
@@ -442,6 +450,8 @@ export function EntityForm({
       id={formId}
       onSubmit={submit}
       onKeyDown={(event) => {
+        // A template dialog opens from here, so its keys bubble to this form too.
+        if (!event.currentTarget.contains(event.target as Node)) return;
         if ((event.metaKey || event.ctrlKey) && !event.altKey) {
           const k = event.key.toLowerCase();
           if (k === 's' || k === 'enter') {
@@ -493,7 +503,12 @@ export function EntityForm({
               focusRing,
               'inline-flex items-center gap-1.5 rounded py-0.5 font-medium text-ink2 hover:text-ink pointer-coarse:min-h-11',
             )}
-            onClick={() => setKeeping(draftRecord(fields, draft))}
+            onClick={() =>
+              setKeeping({
+                record: draftRecord(fields, draft),
+                wording: movingWording(fields, template?.payload ?? {}, base, draft),
+              })
+            }
           >
             <LayoutTemplateIcon aria-hidden="true" className="size-3.5" />
             Save as template
@@ -504,7 +519,7 @@ export function EntityForm({
         <Suspense fallback={null}>
           <RecordTemplateSave
             surface={surface}
-            record={keeping}
+            {...keeping}
             defaults={defaultRecord}
             onClose={() => setKeeping(null)}
           />

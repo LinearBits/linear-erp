@@ -1,4 +1,4 @@
-import { useMemo, useState, type FormEvent, type ReactNode } from 'react';
+import { useEffect, useMemo, useRef, useState, type FormEvent, type ReactNode } from 'react';
 import { useNavigate } from 'react-router-dom';
 import {
   ArrowLeftIcon,
@@ -22,7 +22,7 @@ import { entityNoun, humanize } from '@erp/kit/entity';
 import { invalidateErpResources, useErpResource } from '@erp-platform/api/useErpResource';
 import { useErpCan, useErpCompanyId, useErpSession } from '@erp/hooks/useErpSession';
 import { ButtonLink } from '@erp/components/ButtonLink';
-import { ErpFormError } from '@erp/components/ErpFormError';
+import { ErpFormError, focusFirstInvalid } from '@erp/components/ErpFormError';
 import { ErpPage } from '@erp/components/ErpPage';
 import { LoadFailed } from '@erp/components/HubParts';
 import { ErpGrid, ErpSection, ErpStack, ErpSwitch, SplitView } from '@erp/components/PageKit';
@@ -47,6 +47,7 @@ import {
 import {
   buildWidgetConfig,
   draftFromInstance,
+  isLimitUnset,
   newWidgetDraft,
   sameDraft,
   withEntity,
@@ -126,6 +127,12 @@ export default function WidgetBuilderPage() {
   const [previewError, setPreviewError] = useState<string | null>(null);
   const [previewing, setPreviewing] = useState(false);
   const [previewOpen, setPreviewOpen] = useScreenPref<boolean>(PREVIEW_PREF, true);
+  const source = useRef<HTMLDivElement>(null);
+  /** How often an unfinished limit was held back; each time the form points at it again. */
+  const [limitAsked, setLimitAsked] = useState(0);
+  useEffect(() => {
+    if (limitAsked > 0) focusFirstInvalid(source.current, { ariaOnly: true });
+  }, [limitAsked]);
 
   const moduleCode = moduleCodeForSurface(dashboardKey);
   const typesRes = useErpResource(
@@ -182,6 +189,7 @@ export default function WidgetBuilderPage() {
     humanize(entityNoun(spec.entity));
   const isNav = isNavigationWidgetType(widgetType);
   const config = useMemo(() => buildWidgetConfig(widgetType, spec), [widgetType, spec]);
+  const limitUnset = !isNav && isLimitUnset(spec);
   const setSpecField = <K extends keyof WidgetSpec>(key: K, value: WidgetSpec[K]) =>
     setDraft((current) => ({
       ...current,
@@ -199,6 +207,7 @@ export default function WidgetBuilderPage() {
 
   const handlePreview = async () => {
     if (!tenantId) return;
+    if (limitUnset) return setLimitAsked((times) => times + 1);
     // The answer only shows in the preview, so bring it back if it was hidden.
     setPreviewOpen(true);
     setPreviewing(true);
@@ -223,6 +232,7 @@ export default function WidgetBuilderPage() {
   const handleSave = async (e: FormEvent) => {
     e.preventDefault();
     if (!canConfigure || !tenantId || busy) return;
+    if (limitUnset) return setLimitAsked((times) => times + 1);
     const cleanTitle = title.trim() || `${records}: ${typeTitle}`;
     setBusy(true);
     setSaveError(null);
@@ -389,7 +399,18 @@ export default function WidgetBuilderPage() {
                   options={PAGE_CHOICES}
                 />
               ) : (
-                <WidgetSourceFields widgetType={widgetType} spec={spec} onChange={setSpecField} />
+                <div ref={source}>
+                  <WidgetSourceFields
+                    widgetType={widgetType}
+                    spec={spec}
+                    limitError={
+                      limitAsked > 0 && limitUnset
+                        ? 'Choose which one, or set the limit back to every record.'
+                        : undefined
+                    }
+                    onChange={setSpecField}
+                  />
+                </div>
               )}
 
               <ErpGrid min="11rem" fit align="start">

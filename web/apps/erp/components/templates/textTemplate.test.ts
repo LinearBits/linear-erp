@@ -38,6 +38,17 @@ describe('template text', () => {
     expect(mergeTemplateText(PARTS, { subject: ' ', body: '' }, filled, 'add')).toEqual(filled);
   });
 
+  it('leaves a text that stands by itself when the template has no words for it', () => {
+    const parts = PARTS.map((part) => ({ ...part, separate: true }));
+    const typed = { subject: 'Mine', body: 'First line' };
+    const filled = { subject: '', body: 'Second line' };
+    expect(mergeTemplateText(parts, typed, filled, 'replace')).toEqual({
+      subject: 'Mine',
+      body: 'Second line',
+    });
+    expect(mergeTemplateText(PARTS, typed, filled, 'replace')).toEqual(filled);
+  });
+
   it('says which text is too long', () => {
     expect(lengthProblem(PARTS, { subject: 'x'.repeat(23) })).toMatch(/^Subject would be 3 /);
     expect(lengthProblem(PARTS, { subject: 'short', body: 'y'.repeat(9000) })).toBeNull();

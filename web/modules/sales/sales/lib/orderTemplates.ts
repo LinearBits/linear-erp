@@ -116,8 +116,11 @@ function sameLine(laid: LineDraft, line: LineDraft): boolean {
   );
 }
 
-function toTemplateLine(line: LineDraft): TemplateLine {
-  const description = line.description.trim();
+function toTemplateLine(line: LineDraft, laid: LaidOrderTemplate | null): TemplateLine {
+  const said = line.description.trim();
+  const words = laid?.words.get(line.id);
+  // A month the template worked out is worked out again in the next document.
+  const description = words?.said.trim() === said ? words.wording.trim() : said;
   return dropBlank<TemplateLine>({
     productId: line.productId || undefined,
     variantId: line.variantId || undefined,
@@ -136,29 +139,42 @@ function toTemplatePrice(line: LineDraft): TemplatePrice {
   } as TemplatePrice);
 }
 
+/** What the template says for `key` before its days and months were worked out, while the form still shows it. */
+function wordingOf(laid: LaidOrderTemplate | null, key: string, typed: string): string | undefined {
+  const wording = laid?.wording[key];
+  return typeof wording === 'string' && String(laid?.base[key] ?? '').trim() === typed
+    ? wording.trim()
+    : undefined;
+}
+
 /** The document as a template's values, or null while there is nothing to repeat. */
 export function orderTemplateValues(
   kind: DocKind,
   draft: DocumentDraft,
   currency: string,
   today: string = localIsoDay(),
+  laid: LaidOrderTemplate | null = null,
 ): RecordValues | null {
   const values: Record<string, unknown> = {};
   for (const field of composerFields(kind)) {
     const typed = (draft.fields[field.key] ?? '').trim();
     if (!typed) continue;
+    const wording = wordingOf(laid, field.key, typed);
     const value =
       field.type === 'date'
-        ? movingDay(typed, today)?.value
+        ? wording?.startsWith('@')
+          ? wording
+          : movingDay(typed, today)?.value
         : field.type === 'number' || field.type === 'money'
           ? Number(typed)
-          : typed;
+          : (wording ?? typed);
     if (value !== undefined) values[field.key === ORDER_TERMS ? 'terms' : field.key] = value;
   }
-  if (draft.notes.trim()) values['notes'] = draft.notes.trim();
+  const notes = draft.notes.trim();
+  if (notes) values['notes'] = wordingOf(laid, 'notes', notes) ?? notes;
   if (Number(draft.discount) > 0) values['discount'] = Number(draft.discount);
   const lines = draft.lines.filter((line) => !isBlankLine(line));
-  if (lines.length) values['lines'] = lines.map(toTemplateLine);
+  if (lines.length) values['lines'] = lines.map((line) => toTemplateLine(line, laid));
   const prices = lines.map(toTemplatePrice);
   if (prices.some((price) => Object.keys(price).length > 0)) values['prices'] = prices;
   if (Object.keys(values).length === 0) return null;
@@ -173,6 +189,19 @@ export function kindsFor(kind: DocKind, draft: DocumentDraft): readonly DocKind[
   return hasProductLines(kind) || !words
     ? [kind, ...KIND_OPTIONS.filter((other) => other !== kind)]
     : [kind];
+}
+
+/** What a template can start in another company: no record or amount of the one it was saved in. */
+export function orderTemplateElsewhere(values: RecordValues): RecordValues | null {
+  const lines = rowsOf<TemplateLine>(values['lines']).filter((line) => !line.productId);
+  const own = new Set(ORDER_TEMPLATE_REFS.map((field) => field.key));
+  const left = Object.entries(values).filter(
+    ([key]) => !own.has(key) && !['lines', 'prices', 'discount', 'deposit_amount'].includes(key),
+  );
+  if (lines.length) left.push(['lines', lines]);
+  return left.some(([key]) => key !== 'kinds' && key !== 'currency')
+    ? Object.fromEntries(left)
+    : null;
 }
 
 const SHOWN_LINES = 2;
@@ -257,7 +286,17 @@ export interface LaidOrderTemplate {
   readonly base: FormDraft;
   readonly kept: readonly ErpEntityField[];
   readonly lines: ReadonlyMap<string, LineDraft>;
+  /** The template's own values, whose days and months are not worked out yet. */
+  readonly wording: RecordValues;
+  /** The same for the words of a line, also of one that stayed from the template before. */
+  readonly words: ReadonlyMap<string, { readonly said: string; readonly wording: string }>;
 }
+
+/** A deposit is a percent or an amount, never both. */
+const DEPOSITS = [
+  ['deposit_percent', 'deposit_amount'],
+  ['deposit_amount', 'deposit_percent'],
+] as const;
 
 function toForm(draft: DocumentDraft): FormDraft {
   return {
@@ -286,6 +325,22 @@ function withForm(draft: DocumentDraft, form: FormDraft): DocumentDraft {
   };
 }
 
+/** The template's kind of deposit when the other kind was typed and stays. */
+function typedDeposit(
+  form: FormDraft,
+  base: FormDraft,
+  values: RecordValues,
+  fields: readonly ErpEntityField[],
+): ErpEntityField | null {
+  for (const [key, other] of DEPOSITS) {
+    const field = fields.find((item) => item.key === key);
+    const typed = fields.find((item) => item.key === other);
+    if (!field || !typed || !values[key] || values[other]) continue;
+    if (form[other] && form[other] !== base[other]) return { ...field, label: 'Deposit' };
+  }
+  return null;
+}
+
 /**
  * Lays a template over the form, or takes the last one off when `values` is
  * null. What was typed stays; lines nobody touched make way for the new ones.
@@ -310,20 +365,19 @@ export function layOrderTemplate({
   readonly allowed: (field: ErpEntityField) => boolean;
   readonly today?: string | undefined;
 }): { readonly draft: DocumentDraft; readonly laid: LaidOrderTemplate } {
-  const resolved = values ? resolveRecordValues(termsAsOne(values), today) : {};
+  const one = termsAsOne(values ?? {});
+  const wording = one['terms'] ? { ...one, [ORDER_TERMS]: one['terms'] } : one;
+  const resolved = resolveRecordValues(wording, today);
   const fields = ALL_FIELDS.filter(
     (field) => allowed(field) && (field.key !== 'currency' || kind !== 'SalesOrder'),
   );
   const initial = toForm(start);
   const form = toForm(draft);
-  const applied = applyTemplateValues({
-    fields,
-    initial,
-    base: laid?.base ?? initial,
-    draft: form,
-    values: { ...resolved, [ORDER_TERMS]: resolved['terms'] },
-  });
+  const base = laid?.base ?? initial;
+  const applied = applyTemplateValues({ fields, initial, base, draft: form, values: resolved });
+  const deposit = typedDeposit(form, base, resolved, fields);
   const added = linesOf(resolved);
+  const wordings = rowsOf<TemplateLine>(wording['lines']);
   const own = draft.lines.filter((line) => {
     const before = laid?.lines.get(line.id);
     return !isBlankLine(line) && !(before && sameLine(before, line));
@@ -332,14 +386,28 @@ export function layOrderTemplate({
   const visible = new Set(composerFields(kind).map((field) => field.key));
   return {
     draft: {
-      ...withForm(draft, { ...form, ...applied.draft }),
+      ...withForm(draft, { ...form, ...applied.draft, ...(deposit ? { [deposit.key]: '' } : {}) }),
       lines: lines.length ? lines : [newLine()],
     },
     laid: {
       id,
       base: { ...initial, ...applied.base },
-      kept: applied.kept.filter((field) => visible.has(field.key) || PAGE_FIELDS.includes(field)),
+      kept: [
+        ...applied.kept.filter((field) => field.key !== deposit?.key),
+        ...(deposit ? [deposit] : []),
+      ].filter((field) => visible.has(field.key) || PAGE_FIELDS.includes(field)),
       lines: new Map(added.map((line) => [line.id, line])),
+      wording,
+      words: new Map([
+        ...own.flatMap((line) => {
+          const words = laid?.words.get(line.id);
+          return words ? [[line.id, words] as const] : [];
+        }),
+        ...added.map(
+          (line, i) =>
+            [line.id, { said: line.description, wording: text(wordings[i]?.description) }] as const,
+        ),
+      ]),
     },
   };
 }
@@ -347,6 +415,10 @@ export function layOrderTemplate({
 /** The template's values in place of what was typed over them. */
 export function takeKeptValues(draft: DocumentDraft, laid: LaidOrderTemplate): DocumentDraft {
   const form = toForm(draft);
-  for (const field of laid.kept) form[field.key] = laid.base[field.key] ?? '';
+  for (const { key } of laid.kept) {
+    form[key] = laid.base[key] ?? '';
+    const deposit = DEPOSITS.find(([own]) => own === key);
+    if (deposit && form[key]) form[deposit[1]] = '';
+  }
   return withForm(draft, form);
 }

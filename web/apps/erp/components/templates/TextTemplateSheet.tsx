@@ -1,6 +1,6 @@
 import { useId, useState } from 'react';
 import { ArrowLeftIcon } from 'lucide-react';
-import { countOf } from '@erp/kit/format';
+import { countOf, formatList } from '@erp/kit/format';
 import type { TemplateValues } from '@linearbits/shared/templates';
 import {
   TemplateFields,
@@ -132,6 +132,10 @@ function FillSheet({
     currency,
   });
   const typed = hasText(current);
+  const changes = (next: TextTemplatePayload) =>
+    parts.some(({ key }) => (next[key] ?? '') !== (current[key] ?? ''));
+  // A one-line text only goes into an empty field, so adding can come to nothing.
+  const addable = typed && changes(mergeTemplateText(parts, current, draft.render(), 'add'));
   const described = new Set((template.variables ?? []).map((variable) => variable.key));
   const variables = askedVariables(template.payload, draft.variables, draft.values).filter(
     ({ key }) => !openBlanks || described.has(key),
@@ -152,7 +156,8 @@ function FillSheet({
       goTo(first.key);
       return;
     }
-    const next = mergeTemplateText(parts, current, draft.render(), mode);
+    const filled = draft.render();
+    const next = mergeTemplateText(parts, current, filled, mode);
     const tooLong = lengthProblem(parts, next);
     if (tooLong) {
       setError(tooLong);
@@ -160,8 +165,17 @@ function FillSheet({
     }
     templates.markUsed(template, draft.values);
     onUse(next, template);
-    if (typed) {
-      toast.push(mode === 'replace' ? 'Text replaced' : 'Text added', 'success', {
+    if (typed && !changes(next)) {
+      toast.push('Nothing changed. This text is already there.', 'info');
+    } else if (typed) {
+      const kept = parts.filter(({ key }) => {
+        const text = (filled[key] ?? '').trim();
+        return text && next[key] === current[key] && text !== (current[key] ?? '').trim();
+      });
+      const added = kept.length
+        ? `Text added. Kept what you typed in ${formatList(kept.map((part) => part.label))}.`
+        : 'Text added';
+      toast.push(mode === 'replace' ? 'Text replaced' : added, 'success', {
         label: 'Undo',
         onClick: () => onUse(current),
       });
@@ -184,13 +198,15 @@ function FillSheet({
           )}
           <SheetCancel />
           {typed && (
-            <Btn variant="ghost" onClick={() => use('replace')}>
+            <Btn variant={addable ? 'ghost' : 'primary'} onClick={() => use('replace')}>
               Replace what is there
             </Btn>
           )}
-          <Btn variant="primary" onClick={() => use(typed ? 'add' : 'replace')}>
-            {asked && blanks > 0 ? 'Use it with blanks' : typed ? 'Add below' : useLabel}
-          </Btn>
+          {(addable || !typed) && (
+            <Btn variant="primary" onClick={() => use(typed ? 'add' : 'replace')}>
+              {asked && blanks > 0 ? 'Use it with blanks' : typed ? 'Add below' : useLabel}
+            </Btn>
+          )}
         </>
       }
     >

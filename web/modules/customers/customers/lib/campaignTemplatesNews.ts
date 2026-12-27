@@ -32,7 +32,7 @@ Please tell us by {{answer_by | date:"full"}} if you are coming, so that we can 
         key: 'entry',
         label: 'Entry',
         placeholder: 'free',
-        defaultValue: 'free',
+        options: [{ value: 'free' }],
       },
       {
         key: 'about',
@@ -73,7 +73,6 @@ It takes about {{duration}}. Choose a time that suits you with the button.
         label: 'What it is',
         type: 'choice',
         optional: false,
-        defaultValue: 'booked',
         options: [
           { value: 'booked', label: 'They are booked' },
           { value: 'due', label: 'Time to book again' },
@@ -91,7 +90,6 @@ It takes about {{duration}}. Choose a time that suits you with the button.
         key: 'duration',
         label: 'How long it takes',
         placeholder: '45 minutes',
-        defaultValue: '45 minutes',
         options: [{ value: '30 minutes' }, { value: '45 minutes' }, { value: '60 minutes' }],
       },
       link,
@@ -112,9 +110,7 @@ Our opening hours change {{period}}:
 {{#if closed}}
 
 We are closed on {{closed}}.
-{{/if}}
-
-You can order online at any time. We answer messages during opening hours.`,
+{{/if}}`,
       button_label: 'Find a store',
       button_url: '{{link}}',
     },
@@ -205,7 +201,7 @@ If you have a question about your own order, answer this email.`,
 We are opening a new store in **{{area}}** on {{start_date | date:"full"}}.
 {{/if}}
 {{#if kind is "move"}}
-From {{start_date | date:"full"}} you find us in **{{area}}**. The old store closes the day before.
+From {{start_date | date:"full"}} you find us in **{{area}}**.
 {{/if}}
 
 - **Address:** {{address}}
@@ -246,9 +242,9 @@ Come and say hello in the first week.`,
 
 You bought from us not long ago. Would you tell others how it was?
 
-A review takes two minutes. Say what was good and what was not. Both help the next person decide, and both help us.
+Say what was good and what was not. Both help the next person decide, and both help us.
 
-Was something wrong with your order? Please answer this email first, and we will put it right.`,
+Was something wrong with your order? Please answer this email first.`,
       button_label: 'Write a review',
       button_url: '{{link}}',
     },
@@ -265,13 +261,13 @@ Was something wrong with your order? Please answer this email first, and we will
 
 We are planning {{topic}} and would like to know what you think first.
 
-It is {{questions}} questions and takes about {{duration}}. You do not need to give your name.
+It is {{questions}} questions and takes about {{duration}}.
 {{#if reward}}
 
 As a thank you, {{reward}}.
 {{/if}}
 
-The survey is open until {{end_date | date:"full"}}. Afterwards we will tell you what we decided.`,
+The survey is open until {{end_date | date:"full"}}.`,
       button_label: 'Answer the questions',
       button_url: '{{link}}',
     },
@@ -332,7 +328,7 @@ It started on {{start_date | date:"full"}}. Thank you for telling us. Please kee
         placeholder: 'You can now choose a delivery between 18:00 and 21:00.',
         help: 'One full sentence.',
       },
-      date('start_date', 'Since', '@today', ['@today', '@monthStart']),
+      date('start_date', 'Since', undefined, ['@today', '@monthStart']),
       link,
     ],
   },

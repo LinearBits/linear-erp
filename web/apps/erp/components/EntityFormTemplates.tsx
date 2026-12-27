@@ -3,6 +3,7 @@ import { LayoutTemplateIcon, XIcon } from 'lucide-react';
 import { chromeText, cn, focusRing, RADIUS_CTRL } from '@linearbits/sdk/ui';
 import { nounInSentence, type ErpEntityField, type ErpEntitySurface } from '@erp/kit/entity';
 import { formatList } from '@erp/kit/format';
+import { elsewhereNote } from '@erp/kit/savedTemplates';
 import { RecordTemplateGallery, RecordTemplateSave } from './lazyTemplates';
 import { Sheet } from './Sheet';
 import { useRecordTemplates, type RecordTemplate } from './useRecordTemplates';
@@ -37,6 +38,7 @@ export function EntityFormTemplates({
   const [browsing, setBrowsing] = useState(false);
   const [editing, setEditing] = useState<RecordTemplate | null>(null);
   const active = ranked.find((item) => item.id === activeId) ?? null;
+  const leftOut = active?.leftOut ?? [];
   const chips = useMemo(() => {
     const first = ranked.slice(0, CHIP_COUNT);
     return active && !first.includes(active) ? [...first.slice(0, CHIP_COUNT - 1), active] : first;
@@ -116,6 +118,11 @@ export function EntityFormTemplates({
         })}
       </div>
       <div role="status">
+        {leftOut.length > 0 && (
+          <p className={cn(chromeText.xs, 'mt-1.5 mb-0 text-ink3')}>
+            {elsewhereNote(`the records picked in ${formatList([...leftOut])}`)}
+          </p>
+        )}
         {active && (active.description || kept.length > 0) && (
           <p className={cn(chromeText.xs, 'mt-1.5 mb-0 text-ink3')}>
             {kept.length > 0

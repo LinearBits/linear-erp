@@ -2,8 +2,8 @@ import type { DraftTemplate } from '@erp/components/templates/DraftTemplateBar';
 
 /**
  * Orders, requests for quotation and purchase requests to start from. They
- * name no supplier, product or price; each says what a buyer would otherwise
- * type again.
+ * name no supplier, product, price or payment terms; each says what a buyer
+ * would otherwise type again.
  */
 
 export const ORDER_STARTS: readonly DraftTemplate[] = [
@@ -26,7 +26,7 @@ export const ORDER_STARTS: readonly DraftTemplate[] = [
     payload: {
       expected: '@today+2d',
       notes:
-        'We are out of stock. Send what you have today and the rest when it is ready, and share the tracking number.',
+        'This is urgent. Send what you have today and the rest when it is ready, and share the tracking number.',
     },
   },
   {
@@ -43,11 +43,10 @@ export const ORDER_STARTS: readonly DraftTemplate[] = [
   {
     id: 'season-stock',
     title: 'Stock for the season',
-    description: 'A large order that can arrive in two parts.',
+    description: 'A large order in two parts, two weeks apart.',
     category: 'Stock',
     payload: {
       expected: '@today+45d',
-      terms: 'net_30',
       notes:
         'Deliver in two parts: half by the date on this order and the rest two weeks later. Bill each delivery separately.',
     },
@@ -102,7 +101,6 @@ export const ORDER_STARTS: readonly DraftTemplate[] = [
     category: 'Special orders',
     payload: {
       expected: '@today+30d',
-      terms: 'net_30',
       notes:
         'Include the manual and the warranty papers, and list the serial numbers on the delivery note. Call us two days ahead so someone can receive it.',
     },
@@ -125,7 +123,6 @@ export const ORDER_STARTS: readonly DraftTemplate[] = [
     category: 'Special orders',
     payload: {
       expected: '@today+14d',
-      terms: 'net_15',
       notes:
         'Please confirm the day and the name of the person coming. Get our signature on the work report before you leave.',
     },
@@ -166,7 +163,7 @@ export const RFQ_STARTS: readonly DraftTemplate[] = [
       title: 'Supply for {{@year+1y}}',
       due: '@today+30d',
       description:
-        'The quantities below are what we expect to order over the year, in monthly deliveries.\nPlease quote:\n- a price fixed for the year, or how and when it can change\n- the smallest order you accept\n- payment terms\n- the stock you keep ready for us',
+        'The quantities below are what we expect to order over the year.\nPlease quote:\n- a price fixed for the year, or how and when it can change\n- the smallest order you accept\n- payment terms\n- the stock you keep ready for us',
     },
   },
   {
@@ -293,7 +290,7 @@ export const REQUEST_STARTS: readonly DraftTemplate[] = [
     category: 'Workplace',
     payload: {
       needed: '@monthEnd',
-      notes: 'Office supplies for {{@month+1m}}. The usual brands are fine.',
+      notes: 'Office supplies for {{@month+1m}}.\nBrands or types we need:',
     },
   },
   {
@@ -303,8 +300,7 @@ export const REQUEST_STARTS: readonly DraftTemplate[] = [
     category: 'Workplace',
     payload: {
       needed: '@today+7d',
-      notes:
-        'Kitchen and cleaning supplies. Please pick unscented products where there is a choice.',
+      notes: 'Kitchen and cleaning supplies.\nBrands or scents to avoid:',
     },
   },
   {
@@ -356,7 +352,7 @@ export const REQUEST_STARTS: readonly DraftTemplate[] = [
     category: 'Repairs and equipment',
     payload: {
       needed: '@today+7d',
-      notes: 'Safety gear. Please keep to the same standard as the items we have.\nSizes:',
+      notes: 'Safety gear.\nStandard it has to meet:\nSizes:',
     },
   },
 ];

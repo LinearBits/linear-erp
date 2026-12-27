@@ -43,7 +43,7 @@ export const PLAN_PRESETS: readonly ErpFormPreset[] = [
       revenue_recognition: 'deferred',
       status: 'draft',
       display_order: 3,
-      description: 'For larger companies. Includes setup help and a named contact.',
+      description: 'For larger companies.',
     },
   },
   {
@@ -58,7 +58,7 @@ export const PLAN_PRESETS: readonly ErpFormPreset[] = [
       revenue_recognition: 'deferred',
       status: 'draft',
       display_order: 4,
-      description: 'Regular visits, priority booking and a discount on parts.',
+      description: 'Regular check-ups after a sale.',
     },
   },
   {
@@ -73,7 +73,7 @@ export const PLAN_PRESETS: readonly ErpFormPreset[] = [
       revenue_recognition: 'immediate',
       status: 'draft',
       display_order: 1,
-      description: 'A new selection every month. Pause or stop at any time.',
+      description: 'A new selection every month.',
     },
   },
   {
@@ -88,21 +88,21 @@ export const PLAN_PRESETS: readonly ErpFormPreset[] = [
       revenue_recognition: 'immediate',
       status: 'draft',
       display_order: 1,
-      description: 'Full access during opening hours.',
+      description: 'A pass for one month at a time.',
     },
   },
 ];
 
+/** Payment terms are the customer's own: a preset would change them without saying so. */
 export const SUBSCRIPTION_PRESETS: readonly ErpFormPreset[] = [
   {
     id: 'monthly-now',
     label: 'Monthly, starts next month',
     category: 'Monthly',
-    description: 'First bill on the first of next month, due in 7 days.',
+    description: 'First bill on the first of next month.',
     values: {
       billing_cycle: 'monthly',
       next_billing_date: '@monthStart+1m',
-      payment_terms: 'net_7',
       email_invoices: 'company',
     },
   },
@@ -114,20 +114,18 @@ export const SUBSCRIPTION_PRESETS: readonly ErpFormPreset[] = [
     values: {
       billing_cycle: 'monthly',
       next_billing_date: '@today+14d',
-      payment_terms: 'immediate',
       email_invoices: 'company',
-      description: '14-day trial agreed.',
+      description: 'After a 14-day trial.',
     },
   },
   {
     id: 'quarterly',
     label: 'Quarterly, start of next quarter',
     category: 'Longer periods',
-    description: 'Billed every three months, due in 15 days.',
+    description: 'Billed every three months.',
     values: {
       billing_cycle: 'quarterly',
       next_billing_date: '@quarterStart+3m',
-      payment_terms: 'net_15',
       email_invoices: 'company',
     },
   },
@@ -135,11 +133,10 @@ export const SUBSCRIPTION_PRESETS: readonly ErpFormPreset[] = [
     id: 'annual-upfront',
     label: 'Yearly, paid up front',
     category: 'Longer periods',
-    description: 'One invoice a year, due in 30 days.',
+    description: 'One invoice a year, the first one today.',
     values: {
       billing_cycle: 'annually',
       next_billing_date: '@today',
-      payment_terms: 'net_30',
       email_invoices: 'company',
     },
   },

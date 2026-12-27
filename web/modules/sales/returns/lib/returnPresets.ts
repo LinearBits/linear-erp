@@ -9,7 +9,7 @@ export const RMA_ITEM_PRESETS: readonly ErpFormPreset[] = [
     values: {
       condition: 'new',
       disposition: 'restock',
-      description: 'Seal checked. Box undamaged.',
+      description: 'Seal:\nBox:',
     },
   },
   {
@@ -20,7 +20,7 @@ export const RMA_ITEM_PRESETS: readonly ErpFormPreset[] = [
     values: {
       condition: 'opened',
       disposition: 'restock',
-      description: 'All parts present. Tested and cleaned.',
+      description: 'Parts missing:\nTested and cleaned by:',
     },
   },
   {
@@ -53,7 +53,7 @@ export const RMA_ITEM_PRESETS: readonly ErpFormPreset[] = [
     values: {
       condition: 'damaged',
       disposition: 'scrap',
-      description: 'Damaged in delivery. Photos taken.\nCourier claim number:',
+      description: 'Damage found:\nWhere the photos are:\nCourier claim number:',
     },
   },
 ];

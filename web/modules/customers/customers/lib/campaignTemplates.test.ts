@@ -20,6 +20,24 @@ describe('campaign templates', () => {
     }
   });
 
+  it('ask for every fact: only a day to choose or a way to write starts filled in', () => {
+    for (const { id, variables = [] } of CAMPAIGN_TEMPLATES) {
+      for (const { key, type, defaultValue } of variables) {
+        if (defaultValue === undefined || type === 'date') continue;
+        expect(key, id).toBe('angle');
+      }
+    }
+    const expiry = CAMPAIGN_TEMPLATES.find((item) => item.id === 'campaign-points')?.variables;
+    expect(expiry?.find((item) => item.key === 'end_date')?.defaultValue).toBeUndefined();
+  });
+
+  it('say nothing about the shop that nobody entered', () => {
+    const said = CAMPAIGN_TEMPLATES.map((item) => item.payload.message).join('\n');
+    expect(said).not.toMatch(
+      /at any time|reads every|A person reads|closes the day before|has no date yet|arrived this week|need to give your name/,
+    );
+  });
+
   it('are all in a group', () => {
     const groups = new Set<string>(CAMPAIGN_CATEGORIES.map((group) => group.id));
     for (const { id, category } of CAMPAIGN_TEMPLATES) {

@@ -6,6 +6,7 @@ import {
   describePurchaseTemplate,
   layPurchaseTemplate,
   PURCHASE_TEMPLATE_REFS,
+  purchaseTemplateElsewhere,
   purchaseTemplateRows,
   purchaseTemplateValues,
   type LaidPurchaseTemplate,
@@ -41,7 +42,8 @@ export function PurchaseTemplateBar({
       refFields={PURCHASE_TEMPLATE_REFS}
       refRows={purchaseTemplateRows}
       describe={describe}
-      current={purchaseTemplateValues(fields, form, draft.lines)}
+      elsewhere={purchaseTemplateElsewhere}
+      current={purchaseTemplateValues(fields, form, draft.lines, undefined, laid)}
       activeId={laid?.id ?? null}
       kept={laid?.kept.map((field) => field.label) ?? []}
       onPick={(template) => {

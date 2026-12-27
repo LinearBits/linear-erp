@@ -131,7 +131,10 @@ export default function NewPurchaseOrderPage() {
                 draft={draft}
                 onForm={(next) => {
                   const at = (key: string) => String(next[key] ?? '');
-                  if (at('supplier') !== supplier) setSupplier(at('supplier'));
+                  if (at('supplier') !== supplier) {
+                    setSupplier(at('supplier'));
+                    draft.resetPrices();
+                  }
                   setExpected(at('expected'));
                   if (at('terms') !== (terms ?? '')) setTerms(at('terms') || null);
                   if (at('warehouse') !== deliverTo.warehouse || !deliverTo.own)

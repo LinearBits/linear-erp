@@ -171,6 +171,32 @@ describe('PlatformPaletteSync (unified Cmd+K module source)', () => {
     );
   });
 
+  it('lists the first template of a kind the next time the palette opens', async () => {
+    resetTemplateLibrariesForTests();
+    localStorage.clear();
+    let commands: ReturnType<typeof usePlatformPaletteCommands> = [];
+    // `GlobalSearchHost` mounts it with each opening and takes it away on close.
+    const palette = (isOpen: boolean) => (
+      <RuntimeProvider runtime={runtime}>
+        {isOpen && <PlatformPaletteSync />}
+        <SnapshotProbe
+          onCommands={(c) => {
+            commands = c;
+          }}
+        />
+      </RuntimeProvider>
+    );
+    const { rerender } = render(palette(true));
+    await waitFor(() => expect(commands.length).toBeGreaterThan(0));
+    rerender(palette(false));
+    templateLibrary('erp', `entity:${SURFACE_WITH_SHEET.entity}`).save({
+      title: 'First box',
+      payload: {},
+    });
+    rerender(palette(true));
+    await waitFor(() => expect(commands.some((c) => c.label.endsWith(': First box'))).toBe(true));
+  });
+
   it('makes every business rule and workflow a command that opens it', async () => {
     let commands: ReturnType<typeof usePlatformPaletteCommands> = [];
     render(

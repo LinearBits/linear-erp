@@ -1,13 +1,8 @@
 import type { ErpFormPreset, ErpStarterTemplate } from '@erp/kit/entity';
 
+// The server opens "Main Warehouse" (code MAIN) with every company, so no
+// template offers it: a second MAIN is refused.
 export const WAREHOUSE_PRESETS: readonly ErpFormPreset[] = [
-  {
-    id: 'main',
-    label: 'Main warehouse',
-    category: 'Buildings',
-    description: 'Where most goods arrive and wait.',
-    values: { name: 'Main warehouse', code: 'MAIN', warehouse_type: 'main', is_active: true },
-  },
   {
     id: 'branch',
     label: 'Shop or branch',

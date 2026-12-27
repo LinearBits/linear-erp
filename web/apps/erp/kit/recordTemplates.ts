@@ -11,9 +11,11 @@ import {
   type ErpStarterTemplate,
 } from './entity';
 import { UNIQUE_KEY } from './entityViews';
+import type { FormDraft } from './formDraft';
 import { rowsSpec } from './rows';
+import { templateUse, type RecordValues } from './savedTemplates';
 
-export type RecordValues = Readonly<Record<string, unknown>>;
+export type { RecordValues };
 
 /** The company's day with the time on this device's clock. */
 function companyClock(today: string): Date {
@@ -42,6 +44,25 @@ export function resolveRecordValues(
   today: string = localIsoDay(),
 ): RecordValues {
   return resolveDeep(values, companyClock(today)) as RecordValues;
+}
+
+/**
+ * A template's own words for the fields that still show them, where those words
+ * move: "Rent for {{@month}}" stays that, and not the month it was used in.
+ */
+export function movingWording(
+  fields: readonly ErpEntityField[],
+  values: RecordValues,
+  base: FormDraft,
+  draft: FormDraft,
+): RecordValues {
+  const resolved = resolveRecordValues(values);
+  return Object.fromEntries(
+    fields.flatMap(({ key }) => {
+      const moves = JSON.stringify(values[key]) !== JSON.stringify(resolved[key]);
+      return moves && draft[key] === base[key] ? [[key, values[key]] as const] : [];
+    }),
+  );
 }
 
 /** A starter's record, ready to send: a typed clock time becomes an instant. */
@@ -86,10 +107,6 @@ export function movingDay(day: string, today: string = localIsoDay()): MovingDay
   };
 }
 
-/** Never offered: a template is stored apart from the record and its permissions. */
-const SECRET_KEY = /(^|_)(password|secret|token|api_?key|pin|iban|account_number|card)(_|$)/;
-const PERSONAL_KEY =
-  /(^|_)(national_id|passport|ssn|social_security|date_of_birth|birth_date|bank)(_|$)/;
 /** Who a record is about changes each time; what kind of record it is does not. */
 const PARTY_ENTITIES = new Set([
   'Contact',
@@ -115,18 +132,40 @@ function isBlank(value: unknown): boolean {
   return Array.isArray(value) && value.length === 0;
 }
 
+interface DisplayOptions {
+  readonly refLabels?: ReadonlyMap<string, string> | undefined;
+  readonly fallbackCurrency?: string | undefined;
+}
+
+/** How a template's own value reads: when its day comes, or what it says today. */
+function displayOf(
+  field: ErpEntityField,
+  value: unknown,
+  resolved: ErpRecord,
+  today: string,
+  options: DisplayOptions,
+): string {
+  const moving =
+    field.type === 'date' && typeof value === 'string' && value.startsWith('@')
+      ? movingDay(String(resolved[field.key]), today)
+      : null;
+  // "The first of next month" is six days away only today, so such a rule shows its date.
+  const says = moving && (moving.value === value || value === '@tomorrow');
+  return says ? moving.label : formatFieldValue(field, resolved, options);
+}
+
 /**
  * The values of `record` that can start another one, each with whether to keep
- * it by default: on for what repeats, off for names, numbers, people and
- * one-off dates. `defaults` leaves out what the form fills in by itself.
+ * it by default: on for what repeats, off for names, numbers, people, addresses
+ * and one-off dates. `defaults` leaves out what the form fills in by itself, and
+ * `wording` holds what a template says for the values it still fills in.
  */
 export function keepableValues(
   surface: ErpEntitySurface,
   record: ErpRecord,
-  options: {
-    readonly refLabels?: ReadonlyMap<string, string> | undefined;
-    readonly fallbackCurrency?: string | undefined;
+  options: DisplayOptions & {
     readonly defaults?: RecordValues | undefined;
+    readonly wording?: RecordValues | undefined;
     readonly today?: string | undefined;
   } = {},
 ): readonly KeepableValue[] {
@@ -135,14 +174,28 @@ export function keepableValues(
   const out: KeepableValue[] = [];
   for (const field of formFields(surface, true)) {
     const value = record[field.key];
-    if (isBlank(value) || SECRET_KEY.test(field.key) || PERSONAL_KEY.test(field.key)) continue;
+    const use = templateUse(surface, field);
+    if (isBlank(value) || use === 'never') continue;
     if (field.type === 'boolean' && value !== true && field.defaultValue !== true) continue;
+    const said = options.wording?.[field.key];
+    if (said !== undefined) {
+      out.push({
+        key: field.key,
+        label: field.label,
+        display: displayOf(field, said, record, today, options),
+        // Even a name repeats when it was written to move.
+        keep: use === 'keep' && !UNIQUE_KEY.test(field.key),
+        value: said,
+      });
+      continue;
+    }
     if (options.defaults && options.defaults[field.key] === value) continue;
     const moving =
       field.type === 'date' && typeof value === 'string'
         ? movingDay(value.slice(0, 10), today)
         : null;
     const oneOff =
+      use === 'offer' ||
       field.key === title ||
       UNIQUE_KEY.test(field.key) ||
       field.type === 'email' ||
@@ -167,27 +220,17 @@ export function keepableValues(
 export function templateKeepables(
   surface: ErpEntitySurface,
   values: RecordValues,
-  options: {
-    readonly refLabels?: ReadonlyMap<string, string> | undefined;
-    readonly fallbackCurrency?: string | undefined;
-    readonly today?: string | undefined;
-  } = {},
+  options: DisplayOptions & { readonly today?: string | undefined } = {},
 ): readonly KeepableValue[] {
   const today = options.today ?? localIsoDay();
   const resolved = resolveRecordValues(values, today) as ErpRecord;
   return surface.fields.flatMap((field) => {
     const value = values[field.key];
-    if (isBlank(value)) return [];
-    const moving =
-      field.type === 'date' && typeof value === 'string' && value.startsWith('@')
-        ? movingDay(String(resolved[field.key]), today)
-        : null;
-    // "The first of next month" is six days away only today, so such a rule shows its date.
-    const says = moving && (moving.value === value || value === '@tomorrow');
+    if (isBlank(value) || templateUse(surface, field) === 'never') return [];
     return {
       key: field.key,
       label: field.label,
-      display: says ? moving.label : formatFieldValue(field, resolved, options),
+      display: displayOf(field, value, resolved, today, options),
       keep: true,
       value,
     };
@@ -214,11 +257,7 @@ export interface RecordFact {
 export function recordFacts(
   surface: ErpEntitySurface,
   values: RecordValues,
-  options: {
-    readonly refLabels?: ReadonlyMap<string, string> | undefined;
-    readonly fallbackCurrency?: string | undefined;
-    readonly today?: string | undefined;
-  } = {},
+  options: DisplayOptions & { readonly today?: string | undefined } = {},
 ): readonly RecordFact[] {
   const resolved = resolveRecordValues(values, options.today) as ErpRecord;
   const own: RecordFact[] = [];

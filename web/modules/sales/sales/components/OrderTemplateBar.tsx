@@ -7,6 +7,7 @@ import {
   kindsFor,
   layOrderTemplate,
   ORDER_TEMPLATE_REFS,
+  orderTemplateElsewhere,
   orderTemplateValues,
   takeKeptValues,
   templateKinds,
@@ -60,8 +61,9 @@ export function OrderTemplateBar({
       usable={(template) => templateKinds(template.payload).some((k) => kinds.includes(k))}
       near={(template) => templateKinds(template.payload).includes(kind)}
       refFields={ORDER_TEMPLATE_REFS}
+      elsewhere={orderTemplateElsewhere}
       describe={describeOrderTemplate}
-      current={orderTemplateValues(kind, draft, currency)}
+      current={orderTemplateValues(kind, draft, currency, undefined, laid)}
       fixed={{ kinds: kindsFor(kind, draft) }}
       category={{ Quotation: 'Quotations', SalesOrder: 'Orders', Invoice: 'Invoices' }[kind]}
       activeId={laid?.id ?? null}

@@ -1,12 +1,14 @@
 import type { ErpFormPreset, ErpStarterTemplate } from '@erp/kit/entity';
 
+// No pay values: setting one needs the right to edit pay, and the server
+// refuses the whole new employee from someone without it.
 export const EMPLOYEE_PRESETS: readonly ErpFormPreset[] = [
   {
     id: 'full-time-salaried',
-    label: 'Full-time, monthly salary',
+    label: 'Full-time',
     category: 'Permanent',
-    description: 'On the monthly payroll from day one.',
-    values: { employment_status: 'active', employment_type: 'full_time', salary_type: 'monthly' },
+    description: 'A permanent job, active from day one.',
+    values: { employment_status: 'active', employment_type: 'full_time' },
   },
   {
     id: 'new-hire-probation',
@@ -16,27 +18,25 @@ export const EMPLOYEE_PRESETS: readonly ErpFormPreset[] = [
     values: {
       employment_status: 'probation',
       employment_type: 'full_time',
-      salary_type: 'monthly',
       hire_date: '@today',
       probation_end_date: '@today+3m',
     },
   },
   {
     id: 'hourly-shift',
-    label: 'Part-time, paid by the hour',
+    label: 'Part-time, by shift',
     category: 'Shifts',
-    description: 'Pay comes from their timesheet. Enter the hourly rate.',
-    values: { employment_status: 'active', employment_type: 'part_time', salary_type: 'hourly' },
+    description: 'Works some of the week. Whoever looks after pay sets the hourly rate.',
+    values: { employment_status: 'active', employment_type: 'part_time' },
   },
   {
     id: 'seasonal',
     label: 'Seasonal worker',
     category: 'Shifts',
-    description: 'On contract, paid by the hour. The last working day is three months out.',
+    description: 'On contract. The last working day is three months out.',
     values: {
       employment_status: 'active',
       employment_type: 'contract',
-      salary_type: 'hourly',
       hire_date: '@today',
       termination_date: '@today+3m',
     },
@@ -45,8 +45,8 @@ export const EMPLOYEE_PRESETS: readonly ErpFormPreset[] = [
     id: 'contractor',
     label: 'Contractor',
     category: 'Outside staff',
-    description: 'Works under a contract, without overtime pay.',
-    values: { employment_status: 'active', employment_type: 'contract', overtime_pay: 'none' },
+    description: 'Works under a contract, with no end date set.',
+    values: { employment_status: 'active', employment_type: 'contract' },
   },
   {
     id: 'intern',

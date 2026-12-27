@@ -12,6 +12,7 @@ import type { WidgetInstanceRecord } from '../lib/dashboardDesigner';
 
 const push = vi.hoisted(() => vi.fn<(message: string, tone?: string, action?: unknown) => void>());
 const save = vi.hoisted(() => vi.fn());
+const query = vi.hoisted(() => vi.fn(async () => ({})));
 const perms = vi.hoisted(() => ({ configure: true }));
 
 const SAVED: WidgetInstanceRecord = {
@@ -65,6 +66,7 @@ vi.mock('@erp/components/ErpPage', () => ({
 vi.mock('../lib/dashboardDesigner', async (importOriginal) => ({
   ...(await importOriginal<typeof import('../lib/dashboardDesigner')>()),
   saveRemoteWidgetInstance: save,
+  queryRemoteWidgetData: query,
 }));
 
 import WidgetBuilderPage from './WidgetBuilderPage';
@@ -190,6 +192,26 @@ describe('WidgetBuilderPage', () => {
       widget_type_key: 'alert-list',
       config: { entity: 'Invoice', filters: { invoice_type: 'purchase' } },
     });
+  });
+
+  it('does not save or preview a limit that does not say which one', async () => {
+    save.mockResolvedValue(undefined);
+    renderPage('?dashboard=main&preset=bills-to-pay');
+    const which = () => screen.getByLabelText<HTMLInputElement>(/^Which one/);
+    fireEvent.change(which(), { target: { value: '' } });
+    fireEvent.click(screen.getByRole('button', { name: 'Preview' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Save widget' }));
+    expect(query).not.toHaveBeenCalled();
+    expect(save).not.toHaveBeenCalled();
+    expect(screen.getByRole('alert').textContent).toBe(
+      'Choose which one, or set the limit back to every record.',
+    );
+    expect(document.activeElement).toBe(which());
+
+    fireEvent.change(which(), { target: { value: 'purchase' } });
+    expect(screen.queryByRole('alert')).toBeNull();
+    fireEvent.click(screen.getByRole('button', { name: 'Save widget' }));
+    await waitFor(() => expect(save).toHaveBeenCalled());
   });
 
   it('keeps the form as a template of your own', async () => {

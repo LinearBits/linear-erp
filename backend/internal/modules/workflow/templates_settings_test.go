@@ -205,24 +205,6 @@ func TestReadableSettings(t *testing.T) {
 	}
 }
 
-// foundCRUD answers every lookup: the record is there and as it was.
-type foundCRUD struct {
-	templateRunCRUD
-	filters []map[string]any
-}
-
-func (c *foundCRUD) Get(_ context.Context, _, id string) (map[string]any, error) {
-	return map[string]any{"id": id, "status": "overdue", "balance_due": 100.0, "full_name": "Mona Adel", "email": "mona@example.invalid"}, nil
-}
-
-func (c *foundCRUD) List(ctx context.Context, entityType string, filters map[string]any, limit, offset int) ([]map[string]any, int, error) {
-	if entityType == "UserRole" {
-		return c.templateRunCRUD.List(ctx, entityType, filters, limit, offset)
-	}
-	c.filters = append(c.filters, maps.Clone(filters))
-	return []map[string]any{{"id": "r1", "name": "Found", "contract_number": "C-1", "status": "active"}}, 1, nil
-}
-
 // afterTheWait is the template with its waits and decisions taken out: each
 // waiting step's way in leads straight to what follows its answer.
 func afterTheWait(tpl wftypes.WorkflowTemplate, answer string) wftypes.WorkflowTemplate {
@@ -338,7 +320,7 @@ func TestBuiltinTemplates_FinishAfterTheirWaits(t *testing.T) {
 			if !ok {
 				t.Fatal("no sample")
 			}
-			crud, mail := &foundCRUD{}, &templateRunMail{}
+			crud, mail := &foundCRUD{rows: rowsAfterTheWait(sample)}, &templateRunMail{}
 			env := nodes.Env{CRUD: crud, Functions: templateRunFunctions{}, Email: mail, Rules: templateRunRules{svc: newUnitService()}, TestRun: true}
 			if sample.Trigger.Kind == "erp_event" {
 				env.ERPTrigger = sampleTrigger(sample)

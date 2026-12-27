@@ -1,5 +1,6 @@
 import type { ErpFormPreset, ErpStarterTemplate } from '@erp/kit/entity';
 
+/** Benefits repeat only what the level itself says; the rest is for the shop to promise. */
 export const TIER_PRESETS: readonly ErpFormPreset[] = [
   {
     id: 'silver',
@@ -13,7 +14,7 @@ export const TIER_PRESETS: readonly ErpFormPreset[] = [
       discount_percent: 5,
       period_months: 12,
       status: 'active',
-      benefits: ['5% off every purchase', 'A gift in your birthday month'],
+      benefits: ['5% off every purchase'],
     },
   },
   {
@@ -28,7 +29,7 @@ export const TIER_PRESETS: readonly ErpFormPreset[] = [
       discount_percent: 10,
       period_months: 12,
       status: 'active',
-      benefits: ['10% off every purchase', 'First choice in sales', 'Priority help'],
+      benefits: ['10% off every purchase'],
     },
   },
   {
@@ -43,7 +44,7 @@ export const TIER_PRESETS: readonly ErpFormPreset[] = [
       discount_percent: 15,
       period_months: 12,
       status: 'active',
-      benefits: ['15% off every purchase', 'Free delivery', 'A named person to call'],
+      benefits: ['15% off every purchase'],
     },
   },
   {
@@ -58,7 +59,7 @@ export const TIER_PRESETS: readonly ErpFormPreset[] = [
       discount_percent: 0,
       period_months: 1,
       status: 'active',
-      benefits: ['Full access during opening hours', 'Stop at the end of any month'],
+      benefits: ['Access for one month'],
     },
   },
   {
@@ -73,7 +74,7 @@ export const TIER_PRESETS: readonly ErpFormPreset[] = [
       discount_percent: 0,
       period_months: 12,
       status: 'active',
-      benefits: ['Full access for 12 months', 'Two guest visits', 'Freeze for up to one month'],
+      benefits: ['Access for 12 months'],
     },
   },
   {
@@ -88,8 +89,7 @@ export const TIER_PRESETS: readonly ErpFormPreset[] = [
       discount_percent: 0,
       period_months: 6,
       status: 'active',
-      description: 'Student card checked when joining and at each renewal.',
-      benefits: ['Full access outside busy hours'],
+      benefits: ['Access for six months'],
     },
   },
   {
@@ -104,8 +104,7 @@ export const TIER_PRESETS: readonly ErpFormPreset[] = [
       discount_percent: 0,
       period_months: 12,
       status: 'active',
-      description: 'Two adults and their children at one address.',
-      benefits: ['Access for the whole household', 'Children’s activities'],
+      benefits: ['Access for the whole household'],
     },
   },
 ];

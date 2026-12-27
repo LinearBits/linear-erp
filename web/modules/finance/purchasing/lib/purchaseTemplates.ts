@@ -100,6 +100,7 @@ export function purchaseTemplateValues(
   form: FormDraft,
   lines: readonly PurchaseTemplateLine[],
   today: string = localIsoDay(),
+  laid: LaidPurchaseTemplate | null = null,
 ): RecordValues | null {
   const values: Record<string, unknown> = {};
   const kept = lines
@@ -114,16 +115,33 @@ export function purchaseTemplateValues(
   for (const field of fields) {
     const typed = String(form[field.key] ?? '').trim();
     if (!typed) continue;
+    // A day or month the template worked out is worked out again the next time.
+    const raw = laid?.wording[field.key];
+    const wording =
+      typeof raw === 'string' && String(laid?.base[field.key] ?? '').trim() === typed
+        ? raw.trim()
+        : undefined;
     const value =
       field.type === 'date'
-        ? movingDay(typed, today)?.value
+        ? wording?.startsWith('@')
+          ? wording
+          : movingDay(typed, today)?.value
         : field.key === SUPPLIERS
           ? supplierIds(typed)
-          : typed;
+          : (wording ?? typed);
     if (value !== undefined) values[field.key] = value;
   }
   const repeats = Object.keys(values).some((key) => key !== 'supplier' && key !== SUPPLIERS);
   return repeats ? values : null;
+}
+
+/** Records of one company, and the address its goods go to. */
+const OF_COMPANY = new Set(['lines', 'supplier', SUPPLIERS, 'warehouse', 'address']);
+
+/** What a template can start in another company, or null when that is nothing. */
+export function purchaseTemplateElsewhere(values: RecordValues): RecordValues | null {
+  const left = Object.entries(values).filter(([key]) => !OF_COMPANY.has(key));
+  return left.length ? Object.fromEntries(left) : null;
 }
 
 const SHOWN = 2;
@@ -190,6 +208,8 @@ export interface LaidPurchaseTemplate {
   readonly id: string | null;
   readonly base: FormDraft;
   readonly kept: readonly ErpEntityField[];
+  /** The template's own values, whose days and months are not worked out yet. */
+  readonly wording: RecordValues;
 }
 
 /** A template's fields over the page's; what was typed since the last one stays. */
@@ -223,7 +243,7 @@ export function layPurchaseTemplate({
   });
   return {
     form: applied.draft,
-    laid: { id, base: applied.base, kept: applied.kept },
+    laid: { id, base: applied.base, kept: applied.kept, wording: values ?? {} },
     lines: templateLines(resolved),
   };
 }

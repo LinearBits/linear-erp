@@ -63,6 +63,29 @@ describe('ReceiptStarterSheet', () => {
     );
   });
 
+  it('changes only the line a text is for, and adds to a promotion that is there', () => {
+    show();
+    const box = (name: RegExp) => screen.getByRole<HTMLInputElement>('textbox', { name });
+    fireEvent.change(box(/^Promotion line/), { target: { value: 'Two for one on Fridays' } });
+    const add = (title: string, fill: () => void, how: string) => {
+      fireEvent.click(screen.getByRole('button', { name: 'Lines to add' }));
+      fireEvent.click(screen.getByRole('button', { name: title }));
+      fill();
+      const sheet = within(screen.getByRole('dialog', { name: title }));
+      fireEvent.click(sheet.getByRole('button', { name: how }));
+    };
+    const hours = () =>
+      fireEvent.change(screen.getByLabelText('Hours'), { target: { value: 'every day' } });
+    add('Opening hours', hours, 'Replace what is there');
+    expect(box(/^Last lines/).value).toBe('Open every day');
+    expect(box(/^Promotion line/).value).toBe('Two for one on Fridays');
+    add('Ask for a review', () => fireEvent.click(screen.getByText('Google Maps')), 'Add below');
+    expect(box(/^Promotion line/).value).toBe(
+      'Two for one on Fridays | Happy with us? Tell others on Google Maps.',
+    );
+    expect(box(/^Last lines/).value).toBe('Open every day');
+  });
+
   it('adds a line with the shop’s own days, and refuses a name that is taken', () => {
     show(['Standard 80mm retail thermal']);
     fireEvent.click(screen.getByRole('button', { name: 'Lines to add' }));

@@ -59,8 +59,10 @@ func daysSetting(key, label, help string, def float64) wftypes.TemplateSetting {
 	return numberSetting(settingDays, key, label, help, def, 1, 365)
 }
 
-func hourSetting(key, label, help string, def float64) wftypes.TemplateSetting {
-	return numberSetting(settingHour, key, label, help, def, 0, 23)
+// hourSetting is an hour of the day from earliest on: a flow that reports on
+// its own day has nothing to say in the morning.
+func hourSetting(key, label, help string, def, earliest float64) wftypes.TemplateSetting {
+	return numberSetting(settingHour, key, label, help, def, earliest, 23)
 }
 
 func roleSetting(key, label, help, def string) wftypes.TemplateSetting {

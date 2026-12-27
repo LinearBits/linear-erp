@@ -214,7 +214,7 @@ const SITUATIONS: readonly ReminderTemplate[] = [
     'Check that they have the invoice',
     'A new customer, or a new contact in their accounts team',
     'Did you receive {{invoices}}?',
-    'Hello {{customer}},\n\nI want to make sure {{invoices}} reached the right person. The due date has passed and we have not seen a payment.\n\nIf you need another copy, a purchase order number on it, or a different billing address, tell me and I will send it today.',
+    'Hello {{customer}},\n\nI want to make sure {{invoices}} reached the right person. The due date has passed and we have not seen a payment.\n\nIf you need another copy, a purchase order number on it, or a different billing address, tell me and I will send it.',
     [invoices],
   ),
   reminder(
@@ -253,9 +253,9 @@ const SITUATIONS: readonly ReminderTemplate[] = [
     'second_notice',
     'plan',
     'Offer to pay in parts',
-    'They want to pay but cannot pay all of it now',
+    'They want to pay but cannot pay all of it now. One payment a month.',
     'A payment plan for {{amount}}',
-    'Hello {{customer}},\n\n{{amount}} is past due, and I understand that paying it all at once may be hard.\n\nWe can split it into {{parts}} equal payments, the first by {{first_payment}} and then one every month. Deliveries continue as long as each payment arrives on time.\n\nReply “yes” if this works for you, or suggest what would.',
+    'Hello {{customer}},\n\n{{amount}} is past due, and I understand that paying it all at once may be hard.\n\nWe can split it into {{parts}} equal payments, the first by {{first_payment}} and then one every month.\n\nReply “yes” if this works for you, or suggest what would.',
     [
       amount,
       {
@@ -292,7 +292,7 @@ const SITUATIONS: readonly ReminderTemplate[] = [
     'Ask them to call before it goes further',
     'They stopped answering',
     'Please call us about {{amount}} before {{pay_by | date:"short"}}',
-    'Hello {{customer}},\n\nWe have written several times about {{amount}} and have had no answer. The oldest invoice is {{late}} late.\n\nPlease call me at {{phone}} before {{pay_by}}. A short call now can still settle this between us.',
+    'Hello {{customer}},\n\nWe have written to you about {{amount}} and have had no answer. The oldest invoice is {{late}} late.\n\nPlease call me at {{phone}} before {{pay_by}}. A short call now can still settle this between us.',
     [amount, late, phone, day('pay_by', 'Call before', '@today+3b')],
   ),
   reminder(

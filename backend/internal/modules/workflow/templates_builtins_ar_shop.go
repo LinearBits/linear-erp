@@ -44,7 +44,7 @@ var shopTemplateTextsAr = map[string]string{
 	"Say that nothing sold":                   "الإبلاغ بعدم وجود مبيعات",
 	"No sales last week":                      "لا مبيعات في الأسبوع الماضي",
 	"No product sold in the last seven days.": "لم يُبَع أي منتج في آخر سبعة أيام.",
-	"When a quotation of [[limit]] or more expires without an answer, open a task to call the customer with a new offer; for a smaller one, tell whoever sent it.": "عند انتهاء عرض سعر بمبلغ [[limit]] أو أكثر دون رد تُفتح مهمة للاتصال بالعميل بعرض جديد؛ وإذا كان أصغر يُبلَّغ من أرسله.",
+	"When a quotation of [[limit]] or more expires without an answer, open a task to call the customer with a new offer; for a smaller one, tell the supervisors.": "عند انتهاء عرض سعر بمبلغ [[limit]] أو أكثر دون رد تُفتح مهمة للاتصال بالعميل بعرض جديد؛ وإذا كان أصغر يُبلَّغ المشرفون.",
 	"When a quotation expires": "عند انتهاء عرض سعر",
 	"New offer task":           "مهمة عرض جديد",
 	"Call {{entity.customer_name}} about {{entity.quotation_number}}": "اتصل بـ {{entity.customer_name}} بشأن {{entity.quotation_number}}",

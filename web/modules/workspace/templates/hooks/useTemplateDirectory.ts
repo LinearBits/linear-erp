@@ -66,6 +66,8 @@ async function presetsOf({ surface }: TemplateKind): Promise<readonly ErpFormPre
 export function useTemplateDirectory(): {
   readonly kinds: readonly ListedKind[];
   readonly loading: boolean;
+  /** Look again, after the first template of a kind was saved here. */
+  readonly refresh: () => Promise<void>;
 } {
   const kinds = useTemplateKinds();
   const lists = useErpResource<PresetLists>(
@@ -76,9 +78,10 @@ export function useTemplateDirectory(): {
       ),
     { unscoped: true },
   );
-  const { saved } = useSavedTemplates('erp');
+  const { saved, refresh } = useSavedTemplates('erp');
   return useMemo(
     () => ({
+      refresh,
       loading: !lists.data && kinds.length > 0,
       kinds: kinds.map((kind) => {
         const place = recordTemplateSurface(kind.surface);
@@ -104,6 +107,6 @@ export function useTemplateDirectory(): {
         };
       }),
     }),
-    [kinds, lists.data, saved],
+    [kinds, lists.data, refresh, saved],
   );
 }

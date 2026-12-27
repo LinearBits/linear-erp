@@ -255,7 +255,7 @@ export const TERM_TEMPLATES: readonly TermTemplate[] = [
     'delivery',
     'Delivery in parts',
     'Not everything is in stock at once',
-    'We may deliver in more than one part. Each delivery is invoiced when it leaves us, and there is no extra delivery charge.',
+    'We may deliver in more than one part. Each delivery is invoiced when it leaves us.',
   ),
   term(
     'incoterm',

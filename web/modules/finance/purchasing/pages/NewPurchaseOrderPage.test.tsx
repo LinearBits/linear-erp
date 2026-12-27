@@ -375,3 +375,31 @@ it('starts from a template, and keeps the order as one that follows the supplier
   expect(screen.getByRole<HTMLInputElement>('spinbutton', { name: 'Quantity' }).value).toBe('6');
   expect(screen.getByRole<HTMLInputElement>('spinbutton', { name: /unit price/i }).value).toBe('');
 });
+
+it('clears the typed prices when a template brings another supplier', () => {
+  api.getEntity.mockResolvedValue({ id: 'mill', currency: 'USD' });
+  api.listEntities.mockResolvedValue({ items: [], total: 0 });
+  templateLibrary('erp', 'purchase-order').save({
+    title: 'From the mill',
+    payload: { supplier: 'mill', notes: 'Call first' },
+  });
+  templateLibrary('erp', 'purchase-order').save({ title: 'Notes', payload: { notes: 'Ring' } });
+  render(
+    <MemoryRouter>
+      <NewPurchaseOrderPage />
+    </MemoryRouter>,
+  );
+  const price = () =>
+    screen.getByRole<HTMLInputElement>('spinbutton', { name: /unit price/i }).value;
+  fireEvent.change(screen.getByRole('textbox', { name: 'Product' }), {
+    target: { value: 'paper' },
+  });
+  fireEvent.change(screen.getByRole('spinbutton', { name: /unit price/i }), {
+    target: { value: '3' },
+  });
+  fireEvent.click(screen.getByRole('button', { name: 'Notes' }));
+  expect(price()).toBe('3');
+  fireEvent.click(screen.getByRole('button', { name: 'From the mill' }));
+  expect(screen.getByRole<HTMLInputElement>('textbox', { name: 'Supplier' }).value).toBe('mill');
+  expect(price()).toBe('');
+});

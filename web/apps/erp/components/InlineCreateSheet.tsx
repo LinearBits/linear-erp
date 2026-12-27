@@ -20,7 +20,7 @@ import {
   type ErpEntitySurface,
   type ErpRecord,
 } from '@erp/kit/entity';
-import { applyTemplateValues, type FormDraft } from '@erp/kit/formDraft';
+import { applyTemplateValues, draftRecord, initialDraft, type FormDraft } from '@erp/kit/formDraft';
 import {
   fieldPlaceholder,
   recordFacts,
@@ -138,16 +138,15 @@ export function InlineCreateSheet({
     const values = next ? resolveRecordValues(next.payload) : {};
     const applied = applyTemplateValues({ fields, initial, base, draft, values });
     const shownKeys = new Set(fields.map((field) => field.key));
-    const settable = new Set(formFields(shown, true).map((field) => field.key));
+    const more = formFields(shown, true).filter(
+      ({ key }) => !shownKeys.has(key) && values[key] !== undefined && values[key] !== null,
+    );
     setTemplate(next);
     setBase(applied.base);
     setDraft(applied.draft);
     setKept(applied.kept);
-    setBeyond(
-      Object.fromEntries(
-        Object.entries(values).filter(([key]) => settable.has(key) && !shownKeys.has(key)),
-      ),
-    );
+    // Read as the full form would, so a clock time is sent as the same instant from both.
+    setBeyond(draftRecord(more, initialDraft(more, null, values as ErpRecord)));
   };
   const beyondRows = useMemo(() => [beyond], [beyond]);
   const alsoSets = recordFacts(shown, beyond, {

@@ -74,10 +74,8 @@ export function LetterWriter({
   );
   const blanks = unfilledBlanks(...Object.values(letter));
   const wrong = words ? [] : variables.filter(({ key }) => draft.problems[key] !== undefined);
-  const date = renderTemplate(
-    letterDirection(letter) === 'rtl' ? '{{day | date:"iso"}}' : '{{day | date:"full"}}',
-    { day },
-  );
+  const dayFormat = letterDirection(letter) === 'rtl' ? 'iso' : 'full';
+  const date = day ? renderTemplate(`{{day | date:"${dayFormat}"}}`, { day }) : '';
   const caution = letterCaution(template);
   const readers = READERS.filter((item) => !item.permission || can(item.permission));
   const entity = READERS.find((item) => item.value === reader)?.entity ?? '';
