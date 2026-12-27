@@ -37,7 +37,7 @@ export function PlanModulesField({
   );
   const modules = moduleTitles(catalog.data ?? [], knownCodes);
   return (
-    <fieldset className="m-0 min-w-0 border-0 p-0">
+    <fieldset className="m-0 mb-3 min-w-0 border-0 p-0">
       <legend className="mb-1 p-0 text-[12px] font-medium text-ink2">
         Included modules ({value.length})
       </legend>

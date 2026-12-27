@@ -18,7 +18,6 @@ export function auditColumns(
     {
       key: 'action',
       header: 'Action',
-      wrap: true,
       render: (row) => {
         const action = String(row.action ?? 'event');
         return (
