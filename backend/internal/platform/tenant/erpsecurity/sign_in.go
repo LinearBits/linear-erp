@@ -253,22 +253,26 @@ func (s *Store) soleOwner(ctx context.Context, tenantID, userID string, now time
 	return sole, nil
 }
 
-// SaveSignInRules stores the workspace's sign-in rules and, in the same
-// transaction, who changed them from what to what.
-func (s *Store) SaveSignInRules(ctx context.Context, tenantID string, rules SignInRules) error {
-	var methods []string
-	if len(rules.Methods) > 0 {
-		methods = rules.Methods
-	}
-	var hours *int
-	if rules.MaxSessionHours > 0 {
-		hours = &rules.MaxSessionHours
-	}
+// SaveSignInRules applies edit to the workspace's stored sign-in rules and
+// returns them as saved. Who changed them from what to what is written in the
+// same transaction.
+func (s *Store) SaveSignInRules(ctx context.Context, tenantID string, edit func(*SignInRules)) (SignInRules, error) {
+	var rules SignInRules
 	err := s.change(ctx, tenantID, func(ctx context.Context, tx pgx.Tx) (*audit.Entry, error) {
 		var old SignInRules
 		if err := tx.QueryRow(ctx, `SELECT COALESCE(sign_in_methods, '{}'), COALESCE(max_session_hours, 0)
 			FROM tenant_erp_security WHERE tenant_id = $1 FOR UPDATE`, tenantID).Scan(&old.Methods, &old.MaxSessionHours); err != nil {
 			return nil, err
+		}
+		rules = old
+		edit(&rules)
+		var methods []string
+		if len(rules.Methods) > 0 {
+			methods = rules.Methods
+		}
+		var hours *int
+		if rules.MaxSessionHours > 0 {
+			hours = &rules.MaxSessionHours
 		}
 		if _, err := tx.Exec(ctx, `UPDATE tenant_erp_security
 			SET sign_in_methods = $2, max_session_hours = $3, updated_at = NOW()
@@ -280,8 +284,8 @@ func (s *Store) SaveSignInRules(ctx context.Context, tenantID string, rules Sign
 	if err != nil {
 		err = fmt.Errorf("save sign-in rules: %w", err)
 		logging.LogInfraFailure(ctx, "tenant.erpsecurity.sign_in_rules_failed", "erpsecurity.Store.SaveSignInRules", "exec", err)
-		return err
+		return SignInRules{}, err
 	}
 	s.changed(tenantID)
-	return nil
+	return rules, nil
 }
