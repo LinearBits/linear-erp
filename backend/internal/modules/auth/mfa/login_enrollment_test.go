@@ -97,6 +97,11 @@ func TestLoginMFAEnrollment_PropagatesConsumeError(t *testing.T) {
 	if _, err := svc.ConfirmLogin(ctx, token, code); err == nil {
 		t.Fatal("nonce store error was swallowed")
 	}
+	// An authenticator that goes on without the answer would keep its recovery
+	// codes from the user for good.
+	if svc.TwoFactorEnabled(ctx, user, "t1") {
+		t.Fatal("the authenticator went on, and the user was never shown the recovery codes")
+	}
 }
 
 func TestLoginMFAEnrollment_RefusesInactiveUser(t *testing.T) {
