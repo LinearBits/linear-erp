@@ -480,13 +480,13 @@ export function ErpRoutes() {
           <Route
             path="big-o-city/*"
             element={
-              <ExternalAppRedirect fromPrefix="/erp/big-o-city" toPrefix="/learn/memory/city" />
+              <ExternalAppRedirect fromPrefix="/erp/big-o-city" toPrefix="/learn/memory/worlds" />
             }
           />
           <Route
             path="palaces/*"
             element={
-              <ExternalAppRedirect fromPrefix="/erp/palaces" toPrefix="/learn/memory/palaces" />
+              <ExternalAppRedirect fromPrefix="/erp/palaces" toPrefix="/learn/memory/worlds" />
             }
           />
           {routes}

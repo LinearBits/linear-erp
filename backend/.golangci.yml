@@ -63,7 +63,7 @@ linters:
         path: cmd/
       - linters:
           - depguard
-        path-except: internal/modules/(dashboard|tax|invitations|sales|inventory|purchasing|billing|catalog|customers|apikeys|pos_session|export|promotions|giftcards|loyalty|system|observability|pos|returns|ai|hr|templates|finance|workflow)/
+        path-except: internal/modules/(dashboard|tax|invitations|sales|inventory|purchasing|billing|catalog|customers|apikeys|pos_session|export|promotions|giftcards|loyalty|system|observability|pos|returns|ai|hr|manufacturing|templates|finance|workflow)/
     paths:
       - third_party$
       - builtin$

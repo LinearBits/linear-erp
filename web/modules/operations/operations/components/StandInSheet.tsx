@@ -54,8 +54,8 @@ function StandInRow({
   readonly onEnd?: (() => void) | undefined;
 }) {
   const state = STATES[row.state];
-  const mayEdit = Boolean(onEdit) && (row.can_edit ?? row.can_change);
-  const mayEnd = Boolean(onEnd) && (row.can_end ?? row.can_change);
+  const mayEdit = Boolean(onEdit) && row.can_edit;
+  const mayEnd = Boolean(onEnd) && row.can_end;
   return (
     <li className="flex flex-col gap-1.5 rounded-[var(--radius)] border border-edge bg-panel2 px-3 py-2">
       <div className="flex items-start gap-2">
@@ -361,13 +361,9 @@ export function StandInSheet({
                     key={row.id}
                     row={row}
                     busy={busy === row.id}
-                    onEdit={
-                      (row.can_edit ?? row.stand_in_id !== userId)
-                        ? () => start(draftOf(row))
-                        : undefined
-                    }
+                    onEdit={row.can_edit ? () => start(draftOf(row)) : undefined}
                     onEnd={
-                      (row.can_end ?? row.can_change)
+                      row.can_end
                         ? () =>
                             void send(
                               'endApprovalStandIn',

@@ -12,8 +12,7 @@ import (
 
 // Registry stores plugin manifests discovered at package init time.
 // It is safe for concurrent use and can be injected for tests or alternate
-// composition roots, while package-level helpers continue to delegate to the
-// default registry for backward compatibility.
+// composition roots; package-level helpers delegate to the default registry.
 type Registry struct {
 	mu        sync.RWMutex
 	manifests map[string]Manifest

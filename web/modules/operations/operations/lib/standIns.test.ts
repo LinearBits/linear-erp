@@ -19,7 +19,8 @@ const row = (over: Partial<StandIn>): StandIn => ({
   ends_on: '2027-01-03',
   record_types: [],
   state: 'active',
-  can_change: true,
+  can_edit: true,
+  can_end: true,
   ...over,
 });
 const list = (items: readonly StandIn[]): StandInList => ({
