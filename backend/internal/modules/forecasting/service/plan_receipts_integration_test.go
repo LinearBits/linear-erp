@@ -13,7 +13,7 @@ import (
 	"github.com/LinearBits/linear-erp/internal/testutil"
 )
 
-func TestLoadPlanReceiptsNamesTheWarehouseOfAnOrder(t *testing.T) {
+func TestLoadPlanReceiptsByWarehouse(t *testing.T) {
 	ctx, cancel := context.WithTimeout(t.Context(), 30*time.Second)
 	defer cancel()
 	pool := testutil.OpenIntegrationPool(t, ctx)
@@ -43,8 +43,19 @@ func TestLoadPlanReceiptsNamesTheWarehouseOfAnOrder(t *testing.T) {
 	}
 	order(south, 60)
 	order(nil, 10)
+	// A shipped transfer has left one warehouse and is coming to the other;
+	// one still a draft is on the shelf it is counted on.
+	north := uuid.NewString()
+	exec(`INSERT INTO warehouses(id,tenant_id,company_id,name) VALUES ($1,$2,$3,'North')`, north, scope.TenantID, scope.CompanyID)
+	for status, quantity := range map[string]int{"in_transit": 7, "draft": 100, "received": 200} {
+		id := uuid.NewString()
+		exec(`INSERT INTO stock_transfers(id,tenant_id,company_id,status,from_warehouse_id,to_warehouse_id) VALUES ($1,$2,$3,$4,$5,$6)`,
+			id, scope.TenantID, scope.CompanyID, status, south, north)
+		exec(`INSERT INTO stock_transfer_items(id,tenant_id,company_id,stock_transfer_id,product_id,quantity) VALUES ($1,$2,$3,$4,$5,$6)`,
+			uuid.NewString(), scope.TenantID, scope.CompanyID, id, product, quantity)
+	}
 
-	got, err := loadPlanReceipts(ctx, tx, scope, []string{product}, time.UTC)
+	got, err := loadPlanReceipts(ctx, tx, scope, []string{product}, time.UTC, time.Date(2026, 9, 1, 0, 0, 0, 0, time.UTC))
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -52,7 +63,7 @@ func TestLoadPlanReceiptsNamesTheWarehouseOfAnOrder(t *testing.T) {
 	for _, r := range got {
 		perWarehouse[r.warehouseID] += r.Quantity
 	}
-	if len(got) != 2 || perWarehouse[south] != 60 || perWarehouse[""] != 10 {
-		t.Fatalf("receipts = %v, want 60 for the south and 10 for no warehouse", perWarehouse)
+	if len(got) != 3 || perWarehouse[south] != 60 || perWarehouse[""] != 10 || perWarehouse[north] != 7 {
+		t.Fatalf("receipts = %v, want 60 for the south, 7 for the north and 10 for no warehouse", perWarehouse)
 	}
 }

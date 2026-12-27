@@ -179,8 +179,10 @@ func loadPlanStock(ctx context.Context, q db.DBTX, scope tenant.ResolvedScope, p
 }
 
 // loadPlanReceipts reads what open purchase orders still owe for the
-// products, with the company-local day each order is expected.
-func loadPlanReceipts(ctx context.Context, q db.DBTX, scope tenant.ResolvedScope, productIDs []string, loc *time.Location) ([]receiptRow, error) {
+// products, with the company-local day each order is expected, and what
+// shipped transfers bring: that has left one warehouse and is in none, and
+// counts as arriving today.
+func loadPlanReceipts(ctx context.Context, q db.DBTX, scope tenant.ResolvedScope, productIDs []string, loc *time.Location, today time.Time) ([]receiptRow, error) {
 	rows, err := q.Query(ctx, `SELECT i.product_id, COALESCE(o.warehouse_id, ''),
 			(i.quantity - COALESCE(i.received_quantity, 0))::float8,
 			(o.expected_at AT TIME ZONE $5)::date
@@ -190,8 +192,16 @@ func loadPlanReceipts(ctx context.Context, q db.DBTX, scope tenant.ResolvedScope
 		WHERE i.tenant_id = $1::uuid AND i.company_id = $2 AND i.product_id = ANY($3::text[])
 		  AND i.deleted_at IS NULL AND o.deleted_at IS NULL
 		  AND o.status = ANY($4::text[])
+		  AND i.quantity > COALESCE(i.received_quantity, 0)
+		UNION ALL
+		SELECT i.product_id, COALESCE(t.to_warehouse_id, ''), (i.quantity - COALESCE(i.received_quantity, 0))::float8, $6::date
+		FROM stock_transfer_items i
+		JOIN stock_transfers t ON t.id = i.stock_transfer_id
+			AND t.tenant_id = i.tenant_id AND t.company_id = i.company_id
+		WHERE i.tenant_id = $1::uuid AND i.company_id = $2 AND i.product_id = ANY($3::text[])
+		  AND i.deleted_at IS NULL AND t.deleted_at IS NULL AND t.status = 'in_transit'
 		  AND i.quantity > COALESCE(i.received_quantity, 0)`,
-		scope.TenantID, scope.CompanyID, productIDs, incomingOrderStatuses, loc.String())
+		scope.TenantID, scope.CompanyID, productIDs, incomingOrderStatuses, loc.String(), today)
 	if err != nil {
 		return nil, fmt.Errorf("load open purchase orders for the plan: %w", err)
 	}

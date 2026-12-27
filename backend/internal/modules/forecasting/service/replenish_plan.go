@@ -427,7 +427,7 @@ func (s *Service) planReplenishment(ctx context.Context, req ReplenishmentReques
 		if err != nil {
 			return err
 		}
-		receipts, err := loadPlanReceipts(txCtx, q, scope, productIDs, loc)
+		receipts, err := loadPlanReceipts(txCtx, q, scope, productIDs, loc, today)
 		if err != nil {
 			return err
 		}
