@@ -142,6 +142,7 @@ func (s *Service) setCompanyFlags(ctx context.Context, tenantID, companyID strin
 var OwnerSwitchableFlags = map[string]bool{
 	"logic_engine_pricing": true,
 	"advanced_promotions":  true,
+	"pos_loyalty_program":  true,
 	// Till features (Settings > POS).
 	"pos_gift_cards":       true,
 	"pos_returns":          true,
@@ -169,6 +170,34 @@ func (s *Service) SetCompanyFlags(ctx context.Context, flags map[string]bool) er
 	defer InvalidateCompanyFlags(scope.TenantID)
 	return inFlagTx(ctx, func(ctx context.Context) error {
 		return s.setCompanyFlags(ctx, scope.TenantID, scope.CompanyID, flags)
+	})
+}
+
+// SwitchOnOwnRule makes a rule count that the company of ctx publishes of its
+// own when the rule's switch is off by default. A switch somebody set stays as
+// it is.
+func (s *Service) SwitchOnOwnRule(ctx context.Context, logicKey string) error {
+	scope := tenant.FromContext(ctx)
+	flag := LogicKeyFeatureFlag(logicKey)
+	if flag == "" || DefaultCompanyFlags[flag] || scope.TenantID == "" || scope.CompanyID == "" {
+		return nil
+	}
+	defer InvalidateCompanyFlags(scope.TenantID)
+	return inFlagTx(ctx, func(ctx context.Context) error {
+		rows, _, err := s.repo.ListForUpdate(ctx, "CompanySettings", map[string]any{
+			"tenant_id":  scope.TenantID,
+			"company_id": scope.CompanyID,
+			"key":        companyFlagsSettingKey,
+		}, 1, 0)
+		if err != nil {
+			return logFlagWriteFailure(ctx, "list_settings", fmt.Errorf("read feature flags of company %s: %w", scope.CompanyID, err))
+		}
+		if len(rows) > 0 {
+			if _, set := parseCompanyFlagMap(rows[0]["value"])[flag]; set {
+				return nil
+			}
+		}
+		return s.setCompanyFlags(ctx, scope.TenantID, scope.CompanyID, map[string]bool{flag: true})
 	})
 }
 

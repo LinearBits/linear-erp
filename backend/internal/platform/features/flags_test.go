@@ -139,10 +139,60 @@ func TestService_SetCompanyFlags_PatchesTheOwnersCompanyOnly(t *testing.T) {
 	if !LogicKeyEnabled(other, "pricing.resolve") {
 		t.Fatal("another company's pricing rules were switched off")
 	}
-	if err := svc.SetCompanyFlags(owner, map[string]bool{"pos_loyalty_program": true}); !apperr.IsBadRequest(err) {
-		t.Fatalf("platform flag err = %v, want a validation error", err)
+	if err := svc.SetCompanyFlags(owner, map[string]bool{"no_such_switch": true}); !apperr.IsBadRequest(err) {
+		t.Fatalf("unknown flag err = %v, want a validation error", err)
 	}
 	if err := svc.SetCompanyFlags(tenant.WithScope(context.Background(), tenant.Scope{TenantID: "t1"}), map[string]bool{"advanced_promotions": false}); err == nil {
 		t.Fatal("a save without a company must fail")
+	}
+}
+
+// Every switch that stands before a rule is one the company can use: a rule it
+// may publish and can never switch on decides nothing.
+func TestARulesSwitchBelongsToTheCompany(t *testing.T) {
+	for logicKey, flag := range LogicKeyFeatureFlags {
+		if !OwnerSwitchableFlags[flag] {
+			t.Errorf("%s waits for %s, which the company's administrator cannot switch", logicKey, flag)
+		}
+	}
+}
+
+func TestService_SwitchOnOwnRule(t *testing.T) {
+	inCompany := func(id string) context.Context {
+		return tenant.WithScope(context.Background(), tenant.Scope{TenantID: "t1", CompanyID: id, UserID: "owner"})
+	}
+	repo := testutil.NewMockEntityRepository()
+	seedTwoCompanies(repo)
+	RegisterCompanyFlags(NewCompanyFlags(repo))
+	t.Cleanup(func() { RegisterCompanyFlags(nil) })
+	svc := NewService(repo)
+
+	if LogicKeyEnabled(inCompany("c1"), "loyalty.calculate") {
+		t.Fatal("the platform's example of loyalty.calculate decides without anybody asking for it")
+	}
+	if err := svc.SwitchOnOwnRule(inCompany("c1"), "loyalty.calculate"); err != nil {
+		t.Fatal(err)
+	}
+	if !LogicKeyEnabled(inCompany("c1"), "loyalty.calculate") {
+		t.Fatal("the company's own rule does not count after it was published")
+	}
+	if c1 := companyFlagValue(t, repo, "c1"); c1["pos_returns"] || !c1["pos_gift_cards"] {
+		t.Fatalf("c1 flags = %v, want its other flags kept", c1)
+	}
+	if LogicKeyEnabled(inCompany("c2"), "loyalty.calculate") {
+		t.Fatal("another company's rule was switched on")
+	}
+
+	if err := svc.SetCompanyFlags(inCompany("c1"), map[string]bool{"pos_loyalty_program": false}); err != nil {
+		t.Fatal(err)
+	}
+	if err := svc.SwitchOnOwnRule(inCompany("c1"), "loyalty.calculate"); err != nil {
+		t.Fatal(err)
+	}
+	if LogicKeyEnabled(inCompany("c1"), "loyalty.calculate") {
+		t.Fatal("publishing again switched on what the administrator switched off")
+	}
+	if err := svc.SwitchOnOwnRule(inCompany("c2"), "sales.credit_check"); err != nil {
+		t.Fatal(err)
 	}
 }

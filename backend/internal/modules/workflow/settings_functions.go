@@ -9,6 +9,7 @@ import (
 	"github.com/LinearBits/linear-erp/internal/platform/features"
 	"github.com/LinearBits/linear-erp/internal/platform/functions"
 	"github.com/LinearBits/linear-erp/internal/platform/plugincaps"
+	"github.com/LinearBits/linear-erp/internal/platform/rulecache"
 )
 
 // Settings > Workflow reads the company's business-rule switches and the
@@ -104,6 +105,16 @@ func registerSettingsFunctions(registry *functions.Registry, flags companyFlagWr
 		if err := flags.SetCompanyFlags(ctx, patch); err != nil {
 			return nil, err
 		}
+		rulecache.Forget(ctx)
 		return workflowSettingsInfo(ctx), nil
 	}, functions.WithPermission("workflow", plugincaps.ActionConfigure))
+}
+
+// switchOnOwnRule makes the rule a company publishes count at once: one whose
+// switch is off by default goes on with it, unless somebody switched it off.
+func (s *Service) switchOnOwnRule(ctx context.Context, logicKey string) error {
+	if s.flagSvc == nil {
+		return nil
+	}
+	return s.flagSvc.SwitchOnOwnRule(ctx, logicKey)
 }

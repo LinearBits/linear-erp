@@ -87,6 +87,8 @@ func (m *WorkflowModule) StartBackground(ctx context.Context) {
 			}
 		}
 	})
+	// The switches before the rules are kept too, here and on the other replicas.
+	m.unsubFlags = rulecache.RegisterInvalidator(func(tenantID, _ string) { features.InvalidateCompanyFlags(tenantID) })
 	rulecache.SetForgetNotifier(func(notifyCtx context.Context, tenantID, companyID string) {
 		changenotify.Publish(notifyCtx, m.deps.DB, changenotify.Event{
 			Kind:      changenotify.KindLogic,
@@ -104,6 +106,10 @@ func (m *WorkflowModule) Shutdown(ctx context.Context) error {
 	if m.unsubChange != nil {
 		m.unsubChange()
 		m.unsubChange = nil
+	}
+	if m.unsubFlags != nil {
+		m.unsubFlags()
+		m.unsubFlags = nil
 	}
 	rulecache.SetForgetNotifier(nil)
 	if m.runtime != nil {
@@ -124,6 +130,7 @@ type WorkflowModule struct {
 	runtime     *Runtime
 	svc         *Service
 	unsubChange func()
+	unsubFlags  func()
 	// functions is the host's function registry; ERP nodes run ERP functions
 	// (lifecycle actions, reports) through it.
 	functions atomic.Pointer[functions.Registry]

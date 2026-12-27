@@ -21,9 +21,10 @@ const companyFlagCacheTTL = 15 * time.Second
 // DefaultCompanyFlags is every company feature flag with its default;
 // a flag outside this map is refused on write (ValidateCompanyFlags).
 var DefaultCompanyFlags = map[string]bool{
-	// Off by default: a shop earns and redeems loyalty points only once its
-	// administrator turns the programme on (product decision "loyalty off in
-	// shop"); loyalty.calculate then stays out of every sale until then.
+	// Off by default: the points of a sale follow the loyalty program's own rate
+	// and tiers, and the example table of loyalty.calculate stays out of it,
+	// until the company publishes a table of its own or its administrator turns
+	// loyalty rules on (Settings > Workflow).
 	"pos_loyalty_program":  false,
 	"pos_gift_cards":       true,
 	"pos_customer_display": false,
