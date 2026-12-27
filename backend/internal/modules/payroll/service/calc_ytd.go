@@ -63,8 +63,15 @@ func payrollYearToDate(ctx context.Context, crudPort plugincaps.CRUDPort, tenant
 					if start.Before(yearStart) {
 						start = yearStart
 					}
-					if y.from.IsZero() || start.Before(y.from) {
-						y.from = start
+					paidTo := end
+					if through, ok := mapDate(slip, "salary_paid_through"); ok && through.Before(paidTo) {
+						paidTo = through
+					}
+					switch {
+					case y.from.IsZero() || start.Before(y.from):
+						y.from, y.firstEnd = start, paidTo
+					case start.Equal(y.from) && paidTo.Before(y.firstEnd):
+						y.firstEnd = paidTo
 					}
 				}
 				if end.After(y.to) {

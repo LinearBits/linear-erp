@@ -378,7 +378,9 @@ func newYearTax(emp map[string]any, inputs payrollInputs, period payrollPeriod, 
 	if prior.to.After(end) {
 		end = prior.to
 	}
-	if hired, ok := mapDate(emp, "hire_date"); ok && hired.After(start) && !hired.After(end) {
+	// Hired after their first pay of the year is hired again: that pay is part
+	// of the year too.
+	if hired, ok := mapDate(emp, "hire_date"); ok && hired.After(start) && !hired.After(end) && (prior.firstEnd.IsZero() || !hired.After(prior.firstEnd)) {
 		start = hired
 	}
 	if left, ok := mapDate(emp, "termination_date"); ok && left.Before(end) && !left.Before(start) {
