@@ -116,16 +116,18 @@ function PrintedReceiptBody({
         company?.id ? readUnlessRefused(getEntity('Company', company.id)) : Promise.resolve(null),
         ownTenders
           ? Promise.resolve(null)
-          : listEntities('Payment', {
-              filter: {
-                reference_type: 'sale',
-                reference_id: saleId,
-                payment_type: 'sale_payment',
-              },
-              fields: ['status', 'amount', 'payment_method', 'created_at'],
-              sort: 'created_at',
-              size: 50,
-            }).catch(() => null),
+          : readUnlessRefused(
+              listEntities('Payment', {
+                filter: {
+                  reference_type: 'sale',
+                  reference_id: saleId,
+                  payment_type: 'sale_payment',
+                },
+                fields: ['status', 'amount', 'payment_method', 'created_at'],
+                sort: 'created_at',
+                size: 50,
+              }),
+            ),
       ]);
       const copy = await printReceipt(saleId, serverLang);
       setIssued(copy);
