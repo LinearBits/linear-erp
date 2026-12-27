@@ -38,7 +38,7 @@ func TestResumedRunIsNotReapedAsOverrun_Integration(t *testing.T) {
 	}
 	due := time.Now().Add(-time.Minute)
 	if err := store.InsertRunWait(ctx, &wftypes.RunWait{
-		ExecutionID: run.ID, TenantID: run.TenantID, CompanyID: run.CompanyID, NodeID: "n1", ResumeAt: &due,
+		ExecutionID: run.ID, TenantID: run.TenantID, CompanyID: run.CompanyID, NodeID: "n1", ResumeAt: &due, SealedOutputs: "sealed-text",
 	}); err != nil {
 		t.Fatalf("insert wait: %v", err)
 	}
@@ -50,7 +50,9 @@ func TestResumedRunIsNotReapedAsOverrun_Integration(t *testing.T) {
 	}
 	claimed := false
 	for _, w := range waits {
-		claimed = claimed || w.ExecutionID == run.ID
+		if w.ExecutionID == run.ID {
+			claimed = w.SealedOutputs == "sealed-text"
+		}
 	}
 	if !claimed {
 		t.Fatalf("the due wait was not claimed: %+v", waits)

@@ -282,7 +282,10 @@ func (r *run) reusable(id string) (wftypes.NodeExecution, bool) {
 // that resumes continues its own record: what its steps did before it parked
 // stays as it was.
 func (r *run) reuse(ctx context.Context, earlier wftypes.NodeExecution) {
-	if earlier.Outputs != nil {
+	if outputs, held := r.resume.Outputs[earlier.NodeID]; held {
+		r.outputs[earlier.NodeID] = outputs
+		r.secrets.recordOutputs(earlier.NodeID, outputs, r.maskedPorts(earlier))
+	} else if earlier.Outputs != nil {
 		r.outputs[earlier.NodeID] = earlier.Outputs
 	}
 	if r.resume.ExecutionID == r.info.ExecutionID {
@@ -298,6 +301,20 @@ func (r *run) reuse(ctx context.Context, earlier wftypes.NodeExecution) {
 		Warnings:   earlier.Warnings,
 		ReusedFrom: r.resume.ExecutionID,
 	})
+}
+
+// maskedPorts names the outputs a reused node's record hides, so the records
+// of the nodes they feed hide them too.
+func (r *run) maskedPorts(earlier wftypes.NodeExecution) map[string]bool {
+	node := r.graph.nodes[earlier.NodeID]
+	nodeType, _ := r.executor.registry.Lookup(node.Type)
+	hidden := cloneNames(secretPorts(nodeType.Outputs, node.Outputs))
+	for name, value := range earlier.Outputs {
+		if value == redact.Placeholder {
+			hidden[name] = true
+		}
+	}
+	return hidden
 }
 
 // stopReason says why a run whose context has ended must stop.
