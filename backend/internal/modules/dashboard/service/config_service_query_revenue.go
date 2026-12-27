@@ -97,6 +97,6 @@ func countOnlyStandingDocuments(entity string, filters map[string]any, cols widg
 	}
 	_, status := cols.types["status"]
 	if status && (cols.types["total"].Number() || cols.types["amount"].Number()) {
-		filters["status"] = map[string]any{"$ine": []string{"voided", "cancelled"}}
+		filters["status"] = map[string]any{"$ine": []string{"voided", "void", "cancelled", "canceled"}}
 	}
 }
