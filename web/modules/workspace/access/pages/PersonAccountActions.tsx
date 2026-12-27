@@ -1,7 +1,7 @@
 import { useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { ShieldOffIcon, Trash2Icon, UserCheckIcon, UserXIcon } from 'lucide-react';
-import { Btn, useToast } from '@linearbits/sdk/ui';
+import { Btn, TextConfirmDialog, useToast } from '@linearbits/sdk/ui';
 import { erpModulePath } from '@erp/erpPaths';
 import { callErpFunction } from '@erp-platform/api/client';
 import { invalidateErpResources } from '@erp-platform/api/useErpResource';
@@ -40,7 +40,7 @@ const COPY: Record<
     title: 'Turn off two-step sign-in?',
     body: (name) =>
       `For when ${name} lost their authenticator and recovery codes. They sign in with their password alone until they set it up again.`,
-    confirm: 'Turn it off',
+    confirm: 'Turn off two-step sign-in',
     done: (name) => `Two-step sign-in is off for ${name}.`,
   },
   delete: {
@@ -135,7 +135,7 @@ export function PersonAccountActions({
           icon={<ShieldOffIcon className="size-3.5" />}
           onClick={() => setPending('mfa')}
         >
-          Reset two-step
+          Turn off two-step sign-in
         </Btn>
       )}
       {rights.canDelete && (
@@ -145,16 +145,26 @@ export function PersonAccountActions({
           icon={<Trash2Icon className="size-3.5" />}
           onClick={() => setPending('delete')}
         >
-          Delete
+          Delete login
         </Btn>
       )}
       <ConfirmDialog
-        open={copy !== null}
+        open={copy !== null && pending !== 'delete'}
         title={copy?.title ?? ''}
         body={copy?.body(name) ?? ''}
         confirmLabel={copy?.confirm ?? ''}
         tone={pending === 'reactivate' ? 'primary' : 'danger'}
         busy={busy}
+        onConfirm={() => void run()}
+        onClose={() => setPending(null)}
+      />
+      <TextConfirmDialog
+        open={pending === 'delete'}
+        title={COPY.delete.title}
+        description={COPY.delete.body(name)}
+        confirmString={name}
+        confirmLabel={COPY.delete.confirm}
+        loading={busy}
         onConfirm={() => void run()}
         onClose={() => setPending(null)}
       />

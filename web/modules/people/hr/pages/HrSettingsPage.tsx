@@ -134,8 +134,8 @@ export default function HrSettingsPage() {
                 />
               </Field>
               <Field
-                label="Leave approval SLA (hrs)"
-                hint="Hours a manager has to decide a leave request."
+                label="Time to answer a leave request (hours)"
+                hint="After this, administrators can answer the request too."
               >
                 <TextInput
                   type="number"

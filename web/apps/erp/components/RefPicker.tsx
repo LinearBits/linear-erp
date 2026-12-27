@@ -23,6 +23,7 @@ import {
 } from '@linearbits/sdk/ui';
 import { useAppRuntime } from '@/lib/runtime/RuntimeContext';
 import {
+  entityNoun,
   labelFields,
   pickRecordLabel,
   type ErpRecord,
@@ -174,13 +175,6 @@ function useAnchoredPanel(
   }, [open, popover, anchorRef, panelRef]);
 
   return popover;
-}
-
-/** Entities whose screens call them something else. */
-const ENTITY_NOUNS: Readonly<Record<string, string>> = { Vendor: 'supplier' };
-
-function entityNoun(entity: string): string {
-  return ENTITY_NOUNS[entity] ?? entity.replace(/([a-z])([A-Z])/g, '$1 $2').toLowerCase();
 }
 
 /**

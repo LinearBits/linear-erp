@@ -1,6 +1,6 @@
 import { useState } from 'react';
 import { Btn, chromeText, cn } from '@linearbits/sdk/ui';
-import { type ErpRecord } from '@erp/kit/entity';
+import { humanize, type ErpRecord } from '@erp/kit/entity';
 import { formatDateTime } from '@erp/kit/format';
 import { getEntity, listEntities } from '@erp-platform/api/client';
 import { useErpResource } from '@erp-platform/api/useErpResource';
@@ -95,7 +95,7 @@ export function BookingChargeSheet({
                 </span>
                 <span className={cn(chromeText.xs, 'text-ink3')}>
                   {row['appointment_start'] ? formatDateTime(String(row['appointment_start'])) : ''}
-                  {row['status'] ? ` · ${String(row['status'])}` : ''}
+                  {row['status'] ? ` · ${humanize(String(row['status']))}` : ''}
                 </span>
               </span>
               <Btn

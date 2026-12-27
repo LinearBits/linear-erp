@@ -329,10 +329,10 @@ export function syncSummary(result: OfflineSyncResult): {
       ? `closed the kitchen tickets of ${countOf(kitchenClosed, 'booked sale')}`
       : '',
     kitchenOpen > 0
-      ? `kitchen tickets for ${countOf(kitchenOpen, 'booked sale')} are still open: sync again, or bump them on the kitchen display`
+      ? `kitchen tickets for ${countOf(kitchenOpen, 'booked sale')} are still open: sync again, or mark them served on the kitchen display`
       : '',
     kitchenRefused > 0
-      ? `the kitchen tickets of ${countOf(kitchenRefused, 'booked sale')} could not be closed from here: bump them on the kitchen display`
+      ? `the kitchen tickets of ${countOf(kitchenRefused, 'booked sale')} could not be closed from here: mark them served on the kitchen display`
       : '',
   ].filter(Boolean);
   if (parts.length === 0) return { message: 'Every offline sale is sent', tone: 'info' };

@@ -8,6 +8,7 @@ import { formatCount } from '@erp/kit/format';
 import { callErpFunction } from '@erp-platform/api/client';
 import { invalidateErpResources } from '@erp-platform/api/useErpResource';
 import { ErpPage } from '@erp/components/ErpPage';
+import { LoadFailed } from '@erp/components/CommerceBlocks';
 import { ErpFormError, focusFirstInvalid } from '@erp/components/ErpFormError';
 import { ErpGrid, ErpSection, ErpStack, ErpToolbar } from '@erp/components/PageKit';
 import { RefPicker } from '@erp/components/RefPicker';
@@ -109,6 +110,12 @@ export default function AdjustStockPage() {
   const validate = (): Problem | null => {
     if (!productId || !warehouseId || !direction)
       return { message: 'Pick the product, the warehouse, and the reason.' };
+    if (!variants.data)
+      return {
+        message: variants.error
+          ? 'The variants did not load, so the stock could land on the wrong one. Load them again first.'
+          : 'Still loading the variants of this product.',
+      };
     if (variantRows.length && !variantId)
       return { message: 'Choose the product variant.', field: 'variant' };
     if (!tracking)
@@ -231,7 +238,17 @@ export default function AdjustStockPage() {
                   resetTracking();
                 }}
               >
-                <option value="">{variantRows.length ? 'Choose a variant…' : 'No variants'}</option>
+                <option value="">
+                  {variantRows.length
+                    ? 'Choose a variant…'
+                    : !productId
+                      ? 'Choose the product first'
+                      : variants.data
+                        ? 'No variants'
+                        : variants.error
+                          ? 'Not loaded'
+                          : 'Loading variants…'}
+                </option>
                 {variantRows.map((row) => (
                   <option key={String(row.id)} value={String(row.id)}>
                     {pickRecordLabel(row)}
@@ -294,6 +311,14 @@ export default function AdjustStockPage() {
               </select>
             </Field>
           </ErpGrid>
+          {variants.error && !variants.data && (
+            <LoadFailed
+              className="mt-3"
+              what="the variants"
+              error={variants.error}
+              onRetry={variants.reload}
+            />
+          )}
         </ErpSection>
 
         <ErpSection

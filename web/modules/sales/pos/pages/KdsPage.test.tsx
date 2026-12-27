@@ -135,7 +135,7 @@ describe('POS Kitchen Display Page', () => {
     );
   });
 
-  it('loads active tickets and triggers bump and recall actions', async () => {
+  it('loads active tickets and moves one to its next step', async () => {
     vi.mocked(callErpFunction).mockImplementation(async (name) => {
       if (name === 'getActiveKitchenTickets') {
         return {
@@ -181,8 +181,10 @@ describe('POS Kitchen Display Page', () => {
     expect(screen.getByText(/Grilled Salmon/)).toBeTruthy();
     expect(screen.getByText(/\+ Lemon Butter/)).toBeTruthy();
     expect(screen.getByText(/Note: No capers/)).toBeTruthy();
+    expect(screen.getByText(/· Kitchen · Main/)).toBeTruthy();
+    expect(screen.getByText('In prep')).toBeTruthy();
 
-    fireEvent.click(screen.getByRole('button', { name: 'Bump' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Mark ready' }));
     await waitFor(() =>
       expect(callErpFunction).toHaveBeenCalledWith('bumpKitchenTicket', {
         ticket_id: 'tkt-1',

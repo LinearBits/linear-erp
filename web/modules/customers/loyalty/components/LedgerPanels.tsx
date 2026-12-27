@@ -2,7 +2,7 @@ import { useMemo } from 'react';
 import { ArrowLeftRightIcon, HistoryIcon, SparklesIcon, TrendingUpIcon } from 'lucide-react';
 import { Btn, chromeText, cn, EmptyState, Skeleton } from '@linearbits/sdk/ui';
 import { erpModulePath } from '@erp/erpPaths';
-import type { ErpRecord } from '@erp/kit/entity';
+import { humanize, type ErpRecord } from '@erp/kit/entity';
 import { countOf, formatCount } from '@erp/kit/format';
 import type { TrendPoint } from '@erp/kit/trendChart';
 import { useRefLabels } from '@erp/hooks/useRefLabels';
@@ -139,8 +139,8 @@ export function SourcesPanel({
           {shown.map((row) => (
             <li key={row.source} className="flex flex-col gap-1">
               <span className="flex items-baseline gap-2">
-                <span className={cn(chromeText.sm, 'min-w-0 flex-1 truncate text-ink capitalize')}>
-                  {row.source.replace(/_/g, ' ')}
+                <span className={cn(chromeText.sm, 'min-w-0 flex-1 truncate text-ink')}>
+                  {humanize(row.source)}
                 </span>
                 <span className={cn(chromeText.xs, 'erp-num min-w-14 text-good')}>
                   <span className="sr-only">Earned </span>

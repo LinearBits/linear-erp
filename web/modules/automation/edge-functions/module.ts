@@ -11,7 +11,7 @@ export default defineModule({
   id: 'edge-functions',
   suite: 'automation',
   title: 'Edge functions',
-  description: 'Custom serverless handlers and live test invocation inside the ERP runtime.',
+  description: 'Your own JavaScript functions, to test here and run from workflows.',
   icon: Code2Icon,
   category: 'Automation',
   order: 20,

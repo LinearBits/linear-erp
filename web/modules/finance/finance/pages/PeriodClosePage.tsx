@@ -13,6 +13,7 @@ import {
   EmptyState,
   EmptyStatePresentational,
   Field,
+  TextConfirmDialog,
   TextInput,
   useToast,
 } from '@linearbits/sdk/ui';
@@ -446,13 +447,14 @@ export default function PeriodClosePage() {
         onConfirm={() => void move('closeFiscalPeriod', 'Period closed')}
         onClose={() => setConfirm(null)}
       />
-      <ConfirmDialog
+      <TextConfirmDialog
         open={activeConfirm === 'lock'}
         title={`Lock ${period?.name ?? 'the period'}?`}
-        body="Locking is final: nothing can post into the period again, and it cannot be reopened."
+        confirmString={period?.name}
+        description="Locking is final: nothing can post into the period again, and it cannot be reopened."
         confirmLabel="Lock period"
         restoreFocusTo={statusRef}
-        busy={busy}
+        loading={busy}
         onConfirm={() => void move('lockFiscalPeriod', 'Period locked')}
         onClose={() => setConfirm(null)}
       />

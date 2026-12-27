@@ -145,7 +145,7 @@ describe('dynamic automation pickers & WhereUsedPanel', () => {
         onValue={vi.fn()}
       />,
     );
-    expect(screen.getByText(/Module "hr" is disabled/i)).toBeTruthy();
+    expect(screen.getByText(/The Hr app is turned off/i)).toBeTruthy();
   });
 
   it('cascades lifecycle actions and shows underlying function + reason hint', () => {
@@ -161,7 +161,7 @@ describe('dynamic automation pickers & WhereUsedPanel', () => {
       />,
     );
     expect(screen.getByText('approvePurchaseOrder')).toBeTruthy();
-    expect(screen.getByText(/requires one/i)).toBeTruthy();
+    expect(screen.getByText(/needs a reason/i)).toBeTruthy();
     fireEvent.change(screen.getByRole('combobox'), { target: { value: 'approve' } });
     expect(onValue).toHaveBeenCalledWith('approve');
   });

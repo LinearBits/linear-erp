@@ -177,6 +177,32 @@ describe('widget builder spec', () => {
     );
   });
 
+  it('swaps fields the new records do not have for ones they do', () => {
+    const moved = withEntity(DEFAULT_WIDGET_SPEC, 'Product', [
+      { key: 'name', label: 'Name', type: 'text' },
+      { key: 'price', label: 'Price', type: 'money' },
+      {
+        key: 'status',
+        label: 'Status',
+        type: 'enum',
+        options: [{ value: 'failed', label: 'Failed' }],
+      },
+    ]);
+    expect(moved).toMatchObject({
+      entity: 'Product',
+      field: 'price',
+      agg: 'sum',
+      columns: 'status',
+      titleField: 'name',
+      statusField: 'status',
+      alertValues: 'failed',
+      dateField: 'created_at',
+    });
+    expect(
+      withEntity(DEFAULT_WIDGET_SPEC, 'Tag', [{ key: 'name', label: 'Name', type: 'text' }]),
+    ).toMatchObject({ field: '', agg: 'count', columns: 'name' });
+  });
+
   it('lists the newest records first and saves no chart style', () => {
     expect(buildWidgetConfig('entity-list', DEFAULT_WIDGET_SPEC)).toMatchObject({
       sort: '-created_at',

@@ -383,6 +383,30 @@ describe('Period close', () => {
     expect(screen.getByRole('button', { name: 'Lock period' })).toBeTruthy();
   });
 
+  it('asks for the period’s name before it is locked for good', () => {
+    seed();
+    mocks.answers['entity:FiscalPeriod:finance-close'] = page([
+      {
+        id: 'p1',
+        name: 'November 2026',
+        status: 'closed',
+        start_date: '2026-11-01',
+        end_date: '2026-11-30',
+      },
+    ]);
+    render(
+      <MemoryRouter initialEntries={['/?period=p1']}>
+        <PeriodClosePage />
+      </MemoryRouter>,
+    );
+    fireEvent.click(screen.getByRole('button', { name: 'Lock period' }));
+    const dialog = screen.getByRole('alertdialog');
+    const lock = within(dialog).getByRole<HTMLButtonElement>('button', { name: 'Lock period' });
+    expect(lock.disabled).toBe(true);
+    fireEvent.change(within(dialog).getByRole('textbox'), { target: { value: 'November 2026' } });
+    expect(lock.disabled).toBe(false);
+  });
+
   it('discards an open confirmation when a refresh replaces its period', () => {
     seed();
     const view = render(

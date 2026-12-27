@@ -127,7 +127,9 @@ export default function AttendancePage() {
   const { totals } = grid;
   const counted = totals.present + totals.absent + totals.unrecorded;
   const rate = counted > 0 ? Math.round((totals.present / counted) * 100) : null;
-  const ready = Boolean(records.data && staff.data);
+  const daysOffFailed = [leave, holidays].find((read) => read.error && !read.data);
+  const daysOffKnown = Boolean(leave.data && holidays.data);
+  const ready = Boolean(records.data && staff.data && (daysOffKnown || daysOffFailed));
   const failed =
     records.error && !records.data ? records : staff.error && !staff.data ? staff : null;
   const loading =
@@ -190,10 +192,10 @@ export default function AttendancePage() {
               />
               <StatTile
                 label="Attendance"
-                value={rate === null ? '—' : formatPercent(rate, 0)}
+                value={rate === null || !daysOffKnown ? '—' : formatPercent(rate, 0)}
                 icon={PercentIcon}
                 hint="Of working days recorded or missed"
-                tone={rate !== null && rate < 90 ? 'warn' : 'neutral'}
+                tone={daysOffKnown && rate !== null && rate < 90 ? 'warn' : 'neutral'}
               />
               <StatTile
                 label="Late arrivals"
@@ -210,10 +212,10 @@ export default function AttendancePage() {
               />
               <StatTile
                 label="Not recorded"
-                value={formatCount(totals.unrecorded)}
+                value={daysOffKnown ? formatCount(totals.unrecorded) : '—'}
                 icon={CalendarX2Icon}
                 hint="Past working days, no clock or leave"
-                tone={totals.unrecorded > 0 ? 'warn' : 'neutral'}
+                tone={daysOffKnown && totals.unrecorded > 0 ? 'warn' : 'neutral'}
               />
               <StatTile label="Hours logged" value={hoursText(totals.hours)} icon={ClockIcon} />
             </KpiRow>
@@ -265,6 +267,26 @@ export default function AttendancePage() {
             badgeTone="warning"
             title={`${showingOf(records.data.rows.length, records.data.total, 'record')} this month`}
             description="Narrow the view to one department, or open the attendance records for the rest."
+          />
+        )}
+
+        {!failed && daysOffFailed && (
+          <Notice
+            badge="Error"
+            badgeTone="warning"
+            title="Could not load leave and holidays"
+            description="Days off show as not recorded until they load."
+            actions={
+              <Btn
+                variant="ghost"
+                onClick={() => {
+                  leave.reload();
+                  holidays.reload();
+                }}
+              >
+                Try again
+              </Btn>
+            }
           />
         )}
 
