@@ -34,7 +34,7 @@ type FollowUpFilter struct {
 	// OwnerID keeps the ones of one person; empty keeps everyone's.
 	OwnerID             string
 	Enquiries, Contacts bool
-	Limit               int
+	Limit, Offset       int
 }
 
 // FollowUps lists what is due by the day, today's first and then the ones that
@@ -73,8 +73,8 @@ func (r *PostgresRepository) FollowUps(ctx context.Context, f FollowUpFilter) ([
 			          AND l.deleted_at IS NULL AND l.created_at > i.created_at AND (l.created_at AT TIME ZONE $4)::date >= i.due_on)
 		)
 		SELECT kind, id, customer_id, name, phone, email, about, todo, due_on, owner_id, owner_name, count(*) OVER ()
-		  FROM due ORDER BY due_on DESC, kind, id LIMIT $8`,
-		scope.TenantID, scope.CompanyID, f.Until, f.Timezone, f.OwnerID, f.Enquiries, f.Contacts, f.Limit)
+		  FROM due ORDER BY due_on DESC, kind, id LIMIT $8 OFFSET $9`,
+		scope.TenantID, scope.CompanyID, f.Until, f.Timezone, f.OwnerID, f.Enquiries, f.Contacts, f.Limit, f.Offset)
 	if err != nil {
 		return nil, 0, err
 	}

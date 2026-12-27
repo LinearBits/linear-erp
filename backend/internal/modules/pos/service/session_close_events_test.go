@@ -230,8 +230,25 @@ func TestCashOutApprovalReplayReturnsTheBookedDrop(t *testing.T) {
 		t.Fatalf("retried approved drop = %+v, %v; want the booked movement %s", again, err, first.ID)
 	}
 	req.IdempotencyKey = "drop-approved-2"
-	if _, err := f.svc.RecordDrawerCash(f.ctx, req); !apperr.IsForbidden(err) {
+	_, err = f.svc.RecordDrawerCash(f.ctx, req)
+	if !apperr.IsForbidden(err) {
 		t.Fatalf("a second drop on a spent approval = %v, want forbidden", err)
+	}
+	var appErr *apperr.AppError
+	if !errors.As(err, &appErr) {
+		t.Fatalf("expected *AppError, got %v", err)
+	}
+	if details, _ := appErr.Details.(map[string]any); details["reason"] != "approval_used" {
+		t.Fatalf("refused cash-out approval details = %v, want reason=approval_used", appErr.Details)
+	}
+	// Closing the session afterwards still lets a retried booked drop replay without failing the shift check.
+	if _, uerr := f.repo.Update(f.ctx, "CashierSession", "sess-1", map[string]any{"status": "closed"}); uerr != nil {
+		t.Fatal(uerr)
+	}
+	req.IdempotencyKey = "drop-approved"
+	replayedAfterClose, err := f.svc.RecordDrawerCash(f.ctx, req)
+	if err != nil || replayedAfterClose == nil || replayedAfterClose.ID != first.ID {
+		t.Fatalf("replayed drop after session close = %+v, %v; want booked movement %s", replayedAfterClose, err, first.ID)
 	}
 	_, count, err := f.repo.List(f.ctx, "CashMovement", map[string]any{"register_id": "reg-1"}, 10, 0)
 	if err != nil || count != 1 {

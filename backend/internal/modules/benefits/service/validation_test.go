@@ -20,9 +20,15 @@ func TestRoundMoney(t *testing.T) {
 		12345.67: 12345.67,
 	}
 	for in, want := range cases {
-		if got := roundMoney(in); got != want {
-			t.Errorf("roundMoney(%v) = %v, want %v", in, got, want)
+		if got := roundMoney(in, 2); got != want {
+			t.Errorf("roundMoney(%v, 2) = %v, want %v", in, got, want)
 		}
+	}
+	if got := roundMoney(12.345, 3); got != 12.345 {
+		t.Errorf("roundMoney(12.345, 3) = %v, want 12.345", got)
+	}
+	if got := roundMoney(12.3455, 3); got != 12.346 {
+		t.Errorf("roundMoney(12.3455, 3) = %v, want 12.346", got)
 	}
 }
 
@@ -49,7 +55,7 @@ func TestNormalizeMoney(t *testing.T) {
 			if tc.raw != nil {
 				data["cost"] = tc.raw
 			}
-			_, present, err := normalizeMoney(data, "cost")
+			_, present, err := normalizeMoney(data, "cost", 2)
 			if (err != nil) != tc.wantErr {
 				t.Fatalf("err = %v, wantErr %v", err, tc.wantErr)
 			}
@@ -68,15 +74,23 @@ func TestNormalizeMoney(t *testing.T) {
 
 func TestNormalizePlanFields(t *testing.T) {
 	data := map[string]any{"plan_code": " P1 ", "name": " Plan ", "plan_type": "Vision", "provider_name": " ", "employee_cost": "5.555"}
-	if err := normalizePlanFields(data, false); err != nil {
+	if err := normalizePlanFields(data, false, 2); err != nil {
 		t.Fatal(err)
 	}
 	if data["plan_code"] != "P1" || data["name"] != "Plan" || data["plan_type"] != "vision" || data["provider_name"] != nil || data["employee_cost"] != 5.56 {
 		t.Fatalf("normalized = %#v", data)
 	}
 
+	kwd := map[string]any{"plan_code": "P-KWD", "name": "KWD Plan", "employee_cost": "5.555", "employer_cost": 12.3455}
+	if err := normalizePlanFields(kwd, false, 3); err != nil {
+		t.Fatal(err)
+	}
+	if kwd["employee_cost"] != 5.555 || kwd["employer_cost"] != 12.346 {
+		t.Fatalf("3-decimal KWD normalized = %#v", kwd)
+	}
+
 	defaulted := map[string]any{"plan_code": "P2", "name": "Plan"}
-	if err := normalizePlanFields(defaulted, false); err != nil || defaulted["plan_type"] != "medical" {
+	if err := normalizePlanFields(defaulted, false, 2); err != nil || defaulted["plan_type"] != "medical" {
 		t.Fatalf("plan_type defaults to medical: %#v %v", defaulted, err)
 	}
 
@@ -86,25 +100,25 @@ func TestNormalizePlanFields(t *testing.T) {
 		"bad type":      {"plan_code": "P", "name": "N", "plan_type": "pet"},
 		"negative cost": {"plan_code": "P", "name": "N", "employer_cost": -5},
 	} {
-		if err := normalizePlanFields(bad, false); err == nil {
+		if err := normalizePlanFields(bad, false, 2); err == nil {
 			t.Errorf("%s: expected error", name)
 		}
 	}
 
 	partial := map[string]any{"employee_cost": 7}
-	if err := normalizePlanFields(partial, true); err != nil || partial["employee_cost"] != 7.0 {
+	if err := normalizePlanFields(partial, true, 2); err != nil || partial["employee_cost"] != 7.0 {
 		t.Fatalf("partial update: %#v %v", partial, err)
 	}
-	if err := normalizePlanFields(map[string]any{"plan_type": ""}, true); err == nil {
+	if err := normalizePlanFields(map[string]any{"plan_type": ""}, true, 2); err == nil {
 		t.Fatal("blank plan_type on update must be rejected")
 	}
 	if defaulted["pre_tax"] != false {
 		t.Fatalf("pre_tax defaults to false (post-tax): %#v", defaulted)
 	}
-	if err := normalizePlanFields(map[string]any{"pre_tax": "yes"}, true); err == nil {
+	if err := normalizePlanFields(map[string]any{"pre_tax": "yes"}, true, 2); err == nil {
 		t.Fatal("non-boolean pre_tax accepted")
 	}
-	if err := normalizePlanFields(map[string]any{"pre_tax": true}, true); err != nil {
+	if err := normalizePlanFields(map[string]any{"pre_tax": true}, true, 2); err != nil {
 		t.Fatal(err)
 	}
 }

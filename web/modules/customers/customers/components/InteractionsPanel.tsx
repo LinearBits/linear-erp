@@ -165,6 +165,7 @@ function LogForm({
       await logInteraction(built.payload);
       toast.push('Interaction logged', 'success');
       invalidateErpResources(`customers:interactions:${customerId}:`);
+      invalidateErpResources('customers:follow-ups');
       setDraft(EMPTY_DRAFT);
       onDone();
     } catch (err) {

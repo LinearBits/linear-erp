@@ -147,12 +147,24 @@ describe('ExportCenterPage', () => {
     expect(screen.getByText(/every column/i)).toBeTruthy();
   });
 
-  it('focuses a filter that is not JSON instead of sending it', () => {
+  it('builds filters with fields and conditions without typing JSON, and keeps JSON fallback', async () => {
     renderExport();
-    const filter = screen.getByRole('textbox', { name: 'Filter', hidden: true });
+    fireEvent.click(screen.getByRole('button', { name: 'Add filter', hidden: true }));
+    fireEvent.change(screen.getByLabelText('Filter value 1'), { target: { value: 'Mug' } });
+    await act(async () => {
+      fireEvent.click(download());
+      await Promise.resolve();
+    });
+    expect(exportCall).toHaveBeenLastCalledWith({
+      entity_name: 'Product',
+      format: 'csv',
+      filters: { name: 'Mug' },
+    });
+
+    fireEvent.click(screen.getByRole('button', { name: 'Write filter as JSON', hidden: true }));
+    const filter = screen.getByRole('textbox', { name: 'Filter JSON', hidden: true });
     fireEvent.change(filter, { target: { value: '{status' } });
     fireEvent.click(download());
-    expect(exportCall).not.toHaveBeenCalled();
     expect(screen.getByRole('alert').textContent).toMatch(/filter is not written correctly/);
     expect(filter.getAttribute('aria-invalid')).toBe('true');
     expect(document.activeElement).toBe(filter);

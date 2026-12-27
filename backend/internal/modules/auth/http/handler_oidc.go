@@ -24,6 +24,14 @@ func (h *AuthHandler) WithOIDCClient(client *oidcclient.Client) *AuthHandler {
 	return h
 }
 
+func (h *AuthHandler) WithOIDCStateStore(store oidcclient.StateStore) *AuthHandler {
+	h.oidcStateStore = store
+	if h.oidcClient != nil {
+		h.oidcClient.WithStateStore(store)
+	}
+	return h
+}
+
 func (h *AuthHandler) WithTenantOIDCLoader(loader TenantOIDCLoader) *AuthHandler {
 	h.tenantOIDC = loader
 	return h
@@ -99,7 +107,7 @@ func (h *AuthHandler) tenantOIDCClient(cfg oidcclient.Config) *oidcclient.Client
 		h.tenantOIDCOrder.Remove(oldest)
 		delete(h.tenantOIDCClients, evicted.cfg)
 	}
-	client := oidcclient.NewClient(cfg)
+	client := oidcclient.NewClient(cfg).WithStateStore(h.oidcStateStore)
 	elem := h.tenantOIDCOrder.PushBack(tenantOIDCCacheEntry{cfg: cfg, client: client})
 	h.tenantOIDCClients[cfg] = elem
 	return client

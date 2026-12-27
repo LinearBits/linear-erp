@@ -226,21 +226,11 @@ func (s *Segments) bought(ctx context.Context, w plugincaps.SalesWindow) ([]repo
 		}
 		parts = append(parts, rows)
 	}
-	place := map[string]int{}
-	var out []repository.Bought
-	for _, rows := range parts {
-		for _, row := range rows {
-			i, seen := place[row.CustomerID]
-			if !seen {
-				i = len(out)
-				place[row.CustomerID] = i
-				out = append(out, repository.Bought{CustomerID: row.CustomerID})
-			}
-			out[i].Orders += row.Orders
-			out[i].Spent += row.Spent
-			if row.Last.After(out[i].Last) {
-				out[i].Last = row.Last
-			}
+	merged := mergeCustomerPurchases(parts...)
+	out := make([]repository.Bought, len(merged))
+	for i, row := range merged {
+		out[i] = repository.Bought{
+			CustomerID: row.CustomerID, Orders: row.Orders, Spent: row.Spent, Last: row.Last,
 		}
 	}
 	return out, nil

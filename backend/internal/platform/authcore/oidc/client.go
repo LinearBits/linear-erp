@@ -66,6 +66,7 @@ type Client struct {
 	httpClient *http.Client
 	initGroup  singleflight.Group
 	maxStates  int
+	stateStore StateStore
 
 	mu         sync.Mutex
 	provider   *oidc.Provider
@@ -81,6 +82,15 @@ func NewClient(cfg Config) *Client {
 		maxStates:  maxPendingLogins,
 		states:     make(map[string]pendingLogin),
 	}
+}
+
+// WithStateStore configures a shared store (e.g. Redis) for pending OIDC login
+// states so logins survive restarts and work across multiple API instances.
+func (c *Client) WithStateStore(store StateStore) *Client {
+	if c != nil && store != nil {
+		c.stateStore = store
+	}
+	return c
 }
 
 func (c *Client) stateCap() int {
@@ -199,14 +209,27 @@ func (c *Client) BeginLogin(
 	}
 
 	now := time.Now()
-	c.mu.Lock()
-	c.putStateLocked(state, pendingLogin{
-		redirectURI:     redirectURI,
-		tenantWorkspace: strings.TrimSpace(tenantWorkspace),
-		nonce:           nonce,
-		expiresAt:       now.Add(stateTTL),
-	}, now)
-	c.mu.Unlock()
+	pending := PendingState{
+		RedirectURI:     redirectURI,
+		TenantWorkspace: strings.TrimSpace(tenantWorkspace),
+		Nonce:           nonce,
+		ExpiresAt:       now.Add(stateTTL),
+	}
+	if c.stateStore != nil {
+		if err := c.stateStore.Put(ctx, state, pending, stateTTL); err != nil {
+			logging.LogInfraFailure(ctx, "auth.oidc.state_store_put_failed", "auth.oidc.Client.BeginLogin", "state_put", err)
+			return "", "", err
+		}
+	} else {
+		c.mu.Lock()
+		c.putStateLocked(state, pendingLogin{
+			redirectURI:     pending.RedirectURI,
+			tenantWorkspace: pending.TenantWorkspace,
+			nonce:           pending.Nonce,
+			expiresAt:       pending.ExpiresAt,
+		}, now)
+		c.mu.Unlock()
+	}
 
 	return oauth2Cfg.AuthCodeURL(
 		state,
@@ -242,21 +265,38 @@ func (c *Client) Exchange(ctx context.Context, state, code string) (*ExchangeRes
 		return nil, fmt.Errorf("state and code are required")
 	}
 
-	c.mu.Lock()
-	pending, ok := c.states[state]
-	if ok {
-		if pending.elem != nil {
-			c.stateOrder.Remove(pending.elem)
+	var pending PendingState
+	var ok bool
+	if c.stateStore != nil {
+		var err error
+		pending, ok, err = c.stateStore.Consume(ctx, state)
+		if err != nil {
+			logging.LogInfraFailure(ctx, "auth.oidc.state_store_consume_failed", "auth.oidc.Client.Exchange", "state_consume", err)
+			return nil, err
 		}
-		delete(c.states, state)
+	} else {
+		c.mu.Lock()
+		inMem, found := c.states[state]
+		if found {
+			if inMem.elem != nil {
+				c.stateOrder.Remove(inMem.elem)
+			}
+			delete(c.states, state)
+		}
+		c.mu.Unlock()
+		ok = found && !time.Now().After(inMem.expiresAt)
+		pending = PendingState{
+			RedirectURI:     inMem.redirectURI,
+			TenantWorkspace: inMem.tenantWorkspace,
+			Nonce:           inMem.nonce,
+			ExpiresAt:       inMem.expiresAt,
+		}
 	}
-	c.mu.Unlock()
-
-	if !ok || time.Now().After(pending.expiresAt) {
+	if !ok {
 		return nil, fmt.Errorf("invalid or expired oidc state")
 	}
 
-	provider, oauth2Cfg, err := c.init(ctx, pending.redirectURI)
+	provider, oauth2Cfg, err := c.init(ctx, pending.RedirectURI)
 	if err != nil {
 		return nil, err
 	}
@@ -297,7 +337,7 @@ func (c *Client) Exchange(ctx context.Context, state, code string) (*ExchangeRes
 	// Replay / code-injection mitigation: the nonce minted in BeginLogin must be
 	// echoed back in the id_token. A missing or mismatched nonce means the token
 	// was not issued for this login attempt.
-	if pending.nonce != "" && claims.Nonce != pending.nonce {
+	if pending.Nonce != "" && claims.Nonce != pending.Nonce {
 		return nil, fmt.Errorf("oidc id_token nonce mismatch")
 	}
 
@@ -320,7 +360,7 @@ func (c *Client) Exchange(ctx context.Context, state, code string) (*ExchangeRes
 		EmailVerified:   emailVerified(claims.EmailVerified, c.cfg.TrustProviderEmail),
 		Subject:         strings.TrimSpace(claims.Sub),
 		Issuer:          strings.TrimRight(strings.TrimSpace(c.cfg.Issuer), "/"),
-		TenantWorkspace: pending.tenantWorkspace,
+		TenantWorkspace: pending.TenantWorkspace,
 	}, nil
 }
 

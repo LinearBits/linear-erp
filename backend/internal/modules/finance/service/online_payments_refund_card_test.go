@@ -1,0 +1,135 @@
+package service
+
+import (
+	"strings"
+	"testing"
+
+	"github.com/shopspring/decimal"
+	"github.com/stretchr/testify/require"
+
+	"github.com/LinearBits/linear-erp/internal/modules/finance/types"
+	"github.com/LinearBits/linear-erp/internal/pkg/conv"
+	"github.com/LinearBits/linear-erp/internal/platform/onlinepay"
+	"github.com/LinearBits/linear-erp/internal/platform/tenant"
+	"github.com/LinearBits/linear-erp/internal/testutil"
+)
+
+func TestCardRefund_PendingWaitKeepsBalanceMatchedToLedgerUntilFinished(t *testing.T) {
+	mock := testutil.NewMockEntityRepository()
+	mock.Seed("Account", map[string]any{
+		"id": "card-clr", "tenant_id": "t1", "company_id": "c1",
+		"account_code": "1050", "account_name": "Card clearing", "account_type": "asset", "is_active": true,
+	})
+	seedCustomerCredit(mock)
+	svc, ctx, finance := newRefundTestService(t, mock)
+	_, err := mock.Update(ctx, "Customer", "cust-1", map[string]any{"account_balance": -150.0})
+	require.NoError(t, err)
+	finance.accountsByType["card_clearing"] = "card-clr"
+	finance.journalsByKey[documentJournalKey("payment", "pay-1")] = &types.Journal{BaseModel: types.BaseModel{ID: "j-pay-1"}, Status: "posted"}
+	finance.allocations = []types.InvoiceAllocation{
+		{ID: "a-1", InvoiceID: "inv-1", SourceType: types.AllocationPayment, SourceID: "pay-1", Amount: 30},
+	}
+
+	refund, err := svc.startCardRefund(ctx, startCardRefundInput{
+		tenantID: "t1", companyID: "c1", base: "USD", paymentID: "card-ref-1",
+		customerID: "cust-1", customerName: "Mona Adel",
+		invoice: map[string]any{
+			"id": "inv-1", "tenant_id": "t1", "company_id": "c1",
+			"invoice_number": "INV-1", "customer_id": "cust-1", "currency": "USD",
+		},
+		attempts: []onlinepay.Attempt{{
+			PaymentID: "pay-1", Status: onlinepay.StatusPaid, Currency: "USD", Amount: decimal.NewFromInt(150),
+		}},
+		req: refundInvoiceCardRequest{
+			InvoiceID: "inv-1", Amount: 120, Reason: "Damaged goods", IdempotencyKey: "k-pending-1",
+		},
+	})
+	require.NoError(t, err)
+
+	// While waiting for Finish refund:
+	// 1. No allocations committed yet, credit note balance_due unchanged, customer balance still -150 (matches ledger!).
+	require.Empty(t, finance.refunds)
+	cn, err := mock.Get(ctx, "Invoice", "cn-1")
+	require.NoError(t, err)
+	require.InDelta(t, 100.0, conv.ToFloat64(cn["balance_due"]), 1e-9)
+	cust, err := mock.Get(ctx, "Customer", "cust-1")
+	require.NoError(t, err)
+	require.InDelta(t, -150.0, conv.ToFloat64(cust["account_balance"]), 1e-9)
+
+	// 2. Remaining refundable credit shows only 30 (150 - 120 held), and voiding the credit note or allocating the held receipt fails.
+	partyCredits, err := svc.GetRefundableCredit(ctx, types.GetRefundableCreditRequest{Side: types.SideReceivable, PartyID: "cust-1"})
+	require.NoError(t, err)
+	require.Len(t, partyCredits.Currencies, 1)
+	require.InDelta(t, 30.0, partyCredits.Currencies[0].Available, 1e-9)
+
+	err = svc.refusePaidBackCredit(ctx, "t1", "c1", types.AllocationCreditNote, "cn-1", "credit note")
+	require.Error(t, err)
+	require.True(t, strings.Contains(err.Error(), "held by card refund"))
+
+	// AllocatePayment on pay-1 (80 total, 30 allocated, 20 held by card refund) may only apply at most 30, not 50.
+	mock.Seed("Invoice", map[string]any{
+		"id": "inv-2", "tenant_id": "t1", "company_id": "c1", "invoice_number": "INV-2", "invoice_type": "sales",
+		"status": "sent", "customer_id": "cust-1", "invoice_date": "2026-02-05", "currency": "USD", "exchange_rate": 1.0,
+		"total": 40.0, "balance_due": 40.0, "amount_paid": 0.0,
+	})
+	_, err = svc.AllocatePayment(ctx, types.AllocatePaymentRequest{
+		PaymentID: "pay-1", InvoiceID: "inv-2", Amount: 40, Date: "2026-02-10",
+	})
+	require.ErrorContains(t, err, "exceeds the payment's unapplied")
+
+	// 3. Complete (Finish refund) consumes held credits, posts the journal, and updates customer balance together.
+	refund.providerRefundID = "re_test_123"
+	require.NoError(t, svc.completeCardRefund(ctx, refund))
+
+	require.Len(t, finance.refunds, 2) // 50 from pay-1 (inv-1's receipt) + 70 from cn-1
+	cnAfter, err := mock.Get(ctx, "Invoice", "cn-1")
+	require.NoError(t, err)
+	require.InDelta(t, 30.0, conv.ToFloat64(cnAfter["balance_due"]), 1e-9)
+	require.InDelta(t, 70.0, conv.ToFloat64(cnAfter["amount_paid"]), 1e-9)
+	partyAfter, err := svc.GetRefundableCredit(ctx, types.GetRefundableCreditRequest{Side: types.SideReceivable, PartyID: "cust-1"})
+	require.NoError(t, err)
+	require.Len(t, partyAfter.Currencies, 1)
+	require.InDelta(t, 30.0, partyAfter.Currencies[0].Available, 1e-9)
+	require.Equal(t, 120.0, finance.journals[len(finance.journals)-1].TotalDebit)
+}
+
+func TestCardRefund_ReleaseOpensHeldCreditAgain(t *testing.T) {
+	mock := testutil.NewMockEntityRepository()
+	mock.Seed("Account", map[string]any{
+		"id": "card-clr", "tenant_id": "t1", "company_id": "c1",
+		"account_code": "1050", "account_name": "Card clearing", "account_type": "asset", "is_active": true,
+	})
+	seedCustomerCredit(mock)
+	svc, ctx, finance := newRefundTestService(t, mock)
+	finance.accountsByType["card_clearing"] = "card-clr"
+	finance.journalsByKey[documentJournalKey("payment", "pay-1")] = &types.Journal{BaseModel: types.BaseModel{ID: "j-pay-1"}, Status: "posted"}
+	finance.allocations = []types.InvoiceAllocation{
+		{ID: "a-1", InvoiceID: "inv-1", SourceType: types.AllocationPayment, SourceID: "pay-1", Amount: 30},
+	}
+
+	refund, err := svc.startCardRefund(tenant.WithScope(ctx, tenant.Scope{TenantID: "t1", CompanyID: "c1", UserID: "u1", Role: "admin"}), startCardRefundInput{
+		tenantID: "t1", companyID: "c1", base: "USD", paymentID: "card-ref-2",
+		customerID: "cust-1", customerName: "Mona Adel",
+		invoice: map[string]any{
+			"id": "inv-1", "tenant_id": "t1", "company_id": "c1",
+			"invoice_number": "INV-1", "customer_id": "cust-1", "currency": "USD",
+		},
+		attempts: []onlinepay.Attempt{{
+			PaymentID: "pay-1", Status: onlinepay.StatusPaid, Currency: "USD", Amount: decimal.NewFromInt(80),
+		}},
+		req: refundInvoiceCardRequest{
+			InvoiceID: "inv-1", Amount: 80, Reason: "Declined", IdempotencyKey: "k-rel-1",
+		},
+	})
+	require.NoError(t, err)
+
+	partyCredits, err := svc.GetRefundableCredit(ctx, types.GetRefundableCreditRequest{Side: types.SideReceivable, PartyID: "cust-1"})
+	require.NoError(t, err)
+	require.InDelta(t, 70.0, partyCredits.Currencies[0].Available, 1e-9)
+
+	require.NoError(t, svc.releaseCardRefund(ctx, refund.paymentID, "insufficient balance"))
+	partyCreditsAfter, err := svc.GetRefundableCredit(ctx, types.GetRefundableCreditRequest{Side: types.SideReceivable, PartyID: "cust-1"})
+	require.NoError(t, err)
+	require.InDelta(t, 150.0, partyCreditsAfter.Currencies[0].Available, 1e-9)
+	require.Empty(t, finance.refunds)
+}

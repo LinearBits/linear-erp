@@ -145,6 +145,7 @@ type refundSource struct {
 	date     time.Time
 	rate     float64
 	open     float64
+	limit    float64 // optional cap from a prior reservation without shrinking real open balance
 	used     float64
 	row      map[string]any // the credit note or payment (locked when listed with lock)
 }
@@ -218,6 +219,25 @@ func (s *DefaultService) refundSources(ctx context.Context, tenantID, companyID 
 			currency: documentCurrency(payment, base), date: date, rate: rate, open: open,
 			used: roundAlloc(conv.ToFloat64(payment["amount"])-open, payment), row: payment,
 		})
+	}
+	if rs.side == types.SideReceivable {
+		reserved, err := s.reservedCardCredits(ctx, tenantID, companyID, partyID, "")
+		if err != nil {
+			return nil, err
+		}
+		if len(reserved) > 0 {
+			filtered := out[:0]
+			for _, src := range out {
+				if hold := reserved[creditKey{kind: src.kind, id: src.id}].total; hold > 0 {
+					src.open = roundAlloc(src.open-hold, src.row)
+					if src.open <= 0 {
+						continue
+					}
+				}
+				filtered = append(filtered, src)
+			}
+			out = filtered
+		}
 	}
 	sort.SliceStable(out, func(i, j int) bool {
 		if !out[i].date.Equal(out[j].date) {
@@ -311,6 +331,14 @@ func (s *DefaultService) refusePaidBackCredit(ctx context.Context, tenantID, com
 		return fmt.Errorf("credit refunds: %w", err)
 	}
 	if len(refunds) == 0 {
+		if sourceType == types.AllocationCreditNote || sourceType == types.AllocationPayment {
+			if _, heldBy, err := s.reservedCreditAmount(ctx, tenantID, companyID, "", sourceType, sourceID); err != nil {
+				return err
+			} else if len(heldBy) > 0 {
+				return apperr.Validation(fmt.Sprintf("Part of this %s is held by card refund (%s). Cancel or finish the refund first, then void the %s.",
+					noun, strings.Join(heldBy, ", "), noun))
+			}
+		}
 		return nil
 	}
 	var numbers []string
@@ -423,7 +451,11 @@ func (s *DefaultService) consumeRefundSources(
 		if left <= 0 {
 			break
 		}
-		take := money.Round(math.Min(left, src.open), money.Decimals(in.currency))
+		avail := src.open
+		if src.limit > 0 && src.limit < avail {
+			avail = src.limit
+		}
+		take := money.Round(math.Min(left, avail), money.Decimals(in.currency))
 		if take <= 0 {
 			continue
 		}

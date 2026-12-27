@@ -216,6 +216,23 @@ func TestRemoteApproval_RejectedHasNoToken(t *testing.T) {
 	}
 }
 
+func TestRemoteApproval_CashOutRejectionRequiresReason(t *testing.T) {
+	svc, _ := newRemoteApprovalService(t)
+	cashier := remoteApprovalCtx("cashier-1", "cashier")
+	amt := 500.0
+	created, err := svc.RequestRemoteApproval(cashier, RemoteApprovalRequestInput{
+		ApprovalAction: approval.ActionCashOut, ApprovalResourceID: "sess-1", ApprovalAmount: &amt,
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	id := created["id"].(string)
+	_, err = svc.DecideRemoteApproval(remoteApprovalCtx("mgr-1", "manager"), RemoteApprovalDecisionInput{ID: id, Decision: "reject"})
+	if !isAppErr(err, apperr.IsBadRequest) {
+		t.Fatalf("cash-out reject without reason = %v, want validation error", err)
+	}
+}
+
 // Gift-card PIN resets and offline-return resolutions can be approved off-till;
 // the token is bound to the card / return key the cashier asked about.
 func TestRemoteApproval_BoundToRequestedResource(t *testing.T) {

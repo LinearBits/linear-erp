@@ -154,7 +154,7 @@ func newIdempotencyMiddleware(store idempotencyStore) func(http.Handler) http.Ha
 			next.ServeHTTP(rec, r)
 
 			status := rec.statusCode()
-			if rec.overflow || !isStorableIdempotentStatus(status) {
+			if rec.overflow || !isStorableIdempotentResponse(status, rec.body.Bytes()) {
 				return
 			}
 			headers := map[string]string{}
@@ -303,6 +303,44 @@ func isStorableIdempotentStatus(status int) bool {
 		return false
 	}
 	return status < http.StatusInternalServerError
+}
+
+// isStorableIdempotentResponse avoids caching 422 refusals that can succeed on
+// a prompt retry with renewed verification or a supervisor override (e.g.
+// gift_card_verification_expired, return_window_expired, or approval_action).
+func isStorableIdempotentResponse(status int, body []byte) bool {
+	if !isStorableIdempotentStatus(status) {
+		return false
+	}
+	if status != http.StatusUnprocessableEntity || len(body) == 0 {
+		return true
+	}
+	var env struct {
+		Error *struct {
+			Reason  string `json:"reason"`
+			Details *struct {
+				Reason         string `json:"reason"`
+				ApprovalAction string `json:"approval_action"`
+			} `json:"details"`
+		} `json:"error"`
+	}
+	if json.Unmarshal(body, &env) != nil || env.Error == nil {
+		return true
+	}
+	reason := strings.TrimSpace(env.Error.Reason)
+	if env.Error.Details != nil {
+		if r := strings.TrimSpace(env.Error.Details.Reason); r != "" {
+			reason = r
+		}
+		if strings.TrimSpace(env.Error.Details.ApprovalAction) != "" {
+			return false
+		}
+	}
+	switch reason {
+	case "gift_card_verification_expired", "return_window_expired":
+		return false
+	}
+	return true
 }
 
 // idempotencyRecorder passes the response through while keeping a copy.

@@ -75,6 +75,8 @@ func editableFieldsUpdateHook(repo plugincaps.CRUDPort, entity string, editable 
 // corrected with an adjustment that names its serials or batch.
 func (s *DefaultService) refuseTrackedLines(ctx context.Context, action string, lines []types.StockUpdateItem) error {
 	seen := map[types.StockKey]bool{}
+	var names []string
+	var items []map[string]any
 	for _, l := range lines {
 		key := types.StockKey{ProductID: l.ProductID, VariantID: l.VariantID}
 		if l.ProductID == "" || seen[key] {
@@ -86,9 +88,27 @@ func (s *DefaultService) refuseTrackedLines(ctx context.Context, action string, 
 			return err
 		}
 		if t.serial || t.batch {
-			return apperr.Validation(t.name + " is serial- or batch-tracked: " + action +
-				" has to name the serial numbers or batches that move; count it on a count sheet, or post a stock adjustment that names them")
+			names = append(names, t.name)
+			items = append(items, map[string]any{
+				"product_id":   l.ProductID,
+				"variant_id":   l.VariantID,
+				"name":         t.name,
+				"track_serial": t.serial,
+				"track_batch":  t.batch,
+			})
 		}
 	}
-	return nil
+	if len(names) == 0 {
+		return nil
+	}
+	verb := "is"
+	if len(names) > 1 {
+		verb = "are"
+	}
+	return apperr.Validation(strings.Join(names, ", ") + " " + verb + " serial- or batch-tracked: " + action +
+		" has to name the serial numbers or batches that move; count it on a count sheet, or post a stock adjustment that names them").
+		WithDetails(map[string]any{
+			"reason": "tracked_items_need_details",
+			"items":  items,
+		})
 }

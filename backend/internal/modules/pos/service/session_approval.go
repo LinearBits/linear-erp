@@ -81,7 +81,8 @@ func (s *DefaultService) verifySessionApproval(ctx context.Context, token, cashi
 	}
 	claims, err := approval.ConsumeSecondPerson(ctx, token, scope.TenantID, scope.CompanyID, want, time.Now())
 	if errors.Is(err, approval.ErrSelfApproval) {
-		return "", apperr.Forbidden(approvalMustBeFromSomeoneElse)
+		return "", apperr.Forbidden(approvalMustBeFromSomeoneElse).
+			WithDetails(map[string]any{"reason": approval.RefusalReason(err)})
 	}
 	if errors.Is(err, approval.ErrNonceClaim) {
 		return "", err
@@ -92,7 +93,8 @@ func (s *DefaultService) verifySessionApproval(ctx context.Context, token, cashi
 			slog.String(logging.FieldFailureLocation, "pos.service.verifySessionApproval"),
 			slog.String(logging.FieldErrorKind, string(logging.ErrorKindClient)),
 		)
-		return "", apperr.Forbidden(approval.RefusalMessage(err))
+		return "", apperr.Forbidden(approval.RefusalMessage(err)).
+			WithDetails(map[string]any{"reason": approval.RefusalReason(err)})
 	}
 	approver := strings.TrimSpace(claims.ApproverUserID)
 	authority := claims.AuthorityUserID()
@@ -101,7 +103,8 @@ func (s *DefaultService) verifySessionApproval(ctx context.Context, token, cashi
 		return "", err
 	}
 	if cashierUser != "" && (approver == cashierUser || authority == cashierUser) {
-		return "", apperr.Forbidden("the session's cashier cannot approve their own session")
+		return "", apperr.Forbidden("the session's cashier cannot approve their own session").
+			WithDetails(map[string]any{"reason": "approval_cashier_self"})
 	}
 	allowed := false
 	for _, action := range []string{posSessionApproveAction, posSessionManageAction} {
@@ -117,7 +120,8 @@ func (s *DefaultService) verifySessionApproval(ctx context.Context, token, cashi
 		}
 	}
 	if !allowed {
-		return "", apperr.Forbidden("approver is not allowed to approve POS session exceptions")
+		return "", apperr.Forbidden("approver is not allowed to approve POS session exceptions").
+			WithDetails(map[string]any{"reason": "approval_not_allowed"})
 	}
 	if err := recordSessionApproval(ctx, claims); err != nil {
 		return "", err

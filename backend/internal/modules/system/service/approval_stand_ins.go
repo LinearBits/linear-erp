@@ -48,8 +48,12 @@ type ApprovalStandIn struct {
 	// State is upcoming, active, over (its last day passed) or ended (handed
 	// back before it).
 	State string `json:"state"`
-	// CanChange: the caller may change it or hand it back.
+	// CanChange: legacy combined flag (equal to CanEnd). Prefer CanEdit/CanEnd.
 	CanChange bool `json:"can_change"`
+	// CanEdit: the caller may change who stands in, dates, or covered kinds.
+	CanEdit bool `json:"can_edit"`
+	// CanEnd: the caller may hand this stand-in back early.
+	CanEnd bool `json:"can_end"`
 }
 
 const (
@@ -224,8 +228,11 @@ func (s *approvalStandIns) load(ctx context.Context, q db.DBTX, today, id string
 		row := item
 		row.RecordTypes = slices.Clone(item.RecordTypes)
 		row.State = standInState(row, ended, today)
-		row.CanChange = (row.State == standInActive || row.State == standInUpcoming) &&
+		canEnd := (row.State == standInActive || row.State == standInUpcoming) &&
 			(scope.HasRole(approvalchain.IsAdminRole) || slices.Contains([]string{row.ApproverID, row.StandInID, row.CreatedByID}, scope.UserID))
+		row.CanEnd = canEnd
+		row.CanChange = canEnd
+		row.CanEdit = canEnd && !(row.StandInID == scope.UserID && row.ApproverID != scope.UserID)
 		out = append(out, row)
 		return nil
 	})
@@ -285,7 +292,8 @@ func (s *approvalStandIns) Save(ctx context.Context, req SaveApprovalStandInRequ
 				return err
 			}
 			if row.StandInID == scope.UserID && row.ApproverID != scope.UserID {
-				return apperr.Forbidden("only " + row.Approver + " or an administrator can change when you stand in for them. You can hand it back.")
+				return apperr.Forbidden("only " + row.Approver + " or an administrator can change when you stand in for them. You can hand it back.").
+					WithDetails(map[string]any{"reason": "stand_in_edit_forbidden"})
 			}
 			if row.State != standInActive && row.State != standInUpcoming {
 				return apperr.Conflict("this stand-in is over. Name a new one")
@@ -478,14 +486,15 @@ func (s *approvalStandIns) End(ctx context.Context, req EndApprovalStandInReques
 		if row.State == standInEnded || row.State == standInOver {
 			return nil
 		}
-		if !row.CanChange {
-			return apperr.Forbidden("only the approver, the person standing in or an administrator can hand this back")
+		if !row.CanEnd {
+			return apperr.Forbidden("only the approver, the person standing in or an administrator can hand this back").
+				WithDetails(map[string]any{"reason": "stand_in_end_forbidden"})
 		}
 		if _, err := q.Exec(ctx, `UPDATE approval_stand_ins SET ended_at = now(), ended_by_id = $3, updated_at = now()
 			WHERE id = $1 AND tenant_id = $2::uuid`, row.ID, scope.TenantID, scope.UserID); err != nil {
 			return err
 		}
-		ended.State, ended.CanChange = standInEnded, false
+		ended.State, ended.CanChange, ended.CanEdit, ended.CanEnd = standInEnded, false, false, false
 		if err := s.record(ctx, q, "update", ended, audit.Diff(standInAudit(row), standInAudit(&ended))); err != nil {
 			return err
 		}

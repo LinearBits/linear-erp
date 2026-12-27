@@ -69,6 +69,7 @@ type ErrorDetails struct {
 	Status    int    `json:"status"`
 	Detail    string `json:"detail"`
 	Code      string `json:"code"`
+	Reason    string `json:"reason,omitempty"`
 	Message   string `json:"message"`
 	ErrorCode int    `json:"error_code"`
 	RequestID string `json:"request_id,omitempty"`
@@ -108,6 +109,10 @@ func buildProblemEnvelope(r *http.Request, err error) problemEnvelope {
 	if hideDetail {
 		detail = internalErrorClientMessage
 	}
+	var reason string
+	if !hideDetail {
+		reason = apperr.CanonicalReason(err)
+	}
 	envelope := problemEnvelope{
 		status: status,
 		body: ErrorResponse{
@@ -117,6 +122,7 @@ func buildProblemEnvelope(r *http.Request, err error) problemEnvelope {
 				Status:    status,
 				Detail:    detail,
 				Code:      code,
+				Reason:    reason,
 				Message:   detail,
 				ErrorCode: apperr.ToErrorCode(err),
 				RequestID: logging.RequestIDFromContext(r.Context()),

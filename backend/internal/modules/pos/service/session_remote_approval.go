@@ -264,7 +264,8 @@ func (s *DefaultService) DecideRemoteApproval(ctx context.Context, in RemoteAppr
 	// pos:admin), or a stand-in acting for an absent approver who holds it.
 	directAllowed := s.canApproveSessions(ctx) || s.canManageSessions(ctx)
 	if !directAllowed && tenant.FromContext(ctx).TillRegisterID != "" {
-		return nil, apperr.Forbidden("you are not allowed to approve POS requests")
+		return nil, apperr.Forbidden("you are not allowed to approve POS requests").
+			WithDetails(map[string]any{"reason": "approval_not_allowed"})
 	}
 
 	var onBehalfOf string
@@ -275,17 +276,21 @@ func (s *DefaultService) DecideRemoteApproval(ctx context.Context, in RemoteAppr
 			return err
 		}
 		if req.Status != remoteApprovalPending {
-			return apperr.Conflict("approval request is no longer pending")
+			return apperr.Conflict("approval request is no longer pending").
+				WithDetails(map[string]any{"reason": "approval_already_decided"})
 		}
 		if remoteApprovalStale(req.Payload, time.Now().UTC()) {
-			return apperr.Conflict("this request expired; the cashier can send it again")
+			return apperr.Conflict("this request expired; the cashier can send it again").
+				WithDetails(map[string]any{"reason": "approval_expired"})
 		}
 		if req.RequesterUserID == approver {
-			return apperr.Forbidden("you cannot approve your own request")
+			return apperr.Forbidden("you cannot approve your own request").
+				WithDetails(map[string]any{"reason": "approval_self"})
 		}
 		action, resourceID, amount := remoteApprovalBinding(req.Payload)
 		if !approval.IsManagerApprovalAction(action) {
-			return apperr.Forbidden("approval action is not allowed")
+			return apperr.Forbidden("approval action is not allowed").
+				WithDetails(map[string]any{"reason": "approval_action_not_allowed"})
 		}
 		now := time.Now().UTC()
 		if decision == "reject" {
@@ -295,9 +300,14 @@ func (s *DefaultService) DecideRemoteApproval(ctx context.Context, in RemoteAppr
 					return err
 				}
 				if standIn == "" {
-					return apperr.Forbidden("you are not allowed to approve POS requests")
+					return apperr.Forbidden("you are not allowed to approve POS requests").
+						WithDetails(map[string]any{"reason": "approval_not_allowed"})
 				}
 				onBehalfOf = standIn
+			}
+			if action == approval.ActionCashOut && strings.TrimSpace(in.Reason) == "" {
+				return apperr.Validation("give a reason for refusing cash out").
+					WithDetails(map[string]any{"reason": "cash_out_rejection_reason_required", "field": "reason"})
 			}
 			approverName := s.accountDisplayName(txCtx, approver)
 			entry := map[string]any{
@@ -330,7 +340,8 @@ func (s *DefaultService) DecideRemoteApproval(ctx context.Context, in RemoteAppr
 			Amount:     in.ApprovalAmount,
 		}
 		if !remoteApprovalShownMatches(shown, action, resourceID, amount) {
-			return apperr.Conflict("approval request changed; reload and review it again")
+			return apperr.Conflict("approval request changed; reload and review it again").
+				WithDetails(map[string]any{"reason": "approval_changed"})
 		}
 		var reachErr error
 		if directAllowed {
@@ -345,7 +356,8 @@ func (s *DefaultService) DecideRemoteApproval(ctx context.Context, in RemoteAppr
 				if reachErr != nil {
 					return reachErr
 				}
-				return apperr.Forbidden("you are not allowed to approve POS requests")
+				return apperr.Forbidden("you are not allowed to approve POS requests").
+					WithDetails(map[string]any{"reason": "approval_not_allowed"})
 			}
 			onBehalfOf = standIn
 		}

@@ -136,11 +136,16 @@ func TestSettleCustomerDue_AllocatesPostsAndDedupes(t *testing.T) {
 		CustomerID:     "cust-1",
 		Amount:         decimal.NewFromInt(150),
 		PaymentMethod:  "card",
+		Reference:      "  CHK-902  ",
 		IdempotencyKey: "settle-1",
 	}
 	out, err := svc.SettleCustomerDue(ctx, req)
 	if err != nil {
 		t.Fatal(err)
+	}
+	storedPay, _ := mock.Get(ctx, "Payment", out.PaymentID)
+	if storedPay["reference_number"] != "CHK-902" {
+		t.Fatalf("saved reference_number = %v, want CHK-902", storedPay["reference_number"])
 	}
 	if len(out.Allocations) != 2 || out.Allocations[0].InvoiceID != "inv-jan" || !out.Allocations[0].Amount.Equal(decimal.NewFromInt(100)) ||
 		out.Allocations[1].InvoiceID != "inv-feb" || !out.Allocations[1].Amount.Equal(decimal.NewFromInt(50)) || out.Unapplied != 0 {

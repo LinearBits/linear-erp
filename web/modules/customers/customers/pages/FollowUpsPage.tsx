@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { CalendarCheckIcon, CalendarClockIcon, CheckIcon } from 'lucide-react';
 import { Btn, chromeText, cn, EmptyState, focusRing, useToast } from '@linearbits/sdk/ui';
@@ -37,12 +37,51 @@ export default function FollowUpsPage() {
   const [ahead, setAhead] = useScreenPref<boolean>('followUpsAhead', false);
   const [next, setNext] = useState<FollowUp | null>(null);
   const [busy, setBusy] = useState('');
+  const [extra, setExtra] = useState<readonly FollowUp[]>([]);
+  const [loadingMore, setLoadingMore] = useState(false);
+  const moreAbort = useRef<AbortController | null>(null);
   const days = ahead ? WEEK : 0;
   const due = useErpResource(followUpsKey(mine, days), (signal) =>
     fetchFollowUps(mine, days, signal),
   );
+  useEffect(() => {
+    moreAbort.current?.abort();
+    setExtra([]);
+  }, [mine, days, due.data]);
+  useEffect(() => () => moreAbort.current?.abort(), []);
   const today = due.data?.today ?? '';
-  const list = due.data?.follow_ups ?? [];
+  const list = useMemo(() => {
+    const base = due.data?.follow_ups ?? [];
+    if (extra.length === 0) return base;
+    const seen = new Set(base.map((f) => `${f.kind}:${f.id}`));
+    return [...base, ...extra.filter((f) => !seen.has(`${f.kind}:${f.id}`))];
+  }, [due.data?.follow_ups, extra]);
+  const total = due.data?.total ?? 0;
+  const loadMore = async () => {
+    if (loadingMore || list.length >= total) return;
+    moreAbort.current?.abort();
+    const ctrl = new AbortController();
+    moreAbort.current = ctrl;
+    setLoadingMore(true);
+    try {
+      const page = await fetchFollowUps(mine, days, ctrl.signal, { offset: list.length });
+      if (!ctrl.signal.aborted) {
+        setExtra((prev) => [...prev, ...page.follow_ups]);
+      }
+    } catch (err) {
+      if (!ctrl.signal.aborted) {
+        toast.push(
+          err instanceof Error && err.message ? err.message : 'Could not load more follow-ups.',
+          'error',
+        );
+      }
+    } finally {
+      if (moreAbort.current === ctrl) {
+        moreAbort.current = null;
+        setLoadingMore(false);
+      }
+    }
+  };
   const enquiries = erpModulePath('customers', 'enquiries');
 
   const finish = async (item: FollowUp) => {
@@ -131,7 +170,14 @@ export default function FollowUpsPage() {
             </ErpSection>
           ))
         )}
-        <CappedNote shown={list.length} total={due.data?.total} one="follow-up" />
+        {list.length < total && (
+          <div className="flex flex-wrap items-center gap-3">
+            <CappedNote shown={list.length} total={total} one="follow-up" />
+            <Btn size="xs" variant="quiet" loading={loadingMore} onClick={() => void loadMore()}>
+              Load more
+            </Btn>
+          </div>
+        )}
       </ErpStack>
       {next && <NextStepSheet item={next} today={today} onClose={() => setNext(null)} />}
     </ErpPage>
@@ -155,7 +201,7 @@ function Row({
     item.kind === 'enquiry'
       ? `${erpModulePath('customers', 'enquiry')}?id=${encodeURIComponent(item.id)}`
       : profilePath(item.customer_id ?? '');
-  const name = item.name || 'No name';
+  const name = item.name.trim() || 'No name';
   return (
     <li className="flex items-start justify-between gap-2 rounded-[calc(var(--radius)-2px)] px-1.5 py-2 hover:bg-panel2">
       <div className="flex min-w-0 flex-col gap-0.5">

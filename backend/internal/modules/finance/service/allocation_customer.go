@@ -167,6 +167,13 @@ func (s *DefaultService) AllocatePayment(ctx context.Context, req types.Allocate
 		if err != nil {
 			return err
 		}
+		if containsString(types.ReceivablePaymentTypes, crud.Stringify(payment["payment_type"])) && customer != "" {
+			reserved, _, err := s.reservedCreditAmount(txCtx, resolved.TenantID, resolved.CompanyID, customer, types.AllocationPayment, req.PaymentID)
+			if err != nil {
+				return err
+			}
+			refunded += reserved
+		}
 		open, err := unappliedPaymentAmount(payment, applied+refunded)
 		if err != nil {
 			return err

@@ -340,18 +340,7 @@ func (s *DefaultService) recordCashMovement(
 		}
 	}
 	elevated := s.canManageSessions(ctx)
-	if req.SessionID == "" && !elevated {
-		return nil, apperr.Forbidden("cash adjustments require your open session or a manager role")
-	}
-	// Attributed to the session's cashier, else the caller's own employee
-	// record; never a client-supplied id.
-	cashierID, cashierName := strings.TrimSpace(resolved.EmployeeID), ""
-	if req.SessionID != "" {
-		cashierID, cashierName, err = s.cashMovementCashier(ctx, req.SessionID, req.RegisterID, elevated)
-		if err != nil {
-			return nil, err
-		}
-	}
+	cashierID := strings.TrimSpace(resolved.EmployeeID)
 
 	// Idempotency dedupe keys off the dedicated IdempotencyKey column only. The
 	// business ReferenceID (e.g. the Return a refund belongs to) is stored as-is
@@ -369,7 +358,6 @@ func (s *DefaultService) recordCashMovement(
 		SessionID:      req.SessionID,
 		RegisterID:     req.RegisterID,
 		CashierID:      cashierID,
-		CashierName:    cashierName,
 		MovementType:   movementType,
 		Amount:         amount,
 		Reason:         req.Reason,
@@ -390,6 +378,10 @@ func (s *DefaultService) recordCashMovement(
 				idempotentResult = existing
 				return nil
 			}
+		}
+		if req.SessionID == "" && !elevated {
+			return apperr.Forbidden("cash adjustments require your open session or a manager role").
+				WithDetails(map[string]any{"reason": "session_required"})
 		}
 
 		// Serialize with the session close: re-check under the session row lock

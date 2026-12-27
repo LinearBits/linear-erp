@@ -2,14 +2,15 @@ package service
 
 import (
 	"context"
-	"errors"
 	"fmt"
+	"sort"
 	"strings"
 	"time"
 
 	"github.com/LinearBits/linear-erp/internal/pkg/conv"
 	apperr "github.com/LinearBits/linear-erp/internal/platform/errors"
 	"github.com/LinearBits/linear-erp/internal/platform/functions"
+	"github.com/LinearBits/linear-erp/internal/platform/logging"
 	"github.com/LinearBits/linear-erp/internal/platform/observability"
 	"github.com/LinearBits/linear-erp/internal/platform/plugincaps"
 	"github.com/LinearBits/linear-erp/internal/platform/pluginkit"
@@ -117,16 +118,19 @@ func (s *Insights) customerInsights(ctx context.Context, req CustomerInsightsReq
 	if scope.TenantID == "" || scope.CompanyID == "" {
 		return nil, apperr.Validation("a company is required for customer insights")
 	}
-	unavailable := apperr.ServiceUnavailable("customer insights need the sales module")
 	if s.deps.Registry == nil {
-		return nil, unavailable
+		return nil, apperr.ServiceUnavailable("customer insights need the sales or finance module")
 	}
-	sales, err := pluginkit.NewPort(s.deps.Registry, pluginkit.SalesReportingCapability).Resolve(ctx)
-	if errors.Is(err, plugincaps.ErrCapabilityUnavailable) {
-		return nil, unavailable
-	}
+	sales, salesOn, err := pluginkit.ResolveOptional(ctx, s.deps.Registry, pluginkit.SalesReportingCapability)
 	if err != nil {
 		return nil, fmt.Errorf("resolve sales reporting: %w", err)
+	}
+	finance, financeOn, err := pluginkit.ResolveOptional(ctx, s.deps.Registry, pluginkit.FinanceDocumentsCapability)
+	if err != nil {
+		return nil, fmt.Errorf("resolve finance documents: %w", err)
+	}
+	if !salesOn && !financeOn {
+		return nil, apperr.ServiceUnavailable("customer insights need the sales or finance module")
 	}
 
 	loc := s.companyLocation(ctx, scope.CompanyID)
@@ -137,10 +141,28 @@ func (s *Insights) customerInsights(ctx context.Context, req CustomerInsightsReq
 		TenantID: scope.TenantID, CompanyID: scope.CompanyID,
 		Start: localMidnight.AddDate(0, 0, -days+1), End: localMidnight.AddDate(0, 0, 1), TZ: loc.String(),
 	}
-	rows, err := sales.PurchasesByCustomer(ctx, window, maxScoredCustomers+1)
-	if err != nil {
-		return nil, fmt.Errorf("read purchases per customer: %w", err)
+	var parts [][]plugincaps.CustomerPurchases
+	if salesOn {
+		salesRows, err := sales.PurchasesByCustomer(ctx, window, maxScoredCustomers+1)
+		if err != nil {
+			return nil, fmt.Errorf("read purchases per customer: %w", err)
+		}
+		parts = append(parts, salesRows)
 	}
+	if financeOn {
+		invoiceRows, err := finance.InvoicedByCustomer(ctx, window)
+		if err != nil {
+			return nil, fmt.Errorf("read invoiced purchases per customer: %w", err)
+		}
+		parts = append(parts, invoiceRows)
+	}
+	rows := mergeCustomerPurchases(parts...)
+	sort.Slice(rows, func(i, j int) bool {
+		if rows[i].Spent != rows[j].Spent {
+			return rows[i].Spent > rows[j].Spent
+		}
+		return rows[i].CustomerID < rows[j].CustomerID
+	})
 	out := &CustomerInsights{AsOf: today.Format(time.DateOnly), Days: days}
 	if len(rows) > maxScoredCustomers {
 		rows, out.Truncated = rows[:maxScoredCustomers], true
@@ -206,6 +228,10 @@ func (s *Insights) customerNames(ctx context.Context, scope tenant.ResolvedScope
 		"include_archived": true, "__skip_total": true,
 	}, int32(len(ids)), 0)
 	if err != nil {
+		logging.LogInfraWarning(ctx, "customers.insights.customer_names_failed", "customers.Insights.customerNames", "list_customers", err)
+		for id := range out {
+			out[id] = contact{name: "Unnamed customer"}
+		}
 		return out
 	}
 	for _, row := range rows {
@@ -228,6 +254,41 @@ func (s *Insights) readableContact(ctx context.Context, row map[string]any) map[
 		return map[string]any{"full_name": row["full_name"]}
 	}
 	return s.authz.StripReadRestrictedFields(ctx, "Customer", row)
+}
+
+// mergeCustomerPurchases combines per-customer purchase summaries from sales
+// and invoiced-only sources into one customer list.
+func mergeCustomerPurchases(parts ...[]plugincaps.CustomerPurchases) []plugincaps.CustomerPurchases {
+	place := map[string]int{}
+	var out []plugincaps.CustomerPurchases
+	utcDay := func(t time.Time) time.Time {
+		if t.IsZero() {
+			return t
+		}
+		return time.Date(t.Year(), t.Month(), t.Day(), 0, 0, 0, 0, time.UTC)
+	}
+	for _, rows := range parts {
+		for _, row := range rows {
+			first, last := utcDay(row.First), utcDay(row.Last)
+			i, seen := place[row.CustomerID]
+			if !seen {
+				place[row.CustomerID] = len(out)
+				out = append(out, plugincaps.CustomerPurchases{
+					CustomerID: row.CustomerID, Orders: row.Orders, Spent: row.Spent, First: first, Last: last,
+				})
+				continue
+			}
+			out[i].Orders += row.Orders
+			out[i].Spent += row.Spent
+			if !first.IsZero() && (out[i].First.IsZero() || first.Before(out[i].First)) {
+				out[i].First = first
+			}
+			if !last.IsZero() && last.After(out[i].Last) {
+				out[i].Last = last
+			}
+		}
+	}
+	return out
 }
 
 // companyLocation is the company's timezone, UTC when unset or unknown.
