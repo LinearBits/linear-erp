@@ -43,6 +43,33 @@ export function ErpPanel({
   );
 }
 
+/**
+ * The name in a directory row, for screen readers and the mouse. The row itself
+ * is the keyboard stop, so this is left out of the tab order.
+ */
+export function DirectoryTrigger({
+  label,
+  onOpen,
+  children,
+}: {
+  readonly label?: string | undefined;
+  readonly onOpen: () => void;
+  readonly children: ReactNode;
+}) {
+  return (
+    <button
+      tabIndex={-1}
+      type="button"
+      aria-haspopup="dialog"
+      aria-label={label}
+      className={cn(focusRing, 'erp-directory-trigger')}
+      onClick={onOpen}
+    >
+      {children}
+    </button>
+  );
+}
+
 type ErpTone = 'neutral' | 'accent' | 'good' | 'warn' | 'bad';
 
 const SEGMENT_DOT_TONE: Record<ErpTone, string> = {

@@ -1,6 +1,8 @@
 import { useEffect, useState } from 'react';
 import { DownloadIcon, RefreshCwIcon } from 'lucide-react';
-import { Btn, Chip, cn, focusRing, INPUT_CLS } from '@linearbits/sdk/ui';
+import { Btn, Chip, INPUT_CLS, Sheet } from '@linearbits/sdk/ui';
+import { DataTable, type DataTableColumn } from '@erp/components/DataTable';
+import { formatDateTime } from '@erp/kit/format';
 import {
   fetchPlatformAccessRows,
   fetchPlatformAuditLogs,
@@ -13,9 +15,8 @@ import { PlatformResults, PlatformReadNotice } from './PlatformResults';
 import { usePlatformRead } from './usePlatformRead';
 import { downloadBlob } from '@/lib/utils/downloadBlob';
 import { useErpPlatformIsOwner } from './access';
-import { ErpPanel } from './ui';
-import { Segments } from './ui';
-import { Sheet } from '@linearbits/sdk/ui';
+import { auditColumns } from './auditColumns';
+import { DirectoryTrigger, ErpPanel, Segments } from './ui';
 
 type SubView = 'audit' | 'security' | 'rbac' | 'entities';
 
@@ -44,6 +45,52 @@ const FLAGGED_ACTIONS = new Set([
   'tenant_suspended',
   'tenant_deleted',
 ]);
+
+const auditTone = (action: string) => (FLAGGED_ACTIONS.has(action) ? 'warn' : 'default');
+
+type AccessRow = Awaited<ReturnType<typeof fetchPlatformAccessRows>>[number];
+
+const ACCESS_COLUMNS: readonly DataTableColumn<AccessRow>[] = [
+  {
+    key: 'id',
+    header: 'ID',
+    wrap: true,
+    render: (row) => <span className="font-mono">{row.id}</span>,
+  },
+  {
+    key: 'name',
+    header: 'Name or role',
+    wrap: true,
+    render: (row) => (
+      <span className="font-medium text-ink">{String(row.name || row.role_type || '—')}</span>
+    ),
+  },
+  {
+    key: 'tenant',
+    header: 'Tenant',
+    wrap: true,
+    render: (row) => <span className="font-mono">{row.tenant_id || 'Platform'}</span>,
+  },
+  {
+    key: 'active',
+    header: 'Status',
+    render: (row) => (
+      <Chip tone={row.is_active === false ? 'muted' : 'good'}>
+        {row.is_active === false ? 'Inactive' : 'Active'}
+      </Chip>
+    ),
+  },
+];
+
+const recordName = (row: Record<string, unknown>) =>
+  String(
+    row['name'] ??
+      row['title'] ??
+      row['email'] ??
+      row['invoice_number'] ??
+      row['order_number'] ??
+      'Record',
+  );
 
 export function PlatformGovernanceTab() {
   const [chosenView, setView] = useState<SubView>('audit');
@@ -134,6 +181,38 @@ export function PlatformGovernanceTab() {
     );
   };
 
+  const entityColumns: readonly DataTableColumn<Record<string, unknown>>[] = [
+    {
+      key: 'id',
+      header: 'ID',
+      wrap: true,
+      render: (row) => <span className="font-mono">{String(row['id'] ?? '—')}</span>,
+    },
+    {
+      key: 'summary',
+      header: 'Summary',
+      wrap: true,
+      render: (row) => (
+        <DirectoryTrigger onOpen={() => setSelectedRecord(row)}>{recordName(row)}</DirectoryTrigger>
+      ),
+    },
+    {
+      key: 'tenant',
+      header: 'Tenant',
+      wrap: true,
+      render: (row) => (
+        <span className="font-mono">
+          {String(row['tenant_id'] ?? (scopeTenantId || 'Platform'))}
+        </span>
+      ),
+    },
+    {
+      key: 'updated',
+      header: 'Updated',
+      render: (row) => formatDateTime(row['updated_at']) || '—',
+    },
+  ];
+
   return (
     <div className="space-y-4">
       <div className="flex flex-wrap items-center justify-between gap-2">
@@ -141,10 +220,10 @@ export function PlatformGovernanceTab() {
           value={view}
           onChange={setView}
           options={[
-            { value: 'audit', label: 'Audit Logs' },
-            { value: 'security', label: 'Security Alerts' },
-            { value: 'rbac', label: 'RBAC Governance' },
-            ...(isOwner ? [{ value: 'entities' as const, label: 'Cross-Tenant Entities' }] : []),
+            { value: 'audit', label: 'Audit logs' },
+            { value: 'security', label: 'Security alerts' },
+            { value: 'rbac', label: 'Roles and access' },
+            ...(isOwner ? [{ value: 'entities' as const, label: 'Cross-tenant records' }] : []),
           ]}
           label="Governance views"
         />
@@ -153,7 +232,7 @@ export function PlatformGovernanceTab() {
       {(view === 'audit' || view === 'security') && (
         <PlatformCollection
           key={view}
-          title={view === 'security' ? 'Flagged Security Events' : 'Platform Audit Trail'}
+          title={view === 'security' ? 'Flagged security events' : 'Platform audit trail'}
           read={auditLogs}
           label="audit events"
           rows={
@@ -177,68 +256,15 @@ export function PlatformGovernanceTab() {
           empty={view === 'security' ? 'No flagged security events' : 'No audit events'}
         >
           {(visibleLogs) => (
-            <div className="max-h-[34rem] overflow-auto">
-              <table
-                aria-label="Audit events"
-                className="erp-directory erp-directory--logs w-full text-left text-xs"
-              >
-                <thead className="border-b border-edge bg-panel2 text-ink3 uppercase">
-                  <tr>
-                    <th scope="col" className="px-3 py-2">
-                      When
-                    </th>
-                    <th scope="col" className="px-3 py-2">
-                      Action
-                    </th>
-                    <th scope="col" className="px-3 py-2">
-                      Entity
-                    </th>
-                    <th scope="col" className="px-3 py-2">
-                      Actor
-                    </th>
-                    <th scope="col" className="px-3 py-2">
-                      Tenant
-                    </th>
-                  </tr>
-                </thead>
-                <tbody className="divide-y divide-edge">
-                  {visibleLogs.map((row) => {
-                    const action = String(row.action ?? '—');
-                    const flagged = FLAGGED_ACTIONS.has(action.toLowerCase());
-                    return (
-                      <tr
-                        key={row.id}
-                        onClick={() => setSelectedLog(row)}
-                        className="cursor-pointer hover:bg-panel2/60"
-                      >
-                        <td className="px-3 py-2 whitespace-nowrap text-ink3">
-                          {row.created_at ? new Date(row.created_at).toLocaleString() : '—'}
-                        </td>
-                        <td className="px-3 py-2">
-                          <button
-                            tabIndex={0}
-                            type="button"
-                            aria-haspopup="dialog"
-                            aria-label={`Inspect ${action} ${row.id}`}
-                            className={cn(focusRing, 'erp-directory-trigger')}
-                          >
-                            <Chip tone={flagged ? 'warn' : 'default'}>{action}</Chip>
-                          </button>
-                        </td>
-                        <td className="px-3 py-2 text-ink2">
-                          {row.entity_name || '—'} {row.entity_id ? `· ${row.entity_id}` : ''}
-                        </td>
-                        <td className="px-3 py-2 text-ink2">
-                          {row.actor_email || row.user_id || '—'}
-                        </td>
-                        <td className="px-3 py-2 font-mono text-ink3">
-                          {row.tenant_id || 'platform'}
-                        </td>
-                      </tr>
-                    );
-                  })}
-                </tbody>
-              </table>
+            <div className="erp-directory erp-directory--logs">
+              <DataTable
+                label="Audit events"
+                columns={auditColumns(setSelectedLog, auditTone)}
+                rows={visibleLogs}
+                rowKey={(row) => row.id}
+                empty={{ title: 'No audit events' }}
+                onRowActivate={setSelectedLog}
+              />
             </div>
           )}
         </PlatformCollection>
@@ -251,68 +277,34 @@ export function PlatformGovernanceTab() {
           label="access rows"
           empty="No access rows found"
           terms={(row) => [row.name, row.id, row.role_type, row.tenant_id, row.member_id]}
-          title="Cross-Tenant Roles & Assignments"
+          title="Cross-tenant roles and assignments"
           actions={
             <Segments
               value={rbacEntity}
               onChange={setRbacEntity}
               options={[
                 { value: 'Role', label: 'Roles' },
-                { value: 'UserRole', label: 'User Roles' },
+                { value: 'UserRole', label: 'User roles' },
               ]}
-              label="RBAC entity"
+              label="Access record type"
             />
           }
         >
           {(visible) => (
-            <div className="max-h-[34rem] overflow-auto">
-              <table
-                aria-label="Access rows"
-                className="erp-directory erp-directory--access w-full text-left text-xs"
-              >
-                <thead className="border-b border-edge bg-panel2 text-ink3 uppercase">
-                  <tr>
-                    <th scope="col" className="px-3 py-2">
-                      ID
-                    </th>
-                    <th scope="col" className="px-3 py-2">
-                      Name / Role
-                    </th>
-                    <th scope="col" className="px-3 py-2">
-                      Tenant
-                    </th>
-                    <th scope="col" className="px-3 py-2">
-                      Active
-                    </th>
-                  </tr>
-                </thead>
-                <tbody className="divide-y divide-edge">
-                  {visible.map((row) => (
-                    <tr key={row.id} className="hover:bg-panel2/60">
-                      <td className="px-3 py-2 font-mono text-ink3">{row.id}</td>
-                      <td className="px-3 py-2 font-medium text-ink">
-                        {String(row.name || row.role_type || '—')}
-                      </td>
-                      <td className="px-3 py-2 font-mono text-ink2">
-                        {row.tenant_id || 'platform'}
-                      </td>
-                      <td className="px-3 py-2">
-                        <Chip tone={row.is_active === false ? 'muted' : 'good'}>
-                          {row.is_active === false ? 'Inactive' : 'Active'}
-                        </Chip>
-                      </td>
-                    </tr>
-                  ))}
-                </tbody>
-              </table>
-            </div>
+            <DataTable
+              label="Access rows"
+              columns={ACCESS_COLUMNS}
+              rows={visible}
+              rowKey={(row) => row.id}
+              empty={{ title: 'No access rows found' }}
+            />
           )}
         </PlatformCollection>
       )}
 
       {showEntities && (
         <ErpPanel
-          title={`Cross-Tenant Entity Explorer · ${entityName}`}
+          title={`Cross-tenant records · ${entityName}`}
           actions={
             <div className="flex flex-wrap items-center gap-2">
               <select
@@ -333,7 +325,7 @@ export function PlatformGovernanceTab() {
                 value={scopeTenantId}
                 onChange={(e) => setScopeTenantId(e.target.value)}
               >
-                <option value="">All tenants (unscoped)</option>
+                <option value="">All tenants</option>
                 {(tenants.data ?? []).map((t) => (
                   <option key={t.id} value={t.id}>
                     {t.name || t.id}
@@ -371,66 +363,15 @@ export function PlatformGovernanceTab() {
             empty={`No ${entityName} records returned`}
           >
             {(visible) => (
-              <div className="max-h-[34rem] overflow-auto">
-                <table
-                  aria-label="Entity records"
-                  className="erp-directory erp-directory--entities w-full text-left text-xs"
-                >
-                  <thead className="border-b border-edge bg-panel2 text-ink3 uppercase">
-                    <tr>
-                      <th scope="col" className="px-3 py-2">
-                        ID
-                      </th>
-                      <th scope="col" className="px-3 py-2">
-                        Summary
-                      </th>
-                      <th scope="col" className="px-3 py-2">
-                        Tenant
-                      </th>
-                      <th scope="col" className="px-3 py-2">
-                        Updated
-                      </th>
-                    </tr>
-                  </thead>
-                  <tbody className="divide-y divide-edge">
-                    {visible.map((row, idx) => (
-                      <tr
-                        key={String(row['id'] ?? idx)}
-                        onClick={() => setSelectedRecord(row)}
-                        className="cursor-pointer hover:bg-panel2/60"
-                      >
-                        <td className="px-3 py-2 font-mono text-ink3">
-                          {String(row['id'] ?? '—')}
-                        </td>
-                        <td className="px-3 py-2 font-medium text-ink">
-                          <button
-                            tabIndex={0}
-                            type="button"
-                            aria-haspopup="dialog"
-                            className={cn(focusRing, 'erp-directory-trigger')}
-                          >
-                            {String(
-                              row['name'] ??
-                                row['title'] ??
-                                row['email'] ??
-                                row['invoice_number'] ??
-                                row['order_number'] ??
-                                'Record',
-                            )}
-                          </button>
-                        </td>
-                        <td className="px-3 py-2 font-mono text-ink2">
-                          {String(row['tenant_id'] ?? (scopeTenantId || 'platform'))}
-                        </td>
-                        <td className="px-3 py-2 text-ink3">
-                          {row['updated_at']
-                            ? new Date(String(row['updated_at'])).toLocaleString()
-                            : '—'}
-                        </td>
-                      </tr>
-                    ))}
-                  </tbody>
-                </table>
+              <div className="erp-directory erp-directory--entities">
+                <DataTable
+                  label="Entity records"
+                  columns={entityColumns}
+                  rows={visible}
+                  rowKey={(row, index) => String(row['id'] ?? index)}
+                  empty={{ title: 'No records returned' }}
+                  onRowActivate={setSelectedRecord}
+                />
               </div>
             )}
           </PlatformResults>
@@ -445,7 +386,7 @@ export function PlatformGovernanceTab() {
         }}
         title={
           selectedLog
-            ? (selectedLog.action ?? 'Audit Event')
+            ? (selectedLog.action ?? 'Audit event')
             : String(selectedRecord?.['name'] ?? selectedRecord?.['id'] ?? entityName)
         }
         subtitle={selectedLog ? selectedLog.id : String(selectedRecord?.['id'] ?? '')}
