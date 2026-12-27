@@ -66,7 +66,7 @@ vi.mock('./ManagerApproval', async (importOriginal) => {
     ManagerApproval: (props: Parameters<typeof ManagerApproval>[0]) => (
       <>
         <ManagerApproval {...props} />
-        <button type="button" onClick={() => props.onApproved('token-1')}>
+        <button tabIndex={0} type="button" onClick={() => props.onApproved('token-1')}>
           Approve it
         </button>
       </>
@@ -258,8 +258,7 @@ describe('ReturnSheet', () => {
     it('queues a cash refund the server already previewed, under the same key', async () => {
       const saved = await refundOffline();
       const call = state.callErpFunction.mock.calls.find(([fn]) => fn === 'processReturn') as
-        | [string, Record<string, unknown>]
-        | undefined;
+        [string, Record<string, unknown>] | undefined;
       expect(state.putOfflineEntry).toHaveBeenCalledWith(
         expect.objectContaining({
           kind: 'return',

@@ -11,7 +11,7 @@ function Percent() {
   return (
     <>
       <StepNumber label="Percent" value={value} onChange={setValue} />
-      <button type="button" onClick={() => setValue(7)}>
+      <button tabIndex={0} type="button" onClick={() => setValue(7)}>
         Reset to {value}
       </button>
     </>
