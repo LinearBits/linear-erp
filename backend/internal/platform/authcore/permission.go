@@ -4,17 +4,15 @@ import (
 	"context"
 	"strings"
 
+	"github.com/LinearBits/linear-erp/internal/platform/authcore/claims"
 	apperr "github.com/LinearBits/linear-erp/internal/platform/errors"
 	"github.com/LinearBits/linear-erp/internal/platform/plugincaps"
 	"github.com/LinearBits/linear-erp/internal/platform/tenant"
 )
 
-// claimsContextKey is the type for the context key storing JWT claims.
-type claimsContextKey string
-
 // ClaimsContextKey is the context key for JWT claims. Used by auth middleware
 // and permission checks. Must be the same key in both places.
-var ClaimsContextKey = claimsContextKey("auth_claims")
+var ClaimsContextKey = claims.ClaimsContextKey
 
 // CheckPermission returns nil when the caller has the required permission and
 // an error otherwise. It resolves the role from the request context (JWT

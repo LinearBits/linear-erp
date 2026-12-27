@@ -13,7 +13,7 @@ import (
 	"github.com/gorilla/websocket"
 
 	wftypes "github.com/LinearBits/linear-erp/internal/modules/workflow/types"
-	platformauth "github.com/LinearBits/linear-erp/internal/platform/authcore"
+	authclaims "github.com/LinearBits/linear-erp/internal/platform/authcore/claims"
 	apperr "github.com/LinearBits/linear-erp/internal/platform/errors"
 	platformhttp "github.com/LinearBits/linear-erp/internal/platform/http"
 	"github.com/LinearBits/linear-erp/internal/platform/logging"
@@ -165,7 +165,7 @@ func (h *HTTP) ServeWS(w http.ResponseWriter, r *http.Request) {
 	// on a detached context that is cancelled when the connection closes.
 	ctx, cancel := context.WithCancel(tenant.DetachedScopeContext(r.Context(), "workflow", "websocket_session", scope))
 	defer cancel()
-	ctx = context.WithValue(ctx, platformauth.ClaimsContextKey, claims)
+	ctx = context.WithValue(ctx, authclaims.ClaimsContextKey, claims)
 
 	upgrader := websocket.Upgrader{
 		ReadBufferSize:  1024,
@@ -220,22 +220,7 @@ func (h *HTTP) ServeWS(w http.ResponseWriter, r *http.Request) {
 // workflowWSAccountActive refuses a handshake or periodic re-check for a
 // deactivated/deleted user or suspended/deleted workspace.
 func workflowWSAccountActive(ctx context.Context, userID, tenantID string) error {
-	checker := platformauth.GetUserStatusChecker()
-	if checker == nil || userID == "" || strings.HasPrefix(userID, "apikey:") {
-		return nil
-	}
-	active, err := checker.IsUserActive(ctx, userID, tenantID)
-	if err != nil {
-		logging.InfraEvent(ctx, slog.LevelError, "workflow.ws.user_status_check_failed",
-			logging.ErrorAttr(err), slog.String("user_id", userID))
-		return apperr.ServiceUnavailable("authentication service temporarily unavailable")
-	}
-	if !active {
-		logging.LogSecurityEvent(ctx, slog.LevelWarn, "workflow.ws.inactive_account", "inactive_or_deleted",
-			slog.String("user_id", userID))
-		return apperr.UnauthorizedWithCode(apperr.ErrCodeTokenExpired, "account is not active")
-	}
-	return nil
+	return platformhttp.CheckActiveUser(ctx, userID, tenantID, "workflow.ws.inactive_account")
 }
 
 // wsWatchAccess ends a session that may no longer follow the workflow. The

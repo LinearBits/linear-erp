@@ -6,7 +6,6 @@ auth/repository	postgresUserRepository.UpdateMeProfile	update	User
 auth/repository	postgresUserRepository.Upsert	create	User
 auth/session	Service.syncUserEmployeeMapping	update	Employee
 customers/accountsport	Port.MirrorLoyaltyBalance	update	Customer
-customers/service	Enquiries.addCustomer	create	Customer
 finance/service	DefaultService.ProcessInvoiceAccounting	update	Invoice
 finance/service	DefaultService.ProcessPaymentAccounting	update	Payment
 finance/service	DefaultService.loadChart	create	Account
@@ -37,8 +36,6 @@ recruitment/service	UpsertMirroredJobApplication	update	JobApplication
 recruitment/service	UpsertMirroredJobPosting	create	JobPosting
 recruitment/service	UpsertMirroredJobPosting	update	JobPosting
 sales	quotationDrafts.DraftQuotation	create	Quotation
-sales/service	claimSalePromotionUse	update	Promotion
-sales/service	redeemLockedCoupon	update	Coupon
 system/repository	PostgresRepository.AttachOwnerToTenant	delete	UserRole
 system/repository	PostgresRepository.AttachOwnerToTenant	update	User
 system/repository	PostgresRepository.CreateWorkspace	create	Company

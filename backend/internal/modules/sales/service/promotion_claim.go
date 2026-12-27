@@ -9,6 +9,7 @@ import (
 	"github.com/google/uuid"
 
 	"github.com/LinearBits/linear-erp/internal/pkg/conv"
+	"github.com/LinearBits/linear-erp/internal/platform/crud"
 	apperr "github.com/LinearBits/linear-erp/internal/platform/errors"
 	"github.com/LinearBits/linear-erp/internal/platform/plugincaps"
 )
@@ -30,7 +31,7 @@ func claimSalePromotionUse(
 	if promotionID == "" || saleID == "" {
 		return nil
 	}
-	promo, err := lockScopedPromotion(ctx, repo, tenantID, companyID, promotionID)
+	promoRow, promo, err := lockScopedPromotionRow(ctx, repo, tenantID, companyID, promotionID)
 	if err != nil {
 		return err
 	}
@@ -82,10 +83,13 @@ func claimSalePromotionUse(
 	if _, err := createRecord(ctx, repo, salePromotionClaimEntity, claim); err != nil {
 		return err
 	}
-	_, err = repo.Update(ctx, "Promotion", promotionID, map[string]any{
+	updated, err := repo.Update(ctx, "Promotion", promotionID, map[string]any{
 		"current_uses": promo.CurrentUses + 1,
 	})
-	return err
+	if err != nil {
+		return err
+	}
+	return crud.PublishUpdated(ctx, "Promotion", promotionID, promoRow, updated)
 }
 
 func countCustomerPromotionUses(ctx context.Context, repo plugincaps.CRUDPort, tenantID, companyID, customerID, promotionID string) (int64, error) {
@@ -105,22 +109,31 @@ func lockScopedPromotion(
 	repo plugincaps.CRUDPort,
 	tenantID, companyID, promotionID string,
 ) (promotionRecord, error) {
+	_, rec, err := lockScopedPromotionRow(ctx, repo, tenantID, companyID, promotionID)
+	return rec, err
+}
+
+func lockScopedPromotionRow(
+	ctx context.Context,
+	repo plugincaps.CRUDPort,
+	tenantID, companyID, promotionID string,
+) (map[string]any, promotionRecord, error) {
 	filters := map[string]any{"id": promotionID}
 	if tenantID != "" {
 		filters["tenant_id"] = tenantID
 	}
 	rows, _, err := repo.ListForUpdate(ctx, "Promotion", filters, 1, 0)
 	if err != nil {
-		return promotionRecord{}, err
+		return nil, promotionRecord{}, err
 	}
 	if len(rows) == 0 || !rowVisibleToCompany(rows[0], companyID) {
-		return promotionRecord{}, apperr.NotFound("Promotion", promotionID)
+		return nil, promotionRecord{}, apperr.NotFound("Promotion", promotionID)
 	}
 	rec, err := promotionRecordFromRow(rows[0])
 	if err != nil {
-		return promotionRecord{}, fmt.Errorf("map promotion %s: %w", promotionID, err)
+		return nil, promotionRecord{}, fmt.Errorf("map promotion %s: %w", promotionID, err)
 	}
-	return rec, nil
+	return rows[0], rec, nil
 }
 
 // salePromotionClaimIDs returns the promotions saleID already holds a use of.

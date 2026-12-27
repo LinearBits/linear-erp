@@ -64,7 +64,12 @@ export function PrintableEmployeeCardSheet({
             <IdCardIcon aria-hidden="true" className="size-4 text-accent" />
             <span>{company?.name ?? 'Workspace ID'}</span>
           </span>
-          <span className="rounded-[var(--radius)] border border-border-default bg-surface-100 px-2 py-0.5 font-mono text-[11px] font-medium text-foreground-light">
+          <span
+            className={cn(
+              chromeText.xs,
+              'rounded-[var(--radius)] border border-border-default bg-surface-100 px-2 py-0.5 font-mono font-medium text-foreground-light',
+            )}
+          >
             {code || 'EMP'}
           </span>
         </div>
