@@ -69,6 +69,9 @@ func (s *DefaultService) issueInvoice(ctx context.Context, doc map[string]any, k
 	if err := s.checkSalesInvoiceMinPrice(ctx, doc, kind); err != nil {
 		return err
 	}
+	if err := s.checkSalesInvoiceDiscount(ctx, doc, kind); err != nil {
+		return err
+	}
 	if err := s.fillInvoiceCostCenter(ctx, doc); err != nil {
 		return err
 	}
@@ -170,7 +173,7 @@ func setInvoiceDates(doc map[string]any, now time.Time) error {
 	var days int
 	if !dateValueProvided(dueDate) {
 		var err error
-		days, err = paymentTermDays(conv.AsString(doc["payment_terms"]))
+		days, err = invoiceTermDays(doc)
 		if err != nil {
 			return err
 		}

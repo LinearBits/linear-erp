@@ -24,7 +24,7 @@ import (
 
 const (
 	budgetStatusPending        = "pending"
-	budgetWaitsForChainMessage = "This budget is waiting for its approval chain. Its approvers decide it in the Approvals inbox."
+	budgetWaitsForChainMessage = "This budget is waiting for approval. Its approvers decide it in the Approvals inbox."
 )
 
 // RegisterApprovalOutcome sets how a closed budget chain request moves its

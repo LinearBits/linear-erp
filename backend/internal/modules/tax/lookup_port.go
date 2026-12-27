@@ -1,6 +1,7 @@
 package tax
 
 import (
+	"cmp"
 	"context"
 	"fmt"
 	"math"
@@ -70,11 +71,28 @@ var _ plugincaps.TaxCalculationPort = (*taxCalculationPortAdapter)(nil)
 // item, or apply_zero_tax override pays nothing. With
 // prices_include_tax the amounts include their tax, which is backed out.
 func (p *taxCalculationPortAdapter) EvaluateDocumentLines(ctx context.Context, input map[string]any) (map[string]any, error) {
+	return p.evaluateLines(ctx, input, "")
+}
+
+// documentLine is what the lines and the delivery charge of a document share.
+func documentLine(doc map[string]any) plugincaps.LineTaxInput {
+	line := plugincaps.LineTaxInput{
+		PriceIncludesTax: conv.ToBool(doc["prices_include_tax"]), Channel: strings.TrimSpace(conv.AsString(doc["channel"])),
+		CountryCode: strings.TrimSpace(conv.AsString(doc["country_code"])), StateCode: strings.TrimSpace(conv.AsString(doc["state_code"])),
+	}
+	if line.Channel == "" {
+		line.Channel = plugincaps.TaxChannelSales
+	}
+	return line
+}
+
+// evaluateLines is EvaluateDocumentLines, where an item that names no tax
+// category has the given one.
+func (p *taxCalculationPortAdapter) evaluateLines(ctx context.Context, input map[string]any, category string) (map[string]any, error) {
 	decimals, err := p.documentDecimals(ctx, input)
 	if err != nil {
 		return nil, err
 	}
-	inclusive := conv.ToBool(input["prices_include_tax"])
 	out := make(map[string]any, len(input)+4)
 	for k, v := range input {
 		out[k] = v
@@ -112,14 +130,15 @@ func (p *taxCalculationPortAdapter) EvaluateDocumentLines(ctx context.Context, i
 		it := item{
 			amount:   money.FromMinor(minor, decimals),
 			minor:    minor,
-			category: conv.AsString(m["product_category"]),
+			category: cmp.Or(conv.AsString(m["product_category"]), category),
 			exempt:   exempt || conv.ToBool(m["customer_tax_exempt"]),
 		}
 		if minor <= 0 {
 			continue
 		}
 		items = append(items, it)
-		in := plugincaps.LineTaxInput{Net: it.amount, TaxCategory: it.category, PriceIncludesTax: inclusive}
+		in := documentLine(input)
+		in.Net, in.TaxCategory = it.amount, it.category
 		if it.exempt {
 			in.TaxCategory = plugincaps.TaxCategoryExempt
 		}
@@ -232,8 +251,25 @@ func documentShippingRate(value any) (float64, error) {
 // document (entity_type + entity_id), records its tax per rule through ctx so
 // the entries commit or roll back with the caller's transaction. A document
 // finalized at zero tax (apply_zero_tax) records nothing.
+//
+// A tax.determine_rate rule of the company's own decides on each line by its
+// category, and on the delivery charge apart from the goods. The platform's
+// example decides on the document as a whole.
 func (p *taxCalculationPortAdapter) FinalizeDocumentTax(ctx context.Context, input map[string]any) (map[string]any, error) {
-	evaluated, err := p.EvaluateDocumentLines(ctx, input)
+	policy := taxservice.EvaluateTaxDetermineRate(
+		ctx,
+		conv.AsString(input["country_code"]),
+		conv.AsString(input["state_code"]),
+		conv.AsString(input["channel"]),
+		conv.AsString(input["product_category"]),
+		conv.ToBool(input["customer_tax_exempt"]),
+		conv.ToFloat64(input["shipping_amount"]) > 0,
+	)
+	category := ""
+	if policy.Own {
+		category = conv.AsString(input["product_category"])
+	}
+	evaluated, err := p.evaluateLines(ctx, input, category)
 	if err != nil {
 		return nil, err
 	}
@@ -241,16 +277,11 @@ func (p *taxCalculationPortAdapter) FinalizeDocumentTax(ctx context.Context, inp
 	if err != nil {
 		return nil, err
 	}
-	policy := taxservice.EvaluateTaxDetermineRate(
-		ctx,
-		conv.AsString(evaluated["country_code"]),
-		conv.AsString(evaluated["state_code"]),
-		conv.AsString(evaluated["channel"]),
-		conv.AsString(evaluated["product_category"]),
-		conv.ToBool(evaluated["customer_tax_exempt"]),
-		conv.ToFloat64(evaluated["shipping_amount"]) > 0,
-	)
-	if policy.UsedLogic {
+	if policy.Own {
+		if err := p.taxShipping(ctx, evaluated, category); err != nil {
+			return nil, err
+		}
+	} else if policy.UsedLogic {
 		if policy.ApplyZeroTax {
 			evaluated["apply_zero_tax"] = true
 			evaluated["shipping_taxable"] = false
@@ -260,6 +291,9 @@ func (p *taxCalculationPortAdapter) FinalizeDocumentTax(ctx context.Context, inp
 		if policy.HasRateOverride && conv.ToBool(evaluated["shipping_taxable"]) {
 			evaluated["shipping_tax_rate"] = policy.RateOverridePct
 		}
+	}
+	if conv.ToBool(evaluated["apply_zero_tax"]) {
+		clearLineTaxes(evaluated)
 	}
 	result, err := finalizeDocumentTaxOutput(evaluated, decimals)
 	if err != nil {
@@ -289,6 +323,46 @@ func (p *taxCalculationPortAdapter) FinalizeDocumentTax(ctx context.Context, inp
 		return nil, fmt.Errorf("persist tax entries: %w", err)
 	}
 	return result, nil
+}
+
+// taxShipping taxes a document's delivery charge at the rate the company's own
+// tax.determine_rate rule sets for it, else at the document's own, else at the
+// tax zone's. A document that says its delivery is not taxed is believed.
+func (p *taxCalculationPortAdapter) taxShipping(ctx context.Context, doc map[string]any, category string) error {
+	amount := conv.ToFloat64(doc["shipping_amount"])
+	if amount <= 0 || doc["shipping_taxable"] != nil && !conv.ToBool(doc["shipping_taxable"]) {
+		return nil
+	}
+	line := documentLine(doc)
+	line.Net, line.TaxCategory, line.Shipping = amount, category, true
+	if conv.ToBool(doc["customer_tax_exempt"]) || conv.ToBool(doc["apply_zero_tax"]) {
+		line.TaxCategory = plugincaps.TaxCategoryExempt
+	}
+	if stated, ok := conv.AsFloat64(doc["shipping_tax_rate"]); ok {
+		line.TaxRate = &stated
+	}
+	taxes, err := p.LineTaxes(ctx, []plugincaps.LineTaxInput{line})
+	if err != nil {
+		return fmt.Errorf("calculate shipping tax: %w", err)
+	}
+	if len(taxes) != 1 {
+		return fmt.Errorf("tax calculation returned %d lines for the delivery charge", len(taxes))
+	}
+	doc["shipping_taxable"], doc["shipping_tax_rate"] = taxes[0].Rate > 0, taxes[0].Rate
+	if len(taxes[0].Rules) == 1 && conv.AsString(doc["shipping_tax_rule_id"]) == "" {
+		doc["shipping_tax_rule_id"] = taxes[0].Rules[0].RuleID
+	}
+	return nil
+}
+
+// clearLineTaxes takes the tax off the lines of a document that ends at none.
+func clearLineTaxes(doc map[string]any) {
+	lines, _ := doc["lines"].([]map[string]any)
+	for _, line := range lines {
+		line["tax_amount"], line["taxes"] = 0.0, []map[string]any{}
+		delete(line, "tax_rule_id")
+		delete(line, "tax_rate")
+	}
 }
 
 // finalizeDocumentTaxOutput totals an evaluated document in the minor units

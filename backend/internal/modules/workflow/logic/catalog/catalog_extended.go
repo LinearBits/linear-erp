@@ -177,7 +177,7 @@ func ExtendedLogicCatalog() []Entry {
     "low_stock_level": { "type": "number", "description": "Level at or below which the item is low (0 or empty: the reorder_point input)" },
     "reorder": { "type": "boolean", "description": "False: the item is never listed as low, is not ordered and raises no stock.low" },
     "suggested_quantity": { "type": "number", "description": "How many to order. What is on order already is taken off, and a warehouse is not filled past its own maximum (0 or empty: the item's reorder quantity or maximum)" },
-    "priority": { "type": "string", "description": "normal, urgent or a word of your own, shown beside the item. Urgent items come first in the reorder plan" }
+    "priority": { "type": "string", "description": "normal, urgent or a word of your own, shown beside the item. Urgent items come first in the reorder plan", "examples": ["normal", "urgent"] }
   }
 }`),
 		},
@@ -251,11 +251,11 @@ func ExtendedLogicCatalog() []Entry {
   "properties": {
     "quantity_delta": { "type": "number", "minimum": 0, "description": "Size of the change, without its sign" },
     "quantity_change": { "type": "number", "description": "The change itself: below zero when stock goes down" },
-    "adjustment_type": { "type": "string", "description": "add, opening, receive, return or found, or going down: remove, damaged, lost, stolen, expired, write_off, internal_use or supplier_return. stock_count for a counted difference, transfer_loss for what a transfer arrived short of" },
+    "adjustment_type": { "type": "string", "description": "add, opening, receive, return or found, or going down: remove, damaged, lost, stolen, expired, write_off, internal_use or supplier_return. stock_count for a counted difference, transfer_loss for what a transfer arrived short of", "examples": ["add", "remove", "damaged", "lost", "stolen", "expired", "write_off", "internal_use", "opening", "receive", "return", "found", "supplier_return", "stock_count", "transfer_loss"] },
     "value_at_cost": { "type": "number", "minimum": 0, "description": "What the change is worth at average cost" },
     "reason": { "type": "string", "description": "The reason typed with an adjustment, stock_count, or transfer_loss" },
     "requester_role": { "type": "string", "description": "Role of the person adjusting, counting, approving the count, or receiving the transfer" },
-    "role_limit": { "type": "number", "minimum": 0, "description": "What that role may change without approval (0: no limit, and while a count is handed in)" }
+    "role_limit": { "type": "number", "minimum": 0, "description": "What that role may change without approval (0: no limit, or a count that is handed in)" }
   }
 }`),
 			OutputSchema: json.RawMessage(`{
@@ -380,8 +380,8 @@ func ExtendedLogicCatalog() []Entry {
   "required": ["allowed"],
   "properties": {
     "allowed": { "type": "boolean", "description": "False: the timesheet cannot be sent with these hours" },
-    "overtime_threshold_hours": { "type": "number", "minimum": 0, "description": "Overtime starts after this many hours: of the day up to 24, above 24 of the week. 0: every hour is overtime. Leave this and the multiplier out where HR settings should say what is paid" },
-    "overtime_multiplier": { "type": "number", "minimum": 0, "description": "What an overtime hour pays, times the hourly rate. A rate for holidays or days off in HR settings comes first" },
+    "overtime_threshold_hours": { "type": "number", "minimum": 0, "description": "Overtime starts after this many hours: of the day up to 24, above 24 of the week. 0 or empty: every hour is overtime. With the multiplier empty too, HR settings say what is paid" },
+    "overtime_multiplier": { "type": "number", "minimum": 0, "description": "What an overtime hour pays, times the hourly rate. Empty: the rate of HR settings. A rate for holidays or days off in HR settings comes first" },
     "requires_approval": { "type": "boolean", "description": "In your own version: the timesheet waits for an approver in the Approvals inbox" },
     "reason": { "type": "string", "description": "Shown to the person who sends the timesheet, and to its approvers" }
   }
@@ -478,7 +478,7 @@ func ExtendedLogicCatalog() []Entry {
 		{
 			Key:            "subscriptions.dunning_policy",
 			Title:          "Subscription dunning policy",
-			Description:    "Decide whether an overdue or failed subscription renewal should retry, enter grace period, suspend, or cancel.",
+			Description:    "What happens to a subscription with an unpaid invoice: ask the customer again, wait, pause or cancel. The built-in version is an example: only your own writes to the customer, pauses or cancels. Without one the subscription turns overdue after the grace days in Settings, Finance, and is not billed again until it is paid.",
 			Module:         "subscriptions",
 			Kind:           "logic",
 			Representation: "table",
@@ -527,7 +527,7 @@ func ExtendedLogicCatalog() []Entry {
   "required": ["allowed"],
   "properties": {
     "allowed": { "type": "boolean" },
-    "action": { "type": "string", "description": "accept, warn, require_approval (someone who may approve purchase orders has to receive it), or reject" },
+    "action": { "type": "string", "description": "accept, warn, require_approval (someone who may approve purchase orders has to receive it), or reject", "examples": ["accept", "warn", "require_approval", "reject"] },
     "reason": { "type": "string", "description": "Shown to the person who receives the goods" }
   }
 }`),

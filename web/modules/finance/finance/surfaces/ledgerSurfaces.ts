@@ -200,7 +200,7 @@ export const journalsSurface = defineEntitySurface({
       from: ['draft'],
       permission: 'journalentry:create',
       confirm:
-        'Posts the journal to the ledger. Its lines must balance; a journal with an approval chain waits for its approvers.',
+        'Posts the journal to the ledger. Its lines must balance; a journal that needs approval waits for its approvers.',
       run: heldForApproval(callForRecord('postJournal', { idKey: 'journal_id' }), journalPostHeld),
       done: 'Journal posted',
     },

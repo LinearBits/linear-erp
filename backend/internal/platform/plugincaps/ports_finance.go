@@ -328,20 +328,25 @@ type TaxBreakdownItem struct {
 // document tax is computed and recorded.
 type TaxCalculationPort interface {
 	// LineTaxes is the company's tax on each line: a product rate of its own,
-	// else the active rules of the company's default tax zone that apply to
-	// its tax category (general rules and the category's rules, in priority
-	// order, a compound rule levied on the net plus the tax before it). The tax
-	// is added on top of a line's net, or backed out of it when the line's
-	// price includes tax.
+	// else the rate the company's own tax.determine_rate rule sets for its tax
+	// category, else the active rules of the company's default tax zone that
+	// apply to that category (general rules and the category's rules, in
+	// priority order, a compound rule levied on the net plus the tax before it).
+	// The tax is added on top of a line's net, or backed out of it when the
+	// line's price includes tax.
 	LineTaxes(ctx context.Context, lines []LineTaxInput) ([]LineTax, error)
 
 	// PastLineTaxes is LineTaxes at each set of rates the company charged
-	// between since and until and no longer charges, the latest first.
+	// between since and until and no longer charges, the latest first. While a
+	// tax.determine_rate rule of its own is live, the zone's rates without it
+	// count as such: a till may not have heard of the rule.
 	PastLineTaxes(ctx context.Context, lines []LineTaxInput, since, until time.Time) ([]PastLineTaxes, error)
 
-	// TaxRates is the effective rate a line pays with no rate of its own: the
-	// default for a product without a tax category, and one per category that
-	// has rules of its own. The POS taxes its cart lines with it.
+	// TaxRates is the effective rate a line pays at the till with no rate of
+	// its own: the default for a product without a tax category, and one per
+	// category that has rules of its own, or that a product has while a
+	// tax.determine_rate rule of the company's own is live. The POS taxes its
+	// cart lines with it.
 	TaxRates(ctx context.Context) (TaxRateTable, error)
 
 	// EvaluateDocumentLines taxes a document's items (amount, product_category)
@@ -382,7 +387,23 @@ type LineTaxInput struct {
 	TaxRate *float64
 	// TaxCategory selects category rules; TaxCategoryExempt means no tax.
 	TaxCategory string
+	// Channel, CountryCode and StateCode are where the line is sold or bought,
+	// for a tax.determine_rate rule of the company's own. Empty is the till, in
+	// the place of the company's default tax zone.
+	Channel, CountryCode, StateCode string
+	// Shipping marks a delivery charge: such a rule may leave it untaxed, and
+	// goes before the TaxRate its document states.
+	Shipping bool
 }
+
+// The channels a tax.determine_rate rule tells apart: the till, sales
+// documents (quotations, orders, invoices) and what the company buys (purchase
+// orders, supplier bills).
+const (
+	TaxChannelTill     = "pos"
+	TaxChannelSales    = "sales"
+	TaxChannelPurchase = "purchase"
+)
 
 // TaxCategoryExempt is the tax category of products that are never taxed.
 const TaxCategoryExempt = "exempt"

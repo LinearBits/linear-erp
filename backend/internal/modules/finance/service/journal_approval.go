@@ -22,7 +22,7 @@ import (
 
 const (
 	journalStatusPending        = "pending"
-	journalWaitsForChainMessage = "This journal is waiting for its approval chain. Its approvers decide it in the Approvals inbox."
+	journalWaitsForChainMessage = "This journal is waiting for approval. Its approvers decide it in the Approvals inbox."
 )
 
 // registerJournalApprovalOutcome sets how a closed chain request moves its

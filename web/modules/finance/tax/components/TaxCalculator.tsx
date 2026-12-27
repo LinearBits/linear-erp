@@ -164,7 +164,7 @@ export function TaxCalculator({
             <span className="text-ink3">
               {zones.find((z) => z.zone.id === quoteZone)?.zone.isDefault === false
                 ? 'Preview only — non-default zones need a tax rule override.'
-                : 'Uses active tax zone rules.'}
+                : 'Uses active tax zone rules. A tax policy of your own goes first.'}
             </span>
             <ButtonLink to={ruleStudioPath('tax.determine_rate')}>Tax policy</ButtonLink>
           </div>

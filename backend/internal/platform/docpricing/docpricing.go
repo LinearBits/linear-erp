@@ -10,9 +10,11 @@
 package docpricing
 
 import (
+	"cmp"
 	"context"
 	"fmt"
 	"math"
+	"slices"
 	"strings"
 
 	"github.com/LinearBits/linear-erp/internal/pkg/conv"
@@ -42,6 +44,10 @@ type Line struct {
 	// price of one, instead of quantity times unit price.
 	PackQuantity float64
 	PackPrice    float64
+	// Channel is where the line is sold or bought (plugincaps.TaxChannelSales
+	// and so on), for the company's own tax rule. Price sets it; a purchase
+	// order totals itself, and its lines name none.
+	Channel string
 }
 
 func (l Line) gross(decimals int) float64 {
@@ -55,11 +61,13 @@ func (l Line) gross(decimals int) float64 {
 // units, with or without tax in its prices. A TaxExempt document (its
 // customer is tax exempt, or its supplier charges none) taxes no line: every
 // line is priced as an exempt product is, so with tax-inclusive prices the
-// price asked is the price paid.
+// price asked is the price paid. Channel is the lines' (Line.Channel), a sales
+// document's when empty.
 type Pricing struct {
 	Decimals         int
 	PricesIncludeTax bool
 	TaxExempt        bool
+	Channel          string
 }
 
 // CompanyPricing is the pricing of a document in currency (the company's base
@@ -182,8 +190,12 @@ func Price(ctx context.Context, lines []Line, discount float64, pricing Pricing,
 		nets := DiscountedNets(gross, discountMinor, d)
 		taxes := make([]plugincaps.LineTax, len(lines))
 		if !pricing.TaxExempt {
+			taxed := slices.Clone(lines)
+			for i := range taxed {
+				taxed[i].Channel = cmp.Or(pricing.Channel, plugincaps.TaxChannelSales)
+			}
 			var err error
-			if taxes, err = taxer(ctx, lines, nets, pricing.PricesIncludeTax); err != nil {
+			if taxes, err = taxer(ctx, taxed, nets, pricing.PricesIncludeTax); err != nil {
 				return Result{}, err
 			}
 		}
@@ -301,8 +313,9 @@ func catalogTaxer(catalog plugincaps.CatalogLookupPort, tax plugincaps.TaxCalcul
 		}
 		inputs := make([]plugincaps.LineTaxInput, len(lines))
 		for i, l := range lines {
+			channel := cmp.Or(l.Channel, plugincaps.TaxChannelPurchase)
 			if l.ProductID == "" {
-				inputs[i] = plugincaps.LineTaxInput{Net: nets[i], PriceIncludesTax: pricesIncludeTax, TaxRate: l.TaxRate}
+				inputs[i] = plugincaps.LineTaxInput{Net: nets[i], PriceIncludesTax: pricesIncludeTax, TaxRate: l.TaxRate, Channel: channel}
 				continue
 			}
 			settings, ok := variantSettings[l.VariantID]
@@ -315,7 +328,7 @@ func catalogTaxer(catalog plugincaps.CatalogLookupPort, tax plugincaps.TaxCalcul
 				settings = TaxSettings{Rate: l.TaxRate}
 			}
 			inputs[i] = plugincaps.LineTaxInput{
-				Net: nets[i], PriceIncludesTax: pricesIncludeTax, TaxRate: settings.Rate, TaxCategory: settings.Category,
+				Net: nets[i], PriceIncludesTax: pricesIncludeTax, TaxRate: settings.Rate, TaxCategory: settings.Category, Channel: channel,
 			}
 		}
 		taxes, err := tax.LineTaxes(ctx, inputs)

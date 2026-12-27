@@ -27,7 +27,7 @@ import (
 // chain's lower bound is the company's payment approval threshold. One dated
 // in a closed fiscal period is refused when it is saved, chain or not.
 
-const paymentWaitsForChainMessage = "This payment is waiting for its approval chain. Its approvers decide it in the Approvals inbox."
+const paymentWaitsForChainMessage = "This payment is waiting for approval. Its approvers decide it in the Approvals inbox."
 
 // supplierPaymentApprovedKey marks the completion an approved chain request
 // makes, which must not be routed again.

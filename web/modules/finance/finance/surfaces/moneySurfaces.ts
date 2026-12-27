@@ -266,7 +266,7 @@ export const billsSurface = defineEntitySurface({
       label: 'Issue',
       from: ['draft'],
       confirm:
-        'Issuing numbers the bill and adds its total to what is owed to the supplier. A bill an approval chain covers goes to its approvers first. It cannot go back to draft.',
+        'Issuing numbers the bill and adds its total to what is owed to the supplier. A bill that needs approval goes to its approvers first. It cannot go back to draft.',
       // A bill a chain covers stays a draft and goes to its approvers.
       run: heldForApproval(saveStatus('Invoice', 'sent'), (saved) => saved['status'] === 'draft'),
       done: 'Bill issued',

@@ -3,6 +3,7 @@ package docpricing
 import (
 	"context"
 	"math"
+	"slices"
 	"testing"
 
 	"github.com/LinearBits/linear-erp/internal/platform/plugincaps"
@@ -246,6 +247,40 @@ func TestPriceTaxExempt(t *testing.T) {
 	}
 	if called {
 		t.Fatal("a tax-exempt document asked the tax engine")
+	}
+}
+
+type channelTax struct {
+	plugincaps.TaxCalculationPort
+	asked []string
+}
+
+func (c *channelTax) LineTaxes(_ context.Context, lines []plugincaps.LineTaxInput) ([]plugincaps.LineTax, error) {
+	for _, l := range lines {
+		c.asked = append(c.asked, l.Channel)
+	}
+	return make([]plugincaps.LineTax, len(lines)), nil
+}
+
+// The company's own tax rule is told where a line is sold or bought.
+func TestCatalogTaxer_NamesTheChannel(t *testing.T) {
+	lines := []Line{{Quantity: 1, UnitPrice: 10}}
+	tax := &channelTax{}
+	taxer := CatalogTaxer(struct{ plugincaps.CatalogLookupPort }{}, tax)
+	for _, pricing := range []Pricing{cents, {Decimals: 2, Channel: plugincaps.TaxChannelPurchase}} {
+		if _, err := Price(t.Context(), lines, 0, pricing, taxer); err != nil {
+			t.Fatal(err)
+		}
+	}
+	// A purchase order asks the taxer itself.
+	if _, err := taxer(t.Context(), lines, []float64{10}, false); err != nil {
+		t.Fatal(err)
+	}
+	if want := []string{"sales", "purchase", "purchase"}; !slices.Equal(tax.asked, want) {
+		t.Fatalf("channels = %v, want %v", tax.asked, want)
+	}
+	if lines[0].Channel != "" {
+		t.Fatal("Price changed the caller's lines")
 	}
 }
 

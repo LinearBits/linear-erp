@@ -28,7 +28,7 @@ import (
 // threshold. One dated in a closed fiscal period is refused when it is
 // issued, chain or not.
 
-const billWaitsForChainMessage = "This bill is waiting for its approval chain. Its approvers decide it in the Approvals inbox."
+const billWaitsForChainMessage = "This bill is waiting for approval. Its approvers decide it in the Approvals inbox."
 
 // billApprovedKey marks the issue an approved chain request makes, which must
 // not be routed again.
