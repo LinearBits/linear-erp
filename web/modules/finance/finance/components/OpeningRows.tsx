@@ -1,6 +1,7 @@
 import { useMemo, useRef, useState, type ChangeEvent, type ReactNode } from 'react';
 import { FileUpIcon, Trash2Icon } from 'lucide-react';
 import { Btn, chromeText, cn, focusRing } from '@linearbits/sdk/ui';
+import { readCsvFile } from '@erp/kit/csvBytes';
 import { formatCount } from '@erp/kit/format';
 
 const PAGE = 50;
@@ -110,7 +111,7 @@ export function CsvUpload({
   const pick = async (event: ChangeEvent<HTMLInputElement>) => {
     const file = event.target.files?.[0];
     event.target.value = '';
-    if (file) onText(await file.text(), file.name);
+    if (file) onText(await readCsvFile(file), file.name);
   };
   return (
     <>
