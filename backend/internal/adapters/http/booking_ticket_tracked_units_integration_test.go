@@ -209,7 +209,7 @@ func TestSellingATicketShipsItsTrackedUnit(t *testing.T) {
 	ticketType := func(name, product string) string {
 		return f.create("TicketType", map[string]any{"name": name, "event_id": event, "status": "active", "price": 25, "quantity_available": 10, "product_id": product})
 	}
-	withPhone, withDye := ticketType("Phone bundle", f.phone), ticketType("Colour pass", f.dye)
+	withPhone, withDye := ticketType("Phone bundle", f.phone), ticketType("Color pass", f.dye)
 	sell := func(req map[string]any) (string, map[string]any) {
 		t.Helper()
 		req["customer_id"] = f.guest

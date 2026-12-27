@@ -52,6 +52,49 @@ Each server opens one more database connection than before, to listen for change
 
 Workspace erasure stays off until you set `WORKSPACE_ERASURE_ENABLED=true`. [Configuration](CONFIGURATION.md) explains that setting and how to replace the encryption key.
 
+## Fixes that change what people see (December 27)
+
+Tell shops about the first one before the deploy: it changes what customers are paid back.
+
+**Returns and refunds**
+
+- **The change-of-mind fee is now really kept.** The till sent a reason the store's rule did not know, so the fee under **Settings > Point of sale** was never charged. It is 15% after 14 free days unless the store set something else. The till shows goods, fee and refund before the money goes back, and only a manager can lower or waive the fee. To charge none, set it to 0 before the deploy.
+- **Refund to card** on an invoice now needs open customer credit, so issue the credit note first. It uses that credit up. A refund the payment service did not answer shows **Finish refund** and is never paid twice. An amount that needs approval goes through **Refund credit** on the customer's page. A page left open during the deploy must be reloaded before it can refund.
+- An online order's refund can be marked as given back by hand only when the card certainly did not get it.
+
+**Payroll and people**
+
+- Somebody taken back by the day after their last day keeps their hire date. After a real gap with unpaid earlier days, the save asks for their final pay first, or for a new hire date.
+- A month spent wholly on unpaid leave pays no salary, and leave over New Year is checked against each year's balance.
+- Somebody rehired in the same tax year is taxed on the whole year. Runs that are already final do not change.
+
+**Stock and purchasing**
+
+- A variant without its own cost is averaged at its product's cost. Costs already stored wrong are not corrected: check them under **Inventory > Stock valuation**.
+- One product that cannot be ordered no longer stops the other suppliers' drafts, and the page names what was left out. Goods in transit are counted, so they are not bought twice.
+- Product files are imported 100 rows at a time and may be of any length. Only the rows that failed stay on the page.
+
+**Reports and dashboards**
+
+- Tax returns and payment-method totals read every document of the period.
+- Custom Sale widgets show net revenue and leave out voided and unfinished sales, so some figures go down.
+- Undo leaves a record alone when somebody else changed it since.
+
+**Access and apps**
+
+- An app that is off for one company is off there for connected assistants, search and course imports too.
+- Saving over a colleague's newer layout or script is refused and keeps what was typed.
+- A manager can no longer switch a role back on that grants more than they may give.
+- Platform operators confirm before they suspend a tenant or deactivate, reset or delete a user, and enter plan prices as normal amounts.
+
+**Selling**
+
+- A sale rung up offline is judged at the prices, promotions and coupons of that moment.
+- Two people can no longer book the last table or the same appointment time.
+- The kitchen screen's buttons read **Start prep**, **Mark ready**, **Mark served** and **Send back**.
+
+**Before the new servers start, run the migrations.** They add `payslips.salary_paid_through`, `workflow_run_waits.sealed_outputs` and the refund job claims, and the new code needs all three.
+
 ## Online ordering for restaurants
 
 A company with table service can open a public page where guests order for collection or delivery. It is off for every company until somebody who may configure the point of sale opens it under **Point of Sale > Online ordering**. It needs no new setting on the server.

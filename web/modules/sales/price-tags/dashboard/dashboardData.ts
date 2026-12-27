@@ -217,7 +217,7 @@ const CHECKLIST_STEPS: ReadonlyArray<
     id: 'brand',
     signal: 'hasBrandKit',
     title: 'Set up your brand kit',
-    description: 'Store name, logo and three colours.',
+    description: 'Store name, logo and three colors.',
     actionLabel: 'Open brand kit',
   },
   {

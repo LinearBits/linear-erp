@@ -174,10 +174,10 @@ describe('VariantGeneratorPage', () => {
     const template = screen.getByRole('combobox', { name: 'From a template' });
     fireEvent.change(template, { target: { value: 'color' } });
     fireEvent.change(template, { target: { value: 'shoe_eu' } });
-    const remove = screen.getByRole('button', { name: 'Remove Colour' });
+    const remove = screen.getByRole('button', { name: 'Remove Color' });
     remove.focus();
     fireEvent.click(remove);
-    expect(screen.queryByRole('group', { name: 'Colour' })).toBeNull();
+    expect(screen.queryByRole('group', { name: 'Color' })).toBeNull();
     await waitFor(() =>
       expect(
         screen.getByRole('group', { name: 'Shoe size (EU)' }).contains(document.activeElement),

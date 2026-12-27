@@ -88,7 +88,7 @@ func TestCompanyModuleTogglePersistenceAndIsolation(t *testing.T) {
 			}
 		}
 		if !found {
-			t.Fatal("scheduling missing from catalogue")
+			t.Fatal("scheduling missing from catalog")
 		}
 		// Scheduling has no REST routes; its functions are gated on their
 		// owning plugin by the function dispatcher.

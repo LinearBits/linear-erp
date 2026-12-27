@@ -24,7 +24,7 @@ describe('parseErpPrefs view options', () => {
     expect(parsed.focusMode).toBe(false);
   });
 
-  it('centres pages by default and keeps a saved full width', () => {
+  it('centers pages by default and keeps a saved full width', () => {
     expect(DEFAULT_ERP_PREFS.contentWidth).toBe('contained');
     expect(parseErpPrefs(JSON.stringify({ contentWidth: 'full' })).contentWidth).toBe('full');
   });

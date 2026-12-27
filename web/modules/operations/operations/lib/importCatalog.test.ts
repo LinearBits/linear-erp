@@ -75,7 +75,7 @@ describe('import catalog', () => {
     expect(without).not.toContain('social_security_number');
   });
 
-  it('recognises a record that is already there by the fields the server allows', () => {
+  it('recognizes a record that is already there by the fields the server allows', () => {
     expect(serverMatch.size).toBe(IMPORT_TARGETS.length);
     for (const target of IMPORT_TARGETS) {
       expect(target.match, target.id).toEqual(serverMatch.get(target.entity));

@@ -57,7 +57,7 @@ func TestSendRetries(t *testing.T) {
 		wantWaits  []time.Duration
 	}{
 		{
-			name: "a 429 is retried for a POST and honours Retry-After", method: http.MethodPost,
+			name: "a 429 is retried for a POST and honors Retry-After", method: http.MethodPost,
 			replies:    []reply{{status: 429, retryAfter: "2"}, {status: 200}},
 			wantStatus: 200, wantHits: 2, wantWaits: []time.Duration{2 * time.Second},
 		},

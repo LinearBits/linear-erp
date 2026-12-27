@@ -250,7 +250,7 @@ export function MultiInspector({
             <AlignStartVerticalIcon size={15} />
           </IconButton>
           <IconButton
-            title="Align horizontal centres"
+            title="Align horizontal centers"
             disabled={!canAlign}
             onClick={() => align('centerX')}
           >
@@ -263,7 +263,7 @@ export function MultiInspector({
             <AlignStartHorizontalIcon size={15} />
           </IconButton>
           <IconButton
-            title="Align vertical centres"
+            title="Align vertical centers"
             disabled={!canAlign}
             onClick={() => align('centerY')}
           >
@@ -392,7 +392,7 @@ function MultiShapeSections({
       >
         {note ? <p className="inspector__note">{note}</p> : null}
         <ColorField
-          label="Colour"
+          label="Color"
           value={fill.value}
           mixed={fill.mixed}
           onChange={(next) => onPatch({ fill: next })}
@@ -400,8 +400,8 @@ function MultiShapeSections({
         {paint.gradients > 0 ? (
           <p className="inspector__note">
             {paint.gradients === 1
-              ? 'One shape uses a gradient; picking a colour replaces it.'
-              : `${paint.gradients} shapes use gradients; picking a colour replaces them.`}
+              ? 'One shape uses a gradient; picking a color replaces it.'
+              : `${paint.gradients} shapes use gradients; picking a color replaces them.`}
           </p>
         ) : null}
       </InspectorSection>
@@ -415,7 +415,7 @@ function MultiShapeSections({
         {strokeColor && strokeWidthMm ? (
           <div className="inspector__nested">
             <ColorField
-              label="Stroke colour"
+              label="Stroke color"
               value={strokeColor.value}
               mixed={strokeColor.mixed}
               onChange={(next) => onPatch({ strokeColor: next })}

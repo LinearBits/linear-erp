@@ -14,7 +14,7 @@ func TestBuildOpenAPIRouter_KeyRoutes(t *testing.T) {
 	}
 
 	want := map[string]string{
-		"GET /api/v1/plugins/":             "plugins catalogue",
+		"GET /api/v1/plugins/":             "plugins catalog",
 		"POST /api/v1/plugins/toggle/{id}": "plugin toggle",
 		"GET /api/v1/public/files/*":       "uploaded files",
 	}

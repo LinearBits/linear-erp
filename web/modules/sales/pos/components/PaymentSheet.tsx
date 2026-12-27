@@ -50,7 +50,7 @@ export interface TillLoyalty {
 }
 
 const OFFLINE_PAYMENTS =
-  'No connection. On account, store credit, gift cards and points need one, because the server holds the balance. Cash, cards, wallets, bank transfers and cheques still work.';
+  'No connection. On account, store credit, gift cards and points need one, because the server holds the balance. Cash, cards, wallets, bank transfers and checks still work.';
 
 /**
  * Takes payment for a sale: any mix of cash, card, gift cards, and loyalty

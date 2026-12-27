@@ -49,7 +49,7 @@ describe('sectionTree', () => {
 });
 
 describe('navigation helpers', () => {
-  it('finds neighbours and ancestor folders', () => {
+  it('finds neighbors and ancestor folders', () => {
     const order = ['a', 'b', 'c'];
     expect(neighbours(order, 'b')).toEqual({ previous: 'a', next: 'c' });
     expect(neighbours(order, 'a')).toEqual({ previous: undefined, next: 'b' });

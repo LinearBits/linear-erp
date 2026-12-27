@@ -70,7 +70,7 @@ export function WidgetCatalogSheet({
     <Sheet
       open={open}
       onClose={onClose}
-      title="Customise the dashboard"
+      title="Customize the dashboard"
       subtitle={`${formatCount(shown)} of ${countOf(layout.order.length, 'widget')} shown`}
       footer={
         <>

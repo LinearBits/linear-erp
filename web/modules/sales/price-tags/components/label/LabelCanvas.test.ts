@@ -172,7 +172,7 @@ describe('LabelCanvas shape outlines', () => {
   const attr = (markup: string, tag: string, name: string) =>
     Number(markup.match(new RegExp(`<${tag}(?: [^>]*)? ${name}="([\\d.]+)"`))?.[1]);
 
-  it('centres a rect outline on the frame edge, as the exports do', () => {
+  it('centers a rect outline on the frame edge, as the exports do', () => {
     const markup = render([rect()], 2);
     const k = MM_TO_PX * 2;
     expect(markup).not.toContain('border:');
@@ -186,7 +186,7 @@ describe('LabelCanvas shape outlines', () => {
     expect(markup).toMatch(/<svg style="[^"]*overflow:visible/);
   });
 
-  it('centres an ellipse outline on the frame edge', () => {
+  it('centers an ellipse outline on the frame edge', () => {
     const markup = render([{ ...rect(), kind: 'ellipse' } as ResolvedPrimitive], 1);
     expect(markup).not.toContain('border:');
     expect(attr(markup, 'ellipse', 'cx')).toBeCloseTo(15 * MM_TO_PX, 6);
@@ -360,7 +360,7 @@ describe('LabelCanvas code error boxes', () => {
 });
 
 describe('LabelCanvas barcode captions', () => {
-  it('centre the digits on the bars, as the exports do', () => {
+  it('center the digits on the bars, as the exports do', () => {
     const markup = render([
       {
         kind: 'modules',

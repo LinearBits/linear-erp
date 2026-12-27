@@ -242,7 +242,7 @@ export default function AssetsHubPage() {
             />
             <StatTile
               icon={FilePlus2Icon}
-              label="To capitalise"
+              label="To capitalize"
               value={formatCount(summary.drafts)}
               hint={`${formatCount(summary.disposed)} disposed`}
               tone={summary.drafts > 0 ? 'warn' : 'neutral'}
@@ -325,7 +325,7 @@ export default function AssetsHubPage() {
                       to={erpModulePath('assets', 'register')}
                       icon={ListOrderedIcon}
                       title="Asset register"
-                      hint="Capitalise, edit, and write off assets"
+                      hint="Capitalize, edit, and write off assets"
                       meta={assets.data ? formatCount(summary.inUse + summary.drafts) : undefined}
                     />
                   </li>

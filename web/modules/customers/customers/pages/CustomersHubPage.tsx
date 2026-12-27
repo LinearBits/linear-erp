@@ -353,7 +353,7 @@ export default function CustomersHubPage() {
                   className="py-4"
                   icon={<PieChartIcon />}
                   title="No active segments"
-                  hint="Segments group customers by behaviour, such as high value or lapsed."
+                  hint="Segments group customers by behavior, such as high value or lapsed."
                   action={
                     can('customer_segments:create') ? (
                       <ButtonLink to={`${segmentsPath}?new=1`}>New segment</ButtonLink>

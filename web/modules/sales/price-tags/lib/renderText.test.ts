@@ -369,7 +369,7 @@ const canvasMarkup = (label: ResolvedLabel) =>
   renderToStaticMarkup(createElement(LabelCanvas, { resolved: label }));
 
 describe('text decorations', () => {
-  it('are plain bars in the text colour on the canvas, never skipping ink', () => {
+  it('are plain bars in the text color on the canvas, never skipping ink', () => {
     const struck = canvasMarkup(decorated());
     expect(
       struck.match(/text-decoration:line-through;text-decoration-color:#d0021b/g),

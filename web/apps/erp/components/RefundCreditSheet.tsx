@@ -341,7 +341,7 @@ export function RefundCreditSheet({
               onChange={(e) => edit('date', setDate)(e.target.value)}
             />
           </Field>
-          <Field label="Reference" hint="A transfer or cheque number, if there is one.">
+          <Field label="Reference" hint="A transfer or check number, if there is one.">
             <TextInput
               name="reference"
               value={reference}

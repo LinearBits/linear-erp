@@ -115,7 +115,7 @@ describe('ShiftReportSheet', () => {
     expect(screen.getByText('$70.00')).toBeTruthy();
     // Every other way to pay shows its own total; one that took nothing is left out.
     expect(screen.getByText('On account sales').nextSibling?.textContent).toBe('$40.00');
-    expect(screen.getByText('Cheque sales').nextSibling?.textContent).toBe('$25.00');
+    expect(screen.getByText('Check sales').nextSibling?.textContent).toBe('$25.00');
     expect(screen.queryByText('Mobile wallet sales')).toBeNull();
   });
 

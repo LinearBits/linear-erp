@@ -21,12 +21,12 @@ describe('isNeutralAdjust', () => {
     expect(isNeutralAdjust(NEUTRAL_IMAGE_ADJUST)).toBe(true);
   });
 
-  it('counts a flip as a change even with neutral colour values', () => {
+  it('counts a flip as a change even with neutral color values', () => {
     expect(isNeutralAdjust(adjust({ flipH: true }))).toBe(false);
     expect(isNeutralAdjust(adjust({ flipV: true }))).toBe(false);
   });
 
-  it('detects each colour dimension', () => {
+  it('detects each color dimension', () => {
     expect(isNeutralAdjust(adjust({ brightness: 1.1 }))).toBe(false);
     expect(isNeutralAdjust(adjust({ contrast: 0.9 }))).toBe(false);
     expect(isNeutralAdjust(adjust({ saturation: 0 }))).toBe(false);
@@ -66,7 +66,7 @@ describe('cssFilterFor', () => {
 });
 
 describe('svgFilterFor', () => {
-  it('carries the id and pins the sRGB colour space CSS filters use', () => {
+  it('carries the id and pins the sRGB color space CSS filters use', () => {
     const svg = svgFilterFor(adjust({ saturation: 0.5 }), 'adj-1');
     expect(svg).toContain('<filter id="adj-1"');
     expect(svg).toContain('color-interpolation-filters="sRGB"');

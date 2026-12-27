@@ -186,7 +186,7 @@ func TestBenefitsEnrollmentLifecycle(t *testing.T) {
 		t.Fatal("terminating twice must be rejected")
 	}
 	if _, err := f.update("BenefitEnrollment", id, f.svc.NormalizeEnrollmentUpdate, map[string]any{"employee_cost": 1}); err == nil {
-		t.Fatal("a terminated enrolment cannot be edited")
+		t.Fatal("a terminated enrollment cannot be edited")
 	}
 
 	if _, err := enrollments.Archive(f.ctx, id); err != nil {

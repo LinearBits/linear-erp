@@ -63,7 +63,7 @@ describe('epoch storage', () => {
     expect(sharedEpochLink('?t=12abc')).toEqual({ zone: null, moment: null });
   });
 
-  it('summarises the moment with its world clock', () => {
+  it('summarizes the moment with its world clock', () => {
     const text = epochSummary(0, 'UTC', [{ id: 'Asia/Tokyo', city: 'Tokyo' }]);
     expect(text).toBe(
       [

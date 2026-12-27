@@ -37,7 +37,7 @@ func TestEntityColumnMetadataSharesOneCatalogueLookup(t *testing.T) {
 		t.Fatalf("projection = %v, err = %v", columns, err)
 	}
 	if got := len(pool.querySQL); got != 1 {
-		t.Fatalf("catalogue queries = %d, want 1", got)
+		t.Fatalf("catalog queries = %d, want 1", got)
 	}
 
 	repo.InvalidateColumnCache("orders")
@@ -46,7 +46,7 @@ func TestEntityColumnMetadataSharesOneCatalogueLookup(t *testing.T) {
 		t.Fatalf("column after invalidation: exists = %v, known = %v", exists, known)
 	}
 	if got := len(pool.querySQL); got != 2 {
-		t.Fatalf("catalogue queries after invalidation = %d, want 2", got)
+		t.Fatalf("catalog queries after invalidation = %d, want 2", got)
 	}
 }
 

@@ -122,7 +122,7 @@ func (s *Service) calculatePayrollRun(ctx context.Context, run payrollRunRef) er
 	}
 	inputs.benefits, err = payrollBenefits(ctx, crudPort, tenantID, companyID, period)
 	if err != nil {
-		return payrollInputError{"Benefit enrolments could not be loaded", err}
+		return payrollInputError{"Benefit enrollments could not be loaded", err}
 	}
 
 	inputs.settings, err = hrsettings.Load(ctx, crudPort, companyID)

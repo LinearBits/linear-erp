@@ -176,7 +176,7 @@ describe('parsePriceInput', () => {
     expect(parsePriceInput('0.005', 'EGP')).toBe(1);
   });
 
-  it('honours three-decimal currencies', () => {
+  it('honors three-decimal currencies', () => {
     expect(parsePriceInput('19.99', 'JOD')).toBe(19990);
     expect(parsePriceInput('19.999', 'JOD')).toBe(19999);
     expect(parsePriceInput('19.9995', 'JOD')).toBe(20000);

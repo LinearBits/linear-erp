@@ -356,7 +356,7 @@ describe('BookingsPage', () => {
       items: [
         {
           id: 'w1',
-          name: 'Colour',
+          name: 'Color',
           status: 'cancelled',
           appointment_start: at('2026-12-02', '14:00'),
         },
@@ -375,7 +375,7 @@ describe('BookingsPage', () => {
         name: /Cancellations and no-shows to charge or refund/,
       });
       expect(within(waiting).getByText('10 more')).toBeTruthy();
-      expect(within(waiting).getByRole('button', { name: /Colour.*Cancelled/ })).toBeTruthy();
+      expect(within(waiting).getByRole('button', { name: /Color.*Cancelled/ })).toBeTruthy();
       fireEvent.click(within(waiting).getByRole('button', { name: /Massage.*No-show/ }));
       const sheet = screen.getByRole('dialog', { name: /Massage/ });
       expect(within(sheet).getByText('No-show fee and refund')).toBeTruthy();

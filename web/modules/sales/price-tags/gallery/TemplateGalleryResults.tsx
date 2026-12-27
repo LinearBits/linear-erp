@@ -175,8 +175,8 @@ export function TemplateGalleryResults({
           {!showingCustom ? (
             <span className="template-gallery__keys-group">
               <kbd aria-hidden="true">F</kbd>
-              <span aria-hidden="true">favourite</span>
-              <span className="template-gallery__sr">F toggles favourite.</span>
+              <span aria-hidden="true">favorite</span>
+              <span className="template-gallery__sr">F toggles favorite.</span>
             </span>
           ) : null}
         </p>

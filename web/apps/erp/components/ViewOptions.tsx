@@ -33,7 +33,7 @@ const DENSITY_OPTIONS = ERP_DENSITIES.map((value) => ({ value, label: ERP_DENSIT
 
 const WIDTH_OPTIONS = [
   { value: 'full', label: 'Full width' },
-  { value: 'contained', label: 'Centred' },
+  { value: 'contained', label: 'Centered' },
 ] as const satisfies readonly { value: ErpContentWidth; label: string }[];
 
 function Group({ title, children }: { readonly title: string; readonly children: ReactNode }) {

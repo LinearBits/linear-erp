@@ -157,7 +157,7 @@ export const BADGES: readonly BadgeDefinition[] = [
     name: 'Best seller',
     en: 'BEST SELLER',
     ar: 'الأكثر مبيعاً',
-    description: 'Gold ribbon for favourites',
+    description: 'Gold ribbon for favorites',
     shape: 'ribbon',
     tone: 'offer',
     color: GOLD,

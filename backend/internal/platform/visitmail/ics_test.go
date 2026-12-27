@@ -9,7 +9,7 @@ import (
 func TestCalendarFileEscapesAndFolds(t *testing.T) {
 	start := time.Date(2027, 3, 1, 9, 0, 0, 0, time.FixedZone("EET", 2*3600))
 	event := calendarEvent{
-		uid: "appointment-1@linear-erp", summary: "Cut; colour, wash\r\nATTENDEE:mailto:x@example.com", location: strings.Repeat("Tahrir ", 30),
+		uid: "appointment-1@linear-erp", summary: "Cut; color, wash\r\nATTENDEE:mailto:x@example.com", location: strings.Repeat("Tahrir ", 30),
 		organizer: "hello@example.com", start: start, end: start.Add(time.Hour), stamp: start.Add(-time.Hour),
 	}
 	file := string(event.attachment().Content)
@@ -21,7 +21,7 @@ func TestCalendarFileEscapesAndFolds(t *testing.T) {
 			t.Errorf("a title wrote its own line: %s", line)
 		}
 	}
-	for _, want := range []string{"METHOD:PUBLISH", "DTSTART:20270301T070000Z", "DTEND:20270301T080000Z", `Cut\; colour\, wash`} {
+	for _, want := range []string{"METHOD:PUBLISH", "DTSTART:20270301T070000Z", "DTEND:20270301T080000Z", `Cut\; color\, wash`} {
 		if !strings.Contains(file, want) {
 			t.Errorf("no %q in\n%s", want, file)
 		}

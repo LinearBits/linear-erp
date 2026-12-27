@@ -304,7 +304,7 @@ func TestRecognizeDueRevenuePostsDueMonthsOnce(t *testing.T) {
 	now := time.Date(2027, 2, 28, 12, 0, 0, 0, time.UTC)
 	n, err := svc.RecognizeDueRevenue(ctx, "t1", "c1", now)
 	if err != nil || n != 2 {
-		t.Fatalf("recognised %d (%v), want January and February", n, err)
+		t.Fatalf("recognized %d (%v), want January and February", n, err)
 	}
 	journals := repo.journalsOfType("revenue_recognition")
 	if len(journals) != 2 {
@@ -318,7 +318,7 @@ func TestRecognizeDueRevenuePostsDueMonthsOnce(t *testing.T) {
 	}
 	again, err := svc.RecognizeDueRevenue(ctx, "t1", "c1", now)
 	if err != nil || again != 0 || len(repo.journalsOfType("revenue_recognition")) != 2 {
-		t.Fatalf("rerun recognised %d (%v); journals %d", again, err, len(repo.journalsOfType("revenue_recognition")))
+		t.Fatalf("rerun recognized %d (%v); journals %d", again, err, len(repo.journalsOfType("revenue_recognition")))
 	}
 	if got := len(repo.byStatus(revenueLinePending)); got != 10 {
 		t.Fatalf("%d months still pending, want 10 (March on)", got)
@@ -353,7 +353,7 @@ func TestRecognizeDueRevenueGoesPastLinesThatFail(t *testing.T) {
 			svc.financeRepo = bad
 			n, err := svc.RecognizeDueRevenue(ctx, "t1", "c1", time.Date(2027, 2, 28, 12, 0, 0, 0, time.UTC))
 			if err == nil || n != 250-broken {
-				t.Fatalf("recognised %d (%v), want %d and the failures reported", n, err, 250-broken)
+				t.Fatalf("recognized %d (%v), want %d and the failures reported", n, err, 250-broken)
 			}
 		})
 	}
@@ -410,7 +410,7 @@ func TestCreditNoteTakesItsShareOfDeferredRevenue(t *testing.T) {
 	}
 	n, err := svc.RecognizeDueRevenue(ctx, "t1", "c1", time.Date(2027, 3, 31, 12, 0, 0, 0, time.UTC))
 	if err != nil || n != 2 {
-		t.Fatalf("March recognised %d lines (%v), want the invoice's and the note's", n, err)
+		t.Fatalf("March recognized %d lines (%v), want the invoice's and the note's", n, err)
 	}
 	if err := svc.revenueScheduleBeforeVoid(ctx, "cn-1", map[string]any{
 		"id": "cn-1", "tenant_id": "t1", "company_id": "c1", "invoice_number": "CN-1", "invoice_type": "credit_note",

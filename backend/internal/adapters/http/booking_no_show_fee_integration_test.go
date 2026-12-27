@@ -49,7 +49,7 @@ func TestBookingNoShowFee_ChargedWhenMarked(t *testing.T) {
 	if n := f.count(`invoices WHERE true`); n != 1 || conv.ToFloat64(doc["total"]) != 25 || doc["status"] != "sent" || doc["customer_id"] != f.guest {
 		t.Fatalf("%d invoices; fee invoice = %v %v for %v", n, doc["status"], doc["total"], doc["customer_id"])
 	}
-	if line := f.feeLine(invoice); !strings.HasPrefix(conv.AsString(line["description"]), "No-show fee: Colour on ") || line["appointment_id"] != id {
+	if line := f.feeLine(invoice); !strings.HasPrefix(conv.AsString(line["description"]), "No-show fee: Color on ") || line["appointment_id"] != id {
 		t.Fatalf("fee line = %v", line)
 	}
 	f.ledger("charged", map[string]float64{"1100": 25, "4000": -25})
@@ -87,7 +87,7 @@ func TestBookingNoShowFee_WaitsForStaffWhenItCannotBeBilled(t *testing.T) {
 	start := time.Now().UTC().Add(-2 * time.Hour)
 	walkIn := func(customer any) string {
 		return f.create("Appointment", map[string]any{
-			"name": "Colour", "status": "confirmed", "customer_id": customer, "service_id": f.service,
+			"name": "Color", "status": "confirmed", "customer_id": customer, "service_id": f.service,
 			"appointment_start": start.Format(time.RFC3339), "appointment_end": start.Add(time.Hour).Format(time.RFC3339),
 		})
 	}
@@ -154,7 +154,7 @@ func TestBookingNoShowFee_FailedInvoiceLeavesTheNoShowMarked(t *testing.T) {
 	f := newCancellationFlow(t, "platform")
 	f.setting("bookings", "no_show_fee_percent", "25")
 	f.deps.Registry.Register(plugincaps.CapInvoiceStock, plugincaps.InvoiceStockPort(closedWarehouse{inventoryservice.NewService(f.deps)}))
-	product := f.create("Product", map[string]any{"name": "Colour", "sku": "COL-" + uuid.NewString()[:8], "price": 100, "track_inventory": false})
+	product := f.create("Product", map[string]any{"name": "Color", "sku": "COL-" + uuid.NewString()[:8], "price": 100, "track_inventory": false})
 	f.set("BookingService", f.service, map[string]any{"product_id": product})
 	if _, err := f.finance.Invoices().Create(f.scope, map[string]any{
 		"invoice_type": "sales", "status": "sent", "customer_id": f.guest,
@@ -200,7 +200,7 @@ func TestBookingFeeInvoiceShipsNoStock(t *testing.T) {
 	f.deps.Registry.Register(plugincaps.CapInvoiceStock, stock)
 	f.deps.Registry.Register(plugincaps.CapInventoryStock, inventorymodule.NewStockPort(stock))
 	warehouse := f.create("Warehouse", map[string]any{"name": "Salon", "code": "SALON", "is_active": true})
-	kit := f.create("Product", map[string]any{"name": "Colour kit", "product_type": "standard", "track_inventory": true, "track_serial_numbers": true, "price": 100})
+	kit := f.create("Product", map[string]any{"name": "Color kit", "product_type": "standard", "track_inventory": true, "track_serial_numbers": true, "price": 100})
 	f.create("SerialNumber", map[string]any{"product_id": kit, "warehouse_id": warehouse, "serial": "KIT-1", "status": "available"})
 	f.set("BookingService", f.service, map[string]any{"product_id": kit})
 

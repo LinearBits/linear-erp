@@ -31,7 +31,7 @@ func PluginSpec() entityplugin.Spec {
 	return entityplugin.Spec{
 		ID:               "benefits",
 		Title:            "Employee Benefits",
-		Description:      "Benefit plans and employee enrolments",
+		Description:      "Benefit plans and employee enrollments",
 		EnabledByDefault: true,
 		Entities: []entityplugin.EntitySpec{
 			{

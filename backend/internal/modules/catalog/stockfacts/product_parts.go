@@ -69,7 +69,7 @@ func (p *Port) ProductParts(ctx context.Context, tenantID, companyID string, pro
 		case !stocked:
 			part.Unusable = "is not kept in stock"
 		case styled:
-			part.Unusable = "comes in sizes or colours now: choose which one"
+			part.Unusable = "comes in sizes or colors now: choose which one"
 		}
 		list.Parts = append(out[key].Parts, part)
 		out[key] = list

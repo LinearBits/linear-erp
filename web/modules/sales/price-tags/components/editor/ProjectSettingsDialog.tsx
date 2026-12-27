@@ -76,7 +76,7 @@ const BASIS_OPTIONS: ReadonlyArray<{
 }> = [
   { value: 'kg', label: 'Per kg' },
   { value: '100g', label: 'Per 100 g' },
-  { value: 'l', label: 'Per litre' },
+  { value: 'l', label: 'Per liter' },
   { value: '100ml', label: 'Per 100 ml' },
 ];
 

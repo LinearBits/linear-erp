@@ -40,7 +40,7 @@ func (s *Service) StartEnrollment(ctx context.Context, payload map[string]any) (
 
 func (s *Service) startPatch(ctx context.Context, _ plugincaps.CRUDPort, row map[string]any) (map[string]any, error) {
 	if conv.AsString(row["status"]) != "assigned" {
-		return nil, apperr.Validation("only an assigned enrolment can be started")
+		return nil, apperr.Validation("only an assigned enrollment can be started")
 	}
 	enrolled, err := entityplugin.ParseDateOnly(row["enrolled_at"], "enrolled_at")
 	if err != nil {
@@ -48,7 +48,7 @@ func (s *Service) startPatch(ctx context.Context, _ plugincaps.CRUDPort, row map
 	}
 	today := s.today(ctx)
 	if today.Before(enrolled) {
-		return nil, apperr.Validation("training cannot start before the enrolment date")
+		return nil, apperr.Validation("training cannot start before the enrollment date")
 	}
 	return map[string]any{"status": "in_progress", "started_at": today.Format(time.DateOnly)}, nil
 }
@@ -88,14 +88,14 @@ func (s *Service) CompleteEnrollment(ctx context.Context, payload map[string]any
 // needs renewal.
 func completionPatch(ctx context.Context, port plugincaps.CRUDPort, row map[string]any, completed time.Time, score any) (map[string]any, error) {
 	if st := conv.AsString(row["status"]); st != "assigned" && st != "in_progress" {
-		return nil, apperr.Validation("only an assigned or in-progress enrolment can be completed")
+		return nil, apperr.Validation("only an assigned or in-progress enrollment can be completed")
 	}
 	enrolled, err := entityplugin.ParseDateOnly(row["enrolled_at"], "enrolled_at")
 	if err != nil {
 		return nil, err
 	}
 	if completed.Before(enrolled) {
-		return nil, apperr.Validation("completed_at cannot be before the enrolment date")
+		return nil, apperr.Validation("completed_at cannot be before the enrollment date")
 	}
 
 	course, err := port.Get(ctx, trainingtypes.EntityTrainingCourse, conv.AsString(row["course_id"]))
@@ -138,7 +138,7 @@ func renewalDate(completed time.Time, months int) time.Time {
 func (s *Service) CancelEnrollment(ctx context.Context, payload map[string]any) (any, error) {
 	return s.transition(ctx, payload, func(_ context.Context, _ plugincaps.CRUDPort, row map[string]any) (map[string]any, error) {
 		if st := conv.AsString(row["status"]); st != "assigned" && st != "in_progress" {
-			return nil, apperr.Validation("only an assigned or in-progress enrolment can be cancelled")
+			return nil, apperr.Validation("only an assigned or in-progress enrollment can be cancelled")
 		}
 		return map[string]any{"status": "cancelled"}, nil
 	})

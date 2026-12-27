@@ -158,7 +158,7 @@ describe('orders at the till', () => {
     type(/How it is paid/, 'bank_transfer');
     fireEvent.click(button('Take payment'));
     expect(await screen.findByText(/Enter the number on the transfer/)).toBeTruthy();
-    type(/cheque number/, 'TRX-5');
+    type(/check number/, 'TRX-5');
     answers['takeOrderDeposit'] = new Error('Network down');
     fireEvent.click(button('Take payment'));
     expect(await screen.findByText('Network down')).toBeTruthy();

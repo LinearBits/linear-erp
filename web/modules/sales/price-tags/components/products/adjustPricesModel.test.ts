@@ -45,7 +45,7 @@ function item(id: string, overrides: Partial<Product> = {}): Product {
 }
 
 describe('action lists', () => {
-  it('offers every action once and recognises them', () => {
+  it('offers every action once and recognizes them', () => {
     const values = ADJUST_ACTION_GROUPS.flatMap((group) =>
       group.actions.map((action) => action.value),
     );

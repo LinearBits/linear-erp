@@ -151,7 +151,7 @@ func tenantPluginEnablement(ctx context.Context, pool dbpkg.Pool, host *pluginki
 		return nil, apperr.NotFound("Tenant", tenantID)
 	}
 	if err != nil {
-		return nil, apperr.Internal("failed to read tenant plugin catalogue", err)
+		return nil, apperr.Internal("failed to read tenant plugin catalog", err)
 	}
 	stored, err := queryEnabledPlugins(ctx, pool, tenantID)
 	if err != nil {

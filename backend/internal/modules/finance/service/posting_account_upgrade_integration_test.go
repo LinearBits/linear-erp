@@ -54,7 +54,7 @@ func TestUpgradeMapsOnlyItsOwnPostingAccounts(t *testing.T) {
 		return companyID
 	}
 	plain := company(nil)
-	custom := company(map[string]string{"1150": "Undeposited cheques", "2210": "Customs duty payable", "1230": "Goods on consignment", "1260": "Deposits paid", "2220": "Rates payable", "1180": "Staff loans", "2180": "Customer deposits"})
+	custom := company(map[string]string{"1150": "Undeposited checks", "2210": "Customs duty payable", "1230": "Goods on consignment", "1260": "Deposits paid", "2220": "Rates payable", "1180": "Staff loans", "2180": "Customer deposits"})
 
 	for _, backfill := range []string{
 		// Consolidated from 20261222160100_erp_tax_return_settlement.sql

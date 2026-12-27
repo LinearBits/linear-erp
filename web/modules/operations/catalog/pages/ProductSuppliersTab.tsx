@@ -225,7 +225,7 @@ export function ProductSuppliersTab({
           <EmptyState
             icon={<ClipboardListIcon />}
             title="Never ordered yet"
-            hint="Purchase orders that include this product summarise here by supplier."
+            hint="Purchase orders that include this product summarize here by supplier."
           />
         ) : (
           <ul className="divide-y divide-edge" aria-label="Suppliers this product was bought from">

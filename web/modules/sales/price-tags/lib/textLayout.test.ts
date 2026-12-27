@@ -95,7 +95,7 @@ function block(
 }
 
 describe('baselineInLineBox', () => {
-  it("centres the face's ascent and descent in the line box", () => {
+  it("centers the face's ascent and descent in the line box", () => {
     expect(baselineInLineBox('cairo', 10, 1)).toBeCloseTo(8.66, 9);
     expect(baselineInLineBox('oswald', 10, 1)).toBeCloseTo(9.52, 9);
     expect(baselineInLineBox('archivo', 10, 1.3)).toBeCloseTo(9.84, 9);

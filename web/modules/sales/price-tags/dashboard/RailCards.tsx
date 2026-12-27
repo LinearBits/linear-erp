@@ -163,7 +163,7 @@ export function BrandKitCard({ settings, onEdit }: { settings: ProjectSettings; 
           <span>
             {configured
               ? 'Templates pick these up when you apply them.'
-              : 'Add your name, logo and colours once — every template picks them up.'}
+              : 'Add your name, logo and colors once — every template picks them up.'}
           </span>
         </span>
       </div>

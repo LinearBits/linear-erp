@@ -1007,7 +1007,7 @@ describe('product data preflight', () => {
       count: 2,
       detail:
         '2 products cannot show a price per kg: they are sold by volume — ' +
-        'switch Unit price basis to Per litre.',
+        'switch Unit price basis to Per liter.',
     });
   });
 
@@ -1029,7 +1029,7 @@ describe('product data preflight', () => {
       status: 'warning',
       count: 2,
       detail:
-        '2 products cannot show a price per litre: 1 product is sold by weight — ' +
+        '2 products cannot show a price per liter: 1 product is sold by weight — ' +
         'switch Unit price basis to Per kg; ' +
         '1 product needs a pack quantity and a matching unit.',
     });

@@ -52,7 +52,7 @@ function CodeValueFields({ element, patch }: CodeFieldsProps): JSX.Element {
 
 function CodeColours({ element, patch }: CodeFieldsProps): JSX.Element {
   return (
-    <InspectorSection id="code-colours" title="Colours">
+    <InspectorSection id="code-colours" title="Colors">
       <ColorField
         label={element.type === 'qrcode' ? 'Modules' : 'Bars'}
         value={element.color}

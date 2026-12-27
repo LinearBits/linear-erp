@@ -142,7 +142,7 @@ func TestTrainingEnrollmentLifecycle(t *testing.T) {
 		t.Fatalf("enrol: %v", err)
 	}
 	if enrollment["status"] != "assigned" || enrollment["score"] != nil || enrollment["enrolled_at"] != "2026-09-25" {
-		t.Fatalf("enrolment must start assigned today: %#v", enrollment)
+		t.Fatalf("enrollment must start assigned today: %#v", enrollment)
 	}
 	id := enrollment["id"].(string)
 
@@ -150,7 +150,7 @@ func TestTrainingEnrollmentLifecycle(t *testing.T) {
 		t.Fatalf("second open enrolment: want conflict, got %v", err)
 	}
 	if _, err := f.update("TrainingEnrollment", id, f.svc.NormalizeEnrollmentUpdate, map[string]any{"due_date": "2026-09-01"}); err == nil {
-		t.Fatal("due date before enrolment must be rejected")
+		t.Fatal("due date before enrollment must be rejected")
 	}
 
 	started := row(f.svc.StartEnrollment(f.ctx, map[string]any{"id": id}))
@@ -171,10 +171,10 @@ func TestTrainingEnrollmentLifecycle(t *testing.T) {
 		t.Fatalf("complete: %#v", done)
 	}
 	if _, err := f.svc.CancelEnrollment(f.ctx, map[string]any{"id": id}); err == nil {
-		t.Fatal("a completed enrolment cannot be cancelled")
+		t.Fatal("a completed enrollment cannot be cancelled")
 	}
 	if _, err := f.update("TrainingEnrollment", id, f.svc.NormalizeEnrollmentUpdate, map[string]any{"due_date": "2026-12-31"}); err == nil {
-		t.Fatal("a completed enrolment is final")
+		t.Fatal("a completed enrollment is final")
 	}
 
 	again := row(f.create("TrainingEnrollment", f.svc.NormalizeEnrollmentCreate, map[string]any{"employee_id": emp, "course_id": courseID, "enrolled_at": "2026-09-01"}))
@@ -233,7 +233,7 @@ func TestMyTrainingKeepsEmployeeScopeAndCompletionHistory(t *testing.T) {
 	}
 	for _, id := range []string{other, historical} {
 		if _, err := f.svc.StartMyEnrollment(scope, trainingservice.StartMyTrainingRequest{ID: id}); !apperr.IsNotFound(err) {
-			t.Fatalf("starting unavailable enrolment %s: want not found, got %v", id, err)
+			t.Fatalf("starting unavailable enrollment %s: want not found, got %v", id, err)
 		}
 	}
 	if _, err := f.svc.StartMyEnrollment(scope, trainingservice.StartMyTrainingRequest{ID: active}); err != nil {
@@ -312,7 +312,7 @@ func TestTrainingRejects(t *testing.T) {
 		t.Fatalf("active -> retired: %v", err)
 	}
 	if _, err := f.create("TrainingEnrollment", f.svc.NormalizeEnrollmentCreate, map[string]any{"employee_id": emp, "course_id": active}); err == nil {
-		t.Fatal("a retired course takes no new enrolments")
+		t.Fatal("a retired course takes no new enrollments")
 	}
 }
 
@@ -356,6 +356,6 @@ func TestTrainingEnrollmentEditWaitsForLifecycle(t *testing.T) {
 		t.Fatalf("cancel: %v", err)
 	}
 	if err := <-edited; !apperr.IsBadRequest(err) {
-		t.Fatalf("editing an enrolment cancelled underneath: want validation error, got %v", err)
+		t.Fatalf("editing an enrollment cancelled underneath: want validation error, got %v", err)
 	}
 }

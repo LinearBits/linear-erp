@@ -147,7 +147,7 @@ describe('startNewProject', () => {
     expect(confirmMock).not.toHaveBeenCalled();
   });
 
-  it('honours name and sample options', async () => {
+  it('honors name and sample options', async () => {
     expect(await startNewProject({ name: '  Eid   offers ', sample: false })).toBe(true);
     const state = useProjectStore.getState();
     expect(state.meta.name).toBe('Eid offers');

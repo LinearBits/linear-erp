@@ -161,7 +161,7 @@ func TestSubscriptionRevenueRecognition(t *testing.T) {
 		must("recognition job", recognition.RunAt(ctx, run))
 		want := map[int]float64{0: 100, 1: 100, 2: 200}[month]
 		if got := recognisedRevenue(); !near(got, want) {
-			t.Fatalf("run %d (%s): revenue recognised %v, want %v", month, run.Format(time.DateOnly), got, want)
+			t.Fatalf("run %d (%s): revenue recognized %v, want %v", month, run.Format(time.DateOnly), got, want)
 		}
 	}
 	if counts, _ := statusTotals(); counts["recognized"] != 2 || counts["pending"] != 10 {
@@ -170,7 +170,7 @@ func TestSubscriptionRevenueRecognition(t *testing.T) {
 	schedule, err := fin.GetRevenueSchedule(actx, financetypes.GetRevenueScheduleRequest{SubscriptionID: subscriptionID})
 	must("read schedule", err)
 	if !near(schedule.Recognized, 200) || !near(schedule.Deferred, 1000) || len(schedule.Lines) != 12 {
-		t.Fatalf("schedule read = recognised %v deferred %v, %d lines", schedule.Recognized, schedule.Deferred, len(schedule.Lines))
+		t.Fatalf("schedule read = recognized %v deferred %v, %d lines", schedule.Recognized, schedule.Deferred, len(schedule.Lines))
 	}
 
 	_, err = fin.Invoices().Update(actx, invoiceID, map[string]any{"status": "voided"})

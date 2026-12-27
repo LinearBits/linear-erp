@@ -21,7 +21,7 @@ describe('loyalty options', () => {
     );
   });
 
-  it('tones program statuses and capitalises an unknown one', () => {
+  it('tones program statuses and capitalizes an unknown one', () => {
     expect(programStatus('ACTIVE')).toMatchObject({ value: 'active', tone: 'good' });
     expect(programStatus('draft').tone).toBe('warn');
     expect(programStatus('paused')).toEqual({ value: 'paused', label: 'Paused', tone: 'neutral' });

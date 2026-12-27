@@ -119,7 +119,7 @@ export const STORED_VALUE_PAYS_NO_TIP =
 export const REFERENCE_MISSING: Readonly<Record<ReferencedMethod, string>> = {
   mobile_payment: 'Type the wallet’s transaction number.',
   bank_transfer: 'Type the bank transfer’s reference.',
-  check: 'Type the number on the cheque.',
+  check: 'Type the number on the check.',
 };
 
 /** The most the server keeps of one: a sale queued offline with more would never sync. */
@@ -467,7 +467,7 @@ const PAYMENT_LABELS: Readonly<Record<string, string>> = {
   mobile: 'Mobile wallet',
   mobile_payment: 'Mobile wallet',
   bank_transfer: 'Bank transfer',
-  check: 'Cheque',
+  check: 'Check',
   exchange: 'Exchange credit',
   account: 'On account',
   bank: 'Bank transfer',

@@ -93,7 +93,7 @@ func (r *Runtime) SyncLearnCourseProgress(ctx context.Context, progress LearnCou
 			StartedAt: progress.StartedAt, CompletedAt: progress.CompletedAt,
 		})
 		if err != nil {
-			errs = append(errs, fmt.Errorf("training enrolment %s: %w", ref.ID, err))
+			errs = append(errs, fmt.Errorf("training enrollment %s: %w", ref.ID, err))
 			continue
 		}
 		switch outcome {

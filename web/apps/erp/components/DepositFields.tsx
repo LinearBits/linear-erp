@@ -186,7 +186,7 @@ export function TakeDepositForm({
           onChange={(e) => set('date')(e.target.value)}
         />
       </Field>
-      <Field label="Cheque or transfer number" hint="Optional.">
+      <Field label="Check or transfer number" hint="Optional.">
         <TextInput
           name="reference"
           maxLength={120}

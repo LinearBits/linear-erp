@@ -39,7 +39,7 @@ export function DeferredRevenue({ enabled }: { readonly enabled: boolean }) {
       padded
       actions={
         <span className={cn(chromeText.xs, 'erp-num text-ink3')}>
-          {`${formatMoney(data.recognized, data.currency)} recognised`}
+          {`${formatMoney(data.recognized, data.currency)} recognized`}
         </span>
       }
     >
@@ -56,7 +56,7 @@ export function DeferredRevenue({ enabled }: { readonly enabled: boolean }) {
       </p>
       {months.length > 0 && (
         <BreakdownList
-          label="Revenue to recognise by month end"
+          label="Revenue to recognize by month end"
           rows={months.map((m) => ({
             key: m.day,
             name: dayMediumLabel(m.day),

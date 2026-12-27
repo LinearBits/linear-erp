@@ -85,7 +85,7 @@ describe('placeLabel on cut labels', () => {
     );
   });
 
-  it('centres an actual-size design on the label', () => {
+  it('centers an actual-size design on the label', () => {
     const placement = placeLabel(stock('dk-11209'), { widthMm: 40, heightMm: 20 }, ACTUAL);
     expect(placement.designRect).toEqual({
       xMm: 11,

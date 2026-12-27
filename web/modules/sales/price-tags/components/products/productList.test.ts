@@ -150,7 +150,7 @@ describe('sortProducts', () => {
     expect(ids({ charmEnding: '0.99', currency: 'EGP' })).toEqual(['b', 'a']);
   });
 
-  it('recognises valid sort ids only', () => {
+  it('recognizes valid sort ids only', () => {
     expect(isProductSort('price-asc')).toBe(true);
     expect(isProductSort('random')).toBe(false);
     expect(isProductSort(null)).toBe(false);

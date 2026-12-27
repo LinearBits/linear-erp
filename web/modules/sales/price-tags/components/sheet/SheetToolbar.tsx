@@ -168,7 +168,7 @@ export function SheetToolbar({
               step={1}
               value={sheet.customPageWidthMm ?? PAGE_SIZES.CUSTOM.widthMm}
               onCommit={(next) => setSheet({ customPageWidthMm: next })}
-              aria-label="Custom page width in millimetres"
+              aria-label="Custom page width in millimeters"
             />
             <span aria-hidden="true" className="sheet-toolbar__times">
               ×
@@ -179,7 +179,7 @@ export function SheetToolbar({
               step={1}
               value={sheet.customPageHeightMm ?? PAGE_SIZES.CUSTOM.heightMm}
               onCommit={(next) => setSheet({ customPageHeightMm: next })}
-              aria-label="Custom page height in millimetres"
+              aria-label="Custom page height in millimeters"
             />
             <span className="sheet-toolbar__unit">mm</span>
           </div>
@@ -225,7 +225,7 @@ export function SheetToolbar({
           <div
             className="sheet-toolbar__field"
             role="group"
-            aria-label="Gap between designs in millimetres"
+            aria-label="Gap between designs in millimeters"
           >
             <span>Gap</span>
             <DraftNumberInput
@@ -252,7 +252,7 @@ export function SheetToolbar({
           <div
             className="sheet-toolbar__field"
             role="group"
-            aria-label="Page margins in millimetres"
+            aria-label="Page margins in millimeters"
             title="Space kept clear at each page edge, drawn as the dashed margin guide."
           >
             <span>Margins</span>
@@ -269,7 +269,7 @@ export function SheetToolbar({
                       marginMm: { ...sheet.marginMm, [side]: next },
                     })
                   }
-                  aria-label={`${name} margin in millimetres`}
+                  aria-label={`${name} margin in millimeters`}
                   title={`${name} margin`}
                 />
               </Fragment>
@@ -312,7 +312,7 @@ export function SheetToolbar({
         <div
           className="sheet-toolbar__field"
           role="group"
-          aria-label="Printer nudge in millimetres"
+          aria-label="Printer nudge in millimeters"
           title="Shifts everything on the page to correct a printer that prints off-centre. Positive moves right and down."
         >
           <span>Nudge</span>
@@ -325,7 +325,7 @@ export function SheetToolbar({
             step={0.5}
             value={offset.x}
             onCommit={(next) => setSheet({ printOffsetMm: { ...offset, x: next } })}
-            aria-label="Nudge right in millimetres"
+            aria-label="Nudge right in millimeters"
           />
           <span aria-hidden="true" className="sheet-toolbar__unit">
             ↓
@@ -336,7 +336,7 @@ export function SheetToolbar({
             step={0.5}
             value={offset.y}
             onCommit={(next) => setSheet({ printOffsetMm: { ...offset, y: next } })}
-            aria-label="Nudge down in millimetres"
+            aria-label="Nudge down in millimeters"
           />
           <span className="sheet-toolbar__unit">mm</span>
         </div>
@@ -381,7 +381,7 @@ export function SheetToolbar({
               step={0.5}
               value={sheet.bleedMm}
               onCommit={(next) => setSheet({ bleedMm: next })}
-              aria-label="Bleed in millimetres"
+              aria-label="Bleed in millimeters"
             />
             <span className="sheet-toolbar__unit">mm</span>
           </label>
@@ -403,10 +403,10 @@ export function SheetToolbar({
             type="button"
             className={sheet.centerOnPage ? 'sheet-toggle is-active' : 'sheet-toggle'}
             aria-pressed={sheet.centerOnPage}
-            title="Centre the grid on the page"
+            title="Center the grid on the page"
             onClick={() => setSheet({ centerOnPage: !sheet.centerOnPage })}
           >
-            Centre
+            Center
           </button>
         ) : null}
       </div>

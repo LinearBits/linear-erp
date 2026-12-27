@@ -300,7 +300,7 @@ func TestLandedCostEngine_PartialOnHandSplitsFreightToCOGS(t *testing.T) {
 	}
 	a, _ := repo.Get(context.Background(), "Product", "a")
 	if got := conv.ToFloat64(a["cost_price"]); got != 11 {
-		t.Fatalf("product a cost = %v, want 11 (10 capitalised into 10 on hand)", got)
+		t.Fatalf("product a cost = %v, want 11 (10 capitalized into 10 on hand)", got)
 	}
 	if len(fin.entries) != 1 {
 		t.Fatalf("expected one journal, got %d", len(fin.entries))

@@ -26,7 +26,7 @@ afterEach(() => {
 
 const ROWS = [
   { id: 'ap-1', name: 'Haircut', status: 'confirmed', service_id: 's1' },
-  { id: 'ap-2', name: 'Colour', status: 'completed', service_id: 's1', invoice_id: 'inv-1' },
+  { id: 'ap-2', name: 'Color', status: 'completed', service_id: 's1', invoice_id: 'inv-1' },
   { id: 'ap-3', name: 'Trim', status: 'cancelled', service_id: 's1' },
   { id: 'ap-4', name: 'Shave', status: 'scheduled', service_id: 's1' },
 ];
@@ -43,7 +43,7 @@ describe('BookingChargeSheet', () => {
       />,
     );
     expect(screen.getByText('Haircut')).toBeTruthy();
-    expect(screen.queryByText('Colour')).toBeNull();
+    expect(screen.queryByText('Color')).toBeNull();
     expect(screen.queryByText('Trim')).toBeNull();
     expect(screen.queryByText('Shave')).toBeNull();
   });

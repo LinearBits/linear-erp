@@ -200,7 +200,7 @@ func TestPlatformPluginEnablement_RejectsInvalidMissingAndNonOperatorSelections(
 					return mockRow{}
 				},
 				queryFunc: func(context.Context, string, ...any) (pgx.Rows, error) {
-					t.Fatal("must not return a catalogue for an invalid, missing, or unauthorized tenant")
+					t.Fatal("must not return a catalog for an invalid, missing, or unauthorized tenant")
 					return nil, nil
 				},
 			}

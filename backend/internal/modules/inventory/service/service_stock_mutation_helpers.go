@@ -424,5 +424,5 @@ func requireVariantForStyles(ctx context.Context, facts StockFactsSource, tenant
 	if !found {
 		return nil
 	}
-	return apperr.Validation(fmt.Sprintf("%s has variants (sizes/colours): choose the variant to sell, receive or adjust", name))
+	return apperr.Validation(fmt.Sprintf("%s has variants (sizes/colors): choose the variant to sell, receive or adjust", name))
 }

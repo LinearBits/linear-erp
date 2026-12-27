@@ -95,7 +95,7 @@ func TestReadSalesRules(t *testing.T) {
 		t.Fatalf("settings = %+v", got)
 	}
 	if got.OfferMobilePayment || got.OfferBankTransfer || got.OfferCheck {
-		t.Fatal("a wallet, bank transfer or cheque is offered before the shop turns it on")
+		t.Fatal("a wallet, bank transfer or check is offered before the shop turns it on")
 	}
 	if got.TenderAccepted("card") || !got.TenderAccepted("account") || !got.TenderAccepted("loyalty") {
 		t.Fatal("tender switches misread")

@@ -35,7 +35,7 @@ func PluginSpec() entityplugin.Spec {
 	return entityplugin.Spec{
 		ID:               "training",
 		Title:            "LMS & Training",
-		Description:      "Training courses and employee enrolments",
+		Description:      "Training courses and employee enrollments",
 		EnabledByDefault: true,
 		Entities: []entityplugin.EntitySpec{
 			{

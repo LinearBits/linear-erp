@@ -247,17 +247,17 @@ describe('PaymentSheet', () => {
     expect(screen.getByText(PREPAID_NEEDS_SERVER)).toBeTruthy();
   });
 
-  it('offers a cheque only when the company does, and completes only with its number', () => {
+  it('offers a check only when the company does, and completes only with its number', () => {
     const onPay = vi.fn();
     const { unmount } = render(sheet({}));
-    expect(screen.queryByRole('button', { name: 'Cheque' })).toBeNull();
+    expect(screen.queryByRole('button', { name: 'Check' })).toBeNull();
     unmount();
     render(sheet({ onPay, accepted: { cash: true, card: true, giftCard: false, check: true } }));
-    fireEvent.click(screen.getByRole('button', { name: 'Cheque' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Check' }));
     const complete = screen.getByRole('button', { name: 'Complete sale' }) as HTMLButtonElement;
     expect(complete.disabled).toBe(true);
-    expect(screen.getAllByText('Type the number on the cheque.').length).toBeGreaterThan(0);
-    fireEvent.change(screen.getByRole('textbox', { name: /Cheque number/ }), {
+    expect(screen.getAllByText('Type the number on the check.').length).toBeGreaterThan(0);
+    fireEvent.change(screen.getByRole('textbox', { name: /Check number/ }), {
       target: { value: '004512' },
     });
     fireEvent.click(complete);
@@ -282,7 +282,7 @@ describe('PaymentSheet', () => {
     expect(onPay.mock.calls[0]?.[1]).toMatchObject({ account: 15, cash: 5, ready: true });
   });
 
-  it('without a connection keeps cash and cheques, and says what needs one', () => {
+  it('without a connection keeps cash and checks, and says what needs one', () => {
     render(
       sheet({
         online: false,
@@ -292,7 +292,7 @@ describe('PaymentSheet', () => {
     );
     const disabled = (name: string) =>
       (screen.getByRole('button', { name }) as HTMLButtonElement).disabled;
-    expect(['Cash', 'Card', 'Cheque'].map(disabled)).toEqual([false, false, false]);
+    expect(['Cash', 'Card', 'Check'].map(disabled)).toEqual([false, false, false]);
     expect(['On account', 'Gift card'].map(disabled)).toEqual([true, true]);
     expect(
       screen.getByText(/On account, store credit, gift cards and points need one/),

@@ -46,7 +46,7 @@ func TestBuildPayrollPreviews_BenefitDeductions(t *testing.T) {
 		t.Fatalf("no benefits = %+v", g)
 	}
 	if g := got["half"]; g.post != 100 || g.employer != 150 {
-		t.Fatalf("half-month enrolment = %+v", g)
+		t.Fatalf("half-month enrollment = %+v", g)
 	}
 }
 

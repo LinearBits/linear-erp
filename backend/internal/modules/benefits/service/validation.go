@@ -70,7 +70,7 @@ func (s *Service) NormalizePlanUpdate(ctx context.Context, id string, data map[s
 			return err
 		}
 		if used > 0 {
-			return apperr.Conflict("create a new benefit plan for a different tax treatment; existing enrolments use this plan's treatment")
+			return apperr.Conflict("create a new benefit plan for a different tax treatment; existing enrollments use this plan's treatment")
 		}
 	}
 	raw, ok := data["status"]
@@ -95,7 +95,7 @@ func (s *Service) NormalizePlanUpdate(ctx context.Context, id string, data map[s
 			return err
 		}
 		if active > 0 {
-			return apperr.Conflict("terminate the plan's active enrolments before retiring it")
+			return apperr.Conflict("terminate the plan's active enrollments before retiring it")
 		}
 	}
 	return nil
@@ -229,7 +229,7 @@ func (s *Service) NormalizeEnrollmentCreate(ctx context.Context, data map[string
 		return err
 	}
 	if active > 0 {
-		return apperr.Conflict("the employee already has an active enrolment in this plan")
+		return apperr.Conflict("the employee already has an active enrollment in this plan")
 	}
 	return requireNoCoverageOverlap(ctx, port, employeeID, planID, start)
 }
@@ -248,7 +248,7 @@ func requireNoCoverageOverlap(ctx context.Context, port plugincaps.CRUDPort, emp
 	}
 	end, err := entityplugin.ParseDateOnly(ended[0]["end_date"], "end_date")
 	if err != nil {
-		return apperr.Internal("terminated enrolment "+conv.AsString(ended[0]["id"])+" has no valid end_date", err)
+		return apperr.Internal("terminated enrollment "+conv.AsString(ended[0]["id"])+" has no valid end_date", err)
 	}
 	return apperr.Conflict("the employee has overlapping coverage in this plan through " +
 		end.Format(entityplugin.DateOnlyLayout))
@@ -271,12 +271,12 @@ func (s *Service) NormalizeEnrollmentUpdate(ctx context.Context, id string, data
 		return err
 	}
 	if conv.AsString(stored["status"]) != "active" {
-		return apperr.Validation("a terminated enrolment cannot be edited")
+		return apperr.Validation("a terminated enrollment cannot be edited")
 	}
 	for _, field := range []string{"employee_id", "benefit_plan_id"} {
 		if raw, ok := data[field]; ok {
 			if strings.TrimSpace(conv.AsString(raw)) != conv.AsString(stored[field]) {
-				return apperr.Validation(field + " cannot be changed; terminate this enrolment and create a new one")
+				return apperr.Validation(field + " cannot be changed; terminate this enrollment and create a new one")
 			}
 			delete(data, field)
 		}

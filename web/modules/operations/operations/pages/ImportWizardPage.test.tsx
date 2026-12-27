@@ -154,7 +154,7 @@ describe('ImportWizardPage', () => {
     const { container } = renderWizard();
     await uploadCustomers(container);
     fireEvent.click(screen.getByRole('button', { name: 'Update the record' }));
-    fireEvent.change(screen.getByRole('combobox', { name: 'Recognise it by' }), {
+    fireEvent.change(screen.getByRole('combobox', { name: 'Recognize it by' }), {
       target: { value: 'full_name' },
     });
     fireEvent.click(screen.getByRole('button', { name: 'Check the rows' }));

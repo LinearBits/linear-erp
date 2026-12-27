@@ -42,7 +42,7 @@ describe('point conversions', () => {
 });
 
 describe('roundMm', () => {
-  it('snaps to the default tenth of a millimetre', () => {
+  it('snaps to the default tenth of a millimeter', () => {
     expect(roundMm(12.34)).toBe(12.3);
     expect(roundMm(12.36)).toBe(12.4);
     expect(roundMm(-3.04)).toBe(-3);
@@ -56,7 +56,7 @@ describe('roundMm', () => {
     expect(roundMm(38.1 * 3)).toBe(114.3);
   });
 
-  it('honours a custom step', () => {
+  it('honors a custom step', () => {
     expect(roundMm(7.3, 0.5)).toBe(7.5);
     expect(roundMm(7.2, 1)).toBe(7);
     expect(roundMm(63.47, 0.25)).toBe(63.5);
@@ -69,7 +69,7 @@ describe('roundMm', () => {
 });
 
 describe('page sizes', () => {
-  it('exposes every catalogued size as an option', () => {
+  it('exposes every catalogd size as an option', () => {
     for (const id of PAGE_SIZE_OPTIONS) {
       expect(PAGE_SIZES[id].id).toBe(id);
     }

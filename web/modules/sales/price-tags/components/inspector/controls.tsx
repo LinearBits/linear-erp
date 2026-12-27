@@ -271,8 +271,8 @@ export function ColorField({
             ref={pickerRef}
             type="color"
             value={hex}
-            aria-label={`${label}${mixed ? ' (mixed)' : ''}: open colour picker`}
-            {...tooltipProps('Open colour picker')}
+            aria-label={`${label}${mixed ? ' (mixed)' : ''}: open color picker`}
+            {...tooltipProps('Open color picker')}
             onChange={(event) => onChange(event.target.value)}
           />
         </span>

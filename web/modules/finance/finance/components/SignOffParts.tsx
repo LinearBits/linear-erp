@@ -106,7 +106,7 @@ export function EarlierLines({
     <ErpSection title="Older lines the bank had not shown yet" count={ticked.size} padded landmark>
       <p className={cn(chromeText.xs, 'm-0 mb-2 text-ink3')}>
         Tick what was in the books before {dayMediumLabel(startDay)} but not in the opening balance:
-        a cheque nobody had paid in yet, for example. Everything else counts as part of the opening
+        a check nobody had paid in yet, for example. Everything else counts as part of the opening
         balance.
       </p>
       <ul className="m-0 max-h-72 list-none overflow-y-auto rounded-[var(--radius)] border border-edge p-0">

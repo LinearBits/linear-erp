@@ -242,7 +242,7 @@ func (s *DefaultService) HoldDeposit(ctx context.Context, req plugincaps.HoldDep
 		method = "cash"
 	}
 	if _, err := paymentMethodPostingSymbol(method); err != nil {
-		return nil, apperr.Validation("a deposit is paid in cash, by card, or by bank transfer or cheque")
+		return nil, apperr.Validation("a deposit is paid in cash, by card, or by bank transfer or check")
 	}
 	d, err := s.depositScope(ctx)
 	if err != nil {

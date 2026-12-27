@@ -79,7 +79,7 @@ export function SizeChooser({
                 customWidthMm: event.target.valueAsNumber,
               })
             }
-            aria-label="Width in millimetres"
+            aria-label="Width in millimeters"
           />
           <span aria-hidden="true">×</span>
           <input
@@ -96,7 +96,7 @@ export function SizeChooser({
                 customHeightMm: event.target.valueAsNumber,
               })
             }
-            aria-label="Height in millimetres"
+            aria-label="Height in millimeters"
           />
           <span className="template-detail__unit">mm</span>
         </div>

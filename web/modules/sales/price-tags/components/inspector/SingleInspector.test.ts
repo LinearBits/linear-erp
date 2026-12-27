@@ -281,7 +281,7 @@ describe('text and price background box', () => {
     const effects = sectionBody(html, 'Effects');
     expect(toggle(effects, 'Background box')).not.toContain('checked');
     expect(effects).toContain('Fills the frame behind the text');
-    expect(effects).not.toContain('Box colour');
+    expect(effects).not.toContain('Box color');
     expect(summaryOf(html, 'Effects')).toBe('None');
   });
 
@@ -294,7 +294,7 @@ describe('text and price background box', () => {
     const effects = sectionBody(html, 'Effects');
     expect(toggle(effects, 'Background box')).toContain('checked=""');
     expect(effects).not.toContain('Fills the frame behind the text');
-    expect(effects).toContain('aria-label="Box colour hex value"');
+    expect(effects).toContain('aria-label="Box color hex value"');
     expect(effects).toContain('value="FFE14D"');
     expect(effects).toMatch(/aria-label="Padding \(mm\)" aria-valuenow="1.5"/);
     expect(effects).toMatch(/aria-label="Corner radius \(mm\)" aria-valuenow="2"/);
@@ -464,7 +464,7 @@ describe('price fields', () => {
 });
 
 describe('wording', () => {
-  it('spells greyscale the way the rest of the app spells colour', () => {
+  it('spells greyscale the way the rest of the app spells color', () => {
     expect(render(element('i', 'image'))).toContain('>Greyscale<');
   });
 });

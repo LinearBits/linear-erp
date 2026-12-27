@@ -68,12 +68,12 @@ describe('using a template', () => {
 });
 
 describe('template details on a phone', () => {
-  it('stay closed after the last favourite is removed and another filter is chosen', () => {
+  it('stay closed after the last favorite is removed and another filter is chosen', () => {
     screenWidth(true);
     renderGallery();
     const favouriteInSheet = () =>
       within(document.querySelector<HTMLElement>('.template-detail')!).getByRole('button', {
-        name: /^Favourite /,
+        name: /^Favorite /,
       });
 
     fireEvent.click(document.querySelector<HTMLButtonElement>('.template-card__select')!);
@@ -81,7 +81,7 @@ describe('template details on a phone', () => {
     fireEvent.click(favouriteInSheet());
     fireEvent.click(screen.getByRole('button', { name: 'Close details' }));
 
-    fireEvent.click(pill(/^Favourites, /));
+    fireEvent.click(pill(/^Favorites, /));
     fireEvent.click(document.querySelector<HTMLButtonElement>('.template-card__select')!);
     expect(openSheet()).not.toBeNull();
     fireEvent.click(favouriteInSheet());

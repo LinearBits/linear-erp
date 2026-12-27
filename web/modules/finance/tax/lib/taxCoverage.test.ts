@@ -62,7 +62,7 @@ describe('tax coverage', () => {
     expect(rulesFor(RULES, 'eg', 'tobacco').map((r) => r.id)).toEqual(['vat', 'levy', 'tobacco']);
   });
 
-  it('summarises each zone and flags what is wrong', () => {
+  it('summarizes each zone and flags what is wrong', () => {
     const coverage = taxCoverage(ZONES, RULES);
     expect(coverage.zones.map((z) => z.zone.id)).toEqual(['eg', 'cairo', 'empty']);
     const eg = coverage.zones[0]!;

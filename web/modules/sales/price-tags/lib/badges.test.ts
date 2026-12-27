@@ -120,7 +120,7 @@ function segmentsCross(
   return d1 * d2 < 0 && d3 * d4 < 0;
 }
 
-describe('badge catalogue', () => {
+describe('badge catalog', () => {
   it('lists the twelve retail claims and three seasonal blocks with unique ids', () => {
     const ids = BADGES.map((badge) => badge.id);
     expect(new Set(ids).size).toBe(ids.length);
@@ -301,8 +301,8 @@ describe('crescent outline', () => {
   });
 });
 
-describe('badge colours', () => {
-  it("keeps each badge's own colours while the brand kit is untouched", () => {
+describe('badge colors', () => {
+  it("keeps each badge's own colors while the brand kit is untouched", () => {
     for (const brandColors of [undefined, { ...DEFAULT_BRAND_PALETTE }]) {
       for (const badge of BADGES) {
         expect(badgePaint(badge, brandColors).fill).toBe(badge.color);
@@ -310,7 +310,7 @@ describe('badge colours', () => {
     }
   });
 
-  it('takes fills from a customised brand kit', () => {
+  it('takes fills from a customized brand kit', () => {
     const halal = shapes(
       buildBadge('halal', {
         widthMm: 60,

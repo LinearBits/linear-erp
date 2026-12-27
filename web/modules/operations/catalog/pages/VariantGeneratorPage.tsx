@@ -271,7 +271,7 @@ function VariantGenerator() {
         icon={Wand2Icon}
         eyebrow="Catalog"
         title="Generate variants"
-        description="Pick sizes, colours and other options; every combination becomes a variant with its own SKU."
+        description="Pick sizes, colors and other options; every combination becomes a variant with its own SKU."
       >
         <ErpSection title="Which product?" className="max-w-xl" padded collapsible={false}>
           <Field label="Product">

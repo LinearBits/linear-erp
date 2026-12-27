@@ -206,7 +206,7 @@ export function BrandKitPanel({
     if (!target) return;
     updateLabel(target.id, applyBrandPalette(target.data, palette));
     setEditingLabel(target.id);
-    setFlash(`Colours applied to ${target.data.name}`);
+    setFlash(`Colors applied to ${target.data.name}`);
   };
 
   const logoDragEvents = {
@@ -247,7 +247,7 @@ export function BrandKitPanel({
           </span>
           <span>
             <strong>Brand kit</strong>
-            <small>Logo, name and colours</small>
+            <small>Logo, name and colors</small>
           </span>
         </span>
         <span className="brand-kit__stack" aria-hidden="true">
@@ -317,7 +317,7 @@ export function BrandKitPanel({
 
         <div className="brand-kit__palette" role="group" aria-labelledby={`${baseId}-palette`}>
           <div className="brand-kit__palette-head">
-            <span id={`${baseId}-palette`}>Campaign colours</span>
+            <span id={`${baseId}-palette`}>Campaign colors</span>
             {isDefaultPalette ? null : (
               <button
                 tabIndex={0}
@@ -404,7 +404,7 @@ export function BrandKitPanel({
             title={target ? undefined : 'Select a design first'}
             onClick={applyPalette}
           >
-            <SparklesIcon size={13} aria-hidden="true" /> Apply colours
+            <SparklesIcon size={13} aria-hidden="true" /> Apply colors
           </button>
         </div>
         <p className="brand-kit__target" role="status" title={targetNote}>

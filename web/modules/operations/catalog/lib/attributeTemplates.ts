@@ -24,13 +24,13 @@ const plain = (...values: string[]) => values.map((value) => ({ value }));
 export const ATTRIBUTE_TEMPLATES: readonly AttributeTemplate[] = [
   {
     id: 'color',
-    name: 'Colour',
+    name: 'Color',
     code: 'color',
-    hint: 'Common garment and product colours, with swatches.',
+    hint: 'Common garment and product colors, with swatches.',
     values: [
       { value: 'Black', color: '#111111' },
       { value: 'White', color: '#ffffff' },
-      { value: 'Grey', color: '#8a8a8a' },
+      { value: 'Gray', color: '#8a8a8a' },
       { value: 'Navy', color: '#1f2a44' },
       { value: 'Blue', color: '#2563eb' },
       { value: 'Red', color: '#dc2626' },

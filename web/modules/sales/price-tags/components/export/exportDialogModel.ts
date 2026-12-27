@@ -366,7 +366,7 @@ export function exportSuccessDetail(input: ExportSpecInput): string {
     case 'png':
       return line(fact('Pixels'), fact('Resolution'));
     case 'social':
-      return line(fact('Canvas'), input.art ? 'Artwork centred' : undefined);
+      return line(fact('Canvas'), input.art ? 'Artwork centered' : undefined);
     case 'svg':
       return line(fact('Size'), 'Fonts embedded');
     case 'zip':
@@ -468,7 +468,7 @@ export function exportSpecRows(input: ExportSpecInput): ExportSpecRow[] {
         { label: 'Canvas', value: px(input.pixels) },
         {
           label: 'Artwork',
-          value: input.art ? `${px(input.art)}, centred` : '—',
+          value: input.art ? `${px(input.art)}, centered` : '—',
         },
         quality,
         { label: 'Background', value: background },

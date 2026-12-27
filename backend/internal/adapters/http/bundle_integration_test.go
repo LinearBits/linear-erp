@@ -406,7 +406,7 @@ func TestBundlePartsAreGuardedIntegration(t *testing.T) {
 	s.refused("nothing of it", s.madeOf(box, part(s.tea, 0)), "how much of it")
 	s.refused("a phone by serial number", s.madeOf(box, part(conv.AsString(phone["id"]), 1)), "tracked by serial number")
 	s.refused("a service", s.madeOf(box, part(conv.AsString(wrapping["id"]), 1)), "not kept in stock")
-	s.refused("a cap of no size", s.madeOf(box, part(cap, 1)), "sizes or colours")
+	s.refused("a cap of no size", s.madeOf(box, part(cap, 1)), "sizes or colors")
 	s.refused("a product nobody has", s.madeOf(box, part(uuid.NewString(), 1)), "not found")
 	ribbon := s.product("Ribbon", 1, false)
 	s.must("the parts", s.madeOf(box, part(ribbon, 1), catalogtypes.ProductComponentInput{ProductID: cap, VariantID: large, Quantity: 1}))

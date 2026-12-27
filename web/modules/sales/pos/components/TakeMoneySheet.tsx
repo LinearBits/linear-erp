@@ -61,7 +61,7 @@ export function MethodFields({
         </select>
       </Field>
       {isReferenced(method) && (
-        <Field label="Transfer, wallet or cheque number" required error={referenceError}>
+        <Field label="Transfer, wallet or check number" required error={referenceError}>
           <TextInput
             name="reference"
             maxLength={120}

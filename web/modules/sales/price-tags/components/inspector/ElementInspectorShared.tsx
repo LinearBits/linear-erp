@@ -190,7 +190,7 @@ export function OutlineFields({
       {stroke && (
         <div className="inspector__nested">
           <ColorField
-            label="Outline colour"
+            label="Outline color"
             value={stroke.color}
             onChange={(color) => onChange({ ...stroke, color })}
           />
@@ -228,7 +228,7 @@ export function ShadowFields({
       {shadow && (
         <div className="inspector__nested">
           <ColorField
-            label="Shadow colour"
+            label="Shadow color"
             value={shadow.color}
             onChange={(color) =>
               onChange({
@@ -327,7 +327,7 @@ export function BoxFields({
       {box && (
         <div className="inspector__nested">
           <ColorField
-            label="Box colour"
+            label="Box color"
             value={box.fill}
             onChange={(fill) => onChange({ ...box, fill })}
           />
@@ -373,7 +373,7 @@ export function GradientFields({
     <div className="inspector__subsection">
       <ToggleRow
         label="Gradient"
-        hint={draft ? undefined : 'Blend two colours across the fill'}
+        hint={draft ? undefined : 'Blend two colors across the fill'}
         checked={Boolean(draft)}
         onChange={(on) =>
           apply(
@@ -391,7 +391,7 @@ export function GradientFields({
               aria-hidden="true"
             />
             <IconButton
-              title="Swap colours"
+              title="Swap colors"
               onClick={() => apply({ ...draft, from: draft.to, to: draft.from })}
             >
               <ArrowLeftRightIcon size={14} />
@@ -434,7 +434,7 @@ export function StrokeFields({
   return (
     <>
       <ColorField
-        label="Stroke colour"
+        label="Stroke color"
         value={stroke.color}
         onChange={(color) => onPatch({ ...stroke, color })}
       />

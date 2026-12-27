@@ -152,7 +152,7 @@ describe('ErpPage view options', () => {
     const { container } = renderPage();
     expect(container.querySelector('.erp-page')?.getAttribute('data-size')).toBe('default');
     fireEvent.click(screen.getByRole('button', { name: 'View options' }));
-    fireEvent.click(screen.getByRole('button', { name: 'Centred' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Centered' }));
     expect(container.querySelector('.erp-page')?.getAttribute('data-width')).toBe('contained');
     expect(
       container

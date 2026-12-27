@@ -168,7 +168,7 @@ describe('PriceTag Studio pages render without a backend', () => {
     expect(root()?.hasAttribute('data-ledes')).toBe(false);
   });
 
-  it('centres the scrolling screens, not the canvases, at the ERP centred width', () => {
+  it('centers the scrolling screens, not the canvases, at the ERP centered width', () => {
     const root = () => document.querySelector('.erp-price-tags.pt-root');
     try {
       act(() => updateErpPrefs((prefs) => ({ ...prefs, contentWidth: 'contained' })));

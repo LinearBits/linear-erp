@@ -93,7 +93,7 @@ describe('MultiInspector bulk styling', () => {
     );
     expect(typography).toMatch(/aria-label="Bold" aria-pressed="mixed"/);
     expect(typography).toMatch(/aria-label="Italic" aria-pressed="false"/);
-    expect(typography).not.toMatch(/aria-label="(Left|Centre|Right)" aria-pressed="true"/);
+    expect(typography).not.toMatch(/aria-label="(Left|Center|Right)" aria-pressed="true"/);
     expect(typography).toMatch(/aria-label="Middle" aria-pressed="true"/);
     expect(typography).not.toContain('Underline');
     expect(typography).not.toContain('Right to left');
@@ -121,7 +121,7 @@ describe('MultiInspector bulk styling', () => {
     expect(typography).toContain('class="color-field__well"');
   });
 
-  it('offers fill and stroke for shapes with a hatched well for mixed colours', () => {
+  it('offers fill and stroke for shapes with a hatched well for mixed colors', () => {
     const html = render(
       [
         element('s', 'shape', { fill: '#ff0000' }),

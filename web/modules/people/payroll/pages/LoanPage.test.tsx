@@ -171,12 +171,12 @@ describe('LoanPage', () => {
     const sheet = screen.getByRole('dialog', { name: 'Undo this entry' });
     fireEvent.click(within(sheet).getByRole('button', { name: 'Undo it' }));
     expect(within(sheet).getByText('Say why it is undone.')).toBeTruthy();
-    fireEvent.change(within(sheet).getByLabelText(/Why/), { target: { value: 'Cheque bounced' } });
+    fireEvent.change(within(sheet).getByLabelText(/Why/), { target: { value: 'Check bounced' } });
     fireEvent.click(within(sheet).getByRole('button', { name: 'Undo it' }));
     await waitFor(() =>
       expect(called).toHaveBeenCalledWith('reverseEmployeeLoanEntry', {
         entry_id: 'n2',
-        reason: 'Cheque bounced',
+        reason: 'Check bounced',
       }),
     );
   });

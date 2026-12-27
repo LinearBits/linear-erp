@@ -258,7 +258,7 @@ export default function VariantImportPage() {
             </Field>
             <Field
               label="Variants CSV"
-              hint="Columns: name, sku, barcode, price, cost_price, scale_number. Any other column, such as Size or Colour, is saved as an attribute of the variant. A blank price or cost_price uses the product's. Add product_name or product_id to import for several products."
+              hint="Columns: name, sku, barcode, price, cost_price, scale_number. Any other column, such as Size or Color, is saved as an attribute of the variant. A blank price or cost_price uses the product's. Add product_name or product_id to import for several products."
               dense
             >
               <TextArea

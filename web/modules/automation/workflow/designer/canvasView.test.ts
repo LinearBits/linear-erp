@@ -35,7 +35,7 @@ const send = step('a', 'action', { onError: 'errorPath' });
 const other = step('b', 'action');
 
 describe('drawing the wires', () => {
-  it('labels and colours a wire by the exit it leaves, and points it at its target', () => {
+  it('labels and colors a wire by the exit it leaves, and points it at its target', () => {
     const [plain, yes, no] = displayEdgesOf(
       [trigger, check, send, other],
       [edge('e1', 't', 'c'), edge('e2', 'c', 'a', 'true'), edge('e3', 'c', 'b', 'false')],

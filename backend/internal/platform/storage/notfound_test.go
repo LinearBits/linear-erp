@@ -16,7 +16,7 @@ func TestIsNotFound(t *testing.T) {
 		t.Errorf("a missing local file: %v", err)
 	}
 	if !IsNotFound(fmt.Errorf("s3 get object: %w", &smithy.GenericAPIError{Code: "NoSuchKey", Message: "gone"})) {
-		t.Error("an S3 object that does not exist was not recognised")
+		t.Error("an S3 object that does not exist was not recognized")
 	}
 	for _, other := range []error{
 		nil,

@@ -454,7 +454,7 @@ describe('small pass-throughs', () => {
 });
 
 describe('TONE_RULE', () => {
-  it('colours the inline-start side and survives a later border colour', () => {
+  it('colors the inline-start side and survives a later border color', () => {
     const merged = cn(TONE_RULE.good, 'border border-s-[3px] border-edge bg-panel');
     expect(merged).toContain('!border-s-good');
     expect(Object.values(TONE_RULE).every((rule) => rule.startsWith('!border-s-'))).toBe(true);

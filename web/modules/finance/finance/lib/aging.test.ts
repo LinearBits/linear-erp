@@ -100,7 +100,7 @@ describe('aging', () => {
     expect(totals.buckets).toEqual([300, -50, 200, 0, 80]);
   });
 
-  it('summarises a side', () => {
+  it('summarizes a side', () => {
     const summary = openItemsSummary(
       [
         item({ party_id: 'a', due_date: '2026-11-01', amount: 100 }),

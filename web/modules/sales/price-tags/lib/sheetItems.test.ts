@@ -93,7 +93,7 @@ describe('collectSheetItems with print copies', () => {
     expect(names(result.items)).toEqual(['Design a', 'Design a', 'Milk', 'Milk', 'Milk']);
   });
 
-  it('honours copies for every product of a one-design run', () => {
+  it('honors copies for every product of a one-design run', () => {
     const result = collectSheetItems(
       state([node('base', null)], { copiesPerProduct: 2 }),
       'run',
@@ -103,7 +103,7 @@ describe('collectSheetItems with print copies', () => {
     expect(result.items.every((item) => item.data.name === 'Design base')).toBe(true);
   });
 
-  it('honours copies for only the selected designs', () => {
+  it('honors copies for only the selected designs', () => {
     const result = collectSheetItems(
       state([node('a', 'milk', true), node('b', 'salt'), node('c', 'oil')]),
       'selected',

@@ -119,7 +119,7 @@ describe('shortcut reference', () => {
         ['Move along one axis', 'shift+drag'],
         ['Move or resize without snapping', 'mod+drag'],
         ['Resize keeping proportions', 'shift+drag'],
-        ['Resize from the centre', 'alt+drag'],
+        ['Resize from the center', 'alt+drag'],
         ['Rotate in 15° steps', 'shift+drag'],
       ]),
     );
@@ -169,7 +169,7 @@ describe('shortcut reference', () => {
       createElement(ShortcutDialog, { open: true, onClose: () => {} }),
     );
     expect(markup).toContain('aria-label="Drag on canvas"');
-    expect(markup).toContain('Resize from the centre');
+    expect(markup).toContain('Resize from the center');
     expect(markup).toContain('aria-label="Canvas"');
     expect(markup).toContain('Zoom to selection');
   });

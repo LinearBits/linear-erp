@@ -69,7 +69,7 @@ func (s *DefaultService) RecognizeDueRevenue(ctx context.Context, tenantID, comp
 		}
 	}
 	if failed > 0 {
-		return recognised, fmt.Errorf("%d revenue schedule line(s) could not be recognised", failed)
+		return recognised, fmt.Errorf("%d revenue schedule line(s) could not be recognized", failed)
 	}
 	return recognised, nil
 }
@@ -103,7 +103,7 @@ func (s *DefaultService) recognizeRevenueLine(ctx context.Context, store revenue
 		period := line.PeriodStart.Format(time.DateOnly) + " – " + line.PeriodEnd.Format(time.DateOnly)
 		debit := types.TransactionLedger{AccountID: line.DeferredAccountID, AccountType: deferredRevenueSymbol, Debit: amount}
 		credit := types.TransactionLedger{AccountID: line.RevenueAccountID, AccountType: "revenue", Credit: amount}
-		note := "Revenue recognised for invoice " + number + " (" + period + ")"
+		note := "Revenue recognized for invoice " + number + " (" + period + ")"
 		if line.Amount < 0 {
 			debit = types.TransactionLedger{AccountID: line.RevenueAccountID, AccountType: "revenue", Debit: amount}
 			credit = types.TransactionLedger{AccountID: line.DeferredAccountID, AccountType: deferredRevenueSymbol, Credit: amount}

@@ -38,7 +38,7 @@ function defaultGroups(): readonly ShortcutGroup[] {
       title: 'View',
       keys: [
         ['Shift D', 'Cycle density: compact, comfortable, spacious'],
-        ['Shift W', 'Switch between full width and a centred page'],
+        ['Shift W', 'Switch between full width and a centered page'],
         ['Shift K', 'Show or hide summary tiles'],
         ['Shift F', 'Focus mode: hide the sidebar'],
       ],

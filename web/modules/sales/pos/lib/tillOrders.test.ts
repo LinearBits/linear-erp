@@ -84,7 +84,7 @@ describe('money for an order at the till', () => {
   it('offers the ways the shop takes, never the customer’s other balances', () => {
     expect(depositMethods({ cash: true, card: false, check: true, storeCredit: true })).toEqual([
       { value: 'cash', label: 'Cash' },
-      { value: 'check', label: 'Cheque' },
+      { value: 'check', label: 'Check' },
     ]);
     expect(depositMethods(undefined).map((m) => m.value)).toEqual(['cash', 'card']);
   });

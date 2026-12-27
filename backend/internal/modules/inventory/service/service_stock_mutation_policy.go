@@ -144,7 +144,7 @@ func (s *DefaultService) trackedStockCommands(ctx context.Context, cmds []stockM
 		// (requireVariantForStyles exempts them the same way).
 		exempt := styleStockExemptMovements[cmd.MovementType] && cmd.ReferenceType != creditNoteStockReference
 		if cmd.VariantID == "" && snap.HasVariants && !exempt {
-			return nil, apperr.Validation(fmt.Sprintf("%s has variants (sizes/colours): choose the variant to sell, receive or adjust", snapshotName(snap.Name, cmd.ProductID)))
+			return nil, apperr.Validation(fmt.Sprintf("%s has variants (sizes/colors): choose the variant to sell, receive or adjust", snapshotName(snap.Name, cmd.ProductID)))
 		}
 		if cmd.VariantID != "" {
 			if _, err := knownVariant(snaps.Variants[cmd.VariantID], cmd); err != nil {

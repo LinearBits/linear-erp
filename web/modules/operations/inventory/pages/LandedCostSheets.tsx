@@ -243,7 +243,7 @@ export function AllocateSheet({
         subtitle={
           result
             ? `${doneLabel} · ${methodLabel(result.method)}`
-            : 'Capitalised into the received items’ average cost and posted to the books. Add each bill when it arrives.'
+            : 'Capitalized into the received items’ average cost and posted to the books. Add each bill when it arrives.'
         }
         footer={
           result ? (

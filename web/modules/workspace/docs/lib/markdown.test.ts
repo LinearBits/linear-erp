@@ -118,7 +118,7 @@ describe('inline', () => {
     expect(inlineText(parseInline('a <kbd>Ctrl</kbd> b {/* hidden */} c'))).toBe('a Ctrl b  c');
   });
 
-  it('honours backslash escapes', () => {
+  it('honors backslash escapes', () => {
     expect(inlineText(parseInline('\\*not em\\* and \\`tick'))).toBe('*not em* and `tick');
   });
 });

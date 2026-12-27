@@ -9,7 +9,7 @@ export const STOCK_TARGETS: readonly ImportTarget[] = [
     label: 'Products',
     one: 'product',
     description:
-      'The catalogue, without categories, brands or suppliers. Import products in Catalog sets those too.',
+      'The catalog, without categories, brands or suppliers. Import products in Catalog sets those too.',
     resource: 'product',
     backendModules: ['catalog'],
     list: ['catalog', 'products'],
@@ -78,7 +78,7 @@ export const STOCK_TARGETS: readonly ImportTarget[] = [
     match: ['code', 'name'],
     label: 'Product categories',
     one: 'product category',
-    description: 'Groups the catalogue is browsed by.',
+    description: 'Groups the catalog is browsed by.',
     resource: 'category',
     backendModules: ['catalog'],
     list: ['catalog', 'categories'],
