@@ -12,7 +12,6 @@ import {
   NetworkIcon,
   NotebookPenIcon,
   ScanSearchIcon,
-  UsersIcon,
 } from 'lucide-react';
 import type { NavItem, NavRegistry } from '@/lib/chrome/navTypes';
 import type { ErpModuleMenu } from '@erp/kit/moduleMenu';
@@ -174,16 +173,6 @@ const LEARN_RAIL_GROUPS: readonly LearnRailGroup[] = [
         isActive: isCompanyPrepActive,
         icon: Building2Icon,
         hue: 'indigo',
-      },
-      {
-        id: 'interviews',
-        chord: 'i',
-        label: 'Interviews',
-        href: '/interviews',
-        page: '/interviews',
-        icon: UsersIcon,
-        hue: 'indigo',
-        signedInOnly: true,
       },
       {
         id: 'dojos',

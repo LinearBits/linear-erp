@@ -747,7 +747,7 @@ describe('Unified ERP shell integration', () => {
     navMock.guest = true;
     window.history.replaceState(null, '', '/learn');
     render(<ErpSidebarContent collapsed={false} />);
-    for (const name of ['My Scratch', 'Analytics', 'Interviews']) {
+    for (const name of ['My Scratch', 'Analytics']) {
       expect(screen.queryByRole('link', { name })).toBeNull();
     }
     expect(screen.getByRole('link', { name: 'Certifications' })).toBeTruthy();

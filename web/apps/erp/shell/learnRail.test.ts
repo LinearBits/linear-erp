@@ -13,7 +13,6 @@ const PAGES = [
   '/learn/scratch',
   '/learn/analytics',
   '/learn/certifications',
-  '/interviews',
 ];
 const modules = [
   { id: 'learn', title: 'Learn', category: 'Learning', icon: BookOpenIcon, pages: PAGES.map(page) },
