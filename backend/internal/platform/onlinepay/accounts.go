@@ -137,7 +137,9 @@ type stored struct {
 	checkedAt, webhookSeenAt    *time.Time
 }
 
-func (s *Service) load(ctx context.Context) (*stored, error) {
+func (s *Service) load(ctx context.Context) (*stored, error) { return s.read(ctx, "") }
+
+func (s *Service) read(ctx context.Context, lock string) (*stored, error) {
 	if s == nil || s.pool == nil {
 		return nil, nil //nolint:nilnil // No account is an answer.
 	}
@@ -148,7 +150,7 @@ func (s *Service) load(ctx context.Context) (*stored, error) {
 	var a stored
 	err := db.Querier(ctx, s.pool).QueryRow(ctx, `SELECT id, provider, secret_key_sealed, webhook_secret_sealed, webhook_key, key_hint,
 			live, pay_invoices, pay_orders, checked_at, webhook_seen_at
-		FROM online_payment_accounts WHERE tenant_id = $1 AND company_id = $2`, scope.TenantID, scope.CompanyID).
+		FROM online_payment_accounts WHERE tenant_id = $1 AND company_id = $2 `+lock, scope.TenantID, scope.CompanyID).
 		Scan(&a.id, &a.provider, &a.secretSealed, &a.webhookSealed, &a.webhookKey, &a.keyHint, &a.live, &a.payInvoices, &a.payOrders, &a.checkedAt, &a.webhookSeenAt)
 	if errors.Is(err, pgx.ErrNoRows) {
 		return nil, nil //nolint:nilnil // No account is an answer.
@@ -198,6 +200,33 @@ func invalid(field, message string) error {
 	return apperr.Validation(message).WithDetails(map[string]any{"field": field})
 }
 
+var errAccountChanged = apperr.Conflict("The payment account was changed by someone else meanwhile. Reload the page and try again.")
+
+// is reports the same connection: the provider and the key of it.
+func (a *stored) is(b *stored) bool {
+	if a == nil || b == nil {
+		return a == b
+	}
+	return a.provider == b.provider && a.secretSealed == b.secretSealed
+}
+
+// change runs write with the company's account locked, as it is now. It refuses
+// when the account is not the one the caller read before any more. Asking the
+// provider takes seconds, so that comes before it, and what others saved
+// meanwhile is kept.
+func (s *Service) change(ctx context.Context, before *stored, write func(ctx context.Context, now *stored) error) error {
+	return db.WithReadCommittedTx(ctx, s.tx, func(ctx context.Context, _ db.Tx) error {
+		now, err := s.read(ctx, `FOR UPDATE`)
+		if err != nil {
+			return err
+		}
+		if !now.is(before) {
+			return errAccountChanged
+		}
+		return write(ctx, now)
+	})
+}
+
 // Save connects the company's account or changes it. A new key is tried
 // against the provider before it is kept, and customers are let pay only once
 // the provider's messages can be checked.
@@ -214,29 +243,26 @@ func (s *Service) Save(ctx context.Context, c Change) (*Account, error) {
 	if err != nil {
 		return nil, err
 	}
-	row := stored{provider: c.Provider}
+	name := c.Provider
 	if before != nil {
-		row = *before
-		if c.Provider != "" && c.Provider != before.provider {
-			if c.SecretKey == "" {
-				return nil, invalid("secret_key", "paste the key of the new provider")
-			}
-			row.provider, row.webhookSealed, row.webhookSeenAt = c.Provider, "", nil
+		if name == "" {
+			name = before.provider
+		} else if name != before.provider && c.SecretKey == "" {
+			return nil, invalid("secret_key", "paste the key of the new provider")
 		}
-	} else {
-		row.webhookKey = newWebhookKey()
 	}
-	if row.provider == "" {
-		row.provider = StripeName
+	if name == "" {
+		name = StripeName
 	}
-	provider := s.providers[row.provider]
+	provider := s.providers[name]
 	if provider == nil {
 		return nil, invalid("provider", "this payment provider is not supported")
 	}
 	changed := []string{}
+	var newKey, newSecret string
+	var info KeyInfo
 	if c.SecretKey != "" {
-		info, err := provider.CheckKey(c.SecretKey)
-		if err != nil {
+		if info, err = provider.CheckKey(c.SecretKey); err != nil {
 			return nil, invalid("secret_key", err.Error())
 		}
 		key := c.SecretKey
@@ -250,63 +276,91 @@ func (s *Service) Save(ctx context.Context, c Change) (*Account, error) {
 		if err := s.tryKey(ctx, provider, key); err != nil {
 			return nil, err
 		}
-		// Payments opened with the old key cannot be followed with a new one.
-		if before != nil {
-			if err := s.closeOpen(ctx, before); err != nil {
-				return nil, err
-			}
-		}
-		// Test mode and live mode have separate webhook endpoints.
-		if before != nil && before.live != info.Live {
-			row.webhookSealed, row.webhookSeenAt = "", nil
-		}
-		if row.secretSealed, err = s.seal(ctx, key); err != nil {
+		if newKey, err = s.seal(ctx, key); err != nil {
 			return nil, fmt.Errorf("onlinepay: seal the key: %w", err)
 		}
-		checked := s.now(ctx)
-		row.keyHint, row.live, row.checkedAt = c.SecretKey[len(c.SecretKey)-4:], info.Live, &checked
 		changed = append(changed, "secret_key")
-	}
-	if row.secretSealed == "" {
+	} else if before == nil || before.secretSealed == "" {
 		return nil, invalid("secret_key", "paste the secret key from "+provider.Title())
 	}
 	if c.WebhookSecret != "" {
 		if err := provider.CheckWebhookSecret(c.WebhookSecret); err != nil {
 			return nil, invalid("webhook_secret", err.Error())
 		}
-		if row.webhookSealed, err = s.seal(ctx, c.WebhookSecret); err != nil {
+		if newSecret, err = s.seal(ctx, c.WebhookSecret); err != nil {
 			return nil, fmt.Errorf("onlinepay: seal the signing secret: %w", err)
 		}
 		changed = append(changed, "webhook_secret")
 	}
-	if c.PayInvoices != nil {
-		row.payInvoices = *c.PayInvoices
-	}
-	if c.PayOrders != nil {
-		row.payOrders = *c.PayOrders
-	}
-	if row.webhookSealed == "" {
-		if (c.PayInvoices != nil && *c.PayInvoices) || (c.PayOrders != nil && *c.PayOrders) {
-			return nil, invalid("webhook_secret", "paste the signing secret first: without it a payment cannot be confirmed")
+	// Payments opened with the old key cannot be followed with a new one.
+	if newKey != "" && before != nil {
+		if err := s.closeOpen(ctx, before); err != nil {
+			return nil, err
 		}
-		row.payInvoices, row.payOrders = false, false
 	}
-	if _, err := db.Querier(ctx, s.pool).Exec(ctx, `INSERT INTO online_payment_accounts
+	var row stored
+	err = s.change(ctx, before, func(ctx context.Context, now *stored) error {
+		row = stored{webhookKey: newWebhookKey()}
+		if now != nil {
+			row = *now
+		}
+		if newKey != "" {
+			// Test mode and live mode have separate webhook endpoints.
+			if row.provider != name || row.live != info.Live {
+				row.webhookSealed, row.webhookSeenAt = "", nil
+			}
+			checked := s.now(ctx)
+			row.secretSealed, row.keyHint, row.live, row.checkedAt = newKey, c.SecretKey[len(c.SecretKey)-4:], info.Live, &checked
+		}
+		row.provider = name
+		if newSecret != "" {
+			row.webhookSealed = newSecret
+		}
+		if c.PayInvoices != nil {
+			row.payInvoices = *c.PayInvoices
+		}
+		if c.PayOrders != nil {
+			row.payOrders = *c.PayOrders
+		}
+		if row.webhookSealed == "" {
+			if (c.PayInvoices != nil && *c.PayInvoices) || (c.PayOrders != nil && *c.PayOrders) {
+				return invalid("webhook_secret", "paste the signing secret first: without it a payment cannot be confirmed")
+			}
+			row.payInvoices, row.payOrders = false, false
+		}
+		return s.keep(ctx, row, now == nil)
+	})
+	if err != nil {
+		return nil, err
+	}
+	s.record(ctx, "Company", scope.CompanyID, "online_payments_changed", map[string]any{
+		"provider": row.provider, "live": row.live, "pay_invoices": row.payInvoices, "pay_orders": row.payOrders, "changed": changed,
+	})
+	return s.Get(ctx)
+}
+
+// keep writes the account. A first one that somebody else was quicker to
+// connect is not overwritten.
+func (s *Service) keep(ctx context.Context, row stored, first bool) error {
+	scope := tenant.FromContext(ctx)
+	tag, err := db.Querier(ctx, s.pool).Exec(ctx, `INSERT INTO online_payment_accounts
 			(tenant_id, company_id, provider, secret_key_sealed, webhook_secret_sealed, webhook_key, key_hint, live, pay_invoices, checked_at,
 				saved_by_id, pay_orders, webhook_seen_at)
 		VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, NULLIF($11, ''), $12, $13)
 		ON CONFLICT (tenant_id, company_id) DO UPDATE SET provider = EXCLUDED.provider, secret_key_sealed = EXCLUDED.secret_key_sealed,
 			webhook_secret_sealed = EXCLUDED.webhook_secret_sealed, key_hint = EXCLUDED.key_hint, live = EXCLUDED.live,
 			pay_invoices = EXCLUDED.pay_invoices, pay_orders = EXCLUDED.pay_orders, checked_at = EXCLUDED.checked_at,
-			saved_by_id = EXCLUDED.saved_by_id, webhook_seen_at = EXCLUDED.webhook_seen_at, updated_at = now()`,
+			saved_by_id = EXCLUDED.saved_by_id, webhook_seen_at = EXCLUDED.webhook_seen_at, updated_at = now()
+		WHERE NOT $14::boolean`,
 		scope.TenantID, scope.CompanyID, row.provider, row.secretSealed, row.webhookSealed, row.webhookKey, row.keyHint, row.live,
-		row.payInvoices, row.checkedAt, scope.UserID, row.payOrders, row.webhookSeenAt); err != nil {
-		return nil, fmt.Errorf("onlinepay: keep the account: %w", err)
+		row.payInvoices, row.checkedAt, scope.UserID, row.payOrders, row.webhookSeenAt, first)
+	if err != nil {
+		return fmt.Errorf("onlinepay: keep the account: %w", err)
 	}
-	s.record(ctx, "Company", scope.CompanyID, "online_payments_changed", map[string]any{
-		"provider": row.provider, "live": row.live, "pay_invoices": row.payInvoices, "pay_orders": row.payOrders, "changed": changed,
-	})
-	return s.Get(ctx)
+	if tag.RowsAffected() == 0 {
+		return errAccountChanged
+	}
+	return nil
 }
 
 func (s *Service) tryKey(ctx context.Context, provider Provider, key string) error {
