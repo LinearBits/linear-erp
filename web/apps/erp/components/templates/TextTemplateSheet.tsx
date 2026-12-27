@@ -7,7 +7,9 @@ import {
   TemplateGallery,
   TemplateText,
   templateFieldId,
+  useTemplateAnswers,
   useTemplateDraft,
+  type TemplateAnswers,
   type TextTemplatePayload,
 } from '@linearbits/shared/templates/ui';
 import { Btn, chromeText, cn, useToast } from '@linearbits/sdk/ui';
@@ -52,6 +54,8 @@ export interface TextTemplateSheetProps {
   readonly openBlanks?: boolean | undefined;
 }
 
+const LOST_ANSWERS = 'The answers you gave here will be lost.';
+
 /** Pick a text, fill in its blanks, read it, and put it in the form. */
 export function TextTemplateSheet(props: TextTemplateSheetProps) {
   // Mounted while open, so each opening starts at the list with no old answers.
@@ -78,12 +82,15 @@ function OpenSheet({
   const template = picked
     ? (templates.view.templates.find((item) => item.id === picked.id) ?? picked)
     : null;
+  // Kept here, so going back to the list and picking the same text finds them again.
+  const answers = useTemplateAnswers();
   if (template) {
     return (
       <FillSheet
         key={template.id}
         template={template}
         templates={templates}
+        answers={answers}
         parts={parts}
         facts={facts}
         factsLabel={factsLabel}
@@ -98,7 +105,14 @@ function OpenSheet({
     );
   }
   return (
-    <Sheet open onClose={onClose} title={title} subtitle={subtitle}>
+    <Sheet
+      open
+      onClose={onClose}
+      title={title}
+      subtitle={subtitle}
+      dirty={answers.answered}
+      discardBody={LOST_ANSWERS}
+    >
       <TemplateGallery {...templates.gallery} onPick={setPicked} createLabel="Write your own" />
     </Sheet>
   );
@@ -107,6 +121,7 @@ function OpenSheet({
 function FillSheet({
   template,
   templates,
+  answers,
   parts,
   facts,
   factsLabel,
@@ -119,6 +134,7 @@ function FillSheet({
   onUse,
 }: Omit<TextTemplateSheetProps, 'open' | 'title' | 'subtitle' | 'useLabel' | 'first'> & {
   readonly template: TextTemplate;
+  readonly answers: TemplateAnswers;
   readonly useLabel: string;
   readonly onBack: () => void;
 }) {
@@ -129,6 +145,7 @@ function FillSheet({
   const draft = useTemplateDraft(template, {
     context: facts,
     remembered: templates.view.answers,
+    answers,
     currency,
   });
   const typed = hasText(current);
@@ -187,6 +204,8 @@ function FillSheet({
     <Sheet
       open
       onClose={onClose}
+      dirty={answers.answered}
+      discardBody={LOST_ANSWERS}
       title={template.title}
       subtitle={template.when ?? template.description}
       footer={
@@ -247,6 +266,7 @@ function FillSheet({
                     <p className={cn(chromeText.xs, 'm-0 mb-0.5 text-ink3')}>{part.label}</p>
                   )}
                   <TemplateText
+                    formatted={part.formatted}
                     segments={draft.segments(template.payload[part.key] ?? '')}
                     onPickGap={goTo}
                   />

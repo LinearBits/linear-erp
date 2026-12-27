@@ -20,6 +20,7 @@ const PARTS: readonly TextTemplatePart[] = [
 const TEMPLATES: readonly TextTemplate[] = [
   { id: 'subject', title: 'Only a subject', payload: { subject: 'Your order' } },
   { id: 'both', title: 'Whole message', payload: { subject: 'Your order', body: 'It is ready.' } },
+  { id: 'asks', title: 'Order ready', payload: { body: 'Hello {{guest}}, it is ready.' } },
 ];
 
 function pick(title: string, current: TextTemplatePayload) {
@@ -76,5 +77,26 @@ describe('using a text over one that is there', () => {
   it('says so when the text was already there', () => {
     pick('Only a subject', { subject: 'Your order', body: '' }).press('Replace what is there');
     expect(push.mock.lastCall).toEqual(['Nothing changed. This text is already there.', 'info']);
+  });
+});
+
+describe('answers nobody used yet', () => {
+  const field = () => screen.getByLabelText<HTMLInputElement>('Guest');
+
+  it('are there again after a look at the other templates', () => {
+    const { press } = pick('Order ready', { subject: '', body: '' });
+    fireEvent.change(field(), { target: { value: 'Mona' } });
+    press('All templates');
+    fireEvent.click(screen.getByRole('button', { name: 'Order ready' }));
+    expect(field().value).toBe('Mona');
+  });
+
+  it('are not dropped by closing without a question', () => {
+    const { press } = pick('Order ready', { subject: '', body: '' });
+    fireEvent.change(field(), { target: { value: 'Mona' } });
+    press('Cancel');
+    expect(screen.getByText('The answers you gave here will be lost.')).toBeTruthy();
+    fireEvent.click(screen.getByRole('button', { name: 'Keep editing' }));
+    expect(field().value).toBe('Mona');
   });
 });

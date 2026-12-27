@@ -15,6 +15,7 @@ export const CAMPAIGN_PARTS = [
     key: 'message',
     label: 'Message',
     multiline: true,
+    formatted: true,
     maxLength: 10_000,
     placeholder: 'Hello {name},\n\nWrite {name} where the customer’s name goes.',
   },
