@@ -244,6 +244,20 @@ func TestProcessWebhook_InvoiceMapsPaidAtFromStatusTransitions(t *testing.T) {
 	}
 }
 
+// invoice.upcoming previews the next invoice. It has no id yet, and keeping it
+// showed the owner an invoice that does not exist.
+func TestProcessWebhook_UpcomingInvoiceIsNotKept(t *testing.T) {
+	repo := &captureUpsertRepo{}
+	body := []byte(`{"id":"evt_next","type":"invoice.upcoming","created":1700000100,"data":{"object":{
+		"customer":"cus_1","subscription":"sub_1","status":"draft","currency":"usd","amount_due":1000,"metadata":{"tenant_id":"tenant-1"}}}}`)
+	if _, err := NewService(repo, nil).ProcessWebhook(context.Background(), body); err != nil {
+		t.Fatalf("ProcessWebhook: %v", err)
+	}
+	if repo.inv != nil {
+		t.Fatalf("kept %+v", repo.inv)
+	}
+}
+
 func TestProcessWebhook_InvoiceMapsParentSubscription(t *testing.T) {
 	repo := &captureUpsertRepo{}
 	svc := NewService(repo, nil)

@@ -20,6 +20,9 @@ func (s *DefaultService) processWebhookEvent(ctx context.Context, evt stripeEven
 		return s.handleSubscriptionEvent(ctx, evt.Data.Object, tenantID, stripeEventTime(evt))
 	case evt.Type == "customer.created" || evt.Type == "customer.updated":
 		return s.handleCustomerEvent(ctx, evt.Data.Object, tenantID, stripeEventTime(evt))
+	case evt.Type == "invoice.upcoming":
+		// A preview of the next invoice, without an id: there is nothing to keep.
+		return nil
 	case strings.HasPrefix(evt.Type, "invoice."):
 		return s.handleInvoiceEvent(ctx, evt.Data.Object, tenantID, stripeEventTime(evt))
 	case evt.Type == "payment_method.attached" || evt.Type == "payment_method.updated":
