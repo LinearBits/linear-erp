@@ -48,6 +48,8 @@ type ApprovalStandIn struct {
 	// State is upcoming, active, over (its last day passed) or ended (handed
 	// back before it).
 	State string `json:"state"`
+	// CanChange is kept equal to CanEnd for older clients.
+	CanChange bool `json:"can_change"`
 	// CanEdit: the caller may change who stands in, dates, or covered kinds.
 	CanEdit bool `json:"can_edit"`
 	// CanEnd: the caller may hand this stand-in back early.
@@ -228,6 +230,7 @@ func (s *approvalStandIns) load(ctx context.Context, q db.DBTX, today, id string
 		row.State = standInState(row, ended, today)
 		canEnd := (row.State == standInActive || row.State == standInUpcoming) &&
 			(scope.HasRole(approvalchain.IsAdminRole) || slices.Contains([]string{row.ApproverID, row.StandInID, row.CreatedByID}, scope.UserID))
+		row.CanChange = canEnd
 		row.CanEnd = canEnd
 		row.CanEdit = canEnd && !(row.StandInID == scope.UserID && row.ApproverID != scope.UserID)
 		out = append(out, row)
@@ -491,7 +494,7 @@ func (s *approvalStandIns) End(ctx context.Context, req EndApprovalStandInReques
 			WHERE id = $1 AND tenant_id = $2::uuid`, row.ID, scope.TenantID, scope.UserID); err != nil {
 			return err
 		}
-		ended.State, ended.CanEdit, ended.CanEnd = standInEnded, false, false
+		ended.State, ended.CanChange, ended.CanEdit, ended.CanEnd = standInEnded, false, false, false
 		if err := s.record(ctx, q, "update", ended, audit.Diff(standInAudit(row), standInAudit(&ended))); err != nil {
 			return err
 		}
