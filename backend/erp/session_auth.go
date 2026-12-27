@@ -17,6 +17,7 @@ import (
 
 	hrservice "github.com/LinearBits/linear-erp/internal/modules/hr/service"
 	"github.com/LinearBits/linear-erp/internal/platform/authcore/claims"
+	"github.com/LinearBits/linear-erp/internal/platform/entitypolicy"
 	apperr "github.com/LinearBits/linear-erp/internal/platform/errors"
 	platformhttp "github.com/LinearBits/linear-erp/internal/platform/http"
 	"github.com/LinearBits/linear-erp/internal/platform/identity"
@@ -100,8 +101,9 @@ var ownerOnlyPlatformFunctions = []string{
 
 func isOwnerOnlyPlatformPath(path string) bool {
 	p := strings.ToLower(strings.TrimSuffix(path, "/"))
-	if p == "/api/v1/entities/systemsetting" || strings.HasPrefix(p, "/api/v1/entities/systemsetting/") {
-		return true
+	if rest, ok := strings.CutPrefix(p, "/api/v1/entities/"); ok {
+		entity, _, _ := strings.Cut(rest, "/")
+		return entitypolicy.NormalizeEntity(entity) == "systemsetting"
 	}
 	fn, ok := strings.CutPrefix(p, "/api/v1/functions/")
 	return ok && slices.Contains(ownerOnlyPlatformFunctions, strings.TrimSpace(fn))
