@@ -3,6 +3,7 @@ import { MailIcon, PrinterIcon, SendIcon } from 'lucide-react';
 import { Btn, chromeText, cn, Skeleton, TextInput, useToast } from '@linearbits/sdk/ui';
 import { getEntity, listEntities } from '@erp-platform/api/client';
 import { useErpResource } from '@erp-platform/api/useErpResource';
+import { readUnlessRefused } from '@erp-platform/api/optionalRead';
 import { useErpCompany, useErpCurrency } from '@erp/hooks/useErpSession';
 import { LoadFailed } from '@erp/components/CommerceBlocks';
 import { ErpFormError } from '@erp/components/ErpFormError';
@@ -108,10 +109,11 @@ function PrintedReceiptBody({
       // Right after checkout the till knows every tender it took; a sale
       // reprinted later reads them from its payments.
       const ownTenders = receiptData?.saleId === saleId ? receiptData.tenders : null;
-      const [copy, saleRecord, companyRecord, payments] = await Promise.all([
-        printReceipt(saleId, serverLang),
-        getEntity('Sale', saleId).catch(() => null),
-        company?.id ? getEntity('Company', company.id).catch(() => null) : Promise.resolve(null),
+      // Read before the print is counted: a receipt without its amounts or the
+      // tax number is not worth a copy.
+      const [saleRecord, companyRecord, payments] = await Promise.all([
+        ownTenders ? getEntity('Sale', saleId).catch(() => null) : getEntity('Sale', saleId),
+        company?.id ? readUnlessRefused(getEntity('Company', company.id)) : Promise.resolve(null),
         ownTenders
           ? Promise.resolve(null)
           : listEntities('Payment', {
@@ -125,6 +127,7 @@ function PrintedReceiptBody({
               size: 50,
             }).catch(() => null),
       ]);
+      const copy = await printReceipt(saleId, serverLang);
       setIssued(copy);
       const currency =
         (typeof saleRecord?.['currency'] === 'string' && saleRecord['currency']) ||

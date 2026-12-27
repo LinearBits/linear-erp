@@ -15,6 +15,7 @@ import { listEntities } from '@erp-platform/api/client';
 import { useErpBootstrap } from '@erp/hooks/useErpSession';
 import { useErpResource } from '@erp-platform/api/useErpResource';
 import { Sheet } from '@erp/components/Sheet';
+import { countOf } from '@erp/kit/format';
 import type { ParkedTable } from '../lib/parked';
 import { listTableChecks } from '../lib/posHospitalityApi';
 
@@ -98,7 +99,14 @@ export function TableFloorPanel({
       }
     >
       <div className="flex flex-col gap-4">
-        <Field label="Guests">
+        <Field
+          label="Guests"
+          error={
+            guestCount.trim() !== '' && Number(guestCount) !== guests
+              ? `Enter a whole number, 1 or more. The table is set for ${guests} as it stands.`
+              : undefined
+          }
+        >
           <TextInput
             inputMode="numeric"
             value={guestCount}
@@ -121,7 +129,7 @@ export function TableFloorPanel({
           <Skeleton className="h-36 w-full" ariaLabel="Loading floor plan" />
         ) : (
           (floor.data?.tables ?? []).length > 0 && (
-            <div className="grid grid-cols-2 gap-2 sm:grid-cols-3">
+            <div role="group" aria-label="Tables" className="grid grid-cols-2 gap-2 sm:grid-cols-3">
               {(floor.data?.tables ?? []).map((tbl) => {
                 const id = String(tbl.id ?? '');
                 const label = pickRecordLabel(tbl) || 'Table';
@@ -151,10 +159,10 @@ export function TableFloorPanel({
                       <UtensilsCrossedIcon aria-hidden="true" className="size-3.5 text-ink3" />
                     </span>
                     <span className={cn(chromeText.xs, 'text-ink3')}>
-                      {cap > 0 ? `${cap} seats` : 'Table'}
+                      {cap > 0 ? countOf(cap, 'seat') : 'Table'}
                     </span>
                     {check && (
-                      <Chip tone="warn">{`${check.ticket_count} fired · ${check.item_count} items`}</Chip>
+                      <Chip tone="warn">{`${check.ticket_count} fired · ${countOf(check.item_count, 'item')}`}</Chip>
                     )}
                   </button>
                 );

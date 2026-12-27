@@ -39,7 +39,7 @@ import {
 } from '../lib/deliveries';
 import { documentPath, text } from '../lib/documents';
 import { errorText } from '../lib/format';
-import { readUnlessRefused } from '../lib/optionalRead';
+import { readUnlessRefused } from '@erp-platform/api/optionalRead';
 import { DeliverSheet } from './DeliverSheet';
 import { DeliveryPaper, DELIVERY_PAPER_TITLE, type DeliveryPaperKind } from './DeliveryPaper';
 import { DocumentActionSheet } from './DocumentActionSheet';

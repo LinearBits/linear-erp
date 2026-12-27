@@ -18,6 +18,7 @@ import { LoadFailed } from '@erp/components/HubParts';
 import { ErpSection, ErpSwitch } from '@erp/components/PageKit';
 import { isErased } from '@erp/components/PersonPrivacy';
 import { ConfirmDialog, Sheet, SheetCancel } from '@erp/components/Sheet';
+import { LoadFailed as RefreshFailed } from '@erp/components/CommerceBlocks';
 import {
   contactsKey,
   EMPTY_CONTACT,
@@ -79,7 +80,15 @@ export function ContactsSection({
         ) : undefined
       }
     >
-      {contacts.error ? (
+      {contacts.data && contacts.lastError && (
+        <RefreshFailed
+          quiet
+          what="the latest list of people"
+          error={contacts.lastError}
+          onRetry={contacts.reload}
+        />
+      )}
+      {contacts.error && !contacts.data ? (
         <LoadFailed
           bare
           title="Could not load the people at this customer."

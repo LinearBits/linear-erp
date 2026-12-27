@@ -60,7 +60,7 @@ import { IssueInvoiceSheet } from './IssueInvoiceSheet';
 import { PartInvoiceSheet } from './PartInvoiceSheet';
 import { useShipsTracked } from './ShipUnits';
 import { hasOpenLines, orderInvoiceLines } from '../lib/orderInvoicing';
-import { readUnlessRefused } from '../lib/optionalRead';
+import { readUnlessRefused } from '@erp-platform/api/optionalRead';
 import { DocumentPaper, paperCompany } from './DocumentPaper';
 import { DocumentPreview } from './DocumentPreview';
 import { OpenRecordPage } from './OpenRecordPage';

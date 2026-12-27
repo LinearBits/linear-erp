@@ -43,6 +43,10 @@ const BASES: readonly { readonly value: PoolBasis; readonly label: string }[] = 
   { value: 'equal', label: 'Equally' },
 ];
 
+/** Empty, or a number that is not below zero. */
+const isAmount = (typed: string) =>
+  typed.trim() === '' || (typedNumber(typed, decimalMark()) ?? -1) >= 0;
+
 const CELL_Y = 'py-[var(--erp-cell-y,0.4rem)]';
 const HEAD = cn(CELL_Y, 'erp-num ps-2 font-medium');
 
@@ -174,6 +178,9 @@ export function PoolCalculator({
               <Field
                 label="Pool"
                 hint={`Empty uses what is owed: ${money(totalOwed)}.`}
+                error={
+                  isAmount(pool.poolText) ? undefined : 'Enter an amount. It counts as 0 for now.'
+                }
                 className="w-44"
               >
                 <TextInput
@@ -356,6 +363,7 @@ function PoolRow({
             aria-label={`${basis === 'hours' ? 'Hours' : 'Points'} for ${name ?? 'employee'}`}
             inputMode="decimal"
             className={cn(INPUT_CLS, 'w-20 text-end tabular-nums')}
+            aria-invalid={!isAmount(basis === 'hours' ? member.hours : member.points) || undefined}
             value={basis === 'hours' ? member.hours : member.points}
             onChange={(e) =>
               onEdit(basis === 'hours' ? { hours: e.target.value } : { points: e.target.value })
