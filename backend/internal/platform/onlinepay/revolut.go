@@ -333,8 +333,11 @@ func (r *Revolut) Refund(ctx context.Context, secretKey string, req RefundReques
 		return nil, err
 	}
 	state := strings.ToLower(strings.TrimSpace(body.State))
-	if !revolutOrderID.MatchString(body.ID) || state == "failed" || state == "declined" || state == "cancelled" || state == "canceled" {
+	switch {
+	case !revolutOrderID.MatchString(body.ID):
 		return nil, errors.New("onlinepay: revolut did not make the refund")
+	case state == "failed" || state == "declined" || state == "cancelled" || state == "canceled":
+		return nil, refundNotMade(state)
 	}
 	amount, gotCurrency := body.amountAndCurrency()
 	if amount <= 0 {

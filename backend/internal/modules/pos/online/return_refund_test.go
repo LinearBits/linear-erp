@@ -84,8 +84,8 @@ func TestSettleReturnRefundJobCompletesPendingPaymentAndClearsRefundStatus(t *te
 	if got["refund_status"] != nil {
 		t.Fatalf("refund_status = %v, want nil (chk_payments_refund_status)", got["refund_status"])
 	}
-	if got["reference_number"] != "re_123" || got["gateway_transaction_id"] != "re_123" {
-		t.Fatalf("refund refs = %v / %v, want re_123", got["reference_number"], got["gateway_transaction_id"])
+	if got["reference_number"] != "re_123" {
+		t.Fatalf("refund reference = %v, want re_123", got["reference_number"])
 	}
 	if !strings.Contains(got["void_reason"].(string), "re_123") {
 		t.Fatalf("void_reason = %q, want provider refund id", got["void_reason"])

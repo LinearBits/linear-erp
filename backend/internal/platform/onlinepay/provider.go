@@ -54,6 +54,11 @@ func (e *ProviderError) Error() string {
 	return "onlinepay: the provider answered " + http.StatusText(e.Status) + ": " + e.Message
 }
 
+// refundNotMade is a provider's answer that the refund itself came to nothing.
+func refundNotMade(state string) error {
+	return &ProviderError{Status: http.StatusPaymentRequired, Code: "refund_" + state, Message: "the refund came to nothing (" + state + ")"}
+}
+
 // CheckoutState is where a payment on the provider's page stands.
 type CheckoutState string
 

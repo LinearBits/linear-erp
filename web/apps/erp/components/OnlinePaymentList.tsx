@@ -60,12 +60,19 @@ export interface OnlineRefundJob {
   readonly return_id?: string;
   readonly amount: string | number;
   readonly currency: string;
-  readonly status: 'pending' | 'done' | 'failed';
+  readonly status: 'pending' | 'running' | 'done' | 'failed' | 'cancelled';
   readonly provider_refund_id?: string;
   readonly problem?: string;
   readonly attempts: number;
   readonly created_at: string;
+  /** When a failed refund is tried again by itself; absent when it waits for a person. */
+  readonly next_try_at?: string;
 }
+
+const REFUND_JOB_STATUS: Partial<Record<OnlineRefundJob['status'], string>> = {
+  running: 'Being sent',
+  failed: 'Retry needed',
+};
 
 const ATTEMPTS = 'fn:getOnlinePaymentAttempts';
 const REFUND_JOBS = 'fn:getOnlineRefundJobs';
@@ -396,7 +403,9 @@ export function OnlineRefundJobs({ className }: { readonly className?: string })
       signal,
     ),
   );
-  const jobs = (read.data?.jobs ?? []).filter((job) => job.status !== 'done');
+  const jobs = (read.data?.jobs ?? []).filter(
+    (job) => job.status !== 'done' && job.status !== 'cancelled',
+  );
   if (!read.error && read.data && jobs.length === 0) return null;
 
   const retry = async (id: string) => {
@@ -442,7 +451,7 @@ export function OnlineRefundJobs({ className }: { readonly className?: string })
               <div className="min-w-0 flex-1 space-y-0.5">
                 <div className="flex flex-wrap items-center gap-2">
                   <Chip tone={job.status === 'failed' ? 'bad' : 'warn'} icon={null}>
-                    {job.status === 'failed' ? 'Retry needed' : 'Pending'}
+                    {REFUND_JOB_STATUS[job.status] ?? 'Pending'}
                   </Chip>
                   <span className={cn(chromeText.sm, 'erp-num text-ink')}>
                     {formatMoney(Number(job.amount) || 0, job.currency)}
@@ -453,8 +462,13 @@ export function OnlineRefundJobs({ className }: { readonly className?: string })
                   {job.attempts === 1 ? '' : 's'}
                 </p>
                 {job.problem && <p className={cn(chromeText.xs, 'm-0 text-bad')}>{job.problem}</p>}
+                {job.status === 'failed' && !job.next_try_at && (
+                  <p className={cn(chromeText.xs, 'm-0 text-ink3')}>
+                    It is no longer tried by itself. Press Retry refund once the problem is solved.
+                  </p>
+                )}
               </div>
-              {can('payment:edit') && (
+              {job.status !== 'running' && can('payment:edit') && (
                 <Btn
                   size="xs"
                   loading={busy === job.id}

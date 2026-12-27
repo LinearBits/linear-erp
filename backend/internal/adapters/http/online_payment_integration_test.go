@@ -51,6 +51,11 @@ type stripeSim struct {
 	refundKeys    map[string]string
 	refundCalls   int
 	refuseRefunds bool
+	// loseRefunds takes the refund and loses the answer; onRefund runs while the
+	// provider is being asked. brokenRefunds makes Stripe fail by itself.
+	loseRefunds   bool
+	brokenRefunds bool
+	onRefund      func()
 }
 
 type simSession struct {
@@ -78,6 +83,12 @@ func (s *simSession) json() string {
 
 func (s *stripeSim) Do(_ context.Context, r *http.Request) (*http.Response, error) {
 	s.mu.Lock()
+	onRefund := s.onRefund
+	s.mu.Unlock()
+	if onRefund != nil && r.URL.Path == "/v1/refunds" {
+		onRefund()
+	}
+	s.mu.Lock()
 	defer s.mu.Unlock()
 	answer := func(status int, body string) (*http.Response, error) {
 		return &http.Response{StatusCode: status, Body: io.NopCloser(strings.NewReader(body)), Header: http.Header{}}, nil
@@ -96,7 +107,11 @@ func (s *stripeSim) Do(_ context.Context, r *http.Request) (*http.Response, erro
 	if r.Method == http.MethodPost && r.URL.Path == "/v1/refunds" {
 		raw, _ := io.ReadAll(r.Body)
 		form, _ := url.ParseQuery(string(raw))
-		return answer(s.refund(key, r.Header.Get("Idempotency-Key"), form))
+		status, body := s.refund(key, r.Header.Get("Idempotency-Key"), form)
+		if s.loseRefunds {
+			return nil, fmt.Errorf("the answer was lost")
+		}
+		return answer(status, body)
 	}
 	path := strings.TrimPrefix(r.URL.Path, "/v1/checkout/sessions")
 	switch {
@@ -144,6 +159,9 @@ func (s *stripeSim) Do(_ context.Context, r *http.Request) (*http.Response, erro
 // refund gives money of a paid session back, once per idempotency key.
 func (s *stripeSim) refund(key, idem string, form url.Values) (int, string) {
 	s.refundCalls++
+	if s.brokenRefunds {
+		return 500, `{"error":{"type":"api_error","message":"Something went wrong."}}`
+	}
 	if s.refuseRefunds {
 		return 402, `{"error":{"code":"insufficient_funds","message":"Your balance is too low for this refund."}}`
 	}

@@ -4,6 +4,7 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"net/http"
 	"strings"
 
 	"github.com/jackc/pgx/v5"
@@ -53,6 +54,9 @@ func refundProblem(staff string, cause error) error {
 type refundRow struct {
 	id, attemptID, status string
 	minor                 int64
+	// unsure is a refund that was asked for before and got no answer: the
+	// money may have gone back then.
+	unsure bool
 }
 
 // maxPaidAttempts bounds the payments of one record a refund looks at.
@@ -203,11 +207,11 @@ func (s *Service) Refund(ctx context.Context, o RefundOrder) (*Refunded, error) 
 			return nil, rErr
 		}
 		if !reconciled {
-			return nil, s.refundFailed(ctx, provider, row.id, ErrAlreadyRefunded)
+			return nil, s.refundFailed(ctx, provider, row, ErrAlreadyRefunded)
 		}
 		return out, nil
 	default:
-		return nil, s.refundFailed(ctx, provider, row.id, err)
+		return nil, s.refundFailed(ctx, provider, row, err)
 	}
 	err = s.tx.WithTx(ctx, func(ctx context.Context, _ db.Tx) error {
 		locked, err := s.byID(ctx, a.ID, true)
@@ -263,6 +267,7 @@ func (s *Service) refundRow(ctx context.Context, attemptID, key string, minor in
 	case row.attemptID != attemptID || row.minor != minor:
 		return row, apperr.Conflict("this refund was asked for before with another amount")
 	}
+	row.unsure = row.status == "asked"
 	if row.status != "done" {
 		if _, err := q.Exec(ctx, `UPDATE online_payment_refunds SET status = 'asked', tries = tries + 1, updated_at = now()
 			WHERE tenant_id = $1 AND company_id = $2 AND id = $3`, scope.TenantID, scope.CompanyID, row.id); err != nil {
@@ -296,23 +301,27 @@ func (s *Service) refundDone(ctx context.Context, a *Attempt, refundID, provider
 
 // refundFailed keeps why the provider did not make a refund and says it for the
 // company's staff. Terminal refusals mark the row 'failed' so askedBack() stops
-// reserving its amount and future manual provider refunds still alert staff.
-func (s *Service) refundFailed(ctx context.Context, provider Provider, refundID string, cause error) error {
+// reserving its amount and future manual provider refunds still alert staff. An
+// answer that says nothing about an earlier try nobody heard back from leaves
+// the row 'asked'.
+func (s *Service) refundFailed(ctx context.Context, provider Provider, row refundRow, cause error) error {
 	staff := provider.Title() + " could not be reached. Try again in a minute."
 	terminal := false
 	var refused *ProviderError
 	switch {
+	case errors.As(cause, &refused) && (refused.Status >= http.StatusInternalServerError || refused.Status == http.StatusTooManyRequests):
+		staff = provider.Title() + " could not take the refund right now. Try again in a minute."
 	case errors.As(cause, &refused):
 		staff = provider.Title() + " refused the refund: " + refused.Message
 		terminal = true
 	case errors.Is(cause, ErrAlreadyRefunded):
 		staff = provider.Title() + " reports this payment was already refunded. Check the payment in " + provider.Title() + " before recording a refund."
-		terminal = true
+		terminal = !row.unsure
 	case errors.Is(cause, ErrBusy):
 		staff = provider.Title() + " is still working on this refund. Try again in a minute."
 	case errors.Is(cause, ErrKeyRefused), errors.Is(cause, ErrKeyPermission):
 		staff = provider.Title() + " did not accept the stored key for a refund. Check the key in Settings, or give the money back in " + provider.Title() + "."
-		terminal = true
+		terminal = !row.unsure
 	}
 	logging.LogInfraWarning(ctx, "onlinepay.refund_failed", "onlinepay.Service.Refund", "refund", cause)
 	scope := tenant.FromContext(ctx)
@@ -321,7 +330,7 @@ func (s *Service) refundFailed(ctx context.Context, provider Provider, refundID 
 		status = "failed"
 	}
 	if _, err := db.Querier(ctx, s.pool).Exec(ctx, `UPDATE online_payment_refunds SET status = $4, problem = $5, updated_at = now()
-		WHERE tenant_id = $1 AND company_id = $2 AND id = $3`, scope.TenantID, scope.CompanyID, refundID, status, staff); err != nil {
+		WHERE tenant_id = $1 AND company_id = $2 AND id = $3`, scope.TenantID, scope.CompanyID, row.id, status, staff); err != nil {
 		logging.LogInfraWarning(ctx, "onlinepay.refund_note_failed", "onlinepay.Service.Refund", "note", err)
 	}
 	return refundProblem(staff, cause)
@@ -349,7 +358,7 @@ func (s *Service) refundAcrossAttempts(ctx context.Context, provider Provider, o
 		paymentID string
 		currency  string
 		minor     int64
-		rowID     string
+		row       refundRow
 	}
 	var plan []slice
 	var remaining int64
@@ -394,7 +403,7 @@ func (s *Service) refundAcrossAttempts(ctx context.Context, provider Provider, o
 			if err != nil {
 				return err
 			}
-			plan = append(plan, slice{attemptID: a.ID, paymentID: a.ProviderPaymentID, currency: a.Currency, minor: take, rowID: row.id})
+			plan = append(plan, slice{attemptID: a.ID, paymentID: a.ProviderPaymentID, currency: a.Currency, minor: take, row: row})
 			remaining -= take
 		}
 		if remaining > 0 {
@@ -408,9 +417,9 @@ func (s *Service) refundAcrossAttempts(ctx context.Context, provider Provider, o
 	var lastID, lastPayment string
 	var refundedTotal int64
 	for _, sl := range plan {
-		refund, rErr := provider.Refund(ctx, key, RefundRequest{Key: sl.rowID, PaymentID: sl.paymentID, AmountMinor: sl.minor, Currency: sl.currency})
+		refund, rErr := provider.Refund(ctx, key, RefundRequest{Key: sl.row.id, PaymentID: sl.paymentID, AmountMinor: sl.minor, Currency: sl.currency})
 		if rErr != nil {
-			return nil, s.refundFailed(ctx, provider, sl.rowID, rErr)
+			return nil, s.refundFailed(ctx, provider, sl.row, rErr)
 		}
 		lastID, lastPayment = refund.ID, sl.paymentID
 		refundedTotal += sl.minor
@@ -419,7 +428,7 @@ func (s *Service) refundAcrossAttempts(ctx context.Context, provider Provider, o
 			if err != nil || locked == nil {
 				return cmpErr(err, "the payment is gone")
 			}
-			return s.refundDone(ctx, locked, sl.rowID, refund.ID)
+			return s.refundDone(ctx, locked, sl.row.id, refund.ID)
 		}); err != nil {
 			return nil, err
 		}

@@ -87,7 +87,7 @@ After that, an invoice opened from a shared link or from the customer's own page
 
 ## Known limits
 
-- An online order paid on the page books its tax when the till rings it up, not when the card is charged. Stripe's processing fee is displayed on captured payment attempts (not auto-posted as a separate journal, to avoid double-booking against **Card payout**). Returns of prepaid online orders queue card refund jobs processed outside the database transaction and visible under **Settings > Online payments** with **Retry**.
+- An online order paid on the page books its tax when the till rings it up, not when the card is charged. Stripe's processing fee is displayed on captured payment attempts (not auto-posted as a separate journal, to avoid double-booking against **Card payout**). Returns of prepaid online orders queue card refund jobs processed outside the database transaction and visible under **Settings > Online payments** with **Retry**. A refund that fails is tried again by itself for almost two days, then waits for **Retry**. Under **Returns**, one can be marked as given back by hand only when the card certainly did not get it, which also ends the card refund.
 - A till that is offline cannot complete an order that was paid online.
 - An offline sale or return that arrives after an approved stock count is now offset with a reconciliation adjustment so stock on hand matches the shelf count; tracked serial/batch items that already recorded unit differences raise a warning log for review.
 - A layaway of an archived bundle can now be collected without restoring the bundle first.

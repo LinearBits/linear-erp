@@ -94,10 +94,12 @@ func (s *Service) settleReturnRefundJob(ctx context.Context, job onlinepay.Refun
 		}
 		if job.Purpose == onlinepay.PurposeOrder && job.ReferenceID != "" && (settled > 0 || job.SaleID == "") {
 			q := db.Querier(txCtx, s.deps.DB)
+			// The sale took this money of what the guest paid, and gives it back.
 			if _, err := q.Exec(txCtx, `UPDATE online_orders
-				SET refunded_amount = refunded_amount + $4, updated_at = $5
+				SET refunded_amount = refunded_amount + LEAST(sale_paid_amount, $4::numeric),
+					sale_paid_amount = sale_paid_amount - LEAST(sale_paid_amount, $4::numeric), updated_at = $5
 				WHERE tenant_id = $1 AND company_id = $2 AND id = $3`,
-				scope.TenantID, scope.CompanyID, job.ReferenceID, job.Amount.InexactFloat64(), now); err != nil {
+				scope.TenantID, scope.CompanyID, job.ReferenceID, job.Amount.String(), now); err != nil {
 				return fmt.Errorf("record refunded amount on online order: %w", err)
 			}
 		}
@@ -119,6 +121,7 @@ func (s *Service) settleReturnRefundPayment(ctx context.Context, job onlinepay.R
 		"payment_method": plugincaps.PrepaidOrderTender,
 		"status":         "pending",
 		"__skip_total":   true,
+		"__fields":       []string{"id", "raw_payload", "void_reason"},
 	}, 50, 0)
 	if err != nil {
 		return 0, fmt.Errorf("find pending prepaid return refund payment: %w", err)
@@ -146,7 +149,6 @@ func (s *Service) settleReturnRefundPayment(ctx context.Context, job onlinepay.R
 		}
 		if back.ProviderRefundID != "" {
 			patch["reference_number"] = back.ProviderRefundID
-			patch["gateway_transaction_id"] = back.ProviderRefundID
 		}
 		if _, err := s.deps.CRUD.Update(ctx, "Payment", crud.Stringify(row["id"]), patch); err != nil {
 			return 0, fmt.Errorf("settle prepaid return refund payment: %w", err)
