@@ -12,6 +12,7 @@ import (
 	"time"
 
 	"github.com/LinearBits/linear-bits/shared/safe"
+
 	"github.com/LinearBits/linear-erp/internal/modules/workflow/nodes"
 	"github.com/LinearBits/linear-erp/internal/modules/workflow/nodes/flowcontrol"
 	"github.com/LinearBits/linear-erp/internal/modules/workflow/redact"
