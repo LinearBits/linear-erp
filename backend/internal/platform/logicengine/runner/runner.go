@@ -64,6 +64,16 @@ func OwnTexts(ctx context.Context, logicKey string) ([]string, error) {
 	return reader.OwnTexts(ctx, logicKey)
 }
 
+// Title is the name people know the rule under logicKey by, or the key itself.
+func Title(logicKey string) string {
+	if reader, ok := executorAs[interface{ Title(logicKey string) string }](); ok {
+		if title := reader.Title(logicKey); title != "" {
+			return title
+		}
+	}
+	return logicKey
+}
+
 // Registry stores the currently wired logic executor.
 type Registry struct {
 	mu   sync.RWMutex

@@ -97,6 +97,15 @@ func (a *logicRunnerAdapter) OwnTexts(ctx context.Context, logicKey string) ([]s
 	return textsOf(live)
 }
 
+// Title is the rule's name in the catalogue.
+func (a *logicRunnerAdapter) Title(logicKey string) string {
+	entry := LogicCatalogOrCustomEntry(logicKey)
+	if entry == nil {
+		return ""
+	}
+	return entry.Title
+}
+
 // textsOf are the texts written out in a rule's tables and in the settings of
 // its steps.
 func textsOf(live *logicsvc.Source) ([]string, error) {
