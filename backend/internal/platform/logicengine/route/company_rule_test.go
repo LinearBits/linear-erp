@@ -18,12 +18,15 @@ type ruleRunner struct {
 	output map[string]any
 	err    error
 	input  map[string]any
+	// decides is false when somebody only asked what the rule would say.
+	decides bool
 }
 
 func (r *ruleRunner) OwnTexts(context.Context, string) ([]string, error) { return r.texts, nil }
 
-func (r *ruleRunner) Execute(_ context.Context, _ string, input map[string]any, _ string) (*runner.Result, error) {
+func (r *ruleRunner) Execute(ctx context.Context, _ string, input map[string]any, _ string) (*runner.Result, error) {
 	r.input = input
+	_, r.decides = runner.SubjectOf(ctx)
 	return &runner.Result{Output: r.output, Trace: map[string]any{"source": "company"}}, r.err
 }
 
@@ -82,5 +85,23 @@ func TestTheRuleSpeaksForTheRecordsItNames(t *testing.T) {
 		if got, err := (CompanyRule{}).Names(t.Context(), recordType); got != want || err != nil {
 			t.Errorf("names %s = %v, %v", recordType, got, err)
 		}
+	}
+}
+
+// The rule is told which record it routes, and decides about it. A preview
+// asks the same and decides nothing.
+func TestTheRuleIsToldWhichRecordItRoutes(t *testing.T) {
+	ctx := approvalchain.ForRecord(tenant.WithScope(t.Context(), tenant.Scope{TenantID: "t1", CompanyID: "c1"}), "inv-1")
+	rule := &ruleRunner{output: map[string]any{"primary_approver_role": "supervisor"}}
+	runner.Register(rule)
+	t.Cleanup(func() { runner.Register(nil) })
+	if _, err := (CompanyRule{}).Route(ctx, roleRows{}, approvalchain.RecordSupplierBill, 750); err != nil {
+		t.Fatal(err)
+	}
+	if rule.input["entity_id"] != "inv-1" || !rule.decides {
+		t.Errorf("the rule was asked with %v, deciding = %v", rule.input, rule.decides)
+	}
+	if PreviewApprovalRoute(ctx, approvalchain.RecordSupplierBill, "inv-1", 750, ""); rule.decides {
+		t.Error("a preview decides about the record")
 	}
 }

@@ -6,6 +6,7 @@ import (
 	"log/slog"
 	"slices"
 	"strings"
+	"time"
 
 	"github.com/LinearBits/linear-erp/internal/platform/approvalchain"
 	"github.com/LinearBits/linear-erp/internal/platform/logging"
@@ -32,7 +33,8 @@ func (CompanyRule) Names(ctx context.Context, recordType string) (bool, error) {
 // decides. A rule that cannot be worked out sends the record to the default
 // approvers, as for a record that is submitted to it.
 func (CompanyRule) Route(ctx context.Context, repo plugincaps.CRUDPort, recordType string, amount float64) (*approvalchain.Chain, error) {
-	decided := PreviewApprovalRoute(ctx, recordType, "", amount, tenant.FromContext(ctx).Role)
+	input := approvalRouteInput(recordType, approvalchain.RecordID(ctx), amount, tenant.FromContext(ctx).Role)
+	decided := evaluateApprovalRouteTable(ctx, recordType, input, time.Now())
 	if decided.AutoApprove {
 		return nil, nil
 	}

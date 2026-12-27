@@ -106,7 +106,7 @@ func activeChains(ctx context.Context, repo plugincaps.CRUDPort, recordType stri
 // are the users who may not decide the request. It must run in the
 // transaction that submits the record.
 func Route(ctx context.Context, repo plugincaps.CRUDPort, recordType, recordID, reference string, amount float64, requesterIDs []string, now time.Time) (map[string]any, error) {
-	chain, err := Match(ctx, repo, recordType, amount)
+	chain, err := Match(ForRecord(ctx, recordID), repo, recordType, amount)
 	if err != nil || chain == nil {
 		return nil, err
 	}

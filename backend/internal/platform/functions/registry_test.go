@@ -11,6 +11,7 @@ import (
 
 	apperr "github.com/LinearBits/linear-erp/internal/platform/errors"
 	"github.com/LinearBits/linear-erp/internal/platform/logging"
+	"github.com/LinearBits/linear-erp/internal/platform/logicengine/runner"
 )
 
 func findInfraEvent(t *testing.T, logs string, event string) map[string]any {
@@ -245,5 +246,22 @@ func TestRegistry_ReadOnly(t *testing.T) {
 	}
 	if p, _ := reg.GetPermission("listThings"); !p.AllowAll {
 		t.Errorf("WithReadOnly must compose with WithAllowAll, got %+v", p)
+	}
+}
+
+// What a rule answers while somebody only looks is a preview: it is not kept
+// as a decision about the record.
+func TestDispatch_AReadOnlyFunctionOnlyAsksARule(t *testing.T) {
+	reg := NewRegistry()
+	decides := func(ctx context.Context, _ json.RawMessage) (any, error) {
+		_, decides := runner.SubjectOf(ctx)
+		return decides, nil
+	}
+	reg.RegisterFunc("previewThing", decides, WithReadOnly())
+	reg.RegisterFunc("updateThing", decides)
+	for name, want := range map[string]bool{"previewThing": false, "updateThing": true} {
+		if got, err := reg.Dispatch(t.Context(), name, nil); err != nil || got != want {
+			t.Errorf("%s decides = %v, %v; want %v", name, got, err, want)
+		}
 	}
 }

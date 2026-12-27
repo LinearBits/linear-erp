@@ -37,10 +37,14 @@ var askedHere = []string{
 	RecordSupplierBill, RecordSupplierPayment, RecordCustomerRefund,
 }
 
+// AskedOnceNamed reports whether the approval rule is asked about recordType
+// only when it names it.
+func AskedOnceNamed(recordType string) bool { return slices.Contains(askedHere, recordType) }
+
 // ruleFor is the company's approval rule when it speaks for recordType, else nil.
 func ruleFor(ctx context.Context, recordType string) (Rule, error) {
 	set := companyRule.Load()
-	if set == nil || !slices.Contains(askedHere, recordType) {
+	if set == nil || !AskedOnceNamed(recordType) {
 		return nil, nil
 	}
 	names, err := (*set).Names(ctx, recordType)

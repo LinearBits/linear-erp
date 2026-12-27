@@ -15,6 +15,7 @@ import (
 
 	apperr "github.com/LinearBits/linear-erp/internal/platform/errors"
 	"github.com/LinearBits/linear-erp/internal/platform/logging"
+	"github.com/LinearBits/linear-erp/internal/platform/logicengine/runner"
 	"github.com/LinearBits/linear-erp/internal/platform/observability"
 	"github.com/LinearBits/linear-erp/internal/platform/plugincaps"
 )
@@ -66,7 +67,7 @@ type Registry struct {
 	// for those that said (WithBranchChoice, WithWholeCompany).
 	branches map[string]BranchRule
 	// records holds the record a call is about, for the functions that said
-	// (WithRecord).
+	// (WithRecord, WithoutRecord).
 	records map[string]RecordKey
 	// payloads holds the type each function decodes its payload into
 	// (RegisterTyped).
@@ -271,6 +272,7 @@ func (r *Registry) Dispatch(ctx context.Context, name string, payload json.RawMe
 	call := r.callLocked(name)
 	permission := call.Permission
 	guard := r.guard
+	_, readOnly := r.readOnly[name]
 	r.mu.RUnlock()
 	if !ok {
 		return nil, fmt.Errorf("function %q not found: %w", name, ErrFunctionNotFound)
@@ -282,6 +284,9 @@ func (r *Registry) Dispatch(ctx context.Context, name string, payload json.RawMe
 
 	ctx = plugincaps.WithGate(ctx, plugincaps.Gate{Resource: permission.Resource, Action: permission.Action})
 	ctx = plugincaps.WithCallRegister(ctx, sync.OnceValue(func() string { return registerNamed(payload) }))
+	if readOnly {
+		ctx = runner.OnlyAsking(ctx)
+	}
 	var result any
 	var err error
 	if guard != nil {
