@@ -280,7 +280,7 @@ A company adds its own fields to customers, suppliers, products, employees, sale
 
 ### Background jobs
 
-Daily jobs (subscription renewals, revenue recognition, recurring journals, till reconciliation, depreciation) record each run in `job_runs`. A run the server missed because it was off is done when it starts, and a failed one is tried again after 5, 15 and 60 minutes. The platform console's Health tab shows the last and next run and can start one. A daily job must therefore cover everything due so far and be safe to repeat.
+Daily jobs (subscription renewals, revenue recognition, recurring journals, till reconciliation, depreciation) record each run in `job_runs`. A run the server missed because it was off is done when it starts, and a failed one is tried again after 5, 15 and 60 minutes. The platform console's Health tab shows the last and next run and can start one. A job named in `JOBS_ON_HOLD` runs only when an operator starts it there. A daily job must therefore cover everything due so far and be safe to repeat.
 
 A job and an event belong to no company until they say so. Before a job works for a company it asks `pluginkit.CompanyHasApps`, which counts the company's own app switches before those of the workspace. `events.WithSubscriberPluginGate` asks the same for the company of an event. A skipped event never comes back, so only what makes something new is gated: a void, a return or a departure undoes what the app did while it was on, also while it is off. A capability works the same way: `pluginkit.Resolve` answers unavailable for an app that is off, and `pluginkit.ResolveToUndo` reaches it all the same, for a step that takes back or finishes what the app did before.
 

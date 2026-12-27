@@ -67,6 +67,8 @@ interface PlatformBackgroundJob {
   readonly nextRun?: string;
   readonly attempts?: number;
   readonly canRun?: boolean;
+  /** Waits for an operator to start it (JOBS_ON_HOLD). */
+  readonly onHold?: boolean;
 }
 
 export interface PlatformOperationsBacklog {

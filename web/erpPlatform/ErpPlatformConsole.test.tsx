@@ -561,6 +561,16 @@ describe('Scheduled jobs', () => {
     );
   });
 
+  it('says that a job on hold waits for somebody to start it', () => {
+    const { nextRun: _, ...held } = { ...failed, onHold: true };
+    reads.set('platform:system-health', { data: { jobs: [held] } });
+    render(<ErpPlatformConsole tab="health" canManage />);
+    fireEvent.click(screen.getByRole('button', { name: 'Inspect worker subscription-renewals' }));
+    const detail = within(screen.getByRole('dialog', { name: 'subscription-renewals' }));
+    expect(detail.getByText('On hold until somebody starts it')).toBeTruthy();
+    expect(detail.getByRole<HTMLButtonElement>('button', { name: 'Run now' }).disabled).toBe(false);
+  });
+
   it('offers no run for a worker without a schedule, and none to viewers', () => {
     reads.set('platform:system-health', { data: { jobs: [failed, { name: 'outbox-poller' }] } });
     render(<ErpPlatformConsole tab="health" />);

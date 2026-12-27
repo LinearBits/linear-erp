@@ -177,6 +177,7 @@ type configRaw struct {
 	ArchivalIntervalHours         int    `env:"ARCHIVAL_INTERVAL_HOURS"            envDefault:"24"`
 	ArchivalRetentionDays         int    `env:"ARCHIVAL_RETENTION_DAYS"            envDefault:"365"`
 	ArchivalTables                string `env:"ARCHIVAL_TABLES"                    envDefault:"audit_logs"`
+	JobsOnHold                    string `env:"JOBS_ON_HOLD"                       envDefault:""`
 	WorkspaceErasureEnabled       bool   `env:"WORKSPACE_ERASURE_ENABLED"          envDefault:"false"`
 	WorkspaceDeletionGraceDays    int    `env:"WORKSPACE_DELETION_GRACE_DAYS"      envDefault:"30"`
 	WorkspaceExportKeepDays       int    `env:"WORKSPACE_EXPORT_KEEP_DAYS"         envDefault:"7"`
@@ -390,6 +391,8 @@ func (raw *configRaw) asConfig() Config {
 		ArchivalInterval:        time.Duration(raw.ArchivalIntervalHours) * time.Hour,
 		ArchivalRetentionDays:   raw.ArchivalRetentionDays,
 		ArchivalTables:          raw.ArchivalTables,
+
+		JobsOnHold: ParseCSV(raw.JobsOnHold),
 
 		WorkspaceErasureEnabled:    raw.WorkspaceErasureEnabled,
 		WorkspaceDeletionGraceDays: raw.WorkspaceDeletionGraceDays,

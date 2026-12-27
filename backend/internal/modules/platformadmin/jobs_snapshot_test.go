@@ -30,6 +30,17 @@ func TestSnapshotsMergesRunnerAndHealthStore(t *testing.T) {
 	}
 }
 
+func TestAJobOnHoldSaysSo(t *testing.T) {
+	if err := jobs.Hold([]string{"depreciation-run"}); err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(func() { _ = jobs.Hold(nil) })
+	got := withRecordedRuns([]BackgroundJobSnapshot{{Name: "depreciation-run"}, {Name: "subscription-renewals"}}, nil, time.Now())
+	if !got[0].OnHold || got[1].OnHold {
+		t.Fatalf("jobs = %+v, want only the first on hold", got)
+	}
+}
+
 func TestListBackgroundJobsUsesLister(t *testing.T) {
 	if got := listBackgroundJobs(); len(got) != 0 {
 		t.Fatalf("unset lister = %#v", got)

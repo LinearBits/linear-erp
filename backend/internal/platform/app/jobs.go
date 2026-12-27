@@ -42,6 +42,9 @@ func startBackgroundJobs(
 	services *ModuleServices,
 	moduleRegistry *ModuleRegistry,
 ) (*jobs.Runner, error) {
+	if err := jobs.Hold(cfg.JobsOnHold); err != nil {
+		return nil, err
+	}
 	runner := jobs.NewRunner()
 
 	var (
