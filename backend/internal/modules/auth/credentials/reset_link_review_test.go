@@ -9,6 +9,7 @@ import (
 	"golang.org/x/crypto/bcrypt"
 
 	"github.com/LinearBits/linear-erp/internal/modules/auth/types"
+	platformauth "github.com/LinearBits/linear-erp/internal/platform/authcore"
 	apperr "github.com/LinearBits/linear-erp/internal/platform/errors"
 )
 
@@ -20,7 +21,7 @@ type countingLockout struct {
 
 func (l *countingLockout) Check(context.Context, string) error {
 	if l.locked {
-		return apperr.RateLimited("account locked")
+		return &platformauth.AccountLockedError{}
 	}
 	return nil
 }
@@ -133,5 +134,14 @@ func TestVerifyManagerPassword_SharesLoginLockout(t *testing.T) {
 	_, err = svc.verifyManagerPassword(context.Background(), "t1", "mgr@example.com", "Manager-Pass-1!", "")
 	if apperr.HTTPStatus(err) != http.StatusForbidden {
 		t.Fatalf("locked account: %v, want the generic invalid-credentials refusal", err)
+	}
+}
+
+// An outage of the lockout store says nothing about the password.
+func TestVerifyManagerPassword_LockoutOutageIsNotAWrongPassword(t *testing.T) {
+	svc := newTestService(t, Deps{Users: &fakeUsers{}, Lockout: platformauth.NewRedisLoginLockout(nil, 0, 0, 0)})
+	_, err := svc.verifyManagerPassword(context.Background(), "t1", "mgr@example.com", "Manager-Pass-1!", "")
+	if apperr.HTTPStatus(err) != http.StatusServiceUnavailable {
+		t.Fatalf("lockout store down: %v, want service unavailable", err)
 	}
 }

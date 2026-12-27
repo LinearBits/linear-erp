@@ -12,6 +12,7 @@ import (
 	"golang.org/x/crypto/bcrypt"
 
 	"github.com/LinearBits/linear-erp/internal/modules/auth/types" //nolint:depguard
+	platformauth "github.com/LinearBits/linear-erp/internal/platform/authcore"
 	apperr "github.com/LinearBits/linear-erp/internal/platform/errors"
 	"github.com/LinearBits/linear-erp/internal/platform/identity"
 	"github.com/LinearBits/linear-erp/internal/platform/logging"
@@ -215,7 +216,11 @@ func (s *Service) verifyManagerPassword(ctx context.Context, tenantID, email, pa
 	// password. A locked account answers like a wrong password.
 	if s.lockout != nil {
 		if err := s.lockout.Check(ctx, email); err != nil {
-			return nil, invalid
+			var locked *platformauth.AccountLockedError
+			if errors.As(err, &locked) {
+				return nil, invalid
+			}
+			return nil, err
 		}
 	}
 	user, err := s.userRepo.FindByEmail(ctx, email)
