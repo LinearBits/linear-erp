@@ -18,6 +18,7 @@ import { useErpPrefsSlice } from '@erp/hooks/useErpPrefs';
 import { useErpBootstrap, useErpCan, useErpCurrency } from '@erp/hooks/useErpSession';
 import { ButtonLink } from '@erp/components/ButtonLink';
 import { ErpPage } from '@erp/components/ErpPage';
+import { CustomWidgetsSection } from '@erp/components/customWidgets/CustomWidgetsSection';
 import { FieldValue } from '@erp/components/FieldValue';
 import { KpiStripSkeleton, LoadFailed as RefreshFailed } from '@erp/components/CommerceBlocks';
 import { HubLink, KpiRow, LoadFailed } from '@erp/components/HubParts';
@@ -380,6 +381,8 @@ export default function CollaborationHubPage() {
         ) : (
           projectsOn && projectsSection
         )}
+
+        <CustomWidgetsSection dashboardKey="collaboration" currency={currency} />
       </ErpStack>
     </ErpPage>
   );

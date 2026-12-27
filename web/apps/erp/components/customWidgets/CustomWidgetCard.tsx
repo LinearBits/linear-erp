@@ -16,15 +16,16 @@ import { TrendChart } from '@erp/components/charts/TrendChart';
 import { countOf, formatCount, formatMoney, formatPercent } from '@erp/kit/format';
 import { humanize } from '@erp/kit/entity';
 import { num, shareOfMax } from '@erp/kit/salesAnalytics';
-import { dashboardPeriod, type DashboardPeriod } from '../lib/dashboardData';
 import {
+  dashboardPeriod,
   isNavigationWidgetType,
   WIDGET_ENTITY_OPTIONS,
   WIDGET_PAGE_OPTIONS,
   WIDGET_PERIOD_OPTIONS,
+  type DashboardPeriod,
   type RemoteWidgetBatchResult,
   type WidgetInstanceRecord,
-} from '../lib/dashboardDesigner';
+} from '@erp/kit/customWidgets';
 import {
   buildCustomTrendPoints,
   buildPivotRows,
@@ -34,7 +35,7 @@ import {
   resolveCustomPageRoute,
   statementFigures,
   summarizeKpiGridRows,
-} from '../lib/customWidgetData';
+} from '@erp/kit/customWidgetData';
 import { NavigationWidgetBody, RecordListBody } from './CustomWidgetLists';
 import { WidgetFrame } from './WidgetFrame';
 import { WidgetError, WidgetSkeleton } from './WidgetStates';

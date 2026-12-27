@@ -4,7 +4,7 @@ import type { LucideIcon } from 'lucide-react';
 import { chromeText, cn, focusRing } from '@linearbits/sdk/ui';
 import { PanelBoundary } from '@erp/components/PanelBoundary';
 import { SeeAll } from '@erp/components/CommerceBlocks';
-import type { WidgetSpan } from '../lib/dashboardLayout';
+import type { WidgetSpan } from '@erp/kit/customWidgets';
 
 /** How many columns of the three-column board (`WidgetBoardGrid`) a widget takes. */
 export const SPAN_CLASS: Readonly<Record<WidgetSpan, string>> = {

@@ -158,7 +158,7 @@ export const fails =
 
 /** The names of the calls that change something, in order. */
 export const writes = (): readonly string[] =>
-  state.calls.map(({ name }) => name).filter((name) => /^(POST|PUT|DELETE) /.test(name));
+  state.calls.map(({ name }) => name).filter((name) => /^(POST|PUT|PATCH|DELETE) /.test(name));
 
 /** What was sent with the last call of that name. */
 export const sent = (name: string): Body | undefined =>

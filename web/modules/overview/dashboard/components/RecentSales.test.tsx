@@ -7,7 +7,7 @@ import { afterEach, describe, expect, it, vi } from 'vitest';
 import { formatDate, formatDateTime } from '@erp/kit/format';
 import type { WidgetInstanceRecord } from '../lib/dashboardDesigner';
 import { shapeDashboard } from '../lib/dashboardData';
-import { RecordListBody } from './CustomWidgetLists';
+import { RecordListBody } from '@erp/components/customWidgets/CustomWidgetLists';
 import { LatestSalesWidget } from './SalesListWidgets';
 import type { SalesContext } from './SalesWidgets';
 

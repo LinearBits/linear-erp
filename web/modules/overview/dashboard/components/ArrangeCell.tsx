@@ -10,7 +10,7 @@ import { chromeText, cn } from '@linearbits/sdk/ui';
 import { createRuntimeToken } from '@/lib/runtime/appRuntimeTypes';
 import { useAppRuntime } from '@/lib/runtime/RuntimeContext';
 import { canResize, type DashboardWidgetId, type WidgetSpan } from '../lib/dashboardLayout';
-import { SPAN_CLASS } from './WidgetFrame';
+import { SPAN_CLASS } from '@erp/components/customWidgets/WidgetFrame';
 import { IconButton, SpanPicker } from './ArrangeControls';
 
 const DRAG_TYPE = 'application/x-erp-dashboard-cell';

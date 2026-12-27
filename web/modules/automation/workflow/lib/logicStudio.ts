@@ -452,6 +452,28 @@ export async function saveLogicTemplate(
   });
 }
 
+/** `PATCH /logic/templates/{id}`: renames a company-saved rule template. */
+export async function renameLogicTemplate(
+  templateId: string,
+  name: string,
+  description?: string,
+): Promise<void> {
+  await erpRequest(tenantPath(`/logic/templates/${encodeURIComponent(templateId)}`), {
+    method: 'PATCH',
+    body: {
+      name: name.trim(),
+      ...(description !== undefined ? { description: description.trim() } : {}),
+    },
+  });
+}
+
+/** `DELETE /logic/templates/{id}`: deletes a company-saved rule template. */
+export async function deleteLogicTemplate(templateId: string): Promise<void> {
+  await erpRequest(tenantPath(`/logic/templates/${encodeURIComponent(templateId)}`), {
+    method: 'DELETE',
+  });
+}
+
 /** Has a rule asked, or not. `flag` is the setting its switch is kept in. */
 export async function setRuleSwitch(flag: string, on: boolean): Promise<void> {
   await callErpFunction('setWorkflowRuleSwitches', { [flag]: on });

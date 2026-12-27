@@ -178,4 +178,25 @@ describe('A customer segment', () => {
     show();
     expect(screen.getByText('This segment was not found')).toBeTruthy();
   });
+
+  it('supports filtering by customer birthday month or upcoming days', async () => {
+    mocks.call.mockResolvedValue({ customers: 4, avg_spent: 100, avg_orders: 1 });
+    show();
+    await press('Add a rule');
+    fireEvent.change(screen.getByLabelText('Rule 1: about'), { target: { value: 'birthday' } });
+    await press('Save rules');
+    expect(mocks.call).toHaveBeenLastCalledWith('setSegmentRules', {
+      segment_id: 's1',
+      match: 'all',
+      rules: [{ field: 'birthday', op: 'this_month' }],
+    });
+    fireEvent.change(screen.getByLabelText('Rule 1: asks'), { target: { value: 'within' } });
+    fireEvent.change(screen.getByLabelText('Rule 1: days'), { target: { value: '14' } });
+    await press('Save rules');
+    expect(mocks.call).toHaveBeenLastCalledWith('setSegmentRules', {
+      segment_id: 's1',
+      match: 'all',
+      rules: [{ field: 'birthday', op: 'within', days: 14 }],
+    });
+  });
 });

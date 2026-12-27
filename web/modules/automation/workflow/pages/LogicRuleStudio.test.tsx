@@ -83,6 +83,48 @@ describe('the examples and the switch of a rule', () => {
     expect(cell('Row 1 Amount of the sale value').value).toBe('1');
   });
 
+  it('renames and deletes a saved company example, without offering those on built-ins', async () => {
+    answers({
+      'GET /logic/templates': () => ({
+        templates: [
+          {
+            id: 'variant:simple',
+            logicKey: PRICES,
+            name: 'Simple prices',
+            hasTable: true,
+            installable: true,
+          },
+          {
+            id: 'tenant:saved-1',
+            logicKey: PRICES,
+            name: 'Holiday pricing',
+            hasTable: true,
+            installable: true,
+          },
+        ],
+      }),
+      'PATCH /logic/templates/tenant%3Asaved-1': () => ({
+        id: 'tenant:saved-1',
+        name: 'Winter pricing',
+      }),
+      'DELETE /logic/templates/tenant%3Asaved-1': () => ({ deleted: true }),
+    });
+    await openRule(`?rule=${PRICES}`);
+    expect(screen.queryByRole('button', { name: 'Rename Simple prices' })).toBeNull();
+    expect(screen.queryByRole('button', { name: 'Delete Simple prices' })).toBeNull();
+
+    await press('Rename Holiday pricing');
+    const dialog = screen.getByRole('dialog', { name: 'Rename saved example' });
+    fireEvent.change(screen.getByLabelText('Name'), { target: { value: 'Winter pricing' } });
+    await press('Save name', dialog);
+    expect(writes()).toContain('PATCH /logic/templates/tenant%3Asaved-1');
+
+    await press('Delete Holiday pricing');
+    const confirm = screen.getByRole('alertdialog');
+    await press('Delete', confirm);
+    expect(writes()).toContain('DELETE /logic/templates/tenant%3Asaved-1');
+  });
+
   /** A rule of the ERP that the company can have asked or not. */
   const switchable = (key: string, flag: string, over: () => object) =>
     answers({

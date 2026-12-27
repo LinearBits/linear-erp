@@ -1,23 +1,24 @@
 import { useMemo } from 'react';
 import { LayoutGridIcon, SlidersHorizontalIcon } from 'lucide-react';
-import { erpModulePath } from '@erp/erpPaths';
 import { ButtonLink } from '@erp/components/ButtonLink';
 import { LoadFailed as LoadFailedRow } from '@erp/components/CommerceBlocks';
 import { LoadFailed } from '@erp/components/HubParts';
 import { ErpSection, ErpStack } from '@erp/components/PageKit';
+import { RefreshButton } from '@erp/components/RefreshButton';
 import { useErpResource } from '@erp-platform/api/useErpResource';
 import { useErpCan, useErpCompanyId, useErpSession } from '@erp/hooks/useErpSession';
-import { RefreshButton } from '@erp/components/RefreshButton';
-import type { DashboardPeriod } from '../lib/dashboardData';
 import {
+  DEFAULT_DASHBOARD_PERIOD,
+  designerPath,
   isNavigationWidgetType,
   queryRemoteWidgetsBatch,
   resolveRemoteDashboard,
+  type DashboardPeriod,
   type RemoteWidgetBatchItem,
   type RemoteWidgetBatchResult,
   type WidgetInstanceRecord,
-} from '../lib/dashboardDesigner';
-import { batchErrorOwner, mapCustomWidgetSpan } from '../lib/customWidgetData';
+} from '@erp/kit/customWidgets';
+import { batchErrorOwner, mapCustomWidgetSpan } from '@erp/kit/customWidgetData';
 import { CustomWidgetCard } from './CustomWidgetCard';
 import { WidgetBoardGrid, WidgetBoundary } from './WidgetFrame';
 
@@ -58,12 +59,14 @@ async function loadWidgetResults(
   return resultsById;
 }
 
-/** Resolves and renders workspace-configured custom widgets for the main dashboard surface. */
+/** Resolves and renders workspace-configured custom widgets for any dashboard surface. */
 export function CustomWidgetsSection({
-  period,
+  dashboardKey = 'main',
+  period = DEFAULT_DASHBOARD_PERIOD,
   currency,
 }: {
-  readonly period: DashboardPeriod;
+  readonly dashboardKey?: string | undefined;
+  readonly period?: DashboardPeriod | undefined;
   readonly currency: string | undefined;
 }) {
   const session = useErpSession();
@@ -73,13 +76,13 @@ export function CustomWidgetsSection({
   const companyId = useErpCompanyId();
 
   const resolvedRes = useErpResource(
-    tenantId ? `dashboard:custom:resolved:${tenantId}:${companyId ?? ''}` : null,
+    tenantId ? `dashboard:custom:resolved:${tenantId}:${companyId ?? ''}:${dashboardKey}` : null,
     (signal) =>
       resolveRemoteDashboard(
         {
           tenant_id: tenantId,
           ...(companyId ? { company_id: companyId } : {}),
-          dashboard_key: 'main',
+          dashboard_key: dashboardKey,
         },
         signal,
       ),
@@ -94,7 +97,7 @@ export function CustomWidgetsSection({
 
   const batchRes = useErpResource<Readonly<Record<string, RemoteWidgetBatchResult>>>(
     tenantId && queryInstances.length > 0
-      ? `dashboard:custom:data:${tenantId}:${companyId ?? ''}:${period}:${queryKey}`
+      ? `dashboard:custom:data:${tenantId}:${companyId ?? ''}:${dashboardKey}:${period}:${queryKey}`
       : null,
     (signal) => loadWidgetResults(queryInstances, { tenantId, companyId }, period, signal),
   );
@@ -113,7 +116,7 @@ export function CustomWidgetsSection({
       description="Widgets your workspace set up in the dashboard designer."
       padded
       landmark
-      resetKeys={[period]}
+      resetKeys={[dashboardKey, period]}
       actions={
         <>
           <RefreshButton
@@ -130,7 +133,7 @@ export function CustomWidgetsSection({
           />
           {canConfigure && (
             <ButtonLink
-              to={erpModulePath('dashboard', 'designer')}
+              to={designerPath(dashboardKey)}
               icon={<SlidersHorizontalIcon aria-hidden="true" className="size-3.5" />}
             >
               Designer

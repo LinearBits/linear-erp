@@ -48,7 +48,7 @@ var catalogManifest = pluginkit.New("catalog").
 	// A variant is active through is_active. It has no status. On-hand stock
 	// is recorded by inventory, not by a variant save.
 	EntityWithListPolicy("productvariant", "product_variants", pluginkit.FlagStandardIsolation|pluginkit.FlagSoftDeletable, []string{
-		"product_id", "barcode", "is_active", "scale_number", "sku",
+		"product_id", "barcode", "is_active", "scale_number", "sku", "tax_category",
 	}, nil).
 	WithEntityLifecycle(nil, "", []string{"product_id", "name", "sku"}).
 	// A category is active through is_active. It has no status. The list

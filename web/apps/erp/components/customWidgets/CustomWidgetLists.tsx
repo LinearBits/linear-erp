@@ -4,13 +4,13 @@ import { Chip, EmptyState, chromeText, cn, focusRing } from '@linearbits/sdk/ui'
 import { ErpGrid } from '@erp/components/PageKit';
 import { formatCount, formatDate, formatMoney } from '@erp/kit/format';
 import { humanize } from '@erp/kit/entity';
-import type { WidgetInstanceRecord } from '../lib/dashboardDesigner';
+import type { WidgetInstanceRecord } from '@erp/kit/customWidgets';
 import {
   pickAlertColumns,
   pickEntityColumns,
   readConfigString,
   resolveCustomPageRoute,
-} from '../lib/customWidgetData';
+} from '@erp/kit/customWidgetData';
 
 type Row = Readonly<Record<string, unknown>>;
 

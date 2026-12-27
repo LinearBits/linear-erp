@@ -11,6 +11,7 @@ type WebhookRecord struct {
 	ID        string    `json:"id"`
 	TenantID  string    `json:"tenant_id"`
 	CompanyID string    `json:"company_id"`
+	Name      string    `json:"name,omitempty"`
 	URL       string    `json:"url"`
 	Secret    string    `json:"secret,omitempty"`
 	Events    []string  `json:"events"`
@@ -39,6 +40,7 @@ type WebhookLogRecord struct {
 type RegisterWebhookRequest struct {
 	TenantID  string   `json:"tenant_id"`
 	CompanyID string   `json:"company_id"`
+	Name      string   `json:"name,omitempty"`
 	URL       string   `json:"url"`
 	Events    []string `json:"events"`
 	Secret    string   `json:"secret"`
@@ -63,6 +65,7 @@ type WebhookListResponse struct {
 
 type UpdateWebhookRequest struct {
 	WebhookID string   `json:"webhook_id"`
+	Name      *string  `json:"name,omitempty"`
 	URL       string   `json:"url"`
 	Events    []string `json:"events"`
 	Status    string   `json:"status"`

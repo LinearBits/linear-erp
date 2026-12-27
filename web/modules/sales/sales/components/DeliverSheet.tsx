@@ -58,6 +58,7 @@ export function DeliverSheet({
   const [edited, setEdited] = useState<Record<number, string> | null>(null);
   const [draft, setDraft] = useState<Omit<DeliveryDraft, 'warehouseId'>>({
     shipTo: text(delivery?.['ship_to']),
+    deliveryZone: text(delivery?.['delivery_zone']),
     carrier: text(delivery?.['carrier']),
     trackingNumber: text(delivery?.['tracking_number']),
     notes: text(delivery?.['notes']),
@@ -269,7 +270,14 @@ export function DeliverSheet({
                 onChange={(e) => set({ shipTo: e.target.value })}
               />
             </Field>
-            <div className="grid gap-3 sm:grid-cols-2">
+            <div className="grid gap-3 sm:grid-cols-3">
+              <Field label="Delivery zone" dense>
+                <TextInput
+                  placeholder="Downtown"
+                  value={draft.deliveryZone}
+                  onChange={(e) => set({ deliveryZone: e.target.value })}
+                />
+              </Field>
               <Field label="Carrier" dense>
                 <TextInput
                   placeholder="DHL"

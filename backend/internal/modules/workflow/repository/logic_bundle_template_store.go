@@ -5,6 +5,7 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"time"
 
 	"github.com/LinearBits/linear-erp/internal/adapters/repository/postgres"
 
@@ -87,6 +88,55 @@ func (s *LogicStore) CreateLogicBundleTemplate(ctx context.Context, rec *LogicBu
 		logWorkflowRepoInfra(ctx, "workflow.repo.logic_bundle.createlogicbundletemplate_failed", "workflow.repository.LogicStore.CreateLogicBundleTemplate", "exec", err)
 	}
 	return err
+}
+
+// UpdateLogicBundleTemplate renames (and optionally updates the description of)
+// a company-saved logic bundle template.
+func (s *LogicStore) UpdateLogicBundleTemplate(
+	ctx context.Context,
+	id, name string,
+	description *string,
+) (*LogicBundleTemplateRecord, error) {
+	scope := tenant.FromContext(ctx)
+	var descArg any
+	if description != nil {
+		descArg = nullable(*description)
+	}
+	const q = `UPDATE logic_bundle_templates
+		SET name = $1,
+			description = CASE WHEN $2::boolean THEN $3 ELSE description END,
+			updated_at = $4
+		WHERE id = $5 AND tenant_id = $6 AND company_id = $7 AND deleted_at IS NULL
+		RETURNING id, logic_key, COALESCE(name,''), COALESCE(description,''), COALESCE(tags,'[]'::jsonb),
+			content, COALESCE(created_by_id,''), created_at, updated_at`
+	rec, err := scanLogicBundleTemplate(s.querier(ctx).QueryRow(
+		ctx, q, name, description != nil, descArg, time.Now().UTC(), id, scope.TenantID, scope.CompanyID,
+	))
+	if errors.Is(err, pgx.ErrNoRows) {
+		return nil, NotFound()
+	}
+	if err != nil {
+		logWorkflowRepoInfra(ctx, "workflow.repo.logic_bundle.updatelogicbundletemplate_failed", "workflow.repository.LogicStore.UpdateLogicBundleTemplate", "exec", err)
+		return nil, err
+	}
+	return rec, nil
+}
+
+// DeleteLogicBundleTemplate soft-deletes a company-saved logic bundle template.
+func (s *LogicStore) DeleteLogicBundleTemplate(ctx context.Context, id string) error {
+	scope := tenant.FromContext(ctx)
+	const q = `UPDATE logic_bundle_templates
+		SET deleted_at = NOW(), updated_at = NOW()
+		WHERE id = $1 AND tenant_id = $2 AND company_id = $3 AND deleted_at IS NULL`
+	tag, err := s.querier(ctx).Exec(ctx, q, id, scope.TenantID, scope.CompanyID)
+	if err != nil {
+		logWorkflowRepoInfra(ctx, "workflow.repo.logic_bundle.deletelogicbundletemplate_failed", "workflow.repository.LogicStore.DeleteLogicBundleTemplate", "exec", err)
+		return err
+	}
+	if tag.RowsAffected() == 0 {
+		return NotFound()
+	}
+	return nil
 }
 
 func scanLogicBundleTemplate(row rowScanner) (*LogicBundleTemplateRecord, error) {

@@ -1136,6 +1136,14 @@
     "pattern": "/api/v1/workflow/tenants/{tenantId}/logic/templates"
   },
   {
+    "method": "DELETE",
+    "pattern": "/api/v1/workflow/tenants/{tenantId}/logic/templates/{templateId}"
+  },
+  {
+    "method": "PATCH",
+    "pattern": "/api/v1/workflow/tenants/{tenantId}/logic/templates/{templateId}"
+  },
+  {
     "method": "POST",
     "pattern": "/api/v1/workflow/tenants/{tenantId}/logic/templates/{templateId}/fork-tenant"
   },

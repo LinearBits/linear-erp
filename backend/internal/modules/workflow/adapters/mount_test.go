@@ -63,6 +63,8 @@ func (stubCoreRoutes) ExportLogicBundle(http.ResponseWriter, *http.Request)     
 func (stubCoreRoutes) ImportLogicBundle(http.ResponseWriter, *http.Request)                     {}
 func (stubCoreRoutes) SaveLogicBundleTemplate(http.ResponseWriter, *http.Request)               {}
 func (stubCoreRoutes) ListLogicTemplates(http.ResponseWriter, *http.Request)                    {}
+func (stubCoreRoutes) UpdateLogicTemplate(http.ResponseWriter, *http.Request)                   {}
+func (stubCoreRoutes) DeleteLogicTemplate(http.ResponseWriter, *http.Request)                   {}
 func (stubCoreRoutes) InstallLogicTemplate(http.ResponseWriter, *http.Request)                  {}
 func (stubCoreRoutes) StartLogicProcess(http.ResponseWriter, *http.Request)                     {}
 func (stubCoreRoutes) ListLogicProcessRuns(http.ResponseWriter, *http.Request)                  {}

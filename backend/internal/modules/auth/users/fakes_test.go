@@ -106,6 +106,18 @@ func (f *fakeUsers) GetCompanyAccess(context.Context, string) ([]types.UserCompa
 	return nil, nil
 }
 
+func (f *fakeUsers) FindByEmail(context.Context, string) (*types.User, error) {
+	return nil, types.ErrUserNotFound
+}
+
+func (f *fakeUsers) Create(context.Context, *types.User) error {
+	return nil
+}
+
+func (f *fakeUsers) AddCompanyAccess(context.Context, *types.UserCompanyAccess) error {
+	return nil
+}
+
 // leanSystemLookup lists companies the way the system module's lookup does:
 // every company that is not deleted, as id, tenant, name, currency and
 // is_active only.

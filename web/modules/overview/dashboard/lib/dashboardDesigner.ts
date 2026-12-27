@@ -1,23 +1,42 @@
 import { erpModulePath } from '@erp/erpPaths';
 import { callErpFunction } from '@erp-platform/api/client';
+import {
+  DASHBOARD_SURFACES,
+  WIDGET_ENTITY_OPTIONS,
+  WIDGET_PAGE_OPTIONS,
+  WIDGET_PERIOD_OPTIONS,
+  buildDashboardTemplateLayout,
+  designerPath,
+  isNavigationWidgetType,
+  queryRemoteWidgetData,
+  queryRemoteWidgetsBatch,
+  resolveRemoteDashboard,
+  type DashboardSurfaceOption,
+  type DashboardTemplateLayout,
+  type DashboardTemplateRecord,
+  type RemoteWidgetBatchItem,
+  type RemoteWidgetBatchResult,
+  type WidgetInstanceRecord,
+} from '@erp/kit/customWidgets';
 
-export interface DashboardSurfaceOption {
-  readonly key: string;
-  readonly label: string;
-  readonly moduleCode?: string | undefined;
-}
-
-export const DASHBOARD_SURFACES: readonly DashboardSurfaceOption[] = [
-  { key: 'main', label: 'Main overview' },
-  { key: 'sales', label: 'Sales & Orders', moduleCode: 'sales' },
-  { key: 'finance', label: 'Accounting & Finance', moduleCode: 'accounting' },
-  { key: 'inventory', label: 'Inventory & Stock', moduleCode: 'inventory' },
-  { key: 'pos', label: 'Point of Sale', moduleCode: 'pos' },
-  { key: 'hr', label: 'People & HR', moduleCode: 'hr' },
-  { key: 'reports', label: 'Reports & Analytics', moduleCode: 'reports' },
-  { key: 'collaboration', label: 'Collaboration', moduleCode: 'collaboration' },
-  { key: 'operations', label: 'Operations', moduleCode: 'operations' },
-];
+export {
+  DASHBOARD_SURFACES,
+  WIDGET_ENTITY_OPTIONS,
+  WIDGET_PAGE_OPTIONS,
+  WIDGET_PERIOD_OPTIONS,
+  buildDashboardTemplateLayout,
+  designerPath,
+  isNavigationWidgetType,
+  queryRemoteWidgetData,
+  queryRemoteWidgetsBatch,
+  resolveRemoteDashboard,
+  type DashboardSurfaceOption,
+  type DashboardTemplateLayout,
+  type DashboardTemplateRecord,
+  type RemoteWidgetBatchItem,
+  type RemoteWidgetBatchResult,
+  type WidgetInstanceRecord,
+};
 
 /** The surfaces as select options. */
 export const DASHBOARD_SURFACE_CHOICES: readonly {
@@ -112,42 +131,6 @@ export const widgetCategoryLabel = (category: string): string =>
   WIDGET_CATEGORY_LABELS[category.toLowerCase()] ?? category;
 
 /** The records a widget may query: the API's dashboard-safe entities. */
-export const WIDGET_ENTITY_OPTIONS: readonly { readonly value: string; readonly label: string }[] =
-  [
-    { value: 'Sale', label: 'Sales' },
-    { value: 'SaleItem', label: 'Sale lines' },
-    { value: 'Invoice', label: 'Invoices' },
-    { value: 'PurchaseOrder', label: 'Purchase orders' },
-    { value: 'Customer', label: 'Customers' },
-    { value: 'Vendor', label: 'Suppliers' },
-    { value: 'Product', label: 'Products' },
-    { value: 'StockLevel', label: 'Stock levels' },
-    { value: 'JournalEntry', label: 'Journal entries' },
-  ];
-
-/** The windows a query-backed widget may cover. */
-export const WIDGET_PERIOD_OPTIONS: readonly { readonly value: string; readonly label: string }[] =
-  [
-    { value: 'today', label: 'Today' },
-    { value: '7d', label: '7 days' },
-    { value: '30d', label: '30 days' },
-    { value: '90d', label: '90 days' },
-    { value: '1y', label: '1 year' },
-  ];
-
-export const WIDGET_PAGE_OPTIONS = [
-  { key: 'Dashboard', label: 'Dashboard overview', module: 'dashboard', page: '' },
-  { key: 'Sales', label: 'Sales orders', module: 'sales', page: 'orders' },
-  { key: 'Invoices', label: 'Sales invoices', module: 'sales', page: 'invoices' },
-  { key: 'Pos', label: 'Point of sale', module: 'pos', page: 'sell' },
-  { key: 'Inventory', label: 'Stock levels', module: 'inventory', page: 'stock' },
-  { key: 'Customers', label: 'Customers hub', module: 'customers', page: '' },
-  { key: 'Finance', label: 'Finance overview', module: 'finance', page: '' },
-  { key: 'Reports', label: 'Reports hub', module: 'reports', page: '' },
-  { key: 'Settings', label: 'Workspace settings', module: 'settings', page: '' },
-  { key: 'Advisors', label: 'Advisors', module: 'dashboard', page: 'advisors' },
-] as const;
-
 export interface WidgetTypeOption {
   readonly type: string;
   readonly title: string;
@@ -157,44 +140,8 @@ export interface WidgetTypeOption {
   readonly module_code?: string | undefined;
 }
 
-export interface DashboardTemplateRecord {
-  readonly id: string;
-  readonly company_id?: string | undefined;
-  readonly dashboard_key: string;
-  readonly label: string;
-  readonly scope: string;
-  readonly role_id?: string | undefined;
-  readonly is_default: boolean;
-}
-
-export interface WidgetInstanceRecord {
-  readonly id: string;
-  readonly company_id?: string | undefined;
-  readonly dashboard_definition_id?: string | undefined;
-  readonly dashboard_key: string;
-  readonly widget_type_key: string;
-  readonly title: string;
-  readonly config: Readonly<Record<string, unknown>>;
-  readonly sort_order: number;
-  readonly default_size?: string | undefined;
-  readonly default_height?: string | undefined;
-  readonly is_visible_default: boolean;
-  readonly source: string;
-  readonly drill_down?: Readonly<Record<string, unknown>> | undefined;
-}
-
 export function moduleCodeForSurface(dashboardKey: string): string | undefined {
   return DASHBOARD_SURFACES.find((s) => s.key === dashboardKey)?.moduleCode;
-}
-
-export function isNavigationWidgetType(widgetType: string): boolean {
-  return widgetType === 'quick-links' || widgetType === 'nav-cards';
-}
-
-/** The designer, open on the `dashboardKey` surface. */
-export function designerPath(dashboardKey = 'main'): string {
-  const path = erpModulePath('dashboard', 'designer');
-  return dashboardKey === 'main' ? path : `${path}?dashboard=${encodeURIComponent(dashboardKey)}`;
 }
 
 /** The widget builder for a surface: editing an instance, or starting from a type or a ready widget. */
@@ -293,6 +240,7 @@ export async function saveRemoteDashboardTemplate(payload: {
   readonly label: string;
   readonly scope?: string | undefined;
   readonly is_default?: boolean | undefined;
+  readonly layout?: DashboardTemplateLayout | Readonly<Record<string, unknown>> | undefined;
 }): Promise<string> {
   const res = await callErpFunction<{ readonly id?: string } | null>(
     'saveDashboardTemplate',
@@ -309,69 +257,11 @@ export async function assignRemoteDashboardToRole(payload: {
   readonly template_id?: string | undefined;
   readonly label?: string | undefined;
   readonly is_default: boolean;
+  readonly layout?: DashboardTemplateLayout | Readonly<Record<string, unknown>> | undefined;
 }): Promise<string> {
   const res = await callErpFunction<{ readonly id?: string } | null>(
     'assignDashboardToRole',
     payload,
   );
   return res?.id ?? '';
-}
-
-export async function queryRemoteWidgetData(
-  payload: {
-    readonly tenant_id: string;
-    readonly company_id?: string | undefined;
-    readonly widget_type_key: string;
-    readonly config: Readonly<Record<string, unknown>>;
-    readonly period?: string | undefined;
-  },
-  signal?: AbortSignal,
-): Promise<unknown> {
-  const res = await callErpFunction<{ readonly data?: unknown } | null>(
-    'queryWidgetData',
-    payload,
-    signal,
-  );
-  return res?.data ?? res;
-}
-
-export interface RemoteWidgetBatchItem {
-  readonly tenant_id: string;
-  readonly company_id?: string | undefined;
-  readonly widget_type_key: string;
-  readonly config: Readonly<Record<string, unknown>>;
-  readonly period?: string | undefined;
-}
-
-export interface RemoteWidgetBatchResult {
-  readonly data?: unknown;
-  readonly error?: string | undefined;
-}
-
-export async function resolveRemoteDashboard(
-  payload: {
-    readonly tenant_id: string;
-    readonly company_id?: string | undefined;
-    readonly dashboard_key: string;
-  },
-  signal?: AbortSignal,
-): Promise<readonly WidgetInstanceRecord[]> {
-  const res = await callErpFunction<{
-    readonly instances?: readonly WidgetInstanceRecord[];
-  } | null>('resolveDashboardForUser', payload, signal);
-  return Array.isArray(res?.instances) ? res.instances : [];
-}
-
-export async function queryRemoteWidgetsBatch(
-  payload: {
-    readonly tenant_id: string;
-    readonly company_id?: string | undefined;
-    readonly widgets: readonly RemoteWidgetBatchItem[];
-  },
-  signal?: AbortSignal,
-): Promise<readonly RemoteWidgetBatchResult[]> {
-  const res = await callErpFunction<{
-    readonly results?: readonly RemoteWidgetBatchResult[];
-  } | null>('queryWidgetsData', payload, signal);
-  return Array.isArray(res?.results) ? res.results : [];
 }

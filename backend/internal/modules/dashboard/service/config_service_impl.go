@@ -122,10 +122,14 @@ func (s *DefaultConfigService) SaveDashboardTemplate(ctx context.Context, req ty
 	if scope == "" {
 		scope = "tenant"
 	}
+	layoutJSON, err := marshalOptionalJSON(req.Layout)
+	if err != nil {
+		return types.SaveDashboardTemplateResponse{}, err
+	}
 	now := time.Now().UTC()
 	if err := s.repo.SaveDashboardTemplate(
 		ctx, id, resolved.TenantID, resolved.CompanyID, req.DashboardKey, req.Label,
-		scope, req.RoleID, req.UserID, req.IsDefault, now,
+		scope, req.RoleID, req.UserID, req.IsDefault, layoutJSON, now,
 	); err != nil {
 		return types.SaveDashboardTemplateResponse{}, err
 	}
@@ -246,16 +250,28 @@ func (s *DefaultConfigService) AssignDashboardToRole(ctx context.Context, req ty
 		id = uuid.NewString()
 	}
 
+	layoutJSON, err := marshalOptionalJSON(req.Layout)
+	if err != nil {
+		return types.AssignDashboardToRoleResponse{}, err
+	}
+
 	// An empty label keeps an existing template's name (the repository names
 	// a new one after the role).
 	now := time.Now().UTC()
 	if err := s.repo.AssignDashboardToRole(
 		ctx, id, resolved.TenantID, resolved.CompanyID, req.DashboardKey, req.Label,
-		req.RoleID, req.UserID, req.IsDefault, now,
+		req.RoleID, req.UserID, req.IsDefault, layoutJSON, now,
 	); err != nil {
 		return types.AssignDashboardToRoleResponse{}, err
 	}
 	return types.AssignDashboardToRoleResponse{ID: id}, nil
+}
+
+func marshalOptionalJSON(v map[string]any) ([]byte, error) {
+	if v == nil {
+		return nil, nil
+	}
+	return json.Marshal(v)
 }
 
 func dashboardPageContext(ctx context.Context, page, size int) context.Context {

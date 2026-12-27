@@ -3,7 +3,7 @@
  */
 import { cleanup, render, screen } from '@testing-library/react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import type { WidgetInstanceRecord } from '../lib/dashboardDesigner';
+import type { WidgetInstanceRecord } from '@erp/kit/customWidgets';
 import { CustomWidgetCard } from './CustomWidgetCard';
 
 afterEach(cleanup);

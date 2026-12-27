@@ -260,6 +260,38 @@ func (h *LogicHTTP) InstallLogicTemplate(w http.ResponseWriter, r *http.Request)
 	platformhttp.RespondJSON(w, http.StatusOK, bundle)
 }
 
+// UpdateLogicTemplate handles PATCH /{tenantId}/logic/templates/{templateId}.
+func (h *LogicHTTP) UpdateLogicTemplate(w http.ResponseWriter, r *http.Request) {
+	if !h.guardLogic(w, r, h.deps.CheckLogicEdit) {
+		return
+	}
+	var req UpdateLogicBundleTemplateRequest
+	if err := h.deps.DecodeJSON(r, &req); err != nil {
+		h.deps.RespondErr(w, r, err)
+		return
+	}
+	templateID := platformhttp.DecodedURLParam(r, "templateId")
+	tpl, err := h.deps.Svc.UpdateLogicTemplate(r.Context(), templateID, req)
+	if err != nil {
+		h.fail(w, r, err, resourceTemplate)
+		return
+	}
+	platformhttp.RespondJSON(w, http.StatusOK, tpl)
+}
+
+// DeleteLogicTemplate handles DELETE /{tenantId}/logic/templates/{templateId}.
+func (h *LogicHTTP) DeleteLogicTemplate(w http.ResponseWriter, r *http.Request) {
+	if !h.guardLogic(w, r, h.deps.CheckLogicEdit) {
+		return
+	}
+	templateID := platformhttp.DecodedURLParam(r, "templateId")
+	if err := h.deps.Svc.DeleteLogicTemplate(r.Context(), templateID); err != nil {
+		h.fail(w, r, err, resourceTemplate)
+		return
+	}
+	platformhttp.RespondJSON(w, http.StatusOK, map[string]bool{"deleted": true})
+}
+
 // ValidateLogicBundle handles GET /{tenantId}/logic/{logicKey}/validate.
 func (h *LogicHTTP) ValidateLogicBundle(w http.ResponseWriter, r *http.Request) {
 	h.respondLogicGet(w, r, "logicKey", resourceRule, func(logicKey string) (any, error) {

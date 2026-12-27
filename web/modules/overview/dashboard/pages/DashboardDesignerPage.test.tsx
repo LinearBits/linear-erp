@@ -154,7 +154,18 @@ describe('DashboardDesignerPage', () => {
     fireEvent.submit(name);
     await waitFor(() =>
       expect(saveTemplate).toHaveBeenCalledWith(
-        expect.objectContaining({ dashboard_key: 'main', label: 'Managers', scope: 'company' }),
+        expect.objectContaining({
+          dashboard_key: 'main',
+          label: 'Managers',
+          scope: 'company',
+          layout: expect.objectContaining({
+            version: 1,
+            surface: 'main',
+            widgets: expect.arrayContaining([
+              expect.objectContaining({ id: 'w-1', title: 'Open invoices' }),
+            ]),
+          }),
+        }),
       ),
     );
     await waitFor(() => expect(document.activeElement).toBe(name));

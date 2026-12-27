@@ -5,11 +5,13 @@ import { cleanup, render, screen, within } from '@testing-library/react';
 import { MemoryRouter } from 'react-router-dom';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { DEFAULT_ERP_PREFS, updateErpPrefs } from '@erp/hooks/useErpPrefs';
-import type { WidgetInstanceRecord } from '../lib/dashboardDesigner';
+import type { WidgetInstanceRecord } from '@erp/kit/customWidgets';
 
 const resolved = vi.hoisted(() => ({
   data: undefined as readonly WidgetInstanceRecord[] | undefined,
   error: null as string | null,
+  keys: [] as (string | null)[],
+  canConfigure: false,
 }));
 const batch = vi.hoisted(() => ({
   data: undefined as Readonly<Record<string, unknown>> | undefined,
@@ -40,6 +42,7 @@ const LINKS: WidgetInstanceRecord = {
 
 vi.mock('@erp-platform/api/useErpResource', () => ({
   useErpResource: (key: string | null) => {
+    resolved.keys.push(key);
     const isResolved = key?.startsWith('dashboard:custom:resolved:') ?? false;
     const read = isResolved ? resolved : key?.startsWith('dashboard:custom:data:') ? batch : null;
     return {
@@ -56,7 +59,7 @@ vi.mock('@erp/hooks/useErpSession', () => ({
   useErpSession: () => ({ status: 'ready', selection: { tenantId: 't-1', companyId: 'c-1' } }),
   useErpCompanyId: () => 'c-1',
   useErpBootstrap: () => ({ data: undefined }),
-  useErpCan: () => () => false,
+  useErpCan: () => () => resolved.canConfigure,
 }));
 
 import { CustomWidgetsSection } from './CustomWidgetsSection';
@@ -65,15 +68,21 @@ afterEach(() => {
   cleanup();
   resolved.data = undefined;
   resolved.error = null;
+  resolved.keys.length = 0;
+  resolved.canConfigure = false;
   batch.data = undefined;
   batch.error = null;
   updateErpPrefs(() => DEFAULT_ERP_PREFS);
 });
 
-function renderSection() {
+function renderSection(dashboardKey?: string) {
   return render(
     <MemoryRouter>
-      <CustomWidgetsSection period="30d" currency="USD" />
+      <CustomWidgetsSection
+        {...(dashboardKey ? { dashboardKey } : {})}
+        period="30d"
+        currency="USD"
+      />
     </MemoryRouter>,
   );
 }
@@ -113,5 +122,15 @@ describe('CustomWidgetsSection', () => {
     expect(within(row!).getByRole('button', { name: 'Try again' })).toBeTruthy();
     expect(screen.queryByRole('alert')).toBeNull();
     expect(document.activeElement).toBe(document.body);
+  });
+
+  it('scopes resolved widgets and the designer link to the active surface', () => {
+    resolved.canConfigure = true;
+    resolved.data = [{ ...LINKS, dashboard_key: 'sales' }];
+    renderSection('sales');
+    expect(resolved.keys).toContain('dashboard:custom:resolved:t-1:c-1:sales');
+    expect(screen.getByRole('link', { name: 'Designer' }).getAttribute('href')).toBe(
+      '/erp/dashboard/designer?dashboard=sales',
+    );
   });
 });

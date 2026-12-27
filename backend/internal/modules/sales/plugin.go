@@ -105,7 +105,7 @@ var salesManifest = pluginkit.New("sales").
 	// and an order becomes invoiced only through invoiceSalesOrder.
 	EntityWithRestrictedFieldsAndListPolicy("salesorder", "sales_orders", pluginkit.FlagStandardIsolation,
 		[]string{"order_number", "subtotal", "total", "quotation_id", "converted_to_invoice", "converted_invoice_id", "approval_note", "has_backorder", "payment_status"},
-		[]string{"customer_id", "sales_rep_id", "quotation_id", "has_backorder", "payment_status"}, []string{"order_date"}).
+		[]string{"customer_id", "sales_rep_id", "quotation_id", "has_backorder", "payment_status", "delivery_zone"}, []string{"order_date"}).
 	// A confirmation that needs approval waits as pending_approval; the
 	// decision confirms the order or sends it back to pending.
 	WithEntityLifecycle([]string{"pending", "pending_approval", "confirmed", "processing", "invoiced", "cancelled"}, "pending", []string{"customer_id"},
@@ -123,7 +123,7 @@ var salesManifest = pluginkit.New("sales").
 	// note once it is dispatched. The delivery functions write it with the
 	// order's delivered quantities and its stock.
 	EntityWithListPolicy("salesdelivery", "sales_deliveries", pluginkit.FlagStandardIsolation, []string{
-		"sales_order_id", "customer_id", "warehouse_id",
+		"sales_order_id", "customer_id", "warehouse_id", "delivery_zone",
 	}, []string{"dispatched_at", "delivery_number"}).
 	WithEntityLifecycle([]string{"draft", "dispatched", "delivered", "cancelled"}, "draft", []string{"sales_order_id"},
 		pluginkit.StatusTransition{From: "draft", To: "dispatched"},

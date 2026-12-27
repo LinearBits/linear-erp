@@ -8,6 +8,7 @@ import (
 	"github.com/LinearBits/linear-erp/internal/modules/auth/types"
 	"github.com/LinearBits/linear-erp/internal/platform/crud"
 	apperr "github.com/LinearBits/linear-erp/internal/platform/errors"
+	"github.com/LinearBits/linear-erp/internal/platform/plugincaps"
 	"github.com/LinearBits/linear-erp/internal/platform/tenant"
 	"github.com/LinearBits/linear-erp/internal/testutil"
 )
@@ -86,6 +87,41 @@ func TestPublishUserCreated(t *testing.T) {
 	if !found {
 		t.Fatalf("missing UserCreated in %v", got)
 	}
+}
+
+func TestCreateUser_RolesListPopulatesUserCreatedRole(t *testing.T) {
+	repo := testutil.NewMockEntityRepository()
+	repo.Seed("Company", map[string]any{"id": "c1", "tenant_id": "t1"})
+	userRepo := &fakeUsers{companyTenantIDs: map[string]string{"c1": "t1"}}
+	outbox := &recordingOutbox{}
+	svc := newTestService(t, Deps{Users: userRepo, CRUD: crud.NewCRUDPort(repo), Outbox: outbox})
+	ctx := tenant.WithScope(context.Background(), tenant.Scope{TenantID: "t1", CompanyID: "c1", Role: "tenant_admin"})
+
+	user, err := svc.CreateUser(ctx, types.CreateUserInput{
+		Email:     "multi@example.com",
+		Password:  "Pass1word!2026",
+		TenantID:  "t1",
+		CompanyID: "c1",
+		Roles: []plugincaps.CompanyRole{
+			{RoleType: "cashier"},
+			{RoleType: "manager"},
+		},
+	})
+	if err != nil {
+		t.Fatalf("CreateUser: %v", err)
+	}
+	if user.RoleType != "manager" {
+		t.Fatalf("user.RoleType = %q, want manager", user.RoleType)
+	}
+	for _, e := range outbox.events {
+		if e.Type == events.UserCreated {
+			if got := e.Payload["role"]; got != "manager" {
+				t.Fatalf("user.created role = %v, want manager", got)
+			}
+			return
+		}
+	}
+	t.Fatal("user.created event not published")
 }
 
 // A new account's email that HR already gave an employee of the company

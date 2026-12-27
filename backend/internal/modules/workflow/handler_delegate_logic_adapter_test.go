@@ -28,6 +28,8 @@ func TestLogicServiceAdapter_Methods(t *testing.T) {
 	_, _ = adapter.ResetLogicSteps(ctx, "pricing", workflowlogic.ResetLogicStepsRequest{})
 	_, _ = adapter.PublishLogic(ctx, "pricing", "summary")
 	_, _ = adapter.SaveLogicBundleTemplate(ctx, "pricing", workflowlogic.SaveLogicBundleTemplateRequest{Name: "tpl"})
+	_, _ = adapter.UpdateLogicTemplate(ctx, "tenant:tpl-1", workflowlogic.UpdateLogicBundleTemplateRequest{Name: "renamed"})
+	_ = adapter.DeleteLogicTemplate(ctx, "tenant:tpl-1")
 	_, _ = adapter.InstallLogicTemplate(ctx, "tpl-1")
 	_ = adapter.DeleteDecisionTable(ctx, "dt-1")
 }

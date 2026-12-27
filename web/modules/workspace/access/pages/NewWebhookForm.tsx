@@ -36,6 +36,7 @@ export function NewWebhookForm({
 }) {
   const formRef = useRef<HTMLFormElement>(null);
   const eventsErrorId = useId();
+  const [name, setName] = useState('');
   const [url, setUrl] = useState('');
   const [events, setEvents] = useState<readonly string[]>(DEFAULT_EVENTS);
   const [secret, setSecret] = useState('');
@@ -44,7 +45,7 @@ export function NewWebhookForm({
   const [error, setError] = useState<string | null>(null);
   const untouchedEvents =
     events.length === DEFAULT_EVENTS.length && events.every((e) => DEFAULT_EVENTS.includes(e));
-  const dirty = url.trim() !== '' || secret !== '' || !untouchedEvents;
+  const dirty = name.trim() !== '' || url.trim() !== '' || secret !== '' || !untouchedEvents;
 
   useEffect(() => {
     onDirtyChange(dirty);
@@ -75,7 +76,9 @@ export function NewWebhookForm({
     setError(null);
     onBusy(true);
     try {
+      const cleanName = name.trim();
       await callErpFunction('registerWebhook', {
+        ...(cleanName ? { name: cleanName } : {}),
         url: address,
         events,
         secret: secret.trim(),
@@ -105,6 +108,14 @@ export function NewWebhookForm({
       className="flex flex-col gap-4"
     >
       {error && <ErpFormError>{error}</ErpFormError>}
+      <Field label="Name" hint="A short label so you recognize this endpoint (optional).">
+        <TextInput
+          autoComplete="off"
+          placeholder="Order notifications"
+          value={name}
+          onChange={(e) => setName(e.target.value)}
+        />
+      </Field>
       <Field
         label="Address"
         required

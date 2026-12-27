@@ -152,6 +152,34 @@ function permitted(surface: ErpEntitySurface, values: RecordValues): Record<stri
 }
 
 /**
+ * Removes any private (`templateUse === 'never'`) values from a stored payload
+ * while leaving `@company` and allowed fields untouched. Returns `null` when
+ * nothing needed scrubbing.
+ */
+export function scrubPrivateValues(
+  surface: ErpEntitySurface,
+  stored: RecordValues,
+): RecordValues | null {
+  const fields = new Map(surface.fields.map((field) => [field.key, field]));
+  let dirty = false;
+  const cleaned: Record<string, unknown> = {};
+  for (const [key, value] of Object.entries(stored)) {
+    if (key === TEMPLATE_COMPANY) {
+      cleaned[key] = value;
+      continue;
+    }
+    const field =
+      fields.get(key) ?? ({ key, label: key, type: 'text', column: false } as ErpEntityField);
+    if (templateUse(surface, field) === 'never') {
+      dirty = true;
+      continue;
+    }
+    cleaned[key] = value;
+  }
+  return dirty ? cleaned : null;
+}
+
+/**
  * A saved template's values as the open company can use them: nothing private,
  * and no reference to another company's records.
  */

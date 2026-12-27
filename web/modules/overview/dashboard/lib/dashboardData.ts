@@ -20,30 +20,23 @@ import type { TrendPoint } from '@erp/kit/trendChart';
  * are then left out rather than drawn as zero.
  */
 
-export const DASHBOARD_PERIODS = [
-  { value: 'today', label: 'Today', days: 1, previous: 'yesterday' },
-  { value: '7d', label: '7 days', days: 7, previous: 'the 7 days before' },
-  { value: '30d', label: '30 days', days: 30, previous: 'the 30 days before' },
-  { value: '90d', label: '90 days', days: 90, previous: 'the 90 days before' },
-] as const;
+import {
+  DASHBOARD_PERIODS,
+  DEFAULT_DASHBOARD_PERIOD,
+  dashboardPeriod,
+  isDashboardPeriod,
+  longerPeriod,
+  type DashboardPeriod,
+} from '@erp/kit/customWidgets';
 
-export type DashboardPeriod = (typeof DASHBOARD_PERIODS)[number]['value'];
-
-export const DEFAULT_DASHBOARD_PERIOD: DashboardPeriod = '30d';
-
-export function isDashboardPeriod(value: unknown): value is DashboardPeriod {
-  return DASHBOARD_PERIODS.some((p) => p.value === value);
-}
-
-export function dashboardPeriod(value: DashboardPeriod) {
-  return DASHBOARD_PERIODS.find((p) => p.value === value) ?? DASHBOARD_PERIODS[2];
-}
-
-/** The next longer period the dashboard offers, or null after the longest. */
-export function longerPeriod(value: DashboardPeriod): DashboardPeriod | null {
-  const index = DASHBOARD_PERIODS.findIndex((p) => p.value === value);
-  return DASHBOARD_PERIODS[index + 1]?.value ?? null;
-}
+export {
+  DASHBOARD_PERIODS,
+  DEFAULT_DASHBOARD_PERIOD,
+  dashboardPeriod,
+  isDashboardPeriod,
+  longerPeriod,
+  type DashboardPeriod,
+};
 
 type Row = Readonly<Record<string, unknown>>;
 

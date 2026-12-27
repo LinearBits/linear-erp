@@ -6,7 +6,9 @@ import (
 	"fmt"
 	"math"
 	"slices"
+	"strconv"
 	"strings"
+	"time"
 	"unicode/utf8"
 
 	"github.com/LinearBits/linear-erp/internal/modules/customers/repository"
@@ -43,9 +45,10 @@ const (
 // segmentColumns are the customer's fields behind a rule. A role that may not
 // see one cannot ask about it, since the answer would give it away.
 var segmentColumns = map[string][]string{
-	"group": {"customer_group_id"},
-	"city":  {"shipping_city", "billing_city"},
-	"tag":   {"tags"},
+	"group":    {"customer_group_id"},
+	"city":     {"shipping_city", "billing_city"},
+	"tag":      {"tags"},
+	"birthday": {"date_of_birth"},
 }
 
 // customFieldOps are the list filters the rules on own fields stand for.
@@ -92,6 +95,39 @@ func (r SegmentRule) normal(i int, own customfields.Fields) (SegmentRule, error)
 			return r, ruleError(i, fmt.Sprintf("choose between 1 and %d days", maxSegmentDays))
 		}
 		return r, oneOf("within", "before")
+	case r.Field == "birthday":
+		if err := oneOf("this_month", "within", "in_month", "filled", "empty"); err != nil {
+			return r, err
+		}
+		switch r.Op {
+		case "this_month", "filled", "empty":
+			r.Days = 0
+			r.Value = nil
+		case "within":
+			r.Value = nil
+			if r.Days < 1 || r.Days > 365 {
+				return r, ruleError(i, "choose between 1 and 365 days")
+			}
+		case "in_month":
+			r.Days = 0
+			values, err := ruleList(i, r.Value)
+			if err != nil {
+				return r, err
+			}
+			months := make([]string, 0, len(values))
+			for _, rawMonth := range values {
+				m, err := strconv.Atoi(strings.TrimSpace(rawMonth))
+				if err != nil || m < 1 || m > 12 {
+					return r, ruleError(i, "choose months from 1 to 12")
+				}
+				canonical := strconv.Itoa(m)
+				if !slices.Contains(months, canonical) {
+					months = append(months, canonical)
+				}
+			}
+			r.Value = months
+		}
+		return r, nil
 	case segmentColumns[r.Field] != nil:
 		r.Days = 0
 		values, err := ruleList(i, r.Value)
@@ -226,6 +262,35 @@ func (r SegmentRule) condition(i int, own customfields.Fields, today string, bin
 			return "COALESCE(b0.last_on > " + since + ", false)", nil
 		}
 		return "COALESCE(b0.last_on <= " + since + ", false)", nil
+	case "birthday":
+		switch r.Op {
+		case "filled":
+			return "c.date_of_birth IS NOT NULL", nil
+		case "empty":
+			return "c.date_of_birth IS NULL", nil
+		case "this_month":
+			return "EXTRACT(MONTH FROM c.date_of_birth)::int = EXTRACT(MONTH FROM " + bind(today) + "::date)::int", nil
+		case "in_month":
+			values, err := ruleList(i, r.Value)
+			if err != nil {
+				return "", err
+			}
+			months := make([]int, 0, len(values))
+			for _, rawMonth := range values {
+				m, err := strconv.Atoi(strings.TrimSpace(rawMonth))
+				if err != nil || m < 1 || m > 12 {
+					return "", ruleError(i, "choose months from 1 to 12")
+				}
+				months = append(months, m)
+			}
+			return "EXTRACT(MONTH FROM c.date_of_birth)::int = ANY(" + bind(months) + "::int[])", nil
+		case "within":
+			mmdd, err := upcomingMonthDays(today, r.Days)
+			if err != nil {
+				return "", ruleError(i, err.Error())
+			}
+			return "to_char(c.date_of_birth, 'MM-DD') = ANY(" + bind(mmdd) + "::text[])", nil
+		}
 	case "group", "city", "tag":
 		values, err := ruleList(i, r.Value)
 		if err != nil {
@@ -262,6 +327,29 @@ func (r SegmentRule) condition(i int, own customfields.Fields, today string, bin
 		return "NOT " + condition, nil
 	}
 	return condition, nil
+}
+
+func upcomingMonthDays(today string, days int) ([]string, error) {
+	if days < 1 || days > 365 {
+		return nil, fmt.Errorf("choose between 1 and 365 days")
+	}
+	base, err := time.Parse(time.DateOnly, today)
+	if err != nil {
+		return nil, fmt.Errorf("invalid date %q: %w", today, err)
+	}
+	out := make([]string, 0, days+1)
+	for offset := 0; offset < days; offset++ {
+		d := base.AddDate(0, 0, offset)
+		token := d.Format("01-02")
+		if !slices.Contains(out, token) {
+			out = append(out, token)
+		}
+		// Include leap-day birthdays when checking through late Feb/early Mar in non-leap years.
+		if token == "02-28" && !slices.Contains(out, "02-29") {
+			out = append(out, "02-29")
+		}
+	}
+	return out, nil
 }
 
 func decodeRules(raw []byte) ([]SegmentRule, error) {

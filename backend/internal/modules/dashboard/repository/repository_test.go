@@ -165,12 +165,12 @@ func TestListDashboardTemplates_Success(t *testing.T) {
 	repo := New(&dashMockPool{
 		queryFunc: func(context.Context, string, ...any) (pgx.Rows, error) {
 			return &dashMockRows{
-				rows: [][]any{{"id1", "c1", "admin_default", "Admin", "tenant", "role-1", true}},
+				rows: [][]any{{"id1", "c1", "admin_default", "Admin", "tenant", "role-1", true, []byte(`{"order":["kpi_revenue"]}`)}},
 			}, nil
 		},
 	})
 	out, err := repo.ListDashboardTemplates(context.Background(), "t1", "c1", "admin_default")
-	if err != nil || len(out) != 1 || out[0].DashboardKey != "admin_default" {
+	if err != nil || len(out) != 1 || out[0].DashboardKey != "admin_default" || out[0].Layout == nil {
 		t.Fatalf("out=%+v err=%v", out, err)
 	}
 }
@@ -181,7 +181,7 @@ func TestSaveDashboardTemplate_ExecError(t *testing.T) {
 			return pgconn.NewCommandTag(""), errors.New("exec failed")
 		},
 	})
-	err := repo.SaveDashboardTemplate(context.Background(), "id1", "t1", "c1", "key", "Label", "tenant", "", "", false, time.Now())
+	err := repo.SaveDashboardTemplate(context.Background(), "id1", "t1", "c1", "key", "Label", "tenant", "", "", false, nil, time.Now())
 	if err == nil {
 		t.Fatal("expected error")
 	}
@@ -189,7 +189,7 @@ func TestSaveDashboardTemplate_ExecError(t *testing.T) {
 
 func TestSaveDashboardTemplate_Success(t *testing.T) {
 	repo := New(&dashMockPool{})
-	err := repo.SaveDashboardTemplate(context.Background(), "id1", "t1", "", "key", "Label", "tenant", "", "u1", true, time.Now())
+	err := repo.SaveDashboardTemplate(context.Background(), "id1", "t1", "", "key", "Label", "tenant", "", "u1", true, []byte(`{"order":["a"]}`), time.Now())
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -267,8 +267,10 @@ func TestListWidgetInstances_Success(t *testing.T) {
 }
 
 func TestResolveDashboardForUser_Success(t *testing.T) {
+	var gotSQL string
 	repo := New(&dashMockPool{
-		queryFunc: func(context.Context, string, ...any) (pgx.Rows, error) {
+		queryFunc: func(_ context.Context, sql string, _ ...any) (pgx.Rows, error) {
+			gotSQL = sql
 			return &dashMockRows{
 				rows: [][]any{{
 					"w2", "c1", "def2", "sales", "chart-timeseries", "Sales",
@@ -281,11 +283,14 @@ func TestResolveDashboardForUser_Success(t *testing.T) {
 	if err != nil || len(out) != 1 {
 		t.Fatalf("out=%+v err=%v", out, err)
 	}
+	if !strings.Contains(gotSQL, "is_visible_default = TRUE") {
+		t.Fatalf("expected ResolveDashboardForUser SQL to filter is_visible_default = TRUE, got: %s", gotSQL)
+	}
 }
 
 func TestAssignDashboardToRole(t *testing.T) {
 	repo := New(&dashMockPool{})
-	if err := repo.AssignDashboardToRole(context.Background(), "id1", "t1", "c1", "admin_default", "Admin", "role-admin", "u1", true, time.Now()); err != nil {
+	if err := repo.AssignDashboardToRole(context.Background(), "id1", "t1", "c1", "admin_default", "Admin", "role-admin", "u1", true, nil, time.Now()); err != nil {
 		t.Fatal(err)
 	}
 }

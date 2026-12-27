@@ -66,11 +66,13 @@ func (s *DefaultWebhookService) RegisterWebhook(
 		return types.WebhookRecord{}, apperr.Validation("a webhook belongs to a company; select one")
 	}
 
+	name := strings.TrimSpace(req.Name)
 	now := time.Now()
 	rec := types.WebhookRecord{
 		ID:        uuid.New().String(),
 		TenantID:  resolved.TenantID,
 		CompanyID: resolved.CompanyID,
+		Name:      name,
 		URL:       req.URL,
 		Secret:    req.Secret,
 		Events:    req.Events,
@@ -82,6 +84,7 @@ func (s *DefaultWebhookService) RegisterWebhook(
 		"id":         rec.ID,
 		"tenant_id":  resolved.TenantID,
 		"company_id": resolved.CompanyID,
+		"name":       name,
 		"url":        req.URL,
 		"secret":     req.Secret,
 		"events":     req.Events,
@@ -134,14 +137,14 @@ func (s *DefaultWebhookService) ListWebhooks(
 	switch sort {
 	case "", "-created_at":
 		sort = "-created_at"
-	case "url", "status":
+	case "name", "url", "status":
 	default:
 		return types.WebhookListResponse{}, apperr.Validation("unsupported webhook sort")
 	}
 
 	res := pagination.ResolveWithMax(req.Page, req.Size, 500)
 	page, err := s.QueryPage(tenant.WithScope(ctx, resolved.Scope), plugincaps.QueryPageParams{
-		Filters: filters, Query: strings.TrimSpace(req.Query), SearchFields: []string{"url", "events", "status"},
+		Filters: filters, Query: strings.TrimSpace(req.Query), SearchFields: []string{"name", "url", "events", "status"},
 		Sort: sort, Limit: res.Size, Offset: res.Offset, IncludeTotal: true,
 	})
 	if err != nil {
@@ -197,6 +200,9 @@ func (s *DefaultWebhookService) UpdateWebhook(
 	}
 
 	payload := map[string]any{}
+	if req.Name != nil {
+		payload["name"] = *req.Name
+	}
 	if req.URL != "" {
 		payload["url"] = req.URL
 	}

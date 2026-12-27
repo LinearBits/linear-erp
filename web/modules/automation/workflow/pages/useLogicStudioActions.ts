@@ -8,12 +8,15 @@ import { isCustomRule, isHookRule, type LogicTemplate } from '../lib/logicCatalo
 import {
   DECISION_TABLES_ALL_KEY,
   deleteDecisionTable,
+  deleteLogicTemplate,
   evaluateRule,
   installLogicTemplate,
   LOGIC_KEY,
+  LOGIC_TEMPLATES_KEY,
   logicExecutionsKey,
   parseValidationReport,
   publishRule,
+  renameLogicTemplate,
   requestLogicLiveRestore,
   restoreLogicRevision,
   restoreRuleSteps,
@@ -40,6 +43,8 @@ export type StudioAction =
   | 'restore'
   | 'live-restore'
   | 'install'
+  | 'rename-template'
+  | 'delete-template'
   | 'execute'
   | 'steps'
   | `step:${string}`;
@@ -349,6 +354,28 @@ export function useLogicStudioActions({
       'Could not use that example.',
     );
 
+  const renameTemplate = (template: LogicTemplate, name: string) =>
+    perform(
+      'rename-template',
+      async () => {
+        await renameLogicTemplate(template.id, name);
+        invalidateErpResources(LOGIC_TEMPLATES_KEY);
+        return `Renamed to "${name.trim()}".`;
+      },
+      'Could not rename that example.',
+    );
+
+  const removeTemplate = (template: LogicTemplate) =>
+    perform(
+      'delete-template',
+      async () => {
+        await deleteLogicTemplate(template.id);
+        invalidateErpResources(LOGIC_TEMPLATES_KEY);
+        return `Deleted "${template.name}".`;
+      },
+      'Could not delete that example.',
+    );
+
   /** Asks the version in use, for real: its steps do what they do, and the run is kept. */
   const execute = (told: Readonly<Record<string, unknown>>) =>
     perform(
@@ -377,6 +404,8 @@ export function useLogicStudioActions({
     restoreRevision,
     requestLiveRestore,
     installTemplate,
+    renameTemplate,
+    removeTemplate,
     execute,
   };
 }

@@ -61,6 +61,11 @@ type SaveLogicBundleTemplateRequest struct {
 	Tags        []string `json:"tags"`
 }
 
+type UpdateLogicBundleTemplateRequest struct {
+	Name        string  `json:"name"`
+	Description *string `json:"description,omitempty"`
+}
+
 type StartLogicProcessRequest struct {
 	Input          map[string]any `json:"input"`
 	IdempotencyKey string         `json:"idempotencyKey,omitempty"`

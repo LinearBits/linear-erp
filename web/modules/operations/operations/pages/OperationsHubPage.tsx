@@ -11,9 +11,10 @@ import { erpModulePath } from '@erp/erpPaths';
 import { countOf, formatCount, formatDateTime } from '@erp/kit/format';
 import { listEntities } from '@erp-platform/api/client';
 import { useErpResource } from '@erp-platform/api/useErpResource';
-import { useErpCan } from '@erp/hooks/useErpSession';
+import { useErpCan, useErpCurrency } from '@erp/hooks/useErpSession';
 import { ButtonLink } from '@erp/components/ButtonLink';
 import { ErpPage } from '@erp/components/ErpPage';
+import { CustomWidgetsSection } from '@erp/components/customWidgets/CustomWidgetsSection';
 import { HubLink, KpiRow, LoadFailed } from '@erp/components/HubParts';
 import { OverviewLinks } from '@erp/components/OverviewLinks';
 import { ErpColumns, ErpSection, ErpStack } from '@erp/components/PageKit';
@@ -41,6 +42,7 @@ const EXPORT = erpModulePath('operations', 'export');
 /** `/erp/operations`: what waits for a decision, the latest imports, and the doors to each tool. */
 export default function OperationsHubPage() {
   const can = useErpCan();
+  const currency = useErpCurrency();
   const canApprovals = can('approvalworkflow:view');
   const canImports = can('importhistory:view');
   const now = useMemo(() => new Date(), []);
@@ -313,6 +315,8 @@ export default function OperationsHubPage() {
         ) : (
           (approvalsPanel ?? importsPanel)
         )}
+
+        <CustomWidgetsSection dashboardKey="operations" currency={currency} />
       </ErpStack>
     </ErpPage>
   );

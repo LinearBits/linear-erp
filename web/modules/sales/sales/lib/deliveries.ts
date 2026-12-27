@@ -178,6 +178,7 @@ export function startQuantities(
 export interface DeliveryDraft {
   readonly warehouseId: string;
   readonly shipTo: string;
+  readonly deliveryZone: string;
   readonly carrier: string;
   readonly trackingNumber: string;
   readonly notes: string;
@@ -200,9 +201,11 @@ export function deliveryRequestLines(
 
 /** The header of a create or update call. */
 export function deliveryRequestHeader(draft: DeliveryDraft): Record<string, unknown> {
+  const deliveryZone = draft.deliveryZone.trim();
   return {
     warehouse_id: draft.warehouseId,
     ship_to: draft.shipTo.trim(),
+    ...(deliveryZone ? { delivery_zone: deliveryZone } : {}),
     carrier: draft.carrier.trim(),
     tracking_number: draft.trackingNumber.trim(),
     notes: draft.notes.trim(),

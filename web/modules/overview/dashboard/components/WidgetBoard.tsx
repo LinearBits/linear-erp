@@ -28,7 +28,7 @@ import {
   type SalesContext,
 } from './SalesWidgets';
 import { BestSellersWidget, LatestSalesWidget, TendersWidget } from './SalesListWidgets';
-import { WidgetBoardGrid, WidgetBoundary } from './WidgetFrame';
+import { WidgetBoardGrid, WidgetBoundary } from '@erp/components/customWidgets/WidgetFrame';
 import { WIDGET_ICONS } from './widgetIcons';
 import {
   AttentionWidget,

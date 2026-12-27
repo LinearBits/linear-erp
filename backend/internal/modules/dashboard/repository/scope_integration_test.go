@@ -47,7 +47,7 @@ func TestDashboardScopeOnPostgres(t *testing.T) {
 		{companyADef, companyA, true},
 		{companyBDef, companyB, true},
 	} {
-		if err := repo.SaveDashboardTemplate(ctx, item.id, tenantID, item.company, "sales", "Sales", "tenant", "", "", item.defaultValue, now); err != nil {
+		if err := repo.SaveDashboardTemplate(ctx, item.id, tenantID, item.company, "sales", "Sales", "tenant", "", "", item.defaultValue, nil, now); err != nil {
 			t.Fatalf("save definition %s: %v", item.id, err)
 		}
 	}
@@ -64,7 +64,7 @@ func TestDashboardScopeOnPostgres(t *testing.T) {
 	}
 
 	for _, company := range []string{companyA, companyB} {
-		if err := repo.AssignDashboardToRole(ctx, uuid.NewString(), tenantID, company, "sales", "Cashier", "cashier", "", true, now); err != nil {
+		if err := repo.AssignDashboardToRole(ctx, uuid.NewString(), tenantID, company, "sales", "Cashier", "cashier", "", true, nil, now); err != nil {
 			t.Fatalf("assign role for %s: %v", company, err)
 		}
 	}
@@ -113,13 +113,13 @@ func TestDashboardScopeOnPostgres(t *testing.T) {
 		return saveWidget(callCtx, uuid.NewString(), companyA, sharedDef, "inventory")
 	})
 	expectFailure("cross-company definition update", func(callCtx context.Context) error {
-		return repo.SaveDashboardTemplate(callCtx, companyADef, tenantID, companyB, "sales", "Wrong", "tenant", "", "", false, now)
+		return repo.SaveDashboardTemplate(callCtx, companyADef, tenantID, companyB, "sales", "Wrong", "tenant", "", "", false, nil, now)
 	})
 	expectFailure("wrong dashboard key update", func(callCtx context.Context) error {
-		return repo.SaveDashboardTemplate(callCtx, companyADef, tenantID, companyA, "inventory", "Wrong", "tenant", "", "", false, now)
+		return repo.SaveDashboardTemplate(callCtx, companyADef, tenantID, companyA, "inventory", "Wrong", "tenant", "", "", false, nil, now)
 	})
 	expectFailure("cross-company role update", func(callCtx context.Context) error {
-		return repo.AssignDashboardToRole(callCtx, companyADef, tenantID, companyB, "sales", "Wrong", "cashier", "", true, now)
+		return repo.AssignDashboardToRole(callCtx, companyADef, tenantID, companyB, "sales", "Wrong", "cashier", "", true, nil, now)
 	})
 	expectFailure("cross-company widget update", func(callCtx context.Context) error {
 		return saveWidget(callCtx, companyWidget, companyB, sharedDef, "sales")

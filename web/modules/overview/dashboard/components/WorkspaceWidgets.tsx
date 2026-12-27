@@ -16,8 +16,8 @@ import { DASHBOARD_SHORTCUTS, recordLink, shapeLowStock } from '../lib/dashboard
 import type { AdvisorsState } from '../hooks/useAdvisors';
 import { useModuleOn } from '../hooks/useModuleOn';
 import { AdvisorRows } from './AdvisorCards';
-import { WidgetFrame } from './WidgetFrame';
-import { WidgetError, WidgetSkeleton } from './WidgetStates';
+import { WidgetFrame } from '@erp/components/customWidgets/WidgetFrame';
+import { WidgetError, WidgetSkeleton } from '@erp/components/customWidgets/WidgetStates';
 import { WIDGET_ICONS } from './widgetIcons';
 
 const ATTENTION_ROWS = 5;

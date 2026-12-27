@@ -54,6 +54,12 @@ func (stubLogicService) SaveLogicBundleTemplate(_ context.Context, _ string, _ S
 func (stubLogicService) InstallLogicTemplate(_ context.Context, _ string) (any, error) {
 	return nil, nil
 }
+func (stubLogicService) UpdateLogicTemplate(_ context.Context, _ string, _ UpdateLogicBundleTemplateRequest) (any, error) {
+	return nil, nil
+}
+func (stubLogicService) DeleteLogicTemplate(_ context.Context, _ string) error {
+	return nil
+}
 func (stubLogicService) ValidateLogicBundle(_ context.Context, _ string) (any, error) {
 	return nil, nil
 }

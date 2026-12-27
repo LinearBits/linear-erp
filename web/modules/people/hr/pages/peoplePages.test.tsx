@@ -72,6 +72,7 @@ vi.mock('@erp/hooks/useErpSession', () => ({
     permission !== 'leave_requests:approve' || state.mayApprove,
   useErpSession: () => ({ status: 'ready', selection: { companyId: 'c1' } }),
   useErpCompanyId: () => 'c1',
+  useErpCurrency: () => 'USD',
 }));
 vi.mock('@erp/components/ErpPage', () => ({
   ErpPage: ({

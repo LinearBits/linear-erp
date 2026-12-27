@@ -34,7 +34,7 @@ func New(pool db.Pool) *Repository {
 // filtered by dashboard key and company.
 func (r *Repository) ListDashboardTemplates(ctx context.Context, tenantID, companyID, dashboardKey string) ([]types.DashboardTemplateDTO, error) {
 	ctx = postgres.ReadQueryCtx(ctx, r.pool)
-	q := `SELECT id, COALESCE(company_id,''), dashboard_key, label, scope, COALESCE(role_id,''), is_default
+	q := `SELECT id, COALESCE(company_id,''), dashboard_key, label, scope, COALESCE(role_id,''), is_default, COALESCE(raw_payload, '{}'::jsonb)
 		FROM dashboard_definitions
 		WHERE tenant_id = $1 AND (company_id = NULLIF($2,'') OR company_id IS NULL)
 			AND deleted_at IS NULL`
@@ -55,8 +55,18 @@ func (r *Repository) ListDashboardTemplates(ctx context.Context, tenantID, compa
 		var templates []types.DashboardTemplateDTO
 		for rows.Next() {
 			var t types.DashboardTemplateDTO
-			if err := rows.Scan(&t.ID, &t.CompanyID, &t.DashboardKey, &t.Label, &t.Scope, &t.RoleID, &t.IsDefault); err != nil {
+			var rawLayout []byte
+			if err := rows.Scan(&t.ID, &t.CompanyID, &t.DashboardKey, &t.Label, &t.Scope, &t.RoleID, &t.IsDefault, &rawLayout); err != nil {
 				return nil, logging.LogInfraErrorAndReturn(ctx, "dashboard.repo.list_templates_scan_failed", "dashboard.repository.ListDashboardTemplates", "scan", err)
+			}
+			if len(rawLayout) > 0 {
+				var layout map[string]any
+				if err := json.Unmarshal(rawLayout, &layout); err != nil {
+					return nil, logging.LogInfraErrorAndReturn(ctx, "dashboard.repo.list_templates_decode_failed", "dashboard.repository.ListDashboardTemplates", "decode_layout", err)
+				}
+				if len(layout) > 0 {
+					t.Layout = layout
+				}
 			}
 			templates = append(templates, t)
 		}
@@ -72,24 +82,26 @@ func (r *Repository) SaveDashboardTemplate(
 	ctx context.Context,
 	id, tenantID, companyID, dashboardKey, label, scope, roleID, userID string,
 	isDefault bool,
+	layoutJSON []byte,
 	now time.Time,
 ) error {
 	tag, err := postgres.Querier(ctx, r.pool).Exec(ctx, `
 		INSERT INTO dashboard_definitions (
-			id, tenant_id, company_id, dashboard_key, label, scope, role_id, user_id, is_default, created_by, created_at, updated_at
-		) VALUES ($1,$2,$3,$4,$5,$6,NULLIF($7,''),NULLIF($8,''),$9,$10,$11,$11)
+			id, tenant_id, company_id, dashboard_key, label, scope, role_id, user_id, is_default, raw_payload, created_by, created_at, updated_at
+		) VALUES ($1,$2,$3,$4,$5,$6,NULLIF($7,''),NULLIF($8,''),$9,COALESCE($12::jsonb, '{}'::jsonb),$10,$11,$11)
 		ON CONFLICT (id) DO UPDATE SET
 			label = EXCLUDED.label,
 			scope = EXCLUDED.scope,
 			role_id = EXCLUDED.role_id,
 			is_default = EXCLUDED.is_default,
+			raw_payload = COALESCE($12::jsonb, dashboard_definitions.raw_payload),
 			updated_at = EXCLUDED.updated_at
 		WHERE dashboard_definitions.tenant_id = EXCLUDED.tenant_id
 			AND dashboard_definitions.company_id IS NOT DISTINCT FROM EXCLUDED.company_id
 			AND dashboard_definitions.dashboard_key = EXCLUDED.dashboard_key
 			AND dashboard_definitions.deleted_at IS NULL`,
 		id, tenantID, nullIfEmpty(companyID), dashboardKey, label,
-		scope, roleID, userID, isDefault, userID, now,
+		scope, roleID, userID, isDefault, userID, now, nullIfEmpty(string(layoutJSON)),
 	)
 	if err != nil {
 		return logging.LogInfraErrorAndReturn(ctx, "dashboard.repo.save_template_failed", "dashboard.repository.SaveDashboardTemplate", "exec", err)
@@ -209,6 +221,7 @@ func (r *Repository) ResolveDashboardForUser(ctx context.Context, tenantID, comp
 		WHERE tenant_id = $1 AND dashboard_key = $2
 			AND (company_id = NULLIF($3,'') OR company_id IS NULL)
 			AND deleted_at IS NULL
+			AND is_visible_default = TRUE
 			AND (source = 'tenant' OR id IN (
 				SELECT wi.id FROM dashboard_widget_instances wi
 				JOIN dashboard_definitions dd ON dd.id = wi.dashboard_definition_id

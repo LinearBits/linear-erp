@@ -73,6 +73,8 @@ export function TemplatesInspector({
   onRetry,
   drafts,
   onDraftsChange,
+  currentLayout,
+  onApplyTemplate,
 }: {
   readonly tenantId: string;
   readonly companyId: string | undefined;
@@ -85,6 +87,12 @@ export function TemplatesInspector({
   readonly onRetry: () => void;
   readonly drafts: TemplateDrafts;
   readonly onDraftsChange: (change: (drafts: TemplateDrafts) => TemplateDrafts) => void;
+  /** Current layout snapshot persisted alongside saved/role templates. */
+  readonly currentLayout?: Readonly<Record<string, unknown>> | undefined;
+  /** Restores a template's saved layout onto the surface. */
+  readonly onApplyTemplate?:
+    | ((template: DashboardTemplateRecord) => Promise<void> | void)
+    | undefined;
 }) {
   const toast = useToast();
   const templatesId = useId();
@@ -95,7 +103,9 @@ export function TemplatesInspector({
     <K extends keyof TemplateDrafts>(key: K) =>
     (value: TemplateDrafts[K]) =>
       onDraftsChange((current) => ({ ...current, [key]: value }));
-  const [busy, setBusy] = useState<'save-template' | 'assign-role' | null>(null);
+  const [busy, setBusy] = useState<'save-template' | 'assign-role' | `apply:${string}` | null>(
+    null,
+  );
   const labelRef = useRef<HTMLInputElement>(null);
 
   const roles = useErpResource(
@@ -131,6 +141,7 @@ export function TemplatesInspector({
         label,
         scope: companyId ? 'company' : 'tenant',
         is_default: true,
+        ...(currentLayout ? { layout: currentLayout } : {}),
       });
       setDraft('label')('');
       toast.push(`Template "${label}" saved`, 'success');
@@ -159,7 +170,15 @@ export function TemplatesInspector({
         ...company,
         dashboard_key: dashboardKey,
         role_id: roleId,
-        ...(chosenTemplate ? { template_id: chosenTemplate.id, label: chosenTemplate.label } : {}),
+        ...(chosenTemplate
+          ? {
+              template_id: chosenTemplate.id,
+              label: chosenTemplate.label,
+              ...(chosenTemplate.layout ? { layout: chosenTemplate.layout } : {}),
+            }
+          : currentLayout
+            ? { layout: currentLayout }
+            : {}),
         is_default: true,
       });
       toast.push('Default dashboard assigned to role', 'success');
@@ -167,6 +186,22 @@ export function TemplatesInspector({
     } catch (err) {
       toast.push(
         err instanceof Error ? err.message : 'Could not assign the dashboard. Try again.',
+        'error',
+      );
+    } finally {
+      setBusy(null);
+    }
+  };
+
+  const handleApply = async (tpl: DashboardTemplateRecord) => {
+    if (!onApplyTemplate) return;
+    setBusy(`apply:${tpl.id}`);
+    try {
+      await onApplyTemplate(tpl);
+      toast.push(`Applied "${tpl.label}" layout`, 'success');
+    } catch (err) {
+      toast.push(
+        err instanceof Error ? err.message : 'Could not apply the template layout.',
         'error',
       );
     } finally {
@@ -200,6 +235,7 @@ export function TemplatesInspector({
           <ul className="divide-y divide-edge rounded-[var(--radius)] border border-edge">
             {templates.map((tpl) => {
               const roleName = roleNames.get(tpl.role_id ?? '') ?? '';
+              const hasLayout = Boolean(tpl.layout && Object.keys(tpl.layout).length > 0);
               return (
                 <li
                   key={tpl.id}
@@ -212,11 +248,23 @@ export function TemplatesInspector({
                       {roleName ? ` · Role: ${roleName}` : ''}
                     </p>
                   </div>
-                  {tpl.is_default && (
-                    <Chip tone="good" icon={null}>
-                      Default
-                    </Chip>
-                  )}
+                  <div className="flex shrink-0 items-center gap-1.5">
+                    {tpl.is_default && (
+                      <Chip tone="good" icon={null}>
+                        Default
+                      </Chip>
+                    )}
+                    {onApplyTemplate && hasLayout && (
+                      <Btn
+                        size="xs"
+                        variant="ghost"
+                        loading={busy === `apply:${tpl.id}`}
+                        onClick={() => void handleApply(tpl)}
+                      >
+                        Apply
+                      </Btn>
+                    )}
+                  </div>
                 </li>
               );
             })}

@@ -92,6 +92,14 @@ func (h *Handler) InstallLogicTemplate(w http.ResponseWriter, r *http.Request) {
 	h.forwardLogicHTTP(w, r, (*workflowlogic.LogicHTTP).InstallLogicTemplate)
 }
 
+func (h *Handler) UpdateLogicTemplate(w http.ResponseWriter, r *http.Request) {
+	h.forwardLogicHTTP(w, r, (*workflowlogic.LogicHTTP).UpdateLogicTemplate)
+}
+
+func (h *Handler) DeleteLogicTemplate(w http.ResponseWriter, r *http.Request) {
+	h.forwardLogicHTTP(w, r, (*workflowlogic.LogicHTTP).DeleteLogicTemplate)
+}
+
 func (h *Handler) ValidateLogicBundle(w http.ResponseWriter, r *http.Request) {
 	h.forwardLogicHTTP(w, r, (*workflowlogic.LogicHTTP).ValidateLogicBundle)
 }

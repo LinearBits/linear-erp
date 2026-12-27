@@ -31,6 +31,7 @@ const MAX_EVENT_CHIPS = 3;
 
 interface WebhookRow {
   readonly id: string;
+  readonly name?: string;
   readonly url: string;
   readonly events?: readonly string[] | null;
   readonly status?: string;
@@ -111,11 +112,20 @@ export default function WebhooksPage() {
   const columns: DataTableColumn<WebhookRow>[] = [
     {
       key: 'url',
-      header: 'Address',
+      header: 'Endpoint',
       render: (hook) => (
-        <span className="font-mono text-ink" title={hook.url}>
-          {hook.url}
-        </span>
+        <div className="min-w-0">
+          {hook.name && <p className="truncate font-medium text-ink">{hook.name}</p>}
+          <span
+            className={cn(
+              'font-mono',
+              hook.name ? cn(chromeText.xs, 'block truncate text-ink3') : 'text-ink',
+            )}
+            title={hook.url}
+          >
+            {hook.url}
+          </span>
+        </div>
       ),
     },
     {

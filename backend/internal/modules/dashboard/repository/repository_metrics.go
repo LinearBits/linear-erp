@@ -20,6 +20,7 @@ func (r *Repository) AssignDashboardToRole(
 	ctx context.Context,
 	id, tenantID, companyID, dashboardKey, label, roleID, userID string,
 	isDefault bool,
+	layoutJSON []byte,
 	now time.Time,
 ) error {
 	// RunInTx joins an ambient RLS tx when present; a raw pool.Begin nested on
@@ -44,20 +45,21 @@ func (r *Repository) AssignDashboardToRole(
 		}
 		tag, err := tx.Exec(ctx, `
 		INSERT INTO dashboard_definitions (
-			id, tenant_id, company_id, dashboard_key, label, scope, role_id, is_default, created_by, created_at, updated_at
-		) VALUES ($1,$2,$3,$4,$5,'role',$6,$7,$8,$9,$9)
+			id, tenant_id, company_id, dashboard_key, label, scope, role_id, is_default, raw_payload, created_by, created_at, updated_at
+		) VALUES ($1,$2,$3,$4,$5,'role',$6,$7,COALESCE($11::jsonb, '{}'::jsonb),$8,$9,$9)
 		ON CONFLICT (id) DO UPDATE SET
 			label = COALESCE(NULLIF($10, ''), dashboard_definitions.label),
 			scope = 'role',
 			role_id = EXCLUDED.role_id,
 			is_default = EXCLUDED.is_default,
+			raw_payload = COALESCE($11::jsonb, dashboard_definitions.raw_payload),
 			updated_at = EXCLUDED.updated_at
 		WHERE dashboard_definitions.tenant_id = EXCLUDED.tenant_id
 			AND dashboard_definitions.company_id IS NOT DISTINCT FROM EXCLUDED.company_id
 			AND dashboard_definitions.dashboard_key = EXCLUDED.dashboard_key
 			AND dashboard_definitions.deleted_at IS NULL`,
 			id, tenantID, nullIfEmpty(companyID), dashboardKey, newLabel,
-			roleID, isDefault, userID, now, label,
+			roleID, isDefault, userID, now, label, nullIfEmpty(string(layoutJSON)),
 		)
 		if err != nil {
 			return logging.LogInfraErrorAndReturn(ctx, "dashboard.repo.assign_role_failed", "dashboard.repository.AssignDashboardToRole", "upsert", err)

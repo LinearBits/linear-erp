@@ -317,6 +317,8 @@ export function DecisionTablesTab({
           another={running?.example ?? false}
           replaces={draft.open || stored !== undefined}
           onInstall={actions.installTemplate}
+          onRename={actions.renameTemplate}
+          onDelete={actions.removeTemplate}
         />
       )}
       {bundle && (

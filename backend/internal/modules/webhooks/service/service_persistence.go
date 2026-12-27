@@ -38,6 +38,18 @@ func (s *DefaultWebhookService) prepareWebhookWrite(data map[string]any, creatin
 		return apperr.Validation("webhook data is required")
 	}
 
+	if rawName, hasName := data["name"]; hasName {
+		nameStr, ok := rawName.(string)
+		if !ok {
+			return apperr.Validation("webhook name must be text")
+		}
+		trimmed := strings.TrimSpace(nameStr)
+		if len([]rune(trimmed)) > 120 {
+			return apperr.Validation("webhook name must be at most 120 characters")
+		}
+		data["name"] = trimmed
+	}
+
 	rawURL, hasURL := data["url"]
 	if creating || hasURL {
 		urlString, ok := rawURL.(string)
