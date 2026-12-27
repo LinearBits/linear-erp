@@ -86,7 +86,8 @@ export const ENTRY_ACTIONS: readonly ErpEntityAction[] = [
     id: 'pay-cash',
     label: 'Paid in cash',
     from: ['approved'],
-    confirm: 'Records the commission as paid from the cash drawer.',
+    confirm:
+      'Records the commission as paid in cash. No till is changed: to pay from an open till, use Pay out on the Commissions page.',
     run: markPaid('cash'),
     done: 'Commission marked paid',
     ...NOT_OWN_OR_IN_PAYROLL,

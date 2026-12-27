@@ -1,9 +1,11 @@
 package commissions_test
 
 import (
+	"slices"
 	"testing"
 
 	_ "github.com/LinearBits/linear-erp/internal/modules/commissions"
+	"github.com/LinearBits/linear-erp/internal/platform/plugincaps"
 	"github.com/LinearBits/linear-erp/internal/platform/pluginkit"
 )
 
@@ -23,6 +25,16 @@ func assertModuleManifestRegistered(t *testing.T, moduleID string) {
 		return
 	}
 	t.Fatalf("manifest %q not registered", moduleID)
+}
+
+// The app refuses a capability the module does not declare, so without this a
+// commission cannot be paid from a till.
+func TestCommissionsMayUseTheTill(t *testing.T) {
+	for _, manifest := range pluginkit.All() {
+		if manifest.ID == "commissions" && !slices.Contains(manifest.Uses, plugincaps.CapPOSSessionOps) {
+			t.Fatalf("commissions uses %v, want %s among them", manifest.Uses, plugincaps.CapPOSSessionOps)
+		}
+	}
 }
 
 // A commission rule has no voided status: the list retires it by archiving.
