@@ -1,6 +1,16 @@
 import { useMemo, useState } from 'react';
-import { CheckIcon, LayoutTemplateIcon, PlusIcon, SparklesIcon } from 'lucide-react';
-import { Btn, Chip, chromeText, cn, focusRing, RADIUS_CTRL, useToast } from '@linearbits/sdk/ui';
+import { CheckIcon, LayoutTemplateIcon, PlusIcon, SearchIcon } from 'lucide-react';
+import { searchTemplates } from '@linearbits/shared/templates';
+import {
+  Btn,
+  Chip,
+  chromeText,
+  cn,
+  focusRing,
+  RADIUS_CTRL,
+  TextInput,
+  useToast,
+} from '@linearbits/sdk/ui';
 import {
   nounInSentence,
   titleFieldOf,
@@ -8,11 +18,18 @@ import {
   type ErpRecord,
   type ErpStarterTemplate,
 } from '@erp/kit/entity';
+import { recordFacts, resolveStarterValues } from '@erp/kit/recordTemplates';
 import { useErpCan, useErpCompany } from '@erp/hooks/useErpSession';
+import { hasStarters, useSurfaceStarters } from '@erp/hooks/useSurfaceTemplates';
 import { createEntity, listEntities } from '@erp-platform/api/client';
 import { invalidateErpResources, useErpResource } from '@erp-platform/api/useErpResource';
 import { ErpFormError } from './ErpFormError';
+import { RecordTemplateFacts } from './RecordTemplateFacts';
+import { Segments } from './Segments';
 import { Sheet } from './Sheet';
+
+const SEARCH_FROM = 9;
+const ALL = 'all';
 
 function normalizeMatch(value: unknown): string {
   return typeof value === 'string' ? value.trim().toLowerCase() : '';
@@ -29,7 +46,7 @@ function resolveStarterPayload(
 ): Record<string, unknown> {
   const payload: Record<string, unknown> = {
     ...surface.baseFilter,
-    ...item.payload,
+    ...resolveStarterValues(surface, item),
   };
   if (
     companyCurrency &&
@@ -60,9 +77,12 @@ export function EntityStarterGrid({
 }) {
   const toast = useToast();
   const company = useErpCompany();
-  const templates = surface.starterTemplates ?? [];
+  const { items: templates, loading } = useSurfaceStarters(surface);
   const [busyId, setBusyId] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
+  const [query, setQuery] = useState('');
+  const [category, setCategory] = useState(ALL);
+  const title = titleFieldOf(surface);
 
   const addedIds = useMemo(() => {
     const out = new Set<string>();
@@ -76,8 +96,31 @@ export function EntityStarterGrid({
     }
     return out;
   }, [existingRows, surface, templates]);
-
-  const missing = templates.filter((t) => !addedIds.has(t.id));
+  const categories = useMemo(
+    () => [...new Set(templates.flatMap((tpl) => tpl.category ?? []))],
+    [templates],
+  );
+  const facts = useMemo(
+    () =>
+      new Map(
+        templates.map((tpl) => [
+          tpl.id,
+          recordFacts(surface, tpl.payload, { fallbackCurrency: company?.currency }).filter(
+            (fact) => fact.key !== title && fact.display !== tpl.description,
+          ),
+        ]),
+      ),
+    [company?.currency, surface, templates, title],
+  );
+  const shown = useMemo(() => {
+    const pool = category === ALL ? templates : templates.filter((t) => t.category === category);
+    const found = searchTemplates(
+      pool.map((tpl) => ({ ...tpl, title: tpl.label })),
+      query,
+    );
+    return found.flatMap(({ id }) => templates.find((tpl) => tpl.id === id) ?? []);
+  }, [category, query, templates]);
+  const missing = shown.filter((t) => !addedIds.has(t.id));
 
   const installOne = async (tpl: ErpStarterTemplate) => {
     if (busyId !== null) return;
@@ -112,30 +155,38 @@ export function EntityStarterGrid({
       );
       onInstalled?.();
     } catch (err) {
-      if (createdCount > 0) invalidateSurface(surface);
-      setError(
+      if (createdCount > 0) {
+        invalidateSurface(surface);
+        onInstalled?.();
+      }
+      const why =
         err instanceof Error && err.message
           ? err.message
-          : `Could not add all starter ${surface.title.toLowerCase()}.`,
-      );
+          : `Could not add all starter ${surface.title.toLowerCase()}.`;
+      setError(createdCount > 0 ? `Added ${createdCount}, then stopped: ${why}` : why);
     } finally {
       setBusyId(null);
     }
   };
 
-  if (templates.length === 0) return null;
+  if (templates.length === 0) {
+    return loading ? (
+      <p role="status" className={cn(chromeText.sm, 'm-0 text-ink3')}>
+        Loading templates…
+      </p>
+    ) : null;
+  }
 
   return (
-    <div className="flex flex-col gap-3">
+    <div className="@container flex flex-col gap-3">
       {error && <ErpFormError>{error}</ErpFormError>}
       <div className="flex flex-wrap items-center justify-between gap-2">
         <span
           className={cn(chromeText.xs, 'inline-flex items-center gap-1.5 font-medium text-ink2')}
         >
-          <SparklesIcon aria-hidden="true" className="size-3.5 text-[var(--eh-ink)]" />
+          <LayoutTemplateIcon aria-hidden="true" className="size-3.5 text-[var(--eh-ink)]" />
           <span>
-            Predefined {surface.title.toLowerCase()} ({templates.length - missing.length} of{' '}
-            {templates.length} added)
+            Ready-made {surface.title.toLowerCase()} ({addedIds.size} of {templates.length} added)
           </span>
         </span>
         {missing.length > 1 && (
@@ -151,41 +202,78 @@ export function EntityStarterGrid({
           </Btn>
         )}
       </div>
-      <div className="grid grid-cols-1 gap-2 sm:grid-cols-2">
-        {templates.map((tpl) => {
+      {templates.length >= SEARCH_FROM && (
+        <div className="relative max-w-xs">
+          <SearchIcon
+            aria-hidden="true"
+            className="pointer-events-none absolute start-2.5 top-1/2 size-3.5 -translate-y-1/2 text-ink3"
+          />
+          <TextInput
+            type="search"
+            value={query}
+            className="ps-8"
+            aria-label={`Search ready-made ${surface.title.toLowerCase()}`}
+            placeholder="Search"
+            onChange={(e) => setQuery(e.target.value)}
+          />
+        </div>
+      )}
+      {categories.length > 1 && (
+        <Segments
+          label="Category"
+          value={category}
+          options={[
+            { value: ALL, label: 'All' },
+            ...categories.map((value) => ({ value, label: value })),
+          ]}
+          onChange={setCategory}
+        />
+      )}
+      {shown.length === 0 && (
+        <p role="status" className={cn(chromeText.sm, 'm-0 text-ink3')}>
+          Nothing matches. Try another word.
+        </p>
+      )}
+      <ul className="m-0 grid list-none grid-cols-1 gap-2 p-0 @md:grid-cols-2 @4xl:grid-cols-3">
+        {shown.map((tpl) => {
           const added = addedIds.has(tpl.id);
           return (
-            <div
+            <li
               key={tpl.id}
-              className="flex items-start justify-between gap-2.5 rounded-[var(--radius)] border border-edge bg-panel p-2.5"
+              className={cn(
+                'flex min-w-0 flex-col gap-1.5 rounded-[var(--radius)] border border-edge p-2.5',
+                added ? 'bg-panel2/40' : 'bg-panel',
+              )}
             >
-              <div className="min-w-0">
-                <div className={cn(chromeText.sm, 'font-medium text-ink')}>{tpl.label}</div>
-                {tpl.description && (
-                  <p className={cn(chromeText.xs, 'mt-0.5 mb-0 text-ink3')}>{tpl.description}</p>
+              <div className="flex min-w-0 items-start justify-between gap-2.5">
+                <div className={cn(chromeText.sm, 'min-w-0 font-medium text-ink')}>{tpl.label}</div>
+                {added ? (
+                  <Chip tone="good">
+                    <CheckIcon aria-hidden="true" className="me-1 inline size-3" />
+                    Added
+                  </Chip>
+                ) : (
+                  <Btn
+                    size="sm"
+                    variant="quiet"
+                    aria-label={`Add ${tpl.label}`}
+                    icon={<PlusIcon className="size-3.5" />}
+                    loading={busyId === tpl.id}
+                    disabled={busyId !== null}
+                    onClick={() => void installOne(tpl)}
+                  >
+                    Add
+                  </Btn>
                 )}
               </div>
-              {added ? (
-                <Chip tone="good">
-                  <CheckIcon aria-hidden="true" className="me-1 inline size-3" />
-                  Added
-                </Chip>
-              ) : (
-                <Btn
-                  size="sm"
-                  variant="quiet"
-                  icon={<PlusIcon className="size-3.5" />}
-                  loading={busyId === tpl.id}
-                  disabled={busyId !== null}
-                  onClick={() => void installOne(tpl)}
-                >
-                  Add
-                </Btn>
+              {tpl.description && (
+                <p className={cn(chromeText.xs, 'm-0 text-ink3')}>{tpl.description}</p>
               )}
-            </div>
+              <RecordTemplateFacts facts={facts.get(tpl.id) ?? []} />
+            </li>
           );
         })}
-      </div>
+      </ul>
     </div>
   );
 }
@@ -200,7 +288,7 @@ export function EntityStarterEmptyBanner({
   readonly existingRows: readonly ErpRecord[];
   readonly onReload: () => void;
 }) {
-  if (!surface.starterTemplates?.length) return null;
+  if (!hasStarters(surface)) return null;
   return (
     <section
       aria-label={`Starter ${surface.title.toLowerCase()}`}
@@ -226,14 +314,14 @@ export function EntityStarterToolbarButton({ surface }: { readonly surface: ErpE
       }),
   );
 
-  if (!mayCreate || !surface.starterTemplates?.length) return null;
+  if (!mayCreate || !hasStarters(surface)) return null;
 
   return (
     <>
       <button
         tabIndex={0}
         type="button"
-        title={`Add predefined ${surface.title.toLowerCase()}`}
+        title={`Add ready-made ${surface.title.toLowerCase()}`}
         aria-label={`Templates for ${surface.title.toLowerCase()}`}
         onClick={() => setOpen(true)}
         className={cn(
@@ -248,8 +336,8 @@ export function EntityStarterToolbarButton({ surface }: { readonly surface: ErpE
       <Sheet
         open={open}
         onClose={() => setOpen(false)}
-        title={`Starter ${surface.title.toLowerCase()}`}
-        subtitle="Add predefined records to your workspace in one click"
+        title={`Ready-made ${surface.title.toLowerCase()}`}
+        subtitle="Add the ones you need. You can change them afterwards."
       >
         <EntityStarterGrid
           surface={surface}

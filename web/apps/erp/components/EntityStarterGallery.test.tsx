@@ -80,6 +80,51 @@ describe('EntityStarterGrid & form default helpers', () => {
     expect(onInstalled).toHaveBeenCalledTimes(1);
   });
 
+  it('filters many starters by category and word, and adds only the ones shown', async () => {
+    const starterTemplates = Array.from({ length: 9 }, (_, i) => ({
+      id: `t${i}`,
+      label: i < 2 ? `Family leave ${i}` : `Rest ${i}`,
+      category: i < 2 ? 'Family' : 'Rest',
+      payload: { name: `Type ${i}`, days_per_year: i },
+    }));
+    render(
+      <EntityStarterGrid surface={{ ...LEAVE_SURFACE, starterTemplates }} existingRows={[]} />,
+    );
+    fireEvent.click(screen.getByRole('button', { name: 'Family' }));
+    expect(screen.getAllByRole('button', { name: /^Add (Family|Rest)/ })).toHaveLength(2);
+    fireEvent.change(screen.getByRole('searchbox'), { target: { value: 'leave 1' } });
+    expect(screen.getAllByRole('button', { name: /^Add (Family|Rest)/ })).toHaveLength(1);
+    fireEvent.change(screen.getByRole('searchbox'), { target: { value: '' } });
+    fireEvent.click(screen.getByRole('button', { name: 'Add all 2' }));
+    await waitFor(() => expect(createEntity).toHaveBeenCalledTimes(2));
+  });
+
+  it('works out a starter’s moving dates when it is added', async () => {
+    render(
+      <EntityStarterGrid
+        surface={{
+          ...LEAVE_SURFACE,
+          starterTemplates: [
+            {
+              id: 'p',
+              label: 'This year',
+              payload: { name: 'FY {{@year}}', starts: '@yearStart' },
+            },
+          ],
+        }}
+        existingRows={[]}
+      />,
+    );
+    fireEvent.click(screen.getByRole('button', { name: 'Add This year' }));
+    const year = new Date().getFullYear();
+    await waitFor(() =>
+      expect(createEntity).toHaveBeenCalledWith('LeaveType', {
+        name: `FY ${year}`,
+        starts: `${year}-01-01`,
+      }),
+    );
+  });
+
   it('switches SelectOrCustomInput between dropdown options and custom text input', () => {
     const onChange = vi.fn();
     render(

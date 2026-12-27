@@ -63,6 +63,43 @@ describe('InlineCreateSheet', () => {
     expect(onClose).toHaveBeenCalledTimes(1);
   });
 
+  it('applies a template, says what else it sets and keeps the name searched for', async () => {
+    const surface: ErpEntitySurface = {
+      ...CUSTOMER_SURFACE,
+      presets: [
+        {
+          id: 'trade',
+          label: 'Trade customer',
+          values: { name: 'Trade', email: 'orders@example.com', terms: 'Net 30', secret: 'x' },
+        },
+      ],
+      fields: [
+        ...CUSTOMER_SURFACE.fields,
+        { key: 'phone', label: 'Phone', type: 'phone' },
+        { key: 'terms', label: 'Terms', type: 'text' },
+      ],
+    };
+    render(
+      <InlineCreateSheet
+        open
+        surface={surface}
+        initialQuery="Oasis Bakery"
+        onClose={vi.fn()}
+        onCreated={vi.fn()}
+      />,
+    );
+    fireEvent.click(screen.getByRole('button', { name: 'Trade customer' }));
+    expect(screen.getByText('Also sets Terms: Net 30.')).toBeTruthy();
+    fireEvent.click(screen.getByRole('button', { name: 'Create customer' }));
+    await waitFor(() =>
+      expect(createEntity).toHaveBeenCalledWith('Customer', {
+        name: 'Oasis Bakery',
+        email: 'orders@example.com',
+        terms: 'Net 30',
+      }),
+    );
+  });
+
   it('asks before typed details are lost, but not for the prefilled name', () => {
     const onClose = vi.fn();
     render(

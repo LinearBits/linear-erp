@@ -4,6 +4,7 @@ import {
   CopyIcon,
   EyeIcon,
   EyeOffIcon,
+  LayoutTemplateIcon,
   Link2Icon,
   NetworkIcon,
   PrinterIcon,
@@ -26,6 +27,7 @@ import { EntityRevisionsPanel } from './EntityRevisions';
 import type { FieldValueContext } from './FieldValue';
 import { RecordActions, RecordPanels } from './RecordExtensions';
 import { RecordProperties } from './RecordProperties';
+import { RecordTemplateSave } from './RecordTemplateSave';
 import { SisterDocument } from './SisterDocument';
 import { RecordLogicDecisionHints } from './RecordLogicDecisionHints';
 import { RelatedRecords } from './RelatedRecords';
@@ -133,6 +135,7 @@ export function EntityDetailBody({
 }) {
   const toast = useToast();
   const relatedId = useId();
+  const [keeping, setKeeping] = useState(false);
   const [showExtras, setShowExtras] = useState<boolean>(readSheetExtrasOpen);
   const toggleExtras = () => {
     const next = !showExtras;
@@ -188,6 +191,13 @@ export function EntityDetailBody({
                 onSetFormDirty(false, 0);
                 onSetSheet({ kind: 'form', record: null, seed });
               }}
+            />
+          )}
+          {mayCreateInForm && fullRecordHasData && (
+            <SheetTool
+              icon={LayoutTemplateIcon}
+              label="Save as template"
+              onClick={() => setKeeping(true)}
             />
           )}
           <SheetTool icon={PrinterIcon} label="Print" onClick={() => window.print()} />
@@ -343,6 +353,11 @@ export function EntityDetailBody({
           />
         </div>
       )}
+      <RecordTemplateSave
+        surface={surface}
+        record={keeping ? openRecord : null}
+        onClose={() => setKeeping(false)}
+      />
     </>
   );
 }

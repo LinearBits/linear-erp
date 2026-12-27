@@ -1,0 +1,153 @@
+// @vitest-environment happy-dom
+import { cleanup, fireEvent, render, screen, within } from '@testing-library/react';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { resetTemplateLibrariesForTests, templateLibrary } from '@/lib/templates';
+import type { ErpEntitySurface } from '@erp/kit/entity';
+import { EntityForm } from './EntityForm';
+
+const surface: ErpEntitySurface = {
+  id: 'products',
+  title: 'Products',
+  noun: 'Product',
+  entity: 'Product',
+  resource: 'products',
+  titleField: 'name',
+  presets: [
+    {
+      id: 'service',
+      label: 'Service',
+      category: 'Services',
+      values: { unit: 'hr', taxable: true },
+    },
+    { id: 'goods', label: 'Goods', category: 'Goods', values: { unit: 'pc', brand: 'Own' } },
+  ],
+  fields: [
+    { key: 'name', label: 'Name', type: 'text', required: true },
+    { key: 'unit', label: 'Unit', type: 'text' },
+    { key: 'brand', label: 'Brand', type: 'text' },
+    { key: 'taxable', label: 'Taxable', type: 'boolean' },
+  ],
+};
+
+const field = (name: string) => screen.getByRole<HTMLInputElement>('textbox', { name });
+const type = (name: string, value: string) => fireEvent.change(field(name), { target: { value } });
+const library = () => templateLibrary('erp', 'entity:Product');
+
+beforeEach(() => {
+  localStorage.clear();
+  resetTemplateLibrariesForTests();
+});
+afterEach(cleanup);
+
+describe('templates on a create form', () => {
+  it('fills the form, keeps what was typed and offers the template’s value', () => {
+    render(<EntityForm formId="f" surface={surface} record={null} onSubmit={vi.fn()} />);
+    type('Name', 'Fitting');
+    type('Unit', 'day');
+    fireEvent.click(screen.getByRole('button', { name: 'Service' }));
+    expect([field('Name').value, field('Unit').value]).toEqual(['Fitting', 'day']);
+    expect(screen.getByRole('status').textContent).toContain('Kept what you typed in Unit.');
+
+    fireEvent.click(screen.getByRole('button', { name: 'Use the template’s instead' }));
+    expect(field('Unit').value).toBe('hr');
+
+    fireEvent.click(screen.getByRole('button', { name: 'Goods' }));
+    expect([field('Name').value, field('Unit').value, field('Brand').value]).toEqual([
+      'Fitting',
+      'pc',
+      'Own',
+    ]);
+    fireEvent.click(screen.getByRole('button', { name: 'Goods' }));
+    expect([field('Name').value, field('Unit').value]).toEqual(['Fitting', '']);
+  });
+
+  it('saves the filled-in form as a template without sending the form', () => {
+    const submit = vi.fn();
+    render(<EntityForm formId="f" surface={surface} record={null} onSubmit={submit} />);
+    expect(screen.queryByRole('button', { name: 'Save as template' })).toBeNull();
+    type('Name', 'Site visit');
+    type('Unit', 'visit');
+    fireEvent.click(screen.getByRole('button', { name: 'Save as template' }));
+
+    const dialog = screen.getByRole('dialog', { name: 'Save as template' });
+    expect(within(dialog).getByRole<HTMLInputElement>('checkbox', { name: /Name/ }).checked).toBe(
+      false,
+    );
+    fireEvent.change(within(dialog).getByRole('textbox', { name: /^Name/ }), {
+      target: { value: 'Visit' },
+    });
+    fireEvent.click(within(dialog).getByRole('button', { name: 'Save template' }));
+
+    expect(submit).not.toHaveBeenCalled();
+    expect(library().getState().items).toMatchObject([
+      { title: 'Visit', payload: { unit: 'visit' } },
+    ]);
+    expect(screen.getByRole('button', { name: 'Visit' })).toBeTruthy();
+  });
+
+  it('puts own and starred templates first and lists all of them in the gallery', () => {
+    library().save({ title: 'My usual', payload: { unit: 'box' } });
+    library().setStar('goods', true);
+    render(<EntityForm formId="f" surface={surface} record={null} onSubmit={vi.fn()} />);
+    const region = screen.getByRole('region', { name: 'Templates' });
+    expect(
+      within(region)
+        .getAllByRole('button', { pressed: false })
+        .map((button) => button.textContent),
+    ).toEqual(['Goods', 'My usual', 'Service']);
+
+    fireEvent.click(within(region).getByRole('button', { name: 'Manage' }));
+    const sheet = screen.getByRole('dialog', { name: 'Product templates' });
+    fireEvent.click(within(sheet).getByRole('button', { name: 'My usual' }));
+    expect(field('Unit').value).toBe('box');
+    expect(library().getState().used).toHaveProperty(library().getState().items[0]!.id);
+  });
+
+  it('reads presets from their own chunk, and works without them when that fails', async () => {
+    const { presets, ...bare } = surface;
+    const loadPresets = vi.fn(async () => presets!);
+    render(
+      <EntityForm formId="f" surface={{ ...bare, loadPresets }} record={null} onSubmit={vi.fn()} />,
+    );
+    fireEvent.click(await screen.findByRole('button', { name: 'Service' }));
+    expect(field('Unit').value).toBe('hr');
+    cleanup();
+
+    const broken = vi.fn(async () => Promise.reject(new Error('offline')));
+    render(
+      <EntityForm
+        formId="f"
+        surface={{ ...bare, loadPresets: broken }}
+        record={null}
+        onSubmit={vi.fn()}
+      />,
+    );
+    await vi.waitFor(() => expect(broken).toHaveBeenCalled());
+    expect(screen.queryByRole('region', { name: 'Templates' })).toBeNull();
+    type('Name', 'Still works');
+    expect(field('Name').value).toBe('Still works');
+  });
+
+  it('offers no templates while editing or duplicating', () => {
+    const { rerender } = render(
+      <EntityForm
+        formId="f"
+        surface={surface}
+        record={{ id: 'p', name: 'A' }}
+        onSubmit={vi.fn()}
+      />,
+    );
+    expect(screen.queryByRole('region', { name: 'Templates' })).toBeNull();
+    rerender(
+      <EntityForm
+        key="copy"
+        formId="f"
+        surface={surface}
+        record={null}
+        seed={{ name: 'A (copy)' }}
+        onSubmit={vi.fn()}
+      />,
+    );
+    expect(screen.queryByRole('region', { name: 'Templates' })).toBeNull();
+  });
+});
