@@ -11,6 +11,9 @@ const api = vi.hoisted(() => ({
   createEntity: vi.fn(),
 }));
 vi.mock('@erp-platform/api/client', () => api);
+vi.mock('@erp/hooks/useErpSession', () => ({
+  useErpCompany: () => ({ id: 'co-1', name: 'Linear', currency: 'USD' }),
+}));
 vi.mock('@erp/components/ErpPage', () => ({
   ErpPage: ({ children }: { children: ReactNode }) => <main>{children}</main>,
 }));

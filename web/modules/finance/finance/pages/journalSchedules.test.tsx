@@ -65,6 +65,7 @@ vi.mock('@erp-platform/api/client', () => ({
   },
 }));
 vi.mock('@erp/hooks/useErpSession', () => ({
+  useErpCompany: () => ({ id: 'co-1', name: 'Linear', currency: 'USD' }),
   useErpCurrency: () => 'USD',
   useErpCan: () => (permission: string) => !mocks.refused.has(permission),
 }));

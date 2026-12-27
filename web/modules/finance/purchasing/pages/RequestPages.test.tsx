@@ -17,6 +17,7 @@ const api = vi.hoisted(() => ({
 const session = vi.hoisted(() => ({ can: (_permission: string) => true }));
 vi.mock('@erp-platform/api/client', () => api);
 vi.mock('@erp/hooks/useErpSession', () => ({
+  useErpCompany: () => ({ id: 'co-1', name: 'Linear', currency: 'USD' }),
   useErpCan: () => session.can,
   useErpCurrency: () => 'USD',
 }));

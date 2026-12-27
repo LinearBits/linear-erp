@@ -242,6 +242,7 @@ function handle(input) {
         label: 'Fee for each 30 days',
         type: 'percent',
         defaultValue: '1.5',
+        options: ['0.5', '1', '1.5', '2', '3'].map((value) => ({ value, label: `${value}%` })),
       },
       {
         key: 'highest_percent',
