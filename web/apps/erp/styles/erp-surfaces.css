@@ -865,3 +865,8 @@ tr:hover > td.erp-col-pinned {
     min-height: 44px;
   }
 }
+
+/* The desktop root size is 90%, which would draw these labels under 12px. */
+.erp-app .heading-meta {
+  font-size: max(0.75rem, 12px);
+}
