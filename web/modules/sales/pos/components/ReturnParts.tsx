@@ -415,7 +415,10 @@ export function ReturnLineList({
   );
 }
 
-/** The refund `validateReturn` works out for the picks: goods, tax, any fee, and the total. */
+/**
+ * The refund `validateReturn` works out for the picks: goods, tax, any fee, and
+ * the total. The server's subtotal is already less the fee.
+ */
 export function RefundPreview({
   preview,
   error,
@@ -454,7 +457,7 @@ export function RefundPreview({
       ) : (
         <dl className={cn(chromeText.sm, 'grid grid-cols-[1fr_auto] gap-x-4 gap-y-1')}>
           <dt className="text-ink3">Goods</dt>
-          <dd className="erp-num m-0 text-ink">{money(preview.subtotal)}</dd>
+          <dd className="erp-num m-0 text-ink">{money(preview.subtotal + preview.fee)}</dd>
           <dt className="text-ink3">Tax</dt>
           <dd className="erp-num m-0 text-ink">{money(preview.tax)}</dd>
           {preview.fee > 0 && (

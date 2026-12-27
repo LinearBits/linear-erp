@@ -212,10 +212,12 @@ export function validateReturnPayload(
   lines: readonly SaleLine[],
   picks: readonly ReturnPick[],
   reason: string,
+  windowToken = '',
 ): Record<string, unknown> {
   return {
     sale_id: saleId,
     reason,
+    ...(windowToken ? { approval_token: windowToken } : {}),
     items: effectivePicks(lines, picks).map(({ line, quantity }) => ({
       product_id: line.productId,
       variant_id: line.variantId,

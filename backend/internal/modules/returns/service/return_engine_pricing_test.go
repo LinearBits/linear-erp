@@ -239,6 +239,43 @@ func TestValidateReturn_RestockingFeeCannotBeWaivedByClient(t *testing.T) {
 	}
 }
 
+// A fee somebody typed is what is kept: lowering the store's fee, to nothing
+// too, is for those who may approve, and anyone else is told so.
+func TestValidateReturn_AnExplicitFeeIsKeptOrRefused(t *testing.T) {
+	repo := testutil.NewMockEntityRepository()
+	repo.Seed("Sale", map[string]any{
+		"id": "s1", "tenant_id": "t1", "company_id": "c1", "status": "completed",
+		"created_at": time.Now().UTC().Format(time.RFC3339),
+		"items":      []any{map[string]any{"product_id": "p1", "quantity": 1.0, "unit_price": 100.0, "line_total": 100.0}},
+	})
+	lookup := crudSalesLookup{repo: crud.NewCRUDPort(repo)}
+	manager := NewReturnEngine(feePolicy{fee: 15}, lookup, approverAuthz{authztest.RealAuthorizationPort()})
+	cashier := NewReturnEngine(feePolicy{fee: 15}, lookup, denyApprovalsAuthz{authztest.RealAuthorizationPort()})
+	managerCtx := tenant.WithScope(context.Background(),
+		tenant.Scope{TenantID: "t1", CompanyID: "c1", UserID: "mgr-1", Role: "admin", BaseRoleType: "tenant_admin"})
+	ask := func(fee float64) plugincaps.ValidateReturnRequest {
+		return plugincaps.ValidateReturnRequest{
+			SaleID: "s1", RestockingFeePercent: fee, RestockingFeeGiven: true,
+			Items: []plugincaps.ReturnItemItem{{ProductID: "p1", Quantity: 1}},
+		}
+	}
+	for _, fee := range []float64{0, 5, 15, 20} {
+		if out := validateOne(t, manager, managerCtx, ask(fee)); !out.Valid || out.RestockingFeePercent != fee || out.NetRefund != 100-fee {
+			t.Fatalf("a manager asked for %v%%: %+v", fee, out)
+		}
+	}
+	for _, fee := range []float64{15, 20} {
+		if out := validateOne(t, cashier, adminReturnCtx(), ask(fee)); !out.Valid || out.RestockingFeePercent != fee {
+			t.Fatalf("a cashier asked for %v%%: %+v", fee, out)
+		}
+	}
+	for _, fee := range []float64{0, 5} {
+		if _, err := cashier.ValidateReturn(adminReturnCtx(), ask(fee)); err == nil || !strings.Contains(err.Error(), "15%") || !strings.Contains(err.Error(), "manager") {
+			t.Fatalf("a cashier lowered the fee to %v%%: %v", fee, err)
+		}
+	}
+}
+
 type denyApprovalsAuthz struct{ plugincaps.AuthorizationPort }
 
 func (denyApprovalsAuthz) Authorize(context.Context, plugincaps.AuthorizeRequest) plugincaps.AuthorizeResult {
