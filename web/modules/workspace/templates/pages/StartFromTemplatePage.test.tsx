@@ -2,7 +2,7 @@
 import { cleanup, fireEvent, render, screen, within } from '@testing-library/react';
 import { MemoryRouter, useLocation } from 'react-router-dom';
 import { PackageIcon } from 'lucide-react';
-import { afterEach, describe, expect, it } from 'vitest';
+import { afterEach, describe, expect, it, vi } from 'vitest';
 import type { PlatformModule } from '@linearbits/sdk';
 import { resetErpResourcesForTests } from '@erp-platform/api/useErpResource';
 import { ErpRegistryContext } from '@erp/components/registryContext';
@@ -76,6 +76,7 @@ const address = () => screen.getByLabelText('address').textContent;
 
 afterEach(() => {
   cleanup();
+  vi.restoreAllMocks();
   resetErpResourcesForTests();
 });
 
@@ -98,6 +99,19 @@ describe('StartFromTemplatePage', () => {
     expect(screen.getByRole('link', { name: 'Empty unit' }).getAttribute('href')).toBe(
       '/erp/catalog/units?new=1',
     );
+  });
+
+  it('offers the kinds as one picker where they do not fit beside the templates', async () => {
+    vi.spyOn(window, 'matchMedia').mockImplementation(
+      (media) => Object.assign(new EventTarget(), { media, matches: false }) as MediaQueryList,
+    );
+    show();
+    await screen.findByRole('option', { name: 'Units (1)' });
+    expect(screen.queryByRole('navigation', { name: 'Kinds of record' })).toBeNull();
+    fireEvent.change(screen.getByRole('combobox', { name: 'Kind of record' }), {
+      target: { value: 'catalog.units' },
+    });
+    expect(await screen.findByRole('button', { name: 'Box of 12' })).toBeTruthy();
   });
 
   it('searches every kind at once', async () => {

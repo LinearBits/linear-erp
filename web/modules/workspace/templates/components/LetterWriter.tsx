@@ -142,7 +142,12 @@ export function LetterWriter({
         >
           All letters
         </Btn>
-        <h2 className={cn(chromeText.base, 'm-0 min-w-0 flex-1 font-semibold text-ink')}>
+        <h2
+          className={cn(
+            chromeText.base,
+            'm-0 min-w-0 flex-1 basis-full font-semibold text-ink sm:basis-0',
+          )}
+        >
           {template.title}
         </h2>
         <Btn

@@ -2,6 +2,8 @@ import { useMemo, useState } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
 import { PlusIcon, SparklesIcon } from 'lucide-react';
 import { chromeText, cn, EmptyStatePresentational, focusRing } from '@linearbits/sdk/ui';
+import { Field, INPUT_CLS } from '@linearbits/design/ui/formControls';
+import { useMediaQuery } from '@/lib/utils/useMediaQuery';
 import { countOf, formatCount } from '@erp/kit/format';
 import { nounInSentence } from '@erp/kit/entity';
 import { withTemplate } from '@erp/kit/recordTemplates';
@@ -63,6 +65,8 @@ function KindList({
   readonly active: string;
   readonly onChoose: (key: string) => void;
 }) {
+  // Beside the templates it is a list; above them it would be a scroller in a scroller.
+  const beside = useMediaQuery('(min-width: 1024px)');
   const apps = useMemo(() => {
     const groups = new Map<string, ListedKind[]>();
     for (const kind of kinds) {
@@ -72,10 +76,31 @@ function KindList({
     }
     return [...groups];
   }, [kinds]);
+  if (!beside) {
+    return (
+      <Field label="Kind of record">
+        <select
+          className={cn(INPUT_CLS, 'erp-select')}
+          value={active}
+          onChange={(event) => onChoose(event.target.value)}
+        >
+          {apps.map(([title, group]) => (
+            <optgroup key={title} label={title}>
+              {group.map((kind) => (
+                <option key={kind.key} value={kind.key}>
+                  {`${kind.surface.title} (${formatCount(kind.templates.length)})`}
+                </option>
+              ))}
+            </optgroup>
+          ))}
+        </select>
+      </Field>
+    );
+  }
   return (
     <nav
       aria-label="Kinds of record"
-      className="-m-1 flex max-h-[36dvh] flex-col gap-3 overflow-y-auto p-1 lg:sticky lg:top-0 lg:max-h-[calc(100dvh-8rem)]"
+      className="sticky top-0 -m-1 flex max-h-[calc(100dvh-8rem)] flex-col gap-3 overflow-y-auto p-1"
     >
       {apps.map(([title, group]) => (
         <section key={title} aria-label={title}>
