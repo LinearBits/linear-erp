@@ -46,6 +46,7 @@ func TestFlowsPlatform(t *testing.T) {
 	t.Run("a part of the documents and a tax return", func(t *testing.T) { f.in(t).documents() })
 	t.Run("a report that is sent on a schedule", func(t *testing.T) { f.in(t).schedules() })
 	t.Run("a report nobody was sent", func(t *testing.T) { f.in(t).unsent(due) })
+	t.Run("somebody asks for their data", func(t *testing.T) { f.in(t).privacy() })
 }
 
 // platformFlow is a shop that numbers its employees.
@@ -874,5 +875,42 @@ func (f platformFlow) unsent(schedule string) {
 	told := f.heard("the run", run, "ReportScheduleRun created")
 	if told["schedule_name"] != "Figures nobody gets" || !strings.Contains(fmt.Sprint(told["error"]), "Email is not set up") {
 		f.t.Fatalf("the failure as workflows read it: %v", told)
+	}
+}
+
+func (f platformFlow) privacy() {
+	customer := f.must("add a customer", f.create(f.first, "Customer", map[string]any{"full_name": "Rana Said"}), http.StatusCreated).data
+	ask := func(kind string) any {
+		return f.must("ask for "+kind, f.do(f.first, "createPrivacyRequest", map[string]any{
+			"person_kind": "customer", "person_id": customer["id"], "kind": kind, "note": "Rana wrote",
+		}), http.StatusOK).data["id"]
+	}
+	decide := func(id any, decision string) {
+		f.must(decision, f.do(f.first, "decidePrivacyRequest", map[string]any{"id": id, "decision": decision, "reason": "They changed their mind"}), http.StatusOK)
+	}
+	refused := ask("erase")
+	if again := ask("erase"); again != refused {
+		f.t.Fatalf("asking twice made %v and %v", refused, again)
+	}
+	told := f.heard("the request", refused, "PrivacyRequest created")
+	if told["due_on"] == nil || told["person_id"] != customer["id"] || told["kind"] != "erase" {
+		f.t.Fatalf("the request, as workflows read it: %v", told)
+	}
+	decide(refused, "refuse")
+	f.heard("the refused request", refused, "PrivacyRequest created", "PrivacyRequest status_changed to refused")
+
+	copied := ask("export")
+	f.must("take the copy", f.do(f.first, "getPrivacyCopyLink", map[string]any{"id": copied}), http.StatusOK)
+	f.must("take it again", f.do(f.first, "getPrivacyCopyLink", map[string]any{"id": copied}), http.StatusOK)
+	f.heard("the copy", copied, "PrivacyRequest created", "PrivacyRequest status_changed to completed")
+
+	erased := ask("erase")
+	decide(erased, "erase")
+	f.heard("the erasure", erased, "PrivacyRequest created", "PrivacyRequest status_changed to completed")
+	for _, id := range []any{refused, copied, erased} {
+		_, payloads := f.news(id)
+		if raw, _ := json.Marshal(payloads); strings.Contains(string(raw), "Rana") {
+			f.t.Fatalf("an event keeps the person's name: %s", raw)
+		}
 	}
 }

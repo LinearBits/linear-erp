@@ -162,6 +162,9 @@ func (s *Service) Create(ctx context.Context, in NewRequest) (Request, error) {
 		if out, err = s.load(ctx, id, false); err != nil {
 			return err
 		}
+		if err := announceCreated(ctx, out); err != nil {
+			return err
+		}
 		return s.audit(ctx, "PrivacyRequest", id, "create", map[string]any{"kind": in.Kind, "person_kind": in.PersonKind, "person_id": in.PersonID})
 	})
 	return out, err
@@ -419,6 +422,9 @@ func (s *Service) Refuse(ctx context.Context, id, reason string) (Request, error
 			return err
 		}
 		if out, err = s.load(ctx, id, false); err != nil {
+			return err
+		}
+		if err := announceDecided(ctx, request, statusRefused); err != nil {
 			return err
 		}
 		return s.audit(ctx, "PrivacyRequest", id, "refuse", map[string]any{"kind": request.Kind, "person_id": request.PersonID})
