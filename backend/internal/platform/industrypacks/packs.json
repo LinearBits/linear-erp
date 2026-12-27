@@ -235,8 +235,8 @@
     {
       "id": "wf.payment.failed.dunning",
       "kind": "workflow",
-      "name": "Payment failed dunning follow-up",
-      "description": "Evaluates the subscription dunning decision table when a payment fails.",
+      "name": "Payment failed: follow up",
+      "description": "Alerts the company admins and opens a task to ask for the money again when a customer's payment fails.",
       "template": "erp-payment-failed-dunning"
     },
     {
