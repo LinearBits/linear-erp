@@ -4,11 +4,7 @@ import { chromeText, cn, focusRing, Skeleton } from '@linearbits/sdk/ui';
 import { erpModulePath } from '@erp/erpPaths';
 import type { ErpRecord } from '@erp/kit/entity';
 import { formatMoney } from '@erp/kit/format';
-import {
-  LoadFailed,
-  StatusChip,
-  LoadFailed as RefreshFailed,
-} from '@erp/components/CommerceBlocks';
+import { LoadFailed, StatusChip } from '@erp/components/CommerceBlocks';
 import { ErpGrid, ErpStack } from '@erp/components/PageKit';
 import { Timestamp } from '@erp/components/Timestamp';
 import {
@@ -97,7 +93,7 @@ export function CardLedger({
         Ledger
       </h3>
       {ledger.data && ledger.lastError && (
-        <RefreshFailed
+        <LoadFailed
           quiet
           what="the latest entries"
           error={ledger.lastError}

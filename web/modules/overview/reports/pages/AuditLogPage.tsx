@@ -10,11 +10,7 @@ import { announce, Btn, chromeText, cn, LiveButton } from '@linearbits/sdk/ui';
 import { csvFileName, toCsv } from '@erp/kit/csv';
 import type { ErpRecord } from '@erp/kit/entity';
 import { countOf, formatCount } from '@erp/kit/format';
-import {
-  KpiStripSkeleton,
-  LoadFailed,
-  LoadFailed as RefreshFailed,
-} from '@erp/components/CommerceBlocks';
+import { KpiStripSkeleton, LoadFailed } from '@erp/components/CommerceBlocks';
 import { DataTable } from '@erp/components/DataTable';
 import { ErpPage } from '@erp/components/ErpPage';
 import {
@@ -296,7 +292,7 @@ export default function AuditLogPage() {
       {exportNote && <Notice data-print="hide">{exportNote}</Notice>}
 
       {list.data && list.lastError && (
-        <RefreshFailed quiet what="the audit log" error={list.lastError} onRetry={list.reload} />
+        <LoadFailed quiet what="the audit log" error={list.lastError} onRetry={list.reload} />
       )}
       {listFailed ? (
         <LoadFailedPanel title="The audit log could not load" error={list.error} onRetry={reload} />
