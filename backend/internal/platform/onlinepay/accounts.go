@@ -200,7 +200,10 @@ func invalid(field, message string) error {
 	return apperr.Validation(message).WithDetails(map[string]any{"field": field})
 }
 
-var errAccountChanged = apperr.Conflict("The payment account was changed by someone else meanwhile. Reload the page and try again.")
+var (
+	errAccountChanged = apperr.Conflict("The payment account was changed by someone else meanwhile. Reload the page and try again.")
+	errPayingNow      = apperr.Conflict("A customer is starting a payment right now. Try again in a minute.")
+)
 
 // is reports the same connection: the provider and the key of it.
 func (a *stored) is(b *stored) bool {
@@ -225,6 +228,31 @@ func (s *Service) change(ctx context.Context, before *stored, write func(ctx con
 		}
 		return write(ctx, now)
 	})
+}
+
+// replace is change for a write that ends the use of the key of before: no
+// payment opened with it can be followed afterwards. Open ones are closed
+// first, and again when a customer started one meanwhile. See [Service.begin].
+func (s *Service) replace(ctx context.Context, before *stored, write func(ctx context.Context, now *stored) error) error {
+	for range 3 {
+		if err := s.closeOpen(ctx, before); err != nil {
+			return err
+		}
+		err := s.change(ctx, before, func(ctx context.Context, now *stored) error {
+			open, err := s.attempts(ctx, `status IN ('created', 'processing')`, 1)
+			if err != nil {
+				return err
+			}
+			if len(open) > 0 {
+				return errPayingNow
+			}
+			return write(ctx, now)
+		})
+		if !errors.Is(err, errPayingNow) {
+			return err
+		}
+	}
+	return errPayingNow
 }
 
 // Save connects the company's account or changes it. A new key is tried
@@ -292,14 +320,12 @@ func (s *Service) Save(ctx context.Context, c Change) (*Account, error) {
 		}
 		changed = append(changed, "webhook_secret")
 	}
-	// Payments opened with the old key cannot be followed with a new one.
+	change := s.change
 	if newKey != "" && before != nil {
-		if err := s.closeOpen(ctx, before); err != nil {
-			return nil, err
-		}
+		change = s.replace
 	}
 	var row stored
-	err = s.change(ctx, before, func(ctx context.Context, now *stored) error {
+	err = change(ctx, before, func(ctx context.Context, now *stored) error {
 		row = stored{webhookKey: newWebhookKey()}
 		if now != nil {
 			row = *now
@@ -388,13 +414,15 @@ func (s *Service) Remove(ctx context.Context) error {
 	if err != nil || before == nil {
 		return err
 	}
-	if err := s.closeOpen(ctx, before); err != nil {
-		return err
-	}
 	scope := tenant.FromContext(ctx)
-	if _, err := db.Querier(ctx, s.pool).Exec(ctx, `DELETE FROM online_payment_accounts WHERE tenant_id = $1 AND company_id = $2`,
-		scope.TenantID, scope.CompanyID); err != nil {
-		return fmt.Errorf("onlinepay: remove the account: %w", err)
+	if err := s.replace(ctx, before, func(ctx context.Context, _ *stored) error {
+		if _, err := db.Querier(ctx, s.pool).Exec(ctx, `DELETE FROM online_payment_accounts WHERE tenant_id = $1 AND company_id = $2`,
+			scope.TenantID, scope.CompanyID); err != nil {
+			return fmt.Errorf("onlinepay: remove the account: %w", err)
+		}
+		return nil
+	}); err != nil {
+		return err
 	}
 	s.record(ctx, "Company", scope.CompanyID, "online_payments_removed", map[string]any{"provider": before.provider})
 	return nil
@@ -437,17 +465,18 @@ func (s *Service) closeOpen(ctx context.Context, a *stored) error {
 	}
 }
 
-// ready returns the provider and key of a company that takes payments for
-// purpose, or errUnavailable.
-func (s *Service) ready(ctx context.Context, purpose string) (Provider, string, error) {
+// ready returns the account of a company that takes payments for purpose with
+// its provider and key, or errUnavailable.
+func (s *Service) ready(ctx context.Context, purpose string) (*stored, Provider, string, error) {
 	a, err := s.load(ctx)
 	if err != nil {
-		return nil, "", err
+		return nil, nil, "", err
 	}
 	if a == nil || !a.takes(purpose) {
-		return nil, "", errUnavailable
+		return nil, nil, "", errUnavailable
 	}
-	return s.keys(ctx, a)
+	provider, key, err := s.keys(ctx, a)
+	return a, provider, key, err
 }
 
 func (a *stored) takes(purpose string) bool {

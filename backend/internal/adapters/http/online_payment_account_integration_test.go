@@ -6,7 +6,9 @@ import (
 	"net/http"
 	"strings"
 	"testing"
+	"time"
 
+	"github.com/jackc/pgx/v5"
 	"github.com/stretchr/testify/require"
 )
 
@@ -62,4 +64,84 @@ func TestOnlinePayment_TwoPeopleChangeTheAccount(t *testing.T) {
 	code, out = f.saveAccount(map[string]any{"secret_key": f.shop.key})
 	require.Equal(t, http.StatusConflict, code, out)
 	require.Nil(t, f.account(), "a disconnected account came back")
+}
+
+// waitsFor returns once a statement waits for a lock of tx.
+func (f *payFlow) waitsFor(tx pgx.Tx) {
+	f.t.Helper()
+	var pid int
+	require.NoError(f.t, tx.QueryRow(f.ctx, `SELECT pg_backend_pid()`).Scan(&pid))
+	require.Eventually(f.t, func() bool {
+		var waiting bool
+		err := f.owner.QueryRow(f.ctx, `SELECT EXISTS (SELECT 1 FROM pg_stat_activity WHERE $1 = ANY(pg_blocking_pids(pid)))`, pid).Scan(&waiting)
+		return err == nil && waiting
+	}, 10*time.Second, 5*time.Millisecond)
+}
+
+// A payment page is never left on an account that is not connected any more:
+// nobody would hear of the money.
+func TestOnlinePayment_NoPageOutlivesItsAccount(t *testing.T) {
+	type answer struct {
+		code int
+		body any
+	}
+	for name, change := range map[string]func(*payFlow) (int, map[string]any){
+		"another key": func(f *payFlow) (int, map[string]any) {
+			return f.saveAccount(map[string]any{"secret_key": otherStripeKey})
+		},
+		"disconnected": func(f *payFlow) (int, map[string]any) {
+			return f.call(f.admin(f.shop), "removeOnlinePayments", nil)
+		},
+	} {
+		t.Run(name+" while a page is opened", func(t *testing.T) {
+			f := newPayFlow(t)
+			f.knowKey(otherStripeKey)
+			invoice := f.bill(f.shop, "sent")
+			token := f.linkOf(f.shop, invoice)
+			// Holds the change where it has closed what was open.
+			tx, err := f.owner.Begin(f.ctx)
+			require.NoError(t, err)
+			defer func() { _ = tx.Rollback(f.ctx) }()
+			_, err = tx.Exec(f.ctx, `SELECT 1 FROM online_payment_accounts WHERE company_id = $1 FOR SHARE`, f.shop.company)
+			require.NoError(t, err)
+			done := make(chan answer, 1)
+			go func() {
+				code, out := change(f)
+				done <- answer{code, out}
+			}()
+			f.waitsFor(tx)
+			session := f.start(token)
+			require.NoError(t, tx.Rollback(f.ctx))
+			got := <-done
+			require.Equal(t, http.StatusOK, got.code, got.body)
+			require.Equal(t, "expired", f.stripe.get(session).status, "the page can still be paid")
+			require.Equal(t, "expired", f.attempts(f.shop, invoice)[0].status)
+		})
+
+		t.Run(name+" before the page is asked for", func(t *testing.T) {
+			f := newPayFlow(t)
+			f.knowKey(otherStripeKey)
+			token := f.linkOf(f.shop, f.bill(f.shop, "sent"))
+			// Holds the payer where the old account was read.
+			tx, err := f.owner.Begin(f.ctx)
+			require.NoError(t, err)
+			defer func() { _ = tx.Rollback(f.ctx) }()
+			_, err = tx.Exec(f.ctx, `LOCK TABLE online_payment_attempts IN SHARE ROW EXCLUSIVE MODE`)
+			require.NoError(t, err)
+			done := make(chan answer, 1)
+			go func() {
+				code, _, raw := f.visit("41.0.0.9", "/shared-documents/pay", map[string]any{"token": token})
+				done <- answer{code, raw}
+			}()
+			f.waitsFor(tx)
+			code, out := change(f)
+			require.Equal(t, http.StatusOK, code, out)
+			require.NoError(t, tx.Rollback(f.ctx))
+			got := <-done
+			require.Equal(t, http.StatusConflict, got.code, got.body)
+			for _, id := range f.stripe.order {
+				require.Equal(t, "expired", f.stripe.get(id).status, "the page can still be paid")
+			}
+		})
+	}
 }

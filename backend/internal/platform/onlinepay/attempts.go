@@ -183,6 +183,35 @@ func (s *Service) openFor(ctx context.Context, purpose, referenceID string) (*At
 	return s.one(ctx, `purpose = $3 AND reference_id = $4 AND status IN ('created', 'processing')`, purpose, referenceID)
 }
 
+// begin returns the record's open attempt, or starts a. The attempt is of
+// account: one that was replaced or disconnected since it was read is refused,
+// and from here on that waits until the attempt is closed. The account is
+// locked last, after the attempt is in place: see [Service.replace].
+func (s *Service) begin(ctx context.Context, account *stored, a Attempt) (*Attempt, error) {
+	var out *Attempt
+	err := db.WithReadCommittedTx(ctx, s.tx, func(ctx context.Context, _ db.Tx) error {
+		var err error
+		if out, err = s.openFor(ctx, a.Purpose, a.ReferenceID); err == nil && out == nil {
+			out, err = s.insert(ctx, a)
+		}
+		if err != nil {
+			return err
+		}
+		now, err := s.read(ctx, `FOR SHARE`)
+		if err != nil {
+			return err
+		}
+		if !now.is(account) {
+			return errTryAgain
+		}
+		return nil
+	})
+	if err != nil {
+		return nil, err
+	}
+	return out, nil
+}
+
 // insert starts an attempt, or returns nil when the record already has an open
 // one: another request was first.
 func (s *Service) insert(ctx context.Context, a Attempt) (*Attempt, error) {
