@@ -126,7 +126,10 @@ func (s *Service) VerifyManagerCredentials(
 	// approval and could never pass for managers who use MFA.
 	manager, err := s.verifyManagerPassword(ctx, resolvedScope.TenantID, email, req.Password, req.MFACode)
 	if err != nil {
-		s.recordCredentialFailure(ctx, managerCredAttemptWindow, limits...)
+		// Only a wrong answer counts: a failed read is not the person's mistake.
+		if apperr.IsClientStatus(err) {
+			s.recordCredentialFailure(ctx, managerCredAttemptWindow, limits...)
+		}
 		return types.AuthActionResponse{}, err
 	}
 
@@ -142,6 +145,9 @@ func (s *Service) VerifyManagerCredentials(
 			slog.String("error_kind", string(logging.ErrorKindDomain)),
 			logging.ErrorAttr(err),
 		)
+		if !apperr.IsClientStatus(err) {
+			return types.AuthActionResponse{}, err
+		}
 		return types.AuthActionResponse{}, apperr.Forbidden("insufficient_role: POS access not granted")
 	}
 
@@ -150,12 +156,18 @@ func (s *Service) VerifyManagerCredentials(
 	// that lack approval authority (cashier/sales_rep/inventory_*), so a
 	// cashier's email+password is never accepted as a valid approver.
 	roles, elsewhere, roleErr := s.approverRoles(ctx, authUserID, req.RegisterID)
-	if roleErr != nil || !rolesSatisfyApproverFilter(roles, req.ApproverRoleFilter) {
+	if roleErr != nil {
+		return types.AuthActionResponse{}, logging.LogInfraErrorAndReturn(ctx, "auth.credentials.approver_roles_failed", "auth.service", "approver_roles", roleErr)
+	}
+	if !rolesSatisfyApproverFilter(roles, req.ApproverRoleFilter) {
 		return types.AuthActionResponse{}, refuseApprover(elsewhere)
 	}
 
 	// 6. Look up linked employee record for company matching and response enrichment
-	employee := s.findEmployeeWithFallback(ctx, map[string]any{"user_id": authUserID})
+	employee, err := s.findEmployeeWithFallback(ctx, map[string]any{"user_id": authUserID})
+	if err != nil {
+		return types.AuthActionResponse{}, err
+	}
 	// As for a PIN approval: someone who no longer works here (left, on
 	// leave, suspended) approves nothing, whatever their login still allows.
 	if employee != nil && !identity.EmployeeWorksTill(ctx, s.crud, employee, time.Now()) {

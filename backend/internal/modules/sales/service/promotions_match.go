@@ -260,7 +260,10 @@ func (e *PromotionEngine) matchPromotions(ctx context.Context, in promotionMatch
 
 	now := sellingTime(ctx)
 	loc := companyLocation(ctx, e.repo, in.CompanyID)
-	decimals := promotionDecimals(ctx, e.repo, in.CompanyID)
+	decimals, err := promotionDecimals(ctx, e.repo, in.CompanyID)
+	if err != nil {
+		return out, err
+	}
 	applied := make([]types.PromotionMatch, 0)
 	stackable := make(map[string]bool, len(promos))
 	for _, promo := range promos {

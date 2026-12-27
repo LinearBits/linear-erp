@@ -86,7 +86,11 @@ func (s *Service) saveWithTriggers(
 		}
 		// Once a workflow has an immutable published revision, draft edits must
 		// not rewrite live trigger bindings until the draft is published.
-		return s.syncTriggers(txCtx, s.publishedOrDraftForTriggers(txCtx, wf))
+		live, err := s.publishedOrDraftForTriggers(txCtx, wf)
+		if err != nil {
+			return err
+		}
+		return s.syncTriggers(txCtx, live)
 	})
 }
 
@@ -159,8 +163,11 @@ func (s *Service) SyncAllWorkflowsTriggers(ctx context.Context) error {
 			return fmt.Errorf("list workflows for trigger sync: %w", err)
 		}
 		for _, wf := range wfs {
-			target := s.publishedOrDraftForTriggers(sysCtx, &wf)
-			if err := s.cfg.SyncTriggers(sysCtx, target); err != nil {
+			target, err := s.publishedOrDraftForTriggers(sysCtx, &wf)
+			if err == nil {
+				err = s.cfg.SyncTriggers(sysCtx, target)
+			}
+			if err != nil {
 				logging.InfraEvent(
 					ctx,
 					slog.LevelError,

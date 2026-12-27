@@ -48,6 +48,10 @@ func (s *DefaultService) enforceLeavePolicy(ctx context.Context, plan leavePlan)
 	minNotice := int(conv.ToFloat64(lt["min_notice_days"]))
 	today := leaveDate(s.companyToday(ctx))
 	noticeDays := int(plan.start.Sub(today).Hours() / 24)
+	byHR, err := s.bookedByHR(ctx, plan.employeeID)
+	if err != nil {
+		return out, err
+	}
 	r, ok := logicinvoke.ResolveOptional(ctx, hrLeavePolicyLogicKey, map[string]any{
 		"employee_id":       plan.employeeID,
 		"leave_type_id":     crud.Stringify(lt["id"]),
@@ -58,7 +62,7 @@ func (s *DefaultService) enforceLeavePolicy(ctx context.Context, plan leavePlan)
 		"min_notice_days":   max(minNotice, 0),
 		"balance_available": available,
 		"balance_capped":    capped,
-		"requested_by_hr":   s.bookedByHR(ctx, plan.employeeID),
+		"requested_by_hr":   byHR,
 	})
 	if !ok || r.Error != "" || !r.UsedLogic {
 		if err := s.refuseShortNotice(ctx, lt, plan.employeeID, plan.start); err != nil {

@@ -284,6 +284,9 @@ func (s *DefaultService) RevokeDocumentLink(ctx context.Context, req RevokeDocum
 			return nil, err
 		}
 		if _, err := s.records.Open(ctx, entity, link.EntityID); err != nil {
+			if !apperr.IsClientStatus(err) {
+				return nil, err
+			}
 			return nil, missing
 		}
 	} else {

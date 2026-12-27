@@ -10,6 +10,7 @@ import (
 	"github.com/LinearBits/linear-erp/internal/pkg/financesettings"
 	"github.com/LinearBits/linear-erp/internal/pkg/money"
 	"github.com/LinearBits/linear-erp/internal/platform/crud"
+	apperr "github.com/LinearBits/linear-erp/internal/platform/errors"
 	"github.com/LinearBits/linear-erp/internal/platform/logging"
 	"github.com/LinearBits/linear-erp/internal/platform/observability"
 	"github.com/LinearBits/linear-erp/internal/platform/plugincaps"
@@ -97,7 +98,10 @@ func (s *DefaultReportService) buildAgingReport(
 	if side == agingPayable {
 		name = plugincaps.SubledgerPayable
 	}
-	limits, decimals := s.companyAging(ctx, resolved.CompanyID)
+	limits, decimals, err := s.companyAging(ctx, resolved.CompanyID)
+	if err != nil {
+		return nil, err
+	}
 	labels := financesettings.AgingLabels(limits)
 	buckets := make(map[string]float64, len(labels))
 	for _, l := range labels {
@@ -127,17 +131,20 @@ func (s *DefaultReportService) buildAgingReport(
 
 // companyAging is the company's aging day limits (Settings → Finance) and the
 // minor units of its base currency, which the buckets are rounded to.
-func (s *DefaultReportService) companyAging(ctx context.Context, companyID string) ([]int, int) {
+func (s *DefaultReportService) companyAging(ctx context.Context, companyID string) ([]int, int, error) {
 	limits, decimals := financesettings.DefaultAgingBuckets, money.MaxDecimals
 	if s.repo == nil {
-		return limits, decimals
+		return limits, decimals, nil
 	}
 	company, err := s.repo.Get(ctx, "Company", companyID)
+	if err != nil && !apperr.IsClientStatus(err) {
+		return nil, 0, fmt.Errorf("read the company's aging limits: %w", err)
+	}
 	if err != nil || company == nil {
-		return limits, decimals
+		return limits, decimals, nil
 	}
 	return financesettings.AgingBuckets(financesettings.Settings(company["settings"])),
-		money.Decimals(crud.Stringify(company["currency"]))
+		money.Decimals(crud.Stringify(company["currency"])), nil
 }
 
 // calendarDay is midnight UTC of t's calendar date in loc, so day differences

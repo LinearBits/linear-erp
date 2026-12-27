@@ -76,3 +76,40 @@ func TestPriceListCurrencyIsNotTakenUnchecked(t *testing.T) {
 		t.Fatalf("err = %v", err)
 	}
 }
+
+// A discount the customer has is not dropped because it could not be read.
+func TestResolvePriceStopsWhenACustomerDiscountCannotBeRead(t *testing.T) {
+	repo := testutil.NewMockEntityRepository()
+	ids := map[string]any{"tenant_id": "t1", "company_id": "c1", "status": "active"}
+	row := func(fields map[string]any) map[string]any {
+		for k, v := range ids {
+			fields[k] = v
+		}
+		return fields
+	}
+	repo.Seed("Company", map[string]any{"id": "c1", "tenant_id": "t1", "currency": "USD"})
+	repo.Seed("Product", row(map[string]any{"id": "p1", "price": 100.0}))
+	repo.Seed("B2bContract", row(map[string]any{"id": "k1", "customer_id": "b2b", "tier_id": "gold"}))
+	repo.Seed("B2bTier", row(map[string]any{"id": "gold", "discount_percent": 20.0}))
+	repo.Seed("Member", row(map[string]any{"id": "m1", "customer_id": "member", "tier_id": "silver"}))
+	repo.Seed("MembershipTier", row(map[string]any{"id": "silver", "discount_percent": 10.0}))
+	repo.Seed("Customer", row(map[string]any{"id": "grouped", "customer_group_id": "g1"}))
+	repo.Seed("CustomerGroup", row(map[string]any{"id": "g1", "discount_percentage": 5.0, "is_active": true}))
+	port := crud.NewCRUDPort(repo)
+	ctx := tenant.WithScope(context.Background(), tenant.Scope{TenantID: "t1", CompanyID: "c1"})
+
+	for _, tc := range []struct{ customer, group, entity string }{
+		{"b2b", "", "B2bTier"},
+		{"b2b", "", "Company"},
+		{"member", "", "MembershipTier"},
+		{"grouped", "g1", "CustomerGroup"},
+	} {
+		req := types.ResolvePriceRequest{ProductID: "p1", CustomerID: tc.customer, CustomerGroupID: tc.group, Quantity: 1}
+		if out, err := testPricingEngine(unreadable{port, tc.entity}).ResolvePrice(ctx, req); !errors.Is(err, errConnection) {
+			t.Errorf("%s with an unreadable %s: priced at %+v, err %v", tc.customer, tc.entity, out, err)
+		}
+		if _, err := testPricingEngine(port).ResolvePrice(ctx, req); err != nil {
+			t.Errorf("%s: %v", tc.customer, err)
+		}
+	}
+}

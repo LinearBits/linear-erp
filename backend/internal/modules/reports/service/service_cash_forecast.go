@@ -106,7 +106,10 @@ func (s *DefaultReportService) GetCashForecast(ctx context.Context, req CashFore
 		}
 		sides[side] = out
 	}
-	_, decimals := s.companyAging(ctx, resolved.CompanyID)
+	_, decimals, err := s.companyAging(ctx, resolved.CompanyID)
+	if err != nil {
+		return nil, err
+	}
 	forecast := BuildCashForecast(cashBalance(cumulative), sides[plugincaps.SubledgerReceivable],
 		sides[plugincaps.SubledgerPayable], today, assumptions, decimals)
 	return &forecast, nil

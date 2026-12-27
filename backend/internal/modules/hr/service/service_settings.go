@@ -2,6 +2,7 @@ package service
 
 import (
 	"context"
+	"fmt"
 	"strings"
 	"time"
 
@@ -20,12 +21,12 @@ const employeeNumberSeries = "employee"
 
 // hrSettings reads the company's HR & payroll settings (defaults on a
 // missing or bad value).
-func (s *DefaultService) hrSettings(ctx context.Context, companyID string) hrsettings.Settings {
+func (s *DefaultService) hrSettings(ctx context.Context, companyID string) (hrsettings.Settings, error) {
 	settings, err := hrsettings.Load(ctx, s.deps.CRUD, companyID)
 	if err != nil {
-		return hrsettings.Defaults()
+		return settings, fmt.Errorf("read the company's HR settings: %w", err)
 	}
-	return settings
+	return settings, nil
 }
 
 // GetHRSettings returns the caller's company settings as the server applies
@@ -54,7 +55,10 @@ func (s *DefaultService) GetHRSettings(ctx context.Context, _ types.GetHRSetting
 	if !ok {
 		period = payPeriodSetting{frequency: payMonthly}
 	}
-	hr := s.hrSettings(ctx, scope.CompanyID)
+	hr, err := s.hrSettings(ctx, scope.CompanyID)
+	if err != nil {
+		return nil, err
+	}
 	out := &types.HRSettings{
 		WeekendDays:          weekendNames(weekend),
 		PayFrequency:         period.frequency,
@@ -295,7 +299,10 @@ func (s *DefaultService) fillEmployeeNumber(ctx context.Context, data map[string
 	if companyID == "" || tenantID == "" {
 		return nil
 	}
-	settings := s.hrSettings(ctx, companyID)
+	settings, err := s.hrSettings(ctx, companyID)
+	if err != nil {
+		return err
+	}
 	if !settings.EmployeeNumberAuto {
 		return nil
 	}

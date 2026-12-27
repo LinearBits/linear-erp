@@ -37,8 +37,8 @@ func TestApplyPromotions_RoundsToCompanyCurrencyDecimals(t *testing.T) {
 			})
 			e := newTestPromotionEngine(repo)
 			ctx := tenant.WithScope(context.Background(), tenant.Scope{TenantID: "t1", CompanyID: "c1"})
-			if got := promotionDecimals(ctx, e.repo, "c1"); got != money.Decimals(tc.currency) {
-				t.Fatalf("promotionDecimals = %d, want %d", got, money.Decimals(tc.currency))
+			if got, err := promotionDecimals(ctx, e.repo, "c1"); err != nil || got != money.Decimals(tc.currency) {
+				t.Fatalf("promotionDecimals = %d, %v, want %d", got, err, money.Decimals(tc.currency))
 			}
 			out, err := e.ApplyPromotions(ctx, types.ApplyPromotionsRequest{
 				TenantID: "t1", CompanyID: "c1",

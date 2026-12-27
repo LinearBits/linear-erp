@@ -124,7 +124,10 @@ func (s *DefaultReportService) taxReturnFigures(ctx context.Context, resolved te
 	if err != nil {
 		return nil, err
 	}
-	decimals := s.companyDecimals(ctx, resolved.CompanyID)
+	decimals, err := s.companyDecimals(ctx, resolved.CompanyID)
+	if err != nil {
+		return nil, err
+	}
 	adjustOutput, adjustInput, err := s.earlierPeriodAdjustments(ctx, resolved, start, decimals)
 	if err != nil {
 		return nil, err

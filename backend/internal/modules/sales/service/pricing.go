@@ -11,6 +11,7 @@ import (
 
 	"github.com/LinearBits/linear-erp/internal/modules/sales/types"
 	"github.com/LinearBits/linear-erp/internal/pkg/conv"
+	"github.com/LinearBits/linear-erp/internal/pkg/money"
 	"github.com/LinearBits/linear-erp/internal/pkg/validitywindow"
 	apperr "github.com/LinearBits/linear-erp/internal/platform/errors"
 	"github.com/LinearBits/linear-erp/internal/platform/logging"
@@ -162,21 +163,16 @@ func (e *PricingEngine) ResolvePriceWithPrefetch(
 	}
 
 	if customerID != "" {
-		discounted := true
-		if tierDiscount, used := e.applyB2BTierDiscount(ctx, resolved.TenantID, resolved.CompanyID, customerID, resolvedPrice, now); used {
-			resolvedPrice = tierDiscount
-			priceSource = "b2b_tier"
-		} else if memDiscount, used := e.applyMembershipTierDiscount(ctx, resolved.TenantID, resolved.CompanyID, customerID, resolvedPrice, now); used {
-			resolvedPrice = memDiscount
-			priceSource = "membership_tier"
-		} else if groupDiscount, used := e.applyCustomerGroupDiscount(ctx, customerGroupID, resolvedPrice); used {
-			resolvedPrice = groupDiscount
-			priceSource = "customer_group"
-		} else {
-			discounted = false
+		discounted, source, err := e.customerDiscountedPrice(ctx, resolved, customerID, customerGroupID, resolvedPrice, now)
+		if err != nil {
+			return nil, err
 		}
-		if discounted {
-			resolvedPrice = roundDiscountedPrice(ctx, e.repo, resolved.CompanyID, resolvedPrice)
+		if source != "" {
+			decimals, err := promotionDecimals(ctx, e.repo, resolved.CompanyID)
+			if err != nil {
+				return nil, err
+			}
+			resolvedPrice, priceSource = money.Round(discounted, decimals), source
 		}
 	}
 
@@ -411,27 +407,24 @@ func (e *PricingEngine) firstActiveCustomerRow(
 	ctx context.Context,
 	entity, tenantID, companyID, customerID string,
 	usable func(map[string]any) bool,
-) (map[string]any, bool) {
+) (map[string]any, error) {
 	if customerID == "" {
-		return nil, false
+		return nil, nil
 	}
 	rows, err := cachedCustomerRows(ctx, entity, tenantID, companyID, customerID, func() ([]map[string]any, error) {
 		res := pagination.Resolve(1, 5)
 		rows, _, err := e.repo.List(ctx, entity, activeCustomerFilters(tenantID, companyID, customerID), res.Size, res.Offset)
 		return rows, err
 	})
-	if err != nil {
-		if !apperr.IsNotFound(err) {
-			logging.InfraEvent(ctx, slog.LevelWarn, "sales.pricing.customer_tier_lookup_failed", logging.ErrorAttr(err), slog.String("entity", entity), slog.String("customer_id", customerID))
-		}
-		return nil, false
+	if err != nil && !apperr.IsClientStatus(err) {
+		return nil, fmt.Errorf("read the customer's %s records: %w", entity, err)
 	}
 	for _, row := range rows {
 		if usable == nil || usable(row) {
-			return row, true
+			return row, nil
 		}
 	}
-	return nil, false
+	return nil, nil
 }
 
 // membershipCurrent reports whether a membership has not expired: expires_at
@@ -446,29 +439,65 @@ func (e *PricingEngine) membershipCurrent(ctx context.Context, companyID string,
 	return err == nil && !now.After(end)
 }
 
+// customerDiscountedPrice is price less the one discount the customer has: a
+// B2B tier decides before a membership tier, and that before the customer's
+// group. source is "" when none applies. A discount that cannot be read is an
+// error, as a price list is: the price without it would be the wrong one.
+func (e *PricingEngine) customerDiscountedPrice(
+	ctx context.Context,
+	resolved tenant.ResolvedScope,
+	customerID, groupID string,
+	price float64,
+	now time.Time,
+) (discounted float64, source string, err error) {
+	discounted, used, err := e.applyB2BTierDiscount(ctx, resolved.TenantID, resolved.CompanyID, customerID, price, now)
+	if err != nil || used {
+		return discounted, "b2b_tier", err
+	}
+	discounted, used, err = e.applyMembershipTierDiscount(ctx, resolved.TenantID, resolved.CompanyID, customerID, price, now)
+	if err != nil || used {
+		return discounted, "membership_tier", err
+	}
+	discounted, used, err = e.applyCustomerGroupDiscount(ctx, groupID, price)
+	if err != nil || used {
+		return discounted, "customer_group", err
+	}
+	return price, "", nil
+}
+
+// discountRecord is a tier or group a discount comes from, nil when it is gone.
+func (e *PricingEngine) discountRecord(ctx context.Context, entity, id string) (map[string]any, error) {
+	row, err := e.getCachedEntity(ctx, entity, id)
+	if apperr.IsClientStatus(err) {
+		return nil, nil
+	}
+	return row, err
+}
+
 func (e *PricingEngine) applyB2BTierDiscount(
 	ctx context.Context,
 	tenantID, companyID, customerID string,
 	basePrice float64,
 	now time.Time,
-) (float64, bool) {
+) (float64, bool, error) {
 	if basePrice <= 0 {
-		return basePrice, false
+		return basePrice, false, nil
 	}
-	contract, ok := currentB2BContract(ctx, e.repo, tenantID, companyID, customerID, now)
-	if !ok {
-		return basePrice, false
+	contract, err := currentB2BContract(ctx, e.repo, tenantID, companyID, customerID, now)
+	if err != nil {
+		return basePrice, false, err
 	}
 	tierID := conv.AsString(contract["tier_id"])
 	if tierID == "" {
-		return basePrice, false
+		return basePrice, false, nil
 	}
-	tierRaw, err := e.getCachedEntity(ctx, "B2bTier", tierID)
+	tierRaw, err := e.discountRecord(ctx, "B2bTier", tierID)
 	if err != nil || !usableB2BTier(tierRaw) {
-		return basePrice, false
+		return basePrice, false, err
 	}
 	discountPct := conv.ToFloat64(tierRaw["discount_percent"])
-	return percentDiscountedPrice(basePrice, discountPct)
+	price, used := percentDiscountedPrice(basePrice, discountPct)
+	return price, used, nil
 }
 
 // applyMembershipTierDiscount applies the tier's discount for an active, unexpired
@@ -480,63 +509,72 @@ func (e *PricingEngine) applyMembershipTierDiscount(
 	tenantID, companyID, customerID string,
 	basePrice float64,
 	now time.Time,
-) (float64, bool) {
+) (float64, bool, error) {
 	if basePrice <= 0 || e.repo == nil {
-		return basePrice, false
+		return basePrice, false, nil
 	}
-	member, ok := e.firstActiveCustomerRow(ctx, "Member", tenantID, companyID, customerID, func(member map[string]any) bool {
+	member, err := e.firstActiveCustomerRow(ctx, "Member", tenantID, companyID, customerID, func(member map[string]any) bool {
 		return e.membershipCurrent(ctx, companyID, member, now)
 	})
-	if !ok {
-		return basePrice, false
+	if err != nil || member == nil {
+		return basePrice, false, err
 	}
 	tierID := membershipTierID(member)
 	if tierID == "" {
-		return basePrice, false
+		return basePrice, false, nil
 	}
-	tierRaw, err := e.getCachedEntity(ctx, "MembershipTier", tierID)
+	tierRaw, err := e.discountRecord(ctx, "MembershipTier", tierID)
 	if err != nil || tierRaw == nil || conv.ToBool(tierRaw["archived"]) {
-		return basePrice, false
+		return basePrice, false, err
 	}
 	if status := strings.ToLower(strings.TrimSpace(conv.AsString(tierRaw["status"]))); status != "" && status != "active" {
-		return basePrice, false
+		return basePrice, false, nil
 	}
-	return percentDiscountedPrice(basePrice, e.membershipRule(ctx, customerID, tierRaw).Discount(tierRaw))
+	rule, err := e.membershipRule(ctx, customerID, tierRaw)
+	if err != nil {
+		return basePrice, false, err
+	}
+	price, used := percentDiscountedPrice(basePrice, rule.Discount(tierRaw))
+	return price, used, nil
 }
 
 // membershipRule asks the company's own tier rule about a customer once per
 // request: every line of a cart has the same answer.
-func (e *PricingEngine) membershipRule(ctx context.Context, customerID string, tier map[string]any) membershiprule.Result {
+func (e *PricingEngine) membershipRule(ctx context.Context, customerID string, tier map[string]any) (membershiprule.Result, error) {
 	cache := pricingRequestCacheFrom(ctx)
 	key := customerID + "\x00" + conv.AsString(tier["id"])
 	if rule, ok := cache.membershipRule(key); ok {
-		return rule
+		return rule, nil
 	}
 	customer, err := e.getCachedEntity(ctx, "Customer", customerID)
+	if apperr.IsClientStatus(err) {
+		return membershiprule.Result{}, nil
+	}
 	if err != nil {
-		return membershiprule.Result{}
+		return membershiprule.Result{}, err
 	}
 	rule := membershiprule.Evaluate(ctx, membershiprule.InputFor(customer, tier, 0))
 	cache.storeMembershipRule(key, rule)
-	return rule
+	return rule, nil
 }
 
 // applyCustomerGroupDiscount applies the customer's group discount
 // (CustomerGroup.discount_percentage) of an active group. A B2B tier or a
 // membership tier, when the customer has one, decides instead.
-func (e *PricingEngine) applyCustomerGroupDiscount(ctx context.Context, groupID string, basePrice float64) (float64, bool) {
+func (e *PricingEngine) applyCustomerGroupDiscount(ctx context.Context, groupID string, basePrice float64) (float64, bool, error) {
 	if basePrice <= 0 || e.repo == nil || strings.TrimSpace(groupID) == "" {
-		return basePrice, false
+		return basePrice, false, nil
 	}
-	group, err := e.getCachedEntity(ctx, "CustomerGroup", groupID)
+	group, err := e.discountRecord(ctx, "CustomerGroup", groupID)
 	if err != nil || group == nil || conv.ToBool(group["archived"]) {
-		return basePrice, false
+		return basePrice, false, err
 	}
 	if active, ok := group["is_active"].(bool); ok && !active {
-		return basePrice, false
+		return basePrice, false, nil
 	}
 	if status := strings.ToLower(strings.TrimSpace(conv.AsString(group["status"]))); status != "" && status != "active" {
-		return basePrice, false
+		return basePrice, false, nil
 	}
-	return percentDiscountedPrice(basePrice, conv.ToFloat64(group["discount_percentage"]))
+	price, used := percentDiscountedPrice(basePrice, conv.ToFloat64(group["discount_percentage"]))
+	return price, used, nil
 }

@@ -3,6 +3,7 @@ package service
 import (
 	"context"
 	"errors"
+	"fmt"
 	"log/slog"
 	"strings"
 	"time"
@@ -181,14 +182,20 @@ func negativeAdjustment(e entryView, decimals int) bool {
 // requestedEntries reads the entries a request names, by id, to tell its
 // negative adjustments from the rest before any is paid. Each entry is read
 // again, locked, when it is paid.
-func (s *Service) requestedEntries(ctx context.Context, ids []string) map[string]entryView {
-	out := make(map[string]entryView, len(ids))
-	for _, id := range ids {
-		if row, err := s.deps.CRUD.Get(ctx, entityCommissionEntry, id); err == nil && row != nil {
-			out[id] = entryFields(row)
-		}
+func (s *Service) requestedEntries(ctx context.Context, ids []string) (map[string]entryView, error) {
+	refs := make([]plugincaps.EntityRef, len(ids))
+	for i, id := range ids {
+		refs[i] = plugincaps.EntityRef{Entity: entityCommissionEntry, ID: id}
 	}
-	return out
+	rows, err := plugincaps.GetEach(ctx, s.deps.CRUD, refs)
+	if err != nil {
+		return nil, fmt.Errorf("read the commission entries to pay: %w", err)
+	}
+	out := make(map[string]entryView, len(rows))
+	for ref, row := range rows {
+		out[ref.ID] = entryFields(row)
+	}
+	return out, nil
 }
 
 // isOwnManualAdjustment reports a manual adjustment the caller entered.

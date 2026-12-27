@@ -409,7 +409,7 @@ func (s *DefaultService) orderHasStockLines(ctx context.Context, order map[strin
 		rows, _, err := s.Repo().List(ctx, "Product", map[string]any{
 			"id": map[string]any{"$in": batch}, "company_id": order["company_id"],
 			"include_archived": true,
-			"__fields": []string{"id", "product_type", "track_inventory"}, "__skip_total": true,
+			"__fields":         []string{"id", "product_type", "track_inventory"}, "__skip_total": true,
 		}, int32(len(batch)), 0)
 		if err != nil {
 			return false, fmt.Errorf("load sales order products: %w", err)
@@ -552,14 +552,17 @@ func (s *DefaultService) salesOrderPaymentTerms(ctx context.Context, order map[s
 // activeDefaultWarehouse is id when it is still an active warehouse of the
 // order's company, else "" (the order's invoice then needs one named when
 // the company has several).
-func (s *DefaultService) activeDefaultWarehouse(ctx context.Context, order map[string]any, id string) string {
+func (s *DefaultService) activeDefaultWarehouse(ctx context.Context, order map[string]any, id string) (string, error) {
 	if id = strings.TrimSpace(id); id == "" {
-		return ""
+		return "", nil
 	}
 	warehouse, err := s.Repo().Get(ctx, "Warehouse", id)
+	if err != nil && !apperr.IsClientStatus(err) {
+		return "", fmt.Errorf("read warehouse %s: %w", id, err)
+	}
 	if err != nil || warehouse == nil || !conv.ToBool(warehouse["is_active"]) ||
 		strings.TrimSpace(conv.AsString(warehouse["company_id"])) != strings.TrimSpace(conv.AsString(order["company_id"])) {
-		return ""
+		return "", nil
 	}
-	return id
+	return id, nil
 }

@@ -1,12 +1,7 @@
 package service
 
 import (
-	"context"
-	"strings"
-
 	"github.com/LinearBits/linear-erp/internal/pkg/conv"
-	"github.com/LinearBits/linear-erp/internal/pkg/money"
-	"github.com/LinearBits/linear-erp/internal/platform/plugincaps"
 )
 
 // percentDiscountedPrice is basePrice less discountPct percent, unrounded: the
@@ -22,18 +17,6 @@ func percentDiscountedPrice(basePrice, discountPct float64) (float64, bool) {
 		discounted = 0
 	}
 	return discounted, true
-}
-
-// roundDiscountedPrice rounds a percent-discounted unit price to the minor
-// units of the company currency (two decimals when the company cannot be read).
-func roundDiscountedPrice(ctx context.Context, repo plugincaps.CRUDPort, companyID string, price float64) float64 {
-	decimals := 2
-	if repo != nil && strings.TrimSpace(companyID) != "" {
-		if d, err := plugincaps.CompanyDecimals(ctx, companyCachingCRUD{repo}, companyID); err == nil {
-			decimals = d
-		}
-	}
-	return money.Round(price, decimals)
 }
 
 func activeCustomerFilters(tenantID, companyID, customerID string) map[string]any {
