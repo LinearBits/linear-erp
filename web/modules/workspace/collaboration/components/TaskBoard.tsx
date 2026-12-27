@@ -10,6 +10,7 @@ import { NoMatches } from '@erp/components/HubParts';
 import { Segments } from '@erp/components/Segments';
 import { Sheet } from '@erp/components/Sheet';
 import { useUnsavedChanges } from '@erp/components/UnsavedChanges';
+import { undoableEdit } from '@erp/hooks/undoableEdit';
 import { useErpUndo } from '@erp/hooks/useErpUndo';
 import type { AssigneeColumn } from '../lib/projectDetail';
 import { errorText, recordId, text } from '../lib/records';
@@ -71,7 +72,7 @@ export function TaskBoard({
 }) {
   const can = useErpCan();
   const toast = useToast();
-  const { pushUndo } = useErpUndo();
+  const { pushUndo, versions } = useErpUndo();
   const [commentTask, setCommentTask] = useState<ErpRecord | null>(null);
   const canComments = can('comment:view');
   const [sheetTab, setSheetTab] = useState<TaskSheetTab>(() =>
@@ -118,19 +119,21 @@ export function TaskBoard({
       priorPatch[key] = task[key] ?? null;
     }
     try {
-      await updateEntity('Task', id, plan.patch);
+      const saved = await updateEntity('Task', id, plan.patch);
       invalidateErpResources('entity:Task:');
       toast.push(plan.done, 'success');
       pushUndo({
         label: plan.done,
-        undo: async () => {
-          await updateEntity('Task', id, priorPatch);
-          invalidateErpResources('entity:Task:');
-        },
-        redo: async () => {
-          await updateEntity('Task', id, plan.patch);
-          invalidateErpResources('entity:Task:');
-        },
+        ...undoableEdit({
+          versions,
+          entity: 'Task',
+          id,
+          edited: task,
+          saved,
+          before: priorPatch,
+          after: plan.patch,
+          onWritten: () => invalidateErpResources('entity:Task:'),
+        }),
       });
     } catch (err) {
       // The card's column follows the record, so a refused move leaves it where it was.

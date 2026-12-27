@@ -7,12 +7,14 @@ import { MemoryRouter } from 'react-router-dom';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { defineEntitySurface } from '@linearbits/sdk';
 import { ErpApiError } from '@erp-platform/api/http';
-import { createEntity } from '@erp-platform/api/client';
+import { createEntity, updateEntity } from '@erp-platform/api/client';
+import { ErpUndoProvider } from '@erp/hooks/useErpUndo';
 import { useEntityTableSheetActions } from './useEntityTableSheetActions';
 
 vi.mock('@erp-platform/api/client', async (importOriginal) => ({
   ...(await importOriginal<typeof import('@erp-platform/api/client')>()),
   createEntity: vi.fn(),
+  updateEntity: vi.fn(),
 }));
 
 const surface = defineEntitySurface({
@@ -27,7 +29,9 @@ const surface = defineEntitySurface({
 
 function setup() {
   const wrapper = ({ children }: { children: ReactNode }) => (
-    <MemoryRouter>{children}</MemoryRouter>
+    <MemoryRouter>
+      <ErpUndoProvider>{children}</ErpUndoProvider>
+    </MemoryRouter>
   );
   const { result } = renderHook(
     () =>
@@ -53,6 +57,7 @@ const keysSent = () => vi.mocked(createEntity).mock.calls.map((call) => call[2])
 afterEach(() => {
   cleanup();
   vi.mocked(createEntity).mockReset();
+  vi.mocked(updateEntity).mockReset();
 });
 
 describe('useEntityTableSheetActions create retries', () => {
@@ -111,5 +116,60 @@ describe('useEntityTableSheetActions actions', () => {
     expect(result.current.reason).toBe('');
     act(() => result.current.backToRecord(order));
     expect(result.current.sheet).toMatchObject({ kind: 'detail' });
+  });
+});
+
+describe('useEntityTableSheetActions undo', () => {
+  const press = (name: string) => act(async () => screen.getByRole('button', { name }).click());
+
+  it('takes back only the version it saved, and says so when someone changed the record since', async () => {
+    vi.mocked(updateEntity)
+      .mockResolvedValueOnce({ id: 'o1', name: 'B', updated_at: 'v2' })
+      .mockResolvedValueOnce({ id: 'o1', name: 'A', updated_at: 'v3' })
+      .mockRejectedValueOnce(new ErpApiError('conflict', 412));
+    const result = setup();
+    act(() =>
+      result.current.setSheet({ kind: 'form', record: { id: 'o1', name: 'A', updated_at: 'v1' } }),
+    );
+    await act(() => result.current.save({ name: 'B' }));
+    await press('Undo');
+    await press('Redo');
+    expect(vi.mocked(updateEntity).mock.calls.map((call) => call.slice(2))).toEqual([
+      [{ name: 'B' }, 'v1'],
+      [{ name: 'A' }, 'v2'],
+      [{ name: 'B' }, 'v3'],
+    ]);
+    expect(screen.getByRole('status').textContent).toContain('Someone changed this since');
+  });
+
+  it('takes back two edits of the same record one after the other', async () => {
+    vi.mocked(updateEntity)
+      .mockResolvedValueOnce({ id: 'o2', updated_at: 'w2' })
+      .mockResolvedValueOnce({ id: 'o2', updated_at: 'w3' })
+      .mockResolvedValueOnce({ id: 'o2', updated_at: 'w4' })
+      .mockResolvedValueOnce({ id: 'o2', updated_at: 'w5' });
+    const result = setup();
+    act(() =>
+      result.current.setSheet({ kind: 'form', record: { id: 'o2', name: 'A', updated_at: 'w1' } }),
+    );
+    await act(() => result.current.save({ name: 'B' }));
+    act(() =>
+      result.current.setSheet({ kind: 'form', record: { id: 'o2', name: 'B', updated_at: 'w2' } }),
+    );
+    await act(() => result.current.save({ name: 'C' }));
+    for (let i = 0; i < 2; i++) {
+      await act(async () => {
+        window.dispatchEvent(new KeyboardEvent('keydown', { key: 'z', ctrlKey: true }));
+      });
+    }
+    expect(
+      vi
+        .mocked(updateEntity)
+        .mock.calls.slice(2)
+        .map((call) => call.slice(2)),
+    ).toEqual([
+      [{ name: 'B' }, 'w3'],
+      [{ name: 'A' }, 'w4'],
+    ]);
   });
 });
