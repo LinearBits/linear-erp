@@ -1068,7 +1068,7 @@ describe('Feature flag revisions', () => {
     reads.set('platform:feature-flags:default', { data: [] });
     reads.set('platform:feature-flags:a', { data: [], error: 'Revision unavailable' });
     const view = render(<ErpPlatformConsole tab="flags" canManage />);
-    fireEvent.click(screen.getByRole('button', { name: 'Loyalty points' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Loyalty rules' }));
     expect(screen.getByText('Changed')).toBeTruthy();
     fireEvent.change(screen.getByLabelText('Target tenant'), { target: { value: 'a' } });
     const confirm = () => within(screen.getByRole('alertdialog', { name: 'Discard changes?' }));
@@ -1090,7 +1090,7 @@ describe('Feature flag revisions', () => {
       target: { value: 'missing' },
     });
     fireEvent.click(screen.getByRole('button', { name: 'Clear search' }));
-    expect(screen.getByRole('button', { name: 'Loyalty points' })).toBeTruthy();
+    expect(screen.getByRole('button', { name: 'Loyalty rules' })).toBeTruthy();
   });
 
   it('guards both section pickers and retains the controlled route contract', () => {
@@ -1108,7 +1108,7 @@ describe('Feature flag revisions', () => {
     expect(
       within(settings).getByRole('button', { name: 'Feature flags' }).getAttribute('aria-current'),
     ).toBe('page');
-    fireEvent.click(screen.getByRole('button', { name: 'Loyalty points' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Loyalty rules' }));
     fireEvent.click(within(settings).getByRole('button', { name: 'Tenant modules' }));
     const confirm = () => within(screen.getByRole('alertdialog', { name: 'Discard changes?' }));
     expect(changeTab).not.toHaveBeenCalled();
@@ -1129,7 +1129,7 @@ describe('Feature flag revisions', () => {
     });
     const view = render(<ErpPlatformConsole tab="flags" canManage />);
     const loyalty = () =>
-      screen.getByRole('button', { name: 'Loyalty points' }).getAttribute('aria-pressed');
+      screen.getByRole('button', { name: 'Loyalty rules' }).getAttribute('aria-pressed');
     expect(loyalty()).toBe('true');
 
     reads.set('platform:feature-flags:default', {
