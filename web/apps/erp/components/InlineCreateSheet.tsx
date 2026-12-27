@@ -5,6 +5,7 @@ import {
   FieldValueError,
   formFields,
   inputValueOf,
+  isQuickCreateField,
   nounInSentence,
   titleFieldOf,
   type ErpEntityField,
@@ -28,9 +29,7 @@ const MAX_INLINE_FIELDS = 6;
  */
 export function selectInlineCreateFields(surface: ErpEntitySurface): readonly ErpEntityField[] {
   const titleKey = titleFieldOf(surface);
-  const eligible = formFields(surface, true).filter(
-    (f) => f.type !== 'ref' && f.type !== 'json' && !f.rows,
-  );
+  const eligible = formFields(surface, true).filter(isQuickCreateField);
   const required = eligible.filter((f) => f.required || f.key === titleKey);
   if (required.length >= MAX_INLINE_FIELDS) return required;
   const pickedKeys = new Set(required.map((f) => f.key));
