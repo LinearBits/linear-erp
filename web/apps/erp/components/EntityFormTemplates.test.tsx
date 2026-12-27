@@ -128,6 +128,25 @@ describe('templates on a create form', () => {
     expect(field('Name').value).toBe('Still works');
   });
 
+  it('keeps the buttons where they are when one is picked', async () => {
+    const presets = ['One', 'Two', 'Three'].map((label) => ({ id: label, label, values: {} }));
+    render(
+      <EntityForm
+        formId="f"
+        surface={{ ...surface, id: 'still', entity: 'Still', presets }}
+        record={null}
+        onSubmit={vi.fn()}
+      />,
+    );
+    const names = () =>
+      within(screen.getByRole('region', { name: 'Templates' }))
+        .getAllByRole('button')
+        .map((button) => button.textContent);
+    const before = names();
+    fireEvent.click(await screen.findByRole('button', { name: 'Three' }));
+    expect(names()).toEqual(before);
+  });
+
   it('opens with the template a link asked for, once', async () => {
     render(
       <EntityForm

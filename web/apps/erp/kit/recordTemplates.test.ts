@@ -145,6 +145,13 @@ describe('keeping a record as a template', () => {
     });
   });
 
+  it('puts what every new record has after what sets the template apart', () => {
+    const active = { key: 'active', label: 'Active', type: 'boolean', defaultValue: true } as const;
+    const surface = { ...CONTRACT, fields: [active, ...CONTRACT.fields] };
+    const facts = recordFacts(surface, { active: true, billing: 'monthly' }, { today: TODAY });
+    expect(facts.map((fact) => fact.key)).toEqual(['billing', 'active']);
+  });
+
   it('shows the date of a rule that is not a distance from today', () => {
     const shown = (end_date: string) =>
       templateKeepables(CONTRACT, { end_date }, { today: TODAY })[0]?.display;

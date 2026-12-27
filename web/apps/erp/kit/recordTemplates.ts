@@ -223,7 +223,7 @@ export interface RecordFact {
   readonly display: string;
 }
 
-/** What a template fills in, in the form's order, for its card and its preview. */
+/** What a template fills in, for its card and its preview: what sets it apart first. */
 export function recordFacts(
   surface: ErpEntitySurface,
   values: RecordValues,
@@ -234,14 +234,18 @@ export function recordFacts(
   } = {},
 ): readonly RecordFact[] {
   const resolved = resolveRecordValues(values, options.today) as ErpRecord;
-  const facts: RecordFact[] = [];
+  const own: RecordFact[] = [];
+  const usual: RecordFact[] = [];
   for (const field of surface.fields) {
-    if (isBlank(resolved[field.key])) continue;
-    if (field.type === 'ref' && !options.refLabels?.has(String(resolved[field.key]))) continue;
+    const value = resolved[field.key];
+    if (isBlank(value)) continue;
+    if (field.type === 'ref' && !options.refLabels?.has(String(value))) continue;
     const display = formatFieldValue(field, resolved, options);
-    if (display) facts.push({ key: field.key, label: field.label, display });
+    // What every new record has says nothing about this template, so it comes last.
+    const list = String(field.defaultValue) === String(value) ? usual : own;
+    if (display) list.push({ key: field.key, label: field.label, display });
   }
-  return facts;
+  return [...own, ...usual];
 }
 
 const PLACEHOLDER_TYPES = new Set(['text', 'longtext', 'email', 'phone', 'url']);
