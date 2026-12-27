@@ -3,6 +3,7 @@ package functions
 import (
 	"context"
 	"encoding/json"
+	"fmt"
 	"strings"
 )
 
@@ -83,6 +84,25 @@ func (r *Registry) SetCallGuard(guard CallGuard) {
 	r.mu.Lock()
 	defer r.mu.Unlock()
 	r.guard = guard
+}
+
+// Ask puts to the company's rule on an action what a job is about to do without
+// calling it, such as an email it sends by itself. payload carries the fields a
+// call would.
+func (r *Registry) Ask(ctx context.Context, name string, payload any) error {
+	raw, err := json.Marshal(payload)
+	if err != nil {
+		return fmt.Errorf("ask the rule on %s: %w", name, err)
+	}
+	r.mu.RLock()
+	guard, call := r.guard, r.callLocked(name)
+	r.mu.RUnlock()
+	if guard == nil {
+		return nil
+	}
+	call.Payload = raw
+	_, err = guard(ctx, call)
+	return err
 }
 
 // WithBranchChoice declares that the function covers the whole company when the

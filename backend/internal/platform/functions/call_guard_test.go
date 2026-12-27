@@ -3,6 +3,7 @@ package functions
 import (
 	"context"
 	"encoding/json"
+	"errors"
 	"testing"
 
 	"github.com/stretchr/testify/require"
@@ -43,4 +44,24 @@ func TestDescribeSaysWhichRecordACallIsAbout(t *testing.T) {
 	require.NoError(t, err)
 	require.Equal(t, `{"filled":true}`, out)
 	require.Equal(t, RecordKey{Entity: "Sale", IDKey: "sale_id"}, seen.About)
+}
+
+// A job that does by itself what people do with an action is held to the same
+// rule of the company.
+func TestAskPutsWhatAJobDoesToTheRule(t *testing.T) {
+	r := NewRegistry()
+	r.RegisterFunc("sendNotice", func(context.Context, json.RawMessage) (any, error) { panic("asking runs nothing") }, WithRecord("Customer", "customer_id"))
+	notice := map[string]any{"customer_id": "c1"}
+	require.NoError(t, r.Ask(t.Context(), "sendNotice", notice), "a registry without a guard has no rules")
+
+	refusal := errors.New("not this customer")
+	var asked Call
+	r.SetCallGuard(func(_ context.Context, call Call) (json.RawMessage, error) {
+		asked = call
+		return nil, refusal
+	})
+	require.ErrorIs(t, r.Ask(t.Context(), "sendNotice", notice), refusal)
+	require.Equal(t, "sendNotice", asked.Name)
+	require.Equal(t, RecordKey{Entity: "Customer", IDKey: "customer_id"}, asked.About)
+	require.JSONEq(t, `{"customer_id":"c1"}`, string(asked.Payload))
 }

@@ -4,6 +4,7 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"maps"
 	"strings"
 	"time"
 
@@ -12,6 +13,7 @@ import (
 	"github.com/LinearBits/linear-erp/internal/pkg/companyday"
 	"github.com/LinearBits/linear-erp/internal/platform/crud"
 	"github.com/LinearBits/linear-erp/internal/platform/db"
+	"github.com/LinearBits/linear-erp/internal/platform/rulehooks"
 	"github.com/LinearBits/linear-erp/internal/platform/tenant"
 	"github.com/LinearBits/linear-bits/shared/erpcontract"
 )
@@ -99,19 +101,27 @@ func (r *Runtime) UpsertJobsPosting(ctx context.Context, p JobsPostingMirror) (s
 			return err
 		}
 		postingID = res.PostingID
-		row := map[string]any{
-			"id": postingID, "tenant_id": p.TenantID, "company_id": p.CompanyID, "name": p.Title,
-			"status": status, "external_source": JobsExternalSource, "external_id": externalID,
-		}
-		if res.Inserted {
-			return crud.PublishCreated(txCtx, recruitmenttypes.EntityJobPosting, postingID, row)
-		}
-		return crud.PublishStatusChange(txCtx, recruitmenttypes.EntityJobPosting, postingID, map[string]any{"status": res.PreviousStatus}, row)
+		return r.announceMirrored(txCtx, recruitmenttypes.EntityJobPosting, postingID, res.Inserted, res.PreviousStatus)
 	})
 	if err != nil {
 		return "", err
 	}
 	return postingID, nil
+}
+
+// announceMirrored tells the company's workflows what became of a posting or an
+// application. It has happened in Jobs, so none of the company's rules is asked.
+func (r *Runtime) announceMirrored(ctx context.Context, entity, id string, created bool, previousStatus string) error {
+	row, err := r.app.ModuleServices().Deps.CRUD.Get(ctx, entity, id)
+	if err != nil {
+		return fmt.Errorf("read the mirrored %s: %w", entity, err)
+	}
+	if created {
+		return crud.PublishCreated(rulehooks.Settled(ctx), entity, id, row)
+	}
+	before := maps.Clone(row)
+	before["status"] = previousStatus
+	return crud.PublishStatusChange(rulehooks.Settled(ctx), entity, id, before, row)
 }
 
 // UpsertJobsApplication creates or updates the company's JobApplication for a
@@ -162,23 +172,11 @@ func (r *Runtime) UpsertJobsApplication(ctx context.Context, a JobsApplicationMi
 		if err != nil {
 			return err
 		}
-		if res.Created {
-			result = JobsApplicationMirrorResult{ApplicationID: res.ApplicationID, Status: res.Status, Created: true}
-			return crud.PublishCreated(txCtx, recruitmenttypes.EntityJobApplication, res.ApplicationID, map[string]any{
-				"id": res.ApplicationID, "tenant_id": a.TenantID, "company_id": a.CompanyID, "status": res.Status,
-				"job_posting_id": res.PostingID, "external_source": JobsExternalSource, "external_id": externalID,
-			})
-		}
-		result = JobsApplicationMirrorResult{ApplicationID: res.ApplicationID, Status: res.Status}
+		result = JobsApplicationMirrorResult{ApplicationID: res.ApplicationID, Status: res.Status, Created: res.Created}
 		if res.AlreadyHired {
 			return nil
 		}
-		return crud.PublishStatusChange(txCtx, recruitmenttypes.EntityJobApplication, res.ApplicationID,
-			map[string]any{"status": res.PreviousStatus},
-			map[string]any{
-				"id": res.ApplicationID, "tenant_id": a.TenantID, "company_id": a.CompanyID, "status": res.Status,
-				"external_source": JobsExternalSource, "external_id": externalID,
-			})
+		return r.announceMirrored(txCtx, recruitmenttypes.EntityJobApplication, res.ApplicationID, res.Created, res.PreviousStatus)
 	})
 	if err != nil {
 		return nil, err
