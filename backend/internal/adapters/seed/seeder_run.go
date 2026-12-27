@@ -13,8 +13,9 @@ import (
 	"time"
 
 	"github.com/LinearBits/linear-bits/shared/safe"
-	"github.com/LinearBits/linear-erp/internal/platform/logging"
 	"github.com/jackc/pgx/v5/pgconn"
+
+	"github.com/LinearBits/linear-erp/internal/platform/logging"
 )
 
 // SeedStep describes a single seeding step: a JSON file mapped to a DB table.

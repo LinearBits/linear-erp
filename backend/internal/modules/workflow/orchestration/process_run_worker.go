@@ -8,6 +8,7 @@ import (
 	"time"
 
 	"github.com/LinearBits/linear-bits/shared/safe"
+
 	"github.com/LinearBits/linear-erp/internal/modules/workflow/nodes"
 	wftypes "github.com/LinearBits/linear-erp/internal/modules/workflow/types"
 	"github.com/LinearBits/linear-erp/internal/platform/logging"

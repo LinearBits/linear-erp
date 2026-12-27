@@ -13,8 +13,8 @@ import (
 	"github.com/gorilla/websocket"
 
 	"github.com/LinearBits/linear-bits/shared/safe"
+
 	wftypes "github.com/LinearBits/linear-erp/internal/modules/workflow/types"
-	authclaims "github.com/LinearBits/linear-erp/internal/platform/authcore/claims"
 	apperr "github.com/LinearBits/linear-erp/internal/platform/errors"
 	platformhttp "github.com/LinearBits/linear-erp/internal/platform/http"
 	"github.com/LinearBits/linear-erp/internal/platform/logging"
@@ -165,7 +165,7 @@ func (h *HTTP) ServeWS(w http.ResponseWriter, r *http.Request) {
 	// on a detached context that is cancelled when the connection closes.
 	ctx, cancel := context.WithCancel(tenant.DetachedScopeContext(r.Context(), "workflow", "websocket_session", scope))
 	defer cancel()
-	ctx = context.WithValue(ctx, authclaims.ClaimsContextKey, claims)
+	ctx = platformhttp.WithAuthenticatedClaimsContext(ctx, claims)
 
 	upgrader := websocket.Upgrader{
 		ReadBufferSize:  1024,

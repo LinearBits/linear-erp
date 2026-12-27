@@ -12,6 +12,7 @@ import (
 	"time"
 
 	"github.com/LinearBits/linear-bits/shared/safe"
+
 	platformhttp "github.com/LinearBits/linear-erp/internal/platform/http"
 	"github.com/LinearBits/linear-erp/internal/platform/logging"
 	"github.com/LinearBits/linear-erp/internal/platform/observability"

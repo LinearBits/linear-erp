@@ -232,7 +232,7 @@ func (s *approvalStandIns) load(ctx context.Context, q db.DBTX, today, id string
 			(scope.HasRole(approvalchain.IsAdminRole) || slices.Contains([]string{row.ApproverID, row.StandInID, row.CreatedByID}, scope.UserID))
 		row.CanChange = canEnd
 		row.CanEnd = canEnd
-		row.CanEdit = canEnd && !(row.StandInID == scope.UserID && row.ApproverID != scope.UserID)
+		row.CanEdit = canEnd && (row.StandInID != scope.UserID || row.ApproverID == scope.UserID)
 		out = append(out, row)
 		return nil
 	})

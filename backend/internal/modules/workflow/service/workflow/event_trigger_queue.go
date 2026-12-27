@@ -10,6 +10,7 @@ import (
 	"time"
 
 	"github.com/LinearBits/linear-bits/shared/safe"
+
 	"github.com/LinearBits/linear-erp/internal/domain/events"
 	"github.com/LinearBits/linear-erp/internal/modules/workflow/nodes"
 	wfexec "github.com/LinearBits/linear-erp/internal/modules/workflow/orchestration/execution"

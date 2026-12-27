@@ -12,6 +12,7 @@ import (
 	"github.com/jackc/pgx/v5/pgxpool"
 
 	"github.com/LinearBits/linear-bits/shared/safe"
+
 	platformcfg "github.com/LinearBits/linear-erp/internal/platform/config"
 	dbpkg "github.com/LinearBits/linear-erp/internal/platform/db"
 	apperr "github.com/LinearBits/linear-erp/internal/platform/errors"

@@ -6,6 +6,7 @@ import (
 	"sync"
 
 	"github.com/LinearBits/linear-bits/shared/safe"
+
 	"github.com/LinearBits/linear-erp/internal/modules/dashboard/types"
 	apperr "github.com/LinearBits/linear-erp/internal/platform/errors"
 )
