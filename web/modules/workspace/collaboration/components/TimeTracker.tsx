@@ -17,13 +17,38 @@ import { invalidateErpResources, useErpResource } from '@erp-platform/api/useErp
 import { useErpBootstrap, useErpCan } from '@erp/hooks/useErpSession';
 import { StatusDot } from '@erp/components/StatusDot';
 import { Timestamp } from '@erp/components/Timestamp';
+import { LoadFailed } from '@erp/components/CommerceBlocks';
+import { countOf, formatCount } from '@erp/kit/format';
 import { errorText, recordId, text } from '../lib/records';
+import { accountLocalKey } from '@/lib/persistence/moduleState';
 
 function formatElapsed(seconds: number): string {
   const h = Math.floor(seconds / 3600);
   const m = Math.floor((seconds % 3600) / 60);
   const s = seconds % 60;
   return `${String(h).padStart(2, '0')}:${String(m).padStart(2, '0')}:${String(s).padStart(2, '0')}`;
+}
+
+const TIMER_PREFIX = 'erp.tasks.timer.v1:';
+
+/** When the timer of this task was started in this browser, or null. */
+function readTimer(key: string): number | null {
+  try {
+    const since = Number(window.localStorage.getItem(key));
+    return Number.isFinite(since) && since > 0 && since <= Date.now() ? since : null;
+  } catch {
+    return null;
+  }
+}
+
+/** Kept outside the page, so another tab of the sheet, a reload or a closed browser keeps it running. */
+function keepTimer(key: string, since: number | null): void {
+  try {
+    if (since === null) window.localStorage.removeItem(key);
+    else window.localStorage.setItem(key, String(since));
+  } catch {
+    // Storage unavailable (private mode): the timer runs while this stays open.
+  }
 }
 
 function hoursOf(row: ErpRecord): number {
@@ -47,8 +72,11 @@ export function TimeTracker({ taskId }: { readonly taskId: string }) {
   const [logDate, setLogDate] = useState(() => localIsoDay());
   const [saving, setSaving] = useState(false);
   const [busyId, setBusyId] = useState<string | null>(null);
-  const [runningSince, setRunningSince] = useState<number | null>(null);
-  const [elapsedSec, setElapsedSec] = useState(0);
+  const timerKey = accountLocalKey(`${TIMER_PREFIX}${taskId}`);
+  const [runningSince, setRunningSince] = useState<number | null>(() => readTimer(timerKey));
+  const [elapsedSec, setElapsedSec] = useState(() =>
+    runningSince === null ? 0 : Math.max(1, Math.floor((Date.now() - runningSince) / 1000)),
+  );
 
   useEffect(() => {
     if (runningSince === null) return undefined;
@@ -79,6 +107,7 @@ export function TimeTracker({ taskId }: { readonly taskId: string }) {
     const computedHours = Math.max(0.25, Math.round((secs / 3600) * 4) / 4);
     setHours(String(computedHours));
     setRunningSince(null);
+    keepTimer(timerKey, null);
     setElapsedSec(0);
   };
 
@@ -130,7 +159,11 @@ export function TimeTracker({ taskId }: { readonly taskId: string }) {
           className={cn(chromeText.xs, 'inline-flex items-center gap-1.5 font-medium text-ink2')}
         >
           <ClockIcon aria-hidden="true" className="size-3.5 text-[var(--eh-ink)]" />
-          <span>Total logged</span>
+          <span>
+            {logs.data && logs.data.total > rows.length
+              ? `Logged in the newest ${formatCount(rows.length)} of ${countOf(logs.data.total, 'entry', 'entries')}`
+              : 'Total logged'}
+          </span>
           <strong className="font-semibold text-ink tabular-nums">
             {totalHours.toFixed(2).replace(/\.00$/, '')}h
           </strong>
@@ -155,7 +188,9 @@ export function TimeTracker({ taskId }: { readonly taskId: string }) {
                 icon={<PlayIcon className="size-3" />}
                 onClick={() => {
                   setElapsedSec(0);
-                  setRunningSince(Date.now());
+                  const since = Date.now();
+                  setRunningSince(since);
+                  keepTimer(timerKey, since);
                 }}
               >
                 Start timer
@@ -212,15 +247,21 @@ export function TimeTracker({ taskId }: { readonly taskId: string }) {
         </form>
       )}
 
+      {logs.data && logs.lastError && (
+        <LoadFailed
+          quiet
+          what="the latest time logs"
+          error={logs.lastError}
+          onRetry={logs.reload}
+        />
+      )}
       {logs.loading && !logs.data ? (
         <div className="flex flex-col gap-1.5" aria-busy="true">
           <Skeleton className="h-10 w-full" />
           <Skeleton className="h-10 w-full" />
         </div>
-      ) : logs.error ? (
-        <p role="alert" className={cn(chromeText.xs, 'text-bad')}>
-          {logs.error}
-        </p>
+      ) : logs.error && !logs.data ? (
+        <LoadFailed what="the time logs" error={logs.error} onRetry={logs.reload} />
       ) : rows.length === 0 ? (
         <p className={cn(chromeText.sm, 'py-4 text-center text-ink3')}>
           No time logged on this task yet.

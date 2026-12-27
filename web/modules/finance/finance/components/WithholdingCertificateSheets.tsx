@@ -4,11 +4,13 @@ import { Btn, Field, TextInput, useToast } from '@linearbits/sdk/ui';
 import { localIsoDay } from '@erp/kit/days';
 import { callErpFunction, getEntity } from '@erp-platform/api/client';
 import { invalidateErpResources, useErpResource } from '@erp-platform/api/useErpResource';
+import { ErpApiError } from '@erp-platform/api/http';
 import { useErpCompany, useErpCurrency } from '@erp/hooks/useErpSession';
 import { ErpFormError } from '@erp/components/ErpFormError';
 import { printElement } from '@erp/components/printFrame';
 import { Sheet } from '@erp/components/Sheet';
 import { useUnsavedChanges } from '@erp/components/UnsavedChanges';
+import { LoadFailed as RefreshFailed } from '@erp/components/CommerceBlocks';
 import type { WithholdingRow } from '../lib/withholding';
 import { WithholdingCertificate } from './WithholdingCertificate';
 
@@ -28,7 +30,15 @@ export function PrintCertificateSheet({
   const paper = useRef<HTMLDivElement>(null);
   const record = useErpResource(
     company?.id ? `entity:Company:withholding-certificate:${company.id}` : null,
-    (signal) => getEntity('Company', company?.id ?? '', signal).catch(() => null),
+    async (signal) => {
+      try {
+        return await getEntity('Company', company?.id ?? '', signal);
+      } catch (err) {
+        // This person may not see the record: the certificate goes without.
+        if (err instanceof ErpApiError && [401, 403, 404].includes(err.status)) return null;
+        throw err;
+      }
+    },
   );
   const print = () => {
     const element = paper.current?.querySelector<HTMLElement>('[data-paper]');
@@ -58,6 +68,14 @@ export function PrintCertificateSheet({
         </>
       }
     >
+      {record.error && (
+        <RefreshFailed
+          quiet
+          what="your company details, so the certificate leaves out its address and tax number"
+          error={record.error}
+          onRetry={record.reload}
+        />
+      )}
       <div ref={paper}>
         <WithholdingCertificate
           row={row}

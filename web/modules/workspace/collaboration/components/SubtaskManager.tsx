@@ -14,6 +14,8 @@ import type { ErpRecord } from '@erp/kit/entity';
 import { createEntity, deleteEntity, listEntities, updateEntity } from '@erp-platform/api/client';
 import { invalidateErpResources, useErpResource } from '@erp-platform/api/useErpResource';
 import { useErpCan } from '@erp/hooks/useErpSession';
+import { LoadFailed } from '@erp/components/CommerceBlocks';
+import { formatCount } from '@erp/kit/format';
 import { errorText, recordId, text } from '../lib/records';
 
 /**
@@ -56,7 +58,7 @@ export function SubtaskManager({ parentTaskId }: { readonly parentTaskId: string
         parent_task_id: parentTaskId,
         status: 'todo',
       });
-      setTitle('');
+      setTitle((now) => (now.trim() === trimmed ? '' : now));
       invalidateErpResources('entity:Task:');
       subtasks.reload();
       toast.push('Subtask added', 'success');
@@ -105,7 +107,9 @@ export function SubtaskManager({ parentTaskId }: { readonly parentTaskId: string
         <div className="rounded-[var(--radius)] border border-edge bg-panel2/50 p-2.5">
           <div className={cn(chromeText.xs, 'mb-1.5 flex items-center justify-between text-ink2')}>
             <span className="font-medium">
-              {completedCount} of {rows.length} completed
+              {subtasks.data && subtasks.data.total > rows.length
+                ? `${formatCount(completedCount)} of the first ${formatCount(rows.length)} completed (${formatCount(subtasks.data.total)} in all)`
+                : `${formatCount(completedCount)} of ${formatCount(rows.length)} completed`}
             </span>
             <span className="font-semibold tabular-nums">{pct}%</span>
           </div>
@@ -119,7 +123,7 @@ export function SubtaskManager({ parentTaskId }: { readonly parentTaskId: string
             aria-label="New subtask title"
             placeholder="Add a subtask…"
             value={title}
-            disabled={creating}
+            readOnly={creating}
             onChange={(e) => setTitle(e.target.value)}
             className="min-w-0 flex-1"
           />
@@ -136,15 +140,21 @@ export function SubtaskManager({ parentTaskId }: { readonly parentTaskId: string
         </form>
       )}
 
+      {subtasks.data && subtasks.lastError && (
+        <LoadFailed
+          quiet
+          what="the latest subtasks"
+          error={subtasks.lastError}
+          onRetry={subtasks.reload}
+        />
+      )}
       {subtasks.loading && !subtasks.data ? (
         <div className="flex flex-col gap-1.5" aria-busy="true">
           <Skeleton className="h-9 w-full" />
           <Skeleton className="h-9 w-full" />
         </div>
-      ) : subtasks.error ? (
-        <p role="alert" className={cn(chromeText.xs, 'text-bad')}>
-          {subtasks.error}
-        </p>
+      ) : subtasks.error && !subtasks.data ? (
+        <LoadFailed what="the subtasks" error={subtasks.error} onRetry={subtasks.reload} />
       ) : rows.length === 0 ? (
         <p className={cn(chromeText.sm, 'py-4 text-center text-ink3')}>
           No subtasks yet. Break this task into smaller steps above.

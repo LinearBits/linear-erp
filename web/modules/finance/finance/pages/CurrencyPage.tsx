@@ -13,6 +13,7 @@ import { NewButton } from '@erp/components/NewButton';
 import { ErpSection, ErpStack, SplitView } from '@erp/components/PageKit';
 import { RefreshButton } from '@erp/components/RefreshButton';
 import { TrendChart } from '@erp/components/charts/TrendChart';
+import { LoadFailed as RefreshFailed } from '@erp/components/CommerceBlocks';
 import { currenciesOf, rateAgeDays, ratePairs, readRates } from '../lib/fxRates';
 import { financePath } from '../lib/links';
 import {
@@ -181,6 +182,14 @@ export default function CurrencyPage() {
           }
         >
           <ErpStack>
+            {list.data && list.lastError && (
+              <RefreshFailed
+                quiet
+                what="the exchange rates"
+                error={list.lastError}
+                onRetry={list.reload}
+              />
+            )}
             <ErpSection
               title="Currency pairs"
               count={list.data ? pairs.length : undefined}

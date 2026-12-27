@@ -1,6 +1,6 @@
 import { useMemo, useRef, useState, type ChangeEvent, type ReactNode } from 'react';
 import { FileUpIcon, Trash2Icon } from 'lucide-react';
-import { Btn, chromeText, cn, focusRing } from '@linearbits/sdk/ui';
+import { Btn, chromeText, cn, focusRing, useToast } from '@linearbits/sdk/ui';
 import { readCsvFile } from '@erp/kit/csvBytes';
 import { formatCount } from '@erp/kit/format';
 
@@ -107,11 +107,17 @@ export function CsvUpload({
   readonly disabled: boolean;
   readonly onText: (text: string, fileName: string) => void;
 }) {
+  const toast = useToast();
   const ref = useRef<HTMLInputElement>(null);
   const pick = async (event: ChangeEvent<HTMLInputElement>) => {
     const file = event.target.files?.[0];
     event.target.value = '';
-    if (file) onText(await readCsvFile(file), file.name);
+    if (!file) return;
+    try {
+      onText(await readCsvFile(file), file.name);
+    } catch {
+      toast.push(`Could not read ${file.name}. Check the file and choose it again.`, 'error');
+    }
   };
   return (
     <>

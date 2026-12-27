@@ -75,8 +75,22 @@ function planCycle(plan: Readonly<Record<string, unknown>>): 'monthly' | 'yearly
   return !(monthly > 0) && yearly > 0 ? 'yearly' : 'monthly';
 }
 
-function openInNewTab(url: string | undefined) {
-  if (url) window.open(url, '_blank', 'noopener,noreferrer');
+/**
+ * A tab for an address the server still has to give. It is opened while the
+ * click is handled, since a browser blocks one opened after the answer; when it
+ * is blocked anyway, this page goes there itself.
+ */
+function openPendingTab() {
+  const tab = window.open('', '_blank');
+  if (tab) tab.opener = null;
+  return {
+    go(url: string | undefined) {
+      if (!url) throw new Error('The billing provider gave no address to open.');
+      if (tab) tab.location.replace(url);
+      else window.location.assign(url);
+    },
+    close: () => tab?.close(),
+  };
 }
 
 function planPriceLabel(
@@ -153,9 +167,11 @@ export default function SecurityBillingPage() {
   const openPortal = async () => {
     if (billingBusy) return;
     setBillingBusy('portal');
+    const tab = openPendingTab();
     try {
-      openInNewTab(unwrapData<{ readonly url?: string }>(await openBillingPortal()).url);
+      tab.go(unwrapData<{ readonly url?: string }>(await openBillingPortal()).url);
     } catch (err) {
+      tab.close();
       toast.push(errorText(err, 'Could not open the billing portal.'), 'error');
     } finally {
       setBillingBusy(null);
@@ -165,6 +181,7 @@ export default function SecurityBillingPage() {
   const checkout = async (planCode: string, cycle: 'monthly' | 'yearly') => {
     if (billingBusy) return;
     setBillingBusy(planCode);
+    const tab = openPendingTab();
     try {
       const url = window.location.href;
       const res = await startBillingCheckout({
@@ -173,8 +190,9 @@ export default function SecurityBillingPage() {
         success_url: url,
         cancel_url: url,
       });
-      openInNewTab(unwrapData<{ readonly url?: string }>(res).url);
+      tab.go(unwrapData<{ readonly url?: string }>(res).url);
     } catch (err) {
+      tab.close();
       toast.push(errorText(err, 'Could not start the checkout.'), 'error');
     } finally {
       setBillingBusy(null);

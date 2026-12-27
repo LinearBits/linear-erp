@@ -21,6 +21,7 @@ import { StatTile } from '@erp/components/charts/StatParts';
 import { useScreenPref } from '@erp/hooks/useScreenPref';
 import { useErpResource } from '@erp-platform/api/useErpResource';
 import { useErpBootstrap, useErpCan, useErpCurrency } from '@erp/hooks/useErpSession';
+import { LoadFailed as RefreshFailed } from '@erp/components/CommerceBlocks';
 import { loadPivotRecords, PIVOT_MAX_PAGES, PIVOT_PAGE_SIZE } from '../lib/data';
 import {
   buildPivot,
@@ -407,6 +408,14 @@ export default function PivotPage() {
               }
             />
           </>
+        )}
+        {resource.data && resource.lastError && (
+          <RefreshFailed
+            quiet
+            what="the records"
+            error={resource.lastError}
+            onRetry={resource.reload}
+          />
         )}
         {body}
       </ErpStack>

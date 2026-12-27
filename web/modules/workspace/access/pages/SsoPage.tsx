@@ -1,7 +1,7 @@
 import { FingerprintIcon, KeySquareIcon } from 'lucide-react';
 import { chromeText, cn, Skeleton } from '@linearbits/sdk/ui';
 import { formatCount } from '@erp/kit/format';
-import { KpiStripSkeleton } from '@erp/components/CommerceBlocks';
+import { KpiStripSkeleton, LoadFailed as RefreshFailed } from '@erp/components/CommerceBlocks';
 import { useErpResource } from '@erp-platform/api/useErpResource';
 import { useErpCan, useErpRole } from '@erp/hooks/useErpSession';
 import { ErpPage } from '@erp/components/ErpPage';
@@ -48,6 +48,14 @@ function WorkspaceSsoPage() {
           />
         ) : (
           <>
+            {sso.data && sso.lastError && (
+              <RefreshFailed
+                quiet
+                what="single sign-on"
+                error={sso.lastError}
+                onRetry={sso.reload}
+              />
+            )}
             {s ? (
               <KpiRow
                 label="Single sign-on at a glance"

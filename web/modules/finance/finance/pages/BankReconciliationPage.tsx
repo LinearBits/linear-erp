@@ -25,7 +25,7 @@ import { callErpFunction } from '@erp-platform/api/client';
 import { useErpResource } from '@erp-platform/api/useErpResource';
 import { useErpCan, useErpCompany, useErpCurrency } from '@erp/hooks/useErpSession';
 import { ButtonLink } from '@erp/components/ButtonLink';
-import { KpiStripSkeleton } from '@erp/components/CommerceBlocks';
+import { KpiStripSkeleton, LoadFailed as RefreshFailed } from '@erp/components/CommerceBlocks';
 import { DataTable, type DataTableColumn } from '@erp/components/DataTable';
 import { ErpPage } from '@erp/components/ErpPage';
 import { LoadFailed, noMatchesEmpty } from '@erp/components/HubParts';
@@ -342,6 +342,14 @@ export default function BankReconciliationPage() {
             />
           )}
 
+          {data && recon.lastError && (
+            <RefreshFailed
+              quiet
+              what="the reconciliation"
+              error={recon.lastError}
+              onRetry={recon.reload}
+            />
+          )}
           {tilesLoading ? (
             <KpiStripSkeleton count={5} />
           ) : data ? (

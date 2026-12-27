@@ -29,7 +29,7 @@ import { callErpFunction } from '@erp-platform/api/client';
 import { invalidateErpResources } from '@erp-platform/api/useErpResource';
 import { useErpCan, useErpCurrency } from '@erp/hooks/useErpSession';
 import { useQueryParam, useQueryText } from '@erp/hooks/useQueryParam';
-import { KpiStripSkeleton } from '@erp/components/CommerceBlocks';
+import { KpiStripSkeleton, LoadFailed as RefreshFailed } from '@erp/components/CommerceBlocks';
 import { ErpPage } from '@erp/components/ErpPage';
 import { KpiRow, LoadFailed, NoMatches, SearchField } from '@erp/components/HubParts';
 import { NewButton } from '@erp/components/NewButton';
@@ -213,6 +213,14 @@ export default function ChartOfAccountsTreePage() {
       }
     >
       <ErpStack>
+        {accounts.data && accounts.lastError && (
+          <RefreshFailed
+            quiet
+            what="the chart of accounts"
+            error={accounts.lastError}
+            onRetry={accounts.reload}
+          />
+        )}
         {accounts.loading && !accounts.data ? (
           <KpiStripSkeleton count={5} />
         ) : (

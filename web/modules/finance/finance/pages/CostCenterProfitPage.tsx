@@ -17,7 +17,7 @@ import { callErpFunction, listEntities, type EntityPage } from '@erp-platform/ap
 import { useErpResource } from '@erp-platform/api/useErpResource';
 import { useErpBootstrap, useErpCan, useErpCurrency } from '@erp/hooks/useErpSession';
 import { ButtonLink } from '@erp/components/ButtonLink';
-import { KpiStripSkeleton } from '@erp/components/CommerceBlocks';
+import { KpiStripSkeleton, LoadFailed as RefreshFailed } from '@erp/components/CommerceBlocks';
 import { ErpPage } from '@erp/components/ErpPage';
 import { KpiRow, LoadFailed, NoMatches } from '@erp/components/HubParts';
 import { NewButton } from '@erp/components/NewButton';
@@ -142,6 +142,14 @@ export default function CostCenterProfitPage() {
       <ErpStack>
         <PeriodControls period={period} withCompare={false} />
 
+        {report.data && report.lastError && (
+          <RefreshFailed
+            quiet
+            what="the profit by cost center"
+            error={report.lastError}
+            onRetry={report.reload}
+          />
+        )}
         {loading ? (
           <KpiStripSkeleton count={3} />
         ) : total && unassigned ? (

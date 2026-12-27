@@ -19,6 +19,7 @@ import { shareOfMax, type TopProduct } from '@erp/kit/salesAnalytics';
 import { dayRangeLabel, localIsoDay } from '@erp/kit/days';
 import { formatCount, formatMoney, formatQuantity } from '@erp/kit/format';
 import { sortRowsBy } from '@erp/kit/sort';
+import { LoadFailed as RefreshFailed } from '@erp/components/CommerceBlocks';
 import {
   DEFAULT_REPORT_GRANULARITY,
   DEFAULT_REPORT_RANGE,
@@ -579,6 +580,14 @@ export default function SalesReportPage() {
           )}
           <ErpSwitch checked={compare} onChange={setCompare} label="Compare previous period" />
         </ErpToolbar>
+        {view && resource.lastError && (
+          <RefreshFailed
+            quiet
+            what="the report"
+            error={resource.lastError}
+            onRetry={resource.reload}
+          />
+        )}
         {body}
       </ErpStack>
     </ErpPage>
