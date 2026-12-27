@@ -15,7 +15,7 @@ import { FIT_VIEW_DURATION_MS } from '@linearbits/design/canvasMetrics';
 import { layoutIdeaGraph } from '@/lib/canvas/ideaBoardLayout';
 import { defaultActionParams, getAction } from '../lib/actions';
 import { createWorkflowNode, KIND_TITLES } from '../lib/graph';
-import { connectionRejection, pointExit } from '../lib/graphConnections';
+import { connectionRejection, exitToContinue, pointExit } from '../lib/graphConnections';
 import type { WorkflowEdge, WorkflowGraph, WorkflowNode, WorkflowNodeData } from '../lib/types';
 import {
   freeSpot,
@@ -23,6 +23,7 @@ import {
   prunedEdges,
   removalMessage,
   replacedByAction,
+  stepTitle,
   type Removal,
 } from './canvasHelpers';
 import { PALETTE_MIME, type PaletteItem } from './Palette';
@@ -267,6 +268,11 @@ export function useDesignerGraph(initial: WorkflowGraph) {
       if (item.kind === 'trigger' && graphRef.current.nodes.some((n) => n.type === 'trigger'))
         return;
       pushHistory();
+      const { nodes: before, edges: links } = graphRef.current;
+      const from =
+        at || item.kind === 'trigger' || item.kind === 'note'
+          ? null
+          : exitToContinue(before, links);
       const box = wrapperRef.current?.getBoundingClientRect();
       const center = box
         ? flow.screenToFlowPosition({ x: box.left + box.width / 2, y: box.top + box.height / 2 })
@@ -274,7 +280,12 @@ export function useDesignerGraph(initial: WorkflowGraph) {
       const position =
         at ??
         freeSpot(
-          { x: center.x - STEP_SIZE.width / 2, y: center.y - STEP_SIZE.height / 2 },
+          from
+            ? {
+                x: from.source.position.x + (from.source.measured?.width ?? STEP_SIZE.width) + 80,
+                y: from.source.position.y,
+              }
+            : { x: center.x - STEP_SIZE.width / 2, y: center.y - STEP_SIZE.height / 2 },
           STEP_SIZE,
           graphRef.current.nodes.map((n) => ({
             ...n.position,
@@ -294,8 +305,27 @@ export function useDesignerGraph(initial: WorkflowGraph) {
         ...current.map((n) => (n.selected ? { ...n, selected: false } : n)),
         { ...node, selected: true },
       ]);
+      if (from)
+        setEdges(
+          pointExit(
+            [...before, node],
+            links,
+            { source: from.source.id, port: from.port, target: node.id },
+            nextEdgeId(),
+          ).edges,
+        );
       setDirty(true);
-      announce(`${action?.label ?? KIND_TITLES[item.kind]} added to the canvas.`);
+      announce(
+        `${action?.label ?? KIND_TITLES[item.kind]} added ${
+          from ? `after ${stepTitle(from.source)}` : 'to the canvas'
+        }.`,
+      );
+      if (from)
+        void flow.fitView({
+          nodes: [{ id: from.source.id }, { id: node.id }],
+          maxZoom: Math.min(1, flow.getZoom()),
+          duration: FIT_VIEW_DURATION_MS,
+        });
     },
     [flow, pushHistory],
   );

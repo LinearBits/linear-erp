@@ -29,6 +29,7 @@ const mocks = vi.hoisted(() => ({
   flow: {
     getViewport: () => ({ x: 0, y: 0, zoom: 1 }),
     fitView: () => Promise.resolve(true),
+    getZoom: () => 1,
     deleteElements: () => Promise.resolve({ deletedNodes: [], deletedEdges: [] }),
     screenToFlowPosition: (point: { x: number; y: number }) => point,
   },
@@ -165,7 +166,7 @@ describe('WorkflowDesigner', () => {
     expect(screen.getByText('All changes saved')).toBeTruthy();
 
     fireEvent.click(palette().getByRole('button', { name: /^Output/ }));
-    expect(mocks.announce).toHaveBeenCalledWith('Output added to the canvas.');
+    expect(mocks.announce).toHaveBeenCalledWith('Output added after Start.');
     expect(screen.getByRole('list', { name: 'Steps on the canvas' }).textContent).toContain(
       'Output',
     );
@@ -184,6 +185,10 @@ describe('WorkflowDesigner', () => {
       'w1',
       expect.objectContaining({ name: 'Invoice reminders', version: DOC.updatedAt }),
     );
+    const [start, output] = mocks.nodes;
+    expect(mocks.saveWorkflow.mock.calls[0]?.[1]).toMatchObject({
+      edges: [{ source: start?.id, target: output?.id }],
+    });
     await act(async () => {
       answer({ ...DOC, updatedAt: '2026-11-30T09:05:00.000000Z' });
     });

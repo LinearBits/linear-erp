@@ -29,6 +29,7 @@ const StepNode = memo(function StepNode({ id, type, data, selected }: NodeProps<
   const Icon = stepIcon(type, data);
   const exits = exitsOf(type, data);
   const title = data.title.trim() || KIND_TITLES[type];
+  const kind = stepKindLabel(type, data);
   const updateInternals = useUpdateNodeInternals();
   const portKey = `${exits.plain ? '+' : ''}${exits.ports.map((p) => p.id).join('|')}`;
   useEffect(() => updateInternals(id), [id, portKey, updateInternals]);
@@ -70,10 +71,12 @@ const StepNode = memo(function StepNode({ id, type, data, selected }: NodeProps<
         </span>
         <span className="min-w-0 flex-1">
           <span className={cn(nodeText.sm, 'block truncate font-semibold')}>{title}</span>
-          <span className={cn(nodeText.xs, 'flex items-center gap-1 truncate text-ink3')}>
-            {type === 'logic' && <LockIcon aria-hidden="true" className="size-3 shrink-0" />}
-            <span className="truncate">{stepKindLabel(type, data)}</span>
-          </span>
+          {kind !== title && (
+            <span className={cn(nodeText.xs, 'flex items-center gap-1 truncate text-ink3')}>
+              {type === 'logic' && <LockIcon aria-hidden="true" className="size-3 shrink-0" />}
+              <span className="truncate">{kind}</span>
+            </span>
+          )}
         </span>
         {flag && (
           <span

@@ -18,6 +18,7 @@ const server = vi.hoisted(() => ({
   flow: {
     getViewport: () => ({ x: 0, y: 0, zoom: 1 }),
     fitView: () => Promise.resolve(true),
+    getZoom: () => 1,
     deleteElements: () => Promise.resolve({ deletedNodes: [], deletedEdges: [] }),
     screenToFlowPosition: (point: { x: number; y: number }) => point,
   },

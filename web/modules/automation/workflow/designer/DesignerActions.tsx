@@ -17,7 +17,10 @@ import { isApplePlatform } from '../components/keys';
 import type { PublicationWords } from '../lib/publication';
 import { saveState } from './canvasHelpers';
 
-/** The designer's header: where to go, history, the save state, the switch, test and save. */
+/**
+ * The designer's header: where to go, history, the save state, the switch, test and save.
+ * What changes its words keeps its width, so the canvas does not move while somebody edits.
+ */
 export function DesignerActions({
   workflowId,
   editable,
@@ -89,16 +92,18 @@ export function DesignerActions({
         to={runsPath}
         variant="quiet"
         icon={<ActivityIcon aria-hidden="true" className="size-3.5" />}
+        title="View runs"
         onClick={leaveVia(runsPath)}
       >
-        View runs
+        <span className="max-xl:sr-only">View runs</span>
       </ButtonLink>
       <Btn
         variant="quiet"
         icon={<HistoryIcon aria-hidden="true" className="size-3.5" />}
+        title="Versions"
         onClick={onVersions}
       >
-        Versions
+        <span className="max-xl:sr-only">Versions</span>
       </Btn>
       {editable && (
         <>
@@ -143,13 +148,15 @@ export function DesignerActions({
             </Chip>
           </span>
         )}
-        {state === 'saved' ? (
-          <span className={cn(chromeText.xs, 'text-ink3')}>All changes saved</span>
-        ) : (
-          <Chip tone={SAVE_STATE_TONE[state]} icon={null}>
-            {SAVE_STATE_LABEL[state]}
-          </Chip>
-        )}
+        <span className="inline-flex min-w-[7.9rem] justify-center">
+          {state === 'saved' ? (
+            <span className={cn(chromeText.xs, 'text-ink3')}>All changes saved</span>
+          ) : (
+            <Chip tone={SAVE_STATE_TONE[state]} icon={null}>
+              {SAVE_STATE_LABEL[state]}
+            </Chip>
+          )}
+        </span>
       </span>
       <EnabledSwitch
         enabled={enabled}
@@ -162,6 +169,7 @@ export function DesignerActions({
       {mayRun && (
         <Btn
           variant="ghost"
+          className="min-w-[7.9rem]"
           loading={startingTest}
           icon={<FlaskConicalIcon aria-hidden="true" className="size-3.5" />}
           disabled={(saving && !startingTest) || conflict || (dirty && !editable)}
@@ -175,6 +183,7 @@ export function DesignerActions({
         <>
           <Btn
             variant={onPublish ? 'ghost' : 'primary'}
+            className="min-w-[6.8rem]"
             loading={saving}
             icon={<SaveIcon aria-hidden="true" className="size-3.5" />}
             disabled={!canSave && !saving}
@@ -185,6 +194,7 @@ export function DesignerActions({
           {onPublish && (
             <Btn
               variant="primary"
+              className="min-w-[7.2rem]"
               loading={publishing}
               icon={<RocketIcon aria-hidden="true" className="size-3.5" />}
               disabled={conflict || saving || publishing || pending}

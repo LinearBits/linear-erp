@@ -1,3 +1,4 @@
+import { ERROR_PORT, exitsOf } from './stepKinds';
 import type { WorkflowEdge, WorkflowNode } from './types';
 
 /** Which wires the designer may draw, and where each exit of a step leads. */
@@ -70,6 +71,36 @@ export function exitTarget(
   port: string | null,
 ): string | undefined {
   return edges.find((edge) => leavesBy(edge, source, port))?.target;
+}
+
+/** An exit of a step; `port` null is the plain one. */
+export interface StepExit {
+  readonly source: WorkflowNode;
+  readonly port: string | null;
+}
+
+function freeExit(node: WorkflowNode, edges: readonly WorkflowEdge[]): StepExit | null {
+  if (!node.type) return null;
+  const { plain, ports } = exitsOf(node.type, node.data);
+  const exits = [...(plain ? [null] : []), ...ports.map(({ id }) => id)];
+  const port = exits.find((id) => id !== ERROR_PORT && !exitTarget(edges, node.id, id));
+  return port === undefined ? null : { source: node, port };
+}
+
+/**
+ * Where a step that is added without a wire goes on from: the first free exit
+ * of the selected step or, with nothing selected, of the only step that has
+ * one. Null when nothing is free or there is more than one to choose from.
+ */
+export function exitToContinue(
+  nodes: readonly WorkflowNode[],
+  edges: readonly WorkflowEdge[],
+): StepExit | null {
+  const selected = nodes.filter((node) => node.selected);
+  const free = (selected.length > 0 ? selected : nodes).flatMap(
+    (node) => freeExit(node, edges) ?? [],
+  );
+  return selected.length <= 1 && free.length === 1 ? free[0]! : null;
 }
 
 /** Steps the exit may lead to instead of where it leads now. */

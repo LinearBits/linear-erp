@@ -135,10 +135,10 @@ export const WORKFLOW_ACTIONS: readonly ActionDefinition[] = [
     group: 'Communication',
     backendType: 'erp-send-notification',
     fields: [
-      field('title', 'text', 'Title', { required: true, placeholder: 'Workflow notification' }),
+      field('title', 'text', 'Title', { required: true, placeholder: 'A large order came in' }),
       field('message', 'multiline', 'Message', {
         required: true,
-        placeholder: '{{entity.name}} was updated',
+        placeholder: 'Please call the customer today',
       }),
       field('userId', 'person', 'Send to', {
         hint: 'Nobody chosen here or below: the person who started it, or the owner of the workflow.',
@@ -171,11 +171,11 @@ export const WORKFLOW_ACTIONS: readonly ActionDefinition[] = [
       field('cc', 'text', 'Cc'),
       field('subject', 'text', 'Subject', {
         required: true,
-        placeholder: '{{entity.name}} notification',
+        placeholder: 'Your order is on its way',
       }),
-      field('text', 'multiline', 'Message', { placeholder: 'Hello, {{user.name}}' }),
+      field('text', 'multiline', 'Message', { placeholder: 'Thank you for your order.' }),
       field('html', 'multiline', 'Message as HTML, for developers', {
-        placeholder: '<p>Hello, {{user.name}}</p>',
+        placeholder: '<p>Thank you for your order.</p>',
       }),
     ],
   },
@@ -191,7 +191,7 @@ export const WORKFLOW_ACTIONS: readonly ActionDefinition[] = [
       }),
       field('text', 'multiline', 'Message', {
         required: true,
-        placeholder: '{{entity.name}} updated — {{entity.status}}',
+        placeholder: 'A large order came in',
       }),
     ],
   },
@@ -289,7 +289,7 @@ export const WORKFLOW_ACTIONS: readonly ActionDefinition[] = [
     fields: [
       field('title', 'text', 'What to approve', {
         required: true,
-        placeholder: 'Approve {{entity.name}}',
+        placeholder: 'A discount above 20%',
       }),
       field('message', 'multiline', 'Details for the approver'),
       field('approverType', 'select', 'Approver', {
@@ -321,8 +321,8 @@ export const WORKFLOW_ACTIONS: readonly ActionDefinition[] = [
     group: 'Tasks',
     backendType: 'erp-create-task',
     fields: [
-      field('title', 'text', 'Title', { required: true, placeholder: 'Review {{entity.name}}' }),
-      field('description', 'multiline', 'Description', { placeholder: 'Auto-created by workflow' }),
+      field('title', 'text', 'Title', { required: true, placeholder: 'Call the customer' }),
+      field('description', 'multiline', 'Description', { placeholder: 'What has to be done' }),
       field('assignedTo', 'person', 'Assign to'),
       field('priority', 'select', 'Priority', {
         default: 'medium',
@@ -442,8 +442,8 @@ export const WORKFLOW_ACTIONS: readonly ActionDefinition[] = [
     fields: [
       field('prompt', 'multiline', 'What to write', {
         required: true,
-        placeholder:
-          'A payment reminder to {{entity.customer_name}} for invoice {{entity.invoice_number}}, {{entity.balance_due}} due on {{entity.due_at}}',
+        placeholder: 'A friendly reminder that the invoice is overdue',
+        hint: 'Insert the fields it should mention, such as the invoice number and the balance due.',
       }),
       field('instructions', 'multiline', 'How to write it', {
         placeholder: 'Polite, three sentences, in the customer’s language',
@@ -459,7 +459,7 @@ export const WORKFLOW_ACTIONS: readonly ActionDefinition[] = [
     fields: [
       field('text', 'multiline', 'Text to classify', {
         required: true,
-        placeholder: '{{entity.description}}',
+        placeholder: 'Insert the field to sort, such as the description',
       }),
       field('categories', 'multiline', 'Categories (one per line)', {
         required: true,
@@ -476,7 +476,7 @@ export const WORKFLOW_ACTIONS: readonly ActionDefinition[] = [
     fields: [
       field('text', 'multiline', 'Text to read', {
         required: true,
-        placeholder: '{{entity.notes}}',
+        placeholder: 'Insert the field to read, such as the notes',
       }),
       field('fields', 'multiline', 'Fields to find (one per line)', {
         required: true,

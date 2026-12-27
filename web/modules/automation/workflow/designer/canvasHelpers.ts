@@ -104,11 +104,9 @@ export function canvasHintBody(hasTrigger: boolean, via: 'palette' | 'button'): 
       ? 'The start says when the workflow runs. Add it from the palette, then the steps it runs.'
       : 'The start says when the workflow runs. Add it with Add step, then the steps it runs.';
   }
-  const add =
-    via === 'palette'
-      ? 'Drag a step from the palette onto the canvas, or click it to add it.'
-      : 'Use Add step to pick one.';
-  return `${add} Then connect the start’s exit (right) to the step’s entry (left), or pick the step under Next step in the start’s settings.`;
+  return via === 'palette'
+    ? 'Click a step in the palette to put it after the start. A step you drag onto the canvas is connected by hand: draw a line from the right side of one step to the left side of the next.'
+    : 'Add step puts the step you pick after the start.';
 }
 
 interface Box {

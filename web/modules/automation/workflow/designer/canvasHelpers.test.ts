@@ -78,8 +78,8 @@ describe('saveState', () => {
 
 describe('canvasHintBody', () => {
   it('points at the palette only while it is on screen', () => {
-    expect(canvasHintBody(true, 'palette')).toMatch(/^Drag a step from the palette/);
-    expect(canvasHintBody(true, 'button')).toMatch(/^Use Add step/);
+    expect(canvasHintBody(true, 'palette')).toMatch(/^Click a step in the palette/);
+    expect(canvasHintBody(true, 'button')).toMatch(/^Add step puts/);
     expect(canvasHintBody(true, 'button')).not.toMatch(/palette/);
     expect(canvasHintBody(false, 'palette')).toMatch(/from the palette/);
     expect(canvasHintBody(false, 'button')).not.toMatch(/palette/);
