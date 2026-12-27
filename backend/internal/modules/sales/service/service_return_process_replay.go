@@ -5,6 +5,7 @@ import (
 	"encoding/json"
 	"fmt"
 	"log/slog"
+	"maps"
 	"strings"
 
 	"github.com/LinearBits/linear-erp/internal/domain/events"
@@ -161,26 +162,25 @@ func (s *DefaultService) replayProcessedReturn(ctx context.Context, repo pluginc
 	return out, nil
 }
 
-func returnCompletedEvent(ctx context.Context, tenantID, companyID, returnID, saleID, number string, total float64) events.Event {
+// returnCompletedEvent tells of the completed return by its row: loyalty,
+// commissions and memberships take back what the sale gave (return_id, sale_id,
+// total), and it is the change of the record the company's rules judge.
+func returnCompletedEvent(ctx context.Context, row map[string]any) events.Event {
 	scope := tenant.FromContext(ctx)
+	id := crud.Stringify(row["id"])
+	payload := maps.Clone(row)
+	delete(payload, "raw_payload")
+	payload["entity_type"], payload["return_id"] = "Return", id
 	event := events.Event{
 		Type:             events.ReturnCompleted,
-		TenantID:         tenantID,
-		CompanyID:        companyID,
+		TenantID:         crud.Stringify(row["tenant_id"]),
+		CompanyID:        crud.Stringify(row["company_id"]),
 		ActorID:          scope.UserID,
 		ImpersonatorID:   scope.ImpersonatorID,
 		ImpersonatorRole: scope.ImpersonatorRole,
-		EntityID:         returnID,
-		Payload: map[string]any{
-			"entity_type":   "Return",
-			"return_id":     returnID,
-			"sale_id":       saleID,
-			"return_number": number,
-			"total":         total,
-			"status":        plugincaps.ReturnStatusCompleted,
-			"company_id":    companyID,
-		},
-		DedupKey: returnID + "." + string(events.ReturnCompleted),
+		EntityID:         id,
+		Payload:          events.MarkRecordChange(payload, events.RecordCreated, "", crud.Stringify(row["status"])),
+		DedupKey:         id + "." + string(events.ReturnCompleted),
 	}
 	event.NormalizeEnvelope()
 	return event

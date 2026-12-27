@@ -29,6 +29,9 @@ func RegisterFunctions(registry *functions.Registry, svc *Service) {
 				})
 		},
 		functions.WithPermission("b2bcontract", plugincaps.ActionEdit),
+		functions.WithLifecycle(functions.Lifecycle{
+			Entity: b2btypes.EntityB2bContract, Verb: "terminate", IDKey: "id", ReasonKey: "reason", ReasonRequired: true,
+		}),
 	)
 }
 

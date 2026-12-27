@@ -355,11 +355,9 @@ func (s *DefaultService) normalizeGiftCardUpdate(ctx context.Context, id string,
 		data["status"] = status
 	}
 	if reviving && status != "CANCELLED" {
-		revived, err := s.reinstateExpiredCard(ctx, tenantID, current, now, loc)
-		if err != nil {
+		if err := s.reinstateExpiredCard(ctx, tenantID, current, data, now, loc); err != nil {
 			return err
 		}
-		data["status"] = revived
 	}
 	normalizeCustomerID(data)
 	return nil

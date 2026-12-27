@@ -5,10 +5,10 @@ package types
 // customer settlement or gift card paid in cash, a cash refund, a petty-cash
 // expense, a tip paid out); the close records the counted variance.
 const (
-	CashMovementCashIn    = "cash_in"
-	CashMovementDrop      = "drop"
-	CashMovementPayIn     = "pay_in"
-	CashMovementRefund    = "refund"
+	CashMovementCashIn           = "cash_in"
+	CashMovementDrop             = "drop"
+	CashMovementPayIn            = "pay_in"
+	CashMovementRefund           = "refund"
 	CashMovementExpense          = "expense"
 	CashMovementTipPayout        = "tip_payout"
 	CashMovementCommissionPayout = "commission_payout"

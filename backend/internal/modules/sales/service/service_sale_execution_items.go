@@ -3,11 +3,13 @@ package service
 import (
 	"context"
 	"fmt"
+	"maps"
 	"slices"
 	"strings"
 
 	"github.com/google/uuid"
 
+	"github.com/LinearBits/linear-erp/internal/domain/events"
 	"github.com/LinearBits/linear-erp/internal/modules/sales/types"
 	"github.com/LinearBits/linear-erp/internal/pkg/paymentflow"
 	"github.com/LinearBits/linear-erp/internal/platform/crud"
@@ -252,8 +254,18 @@ func (s *DefaultService) insertPayment(ctx context.Context, repo plugincaps.CRUD
 	return s.createPaymentRow(ctx, repo, row)
 }
 
+// paymentEvents are the payments that are a deal of their own with a customer:
+// a workflow on a payment received or sent starts on them. The tenders of a
+// sale, and what a void or a return gives back, belong to their document.
+var paymentEvents = map[string]events.Type{
+	"customer_settlement":         events.PaymentReceived,
+	"store_credit_deposit":        events.PaymentReceived,
+	paymentTypeVisitDeposit:       events.PaymentReceived,
+	paymentTypeVisitDepositReturn: events.PaymentSent,
+}
+
 // createPaymentRow writes a payment, numbered from the company's payment
-// series (PAY-000042) when it carries no number of its own.
+// series (PAY-000042) when it carries no number of its own, and announces it.
 func (s *DefaultService) createPaymentRow(ctx context.Context, repo plugincaps.CRUDPort, row map[string]any) error {
 	if strings.TrimSpace(crud.Stringify(row["payment_number"])) == "" {
 		n, err := nextDocumentNumber(ctx, s.deps.DB, crud.Stringify(row["tenant_id"]), crud.Stringify(row["company_id"]), docnumber.PaymentSeries)
@@ -262,6 +274,19 @@ func (s *DefaultService) createPaymentRow(ctx context.Context, repo plugincaps.C
 		}
 		row["payment_number"] = docnumber.Format(docnumber.PaymentPrefix, n)
 	}
-	_, err := repo.Create(ctx, "Payment", row)
-	return err
+	event, ownDeal := paymentEvents[crud.Stringify(row["payment_type"])]
+	if !ownDeal {
+		_, err := createRecord(ctx, repo, "Payment", row)
+		return err
+	}
+	stored, err := repo.Create(ctx, "Payment", row)
+	if err != nil {
+		return err
+	}
+	if stored == nil {
+		stored = row
+	}
+	return events.PublishDomainEvent(ctx, nil, s.outbox, event,
+		crud.Stringify(row["tenant_id"]), crud.Stringify(row["company_id"]), crud.Stringify(row["id"]), "Payment",
+		events.MarkRecordChange(maps.Clone(stored), events.RecordCreated, "", crud.Stringify(row["status"])))
 }

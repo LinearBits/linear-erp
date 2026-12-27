@@ -55,12 +55,14 @@ describe('acceptedTenders', () => {
       company_settings: {
         accepted_tenders: { mobile_payment: true, card: false },
         credit_rule: true,
+        sale_rule: true,
       },
     });
     expect(await acceptedTenders('r-1')).toMatchObject({
       mobilePayment: true,
       card: false,
       creditRule: true,
+      saleRule: true,
     });
     api.call.mockRejectedValueOnce(new ErpApiError('no connection', 0));
     await expect(acceptedTenders('r-1')).rejects.toThrow('no connection');

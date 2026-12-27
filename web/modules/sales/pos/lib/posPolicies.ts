@@ -1,4 +1,5 @@
 import { callErpFunction } from '@erp-platform/api/client';
+import { ruleBehind, type RefusingRule } from '@erp-platform/api/ruleRefusal';
 import { num } from '@erp/kit/salesAnalytics';
 
 /**
@@ -10,6 +11,8 @@ import { num } from '@erp/kit/salesAnalytics';
 interface OverringPolicyResult {
   readonly requiresManagerPin: boolean;
   readonly rejectionReason: string;
+  /** The company's own rule, when it answered. */
+  readonly rule: RefusingRule | null;
   readonly usedLogic: boolean;
 }
 
@@ -34,6 +37,7 @@ export async function evaluateOverringPolicy(
   return {
     requiresManagerPin: res?.['requires_manager_pin'] === true,
     rejectionReason: String(res?.['rejection_reason'] ?? ''),
+    rule: ruleBehind(res),
     usedLogic: res?.['used_logic'] === true,
   };
 }

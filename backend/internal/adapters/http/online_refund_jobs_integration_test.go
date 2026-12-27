@@ -16,12 +16,15 @@ import (
 	"github.com/google/uuid"
 	"github.com/shopspring/decimal"
 
+	"github.com/LinearBits/linear-erp/internal/adapters/outbox"
 	"github.com/LinearBits/linear-erp/internal/modules/returns"
 	salesmodule "github.com/LinearBits/linear-erp/internal/modules/sales"
 	salesservice "github.com/LinearBits/linear-erp/internal/modules/sales/service"
+	"github.com/LinearBits/linear-erp/internal/platform/crud"
 	apperr "github.com/LinearBits/linear-erp/internal/platform/errors"
 	"github.com/LinearBits/linear-erp/internal/platform/onlinepay"
 	"github.com/LinearBits/linear-erp/internal/platform/plugincaps"
+	"github.com/LinearBits/linear-erp/internal/platform/rulehooks"
 )
 
 // refundQueue is a paid restaurant whose till takes prepaid orders back, which
@@ -292,6 +295,30 @@ func TestOnlineRefundJobIsRunByOneAtATime(t *testing.T) {
 	}
 	if got := q.job(b); got != "done" || q.givenBack(b) != 8000 || q.money(b.order) != "paid 80 sale 0 due 0 back 80" {
 		t.Fatalf("after the run: job %s, Stripe gave %d, order %s", got, q.givenBack(b), q.money(b.order))
+	}
+}
+
+// What the provider has given back is booked and told, and no rule of the
+// company refuses it.
+func TestOnlineRefundThatWentOutIsAFact(t *testing.T) {
+	q := newRefundQueue(t)
+	rules, judge := noRules{}, rulehooks.New(rulehooks.Config{})
+	judge.Use(rules)
+	records := crud.DefaultRegistry()
+	before := records.Outbox()
+	records.SetOutbox(judge.Outbox(outbox.NewPostgresOutbox(q.till.db)))
+	t.Cleanup(func() { records.SetOutbox(before) })
+
+	b := q.bringBack()
+	rules.refuse("record.payment.status")
+	q.later(b)
+	q.sweep()
+	if got := q.job(b); got != "done" || q.givenBack(b) != 8000 || q.money(b.order) != "paid 80 sale 0 due 0 back 80" {
+		t.Fatalf("the job is %s, Stripe gave %d, order %s", got, q.givenBack(b), q.money(b.order))
+	}
+	if told := q.text(`SELECT string_agg(event_type || ' to ' || (payload_json->>'new_status'), ', ' ORDER BY created_at)
+		FROM event_outbox WHERE entity_id = $1 AND payload_json ? 'record_change'`, b.payment); told != "entity.created to pending, entity.status_changed to completed" {
+		t.Fatalf("the workflows were told %q of the refund", told)
 	}
 }
 

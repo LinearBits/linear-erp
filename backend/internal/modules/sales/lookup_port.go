@@ -40,6 +40,7 @@ func (policyPort) EvaluateOverringPolicy(ctx context.Context, amount float64, ca
 		RequiresManagerPin: r.RequiresManagerPin,
 		RejectionReason:    r.RejectionReason,
 		UsedLogic:          r.UsedLogic,
+		Own:                r.Own,
 	}
 }
 

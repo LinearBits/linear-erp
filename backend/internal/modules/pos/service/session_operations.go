@@ -265,9 +265,14 @@ func (s *DefaultService) openSession(ctx context.Context, req types.OpenSessionR
 			return err
 		}
 		if err := s.PublishEventTx(txCtx, events.POSessionOpened, scope.TenantID, scope.CompanyID, openID, events.MarkRecordChange(map[string]any{
+			"session_number":  record["session_number"],
 			"register_id":     registerID,
+			"register_name":   record["register_name"],
 			"cashier_id":      cashierID,
+			"cashier_name":    record["cashier_name"],
 			"opening_balance": openingBalance,
+			"opened_at":       now,
+			"notes":           record["notes"],
 			"status":          sessionStatusOpen,
 		}, events.RecordCreated, "", sessionStatusOpen)); err != nil {
 			return fmt.Errorf("publish session opened event: %w", err)

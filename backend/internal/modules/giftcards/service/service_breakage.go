@@ -191,6 +191,7 @@ func (s *DefaultService) recognizeCardBreakage(ctx context.Context, tenantID, co
 		if err := s.postBreakageJournal(ctx, companyID, card, value, now, loc, false, entryID, description); err != nil {
 			return err
 		}
+		was := *card
 		if err := s.repo.ExpireForBreakage(ctx, tenantID, card.ID); err != nil {
 			if errors.Is(err, types.ErrBreakageNotApplied) {
 				return apperr.Conflict("the gift card changed while its expired balance was being recognized; try again")
@@ -208,6 +209,9 @@ func (s *DefaultService) recognizeCardBreakage(ctx context.Context, tenantID, co
 			ReferenceID:     entryID,
 			Notes:           "Expired: unused balance recognized as income",
 		}); err != nil {
+			return err
+		}
+		if err := s.announceCard(ctx, was); err != nil {
 			return err
 		}
 		amount, taken = value, card
@@ -273,53 +277,49 @@ func (s *DefaultService) postBreakageJournal(
 }
 
 // reinstateExpiredCard brings an EXPIRED card back when its expiry is
-// extended (or removed), inside the update's transaction with the card locked.
-// Value that breakage took to income goes back on the card (journal Dr gift
-// card breakage / Cr gift card liability and a BREAKAGE_REVERSAL entry), which
-// takes a manager. The card is ACTIVE with value on it, else EXHAUSTED.
-func (s *DefaultService) reinstateExpiredCard(ctx context.Context, tenantID string, card *types.GiftCard, now time.Time, loc *time.Location) (string, error) {
+// extended (or removed), inside the update's transaction with the card locked:
+// data is that update. Value that breakage took to income goes back on the card
+// (journal Dr gift card breakage / Cr gift card liability and a
+// BREAKAGE_REVERSAL entry), which takes a manager. The card is ACTIVE with
+// value on it, else EXHAUSTED.
+func (s *DefaultService) reinstateExpiredCard(ctx context.Context, tenantID string, card *types.GiftCard, data map[string]any, now time.Time, loc *time.Location) error {
 	open, err := s.repo.OpenBreakage(ctx, tenantID, card.ID)
 	if err != nil {
-		return "", err
+		return err
 	}
 	if open != nil {
 		if err := s.requireManager(ctx, "this card's expired balance was recognized as income; a manager must extend its expiry to restore the balance"); err != nil {
-			return "", err
+			return err
 		}
 		amount := money.Round(math.Abs(open.Amount), money.Decimals(card.Currency))
 		if amount > 0 {
 			description := "Gift card " + maskCode(card.Code) + " expiry extended: expired balance restored"
 			if err := s.postBreakageJournal(ctx, card.CompanyID, card, amount, now, loc, true, open.ID, description); err != nil {
-				return "", err
+				return err
 			}
 		}
-		balance, err := s.repo.ReinstateBreakage(ctx, tenantID, card.ID, amount)
-		if err != nil {
-			if errors.Is(err, types.ErrBreakageNotApplied) {
-				return "", apperr.Conflict("the gift card changed while its expiry was being extended; try again")
-			}
-			return "", err
-		}
+		card.CurrentBalance = money.Round(card.CurrentBalance+amount, money.Decimals(card.Currency))
+		data["balance"] = card.CurrentBalance
 		stamp := now.UTC()
 		if err := s.repo.AddLedgerEntry(ctx, &types.GiftCardLedger{
 			Base:            types.Base{ID: uuid.New().String(), TenantID: tenantID, CompanyID: card.CompanyID, CreatedAt: stamp, UpdatedAt: stamp},
 			GiftCardID:      card.ID,
 			TransactionType: types.LedgerBreakageReversal,
 			Amount:          amount,
-			BalanceAfter:    balance,
+			BalanceAfter:    card.CurrentBalance,
 			ReferenceType:   breakageReference,
 			ReferenceID:     open.ID,
 			Notes:           "Expiry extended: expired balance restored",
 		}); err != nil {
-			return "", err
+			return err
 		}
-		card.CurrentBalance = balance
 		s.auditBreakage(ctx, "gift_card_breakage_reversal", card, amount)
 	}
+	data["status"] = "EXHAUSTED"
 	if card.CurrentBalance > 0 {
-		return "ACTIVE", nil
+		data["status"] = "ACTIVE"
 	}
-	return "EXHAUSTED", nil
+	return nil
 }
 
 // auditBreakage records who (or which run) moved a card's expired value.

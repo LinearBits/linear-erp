@@ -198,6 +198,13 @@ describe('PaymentSheet', () => {
     />
   );
 
+  it('tells which way to pay is on screen, from the start and at each change', () => {
+    const onMethod = vi.fn();
+    render(sheet({ onMethod }));
+    fireEvent.click(screen.getByRole('button', { name: 'Card' }));
+    expect(onMethod.mock.calls).toEqual([['cash'], ['card']]);
+  });
+
   it('takes what the guest paid online first, with nothing more to collect', () => {
     const onPay = vi.fn();
     render(sheet({ total: 80, prepaid: 80, onPay }));

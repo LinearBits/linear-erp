@@ -50,6 +50,28 @@ vi.mock('@linearbits/sdk/ui', async (importOriginal) => ({
 afterEach(cleanup);
 
 describe('ReceiptSheet', () => {
+  it('says which rule of the company a sale made offline was booked against', () => {
+    Object.assign(SALE, {
+      raw_payload: {
+        rule_objections: [
+          {
+            rule: 'record.sale.create',
+            rule_title: 'Large sales',
+            message: 'Ask a manager first.',
+          },
+        ],
+      },
+    });
+    render(
+      <MemoryRouter>
+        <ReceiptSheet saleId="sale-1" currency="USD" onClose={vi.fn()} />
+      </MemoryRouter>,
+    );
+    expect(
+      screen.getByText(/against a rule of your company. Large sales: Ask a manager first./),
+    ).toBeTruthy();
+  });
+
   it('lands focus, ringed, on the receipt when the void form closes', () => {
     render(
       <MemoryRouter>

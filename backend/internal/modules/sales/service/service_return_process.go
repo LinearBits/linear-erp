@@ -14,6 +14,7 @@ import (
 	"github.com/LinearBits/linear-erp/internal/pkg/money"
 	"github.com/LinearBits/linear-erp/internal/pkg/pgerr"
 	"github.com/LinearBits/linear-erp/internal/pkg/tender"
+	"github.com/LinearBits/linear-erp/internal/platform/audit"
 	"github.com/LinearBits/linear-erp/internal/platform/crud"
 	"github.com/LinearBits/linear-erp/internal/platform/db"
 	apperr "github.com/LinearBits/linear-erp/internal/platform/errors"
@@ -23,6 +24,7 @@ import (
 	"github.com/LinearBits/linear-erp/internal/platform/observability"
 	"github.com/LinearBits/linear-erp/internal/platform/plugincaps"
 	"github.com/LinearBits/linear-erp/internal/platform/pluginkit"
+	"github.com/LinearBits/linear-erp/internal/platform/rulehooks"
 	"github.com/LinearBits/linear-erp/internal/platform/tenant"
 )
 
@@ -259,7 +261,11 @@ func (s *DefaultService) ProcessReturn(ctx context.Context, req ProcessReturnReq
 		if err != nil {
 			return err
 		}
-		if err := s.returnSerialsAndBatches(txCtx, repo, tenantID, companyID, saleRow, priorReturns, req.Items, validation.Items, lineWarehouses, warehouseID, now); err != nil {
+		// What the goods and the money do follows from the return, which the
+		// company's rules judge.
+		txCtx = audit.OnlyCommitted(txCtx)
+		settled := rulehooks.Settled(txCtx)
+		if err := s.returnSerialsAndBatches(settled, repo, tenantID, companyID, saleRow, priorReturns, req.Items, validation.Items, lineWarehouses, warehouseID, now); err != nil {
 			return err
 		}
 
@@ -329,14 +335,17 @@ func (s *DefaultService) ProcessReturn(ctx context.Context, req ProcessReturnReq
 		if created == nil {
 			created = returnRow
 		}
+		if err := s.announceReturn(txCtx, repo, created, session.QueuedAt != nil || refundedOutside(req.CardRefundConfirmed, tenders)); err != nil {
+			return err
+		}
 
-		if err := s.unbillReturnedItems(txCtx, saleRow, req.SaleID, returnID, req.Items); err != nil {
+		if err := s.unbillReturnedItems(settled, saleRow, req.SaleID, returnID, req.Items); err != nil {
 			return err
 		}
-		if err := s.restockReturnLines(txCtx, tenantID, companyID, returnID, number, warehouseID, restock, madeAt); err != nil {
+		if err := s.restockReturnLines(settled, tenantID, companyID, returnID, number, warehouseID, restock, madeAt); err != nil {
 			return err
 		}
-		refunds, err := s.payReturnRefund(txCtx, repo, returnPayout{
+		refunds, err := s.payReturnRefund(settled, repo, returnPayout{
 			history:  history,
 			tenantID: tenantID, companyID: companyID, returnID: returnID, returnNumber: number,
 			sale: saleRow, registerID: req.RegisterID, sessionID: req.SessionID, now: now,
@@ -356,19 +365,19 @@ func (s *DefaultService) ProcessReturn(ctx context.Context, req ProcessReturnReq
 				slog.Float64("total", validation.NetRefund),
 			)
 		} else if req.SessionID != "" {
-			if err := s.posLookup.AddSessionRefund(txCtx, tenantID, companyID, req.SessionID, validation.NetRefund); err != nil {
+			if err := s.posLookup.AddSessionRefund(settled, tenantID, companyID, req.SessionID, validation.NetRefund); err != nil {
 				return err
 			}
 		}
 
 		saleUpdate["updated_at"] = now
-		if _, err := repo.Update(txCtx, "Sale", req.SaleID, saleUpdate); err != nil {
+		if _, err := updateRecord(settled, repo, "Sale", saleRow, saleUpdate); err != nil {
 			return err
 		}
-		if err := s.persistReturnTaxEntries(txCtx, repo, tenantID, companyID, created, priorReturns, validation.TaxRefund); err != nil {
+		if err := s.persistReturnTaxEntries(settled, repo, tenantID, companyID, created, priorReturns, validation.TaxRefund); err != nil {
 			return err
 		}
-		journalStatus, err := s.postReturnJournal(txCtx, companyID, returnID, number, req.SaleID, cmp.Or(crud.Stringify(saleRow["register_id"]), req.RegisterID), saleRowDecimals(saleRow), validation.TaxRefund, returnedServiceCharge(saleRow, validation.Items), tenders, restock, req.QueuedAt == nil)
+		journalStatus, err := s.postReturnJournal(settled, companyID, returnID, number, req.SaleID, cmp.Or(crud.Stringify(saleRow["register_id"]), req.RegisterID), saleRowDecimals(saleRow), validation.TaxRefund, returnedServiceCharge(saleRow, validation.Items), tenders, restock, req.QueuedAt == nil)
 		if err != nil {
 			return err
 		}
@@ -403,10 +412,6 @@ func (s *DefaultService) ProcessReturn(ctx context.Context, req ProcessReturnReq
 			return err
 		}
 
-		event := returnCompletedEvent(txCtx, tenantID, companyID, returnID, req.SaleID, number, validation.NetRefund)
-		if err := s.outbox.Enqueue(txCtx, event); err != nil {
-			return fmt.Errorf("enqueue return completed event: %w", err)
-		}
 		s.WriteAudit(txCtx, "return", req.SaleID, map[string]any{
 			"tenant_id":   tenantID,
 			"company_id":  companyID,

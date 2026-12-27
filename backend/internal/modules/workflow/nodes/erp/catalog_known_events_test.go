@@ -134,7 +134,7 @@ const (
 // an event to KnownEvents means adding its emit site here, and for an event a
 // CRUD service is merely configured with, the write path that reaches it.
 var knownEventEmitSites = map[events.Type]emitSite{
-	events.SaleCreated:            {file: "modules/sales/service/service_sale_core.go"},
+	events.SaleCreated:            {file: "modules/sales/service/announce.go"},
 	events.SaleVoided:             {file: "modules/sales/service/service_impl_void.go"},
 	events.SaleDiscountApplied:    {file: "modules/sales/service/service_sale_core.go"},
 	events.ReturnCompleted:        {file: "modules/sales/service/service_return_process_replay.go"},

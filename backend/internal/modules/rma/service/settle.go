@@ -7,9 +7,11 @@ import (
 
 	rmatypes "github.com/LinearBits/linear-erp/internal/modules/rma/types"
 	"github.com/LinearBits/linear-erp/internal/pkg/conv"
+	"github.com/LinearBits/linear-erp/internal/platform/audit"
 	apperr "github.com/LinearBits/linear-erp/internal/platform/errors"
 	"github.com/LinearBits/linear-erp/internal/platform/logicinvoke"
 	"github.com/LinearBits/linear-erp/internal/platform/plugincaps"
+	"github.com/LinearBits/linear-erp/internal/platform/rulehooks"
 	"github.com/LinearBits/linear-erp/internal/platform/tenant"
 )
 
@@ -118,6 +120,11 @@ func (s *Service) Settle(ctx context.Context, req settleRmaRequest) (*settleRmaR
 			return err
 		}
 		out = &settleRmaResponse{RefundPending: settled.RefundPending}
+		ctx = audit.OnlyCommitted(ctx)
+		if req.CardRefundConfirmed {
+			// The customer has the money back, so no rule can stop what follows.
+			ctx = rulehooks.Settled(ctx)
+		}
 		if stocked && len(plan.leaving) > 0 {
 			out.Adjustments, err = s.returned.TakeOutReturnedGoods(ctx, plugincaps.ReturnedGoodsRequest{
 				DocumentType: settled.DocumentType, DocumentID: settled.DocumentID,
@@ -235,9 +242,7 @@ func (s *Service) linkAdjustments(ctx context.Context, items []map[string]any, p
 func (s *Service) writeParts(ctx context.Context, items []map[string]any, changed map[int][]receivedPart) error {
 	for at, item := range items {
 		if parts, ok := changed[at]; ok {
-			if _, err := s.deps.CRUD.Update(ctx, rmatypes.EntityRmaItem, conv.AsString(item["id"]), map[string]any{
-				"received": parts, "updated_at": time.Now(),
-			}); err != nil {
+			if err := s.writeItem(ctx, item, map[string]any{"received": parts}); err != nil {
 				return err
 			}
 		}

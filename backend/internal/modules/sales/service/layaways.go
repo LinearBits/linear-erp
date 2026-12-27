@@ -12,6 +12,7 @@ import (
 	"github.com/LinearBits/linear-erp/internal/pkg/money"
 	"github.com/LinearBits/linear-erp/internal/pkg/orderbilling"
 	"github.com/LinearBits/linear-erp/internal/pkg/pgerr"
+	"github.com/LinearBits/linear-erp/internal/platform/audit"
 	"github.com/LinearBits/linear-erp/internal/platform/catalogrow"
 	"github.com/LinearBits/linear-erp/internal/platform/crud"
 	"github.com/LinearBits/linear-erp/internal/platform/db"
@@ -238,6 +239,7 @@ func (s *DefaultService) makeLayaway(ctx context.Context, port plugincaps.OrderD
 	if err := s.lockCustomer(ctx, plan.till.CustomerID); err != nil {
 		return nil, err
 	}
+	ctx = audit.OnlyCommitted(ctx)
 	order, err := s.setGoodsAside(ctx, plan, quote.FirstPayment, req.Notes, decisions.List())
 	if err != nil {
 		return nil, err
@@ -269,7 +271,29 @@ func (s *DefaultService) makeLayaway(ctx context.Context, port plugincaps.OrderD
 	s.WriteAudit(ctx, "layaway_created", made.SalesOrderID, map[string]any{
 		"order_number": order["order_number"], "register_id": made.RegisterID, "collect_by": made.CollectBy, "total": quote.Total, "first_payment": req.Amount,
 	})
-	return s.layaways.OfOrder(ctx, made.SalesOrderID)
+	layaway, err := s.layawayOf(ctx, opened)
+	if err != nil {
+		return nil, err
+	}
+	return layaway, announceLayaway(ctx, order, nil, layaway)
+}
+
+// announceLayaway tells workflows of goods set aside, handed over or put back,
+// and of another last day. before is nil for new ones. The events of the sales
+// order do not say that its goods were set aside.
+func announceLayaway(ctx context.Context, order map[string]any, before, layaway *types.Layaway) error {
+	if before == nil {
+		return crud.PublishCreated(ctx, "Layaway", layaway.ID, layawayRecord(order, layaway))
+	}
+	return crud.PublishUpdated(ctx, "Layaway", layaway.ID, layawayRecord(order, before), layawayRecord(order, layaway))
+}
+
+func layawayRecord(order map[string]any, l *types.Layaway) map[string]any {
+	return map[string]any{
+		"id": l.ID, "status": l.State, "sales_order_id": l.SalesOrderID, "order_number": order["order_number"],
+		"customer_id": order["customer_id"], "customer_name": order["customer_name"], "total": order["total"],
+		"register_id": l.RegisterID, "collect_by": l.CollectBy, "keep_percent": l.KeepPercent, "cancel_reason": l.CancelReason,
+	}
 }
 
 // layawayDay is a day the customer may be given, today or later; "" when none

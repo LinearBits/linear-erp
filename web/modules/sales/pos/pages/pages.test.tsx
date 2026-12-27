@@ -314,7 +314,11 @@ describe('Till approvals', () => {
                 resource_id: 'sess-1',
                 amount: 12.5,
               },
-              metadata: { cashier_name: 'Omar', register_name: 'Front till' },
+              metadata: {
+                cashier_name: 'Omar',
+                register_name: 'Front till',
+                rule_title: 'Discounts by hand',
+              },
             },
           },
         ],
@@ -323,7 +327,8 @@ describe('Till approvals', () => {
       updatedAt: NOW,
     });
     show(<TillApprovalsPage />);
-    expect(screen.getByText('Discount over the limit')).toBeTruthy();
+    expect(screen.getByText('A discount needs a manager')).toBeTruthy();
+    expect(screen.getByText('Your rule asks for this: Discounts by hand')).toBeTruthy();
     expect(screen.getByText(/1 waiting · the oldest for 3 minutes/)).toBeTruthy();
     expect(screen.getByRole('button', { name: 'Approve' })).toBeTruthy();
   });

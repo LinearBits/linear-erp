@@ -80,15 +80,9 @@ func evaluatePOSReturnPolicy(
 		"return_fee_free_days":          rules.ReturnFeeFreeDays,
 		"return_change_of_mind_fee_pct": rules.ReturnChangeOfMindFeePct,
 	}, logicinvoke.Options{RequireFeatureFlag: true})
-	if !r.UsedLogic {
+	if !r.UsedLogic || r.Error != "" || len(r.Output) == 0 {
+		// The caller applies the return window and the fee of Settings → POS.
 		return posReturnPolicyResult{Allowed: true, RestockingFeePct: -1}
-	}
-	if r.Error != "" || len(r.Output) == 0 {
-		// Logic engine was configured but errored — deny the return and require
-		// manager override to fail safe.
-		// UsedLogic stays true: the caller reads Allowed only for a rule that
-		// ran, and would otherwise fall back to the settings window.
-		return posReturnPolicyResult{Allowed: false, RestockingFeePct: -1, UsedLogic: true, RejectionReason: "return policy validation unavailable"}
 	}
 
 	out := posReturnPolicyResult{Allowed: true, RestockingFeePct: -1, UsedLogic: true, Own: r.Source.Own()}

@@ -172,10 +172,9 @@ type Repository interface {
 	// (idx_gift_cards_code_company_unique).
 	GetByCode(ctx context.Context, tenantID, companyID, code string) (*GiftCard, error)
 	Create(ctx context.Context, card *GiftCard) error
-	Update(ctx context.Context, card *GiftCard) error
-	// MarkExpired flips an expired card's status without touching its balance
-	// (a full-row Update from a stale read reverted concurrent charges/loads).
-	MarkExpired(ctx context.Context, tenantID, cardID string) error
+	// MarkExpired flips an expired card's status without touching its balance,
+	// and reports whether it did.
+	MarkExpired(ctx context.Context, tenantID, cardID string) (bool, error)
 	AddLedgerEntry(ctx context.Context, entry *GiftCardLedger) error
 	// FindLedgerByReference returns an existing ledger entry for the given
 	// (tenant, card, transaction type, reference) tuple, or nil if none exists.
@@ -233,9 +232,6 @@ type Repository interface {
 	// OpenBreakage is the card's latest BREAKAGE entry that no
 	// BREAKAGE_REVERSAL points at, or nil.
 	OpenBreakage(ctx context.Context, tenantID, cardID string) (*GiftCardLedger, error)
-	// ReinstateBreakage puts amount back on an EXPIRED card and makes it
-	// ACTIVE; ErrBreakageNotApplied when the card is not expired.
-	ReinstateBreakage(ctx context.Context, tenantID, cardID string, amount float64) (newBalance float64, err error)
 	// RecognizedBreakage is what breakage took to income from the company's
 	// cards in currency and has not been reversed, and on how many cards.
 	RecognizedBreakage(ctx context.Context, tenantID, companyID, currency string) (amount float64, cards int64, err error)
@@ -319,8 +315,8 @@ var ErrLoadNotApplied = errors.New("gift card load not applied: card not eligibl
 // its balance no longer covers the amount being voided (it was spent).
 var ErrVoidNotApplied = errors.New("gift card void not applied: card missing or balance already spent")
 
-// ErrBreakageNotApplied is returned by ExpireForBreakage and
-// ReinstateBreakage when the card is no longer in the state the change needs.
+// ErrBreakageNotApplied is returned by ExpireForBreakage when the card is no
+// longer in the state the change needs.
 var ErrBreakageNotApplied = errors.New("gift card breakage not applied: card changed")
 
 // ErrRefundNotApplied is returned by RefundAtomic when the card row is missing

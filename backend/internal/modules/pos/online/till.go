@@ -230,6 +230,9 @@ func (s *Service) decide(ctx context.Context, req TillRequest, action string, do
 		if err := s.tell(ctx, out, action); err != nil {
 			return err
 		}
+		if err := s.publish(ctx, o.ID, o); err != nil {
+			return err
+		}
 		return s.audit(ctx, "OnlineOrder", o.ID, action, map[string]any{"order_number": o.Number, "from": o.Status, "to": out.Status})
 	})
 	if err != nil {
@@ -457,6 +460,9 @@ func (s *Service) OrderSold(ctx context.Context, sale plugincaps.OnlineOrderSale
 		scope.TenantID, scope.CompanyID, o.ID, sale.SaleID, sale.CustomerID, sale.RegisterID, scope.UserID, prepaid); err != nil {
 		return fmt.Errorf("finish the online order: %w", err)
 	}
+	if err := s.publish(ctx, o.ID, o); err != nil {
+		return err
+	}
 	return s.audit(ctx, "OnlineOrder", o.ID, "online_order_paid", map[string]any{"order_number": o.Number, "sale_id": sale.SaleID, "paid_online": prepaid})
 }
 
@@ -515,10 +521,10 @@ func (s *Service) payable(ctx context.Context, o *Order, sale plugincaps.OnlineO
 func (s *Service) SaleVoided(ctx context.Context, saleID string) error {
 	scope := tenant.FromContext(ctx)
 	q := db.Querier(ctx, s.deps.DB)
-	var id, number string
+	var id, number, status string
 	var took float64
-	err := q.QueryRow(ctx, `SELECT id, order_number, sale_paid_amount::float8 FROM online_orders
-		WHERE tenant_id = $1 AND company_id = $2 AND sale_id = $3 FOR UPDATE`, scope.TenantID, scope.CompanyID, saleID).Scan(&id, &number, &took)
+	err := q.QueryRow(ctx, `SELECT id, order_number, status, sale_paid_amount::float8 FROM online_orders
+		WHERE tenant_id = $1 AND company_id = $2 AND sale_id = $3 FOR UPDATE`, scope.TenantID, scope.CompanyID, saleID).Scan(&id, &number, &status, &took)
 	if errors.Is(err, pgx.ErrNoRows) {
 		return nil
 	}
@@ -539,6 +545,9 @@ func (s *Service) SaleVoided(ctx context.Context, saleID string) error {
 			finished_at = NULL, finished_by_id = NULL, sale_paid_amount = 0, updated_at = now()
 		WHERE tenant_id = $1 AND company_id = $2 AND id = $3`, scope.TenantID, scope.CompanyID, id); err != nil {
 		return fmt.Errorf("reopen the online order of a voided sale: %w", err)
+	}
+	if err := s.publish(ctx, id, &Order{Status: status}); err != nil {
+		return err
 	}
 	return s.audit(ctx, "OnlineOrder", id, "online_order_sale_voided", map[string]any{"sale_id": saleID, "paid_online": took})
 }

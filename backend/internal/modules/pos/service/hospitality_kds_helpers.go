@@ -108,7 +108,7 @@ func (s *DefaultService) createKitchenTicket(
 		}
 		itemsOut = append(itemsOut, itemRow)
 	}
-	return ticketRow, itemsOut, nil
+	return ticketRow, itemsOut, crud.PublishCreated(ctx, "POSKitchenTicket", ticketID, ticketRow)
 }
 
 // lockKitchenTicket reads and row-locks a single ticket inside the active
@@ -180,7 +180,10 @@ func (s *DefaultService) transitionKitchenTicket(
 		if updated, err = s.deps.CRUD.Update(txCtx, "POSKitchenTicket", id, updates); err != nil {
 			return err
 		}
-		return s.setKitchenTicketsItemsStatus(txCtx, scope, []string{id}, status, now)
+		if err := s.setKitchenTicketsItemsStatus(txCtx, scope, []string{id}, status, now); err != nil {
+			return err
+		}
+		return crud.PublishStatusChange(txCtx, "POSKitchenTicket", id, row, updated)
 	})
 	if err != nil {
 		return nil, err

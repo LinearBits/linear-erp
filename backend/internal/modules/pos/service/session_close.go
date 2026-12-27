@@ -19,6 +19,7 @@ import (
 	"github.com/LinearBits/linear-erp/internal/platform/logging"
 	"github.com/LinearBits/linear-erp/internal/platform/logicinvoke"
 	"github.com/LinearBits/linear-erp/internal/platform/observability"
+	"github.com/LinearBits/linear-erp/internal/platform/rulehooks"
 	"github.com/LinearBits/linear-erp/internal/platform/tenant"
 )
 
@@ -351,7 +352,7 @@ func (s *DefaultService) closeSession(ctx context.Context, sessionID string, in 
 		}
 
 		if movementData := buildSessionVarianceMovement(currentMap, in.movementText, expected, res.counted, res.variance, minorUnit, res.approverID, now); movementData != nil {
-			movement, err := s.CashMovements().Create(withCashMovementDomainWrite(txCtx), movementData)
+			movement, err := s.cashMovements.Create(crud.WithOwnRecordEvent(withCashMovementDomainWrite(txCtx)), movementData)
 			if err != nil {
 				return fmt.Errorf("create cash movement: %w", err)
 			}
@@ -359,7 +360,10 @@ func (s *DefaultService) closeSession(ctx context.Context, sessionID string, in 
 				return err
 			}
 			movementID := crud.Stringify(movement["id"])
-			if err := s.PublishEventTx(txCtx, events.POSCashAdjusted, current.TenantID, current.CompanyID, movementID, movement); err != nil {
+			// What the drawer was counted short or over is a fact: the close itself
+			// is what a rule may refuse.
+			if err := s.cashMovements.PublishEventTx(rulehooks.Settled(txCtx), events.POSCashAdjusted, current.TenantID, current.CompanyID, movementID,
+				events.MarkRecordChange(movement, events.RecordCreated, "", "")); err != nil {
 				return fmt.Errorf("publish cash adjustment event: %w", err)
 			}
 			logging.DomainEvent(

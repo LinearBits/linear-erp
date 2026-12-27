@@ -19,6 +19,7 @@ import (
 	"github.com/LinearBits/linear-erp/internal/platform/logging"
 	"github.com/LinearBits/linear-erp/internal/platform/observability"
 	"github.com/LinearBits/linear-erp/internal/platform/plugincaps"
+	"github.com/LinearBits/linear-erp/internal/platform/rulehooks"
 	"github.com/LinearBits/linear-erp/internal/platform/tenant"
 )
 
@@ -171,7 +172,8 @@ func (s *DefaultService) EmailSaleReceipt(ctx context.Context, req EmailSaleRece
 		return nil, apperr.NotImplemented("Email delivery is not configured")
 	}
 	out := &EmailSaleReceiptResponse{Status: "sent", To: to}
-	var receiptID, saleID, subject, html string
+	var receipt map[string]any
+	var saleID, subject, html string
 	var seller documents.Party
 	err = s.withTx(ctx, func(txCtx context.Context, _ db.Tx) error {
 		repo := s.Repo()
@@ -194,7 +196,7 @@ func (s *DefaultService) EmailSaleReceipt(ctx context.Context, req EmailSaleRece
 		if err != nil {
 			return err
 		}
-		if receiptID, err = s.recordReceipt(txCtx, repo, saleRow, issued, receiptFormatEmail, to); err != nil {
+		if receipt, err = s.recordReceipt(txCtx, repo, saleRow, issued, receiptFormatEmail, to); err != nil {
 			return err
 		}
 		saleID, html = crud.Stringify(saleRow["id"]), body
@@ -217,10 +219,12 @@ func (s *DefaultService) EmailSaleReceipt(ctx context.Context, req EmailSaleRece
 			slog.String("sale_id", saleID), logging.ErrorAttr(sendErr))
 		// Nothing was sent, so nothing stays recorded: the next attempt is
 		// the original again, not a copy.
-		undo := context.WithoutCancel(ctx)
+		undo, receiptID := context.WithoutCancel(ctx), crud.Stringify(receipt["id"])
 		if txErr := s.withTx(undo, func(txCtx context.Context, _ db.Tx) error {
-			_, delErr := s.Repo().HardDelete(txCtx, "Receipt", receiptID)
-			return delErr
+			if _, err := s.Repo().Delete(txCtx, "Receipt", receiptID); err != nil {
+				return err
+			}
+			return crud.PublishDeleted(rulehooks.Settled(txCtx), "Receipt", receiptID, receipt)
 		}); txErr != nil {
 			logging.InfraEvent(ctx, slog.LevelError, "sales.receipt.email_record_not_removed",
 				slog.String("sale_id", saleID), slog.String("receipt_id", receiptID), logging.ErrorAttr(txErr))
@@ -330,13 +334,12 @@ func (s *DefaultService) priorReceipts(ctx context.Context, repo plugincaps.CRUD
 	return out, nil
 }
 
-// recordReceipt records an issued receipt and returns its id.
-func (s *DefaultService) recordReceipt(ctx context.Context, repo plugincaps.CRUDPort, saleRow map[string]any, issued issuedReceipt, format, email string) (string, error) {
+// recordReceipt records an issued receipt and returns it.
+func (s *DefaultService) recordReceipt(ctx context.Context, repo plugincaps.CRUDPort, saleRow map[string]any, issued issuedReceipt, format, email string) (map[string]any, error) {
 	now := time.Now().UTC()
 	userID := strings.TrimSpace(tenant.FromContext(ctx).UserID)
-	id := uuid.New().String()
 	row := map[string]any{
-		"id":             id,
+		"id":             uuid.New().String(),
 		"tenant_id":      saleRow["tenant_id"],
 		"company_id":     saleRow["company_id"],
 		"sale_id":        saleRow["id"],
@@ -359,8 +362,9 @@ func (s *DefaultService) recordReceipt(ctx context.Context, repo plugincaps.CRUD
 	case receiptFormatEmail:
 		row["emailed_at"], row["customer_email"] = now, email
 	}
-	if _, err := repo.Create(ctx, "Receipt", row); err != nil {
-		return "", logging.LogInfraErrorAndReturn(ctx, "sales.receipt.record_failed", "sales.service", "record_receipt", err)
+	receipt, err := createRecord(ctx, repo, "Receipt", row)
+	if err != nil {
+		return nil, logging.LogInfraErrorAndReturn(ctx, "sales.receipt.record_failed", "sales.service", "record_receipt", err)
 	}
-	return id, nil
+	return receipt, nil
 }

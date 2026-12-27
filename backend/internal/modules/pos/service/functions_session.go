@@ -102,5 +102,10 @@ func registerPosSessionFunctions(registry *functions.Registry, svc Service, auth
 		"sessionOperations",
 		posSessionHandler,
 		functions.WithPermission("pos", plugincaps.ActionView),
+		// The other operations read the session or need the counted cash.
+		functions.WithLifecycle(functions.Lifecycle{
+			Entity: "CashierSession", IDKey: "session_id",
+			ActionKey: "action", Actions: []string{"force_close_session"},
+		}),
 	)
 }

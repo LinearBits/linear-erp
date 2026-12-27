@@ -4,12 +4,14 @@ import (
 	"context"
 	"fmt"
 	"log/slog"
+	"strconv"
 	"strings"
 	"time"
 
 	"github.com/shopspring/decimal"
 
 	"github.com/LinearBits/linear-erp/internal/modules/sales/types"
+	"github.com/LinearBits/linear-erp/internal/pkg/companyday"
 	"github.com/LinearBits/linear-erp/internal/pkg/conv"
 	"github.com/LinearBits/linear-erp/internal/pkg/validitywindow"
 	apperr "github.com/LinearBits/linear-erp/internal/platform/errors"
@@ -408,16 +410,21 @@ func (e *PricingEngine) firstActiveCustomerRow(
 	return nil, false
 }
 
-// membershipCurrent reports whether a membership has not expired: expires_at
-// is a whole day in the company's timezone (validitywindow), and a membership
-// without one does not expire. Nothing moves a lapsed member out of active.
-func (e *PricingEngine) membershipCurrent(ctx context.Context, companyID string, member map[string]any, now time.Time) bool {
+// membershipEnded is how many days ago a membership ended, 0 while it runs:
+// expires_at is a whole day in the company's timezone (validitywindow), and a
+// membership without one does not end. known is false for an end nobody can
+// read. Nothing moves a lapsed member out of active at once.
+func (e *PricingEngine) membershipEnded(ctx context.Context, companyID string, member map[string]any, now time.Time) (days int, known bool) {
 	raw := strings.TrimSpace(conv.AsString(member["expires_at"]))
 	if raw == "" {
-		return true
+		return 0, true
 	}
-	end, err := validitywindow.ParseBound(raw, companyLocation(ctx, e.repo, companyID), true)
-	return err == nil && !now.After(end)
+	loc := companyLocation(ctx, e.repo, companyID)
+	end, err := validitywindow.ParseBound(raw, loc, true)
+	if err != nil || !now.After(end) {
+		return 0, err == nil
+	}
+	return max(1, int(companyday.Date(now, loc).Sub(companyday.Date(end, loc)).Hours()/24)), true
 }
 
 // standingDiscount takes off what the customer always gets: the trade tier
@@ -480,38 +487,58 @@ func (e *PricingEngine) applyMembershipTierDiscount(
 	return percentDiscountedPrice(basePrice, e.membershipDiscountPct(ctx, tenantID, companyID, customerID, now))
 }
 
-// membershipDiscountPct is the tier's discount for an active, unexpired Member
-// linked to the customer: MembershipTier.discount_percent, or what the
-// company's own membership tier rule gives that tier. 0 without one.
+// membershipDiscountPct is the tier's discount for an active Member linked to
+// the customer: MembershipTier.discount_percent, or what the company's own
+// membership tier rule gives that tier. A membership that ended counts in the
+// days of grace of that rule, when the customer has none that runs. 0 without
+// one.
 func (e *PricingEngine) membershipDiscountPct(ctx context.Context, tenantID, companyID, customerID string, now time.Time) float64 {
 	if e.repo == nil {
 		return 0
 	}
-	member, ok := e.firstActiveCustomerRow(ctx, "Member", tenantID, companyID, customerID, func(member map[string]any) bool {
-		return e.membershipCurrent(ctx, companyID, member, now)
-	})
-	if !ok {
-		return 0
+	percent := 0.0
+	found := func(ended bool) bool {
+		_, ok := e.firstActiveCustomerRow(ctx, "Member", tenantID, companyID, customerID, func(member map[string]any) bool {
+			days, known := e.membershipEnded(ctx, companyID, member, now)
+			if !known || ended != (days > 0) {
+				return false
+			}
+			covered := false
+			percent, covered = e.membershipBenefit(ctx, customerID, member, days)
+			return covered
+		})
+		return ok
 	}
+	if found(false) || membershiprule.Own(ctx) && found(true) {
+		return percent
+	}
+	return 0
+}
+
+// membershipBenefit is the discount of a member whose membership ended days ago
+// (0: it runs), and whether it still counts. One that runs counts without a
+// tier in use too: it gives nothing then.
+func (e *PricingEngine) membershipBenefit(ctx context.Context, customerID string, member map[string]any, days int) (percent float64, counts bool) {
 	tierID := membershipTierID(member)
 	if tierID == "" {
-		return 0
+		return 0, days == 0
 	}
-	tierRaw, err := e.getCachedEntity(ctx, "MembershipTier", tierID)
-	if err != nil || tierRaw == nil || conv.ToBool(tierRaw["archived"]) {
-		return 0
+	tier, err := e.getCachedEntity(ctx, "MembershipTier", tierID)
+	if err != nil || tier == nil || conv.ToBool(tier["archived"]) {
+		return 0, days == 0
 	}
-	if status := strings.ToLower(strings.TrimSpace(conv.AsString(tierRaw["status"]))); status != "" && status != "active" {
-		return 0
+	if status := strings.ToLower(strings.TrimSpace(conv.AsString(tier["status"]))); status != "" && status != "active" {
+		return 0, days == 0
 	}
-	return e.membershipRule(ctx, customerID, tierRaw).Discount(tierRaw)
+	rule := e.membershipRule(ctx, customerID, tier, days)
+	return rule.Discount(tier), days == 0 || rule.Covers(days)
 }
 
 // membershipRule asks the company's own tier rule about a customer once per
 // request: every line of a cart has the same answer.
-func (e *PricingEngine) membershipRule(ctx context.Context, customerID string, tier map[string]any) membershiprule.Result {
+func (e *PricingEngine) membershipRule(ctx context.Context, customerID string, tier map[string]any, daysExpired int) membershiprule.Result {
 	cache := pricingRequestCacheFrom(ctx)
-	key := customerID + "\x00" + conv.AsString(tier["id"])
+	key := customerID + "\x00" + conv.AsString(tier["id"]) + "\x00" + strconv.Itoa(daysExpired)
 	if rule, ok := cache.membershipRule(key); ok {
 		return rule
 	}
@@ -519,7 +546,7 @@ func (e *PricingEngine) membershipRule(ctx context.Context, customerID string, t
 	if err != nil {
 		return membershiprule.Result{}
 	}
-	rule := membershiprule.Evaluate(ctx, membershiprule.InputFor(customer, tier, 0))
+	rule := membershiprule.Evaluate(ctx, membershiprule.InputFor(customer, tier, daysExpired))
 	cache.storeMembershipRule(key, rule)
 	return rule
 }

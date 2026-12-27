@@ -279,7 +279,7 @@ func (s *DefaultService) sellSerials(ctx context.Context, repo plugincaps.CRUDPo
 		if wh := crud.Stringify(row["warehouse_id"]); wh != "" && line.warehouseID != "" && wh != line.warehouseID {
 			return apperr.Validation(fmt.Sprintf("serial number %s is stocked in another warehouse", sn))
 		}
-		if _, err := repo.Update(ctx, "SerialNumber", crud.Stringify(row["id"]), map[string]any{
+		if _, err := updateRecord(ctx, repo, "SerialNumber", row, map[string]any{
 			"status":     serialStatusSold,
 			"sale_id":    p.SaleID,
 			"updated_at": now,
@@ -388,7 +388,7 @@ func (s *DefaultService) restoreVoidSerials(
 					"serial %s is no longer recorded as sold on this sale, so the sale cannot be voided; process a return for the items that came back", sn,
 				)).WithDetails(map[string]any{"reason": "serial_not_sold_to_sale", "serial": sn})
 			}
-			if _, err := repo.Update(ctx, "SerialNumber", crud.Stringify(row["id"]), map[string]any{
+			if _, err := updateRecord(ctx, repo, "SerialNumber", row, map[string]any{
 				"status":     serialStatusAvailable,
 				"sale_id":    nil,
 				"updated_at": now,

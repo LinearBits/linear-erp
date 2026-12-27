@@ -68,10 +68,12 @@ var drawerCashTypes = map[string]bool{types.CashMovementCashIn: true, types.Cash
 
 // documentCashTypes are the drawer side of another module's document (a
 // customer settlement or gift card paid in cash, a cash refund, a petty-cash
-// expense, a tip paid out); that document's journal already books the cash.
+// expense, a tip or commission paid out); that document's journal already books
+// the cash.
 var documentCashTypes = map[string]bool{
 	types.CashMovementPayIn: true, types.CashMovementRefund: true,
 	types.CashMovementExpense: true, types.CashMovementTipPayout: true,
+	types.CashMovementCommissionPayout: true,
 }
 
 // RecordDrawerCashRequest records a float from the safe (cash_in) or a drop
@@ -278,8 +280,8 @@ func (s *DefaultService) RecordDrawerCash(ctx context.Context, req RecordDrawerC
 }
 
 // AdjustRegisterCash records the drawer side of another module's document
-// (settlement, gift card, refund, expense, tip payout); that module journals
-// the document.
+// (settlement, gift card, refund, expense, tip or commission payout); that
+// module journals the document.
 func (s *DefaultService) AdjustRegisterCash(
 	ctx context.Context,
 	req plugincaps.AdjustRegisterCashOpsRequest,
@@ -457,7 +459,9 @@ func (s *DefaultService) recordCashMovement(
 				delete(row, fk)
 			}
 		}
-		if _, err := s.cashMovements.Create(withCashMovementDomainWrite(txCtx), row); err != nil {
+		// pos.cash.adjusted below is the create's record event.
+		stored, err := s.cashMovements.Create(crud.WithOwnRecordEvent(withCashMovementDomainWrite(txCtx)), row)
+		if err != nil {
 			return err
 		}
 		delta := cashMovementRegisterDelta(movement.MovementType, movement.Amount)
@@ -470,8 +474,8 @@ func (s *DefaultService) recordCashMovement(
 			}
 		}
 
-		resultMap, _ := conv.ToSingleMap(movement)
-		if err := s.PublishEventTx(txCtx, events.POSCashAdjusted, resolved.TenantID, resolved.CompanyID, movement.ID, resultMap); err != nil {
+		if err := s.cashMovements.PublishEventTx(txCtx, events.POSCashAdjusted, resolved.TenantID, resolved.CompanyID, movement.ID,
+			events.MarkRecordChange(stored, events.RecordCreated, "", "")); err != nil {
 			return fmt.Errorf("publish cash adjustment event: %w", err)
 		}
 		return nil

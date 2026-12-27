@@ -16,6 +16,7 @@ import (
 	"github.com/LinearBits/linear-erp/internal/pkg/validitywindow"
 	apperr "github.com/LinearBits/linear-erp/internal/platform/errors"
 	"github.com/LinearBits/linear-erp/internal/platform/logging"
+	"github.com/LinearBits/linear-erp/internal/platform/rulehooks"
 )
 
 const giftCardPINDigits = 6
@@ -174,8 +175,14 @@ func (s *DefaultService) refuseExpiryBeforeToday(ctx context.Context, tenantID, 
 }
 
 func (s *DefaultService) markExpired(ctx context.Context, tenantID string, card *types.GiftCard) {
+	was := *card
 	card.Status = "EXPIRED"
-	if updateErr := s.repo.MarkExpired(ctx, tenantID, card.ID); updateErr != nil {
+	if updateErr := s.withTx(ctx, func(ctx context.Context) error {
+		if marked, err := s.repo.MarkExpired(ctx, tenantID, card.ID); err != nil || !marked {
+			return err
+		}
+		return s.announceCard(rulehooks.Settled(ctx), was)
+	}); updateErr != nil {
 		logging.InfraEvent(
 			ctx, slog.LevelWarn, "giftcards.expiry_status_update_failed",
 			slog.String("card_id", card.ID),

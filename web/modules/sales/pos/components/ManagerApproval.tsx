@@ -178,6 +178,7 @@ export function ManagerApproval({
             register_id: String(session['register_id'] ?? ''),
             register_name: String(session['register_name'] ?? ''),
             ...(reason?.trim() ? { reason: reason.trim() } : {}),
+            ...(need.rule ? { rule: need.rule.key } : {}),
           },
         },
       );
@@ -247,7 +248,7 @@ export function ManagerApproval({
             )}
           </h3>
           <p className={cn(chromeText.xs, 'text-ink2')}>
-            {need.refused
+            {need.refused || need.rule
               ? need.message
               : 'A manager or supervisor approves this one step; the till then finishes it.'}
           </p>

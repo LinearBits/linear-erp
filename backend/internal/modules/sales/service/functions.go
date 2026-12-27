@@ -100,6 +100,7 @@ func RegisterFunctions(registry *functions.Registry, svc Service) {
 			"processReturn",
 			def.ProcessReturn,
 			functions.WithPermission("pos", plugincaps.ActionAccess),
+			functions.WithRecord("Sale", "sale_id"),
 		)
 		// refundExchangeCredit pays out the exchange credit a return still
 		// holds after its exchange sale never went through; the service
@@ -109,6 +110,7 @@ func RegisterFunctions(registry *functions.Registry, svc Service) {
 			"refundExchangeCredit",
 			def.RefundExchangeCredit,
 			functions.WithPermission("pos", plugincaps.ActionAccess),
+			functions.WithRecord("Return", "return_id"),
 		)
 		functions.RegisterTyped(
 			registry,
@@ -122,6 +124,7 @@ func RegisterFunctions(registry *functions.Registry, svc Service) {
 			"resolveOfflineReturn",
 			def.ResolveOfflineReturn,
 			functions.WithPermission("pos", plugincaps.ActionAccess),
+			functions.WithRecord("Sale", "sale_id"),
 		)
 		// The service requires a supervisor's approval with void authority.
 		functions.RegisterTyped(
@@ -142,6 +145,7 @@ func RegisterFunctions(registry *functions.Registry, svc Service) {
 			"depositStoreCredit",
 			def.DepositStoreCredit,
 			functions.WithPermission("payment", plugincaps.ActionCreate),
+			functions.WithRecord("Customer", "customer_id"),
 		)
 		registerDepositFunctions(registry, def)
 		registerTillOrderFunctions(registry, def)
@@ -158,6 +162,7 @@ func RegisterFunctions(registry *functions.Registry, svc Service) {
 			def.InvoiceSalesOrder,
 			functions.WithPermission("invoice", plugincaps.ActionCreate),
 			functions.WithBranchChoice(),
+			functions.WithLifecycle(functions.Lifecycle{Entity: "salesOrder", Verb: "invoice", IDKey: "sales_order_id"}),
 		)
 		functions.RegisterTyped(
 			registry,
@@ -309,7 +314,8 @@ func RegisterFunctions(registry *functions.Registry, svc Service) {
 		functions.RegisterTyped(registry, "listPendingRefunds", def.ListPendingRefunds,
 			functions.WithPermission("sale", plugincaps.ActionVoid), functions.WithReadOnly(), functions.WithWholeCompany())
 		functions.RegisterTyped(registry, "markPendingRefundManual", def.MarkPendingRefundManual,
-			functions.WithPermission("sale", plugincaps.ActionVoid), functions.WithWholeCompany())
+			functions.WithPermission("sale", plugincaps.ActionVoid), functions.WithWholeCompany(),
+			functions.WithRecord("Payment", "payment_id"))
 	}
 }
 
@@ -317,27 +323,28 @@ func RegisterFunctions(registry *functions.Registry, svc Service) {
 // orders. The service checks the caller may open the document itself; money
 // needs payment:create, taking back a decision payment:edit, as elsewhere.
 func registerDepositFunctions(registry *functions.Registry, svc *DefaultService) {
-	take := functions.WithPermission("payment", plugincaps.ActionCreate)
+	take, order := functions.WithPermission("payment", plugincaps.ActionCreate), functions.WithRecord("SalesOrder", "sales_order_id")
 	functions.RegisterTyped(registry, "getOrderDeposits", svc.GetOrderDeposits,
 		functions.WithPermission("payment", plugincaps.ActionView), functions.WithReadOnly())
-	functions.RegisterTyped(registry, "takeOrderDeposit", svc.TakeOrderDeposit, take)
-	functions.RegisterTyped(registry, "refundOrderDeposit", svc.RefundOrderDeposit, take)
-	functions.RegisterTyped(registry, "keepOrderDeposit", svc.KeepOrderDeposit, take)
-	functions.RegisterTyped(registry, "applyOrderDeposits", svc.ApplyOrderDeposits, take)
+	functions.RegisterTyped(registry, "takeOrderDeposit", svc.TakeOrderDeposit, take, order)
+	functions.RegisterTyped(registry, "refundOrderDeposit", svc.RefundOrderDeposit, take, order)
+	functions.RegisterTyped(registry, "keepOrderDeposit", svc.KeepOrderDeposit, take, order)
+	functions.RegisterTyped(registry, "applyOrderDeposits", svc.ApplyOrderDeposits, take,
+		functions.WithLifecycle(functions.Lifecycle{Entity: "salesOrder", Verb: "apply_deposits", IDKey: "sales_order_id"}))
 	functions.RegisterTyped(registry, "returnKeptDeposit", svc.ReturnKeptDeposit,
-		functions.WithPermission("payment", plugincaps.ActionEdit))
+		functions.WithPermission("payment", plugincaps.ActionEdit), order)
 }
 
 // registerTillOrderFunctions registers what a till does with sales orders:
 // finding one to take money for, and goods set aside until they are paid for.
 func registerTillOrderFunctions(registry *functions.Registry, svc *DefaultService) {
-	till := functions.WithPermission("pos", plugincaps.ActionAccess)
+	till, order := functions.WithPermission("pos", plugincaps.ActionAccess), functions.WithRecord("SalesOrder", "sales_order_id")
 	functions.RegisterTyped(registry, "findTillOrders", svc.FindTillOrders, till, functions.WithReadOnly())
 	functions.RegisterTyped(registry, "getTillOrder", svc.GetTillOrder, till, functions.WithReadOnly())
 	functions.RegisterTyped(registry, "quoteLayaway", svc.QuoteLayaway, till, functions.WithReadOnly())
-	functions.RegisterTyped(registry, "createLayaway", svc.CreateLayaway, till)
-	functions.RegisterTyped(registry, "collectLayaway", svc.CollectLayaway, till)
-	functions.RegisterTyped(registry, "cancelLayaway", svc.CancelLayaway, till)
+	functions.RegisterTyped(registry, "createLayaway", svc.CreateLayaway, till, functions.WithRecord("Customer", "customer_id"))
+	functions.RegisterTyped(registry, "collectLayaway", svc.CollectLayaway, till, order)
+	functions.RegisterTyped(registry, "cancelLayaway", svc.CancelLayaway, till, order)
 	functions.RegisterTyped(registry, "changeLayawayDate", svc.ChangeLayawayDate,
 		functions.WithPermission("salesorder", plugincaps.ActionEdit))
 }
@@ -355,7 +362,8 @@ func registerDeliveryFunctions(registry *functions.Registry, svc *DefaultService
 	functions.RegisterTyped(registry, "getSalesDeliveryParts", svc.GetSalesDeliveryParts,
 		functions.WithPermission("salesdelivery", plugincaps.ActionView), functions.WithReadOnly())
 	functions.RegisterTyped(registry, "createSalesDelivery", svc.CreateSalesDelivery,
-		functions.WithPermission("salesdelivery", plugincaps.ActionCreate), functions.WithBranchChoice())
+		functions.WithPermission("salesdelivery", plugincaps.ActionCreate), functions.WithBranchChoice(),
+		functions.WithRecord("SalesOrder", "sales_order_id"))
 	functions.RegisterTyped(registry, "updateSalesDelivery", svc.UpdateSalesDelivery, edit)
 	functions.RegisterTyped(registry, "dispatchSalesDelivery", svc.DispatchSalesDelivery, edit, record("dispatch", ""))
 	functions.RegisterTyped(registry, "confirmSalesDelivery", svc.ConfirmSalesDelivery, edit, record("confirm", ""))

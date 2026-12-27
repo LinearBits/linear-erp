@@ -18,6 +18,7 @@ import (
 
 	"github.com/LinearBits/linear-erp/internal/domain/events"
 
+	"github.com/LinearBits/linear-erp/internal/platform/audit"
 	"github.com/LinearBits/linear-erp/internal/platform/db"
 	"github.com/LinearBits/linear-erp/internal/platform/logicinvoke"
 	"github.com/LinearBits/linear-erp/internal/platform/plugincaps"
@@ -25,6 +26,7 @@ import (
 	apperr "github.com/LinearBits/linear-erp/internal/platform/errors"
 	"github.com/LinearBits/linear-erp/internal/platform/logging"
 	"github.com/LinearBits/linear-erp/internal/platform/observability"
+	"github.com/LinearBits/linear-erp/internal/platform/rulehooks"
 	"github.com/LinearBits/linear-erp/internal/platform/tenant"
 )
 
@@ -249,6 +251,9 @@ func (s *DefaultService) ProcessSaleTransaction(
 		if p, reconcileErr = s.bindSaleSession(txCtx, p); reconcileErr != nil {
 			return reconcileErr
 		}
+		if p.QueuedAt != nil {
+			p.Objections = &[]types.RuleObjection{}
+		}
 		p, reconcileErr = s.reconcileSaleTotals(txCtx, repo, p)
 		if reconcileErr != nil {
 			return reconcileErr
@@ -267,6 +272,7 @@ func (s *DefaultService) ProcessSaleTransaction(
 		}
 		p.LogicApplied = decisions.List()
 		preStageLogicCount := len(p.LogicApplied)
+		txCtx = audit.OnlyCommitted(txCtx)
 		var saleResult *types.Sale
 		if err := s.runSaleStages(txCtx, repo, p, &saleResult); err != nil {
 			return err
@@ -285,28 +291,32 @@ func (s *DefaultService) ProcessSaleTransaction(
 			}
 		}
 		s.auditSaleAge(txCtx, p)
-		issuedGiftCards, err := s.issueSaleGiftCards(txCtx, p)
+		// A gift card, a ticket or a booking of the sale is a record of its
+		// own, which a rule may refuse as long as the sale can be refused.
+		settled := rulehooks.Settled(txCtx)
+		ownCtx := txCtx
+		if p.Objections != nil {
+			ownCtx = settled
+		}
+		issuedGiftCards, err := s.issueSaleGiftCards(ownCtx, p)
 		if err != nil {
 			return err
 		}
-		issuedTickets, err := s.billSaleSources(txCtx, p)
+		issuedTickets, err := s.billSaleSources(ownCtx, p)
 		if err != nil {
 			return err
 		}
-		if err := s.finishOnlineOrder(txCtx, p); err != nil {
+		if err := s.finishOnlineOrder(settled, p); err != nil {
 			return err
 		}
-		if err := s.recordSaleTip(txCtx, repo, p); err != nil {
+		if err := s.recordSaleTip(settled, repo, p); err != nil {
 			return err
 		}
-		if err := s.persistSaleTaxEntries(txCtx, p.SaleID, p.Items); err != nil {
+		if err := s.persistSaleTaxEntries(settled, p.SaleID, p.Items); err != nil {
 			return err
 		}
-		if err := s.postSaleJournal(txCtx, repo, p); err != nil {
+		if err := s.postSaleJournal(settled, repo, p); err != nil {
 			return err
-		}
-		if err := s.PublishEventTx(txCtx, events.SaleCreated, p.TenantID, p.CompanyID, p.SaleID, saleCreatedPayload(p)); err != nil {
-			return fmt.Errorf("publish sale created event: %w", err)
 		}
 		// A cashier-entered discount (beyond promotions and coupons) is its
 		// own trigger: workflows watch discounts and over-limit approvals.
@@ -413,13 +423,17 @@ func saleDiscountPayload(p saleParams) map[string]any {
 
 // saleCreatedPayload is the SaleCreated contract read by loyalty (customer_id,
 // net_amount, channel) and commissions (sales_rep_id, else employee_id, net_amount). net_amount is
-// pre-tax, post-discount so rewards are not earned on tax collected.
+// pre-tax, post-discount so rewards are not earned on tax collected. It holds
+// the columns of the sale too, for the rules and workflows of the company.
 func saleCreatedPayload(p saleParams) map[string]any {
 	net := p.Total.Sub(p.Tax)
 	if net.IsNegative() {
 		net = decimal.Zero
 	}
-	return map[string]any{
+	payload := map[string]any{
+		"id":             p.SaleID,
+		"status":         saleStatusCompleted,
+		"sale_date":      p.Now,
 		"total":          p.Total.InexactFloat64(),
 		"subtotal":       p.Subtotal.InexactFloat64(),
 		"tax":            p.Tax.InexactFloat64(),
@@ -431,6 +445,7 @@ func saleCreatedPayload(p saleParams) map[string]any {
 		"currency":       p.Currency,
 		"customer_id":    p.CustomerID,
 		"employee_id":    p.CashierID,
+		"cashier_id":     p.CashierID,
 		"sales_rep_id":   p.SalesRepID,
 		"register_id":    p.RegisterID,
 		"session_id":     p.SessionID,
@@ -440,6 +455,14 @@ func saleCreatedPayload(p saleParams) map[string]any {
 		"customer_name":           p.CustomerName,
 		"cashier_name":            p.CashierName,
 		"company_id":              p.CompanyID,
+		"amount_received":         p.AmountReceived.InexactFloat64(),
+		"change_given":            p.ChangeGiven.InexactFloat64(),
 		events.CheckoutPayloadKey: true,
 	}
+	for column, text := range map[string]string{"order_type": p.OrderType, "notes": p.Notes} {
+		if text != "" {
+			payload[column] = text
+		}
+	}
+	return payload
 }

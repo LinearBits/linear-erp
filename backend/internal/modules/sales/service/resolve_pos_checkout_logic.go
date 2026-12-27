@@ -157,13 +157,10 @@ func evaluatePOSCheckoutValidateInput(
 		"customer_id":     customerID,
 		"channel":         channel,
 	}, logicinvoke.Options{RequireFeatureFlag: true})
-	if !r.UsedLogic {
+	if !r.UsedLogic || r.Error != "" || len(r.Output) == 0 {
+		// A till does not stop because of a rule that cannot run or decides
+		// nothing: checkout's own checks of the payment and the credit apply.
 		return posCheckoutValidateResult{Valid: true}
-	}
-	if r.Error != "" || len(r.Output) == 0 {
-		// Logic engine was configured but errored — reject the checkout so the
-		// cashier is aware the validation step did not execute correctly.
-		return posCheckoutValidateResult{Valid: false, RejectionReason: "checkout validation unavailable"}
 	}
 
 	out := posCheckoutValidateResult{Valid: true, UsedLogic: true}

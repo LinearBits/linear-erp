@@ -8,6 +8,7 @@ import (
 	"github.com/LinearBits/linear-erp/internal/platform/crud"
 	apperr "github.com/LinearBits/linear-erp/internal/platform/errors"
 	"github.com/LinearBits/linear-erp/internal/platform/logicengine/runner"
+	"github.com/LinearBits/linear-erp/internal/platform/rulehooks"
 	"github.com/LinearBits/linear-erp/internal/platform/tenant"
 )
 
@@ -21,7 +22,9 @@ type PosTerminalConfigResponse struct {
 	// (the server enforces them too): the manual discount cap of each till
 	// tier the company set, the payment methods the company takes, the
 	// service charge and the kitchen printers. credit_rule is true when a
-	// credit rule of the company's own decides who may buy on account.
+	// credit rule of the company's own decides who may buy on account, and
+	// sale_rule when one may refuse a sale: the till then asks before a card is
+	// charged.
 	CompanySettings map[string]any `json:"company_settings"`
 }
 
@@ -95,6 +98,7 @@ func (s *DefaultService) GetPosTerminalConfig(ctx context.Context, req PosTermin
 	if own, err := runner.Own(ctx, "sales.credit_check"); err == nil {
 		out.CompanySettings["credit_rule"] = own
 	}
+	out.CompanySettings["sale_rule"] = ownSaleRule(ctx)
 	if len(rows) == 0 {
 		return out, nil
 	}
@@ -110,4 +114,14 @@ func (s *DefaultService) GetPosTerminalConfig(ctx context.Context, req PosTermin
 		}
 	}
 	return out, nil
+}
+
+// ownSaleRule reports whether the company has a rule on a checkout or on a new
+// sale.
+func ownSaleRule(ctx context.Context) bool {
+	if own, err := runner.Own(ctx, "pos.checkout.validate"); err == nil && own {
+		return true
+	}
+	live, err := crud.DefaultRegistry().Rules().Has(ctx, rulehooks.Record("Sale", rulehooks.Create))
+	return err == nil && live
 }

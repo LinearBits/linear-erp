@@ -17,8 +17,10 @@ import (
 	"github.com/LinearBits/linear-erp/internal/platform/crud"
 	"github.com/LinearBits/linear-erp/internal/platform/db"
 	apperr "github.com/LinearBits/linear-erp/internal/platform/errors"
+	"github.com/LinearBits/linear-erp/internal/platform/logicengine/runner"
 	"github.com/LinearBits/linear-erp/internal/platform/observability"
 	"github.com/LinearBits/linear-erp/internal/platform/plugincaps"
+	"github.com/LinearBits/linear-erp/internal/platform/rulehooks"
 	"github.com/LinearBits/linear-erp/internal/platform/tenant"
 )
 
@@ -131,7 +133,8 @@ func (e *ReturnEngine) ValidateReturn(ctx context.Context, req plugincaps.Valida
 		return nil, err
 	}
 	estimatedReturnValue := estimateReturnPreTaxValue(req.Items, openLines, decimals)
-	policy := e.policy.EvaluateReturnPolicy(possettings.WithContext(ctx, rules), saleAgeDays, reason, len(req.Items), estimatedReturnValue)
+	asking := runner.ForRecord(possettings.WithContext(ctx, rules), "Sale", saleID)
+	policy := e.policy.EvaluateReturnPolicy(asking, saleAgeDays, reason, len(req.Items), estimatedReturnValue)
 	returnWindowDays := 0
 	windowOverriddenBy := ""
 	if policy.UsedLogic {
@@ -146,7 +149,7 @@ func (e *ReturnEngine) ValidateReturn(ctx context.Context, req plugincaps.Valida
 				if saleAgeDays <= probeDay {
 					probeDay = 0
 				}
-				inWindow = e.policy.EvaluateReturnPolicy(possettings.WithContext(ctx, rules), probeDay, reason, len(req.Items), estimatedReturnValue)
+				inWindow = e.policy.EvaluateReturnPolicy(runner.OnlyAsking(asking), probeDay, reason, len(req.Items), estimatedReturnValue)
 			}
 			if !inWindow.UsedLogic || !inWindow.Allowed {
 				rejectReason := policy.RejectionReason
@@ -225,16 +228,7 @@ func (e *ReturnEngine) ValidateReturn(ctx context.Context, req plugincaps.Valida
 		}
 	}
 
-	needsApproval := false
-	if isReturnPreview(ctx) {
-		needsApproval, err = e.refundNeedsApproval(ctx, sale, netRefund, decimals)
-		if err != nil {
-			return nil, err
-		}
-	}
-
-	return &plugincaps.ValidateReturnResponse{
-		RefundNeedsApproval:  needsApproval,
+	out := &plugincaps.ValidateReturnResponse{
 		Valid:                true,
 		SaleID:               saleID,
 		Reason:               reason,
@@ -247,7 +241,37 @@ func (e *ReturnEngine) ValidateReturn(ctx context.Context, req plugincaps.Valida
 		ReturnWindowDays:     returnWindowDays,
 		RestockingFeePercent: restockingFeePct,
 		WindowOverriddenBy:   windowOverriddenBy,
-	}, nil
+	}
+	if isReturnPreview(ctx) {
+		if refusal := newReturnRefusal(ctx, sale, out); refusal != "" {
+			return invalidReturn(saleID, plugincaps.ReturnRefusalPolicy, refusal), nil
+		}
+		if out.RefundNeedsApproval, err = e.refundNeedsApproval(ctx, sale, netRefund, decimals); err != nil {
+			return nil, err
+		}
+	}
+	return out, nil
+}
+
+// newReturnRefusal is what the company's rule on new returns says against the
+// return a preview would become, or empty. The cashier reads it before the card
+// terminal gives the money back. The rule is asked again about the return
+// itself, so what it lets through here is not kept as a decision.
+func newReturnRefusal(ctx context.Context, sale map[string]any, preview *plugincaps.ValidateReturnResponse) string {
+	rules, hook := crud.DefaultRegistry().Rules(), rulehooks.Record("Return", rulehooks.Create)
+	if live, err := rules.Has(ctx, hook); err != nil || !live {
+		return ""
+	}
+	ctx, _ = db.ContextWithCommitHooks(ctx)
+	_, err := rules.Ask(ctx, hook, rulehooks.Subject{Record: map[string]any{
+		"status": plugincaps.ReturnStatusCompleted, "sale_id": preview.SaleID,
+		"customer_id": sale["customer_id"], "customer_name": sale["customer_name"], "invoice_number": sale["invoice_number"],
+		"subtotal": preview.TotalRefund, "tax": preview.TaxRefund, "restocking_fee": preview.TotalRestockingFee, "total": preview.NetRefund,
+	}})
+	if !rulehooks.IsRefusal(err) {
+		return ""
+	}
+	return apperr.ClientMessage(err)
 }
 
 // refundNeedsApproval reports whether the caller must bring a manager's approval

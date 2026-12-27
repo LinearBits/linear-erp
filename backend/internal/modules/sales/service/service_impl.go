@@ -120,6 +120,7 @@ func newService(deps pluginkit.ServiceDeps, salesRepo saleStore) *DefaultService
 		NoVoidable:      true,
 		NormalizeCreate: rejectGenericSaleCreate,
 		NormalizeUpdate: normalizeGenericSaleUpdate,
+		EventPayload:    withoutCardNumbers,
 	}, deps)
 	cs.CRUDService.WithAudit(audit)
 

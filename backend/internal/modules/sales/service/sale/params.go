@@ -50,6 +50,9 @@ type Params struct {
 	// sale booked on a session that closed after it was queued.
 	QueuedAt *time.Time
 	LateSale bool
+	// Objections collects what rules of the company say against a sale an
+	// offline till has made already; nil for a sale they can still refuse.
+	Objections *[]types.RuleObjection
 	// CartTabID is the POS cart tab the sale was rung up in; its stock holds
 	// are consumed first (plugincaps.POSHoldReference).
 	CartTabID   string

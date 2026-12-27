@@ -49,13 +49,10 @@ func EvaluatePOSOverringPolicy(
 		"void_pin_above_supervisor": rules.VoidPinAboveSupervisor,
 		"price_override_pin_above":  rules.PriceOverridePinAbove,
 	}, logicinvoke.Options{RequireFeatureFlag: true})
-	if !r.UsedLogic {
-		// Without a rule the same limits apply.
+	if !r.UsedLogic || r.Error != "" || len(r.Output) == 0 {
+		// Without a rule, or with one that cannot run or decides nothing, the
+		// same limits apply.
 		return voidLimitPolicy(rules, amount, cashierRole, operation)
-	}
-	if r.Error != "" || len(r.Output) == 0 {
-		// Logic engine was configured but errored — require manager PIN to fail safe.
-		return posOverringPolicyResult{UsedLogic: true, RequiresManagerPin: true}
 	}
 
 	out := posOverringPolicyResult{UsedLogic: true, Own: r.Source.Own()}

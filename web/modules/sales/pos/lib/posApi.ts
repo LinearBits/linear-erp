@@ -422,6 +422,8 @@ export interface TillTenders {
   readonly giftCard?: boolean | undefined;
   /** The company's own credit rule decides at checkout what goes on an account, not the limit alone. */
   readonly creditRule?: boolean | undefined;
+  /** A rule of the company may refuse a sale: the till asks before a card is charged. */
+  readonly saleRule?: boolean | undefined;
 }
 
 /**
@@ -448,6 +450,7 @@ export async function acceptedTenders(
     bankTransfer: accepted?.['bank_transfer'] === true,
     check: accepted?.['check'] === true,
     creditRule: settings?.['credit_rule'] === true,
+    saleRule: settings?.['sale_rule'] === true,
   };
 }
 

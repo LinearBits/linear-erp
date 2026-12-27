@@ -90,10 +90,12 @@ type Settings struct {
 
 	// Voids and price overrides (pos.overring.policy inputs): voiding a sale
 	// of more than this needs a manager's PIN, for a cashier and for a
-	// supervisor; a cashier's price cut of more than PriceOverridePinAbove too.
+	// supervisor; a cashier's price cut of more than PriceOverridePinAbove too,
+	// once the company saved that limit (PriceOverridePinSaved).
 	VoidPinAboveCashier    float64
 	VoidPinAboveSupervisor float64
 	PriceOverridePinAbove  float64
+	PriceOverridePinSaved  bool
 
 	// Accepted tenders at checkout; a refused tender fails the sale. Gift
 	// cards are switched with the till's gift-card feature (pos_gift_cards).
@@ -261,7 +263,9 @@ func (s *Settings) apply(key string, value any) {
 	case KeyVoidPinAboveSupervisor:
 		amount(&s.VoidPinAboveSupervisor)
 	case KeyPriceOverridePinAbove:
-		amount(&s.PriceOverridePinAbove)
+		if n, ok := Amount(value); ok {
+			s.PriceOverridePinAbove, s.PriceOverridePinSaved = n, true
+		}
 	case KeyAcceptCash, KeyAcceptCard, KeyAcceptStoreCredit, KeyAcceptAccountCredit:
 		if b, ok := value.(bool); ok {
 			*s.tenderField(key) = b

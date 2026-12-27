@@ -63,16 +63,6 @@ func (r *giftCardRepoStub) OpenBreakage(_ context.Context, _ string, cardID stri
 	return nil, nil
 }
 
-func (r *giftCardRepoStub) ReinstateBreakage(ctx context.Context, tenantID, cardID string, amount float64) (float64, error) {
-	card := r.cardsByID[cardID]
-	if card == nil || card.TenantID != tenantID || card.CompanyID != tenant.FromContext(ctx).CompanyID || !strings.EqualFold(card.Status, "EXPIRED") {
-		return 0, types.ErrBreakageNotApplied
-	}
-	card.CurrentBalance += amount
-	card.Status = "ACTIVE"
-	return card.CurrentBalance, nil
-}
-
 func (r *giftCardRepoStub) RecognizedBreakage(_ context.Context, _, companyID, _ string) (float64, int64, error) {
 	var amount float64
 	cards := map[string]bool{}
@@ -300,8 +290,8 @@ func TestExtendingExpiryReversesBreakage(t *testing.T) {
 		t.Fatalf("extend expiry: %v", err)
 	}
 	card := h.repo.cardsByID["card-b"]
-	if data["status"] != "ACTIVE" || card.CurrentBalance != 25 || card.Status != "ACTIVE" {
-		t.Fatalf("card = %v %s, data status %v", card.CurrentBalance, card.Status, data["status"])
+	if data["status"] != "ACTIVE" || data["balance"] != 25.0 {
+		t.Fatalf("the update sets status %v and balance %v", data["status"], data["balance"])
 	}
 	last := h.finance.requests[len(h.finance.requests)-1]
 	if last.Lines[0].AccountID != acctGiftCardBreakage || last.Lines[0].Debit != 25 ||
@@ -313,9 +303,9 @@ func TestExtendingExpiryReversesBreakage(t *testing.T) {
 	if entry.TransactionType != types.LedgerBreakageReversal || entry.Amount != 25 || entry.BalanceAfter != 25 || entry.ReferenceID != breakage.ID {
 		t.Fatalf("reversal entry = %+v", entry)
 	}
-	// The update then writes the new expiry.
+	// The update then writes it.
 	expiry := data["expiry_date"].(time.Time)
-	card.ExpiresAt = &expiry
+	card.ExpiresAt, card.CurrentBalance, card.Status = &expiry, 25, "ACTIVE"
 	summary, _ := h.svc.OutstandingSummary(managerCtx(), "tenant-1")
 	if summary.RecognizedValue != 10 || summary.RecognizedCards != 1 || summary.Outstanding != 115 {
 		t.Fatalf("summary after reversal = %+v", summary)

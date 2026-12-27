@@ -345,7 +345,7 @@ func (s *DefaultService) reconcileSaleTotals(
 			p.Total.StringFixed(int32(decimals)), decimal.NewFromFloat(serverTotal).StringFixed(int32(decimals))))
 	}
 
-	if err := s.validatePOSCheckoutLogic(ctx, p); err != nil {
+	if err := keepObjection(p.Objections, s.validatePOSCheckoutLogic(ctx, p)); err != nil {
 		return p, err
 	}
 

@@ -166,7 +166,7 @@ var builtInRules = sync.OnceValue(func() []Entry {
 		{
 			Key:            "pos.session.open",
 			Title:          "POS session open policy",
-			Description:    "Whether a cashier may open a register, and when a manager has to approve it. The supervisor limit for large opening floats is set in Settings → POS and counts as well.",
+			Description:    "Whether a cashier may open a register, and when a manager has to approve it. The supervisor limit for large opening floats is set in Settings → POS and counts as well. When the rule cannot run or no row matches, only that limit counts.",
 			Hook:           &Hook{When: "When a cashier opens a register, and with your own version when they open a closed one again"},
 			Module:         "pos",
 			Kind:           "logic",
@@ -177,7 +177,7 @@ var builtInRules = sync.OnceValue(func() []Entry {
 		{
 			Key:            "pos.session.close",
 			Title:          "POS session close policy",
-			Description:    "What happens when the counted cash of a register differs from what should be there: it closes, is counted again, or somebody else approves it. The limits of Settings → POS count as well.",
+			Description:    "What happens when the counted cash of a register differs from what should be there: it closes, is counted again, or somebody else approves it. The limits of Settings → POS count as well. When the rule cannot run or no row matches, only those limits count.",
 			Hook:           &Hook{When: "When a register is closed"},
 			Module:         "pos",
 			Kind:           "logic",

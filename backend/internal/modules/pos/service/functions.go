@@ -24,11 +24,17 @@ func RegisterFunctions(registry *functions.Registry, svc Service, deps pluginkit
 		functions.RegisterTyped(registry, "fireKitchenTicket", def.FireKitchenTicket,
 			functions.WithPermission("pos", plugincaps.ActionView))
 		functions.RegisterTyped(registry, "updateKitchenTicketStatus", def.UpdateKitchenTicketStatus,
-			functions.WithPermission("pos", plugincaps.ActionView))
+			functions.WithPermission("pos", plugincaps.ActionView),
+			functions.WithLifecycle(functions.Lifecycle{
+				Entity: "POSKitchenTicket", IDKey: "ticket_id",
+				ActionKey: "status", Actions: []string{"in_prep", "ready", "served", "cancelled"},
+			}))
 		functions.RegisterTyped(registry, "bumpKitchenTicket", def.BumpKitchenTicket,
-			functions.WithPermission("pos", plugincaps.ActionView))
+			functions.WithPermission("pos", plugincaps.ActionView),
+			functions.WithLifecycle(functions.Lifecycle{Entity: "POSKitchenTicket", Verb: "bump", IDKey: "ticket_id"}))
 		functions.RegisterTyped(registry, "recallKitchenTicket", def.RecallKitchenTicket,
-			functions.WithPermission("pos", plugincaps.ActionView))
+			functions.WithPermission("pos", plugincaps.ActionView),
+			functions.WithLifecycle(functions.Lifecycle{Entity: "POSKitchenTicket", Verb: "recall", IDKey: "ticket_id"}))
 		functions.RegisterTyped(registry, "getActiveKitchenTickets", def.GetActiveKitchenTickets,
 			functions.WithPermission("pos", plugincaps.ActionView), functions.WithReadOnly())
 		functions.RegisterTyped(registry, "listTableChecks", def.ListTableChecks,
@@ -44,6 +50,7 @@ func RegisterFunctions(registry *functions.Registry, svc Service, deps pluginkit
 		"adjustRegisterCash",
 		svc.RecordDrawerCash,
 		functions.WithPermission("cashmovement", plugincaps.ActionCreate),
+		functions.WithRecord("CashierSession", "session_id"),
 	)
 	functions.RegisterTyped(
 		registry,
@@ -78,6 +85,7 @@ func RegisterFunctions(registry *functions.Registry, svc Service, deps pluginkit
 		"openPosSession",
 		svc.OpenSession,
 		functions.WithPermission("cashiersession", plugincaps.ActionCreate),
+		functions.WithRecord("Register", "register_id"),
 	)
 	functions.RegisterTyped(
 		registry,

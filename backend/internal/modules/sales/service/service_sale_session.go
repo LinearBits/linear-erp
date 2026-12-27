@@ -75,10 +75,8 @@ func (s *DefaultService) createSaleReceipt(ctx context.Context, repo plugincaps.
 	for _, key := range []string{"archived", "archived_at", "archived_by_id", "archive_reason", "version", "deleted_at"} {
 		delete(receiptMap, key)
 	}
-	if _, err := repo.Create(ctx, "receipt", receiptMap); err != nil {
-		return err
-	}
-	return nil
+	_, err = createRecord(ctx, repo, "Receipt", receiptMap)
+	return err
 }
 
 // bindSaleSession ties the sale to the cashier session it is rung on. POS

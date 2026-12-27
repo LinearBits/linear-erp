@@ -10,8 +10,10 @@ import (
 	"strings"
 	"time"
 
+	"github.com/LinearBits/linear-erp/internal/domain/events"
 	"github.com/LinearBits/linear-erp/internal/modules/giftcards/types"
 	"github.com/LinearBits/linear-erp/internal/pkg/money"
+	"github.com/LinearBits/linear-erp/internal/platform/audit"
 	"github.com/LinearBits/linear-erp/internal/platform/crud"
 	"github.com/LinearBits/linear-erp/internal/platform/db"
 	apperr "github.com/LinearBits/linear-erp/internal/platform/errors"
@@ -32,6 +34,7 @@ type DefaultService struct {
 	authz   plugincaps.AuthorizationPort
 	finance plugincaps.FinancePostPort
 	posOps  plugincaps.POSSessionOpsPort
+	outbox  events.OutboxWriter
 	now     func() time.Time
 	// salesSettings reads the company's sales settings (gift card validity
 	// and automatic breakage); nil reads them from system settings.
@@ -42,8 +45,9 @@ func logGiftCardInfraError(ctx context.Context, event, operation, step string, e
 	return logging.LogModuleInfraError(ctx, "giftcards", event, operation, step, err, attrs...)
 }
 
+// withTx keeps no audit entry of a change that a rule of the company refuses.
 func (s *DefaultService) withTx(ctx context.Context, fn func(context.Context) error) error {
-	return s.txMgr.WithTx(ctx, func(txCtx context.Context, _ db.Tx) error {
+	return s.txMgr.WithTx(audit.OnlyCommitted(ctx), func(txCtx context.Context, _ db.Tx) error {
 		return fn(txCtx)
 	})
 }
@@ -56,12 +60,14 @@ func NewService(deps pluginkit.ServiceDeps, repo types.Repository) types.Service
 		authz:   pluginkit.AuthorizationFromRegistry(deps.Registry),
 		finance: journalpost.DeferringPost(deps.Registry, deps.Outbox),
 		posOps:  pluginkit.POSSessionOpsFromRegistry(deps.Registry),
+		outbox:  deps.Outbox,
 		now:     time.Now,
 	}
 	cardsCfg := crud.EntityConfigFor("GiftCard", "giftcards")
 	cardsCfg.NormalizeCreate = svc.normalizeGiftCardCreate
 	cardsCfg.NormalizeUpdate = svc.normalizeGiftCardUpdate
 	cardsCfg.AfterCreate = svc.writeOpeningLedger
+	cardsCfg.EventPayload = withoutCardNumber
 	svc.CompositeService = crud.NewCompositeServiceFromDeps(cardsCfg, deps)
 
 	ledgersCfg := crud.EntityConfigWithNormalizers(

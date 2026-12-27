@@ -217,17 +217,21 @@ export function useCheckout({
 
   /**
    * Asks the server, as payment opens, whether this discount needs a manager and
-   * whether a cart past the stock last seen may be sold. No answer (offline, an
-   * older server) asks nothing: checkout decides again.
+   * whether a cart past the stock last seen may be sold; and, for a way to pay the
+   * cashier picks, whether a rule of the company refuses the sale. No answer
+   * (offline, an older server) asks nothing: checkout decides again.
    */
-  const askAhead = async () => {
+  const askAhead = async (method?: TenderEntry['method']) => {
     const turn = (asked.current += 1);
-    if (!totals || (totals.discount <= 0 && !shortOfStock)) return;
+    if (!totals || (!method && totals.discount <= 0 && !shortOfStock)) return;
     const request = requestFor([], NOTHING_PAID, '', 0);
     if (!request) return;
     let need: ApprovalNeed | null;
     try {
-      const answer = await callErpFunction('checkSaleApproval', request);
+      const answer = await callErpFunction('checkSaleApproval', {
+        ...request,
+        ...(method ? { payment_method: method } : {}),
+      });
       const blocked = saleBlocked(answer);
       if (blocked && asked.current === turn) setPayError(blocked);
       need = saleApprovalNeed(answer);
@@ -528,6 +532,11 @@ export function useCheckout({
       setPayError(null);
       setApproval(null);
       void askAhead();
+    },
+    /** The way to pay on screen, asked about before a card is charged. */
+    payBy: (method: TenderEntry['method']) => {
+      setPayError(null);
+      void askAhead(method);
     },
     dropApproval: () => {
       asked.current += 1;

@@ -5,9 +5,12 @@ import (
 
 	"github.com/LinearBits/linear-erp/internal/pkg/possettings"
 	"github.com/LinearBits/linear-erp/internal/platform/functions"
+	"github.com/LinearBits/linear-erp/internal/platform/logicengine/runner"
 	"github.com/LinearBits/linear-erp/internal/platform/plugincaps"
 	"github.com/LinearBits/linear-erp/internal/platform/tenant"
 )
+
+const overringRuleKey = "pos.overring.policy"
 
 func registerPosPolicyFunctions(registry *functions.Registry, svc Service) {
 	functions.RegisterTyped(registry, "evaluateOverringPolicy", func(ctx context.Context, req struct {
@@ -17,11 +20,15 @@ func registerPosPolicyFunctions(registry *functions.Registry, svc Service) {
 	},
 	) (any, error) {
 		result := svc.SalesPolicy().EvaluateOverringPolicy(possettings.WithContext(ctx, previewPosSettings(ctx, svc)), req.Amount, req.CashierRole, req.Operation)
-		return map[string]any{
+		answer := map[string]any{
 			"requires_manager_pin": result.RequiresManagerPin,
 			"rejection_reason":     result.RejectionReason,
 			"used_logic":           result.UsedLogic,
-		}, nil
+		}
+		if result.Own {
+			answer["rule"], answer["rule_title"] = overringRuleKey, runner.Title(overringRuleKey)
+		}
+		return answer, nil
 	}, functions.WithPermission("pos", plugincaps.ActionView), functions.WithReadOnly())
 	functions.RegisterTyped(registry, "evaluateDiscountApproval", func(ctx context.Context, req struct {
 		DiscountPct float64 `json:"discount_pct"`

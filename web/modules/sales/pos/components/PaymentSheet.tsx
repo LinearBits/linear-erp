@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState, type ReactNode } from 'react';
+import { useEffect, useEffectEvent, useRef, useState, type ReactNode } from 'react';
 import { PrinterIcon, StickyNoteIcon } from 'lucide-react';
 import { Btn, chromeText, cn, Field, TextInput } from '@linearbits/sdk/ui';
 import { formatMoney } from '@erp/kit/format';
@@ -40,7 +40,7 @@ import {
 import { IssuedGiftCards } from './GiftCardSale';
 import { prepaidNote } from './OnlineOrderNotes';
 import { PaymentFigures, PaymentList } from './PaymentTotals';
-import { AmountForm, MethodPicker, PointsForm } from './TenderForms';
+import { AmountForm, MethodPicker, OfflinePayments, PointsForm } from './TenderForms';
 
 export interface TillLoyalty {
   readonly points: number;
@@ -48,9 +48,6 @@ export interface TillLoyalty {
   /** Money one point is worth at checkout: the server's rate, 0 when points cannot be redeemed. */
   readonly rate: number;
 }
-
-const OFFLINE_PAYMENTS =
-  'No connection. On account, store credit, gift cards and points need one, because the server holds the balance. Cash, cards, wallets, bank transfers and checks still work.';
 
 /**
  * Takes payment for a sale: any mix of cash, card, gift cards, and loyalty
@@ -81,6 +78,7 @@ export function PaymentSheet({
   busy,
   approval,
   awaitingApproval = false,
+  onMethod,
   onPay,
   onClose,
   onNewSale,
@@ -124,6 +122,8 @@ export function PaymentSheet({
   readonly approval?: ReactNode;
   /** The sale cannot be completed before a manager approves it. */
   readonly awaitingApproval?: boolean | undefined;
+  /** The way to pay on screen, as the sheet opens and each time it changes. */
+  readonly onMethod?: ((method: Method) => void) | undefined;
   readonly onPay: (
     tenders: readonly TenderEntry[],
     summary: TenderSummary,
@@ -159,6 +159,8 @@ export function PaymentSheet({
   const [method, setMethod] = useState<Method>(
     usable.find((m) => m.value === initialMethod)?.value ?? usable[0]?.value ?? 'gift_card',
   );
+  const sayMethod = useEffectEvent(() => onMethod?.(method));
+  useEffect(() => sayMethod(), [method]);
   const [entries, setEntries] = useState<readonly TenderEntry[]>(() =>
     firstTenders(total, prepaid, exchangeCredit, decimals),
   );
@@ -501,11 +503,7 @@ export function PaymentSheet({
                     setProblem(null);
                   }}
                 />
-                {methods.some((m) => m.offline) && (
-                  <p role="status" className={cn(chromeText.xs, 'm-0 text-ink2')}>
-                    {OFFLINE_PAYMENTS}
-                  </p>
-                )}
+                <OfflinePayments methods={methods} />
                 {pointsIdle && (
                   <p className={cn(chromeText.xs, 'text-ink3')}>{POINTS_NOT_REDEEMABLE}</p>
                 )}

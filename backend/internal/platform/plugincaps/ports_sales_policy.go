@@ -21,6 +21,8 @@ type OverringPolicyResult struct {
 	RequiresManagerPin bool
 	RejectionReason    string
 	UsedLogic          bool
+	// Own marks the answer of a rule the company wrote.
+	Own bool
 }
 
 // ReturnPolicyResult mirrors the POS return policy outcome.

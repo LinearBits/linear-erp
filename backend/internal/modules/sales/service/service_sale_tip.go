@@ -126,7 +126,7 @@ func (s *DefaultService) recordSaleTip(ctx context.Context, repo plugincaps.CRUD
 	if p.SessionID != "" {
 		row["cashier_session_id"] = p.SessionID
 	}
-	if _, err := repo.Create(ctx, entityTipEntry, row); err != nil {
+	if _, err := createRecord(ctx, repo, entityTipEntry, row); err != nil {
 		return logging.LogInfraErrorAndReturn(ctx, "sales.tip.create_failed", "sales.service", "record_tip", err)
 	}
 	return nil
@@ -166,7 +166,7 @@ func (s *DefaultService) voidSaleTips(ctx context.Context, repo plugincaps.CRUDP
 		if voidedBy != "" {
 			patch["voided_by_id"] = voidedBy
 		}
-		if _, err := repo.Update(ctx, entityTipEntry, id, patch); err != nil {
+		if _, err := updateRecord(ctx, repo, entityTipEntry, row, patch); err != nil {
 			return logging.LogInfraErrorAndReturn(ctx, "sales.tip.void_failed", "sales.service", "void_tip", err)
 		}
 	}

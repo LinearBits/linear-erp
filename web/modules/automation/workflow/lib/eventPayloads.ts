@@ -110,9 +110,9 @@ export const OWN_PAYLOADS: Readonly<Record<string, string>> = {
   'fiscal_period.locked': 'id name start_date end_date from_status status',
   'fiscal_period.reopened': 'id name start_date end_date from_status status reason',
   'gift_card.issued':
-    'gift_card_id code currency status customer_id reference_type amount current_balance',
+    'gift_card_id code currency status customer_id reference_type amount current_balance initial_balance issued_date expiry_date',
   'gift_card.redeemed':
-    'gift_card_id code currency status customer_id reference_type amount current_balance',
+    'gift_card_id code currency status customer_id reference_type amount current_balance initial_balance issued_date expiry_date',
   'invoice.became_overdue':
     'invoice_number invoice_type customer_id customer_name supplier_id currency amount balance_due due_date amount_text balance_due_text due_date_text',
   'invoice.created':
@@ -134,18 +134,20 @@ export const OWN_PAYLOADS: Readonly<Record<string, string>> = {
     'session_number register_id cashier_id cashier_name status opening_balance expected_balance closing_balance variance drawer_uncounted total_sales total_refunds total_cash total_card total_transactions cash_in cash_out force_closed closed_by approved_by',
   'pos.session.force_closed':
     'register_id cashier_id closed_by approved_by close_reason expected_balance closing_balance variance drawer_uncounted',
-  'pos.session.opened': 'register_id cashier_id opening_balance status',
+  'pos.session.opened':
+    'session_number register_id register_name cashier_id cashier_name opening_balance opened_at status notes',
   'pos.session.variance_exceeded':
     'session_number register_id cashier_id cashier_name approved_by expected_balance closing_balance variance abs_variance reason_threshold approval_threshold direction over_approval force_closed notes',
   'product.price_changed':
     'product_id name sku old_price new_price old_cost_price new_cost_price old_margin new_margin min_price',
-  'return.completed': 'return_id return_number sale_id total status',
+  'return.completed':
+    'return_id return_number sale_id invoice_number customer_id customer_name total subtotal tax restocking_fee payment_method_refunded return_date cashier_name register_id notes status',
   'sale.created':
-    'sale_number invoice_number total subtotal tax discount net_amount tip_amount payment_method currency customer_id customer_name employee_id cashier_name register_id',
+    'sale_number invoice_number channel order_type status sale_date total subtotal tax discount net_amount tip_amount payment_method amount_received change_given currency customer_id customer_name employee_id cashier_name sales_rep_id register_id notes',
   'sale.discount.applied':
     'invoice_number discount discount_pct subtotal total over_limit approved_by employee_id register_id currency',
   'sale.voided':
-    'sale_number invoice_number total currency reason customer_id customer_name cashier_name register_id',
+    'sale_number invoice_number total currency status reason voided_at voided_by_id customer_id customer_name cashier_name register_id',
   'stock.adjusted':
     'id number product_id product_name sku warehouse_id adjustment_type quantity reason',
   'stock.low':
@@ -191,6 +193,7 @@ const EVENT_FIELDS: Readonly<Record<string, Hint>> = {
   allow_credit: yes('Buys on credit'),
   amount: n(),
   amount_paid: n(),
+  amount_received: n(),
   amount_text: ['text', 'Amount as text'],
   approval_threshold: n('Difference that needs an approval'),
   approved_by: to('User'),
@@ -202,6 +205,7 @@ const EVENT_FIELDS: Readonly<Record<string, Hint>> = {
   cash_in: n('Cash put in'),
   cash_out: n('Cash taken out'),
   cashier_id: to('Employee'),
+  change_given: n(),
   clock: ['text', 'Which reply is late'],
   closed_by: to('User'),
   committed: n('Spent and committed'),
@@ -224,6 +228,7 @@ const EVENT_FIELDS: Readonly<Record<string, Hint>> = {
   gift_card_id: to('GiftCard'),
   goods_receipt_id: to('GoodsReceipt'),
   id: ['text', 'ID'],
+  initial_balance: n(),
   journal_entry_id: to('JournalEntry'),
   lines: n('Number of lines'),
   loyalty_account_id: to('LoyaltyAccount'),
@@ -252,8 +257,10 @@ const EVENT_FIELDS: Readonly<Record<string, Hint>> = {
   reason_threshold: n('Difference that needs a reason'),
   recorded_by: to('User'),
   register_id: ['text', 'Register'],
+  restocking_fee: n(),
   return_id: to('Return'),
   sale_id: to('Sale'),
+  sales_rep_id: to('Employee'),
   stage: n(),
   subtotal: n(),
   suggested_quantity: n('Quantity to order'),
@@ -272,6 +279,7 @@ const EVENT_FIELDS: Readonly<Record<string, Hint>> = {
   variance: n('Difference'),
   variance_lines: n('Lines with a difference'),
   variance_value: n('Value of the difference'),
+  voided_by_id: to('User'),
   warehouse_id: to('Warehouse'),
 };
 

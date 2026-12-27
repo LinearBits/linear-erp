@@ -19,9 +19,8 @@ const loyaltyValidateRedemptionLogicKey = "loyalty.validate_redemption"
 // validateLoyaltyRedemption runs the company's loyalty.validate_redemption
 // rule on the points a sale redeems, with the customer's balance and tier and
 // what the points are worth at rate. A rule that refuses fails the sale with
-// its reason; a rule that could not be evaluated fails it too, like
-// pos.checkout.validate, rather than letting the policy go unchecked. The
-// loyalty module still enforces the balance when it deducts the points.
+// its reason. One that gives no answer is left to the loyalty module, which asks
+// it again when it deducts the points and enforces the balance.
 func validateLoyaltyRedemption(ctx context.Context, repo plugincaps.CRUDPort, p saleParams, rate float64) error {
 	if p.CustomerID == "" {
 		return nil
@@ -50,11 +49,8 @@ func validateLoyaltyRedemption(ctx context.Context, repo plugincaps.CRUDPort, p 
 		"redemption_value": loyaltyCoverageValue(points, rate),
 		"customer_tier":    tier,
 	}, logicinvoke.Options{RequireFeatureFlag: true})
-	if !r.UsedLogic {
+	if !r.UsedLogic || r.Error != "" || len(r.Output) == 0 {
 		return nil
-	}
-	if r.Error != "" || len(r.Output) == 0 {
-		return logicinvoke.Refused(ctx, loyaltyValidateRedemptionLogicKey, apperr.Validation("loyalty redemption check unavailable"))
 	}
 	if valid, ok := r.Output["valid"].(bool); ok && !valid {
 		reason := trimLogicString(r.Output["reason"])

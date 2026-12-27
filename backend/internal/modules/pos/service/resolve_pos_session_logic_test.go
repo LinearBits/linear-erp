@@ -143,20 +143,26 @@ func TestMapSessionCloseOutput(t *testing.T) {
 	}
 }
 
-func TestEvaluatePOSSessionPolicies_FailClosedOnEngineError(t *testing.T) {
+// A till opens and closes although its rule cannot run or decides nothing. The
+// limit for opening floats of Settings → POS holds all the same.
+func TestSessionPolicies_LeaveItToTheSettingsWithoutAnAnswer(t *testing.T) {
 	ctx := tenant.WithScope(context.Background(), tenant.Scope{TenantID: "t1", Role: "cashier"})
-	runner.Register(&stubPOSLogicExecutor{
-		result: &runner.Result{Error: "zen evaluation failed"},
-	})
 	t.Cleanup(func() { runner.Register(nil) })
-
-	openOut := evaluatePOSSessionOpenPolicy(ctx, "reg-1", "cashier-1", "cashier", 100, defaultPosSettings)
-	if openOut.Allowed || !openOut.UsedLogic || openOut.RejectionReason == "" {
-		t.Fatalf("openOut = %+v, want fail-closed block", openOut)
-	}
-	closeOut := evaluatePOSSessionClosePolicy(ctx, "sess-1", 90, 100, defaultPosSettings, posSessionCloseAttempt{})
-	if closeOut.VarianceAction != "block" || !closeOut.UsedLogic || closeOut.RejectionReason == "" {
-		t.Fatalf("closeOut = %+v, want fail-closed block", closeOut)
+	nobody := func() (string, error) { return "", nil }
+	rules := posSettings{OpeningFloatApprovalAbove: 500}
+	for what, result := range map[string]*runner.Result{
+		"cannot run": {Error: "zen evaluation failed"}, "answers nothing": {Output: map[string]any{}},
+	} {
+		runner.Register(&stubPOSLogicExecutor{result: result})
+		if err := enforcePOSSessionOpenPolicy(ctx, "reg-1", "cashier-1", "cashier", 100, rules, false, nobody); err != nil {
+			t.Errorf("a rule that %s keeps the register closed: %v", what, err)
+		}
+		if err := enforcePOSSessionOpenPolicy(ctx, "reg-1", "cashier-1", "cashier", 900, rules, false, nobody); err == nil {
+			t.Errorf("with a rule that %s a float over the limit needs nobody", what)
+		}
+		if warning, err := enforcePOSSessionCloseAmounts(ctx, "sess-1", rules, posSessionCloseAttempt{}, false, 98, 100); err != nil || warning != "" {
+			t.Errorf("a rule that %s keeps the register open: %q, %v", what, warning, err)
+		}
 	}
 }
 

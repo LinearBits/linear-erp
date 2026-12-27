@@ -5,7 +5,9 @@ import type { ApprovalNeed } from '../lib/approval';
 import { LineSheet } from './DiscountSheet';
 
 vi.mock('@erp/hooks/useErpSession', () => ({ useErpRole: () => 'cashier' }));
-const policy = vi.hoisted(() => ({ data: null as { requiresManagerPin: boolean } | null }));
+const policy = vi.hoisted(() => ({
+  data: null as { requiresManagerPin: boolean; rule?: ApprovalNeed['rule'] } | null,
+}));
 vi.mock('@erp-platform/api/useErpResource', () => ({
   useErpResource: () => ({ data: policy.data, loading: false, error: null }),
   invalidateErpResources: vi.fn(),
@@ -19,7 +21,7 @@ vi.mock('./ManagerApproval', () => ({
     onApproved: (token: string) => void;
   }) => (
     <button tabIndex={0} type="button" onClick={() => onApproved('token')}>
-      {`Manager: ${need.action} ${need.resourceId} ${need.amount}`}
+      {`Manager: ${need.action} ${need.resourceId} ${need.amount} ${need.rule?.title ?? ''}`}
     </button>
   ),
 }));
@@ -46,10 +48,17 @@ function openLine(askRemoval: boolean) {
 }
 
 it('takes a line off only once a manager approved it', () => {
-  policy.data = { requiresManagerPin: true };
+  policy.data = {
+    requiresManagerPin: true,
+    rule: { key: 'pos.overring.policy', title: 'Voids and price changes' },
+  };
   const onRemove = openLine(true);
   expect(onRemove).not.toHaveBeenCalled();
-  fireEvent.click(screen.getByRole('button', { name: 'Manager: void_sale sess-1 100' }));
+  fireEvent.click(
+    screen.getByRole('button', {
+      name: 'Manager: void_sale sess-1 100 Voids and price changes',
+    }),
+  );
   expect(onRemove).toHaveBeenCalledTimes(1);
 });
 

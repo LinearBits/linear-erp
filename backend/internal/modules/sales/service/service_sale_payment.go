@@ -252,7 +252,7 @@ func (s *DefaultService) createCustomerCharge(
 		"created_at":       tx.CreatedAt,
 		"updated_at":       tx.UpdatedAt,
 	}
-	if _, err := repo.Create(ctx, "CustomerTransaction", txMap); err != nil {
+	if _, err := createRecord(ctx, repo, "CustomerTransaction", txMap); err != nil {
 		return logging.LogInfraErrorAndReturn(
 			ctx,
 			"sales.customer_transaction.create_failed",

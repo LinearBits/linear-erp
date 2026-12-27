@@ -8,6 +8,7 @@ import (
 	"time"
 
 	"github.com/LinearBits/linear-erp/internal/pkg/conv"
+	"github.com/LinearBits/linear-erp/internal/platform/audit"
 	"github.com/LinearBits/linear-erp/internal/platform/crud"
 	"github.com/LinearBits/linear-erp/internal/platform/db"
 	apperr "github.com/LinearBits/linear-erp/internal/platform/errors"
@@ -75,7 +76,7 @@ func (s *DefaultService) ConvertQuotation(ctx context.Context, req ConvertQuotat
 					"the quotation is in %s; a sales order is in the company currency %s", currency, base))
 			}
 		}
-		order, err := s.salesOrders.Create(txCtx, map[string]any{
+		order, err := s.salesOrders.Create(audit.OnlyCommitted(txCtx), map[string]any{
 			"customer_id":          q["customer_id"],
 			"customer_name":        q["customer_name"],
 			"items":                q["items"],

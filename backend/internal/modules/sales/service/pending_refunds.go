@@ -13,6 +13,7 @@ import (
 	"github.com/LinearBits/linear-erp/internal/platform/onlinepay"
 	"github.com/LinearBits/linear-erp/internal/platform/pagination"
 	"github.com/LinearBits/linear-erp/internal/platform/plugincaps"
+	"github.com/LinearBits/linear-erp/internal/platform/rulehooks"
 	"github.com/LinearBits/linear-erp/internal/platform/tenant"
 )
 
@@ -238,7 +239,8 @@ func (s *DefaultService) MarkPendingRefundManual(ctx context.Context, req Pendin
 		if note := strings.TrimSpace(req.Note); note != "" {
 			line += ": " + note
 		}
-		updated, err := repo.Update(txCtx, "Payment", id, map[string]any{
+		// The money is back with the customer: no rule can refuse that now.
+		updated, err := updateRecord(rulehooks.Settled(txCtx), repo, "Payment", row, map[string]any{
 			"status":        "completed",
 			"paid_at":       now,
 			"refund_status": refundStatusManual,

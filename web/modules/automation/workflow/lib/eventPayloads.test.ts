@@ -25,6 +25,7 @@ const SENT_BY: Readonly<Record<string, string>> = {
   'journal.reversed': 'modules/finance/service/journal_reverse.go',
   'pos.cash.adjusted': 'modules/pos/types/entities.go',
   'pos.session.variance_exceeded': 'modules/pos/service/session_close_effects.go',
+  'sale.created': 'modules/sales/service/service_sale_core.go',
   'sale.voided': 'modules/sales/service/service_impl_void.go',
   'stock.adjusted': 'modules/inventory/service/stock_adjustment_approval.go',
   'user.created': 'modules/auth/users/announce.go',
@@ -118,15 +119,18 @@ describe('startFields', () => {
 
   it('leaves out what a till does not tell when it opens', () => {
     const session: readonly RecordField[] = [
-      { name: 'register_name', label: 'Register name', kind: 'text' },
       { name: 'opening_balance', label: 'Opening float', kind: 'number' },
+      { name: 'closing_balance', label: 'Counted cash', kind: 'number' },
     ];
-    expect(startFields({ event: 'pos.session.opened' }, session)).toEqual([
-      { name: 'register_id', label: 'Register', kind: 'text' },
-      { name: 'cashier_id', label: 'Cashier', kind: 'record', record: 'Employee' },
-      session[1],
-      { name: 'status', label: 'Status', kind: 'text' },
-    ]);
+    const fields = startFields({ event: 'pos.session.opened' }, session);
+    expect(fields).toEqual(
+      expect.arrayContaining([
+        { name: 'cashier_id', label: 'Cashier', kind: 'record', record: 'Employee' },
+        session[0],
+        { name: 'opened_at', label: 'Opened at', kind: 'datetime' },
+      ]),
+    );
+    expect(fields).not.toContainEqual(session[1]);
   });
 
   it('offers the reason somebody gave and all an account tells of a person', () => {

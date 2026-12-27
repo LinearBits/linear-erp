@@ -94,23 +94,24 @@ func TestGetPosTerminalConfigCarriesCompanySettings(t *testing.T) {
 	}
 
 	// The till is told whether a credit rule of the company's own decides who
-	// may buy on account.
+	// may buy on account, and whether a rule of its own may refuse a sale.
 	t.Cleanup(func() { runner.Register(nil) })
-	for _, own := range []bool{false, true} {
-		runner.Register(creditRuleOwner{own: own})
+	for _, own := range []string{"", "sales.credit_check", "pos.checkout.validate"} {
+		runner.Register(ruleOwner{key: own})
 		out, err = svc.GetPosTerminalConfig(ctx, PosTerminalConfigRequest{RegisterID: "reg"})
-		if err != nil || out.CompanySettings["credit_rule"] != own {
-			t.Fatalf("credit_rule = %v, %v; want %v", out.CompanySettings["credit_rule"], err, own)
+		if err != nil || out.CompanySettings["credit_rule"] != (own == "sales.credit_check") ||
+			out.CompanySettings["sale_rule"] != (own == "pos.checkout.validate") {
+			t.Fatalf("with a rule on %q the till is told %v, %v", own, out.CompanySettings, err)
 		}
 	}
 }
 
-// creditRuleOwner is a company that wrote its own credit rule, or did not.
-type creditRuleOwner struct {
+// ruleOwner is a company that wrote its own rule under key.
+type ruleOwner struct {
 	runner.Executor
-	own bool
+	key string
 }
 
-func (c creditRuleOwner) Own(_ context.Context, key string) (bool, error) {
-	return c.own && key == "sales.credit_check", nil
+func (c ruleOwner) Own(_ context.Context, key string) (bool, error) {
+	return key == c.key, nil
 }

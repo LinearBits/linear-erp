@@ -11,6 +11,7 @@ import (
 	"github.com/LinearBits/linear-erp/internal/pkg/invoicekind"
 	"github.com/LinearBits/linear-erp/internal/pkg/money"
 	"github.com/LinearBits/linear-erp/internal/pkg/packs"
+	"github.com/LinearBits/linear-erp/internal/platform/audit"
 	"github.com/LinearBits/linear-erp/internal/platform/crud"
 	"github.com/LinearBits/linear-erp/internal/platform/db"
 	apperr "github.com/LinearBits/linear-erp/internal/platform/errors"
@@ -102,7 +103,7 @@ func (s *DefaultService) IssueCreditNote(ctx context.Context, req IssueCreditNot
 		if err != nil {
 			return err
 		}
-		created, err := creator.Create(txCtx, payload)
+		created, err := creator.Create(audit.OnlyCommitted(txCtx), payload)
 		if err != nil {
 			return err
 		}

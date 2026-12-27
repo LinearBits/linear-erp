@@ -134,6 +134,9 @@ function RequestCard({
           “{request.reason}”
         </p>
       )}
+      {request.rule && (
+        <p className={cn(chromeText.xs, 'text-ink2')}>Your rule asks for this: {request.rule}</p>
+      )}
       <p className={cn(chromeText.xs, 'flex items-center gap-1.5 text-ink3 tabular-nums')}>
         <ClockIcon aria-hidden="true" className="size-3" />
         {request.stale ? (
@@ -214,8 +217,8 @@ function RequestCard({
 }
 
 /**
- * Till approvals: what cashiers asked a manager for from the till (a discount
- * over their limit, a refund, cash back on a card sale, a void), live. An
+ * Till approvals: what cashiers asked a manager for from the till (a discount,
+ * a refund, cash back on a card sale, a void), live. An
  * approval goes to that cashier's till alone, for exactly the amount shown;
  * a request nobody answers runs out after 10 minutes.
  */
@@ -400,7 +403,7 @@ export default function TillApprovalsPage() {
               </span>
             }
             title="No till is waiting on a manager"
-            hint="When a cashier asks for a discount over their limit or a refund, it shows up here."
+            hint="When a cashier asks for a discount, a refund or a void, it shows up here."
             action={
               expired > 0 && !showExpired ? (
                 <Btn size="xs" variant="quiet" onClick={() => setShowExpired(true)}>

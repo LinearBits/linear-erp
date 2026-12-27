@@ -13,7 +13,6 @@ import (
 	"github.com/LinearBits/linear-erp/internal/pkg/money"
 	"github.com/LinearBits/linear-erp/internal/pkg/orderbilling"
 	"github.com/LinearBits/linear-erp/internal/pkg/packs"
-	"github.com/LinearBits/linear-erp/internal/platform/crud"
 	apperr "github.com/LinearBits/linear-erp/internal/platform/errors"
 	"github.com/LinearBits/linear-erp/internal/platform/plugincaps"
 	"github.com/LinearBits/linear-erp/internal/platform/salessettings"
@@ -355,12 +354,7 @@ func anyDelivered(lines []any) bool {
 
 // saveOrderGoods writes what the order's lines had delivered and its status.
 func (s *DefaultService) saveOrderGoods(ctx context.Context, order map[string]any, lines []any, status string) (map[string]any, error) {
-	id := conv.AsString(order["id"])
-	saved, err := s.Repo().Update(ctx, entitySalesOrder, id, map[string]any{"items": lines, "status": status})
-	if err != nil {
-		return nil, err
-	}
-	return saved, crud.PublishStatusChange(ctx, entitySalesOrder, id, order, saved)
+	return updateRecord(ctx, s.Repo(), entitySalesOrder, order, map[string]any{"items": lines, "status": status})
 }
 
 // refreshBackorder records whether the order waits for stock, for a company
@@ -379,6 +373,6 @@ func (s *DefaultService) refreshBackorder(ctx context.Context, port plugincaps.S
 	if waiting == conv.ToBool(order["has_backorder"]) {
 		return nil
 	}
-	_, err = s.Repo().Update(ctx, entitySalesOrder, conv.AsString(order["id"]), map[string]any{"has_backorder": waiting})
+	_, err = updateRecord(ctx, s.Repo(), entitySalesOrder, order, map[string]any{"has_backorder": waiting})
 	return err
 }

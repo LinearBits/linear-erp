@@ -17,6 +17,7 @@ import (
 	"github.com/LinearBits/linear-erp/internal/platform/logging"
 	"github.com/LinearBits/linear-erp/internal/platform/observability"
 	"github.com/LinearBits/linear-erp/internal/platform/plugincaps"
+	"github.com/LinearBits/linear-erp/internal/platform/rulehooks"
 	"github.com/LinearBits/linear-erp/internal/platform/tenant"
 )
 
@@ -211,7 +212,7 @@ func (s *DefaultService) RefundExchangeCredit(ctx context.Context, req RefundExc
 		if labelled := returnRefundTendersOf(raw); len(labelled) > 0 {
 			update["payment_method_refunded"] = returnRefundMethodLabel(crud.Stringify(raw["refund_method"]), labelled)
 		}
-		if _, err := repo.Update(txCtx, "Return", returnID, update); err != nil {
+		if _, err := updateRecord(txCtx, repo, "Return", ret, update); err != nil {
 			return err
 		}
 
@@ -328,7 +329,7 @@ func (s *DefaultService) shrinkExchangeCreditPayment(
 			update["status"] = "cancelled"
 			update["void_reason"] = crud.Stringify(row["void_reason"]) + " (not exchanged: refunded instead)"
 		}
-		if _, err := repo.Update(ctx, "Payment", crud.Stringify(row["id"]), update); err != nil {
+		if _, err := updateRecord(rulehooks.Settled(ctx), repo, "Payment", row, update); err != nil {
 			return err
 		}
 	}

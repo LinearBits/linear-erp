@@ -100,9 +100,8 @@ func (f sellingFlow) open(who *flowCompany) openTill {
 	return openTill{register: register, session: fmt.Sprint(session["id"])}
 }
 
-// ring sells one lamp for 100 in cash; fields say what is different.
-func (f sellingFlow) ring(who *flowCompany, fields map[string]any) answer {
-	f.t.Helper()
+// cart is one lamp for 100 in cash; fields say what is different.
+func (f sellingFlow) cart(who *flowCompany, fields map[string]any) map[string]any {
 	till := f.tills[who.userID]
 	sale := map[string]any{
 		"register_id": till.register, "session_id": till.session, "warehouse_id": f.warehouse,
@@ -111,7 +110,13 @@ func (f sellingFlow) ring(who *flowCompany, fields map[string]any) answer {
 		"subtotal": 100, "tax": 0, "total": 100, "amount_received": 100,
 	}
 	maps.Copy(sale, fields)
-	return who.do(f.first, "processSaleTransaction", sale)
+	return sale
+}
+
+// ring sells a cart.
+func (f sellingFlow) ring(who *flowCompany, fields map[string]any) answer {
+	f.t.Helper()
+	return who.do(f.first, "processSaleTransaction", f.cart(who, fields))
 }
 
 // off is a sale with so much taken off by hand: as a discount, or as a new
@@ -339,6 +344,10 @@ func (f sellingFlow) overringRule() {
 		{`"discount"`, `> 6`, `"cashier"`, `true`, ``},
 		{``, ``, ``, `false`, ``},
 	}})
+	asked := f.takes("the till asks before it takes a price", f.cashier.do(f.first, "evaluateOverringPolicy", map[string]any{"amount": 8, "cashier_role": "cashier", "operation": "price_override"}))
+	if asked.data["requires_manager_pin"] != true || asked.data["rule"] != key {
+		f.t.Errorf("the till is told %v, want a manager for the company's rule", asked.data)
+	}
 	f.takes("a small change of price", f.ring(f.cashier, f.off(5, true, nil)))
 	f.takes("a small discount", f.ring(f.cashier, f.off(6, false, nil)))
 	f.because(key, f.asks("a larger discount", f.ring(f.cashier, f.off(8, false, nil)), "a manager has to approve this discount"))

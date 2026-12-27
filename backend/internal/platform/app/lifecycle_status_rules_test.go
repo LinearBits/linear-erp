@@ -20,6 +20,7 @@ var lifecycleEntitiesWithoutStatusRule = map[string]string{
 	"FundTransfer":      "read-only on the generic API: transferFunds and voidFundTransfer write it",
 	"LandedCost":        "read-only on the generic API: allocateLandedCosts and reverseLandedCost write it",
 	"OpeningBalance":    "read-only on the generic API: the functions for opening balances write it",
+	"POSKitchenTicket":  "read-only on the generic API: the functions for the kitchen screen write it",
 	"TaxPayment":        "read-only on the generic API: payTaxReturn and reverseTaxPayment write it",
 	"TaxReport":         "read-only on the generic API: the functions for tax returns write it",
 	"TicketComment":     "has no status: resendTicketReply only sends the reply's email again",

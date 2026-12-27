@@ -9,8 +9,11 @@ import (
 	"github.com/google/uuid"
 
 	"github.com/LinearBits/linear-erp/internal/adapters/repository/postgres"
+	"github.com/LinearBits/linear-erp/internal/platform/crud"
 	"github.com/LinearBits/linear-erp/internal/platform/db"
 	"github.com/LinearBits/linear-erp/internal/platform/plugincaps"
+	"github.com/LinearBits/linear-erp/internal/platform/rulehooks"
+	"github.com/LinearBits/linear-erp/internal/platform/tenant"
 )
 
 // Port inserts a new company's first register, closed, in the transaction
@@ -28,15 +31,19 @@ var _ plugincaps.RegisterProvisioningPort = (*Port)(nil)
 
 // CreateDefaultRegister implements plugincaps.RegisterProvisioningPort.
 func (p *Port) CreateDefaultRegister(ctx context.Context, company plugincaps.CompanyDefaults, warehouseID string) error {
-	_, err := postgres.Querier(ctx, p.pool).Exec(ctx, `
+	registerID := uuid.NewString()
+	var register map[string]any
+	err := postgres.Querier(ctx, p.pool).QueryRow(ctx, `
 		INSERT INTO registers (id, tenant_id, company_id, warehouse_id, name, code, register_number, status, current_balance, is_active, created_by_id, created_at, updated_at)
-		VALUES ($1, $2, $3, NULLIF($4, ''), 'Register 1', 'REG-01', 'REG-01', 'closed', 0, true, NULLIF($5, ''), NOW(), NOW())`,
-		uuid.New().String(), company.TenantID, company.CompanyID, warehouseID, company.CreatedBy,
-	)
+		VALUES ($1, $2, $3, NULLIF($4, ''), 'Register 1', 'REG-01', 'REG-01', 'closed', 0, true, NULLIF($5, ''), NOW(), NOW())
+		RETURNING to_jsonb(registers)`,
+		registerID, company.TenantID, company.CompanyID, warehouseID, company.CreatedBy,
+	).Scan(&register)
 	if err != nil {
 		return fmt.Errorf("seed default register: %w", err)
 	}
-	return nil
+	// It comes with the company, which was judged itself.
+	return crud.PublishCreated(rulehooks.Settled(tenant.WithRowScope(ctx, register)), "Register", registerID, register)
 }
 
 // TillsByCompany implements plugincaps.RegisterProvisioningPort.

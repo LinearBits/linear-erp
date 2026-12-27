@@ -165,7 +165,7 @@ func (s *DefaultService) SettleCustomerDue(
 			return logging.LogInfraErrorAndReturn(txCtx, "sales.customer_due.balance_update_failed", "sales.service", "settle", err)
 		}
 
-		if _, err := repo.Create(txCtx, "CustomerTransaction", map[string]any{
+		if _, err := createRecord(txCtx, repo, "CustomerTransaction", map[string]any{
 			"id":               uuid.New().String(),
 			"tenant_id":        tenantID,
 			"company_id":       companyID,

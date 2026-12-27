@@ -32,7 +32,8 @@ type pricingRequestCache struct {
 	customerRows map[string][]map[string]any
 	// minPrices holds each answer of the minimum-price rule by its exact inputs.
 	minPrices map[minPriceCheckInput]minPriceVerdict
-	// membershipRules holds the tier rule's answer by customer and tier.
+	// membershipRules holds the tier rule's answer by customer, tier and days
+	// since the membership ended.
 	membershipRules map[string]membershiprule.Result
 }
 

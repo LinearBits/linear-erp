@@ -29,7 +29,13 @@ import { Timestamp } from '@erp/components/Timestamp';
 import { errorText } from '../lib/errors';
 import { lineQuantityLabel } from '../lib/measured';
 import { taxIsIncluded } from '../lib/receiptTypes';
-import { paymentDetailsOf, receiptLines, saleAgeCheck, saleTip } from '../lib/salesLedger';
+import {
+  paymentDetailsOf,
+  receiptLines,
+  saleAgeCheck,
+  saleObjections,
+  saleTip,
+} from '../lib/salesLedger';
 import { orderTypeLabel } from '../lib/tableService';
 import { paymentLabel, tenderReferences } from '../lib/tender';
 import { salesSurface } from '../lib/surfaces';
@@ -202,6 +208,11 @@ function Receipt({
           Voided: {String(sale['void_reason'])}
         </p>
       )}
+      {saleObjections(sale).map((said) => (
+        <p key={said} className={cn(chromeText.xs, 'rounded bg-warnbg px-2 py-1 text-warn')}>
+          Sold offline against a rule of your company. {said}
+        </p>
+      ))}
     </article>
   );
 }

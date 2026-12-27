@@ -3,6 +3,7 @@ package service
 import (
 	"cmp"
 	"context"
+	"errors"
 	"fmt"
 	"log/slog"
 	"math"
@@ -134,6 +135,14 @@ func (s *DefaultService) enforceSaleDiscountAuthority(
 		return "", nil
 	}
 	approvedBy, err = s.consumeDiscountApproval(ctx, p, posRules, serverSubtotal, effectiveDiscount, discountPct, strings.Join(why, ". "))
+	if p.Objections != nil && apperr.IsClientStatus(err) && !overLimit && len(ownMinPriceBreaches(floorBreaches)) == len(floorBreaches) {
+		// Neither the role's limit nor a product's minimum price is broken, and
+		// the till could not ask the company's rules before it took the money.
+		var refusal *apperr.AppError
+		errors.As(logicinvoke.Refused(ctx, rules[0], apperr.Forbidden(strings.Join(why, ". "))), &refusal)
+		*p.Objections = append(*p.Objections, objectionOf(refusal))
+		return "", nil
+	}
 	if len(rules) > 0 && p.DiscountApprovalToken == "" {
 		err = logicinvoke.Refused(ctx, rules[0], err)
 	}
@@ -167,11 +176,11 @@ func discountRuleHold(ctx context.Context, limits plugincaps.RoleLimits, role st
 }
 
 // overringHolds asks pos.overring.policy about what the cashier took off by
-// hand: the new prices typed on lines, and every other discount. Only a table
-// the company published is asked: without one a discount answers to the role's
-// limit alone.
+// hand: the new prices typed on lines, and every other discount. A company
+// without a table of its own has its limit on price cuts (Settings → POS), once
+// it saved one; any other discount answers to the role's limit alone.
 func overringHolds(ctx context.Context, p saleParams, posRules possettings.Settings, manual float64) []string {
-	if !ownRule(ctx, posOverringPolicyLogicKey) {
+	if !ownRule(ctx, posOverringPolicyLogicKey) && !posRules.PriceOverridePinSaved {
 		return nil
 	}
 	var priceCut float64
@@ -186,14 +195,16 @@ func overringHolds(ctx context.Context, p saleParams, posRules possettings.Setti
 	for _, step := range []struct {
 		operation, needsManager string
 		amount                  float64
+		limited                 bool
 	}{
-		{"price_override", "a manager has to approve this price", priceCut},
-		{"discount", discountNeedsManager, saleRound(p, manual-priceCut)},
+		{"price_override", "a manager has to approve this price", priceCut, posRules.PriceOverridePinSaved},
+		{"discount", discountNeedsManager, saleRound(p, manual-priceCut), false},
 	} {
 		if step.amount <= 0 {
 			continue
 		}
-		if policy := EvaluatePOSOverringPolicy(ctx, step.amount, "", step.operation); policy.Own && policy.RequiresManagerPin {
+		policy := EvaluatePOSOverringPolicy(ctx, step.amount, "", step.operation)
+		if policy.RequiresManagerPin && (policy.Own || step.limited) {
 			out = append(out, cmp.Or(ruleWords(policy.RejectionReason), step.needsManager))
 		}
 	}
@@ -277,7 +288,7 @@ func (s *DefaultService) consumeDiscountApproval(ctx context.Context, p salePara
 		AmountRequired:  true,
 		AmountTolerance: saleFromMinor(p, 1),
 	}, tillApprovalPolicy{
-		resource: "sale", action: plugincaps.ActionCreate, reference: fmt.Sprintf("Discount of %s%% over the limit", percentText(pct)),
+		resource: "sale", action: plugincaps.ActionCreate, reference: fmt.Sprintf("Discount of %s%%", percentText(pct)),
 		selfMessage: "you cannot approve your own discount", deniedMessage: denied,
 		refuse: func(msg string) error { return refuse("approval_refused", msg) },
 		check: func(limits plugincaps.RoleLimits) error {

@@ -3,6 +3,7 @@ package service
 import (
 	"cmp"
 	"context"
+	"errors"
 	"fmt"
 	"math"
 	"strings"
@@ -251,6 +252,9 @@ func (s *DefaultService) documentRate(ctx context.Context, doc map[string]any) (
 		return 0, false, nil
 	}
 	rate, _, known, err = s.financeLookup.ExchangeRateOn(ctx, conv.AsString(doc["tenant_id"]), companyID, currency, base, s.companyToday(ctx))
+	if errors.Is(err, plugincaps.ErrCapabilityUnavailable) {
+		return 0, false, nil
+	}
 	return rate, known && rate > 0, err
 }
 
@@ -368,19 +372,25 @@ func (s *DefaultService) salesOrderCreditReason(ctx context.Context, order map[s
 	if customer.CreditLimit <= 0 && !own {
 		return "", nil
 	}
-	companyID, total := conv.AsString(order["company_id"]), conv.ToFloat64(order["total"])
+	companyID := conv.AsString(order["company_id"])
 	committed, err := s.openSalesOrderTotal(ctx, customerID, companyID, conv.AsString(order["id"]))
 	if err != nil {
 		return "", err
 	}
+	// Where the company has no rate for the order's currency, its total is
+	// compared as it is, and the company's own rule is not asked.
+	rate, known, err := s.documentRate(ctx, order)
+	if err != nil {
+		return "", err
+	}
+	if !known {
+		rate = 1
+	}
+	total := conv.ToFloat64(order["total"]) * rate
 	if own {
-		rate, known, err := s.documentRate(ctx, order)
-		if err != nil {
-			return "", err
-		}
 		if known {
 			refusal, ruled, err := s.askOwnCreditRule(ctx, creditQuestion{
-				customer: customer, companyID: companyID, amount: total * rate, owes: customer.CreditUsed,
+				customer: customer, companyID: companyID, amount: total, owes: customer.CreditUsed,
 				ordered: committed, withoutLimit: orderCreditWithoutLimit, decimals: d,
 			})
 			if ruled || err != nil {
@@ -406,13 +416,14 @@ func (s *DefaultService) salesOrderCreditReason(ctx context.Context, order map[s
 }
 
 // openSalesOrderTotal is what the customer's confirmed orders, other than
-// exceptID, will invoice: credit already promised but not yet owed.
+// exceptID, will invoice, in the company's currency: credit already promised
+// but not yet owed. An order in a currency without a rate counts as it is.
 func (s *DefaultService) openSalesOrderTotal(ctx context.Context, customerID, companyID, exceptID string) (float64, error) {
 	filters := map[string]any{
 		"customer_id":          customerID,
 		"status":               map[string]any{"$in": []string{salesOrderConfirmed, salesOrderProcessing}},
 		"converted_to_invoice": map[string]any{"$ne": true},
-		"__fields":             []string{"id", "total"},
+		"__fields":             []string{"id", "total", "currency", "company_id", "tenant_id"},
 		"__skip_total":         true,
 	}
 	if companyID != "" {
@@ -420,15 +431,28 @@ func (s *DefaultService) openSalesOrderTotal(ctx context.Context, customerID, co
 	}
 	const pageSize int32 = 200
 	var sum float64
+	rates := map[string]float64{}
 	for offset := int32(0); ; offset += pageSize {
 		rows, _, err := s.Repo().List(ctx, entitySalesOrder, filters, pageSize, offset)
 		if err != nil {
 			return 0, err
 		}
 		for _, row := range rows {
-			if conv.AsString(row["id"]) != exceptID {
-				sum += conv.ToFloat64(row["total"])
+			if conv.AsString(row["id"]) == exceptID {
+				continue
 			}
+			currency := strings.ToUpper(strings.TrimSpace(conv.AsString(row["currency"])))
+			rate, found := rates[currency]
+			if !found {
+				known := false
+				if rate, known, err = s.documentRate(ctx, row); err != nil {
+					return 0, err
+				} else if !known {
+					rate = 1
+				}
+				rates[currency] = rate
+			}
+			sum += conv.ToFloat64(row["total"]) * rate
 		}
 		if int32(len(rows)) < pageSize {
 			return sum, nil

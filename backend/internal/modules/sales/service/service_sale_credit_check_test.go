@@ -98,3 +98,16 @@ func TestEvaluateSalesCreditCheck_AllowsReachingTheLimitExactly(t *testing.T) {
 		t.Fatal("a charge above the limit was approved")
 	}
 }
+
+// A customer with credit on their account owes nothing: the rule is told 0, and
+// has the credit in what is left.
+func TestEvaluateSalesCreditCheck_NeverTellsADebtBelowZero(t *testing.T) {
+	ctx := tenant.WithScope(context.Background(), tenant.Scope{TenantID: "t1", CompanyID: "c1"})
+	asked := publish(t, "platform", ruleTable{salesCreditCheckLogicKey: always(map[string]any{"approved": true})})
+	if out := evaluateSalesCreditCheck(ctx, "cust-1", 120, 100, -50, "medium"); !out.Approved {
+		t.Fatalf("a charge within the limit and the credit was declined: %+v", out)
+	}
+	if in := asked.last(t, salesCreditCheckLogicKey); in["open_balance"] != 0.0 || in["available_credit"] != 150.0 {
+		t.Fatalf("the rule was told %v", in)
+	}
+}

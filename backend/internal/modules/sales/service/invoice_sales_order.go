@@ -12,6 +12,7 @@ import (
 	"github.com/LinearBits/linear-erp/internal/pkg/money"
 	"github.com/LinearBits/linear-erp/internal/pkg/orderbilling"
 	"github.com/LinearBits/linear-erp/internal/pkg/packs"
+	"github.com/LinearBits/linear-erp/internal/platform/audit"
 	"github.com/LinearBits/linear-erp/internal/platform/catalogrow"
 	"github.com/LinearBits/linear-erp/internal/platform/crud"
 	"github.com/LinearBits/linear-erp/internal/platform/db"
@@ -203,7 +204,7 @@ func (s *DefaultService) invoiceOrder(ctx context.Context, req InvoiceSalesOrder
 		if err != nil {
 			return err
 		}
-		created, err := creator.Create(txCtx, payload)
+		created, err := creator.Create(audit.OnlyCommitted(txCtx), payload)
 		if err != nil {
 			return err
 		}
@@ -409,7 +410,7 @@ func (s *DefaultService) orderHasStockLines(ctx context.Context, order map[strin
 		rows, _, err := s.Repo().List(ctx, "Product", map[string]any{
 			"id": map[string]any{"$in": batch}, "company_id": order["company_id"],
 			"include_archived": true,
-			"__fields": []string{"id", "product_type", "track_inventory"}, "__skip_total": true,
+			"__fields":         []string{"id", "product_type", "track_inventory"}, "__skip_total": true,
 		}, int32(len(batch)), 0)
 		if err != nil {
 			return false, fmt.Errorf("load sales order products: %w", err)

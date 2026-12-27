@@ -48,6 +48,30 @@ func TestCalculateLoyaltyPoints_PortalCustomerSeesOnlyTheirOwn(t *testing.T) {
 	}
 }
 
+// The rule about spending points holds a sale with its reason. When it gives no
+// answer, the loyalty module decides as it takes the points.
+func TestSpendingPoints_IsForTheRuleThenForTheLoyaltyModule(t *testing.T) {
+	ctx := tenant.WithScope(context.Background(), tenant.Scope{TenantID: "t1", CompanyID: "c1"})
+	repo := testutil.NewMockEntityRepository()
+	repo.Seed("LoyaltyAccount", map[string]any{"id": "a1", "tenant_id": "t1", "company_id": "c1", "customer_id": "cust-1", "total_points": 800.0, "tier": "Gold"})
+	sale := saleParams{TenantID: "t1", CompanyID: "c1", CustomerID: "cust-1", PaymentDetails: []byte(`{"loyalty":{"points_redeemed":200}}`)}
+	spend := func(answer map[string]any) (map[string]any, error) {
+		rules := publish(t, "company", map[string]func(map[string]any) map[string]any{loyaltyValidateRedemptionLogicKey: always(answer)})
+		err := validateLoyaltyRedemption(ctx, crud.NewCRUDPort(repo), sale, 0.01)
+		return rules.last(t, loyaltyValidateRedemptionLogicKey), err
+	}
+	asked, err := spend(map[string]any{"valid": false, "reason": "Spend at least 500 points"})
+	wantRefusal(t, err, "Spend at least 500 points")
+	wantRule(t, err, loyaltyValidateRedemptionLogicKey)
+	if asked["points_balance"] != 800.0 || asked["redemption_value"] != 2.0 || asked["customer_tier"] != "gold" {
+		t.Errorf("the rule is told %v", asked)
+	}
+	for _, answer := range []map[string]any{{"valid": true}, {}} {
+		_, err = spend(answer)
+		wantRefusal(t, err, "")
+	}
+}
+
 type quoteRecorder struct {
 	plugincaps.LoyaltyPointsPort
 	quote                           plugincaps.LoyaltyEarnQuote

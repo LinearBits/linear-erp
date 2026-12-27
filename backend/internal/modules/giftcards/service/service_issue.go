@@ -17,6 +17,7 @@ import (
 	apperr "github.com/LinearBits/linear-erp/internal/platform/errors"
 	"github.com/LinearBits/linear-erp/internal/platform/logging"
 	"github.com/LinearBits/linear-erp/internal/platform/observability"
+	"github.com/LinearBits/linear-erp/internal/platform/rulehooks"
 	"github.com/LinearBits/linear-erp/internal/platform/tenant"
 )
 
@@ -58,8 +59,9 @@ func (s *DefaultService) IssueForReference(ctx context.Context, tenantID string,
 	requestHash := (fundingPlan{mode: "checkout", reference: cardNumber}).requestHash(customerID)
 
 	var result *types.IssueResult
+	var expired *types.GiftCard
 	issue := func(ctx context.Context) error {
-		result = nil
+		result, expired = nil, nil
 		if err := s.repo.LockKey(ctx, referenceLockKey(tenantID, companyID, referenceType, referenceID)); err != nil {
 			return err
 		}
@@ -100,6 +102,9 @@ func (s *DefaultService) IssueForReference(ctx context.Context, tenantID string,
 		now := s.now().UTC()
 		if cardNumber != "" {
 			card, err := s.loadForReference(ctx, tenantID, companyID, cardNumber, amount, currency, referenceType, referenceID, now)
+			if errors.Is(err, errGiftCardExpired) {
+				expired = card
+			}
 			if err != nil {
 				return err
 			}
@@ -123,6 +128,10 @@ func (s *DefaultService) IssueForReference(ctx context.Context, tenantID string,
 		return nil
 	}
 	if err := s.withTx(ctx, issue); err != nil {
+		if expired != nil {
+			s.markExpired(ctx, tenantID, expired)
+			return nil, apperr.Validation("gift card is expired")
+		}
 		if errors.Is(err, types.ErrLoadNotApplied) {
 			return nil, apperr.Validation("gift card could not be loaded (inactive or expired)")
 		}
@@ -169,9 +178,9 @@ func (s *DefaultService) loadForReference(
 	}
 	expired, cutoff := s.expiryCheck(ctx, tenantID, card, now)
 	if expired {
-		s.markExpired(ctx, tenantID, card)
-		return nil, apperr.Validation("gift card is expired")
+		return card, errGiftCardExpired
 	}
+	was := *card
 	newBalance, newStatus, err := s.repo.LoadAtomic(ctx, tenantID, card.ID, amount, cutoff)
 	if err != nil {
 		return nil, err
@@ -190,7 +199,7 @@ func (s *DefaultService) loadForReference(
 	}); err != nil {
 		return nil, err
 	}
-	return card, nil
+	return card, s.announceCard(ctx, was)
 }
 
 type newCardSpec struct {
@@ -251,29 +260,10 @@ func (s *DefaultService) issueNewCard(ctx context.Context, tenantID, companyID s
 	}); err != nil {
 		return nil, "", err
 	}
-	if err := s.publishCardEvent(ctx, events.GiftCardIssued, card, spec.amount, spec.referenceType, spec.referenceID); err != nil {
+	if err := s.publishCardEvent(ctx, events.GiftCardIssued, events.RecordCreated, "", card, spec.amount, spec.referenceType, spec.referenceID); err != nil {
 		return nil, "", err
 	}
 	return card, pin, nil
-}
-
-// publishCardEvent publishes a gift card's issue or redemption in the
-// transaction that recorded it. The payload carries the masked code only.
-func (s *DefaultService) publishCardEvent(ctx context.Context, eventType events.Type, card *types.GiftCard, amount float64, referenceType, referenceID string) error {
-	if s.CompositeService == nil || card == nil {
-		return nil
-	}
-	return s.PublishEventTx(ctx, eventType, card.TenantID, card.CompanyID, card.ID, map[string]any{
-		"gift_card_id":    card.ID,
-		"code":            maskCode(card.Code),
-		"amount":          amount,
-		"current_balance": card.CurrentBalance,
-		"currency":        card.Currency,
-		"status":          card.Status,
-		"customer_id":     card.CustomerID,
-		"reference_type":  referenceType,
-		"reference_id":    referenceID,
-	})
 }
 
 // claimNewCode draws codes until one is free in the company. card_number has
@@ -370,6 +360,7 @@ func (s *DefaultService) VoidIssue(ctx context.Context, tenantID, referenceType,
 					maskCode(card.Code), card.CurrentBalance, amount,
 				))
 			}
+			was := *card
 			cancel := row.TransactionType == "ISSUE" && money.Round(card.CurrentBalance-amount, decimals) <= 0
 			newBalance, _, err := s.repo.VoidFundingAtomic(ctx, tenantID, card.ID, amount, cancel)
 			if err != nil {
@@ -385,6 +376,9 @@ func (s *DefaultService) VoidIssue(ctx context.Context, tenantID, referenceType,
 				ReferenceID:     row.ReferenceID,
 				Notes:           "Voided with " + referenceType,
 			}); err != nil {
+				return err
+			}
+			if err := s.announceCard(rulehooks.Settled(ctx), was); err != nil {
 				return err
 			}
 			voided += amount

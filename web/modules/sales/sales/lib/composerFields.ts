@@ -20,7 +20,7 @@ const paymentTerms: ErpEntityField = {
   label: 'Payment terms',
   type: 'enum',
   options: SALES_PAYMENT_TERMS,
-  hint: "Left empty, the customer's own terms.",
+  hint: "Left empty, the customer's own terms, else your payment terms rule or the default in Settings.",
 };
 
 const shipFrom: ErpEntityField = {

@@ -252,6 +252,22 @@ describe('POS transaction acknowledgement', () => {
       expect(result.current.payError).toBeNull();
     });
 
+    it('asks about the way to pay on screen before a card is charged', async () => {
+      const { result } = renderHook(() => useCheckout(saleProps()));
+      const refusal = 'Cards are taken from $20.';
+      api.call.mockResolvedValueOnce({ required: false, blocked: true, message: refusal });
+      await act(async () => result.current.payBy('card'));
+      expect(calls('checkSaleApproval')[0]?.[1]).toMatchObject({
+        payment_method: 'card',
+        total: 10,
+      });
+      expect(result.current.payError).toBe(refusal);
+      api.call.mockResolvedValueOnce({ required: false });
+      await act(async () => result.current.payBy('cash'));
+      expect(calls('checkSaleApproval')[1]?.[1]).toMatchObject({ payment_method: 'cash' });
+      expect(result.current.payError).toBeNull();
+    });
+
     it('says there is no stock to sell before the money is taken, and asks only when it may be so', async () => {
       const { result, rerender } = renderHook((props) => useCheckout(props), {
         initialProps: { ...saleProps(), shortOfStock: false },
