@@ -7,7 +7,9 @@
       "hours_before_start": 1,
       "booking_amount": 100,
       "customer_tier": "standard",
-      "cancelled_by_staff": true
+      "customer_status": "active",
+      "cancelled_by_staff": true,
+      "action": "cancel"
     },
     "expected": {
       "allowed": true,
@@ -24,7 +26,9 @@
       "hours_before_start": 36,
       "booking_amount": 100,
       "customer_tier": "standard",
-      "cancelled_by_staff": false
+      "customer_status": "active",
+      "cancelled_by_staff": false,
+      "action": "cancel"
     },
     "expected": {
       "allowed": true,
@@ -41,7 +45,9 @@
       "hours_before_start": 6,
       "booking_amount": 100,
       "customer_tier": "standard",
-      "cancelled_by_staff": false
+      "customer_status": "active",
+      "cancelled_by_staff": false,
+      "action": "cancel"
     },
     "expected": {
       "allowed": true,
@@ -58,7 +64,47 @@
       "hours_before_start": 0.5,
       "booking_amount": 100,
       "customer_tier": "standard",
-      "cancelled_by_staff": false
+      "customer_status": "active",
+      "cancelled_by_staff": false,
+      "action": "cancel"
+    },
+    "expected": {
+      "allowed": true,
+      "refund_percent": 0,
+      "cancellation_fee": 100,
+      "reason": "last_minute_cancellation"
+    }
+  },
+  {
+    "name": "late_move",
+    "label": "Customer moves the booking 2-24 hours ahead",
+    "description": "Moving is not charged, but once the customer moved late, cancelling later costs what this late change would have.",
+    "input": {
+      "hours_before_start": 6,
+      "booking_amount": 100,
+      "customer_tier": "standard",
+      "customer_status": "vip",
+      "cancelled_by_staff": false,
+      "action": "move"
+    },
+    "expected": {
+      "allowed": true,
+      "refund_percent": 50,
+      "cancellation_fee": 50,
+      "reason": "late_cancellation"
+    }
+  },
+  {
+    "name": "no_show",
+    "label": "Customer did not come",
+    "description": "Counts once your own rule has a row for the action no_show. Until then the no-show fee in Settings, Bookings decides.",
+    "input": {
+      "hours_before_start": -0.5,
+      "booking_amount": 100,
+      "customer_tier": "standard",
+      "customer_status": "active",
+      "cancelled_by_staff": false,
+      "action": "no_show"
     },
     "expected": {
       "allowed": true,

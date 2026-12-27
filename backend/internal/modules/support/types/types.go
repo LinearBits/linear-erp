@@ -2,6 +2,7 @@ package types
 
 import (
 	"github.com/LinearBits/linear-erp/internal/platform/entityplugin"
+	"github.com/LinearBits/linear-erp/internal/platform/plugincaps"
 	"github.com/LinearBits/linear-erp/internal/platform/pluginkit"
 )
 
@@ -46,6 +47,7 @@ func PluginSpec() entityplugin.Spec {
 		Description:      "Customer support cases and a library of help articles",
 		CatalogStatus:    "promoted",
 		EnabledByDefault: false,
+		Requires:         []pluginkit.Capability{plugincaps.CapAuthorization},
 		Permissions:      []entityplugin.PermissionSpec{{Resource: "supportcase", Actions: []string{"edit"}}},
 		Entities: []entityplugin.EntitySpec{
 			{

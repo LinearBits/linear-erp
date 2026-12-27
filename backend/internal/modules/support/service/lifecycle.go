@@ -45,7 +45,7 @@ func (s *Service) EscalateSupportCase(ctx context.Context, data map[string]any) 
 			return err
 		}
 		s.applySLAPolicy(ctx, data)
-		return nil
+		return s.tellEscalationRole(ctx, data)
 	})
 }
 

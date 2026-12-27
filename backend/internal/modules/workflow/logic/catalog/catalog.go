@@ -33,7 +33,7 @@ func LogicCatalog() []Entry {
 		{
 			Key:            "pricing.resolve",
 			Title:          "Pricing resolution",
-			Description:    "Resolve unit price from the catalog, price lists, and quantity breaks.",
+			Description:    "Resolve unit price from the catalog, price lists, and quantity breaks, at the till and on quotations, orders and invoices.",
 			Module:         "sales",
 			Kind:           "logic",
 			Representation: "hybrid",
@@ -53,7 +53,7 @@ func LogicCatalog() []Entry {
 		{
 			Key:            "loyalty.calculate",
 			Title:          "Loyalty points calculation",
-			Description:    "Resolve tier multiplier and points earned for a sale amount.",
+			Description:    "How many points a purchase earns, and the loyalty tier it puts the customer on: for every sale and every paid invoice. While this rule is off, the rate of your loyalty program and the usual multiplier of the tier decide.",
 			Module:         "sales",
 			Kind:           "logic",
 			Representation: "hybrid",
@@ -153,7 +153,7 @@ func LogicCatalog() []Entry {
 		{
 			Key:            "sales.discount_approval",
 			Title:          "Sales discount approval",
-			Description:    "Require manager approval for cart discounts by role, discount percent, and sale total.",
+			Description:    "Require manager approval for discounts at the till and on orders by role, discount percent, and sale total.",
 			Module:         "sales",
 			Kind:           "logic",
 			Representation: "table",

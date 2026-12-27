@@ -97,7 +97,7 @@ func CommercePolicyLogicCatalog() []Entry {
 		{
 			Key:            "reservations.seating_policy",
 			Title:          "Reservation seating policy",
-			Description:    "Resolve table turn time, no-show grace period, and deposit rules by party size, weekend flag, and dining area.",
+			Description:    "How long a party keeps its table, when it may be marked a no-show, and which parties pay a deposit. The built-in version is an example: without your own, a table is kept two hours and nobody pays a deposit.",
 			Module:         "reservations",
 			Kind:           "logic",
 			Representation: "table",
@@ -127,7 +127,7 @@ func CommercePolicyLogicCatalog() []Entry {
 		{
 			Key:            "memberships.tier_policy",
 			Title:          "Membership tier policy",
-			Description:    "Qualify customers into membership tiers, resolve discounts, renewal eligibility, and grace days from points and spend.",
+			Description:    "Which tier a customer belongs on by points and spending, the discount it gives, and whether and how late a membership may be renewed. The built-in version is an example: without your own, the tiers themselves decide.",
 			Module:         "memberships",
 			Kind:           "logic",
 			Representation: "table",

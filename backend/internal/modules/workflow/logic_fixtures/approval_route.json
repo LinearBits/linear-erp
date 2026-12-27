@@ -6,7 +6,7 @@
     "input": {
       "entity_type": "expense",
       "amount": 75,
-      "requester_role": "employee"
+      "requester_role": "cashier"
     },
     "expected": {
       "auto_approve": true
@@ -19,7 +19,7 @@
     "input": {
       "entity_type": "expense",
       "amount": 850,
-      "requester_role": "employee"
+      "requester_role": "cashier"
     },
     "expected": {
       "auto_approve": false,
@@ -30,11 +30,11 @@
   {
     "name": "purchase_order_within_supervisor_limit",
     "label": "Purchase order of 300",
-    "description": "Purchase orders up to 1,000 need a supervisor, then the company admin.",
+    "description": "Purchase orders up to 1,000 are approved by a supervisor or the company admin.",
     "input": {
       "entity_type": "purchase_order",
       "amount": 300,
-      "requester_role": "buyer"
+      "requester_role": "inventory_manager"
     },
     "expected": {
       "auto_approve": false,
@@ -52,11 +52,11 @@
   {
     "name": "purchase_order_small",
     "label": "Purchase order of 800",
-    "description": "Up to 1,000 a supervisor approves first; the strict variant sends anything above 500 to the company admin.",
+    "description": "Up to 1,000 a supervisor or the company admin approves; the strict version sends anything above 500 to the company admin.",
     "input": {
       "entity_type": "purchase_order",
       "amount": 800,
-      "requester_role": "buyer"
+      "requester_role": "inventory_manager"
     },
     "expected": {
       "auto_approve": false,
@@ -78,7 +78,7 @@
     "input": {
       "entity_type": "purchase_order",
       "amount": 4500,
-      "requester_role": "buyer"
+      "requester_role": "inventory_manager"
     },
     "expected": {
       "auto_approve": false,
@@ -93,7 +93,7 @@
     "input": {
       "entity_type": "purchase_order",
       "amount": 25000,
-      "requester_role": "buyer"
+      "requester_role": "inventory_manager"
     },
     "expected": {
       "auto_approve": false,
@@ -108,7 +108,7 @@
     "input": {
       "entity_type": "payroll_run",
       "amount": 185000,
-      "requester_role": "hr_manager"
+      "requester_role": "accountant"
     },
     "expected": {
       "auto_approve": false,
@@ -119,7 +119,7 @@
   {
     "name": "default_supervisor_or_admin",
     "label": "Other request",
-    "description": "Anything else goes to a supervisor, then the company admin.",
+    "description": "Anything else is approved by a supervisor or the company admin.",
     "input": {
       "entity_type": "timesheet",
       "amount": 40,

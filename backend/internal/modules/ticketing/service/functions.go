@@ -17,9 +17,10 @@ import (
 func RegisterFunctions(registry *functions.Registry, svc *Service) {
 	functions.RegisterMapFunc(registry, "issueTicket", func(ctx context.Context, payload map[string]any) (any, error) {
 		return svc.IssueNewTicket(ctx, payload)
-	}, functions.WithPermission("issuedticket", plugincaps.ActionEdit))
+	}, functions.WithPermission("issuedticket", plugincaps.ActionEdit), functions.WithRecord("TicketType", "ticket_type_id"))
 	functions.RegisterMapLifecycleLocked(registry, "redeemTicket", "issuedTicket",
 		"issuedticket", plugincaps.ActionEdit, svc.deps, svc.RedeemTicket)
 	functions.RegisterTyped(registry, "voidTicket", svc.VoidTicket,
-		functions.WithPermission("issuedticket", plugincaps.ActionEdit))
+		functions.WithPermission("issuedticket", plugincaps.ActionEdit),
+		functions.WithLifecycle(functions.Lifecycle{Entity: "issuedTicket", ReasonKey: "reason", ReasonRequired: true}))
 }

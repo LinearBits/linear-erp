@@ -4,6 +4,7 @@ import (
 	"context"
 	"strings"
 
+	"github.com/LinearBits/linear-erp/internal/domain/events"
 	"github.com/LinearBits/linear-erp/internal/platform/crud"
 	apperr "github.com/LinearBits/linear-erp/internal/platform/errors"
 	"github.com/LinearBits/linear-erp/internal/platform/functions"
@@ -14,10 +15,31 @@ import (
 type cancelBookingPayload struct {
 	ID     string `json:"id"`
 	Reason string `json:"reason"`
-	// CancelledBy is who called it off: "customer" (when left out) or
-	// "staff". The cancellation rule asks no fee for what the company cancels
-	// itself.
+	// CancelledBy is who called it off, as the cancellation rule reads it:
+	// "customer" or "staff". Left out, it is the customer, except where a
+	// workflow cancels: that is the company's own doing.
 	CancelledBy string `json:"cancelled_by"`
+}
+
+// cancelledFor marks ctx with who called a booking off.
+func cancelledFor(ctx context.Context, by string) (context.Context, error) {
+	switch strings.ToLower(strings.TrimSpace(by)) {
+	case "customer":
+		return ctx, nil
+	case "staff":
+		return byStaff(ctx), nil
+	case "":
+		if _, workflow := events.WorkflowOriginFromContext(ctx); workflow {
+			return byStaff(ctx), nil
+		}
+		return ctx, nil
+	}
+	return nil, apperr.Validation("cancelled_by is customer or staff")
+}
+
+type cancelForCustomerPayload struct {
+	ID     string `json:"id"`
+	Reason string `json:"reason"`
 }
 
 // RegisterFunctions wires booking lifecycle helpers into the platform function registry.
@@ -30,13 +52,19 @@ func RegisterFunctions(registry *functions.Registry, svc *Service) {
 		"appointment", plugincaps.ActionEdit, svc.deps, svc.ConfirmBooking)
 	functions.RegisterTyped(registry, "cancelBooking",
 		func(ctx context.Context, req cancelBookingPayload) (map[string]any, error) {
-			switch strings.ToLower(strings.TrimSpace(req.CancelledBy)) {
-			case "", "customer":
-			case "staff":
-				ctx = byStaff(ctx)
-			default:
-				return nil, apperr.Validation("cancelled_by is customer or staff")
+			ctx, err := cancelledFor(ctx, req.CancelledBy)
+			if err != nil {
+				return nil, err
 			}
+			return svc.CancelAppointment(ctx, req.ID, req.Reason)
+		},
+		functions.WithPermission("appointment", plugincaps.ActionEdit),
+		functions.WithLifecycle(functions.Lifecycle{Entity: "appointment", ReasonKey: "reason"}),
+	)
+	// A workflow sends an action no more than the record and a reason, so what
+	// it calls off for the customer has an action of its own.
+	functions.RegisterTyped(registry, "cancelBookingForCustomer",
+		func(ctx context.Context, req cancelForCustomerPayload) (map[string]any, error) {
 			return svc.CancelAppointment(ctx, req.ID, req.Reason)
 		},
 		functions.WithPermission("appointment", plugincaps.ActionEdit),
@@ -49,7 +77,10 @@ func RegisterFunctions(registry *functions.Registry, svc *Service) {
 	functions.RegisterTyped(registry, "getBookingCancellation", svc.GetCancellation,
 		functions.WithPermission("appointment", plugincaps.ActionView), functions.WithReadOnly())
 	functions.RegisterTyped(registry, settleAction, svc.SettleCancellation,
-		functions.WithPermission("appointment", plugincaps.ActionEdit))
+		functions.WithPermission("appointment", plugincaps.ActionEdit),
+		functions.WithLifecycle(functions.Lifecycle{
+			Entity: "appointment", ReasonKey: "reason", ActionKey: "outcome", Actions: settleOutcomes,
+		}))
 	functions.RegisterTyped(registry, "listAppointmentMessages", CustomerMail(svc.deps, nil).MessagesOf,
 		functions.WithPermission("appointment", plugincaps.ActionView), functions.WithReadOnly())
 }
@@ -84,6 +115,12 @@ func (s *Service) CancelAppointment(ctx context.Context, id, reason string) (map
 }
 
 const settleAction = "settleBookingCancellation"
+
+// settleSuffix ends the outcomes of settleAction where they stand among the
+// other actions on a booking: "close" alone would close the booking.
+const settleSuffix = "_cancellation"
+
+var settleOutcomes = []string{"apply" + settleSuffix, "forgive" + settleSuffix, "close" + settleSuffix, "reopen" + settleSuffix}
 
 func persistAppointmentAction(
 	ctx context.Context,

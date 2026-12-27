@@ -31,10 +31,8 @@ func NewModule(deps pluginkit.ServiceDeps) *Module {
 	return &Module{Plugin: entityplugin.NewPromotedModule(deps, spec, pluginManifest, entityplugin.PromotedOptions{
 		Configurers: map[string]entityplugin.EntityConfigMutator{
 			supporttypes.EntitySupportCase: func(cfg *crud.EntityConfig) {
-				entityplugin.WithCreateUpdateNormalizers(
-					svc.NormalizeNewSupportCase,
-					supportservice.NormalizeSupportCaseUpdate,
-				)(cfg)
+				cfg.NormalizeCreate = svc.NormalizeNewSupportCase
+				cfg.NormalizeUpdate = svc.NormalizeSupportCaseChange
 				cfg.BeforeCreate = svc.OpenedAtBeforeCreate
 				cfg.AfterCreate = assigned.Created
 				cfg.BeforeUpdate = func(ctx context.Context, id string, data map[string]any) error {

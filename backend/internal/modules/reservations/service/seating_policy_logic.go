@@ -36,15 +36,21 @@ type seatingPolicyResult struct {
 }
 
 // evaluateReservationSeatingPolicy asks the seating rule about a party. at is
-// in the company's time zone: the rule's weekend is the company's.
+// in the company's time zone: the rule's weekend, day and hour are the
+// company's.
 func evaluateReservationSeatingPolicy(ctx context.Context, partySize int, at time.Time, area string) seatingPolicyResult {
 	isWeekend := !at.IsZero() && (at.Weekday() == time.Friday || at.Weekday() == time.Saturday || at.Weekday() == time.Sunday)
 	out := seatingPolicyResult{turnTime: defaultTurn}
-	r, ok := logicinvoke.ResolveOptional(ctx, reservationsSeatingPolicyLogicKey, map[string]any{
+	input := map[string]any{
 		"party_size": float64(max(partySize, 1)),
 		"is_weekend": isWeekend,
 		"area":       strings.ToLower(strings.TrimSpace(area)),
-	})
+		"area_name":  strings.TrimSpace(area),
+	}
+	if !at.IsZero() {
+		input["weekday"], input["hour"] = strings.ToLower(at.Weekday().String()), at.Hour()
+	}
+	r, ok := logicinvoke.ResolveOptional(ctx, reservationsSeatingPolicyLogicKey, input)
 	if !ok || r.Error != "" || !r.UsedLogic {
 		return out
 	}

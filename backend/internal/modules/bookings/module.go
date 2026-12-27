@@ -41,10 +41,14 @@ func NewModule(deps pluginkit.ServiceDeps) *Module {
 			bookingstypes.EntityAppointment: func(cfg *crud.EntityConfig) {
 				cfg.NormalizeCreate = bookingsservice.NormalizeAppointmentCreate
 				cfg.NormalizeUpdate = func(ctx context.Context, id string, data map[string]any) error {
-					if _, _, err := deps.CRUD.ListForUpdate(ctx, bookingstypes.EntityAppointment, map[string]any{"id": id}, 1, 0); err != nil {
+					stored, _, err := deps.CRUD.ListForUpdate(ctx, bookingstypes.EntityAppointment, map[string]any{"id": id}, 1, 0)
+					if err != nil {
 						return err
 					}
-					return bookingsservice.NormalizeAppointmentUpdate(ctx, data)
+					if err := bookingsservice.NormalizeAppointmentUpdate(ctx, data); err != nil || len(stored) == 0 {
+						return err
+					}
+					return svc.PrepareMove(ctx, stored[0], data)
 				}
 				cfg.BeforeCreate = svc.ValidateAppointmentCreate
 				cfg.AfterCreate = mails.Created
@@ -54,6 +58,7 @@ func NewModule(deps pluginkit.ServiceDeps) *Module {
 					}
 					return mails.Updating(ctx, id, data)
 				}
+				cfg.AfterLifecycle = svc.AfterAppointmentLifecycle
 				// staff_id is an employee of this company, not any id.
 				entityplugin.WithPartyRefs(deps.CRUD, bookingstypes.EntityAppointment,
 					entityplugin.PartyRef{Field: "staff_id", Kind: entityplugin.PartyEmployee, Label: "staff member"},

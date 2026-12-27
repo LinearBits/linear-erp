@@ -36,10 +36,8 @@ func NewModule(deps pluginkit.ServiceDeps) *Module {
 	return &Module{svc: svc, Plugin: entityplugin.NewPromotedModule(deps, spec, pluginManifest, entityplugin.PromotedOptions{
 		Configurers: map[string]entityplugin.EntityConfigMutator{
 			ticketstypes.EntityTicket: func(cfg *crud.EntityConfig) {
-				entityplugin.WithCreateUpdateNormalizers(
-					svc.NormalizeNewTicket,
-					ticketsservice.NormalizeTicketUpdate,
-				)(cfg)
+				cfg.NormalizeCreate = svc.NormalizeNewTicket
+				cfg.NormalizeUpdate = svc.NormalizeTicketChange
 				cfg.BeforeCreate = svc.OpenedAtBeforeCreate
 				cfg.AfterCreate = assigned.Created
 				cfg.BeforeUpdate = func(ctx context.Context, id string, data map[string]any) error {

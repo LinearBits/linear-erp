@@ -12,12 +12,14 @@ import (
 
 	"github.com/LinearBits/linear-erp/internal/pkg/conv"
 	"github.com/LinearBits/linear-erp/internal/pkg/validitywindow"
+	"github.com/LinearBits/linear-erp/internal/platform/crud"
 	"github.com/LinearBits/linear-erp/internal/platform/db"
 	"github.com/LinearBits/linear-erp/internal/platform/entityplugin"
 	apperr "github.com/LinearBits/linear-erp/internal/platform/errors"
 	"github.com/LinearBits/linear-erp/internal/platform/observability"
 	"github.com/LinearBits/linear-erp/internal/platform/plugincaps"
 	"github.com/LinearBits/linear-erp/internal/platform/pluginkit"
+	"github.com/LinearBits/linear-erp/internal/platform/rulehooks"
 	"github.com/LinearBits/linear-erp/internal/platform/tenant"
 )
 
@@ -231,13 +233,33 @@ func (s *Service) issueTicket(ctx context.Context, port plugincaps.CRUDPort, req
 		}
 	}
 	created, err := port.Create(ctx, "IssuedTicket", ticket)
-	if err != nil || !req.Replay || eventStatus != "cancelled" {
-		return created, err
+	if err != nil {
+		return nil, err
+	}
+	if req.Replay {
+		// The customer has paid for it and holds it.
+		ctx = rulehooks.Settled(ctx)
+	}
+	if err := crud.PublishCreated(ctx, "IssuedTicket", conv.AsString(created["id"]), created); err != nil {
+		return nil, err
+	}
+	if !req.Replay || eventStatus != "cancelled" {
+		return created, nil
 	}
 	// An offline sale that reaches the server after its event was cancelled
 	// was paid for: its ticket is kept, voided as refund due, as the
 	// cancellation voided the tickets sold before it.
-	return port.Void(ctx, "IssuedTicket", conv.AsString(created["id"]), replayedForCancelledEvent)
+	return voidOne(ctx, port, created, replayedForCancelledEvent)
+}
+
+// voidOne voids a locked ticket and tells of it.
+func voidOne(ctx context.Context, port plugincaps.CRUDPort, ticket map[string]any, reason string) (map[string]any, error) {
+	id := conv.AsString(ticket["id"])
+	voided, err := port.Void(ctx, "IssuedTicket", id, reason)
+	if err != nil {
+		return nil, err
+	}
+	return voided, crud.PublishStatusChange(ctx, "IssuedTicket", id, ticket, voided)
 }
 
 const replayedForCancelledEvent = "The event was cancelled before this offline sale reached the server: refund the customer."
@@ -410,7 +432,7 @@ func (s *Service) VoidTicket(ctx context.Context, req VoidTicketRequest) (map[st
 		case status != "issued":
 			return apperr.Validation("only issued tickets can be voided")
 		}
-		voided, err = s.deps.CRUD.Void(txCtx, "IssuedTicket", id, reason)
+		voided, err = voidOne(txCtx, s.deps.CRUD, ticket, reason)
 		return err
 	})
 	if err != nil {
@@ -475,7 +497,7 @@ func drawTicketInventory(ctx context.Context, port plugincaps.CRUDPort, ticket m
 	available, _ := conv.AsFloat64(ticketType["quantity_available"])
 	if replay {
 		if available >= 1 {
-			if _, err := port.Update(ctx, "TicketType", typeID, map[string]any{"quantity_available": int64(available) - 1}); err != nil {
+			if err := takeOne(ctx, port, ticketType, int64(available)); err != nil {
 				return nil, err
 			}
 		}
@@ -498,8 +520,19 @@ func drawTicketInventory(ctx context.Context, port plugincaps.CRUDPort, ticket m
 	if available < 1 {
 		return nil, apperr.Conflict("ticket type is sold out")
 	}
-	if _, err := port.Update(ctx, "TicketType", typeID, map[string]any{"quantity_available": int64(available) - 1}); err != nil {
+	if err := takeOne(ctx, port, ticketType, int64(available)); err != nil {
 		return nil, err
 	}
 	return ticketType, nil
+}
+
+// takeOne takes a unit of the locked ticket type and tells of it when it was
+// the last one: each ticket sold before that is told of itself.
+func takeOne(ctx context.Context, port plugincaps.CRUDPort, ticketType map[string]any, available int64) error {
+	id := conv.AsString(ticketType["id"])
+	row, err := port.Update(ctx, "TicketType", id, map[string]any{"quantity_available": available - 1})
+	if err != nil || available > 1 {
+		return err
+	}
+	return crud.PublishUpdated(ctx, "TicketType", id, ticketType, row)
 }

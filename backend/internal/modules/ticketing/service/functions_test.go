@@ -83,6 +83,20 @@ func TestRegisterFunctions_voidTicket(t *testing.T) {
 	}
 }
 
+func TestVoidingATicketIsDescribed(t *testing.T) {
+	reg := functions.NewRegistry()
+	RegisterFunctions(reg, New(depstest.Complete(pluginkit.ServiceDeps{})))
+	for _, fn := range reg.LifecycleFunctions() {
+		if fn.Name == "voidTicket" {
+			if fn.Entity != "IssuedTicket" || fn.Verb != "void" || fn.ReasonKey != "reason" || !fn.ReasonRequired {
+				t.Fatalf("described as %+v", fn)
+			}
+			return
+		}
+	}
+	t.Fatal("no workflow step can void a ticket")
+}
+
 func TestPluginSpecFunctionsMatchRegistry(t *testing.T) {
 	reg := functions.NewRegistry()
 	RegisterFunctions(reg, New(depstest.Complete(pluginkit.ServiceDeps{})))

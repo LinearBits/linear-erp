@@ -18,18 +18,45 @@ func TestRecordCancellationTerms(t *testing.T) {
 	}{
 		{"nothing asked", map[string]any{}, map[string]any{"allowed": true}, nil, nil, nil},
 		{"no fee, nothing billed", map[string]any{}, map[string]any{"refund_percent": 50.0, "cancellation_fee": 0.0}, nil, nil, nil},
+		{"a refund and no fee named, nothing billed: the rest is owed", map[string]any{}, map[string]any{"refund_percent": 70.0}, "open", 12.0, 70.0},
+		{"all of it back and no fee named, nothing billed", map[string]any{}, map[string]any{"refund_percent": 100.0}, nil, nil, nil},
+		{"a refund and no fee named, billed", map[string]any{"invoice_id": "i"}, map[string]any{"refund_percent": 70.0}, "open", 0.0, 70.0},
 		{"a fee", map[string]any{}, map[string]any{"cancellation_fee": 12.345}, "open", 12.35, 100.0},
 		{"billed, all kept", map[string]any{"invoice_id": "i"}, map[string]any{"refund_percent": 0.0}, "settled", 0.0, 0.0},
 		{"billed, some back", map[string]any{"sale_id": "s"}, map[string]any{"refund_percent": 120.0}, "open", 0.0, 100.0},
 		{"a negative fee is none", map[string]any{"invoice_id": "i"}, map[string]any{"cancellation_fee": -5.0, "refund_percent": -1.0}, "settled", 0.0, 0.0},
 	}
 	for _, c := range cases {
-		if err := (&Service{}).recordCancellationTerms(context.Background(), c.data, c.out); err != nil {
+		terms, err := (&Service{}).termsOf(context.Background(), c.data, &cancellationAnswer{out: c.out, own: true, amount: 40})
+		if err != nil {
 			t.Fatalf("%s: %v", c.name, err)
+		}
+		if terms != nil {
+			terms.record(c.data)
 		}
 		if c.data["cancellation_status"] != c.status || c.data["cancellation_fee"] != c.fee || c.data["cancellation_refund_percent"] != c.refund {
 			t.Errorf("%s: %v", c.name, c.data)
 		}
+	}
+}
+
+// A rule that names no fee asks one all the same once the invoice it would
+// have been kept of is gone: the part of the price it would not have given back.
+func TestVoidedInvoiceLeavesWhatTheRuleWouldNotGiveBack(t *testing.T) {
+	said := func(owed float64) map[string]any {
+		return map[string]any{
+			"cancellation_status": "open", "cancellation_fee": 0.0, "cancellation_refund_percent": 70.0,
+			"raw_payload": map[string]any{"cancellation_policy": map[string]any{"refund_percent": 70.0, "owed": owed}},
+		}
+	}
+	src := plugincaps.BillingSource{Type: plugincaps.BillingSourceInvoice, ID: "i"}
+	patch := afterCancellation(said(12), "invoice_id", src, plugincaps.BillingReversal{Ref: "void"}, false)
+	if patch["cancellation_status"] != "open" || patch["cancellation_fee"] != 12.0 || patch["invoice_id"] != nil {
+		t.Fatalf("patch = %+v", patch)
+	}
+	patch = afterCancellation(said(0), "invoice_id", src, plugincaps.BillingReversal{Ref: "void"}, false)
+	if _, named := patch["cancellation_fee"]; named || patch["cancellation_status"] != nil {
+		t.Fatalf("nothing is owed, patch = %+v", patch)
 	}
 }
 

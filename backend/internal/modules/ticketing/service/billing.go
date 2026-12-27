@@ -213,7 +213,11 @@ func (s *Service) ReverseSource(ctx context.Context, src plugincaps.BillingSourc
 				return err
 			}
 		}
-		if _, err := s.deps.CRUD.Update(ctx, "IssuedTicket", id, map[string]any{"refund_ref": rev.Ref, "refunded_at": now}); err != nil {
+		row, err := s.deps.CRUD.Update(ctx, "IssuedTicket", id, map[string]any{"refund_ref": rev.Ref, "refunded_at": now})
+		if err != nil {
+			return err
+		}
+		if err := crud.PublishUpdated(ctx, "IssuedTicket", id, t, row); err != nil {
 			return err
 		}
 	}

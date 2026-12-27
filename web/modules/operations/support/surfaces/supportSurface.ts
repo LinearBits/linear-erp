@@ -4,6 +4,13 @@ import { callForRecord } from '@erp/components/entityActions';
 
 const OPEN = ['open', 'pending'];
 
+const CATEGORY_SUGGESTIONS = [
+  { value: 'billing', label: 'Billing' },
+  { value: 'delivery', label: 'Delivery' },
+  { value: 'outage', label: 'Outage' },
+  { value: 'general', label: 'General' },
+];
+
 const SUPPORT_PRESETS: readonly ErpFormPreset[] = [
   {
     id: 'urgent-blocker',
@@ -12,6 +19,7 @@ const SUPPORT_PRESETS: readonly ErpFormPreset[] = [
     values: {
       priority: 'urgent',
       channel: 'phone',
+      category: 'outage',
       subject: 'Urgent issue blocking service',
     },
   },
@@ -22,6 +30,7 @@ const SUPPORT_PRESETS: readonly ErpFormPreset[] = [
     values: {
       priority: 'high',
       channel: 'email',
+      category: 'delivery',
       subject: 'Order or delivery issue',
     },
   },
@@ -32,6 +41,7 @@ const SUPPORT_PRESETS: readonly ErpFormPreset[] = [
     values: {
       priority: 'normal',
       channel: 'email',
+      category: 'billing',
       subject: 'Billing or refund inquiry',
     },
   },
@@ -42,6 +52,7 @@ const SUPPORT_PRESETS: readonly ErpFormPreset[] = [
     values: {
       priority: 'low',
       channel: 'walk_in',
+      category: 'general',
       subject: 'Walk-in customer inquiry',
     },
   },
@@ -110,6 +121,15 @@ export function supportSurface(spec: {
           { value: 'high', label: 'High', tone: 'warn' },
           { value: 'urgent', label: 'Urgent', tone: 'bad' },
         ],
+      },
+      {
+        key: 'category',
+        label: 'Category',
+        type: 'text',
+        column: false,
+        suggestions: CATEGORY_SUGGESTIONS,
+        placeholder: 'Billing, delivery, outage…',
+        hint: 'What it is about. Your support rule can set other times for each category.',
       },
       { key: 'assigned_to_id', label: 'Assigned to', type: 'ref', refEntity: 'User', column: true },
       {

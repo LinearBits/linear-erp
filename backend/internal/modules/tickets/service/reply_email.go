@@ -9,6 +9,7 @@ import (
 
 	ticketstypes "github.com/LinearBits/linear-erp/internal/modules/tickets/types"
 	"github.com/LinearBits/linear-erp/internal/pkg/conv"
+	"github.com/LinearBits/linear-erp/internal/platform/crud"
 	"github.com/LinearBits/linear-erp/internal/platform/db"
 	"github.com/LinearBits/linear-erp/internal/platform/email"
 	apperr "github.com/LinearBits/linear-erp/internal/platform/errors"
@@ -124,15 +125,24 @@ func (s *Service) RecordReply(ctx context.Context, comment map[string]any) error
 	}
 	ticketID, commentID := trimmed(comment["ticket_id"]), trimmed(comment["id"])
 	scope := tenant.FromContext(ctx)
-	if _, err := db.Querier(ctx, s.deps.DB).Exec(ctx, `UPDATE tickets t
+	var answered map[string]any
+	err := db.Querier(ctx, s.deps.DB).QueryRow(ctx, `UPDATE tickets t
 		SET first_response_at = COALESCE(t.first_response_at, (
 				SELECT min(c.created_at) FROM ticket_comments c
 				WHERE c.tenant_id = t.tenant_id AND c.company_id = t.company_id AND c.ticket_id = t.id
 				  AND c.internal IS NOT TRUE AND c.archived IS NOT TRUE AND c.status <> 'archived')),
 			last_reply_at = now(), last_reply_role = 'operator', reply_count = t.reply_count + 1
-		WHERE t.tenant_id = $1 AND t.company_id = $2 AND t.id = $3 AND t.ticket_origin = '`+erpTicketOrigin+`'`,
-		scope.TenantID, scope.CompanyID, ticketID); err != nil {
+		WHERE t.tenant_id = $1 AND t.company_id = $2 AND t.id = $3 AND t.ticket_origin = '`+erpTicketOrigin+`'
+		RETURNING row_to_json(t.*)`,
+		scope.TenantID, scope.CompanyID, ticketID).Scan(&answered)
+	if err != nil && !errors.Is(err, pgx.ErrNoRows) {
 		return apperr.Internal("record the reply on the ticket", err)
+	}
+	// The first answer is news about the ticket; the comments tell of the rest.
+	if conv.ToFloat64(answered["reply_count"]) == 1 {
+		if err := crud.PublishUpdated(ctx, ticketstypes.EntityTicket, ticketID, nil, answered); err != nil {
+			return err
+		}
 	}
 	if trimmed(comment["email_status"]) != emailQueued {
 		return nil
@@ -240,15 +250,20 @@ func (s *Service) ResendTicketReply(ctx context.Context, commentID string) (map[
 
 func (s *Service) setDelivery(ctx context.Context, commentID, status, reason, to string) error {
 	scope := tenant.FromContext(ctx)
-	_, err := db.Querier(ctx, s.deps.DB).Exec(ctx, `UPDATE ticket_comments
+	var reply map[string]any
+	err := db.Querier(ctx, s.deps.DB).QueryRow(ctx, `UPDATE ticket_comments
 		SET email_status = $4, email_error = $5, email_to = COALESCE(NULLIF($6, ''), email_to),
 			email_sent_at = CASE WHEN $4 = 'sent' THEN now() ELSE email_sent_at END
-		WHERE tenant_id = $1 AND company_id = $2 AND id = $3`,
-		scope.TenantID, scope.CompanyID, commentID, status, reason, to)
+		WHERE tenant_id = $1 AND company_id = $2 AND id = $3
+		RETURNING row_to_json(ticket_comments.*)`,
+		scope.TenantID, scope.CompanyID, commentID, status, reason, to).Scan(&reply)
+	if errors.Is(err, pgx.ErrNoRows) {
+		return nil
+	}
 	if err != nil {
 		return apperr.Internal("record the delivery of the reply", err)
 	}
-	return nil
+	return crud.PublishUpdated(ctx, ticketstypes.EntityTicketComment, commentID, nil, reply)
 }
 
 // replyStillWanted stops a reply that was archived or turned into a note

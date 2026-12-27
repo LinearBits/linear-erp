@@ -420,7 +420,7 @@ func ExtendedLogicCatalog() []Entry {
 		{
 			Key:            "support.sla_policy",
 			Title:          "Support SLA policy",
-			Description:    "Assign first-response and resolution SLA hours and escalation roles for support cases and tickets.",
+			Description:    "When a ticket or a case has to be answered and solved, and which role hears of one that is late. The built-in version counts until you write your own. Under your own, a change to an open request moves its times, and escalating one tells the role you name.",
 			Module:         "support",
 			Kind:           "logic",
 			Representation: "table",
@@ -448,7 +448,7 @@ func ExtendedLogicCatalog() []Entry {
 		{
 			Key:            "bookings.cancellation_policy",
 			Title:          "Booking cancellation policy",
-			Description:    "Resolve cancellation eligibility, refund percentage, and fee based on notice hours before appointment start. Also asked when an appointment is moved to another start or archived: what a customer's own late move costs is owed once they cancel.",
+			Description:    "What it costs to give up a booked time: a fee, the part that goes back, or a refusal. Asked when an appointment is called off, moved to another start or archived, and for a no-show when your rule names no_show. What a customer's own late move costs is owed once they call it off. The built-in version is an example: only your own charges, keeps money back or refuses.",
 			Module:         "bookings",
 			Kind:           "logic",
 			Representation: "table",

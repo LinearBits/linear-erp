@@ -65,6 +65,15 @@ func NormalizeSupportCaseUpdate(_ context.Context, data map[string]any) error {
 	return entityplugin.NormalizeStatusRule(data, caseStatusRule, true)
 }
 
+// NormalizeSupportCaseChange validates a change to a stored case and gives it
+// the targets of the company's own SLA rule for what it becomes.
+func (s *Service) NormalizeSupportCaseChange(ctx context.Context, id string, data map[string]any) error {
+	if err := NormalizeSupportCaseUpdate(ctx, data); err != nil {
+		return err
+	}
+	return s.refreshSLA(ctx, id, data)
+}
+
 // NormalizeSupportArticleCreate validates a new article (its title is `name`).
 func NormalizeSupportArticleCreate(_ context.Context, data map[string]any) error {
 	if data == nil {

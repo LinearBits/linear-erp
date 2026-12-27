@@ -28,6 +28,20 @@ func TestRegisterFunctions_confirmReservation(t *testing.T) {
 	}
 }
 
+func TestWaivingADepositIsDescribed(t *testing.T) {
+	reg := functions.NewRegistry()
+	RegisterFunctions(reg, New(depstest.Complete(pluginkit.ServiceDeps{})))
+	for _, fn := range reg.LifecycleFunctions() {
+		if fn.Name == "waiveReservationDeposit" {
+			if fn.Entity != "Reservation" || fn.Verb != "waive_deposit" || fn.ReasonKey != "reason" || !fn.ReasonRequired {
+				t.Fatalf("described as %+v", fn)
+			}
+			return
+		}
+	}
+	t.Fatal("no workflow step can waive a deposit")
+}
+
 func TestPluginSpecFunctionsMatchRegistry(t *testing.T) {
 	reg := functions.NewRegistry()
 	RegisterFunctions(reg, New(depstest.Complete(pluginkit.ServiceDeps{})))

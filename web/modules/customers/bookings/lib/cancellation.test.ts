@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { formatMoney } from '@erp/kit/format';
 import {
   cancellationText,
+  cancellationWhy,
   feeHeading,
   isNoShow,
   outcomeLabel,
@@ -103,6 +104,27 @@ describe('what a cancellation costs', () => {
     expect(outcomePermission(missed, 'apply')).toBe('invoices:create');
   });
 
+  it('says that the rule asks a no-show fee when the rule decided it', () => {
+    const ruled: Cancellation = { ...fee, no_show: true, by_rule: true };
+    expect(cancellationText(ruled)).toBe(
+      `Your cancellation rule asks a no-show fee of ${usd(25)}. Nothing is charged until you do it here.`,
+    );
+    expect(cancellationText({ ...billed, no_show: true, by_rule: true })).toContain(
+      `Your cancellation rule keeps ${usd(60)} and gives ${usd(40)} back`,
+    );
+  });
+
+  it('says why the rule asks it', () => {
+    expect(cancellationWhy(fee)).toBe('');
+    expect(cancellationWhy({ ...fee, reason: 'late cancellation' })).toBe(
+      'Reason: late cancellation.',
+    );
+    expect(cancellationWhy({ ...fee, reason: 'late change', late_move: true })).toBe(
+      'Reason: late change. The customer moved this booking late before they cancelled it, so what that move costs counts.',
+    );
+    expect(cancellationWhy({ ...fee, status: undefined, reason: 'late change' })).toBe('');
+  });
+
   it('heads the panel by what happened to the booking', () => {
     expect(isNoShow({ id: 'a', status: 'No_Show' })).toBe(true);
     expect(isNoShow({ id: 'a', status: 'cancelled' })).toBe(false);
@@ -137,14 +159,14 @@ describe('what a cancellation costs', () => {
   it('names the till only when the till pays', () => {
     expect(settleRequest('a', sold, 'apply', form)).toEqual({
       id: 'a',
-      outcome: 'apply',
+      outcome: 'apply_cancellation',
       reason: 'regular',
       session_id: 's1',
       register_id: 'r1',
     });
     expect(settleRequest('a', billed, 'apply', { ...form, reason: ' ' })).toEqual({
       id: 'a',
-      outcome: 'apply',
+      outcome: 'apply_cancellation',
     });
   });
 });
