@@ -118,7 +118,7 @@ func (s *Service) captureRunInput(ctx context.Context, env nodes.Env, trigger ru
 	if trigger.kind == "" || s.cfg.TriggerVault == nil {
 		return input
 	}
-	sealed, err := s.sealTrigger(trigger.payload, tenant.FromContext(ctx).CompanyID)
+	sealed, err := s.seal(trigger.payload, tenant.FromContext(ctx).CompanyID)
 	if err != nil {
 		logging.InfraEvent(ctx, slog.LevelError, "workflow.execution.trigger_snapshot_failed",
 			logging.ErrorAttr(err),
@@ -131,14 +131,14 @@ func (s *Service) captureRunInput(ctx context.Context, env nodes.Env, trigger ru
 	return input
 }
 
-func (s *Service) sealTrigger(payload any, companyID string) (string, error) {
+func (s *Service) seal(payload any, companyID string) (string, error) {
 	raw, err := json.Marshal(payload)
 	if err != nil {
-		return "", fmt.Errorf("encode trigger payload: %w", err)
+		return "", fmt.Errorf("encode payload: %w", err)
 	}
 	sealed, err := s.cfg.TriggerVault.Encrypt(string(raw), companyID)
 	if err != nil {
-		return "", fmt.Errorf("seal trigger payload: %w", err)
+		return "", fmt.Errorf("seal payload: %w", err)
 	}
 	return sealed, nil
 }

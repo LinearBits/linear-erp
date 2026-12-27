@@ -35,10 +35,12 @@ type stepLog struct {
 	mu    sync.Mutex
 	calls map[string]int
 	down  map[string]bool
+	// inputs is what each step received last.
+	inputs map[string]map[string]any
 }
 
 func newStepLog() *stepLog {
-	return &stepLog{calls: map[string]int{}, down: map[string]bool{}}
+	return &stepLog{calls: map[string]int{}, down: map[string]bool{}, inputs: map[string]map[string]any{}}
 }
 
 func (l *stepLog) ran(id string) int {
@@ -72,6 +74,7 @@ func (n stepNode) Execute(nc nodes.NodeContext) (nodes.NodeResult, error) {
 	id := nc.Metadata["step"]
 	n.log.mu.Lock()
 	n.log.calls[id]++
+	n.log.inputs[id] = maps.Clone(nc.Inputs)
 	down := n.log.down[id]
 	n.log.mu.Unlock()
 	if nc.Metadata["gate"] == "true" {
@@ -91,6 +94,13 @@ func (n stepNode) Execute(nc nodes.NodeContext) (nodes.NodeResult, error) {
 	}
 	outputs["by"] = id
 	return nodes.NodeResult{Outputs: outputs}, nil
+}
+
+// pauseNode parks its run until the time is up.
+type pauseNode struct{}
+
+func (pauseNode) Execute(nodes.NodeContext) (nodes.NodeResult, error) {
+	return nodes.NodeResult{Outputs: nodes.ParkUntil(time.Now())}, nil
 }
 
 // liveRun is a service over the real executor with a workflow of test steps.
@@ -136,6 +146,9 @@ func newLiveRun(t *testing.T, nodeList []wftypes.Node, edges []wftypes.Edge) *li
 	if err := reg.Register(nodes.NodeType{ID: "receive-erp-event", Type: "receive-erp-event", Category: nodes.CategoryTrigger}, func() nodes.ExecutableNode {
 		return stepNode{log: live.log}
 	}); err != nil {
+		t.Fatal(err)
+	}
+	if err := reg.Register(nodes.NodeType{ID: "pause", Type: "pause"}, func() nodes.ExecutableNode { return pauseNode{} }); err != nil {
 		t.Fatal(err)
 	}
 	live.repo.workflows["wf-1"] = &wftypes.Workflow{

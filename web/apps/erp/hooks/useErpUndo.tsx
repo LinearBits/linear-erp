@@ -11,9 +11,12 @@ import {
 import { Redo2Icon, Undo2Icon, XIcon } from 'lucide-react';
 import { chromeText, cn, focusRing } from '@linearbits/sdk/ui';
 import { invalidateErpResources } from '@erp-platform/api/useErpResource';
+import type { CurrentVersions } from './undoableEdit';
 
 export const MAX_UNDO_ACTIONS = 20;
 export const UNDO_TOAST_DURATION_MS = 6000;
+/** Past this age the shortcut no longer reaches an edit whose bar is long gone. */
+export const UNDO_KEY_MAX_AGE_MS = 60_000;
 
 export interface UndoableErpAction {
   readonly label: string;
@@ -35,6 +38,8 @@ export interface ErpUndoContextValue {
   readonly triggerRedo: (id?: string) => Promise<void>;
   readonly dismissUndo: (id: string) => void;
   readonly activeCount: number;
+  /** What `undoableEdit` shares between the edits of this stack. */
+  readonly versions?: CurrentVersions | undefined;
 }
 
 const NOOP_UNDO: ErpUndoContextValue = {
@@ -65,6 +70,7 @@ function isTypingElement(target: EventTarget | null): boolean {
 export function ErpUndoProvider({ children }: { readonly children: ReactNode }) {
   const [stack, setStack] = useState<readonly StoredUndoAction[]>([]);
   const [visibleId, setVisibleId] = useState<string | null>(null);
+  const [versions] = useState<CurrentVersions>(() => new Map());
   const [busyId, setBusyId] = useState<string | null>(null);
   const [errorText, setErrorText] = useState<string | null>(null);
   const timerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
@@ -122,7 +128,9 @@ export function ErpUndoProvider({ children }: { readonly children: ReactNode }) 
         await target.undo();
         runInvalidations(target.invalidatePrefixes);
         setStack((prev) =>
-          prev.map((item) => (item.id === target.id ? { ...item, undone: true } : item)),
+          prev.map((item) =>
+            item.id === target.id ? { ...item, undone: true, timestamp: Date.now() } : item,
+          ),
         );
         if (target.redo) {
           setVisibleId(target.id);
@@ -153,7 +161,9 @@ export function ErpUndoProvider({ children }: { readonly children: ReactNode }) 
         await target.redo();
         runInvalidations(target.invalidatePrefixes);
         setStack((prev) =>
-          prev.map((item) => (item.id === target.id ? { ...item, undone: false } : item)),
+          prev.map((item) =>
+            item.id === target.id ? { ...item, undone: false, timestamp: Date.now() } : item,
+          ),
         );
         setVisibleId(target.id);
         scheduleHide(target.id);
@@ -173,16 +183,18 @@ export function ErpUndoProvider({ children }: { readonly children: ReactNode }) 
       if (event.defaultPrevented || isTypingElement(event.target)) return;
       if (!(event.metaKey || event.ctrlKey) || event.altKey) return;
       if (event.key.toLowerCase() !== 'z') return;
+      const oldest = Date.now() - UNDO_KEY_MAX_AGE_MS;
+      const recent = stack.filter((item) => item.timestamp >= oldest);
       if (event.shiftKey) {
-        const hasRedo = stack.some((item) => item.undone && item.redo);
-        if (!hasRedo) return;
+        const target = recent.find((item) => item.undone && item.redo);
+        if (!target) return;
         event.preventDefault();
-        void triggerRedo();
+        void triggerRedo(target.id);
       } else {
-        const hasUndo = stack.some((item) => !item.undone);
-        if (!hasUndo) return;
+        const target = recent.find((item) => !item.undone);
+        if (!target) return;
         event.preventDefault();
-        void triggerUndo();
+        void triggerUndo(target.id);
       }
     };
     window.addEventListener('keydown', onKeyDown);
@@ -198,8 +210,9 @@ export function ErpUndoProvider({ children }: { readonly children: ReactNode }) 
       triggerRedo,
       dismissUndo,
       activeCount: stack.filter((item) => !item.undone).length,
+      versions,
     }),
-    [pushUndo, triggerUndo, triggerRedo, dismissUndo, stack],
+    [pushUndo, triggerUndo, triggerRedo, dismissUndo, stack, versions],
   );
 
   return (

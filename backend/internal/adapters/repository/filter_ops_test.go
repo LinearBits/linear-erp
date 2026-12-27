@@ -217,3 +217,11 @@ func TestBuildNumericFilter_ieqIgnoresCaseAndSpaces(t *testing.T) {
 		t.Fatalf("$ieq: got args %#v", args)
 	}
 }
+
+func TestBuildNumericFilter_NoneOfSeveralTexts(t *testing.T) {
+	frags, args, err := buildNumericFilter("status", map[string]any{"$ine": []string{"voided", "cancelled"}}, 3, nil)
+	want := "(status IS NULL OR upper(btrim(status::text)) <> ALL (SELECT upper(btrim(t)) FROM unnest($3::text[]) t))"
+	if err != nil || len(frags) != 1 || frags[0] != want || len(args) != 1 {
+		t.Fatalf("frags = %v, args = %v, err = %v", frags, args, err)
+	}
+}

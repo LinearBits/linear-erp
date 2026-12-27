@@ -75,7 +75,7 @@ func TestRevenueSeriesScope(t *testing.T) {
 	}{
 		{"default revenue chart", false, map[string]any{"entity": "Sale"}, true, nil},
 		{"explicit sum of total", false, map[string]any{"entity": "Sale", "agg": "sum", "valueField": "total", "dateField": "created_at"}, true, nil},
-		{"count of sales", false, map[string]any{"entity": "Sale", "agg": "count"}, false, nil},
+		{"count of sales", false, map[string]any{"entity": "Sale", "agg": "count"}, true, nil},
 		{"other field", false, map[string]any{"entity": "Sale", "valueField": "discount_total"}, false, nil},
 		{"filtered", false, map[string]any{"entity": "Sale", "filters": map[string]any{"cashier_id": "c1"}}, false, nil},
 		{"own-records scope", true, map[string]any{"entity": "Sale"}, true, repository.RowScope{"created_by": "u-own"}},
@@ -86,9 +86,9 @@ func TestRevenueSeriesScope(t *testing.T) {
 			if tc.own {
 				svc.auth = ownScopeAuth{}
 			}
-			scope, ok := svc.revenueSeriesScope(ctx, "company-test", tc.config)
-			if ok != tc.want || !reflect.DeepEqual(scope, tc.wantScope) {
-				t.Fatalf("scope = %v, %v; want %v, %v", scope, ok, tc.wantScope, tc.want)
+			window, _, ok := svc.saleRevenueWindow(ctx, "tenant-test", "company-test", tc.config["entity"].(string), "chart-timeseries", tc.config)
+			if ok != tc.want || !reflect.DeepEqual(window.Scope, tc.wantScope) {
+				t.Fatalf("scope = %v, %v; want %v, %v", window.Scope, ok, tc.wantScope, tc.want)
 			}
 		})
 	}
@@ -124,7 +124,7 @@ func TestQueryWidget_RefusesFiltersAndSortOnUnreadableFields(t *testing.T) {
 		"sort":       {"sort": "-cost_price"},
 		"date field": {"dateField": "cost_price", "period": "30d"},
 	} {
-		if _, err := svc.queryEntityList(ctx, "tenant-test", "company-test", "Product", config); err == nil || !apperr.IsForbidden(err) {
+		if _, err := svc.queryEntityList(ctx, "tenant-test", "company-test", "Product", config, false); err == nil || !apperr.IsForbidden(err) {
 			t.Errorf("list with a %s on a hidden field: %v, want forbidden", name, err)
 		}
 		if _, err := svc.queryEntityAggregate(ctx, "tenant-test", "company-test", "Product", config); err == nil || !apperr.IsForbidden(err) {
@@ -133,7 +133,7 @@ func TestQueryWidget_RefusesFiltersAndSortOnUnreadableFields(t *testing.T) {
 	}
 	out, err := svc.queryEntityList(ctx, "tenant-test", "company-test", "Product", map[string]any{
 		"filters": map[string]any{"name": "Tea"}, "sort": "name",
-	})
+	}, false)
 	if err != nil {
 		t.Fatalf("a filter and sort on a readable field: %v", err)
 	}

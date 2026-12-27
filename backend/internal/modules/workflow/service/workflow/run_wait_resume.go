@@ -224,6 +224,9 @@ func (s *Service) resumedRun(ctx context.Context, row *wftypes.WorkflowExecution
 	if err != nil {
 		return nil, err
 	}
+	if resume.Outputs, err = s.openMaskedOutputs(wait); err != nil {
+		return nil, err
+	}
 	exposeRunInput(row)
 	return &reservedRun{wf: wf, exec: row, env: env, base: base, queued: true, resume: resume}, nil
 }
