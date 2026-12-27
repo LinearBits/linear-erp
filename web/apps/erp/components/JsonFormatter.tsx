@@ -7,7 +7,7 @@ import { CopyButton } from './CopyButton';
 export function NullValue({ className }: { readonly className?: string | undefined }) {
   return (
     <span
-      className={cn('cursor-help font-mono text-[11px] text-ink3 italic', className)}
+      className={cn('cursor-help font-mono text-[12px] text-ink3 italic', className)}
       title="NULL — no value is stored for this field"
       aria-label="Null value"
     >
@@ -20,7 +20,7 @@ export function NullValue({ className }: { readonly className?: string | undefin
 export function EmptyValue({ className }: { readonly className?: string | undefined }) {
   return (
     <span
-      className={cn('cursor-help font-mono text-[11px] text-ink3 italic', className)}
+      className={cn('cursor-help font-mono text-[12px] text-ink3 italic', className)}
       title="Empty string — this field exists with zero characters"
       aria-label="Empty string"
     >
@@ -221,7 +221,7 @@ export function JsonFormatter({
                 onClick={() => setExpandAllToken((t) => t + 1)}
                 className={cn(
                   focusRing,
-                  'rounded px-1.5 py-0.5 text-[11px] text-ink3 hover:bg-panel hover:text-ink',
+                  'rounded px-1.5 py-0.5 text-[12px] text-ink3 hover:bg-panel hover:text-ink',
                 )}
               >
                 Expand
@@ -232,7 +232,7 @@ export function JsonFormatter({
                 onClick={() => setCollapseAllToken((t) => t + 1)}
                 className={cn(
                   focusRing,
-                  'rounded px-1.5 py-0.5 text-[11px] text-ink3 hover:bg-panel hover:text-ink',
+                  'rounded px-1.5 py-0.5 text-[12px] text-ink3 hover:bg-panel hover:text-ink',
                 )}
               >
                 Collapse

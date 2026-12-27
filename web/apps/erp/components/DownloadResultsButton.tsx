@@ -155,7 +155,7 @@ export function DownloadResultsButton({
                   <span className={cn(chromeText.xs, 'block font-medium text-ink')}>
                     {meta.label}
                   </span>
-                  <span className="block text-[11px] text-ink3">{meta.hint}</span>
+                  <span className="block text-[12px] text-ink3">{meta.hint}</span>
                 </span>
               </button>
             );

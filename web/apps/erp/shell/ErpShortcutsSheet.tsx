@@ -99,7 +99,7 @@ function ShortcutList({ groups }: { readonly groups: readonly ShortcutGroup[] })
             {group.keys.map(([key, what]) => (
               <div key={`${key}\u0000${what}`} className="flex items-center gap-3 px-3 py-2">
                 <dt className="w-24 shrink-0">
-                  <kbd className="erp-kbd inline-flex min-h-[20px] min-w-[20px] items-center justify-center rounded border border-border-control bg-surface-75 px-1.5 font-mono text-[11px] leading-none text-foreground-light">
+                  <kbd className="erp-kbd inline-flex min-h-[20px] min-w-[20px] items-center justify-center rounded border border-border-control bg-surface-75 px-1.5 font-mono text-[12px] leading-none text-foreground-light">
                     {key}
                   </kbd>
                 </dt>

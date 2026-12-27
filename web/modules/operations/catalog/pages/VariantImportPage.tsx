@@ -97,7 +97,7 @@ function LatestVariants() {
               >
                 <div className="truncate text-xs font-medium">{textOf(v['name'])}</div>
                 {code && <Barcode value={code} className="mt-1 block h-8 w-full" />}
-                <div className="mt-0.5 truncate font-mono text-[11px]">{code || '—'}</div>
+                <div className="mt-0.5 truncate font-mono text-[12px]">{code || '—'}</div>
               </li>
             );
           })}

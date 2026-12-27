@@ -95,7 +95,7 @@ export function LogsBarChart({
         className,
       )}
     >
-      <div className="mb-1 flex items-center justify-between gap-2 text-[11px] text-ink3">
+      <div className="mb-1 flex items-center justify-between gap-2 text-[12px] text-ink3">
         <span className="font-medium text-ink2">{title}</span>
         <span className="font-mono tabular-nums">max {max.toLocaleString()}</span>
       </div>
@@ -137,7 +137,7 @@ export function LogsBarChart({
       </div>
       {data.length >= 2 && (
         <div
-          className="mt-1 flex justify-between gap-2 text-[10px] text-ink3 tabular-nums"
+          className="mt-1 flex justify-between gap-2 text-[12px] text-ink3 tabular-nums"
           aria-hidden="true"
         >
           <span className="truncate">{data[0]?.label}</span>
