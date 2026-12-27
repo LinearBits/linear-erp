@@ -3,6 +3,7 @@ package crud
 import (
 	"context"
 	"fmt"
+	"slices"
 	"sort"
 	"strings"
 
@@ -64,10 +65,7 @@ func ApplyEntityAction(
 		return nil, apperr.NotFound(strings.TrimSpace(cfg.EntityName), id)
 	}
 
-	working := make(map[string]any, len(stored)+4)
-	for k, v := range stored {
-		working[k] = v
-	}
+	working := copyValue(stored).(map[string]any)
 	if err := fn(ctx, working); err != nil {
 		return nil, err
 	}
@@ -125,6 +123,35 @@ func resolveEntityPersistence(cfg ApplyActionConfig) (entityActionPersistence, e
 		return nil, apperr.Internal(entityName+" has no registered CRUD service", nil)
 	}
 	return svc, nil
+}
+
+// copyValue is v with objects and lists of its own: an action that writes into
+// the row's raw_payload must not change the stored row it is compared with.
+func copyValue(v any) any {
+	switch v := v.(type) {
+	case map[string]any:
+		if v == nil {
+			return v
+		}
+		out := make(map[string]any, len(v)+4)
+		for key, inside := range v {
+			out[key] = copyValue(inside)
+		}
+		return out
+	case []any:
+		out := slices.Clone(v)
+		for i := range out {
+			out[i] = copyValue(out[i])
+		}
+		return out
+	case []map[string]any:
+		out := slices.Clone(v)
+		for i := range out {
+			out[i], _ = copyValue(out[i]).(map[string]any)
+		}
+		return out
+	}
+	return v
 }
 
 // changedFields returns only keys whose value the action changed relative to

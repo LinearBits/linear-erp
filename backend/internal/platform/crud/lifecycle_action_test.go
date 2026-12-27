@@ -2,6 +2,7 @@ package crud
 
 import (
 	"context"
+	"reflect"
 	"strings"
 	"testing"
 
@@ -128,5 +129,31 @@ func TestApplyEntityAction_invalidAction(t *testing.T) {
 	}, "sh-1", "nope")
 	if err == nil || !strings.Contains(err.Error(), "action must be one of: deliver, dispatch") {
 		t.Fatalf("got %v", err)
+	}
+}
+
+// An action that writes into an object of the row, raw_payload most often,
+// changes the row as much as one that replaces it.
+func TestApplyEntityAction_savesWhatChangedInsideAnObject(t *testing.T) {
+	stored := map[string]any{"id": "ts-1", "status": "submitted", "raw_payload": map[string]any{
+		"note": "first", "days": []any{map[string]any{"hours": 8.0}},
+	}}
+	port := &storedRowCRUDPort{row: stored}
+	cfg := timesheetApproval(port)
+	cfg.Actions["approve"] = func(_ context.Context, data map[string]any) error {
+		payload := data["raw_payload"].(map[string]any)
+		payload["note"] = "second"
+		payload["days"].([]any)[0].(map[string]any)["hours"] = 9.0
+		return nil
+	}
+	if _, err := ApplyEntityAction(context.Background(), cfg, "ts-1", "approve"); err != nil {
+		t.Fatal(err)
+	}
+	want := map[string]any{"raw_payload": map[string]any{"note": "second", "days": []any{map[string]any{"hours": 9.0}}}}
+	if len(port.updates) != 1 || !reflect.DeepEqual(port.updates[0], want) {
+		t.Fatalf("saved %v, want %v", port.updates, want)
+	}
+	if was := stored["raw_payload"].(map[string]any); was["note"] != "first" || was["days"].([]any)[0].(map[string]any)["hours"] != 8.0 {
+		t.Fatalf("the action wrote into the stored row: %v", was)
 	}
 }
