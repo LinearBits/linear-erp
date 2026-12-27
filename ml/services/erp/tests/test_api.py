@@ -165,7 +165,9 @@ def test_request_payload_bounds_return_422() -> None:
     assert client.post("/predict/customer.churn", json={"limit": 0}).status_code == 422
     assert client.post("/predict/customer.churn", json={"limit": 5001}).status_code == 422
     assert (
-        client.post("/predict/customer.churn", json={"records": [{} for _ in range(5001)]}).status_code
+        client.post(
+            "/predict/customer.churn", json={"records": [{} for _ in range(5001)]}
+        ).status_code
         == 422
     )
     assert client.post("/train/customer.churn", json={"epochs": 0}).status_code == 422

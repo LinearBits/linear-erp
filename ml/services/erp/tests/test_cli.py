@@ -50,11 +50,15 @@ def test_drift_compares_the_data_that_is_scored(monkeypatch: Any, tmp_path: Any)
     )
 
     def scored(_ctx: TenantCtx) -> Dataset:
-        return Dataset(frame=pd.DataFrame({"x": [9.0]}), spec=FeatureSpec(numeric=["x"]), kind="tabular")
+        return Dataset(
+            frame=pd.DataFrame({"x": [9.0]}), spec=FeatureSpec(numeric=["x"]), kind="tabular"
+        )
 
     def training(_ctx: TenantCtx) -> Dataset:
         raise AssertionError("training rows are months old for a task with a label horizon")
 
-    task = SimpleNamespace(name="customer.churn", prepare_scoring_data=scored, prepare_data=training)
+    task = SimpleNamespace(
+        name="customer.churn", prepare_scoring_data=scored, prepare_data=training
+    )
     monitoring.drift_for_task(task, TenantCtx())
     assert seen[0]["x"].tolist() == [9.0]

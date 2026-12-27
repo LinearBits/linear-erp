@@ -179,9 +179,7 @@ def test_erp_error_falls_back_to_ml(monkeypatch: Any) -> None:
     rec = _Recorder()
     _enable_erp(monkeypatch, rec)
 
-    def boom(
-        sql: str, rows: list[dict[str, Any]], *, tenant_id: str | None = None
-    ) -> int:
+    def boom(sql: str, rows: list[dict[str, Any]], *, tenant_id: str | None = None) -> int:
         raise RuntimeError("read-only role: permission denied")
 
     monkeypatch.setattr(writeback.db, "executemany", boom)
@@ -219,7 +217,9 @@ def test_db_execute_and_executemany_apply_rls(monkeypatch: Any) -> None:
 
     executed.clear()
     rows = [{"id": "c1", "tenant_id": tid}]
-    count = db.executemany("UPDATE customers SET updated_at = now() WHERE id = :id", rows, tenant_id=tid)
+    count = db.executemany(
+        "UPDATE customers SET updated_at = now() WHERE id = :id", rows, tenant_id=tid
+    )
     assert count == 1
     assert "set_config('app.tenant_id'" in executed[0][0]
     assert executed[0][1] == {"tid": tid}
@@ -268,7 +268,11 @@ def test_customer_without_a_cluster_is_not_put_in_the_first_one(monkeypatch: Any
     rec = _Recorder()
     _enable_erp(monkeypatch, rec)
     df = pd.DataFrame(
-        {"customer_id": ["c1", "c2", None], "prediction": [0, float("nan"), 1], "distance": [1.0] * 3}
+        {
+            "customer_id": ["c1", "c2", None],
+            "prediction": [0, float("nan"), 1],
+            "distance": [1.0] * 3,
+        }
     )
     preds = Predictions(df, "customer.segmentation", value_col="prediction", score_col="distance")
     writeback.write("customer.segmentation", preds, _ctx(), "customers.ai_segment*")
@@ -349,7 +353,9 @@ def test_db_fetch_df_distinguishes_schema_error_from_connectivity_error(monkeypa
     monkeypatch.setattr(db, "get_engine", lambda: _FakeEngine())
 
     def raise_programming(*_a: Any, **_k: Any) -> pd.DataFrame:
-        raise ProgrammingError("SELECT bad_col FROM sales", {}, Exception('column "bad_col" does not exist'))
+        raise ProgrammingError(
+            "SELECT bad_col FROM sales", {}, Exception('column "bad_col" does not exist')
+        )
 
     monkeypatch.setattr(db.pd, "read_sql", raise_programming)
     with pytest.raises(db.SchemaError):
