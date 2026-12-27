@@ -8,6 +8,7 @@ import (
 	"github.com/LinearBits/linear-erp/internal/modules/workflow/nodes"
 	wftypes "github.com/LinearBits/linear-erp/internal/modules/workflow/types"
 	"github.com/LinearBits/linear-erp/internal/platform/plugincaps"
+	"github.com/LinearBits/linear-erp/internal/platform/tenant"
 )
 
 // usePolicyAuthz makes authz the package's authorization port for one test.
@@ -118,16 +119,17 @@ func TestShowRunToReader_KeepsTheRunForAReaderWhoMayReadPay(t *testing.T) {
 func TestEventOwnerRules(t *testing.T) {
 	usePolicyAuthz(t, payAuthz(t))
 	ctx := ownerCtx("")
-	if ownerMayViewRecords(ctx, "owner-clerk", probeEntity) {
+	may := func(owner, entityType string) bool { return ownerHolds(ctx, owner, viewRightOf(entityType, "", nil)) }
+	if may("owner-clerk", probeEntity) {
 		t.Fatal("an owner without the record's view permission must be refused")
 	}
-	if !ownerMayViewRecords(ctx, "owner-manager", probeEntity) {
+	if !may("owner-manager", probeEntity) {
 		t.Fatal("an owner holding the record's view permission may receive its events")
 	}
-	if !ownerMayViewRecords(ctx, "owner-clerk", "") || !ownerMayViewRecords(ctx, "", probeEntity) {
+	if !may("owner-clerk", "") || !may("", probeEntity) {
 		t.Fatal("an event about no record, or a workflow without an owner, has nothing to check here")
 	}
-	if !ownerMayViewRecords(ctx, "owner-clerk", "WorkflowExecution") {
+	if !may("owner-clerk", "WorkflowExecution") {
 		t.Fatal("a run event's record has no view permission a tenant user could hold: chaining is not gated by it")
 	}
 	if ownerMayReadPay(ctx, "owner-manager") || !ownerMayReadPay(ctx, "owner-payroll") {
@@ -142,6 +144,48 @@ func TestEventOwnerRules(t *testing.T) {
 	})
 	if len(kept.Payload) != 2 || kept.Payload["entity_id"] != "ps-1" || kept.Payload["entity_type"] != "Payslip" || kept.ActorName != "" {
 		t.Fatalf("a skipped run keeps which record, not the record: %#v", kept)
+	}
+}
+
+// A record only workflows know of is as private as the record it belongs to, or
+// asks for the permission its own pages ask for.
+func TestEventOwnerRules_OfARecordOnlyWorkflowsKnow(t *testing.T) {
+	authz := payAuthz(t)
+	authz.grants["manager:apikey:view"] = true
+	usePolicyAuthz(t, authz)
+	f := newAdapterFixture(t, authz)
+	seedProbes(f.repo)
+	s := &Service{exec: NewExecutor(nodes.Default, nodes.Env{CRUD: f.adapter})}
+	ctx := tenant.WithScope(t.Context(), tenant.Scope{TenantID: "t1", CompanyID: "c1"})
+	file := func(record string) nodes.ERPTriggerData {
+		return nodes.ERPTriggerData{EventType: "entity.created", EntityID: "f1", Payload: map[string]any{
+			"entity_type": "Attachment", "record_type": probeEntity, "record_id": record, "file_name": "note.pdf",
+		}}
+	}
+	key := nodes.ERPTriggerData{EventType: "entity.created", EntityID: "k1", Payload: map[string]any{"entity_type": "ApiKey"}}
+	for name, c := range map[string]struct {
+		owner, refusal string
+		event          nodes.ERPTriggerData
+	}{
+		"a file, by somebody who sees no such record":    {"owner-clerk", "not allowed to view " + probeEntity, file("p1")},
+		"a file on a colleague's record":                 {"owner-rep", "not one the owner of this workflow may see", file("p2")},
+		"a file on the owner's record":                   {"owner-rep", "", file("p1")},
+		"a file, by somebody who sees every record":      {"owner-manager", "", file("p2")},
+		"a key, by somebody who may not see the keys":    {"owner-rep", "not allowed to view ApiKey", key},
+		"a key, by somebody the page of keys is for":     {"owner-manager", "", key},
+		"a request about data nobody here may look into": {"owner-manager", "not allowed to view PrivacyRequest", nodes.ERPTriggerData{EventType: "entity.created", EntityID: "r1", Payload: map[string]any{"entity_type": "PrivacyRequest"}}},
+	} {
+		if _, reason := s.eventAsReadBy(ctx, c.owner, c.event); (reason == "") != (c.refusal == "") || !strings.Contains(reason, c.refusal) {
+			t.Errorf("%s: %q, want %q", name, reason, c.refusal)
+		}
+	}
+
+	run := &wftypes.WorkflowExecution{EntityType: "Attachment", EntityID: "f1", NodeExecutions: []wftypes.NodeExecution{
+		{NodeID: "trigger", Outputs: map[string]any{"payload": file("p1").Payload}},
+	}}
+	showRunToReader(userCtx("u-clerk", "clerk"), run)
+	if run.DataHidden != runDataHiddenRecord || run.NodeExecutions[0].Outputs != nil || !strings.Contains(run.DataHiddenReason, probeEntity) {
+		t.Errorf("the run of a file is shown to somebody who may not see its record: %+v", run)
 	}
 }
 

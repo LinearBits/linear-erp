@@ -8,6 +8,7 @@ import (
 	"fmt"
 	"net/http"
 	"net/url"
+	"slices"
 	"strings"
 	"testing"
 	"time"
@@ -15,6 +16,7 @@ import (
 	"github.com/google/uuid"
 	"github.com/jackc/pgx/v5/pgxpool"
 
+	"github.com/LinearBits/linear-erp/internal/domain/events"
 	"github.com/LinearBits/linear-erp/internal/testutil"
 )
 
@@ -266,5 +268,42 @@ func (c *flowCompany) refused(what string, got answer, key, message string) {
 	c.t.Helper()
 	if got.status != http.StatusUnprocessableEntity || got.message != message || got.details["rule"] != key {
 		c.t.Fatalf("%s: answered %d %q %v, want a refusal by %s: %q\n%s", what, got.status, got.message, got.details, key, message, got.body)
+	}
+}
+
+// text is the one value a query answers.
+func (c *flowCompany) text(sql string, args ...any) string {
+	c.t.Helper()
+	var out *string
+	if err := c.pool.QueryRow(c.t.Context(), sql, args...).Scan(&out); err != nil {
+		c.t.Fatalf("%v\n%s", err, sql)
+	}
+	if out == nil {
+		return ""
+	}
+	return *out
+}
+
+// offers fails unless a workflow on one of these record types, which only
+// workflows know of, is offered exactly the fields that its events carry. The
+// test has caused every kind of event of each by then.
+func (c *flowCompany) offers(types ...string) {
+	c.t.Helper()
+	always := []string{"id", "tenant_id", "company_id", "entity_type", "entity_name", "_actor_id",
+		events.PayloadRecordChange, events.PayloadOldStatus, events.PayloadNewStatus}
+	for _, entity := range types {
+		carried := strings.Fields(c.text(`SELECT string_agg(DISTINCT field, ' ') FROM event_outbox, jsonb_object_keys(payload_json) AS field
+			WHERE tenant_id = $1 AND payload_json->>'entity_type' = $2`, c.tenantID, entity))
+		carried = slices.DeleteFunc(carried, func(name string) bool { return slices.Contains(always, name) })
+		var offered []string
+		fields, _ := c.must("the fields of "+entity, c.ask(http.MethodGet, c.first, c.automation("/record-fields/"+entity), nil), http.StatusOK).data["fields"].([]any)
+		for _, field := range fields {
+			offered = append(offered, fmt.Sprint(field.(map[string]any)["name"]))
+		}
+		slices.Sort(carried)
+		slices.Sort(offered)
+		if !slices.Equal(carried, offered) {
+			c.t.Errorf("%s: a workflow is offered %q and gets %q", entity, offered, carried)
+		}
 	}
 }

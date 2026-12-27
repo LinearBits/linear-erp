@@ -121,15 +121,6 @@ func (f customersFlow) number(sql string, args ...any) float64 {
 	return out
 }
 
-func (f customersFlow) text(sql string, args ...any) string {
-	f.t.Helper()
-	var out string
-	if err := f.pool.QueryRow(f.t.Context(), sql, args...).Scan(&out); err != nil {
-		f.t.Fatalf("%v\n%s", err, sql)
-	}
-	return out
-}
-
 func (f customersFlow) loyaltyTier(customer any) string {
 	f.t.Helper()
 	return f.text(`SELECT COALESCE(max(tier), '') FROM loyalty_accounts WHERE customer_id = $1`, customer)

@@ -34,6 +34,9 @@ func TestAnnouncedRecordTypes_CanStartAWorkflow(t *testing.T) {
 		if announcedAt[kept.Type] == "" {
 			t.Errorf("nothing announces %s: take it out of recordfields.Announced", kept.Type)
 		}
+		if seen, _ := recordfields.SeenBy(kept.Type, map[string]any{kept.WithType: "Customer"}); (seen.Record == "") == (seen.Right == "") {
+			t.Errorf("%s does not say who may see one: name the field with the record it belongs to (With), or a permission (Right)", kept.Type)
+		}
 	}
 	for _, name := range slices.Sorted(maps.Keys(announcedAt)) {
 		if _, served := entityregistry.Get(name); !served && !listed[name] {

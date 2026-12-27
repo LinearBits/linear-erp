@@ -54,6 +54,7 @@ var outboundPayrollKeys = map[string]bool{
 	"amount": true, "rate": true, "maxbase": true,
 	"principal": true, "installmentamount": true, "outstanding": true,
 	"monthpay": true, "daypay": true, "totalpay": true,
+	"costrecovered": true, "advancerecovered": true, "oneofftaxable": true, "commissionpay": true,
 }
 
 var outboundPayrollEntities = map[string]bool{
@@ -124,7 +125,7 @@ func outboundMap(m map[string]any, in outboundContext) map[string]any {
 	for _, k := range []string{"entity_type", "entity_name", "entity"} {
 		if s, ok := m[k].(string); ok {
 			switch name := NormalizeEntity(s); {
-			case name == "employee":
+			case name == "employee", name == "employeechange":
 				in.employee = true
 			case outboundPayrollEntities[name]:
 				in.payroll = true

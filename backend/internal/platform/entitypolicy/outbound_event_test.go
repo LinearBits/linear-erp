@@ -79,9 +79,18 @@ func TestOutboundEventPayloadDropsPayrollAmounts(t *testing.T) {
 
 	slip := OutboundEventPayload("entity.updated", map[string]any{
 		"entity_type": "Payslip", "id": "s1", "base_salary": 6500.0, "tax_amount": 410.0, "total_earnings": 6900.0,
+		"cost_recovered": 81.0, "advance_recovered": 82.0, "one_off_taxable": 83.0, "commission_pay": 84.0,
 		"lines": []any{map[string]any{"name": "Basic", "amount": 6500.0}},
 	})
-	mustNotMention(t, "payslip record", slip, "6500", "410", "6900")
+	mustNotMention(t, "payslip record", slip, "6500", "410", "6900", "81", "82", "83", "84")
+
+	raise := OutboundEventPayload("entity.created", map[string]any{
+		"entity_type": "EmployeeChange", "kind": "pay", "changes": map[string]any{"salary": 7100.0, "overtime_pay": 1.5, "job_title": "Baker"},
+	})
+	mustNotMention(t, "a planned raise", raise, "7100", "1.5")
+	if raise["changes"].(map[string]any)["job_title"] != "Baker" {
+		t.Errorf("a change that is no pay must stay: %v", raise)
+	}
 
 	// "amount" on an invoice is not pay.
 	invoice := OutboundEventPayload("invoice.paid", map[string]any{"entity_type": "Invoice", "amount": 1050.0, "lines": []any{map[string]any{"amount": 525.0}}})
