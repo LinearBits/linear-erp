@@ -12,9 +12,8 @@ import {
 } from '@linearbits/sdk/ui';
 import { erpModulePath } from '@erp/erpPaths';
 import type { ErpEntityField } from '@erp/kit/entity';
-import { collectPages } from '@erp/kit/collectPages';
 import { dayRangeLabel, localIsoDay } from '@erp/kit/days';
-import { countOf, formatList, formatWeekday } from '@erp/kit/format';
+import { countOf, formatCount, formatList, formatWeekday } from '@erp/kit/format';
 import { callErpFunction, createEntity, listEntities } from '@erp-platform/api/client';
 import { invalidateErpResources, useErpResource } from '@erp-platform/api/useErpResource';
 import { useErpCan } from '@erp/hooks/useErpSession';
@@ -48,6 +47,7 @@ import {
   weekOf,
   withoutDays,
 } from '../lib/weekly';
+import { loadSheetEntries } from '../lib/sheetEntries';
 import { LoggedEntries } from './LoggedEntries';
 import { useCompanyWeekend } from './useCompanyWeekend';
 
@@ -73,6 +73,7 @@ export default function WeeklyTimesheetPage() {
     listEntities('Timesheet', { page: 1, size: 50, sort: '-created_at', signal }),
   );
   const sheetRows = sheets.data?.items ?? [];
+  const sheetsTotal = sheets.data?.total ?? 0;
   // Each employee has a timesheet per period: the picker names whose it is.
   const sheetOwners = useRefLabels(EMPLOYEE_REF, sheetRows);
   const sheetIds = useMemo(
@@ -97,24 +98,9 @@ export default function WeeklyTimesheetPage() {
   const projects = useErpResource('entity:Project:weekly', (signal) =>
     listEntities('Project', { page: 1, size: 50, sort: 'name', signal }),
   );
-  // TimesheetEntry cannot be filtered by timesheet on the server (400), so the
-  // newest entries are read and the selected sheet's are picked out here.
   const entries = useErpResource(
     selectedSheetId ? `entity:TimesheetEntry:weekly-sheet:${selectedSheetId}` : null,
-    async (signal) => {
-      const read = await collectPages(
-        (page, size) =>
-          listEntities('TimesheetEntry', {
-            page,
-            size,
-            sort: '-created_at',
-            fields: ['id', 'timesheet_id', 'employee_id', 'work_date', 'hours', 'status', 'source'],
-            signal,
-          }),
-        { maxPages: 5 },
-      );
-      return { items: read.items.filter((entry) => entry['timesheet_id'] === selectedSheetId) };
-    },
+    (signal) => loadSheetEntries([selectedSheetId], signal),
   );
 
   // The Monday week holding the company's today; the approvals queue groups sheets the same way.
@@ -150,7 +136,9 @@ export default function WeeklyTimesheetPage() {
       ? `This timesheet is ${statusText}, so its hours are locked.`
       : submitLocked
         ? `This timesheet is ${statusText}, so it cannot be submitted.`
-        : null;
+        : sheetsTotal > sheetRows.length
+          ? `The newest ${formatCount(sheetRows.length)} of ${countOf(sheetsTotal, 'timesheet')} are listed. Open an older one from the timesheet list.`
+          : null;
   const noSheets = sheets.data !== undefined && sheetRows.length === 0;
   const sheetsLoading = sheets.loading && !sheets.data;
 

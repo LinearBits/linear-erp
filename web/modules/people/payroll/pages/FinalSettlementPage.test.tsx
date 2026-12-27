@@ -2,7 +2,7 @@
 import { cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import { MemoryRouter } from 'react-router-dom';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { callErpFunction } from '@erp-platform/api/client';
+import { callErpFunction, listEntities } from '@erp-platform/api/client';
 import FinalSettlementPage from './FinalSettlementPage';
 
 const state = vi.hoisted(() => ({
@@ -15,7 +15,8 @@ const state = vi.hoisted(() => ({
 }));
 
 vi.mock('@erp/components/useReviewResource', () => ({
-  useReviewResource: (key: string | null) => ({
+  useReviewResource: (key: string | null, load: (signal: AbortSignal) => unknown) => ({
+    load: key?.startsWith('entity:Employee:') && load(new AbortController().signal),
     data: state.error
       ? undefined
       : key?.startsWith('entity:Employee:')
@@ -111,6 +112,9 @@ describe('FinalSettlementPage', () => {
     show(null, '', '');
     expect(screen.getByText('Who is leaving')).toBeTruthy();
     expect(screen.getByText('Mona Ali')).toBeTruthy();
+    expect(vi.mocked(listEntities).mock.lastCall?.[1]?.filter).toMatchObject({
+      include_archived: true,
+    });
   });
 
   it('shows commission still owed, and what pays it', () => {

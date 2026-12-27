@@ -235,6 +235,7 @@ func (s *Service) calculatePayrollRun(ctx context.Context, run payrollRunRef) er
 				"commission_pay":                p.CommissionPay,
 				"is_hourly":                     p.Hourly,
 				"hourly_rate":                   p.HourlyRate,
+				"salary_paid_through":           p.SalaryPaidThrough,
 				"status":                        "draft",
 			}); err != nil {
 				return fmt.Errorf("create payslip for %s: %w", p.EmployeeID, err)

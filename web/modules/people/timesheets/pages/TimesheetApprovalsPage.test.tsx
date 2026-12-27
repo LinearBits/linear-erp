@@ -54,13 +54,17 @@ const staleErrors: Record<string, string> = {};
 
 vi.mock('@erp-platform/api/useErpResource', () => ({
   invalidateErpResources: vi.fn(),
-  useErpResource: (key: string | null) => ({
-    data: key && !errors[key] ? fixtures[key] : undefined,
-    loading: false,
-    error: key ? (errors[key] ?? staleErrors[key] ?? null) : null,
-    reload,
-    updatedAt: READ_AT,
-  }),
+  useErpResource: (asked: string | null) => {
+    const entries = 'entity:TimesheetEntry:timesheets-approvals';
+    const key = asked?.startsWith(entries) ? entries : asked;
+    return {
+      data: key && !errors[key] ? fixtures[key] : undefined,
+      loading: false,
+      error: key ? (errors[key] ?? staleErrors[key] ?? null) : null,
+      reload,
+      updatedAt: READ_AT,
+    };
+  },
 }));
 vi.mock('@erp-platform/api/client', () => ({
   callErpFunction,

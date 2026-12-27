@@ -98,7 +98,10 @@ export function CalculateRunForm({
     runType === 'final' && validRange ? `entity:Employee:left:${periodStart}:${periodEnd}` : null,
     (signal) =>
       listEntities('Employee', {
-        filter: { termination_date: { $gte: periodStart, $lte: periodEnd } },
+        filter: {
+          termination_date: { $gte: periodStart, $lte: periodEnd },
+          include_archived: true,
+        },
         sort: 'termination_date',
         size: 200,
         fields: ['id', 'full_name', 'termination_date'],

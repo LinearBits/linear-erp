@@ -3,6 +3,7 @@ package service
 import (
 	"context"
 	"fmt"
+	"maps"
 	"strings"
 	"time"
 
@@ -87,11 +88,32 @@ func chosenEmployees(employees []map[string]any, ids []string, runType string, p
 	return out, nil
 }
 
-// salaryPaidElsewhere names, per employee, the other live run that already
+// otherSalary is another live run that pays an employee's salary for part of
+// the period, and the last day it pays (zero when its payslip does not say).
+type otherSalary struct {
+	run     string
+	through time.Time
+}
+
+// leaves is the employee as this run pays them: from the day after the ones the
+// other run pays. ok is false when it pays every day they are employed.
+func (o otherSalary) leaves(emp map[string]any, period payrollPeriod) (rest map[string]any, ok bool) {
+	from, to := period.employedWindow(emp)
+	if o.through.IsZero() || !o.through.Before(to) {
+		return emp, false
+	}
+	if !o.through.Before(from) {
+		emp = maps.Clone(emp)
+		emp["hire_date"] = o.through.AddDate(0, 0, 1)
+	}
+	return emp, true
+}
+
+// salaryPaidElsewhere is, per employee, the other live run that already
 // pays their salary for part of the period: a final run for a regular one, a
 // regular or final run for a final one. Nobody is paid the same days twice.
-func salaryPaidElsewhere(ctx context.Context, crudPort plugincaps.CRUDPort, tenantID, companyID, runID, runType string, period payrollPeriod) (map[string]string, error) {
-	out := map[string]string{}
+func salaryPaidElsewhere(ctx context.Context, crudPort plugincaps.CRUDPort, tenantID, companyID, runID, runType string, period payrollPeriod) (map[string]otherSalary, error) {
+	out := map[string]otherSalary{}
 	if runType == types.RunTypeOffCycle {
 		return out, nil
 	}
@@ -139,7 +161,12 @@ func salaryPaidElsewhere(ctx context.Context, crudPort plugincaps.CRUDPort, tena
 				if !ok || strings.EqualFold(mapString(slip, "status"), "cancelled") {
 					continue
 				}
-				out[mapString(slip, "employee_id")] = number
+				emp := mapString(slip, "employee_id")
+				other := otherSalary{run: number, through: out[emp].through}
+				if through, ok := mapDate(slip, "salary_paid_through"); ok && through.After(other.through) {
+					other.through = through
+				}
+				out[emp] = other
 			}
 			if len(page) < int(batch) {
 				break

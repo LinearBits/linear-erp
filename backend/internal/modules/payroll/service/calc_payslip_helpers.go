@@ -103,6 +103,8 @@ func mapDate(m map[string]any, key string) (time.Time, bool) {
 type yearToDate struct {
 	taxable, tax, oneOff float64
 	from, to             time.Time
+	// firstEnd is the last day paid by the first of them.
+	firstEnd time.Time
 }
 
 // yearMonths is the number of months from day from through day to: each day
