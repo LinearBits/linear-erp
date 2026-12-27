@@ -14,7 +14,7 @@
 .erp-record-form__optional > legend {
   padding-inline-end: 0.75rem;
   color: var(--text-2);
-  font-size: 0.8125rem;
+  font-size: max(0.8125rem, 12px);
   font-weight: 500;
 }
 
