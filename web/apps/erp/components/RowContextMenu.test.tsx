@@ -46,13 +46,14 @@ describe('RowContextMenu', () => {
 
   it('returns the focus on Escape and Tab, and stays open while it is scrolled', () => {
     const onClose = vi.fn();
+    const at = { record: { id: 'r1' }, x: 10, y: 10 };
     const menu = (open: boolean) => (
       <>
         <button tabIndex={0} type="button">
           Row
         </button>
         <RowContextMenu
-          state={open ? { record: { id: 'r1' }, x: 10, y: 10 } : null}
+          state={open ? at : null}
           recordTitle="INV-9"
           canEdit
           canDuplicate
@@ -65,7 +66,7 @@ describe('RowContextMenu', () => {
           onAutomations={vi.fn()}
           onRunAction={vi.fn()}
           onDelete={vi.fn()}
-          onClose={onClose}
+          onClose={() => onClose()}
         />
       </>
     );
@@ -75,6 +76,7 @@ describe('RowContextMenu', () => {
       row.focus();
       view.rerender(menu(true));
       expect(document.activeElement?.textContent).toBe('Open details');
+      view.rerender(menu(true));
       fireEvent.scroll(screen.getByRole('menu'));
       expect(onClose).not.toHaveBeenCalled();
       fireEvent.keyDown(document.activeElement!, { key });

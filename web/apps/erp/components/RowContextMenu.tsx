@@ -1,4 +1,4 @@
-import { useEffect, useLayoutEffect, useRef, useState } from 'react';
+import { useEffect, useEffectEvent, useLayoutEffect, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
 import {
   CopyIcon,
@@ -105,20 +105,21 @@ export function RowContextMenu({
     );
   }, [state]);
 
+  const close = useEffectEvent(onClose);
   useEffect(() => {
     if (!state) return undefined;
     const opener = document.activeElement;
     const first = menuRef.current?.querySelector<HTMLButtonElement>('button[role="menuitem"]');
     first?.focus({ preventScroll: true });
     const closeAndReturn = () => {
-      onClose();
+      close();
       if (opener instanceof HTMLElement && opener.isConnected)
         opener.focus({ preventScroll: true });
     };
 
     const onPointerDown = (event: PointerEvent) => {
       if (menuRef.current?.contains(event.target as Node)) return;
-      onClose();
+      close();
     };
     const onKeyDown = (event: KeyboardEvent) => {
       if (event.key === 'Escape') {
@@ -153,7 +154,7 @@ export function RowContextMenu({
     };
     const onScroll = (event: Event) => {
       if (event.target instanceof Node && menuRef.current?.contains(event.target)) return;
-      onClose();
+      close();
     };
 
     window.addEventListener('pointerdown', onPointerDown, true);
@@ -164,7 +165,7 @@ export function RowContextMenu({
       window.removeEventListener('keydown', onKeyDown, true);
       window.removeEventListener('scroll', onScroll, true);
     };
-  }, [state, onClose]);
+  }, [state]);
 
   if (!state) return null;
   const { record } = state;

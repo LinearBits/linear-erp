@@ -229,8 +229,12 @@ export function TaskBoard({
                 onDirtyChange={setDiscussionDirty}
               />
             )}
-            {sheetTab === 'subtasks' && <SubtaskManager parentTaskId={String(discussed.id)} />}
-            {sheetTab === 'time' && <TimeTracker taskId={String(discussed.id)} />}
+            {sheetTab === 'subtasks' && (
+              <SubtaskManager key={String(discussed.id)} parentTaskId={String(discussed.id)} />
+            )}
+            {sheetTab === 'time' && (
+              <TimeTracker key={String(discussed.id)} taskId={String(discussed.id)} />
+            )}
           </div>
         )}
       </Sheet>
