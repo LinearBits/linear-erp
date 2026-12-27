@@ -166,22 +166,25 @@ export default function RequestLeavePage() {
     setError(null);
     setDateError(null);
     try {
-      await callErpFunction('createLeaveRequest', {
-        ...(employeeId ? { employee_id: employeeId } : {}),
-        leave_type_id: leaveTypeId,
-        start_date: `${startDate}T00:00:00Z`,
-        end_date: `${endDate}T00:00:00Z`,
-        reason: reason.trim(),
-      });
+      const booked = await callErpFunction<{ readonly status?: string } | undefined>(
+        'createLeaveRequest',
+        {
+          ...(employeeId ? { employee_id: employeeId } : {}),
+          leave_type_id: leaveTypeId,
+          start_date: `${startDate}T00:00:00Z`,
+          end_date: `${endDate}T00:00:00Z`,
+          reason: reason.trim(),
+        },
+      );
       setSent(true);
       invalidateErpResources('entity:LeaveRequest:');
+      invalidateErpResources('entity:LeaveBalance:');
       invalidateErpResources('hr:my-leave');
-      toast.push(
-        employeeId
-          ? 'Leave requested. It now waits for an approver to decide.'
-          : 'Leave requested. Your approvers will decide it next.',
-        'success',
-      );
+      let next = 'Leave requested. Your approvers will decide it next.';
+      if (employeeId) next = 'Leave requested. It now waits for an approver to decide.';
+      if (booked?.status === 'approved')
+        next = 'Leave approved. Your approval rule asks nobody to decide it.';
+      toast.push(next, 'success');
       void navigate(backTo(employeeId));
     } catch (err) {
       setError(errorText(err, 'Could not send the request.'));

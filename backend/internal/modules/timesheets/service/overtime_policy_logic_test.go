@@ -22,7 +22,7 @@ func (s *stubOvertimePolicyRunner) Execute(_ context.Context, key string, input 
 		return &runner.Result{}, nil
 	}
 	s.inputs = append(s.inputs, input)
-	return &runner.Result{Output: s.out, Trace: map[string]any{"source": "company", "revision": 1}}, nil
+	return &runner.Result{Output: s.out, Trace: map[string]any{"source": "platform"}}, nil
 }
 func (*stubOvertimePolicyRunner) HasTables(context.Context, string) (bool, error)   { return true, nil }
 func (*stubOvertimePolicyRunner) IsPublished(context.Context, string) (bool, error) { return true, nil }
@@ -38,11 +38,11 @@ func TestEvaluateTimesheetOvertimePolicy(t *testing.T) {
 
 	exec.out = map[string]any{"allowed": true, "overtime_threshold_hours": 40.0, "overtime_multiplier": 1.5, "requires_approval": true}
 	res, err := evaluateTimesheetOvertimePolicy(context.Background(), map[string]any{"total_hours": 45.0})
-	if err != nil || !res.usedLogic || res.overtimeMultiplier != 1.5 || !res.requiresApproval {
+	if err != nil || res.limit["overtime_multiplier"] != 1.5 || !res.requiresApproval {
 		t.Fatalf("got res=%+v err=%v", res, err)
 	}
 
-	// End-to-end SubmitTimesheet sums entry hours when total_hours is unset and records overtime_policy in raw_payload.
+	// End-to-end SubmitTimesheet sums entry hours when total_hours is unset. Payroll is not told what the built-in rule answers.
 	exec.inputs = nil
 	repo := testutil.NewMockEntityRepository()
 	repo.Seed("TimesheetEntry", map[string]any{"id": "e1", "timesheet_id": "ts-1", "hours": 25.0})
@@ -56,9 +56,7 @@ func TestEvaluateTimesheetOvertimePolicy(t *testing.T) {
 	if len(exec.inputs) != 1 || exec.inputs[0]["weekly_hours"] != 45.0 {
 		t.Fatalf("expected weekly_hours=45.0 from entries, got %+v", exec.inputs)
 	}
-	raw, _ := tsData["raw_payload"].(map[string]any)
-	pol, _ := raw["overtime_policy"].(map[string]any)
-	if pol["overtime_multiplier"] != 1.5 || pol["requires_approval"] != true {
-		t.Fatalf("expected overtime_policy persisted in raw_payload, got %#v", tsData["raw_payload"])
+	if tsData["status"] != "submitted" || tsData["raw_payload"] != nil {
+		t.Fatalf("expected a submitted timesheet that keeps nothing of the built-in rule, got %#v", tsData)
 	}
 }

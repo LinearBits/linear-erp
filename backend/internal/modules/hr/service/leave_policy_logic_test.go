@@ -13,10 +13,13 @@ import (
 	"github.com/LinearBits/linear-erp/internal/testutil"
 )
 
-// leavePolicyExecutor answers hr.leave.policy as a rule the company published.
+// leavePolicyExecutor answers hr.leave.policy as a rule the company published,
+// or as the built-in one when platform is set.
 type leavePolicyExecutor struct {
-	output map[string]any
-	inputs []map[string]any
+	output   map[string]any
+	decide   func(input map[string]any) map[string]any
+	platform bool
+	inputs   []map[string]any
 }
 
 func (e *leavePolicyExecutor) Execute(_ context.Context, key string, input map[string]any, _ string) (*runner.Result, error) {
@@ -24,10 +27,20 @@ func (e *leavePolicyExecutor) Execute(_ context.Context, key string, input map[s
 		return &runner.Result{}, nil
 	}
 	e.inputs = append(e.inputs, input)
-	return &runner.Result{Output: e.output, Trace: map[string]any{"source": "company", "revision": 4}}, nil
+	output, source := e.output, "company"
+	if e.decide != nil {
+		output = e.decide(input)
+	}
+	if e.platform {
+		source = "platform"
+	}
+	return &runner.Result{Output: output, Trace: map[string]any{"source": source, "revision": 4}}, nil
 }
 func (*leavePolicyExecutor) HasTables(context.Context, string) (bool, error)   { return true, nil }
 func (*leavePolicyExecutor) IsPublished(context.Context, string) (bool, error) { return true, nil }
+func (e *leavePolicyExecutor) Own(_ context.Context, key string) (bool, error) {
+	return key == hrLeavePolicyLogicKey && !e.platform, nil
+}
 
 func leavePolicyRepo() *testutil.MockEntityRepository {
 	repo := testutil.NewMockEntityRepository()
@@ -105,26 +118,60 @@ func TestCreateLeaveRequest_BuiltInPolicyWhenNoRuleRuns(t *testing.T) {
 	}
 }
 
-// Approval draws each calendar year's days from that year's balance, so a
-// request over New Year that one year cannot cover is refused when it is made,
-// although both years together could.
+// Approval draws each calendar year's days from that year's balance. The
+// built-in policy refuses a request over New Year that one year cannot cover,
+// although both years together could; a rule of the company's own is asked about
+// that year.
 func TestCreateLeaveRequest_EachYearCoversItsOwnDays(t *testing.T) {
-	repo := leavePolicyRepo()
-	for year, left := range map[int]float64{2026: 0, 2027: 21} {
-		repo.Seed("LeaveBalance", map[string]any{
-			"id": "lb" + strconv.Itoa(year), "tenant_id": "tenant-test", "company_id": "company-test",
-			"employee_id": "e1", "leave_type_id": "annual", "year": year, "balance": left, "used_days": 21 - left,
+	withinBalance := func(in map[string]any) map[string]any {
+		if in["requested_days"].(float64) > in["balance_available"].(float64) {
+			return map[string]any{"allowed": false, "reason": "over_balance"}
+		}
+		return map[string]any{"allowed": true, "deduct_pay": false}
+	}
+	unpaidOverBalance := func(in map[string]any) map[string]any {
+		return map[string]any{"allowed": true, "deduct_pay": in["requested_days"].(float64) > in["balance_available"].(float64)}
+	}
+	for name, tc := range map[string]struct {
+		rule       leavePolicyExecutor
+		refused    bool
+		deductsPay bool
+	}{
+		"built-in":                     {rule: leavePolicyExecutor{platform: true, output: map[string]any{"allowed": true}}, refused: true},
+		"a rule within the balance":    {rule: leavePolicyExecutor{decide: withinBalance}, refused: true},
+		"a rule that allows it":        {rule: leavePolicyExecutor{output: map[string]any{"allowed": true}}},
+		"a rule that allows it unpaid": {rule: leavePolicyExecutor{decide: unpaidOverBalance}, deductsPay: true},
+	} {
+		t.Run(name, func(t *testing.T) {
+			repo := leavePolicyRepo()
+			for year, left := range map[int]float64{2026: 0, 2027: 21} {
+				repo.Seed("LeaveBalance", map[string]any{
+					"id": "lb" + strconv.Itoa(year), "tenant_id": "tenant-test", "company_id": "company-test",
+					"employee_id": "e1", "leave_type_id": "annual", "year": year, "balance": left, "used_days": 21 - left,
+				})
+			}
+			svc := newLeaveTestService(repo)
+			ctx := testutil.AdminContext(t)
+			runner.Register(&tc.rule)
+			t.Cleanup(func() { runner.Register(nil) })
+			req := types.CreateLeaveRequest{EmployeeID: "e1", LeaveTypeID: "annual", StartDate: day(2026, 12, 28), EndDate: day(2027, 1, 7)}
+			_, previewErr := svc.PreviewLeaveRequest(ctx, req)
+			created, err := svc.CreateLeaveRequest(ctx, req)
+			if tc.refused {
+				for _, err := range []error{previewErr, err} {
+					if err == nil || !strings.Contains(err.Error(), "in 2026") {
+						t.Fatalf("err = %v, want the 2026 balance to refuse it", err)
+					}
+				}
+				return
+			}
+			if previewErr != nil || err != nil {
+				t.Fatalf("the rule allows it: %v, %v", previewErr, err)
+			}
+			row, _ := repo.Get(ctx, "LeaveRequest", created.ID)
+			if payload, _ := row["raw_payload"].(map[string]any); payload["deduct_pay"] != tc.deductsPay {
+				t.Fatalf("raw_payload = %v, want deduct_pay %v", row["raw_payload"], tc.deductsPay)
+			}
 		})
-	}
-	svc := newLeaveTestService(repo)
-	ctx := testutil.AdminContext(t)
-	runner.Register(&leavePolicyExecutor{output: map[string]any{"allowed": true}})
-	t.Cleanup(func() { runner.Register(nil) })
-	req := types.CreateLeaveRequest{EmployeeID: "e1", LeaveTypeID: "annual", StartDate: day(2026, 12, 28), EndDate: day(2027, 1, 7)}
-	if _, err := svc.PreviewLeaveRequest(ctx, req); err == nil || !strings.Contains(err.Error(), "in 2026") {
-		t.Fatalf("preview: err = %v, want the 2026 balance to refuse it", err)
-	}
-	if _, err := svc.CreateLeaveRequest(ctx, req); err == nil || !strings.Contains(err.Error(), "in 2026") {
-		t.Fatalf("request: err = %v, want the 2026 balance to refuse it", err)
 	}
 }

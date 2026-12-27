@@ -12,6 +12,7 @@ import (
 	"github.com/google/uuid"
 
 	"github.com/LinearBits/linear-erp/internal/adapters/repository/postgres"
+	"github.com/LinearBits/linear-erp/internal/platform/crud"
 	apperr "github.com/LinearBits/linear-erp/internal/platform/errors"
 	"github.com/LinearBits/linear-erp/internal/platform/plugincaps"
 	"github.com/LinearBits/linear-erp/internal/platform/tenant"
@@ -79,7 +80,10 @@ func TestPayoutKeySerializesConcurrentRequestsForDifferentEmployees(t *testing.T
 	}
 	ctx = tenant.WithScope(ctx, tenant.Scope{TenantID: tenantID, CompanyID: companyID})
 	finance := &pausedPayoutFinance{entered: make(chan struct{}), release: make(chan struct{}), journalID: journalID}
-	svc := &Service{store: pgPayoutStore{}, txMgr: postgres.NewTxManager(pool), finance: finance, now: time.Now}
+	svc := &Service{
+		store: pgPayoutStore{}, txMgr: postgres.NewTxManager(pool), finance: finance, now: time.Now,
+		crud: crud.NewCRUDPort(testutil.NewMockEntityRepository()),
+	}
 	first := validPayout()
 	first.EmployeeID, first.Method = employeeA, "bank"
 	second := first
@@ -149,7 +153,10 @@ func TestPayoutReplayReportsThePaidTotal(t *testing.T) {
 	ctx = tenant.WithScope(ctx, tenant.Scope{TenantID: tenantID, CompanyID: companyID})
 	finance := &pausedPayoutFinance{entered: make(chan struct{}), release: make(chan struct{}), journalID: journalID}
 	close(finance.release)
-	svc := &Service{store: pgPayoutStore{}, txMgr: postgres.NewTxManager(pool), finance: finance, now: time.Now}
+	svc := &Service{
+		store: pgPayoutStore{}, txMgr: postgres.NewTxManager(pool), finance: finance, now: time.Now,
+		crud: crud.NewCRUDPort(testutil.NewMockEntityRepository()),
+	}
 	req := validPayout()
 	req.EmployeeID, req.Method = employeeID, "bank"
 	first, err := svc.PayoutTips(ctx, req)

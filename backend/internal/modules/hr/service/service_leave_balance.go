@@ -38,7 +38,9 @@ func (s *DefaultService) leaveBalanceRow(ctx context.Context, employeeID, leaveT
 // year, by which a monthly-accruing type's days must have been earned. A paid
 // leave type with no balance row for the year gets one holding the year's
 // entitlement; unpaid leave with no balance row is not capped and draws nothing.
-func (s *DefaultService) drawLeaveBalance(ctx context.Context, employeeID, leaveTypeID string, days float64, year int, asOf time.Time) (float64, error) {
+// overBalance draws what is left when that is less than days: the company's
+// rule allows the leave all the same.
+func (s *DefaultService) drawLeaveBalance(ctx context.Context, employeeID, leaveTypeID string, days float64, year int, asOf time.Time, overBalance bool) (float64, error) {
 	if days <= 0 {
 		return 0, nil
 	}
@@ -55,7 +57,12 @@ func (s *DefaultService) drawLeaveBalance(ctx context.Context, employeeID, leave
 		return 0, err
 	}
 	if days > available {
-		return 0, insufficientLeave(lt, days, year, available)
+		if !overBalance {
+			return 0, insufficientLeave(lt, days, year, available)
+		}
+		if days = available; days <= 0 {
+			return 0, nil
+		}
 	}
 	carryBefore, err := s.leaveCarryIn(ctx, employeeID, lt, year+1)
 	if err != nil {

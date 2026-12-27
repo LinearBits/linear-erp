@@ -4,6 +4,7 @@ import (
 	"context"
 	"fmt"
 	"maps"
+	"slices"
 	"strings"
 
 	"github.com/LinearBits/linear-erp/internal/domain/events"
@@ -146,8 +147,9 @@ func (p *payrollRunPort) applyApprovalOutcome(ctx context.Context, runID, decisi
 }
 
 // refuseWorkflowDecidedRun refuses a direct approval of a run that waits for
-// its approval request, or that an active approval chain covers (it must be
-// submitted to the chain).
+// its approval request, that an active approval chain covers (it must be
+// submitted to the chain), or that the company's own approval rule sends to
+// somebody else.
 func (p *payrollRunPort) refuseWorkflowDecidedRun(ctx context.Context, run map[string]any) error {
 	id := conv.FirstString(run, "id")
 	pending, err := route.LockedPendingApprovalWorkflow(ctx, p.crud, approvalchain.RecordPayrollRun, id)
@@ -165,7 +167,20 @@ func (p *payrollRunPort) refuseWorkflowDecidedRun(ctx context.Context, run map[s
 	if chain != nil {
 		return apperr.Conflict("Request approval for this payroll run: the " + chain.Name + " approval chain decides payroll runs of this amount.")
 	}
-	return nil
+	ruled, err := (route.CompanyRule{}).Names(ctx, approvalchain.RecordPayrollRun)
+	if err != nil || !ruled {
+		return err
+	}
+	scope := tenant.FromContext(ctx)
+	decided := route.PreviewApprovalRoute(ctx, approvalchain.RecordPayrollRun, id, money.Round(net, runDecimals(run)), scope.Role)
+	approvers := approvalchain.WithAdminApprover(decided.ApproverChain)
+	if decided.AutoApprove || slices.ContainsFunc(approvers, func(role string) bool {
+		return approvalchain.RoleSatisfies(role, scope.RoleNames()...)
+	}) {
+		return nil
+	}
+	return apperr.Conflict("Request approval for this payroll run: the approval rule of your company sends payroll runs of this amount to a " +
+		strings.ReplaceAll(strings.Join(approvers, " or "), "_", " ") + ".")
 }
 
 // publishRunMove publishes a run's move from one status to another as its

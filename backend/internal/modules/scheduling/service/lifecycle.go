@@ -18,7 +18,8 @@ import (
 )
 
 // PublishSchedule publishes a draft schedule and all its shifts in one
-// transaction. Publishing a published schedule returns it unchanged.
+// transaction. Publishing a published schedule returns it unchanged. Shifts
+// that break the company's own scheduling.roster_policy are not published.
 func (s *Service) PublishSchedule(ctx context.Context, id string) (map[string]any, error) {
 	ctx, span := observability.StartServiceSpan(ctx, "service.Service.PublishSchedule")
 	defer span.End()
@@ -66,6 +67,9 @@ func (s *Service) PublishSchedule(ctx context.Context, id string) (map[string]an
 			if err := requireSchedulableEmployee(ctx, port, last[emp]); err != nil {
 				return err
 			}
+		}
+		if err := requireRosterPolicyForSchedule(ctx, port, schedule, shifts); err != nil {
+			return err
 		}
 		now := s.deps.Now(ctx).UTC()
 		if err := setShiftStatus(ctx, port, shifts, schedulingtypes.StatusPublished, now); err != nil {

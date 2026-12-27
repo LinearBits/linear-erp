@@ -105,8 +105,8 @@ export default function RosterCheckPage() {
   const can = useErpCan();
   const toast = useToast();
   const [params, setParams] = useSearchParams();
-  const [rest, setRest] = useScreenPref<RestChoice>('restHours', '11', { allowed: REST_CHOICES });
-  const [week, setWeek] = useScreenPref<WeekChoice>('weekHours', '48', { allowed: WEEK_CHOICES });
+  const [rest, setRest] = useScreenPref<RestChoice>('restHours', 'rule', { allowed: REST_CHOICES });
+  const [week, setWeek] = useScreenPref<WeekChoice>('weekHours', 'rule', { allowed: WEEK_CHOICES });
   const [coverFor, setCoverFor] = useState<string | null>(null);
   // Who held the shift when the check ran: the ranking weighs moving it off them.
   const [coverHolder, setCoverHolder] = useState('');
@@ -305,13 +305,19 @@ export default function RosterCheckPage() {
                 label="Rest between days"
                 value={rest}
                 onChange={setRest}
-                options={REST_CHOICES.map((value) => ({ value, label: `${value} h rest` }))}
+                options={REST_CHOICES.map((value) => ({
+                  value,
+                  label: value === 'rule' ? 'Rest by rule' : `${value} h rest`,
+                }))}
               />
               <Segments
                 label="Hours in a week"
                 value={week}
                 onChange={setWeek}
-                options={WEEK_CHOICES.map((value) => ({ value, label: `${value} h week` }))}
+                options={WEEK_CHOICES.map((value) => ({
+                  value,
+                  label: value === 'rule' ? 'Week by rule' : `${value} h week`,
+                }))}
               />
             </>
           }

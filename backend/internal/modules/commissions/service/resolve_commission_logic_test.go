@@ -7,7 +7,7 @@ import (
 )
 
 func TestEvaluateCommissionLogicUnavailable(t *testing.T) {
-	r := evaluateCommissionLogic(t.Context(), "emp-1", "sale-1", 1000)
+	r := evaluateCommissionLogic(t.Context(), commissionCalcInput{EmployeeID: "emp-1", SaleID: "sale-1", Base: 1000}, "")
 	if r.Used {
 		t.Fatalf("expected used=false without logic engine, got %+v", r)
 	}

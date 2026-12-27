@@ -9,12 +9,14 @@ import (
 
 	"github.com/LinearBits/linear-erp/internal/domain/events"
 	tipstypes "github.com/LinearBits/linear-erp/internal/modules/tips/types"
+	"github.com/LinearBits/linear-erp/internal/platform/crud"
 	apperr "github.com/LinearBits/linear-erp/internal/platform/errors"
 	"github.com/LinearBits/linear-erp/internal/platform/journalpost"
 	"github.com/LinearBits/linear-erp/internal/platform/plugincaps"
 	"github.com/LinearBits/linear-erp/internal/platform/pluginkit"
 	"github.com/LinearBits/linear-erp/internal/platform/tenant"
 	"github.com/LinearBits/linear-erp/internal/testutil"
+	"github.com/LinearBits/linear-erp/internal/testutil/authztest"
 )
 
 func validPayout() tipstypes.PayoutTipsRequest {
@@ -186,6 +188,8 @@ func payoutServiceWithDrawer(store *fakeStore, fin *fakeFinance, drawer *fakeDra
 		posOps:  drawer,
 		txMgr:   testutil.NoOpTxManager{},
 		now:     func() time.Time { return time.Date(2026, 9, 21, 10, 0, 0, 0, time.UTC) },
+		crud:    crud.NewCRUDPort(testutil.NewMockEntityRepository()),
+		authz:   authztest.RealAuthorizationPort(),
 	}
 }
 

@@ -1,6 +1,7 @@
 package service
 
 import (
+	"slices"
 	"testing"
 	"time"
 
@@ -84,7 +85,7 @@ func TestWeeklyOvertimeAcrossRuns(t *testing.T) {
 	s := overtimeSettings()
 	s.OvertimeAfterHours, s.OvertimeWeeklyAfter = 24, 40
 	rules := rulesFor(s)
-	if got := rules.weekStart(day(2026, 6, 6)); !got.Equal(day(2026, 5, 31)) { // Saturday belongs to the week of Sunday 31 May
+	if got := rules.calendar.WeekStart(day(2026, 6, 6)); !got.Equal(day(2026, 5, 31)) { // Saturday belongs to the week of Sunday 31 May
 		t.Fatalf("week of Saturday 6 June starts %v", got)
 	}
 	limit := rules.limitOf(nil)
@@ -121,6 +122,40 @@ func TestTheTimesheetRuleSetsLimitAndRate(t *testing.T) {
 	}
 	if got := rules.limitOf(map[string]any{}); *got.daily != 8 || got.multiplier != 1.5 {
 		t.Fatalf("a timesheet the rule did not decide keeps the settings: %+v", got)
+	}
+}
+
+// A rule of the company's own decides day by day: a public holiday paid double
+// leaves the other days of the timesheet at theirs.
+func TestTheTimesheetRuleSetsTheLimitOfADay(t *testing.T) {
+	s := overtimeSettings()
+	s.OvertimeTimesheetRule = true
+	rules := rulesFor(s)
+	of := func(after, times float64) map[string]any {
+		return map[string]any{"overtime_threshold_hours": after, "overtime_multiplier": times}
+	}
+	limit := rules.limitOf(map[string]any{"raw_payload": map[string]any{"overtime_policy": map[string]any{
+		"requires_approval": true, "days": map[string]any{
+			"2026-06-15": of(6, 1.25), "2026-06-17": of(0, 2),
+			"2026-06-22": map[string]any{"overtime_threshold_hours": 7.0}, "2026-06-23": map[string]any{"overtime_multiplier": 2.0},
+		},
+	}}})
+	got := rules.classify(map[time.Time]daySheet{
+		day(2026, 6, 15): {hours: 10, limit: limit},
+		day(2026, 6, 16): {hours: 10, limit: limit}, // not decided: the settings say 8 h
+		day(2026, 6, 17): {hours: 5, limit: limit},
+		day(2026, 6, 22): {hours: 9, limit: limit}, // no rate: the settings say 1.5
+		day(2026, 6, 23): {hours: 3, limit: limit}, // no hours: from the first one
+	}, nil)
+	want := []workedHours{
+		{day: day(2026, 6, 15), hours: 6, multiplier: 1}, {day: day(2026, 6, 15), hours: 4, kind: overtimeHours, multiplier: 1.25},
+		{day: day(2026, 6, 16), hours: 8, multiplier: 1}, {day: day(2026, 6, 16), hours: 2, kind: overtimeHours, multiplier: 1.5},
+		{day: day(2026, 6, 17), hours: 0, multiplier: 1}, {day: day(2026, 6, 17), hours: 5, kind: overtimeHours, multiplier: 2},
+		{day: day(2026, 6, 22), hours: 7, multiplier: 1}, {day: day(2026, 6, 22), hours: 2, kind: overtimeHours, multiplier: 1.5},
+		{day: day(2026, 6, 23), hours: 0, multiplier: 1}, {day: day(2026, 6, 23), hours: 3, kind: overtimeHours, multiplier: 2},
+	}
+	if !slices.Equal(got, want) {
+		t.Fatalf("got  %+v\nwant %+v", got, want)
 	}
 }
 

@@ -72,16 +72,19 @@ type overtimeRules struct {
 }
 
 // overtimeLimit is where overtime starts in a day and in a week, and its rate.
-// A nil limit is none.
+// A nil limit is none. days are the days of a timesheet with a limit of their
+// own, by date.
 type overtimeLimit struct {
 	daily, weekly *float64
 	multiplier    float64
+	days          map[string]overtimeLimit
 }
 
 // limitOf is the overtime limit of a timesheet's hours: the company's settings,
 // or, when the company says so, what the workflow rule
-// timesheets.overtime_policy decided as the timesheet was sent. The rule names
-// one number of hours: up to 24 it is a day's limit, above that a week's.
+// timesheets.overtime_policy decided as the timesheet was sent, for all of it
+// or day by day. The rule names one number of hours: up to 24 it is a day's
+// limit, above that a week's.
 func (r overtimeRules) limitOf(sheet map[string]any) overtimeLimit {
 	s := r.settings
 	limit := overtimeLimit{daily: &s.OvertimeAfterHours, multiplier: s.OvertimeMultiplier}
@@ -96,9 +99,26 @@ func (r overtimeRules) limitOf(sheet map[string]any) overtimeLimit {
 	if !ok {
 		return limit
 	}
+	limit = decidedLimit(decided, limit)
+	days, _ := decided["days"].(map[string]any)
+	limit.days = make(map[string]overtimeLimit, len(days))
+	for day, raw := range days {
+		of, _ := raw.(map[string]any)
+		limit.days[day] = decidedLimit(of, limit)
+	}
+	return limit
+}
+
+// decidedLimit is the limit a rule decided. Hours without a rate are paid at
+// the settings' one, a rate without hours counts from the first hour, and a
+// rule that names neither leaves the settings.
+func decidedLimit(decided map[string]any, settings overtimeLimit) overtimeLimit {
 	after, multiplier := conv.ToFloat64(decided["overtime_threshold_hours"]), conv.ToFloat64(decided["overtime_multiplier"])
 	if multiplier <= 0 {
-		return limit
+		if decided["overtime_threshold_hours"] == nil {
+			return settings
+		}
+		multiplier = settings.multiplier
 	}
 	if after > 24 {
 		return overtimeLimit{weekly: &after, multiplier: multiplier}
@@ -110,6 +130,9 @@ func (r overtimeRules) limitOf(sheet map[string]any) overtimeLimit {
 // the employee already worked in the week; the day's are added to it.
 func (r overtimeRules) split(day time.Time, hours float64, limit overtimeLimit, week *float64) []workedHours {
 	s := r.settings
+	if own, ok := limit.days[day.Format(time.DateOnly)]; ok {
+		limit = own
+	}
 	if s.OvertimeEnabled {
 		if s.OvertimeHolidayMultiplier > 0 && r.calendar.Holidays[day] {
 			return []workedHours{{day: day, hours: hours, kind: holidayHours, multiplier: s.OvertimeHolidayMultiplier}}
@@ -146,7 +169,7 @@ type daySheet struct {
 func (r overtimeRules) classify(unpaid, paid map[time.Time]daySheet) []workedHours {
 	weeks := map[time.Time]*float64{}
 	week := func(day time.Time) *float64 {
-		start := r.weekStart(day)
+		start := r.calendar.WeekStart(day)
 		if weeks[start] == nil {
 			weeks[start] = new(float64)
 		}
@@ -162,19 +185,6 @@ func (r overtimeRules) classify(unpaid, paid map[time.Time]daySheet) []workedHou
 		out = append(out, r.split(day, unpaid[day].hours, unpaid[day].limit, week(day))...)
 	}
 	return out
-}
-
-// weekStart is the first day of day's week: the working day after the weekly
-// days off (Sunday after Friday and Saturday), or Monday when there are none.
-func (r overtimeRules) weekStart(day time.Time) time.Time {
-	first := time.Monday
-	for d := time.Sunday; d <= time.Saturday; d++ {
-		if !r.calendar.Weekend[d] && r.calendar.Weekend[(d+6)%7] {
-			first = d
-			break
-		}
-	}
-	return day.AddDate(0, 0, -(int(day.Weekday()-first)+7)%7)
 }
 
 // needsCalendar reports whether the kind of an hour depends on the day.

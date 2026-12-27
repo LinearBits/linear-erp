@@ -22,6 +22,9 @@ type Service struct {
 	now     func() time.Time
 	// companies reads the company's time zone, which dates the payout journal.
 	companies companyday.CompanyReader
+	// crud reads the sales the tips were left on and the employee they are paid to.
+	crud  plugincaps.CRUDPort
+	authz plugincaps.AuthorizationPort
 }
 
 // New constructs the tips service.
@@ -37,6 +40,8 @@ func New(deps pluginkit.ServiceDeps) *Service {
 		txMgr:     deps.TxMgr,
 		now:       time.Now,
 		companies: deps.CRUD,
+		crud:      deps.CRUD,
+		authz:     pluginkit.AuthorizationFromRegistry(deps.Registry),
 	}
 }
 

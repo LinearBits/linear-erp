@@ -17,7 +17,7 @@
     "name": "large_payout",
     "label": "Large tip payout",
     "description": "Requires manager approval for payouts of 1000 or more.",
-    "input": { "operation": "payout", "tip_amount": 0, "sale_total": 0, "tip_pct": 0, "payout_amount": 1200 },
+    "input": { "operation": "payout", "tip_amount": 1200, "sale_total": 9600, "tip_pct": 12.5, "payout_amount": 1200 },
     "expected": { "allowed": true, "requires_approval": true, "max_tip_pct": 100, "reason": "large_tip_payout" }
   },
   {

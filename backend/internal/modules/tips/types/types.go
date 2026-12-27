@@ -42,6 +42,7 @@ func PluginSpec() entityplugin.Spec {
 		Permissions: []entityplugin.PermissionSpec{
 			{Resource: "tipentry", Actions: []string{"edit"}},
 		},
+		Requires: []pluginkit.Capability{plugincaps.CapAuthorization},
 		Uses: []pluginkit.Capability{
 			pluginkit.Capability(plugincaps.CapFinancePost),
 			pluginkit.Capability(plugincaps.CapPOSSessionOps),

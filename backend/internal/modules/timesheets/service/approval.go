@@ -6,6 +6,7 @@ import (
 	"time"
 
 	"github.com/LinearBits/linear-erp/internal/pkg/conv"
+	"github.com/LinearBits/linear-erp/internal/pkg/money"
 	"github.com/LinearBits/linear-erp/internal/platform/approvalchain"
 	"github.com/LinearBits/linear-erp/internal/platform/crud"
 	"github.com/LinearBits/linear-erp/internal/platform/entityplugin"
@@ -16,9 +17,11 @@ import (
 
 // Timesheet approval and approval chains: an active chain for timesheets
 // whose hour range covers a submitted timesheet routes it through the chain's
-// stages in the Approvals inbox, and the chain's last decision approves or
-// rejects it (applyChainOutcome). A timesheet no chain covers is decided
-// directly by a reviewer (approveTimesheet, rejectTimesheet).
+// stages in the Approvals inbox, or the company's own approval rule when that
+// names timesheets, and the last decision there approves or rejects it
+// (applyChainOutcome). A timesheet neither covers is decided directly by a
+// reviewer (approveTimesheet, rejectTimesheet), unless the company's overtime
+// rule wants its hours approved: the company's default approvers do.
 
 // maxTimesheetEntries bounds how many entries of one timesheet are summed;
 // a timesheet covers a pay period.
@@ -29,17 +32,24 @@ func (s *Service) RegisterApprovalOutcome() {
 	approvalchain.RegisterOutcome(approvalchain.RecordTimesheet, s.applyChainOutcome)
 }
 
-// routeApproval creates the chain request for a timesheet being submitted,
-// when an active chain covers its hours. Neither the employee nor whoever
-// submitted it may decide it. It runs in the submitting transaction.
-func (s *Service) routeApproval(ctx context.Context, data map[string]any) error {
+// timesheetEntries are the entries of the timesheet being submitted.
+func (s *Service) timesheetEntries(ctx context.Context, data map[string]any) ([]map[string]any, error) {
 	id := strings.TrimSpace(conv.AsString(data["id"]))
 	if id == "" || s.deps.CRUD == nil {
-		return nil
+		return nil, nil
 	}
-	entries, err := s.deps.CRUD.ListData(ctx, "TimesheetEntry", map[string]any{"timesheet_id": id, "__skip_total": true}, maxTimesheetEntries, 0)
-	if err != nil {
-		return err
+	return s.deps.CRUD.ListData(ctx, "TimesheetEntry", map[string]any{"timesheet_id": id, "__skip_total": true}, maxTimesheetEntries, 0)
+}
+
+// routeApproval creates the approval request of a timesheet being submitted,
+// when a chain, the company's approval rule or its overtime rule asks for one.
+// Neither the employee nor whoever submitted it may decide it. approved is true
+// when the company's approval rule asks nobody about it. It runs in the
+// submitting transaction.
+func (s *Service) routeApproval(ctx context.Context, data map[string]any, entries []map[string]any, overtime overtimeDecision) (approved bool, err error) {
+	id := strings.TrimSpace(conv.AsString(data["id"]))
+	if id == "" || s.deps.CRUD == nil {
+		return false, nil
 	}
 	hours := approvalHours(entries)
 	requesters := []string{tenant.FromContext(ctx).UserID}
@@ -47,28 +57,73 @@ func (s *Service) routeApproval(ctx context.Context, data map[string]any) error 
 	if employeeID := strings.TrimSpace(conv.AsString(data["employee_id"])); employeeID != "" {
 		employee, err := s.deps.CRUD.Get(ctx, "Employee", employeeID)
 		if err != nil && !apperr.IsNotFound(err) {
-			return err
+			return false, err
 		}
 		requesters = append(requesters, conv.AsString(employee["user_id"]))
 		if name := strings.TrimSpace(conv.AsString(employee["full_name"])); name != "" {
 			reference = name + ", " + reference
 		}
 	}
-	_, err = approvalchain.Route(ctx, s.deps.CRUD, approvalchain.RecordTimesheet, id, reference, hours, requesters, time.Now())
-	return err
+	if len(overtime.reasons) > 0 {
+		reference += " (" + strings.Join(overtime.reasons, ", ") + ")"
+	}
+	now := time.Now()
+	routed, err := approvalchain.Route(ctx, s.deps.CRUD, approvalchain.RecordTimesheet, id, reference, hours, requesters, now)
+	if err != nil || routed != nil {
+		return false, err
+	}
+	if !overtime.needsApproval {
+		// Nobody was routed to: either the company's rule names timesheets and
+		// asks nobody, or it has none that does.
+		return (route.CompanyRule{}).Names(ctx, approvalchain.RecordTimesheet)
+	}
+	_, err = approvalchain.Open(ctx, s.deps.CRUD, overtimeChain(ctx), approvalchain.RecordTimesheet, id, reference, hours, requesters, now)
+	return false, err
 }
 
-// approvalHours are the hours a timesheet pays, as payroll counts them: voided
-// and archived entries do not count, and on a day with a manual entry the
-// attendance-created entry is superseded.
+// overtimeChain asks the company's default approvers.
+func overtimeChain(ctx context.Context) approvalchain.Chain {
+	var approvers []approvalchain.Approver
+	for _, role := range approvalchain.DefaultApproverRoles(ctx, approvalchain.RecordTimesheet) {
+		approvers = append(approvers, approvalchain.Approver{Type: approvalchain.ApproverRole, Role: role})
+	}
+	return approvalchain.Chain{
+		ID: "default:timesheet", Name: "Overtime approval", RecordType: approvalchain.RecordTimesheet, Active: true,
+		Stages: []approvalchain.Stage{{Name: "Approval", Approver: approvers[0], Others: approvers[1:], RequiredApprovals: 1}},
+	}
+}
+
+// approvalHours are the hours a timesheet pays.
 func approvalHours(entries []map[string]any) float64 {
+	var hours float64
+	for _, entry := range countedEntries(entries) {
+		hours += conv.ToFloat64(entry["hours"])
+	}
+	return hours
+}
+
+// hoursByDay are the hours each day pays.
+func hoursByDay(entries []map[string]any) map[time.Time]float64 {
+	out := map[time.Time]float64{}
+	for _, entry := range countedEntries(entries) {
+		if day, ok := entryDate(entry["work_date"]); ok {
+			out[day] = money.Round(out[day]+conv.ToFloat64(entry["hours"]), 2)
+		}
+	}
+	return out
+}
+
+// countedEntries are the entries that pay, as payroll counts them: voided and
+// archived entries do not, and on a day with a manual entry the
+// attendance-created entry is superseded.
+func countedEntries(entries []map[string]any) []map[string]any {
 	manualDays := map[string]bool{}
 	for _, entry := range entries {
 		if entryCounts(entry) && !isAttendanceEntry(entry) {
 			manualDays[conv.AsString(entry["employee_id"])+"|"+entryDay(entry)] = true
 		}
 	}
-	var hours float64
+	var out []map[string]any
 	for _, entry := range entries {
 		if !entryCounts(entry) {
 			continue
@@ -76,9 +131,9 @@ func approvalHours(entries []map[string]any) float64 {
 		if isAttendanceEntry(entry) && manualDays[conv.AsString(entry["employee_id"])+"|"+entryDay(entry)] {
 			continue
 		}
-		hours += conv.ToFloat64(entry["hours"])
+		out = append(out, entry)
 	}
-	return hours
+	return out
 }
 
 func entryCounts(entry map[string]any) bool {

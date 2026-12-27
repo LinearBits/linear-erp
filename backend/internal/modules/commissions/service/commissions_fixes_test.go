@@ -55,7 +55,7 @@ func (f *fakeCRUD) List(_ context.Context, entity string, filters map[string]any
 	for _, r := range f.rows[entity] {
 		match := true
 		for k, v := range filters {
-			if fmt.Sprint(r[k]) != fmt.Sprint(v) {
+			if !strings.HasPrefix(k, "__") && fmt.Sprint(r[k]) != fmt.Sprint(v) {
 				match = false
 				break
 			}
@@ -401,6 +401,8 @@ func entry(id, typ, status string, amount float64, extra map[string]any) map[str
 	return r
 }
 
+func takeBackAll(entryView, float64) float64 { return 100 }
+
 func TestPlanSaleVoid(t *testing.T) {
 	cases := []struct {
 		name       string
@@ -435,7 +437,7 @@ func TestPlanSaleVoid(t *testing.T) {
 	}
 	for _, tc := range cases {
 		t.Run(tc.name, func(t *testing.T) {
-			plan := planSaleVoid(tc.rows, 2)
+			plan := planSaleVoid(tc.rows, 2, takeBackAll)
 			if strings.Join(plan.voidIDs, ",") != strings.Join(tc.wantVoid, ",") {
 				t.Fatalf("void = %v, want %v", plan.voidIDs, tc.wantVoid)
 			}
@@ -725,7 +727,7 @@ func TestCommissionRoundsToCurrencyDecimals(t *testing.T) {
 	}
 	plan := planSaleVoid([]map[string]any{
 		{"id": "e1", "entry_type": "sale", "status": "paid", "commission_amount": 12.3456, "employee_id": "u1", "sale_id": "s1"},
-	}, 3)
+	}, 3, takeBackAll)
 	if len(plan.clawbacks) != 1 || plan.clawbacks[0].Amount != -12.346 {
 		t.Fatalf("void clawback = %+v, want -12.346", plan.clawbacks)
 	}

@@ -11,6 +11,7 @@ import (
 	"github.com/LinearBits/linear-erp/internal/platform/db"
 	apperr "github.com/LinearBits/linear-erp/internal/platform/errors"
 	"github.com/LinearBits/linear-erp/internal/platform/logicengine/route"
+	"github.com/LinearBits/linear-erp/internal/platform/logicinvoke"
 	"github.com/LinearBits/linear-erp/internal/platform/plugincaps"
 	"github.com/LinearBits/linear-erp/internal/platform/tenant"
 )
@@ -18,7 +19,8 @@ import (
 // Leave approval: every leave request is routed through an approval chain
 // in the Approvals inbox, and the chain's last decision approves or rejects
 // it (applyLeaveChainOutcome). An active chain for leave requests whose day
-// range covers the request routes it; otherwise the default leave chain does
+// range covers the request routes it, or the company's own approval rule when
+// that names leave; otherwise the default leave chain does
 // (defaultLeaveChain): the employee's manager, escalating to the company
 // administrators, or the company administrators when the employee has no
 // manager with a user account. Either way approval.requested and
@@ -32,28 +34,47 @@ func (s *DefaultService) registerLeaveApprovalOutcome() {
 	approvalchain.RegisterOutcome(approvalchain.RecordLeaveRequest, s.applyLeaveChainOutcome)
 }
 
+// leaveRuleApprover is recorded as the approver of leave the company's approval
+// rule asks nobody about.
+const leaveRuleApprover = "policy:" + route.ApprovalRouteLogicKey
+
 // routeLeaveApproval creates the chain request for a leave request just
-// created, when an active chain covers its days. Neither the employee nor
+// created, or approves it when the company's approval rule asks nobody about
+// it, and returns the request as it now stands. Neither the employee nor
 // whoever filed it may decide it. It runs in the creating transaction.
-func (s *DefaultService) routeLeaveApproval(ctx context.Context, row map[string]any) error {
+func (s *DefaultService) routeLeaveApproval(ctx context.Context, row map[string]any) (map[string]any, error) {
 	id := conv.AsString(row["id"])
 	employeeID := strings.TrimSpace(conv.AsString(row["employee_id"]))
 	employee, err := s.employeeInScope(ctx, employeeID)
 	if err != nil {
-		return err
+		return nil, err
 	}
 	requesters := []string{tenant.FromContext(ctx).UserID, conv.AsString(employee["user_id"])}
 	reference, days, now := leaveReference(employee, row), conv.ToFloat64(row["days"]), time.Now()
+	ctx, decisions := logicinvoke.WithDecisions(ctx)
 	routed, err := approvalchain.Route(ctx, s.deps.CRUD, approvalchain.RecordLeaveRequest, id, reference, days, requesters, now)
 	if err != nil || routed != nil {
-		return err
+		return row, err
+	}
+	// Nobody was routed to: either the company's rule names leave and asks
+	// nobody, or it has none that does.
+	ruled, err := (route.CompanyRule{}).Names(ctx, approvalchain.RecordLeaveRequest)
+	if err != nil {
+		return nil, err
+	}
+	if ruled {
+		rec, err := leaveRecordOf(row)
+		if err != nil {
+			return nil, err
+		}
+		return s.approveLockedLeave(ctx, rec, leaveRuleApprover, decisions.List()...)
 	}
 	chain, err := s.defaultLeaveChain(ctx, employee, requesters)
 	if err != nil {
-		return err
+		return nil, err
 	}
 	_, err = approvalchain.Open(ctx, s.deps.CRUD, chain, approvalchain.RecordLeaveRequest, id, reference, days, requesters, now)
-	return err
+	return row, err
 }
 
 // Default leave chain: who decides a leave request no stored chain covers.
@@ -150,7 +171,7 @@ func (s *DefaultService) applyLeaveChainOutcome(ctx context.Context, leaveID, de
 		}
 		switch decision {
 		case approvalchain.StatusApproved:
-			_, err = s.approveLockedLeave(txCtx, rec)
+			_, err = s.approveLockedLeave(txCtx, rec, tenant.FromContext(txCtx).UserID)
 		case approvalchain.StatusRejected:
 			_, err = s.rejectLockedLeave(txCtx, rec, reason)
 		default:

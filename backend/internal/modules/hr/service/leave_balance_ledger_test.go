@@ -313,11 +313,11 @@ func TestLeaveCarryOver_FollowsLaterChangesToThePreviousYear(t *testing.T) {
 		}
 	}
 
-	if _, err := svc.drawLeaveBalance(ctx, "e1", "annual", 4, 2030, day(2030, 12, 31)); err != nil {
+	if _, err := svc.drawLeaveBalance(ctx, "e1", "annual", 4, 2030, day(2030, 12, 31), false); err != nil {
 		t.Fatal(err)
 	}
 	check("draw within the cap", 6, 24, 26)
-	if _, err := svc.drawLeaveBalance(ctx, "e1", "annual", 4, 2030, day(2030, 12, 31)); err != nil {
+	if _, err := svc.drawLeaveBalance(ctx, "e1", "annual", 4, 2030, day(2030, 12, 31), false); err != nil {
 		t.Fatal(err)
 	}
 	check("draw into the carry-over", 2, 21, 26)

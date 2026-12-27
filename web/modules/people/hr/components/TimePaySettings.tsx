@@ -144,7 +144,7 @@ export function TimePaySettings({
           </ErpGrid>
           <ErpSwitch
             label="Let the overtime policy rule decide"
-            hint="A timesheet the overtime policy rule in Automation decided uses that rule's hours and rate in place of the daily and weekly ones here. Days off and holidays keep their own rate."
+            hint="Needs an overtime policy rule of your own in Automation. A timesheet that rule decided uses its hours and rate in place of the daily and weekly ones here. A rate set here for days off or holidays still comes first."
             checked={value.overtime_timesheet_rule ?? false}
             disabled={disabled}
             onChange={(next) => onChange('overtime_timesheet_rule', next)}

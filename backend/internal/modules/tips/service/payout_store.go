@@ -17,6 +17,7 @@ type tipRow struct {
 	ID       string
 	Amount   decimal.Decimal
 	Currency string
+	SaleID   string
 }
 
 // payoutSummary is a payout already recorded under a payout id.
@@ -67,7 +68,7 @@ func (s pgPayoutStore) lockUnpaid(ctx context.Context, tenantID, companyID, empl
 		return nil, err
 	}
 	rows, err := tx.Query(ctx, `
-		SELECT id, amount::text, COALESCE(currency, '')
+		SELECT id, amount::text, COALESCE(currency, ''), COALESCE(sale_id, '')
 		FROM tip_entries
 		WHERE tenant_id = $1::uuid AND company_id = $2 AND employee_id = $3
 		  AND tip_date <= $4::date AND status = $5 AND NOT COALESCE(voided, false)
@@ -82,7 +83,7 @@ func (s pgPayoutStore) lockUnpaid(ctx context.Context, tenantID, companyID, empl
 	for rows.Next() {
 		var r tipRow
 		var amount string
-		if err := rows.Scan(&r.ID, &amount, &r.Currency); err != nil {
+		if err := rows.Scan(&r.ID, &amount, &r.Currency, &r.SaleID); err != nil {
 			return nil, err
 		}
 		if r.Amount, err = decimal.NewFromString(amount); err != nil {

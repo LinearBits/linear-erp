@@ -27,8 +27,9 @@ func (s *Service) applyTimesheetTransition(ctx context.Context, spanName string,
 }
 
 // SubmitTimesheet transitions a draft (or rejected, after the owner fixed it)
-// timesheet to submitted, and routes it through the approval chain covering
-// its hours, if one does.
+// timesheet to submitted, and routes it to whoever a chain or a rule of the
+// company asks about its hours, if one does. When the company's approval rule
+// asks nobody it is approved.
 func (s *Service) SubmitTimesheet(ctx context.Context, data map[string]any) error {
 	if err := s.applyTimesheetTransition(ctx, "SubmitTimesheet", data, entityplugin.LifecycleTransition{
 		From:           []string{"draft", "rejected"},
@@ -39,46 +40,55 @@ func (s *Service) SubmitTimesheet(ctx context.Context, data map[string]any) erro
 	}); err != nil {
 		return err
 	}
-	policyCtx, decisions := logicinvoke.WithDecisions(ctx)
-	policyData := data
-	if conv.ToFloat64(data["total_hours"]) <= 0 && s.deps.CRUD != nil {
-		if id := strings.TrimSpace(conv.AsString(data["id"])); id != "" {
-			entries, listErr := s.deps.CRUD.ListData(ctx, "TimesheetEntry", map[string]any{"timesheet_id": id, "__skip_total": true}, maxTimesheetEntries, 0)
-			if listErr != nil {
-				return listErr
-			}
-			if total := approvalHours(entries); total > 0 {
-				policyData = maps.Clone(data)
-				policyData["total_hours"] = total
-			}
-		}
-	}
-	overtimeOutcome, err := evaluateTimesheetOvertimePolicy(policyCtx, policyData)
+	entries, err := s.timesheetEntries(ctx, data)
 	if err != nil {
 		return err
 	}
-	if overtimeOutcome.usedLogic {
-		payload, _ := conv.JSONObject(data["raw_payload"])
-		if payload == nil {
-			payload = map[string]any{}
-		}
-		payload["overtime_policy"] = map[string]any{
-			"overtime_threshold_hours": overtimeOutcome.overtimeThresholdHours,
-			"overtime_multiplier":      overtimeOutcome.overtimeMultiplier,
-			"requires_approval":        overtimeOutcome.requiresApproval,
-		}
-		data["raw_payload"] = payload
+	policyCtx, decisions := logicinvoke.WithDecisions(ctx)
+	overtime, err := s.decideOvertime(policyCtx, data, entries)
+	if err != nil {
+		return err
 	}
+	keepOvertimeDecision(data, overtime.kept)
 	if _, ok := data["rejection_reason"]; ok {
 		data["rejection_reason"] = nil
 	}
-	if err := s.routeApproval(policyCtx, data); err != nil {
+	approved, err := s.routeApproval(policyCtx, data, entries, overtime)
+	if err != nil {
 		return err
 	}
 	if raw, ok := logicinvoke.PayloadWithDecisions(data["raw_payload"], decisions.List()); ok {
 		data["raw_payload"] = raw
 	}
-	return nil
+	if !approved {
+		return nil
+	}
+	return s.applyTimesheetTransition(ctx, "ApproveTimesheet", data, submittedToApproved)
+}
+
+// keepOvertimeDecision writes on a timesheet what the overtime rule decided
+// this time, in place of what it decided when the timesheet was last sent. It
+// writes to a copy: the stored row shares the payload, and a change made in
+// place would not be seen as one.
+func keepOvertimeDecision(data map[string]any, kept map[string]any) {
+	before, _ := conv.JSONObject(data["raw_payload"])
+	if _, had := before["overtime_policy"]; !had && kept == nil {
+		return
+	}
+	payload := make(map[string]any, len(before)+1)
+	maps.Copy(payload, before)
+	delete(payload, "overtime_policy")
+	if kept != nil {
+		payload["overtime_policy"] = kept
+	}
+	data["raw_payload"] = payload
+}
+
+// submittedToApproved approves a timesheet.
+var submittedToApproved = entityplugin.LifecycleTransition{
+	From:        []string{"submitted"},
+	To:          "approved",
+	FromMessage: "only submitted timesheets can be approved",
 }
 
 // ApproveTimesheet transitions a submitted timesheet to approved.
@@ -92,11 +102,7 @@ func (s *Service) ApproveTimesheet(ctx context.Context, data map[string]any) err
 	if err := s.refuseChainedDecision(ctx, data); err != nil {
 		return err
 	}
-	return s.applyTimesheetTransition(ctx, "ApproveTimesheet", data, entityplugin.LifecycleTransition{
-		From:        []string{"submitted"},
-		To:          "approved",
-		FromMessage: "only submitted timesheets can be approved",
-	})
+	return s.applyTimesheetTransition(ctx, "ApproveTimesheet", data, submittedToApproved)
 }
 
 // RejectTimesheet sends a submitted timesheet back to its owner with the
