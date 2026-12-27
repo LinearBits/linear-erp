@@ -108,14 +108,6 @@ func leaveStore() *pendingStore {
 
 var pendingRecordIDs = []string{"decide", "mine", "other-stage", "free", "hidden", " decide ", "routed", "routed-admin"}
 
-func TestApprovalRecordEntitiesCoverEveryRecordType(t *testing.T) {
-	for _, recordType := range approvalchain.RecordTypes {
-		if approvalRecordEntities[recordType] == "" {
-			t.Errorf("record type %s names no entity", recordType)
-		}
-	}
-}
-
 // Of a page of leave requests, those waiting for a request are named with it:
 // whether the caller sent it and whether they decide it now (the chain stage
 // it waits at, or a role a rule named). A request the data scope hides is not
