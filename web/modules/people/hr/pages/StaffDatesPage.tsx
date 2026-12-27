@@ -9,6 +9,7 @@ import { LoadFailed } from '@erp/components/HubParts';
 import { ErpSection, ErpStack, ErpToolbar } from '@erp/components/PageKit';
 import { RefreshButton } from '@erp/components/RefreshButton';
 import { Segments } from '@erp/components/Segments';
+import { LoadFailed as RefreshFailed } from '@erp/components/CommerceBlocks';
 import type { StaffDate } from '../lib/staffDocuments';
 import { StaffDateLine } from '../components/documents/StaffDateLine';
 import { useStaffDates } from '../components/documents/useStaffDocuments';
@@ -83,6 +84,14 @@ export default function StaffDatesPage() {
             <Segments<Ahead> label="Look ahead" value={ahead} onChange={setAhead} options={AHEAD} />
           }
         />
+        {dates.data && dates.lastError && (
+          <RefreshFailed
+            quiet
+            what="the dates that come up"
+            error={dates.lastError}
+            onRetry={dates.reload}
+          />
+        )}
         {dates.error && !dates.data ? (
           <LoadFailed
             title="Could not load the dates that come up."

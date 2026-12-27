@@ -24,6 +24,7 @@ import { Monogram } from '@erp/components/CommerceBlocks';
 import { ErpPage } from '@erp/components/ErpPage';
 import { useFocusRescue } from '@erp/components/focusRescue';
 import { KpiRow } from '@erp/components/HubParts';
+import { LoadFailed as RefreshFailed } from '@erp/components/CommerceBlocks';
 import { RecordLoadFailed } from '@erp/components/RecordLoadFailed';
 import { ErpSection, ErpStack, SplitView } from '@erp/components/PageKit';
 import { RefreshButton } from '@erp/components/RefreshButton';
@@ -180,14 +181,24 @@ export default function PersonPage() {
   }
 
   const companyList = (
-    <CompanyAccessList
-      rows={companyRows}
-      roles={roleRows}
-      loading={!companies.data}
-      error={companies.error}
-      hidden={companiesHidden}
-      onRetry={companies.reload}
-    />
+    <>
+      {companies.data && companies.lastError && !companiesHidden && (
+        <RefreshFailed
+          quiet
+          what="their latest companies"
+          error={companies.lastError}
+          onRetry={companies.reload}
+        />
+      )}
+      <CompanyAccessList
+        rows={companyRows}
+        roles={roleRows}
+        loading={!companies.data}
+        error={companies.data ? null : companies.error}
+        hidden={companiesHidden}
+        onRetry={companies.reload}
+      />
+    </>
   );
   const detailPanels = (canRoles || canSessions) && (
     <ErpStack>
@@ -199,7 +210,7 @@ export default function PersonPage() {
             rows: roleRows,
             loaded: Boolean(roles.data),
             loading: roles.loading || (!roles.data && !roles.error && !user.data),
-            error: roles.error,
+            error: roles.data ? roles.lastError : roles.error,
             reload: roles.reload,
           }}
         />
@@ -212,7 +223,7 @@ export default function PersonPage() {
               rows: sessionRows,
               loaded: Boolean(sessions.data),
               loading: sessions.loading || (!sessions.data && !sessions.error && !user.data),
-              error: sessions.error,
+              error: sessions.data ? sessions.lastError : sessions.error,
               reload: sessions.reload,
             }}
           />

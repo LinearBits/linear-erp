@@ -13,13 +13,16 @@ import (
 // clerk's adjustment above it waits for approval. A role without a limit
 // (managers, owners) keeps none, and a company that never saved the setting
 // keeps the role's built-in limit.
-func (s *DefaultService) withCompanyAdjustmentLimit(ctx context.Context, resolved tenant.ResolvedScope, limits plugincaps.RoleLimits) plugincaps.RoleLimits {
+func (s *DefaultService) withCompanyAdjustmentLimit(ctx context.Context, resolved tenant.ResolvedScope, limits plugincaps.RoleLimits) (plugincaps.RoleLimits, error) {
 	if limits.MaxStockAdjustment <= 0 {
-		return limits
+		return limits, nil
 	}
 	settings, err := inventorysettings.ReadInventory(ctx, s.deps.CRUD, resolved.TenantID, resolved.CompanyID)
-	if err == nil && settings.AdjustmentApprovalQty > 0 {
+	if err != nil {
+		return limits, err
+	}
+	if settings.AdjustmentApprovalQty > 0 {
 		limits.MaxStockAdjustment = settings.AdjustmentApprovalQty
 	}
-	return limits
+	return limits, nil
 }

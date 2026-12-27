@@ -39,7 +39,8 @@ func PluginSpec() entityplugin.Spec {
 		Description: "Commission rules and the commission entries they earn on sales and invoices",
 		Requires:    []pluginkit.Capability{plugincaps.CapAuthorization},
 		// commissions.payroll lets a payroll run pay approved commission.
-		Provides:         []pluginkit.Capability{plugincaps.CapCommissionPayroll},
+		Provides: []pluginkit.Capability{plugincaps.CapCommissionPayroll},
+		// The till is where a commission paid in cash comes out of.
 		Uses:             []pluginkit.Capability{plugincaps.CapFinancePost, plugincaps.CapPOSSessionOps},
 		EnabledByDefault: true,
 		Entities: []entityplugin.EntitySpec{

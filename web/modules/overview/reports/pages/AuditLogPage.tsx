@@ -291,6 +291,9 @@ export default function AuditLogPage() {
 
       {exportNote && <Notice data-print="hide">{exportNote}</Notice>}
 
+      {list.data && list.lastError && (
+        <LoadFailed quiet what="the audit log" error={list.lastError} onRetry={list.reload} />
+      )}
       {listFailed ? (
         <LoadFailedPanel title="The audit log could not load" error={list.error} onRetry={reload} />
       ) : (

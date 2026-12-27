@@ -48,7 +48,11 @@ type leaveFiling struct {
 // more than the balance. It runs in the caller's transaction: the balance
 // rows it reads are locked as approval locks them.
 func (s *DefaultService) enforceLeavePolicy(ctx context.Context, plan leavePlan) (leavePolicyOutcome, error) {
-	out, err := s.askLeavePolicy(ctx, plan, leaveFiling{day: s.companyToday(ctx), byHR: s.bookedByHR(ctx, plan.employeeID)})
+	byHR, err := s.bookedByHR(ctx, plan.employeeID)
+	if err != nil {
+		return leavePolicyOutcome{}, err
+	}
+	out, err := s.askLeavePolicy(ctx, plan, leaveFiling{day: s.companyToday(ctx), byHR: byHR})
 	if err != nil {
 		return out, err
 	}

@@ -110,7 +110,11 @@ func (s *Service) CreateUser(ctx context.Context, input types.CreateUserInput) (
 		Status:           "active",
 		IsVerified:       input.EmailVerified,
 	}
-	if parsedHireDate, err := conv.ParseDate(input.HireDate); err == nil {
+	if strings.TrimSpace(input.HireDate) != "" {
+		parsedHireDate, err := conv.ParseDate(input.HireDate)
+		if err != nil {
+			return nil, apperr.Validation("the hire date must be a date like 2026-03-31").WithDetails(map[string]any{"field": "hire_date"})
+		}
 		user.HireDate = &parsedHireDate
 	}
 

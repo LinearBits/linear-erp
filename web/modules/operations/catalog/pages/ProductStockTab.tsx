@@ -12,6 +12,7 @@ import { ButtonLink } from '@erp/components/ButtonLink';
 import { ErpPanel } from '@erp/components/ErpPage';
 import { LoadFailed, NoMatches } from '@erp/components/HubParts';
 import { ErpColumns, ErpSection, ErpSwitch } from '@erp/components/PageKit';
+import { LoadFailed as RefreshFailed } from '@erp/components/CommerceBlocks';
 import { listedHealth, lowItem, lowItemLine } from '../lib/lowStock';
 import { healthChipTone } from '../lib/product';
 import { TextLink } from '../components/links';
@@ -57,7 +58,15 @@ export function StockByWarehousePanel({ product }: { readonly product: ErpRecord
         </TextLink>
       }
     >
-      {levels.error ? (
+      {levels.data && levels.lastError && (
+        <RefreshFailed
+          quiet
+          what="the latest stock"
+          error={levels.lastError}
+          onRetry={levels.reload}
+        />
+      )}
+      {levels.error && !levels.data ? (
         <PanelError what="stock" error={levels.error} onRetry={levels.reload} />
       ) : !levels.data ? (
         <PanelSkeleton className="h-28" />

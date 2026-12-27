@@ -108,6 +108,38 @@ describe('DocumentDesignerPage', () => {
     expect(layoutName()).toBe('New layout');
   });
 
+  it('starts an unsaved copy of a starter, with its document type', async () => {
+    renderAt('?kind=invoice&from=starter-quotation-proposal');
+    await waitFor(() => expect(layoutName()).toBe('Proposal with Next Steps (copy)'));
+    expect(markup().value).toContain('How to start');
+    expect(screen.getByRole<HTMLSelectElement>('combobox', { name: 'Document' }).value).toBe(
+      'quotation',
+    );
+    expect(getEntity).not.toHaveBeenCalled();
+  });
+
+  it('starts an unsaved copy of a saved template and leaves the saved one alone', async () => {
+    getEntity.mockResolvedValue({
+      id: 't7',
+      name: 'Branded order',
+      category: 'sales_order',
+      content: '<p>Ours</p>',
+    });
+    vi.mocked(createEntity).mockResolvedValue({ id: 't8' });
+    renderAt('?kind=sales_order&from=t7');
+    await waitFor(() => expect(layoutName()).toBe('Branded order (copy)'));
+    fireEvent.click(screen.getByRole('button', { name: 'Save' }));
+    await waitFor(() =>
+      expect(createEntity).toHaveBeenCalledWith('Template', {
+        name: 'Branded order (copy)',
+        category: 'sales_order',
+        content: '<p>Ours</p>',
+        is_active: true,
+      }),
+    );
+    expect(updateEntity).not.toHaveBeenCalled();
+  });
+
   it('asks before opening another layout over unsaved edits', async () => {
     getEntity.mockResolvedValue({
       id: 't2',

@@ -12,6 +12,7 @@ export function SelectField({
   onChange,
   options,
   hideLabel = false,
+  error,
   className,
 }: {
   readonly label: string;
@@ -19,6 +20,7 @@ export function SelectField({
   readonly onChange: (value: string) => void;
   readonly options: readonly SelectChoice[];
   readonly hideLabel?: boolean;
+  readonly error?: string | undefined;
   readonly className?: string | undefined;
 }) {
   const select = (
@@ -35,5 +37,11 @@ export function SelectField({
       ))}
     </select>
   );
-  return hideLabel ? select : <Field label={label}>{select}</Field>;
+  return hideLabel ? (
+    select
+  ) : (
+    <Field label={label} {...(error ? { error } : {})}>
+      {select}
+    </Field>
+  );
 }

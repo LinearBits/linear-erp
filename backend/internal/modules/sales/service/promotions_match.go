@@ -314,7 +314,11 @@ func (e *PromotionEngine) eligiblePromotions(ctx context.Context, in promotionMa
 
 	customerGroupID := ""
 	if in.CustomerID != "" && e.customerLookup != nil {
-		if cust, err := e.customerLookup.GetCustomer(ctx, in.CustomerID); err == nil && cust != nil {
+		cust, err := e.customerLookup.GetCustomer(ctx, in.CustomerID)
+		if err != nil && !apperr.IsClientStatus(err) {
+			return out, logging.LogInfraErrorAndReturn(ctx, "sales.promotions.customer_failed", "sales.promotion_engine", "get_customer", err)
+		}
+		if err == nil && cust != nil {
 			customerGroupID = cust.CustomerGroupID
 		}
 	}
@@ -347,7 +351,11 @@ func (e *PromotionEngine) eligiblePromotions(ctx context.Context, in promotionMa
 
 	now := sellingTime(ctx)
 	loc := companyLocation(ctx, e.repo, in.CompanyID)
-	out.decimals = promotionDecimals(ctx, e.repo, in.CompanyID)
+	decimals, err := promotionDecimals(ctx, e.repo, in.CompanyID)
+	if err != nil {
+		return out, err
+	}
+	out.decimals = decimals
 	out.Applied = make([]types.PromotionMatch, 0)
 	for _, promo := range promos {
 		out.names[promo.ID] = promo.Name

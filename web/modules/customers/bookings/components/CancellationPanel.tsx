@@ -118,6 +118,7 @@ function SettleStep({
         error={tried && reasonNeeded && !form.reason.trim() ? 'Say why.' : undefined}
       >
         <TextArea
+          placeholder="The customer is ill and calls back to rebook."
           rows={2}
           maxLength={500}
           value={form.reason}

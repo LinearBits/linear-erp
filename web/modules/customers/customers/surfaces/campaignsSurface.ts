@@ -12,6 +12,7 @@ export const campaignsSurface = defineEntitySurface({
   resource: 'customercampaign',
   titleField: 'name',
   recordPage: 'campaign',
+  createPage: 'campaign-new',
   defaultSort: '-created_at',
   searchFields: ['name', 'subject'],
   statusTabs: ['draft', 'sending', 'sent', 'stopped'],

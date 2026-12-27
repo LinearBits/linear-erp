@@ -62,7 +62,12 @@ export function RejectExpenseSheet({
         hint="The person who claimed it sees this and can submit it again."
         required
       >
-        <TextArea value={reason} onChange={(e) => onReason(e.target.value)} rows={4} />
+        <TextArea
+          placeholder="The receipt is missing. Please attach it and send it again."
+          value={reason}
+          onChange={(e) => onReason(e.target.value)}
+          rows={4}
+        />
       </Field>
     </Sheet>
   );

@@ -181,3 +181,19 @@ func TestNullIfEmpty(t *testing.T) {
 		t.Fatalf("bytes = %v", got)
 	}
 }
+
+// A NUMERIC column read as text ("5.00") and a smallint count as the number
+// they hold, as the float64 of the same value does.
+func TestToIntReadsDecimalTextAndSmallIntegers(t *testing.T) {
+	for _, tc := range []struct {
+		in   any
+		want int
+	}{
+		{"5.00", 5}, {" 12 ", 12}, {"-3.0", -3}, {json.Number("7.0"), 7}, {json.Number("1e2"), 100},
+		{int16(9), 9}, {int8(-2), -2}, {"9007199254740993", 9007199254740993}, {"", 0}, {"abc", 0}, {"1e400", 0},
+	} {
+		if got := ToInt(tc.in); got != tc.want {
+			t.Errorf("ToInt(%#v) = %d, want %d", tc.in, got, tc.want)
+		}
+	}
+}

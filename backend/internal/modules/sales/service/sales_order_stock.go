@@ -67,14 +67,14 @@ func (s *DefaultService) salesOrderStockMove(ctx context.Context, order, patch m
 // unless a delivery or an invoice names another: the order's own warehouse,
 // else the company's default one (Settings, Sales & CRM), else "".
 func (s *DefaultService) orderWarehouse(ctx context.Context, order map[string]any) (string, error) {
-	if own := s.activeDefaultWarehouse(ctx, order, conv.AsString(order["warehouse_id"])); own != "" {
-		return own, nil
+	if own, err := s.activeDefaultWarehouse(ctx, order, conv.AsString(order["warehouse_id"])); err != nil || own != "" {
+		return own, err
 	}
 	settings, err := salessettings.Load(ctx, s.Repo(), conv.AsString(order["company_id"]))
 	if err != nil {
 		return "", err
 	}
-	return s.activeDefaultWarehouse(ctx, order, settings.DefaultWarehouseID), nil
+	return s.activeDefaultWarehouse(ctx, order, settings.DefaultWarehouseID)
 }
 
 func (s *DefaultService) salesOrderStock(ctx context.Context) (plugincaps.SalesOrderStockPort, error) {

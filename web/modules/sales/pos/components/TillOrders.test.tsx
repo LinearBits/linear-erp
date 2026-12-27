@@ -1,9 +1,12 @@
 // @vitest-environment happy-dom
-import { cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react';
+import { act, cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { OrderDeposits } from '@erp/kit/deposits';
 import { ErpApiError } from '@erp-platform/api/http';
-import { resetErpResourcesForTests } from '@erp-platform/api/useErpResource';
+import {
+  invalidateErpResources,
+  resetErpResourcesForTests,
+} from '@erp-platform/api/useErpResource';
 import type { CartLine } from '../lib/cart';
 import type { TillOrder } from '../lib/tillOrders';
 import { LayawaySheet } from './LayawaySheet';
@@ -197,6 +200,15 @@ describe('orders at the till', () => {
     answers['findTillOrders'] = { items: [], has_more: false, layaway_on: false };
     fireEvent.click(again);
     expect(await screen.findByText('Nothing is waiting')).toBeTruthy();
+  });
+
+  it('keeps the orders on screen when reading them again fails', async () => {
+    openSheet();
+    await screen.findByRole('button', { name: /Mona/ });
+    answers['findTillOrders'] = new Error('The server did not answer');
+    act(() => invalidateErpResources('pos:till-orders:'));
+    expect(await screen.findByText(/latest orders. The server did not answer/)).toBeTruthy();
+    expect(screen.getByRole('button', { name: /Mona/ })).toBeTruthy();
   });
 
   it('cancels goods set aside with the manager’s approval, keeping what was agreed', async () => {

@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useState, useEffect } from 'react';
 import {
   ArrowRightIcon,
   Building2Icon,
@@ -7,12 +7,13 @@ import {
   ExternalLinkIcon,
   MonitorSmartphoneIcon,
 } from 'lucide-react';
-import { Btn, Chip, chromeText, cn, Field, INPUT_CLS } from '@linearbits/sdk/ui';
+import { Btn, Chip, chromeText, cn, Field, INPUT_CLS, useToast } from '@linearbits/sdk/ui';
 import type { ErpWorkspaceSelection } from '@erp-platform/api/session';
 import { humanize } from '@erp/kit/entity';
 import type { ErpWorkspaceSummary } from '@erp/platform/bridgeApi';
 import { buildWorkspaceSubdomainUrl } from '@erp/platform/workspaceSubdomain';
 import { ERP_PATHS } from '@erp/erpPaths';
+import { writeTextToClipboard } from '@erp/components/CopyButton';
 
 export function WorkspaceCard({
   workspace,
@@ -49,6 +50,12 @@ export function WorkspaceCard({
   const companyId = company?.id ?? '';
   const listedCompany = currentCompany ?? (workspace.companies.length === 1 ? company : undefined);
   const [copied, setCopied] = useState(false);
+  const toast = useToast();
+  useEffect(() => {
+    if (!copied) return;
+    const id = window.setTimeout(() => setCopied(false), 1500);
+    return () => window.clearTimeout(id);
+  }, [copied]);
   const companyHosts = workspace.companies.filter((c) => Boolean(c.host));
   const companyHost = company?.host || (companyHosts.length === 0 ? workspace.host : undefined);
   // A single-machine install answers on localhost alone.
@@ -56,13 +63,8 @@ export function WorkspaceCard({
     baseDomain === 'localhost' ? null : buildWorkspaceSubdomainUrl(host, path, { baseDomain });
   const subdomainUrl = companyHost ? ownAddress(companyHost) : null;
   const copyId = async () => {
-    try {
-      await navigator.clipboard.writeText(workspace.tenantId);
-      setCopied(true);
-      window.setTimeout(() => setCopied(false), 1500);
-    } catch {
-      // Ignore clipboard failures
-    }
+    if (await writeTextToClipboard(workspace.tenantId)) setCopied(true);
+    else toast.push('Could not copy the workspace ID.', 'error');
   };
   const initials = workspace.tenantName
     .split(/\s+/)

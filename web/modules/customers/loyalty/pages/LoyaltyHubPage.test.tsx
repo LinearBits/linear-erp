@@ -6,6 +6,7 @@ import { afterEach, describe, expect, it, vi } from 'vitest';
 import { DEFAULT_ERP_PREFS, updateErpPrefs } from '@erp/hooks/useErpPrefs';
 
 const failing = new Set<string>();
+const stale = new Set<string>();
 const EMPTY: Record<string, unknown> = {
   'entity:LoyaltyLedger:hub': { rows: [], capped: false },
   'entity:LoyaltyAccount:hub': {
@@ -28,8 +29,9 @@ vi.mock('@erp-platform/api/useErpResource', () => ({
     const failed = name !== undefined && failing.has(name);
     return {
       data: name && !failed ? answers[name] : undefined,
-      error: failed ? 'Offline' : null,
+      error: failed || (name && stale.has(name)) ? 'Offline' : null,
       errorStatus: null,
+      lastError: failed || (name && stale.has(name)) ? 'Offline' : null,
       loading: false,
       reload: vi.fn(),
       updatedAt: failed ? null : Date.now() - 180_000,
@@ -69,6 +71,7 @@ import LoyaltyHubPage from './LoyaltyHubPage';
 afterEach(() => {
   cleanup();
   failing.clear();
+  stale.clear();
   answers = { ...EMPTY };
   updateErpPrefs(() => DEFAULT_ERP_PREFS);
 });
@@ -134,6 +137,27 @@ describe('LoyaltyHubPage', () => {
     expect(activity.querySelector('time')?.getAttribute('title')).toBeTruthy();
     expect(screen.getByText(/Updated/)).toBeTruthy();
     expect(screen.getByRole('button', { name: 'Refresh' })).toBeTruthy();
+  });
+
+  it('keeps every panel when refreshes fail, and says each once with a retry', () => {
+    answers['entity:LoyaltyAccount:hub'] = {
+      sample: [],
+      leaders: [{ id: 'a1', customer_id: 'c1', tier: 'Gold', total_points: 900 }],
+      tiers: [{ tier: 'Gold', count: 40 }],
+      outstanding: 900,
+      total: 40,
+      active: 40,
+    };
+    stale.add('entity:LoyaltyAccount:hub');
+    stale.add('entity:LoyaltyLedger:hub');
+    renderHub();
+    expect(screen.getByRole('list', { name: 'Members by points balance' }).textContent).toContain(
+      '900 pts',
+    );
+    expect(screen.getByRole('list', { name: 'Members per tier' }).textContent).toContain('40');
+    expect(screen.queryAllByRole('alert')).toHaveLength(0);
+    expect(screen.getAllByText(/^Could not load the latest .* Offline$/)).toHaveLength(2);
+    expect(screen.getAllByRole('button', { name: 'Try again' })).toHaveLength(2);
   });
 
   it('raises a failed accounts read once and keeps the other panels quiet', () => {

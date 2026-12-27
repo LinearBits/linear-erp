@@ -354,6 +354,22 @@ describe('EntityTablePage views', () => {
     await waitFor(() => expect(screen.queryByRole('dialog', { name: 'New order' })).toBeNull());
   });
 
+  it('opens a create link with its template already filled in, once', async () => {
+    const presets = [{ id: 'walk-in', label: 'Walk-in', values: { name: 'Counter sale' } }];
+    renderPage(
+      defineEntitySurface({ ...deletable, allowCreate: true, presets }),
+      '/?new=1&template=walk-in',
+    );
+    const dialog = await screen.findByRole('dialog', { name: 'New order' });
+    await waitFor(() => expect(within(dialog).getByDisplayValue('Counter sale')).toBeTruthy());
+    fireEvent.click(within(dialog).getByRole('button', { name: 'Cancel' }));
+    fireEvent.click(await screen.findByRole('button', { name: /^Discard/ }));
+    await waitFor(() => expect(screen.queryByRole('dialog', { name: 'New order' })).toBeNull());
+    fireEvent.click(screen.getByRole('button', { name: 'New order' }));
+    const again = await screen.findByRole('dialog', { name: 'New order' });
+    expect(within(again).queryByDisplayValue('Counter sale')).toBeNull();
+  });
+
   it('puts New at the end of the filter row, once, with its shortcut and focus return', async () => {
     renderPage(defineEntitySurface({ ...boardSurface, allowCreate: true }));
     await screen.findByText('Order 1');

@@ -9,7 +9,7 @@ import { useErpCan } from '@erp/hooks/useErpSession';
 import { useQueryParam } from '@erp/hooks/useQueryParam';
 import { getEntity } from '@erp-platform/api/client';
 import { useErpResource } from '@erp-platform/api/useErpResource';
-import { backendGraphToCanvas } from '../lib/graph';
+import { backendGraphToCanvas, canvasGraphToBackend } from '../lib/graph';
 import { APPROVAL_GATE_KEY, fetchApprovalGate } from '../lib/logicStudioApproval';
 import { publicationWords } from '../lib/publication';
 import { taggedEntities, withRecordType } from '../lib/recordTags';
@@ -25,6 +25,7 @@ import { DesignerState } from './DesignerState';
 import { InspectorAside, StepInspector, WorkflowPanel } from './Inspector';
 import { Palette } from './Palette';
 import { RevisionsSheet } from './RevisionsSheet';
+import { SaveTemplateButton } from './SaveTemplateButton';
 import { ShortcutsSheet } from './ShortcutsSheet';
 import { buildStepFlags } from './stepFlags';
 import { TestRunSheet } from './TestRunSheet';
@@ -118,6 +119,12 @@ export function WorkflowDesigner({
   const displayEdges = useMemo(() => displayEdgesOf(nodes, edges), [nodes, edges]);
   const nextSteps = useMemo(() => exitChoicesOf(selected, nodes, edges), [selected, nodes, edges]);
 
+  const steps = nodes.filter((n) => n.type !== 'note');
+  const onlyTrigger = steps.length === 0 || (steps.length === 1 && steps[0]?.type === 'trigger');
+  const readGraph = useCallback(
+    () => canvasGraphToBackend({ ...canvas.graphRef.current, view: viewRef.current }),
+    [canvas.graphRef],
+  );
   const saved = async () => !dirty || save();
   const test = async (recordId?: string) => {
     const started = await testRun.start(
@@ -195,6 +202,11 @@ export function WorkflowDesigner({
           onSave={() => void save()}
           onPublish={mayPublish ? () => void writes.publish() : undefined}
           leaveVia={leaveVia}
+          saveTemplate={
+            can('workflows:create') && !onlyTrigger ? (
+              <SaveTemplateButton name={name} readGraph={readGraph} />
+            ) : undefined
+          }
         />
       }
     >

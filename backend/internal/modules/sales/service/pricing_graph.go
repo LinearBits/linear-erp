@@ -23,7 +23,7 @@ func (e *PricingEngine) GetProductBase(ctx context.Context, productID string) (b
 	var raw map[string]any
 	raw, err = e.productRecord(ctx, productID)
 	if err != nil {
-		return 0, nil, 0, apperr.NotFound("product", productID)
+		return 0, nil, 0, catalogReadError(err, "product", productID)
 	}
 	p, err := conv.ToStructResult[types.Product](raw)
 	if err != nil {
@@ -52,7 +52,7 @@ func (e *PricingEngine) ResolveVariantCatalogPrice(ctx context.Context, product 
 	var lookupErr error
 	raw, lookupErr = e.variantRecord(ctx, variantID)
 	if lookupErr != nil {
-		return 0, apperr.NotFound("product_variant", variantID)
+		return 0, catalogReadError(lookupErr, "product_variant", variantID)
 	}
 	return salesdomain.ResolveVariantCatalogUnitPriceFromMaps(product, raw), nil
 }
@@ -94,12 +94,12 @@ func (e *PricingEngine) ApplyPriceList(
 	}
 	customerPriceListID := ""
 	if customerGroupID == "" && customerID != "" {
-		if info, gErr := e.customerLookup.GetCustomer(ctx, customerID); gErr == nil && info != nil {
-			groupID, priceListID := customerPricingFields(customerPricingRow(info))
-			if customerGroupID == "" {
-				customerGroupID = groupID
-			}
-			customerPriceListID = priceListID
+		row, err := e.customerPricingRecord(ctx, customerID)
+		if err != nil {
+			return 0, "", false, err
+		}
+		if row != nil {
+			customerGroupID, customerPriceListID = customerPricingFields(row)
 		}
 	}
 	listCtx := priceListResolveContext{
@@ -154,7 +154,11 @@ func (e *PricingEngine) ApplyCustomerDiscount(ctx context.Context, pricingCtx ma
 	ctx = withPricingRequestCache(ctx)
 	groupID := strings.TrimSpace(stringFromMap(pricingCtx, "customer_group_id"))
 	if groupID == "" {
-		groupID, _ = customerPricingFields(e.customerPricingRecord(ctx, customerID))
+		rec, err := e.customerPricingRecord(ctx, customerID)
+		if err != nil {
+			return 0, "", false, err
+		}
+		groupID, _ = customerPricingFields(rec)
 	}
 	price, source, used := e.standingDiscount(ctx, resolved.TenantID, resolved.CompanyID, customerID, groupID, currentPrice, e.companyNow(ctx, resolved.CompanyID))
 	return price, source, used, nil

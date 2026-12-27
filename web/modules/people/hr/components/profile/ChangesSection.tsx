@@ -162,7 +162,13 @@ export function ChangesSection({
         </ul>
       )}
       {changes.length > SHOWN && (
-        <Btn size="xs" variant="ghost" className="self-start" onClick={() => setAll((v) => !v)}>
+        <Btn
+          size="xs"
+          variant="ghost"
+          className="self-start"
+          aria-expanded={all}
+          onClick={() => setAll((v) => !v)}
+        >
           {all ? 'Show fewer' : `Show all ${changes.length}`}
         </Btn>
       )}

@@ -574,6 +574,7 @@ export function PaymentSheet({
           {notesOpen || notes ? (
             <Field label="Note on the sale">
               <TextInput
+                placeholder="Gift wrapped"
                 value={notes}
                 autoFocus={notesOpen}
                 onChange={(e) => setNotes(e.target.value)}

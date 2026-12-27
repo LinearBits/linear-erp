@@ -417,7 +417,11 @@ func (s *Service) SettleCancellation(ctx context.Context, req SettleCancellation
 			return err
 		}
 		if src, billed := billingSourceOf(before); billed {
-			if port, err := s.refunds(ctx); err == nil {
+			port, ok, err := pluginkit.ResolveOptional(ctx, s.deps.Registry, pluginkit.BookingRefundsCapability)
+			if err != nil {
+				return err
+			}
+			if ok {
 				if _, err := port.BilledBooking(ctx, src, id, true); err != nil {
 					return err
 				}

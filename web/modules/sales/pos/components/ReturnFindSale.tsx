@@ -136,14 +136,15 @@ export function FindSale({
       <h3 className={cn(chromeText.xs, 'm-0 font-semibold tracking-wide text-ink3 uppercase')}>
         {heading}
       </h3>
-      {shown.error ? (
+      {(shown.data ? shown.lastError : shown.error) && (
         <LoadFailed
           quiet
           what={query ? 'the matching sales' : 'this till’s sales'}
-          error={shown.error}
+          error={shown.data ? shown.lastError : shown.error}
           onRetry={shown.reload}
         />
-      ) : shown.loading && rows.length === 0 ? (
+      )}
+      {shown.error && !shown.data ? null : shown.loading && rows.length === 0 ? (
         <div className="flex flex-col gap-1.5">
           {[0, 1, 2].map((i) => (
             <Skeleton

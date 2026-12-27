@@ -242,6 +242,7 @@ export function LineSheet({
         )}
         <Field label="Line note" hint="Gift wrap, special order…">
           <TextInput
+            placeholder="Small scratch on the back"
             value={note}
             autoFocus={edit === 'note'}
             onChange={(e) => setNote(e.target.value)}

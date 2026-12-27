@@ -71,7 +71,7 @@ func RegisterWorkflowRunNotifications(bus *events.Bus, deps pluginkit.ServiceDep
 			return err == nil && found
 		},
 		notes: newNotificationService(deps),
-		existingBatch: func(ctx context.Context, userIDs []string, key string) map[string]bool {
+		existingBatch: func(ctx context.Context, userIDs []string, key string) (map[string]bool, error) {
 			scope := tenant.FromContext(ctx)
 			return findExistingSourceEventRecipients(ctx, deps.DB, scope.TenantID, scope.CompanyID, userIDs, key)
 		},
@@ -121,7 +121,7 @@ type workflowRunNotifier struct {
 	// run's company.
 	active        func(ctx context.Context, userID string) bool
 	notes         notificationCreator
-	existingBatch func(ctx context.Context, userIDs []string, key string) map[string]bool
+	existingBatch func(ctx context.Context, userIDs []string, key string) (map[string]bool, error)
 	exists        func(ctx context.Context, userID, key string) bool
 }
 
@@ -213,7 +213,9 @@ func (n workflowRunNotifier) onFailed(ctx context.Context, e events.Event) error
 	}
 	var alreadyNotified map[string]bool
 	if n.existingBatch != nil {
-		alreadyNotified = n.existingBatch(ctx, recipients, key)
+		if alreadyNotified, err = n.existingBatch(ctx, recipients, key); err != nil {
+			return err
+		}
 	}
 	for _, userID := range recipients {
 		// An event is delivered at least once: a retry finds the row it wrote.

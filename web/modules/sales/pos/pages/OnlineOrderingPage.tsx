@@ -27,6 +27,7 @@ import { RefPicker } from '@erp/components/RefPicker';
 import { RefreshButton } from '@erp/components/RefreshButton';
 import { ConfirmDialog } from '@erp/components/Sheet';
 import { useUnsavedChanges } from '@erp/components/UnsavedChanges';
+import { LoadFailed as RefreshFailed } from '@erp/components/CommerceBlocks';
 import {
   ChoiceList,
   OpeningHoursField,
@@ -125,7 +126,9 @@ export default function OnlineOrderingPage() {
       eyebrow="Point of sale"
       title="Online ordering"
       description="A page of your own where guests order for collection or delivery. The orders arrive at your tills. Guests pay there, or on the page if you let them."
-      actions={<RefreshButton loading={page.loading} onClick={page.reload} />}
+      actions={
+        <RefreshButton loading={page.loading} onClick={page.reload} updatedAt={page.updatedAt} />
+      }
     >
       {page.error && !page.data ? (
         <LoadFailed
@@ -137,6 +140,14 @@ export default function OnlineOrderingPage() {
         <Skeleton className="h-72 w-full max-w-3xl" />
       ) : (
         <ErpStack as="form" onSubmit={(e) => void save(e)} className="max-w-3xl">
+          {page.data && page.lastError && (
+            <RefreshFailed
+              quiet
+              what="the ordering page"
+              error={page.lastError}
+              onRetry={page.reload}
+            />
+          )}
           {error && <ErpFormError>{error}</ErpFormError>}
           {!saved.table_service && (
             <Notice
@@ -273,6 +284,7 @@ export default function OnlineOrderingPage() {
             <ErpGrid min="12rem">
               <Field label="Minutes to prepare" hint="The soonest an order for later can be ready.">
                 <TextInput
+                  placeholder="20"
                   type="number"
                   min="0"
                   max="600"

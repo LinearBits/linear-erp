@@ -147,6 +147,7 @@ export function LogContactSheet({
         )}
         <Field label="Note">
           <TextArea
+            placeholder="Pays on Friday. Asked for a copy of the invoice."
             rows={3}
             value={draft.note}
             maxLength={2000}

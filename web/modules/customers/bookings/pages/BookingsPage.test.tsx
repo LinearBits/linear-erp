@@ -6,6 +6,7 @@ import { afterEach, describe, expect, it, vi } from 'vitest';
 import { DEFAULT_ERP_PREFS, updateErpPrefs } from '@erp/hooks/useErpPrefs';
 import { localIsoDay } from '@erp/kit/days';
 import { formatMoney } from '@erp/kit/format';
+import { listEntities } from '@erp-platform/api/client';
 import { APPOINTMENT_FIELDS } from '../lib/statuses';
 
 const at = (day: string, time: string) => new Date(`${day}T${time}:00`).toISOString();
@@ -31,6 +32,12 @@ const fixtures: Record<string, unknown> = {
 const failing = { appointments: false, stale: false, retrying: false, empty: false };
 const AWAY = 'The server is away.';
 const announce = vi.hoisted(() => vi.fn());
+const loaders = new Map<string, (signal: AbortSignal) => Promise<unknown>>();
+
+vi.mock('@erp-platform/api/client', async (importOriginal) => ({
+  ...(await importOriginal<typeof import('@erp-platform/api/client')>()),
+  listEntities: vi.fn(),
+}));
 
 vi.mock('@linearbits/sdk/ui', async (importOriginal) => ({
   ...(await importOriginal<typeof import('@linearbits/sdk/ui')>()),
@@ -39,8 +46,9 @@ vi.mock('@linearbits/sdk/ui', async (importOriginal) => ({
 
 vi.mock('@erp-platform/api/useErpResource', () => ({
   invalidateErpResources: vi.fn(),
-  useErpResource: (key: string) =>
-    (failing.stale || failing.retrying) && key.startsWith('entity:Appointment:calendar:')
+  useErpResource: (key: string, load: (signal: AbortSignal) => Promise<unknown>) => {
+    loaders.set(key, load);
+    return (failing.stale || failing.retrying) && key.startsWith('entity:Appointment:calendar:')
       ? {
           data: fixtures['entity:Appointment:calendar:'],
           loading: failing.retrying,
@@ -63,7 +71,8 @@ vi.mock('@erp-platform/api/useErpResource', () => ({
               error: null,
               reload: vi.fn(),
               updatedAt: Date.now(),
-            },
+            };
+  },
 }));
 vi.mock('@erp/hooks/useErpSession', () => ({
   useErpBootstrap: () => ({ data: undefined }),
@@ -126,6 +135,25 @@ function Search() {
 const address = () => screen.getByRole('status', { name: 'Address' }).textContent ?? '';
 
 describe('BookingsPage', () => {
+  it.each(['entity:BookingService:bookings-filter', 'entity:Employee:bookings-filter'])(
+    'offers every record in the filter read as %s',
+    async (key) => {
+      vi.mocked(listEntities).mockImplementation(async (_entity, params) => {
+        const { page = 1, size = 1 } = params ?? {};
+        const items = Array.from({ length: 450 }, (_, i) => ({ id: `r${i}` })).slice(
+          (page - 1) * size,
+          page * size,
+        );
+        return { items, total: 450, page, size, hasMore: page * size < 450 };
+      });
+      renderAt('/erp/bookings');
+      const read = (await loaders.get(key)?.(new AbortController().signal)) as {
+        items: readonly unknown[];
+      };
+      expect(read.items).toHaveLength(450);
+    },
+  );
+
   it('lays the week out as columns or an agenda, and filters by status', () => {
     render(
       <MemoryRouter initialEntries={['/erp/bookings?view=week&date=2026-12-01']}>

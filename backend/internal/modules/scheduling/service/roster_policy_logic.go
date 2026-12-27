@@ -194,10 +194,19 @@ func resolveDepartment(row map[string]any, deptNames map[string]string) string {
 // departmentNames are the company's departments by id; none when they cannot
 // be read.
 func departmentNames(ctx context.Context, port plugincaps.CRUDPort, scope rosterScope) map[string]string {
+	names, err := loadDepartmentNames(ctx, port, scope)
+	if err != nil {
+		return map[string]string{}
+	}
+	return names
+}
+
+// loadDepartmentNames reads the company's departments by id.
+func loadDepartmentNames(ctx context.Context, port plugincaps.CRUDPort, scope rosterScope) (map[string]string, error) {
 	names := map[string]string{}
 	rows, err := listAll(ctx, port, "Department", scope.filter(map[string]any{}))
 	if err != nil {
-		return names
+		return nil, err
 	}
 	for _, dept := range rows {
 		if id := strings.TrimSpace(conv.AsString(dept["id"])); id != "" {
@@ -206,7 +215,7 @@ func departmentNames(ctx context.Context, port plugincaps.CRUDPort, scope roster
 			}
 		}
 	}
-	return names
+	return names, nil
 }
 
 func personOf(row map[string]any, deptNames map[string]string) person {
@@ -235,7 +244,10 @@ func employeeNames(ctx context.Context, port plugincaps.CRUDPort, scope rosterSc
 	if err != nil {
 		return nil, nil, err
 	}
-	deptNames := departmentNames(ctx, port, scope)
+	deptNames, err := loadDepartmentNames(ctx, port, scope)
+	if err != nil {
+		return nil, nil, err
+	}
 	out := make(map[string]person, len(rows))
 	for _, row := range rows {
 		if id := conv.AsString(row["id"]); id != "" {

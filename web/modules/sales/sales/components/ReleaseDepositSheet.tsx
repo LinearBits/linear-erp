@@ -241,6 +241,7 @@ export function ReleaseDepositSheet({
         </Field>
         <Field label="Reason" required={keeping} error={errorOf('reason')}>
           <TextArea
+            placeholder="The order was canceled before work started."
             name="reason"
             rows={2}
             maxLength={500}

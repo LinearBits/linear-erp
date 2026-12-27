@@ -20,7 +20,7 @@ import { useActionAvailable } from '@erp/hooks/useErpActionContext';
 import { useErpCan, useErpCurrency } from '@erp/hooks/useErpSession';
 import { ArchivedRibbon } from '@erp/components/ArchivedRibbon';
 import { ButtonLink } from '@erp/components/ButtonLink';
-import { StatusChip } from '@erp/components/CommerceBlocks';
+import { StatusChip, LoadFailed as RefreshFailed } from '@erp/components/CommerceBlocks';
 import { CustomFieldsSection } from '@erp/components/CustomFields';
 import { ErpFormError } from '@erp/components/ErpFormError';
 import { ErpPage } from '@erp/components/ErpPage';
@@ -308,6 +308,9 @@ export default function ReturnRequestPage() {
           padded
           collapsible={false}
         >
+          {goods.data && goods.lastError && (
+            <RefreshFailed quiet what="the goods" error={goods.lastError} onRetry={goods.reload} />
+          )}
           {goods.error && !goods.data ? (
             <LoadFailed
               title="Could not load the goods."

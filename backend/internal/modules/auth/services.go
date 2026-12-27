@@ -96,11 +96,6 @@ func WithEmailService(e *platformemail.Service) Option {
 	return func(o *options) { o.emailSvc = e }
 }
 
-// WithRateLimiter sets the rate limiter.
-func WithRateLimiter(rl RateLimiter) Option {
-	return func(o *options) { o.rateLimiter = rl }
-}
-
 // WithAuthTokenStore sets the store for password-reset and email-verification
 // tokens.
 func WithAuthTokenStore(st credentials.TokenStore) Option {

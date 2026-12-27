@@ -346,11 +346,11 @@ func (s *DefaultService) normalizeGiftCardUpdate(ctx context.Context, id string,
 		// value with no ledger row while the liability stays on the books. A
 		// lost or stolen card is replaced, which moves the balance to a new one.
 		if current != nil && strings.EqualFold(current.Status, "ACTIVE") && status != "ACTIVE" && current.CurrentBalance > 0.000001 {
-			return apperr.Conflict(fmt.Sprintf("the gift card still holds %.2f; replace it to move the balance to a new card, or let it be spent before cancelling", current.CurrentBalance))
+			return apperr.Conflict(fmt.Sprintf("the gift card still holds %s; replace it to move the balance to a new card, or let it be spent before cancelling", money.Text(current.CurrentBalance, money.Decimals(current.Currency))))
 		}
 		// An expired card's value leaves the books through breakage only.
 		if current != nil && strings.EqualFold(current.Status, "EXPIRED") && status == "CANCELLED" && current.CurrentBalance > 0.000001 {
-			return apperr.Conflict(fmt.Sprintf("the expired gift card still holds %.2f; recognize expired balances as income first, or extend its expiry so it can be spent", current.CurrentBalance))
+			return apperr.Conflict(fmt.Sprintf("the expired gift card still holds %s; recognize expired balances as income first, or extend its expiry so it can be spent", money.Text(current.CurrentBalance, money.Decimals(current.Currency))))
 		}
 		data["status"] = status
 	}

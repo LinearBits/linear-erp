@@ -1,6 +1,14 @@
-import { useMemo, useState, type FormEvent, type ReactNode } from 'react';
+import { useEffect, useMemo, useRef, useState, type FormEvent, type ReactNode } from 'react';
 import { useNavigate } from 'react-router-dom';
-import { ArrowLeftIcon, PlayIcon, SaveIcon, SearchXIcon, Wand2Icon } from 'lucide-react';
+import {
+  ArrowLeftIcon,
+  BookmarkPlusIcon,
+  LayoutTemplateIcon,
+  PlayIcon,
+  SaveIcon,
+  SearchXIcon,
+  Wand2Icon,
+} from 'lucide-react';
 import {
   announce,
   Btn,
@@ -14,7 +22,7 @@ import { entityNoun, humanize, startCase } from '@erp/kit/entity';
 import { invalidateErpResources, useErpResource } from '@erp-platform/api/useErpResource';
 import { useErpCan, useErpCompanyId, useErpSession } from '@erp/hooks/useErpSession';
 import { ButtonLink } from '@erp/components/ButtonLink';
-import { ErpFormError } from '@erp/components/ErpFormError';
+import { ErpFormError, focusFirstInvalid } from '@erp/components/ErpFormError';
 import { ErpPage } from '@erp/components/ErpPage';
 import { LoadFailed } from '@erp/components/HubParts';
 import { ErpGrid, ErpSection, ErpStack, ErpSwitch, SplitView } from '@erp/components/PageKit';
@@ -39,15 +47,18 @@ import {
 import {
   buildWidgetConfig,
   draftFromInstance,
+  isLimitUnset,
   newWidgetDraft,
   sameDraft,
   withEntity,
   type WidgetDraft,
   type WidgetSpec,
 } from '../lib/widgetSpec';
+import { draftFromPreset, widgetPreset, type WidgetPreset } from '../lib/widgetPresets';
 import { JsonBlock } from '../components/JsonBlock';
 import { SelectField, type SelectChoice } from '../components/SelectField';
 import { WidgetSourceFields } from '../components/WidgetSourceFields';
+import { useWidgetPresets } from '../hooks/useWidgetPresets';
 
 const PAGE_CHOICES: readonly SelectChoice[] = WIDGET_PAGE_OPTIONS.map((page) => ({
   value: page.key,
@@ -88,6 +99,7 @@ export default function WidgetBuilderPage() {
   const [instanceParam] = useQueryParam('instance', '');
   const [surfaceParam] = useQueryParam('dashboard', '');
   const [typeParam] = useQueryParam('type', '');
+  const [presetParam] = useQueryParam('preset', '');
   const navigate = useNavigate();
   const modules = useRegisteredModules();
   const session = useErpSession();
@@ -99,9 +111,11 @@ export default function WidgetBuilderPage() {
 
   const instanceId = instanceParam.trim() || undefined;
   const fromSurface = surfaceParam.trim() || 'main';
-  const [draft, setDraft] = useState<WidgetDraft>(() =>
-    newWidgetDraft(fromSurface, typeParam.trim() || 'kpi-metric'),
-  );
+  const [draft, setDraft] = useState<WidgetDraft>(() => {
+    const blank = newWidgetDraft(fromSurface, typeParam.trim() || 'kpi-metric');
+    const ready = instanceId ? undefined : widgetPreset(presetParam.trim());
+    return ready ? draftFromPreset(ready.payload, blank) : blank;
+  });
   const [baseline, setBaseline] = useState(draft);
   const [hydratedId, setHydratedId] = useState<string | null>(null);
   const { dashboardKey, widgetType, title, spec, drillDownPage, defaultSize, visibleDefault } =
@@ -113,6 +127,12 @@ export default function WidgetBuilderPage() {
   const [previewError, setPreviewError] = useState<string | null>(null);
   const [previewing, setPreviewing] = useState(false);
   const [previewOpen, setPreviewOpen] = useScreenPref<boolean>(PREVIEW_PREF, true);
+  const source = useRef<HTMLDivElement>(null);
+  /** How often an unfinished limit was held back; each time the form points at it again. */
+  const [limitAsked, setLimitAsked] = useState(0);
+  useEffect(() => {
+    if (limitAsked > 0) focusFirstInvalid(source.current, { ariaOnly: true });
+  }, [limitAsked]);
 
   const moduleCode = moduleCodeForSurface(dashboardKey);
   const typesRes = useErpResource(
@@ -140,6 +160,18 @@ export default function WidgetBuilderPage() {
   const { guard, prompt } = useUnsavedChanges(dirty, {
     body: 'This widget has edits that have not been saved.',
   });
+  const presets = useWidgetPresets({
+    draft,
+    onPick: (preset: WidgetPreset) => {
+      setDraft((current) => draftFromPreset(preset.payload, current));
+      setPreviewResult(null);
+      setPreviewError(null);
+      toast.push(`Filled in from “${preset.title}”. Nothing is saved yet.`, 'success', {
+        label: 'Undo',
+        onClick: () => setDraft(draft),
+      });
+    },
+  });
   const setField =
     <K extends keyof WidgetDraft>(key: K) =>
     (value: WidgetDraft[K]) =>
@@ -157,6 +189,7 @@ export default function WidgetBuilderPage() {
     startCase(entityNoun(spec.entity));
   const isNav = isNavigationWidgetType(widgetType);
   const config = useMemo(() => buildWidgetConfig(widgetType, spec), [widgetType, spec]);
+  const limitUnset = !isNav && isLimitUnset(spec);
   const setSpecField = <K extends keyof WidgetSpec>(key: K, value: WidgetSpec[K]) =>
     setDraft((current) => ({
       ...current,
@@ -174,6 +207,7 @@ export default function WidgetBuilderPage() {
 
   const handlePreview = async () => {
     if (!tenantId) return;
+    if (limitUnset) return setLimitAsked((times) => times + 1);
     // The answer only shows in the preview, so bring it back if it was hidden.
     setPreviewOpen(true);
     setPreviewing(true);
@@ -198,6 +232,7 @@ export default function WidgetBuilderPage() {
   const handleSave = async (e: FormEvent) => {
     e.preventDefault();
     if (!canConfigure || !tenantId || busy) return;
+    if (limitUnset) return setLimitAsked((times) => times + 1);
     const cleanTitle = title.trim() || `${records}: ${typeTitle}`;
     setBusy(true);
     setSaveError(null);
@@ -316,6 +351,22 @@ export default function WidgetBuilderPage() {
                 </ErpFormError>
               )}
 
+              {!instanceId && (
+                <div className="flex flex-wrap items-center justify-between gap-2 rounded-[var(--radius)] border border-edge bg-panel2/40 p-[var(--erp-panel-pad,0.75rem)]">
+                  <p className="m-0 min-w-0 flex-1 basis-56 text-[13px] text-ink2">
+                    Start from a widget that is already filled in, then change what you like.
+                  </p>
+                  <Btn
+                    type="button"
+                    icon={<LayoutTemplateIcon aria-hidden="true" className="size-3.5" />}
+                    aria-haspopup="dialog"
+                    onClick={presets.open}
+                  >
+                    Ready widgets
+                  </Btn>
+                </div>
+              )}
+
               <ErpGrid min="13rem" fit>
                 <SelectField
                   label="Dashboard"
@@ -348,7 +399,18 @@ export default function WidgetBuilderPage() {
                   options={PAGE_CHOICES}
                 />
               ) : (
-                <WidgetSourceFields widgetType={widgetType} spec={spec} onChange={setSpecField} />
+                <div ref={source}>
+                  <WidgetSourceFields
+                    widgetType={widgetType}
+                    spec={spec}
+                    limitError={
+                      limitAsked > 0 && limitUnset
+                        ? 'Choose which one, or set the limit back to every record.'
+                        : undefined
+                    }
+                    onChange={setSpecField}
+                  />
+                </div>
               )}
 
               <ErpGrid min="11rem" fit align="start">
@@ -377,6 +439,15 @@ export default function WidgetBuilderPage() {
                 <Btn
                   type="button"
                   variant="ghost"
+                  className="me-auto"
+                  icon={<BookmarkPlusIcon aria-hidden="true" className="size-3.5" />}
+                  onClick={presets.saveCurrent}
+                >
+                  Save as template
+                </Btn>
+                <Btn
+                  type="button"
+                  variant="ghost"
                   icon={<PlayIcon className="size-3.5" />}
                   disabled={!tenantId}
                   loading={previewing}
@@ -398,6 +469,7 @@ export default function WidgetBuilderPage() {
           )}
         </ErpSection>
       </SplitView>
+      {presets.dialogs}
       {prompt}
     </ErpPage>
   );

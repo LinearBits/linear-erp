@@ -1,13 +1,7 @@
 import { useEffect, useId, useMemo, useRef, useState, type MouseEvent } from 'react';
 import { useNavigate } from 'react-router-dom';
-import {
-  BookOpenTextIcon,
-  FilePlus2Icon,
-  NotebookPenIcon,
-  SendIcon,
-  SparklesIcon,
-} from 'lucide-react';
-import { Btn, chromeText, cn, focusRing, RADIUS_CTRL } from '@linearbits/sdk/ui';
+import { BookOpenTextIcon, FilePlus2Icon, NotebookPenIcon, SendIcon } from 'lucide-react';
+import { Btn, chromeText, cn } from '@linearbits/sdk/ui';
 import { localIsoDay } from '@erp/kit/days';
 import type { ErpFieldOption, ErpRecord } from '@erp/kit/entity';
 import { formatMoney } from '@erp/kit/format';
@@ -40,15 +34,16 @@ import {
   parseAmount,
   type JournalLineDraft,
 } from '../lib/journalDraft';
-import {
-  applyJournalPreset,
-  JOURNAL_STARTER_PRESETS,
-  type JournalStarterPreset,
-} from '../lib/journalPresets';
 import { spreadPlan } from '../lib/journalSchedule';
+import {
+  MANUAL_JOURNAL_TYPES,
+  redateJournal,
+  type LaidJournalTemplate,
+} from '../lib/journalTemplates';
 import { financePath } from '../lib/links';
 import { sourceDocumentLink } from '../lib/sourceDocs';
 import { JournalLinesEditor, JournalLinesView } from '../components/JournalLines';
+import { JournalTemplateBar } from '../components/JournalTemplateBar';
 import { JournalHeaderFields, JournalMeta, type JournalHeader } from '../components/JournalParts';
 import {
   JournalScheduleFields,
@@ -65,10 +60,6 @@ import { useJournalSchedule } from '../components/useJournalSchedule';
 const STATUS_OPTIONS: readonly ErpFieldOption[] =
   journalsSurface.fields.find((f) => f.key === 'status')?.options ?? [];
 const TYPE_LABELS = new Map(JOURNAL_TYPES.map((o) => [o.value, o.label]));
-const MANUAL_TYPES = [
-  { value: 'general', label: 'General' },
-  { value: 'adjustment', label: 'Adjustment' },
-] as const;
 const LEDGER_FIELDS = [
   'account_id',
   'cost_center_id',
@@ -140,28 +131,14 @@ export default function JournalEntryPage() {
   const [loadedFor, setLoadedFor] = useState('');
   const [touched, setTouched] = useState(false);
   const [confirmCancel, setConfirmCancel] = useState(false);
-  const [activePresetId, setActivePresetId] = useState<string | null>(null);
+  const [laid, setLaid] = useState<LaidJournalTemplate | null>(null);
+  /** The template used asks for a total to spread over months. */
+  const [spreads, setSpreads] = useState(false);
   const schedule = useJournalSchedule(
     journalId,
     journal.data,
     editable ? header.journal_date : text(journal.data, 'journal_date').slice(0, 10),
   );
-
-  const activePreset = JOURNAL_STARTER_PRESETS.find((p) => p.id === activePresetId);
-
-  const selectPreset = (preset: JournalStarterPreset | null) => {
-    if (activePreset?.spread) schedule.reset();
-    if (!preset) {
-      setActivePresetId(null);
-      setHeader(headerOf(undefined, header.journal_date || today));
-      setLines([emptyLine(), emptyLine()]);
-      return;
-    }
-    const next = applyJournalPreset(preset, header, accounts.data?.items ?? []);
-    setActivePresetId(preset.id);
-    setHeader(next.header);
-    setLines(next.lines);
-  };
 
   const spread = (total: string, months: string): string | null => {
     const plan = spreadPlan(
@@ -172,11 +149,15 @@ export default function JournalEntryPage() {
     );
     if (!plan) return 'Enter what was paid and a number of months from 2 to 600.';
     const part = plan.part.toFixed(decimals);
-    setLines((current) =>
-      current.map((line, i) =>
-        i === 0 ? { ...line, debit: part } : i === 1 ? { ...line, credit: part } : line,
-      ),
-    );
+    const withPart = (line: JournalLineDraft): JournalLineDraft =>
+      laid?.lines.has(line.key) && line.side ? { ...line, [line.side]: part } : line;
+    setLines((current) => current.map(withPart));
+    // Still the template's lines: another template takes them away again.
+    if (laid)
+      setLaid({
+        ...laid,
+        lines: new Map([...laid.lines].map(([key, line]) => [key, withPart(line)])),
+      });
     schedule.change({
       ...plan.schedule,
       reverseOn: schedule.schedule.reverseOn,
@@ -195,6 +176,8 @@ export default function JournalEntryPage() {
       if (loadedFor) {
         setHeader(headerOf(undefined, today));
         setLines([emptyLine(), emptyLine()]);
+        setLaid(null);
+        setSpreads(false);
         setBaseline(journalSignature(headerOf(undefined, today), []));
         setLoadedFor('');
         savedContent.current = '';
@@ -364,66 +347,25 @@ export default function JournalEntryPage() {
 
           {editable ? (
             <ErpStack ref={editorRef}>
-              {!journalId && (
-                <div
-                  role="region"
-                  aria-label="Journal templates"
-                  className="rounded-[var(--radius)] border border-edge bg-panel2/60 p-2.5"
-                >
-                  <div className="mb-1.5 flex items-center justify-between gap-2">
-                    <span
-                      className={cn(
-                        chromeText.xs,
-                        'inline-flex items-center gap-1.5 font-medium text-ink2',
-                      )}
-                    >
-                      <SparklesIcon aria-hidden="true" className="size-3.5 text-[var(--eh-ink)]" />
-                      <span>Start from template</span>
-                    </span>
-                    {activePresetId && (
-                      <button
-                        tabIndex={0}
-                        type="button"
-                        onClick={() => selectPreset(null)}
-                        className={cn(
-                          chromeText.xs,
-                          focusRing,
-                          'rounded px-1.5 py-0.5 text-ink3 hover:text-ink',
-                        )}
-                      >
-                        Reset
-                      </button>
-                    )}
-                  </div>
-                  <div className="flex flex-wrap gap-1.5">
-                    {JOURNAL_STARTER_PRESETS.map((preset) => {
-                      const selected = preset.id === activePresetId;
-                      return (
-                        <button
-                          tabIndex={0}
-                          key={preset.id}
-                          type="button"
-                          aria-pressed={selected}
-                          title={preset.description}
-                          onClick={() => selectPreset(selected ? null : preset)}
-                          className={cn(
-                            chromeText.xs,
-                            RADIUS_CTRL,
-                            focusRing,
-                            'border px-2.5 py-1 font-medium transition-colors',
-                            selected
-                              ? 'border-[var(--eh-line)] bg-[var(--eh-soft)] text-[var(--eh-ink)]'
-                              : 'border-edge bg-panel text-ink2 hover:border-edge2 hover:text-ink',
-                          )}
-                        >
-                          {preset.label}
-                        </button>
-                      );
-                    })}
-                  </div>
-                  {activePreset?.spread && <SpreadFields onSpread={spread} />}
-                </div>
-              )}
+              <JournalTemplateBar
+                header={header}
+                lines={lines}
+                start={headerOf(undefined, today)}
+                accounts={accounts.data?.items ?? []}
+                accountName={(id) => accountById.get(id)?.name ?? ''}
+                laid={laid}
+                pickable={!journalId}
+                onChange={(nextHeader, nextLines, nextLaid, template) => {
+                  setHeader(nextHeader);
+                  setLaid(nextLaid);
+                  if (!nextLines) return;
+                  setLines(nextLines);
+                  if (spreads) schedule.reset();
+                  setSpreads(template?.payload['spread'] === true);
+                }}
+              >
+                {spreads && <SpreadFields onSpread={spread} />}
+              </JournalTemplateBar>
               <ErpSection title="Journal" padded landmark>
                 <JournalHeaderFields
                   header={header}
@@ -432,11 +374,13 @@ export default function JournalEntryPage() {
                       ? 'Pick the journal date.'
                       : undefined
                   }
-                  types={MANUAL_TYPES}
+                  types={MANUAL_JOURNAL_TYPES}
                   typeLabel={(type) => TYPE_LABELS.get(type) ?? type}
                   onChange={(patch) => {
                     setTouched(true);
-                    setHeader((h) => ({ ...h, ...patch }));
+                    const next = redateJournal({ ...header, ...patch }, laid);
+                    setHeader(next.header);
+                    setLaid(next.laid);
                   }}
                 />
               </ErpSection>

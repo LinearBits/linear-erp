@@ -10,8 +10,8 @@ import (
 	"testing"
 	"time"
 
-	financerepo "github.com/LinearBits/linear-erp/internal/modules/finance/repository"
 	"github.com/LinearBits/linear-erp/internal/modules/reports/types"
+	apperr "github.com/LinearBits/linear-erp/internal/platform/errors"
 	"github.com/LinearBits/linear-erp/internal/platform/plugincaps"
 	"github.com/LinearBits/linear-erp/internal/platform/pluginkit"
 	"github.com/LinearBits/linear-erp/internal/platform/tenant"
@@ -267,7 +267,7 @@ func (m *mockEntityRepo) ListWithCursor(
 
 func (m *mockEntityRepo) Get(_ context.Context, entity, id string) (map[string]any, error) {
 	if m.data[entity] == nil || m.data[entity][id] == nil {
-		return nil, errors.New("not found")
+		return nil, apperr.NotFound(entity, "")
 	}
 	return m.data[entity][id], nil
 }
@@ -287,7 +287,7 @@ func (m *mockEntityRepo) Create(_ context.Context, entity string, payload map[st
 
 func (m *mockEntityRepo) Update(_ context.Context, entity, id string, payload map[string]any) (map[string]any, error) {
 	if m.data[entity] == nil || m.data[entity][id] == nil {
-		return nil, errors.New("not found")
+		return nil, apperr.NotFound(entity, "")
 	}
 	for k, v := range payload {
 		m.data[entity][id][k] = v
@@ -547,17 +547,6 @@ func (r *reportsFinanceLookupStub) OpenItems(context.Context, string, string, st
 }
 
 var _ plugincaps.FinanceLookupPort = (*reportsFinanceLookupStub)(nil)
-
-type reportsEntityRepoWithFinance struct {
-	*mockEntityRepo
-	finance financerepo.FinanceRepository
-}
-
-func (r *reportsEntityRepoWithFinance) FinanceRepository() financerepo.FinanceRepository {
-	return r.finance
-}
-
-var _ plugincaps.CRUDPort = (*reportsEntityRepoWithFinance)(nil)
 
 func matchesFilters(row, filters map[string]any) bool {
 	// As the repository: a deleted row is listed only when the caller asks for deleted rows.

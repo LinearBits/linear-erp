@@ -441,7 +441,16 @@ export default function TicketPage() {
           )}
 
           {mayComment ? (
-            <ReplyForm key={id} ticketId={id} target={target.error ? null : target.data} />
+            <ReplyForm
+              key={id}
+              ticketId={id}
+              target={target.error ? null : target.data}
+              about={{
+                customer: customerId ? (refs.get(customerId) ?? '') : '',
+                ticket: number,
+                subject: textOf(record, 'subject'),
+              }}
+            />
           ) : (
             status === 'closed' && (
               <p className={cn(chromeText.xs, 'text-ink3')}>

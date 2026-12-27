@@ -2,12 +2,14 @@ package service
 
 import (
 	"context"
+	"fmt"
 	"maps"
 	"strings"
 	"time"
 
 	"github.com/LinearBits/linear-erp/internal/pkg/conv"
 	"github.com/LinearBits/linear-erp/internal/platform/crud"
+	apperr "github.com/LinearBits/linear-erp/internal/platform/errors"
 	"github.com/LinearBits/linear-erp/internal/platform/logicinvoke"
 	"github.com/LinearBits/linear-erp/internal/platform/plugincaps"
 )
@@ -150,19 +152,26 @@ func returnReason(ret map[string]any) string {
 	return shared
 }
 
-func clawbackReturnContext(ctx context.Context, crudPort plugincaps.CRUDPort, saleID string, ret map[string]any, fallbackReason string, now time.Time) (int, string) {
+func clawbackReturnContext(ctx context.Context, crudPort plugincaps.CRUDPort, saleID string, ret map[string]any, fallbackReason string, now time.Time) (int, string, error) {
 	reason := returnReason(ret)
+	if reason == "" {
+		reason = strings.TrimSpace(crud.Stringify(ret["reason"]))
+	}
 	if reason == "" {
 		reason = fallbackReason
 	}
 	daysSinceSale := 0
-	if sale, saleErr := crudPort.Get(ctx, "Sale", saleID); saleErr == nil && sale != nil {
+	sale, saleErr := crudPort.Get(ctx, "Sale", saleID)
+	if saleErr != nil && !apperr.IsNotFound(saleErr) {
+		return 0, "", fmt.Errorf("read the sale of a return: %w", saleErr)
+	}
+	if saleErr == nil && sale != nil {
 		daysSinceSale = daysBetween(
 			firstNonZeroTime(sale["sale_date"], sale["created_at"]),
 			firstNonZeroTime(ret["completed_at"], ret["return_date"], ret["created_at"], now),
 		)
 	}
-	return daysSinceSale, reason
+	return daysSinceSale, reason, nil
 }
 
 // daysBetween counts whole days, 0 when either end is unknown or they are the

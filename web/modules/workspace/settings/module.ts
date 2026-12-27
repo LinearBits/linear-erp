@@ -26,6 +26,7 @@ import {
 import { updateEntity } from '@erp-platform/api/client';
 import { defineModule } from '@linearbits/sdk';
 import { ownsWorkspace } from './lib/workspaceOwner';
+import { FX_AGE_OPTIONS } from './lib/formChoices';
 
 /**
  * Settings (linear-erp `domains/settings`): the hub of every settings area
@@ -235,9 +236,23 @@ export default defineModule({
           done: 'Company reopened.',
         },
       ],
+      loadPresets: () => import('./lib/companyPresets').then((m) => m.COMPANY_PRESETS),
       fields: [
-        { key: 'name', label: 'Name', type: 'text', required: true, column: true },
-        { key: 'legal_name', label: 'Legal name', type: 'text', column: true },
+        {
+          key: 'name',
+          label: 'Name',
+          type: 'text',
+          required: true,
+          column: true,
+          placeholder: 'North Valley Trading',
+        },
+        {
+          key: 'legal_name',
+          label: 'Legal name',
+          type: 'text',
+          column: true,
+          placeholder: 'North Valley Trading LLC',
+        },
         {
           key: 'currency',
           label: 'Currency',
@@ -258,8 +273,8 @@ export default defineModule({
           suggestions: COMMON_TIMEZONE_OPTIONS,
           placeholder: 'Africa/Cairo',
         },
-        { key: 'tax_id', label: 'Tax ID', type: 'text', column: true },
-        { key: 'city', label: 'City', type: 'text', column: true },
+        { key: 'tax_id', label: 'Tax ID', type: 'text', column: true, placeholder: '123-456-789' },
+        { key: 'city', label: 'City', type: 'text', column: true, placeholder: 'Springfield' },
         {
           key: 'is_active',
           label: 'Active',
@@ -267,13 +282,55 @@ export default defineModule({
           column: true,
           readOnly: true,
         },
-        { key: 'registration_number', label: 'Registration number', type: 'text', column: false },
-        { key: 'email', label: 'Email', type: 'email', column: false },
-        { key: 'phone', label: 'Phone', type: 'phone', column: false },
-        { key: 'website', label: 'Website', type: 'url', column: false },
-        { key: 'address', label: 'Address', type: 'longtext', column: false },
-        { key: 'state', label: 'State or region', type: 'text', column: false },
-        { key: 'postal_code', label: 'Postal code', type: 'text', column: false },
+        {
+          key: 'registration_number',
+          label: 'Registration number',
+          type: 'text',
+          column: false,
+          placeholder: 'CR-88214',
+        },
+        {
+          key: 'email',
+          label: 'Email',
+          type: 'email',
+          column: false,
+          placeholder: 'hello@example.com',
+        },
+        {
+          key: 'phone',
+          label: 'Phone',
+          type: 'phone',
+          column: false,
+          placeholder: '+1 555 010 0100',
+        },
+        {
+          key: 'website',
+          label: 'Website',
+          type: 'url',
+          column: false,
+          placeholder: 'https://example.com',
+        },
+        {
+          key: 'address',
+          label: 'Address',
+          type: 'longtext',
+          column: false,
+          placeholder: '4 Harbor Road, second floor',
+        },
+        {
+          key: 'state',
+          label: 'State or region',
+          type: 'text',
+          column: false,
+          placeholder: 'Central',
+        },
+        {
+          key: 'postal_code',
+          label: 'Postal code',
+          type: 'text',
+          column: false,
+          placeholder: '10001',
+        },
         {
           key: 'country',
           label: 'Country',
@@ -287,6 +344,7 @@ export default defineModule({
           type: 'url',
           column: false,
           hint: 'Shown on receipts and invoices.',
+          placeholder: 'https://example.com/logo.png',
         },
         {
           key: 'fiscal_year_start',
@@ -310,6 +368,7 @@ export default defineModule({
           column: false,
           defaultValue: 30,
           hint: 'A foreign-currency document needs a rate at most this old.',
+          suggestions: FX_AGE_OPTIONS,
         },
         { key: 'created_at', label: 'Created', type: 'datetime', column: false, readOnly: true },
       ],

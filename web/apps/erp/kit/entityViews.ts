@@ -236,7 +236,7 @@ export function relatedSurfaces(
 }
 
 /** Values that must stay unique on a copy (codes, numbers, emails) are left blank. */
-const UNIQUE_KEY = /(^|_)(code|number|sku|barcode|email|slug|serial|token|key)(_|$)/;
+export const UNIQUE_KEY = /(^|_)(code|number|sku|barcode|email|slug|serial|token|key)(_|$)/;
 
 /**
  * A new record's starting values copied from `record`: every form field

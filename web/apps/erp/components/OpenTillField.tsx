@@ -15,11 +15,14 @@ export function OpenTillField({
   label,
   value,
   error,
+  instead = 'card or bank transfer',
   onChange,
 }: {
   readonly label: string;
   readonly value: OpenTill | null;
   readonly error?: string | undefined;
+  /** What to choose when no till can be. */
+  readonly instead?: string | undefined;
   readonly onChange: (till: OpenTill | null) => void;
 }) {
   const allowed = useErpCan()('cashier_sessions:view');
@@ -45,19 +48,21 @@ export function OpenTillField({
     onChange(tillOf(only));
     // eslint-disable-next-line react-hooks/exhaustive-deps -- once, when the list arrives
   }, [only]);
+  const none =
+    items?.length === 0
+      ? `No till is open. Open one under Point of sale, or choose ${instead}.`
+      : undefined;
 
   return (
     <>
       <Field
         label={label}
         required
-        error={error}
+        error={error && (none ?? error)}
         hint={
           !allowed
-            ? 'You cannot see open tills. Ask someone who can, or choose card or bank transfer.'
-            : items?.length === 0
-              ? 'No till is open. Open one under Point of sale, or choose card or bank transfer.'
-              : 'It is counted when that till closes.'
+            ? `You cannot see open tills. Ask someone who can, or choose ${instead}.`
+            : (none ?? 'It is counted when that till closes.')
         }
       >
         <select

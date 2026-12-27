@@ -6,7 +6,7 @@ import { withFieldLink } from '@erp/kit/fieldLinks';
 import { erpModulePath } from '@erp/erpPaths';
 import { defineModule } from '@linearbits/sdk';
 import { callErpFunction } from '@erp-platform/api/client';
-import { ASSET_CATEGORY_STARTERS, FIXED_ASSET_PRESETS } from './lib/assetPresets';
+import { USEFUL_LIFE_OPTIONS } from './lib/formChoices';
 import { SELL_ASSET } from './lib/disposal';
 import { DEPRECIATION_METHODS } from './lib/options';
 
@@ -55,7 +55,7 @@ export default defineModule({
       allowEdit: true,
       statusTabs: ['draft', 'active', 'disposed'],
       initialStatus: '',
-      presets: FIXED_ASSET_PRESETS,
+      loadPresets: () => import('./lib/assetPresets').then((m) => m.FIXED_ASSET_PRESETS),
       actions: [
         {
           id: 'acquire',
@@ -86,8 +86,22 @@ export default defineModule({
         SELL_ASSET,
       ],
       fields: [
-        { key: 'asset_code', label: 'Code', type: 'text', required: true, column: true },
-        { key: 'name', label: 'Asset', type: 'text', required: true, column: true },
+        {
+          key: 'asset_code',
+          label: 'Code',
+          type: 'text',
+          required: true,
+          column: true,
+          placeholder: 'FA-0012',
+        },
+        {
+          key: 'name',
+          label: 'Asset',
+          type: 'text',
+          required: true,
+          column: true,
+          placeholder: 'Delivery van',
+        },
         {
           key: 'category',
           label: 'Type',
@@ -111,6 +125,7 @@ export default defineModule({
           type: 'money',
           column: true,
           editableIn: UNCAPITALISED,
+          placeholder: '18000',
         },
         { key: 'current_value', label: 'Book value', type: 'money', column: true, readOnly: true },
         {
@@ -142,6 +157,7 @@ export default defineModule({
           required: true,
           column: false,
           defaultValue: 60,
+          suggestions: USEFUL_LIFE_OPTIONS,
         },
         {
           key: 'depreciation_method',
@@ -206,10 +222,25 @@ export default defineModule({
       allowCreate: true,
       allowEdit: true,
       allowDelete: true,
-      starterTemplates: ASSET_CATEGORY_STARTERS,
+      loadStarterTemplates: () =>
+        import('./lib/assetPresets').then((m) => m.ASSET_CATEGORY_STARTERS),
       fields: [
-        { key: 'name', label: 'Category', type: 'text', required: true, column: true },
-        { key: 'category_code', label: 'Code', type: 'text', required: true, column: true },
+        {
+          key: 'name',
+          label: 'Category',
+          type: 'text',
+          required: true,
+          column: true,
+          placeholder: 'Vehicles',
+        },
+        {
+          key: 'category_code',
+          label: 'Code',
+          type: 'text',
+          required: true,
+          column: true,
+          placeholder: 'VEH',
+        },
         {
           key: 'depreciation_method',
           label: 'Depreciation',
@@ -224,6 +255,7 @@ export default defineModule({
           type: 'integer',
           column: true,
           defaultValue: 60,
+          suggestions: USEFUL_LIFE_OPTIONS,
         },
         {
           key: 'status',
@@ -238,7 +270,13 @@ export default defineModule({
             { value: 'archived', label: 'Archived' },
           ],
         },
-        { key: 'description', label: 'Description', type: 'longtext', column: false },
+        {
+          key: 'description',
+          label: 'Description',
+          type: 'longtext',
+          column: false,
+          placeholder: 'Vans, trucks, cars and scooters.',
+        },
       ],
     }),
     defineEntitySurface({
@@ -274,8 +312,16 @@ export default defineModule({
           done: 'Depreciation posted',
         },
       ],
+      loadPresets: () => import('./lib/assetPresets').then((m) => m.DEPRECIATION_SCHEDULE_PRESETS),
       fields: [
-        { key: 'name', label: 'Schedule', type: 'text', required: true, column: true },
+        {
+          key: 'name',
+          label: 'Schedule',
+          type: 'text',
+          required: true,
+          column: true,
+          placeholder: '5 years',
+        },
         {
           key: 'asset_id',
           label: 'Asset',
@@ -302,6 +348,7 @@ export default defineModule({
           column: true,
           defaultValue: 60,
           editableIn: DRAFT_ONLY,
+          suggestions: USEFUL_LIFE_OPTIONS,
         },
         {
           key: 'salvage_value',
@@ -310,6 +357,7 @@ export default defineModule({
           column: true,
           defaultValue: 0,
           editableIn: DRAFT_ONLY,
+          placeholder: '2000',
         },
         {
           key: 'start_date',
@@ -332,7 +380,13 @@ export default defineModule({
           ],
         },
         { key: 'currency', label: 'Currency', type: 'text', column: false, readOnly: true },
-        { key: 'description', label: 'Description', type: 'longtext', column: false },
+        {
+          key: 'description',
+          label: 'Description',
+          type: 'longtext',
+          column: false,
+          placeholder: 'Why this life and method were chosen.',
+        },
       ],
     }),
     defineEntitySurface({

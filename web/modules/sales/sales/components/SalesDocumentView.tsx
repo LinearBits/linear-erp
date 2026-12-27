@@ -61,6 +61,7 @@ import { IssueInvoiceSheet } from './IssueInvoiceSheet';
 import { PartInvoiceSheet } from './PartInvoiceSheet';
 import { useShipsTracked } from './ShipUnits';
 import { hasOpenLines, orderInvoiceLines } from '../lib/orderInvoicing';
+import { readUnlessRefused } from '@erp-platform/api/optionalRead';
 import { DocumentPaper, paperCompany } from './DocumentPaper';
 import { DocumentPreview } from './DocumentPreview';
 import { OpenRecordPage } from './OpenRecordPage';
@@ -134,11 +135,11 @@ function DocumentScreen({
     customerId && needsCustomer && can('customers:view')
       ? `entity:Customer:sales-doc-billto:${customerId}`
       : null,
-    (signal) => getEntity('Customer', customerId, signal).catch(() => null),
+    (signal) => readUnlessRefused(getEntity('Customer', customerId, signal)),
   );
   const companyRecord = useReviewResource(
     company?.id ? `entity:Company:sales-doc-header:${company.id}` : null,
-    (signal) => getEntity('Company', company?.id ?? '', signal).catch(() => null),
+    (signal) => readUnlessRefused(getEntity('Company', company?.id ?? '', signal)),
   );
   const qr = useReviewResource(
     record && spec.entity === 'Invoice' ? `sales:invoice-qr:${id}:${text(record['status'])}` : null,
@@ -371,6 +372,30 @@ function DocumentScreen({
         record={record}
         className="mb-[var(--erp-section-gap,0.75rem)]"
       />
+      {companyRecord.error && (
+        <LoadFailed
+          quiet
+          title="Your company details could not be read, so this paper leaves out its address and tax number."
+          error={companyRecord.error}
+          onRetry={companyRecord.reload}
+        />
+      )}
+      {customer.error && (
+        <LoadFailed
+          quiet
+          title="The customer’s address could not be read, so this paper leaves it out."
+          error={customer.error}
+          onRetry={customer.reload}
+        />
+      )}
+      {qr.error && (
+        <LoadFailed
+          quiet
+          title="The QR code of this invoice could not be made, so this paper leaves it out."
+          error={qr.error}
+          onRetry={qr.reload}
+        />
+      )}
       <SplitView
         inspectorTitle="Document details"
         width="18rem"

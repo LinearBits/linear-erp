@@ -2,6 +2,7 @@ package rbac
 
 import (
 	"context"
+	"errors"
 	"fmt"
 	"log/slog"
 	"strings"
@@ -129,6 +130,10 @@ func (s *Service) BulkUpdateUserRoles(
 		if !cached {
 			var findErr error
 			user, findErr = s.users.FindByID(ctx, userID)
+			if findErr != nil && !errors.Is(findErr, authtypes.ErrUserNotFound) {
+				failed = append(failed, map[string]any{"user_id": userID, "role": role, "error": bulkRoleFailureMessage(ctx, userID, findErr)})
+				continue
+			}
 			if findErr != nil {
 				user = nil
 			}

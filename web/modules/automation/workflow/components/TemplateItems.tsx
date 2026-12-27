@@ -1,10 +1,23 @@
-import { CheckCircle2Icon, DownloadIcon, LayoutTemplateIcon } from 'lucide-react';
+import {
+  CheckCircle2Icon,
+  DownloadIcon,
+  LayoutTemplateIcon,
+  PencilIcon,
+  StarIcon,
+  Trash2Icon,
+} from 'lucide-react';
 import { Btn, Chip, chromeText, cn, RADIUS_CTRL, RADIUS_SHELL } from '@linearbits/sdk/ui';
 import { countOf, formatCount, formatList } from '@erp/kit/format';
 import { MANUAL_EVENT } from '../lib/stepKinds';
 import { startWords } from '../lib/startEvents';
+import { startsWith as outlineStartsWith } from '../lib/templateOutline';
 import type { TemplateNeeds } from '../lib/templateNeeds';
-import { TEMPLATE_SOURCE_LABELS, type WorkflowTemplate } from '../lib/templates';
+import {
+  areaLabel,
+  TEMPLATE_SOURCE_LABELS,
+  templateAreas,
+  type WorkflowTemplate,
+} from '../lib/templates';
 import { stepSummary } from '../lib/stepWords';
 import { KIND_VISUALS, stepIcon } from './visuals';
 
@@ -22,8 +35,15 @@ export interface TemplateItemProps {
   readonly needs: TemplateNeeds;
   readonly appTitle: (app: string) => string;
   readonly canUse: boolean;
-  readonly onUse: () => void;
+  readonly starred: boolean;
+  readonly disabled: boolean;
+  /** Opens the steps, and for people who may create workflows the form to use it. */
+  readonly onOpen: () => void;
+  readonly onStar: (on: boolean) => void;
   readonly install?: TemplateInstall | undefined;
+  /** Set for the company's own templates, for people who may change or delete them. */
+  readonly onEdit?: (() => void) | undefined;
+  readonly onDelete?: (() => void) | undefined;
 }
 
 export function startsWith(template: WorkflowTemplate): string {
@@ -31,6 +51,17 @@ export function startsWith(template: WorkflowTemplate): string {
   return trigger
     ? stepSummary('trigger', trigger.data)
     : startWords({ event: template.trigger || MANUAL_EVENT });
+}
+
+const startLine = (template: WorkflowTemplate) =>
+  outlineStartsWith(template) || startsWith(template);
+
+/** The areas a template belongs to, or its own tags when it belongs to none. */
+function topics(template: WorkflowTemplate): string {
+  const areas = templateAreas(template);
+  const words =
+    areas.length > 0 ? areas.map(areaLabel) : template.tags.filter((tag) => tag !== 'erp');
+  return words.slice(0, 3).join(' · ');
 }
 
 /** What has to be there, and what is left to fill in. */
@@ -73,10 +104,49 @@ function SourceChip({ template }: { readonly template: WorkflowTemplate }) {
   );
 }
 
-/** Install (library templates) and Use, aligned to the end of a card or row. */
-function TemplateActions({ template, canUse, onUse, install }: TemplateItemProps) {
+function StarButton({ template, starred, onStar }: TemplateItemProps) {
   return (
-    <span className="ms-auto flex shrink-0 items-center gap-2">
+    <Btn
+      variant="quiet"
+      size="xs"
+      aria-pressed={starred}
+      aria-label={`Star ${template.name}`}
+      title={starred ? 'Remove star' : 'Star'}
+      className={starred ? 'text-warn' : undefined}
+      icon={<StarIcon aria-hidden="true" className={cn('size-3.5', starred && 'fill-current')} />}
+      onClick={() => onStar(!starred)}
+    />
+  );
+}
+
+/** Edit and delete (the company's own), install (library), and use, at the end of a card or row. */
+function TemplateActions(props: TemplateItemProps) {
+  const { template, canUse, disabled, onOpen, install, onEdit, onDelete } = props;
+  return (
+    <span className="ms-auto flex shrink-0 items-center gap-1">
+      <StarButton {...props} />
+      {onEdit && (
+        <Btn
+          variant="quiet"
+          size="xs"
+          disabled={disabled}
+          aria-label={`Edit ${template.name}`}
+          title="Edit name"
+          icon={<PencilIcon aria-hidden="true" className="size-3.5" />}
+          onClick={onEdit}
+        />
+      )}
+      {onDelete && (
+        <Btn
+          variant="quiet"
+          size="xs"
+          disabled={disabled}
+          aria-label={`Delete ${template.name}`}
+          title="Delete"
+          icon={<Trash2Icon aria-hidden="true" className="size-3.5" />}
+          onClick={onDelete}
+        />
+      )}
       {install &&
         (install.installed ? (
           <span className={cn(chromeText.xs, 'inline-flex items-center gap-1 text-good')}>
@@ -95,11 +165,14 @@ function TemplateActions({ template, canUse, onUse, install }: TemplateItemProps
             {install.busy ? 'Installing…' : 'Install'}
           </Btn>
         ))}
-      {canUse && (
-        <Btn variant="primary" aria-label={`Use template ${template.name}`} onClick={onUse}>
-          Use template
-        </Btn>
-      )}
+      <Btn
+        variant={canUse ? 'primary' : 'ghost'}
+        disabled={disabled}
+        aria-label={canUse ? `Use template ${template.name}` : `See the steps of ${template.name}`}
+        onClick={onOpen}
+      >
+        {canUse ? 'Use template' : 'See steps'}
+      </Btn>
     </span>
   );
 }
@@ -119,7 +192,7 @@ export function TemplateCard(props: TemplateItemProps) {
         <TemplateTile size="md" />
         <div className="min-w-0 flex-1">
           <h3 className={cn(chromeText.sm, 'font-semibold text-ink')}>{template.name}</h3>
-          <p className={cn(chromeText.xs, 'line-clamp-2 text-ink3')}>{startsWith(template)}</p>
+          <p className={cn(chromeText.xs, 'line-clamp-2 text-ink3')}>{startLine(template)}</p>
         </div>
         <SourceChip template={template} />
       </div>
@@ -156,7 +229,10 @@ export function TemplateCard(props: TemplateItemProps) {
         </ol>
       )}
       <NeedsLines {...props} />
-      <div className="mt-auto flex items-center gap-2 pt-1">
+      <div className="mt-auto flex flex-wrap items-center gap-2 pt-1">
+        <span className={cn(chromeText.xs, 'min-w-0 flex-1 truncate text-ink3')}>
+          {topics(template)}
+        </span>
         <TemplateActions {...props} />
       </div>
     </li>
@@ -176,7 +252,7 @@ export function TemplateRow(props: TemplateItemProps) {
           className={cn(chromeText.xs, 'truncate text-ink3')}
           title={template.description || undefined}
         >
-          {startsWith(template)}
+          {startLine(template)}
         </p>
         <NeedsLines {...props} />
       </div>

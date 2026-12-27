@@ -3,6 +3,11 @@
  * faster than a person, then presses Enter. The detector keeps the keys that
  * arrive within `maxGapMs` of each other and, on Enter, reports the burst as
  * a scan when it is long enough. A slower typist never trips it.
+ *
+ * With `slowGapMs`, keys that arrive that close are one run as well, for a
+ * scanner on a slow link. People type digits that fast too, so a run counts
+ * only when it cannot be an amount: it ends at scanner speed, holds a letter,
+ * or is a retail barcode with the right check digit.
  */
 
 import { latinDigits } from './checkout';
@@ -11,6 +16,8 @@ export interface WedgeOptions {
   readonly minLength?: number;
   /** The longest pause between two scanned keys. */
   readonly maxGapMs?: number;
+  /** The longest pause in a run only a barcode can explain; none by default. */
+  readonly slowGapMs?: number;
 }
 
 export interface WedgeDetector {
@@ -22,28 +29,33 @@ export interface WedgeDetector {
 export function createWedgeDetector({
   minLength = 4,
   maxGapMs = 50,
+  slowGapMs = maxGapMs,
 }: WedgeOptions = {}): WedgeDetector {
   let buffer = '';
+  let run = '';
   let last = -Infinity;
+  const clear = () => {
+    buffer = '';
+    run = '';
+    last = -Infinity;
+  };
   return {
     feed(key, at) {
       const gap = at - last;
       if (key === 'Enter') {
-        const code = gap <= maxGapMs && buffer.length >= minLength ? buffer : null;
-        buffer = '';
-        last = -Infinity;
+        const burst = gap <= maxGapMs && buffer.length >= minLength;
+        const code = burst || (gap <= slowGapMs && isBarcodeOnly(run)) ? run : null;
+        clear();
         return code;
       }
       if (key.length !== 1) return null;
       const typed = latinDigits(key);
       buffer = gap <= maxGapMs ? buffer + typed : typed;
+      run = gap <= slowGapMs ? run + typed : typed;
       last = at;
       return null;
     },
-    reset() {
-      buffer = '';
-      last = -Infinity;
-    },
+    reset: clear,
   };
 }
 
@@ -71,10 +83,17 @@ export interface ScaleBarcode {
   readonly weightKg: number;
 }
 
-/** The last digit of an EAN-13, from the twelve before it. */
-function ean13CheckDigit(digits: string): string {
-  const sum = [...digits].reduce((n, d, i) => n + Number(d) * (i % 2 === 0 ? 1 : 3), 0);
+/** The last digit of a retail barcode (EAN, UPC, GTIN), from the ones before it. */
+function checkDigit(digits: string): string {
+  const sum = [...digits].reverse().reduce((n, d, i) => n + Number(d) * (i % 2 === 0 ? 3 : 1), 0);
   return String((10 - (sum % 10)) % 10);
+}
+
+/** A code nobody types as an amount: letters in it, or a retail barcode's check digit. */
+function isBarcodeOnly(code: string): boolean {
+  if (code.length < 8) return false;
+  if (/[a-z]/i.test(code)) return true;
+  return /^(\d{8}|\d{12,14})$/.test(code) && code.endsWith(checkDigit(code.slice(0, -1)));
 }
 
 /**
@@ -92,7 +111,7 @@ export function parseScaleBarcode(code: string): ScaleBarcode | null {
   const unweighed = `${digits.slice(0, 7)}00000`;
   return {
     plu,
-    blank: `${unweighed}${ean13CheckDigit(unweighed)}`,
+    blank: `${unweighed}${checkDigit(unweighed)}`,
     weightKg: Math.round(grams) / 1000,
   };
 }

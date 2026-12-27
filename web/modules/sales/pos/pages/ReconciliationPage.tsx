@@ -18,7 +18,11 @@ import { RecordAutomationBar } from '@erp/components/RecordAutomationBar';
 import { RefreshButton } from '@erp/components/RefreshButton';
 import { ReportCsvButton } from '@erp/components/ReportCsvButton';
 import { Segments } from '@erp/components/Segments';
-import { KpiStripSkeleton, StatusChip } from '@erp/components/CommerceBlocks';
+import {
+  KpiStripSkeleton,
+  LoadFailed as RefreshFailed,
+  StatusChip,
+} from '@erp/components/CommerceBlocks';
 import { LoadFailed, noMatchesEmpty } from '@erp/components/HubParts';
 import { useListCursor } from '@erp/components/pageKeys';
 import { ReconciliationFigures } from '../components/ReconciliationFigures';
@@ -294,7 +298,15 @@ export default function ReconciliationPage() {
           }
         />
 
-        {snapshots.error ? (
+        {snapshots.data && snapshots.lastError && (
+          <RefreshFailed
+            quiet
+            what="the latest till closes"
+            error={snapshots.lastError}
+            onRetry={snapshots.reload}
+          />
+        )}
+        {snapshots.error && !snapshots.data ? (
           <LoadFailed
             title="Could not load till closes."
             error={snapshots.error}

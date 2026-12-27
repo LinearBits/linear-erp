@@ -1,11 +1,12 @@
 import { useId, useState, type FormEvent } from 'react';
 import { ArrowRightIcon } from 'lucide-react';
-import { Accordion, AccordionItem, Btn, Field, TextInput } from '@linearbits/sdk/ui';
+import { Accordion, AccordionItem, Btn, chromeText, cn, Field, TextInput } from '@linearbits/sdk/ui';
 import { ErpStack } from '@erp/components/PageKit';
 import { Sheet, SheetCancel } from '@erp/components/Sheet';
 import { Alert } from '../components/Alert';
 import { ChoiceCards, type ChoiceCard } from '../components/ChoiceCards';
 import { DECISION_TABLE_STARTERS } from '../decision-table/starters';
+import { rowsInWords } from '../decision-table/tableInWords';
 import { CUSTOM_RULE_PREFIX } from '../lib/logicCatalog';
 import { freeTableSlug, isTableSlug, type NewRule } from '../lib/newRule';
 
@@ -44,6 +45,7 @@ export function CreateCustomTableSheet({
 
   const slug = typedSlug ?? freeTableSlug(name, takenKeys);
   const ruleKey = `${CUSTOM_RULE_PREFIX}${slug}`;
+  const selectedStarter = DECISION_TABLE_STARTERS.find((item) => item.id === starter);
   const slugProblem = !isTableSlug(slug)
     ? 'Use small letters, numbers, dots, hyphens and underscores, and start and end with a letter or a number.'
     : takenKeys.has(ruleKey)
@@ -104,6 +106,18 @@ export function CreateCustomTableSheet({
             choices={STARTS}
             onChange={setStarter}
           />
+          {selectedStarter && (
+            <section className="flex flex-col gap-1.5">
+              <h3 className={cn(chromeText.sm, 'm-0 font-semibold text-ink')}>What it decides</h3>
+              <ol
+                className={cn(chromeText.xs, 'm-0 flex list-decimal flex-col gap-1 ps-5 text-ink2')}
+              >
+                {rowsInWords(selectedStarter.doc).map((row) => (
+                  <li key={row}>{row}</li>
+                ))}
+              </ol>
+            </section>
+          )}
           <Accordion>
             <AccordionItem title="For developers">
               <Field

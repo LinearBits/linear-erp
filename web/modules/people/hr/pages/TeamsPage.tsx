@@ -28,7 +28,7 @@ import {
 import { RefreshButton } from '@erp/components/RefreshButton';
 import { Segments } from '@erp/components/Segments';
 import { StatTile } from '@erp/components/charts/StatParts';
-import { KpiStripSkeleton } from '@erp/components/CommerceBlocks';
+import { KpiStripSkeleton, LoadFailed as RefreshFailed } from '@erp/components/CommerceBlocks';
 import { KpiRow, LoadFailed, NoMatches, SearchField } from '@erp/components/HubParts';
 import { useDepartments, useStaff } from '../hooks/hooks';
 import {
@@ -151,6 +151,9 @@ export default function TeamsPage() {
       }
     >
       <ErpStack>
+        {staff.data && staff.lastError && (
+          <RefreshFailed quiet what="staff" error={staff.lastError} onRetry={staff.reload} />
+        )}
         {failed ? (
           <LoadFailed title={failed.title} error={failed.read.error} onRetry={failed.read.reload} />
         ) : !ready ? (

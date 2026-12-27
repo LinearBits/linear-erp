@@ -1,7 +1,7 @@
 // @vitest-environment happy-dom
 import type { ReactNode } from 'react';
 import { cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
-import { MemoryRouter, useLocation } from 'react-router-dom';
+import { MemoryRouter, useLocation, useNavigate } from 'react-router-dom';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { DEFAULT_ERP_PREFS, updateErpPrefs } from '@erp/hooks/useErpPrefs';
 
@@ -75,10 +75,14 @@ afterEach(() => {
 
 function Search() {
   const location = useLocation();
+  const navigate = useNavigate();
   return (
     <>
       <output data-testid="search">{location.search}</output>
       <output data-testid="path">{location.pathname}</output>
+      <button tabIndex={0} type="button" onClick={() => void navigate('?task=t2')}>
+        Go to t2
+      </button>
     </>
   );
 }
@@ -178,6 +182,15 @@ describe('WorkBoardPage', () => {
     fireEvent.keyDown(document.body, { key: 'n' });
     expect(screen.getByTestId('path').textContent).toBe('/erp/collaboration/tasks');
     expect(screen.getByTestId('search').textContent).toBe('?new=1');
+  });
+
+  it('does not carry a running timer over to the next linked task', () => {
+    renderAt('/erp/collaboration/board?task=t1');
+    fireEvent.click(screen.getByRole('button', { name: 'Time logs' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Start timer' }));
+    expect(screen.getByRole('button', { name: 'Stop & fill' })).toBeTruthy();
+    fireEvent.click(screen.getByText('Go to t2'));
+    expect(screen.getByRole('button', { name: 'Start timer' })).toBeTruthy();
   });
 
   it('asks before closing a task discussion that holds an unposted comment', () => {

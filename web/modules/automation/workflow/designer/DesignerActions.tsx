@@ -1,4 +1,4 @@
-import type { MouseEventHandler } from 'react';
+import type { MouseEventHandler, ReactNode } from 'react';
 import {
   ActivityIcon,
   ArrowLeftIcon,
@@ -43,6 +43,7 @@ export function DesignerActions({
   onSave,
   onPublish,
   leaveVia,
+  saveTemplate,
 }: {
   readonly workflowId: string;
   readonly editable: boolean;
@@ -71,6 +72,8 @@ export function DesignerActions({
   readonly onPublish?: (() => void) | undefined;
   /** Click handler for a link out of the designer (asks first while there are unsaved changes). */
   readonly leaveVia: (to: string) => MouseEventHandler<HTMLAnchorElement>;
+  /** Shown to people who may create workflows, once there is a step to keep. */
+  readonly saveTemplate?: ReactNode;
 }) {
   const apple = isApplePlatform();
   const listPath = erpModulePath('workflow');
@@ -102,6 +105,7 @@ export function DesignerActions({
       >
         <span className="max-[100rem]:sr-only">Versions</span>
       </Btn>
+      {saveTemplate}
       {editable && (
         <>
           <Btn

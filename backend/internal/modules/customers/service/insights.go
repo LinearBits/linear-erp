@@ -4,6 +4,8 @@ import (
 	"math"
 	"sort"
 	"time"
+
+	"github.com/LinearBits/linear-erp/internal/pkg/money"
 )
 
 // Customer value segments, from how recently, how often and how much a
@@ -115,7 +117,7 @@ type InsightSummary struct {
 
 func insightDay(t time.Time) string { return t.Format("2006-01-02") }
 
-func roundCents(v float64) float64 { return math.Round(v*100) / 100 }
+func roundHundredths(v float64) float64 { return math.Round(v*100) / 100 }
 
 // fifths scores values 1 to 5 by rank: the score of a value is the fifth its
 // rank falls in, equal values sharing the score of the middle rank among
@@ -217,8 +219,9 @@ func medianOf(sorted []float64) float64 {
 // segment (see segmentOf). Shares are of the money that came in: a customer
 // refunded more than they paid counts for nothing, not for less than
 // nothing. The scores come back best customers first: by segment, then by
-// spend.
-func ScoreCustomers(purchases []Purchases, today time.Time, windowDays int) ([]CustomerScore, InsightSummary) {
+// spend. Money is rounded to the company currency's decimals.
+func ScoreCustomers(purchases []Purchases, today time.Time, windowDays, decimals int) ([]CustomerScore, InsightSummary) {
+	amount := func(v float64) float64 { return money.Round(v, decimals) }
 	var kept []Purchases
 	for _, p := range purchases {
 		if p.CustomerID != "" && p.Orders > 0 && !p.Last.IsZero() {
@@ -280,14 +283,14 @@ func ScoreCustomers(purchases []Purchases, today time.Time, windowDays int) ([]C
 			risk = RiskMedium
 		}
 		s := CustomerScore{
-			CustomerID: p.CustomerID, Orders: p.Orders, Spent: roundCents(p.Spent),
-			AverageOrder: roundCents(p.Spent / float64(p.Orders)),
+			CustomerID: p.CustomerID, Orders: p.Orders, Spent: amount(p.Spent),
+			AverageOrder: amount(p.Spent / float64(p.Orders)),
 			FirstOrder:   insightDay(p.First), LastOrder: insightDay(p.Last),
 			RecencyDays: int(recencyDays[i]), Recency: r[i], Frequency: f[i], Monetary: m[i],
 			Segment:      segmentOf(r[i], f[i], m[i], p.Orders, risk),
-			UsualGapDays: roundCents(gap),
+			UsualGapDays: roundHundredths(gap),
 			ExpectedNext: insightDay(p.Last.AddDate(0, 0, int(math.Round(gap)))),
-			OverdueRatio: roundCents(ratio), ChurnRisk: risk,
+			OverdueRatio: roundHundredths(ratio), ChurnRisk: risk,
 		}
 		scores[i] = s
 		summary.Spent += p.Spent
@@ -320,15 +323,15 @@ func ScoreCustomers(purchases []Purchases, today time.Time, windowDays int) ([]C
 	}
 
 	summary.Customers = n
-	summary.RepeatRate = roundCents(float64(summary.Repeat) / float64(n) * 100)
+	summary.RepeatRate = roundHundredths(float64(summary.Repeat) / float64(n) * 100)
 	if totalOrders > 0 {
-		summary.AverageOrder = roundCents(summary.Spent / float64(totalOrders))
+		summary.AverageOrder = amount(summary.Spent / float64(totalOrders))
 	}
 	if totalTakings > 0 {
-		summary.TopFifthShare = roundCents(topSpent / totalTakings * 100)
+		summary.TopFifthShare = roundHundredths(topSpent / totalTakings * 100)
 	}
 	if len(gaps) > 0 {
-		summary.TypicalGapDays = roundCents(medianOf(gaps))
+		summary.TypicalGapDays = roundHundredths(medianOf(gaps))
 	}
 	for _, name := range ValueSegments {
 		seg := bySegment[name]
@@ -336,13 +339,13 @@ func ScoreCustomers(purchases []Purchases, today time.Time, windowDays int) ([]C
 			seg = &SegmentSummary{Segment: name}
 		}
 		if totalTakings > 0 {
-			seg.Share = roundCents(takings[name] / totalTakings * 100)
+			seg.Share = roundHundredths(takings[name] / totalTakings * 100)
 		}
-		seg.Spent = roundCents(seg.Spent)
+		seg.Spent = amount(seg.Spent)
 		summary.Segments = append(summary.Segments, *seg)
 	}
-	summary.Spent = roundCents(summary.Spent)
-	summary.AtRiskSpent = roundCents(summary.AtRiskSpent)
+	summary.Spent = amount(summary.Spent)
+	summary.AtRiskSpent = amount(summary.AtRiskSpent)
 
 	rank := make(map[string]int, len(ValueSegments))
 	for i, name := range ValueSegments {

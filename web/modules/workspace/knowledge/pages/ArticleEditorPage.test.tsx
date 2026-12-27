@@ -33,7 +33,10 @@ vi.mock('@erp/components/ErpPage', async (importOriginal) => ({
     </section>
   ),
 }));
-vi.mock('@erp/hooks/useErpSession', () => ({ useErpCan: () => () => true }));
+vi.mock('@erp/hooks/useErpSession', () => ({
+  useErpCan: () => () => true,
+  useErpCompany: () => ({ id: 'co-1', name: 'Nile Home Store', currency: 'EGP' }),
+}));
 vi.mock('@erp-platform/api/client', () => ({
   getEntity: (...args: unknown[]) => getEntity(...args) as Promise<unknown>,
   createEntity: (...args: unknown[]) => createEntity(...args) as Promise<unknown>,
@@ -104,6 +107,34 @@ describe('ArticleEditorPage', () => {
     );
     expect(screen.getByRole('status', { name: 'Location' }).textContent).toBe(
       '/erp/knowledge/articles',
+    );
+  });
+
+  it('starts from a structure and steps through what is left to write', () => {
+    renderAt();
+    fireEvent.click(screen.getByRole('button', { name: 'How-to guide' }));
+    const sheet = within(screen.getByRole('dialog', { name: 'How-to guide' }));
+    fireEvent.change(sheet.getByRole('textbox', { name: 'The task' }), {
+      target: { value: 'close the till' },
+    });
+    fireEvent.click(sheet.getByRole('button', { name: '10 minutes' }));
+    fireEvent.change(sheet.getByRole('textbox', { name: 'Who looks after this article' }), {
+      target: { value: 'Mona' },
+    });
+    fireEvent.click(sheet.getByRole('button', { name: 'Use this structure' }));
+
+    expect(screen.getByRole<HTMLInputElement>('textbox', { name: /Title/ }).value).toBe(
+      'How to close the till',
+    );
+    const box = articleText();
+    expect(box.value).toContain('Still stuck? Ask Mona.');
+    fireEvent.click(screen.getByRole('button', { name: /^Next blank/ }));
+    expect(box.value.slice(box.selectionStart, box.selectionEnd)).toBe(
+      '[[Tools, papers or access]]',
+    );
+    fireEvent.click(screen.getByRole('button', { name: /^Next blank/ }));
+    expect(box.value.slice(box.selectionStart, box.selectionEnd)).toBe(
+      '[[What must be true first]]',
     );
   });
 

@@ -89,7 +89,12 @@ func (s *DefaultService) chosenExpenseAccount(ctx context.Context, tenantID, com
 	if category == "" {
 		return ""
 	}
-	_, settings := s.companyFinanceSettings(ctx, companyID)
+	_, settings, err := s.companyFinanceSettings(ctx, companyID)
+	if err != nil {
+		logging.InfraEvent(ctx, slog.LevelWarn, "finance.expense_account.settings_failed",
+			logging.ErrorAttr(err), slog.String("category", category))
+		return ""
+	}
 	id := financesettings.ExpenseCategoryAccount(settings, category)
 	if id == "" {
 		return ""

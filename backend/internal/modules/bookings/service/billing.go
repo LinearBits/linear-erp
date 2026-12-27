@@ -10,6 +10,7 @@ import (
 
 	"github.com/LinearBits/linear-erp/internal/pkg/companyday"
 	"github.com/LinearBits/linear-erp/internal/pkg/conv"
+	"github.com/LinearBits/linear-erp/internal/pkg/money"
 	"github.com/LinearBits/linear-erp/internal/platform/crud"
 	"github.com/LinearBits/linear-erp/internal/platform/db"
 	"github.com/LinearBits/linear-erp/internal/platform/entityplugin"
@@ -74,8 +75,8 @@ func (s *Service) BillSource(ctx context.Context, src plugincaps.BillingSource, 
 				if missed(appt) {
 					what = "missed"
 				}
-				return nil, apperr.Validation(fmt.Sprintf("the booking on line %d was %s; bill its %s of %.2f, no other amount",
-					line.Line+1, what, strings.ToLower(feeName(appt)), want))
+				return nil, apperr.Validation(fmt.Sprintf("the booking on line %d was %s; bill its %s of %s, no other amount",
+					line.Line+1, what, strings.ToLower(feeName(appt)), money.ExactText(want)))
 			}
 		}
 		if customer := strings.TrimSpace(conv.AsString(appt["customer_id"])); customer != "" && src.CustomerID != "" && customer != src.CustomerID {

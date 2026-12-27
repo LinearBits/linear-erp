@@ -7,6 +7,7 @@ import {
 } from 'lucide-react';
 import { Btn, Chip, chromeText, cn, EmptyState, Skeleton } from '@linearbits/sdk/ui';
 import { DataTable, type DataTableColumn } from '@erp/components/DataTable';
+import { LoadFailed as RefreshFailed } from '@erp/components/CommerceBlocks';
 import { LoadFailed } from '@erp/components/HubParts';
 import { ErpSection } from '@erp/components/PageKit';
 import { roleLabel } from '../lib/roles';
@@ -156,7 +157,10 @@ export function PersonRolesSection({
       landmark
       actions={add}
     >
-      {data.error ? (
+      {data.loaded && data.error && (
+        <RefreshFailed quiet what="their latest roles" error={data.error} onRetry={data.reload} />
+      )}
+      {data.error && !data.loaded ? (
         <LoadFailed
           bare
           title="Their roles could not load"
@@ -249,7 +253,15 @@ export function PersonSessionsSection({
         ) : undefined
       }
     >
-      {data.error ? (
+      {data.loaded && data.error && (
+        <RefreshFailed
+          quiet
+          what="their latest sessions"
+          error={data.error}
+          onRetry={data.reload}
+        />
+      )}
+      {data.error && !data.loaded ? (
         <LoadFailed
           bare
           title="Their sessions could not load"

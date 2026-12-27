@@ -15,10 +15,11 @@ import { usePageKeys } from '@erp/components/pageKeys';
 import { ErpSection, ErpStack, ErpToolbar } from '@erp/components/PageKit';
 import { RefreshButton } from '@erp/components/RefreshButton';
 import { Segments } from '@erp/components/Segments';
-import { KpiStripSkeleton } from '@erp/components/CommerceBlocks';
+import { KpiStripSkeleton, LoadFailed as RefreshFailed } from '@erp/components/CommerceBlocks';
 import { RecordLoadFailed } from '@erp/components/RecordLoadFailed';
 import { useBackendModuleOn } from '@erp/components/ErpRegistry';
 import { RecordActions, RecordTab, useRecordTabs } from '@erp/components/RecordExtensions';
+import { RecordTemplateButton } from '@erp/components/RecordTemplateButton';
 import { ErasedNotice, isErased, PrivacyRequestLink } from '@erp/components/PersonPrivacy';
 import { useUnsavedChanges } from '@erp/components/UnsavedChanges';
 import { RecordAutomationBar } from '@erp/components/RecordAutomationBar';
@@ -244,6 +245,7 @@ function Profile({ id }: { readonly id: string }) {
       actions={
         <>
           {record && <RecordActions entity="Customer" record={record} onChanged={refresh} />}
+          {record && <RecordTemplateButton entity="Customer" record={record} />}
           <PrivacyRequestLink kind="customer" id={id} record={record} />
           {record && open && can('customers:archive') && (
             <Btn
@@ -305,6 +307,14 @@ function Profile({ id }: { readonly id: string }) {
         </ErpStack>
       ) : (
         <ErpStack>
+          {customer.data && customer.lastError && (
+            <RefreshFailed
+              quiet
+              what="this customer"
+              error={customer.lastError}
+              onRetry={customer.reload}
+            />
+          )}
           <ArchivedRibbon record={record} />
           <ErasedNotice record={record} />
           <MergedNotice record={record} />

@@ -24,7 +24,12 @@ import { useErpViewer } from '@erp/hooks/useErpActionContext';
 import { useQueryParam } from '@erp/hooks/useQueryParam';
 import { ButtonLink } from '@erp/components/ButtonLink';
 import { StatTile } from '@erp/components/charts/StatParts';
-import { KpiStrip, KpiStripSkeleton, StatusChip } from '@erp/components/CommerceBlocks';
+import {
+  KpiStrip,
+  KpiStripSkeleton,
+  StatusChip,
+  LoadFailed as RefreshFailed,
+} from '@erp/components/CommerceBlocks';
 import { DataTable, type DataTableColumn } from '@erp/components/DataTable';
 import { ErpPage } from '@erp/components/ErpPage';
 import { LoadFailed } from '@erp/components/HubParts';
@@ -216,6 +221,14 @@ function SettlementView({ ask }: { readonly ask: Ask }) {
         </>
       }
     >
+      {resource.data && resource.lastError && (
+        <RefreshFailed
+          quiet
+          what="the settlement"
+          error={resource.lastError}
+          onRetry={resource.reload}
+        />
+      )}
       {resource.error && !resource.data ? (
         <LoadFailed
           title="Could not load the settlement."

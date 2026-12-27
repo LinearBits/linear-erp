@@ -71,7 +71,12 @@ export function FinishCountPanel({
     <ErpSection title="Finish the count" padded collapsible={false}>
       <ErpStack tight>
         <Field label="Notes">
-          <TextArea rows={2} value={notes} onChange={(e) => onNotes(e.target.value)} />
+          <TextArea
+            placeholder="Counted before opening. The top shelf is still to do."
+            rows={2}
+            value={notes}
+            onChange={(e) => onNotes(e.target.value)}
+          />
         </Field>
         {error && <ErpFormError>{error}</ErpFormError>}
         <ErpToolbar
@@ -139,6 +144,7 @@ export function BlankLinesSheet({
     <Sheet
       open
       onClose={onClose}
+      busy={finishing}
       title={`${countOf(blank, 'line')} ${blank === 1 ? 'is' : 'are'} not counted`}
       subtitle="Decide what happens to them"
       footer={

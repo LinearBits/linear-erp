@@ -120,6 +120,9 @@ export function QrCodeScannerSheet({
   );
   const [message, setMessage] = useState<string>('');
   const firedRef = useRef(false);
+  // Callers pass a new function each render; that must not restart the camera.
+  const onDetectedRef = useRef(onDetected);
+  onDetectedRef.current = onDetected;
 
   useEffect(() => {
     const Detector = getBarcodeDetector();
@@ -134,9 +137,9 @@ export function QrCodeScannerSheet({
     return startBarcodeCameraScanner(Detector, videoRef, firedRef, {
       onStatus: setStatus,
       onMessage: setMessage,
-      onDetected,
+      onDetected: (value) => onDetectedRef.current(value),
     });
-  }, [onDetected]);
+  }, []);
 
   return (
     <Sheet

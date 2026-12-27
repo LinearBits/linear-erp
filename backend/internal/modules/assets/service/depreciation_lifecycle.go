@@ -70,7 +70,11 @@ func (s *Service) ActivateDepreciationSchedule(ctx context.Context, data map[str
 	if strings.TrimSpace(conv.AsString(data["start_date"])) == "" {
 		// Today on the company's calendar, not UTC's.
 		loc := time.UTC
-		if company, err := s.crud.Get(ctx, "Company", scope.CompanyID); err == nil && company != nil {
+		company, err := s.crud.Get(ctx, "Company", scope.CompanyID)
+		if err != nil && !apperr.IsNotFound(err) {
+			return err
+		}
+		if err == nil && company != nil {
 			if l, err := time.LoadLocation(strings.TrimSpace(conv.AsString(company["timezone"]))); err == nil {
 				loc = l
 			}

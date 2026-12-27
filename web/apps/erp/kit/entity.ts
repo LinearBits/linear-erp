@@ -71,6 +71,25 @@ export function formFields(surface: ErpEntitySurface, isNew = true): readonly Er
   );
 }
 
+/** Whether a quick create form can ask for `field`: it holds no linked records or rows. */
+export function isQuickCreateField(field: ErpEntityField): boolean {
+  return field.type !== 'ref' && field.type !== 'json' && !field.rows;
+}
+
+/**
+ * Whether a quick create form can save a record of `surface`: every required
+ * field it cannot ask for is already in `given`.
+ */
+export function canQuickCreate(
+  surface: ErpEntitySurface,
+  given: Readonly<Record<string, unknown>> = {},
+): boolean {
+  const known = { ...surface.baseFilter, ...given };
+  return formFields(surface, true).every(
+    (field) => !field.required || isQuickCreateField(field) || Boolean(known[field.key]),
+  );
+}
+
 /** Whether `record` is a built-in row the surface must not edit or delete. */
 export function isRecordLocked(surface: ErpEntitySurface, record: ErpRecord): boolean {
   const lock = surface.lockedWhen;

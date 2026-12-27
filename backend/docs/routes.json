@@ -1241,6 +1241,10 @@
   },
   {
     "method": "POST",
+    "pattern": "/api/v1/workflow/tenants/{tenantId}/logic/{logicKey}/steps/reset"
+  },
+  {
+    "method": "POST",
     "pattern": "/api/v1/workflow/tenants/{tenantId}/logic/{logicKey}/submit"
   },
   {
@@ -1312,6 +1316,10 @@
     "pattern": "/api/v1/workflow/tenants/{tenantId}/workflows/from-template"
   },
   {
+    "method": "GET",
+    "pattern": "/api/v1/workflow/tenants/{tenantId}/workflows/revisions/pending"
+  },
+  {
     "method": "POST",
     "pattern": "/api/v1/workflow/tenants/{tenantId}/workflows/schedule/preview"
   },
@@ -1370,6 +1378,10 @@
   {
     "method": "POST",
     "pattern": "/api/v1/workflow/tenants/{tenantId}/workflows/{id}/revisions/{revisionId}/restore-draft"
+  },
+  {
+    "method": "POST",
+    "pattern": "/api/v1/workflow/tenants/{tenantId}/workflows/{id}/revisions/{revisionId}/withdraw"
   },
   {
     "method": "POST",

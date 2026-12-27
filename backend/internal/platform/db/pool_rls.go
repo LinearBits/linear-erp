@@ -453,8 +453,26 @@ func (p *RLSPool) execViaTx(ctx context.Context, sql string, args ...any) (pgcon
 
 type rlsRows struct {
 	pgx.Rows
-	tx  pgx.Tx
-	ctx context.Context
+	tx        pgx.Tx
+	ctx       context.Context
+	commitErr error
+}
+
+// Next commits once the last row is read, so a write that returned rows and
+// then failed to commit is reported by Err like any other failure.
+func (r *rlsRows) Next() bool {
+	if r.Rows.Next() {
+		return true
+	}
+	r.Close()
+	return false
+}
+
+func (r *rlsRows) Err() error {
+	if err := r.Rows.Err(); err != nil {
+		return err
+	}
+	return r.commitErr
 }
 
 func (r *rlsRows) Close() {
@@ -462,7 +480,11 @@ func (r *rlsRows) Close() {
 		r.Rows.Close()
 	}
 	if r.tx != nil {
-		_ = r.tx.Commit(r.ctx)
+		err := r.tx.Commit(r.ctx)
+		if err != nil && r.Rows != nil && r.Rows.Err() == nil {
+			logRLSFailure(r.ctx, "db.rls.commit_failed", "query_via_tx_commit", err)
+			r.commitErr = err
+		}
 		r.tx = nil
 	}
 }
@@ -485,7 +507,10 @@ func (r *rlsRow) Scan(dest ...any) error {
 		if r.scanErr != nil && !errors.Is(r.scanErr, pgx.ErrNoRows) {
 			_ = r.tx.Rollback(r.ctx)
 		} else {
-			_ = r.tx.Commit(r.ctx)
+			if err := r.tx.Commit(r.ctx); err != nil && r.scanErr == nil {
+				logRLSFailure(r.ctx, "db.rls.commit_failed", "query_row_via_tx_commit", err)
+				r.scanErr = err
+			}
 		}
 		r.tx = nil
 	}

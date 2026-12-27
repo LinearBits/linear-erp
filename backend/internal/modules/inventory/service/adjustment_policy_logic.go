@@ -243,7 +243,11 @@ func (s *DefaultService) checkTransferLossPolicy(ctx context.Context, resolved t
 	if s.auth != nil {
 		limits, err := s.auth.CheckPermissionWithLimits(plugincaps.WithSilentPermissionCheck(ctx), "stocklevel", plugincaps.ActionEdit)
 		if err == nil {
-			roleLimit = s.withCompanyAdjustmentLimit(ctx, resolved, limits).MaxStockAdjustment
+			limits, err = s.withCompanyAdjustmentLimit(ctx, resolved, limits)
+			if err != nil {
+				return err
+			}
+			roleLimit = limits.MaxStockAdjustment
 		}
 	}
 	for _, line := range lost {

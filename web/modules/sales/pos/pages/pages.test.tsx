@@ -18,6 +18,7 @@ import TipsReportPage from './TipsReportPage';
 interface Read {
   readonly data?: unknown;
   readonly error?: string | null;
+  readonly lastError?: string | null;
   readonly loading?: boolean;
   readonly updatedAt?: number | null;
 }
@@ -40,6 +41,7 @@ vi.mock('@erp-platform/api/useErpResource', () => ({
       data: hit?.data,
       error: hit?.error ?? null,
       errorStatus: null,
+      lastError: hit?.lastError ?? hit?.error ?? null,
       loading: hit?.loading ?? false,
       reload: state.reload,
       updatedAt: hit?.updatedAt ?? null,
@@ -572,6 +574,23 @@ describe('End of day', () => {
     ).toBe('2026-11-18T18:05:00.000Z');
   });
 
+  it('keeps the sales mix when refreshing it fails, with one retry', () => {
+    state.reads.set('entity:CashierSession:pos-eod:', {
+      data: { rows: [{ id: 's1', session_number: 'S-001' }], capped: false },
+    });
+    state.reads.set('entity:Sale:pos-eod', {
+      data: {
+        rows: [{ id: 'sale-1', status: 'completed', payment_method: 'cash', total: 30 }],
+        capped: false,
+      },
+      error: 'Offline',
+    });
+    show(<EndOfDayPage />, '/?day=2026-11-18');
+    expect(screen.getByRole('list', { name: 'Sales by payment method' })).toBeTruthy();
+    expect(screen.getByText(/Could not load the latest sales\. Offline/)).toBeTruthy();
+    expect(screen.getAllByRole('button', { name: 'Try again' })).toHaveLength(1);
+  });
+
   it('says when a day with no closed till was read', () => {
     state.reads.set('entity:Register:pos-active', {
       data: { items: [], total: 0 },
@@ -612,6 +631,18 @@ describe('Reconciliation history', () => {
     expect(screen.getByRole('button', { name: '30 days' }).getAttribute('aria-pressed')).toBe(
       'true',
     );
+  });
+
+  it('keeps the closes and their figures when a refresh fails', () => {
+    state.reads.set('entity:EndOfDaySnapshot:recon:', {
+      data: { rows: [snapshot('a', -4, 10)], capped: false, total: 1 },
+      error: 'Offline',
+    });
+    show(<ReconciliationPage />);
+    expect(screen.getByText(/Could not load the latest till closes\. Offline/)).toBeTruthy();
+    expect(screen.queryByText('Could not load till closes.')).toBeNull();
+    fireEvent.click(screen.getByRole('button', { name: 'Try again' }));
+    expect(state.reload).toHaveBeenCalled();
   });
 
   it('sorts the closes by difference', () => {
@@ -669,6 +700,16 @@ describe('Tips report', () => {
     const table = screen.getByRole('table', { name: 'Tip entries' });
     expect(within(table).getByText('2 tips')).toBeTruthy();
     expect(within(table).getByText('$12.00')).toBeTruthy();
+  });
+
+  it('keeps the figures when a refresh fails', () => {
+    state.reads.set('entity:TipEntry:report:', {
+      data: { rows: [tip('t1', 5, 'paid')], capped: false, total: 1 },
+      error: 'Offline',
+    });
+    show(<TipsReportPage />);
+    expect(screen.getByText('Tips earned')).toBeTruthy();
+    expect(screen.getByText(/Could not load the latest tips\. Offline/)).toBeTruthy();
   });
 
   it('says no matches when the payout filter hides every tip', () => {

@@ -51,4 +51,25 @@ describe('TimeTracker', () => {
       ),
     );
   });
+
+  it('keeps a running timer when the tab is left, and forgets it once stopped', async () => {
+    const first = render(<TimeTracker taskId="task-timer" />);
+    fireEvent.click(screen.getByRole('button', { name: 'Start timer' }));
+    first.unmount();
+
+    const again = render(<TimeTracker taskId="task-timer" />);
+    fireEvent.click(screen.getByRole('button', { name: 'Stop & fill' }));
+    expect(screen.getByLabelText<HTMLInputElement>(/Hours/i).value).toBe('0.25');
+    again.unmount();
+
+    render(<TimeTracker taskId="task-timer" />);
+    expect(screen.getByRole('button', { name: 'Start timer' })).toBeTruthy();
+  });
+
+  it('offers a retry when the logs do not load', async () => {
+    vi.mocked(listEntities).mockRejectedValueOnce(new Error('Down'));
+    render(<TimeTracker taskId="task-9" />);
+    fireEvent.click(await screen.findByRole('button', { name: 'Try again' }));
+    expect(await screen.findByText('Initial audit')).toBeTruthy();
+  });
 });

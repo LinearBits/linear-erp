@@ -8,7 +8,7 @@ import {
 } from 'lucide-react';
 import { callForRecord, saveStatus } from '@erp/components/entityActions';
 import { defineEntitySurface, type ErpRecord } from '@erp/kit/entity';
-import { ISO_CURRENCY_OPTIONS } from '@erp/kit/formDefaults';
+import { ISO_CURRENCY_OPTIONS, COUNTRY_OPTIONS } from '@erp/kit/formDefaults';
 import { defineModule } from '@linearbits/sdk';
 import { callErpFunction } from '@erp-platform/api/client';
 import {
@@ -20,6 +20,7 @@ import {
 } from './lib/options';
 import type { OrderStep } from './lib/procurement';
 import { requestsSurface } from './surfaces/requestsSurface';
+import { supplierContractsSurface } from './surfaces/supplierContractsSurface';
 import { supplierPricesSurface } from './surfaces/supplierPricesSurface';
 
 const BANK_HINT = 'Shown to and changed by people with supplier bank rights only.';
@@ -168,17 +169,38 @@ export default defineModule({
           done: 'Supplier suspended',
         },
       ],
+      loadPresets: () => import('./lib/supplierPresets').then((m) => m.SUPPLIER_PRESETS),
       fields: [
-        { key: 'name', label: 'Supplier', type: 'text', required: true, column: true },
+        {
+          key: 'name',
+          label: 'Supplier',
+          type: 'text',
+          required: true,
+          column: true,
+          placeholder: 'North Valley Foods',
+        },
         {
           key: 'vendor_code',
           label: 'Code',
           type: 'text',
           column: true,
           hint: 'A short code of your own; supplier lists can be searched by it.',
+          placeholder: 'NVF',
         },
-        { key: 'contact_name', label: 'Contact', type: 'text', column: true },
-        { key: 'phone', label: 'Phone', type: 'phone', column: true },
+        {
+          key: 'contact_name',
+          label: 'Contact',
+          type: 'text',
+          column: true,
+          placeholder: 'Omar Reyes',
+        },
+        {
+          key: 'phone',
+          label: 'Phone',
+          type: 'phone',
+          column: true,
+          placeholder: '+1 555 010 0142',
+        },
         {
           key: 'payment_terms',
           label: 'Terms',
@@ -204,7 +226,13 @@ export default defineModule({
           readOnly: true,
           options: VENDOR_STATUSES,
         },
-        { key: 'email', label: 'Email', type: 'email', column: false },
+        {
+          key: 'email',
+          label: 'Email',
+          type: 'email',
+          column: false,
+          placeholder: 'orders@example.com',
+        },
         {
           key: 'currency',
           label: 'Currency',
@@ -221,6 +249,7 @@ export default defineModule({
           type: 'text',
           column: false,
           hint: 'Their VAT or tax registration number. Printed on purchase orders.',
+          placeholder: '123-456-789',
         },
         {
           key: 'tax_treatment',
@@ -246,21 +275,63 @@ export default defineModule({
           type: 'text',
           column: false,
           hint: 'Their commercial or company registration.',
+          placeholder: 'CR-88214',
         },
-        { key: 'address', label: 'Address', type: 'text', column: false },
-        { key: 'city', label: 'City', type: 'text', column: false },
-        { key: 'country', label: 'Country', type: 'text', column: false },
-        { key: 'bank_name', label: 'Bank', type: 'text', column: false, hint: BANK_HINT },
+        {
+          key: 'address',
+          label: 'Address',
+          type: 'text',
+          column: false,
+          placeholder: '4 Harbor Road, unit 7',
+        },
+        { key: 'city', label: 'City', type: 'text', column: false, placeholder: 'Springfield' },
+        {
+          key: 'country',
+          label: 'Country',
+          type: 'text',
+          column: false,
+          placeholder: 'Germany',
+          suggestions: COUNTRY_OPTIONS,
+        },
+        {
+          key: 'bank_name',
+          label: 'Bank',
+          type: 'text',
+          column: false,
+          hint: BANK_HINT,
+          placeholder: 'First National Bank',
+        },
         {
           key: 'bank_account_number',
           label: 'Bank account number',
           type: 'text',
           column: false,
           hint: BANK_HINT,
+          placeholder: '0012 3456 7890',
         },
-        { key: 'iban', label: 'IBAN', type: 'text', column: false, hint: BANK_HINT },
-        { key: 'swift', label: 'SWIFT code', type: 'text', column: false, hint: BANK_HINT },
-        { key: 'description', label: 'Notes', type: 'longtext', column: false },
+        {
+          key: 'iban',
+          label: 'IBAN',
+          type: 'text',
+          column: false,
+          hint: BANK_HINT,
+          placeholder: 'DE89 3704 0044 0532 0130 00',
+        },
+        {
+          key: 'swift',
+          label: 'SWIFT code',
+          type: 'text',
+          column: false,
+          hint: BANK_HINT,
+          placeholder: 'ABCDDEFF',
+        },
+        {
+          key: 'description',
+          label: 'Notes',
+          type: 'longtext',
+          column: false,
+          placeholder: 'Order days, minimum order and who to call when something is late.',
+        },
       ],
     }),
     defineEntitySurface({
@@ -381,63 +452,7 @@ export default defineModule({
         { key: 'notes', label: 'Notes', type: 'longtext', column: false },
       ],
     }),
-    defineEntitySurface({
-      id: 'contracts',
-      entity: 'VendorContract',
-      title: 'Supplier contracts',
-      noun: 'Supplier contract',
-      description: 'Agreed supplier terms: dates and minimum order commitments.',
-      resource: 'vendorcontracts',
-      titleField: 'contract_number',
-      defaultSort: '-created_at',
-      searchFields: ['contract_number', 'name', 'description'],
-      allowCreate: true,
-      allowEdit: true,
-      fields: [
-        { key: 'contract_number', label: 'Contract', type: 'text', required: true, column: true },
-        {
-          key: 'vendor_id',
-          label: 'Supplier',
-          type: 'ref',
-          refEntity: 'Vendor',
-          required: true,
-          column: true,
-        },
-        {
-          key: 'status',
-          label: 'Status',
-          type: 'enum',
-          required: true,
-          column: true,
-          defaultValue: 'draft',
-          options: [
-            { value: 'draft', label: 'Draft' },
-            { value: 'active', label: 'Active', tone: 'good' },
-            { value: 'expired', label: 'Expired', tone: 'warn' },
-            { value: 'terminated', label: 'Terminated', tone: 'bad' },
-          ],
-        },
-        { key: 'start_date', label: 'Starts', type: 'date', column: true },
-        { key: 'end_date', label: 'Ends', type: 'date', column: true },
-        {
-          key: 'minimum_order_amount',
-          label: 'Minimum order',
-          type: 'money',
-          column: true,
-          defaultValue: 0,
-        },
-        {
-          key: 'currency',
-          label: 'Currency',
-          type: 'text',
-          column: false,
-          defaultFrom: 'companyCurrency',
-          suggestions: ISO_CURRENCY_OPTIONS,
-          placeholder: 'USD',
-        },
-        { key: 'description', label: 'Description', type: 'longtext', column: false },
-      ],
-    }),
+    supplierContractsSurface,
     supplierPricesSurface,
     requestsSurface,
     defineEntitySurface({

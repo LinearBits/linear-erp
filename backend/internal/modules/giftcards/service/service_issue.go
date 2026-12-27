@@ -356,8 +356,8 @@ func (s *DefaultService) VoidIssue(ctx context.Context, tenantID, referenceType,
 			}
 			if card.CurrentBalance+0.000001 < amount {
 				return apperr.Validation(fmt.Sprintf(
-					"gift card %s has already been used (balance %.2f, sold %.2f); it cannot be voided",
-					maskCode(card.Code), card.CurrentBalance, amount,
+					"gift card %s has already been used (balance %s, sold %s); it cannot be voided",
+					maskCode(card.Code), money.Text(card.CurrentBalance, money.Decimals(card.Currency)), money.Text(amount, money.Decimals(card.Currency)),
 				))
 			}
 			was := *card

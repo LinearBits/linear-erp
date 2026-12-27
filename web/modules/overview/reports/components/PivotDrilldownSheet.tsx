@@ -3,10 +3,11 @@ import { Link } from 'react-router-dom';
 import { ArrowUpRightIcon, SearchIcon } from 'lucide-react';
 import { chromeText, cn, focusRing, INPUT_CLS } from '@linearbits/sdk/ui';
 import { erpModulePath } from '@erp/erpPaths';
-import { formatCount, formatMoney } from '@erp/kit/format';
+import { formatCount, formatMoney, countOf } from '@erp/kit/format';
 import { ReportCsvButton } from '@erp/components/ReportCsvButton';
 import { Sheet } from '@erp/components/Sheet';
 import { Timestamp } from '@erp/components/Timestamp';
+import { humanize } from '@erp/kit/entity';
 import type { PivotEntity } from '../lib/pivotCatalog';
 
 type Row = Record<string, unknown>;
@@ -95,7 +96,7 @@ export function PivotDrilldownSheet({
       title={title}
       subtitle={
         selection
-          ? `${entity.label} · ${formatCount(selection.records.length)} records · ${selection.valueText}`
+          ? `${entity.label} · ${countOf(selection.records.length, 'record')} · ${selection.valueText}`
           : undefined
       }
     >
@@ -208,7 +209,9 @@ export function PivotDrilldownSheet({
                           )}
                         </td>
                         <td className={cn(chromeText.xs, 'px-3 py-2 text-ink2')}>
-                          {typeof row['status'] === 'string' && row['status'] ? row['status'] : '—'}
+                          {typeof row['status'] === 'string' && row['status']
+                            ? humanize(row['status'])
+                            : '—'}
                         </td>
                         <td className={cn(chromeText.xs, 'px-3 py-2 text-ink2 tabular-nums')}>
                           {typeof dateVal === 'string' && dateVal ? (

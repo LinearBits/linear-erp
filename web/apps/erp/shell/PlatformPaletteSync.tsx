@@ -5,6 +5,7 @@ import { navigateToAppUrl } from '@/lib/navigation/appRoute';
 import { filterModulesForProductMode, productModeForPathname } from '@/lib/navigation/productMode';
 import { useAppPathname, useAppSearch } from '@/lib/navigation/useAppLocation';
 import { useAppRuntime } from '@/lib/runtime/RuntimeContext';
+import { useSavedTemplates } from '@/lib/templates';
 import {
   setPlatformPaletteCommands,
   type PlatformPaletteCommand,
@@ -24,6 +25,7 @@ import { usePlatformHostValue } from '@erp/hooks/useErpHost';
 import { useErpBootstrap, useErpCan, useErpSession } from '@erp/hooks/useErpSession';
 import { useErpViewerAccess } from '@erp/hooks/useErpViewerAccess';
 import { useErpWorkspaces } from '@erp/hooks/useErpWorkspaces';
+import { recordTemplateSurface, withTemplate } from '@erp/kit/templateLinks';
 import { ERP_MENU, isErpModuleEnabled } from './moduleMenu';
 import { isErpOnlyHref, opensOutsideErp, screenCreateHref, searchScreens } from './screens';
 
@@ -48,6 +50,7 @@ export function PlatformPaletteSync() {
   const host = usePlatformHostValue('palette');
   const tenantId = session.status === 'ready' ? session.selection.tenantId : null;
   const { history, pushHistory, clearHistory } = useCommandMenuHistory(tenantId);
+  const { saved } = useSavedTemplates('erp');
 
   const enabled = bootstrap.data?.enabledModules;
   const guest = viewerAccess.isGuest;
@@ -150,6 +153,18 @@ export function PlatformPaletteSync() {
           keywords: ['new', 'create', 'add', surface.noun, surface.title, screen.module.title],
           run: () => navigateToAppUrl(createHref),
         });
+        // A page of its own does not read the choice from the address.
+        const templates = surface.createPage ? [] : (saved ?? []);
+        for (const { library, template } of templates) {
+          if (library.surface !== recordTemplateSurface(surface)) continue;
+          out.push({
+            id: `mod-template:${template.id}`,
+            label: `New ${nounInSentence(surface.noun)}: ${template.title}`,
+            hint: 'Your template',
+            keywords: ['template', 'new', 'create', surface.noun, surface.title, template.title],
+            run: () => navigateToAppUrl(withTemplate(createHref, template.id)),
+          });
+        }
       }
     }
 
@@ -262,6 +277,7 @@ export function PlatformPaletteSync() {
     automationOpen,
     rules.data,
     workflows.data,
+    saved,
     history,
     pushHistory,
     clearHistory,

@@ -8,8 +8,8 @@ import {
 } from 'lucide-react';
 import { defineEntitySurface } from '@erp/kit/entity';
 import { defineModule } from '@linearbits/sdk';
-import { APPROVAL_CHAIN_PRESETS, TENANT_TEMPLATE_STATUS_OPTIONS } from './lib/approvalPresets';
 import { APPROVAL_STAGE_ROWS } from './lib/approvalStages';
+import { TENANT_TEMPLATE_STATUS_OPTIONS } from './lib/templateStatus';
 
 const FIRST_STAGE = JSON.stringify(
   [
@@ -122,9 +122,16 @@ export default defineModule({
       allowCreate: true,
       allowEdit: true,
       allowDelete: true,
-      presets: APPROVAL_CHAIN_PRESETS,
+      loadPresets: () => import('./lib/approvalPresets').then((m) => m.APPROVAL_CHAIN_PRESETS),
       fields: [
-        { key: 'name', label: 'Name', type: 'text', required: true, column: true },
+        {
+          key: 'name',
+          label: 'Name',
+          type: 'text',
+          required: true,
+          column: true,
+          placeholder: 'Purchase orders over 10,000',
+        },
         {
           key: 'record_type',
           label: 'Approves',
@@ -154,6 +161,7 @@ export default defineModule({
           label: 'From amount',
           type: 'number',
           column: true,
+          placeholder: '1000',
           hint: 'Inclusive. Empty means no lower limit.',
         },
         {
@@ -161,6 +169,7 @@ export default defineModule({
           label: 'Up to amount',
           type: 'number',
           column: true,
+          placeholder: '9999.99',
           hint: 'Inclusive. Empty means no upper limit.',
         },
         { key: 'is_active', label: 'Active', type: 'boolean', column: true, defaultValue: true },

@@ -6,6 +6,8 @@ import (
 	"sort"
 	"strings"
 	"time"
+
+	"github.com/LinearBits/linear-erp/internal/pkg/money"
 )
 
 // Reasons a journal is put forward for review.
@@ -368,7 +370,7 @@ func DetectAnomalies(journals []LedgerJournal, from, today time.Time) ([]LedgerF
 				name = "another journal"
 			}
 			reasons = append(reasons, AnomalyReason{
-				Kind: AnomalyDuplicate, Severity: severity, TwinID: other.ID, Amount: round2(total),
+				Kind: AnomalyDuplicate, Severity: severity, TwinID: other.ID, Amount: money.Round(total, money.MaxDecimals),
 				Detail: "Posts the same lines on the same day as " + name + ".",
 			})
 		}
@@ -391,7 +393,7 @@ func DetectAnomalies(journals []LedgerJournal, from, today time.Time) ([]LedgerF
 					worstRatio, worstIsDebit = ratio, isDebit
 					worst = &AnomalyReason{
 						Kind: AnomalyAmount, Severity: SeverityMedium, AccountID: l.AccountID,
-						Amount: round2(amount), Typical: round2(typical),
+						Amount: money.Round(amount, money.MaxDecimals), Typical: money.Round(typical, money.MaxDecimals),
 						Detail: fmt.Sprintf("%.0f times what this account usually takes.", ratio),
 					}
 				}
@@ -438,9 +440,9 @@ func DetectAnomalies(journals []LedgerJournal, from, today time.Time) ([]LedgerF
 					})
 				}
 			}
-			if total >= anomalyRoundFloor && math.Mod(math.Round(total*100), anomalyRoundUnit*100) == 0 {
+			if total >= anomalyRoundFloor && math.Mod(money.Round(total, money.MaxDecimals), anomalyRoundUnit) == 0 {
 				reasons = append(reasons, AnomalyReason{
-					Kind: AnomalyRound, Severity: SeverityLow, Amount: round2(total),
+					Kind: AnomalyRound, Severity: SeverityLow, Amount: money.Round(total, money.MaxDecimals),
 					Detail: "Entered by hand for a round sum.",
 				})
 			}
@@ -451,7 +453,7 @@ func DetectAnomalies(journals []LedgerJournal, from, today time.Time) ([]LedgerF
 		}
 		flag := LedgerFlag{
 			JournalID: j.ID, Number: j.Number, Description: j.Description, Date: anomalyDay(j.Date),
-			Posted: anomalyDay(j.Posted), PostedBy: j.PostedBy, Manual: j.Manual, Amount: round2(total),
+			Posted: anomalyDay(j.Posted), PostedBy: j.PostedBy, Manual: j.Manual, Amount: money.Round(total, money.MaxDecimals),
 			Reasons: reasons, Severity: SeverityLow,
 		}
 		for _, reason := range reasons {

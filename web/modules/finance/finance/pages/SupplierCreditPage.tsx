@@ -307,6 +307,7 @@ function CreditEntry({
             <ErpGrid min="11rem" fit>
               <Field label="Supplier’s credit note number">
                 <TextInput
+                  placeholder="CN-20418"
                   autoComplete="off"
                   value={form.reference}
                   onChange={(event) => set({ reference: event.target.value })}

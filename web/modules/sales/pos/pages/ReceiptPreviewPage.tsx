@@ -1,5 +1,5 @@
-import { useRef, useState } from 'react';
-import { PencilIcon, PrinterIcon, ReceiptTextIcon } from 'lucide-react';
+import { lazy, Suspense, useRef, useState } from 'react';
+import { LayoutTemplateIcon, PencilIcon, PrinterIcon, ReceiptTextIcon } from 'lucide-react';
 import { Btn, chromeText, cn, EmptyState, focusRing, Skeleton } from '@linearbits/sdk/ui';
 import { erpModulePath } from '@erp/erpPaths';
 import { pickRecordLabel } from '@erp/kit/entity';
@@ -12,6 +12,10 @@ import { ErpPage } from '@erp/components/ErpPage';
 import { ErpSection, SplitView } from '@erp/components/PageKit';
 import { LoadFailed } from '@erp/components/HubParts';
 import { Segments } from '@erp/components/Segments';
+
+const ReceiptStarterSheet = lazy(() =>
+  import('../components/ReceiptStarterSheet').then((m) => ({ default: m.ReceiptStarterSheet })),
+);
 
 const PAPER: Readonly<Record<string, string>> = { '80': '80 mm', '58': '58 mm', A4: 'A4' };
 const LANGUAGES: readonly ('en' | 'ar')[] = ['en', 'ar'];
@@ -27,6 +31,8 @@ export default function ReceiptPreviewPage() {
   const [templateId, setTemplate] = useQueryParam('template', '');
   const frame = useRef<HTMLIFrameElement>(null);
   const [height, setHeight] = useState(480);
+  const [choosing, setChoosing] = useState(false);
+  const canCreate = can('receipt_templates:create');
   const templates = useErpResource('entity:ReceiptTemplate:pos-preview', (signal) =>
     listEntities('ReceiptTemplate', {
       sort: 'name',
@@ -80,6 +86,15 @@ export default function ReceiptPreviewPage() {
               Edit template
             </ButtonLink>
           )}
+          {canCreate && templates.data && (
+            <Btn
+              variant={rows.length === 0 ? 'primary' : 'ghost'}
+              icon={<LayoutTemplateIcon className="size-3.5" />}
+              onClick={() => setChoosing(true)}
+            >
+              Ready-made receipts
+            </Btn>
+          )}
         </>
       }
     >
@@ -112,13 +127,13 @@ export default function ReceiptPreviewPage() {
               title="No receipt template yet"
               hint="Checkout prints its built-in receipt until you add one."
               action={
-                can('receipt_templates:create') ? (
+                canCreate ? (
                   <ButtonLink
                     to={`${erpModulePath('pos', 'receipt-templates')}?new=1`}
                     size="xs"
-                    variant="primary"
+                    variant="ghost"
                   >
-                    Add a template
+                    Start with an empty one
                   </ButtonLink>
                 ) : undefined
               }
@@ -221,6 +236,19 @@ export default function ReceiptPreviewPage() {
           )}
         </ErpSection>
       </SplitView>
+      {choosing && (
+        <Suspense fallback={null}>
+          <ReceiptStarterSheet
+            taken={rows.map((row) => String(row['name'] ?? ''))}
+            hasDefault={rows.some((row) => row['is_default'] === true)}
+            onClose={() => setChoosing(false)}
+            onAdded={(added) => {
+              setChoosing(false);
+              if (added) setTemplate(added);
+            }}
+          />
+        </Suspense>
+      )}
     </ErpPage>
   );
 }

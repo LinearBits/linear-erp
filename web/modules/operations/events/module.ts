@@ -56,12 +56,26 @@ export default defineModule({
       backendModules: ['events'],
       allowCreate: true,
       allowEdit: true,
+      loadPresets: () => import('./lib/eventPresets').then((m) => m.EVENT_PRESETS),
       fields: [
-        { key: 'name', label: 'Name', type: 'text', required: true, column: true },
-        { key: 'event_code', label: 'Code', type: 'text', column: true },
-        { key: 'venue', label: 'Venue', type: 'text', column: true },
+        {
+          key: 'name',
+          label: 'Name',
+          type: 'text',
+          required: true,
+          column: true,
+          placeholder: 'Coffee tasting evening',
+        },
+        { key: 'event_code', label: 'Code', type: 'text', column: true, placeholder: 'TASTE-03' },
+        {
+          key: 'venue',
+          label: 'Venue',
+          type: 'text',
+          column: true,
+          placeholder: 'Main branch, upper floor',
+        },
         { key: 'starts_at', label: 'Starts', type: 'datetime', required: true, column: true },
-        { key: 'capacity', label: 'Capacity', type: 'integer', column: true },
+        { key: 'capacity', label: 'Capacity', type: 'integer', column: true, placeholder: '20' },
         {
           key: 'status',
           label: 'Status',
@@ -71,7 +85,13 @@ export default defineModule({
           options: EVENT_STATUS_OPTIONS,
         },
         { key: 'ends_at', label: 'Ends', type: 'datetime', column: false },
-        { key: 'description', label: 'Description', type: 'longtext', column: false },
+        {
+          key: 'description',
+          label: 'Description',
+          type: 'longtext',
+          column: false,
+          placeholder: 'What happens, who it is for, and what to bring.',
+        },
         {
           key: 'cancel_reason',
           label: 'Cancelled because',
@@ -135,12 +155,13 @@ export default defineModule({
       backendModules: ['events'],
       allowCreate: true,
       allowEdit: true,
+      loadPresets: () => import('./lib/eventPresets').then((m) => m.SESSION_PRESETS),
       fields: [
         { ...EVENT_REF, autoSelect: 'sole', required: true, column: true },
-        { key: 'name', label: 'Session', type: 'text', column: true },
-        { key: 'room', label: 'Room', type: 'text', column: true },
+        { key: 'name', label: 'Session', type: 'text', column: true, placeholder: 'Opening talk' },
+        { key: 'room', label: 'Room', type: 'text', column: true, placeholder: 'Hall A' },
         { key: 'starts_at', label: 'Starts', type: 'datetime', required: true, column: true },
-        { key: 'capacity', label: 'Capacity', type: 'integer', column: true },
+        { key: 'capacity', label: 'Capacity', type: 'integer', column: true, placeholder: '60' },
         {
           key: 'status',
           label: 'Status',
@@ -152,8 +173,14 @@ export default defineModule({
           ),
         },
         { key: 'ends_at', label: 'Ends', type: 'datetime', column: false },
-        { key: 'session_code', label: 'Code', type: 'text', column: false },
-        { key: 'description', label: 'Description', type: 'longtext', column: false },
+        { key: 'session_code', label: 'Code', type: 'text', column: false, placeholder: 'S-01' },
+        {
+          key: 'description',
+          label: 'Description',
+          type: 'longtext',
+          column: false,
+          placeholder: 'Speaker, topic and what the room needs.',
+        },
       ],
       actions: [
         {
@@ -195,10 +222,18 @@ export default defineModule({
       backendModules: ['ticketing'],
       allowCreate: true,
       allowEdit: true,
+      loadPresets: () => import('./lib/eventPresets').then((m) => m.TICKET_PRESETS),
       fields: [
         { ...EVENT_REF, autoSelect: 'sole', required: true, column: true },
-        { key: 'name', label: 'Name', type: 'text', required: true, column: true },
-        { key: 'price', label: 'Price', type: 'money', column: true },
+        {
+          key: 'name',
+          label: 'Name',
+          type: 'text',
+          required: true,
+          column: true,
+          placeholder: 'General admission',
+        },
+        { key: 'price', label: 'Price', type: 'money', column: true, placeholder: '25' },
         {
           key: 'product_id',
           label: 'Sold as product',
@@ -214,6 +249,7 @@ export default defineModule({
           column: true,
           form: 'create',
           hint: 'Set once here; selling, voiding, and Adjust places move it afterwards.',
+          placeholder: '100',
         },
         { key: 'sales_end', label: 'Sales end', type: 'datetime', column: true },
         {
@@ -239,7 +275,13 @@ export default defineModule({
           hint: 'Leave empty for the company’s currency.',
         },
         { key: 'sales_start', label: 'Sales start', type: 'datetime', column: false },
-        { key: 'description', label: 'Description', type: 'longtext', column: false },
+        {
+          key: 'description',
+          label: 'Description',
+          type: 'longtext',
+          column: false,
+          placeholder: 'What the ticket includes.',
+        },
       ],
       actions: [
         {

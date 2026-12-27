@@ -13,6 +13,7 @@ import (
 	"strconv"
 	"strings"
 
+	"github.com/LinearBits/linear-erp/internal/pkg/money"
 	"github.com/LinearBits/linear-erp/internal/pkg/possettings"
 	"github.com/LinearBits/linear-erp/internal/platform/approval"
 	apperr "github.com/LinearBits/linear-erp/internal/platform/errors"
@@ -103,8 +104,8 @@ func refundProblem(who Approver, limits plugincaps.RoleLimits, action string, am
 		return fmt.Sprintf("%s role does not allow refunds; %s", who.whose(), who.next("a manager"))
 	}
 	if action != approval.ActionCashRefund && amount != nil && limits.MaxRefundAmount > 0 && *amount > limits.MaxRefundAmount+slack {
-		return fmt.Sprintf("%s limit is %.2f and the refund is %.2f; %s",
-			who.whose(), limits.MaxRefundAmount, *amount, who.next("somebody with a higher limit"))
+		return fmt.Sprintf("%s limit is %s and the refund is %s; %s",
+			who.whose(), money.ExactText(limits.MaxRefundAmount), money.ExactText(*amount), who.next("somebody with a higher limit"))
 	}
 	return ""
 }

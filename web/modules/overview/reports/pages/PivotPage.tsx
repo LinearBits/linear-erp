@@ -21,6 +21,7 @@ import { StatTile } from '@erp/components/charts/StatParts';
 import { useScreenPref } from '@erp/hooks/useScreenPref';
 import { useErpResource } from '@erp-platform/api/useErpResource';
 import { useErpBootstrap, useErpCan, useErpCurrency } from '@erp/hooks/useErpSession';
+import { LoadFailed as RefreshFailed } from '@erp/components/CommerceBlocks';
 import { loadPivotRecords, PIVOT_MAX_PAGES, PIVOT_PAGE_SIZE } from '../lib/data';
 import {
   buildPivot,
@@ -55,6 +56,7 @@ import {
 import { PivotGrid } from '../components/PivotGrid';
 import { PivotSettings } from '../components/PivotSettings';
 import { EmptyPanel, Notice, ReportLoading } from '../components/ReportParts';
+import { ReadyPivotsMenu } from '../components/ReadyPivotsMenu';
 import { SavedPivotsMenu } from '../components/SavedPivotsMenu';
 import { useModuleOn } from '../hooks/useModuleOn';
 import { useQueryPatch } from '../hooks/useReportParams';
@@ -335,6 +337,7 @@ export default function PivotPage() {
         entity &&
         rowDim && (
           <>
+            {setup && <ReadyPivotsMenu available={available} current={setup} />}
             {setup && (
               <SavedPivotsMenu
                 saved={saved}
@@ -407,6 +410,14 @@ export default function PivotPage() {
               }
             />
           </>
+        )}
+        {resource.data && resource.lastError && (
+          <RefreshFailed
+            quiet
+            what="the records"
+            error={resource.lastError}
+            onRetry={resource.reload}
+          />
         )}
         {body}
       </ErpStack>

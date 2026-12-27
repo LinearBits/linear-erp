@@ -65,7 +65,9 @@ func (s *DefaultService) ReserveStock(ctx context.Context, req types.ReserveStoc
 	}
 
 	if req.ExpiresInMinutes <= 0 && !req.NoExpiry {
-		req.ExpiresInMinutes = s.companyReservationMinutes(ctx, resolved)
+		if req.ExpiresInMinutes, err = s.companyReservationMinutes(ctx, resolved); err != nil {
+			return nil, err
+		}
 	}
 
 	var hold types.StockReservation
@@ -164,7 +166,7 @@ func (s *DefaultService) setReservationHold(
 		// plus the float remainder of 0.8 - 0.7.
 		if level.QuantityAvailable+1e-9 < delta {
 			return types.StockReservation{}, s.LogDomainError(ctx, "reservation.insufficient_stock", apperr.InsufficientStock(
-				fmt.Sprintf("insufficient available stock: have %.2f, need %.2f", level.QuantityAvailable, delta)))
+				fmt.Sprintf("insufficient available stock: have %s, need %s", plainQuantity(level.QuantityAvailable), plainQuantity(delta))))
 		}
 		release = -delta
 	case delta < -1e-9:
@@ -451,12 +453,12 @@ func (s *DefaultService) activeReservationHolds(
 
 // companyReservationMinutes is how long the company's till carts hold stock
 // (inventory setting reservation_minutes, 15 unless saved).
-func (s *DefaultService) companyReservationMinutes(ctx context.Context, resolved tenant.ResolvedScope) int {
+func (s *DefaultService) companyReservationMinutes(ctx context.Context, resolved tenant.ResolvedScope) (int, error) {
 	settings, err := inventorysettings.ReadInventory(ctx, s.deps.CRUD, resolved.TenantID, resolved.CompanyID)
 	if err != nil {
-		return inventorysettings.DefaultReservationMinutes
+		return 0, fmt.Errorf("read the company's reservation time: %w", err)
 	}
-	return settings.ReservationMinutes
+	return settings.ReservationMinutes, nil
 }
 
 // maxReservationTTL caps a client-requested hold lifetime so a hold cannot be

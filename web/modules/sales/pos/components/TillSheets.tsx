@@ -351,7 +351,12 @@ export function CashSheet({
       </Field>
       {reasonId === OTHER && (
         <Field label="Other reason" required error={fields.errorOf('other')}>
-          <TextInput value={other} required onChange={(e) => setOther(e.target.value)} />
+          <TextInput
+            placeholder="Change for the parking meter"
+            value={other}
+            required
+            onChange={(e) => setOther(e.target.value)}
+          />
         </Field>
       )}
       <Field label="Notes">

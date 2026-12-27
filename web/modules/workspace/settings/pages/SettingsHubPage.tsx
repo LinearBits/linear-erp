@@ -15,6 +15,7 @@ import {
   ListTreeIcon,
   PackageIcon,
   PuzzleIcon,
+  ScrollTextIcon,
   SettingsIcon,
   SlidersHorizontalIcon,
   StoreIcon,
@@ -265,6 +266,16 @@ export default function SettingsHubPage() {
         keywords: 'templates invoice print layout partials',
         summary: 'Defaults, partials and previews',
       });
+      out.push({
+        id: 'letters',
+        group: 'automation',
+        to: erpModulePath('templates', 'letters'),
+        icon: ScrollTextIcon,
+        title: 'Letters',
+        description: 'Certificates, offers and payment letters on your letterhead.',
+        keywords: 'letter certificate offer warning salary employment template',
+        summary: 'Ready letters in English and Arabic',
+      });
     }
     if (has(['templates']) && can('plugins:view')) {
       out.push({
@@ -273,10 +284,10 @@ export default function SettingsHubPage() {
         to: erpModulePath('templates', 'packs'),
         icon: PackageIcon,
         title: 'Industry packs',
-        description:
-          'Turn on the apps a retail, café, wholesale, online store or services business needs.',
-        keywords: 'industry pack retail cafe wholesale ecommerce online services starter',
-        summary: 'Retail · Café · Wholesale · Online · Services',
+        description: 'The apps, receipts, rules and workflows one kind of business needs.',
+        keywords:
+          'industry pack retail cafe restaurant wholesale ecommerce online services grocery fashion electronics pharmacy repair office payroll starter',
+        summary: 'Shop · Restaurant · Pharmacy · Repair · Office',
       });
     }
     if (has(['workflow']) && can('workflowlogic:view'))

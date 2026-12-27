@@ -6,6 +6,11 @@ import (
 
 const businessRuleType = "business-rule"
 
+// isVipOrBusinessExpr: VIP is a customer's status, not a type. The customer
+// form offers the types individual and business; an import or the API may
+// write wholesale or preferred, which the credit check knows as well.
+const isVipOrBusinessExpr = `(has(input.status) && input.status == "vip") || (has(input.customer_type) && input.customer_type in ["business", "wholesale", "preferred"])`
+
 // businessRule invokes a published ERP decision table (or its inherited
 // platform default) so a workflow branches on live company rules instead of
 // hardcoded thresholds.
@@ -55,11 +60,11 @@ func erpRuleDrivenTemplateSpecs() []builtinTemplateSpec {
 				wire("draft_po_task", "notify_purchasing"),
 			}),
 		erpEventFlow("erp-high-value-sale-alert", "High-value sale check",
-			"When a sale totals 1,000 or more, alert the supervisors and open a verification task for payment and fulfillment review.",
+			"When a sale totals [[limit]] or more, alert the supervisors and open a verification task for payment and fulfillment review.",
 			"dollar-sign", "sales",
 			[]builtinNodeSpec{
 				eventTrigger("When a sale is completed", "sale.created"),
-				condition("is_high_value", "Sale total at least 1,000?", "total != null && total >= 1000", col(1), rowMain),
+				condition("is_high_value", "Sale total at least [[limit]]?", "total != null && total >= [[limit]]", col(1), rowMain),
 				alertRole("alert_high_value", "Alert supervisors", roleSupervisor,
 					"High-value sale {{entity.invoice_number}}: {{entity.total}}",
 					"Sale {{entity.invoice_number}} for {{entity.total}} {{entity.currency}} completed on {{entity.payment_method}}.",
@@ -73,7 +78,7 @@ func erpRuleDrivenTemplateSpecs() []builtinTemplateSpec {
 				wire("trigger", "is_high_value"),
 				branch("is_high_value", "true", "alert_high_value"),
 				wire("alert_high_value", "verify_sale_task"),
-			}),
+			}).with(amountSetting("limit", "High value from", "A sale of this amount or more is checked.", 1000)),
 		erpEventFlow("erp-online-order-fulfillment", "Online order fulfillment handoff",
 			"When a sales order is confirmed, create a pick-and-pack fulfillment task and notify supervisors so online and wholesale orders ship promptly.",
 			"package", "sales",
@@ -171,18 +176,18 @@ func erpRuleDrivenTemplateSpecs() []builtinTemplateSpec {
 				branch("from_customer", "true", "alert_payment_failed"),
 				wire("alert_payment_failed", "dunning_task"),
 			}),
-		erpEventFlow("erp-vip-customer-welcome", "VIP & wholesale customer onboarding",
-			"When a VIP or wholesale customer is created, open a dedicated onboarding task and notify admins; other customers receive a standard supervisor notice.",
+		erpEventFlow("erp-vip-customer-welcome", "VIP & business customer onboarding",
+			"When a VIP or business customer is created, open a dedicated onboarding task and notify admins; other customers receive a standard supervisor notice.",
 			"award", "customers",
 			[]builtinNodeSpec{
 				eventTrigger("When a customer is created", "customer.created"),
-				condition("is_vip", "VIP or wholesale customer?", `has(input.customer_type) && (input.customer_type == "vip" || input.customer_type == "wholesale" || input.customer_type == "preferred")`, col(1), rowMain),
+				condition("is_vip", "VIP or business customer?", isVipOrBusinessExpr, col(1), rowMain),
 				task("vip_task", "Assign VIP onboarding",
-					"Onboard {{entity.customer_type}} customer {{entity.name}}",
+					"Onboard {{entity.name}}",
 					"Verify tax exemption, price list, payment terms, and credit limit for {{entity.name}} ({{entity.customer_number}}).",
 					"high", col(2), rowTop),
 				notifyRole("notify_vip_admins", "Notify company admins", roleCompanyAdmin,
-					"New {{entity.customer_type}} customer: {{entity.name}}",
+					"New VIP or business customer: {{entity.name}}",
 					"Dedicated onboarding task opened for {{entity.name}} ({{entity.customer_number}}).",
 					col(3), rowTop),
 				notifyRole("notify_std_customer", "Notify supervisors", roleSupervisor,

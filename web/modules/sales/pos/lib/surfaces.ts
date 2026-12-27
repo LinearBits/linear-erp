@@ -43,7 +43,7 @@ const ORDER_TYPE_OPTIONS: readonly ErpFieldOption[] = ORDER_TYPES.map((type) => 
 const MOVEMENT_TYPES: readonly ErpFieldOption[] = [
   { value: 'cash_in', label: 'Paid in', tone: 'good' },
   { value: 'drop', label: 'Paid out', tone: 'warn' },
-  { value: 'pay_in', label: 'Customer payment', tone: 'good' },
+  { value: 'pay_in', label: 'Cash received', tone: 'good' },
   { value: 'refund', label: 'Refund', tone: 'warn' },
   { value: 'expense', label: 'Expense', tone: 'warn' },
   { value: 'tip_payout', label: 'Tip payout', tone: 'warn' },

@@ -122,7 +122,10 @@ func (s *DefaultReportService) GetTaxSummary(ctx context.Context, req types.Repo
 
 	// Each invoice's bases are rounded in its own currency (3 decimals for
 	// KWD, none for JPY), the sums in the company's base currency.
-	baseDecimals := s.companyDecimals(ctx, resolved.CompanyID)
+	baseDecimals, err := s.companyDecimals(ctx, resolved.CompanyID)
+	if err != nil {
+		return nil, err
+	}
 	// addBase takes one invoice's taxed and untaxed bases onto (sign 1) or
 	// off (sign -1) the sales or purchases of the window.
 	addBase := func(inv map[string]any, sign float64, count bool) {

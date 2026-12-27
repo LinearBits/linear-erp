@@ -1,6 +1,6 @@
 // @vitest-environment happy-dom
 import type { ReactNode } from 'react';
-import { act, cleanup, fireEvent, render, screen, within } from '@testing-library/react';
+import { act, cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import { MemoryRouter, Route, Routes, useLocation } from 'react-router-dom';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import type { PlatformModule } from '@linearbits/sdk';
@@ -19,6 +19,8 @@ const mocks = vi.hoisted(() => ({
   denied: new Set<string>(),
   reload: vi.fn(),
   instantiateTemplate: vi.fn(),
+  updateTemplate: vi.fn(),
+  deleteTemplate: vi.fn(),
 }));
 
 vi.mock('@erp-platform/api/useErpResource', () => ({
@@ -38,6 +40,8 @@ vi.mock('@erp-platform/api/useErpResource', () => ({
 vi.mock('../lib/templates', async (importOriginal) => ({
   ...(await importOriginal<typeof import('../lib/templates')>()),
   instantiateTemplate: mocks.instantiateTemplate,
+  updateTemplate: mocks.updateTemplate,
+  deleteTemplate: mocks.deleteTemplate,
 }));
 vi.mock('@erp/hooks/useErpSession', () => ({
   useErpCan: () => (permission: string) => !mocks.denied.has(permission),
@@ -62,10 +66,14 @@ vi.mock('@erp/components/ErpPage', () => ({
 
 import { ErpRegistryContext } from '@erp/components/registryContext';
 import { INSTALLED_KEY } from '../lib/marketplace';
+import { parseTemplate } from '../lib/templates';
 import TemplatesPage from './TemplatesPage';
 
 const TEMPLATES = 'workflow:templates';
 const APPS = 'workflow:automation-catalog';
+
+const EMPTY_SETTING_TEXTS = { description: '', steps: {}, roles: {} };
+const EMPTY_STORED = { icon: '', tags: [], nodes: [], edges: [] };
 
 const PLAIN: WorkflowTemplate = {
   id: 'builtin:hello',
@@ -75,6 +83,9 @@ const PLAIN: WorkflowTemplate = {
   trigger: 'manual',
   source: 'builtin',
   steps: [],
+  settings: [],
+  settingTexts: EMPTY_SETTING_TEXTS,
+  stored: EMPTY_STORED,
 };
 const INVOICES: WorkflowTemplate = {
   ...PLAIN,
@@ -115,6 +126,28 @@ const LIBRARY: WorkflowTemplate = {
   name: 'Restock',
   source: 'platform',
 };
+
+function read(row: Record<string, unknown>): WorkflowTemplate {
+  const template = parseTemplate(row);
+  if (!template) throw new Error('no template');
+  return template;
+}
+
+const TEMPLATE = read({
+  id: 'builtin:reminders',
+  name: 'Invoice reminders',
+  description: 'Mails customers before an invoice falls due',
+  tags: ['finance'],
+  trigger: 'scheduled',
+  builtin: true,
+  settings: [
+    { key: 'wait', label: 'Days before', kind: 'days', default: '3', min: 1, max: 365 },
+    { key: 'approver', label: 'Who decides', kind: 'role', default: 'supervisor' },
+  ],
+  settingTexts: { description: 'Mails customers [[wait]] before an invoice falls due' },
+});
+
+const OWN = read({ id: 'mine', name: 'Our own check', description: 'Ours', tags: ['sales'] });
 
 const CATALOG: AutomationCatalog = {
   stepTypes: {},
@@ -176,6 +209,8 @@ afterEach(() => {
   mocks.denied.clear();
   mocks.reload.mockClear();
   mocks.instantiateTemplate.mockReset();
+  mocks.updateTemplate.mockReset();
+  mocks.deleteTemplate.mockReset();
   updateErpPrefs(() => DEFAULT_ERP_PREFS);
 });
 
@@ -223,14 +258,11 @@ describe('TemplatesPage', () => {
     mocks.instantiateTemplate.mockResolvedValue({ id: 'w9' });
     renderPage();
     fireEvent.click(screen.getByRole('button', { name: 'Use template Invoice reminders' }));
-    const sheet = within(screen.getByRole('dialog', { name: 'Use “Invoice reminders”' }));
+    const sheet = within(screen.getByRole('dialog', { name: 'Invoice reminders' }));
     expect(sheet.getByText('Ask for a decision')).toBeTruthy();
     expect(mocks.instantiateTemplate).not.toHaveBeenCalled();
-    const name = sheet.getByRole('textbox', { name: /^Name/ });
+    const name = sheet.getByRole('textbox', { name: /Workflow name/ });
     expect(name).toHaveProperty('value', 'Invoice reminders');
-    fireEvent.change(name, { target: { value: ' ' } });
-    expect(sheet.getByText('Enter a name for the workflow')).toBeTruthy();
-    expect(sheet.getByRole('button', { name: 'Create workflow' })).toHaveProperty('disabled', true);
     fireEvent.change(name, { target: { value: 'Chase late invoices' } });
     await act(async () => {
       fireEvent.click(sheet.getByRole('button', { name: 'Create workflow' }));
@@ -238,6 +270,7 @@ describe('TemplatesPage', () => {
     expect(mocks.instantiateTemplate).toHaveBeenCalledWith(
       'builtin:reminders',
       'Chase late invoices',
+      {},
     );
     expect(where()).toBe('/erp/workflow/canvas/w9');
   });
@@ -250,8 +283,8 @@ describe('TemplatesPage', () => {
     await act(async () => {
       fireEvent.click(screen.getByRole('button', { name: 'Create workflow' }));
     });
-    expect(screen.getByRole('dialog', { name: 'Use “Invoice reminders”' })).toBeTruthy();
-    expect(where()).toBe('/erp/workflow/templates');
+    expect(screen.getByRole('dialog', { name: 'Invoice reminders' })).toBeTruthy();
+    expect(where()).toBe('/erp/workflow/templates?use=builtin%3Areminders');
   });
 
   it('is only to look at for somebody who may not create workflows', () => {
@@ -260,6 +293,9 @@ describe('TemplatesPage', () => {
     renderPage();
     expect(screen.getByText('Invoice reminders')).toBeTruthy();
     expect(screen.queryByRole('button', { name: /Use template/ })).toBeNull();
+    fireEvent.click(screen.getByRole('button', { name: 'See the steps of Invoice reminders' }));
+    const sheet = screen.getByRole('dialog', { name: 'Invoice reminders' });
+    expect(within(sheet).queryByRole('button', { name: 'Create workflow' })).toBeNull();
   });
 
   it('offers to install a library template only once it knows what is installed', () => {
@@ -312,5 +348,86 @@ describe('TemplatesPage', () => {
     expect(alert.textContent).toContain('Templates could not be loaded');
     fireEvent.click(within(alert).getByRole('button', { name: 'Try again' }));
     expect(mocks.reload).toHaveBeenCalledWith(TEMPLATES);
+  });
+
+  it('shows the steps and values first, and creates the workflow with what was filled in', async () => {
+    show([TEMPLATE]);
+    mocks.instantiateTemplate.mockResolvedValue({ id: 'wf-1', name: 'Late invoices' });
+    renderPage();
+    fireEvent.click(screen.getByRole('button', { name: 'Use template Invoice reminders' }));
+    const sheet = screen.getByRole('dialog', { name: 'Invoice reminders' });
+    expect(
+      within(sheet).getByText('Mails customers 3 days before an invoice falls due'),
+    ).toBeTruthy();
+
+    const days = within(sheet).getByRole('textbox', { name: 'Days before' });
+    fireEvent.change(days, { target: { value: '900' } });
+    fireEvent.click(within(sheet).getByRole('button', { name: 'Create workflow' }));
+    expect(mocks.instantiateTemplate).not.toHaveBeenCalled();
+    expect(within(sheet).getByText('Enter a number from 1 to 365')).toBeTruthy();
+
+    fireEvent.change(days, { target: { value: '10' } });
+    expect(
+      within(sheet).getByText('Mails customers 10 days before an invoice falls due'),
+    ).toBeTruthy();
+    fireEvent.click(within(sheet).getByRole('button', { name: 'Company admin' }));
+    fireEvent.change(within(sheet).getByLabelText(/Workflow name/), {
+      target: { value: 'Late invoices' },
+    });
+    fireEvent.click(within(sheet).getByRole('button', { name: 'Create workflow' }));
+    expect(mocks.instantiateTemplate).toHaveBeenCalledWith('builtin:reminders', 'Late invoices', {
+      wait: '10',
+      approver: 'company_admin',
+    });
+  });
+
+  it('renames and deletes only the company’s own templates, and asks before deleting', async () => {
+    show([OWN, TEMPLATE]);
+    mocks.updateTemplate.mockResolvedValue(undefined);
+    mocks.deleteTemplate.mockResolvedValue(undefined);
+    renderPage();
+    expect(screen.queryByRole('button', { name: 'Edit Invoice reminders' })).toBeNull();
+    expect(screen.queryByRole('button', { name: 'Delete Invoice reminders' })).toBeNull();
+
+    fireEvent.click(screen.getByRole('button', { name: 'Edit Our own check' }));
+    const sheet = screen.getByRole('dialog', { name: 'Edit template' });
+    fireEvent.change(within(sheet).getByRole('textbox', { name: /Name/ }), {
+      target: { value: 'Order check' },
+    });
+    fireEvent.click(within(sheet).getByRole('button', { name: 'Save changes' }));
+    expect(mocks.updateTemplate).toHaveBeenCalledWith(OWN, {
+      name: 'Order check',
+      description: 'Ours',
+      area: 'sales',
+    });
+    await waitFor(() => expect(screen.queryByRole('dialog', { name: 'Edit template' })).toBeNull());
+
+    fireEvent.click(screen.getByRole('button', { name: 'Delete Our own check' }));
+    expect(mocks.deleteTemplate).not.toHaveBeenCalled();
+    fireEvent.click(screen.getByRole('button', { name: 'Delete template' }));
+    expect(mocks.deleteTemplate).toHaveBeenCalledWith('mine');
+  });
+
+  it('hides edit and delete from people without the permission', () => {
+    mocks.denied.add('workflows:edit').add('workflows:delete');
+    show([OWN]);
+    renderPage();
+    expect(screen.queryByRole('button', { name: 'Edit Our own check' })).toBeNull();
+    expect(screen.queryByRole('button', { name: 'Delete Our own check' })).toBeNull();
+  });
+
+  it('stars a template and keeps the area in the URL', () => {
+    show([TEMPLATE, OWN]);
+    renderPage();
+    const star = screen.getByRole('button', { name: 'Star Our own check' });
+    fireEvent.click(star);
+    expect(
+      screen.getByRole('button', { name: 'Star Our own check' }).getAttribute('aria-pressed'),
+    ).toBe('true');
+    fireEvent.change(screen.getByRole('combobox', { name: 'Area' }), {
+      target: { value: 'finance' },
+    });
+    expect(where()).toBe('/erp/workflow/templates?area=finance');
+    expect(screen.queryByText('Our own check')).toBeNull();
   });
 });

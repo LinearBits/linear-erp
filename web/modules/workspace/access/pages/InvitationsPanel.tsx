@@ -7,6 +7,7 @@ import { useFocusRescue, type FocusTarget } from '@erp/components/focusRescue';
 import { LoadFailed } from '@erp/components/HubParts';
 import { ConfirmDialog } from '@erp/components/Sheet';
 import { ErpSection } from '@erp/components/PageKit';
+import { LoadFailed as RefreshFailed } from '@erp/components/CommerceBlocks';
 import {
   listInvitations,
   resendInvitation,
@@ -161,7 +162,15 @@ export function InvitationsPanel({
       count={invitations.data ? rows.length : undefined}
       description="People can join from their invitation link or their workspace list. Renewing a link replaces the earlier one."
     >
-      {invitations.error ? (
+      {invitations.data && invitations.lastError && (
+        <RefreshFailed
+          quiet
+          what="the latest invitations"
+          error={invitations.lastError}
+          onRetry={invitations.reload}
+        />
+      )}
+      {invitations.error && !invitations.data ? (
         <LoadFailed
           bare
           quiet={pageFailed}

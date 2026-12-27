@@ -553,14 +553,17 @@ func (s *DefaultService) salesOrderPaymentTerms(ctx context.Context, order map[s
 // activeDefaultWarehouse is id when it is still an active warehouse of the
 // order's company, else "" (the order's invoice then needs one named when
 // the company has several).
-func (s *DefaultService) activeDefaultWarehouse(ctx context.Context, order map[string]any, id string) string {
+func (s *DefaultService) activeDefaultWarehouse(ctx context.Context, order map[string]any, id string) (string, error) {
 	if id = strings.TrimSpace(id); id == "" {
-		return ""
+		return "", nil
 	}
 	warehouse, err := s.Repo().Get(ctx, "Warehouse", id)
+	if err != nil && !apperr.IsClientStatus(err) {
+		return "", fmt.Errorf("read warehouse %s: %w", id, err)
+	}
 	if err != nil || warehouse == nil || !conv.ToBool(warehouse["is_active"]) ||
 		strings.TrimSpace(conv.AsString(warehouse["company_id"])) != strings.TrimSpace(conv.AsString(order["company_id"])) {
-		return ""
+		return "", nil
 	}
-	return id
+	return id, nil
 }

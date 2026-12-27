@@ -18,6 +18,7 @@ import {
   fetchPlatformFeatureFlagRevisions,
   fetchPlatformTenants,
   fetchPlatformUsers,
+  fetchTenantBillingOverview,
   openBillingPortal,
   previewErpTemplate,
   provisionNewTenant,
@@ -448,5 +449,21 @@ describe('platformApi', () => {
     });
     const users = await fetchPlatformUsers();
     expect(users.map((user) => user.is_active)).toEqual([false, true, false, true]);
+  });
+
+  it('does not read a failed subscription as having none', async () => {
+    connectErpWorkspace({ tenantId: 't-1', companyId: 'c-1' }, 'pad-1');
+    const serve = (status: number) =>
+      vi
+        .spyOn(globalThis, 'fetch')
+        .mockImplementation(async (input) =>
+          String(input instanceof Request ? input.url : input).includes('/billing/subscription')
+            ? jsonResponse({ error: { message: 'No' } }, status)
+            : jsonResponse({ data: [] }),
+        );
+    serve(403);
+    expect((await fetchTenantBillingOverview()).subscription).toBeNull();
+    serve(400);
+    await expect(fetchTenantBillingOverview()).rejects.toThrow();
   });
 });

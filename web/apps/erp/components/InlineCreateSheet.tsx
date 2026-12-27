@@ -1,23 +1,43 @@
 import { useEffect, useId, useMemo, useRef, useState, type FormEvent } from 'react';
-import { Btn, cn, Field, INPUT_CLS, TextArea, TextInput, useToast } from '@linearbits/sdk/ui';
+import {
+  Btn,
+  chromeText,
+  cn,
+  Field,
+  INPUT_CLS,
+  TextArea,
+  TextInput,
+  useToast,
+} from '@linearbits/sdk/ui';
 import {
   coerceFormValue,
   FieldValueError,
   formFields,
   inputValueOf,
+  isQuickCreateField,
   nounInSentence,
   titleFieldOf,
   type ErpEntityField,
   type ErpEntitySurface,
   type ErpRecord,
 } from '@erp/kit/entity';
+import { applyTemplateValues, draftRecord, initialDraft, type FormDraft } from '@erp/kit/formDraft';
+import {
+  fieldPlaceholder,
+  recordFacts,
+  resolveRecordValues,
+  type RecordValues,
+} from '@erp/kit/recordTemplates';
 import { createEntity } from '@erp-platform/api/client';
 import { isCustomFieldKey } from '@erp-platform/api/customFields';
 import { invalidateErpResources } from '@erp-platform/api/useErpResource';
+import { useRefLabels } from '@erp/hooks/useRefLabels';
 import { useRoleSurface } from '@erp/hooks/useRoleView';
+import { EntityFormTemplates } from './EntityFormTemplates';
 import { ErpFormError, focusFirstInvalid } from './ErpFormError';
 import { SelectOrCustomInput } from './SelectOrCustomInput';
 import { Sheet, SheetCancel } from './Sheet';
+import type { RecordTemplate } from './useRecordTemplates';
 
 const MAX_INLINE_FIELDS = 6;
 
@@ -28,11 +48,9 @@ const MAX_INLINE_FIELDS = 6;
  */
 export function selectInlineCreateFields(surface: ErpEntitySurface): readonly ErpEntityField[] {
   const titleKey = titleFieldOf(surface);
-  const eligible = formFields(surface, true).filter(
-    (f) => f.type !== 'ref' && f.type !== 'json' && !f.rows,
-  );
+  const eligible = formFields(surface, true).filter(isQuickCreateField);
   const required = eligible.filter((f) => f.required || f.key === titleKey);
-  if (required.length >= MAX_INLINE_FIELDS) return required.slice(0, MAX_INLINE_FIELDS);
+  if (required.length >= MAX_INLINE_FIELDS) return required;
   const pickedKeys = new Set(required.map((f) => f.key));
   const extras = eligible
     .filter((f) => !pickedKeys.has(f.key))
@@ -68,8 +86,8 @@ export function InlineCreateSheet({
   const fields = useMemo(() => selectInlineCreateFields(shown), [shown]);
   const titleKey = titleFieldOf(surface);
 
-  const buildInitial = (): Record<string, string | boolean> => {
-    const out: Record<string, string | boolean> = {};
+  const buildInitial = (): FormDraft => {
+    const out: FormDraft = {};
     for (const field of fields) {
       if (field.type === 'boolean') {
         out[field.key] = field.defaultValue === true;
@@ -82,8 +100,16 @@ export function InlineCreateSheet({
     return out;
   };
 
-  const [initial, setInitial] = useState<Record<string, string | boolean>>(buildInitial);
+  const [initial, setInitial] = useState<FormDraft>(buildInitial);
   const [draft, setDraft] = useState(initial);
+  // The words searched for count as typed, so a template cannot replace them.
+  const untyped = (values: FormDraft): FormDraft =>
+    initialQuery?.trim() ? { ...values, [titleKey]: '' } : values;
+  const [base, setBase] = useState(() => untyped(initial));
+  const [template, setTemplate] = useState<RecordTemplate | null>(null);
+  const [kept, setKept] = useState<readonly ErpEntityField[]>([]);
+  /** What the template sets on fields this short form leaves out. */
+  const [beyond, setBeyond] = useState<RecordValues>({});
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [fieldError, setFieldError] = useState<{ key: string; message: string } | null>(null);
@@ -93,6 +119,10 @@ export function InlineCreateSheet({
       const next = buildInitial();
       setInitial(next);
       setDraft(next);
+      setBase(untyped(next));
+      setTemplate(null);
+      setKept([]);
+      setBeyond({});
       setError(null);
       setFieldError(null);
     }
@@ -103,10 +133,32 @@ export function InlineCreateSheet({
     if (fieldError) focusFirstInvalid(formRef.current);
   }, [fieldError]);
 
+  const applyTemplate = (next: RecordTemplate | null) => {
+    const values = next ? resolveRecordValues(next.payload) : {};
+    const applied = applyTemplateValues({ fields, initial, base, draft, values });
+    const shownKeys = new Set(fields.map((field) => field.key));
+    const more = formFields(shown, true).filter(
+      ({ key }) => !shownKeys.has(key) && values[key] !== undefined && values[key] !== null,
+    );
+    setTemplate(next);
+    setBase(applied.base);
+    setDraft(applied.draft);
+    setKept(applied.kept);
+    // Read as the full form would, so a clock time is sent as the same instant from both.
+    setBeyond(draftRecord(more, initialDraft(more, null, values as ErpRecord)));
+  };
+  const beyondRows = useMemo(() => [beyond], [beyond]);
+  const alsoSets = recordFacts(shown, beyond, {
+    refLabels: useRefLabels(shown.fields, beyondRows),
+  });
+
   const submit = async (event: FormEvent) => {
     event.preventDefault();
+    // React carries a submit through the sheet's portal to the form the picker
+    // sits in, which would save that form as well.
+    event.stopPropagation();
     if (saving) return;
-    const payload: Record<string, unknown> = { ...surface.baseFilter, ...baseFilter };
+    const payload: Record<string, unknown> = { ...beyond, ...surface.baseFilter, ...baseFilter };
     if (shown.fields.some((field) => isCustomFieldKey(field.key))) payload['custom_fields'] = {};
     try {
       for (const field of fields) {
@@ -165,6 +217,24 @@ export function InlineCreateSheet({
         className="flex flex-col gap-3"
       >
         {error && <ErpFormError>{error}</ErpFormError>}
+        <EntityFormTemplates
+          surface={shown}
+          activeId={template?.id ?? null}
+          kept={kept}
+          onPick={applyTemplate}
+          onReplaceKept={() => {
+            setDraft((prev) => ({
+              ...prev,
+              ...Object.fromEntries(kept.map((field) => [field.key, base[field.key] ?? ''])),
+            }));
+            setKept([]);
+          }}
+        />
+        {alsoSets.length > 0 && (
+          <p className={cn(chromeText.xs, 'm-0 text-ink3')}>
+            Also sets {alsoSets.map((fact) => `${fact.label}: ${fact.display}`).join(', ')}.
+          </p>
+        )}
         {fields.map((field) => {
           const val = draft[field.key] ?? (field.type === 'boolean' ? false : '');
           const errMsg = fieldError?.key === field.key ? fieldError.message : undefined;
@@ -226,7 +296,7 @@ export function InlineCreateSheet({
                   rows={3}
                   required={field.required === true}
                   value={String(val)}
-                  placeholder={field.placeholder}
+                  placeholder={fieldPlaceholder(field)}
                   onChange={(e) => setVal(e.target.value)}
                 />
               ) : (
@@ -245,9 +315,14 @@ export function InlineCreateSheet({
                             ? 'number'
                             : 'text'
                   }
+                  step={
+                    field.type === 'number' || field.type === 'money' || field.type === 'percent'
+                      ? 'any'
+                      : undefined
+                  }
                   required={field.required === true}
                   value={String(val)}
-                  placeholder={field.placeholder}
+                  placeholder={fieldPlaceholder(field)}
                   onChange={(e) => setVal(e.target.value)}
                 />
               )}

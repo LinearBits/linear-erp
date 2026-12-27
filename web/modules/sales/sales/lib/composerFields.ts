@@ -35,6 +35,7 @@ const depositAsk: readonly ErpEntityField[] = [
     key: 'deposit_percent',
     label: 'Deposit to ask for (%)',
     type: 'number',
+    placeholder: '30',
     hint: 'Of the total with tax. Printed on the document.',
   },
   {
@@ -66,6 +67,7 @@ const FIELDS: Readonly<Record<DocKind, readonly ErpEntityField[]>> = {
       key: 'terms',
       label: 'Terms',
       type: 'longtext',
+      placeholder: 'Half on order, the balance on delivery.',
       hint: 'Left empty on a new quotation, the standard terms from Settings.',
     },
   ],
@@ -75,7 +77,12 @@ const FIELDS: Readonly<Record<DocKind, readonly ErpEntityField[]>> = {
     { ...paymentTerms },
     { ...SALESPERSON, hint: 'Goes on to its invoices.' },
     ...depositAsk,
-    { key: 'terms_and_conditions', label: 'Terms', type: 'longtext' },
+    {
+      key: 'terms_and_conditions',
+      label: 'Terms',
+      type: 'longtext',
+      placeholder: 'Please check the cartons on arrival and tell us about shortages within 3 days.',
+    },
   ],
   Invoice: [
     {
@@ -93,8 +100,19 @@ const FIELDS: Readonly<Record<DocKind, readonly ErpEntityField[]>> = {
     },
     shipFrom,
     { ...SALESPERSON, hint: 'Earns its commission. Fixed once the invoice is issued.' },
-    { key: 'reference', label: 'Reference', type: 'text', hint: "The customer's order number." },
-    { key: 'terms', label: 'Terms', type: 'longtext' },
+    {
+      key: 'reference',
+      label: 'Reference',
+      type: 'text',
+      placeholder: 'PO-10482',
+      hint: "The customer's order number.",
+    },
+    {
+      key: 'terms',
+      label: 'Terms',
+      type: 'longtext',
+      placeholder: 'Please pay by bank transfer and quote the invoice number.',
+    },
   ],
 };
 

@@ -38,11 +38,15 @@ func (s *DefaultService) clockDay(ctx context.Context, now time.Time) (time.Time
 
 // clockInStatus is late when the company sets a working-day start and the
 // clock-in is after it plus the grace minutes, else present.
-func (s *DefaultService) clockInStatus(ctx context.Context, day time.Time, loc *time.Location, at time.Time) string {
-	if limit, on := s.hrSettings(ctx, tenant.FromContext(ctx).CompanyID).LateAfter(day, loc); on && at.After(limit) {
-		return "late"
+func (s *DefaultService) clockInStatus(ctx context.Context, day time.Time, loc *time.Location, at time.Time) (string, error) {
+	settings, err := s.hrSettings(ctx, tenant.FromContext(ctx).CompanyID)
+	if err != nil {
+		return "", err
 	}
-	return "present"
+	if limit, on := settings.LateAfter(day, loc); on && at.After(limit) {
+		return "late", nil
+	}
+	return "present", nil
 }
 
 func (s *DefaultService) attendanceOnDay(ctx context.Context, employeeID string, day time.Time) ([]types.Attendance, error) {
@@ -162,7 +166,9 @@ func (s *DefaultService) clock(ctx context.Context, employeeID, action, source, 
 			}
 			status := "present"
 			if current == nil || current.ClockIn == nil {
-				status = s.clockInStatus(txCtx, day, loc, now)
+				if status, err = s.clockInStatus(txCtx, day, loc, now); err != nil {
+					return err
+				}
 			}
 			out, err = s.recordAttendance(txCtx, types.RecordAttendance{
 				EmployeeID: employeeID, WorkDate: day, ClockIn: &now, Status: status, Source: source, RegisterID: registerID,

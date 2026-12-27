@@ -170,6 +170,7 @@ export function MembershipSaleSheet({
           {!renew && (
             <Field label="Member number" hint="Optional: the number on their card.">
               <TextInput
+                placeholder="M-1042"
                 name="member_number"
                 value={number}
                 maxLength={60}

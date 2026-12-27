@@ -129,10 +129,12 @@ describe('TemplateCatalogPage', () => {
     expect(screen.getByText(note)).toBeTruthy();
   });
 
-  it('installs predefined starter layouts in one click and marks them default when none exists', async () => {
+  it('adds a ready-made layout in one click and makes it the default when none exists', async () => {
     renderAt('?kind=quotation');
-    await screen.findByText('Commercial Quotation with Acceptance');
-    fireEvent.click(screen.getByRole('button', { name: 'Add template' }));
+    const card = await screen.findByRole('article', {
+      name: 'Commercial Quotation with Acceptance',
+    });
+    fireEvent.click(await within(card).findByRole('button', { name: 'Add template' }));
     await waitFor(() =>
       expect(createEntity).toHaveBeenCalledWith(
         'Template',
@@ -144,5 +146,47 @@ describe('TemplateCatalogPage', () => {
         }),
       ),
     );
+  });
+
+  it('finds layouts by words and style, draws them, and opens a copy in the designer', async () => {
+    request.mockImplementation((path: string) =>
+      Promise.resolve({ data: path.endsWith('/preview') ? { html: '<p>Page</p>' } : [] }),
+    );
+    renderAt();
+    const cards = () =>
+      screen.getAllByRole('article').map((card) => card.getAttribute('aria-label'));
+    await screen.findByRole('heading', { name: 'Invoice' });
+    expect(cards().length).toBeGreaterThanOrEqual(15);
+    fireEvent.change(screen.getByRole('searchbox', { name: 'Search templates and layouts' }), {
+      target: { value: 'hour' },
+    });
+    expect(cards()).toEqual(['Service Hours Invoice']);
+    const card = within(screen.getByRole('article', { name: 'Service Hours Invoice' }));
+    expect(card.getByRole('link', { name: 'Customize a copy' }).getAttribute('href')).toBe(
+      '/erp/templates/designer?kind=invoice&from=starter-invoice-hours',
+    );
+    fireEvent.click(card.getByRole('button', { name: 'Preview Service Hours Invoice' }));
+    const sheet = within(screen.getByRole('dialog', { name: 'Service Hours Invoice' }));
+    expect(await sheet.findByTitle('Service Hours Invoice preview')).toBeTruthy();
+    expect(request).toHaveBeenCalledWith(
+      '/api/v1/templates/preview',
+      expect.objectContaining({ body: expect.objectContaining({ category: 'invoice' }) }),
+    );
+  });
+
+  it('adds one for each document that has none, keeping a default someone chose', async () => {
+    renderAt();
+    await screen.findByText('2 templates');
+    fireEvent.click(screen.getByRole('button', { name: 'Add one for each document (4)' }));
+    await waitFor(() => expect(createEntity).toHaveBeenCalledTimes(4));
+    const defaults = createEntity.mock.calls.map(
+      ([, record]) => record as { category: string; is_default: boolean },
+    );
+    expect(defaults.map((record) => [record.category, record.is_default])).toEqual([
+      ['invoice', false],
+      ['quotation', true],
+      ['sales_order', true],
+      ['purchase_order', true],
+    ]);
   });
 });

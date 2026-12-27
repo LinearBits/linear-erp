@@ -25,7 +25,7 @@ func TestMatchLines_ABillThatSaysWhatWasReceivedMatches(t *testing.T) {
 	got := MatchLines(
 		[]MatchBillLine{billedLine("a", 10, 120.5), billedLine("b", 3, 9.999)},
 		[]MatchReceiptLine{received("a", 10, 120.5, 12), received("b", 3, 10, 3)},
-		MatchTolerance{},
+		MatchTolerance{}, 2,
 	)
 	if got.Verdict != MatchOK || got.Billed != 1235 || got.Expected != 1235 || got.Variance != 0 {
 		t.Fatalf("match = %+v", got)
@@ -91,7 +91,7 @@ func TestMatchLines_Exceptions(t *testing.T) {
 	}
 	for name, tc := range cases {
 		t.Run(name, func(t *testing.T) {
-			got := MatchLines(tc.bill, receipt, tc.tolerance)
+			got := MatchLines(tc.bill, receipt, tc.tolerance, 2)
 			if got.Verdict != tc.verdict || got.Variance != tc.variance {
 				t.Errorf("verdict %q, variance %v; want %q, %v", got.Verdict, got.Variance, tc.verdict, tc.variance)
 			}
@@ -116,7 +116,7 @@ func TestMatchLines_PairsSplitLinesAndLinesWithoutAProduct(t *testing.T) {
 			// The same product in another variant is another line.
 			{ProductID: "v", VariantID: "blue", Description: "Shirt", Quantity: 2, UnitPrice: 30},
 		},
-		MatchTolerance{PricePercent: 2},
+		MatchTolerance{PricePercent: 2}, 2,
 	)
 	if got.Verdict != MatchQuantity {
 		t.Fatalf("verdict = %q: %+v", got.Verdict, got.Lines)
@@ -143,12 +143,22 @@ func TestMatchLines_PairsSplitLinesAndLinesWithoutAProduct(t *testing.T) {
 }
 
 func TestMatchLines_NothingOnEitherSide(t *testing.T) {
-	got := MatchLines(nil, nil, MatchTolerance{})
+	got := MatchLines(nil, nil, MatchTolerance{}, 2)
 	if got.Verdict != MatchOK || len(got.Lines) != 0 || got.Lines == nil {
 		t.Errorf("empty match = %+v", got)
 	}
-	free := MatchLines([]MatchBillLine{billedLine("a", 0, 50)}, []MatchReceiptLine{received("a", 0, 50, 5)}, MatchTolerance{})
+	free := MatchLines([]MatchBillLine{billedLine("a", 0, 50)}, []MatchReceiptLine{received("a", 0, 50, 5)}, MatchTolerance{}, 2)
 	if free.Verdict != MatchOK || free.Variance != 0 {
 		t.Errorf("zero quantities = %+v", free)
+	}
+}
+
+func TestMatchLinesRoundsToTheBillCurrency(t *testing.T) {
+	bill, receipt := []MatchBillLine{billedLine("a", 1, 12.345)}, []MatchReceiptLine{received("a", 1, 12.3, 1)}
+	if got := MatchLines(bill, receipt, MatchTolerance{}, 3); got.Billed != 12.345 || got.Variance != 0.045 {
+		t.Fatalf("dinar bill = %+v", got)
+	}
+	if got := MatchLines([]MatchBillLine{billedLine("a", 3, 33.4)}, []MatchReceiptLine{received("a", 3, 33, 3)}, MatchTolerance{}, 0); got.Billed != 100 || got.Expected != 99 {
+		t.Fatalf("yen bill = %+v", got)
 	}
 }

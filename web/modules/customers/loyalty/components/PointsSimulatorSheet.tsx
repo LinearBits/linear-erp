@@ -62,7 +62,7 @@ export function PointsSimulatorSheet({
       set(value);
     };
 
-  const ready = Boolean(customerId) && Boolean(Number(amount));
+  const ready = Boolean(customerId) && Number(amount) > 0;
   const calculate = async (event: FormEvent) => {
     event.preventDefault();
     if (busy || !ready) return;
@@ -112,6 +112,7 @@ export function PointsSimulatorSheet({
         <div className="grid grid-cols-2 gap-3">
           <Field label="Purchase amount" required>
             <TextInput
+              placeholder="80.00"
               type="number"
               inputMode="decimal"
               min="0"

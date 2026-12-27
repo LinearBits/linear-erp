@@ -440,7 +440,10 @@ func (s *Service) completedReturn(ctx context.Context, giftCards *giftCardProduc
 	}
 	id := strings.TrimSpace(crud.Stringify(ret["id"]))
 	label := "return " + cmp.Or(strings.TrimSpace(crud.Stringify(ret["return_number"])), id)
-	days, reason := clawbackReturnContext(ctx, s.deps.CRUD, saleID, ret, label, s.deps.Now(ctx))
+	days, reason, err := clawbackReturnContext(ctx, s.deps.CRUD, saleID, ret, label, s.deps.Now(ctx))
+	if err != nil {
+		return completedReturn{}, err
+	}
 	return completedReturn{id: id, label: label, asked: clawbackCase{
 		cause: clawbackCauseReturn, reason: reason, days: days,
 		value: netOfGiftCards(returnNetAmount(ret), returnedGiftCards, decimals),

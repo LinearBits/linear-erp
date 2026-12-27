@@ -245,14 +245,13 @@ type RecurringJournalJob struct {
 	pool          db.Pool
 	copies        RecurringCopies
 	pluginEnabled func(ctx context.Context, tenantID, pluginID string) bool
-	now           func() time.Time
 	newID         func() string
 }
 
 // NewRecurringJournalJob builds the job. pluginEnabled, when set, skips
 // tenants that do not have the finance plugin enabled.
 func NewRecurringJournalJob(pool db.Pool, copies RecurringCopies, pluginEnabled func(ctx context.Context, tenantID, pluginID string) bool) *RecurringJournalJob {
-	return &RecurringJournalJob{pool: pool, copies: copies, pluginEnabled: pluginEnabled, now: time.Now, newID: newRecurringCopyID}
+	return &RecurringJournalJob{pool: pool, copies: copies, pluginEnabled: pluginEnabled, newID: newRecurringCopyID}
 }
 
 // recurringTemplateLive is a journal (j) that may still repeat: not undone,
@@ -279,17 +278,9 @@ WHERE j.is_recurring
 ORDER BY j.id
 LIMIT $3`
 
-// RunDaily generates every period due by today on each company's calendar.
+// RunAt generates every period due by now's day on each company's calendar.
 // Each template runs in its own transaction; one template's failure is logged
 // and does not stop the others.
-func (j *RecurringJournalJob) RunDaily(ctx context.Context) error {
-	if j == nil {
-		return nil
-	}
-	return j.RunAt(ctx, j.now())
-}
-
-// RunAt is RunDaily as of now.
 func (j *RecurringJournalJob) RunAt(ctx context.Context, now time.Time) error {
 	if j == nil || j.pool == nil {
 		return nil

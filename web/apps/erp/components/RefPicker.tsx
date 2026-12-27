@@ -23,6 +23,7 @@ import {
 } from '@linearbits/sdk/ui';
 import { useAppRuntime } from '@/lib/runtime/RuntimeContext';
 import {
+  canQuickCreate,
   entityNoun,
   labelFields,
   pickRecordLabel,
@@ -272,7 +273,9 @@ export function RefPicker({
   const filterKey = filter ? JSON.stringify(filter) : '';
   const source = refSource(entity, runtime);
   const searchFields = useEntitySearchFields(entity);
-  const creatable = useCreatableEntitySurface(allowCreate && !source ? entity : undefined);
+  const creatableEntity = useCreatableEntitySurface(allowCreate && !source ? entity : undefined);
+  const creatable =
+    creatableEntity && canQuickCreate(creatableEntity.surface, filter) ? creatableEntity : null;
   const results = useErpResource(
     open ? `entity:${entity}:pick:${filterKey}:${query}` : null,
     async (signal) =>

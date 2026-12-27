@@ -104,6 +104,7 @@ export function TaxCalculator({
           error={amountFlagged && net === null ? 'Enter an amount of zero or more.' : undefined}
         >
           <TextInput
+            placeholder="100.00"
             ref={amountRef}
             inputMode="decimal"
             autoComplete="off"

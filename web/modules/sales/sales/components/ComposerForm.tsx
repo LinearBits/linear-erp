@@ -10,7 +10,7 @@ import {
   TextInput,
   useToast,
 } from '@linearbits/sdk/ui';
-import type { ErpRecord } from '@erp/kit/entity';
+import type { ErpEntityField, ErpRecord } from '@erp/kit/entity';
 import { formatMoney } from '@erp/kit/format';
 import { createRetryKey } from '@erp/kit/retryKey';
 import { createEntity, updateEntity } from '@erp-platform/api/client';
@@ -42,8 +42,10 @@ import {
   type DocKind,
   type DocumentDraft,
 } from '../lib/orderComposer';
+import type { LaidOrderTemplate } from '../lib/orderTemplates';
 import { ComposerLines } from './ComposerLines';
 import { DocumentTextTemplates } from './DocumentTextTemplates';
+import { OrderTemplateBar } from './OrderTemplateBar';
 import { useComposerLines } from './useComposerLines';
 
 function TotalRow({ label, value }: { readonly label: string; readonly value: string }) {
@@ -77,7 +79,8 @@ export function ComposerForm({
   readonly onKind: (kind: DocKind) => void;
   readonly start: DocumentDraft;
   readonly editing: ErpRecord | null;
-  readonly company: Readonly<Record<string, unknown>> | null;
+  /** Null for a role that may not read it; undefined until it is read. */
+  readonly company: Readonly<Record<string, unknown>> | null | undefined;
   readonly currency: string;
   readonly onReload: () => void;
 }) {
@@ -85,6 +88,7 @@ export function ComposerForm({
   const navigate = useNavigate();
   const can = useErpCan();
   const [draft, setDraft] = useState(start);
+  const [laid, setLaid] = useState<LaidOrderTemplate | null>(null);
   const [saved, setSaved] = useState(() => draftSignature(editing ? start : emptyDraft(currency)));
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -111,14 +115,19 @@ export function ComposerForm({
   const dirty = draftSignature(draft) !== saved || (!editing && custom.dirty);
   useUnsavedChanges(dirty);
   const missing = missingFrom(kind, draft);
+  // A new quotation or invoice picks its currency; until the choices are known
+  // it is not saved in one nobody chose.
+  const currencyUnknown = kinds.length > 0 && kind !== 'SalesOrder' && company === undefined;
   const reason = missing
     ? `${missing} to ${editing ? 'save' : 'create'} it.`
-    : discountError(draft.lines);
+    : (discountError(draft.lines) ??
+      (currencyUnknown ? `The company's currencies must load before you create it.` : null));
   const blocked = reason !== null || (editing !== null && !dirty);
-  const fields = composerFields(kind).filter((field) => {
+  const allowed = (field: ErpEntityField) => {
     const permission = FIELD_PERMISSION[field.key];
     return !permission || can(permission);
-  });
+  };
+  const fields = composerFields(kind).filter(allowed);
   const currencies = currencyChoices(company, currency, draft.currency);
 
   const submit = async (event: FormEvent) => {
@@ -146,6 +155,7 @@ export function ComposerForm({
       }
       const fresh = { ...emptyDraft(currency), customerId: draft.customerId };
       setDraft(fresh);
+      setLaid(null);
       setSaved(draftSignature(fresh));
       custom.reset();
     } catch (err) {
@@ -179,6 +189,23 @@ export function ComposerForm({
         {error && <ErpFormError>{error}</ErpFormError>}
         <ErpColumns template="minmax(0, 1fr) 20rem">
           <ErpStack className="min-w-0">
+            {!locked && (
+              <OrderTemplateBar
+                kind={kind}
+                kinds={kinds}
+                onKind={onKind}
+                start={start}
+                draft={draft}
+                laid={laid}
+                currency={currency}
+                allowed={allowed}
+                onChange={(next, nextLaid) => {
+                  setDraft(next);
+                  setLaid(nextLaid);
+                  model.requote(next.customerId, next.lines, next.currency === currency);
+                }}
+              />
+            )}
             <ErpSection
               id="header-customer"
               title="Header and customer"
@@ -300,6 +327,7 @@ export function ComposerForm({
             <Field label="Notes" dense>
               <TextArea
                 rows={3}
+                placeholder="Deliver to the rear entrance before noon."
                 value={draft.notes}
                 onChange={(e) => set({ notes: e.target.value })}
               />
@@ -342,6 +370,7 @@ export function ComposerForm({
         saveDisabled={blocked}
         onDiscard={() => {
           setDraft(start);
+          setLaid(null);
           custom.reset();
           setError(null);
         }}

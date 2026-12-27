@@ -176,6 +176,7 @@ function MailScreen({ mail }: { readonly mail: CompanyMail }) {
             <SettingRow label="User name">
               {(id) => (
                 <TextInput
+                  placeholder="orders@example.com"
                   id={id}
                   value={draft.username}
                   autoComplete="off"
@@ -226,6 +227,7 @@ function MailScreen({ mail }: { readonly mail: CompanyMail }) {
             >
               {(id) => (
                 <TextInput
+                  placeholder="500"
                   id={id}
                   inputMode="numeric"
                   value={draft.campaign_per_day}

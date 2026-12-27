@@ -12,6 +12,13 @@ export type {
 } from './types.js';
 export { bundles } from './bundles.js';
 export { packs } from './packs.js';
+export {
+  bundlePreview,
+  packNextSteps,
+  previewBundle,
+  receiptParts,
+  type BundlePreview,
+} from './preview.js';
 export { addon, catalog, version };
 
 export default catalog;

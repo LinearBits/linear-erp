@@ -27,6 +27,7 @@ export function ExpiryField({
   const [editing, setEditing] = useState(false);
   const [day, setDay] = useState(current);
   const [saving, setSaving] = useState(false);
+  const [invalid, setInvalid] = useState<string | undefined>();
   const status = String(card['status'] ?? '').toUpperCase();
   const expired = String(effectiveCardStatus(card)).toUpperCase() === 'EXPIRED';
   const shown = card['expiry_date'] ? formatDay(card['expiry_date']) : 'Never';
@@ -39,11 +40,10 @@ export function ExpiryField({
   const save = async () => {
     if (saving) return;
     if (day && day < localIsoDay()) {
-      toast.push(
+      setInvalid(
         expired
           ? 'Pick today or a later day to bring the card back.'
           : 'The expiry cannot be before today; to end a gift card early, cancel it.',
-        'error',
       );
       return;
     }
@@ -75,6 +75,7 @@ export function ExpiryField({
           variant="ghost"
           onClick={() => {
             setDay(current);
+            setInvalid(undefined);
             setEditing(true);
           }}
         >
@@ -85,8 +86,21 @@ export function ExpiryField({
   }
   return (
     <div className="flex flex-col gap-1.5">
-      <Field label="New expiry date" dense>
-        <TextInput type="date" value={day} onChange={(e) => setDay(e.target.value)} />
+      <Field label="New expiry date" dense error={invalid}>
+        <TextInput
+          type="date"
+          autoFocus
+          value={day}
+          onChange={(e) => {
+            setDay(e.target.value);
+            setInvalid(undefined);
+          }}
+          onKeyDown={(e) => {
+            if (e.key !== 'Enter') return;
+            e.preventDefault();
+            void save();
+          }}
+        />
       </Field>
       <p className={cn(chromeText.xs, 'm-0 text-ink3')}>
         Leave it empty for no expiry. If this card’s expired balance was taken to income, a later

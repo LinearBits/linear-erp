@@ -76,8 +76,8 @@ func (s *DefaultReportService) GetInventoryValuation(
 
 	decimals := money.Decimals("")
 	if s.repo != nil {
-		if d, derr := plugincaps.CompanyDecimals(ctx, s.repo, resolved.CompanyID); derr == nil {
-			decimals = d
+		if decimals, err = s.companyDecimals(ctx, resolved.CompanyID); err != nil {
+			return nil, err
 		}
 	}
 

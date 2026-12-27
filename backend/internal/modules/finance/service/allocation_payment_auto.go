@@ -15,6 +15,7 @@ import (
 	"github.com/LinearBits/linear-erp/internal/platform/db"
 	apperr "github.com/LinearBits/linear-erp/internal/platform/errors"
 	"github.com/LinearBits/linear-erp/internal/platform/logicinvoke"
+	"github.com/LinearBits/linear-erp/internal/platform/plugincaps"
 	"github.com/LinearBits/linear-erp/internal/platform/tenant"
 )
 
@@ -276,12 +277,17 @@ func (s *DefaultService) allocatedBase(ctx context.Context, tenantID, companyID,
 
 func (s *DefaultService) allocatedBaseForAllocations(ctx context.Context, tenantID, companyID string, allocs []types.InvoiceAllocation, base string) (float64, error) {
 	d := money.Decimals(base)
+	refs := make([]plugincaps.EntityRef, len(allocs))
+	for i, a := range allocs {
+		refs[i] = plugincaps.EntityRef{Entity: "Invoice", ID: a.InvoiceID}
+	}
+	invoices, err := plugincaps.GetEach(ctx, s.Repo(), refs)
+	if err != nil {
+		return 0, fmt.Errorf("load allocated invoices: %w", err)
+	}
 	var total float64
-	for _, a := range allocs {
-		inv, err := s.Repo().Get(ctx, "Invoice", a.InvoiceID)
-		if err != nil {
-			return 0, fmt.Errorf("load allocated invoice: %w", err)
-		}
+	for i, a := range allocs {
+		inv := invoices[refs[i]]
 		if inv == nil || crud.Stringify(inv["tenant_id"]) != tenantID || crud.Stringify(inv["company_id"]) != companyID {
 			return 0, apperr.NotFound("Invoice", a.InvoiceID)
 		}

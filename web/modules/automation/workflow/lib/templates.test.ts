@@ -2,11 +2,15 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { connectErpWorkspace, resetErpSessionForTests } from '@erp-platform/api/session';
 import {
+  deleteTemplate,
   exitWords,
+  filterTemplates,
   instantiateTemplate,
   listTemplates,
   parseTemplate,
   parseTemplates,
+  saveAsTemplate,
+  updateTemplate,
 } from './templates';
 
 const trigger = {
@@ -104,6 +108,34 @@ describe('template records', () => {
     expect(list.map((t) => t.id)).toEqual(['mine', 'platform-wf:p', 'a', 'b']);
     expect(parseTemplates(null)).toEqual([]);
   });
+  it('filters by words in the name, description or tags, and by source', () => {
+    const list = parseTemplates({
+      templates: [
+        { id: 'a', name: 'Chase invoices', builtin: true, tags: ['finance'] },
+        { id: 'b', name: 'Welcome a customer', description: 'Send a hello email' },
+      ],
+    });
+    expect(filterTemplates(list, 'FINANCE', 'all').map((t) => t.id)).toEqual(['a']);
+    expect(filterTemplates(list, 'finance chase', 'builtin').map((t) => t.id)).toEqual(['a']);
+    expect(filterTemplates(list, 'email welcome', 'own').map((t) => t.id)).toEqual(['b']);
+    expect(filterTemplates(list, 'email welcome', 'builtin')).toEqual([]);
+    expect(filterTemplates(list, 'hello', 'all').map((t) => t.id)).toEqual(['b']);
+    expect(filterTemplates(list, '', 'builtin').map((t) => t.id)).toEqual(['a']);
+    expect(filterTemplates(list, '', 'own').map((t) => t.id)).toEqual(['b']);
+  });
+
+  it('narrows to an area or to the starred ones, and lists starred templates first', () => {
+    const list = parseTemplates({
+      templates: [
+        { id: 'a', name: 'Alpha', builtin: true, tags: ['erp', 'budgeting'] },
+        { id: 'b', name: 'Beta', builtin: true, tags: ['erp', 'hr'] },
+      ],
+    });
+    const stars = new Set(['b']);
+    expect(filterTemplates(list, '', 'all', { area: 'finance' }).map((t) => t.id)).toEqual(['a']);
+    expect(filterTemplates(list, '', 'all', { stars }).map((t) => t.id)).toEqual(['b', 'a']);
+    expect(filterTemplates(list, '', 'starred', { stars }).map((t) => t.id)).toEqual(['b']);
+  });
 });
 
 describe('templates API', () => {
@@ -151,5 +183,52 @@ describe('templates API', () => {
     await instantiateTemplate('a/b', ' My copy ');
     expect(calls[2]?.path).toBe('/api/v1/workflow/tenants/t1/canvas/templates/a%2Fb/instantiate');
     expect(JSON.parse(String(calls[2]?.init.body))).toEqual({ name: 'My copy' });
+    await instantiateTemplate('erp-x', undefined, { limit: '900' });
+    expect(JSON.parse(String(calls[3]?.init.body))).toEqual({ settings: { limit: '900' } });
+  });
+
+  it('saves a workflow as a template, renames it with its steps unchanged, and deletes it', async () => {
+    const calls = installFetch(() => Response.json({ data: {} }));
+    const graph = {
+      nodes: [trigger, delay],
+      edges: [{ source: 'start', target: 'wait' }],
+      view: { viewport: { x: 1, y: 2, zoom: 1 } },
+    };
+    await saveAsTemplate({ name: ' Chase ', description: 'Call them', area: 'finance' }, graph);
+    expect(calls[0]?.path).toBe('/api/v1/workflow/tenants/t1/canvas/templates');
+    expect(calls[0]?.init.method).toBe('POST');
+    expect(JSON.parse(String(calls[0]?.init.body))).toEqual({
+      name: 'Chase',
+      description: 'Call them',
+      tags: ['finance'],
+      trigger: 'manual',
+      ...graph,
+    });
+
+    const saved = parseTemplate({
+      id: 'mine',
+      name: 'Chase',
+      icon: 'bell',
+      tags: ['finance', 'entity:Invoice'],
+      trigger: 'manual',
+      ...graph,
+    });
+    if (!saved) throw new Error('no template');
+    await updateTemplate(saved, { name: 'Chase late invoices', description: '', area: 'sales' });
+    expect(calls[1]?.init.method).toBe('PUT');
+    expect(JSON.parse(String(calls[1]?.init.body))).toEqual({
+      name: 'Chase late invoices',
+      description: '',
+      icon: 'bell',
+      tags: ['entity:Invoice', 'sales'],
+      trigger: 'manual',
+      ...graph,
+    });
+
+    await deleteTemplate('mine');
+    expect([calls[2]?.init.method, calls[2]?.path]).toEqual([
+      'DELETE',
+      '/api/v1/workflow/tenants/t1/canvas/templates/mine',
+    ]);
   });
 });

@@ -1,18 +1,26 @@
 import { useEffect, useId, useRef, useState, type FormEvent } from 'react';
-import { chromeText, cn, Field, TextInput } from '@linearbits/sdk/ui';
+import { chromeText, cn, Field, focusRing, TextInput } from '@linearbits/sdk/ui';
 import { callErpFunction } from '@erp-platform/api/client';
 import { invalidateErpResources } from '@erp-platform/api/useErpResource';
 import { ErpFormError, focusFirstInvalid } from '@erp/components/ErpFormError';
-import { WEBHOOK_EVENT_GROUPS } from '../lib/webhookEvents';
+import { countOf } from '@erp/kit/format';
+import {
+  holdsPreset,
+  secretProblem,
+  togglePreset,
+  WEBHOOK_EVENT_GROUPS,
+  WEBHOOK_PRESETS,
+  type WebhookPreset,
+} from '../lib/webhookEvents';
 import { errorText } from '../lib/format';
 
 const DEFAULT_EVENTS: readonly string[] = ['sale.created'];
 
-type Invalid = { readonly field: 'url' | 'events'; readonly message: string } | null;
+type Invalid = { readonly field: 'url' | 'secret' | 'events'; readonly message: string } | null;
 
 /**
- * Registers a webhook (`registerWebhook`): its https address, events and
- * optional signing secret. `onDirtyChange` reports a filled-in form, so the
+ * Registers a webhook (`registerWebhook`): its https address, signing secret
+ * and events, with ready sets of events to start from. `onDirtyChange` reports a filled-in form, so the
  * sheet around it can ask before it closes.
  */
 export function NewWebhookForm({
@@ -31,13 +39,12 @@ export function NewWebhookForm({
   const [url, setUrl] = useState('');
   const [events, setEvents] = useState<readonly string[]>(DEFAULT_EVENTS);
   const [secret, setSecret] = useState('');
+  const [example, setExample] = useState('https://example.com/hooks/linearbits');
   const [invalid, setInvalid] = useState<Invalid>(null);
   const [error, setError] = useState<string | null>(null);
-  const dirty =
-    url.trim() !== '' ||
-    secret !== '' ||
-    events.length !== DEFAULT_EVENTS.length ||
-    events.some((e) => !DEFAULT_EVENTS.includes(e));
+  const untouchedEvents =
+    events.length === DEFAULT_EVENTS.length && events.every((e) => DEFAULT_EVENTS.includes(e));
+  const dirty = url.trim() !== '' || secret !== '' || !untouchedEvents;
 
   useEffect(() => {
     onDirtyChange(dirty);
@@ -55,6 +62,11 @@ export function NewWebhookForm({
       reject('url', 'The address must start with https://.');
       return;
     }
+    const badSecret = secretProblem(secret.trim());
+    if (badSecret) {
+      reject('secret', badSecret);
+      return;
+    }
     if (events.length === 0) {
       reject('events', 'Choose at least one event to send.');
       return;
@@ -66,7 +78,7 @@ export function NewWebhookForm({
       await callErpFunction('registerWebhook', {
         url: address,
         events,
-        ...(secret.trim() ? { secret: secret.trim() } : {}),
+        secret: secret.trim(),
       });
       invalidateErpResources('access:webhooks');
       onCreated();
@@ -75,6 +87,12 @@ export function NewWebhookForm({
     } finally {
       onBusy(false);
     }
+  };
+
+  const pickPreset = (preset: WebhookPreset) => {
+    if (untouchedEvents || !holdsPreset(events, preset)) setExample(preset.address);
+    setEvents(togglePreset(events, preset, untouchedEvents));
+    if (invalid?.field === 'events') setInvalid(null);
   };
 
   const eventsInvalid = invalid?.field === 'events';
@@ -99,7 +117,7 @@ export function NewWebhookForm({
           autoComplete="off"
           spellCheck={false}
           required
-          placeholder="https://example.com/hooks/linearbits"
+          placeholder={example}
           value={url}
           onChange={(e) => {
             setUrl(e.target.value);
@@ -109,15 +127,52 @@ export function NewWebhookForm({
       </Field>
       <Field
         label="Signing secret"
-        hint="Each delivery is signed with it so the receiver can check it came from here."
+        required
+        hint="At least 16 characters. Give the receiver the same one, so it can check a delivery came from here."
+        error={invalid?.field === 'secret' ? invalid.message : null}
       >
         <TextInput
           type="password"
           autoComplete="new-password"
+          required
+          placeholder="A long random text"
           value={secret}
-          onChange={(e) => setSecret(e.target.value)}
+          onChange={(e) => {
+            setSecret(e.target.value);
+            if (invalid?.field === 'secret') setInvalid(null);
+          }}
         />
       </Field>
+      <fieldset className="flex min-w-0 flex-col gap-1.5">
+        <legend className={cn(chromeText.sm, 'mb-1 font-medium text-ink2')}>Start from</legend>
+        <div className="grid gap-1.5 sm:grid-cols-2">
+          {WEBHOOK_PRESETS.map((preset) => {
+            const on = !untouchedEvents && holdsPreset(events, preset);
+            return (
+              <button
+                key={preset.id}
+                tabIndex={0}
+                type="button"
+                aria-pressed={on}
+                onClick={() => pickPreset(preset)}
+                className={cn(
+                  focusRing,
+                  'flex min-h-11 flex-col gap-0.5 rounded-[var(--radius)] border px-2.5 py-1.5 text-start transition-colors motion-reduce:transition-none',
+                  on
+                    ? 'border-[var(--eh-line)] bg-[var(--eh-soft)]'
+                    : 'border-edge bg-panel hover:bg-panel2',
+                )}
+              >
+                <span className={cn(chromeText.sm, 'font-medium text-ink')}>{preset.title}</span>
+                <span className={cn(chromeText.xs, 'text-ink3')}>{preset.hint}</span>
+              </button>
+            );
+          })}
+        </div>
+        <p role="status" className={cn(chromeText.xs, 'm-0 text-ink3')}>
+          {`${countOf(events.length, 'event')} chosen. Change them below.`}
+        </p>
+      </fieldset>
       {WEBHOOK_EVENT_GROUPS.map((group) => (
         <fieldset
           key={group.title}

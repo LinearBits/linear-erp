@@ -48,6 +48,7 @@ export function DownloadResultsButton({
 
   useEffect(() => {
     if (!open) return undefined;
+    menuRef.current?.querySelector<HTMLButtonElement>('[role="menuitem"]')?.focus();
     const onKeyDown = (event: KeyboardEvent) => {
       if (event.key === 'Escape') {
         event.preventDefault();
@@ -74,7 +75,9 @@ export function DownloadResultsButton({
     if (!items || items.length === 0) return;
     const list = Array.from(items);
     const current = list.indexOf(document.activeElement as HTMLButtonElement);
-    if (event.key === 'ArrowDown') {
+    if (event.key === 'Tab') {
+      setOpen(false);
+    } else if (event.key === 'ArrowDown') {
       event.preventDefault();
       list[(current + 1) % list.length]?.focus();
     } else if (event.key === 'ArrowUp') {
@@ -143,6 +146,7 @@ export function DownloadResultsButton({
                 role="menuitem"
                 onClick={() => {
                   setOpen(false);
+                  triggerRef.current?.focus();
                   void onExport(fmt);
                 }}
                 className={cn(

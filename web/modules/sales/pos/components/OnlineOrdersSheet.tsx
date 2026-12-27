@@ -133,7 +133,14 @@ function OrderActions({
             if (good) onAccept(asked);
           }}
         >
-          <Field label={later ? 'Ready in minutes, if not as asked' : 'Ready in minutes'}>
+          <Field
+            label={later ? 'Ready in minutes, if not as asked' : 'Ready in minutes'}
+            error={
+              good || (minutes.trim() === '' && !later)
+                ? undefined
+                : `A whole number up to ${MAX_MINUTES}.`
+            }
+          >
             <TextInput
               value={minutes}
               inputMode="numeric"

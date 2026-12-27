@@ -18,6 +18,7 @@ import { LoadFailed } from '@erp/components/HubParts';
 import { ErpSection, ErpSwitch } from '@erp/components/PageKit';
 import { isErased } from '@erp/components/PersonPrivacy';
 import { ConfirmDialog, Sheet, SheetCancel } from '@erp/components/Sheet';
+import { LoadFailed as RefreshFailed } from '@erp/components/CommerceBlocks';
 import {
   contactsKey,
   EMPTY_CONTACT,
@@ -79,7 +80,15 @@ export function ContactsSection({
         ) : undefined
       }
     >
-      {contacts.error ? (
+      {contacts.data && contacts.lastError && (
+        <RefreshFailed
+          quiet
+          what="the latest list of people"
+          error={contacts.lastError}
+          onRetry={contacts.reload}
+        />
+      )}
+      {contacts.error && !contacts.data ? (
         <LoadFailed
           bare
           title="Could not load the people at this customer."
@@ -222,6 +231,7 @@ function ContactSheet({
         {error && <ErpFormError>{error}</ErpFormError>}
         <Field label="Name" required error={checked && noName ? 'Enter their name.' : undefined}>
           <TextInput
+            placeholder="Maria Lopez"
             autoFocus
             value={draft.name}
             maxLength={200}
@@ -230,6 +240,7 @@ function ContactSheet({
         </Field>
         <Field label="What they do" hint="For example owner, buyer or accountant.">
           <TextInput
+            placeholder="Accounts payable"
             value={draft.role}
             maxLength={200}
             onChange={(e) => set({ role: e.target.value })}
@@ -240,6 +251,7 @@ function ContactSheet({
           error={noEmail && checked ? 'Enter an address to send invoices to.' : undefined}
         >
           <TextInput
+            placeholder="maria@example.com"
             type="email"
             value={draft.email}
             onChange={(e) => set({ email: e.target.value })}
@@ -247,6 +259,7 @@ function ContactSheet({
         </Field>
         <Field label="Phone">
           <TextInput
+            placeholder="+1 555 010 0142"
             type="tel"
             value={draft.phone}
             maxLength={200}

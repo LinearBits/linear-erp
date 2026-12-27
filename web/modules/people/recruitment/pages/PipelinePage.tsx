@@ -28,6 +28,7 @@ import { Segments } from '@erp/components/Segments';
 import { ConfirmDialog } from '@erp/components/Sheet';
 import { LoadFailed, noMatchesEmpty, SearchField } from '@erp/components/HubParts';
 import { PanelBoundary } from '@erp/components/PanelBoundary';
+import { LoadFailed as RefreshFailed } from '@erp/components/CommerceBlocks';
 import { createInterviewSession, loadApplications, loadPostings } from '../lib/data';
 import { errorText, interviewLink, newRecordLink } from '../lib/links';
 import {
@@ -259,6 +260,9 @@ export default function PipelinePage() {
           <p className={cn(chromeText.xs, 'text-ink3')} data-print="hide">
             You can view the pipeline; moving candidates needs edit access to applications.
           </p>
+        )}
+        {apps.data && apps.lastError && (
+          <RefreshFailed quiet what="applications" error={apps.lastError} onRetry={apps.reload} />
         )}
         {apps.error && !apps.data ? (
           <LoadFailed

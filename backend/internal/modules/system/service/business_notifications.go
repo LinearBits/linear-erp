@@ -385,8 +385,9 @@ func (n *businessNotifier) onLeaveDecided(ctx context.Context, e events.Event) e
 	}
 	outcome := strings.TrimPrefix(string(e.Type), "leave.")
 	key := string(e.Type) + "|" + e.EntityID
-	if findExistingSourceEventRecipients(ctx, n.deps.DB, e.TenantID, e.CompanyID, []string{userID}, key)[userID] {
-		return nil
+	told, err := findExistingSourceEventRecipients(ctx, n.deps.DB, e.TenantID, e.CompanyID, []string{userID}, key)
+	if err != nil || told[userID] {
+		return err
 	}
 	dates := conv.ToTime(e.Payload["start_date"]).Format("2 Jan 2006")
 	if end := conv.ToTime(e.Payload["end_date"]).Format("2 Jan 2006"); end != dates {

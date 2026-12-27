@@ -12,6 +12,7 @@ import { LoadFailed } from '@erp/components/HubParts';
 import { NumberBox } from '@erp/components/NumberBox';
 import { RefreshButton } from '@erp/components/RefreshButton';
 import { useUnsavedChanges } from '@erp/components/UnsavedChanges';
+import { LoadFailed as RefreshFailed } from '@erp/components/CommerceBlocks';
 import { errorText } from '../lib/errors';
 import { changedSettings, needsPayAnchor, settingsChanged } from '../lib/hrSettings';
 import {
@@ -93,7 +94,13 @@ export default function HrSettingsPage() {
       eyebrow="HR"
       title="HR & payroll settings"
       description="Configure work week, attendance grace period, automatic employee numbering, and payroll schedule."
-      actions={<RefreshButton loading={settings.loading} onClick={settings.reload} />}
+      actions={
+        <RefreshButton
+          loading={settings.loading}
+          onClick={settings.reload}
+          updatedAt={settings.updatedAt}
+        />
+      }
     >
       {settings.error && !settings.data ? (
         <LoadFailed
@@ -105,6 +112,14 @@ export default function HrSettingsPage() {
         <Skeleton className="h-72 w-full max-w-3xl" />
       ) : (
         <ErpStack as="form" onSubmit={(e) => void handleSave(e)} className="max-w-3xl">
+          {settings.data && settings.lastError && (
+            <RefreshFailed
+              quiet
+              what="the saved HR settings"
+              error={settings.lastError}
+              onRetry={settings.reload}
+            />
+          )}
           {error && <ErpFormError>{error}</ErpFormError>}
           <ErpSection
             title="Work week & attendance"

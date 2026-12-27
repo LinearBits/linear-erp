@@ -128,4 +128,31 @@ describe('ErpUndoProvider', () => {
     });
     expect(undo).not.toHaveBeenCalled();
   });
+
+  it('keeps the bar while it is pointed at', () => {
+    vi.useFakeTimers();
+    render(
+      <ErpUndoProvider>
+        <Trigger onUndo={vi.fn()} />
+      </ErpUndoProvider>,
+    );
+    fireEvent.click(screen.getByRole('button', { name: 'Trigger' }));
+    fireEvent.pointerEnter(screen.getByRole('status'));
+    act(() => vi.advanceTimersByTime(60_000));
+    expect(screen.getByRole('button', { name: 'Undo' })).toBeTruthy();
+    fireEvent.pointerLeave(screen.getByRole('status'));
+    act(() => vi.advanceTimersByTime(60_000));
+    expect(screen.queryByRole('status')).toBeNull();
+  });
+
+  it('announces why an undo was refused', async () => {
+    render(
+      <ErpUndoProvider>
+        <Trigger onUndo={() => Promise.reject(new Error('Someone else changed it.'))} />
+      </ErpUndoProvider>,
+    );
+    fireEvent.click(screen.getByRole('button', { name: 'Trigger' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Undo' }));
+    expect((await screen.findByRole('alert')).textContent).toContain('Someone else changed it.');
+  });
 });

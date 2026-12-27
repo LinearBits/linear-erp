@@ -164,6 +164,7 @@ export function LogQuote({
           </Field>
           <Field label="Their quote number" dense>
             <TextInput
+              placeholder="Q-20418"
               value={number}
               autoComplete="off"
               spellCheck={false}
@@ -172,6 +173,7 @@ export function LogQuote({
           </Field>
           <Field label="Lead time (days)" hint="From order to delivery." dense>
             <TextInput
+              placeholder="14"
               type="number"
               min={0}
               step={1}

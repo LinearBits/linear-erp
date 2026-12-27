@@ -19,7 +19,7 @@ import {
   useToast,
 } from '@linearbits/sdk/ui';
 import type { ErpRecord } from '@erp/kit/entity';
-import { formatCount, formatDateTime, formatMoney } from '@erp/kit/format';
+import { formatCount, formatDateTime, formatMoney, countOf } from '@erp/kit/format';
 import { invalidateErpResources } from '@erp-platform/api/useErpResource';
 import { ErpFormError } from '@erp/components/ErpFormError';
 import { focusLanding, focusLost } from '@erp/components/focusRescue';
@@ -331,7 +331,7 @@ export function OfflineQueueSheet({
                   <span>{formatMoney(entry.amount, entry.currency || undefined)}</span>
                   {entry.syncedNumber && <span>{entry.syncedNumber}</span>}
                   {entry.attempts > 1 && entry.status !== 'synced' && (
-                    <span>{`Tried ${formatCount(entry.attempts)} times`}</span>
+                    <span>{`Tried ${countOf(entry.attempts, 'time')}`}</span>
                   )}
                   <span>
                     {formatDateTime(entry.createdAt) ? <Timestamp value={entry.createdAt} /> : '—'}

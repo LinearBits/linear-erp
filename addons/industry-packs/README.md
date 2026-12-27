@@ -2,12 +2,12 @@
 
 # Industry starter packs
 
-**The apps a retail shop, a café or a wholesaler needs in the LinearBits ERP, with the receipt templates, business rules and workflows that get each one trading.**
+**The apps each kind of business needs in the LinearBits ERP, with the receipt templates, business rules and workflows that get it trading.**
 
 [![License: AGPL-3.0-or-later](https://img.shields.io/badge/license-AGPL--3.0--or--later-2563eb)](LICENSE)
-[![Version 1.0.2](https://img.shields.io/badge/version-1.0.2-0f766e)](package.json)
-![3 packs](https://img.shields.io/badge/packs-3-0ea5e9)
-![7 bundles](https://img.shields.io/badge/bundles-7-f59e0b)
+[![Version 1.1.0](https://img.shields.io/badge/version-1.1.0-0f766e)](package.json)
+![13 packs](https://img.shields.io/badge/packs-13-0ea5e9)
+![33 bundles](https://img.shields.io/badge/bundles-33-f59e0b)
 
 [What's inside](#whats-inside) · [Applying a pack](#applying-a-pack) · [Use it](#use-it) · [Run it locally](#run-it-locally) · [Not supported yet](#not-supported-yet) · [Contributing](../../CONTRIBUTING.md)
 
@@ -17,25 +17,36 @@
 
 A new company in the ERP starts with every optional app off and nothing set up. A shop owner should not have to know that a till needs the POS, inventory and sales apps, a receipt layout, and checkout rules before the first sale. A pack does that in one step, and says exactly what it did.
 
-- **One click per kind of business.** Retail, café and wholesale each turn on their apps and create their bundles.
+- **One pack per kind of business.** Each turns on its apps and creates its bundles.
+- **Read it first.** `bundlePreview` says when each bundle acts, what it does and how it arrives, before anything is applied.
 - **Safe to run again.** Applying a pack a second time creates only what is missing and reports the rest as already present.
 - **Nothing goes live unreviewed.** Workflows arrive switched off and business rules arrive as drafts, for an administrator to check and turn on.
 
 ## What's inside
 
-| Pack | For | Turns on | Creates |
-| --- | --- | --- | --- |
-| **Retail starter pack** (`pack.retail`) | A shop with a till | POS, inventory, sales, promotions, loyalty | Thermal receipt · Strict POS checkout · Permissive promotion stacking · Low stock: reorder or escalate |
-| **F&B / café starter pack** (`pack.fnb`) | A café counter | POS, inventory, sales, promotions, tips | Thermal receipt · Strict POS checkout · Permissive promotion stacking |
-| **Wholesale starter pack** (`pack.wholesale`) | A trade counter | POS, inventory, sales, purchasing, vendors | A4 receipt · Generous discount approval · Welcome new customers |
+| Pack                                                  | For                               | Turns on                                                                                     | Creates                                                                                                                                                                                 |
+| ----------------------------------------------------- | --------------------------------- | -------------------------------------------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| **Retail starter pack** (`pack.retail`)               | Retail                            | POS, inventory, sales, promotions, loyalty, returns                                          | Thermal receipt · Strict POS checkout · Permissive promotion stacking · Low stock: reorder or escalate · Low stock reorder policy triage · POS session cash check · Large refund review |
+| **F&B / café starter pack** (`pack.fnb`)              | Fnb                               | POS, inventory, sales, promotions, tips                                                      | Thermal receipt · Strict POS checkout · Permissive promotion stacking · POS session cash check                                                                                          |
+| **Wholesale starter pack** (`pack.wholesale`)         | Wholesale                         | POS, inventory, sales, purchasing, vendors, customers, B2B                                   | A4 receipt · Generous discount approval · Welcome new customers · VIP & business onboarding · Customer over the credit limit · Quotation follow-up · Goods received: record the bill    |
+| **Online store starter pack** (`pack.ecommerce`)      | Ecommerce, online                 | catalog, inventory, sales, promotions, returns, return requests, tax, subscriptions, support | A4 receipt · Permissive promotion stacking · Online order fulfillment handoff · RMA eligibility triage · Low stock reorder policy triage · Payment failed dunning follow-up             |
+| **Appointments & hospitality pack** (`pack.services`) | Services, hospitality, salon      | POS, sales, bookings, reservations, customers, loyalty, tips, support                        | Thermal receipt · Strict POS checkout · POS session cash check · Welcome new customers                                                                                                  |
+| **Grocery and convenience pack** (`pack.grocery`)     | Grocery, convenience, supermarket | POS, inventory, sales, purchasing, vendors, promotions                                       | Compact receipt · Permissive promotion stacking · Low stock: reorder or escalate · Weekly stock review · Goods received: record the bill · POS session cash check                       |
+| **Clothing and shoes pack** (`pack.fashion`)          | Fashion, clothing, shoes          | POS, inventory, sales, catalog, promotions, loyalty, returns                                 | Receipt with a returns note · Strict return policy · Permissive promotion stacking · Low stock: reorder or escalate · Large refund review · Loyalty tier upgrade · Price change check   |
+| **Electronics shop pack** (`pack.electronics`)        | Electronics, phones, appliances   | POS, inventory, sales, catalog, returns, return requests, support                            | A4 proof of purchase · Strict return policy · RMA eligibility triage · High-value sale check · Price change check · Low stock: reorder or escalate                                      |
+| **Pharmacy counter pack** (`pack.pharmacy`)           | Pharmacy, health                  | POS, inventory, sales, purchasing, vendors                                                   | Pharmacy receipt · Low stock: reorder or escalate · Weekly stock review · Goods received: record the bill · POS session cash check                                                      |
+| **Restaurant pack** (`pack.restaurant`)               | Restaurant, bar, hospitality      | POS, inventory, sales, reservations, tips, HR, scheduling                                    | Café and restaurant receipt · POS session cash check · Weekly stock review · New hire onboarding                                                                                        |
+| **Repair and workshop pack** (`pack.repair`)          | Repair, workshop, garage          | POS, inventory, sales, customers, finance, bookings, support                                 | A4 proof of purchase · Welcome new customers · Quotation follow-up · Overdue invoice follow-up · Low stock: reorder or escalate                                                         |
+| **Office and consulting pack** (`pack.office`)        | Consulting, agency, office        | sales, customers, finance, timesheets                                                        | A4 receipt · Quotation follow-up · Overdue invoice follow-up · Customer over the credit limit · Large expense check                                                                     |
+| **Team and payroll pack** (`pack.team`)               | Any business, staff               | HR, payroll, timesheets, scheduling                                                          | New hire onboarding · Leaver offboarding · Leave request triage · Payroll approved: release the payment                                                                                 |
 
 Each bundle is one of three kinds the ERP creates:
 
-| Kind | Bundles | What applying it creates |
-| --- | --- | --- |
-| `receipt_template` | `doc.receipt.thermal` (80 mm), `doc.receipt.a4` (A4) | A receipt template the till prints with. It becomes the company's default receipt when the company has none; otherwise its current default stays. |
-| `logic` | `logic.pos.checkout.validate`, `logic.promotions.stack`, `logic.sales.discount.approval` | One of the ERP's built-in business rule templates, as a draft of the company's rule, to publish under Business rules. |
-| `workflow` | `wf.low.stock.reorder`, `wf.customer.onboarding` | One of the ERP's built-in workflow templates, as a workflow that is switched off until someone turns it on. |
+| Kind               | Bundles                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                      | What applying it creates                                                                                                                          |
+| ------------------ | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `receipt_template` | `doc.receipt.thermal`, `doc.receipt.a4`, `doc.receipt.compact`, `doc.receipt.counter`, `doc.receipt.exchange`, `doc.receipt.warranty`, `doc.receipt.pharmacy`                                                                                                                                                                                                                                                                                                                                                                                | A receipt template the till prints with. It becomes the company's default receipt when the company has none; otherwise its current default stays. |
+| `logic`            | `logic.pos.checkout.validate`, `logic.promotions.stack`, `logic.sales.discount.approval`, `logic.pos.return.policy`                                                                                                                                                                                                                                                                                                                                                                                                                          | One of the ERP's built-in business rule templates, as a draft of the company's rule, to publish under Business rules.                             |
+| `workflow`         | `wf.low.stock.reorder`, `wf.customer.onboarding`, `wf.pos.cash.check`, `wf.return.refund.review`, `wf.online.order.fulfillment`, `wf.rma.eligibility.triage`, `wf.low.stock.auto.po`, `wf.payment.failed.dunning`, `wf.vip.customer.onboarding`, `wf.weekly.stock.review`, `wf.goods.received.bill`, `wf.price.change.review`, `wf.high.value.sale`, `wf.quotation.follow.up`, `wf.overdue.invoice`, `wf.credit.limit.check`, `wf.expense.review`, `wf.loyalty.tier.up`, `wf.leave.review`, `wf.new.hire`, `wf.leaver`, `wf.payroll.release` | One of the ERP's built-in workflow templates, as a workflow that is switched off until someone turns it on.                                       |
 
 ## Applying a pack
 
@@ -65,6 +76,15 @@ const retail = catalog.packs.find((pack) => pack.id === 'pack.retail');
 const bundles = retail.bundleIds.map((id) => catalog.bundles.find((bundle) => bundle.id === id));
 ```
 
+To show what a pack adds before applying it:
+
+```js
+import { bundlePreview, packNextSteps } from '@linearbits/industry-packs';
+
+bundlePreview('wf.expense.review'); // { when, does, arrives }, and receipt for a receipt template
+packNextSteps(retail); // what is left to do by hand, in order
+```
+
 The same data is available as plain JSON at `@linearbits/industry-packs/packs.json`. The TypeScript types (`Catalog`, `Pack`, `Bundle` and one type per bundle kind) ship with the package.
 
 ## Run it locally
@@ -84,15 +104,16 @@ npm pack --dry-run
 
 ## Repository layout
 
-| Path | What it holds |
-| --- | --- |
-| `src/packs.ts` | The packs: the apps each turns on and the bundles it creates. |
-| `src/bundles.ts` | The bundles every pack draws on. |
-| `src/types.ts` | The types of the catalog. |
-| `src/index.ts` | The catalog, as `catalog`. |
-| `scripts/build-packs.mjs` | Writes `dist/packs.json`. |
-| `scripts/build-pages.mjs` | Builds the static catalog preview in `preview/index.html`. |
-| `test/` | The catalog's rules, the ERP apps, templates and receipt fields they are checked against, and the reviewed catalog `dist/packs.json` must match (`test/fixtures/catalog-snapshot.json`). |
+| Path                      | What it holds                                                                                                                                                                            |
+| ------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `src/packs.ts`            | The packs: the apps each turns on and the bundles it creates.                                                                                                                            |
+| `src/bundles.ts`          | The bundles every pack draws on.                                                                                                                                                         |
+| `src/preview.ts`          | What each bundle does, in plain words.                                                                                                                                                   |
+| `src/types.ts`            | The types of the catalog.                                                                                                                                                                |
+| `src/index.ts`            | The catalog, as `catalog`.                                                                                                                                                               |
+| `scripts/build-packs.mjs` | Writes `dist/packs.json`.                                                                                                                                                                |
+| `scripts/build-pages.mjs` | Builds the static catalog preview in `preview/index.html`.                                                                                                                               |
+| `test/`                   | The catalog's rules, the ERP apps, templates and receipt fields they are checked against, and the reviewed catalog `dist/packs.json` must match (`test/fixtures/catalog-snapshot.json`). |
 
 ## Quality checks
 
@@ -101,7 +122,8 @@ npm pack --dry-run
 - Pack and bundle ids are unique, and every bundle belongs to a pack.
 - Every pack names its industries, apps the ERP has, and bundles that exist.
 - Every bundle is a kind the ERP creates: a receipt template with a paper and type size the ERP accepts, a built-in workflow template, or a built-in business rule template for the rule it names.
-- A pack that creates a receipt template turns on the sales app that keeps it.
+- A pack turns on the app each of its bundles works for, as the ERP decides it.
+- Every bundle has a preview, and a receipt preview follows its template.
 - `dist/packs.json` carries the package version and matches the reviewed catalog in `test/fixtures/catalog-snapshot.json`, the packs and bundles the ERP embeds, so any change to them shows in review.
 
 ## Not supported yet

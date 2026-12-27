@@ -35,11 +35,14 @@ export function ScheduleSheet({
   page,
   onClose,
   onSaved,
+  onKeep,
 }: {
   readonly start: ScheduleDraft;
   readonly page: SchedulesPageData;
   readonly onClose: () => void;
   readonly onSaved: () => void;
+  /** Keeps what is filled in as a template, without the addresses. */
+  readonly onKeep: (draft: ScheduleDraft) => void;
 }) {
   const toast = useToast();
   const formId = useId();
@@ -97,6 +100,14 @@ export function ScheduleSheet({
         subtitle="The report goes out as an email with its tables attached as CSV files."
         footer={
           <>
+            <Btn
+              variant="quiet"
+              className="me-auto"
+              disabled={saving || !draft.report}
+              onClick={() => onKeep(draft)}
+            >
+              Save as template
+            </Btn>
             <Btn variant="quiet" onClick={close} disabled={saving}>
               Cancel
             </Btn>

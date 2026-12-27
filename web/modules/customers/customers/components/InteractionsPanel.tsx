@@ -30,6 +30,7 @@ import { ErpFormError, focusFirstInvalid } from '@erp/components/ErpFormError';
 import { ErpSection } from '@erp/components/PageKit';
 import { LoadFailed } from '@erp/components/HubParts';
 import { Timestamp } from '@erp/components/Timestamp';
+import { LoadFailed as RefreshFailed } from '@erp/components/CommerceBlocks';
 import { fetchInteractions, logInteraction } from '../lib/customerApi';
 import {
   INTERACTION_CHANNELS,
@@ -225,7 +226,12 @@ function LogForm({
         error={fieldError('body')}
         className="sm:col-span-2"
       >
-        <TextArea value={draft.body} rows={3} onChange={(e) => set('body', e.target.value)} />
+        <TextArea
+          placeholder="Asked for a price on 20 units. I send the quote on Thursday."
+          value={draft.body}
+          rows={3}
+          onChange={(e) => set('body', e.target.value)}
+        />
       </Field>
       <Field label="Outcome" dense>
         <TextInput
@@ -350,7 +356,15 @@ export function InteractionsPanel({
         />
       )}
       <div className="px-[var(--erp-panel-pad,0.75rem)]">
-        {resource.error ? (
+        {resource.data && resource.lastError && (
+          <RefreshFailed
+            quiet
+            what="the latest interactions"
+            error={resource.lastError}
+            onRetry={resource.reload}
+          />
+        )}
+        {resource.error && !resource.data ? (
           <LoadFailed
             bare
             title="Could not load interactions."

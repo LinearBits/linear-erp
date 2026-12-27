@@ -190,8 +190,11 @@ func (s *DefaultService) PreviewLeaveRequest(
 // reported late.
 func (s *DefaultService) refuseShortNotice(ctx context.Context, leaveType map[string]any, employeeID string, start time.Time) error {
 	notice := int(conv.ToFloat64(leaveType["min_notice_days"]))
-	if notice <= 0 || s.bookedByHR(ctx, employeeID) {
+	if notice <= 0 {
 		return nil
+	}
+	if byHR, err := s.bookedByHR(ctx, employeeID); err != nil || byHR {
+		return err
 	}
 	earliest := s.companyToday(ctx).AddDate(0, 0, notice)
 	if start.Before(earliest) {
@@ -241,12 +244,15 @@ func (s *DefaultService) checkLeaveEmployment(ctx context.Context, employeeID st
 // bookedByHR reports whether HR is booking someone else's leave: only then
 // may the notice a leave type asks for be skipped (sick leave reported late).
 // HR's own leave follows the same notice as everyone's.
-func (s *DefaultService) bookedByHR(ctx context.Context, employeeID string) bool {
+func (s *DefaultService) bookedByHR(ctx context.Context, employeeID string) (bool, error) {
 	if !s.isHR(ctx) {
-		return false
+		return false, nil
 	}
-	own, _ := s.ownEmployeeID(ctx)
-	return strings.TrimSpace(employeeID) == "" || strings.TrimSpace(employeeID) != own
+	own, err := s.ownEmployeeID(ctx)
+	if err != nil && !apperr.IsClientStatus(err) {
+		return false, err
+	}
+	return strings.TrimSpace(employeeID) == "" || strings.TrimSpace(employeeID) != own, nil
 }
 
 // isHR reports whether the caller administers employee records

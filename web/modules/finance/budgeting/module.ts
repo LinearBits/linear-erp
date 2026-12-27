@@ -9,6 +9,7 @@ import {
 import { callForRecord } from '@erp/components/entityActions';
 import { defineEntitySurface } from '@erp/kit/entity';
 import { defineModule } from '@linearbits/sdk';
+import { SEASON_LENGTH_OPTIONS, COVERAGE_OPTIONS } from './lib/formChoices';
 
 const DRAFT_ONLY = ['draft'];
 
@@ -108,8 +109,16 @@ export default defineModule({
           done: 'Budget closed',
         },
       ],
+      loadPresets: () => import('./lib/budgetPresets').then((m) => m.BUDGET_PRESETS),
       fields: [
-        { key: 'name', label: 'Budget', type: 'text', required: true, column: true },
+        {
+          key: 'name',
+          label: 'Budget',
+          type: 'text',
+          required: true,
+          column: true,
+          placeholder: 'Running costs 2026',
+        },
         {
           key: 'fiscal_year',
           label: 'Fiscal year',
@@ -119,6 +128,7 @@ export default defineModule({
           defaultFrom: 'currentYear',
           editableIn: DRAFT_ONLY,
           hint: 'The planner lays out January to December of this year.',
+          placeholder: '2026',
         },
         { key: 'total_amount', label: 'Budgeted', type: 'money', column: true, readOnly: true },
         {
@@ -171,8 +181,16 @@ export default defineModule({
           done: 'Budget line locked',
         },
       ],
+      loadPresets: () => import('./lib/budgetPresets').then((m) => m.BUDGET_LINE_PRESETS),
       fields: [
-        { key: 'name', label: 'Line', type: 'text', required: true, column: true },
+        {
+          key: 'name',
+          label: 'Line',
+          type: 'text',
+          required: true,
+          column: true,
+          placeholder: 'Rent',
+        },
         {
           key: 'budget_id',
           label: 'Budget',
@@ -199,6 +217,7 @@ export default defineModule({
           required: true,
           column: true,
           editableIn: DRAFT_ONLY,
+          placeholder: '24000',
         },
         {
           key: 'period_start',
@@ -232,7 +251,13 @@ export default defineModule({
           ],
         },
         { key: 'currency', label: 'Currency', type: 'text', column: false, readOnly: true },
-        { key: 'description', label: 'Description', type: 'longtext', column: false },
+        {
+          key: 'description',
+          label: 'Description',
+          type: 'longtext',
+          column: false,
+          placeholder: 'How you got to this amount.',
+        },
       ],
     }),
     defineEntitySurface({
@@ -268,8 +293,16 @@ export default defineModule({
           done: 'Forecast published',
         },
       ],
+      loadPresets: () => import('./lib/budgetPresets').then((m) => m.FORECAST_PRESETS),
       fields: [
-        { key: 'name', label: 'Model', type: 'text', required: true, column: true },
+        {
+          key: 'name',
+          label: 'Model',
+          type: 'text',
+          required: true,
+          column: true,
+          placeholder: 'Milk, week by week',
+        },
         {
           key: 'product_id',
           label: 'Product',
@@ -351,6 +384,7 @@ export default defineModule({
           column: false,
           defaultValue: 12,
           hint: 'How many past periods to learn from (3–156). A season needs two full cycles, and a few periods more to be checked against.',
+          placeholder: '26',
         },
         {
           key: 'horizon_periods',
@@ -360,6 +394,7 @@ export default defineModule({
           column: false,
           defaultValue: 3,
           hint: 'How many periods ahead to forecast (1–12).',
+          placeholder: '4',
         },
         {
           key: 'smoothing_window',
@@ -368,6 +403,7 @@ export default defineModule({
           column: false,
           defaultValue: 3,
           hint: 'Moving average only (2–12).',
+          placeholder: '3',
         },
         {
           key: 'smoothing_alpha',
@@ -376,6 +412,7 @@ export default defineModule({
           column: false,
           defaultValue: 0.3,
           hint: 'How fast the level follows new demand (0–1). Automatic tunes it.',
+          placeholder: '0.3',
         },
         {
           key: 'smoothing_beta',
@@ -384,6 +421,7 @@ export default defineModule({
           column: false,
           defaultValue: 0.1,
           hint: 'Trend methods only (0–1).',
+          placeholder: '0.1',
         },
         {
           key: 'smoothing_gamma',
@@ -392,6 +430,7 @@ export default defineModule({
           column: false,
           defaultValue: 0.1,
           hint: 'Trend and season only (0–1).',
+          placeholder: '0.1',
         },
         {
           key: 'season_length',
@@ -399,6 +438,7 @@ export default defineModule({
           type: 'integer',
           column: false,
           hint: 'Periods in one season (2–52): 12 for a year of months, 52 for a year of weeks.',
+          suggestions: SEASON_LENGTH_OPTIONS,
         },
         {
           key: 'coverage_percent',
@@ -407,9 +447,16 @@ export default defineModule({
           column: false,
           defaultValue: 80,
           hint: 'How often demand should land inside each prediction’s range (50–99).',
+          suggestions: COVERAGE_OPTIONS,
         },
         { key: 'trained_at', label: 'Trained at', type: 'datetime', column: false, readOnly: true },
-        { key: 'description', label: 'Description', type: 'longtext', column: false },
+        {
+          key: 'description',
+          label: 'Description',
+          type: 'longtext',
+          column: false,
+          placeholder: 'Why this product is forecast on its own.',
+        },
       ],
     }),
     defineEntitySurface({

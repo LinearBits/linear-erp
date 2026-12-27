@@ -1,52 +1,14 @@
 import { LayoutDashboardIcon, TargetIcon } from 'lucide-react';
 import { callForRecord, saveStatus } from '@erp/components/entityActions';
 import { isViewersRecord, notViewersOwn } from '@erp/kit/actionRules';
-import { defineEntitySurface, type ErpFormPreset } from '@erp/kit/entity';
+import { defineEntitySurface } from '@erp/kit/entity';
 import { defineModule } from '@linearbits/sdk';
+import { GOAL_METRIC_OPTIONS } from './lib/formChoices';
 
 /** Completed and cancelled goals are final. */
 const OPEN_GOAL = ['draft', 'active'];
 /** Only a draft review is edited; submitting starts its approval. */
 const DRAFT = ['draft'];
-
-const REVIEW_PRESETS: readonly ErpFormPreset[] = [
-  {
-    id: 'quarterly-checkin',
-    label: 'Quarterly Check-in',
-    description: 'Quarterly goal progress, recent wins, and focus areas for next quarter.',
-    values: {
-      overall_score: 4,
-      description: 'Quarterly goals progress, key wins, and priorities for next quarter.',
-    },
-  },
-  {
-    id: 'mid-year-review',
-    label: 'Mid-Year Review',
-    description: 'Half-year competency check, feedback summary, and second-half objectives.',
-    values: {
-      overall_score: 4,
-      description: 'Mid-year competency assessment, development feedback, and H2 goals.',
-    },
-  },
-  {
-    id: 'annual-review',
-    label: 'Annual Review',
-    description: 'Full-year evaluation covering accomplishments, competencies, and career plan.',
-    values: {
-      overall_score: 4,
-      description: 'Full-year performance evaluation, accomplishments, and career growth plan.',
-    },
-  },
-  {
-    id: 'probation-90d',
-    label: '90-Day Probation Review',
-    description: 'End-of-probation confirmation review covering onboarding and role readiness.',
-    values: {
-      overall_score: 4,
-      description: '90-day onboarding sign-off, role readiness, and confirmation milestones.',
-    },
-  },
-];
 
 /**
  * Performance (linear-erp `domains/performance`). A goal's status is a plain
@@ -112,6 +74,7 @@ export default defineModule({
           done: 'Goal cancelled',
         },
       ],
+      loadPresets: () => import('./lib/performancePresets').then((m) => m.GOAL_PRESETS),
       fields: [
         {
           key: 'employee_id',
@@ -129,6 +92,7 @@ export default defineModule({
           type: 'text',
           required: true,
           column: true,
+          placeholder: 'Answer every customer within a day',
         },
         {
           key: 'metric',
@@ -136,7 +100,8 @@ export default defineModule({
           label: 'Metric',
           type: 'text',
           column: true,
-          placeholder: 'e.g. Monthly sales',
+          placeholder: 'Orders on time (%)',
+          suggestions: GOAL_METRIC_OPTIONS,
         },
         {
           key: 'target_value',
@@ -144,6 +109,7 @@ export default defineModule({
           label: 'Target',
           type: 'number',
           column: true,
+          placeholder: '95',
         },
         { key: 'due_date', editableIn: OPEN_GOAL, label: 'Due', type: 'date', column: true },
         {
@@ -168,6 +134,7 @@ export default defineModule({
           label: 'Description',
           type: 'longtext',
           column: false,
+          placeholder: 'Where you are now, and the first step.',
         },
       ],
     }),
@@ -185,7 +152,7 @@ export default defineModule({
       allowEdit: true,
       statusTabs: ['draft', 'submitted', 'approved', 'acknowledged'],
       initialStatus: '',
-      presets: REVIEW_PRESETS,
+      loadPresets: () => import('./lib/performancePresets').then((m) => m.REVIEW_PRESETS),
       actions: [
         {
           id: 'submit',
@@ -277,6 +244,7 @@ export default defineModule({
           type: 'number',
           column: true,
           hint: 'From 1 to 5.',
+          placeholder: '4',
         },
         {
           key: 'status',
@@ -305,6 +273,7 @@ export default defineModule({
           label: 'Summary',
           type: 'longtext',
           column: false,
+          placeholder: 'What went well, what to improve, and the goals for next time.',
         },
         {
           key: 'rejection_reason',

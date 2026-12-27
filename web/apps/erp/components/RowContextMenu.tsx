@@ -1,4 +1,4 @@
-import { useEffect, useLayoutEffect, useRef, useState } from 'react';
+import { useEffect, useEffectEvent, useLayoutEffect, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
 import {
   CopyIcon,
@@ -107,20 +107,32 @@ export function RowContextMenu({
     );
   }, [state]);
 
+  const close = useEffectEvent(onClose);
   useEffect(() => {
     if (!state) return undefined;
+    const opener = document.activeElement;
     const first = menuRef.current?.querySelector<HTMLButtonElement>('button[role="menuitem"]');
-    first?.focus();
+    first?.focus({ preventScroll: true });
+    const closeAndReturn = () => {
+      close();
+      if (opener instanceof HTMLElement && opener.isConnected)
+        opener.focus({ preventScroll: true });
+    };
 
     const onPointerDown = (event: PointerEvent) => {
       if (menuRef.current?.contains(event.target as Node)) return;
-      onClose();
+      close();
     };
     const onKeyDown = (event: KeyboardEvent) => {
       if (event.key === 'Escape') {
         event.preventDefault();
         event.stopPropagation();
-        onClose();
+        closeAndReturn();
+        return;
+      }
+      if (event.key === 'Tab') {
+        event.preventDefault();
+        closeAndReturn();
         return;
       }
       const buttons = [
@@ -142,7 +154,10 @@ export function RowContextMenu({
         buttons[buttons.length - 1]?.focus();
       }
     };
-    const onScroll = () => onClose();
+    const onScroll = (event: Event) => {
+      if (event.target instanceof Node && menuRef.current?.contains(event.target)) return;
+      close();
+    };
 
     window.addEventListener('pointerdown', onPointerDown, true);
     window.addEventListener('keydown', onKeyDown, true);
@@ -152,7 +167,7 @@ export function RowContextMenu({
       window.removeEventListener('keydown', onKeyDown, true);
       window.removeEventListener('scroll', onScroll, true);
     };
-  }, [state, onClose]);
+  }, [state]);
 
   if (!state) return null;
   const { record } = state;
@@ -217,10 +232,11 @@ export function RowContextMenu({
         left: `${pos?.left ?? state.x}px`,
         top: `${pos?.top ?? state.y}px`,
         minWidth: `${MENU_MIN_W}px`,
+        maxHeight: `calc(100dvh - ${EDGE_GAP * 2}px)`,
       }}
       className={cn(
         RADIUS_SHELL,
-        'erp-context-menu z-50 flex flex-col gap-0.5 border border-border-overlay bg-overlay p-1 text-ink shadow-theme-lg',
+        'erp-context-menu z-50 flex flex-col gap-0.5 overflow-y-auto border border-border-overlay bg-overlay p-1 text-ink shadow-theme-lg',
       )}
     >
       <p className="heading-meta truncate border-b border-border-muted px-2 py-1 text-foreground-lighter">

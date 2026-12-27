@@ -12,12 +12,6 @@ import (
 
 const giftCardRulesLogicKey = "promotions.gift_card.rules"
 
-// EvaluatePromotionsGiftCardRules evaluates gift card promotion rules via logic.
-func EvaluatePromotionsGiftCardRules(ctx context.Context, cardValue, orderTotal float64) (allowed bool, usedLogic bool) {
-	allowed, usedLogic, _ = evaluatePromotionsGiftCardRules(ctx, cardValue, orderTotal, "")
-	return allowed, usedLogic
-}
-
 func evaluatePromotionsGiftCardRules(ctx context.Context, cardValue, orderTotal float64, customerTier string) (allowed bool, usedLogic bool, reason string) {
 	ctx, span := observability.StartServiceSpan(ctx, "service.evaluatePromotionsGiftCardRules")
 	defer span.End()

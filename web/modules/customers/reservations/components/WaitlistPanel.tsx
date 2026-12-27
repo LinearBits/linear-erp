@@ -222,6 +222,7 @@ export function WaitlistPanel({
                 onChange={(e) => setName(e.target.value)}
               />
               <TextInput
+                placeholder="4"
                 ref={partyField}
                 name="party"
                 aria-label="Party size"

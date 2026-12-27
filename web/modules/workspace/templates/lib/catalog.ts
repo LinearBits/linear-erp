@@ -81,13 +81,19 @@ export function summarizeKinds(rows: readonly TemplateRow[]): KindSummary[] {
   });
 }
 
-/** The templates to list: one kind (every kind for ''), inactive ones only when asked. */
+/** The templates to list: one kind (every kind for ''), inactive ones only when asked, holding every word of the search. */
 export function filterTemplates(
   rows: readonly TemplateRow[],
   kind: DocumentKind | '',
   showInactive: boolean,
+  query = '',
 ): TemplateRow[] {
-  return rows.filter((r) => (!kind || r.category === kind) && (showInactive || r.isActive));
+  const words = query.toLowerCase().split(/\s+/).filter(Boolean);
+  return rows.filter((r) => {
+    if ((kind && r.category !== kind) || (!showInactive && !r.isActive)) return false;
+    const text = `${r.name} ${r.description}`.toLowerCase();
+    return words.every((word) => text.includes(word));
+  });
 }
 
 /** What each sortable template column compares, for `sortRowsBy`: the name, the document's label, the last change. */

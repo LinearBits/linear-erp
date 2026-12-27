@@ -3,6 +3,7 @@ import { Link } from 'react-router-dom';
 import {
   EyeIcon,
   LayoutDashboardIcon,
+  LayoutTemplateIcon,
   LayersIcon,
   PencilIcon,
   PlusIcon,
@@ -14,6 +15,7 @@ import { humanize } from '@erp/kit/entity';
 import { formatCount } from '@erp/kit/format';
 import { invalidateErpResources, useErpResource } from '@erp-platform/api/useErpResource';
 import { useErpCan, useErpCompanyId, useErpSession } from '@erp/hooks/useErpSession';
+import { erpModulePath } from '@erp/erpPaths';
 import { ButtonLink } from '@erp/components/ButtonLink';
 import { KpiStripSkeleton } from '@erp/components/CommerceBlocks';
 import { DataTable, type DataTableColumn } from '@erp/components/DataTable';
@@ -229,6 +231,12 @@ export default function DashboardDesignerPage() {
             onClick={refreshAll}
             updatedAt={[pool.updatedAt, templates.updatedAt]}
           />
+          <ButtonLink
+            to={`${erpModulePath('dashboard')}?templates=1`}
+            icon={<LayoutTemplateIcon aria-hidden="true" className="size-3.5" />}
+          >
+            Ready dashboards
+          </ButtonLink>
           {canConfigure && <NewButton noun="widget" to={widgetBuilderPath(dashboardKey)} />}
         </>
       }

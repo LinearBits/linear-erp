@@ -14,6 +14,7 @@ import (
 	apperr "github.com/LinearBits/linear-erp/internal/platform/errors"
 	"github.com/LinearBits/linear-erp/internal/platform/logicengine/route"
 	"github.com/LinearBits/linear-erp/internal/platform/logicinvoke"
+	"github.com/LinearBits/linear-erp/internal/platform/plugincaps"
 	"github.com/LinearBits/linear-erp/internal/platform/tenant"
 )
 
@@ -50,17 +51,19 @@ func (p *payrollRunPort) SubmitPayrollRun(ctx context.Context, req payrolltypes.
 		if creator := strings.TrimSpace(conv.FirstString(run, "created_by_id")); creator != "" {
 			excluded = append(excluded, creator)
 		}
-		seenEmp := make(map[string]bool, len(slips))
+		// Nobody the run pays decides it, so an employee who cannot be read
+		// stops the submission.
+		paid := make([]plugincaps.EntityRef, 0, len(slips))
 		for _, slip := range slips {
-			empID := strings.TrimSpace(conv.FirstString(slip, "employee_id"))
-			if empID == "" || seenEmp[empID] {
-				continue
-			}
-			seenEmp[empID] = true
-			if emp, empErr := p.crud.Get(txCtx, "Employee", empID); empErr == nil && emp != nil {
-				if uid := strings.TrimSpace(conv.FirstString(emp, "user_id")); uid != "" {
-					excluded = append(excluded, uid)
-				}
+			paid = append(paid, plugincaps.EntityRef{Entity: "Employee", ID: strings.TrimSpace(conv.FirstString(slip, "employee_id"))})
+		}
+		employees, err := plugincaps.GetEach(txCtx, p.crud, paid)
+		if err != nil {
+			return err
+		}
+		for _, emp := range employees {
+			if uid := strings.TrimSpace(conv.FirstString(emp, "user_id")); uid != "" {
+				excluded = append(excluded, uid)
 			}
 		}
 		decimals := runDecimals(run)

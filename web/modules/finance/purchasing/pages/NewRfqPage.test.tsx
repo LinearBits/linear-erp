@@ -11,6 +11,9 @@ const api = vi.hoisted(() => ({
   createEntity: vi.fn(),
 }));
 vi.mock('@erp-platform/api/client', () => api);
+vi.mock('@erp/hooks/useErpSession', () => ({
+  useErpCompany: () => ({ id: 'co-1', name: 'Linear', currency: 'USD' }),
+}));
 vi.mock('@erp/components/ErpPage', () => ({
   ErpPage: ({ children }: { children: ReactNode }) => <main>{children}</main>,
 }));
@@ -109,4 +112,22 @@ it('counts unique suppliers, reports incomplete lines and never shows a price on
     true,
   );
   expect(api.createEntity).not.toHaveBeenCalled();
+});
+
+it('starts from a template and keeps the title that was typed', () => {
+  api.listEntities.mockResolvedValue({ items: [], total: 0 });
+  render(
+    <MemoryRouter>
+      <NewRfqPage />
+    </MemoryRouter>,
+  );
+  const title = () => screen.getByRole<HTMLInputElement>('textbox', { name: 'Title' });
+  fireEvent.click(screen.getByRole('button', { name: 'Urgent quote' }));
+  expect(title().value).toBe('Urgent: quote needed this week');
+  fireEvent.change(title(), { target: { value: 'Paper for Monday' } });
+  fireEvent.click(screen.getByRole('button', { name: 'Compare prices' }));
+  expect(title().value).toBe('Paper for Monday');
+  expect(screen.getByText(/Kept what you typed in Title/)).toBeTruthy();
+  fireEvent.click(screen.getByRole('button', { name: 'Use the template’s instead' }));
+  expect(title().value).toMatch(/^Price comparison, \w+ \d{4}$/);
 });

@@ -11,6 +11,7 @@ import (
 	"github.com/LinearBits/linear-erp/internal/modules/sales/types"
 	"github.com/LinearBits/linear-erp/internal/pkg/conv"
 
+	apperr "github.com/LinearBits/linear-erp/internal/platform/errors"
 	"github.com/LinearBits/linear-erp/internal/platform/logicinvoke"
 	"github.com/LinearBits/linear-erp/internal/platform/observability"
 	"github.com/LinearBits/linear-erp/internal/platform/tenant"
@@ -80,7 +81,12 @@ func (s *DefaultService) publishedRulePrice(
 		return nil
 	}
 	out.FinalPrice = unitForLineTotal(*out, s.pricing.priceDecimals(ctx, req))
-	applyMinPriceGuard(ctx, out, req, s.productMinPrice(ctx, req.ProductID, prefetched))
+	minPrice, err := s.productMinPrice(ctx, req.ProductID, prefetched)
+	if err != nil {
+		// The engine prices the line instead, and reports the failed read.
+		return nil
+	}
+	applyMinPriceGuard(ctx, out, req, minPrice)
 	return out
 }
 
@@ -139,14 +145,18 @@ func (e *PricingEngine) addRuleFacts(ctx context.Context, req types.ResolvePrice
 	}
 	memberPct := 0.0
 	if customerID := strings.TrimSpace(req.CustomerID); customerID != "" {
-		ownGroup, ownList := customerPricingFields(e.customerPricingRecord(ctx, customerID))
-		if groupID == "" {
-			groupID = ownGroup
+		if custRow, err := e.customerPricingRecord(ctx, customerID); err == nil {
+			ownGroup, ownList := customerPricingFields(custRow)
+			if groupID == "" {
+				groupID = ownGroup
+			}
+			if listID == "" && req.ActivePriceListID == nil {
+				listID = ownList
+			}
 		}
-		if listID == "" && req.ActivePriceListID == nil {
-			listID = ownList
+		if pct, err := e.membershipDiscountPct(ctx, scope.TenantID, scope.CompanyID, customerID, e.companyNow(ctx, scope.CompanyID)); err == nil {
+			memberPct = pct
 		}
-		memberPct = e.membershipDiscountPct(ctx, scope.TenantID, scope.CompanyID, customerID, e.companyNow(ctx, scope.CompanyID))
 	}
 	input["customer_group_id"] = groupID
 	input["customer_group"] = word("CustomerGroup", groupID, "name")
@@ -243,18 +253,18 @@ func mapLogicOutputToResolvePrice(logic map[string]any, req types.ResolvePriceRe
 	return &out, nil
 }
 
-// productMinPrice is the product's own min_price (0 when it has none or
-// cannot be read): prefetched rows first, else the catalog.
-func (s *DefaultService) productMinPrice(ctx context.Context, productID string, prefetched map[string]map[string]any) float64 {
+// productMinPrice is the product's own min_price (0 when it has none):
+// prefetched rows first, else the catalog.
+func (s *DefaultService) productMinPrice(ctx context.Context, productID string, prefetched map[string]map[string]any) (float64, error) {
 	if row := prefetched[productID]; row != nil {
-		return conv.ToFloat64(row["min_price"])
+		return conv.ToFloat64(row["min_price"]), nil
 	}
 	if s.pricing == nil || s.pricing.catalogLookup == nil {
-		return 0
+		return 0, nil
 	}
 	row, err := s.pricing.productRecord(ctx, productID)
-	if err != nil || row == nil {
-		return 0
+	if err != nil && !apperr.IsClientStatus(err) {
+		return 0, err
 	}
-	return conv.ToFloat64(row["min_price"])
+	return conv.ToFloat64(row["min_price"]), nil
 }

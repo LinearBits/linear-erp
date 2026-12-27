@@ -150,7 +150,7 @@ func TestRecordActionFailsClearly(t *testing.T) {
 		{"unknown entity type", nodes.Env{CRUD: &stubCRUD{}}, map[string]any{"entityType": "Unicorn", "entityId": "u1", "action": "post"}, "not available to workflows"},
 		{"entity without actions", nodes.Env{CRUD: &stubCRUD{}}, map[string]any{"entityType": "Product", "entityId": "p1", "action": "approve"}, "has no workflow actions"},
 		{"unknown action", nodes.Env{CRUD: &stubCRUD{}}, map[string]any{"entityType": "Expense", "entityId": "e1", "action": "pay"}, "use one of: approve, cancel, reimburse, reject, submit"},
-		{"customer invoices have no approve: the verb names the supplier bill", nodes.Env{CRUD: &stubCRUD{}}, map[string]any{"entityType": "Invoice", "entityId": "i1", "action": "approve"}, "use one of: approve_bill, cancel, reject_bill, send"},
+		{"customer invoices have no approve: the verb names the supplier bill", nodes.Env{CRUD: &stubCRUD{}}, map[string]any{"entityType": "Invoice", "entityId": "i1", "action": "approve"}, "use one of: approve_bill, cancel, make_e_invoice, reject_bill, send"},
 		{"missing id", nodes.Env{CRUD: &stubCRUD{}}, map[string]any{"entityType": "Expense", "action": "approve"}, "entityId is required"},
 		{"a rejection needs its reason", nodes.Env{CRUD: &stubCRUD{}, Functions: &stubFunctions{}}, map[string]any{"entityType": "Timesheet", "entityId": "ts1", "action": "reject"}, "a reason is required to reject a Timesheet"},
 		{"functions port missing", nodes.Env{CRUD: &stubCRUD{}}, map[string]any{"entityType": "Expense", "entityId": "e1", "action": "approve"}, "not configured"},

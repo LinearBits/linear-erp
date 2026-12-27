@@ -440,6 +440,18 @@ export async function installLogicTemplate(templateId: string): Promise<void> {
   });
 }
 
+/** `POST /logic/{key}/templates`: the rule's tables and definition under a name of their own. */
+export async function saveLogicTemplate(
+  ruleKey: string,
+  name: string,
+  description: string,
+): Promise<void> {
+  await erpRequest(rulePath(ruleKey, '/templates'), {
+    method: 'POST',
+    body: { name: name.trim(), description: description.trim(), tags: [] },
+  });
+}
+
 /** Has a rule asked, or not. `flag` is the setting its switch is kept in. */
 export async function setRuleSwitch(flag: string, on: boolean): Promise<void> {
   await callErpFunction('setWorkflowRuleSwitches', { [flag]: on });

@@ -298,22 +298,26 @@ func (s *Service) SetEnabled(ctx context.Context, id string, enabled bool, expec
 			return time.Time{}, err
 		}
 	}
+	var live *wftypes.Workflow
 	err = s.inTx(ctx, func(txCtx context.Context) error {
 		updatedAt, err := s.repo().SetEnabled(txCtx, id, enabled, expected)
 		if err != nil {
 			return err
 		}
 		wf.UpdatedAt = updatedAt
-		target := s.publishedOrDraftForTriggers(txCtx, wf)
-		target.Enabled = enabled
-		return s.syncTriggers(txCtx, target)
+		if live, err = s.publishedOrDraftForTriggers(txCtx, wf); err != nil {
+			if enabled {
+				return err
+			}
+			live = wf // turned off, whatever its published version says
+		}
+		live.Enabled = enabled
+		return s.syncTriggers(txCtx, live)
 	})
 	if err != nil {
 		return time.Time{}, s.describeVersionConflict(ctx, id, err)
 	}
-	schedTarget := s.publishedOrDraftForTriggers(ctx, wf)
-	schedTarget.Enabled = enabled
-	s.NotifyScheduleChange(schedTarget)
+	s.NotifyScheduleChange(live)
 	if enabled {
 		s.recordLiveVersion(ctx, wf, "Turned on")
 	}

@@ -70,7 +70,10 @@ func (s *Service) resolveTenantAndRole(
 		}
 		role = r
 		// Try to get enriched identity from user_roles
-		ri, _ := s.userRepo.GetResolvedRoleIdentity(scopedCtx, user.ID)
+		ri, err := s.resolvedRoleIdentity(scopedCtx, user, "auth.login.role_resolution_failed")
+		if err != nil {
+			return nil, err
+		}
 		if ri != nil {
 			if strings.TrimSpace(ri.RoleType) != "" {
 				role = strings.TrimSpace(ri.RoleType)
@@ -129,7 +132,10 @@ func (s *Service) resolveTenantAndRole(
 
 		// Try enriched identity
 		scopedCtx := tenant.WithScope(ctx, tenant.Scope{TenantID: effectiveTenantID, CompanyID: landingCompanyID})
-		ri, _ := s.userRepo.GetResolvedRoleIdentity(scopedCtx, user.ID)
+		ri, err := s.resolvedRoleIdentity(scopedCtx, user, "auth.login.role_resolution_failed")
+		if err != nil {
+			return nil, err
+		}
 		if ri != nil {
 			if strings.TrimSpace(ri.RoleType) != "" {
 				role = strings.TrimSpace(ri.RoleType)

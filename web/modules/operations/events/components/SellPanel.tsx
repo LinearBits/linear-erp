@@ -237,6 +237,7 @@ export function SellPanel({
           </Field>
           <Field label="Holder name">
             <TextInput
+              placeholder="Maria Lopez"
               value={holder}
               disabled={!canSell}
               onChange={(e) => setHolder(e.target.value)}

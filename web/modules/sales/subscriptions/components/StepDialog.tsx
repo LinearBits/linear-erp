@@ -81,6 +81,7 @@ export function StepDialog({
             error={missing ? 'Say why, so it is on the record.' : undefined}
           >
             <TextArea
+              placeholder="Closed for the season, starts again in the spring."
               rows={3}
               value={reason}
               onChange={(e) => {

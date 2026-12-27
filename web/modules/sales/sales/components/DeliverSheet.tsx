@@ -263,6 +263,7 @@ export function DeliverSheet({
               hint={delivery ? undefined : 'Leave blank for the address on the customer.'}
             >
               <TextArea
+                placeholder="Rear entrance, 12 Harbor Street"
                 rows={3}
                 value={draft.shipTo}
                 onChange={(e) => set({ shipTo: e.target.value })}
@@ -271,12 +272,14 @@ export function DeliverSheet({
             <div className="grid gap-3 sm:grid-cols-2">
               <Field label="Carrier" dense>
                 <TextInput
+                  placeholder="DHL"
                   value={draft.carrier}
                   onChange={(e) => set({ carrier: e.target.value })}
                 />
               </Field>
               <Field label="Tracking number" dense>
                 <TextInput
+                  placeholder="JD014600003RS"
                   autoComplete="off"
                   value={draft.trackingNumber}
                   onChange={(e) => set({ trackingNumber: e.target.value })}
@@ -285,6 +288,7 @@ export function DeliverSheet({
             </div>
             <Field label="Notes" dense hint="Printed on the pick list and the delivery note.">
               <TextArea
+                placeholder="Left with the front desk, signed by Sam."
                 rows={2}
                 value={draft.notes}
                 onChange={(e) => set({ notes: e.target.value })}

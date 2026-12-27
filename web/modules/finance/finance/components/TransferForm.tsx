@@ -205,6 +205,7 @@ export function TransferForm({
           </Field>
           <Field label="Reference" hint="Optional. The bank’s number for it.">
             <TextInput
+              placeholder="TRF-20418"
               autoComplete="off"
               value={draft.reference}
               onChange={(e) => set('reference')(e.target.value)}
@@ -212,6 +213,7 @@ export function TransferForm({
           </Field>
           <Field label="Notes">
             <TextInput
+              placeholder="Cash for the weekend float"
               autoComplete="off"
               value={draft.notes}
               onChange={(e) => set('notes')(e.target.value)}

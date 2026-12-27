@@ -49,7 +49,9 @@ func (s *DefaultService) ApproveStockCount(ctx context.Context, req types.Approv
 	if !limits.CanAdjustStock {
 		return nil, apperr.Forbidden("no permission to adjust stock; a manager must approve this count")
 	}
-	limits = s.withCompanyAdjustmentLimit(ctx, resolved, limits)
+	if limits, limErr = s.withCompanyAdjustmentLimit(ctx, resolved, limits); limErr != nil {
+		return nil, limErr
+	}
 
 	asked, err := s.postStockCount(ctx, resolved, req.StockCountID, approvedBy, &limits)
 	if err != nil {

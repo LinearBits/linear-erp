@@ -73,6 +73,7 @@ const STATUS_LABELS: Readonly<Record<StatusView, string>> = {
 };
 
 const MAX_PAGES = 5;
+const FILTER_PAGES = { maxPages: 25, inFlight: 4 };
 const NO_RECORDS: readonly ErpRecord[] = [];
 
 const SHEET_FIELDS: readonly ErpEntityField[] = [
@@ -150,25 +151,37 @@ export default function BookingsPage() {
   const services = useErpResource(
     can('bookingservices:view') ? 'entity:BookingService:bookings-filter' : null,
     (signal) =>
-      listEntities('BookingService', {
-        filter: { status: 'active' },
-        sort: 'name',
-        size: 100,
-        fields: ['id', 'name'],
-        signal,
-      }),
+      collectPages(
+        (page, size, counted) =>
+          listEntities('BookingService', {
+            filter: { status: 'active' },
+            sort: 'name',
+            page,
+            size,
+            ...(counted ? {} : { countMode: 'pending' }),
+            fields: ['id', 'name'],
+            signal,
+          }),
+        FILTER_PAGES,
+      ),
   );
   const enabled = useErpBootstrap().data?.enabledModules;
   const hrOn = !enabled || enabled.size === 0 || enabled.has('hr');
   const staff = useErpResource(
     hrOn && can('employees:view') ? 'entity:Employee:bookings-filter' : null,
     (signal) =>
-      listEntities('Employee', {
-        sort: 'full_name',
-        size: 200,
-        fields: ['id', 'first_name', 'last_name', 'full_name'],
-        signal,
-      }),
+      collectPages(
+        (page, size, counted) =>
+          listEntities('Employee', {
+            sort: 'full_name',
+            page,
+            size,
+            ...(counted ? {} : { countMode: 'pending' }),
+            fields: ['id', 'first_name', 'last_name', 'full_name'],
+            signal,
+          }),
+        FILTER_PAGES,
+      ),
   );
   const staffRows = staff.data?.items ?? NO_RECORDS;
   const serviceRows = services.data?.items ?? NO_RECORDS;

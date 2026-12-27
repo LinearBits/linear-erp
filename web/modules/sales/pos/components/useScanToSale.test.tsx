@@ -364,9 +364,13 @@ describe('a scan while a panel is open', () => {
   /** What a scanner does: types the code into whatever has focus, then presses Enter. */
   const scanInto = (target: HTMLElement, code: string) => {
     let entered = true;
+    // A scanner's own pace, whatever the machine running the test is busy with.
+    let at = performance.now();
     act(() => {
       for (const key of [...code, 'Enter']) {
         const event = new KeyboardEvent('keydown', { key, bubbles: true, cancelable: true });
+        at += 5;
+        Object.defineProperty(event, 'timeStamp', { value: at });
         const allowed = target.dispatchEvent(event);
         if (key === 'Enter') entered = allowed;
         else if (allowed && target instanceof HTMLInputElement) {

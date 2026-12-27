@@ -156,20 +156,25 @@ export async function updateTenantIpAllowlist(
   });
 }
 
+/** `fallback` for what this role or server has no billing for; anything else is still a failure. */
+function unlessRefused<T>(fallback: T): (err: unknown) => T {
+  return (err) => {
+    if (err instanceof ErpApiError && [403, 404, 501].includes(err.status)) return fallback;
+    throw err;
+  };
+}
+
 export async function fetchTenantBillingOverview(signal?: AbortSignal): Promise<{
   readonly subscription: unknown;
   readonly plans: readonly unknown[];
-  readonly invoices: readonly unknown[];
 }> {
-  const [subscription, plans, invoices] = await Promise.all([
-    unwrapped<unknown>('/api/v1/billing/subscription', { signal }).catch(() => null),
-    unwrapped<readonly unknown[]>('/api/v1/billing/plans', { signal }).catch(() => []),
-    unwrapped<readonly unknown[]>('/api/v1/billing/invoices', { signal }).catch(() => []),
+  const [subscription, plans] = await Promise.all([
+    unwrapped<unknown>('/api/v1/billing/subscription', { signal }).catch(unlessRefused(null)),
+    unwrapped<readonly unknown[]>('/api/v1/billing/plans', { signal }).catch(unlessRefused([])),
   ]);
   return {
     subscription,
     plans: Array.isArray(plans) ? plans : [],
-    invoices: Array.isArray(invoices) ? invoices : [],
   };
 }
 

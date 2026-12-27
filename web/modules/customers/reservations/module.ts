@@ -3,6 +3,7 @@ import { defineEntitySurface } from '@erp/kit/entity';
 import { defineModule } from '@linearbits/sdk';
 import { DEPOSIT_STATUS } from './lib/deposit';
 import { RESERVATION_ACTIONS, RESERVATION_STATUS } from './lib/statuses';
+import { AREA_OPTIONS } from './lib/formChoices';
 
 const LAYOUT_STATUS = [
   { value: 'active', label: 'Active', tone: 'good' },
@@ -58,6 +59,7 @@ export default defineModule({
       ],
       initialStatus: '',
       actions: RESERVATION_ACTIONS,
+      loadPresets: () => import('./lib/reservationPresets').then((m) => m.RESERVATION_PRESETS),
       fields: [
         {
           key: 'reservation_time',
@@ -80,6 +82,7 @@ export default defineModule({
           required: true,
           column: true,
           defaultValue: 2,
+          placeholder: '4',
         },
         {
           key: 'table_layout_id',
@@ -124,15 +127,28 @@ export default defineModule({
           readOnly: true,
           hint: 'From your seating rule when the booking was made or moved. Empty is two hours.',
         },
-        { key: 'contact_phone', label: 'Phone', type: 'phone', column: false },
+        {
+          key: 'contact_phone',
+          label: 'Phone',
+          type: 'phone',
+          column: false,
+          placeholder: '+1 555 010 0199',
+        },
         {
           key: 'contact_email',
           label: 'Email',
           type: 'email',
           column: false,
           hint: 'Where confirmations and reminders go. Leave empty to use the customer’s own address.',
+          placeholder: 'lina@example.com',
         },
-        { key: 'description', label: 'Notes', type: 'longtext', column: false },
+        {
+          key: 'description',
+          label: 'Notes',
+          type: 'longtext',
+          column: false,
+          placeholder: 'Birthday. High chair for one child.',
+        },
         {
           key: 'cancellation_reason',
           label: 'Cancellation reason',
@@ -163,9 +179,24 @@ export default defineModule({
       allowEdit: true,
       statusTabs: ['active', 'inactive'],
       initialStatus: 'active',
+      loadPresets: () => import('./lib/reservationPresets').then((m) => m.TABLE_PRESETS),
       fields: [
-        { key: 'name', label: 'Layout', type: 'text', required: true, column: true },
-        { key: 'area', label: 'Area', type: 'text', column: true, placeholder: 'e.g. Terrace' },
+        {
+          key: 'name',
+          label: 'Layout',
+          type: 'text',
+          required: true,
+          column: true,
+          placeholder: 'Window tables',
+        },
+        {
+          key: 'area',
+          label: 'Area',
+          type: 'text',
+          column: true,
+          placeholder: 'Terrace',
+          suggestions: AREA_OPTIONS,
+        },
         {
           key: 'table_count',
           label: 'Tables',
@@ -173,6 +204,7 @@ export default defineModule({
           column: true,
           defaultValue: 1,
           hint: 'Bookings at the same time beyond this are refused.',
+          placeholder: '6',
         },
         {
           key: 'seat_capacity',
@@ -181,6 +213,7 @@ export default defineModule({
           column: true,
           defaultValue: 4,
           hint: 'A larger party is refused. 0 sets no limit.',
+          placeholder: '4',
         },
         {
           key: 'status',
@@ -191,7 +224,13 @@ export default defineModule({
           defaultValue: 'active',
           options: LAYOUT_STATUS,
         },
-        { key: 'description', label: 'Description', type: 'longtext', column: false },
+        {
+          key: 'description',
+          label: 'Description',
+          type: 'longtext',
+          column: false,
+          placeholder: 'Two tables can be joined for eight people.',
+        },
       ],
     }),
   ],

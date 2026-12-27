@@ -165,6 +165,7 @@ export function ReverseOpeningSheet({
         </p>
         <Field label="Reason" required hint="Kept with the reversal for whoever checks the books.">
           <TextArea
+            placeholder="The bank balance was typed with a wrong digit."
             value={reason}
             maxLength={500}
             rows={3}

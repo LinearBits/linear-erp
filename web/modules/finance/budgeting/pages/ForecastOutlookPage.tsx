@@ -24,6 +24,7 @@ import { ErpStack } from '@erp/components/PageKit';
 import { RecordAutomationBar } from '@erp/components/RecordAutomationBar';
 import { RefreshButton } from '@erp/components/RefreshButton';
 import { StatTile, StatTileSkeleton } from '@erp/components/charts/StatParts';
+import { LoadFailed as RefreshFailed } from '@erp/components/CommerceBlocks';
 import {
   chartPoints,
   driftHint,
@@ -206,7 +207,11 @@ export default function ForecastOutlookPage() {
               {busy === 'train' ? 'Training…' : status === 'draft' ? 'Train' : 'Retrain'}
             </Btn>
           )}
-          <RefreshButton loading={resource.loading} onClick={resource.reload} />
+          <RefreshButton
+            loading={resource.loading}
+            onClick={resource.reload}
+            updatedAt={resource.updatedAt}
+          />
         </>
       }
     >
@@ -225,6 +230,14 @@ export default function ForecastOutlookPage() {
             icon={<LineChartIcon />}
             title="No forecast model chosen"
             hint="Open a model from the forecast models list."
+          />
+        )}
+        {resource.data && resource.lastError && (
+          <RefreshFailed
+            quiet
+            what="the forecast"
+            error={resource.lastError}
+            onRetry={resource.reload}
           />
         )}
         {id && resource.error !== null && !outlook && (

@@ -68,7 +68,7 @@ def drift_for_task(task: Any, ctx: Any, preds: Any | None = None) -> dict[str, A
     if not ref_path.exists():
         return {"error": "no reference sample", "monitor_ok": False}
     reference = pd.read_parquet(ref_path)
-    current = task.prepare_data(ctx).frame
+    current = task.prepare_scoring_data(ctx).frame
     cols = [c for c in reference.columns if c in current.columns]
     out = get_settings().data_path(
         "artifacts",

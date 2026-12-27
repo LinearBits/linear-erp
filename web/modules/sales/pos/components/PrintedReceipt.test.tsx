@@ -288,4 +288,15 @@ describe('the receipt after a sale', () => {
     rerender(sheet({ receipt: null, tips: true }));
     expect(screen.getByRole('button', { name: '10%' })).toBeTruthy();
   });
+
+  it('does not print, or count a copy, when the sale cannot be read', async () => {
+    thermal.connected = true;
+    vi.mocked(previewReceipt).mockResolvedValue({ html: HTML, kind: '', copyNumber: 0 });
+    vi.mocked(getEntity).mockRejectedValue(new Error('No connection'));
+    render(<PrintedReceipt saleId="sale-1" />);
+    fireEvent.click(await screen.findByRole('button', { name: /Thermal print/ }));
+    expect(await screen.findByText(/No connection/)).toBeTruthy();
+    expect(printReceipt).not.toHaveBeenCalled();
+    expect(thermal.sendRaw).not.toHaveBeenCalled();
+  });
 });

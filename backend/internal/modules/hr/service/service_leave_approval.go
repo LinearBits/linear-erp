@@ -106,11 +106,15 @@ func (s *DefaultService) defaultLeaveChain(ctx context.Context, employee map[str
 			}
 		}
 		if supervises {
+			settings, err := s.hrSettings(ctx, tenant.FromContext(ctx).CompanyID)
+			if err != nil {
+				return approvalchain.Chain{}, err
+			}
 			stage = approvalchain.Stage{
 				Name:              "Manager",
 				Approver:          approvalchain.Approver{Type: approvalchain.ApproverUser, UserID: userID},
 				RequiredApprovals: 1,
-				SLAHours:          s.hrSettings(ctx, tenant.FromContext(ctx).CompanyID).LeaveManagerHours,
+				SLAHours:          settings.LeaveManagerHours,
 				EscalateTo:        &admins,
 			}
 		}

@@ -2,6 +2,7 @@
 import { useState } from 'react';
 import { act, cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
+import { ToastContext } from '@linearbits/shared/ui/toast';
 import {
   ANSWER_ALLOWED,
   ANSWER_MESSAGE,
@@ -299,5 +300,52 @@ describe('what keeps a table from being saved', () => {
       'Choose the field to take it from.',
       'Type the number of days.',
     ]);
+  });
+
+  it('puts a ready table in the grid and takes it back with Undo', () => {
+    const push = vi.fn();
+    const seen = { doc: LIMIT, name: 'Limit' };
+    const onJsonPending = vi.fn();
+    const Host = () => {
+      const [doc, setDoc] = useState(LIMIT);
+      const [name, setName] = useState('Limit');
+      seen.doc = doc;
+      seen.name = name;
+      return (
+        <ToastContext.Provider value={{ push }}>
+          <DecisionTableEditor
+            name={name}
+            doc={doc}
+            words={HOOK}
+            roles={ROLES}
+            onNameChange={setName}
+            onChange={setDoc}
+            onJsonPending={onJsonPending}
+          />
+        </ToastContext.Provider>
+      );
+    };
+    render(<Host />);
+    fireEvent.click(screen.getByRole('button', { name: 'Ready tables' }));
+    const sheet = screen.getByRole('dialog', { name: 'Ready decision tables' });
+    fireEvent.click(within(sheet).getByRole('button', { name: /^Delivery fee by distance/ }));
+    expect(screen.queryByRole('dialog')).toBeNull();
+    expect(seen.doc.inputs).toEqual(['order_total', 'distance_km']);
+    // The table keeps the name it was given.
+    expect(seen.name).toBe('Limit');
+    const undo = push.mock.lastCall?.[2] as { readonly onClick: () => void };
+    act(() => undo.onClick());
+    expect(seen.doc).toEqual(LIMIT);
+  });
+
+  it('keeps the table in the grid as a template of your own', () => {
+    edit(LIMIT);
+    fireEvent.click(screen.getByRole('button', { name: 'Save as template' }));
+    const dialog = screen.getByRole('dialog', { name: 'Save as template' });
+    fireEvent.change(within(dialog).getByRole('textbox'), { target: { value: 'Small fees' } });
+    fireEvent.click(within(dialog).getByRole('button', { name: /Save/ }));
+    expect(screen.queryByRole('dialog')).toBeNull();
+    fireEvent.click(screen.getByRole('button', { name: 'Ready tables' }));
+    expect(screen.getByRole('button', { name: /^Small fees/ })).toBeTruthy();
   });
 });

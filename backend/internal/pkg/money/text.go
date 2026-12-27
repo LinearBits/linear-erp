@@ -22,3 +22,13 @@ func Text(v float64, decimals int) string {
 	}
 	return sign + whole
 }
+
+// ExactText is Text for an amount whose currency is not at hand: two decimals,
+// or up to MaxDecimals when v has them ("1.00", "1.005").
+func ExactText(v float64) string {
+	decimals := 2
+	for decimals < MaxDecimals && Round(v, decimals) != Round(v, MaxDecimals) {
+		decimals++
+	}
+	return Text(v, decimals)
+}

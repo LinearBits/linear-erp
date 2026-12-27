@@ -189,7 +189,9 @@ func (s *Service) NormalizeCreate(ctx context.Context, data map[string]any) erro
 	if err := s.guardBankWrite(ctx, data, false); err != nil {
 		return err
 	}
-	s.applyVendorCreateDefaults(ctx, data)
+	if err := s.applyVendorCreateDefaults(ctx, data); err != nil {
+		return err
+	}
 	if err := NormalizeVendorCreate(ctx, data); err != nil {
 		return err
 	}
@@ -208,23 +210,28 @@ func (s *Service) NormalizeUpdate(ctx context.Context, id string, data map[strin
 	return s.rejectDuplicateVendor(ctx, id, data)
 }
 
-func (s *Service) applyVendorCreateDefaults(ctx context.Context, data map[string]any) {
+func (s *Service) applyVendorCreateDefaults(ctx context.Context, data map[string]any) error {
 	if strings.TrimSpace(conv.AsString(data["payment_terms"])) == "" {
 		data["payment_terms"] = DefaultVendorPaymentTerms
 	}
 	if strings.TrimSpace(conv.AsString(data["currency"])) != "" || s == nil || s.deps.CRUD == nil {
-		return
+		return nil
 	}
 	companyID := strings.TrimSpace(conv.AsString(data["company_id"]))
 	if companyID == "" {
 		companyID = tenant.FromContext(ctx).CompanyID
 	}
 	if companyID == "" {
-		return
+		return nil
 	}
-	if currency, err := plugincaps.CompanyCurrency(ctx, s.deps.CRUD, companyID); err == nil && strings.TrimSpace(currency) != "" {
+	currency, err := plugincaps.CompanyCurrency(ctx, s.deps.CRUD, companyID)
+	if err != nil && !apperr.IsClientStatus(err) {
+		return err
+	}
+	if strings.TrimSpace(currency) != "" {
 		data["currency"] = currency
 	}
+	return nil
 }
 
 func (s *Service) rejectDuplicateVendor(ctx context.Context, id string, data map[string]any) error {

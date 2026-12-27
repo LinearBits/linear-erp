@@ -60,7 +60,10 @@ function JsonNode({
   readonly collapseAllToken: number;
   readonly expandAllToken: number;
 }) {
-  const [localExpanded, setLocalExpanded] = useState<boolean>(depth < 2);
+  // A branch mounts when its parent opens: after "Expand" it has to open as well.
+  const [localExpanded, setLocalExpanded] = useState<boolean>(
+    depth < 2 || expandAllToken > collapseAllToken,
+  );
   const [lastToken, setLastToken] = useState<{ expand: number; collapse: number }>({
     expand: expandAllToken,
     collapse: collapseAllToken,
@@ -218,7 +221,7 @@ export function JsonFormatter({
               <button
                 tabIndex={0}
                 type="button"
-                onClick={() => setExpandAllToken((t) => t + 1)}
+                onClick={() => setExpandAllToken(Math.max(expandAllToken, collapseAllToken) + 1)}
                 className={cn(
                   focusRing,
                   'rounded px-1.5 py-0.5 text-[12px] text-ink3 hover:bg-panel hover:text-ink',
@@ -229,7 +232,7 @@ export function JsonFormatter({
               <button
                 tabIndex={0}
                 type="button"
-                onClick={() => setCollapseAllToken((t) => t + 1)}
+                onClick={() => setCollapseAllToken(Math.max(expandAllToken, collapseAllToken) + 1)}
                 className={cn(
                   focusRing,
                   'rounded px-1.5 py-0.5 text-[12px] text-ink3 hover:bg-panel hover:text-ink',

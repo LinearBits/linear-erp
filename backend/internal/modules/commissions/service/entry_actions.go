@@ -221,7 +221,7 @@ func (s *Service) MarkCommissionEntriesPaid(ctx context.Context, in MarkCommissi
 			j.ReferenceNumber = reference
 			t.journals = append(t.journals, *j)
 		}
-		if amount := money.Round(e.Amount, decimals); method == "cash" && registerID != "" && amount != 0 {
+		if amount := money.Round(e.Amount, decimals); method == "cash" && registerID != "" && sessionID != "" && amount != 0 && s.posOps != nil {
 			req := drawerPayout(ctx, e.ID, amount)
 			req.RegisterID, req.SessionID, req.ReferenceNumber = registerID, sessionID, reference
 			t.drawerReqs = append(t.drawerReqs, req)
@@ -229,7 +229,10 @@ func (s *Service) MarkCommissionEntriesPaid(ctx context.Context, in MarkCommissi
 		return t, nil
 	}
 
-	entries := s.requestedEntries(ctx, ids)
+	entries, err := s.requestedEntries(ctx, ids)
+	if err != nil {
+		return CommissionEntriesActionResult{}, err
+	}
 	var others, adjustments []string
 	for _, id := range ids {
 		if e, ok := entries[id]; ok && negativeAdjustment(e, decimals) {

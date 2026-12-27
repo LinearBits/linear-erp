@@ -66,7 +66,10 @@ vi.mock('@erp-platform/api/client', () => ({
   getEntity: vi.fn(),
   listEntities: vi.fn(),
 }));
-vi.mock('@erp/hooks/useErpSession', () => ({ useErpCan: () => () => true }));
+vi.mock('@erp/hooks/useErpSession', () => ({
+  useErpCan: () => () => true,
+  useErpCompany: () => ({ id: 'co-1', name: 'Nile Home Store', currency: 'EGP' }),
+}));
 vi.mock('@erp/hooks/useRefLabels', () => ({ useRefLabels: () => new Map() }));
 vi.mock('@erp/components/ErpPage', () => ({
   ErpPage: ({
@@ -172,6 +175,39 @@ describe('TicketPage', () => {
     expect(leavingIsHeld()).toBe(true);
     fireEvent.change(box, { target: { value: '  ' } });
     expect(leavingIsHeld()).toBe(false);
+  });
+
+  it('fills a saved reply from the ticket and sends nothing while a blank is left', () => {
+    renderTicket();
+    fireEvent.click(screen.getByRole('button', { name: 'Saved replies' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Your order is late' }));
+    expect(screen.getByRole('dialog').textContent).toContain('Nile Home Store');
+    fireEvent.change(screen.getByRole('textbox', { name: 'Order number' }), {
+      target: { value: 'SO-7' },
+    });
+    // The first press points at what is missing; the second takes the text as it is.
+    fireEvent.click(screen.getByRole('button', { name: 'Use this reply' }));
+    expect(document.activeElement).toBe(screen.getByRole('textbox', { name: 'Why it is late' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Use it with blanks' }));
+    const box = screen.getByRole<HTMLTextAreaElement>('textbox', { name: 'Reply' });
+    expect(box.value).toContain('order SO-7 is late. [[Why it is late]]');
+    fireEvent.click(screen.getByRole('button', { name: 'Send reply' }));
+    expect(screen.getByRole('alert').textContent).toContain(
+      'Fill in the blanks first: Why it is late, New delivery day.',
+    );
+    expect(vi.mocked(createEntity)).not.toHaveBeenCalled();
+  });
+
+  it('keeps what was typed when a saved reply is added, and turns a note into a note', () => {
+    renderTicket();
+    const box = screen.getByRole<HTMLTextAreaElement>('textbox', { name: 'Reply' });
+    fireEvent.change(box, { target: { value: 'Called twice.' } });
+    fireEvent.click(screen.getByRole('button', { name: 'Saved replies' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Hand over to a colleague' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Add below' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Use it with blanks' }));
+    const note = screen.getByRole<HTMLTextAreaElement>('textbox', { name: /Internal note/ });
+    expect(note.value.startsWith('Called twice.\n\nHanding ')).toBe(true);
   });
 
   it('asks before throwing away a closing note', () => {

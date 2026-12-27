@@ -67,6 +67,7 @@ export function JournalLinesEditor({
   readonly onAdd: () => void;
 }) {
   const problemId = useId();
+  const zero = (0).toFixed(decimals);
   const split = costCenters.length > 0 || lines.some((line) => line.cost_center_id);
   return (
     <ErpSection
@@ -159,6 +160,7 @@ export function JournalLinesEditor({
                     <TextInput
                       aria-label={`${label} memo`}
                       value={line.description}
+                      placeholder={index === 0 ? 'Rent for the shop' : undefined}
                       onChange={(e) => onChange(line.key, { description: e.target.value })}
                     />
                   </td>
@@ -180,6 +182,9 @@ export function JournalLinesEditor({
                       inputMode="decimal"
                       className="text-end tabular-nums"
                       value={line.debit}
+                      placeholder={
+                        line.side === 'debit' && !line.debit && !line.credit ? zero : undefined
+                      }
                       onChange={(e) =>
                         onChange(line.key, {
                           debit: e.target.value,
@@ -196,6 +201,9 @@ export function JournalLinesEditor({
                       inputMode="decimal"
                       className="text-end tabular-nums"
                       value={line.credit}
+                      placeholder={
+                        line.side === 'credit' && !line.debit && !line.credit ? zero : undefined
+                      }
                       onChange={(e) =>
                         onChange(line.key, {
                           credit: e.target.value,
