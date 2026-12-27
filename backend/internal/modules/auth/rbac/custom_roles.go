@@ -406,7 +406,12 @@ func (s *Service) DeleteCustomRole(ctx context.Context, roleID string) error {
 		return err
 	}
 
-	if err := s.withTx(ctx, func(txCtx context.Context, _ db.Tx) error {
+	// The lock waits for a request that is giving the role. READ COMMITTED, so
+	// the list after it has the person that request gave it to.
+	if err := db.WithReadCommittedTx(ctx, s.txMgr, func(txCtx context.Context, _ db.Tx) error {
+		if _, err := entityplugin.LockRow(txCtx, repo, "Role", roleID); err != nil {
+			return err
+		}
 		// Deleting the grants under a user who still holds the role would
 		// silently leave them the base role's permissions.
 		assignments, err := scanCRUDRows(txCtx, repo, "UserRole", map[string]any{"role_id": roleID})
