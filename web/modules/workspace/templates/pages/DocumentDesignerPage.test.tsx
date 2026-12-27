@@ -5,16 +5,18 @@ import { MemoryRouter } from 'react-router-dom';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { resetErpResourcesForTests } from '@erp-platform/api/useErpResource';
 import { createEntity, updateEntity } from '@erp-platform/api/client';
+import { ErpApiError } from '@erp-platform/api/http';
 import DocumentDesignerPage from './DocumentDesignerPage';
 
 const request = vi.fn();
 const getEntity = vi.fn();
 const listEntities = vi.fn();
 const announce = vi.fn();
+const toast = vi.fn();
 
 vi.mock('@linearbits/sdk/ui', async (importOriginal) => ({
   ...(await importOriginal<typeof import('@linearbits/sdk/ui')>()),
-  useToast: () => ({ push: vi.fn() }),
+  useToast: () => ({ push: toast }),
   announce: (...args: unknown[]) => announce(...args) as unknown,
 }));
 vi.mock('@erp/components/ErpPage', () => ({
@@ -69,8 +71,9 @@ beforeEach(() => {
   getEntity.mockReset();
   listEntities.mockReset();
   announce.mockReset();
+  toast.mockReset();
   vi.mocked(createEntity).mockReset();
-  vi.mocked(updateEntity).mockReset();
+  vi.mocked(updateEntity).mockReset().mockResolvedValue({ id: 't2' });
   allowed = () => true;
   listEntities.mockResolvedValue({
     items: [
@@ -289,6 +292,7 @@ describe('DocumentDesignerPage', () => {
       category: 'invoice',
       content: '<p>R</p>',
       is_active: false,
+      updated_at: '2026-12-26T10:00:00Z',
     });
     vi.mocked(updateEntity).mockResolvedValue({ id: 't2' });
     renderAt('?template=t2');
@@ -297,11 +301,12 @@ describe('DocumentDesignerPage', () => {
     await act(async () => {
       fireEvent.click(screen.getByRole('button', { name: 'Save' }));
     });
-    expect(updateEntity).toHaveBeenCalledWith('Template', 't2', {
-      name: 'Receipt',
-      category: 'invoice',
-      content: '<p>Wide</p>',
-    });
+    expect(updateEntity).toHaveBeenCalledWith(
+      'Template',
+      't2',
+      { name: 'Receipt', category: 'invoice', content: '<p>Wide</p>' },
+      '2026-12-26T10:00:00Z',
+    );
   });
 
   it('offers editing only what the role may save', async () => {
@@ -318,5 +323,53 @@ describe('DocumentDesignerPage', () => {
     allowed = () => true;
     renderAt('?kind=invoice');
     expect(screen.getByText('Your partials')).toBeTruthy();
+  });
+
+  const layout = (content: string, updatedAt: string) => ({
+    id: 't2',
+    name: 'Receipt',
+    category: 'invoice',
+    content,
+    updated_at: updatedAt,
+  });
+
+  it('shows the layout a colleague saved since it was last open here', async () => {
+    getEntity.mockResolvedValue(layout('<p>Old</p>', '2026-12-26T10:00:00Z'));
+    const first = renderAt('?template=t2');
+    await waitFor(() => expect(markup().value).toBe('<p>Old</p>'));
+    first.unmount();
+
+    getEntity.mockResolvedValue(layout('<p>Theirs</p>', '2026-12-26T11:00:00Z'));
+    vi.useFakeTimers({ now: Date.now() + 5 * 60_000, toFake: ['Date'] });
+    try {
+      renderAt('?template=t2');
+      await waitFor(() => expect(markup().value).toBe('<p>Theirs</p>'));
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
+  it('refuses to overwrite a layout someone else saved and keeps what was typed', async () => {
+    getEntity.mockResolvedValue(layout('<p>R</p>', '2026-12-26T10:00:00Z'));
+    vi.mocked(updateEntity).mockResolvedValueOnce(layout('<p>One</p>', '2026-12-26T10:05:00Z'));
+    renderAt('?template=t2');
+    await waitFor(() => expect(layoutName()).toBe('Receipt'));
+    const saveTyped = async (value: string) => {
+      fireEvent.change(markup(), { target: { value } });
+      await act(async () => {
+        fireEvent.click(screen.getByRole('button', { name: 'Save' }));
+      });
+    };
+    await saveTyped('<p>One</p>');
+    vi.mocked(updateEntity).mockRejectedValueOnce(new ErpApiError('stale', 412));
+    await saveTyped('<p>Two</p>');
+
+    expect(vi.mocked(updateEntity).mock.calls.map((call) => call[3])).toEqual([
+      '2026-12-26T10:00:00Z',
+      '2026-12-26T10:05:00Z',
+    ]);
+    expect(toast).toHaveBeenLastCalledWith(expect.stringContaining('Someone saved this'), 'error');
+    expect(markup().value).toBe('<p>Two</p>');
+    expect(screen.getByRole('button', { name: 'Save' }).hasAttribute('disabled')).toBe(false);
   });
 });

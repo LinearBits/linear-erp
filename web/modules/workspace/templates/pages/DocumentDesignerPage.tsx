@@ -4,6 +4,7 @@ import { FileCode2Icon, SaveIcon } from 'lucide-react';
 import { Btn, cn, Field, INPUT_CLS, TextInput, useToast } from '@linearbits/sdk/ui';
 import { useAppRuntime } from '@/lib/runtime/RuntimeContext';
 import { createEntity, getEntity, listEntities, updateEntity } from '@erp-platform/api/client';
+import { ErpApiError } from '@erp-platform/api/http';
 import { invalidateErpResources, useErpResource } from '@erp-platform/api/useErpResource';
 import { useErpCan } from '@erp/hooks/useErpSession';
 import { useQueryParam } from '@erp/hooks/useQueryParam';
@@ -39,6 +40,11 @@ interface Snapshot {
   readonly name: string;
   readonly category: DocumentKind;
   readonly content: string;
+}
+
+function versionOf(row: Readonly<Record<string, unknown>>): string | undefined {
+  const at = row['updated_at'];
+  return typeof at === 'string' ? at : undefined;
 }
 
 function templateOption(t: Readonly<Record<string, unknown>>): string {
@@ -99,15 +105,22 @@ export default function DocumentDesignerPage() {
   const [live, setLive] = useScreenPref<boolean>('livePreview', true);
   const [width, setWidth] = useViewMode<PreviewWidth>(WIDTH_VALUES, 'page', 'previewWidth');
   const [loadedFor, setLoadedFor] = useState('');
+  // The saved version the editor holds: a save names it, so it never replaces a newer one.
+  const [version, setVersion] = useState<string>();
   const ready = !templateId || loadedFor === templateId;
+  const edited =
+    ready && (name !== base.name || category !== base.category || content !== base.content);
   const [preview, renderNow] = useLivePreview(content, category, live && ready);
   const [busy, setBusy] = useState(false);
 
-  // Open a saved template once its full record (with the markup) arrives; a
-  // re-read after saving leaves the editor alone.
+  // Open a saved template once its full record (with the markup) arrives. The
+  // first answer can be a remembered copy: a newer one replaces it until
+  // something is typed. A re-read after saving leaves the editor alone.
   useEffect(() => {
     const row = loaded.data;
-    if (!row || !templateId || loadedFor === templateId) return;
+    if (!row || !templateId) return;
+    const newer = Date.parse(versionOf(row) ?? '') > Date.parse(version ?? '');
+    if (loadedFor === templateId && (edited || !newer)) return;
     const opened: Snapshot = {
       name: String(row['name'] ?? 'Template'),
       category: isDocumentKind(row['category']) ? row['category'] : category,
@@ -117,8 +130,9 @@ export default function DocumentDesignerPage() {
     setCategory(opened.category);
     setContent(opened.content);
     setBase(opened);
+    setVersion(versionOf(row));
     setLoadedFor(templateId);
-  }, [loaded.data, templateId, loadedFor, category]);
+  }, [loaded.data, templateId, loadedFor, category, version, edited]);
 
   const { queryClient } = useAppRuntime();
   // `?from=standard`: start from the built-in layout, unless typing or another
@@ -144,8 +158,6 @@ export default function DocumentDesignerPage() {
 
   const partialNames = useMemo(() => (partials.data ?? []).map((p) => p.name), [partials.data]);
   const problems = useMemo(() => templateProblems(content, partialNames), [content, partialNames]);
-  const edited =
-    ready && (name !== base.name || category !== base.category || content !== base.content);
   const dirty = edited || (!templateId && content !== STARTER);
   const { guard, prompt } = useUnsavedChanges(canEdit && edited, {
     title: 'Discard your changes?',
@@ -170,7 +182,7 @@ export default function DocumentDesignerPage() {
     try {
       const payload = { name: name.trim(), category, content };
       if (templateId) {
-        await updateEntity('Template', templateId, payload);
+        setVersion(versionOf(await updateEntity('Template', templateId, payload, version)));
         toast.push(`${name.trim()} saved`, 'success');
       } else {
         const created = await createEntity('Template', { ...payload, is_active: true });
@@ -178,6 +190,7 @@ export default function DocumentDesignerPage() {
         if (id) {
           setTemplateParam(id);
           setFromParam(null);
+          setVersion(versionOf(created));
           setLoadedFor(id);
         }
         toast.push(`${name.trim()} created`, 'success');
@@ -187,7 +200,14 @@ export default function DocumentDesignerPage() {
       invalidateErpResources('entity:Template');
       invalidateErpResources('templates:');
     } catch (err) {
-      toast.push(errorText(err, 'Could not save the template.'), 'error');
+      const outdated = err instanceof ErpApiError && err.status === 412;
+      if (outdated) invalidateErpResources('templates:');
+      toast.push(
+        outdated
+          ? 'Someone saved this layout since you opened it. Copy your markup, open the layout again and apply your change.'
+          : errorText(err, 'Could not save the template.'),
+        'error',
+      );
     } finally {
       setBusy(false);
     }
