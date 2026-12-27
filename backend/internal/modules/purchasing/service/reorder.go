@@ -187,8 +187,9 @@ func (s *DomainService) priceReorder(ctx context.Context, companyID string, purc
 }
 
 // DraftReorder drafts one purchase order for each supplier and warehouse of
-// the lines, all in one transaction. A supplier that cannot be ordered from is
-// left out and named. The orders wait as drafts; nothing is submitted.
+// the lines, all in one transaction. A supplier that cannot be ordered from, or
+// whose order is refused, is left out and named; the request fails only when
+// every order is refused. The orders wait as drafts; nothing is submitted.
 func (s *DomainService) DraftReorder(ctx context.Context, req types.DraftReorderRequest) (*types.DraftReorderResult, error) {
 	if strings.TrimSpace(req.RequestID) == "" || len(req.RequestID) > 100 {
 		return nil, apperr.Validation("request_id is required")
@@ -296,6 +297,7 @@ func (s *DomainService) draftOrders(ctx context.Context, q plugincaps.ReorderQue
 	if unassigned > 0 {
 		out.Skipped = append(out.Skipped, types.SkippedSupplier{Items: unassigned, Reason: "no usual supplier is set"})
 	}
+	var failed error
 	refused := map[string]string{}
 	for _, target := range order {
 		if _, checked := refused[target.supplierID]; !checked {
@@ -304,7 +306,7 @@ func (s *DomainService) draftOrders(ctx context.Context, q plugincaps.ReorderQue
 				if !apperr.IsClientStatus(err) {
 					return err
 				}
-				reason = err.Error()
+				reason = apperr.ClientMessage(err)
 			}
 			refused[target.supplierID] = reason
 		}
@@ -312,14 +314,28 @@ func (s *DomainService) draftOrders(ctx context.Context, q plugincaps.ReorderQue
 			out.Skipped = append(out.Skipped, types.SkippedSupplier{SupplierID: target.supplierID, Items: len(groups[target]), Reason: reason})
 			continue
 		}
-		drafted, err := s.draftOrder(ctx, q.CompanyID, orderDraft{
-			id: reorderOrderID(q, requestID, target), target: target, lines: groups[target],
-			notes: reorderNotes, payload: map[string]any{reorderRequestField: requestID},
+		var drafted *types.DraftedOrder
+		err := db.WithSavepoint(ctx, func(ctx context.Context) (err error) {
+			drafted, err = s.draftOrder(ctx, q.CompanyID, orderDraft{
+				id: reorderOrderID(q, requestID, target), target: target, lines: groups[target],
+				notes: reorderNotes, payload: map[string]any{reorderRequestField: requestID},
+			})
+			return err
 		})
 		if err != nil {
-			return err
+			if !apperr.IsClientStatus(err) {
+				return err
+			}
+			if failed == nil {
+				failed = err
+			}
+			out.Skipped = append(out.Skipped, types.SkippedSupplier{SupplierID: target.supplierID, Items: len(groups[target]), Reason: apperr.ClientMessage(err)})
+			continue
 		}
 		out.Orders = append(out.Orders, *drafted)
+	}
+	if len(out.Orders) == 0 {
+		return failed
 	}
 	return nil
 }

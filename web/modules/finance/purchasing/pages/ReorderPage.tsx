@@ -3,6 +3,7 @@ import { ClipboardPlusIcon, PackageCheckIcon, RefreshCcwIcon } from 'lucide-reac
 import { Btn, chromeText, cn, EmptyState, Skeleton, useToast } from '@linearbits/sdk/ui';
 import { erpModulePath } from '@erp/erpPaths';
 import { countOf, formatCount, formatMoney } from '@erp/kit/format';
+import { str } from '@erp/kit/supplyStock';
 import { useErpResource } from '@erp-platform/api/useErpResource';
 import { useErpCan, useErpCurrency } from '@erp/hooks/useErpSession';
 import { useScreenPref } from '@erp/hooks/useScreenPref';
@@ -129,7 +130,10 @@ export default function ReorderPage() {
       }
       setDrafted((current) => ({ ...current, ...done }));
       refreshPurchasing();
-      const left = (result.skipped ?? []).map((s) => s.reason);
+      const left = (result.skipped ?? []).map((s) => {
+        const supplier = str(data.data?.vendors.get(s.supplier_id ?? '')?.['name']);
+        return key === ALL && supplier ? `${supplier} (${s.reason})` : s.reason;
+      });
       if (left.length > 0) setError({ group: key, message: `Not drafted: ${left.join('; ')}.` });
       const [first] = result.orders;
       if (first)
