@@ -168,3 +168,13 @@ func TestMembersListByTheirEnd(t *testing.T) {
 		}
 	}
 }
+
+// The loyalty hub ranks every active account by its balance.
+func TestLoyaltyAccountsSortByPoints(t *testing.T) {
+	if err := app.BootstrapPluginsForTest(); err != nil {
+		t.Fatalf("bootstrap plugins: %v", err)
+	}
+	if !entitypolicy.IsAllowedSortField("LoyaltyAccount", "total_points") {
+		t.Fatal("loyalty accounts cannot be sorted by total_points")
+	}
+}

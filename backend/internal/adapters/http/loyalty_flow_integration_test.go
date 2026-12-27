@@ -132,5 +132,23 @@ func TestLoyaltyHTTPFlow(t *testing.T) {
 		if balance != 75 || deducted != -25 {
 			t.Fatalf("redeemed reward left %v points and a ledger total of %v", balance, deducted)
 		}
+
+		var outstanding float64
+		if err := db.QueryRow(ctx, `
+			SELECT SUM(total_points)::float8 FROM loyalty_accounts
+			WHERE tenant_id = $1 AND company_id = $2 AND status = 'active' AND NOT archived`,
+			tenantID, companyID).Scan(&outstanding); err != nil {
+			t.Fatal(err)
+		}
+		req := httptest.NewRequest(http.MethodPost, "/getLoyaltyPointsOutstanding", bytes.NewReader([]byte(`{}`)))
+		req.Header.Set("Content-Type", "application/json")
+		rec := httptest.NewRecorder()
+		handler.ServeHTTP(rec, req)
+		var answer struct {
+			Data struct{ Points float64 }
+		}
+		if err := json.Unmarshal(rec.Body.Bytes(), &answer); err != nil || rec.Code != http.StatusOK || answer.Data.Points != outstanding {
+			t.Fatalf("points outstanding = %d %s, want %v", rec.Code, rec.Body.String(), outstanding)
+		}
 	})
 }

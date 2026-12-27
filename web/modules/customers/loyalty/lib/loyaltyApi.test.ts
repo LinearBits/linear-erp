@@ -4,12 +4,14 @@ import { describe, expect, it, vi } from 'vitest';
 
 const mocks = vi.hoisted(() => ({
   listEntities: vi.fn(),
+  callErpFunction: vi.fn(),
   loads: new Map<string, (signal: AbortSignal) => Promise<unknown>>(),
 }));
 
 vi.mock('@erp-platform/api/client', () => ({
   erpRequest: vi.fn(),
   listEntities: mocks.listEntities,
+  callErpFunction: mocks.callErpFunction,
 }));
 vi.mock('@erp-platform/api/useErpResource', () => ({
   useErpResource: (key: string | null, load: (signal: AbortSignal) => Promise<unknown>) => {
@@ -18,6 +20,7 @@ vi.mock('@erp-platform/api/useErpResource', () => ({
   },
 }));
 
+import { ErpApiError } from '@erp-platform/api/http';
 import { useHubAccounts, useHubLedger, useHubPrograms } from './loyaltyApi';
 
 describe('useHubLedger', () => {
@@ -37,12 +40,59 @@ describe('useHubLedger', () => {
 describe('useHubAccounts', () => {
   it('reads the id of the tier each account holds, which the ladder matches before its name', async () => {
     mocks.listEntities.mockResolvedValue({ items: [], total: 0 });
+    mocks.callErpFunction.mockResolvedValue({ points: 0 });
     renderHook(() => useHubAccounts());
     await mocks.loads.get('entity:LoyaltyAccount:hub')?.(new AbortController().signal);
     expect(mocks.listEntities).toHaveBeenCalledWith(
       'LoyaltyAccount',
       expect.objectContaining({ fields: expect.arrayContaining(['tier', 'tier_id']) }),
     );
+  });
+});
+
+describe('useHubAccounts over more accounts than one page', () => {
+  const answer = (hidden: boolean) => {
+    mocks.listEntities.mockImplementation(
+      (_entity: string, query: { sort?: string; groupBy?: string }) => {
+        if (query.groupBy) {
+          return hidden
+            ? Promise.reject(new ErpApiError('Not shown', 403, 'forbidden'))
+            : Promise.resolve({
+                items: [],
+                total: 5000,
+                groupCounts: { Gold: 40, Ungrouped: 4960 },
+              });
+        }
+        return Promise.resolve(
+          query.sort === '-total_points'
+            ? { items: [{ id: 'oldest', total_points: 90_000 }], total: 4900 }
+            : { items: [{ id: 'newest', total_points: 5 }], total: 5000 },
+        );
+      },
+    );
+    if (hidden) {
+      mocks.callErpFunction.mockRejectedValue(new ErpApiError('Not shown', 403, 'forbidden'));
+    } else mocks.callErpFunction.mockResolvedValue({ points: 123_456 });
+    renderHook(() => useHubAccounts());
+    return mocks.loads.get('entity:LoyaltyAccount:hub')?.(new AbortController().signal);
+  };
+
+  it('ranks, splits, and totals every account, not only the newest', async () => {
+    expect(await answer(false)).toMatchObject({
+      total: 5000,
+      active: 4900,
+      leaders: [{ id: 'oldest' }],
+      tiers: [
+        { tier: 'No tier', count: 4960 },
+        { tier: 'Gold', count: 40 },
+      ],
+      outstanding: 123_456,
+    });
+    expect(mocks.callErpFunction.mock.calls[0]?.[0]).toBe('getLoyaltyPointsOutstanding');
+  });
+
+  it('leaves out the figures the viewer’s role hides', async () => {
+    expect(await answer(true)).toMatchObject({ total: 5000, tiers: null, outstanding: null });
   });
 });
 

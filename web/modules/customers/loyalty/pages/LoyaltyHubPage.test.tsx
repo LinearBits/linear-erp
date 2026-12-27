@@ -8,7 +8,14 @@ import { DEFAULT_ERP_PREFS, updateErpPrefs } from '@erp/hooks/useErpPrefs';
 const failing = new Set<string>();
 const EMPTY: Record<string, unknown> = {
   'entity:LoyaltyLedger:hub': { rows: [], capped: false },
-  'entity:LoyaltyAccount:hub': { sample: [], total: 0, active: 0 },
+  'entity:LoyaltyAccount:hub': {
+    sample: [],
+    leaders: [],
+    tiers: [],
+    outstanding: 0,
+    total: 0,
+    active: 0,
+  },
   'entity:LoyaltyProgram:hub': { items: [], total: 0 },
   'entity:MembershipTier:loyalty-ladder': { items: [], total: 0 },
 };
@@ -90,12 +97,18 @@ const containing = (role: 'alert' | 'status', text: string) =>
 describe('LoyaltyHubPage', () => {
   it('shows the loaded hub with when its figures were read', () => {
     answers['entity:LoyaltyAccount:hub'] = {
-      sample: [
+      sample: [],
+      leaders: [
         { id: 'a1', customer_id: 'c1', tier: 'Gold', total_points: 900, total_earned: 1200 },
         { id: 'a2', customer_id: 'c2', tier: 'Silver', total_points: 300, total_earned: 400 },
       ],
-      total: 2,
-      active: 2,
+      tiers: [
+        { tier: 'Gold', count: 40 },
+        { tier: 'Silver', count: 460 },
+      ],
+      outstanding: 123_456,
+      total: 500,
+      active: 480,
     };
     answers['entity:LoyaltyLedger:hub'] = {
       rows: [
@@ -114,6 +127,8 @@ describe('LoyaltyHubPage', () => {
     expect(screen.getByRole('list', { name: 'Members by points balance' }).textContent).toContain(
       '900 pts',
     );
+    expect(screen.getByRole('list', { name: 'Members per tier' }).textContent).toContain('460');
+    expect(screen.getByText('123,456')).toBeTruthy();
     const activity = screen.getByRole('list', { name: 'Latest ledger entries' });
     expect(activity.textContent).toContain('+50');
     expect(activity.querySelector('time')?.getAttribute('title')).toBeTruthy();
@@ -156,7 +171,10 @@ describe('LoyaltyHubPage', () => {
 
   it('prices outstanding points by the program’s value, and says when they have none', () => {
     answers['entity:LoyaltyAccount:hub'] = {
-      sample: [{ id: 'a1', customer_id: 'c1', total_points: 1200, status: 'active' }],
+      sample: [],
+      leaders: [{ id: 'a1', customer_id: 'c1', total_points: 1200, status: 'active' }],
+      tiers: [{ tier: 'No tier', count: 1 }],
+      outstanding: 1200,
       total: 1,
       active: 1,
     };

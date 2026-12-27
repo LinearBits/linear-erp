@@ -837,7 +837,8 @@
       "id",
       "name",
       "created_at",
-      "updated_at"
+      "updated_at",
+      "total_points"
     ],
     "loyaltyledger": [
       "id",
@@ -861,7 +862,8 @@
       "id",
       "name",
       "created_at",
-      "updated_at"
+      "updated_at",
+      "expires_at"
     ],
     "membershiptier": [
       "id",
@@ -2831,7 +2833,8 @@
       "name",
       "number",
       "customer_id",
-      "membership_tier_id"
+      "membership_tier_id",
+      "expires_at"
     ],
     "membershiptier": [
       "id",
@@ -4833,6 +4836,7 @@
     "getLeaveReviewDetails",
     "getLedgerAnomalies",
     "getLowStockItems",
+    "getLoyaltyPointsOutstanding",
     "getMembershipPeriods",
     "getModuleSettings",
     "getMyApprovalRequests",
@@ -5331,6 +5335,7 @@
     "getLeaveReviewDetails",
     "getLedgerAnomalies",
     "getLowStockItems",
+    "getLoyaltyPointsOutstanding",
     "getMembershipPeriods",
     "getModuleSettings",
     "getMyApprovalRequests",
@@ -6548,6 +6553,7 @@
       "limit",
       "product_ids"
     ],
+    "getLoyaltyPointsOutstanding": [],
     "getMembershipPeriods": [
       "id"
     ],
