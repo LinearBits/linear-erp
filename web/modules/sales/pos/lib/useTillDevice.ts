@@ -136,7 +136,7 @@ export function useScanGuard(onBlocked: (code: string) => void, active: boolean)
   handler.current = onBlocked;
   useEffect(() => {
     if (!active) return undefined;
-    const detector = createWedgeDetector();
+    const detector = createWedgeDetector({ slowGapMs: 120 });
     const onKey = (event: KeyboardEvent) => {
       if (event.ctrlKey || event.metaKey || event.altKey) return;
       const field = typingTarget(event.target);
