@@ -1,20 +1,32 @@
 import { useId } from 'react';
-import { Chip, chromeText, cn, Field, TextInput } from '@linearbits/sdk/ui';
+import { chromeText, cn, Field, TextInput } from '@linearbits/sdk/ui';
+import { humanize, type ErpEntityField } from '@erp/kit/entity';
+import { ChoiceChecklist } from '@erp/components/ChoiceChecklist';
 import { ErpGrid, ErpStack } from '@erp/components/PageKit';
+import { useEntityFields } from '@erp/components/registryContext';
 import { WIDGET_ENTITY_OPTIONS, WIDGET_PERIOD_OPTIONS } from '../lib/dashboardDesigner';
-import { defaultDateField, type WidgetSpec } from '../lib/widgetSpec';
+import { defaultDateField, isMeasure, splitList, type WidgetSpec } from '../lib/widgetSpec';
 import { SelectField, type SelectChoice } from './SelectField';
 
-const ENTITY_CHOICES: readonly SelectChoice[] = WIDGET_ENTITY_OPTIONS;
-
 const AGG_CHOICES: readonly SelectChoice[] = [
-  { value: 'sum', label: 'Sum' },
-  { value: 'count', label: 'Count' },
+  { value: 'sum', label: 'Total' },
+  { value: 'count', label: 'Number of records' },
   { value: 'avg', label: 'Average' },
 ];
 
-/** Field names and codes: no autofill, no spelling marks. */
-const CODE_INPUT = { autoComplete: 'off', spellCheck: false } as const;
+const MAX_COLUMNS = 5;
+
+/** `choices`, and what a saved widget holds even when it is not among them. */
+function withHeld(
+  choices: readonly SelectChoice[],
+  held: readonly string[],
+): readonly SelectChoice[] {
+  const extra = held.filter((value) => value && !choices.some((c) => c.value === value));
+  return [...choices, ...extra.map((value) => ({ value, label: humanize(value) }))];
+}
+
+const choicesOf = (fields: readonly ErpEntityField[]): readonly SelectChoice[] =>
+  fields.map((field) => ({ value: field.key, label: field.label }));
 
 /**
  * The widget builder's data source: which records a query-backed widget
@@ -30,6 +42,27 @@ export function WidgetSourceFields({
   readonly onChange: <K extends keyof WidgetSpec>(key: K, value: WidgetSpec[K]) => void;
 }) {
   const headingId = useId();
+  const fields = useEntityFields(spec.entity);
+  const dateField = spec.dateField || defaultDateField(spec.entity);
+  const dates = choicesOf(fields.filter((f) => f.type === 'date' || f.type === 'datetime'));
+  const statuses = fields.find((f) => f.key === spec.statusField)?.options ?? [];
+  const columns = splitList(spec.columns);
+  const alertValues = splitList(spec.alertValues);
+  const select = (
+    label: string,
+    key: 'field' | 'titleField' | 'statusField',
+    choices: readonly SelectChoice[],
+  ) => (
+    <SelectField
+      label={label}
+      value={spec[key]}
+      onChange={(value) => onChange(key, value)}
+      options={[
+        ...(spec[key] ? [] : [{ value: '', label: 'Choose one' }]),
+        ...withHeld(choices, [spec[key]]),
+      ]}
+    />
+  );
   return (
     <ErpStack
       tight
@@ -37,102 +70,96 @@ export function WidgetSourceFields({
       aria-labelledby={headingId}
       className="rounded-[var(--radius)] border border-edge bg-panel2/30 p-[var(--erp-panel-pad,0.75rem)]"
     >
-      <div className="flex flex-wrap items-center justify-between gap-2">
-        <span
-          id={headingId}
-          className={cn(chromeText.xs, 'font-semibold tracking-wide text-ink3 uppercase')}
-        >
-          Data source configuration
-        </span>
-        <Chip tone="accent" icon={null}>
-          {widgetType}
-        </Chip>
-      </div>
+      <span id={headingId} className={cn(chromeText.sm, 'font-medium text-ink')}>
+        What to show
+      </span>
 
       <ErpGrid min="10rem" fit>
         <SelectField
-          label="Entity"
+          label="Records"
           value={spec.entity}
           onChange={(value) => onChange('entity', value)}
-          options={ENTITY_CHOICES}
+          options={withHeld(WIDGET_ENTITY_OPTIONS, [spec.entity])}
         />
         <SelectField
-          label="Aggregation"
+          label="Calculation"
           value={spec.agg}
           onChange={(value) => onChange('agg', value)}
           options={AGG_CHOICES}
         />
         <SelectField
-          label="Timeframe"
+          label="Period"
           value={spec.period}
           onChange={(value) => onChange('period', value)}
           options={WIDGET_PERIOD_OPTIONS}
         />
       </ErpGrid>
 
-      <ErpGrid min="13rem" fit>
-        <Field label="Measure field" hint="The record field to add up or average, such as total.">
-          <TextInput
-            {...CODE_INPUT}
-            value={spec.field}
-            onChange={(e) => onChange('field', e.target.value)}
-            placeholder="total"
-          />
-        </Field>
-        {widgetType === 'chart-timeseries' && (
-          <Field label="Date field" hint="The record field that places each point on its day.">
-            <TextInput
-              {...CODE_INPUT}
-              value={spec.dateField}
-              onChange={(e) => onChange('dateField', e.target.value)}
-              placeholder={defaultDateField(spec.entity)}
+      {(spec.agg !== 'count' || widgetType === 'chart-timeseries') && (
+        <ErpGrid min="13rem" fit>
+          {spec.agg !== 'count' &&
+            select('Figure to add up or average', 'field', choicesOf(fields.filter(isMeasure)))}
+          {widgetType === 'chart-timeseries' && (
+            <SelectField
+              label="Date of each point"
+              value={dateField}
+              onChange={(value) => onChange('dateField', value)}
+              options={withHeld(
+                dates.some((d) => d.value === 'created_at')
+                  ? dates
+                  : [...dates, { value: 'created_at', label: 'Created' }],
+                [dateField],
+              )}
             />
-          </Field>
-        )}
-      </ErpGrid>
+          )}
+        </ErpGrid>
+      )}
 
       {widgetType === 'entity-list' && (
-        <Field
-          label="Columns (comma separated)"
-          hint="Up to five record fields to show on each row, in order."
-        >
-          <TextInput
-            {...CODE_INPUT}
-            value={spec.columns}
-            onChange={(e) => onChange('columns', e.target.value)}
-            placeholder="invoice_number,total,status"
-          />
-        </Field>
+        <ChoiceChecklist
+          legend="Columns"
+          hint={`Up to ${MAX_COLUMNS}, shown in the order you tick them.`}
+          max={MAX_COLUMNS}
+          choices={withHeld(choicesOf(fields.filter((f) => f.type !== 'json')), columns)}
+          value={columns}
+          onChange={(value) => onChange('columns', value.join(','))}
+        />
       )}
 
       {widgetType === 'alert-list' && (
-        <ErpGrid min="13rem" fit>
-          <Field label="Title field" hint="The record field each alert is named by.">
-            <TextInput
-              {...CODE_INPUT}
-              value={spec.titleField}
-              onChange={(e) => onChange('titleField', e.target.value)}
-              placeholder="invoice_number"
+        <>
+          <ErpGrid min="13rem" fit>
+            {select(
+              'Name of each row',
+              'titleField',
+              choicesOf(fields.filter((f) => f.type === 'text')),
+            )}
+            {select(
+              'Status to check',
+              'statusField',
+              choicesOf(fields.filter((f) => f.type === 'enum' || f.key.endsWith('status'))),
+            )}
+          </ErpGrid>
+          {statuses.length > 0 ? (
+            <ChoiceChecklist
+              legend="List records that are"
+              choices={withHeld(statuses, alertValues)}
+              value={alertValues}
+              onChange={(value) => onChange('alertValues', value.join(','))}
             />
-          </Field>
-          <Field label="Status field" hint="The record field the alert values are matched against.">
-            <TextInput
-              {...CODE_INPUT}
-              value={spec.statusField}
-              onChange={(e) => onChange('statusField', e.target.value)}
-            />
-          </Field>
-          <Field
-            label="Alert values (comma separated)"
-            hint="Records whose status is one of these are listed."
-          >
-            <TextInput
-              {...CODE_INPUT}
-              value={spec.alertValues}
-              onChange={(e) => onChange('alertValues', e.target.value)}
-            />
-          </Field>
-        </ErpGrid>
+          ) : (
+            <Field
+              label="List records whose status is"
+              hint="Separate more than one with a comma, such as overdue, failed."
+            >
+              <TextInput
+                value={spec.alertValues}
+                autoComplete="off"
+                onChange={(e) => onChange('alertValues', e.target.value)}
+              />
+            </Field>
+          )}
+        </>
       )}
     </ErpStack>
   );

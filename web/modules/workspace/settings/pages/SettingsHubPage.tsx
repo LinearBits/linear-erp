@@ -348,19 +348,19 @@ export default function SettingsHubPage() {
       <ErpStack>
         {company?.id && (
           <div className="flex flex-wrap items-center justify-between gap-2 rounded-[var(--radius)] border border-border-default bg-surface-75 px-3 py-1.5">
-            <div className="flex flex-wrap items-center gap-x-3 gap-y-1 font-mono text-[0.6875rem] text-ink3">
+            <div className="flex flex-wrap items-center gap-x-3 gap-y-1 text-xs text-ink3">
               <span className="inline-flex items-center gap-1">
-                CO <span className="text-ink2">{company.id.slice(0, 12)}</span>
+                Company ID
                 <CopyButton value={company.id} label="Copy company ID" />
               </span>
               {company.currency && (
                 <span>
-                  CUR <span className="text-ink2">{company.currency}</span>
+                  Currency <span className="text-ink2">{company.currency}</span>
                 </span>
               )}
               {company.timezone && (
                 <span>
-                  TZ <span className="text-ink2">{company.timezone}</span>
+                  Time zone <span className="text-ink2">{company.timezone}</span>
                 </span>
               )}
             </div>

@@ -83,6 +83,15 @@
   --hpad: 1.75rem;
 }
 
+/* Desktop root text is 90%, so 0.75rem lands at 10.8px: small text stops at 12px. */
+.erp-app[data-density],
+:root .erp-overlay {
+  --fs-xs: max(0.75rem, 12px);
+}
+:where(.erp-app, .erp-overlay) .text-xs {
+  font-size: max(0.75rem, 12px);
+}
+
 /* Focus mode: the rail steps aside on ERP screens (the mobile drawer still opens). */
 @media (min-width: 768px) {
   :root[data-erp-focus='true'] .erp-rail-slot,
@@ -356,7 +365,7 @@
   padding-inline: 0.375rem;
   color: var(--foreground-lighter, var(--text-2));
   font-family: var(--mono);
-  font-size: 0.6875rem;
+  font-size: max(0.75rem, 12px);
   font-weight: 500;
   letter-spacing: 0.06em;
   text-transform: uppercase;
@@ -428,7 +437,7 @@ a.erp-launcher__tile:active .erp-launcher__icon {
   overflow: hidden;
   -webkit-box-orient: vertical;
   -webkit-line-clamp: 2;
-  font-size: 0.8125rem;
+  font-size: max(0.8125rem, 12px);
   font-weight: 500;
   line-height: 1.2;
   overflow-wrap: anywhere;
@@ -439,7 +448,7 @@ a.erp-launcher__tile:active .erp-launcher__icon {
   max-width: 100%;
   margin-top: -0.25rem;
   color: var(--eh-ink);
-  font-size: 0.6875rem;
+  font-size: max(0.75rem, 12px);
   line-height: 1.2;
   text-overflow: ellipsis;
   white-space: nowrap;
@@ -573,7 +582,7 @@ a.erp-launcher__tile:active .erp-launcher__icon {
 .erp-launcher-menu .erp-launcher__heading {
   color: var(--studio-ink, var(--text-2));
   font-family: var(--mono);
-  font-size: 0.6875rem;
+  font-size: max(0.75rem, 12px);
   font-weight: 500;
 }
 .erp-launcher-menu .erp-launcher__grid {
@@ -592,7 +601,7 @@ a.erp-launcher__tile:active .erp-launcher__icon {
   height: 1.25rem;
 }
 .erp-launcher-menu .erp-launcher__label {
-  font-size: 0.75rem;
+  font-size: max(0.75rem, 12px);
 }
 .erp-launcher-menu__all {
   display: flex;

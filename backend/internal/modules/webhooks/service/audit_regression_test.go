@@ -27,7 +27,10 @@ func TestAuditWorkerStopBeforeStartIsDurable(t *testing.T) {
 	}
 }
 
-func TestAuditDeliverySecretFailureRetainsOutboxRetry(t *testing.T) {
+// A hook whose secret cannot be opened is queued with the others: the worker
+// retries it on its own budget and dead-letters it. Failing the event instead
+// made the outbox send it again to the hooks that already had it.
+func TestAuditDeliverySecretFailureStaysWithItsHook(t *testing.T) {
 	repo := &stubWebhookRepo{}
 	s := newStubbedService(repo, webhookTestDeps(repo, events.NewBus()))
 	goodSecret, err := s.crypto.encrypt("valid-signing-secret")
@@ -38,12 +41,11 @@ func TestAuditDeliverySecretFailureRetainsOutboxRetry(t *testing.T) {
 		{"id": "bad", "url": "https://8.8.8.8/hook", "events": []string{"sale.created"}, "secret": secretCipherPrefix + "malformed"},
 		{"id": "good", "url": "https://8.8.8.8/hook", "events": []string{"sale.created"}, "secret": goodSecret},
 	}
-	err = s.DeliverWebhook(context.Background(), "T1", "sale.created", map[string]any{"company_id": "C1", "event_id": "EV1"})
-	if err == nil {
-		t.Fatal("partial enqueue acknowledged an undeliverable hook")
+	if err := s.DeliverWebhook(context.Background(), "T1", "sale.created", map[string]any{"company_id": "C1", "event_id": "EV1"}); err != nil {
+		t.Fatalf("one hook's bad secret failed the event for every hook: %v", err)
 	}
-	if repo.QueueCreateCalls() != 1 {
-		t.Fatal("a failed hook prevented the valid hook from being queued")
+	if repo.QueueCreateCalls() != 2 {
+		t.Fatalf("queued %d deliveries, want both hooks'", repo.QueueCreateCalls())
 	}
 }
 

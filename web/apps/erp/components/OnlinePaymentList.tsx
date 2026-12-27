@@ -13,6 +13,7 @@ import {
 } from '@linearbits/sdk/ui';
 import { erpModulePath } from '@erp/erpPaths';
 import { formatDate, formatMoney } from '@erp/kit/format';
+import { createRetryKey, type RetryKey } from '@erp/kit/retryKey';
 import { callErpFunction } from '@erp-platform/api/client';
 import { invalidateErpResources, useErpResource } from '@erp-platform/api/useErpResource';
 import { useErpCan } from '@erp/hooks/useErpSession';
@@ -74,6 +75,14 @@ const REFUND_JOB_STATUS: Partial<Record<OnlineRefundJob['status'], string>> = {
   failed: 'Retry needed',
 };
 
+/** A card refund that was started and is not sent, or not in the books, yet. */
+export interface UnfinishedCardRefund {
+  readonly payment_id: string;
+  readonly payment_number: string;
+  readonly amount: number;
+  readonly currency: string;
+}
+
 const ATTEMPTS = 'fn:getOnlinePaymentAttempts';
 const REFUND_JOBS = 'fn:getOnlineRefundJobs';
 
@@ -105,20 +114,62 @@ const refundableAmount = (attempt: OnlinePaymentAttempt) => {
 
 const linkLook = cn(chromeText.xs, focusRing, 'rounded font-medium text-ink hover:underline');
 
+/** Everything a card refund changes: the payments, the credit it used and the balances. */
+function invalidateAfterCardRefund() {
+  invalidateErpResources(
+    ATTEMPTS,
+    'entity:Payment:',
+    'entity:Invoice:',
+    'entity:Customer:',
+    'finance:refundable-credit:',
+    'finance:open-items:',
+    'customers:statement:',
+  );
+}
+
+/**
+ * Sends a card refund. The key follows the invoice and the amount, so sending
+ * the same refund again after an unknown answer finishes it.
+ */
+async function sendCardRefund(retry: RetryKey, invoiceId: string, amount: number, reason: string) {
+  try {
+    await callErpFunction('refundOnlineInvoicePayment', {
+      invoice_id: invoiceId,
+      amount,
+      reason,
+      idempotency_key: retry.keyFor(`${invoiceId}:${amount}`),
+    });
+    retry.settle();
+  } catch (err) {
+    retry.settle(err);
+    throw err;
+  } finally {
+    invalidateAfterCardRefund();
+  }
+}
+
+const refundError = (err: unknown) =>
+  err instanceof Error && err.message ? err.message : 'The refund did not go through.';
+
 function InvoiceRefundForm({
   invoiceId,
-  maxAmount,
+  retry,
+  maxAmount: left,
   currency,
   onCancel,
   onDone,
 }: {
   readonly invoiceId: string;
+  readonly retry: RetryKey;
   readonly maxAmount: number;
   readonly currency: string;
   readonly onCancel: () => void;
   readonly onDone: () => void;
 }) {
   const toast = useToast();
+  // What was left when the form opened: a refund whose answer was lost may be
+  // off the list by the time it is sent again.
+  const [maxAmount] = useState(left);
   const [amount, setAmount] = useState(String(maxAmount));
   const [reason, setReason] = useState('');
   const [busy, setBusy] = useState(false);
@@ -138,18 +189,11 @@ function InvoiceRefundForm({
     setBusy(true);
     setError(null);
     try {
-      await callErpFunction('refundOnlineInvoicePayment', {
-        invoice_id: invoiceId,
-        amount: numeric,
-        reason: reason.trim(),
-      });
-      invalidateErpResources(ATTEMPTS, 'entity:Payment:', 'entity:Invoice:');
+      await sendCardRefund(retry, invoiceId, numeric, reason.trim());
       toast.push('Card refund sent and recorded', 'success');
       onDone();
     } catch (err) {
-      setError(
-        err instanceof Error && err.message ? err.message : 'The refund did not go through.',
-      );
+      setError(refundError(err));
     } finally {
       setBusy(false);
     }
@@ -194,17 +238,64 @@ function InvoiceRefundForm({
   );
 }
 
+/** A card refund that stopped half way, with the button that finishes it. */
+function UnfinishedRefund({
+  invoiceId,
+  refund,
+  retry,
+}: {
+  readonly invoiceId: string;
+  readonly refund: UnfinishedCardRefund;
+  readonly retry: RetryKey;
+}) {
+  const can = useErpCan();
+  const toast = useToast();
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+  const finish = async () => {
+    setBusy(true);
+    setError(null);
+    try {
+      await sendCardRefund(retry, invoiceId, refund.amount, `Finish ${refund.payment_number}`);
+      toast.push('Card refund sent and recorded', 'success');
+    } catch (err) {
+      setError(refundError(err));
+    } finally {
+      setBusy(false);
+    }
+  };
+  return (
+    <div className="flex flex-col gap-2">
+      {error && <ErpFormError>{error}</ErpFormError>}
+      <div className="flex flex-wrap items-center justify-between gap-2">
+        <p className={cn(chromeText.xs, 'm-0 text-warn')}>
+          {`Card refund ${refund.payment_number} of ${formatMoney(refund.amount, refund.currency)} is not finished. Finish it, or cancel it in Payments if the payment service shows no refund.`}
+        </p>
+        {can('payment:edit') && (
+          <Btn size="xs" loading={busy} disabled={busy} onClick={() => void finish()}>
+            Finish refund
+          </Btn>
+        )}
+      </div>
+    </div>
+  );
+}
+
 function Attempts({
   attempts,
+  unfinished,
   toInvoice,
 }: {
   readonly attempts: readonly OnlinePaymentAttempt[];
+  /** A card refund of the invoice that has to be finished before another starts. */
+  readonly unfinished?: UnfinishedCardRefund | null | undefined;
   /** Each row leads to its invoice. */
   readonly toInvoice: boolean;
 }) {
   const can = useErpCan();
   const [busy, setBusy] = useState('');
   const [refundingId, setRefundingId] = useState('');
+  const [retry] = useState(createRetryKey);
   const [error, setError] = useState<string | null>(null);
   const checked = async (id: string) => {
     setBusy(id);
@@ -221,6 +312,9 @@ function Attempts({
   return (
     <>
       {error && <ErpFormError>{error}</ErpFormError>}
+      {unfinished && refundingId === '' && attempts[0] && (
+        <UnfinishedRefund invoiceId={attempts[0].reference_id} refund={unfinished} retry={retry} />
+      )}
       <ul aria-label="Online payments" className="m-0 flex list-none flex-col gap-3 p-0">
         {attempts.map((attempt) => {
           const status = STATUS[attempt.status] ?? STATUS.created;
@@ -287,7 +381,7 @@ function Attempts({
                     See it at the payment service
                   </a>
                 )}
-                {left > 0 && can('payment:edit') && refundingId !== attempt.id && (
+                {left > 0 && !unfinished && can('payment:edit') && refundingId !== attempt.id && (
                   <Btn
                     variant="ghost"
                     size="xs"
@@ -309,9 +403,10 @@ function Attempts({
                   </Btn>
                 )}
               </div>
-              {refundingId === attempt.id && left > 0 && (
+              {refundingId === attempt.id && (
                 <InvoiceRefundForm
                   invoiceId={attempt.reference_id}
+                  retry={retry}
                   maxAmount={left}
                   currency={attempt.currency}
                   onCancel={() => setRefundingId('')}
@@ -327,11 +422,10 @@ function Attempts({
 }
 
 const load = (payload: Record<string, unknown>) => (signal: AbortSignal) =>
-  callErpFunction<{ readonly payments: readonly OnlinePaymentAttempt[] | null }>(
-    'getOnlinePaymentAttempts',
-    payload,
-    signal,
-  );
+  callErpFunction<{
+    readonly payments: readonly OnlinePaymentAttempt[] | null;
+    readonly unfinished_refund?: UnfinishedCardRefund | null;
+  }>('getOnlinePaymentAttempts', payload, signal);
 
 /** On an invoice: what its customer paid or tried to pay online. Nothing when they never did. */
 export function InvoiceOnlinePayments({ id }: { readonly id: string }) {
@@ -345,7 +439,7 @@ export function InvoiceOnlinePayments({ id }: { readonly id: string }) {
   return (
     <ErpSection title="Paid online" level={3} flush padded bodyClassName="flex flex-col gap-2">
       {attempts.length > 0 ? (
-        <Attempts attempts={attempts} toInvoice={false} />
+        <Attempts attempts={attempts} unfinished={read.data?.unfinished_refund} toInvoice={false} />
       ) : (
         <LoadFailed
           quiet

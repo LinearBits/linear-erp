@@ -24,14 +24,14 @@ import type { UuidWorkspaceState } from './useUuidWorkspace';
 const V4_RANDOM_BITS = 122;
 
 const TONE_COLORS: Record<string, string> = {
-  time: '#10b981',
+  time: 'var(--good)',
   version: 'var(--accent)',
-  variant: '#f43f5e',
-  random: '#f59e0b',
-  clock: '#0ea5e9',
-  node: '#64748b',
+  variant: 'var(--bad)',
+  random: 'var(--warn)',
+  clock: 'color-mix(in oklab, var(--accent) 50%, var(--bad))',
+  node: 'var(--text-2)',
   hash: 'var(--accent-hover, var(--accent))',
-  fixed: '#94a3b8',
+  fixed: 'var(--text-3)',
 };
 
 export interface UuidCardProps {
@@ -74,11 +74,11 @@ export function InspectCard({ uuid, onFocus }: UuidCardProps) {
   ];
   return (
     <section
-      className={`card inspect-card w-full p-4 before:from-emerald-500 min-[621px]:ps-8 max-[620px]:pt-8 ${PANEL}`}
+      className={`card inspect-card w-full p-4 before:from-good min-[621px]:ps-8 max-[620px]:pt-8 ${PANEL}`}
     >
       <CardHeading
         kind="compact"
-        eyebrow="text-emerald-600 dark:text-emerald-400"
+        eyebrow="text-good"
         step="02"
         icon={<FingerprintIcon size={12} />}
         lead="Next"
@@ -86,7 +86,7 @@ export function InspectCard({ uuid, onFocus }: UuidCardProps) {
         title="Read its anatomy"
         onFocus={onFocus}
       >
-        <span className="selection-badge inline-flex items-center rounded-full border border-edge bg-panel2 px-2.5 py-1.5 font-mono text-[9px] font-bold text-emerald-600 dark:text-emerald-400">
+        <span className="selection-badge inline-flex items-center rounded-full border border-edge bg-panel2 px-2.5 py-1.5 font-mono text-[12px] font-bold text-good">
           {info.isNil ? 'nil' : info.isMax ? 'max' : info.version ? `v${info.version}` : '?'}
         </span>
       </CardHeading>
@@ -110,7 +110,7 @@ export function InspectCard({ uuid, onFocus }: UuidCardProps) {
           {legendTones.map(([tone, label]) => (
             <span
               key={tone}
-              className="inline-flex items-center gap-1 text-[8px] font-semibold text-ink3"
+              className="inline-flex items-center gap-1 text-[12px] font-semibold text-ink3"
             >
               <i className="size-2 rounded-full" style={{ background: TONE_COLORS[tone] }} />{' '}
               {label}
@@ -122,14 +122,14 @@ export function InspectCard({ uuid, onFocus }: UuidCardProps) {
       <div className="anatomy-list mt-3 grid gap-1.5">
         {rows.map((entry) => (
           <div
-            className="grid min-h-9 grid-cols-[92px_minmax(0,1fr)] items-center gap-2 rounded-xl border border-edge bg-panel2 px-2.5 py-1.5"
+            className="grid min-h-9 grid-cols-[108px_minmax(0,1fr)] items-center gap-2 rounded-xl border border-edge bg-panel2 px-2.5 py-1.5"
             key={entry.label}
           >
-            <span className="text-[8px] font-bold uppercase tracking-[.06em] text-ink3">
+            <span className="text-[12px] font-bold uppercase tracking-[.06em] text-ink3">
               {entry.label}
             </span>
             <span
-              className="truncate font-mono text-[10px] font-semibold tabular-nums text-emerald-700 dark:text-emerald-300"
+              className="truncate font-mono text-[12px] font-semibold tabular-nums text-good"
               title={entry.value}
             >
               {entry.value}
@@ -158,7 +158,7 @@ export function FormatsCard({ uuid, onFocus }: UuidCardProps) {
         title="Copy any shape"
         onFocus={onFocus}
       >
-        <span className="count-badge grid size-7 place-items-center rounded-full border border-edge bg-panel2 font-mono text-[10px] font-bold text-accent-text">
+        <span className="count-badge grid size-7 place-items-center rounded-full border border-edge bg-panel2 font-mono text-[12px] font-bold text-accent-text">
           {formats.length}
         </span>
       </CardHeading>
@@ -168,8 +168,8 @@ export function FormatsCard({ uuid, onFocus }: UuidCardProps) {
             className="format-row grid min-h-8 grid-cols-[72px_minmax(0,1fr)_28px] items-center gap-2 border-b border-edge last:border-0 max-[620px]:min-h-10 max-[620px]:grid-cols-[76px_minmax(0,1fr)_32px]"
             key={entry.label}
           >
-            <span className="text-[8px] font-bold text-ink3">{entry.label}</span>
-            <code className="truncate font-mono text-[9px] tabular-nums" title={entry.value}>
+            <span className="text-[12px] font-bold text-ink3">{entry.label}</span>
+            <code className="truncate font-mono text-[12px] tabular-nums" title={entry.value}>
               {entry.value}
             </code>
             <CopyAction
@@ -195,11 +195,11 @@ export function CodeCard({ uuid, onFocus }: UuidCardProps) {
   const sessionOdds = collisionProbability(Math.max(sessionMinted, 2), V4_RANDOM_BITS);
   return (
     <section
-      className={`card code-card w-full p-[15px] before:from-rose-500 min-[621px]:ps-8 max-[620px]:pt-8 ${PANEL}`}
+      className={`card code-card w-full p-[15px] before:from-bad min-[621px]:ps-8 max-[620px]:pt-8 ${PANEL}`}
     >
       <CardHeading
         kind="compact"
-        eyebrow="text-rose-600 dark:text-rose-400"
+        eyebrow="text-bad"
         step="05"
         icon={<Code2Icon size={12} />}
         lead="Finish"
@@ -225,27 +225,27 @@ export function CodeCard({ uuid, onFocus }: UuidCardProps) {
           id: entry,
           label: entry === 'JavaScript' ? 'JS' : entry,
           buttonProps: {
-            className: `min-h-7 shrink-0 rounded-lg px-2.5 text-[8px] font-bold transition max-[620px]:min-h-8 max-[620px]:flex-1 ${language === entry ? 'is-active bg-rose-500 text-white' : 'bg-panel2 text-ink3 hover:bg-rose-500 hover:text-white'}`,
+            className: `min-h-7 shrink-0 rounded-lg px-2.5 text-[12px] font-bold transition max-[620px]:min-h-8 max-[620px]:flex-1 ${language === entry ? 'is-active bg-badbg text-bad' : 'bg-panel2 text-ink3 hover:bg-badbg hover:text-bad'}`,
           },
         }))}
       />
-      <pre className="code-scroll nowheel mt-2 max-h-[108px] min-h-[108px] overflow-auto rounded-[14px] border border-white/10 bg-[#151720] p-3 text-[#c9ffd5] max-[820px]:max-h-[118px] max-[820px]:min-h-[118px]">
-        <code className="whitespace-pre-wrap font-mono text-[8.5px] leading-relaxed">{code}</code>
+      <pre className="code-scroll nowheel mt-2 max-h-[108px] min-h-[108px] overflow-auto rounded-[14px] border border-edge bg-panel2 p-3 text-ink max-[820px]:max-h-[118px] max-[820px]:min-h-[118px]">
+        <code className="whitespace-pre-wrap font-mono text-[12px] leading-relaxed">{code}</code>
       </pre>
-      <div className="horizon-card mt-2 grid grid-cols-[auto_minmax(0,1fr)_minmax(55px,.75fr)_auto] items-center gap-2 rounded-xl bg-rose-50 p-2 text-rose-500 dark:bg-rose-500/10 dark:text-rose-400">
-        <span className="horizon-icon grid size-7 place-items-center rounded-lg bg-rose-500/10">
+      <div className="horizon-card mt-2 grid grid-cols-[auto_minmax(0,1fr)_minmax(55px,.75fr)_auto] items-center gap-2 rounded-xl bg-badbg p-2 text-bad">
+        <span className="horizon-icon grid size-7 place-items-center rounded-lg bg-bad/10">
           <ShieldCheckIcon size={15} />
         </span>
         <div>
-          <strong className="block text-[9px] text-ink">Collision horizon</strong>
-          <small className="mt-0.5 block text-[7px]">
+          <strong className="block text-[12px] text-ink">Collision horizon</strong>
+          <small className="mt-0.5 block text-[12px]">
             {formatBigCount(fiftyPercentCount)} v4 IDs for 50% odds · session ≈{' '}
             {formatProbability(sessionOdds)}
           </small>
         </div>
-        <div className="horizon-meter h-1.5 overflow-hidden rounded-full bg-rose-500/15">
+        <div className="horizon-meter h-1.5 overflow-hidden rounded-full bg-bad/15">
           <i
-            className="block h-full rounded-full bg-rose-500"
+            className="block h-full rounded-full bg-bad"
             style={{
               width: `${Math.min(100, Math.max(0.6, (Math.log10(Math.max(sessionMinted, 1) + 1) / Math.log10(fiftyPercentCount)) * 100))}%`,
             }}

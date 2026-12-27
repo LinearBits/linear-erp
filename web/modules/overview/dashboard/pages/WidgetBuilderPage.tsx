@@ -10,6 +10,7 @@ import {
   TextInput,
   useToast,
 } from '@linearbits/sdk/ui';
+import { entityNoun, humanize } from '@erp/kit/entity';
 import { invalidateErpResources, useErpResource } from '@erp-platform/api/useErpResource';
 import { useErpCan, useErpCompanyId, useErpSession } from '@erp/hooks/useErpSession';
 import { ButtonLink } from '@erp/components/ButtonLink';
@@ -17,13 +18,16 @@ import { ErpFormError } from '@erp/components/ErpFormError';
 import { ErpPage } from '@erp/components/ErpPage';
 import { LoadFailed } from '@erp/components/HubParts';
 import { ErpGrid, ErpSection, ErpStack, ErpSwitch, SplitView } from '@erp/components/PageKit';
+import { entityFieldsIn, useRegisteredModules } from '@erp/components/registryContext';
 import { useUnsavedChanges } from '@erp/components/UnsavedChanges';
 import { useQueryParam } from '@erp/hooks/useQueryParam';
 import { useScreenPref } from '@erp/hooks/useScreenPref';
 import {
   DASHBOARD_SURFACE_CHOICES,
   designerPath,
+  WIDGET_ENTITY_OPTIONS,
   WIDGET_PAGE_OPTIONS,
+  WIDGET_SIZE_CHOICES,
   WIDGET_TYPES_FALLBACK,
   isNavigationWidgetType,
   listRemoteWidgetInstances,
@@ -52,13 +56,6 @@ const PAGE_CHOICES: readonly SelectChoice[] = WIDGET_PAGE_OPTIONS.map((page) => 
 
 const PREVIEW_PREF = 'inspector';
 
-const SIZE_CHOICES: readonly SelectChoice[] = [
-  { value: 'sm', label: 'Compact (1 col)' },
-  { value: 'md', label: 'Medium (2 cols)' },
-  { value: 'lg', label: 'Wide (3 cols)' },
-  { value: 'full', label: 'Full row' },
-];
-
 function PreviewInspector({
   config,
   result,
@@ -72,13 +69,15 @@ function PreviewInspector({
 }) {
   return (
     <ErpStack className="p-[var(--erp-panel-pad,0.75rem)]">
-      {error && <LoadFailed title="The test query failed" error={error} onRetry={onRetry} bare />}
-      <JsonBlock label="Generated config JSON" className="max-h-52">
+      {error && (
+        <LoadFailed title="Could not preview this widget" error={error} onRetry={onRetry} bare />
+      )}
+      <JsonBlock label="Settings that will be saved" className="max-h-52">
         {JSON.stringify(config, null, 2)}
       </JsonBlock>
-      <JsonBlock label="Live query response">
+      <JsonBlock label="What it reads now">
         {result === null
-          ? 'Click "Test query" to evaluate this widget against live workspace data.'
+          ? 'Choose Preview to see what this widget reads from your records.'
           : JSON.stringify(result, null, 2)}
       </JsonBlock>
     </ErpStack>
@@ -90,6 +89,7 @@ export default function WidgetBuilderPage() {
   const [surfaceParam] = useQueryParam('dashboard', '');
   const [typeParam] = useQueryParam('type', '');
   const navigate = useNavigate();
+  const modules = useRegisteredModules();
   const session = useErpSession();
   const can = useErpCan();
   const toast = useToast();
@@ -150,6 +150,11 @@ export default function WidgetBuilderPage() {
     () => widgetTypes.map((wt) => ({ value: wt.type, label: wt.title })),
     [widgetTypes],
   );
+  const typeTitle =
+    typeChoices.find((choice) => choice.value === widgetType)?.label ?? humanize(widgetType);
+  const records =
+    WIDGET_ENTITY_OPTIONS.find((option) => option.value === spec.entity)?.label ??
+    humanize(entityNoun(spec.entity));
   const isNav = isNavigationWidgetType(widgetType);
   const config = useMemo(() => buildWidgetConfig(widgetType, spec), [widgetType, spec]);
   const setSpecField = <K extends keyof WidgetSpec>(key: K, value: WidgetSpec[K]) =>
@@ -157,7 +162,7 @@ export default function WidgetBuilderPage() {
       ...current,
       spec:
         key === 'entity'
-          ? withEntity(current.spec, String(value))
+          ? withEntity(current.spec, String(value), entityFieldsIn(modules, String(value)))
           : { ...current.spec, [key]: value },
     }));
   const hydrating = Boolean(tenantId) && instanceId !== undefined && hydratedId !== instanceId;
@@ -182,9 +187,9 @@ export default function WidgetBuilderPage() {
         period: spec.period,
       });
       setPreviewResult(data);
-      announce('The test query answered. Its response is in the live preview.');
+      announce('The preview is ready.');
     } catch (err) {
-      setPreviewError(err instanceof Error ? err.message : 'Preview failed');
+      setPreviewError(err instanceof Error ? err.message : 'The server did not answer.');
     } finally {
       setPreviewing(false);
     }
@@ -193,7 +198,7 @@ export default function WidgetBuilderPage() {
   const handleSave = async (e: FormEvent) => {
     e.preventDefault();
     if (!canConfigure || !tenantId || busy) return;
-    const cleanTitle = title.trim() || `${spec.entity} ${widgetType}`;
+    const cleanTitle = title.trim() || `${records}: ${typeTitle}`;
     setBusy(true);
     setSaveError(null);
     try {
@@ -214,7 +219,7 @@ export default function WidgetBuilderPage() {
       toast.push(`Widget "${cleanTitle}" saved`, 'success');
       void navigate(designerPath(dashboardKey));
     } catch (err) {
-      setSaveError(err instanceof Error ? err.message : 'Could not save widget');
+      setSaveError(err instanceof Error ? err.message : 'Could not save the widget. Try again.');
     } finally {
       setBusy(false);
     }
@@ -236,7 +241,7 @@ export default function WidgetBuilderPage() {
       <EmptyState
         icon={<SearchXIcon />}
         title="Widget not found"
-        hint="It may have been removed, or it belongs to another surface. Open it again from the designer."
+        hint="It may have been removed, or it belongs to another dashboard. Open it again from the designer."
         action={
           <ButtonLink to={backPath} variant="primary">
             Back to designer
@@ -258,7 +263,7 @@ export default function WidgetBuilderPage() {
       icon={Wand2Icon}
       eyebrow="Dashboard"
       title={instanceId ? 'Edit widget' : 'Widget builder'}
-      description="Author custom KPI metrics, charts, alert lists, and quick-navigation widgets backed by live ERP queries."
+      description="Build a figure, chart, list or set of links for a dashboard from your own records."
       actions={
         <ButtonLink
           to={backPath}
@@ -295,7 +300,7 @@ export default function WidgetBuilderPage() {
         }
       >
         <ErpSection
-          title="Widget specification"
+          title="Widget settings"
           collapsible={false}
           padded
           landmark
@@ -306,14 +311,14 @@ export default function WidgetBuilderPage() {
               {saveError && <ErpFormError>{saveError}</ErpFormError>}
               {!canConfigure && (
                 <ErpFormError quiet>
-                  Requires <code className="font-mono">settings:configure</code> permission to save
-                  widgets.
+                  Your role can look at this widget but not save it. Ask an administrator for
+                  permission to change settings.
                 </ErpFormError>
               )}
 
               <ErpGrid min="13rem" fit>
                 <SelectField
-                  label="Target dashboard surface"
+                  label="Dashboard"
                   value={dashboardKey}
                   onChange={setField('dashboardKey')}
                   options={DASHBOARD_SURFACE_CHOICES}
@@ -330,7 +335,7 @@ export default function WidgetBuilderPage() {
                 <TextInput
                   value={title}
                   onChange={(e) => setField('title')(e.target.value)}
-                  placeholder={`${spec.entity} summary`}
+                  placeholder={`${records} summary`}
                   autoComplete="off"
                 />
               </Field>
@@ -348,13 +353,13 @@ export default function WidgetBuilderPage() {
 
               <ErpGrid min="11rem" fit align="start">
                 <SelectField
-                  label="Grid size"
+                  label="Size"
                   value={defaultSize}
                   onChange={setField('defaultSize')}
-                  options={SIZE_CHOICES}
+                  options={WIDGET_SIZE_CHOICES}
                 />
                 <SelectField
-                  label="Drill-down target"
+                  label="Opens this page"
                   value={drillDownPage}
                   onChange={setField('drillDownPage')}
                   options={PAGE_CHOICES}
@@ -377,7 +382,7 @@ export default function WidgetBuilderPage() {
                   loading={previewing}
                   onClick={() => void handlePreview()}
                 >
-                  Test query
+                  Preview
                 </Btn>
                 <Btn
                   type="submit"

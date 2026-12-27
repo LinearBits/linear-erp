@@ -89,6 +89,11 @@ export function ReturnSheet({
   const [notes, setNotes] = useState('');
   const [cardDone, setCardDone] = useState(false);
   const [cardRef, setCardRef] = useState('');
+  const [windowApproval, setWindowApproval] = useState<{
+    readonly covers: string;
+    readonly token: string;
+    readonly asked: number;
+  } | null>(null);
   const fields = useFieldErrors<'reason'>();
 
   const sale = useErpResource(saleId ? `entity:Sale:record:${saleId}` : null, (signal) =>
@@ -149,15 +154,18 @@ export function ReturnSheet({
   );
 
   const chosen = picks.filter((p) => p.quantity > 0);
+  // As in useReturnRefund, an approval covers this sale, method, and lines only.
+  const windowFor = JSON.stringify([saleId, method, chosen]);
+  const windowToken = windowApproval?.covers === windowFor ? windowApproval.token : '';
   const previewKey =
     record && chosen.length > 0
-      ? `pos:return-preview:${saleId}:${reason}:${chosen.map((p) => `${p.index}x${p.quantity}`).join(',')}`
+      ? `pos:return-preview:${saleId}:${reason}:${chosen.map((p) => `${p.index}x${p.quantity}`).join(',')}${windowToken ? `:window-${windowApproval?.asked}` : ''}`
       : null;
   const preview = useErpResource(previewKey, async (signal) =>
     parseReturnPreview(
       await callErpFunction(
         'validateReturn',
-        validateReturnPayload(saleId, lines, picks, reason),
+        validateReturnPayload(saleId, lines, picks, reason, windowToken),
         signal,
       ),
     ),
@@ -180,7 +188,7 @@ export function ReturnSheet({
         sessionId: String(session.id ?? ''),
         currency: saleCurrency,
         net: preview.data?.net ?? 0,
-        summary: `${pieces} ${pieces === 1 ? 'item' : 'items'} · ${String(record['sale_number'] ?? '') || saleId.slice(0, 8)}`,
+        summary: `${pieces} ${pieces === 1 ? 'item' : 'items'} · ${String(record['sale_number'] ?? '') || 'sale without a number'}`,
         check: (tokens) =>
           offlineRefund({
             sale: record,
@@ -217,10 +225,11 @@ export function ReturnSheet({
   const waitingOffline = Boolean(saleId && registerId && waitingQuery.data);
   const exchange = useExchangePayout({ session, saleId, onError: refund.setError });
   // Past the return window the refund still goes through: the server asks for
-  // the manager's override and the till retries with it.
+  // the manager's override, and the till shows the refund it allows to confirm.
   const refundBlocked =
     !can('pos:access') ||
     waitingOffline ||
+    (chosen.length > 0 && !preview.data) ||
     (preview.data !== undefined &&
       !preview.data.valid &&
       preview.data.reasonCode !== 'return_window_expired') ||
@@ -332,7 +341,7 @@ export function ReturnSheet({
                       amount: exchangeHeld,
                       returnId: done.returnId!,
                       originalSaleId: saleId,
-                      returnNumber: done.number || done.returnId!.slice(0, 8),
+                      returnNumber: done.number || 'this return',
                       customerId:
                         typeof record?.['customer_id'] === 'string'
                           ? record['customer_id']
@@ -430,7 +439,15 @@ export function ReturnSheet({
               session={session}
               reason={reason}
               money={money}
-              onApproved={(token) => submit(refund.approve(approval.tokenField, token))}
+              onApproved={(token) => {
+                const tokens = refund.approve(approval.tokenField, token);
+                if (approval.action !== 'return_window_override') return submit(tokens);
+                setWindowApproval((last) => ({
+                  covers: windowFor,
+                  token,
+                  asked: (last?.asked ?? 0) + 1,
+                }));
+              }}
             />
           )}
           <form
@@ -485,6 +502,11 @@ export function ReturnSheet({
             <Field label="Notes">
               <TextInput value={notes} onChange={(e) => setNotes(e.target.value)} />
             </Field>
+            {windowToken && preview.data?.valid && (
+              <p role="status" className={cn(chromeText.sm, 'text-ink')}>
+                A manager let this return in. Check the refund, then confirm it.
+              </p>
+            )}
             {chosen.length > 0 && (
               <RefundPreview
                 preview={preview.data}

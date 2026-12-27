@@ -59,7 +59,7 @@ func (s *DefaultService) reconcileSaleTotals(
 	}
 	// One cache for the sale's lines: the price lists, the company and the
 	// products loaded below are read once, not once per line.
-	ctx = withPricingRequestCache(ctx)
+	ctx = withSoldAt(withPricingRequestCache(ctx), p.QueuedAt)
 	for i, item := range p.Items {
 		if strings.TrimSpace(item.ProductID) == "" {
 			return p, apperr.Validation(fmt.Sprintf("line %d needs product_id", i+1))

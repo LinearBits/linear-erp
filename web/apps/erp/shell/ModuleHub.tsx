@@ -230,8 +230,7 @@ function RecentRecords({
   const refLabels = useRefLabels(titleField ? [titleField] : [], items);
   const context = { refLabels, fallbackCurrency: currency };
   const label = (record: ErpRecord) =>
-    (titleField ? formatFieldValue(titleField, record, context) : '') ||
-    `${surface.noun} ${String(record.id ?? '').slice(0, 8)}`;
+    (titleField ? formatFieldValue(titleField, record, context) : '') || `Unnamed ${surface.noun}`;
   return (
     <ErpPanel
       title={isRecent ? `Latest ${surface.title.toLowerCase()}` : surface.title}

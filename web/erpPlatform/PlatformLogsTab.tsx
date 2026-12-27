@@ -2,20 +2,21 @@ import { useEffect, useMemo, useState } from 'react';
 import { RefreshCwIcon, TerminalIcon } from 'lucide-react';
 import {
   Btn,
-  Chip,
   chromeText,
   cn,
   EmptyState,
-  focusRing,
   LiveButton,
   NoSearchResults,
   Sheet,
   TextInput,
 } from '@linearbits/sdk/ui';
+import { DataTable } from '@erp/components/DataTable';
+import { formatDateTime, formatTime } from '@erp/kit/format';
 import { CollapsibleDetailSection } from '@erp/components/studio/data/CollapsibleDetailSection';
 import { ChartHighlightActions } from '@erp/components/studio/charts/ChartHighlightActions';
 import { TimelineChart, type TimelineBucket } from '@erp/components/studio/charts/TimelineChart';
 import { fetchPlatformAuditLogs } from './api/platformApi';
+import { auditColumns } from './auditColumns';
 import { usePlatformRead } from './usePlatformRead';
 import { PlatformReadNotice } from './PlatformResults';
 import { ErpPanel, Segments } from './ui';
@@ -23,6 +24,11 @@ import { ErpPanel, Segments } from './ui';
 type WindowOption = '15m' | '1h' | '24h' | 'all';
 const LIMIT = 200;
 type Cursor = { before: string; before_id: string };
+
+function logTone(action: string) {
+  if (/delete|fail/.test(action)) return 'bad';
+  return /create|approve/.test(action) ? 'good' : 'default';
+}
 
 function sinceIso(win: WindowOption): string | undefined {
   const now = Date.now();
@@ -146,7 +152,7 @@ export function PlatformLogsTab({ tenantId }: { tenantId?: string | undefined } 
   return (
     <div className="space-y-4">
       <ErpPanel
-        title="Live Platform Logs Console"
+        title="Platform logs"
         actions={
           <div className="flex flex-wrap items-center gap-2">
             <Segments<WindowOption>
@@ -205,8 +211,8 @@ export function PlatformLogsTab({ tenantId }: { tenantId?: string | undefined } 
             />
             {selectedRange && (
               <ChartHighlightActions
-                start={new Date(selectedRange[0]).toLocaleTimeString()}
-                end={new Date(selectedRange[1] + bucketWidthMs).toLocaleTimeString()}
+                start={formatTime(selectedRange[0], { seconds: true })}
+                end={formatTime(selectedRange[1] + bucketWidthMs, { seconds: true })}
                 onClear={() => setSelectedRange(null)}
                 actions={[
                   {
@@ -248,77 +254,15 @@ export function PlatformLogsTab({ tenantId }: { tenantId?: string | undefined } 
             />
           )
         ) : (
-          <div
-            className="max-h-[34rem] overflow-auto"
-            tabIndex={0}
-            role="region"
-            aria-label="Platform logs stream"
-          >
-            <table
-              aria-label="Platform events"
-              className="erp-directory erp-directory--logs w-full text-left font-mono text-xs"
-            >
-              <thead className="sticky top-0 border-b border-edge bg-panel2 text-ink3 uppercase">
-                <tr>
-                  <th scope="col" className="px-3 py-2">
-                    Timestamp
-                  </th>
-                  <th scope="col" className="px-3 py-2">
-                    Action
-                  </th>
-                  <th scope="col" className="px-3 py-2">
-                    Entity
-                  </th>
-                  <th scope="col" className="px-3 py-2">
-                    Actor
-                  </th>
-                  <th scope="col" className="px-3 py-2">
-                    Tenant
-                  </th>
-                </tr>
-              </thead>
-              <tbody className="divide-y divide-edge">
-                {filtered.map((row) => {
-                  const action = String(row.action ?? 'event');
-                  const tone =
-                    action.includes('delete') || action.includes('fail')
-                      ? 'bad'
-                      : action.includes('create') || action.includes('approve')
-                        ? 'good'
-                        : 'default';
-                  return (
-                    <tr
-                      key={row.id}
-                      onClick={() => setSelectedId(row.id)}
-                      className="cursor-pointer hover:bg-panel2/60"
-                    >
-                      <td className="px-3 py-1.5 whitespace-nowrap text-ink3">
-                        {row.created_at ? new Date(row.created_at).toLocaleString() : '—'}
-                      </td>
-                      <td className="px-3 py-1.5">
-                        <button
-                          tabIndex={0}
-                          type="button"
-                          className={cn(focusRing, 'erp-directory-trigger')}
-                          aria-label={`Inspect ${action} ${row.id}`}
-                          aria-haspopup="dialog"
-                        >
-                          <Chip tone={tone}>{action}</Chip>
-                        </button>
-                      </td>
-                      <td className="px-3 py-1.5 text-ink">
-                        {row.entity_name || '—'}
-                        {row.entity_id ? `:${row.entity_id.slice(0, 8)}` : ''}
-                      </td>
-                      <td className="px-3 py-1.5 text-ink2">
-                        {row.actor_email || row.user_id || 'system'}
-                      </td>
-                      <td className="px-3 py-1.5 text-ink3">{row.tenant_id || 'platform'}</td>
-                    </tr>
-                  );
-                })}
-              </tbody>
-            </table>
+          <div className="erp-directory erp-directory--logs">
+            <DataTable
+              label="Platform events"
+              columns={auditColumns(({ id }) => setSelectedId(id), logTone)}
+              rows={filtered}
+              rowKey={(row) => row.id}
+              empty={{ title: 'No log events in this window' }}
+              onRowActivate={({ id }) => setSelectedId(id)}
+            />
           </div>
         )}
         {(logs.data || cursor) && (
@@ -359,7 +303,7 @@ export function PlatformLogsTab({ tenantId }: { tenantId?: string | undefined } 
         open={!!selected}
         onClose={() => setSelectedId(null)}
         title={selected?.action || 'Log entry'}
-        subtitle={selected?.created_at ? new Date(selected.created_at).toLocaleString() : undefined}
+        subtitle={formatDateTime(selected?.created_at, { seconds: true }) || undefined}
       >
         {selected && (
           <div className="erp-platform-details space-y-3">
@@ -367,11 +311,11 @@ export function PlatformLogsTab({ tenantId }: { tenantId?: string | undefined } 
               <dl className="erp-platform-fields px-4 pt-1">
                 <div>
                   <dt>Actor</dt>
-                  <dd>{selected.actor_email || selected.user_id || 'system'}</dd>
+                  <dd>{selected.actor_email || selected.user_id || 'System'}</dd>
                 </div>
                 <div>
                   <dt>Tenant</dt>
-                  <dd>{selected.tenant_id || 'platform'}</dd>
+                  <dd>{selected.tenant_id || 'Platform'}</dd>
                 </div>
                 <div>
                   <dt>Entity</dt>

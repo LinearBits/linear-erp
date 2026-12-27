@@ -157,3 +157,22 @@ func latePay(dayPay float64, minutes int, settings hrsettings.Settings) float64 
 	}
 	return dayPay * percent / 100
 }
+
+// wholeLeaveScale brings the price of a day to where the days off cost all of
+// the period's pay, when somebody was off on every one of its working days: a
+// day is priced on the company's basis, which need not add up to it. 1 when
+// they worked, or were paid, on any day.
+func wholeLeaveScale(off []time.Time, working int, pay float64, rateOn func(time.Time) float64, cal workCalendar) float64 {
+	var days int
+	var cost float64
+	for _, day := range off {
+		cost += rateOn(day)
+		if cal.IsWorkingDay(day) {
+			days++
+		}
+	}
+	if days == 0 || days < working || !(cost > 0) {
+		return 1
+	}
+	return pay / cost
+}

@@ -25,6 +25,21 @@ export const DASHBOARD_SURFACE_CHOICES: readonly {
   readonly label: string;
 }[] = DASHBOARD_SURFACES.map((surface) => ({ value: surface.key, label: surface.label }));
 
+export const WIDGET_SIZE_CHOICES: readonly {
+  readonly value: string;
+  readonly label: string;
+}[] = [
+  { value: 'sm', label: 'Compact (1 column)' },
+  { value: 'md', label: 'Medium (2 columns)' },
+  { value: 'lg', label: 'Wide (3 columns)' },
+  { value: 'full', label: 'Full row' },
+];
+
+export function widgetSizeLabel(size: string | undefined): string {
+  const choice = WIDGET_SIZE_CHOICES.find((option) => option.value === (size || 'md'));
+  return choice?.label ?? 'Medium (2 columns)';
+}
+
 export const WIDGET_TYPES_FALLBACK: readonly WidgetTypeOption[] = [
   {
     type: 'kpi-metric',

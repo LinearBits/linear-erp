@@ -12,6 +12,7 @@ import {
 } from '@linearbits/sdk/ui';
 import type { ErpRecord } from '@erp/kit/entity';
 import { formatMoney } from '@erp/kit/format';
+import { createRetryKey } from '@erp/kit/retryKey';
 import { createEntity, updateEntity } from '@erp-platform/api/client';
 import { invalidateErpResources } from '@erp-platform/api/useErpResource';
 import { useCustomFieldDraft } from '@erp/hooks/useCustomFieldDraft';
@@ -89,6 +90,7 @@ export function ComposerForm({
   const [error, setError] = useState<string | null>(null);
   const [outdated, setOutdated] = useState(false);
   const formRef = useRef<HTMLFormElement>(null);
+  const retry = useRef(createRetryKey());
   const reasonId = useId();
   const set = (patch: Partial<DocumentDraft>) => setDraft((prev) => ({ ...prev, ...patch }));
 
@@ -125,6 +127,7 @@ export function ComposerForm({
     setSaving(true);
     setError(null);
     try {
+      const body = { ...createPayload(kind, draft), ...custom.values() };
       const record = editing
         ? await updateEntity(
             kind,
@@ -132,7 +135,8 @@ export function ComposerForm({
             updatePayload(kind, start, draft),
             text(editing['updated_at']) || undefined,
           )
-        : await createEntity(kind, { ...createPayload(kind, draft), ...custom.values() });
+        : await createEntity(kind, body, retry.current.keyFor(JSON.stringify([kind, body])));
+      retry.current.settle();
       invalidateErpResources(`entity:${kind}`);
       toast.push(`${label} ${editing ? 'saved' : 'created'}`, 'success');
       const id = text(record?.id) || text(editing?.id);
@@ -145,6 +149,7 @@ export function ComposerForm({
       setSaved(draftSignature(fresh));
       custom.reset();
     } catch (err) {
+      retry.current.settle(err);
       if ((err as { status?: unknown } | null)?.status === 412) setOutdated(true);
       else setError(errorText(err, `Could not ${editing ? 'save' : 'create'} the ${noun}.`));
     } finally {

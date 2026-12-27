@@ -254,7 +254,7 @@ func (e *PromotionEngine) matchPromotions(ctx context.Context, in promotionMatch
 		return promos[i].ID < promos[j].ID
 	})
 
-	now := time.Now()
+	now := sellingTime(ctx)
 	loc := companyLocation(ctx, e.repo, in.CompanyID)
 	decimals := promotionDecimals(ctx, e.repo, in.CompanyID)
 	applied := make([]types.PromotionMatch, 0)

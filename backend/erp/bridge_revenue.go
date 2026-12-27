@@ -159,7 +159,7 @@ func (r *Runtime) platformPoster(ctx context.Context, tenantCode, companyCode st
 	if err != nil {
 		return nil, err
 	}
-	if !r.pluginOn(ctx, company.tenantID, "finance") {
+	if !r.pluginOn(ctx, company.tenantID, company.companyID, "finance") {
 		return nil, fmt.Errorf("%w: finance is off in tenant %s", ErrPlatformRevenueUnavailable, strings.TrimSpace(tenantCode))
 	}
 	p := &platformPoster{

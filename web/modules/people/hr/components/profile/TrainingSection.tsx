@@ -5,6 +5,7 @@ import { Meter } from '@linearbits/sdk/ui';
 import { isoDayOf, localIsoDay } from '@erp/kit/days';
 import type { ErpRecord } from '@erp/kit/entity';
 import { formatCount, formatQuantity } from '@erp/kit/format';
+import { renewedCompletions } from '@erp/kit/trainingRenewals';
 import { DataTable } from '@erp/components/DataTable';
 import { ErpSection, ErpStack } from '@erp/components/PageKit';
 import { StatTile } from '@erp/components/charts/StatParts';
@@ -60,6 +61,11 @@ export function TrainingSection({ employeeId }: { readonly employeeId: string })
     true,
   );
   const counts = useMemo(() => {
+    const renewed = renewedCompletions(
+      rows.filter((r) => r['status'] === 'completed'),
+      (r) => text(r['course_id']),
+      (r) => isoDayOf(r['completed_at']),
+    );
     let overdue = 0;
     let done = 0;
     let live = 0;
@@ -69,7 +75,7 @@ export function TrainingSection({ employeeId }: { readonly employeeId: string })
       if (isLate(r, today)) overdue += 1;
       if (r['status'] === 'completed') {
         done += 1;
-        if ((isoDayOf(r['expires_at']) ?? '9999') < today) lapsed += 1;
+        if ((isoDayOf(r['expires_at']) ?? '9999') < today && !renewed(r)) lapsed += 1;
       }
       if (r['status'] === 'in_progress') inProgress += 1;
       if (r['status'] !== 'cancelled') live += 1;

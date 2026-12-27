@@ -27,6 +27,12 @@ type tillRma struct {
 
 func newTillRma(t *testing.T, name string) *tillRma {
 	t.Helper()
+	return newTillRmaAs(t, name, permissiveIntegrationAuthPort{})
+}
+
+// newTillRmaAs makes the till's return rules ask who for permission.
+func newTillRmaAs(t *testing.T, name string, who plugincaps.AuthorizationPort) *tillRma {
+	t.Helper()
 	f := &tillRma{rmaFixture: newRmaFixture(t, name), drawer: &returnCashOps{}}
 	pool := f.db.(*pgxpool.Pool)
 	reg := f.deps.Registry
@@ -36,7 +42,11 @@ func newTillRma(t *testing.T, name string) *tillRma {
 	reg.Register(plugincaps.CapSalesPolicy, salesmodule.NewPolicyPort())
 	reg.Register(plugincaps.CapPOSSessionOps, f.drawer)
 	reg.Register(plugincaps.CapCustomerCredit, plugincaps.CustomerCreditPort(customersservice.NewService(f.deps)))
-	reg.Register(plugincaps.CapReturnsProcess, returnsmodule.NewReturnsProcessPort(f.deps))
+	rules := f.deps
+	rules.Registry = newIntegrationRegistryAs(f.port, who)
+	rules.Registry.Register(plugincaps.CapSalesLookup, salesmodule.NewSalesLookupPort(f.port, pool))
+	rules.Registry.Register(plugincaps.CapSalesPolicy, salesmodule.NewPolicyPort())
+	reg.Register(plugincaps.CapReturnsProcess, returnsmodule.NewReturnsProcessPort(rules))
 	f.register = f.create("Register", m{"name": "Till 1", "status": "open", "warehouse_id": f.warehouse})
 	cashier := f.create("Employee", m{"first_name": "Till", "last_name": "Person", "full_name": "Till Person"})
 	f.session = f.create("CashierSession", m{"register_id": f.register, "cashier_id": cashier, "status": "open", "opening_balance": 0})
@@ -136,4 +146,41 @@ func TestReturnRequestKeepsTheDayItWasAsked(t *testing.T) {
 	f.must("backdate the request", err)
 	clerk.run("asked in time", "settleRmaRequest", settle)
 	f.wantStock("settled", lamp, 9, 0)
+}
+
+// Goods sent back over a change of mind keep the store's fee. A clerk may not
+// let it go, and is told so; a manager who settles for 0 does, and the request
+// says what was kept.
+func TestReturnRequestKeepsOrWaivesTheStoreFee(t *testing.T) {
+	who := &tillPerson{}
+	f := newTillRmaAs(t, "RmaFee", who)
+	lamp := f.product("lamp", 4, 10, m{"price": 100})
+	sale := f.sell(lamp, 3, 100)
+	_, err := f.db.Exec(f.ctx, `UPDATE cashier_sessions SET opened_at = now() - interval '40 days' WHERE id = $1`, f.session)
+	f.must("backdate the session", err)
+	_, err = f.db.Exec(f.ctx, `UPDATE sales SET sale_date = now() - interval '30 days', created_at = now() - interval '30 days' WHERE id = $1`, sale)
+	f.must("backdate the sale", err)
+	clerk := f.as(f.clerk)
+	settled := func(fee any) m {
+		id, items := f.approved(m{"sale_id": sale, "reason": "Changed mind"}, m{"line": 0, "quantity": 1})
+		clerk.run("receive", "receiveRmaRequest", m{"id": id, "lines": []any{arrived(items[0], rmaPart(1, "new", "restock", nil))}})
+		body := m{"id": id, "outcome": "store_credit"}
+		if fee != nil {
+			body["restocking_fee_percent"] = fee
+		}
+		return body
+	}
+	kept := func(what string, body m, percent, fee float64) {
+		t.Helper()
+		row := clerk.run(what, "settleRmaRequest", body)["request"].(map[string]any)
+		if conv.ToFloat64(row["restocking_fee_percent"]) != percent || conv.ToFloat64(row["restocking_fee"]) != fee || conv.ToFloat64(row["credited_total"]) != 100-fee {
+			t.Fatalf("%s: %v%% %v credited %v, want %v%% %v", what, row["restocking_fee_percent"], row["restocking_fee"], row["credited_total"], percent, fee)
+		}
+	}
+	who.cashier = true
+	waived := settled(0)
+	clerk.refused("a clerk lets the fee go", "settleRmaRequest", waived, "15% restocking fee")
+	kept("nothing said", settled(nil), 15, 15)
+	who.cashier = false
+	kept("a manager lets the fee go", waived, 0, 0)
 }

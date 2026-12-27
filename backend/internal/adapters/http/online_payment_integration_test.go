@@ -28,7 +28,10 @@ import (
 	financetypes "github.com/LinearBits/linear-erp/internal/modules/finance/types"
 	systemhttp "github.com/LinearBits/linear-erp/internal/modules/system/handlers/http"
 	systemservice "github.com/LinearBits/linear-erp/internal/modules/system/service"
+	"github.com/LinearBits/linear-erp/internal/pkg/conv"
+	"github.com/LinearBits/linear-erp/internal/platform/crud"
 	"github.com/LinearBits/linear-erp/internal/platform/onlinepay"
+	"github.com/LinearBits/linear-erp/internal/platform/plugincaps"
 	"github.com/LinearBits/linear-erp/internal/platform/pluginkit"
 	"github.com/LinearBits/linear-erp/internal/platform/tenant"
 	"github.com/LinearBits/linear-erp/internal/testutil"
@@ -56,6 +59,8 @@ type stripeSim struct {
 	loseRefunds   bool
 	brokenRefunds bool
 	onRefund      func()
+	// refuseIntent is the one payment Stripe gives nothing back of.
+	refuseIntent string
 }
 
 type simSession struct {
@@ -162,7 +167,7 @@ func (s *stripeSim) refund(key, idem string, form url.Values) (int, string) {
 	if s.brokenRefunds {
 		return 500, `{"error":{"type":"api_error","message":"Something went wrong."}}`
 	}
-	if s.refuseRefunds {
+	if s.refuseRefunds || (s.refuseIntent != "" && form.Get("payment_intent") == s.refuseIntent) {
 		return 402, `{"error":{"code":"insufficient_funds","message":"Your balance is too low for this refund."}}`
 	}
 	if body, ok := s.refundKeys[key+"|"+idem]; ok {
@@ -262,8 +267,9 @@ func newPayFlow(t *testing.T) *payFlow {
 			return f.now
 		}, onlinepay.NewStripe(f.stripe, ""))
 	})
+	f.deps.Registry.Register(plugincaps.CapTaxCalculation, integrationTaxPort(f.owner))
 	financeservice.HandleOnlineInvoicePayments(f.deps.OnlinePay, f.books)
-	financeservice.RegisterOnlinePaymentFunctions(f.registered, f.deps.OnlinePay)
+	financeservice.RegisterOnlinePaymentFunctions(f.registered, f.deps.OnlinePay, f.books)
 	financeservice.RegisterOnlineRefundFunctions(f.registered, f.deps.OnlinePay, f.books)
 	systemservice.RegisterOnlinePaymentFunctions(f.registered, f.deps)
 	r := chi.NewRouter()
@@ -992,20 +998,73 @@ func TestOnlinePayment_ConnectingAndRemovingTheAccount(t *testing.T) {
 	require.Equal(t, "sent", f.booksOf(f.shop, invoice).status)
 }
 
+// paidOnline is an invoice of 114 the shop's customer paid online.
+func (f *payFlow) paidOnline() string {
+	f.t.Helper()
+	invoice := f.bill(f.shop, "sent")
+	session := f.start(f.linkOf(f.shop, invoice))
+	f.stripe.pay(session)
+	require.Equal(f.t, http.StatusOK, f.deliver(f.shop.hook, f.shop.secret, f.stripe.event("checkout.session.completed", session)))
+	return invoice
+}
+
+// creditNote gives the shop's customer credit on an invoice; "" is goodwill.
+func (f *payFlow) creditNote(invoice string, amount float64) string {
+	f.t.Helper()
+	row := map[string]any{
+		"invoice_type": "credit_note", "status": "sent", "customer_id": f.shop.customer, "currency": "EGP",
+		"items": []any{map[string]any{"description": "Damaged box", "quantity": 1, "unit_price": amount, "tax_rate": 0}},
+	}
+	if invoice != "" {
+		row["credited_invoice_id"] = invoice
+	}
+	note, err := f.books.Invoices().Create(tenant.WithScope(f.ctx, f.admin(f.shop)), row)
+	require.NoError(f.t, err)
+	require.InDelta(f.t, amount, conv.ToFloat64(note["total"]), 1e-9)
+	return crud.Stringify(note["id"])
+}
+
+func (f *payFlow) refundCard(invoice string, amount float64, key string) (int, map[string]any) {
+	f.t.Helper()
+	return f.call(f.admin(f.shop), "refundOnlineInvoicePayment", map[string]any{
+		"invoice_id": invoice, "amount": amount, "reason": "Damaged box", "idempotency_key": key,
+	})
+}
+
+func (f *payFlow) refundsMade() string {
+	f.t.Helper()
+	return f.text(`SELECT count(*) || ' refunds, ' || (SELECT count(*) FROM journals j WHERE j.company_id = $1 AND j.reference_type = 'payment'
+			AND j.reference_id IN (SELECT id FROM payments WHERE company_id = $1 AND payment_type = 'customer_refund')) || ' journals'
+		FROM payments WHERE company_id = $1 AND payment_type = 'customer_refund' AND status = 'completed'`, f.shop.company)
+}
+
+func (f *payFlow) creditLeft() float64 {
+	f.t.Helper()
+	credit, err := f.books.GetRefundableCredit(tenant.WithScope(f.ctx, f.admin(f.shop)),
+		financetypes.GetRefundableCreditRequest{Side: "receivable", PartyID: f.shop.customer})
+	require.NoError(f.t, err)
+	for _, c := range credit.Currencies {
+		require.Zero(f.t, c.AwaitingApproval, "a card refund on its way is not waiting for approval")
+		if c.Currency == "EGP" {
+			return c.Available
+		}
+	}
+	return 0
+}
+
 func TestOnlinePayment_RefundsPaidInvoiceFromERP(t *testing.T) {
 	f := newPayFlow(t)
-	invoice := f.bill(f.shop, "sent")
-	token := f.linkOf(f.shop, invoice)
-	session := f.start(token)
-	f.stripe.pay(session)
-	require.Equal(t, http.StatusOK, f.deliver(f.shop.hook, f.shop.secret, f.stripe.event("checkout.session.completed", session)))
+	invoice := f.paidOnline()
 	require.InDelta(t, 114, f.ledger(f.shop)["card_clearing"], 1e-9)
+	receivable := f.ledger(f.shop)["accounts_receivable"]
+	first := f.creditNote(invoice, 40)
+
+	code, out := f.refundCard(invoice, 40, "")
+	require.Equal(t, http.StatusUnprocessableEntity, code, out)
 
 	// Partial refund (40 EGP) through the ERP function must pass payment hooks,
 	// create a numbered customer_refund payment, and post a balanced journal.
-	code, out := f.call(f.admin(f.shop), "refundOnlineInvoicePayment", map[string]any{
-		"invoice_id": invoice, "amount": 40, "reason": "Damaged box",
-	})
+	code, out = f.refundCard(invoice, 40, "part")
 	require.Equal(t, http.StatusOK, code, out)
 	pid := out["payment_id"].(string)
 	refID := out["provider_refund_id"].(string)
@@ -1018,20 +1077,299 @@ func TestOnlinePayment_RefundsPaidInvoiceFromERP(t *testing.T) {
 		f.text(`SELECT status || '|' || total_debit::float8 || '|' || total_credit::float8 FROM journals WHERE reference_type = 'payment' AND reference_id = $1`, pid))
 	ledger := f.ledger(f.shop)
 	require.InDelta(t, 74, ledger["card_clearing"], 1e-9, "%v", ledger)
-	require.InDelta(t, 40, ledger["accounts_receivable"], 1e-9, "%v", ledger)
+	require.InDelta(t, receivable, ledger["accounts_receivable"], 1e-9, "the credit note was not used: %v", ledger)
+	require.Equal(t, "paid|0", f.text(`SELECT status || '|' || balance_due::float8 FROM invoices WHERE id = $1`, first))
+
+	// The same press again is the same refund; the key does not stretch to another.
+	code, again := f.refundCard(invoice, 40, "part")
+	require.Equal(t, http.StatusOK, code, again)
+	require.Equal(t, out, again)
+	require.Equal(t, 1, f.stripe.refundCalls)
+	code, out = f.refundCard(invoice, 41, "part")
+	require.Equal(t, http.StatusConflict, code, out)
 
 	// Over-refund is refused cleanly.
-	code, out = f.call(f.admin(f.shop), "refundOnlineInvoicePayment", map[string]any{
-		"invoice_id": invoice, "amount": 100, "reason": "Too much",
-	})
+	code, out = f.refundCard(invoice, 100, "too-much")
 	require.Equal(t, http.StatusUnprocessableEntity, code, out)
 
+	// Without a credit note nothing leaves: the books would say the customer owes it.
+	code, out = f.refundCard(invoice, 74, "rest")
+	require.Equal(t, http.StatusUnprocessableEntity, code, out)
+	require.Contains(t, fmt.Sprint(out), "credit note first")
+	require.Equal(t, 1, f.stripe.refundCalls)
+
 	// Refund remaining 74 EGP to clear card_clearing back to zero.
-	code, out = f.call(f.admin(f.shop), "refundOnlineInvoicePayment", map[string]any{
-		"invoice_id": invoice, "amount": 74, "reason": "Full return",
-	})
+	f.creditNote(invoice, 74)
+	code, out = f.refundCard(invoice, 74, "rest")
 	require.Equal(t, http.StatusOK, code, out)
 	ledger = f.ledger(f.shop)
 	require.InDelta(t, 0, ledger["card_clearing"], 1e-9, "%v", ledger)
-	require.InDelta(t, 114, ledger["accounts_receivable"], 1e-9, "%v", ledger)
+	require.InDelta(t, receivable, ledger["accounts_receivable"], 1e-9, "%v", ledger)
+	require.Equal(t, "2 refunds, 2 journals", f.refundsMade())
+}
+
+// What a card refund gave back is spent: the customer's next invoice is owed
+// in full.
+func TestOnlinePayment_CardRefundSpendsTheCredit(t *testing.T) {
+	f := newPayFlow(t)
+	invoice := f.paidOnline()
+	// Older credit stays: the invoice's own is used first.
+	other := f.creditNote("", 40)
+	f.creditNote(invoice, 40)
+	code, out := f.refundCard(invoice, 40, "one")
+	require.Equal(t, http.StatusOK, code, out)
+	require.InDelta(t, 40, f.creditLeft(), 1e-9)
+	require.Equal(t, "40", f.text(`SELECT balance_due::float8::text FROM invoices WHERE id = $1`, other))
+	require.Equal(t, "0 left", f.text(`SELECT count(*) || ' left' FROM invoices WHERE company_id = $1 AND invoice_type = 'credit_note' AND credited_invoice_id = $2 AND balance_due > 0`,
+		f.shop.company, invoice))
+	books, err := f.books.GetSubledgerReconciliation(tenant.WithScope(f.ctx, f.admin(f.shop)), financetypes.SubledgerReconciliationRequest{})
+	require.NoError(t, err)
+	require.True(t, books.Balanced, "%+v", books)
+	require.InDelta(t, -40, books.Receivable.Subledger, 1e-9)
+}
+
+func TestOnlinePayment_CardRefundFinishesItsBooks(t *testing.T) {
+	f := newPayFlow(t)
+	invoice := f.paidOnline()
+	f.creditNote(invoice, 40)
+	f.creditNote("", 10)
+	f.exec(`CREATE OR REPLACE FUNCTION erp.test_refuse_refund_journal() RETURNS trigger LANGUAGE plpgsql AS $$
+		BEGIN IF NEW.company_id = TG_ARGV[0] AND NEW.description LIKE 'Refund to customer%' THEN RAISE EXCEPTION 'the disk is full'; END IF; RETURN NEW; END $$`)
+	f.exec(`CREATE TRIGGER test_refuse_refund_journal BEFORE INSERT ON erp.journals FOR EACH ROW EXECUTE FUNCTION erp.test_refuse_refund_journal('` + f.shop.company + `')`)
+	heal := func() { f.exec(`DROP TRIGGER IF EXISTS test_refuse_refund_journal ON erp.journals`) }
+	t.Cleanup(func() {
+		_, _ = f.owner.Exec(context.Background(), `DROP TRIGGER IF EXISTS test_refuse_refund_journal ON erp.journals`)
+		_, _ = f.owner.Exec(context.Background(), `DROP FUNCTION IF EXISTS erp.test_refuse_refund_journal()`)
+	})
+	code, out := f.refundCard(invoice, 40, "one")
+	require.Equal(t, http.StatusConflict, code, out)
+	require.Contains(t, fmt.Sprint(out), "money went back")
+	require.Equal(t, "0 refunds, 0 journals", f.refundsMade())
+	require.InDelta(t, 10, f.creditLeft(), 1e-9, "the credit the card refund used is open to another refund")
+	stuck := f.text(`SELECT id FROM payments WHERE company_id = $1 AND payment_type = 'customer_refund'`, f.shop.company)
+	_, err := f.books.Payments().Update(tenant.WithScope(f.ctx, f.admin(f.shop)), stuck, map[string]any{"status": "cancelled"})
+	require.ErrorContains(t, err, "already went back", "the credit would be spent twice")
+	heal()
+	// Finishing the books asks nothing of the provider any more.
+	f.stripe.down = true
+
+	code, out = f.call(f.admin(f.shop), "getOnlinePaymentAttempts", map[string]any{"invoice_id": invoice})
+	require.Equal(t, http.StatusOK, code, out)
+	unfinished, _ := out["unfinished_refund"].(map[string]any)
+	require.Equal(t, []any{40.0, "EGP"}, []any{unfinished["amount"], unfinished["currency"]}, "%v", out)
+
+	// Another page of the same invoice may not send another amount meanwhile.
+	code, out = f.refundCard(invoice, 30, "other")
+	require.Equal(t, http.StatusConflict, code, out)
+	require.Contains(t, fmt.Sprint(out), "not finished")
+
+	code, out = f.refundCard(invoice, 40, "one")
+	require.Equal(t, http.StatusOK, code, out)
+	require.NotEmpty(t, out["provider_refund_id"])
+	require.Equal(t, "1 refunds, 1 journals", f.refundsMade())
+	require.Equal(t, 1, len(f.stripe.refundKeys), "the money went back twice")
+	require.Equal(t, int64(4000), f.attempts(f.shop, invoice)[0].refunded)
+}
+
+// Closing the page while Stripe is asked does not keep the refund out of the books.
+func TestOnlinePayment_CardRefundOutlivesItsRequest(t *testing.T) {
+	f := newPayFlow(t)
+	invoice := f.paidOnline()
+	f.creditNote(invoice, 40)
+	ctx, hangUp := context.WithCancel(f.as(f.admin(f.shop)))
+	defer hangUp()
+	f.stripe.onRefund = hangUp
+	body := `{"invoice_id":"` + invoice + `","amount":40,"reason":"Damaged box","idempotency_key":"one"}`
+	f.fns.ServeHTTP(httptest.NewRecorder(), httptest.NewRequest(http.MethodPost, "/refundOnlineInvoicePayment", strings.NewReader(body)).WithContext(ctx))
+	require.Equal(t, 1, f.stripe.refundCalls)
+	require.Equal(t, "1 refunds, 1 journals", f.refundsMade())
+}
+
+func TestOnlinePayment_CardRefundUnknownAnswer(t *testing.T) {
+	f := newPayFlow(t)
+	invoice := f.paidOnline()
+	f.creditNote(invoice, 40)
+	f.stripe.down = true
+	code, out := f.refundCard(invoice, 40, "one")
+	require.Equal(t, http.StatusConflict, code, out)
+	require.Zero(t, f.creditLeft())
+	f.stripe.down = false
+
+	// A page opened again has another key and finishes the same refund.
+	code, out = f.refundCard(invoice, 40, "reloaded")
+	require.Equal(t, http.StatusOK, code, out)
+	code, again := f.refundCard(invoice, 40, "reloaded")
+	require.Equal(t, http.StatusOK, code, again)
+	require.Equal(t, out, again)
+	code, again = f.refundCard(invoice, 40, "one")
+	require.Equal(t, http.StatusOK, code, again)
+	require.Equal(t, out, again)
+	require.Equal(t, "1 refunds, 1 journals", f.refundsMade())
+	require.Len(t, f.stripe.refundKeys, 1)
+	code, out = f.call(f.admin(f.shop), "getOnlinePaymentAttempts", map[string]any{"invoice_id": invoice})
+	require.Equal(t, http.StatusOK, code, out)
+	require.Nil(t, out["unfinished_refund"])
+}
+
+func TestOnlinePayment_CardRefundRefused(t *testing.T) {
+	f := newPayFlow(t)
+	invoice := f.paidOnline()
+	note := f.creditNote(invoice, 40)
+	f.stripe.refuseRefunds = true
+	code, out := f.refundCard(invoice, 40, "one")
+	require.Equal(t, http.StatusUnprocessableEntity, code, out)
+	require.Contains(t, fmt.Sprint(out), "balance is too low")
+	require.InDelta(t, 40, f.creditLeft(), 1e-9, "a refund that was not made kept the credit")
+	require.Equal(t, "sent|40", f.text(`SELECT status || '|' || balance_due::float8 FROM invoices WHERE id = $1`, note))
+	f.stripe.refuseRefunds = false
+
+	// That refund is over; the next press is a new one.
+	code, out = f.refundCard(invoice, 40, "one")
+	require.Equal(t, http.StatusUnprocessableEntity, code, out)
+	code, out = f.refundCard(invoice, 40, "two")
+	require.Equal(t, http.StatusOK, code, out)
+	require.Equal(t, "1 refunds, 1 journals", f.refundsMade())
+
+	// A refund stuck on an unknown answer is let go by cancelling or voiding
+	// it, once nobody can still be sending it.
+	f.creditNote(invoice, 74)
+	f.stripe.down = true
+	ctx := tenant.WithScope(f.ctx, f.admin(f.shop))
+	for key, stop := range map[string]func(id string) error{
+		"cancel": func(id string) error {
+			_, err := f.books.Payments().Update(ctx, id, map[string]any{"status": "cancelled"})
+			return err
+		},
+		"void": func(id string) error {
+			_, err := f.books.VoidPaymentAccounting(ctx, financetypes.VoidPaymentAccountingRequest{PaymentID: id, Reason: "Stripe never made it"})
+			return err
+		},
+	} {
+		code, out = f.refundCard(invoice, 74, key)
+		require.Equal(t, http.StatusConflict, code, out)
+		require.Zero(t, f.creditLeft())
+		stuck := f.text(`SELECT id FROM payments WHERE company_id = $1 AND payment_type = 'customer_refund' AND status = 'pending'`, f.shop.company)
+		sending := func(since time.Time) {
+			f.exec(`UPDATE payments SET raw_payload = raw_payload || jsonb_build_object('sending_since', $2::text) WHERE id = $1`, stuck, since.Format(time.RFC3339Nano))
+		}
+		sending(time.Now())
+		require.ErrorContains(t, stop(stuck), "is being sent")
+		sending(time.Now().Add(-10 * time.Minute))
+		require.NoError(t, stop(stuck))
+		require.InDelta(t, 74, f.creditLeft(), 1e-9, key)
+		code, out = f.refundCard(invoice, 74, key)
+		require.Equal(t, http.StatusUnprocessableEntity, code, out)
+	}
+	f.stripe.down = false
+	code, out = f.refundCard(invoice, 74, "after")
+	require.Equal(t, http.StatusOK, code, "a refund that was let go still holds the payment: %v", out)
+	require.Equal(t, "2 refunds, 2 journals", f.refundsMade())
+}
+
+func TestOnlinePayment_CardRefundsAtOnce(t *testing.T) {
+	press := func(f *payFlow, invoice string, keys ...string) []int {
+		codes := make([]int, len(keys))
+		var wg sync.WaitGroup
+		for i, key := range keys {
+			wg.Add(1)
+			go func() {
+				defer wg.Done()
+				codes[i], _ = f.refundCard(invoice, 40, key)
+			}()
+		}
+		wg.Wait()
+		return codes
+	}
+	t.Run("one key", func(t *testing.T) {
+		f := newPayFlow(t)
+		invoice := f.paidOnline()
+		f.creditNote(invoice, 40)
+		require.Contains(t, press(f, invoice, "k", "k", "k", "k"), http.StatusOK)
+		code, out := f.refundCard(invoice, 40, "k")
+		require.Equal(t, http.StatusOK, code, out)
+		require.Equal(t, "1 refunds, 1 journals", f.refundsMade())
+		require.Len(t, f.stripe.refundKeys, 1)
+	})
+	t.Run("two invoices, one credit", func(t *testing.T) {
+		f := newPayFlow(t)
+		one, two := f.paidOnline(), f.paidOnline()
+		f.creditNote(one, 40)
+		codes := make([]int, 2)
+		var wg sync.WaitGroup
+		for i, invoice := range []string{one, two} {
+			wg.Add(1)
+			go func() {
+				defer wg.Done()
+				codes[i], _ = f.refundCard(invoice, 40, invoice)
+			}()
+		}
+		wg.Wait()
+		require.ElementsMatch(t, []int{http.StatusOK, http.StatusUnprocessableEntity}, codes)
+		require.Len(t, f.stripe.refundKeys, 1, "one credit went back to two cards")
+		require.Equal(t, "1 refunds, 1 journals", f.refundsMade())
+	})
+}
+
+func TestOnlinePayment_CardRefundNeedsApproval(t *testing.T) {
+	f := newPayFlow(t)
+	invoice := f.paidOnline()
+	f.creditNote(invoice, 40)
+	f.exec(`INSERT INTO approval_chains (id, tenant_id, company_id, name, record_type, is_active, stages, version)
+		VALUES ($1, $2, $3, 'Refunds', 'customer_refund', true, $4::jsonb, 1)`, uuid.NewString(), f.shop.tenantID, f.shop.company,
+		`[{"name":"Manager","approver_ids":["`+f.maker+`"]}]`)
+	code, out := f.refundCard(invoice, 40, "one")
+	require.Equal(t, http.StatusUnprocessableEntity, code, out)
+	require.Contains(t, fmt.Sprint(out), "approval")
+	require.Zero(t, f.stripe.refundCalls)
+	require.InDelta(t, 40, f.creditLeft(), 1e-9)
+}
+
+// Nothing is sent back that the books could not take.
+func TestOnlinePayment_CardRefundChecksTheBooksFirst(t *testing.T) {
+	f := newPayFlow(t)
+	invoice := f.paidOnline()
+	f.creditNote(invoice, 40)
+	// The invoice was in a currency the books have no rate for today.
+	f.exec(`UPDATE invoices SET currency = 'USD', exchange_rate = 50 WHERE company_id = $1`, f.shop.company)
+	f.exec(`UPDATE payments SET currency = 'USD', exchange_rate = 50 WHERE company_id = $1`, f.shop.company)
+	f.exec(`UPDATE online_payment_attempts SET currency = 'USD' WHERE company_id = $1`, f.shop.company)
+	code, out := f.refundCard(invoice, 40, "one")
+	require.Equal(t, http.StatusUnprocessableEntity, code, out)
+	require.Zero(t, f.stripe.refundCalls, "the money left before the rate was checked")
+}
+
+// A refund over two payments of one invoice that stopped half way goes on.
+func TestOnlinePayment_CardRefundOverTwoPayments(t *testing.T) {
+	f := newPayFlow(t)
+	invoice := f.paidOnline()
+	first := f.attempts(f.shop, invoice)[0]
+	second := "pi_" + strings.ReplaceAll(uuid.NewString(), "-", "")[:24]
+	f.exec(`INSERT INTO online_payment_attempts SELECT (jsonb_populate_record(a, jsonb_build_object('id', gen_random_uuid(),
+			'provider_payment_id', $2::text, 'provider_session_id', 'cs_test_second', 'created_at', a.created_at + interval '1 second'))).*
+		FROM online_payment_attempts a WHERE provider_payment_id = $1`, first.intent, second)
+	f.stripe.mu.Lock()
+	f.stripe.sessions["cs_test_second"] = &simSession{id: "cs_test_second", key: f.shop.key, intent: second, amount: 11400, currency: "EGP", status: "complete", paymentStatus: "paid"}
+	f.stripe.refuseRefunds = true
+	f.stripe.mu.Unlock()
+	f.creditNote(invoice, 114)
+	f.creditNote("", 86)
+	code, out := f.refundCard(invoice, 200, "refused")
+	require.Equal(t, http.StatusUnprocessableEntity, code, out)
+	require.InDelta(t, 200, f.creditLeft(), 1e-9)
+	f.stripe.mu.Lock()
+	f.stripe.refuseRefunds, f.stripe.refuseIntent = false, second
+	f.stripe.mu.Unlock()
+	code, out = f.refundCard(invoice, 200, "both")
+	require.Equal(t, http.StatusConflict, code, out)
+	require.Zero(t, f.creditLeft(), "half of it is gone")
+	half := f.text(`SELECT id FROM payments WHERE company_id = $1 AND payment_type = 'customer_refund' AND status = 'pending'`, f.shop.company)
+	_, err := f.books.Payments().Update(tenant.WithScope(f.ctx, f.admin(f.shop)), half, map[string]any{"status": "cancelled"})
+	require.ErrorContains(t, err, "went back")
+	f.stripe.mu.Lock()
+	f.stripe.refuseIntent = ""
+	f.stripe.mu.Unlock()
+	code, out = f.refundCard(invoice, 200, "both")
+	require.Equal(t, http.StatusOK, code, out)
+	require.Equal(t, "1 refunds, 1 journals", f.refundsMade())
+	require.Equal(t, int64(20000), f.stripe.refunds[first.intent]+f.stripe.refunds[second])
 }

@@ -148,6 +148,17 @@ describe('WeeklyTimesheetPage', () => {
     expect(screen.getByText('13 h')).toBeTruthy();
   });
 
+  it('says when the picker leaves older timesheets out', () => {
+    const all = fixtures['entity:Timesheet:weekly'] as { readonly items: readonly unknown[] };
+    fixtures['entity:Timesheet:weekly'] = { ...all, total: 73 };
+    try {
+      renderPage('/erp/timesheets/weekly?sheet=t1');
+      expect(screen.getByText(/^The newest 2 of 73 timesheets are listed/)).toBeTruthy();
+    } finally {
+      fixtures['entity:Timesheet:weekly'] = all;
+    }
+  });
+
   it('hides the company’s weekend days, not the default Friday and Saturday', () => {
     fixtures['fn:getHRSettings:'] = { weekend_days: ['saturday', 'sunday'] };
     renderPage();

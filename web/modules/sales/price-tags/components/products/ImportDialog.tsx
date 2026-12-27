@@ -1,5 +1,6 @@
 import { useEffect, useId, useMemo, useRef, useState } from 'react';
 import { CheckIcon, ShieldCheckIcon, XIcon } from 'lucide-react';
+import { useUnsavedChanges } from '@linearbits/sdk/ui';
 import { orderedProducts, useProjectStore } from '../../store/projectStore';
 import {
   decodeCsvBytes,
@@ -151,7 +152,12 @@ export function ImportDialog({
     setJsonParsed(null);
   };
 
-  const close = () => {
+  const pasted = text.trim() !== '' && text !== SAMPLE_CSV && fileInfo === null;
+  const { guard, prompt } = useUnsavedChanges(open && (step !== 'input' || pasted), {
+    body: 'This price list has not been imported.',
+  });
+  const close = () => guard(reset);
+  const reset = () => {
     setStep('input');
     setText('');
     clearLoaded();
@@ -382,7 +388,7 @@ export function ImportDialog({
   const importNow = () => {
     if (!match || match.products.length === 0) return;
     finishImport(match, parsed?.headers, mapping, onImported);
-    close();
+    reset();
   };
 
   const nameUnmapped = mapping.name === undefined;
@@ -564,6 +570,7 @@ export function ImportDialog({
           onImportNow={importNow}
         />
       </div>
+      {prompt}
     </div>
   );
 }

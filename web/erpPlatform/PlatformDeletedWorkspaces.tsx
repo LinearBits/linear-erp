@@ -12,15 +12,13 @@ import { invalidateErpResources } from './api/useErpResource';
 import { ownerControl, useErpPlatformIsOwner } from './access';
 import { PlatformReadNotice, PlatformResults } from './PlatformResults';
 import { ErpPanel } from './ui';
+import { formatDate } from '@erp/kit/format';
 import { usePlatformRead } from './usePlatformRead';
 
 const KEY = 'platform:deleted-workspaces';
 
 function day(value?: string): string {
-  const date = new Date(value ?? '');
-  return Number.isNaN(date.getTime())
-    ? '—'
-    : date.toLocaleDateString(undefined, { dateStyle: 'medium' });
+  return formatDate(value) || '—';
 }
 
 function state(
@@ -204,7 +202,7 @@ export function PlatformDeletedWorkspaces() {
   const selected = rows.find((row) => row.id === selectedId) ?? null;
   const erasureEnabled = read.data?.erasure_enabled ?? false;
   return (
-    <ErpPanel title="Deleted Workspaces">
+    <ErpPanel title="Deleted workspaces">
       {read.data && (
         <p className="border-b border-edge px-3 py-2 text-xs text-ink3">
           {`An owner can restore a workspace for ${read.data.grace_days} days. `}

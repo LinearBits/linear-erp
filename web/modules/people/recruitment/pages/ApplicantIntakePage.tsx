@@ -29,12 +29,12 @@ export default function ApplicantIntakePage() {
       icon={UserPlusIcon}
       eyebrow="Recruitment"
       title="Add applicant"
-      description="File a candidate intake payload as a new recruitment application."
+      description="Check the details sent over for an applicant and add them as an application."
     >
       <EmptyState
         icon={<ScanTextIcon />}
-        title={handoff ? 'The applicant intake was not filed' : 'No applicant intake is waiting'}
-        hint="Review pending intake details or start a blank application inside ERP Recruitment."
+        title={handoff ? 'This applicant is not added yet' : 'No applicant is waiting'}
+        hint="Review the details that were sent, or start a blank application."
         action={
           <>
             {handoff && (

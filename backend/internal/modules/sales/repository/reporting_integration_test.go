@@ -12,6 +12,7 @@ import (
 	"github.com/google/uuid"
 
 	"github.com/LinearBits/linear-erp/internal/modules/sales/repository"
+	"github.com/LinearBits/linear-erp/internal/platform/db"
 	"github.com/LinearBits/linear-erp/internal/platform/plugincaps"
 	"github.com/LinearBits/linear-erp/internal/testutil"
 )
@@ -342,5 +343,46 @@ func TestReportingPortPurchasesByCustomer(t *testing.T) {
 	other := plugincaps.SalesWindow{TenantID: tenantID, CompanyID: uuid.NewString(), Start: w.Start, End: w.End}
 	if rows, err := port.PurchasesByCustomer(ctx, other, 100); err != nil || len(rows) != 0 {
 		t.Fatalf("another company's purchases = %+v, %v", rows, err)
+	}
+}
+
+// A busy shop's year holds more documents than any page: finance sums the
+// tenders of the listed ones, so a missing id is money missing by method.
+func TestWindowDocumentIDsListsEveryDocument(t *testing.T) {
+	ctx, cancel := context.WithTimeout(context.Background(), 60*time.Second)
+	defer cancel()
+	pool := testutil.OpenIntegrationPool(t, ctx)
+	tenantID, companyID := uuid.NewString(), uuid.NewString()
+	testutil.SeedIntegrationTenantAndCompany(ctx, t, pool, tenantID, companyID, "Busy Tenant", "Busy Shop")
+	tx, err := pool.Begin(ctx)
+	if err != nil {
+		t.Fatal(err)
+	}
+	// Rolled back: the rows are only read inside the transaction.
+	defer func() { _ = tx.Rollback(context.Background()) }()
+	const sales = 50_001
+	day := time.Date(2026, 9, 10, 12, 0, 0, 0, time.UTC)
+	for _, seed := range []struct {
+		sql  string
+		args []any
+	}{
+		{`INSERT INTO registers (id, tenant_id, company_id, name) VALUES ($1::text || '-till', $1::text::uuid, $2, 'Till')`, []any{tenantID, companyID}},
+		{`INSERT INTO sales (id, tenant_id, company_id, register_id, currency, status, total, sale_date)
+			SELECT $1::text || '-' || n, $1::text::uuid, $2, $1::text || '-till', 'USD', 'completed', 1, $3 FROM generate_series(1, $4::int) n`, []any{tenantID, companyID, day, sales}},
+		{`INSERT INTO returns (id, tenant_id, company_id, sale_id, status, subtotal, tax, restocking_fee, total, return_date, returned_at, items)
+			VALUES ($1::text || '-return', $1::text::uuid, $2, $1::text || '-1', 'completed', 1, 0, 0, 1, $3, $3, '[{"product_id":"p","quantity_returned":1}]')`, []any{tenantID, companyID, day}},
+	} {
+		if _, err := tx.Exec(ctx, seed.sql, seed.args...); err != nil {
+			t.Fatalf("seed: %v\n%s", err, seed.sql)
+		}
+	}
+	saleIDs, returnIDs, err := repository.NewReportingPort(pool).WindowDocumentIDs(db.ContextWithTx(ctx, tx), plugincaps.SalesWindow{
+		TenantID: tenantID, CompanyID: companyID, Start: day.AddDate(0, 0, -1), End: day.AddDate(0, 0, 1), TZ: "UTC",
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(saleIDs) != sales || len(returnIDs) != 1 {
+		t.Fatalf("window documents = %d sales and %d returns, want %d and 1", len(saleIDs), len(returnIDs), sales)
 	}
 }

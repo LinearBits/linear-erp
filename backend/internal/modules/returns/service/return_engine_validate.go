@@ -5,6 +5,7 @@ import (
 	"errors"
 	"fmt"
 	"math"
+	"strconv"
 	"strings"
 	"time"
 
@@ -173,7 +174,10 @@ func (e *ReturnEngine) ValidateReturn(ctx context.Context, req plugincaps.Valida
 		}
 	}
 
-	restockingFeePct := e.effectiveRestockingFeePct(ctx, req.RestockingFeePercent, policy, resolved.TenantID, resolved.CompanyID)
+	restockingFeePct, err := e.effectiveRestockingFeePct(ctx, req, policy, resolved)
+	if err != nil {
+		return nil, err
+	}
 
 	validatedItems, issues := allocateReturnItems(req.Items, openLines, restockingFeePct, decimals)
 	if len(issues) > 0 {
@@ -376,18 +380,19 @@ func (e *ReturnEngine) returnSettings(ctx context.Context, tenantID, companyID s
 }
 
 // changeOfMindReasons are the spellings clients send for a customer who
-// changed their mind (the POS sends changed_mind); the store's settings fee
+// changed their mind (the till sends "Changed mind"); the store's settings fee
 // and the published return-policy rules know it as change_of_mind.
 var changeOfMindReasons = map[string]bool{
-	"change_of_mind": true, "changed_mind": true, "changed_my_mind": true,
-	"customer_changed_mind": true, "change-of-mind": true,
+	"change_of_mind": true, "changed_mind": true, "changed_my_mind": true, "customer_changed_mind": true,
 }
+
+var reasonWordBreaks = strings.NewReplacer(" ", "_", "-", "_")
 
 // canonicalReturnReason trims a return reason and gives a change of mind its
 // one code, so the change-of-mind fee and policy rules apply to it.
 func canonicalReturnReason(raw string) string {
 	reason := strings.TrimSpace(raw)
-	if changeOfMindReasons[strings.ToLower(reason)] {
+	if changeOfMindReasons[reasonWordBreaks.Replace(strings.ToLower(reason))] {
 		return "change_of_mind"
 	}
 	return reason
@@ -403,26 +408,29 @@ func changeOfMindFeePct(rules possettings.Settings, reason string, saleAgeDays i
 }
 
 // effectiveRestockingFeePct is the store's fee (its return-policy logic, else
-// the settings' change-of-mind fee), which a request may raise. Lowering it below the policy is a waiver
-// only a supervisor/manager at the terminal may give.
+// the settings' change-of-mind fee), which a request may raise. Lowering it
+// below the policy is a waiver only a supervisor/manager at the terminal may
+// give; a fee somebody typed is refused rather than quietly put up.
 func (e *ReturnEngine) effectiveRestockingFeePct(
 	ctx context.Context,
-	requested float64,
+	req plugincaps.ValidateReturnRequest,
 	policy plugincaps.ReturnPolicyResult,
-	tenantID, companyID string,
-) float64 {
-	policyFee := 0.0
-	if policy.RestockingFeePct >= 0 {
-		policyFee = policy.RestockingFeePct
+	scope tenant.ResolvedScope,
+) (float64, error) {
+	requested := req.RestockingFeePercent
+	policyFee := math.Min(math.Max(policy.RestockingFeePct, 0), maxRestockingFeePercent)
+	if requested >= policyFee {
+		return requested, nil
 	}
-	fee := policyFee
-	switch {
-	case requested > policyFee:
-		fee = requested
-	case requested > 0 && requested < policyFee:
-		if e.mayApproveReturnException(ctx, tenant.FromContext(ctx).UserID, tenantID, companyID) {
-			fee = requested
-		}
+	if requested == 0 && !req.RestockingFeeGiven {
+		return policyFee, nil
 	}
-	return math.Min(math.Max(fee, 0), maxRestockingFeePercent)
+	if e.mayApproveReturnException(ctx, tenant.FromContext(ctx).UserID, scope.TenantID, scope.CompanyID) {
+		return requested, nil
+	}
+	if req.RestockingFeeGiven {
+		return 0, apperr.Forbidden(fmt.Sprintf("the store's return policy keeps a %s%% restocking fee; only a manager can lower or waive it",
+			strconv.FormatFloat(policyFee, 'f', -1, 64)))
+	}
+	return policyFee, nil
 }

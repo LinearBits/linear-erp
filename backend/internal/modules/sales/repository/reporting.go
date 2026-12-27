@@ -87,6 +87,7 @@ func windowCTE(w plugincaps.SalesWindow) (string, []any, error) {
 				AND sales.deleted_at IS NULL` + saleScope + saleExtra + `
 		), r AS (
 			SELECT ret.id,
+				ret.sale_id,
 				COALESCE(os.customer_id, '') AS customer_id,
 				COALESCE(NULLIF(ret.register_id, ''), os.register_id, '') AS register_id,
 				COALESCE(NULLIF(ret.cashier_id, ''), ret.created_by, '') AS cashier_id,
@@ -392,6 +393,32 @@ func (p *ReportingPort) WindowTotals(ctx context.Context, w plugincaps.SalesWind
 	return out, err
 }
 
+// RevenueBySaleField implements plugincaps.SalesReportingPort.
+func (p *ReportingPort) RevenueBySaleField(ctx context.Context, w plugincaps.SalesWindow, field string, limit int) ([]plugincaps.SaleFieldRevenue, error) {
+	out := []plugincaps.SaleFieldRevenue{}
+	column := "sales." + pgx.Identifier{field}.Sanitize()
+	err := p.windowQuery(ctx, w, "revenue_by_sale_field", `
+		SELECT key, SUM(txns)::bigint, SUM(net)::float8
+		FROM (
+			SELECT to_jsonb(`+column+`) AS key, 1 AS txns, s.gross AS net
+			FROM s JOIN sales ON sales.id = s.id AND sales.tenant_id = $1
+			UNION ALL
+			SELECT to_jsonb(`+column+`), 0, -r.refunded
+			FROM r JOIN sales ON sales.id = r.sale_id AND sales.tenant_id = $1
+		) x
+		GROUP BY key
+		ORDER BY key
+		LIMIT $`+nextWindowParam(w), []any{limit}, func(rows pgx.Rows) error {
+		var g plugincaps.SaleFieldRevenue
+		if err := rows.Scan(&g.Key, &g.Transactions, &g.Net); err != nil {
+			return err
+		}
+		out = append(out, g)
+		return nil
+	})
+	return out, err
+}
+
 // PurchasesByCustomer implements plugincaps.SalesReportingPort. A customer's
 // refunds come off whatever they spent in the window, whichever sale the
 // return was for.
@@ -425,10 +452,6 @@ func (p *ReportingPort) PurchasesByCustomer(ctx context.Context, w plugincaps.Sa
 	return out, err
 }
 
-// maxWindowDocumentIDs caps WindowDocumentIDs so an abnormally large date
-// window cannot exhaust memory collecting unbounded document id lists.
-const maxWindowDocumentIDs = 50_000
-
 // WindowDocumentIDs implements plugincaps.SalesReportingPort.
 func (p *ReportingPort) WindowDocumentIDs(ctx context.Context, w plugincaps.SalesWindow) ([]string, []string, error) {
 	saleIDs, returnIDs := []string{}, []string{}
@@ -437,8 +460,7 @@ func (p *ReportingPort) WindowDocumentIDs(ctx context.Context, w plugincaps.Sale
 			SELECT 'sale' AS kind, id FROM s
 			UNION ALL
 			SELECT 'return' AS kind, id FROM r
-		) docs
-		LIMIT $`+nextWindowParam(w), []any{maxWindowDocumentIDs}, func(rows pgx.Rows) error {
+		) docs`, nil, func(rows pgx.Rows) error {
 		var kind, id string
 		if err := rows.Scan(&kind, &id); err != nil {
 			return err

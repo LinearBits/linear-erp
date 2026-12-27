@@ -1,6 +1,7 @@
 import type { ReactNode } from 'react';
 import { PlusIcon, Trash2Icon } from 'lucide-react';
-import { Btn, chromeText, cn, TextInput } from '@linearbits/sdk/ui';
+import { Btn, chromeText, cn } from '@linearbits/sdk/ui';
+import { NumberBox } from '@erp/components/NumberBox';
 
 const NUMBER = 'w-24';
 
@@ -16,16 +17,13 @@ export function StepNumber({
   readonly onChange: (value: number) => void;
 }) {
   return (
-    <TextInput
-      type="number"
+    <NumberBox
       inputMode="decimal"
-      min={0}
       max={max}
-      step="any"
       aria-label={label}
       className={NUMBER}
-      value={String(value)}
-      onChange={(e) => onChange(Number(e.target.value))}
+      value={value}
+      onValue={onChange}
     />
   );
 }

@@ -2,6 +2,8 @@ package service
 
 import (
 	"testing"
+	"testing/synctest"
+	"time"
 
 	types "github.com/LinearBits/linear-erp/internal/modules/payroll/types"
 	"github.com/LinearBits/linear-erp/internal/testutil"
@@ -49,5 +51,34 @@ func TestGetMyPayslips(t *testing.T) {
 	}
 	if len(summary.Employees) != 2 || summary.Totals.Gross != 17000 || summary.Employees[0].EmployeeID != "e1" || summary.Employees[0].Payslips != 2 {
 		t.Fatalf("year summary = %+v", summary)
+	}
+}
+
+// With no year asked for, it is the year of the company's day, not of UTC's.
+func TestGetMyPayslipsDefaultYearIsTheCompanys(t *testing.T) {
+	for _, tc := range []struct {
+		timezone string
+		now      time.Time
+		want     int
+	}{
+		{"Pacific/Kiritimati", time.Date(2026, 12, 31, 12, 0, 0, 0, time.UTC), 2027},
+		{"America/Los_Angeles", time.Date(2027, 1, 1, 5, 0, 0, 0, time.UTC), 2026},
+	} {
+		t.Run(tc.timezone, func(t *testing.T) {
+			synctest.Test(t, func(t *testing.T) {
+				time.Sleep(time.Until(tc.now))
+				repo := leaveFixture(t, "pending", day(2030, 3, 3), day(2030, 3, 5))
+				repo.ListFilterFunc = equalityListFilter
+				repo.Seed("Company", map[string]any{"id": "company-test", "tenant_id": "tenant-test", "currency": "EGP", "timezone": tc.timezone})
+				ctx := testutil.ScopedContext(t, "tenant-test", "company-test", "staff-user", "staff")
+				got, err := newReadTestService(repo).GetMyPayslips(ctx, types.MyPayslipsRequest{})
+				if err != nil {
+					t.Fatal(err)
+				}
+				if got.Year != tc.want {
+					t.Fatalf("year = %d, want %d", got.Year, tc.want)
+				}
+			})
+		})
 	}
 }

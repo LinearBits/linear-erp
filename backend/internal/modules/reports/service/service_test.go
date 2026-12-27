@@ -5,6 +5,7 @@ import (
 	"errors"
 	"fmt"
 	"slices"
+	"sort"
 	"strings"
 	"testing"
 	"time"
@@ -249,10 +250,19 @@ func (m *mockEntityRepo) ListWithCursor(
 	entity string,
 	filters map[string]any,
 	limit int32,
-	_ string,
+	cursor string,
 ) ([]map[string]any, int64, int64, error) {
-	items, total, err := m.List(ctx, entity, filters, limit, 0)
-	return items, total, 0, err
+	items, _, err := m.List(ctx, entity, filters, 0, 0)
+	if err != nil {
+		return nil, 0, 0, err
+	}
+	sort.Slice(items, func(i, j int) bool { return fmt.Sprint(items[i]["id"]) < fmt.Sprint(items[j]["id"]) })
+	start := sort.Search(len(items), func(i int) bool { return fmt.Sprint(items[i]["id"]) > cursor })
+	items = items[start:]
+	if len(items) > int(limit) {
+		return items[:limit], 0, 1, nil
+	}
+	return items, 0, 0, nil
 }
 
 func (m *mockEntityRepo) Get(_ context.Context, entity, id string) (map[string]any, error) {

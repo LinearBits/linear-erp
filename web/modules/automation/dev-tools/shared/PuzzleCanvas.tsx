@@ -90,12 +90,12 @@ export function PuzzleCanvas({
       {focusedId && (
         <button
           tabIndex={0}
-          className="focus-exit-chip nodrag absolute end-4 top-4 z-20 inline-flex h-9 items-center gap-1.5 rounded-full border border-edge bg-panel/95 px-3.5 text-[11px] font-bold text-ink2 shadow-lg backdrop-blur-xl transition hover:-translate-y-px"
+          className="focus-exit-chip nodrag absolute end-4 top-4 z-20 inline-flex h-9 items-center gap-1.5 rounded-full border border-edge bg-panel/95 px-3.5 text-[12px] font-bold text-ink2 shadow-lg backdrop-blur-xl transition hover:-translate-y-px"
           type="button"
           onClick={exitFocus}
         >
           <XIcon size={13} /> Exit focus{' '}
-          <kbd className="ms-1 rounded border border-edge px-1 text-[9px]">Esc</kbd>
+          <kbd className="ms-1 rounded border border-edge px-1 text-[12px]">Esc</kbd>
         </button>
       )}
     </section>

@@ -7,7 +7,7 @@ import OrderComposerPage from './OrderComposerPage';
 
 const { createEntity } = vi.hoisted(() => ({
   createEntity: vi
-    .fn<(kind: string, record: Record<string, unknown>) => Promise<{ id: string }>>()
+    .fn<(kind: string, record: Record<string, unknown>, key?: string) => Promise<{ id: string }>>()
     .mockResolvedValue({ id: 'saved' }),
 }));
 
@@ -192,6 +192,7 @@ describe('OrderComposerPage', () => {
           },
         ],
       }),
+      expect.any(String),
     ]);
     expect(createEntity.mock.lastCall?.[1]).not.toHaveProperty('tax_amount');
     expect(createEntity.mock.lastCall?.[1]).not.toHaveProperty('total');
@@ -323,7 +324,25 @@ describe('OrderComposerPage', () => {
         discount: 0,
         items: [expect.objectContaining({ description: 'Consulting' })],
       }),
+      expect.any(String),
     );
+  });
+
+  it('sends the same key again when the answer to a create was lost', async () => {
+    renderComposer();
+    fireEvent.change(screen.getByLabelText('Document type'), { target: { value: 'Invoice' } });
+    fireEvent.change(screen.getByRole('textbox', { name: 'Description' }), {
+      target: { value: 'Consulting' },
+    });
+    createEntity.mockRejectedValueOnce(new TypeError('Failed to fetch'));
+    const submit = screen.getByRole<HTMLButtonElement>('button', { name: 'Create invoice' });
+    fireEvent.click(submit);
+    expect((await screen.findByRole('alert')).textContent).toBeTruthy();
+    fireEvent.click(submit);
+    await waitFor(() => expect(createEntity).toHaveBeenCalledTimes(2));
+    const keys = createEntity.mock.calls.map(([, , key]) => key);
+    expect(keys[0]).toEqual(expect.any(String));
+    expect(keys[1]).toBe(keys[0]);
   });
 
   it('uses the catalog name on an invoice line when no description was entered', async () => {
@@ -352,6 +371,7 @@ describe('OrderComposerPage', () => {
           }),
         ],
       }),
+      expect.any(String),
     );
   });
 

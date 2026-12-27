@@ -288,6 +288,17 @@ describe('AdjustStockPage', () => {
     expect(callErpFunction).not.toHaveBeenCalled();
   });
 
+  it('does not adjust the product itself while its variants are not known', () => {
+    reads['entity:ProductVariant:of:'] = { data: undefined, error: 'Server down' };
+    show(AdjustStockPage, '/erp/inventory/adjust');
+    fill('3');
+    expect(screen.queryByRole('option', { name: 'No variants' })).toBeNull();
+    expect(screen.getByText(/Could not load the variants/)).toBeTruthy();
+    expect(screen.getByRole('button', { name: 'Try again' })).toBeTruthy();
+    submitForm(screen.getByRole('spinbutton', { name: 'Quantity' }));
+    expect(callErpFunction).not.toHaveBeenCalled();
+  });
+
   it('auto-selects the sole active variant for a product', async () => {
     reads['entity:ProductVariant:of:'] = {
       data: { items: [{ id: 'v1', name: 'Blue' }] },

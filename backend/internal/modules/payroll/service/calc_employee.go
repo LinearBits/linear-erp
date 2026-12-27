@@ -55,6 +55,8 @@ type salaryPay struct {
 	leave    leaveAdjustment
 	overtime overtimeLines
 	timeOff  timeOffPay
+	// through is the last day of the salary; zero when it pays late hours only.
+	through time.Time
 	// hourlyRate is what every hour was paid at; nil for a salary, and when
 	// the rate changed among them.
 	hourlyRate *float64
@@ -85,6 +87,12 @@ func employeeSalary(ctx context.Context, emp map[string]any, inputs payrollInput
 		}
 		return pay, ""
 	}
+	other, elsewhere := inputs.paidElsewhere[id]
+	if elsewhere {
+		if rest, ok := other.leaves(emp, period); ok {
+			emp, elsewhere = rest, false
+		}
+	}
 	fraction := period.employedFraction(emp)
 	if fraction <= 0 && !owedAny {
 		if paidStatus {
@@ -92,14 +100,16 @@ func employeeSalary(ctx context.Context, emp map[string]any, inputs payrollInput
 		}
 		return pay, ""
 	}
-	other := inputs.paidElsewhere[id]
-	if other != "" && !owedAny {
-		return pay, "paid in " + other
+	if elsewhere && !owedAny {
+		return pay, "paid in " + other.run
 	}
 	pay.scale = period.months() * fraction
 	pay.leave.decimals = inputs.decimals
 	var salaried []payPart
-	if other == "" {
+	if !elsewhere {
+		if fraction > 0 {
+			_, pay.through = period.employedWindow(emp)
+		}
 		for _, part := range period.payParts(emp) {
 			if !isHourly(part.pay) {
 				salaried = append(salaried, part)
@@ -250,7 +260,7 @@ func employeePayslip(ctx context.Context, emp map[string]any, components []map[s
 	// deductions from net pay. They are monthly: a payslip without the
 	// month's salary carries none.
 	var benefit benefitAmounts
-	if salary.paid && inputs.paidElsewhere[id] == "" {
+	if salary.paid && inputs.paidElsewhere[id].run == "" {
 		benefit = benefitsFor(emp, inputs.benefits[id], period, d)
 	}
 	items := earningItems(due, d)
@@ -300,6 +310,11 @@ func employeePayslip(ctx context.Context, emp map[string]any, components []map[s
 	lines = append(lines, employerLines...)
 
 	var paidHourly *bool
+	var paidThrough *string
+	if !salary.through.IsZero() {
+		day := salary.through.Format(time.DateOnly)
+		paidThrough = &day
+	}
 	if salary.paid {
 		hourly := isHourly(emp)
 		paidHourly = &hourly
@@ -322,6 +337,7 @@ func employeePayslip(ctx context.Context, emp map[string]any, components []map[s
 		RefundedLeaveDays:    leave.refundedLeaveID,
 		Hourly:               paidHourly,
 		HourlyRate:           salary.hourlyRate,
+		SalaryPaidThrough:    paidThrough,
 		PaidDays:             timeOff.days,
 		TakenBackDays:        leave.takenBackIDs,
 
@@ -378,7 +394,9 @@ func newYearTax(emp map[string]any, inputs payrollInputs, period payrollPeriod, 
 	if prior.to.After(end) {
 		end = prior.to
 	}
-	if hired, ok := mapDate(emp, "hire_date"); ok && hired.After(start) && !hired.After(end) {
+	// Hired after their first pay of the year is hired again: that pay is part
+	// of the year too.
+	if hired, ok := mapDate(emp, "hire_date"); ok && hired.After(start) && !hired.After(end) && (prior.firstEnd.IsZero() || !hired.After(prior.firstEnd)) {
 		start = hired
 	}
 	if left, ok := mapDate(emp, "termination_date"); ok && left.Before(end) && !left.Before(start) {

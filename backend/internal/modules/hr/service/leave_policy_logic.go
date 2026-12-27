@@ -72,6 +72,12 @@ func (s *DefaultService) enforceLeavePolicy(ctx context.Context, plan leavePlan)
 	if maxDays, found := logicinvoke.FloatOutput(r.Output, "max_days"); found && maxDays > 0 && plan.days > maxDays {
 		return out, apperr.Validation(leavePolicyRefusal("over_max_days", lt, plan, int(maxDays), available))
 	}
+	// The rule sees one number for all the years; approval draws from each.
+	if capped && len(plan.daysByYear) > 1 {
+		if err := s.refuseOverBalance(ctx, plan.employeeID, crud.Stringify(lt["id"]), plan.daysByYear, plan.end); err != nil {
+			return out, err
+		}
+	}
 	if deduct, ok := r.Output["deduct_pay"].(bool); ok {
 		out.deductPay = deduct
 	}

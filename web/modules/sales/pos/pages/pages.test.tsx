@@ -590,8 +590,13 @@ describe('Reconciliation history', () => {
     total_sales: sales,
     raw_payload:
       variance === null
-        ? { drawer_uncounted: true }
-        : { expected_cash: 100, closing_balance: 100 + variance, variance },
+        ? { session_number: `S-${id}`, drawer_uncounted: true }
+        : {
+            session_number: `S-${id}`,
+            expected_cash: 100,
+            closing_balance: 100 + variance,
+            variance,
+          },
   });
 
   it('reads an unknown window as 30 days', () => {
@@ -620,8 +625,8 @@ describe('Reconciliation history', () => {
       .getAllByRole('row')
       .slice(1, 4)
       .map((row) => row.textContent ?? '');
-    expect(sessions[0]).toMatch(/sess-a/);
-    expect(sessions[2]).toMatch(/sess-b/);
+    expect(sessions[0]).toMatch(/S-a/);
+    expect(sessions[2]).toMatch(/S-b/);
   });
 
   it('says no matches when the outcome hides every close, and clears it', () => {

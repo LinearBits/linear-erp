@@ -706,7 +706,7 @@
   border: 1px solid var(--pt-line-soft);
 }
 
-.erp-price-tags .project-settings-dialog__shortcut-group h3 {
+.erp-price-tags .project-settings-dialog__shortcut-group h4 {
   margin: 0 0 8px;
   font-size: var(--pt-text-xs);
   font-weight: 600;

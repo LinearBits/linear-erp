@@ -144,7 +144,7 @@ describe('PlatformGovernanceTab detail sheet persistence across reloads', () => 
     });
 
     const view = renderGovernance(true);
-    fireEvent.click(screen.getByRole('button', { name: 'Cross-Tenant Entities' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Cross-tenant records' }));
     fireEvent.click(screen.getByRole('button', { name: 'Acme v1' }));
 
     expect(

@@ -1,6 +1,6 @@
 import type { ReactNode } from 'react';
 import { PencilIcon, Trash2Icon } from 'lucide-react';
-import { Btn, chromeText, cn, Field, TextArea } from '@linearbits/sdk/ui';
+import { Btn, chromeText, cn, Field, TextArea, TextConfirmDialog } from '@linearbits/sdk/ui';
 import { shortcutHint } from '@/lib/utils/keyboard';
 import {
   coerceFormValue,
@@ -22,6 +22,9 @@ import { ConfirmDialog, Sheet } from './Sheet';
 import { LoadErrorNotice } from './EntityTableBoardAndGrid';
 import { RecordGone } from './RecordLoadFailed';
 import { errorText, type SheetState } from './useEntityTableParams';
+
+/** Records about a person: deleting one asks for its name, since nobody can bring it back. */
+const PERSON_RECORDS = new Set(['EmployeeDocument', 'EmploymentContract', 'JobApplication']);
 
 interface EntityTableSheetsProps {
   surface: ErpEntitySurface;
@@ -151,6 +154,17 @@ export function EntityTableSheets({
   const bulkSkipNote = bulkConfirm?.action
     ? skippedNote(bulkSkipped, bulkConfirm.action.unavailableReason)
     : '';
+
+  const asksName = PERSON_RECORDS.has(surface.entity);
+  const selectedNoun =
+    selectedCount === 1 ? nounInSentence(surface.noun) : pluralNoun(surface.noun);
+  const deleteTitle = pendingDelete
+    ? `Delete ${titleInSentence(recordTitle(pendingDelete), surface.noun)}?`
+    : '';
+  const deleteSelected = () =>
+    void onRunBulk('Deleted', async (record) => {
+      if (typeof record.id === 'string') await deleteEntity(surface.entity, record.id);
+    });
 
   const buildActionInput = (): ErpActionInput => {
     const field = acting?.action.input;
@@ -378,11 +392,11 @@ export function EntityTableSheets({
       {unsavedPrompt}
 
       <ConfirmDialog
-        open={bulkConfirm !== null}
+        open={bulkConfirm !== null && !(asksName && bulkConfirm.action === null)}
         title={
           bulkConfirm?.action
             ? actionConfirmTitle(bulkConfirm.action.label, surface.noun, bulkCount)
-            : `Delete ${selectedCount} ${selectedCount === 1 ? nounInSentence(surface.noun) : pluralNoun(surface.noun)}?`
+            : `Delete ${selectedCount} ${selectedNoun}?`
         }
         body={
           bulkConfirm?.action
@@ -395,16 +409,24 @@ export function EntityTableSheets({
                 .join(' ')
             : "This removes them for everyone in the workspace and can't be undone."
         }
-        confirmLabel={bulkConfirm?.action ? bulkConfirm.action.label : 'Delete'}
+        confirmLabel={bulkConfirm?.action ? bulkConfirm.action.label : `Delete ${selectedNoun}`}
         busy={bulkBusy !== null}
         onConfirm={() => {
           const action = bulkConfirm?.action;
           if (action) void onRunBulk(action.label, (record) => action.run(record, {}), action);
-          else
-            void onRunBulk('Deleted', async (record) => {
-              if (typeof record.id === 'string') await deleteEntity(surface.entity, record.id);
-            });
+          else deleteSelected();
         }}
+        onClose={onCloseBulkConfirm}
+      />
+
+      <TextConfirmDialog
+        open={asksName && bulkConfirm !== null && bulkConfirm.action === null}
+        title={`Delete ${selectedCount} ${selectedNoun}?`}
+        description="This removes them for everyone in the workspace and can't be undone."
+        confirmString={`${selectedCount} ${selectedNoun}`}
+        confirmLabel={`Delete ${selectedNoun}`}
+        loading={bulkBusy !== null}
+        onConfirm={deleteSelected}
         onClose={onCloseBulkConfirm}
       />
 
@@ -417,15 +439,21 @@ export function EntityTableSheets({
         onClose={() => onSetAutomationsTarget(null)}
       />
 
+      <TextConfirmDialog
+        open={asksName && pendingDelete !== null}
+        title={deleteTitle}
+        description="This removes it for everyone in the workspace and can't be undone."
+        confirmString={pendingDelete ? recordTitle(pendingDelete) : null}
+        confirmLabel={`Delete ${nounInSentence(surface.noun)}`}
+        loading={deleting}
+        onConfirm={() => void onConfirmDelete()}
+        onClose={onCloseDelete}
+      />
       <ConfirmDialog
-        open={pendingDelete !== null}
-        title={
-          pendingDelete
-            ? `Delete ${titleInSentence(recordTitle(pendingDelete), surface.noun)}?`
-            : ''
-        }
+        open={!asksName && pendingDelete !== null}
+        title={deleteTitle}
         body="This removes it for everyone in the workspace and can't be undone."
-        confirmLabel="Delete"
+        confirmLabel={`Delete ${nounInSentence(surface.noun)}`}
         busy={deleting}
         onConfirm={() => void onConfirmDelete()}
         onClose={onCloseDelete}

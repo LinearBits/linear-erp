@@ -144,6 +144,7 @@ func (s *DefaultService) ProcessReturn(ctx context.Context, req ProcessReturnReq
 			ReturnWindowDays:     req.ReturnWindowDays,
 			ApprovalToken:        req.WindowOverrideToken,
 			RestockingFeePercent: req.RestockingFeePercent,
+			RestockingFeeGiven:   req.RestockingFeeGiven,
 			Items:                processReturnValidationItems(req.Items),
 			SkipRefundAuthority:  true,
 			AsOf:                 windowAsOf,
@@ -368,14 +369,15 @@ func (s *DefaultService) ProcessReturn(ctx context.Context, req ProcessReturnReq
 		}
 
 		out = &ProcessReturnResponse{
-			Success:       true,
-			ReturnID:      returnID,
-			ReturnNumber:  number,
-			Return:        created,
-			NetRefund:     validation.NetRefund,
-			TaxRefund:     validation.TaxRefund,
-			RestockingFee: validation.TotalRestockingFee,
-			Refunds:       refunds,
+			Success:              true,
+			ReturnID:             returnID,
+			ReturnNumber:         number,
+			Return:               created,
+			NetRefund:            validation.NetRefund,
+			TaxRefund:            validation.TaxRefund,
+			RestockingFee:        validation.TotalRestockingFee,
+			RestockingFeePercent: validation.RestockingFeePercent,
+			Refunds:              refunds,
 			Sale: map[string]any{
 				"id":            req.SaleID,
 				"status":        saleUpdate["status"],

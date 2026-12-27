@@ -97,7 +97,7 @@ describe('ImportLearnSheet', () => {
   it('offers a retry when the Linear Learn catalog cannot load', () => {
     resource.error = 'Could not load Linear Learn catalog (503)';
     renderSheet();
-    expect(screen.getByText('Linear Learn courses could not load')).toBeTruthy();
+    expect(screen.getByText('Could not load the Linear Learn courses')).toBeTruthy();
     fireEvent.click(screen.getByRole('button', { name: 'Try again' }));
     expect(reload).toHaveBeenCalledTimes(1);
   });

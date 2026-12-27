@@ -22,6 +22,7 @@ vi.mock('@linearbits/sdk/ui', async (importOriginal) => ({
 }));
 vi.mock('@erp/hooks/useErpSession', () => ({
   useErpCan: () => () => true,
+  useErpBootstrap: () => ({ data: undefined }),
 }));
 vi.mock('@erp/components/ErpPage', () => ({
   ErpPage: ({ title, children }: { readonly title: string; readonly children: ReactNode }) => (
@@ -29,7 +30,25 @@ vi.mock('@erp/components/ErpPage', () => ({
   ),
 }));
 
+import type { PlatformModule } from '@linearbits/sdk';
+import { ErpRegistryContext } from '@erp/components/registryContext';
 import ExportCenterPage from './ExportCenterPage';
+
+const modules = [
+  {
+    id: 'catalog',
+    entities: [
+      {
+        entity: 'Product',
+        fields: [
+          { key: 'name', label: 'Name', type: 'text' },
+          { key: 'sku', label: 'Product code', type: 'text' },
+        ],
+      },
+      { entity: 'Customer', fields: [{ key: 'name', label: 'Name', type: 'text' }] },
+    ],
+  },
+] as unknown as readonly PlatformModule[];
 
 function Where() {
   const location = useLocation();
@@ -46,7 +65,9 @@ afterEach(() => {
 function renderExport(path = '/erp/operations/export') {
   render(
     <MemoryRouter initialEntries={[path]}>
-      <ExportCenterPage />
+      <ErpRegistryContext.Provider value={{ modules, enabledModules: undefined, can: () => true }}>
+        <ExportCenterPage />
+      </ErpRegistryContext.Provider>
       <Where />
     </MemoryRouter>,
   );
@@ -57,9 +78,9 @@ const download = () => screen.getByRole('button', { name: 'Download export' });
 describe('ExportCenterPage', () => {
   it('opens on the list and format the link names, and exports them', async () => {
     renderExport('/erp/operations/export?entity=Customer&format=json');
-    expect((screen.getByRole('combobox', { name: 'Entity' }) as HTMLSelectElement).value).toBe(
-      'Customer',
-    );
+    expect(
+      (screen.getByRole('combobox', { name: 'What to export' }) as HTMLSelectElement).value,
+    ).toBe('Customer');
     expect((screen.getByRole('combobox', { name: 'Format' }) as HTMLSelectElement).value).toBe(
       'json',
     );
@@ -91,19 +112,48 @@ describe('ExportCenterPage', () => {
 
   it('keeps the picked list in the address', () => {
     renderExport();
-    fireEvent.change(screen.getByRole('combobox', { name: 'Entity' }), {
+    fireEvent.change(screen.getByRole('combobox', { name: 'What to export' }), {
       target: { value: 'Invoice' },
     });
     expect(screen.getByTestId('where').textContent).toBe('?entity=Invoice');
   });
 
+  it('exports the columns ticked by their names, for the picked list only', async () => {
+    renderExport();
+    fireEvent.click(screen.getByLabelText('Product code'));
+    fireEvent.click(screen.getByLabelText('Name'));
+    await act(async () => {
+      fireEvent.click(download());
+      await Promise.resolve();
+    });
+    expect(exportCall).toHaveBeenLastCalledWith({
+      entity_name: 'Product',
+      format: 'csv',
+      columns: ['sku', 'name'],
+    });
+    fireEvent.change(screen.getByRole('combobox', { name: 'What to export' }), {
+      target: { value: 'Customer' },
+    });
+    await act(async () => {
+      fireEvent.click(download());
+      await Promise.resolve();
+    });
+    expect(exportCall).toHaveBeenLastCalledWith({ entity_name: 'Customer', format: 'csv' });
+  });
+
+  it('offers no columns for a JSON file, which always carries them all', () => {
+    renderExport('/erp/operations/export?format=json');
+    expect(screen.queryByRole('group', { name: 'Columns' })).toBeNull();
+    expect(screen.getByText(/every column/i)).toBeTruthy();
+  });
+
   it('focuses a filter that is not JSON instead of sending it', () => {
     renderExport();
-    const filter = screen.getByRole('textbox', { name: 'Filter JSON (optional)' });
+    const filter = screen.getByRole('textbox', { name: 'Filter', hidden: true });
     fireEvent.change(filter, { target: { value: '{status' } });
     fireEvent.click(download());
     expect(exportCall).not.toHaveBeenCalled();
-    expect(screen.getByRole('alert').textContent).toBe('The filter is not valid JSON.');
+    expect(screen.getByRole('alert').textContent).toMatch(/filter is not written correctly/);
     expect(filter.getAttribute('aria-invalid')).toBe('true');
     expect(document.activeElement).toBe(filter);
   });

@@ -6,6 +6,8 @@ import (
 
 	"github.com/LinearBits/linear-erp/internal/modules/purchasing/types"
 	"github.com/LinearBits/linear-erp/internal/platform/crud"
+	"github.com/LinearBits/linear-erp/internal/platform/plugincaps"
+	"github.com/LinearBits/linear-erp/internal/platform/pluginkit"
 	"github.com/LinearBits/linear-erp/internal/testutil"
 )
 
@@ -76,6 +78,32 @@ func TestRFQUpdateAcceptsTheStoredRecordOnceSent(t *testing.T) {
 	changed := map[string]any{"items": []any{map[string]any{"product_id": "p-1", "quantity": 3.0}}}
 	if err := h.normalizeRFQUpdate(context.Background(), "rfq-1", changed); err == nil {
 		t.Fatal("a sent RFQ accepted other lines")
+	}
+}
+
+// A supplier made inactive after it was invited stays on the RFQ, so another
+// can still be asked; an inactive one cannot be newly invited.
+func TestRFQUpdateKeepsAnInvitedSupplierNowInactive(t *testing.T) {
+	repo := testutil.NewMockEntityRepository()
+	repo.Seed("Vendor",
+		map[string]any{"id": "v-old", "status": "inactive"},
+		map[string]any{"id": "v-new", "status": "active"},
+		map[string]any{"id": "v-gone", "status": "inactive"},
+	)
+	repo.Seed(types.EntityRFQ, map[string]any{"id": "rfq-1", "status": rfqSent, "supplier_ids": []any{"v-old"}})
+	registry := pluginkit.NewServiceRegistry()
+	registry.Register(plugincaps.CapVendorLookup, plugincaps.VendorLookupPort(repoVendors{repo: repo}))
+	h := rfqHooks{deps: pluginkit.ServiceDeps{Registry: registry}, port: crud.NewCRUDPort(repo)}
+
+	patch := map[string]any{"supplier_ids": []any{"v-old", "v-new"}}
+	if err := h.normalizeRFQUpdate(context.Background(), "rfq-1", patch); err != nil {
+		t.Fatalf("asking one more supplier: %v", err)
+	}
+	if got := patch["supplier_ids"].([]string); len(got) != 2 {
+		t.Fatalf("supplier_ids = %v, want both", got)
+	}
+	if err := h.normalizeRFQUpdate(context.Background(), "rfq-1", map[string]any{"supplier_ids": []any{"v-old", "v-gone"}}); err == nil {
+		t.Fatal("an inactive supplier was newly invited")
 	}
 }
 

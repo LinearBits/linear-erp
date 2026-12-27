@@ -445,6 +445,52 @@ func TestCustomRolesAddUpWithBuiltInOnes(t *testing.T) {
 		require.Equal(t, http.StatusForbidden, code, "%+v", resp)
 	})
 
+	t.Run("a manager cannot switch such a role back on", func(t *testing.T) {
+		boss, bossID := shop.person("boss-two")
+		shop.give(bossID, "manager")
+		_, someone := shop.person("someone-two")
+		strong := shop.give(someone, "cashier", map[string]any{"role_id": shop.customRole("Keys again", "cashier", "company:edit", "accesscontrol:manage")})
+		plain := shop.give(someone, "employee")
+		off := map[string]any{"is_active": false, "status": "inactive"}
+		on := map[string]any{"is_active": true, "status": "active"}
+		set := func(caller, assignment string, patch map[string]any) (int, map[string]any) {
+			body := map[string]any{"assignment_id": assignment}
+			for key, value := range patch {
+				body[key] = value
+			}
+			return shop.fn(caller, "updateUserRoleAssignment", body)
+		}
+		for _, assignment := range []string{strong, plain} {
+			code, resp := set(shop.owner, assignment, off)
+			require.Equal(t, http.StatusOK, code, "%+v", resp)
+		}
+
+		code, resp := set(boss, strong, on)
+		require.Equal(t, http.StatusForbidden, code, "%+v", resp)
+		code, resp = set(boss, plain, on)
+		require.Equal(t, http.StatusOK, code, "%+v", resp)
+		require.Equal(t, []string{"employee"}, shop.activeRoles(someone, shop.companyID))
+
+		code, resp = set(shop.owner, strong, on)
+		require.Equal(t, http.StatusOK, code, "%+v", resp)
+		_, err := pool.Exec(ctx, `UPDATE user_roles SET expires_at = now() - interval '1 minute' WHERE id = $1`, strong)
+		require.NoError(t, err)
+		code, resp = set(boss, strong, map[string]any{"expires_at": time.Now().Add(48 * time.Hour).UTC().Format(time.RFC3339)})
+		require.Equal(t, http.StatusForbidden, code, "a manager extended a role past what they may give: %+v", resp)
+	})
+
+	t.Run("a deleted role does not come back with an old assignment", func(t *testing.T) {
+		_, someone := shop.person("someone-three")
+		gone := shop.customRole("Gone", "cashier", "sale:view")
+		assignment := shop.give(someone, "cashier", map[string]any{"role_id": gone})
+		code, resp := shop.fn(shop.owner, "revokeUserRole", map[string]any{"assignment_id": assignment})
+		require.Equal(t, http.StatusOK, code, "%+v", resp)
+		code, resp = shop.fn(shop.owner, "deleteCustomRole", map[string]any{"role_id": gone})
+		require.Equal(t, http.StatusOK, code, "%+v", resp)
+		code, resp = shop.fn(shop.owner, "updateUserRoleAssignment", map[string]any{"assignment_id": assignment, "is_active": true, "status": "active"})
+		require.Equal(t, http.StatusNotFound, code, "%+v", resp)
+	})
+
 	t.Run("deleting the custom role leaves the built-in one", func(t *testing.T) {
 		code, _ := shop.fn(shop.owner, "deleteCustomRole", map[string]any{"role_id": keeper})
 		require.Equal(t, http.StatusConflict, code, "a role somebody holds is taken from them first")

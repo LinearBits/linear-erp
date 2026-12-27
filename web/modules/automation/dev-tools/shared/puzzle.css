@@ -54,7 +54,7 @@
 .erp-dev-tools.dt-puzzle .field-shell label {
   display: block;
   color: var(--dt-label);
-  font-size: 9px;
+  font-size: 12px;
   font-weight: 800;
   letter-spacing: 0.08em;
   text-transform: uppercase;
@@ -64,7 +64,7 @@
   display: block;
   margin-top: 5px;
   color: var(--dt-error);
-  font-size: 9px;
+  font-size: 12px;
   font-weight: 650;
 }
 

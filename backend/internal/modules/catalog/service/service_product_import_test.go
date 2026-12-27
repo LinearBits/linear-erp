@@ -209,3 +209,44 @@ func TestImportProducts_CreateOnlySkipsExistingSKUs(t *testing.T) {
 		t.Fatalf("unexpected row actions: %+v", res.Rows)
 	}
 }
+
+// The preview says which rows the import will refuse for their name, so the
+// file can be corrected before anything is saved.
+func TestImportPreviewRefusesANameAlreadyTaken(t *testing.T) {
+	repo := &stubCatalogEntityRepo{
+		list: map[string][]map[string]any{
+			"Product": {
+				{"id": "p1", "sku": "MUG-1", "name": "Blue Mug", "tenant_id": "t1", "company_id": "c1"},
+			},
+		},
+	}
+	reg := pluginkit.NewServiceRegistry()
+	reg.Register(plugincaps.CapAuthorization, allowAll{})
+	reg.Register(plugincaps.CapInventoryStock, &recordingInventoryPort{})
+	svc := NewService(depstest.Complete(pluginkit.ServiceDeps{
+		CRUD: repo, Registry: reg, EventBus: events.NewBus(), TxMgr: &stubTxManager{},
+	}))
+	ctx := tenant.WithScope(context.Background(), tenant.Scope{TenantID: "t1", CompanyID: "c1", UserID: "u1", Role: "admin"})
+
+	res, err := svc.ImportProducts(ctx, types.ImportProductsRequest{
+		CompanyID: "c1", Mode: "upsert", DryRun: true,
+		Products: []types.ProductImportItem{
+			{SKU: "MUG-1", Name: "Blue Mug"},
+			{SKU: "MUG-2", Name: " blue mug "},
+			{SKU: "CUP-1", Name: "Cup"},
+			{SKU: "CUP-2", Name: "Cup"},
+		},
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	want := []string{"update", "error", "create", "error"}
+	for i, row := range res.Rows {
+		if row.Action != want[i] {
+			t.Errorf("row %d: action %q (%s), want %q", row.Row, row.Action, row.Error, want[i])
+		}
+	}
+	if res.Created != 1 || res.Updated != 1 || res.Failed != 2 {
+		t.Errorf("counts = %+v", res)
+	}
+}

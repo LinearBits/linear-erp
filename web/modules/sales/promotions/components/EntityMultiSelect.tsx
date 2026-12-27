@@ -2,6 +2,7 @@ import { useId, useState } from 'react';
 import { XIcon } from 'lucide-react';
 import { chromeText, cn, focusRing } from '@linearbits/sdk/ui';
 import { labelFields, pickRecordLabel } from '@erp/kit/entity';
+import { UNAVAILABLE_LABEL } from '@erp/hooks/useRefLabels';
 import { fetchEntitiesById } from '@erp-platform/api/client';
 import { useErpResource } from '@erp-platform/api/useErpResource';
 import { RefPicker } from '@erp/components/RefPicker';
@@ -47,7 +48,7 @@ export function EntityMultiSelect({
       {value.length > 0 ? (
         <ul aria-label={`Chosen ${label.toLowerCase()}`} className="flex flex-wrap gap-1">
           {value.map((id) => {
-            const name = names.data?.get(id) ?? (names.loading ? '…' : id.slice(0, 8));
+            const name = names.data?.get(id) ?? (names.loading ? '…' : UNAVAILABLE_LABEL);
             return (
               <li
                 key={id}

@@ -2,6 +2,7 @@ package service
 
 import (
 	"context"
+	"errors"
 	"fmt"
 	"sort"
 	"strings"
@@ -321,6 +322,40 @@ func TestRecognizeDueRevenuePostsDueMonthsOnce(t *testing.T) {
 	}
 	if got := len(repo.byStatus(revenueLinePending)); got != 10 {
 		t.Fatalf("%d months still pending, want 10 (March on)", got)
+	}
+}
+
+// brokenRevenueLines cannot lock some lines.
+type brokenRevenueLines struct {
+	*revenueTestRepo
+	broken map[string]bool
+}
+
+func (r *brokenRevenueLines) LockRevenueScheduleLine(ctx context.Context, tenantID, companyID, id string) (*types.RevenueScheduleLine, error) {
+	if r.broken[id] {
+		return nil, errors.New("the line cannot be read")
+	}
+	return r.revenueTestRepo.LockRevenueScheduleLine(ctx, tenantID, companyID, id)
+}
+
+func TestRecognizeDueRevenueGoesPastLinesThatFail(t *testing.T) {
+	for name, broken := range map[string]int{"one line": 1, "a whole page": 200} {
+		t.Run(name, func(t *testing.T) {
+			svc, repo, ctx := scheduledTestService(t)
+			line := repo.lines[0]
+			repo.lines = nil
+			bad := &brokenRevenueLines{revenueTestRepo: repo, broken: map[string]bool{}}
+			for i := range 250 {
+				line.ID, line.LineNo = fmt.Sprintf("due-%03d", i), i
+				repo.lines = append(repo.lines, line)
+				bad.broken[line.ID] = i < broken
+			}
+			svc.financeRepo = bad
+			n, err := svc.RecognizeDueRevenue(ctx, "t1", "c1", time.Date(2027, 2, 28, 12, 0, 0, 0, time.UTC))
+			if err == nil || n != 250-broken {
+				t.Fatalf("recognised %d (%v), want %d and the failures reported", n, err, 250-broken)
+			}
+		})
 	}
 }
 

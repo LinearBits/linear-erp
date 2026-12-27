@@ -11,6 +11,7 @@ import { boardMovesByEdit, columnTotals } from '@erp/kit/entityViews';
 import { formatMoneyTotal } from '@erp/kit/format';
 import { isSortable } from '@erp/kit/sortFields';
 import { updateEntity } from '@erp-platform/api/client';
+import { undoableEdit } from '@erp/hooks/undoableEdit';
 import { useErpUndo } from '@erp/hooks/useErpUndo';
 import { ArchivedBadge } from './ArchivedRibbon';
 import type { DataTableColumn } from './DataTable';
@@ -79,7 +80,7 @@ export function useEntityTablePresentation({
   invalidateAfterWrite,
 }: UseEntityTablePresentationArgs) {
   const toast = useToast();
-  const { pushUndo } = useErpUndo();
+  const { pushUndo, versions } = useErpUndo();
 
   // A record waiting for its approval request links to it in place of the decisions it holds back.
   const actionButtons = (record: ErpRecord, size: 'xs' | 'sm', off = false) => (
@@ -171,7 +172,7 @@ export function useEntityTablePresentation({
     const previousStatus = record[statusKey];
     try {
       const editedAt = record['updated_at'];
-      await updateEntity(
+      const saved = await updateEntity(
         surface.entity,
         recordId,
         { [statusKey]: to },
@@ -183,14 +184,16 @@ export function useEntityTablePresentation({
       if (typeof previousStatus === 'string' && previousStatus !== to) {
         pushUndo({
           label: `Moved to ${targetLabel}`,
-          undo: async () => {
-            await updateEntity(surface.entity, recordId, { [statusKey]: previousStatus });
-            invalidateAfterWrite();
-          },
-          redo: async () => {
-            await updateEntity(surface.entity, recordId, { [statusKey]: to });
-            invalidateAfterWrite();
-          },
+          ...undoableEdit({
+            versions,
+            entity: surface.entity,
+            id: recordId,
+            edited: record,
+            saved,
+            before: { [statusKey]: previousStatus },
+            after: { [statusKey]: to },
+            onWritten: invalidateAfterWrite,
+          }),
         });
       }
     } catch (err) {

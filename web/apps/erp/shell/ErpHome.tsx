@@ -18,6 +18,7 @@ import {
   chromeText,
   cn,
   focusRing,
+  Skeleton,
   TextInput,
   type SegmentedBarItem,
 } from '@linearbits/sdk/ui';
@@ -306,7 +307,13 @@ export function ErpHome() {
 
         {!viewerAccess.isPersonalMode && (
           <ErrorBoundary label="erp-home-business-pulse" fallback={null}>
-            <Suspense fallback={null}>
+            <Suspense
+              fallback={
+                can('reports:view') ? (
+                  <Skeleton className="h-28 w-full" ariaLabel="Loading today’s figures" />
+                ) : null
+              }
+            >
               <ErpHomeBusinessPulse accessibleModules={accessible} />
             </Suspense>
           </ErrorBoundary>

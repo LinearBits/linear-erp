@@ -77,8 +77,9 @@ type InvitationRepository interface {
 	// tenant (any status, not revoked), or nil.
 	GetByID(ctx context.Context, id, companyID string) (*Invitation, error)
 	// Reissue gives a pending invitation of the company a new token and a new
-	// expiry (the old link stops working) and returns it with the raw token;
+	// expiry (the old link stops working), names invitedBy as its inviter from
+	// now on, and returns it with the raw token;
 	// linkShared says whether the new link goes back to the inviter. Nil when
 	// no pending invitation has that id.
-	Reissue(ctx context.Context, id, companyID string, linkShared bool) (*Invitation, error)
+	Reissue(ctx context.Context, id, companyID, invitedBy string, linkShared bool) (*Invitation, error)
 }

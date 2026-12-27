@@ -1,7 +1,7 @@
 import { useEffect, useId, useState } from 'react';
 import type { JSX } from 'react';
 import { SlidersHorizontalIcon, XIcon } from 'lucide-react';
-import { useModalDialog } from '../../hooks/useModalDialog';
+import { leaveFieldThen, useModalDialog } from '../../hooks/useModalDialog';
 import type { LabelElement } from '../../lib/types';
 import { SHAPE_LABELS } from '../../lib/elementNames';
 import { useProjectStore } from '../../store/projectStore';
@@ -48,7 +48,7 @@ const fmt = (value: number): string => {
 };
 
 export function PropsDialog({ open, onClose }: PropsDialogProps): JSX.Element | null {
-  const dialogRef = useModalDialog<HTMLDivElement>(open, onClose);
+  const dialogRef = useModalDialog<HTMLDivElement>(open, leaveFieldThen(onClose));
   const titleId = useId();
 
   const element = useProjectStore((state) => (open ? propsElement(state) : null));

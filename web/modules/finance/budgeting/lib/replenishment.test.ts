@@ -169,25 +169,38 @@ describe('drafting', () => {
   it('orders a product once when a forecast for all warehouses and one for a single warehouse plan it', () => {
     const groups = draftGroups([item({}), north], new Set(['m1', 'm7']));
     expect(groups).toHaveLength(1);
+    expect(groups[0]).toMatchObject({ warehouseId: 'north', value: 90 });
     expect(groups[0]?.lines).toEqual([
       { product_id: 'p1', description: 'Basmati rice', quantity: 36, unit_price: 2.5 },
     ]);
-    expect(groups[0]?.value).toBe(90);
-    expect(groups[0]?.items.map((planned) => planned.model_id)).toEqual(['m1', 'm7']);
+    // What the company needs past its warehouses is ordered for none of them.
+    const more = draftGroups([item({ suggested_quantity: 50 }), north], new Set(['m1', 'm7']));
+    expect(more.map((g) => [g.warehouseId, g.lines[0]?.quantity])).toEqual([
+      ['north', 36],
+      ['', 14],
+    ]);
   });
 
-  it('adds up what each warehouse needs of a product', () => {
-    const groups = draftGroups([north, south], new Set(['m7', 'm8']));
-    expect(groups[0]?.lines).toEqual([
-      { product_id: 'p1', description: 'Basmati rice', quantity: 50, unit_price: 2.5 },
-    ]);
-    expect(groups[0]?.value).toBe(125);
-    // The all-warehouses view asks for less than the warehouses together: the larger stands.
-    expect(
-      draftGroups([item({}), north, south], new Set(['m1', 'm7', 'm8']))[0]?.lines[0]?.quantity,
-    ).toBe(50);
+  it('orders what each warehouse needs for that warehouse', () => {
+    const quantities = (groups: ReturnType<typeof draftGroups>) =>
+      groups.map((g) => [g.warehouseId, g.lines[0]?.quantity]);
+    const both = [
+      ['north', 36],
+      ['south', 14],
+    ];
+    expect(quantities(draftGroups([north, south], new Set(['m7', 'm8'])))).toEqual(both);
+    // The all-warehouses view asks for less than the warehouses together.
+    expect(quantities(draftGroups([item({}), north, south], new Set(['m1', 'm7', 'm8'])))).toEqual(
+      both,
+    );
     // Only the ticked forecasts count.
-    expect(draftGroups([north, south], new Set(['m8']))[0]?.lines[0]?.quantity).toBe(14);
+    expect(quantities(draftGroups([north, south], new Set(['m8'])))).toEqual([['south', 14]]);
+  });
+
+  it('orders once for a warehouse that a weekly and a monthly forecast plan', () => {
+    const weekly = { ...north, model_id: 'm9', suggested_quantity: 30 };
+    const groups = draftGroups([north, weekly], new Set(['m7', 'm9']));
+    expect(groups.map((g) => g.lines[0]?.quantity)).toEqual([36]);
   });
 });
 
@@ -212,6 +225,6 @@ describe('warnings', () => {
     );
     expect(trusted[0]).toMatch(/^5 on order is past its expected day/);
     expect(trusted[1]).toMatch(/^7 on order has no expected day/);
-    expect(trusted[2]).toMatch(/counts 25% of what is on order/);
+    expect(trusted[2]).toMatch(/counts 25% of them/);
   });
 });

@@ -49,9 +49,14 @@ describe('permission matrix', () => {
     const owner = idx({ '*': { admin: true } });
     expect(grantFor(owner, 'invoice').all).toBe(true);
     expect(roleReach({ id: 'o', name: 'Owner', index: owner }).everything).toBe(true);
+  });
+
+  it('lets a row for an area replace the * row, as the server does', () => {
     const viewer = idx({ '*': { view: true }, sale: { create: true } });
     const sale = grantFor(viewer, 'sale');
-    expect(grants(sale, 'view') && grants(sale, 'create')).toBe(true);
+    expect(grants(sale, 'create')).toBe(true);
+    expect(grants(sale, 'view')).toBe(false);
+    expect(grants(grantFor(viewer, 'product'), 'view')).toBe(true);
   });
 
   it('builds rows from every role, flags differences, and filters', () => {

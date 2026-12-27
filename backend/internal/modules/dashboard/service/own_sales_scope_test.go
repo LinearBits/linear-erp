@@ -111,8 +111,8 @@ func TestQueryWidgetData_OwnRecordsSaleWidgets(t *testing.T) {
 		t.Fatalf("revenue chart = %v (%v), want the cashier's 125", data, err)
 	}
 	data, err = query("kpi-metric", map[string]any{"entity": "Sale"})
-	if err != nil || data.(map[string]any)["value"] != 1.0 {
-		t.Fatalf("sale count widget = %v (%v), want the cashier's 1", data, err)
+	if err != nil || data.(map[string]any)["value"] != 2.0 {
+		t.Fatalf("sale count widget = %v (%v), want the cashier's 2", data, err)
 	}
 	data, err = query("entity-list", map[string]any{"entity": "Sale"})
 	if rows, _ := data.([]map[string]any); err != nil || len(rows) != 1 || rows[0]["id"] != "s1" {

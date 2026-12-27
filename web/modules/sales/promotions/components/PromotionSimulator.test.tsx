@@ -7,6 +7,9 @@ import { PromotionSimulator } from './PromotionSimulator';
 const callErpFunction = vi.hoisted(() => vi.fn());
 
 vi.mock('@erp-platform/api/client', () => ({ callErpFunction }));
+vi.mock('@erp/hooks/useRefLabels', () => ({
+  useRefLabels: () => new Map([['promo-1', 'Winter sale']]),
+}));
 vi.mock('@erp/components/RefPicker', () => ({
   RefPicker: ({ entity, onChange }: { entity: string; onChange: (id: string) => void }) => (
     <button tabIndex={0} type="button" onClick={() => onChange('p1')}>
@@ -64,6 +67,24 @@ describe('PromotionSimulator', () => {
 
     fireEvent.change(screen.getByRole('spinbutton'), { target: { value: '2' } });
     expect(screen.queryByText('Final: $90.00')).toBeNull();
+  });
+
+  it('names the promotions that did not apply', async () => {
+    callErpFunction.mockResolvedValue({
+      cart_total: 100,
+      final_total: 100,
+      rejected: { 'promo-1': 'promotion requires a customer for its per-customer limit' },
+    });
+    render(
+      <MemoryRouter>
+        <PromotionSimulator open onClose={() => undefined} currency="USD" />
+      </MemoryRouter>,
+    );
+    fireEvent.click(screen.getByText('Select Product'));
+    await act(async () => {
+      fireEvent.submit(screen.getByRole('form', { name: 'Test cart' }));
+    });
+    expect(screen.getByText('Winter sale')).toBeTruthy();
   });
 
   it('shows what each applied promotion took off', async () => {

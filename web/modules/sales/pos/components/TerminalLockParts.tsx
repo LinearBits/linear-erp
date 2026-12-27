@@ -180,22 +180,22 @@ export function TerminalLockStatusBar({
           ) : (
             <WifiIcon aria-hidden="true" className="size-3 text-good" />
           )}
-          {offline ? 'Offline cache' : 'Connected'}
+          {offline ? 'Offline' : 'Connected'}
         </span>
         {registerId && (
           <span className="inline-flex items-center gap-1 font-mono text-[0.6875rem]">
-            REG {registerId.slice(0, 8)}
+            Register ID
             <CopyButton value={registerId} label="Copy register ID" />
           </span>
         )}
         {offlineCount > 0 && (
           <span className="font-mono text-[0.6875rem] tabular-nums">
-            {offlineCount} offline-ready
+            {offlineCount} can sign in offline
           </span>
         )}
         <span className="hidden font-mono text-[0.6875rem] sm:inline">
-          Methods: PIN{allowQuickPin ? ' · Quick PIN' : ''} · Badge · QR
-          {nfcReady ? ' · NFC' : ''}
+          Sign in with PIN{allowQuickPin ? ' · Quick PIN' : ''} · Badge · QR
+          {nfcReady ? ' · Tap card' : ''}
         </span>
       </div>
       <div className="flex items-center gap-3">

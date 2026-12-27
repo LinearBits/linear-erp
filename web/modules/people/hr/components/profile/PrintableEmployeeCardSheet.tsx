@@ -1,11 +1,9 @@
-import { useRef } from 'react';
 import { IdCardIcon, PrinterIcon } from 'lucide-react';
 import { Btn, chromeText, cn } from '@linearbits/sdk/ui';
 import { isoDayOf } from '@erp/kit/days';
 import type { ErpRecord } from '@erp/kit/entity';
 import { useErpCompany } from '@erp/hooks/useErpSession';
 import { Monogram, StatusChip } from '@erp/components/CommerceBlocks';
-import { printElement } from '@erp/components/printFrame';
 import { Sheet } from '@erp/components/Sheet';
 import { text } from '../../lib/raw';
 import { EMPLOYMENT_STATUS, optionOf } from '../../lib/statuses';
@@ -27,7 +25,6 @@ export function PrintableEmployeeCardSheet({
   readonly record: ErpRecord;
   readonly name: string;
 }) {
-  const cardRef = useRef<HTMLDivElement>(null);
   const company = useErpCompany();
   const title = text(record['job_title']) || text(record['position']) || 'Team member';
   const code =
@@ -54,9 +51,7 @@ export function PrintableEmployeeCardSheet({
           <Btn
             variant="primary"
             icon={<PrinterIcon className="size-3.5" />}
-            onClick={() => {
-              if (cardRef.current) printElement(cardRef.current, `${name} — Employee badge`);
-            }}
+            onClick={() => window.print()}
           >
             Print badge
           </Btn>
@@ -64,7 +59,6 @@ export function PrintableEmployeeCardSheet({
       }
     >
       <div
-        ref={cardRef}
         className="mx-auto max-w-xs overflow-hidden rounded-2xl border border-edge bg-panel text-ink shadow-md"
       >
         <div className="flex items-center justify-between border-b border-border-default bg-surface-75 px-4 py-3 text-foreground">

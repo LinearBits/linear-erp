@@ -242,7 +242,7 @@ describe('focus after the last row leaves', () => {
     expect(mocks.call).toHaveBeenCalledWith('retryDeadLetter', { log_id: 'd-1' });
     mocks.fixtures['access:webhook-dead-letters'] = { items: [], total: 0 };
     view.refresh();
-    expect(screen.queryByRole('list', { name: 'Dead-letter deliveries' })).toBeNull();
+    expect(screen.queryByRole('list', { name: 'Failed deliveries' })).toBeNull();
     expect(document.activeElement).toBe(
       screen.getByRole('link', { name: 'Deliveries to hooks.example.com' }),
     );

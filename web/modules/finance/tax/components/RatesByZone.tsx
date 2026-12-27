@@ -3,6 +3,7 @@ import { Link } from 'react-router-dom';
 import { CalculatorIcon, MapPinIcon } from 'lucide-react';
 import { Chip, chromeText, cn, EmptyState, focusRing, Skeleton } from '@linearbits/sdk/ui';
 import './taxZones.css';
+import { humanize } from '@erp/kit/entity';
 import { showingOf } from '@erp/kit/format';
 import { useQueryText } from '@erp/hooks/useQueryParam';
 import { useScreenPref } from '@erp/hooks/useScreenPref';
@@ -245,7 +246,7 @@ function ZoneTable({
                   {showCategories &&
                     categories.map((c) => (
                       <span key={c.category} className={cn(chromeText.xs, 'block text-ink3')}>
-                        {c.category}: {formatPercent(c.rate)}
+                        {humanize(c.category)}: {formatPercent(c.rate)}
                       </span>
                     ))}
                 </td>

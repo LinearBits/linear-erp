@@ -1,5 +1,6 @@
 import { useEffect, useEffectEvent, useRef } from 'react';
 import { cn, Field, INPUT_CLS } from '@linearbits/sdk/ui';
+import { collectPages } from '@erp/kit/collectPages';
 import { listEntities } from '@erp-platform/api/client';
 import { useErpResource } from '@erp-platform/api/useErpResource';
 
@@ -14,13 +15,18 @@ export function ComposerVariantSelect({
 }) {
   const autoPickedFor = useRef('');
   const variants = useErpResource(`entity:ProductVariant:composer:${productId}`, (signal) =>
-    listEntities('ProductVariant', {
-      size: 100,
-      sort: 'name',
-      filter: { product_id: productId, is_active: true },
-      fields: ['id', 'name', 'sku'],
-      signal,
-    }),
+    collectPages(
+      (page, size) =>
+        listEntities('ProductVariant', {
+          page,
+          size,
+          sort: 'name',
+          filter: { product_id: productId, is_active: true },
+          fields: ['id', 'name', 'sku'],
+          signal,
+        }),
+      { maxPages: Infinity },
+    ),
   );
   const rows = variants.data?.items ?? [];
   const applyAuto = useEffectEvent((id: string) => {

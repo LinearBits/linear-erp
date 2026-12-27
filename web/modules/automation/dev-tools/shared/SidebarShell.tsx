@@ -37,7 +37,7 @@ const RAIL_BUTTON =
 export const SIDEBAR_FIELD =
   'h-9 w-full min-w-0 rounded-lg border border-edge bg-panel2 px-2.5 text-[12px] outline-none transition focus:border-[var(--eh)]';
 const SIDEBAR_BUTTON_SHAPE =
-  'inline-flex h-8 items-center justify-center gap-1.5 rounded-lg border bg-panel px-2.5 text-[11px] font-semibold transition hover:-translate-y-px';
+  'inline-flex h-8 items-center justify-center gap-1.5 rounded-lg border bg-panel px-2.5 text-[12px] font-semibold transition hover:-translate-y-px';
 export const SIDEBAR_BUTTON = `${SIDEBAR_BUTTON_SHAPE} border-edge text-ink2 hover:border-[var(--eh)] hover:text-[var(--eh-ink)]`;
 const SIDEBAR_DANGER_BUTTON = `${SIDEBAR_BUTTON_SHAPE} border-bad/30 text-bad hover:border-bad`;
 
@@ -271,7 +271,7 @@ export function DataBackupPanel({
 
   return (
     <PanelShell title="Settings & data" icon={Settings2Icon} onClose={onClose}>
-      <p className="text-[11px] text-ink3">{description}</p>
+      <p className="text-[12px] text-ink3">{description}</p>
       <div className="mt-3 grid gap-1.5">
         <button tabIndex={0} className={SIDEBAR_BUTTON} type="button" onClick={exportData}>
           <DownloadIcon size={13} /> Export backup (.json)
@@ -297,7 +297,7 @@ export function DataBackupPanel({
         />
         <p
           role="status"
-          className={`text-[11px] empty:sr-only ${importMessage?.failed ? 'text-bad' : 'text-[var(--eh-ink)]'}`}
+          className={`text-[12px] empty:sr-only ${importMessage?.failed ? 'text-bad' : 'text-[var(--eh-ink)]'}`}
         >
           {importMessage?.text}
         </p>

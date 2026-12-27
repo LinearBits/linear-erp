@@ -58,7 +58,10 @@ export function LogQuote({
   const [saving, setSaving] = useState(false);
   const [missing, setMissing] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
-  const chosen = supplier && suppliers.includes(supplier) ? supplier : (suppliers[0] ?? '');
+  // Someone else can log the chosen supplier's quote while prices are typed:
+  // those prices are not the next supplier's, so none is chosen for them.
+  const taken = supplier !== '' && !suppliers.includes(supplier);
+  const chosen = taken ? '' : supplier || (suppliers[0] ?? '');
   const total = lines.reduce((s, l) => s + (Number(prices[l.key]) || 0) * l.quantity, 0);
   const dirty =
     Object.values(prices).some((price) => price.trim() !== '') ||
@@ -85,7 +88,7 @@ export function LogQuote({
 
   const submit = async (event: FormEvent) => {
     event.preventDefault();
-    if (saving) return;
+    if (saving || !chosen) return;
     const built = quotationItems(lines, prices);
     if ('missing' in built) {
       if (built.missing === missing) focusFirstInvalid(formRef.current);
@@ -130,14 +133,28 @@ export function LogQuote({
       description="Suppliers still to reply; enter the unit price they quoted for each line."
       padded
     >
-      <ErpStack as="form" tight ref={formRef} onSubmit={(e) => void submit(e)}>
+      <ErpStack
+        as="form"
+        tight
+        ref={formRef}
+        onSubmit={(e) => void submit(e)}
+        onChangeCapture={() => {
+          if (!supplier) setSupplier(chosen);
+        }}
+      >
         <ErpGrid min="11rem" fit>
           <Field label="Supplier" required dense>
             <select
               className={INPUT_CLS}
               value={chosen}
               onChange={(e) => setSupplier(e.target.value)}
+              required
             >
+              {taken && (
+                <option value="" disabled>
+                  Choose a supplier
+                </option>
+              )}
               {suppliers.map((sid) => (
                 <option key={sid} value={sid}>
                   {supplierLabel(sid)}
@@ -221,6 +238,11 @@ export function LogQuote({
             );
           })}
         </ul>
+        {taken && !saving && (
+          <ErpFormError>
+            {`${supplierLabel(supplier)} already has a quote. Choose the supplier these prices came from.`}
+          </ErpFormError>
+        )}
         {error && <ErpFormError>{error}</ErpFormError>}
         <div className="flex flex-wrap items-center justify-end gap-2">
           <span className={cn(chromeText.sm, 'erp-num me-auto text-ink2')}>

@@ -106,6 +106,15 @@ describe('ImportWizardPage', () => {
     expect(document.activeElement?.textContent).toContain('Columns');
   });
 
+  it('reads the Arabic names of a file Excel saved in the Windows code page', async () => {
+    const { container } = renderWizard();
+    const bytes = [...new TextEncoder().encode('Name\n'), 0xc3, 0xd1, 0xd2, 0x0a];
+    fireEvent.change(container.querySelector('input[type="file"]')!, {
+      target: { files: [new File([new Uint8Array(bytes)], 'customers.csv')] },
+    });
+    expect(await screen.findByText(/أرز/)).toBeTruthy();
+  });
+
   it('checks the rows on the server, starts the import and shows how it went', async () => {
     let current = run();
     serve(() => current);

@@ -120,15 +120,16 @@ func (s *DefaultService) replayProcessedReturn(ctx context.Context, repo pluginc
 		return nil, err
 	}
 	out := &ProcessReturnResponse{
-		Success:       true,
-		Idempotent:    true,
-		ReturnID:      returnID,
-		ReturnNumber:  crud.Stringify(ret["return_number"]),
-		Return:        ret,
-		NetRefund:     netRefund,
-		TaxRefund:     taxRefund,
-		RestockingFee: restockingFee,
-		JournalStatus: crud.Stringify(payload["journal_status"]),
+		Success:              true,
+		Idempotent:           true,
+		ReturnID:             returnID,
+		ReturnNumber:         crud.Stringify(ret["return_number"]),
+		Return:               ret,
+		NetRefund:            netRefund,
+		TaxRefund:            taxRefund,
+		RestockingFee:        restockingFee,
+		RestockingFeePercent: conv.ToFloat64(payload["restocking_fee_percent"]),
+		JournalStatus:        crud.Stringify(payload["journal_status"]),
 	}
 	refundItems := conv.ExtractItems(payload["refunds"])
 	if payload["refunds"] != nil && refundItems == nil {

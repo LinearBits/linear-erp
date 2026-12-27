@@ -81,6 +81,12 @@
   animation: var(--pt-spin);
 }
 
+.erp-price-tags .catalog-import__scroll {
+  flex: 1;
+  min-height: 160px;
+  overflow: auto;
+}
+
 .erp-price-tags .catalog-import__table {
   width: 100%;
   border-collapse: collapse;

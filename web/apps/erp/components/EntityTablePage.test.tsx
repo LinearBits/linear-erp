@@ -604,6 +604,29 @@ describe('EntityTablePage views', () => {
     expect(within(step).getByRole('textbox')).toHaveProperty('value', 'Late');
   });
 
+  it('asks for the name before a person’s record is deleted, and a plain question for others', async () => {
+    vi.mocked(erpRequest).mockResolvedValue({});
+    const view = renderPage(
+      defineEntitySurface({ ...deletable, entity: 'JobApplication', noun: 'Application' }),
+      '/?record=o2',
+    );
+    fireEvent.click(await screen.findByRole('button', { name: 'Delete' }));
+    const dialog = await screen.findByRole('alertdialog');
+    const confirm = within(dialog).getByRole<HTMLButtonElement>('button', {
+      name: 'Delete application',
+    });
+    expect(confirm.disabled).toBe(true);
+    fireEvent.change(within(dialog).getByRole('textbox'), { target: { value: 'Order 2' } });
+    expect(confirm.disabled).toBe(false);
+    view.unmount();
+
+    renderPage(deletable, '/?record=o2');
+    fireEvent.click(await screen.findByRole('button', { name: 'Delete' }));
+    const plain = await screen.findByRole('alertdialog');
+    expect(within(plain).queryByRole('textbox')).toBeNull();
+    expect(within(plain).getByRole('button', { name: 'Delete order' })).toBeTruthy();
+  });
+
   it('says a linked record is gone, with a way back and nothing to retry', async () => {
     vi.mocked(getEntity).mockRejectedValueOnce(new ErpApiError('Not found', 404));
     renderPage(deletable, '/?record=o99');

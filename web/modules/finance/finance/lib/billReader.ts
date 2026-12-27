@@ -2,6 +2,7 @@ import { createEntity, erpRequest, listEntities, sendErpFile } from '@erp-platfo
 import { addAttachment } from '@erp-platform/api/attachments';
 import type { ErpEntityField } from '@erp/kit/entity';
 import { ErpApiError, unwrapData } from '@erp-platform/api/http';
+import { invalidateErpResources } from '@erp-platform/api/useErpResource';
 import { bookingFields, suggestedBooking, type Booking, type LastBooking } from './billBooking';
 
 /** One line of a bill as printed. A figure the document does not show is null. */
@@ -381,6 +382,7 @@ export async function saveBill(
         () => false,
       )
     : false;
+  invalidateErpResources('entity:Invoice:');
   return {
     id: created.id,
     subtotal: figure(created['subtotal']),

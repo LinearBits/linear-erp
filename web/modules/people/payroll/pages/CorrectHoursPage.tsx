@@ -7,6 +7,7 @@ import { formatMoney, formatQuantity } from '@erp/kit/format';
 import { callErpFunction } from '@erp-platform/api/client';
 import { invalidateErpResources } from '@erp-platform/api/useErpResource';
 import { useQueryParam } from '@erp/hooks/useQueryParam';
+import { useUnsavedChanges } from '@erp/components/UnsavedChanges';
 import { ErpFormError } from '@erp/components/ErpFormError';
 import { ErpPage } from '@erp/components/ErpPage';
 import { ErpSection, ErpStack, ErpToolbar } from '@erp/components/PageKit';
@@ -179,12 +180,12 @@ function CorrectionForm({
   readonly onSaved: (result: Corrected) => void;
 }) {
   const toast = useToast();
-  const [hours, setHours] = useState(() =>
-    suggested !== '' && num(suggested) !== paid.hours ? String(num(suggested)) : '',
-  );
+  const start = suggested !== '' && num(suggested) !== paid.hours ? String(num(suggested)) : '';
+  const [hours, setHours] = useState(start);
   const [reason, setReason] = useState('');
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  useUnsavedChanges(hours !== start || Boolean(reason.trim()));
   const typed = hours.trim() === '' ? null : Number(hours);
   const wrongHours =
     typed !== null && (!Number.isFinite(typed) || typed < 0 || typed > 24)

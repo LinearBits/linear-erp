@@ -61,7 +61,7 @@ export function StaffBadgeCardSheet({
           </div>
           <div className="flex items-center gap-1 rounded-[var(--radius)] border border-border-default bg-surface-75 px-2 py-1">
             <code className="font-mono text-[0.6875rem] text-ink3">{payload}</code>
-            <CopyButton value={payload} label="Copy badge QR payload" />
+            <CopyButton value={payload} label="Copy the badge code" />
           </div>
         </div>
       )}

@@ -39,6 +39,7 @@ import {
   type BarcodeHit,
   type VariantImportResult,
 } from '../lib/variantImport';
+import { IMPORT_TIMEOUT_MS } from '../lib/productImportRun';
 import { Barcode } from '../components/Barcode';
 import { isPlainClick } from '../components/links';
 
@@ -179,9 +180,14 @@ export default function VariantImportPage() {
     setBusy(true);
     setLastResult(null);
     try {
-      const res = await callErpFunction<VariantImportResult>('importVariantsFromCsv', {
-        variants: variantImportPayload(parsedRows, productId),
-      });
+      const res = await callErpFunction<VariantImportResult>(
+        'importVariantsFromCsv',
+        {
+          variants: variantImportPayload(parsedRows, productId),
+        },
+        undefined,
+        { timeoutMs: IMPORT_TIMEOUT_MS },
+      );
       setLastResult(res);
       if (res.created === parsedRows.length && importToast(res).tone === 'success') {
         setImported({ csv, productId });
@@ -206,7 +212,7 @@ export default function VariantImportPage() {
       icon={UploadIcon}
       eyebrow="Catalog"
       title="Import variants"
-      description="Validate barcodes and import product variants transactionally from CSV, then print their barcode labels."
+      description="Add many product variants from a spreadsheet and print their barcode labels. A row with a problem is skipped and stays in the box for you to fix."
       actions={
         <ButtonLink
           to={labelsPath}
@@ -224,7 +230,7 @@ export default function VariantImportPage() {
       {prompt}
       <ErpColumns cols={2}>
         <ErpSection
-          title="Bulk CSV variant importer"
+          title="Import variants"
           padded
           landmark
           bodyClassName="flex flex-col gap-[var(--erp-gap,0.75rem)]"

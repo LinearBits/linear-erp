@@ -1,7 +1,7 @@
 /**
  * @vitest-environment happy-dom
  */
-import { cleanup, render, screen } from '@testing-library/react';
+import { cleanup, fireEvent, render, screen } from '@testing-library/react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { PrintableEmployeeCardSheet } from './PrintableEmployeeCardSheet';
 
@@ -9,7 +9,10 @@ vi.mock('@erp/hooks/useErpSession', () => ({
   useErpCompany: () => ({ id: 'c1', name: 'LinearBits Cairo', isDefault: true }),
 }));
 
-afterEach(cleanup);
+afterEach(() => {
+  cleanup();
+  vi.unstubAllGlobals();
+});
 
 describe('PrintableEmployeeCardSheet', () => {
   it('renders employee badge identity, code, company header, and print action', () => {
@@ -33,6 +36,11 @@ describe('PrintableEmployeeCardSheet', () => {
     expect(screen.getByText('Nadia Hassan')).toBeTruthy();
     expect(screen.getByText('Operations Lead')).toBeTruthy();
     expect(screen.getAllByText('EMP-042').length).toBeGreaterThanOrEqual(1);
-    expect(screen.getByRole('button', { name: 'Print badge' })).toBeTruthy();
+
+    // The styled page prints: a bare frame would drop the card's look.
+    const print = vi.fn();
+    vi.stubGlobal('print', print);
+    fireEvent.click(screen.getByRole('button', { name: 'Print badge' }));
+    expect(print).toHaveBeenCalledOnce();
   });
 });

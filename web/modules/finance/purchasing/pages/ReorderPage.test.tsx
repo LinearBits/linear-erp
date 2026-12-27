@@ -285,6 +285,25 @@ describe('ReorderPage', () => {
     );
   });
 
+  it('names the supplier left out when every order is drafted at once', async () => {
+    mocks.suggestions = [
+      MUG,
+      { ...MUG, key: 'north|p2|', productId: 'p2', name: 'Cup', warehouseId: 'north' },
+    ];
+    mocks.callErpFunction.mockResolvedValueOnce({
+      orders: [{ id: 'po-1', order_number: 'PO-1', supplier_id: 's1', lines: 1 }],
+      skipped: [{ supplier_id: 's1', items: 1, reason: 'Cup is not purchasable' }],
+    });
+    renderPage();
+    fireEvent.click(screen.getByRole('button', { name: 'Draft all 2 orders' }));
+    await waitFor(() =>
+      expect(screen.getByRole('alert').textContent).toBe(
+        'Not drafted: Acme Supplies (Cup is not purchasable).',
+      ),
+    );
+    expect(screen.getByText('Draft PO-1 created.')).toBeTruthy();
+  });
+
   it('offers to move stock before buying it', () => {
     mocks.suggestions = [];
     mocks.transfers = [

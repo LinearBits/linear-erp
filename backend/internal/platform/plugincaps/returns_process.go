@@ -26,8 +26,11 @@ type ValidateReturnRequest struct {
 	ApprovalToken    string `json:"approval_token"`
 	// RestockingFeePercent can raise the policy fee; lowering it needs a
 	// caller who may approve POS exceptions (supervisor/manager).
-	RestockingFeePercent float64          `json:"restocking_fee_percent"`
-	Items                []ReturnItemItem `json:"items"`
+	RestockingFeePercent float64 `json:"restocking_fee_percent"`
+	// RestockingFeeGiven marks RestockingFeePercent as decided by a person, so
+	// 0 waives the policy fee and a caller who may not lower it is refused.
+	RestockingFeeGiven bool             `json:"-"`
+	Items              []ReturnItemItem `json:"items"`
 	// SkipRefundAuthority leaves the role refund-limit check to the caller
 	// (processReturn, which also accepts a manager's refund approval).
 	SkipRefundAuthority bool `json:"-"`
