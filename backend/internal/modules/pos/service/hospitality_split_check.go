@@ -67,9 +67,11 @@ func (s *DefaultService) SplitCheckBySeat(ctx context.Context, req SplitCheckReq
 	}
 
 	if strings.TrimSpace(req.Currency) == "" {
-		if base, err := s.companyBaseCurrency(ctx); err == nil && base != "" {
-			req.Currency = base
+		base, err := s.companyBaseCurrency(ctx)
+		if err != nil {
+			return nil, err
 		}
+		req.Currency = base
 	}
 	decimals := money.Decimals(req.Currency)
 	mode := strings.ToLower(strings.TrimSpace(req.Mode))

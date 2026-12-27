@@ -12,11 +12,13 @@ import (
 	"github.com/LinearBits/linear-erp/internal/modules/reports/types"
 	"github.com/LinearBits/linear-erp/internal/pkg/companyday"
 	"github.com/LinearBits/linear-erp/internal/pkg/conv"
+	"github.com/LinearBits/linear-erp/internal/pkg/money"
 	"github.com/LinearBits/linear-erp/internal/pkg/packs"
 	"github.com/LinearBits/linear-erp/internal/platform/crud"
 	apperr "github.com/LinearBits/linear-erp/internal/platform/errors"
 	"github.com/LinearBits/linear-erp/internal/platform/logging"
 	"github.com/LinearBits/linear-erp/internal/platform/observability"
+	"github.com/LinearBits/linear-erp/internal/platform/plugincaps"
 )
 
 const (
@@ -310,6 +312,10 @@ func (s *DefaultReportService) GetBillMatching(ctx context.Context, req BillMatc
 	}
 	loc := s.companyLocation(ctx, resolved.CompanyID)
 	today := calendarDay(time.Now(), loc)
+	base, err := plugincaps.CompanyCurrency(ctx, s.repo, resolved.CompanyID)
+	if err != nil {
+		return nil, err
+	}
 
 	billFilters := map[string]any{"invoice_type": "purchase", "status": map[string]any{"$in": openBillStatuses}, "is_opening": false, "__fields": matchBillFields}
 	for k, v := range scope {
@@ -365,6 +371,8 @@ func (s *DefaultReportService) GetBillMatching(ctx context.Context, req BillMatc
 	out := &BillMatching{AsOf: today.Format(time.DateOnly), Tolerance: tolerance, Bills: []BillMatch{}}
 	matches := make([]BillMatch, 0, len(bills))
 	for _, row := range bills {
+		currency := strings.ToUpper(strings.TrimSpace(crud.Stringify(row["currency"])))
+		decimals := money.Decimals(firstNonEmpty(currency, base))
 		match := BillMatch{
 			BillID:       crud.Stringify(row["id"]),
 			Number:       firstNonEmpty(crud.Stringify(row["invoice_number"]), crud.Stringify(row["reference"])),
@@ -372,8 +380,8 @@ func (s *DefaultReportService) GetBillMatching(ctx context.Context, req BillMatc
 			SupplierName: crud.Stringify(row["supplier_name"]),
 			SupplierRef:  crud.Stringify(row["supplier_invoice_ref"]),
 			Status:       strings.ToLower(crud.Stringify(row["status"])),
-			Currency:     strings.ToUpper(crud.Stringify(row["currency"])),
-			Total:        round2(conv.ToFloat64(row["total"])),
+			Currency:     currency,
+			Total:        money.Round(conv.ToFloat64(row["total"]), decimals),
 			ReceiptID:    crud.Stringify(row["goods_receipt_id"]),
 		}
 		if day, ok := rowDay(row, loc, "invoice_date"); ok {
@@ -385,7 +393,7 @@ func (s *DefaultReportService) GetBillMatching(ctx context.Context, req BillMatc
 		case receipt == nil:
 			// Nothing received to hold it against: the bill's own lines, so
 			// the reader sees what it charges.
-			match.LinesMatch = MatchLines(lines, nil, tolerance)
+			match.LinesMatch = MatchLines(lines, nil, tolerance, decimals)
 			match.Verdict = MatchNoReceipt
 			for i := range match.Lines {
 				match.Lines[i].Issues, match.Lines[i].Exception = []string{}, false
@@ -405,7 +413,7 @@ func (s *DefaultReportService) GetBillMatching(ctx context.Context, req BillMatc
 				match.EarlierBills++
 				earlier = append(earlier, billLines(other)...)
 			}
-			match.LinesMatch = MatchLines(lines, LessBilled(received, earlier), tolerance)
+			match.LinesMatch = MatchLines(lines, LessBilled(received, earlier), tolerance, decimals)
 			if received := strings.ToUpper(crud.Stringify(receipt["currency"])); received != "" && match.Currency != "" && received != match.Currency {
 				match.Verdict = MatchCurrency
 			}

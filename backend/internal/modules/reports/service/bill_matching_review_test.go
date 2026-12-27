@@ -15,7 +15,7 @@ func TestLessBilled_AReceiptBilledOnceLeavesNothingForASecondBill(t *testing.T) 
 		t.Fatal("the receipt's own lines were changed")
 	}
 	// A second bill for the same ten is all over-billed, at the right price.
-	second := MatchLines([]MatchBillLine{billedLine("paper", 10, 100)}, left, MatchTolerance{})
+	second := MatchLines([]MatchBillLine{billedLine("paper", 10, 100)}, left, MatchTolerance{}, 2)
 	paper := second.Lines[0]
 	if second.Verdict != MatchQuantity || paper.Received != 0 || paper.OrderedPrice != 100 ||
 		len(paper.Issues) != 1 || paper.Issues[0] != IssueOverBilled {
@@ -23,7 +23,7 @@ func TestLessBilled_AReceiptBilledOnceLeavesNothingForASecondBill(t *testing.T) 
 	}
 	// Two part bills of six each: the second finds four left.
 	part := LessBilled(receipt, []MatchBillLine{billedLine("paper", 6, 100)})
-	if got := MatchLines([]MatchBillLine{billedLine("paper", 6, 100)}, part, MatchTolerance{}); got.Lines[0].Received != 4 ||
+	if got := MatchLines([]MatchBillLine{billedLine("paper", 6, 100)}, part, MatchTolerance{}, 2); got.Lines[0].Received != 4 ||
 		got.Lines[0].Issues[0] != IssueOverBilled {
 		t.Fatalf("second part bill = %+v", got.Lines[0])
 	}
@@ -40,7 +40,7 @@ func TestReceiptMatchUsesAllocatedNetPrice(t *testing.T) {
 	record := map[string]any{"items": []any{map[string]any{
 		"product_id": "paper", "quantity": 1, "unit_cost": 1.0 / 3, "bill_amount": 0.34,
 	}}}
-	if match := MatchLines([]MatchBillLine{billedLine("paper", 1, 0.34)}, receiptLines(record, nil), MatchTolerance{}); match.Verdict != MatchOK || match.Variance != 0 {
+	if match := MatchLines([]MatchBillLine{billedLine("paper", 1, 0.34)}, receiptLines(record, nil), MatchTolerance{}, 2); match.Verdict != MatchOK || match.Variance != 0 {
 		t.Fatalf("allocated bill match = %+v", match)
 	}
 	item := record["items"].([]any)[0].(map[string]any)
@@ -101,17 +101,17 @@ func TestBillLines_PriceIsOnTheReceiptsBasis(t *testing.T) {
 func TestMatchLines_ASmallPriceRiseOnALargeQuantityIsARise(t *testing.T) {
 	bill := []MatchBillLine{billedLine("screws", 100000, 0.014)}
 	receipt := []MatchReceiptLine{received("screws", 100000, 0.010, 100000)}
-	got := MatchLines(bill, receipt, MatchTolerance{})
+	got := MatchLines(bill, receipt, MatchTolerance{}, 2)
 	if got.Verdict != MatchPrice || got.Variance != 400 || got.Lines[0].Issues[0] != IssuePriceAbove {
 		t.Fatalf("0.010 billed at 0.014 = %+v", got)
 	}
 	// The same four thousandths on one box is rounding.
-	one := MatchLines([]MatchBillLine{billedLine("box", 1, 12.004)}, []MatchReceiptLine{received("box", 1, 12, 1)}, MatchTolerance{})
+	one := MatchLines([]MatchBillLine{billedLine("box", 1, 12.004)}, []MatchReceiptLine{received("box", 1, 12, 1)}, MatchTolerance{}, 2)
 	if one.Verdict != MatchOK {
 		t.Fatalf("12.00 billed at 12.004 = %+v", one)
 	}
 	// A tolerance is a share of the line's value.
-	within := MatchLines(bill, receipt, MatchTolerance{PricePercent: 50})
+	within := MatchLines(bill, receipt, MatchTolerance{PricePercent: 50}, 2)
 	if within.Verdict != MatchOK {
 		t.Fatalf("40%% over with 50%% allowed = %+v", within)
 	}

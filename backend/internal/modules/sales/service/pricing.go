@@ -71,7 +71,7 @@ func (e *PricingEngine) ResolvePriceWithPrefetch(
 		var getErr error
 		rawProduct, getErr = e.productRecord(ctx, productID)
 		if getErr != nil {
-			return nil, apperr.NotFound("product", productID)
+			return nil, catalogReadError(getErr, "product", productID)
 		}
 	}
 	product, err := conv.ToStructResult[types.Product](rawProduct)
@@ -83,9 +83,11 @@ func (e *PricingEngine) ResolvePriceWithPrefetch(
 	if req.VariantID != "" {
 		rawVariant := pf.variants[req.VariantID]
 		if rawVariant == nil {
-			if fetched, vErr := e.variantRecord(ctx, req.VariantID); vErr == nil {
-				rawVariant = fetched
+			fetched, vErr := e.variantRecord(ctx, req.VariantID)
+			if vErr != nil {
+				return nil, catalogReadError(vErr, "product_variant", req.VariantID)
 			}
+			rawVariant = fetched
 		}
 		// A variant that does not exist, or is another product's, is not
 		// priced as the bare product: the caller named the wrong thing.
@@ -113,7 +115,9 @@ func (e *PricingEngine) ResolvePriceWithPrefetch(
 			custRaw = pf.customer
 		}
 		if custRaw == nil {
-			custRaw = e.customerPricingRecord(ctx, customerID)
+			if custRaw, err = e.customerPricingRecord(ctx, customerID); err != nil {
+				return nil, err
+			}
 		}
 		if custRaw != nil {
 			groupID, priceListID := customerPricingFields(custRaw)
@@ -211,7 +215,7 @@ func customerPricingRow(info *plugincaps.CustomerInfo) map[string]any {
 
 // customerPricingRecord is the customer's group and price list, read once per
 // request; nil when the customer cannot be read.
-func (e *PricingEngine) customerPricingRecord(ctx context.Context, customerID string) map[string]any {
+func (e *PricingEngine) customerPricingRecord(ctx context.Context, customerID string) (map[string]any, error) {
 	row, err := cachedRow(ctx, "CustomerPricing", customerID, func() (map[string]any, error) {
 		info, err := e.customerLookup.GetCustomer(ctx, customerID)
 		if err != nil || info == nil {
@@ -219,10 +223,19 @@ func (e *PricingEngine) customerPricingRecord(ctx context.Context, customerID st
 		}
 		return customerPricingRow(info), nil
 	})
-	if err != nil {
-		return nil
+	if apperr.IsClientStatus(err) {
+		return nil, nil
 	}
-	return row
+	return row, err
+}
+
+// catalogReadError tells a product nobody has from one that could not be read:
+// the second is worth another try, and "not found" would say it is not.
+func catalogReadError(err error, entity, id string) error {
+	if apperr.IsClientStatus(err) {
+		return apperr.NotFound(entity, id)
+	}
+	return err
 }
 
 // loadActivePriceListData reads the tenant's active, effective price lists.

@@ -143,7 +143,11 @@ func (s *DefaultService) returnWarehouse(ctx context.Context, saleRow map[string
 		if strings.TrimSpace(id) == "" || s.posLookup == nil {
 			continue
 		}
-		if reg, err := s.posLookup.GetRegister(ctx, id); err == nil && reg != nil {
+		reg, err := s.posLookup.GetRegister(ctx, id)
+		if err != nil && !apperr.IsClientStatus(err) {
+			return "", err
+		}
+		if err == nil && reg != nil {
 			if w := strings.TrimSpace(crud.Stringify(reg["warehouse_id"])); w != "" {
 				return w, nil
 			}

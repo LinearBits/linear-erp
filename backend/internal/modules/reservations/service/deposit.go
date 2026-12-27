@@ -116,7 +116,11 @@ func (s *Service) GetDeposit(ctx context.Context, req DepositRequest) (*Deposit,
 		Note: conv.AsString(row["deposit_note"]),
 	}
 	if paymentID := conv.AsString(row["deposit_payment_id"]); paymentID != "" {
-		if port, err := s.deposits(ctx); err == nil {
+		port, ok, err := pluginkit.ResolveOptional(ctx, s.deps.Registry, pluginkit.VisitDepositsCapability)
+		if err != nil {
+			return nil, err
+		}
+		if ok {
 			if out.PaidWith, err = port.PaidWith(ctx, paymentID); err != nil && !apperr.IsNotFound(err) {
 				return nil, err
 			}

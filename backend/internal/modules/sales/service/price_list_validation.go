@@ -78,12 +78,14 @@ func validatePriceListRecord(ctx context.Context, repo plugincaps.CRUDPort, row 
 			companyID = tenant.FromContext(ctx).CompanyID
 		}
 		if companyID != "" {
-			if base, err := plugincaps.CompanyCurrency(ctx, repo, companyID); err == nil {
-				if base = strings.ToUpper(strings.TrimSpace(base)); base != "" && base != currency {
-					return apperr.Validation(fmt.Sprintf(
-						"a price list is in the company currency (%s): prices in %s would be charged as %s", base, currency, base,
-					)).WithDetails(map[string]any{"field": "currency"})
-				}
+			base, err := plugincaps.CompanyCurrency(ctx, repo, companyID)
+			if err != nil {
+				return err
+			}
+			if base = strings.ToUpper(strings.TrimSpace(base)); base != "" && base != currency {
+				return apperr.Validation(fmt.Sprintf(
+					"a price list is in the company currency (%s): prices in %s would be charged as %s", base, currency, base,
+				)).WithDetails(map[string]any{"field": "currency"})
 			}
 		}
 	}

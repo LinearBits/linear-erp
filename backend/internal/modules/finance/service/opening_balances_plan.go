@@ -330,7 +330,10 @@ func (s *DefaultService) planOpeningDocuments(ctx context.Context, resolved tena
 	if err != nil {
 		return err
 	}
-	base, settings := s.companyFinanceSettings(ctx, resolved.CompanyID)
+	base, settings, err := s.companyFinanceSettings(ctx, resolved.CompanyID)
+	if err != nil {
+		return err
+	}
 	rates := map[string]documentFX{}
 	seen := map[string]bool{}
 	for i, d := range p.documents {

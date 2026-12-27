@@ -110,7 +110,7 @@ func TestScoreCustomers(t *testing.T) {
 		{CustomerID: "", Orders: 3, Spent: 99, First: isoDate("2026-05-01"), Last: isoDate("2026-06-01")},
 		{CustomerID: "refunded-all", Orders: 0, Spent: 0},
 	}
-	scores, summary := ScoreCustomers(purchases, insightsToday, 365)
+	scores, summary := ScoreCustomers(purchases, insightsToday, 365, 2)
 	if len(scores) != 5 || summary.Customers != 5 {
 		t.Fatalf("scored %d customers (summary %d), want 5", len(scores), summary.Customers)
 	}
@@ -197,7 +197,7 @@ func TestScoreCustomersOneTimeBuyersAreNotFrequent(t *testing.T) {
 	for _, id := range []string{"a", "b", "c", "d", "e", "f", "g", "h"} {
 		purchases = append(purchases, bought("once-"+id, 1, 60, "2026-05-10", "2026-05-10"))
 	}
-	scores, _ := ScoreCustomers(purchases, insightsToday, 365)
+	scores, _ := ScoreCustomers(purchases, insightsToday, 365, 2)
 	for _, score := range scores {
 		if score.Orders == 1 && (score.Frequency != 1 || score.Segment == SegmentLoyal || score.Segment == SegmentChampions) {
 			t.Fatalf("%s bought once: frequency %d, segment %s", score.CustomerID, score.Frequency, score.Segment)
@@ -217,7 +217,7 @@ func TestScoreCustomersTwoClosePurchasesAreNotARhythm(t *testing.T) {
 		bought("monthly-b", 5, 500, "2026-07-05", "2026-11-05"),
 		bought("monthly-c", 7, 700, "2026-05-10", "2026-11-10"),
 	}
-	scores, summary := ScoreCustomers(purchases, insightsToday, 365)
+	scores, summary := ScoreCustomers(purchases, insightsToday, 365, 2)
 	twice := scoreOf(t, scores, "twice")
 	// The gaps are 1, 30.6, 30.67 and 30.75 days: the typical one is 30.63,
 	// and one gap of a day is blended with two of those.
@@ -236,7 +236,7 @@ func TestScoreCustomersSharesIgnoreNetRefunds(t *testing.T) {
 		bought("buyer", 4, 800, "2026-08-01", "2026-11-20"),
 		bought("other", 2, 200, "2026-09-01", "2026-11-01"),
 		bought("refunded", 1, -600, "2026-10-01", "2026-10-01"),
-	}, insightsToday, 365)
+	}, insightsToday, 365, 2)
 	if len(scores) != 3 || summary.Spent != 400 {
 		t.Fatalf("scored %d, spent %v", len(scores), summary.Spent)
 	}
@@ -261,7 +261,7 @@ func TestScoreCustomersWithoutRepeatBuyers(t *testing.T) {
 	scores, summary := ScoreCustomers([]Purchases{
 		bought("a", 1, 100, "2026-11-01", "2026-11-01"),
 		bought("b", 1, 50, "2026-03-01", "2026-03-01"),
-	}, insightsToday, 90)
+	}, insightsToday, 90, 2)
 	if summary.TypicalGapDays != 0 || summary.Repeat != 0 || summary.RepeatRate != 0 {
 		t.Fatalf("summary = %+v", summary)
 	}
@@ -273,7 +273,7 @@ func TestScoreCustomersWithoutRepeatBuyers(t *testing.T) {
 		t.Fatalf("b = %+v", b)
 	}
 
-	empty, none := ScoreCustomers(nil, insightsToday, 365)
+	empty, none := ScoreCustomers(nil, insightsToday, 365, 2)
 	if len(empty) != 0 || empty == nil || none.Customers != 0 || len(none.Segments) != len(ValueSegments) {
 		t.Fatalf("empty = %v, %+v", empty, none)
 	}
@@ -300,5 +300,13 @@ func TestWinBack(t *testing.T) {
 	}
 	if none := WinBack(scores[:1], 5); none == nil || len(none) != 0 {
 		t.Fatalf("nobody at risk = %v", none)
+	}
+}
+
+func TestScoreCustomers_KeepsTheCurrencysThirdDecimal(t *testing.T) {
+	day := isoDate("2026-11-20")
+	scores, summary := ScoreCustomers([]Purchases{{CustomerID: "a", Orders: 2, Spent: 12.345, First: day, Last: day}}, isoDate("2026-12-01"), 365, 3)
+	if scores[0].Spent != 12.345 || scores[0].AverageOrder != 6.173 || summary.Spent != 12.345 {
+		t.Fatalf("a Kuwaiti shop reads %+v, %+v", scores[0], summary)
 	}
 }

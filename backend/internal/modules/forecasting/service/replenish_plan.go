@@ -296,7 +296,7 @@ func assemblePlan(
 			Stale:         len(m.periods) > 0 && m.periods[len(m.periods)-1].End.Before(today),
 			SpreadUnknown: m.sigma == nil,
 			Urgency:       plan.Urgency, SuggestedQuantity: plan.SuggestedQuantity,
-			SuggestedValue: round2(plan.SuggestedQuantity * f.UnitCost), Expedite: plan.Expedite, Capped: plan.Capped,
+			SuggestedValue: round4(plan.SuggestedQuantity * f.UnitCost), Expedite: plan.Expedite, Capped: plan.Capped,
 			OnHand: round4(in.OnHand), Reserved: round4(in.Reserved), Available: plan.Available,
 			OnOrder: plan.OnOrder, OnOrderShare: round4(share),
 			OverdueOnOrder: plan.OverdueOnOrder, UndatedOnOrder: plan.UndatedOnOrder,

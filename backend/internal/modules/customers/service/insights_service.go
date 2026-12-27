@@ -151,7 +151,11 @@ func (s *Insights) customerInsights(ctx context.Context, req CustomerInsightsReq
 			CustomerID: row.CustomerID, Orders: int(row.Orders), Spent: row.Spent, First: row.First, Last: row.Last,
 		})
 	}
-	scores, summary := ScoreCustomers(purchases, today, days)
+	decimals, err := plugincaps.CompanyDecimals(ctx, s.deps.CRUD, scope.CompanyID)
+	if err != nil {
+		return nil, err
+	}
+	scores, summary := ScoreCustomers(purchases, today, days, decimals)
 	out.Summary = summary
 
 	best := make([]CustomerScore, 0, limit)
