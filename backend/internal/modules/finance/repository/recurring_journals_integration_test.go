@@ -57,8 +57,7 @@ VALUES ($1, $2::uuid, $3, 'RENT-TPL', 'draft', 'general', 'Monthly rent', $4::js
 	}
 
 	job := NewRecurringJournalJob(pool, nil)
-	job.now = func() time.Time { return time.Date(2026, 9, 25, 12, 0, 0, 0, time.UTC) }
-	today := utcDay(job.now())
+	today := utcDay(time.Date(2026, 9, 25, 12, 0, 0, 0, time.UTC))
 
 	due, err := job.listDueTemplates(ctx, today, "")
 	if err != nil {
