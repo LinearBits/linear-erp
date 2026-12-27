@@ -252,7 +252,7 @@ var knownEventEmitSites = map[events.Type]emitSite{
 	events.ProductPriceChanged:         {file: "modules/catalog/service/price_history.go"},
 
 	events.UserCreated:       {file: "modules/auth/users/create.go"},
-	events.UserStatusChanged: {file: "modules/auth/users/update.go"},
+	events.UserStatusChanged: {file: "modules/auth/users/announce.go"},
 	events.EmployeeHired:     {file: employeeService, reach: entityAPICreates},
 	events.EmployeeTerminated: {
 		file:  employeeService,

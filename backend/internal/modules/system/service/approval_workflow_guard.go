@@ -394,20 +394,6 @@ func (a approvalRequests) normalizeUpdate(ctx context.Context, id string, data m
 	return nil
 }
 
-// decidingRole is the caller's role a decision is recorded under: the one that
-// makes them an approver of the request, else the strongest they hold.
-func decidingRole(row map[string]any, scope tenant.Scope) string {
-	required := route.RequiredApproverRoles(row)
-	for _, g := range scope.Grants() {
-		if slices.ContainsFunc(required, func(role string) bool {
-			return approvalchain.RoleSatisfies(role, g.Role, g.BaseRoleType)
-		}) {
-			return g.Role
-		}
-	}
-	return scope.Role
-}
-
 // approvalFigureKeys are the raw_payload entries the approver is shown beside
 // the record: what is being approved and for how much.
 var approvalFigureKeys = []string{"amount", "reference"}
