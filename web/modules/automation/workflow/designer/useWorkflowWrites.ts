@@ -9,7 +9,6 @@ import { turnedOnWords } from '../lib/publication';
 import type { BackendGraph, WorkflowNode } from '../lib/types';
 import {
   errorMessage,
-  getWorkflow,
   isVersionConflict,
   PENDING_STATUS,
   rejectedIssues,
@@ -276,17 +275,7 @@ export function useWorkflowWrites({
     setPublishing(true);
     try {
       if (dirty && !(await save())) return;
-      const outcome = await afterLastWrite(async () => {
-        // The server publishes whatever is stored. A save has just found out that this is
-        // what is shown here; without one, somebody else's may have taken its place.
-        const shown =
-          dirty || sameVersion((await getWorkflow(doc.id)).updatedAt, versionRef.current);
-        return shown ? publishWorkflow(doc.id) : null;
-      });
-      if (!outcome) {
-        setConflict(true);
-        return;
-      }
+      const outcome = await afterLastWrite(() => publishWorkflow(doc.id, versionRef.current));
       const { workflow } = outcome;
       const left = adoptPublication(workflow);
       setEnabled(workflow.enabled);

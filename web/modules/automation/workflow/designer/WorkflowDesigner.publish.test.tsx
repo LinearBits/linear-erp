@@ -284,11 +284,12 @@ describe('publishing a workflow', () => {
   });
 
   it('publishes nothing when somebody else has saved the workflow since it was opened', async () => {
-    on('GET /workflows/w1', () => ({ ...DOC, updatedAt: '2026-12-27T09:05:00Z' }));
-    on('POST /workflows/w1/publish', () => ({ workflow: { ...DOC, ...PUBLISHED } }));
+    on('POST /workflows/w1/publish', () => {
+      throw new ErpApiError('workflow was updated by another session', 409, 'conflict');
+    });
     await open({ updatedAt: '2026-12-27T09:00:00Z' });
     await press('Publish');
-    expect(callsOf('POST /workflows/w1/publish')).toEqual([]);
+    expect(callsOf('POST /workflows/w1/publish')).toEqual([{ version: '2026-12-27T09:00:00Z' }]);
     expect(screen.getByText('Someone else saved this workflow since you opened it')).toBeTruthy();
     expect(screen.queryByText(/your unsaved changes here are discarded/)).toBeNull();
     expect(screen.getByRole('button', { name: 'Publish' })).toHaveProperty('disabled', true);
@@ -296,7 +297,7 @@ describe('publishing a workflow', () => {
     expect(reloaded).toHaveBeenCalledTimes(1);
   });
 
-  it('asks nothing before it publishes what it has just saved', async () => {
+  it('publishes the version it has just saved', async () => {
     on('PUT /workflows/w1', () => ({ ...DOC, updatedAt: 'v2' }));
     on('POST /workflows/w1/publish', () => ({ workflow: { ...DOC, ...PUBLISHED } }));
     await open();
@@ -307,6 +308,7 @@ describe('publishing a workflow', () => {
         .map(({ name }) => name)
         .filter((name) => /workflows\/w1(\/publish)?$/.test(name)),
     ).toEqual(['PUT /workflows/w1', 'POST /workflows/w1/publish']);
+    expect(callsOf('POST /workflows/w1/publish')).toEqual([{ version: 'v2' }]);
   });
 
   it('leads to the step a refused version fails on', async () => {

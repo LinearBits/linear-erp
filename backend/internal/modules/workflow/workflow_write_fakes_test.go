@@ -93,3 +93,14 @@ type mockRow struct {
 func (r mockRow) Scan(dest ...any) error {
 	return r.scanFunc(dest...)
 }
+
+// updatableWorkflowPool holds one stored workflow and accepts its update.
+type updatableWorkflowPool struct{ versionedWorkflowPool }
+
+func (p *updatableWorkflowPool) Exec(_ context.Context, sql string, _ ...any) (pgconn.CommandTag, error) {
+	p.execs = append(p.execs, sql)
+	if strings.Contains(sql, "UPDATE workflows") {
+		return pgconn.NewCommandTag("UPDATE 1"), nil
+	}
+	return pgconn.NewCommandTag("DELETE 0"), nil
+}

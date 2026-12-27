@@ -2,9 +2,9 @@ package workflow
 
 import (
 	"context"
-	"encoding/json"
 	"fmt"
 	"log/slog"
+	"time"
 
 	workflowsvc "github.com/LinearBits/linear-erp/internal/modules/workflow/service/workflow"
 	wftypes "github.com/LinearBits/linear-erp/internal/modules/workflow/types"
@@ -24,6 +24,12 @@ type WorkflowPublishResult struct {
 // after enforcing both structural graph checks and live dependency guardrails
 // (enabled modules, published rules/tables/edge functions, valid entities & verbs).
 func (s *Service) SubmitWorkflowForApproval(ctx context.Context, id, summary string) (*coderevision.Revision, error) {
+	return s.submitWorkflow(ctx, id, summary, nil)
+}
+
+// submitWorkflow sends the stored draft. version is the one the caller looked
+// at: another draft than that is a conflict. Nil sends whatever is stored.
+func (s *Service) submitWorkflow(ctx context.Context, id, summary string, version *time.Time) (*coderevision.Revision, error) {
 	wf, err := s.repo.GetWorkflow(ctx, id)
 	if err != nil {
 		return nil, s.rejectDecisionTableMutation(ctx, id, err)
@@ -31,15 +37,11 @@ func (s *Service) SubmitWorkflowForApproval(ctx context.Context, id, summary str
 	if err := s.workflowSvc().MayChangeWorkflow(ctx, wf); err != nil {
 		return nil, err
 	}
-	if err := s.workflowSvc().ValidateWorkflowDefinition(ctx, wf); err != nil {
-		return nil, err
+	if version != nil && !wf.UpdatedAt.Equal(*version) {
+		return nil, workflowsvc.VersionConflict(wf)
 	}
-	if depIssues := s.ValidateWorkflowDependencies(ctx, wf); len(depIssues) > 0 {
-		msg := depIssues[0].Message
-		if len(depIssues) > 1 {
-			msg = fmt.Sprintf("%s (and %d more problems)", msg, len(depIssues)-1)
-		}
-		return nil, workflowsvc.ValidationFailed(msg, depIssues)
+	if err := s.mayRun(ctx, wf); err != nil {
+		return nil, err
 	}
 	if summary == "" {
 		summary = "Submit workflow for approval"
@@ -52,13 +54,32 @@ func (s *Service) SubmitWorkflowForApproval(ctx context.Context, id, summary str
 	return rev, nil
 }
 
+// mayRun refuses a workflow with a step that cannot work: a mistake in its
+// graph, or something it needs that is missing now (an app that is off, a
+// table that is gone).
+func (s *Service) mayRun(ctx context.Context, wf *wftypes.Workflow) error {
+	if err := s.workflowSvc().ValidateWorkflowDefinition(ctx, wf); err != nil {
+		return err
+	}
+	missing := s.ValidateWorkflowDependencies(ctx, wf)
+	if len(missing) == 0 {
+		return nil
+	}
+	msg := missing[0].Message
+	if len(missing) > 1 {
+		msg = fmt.Sprintf("%s (and %d more problems)", msg, len(missing)-1)
+	}
+	return workflowsvc.ValidationFailed(msg, missing)
+}
+
 // PublishWorkflow validates the draft workflow (graph + live module, rule,
 // decision table, and edge function dependencies) and publishes an immutable
 // revision snapshot. With the approval gate enabled the revision waits for a
 // second reviewer while live runs continue executing the previous snapshot;
 // without it the snapshot goes live immediately and notifies peer replicas.
-func (s *Service) PublishWorkflow(ctx context.Context, id, summary string) (*WorkflowPublishResult, error) {
-	rev, err := s.SubmitWorkflowForApproval(ctx, id, summary)
+// version is the draft the caller looked at, nil for whatever is stored.
+func (s *Service) PublishWorkflow(ctx context.Context, id, summary string, version *time.Time) (*WorkflowPublishResult, error) {
+	rev, err := s.submitWorkflow(ctx, id, summary, version)
 	if err != nil {
 		return nil, err
 	}
@@ -77,24 +98,10 @@ func (s *Service) PublishWorkflow(ctx context.Context, id, summary string) (*Wor
 // waiting it would block every later publish, since nobody approves without
 // the gate.
 func (s *Service) publishOwnWorkflow(ctx context.Context, id string, rev *coderevision.Revision) (*WorkflowPublishResult, error) {
-	var published *coderevision.Revision
-	if err := s.runInTx(ctx, func(txCtx context.Context) error {
-		var pErr error
-		published, pErr = s.revs.PublishOwn(txCtx, rev.ID)
-		if pErr != nil {
-			return pErr
-		}
-		wf, wErr := s.repo.GetWorkflow(txCtx, id)
-		if wErr != nil {
-			return wErr
-		}
-		wf.PublishedRevisionID = published.ID
-		live, lErr := s.workflowSvc().LoadPublishedWorkflow(txCtx, wf)
-		if lErr != nil {
-			return lErr
-		}
-		return s.workflowSvc().SyncWorkflowTriggers(txCtx, live)
-	}); err != nil {
+	wf, published, err := s.goLive(ctx, id, func(txCtx context.Context) (*coderevision.Revision, error) {
+		return s.revs.PublishOwn(txCtx, rev.ID)
+	})
+	if err != nil && published == nil {
 		reason := "publish failed"
 		if apperr.IsClientStatus(err) {
 			if msg := apperr.ClientMessage(err); msg != "" {
@@ -108,27 +115,58 @@ func (s *Service) publishOwnWorkflow(ctx context.Context, id string, rev *codere
 				slog.String("revision_id", rev.ID),
 			)
 		}
+	}
+	if err != nil {
 		return nil, err
 	}
-	wf, err := s.GetWorkflow(ctx, id)
-	if err != nil {
-		return nil, fmt.Errorf("read workflow %q after publish: %w", id, err)
-	}
-	live, err := s.workflowSvc().LoadPublishedWorkflow(ctx, wf)
-	if err == nil && live != nil {
-		s.notifyScheduleChange(live)
-	} else {
-		s.notifyScheduleChange(wf)
-	}
-	s.notifyWorkflowChange(ctx, id)
 	return &WorkflowPublishResult{Workflow: wf, Revision: published}, nil
 }
 
-// ApproveWorkflowRevision approves a pending workflow revision and applies it.
-// Both steps run in one transaction: a snapshot that no longer validates (or
-// any other failure to apply it) leaves the revision pending and the workflow
-// untouched, never a revision marked published that is not what runs.
+// goLive makes a version of a workflow the one that runs, and answers with the
+// workflow as it is stored: its draft stays, since its author may have gone on
+// with it. A version that cannot run any more is refused and nothing changes:
+// the revision is nil then.
+func (s *Service) goLive(ctx context.Context, id string, publish func(context.Context) (*coderevision.Revision, error)) (*wftypes.Workflow, *coderevision.Revision, error) {
+	var published *coderevision.Revision
+	_, err := publishAndApply(ctx, s.runInTx, publish,
+		func(txCtx context.Context, rev *coderevision.Revision) (*wftypes.Workflow, error) {
+			published = rev
+			wf, err := s.repo.GetWorkflow(txCtx, id)
+			if err != nil {
+				return nil, err
+			}
+			wf.PublishedRevisionID = rev.ID
+			live, err := s.workflowSvc().LoadPublishedWorkflow(txCtx, wf)
+			if err != nil {
+				return nil, err
+			}
+			if err := s.mayRun(txCtx, live); err != nil {
+				return nil, err
+			}
+			return live, s.workflowSvc().SyncWorkflowTriggers(txCtx, live)
+		},
+		s.notifyScheduleChange,
+	)
+	if err != nil {
+		return nil, nil, err
+	}
+	s.notifyWorkflowChange(ctx, id)
+	wf, err := s.GetWorkflow(ctx, id)
+	if err != nil {
+		return nil, published, fmt.Errorf("read workflow %q after publish: %w", id, err)
+	}
+	return wf, published, nil
+}
+
+// ApproveWorkflowRevision makes a version that waits the one that runs.
 func (s *Service) ApproveWorkflowRevision(ctx context.Context, workflowID, revisionID string) (*wftypes.Workflow, error) {
+	wf, err := s.workflowSvc().GetWorkflow(ctx, workflowID)
+	if err != nil {
+		return nil, s.rejectDecisionTableMutation(ctx, workflowID, err)
+	}
+	if err := s.workflowSvc().MayChangeWorkflow(ctx, wf); err != nil {
+		return nil, err
+	}
 	rev, err := s.revs.Get(ctx, revisionID)
 	if err != nil {
 		return nil, err
@@ -136,23 +174,14 @@ func (s *Service) ApproveWorkflowRevision(ctx context.Context, workflowID, revis
 	if rev.ResourceType != coderevision.ResourceWorkflow || rev.ResourceID != workflowID {
 		return nil, errNotFound
 	}
-	wf, err := publishAndApply(ctx, s.runInTx,
-		func(txCtx context.Context) (*coderevision.Revision, error) { return s.revs.Approve(txCtx, revisionID) },
-		func(txCtx context.Context, content json.RawMessage) (*wftypes.Workflow, error) {
-			return s.storeWorkflowRevisionPayload(txCtx, workflowID, content)
-		},
-		s.notifyScheduleChange,
-	)
-	if err != nil {
-		return nil, err
-	}
-	s.notifyWorkflowChange(ctx, workflowID)
-	return wf, nil
+	wf, _, err = s.goLive(ctx, workflowID, func(txCtx context.Context) (*coderevision.Revision, error) {
+		return s.revs.Approve(txCtx, revisionID)
+	})
+	return wf, err
 }
 
-// publishAndApply marks a revision published and writes its content to the
-// workflow inside one transaction, so neither can take effect without the
-// other. committed runs once that transaction has committed and never
+// publishAndApply marks a revision published and applies it inside one
+// transaction, so neither can take effect without the other. committed runs once that transaction has committed and never
 // otherwise: it is where state outside the database (the scheduler, the event
 // listener) learns of the applied workflow, so a rollback leaves nothing to
 // undo there.
@@ -160,7 +189,7 @@ func publishAndApply(
 	ctx context.Context,
 	inTx func(context.Context, func(context.Context) error) error,
 	publish func(context.Context) (*coderevision.Revision, error),
-	apply func(context.Context, json.RawMessage) (*wftypes.Workflow, error),
+	apply func(context.Context, *coderevision.Revision) (*wftypes.Workflow, error),
 	committed func(*wftypes.Workflow),
 ) (*wftypes.Workflow, error) {
 	var wf *wftypes.Workflow
@@ -169,7 +198,7 @@ func publishAndApply(
 		if err != nil {
 			return err
 		}
-		wf, err = apply(txCtx, published.Content)
+		wf, err = apply(txCtx, published)
 		return err
 	})
 	if err != nil {
@@ -235,31 +264,4 @@ func (s *Service) RequestWorkflowLiveRestore(ctx context.Context, workflowID, re
 		return nil, err
 	}
 	return res.Revision, nil
-}
-
-// storeWorkflowRevisionPayload writes a revision's content to the workflow and
-// its trigger rows. It does not notify the scheduler: it runs inside the
-// approval's transaction, which may still roll back.
-func (s *Service) storeWorkflowRevisionPayload(ctx context.Context, workflowID string, raw json.RawMessage) (*wftypes.Workflow, error) {
-	var payload struct {
-		Name        string         `json:"name"`
-		Description *string        `json:"description"`
-		Trigger     string         `json:"trigger"`
-		Runtime     string         `json:"runtime"`
-		Nodes       []wftypes.Node `json:"nodes"`
-		Edges       []wftypes.Edge `json:"edges"`
-	}
-	if err := json.Unmarshal(raw, &payload); err != nil {
-		return nil, fmt.Errorf("unmarshal workflow revision: %w", err)
-	}
-	req := wftypes.UpdateWorkflowRequest{
-		Name:        payload.Name,
-		Description: payload.Description,
-		Trigger:     payload.Trigger,
-		Runtime:     payload.Runtime,
-		Nodes:       payload.Nodes,
-		Edges:       payload.Edges,
-	}
-	wf, err := s.workflowSvc().StoreWorkflowUpdate(ctx, workflowID, req)
-	return wf, s.rejectDecisionTableMutation(ctx, workflowID, err)
 }

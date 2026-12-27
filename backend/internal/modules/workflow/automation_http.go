@@ -97,6 +97,9 @@ func (h *Handler) GetWorkflowDependencies(w http.ResponseWriter, r *http.Request
 
 type publishWorkflowRequest struct {
 	ChangeSummary string `json:"changeSummary"`
+	// Version is the updatedAt of the draft the caller looked at. Another one
+	// that was saved since is not published in its place.
+	Version *time.Time `json:"version"`
 }
 
 // PublishWorkflow handles POST /tenants/{tenantId}/workflows/{id}/publish.
@@ -113,7 +116,7 @@ func (h *Handler) PublishWorkflow(w http.ResponseWriter, r *http.Request) {
 			return
 		}
 	}
-	res, err := h.svc().PublishWorkflow(r.Context(), chi.URLParam(r, "id"), strings.TrimSpace(req.ChangeSummary))
+	res, err := h.svc().PublishWorkflow(r.Context(), chi.URLParam(r, "id"), strings.TrimSpace(req.ChangeSummary), req.Version)
 	if err != nil {
 		respondAPIError(w, r, err)
 		return

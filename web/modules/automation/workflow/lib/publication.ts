@@ -40,8 +40,7 @@ export function publicationWords({
           label: 'Runs what is saved',
           tone: 'warn',
           waits: false,
-          detail:
-            'It was never published, so every save goes live at once. Publish it to keep what runs apart from your changes.',
+          detail: 'It was never published. Publish it to keep what runs apart from your changes.',
         }
       : {
           label: 'Draft',

@@ -354,16 +354,16 @@ export interface PublishWorkflowOutcome {
   readonly revisionNumber: number | null;
 }
 
+/** Publishes the stored draft. `version` is the one shown here: another one is refused as a conflict. */
 export async function publishWorkflow(
   id: string,
-  changeSummary?: string,
+  version: string,
 ): Promise<PublishWorkflowOutcome> {
-  const body = changeSummary ? { changeSummary } : {};
   const raw = record(
     unwrapData(
       await erpRequest(tenantPath(`/workflows/${encodeURIComponent(id)}/publish`), {
         method: 'POST',
-        body,
+        body: { version },
       }),
     ),
   );

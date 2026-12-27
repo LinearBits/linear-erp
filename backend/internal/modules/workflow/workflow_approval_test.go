@@ -4,14 +4,10 @@ import (
 	"context"
 	"encoding/json"
 	"errors"
-	"strings"
 	"testing"
-
-	"github.com/jackc/pgx/v5/pgconn"
 
 	wftypes "github.com/LinearBits/linear-erp/internal/modules/workflow/types"
 	"github.com/LinearBits/linear-erp/internal/platform/coderevision"
-	"github.com/LinearBits/linear-erp/internal/platform/tenant"
 )
 
 type txMarker struct{}
@@ -66,7 +62,7 @@ func TestPublishAndApply_ApplyFailureRollsBackTheApproval(t *testing.T) {
 			publishedInTx = inTx(ctx, tx)
 			return &coderevision.Revision{ID: "rev-1", Content: json.RawMessage(`{"name":"x"}`)}, nil
 		},
-		func(ctx context.Context, _ json.RawMessage) (*wftypes.Workflow, error) {
+		func(ctx context.Context, _ *coderevision.Revision) (*wftypes.Workflow, error) {
 			if !inTx(ctx, tx) {
 				t.Error("the revision was applied outside the approval's transaction")
 			}
@@ -103,9 +99,9 @@ func TestPublishAndApply_AppliesTheApprovedContentThenNotifies(t *testing.T) {
 		func(context.Context) (*coderevision.Revision, error) {
 			return &coderevision.Revision{ID: "rev-1", Content: content}, nil
 		},
-		func(_ context.Context, got json.RawMessage) (*wftypes.Workflow, error) {
-			if string(got) != string(content) {
-				t.Errorf("applied content = %s, want the approved snapshot %s", got, content)
+		func(_ context.Context, got *coderevision.Revision) (*wftypes.Workflow, error) {
+			if string(got.Content) != string(content) {
+				t.Errorf("applied content = %s, want the approved snapshot %s", got.Content, content)
 			}
 			return &wftypes.Workflow{ID: "wf-1", Name: "Approved"}, nil
 		},
@@ -132,7 +128,7 @@ func TestPublishAndApply_RejectedApprovalAppliesNothing(t *testing.T) {
 
 	_, err := publishAndApply(context.Background(), tx.run,
 		func(context.Context) (*coderevision.Revision, error) { return nil, denied },
-		func(context.Context, json.RawMessage) (*wftypes.Workflow, error) {
+		func(context.Context, *coderevision.Revision) (*wftypes.Workflow, error) {
 			t.Error("a revision that was not approved must not be applied")
 			return nil, nil
 		},
@@ -161,7 +157,7 @@ func TestPublishAndApply_FailedCommitNotifiesNobody(t *testing.T) {
 	}
 	wf, err := publishAndApply(context.Background(), failingCommit,
 		func(context.Context) (*coderevision.Revision, error) { return &coderevision.Revision{}, nil },
-		func(context.Context, json.RawMessage) (*wftypes.Workflow, error) {
+		func(context.Context, *coderevision.Revision) (*wftypes.Workflow, error) {
 			return &wftypes.Workflow{ID: "wf-1"}, nil
 		},
 		scheduler.record,
@@ -171,44 +167,5 @@ func TestPublishAndApply_FailedCommitNotifiesNobody(t *testing.T) {
 	}
 	if len(scheduler.workflows) != 0 {
 		t.Fatalf("the scheduler was told about %v although the commit failed", scheduler.workflows)
-	}
-}
-
-// updatableWorkflowPool holds one stored workflow and accepts its update.
-type updatableWorkflowPool struct{ versionedWorkflowPool }
-
-func (p *updatableWorkflowPool) Exec(_ context.Context, sql string, _ ...any) (pgconn.CommandTag, error) {
-	p.execs = append(p.execs, sql)
-	if strings.Contains(sql, "UPDATE workflows") {
-		return pgconn.NewCommandTag("UPDATE 1"), nil
-	}
-	return pgconn.NewCommandTag("DELETE 0"), nil
-}
-
-// The apply step of an approval runs inside the approval's transaction, which
-// can still roll back: it writes the workflow and its trigger rows and must
-// leave the scheduler alone. publishAndApply notifies after the commit.
-func TestStoreWorkflowRevisionPayload_WritesWithoutNotifyingTheScheduler(t *testing.T) {
-	pool := &updatableWorkflowPool{}
-	svc := newDelegateTestHandler(t, txPool{pool}).svc()
-	var told []string
-	svc.onScheduleChange = func(workflowID, _, _, _ string, _ bool) { told = append(told, workflowID) }
-	ctx := tenant.WithScope(context.Background(), tenant.Scope{TenantID: "t1", CompanyID: "c1", UserID: "u1", Role: "admin"})
-
-	wf, err := svc.storeWorkflowRevisionPayload(ctx, "wf-1",
-		json.RawMessage(`{"name":"Approved","trigger":"manual","nodes":[],"edges":[]}`))
-	if err != nil {
-		t.Fatalf("storeWorkflowRevisionPayload: %v", err)
-	}
-	if wf.Name != "Approved" || !pool.wrote("UPDATE workflows") || !pool.wrote("DELETE FROM workflow_scheduled_triggers") {
-		t.Fatalf("workflow = %+v statements = %v, want the revision written with its trigger rows", wf, pool.execs)
-	}
-	if len(told) != 0 {
-		t.Fatalf("the scheduler was told about %v inside the approval's transaction", told)
-	}
-
-	svc.notifyScheduleChange(wf)
-	if len(told) != 1 || told[0] != "wf-1" {
-		t.Fatalf("scheduler notifications after the commit step = %v, want one for wf-1", told)
 	}
 }

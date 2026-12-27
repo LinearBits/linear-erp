@@ -121,10 +121,10 @@ func (s *Service) inTx(ctx context.Context, fn func(context.Context) error) erro
 	return s.cfg.RunInTx(ctx, fn)
 }
 
-// versionConflict is the 409 answer to a write based on a stale version. The
+// VersionConflict is the 409 answer to a write based on a stale version. The
 // details carry what the client needs to offer "reload" or "overwrite": the
 // version to base the next write on and who made the change.
-func versionConflict(current *wftypes.Workflow) error {
+func VersionConflict(current *wftypes.Workflow) error {
 	return apperr.Conflict("workflow was updated by another session").WithDetails(map[string]any{
 		"version":   current.UpdatedAt,
 		"updatedAt": current.UpdatedAt,
@@ -133,7 +133,7 @@ func versionConflict(current *wftypes.Workflow) error {
 }
 
 // describeVersionConflict turns the bare conflict of a versioned write that
-// lost a race into versionConflict by reading the row that won. Other errors
+// lost a race into VersionConflict by reading the row that won. Other errors
 // pass through; a workflow deleted in the meantime reports not found.
 func (s *Service) describeVersionConflict(ctx context.Context, id string, err error) error {
 	if !apperr.IsConflict(err) {
@@ -143,7 +143,7 @@ func (s *Service) describeVersionConflict(ctx context.Context, id string, err er
 	if getErr != nil {
 		return getErr
 	}
-	return versionConflict(current)
+	return VersionConflict(current)
 }
 
 // SyncAllWorkflowsTriggers runs trigger syncing for all workflows in the system.
