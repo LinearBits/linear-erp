@@ -7,6 +7,7 @@ import (
 	"fmt"
 
 	logicsvc "github.com/LinearBits/linear-erp/internal/modules/workflow/service/logic"
+	"github.com/LinearBits/linear-erp/internal/platform/features"
 	plogic "github.com/LinearBits/linear-erp/internal/platform/logic"
 	"github.com/LinearBits/linear-erp/internal/platform/logicengine/runner"
 	"github.com/LinearBits/linear-erp/internal/platform/logicinvoke"
@@ -53,17 +54,36 @@ func registerLogicRunner(svc *Service) {
 	runner.Register(&logicRunnerAdapter{svc: svc})
 }
 
-// OwnTexts lists the texts of a rule the company or the workspace wrote.
-func (a *logicRunnerAdapter) OwnTexts(ctx context.Context, logicKey string) ([]string, error) {
+// ownSource is the live rule under logicKey when the company or the workspace
+// wrote it, and nil when it did not.
+func (a *logicRunnerAdapter) ownSource(ctx context.Context, logicKey string) (*logicsvc.Source, error) {
+	if !features.LogicKeyEnabled(ctx, logicKey) {
+		return nil, nil
+	}
 	live, err := a.svc.logic.ResolveSource(ctx, logicKey, true)
+	if errors.Is(err, logicsvc.ErrNotPublished) {
+		return nil, nil
+	}
 	if err != nil {
-		if errors.Is(err, logicsvc.ErrNotPublished) {
-			return nil, nil
-		}
 		return nil, err
 	}
 	if !logicinvoke.Source(live.Tier).Own() {
 		return nil, nil
+	}
+	return live, nil
+}
+
+// Own reports whether the company or the workspace wrote the rule that runs.
+func (a *logicRunnerAdapter) Own(ctx context.Context, logicKey string) (bool, error) {
+	live, err := a.ownSource(ctx, logicKey)
+	return live != nil, err
+}
+
+// OwnTexts lists the texts of a rule the company or the workspace wrote.
+func (a *logicRunnerAdapter) OwnTexts(ctx context.Context, logicKey string) ([]string, error) {
+	live, err := a.ownSource(ctx, logicKey)
+	if live == nil {
+		return nil, err
 	}
 	return textsOf(live)
 }

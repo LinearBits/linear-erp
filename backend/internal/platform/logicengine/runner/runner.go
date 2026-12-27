@@ -31,17 +31,33 @@ type Executor interface {
 	IsPublished(ctx context.Context, logicKey string) (bool, error)
 }
 
-// textReader is an Executor that can say what stands in a rule.
-type textReader interface {
-	OwnTexts(ctx context.Context, logicKey string) ([]string, error)
+// executorAs is the wired executor as a T, the interface one question needs.
+func executorAs[T any]() (T, bool) {
+	defaultRegistry.mu.RLock()
+	defer defaultRegistry.mu.RUnlock()
+	reader, ok := defaultRegistry.exec.(T)
+	return reader, ok
+}
+
+// Own reports whether the rule that runs under logicKey was written in this
+// company or workspace: false while the platform's example runs, and while the
+// rule is turned off. Ask it before gathering facts that only such a rule needs.
+func Own(ctx context.Context, logicKey string) (bool, error) {
+	reader, ok := executorAs[interface {
+		Own(ctx context.Context, logicKey string) (bool, error)
+	}]()
+	if !ok {
+		return false, nil
+	}
+	return reader.Own(ctx, logicKey)
 }
 
 // OwnTexts lists the texts a rule written in this company or workspace compares
 // with and answers. It is empty while the platform's example runs.
 func OwnTexts(ctx context.Context, logicKey string) ([]string, error) {
-	defaultRegistry.mu.RLock()
-	reader, ok := defaultRegistry.exec.(textReader)
-	defaultRegistry.mu.RUnlock()
+	reader, ok := executorAs[interface {
+		OwnTexts(ctx context.Context, logicKey string) ([]string, error)
+	}]()
 	if !ok {
 		return nil, nil
 	}

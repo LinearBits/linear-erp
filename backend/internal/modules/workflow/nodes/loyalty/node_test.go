@@ -61,14 +61,24 @@ func TestFinalizeNode(t *testing.T) {
 			want: map[string]any{"points_earned": 25.0, "multiplier": 1.0, "tier": "bronze"},
 		},
 		{
-			name: "a non-positive multiplier counts as one",
+			name: "a negative multiplier counts as one",
 			ctx:  map[string]any{"amount": 40.0, "multiplier": -3.0, "customer_tier": "silver"},
 			want: map[string]any{"points_earned": 40.0, "multiplier": 1.0, "tier": "silver"},
 		},
 		{
 			name: "points fixed by an earlier step win",
 			ctx:  map[string]any{"amount": 100.0, "multiplier": 2.0, "points_earned": 500.0, "tier": "gold"},
-			want: map[string]any{"points_earned": 500.0, "multiplier": 2.0, "tier": "gold"},
+			want: map[string]any{"points_earned": 500.0, "multiplier": 2.0, "tier": "gold", "points_fixed": true},
+		},
+		{
+			name: "a rule can give no points with a multiplier of zero",
+			ctx:  map[string]any{"amount": 100.0, "multiplier": 0.0, "tier": "gold"},
+			want: map[string]any{"points_earned": 0.0, "multiplier": 0.0, "tier": "gold"},
+		},
+		{
+			name: "and by fixing them at zero",
+			ctx:  map[string]any{"amount": 100.0, "points_earned": 0.0, "tier": "gold"},
+			want: map[string]any{"points_earned": 0.0, "multiplier": 1.0, "tier": "gold", "points_fixed": true},
 		},
 		{
 			name: "points are rounded to two decimals",

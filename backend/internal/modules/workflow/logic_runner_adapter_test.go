@@ -6,8 +6,10 @@ import (
 	"testing"
 
 	workflowbundle "github.com/LinearBits/linear-erp/internal/modules/workflow/logic/bundle"
+	"github.com/LinearBits/linear-erp/internal/modules/workflow/nodes"
 	logicsvc "github.com/LinearBits/linear-erp/internal/modules/workflow/service/logic"
 	wftypes "github.com/LinearBits/linear-erp/internal/modules/workflow/types"
+	"github.com/LinearBits/linear-erp/internal/platform/features"
 	"github.com/LinearBits/linear-erp/internal/platform/logicengine/runner"
 )
 
@@ -18,6 +20,43 @@ func TestRegisterLogicRunner(t *testing.T) {
 
 	if !runner.Available() {
 		t.Fatal("expected logic runner registered after workflow wire")
+	}
+}
+
+// A module asks before it gathers facts for a rule of the company's own. The
+// platform's example is not one, and neither is a rule that is turned off.
+func TestARuleIsTheCompanysOwn(t *testing.T) {
+	const key = "loyalty.calculate"
+	rulesOn(t)
+	published := publishedLogicRevision(t, "r1", key, workflowbundle.RevisionContent{
+		Tables: []workflowbundle.RevisionTable{{ID: "tiers", Name: "Tiers", Content: constantTableJDM(3, "gold")}},
+	})
+	own, _ := draftRowService(nodes.Env{}, nil, published)
+	example, _ := draftRowService(nodes.Env{}, nil)
+	ask := func(svc *Service) (bool, []string) {
+		t.Helper()
+		registerLogicRunner(svc)
+		t.Cleanup(func() { runner.Register(nil) })
+		is, err := runner.Own(unitCompanyCtx(), key)
+		if err != nil {
+			t.Fatal(err)
+		}
+		texts, err := runner.OwnTexts(unitCompanyCtx(), key)
+		if err != nil {
+			t.Fatal(err)
+		}
+		return is, texts
+	}
+
+	if is, texts := ask(own); !is || !slices.Contains(texts, "gold") {
+		t.Fatalf("the company's rule: own %v, texts %v", is, texts)
+	}
+	if is, texts := ask(example); is || len(texts) != 0 {
+		t.Fatalf("no rule of its own: own %v, texts %v", is, texts)
+	}
+	features.RegisterCompanyFlags(flagsOff{features.LogicKeyFeatureFlag(key): true})
+	if is, texts := ask(own); is || len(texts) != 0 {
+		t.Fatalf("a rule that is off: own %v, texts %v", is, texts)
 	}
 }
 

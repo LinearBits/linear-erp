@@ -73,8 +73,8 @@ const pointsDecimals = 2
 func (FinalizeNode) Execute(nc nodes.NodeContext) (nodes.NodeResult, error) {
 	ctx := nodes.ContextFromInputs(nc)
 	amount := nodes.CoerceFloat64(ctx["amount"])
-	multiplier := nodes.CoerceFloat64(ctx["multiplier"])
-	if multiplier <= 0 {
+	multiplier, ruled := nodes.ToNumber(ctx["multiplier"])
+	if !ruled || multiplier < 0 {
 		multiplier = 1
 	}
 	tier := nodes.CoerceString(ctx["tier"])
@@ -84,15 +84,16 @@ func (FinalizeNode) Execute(nc nodes.NodeContext) (nodes.NodeResult, error) {
 	if tier == "" {
 		tier = "bronze"
 	}
-	// An earlier step (a program rule) may already have fixed the points.
-	points := amount * multiplier
-	if fixed := nodes.CoerceFloat64(ctx["points_earned"]); fixed > 0 {
-		points = fixed
-	}
 	result := map[string]any{
-		"points_earned": money.Round(points, pointsDecimals),
+		"points_earned": money.Round(amount*multiplier, pointsDecimals),
 		"multiplier":    multiplier,
 		"tier":          tier,
+	}
+	// An earlier step (a program rule) may have fixed the points, at none too.
+	// points_fixed tells them from the ones worked out here.
+	if fixed, ruled := nodes.ToNumber(ctx["points_earned"]); ruled && fixed >= 0 {
+		result["points_earned"] = money.Round(fixed, pointsDecimals)
+		result["points_fixed"] = true
 	}
 	return nodes.NodeResult{Outputs: map[string]any{"result": result}}, nil
 }
