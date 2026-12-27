@@ -73,6 +73,55 @@ func TestRecordPriceChange(t *testing.T) {
 	})
 }
 
+// The lowest price goes with the change, so a workflow can put the new price to
+// the company's minimum price rule. A variant is held to its product's.
+func TestPriceChangeNamesTheLowestPrice(t *testing.T) {
+	ctx := tenant.WithScope(context.Background(), tenant.Scope{TenantID: "t1", CompanyID: "c1", UserID: "u1"})
+	product := map[string]any{"id": "p1", "tenant_id": "t1", "company_id": "c1", "price": 10.0, "min_price": "8.5"}
+	variant := map[string]any{"id": "v1", "product_id": "p1", "tenant_id": "t1", "company_id": "c1", "price": 10.0}
+	for name, tc := range map[string]struct {
+		patch  map[string]any
+		change func(*DefaultService, context.Context, map[string]any) error
+		want   float64
+	}{
+		"kept on the product": {
+			patch: map[string]any{"price": 8},
+			change: func(s *DefaultService, ctx context.Context, p map[string]any) error {
+				return s.recordPriceChange(ctx, "p1", p)
+			},
+			want: 8.5,
+		},
+		"changed with the price": {
+			patch: map[string]any{"price": 8, "min_price": 7},
+			change: func(s *DefaultService, ctx context.Context, p map[string]any) error {
+				return s.recordPriceChange(ctx, "p1", p)
+			},
+			want: 7,
+		},
+		"of a variant": {
+			patch: map[string]any{"price": 8},
+			change: func(s *DefaultService, ctx context.Context, p map[string]any) error {
+				return s.recordPriceChangeOf(ctx, "ProductVariant", "v1", p)
+			},
+			want: 8.5,
+		},
+	} {
+		t.Run(name, func(t *testing.T) {
+			repo := &stubCatalogEntityRepo{
+				get:     map[string]map[string]any{"Product": product, "ProductVariant": variant},
+				created: map[string]map[string]any{},
+			}
+			pub := &priceEventRecorder{}
+			if err := tc.change(&DefaultService{repo: repo, publish: pub}, ctx, tc.patch); err != nil {
+				t.Fatal(err)
+			}
+			if len(pub.events) != 1 || pub.events[0].payload["min_price"] != tc.want {
+				t.Fatalf("lowest price sent with the change: %v, want %v", pub.events, tc.want)
+			}
+		})
+	}
+}
+
 // A margin fits its numeric(14,4) column however far the cost is above the price.
 func TestMarginPercentFitsItsColumn(t *testing.T) {
 	if got := marginPercent(0.01, 2_000_000); got != -maxMarginPercent {

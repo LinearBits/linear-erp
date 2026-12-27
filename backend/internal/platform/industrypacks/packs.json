@@ -221,8 +221,8 @@
     {
       "id": "wf.rma.eligibility.triage",
       "kind": "workflow",
-      "name": "RMA eligibility triage",
-      "description": "Runs the RMA eligibility decision table when a return authorization is submitted.",
+      "name": "Return request: review it in time",
+      "description": "Opens a task to decide on a submitted return request, and alerts the supervisors when it is urgent.",
       "template": "erp-rma-eligibility-triage"
     },
     {
