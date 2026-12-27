@@ -98,7 +98,7 @@ func (s *DefaultService) CompleteStockCount(ctx context.Context, req types.Compl
 			return err
 		}
 		out.Counted, out.NotCounted = len(counted), len(items)-len(counted)
-		asked, approved, err := s.submitStockCount(txCtx, resolved, updated)
+		asked, approved, err := s.submitStockCount(txCtx, resolved, count, updated)
 		if approved {
 			out.Status = stockCountApproved
 		}

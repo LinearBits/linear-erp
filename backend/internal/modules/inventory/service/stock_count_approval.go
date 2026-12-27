@@ -3,6 +3,7 @@ package service
 import (
 	"context"
 	"fmt"
+	"maps"
 	"math"
 	"slices"
 	"strings"
@@ -20,6 +21,7 @@ import (
 	"github.com/LinearBits/linear-erp/internal/platform/logicengine/route"
 	"github.com/LinearBits/linear-erp/internal/platform/logicinvoke"
 	"github.com/LinearBits/linear-erp/internal/platform/plugincaps"
+	"github.com/LinearBits/linear-erp/internal/platform/rulehooks"
 	"github.com/LinearBits/linear-erp/internal/platform/tenant"
 )
 
@@ -46,20 +48,19 @@ func (s *DefaultService) registerStockCountApprovalOutcome() {
 
 // submitStockCount runs when a count reaches completed, in the transaction
 // that records it: it publishes stock_count.submitted and routes the count to
-// its approvers, if it has any (routeStockCount). It returns why a rule of the
+// its approvers, if it has any (routeStockCount). before is the count as it
+// was, nil for one recorded in one go. It returns why a rule of the
 // company's own sent it to them, when one did, and approved when the approval
 // rule asks nobody about it: its differences are then posted.
 func (s *DefaultService) submitStockCount(
-	ctx context.Context, resolved tenant.ResolvedScope, count map[string]any,
+	ctx context.Context, resolved tenant.ResolvedScope, before, count map[string]any,
 ) (asked policyApproval, approved bool, err error) {
 	id := conv.AsString(count["id"])
-	number := conv.AsString(count["count_number"])
-	warehouseID := conv.AsString(count["warehouse_id"])
 	items, err := loadStockCountItems(ctx, s.deps.CRUD, id, resolved)
 	if err != nil {
 		return asked, false, err
 	}
-	posting, err := s.stockCountPosting(ctx, resolved, items, warehouseID)
+	posting, err := s.stockCountPosting(ctx, resolved, items, conv.AsString(count["warehouse_id"]))
 	if err != nil {
 		return asked, false, err
 	}
@@ -75,16 +76,14 @@ func (s *DefaultService) submitStockCount(
 	if err != nil {
 		return asked, false, err
 	}
-	if err := s.PublishEventTx(ctx, events.StockCountSubmitted, resolved.TenantID, resolved.CompanyID, id, map[string]any{
-		"id":             id,
-		"count_number":   number,
-		"warehouse_id":   warehouseID,
-		"count_type":     conv.AsString(count["count_type"]),
-		"lines":          len(countedLines(items)),
-		"variance_lines": len(posting.variances),
-		"variance_value": value,
-		"entity_type":    "stock_count",
-	}); err != nil {
+	change := events.RecordUpdated
+	if before == nil {
+		change = events.RecordCreated
+	}
+	submitted := events.MarkRecordChange(maps.Clone(count), change, conv.AsString(before["status"]), stockCountCompleted)
+	submitted["lines"], submitted["variance_lines"], submitted["variance_value"] = len(countedLines(items)), len(posting.variances), value
+	if err := s.stockCounts.PublishEventTx(rulehooks.WithBefore(ctx, before), events.StockCountSubmitted,
+		resolved.TenantID, resolved.CompanyID, id, submitted); err != nil {
 		return asked, false, err
 	}
 	asked, approved, err = s.routeStockCount(policyCtx, count, countersOf(count, items), value, asked)

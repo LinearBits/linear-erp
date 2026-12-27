@@ -13,10 +13,12 @@ import (
 	"github.com/LinearBits/linear-erp/internal/modules/inventory/types"
 	"github.com/LinearBits/linear-erp/internal/pkg/money"
 	"github.com/LinearBits/linear-erp/internal/pkg/orderbilling"
+	"github.com/LinearBits/linear-erp/internal/platform/crud"
 	"github.com/LinearBits/linear-erp/internal/platform/db"
 	apperr "github.com/LinearBits/linear-erp/internal/platform/errors"
 	"github.com/LinearBits/linear-erp/internal/platform/pagination"
 	"github.com/LinearBits/linear-erp/internal/platform/plugincaps"
+	"github.com/LinearBits/linear-erp/internal/platform/rulehooks"
 	"github.com/LinearBits/linear-erp/internal/platform/tenant"
 )
 
@@ -284,10 +286,15 @@ func (s *DefaultService) putBackReturnedGoods(ctx context.Context, scope tenant.
 			adjustmentCounterAccount(a.Type), "Stock adjustment "+a.Number+" put back, "+because, items, nil); err != nil {
 			return err
 		}
-		if _, err := s.deps.CRUD.Update(ctx, "StockAdjustment", a.ID, map[string]any{
+		cancelled, err := s.deps.CRUD.Update(ctx, "StockAdjustment", a.ID, map[string]any{
 			"status": stockAdjustmentCancelled, "notes": strings.TrimSpace(a.Notes + "\nPut back: " + because), "updated_at": time.Now(),
-		}); err != nil {
+		})
+		if err != nil {
 			return fmt.Errorf("cancel stock adjustment %s: %w", a.Number, err)
+		}
+		// It follows from the void of the document, which was judged itself.
+		if err := crud.PublishStatusChange(rulehooks.Settled(ctx), "StockAdjustment", a.ID, map[string]any{"status": a.Status, "notes": a.Notes}, cancelled); err != nil {
+			return err
 		}
 	}
 	return nil

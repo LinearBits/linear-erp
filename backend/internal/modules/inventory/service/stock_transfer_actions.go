@@ -142,7 +142,8 @@ func (s *DefaultService) CreateStockTransfer(ctx context.Context, req types.Crea
 			"created_at":        now,
 			"updated_at":        now,
 		}
-		if _, err := s.Repo().Create(txCtx, "StockTransfer", header); err != nil {
+		transfer, err := s.Repo().Create(txCtx, "StockTransfer", header)
+		if err != nil {
 			return fmt.Errorf("create stock transfer: %w", err)
 		}
 		for i, line := range req.Items {
@@ -181,6 +182,9 @@ func (s *DefaultService) CreateStockTransfer(ctx context.Context, req types.Crea
 			}, now); err != nil {
 				return err
 			}
+		}
+		if err := crud.PublishCreated(txCtx, "StockTransfer", id, transfer); err != nil {
+			return err
 		}
 		if !req.ReceiveNow {
 			return nil

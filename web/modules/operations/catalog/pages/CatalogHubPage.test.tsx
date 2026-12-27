@@ -11,12 +11,21 @@ const mocks = vi.hoisted(() => ({
   reloads: new Map<string, () => void>(),
   stockCovered: null as string[] | null,
   noProducts: false,
+  lowStock: { count: 0 } as { count: number; items?: Record<string, unknown>[] },
   /** Products ever added, archived ones too; null while the answer is on its way. */
   everAdded: 0 as number | null,
 }));
 
 const PRODUCTS = [
-  { id: 'p1', name: 'Linen shirt', sku: 'LS-1', price: 40, is_active: true, category_id: 'c1' },
+  {
+    id: 'p1',
+    name: 'Linen shirt',
+    sku: 'LS-1',
+    price: 40,
+    is_active: true,
+    category_id: 'c1',
+    reorder_level: 7,
+  },
   { id: 'p2', name: 'Wool scarf', sku: 'WS-2', price: 25, is_active: false },
 ];
 
@@ -24,7 +33,7 @@ const answers: Record<string, (key: string) => unknown> = {
   'entity:Product:count:all': () => 2,
   'entity:Product:count:active': () => 1,
   'entity:Category:count': () => 1,
-  'entity:StockLevel:low-stock:catalog': () => ({ count: 0 }),
+  'entity:StockLevel:low-stock:catalog': () => mocks.lowStock,
   'entity:Category:catalog-filter': () => ({ items: [{ id: 'c1', name: 'Shirts' }], total: 1 }),
   'entity:Product:grid:': (key) =>
     mocks.noProducts || key.startsWith('entity:Product:grid:zzz:')
@@ -105,6 +114,7 @@ afterEach(() => {
   mocks.reloads.clear();
   mocks.stockCovered = null;
   mocks.noProducts = false;
+  mocks.lowStock = { count: 0 };
   mocks.everAdded = 0;
   updateErpPrefs(() => DEFAULT_ERP_PREFS);
 });
@@ -133,6 +143,31 @@ describe('CatalogHubPage', () => {
     const scarf = screen.getByRole('link', { name: 'Wool scarf (inactive)' });
     expect(scarf.textContent).not.toContain('Out of stock');
     expect(scarf.textContent).toContain('Stock not counted here');
+  });
+
+  it('calls a product low when the low stock list has it, by its own level only when it cannot tell', () => {
+    const chip = () => {
+      renderHub();
+      const text = within(screen.getByRole('link', { name: 'Linen shirt' })).getByText('7');
+      const seen = [
+        text.className.match(/design-chip--(good|warn)/)?.[1],
+        text.parentElement?.title,
+      ];
+      cleanup();
+      return seen;
+    };
+    expect(chip()).toEqual(['warn', '']);
+    mocks.lowStock = { count: 0, items: [] };
+    expect(chip()).toEqual(['good', '']);
+    mocks.lowStock = { count: 501, items: [{ product_id: 'p9', on_hand: 0, threshold: 1 }] };
+    expect(chip()).toEqual(['warn', '']);
+    mocks.lowStock = {
+      count: 1,
+      items: [
+        { product_id: 'p1', variant_name: 'M', warehouse_name: 'Main', on_hand: 3, threshold: 5 },
+      ],
+    };
+    expect(chip()).toEqual(['warn', 'M in Main has 3, reorder at 5']);
   });
 
   it('creates a product from the primary action or the n key', () => {

@@ -83,9 +83,10 @@ func evaluateStockAdjustmentPolicy(ctx context.Context, change stockChange) (sto
 	out.reason = strings.TrimSpace(strings.ReplaceAll(reason, "_", " "))
 	if allowed, found := logicinvoke.BoolOutput(r.Output, "allowed"); found && !allowed {
 		if out.reason == "" {
-			return out, apperr.Validation("stock adjustment is not allowed by company policy")
+			return out, logicinvoke.Refused(ctx, inventoryAdjustmentPolicyLogicKey, apperr.Validation("stock adjustment is not allowed by company policy"))
 		}
-		return out, apperr.Validation(fmt.Sprintf("stock adjustment is not allowed by company policy (%s)", out.reason))
+		return out, logicinvoke.Refused(ctx, inventoryAdjustmentPolicyLogicKey,
+			apperr.Validation(fmt.Sprintf("stock adjustment is not allowed by company policy (%s)", out.reason)))
 	}
 	if reqApproval, found := logicinvoke.BoolOutput(r.Output, "requires_approval"); found {
 		out.requiresApproval = reqApproval
@@ -268,9 +269,9 @@ func (s *DefaultService) checkTransferLossPolicy(ctx context.Context, resolved t
 		if outcome.reason != "" {
 			why = " (" + outcome.reason + ")"
 		}
-		return apperr.Forbidden(fmt.Sprintf(
+		return logicinvoke.Refused(ctx, inventoryAdjustmentPolicyLogicKey, apperr.Forbidden(fmt.Sprintf(
 			"Your company's stock adjustment rule asks for approval before what did not arrive is written off%s. Ask a %s to receive this transfer.",
-			why, strings.ReplaceAll(strings.Join(approvers, " or "), "_", " ")))
+			why, strings.ReplaceAll(strings.Join(approvers, " or "), "_", " "))))
 	}
 	return nil
 }

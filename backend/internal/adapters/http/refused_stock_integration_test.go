@@ -33,6 +33,7 @@ func TestRefusedStockPostingsRetryAndDismiss(t *testing.T) {
 	crudPort := crud.NewCRUDPort(entityRepo)
 	inv := inventoryservice.NewService(httpTestDepsWith(crudPort, pluginkit.ServiceDeps{
 		Config: testutil.Config(), EventBus: events.NewBus(), TxMgr: typedrepo.NewTxManager(db), DB: db,
+		Audit: crud.NewRepoAuditWriter(entityRepo),
 	})).(*inventoryservice.DefaultService)
 	scope := tenant.WithScope(ctx, tenant.Scope{TenantID: tenantID, CompanyID: companyID, UserID: "it-refused-stock", Role: "tenant_admin"})
 
@@ -56,7 +57,7 @@ func TestRefusedStockPostingsRetryAndDismiss(t *testing.T) {
 		return deadID, invoiceID
 	}
 	retryID, invoiceID := park(companyID)
-	dismissID, _ := park(companyID)
+	dismissID, dismissed := park(companyID)
 	park(uuid.NewString())
 
 	ours := func() []inventoryservice.RefusedStockPosting {
@@ -100,6 +101,11 @@ func TestRefusedStockPostingsRetryAndDismiss(t *testing.T) {
 	}
 	if _, err := inv.DismissRefusedStockPosting(scope, inventorytypes.RefusedStockPostingRequest{ID: dismissID}); err != nil {
 		t.Fatalf("dismiss: %v", err)
+	}
+	var kept int
+	if err := db.QueryRow(ctx, `SELECT count(*) FROM audit_logs WHERE tenant_id = $1 AND entity_type = 'Invoice' AND entity_id = $2 AND action = 'dismiss_refused_stock'`,
+		tenantID, dismissed).Scan(&kept); err != nil || kept != 1 {
+		t.Fatalf("the invoice's audit log tells of %d dismissals: %v", kept, err)
 	}
 	if _, err := inv.RetryRefusedStockPosting(scope, inventorytypes.RefusedStockPostingRequest{ID: retryID}); err == nil {
 		t.Fatal("a closed posting was retried again")

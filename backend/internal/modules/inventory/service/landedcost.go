@@ -14,6 +14,7 @@ import (
 	"github.com/LinearBits/linear-erp/internal/pkg/conv"
 	"github.com/LinearBits/linear-erp/internal/pkg/money"
 	"github.com/LinearBits/linear-erp/internal/pkg/validate"
+	"github.com/LinearBits/linear-erp/internal/platform/crud"
 	"github.com/LinearBits/linear-erp/internal/platform/db"
 	apperr "github.com/LinearBits/linear-erp/internal/platform/errors"
 	"github.com/LinearBits/linear-erp/internal/platform/observability"
@@ -144,8 +145,12 @@ func (e *LandedCostEngine) AllocateLandedCosts(
 		if reference != "" {
 			row["bill_reference"] = reference
 		}
-		if _, createErr := e.repo.Create(txCtx, "LandedCost", row); createErr != nil {
-			return fmt.Errorf("create landed cost: %w", createErr)
+		created, err := e.repo.Create(txCtx, "LandedCost", row)
+		if err != nil {
+			return fmt.Errorf("create landed cost: %w", err)
+		}
+		if err := crud.PublishCreated(txCtx, "LandedCost", lcID, created); err != nil {
+			return err
 		}
 		accounts, err := e.landedCostAccounts(txCtx, resolved, capitalisedValues)
 		if err != nil {

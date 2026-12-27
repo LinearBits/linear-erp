@@ -344,7 +344,7 @@ func (r *receiver) ReceivePurchaseOrder(ctx context.Context, req receivingtypes.
 				return err
 			}
 		}
-		return publishReceiptPostedWithPolicy(txCtx, head, out.Total, po.Status, out.PurchaseOrderStatus, decisions.List(), warnings)
+		return r.publishReceiptPosted(txCtx, head, out.Total, po.Status, out.PurchaseOrderStatus, warnings)
 	})
 	if err != nil {
 		return receivingtypes.ReceivePurchaseOrderResult{}, err

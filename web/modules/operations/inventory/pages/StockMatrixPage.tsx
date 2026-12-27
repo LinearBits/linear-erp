@@ -32,7 +32,15 @@ import { Segments } from '@erp/components/Segments';
 import { CHIP_TONE } from '@erp/components/tones';
 import { TextLink } from '../components/links';
 import { refreshStock } from '../lib/fields';
-import { buildMatrixRows, columnTotals, filterRows, markLow, type MatrixRow } from '../lib/matrix';
+import type { LowStockResponse } from '../lib/lowStock';
+import {
+  buildMatrixRows,
+  columnTotals,
+  filterRows,
+  markListed,
+  markLow,
+  type MatrixRow,
+} from '../lib/matrix';
 import { stockLevelsOf } from '../lib/stockReads';
 import { StockMatrixReview } from './StockMatrixReview';
 
@@ -111,9 +119,9 @@ export default function StockMatrixPage() {
           fields: PRODUCT_FIELDS,
           signal,
         });
-        return { items: result.items, total: result.total, lowCount: 0 };
+        return { items: result.items, total: result.total, lowCount: 0, low: undefined };
       }
-      const low = await callErpFunction<{ count?: number; items?: { product_id: string }[] }>(
+      const low = await callErpFunction<LowStockResponse>(
         'getLowStockItems',
         { by_product: true, limit: 200 },
         signal,
@@ -125,7 +133,7 @@ export default function StockMatrixPage() {
         (a, b) => (order.get(String(a.id)) ?? 0) - (order.get(String(b.id)) ?? 0),
       );
       // count is every low product; the read returns the 200 lowest.
-      return { items: sorted, total: sorted.length, lowCount: low?.count ?? sorted.length };
+      return { items: sorted, total: sorted.length, lowCount: low?.count ?? sorted.length, low };
     },
   );
 
@@ -138,14 +146,27 @@ export default function StockMatrixPage() {
     (signal) => stockLevelsOf(allIds, signal),
   );
 
+  // The read of the low stock page: both show the same answer.
+  const listed = useReviewResource(
+    mode === 'all' ? 'entity:StockLevel:low-stock:products' : null,
+    (signal) =>
+      callErpFunction<LowStockResponse>(
+        'getLowStockItems',
+        { limit: 500, by_product: true },
+        signal,
+      ),
+  );
+
   const allRows = useMemo(() => {
     const rows = buildMatrixRows(
       products.data?.items ?? [],
       levels.data?.items ?? [],
       levels.data?.covered,
     );
-    return mode === 'low' ? markLow(rows) : rows;
-  }, [products.data, levels.data, mode]);
+    return mode === 'low'
+      ? markLow(markListed(rows, products.data?.low))
+      : markListed(rows, listed.data);
+  }, [products.data, levels.data, listed.data, mode]);
   const matched = useMemo(
     () => (mode === 'all' ? allRows : filterRows(allRows, search)),
     [allRows, mode, search],

@@ -130,6 +130,11 @@ func (s *DefaultService) closeRefusedStock(ctx context.Context, req types.Refuse
 		if _, err := tx.Exec(txCtx, `UPDATE event_outbox_dead SET acknowledged_at = now() WHERE id::text = $1`, id); err != nil {
 			return err
 		}
+		if !apply && s.deps.Audit != nil {
+			s.deps.Audit.Write(txCtx, "Invoice", posting.InvoiceID, "dismiss_refused_stock", map[string]any{
+				"operation": posting.Operation, "refused_because": posting.Reason, "failed_at": posting.FailedAt,
+			})
+		}
 		closed = posting
 		return nil
 	})

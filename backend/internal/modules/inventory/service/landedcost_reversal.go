@@ -154,10 +154,14 @@ func (e *LandedCostEngine) ReverseLandedCost(ctx context.Context, req types.Reve
 		out.FromStock = money.Round(math.Min(fromStock, out.TotalCost), decimals)
 		out.FromCostOfSales = money.Round(out.TotalCost-out.FromStock, decimals)
 		now := time.Now()
-		if _, err := e.repo.Update(ctx, "LandedCost", id, map[string]any{
+		reversed, err := e.repo.Update(ctx, "LandedCost", id, map[string]any{
 			"status": landedCostReversed, "reversed_at": now, "reversed_by_id": resolved.UserID, "reversal_reason": reason, "updated_at": now,
-		}); err != nil {
+		})
+		if err != nil {
 			return fmt.Errorf("mark landed cost reversed: %w", err)
+		}
+		if err := crud.PublishStatusChange(ctx, "LandedCost", id, row, reversed); err != nil {
+			return err
 		}
 		accounts, err := e.landedCostAccounts(ctx, resolved, values)
 		if err != nil {

@@ -131,6 +131,9 @@ func NewService(deps pluginkit.ServiceDeps) Service {
 			if err := rejectNegativePrices(data, variantPriceFields); err != nil {
 				return err
 			}
+			if err := rejectInvalidTaxRate(data); err != nil {
+				return err
+			}
 			if err := rejectNegativePrices(data, reorderFields); err != nil {
 				return err
 			}

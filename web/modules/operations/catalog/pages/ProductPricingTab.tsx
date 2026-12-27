@@ -16,6 +16,7 @@ import {
   variantPrice,
   type MarginTone,
 } from '../lib/product';
+import { isTaxExempt } from '../lib/taxCategories';
 import {
   DetailRow,
   EntryMeta,
@@ -61,7 +62,8 @@ function PricesPanel({
   const cost = num(product['cost_price']);
   const margin = marginPercent(price, cost);
   const shown = useFieldShown();
-  const taxRate = num(product['tax_rate']);
+  const taxCategory = str(product['tax_category']);
+  const taxRate = product['tax_rate'];
   return (
     <ErpPanel title="Prices">
       <dl className="m-0 divide-y divide-edge px-3 py-1 tabular-nums">
@@ -84,7 +86,16 @@ function PricesPanel({
         <DetailRow label="Lowest allowed price">
           {moneyOrDash(num(product['min_price']), currency)}
         </DetailRow>
-        <DetailRow label="Tax rate">{taxRate > 0 ? formatPercent(taxRate, 2) : '—'}</DetailRow>
+        <DetailRow label="Tax category">
+          {isTaxExempt(taxCategory) ? 'Exempt (no tax)' : taxCategory || '—'}
+        </DetailRow>
+        {!isTaxExempt(taxCategory) && (
+          <DetailRow label="Tax rate">
+            {taxRate === null || taxRate === undefined || taxRate === ''
+              ? 'The company’s tax rates'
+              : formatPercent(num(taxRate), 2)}
+          </DetailRow>
+        )}
       </dl>
     </ErpPanel>
   );

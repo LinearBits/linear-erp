@@ -5,6 +5,7 @@ import (
 	"errors"
 	"fmt"
 	"log/slog"
+	"maps"
 	"sort"
 	"strings"
 	"time"
@@ -12,9 +13,12 @@ import (
 	"github.com/LinearBits/linear-erp/internal/pkg/companyday"
 	"github.com/LinearBits/linear-erp/internal/pkg/conv"
 	"github.com/LinearBits/linear-erp/internal/pkg/money"
+	"github.com/LinearBits/linear-erp/internal/platform/approvalchain"
 	"github.com/LinearBits/linear-erp/internal/platform/logging"
+	"github.com/LinearBits/linear-erp/internal/platform/logicengine/route"
 	"github.com/LinearBits/linear-erp/internal/platform/plugincaps"
 	"github.com/LinearBits/linear-erp/internal/platform/taxsettings"
+	"github.com/LinearBits/linear-erp/internal/platform/tenant"
 )
 
 type budgetWarningsKey struct{}
@@ -31,21 +35,23 @@ func withBudgetWarnings(ctx context.Context) (context.Context, *[]string) {
 // each line goes to its product's inventory account (raw materials, finished
 // goods or inventory, plugincaps.InventoryAccounts), the account the receipt
 // debits. Over budget adds warnings (collected for the caller), or refuses the
-// approval when the company enforces "block".
-func (s *DomainService) checkPurchaseOrderBudget(ctx context.Context, po map[string]any, items []map[string]any) (float64, error) {
+// approval when the company enforces "block". It returns the order's rate to the
+// company's currency, and whether the order has to wait for an approval that the
+// company's budget rule wants (approving.mayWait).
+func (s *DomainService) checkPurchaseOrderBudget(ctx context.Context, po map[string]any, items []map[string]any, how approving) (rate float64, waits bool, err error) {
 	if po == nil {
-		return 0, nil
+		return 0, false, nil
 	}
 	approvedAt, err := time.Parse(time.RFC3339, strings.TrimSpace(conv.AsString(po["approved_at"])))
 	if err != nil {
-		return 0, fmt.Errorf("parse purchase order approval time: %w", err)
+		return 0, false, fmt.Errorf("parse purchase order approval time: %w", err)
 	}
 	// The budget period is the company's day of approval, not the UTC one:
 	// an order approved late in the evening charges that day's period.
 	date := companyday.Date(approvedAt, companyday.Location(ctx, s.deps.CRUD, strings.TrimSpace(conv.AsString(po["company_id"]))))
 	charges, rate, err := s.purchaseOrderBudgetCharges(ctx, po, items, date)
-	if err != nil || len(charges) == 0 {
-		return rate, err
+	if err != nil {
+		return rate, false, err
 	}
 	// Block mode locks budget lines; every approval must acquire them in the same order.
 	sort.Slice(charges, func(i, j int) bool { return charges[i].AccountID < charges[j].AccountID })
@@ -59,30 +65,23 @@ func (s *DomainService) checkPurchaseOrderBudget(ctx context.Context, po map[str
 			AccountSymbol: charge.AccountID,
 			Date:          date,
 			Amount:        charge.Debit,
+			MayWait:       how.mayWait,
+			Approved:      how.budgetApproved,
 		})
 		if errors.Is(err, plugincaps.ErrCapabilityUnavailable) {
 			// Budgeting is switched off for the tenant: nothing to check.
-			return rate, nil
+			break
 		}
 		if err != nil {
-			return 0, err
+			return 0, false, err
 		}
 		warnings = append(warnings, res.Warnings...)
+		waits = waits || res.NeedsApproval
 	}
+	keepBudgetWarnings(po, warnings)
 	if len(warnings) == 0 {
-		return rate, nil
+		return rate, waits, nil
 	}
-	// The warnings stay on the order (raw_payload.budget_warnings): an order
-	// approved through its approval chain has no caller to hand them to, and
-	// whoever opens the order later still reads that it went over budget.
-	raw := map[string]any{}
-	if stored, ok := po["raw_payload"].(map[string]any); ok {
-		for k, v := range stored {
-			raw[k] = v
-		}
-	}
-	raw["budget_warnings"] = warnings
-	po["raw_payload"] = raw
 	if sink, ok := ctx.Value(budgetWarningsKey{}).(*[]string); ok && sink != nil {
 		*sink = append(*sink, warnings...)
 	} else {
@@ -90,7 +89,70 @@ func (s *DomainService) checkPurchaseOrderBudget(ctx context.Context, po map[str
 			slog.String("purchase_order_id", conv.AsString(po["id"])),
 			slog.String("warnings", strings.Join(warnings, "; ")))
 	}
-	return rate, nil
+	return rate, waits, nil
+}
+
+const budgetWarningsField = "budget_warnings"
+
+// keepBudgetWarnings puts what the budget check said on the order, in place of
+// what an earlier one did: an order approved through its approval chain has no
+// caller to hand it to, and whoever opens the order later still reads it.
+func keepBudgetWarnings(po map[string]any, warnings []string) {
+	stored, _ := conv.JSONObject(po["raw_payload"])
+	if _, warned := stored[budgetWarningsField]; !warned && len(warnings) == 0 {
+		return
+	}
+	raw := map[string]any{}
+	maps.Copy(raw, stored)
+	delete(raw, budgetWarningsField)
+	if len(warnings) > 0 {
+		raw[budgetWarningsField] = warnings
+	}
+	po["raw_payload"] = raw
+}
+
+// budgetApprovers sends an order that the company's budget rule wants approved
+// to those who may approve budgets.
+var budgetApprovers = approvalchain.Chain{
+	ID: "rule:budgeting.overage_policy", Name: "Budget rule", RecordType: approvalchain.RecordPurchaseOrder, Active: true,
+	Stages: []approvalchain.Stage{{
+		Name: "Budget", Approver: approvalchain.Approver{Type: approvalchain.ApproverRole, Role: approvalchain.RoleCompanyAdmin}, RequiredApprovals: 1,
+	}},
+}
+
+// askForBudget leaves an order that was about to be approved submitted, and
+// asks the company administrators to let it go past its budget. before is the
+// order as it was.
+func (s *DomainService) askForBudget(ctx context.Context, data, before map[string]any) error {
+	data["status"] = "submitted"
+	for _, field := range []string{"approved_at", "approved_by"} {
+		delete(data, field)
+		if was, had := before[field]; had {
+			data[field] = was
+		}
+	}
+	amount, err := s.approvalAmount(ctx, data)
+	if err != nil {
+		return err
+	}
+	_, err = approvalchain.Open(ctx, s.deps.CRUD, budgetApprovers, approvalchain.RecordPurchaseOrder, conv.AsString(data["id"]),
+		conv.AsString(data["order_number"]), amount, []string{tenant.FromContext(ctx).UserID}, s.deps.Now(ctx))
+	return err
+}
+
+// decidesBudgetRequest reports whether the request being decided is the one the
+// budget rule asked for. Whoever decides it gives that approval, also standing
+// in for an absent administrator.
+func (s *DomainService) decidesBudgetRequest(ctx context.Context, purchaseOrderID string) (bool, error) {
+	request, err := route.LatestApprovalWorkflow(ctx, s.deps.CRUD, approvalchain.RecordPurchaseOrder, purchaseOrderID)
+	if err != nil {
+		return false, fmt.Errorf("find the approval request: %w", err)
+	}
+	if request == nil {
+		return false, nil
+	}
+	chain := approvalchain.SnapshotOf(request)
+	return chain != nil && chain.ID == budgetApprovers.ID, nil
 }
 
 // purchaseOrderBudgetCharges splits the PO's value net of tax, as the server

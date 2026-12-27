@@ -7,6 +7,7 @@ import (
 	"github.com/LinearBits/linear-erp/internal/pkg/conv"
 	"github.com/LinearBits/linear-erp/internal/platform/crud"
 	apperr "github.com/LinearBits/linear-erp/internal/platform/errors"
+	"github.com/LinearBits/linear-erp/internal/platform/rulehooks"
 )
 
 // A product or variant that still holds stock is not deleted or archived:
@@ -73,7 +74,12 @@ func (s *DefaultService) deleteProductVariants(ctx context.Context, productID st
 			return err
 		}
 		for _, row := range rows {
-			if _, err := s.repo.Delete(ctx, "ProductVariant", crud.Stringify(row["id"])); err != nil {
+			id := crud.Stringify(row["id"])
+			if _, err := s.repo.Delete(ctx, "ProductVariant", id); err != nil {
+				return err
+			}
+			// Whether the product may go was asked about the product.
+			if err := crud.PublishDeleted(rulehooks.Settled(ctx), "ProductVariant", id, row); err != nil {
 				return err
 			}
 		}

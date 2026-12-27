@@ -40,6 +40,7 @@ import { AddOrderLine } from '../components/AddOrderLine';
 import { OrderBills, orderCanBeBilled } from '../components/OrderBills';
 import { OrderWarehouse } from '../components/OrderWarehouse';
 import { BackLink, PanelFailed, PanelLink, PanelSkeleton, Term } from '../components/parts';
+import { budgetWarnings } from '../lib/budgetWarnings';
 import { createRecordOnce } from '../lib/createPurchaseDraft';
 import { orderDeliveryAddress } from '../lib/deliveryAddress';
 import { errorText, mediumDay } from '../lib/format';
@@ -185,6 +186,7 @@ function OrderScreen({ id }: { readonly id: string }) {
   const terms = str(po['payment_terms']);
   const notes = str(po['notes']);
   const rejection = status === 'rejected' ? str(po['rejection_reason']) : '';
+  const overBudget = budgetWarnings(po).join('; ');
 
   /** Runs one line change; the server re-derives the totals, so the order is read again. */
   async function write(key: string, run: () => Promise<unknown>, done: string) {
@@ -272,6 +274,15 @@ function OrderScreen({ id }: { readonly id: string }) {
                 </Chip>
               </Term>
               {rejection && <Term label="Rejected because">{rejection}</Term>}
+              {overBudget && (
+                <Term label="Budget">
+                  {can('budget:view') ? (
+                    <PanelLink to={erpModulePath('budgeting')}>{overBudget}</PanelLink>
+                  ) : (
+                    overBudget
+                  )}
+                </Term>
+              )}
               <Term label="Issued">{mediumDay(po['issued_at'])}</Term>
               <Term label="Expected">{mediumDay(po['expected_at'])}</Term>
               <Term label="Currency">{currency || '—'}</Term>

@@ -24,7 +24,7 @@ func RegisterFunctions(registry *functions.Registry, svc *DomainService) {
 	functions.RegisterTyped(registry, "approvePurchaseOrder",
 		func(ctx context.Context, req purchaseOrderActionRequest) (map[string]any, error) {
 			ctx, budgetWarnings := withBudgetWarnings(ctx)
-			po, err := svc.ApplyPurchaseOrderAction(ctx, req.PurchaseOrderID, req.Action)
+			po, err := svc.ApplyPurchaseOrderAction(ctx, req.PurchaseOrderID, req.Action, req.Comments)
 			if err != nil {
 				return nil, err
 			}
@@ -66,6 +66,7 @@ func RegisterFunctions(registry *functions.Registry, svc *DomainService) {
 	// it sent); the service checks purchaseorder:edit.
 	functions.RegisterTyped(registry, "emailPurchaseOrder", svc.EmailPurchaseOrder,
 		functions.WithPermission("purchaseorder", plugincaps.ActionEdit),
+		functions.WithLifecycle(functions.Lifecycle{Entity: "purchaseOrder", IDKey: "purchase_order_id"}),
 	)
 	// getPurchaseOrderApproveOutcomes tells the approve control what approving
 	// each order does for the caller (approve, submit or pending).
@@ -99,11 +100,16 @@ func RegisterFunctions(registry *functions.Registry, svc *DomainService) {
 	// A role held to its branches orders only their requests.
 	functions.RegisterTyped(registry, "orderPurchaseRequest", svc.OrderPurchaseRequest,
 		functions.WithPermission("purchaseorder", plugincaps.ActionCreate),
+		functions.WithRecord(types.EntityPurchaseRequest, "purchase_request_id"),
 	)
 	// Cancelling one's own request takes edit; the service asks for approve
 	// for anything else.
 	functions.RegisterTyped(registry, "decidePurchaseRequest", svc.DecidePurchaseRequest,
 		functions.WithPermission("purchaserequest", plugincaps.ActionEdit),
+		functions.WithLifecycle(functions.Lifecycle{
+			Entity: "purchaseRequest", IDKey: "purchase_request_id", ReasonKey: "reason",
+			ActionKey: "action", Actions: []string{"decline", "cancel", "reopen"},
+		}),
 	)
 	functions.RegisterTyped(registry, "getPurchaseOrderMetrics",
 		func(ctx context.Context, _ struct{}) (map[string]any, error) {

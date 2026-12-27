@@ -2,6 +2,7 @@ package service
 
 import (
 	"context"
+	"maps"
 	"strings"
 	"time"
 
@@ -9,11 +10,13 @@ import (
 	"github.com/LinearBits/linear-erp/internal/modules/inventory/types"
 	"github.com/LinearBits/linear-erp/internal/pkg/conv"
 	"github.com/LinearBits/linear-erp/internal/platform/approvalchain"
+	"github.com/LinearBits/linear-erp/internal/platform/crud"
 	"github.com/LinearBits/linear-erp/internal/platform/db"
 	apperr "github.com/LinearBits/linear-erp/internal/platform/errors"
 	"github.com/LinearBits/linear-erp/internal/platform/logicengine/route"
 	"github.com/LinearBits/linear-erp/internal/platform/observability"
 	"github.com/LinearBits/linear-erp/internal/platform/plugincaps"
+	"github.com/LinearBits/linear-erp/internal/platform/rulehooks"
 	"github.com/LinearBits/linear-erp/internal/platform/tenant"
 )
 
@@ -156,22 +159,19 @@ func (s *DefaultService) postStockCount(ctx context.Context, resolved tenant.Res
 				return err
 			}
 		}
-		if _, err := repo.Update(txCtx, "StockCount", countID, map[string]any{
-			"status":      "approved",
+		approved, err := repo.Update(txCtx, "StockCount", countID, map[string]any{
+			"status":      stockCountApproved,
 			"approved_by": approvedBy,
 			"approved_at": now,
 			"updated_at":  now,
-		}); err != nil {
+		})
+		if err != nil {
 			return err
 		}
-		return s.PublishEventTx(txCtx, events.StockCountApproved, resolved.TenantID, resolved.CompanyID, countID, map[string]any{
-			"id":             countID,
-			"count_number":   number,
-			"warehouse_id":   warehouseID,
-			"approved_by":    approvedBy,
-			"variance_lines": len(lines),
-			"entity_type":    "stock_count",
-		})
+		payload := events.MarkRecordChange(maps.Clone(approved), events.RecordUpdated, status, stockCountApproved)
+		payload["variance_lines"] = len(lines)
+		return s.stockCounts.PublishEventTx(rulehooks.WithBefore(txCtx, count), events.StockCountApproved,
+			resolved.TenantID, resolved.CompanyID, countID, payload)
 	})
 	return asked, err
 }
@@ -229,8 +229,11 @@ func (s *DefaultService) cancelLockedStockCount(ctx context.Context, resolved te
 		}
 		patch["notes"] = notes + "Rejected: " + reason
 	}
-	_, err = repo.Update(ctx, "StockCount", countID, patch)
-	return err
+	cancelled, err := repo.Update(ctx, "StockCount", countID, patch)
+	if err != nil {
+		return err
+	}
+	return crud.PublishStatusChange(ctx, "StockCount", countID, locked[0], cancelled)
 }
 
 // Counts are recorded with createStockCount (which freezes each line's

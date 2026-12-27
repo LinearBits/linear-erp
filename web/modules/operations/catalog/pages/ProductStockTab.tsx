@@ -4,20 +4,22 @@ import { ListChecksIcon, PackageOpenIcon, SlidersHorizontalIcon } from 'lucide-r
 import { Chip, chromeText, cn, EmptyState, focusRing, Meter } from '@linearbits/sdk/ui';
 import { erpModulePath } from '@erp/erpPaths';
 import type { ErpRecord } from '@erp/kit/entity';
-import { formatQuantity } from '@erp/kit/format';
-import { num, stockByWarehouse, stockHealth, str } from '@erp/kit/supplyStock';
+import { countOf, formatQuantity } from '@erp/kit/format';
+import { num, stockByWarehouse, str } from '@erp/kit/supplyStock';
 import { useErpCan } from '@erp/hooks/useErpSession';
 import { useScreenPref } from '@erp/hooks/useScreenPref';
 import { ButtonLink } from '@erp/components/ButtonLink';
 import { ErpPanel } from '@erp/components/ErpPage';
 import { LoadFailed, NoMatches } from '@erp/components/HubParts';
 import { ErpColumns, ErpSection, ErpSwitch } from '@erp/components/PageKit';
+import { listedHealth, lowItem, lowItemLine } from '../lib/lowStock';
 import { healthChipTone } from '../lib/product';
 import { TextLink } from '../components/links';
 import {
   PanelError,
   PanelSkeleton,
   useProductLevels,
+  useProductLowStock,
   useProductVariants,
   useWarehouseNames,
 } from './ProductDetailParts';
@@ -31,6 +33,9 @@ export function StockByWarehousePanel({ product }: { readonly product: ErpRecord
   const unit = str(product['unit_of_measure']);
   const reorder = num(product['reorder_level']);
   const levels = useProductLevels(id, true);
+  const lowStock = useProductLowStock(id, true);
+  const lowest = lowItem(lowStock, () => true);
+  const otherLow = (lowStock?.items?.length ?? 0) - 1;
   const rows = useMemo(
     () =>
       [...stockByWarehouse(levels.data?.items ?? []).entries()].sort(
@@ -104,6 +109,11 @@ export function StockByWarehousePanel({ product }: { readonly product: ErpRecord
           })}
         </ul>
       )}
+      {lowest && (
+        <p className={cn(chromeText.xs, 'border-t border-edge px-3 py-2 text-warn')}>
+          {`Low stock: ${lowItemLine(lowest)}${otherLow > 0 ? `, and ${countOf(otherLow, 'more item')} low` : ''}.`}
+        </p>
+      )}
       {reorder > 0 && levels.data && rows.length > 0 && (
         <p className={cn(chromeText.xs, 'border-t border-edge px-3 py-2 text-ink3')}>
           {`Reorder at ${formatQuantity(reorder)}${num(product['reorder_quantity']) > 0 ? `, ordering ${formatQuantity(num(product['reorder_quantity']))}` : ''}.`}
@@ -117,6 +127,7 @@ export function StockByWarehousePanel({ product }: { readonly product: ErpRecord
 function VariantStockGrid({ product }: { readonly product: ErpRecord }) {
   const id = String(product.id);
   const levels = useProductLevels(id, true);
+  const lowStock = useProductLowStock(id, true);
   const variants = useProductVariants(id);
   const [inStockOnly, setInStockOnly] = useScreenPref<boolean>('variantsInStockOnly', false);
   const inStockRef = useRef<HTMLButtonElement>(null);
@@ -208,7 +219,11 @@ function VariantStockGrid({ product }: { readonly product: ErpRecord }) {
             </thead>
             <tbody>
               {shown.map(({ variant, values, sum }) => {
-                const reorder = num(variant['reorder_level']) || num(product['reorder_level']);
+                const health = listedHealth(
+                  sum,
+                  num(variant['reorder_level']) || num(product['reorder_level']),
+                  lowItem(lowStock, (item) => item.variant_id === String(variant.id)),
+                );
                 return (
                   <tr key={String(variant.id)} className="border-b border-edge last:border-b-0">
                     <th
@@ -231,7 +246,7 @@ function VariantStockGrid({ product }: { readonly product: ErpRecord }) {
                       </td>
                     ))}
                     <td className={cn(cellCls, 'erp-num')}>
-                      <Chip tone={healthChipTone(stockHealth(sum, reorder))} icon={null} mono>
+                      <Chip tone={healthChipTone(health)} icon={null} mono>
                         {formatQuantity(sum)}
                       </Chip>
                     </td>

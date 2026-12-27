@@ -119,7 +119,8 @@ func checkReceivingVariancePolicy(
 			because = " (" + reasonText + ")"
 		}
 		if (hasAllowed && !allowed) || strings.EqualFold(action, "reject") {
-			return nil, apperr.Validation("goods receipt quantity variance rejected by receiving policy" + because)
+			return nil, logicinvoke.Refused(ctx, receivingVariancePolicyLogicKey,
+				apperr.Validation("goods receipt quantity variance rejected by receiving policy"+because))
 		}
 		over := line.total > line.Ordered
 		switch {
@@ -129,8 +130,8 @@ func checkReceivingVariancePolicy(
 				what = "overage"
 			}
 			if !canApproveReceivingVariance(ctx, auth) {
-				return nil, apperr.Forbidden(fmt.Sprintf(
-					"goods receipt %s requires approval under receiving policy%s. Ask someone who may approve purchase orders to receive it.", what, because))
+				return nil, logicinvoke.Refused(ctx, receivingVariancePolicyLogicKey, apperr.Forbidden(fmt.Sprintf(
+					"goods receipt %s requires approval under receiving policy%s. Ask someone who may approve purchase orders to receive it.", what, because)))
 			}
 			appendWarning("Goods receipt "+what+" approved under receiving policy", reasonText)
 		case strings.EqualFold(action, "require_approval"):

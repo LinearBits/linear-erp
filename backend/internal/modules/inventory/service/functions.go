@@ -14,7 +14,7 @@ func RegisterFunctions(registry *functions.Registry, svc Service) {
 	// enforcing the role's CanAdjustStock / MaxStockAdjustment limits.
 	functions.RegisterTyped(registry, "adjustStock", func(ctx context.Context, req types.AdjustStockRequest) (any, error) {
 		return svc.AdjustStock(ctx, req)
-	}, functions.WithPermission("stocklevel", plugincaps.ActionEdit))
+	}, functions.WithPermission("stocklevel", plugincaps.ActionEdit), functions.WithRecord("Product", "product_id"))
 
 	functions.RegisterTyped(registry, "getInventoryHubStats", func(ctx context.Context, req types.GetInventoryHubStatsRequest) (any, error) {
 		return svc.GetInventoryHubStats(ctx, req)
@@ -94,10 +94,10 @@ func RegisterFunctions(registry *functions.Registry, svc Service) {
 	// and its CanAdjustStock limit.
 	functions.RegisterTyped(registry, "makeItems", func(ctx context.Context, req types.MakeItemsRequest) (any, error) {
 		return svc.MakeItems(ctx, req)
-	}, functions.WithPermission("stocklevel", plugincaps.ActionEdit))
+	}, functions.WithPermission("stocklevel", plugincaps.ActionEdit), functions.WithRecord("Product", "product_id"))
 	functions.RegisterTyped(registry, "undoMadeItems", func(ctx context.Context, req types.UndoMadeItemsRequest) (any, error) {
 		return svc.UndoMadeItems(ctx, req)
-	}, functions.WithPermission("stocklevel", plugincaps.ActionEdit))
+	}, functions.WithPermission("stocklevel", plugincaps.ActionEdit), functions.WithRecord("Warehouse", "warehouse_id"))
 	functions.RegisterTyped(registry, "listBatchStock", func(ctx context.Context, req types.ListBatchStockRequest) (any, error) {
 		return svc.ListBatchStock(ctx, req)
 	}, functions.WithPermission("batch", plugincaps.ActionView), functions.WithReadOnly())
@@ -106,7 +106,11 @@ func RegisterFunctions(registry *functions.Registry, svc Service) {
 	}, functions.WithPermission("batch", plugincaps.ActionView), functions.WithReadOnly())
 	functions.RegisterTyped(registry, "setBatchHold", func(ctx context.Context, req types.SetBatchHoldRequest) (any, error) {
 		return svc.SetBatchHold(ctx, req)
-	}, functions.WithPermission("batch", plugincaps.ActionEdit))
+	}, functions.WithPermission("batch", plugincaps.ActionEdit),
+		functions.WithLifecycle(functions.Lifecycle{
+			Entity: "batch", IDKey: "batch_id", ReasonKey: "reason",
+			ActionKey: "action", Actions: []string{types.BatchHoldAction, types.BatchReleaseAction},
+		}))
 
 	// Cost of goods sold is cost data: the inventory reports grant (the
 	// report page's own), not the stock view every cashier holds.
@@ -121,10 +125,11 @@ func RegisterFunctions(registry *functions.Registry, svc Service) {
 	// cost and posts their journal: the landed cost grant, not stock editing.
 	functions.RegisterTyped(registry, "allocateLandedCosts", func(ctx context.Context, req types.AllocateLandedCostsRequest) (any, error) {
 		return svc.AllocateLandedCosts(ctx, req)
-	}, functions.WithPermission("landedcost", plugincaps.ActionCreate))
+	}, functions.WithPermission("landedcost", plugincaps.ActionCreate), functions.WithRecord("GoodsReceipt", "goods_receipt_id"))
 	functions.RegisterTyped(registry, "reverseLandedCost", func(ctx context.Context, req types.ReverseLandedCostRequest) (any, error) {
 		return svc.ReverseLandedCost(ctx, req)
-	}, functions.WithPermission("landedcost", plugincaps.ActionVoid))
+	}, functions.WithPermission("landedcost", plugincaps.ActionVoid),
+		functions.WithLifecycle(functions.Lifecycle{Entity: "landedCost", ReasonKey: "reason", ReasonRequired: true}))
 
 	// An invoice's deferred stock movement inventory refused stays listed
 	// until it is retried or dismissed (refused_stock.go).
@@ -134,7 +139,7 @@ func RegisterFunctions(registry *functions.Registry, svc Service) {
 		}, functions.WithPermission("stocklevel", plugincaps.ActionView), functions.WithReadOnly(), functions.WithWholeCompany())
 		functions.RegisterTyped(registry, "retryRefusedStockPosting", func(ctx context.Context, req types.RefusedStockPostingRequest) (any, error) {
 			return refused.RetryRefusedStockPosting(ctx, req)
-		}, functions.WithPermission("stocklevel", plugincaps.ActionEdit), functions.WithWholeCompany())
+		}, functions.WithPermission("stocklevel", plugincaps.ActionEdit), functions.WithWholeCompany(), functions.WithRecord("Warehouse", "warehouse_id"))
 		functions.RegisterTyped(registry, "dismissRefusedStockPosting", func(ctx context.Context, req types.RefusedStockPostingRequest) (any, error) {
 			return refused.DismissRefusedStockPosting(ctx, req)
 		}, functions.WithPermission("stocklevel", plugincaps.ActionEdit), functions.WithWholeCompany())
@@ -160,10 +165,12 @@ func registerCountSheetFunctions(registry *functions.Registry, svc Service) {
 	}, functions.WithPermission("stockcount", plugincaps.ActionCreate))
 	functions.RegisterTyped(registry, "completeStockCount", func(ctx context.Context, req types.CompleteStockCountRequest) (any, error) {
 		return svc.CompleteStockCount(ctx, req)
-	}, functions.WithPermission("stockcount", plugincaps.ActionCreate))
+	}, functions.WithPermission("stockcount", plugincaps.ActionCreate),
+		functions.WithLifecycle(functions.Lifecycle{Entity: "stockCount", IDKey: "stock_count_id"}))
 	functions.RegisterTyped(registry, "reopenStockCount", func(ctx context.Context, req types.ReopenStockCountRequest) (any, error) {
 		return svc.ReopenStockCount(ctx, req)
-	}, functions.WithPermission("stockcount", plugincaps.ActionEdit))
+	}, functions.WithPermission("stockcount", plugincaps.ActionEdit),
+		functions.WithLifecycle(functions.Lifecycle{Entity: "stockCount", IDKey: "stock_count_id"}))
 	functions.RegisterTyped(registry, "getStockCountSheet", func(ctx context.Context, req types.GetStockCountSheetRequest) (any, error) {
 		return svc.GetStockCountSheet(ctx, req)
 	}, functions.WithPermission("stockcount", plugincaps.ActionView), functions.WithReadOnly())

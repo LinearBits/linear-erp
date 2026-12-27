@@ -10,6 +10,7 @@ import {
 import { defineEntitySurface, type ErpEntityField } from '@erp/kit/entity';
 import { defineModule } from '@linearbits/sdk';
 import { CATEGORY_STARTERS, PACKAGE_STARTERS, PRODUCT_PRESETS } from './lib/catalogPresets';
+import { taxCategorySuggestions } from './lib/taxCategories';
 
 const ACTIVE: ErpEntityField = {
   key: 'is_active',
@@ -177,6 +178,24 @@ export default defineModule({
           placeholder: 'pcs',
         },
         { key: 'cost_price', label: 'Cost', type: 'money', column: false },
+        {
+          key: 'tax_category',
+          label: 'Tax category',
+          type: 'text',
+          column: false,
+          placeholder: 'Food',
+          hint: 'Tax rates and tax rules can be for one category only. An exempt product is sold without tax.',
+          get suggestions() {
+            return taxCategorySuggestions();
+          },
+        },
+        {
+          key: 'tax_rate',
+          label: 'Tax rate',
+          type: 'percent',
+          column: false,
+          hint: 'Leave it empty to follow the company’s tax rates. At 0 the product is sold without tax.',
+        },
         {
           key: 'reorder_level',
           label: 'Reorder at',

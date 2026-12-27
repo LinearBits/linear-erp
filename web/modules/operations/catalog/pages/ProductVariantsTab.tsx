@@ -6,7 +6,7 @@ import { erpModulePath } from '@erp/erpPaths';
 import type { ErpRecord } from '@erp/kit/entity';
 import { countOf, formatMoney, formatQuantity } from '@erp/kit/format';
 import { sortRowsBy } from '@erp/kit/sort';
-import { num, stockHealth, str } from '@erp/kit/supplyStock';
+import { num, str } from '@erp/kit/supplyStock';
 import { callErpFunction } from '@erp-platform/api/client';
 import { invalidateErpResources } from '@erp-platform/api/useErpResource';
 import { useErpCan } from '@erp/hooks/useErpSession';
@@ -15,10 +15,11 @@ import { DataTable, type DataTableColumn, type SortValue } from '@erp/components
 import { LoadFailed } from '@erp/components/HubParts';
 import { useListCursor } from '@erp/components/pageKeys';
 import { ErpStack, ErpToolbar } from '@erp/components/PageKit';
+import { listedHealth, lowItem } from '../lib/lowStock';
 import { healthChipTone, onHandByVariant, variantPrice } from '../lib/product';
 import { TextLink } from '../components/links';
 import { VariantCompareSheet } from '../components/VariantCompareSheet';
-import { useProductLevels, useProductVariants } from './ProductDetailParts';
+import { useProductLevels, useProductLowStock, useProductVariants } from './ProductDetailParts';
 
 const PRICING_LABEL: Readonly<Record<string, string>> = {
   same: "Product's price",
@@ -46,6 +47,7 @@ export function ProductVariantsTab({
   const [compareOpen, setCompareOpen] = useState(false);
   const variants = useProductVariants(id);
   const levels = useProductLevels(id, showStock);
+  const lowStock = useProductLowStock(id, showStock);
   const onHand = useMemo(() => onHandByVariant(levels.data?.items ?? []), [levels.data]);
   const rows = useMemo(
     () =>
@@ -134,9 +136,10 @@ export function ProductVariantsTab({
               if (levels.error) return '—';
               if (!levels.data) return '…';
               const q = onHand.get(String(v.id)) ?? 0;
-              const health = stockHealth(
+              const health = listedHealth(
                 q,
                 num(v['reorder_level']) || num(product['reorder_level']),
+                lowItem(lowStock, (item) => item.variant_id === String(v.id)),
               );
               return (
                 <Chip tone={healthChipTone(health)} icon={null} mono>

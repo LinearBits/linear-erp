@@ -26,6 +26,7 @@ import { HubKpis, type PurchaseMetrics } from '../components/HubKpis';
 import { LatestDeliveries, QuotesToAward, TopSuppliers } from '../components/HubPanels';
 import { OpenOrders } from '../components/OpenOrders';
 import { PanelLink } from '../components/parts';
+import { budgetWarnings } from '../lib/budgetWarnings';
 import { errorText } from '../lib/format';
 import {
   AWAITING_GOODS,
@@ -266,6 +267,7 @@ export default function ProcurementHubPage() {
       throw err;
     });
     toast.push(result?.message ?? 'Purchase order updated', 'success');
+    for (const warning of budgetWarnings(result)) toast.push(warning, 'warn');
     refreshPurchasing();
   };
 

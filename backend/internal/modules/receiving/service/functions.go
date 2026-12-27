@@ -28,9 +28,9 @@ func RegisterFunctions(registry *functions.Registry, receiver Receiver) {
 	// Sending goods back undoes receiving them: the same permission.
 	functions.RegisterTyped(registry, "returnToSupplier", func(ctx context.Context, req receivingtypes.ReturnToSupplierRequest) (any, error) {
 		return receiver.ReturnToSupplier(ctx, req)
-	}, functions.WithPermission("purchaseorder", "receive"))
+	}, functions.WithPermission("purchaseorder", "receive"), functions.WithRecord("GoodsReceipt", "receipt_id"))
 	// Issuing bills is accounts payable's step, as on the bills list.
 	functions.RegisterTyped(registry, "billPurchaseOrder", func(ctx context.Context, req receivingtypes.BillPurchaseOrderRequest) (any, error) {
 		return receiver.BillPurchaseOrder(ctx, req)
-	}, functions.WithPermission("invoice", plugincaps.ActionEdit))
+	}, functions.WithPermission("invoice", plugincaps.ActionEdit), functions.WithRecord("PurchaseOrder", "purchase_order_id"))
 }

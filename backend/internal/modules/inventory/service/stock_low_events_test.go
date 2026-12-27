@@ -75,6 +75,9 @@ func TestStockLowCrossesOnTheItemTotal(t *testing.T) {
 			if got := low[0].Payload["warehouse_id"]; got != tc.sellFrom {
 				t.Fatalf("warehouse_id = %v, want %s", got, tc.sellFrom)
 			}
+			if kind := low[0].Payload["entity_type"]; kind != "Product" || low[0].EntityID != "p1" {
+				t.Fatalf("it is about the %v %s, want the product p1", kind, low[0].EntityID)
+			}
 		})
 	}
 }

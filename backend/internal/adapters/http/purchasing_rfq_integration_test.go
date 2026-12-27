@@ -196,7 +196,7 @@ func TestRFQAwardFlow(t *testing.T) {
 	if got := quoteStatuses(); got[lose["id"].(string)] != "awarded" || got[win["id"].(string)] != "rejected" {
 		t.Fatalf("quotation statuses after the second award = %v", got)
 	}
-	if _, err := domain.ApplyPurchaseOrderAction(scoped, again.PurchaseOrderID, "cancel"); err != nil {
+	if _, err := domain.ApplyPurchaseOrderAction(scoped, again.PurchaseOrderID, "cancel", ""); err != nil {
 		t.Fatalf("cancel the second order: %v", err)
 	}
 	reopened("cancelling its order")

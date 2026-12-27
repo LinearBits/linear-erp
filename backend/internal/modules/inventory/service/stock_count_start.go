@@ -11,6 +11,7 @@ import (
 
 	"github.com/LinearBits/linear-erp/internal/modules/inventory/types"
 	"github.com/LinearBits/linear-erp/internal/pkg/conv"
+	"github.com/LinearBits/linear-erp/internal/platform/crud"
 	"github.com/LinearBits/linear-erp/internal/platform/db"
 	apperr "github.com/LinearBits/linear-erp/internal/platform/errors"
 	"github.com/LinearBits/linear-erp/internal/platform/observability"
@@ -65,7 +66,8 @@ func (s *DefaultService) StartStockCount(ctx context.Context, req types.StartSto
 		if part != nil {
 			row["part"] = part
 		}
-		if _, err := s.deps.CRUD.Create(txCtx, "StockCount", row); err != nil {
+		count, err := s.deps.CRUD.Create(txCtx, "StockCount", row)
+		if err != nil {
 			return err
 		}
 		lines, err := listCountLines(txCtx, resolved, id, req, products)
@@ -76,7 +78,7 @@ func (s *DefaultService) StartStockCount(ctx context.Context, req types.StartSto
 			return apperr.Validation("Nothing in this warehouse belongs to the part you chose. Count another part, or all of it.")
 		}
 		out = &types.StartStockCountResponse{StockCountID: id, CountNumber: number, Status: stockCountCounting, Lines: lines}
-		return nil
+		return crud.PublishCreated(txCtx, "StockCount", id, count)
 	})
 	if err != nil {
 		return nil, s.countError(ctx, "stock_count.start", err)

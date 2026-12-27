@@ -285,6 +285,26 @@ func TestVariantSKUMustBeUniqueWithinTheCompany(t *testing.T) {
 	}
 }
 
+// Every sale of a product with a rate outside 0 to 100 percent would be
+// refused at the till, so the rate is refused where it is typed.
+func TestTaxRateOfProductAndVariant(t *testing.T) {
+	svc, ctx := newFixesTestService(&stubCatalogEntityRepo{}, nil).(*DefaultService), fixesTestCtx()
+	for _, tc := range []struct {
+		rate any
+		ok   bool
+	}{{nil, true}, {0.0, true}, {7.5, true}, {100, true}, {-1.0, false}, {500.0, false}} {
+		for where, save := range map[string]func(map[string]any) error{
+			"new product":  func(data map[string]any) error { return productOnCreate(ctx, data) },
+			"product edit": func(data map[string]any) error { return svc.productOnUpdate(ctx, "p1", data) },
+			"variant edit": func(data map[string]any) error { return svc.variantOnUpdate(ctx, "v1", data) },
+		} {
+			if err := save(map[string]any{"tax_rate": tc.rate}); (err == nil) != tc.ok {
+				t.Errorf("%s with tax rate %v: err = %v, want ok %v", where, tc.rate, err, tc.ok)
+			}
+		}
+	}
+}
+
 func TestProductMinAge(t *testing.T) {
 	for _, tc := range []struct {
 		age any

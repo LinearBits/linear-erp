@@ -19,6 +19,7 @@ import (
 	"github.com/LinearBits/linear-erp/internal/platform/observability"
 	"github.com/LinearBits/linear-erp/internal/platform/pagination"
 	"github.com/LinearBits/linear-erp/internal/platform/plugincaps"
+	"github.com/LinearBits/linear-erp/internal/platform/rulehooks"
 	"github.com/LinearBits/linear-erp/internal/platform/tenant"
 )
 
@@ -100,6 +101,7 @@ func (s *DefaultService) ImportVariants(
 ) (*types.VariantImportResult, error) {
 	ctx, span := observability.StartServiceSpan(ctx, "service.DefaultService.ImportVariants")
 	defer span.End()
+	ctx = rulehooks.WithVia(ctx, rulehooks.ViaImport)
 	if len(items) == 0 {
 		return nil, apperr.Validation("variants are required")
 	}

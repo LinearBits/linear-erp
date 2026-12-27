@@ -174,7 +174,7 @@ func (s *DefaultService) postStockAdjustment(ctx context.Context, resolved tenan
 		variant, _ = s.Repo().Get(ctx, "ProductVariant", adj.variantID)
 	}
 	productName, sku := productLabel(product, variant)
-	if err := s.PublishEventTx(ctx, events.StockAdjusted, resolved.TenantID, resolved.CompanyID, adj.id, map[string]any{
+	if err := s.adjustments.PublishEventTx(ctx, events.StockAdjusted, resolved.TenantID, resolved.CompanyID, adj.id, map[string]any{
 		"id":              adj.id,
 		"product_id":      adj.productID,
 		"product_name":    productName,

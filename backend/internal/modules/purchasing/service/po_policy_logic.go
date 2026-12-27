@@ -5,8 +5,11 @@ import (
 	"fmt"
 	"maps"
 	"strings"
+	"time"
 
+	"github.com/LinearBits/linear-erp/internal/pkg/companyday"
 	"github.com/LinearBits/linear-erp/internal/pkg/conv"
+	"github.com/LinearBits/linear-erp/internal/pkg/money"
 	apperr "github.com/LinearBits/linear-erp/internal/platform/errors"
 	"github.com/LinearBits/linear-erp/internal/platform/logicinvoke"
 	"github.com/LinearBits/linear-erp/internal/platform/tenant"
@@ -28,15 +31,17 @@ type poPolicyResult struct {
 }
 
 // evaluatePurchaseOrderPolicy puts an order to purchasing.po_policy.
-// totalAmount is its total in the company's currency.
-func evaluatePurchaseOrderPolicy(ctx context.Context, data map[string]any, totalAmount float64, lineCount int) poPolicyResult {
+// totalAmount is its total in the company's currency, contractShortfall what
+// contractShortfall says of it.
+func evaluatePurchaseOrderPolicy(ctx context.Context, data map[string]any, totalAmount, contractShortfall float64, lineCount int) poPolicyResult {
 	r, ok := logicinvoke.ResolveOptional(ctx, purchasingPOPolicyLogicKey, map[string]any{
-		"total_amount":   totalAmount,
-		"order_total":    conv.ToFloat64(data["total"]),
-		"line_count":     float64(lineCount),
-		"vendor_id":      strings.TrimSpace(conv.AsString(data["supplier_id"])),
-		"requester_role": strings.TrimSpace(tenant.FromContext(ctx).Role),
-		"currency":       strings.TrimSpace(conv.AsString(data["currency"])),
+		"total_amount":       totalAmount,
+		"order_total":        conv.ToFloat64(data["total"]),
+		"contract_shortfall": contractShortfall,
+		"line_count":         float64(lineCount),
+		"vendor_id":          strings.TrimSpace(conv.AsString(data["supplier_id"])),
+		"requester_role":     strings.TrimSpace(tenant.FromContext(ctx).Role),
+		"currency":           strings.TrimSpace(conv.AsString(data["currency"])),
 	})
 	if !ok || r.Error != "" || !r.UsedLogic {
 		return poPolicyResult{}
@@ -45,7 +50,8 @@ func evaluatePurchaseOrderPolicy(ctx context.Context, data map[string]any, total
 	reason, _ := logicinvoke.StringOutput(r.Output, "reason")
 	out.reason = strings.TrimSpace(reason)
 	if allowed, found := logicinvoke.BoolOutput(r.Output, "allowed"); found && !allowed {
-		out.refused = apperr.Validation("purchase order is not allowed by company purchasing policy" + out.because())
+		out.refused = logicinvoke.Refused(ctx, purchasingPOPolicyLogicKey,
+			apperr.Validation("purchase order is not allowed by company purchasing policy"+out.because()))
 		return out
 	}
 	if rfq, found := logicinvoke.BoolOutput(r.Output, "requires_rfq"); found {
@@ -76,7 +82,11 @@ func (s *DomainService) askPolicy(ctx context.Context, data map[string]any, line
 			return poPolicyResult{}, err
 		}
 	}
-	policy := evaluatePurchaseOrderPolicy(ctx, data, total, lineCount)
+	short, err := s.contractShortfall(ctx, data)
+	if err != nil {
+		return poPolicyResult{}, err
+	}
+	policy := evaluatePurchaseOrderPolicy(ctx, data, total, short, lineCount)
 	if !policy.own || !policy.requiresRFQ {
 		return policy, nil
 	}
@@ -85,10 +95,36 @@ func (s *DomainService) askPolicy(ctx context.Context, data map[string]any, line
 		return policy, err
 	}
 	if policy.requiresRFQ = false; rfqID == "" {
-		policy.refused = apperr.Validation("Your company's purchasing policy asks for quotations before this order" + policy.because() +
-			". Create a request for quotation and award it: that makes the order.")
+		policy.refused = logicinvoke.Refused(ctx, purchasingPOPolicyLogicKey, apperr.Validation(
+			"Your company's purchasing policy asks for quotations before this order"+policy.because()+
+				". Create a request for quotation and award it: that makes the order."))
 	}
 	return policy, nil
+}
+
+// contractShortfall is how far the goods of an order, before tax, are below
+// the smallest order its supplier's contracts running today allow: 0 when they
+// are not. A contract in another currency is not compared.
+func (s *DomainService) contractShortfall(ctx context.Context, order map[string]any) (float64, error) {
+	supplierID := strings.TrimSpace(conv.AsString(order["supplier_id"]))
+	if supplierID == "" {
+		return 0, nil
+	}
+	contracts, _, err := s.deps.CRUD.List(ctx, "VendorContract", map[string]any{"vendor_id": supplierID, "status": "active"}, 100, 0)
+	if err != nil || len(contracts) == 0 {
+		return 0, err
+	}
+	today := companyday.Today(ctx, s.deps.CRUD, conv.AsString(order["company_id"]), s.deps.Now(ctx))
+	minimum := 0.0
+	for _, contract := range contracts {
+		currency := strings.TrimSpace(conv.AsString(contract["currency"]))
+		other := currency != "" && !strings.EqualFold(currency, strings.TrimSpace(conv.AsString(order["currency"])))
+		if other || companyday.Date(conv.ToTime(contract["start_date"]), time.UTC).After(today) || companyday.Over(contract["end_date"], today) {
+			continue
+		}
+		minimum = max(minimum, conv.ToFloat64(contract["minimum_order_amount"]))
+	}
+	return money.Round(max(minimum-conv.ToFloat64(order["subtotal"]), 0), money.MaxDecimals), nil
 }
 
 const purchasingPolicyField = "po_policy"

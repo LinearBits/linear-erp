@@ -4,8 +4,11 @@ import { afterEach, describe, expect, it, vi } from 'vitest';
 
 const mocks = vi.hoisted(() => ({ call: vi.fn(), customFields: [] as unknown[] }));
 
-vi.mock('@erp-platform/api/client', () => ({ callErpFunction: mocks.call }));
-vi.mock('@erp-platform/api/useErpResource', () => ({ invalidateErpResources: vi.fn() }));
+vi.mock('@erp-platform/api/client', () => ({ callErpFunction: mocks.call, listEntities: vi.fn() }));
+vi.mock('@erp-platform/api/useErpResource', () => ({
+  invalidateErpResources: vi.fn(),
+  useErpResource: () => ({ data: [{ value: 'Food', label: 'Food' }] }),
+}));
 vi.mock('@erp/hooks/useErpSession', () => ({
   useErpBootstrap: () => ({ data: { customFields: mocks.customFields } }),
 }));
@@ -66,6 +69,22 @@ describe('CatalogBulkEditSheet', () => {
       expect(mocks.call).toHaveBeenCalledWith('bulkUpdateProducts', {
         ids: ['p1', 'p2'],
         updates: { custom_fields: { shelf: 'B4' } },
+      }),
+    );
+  });
+
+  it('sets the tax category of every product, offering the ones in use', async () => {
+    mocks.call.mockResolvedValue({ updated: 2, failed: 0 });
+    openSheet();
+    const category = screen.getByRole('combobox', { name: 'Tax category' });
+    const offered = document.getElementById(category.getAttribute('list')!)!;
+    expect([...offered.querySelectorAll('option')].map((o) => o.value)).toEqual(['Food']);
+    fireEvent.change(category, { target: { value: ' Food ' } });
+    fireEvent.click(screen.getByRole('button', { name: 'Update 2 products' }));
+    await vi.waitFor(() =>
+      expect(mocks.call).toHaveBeenCalledWith('bulkUpdateProducts', {
+        ids: ['p1', 'p2'],
+        updates: { tax_category: 'Food' },
       }),
     );
   });

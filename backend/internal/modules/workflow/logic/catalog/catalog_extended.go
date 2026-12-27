@@ -339,6 +339,7 @@ func ExtendedLogicCatalog() []Entry {
   "properties": {
     "total_amount": { "type": "number", "description": "Order total in the company's currency" },
     "order_total": { "type": "number", "description": "Order total in the order's own currency" },
+    "contract_shortfall": { "type": "number", "minimum": 0, "description": "How far the goods of the order, before tax, are below the minimum order of the supplier's contract, in the order's own currency. 0 when they reach it, or no contract running today names one" },
     "line_count": { "type": "number", "minimum": 0 },
     "vendor_id": { "type": "string", "description": "Supplier of the order" },
     "requester_role": { "type": "string", "description": "Role of the person who submits or approves the order" },

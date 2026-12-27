@@ -93,7 +93,8 @@ func (s *DefaultService) CreateStockCount(ctx context.Context, req types.CreateS
 			return err
 		}
 		data["count_number"] = number
-		if _, err := repo.Create(txCtx, "StockCount", data); err != nil {
+		count, err := repo.Create(txCtx, "StockCount", data)
+		if err != nil {
 			return err
 		}
 		seen := map[types.StockKey]bool{}
@@ -140,7 +141,7 @@ func (s *DefaultService) CreateStockCount(ctx context.Context, req types.CreateS
 			return err
 		}
 		var asked policyApproval
-		asked, approved, err = s.submitStockCount(txCtx, resolved, data)
+		asked, approved, err = s.submitStockCount(txCtx, resolved, nil, count)
 		if !s.countIsBlind(txCtx) {
 			note = asked.note()
 		}

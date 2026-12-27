@@ -3,6 +3,7 @@ package service
 import (
 	"context"
 	"errors"
+	"maps"
 	"strings"
 
 	"github.com/LinearBits/linear-erp/internal/modules/purchasing/types"
@@ -79,8 +80,9 @@ var cancelNeedsApprover = map[string]bool{"approved": true, "sent": true}
 
 // ApplyPurchaseOrderAction runs one lifecycle action on a stored purchase
 // order: the row is locked and transitioned from its stored status, and the
-// budget check of an approval commits with it.
-func (s *DomainService) ApplyPurchaseOrderAction(ctx context.Context, purchaseOrderID, action string) (map[string]any, error) {
+// budget check of an approval commits with it. reason is why, which a rejected
+// order keeps.
+func (s *DomainService) ApplyPurchaseOrderAction(ctx context.Context, purchaseOrderID, action, reason string) (map[string]any, error) {
 	ctx, span := observability.StartServiceSpan(ctx, "service.DomainService.ApplyPurchaseOrderAction")
 	defer span.End()
 	action = strings.ToLower(strings.TrimSpace(action))
@@ -100,7 +102,7 @@ func (s *DomainService) ApplyPurchaseOrderAction(ctx context.Context, purchaseOr
 		Actions: map[string]crud.ActionFunc{
 			"submit":  s.submit,
 			"approve": s.approve,
-			"reject":  s.reject,
+			"reject":  s.reject(reason),
 			"send":    s.send,
 			"cancel":  s.cancel,
 			"close":   s.close,
@@ -158,17 +160,22 @@ func (s *DomainService) routeByPolicy(ctx context.Context, data map[string]any, 
 		data["raw_payload"] = raw
 	}
 	if policy.autoApprove && !policy.requiresRFQ {
-		if err := s.applyApproval(policyCtx, data); err != nil {
-			return err
-		}
-		data["approved_by"] = "policy:" + purchasingPOPolicyLogicKey
-	} else if err := s.routeForApproval(policyCtx, data, policy); err != nil {
+		err = s.approveByRule(policyCtx, data, purchasingPOPolicyLogicKey)
+	} else {
+		err = s.routeForApproval(policyCtx, data, policy)
+	}
+	if err != nil {
 		return err
 	}
+	keepDecisions(data, decisions)
+	return nil
+}
+
+// keepDecisions notes on the order which rules of the company decided on it.
+func keepDecisions(data map[string]any, decisions *logicinvoke.Decisions) {
 	if raw, ok := logicinvoke.PayloadWithDecisions(data["raw_payload"], decisions.List()); ok {
 		data["raw_payload"] = raw
 	}
-	return nil
 }
 
 // rederiveTotals prices a draft order again as it leaves draft: the totals
@@ -194,17 +201,23 @@ func (s *DomainService) rederiveTotals(ctx context.Context, data map[string]any,
 	return nil
 }
 
-// applyApproval approves a draft or submitted order and charges its derived
-// net value against the budget in the same transaction.
-func (s *DomainService) applyApproval(ctx context.Context, data map[string]any) error {
-	return s.approveOrder(ctx, data, nil)
+// approveByRule approves a submitted order that a rule lets through without
+// asking anybody. The rule stands as its approver.
+func (s *DomainService) approveByRule(ctx context.Context, data map[string]any, logicKey string) error {
+	if err := s.approveOrder(ctx, data, approving{mayWait: true}); err != nil {
+		return err
+	}
+	if strings.EqualFold(conv.AsString(data["status"]), "approved") {
+		data["approved_by"] = "policy:" + logicKey
+	}
+	return nil
 }
 
 // applyDirectApproval approves an order nobody else has to approve, unless the
 // company's own purchasing policy holds it back.
 func (s *DomainService) applyDirectApproval(ctx context.Context, data map[string]any) error {
 	policyCtx, decisions := logicinvoke.WithDecisions(ctx)
-	if err := s.approveOrder(ctx, data, func(items []map[string]any) error {
+	ask := func(items []map[string]any) error {
 		policy, err := s.askPolicy(policyCtx, data, len(items))
 		if err != nil || !policy.own {
 			return err
@@ -213,18 +226,30 @@ func (s *DomainService) applyDirectApproval(ctx context.Context, data map[string
 			data["raw_payload"] = raw
 		}
 		return policy.refused
-	}); err != nil {
+	}
+	if err := s.approveOrder(policyCtx, data, approving{check: ask, mayWait: true}); err != nil {
 		return err
 	}
-	if raw, ok := logicinvoke.PayloadWithDecisions(data["raw_payload"], decisions.List()); ok {
-		data["raw_payload"] = raw
-	}
+	keepDecisions(data, decisions)
 	return nil
 }
 
-// approveOrder approves an order once check, when given, lets its priced lines
-// through.
-func (s *DomainService) approveOrder(ctx context.Context, data map[string]any, check func(items []map[string]any) error) error {
+// approving is how an order comes to be approved.
+type approving struct {
+	// check, when given, lets its priced lines through or refuses them.
+	check func(items []map[string]any) error
+	// mayWait is set when nobody else was asked about the order: where the
+	// company's budget rule wants an approval the caller may not give, the order
+	// waits for somebody who may.
+	mayWait bool
+	// budgetApproved is set when that approval was just given.
+	budgetApproved bool
+}
+
+// approveOrder approves a draft or submitted order and charges its derived net
+// value against the budget in the same transaction.
+func (s *DomainService) approveOrder(ctx context.Context, data map[string]any, how approving) error {
+	before := maps.Clone(data)
 	fromDraft := strings.EqualFold(strings.TrimSpace(conv.AsString(data["status"])), "draft")
 	if err := s.transition(ctx, data, entityplugin.LifecycleTransition{
 		From:           []string{"draft", "submitted"},
@@ -248,14 +273,17 @@ func (s *DomainService) approveOrder(ctx context.Context, data map[string]any, c
 			return err
 		}
 	}
-	if check != nil {
-		if err := check(items); err != nil {
+	if how.check != nil {
+		if err := how.check(items); err != nil {
 			return err
 		}
 	}
-	rate, err := s.checkPurchaseOrderBudget(ctx, data, items)
+	rate, waits, err := s.checkPurchaseOrderBudget(ctx, data, items, how)
 	if err != nil {
 		return err
+	}
+	if waits {
+		return s.askForBudget(ctx, data, before)
 	}
 	if rate > 0 {
 		data["exchange_rate"] = rate
@@ -263,20 +291,28 @@ func (s *DomainService) approveOrder(ctx context.Context, data map[string]any, c
 	return nil
 }
 
-func (s *DomainService) reject(ctx context.Context, data map[string]any) error {
-	if err := s.refusePendingDecision(ctx, data); err != nil {
-		return err
+func (s *DomainService) reject(reason string) crud.ActionFunc {
+	return func(ctx context.Context, data map[string]any) error {
+		if err := s.refusePendingDecision(ctx, data); err != nil {
+			return err
+		}
+		return s.applyRejection(ctx, data, reason)
 	}
-	return s.applyRejection(ctx, data)
 }
 
-func (s *DomainService) applyRejection(ctx context.Context, data map[string]any) error {
-	return s.transition(ctx, data, entityplugin.LifecycleTransition{
+func (s *DomainService) applyRejection(ctx context.Context, data map[string]any, reason string) error {
+	if err := s.transition(ctx, data, entityplugin.LifecycleTransition{
 		From:           []string{"submitted"},
 		To:             "rejected",
 		AlreadyMessage: "purchase order is already rejected",
 		FromMessage:    "only submitted purchase orders can be rejected",
-	})
+	}); err != nil {
+		return err
+	}
+	if reason = strings.TrimSpace(reason); reason != "" {
+		data["rejection_reason"] = reason
+	}
+	return nil
 }
 
 // send marks an approved order as sent to the supplier.

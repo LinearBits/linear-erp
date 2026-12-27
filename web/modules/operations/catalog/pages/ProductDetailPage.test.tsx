@@ -10,8 +10,10 @@ const mocks = vi.hoisted(() => ({
   stale: new Set<string>(),
   reloads: new Map<string, () => void>(),
   levels: [] as Record<string, unknown>[],
+  lowStock: undefined as Record<string, unknown>[] | undefined,
   variants: null as Record<string, unknown>[] | null,
   denied: new Set<string>(),
+  tax: {} as Record<string, unknown>,
   history: [
     {
       id: 'h1',
@@ -46,12 +48,13 @@ const VARIANTS = [
 ];
 
 const answers: Record<string, () => unknown> = {
-  'entity:Product:detail:p1': () => PRODUCT,
+  'entity:Product:detail:p1': () => ({ ...PRODUCT, ...mocks.tax }),
   'entity:Product:stats:p1': () => ({ stockQty: 4, forecastedQty: 4, soldQty: 2 }),
   'entity:Product:nav:p1': () => ({ previous_id: 'p0', next_id: 'p2', position: 2, total: 3 }),
   'entity:ProductVariant:count:of:p1': () => VARIANTS.length,
   'refs:product:': () => new Map([['Category', 'Shirts']]),
   'entity:Product:history:p1': () => ({ entries: mocks.history, total: mocks.history.length }),
+  'entity:StockLevel:low-stock:product:p1': () => ({ items: mocks.lowStock }),
   'entity:StockLevel:product:p1': () => ({ items: mocks.levels, total: mocks.levels.length }),
   'entity:Warehouse:labels:': () => new Map([['w1', 'Main']]),
   'entity:StockMovement:product:p1:': () => ({ items: [], total: 0 }),
@@ -143,9 +146,11 @@ afterEach(() => {
   mocks.stale.clear();
   mocks.reloads.clear();
   mocks.levels = [];
+  mocks.lowStock = undefined;
   mocks.variants = null;
   mocks.denied.clear();
   mocks.hidden = {};
+  mocks.tax = {};
   answers['entity:Product:stats:p1'] = () => ({ stockQty: 4, forecastedQty: 4, soldQty: 2 });
   mocks.history = mocks.history.map((h) => ({ ...h, rollback: false }));
   mocks.call.mockReset();
@@ -225,11 +230,51 @@ describe('ProductDetailPage', () => {
     expect(document.activeElement).toBe(inStockOnly);
   });
 
+  it('says what the low stock list says: which variant is low, where, and by which level', () => {
+    mocks.levels = [
+      { id: 'l1', product_variant_id: 'v1', warehouse_id: 'w1', quantity_on_hand: 3 },
+      { id: 'l2', product_variant_id: 'v2', warehouse_id: 'w1', quantity_on_hand: 1 },
+    ];
+    mocks.lowStock = [
+      {
+        product_id: 'p1',
+        variant_id: 'v1',
+        variant_name: 'M',
+        warehouse_id: 'w1',
+        warehouse_name: 'Main',
+        on_hand: 3,
+        threshold: 5,
+      },
+    ];
+    renderProduct('/erp/catalog/products/p1?tab=stock');
+    expect(within(screen.getByRole('region', { name: 'Summary' })).getByText('Low')).toBeTruthy();
+    expect(screen.getByText('Low stock: M in Main has 3, reorder at 5.')).toBeTruthy();
+    const total = (variant: string) => {
+      const row = screen.getByRole('rowheader', { name: variant }).closest('tr');
+      return row?.querySelector('.design-chip')?.className;
+    };
+    expect(total('Linen shirt - M')).toContain('design-chip--warn');
+    expect(total('Linen shirt - S')).toContain('design-chip--good');
+    cleanup();
+
+    mocks.lowStock = [];
+    renderProduct('/erp/catalog/products/p1?tab=variants');
+    expect(
+      within(screen.getByRole('region', { name: 'Summary' })).getByText('In stock'),
+    ).toBeTruthy();
+    const table = screen.getByRole('table', { name: 'Variants' });
+    expect(within(table).getByText('3').className).toContain('design-chip--good');
+  });
+
   it('re-reads the open tab on Refresh, so its stock agrees with the figures above', () => {
     renderProduct('/erp/catalog/products/p1?tab=stock');
     fireEvent.click(screen.getByRole('button', { name: 'Refresh' }));
     expect(mocks.reloads.get('entity:Product:stats:p1')).toHaveBeenCalled();
-    for (const prefix of ['entity:StockLevel:product:p1', 'entity:StockMovement:product:p1:']) {
+    for (const prefix of [
+      'entity:StockLevel:product:p1',
+      'entity:StockLevel:low-stock:product:p1',
+      'entity:StockMovement:product:p1:',
+    ]) {
       expect(invalidateErpResources).toHaveBeenCalledWith(prefix);
     }
   });
@@ -325,6 +370,20 @@ describe('ProductDetailPage', () => {
     expect(list.textContent).toContain('Linen shirt - M');
     expect(list.textContent).not.toContain('Linen shirt - L');
     expect(list.textContent).toContain("No own price set, so the product's price");
+  });
+
+  it('says how the product is taxed: by the company, at its own rate, or not at all', () => {
+    const taxed = (tax: Record<string, unknown>) => {
+      mocks.tax = tax;
+      renderProduct('/erp/catalog/products/p1?tab=pricing');
+      const text = screen.getByText('Selling price').closest('dl')?.textContent ?? '';
+      cleanup();
+      return text.slice(text.indexOf('Tax category'));
+    };
+    expect(taxed({})).toBe('Tax category—Tax rateThe company’s tax rates');
+    expect(taxed({ tax_category: 'Food', tax_rate: 0 })).toBe('Tax categoryFoodTax rate0%');
+    expect(taxed({ tax_rate: 5.5 })).toBe('Tax category—Tax rate5.5%');
+    expect(taxed({ tax_category: 'Exempt', tax_rate: 5 })).toBe('Tax categoryExempt (no tax)');
   });
 
   it('offers a retry when the product does not load', () => {

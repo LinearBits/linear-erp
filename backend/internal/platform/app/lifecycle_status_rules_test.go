@@ -15,6 +15,7 @@ import (
 // is read-only on the generic API.
 var lifecycleEntitiesWithoutStatusRule = map[string]string{
 	"Employee":      "employment_status is an edit HR checks itself: removePosStaff takes the till account away",
+	"LandedCost":    "read-only on the generic API: allocateLandedCosts and reverseLandedCost write it",
 	"TicketComment": "has no status: resendTicketReply only sends the reply's email again",
 	"User":          "read-only on the generic API: the functions for people write it",
 	"UserRole":      "read-only on the generic API: the functions for people write it",

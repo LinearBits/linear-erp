@@ -150,6 +150,57 @@ func TestProductEditHistory_HidesFieldsAndRefusesRestrictedRollback(t *testing.T
 	}
 }
 
+func TestImportProducts_HoldsTheRoleToItsFieldsAndRecords(t *testing.T) {
+	stored := func(id, sku, name string) map[string]any {
+		return map[string]any{"id": id, "sku": sku, "name": name, "tenant_id": "t1", "company_id": "c1"}
+	}
+	repo := &stubCatalogEntityRepo{
+		createdRows: map[string][]map[string]any{}, updatedRowsByID: map[string]map[string]any{},
+		get:  map[string]map[string]any{"Product:p1": stored("p1", "MUG", "Mug"), "Product:p2": stored("p2", "CUP", "Cup")},
+		list: map[string][]map[string]any{"Product": {stored("p1", "MUG", "Mug"), stored("p2", "CUP", "Cup")}},
+	}
+	svc := newFixesTestService(repo, nil)
+	svc.(*DefaultService).authz = fieldRole{hidden: []string{"cost_price", "name", "category_id"}, outOfScope: []string{"p2"}}
+	price := 5.0
+	products := []types.ProductImportItem{
+		{SKU: "MUG", Name: "Mug", Price: &price},
+		{SKU: "MUG-2", Name: "Mug", Price: &price},
+		{SKU: "CUP", Name: "Cup", Price: &price},
+	}
+	costly, filed, renamed := products[0], products[0], products[0]
+	costly.CostPrice, filed.CategoryName, renamed.Name = &price, "Mugs", "Big mug"
+	for _, tc := range []struct {
+		row  types.ProductImportItem
+		want string
+	}{
+		{products[0], ""},
+		{products[1], "your role may not change name"},
+		{products[2], "your role may not change name"},
+		{costly, "your role may not change cost_price"},
+		{filed, "your role may not change category_id"},
+		{renamed, "your role may not change name"},
+	} {
+		for _, preview := range []bool{true, false} {
+			clear(repo.updatedRowsByID)
+			res, err := svc.ImportProducts(fixesTestCtx(), types.ImportProductsRequest{
+				CompanyID: "c1", Mode: "upsert", DryRun: preview, Products: []types.ProductImportItem{tc.row},
+			})
+			if err != nil {
+				t.Fatal(err)
+			}
+			if got := res.Rows[0].Error; got != tc.want {
+				t.Errorf("%+v, preview %v: error %q, want %q", tc.row, preview, got, tc.want)
+			}
+			if wrote := len(repo.updatedRowsByID) > 0; wrote != (tc.want == "" && !preview) {
+				t.Errorf("%+v, preview %v: wrote %v", tc.row, preview, repo.updatedRowsByID)
+			}
+		}
+	}
+	if made := append(repo.createdRows["Product"], repo.createdRows["Category"]...); len(made) != 0 {
+		t.Errorf("a refused import created %#v", made)
+	}
+}
+
 func TestImportVariants_NeedsVariantCreateAndItsFields(t *testing.T) {
 	repo := &stubCatalogEntityRepo{
 		created: make(map[string]map[string]any),

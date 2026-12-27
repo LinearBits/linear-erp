@@ -98,6 +98,30 @@ func TestPurchaseOrderPolicyRequiresRFQ(t *testing.T) {
 	})
 }
 
+// The policy is told how far an order is below what the supplier's contract
+// asks for. Only a contract that runs today, in the order's currency, counts.
+func TestPurchaseOrderPolicyKnowsTheContractMinimum(t *testing.T) {
+	exec := usePOPolicy(t, map[string]any{"allowed": true})
+	f := newPurchasingFixture(t, "draft")
+	po, _ := f.repo.Get(context.Background(), "PurchaseOrder", "po-1")
+	po["currency"], po["subtotal"] = "USD", 440.0
+	f.repo.Seed("PurchaseOrder", po)
+	f.repo.Seed("VendorContract",
+		map[string]any{"id": "ended", "vendor_id": "v-1", "status": "active", "minimum_order_amount": 9000.0, "end_date": "2020-01-31"},
+		map[string]any{"id": "later", "vendor_id": "v-1", "status": "active", "minimum_order_amount": 9000.0, "start_date": "2999-01-01"},
+		map[string]any{"id": "euro", "vendor_id": "v-1", "status": "active", "minimum_order_amount": 9000.0, "currency": "EUR"},
+		map[string]any{"id": "over", "vendor_id": "v-1", "status": "terminated", "minimum_order_amount": 9000.0},
+		map[string]any{"id": "other", "vendor_id": "v-2", "status": "active", "minimum_order_amount": 9000.0},
+		map[string]any{"id": "now", "vendor_id": "v-1", "status": "active", "minimum_order_amount": 500.0, "currency": "USD", "start_date": "2020-01-01", "end_date": "2999-01-01"},
+	)
+	if _, err := f.act(adminCtx(), "submit"); err != nil {
+		t.Fatal(err)
+	}
+	if got := exec.inputs[0]["contract_shortfall"]; got != 60.0 {
+		t.Fatalf("the policy was told of a shortfall of %v, want 60", got)
+	}
+}
+
 // The policy is asked on every way to an approved order, and a rule that is not
 // the company's own only where it always was.
 func TestPurchaseOrderPolicyRefusesDirectApproval(t *testing.T) {

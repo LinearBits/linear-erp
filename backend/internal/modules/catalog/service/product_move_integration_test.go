@@ -66,7 +66,7 @@ func TestMoveProductCompanyCarriesParticipantsInOneStatement(t *testing.T) {
 			t.Fatal(err)
 		}
 		defer func() { _ = sp.Rollback(ctx) }()
-		_, err = moveProductCompany(db.ContextWithTx(ctx, sp), product, target, participants)
+		_, err = moveProductCompany(db.ContextWithTx(ctx, sp), map[string]any{"id": product}, target, participants)
 		if !apperr.IsConflict(err) || !strings.Contains(err.Error(), "cannot move with it") {
 			t.Fatalf("move %s = %v; want the catalog's conflict", what, err)
 		}
@@ -79,7 +79,7 @@ func TestMoveProductCompanyCarriesParticipantsInOneStatement(t *testing.T) {
 	if err != nil || len(participants) != len(forecastMoveParticipants) {
 		t.Fatalf("participants with forecasting off for the tenant = %v, %v", participants, err)
 	}
-	moved, err := moveProductCompany(ctx, product, to, participants)
+	moved, err := moveProductCompany(ctx, map[string]any{"id": product, "tenant_id": tn, "company_id": from}, to, participants)
 	if err != nil || !moved {
 		t.Fatalf("move = %v, %v", moved, err)
 	}

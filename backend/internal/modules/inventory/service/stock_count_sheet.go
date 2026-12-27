@@ -16,6 +16,7 @@ import (
 	"github.com/LinearBits/linear-erp/internal/pkg/money"
 	"github.com/LinearBits/linear-erp/internal/pkg/packs"
 	"github.com/LinearBits/linear-erp/internal/platform/approvalchain"
+	"github.com/LinearBits/linear-erp/internal/platform/crud"
 	"github.com/LinearBits/linear-erp/internal/platform/db"
 	apperr "github.com/LinearBits/linear-erp/internal/platform/errors"
 	"github.com/LinearBits/linear-erp/internal/platform/logicengine/route"
@@ -403,7 +404,7 @@ func (s *DefaultService) ReopenStockCount(ctx context.Context, req types.ReopenS
 		return nil, err
 	}
 	err = s.withCountTx(ctx, func(txCtx context.Context, tx db.DBTX) error {
-		_, status, err := s.lockStockCount(txCtx, resolved, req.StockCountID)
+		count, status, err := s.lockStockCount(txCtx, resolved, req.StockCountID)
 		if err != nil {
 			return err
 		}
@@ -421,9 +422,13 @@ func (s *DefaultService) ReopenStockCount(ctx context.Context, req types.ReopenS
 		if untimed > 0 {
 			return apperr.Conflict("This count was recorded before counts could be sent back to counting. Cancel it and count again.")
 		}
-		if _, err := s.deps.CRUD.Update(txCtx, "StockCount", req.StockCountID, map[string]any{
+		reopened, err := s.deps.CRUD.Update(txCtx, "StockCount", req.StockCountID, map[string]any{
 			"status": stockCountCounting, "completed_at": nil, "updated_at": time.Now(),
-		}); err != nil {
+		})
+		if err != nil {
+			return err
+		}
+		if err := crud.PublishStatusChange(txCtx, "StockCount", req.StockCountID, count, reopened); err != nil {
 			return err
 		}
 		// Nobody decides a count that is being counted again.

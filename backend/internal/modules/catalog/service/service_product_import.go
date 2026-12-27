@@ -14,6 +14,7 @@ import (
 	apperr "github.com/LinearBits/linear-erp/internal/platform/errors"
 	"github.com/LinearBits/linear-erp/internal/platform/observability"
 	"github.com/LinearBits/linear-erp/internal/platform/plugincaps"
+	"github.com/LinearBits/linear-erp/internal/platform/rulehooks"
 	"github.com/LinearBits/linear-erp/internal/platform/tenant"
 )
 
@@ -29,6 +30,7 @@ func (s *DefaultService) ImportProducts(
 ) (*types.ProductImportResult, error) {
 	ctx, span := observability.StartServiceSpan(ctx, "service.DefaultService.ImportProducts")
 	defer span.End()
+	ctx = rulehooks.WithVia(ctx, rulehooks.ViaImport)
 
 	if len(req.Products) == 0 {
 		return nil, apperr.Validation("products must contain at least one row")
@@ -59,7 +61,7 @@ func (s *DefaultService) ImportProducts(
 		return nil, err
 	}
 
-	existingBySKU, err := s.loadCompanyProductSKUIndex(ctx, resolved.TenantID, resolved.CompanyID)
+	existingBySKU, storedNames, err := s.loadCompanyProductSKUIndex(ctx, resolved.TenantID, resolved.CompanyID)
 	if err != nil {
 		return nil, err
 	}
@@ -170,7 +172,11 @@ func (s *DefaultService) ImportProducts(
 			canEditChecked = true
 		}
 
-		if errMsg := s.checkImportCustomFields(ctx, &raw, customFields, existingID == ""); errMsg != "" {
+		errMsg = s.checkImportFields(ctx, raw, existingID == "", storedNames[existingID])
+		if errMsg == "" {
+			errMsg = s.checkImportCustomFields(ctx, &raw, customFields, existingID == "")
+		}
+		if errMsg != "" {
 			outcome.Action = "error"
 			outcome.Error = errMsg
 			result.Failed++
@@ -405,6 +411,9 @@ func validateProductImportItem(item types.ProductImportItem) string {
 	if item.InitialStock != nil && (math.IsNaN(*item.InitialStock) || math.IsInf(*item.InitialStock, 0) || *item.InitialStock < 0) {
 		return "initial_stock must be a non-negative number"
 	}
+	if item.TaxRate != nil && !(*item.TaxRate >= 0 && *item.TaxRate <= 100) {
+		return "tax_rate must be from 0 to 100"
+	}
 	if rawURL := strings.TrimSpace(item.ImageURL); rawURL != "" && !strings.HasPrefix(rawURL, "/") {
 		parsed, err := url.Parse(rawURL)
 		if err != nil || (parsed.Scheme != "http" && parsed.Scheme != "https") || parsed.Host == "" {
@@ -494,8 +503,10 @@ func resolveWarehouseRef(ref string, byID, byName map[string]string) string {
 	return ""
 }
 
-func (s *DefaultService) loadCompanyProductSKUIndex(ctx context.Context, tenantID, companyID string) (map[string]string, error) {
-	out := map[string]string{}
+// loadCompanyProductSKUIndex reads the products with a SKU that the caller may
+// reach: their ids by SKU, and their names by id.
+func (s *DefaultService) loadCompanyProductSKUIndex(ctx context.Context, tenantID, companyID string) (ids, names map[string]string, err error) {
+	ids, names = map[string]string{}, map[string]string{}
 	const pageSize int32 = 500
 	for offset := int32(0); ; offset += pageSize {
 		rows, err := s.repo.ListData(ctx, "Product", map[string]any{
@@ -503,20 +514,20 @@ func (s *DefaultService) loadCompanyProductSKUIndex(ctx context.Context, tenantI
 			"company_id": companyID,
 		}, pageSize, offset)
 		if err != nil {
-			return nil, err
+			return nil, nil, err
 		}
 		for _, r := range rows {
 			sku := strings.ToLower(strings.TrimSpace(conv.AsString(r["sku"])))
 			id := strings.TrimSpace(conv.AsString(r["id"]))
-			if sku != "" && id != "" {
-				out[sku] = id
+			if sku != "" && id != "" && s.inDataScope(ctx, "Product", r) {
+				ids[sku], names[id] = id, conv.AsString(r["name"])
 			}
 		}
 		if len(rows) < int(pageSize) {
 			break
 		}
 	}
-	return out, nil
+	return ids, names, nil
 }
 
 func (s *DefaultService) loadCompanyCategoryIndex(ctx context.Context, tenantID, companyID string) (map[string]string, error) {

@@ -14,7 +14,7 @@ import type { ErpRecord } from '@erp/kit/entity';
 import { countOf } from '@erp/kit/format';
 import { str } from '@erp/kit/supplyStock';
 import { callErpFunction } from '@erp-platform/api/client';
-import { invalidateErpResources } from '@erp-platform/api/useErpResource';
+import { invalidateErpResources, useErpResource } from '@erp-platform/api/useErpResource';
 import { useCustomFieldDraft } from '@erp/hooks/useCustomFieldDraft';
 import { CustomFieldInputs } from '@erp/components/CustomFields';
 import { focusFirstInvalid } from '@erp/components/ErpFormError';
@@ -22,12 +22,13 @@ import { ErpStack } from '@erp/components/PageKit';
 import { Sheet } from '@erp/components/Sheet';
 import { useUnsavedChanges } from '@erp/components/UnsavedChanges';
 import { bulkUpdateToast, taxRateOf, type BulkUpdateResult } from '../lib/product';
+import { readTaxCategories } from '../lib/taxCategories';
 
 type Flag = '' | 'true' | 'false';
 const asFlag = (value: string): Flag => (value === 'true' || value === 'false' ? value : '');
 
 /**
- * Category, status, till visibility and tax rate for the products on the
+ * Category, status, till visibility and tax for the products on the
  * current catalog page at once (`bulkUpdateProducts`). Mounted while open, so
  * every opening starts with the whole page ticked and nothing changed.
  */
@@ -48,11 +49,14 @@ export function CatalogBulkEditSheet({
   const [active, setActive] = useState<Flag>('');
   const [pos, setPos] = useState<Flag>('');
   const [age, setAge] = useState('');
+  const [taxCategory, setTaxCategory] = useState('');
   const [tax, setTax] = useState('');
+  const taxCategories = useErpResource('entity:Product:tax-categories', readTaxCategories);
   const custom = useCustomFieldDraft('Product', { change: true });
   const [busy, setBusy] = useState(false);
   const [attempt, setAttempt] = useState(0);
   const formId = useId();
+  const taxListId = useId();
   const formRef = useRef<HTMLElement>(null);
   const chosen = selectedIds.filter((id) => products.some((p) => String(p.id) === id));
   const count = chosen.length;
@@ -62,6 +66,7 @@ export function CatalogBulkEditSheet({
     active !== '' ||
     pos !== '' ||
     age !== '' ||
+    taxCategory !== '' ||
     tax !== '' ||
     custom.dirty ||
     count !== products.length;
@@ -85,6 +90,7 @@ export function CatalogBulkEditSheet({
     if (pos) updates['available_in_pos'] = pos === 'true';
     if (age) updates['requires_age_verification'] = age !== 'none';
     if (age && age !== 'none') updates['min_age'] = Number(age);
+    if (taxCategory.trim()) updates['tax_category'] = taxCategory.trim();
     if (taxRate.rate !== null) updates['tax_rate'] = taxRate.rate;
     Object.assign(updates, custom.values());
     if (Object.keys(updates).length === 0) {
@@ -225,22 +231,43 @@ export function CatalogBulkEditSheet({
               ))}
             </select>
           </Field>
-          <Field
-            label="Tax rate (%)"
-            hint="Leave blank to keep existing tax rates."
-            error={attempt > 0 && taxRate.error ? taxRate.error : undefined}
-          >
-            <TextInput
-              type="number"
-              min="0"
-              max="100"
-              step="0.01"
-              inputMode="decimal"
-              value={tax}
-              onChange={(e) => setTax(e.target.value)}
-              placeholder="e.g. 15"
-            />
-          </Field>
+          <div className="grid gap-[var(--erp-gap,0.5rem)] sm:grid-cols-2">
+            <Field
+              label="Tax category"
+              hint="Leave blank to keep each product's own. “exempt” sells without tax."
+            >
+              <TextInput
+                list={taxListId}
+                autoComplete="off"
+                value={taxCategory}
+                onChange={(e) => setTaxCategory(e.target.value)}
+                placeholder="e.g. Food"
+              />
+              <datalist id={taxListId}>
+                {(taxCategories.data ?? []).map((option) => (
+                  <option key={option.value} value={option.value}>
+                    {option.label}
+                  </option>
+                ))}
+              </datalist>
+            </Field>
+            <Field
+              label="Tax rate (%)"
+              hint="Leave blank to keep existing tax rates."
+              error={attempt > 0 && taxRate.error ? taxRate.error : undefined}
+            >
+              <TextInput
+                type="number"
+                min="0"
+                max="100"
+                step="0.01"
+                inputMode="decimal"
+                value={tax}
+                onChange={(e) => setTax(e.target.value)}
+                placeholder="e.g. 15"
+              />
+            </Field>
+          </div>
           {custom.fields.length > 0 && (
             <fieldset className="m-0 flex min-w-0 flex-col gap-1 border-0 p-0">
               <legend className="mb-1 p-0">

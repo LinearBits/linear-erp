@@ -173,7 +173,7 @@ func (s *DefaultService) publishStockLow(
 		"warehouse_id": warehouseID,
 		"quantity":     newQty,
 		"min_level":    level,
-		"entity_type":  "stock_level",
+		"entity_name":  "Product",
 	}
 	if variantID != "" {
 		payload["variant_id"] = variantID
@@ -184,7 +184,7 @@ func (s *DefaultService) publishStockLow(
 	if policy.Priority != "" {
 		payload["priority"] = policy.Priority
 	}
-	if err := s.PublishEventTx(ctx, events.StockLow, tenantID, companyID, productID, payload); err != nil {
+	if err := events.PublishDomainEvent(ctx, s.deps.EventBus, s.Outbox(), events.StockLow, tenantID, companyID, productID, "Product", payload); err != nil {
 		return false, s.LogInfraError(ctx, "publish_stock_low", err)
 	}
 	return true, s.storeStockLevelDecisions(ctx, tenantID, companyID, productID, variantID, warehouseID, decisions)

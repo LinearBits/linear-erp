@@ -16,6 +16,7 @@ import (
 	"github.com/LinearBits/linear-erp/internal/platform/db"
 	apperr "github.com/LinearBits/linear-erp/internal/platform/errors"
 	"github.com/LinearBits/linear-erp/internal/platform/logicengine/route"
+	"github.com/LinearBits/linear-erp/internal/platform/logicinvoke"
 	"github.com/LinearBits/linear-erp/internal/platform/plugincaps"
 	"github.com/LinearBits/linear-erp/internal/platform/tenant"
 )
@@ -45,18 +46,8 @@ func (s *DomainService) routeForApproval(ctx context.Context, data map[string]an
 	if conv.AsString(routed["status"]) != approvalchain.StatusApproved {
 		return nil
 	}
-	// The rules approve the order outright: nobody is asked, and the policy
-	// is recorded as its approver.
-	if err := s.applyApproval(ctx, data); err != nil {
-		return err
-	}
-	data["approved_by"] = purchaseOrderPolicyApprover
-	return nil
+	return s.approveByRule(ctx, data, route.ApprovalRouteLogicKey)
 }
-
-// purchaseOrderPolicyApprover is approved_by of an order the approval rules
-// approved without asking anyone.
-const purchaseOrderPolicyApprover = "policy:" + route.ApprovalRouteLogicKey
 
 // What a direct approve of an order does (ApproveOutcome).
 const (
@@ -81,7 +72,7 @@ func (s *DomainService) approve(ctx context.Context, data map[string]any) error 
 	case "draft", "submitted":
 	default:
 		// Says why the order cannot be approved.
-		return s.applyApproval(ctx, data)
+		return s.approveOrder(ctx, data, approving{})
 	}
 	outcome, err := s.approveOutcome(ctx, data, true)
 	if err != nil {
@@ -268,13 +259,20 @@ func (s *DomainService) refusePendingDecision(ctx context.Context, data map[stri
 // approvers are the authority, so no purchase order permission is asked.
 func (s *DomainService) applyChainOutcome(ctx context.Context, purchaseOrderID, decision, reason string) error {
 	actions := map[string]crud.ActionFunc{
-		approvalchain.StatusApproved: s.applyApproval,
-		approvalchain.StatusRejected: func(ctx context.Context, data map[string]any) error {
-			if err := s.applyRejection(ctx, data); err != nil {
+		approvalchain.StatusApproved: func(ctx context.Context, data map[string]any) error {
+			ctx, decisions := logicinvoke.WithDecisions(ctx)
+			given, err := s.decidesBudgetRequest(ctx, purchaseOrderID)
+			if err != nil {
 				return err
 			}
-			data["rejection_reason"] = strings.TrimSpace(reason)
+			if err := s.approveOrder(ctx, data, approving{budgetApproved: given}); err != nil {
+				return err
+			}
+			keepDecisions(data, decisions)
 			return nil
+		},
+		approvalchain.StatusRejected: func(ctx context.Context, data map[string]any) error {
+			return s.applyRejection(ctx, data, reason)
 		},
 	}
 	_, err := crud.ApplyEntityActionLocked(ctx, s.deps, crud.ApplyActionConfig{

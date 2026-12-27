@@ -210,7 +210,7 @@ func TestSubmittedStockCountFollowsAdjustmentPolicy(t *testing.T) {
 	svc, repo, _ := adjustmentTestService(t, adjustmentAuthPort{callerLimits: plugincaps.RoleLimits{CanAdjustStock: true}})
 	count := countedShortTen(t, repo, "counter")
 	ctx, resolved := countScope(t, "counter", "inventory_staff")
-	if _, _, err := svc.submitStockCount(ctx, resolved, count); err == nil || !strings.Contains(err.Error(), "variance blocked") {
+	if _, _, err := svc.submitStockCount(ctx, resolved, nil, count); err == nil || !strings.Contains(err.Error(), "variance blocked") {
 		t.Fatalf("expected policy refusal on submitStockCount, got %v", err)
 	}
 
@@ -218,7 +218,7 @@ func TestSubmittedStockCountFollowsAdjustmentPolicy(t *testing.T) {
 		return map[string]any{"allowed": true, "requires_approval": in["quantity_change"].(float64) < 0, "reason": "goods_are_missing"}
 	}
 	exec.inputs = nil
-	asked, approved, err := svc.submitStockCount(ctx, resolved, count)
+	asked, approved, err := svc.submitStockCount(ctx, resolved, nil, count)
 	if err != nil || approved || asked != (policyApproval{needed: true, reason: "goods are missing"}) {
 		t.Fatalf("submitStockCount = %+v, %v, %v, want it to need approval", asked, approved, err)
 	}
@@ -377,7 +377,7 @@ func TestStockCountFollowsTheApprovalRule(t *testing.T) {
 
 			svc, repo := service()
 			ctx, resolved := countScope(t, "counter", "inventory_staff")
-			asked, approved, err := svc.submitStockCount(ctx, resolved, countedShortTen(t, repo, "counter"))
+			asked, approved, err := svc.submitStockCount(ctx, resolved, nil, countedShortTen(t, repo, "counter"))
 			if err != nil {
 				t.Fatal(err)
 			}

@@ -805,6 +805,21 @@ describe('StockMatrixPage', () => {
     expect(within(table).queryByText('In stock')).toBeNull();
   });
 
+  it('has every item as the low stock list has it, with the level it is low by', () => {
+    // Bolt is at its own level, but the company's reorder rule holds it back.
+    reads['entity:StockLevel:low-stock:products'] = {
+      data: {
+        count: 1,
+        items: [{ product_id: 'p2', name: 'Nut', sku: 'N-1', on_hand: 7, threshold: 9 }],
+      },
+      error: null,
+    };
+    show(StockMatrixPage, '/erp/inventory/matrix');
+    const row = (name: string) => screen.getByText(name).closest('tr')?.textContent;
+    expect(row('Nut')).toMatch(/9Low$/);
+    expect(row('Bolt')).toMatch(/5In stock$/);
+  });
+
   it('re-reads which items are listed on Refresh, not only their stock', () => {
     show(StockMatrixPage, '/erp/inventory/matrix?mode=low');
     fireEvent.click(screen.getByRole('button', { name: 'Refresh' }));

@@ -107,7 +107,7 @@ func TestPurchaseRequestRules(t *testing.T) {
 	decide(http.StatusForbidden, asker, id, "decline", "No")
 	decide(http.StatusForbidden, caller{role: "sales_rep", user: "someone-else"}, id, "cancel", "")
 	decide(http.StatusUnprocessableEntity, buyer, id, "decline", "")
-	decide(http.StatusNotFound, caller{role: "inventory_staff", branches: []string{north}}, id, "decline", "Not ours")
+	decide(http.StatusForbidden, caller{role: "inventory_staff", branches: []string{north}}, id, "decline", "Not ours")
 	decide(http.StatusOK, buyer, id, "decline", "Enough in stock")
 	if n := a.number(`SELECT count(*)::float8 FROM purchase_requests WHERE id = $1 AND status = 'declined' AND decided_by = 'it-inventory_staff'
 		AND decided_at IS NOT NULL AND decision_reason = 'Enough in stock'`, id); n != 1 {

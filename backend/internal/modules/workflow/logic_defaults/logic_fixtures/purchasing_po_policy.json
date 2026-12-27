@@ -6,6 +6,7 @@
     "input": {
       "total_amount": -10,
       "order_total": -10,
+      "contract_shortfall": 0,
       "line_count": 1,
       "vendor_id": "v-1",
       "requester_role": "inventory_manager",
@@ -23,6 +24,7 @@
     "input": {
       "total_amount": 60000,
       "order_total": 55000,
+      "contract_shortfall": 0,
       "line_count": 5,
       "vendor_id": "v-1",
       "requester_role": "inventory_manager",
@@ -41,6 +43,7 @@
     "input": {
       "total_amount": 1500,
       "order_total": 1500,
+      "contract_shortfall": 0,
       "line_count": 3,
       "vendor_id": "v-1",
       "requester_role": "inventory_manager",
