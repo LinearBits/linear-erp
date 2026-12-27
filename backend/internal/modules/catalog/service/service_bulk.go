@@ -7,6 +7,7 @@ import (
 	"fmt"
 	"log/slog"
 	"maps"
+	"slices"
 	"strings"
 	"time"
 
@@ -17,6 +18,7 @@ import (
 
 	"github.com/LinearBits/linear-erp/internal/platform/crud"
 	"github.com/LinearBits/linear-erp/internal/platform/db"
+	"github.com/LinearBits/linear-erp/internal/platform/entitypolicy"
 	apperr "github.com/LinearBits/linear-erp/internal/platform/errors"
 	"github.com/LinearBits/linear-erp/internal/platform/logging"
 	"github.com/LinearBits/linear-erp/internal/platform/observability"
@@ -24,6 +26,8 @@ import (
 	"github.com/LinearBits/linear-erp/internal/platform/plugincaps"
 	"github.com/LinearBits/linear-erp/internal/platform/pluginkit"
 	"github.com/LinearBits/linear-erp/internal/platform/refguard"
+	"github.com/LinearBits/linear-erp/internal/platform/rulehooks"
+	"github.com/LinearBits/linear-erp/internal/platform/tenant"
 )
 
 // bulkUpdateServerManagedFields are never taken from a bulk patch: archiving
@@ -106,13 +110,16 @@ func (s *DefaultService) BulkUpdateProducts(
 // (participants, as data-modifying CTEs over their own tables). They
 // reference each other by company, so the database only accepts them moving
 // together. What belongs to the old company (its category, brand, supplier
-// and price list) is cleared. It reports false without a database
-// transaction (unit tests), where the caller writes the rows one by one.
-func moveProductCompany(ctx context.Context, productID, companyID string, participants []string) (bool, error) {
+// and price list) is cleared. The company it leaves hears of the move; was is
+// the product as that company last heard of it. It reports false without a
+// database transaction (unit tests), where the caller writes the rows one by
+// one.
+func moveProductCompany(ctx context.Context, was map[string]any, companyID string, participants []string) (bool, error) {
 	tx := db.TxFromContext(ctx)
 	if tx == nil {
 		return false, nil
 	}
+	productID := crud.Stringify(was["id"])
 	// Rows other suites keep for the product or its variants by company
 	// (stock, batches, serials, purchase lines) used to make the database
 	// refuse the move; with those keys decoupled (refguard) they are checked
@@ -155,7 +162,46 @@ func moveProductCompany(ctx context.Context, productID, companyID string, partic
 	if moved == 0 {
 		return false, apperr.NotFound("Product", productID)
 	}
+	ctx = tenant.WithRowScope(ctx, was)
+	for _, r := range before {
+		id, from, changed := crud.Stringify(r.row["id"]), r.row, map[string]any{"company_id": companyID}
+		if r.table == "products" {
+			from, changed = was, rulehooks.WithFields(r.row, movedProduct(companyID))
+		}
+		if err := crud.PublishUpdated(ctx, movedRecords[r.table], id, from, changed); err != nil {
+			return false, err
+		}
+	}
 	return true, nil
+}
+
+// movedProduct is what a move to another company writes on the product.
+func movedProduct(companyID string) map[string]any {
+	return map[string]any{
+		"company_id": companyID, "category_id": nil, "category_ids": []any{}, "brand_id": nil,
+		"supplier_id": nil, "default_price_list_id": nil,
+	}
+}
+
+// askAboutMove puts a move to the rule on changed products of the company that
+// product leaves. The rule can refuse it; what it would fill in belongs to
+// that company.
+func askAboutMove(ctx context.Context, was, product map[string]any, companyID string) error {
+	ctx = tenant.WithRowScope(ctx, was)
+	rules, hook := crud.DefaultRegistry().Rules(), rulehooks.Record("Product", rulehooks.Update)
+	if live, err := rules.Has(ctx, hook); err != nil || !live {
+		return err
+	}
+	moved := rulehooks.WithFields(product, movedProduct(companyID))
+	_, err := rules.Ask(ctx, hook, rulehooks.Subject{
+		Record: moved, Before: was, Changed: entitypolicy.ChangedFields(was, moved, slices.Sorted(maps.Keys(moved))),
+	})
+	return err
+}
+
+// movedRecords are the records that move with a product, by table.
+var movedRecords = map[string]string{
+	"products": "Product", "product_variants": "ProductVariant", "product_attributes": "ProductAttribute",
 }
 
 type productKeyRow struct {
@@ -163,13 +209,15 @@ type productKeyRow struct {
 	row   map[string]any
 }
 
-// productKeyRows reads the product and its variants as they are before a
-// company move.
+// productKeyRows reads the product, its variants and its attributes as they
+// are before a company move.
 func productKeyRows(ctx context.Context, tx pgx.Tx, productID string) ([]productKeyRow, error) {
 	rows, err := tx.Query(ctx, `
 		SELECT 'products', row_to_json(p.*) FROM products p WHERE p.id = $1
 		UNION ALL
-		SELECT 'product_variants', row_to_json(v.*) FROM product_variants v WHERE v.product_id = $1`, productID)
+		SELECT 'product_variants', row_to_json(v.*) FROM product_variants v WHERE v.product_id = $1
+		UNION ALL
+		SELECT 'product_attributes', row_to_json(a.*) FROM product_attributes a WHERE a.product_id = $1`, productID)
 	if err != nil {
 		return nil, fmt.Errorf("read product %s before the move: %w", productID, err)
 	}
@@ -300,18 +348,25 @@ func (s *DefaultService) bulkUpdateProduct(
 		}
 		// The rest of the patch is an ordinary update, made while the product
 		// is still in the caller's company (after the move, the caller's
-		// scope no longer finds it).
-		rest := maps.Clone(u.Data)
-		for _, field := range []string{"company_id", "category_id", "category_ids", "brand_id", "supplier_id", "default_price_list_id"} {
-			delete(rest, field)
-		}
-		if len(rest) > 0 && db.TxFromContext(ctx) != nil {
-			rest["updated_at"] = time.Now()
-			if _, err := s.Update(ctx, u.ID, rest); err != nil {
+		// scope no longer finds it). Rules are asked, and workflows told, about
+		// the whole change once.
+		if db.TxFromContext(ctx) != nil {
+			rest := maps.Clone(u.Data)
+			for field := range movedProduct(newCompanyID) {
+				delete(rest, field)
+			}
+			product := locked[0]
+			if len(rest) > 0 {
+				rest["updated_at"] = time.Now()
+				if product, err = s.Update(crud.WithOwnRecordEvent(ctx), u.ID, rest); err != nil {
+					return err
+				}
+			}
+			if err := askAboutMove(ctx, locked[0], product, newCompanyID); err != nil {
 				return err
 			}
 		}
-		moved, err := moveProductCompany(ctx, u.ID, newCompanyID, participants)
+		moved, err := moveProductCompany(ctx, locked[0], newCompanyID, participants)
 		if err != nil {
 			return err
 		}

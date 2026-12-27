@@ -2,6 +2,7 @@ package service
 
 import (
 	"context"
+	"fmt"
 	"maps"
 	"math"
 	"time"
@@ -77,8 +78,29 @@ func (s *DefaultService) recordPriceChangeOf(ctx context.Context, entity, id str
 	// diffing product.updated, whose payload holds only the saved row.
 	change["name"] = stored["name"]
 	change["sku"] = stored["sku"]
+	lowest, err := s.lowestPrice(ctx, stored, productID, data)
+	if err != nil {
+		return err
+	}
+	change["min_price"] = lowest
 	return s.publish.PublishEventTx(ctx, events.ProductPriceChanged,
 		conv.AsString(stored["tenant_id"]), conv.AsString(stored["company_id"]), productID, change)
+}
+
+// lowestPrice is the lowest price set on the product, 0 without one. A variant
+// has none of its own.
+func (s *DefaultService) lowestPrice(ctx context.Context, stored map[string]any, productID string, data map[string]any) (float64, error) {
+	if conv.AsString(stored["id"]) == productID {
+		if lowest, changed := data["min_price"]; changed {
+			return conv.ToFloat64(lowest), nil
+		}
+		return conv.ToFloat64(stored["min_price"]), nil
+	}
+	product, err := s.repo.Get(ctx, "Product", productID)
+	if err != nil {
+		return 0, fmt.Errorf("read the product of a variant: %w", err)
+	}
+	return conv.ToFloat64(product["min_price"]), nil
 }
 
 // samePrice compares at the stored precision, numeric(14,4).

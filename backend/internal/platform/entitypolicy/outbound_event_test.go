@@ -79,9 +79,42 @@ func TestOutboundEventPayloadDropsPayrollAmounts(t *testing.T) {
 
 	slip := OutboundEventPayload("entity.updated", map[string]any{
 		"entity_type": "Payslip", "id": "s1", "base_salary": 6500.0, "tax_amount": 410.0, "total_earnings": 6900.0,
+		"cost_recovered": 81.0, "advance_recovered": 82.0, "one_off_taxable": 83.0, "commission_pay": 84.0,
 		"lines": []any{map[string]any{"name": "Basic", "amount": 6500.0}},
 	})
-	mustNotMention(t, "payslip record", slip, "6500", "410", "6900")
+	mustNotMention(t, "payslip record", slip, "6500", "410", "6900", "81", "82", "83", "84")
+
+	raise := OutboundEventPayload("entity.created", map[string]any{
+		"entity_type": "EmployeeChange", "kind": "pay", "changes": map[string]any{"salary": 7100.0, "overtime_pay": 1.5, "job_title": "Baker"},
+	})
+	mustNotMention(t, "a planned raise", raise, "7100", "1.5")
+	if raise["changes"].(map[string]any)["job_title"] != "Baker" {
+		t.Errorf("a change that is no pay must stay: %v", raise)
+	}
+
+	// What a payroll record brings about elsewhere shows no more than it does.
+	journal := OutboundEventPayload("entity.created", map[string]any{
+		"entity_type": "JournalEntry", "reference_type": "payroll_run", "description": "Payroll run PR-0001", "total_debit": 6500.0,
+		"entries":     []any{map[string]any{"account_code": "2110", "debit": 0, "credit": 6500.0}},
+		"raw_payload": map[string]any{"entries": []any{map[string]any{"account_code": "6000", "debit": 6500.0}}},
+	})
+	mustNotMention(t, "the posting of a payroll run", journal, "6500")
+	if journal["description"] != "Payroll run PR-0001" || journal["entries"].([]any)[0].(map[string]any)["account_code"] != "2110" {
+		t.Errorf("what the posting is about must stay: %v", journal)
+	}
+	mustNotMention(t, "a payroll run that waits for approval", OutboundEventPayload("approval.requested", map[string]any{
+		"entity_type": "ApprovalWorkflow", "record_type": "payroll_run", "amount": 6500.0,
+	}), "6500")
+	mustNotMention(t, "the notice about it", OutboundEventPayload("entity.created", map[string]any{
+		"entity_type": "Notification", "about_type": "payroll_run", "message": "PR-0001 · USD 6500.00",
+		"metadata": map[string]any{"params": map[string]any{"amount": "USD 6500.00", "amount_value": 6500}},
+	}), "6500")
+	sold := OutboundEventPayload("entity.created", map[string]any{
+		"entity_type": "JournalEntry", "reference_type": "sale", "entries": []any{map[string]any{"debit": 1050.0}},
+	})
+	if sold["entries"].([]any)[0].(map[string]any)["debit"] != 1050.0 {
+		t.Errorf("the posting of a sale lost its amounts: %v", sold)
+	}
 
 	// "amount" on an invoice is not pay.
 	invoice := OutboundEventPayload("invoice.paid", map[string]any{"entity_type": "Invoice", "amount": 1050.0, "lines": []any{map[string]any{"amount": 525.0}}})

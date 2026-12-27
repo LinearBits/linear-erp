@@ -1,478 +1,248 @@
-import { useMemo, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
+import { BracesIcon, GitForkIcon, Table2Icon } from 'lucide-react';
 import {
-  Controls,
-  MarkerType,
-  ReactFlow,
-  type Connection,
-  type Edge,
-  type EdgeChange,
-  type NodeChange,
-} from '@xyflow/react';
-import {
-  BracesIcon,
-  GitForkIcon,
-  PlayIcon,
-  SaveIcon,
-  Table2Icon,
-  TriangleAlertIcon,
-} from 'lucide-react';
-import { Btn, Chip, chromeText, cn, Field, Notice, TextArea, TextInput } from '@linearbits/sdk/ui';
-import { CanvasDotBackground } from '@/lib/canvas/canvasDotGrid';
+  announce,
+  Btn,
+  Chip,
+  chromeText,
+  cn,
+  Field,
+  focusRing,
+  INPUT_CLS,
+} from '@linearbits/sdk/ui';
+import { useFocusRescue } from '@erp/components/focusRescue';
 import { ErpStack, ErpToolbar } from '@erp/components/PageKit';
 import { countOf } from '@erp/kit/format';
-import { scenarioInput } from '../decision-table/ScenarioTest';
-import { JsonBlock } from '../components/JsonBlock';
+import { UndoLine } from '../decision-table/UndoLine';
+import { firstField, firstTable } from '../lib/newRule';
+import type { RuleOption, RuleVocabulary } from '../lib/ruleFields';
+import type { DecisionGraph, GraphNode, GraphNodeKind } from './graph';
 import {
-  graphProblems,
-  graphToJdm,
-  type DecisionGraph,
-  type GraphNode,
-  type GraphNodeKind,
-} from './graph';
-import { connect, newNode, removeBranch, removeNode, replaceNode } from './graphEdit';
-import { STEP_NODE_TYPES, type StepCard } from './GraphNodes';
+  connect,
+  deletedBy,
+  disconnect,
+  linkFrom,
+  newNode,
+  removeBranch,
+  removeNode,
+  replaceNode,
+  stepsInOrder,
+} from './graphEdit';
 import { StepInspector } from './StepInspector';
-import { EMPTY_PATH, readExplanation, tracePath, type DecisionExplanation } from './trace';
-import { TraceSteps } from './TraceSteps';
-
-const FLOW_STYLE = { width: '100%', height: '100%' } as const;
-const PRO_OPTIONS = { hideAttribution: true } as const;
-const FIT_OPTIONS = { padding: 0.2, maxZoom: 1 } as const;
-const DELETE_KEYS = ['Delete', 'Backspace'];
-const ARROW = { type: MarkerType.ArrowClosed, width: 16, height: 16 } as const;
+import { EMPTY_PATH, tracePath, type TraceStep } from './trace';
+import { TreeCanvas } from './TreeCanvas';
+import type { StepProblem } from './treeProblems';
+import { treeWords } from './treeWords';
 
 const ADDABLE: readonly {
   readonly kind: GraphNodeKind;
   readonly label: string;
   readonly icon: typeof Table2Icon;
 }[] = [
-  { kind: 'switch', label: 'Switch', icon: GitForkIcon },
-  { kind: 'table', label: 'Table', icon: Table2Icon },
-  { kind: 'expression', label: 'Expression', icon: BracesIcon },
+  { kind: 'switch', label: 'Add a split', icon: GitForkIcon },
+  { kind: 'table', label: 'Add a table', icon: Table2Icon },
+  { kind: 'expression', label: 'Set values', icon: BracesIcon },
 ];
 
-/** Where a scenario run stands: the answer and the tree it was run on. */
-interface ScenarioRun {
+/** The last try: the tree it was made on, and the steps it went through. */
+export interface TreeRun {
   readonly on: DecisionGraph;
-  readonly answer: DecisionExplanation | null;
-  readonly error: string | null;
+  readonly trace: readonly TraceStep[];
+}
+
+const NO_PROBLEMS: readonly StepProblem[] = [];
+
+/** The graph with `kind` added after `selected`, linked to it when its exit is free. */
+function withStep(
+  graph: DecisionGraph,
+  kind: GraphNodeKind,
+  selected: GraphNode | null,
+  words: RuleVocabulary,
+): { readonly graph: DecisionGraph; readonly step: GraphNode } {
+  const anchor = selected?.position ?? { x: 320, y: 200 };
+  const step = newNode(
+    kind,
+    { x: anchor.x + 300, y: anchor.y + 40 },
+    {
+      field: firstField(words)?.path ?? 'amount',
+      answer: words.answers[0]?.path ?? 'result',
+      table: firstTable(words),
+    },
+  );
+  const next: DecisionGraph = { ...graph, nodes: [...graph.nodes, step] };
+  if (!selected || selected.kind === 'response') return { graph: next, step };
+  const free =
+    selected.kind === 'switch'
+      ? selected.branches.find((branch) => !linkFrom(graph, selected.id, branch.id))?.id
+      : undefined;
+  const open = selected.kind === 'switch' ? free !== undefined : !linkFrom(graph, selected.id);
+  return { graph: open ? connect(next, selected.id, step.id, free) : next, step };
 }
 
 /**
- * The decision tree editor: the tree's steps on a canvas (a switch sends the
- * request down a branch, tables and expressions answer it), the selected
- * step's settings, what keeps the tree from running, and a scenario that runs
- * the tree as drawn on the server and lights up the path it took: the steps
- * that ran, the branches followed and the rows that matched.
+ * The decision tree editor: the steps drawn as they follow each other, and the
+ * chosen step's settings. The last try lights up the way it took.
  */
 export function DecisionGraphEditor({
-  name,
-  onNameChange,
   graph,
+  words,
+  roles,
+  problems = NO_PROBLEMS,
+  run,
+  goTo,
+  onArrived,
   onChange,
-  readOnly,
-  onSave,
-  busy,
-  saving,
-  saveLabel,
-  initialScenario,
-  inputFields,
-  outputFields,
-  onEvaluate,
 }: {
-  readonly name: string;
-  readonly onNameChange: (next: string) => void;
   readonly graph: DecisionGraph;
+  readonly words: RuleVocabulary;
+  readonly roles: readonly RuleOption[];
+  readonly problems?: readonly StepProblem[] | undefined;
+  readonly run?: TreeRun | null | undefined;
+  /** The problem to move to; `onArrived` clears it. */
+  readonly goTo?: StepProblem | null | undefined;
+  readonly onArrived?: (() => void) | undefined;
   readonly onChange: (next: DecisionGraph) => void;
-  /** The caller may try the tree but not change what is stored. */
-  readonly readOnly: boolean;
-  readonly onSave?: (() => void) | undefined;
-  readonly busy: boolean;
-  readonly saving: boolean;
-  readonly saveLabel: string;
-  readonly initialScenario: Readonly<Record<string, unknown>>;
-  readonly inputFields?: readonly string[] | undefined;
-  readonly outputFields?: readonly string[] | undefined;
-  /** Evaluates the document as drawn (unsaved) with the input, answering with its trace. */
-  /** Decides a scenario on the tree as drawn; absent, scenarios cannot be run here. */
-  readonly onEvaluate?:
-    | ((content: unknown, input: Record<string, unknown>) => Promise<unknown>)
-    | undefined;
 }) {
   const [selectedId, setSelectedId] = useState<string | null>(null);
-  const [scenario, setScenario] = useState(() => JSON.stringify(initialScenario, null, 2));
-  const [run, setRun] = useState<ScenarioRun | null>(null);
-  const [testing, setTesting] = useState(false);
-
-  const problems = useMemo(() => graphProblems(graph), [graph]);
-  const writeError = useMemo(() => {
-    try {
-      graphToJdm(graph);
-      return null;
-    } catch (err) {
-      return err instanceof Error ? err.message : String(err);
-    }
-  }, [graph]);
-  const current = run && run.on === graph && run.answer ? run.answer : null;
-  const path = useMemo(
-    () => (current ? tracePath(graph, current.trace) : EMPTY_PATH),
-    [current, graph],
-  );
-  const selected = graph.nodes.find((n) => n.id === selectedId) ?? null;
-  const input = scenarioInput(scenario);
-
-  // The canvas measures each card once; handing it back keeps the library from
-  // hiding and measuring every card again whenever the nodes change (each drag).
-  const [measured, setMeasured] = useState<Readonly<Record<string, Size>>>({});
-  const nodes: StepCard[] = useMemo(() => {
-    const problemOf = new Map(
-      problems.filter((p) => p.nodeId).map((p) => [p.nodeId as string, p.message]),
-    );
-    return graph.nodes.map((step) => {
-      const ranStep = current?.trace.find((s) => s.nodeId === step.id);
-      return {
-        id: step.id,
-        type: 'step',
-        position: step.position,
-        selected: step.id === selectedId,
-        deletable: !readOnly,
-        ...(measured[step.id] ? { measured: measured[step.id] } : {}),
-        data: {
-          step,
-          ran: current ? ranStep !== undefined : undefined,
-          taken: ranStep?.branches,
-          problem: problemOf.get(step.id),
-        },
-      };
-    });
-  }, [graph.nodes, problems, current, selectedId, readOnly, measured]);
-
-  const edges: Edge[] = useMemo(
-    () =>
-      graph.edges.map((edge) => {
-        const followed = path.edges.has(edge.id);
-        return {
-          id: edge.id,
-          source: edge.source,
-          target: edge.target,
-          sourceHandle: edge.branch ?? null,
-          deletable: !readOnly,
-          animated: followed,
-          markerEnd: ARROW,
-          ...(followed ? { style: { stroke: 'var(--good)', strokeWidth: 2.5 } } : {}),
-          ...(current && !followed ? { style: { opacity: 0.35 } } : {}),
-        };
-      }),
-    [graph.edges, path, current, readOnly],
-  );
-
-  const onNodesChange = (changes: NodeChange<StepCard>[]) => {
-    let next = graph;
-    const sized: Record<string, Size> = {};
-    for (const change of changes) {
-      if (change.type === 'dimensions' && change.dimensions) {
-        sized[change.id] = change.dimensions;
-      } else if (change.type === 'select') {
-        if (change.selected) setSelectedId(change.id);
-        else if (change.id === selectedId) setSelectedId(null);
-      } else if (change.type === 'position' && change.position && !readOnly) {
-        const step = next.nodes.find((n) => n.id === change.id);
-        if (step) next = replaceNode(next, { ...step, position: change.position });
-      } else if (change.type === 'remove' && !readOnly) {
-        next = removeNode(next, change.id);
-        if (change.id === selectedId) setSelectedId(null);
-      }
-    }
-    if (Object.keys(sized).length > 0) {
-      setMeasured((was) => (sameSizes(was, sized) ? was : { ...was, ...sized }));
-    }
-    if (next !== graph) onChange(next);
-  };
-
-  const onEdgesChange = (changes: EdgeChange[]) => {
-    if (readOnly) return;
-    const removed = new Set(changes.filter((c) => c.type === 'remove').map((c) => c.id));
-    if (removed.size > 0) {
-      onChange({ ...graph, edges: graph.edges.filter((e) => !removed.has(e.id)) });
-    }
-  };
-
-  const onConnect = (link: Connection) => {
-    if (readOnly) return;
-    onChange(connect(graph, link.source, link.target, link.sourceHandle));
-  };
-
-  const addStep = (kind: GraphNodeKind) => {
-    const anchor = selected?.position ?? { x: 320, y: 200 };
-    const step = newNode(kind, { x: anchor.x + 300, y: anchor.y + 40 });
-    let next: DecisionGraph = { ...graph, nodes: [...graph.nodes, step] };
-    // A new step joins after the selected one when that step's exit is free.
-    if (selected && selected.kind !== 'response') {
-      const freeBranch =
-        selected.kind === 'switch'
-          ? selected.branches.find(
-              (b) => !graph.edges.some((e) => e.source === selected.id && e.branch === b.id),
-            )
-          : undefined;
-      const exitFree =
-        selected.kind === 'switch'
-          ? freeBranch !== undefined
-          : !graph.edges.some((e) => e.source === selected.id);
-      if (exitFree) next = connect(next, selected.id, step.id, freeBranch?.id);
+  // The tree before something was deleted, offered back until something else changes.
+  const [deleted, setDeleted] = useState<{
+    readonly before: DecisionGraph;
+    readonly after: DecisionGraph;
+    readonly text: string;
+    readonly chosen: string | null;
+  } | null>(null);
+  const inspector = useRef<HTMLElement>(null);
+  useFocusRescue(inspector);
+  const known = useMemo(() => treeWords(graph, words), [graph, words]);
+  const trace = run?.on === graph ? run.trace : null;
+  const path = useMemo(() => (trace ? tracePath(graph, trace) : EMPTY_PATH), [graph, trace]);
+  const selected = graph.nodes.find((node) => node.id === selectedId) ?? null;
+  const change = (next: DecisionGraph) => {
+    if (next === graph) return;
+    const text = deletedBy(graph, next);
+    if (text) {
+      setDeleted({ before: graph, after: next, text, chosen: selectedId });
+      announce(text);
     }
     onChange(next);
-    setSelectedId(step.id);
   };
 
-  const deleteStep = (step: GraphNode) => {
-    onChange(removeNode(graph, step.id));
-    setSelectedId(null);
-  };
+  useEffect(() => {
+    if (!goTo) return;
+    if (goTo.nodeId) setSelectedId(goTo.nodeId);
+    if (goTo.cell) return;
+    inspector.current?.focus();
+    onArrived?.();
+  }, [goTo, onArrived]);
 
-  const runScenario = async () => {
-    if (!input || !onEvaluate) return;
-    const on = graph;
-    setTesting(true);
-    try {
-      const answer = readExplanation(await onEvaluate(graphToJdm(on), input));
-      setRun({ on, answer, error: null });
-    } catch (err) {
-      setRun({
-        on,
-        answer: null,
-        error: err instanceof Error ? err.message : 'The scenario failed.',
-      });
-    } finally {
-      setTesting(false);
-    }
+  const add = (kind: GraphNodeKind) => {
+    const added = withStep(graph, kind, selected, words);
+    change(added.graph);
+    setSelectedId(added.step.id);
+    announce(`${added.step.name} was added`);
   };
-
-  const blocked = problems.length > 0 || writeError !== null;
 
   return (
     <ErpStack tight>
       <ErpToolbar
-        label="Decision tree"
-        start={
-          <Field label="Tree name" className="max-w-sm min-w-[min(14rem,100%)] flex-1" dense>
-            <TextInput
-              value={name}
-              disabled={readOnly}
-              placeholder="Discount by order size"
-              onChange={(e) => onNameChange(e.target.value)}
-            />
-          </Field>
-        }
+        label="Steps of the tree"
+        start={ADDABLE.map(({ kind, label, icon: Icon }) => (
+          <Btn
+            key={kind}
+            size="xs"
+            icon={<Icon aria-hidden="true" className="size-3" />}
+            onClick={() => add(kind)}
+            title={selected ? `After ${selected.name}` : undefined}
+          >
+            {label}
+          </Btn>
+        ))}
         end={
-          <>
-            {!readOnly &&
-              ADDABLE.map(({ kind, label, icon: Icon }) => (
-                <Btn
-                  key={kind}
-                  size="xs"
-                  variant="ghost"
-                  icon={<Icon aria-hidden="true" className="size-3" />}
-                  onClick={() => addStep(kind)}
-                  title={
-                    selected ? `Add a ${label.toLowerCase()} after ${selected.name}` : undefined
-                  }
-                >
-                  {label}
-                </Btn>
-              ))}
-            {blocked ? (
-              <Chip tone="warn" icon={null}>
-                {countOf(problems.length + (writeError ? 1 : 0), 'problem')}
-              </Chip>
-            ) : (
-              <Chip tone="good" icon={null}>
-                Complete
-              </Chip>
-            )}
-            {onSave && !readOnly && (
-              <Btn
-                size="xs"
-                variant="primary"
-                icon={<SaveIcon aria-hidden="true" className="size-3" />}
-                disabled={busy || blocked || !name.trim()}
-                loading={saving}
-                onClick={onSave}
-                title={blocked ? 'Fix the problems listed under the tree first.' : undefined}
-              >
-                {saveLabel}
-              </Btn>
-            )}
-          </>
+          problems.length > 0 ? (
+            <Chip tone="warn" icon={null}>
+              {countOf(problems.length, 'thing')} to finish
+            </Chip>
+          ) : (
+            <Chip tone="good" icon={null}>
+              Complete
+            </Chip>
+          )
         }
       />
-
-      <div
-        className="h-[28rem] overflow-hidden rounded-[var(--radius)] border border-edge bg-panel2"
-        data-testid="decision-tree-canvas"
-      >
-        <ReactFlow<StepCard, Edge>
-          style={FLOW_STYLE}
-          className="algo-canvas h-full w-full"
-          nodes={nodes}
-          edges={edges}
-          nodeTypes={STEP_NODE_TYPES}
-          onNodesChange={onNodesChange}
-          onEdgesChange={onEdgesChange}
-          onConnect={onConnect}
-          onPaneClick={() => setSelectedId(null)}
-          fitView
-          fitViewOptions={FIT_OPTIONS}
-          minZoom={0.25}
-          maxZoom={1.5}
-          nodesDraggable={!readOnly}
-          nodesConnectable={!readOnly}
-          edgesReconnectable={false}
-          deleteKeyCode={readOnly ? null : DELETE_KEYS}
-          connectionRadius={36}
-          nodeDragThreshold={2}
-          zoomOnDoubleClick={false}
-          proOptions={PRO_OPTIONS}
-          aria-label="Decision tree canvas"
-        >
-          <CanvasDotBackground />
-          <Controls showInteractive={false} position="bottom-left" />
-        </ReactFlow>
-      </div>
-
-      {(problems.length > 0 || writeError) && (
-        <div
-          role="status"
-          className="rounded-[var(--radius)] border border-warn/40 bg-warnbg px-3 py-2"
-          aria-label="Tree problems"
-        >
-          <p className={cn(chromeText.xs, 'mb-1 flex items-center gap-1 font-semibold text-warn')}>
-            <TriangleAlertIcon aria-hidden="true" className="size-3" />
-            The tree cannot be saved yet
-          </p>
-          <ul className={cn(chromeText.xs, 'm-0 list-disc ps-5 text-ink2')}>
-            {writeError && <li>{writeError}</li>}
-            {problems.map((p, i) => (
-              <li key={`${p.nodeId ?? 'tree'}-${i}`}>
-                {p.nodeId ? (
-                  <button
-                    tabIndex={0}
-                    type="button"
-                    className="text-start underline decoration-dotted underline-offset-2"
-                    onClick={() => setSelectedId(p.nodeId ?? null)}
-                  >
-                    {p.message}
-                  </button>
-                ) : (
-                  p.message
-                )}
-              </li>
-            ))}
-          </ul>
-        </div>
-      )}
-
+      <TreeCanvas
+        graph={graph}
+        words={known}
+        problems={problems}
+        trace={trace}
+        path={path}
+        selectedId={selectedId}
+        onSelect={setSelectedId}
+        onChange={change}
+      />
       <section
-        aria-label="Selected step"
-        className="rounded-[var(--radius)] border border-edge bg-panel p-[var(--erp-panel-pad,0.75rem)]"
+        ref={inspector}
+        tabIndex={-1}
+        aria-label="The chosen step"
+        className={cn(
+          focusRing,
+          'space-y-3 rounded-[var(--radius)] border border-edge bg-panel p-[var(--erp-panel-pad,0.75rem)]',
+        )}
       >
+        {deleted?.after === graph && (
+          <UndoLine
+            text={deleted.text}
+            onUndo={() => {
+              onChange(deleted.before);
+              setSelectedId(deleted.chosen);
+            }}
+          />
+        )}
+        <Field label="Step to change" className="max-w-xs" dense>
+          <select
+            className={cn(INPUT_CLS, 'erp-select')}
+            value={selected?.id ?? ''}
+            onChange={(event) => setSelectedId(event.target.value || null)}
+          >
+            <option value="">Choose a step…</option>
+            {stepsInOrder(graph).map((node) => (
+              <option key={node.id} value={node.id}>
+                {node.name}
+              </option>
+            ))}
+          </select>
+        </Field>
         {selected ? (
           <StepInspector
             key={selected.id}
             step={selected}
-            readOnly={readOnly}
-            matchedRows={path.rows.get(selected.id) ?? new Set()}
-            inputFields={inputFields}
-            outputFields={outputFields}
-            onChange={(step) => onChange(replaceNode(graph, step))}
-            onRemoveBranch={(step, branchId) => onChange(removeBranch(graph, step, branchId))}
-            onDelete={deleteStep}
+            graph={graph}
+            words={known}
+            roles={roles}
+            matched={path.rows.get(selected.id)}
+            problems={problems.flatMap((problem) =>
+              problem.nodeId === selected.id && problem.cell ? [problem.cell] : [],
+            )}
+            goTo={goTo?.nodeId === selected.id ? goTo.cell : null}
+            onArrived={onArrived}
+            onChange={(step) => change(replaceNode(graph, step))}
+            onLink={(source, branch, target) =>
+              change(
+                target ? connect(graph, source, target, branch) : disconnect(graph, source, branch),
+              )
+            }
+            onRemoveBranch={(step, branchId) => change(removeBranch(graph, step, branchId))}
+            onDelete={(step) => {
+              change(removeNode(graph, step.id));
+              setSelectedId(null);
+            }}
           />
         ) : (
-          <p className={cn(chromeText.xs, 'text-ink3')}>
-            Select a step to change it.{' '}
-            {readOnly
-              ? ''
-              : 'Drag from a dot on its right to the step that comes next; select a link and press Delete to remove it.'}
+          <p className={cn(chromeText.xs, 'm-0 text-ink3')}>
+            Choose a step here or in the picture. In the picture you can also draw a line from the
+            dot on a step&apos;s right to the step that comes next.
           </p>
         )}
       </section>
-
-      <section
-        aria-label="Scenario"
-        className="grid gap-[var(--erp-gap,0.5rem)] rounded-[var(--radius)] border border-edge bg-panel2 p-[var(--erp-panel-pad,0.75rem)] lg:grid-cols-[minmax(0,1fr)_minmax(0,1.4fr)]"
-      >
-        <ErpStack tight>
-          <Field
-            label="Scenario request"
-            hint="The facts to decide on, as JSON. The tree runs as drawn, saved or not."
-            error={input ? null : 'Enter a JSON object.'}
-            dense
-          >
-            <TextArea
-              rows={7}
-              spellCheck={false}
-              value={scenario}
-              onChange={(e) => setScenario(e.target.value)}
-              className="font-mono text-xs"
-            />
-          </Field>
-          {onEvaluate ? (
-            <div>
-              <Btn
-                size="xs"
-                variant="primary"
-                icon={<PlayIcon aria-hidden="true" className="size-3" />}
-                disabled={!input || writeError !== null}
-                loading={testing}
-                onClick={() => void runScenario()}
-              >
-                Run scenario
-              </Btn>
-            </div>
-          ) : (
-            <p className={cn(chromeText.xs, 'text-ink3')}>
-              Only people who may edit the rule can try out a tree that is not saved.
-            </p>
-          )}
-        </ErpStack>
-        <div className="flex min-w-0 flex-col gap-2" aria-live="polite">
-          {!run ? (
-            <p className={cn(chromeText.xs, 'text-ink3')}>
-              Run a scenario to see the answer and the path the decision took.
-            </p>
-          ) : run.error ? (
-            <Notice
-              badge="Failed"
-              badgeTone="warning"
-              title="The scenario did not run"
-              description={run.error}
-            />
-          ) : run.answer ? (
-            <>
-              {run.on !== graph && (
-                <p className={cn(chromeText.xs, 'text-warn')}>
-                  The tree changed since this run. Run the scenario again to light up its path.
-                </p>
-              )}
-              <JsonBlock label="Answer" value={run.answer.result} />
-              <TraceSteps
-                trace={run.answer.trace}
-                graph={run.on}
-                duration={run.answer.duration}
-                onPick={run.on === graph ? setSelectedId : undefined}
-              />
-            </>
-          ) : null}
-        </div>
-      </section>
     </ErpStack>
-  );
-}
-
-type Size = { readonly width: number; readonly height: number };
-
-function sameSizes(was: Readonly<Record<string, Size>>, sized: Readonly<Record<string, Size>>) {
-  return Object.entries(sized).every(
-    ([id, size]) => was[id]?.width === size.width && was[id]?.height === size.height,
   );
 }

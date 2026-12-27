@@ -17,6 +17,7 @@ import (
 	"github.com/LinearBits/linear-erp/internal/platform/docpricing"
 	apperr "github.com/LinearBits/linear-erp/internal/platform/errors"
 	"github.com/LinearBits/linear-erp/internal/platform/plugincaps"
+	"github.com/LinearBits/linear-erp/internal/platform/rulehooks"
 )
 
 // systemServiceChargeSKU identifies the company's system "Service charge"
@@ -170,7 +171,7 @@ func (s *DefaultService) systemServiceChargeProductID(ctx context.Context, repo 
 		}
 	}
 	id := uuid.New().String()
-	if _, err := repo.Create(ctx, "Product", map[string]any{
+	if _, err := createRecord(rulehooks.Settled(ctx), repo, "Product", map[string]any{
 		"id":               id,
 		"tenant_id":        tenantID,
 		"company_id":       companyID,

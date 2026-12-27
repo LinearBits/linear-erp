@@ -200,7 +200,7 @@ func (s *postgresGoodsReceiptStore) UpdateDraftBillItems(ctx context.Context, bi
 		// Every billed unit went back: nothing is left to bill.
 		patch = map[string]any{"status": "cancelled"}
 	}
-	if _, err := invoices.Update(ctx, billID, patch); err != nil {
+	if _, err := invoices.Update(crud.WithModuleWrite(ctx), billID, patch); err != nil {
 		return fmt.Errorf("update the receipt's draft bill: %w", err)
 	}
 	return nil
@@ -319,5 +319,5 @@ func (s *postgresGoodsReceiptStore) UpdateBill(ctx context.Context, billID strin
 	if invoices == nil {
 		return nil, apperr.ServiceUnavailable("invoice update is unavailable")
 	}
-	return invoices.Update(ctx, billID, patch)
+	return invoices.Update(crud.WithModuleWrite(ctx), billID, patch)
 }

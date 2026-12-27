@@ -143,6 +143,7 @@ type Env struct {
 	HTTPTrigger    any                            // *http.HTTPTriggerData when workflow is HTTP-triggered; nil for manual dev runs
 	ERPTrigger     *ERPTriggerData                // domain event payload when workflow is event-triggered; nil otherwise
 	CronTrigger    *CronTriggerData               // the cron tick when the scheduler started the run; nil otherwise
+	Record         map[string]any                 // the record somebody started the run for, as it was then; nil otherwise, and when they may not read it
 	Parameters     map[string]any                 // free-form run parameters from a manual/dev execution; seeds entry nodes (e.g. logic-input) when no upstream payload is wired
 	TestRun        bool                           // when true, execution is tagged mode=test and may run while workflow is disabled
 	Timezone       string                         // the company's IANA timezone; "" → date nodes default to UTC

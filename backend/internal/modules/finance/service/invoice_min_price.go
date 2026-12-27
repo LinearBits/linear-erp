@@ -4,6 +4,7 @@ import (
 	"context"
 	"fmt"
 	"math"
+	"slices"
 	"strings"
 
 	"github.com/LinearBits/linear-erp/internal/pkg/conv"
@@ -12,6 +13,7 @@ import (
 	"github.com/LinearBits/linear-erp/internal/pkg/packs"
 	"github.com/LinearBits/linear-erp/internal/platform/docpricing"
 	apperr "github.com/LinearBits/linear-erp/internal/platform/errors"
+	"github.com/LinearBits/linear-erp/internal/platform/logicinvoke"
 	"github.com/LinearBits/linear-erp/internal/platform/tenant"
 )
 
@@ -20,7 +22,9 @@ import (
 // subscription's renewal) is issued. A product line that, after its own
 // discount and its share of the invoice discount, comes to less than the
 // product's minimum price needs a supervisor or above to issue it, as a sales
-// order below the minimum needs their approval.
+// order below the minimum needs their approval. A pricing.min_price_guard rule
+// of the company's own names the minimum, or refuses a price outright, for
+// every product.
 func (s *DefaultService) checkSalesInvoiceMinPrice(ctx context.Context, doc map[string]any, kind invoicekind.Kind) error {
 	if kind != invoicekind.Sales || callerIsSupervisor(ctx) ||
 		strings.TrimSpace(conv.AsString(doc["sales_order_id"])) != "" ||
@@ -46,9 +50,10 @@ func (s *DefaultService) checkSalesInvoiceMinPrice(ctx context.Context, doc map[
 	if err != nil {
 		return fmt.Errorf("load invoice products: %w", err)
 	}
+	own := ownRule(ctx, minPriceGuardLogicKey)
 	floors, names := map[string]float64{}, map[string]string{}
 	for _, p := range products {
-		if floor := conv.ToFloat64(p["min_price"]); floor > 0 {
+		if floor := conv.ToFloat64(p["min_price"]); floor > 0 || own {
 			floors[conv.AsString(p["id"])] = floor
 			names[conv.AsString(p["id"])] = conv.AsString(p["name"])
 		}
@@ -87,19 +92,32 @@ func (s *DefaultService) checkSalesInvoiceMinPrice(ctx context.Context, doc map[
 	if header := conv.ToFloat64(doc["discount"]); header > 0 {
 		nets = docpricing.DiscountedNets(nets, money.ToMinor(header, d), d)
 	}
-	var below []string
+	var below, reasons []string
 	for i := range items {
 		floor, ok := floors[productIDs[i]]
 		if !ok || quantities[i] <= 0 {
 			continue
 		}
-		if money.ToMinor(fx.toBase(nets[i]), d) < money.ToMinor(floor*quantities[i], d) {
+		net, refused, why := fx.toBase(nets[i]), false, ""
+		if own {
+			floor, refused, why = askMinPriceRule(ctx, productIDs[i], floor, net/quantities[i], quantities[i])
+		}
+		under := money.ToMinor(net, d) < money.ToMinor(floor*quantities[i], d)
+		switch {
+		case (refused || under) && why != "":
+			reasons = append(reasons, names[productIDs[i]]+": "+why)
+		case under:
 			below = append(below, names[productIDs[i]])
+		case refused:
+			reasons = append(reasons, "your minimum price rule does not allow this price for "+names[productIDs[i]])
 		}
 	}
-	if len(below) == 0 {
+	if len(below) > 0 {
+		reasons = slices.Insert(reasons, 0, strings.Join(below, ", ")+" below the minimum price")
+	}
+	if len(reasons) == 0 {
 		return nil
 	}
-	return apperr.Validation("This invoice needs a supervisor: " + strings.Join(below, ", ") +
-		" below the minimum price. Save it as a draft for a supervisor to issue, or raise a sales order")
+	return logicinvoke.Refused(ctx, minPriceGuardLogicKey, apperr.Validation("This invoice needs a supervisor: "+strings.Join(reasons, "; ")+
+		". Save it as a draft for a supervisor to issue, or raise a sales order"))
 }

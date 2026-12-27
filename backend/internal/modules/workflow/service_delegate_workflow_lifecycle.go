@@ -112,7 +112,8 @@ func (s *Service) ListWorkflowRevisions(ctx context.Context, id string) ([]coder
 	if _, err := s.workflowSvc().GetWorkflow(ctx, id); err != nil {
 		return nil, s.rejectDecisionTableMutation(ctx, id, err)
 	}
-	return s.workflowSvc().ListWorkflowRevisions(ctx, id)
+	revisions, err := s.workflowSvc().ListWorkflowRevisions(ctx, id)
+	return s.nameRevisions(ctx, revisions), err
 }
 
 // RollbackWorkflow restores a revision's graph into the workflow's draft.

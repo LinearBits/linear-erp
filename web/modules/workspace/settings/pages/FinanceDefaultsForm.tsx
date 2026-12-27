@@ -264,7 +264,7 @@ export function CompanyDefaultsForm({
                 )}
               </SettingRow>
               {showBudgets && (
-                <SettingRow label="Budgets">
+                <SettingRow label="Budgets" hint="A budget rule of your own comes first.">
                   {(id) => (
                     <select
                       id={id}

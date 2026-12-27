@@ -12,6 +12,7 @@ import (
 	wftypes "github.com/LinearBits/linear-erp/internal/modules/workflow/types"
 	"github.com/LinearBits/linear-erp/internal/platform/db"
 	"github.com/LinearBits/linear-erp/internal/platform/logging"
+	plogic "github.com/LinearBits/linear-erp/internal/platform/logic"
 	"github.com/LinearBits/linear-erp/internal/platform/tenant"
 
 	"github.com/google/uuid"
@@ -216,6 +217,9 @@ func applyProcessSignal(rec *ProcessRunRecord, payload map[string]any) {
 	for _, step := range steps {
 		if step["node_id"] == rec.WaitNodeID && step["status"] == processStepWaiting {
 			step["status"] = processStepCompleted
+			if changed := withoutSecrets(plogic.Changes(rec.Checkpoint.WaitContext, payload)); len(changed) > 0 {
+				step["changed"] = changed
+			}
 		}
 	}
 	rec.Trace = processTrace(rec.Checkpoint, steps)

@@ -48,6 +48,17 @@ export function MethodPicker({
   );
 }
 
+/** Says why some ways to pay are off while the till has no connection. */
+export function OfflinePayments({ methods }: { readonly methods: readonly TillMethod[] }) {
+  if (!methods.some((m) => m.offline)) return null;
+  return (
+    <p role="status" className={cn(chromeText.xs, 'm-0 text-ink2')}>
+      No connection. On account, store credit, gift cards and points need one, because the server
+      holds the balance. Cash, cards, wallets, bank transfers and checks still work.
+    </p>
+  );
+}
+
 type AmountMethod = Exclude<Method, 'gift_card' | 'loyalty' | 'prepaid_order'>;
 
 const AMOUNT_LABEL: Record<AmountMethod, string> = {
@@ -194,14 +205,17 @@ export function AmountForm({
               >
                 {(
                   [
-                    ['Owes now', account.owes],
-                    ['Credit limit', account.limit],
-                    ['Can still charge', account.left],
+                    ['Owes now', money(account.owes)],
+                    ['Credit limit', account.limit === null ? 'None' : money(account.limit)],
+                    [
+                      'Can still charge',
+                      account.left === null ? 'Your credit rule decides' : money(account.left),
+                    ],
                   ] as const
                 ).map(([label, value]) => (
                   <div key={label} className="contents">
                     <dt className="text-ink3">{label}</dt>
-                    <dd className="erp-num m-0 font-medium text-ink">{money(value)}</dd>
+                    <dd className="erp-num m-0 font-medium text-ink">{value}</dd>
                   </div>
                 ))}
               </dl>

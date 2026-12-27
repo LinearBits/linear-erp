@@ -59,6 +59,9 @@ func TestApplyTestTrigger_ERPEventTakesScopeFromTheCaller(t *testing.T) {
 	if td.Payload["entity_id"] != "sample-sale-1" || td.Payload["actor_id"] != "u-1" || td.Payload["name"] != "Mona" {
 		t.Fatalf("payload must carry the keys every ERP trigger carries: %v", td.Payload)
 	}
+	if env.Parameters[RunRecordNameParam] != "Mona" {
+		t.Fatalf("the run lists must know the record's name: %v", env.Parameters)
+	}
 	if err := applyTestTrigger(testTriggerCtx(), &nodes.Env{}, &testTrigger{Kind: wftypes.TriggerKindERPEvent}); err == nil {
 		t.Fatal("an ERP test event without an event type must be refused")
 	}

@@ -68,5 +68,5 @@ func RegisterOnlineRefundFunctions(registry *functions.Registry, pay *onlinepay.
 			}
 			job, err := pay.RetryRefundJob(ctx, req.ID)
 			return retryRefundJobResponse{Job: job}, err
-		}, functions.WithPermission("payment", plugincaps.ActionEdit), functions.WithWholeCompany())
+		}, functions.WithPermission("payment", plugincaps.ActionEdit), functions.WithWholeCompany(), functions.WithoutRecord())
 }

@@ -44,8 +44,21 @@ function till() {
       }),
     { initialProps: { order: 1, covered: false } },
   );
-  const undo = () => act(() => toast.push.mock.calls[0]?.[2].onClick());
-  return { ...hook, at, undo, onNeedsManager, onCovered, keys: () => at.cart.map((l) => l.key) };
+  const press = (label: string) =>
+    act(() => {
+      const shown = toast.push.mock.calls.findLast((call) => call[2]?.label === label);
+      if (!shown) throw new Error(`no toast offers ${label}`);
+      shown[2].onClick();
+    });
+  return {
+    ...hook,
+    at,
+    press,
+    undo: () => press('Undo'),
+    onNeedsManager,
+    onCovered,
+    keys: () => at.cart.map((l) => l.key),
+  };
 }
 
 it('puts a removed line back on its own order, never on the next one', async () => {
@@ -84,3 +97,32 @@ it.each([false, true])(
     expect(onCovered).toHaveBeenCalledWith(expect.stringContaining('still on the order'));
   },
 );
+
+it('keeps a line the policy could not be asked about until it is removed anyway', async () => {
+  policy.mockRejectedValue(new Error('offline'));
+  const { result, rerender, at, press, undo, onNeedsManager, onCovered, keys } = till();
+  await act(() => result.current('cumin'));
+  expect(keys()).toEqual(['tea', 'cumin']);
+  expect(onNeedsManager).not.toHaveBeenCalled();
+  expect(toast.push).toHaveBeenCalledExactlyOnceWith(
+    'Could not check whether removing cumin needs a manager.',
+    'warn',
+    expect.objectContaining({ label: 'Remove anyway' }),
+  );
+
+  rerender({ order: 1, covered: true });
+  press('Remove anyway');
+  expect(keys()).toEqual(['tea', 'cumin']);
+  expect(onCovered).toHaveBeenCalledWith(expect.stringContaining('still on the order'));
+
+  rerender({ order: 1, covered: false });
+  press('Remove anyway');
+  expect(keys()).toEqual(['tea']);
+  undo();
+  expect(keys()).toEqual(['tea', 'cumin']);
+
+  at.cart = [line('rice'), line('cumin')];
+  rerender({ order: 2, covered: false });
+  press('Remove anyway');
+  expect(keys()).toEqual(['rice', 'cumin']);
+});

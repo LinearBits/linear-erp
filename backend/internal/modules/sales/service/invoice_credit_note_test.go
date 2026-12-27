@@ -48,7 +48,7 @@ func priceDoc(t *testing.T, items []map[string]any, discount float64) docpricing
 
 // creditNoteFinance stands in for the finance invoice service: it prices the
 // credit note as the invoice hooks do, refuses one past what is left of the
-// invoice, stores it issued, and applies it to the invoice it credits.
+// invoice, stores it, and applies an issued one to the invoice it credits.
 type creditNoteFinance struct {
 	t     *testing.T
 	repo  *testutil.MockEntityRepository
@@ -87,6 +87,9 @@ func (f *creditNoteFinance) Create(ctx context.Context, data map[string]any) (ma
 	}
 	due := conv.ToFloat64(invoice["balance_due"])
 	applied := min(priced.Total, due)
+	if data["status"] == "draft" {
+		applied = 0
+	}
 	if _, err := f.repo.Update(ctx, "Invoice", invoiceID, map[string]any{
 		"balance_due": money.Round(due-applied, 2), "amount_paid": money.Round(conv.ToFloat64(invoice["amount_paid"])+applied, 2),
 	}); err != nil {
@@ -199,6 +202,27 @@ func TestIssueCreditNoteCreditsPartOfTheLines(t *testing.T) {
 	// 26.70 + 14% = 30.44 comes off the 81.05 owed.
 	if out.Total != 30.44 || out.AppliedToInvoice != 30.44 || out.InvoiceBalance != 50.61 || out.OnAccount != 0 {
 		t.Fatalf("result = %+v", out)
+	}
+}
+
+// Whoever may not issue a credit note saves it as a draft for somebody who may.
+// It credits nothing until then.
+func TestIssueCreditNoteAsADraft(t *testing.T) {
+	svc, repo, finance, ctx, _ := creditNoteFixture(t)
+	got, err := svc.IssueCreditNote(ctx, IssueCreditNoteRequest{InvoiceID: "inv-1", Reason: "Too blunt", Draft: true})
+	if err != nil {
+		t.Fatal(err)
+	}
+	invoice, err := repo.Get(ctx, "Invoice", "inv-1")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if finance.got["status"] != "draft" || finance.got["notes"] != "Too blunt" {
+		t.Errorf("saved %v", finance.got)
+	}
+	if got.CreditNoteID == "" || got.AppliedToInvoice != 0 || got.AppliedElsewhere != 0 || got.OnAccount != 0 ||
+		got.InvoiceBalance != conv.ToFloat64(invoice["balance_due"]) {
+		t.Errorf("answered %+v, and the invoice still owes %v", got, invoice["balance_due"])
 	}
 }
 

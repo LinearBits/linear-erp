@@ -42,6 +42,13 @@ type BudgetCheckRequest struct {
 	Date time.Time
 	// Amount is the document's net amount in the company base currency.
 	Amount float64
+	// MayWait says that the caller can leave the document waiting: when the
+	// company's rule wants an approval the caller of ctx may not give, the
+	// result says so (NeedsApproval) and the check does not refuse.
+	MayWait bool
+	// Approved says that the approval the company's rule may want was given
+	// already, by somebody who was asked for it.
+	Approved bool
 }
 
 // BudgetCheckResult is the outcome of a budget check. Checked is false when no
@@ -51,6 +58,9 @@ type BudgetCheckResult struct {
 	Checked    bool     `json:"checked"`
 	OverBudget bool     `json:"over_budget"`
 	Warnings   []string `json:"warnings,omitempty"`
+	// NeedsApproval is set when somebody who may approve budgets
+	// (budget:approve) has to let the document go on, and the caller may not.
+	NeedsApproval bool `json:"needs_approval,omitempty"`
 }
 
 // BudgetLineReport is a budget line reported in budget vs actual: an approved
@@ -83,9 +93,13 @@ type BudgetingPort interface {
 	// CheckBudget compares the spend on each budget line covering the
 	// document (the posted ledger on the line's account within its period,
 	// plus approved purchase orders not yet received for an inventory
-	// account) plus the document's amount against the line. Over budget returns warnings, or a
-	// validation error when the company enforces "block". Must run inside the
-	// caller's transaction for "block" to be race-free.
+	// account) plus the document's amount against the line. Over budget returns
+	// warnings, or a validation error when the company enforces "block". The
+	// company's budgeting.overage_policy rule decides instead when it has one
+	// of its own: it may also want an approval. A caller who may approve budgets
+	// gives it by going on, and a company administrator by having sent the
+	// document for approval or approved it at an earlier stage. Must run inside
+	// the caller's transaction for a refusal to be race-free.
 	CheckBudget(ctx context.Context, req BudgetCheckRequest) (BudgetCheckResult, error)
 	// BudgetLinesForYear lists the lines budget vs actual reports for the
 	// budgets of fiscalYear: the lines CheckBudget enforces (approved or

@@ -126,8 +126,17 @@ func (s *DefaultService) setInvoiceSettlement(ctx context.Context, inv map[strin
 		patch["paid_at"] = nil
 	}
 	wasPaid := lowerStatus(inv["status"]) == "paid"
-	if _, err := s.invoices.Update(context.WithValue(ctx, invoiceSettlementKey{}, true), crud.Stringify(inv["id"]), patch); err != nil {
+	write := crud.WithModuleWrite(context.WithValue(ctx, invoiceSettlementKey{}, true))
+	if isAfterProvider(ctx) {
+		write = crud.WithOwnRecordEvent(write)
+	}
+	if _, err := s.invoices.Update(write, crud.Stringify(inv["id"]), patch); err != nil {
 		return fmt.Errorf("update invoice settlement: %w", err)
+	}
+	if isAfterProvider(ctx) {
+		if err := s.announce(ctx, "Invoice", crud.Stringify(inv["id"]), "", inv, nil); err != nil {
+			return err
+		}
 	}
 	inv["amount_paid"], inv["balance_due"] = paid, due
 	if patch["status"] == "paid" && !wasPaid {

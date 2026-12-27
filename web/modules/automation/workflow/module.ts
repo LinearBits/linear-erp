@@ -1,8 +1,9 @@
 import {
   ActivityIcon,
   BookOpenIcon,
+  CableIcon,
+  ClipboardCheckIcon,
   LayoutTemplateIcon,
-  SlidersIcon,
   WorkflowIcon,
 } from 'lucide-react';
 import { defineEntitySurface } from '@erp/kit/entity';
@@ -24,17 +25,20 @@ const FIRST_STAGE = JSON.stringify(
 
 /**
  * Workflow automation (linear-erp `domains/workflow`): automations and their
- * designer on Learn's React Flow canvas, run history with a step timeline,
- * the template gallery, approval chains, and a read-only catalog of the
- * business rules with their starter templates. A workflow is shared with the
- * company, named people, or a read-only link (`shared/:token`); LinearBits
- * library templates install into the workspace's own gallery.
+ * designer on Learn's React Flow canvas, what acts on every record of every
+ * app, run history with a step timeline, the template gallery, approval
+ * chains, and the business rules: the standard ones, the company's own before
+ * a record or an action, and the changes of them that wait for approval. A
+ * workflow is shared with the company, named people, or a read-only link
+ * (`shared/:token`); LinearBits library templates install into the workspace's
+ * own gallery.
  */
 export default defineModule({
   id: 'workflow',
   suite: 'automation',
   title: 'Workflows',
-  description: 'Automations that run on ERP events, schedules, and webhooks.',
+  description:
+    'What happens by itself: when a record changes, at a set time, or when somebody starts it.',
   icon: WorkflowIcon,
   category: 'Automation',
   backendModules: ['workflow'],
@@ -45,6 +49,13 @@ export default defineModule({
       title: 'Workflows',
       permission: 'workflows:view',
       load: () => import('./pages/WorkflowListPage'),
+    },
+    {
+      path: 'connections',
+      title: 'Connections',
+      permission: 'workflows:view',
+      icon: CableIcon,
+      load: () => import('./pages/ConnectionsPage'),
     },
     {
       path: 'executions',
@@ -70,15 +81,22 @@ export default defineModule({
     {
       path: 'logic',
       title: 'Business rules',
-      permission: 'workflows:view',
+      permission: 'workflowlogic:view',
       icon: BookOpenIcon,
       load: () => import('./pages/LogicCatalogPage'),
     },
     {
+      path: 'logic-changes',
+      title: 'Changes to approve',
+      permission: 'workflowlogic:view',
+      icon: ClipboardCheckIcon,
+      load: () => import('./pages/LogicChangesPage'),
+    },
+    {
       path: 'logic-studio',
-      title: 'Rules & decision tables',
-      permission: 'workflows:view',
-      icon: SlidersIcon,
+      title: 'Business rule',
+      permission: 'workflowlogic:view',
+      nav: false,
       load: () => import('./pages/LogicStudioPage'),
     },
     {
@@ -173,17 +191,15 @@ export default defineModule({
       entity: 'DecisionTable',
       title: 'Decision tables',
       noun: 'Decision table',
-      description: 'Structured hit-policy decision tables powering ERP business rules.',
-      resource: 'workflows',
+      description:
+        'Every table your business rules are written in. Opening one leads to its rule, where it is changed.',
+      resource: 'workflowlogic',
       titleField: 'name',
-      searchFields: ['name', 'logic_key', 'description'],
+      searchFields: ['name', 'description'],
       defaultSort: '-updated_at',
-      allowCreate: true,
-      allowEdit: true,
-      allowDelete: true,
+      recordPage: 'logic-studio',
       fields: [
-        { key: 'name', label: 'Name', type: 'text', required: true, column: true },
-        { key: 'logic_key', label: 'Business rule', type: 'text', column: true },
+        { key: 'name', label: 'Name', type: 'text', column: true },
         {
           key: 'draft_status',
           label: 'Status',
@@ -195,57 +211,49 @@ export default defineModule({
             { value: 'published', label: 'Published', tone: 'good' },
           ],
         },
-        { key: 'version', label: 'Version', type: 'integer', column: true, readOnly: true },
         { key: 'description', label: 'Description', type: 'longtext', column: false },
-        { key: 'content', label: 'Decision JSON', type: 'json', column: false },
         { key: 'updated_at', label: 'Updated', type: 'datetime', readOnly: true, column: true },
       ],
     }),
     defineEntitySurface({
       id: 'workflow-templates',
       entity: 'WorkflowTemplate',
-      title: 'Workflow templates',
-      noun: 'Workflow template',
-      description: 'Workspace-scoped reusable workflow blueprints.',
+      title: 'Saved templates',
+      noun: 'Saved template',
+      description:
+        'Workflows your organization saved to start others from. The Templates page starts one.',
       resource: 'workflows',
       titleField: 'name',
       searchFields: ['name', 'description', 'trigger'],
       defaultSort: '-updated_at',
-      allowCreate: true,
-      allowEdit: true,
       allowDelete: true,
       fields: [
-        { key: 'name', label: 'Name', type: 'text', required: true, column: true },
-        { key: 'trigger', label: 'Trigger', type: 'text', column: true },
+        { key: 'name', label: 'Name', type: 'text', column: true },
         { key: 'description', label: 'Description', type: 'longtext', column: true },
-        { key: 'data', label: 'Template graph', type: 'json', column: false },
         { key: 'updated_at', label: 'Updated', type: 'datetime', readOnly: true, column: true },
       ],
     }),
     defineEntitySurface({
       id: 'tenant-workflow-templates',
       entity: 'TenantWorkflowTemplate',
-      title: 'Tenant workflow library',
-      noun: 'Tenant workflow template',
-      description: 'Installed and customized tenant workflow template revisions.',
+      title: 'Installed templates',
+      noun: 'Installed template',
+      description:
+        'Templates of the LinearBits library that were installed for every company of the workspace. The Templates page starts one.',
       resource: 'workflows',
       titleField: 'name',
       searchFields: ['name', 'template_key', 'category'],
       defaultSort: '-updated_at',
-      allowCreate: true,
-      allowEdit: true,
       allowDelete: true,
       fields: [
-        { key: 'name', label: 'Name', type: 'text', required: true, column: true },
-        { key: 'template_key', label: 'Key', type: 'text', column: true },
+        { key: 'name', label: 'Name', type: 'text', column: true },
         { key: 'category', label: 'Category', type: 'text', column: true },
         {
           key: 'status',
           label: 'Status',
-          type: 'text',
+          type: 'enum',
           column: true,
-          defaultValue: 'published',
-          suggestions: TENANT_TEMPLATE_STATUS_OPTIONS,
+          options: TENANT_TEMPLATE_STATUS_OPTIONS,
         },
         { key: 'version', label: 'Version', type: 'integer', column: true, readOnly: true },
         { key: 'description', label: 'Description', type: 'longtext', column: false },

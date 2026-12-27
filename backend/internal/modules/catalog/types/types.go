@@ -198,6 +198,10 @@ type ProductImportItem struct {
 	// ItemCode is the product's code in the public list ItemCodeList names.
 	ItemCode     string `json:"item_code,omitempty"`
 	ItemCodeList string `json:"item_code_list,omitempty"`
+	// TaxCategory picks the tax rates of the product; TaxRate, in percent, is
+	// charged in their place.
+	TaxCategory string   `json:"tax_category,omitempty"`
+	TaxRate     *float64 `json:"tax_rate,omitempty"`
 	// CustomFields are the values of the company's own product fields, by key.
 	CustomFields map[string]any `json:"custom_fields,omitempty"`
 }

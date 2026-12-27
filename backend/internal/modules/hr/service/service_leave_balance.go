@@ -38,7 +38,9 @@ func (s *DefaultService) leaveBalanceRow(ctx context.Context, employeeID, leaveT
 // year, by which a monthly-accruing type's days must have been earned. A paid
 // leave type with no balance row for the year gets one holding the year's
 // entitlement; unpaid leave with no balance row is not capped and draws nothing.
-func (s *DefaultService) drawLeaveBalance(ctx context.Context, employeeID, leaveTypeID string, days float64, year int, asOf time.Time) (float64, error) {
+// overBalance draws what is left when that is less than days: the company's
+// rule allows the leave all the same.
+func (s *DefaultService) drawLeaveBalance(ctx context.Context, employeeID, leaveTypeID string, days float64, year int, asOf time.Time, overBalance bool) (float64, error) {
 	if days <= 0 {
 		return 0, nil
 	}
@@ -55,7 +57,12 @@ func (s *DefaultService) drawLeaveBalance(ctx context.Context, employeeID, leave
 		return 0, err
 	}
 	if days > available {
-		return 0, insufficientLeave(lt, days, year, available)
+		if !overBalance {
+			return 0, insufficientLeave(lt, days, year, available)
+		}
+		if days = available; days <= 0 {
+			return 0, nil
+		}
 	}
 	carryBefore, err := s.leaveCarryIn(ctx, employeeID, lt, year+1)
 	if err != nil {
@@ -80,7 +87,7 @@ func (s *DefaultService) writeDrawnLeave(ctx context.Context, employeeID string,
 			return err
 		}
 		scope := tenant.FromContext(ctx)
-		_, err = repo.Create(ctx, "LeaveBalance", map[string]any{
+		return createRecord(ctx, repo, "LeaveBalance", map[string]any{
 			"id":            uuid.New().String(),
 			"tenant_id":     scope.TenantID,
 			"company_id":    scope.CompanyID,
@@ -90,13 +97,11 @@ func (s *DefaultService) writeDrawnLeave(ctx context.Context, employeeID string,
 			"balance":       opening - days,
 			"used_days":     days,
 		})
-		return err
 	}
-	_, err := repo.Update(ctx, "LeaveBalance", conv.AsString(row["id"]), map[string]any{
+	return updateRecord(ctx, repo, "LeaveBalance", row, map[string]any{
 		"balance":   conv.ToFloat64(row["balance"]) - days,
 		"used_days": conv.ToFloat64(row["used_days"]) + days,
 	})
-	return err
 }
 
 // carryForward keeps later years' balance rows in step with the year before
@@ -121,7 +126,7 @@ func (s *DefaultService) carryForward(ctx context.Context, employeeID string, lt
 		if err != nil {
 			return err
 		}
-		if _, err := s.deps.CRUD.Update(ctx, "LeaveBalance", conv.AsString(row["id"]), map[string]any{
+		if err := updateRecord(ctx, s.deps.CRUD, "LeaveBalance", row, map[string]any{
 			"balance": money.Round(conv.ToFloat64(row["balance"])+after-before, leaveDayDecimals),
 		}); err != nil {
 			return err
@@ -174,7 +179,7 @@ func (s *DefaultService) returnLeaveBalance(ctx context.Context, employeeID, lea
 	if err != nil {
 		return err
 	}
-	if _, err := s.deps.CRUD.Update(ctx, "LeaveBalance", conv.AsString(row["id"]), map[string]any{
+	if err := updateRecord(ctx, s.deps.CRUD, "LeaveBalance", row, map[string]any{
 		"balance":   conv.ToFloat64(row["balance"]) + days,
 		"used_days": math.Max(0, conv.ToFloat64(row["used_days"])-days),
 	}); err != nil {

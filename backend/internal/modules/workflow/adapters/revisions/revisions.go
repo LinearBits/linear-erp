@@ -23,6 +23,7 @@ type RevisionService interface {
 	SubmitWorkflowForApproval(ctx context.Context, id, summary string) (*coderevision.Revision, error)
 	ApproveWorkflowRevision(ctx context.Context, id, revisionID string) (any, error)
 	RejectWorkflowRevision(ctx context.Context, id, revisionID, reason string) (*coderevision.Revision, error)
+	WithdrawWorkflowRevision(ctx context.Context, id, revisionID, reason string) (*coderevision.Revision, error)
 	// RollbackWorkflow restores a revision into the workflow's draft; version
 	// is the updatedAt the restore is based on.
 	RollbackWorkflow(ctx context.Context, id, revisionID string, version time.Time) (any, error)

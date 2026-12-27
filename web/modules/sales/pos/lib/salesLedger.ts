@@ -226,6 +226,19 @@ export function saleAgeCheck(sale: ErpRecord): string | null {
     : `Not checked (sold offline, needs ${String(minAge)})`;
 }
 
+/** What the company's rules said against a sale made offline, booked all the same. */
+export function saleObjections(sale: ErpRecord): readonly string[] {
+  const payload = sale['raw_payload'];
+  const said =
+    payload && typeof payload === 'object'
+      ? (payload as Record<string, unknown>)['rule_objections']
+      : null;
+  if (!Array.isArray(said)) return [];
+  return said.map((objection: Record<string, unknown> | null) =>
+    [objection?.['rule_title'], objection?.['message']].filter(Boolean).join(': '),
+  );
+}
+
 /** The tip on a sale, kept in its payment details. */
 export function saleTip(sale: ErpRecord): number {
   return num(paymentDetailsOf(sale)?.['tip_amount']);

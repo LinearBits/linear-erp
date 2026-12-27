@@ -1,11 +1,27 @@
 [
   {
+    "name": "cashier_within_limit",
+    "label": "Cashier gives 5% off",
+    "description": "Within the cashier's own limit nobody has to approve.",
+    "input": {
+      "discount_pct": 5,
+      "role": "cashier",
+      "role_limit_pct": 10,
+      "sale_total": 200
+    },
+    "expected": {
+      "requires_manager": false,
+      "auto_approve": true
+    }
+  },
+  {
     "name": "cashier_over_limit_needs_manager",
     "label": "Cashier gives 15% off",
     "description": "Above the cashier's own limit a manager must approve.",
     "input": {
       "discount_pct": 15,
       "role": "cashier",
+      "role_limit_pct": 10,
       "sale_total": 200
     },
     "expected": {
@@ -27,6 +43,7 @@
     "input": {
       "discount_pct": 40,
       "role": "cashier",
+      "role_limit_pct": 10,
       "sale_total": 300
     },
     "expected": {
@@ -48,6 +65,7 @@
     "input": {
       "discount_pct": 30,
       "role": "supervisor",
+      "role_limit_pct": 20,
       "sale_total": 150
     },
     "expected": {
@@ -69,6 +87,7 @@
     "input": {
       "discount_pct": 30,
       "role": "supervisor",
+      "role_limit_pct": 20,
       "sale_total": 3000
     },
     "expected": {
@@ -89,6 +108,7 @@
     "input": {
       "discount_pct": 65,
       "role": "manager",
+      "role_limit_pct": 50,
       "sale_total": 1500
     },
     "expected": {

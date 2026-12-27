@@ -82,9 +82,12 @@ type RejectExpenseRequest struct {
 	Reason    string `json:"reason"`
 }
 
-// CancelExpenseRequest abandons a draft or pending expense (cancelExpense).
+// CancelExpenseRequest abandons a draft or pending expense, or takes back a
+// booked one (cancelExpense).
 type CancelExpenseRequest struct {
 	ExpenseID string `json:"expense_id"`
+	// Reason is kept with the expense and on the journals that reverse it.
+	Reason string `json:"reason,omitempty"`
 }
 
 // ─── Response types ───────────────────────────────────────────────────────────

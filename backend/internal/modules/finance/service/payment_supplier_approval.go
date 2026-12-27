@@ -27,7 +27,7 @@ import (
 // chain's lower bound is the company's payment approval threshold. One dated
 // in a closed fiscal period is refused when it is saved, chain or not.
 
-const paymentWaitsForChainMessage = "This payment is waiting for its approval chain. Its approvers decide it in the Approvals inbox."
+const paymentWaitsForChainMessage = "This payment is waiting for approval. Its approvers decide it in the Approvals inbox."
 
 // supplierPaymentApprovedKey marks the completion an approved chain request
 // makes, which must not be routed again.
@@ -193,7 +193,7 @@ func (s *DefaultService) applySupplierPaymentChainOutcome(ctx context.Context, p
 	default:
 		return apperr.Validation("unknown approval decision " + decision)
 	}
-	if _, err := s.payments.Update(context.WithValue(ctx, supplierPaymentApprovedKey{}, true), paymentID, patch); err != nil {
+	if _, err := s.payments.Update(crud.WithModuleWrite(context.WithValue(ctx, supplierPaymentApprovedKey{}, true)), paymentID, patch); err != nil {
 		return err
 	}
 	// A payment on account goes to the supplier's open bills, oldest due

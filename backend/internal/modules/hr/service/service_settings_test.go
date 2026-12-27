@@ -51,10 +51,10 @@ func TestUpdateHRSettings_SavesTheWorkWeekAndTheRest(t *testing.T) {
 	repo := testutil.NewMockEntityRepository()
 	seedTestCompanies(repo)
 	ctx := testutil.AdminContext(t)
-	if _, err := repo.Update(ctx, "Company", "company-test", map[string]any{"settings": map[string]any{"invoice_note": "keep me"}}); err != nil {
+	if _, err := repo.Update(ctx, "Company", "company-test", map[string]any{"status": "active", "settings": map[string]any{"invoice_note": "keep me"}}); err != nil {
 		t.Fatal(err)
 	}
-	svc := clockedHRService(repo, time.Now())
+	svc, told := clockedHRService(repo, time.Now()), recordAnnouncements(t)
 	weekend := []string{"Saturday", "sunday"}
 	weekly, anchor, hours, start := "weekly", "2026-01-05", 12, "09:00"
 	got, err := svc.UpdateHRSettings(ctx, types.UpdateHRSettingsRequest{
@@ -72,6 +72,10 @@ func TestUpdateHRSettings_SavesTheWorkWeekAndTheRest(t *testing.T) {
 	settings, _ := settingsMap(company["settings"])
 	if settings["invoice_note"] != "keep me" {
 		t.Fatalf("company settings lost a key: %v", settings)
+	}
+	// The status of the company did not move.
+	if row := told.want(t, "Company", "updated"); row["currency"] != "EGP" || row["status"] != "active" {
+		t.Fatalf("the workflows read %v", row)
 	}
 	cal, err := svc.companyCalendar(ctx, "tenant-test", "company-test", day(2026, 1, 1), day(2026, 1, 1))
 	if err != nil || !cal.weekend[time.Sunday] || cal.weekend[time.Friday] {

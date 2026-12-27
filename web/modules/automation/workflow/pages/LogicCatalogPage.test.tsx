@@ -1,144 +1,213 @@
 // @vitest-environment happy-dom
-import type { ReactNode } from 'react';
-import { cleanup, fireEvent, render, screen, within } from '@testing-library/react';
-import { MemoryRouter, useLocation } from 'react-router-dom';
-import { afterEach, describe, expect, it, vi } from 'vitest';
+import { act, cleanup, fireEvent, screen, within } from '@testing-library/react';
+import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { DEFAULT_ERP_PREFS, updateErpPrefs } from '@erp/hooks/useErpPrefs';
-import type { LogicRule } from '../lib/logicCatalog';
-
-const mocks = vi.hoisted(() => ({
-  rules: undefined as readonly LogicRule[] | undefined,
-  error: null as string | null,
-  reload: vi.fn(),
-}));
-
-vi.mock('@erp-platform/api/useErpResource', () => ({
-  invalidateErpResources: vi.fn(),
-  useErpResource: (key: string | null) => {
-    const catalog = key === 'workflow:logic:catalog';
-    return {
-      data: catalog ? mocks.rules : [],
-      error: catalog ? mocks.error : null,
-      errorStatus: null,
-      loading: false,
-      reload: mocks.reload,
-      updatedAt: mocks.rules ? Date.now() - (catalog ? 60_000 : 180_000) : null,
-    };
-  },
-}));
-vi.mock('@erp/components/ErpPage', () => ({
-  ErpPage: ({
-    title,
-    actions,
-    children,
-  }: {
-    readonly title: string;
-    readonly actions?: ReactNode;
-    readonly children: ReactNode;
-  }) => (
-    <section aria-label={title}>
-      <div>{actions}</div>
-      {children}
-    </section>
-  ),
-}));
-
+import {
+  address,
+  answers,
+  button,
+  carried,
+  changedElsewhere,
+  choose,
+  entry,
+  fails,
+  openWorkspace,
+  PLACES,
+  press,
+  refuse,
+  settled,
+  show,
+  type,
+} from './ruleServer.testkit';
 import LogicCatalogPage from './LogicCatalogPage';
 
-const RULE: LogicRule = {
-  key: 'pricing.volume_discount',
-  title: 'Volume discount',
-  description: 'Discount by quantity',
-  module: 'pricing',
-  kind: 'decision',
-  representation: 'table',
-  status: 'published',
-  source: 'platform',
-  published: true,
-  hasUnpublishedChanges: false,
-  tags: [],
-  inputs: ['quantity'],
-  outputs: ['discount'],
-  sample: { quantity: 1 },
+const PATH = '/erp/workflow/logic';
+const open = (query = '') => show(PATH, <LogicCatalogPage />, `${PATH}${query}`);
+
+const RULES = [
+  entry('sales.credit_check', 'Credit check', {
+    description: 'Whether a customer may buy on credit',
+  }),
+  entry('pricing.resolve', 'Price of a line', { source: 'company_override', published: true }),
+  entry('pos.refund', 'Refunds at the till', { module: 'pos', source: 'tenant_override' }),
+  entry('record.salesorder.create', 'Large orders need a manager', {
+    source: 'company_override',
+    published: false,
+    hasUnpublishedChanges: true,
+    hook: { when: 'When a sales order is created', entity: 'SalesOrder', moment: 'create' },
+  }),
+  entry('custom.carrier', 'Carrier by weight', {
+    module: 'custom',
+    source: 'company_override',
+    published: true,
+  }),
+];
+
+const list = (app: string) => screen.getByRole('list', { name: `${app}: rules` });
+const row = (title: string) => {
+  const found = screen.getByRole('link', { name: title }).closest('li');
+  if (!found) throw new Error(`${title} is not in a list`);
+  return found;
 };
+const titles = () =>
+  screen
+    .queryAllByRole('list', { name: /: rules$/ })
+    .flatMap((each) => within(each).getAllByRole('link'))
+    .map((link) => link.textContent);
 
-function Where() {
-  const location = useLocation();
-  return <output aria-label="Location">{location.search}</output>;
-}
-
-function renderPage(at = '/erp/workflow/logic') {
-  render(
-    <MemoryRouter initialEntries={[at]}>
-      <LogicCatalogPage />
-      <Where />
-    </MemoryRouter>,
-  );
-}
-
-const where = () => screen.getByRole('status', { name: 'Location' }).textContent;
-
+beforeEach(() => {
+  openWorkspace();
+  answers({
+    'GET /logic/catalog': () => ({ entries: RULES }),
+    'GET /logic/places': () => PLACES,
+  });
+});
 afterEach(() => {
   cleanup();
-  mocks.rules = undefined;
-  mocks.error = null;
-  mocks.reload.mockClear();
-  updateErpPrefs(() => DEFAULT_ERP_PREFS);
+  act(() => updateErpPrefs(() => DEFAULT_ERP_PREFS));
 });
 
-describe('LogicCatalogPage', () => {
-  it('lists the rules by module with the summary and when the older read landed', () => {
-    mocks.rules = [RULE];
-    renderPage();
-    expect(screen.getByRole('list', { name: 'Pricing rules' }).textContent).toContain(
-      'Volume discount',
+describe('the business rules of a company', () => {
+  it('lists them by app, each with when it is asked and whose version decides', async () => {
+    await open();
+    expect(within(list('Sales')).getAllByRole('listitem')).toHaveLength(3);
+    expect(row('Credit check').textContent).toContain('Standard version');
+    expect(row('Refunds at the till').textContent).toContain('The workspace’s version');
+    expect(row('Price of a line').textContent).toContain('Your version');
+    const own = row('Large orders need a manager').textContent;
+    expect(own).toContain('When a sales order is created');
+    expect(own).toContain('Off');
+    expect(list('Tables of your own').textContent).toContain('Carrier by weight');
+    expect(document.body.textContent).not.toContain('record.salesorder.create');
+    expect(screen.getByRole('link', { name: 'Credit check' }).getAttribute('href')).toBe(
+      '/erp/workflow/logic-studio?rule=sales.credit_check',
     );
-    expect(document.body.textContent).toMatch(/Updated 3 min/);
   });
 
-  it('opens a rule into the URL and closes it again', () => {
-    mocks.rules = [RULE];
-    renderPage();
-    fireEvent.click(screen.getByRole('button', { name: /Volume discount/ }));
-    expect(where()).toBe('?rule=pricing.volume_discount');
-    expect(screen.getByRole('dialog', { name: /Volume discount/ })).toBeTruthy();
+  it('says which only come with an example, until somebody publishes one', async () => {
+    const tips = (over = {}) => ({
+      entries: [entry('tips.guard_policy', 'Tips', { example: true, ...over })],
+    });
+    answers({ 'GET /logic/catalog': () => tips() });
+    await open();
+    expect(row('Tips').textContent).toContain('Only an example');
+    answers({ 'GET /logic/catalog': () => tips({ source: 'company_override' }) });
+    await changedElsewhere('logic');
+    expect(row('Tips').textContent).toContain('Your version');
   });
 
-  it('clears the search and source when they hide every rule', () => {
-    mocks.rules = [RULE];
-    renderPage('/erp/workflow/logic?q=till&source=company');
-    expect(screen.getByText('No matches for “till”')).toBeTruthy();
-    fireEvent.click(screen.getByRole('button', { name: 'Clear filters' }));
-    expect(where()).toBe('');
-    expect(screen.getByText('Volume discount')).toBeTruthy();
+  it('narrows them down to the company’s own, and by words', async () => {
+    await open();
+    await press(/^Yours/);
+    expect(titles()).toEqual([
+      'Large orders need a manager',
+      'Price of a line',
+      'Carrier by weight',
+    ]);
+    expect(address()).toBe(`${PATH}?show=own`);
+    await press(/^All/);
+    type('Search rules', 'credit');
+    await settled();
+    expect(titles()).toEqual(['Credit check']);
+    type('Search rules', 'nothing like it');
+    await settled();
+    expect(titles()).toEqual([]);
+    expect(screen.getByText(/nothing like it/)).toBeTruthy();
   });
 
-  it('prints the search and source, leaving the grouping switch off paper', () => {
-    mocks.rules = [RULE];
-    renderPage('/erp/workflow/logic?q=volume');
-    const toolbar = screen.getByRole('group', { name: 'Find rules' });
-    expect(toolbar.getAttribute('data-print')).toBe('params');
-    const search = screen.getByRole('searchbox', { name: 'Search rules' });
-    expect(search.closest('[data-print-text]')?.getAttribute('data-print-text')).toBe(
-      'Search: “volume”',
+  it('says which are switched off and which wait for a second person', async () => {
+    answers({
+      'GET /logic/catalog': () => ({
+        entries: RULES.map((rule) =>
+          rule.title === 'Price of a line'
+            ? { ...rule, switch: { flag: 'pricing_rules', on: false, set: true } }
+            : rule,
+        ),
+      }),
+      'GET /logic/revisions/pending': () => [
+        { id: 'r9', resourceId: 'sales.credit_check', revisionNumber: 4, content: {} },
+      ],
+    });
+    await open();
+    expect(row('Price of a line').textContent).toContain('Switched off');
+    expect(row('Credit check').textContent).toContain('Waits for approval');
+    expect(screen.getByText('1 change waits for approval')).toBeTruthy();
+    expect(screen.getByRole('link', { name: 'See what waits' }).getAttribute('href')).toBe(
+      '/erp/workflow/logic-changes',
     );
-    const grouping = screen.getByRole('switch', { name: 'Group by module' });
-    expect(grouping.closest('[data-print="hide"]')).not.toBeNull();
   });
 
-  it('keeps the first-run empty state when the workspace has no rules', () => {
-    mocks.rules = [];
-    renderPage('/erp/workflow/logic?q=till');
+  it('never passes a failed read off as an empty list', async () => {
+    answers({ 'GET /logic/catalog': fails('The server is away.') });
+    await open();
+    expect(screen.getByText('Could not load the business rules')).toBeTruthy();
+    expect(screen.queryByText('No business rules')).toBeNull();
+    answers({ 'GET /logic/catalog': () => ({ entries: [] }) });
+    await press('Try again');
     expect(screen.getByText('No business rules')).toBeTruthy();
-    expect(screen.queryByText(/No matches/)).toBeNull();
   });
 
-  it('shows a failed read with a retry', () => {
-    mocks.error = 'Offline';
-    renderPage();
-    const alert = screen.getByRole('alert');
-    expect(alert.textContent).toContain('Could not load the rule catalog');
-    fireEvent.click(within(alert).getByRole('button', { name: 'Try again' }));
-    expect(mocks.reload).toHaveBeenCalled();
+  it('says it when only the waiting changes cannot be read', async () => {
+    answers({ 'GET /logic/revisions/pending': fails('Away.') });
+    await open();
+    expect(screen.getByText(/the changes that wait for approval/)).toBeTruthy();
+    expect(titles()).toHaveLength(RULES.length);
+  });
+});
+
+describe('adding a rule from the list', () => {
+  it('offers it only to who may write rules', async () => {
+    refuse('workflowlogic:edit');
+    await open('?new=record.customer.create');
+    expect(button('Add a rule')).toBeNull();
+    expect(button('New table for workflows')).toBeNull();
+    expect(screen.queryByRole('dialog')).toBeNull();
+    expect(screen.getByText('Your role does not let you add rules')).toBeTruthy();
+  });
+
+  it('asks where, when and its name, then opens the editor with them', async () => {
+    await open();
+    await press('Add a rule');
+    choose('What is it about?', /Sales order/);
+    fireEvent.click(screen.getByRole('radio', { name: /^When a sales order is changed/ }));
+    type(/What do you call it\?/, 'No changes after noon');
+    await press('Write the rule');
+    expect(address()).toBe('/erp/workflow/logic-studio?rule=record.salesorder.update');
+    expect(carried()).toEqual({ newRule: { name: 'No changes after noon', shape: 'table' } });
+  });
+
+  it('opens with the place a link chose', async () => {
+    await open('?new=record.customer.create');
+    const sheet = screen.getByRole('dialog', { name: 'Add a rule' });
+    expect(
+      within(sheet).getByRole<HTMLInputElement>('combobox', { name: 'What is it about?' }).value,
+    ).toBe('Customer');
+    expect(within(sheet).getByText('When a customer is created')).toBeTruthy();
+    type(/What do you call it\?/, 'Tax number');
+    await press('Write the rule');
+    expect(address()).toBe('/erp/workflow/logic-studio?rule=record.customer.create');
+  });
+
+  it('starts as a tree when the link asks for one', async () => {
+    await open('?new=tree');
+    choose('What is it about?', 'Sell membership');
+    type(/What do you call it\?/, 'Members only');
+    await press('Write the rule');
+    expect(address()).toBe('/erp/workflow/logic-studio?rule=action.sellMembership');
+    expect(carried()).toEqual({ newRule: { name: 'Members only', shape: 'tree' } });
+  });
+
+  it('starts a table for workflows under a key made from its name', async () => {
+    await open();
+    await press('New table for workflows');
+    type(/What do you call it\?/, 'Carrier');
+    await press('Write the table');
+    expect(address()).toBe('/erp/workflow/logic-studio?rule=custom.carrier_2');
+    expect(carried()).toEqual({ newRule: { name: 'Carrier', shape: 'table' } });
+  });
+
+  it('leads an old link to one rule on to that rule', async () => {
+    await open('?rule=pricing.resolve');
+    expect(address()).toBe('/erp/workflow/logic-studio?rule=pricing.resolve');
   });
 });

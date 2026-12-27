@@ -11,6 +11,7 @@ import (
 	"github.com/LinearBits/linear-erp/internal/pkg/invoicekind"
 	"github.com/LinearBits/linear-erp/internal/pkg/money"
 	"github.com/LinearBits/linear-erp/internal/pkg/packs"
+	"github.com/LinearBits/linear-erp/internal/platform/audit"
 	"github.com/LinearBits/linear-erp/internal/platform/crud"
 	"github.com/LinearBits/linear-erp/internal/platform/db"
 	apperr "github.com/LinearBits/linear-erp/internal/platform/errors"
@@ -26,6 +27,9 @@ type IssueCreditNoteRequest struct {
 	InvoiceID string                `json:"invoice_id"`
 	Reason    string                `json:"reason"`
 	Lines     []CreditNoteLineInput `json:"lines,omitempty"`
+	// Draft saves the note for somebody else to issue: until then it is not
+	// numbered, credits nothing and moves no goods.
+	Draft bool `json:"draft,omitempty"`
 }
 
 // CreditNoteLineInput credits one invoice line, by its position in the
@@ -92,11 +96,14 @@ func (s *DefaultService) IssueCreditNote(ctx context.Context, req IssueCreditNot
 		}
 		invoice, d, currency := plan.invoice, plan.decimals, plan.currency
 		payload := creditNotePayload(invoice, plan.lines, plan.selected, plan.discount, d, reason)
+		if req.Draft {
+			payload["status"] = "draft"
+		}
 		creator, err := s.salesInvoiceCreator()
 		if err != nil {
 			return err
 		}
-		created, err := creator.Create(txCtx, payload)
+		created, err := creator.Create(audit.OnlyCommitted(txCtx), payload)
 		if err != nil {
 			return err
 		}
@@ -104,7 +111,10 @@ func (s *DefaultService) IssueCreditNote(ctx context.Context, req IssueCreditNot
 		out = IssueCreditNoteResult{
 			CreditNoteID: noteID, CreditNoteNumber: crud.Stringify(created["invoice_number"]),
 			InvoiceID: id, InvoiceNumber: crud.Stringify(invoice["invoice_number"]), Currency: currency,
-			Total: conv.ToFloat64(created["total"]),
+			Total: conv.ToFloat64(created["total"]), InvoiceBalance: money.Round(conv.ToFloat64(invoice["balance_due"]), d),
+		}
+		if req.Draft {
+			return nil
 		}
 		return s.settleCreditNoteResult(txCtx, &out, invoice, created, d)
 	})

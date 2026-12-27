@@ -184,8 +184,14 @@ func (s *Service) draftSource(ctx context.Context, logicKey string) (*Source, er
 	return src, nil
 }
 
+// ErrNotPublished says that a rule has nothing live to run: it was never
+// published, or was turned off a moment ago.
+var ErrNotPublished = errors.New("logic is not published")
+
 func notPublished(logicKey string) error {
-	return apperr.Conflict(fmt.Sprintf("logic %q is not published", logicKey))
+	conflict := apperr.Conflict(fmt.Sprintf("logic %q is not published", logicKey))
+	conflict.Err = ErrNotPublished
+	return conflict
 }
 
 func sourceFromBundle(bundle *workflowbundle.Bundle) *Source {

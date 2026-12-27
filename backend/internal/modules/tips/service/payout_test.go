@@ -9,12 +9,14 @@ import (
 
 	"github.com/LinearBits/linear-erp/internal/domain/events"
 	tipstypes "github.com/LinearBits/linear-erp/internal/modules/tips/types"
+	"github.com/LinearBits/linear-erp/internal/platform/crud"
 	apperr "github.com/LinearBits/linear-erp/internal/platform/errors"
 	"github.com/LinearBits/linear-erp/internal/platform/journalpost"
 	"github.com/LinearBits/linear-erp/internal/platform/plugincaps"
 	"github.com/LinearBits/linear-erp/internal/platform/pluginkit"
 	"github.com/LinearBits/linear-erp/internal/platform/tenant"
 	"github.com/LinearBits/linear-erp/internal/testutil"
+	"github.com/LinearBits/linear-erp/internal/testutil/authztest"
 )
 
 func validPayout() tipstypes.PayoutTipsRequest {
@@ -118,15 +120,18 @@ type fakeStore struct {
 	payouts  map[string]payoutSummary
 	marked   []paidMark
 	journals []string // payout/journal pairs setPayoutJournal linked
-	// pendingJournal is how many paid entries still lack a journal, per payout.
-	pendingJournal map[string]int64
+	// pendingJournal are the paid entries that still lack a journal, per payout.
+	pendingJournal map[string][]map[string]any
 }
 
-func (f *fakeStore) setPayoutJournal(_ context.Context, tenantID, companyID, payoutID, journalID string) (int64, error) {
+func (f *fakeStore) setPayoutJournal(_ context.Context, tenantID, companyID, payoutID, journalID string) ([]map[string]any, error) {
 	f.journals = append(f.journals, tenantID+"/"+companyID+"/"+payoutID+"="+journalID)
-	n := f.pendingJournal[payoutID]
+	linked := f.pendingJournal[payoutID]
 	delete(f.pendingJournal, payoutID)
-	return n, nil
+	for _, tip := range linked {
+		tip["payout_journal_id"] = journalID
+	}
+	return linked, nil
 }
 
 func (f *fakeStore) lockUnpaid(context.Context, string, string, string, time.Time) ([]tipRow, error) {
@@ -138,9 +143,16 @@ func (f *fakeStore) lockPayout(_ context.Context, _, _, id string) (payoutSummar
 	return p, ok, nil
 }
 
-func (f *fakeStore) markPaid(_ context.Context, m paidMark) error {
+func (f *fakeStore) markPaid(_ context.Context, m paidMark) ([]map[string]any, error) {
 	f.marked = append(f.marked, m)
-	return nil
+	paid := make([]map[string]any, 0, len(f.unpaid))
+	for _, tip := range f.unpaid {
+		paid = append(paid, map[string]any{
+			"id": tip.ID, "tenant_id": m.TenantID, "company_id": m.CompanyID, "amount": tip.Amount.InexactFloat64(),
+			"tip_date": "2026-09-19", "status": tipstypes.StatusPaid, "payout_id": m.PayoutID, "payout_method": m.Method,
+		})
+	}
+	return paid, nil
 }
 
 type fakeFinance struct {
@@ -186,6 +198,8 @@ func payoutServiceWithDrawer(store *fakeStore, fin *fakeFinance, drawer *fakeDra
 		posOps:  drawer,
 		txMgr:   testutil.NoOpTxManager{},
 		now:     func() time.Time { return time.Date(2026, 9, 21, 10, 0, 0, 0, time.UTC) },
+		crud:    crud.NewCRUDPort(testutil.NewMockEntityRepository()),
+		authz:   authztest.RealAuthorizationPort(),
 	}
 }
 
@@ -412,7 +426,15 @@ func TestPayoutTipsStillFailsOnARefusalWhileFinanceResolves(t *testing.T) {
 }
 
 func TestRecordPayoutJournal(t *testing.T) {
-	store := &fakeStore{pendingJournal: map[string]int64{"p-1": 2}}
+	recorder := testutil.NewEventRecorder()
+	registry, previous := crud.NewServiceRegistry(), crud.DefaultRegistry()
+	registry.SetOutbox(testutil.BusOutbox{Bus: recorder.Bus})
+	crud.SetDefaultRegistryForTest(registry)
+	t.Cleanup(func() { crud.SetDefaultRegistryForTest(previous) })
+	linked := func(id string) map[string]any {
+		return map[string]any{"id": id, "status": "paid", "payout_journal_id": "jr-7"}
+	}
+	store := &fakeStore{pendingJournal: map[string][]map[string]any{"p-1": {linked("a"), linked("b")}}}
 	svc := payoutService(store, &fakeFinance{})
 	n, err := svc.RecordPayoutJournal(payoutCtx(), " p-1 ", "jr-7")
 	if err != nil || n != 2 || len(store.journals) != 1 || store.journals[0] != "t-1/c-1/p-1=jr-7" {
@@ -421,6 +443,15 @@ func TestRecordPayoutJournal(t *testing.T) {
 	// A redelivery finds nothing left to link.
 	if n, err = svc.RecordPayoutJournal(payoutCtx(), "p-1", "jr-7"); err != nil || n != 0 {
 		t.Fatalf("redelivery = %d %v", n, err)
+	}
+	told := recorder.Events()
+	if len(told) != 2 {
+		t.Fatalf("told %d changes, want one for each tip", len(told))
+	}
+	for _, event := range told {
+		if change, status := events.RecordChangeOf(event); change != events.RecordUpdated || status != "" || event.Payload["payout_journal_id"] != "jr-7" {
+			t.Fatalf("told %s %q of %v", change, status, event.Payload)
+		}
 	}
 	for _, bad := range [][2]string{{"", "jr-7"}, {"p-1", " "}} {
 		if _, err := svc.RecordPayoutJournal(payoutCtx(), bad[0], bad[1]); !apperr.IsBadRequest(err) {

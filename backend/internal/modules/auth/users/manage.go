@@ -16,6 +16,7 @@ import (
 	"github.com/LinearBits/linear-erp/internal/modules/auth/types" //nolint:depguard
 	"github.com/LinearBits/linear-erp/internal/pkg/conv"
 	platformauth "github.com/LinearBits/linear-erp/internal/platform/authcore"
+	"github.com/LinearBits/linear-erp/internal/platform/crud"
 	"github.com/LinearBits/linear-erp/internal/platform/db"
 	apperr "github.com/LinearBits/linear-erp/internal/platform/errors"
 	"github.com/LinearBits/linear-erp/internal/platform/logging"
@@ -66,7 +67,13 @@ func (s *Service) DeleteUser(ctx context.Context, userID string) error {
 		if err := s.clearEmployeeCredentials(txCtx, user); err != nil {
 			return err
 		}
-		return s.userRepo.DeleteIdentity(txCtx, user)
+		if err := s.userRepo.DeleteIdentity(txCtx, user); err != nil {
+			return err
+		}
+		if strings.TrimSpace(user.TenantID) == "" {
+			return nil
+		}
+		return crud.PublishDeleted(accountScope(txCtx, user), "User", user.ID, accountRecord(user))
 	}); err != nil {
 		if errors.Is(err, types.ErrUserNotFound) {
 			return apperr.NotFound("user", userID)

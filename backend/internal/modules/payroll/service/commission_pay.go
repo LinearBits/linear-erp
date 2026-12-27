@@ -15,6 +15,7 @@ import (
 	"github.com/LinearBits/linear-erp/internal/platform/hrsettings"
 	"github.com/LinearBits/linear-erp/internal/platform/plugincaps"
 	"github.com/LinearBits/linear-erp/internal/platform/pluginkit"
+	"github.com/LinearBits/linear-erp/internal/platform/rulehooks"
 	"github.com/LinearBits/linear-erp/internal/platform/tenant"
 )
 
@@ -75,7 +76,8 @@ func (s *Service) claimCommission(ctx context.Context, tenantID, companyID strin
 			if !due.ApprovedAt.IsZero() {
 				item["approved_at"] = due.ApprovedAt
 			}
-			if _, err := s.deps.CRUD.Create(ctx, types.EntityPayrollPayItem, item); err != nil {
+			// The commission was judged when it was approved.
+			if _, err := createRecord(rulehooks.Settled(ctx), s.deps.CRUD, types.EntityPayrollPayItem, item); err != nil {
 				return "", fmt.Errorf("write the commission of %s: %w", due.EmployeeID, err)
 			}
 			written = append(written, item)

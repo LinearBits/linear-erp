@@ -8,6 +8,7 @@ import (
 
 	"github.com/LinearBits/linear-erp/internal/platform/db"
 	"github.com/LinearBits/linear-erp/internal/platform/localepack"
+	"github.com/LinearBits/linear-erp/internal/platform/rulehooks"
 )
 
 // SetUpLocaleTaxBrackets gives a new company the income-tax table of its
@@ -47,7 +48,8 @@ func (s *Service) SetUpLocaleTaxBrackets(ctx context.Context, tenantID, companyI
 			if b.UpTo != nil {
 				row["up_to"] = *b.UpTo
 			}
-			if _, err := s.deps.CRUD.Create(txCtx, payrollTaxBracketEntity, row); err != nil {
+			// The table is the country's, not a choice of the company.
+			if _, err := createRecord(rulehooks.Settled(txCtx), s.deps.CRUD, payrollTaxBracketEntity, row); err != nil {
 				return fmt.Errorf("create tax bracket %q: %w", b.Name, err)
 			}
 			created++

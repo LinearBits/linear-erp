@@ -3,7 +3,7 @@ import { Link } from 'react-router-dom';
 import { ClipboardPlusIcon, PackageCheckIcon, TruckIcon } from 'lucide-react';
 import { Btn, Chip, chromeText, cn, Field, focusRing, INPUT_CLS } from '@linearbits/sdk/ui';
 import { erpModulePath } from '@erp/erpPaths';
-import type { ErpRecord } from '@erp/kit/entity';
+import { humanize, type ErpRecord } from '@erp/kit/entity';
 import { countOf, formatCount, formatMoney, formatQuantity } from '@erp/kit/format';
 import { str } from '@erp/kit/supplyStock';
 import { ErpFormError } from '@erp/components/ErpFormError';
@@ -205,6 +205,11 @@ export function ReorderGroup({
                       <span className={cn(chromeText.xs, 'block font-mono text-ink3')}>
                         {s.sku}
                       </span>
+                    )}
+                    {s.priority && s.priority !== 'normal' && (
+                      <Chip tone={s.priority === 'urgent' ? 'bad' : 'muted'} icon={null}>
+                        {humanize(s.priority)}
+                      </Chip>
                     )}
                   </th>
                   <td className={cn(CELL, 'erp-num')}>

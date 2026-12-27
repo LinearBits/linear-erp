@@ -38,9 +38,6 @@ func (t *taskService) Config() crud.EntityConfig {
 }
 
 func (t *taskService) Create(ctx context.Context, data map[string]any) (map[string]any, error) {
-	if err := t.nameAssignee(ctx, data, ""); err != nil {
-		return nil, err
-	}
 	created, err := t.Service.Create(ctx, data)
 	if err == nil {
 		t.notifyAssignee(ctx, created, "")
@@ -49,11 +46,6 @@ func (t *taskService) Create(ctx context.Context, data map[string]any) (map[stri
 }
 
 func (t *taskService) BatchCreate(ctx context.Context, items []map[string]any) ([]map[string]any, error) {
-	for _, item := range items {
-		if err := t.nameAssignee(ctx, item, ""); err != nil {
-			return nil, err
-		}
-	}
 	created, err := t.Service.BatchCreate(ctx, items)
 	if err == nil {
 		for _, row := range created {
@@ -63,26 +55,36 @@ func (t *taskService) BatchCreate(ctx context.Context, items []map[string]any) (
 	return created, err
 }
 
+// handover is what a save that names an assignee, the caller's or the one of a
+// rule of the company, leaves for the notice: who held the task before.
+type handover struct {
+	named bool
+	from  string
+}
+
+type handoverKey struct{}
+
 func (t *taskService) Update(ctx context.Context, id string, data map[string]any) (map[string]any, error) {
-	if _, assigns := data["assigned_to"]; !assigns {
-		if t.assignees != nil {
-			delete(data, "assigned_to_name")
-		}
-		return t.Service.Update(ctx, id, data)
-	}
-	before, readErr := t.Service.Get(ctx, id)
-	previous := ""
-	if readErr == nil && before != nil {
-		previous = strings.TrimSpace(conv.AsString(before["assigned_to"]))
-	}
-	if err := t.nameAssignee(ctx, data, previous); err != nil {
-		return nil, err
-	}
-	updated, err := t.Service.Update(ctx, id, data)
-	if err == nil && readErr == nil && before != nil {
-		t.notifyAssignee(ctx, updated, previous)
+	var hands handover
+	updated, err := t.Service.Update(context.WithValue(ctx, handoverKey{}, &hands), id, data)
+	if err == nil && hands.named {
+		t.notifyAssignee(ctx, updated, hands.from)
 	}
 	return updated, err
+}
+
+// nameNextAssignee is nameAssignee for a patch of a stored task.
+func (t *taskService) nameNextAssignee(ctx context.Context, id string, data map[string]any) error {
+	previous := ""
+	if _, assigns := data["assigned_to"]; assigns {
+		if before, err := t.Get(ctx, id); err == nil && before != nil {
+			previous = strings.TrimSpace(conv.AsString(before["assigned_to"]))
+			if hands, ok := ctx.Value(handoverKey{}).(*handover); ok {
+				*hands = handover{named: true, from: previous}
+			}
+		}
+	}
+	return t.nameAssignee(ctx, data, previous)
 }
 
 // nameAssignee holds a new assignee (one other than previous) to the active

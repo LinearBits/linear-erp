@@ -1,7 +1,6 @@
 import type { ConditionOp, DecisionCellCondition, DecisionTableDoc, HitPolicy } from './model';
 
 /** Ready decision tables to start from, each with a scenario that shows it working. */
-
 export interface DecisionTableStarter {
   readonly id: string;
   readonly name: string;
@@ -52,7 +51,6 @@ function table(
     })),
   };
 }
-
 export const DECISION_TABLE_STARTERS: readonly DecisionTableStarter[] = [
   {
     id: 'volume-discount',

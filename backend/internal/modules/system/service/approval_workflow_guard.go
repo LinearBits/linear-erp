@@ -328,6 +328,9 @@ func (a approvalRequests) normalizeUpdate(ctx context.Context, id string, data m
 		delete(data, "status")
 		return nil
 	}
+	if next == route.ApprovalRejected && reason == "" && tenant.FromContext(ctx).UserID != "" {
+		return errRejectionReason
+	}
 	if approvalchain.IsChainRequest(row) {
 		return a.decideChainStage(ctx, row, next, reason, data)
 	}
@@ -389,20 +392,6 @@ func (a approvalRequests) normalizeUpdate(ctx context.Context, id string, data m
 	}
 	data[route.ApprovalHistoryField] = history
 	return nil
-}
-
-// decidingRole is the caller's role a decision is recorded under: the one that
-// makes them an approver of the request, else the strongest they hold.
-func decidingRole(row map[string]any, scope tenant.Scope) string {
-	required := route.RequiredApproverRoles(row)
-	for _, g := range scope.Grants() {
-		if slices.ContainsFunc(required, func(role string) bool {
-			return approvalchain.RoleSatisfies(role, g.Role, g.BaseRoleType)
-		}) {
-			return g.Role
-		}
-	}
-	return scope.Role
 }
 
 // approvalFigureKeys are the raw_payload entries the approver is shown beside

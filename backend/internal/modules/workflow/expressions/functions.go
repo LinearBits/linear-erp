@@ -67,7 +67,7 @@ func FunctionCatalog() []FunctionDescriptor {
 // ContextVariables lists runtime bindings available in workflow expressions.
 func ContextVariables() []ContextVariable {
 	return []ContextVariable{
-		{Name: "entity", Description: "The record that triggered the run (the trigger's payload). entity.id falls back to the entity id and is empty when the run has no record; an expression that reads any other field the record lacks is blank and leaves a warning on the step, unless the field is read with ?.", Example: "entity.status"},
+		{Name: "entity", Description: "The record the run is about: what the event that started it told of it, or the record somebody started the run for. entity.id falls back to the entity id and is empty when the run has no record; an expression that reads any other field the record lacks is blank and leaves a warning on the step, unless the field is read with ?.", Example: "entity.status"},
 		{Name: "user", Description: "The person who caused the event (id, email, name).", Example: "user.id"},
 		{Name: "tenant", Description: "The tenant the run belongs to (id, name).", Example: "tenant.id"},
 		{Name: "timestamp", Description: "When the trigger fired (RFC3339 string).", Example: "timestamp"},

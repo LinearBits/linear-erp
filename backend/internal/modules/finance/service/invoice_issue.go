@@ -51,10 +51,8 @@ func (s *DefaultService) issueInvoice(ctx context.Context, doc map[string]any, k
 		companyID = tenant.FromContext(ctx).CompanyID
 	}
 	now := s.deps.Now(ctx)
-	if kind == invoicekind.SalesCredit {
-		if err := s.checkCreditNoteWindow(ctx, companyID, doc, now); err != nil {
-			return err
-		}
+	if err := s.checkCreditNote(ctx, companyID, doc, kind, true); err != nil {
+		return err
 	}
 	if err := s.fillBillPaymentTerms(ctx, doc); err != nil {
 		return err
@@ -69,6 +67,9 @@ func (s *DefaultService) issueInvoice(ctx context.Context, doc map[string]any, k
 		return err
 	}
 	if err := s.checkSalesInvoiceMinPrice(ctx, doc, kind); err != nil {
+		return err
+	}
+	if err := s.checkSalesInvoiceDiscount(ctx, doc, kind); err != nil {
 		return err
 	}
 	if err := s.fillInvoiceCostCenter(ctx, doc); err != nil {
@@ -172,7 +173,7 @@ func setInvoiceDates(doc map[string]any, now time.Time) error {
 	var days int
 	if !dateValueProvided(dueDate) {
 		var err error
-		days, err = paymentTermDays(conv.AsString(doc["payment_terms"]))
+		days, err = invoiceTermDays(doc)
 		if err != nil {
 			return err
 		}

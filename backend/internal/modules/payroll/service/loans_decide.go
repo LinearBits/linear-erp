@@ -10,7 +10,6 @@ import (
 	"github.com/LinearBits/linear-erp/internal/pkg/companyday"
 	"github.com/LinearBits/linear-erp/internal/pkg/conv"
 	"github.com/LinearBits/linear-erp/internal/pkg/money"
-	"github.com/LinearBits/linear-erp/internal/platform/crud"
 	apperr "github.com/LinearBits/linear-erp/internal/platform/errors"
 	"github.com/LinearBits/linear-erp/internal/platform/plugincaps"
 	"github.com/LinearBits/linear-erp/internal/platform/tenant"
@@ -25,7 +24,7 @@ func loanScope(ctx context.Context) (tenant.Scope, error) {
 }
 
 // lockLoan locks a loan of the company. Every step on a loan starts here;
-// its instalments are locked after it.
+// its installments are locked after it.
 func (p *payrollRunPort) lockLoan(ctx context.Context, scope tenant.Scope, id string) (map[string]any, error) {
 	id = strings.TrimSpace(id)
 	if id == "" {
@@ -115,10 +114,7 @@ func (p *payrollRunPort) setLoanStatus(ctx context.Context, loan map[string]any,
 	for k, v := range extra {
 		patch[k] = v
 	}
-	if _, err := p.crud.Update(ctx, types.EntityEmployeeLoan, id, patch); err != nil {
-		return types.LoanResult{}, err
-	}
-	if err := crud.PublishStatusChange(ctx, types.EntityEmployeeLoan, id, loan, patch); err != nil {
+	if _, err := updateRecord(ctx, p.crud, types.EntityEmployeeLoan, loan, patch); err != nil {
 		return types.LoanResult{}, err
 	}
 	return types.LoanResult{ID: id, Status: status}, nil
@@ -207,7 +203,7 @@ func (p *payrollRunPort) CancelLoan(ctx context.Context, req types.LoanRequest) 
 	})
 }
 
-// RescheduleLoan replaces the instalments payroll has not taken yet.
+// RescheduleLoan replaces the installments payroll has not taken yet.
 func (p *payrollRunPort) RescheduleLoan(ctx context.Context, req types.RescheduleLoanRequest) (types.LoanResult, error) {
 	first, err := time.Parse(time.DateOnly, strings.TrimSpace(req.NextDeductionDate))
 	if err != nil {
@@ -216,7 +212,7 @@ func (p *payrollRunPort) RescheduleLoan(ctx context.Context, req types.Reschedul
 	details := map[string]any{"installment_amount": req.InstallmentAmount, "next_deduction_date": first.Format(time.DateOnly)}
 	return p.loanStep(ctx, req.ID, "reschedule", details, func(ctx context.Context, scope tenant.Scope, loan map[string]any, decimals int) (types.LoanResult, error) {
 		if conv.FirstString(loan, "status") != types.LoanActive {
-			return types.LoanResult{}, apperr.Conflict("only a loan that is being repaid can change its instalments")
+			return types.LoanResult{}, apperr.Conflict("only a loan that is being repaid can change its installments")
 		}
 		if first.Before(companyday.Today(ctx, p.crud, scope.CompanyID, time.Now()).AddDate(0, -1, 0)) {
 			return types.LoanResult{}, apperr.Validation("the next deduction cannot be more than a month ago")
@@ -232,21 +228,21 @@ func (p *payrollRunPort) RescheduleLoan(ctx context.Context, req types.Reschedul
 		if planned <= 0 {
 			return types.LoanResult{}, apperr.Conflict("a payroll run that is not approved yet takes the rest of this loan; approve or cancel that run first")
 		}
-		instalment, err := loanAmount(req.InstallmentAmount, decimals, "the amount taken each month")
+		installment, err := loanAmount(req.InstallmentAmount, decimals, "the amount taken each month")
 		if err != nil {
 			return types.LoanResult{}, err
 		}
-		if err := checkInstallmentCount(planned, instalment); err != nil {
+		if err := checkInstallmentCount(planned, installment); err != nil {
 			return types.LoanResult{}, err
 		}
 		if err := p.dropInstallments(ctx, loan, planned, "Instalments changed", decimals); err != nil {
 			return types.LoanResult{}, err
 		}
-		if err := p.addInstallments(ctx, loan, planned, instalment, first, decimals); err != nil {
+		if err := p.addInstallments(ctx, loan, planned, installment, first, decimals); err != nil {
 			return types.LoanResult{}, err
 		}
 		principal := conv.ToFloat64(loan["principal"])
-		if _, err := p.crud.Update(ctx, types.EntityEmployeeLoan, conv.FirstString(loan, "id"), map[string]any{"installment_amount": min(instalment, principal)}); err != nil {
+		if _, err := updateRecord(ctx, p.crud, types.EntityEmployeeLoan, loan, map[string]any{"installment_amount": min(installment, principal)}); err != nil {
 			return types.LoanResult{}, err
 		}
 		return loanResult(loan), nil

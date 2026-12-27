@@ -198,6 +198,13 @@ describe('PaymentSheet', () => {
     />
   );
 
+  it('tells which way to pay is on screen, from the start and at each change', () => {
+    const onMethod = vi.fn();
+    render(sheet({ onMethod }));
+    fireEvent.click(screen.getByRole('button', { name: 'Card' }));
+    expect(onMethod.mock.calls).toEqual([['cash'], ['card']]);
+  });
+
   it('takes what the guest paid online first, with nothing more to collect', () => {
     const onPay = vi.fn();
     render(sheet({ total: 80, prepaid: 80, onPay }));
@@ -280,6 +287,20 @@ describe('PaymentSheet', () => {
       { id: 'last', method: 'cash', amount: 5 },
     ]);
     expect(onPay.mock.calls[0]?.[1]).toMatchObject({ account: 15, cash: 5, ready: true });
+  });
+
+  it('charges any amount to an account that the company’s own credit rule decides on', () => {
+    const onPay = vi.fn();
+    render(sheet({ onPay, account: { owes: 85, limit: null, left: null } }));
+    fireEvent.click(screen.getByRole('button', { name: 'On account' }));
+    expect(screen.getByLabelText('Customer account').textContent).toBe(
+      'Owes now$85.00Credit limitNoneCan still chargeYour credit rule decides',
+    );
+    fireEvent.click(screen.getByRole('button', { name: 'Complete sale' }));
+    expect(onPay.mock.calls[0]?.[0]).toEqual([
+      { id: 'last', method: 'account_credit', amount: 20, balance: null },
+    ]);
+    expect(onPay.mock.calls[0]?.[1]).toMatchObject({ account: 20, ready: true });
   });
 
   it('without a connection keeps cash and checks, and says what needs one', () => {

@@ -91,6 +91,9 @@ func (s *Service) refund(ctx context.Context, orderID string) error {
 			WHERE tenant_id = $1 AND company_id = $2 AND id = $3`, scope.TenantID, scope.CompanyID, o.ID, due); err != nil {
 			return fmt.Errorf("note the refund of an online order: %w", err)
 		}
+		if err := s.publish(ctx, o.ID, now); err != nil {
+			return err
+		}
 		return s.audit(ctx, orderEntity, o.ID, "online_order_refunded", map[string]any{
 			"order_number": o.Number, "amount": due, "provider_refund_id": back.ProviderRefundID,
 		})
@@ -116,9 +119,14 @@ func (s *Service) refundFailed(ctx context.Context, o *Order, cause error) error
 		staff, cause = problem.Staff, nil
 	}
 	scope := tenant.FromContext(ctx)
-	if _, err := db.Querier(ctx, s.deps.DB).Exec(ctx, `UPDATE online_orders SET refund_problem = $4, updated_at = now()
-		WHERE tenant_id = $1 AND company_id = $2 AND id = $3 AND refund_due_amount > 0`, scope.TenantID, scope.CompanyID, o.ID, staff); err != nil {
-		return fmt.Errorf("keep why the refund of an online order failed: %w", err)
+	if err := db.WithReadCommittedTx(ctx, s.deps.TxMgr, func(ctx context.Context, _ db.Tx) error {
+		if _, err := db.Querier(ctx, s.deps.DB).Exec(ctx, `UPDATE online_orders SET refund_problem = $4, updated_at = now()
+			WHERE tenant_id = $1 AND company_id = $2 AND id = $3 AND refund_due_amount > 0`, scope.TenantID, scope.CompanyID, o.ID, staff); err != nil {
+			return fmt.Errorf("keep why the refund of an online order failed: %w", err)
+		}
+		return s.publish(ctx, o.ID, o)
+	}); err != nil {
+		return err
 	}
 	if o.RefundProblem == "" {
 		message := fmt.Sprintf("%s of online order %s has to go back to the guest and did not: %s Open Online orders at the till and press Refund to try again.",
@@ -165,9 +173,11 @@ func (s *Service) expire(ctx context.Context, orderID string) error {
 		scope := tenant.FromContext(ctx)
 		q := db.Querier(ctx, s.deps.DB)
 		if review {
-			_, err := q.Exec(ctx, `UPDATE online_orders SET pay_review = true, updated_at = now()
-				WHERE tenant_id = $1 AND company_id = $2 AND id = $3`, scope.TenantID, scope.CompanyID, o.ID)
-			return err
+			if _, err := q.Exec(ctx, `UPDATE online_orders SET pay_review = true, updated_at = now()
+				WHERE tenant_id = $1 AND company_id = $2 AND id = $3`, scope.TenantID, scope.CompanyID, o.ID); err != nil {
+				return fmt.Errorf("show an online order whose payment needs a look: %w", err)
+			}
+			return s.publish(ctx, o.ID, now)
 		}
 		if _, err := q.Exec(ctx, `UPDATE online_orders SET status = 'cancelled', reason = $4, finished_at = now(), updated_at = now()
 			WHERE tenant_id = $1 AND company_id = $2 AND id = $3`, scope.TenantID, scope.CompanyID, o.ID, notPaidInTime); err != nil {

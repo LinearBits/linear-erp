@@ -3,6 +3,7 @@ import { currentAppRuntime } from '@/lib/runtime/currentAppRuntime';
 import { countOf } from '@erp/kit/format';
 import { callErpFunction } from '@erp-platform/api/client';
 import { ErpApiError } from '@erp-platform/api/http';
+import { ruleBehind } from '@erp-platform/api/ruleRefusal';
 import { settleKitchenTickets } from './posHospitalityApi';
 import {
   captureOfflineQueueScope,
@@ -85,6 +86,8 @@ export function unsyncedCount(entries: readonly OfflineQueueEntry[]): number {
 export function isLikelyOfflineError(err: unknown): boolean {
   if (typeof navigator !== 'undefined' && navigator.onLine === false) return true;
   if (err instanceof ErpApiError) {
+    // A company's rule that could not run answers 503 as well, but it did answer: no.
+    if (ruleBehind(err.details)) return false;
     return (
       err.status === 0 ||
       err.status === 408 ||

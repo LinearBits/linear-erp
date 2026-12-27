@@ -14,7 +14,7 @@ import { Btn, chromeText, cn, EmptyStatePresentational, Pager, Skeleton } from '
 import { erpModulePath } from '@erp/erpPaths';
 import { formatCount, showingOf } from '@erp/kit/format';
 import { isBackendOn, str } from '@erp/kit/supplyStock';
-import { callErpFunction, listEntities } from '@erp-platform/api/client';
+import { listEntities } from '@erp-platform/api/client';
 import { useErpResource } from '@erp-platform/api/useErpResource';
 import { useErpBootstrap, useErpCan, useErpCurrency } from '@erp/hooks/useErpSession';
 import { useQueryParam, useQueryText } from '@erp/hooks/useQueryParam';
@@ -29,6 +29,7 @@ import { NewButton } from '@erp/components/NewButton';
 import { useListCursor } from '@erp/components/pageKeys';
 import { ErpGrid, ErpStack } from '@erp/components/PageKit';
 import { RefreshButton } from '@erp/components/RefreshButton';
+import { readLowStock } from '../lib/lowStock';
 import { catalogStatus, isCatalogSort, type CatalogSort } from '../lib/product';
 import { onHandOfRead, stockLevelsOf } from '../lib/stockReads';
 import { ProductCard, ProductTable, productView } from '../components/ProductCard';
@@ -118,7 +119,7 @@ export default function CatalogHubPage() {
   );
   const categoryCount = useErpResource('entity:Category:count', count('Category'));
   const low = useErpResource(showStock ? 'entity:StockLevel:low-stock:catalog' : null, (signal) =>
-    callErpFunction<{ count?: number }>('getLowStockItems', { limit: 1, by_product: true }, signal),
+    readLowStock(null, signal),
   );
   const categories = useErpResource('entity:Category:catalog-filter', (signal) =>
     listEntities('Category', { size: 200, sort: 'name', fields: ['id', 'name'], signal }),
@@ -150,8 +151,8 @@ export default function CatalogHubPage() {
   const categoryRows = useMemo(() => categories.data?.items ?? [], [categories.data]);
   const views = useMemo(() => {
     const names = new Map(categoryRows.map((c) => [String(c.id), str(c['name'])]));
-    return items.map((p) => productView(p, names.get(str(p['category_id']))));
-  }, [items, categoryRows]);
+    return items.map((p) => productView(p, names.get(str(p['category_id'])), low.data));
+  }, [items, categoryRows, low.data]);
   const total = products.data?.total ?? 0;
   const pages = Math.max(1, Math.ceil(total / PAGE_SIZE));
   // A bulk update or a removal can empty the last page: go back to the last one there is.

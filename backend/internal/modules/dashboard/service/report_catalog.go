@@ -230,10 +230,9 @@ var reportDatasets = []reportDataset{
 	},
 	{
 		key: "customers", title: "Customers", entity: "Customer", dateField: "created_at",
-		description: "One record per customer, with the running figures kept on the customer record.",
+		description: "One record per customer, with what they owe and their points. What they bought is in sales and invoices: summarize those by customer.",
 		fields: []reportField{
 			day("created_at", "Customer since"),
-			day("last_purchase_date", "Last purchase"),
 			text("full_name", "Customer"),
 			code("customer_number", "Customer number"),
 			text("customer_type", "Customer type"),
@@ -242,9 +241,6 @@ var reportDatasets = []reportDataset{
 			text("country", "Country"),
 			text("shipping_city", "City"),
 			flag("is_active", "Active"),
-			money("total_purchases", "Lifetime purchases"),
-			number("total_orders", "Orders"),
-			money("average_order_value", "Average order"),
 			money("account_balance", "Account balance", "What the customer owes on account."),
 			money("credit_limit", "Credit limit"),
 			number("loyalty_points", "Loyalty points"),

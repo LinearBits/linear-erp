@@ -21,6 +21,7 @@ import { LoadFailed as InlineLoadFailed } from '@erp/components/CommerceBlocks';
 import { ErpPage } from '@erp/components/ErpPage';
 import { LoadFailed } from '@erp/components/HubParts';
 import { ErpSection, ErpStack } from '@erp/components/PageKit';
+import { RecordAutomationBar } from '@erp/components/RecordAutomationBar';
 import { Timestamp } from '@erp/components/Timestamp';
 import { useUnsavedChanges } from '@erp/components/UnsavedChanges';
 import { TextLink } from '../components/links';
@@ -115,6 +116,7 @@ export default function ReceiveOrderPage() {
       eyebrow="Inventory"
       title="Receive a purchase order"
       description="Count in what arrived against an approved order. Receiving writes the goods receipt, adds the stock at the order’s prices, and drafts the supplier bill."
+      actions={<RecordAutomationBar entity="GoodsReceipt" />}
     >
       <ErpStack className="max-w-4xl">
         <ErpSection title="Order" padded collapsible={false}>

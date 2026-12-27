@@ -2,6 +2,8 @@ package logic
 
 import (
 	"context"
+	"errors"
+	"fmt"
 	"sync"
 	"sync/atomic"
 	"testing"
@@ -114,6 +116,63 @@ func TestAsyncAuditWriter_DropsWhenFullWithoutBlocking(t *testing.T) {
 	}
 	if dropped.Load() == 0 || w.stats().Dropped == 0 {
 		t.Fatalf("expected non-blocking drops when queue saturated, stats=%+v", w.stats())
+	}
+}
+
+// unstorable is what the database says to a text it cannot keep.
+type unstorable struct{}
+
+func (unstorable) Error() string    { return "unsupported Unicode escape sequence" }
+func (unstorable) SQLState() string { return "22P05" }
+
+// pickyAuditRepo is a database that cannot keep the runs with one id.
+type pickyAuditRepo struct {
+	*batchAuditFakeRepo
+	bad string
+	err error
+}
+
+func (r pickyAuditRepo) CreateLogicExecution(ctx context.Context, ex *LogicExecution) error {
+	if ex.ID == r.bad {
+		return r.err
+	}
+	return r.batchAuditFakeRepo.CreateLogicExecution(ctx, ex)
+}
+
+func (r pickyAuditRepo) CreateLogicExecutionsBatch(ctx context.Context, executions []*LogicExecution) error {
+	for _, ex := range executions {
+		if ex.ID == r.bad {
+			return fmt.Errorf("insert logic executions batch: %w", r.err)
+		}
+	}
+	return r.batchAuditFakeRepo.CreateLogicExecutionsBatch(ctx, executions)
+}
+
+// A rule may be asked about anything somebody sends. A run that cannot be kept
+// for what it holds is lost alone; the other decisions of the company stay.
+func TestAsyncAuditWriter_ARunThatCannotBeKeptIsLostAlone(t *testing.T) {
+	for name, tc := range map[string]struct {
+		err  error
+		kept int
+	}{
+		"a text the database refuses": {unstorable{}, 3},
+		"a database that is away":     {errors.New("connection refused"), 0},
+	} {
+		repo := pickyAuditRepo{batchAuditFakeRepo: &batchAuditFakeRepo{}, bad: "run-2", err: tc.err}
+		w := newAsyncAuditWriter(repo, AsyncAuditConfig{QueueSize: 16, BatchSize: 16, FlushInterval: time.Minute, WriteTimeout: time.Second})
+		ctx := tenant.WithScope(context.Background(), tenant.Scope{TenantID: "t1", CompanyID: "c1"})
+		for i := range 4 {
+			w.enqueue(ctx, &LogicExecution{ID: fmt.Sprintf("run-%d", i), LogicKey: "action.bookTable", Status: logicStatusOK})
+		}
+		if err := w.close(context.Background()); err != nil {
+			t.Fatal(err)
+		}
+		if len(repo.rows) != tc.kept || repo.single != tc.kept {
+			t.Errorf("%s: %d runs are kept, want %d", name, len(repo.rows), tc.kept)
+		}
+		if stats := w.stats(); stats.Written != uint64(tc.kept) || stats.Errors != uint64(4-tc.kept) {
+			t.Errorf("%s: stats = %+v, want %d written and the rest counted as lost", name, stats, tc.kept)
+		}
 	}
 }
 

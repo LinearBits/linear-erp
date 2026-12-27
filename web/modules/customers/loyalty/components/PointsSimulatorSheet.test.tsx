@@ -48,4 +48,29 @@ describe('PointsSimulatorSheet', () => {
       channel: 'pos',
     });
   });
+
+  it('asks about a purchase on the channel the points rule reads for it', async () => {
+    render(
+      <MemoryRouter>
+        <PointsSimulatorSheet open onClose={vi.fn()} />
+      </MemoryRouter>,
+    );
+    fireEvent.change(screen.getByRole('textbox', { name: 'Customer' }), {
+      target: { value: 'c1' },
+    });
+    const channel = screen.getByRole<HTMLSelectElement>('combobox', { name: 'Channel' });
+    expect([...channel.options].map((option) => option.value)).toEqual([
+      'pos',
+      'invoice',
+      'web',
+      'wholesale',
+    ]);
+    fireEvent.change(channel, { target: { value: 'invoice' } });
+    fireEvent.submit(channel.closest('form') as HTMLFormElement);
+    expect(await screen.findByText('150 pts')).toBeTruthy();
+    expect(mocks.call).toHaveBeenCalledWith(
+      'calculateLoyaltyPoints',
+      expect.objectContaining({ channel: 'invoice' }),
+    );
+  });
 });

@@ -69,6 +69,14 @@ func (ctx EvalContext) WithTrigger(triggerOutputs map[string]any) EvalContext {
 	return ctx
 }
 
+// WithRecord returns ctx with entity read from the record somebody started the
+// run for. record is nil when that person may not read it: the run then knows
+// its id alone.
+func (ctx EvalContext) WithRecord(id string, record map[string]any) EvalContext {
+	ctx.Entity = recordAliases(map[string]any{"payload": record, "entityId": id}).entity
+	return ctx
+}
+
 // prepare normalizes the numeric values CEL reads and fills the aliases.
 func (ctx EvalContext) prepare() EvalContext {
 	if ctx.prepared {

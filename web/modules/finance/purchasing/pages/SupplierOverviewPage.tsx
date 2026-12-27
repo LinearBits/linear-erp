@@ -17,6 +17,7 @@ import { KpiStripSkeleton } from '@erp/components/CommerceBlocks';
 import { ErpPage } from '@erp/components/ErpPage';
 import { LoadFailed } from '@erp/components/HubParts';
 import { ErpGrid, ErpStack, SplitView } from '@erp/components/PageKit';
+import { RecordAutomationBar } from '@erp/components/RecordAutomationBar';
 import { RefreshButton } from '@erp/components/RefreshButton';
 import { RefundCreditSheet, useRefundableCredit } from '@erp/components/RefundCreditSheet';
 import { SupplierPriceList } from '@erp/components/SupplierPriceList';
@@ -297,6 +298,7 @@ export default function SupplierOverviewPage() {
     >
       <ErpStack>
         <BackLink to={erpModulePath('purchasing', 'suppliers')}>Suppliers</BackLink>
+        <RecordAutomationBar entity="Vendor" recordId={id} recordLabel={name} record={v} />
         <SupplierBand vendor={v} name={name} currency={currency} />
 
         <SupplierKpis

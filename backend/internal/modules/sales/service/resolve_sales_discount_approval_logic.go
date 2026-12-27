@@ -5,16 +5,24 @@ import (
 
 	"github.com/LinearBits/linear-erp/internal/platform/logicinvoke"
 	"github.com/LinearBits/linear-erp/internal/platform/observability"
+	"github.com/LinearBits/linear-erp/internal/platform/plugincaps"
 	"github.com/LinearBits/linear-erp/internal/platform/tenant"
 )
 
-const salesDiscountApprovalLogicKey = "sales.discount_approval"
+const (
+	salesDiscountApprovalLogicKey = "sales.discount_approval"
+	// overDiscountLimitReason is what the platform's table says about a discount
+	// over the person's limit.
+	overDiscountLimitReason = "This discount is above your limit. A manager or supervisor must approve it."
+)
 
 type SalesDiscountApprovalResult struct {
 	RequiresManager bool
 	AutoApprove     bool
 	RejectionReason string
 	UsedLogic       bool
+	// Own is set when a rule the company published answered.
+	Own bool
 }
 
 func EvaluateSalesDiscountApproval(
@@ -31,11 +39,16 @@ func EvaluateSalesDiscountApproval(
 	// A till session's role is its PIN tier marker; the rules name ERP roles.
 	role = tenant.PolicyRole(role)
 
-	r := logicinvoke.Resolve(ctx, salesDiscountApprovalLogicKey, map[string]any{
+	input := map[string]any{
 		"discount_pct": discountPct,
 		"role":         role,
 		"sale_total":   saleTotal,
-	}, logicinvoke.Options{RequireFeatureFlag: true})
+	}
+	limit, limited := plugincaps.DiscountLimitFromContext(ctx)
+	if limited {
+		input["role_limit_pct"] = limit
+	}
+	r := logicinvoke.Resolve(ctx, salesDiscountApprovalLogicKey, input, logicinvoke.Options{RequireFeatureFlag: true})
 	if !r.UsedLogic {
 		return SalesDiscountApprovalResult{AutoApprove: true}
 	}
@@ -45,7 +58,7 @@ func EvaluateSalesDiscountApproval(
 		return SalesDiscountApprovalResult{AutoApprove: false, RequiresManager: true}
 	}
 
-	out := SalesDiscountApprovalResult{AutoApprove: true, UsedLogic: true}
+	out := SalesDiscountApprovalResult{AutoApprove: true, UsedLogic: true, Own: r.Source.Own()}
 	if v, ok := r.Output["requires_manager"].(bool); ok {
 		out.RequiresManager = v
 	}
@@ -54,6 +67,12 @@ func EvaluateSalesDiscountApproval(
 	}
 	if reason := trimLogicString(r.Output["rejection_reason"]); reason != "" {
 		out.RejectionReason = reason
+	}
+	// The platform's table gave this answer to every discount before it was told
+	// the limit, and companies started tables of their own from it. Within the
+	// limit it is not what they decided.
+	if out.Own && limited && discountPct <= limit+discountPctEpsilon && out.RejectionReason == overDiscountLimitReason {
+		return SalesDiscountApprovalResult{AutoApprove: true, UsedLogic: true, Own: true}
 	}
 	return out
 }

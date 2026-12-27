@@ -238,7 +238,7 @@ func (s *DefaultService) creditReturnToAccount(ctx context.Context, repo pluginc
 	if err != nil {
 		return apperr.Wrap("credit customer account", err)
 	}
-	if _, err := repo.Create(ctx, "CustomerTransaction", map[string]any{
+	if _, err := createRecord(ctx, repo, "CustomerTransaction", map[string]any{
 		"id":               uuid.New().String(),
 		"tenant_id":        p.tenantID,
 		"company_id":       p.companyID,

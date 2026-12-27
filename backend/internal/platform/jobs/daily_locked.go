@@ -145,7 +145,8 @@ type dailyJob struct {
 // advisory lock. A run that is missing when the server starts, because it was off
 // at that time, is done then; a failed one is tried again after
 // dailyRetryDelays. The job must therefore cover everything due so far and be
-// safe to repeat. Blocks until ctx is cancelled.
+// safe to repeat. A job on hold (Hold) runs only when an operator starts it.
+// Blocks until ctx is cancelled.
 //
 // With a nil db (tests) there is no record and no lock: the job only runs at its
 // next scheduled time.
@@ -166,6 +167,9 @@ func RunDailyAt(
 	}
 	wake, unregister := registerRunnable(jobKey, &at)
 	defer unregister()
+	if OnHold(jobKey) {
+		logging.InfraEvent(ctx, slog.LevelWarn, "job.daily.on_hold", slog.String("job_key", jobKey))
+	}
 	for {
 		timer := time.NewTimer(min(dailyLookInterval, time.Until(d.resume.Round(0))))
 		manual := false
@@ -185,7 +189,7 @@ func RunDailyAt(
 // look runs the job when a run is due or asked for, and sets when to look again.
 func (d *dailyJob) look(ctx context.Context, manual bool) {
 	now := d.now().UTC().Round(0)
-	if !manual && now.Before(d.resume) {
+	if !manual && (now.Before(d.resume) || OnHold(d.key)) {
 		return
 	}
 	// Another replica runs the job, or the database is away: look again soon.

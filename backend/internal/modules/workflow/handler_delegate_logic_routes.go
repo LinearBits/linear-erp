@@ -40,6 +40,30 @@ func (h *Handler) UpsertLogicGraph(w http.ResponseWriter, r *http.Request) {
 	h.forwardLogicHTTP(w, r, (*workflowlogic.LogicHTTP).UpsertLogicGraph)
 }
 
+func (h *Handler) ResetLogicSteps(w http.ResponseWriter, r *http.Request) {
+	h.forwardLogicHTTP(w, r, (*workflowlogic.LogicHTTP).ResetLogicSteps)
+}
+
+func (h *Handler) UnpublishLogic(w http.ResponseWriter, r *http.Request) {
+	h.forwardLogicHTTP(w, r, (*workflowlogic.LogicHTTP).UnpublishLogic)
+}
+
+func (h *Handler) ListRulePlaces(w http.ResponseWriter, r *http.Request) {
+	h.forwardLogicHTTP(w, r, (*workflowlogic.LogicHTTP).ListRulePlaces)
+}
+
+func (h *Handler) GetRuleGuide(w http.ResponseWriter, r *http.Request) {
+	h.forwardLogicHTTP(w, r, (*workflowlogic.LogicHTTP).GetRuleGuide)
+}
+
+func (h *Handler) TryRule(w http.ResponseWriter, r *http.Request) {
+	h.forwardLogicHTTP(w, r, (*workflowlogic.LogicHTTP).TryRule)
+}
+
+func (h *Handler) ListRecordDecisions(w http.ResponseWriter, r *http.Request) {
+	h.forwardLogicHTTP(w, r, (*workflowlogic.LogicHTTP).ListRecordDecisions)
+}
+
 func (h *Handler) PublishLogic(w http.ResponseWriter, r *http.Request) {
 	h.forwardLogicHTTP(w, r, (*workflowlogic.LogicHTTP).PublishLogic)
 }

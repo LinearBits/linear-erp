@@ -25,6 +25,7 @@ import { NoMatches, SearchField } from '@erp/components/HubParts';
 import { RecordLoadFailed } from '@erp/components/RecordLoadFailed';
 import { ErpSection, ErpStack, ErpToolbar } from '@erp/components/PageKit';
 import { RefPicker } from '@erp/components/RefPicker';
+import { RecordAutomationBar } from '@erp/components/RecordAutomationBar';
 import { RefreshButton } from '@erp/components/RefreshButton';
 import { ConfirmDialog } from '@erp/components/Sheet';
 import { useUnsavedChanges } from '@erp/components/UnsavedChanges';
@@ -300,6 +301,12 @@ function Editor({ id }: { readonly id: string }) {
       }
     >
       <ErpStack>
+        <RecordAutomationBar
+          entity="PriceList"
+          recordId={id}
+          recordLabel={text(record['name'])}
+          record={record}
+        />
         <ErpToolbar
           label="Price list products"
           sticky

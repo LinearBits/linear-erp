@@ -7,9 +7,13 @@ import (
 
 	"github.com/jackc/pgx/v5"
 
+	"github.com/LinearBits/linear-erp/internal/platform/crud"
 	"github.com/LinearBits/linear-erp/internal/platform/db"
+	"github.com/LinearBits/linear-erp/internal/platform/rulehooks"
 	"github.com/LinearBits/linear-erp/internal/platform/tenant"
 )
+
+const campaignEntity = "CustomerCampaign"
 
 // What became of a person's mail of a campaign.
 const (
@@ -26,6 +30,8 @@ type Campaign struct {
 	// Counts says whether the campaign counts who opened its mail and who
 	// followed its links.
 	Counts bool
+	// Row is the whole record.
+	Row map[string]any
 }
 
 // CampaignState is how far a campaign got and how many of its readers opened
@@ -116,10 +122,11 @@ func (r *PostgresRepository) campaign(ctx context.Context, id, lock string) (Cam
 	scope := tenant.FromContext(ctx)
 	var c Campaign
 	err := db.Querier(ctx, r.Pool).QueryRow(ctx, `
-		SELECT id, name, COALESCE(segment_id, ''), subject, message, button_label, button_url, status, track_engagement FROM customer_campaigns
+		SELECT id, name, COALESCE(segment_id, ''), subject, message, button_label, button_url, status, track_engagement, to_jsonb(customer_campaigns)
+		  FROM customer_campaigns
 		 WHERE tenant_id = $1 AND company_id = $2 AND id = $3 AND deleted_at IS NULL`+lock,
 		scope.TenantID, scope.CompanyID, id).
-		Scan(&c.ID, &c.Name, &c.SegmentID, &c.Subject, &c.Message, &c.ButtonLabel, &c.ButtonURL, &c.Status, &c.Counts)
+		Scan(&c.ID, &c.Name, &c.SegmentID, &c.Subject, &c.Message, &c.ButtonLabel, &c.ButtonURL, &c.Status, &c.Counts, &c.Row)
 	return c, err
 }
 
@@ -136,58 +143,60 @@ func (r *PostgresRepository) CampaignState(ctx context.Context, id string) (Camp
 
 // StartCampaign puts everybody the campaign gets to on its list and sets it
 // going. It returns how many there are.
-func (r *PostgresRepository) StartCampaign(ctx context.Context, id, segmentID string) (int64, error) {
+func (r *PostgresRepository) StartCampaign(ctx context.Context, c Campaign) (int64, error) {
 	scope := tenant.FromContext(ctx)
-	q := db.Querier(ctx, r.Pool)
-	tag, err := q.Exec(ctx, reached+`
+	tag, err := db.Querier(ctx, r.Pool).Exec(ctx, reached+`
 		INSERT INTO customer_campaign_people (tenant_id, company_id, campaign_id, customer_id)
-		SELECT $1, $2, $4, id FROM able ON CONFLICT DO NOTHING`, scope.TenantID, scope.CompanyID, segmentID, id)
+		SELECT $1, $2, $4, id FROM able ON CONFLICT DO NOTHING`, scope.TenantID, scope.CompanyID, c.SegmentID, c.ID)
 	if err != nil || tag.RowsAffected() == 0 {
 		return 0, err
 	}
-	_, err = q.Exec(ctx, `
+	_, err = r.change(ctx, campaignEntity, c.Row, `
 		UPDATE customer_campaigns SET status = 'sending', people_count = $4, started_at = now(), started_by_id = NULLIF($5, ''),
 		       waiting_for = '', updated_at = now(), version = version + 1
-		 WHERE tenant_id = $1 AND company_id = $2 AND id = $3`, scope.TenantID, scope.CompanyID, id, tag.RowsAffected(), scope.UserID)
+		 WHERE tenant_id = $1 AND company_id = $2 AND id = $3
+		RETURNING to_jsonb(customer_campaigns)`, scope.TenantID, scope.CompanyID, c.ID, tag.RowsAffected(), scope.UserID)
 	return tag.RowsAffected(), err
 }
 
 // StopCampaign takes everybody off who has not been written to yet.
-func (r *PostgresRepository) StopCampaign(ctx context.Context, id, reason string) error {
+func (r *PostgresRepository) StopCampaign(ctx context.Context, c Campaign, reason string) error {
 	scope := tenant.FromContext(ctx)
-	q := db.Querier(ctx, r.Pool)
-	if _, err := q.Exec(ctx, `
+	if _, err := db.Querier(ctx, r.Pool).Exec(ctx, `
 		UPDATE customer_campaign_people SET status = 'skipped', reason = $4, settled_at = now()
 		 WHERE tenant_id = $1 AND company_id = $2 AND campaign_id = $3 AND status = 'waiting'`,
-		scope.TenantID, scope.CompanyID, id, reason); err != nil {
+		scope.TenantID, scope.CompanyID, c.ID, reason); err != nil {
 		return err
 	}
-	_, err := q.Exec(ctx, `
+	_, err := r.change(ctx, campaignEntity, c.Row, `
 		UPDATE customer_campaigns SET status = 'stopped', finished_at = now(), waiting_for = '', updated_at = now(), version = version + 1
-		 WHERE tenant_id = $1 AND company_id = $2 AND id = $3`, scope.TenantID, scope.CompanyID, id)
+		 WHERE tenant_id = $1 AND company_id = $2 AND id = $3
+		RETURNING to_jsonb(customer_campaigns)`, scope.TenantID, scope.CompanyID, c.ID)
 	return err
 }
 
 // FinishCampaign ends a campaign nobody is waiting for any more. A queued mail
 // is settled within two days, so one that still says queued after four was
-// settled without a word to the campaign and does not hold it open.
-func (r *PostgresRepository) FinishCampaign(ctx context.Context, id string) error {
+// settled without a word to the campaign and does not hold it open. Its mail has
+// left, which no rule of the company can take back.
+func (r *PostgresRepository) FinishCampaign(ctx context.Context, c Campaign) (finished bool, err error) {
 	scope := tenant.FromContext(ctx)
-	_, err := db.Querier(ctx, r.Pool).Exec(ctx, `
+	return r.change(rulehooks.Settled(ctx), campaignEntity, c.Row, `
 		UPDATE customer_campaigns c SET status = 'sent', finished_at = now(), waiting_for = '', updated_at = now(), version = version + 1
 		 WHERE c.tenant_id = $1 AND c.company_id = $2 AND c.id = $3 AND c.status = 'sending'
 		   AND NOT EXISTS (SELECT 1 FROM customer_campaign_people p WHERE p.tenant_id = c.tenant_id AND p.company_id = c.company_id
-		                    AND p.campaign_id = c.id AND (p.status = 'waiting' OR (p.status = 'queued' AND p.queued_at > now() - interval '4 days')))`, scope.TenantID, scope.CompanyID, id)
-	return err
+		                    AND p.campaign_id = c.id AND (p.status = 'waiting' OR (p.status = 'queued' AND p.queued_at > now() - interval '4 days')))
+		RETURNING to_jsonb(c)`, scope.TenantID, scope.CompanyID, c.ID)
 }
 
 // NoteCampaign says on the campaign what it is waiting for, "" for nothing.
-func (r *PostgresRepository) NoteCampaign(ctx context.Context, id, waitingFor string) error {
+func (r *PostgresRepository) NoteCampaign(ctx context.Context, c Campaign, waitingFor string) error {
 	scope := tenant.FromContext(ctx)
-	_, err := db.Querier(ctx, r.Pool).Exec(ctx, `
+	_, err := r.change(ctx, campaignEntity, c.Row, `
 		UPDATE customer_campaigns SET waiting_for = $4
-		 WHERE tenant_id = $1 AND company_id = $2 AND id = $3 AND status = 'sending' AND waiting_for <> $4`,
-		scope.TenantID, scope.CompanyID, id, waitingFor)
+		 WHERE tenant_id = $1 AND company_id = $2 AND id = $3 AND status = 'sending' AND waiting_for <> $4
+		RETURNING to_jsonb(customer_campaigns)`,
+		scope.TenantID, scope.CompanyID, c.ID, waitingFor)
 	return err
 }
 
@@ -418,7 +427,19 @@ func (r *PostgresRepository) StopMarketing(ctx context.Context, personID string,
 			return err
 		}
 	}
-	_, err := q.Exec(ctx, `UPDATE customers SET consent_marketing = false, updated_at = now(), version = version + 1
-		 WHERE tenant_id = $1 AND company_id = $2 AND id = ANY($3)`, scope.TenantID, scope.CompanyID, customerIDs)
-	return err
+	rows, err := q.Query(ctx, `UPDATE customers SET consent_marketing = false, updated_at = now(), version = version + 1
+		 WHERE tenant_id = $1 AND company_id = $2 AND id = ANY($3) RETURNING to_jsonb(customers)`, scope.TenantID, scope.CompanyID, customerIDs)
+	if err != nil {
+		return err
+	}
+	cards, err := pgx.CollectRows(rows, pgx.RowTo[map[string]any])
+	if err != nil {
+		return err
+	}
+	for _, card := range cards {
+		if err := crud.PublishUpdated(ctx, "Customer", crud.Stringify(card["id"]), nil, card); err != nil {
+			return err
+		}
+	}
+	return nil
 }

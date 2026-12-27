@@ -40,6 +40,7 @@ import {
   SplitView,
   ViewToggle,
 } from '@erp/components/PageKit';
+import { RecordAutomationBar } from '@erp/components/RecordAutomationBar';
 import { RefreshButton } from '@erp/components/RefreshButton';
 import { Segments } from '@erp/components/Segments';
 import { CHIP_TONE } from '@erp/components/tones';
@@ -239,6 +240,7 @@ export default function ProjectDetailPage() {
     >
       <ErpStack>
         <ArchivedRibbon record={record} />
+        <RecordAutomationBar entity="Project" recordId={id} recordLabel={name} record={record} />
         <div className="flex flex-wrap items-center gap-2">
           {statusOption && (
             <Chip tone={CHIP_TONE[statusOption.tone ?? 'neutral']}>{statusOption.label}</Chip>

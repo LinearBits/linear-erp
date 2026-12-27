@@ -3,13 +3,18 @@ package service
 import (
 	"context"
 	"fmt"
+	"maps"
 	"strings"
 	"time"
 
 	"github.com/LinearBits/linear-erp/internal/pkg/conv"
 	"github.com/LinearBits/linear-erp/internal/platform/db"
 	"github.com/LinearBits/linear-erp/internal/platform/entityplugin"
+	apperr "github.com/LinearBits/linear-erp/internal/platform/errors"
+	"github.com/LinearBits/linear-erp/internal/platform/logicengine/runner"
+	"github.com/LinearBits/linear-erp/internal/platform/logicinvoke"
 	"github.com/LinearBits/linear-erp/internal/platform/observability"
+	"github.com/LinearBits/linear-erp/internal/platform/pluginkit"
 	"github.com/LinearBits/linear-erp/internal/platform/tenant"
 )
 
@@ -84,7 +89,8 @@ func (s *Service) CancelSubscription(ctx context.Context, data map[string]any, r
 
 // ResumeSubscription transitions a paused subscription back to active. A
 // billing date that passed while paused moves to today: paused time is not
-// billed.
+// billed. While invoices are unpaid, a dunning rule of the company's own is
+// asked first.
 func (s *Service) ResumeSubscription(ctx context.Context, data map[string]any) error {
 	if err := s.applySubscriptionTransition(ctx, "ResumeSubscription", data, entityplugin.LifecycleTransition{
 		From:        []string{"paused"},
@@ -93,8 +99,12 @@ func (s *Service) ResumeSubscription(ctx context.Context, data map[string]any) e
 	}); err != nil {
 		return err
 	}
-	today, err := s.companyToday(ctx, data)
+	timezone, err := s.companyTimezone(ctx, data)
 	if err != nil {
+		return err
+	}
+	today := companyToday(s.deps.Now(ctx), timezone)
+	if err := s.askDunningRule(ctx, data, today, timezone); err != nil {
 		return err
 	}
 	if next, set := parseBillingDate(data["next_billing_date"]); !set || next.Before(today) {
@@ -103,39 +113,97 @@ func (s *Service) ResumeSubscription(ctx context.Context, data map[string]any) e
 	return nil
 }
 
-// companyToday is today's date in the subscription company's timezone.
-func (s *Service) companyToday(ctx context.Context, data map[string]any) (time.Time, error) {
-	now := s.deps.Now(ctx)
+// askDunningRule refuses to start a subscription again that the company's own
+// dunning rule would pause or cancel once more tonight, because its invoices
+// are still unpaid.
+func (s *Service) askDunningRule(ctx context.Context, data map[string]any, today time.Time, timezone string) error {
+	own, err := runner.Own(ctx, subscriptionsDunningPolicyLogicKey)
+	if err != nil || !own {
+		return err
+	}
+	finance, ok, err := pluginkit.ResolveOptional(ctx, s.deps.Registry, pluginkit.FinanceDocumentsCapability)
+	if err != nil || !ok {
+		return err
+	}
+	tenantID, companyID := subscriptionOwner(ctx, data)
+	late, err := lateInvoices(ctx, finance, tenantID, companyID, conv.AsString(data["id"]), today, timezone)
+	if err != nil {
+		return fmt.Errorf("check overdue invoices: %w", err)
+	}
+	var record *dunningRecord
+	if late.HasOverdue {
+		late.OldestDueDate = companyDueDay(late.OldestDueDate, timezone)
+		unpaid, daysOverdue := resolveDunningInputs(late, today, today)
+		due := today.AddDate(0, 0, -daysOverdue)
+		before := dunningRecordOf(data["raw_payload"]).about(due)
+		answer := evaluateSubscriptionDunningPolicy(ctx, unpaid, daysOverdue, before.retriesBefore(today), conv.ToFloat64(data["amount"]), conv.AsString(data["billing_cycle"]))
+		plan := renewalPlan{Status: subscriptionStatusActive}
+		applyDunningPolicyToPlan(&plan, answer, daysOverdue)
+		if plan.Status != subscriptionStatusActive {
+			why := ""
+			if reason := strings.TrimSpace(strings.ReplaceAll(answer.reason, "_", " ")); reason != "" {
+				why = ": " + strings.TrimRight(reason, ".!?")
+			}
+			return logicinvoke.Refused(ctx, subscriptionsDunningPolicyLogicKey, apperr.Validation(
+				"Your dunning rule does not let this subscription start again while invoices are unpaid"+why+". Record the payment, then resume it."))
+		}
+		before.Status = plan.Status
+		record = &before
+	}
+	if patch := dunningPatch(data["raw_payload"], record, nil); patch != nil {
+		payload, _ := conv.JSONObject(data["raw_payload"])
+		payload = maps.Clone(payload)
+		maps.Copy(payload, patch)
+		data["raw_payload"] = payload
+	}
+	return nil
+}
+
+func subscriptionOwner(ctx context.Context, data map[string]any) (tenantID, companyID string) {
 	scope := tenant.FromContext(ctx)
-	tenantID, companyID := scope.TenantID, scope.CompanyID
+	tenantID, companyID = scope.TenantID, scope.CompanyID
 	if tenantID == "" {
 		tenantID = strings.TrimSpace(conv.AsString(data["tenant_id"]))
 	}
 	if companyID == "" {
 		companyID = strings.TrimSpace(conv.AsString(data["company_id"]))
 	}
+	return tenantID, companyID
+}
+
+// companyToday is today's date in the subscription company's timezone.
+func (s *Service) companyToday(ctx context.Context, data map[string]any) (time.Time, error) {
+	timezone, err := s.companyTimezone(ctx, data)
+	if err != nil {
+		return time.Time{}, err
+	}
+	return companyToday(s.deps.Now(ctx), timezone), nil
+}
+
+func (s *Service) companyTimezone(ctx context.Context, data map[string]any) (string, error) {
+	tenantID, companyID := subscriptionOwner(ctx, data)
 	var q db.DBTX = db.TxFromContext(ctx)
 	if q == nil {
 		q = s.deps.DB
 	}
 	if tenantID == "" || companyID == "" {
-		return companyToday(now, ""), nil
+		return "", nil
 	}
 	rows, err := q.Query(ctx, `SELECT COALESCE(timezone, '') FROM companies WHERE id = $1 AND tenant_id = $2::uuid`, companyID, tenantID)
 	if err != nil {
-		return time.Time{}, fmt.Errorf("read company timezone: %w", err)
+		return "", fmt.Errorf("read company timezone: %w", err)
 	}
 	defer rows.Close()
 	var tz string
 	if rows.Next() {
 		if err := rows.Scan(&tz); err != nil {
-			return time.Time{}, fmt.Errorf("read company timezone: %w", err)
+			return "", fmt.Errorf("read company timezone: %w", err)
 		}
 	}
 	if err := rows.Err(); err != nil {
-		return time.Time{}, fmt.Errorf("read company timezone: %w", err)
+		return "", fmt.Errorf("read company timezone: %w", err)
 	}
-	return companyToday(now, tz), nil
+	return tz, nil
 }
 
 // parseBillingDate reads a date field stored as a date, a timestamp or an

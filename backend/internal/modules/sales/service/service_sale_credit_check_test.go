@@ -31,7 +31,7 @@ func TestValidateSaleAccountCredit_RejectsOverLimit(t *testing.T) {
 		return r
 	}()}), newMockSaleStore(repo))
 
-	err := svc.(*DefaultService).validateSaleAccountCredit(ctx, saleParams{
+	_, err := svc.(*DefaultService).validateSaleAccountCredit(ctx, saleParams{
 		CustomerID:    "cust-1",
 		PaymentMethod: "account_credit",
 		Total:         decimal.NewFromInt(3000),
@@ -58,7 +58,7 @@ func TestValidateSaleAccountCredit_AllowsWithinLimit(t *testing.T) {
 		return r
 	}()}), newMockSaleStore(repo))
 
-	err := svc.(*DefaultService).validateSaleAccountCredit(ctx, saleParams{
+	_, err := svc.(*DefaultService).validateSaleAccountCredit(ctx, saleParams{
 		CustomerID:    "cust-1",
 		PaymentMethod: "account_credit",
 		Total:         decimal.NewFromInt(1000),
@@ -96,5 +96,18 @@ func TestEvaluateSalesCreditCheck_AllowsReachingTheLimitExactly(t *testing.T) {
 	}
 	if out := evaluateSalesCreditCheck(ctx, "cust-1", 0.02, 16.27, 16.26, "medium"); out.Approved {
 		t.Fatal("a charge above the limit was approved")
+	}
+}
+
+// A customer with credit on their account owes nothing: the rule is told 0, and
+// has the credit in what is left.
+func TestEvaluateSalesCreditCheck_NeverTellsADebtBelowZero(t *testing.T) {
+	ctx := tenant.WithScope(context.Background(), tenant.Scope{TenantID: "t1", CompanyID: "c1"})
+	asked := publish(t, "platform", ruleTable{salesCreditCheckLogicKey: always(map[string]any{"approved": true})})
+	if out := evaluateSalesCreditCheck(ctx, "cust-1", 120, 100, -50, "medium"); !out.Approved {
+		t.Fatalf("a charge within the limit and the credit was declined: %+v", out)
+	}
+	if in := asked.last(t, salesCreditCheckLogicKey); in["open_balance"] != 0.0 || in["available_credit"] != 150.0 {
+		t.Fatalf("the rule was told %v", in)
 	}
 }

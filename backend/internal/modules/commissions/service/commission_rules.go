@@ -43,10 +43,12 @@ type commissionRule struct {
 	EffectiveFrom time.Time
 }
 
-// commissionCalcInput is what a sale contributes to the commission decision.
+// commissionCalcInput is what a sale or an invoice contributes to the
+// commission decision.
 type commissionCalcInput struct {
 	EmployeeID   string
 	SaleID       string
+	InvoiceID    string
 	SalesChannel string
 	Base         float64 // pre-tax, post-discount sale amount
 	EffectiveAt  time.Time
@@ -112,52 +114,37 @@ func (s *Service) calculate(ctx context.Context, in commissionCalcInput) (commis
 	if strings.TrimSpace(in.EmployeeID) == "" || in.Base <= 0 {
 		return commissionCalc{}, nil
 	}
-	probeCtx, probeDecisions := logicinvoke.WithDecisions(ctx)
-	logic := evaluateCommissionLogic(probeCtx, in.EmployeeID, in.SaleID, in.Base)
-	published := logic.Used && isExplicitLogicSource(logic.Source)
-	// A published table says how much an invoice pays; whether it counts, and
-	// when, is still its rule's to say.
-	invoice := in.SalesChannel == salesChannelInvoice
-	if published && !invoice {
-		logicinvoke.ReplayDecisions(ctx, probeDecisions.List())
-		return fromLogic(logic, commissionSourceLogic, in.Decimals), nil
-	}
 	rules, configured, err := s.loadRules(ctx, in)
 	if err != nil {
 		return commissionCalc{}, err
 	}
-	if len(rules) == 0 {
-		// A company whose active rules do not apply yet (dated in the future,
-		// or with no rate) set its commission up: it pays nothing meanwhile,
-		// not the built-in default table.
-		if logic.Used && !configured && !invoice {
-			logicinvoke.ReplayDecisions(ctx, probeDecisions.List())
-			return fromLogic(logic, commissionSourceLogicDefault, in.Decimals), nil
-		}
-		return commissionCalc{}, nil
+	rule, covered, err := s.coveringRule(ctx, in, rules)
+	if err != nil {
+		return commissionCalc{}, err
 	}
-	var roles map[string]struct{}
-	if rulesNeedRoles(rules) {
-		roles, err = s.employeeRoleIDs(ctx, in.EmployeeID)
-		if err != nil {
-			return commissionCalc{}, err
-		}
-		if err := s.resolveRuleRoleCodes(ctx, rules); err != nil {
-			return commissionCalc{}, err
-		}
-	}
-	rule, ok := selectCommissionRule(rules, roles, in.SalesChannel)
-	if !ok {
-		return commissionCalc{}, nil
-	}
+	// A published table says how much an invoice pays; whether it counts, and
+	// when, is still its rule's to say.
+	invoice := in.SalesChannel == salesChannelInvoice
 	if !invoice {
 		rule.EarnOn = ""
 	}
-	if published {
+	probeCtx, probeDecisions := logicinvoke.WithDecisions(ctx)
+	logic := evaluateCommissionLogic(probeCtx, in, rule.Type)
+	if logic.Used && isExplicitLogicSource(logic.Source) && (covered || !invoice) {
 		logicinvoke.ReplayDecisions(ctx, probeDecisions.List())
 		out := fromLogic(logic, commissionSourceLogic, in.Decimals)
 		out.EarnOn = rule.EarnOn
 		return out, nil
+	}
+	if !covered {
+		// A company whose active rules do not apply yet (dated in the future,
+		// or with no rate) set its commission up: it pays nothing meanwhile,
+		// not the built-in default table.
+		if len(rules) == 0 && logic.Used && !configured && !invoice {
+			logicinvoke.ReplayDecisions(ctx, probeDecisions.List())
+			return fromLogic(logic, commissionSourceLogicDefault, in.Decimals), nil
+		}
+		return commissionCalc{}, nil
 	}
 	if rule.Type == commissionTypeTiered {
 		if !logic.Used {
@@ -177,6 +164,23 @@ func (s *Service) calculate(ctx context.Context, in commissionCalcInput) (commis
 		Source:           commissionSourceRule,
 		EarnOn:           rule.EarnOn,
 	}, nil
+}
+
+// coveringRule is the commission rule that applies to what in describes, if
+// one of rules does.
+func (s *Service) coveringRule(ctx context.Context, in commissionCalcInput, rules []commissionRule) (commissionRule, bool, error) {
+	var roles map[string]struct{}
+	if rulesNeedRoles(rules) {
+		var err error
+		if roles, err = s.employeeRoleIDs(ctx, in.EmployeeID); err != nil {
+			return commissionRule{}, false, err
+		}
+		if err := s.resolveRuleRoleCodes(ctx, rules); err != nil {
+			return commissionRule{}, false, err
+		}
+	}
+	rule, ok := selectCommissionRule(rules, roles, in.SalesChannel)
+	return rule, ok, nil
 }
 
 func (r commissionRule) amount(base float64, decimals int) float64 {

@@ -7,8 +7,11 @@ import (
 
 	rmatypes "github.com/LinearBits/linear-erp/internal/modules/rma/types"
 	"github.com/LinearBits/linear-erp/internal/pkg/conv"
+	"github.com/LinearBits/linear-erp/internal/platform/audit"
 	apperr "github.com/LinearBits/linear-erp/internal/platform/errors"
+	"github.com/LinearBits/linear-erp/internal/platform/logicinvoke"
 	"github.com/LinearBits/linear-erp/internal/platform/plugincaps"
+	"github.com/LinearBits/linear-erp/internal/platform/rulehooks"
 	"github.com/LinearBits/linear-erp/internal/platform/tenant"
 )
 
@@ -17,7 +20,8 @@ type settleRmaRequest struct {
 	// Outcome: refund, store_credit, credit_note or replacement.
 	Outcome string `json:"outcome"`
 	// RestockingFeePercent is kept from what is given back; left out, it is
-	// what the return policy decided.
+	// what the return policy decided. Less than a rule of the company's own
+	// keeps needs a supervisor or a manager.
 	RestockingFeePercent *float64 `json:"restocking_fee_percent,omitempty"`
 	// A till sale's refund: original_payment (default), cash or card, and the
 	// open register session paying cash.
@@ -85,9 +89,22 @@ func (s *Service) Settle(ctx context.Context, req settleRmaRequest) (*settleRmaR
 		if err != nil {
 			return err
 		}
+		policyCtx, decisions := logicinvoke.WithDecisions(ctx)
+		terms, ruled, err := s.askOwnRmaRule(policyCtx, request, items)
+		if err != nil {
+			return err
+		}
 		fee, _ := policyTerms(request)
+		if ruled {
+			fee = terms.restockingFeePct
+		}
 		if req.RestockingFeePercent != nil {
 			fee = *req.RestockingFeePercent
+		}
+		if ruled {
+			if err := s.refuseBetterTerms(ctx, terms, doc, outcome, fee); err != nil {
+				return err
+			}
 		}
 		number := conv.AsString(request["request_number"])
 		settled, err := port.SettleReturn(ctx, plugincaps.ReturnSettlement{
@@ -103,6 +120,11 @@ func (s *Service) Settle(ctx context.Context, req settleRmaRequest) (*settleRmaR
 			return err
 		}
 		out = &settleRmaResponse{RefundPending: settled.RefundPending}
+		ctx = audit.OnlyCommitted(ctx)
+		if req.CardRefundConfirmed {
+			// The customer has the money back, so no rule can stop what follows.
+			ctx = rulehooks.Settled(ctx)
+		}
 		if stocked && len(plan.leaving) > 0 {
 			out.Adjustments, err = s.returned.TakeOutReturnedGoods(ctx, plugincaps.ReturnedGoodsRequest{
 				DocumentType: settled.DocumentType, DocumentID: settled.DocumentID,
@@ -115,7 +137,7 @@ func (s *Service) Settle(ctx context.Context, req settleRmaRequest) (*settleRmaR
 				return err
 			}
 		}
-		out.Request, err = s.writeRequest(ctx, request, map[string]any{
+		patch := map[string]any{
 			"status": rmatypes.StatusClosed, "resolution": outcome,
 			"restocking_fee_percent": settled.RestockingFeePercent, "restocking_fee": settled.RestockingFee, "credited_total": settled.Credited,
 			"currency":  nilIfBlank(settled.Currency),
@@ -124,7 +146,11 @@ func (s *Service) Settle(ctx context.Context, req settleRmaRequest) (*settleRmaR
 			"refund_payment_id": nilIfBlank(settled.RefundPaymentID), "refund_payment_number": nilIfBlank(settled.RefundPaymentNumber),
 			"replacement_order_id": nilIfBlank(settled.ReplacementOrderID), "replacement_order_number": nilIfBlank(settled.ReplacementOrderNumber),
 			"closed_at": s.deps.Now(ctx), "closed_by_id": nilIfBlank(tenant.FromContext(ctx).UserID),
-		}, "settle")
+		}
+		if raw, ok := logicinvoke.PayloadWithDecisions(request["raw_payload"], decisions.List()); ok {
+			patch["raw_payload"] = raw
+		}
+		out.Request, err = s.writeRequest(ctx, request, patch, "settle")
 		return err
 	})
 	return out, err
@@ -216,9 +242,7 @@ func (s *Service) linkAdjustments(ctx context.Context, items []map[string]any, p
 func (s *Service) writeParts(ctx context.Context, items []map[string]any, changed map[int][]receivedPart) error {
 	for at, item := range items {
 		if parts, ok := changed[at]; ok {
-			if _, err := s.deps.CRUD.Update(ctx, rmatypes.EntityRmaItem, conv.AsString(item["id"]), map[string]any{
-				"received": parts, "updated_at": time.Now(),
-			}); err != nil {
+			if err := s.writeItem(ctx, item, map[string]any{"received": parts}); err != nil {
 				return err
 			}
 		}

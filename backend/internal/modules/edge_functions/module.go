@@ -43,7 +43,7 @@ func (m *EdgeFunctionsModule) RegisterFunctions(registry any) {
 			return nil, apperr.Validation("invalid payload: " + err.Error())
 		}
 		return m.svc.InvokeFunction(ctx, req)
-	}, functions.WithPermission("serverlessfunction", plugincaps.ActionManage))
+	}, functions.WithPermission("serverlessfunction", plugincaps.ActionManage), functions.WithoutRecord())
 }
 
 func (m *EdgeFunctionsModule) RegisterRoutes(r any) {}

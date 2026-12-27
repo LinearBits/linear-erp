@@ -2,14 +2,21 @@ package service
 
 import (
 	"context"
+	"slices"
 	"strings"
 
+	"github.com/LinearBits/linear-erp/internal/platform/approvalchain"
 	"github.com/LinearBits/linear-erp/internal/platform/crud"
 	apperr "github.com/LinearBits/linear-erp/internal/platform/errors"
 	"github.com/LinearBits/linear-erp/internal/platform/functions"
 	"github.com/LinearBits/linear-erp/internal/platform/logicengine/route"
 	"github.com/LinearBits/linear-erp/internal/platform/plugincaps"
+	"github.com/LinearBits/linear-erp/internal/platform/tenant"
 )
+
+// errRejectionReason: a rejection goes back to the requester, who needs to know
+// why.
+var errRejectionReason = apperr.Validation("enter the reason for rejecting this request")
 
 // decideApprovalRequest is decideApprovalRequest's payload.
 type decideApprovalRequest struct {
@@ -42,17 +49,34 @@ func registerApprovalDecision(registry *functions.Registry, requests func() crud
 			if svc == nil {
 				return nil, apperr.ServiceUnavailable("approval requests are not available")
 			}
-			// A rejection goes back to the requester, who needs to know why.
 			reason := strings.TrimSpace(req.Reason)
 			if decision == route.ApprovalRejected && reason == "" {
-				return nil, apperr.Validation("enter the reason for rejecting this request")
+				return nil, errRejectionReason
 			}
 			patch := map[string]any{"status": decision}
 			if reason != "" {
 				patch[approvalReasonField] = reason
 			}
-			return svc.Update(ctx, id, patch)
+			return svc.Update(crud.WithModuleWrite(ctx), id, patch)
 		},
 		functions.WithPermission("approvalworkflow", plugincaps.ActionApprove),
+		functions.WithLifecycle(functions.Lifecycle{
+			Entity: "approvalWorkflow", IDKey: "approval_id", ReasonKey: "reason", ActionKey: "decision",
+			Actions: []string{route.ApprovalApproved, route.ApprovalRejected, route.ApprovalCancelled},
+		}),
 	)
+}
+
+// decidingRole is the caller's role a decision is recorded under: the one that
+// makes them an approver of the request, else the strongest they hold.
+func decidingRole(row map[string]any, scope tenant.Scope) string {
+	required := route.RequiredApproverRoles(row)
+	for _, g := range scope.Grants() {
+		if slices.ContainsFunc(required, func(role string) bool {
+			return approvalchain.RoleSatisfies(role, g.Role, g.BaseRoleType)
+		}) {
+			return g.Role
+		}
+	}
+	return scope.Role
 }

@@ -23,6 +23,7 @@ export const RECORD_TYPE_EVENTS: ReadonlySet<string> = new Set([
   'entity.archived',
   'entity.restored',
   'entity.voided',
+  'entity.deleted',
 ]);
 export const CRON_PRESETS: Readonly<Record<string, string>> = {
   'cron.hourly': '0 * * * *',
@@ -62,6 +63,7 @@ export const TRIGGER_EVENTS: readonly {
   { group: 'Records', value: 'entity.archived', label: 'Record archived' },
   { group: 'Records', value: 'entity.restored', label: 'Record restored' },
   { group: 'Records', value: 'entity.voided', label: 'Record voided' },
+  { group: 'Records', value: 'entity.deleted', label: 'Record deleted' },
   { group: 'Sales', value: 'sale.created', label: 'Sale created' },
   { group: 'Sales', value: 'sales_order.confirmed', label: 'Sales order confirmed' },
   { group: 'Sales', value: 'return.completed', label: 'Return completed' },
@@ -141,7 +143,6 @@ export function triggerColumnLabel(trigger: string): string {
   if (trigger.includes('webhook')) return 'Webhook';
   return triggerEventLabel(trigger);
 }
-
 // ── Delay ───────────────────────────────────────────────────────────────────
 
 const DELAY_UNIT_MS: Readonly<Record<DelayUnit, number>> = {
@@ -224,7 +225,7 @@ export function exitsOf(
 ): { plain: boolean; ports: WorkflowPort[] } {
   const error: WorkflowPort[] =
     FAILABLE_KINDS.has(kind) && data.onError === 'errorPath'
-      ? [{ id: ERROR_PORT, label: 'On error', tone: 'bad' }]
+      ? [{ id: ERROR_PORT, label: 'If it fails', tone: 'bad' }]
       : [];
   switch (kind) {
     case 'output':
@@ -234,8 +235,8 @@ export function exitsOf(
       return {
         plain: false,
         ports: [
-          { id: 'true', label: 'true', tone: 'good' },
-          { id: 'false', label: 'false', tone: 'bad' },
+          { id: 'true', label: 'Yes', tone: 'good' },
+          { id: 'false', label: 'No', tone: 'bad' },
         ],
       };
     case 'branch':

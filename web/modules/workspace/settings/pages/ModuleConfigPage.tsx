@@ -8,6 +8,7 @@ import { useSettingsNavigationGuard } from '@erp/hooks/useErpConfiguration';
 import { canReadModuleSettings } from '@erp/kit/settingsPermissions';
 import { ButtonLink } from '@erp/components/ButtonLink';
 import { ErpPage } from '@erp/components/ErpPage';
+import { ModuleAutomationPanel } from '@erp/components/ModuleAutomationPanel';
 import { ErpStack, ErpToolbar } from '@erp/components/PageKit';
 import { RefreshButton } from '@erp/components/RefreshButton';
 import { Segments } from '@erp/components/Segments';
@@ -21,6 +22,17 @@ import { useModuleSettingsRows, useModulesOn } from '../lib/data';
 import { SchemaSettingsForm } from '../components/SchemaSettingsForm';
 import { AppOffState, SettingsLinkList } from '../components/SettingsParts';
 import { useSettingFocus } from '../components/useSettingFocus';
+
+/** The app whose rules and workflows go with a category of settings; reports and workflows have none. */
+const APP_OF: Readonly<Record<string, string>> = {
+  bookings: 'bookings',
+  collections: 'finance',
+  hr: 'hr',
+  memberships: 'memberships',
+  payroll: 'payroll',
+  sales: 'sales',
+  tax: 'tax',
+};
 
 const configurationPath = (category?: string) =>
   erpModulePath('settings', category ? `configure/${category}` : 'configure');
@@ -113,6 +125,7 @@ function ModuleSettingsEditor({
     body: 'The changes to these settings have not been saved.',
   });
   useSettingsNavigationGuard(dirty ? guard : undefined);
+  const app = APP_OF[schema.category];
 
   return (
     <ErpPage
@@ -157,6 +170,7 @@ function ModuleSettingsEditor({
           withSectionNavigation
           onDirtyChange={setDirty}
         />
+        {app && <ModuleAutomationPanel moduleId={app} />}
       </ErpStack>
       {prompt}
     </ErpPage>

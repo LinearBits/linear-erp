@@ -13,6 +13,7 @@ import (
 	"github.com/jackc/pgx/v5/pgtype"
 
 	"github.com/LinearBits/linear-erp/internal/adapters/repository/postgres"
+	"github.com/LinearBits/linear-erp/internal/modules/finance/types"
 	"github.com/LinearBits/linear-erp/internal/pkg/conv"
 	"github.com/LinearBits/linear-erp/internal/platform/db"
 	"github.com/LinearBits/linear-erp/internal/platform/logging"
@@ -35,6 +36,9 @@ import (
 //     company's "journal" document series, and records recurring_source_id and
 //     recurring_period — unique per (template, period), so a period is never
 //     generated twice;
+//   - a rule of the company may refuse a copy: then none of that template's
+//     are written in this run, the template says why, and the next run tries
+//     again (RecurringCopies);
 //   - recurring_auto_post on a template that is itself posted marks its copies
 //     to be posted by the schedule job in the same run (JournalScheduleJob);
 //   - a copy reverses itself as its template does, counted from its own date,
@@ -226,18 +230,28 @@ func (r recurringTemplateRef) companyDay(now time.Time) time.Time {
 	return utcDay(now)
 }
 
+// RecurringCopies is what the finance service does about the copies.
+type RecurringCopies interface {
+	// AnnounceScheduledCopy tells of a copy in the transaction that wrote it.
+	AnnounceScheduledCopy(ctx context.Context, journalID string) error
+	// ScheduledCopiesFailed keeps on the template why it was not copied. It
+	// returns what is left for the job to report.
+	ScheduledCopiesFailed(ctx context.Context, template types.ScheduledJournal, err error) error
+}
+
 // RecurringJournalJob generates the due periods of recurring journal templates
 // across all tenants. Schedule it with jobs.RunDailyAt so one replica runs it.
 type RecurringJournalJob struct {
 	pool          db.Pool
+	copies        RecurringCopies
 	pluginEnabled func(ctx context.Context, tenantID, pluginID string) bool
 	newID         func() string
 }
 
 // NewRecurringJournalJob builds the job. pluginEnabled, when set, skips
 // tenants that do not have the finance plugin enabled.
-func NewRecurringJournalJob(pool db.Pool, pluginEnabled func(ctx context.Context, tenantID, pluginID string) bool) *RecurringJournalJob {
-	return &RecurringJournalJob{pool: pool, pluginEnabled: pluginEnabled, newID: newRecurringCopyID}
+func NewRecurringJournalJob(pool db.Pool, copies RecurringCopies, pluginEnabled func(ctx context.Context, tenantID, pluginID string) bool) *RecurringJournalJob {
+	return &RecurringJournalJob{pool: pool, copies: copies, pluginEnabled: pluginEnabled, newID: newRecurringCopyID}
 }
 
 // recurringTemplateLive is a journal (j) that may still repeat: not undone,
@@ -289,6 +303,9 @@ func (j *RecurringJournalJob) RunAt(ctx context.Context, now time.Time) error {
 			n, err := j.generateTemplate(ctx, tpl, tpl.companyDay(now))
 			generated += n
 			if err != nil {
+				err = j.copies.ScheduledCopiesFailed(ctx, types.ScheduledJournal{JournalID: tpl.ID, TenantID: tpl.TenantID, CompanyID: tpl.CompanyID}, err)
+			}
+			if err != nil {
 				failed++
 				logging.InfraEvent(ctx, slog.LevelError, "finance.recurring_journals.template_failed",
 					logging.ErrorAttr(err),
@@ -335,7 +352,7 @@ func (j *RecurringJournalJob) generateTemplate(ctx context.Context, tpl recurrin
 	scoped := tenant.WithScope(ctx, tenant.Scope{TenantID: tpl.TenantID, CompanyID: tpl.CompanyID})
 	var created int
 	err := postgres.WithTx(scoped, j.pool, func(tx pgx.Tx) error {
-		n, err := generateRecurringCopies(scoped, tx, tpl, today, j.newID)
+		n, err := j.generateRecurringCopies(scoped, tx, tpl, today)
 		created = n
 		return err
 	})
@@ -383,14 +400,18 @@ RETURNING id`
 
 const advanceRecurringTemplateSQL = `
 UPDATE journals
-SET recurring_next_date = $4::date, updated_at = NOW(), version = version + 1,
+SET recurring_next_date = $4::date, schedule_problem = NULL, updated_at = NOW(), version = version + 1,
     raw_payload = jsonb_set(COALESCE(raw_payload, '{}'::jsonb), '{recurring_anchor_day}', to_jsonb($5::int))
 WHERE id = $1 AND tenant_id = $2::uuid AND company_id = $3`
+
+// keepRecurringCopySQL leaves a copy as the job wrote it: a field that a rule of
+// the company filled in is no edit of a person's (CopiesToPost).
+const keepRecurringCopySQL = `UPDATE journals SET updated_at = created_at WHERE id = $1 AND updated_at <> created_at`
 
 // generateRecurringCopies locks the template, creates a draft copy for each due
 // period and advances recurring_next_date. A template locked by a concurrent
 // edit is skipped until the next run.
-func generateRecurringCopies(ctx context.Context, tx pgx.Tx, tpl recurringTemplateRef, today time.Time, newID func() string) (int, error) {
+func (j *RecurringJournalJob) generateRecurringCopies(ctx context.Context, tx pgx.Tx, tpl recurringTemplateRef, today time.Time) (int, error) {
 	var (
 		freq string
 		next pgtype.Date
@@ -439,13 +460,19 @@ func generateRecurringCopies(ctx context.Context, tx pgx.Tx, tpl recurringTempla
 		}
 		var insertedID string
 		err := tx.QueryRow(ctx, insertRecurringCopySQL,
-			tpl.ID, tpl.TenantID, tpl.CompanyID, newID(), period, period, recurringCopyDroppedPayloadKeys, copyEntries, reversal,
+			tpl.ID, tpl.TenantID, tpl.CompanyID, j.newID(), period, period, recurringCopyDroppedPayloadKeys, copyEntries, reversal,
 		).Scan(&insertedID)
 		if errors.Is(err, pgx.ErrNoRows) {
 			continue // this period was already generated
 		}
 		if err != nil {
 			return 0, fmt.Errorf("insert recurring copy for %s: %w", period.Format(time.DateOnly), err)
+		}
+		if err := j.copies.AnnounceScheduledCopy(db.ContextWithTx(ctx, tx), insertedID); err != nil {
+			return 0, err
+		}
+		if _, err := tx.Exec(ctx, keepRecurringCopySQL, insertedID); err != nil {
+			return 0, fmt.Errorf("keep recurring copy for %s: %w", period.Format(time.DateOnly), err)
 		}
 		created++
 	}

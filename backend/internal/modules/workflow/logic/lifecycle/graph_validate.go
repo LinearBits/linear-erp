@@ -30,17 +30,18 @@ func mergeAllowedKeys(base map[string]bool, extra []string) map[string]bool {
 }
 
 var pricingResolveAllowedNodes = mergeAllowedKeys(map[string]bool{
-	"logic-input":              true,
-	"logic-output":             true,
-	"decision-table":           true,
-	"cel-expression":           true,
-	"conditional-fork":         true,
-	"switch-fork":              true,
-	"pricing-get-product-base": true,
-	"pricing-resolve-variant":  true,
-	"pricing-apply-price-list": true,
-	"pricing-apply-qty-break":  true,
-	"pricing-min-price-guard":  true,
+	"logic-input":                     true,
+	"logic-output":                    true,
+	"decision-table":                  true,
+	"cel-expression":                  true,
+	"conditional-fork":                true,
+	"switch-fork":                     true,
+	"pricing-get-product-base":        true,
+	"pricing-resolve-variant":         true,
+	"pricing-apply-price-list":        true,
+	"pricing-apply-qty-break":         true,
+	"pricing-apply-customer-discount": true,
+	"pricing-min-price-guard":         true,
 }, catalogLogicForkKeys)
 
 var promotionsApplyAllowedNodes = mergeAllowedKeys(map[string]bool{

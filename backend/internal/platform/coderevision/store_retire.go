@@ -3,6 +3,7 @@ package coderevision
 import (
 	"context"
 	"fmt"
+	"time"
 
 	apperr "github.com/LinearBits/linear-erp/internal/platform/errors"
 	"github.com/LinearBits/linear-erp/internal/platform/tenant"
@@ -136,9 +137,7 @@ func (s *Store) checkRetirePermission(ctx context.Context, rev openRevision, opt
 
 // rejectPending closes a revision that is awaiting approval.
 func (s *Store) rejectPending(ctx context.Context, sk scopeKey, revisionID, reason string) error {
-	const q = `UPDATE code_revisions SET status = 'rejected', rejection_reason = $1
-		WHERE id = $2 AND status = 'pending_approval'`
-	tag, err := s.querier(ctx).Exec(ctx, q, nullable(reason), revisionID)
+	tag, err := s.querier(ctx).Exec(ctx, rejectRevisionSQL, nullable(reason), revisionID, time.Now(), tenant.FromContext(ctx).UserID)
 	if err != nil {
 		logRevisionFailure(ctx, "coderevision.retire_failed", "coderevision.Store.Retire", "reject_pending", sk.ResourceType, sk.ResourceID, err)
 		return fmt.Errorf("reject pending revision: %w", err)

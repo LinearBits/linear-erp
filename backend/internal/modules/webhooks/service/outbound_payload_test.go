@@ -42,14 +42,18 @@ func TestSubscribedHookNeverReceivesPayOrBankDetails(t *testing.T) {
 		{Type: events.PayslipPaid, EntityID: "s1", Payload: map[string]any{"employee_id": "e1", "net_pay": 5321.75, "status": "paid"}},
 		{Type: events.PayslipFinalized, EntityID: "s1", Payload: map[string]any{"net_pay": 5321.75, "gross_pay": 6543.21}},
 		{Type: events.PayrollRunApproved, EntityID: "r1", Payload: map[string]any{"run_number": "PR-1", "total_gross": 45500.5, "total_net": 40199.25, "total_tax": 2200.25, "total_deductions": 3100.5}},
+		{Type: events.EntityCreated, EntityID: "j1", Payload: map[string]any{
+			"entity_type": "JournalEntry", "reference_type": "payroll_run", "total_debit": 45500.5,
+			"entries": []any{map[string]any{"account_name": "Salaries Payable", "credit": 40199.25}},
+		}},
 	} {
 		evt.TenantID, evt.CompanyID, evt.DedupKey = "t1", "c1", "k-"+string(evt.Type)
 		if ok, _ := bus.PublishSkipping(context.Background(), evt, nil); !ok {
 			t.Fatalf("%s: delivery was not queued", evt.Type)
 		}
 	}
-	if len(repo.queued) != 6 {
-		t.Fatalf("queued %d deliveries, want 6", len(repo.queued))
+	if len(repo.queued) != 7 {
+		t.Fatalf("queued %d deliveries, want 7", len(repo.queued))
 	}
 	raw, _ := json.Marshal(repo.queued)
 	body := string(raw)

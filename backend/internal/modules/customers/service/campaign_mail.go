@@ -133,12 +133,6 @@ func (c *Campaigns) sendNext(ctx context.Context, id string) error {
 	if err != nil {
 		return err
 	}
-	if waitingFor != "" {
-		if err := c.store.NoteCampaign(ctx, id, waitingFor); err != nil {
-			return err
-		}
-		return c.store.FinishCampaign(ctx, id)
-	}
 	sender, err := mailqueue.LoadCompany(ctx, c.deps.CRUD, tenant.FromContext(ctx).CompanyID)
 	if err != nil {
 		return err
@@ -147,6 +141,9 @@ func (c *Campaigns) sendNext(ctx context.Context, id string) error {
 		campaign, err := c.hold(ctx, id)
 		if err != nil || campaign.Status != campaignSending {
 			return err
+		}
+		if waitingFor != "" {
+			return c.finishOrNote(ctx, campaign, waitingFor)
 		}
 		written, err := c.store.QueuedSince(ctx, c.deps.Now(ctx).Add(-24*time.Hour))
 		if err != nil {
@@ -177,11 +174,17 @@ func (c *Campaigns) sendNext(ctx context.Context, id string) error {
 				return err
 			}
 		}
-		if err := c.store.NoteCampaign(ctx, id, note); err != nil {
-			return err
-		}
-		return c.store.FinishCampaign(ctx, id)
+		return c.finishOrNote(ctx, campaign, note)
 	})
+}
+
+// finishOrNote ends a campaign nobody waits for any more, or says on it what it
+// waits for.
+func (c *Campaigns) finishOrNote(ctx context.Context, campaign repository.Campaign, waitingFor string) error {
+	if finished, err := c.store.FinishCampaign(ctx, campaign); err != nil || finished {
+		return err
+	}
+	return c.store.NoteCampaign(ctx, campaign, waitingFor)
 }
 
 // campaignLetter is what every mail of one batch of a campaign has in common.

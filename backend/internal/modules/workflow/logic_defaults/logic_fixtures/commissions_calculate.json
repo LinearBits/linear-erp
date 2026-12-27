@@ -6,7 +6,9 @@
     "input": {
       "sale_total": 400,
       "employee_id": "emp-salma-adel",
-      "sale_id": "sale-10231"
+      "sale_id": "sale-10231",
+      "sales_channel": "pos",
+      "commission_type": "tiered"
     },
     "expected": {
       "commission_amount": 8,
@@ -20,7 +22,9 @@
     "input": {
       "sale_total": 2000,
       "employee_id": "emp-salma-adel",
-      "sale_id": "sale-10232"
+      "sale_id": "sale-10232",
+      "sales_channel": "pos",
+      "commission_type": "tiered"
     },
     "expected": {
       "commission_amount": 100,
@@ -29,12 +33,14 @@
   },
   {
     "name": "gold tier",
-    "label": "Sale of 10,000",
+    "label": "Invoice of 10,000",
     "description": "Large sales earn 8%.",
     "input": {
       "sale_total": 10000,
       "employee_id": "emp-karim-mostafa",
-      "sale_id": "sale-10233"
+      "invoice_id": "inv-10233",
+      "sales_channel": "invoice",
+      "commission_type": "tiered"
     },
     "expected": {
       "commission_amount": 800,

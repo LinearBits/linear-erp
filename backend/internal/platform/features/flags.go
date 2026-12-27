@@ -99,7 +99,7 @@ func (s *Service) SetFlags(ctx context.Context, flags map[string]bool) error {
 			// platform operator scoped to the tenant only, or to another company).
 			scope := tenant.FromContext(ctx)
 			scope.CompanyID = companyID
-			if err := s.setCompanyFlags(tenant.WithScope(ctx, scope), tenantID, companyID, flags); err != nil {
+			if err := s.setCompanyFlags(tenant.WithScope(ctx, scope), tenantID, companyID, flags, true); err != nil {
 				return err
 			}
 		}
@@ -107,7 +107,10 @@ func (s *Service) SetFlags(ctx context.Context, flags map[string]bool) error {
 	})
 }
 
-func (s *Service) setCompanyFlags(ctx context.Context, tenantID, companyID string, flags map[string]bool) error {
+// setCompanyFlags saves flags of one company. A bundle names every flag, also
+// those nobody touched: a rule's switch it repeats at "off by default" is not
+// saved as somebody's choice, which would stop the company's own rule.
+func (s *Service) setCompanyFlags(ctx context.Context, tenantID, companyID string, flags map[string]bool, bundle bool) error {
 	rows, _, err := s.repo.ListForUpdate(ctx, "CompanySettings", map[string]any{
 		"tenant_id":  tenantID,
 		"company_id": companyID,
@@ -116,9 +119,19 @@ func (s *Service) setCompanyFlags(ctx context.Context, tenantID, companyID strin
 	if err != nil {
 		return logFlagWriteFailure(ctx, "list_settings", fmt.Errorf("read feature flags of company %s: %w", companyID, err))
 	}
+	var saved map[string]bool
+	if len(rows) > 0 {
+		saved = parseCompanyFlagMap(rows[0]["value"])
+	}
+	if bundle {
+		flags = withoutUntouchedSwitches(flags, saved)
+	}
+	if len(flags) == 0 {
+		return nil
+	}
 	if len(rows) > 0 {
 		id := conv.AsString(rows[0]["id"])
-		merged := mergeCompanyFlags(parseCompanyFlagMap(rows[0]["value"]), flags)
+		merged := mergeCompanyFlags(saved, flags)
 		if _, err := s.repo.Update(ctx, "CompanySettings", id, map[string]any{"value": merged}); err != nil {
 			return logFlagWriteFailure(ctx, "update_settings", fmt.Errorf("save feature flags of company %s: %w", companyID, err))
 		}
@@ -136,12 +149,23 @@ func (s *Service) setCompanyFlags(ctx context.Context, tenantID, companyID strin
 	return nil
 }
 
+func withoutUntouchedSwitches(flags, saved map[string]bool) map[string]bool {
+	out := mergeCompanyFlags(nil, flags)
+	for _, name := range LogicKeyFeatureFlags {
+		if _, set := saved[name]; !set && !DefaultCompanyFlags[name] && !out[name] {
+			delete(out, name)
+		}
+	}
+	return out
+}
+
 // OwnerSwitchableFlags are the flags a company's own administrator may turn
 // on or off for their company (Settings > Workflow "Business rules", Settings
 // > POS "Till features"). The rest are platform-managed.
 var OwnerSwitchableFlags = map[string]bool{
 	"logic_engine_pricing": true,
 	"advanced_promotions":  true,
+	"pos_loyalty_program":  true,
 	// Till features (Settings > POS).
 	"pos_gift_cards":       true,
 	"pos_returns":          true,
@@ -168,7 +192,7 @@ func (s *Service) SetCompanyFlags(ctx context.Context, flags map[string]bool) er
 	}
 	defer InvalidateCompanyFlags(scope.TenantID)
 	return inFlagTx(ctx, func(ctx context.Context) error {
-		return s.setCompanyFlags(ctx, scope.TenantID, scope.CompanyID, flags)
+		return s.setCompanyFlags(ctx, scope.TenantID, scope.CompanyID, flags, false)
 	})
 }
 

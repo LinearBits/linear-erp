@@ -27,6 +27,8 @@ type BackgroundJobSnapshot struct {
 	NextRun     string `json:"nextRun,omitempty"`
 	Attempts    int    `json:"attempts,omitempty"`
 	CanRun      bool   `json:"canRun,omitempty"`
+	// OnHold is a job that waits for an operator to start it (JOBS_ON_HOLD).
+	OnHold bool `json:"onHold,omitempty"`
 }
 
 var backgroundJobsLister atomic.Value // func() []BackgroundJobSnapshot
@@ -59,6 +61,7 @@ func withRecordedRuns(list []BackgroundJobSnapshot, runs map[string]jobs.LatestR
 	for i := range list {
 		job := &list[i]
 		job.CanRun = jobs.CanRunNow(job.Name)
+		job.OnHold = jobs.OnHold(job.Name)
 		var last *jobs.JobRun
 		if run, ok := runs[job.Name]; ok {
 			last = &run.JobRun

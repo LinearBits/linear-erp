@@ -27,7 +27,7 @@ import { labelFields, pickRecordLabel, type ErpRecord } from '@erp/kit/entity';
 import { formatMoney, formatQuantity } from '@erp/kit/format';
 import { packLabel, packsOfLine, unitsIn } from '@erp/kit/itemUnits';
 import { num, str } from '@erp/kit/supplyStock';
-import { RecordAutomationsButton } from '@erp/components/EntityAutomations';
+import { RecordAutomationBar } from '@erp/components/RecordAutomationBar';
 import {
   deleteEntity,
   fetchEntitiesById,
@@ -40,6 +40,7 @@ import { AddOrderLine } from '../components/AddOrderLine';
 import { OrderBills, orderCanBeBilled } from '../components/OrderBills';
 import { OrderWarehouse } from '../components/OrderWarehouse';
 import { BackLink, PanelFailed, PanelLink, PanelSkeleton, Term } from '../components/parts';
+import { budgetWarnings } from '../lib/budgetWarnings';
 import { createRecordOnce } from '../lib/createPurchaseDraft';
 import { orderDeliveryAddress } from '../lib/deliveryAddress';
 import { errorText, mediumDay } from '../lib/format';
@@ -185,6 +186,7 @@ function OrderScreen({ id }: { readonly id: string }) {
   const terms = str(po['payment_terms']);
   const notes = str(po['notes']);
   const rejection = status === 'rejected' ? str(po['rejection_reason']) : '';
+  const overBudget = budgetWarnings(po).join('; ');
 
   /** Runs one line change; the server re-derives the totals, so the order is read again. */
   async function write(key: string, run: () => Promise<unknown>, done: string) {
@@ -235,12 +237,6 @@ function OrderScreen({ id }: { readonly id: string }) {
           )}
           <RecordActions entity="PurchaseOrder" record={po} />
           <DownloadPdfButton document="purchase_order" id={id} />
-          <RecordAutomationsButton
-            entity="PurchaseOrder"
-            recordId={id}
-            recordLabel={str(po['order_number']) || 'Purchase order'}
-            record={po}
-          />
           <ButtonLink
             variant="quiet"
             to={`${ORDERS}?record=${encodeURIComponent(id)}`}
@@ -254,6 +250,12 @@ function OrderScreen({ id }: { readonly id: string }) {
       <ErpStack>
         <BackLink to={ORDERS}>Purchase orders</BackLink>
         <ArchivedRibbon record={po} />
+        <RecordAutomationBar
+          entity="PurchaseOrder"
+          recordId={id}
+          recordLabel={str(po['order_number'])}
+          record={po}
+        />
         <ErpSection title="Order" padded>
           <div className="grid gap-4 sm:grid-cols-[minmax(0,2fr)_minmax(12rem,1fr)]">
             <dl className={cn(chromeText.sm, 'm-0 grid grid-cols-[auto_1fr] gap-x-4 gap-y-1')}>
@@ -272,6 +274,15 @@ function OrderScreen({ id }: { readonly id: string }) {
                 </Chip>
               </Term>
               {rejection && <Term label="Rejected because">{rejection}</Term>}
+              {overBudget && (
+                <Term label="Budget">
+                  {can('budget:view') ? (
+                    <PanelLink to={erpModulePath('budgeting')}>{overBudget}</PanelLink>
+                  ) : (
+                    overBudget
+                  )}
+                </Term>
+              )}
               <Term label="Issued">{mediumDay(po['issued_at'])}</Term>
               <Term label="Expected">{mediumDay(po['expected_at'])}</Term>
               <Term label="Currency">{currency || '—'}</Term>

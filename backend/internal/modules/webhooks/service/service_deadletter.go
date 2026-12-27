@@ -88,7 +88,8 @@ func (s *DefaultWebhookService) ListDeadLetterLogs(
 
 // RetryDeadLetter re-sends a dead-lettered delivery to its webhook's current
 // URL, signed with its current secret. The webhook must be active and in the
-// caller's company.
+// caller's company. Once the endpoint accepts it, it is no dead letter any
+// more, so nobody sends it twice.
 func (s *DefaultWebhookService) RetryDeadLetter(
 	ctx context.Context,
 	req types.RetryDeadLetterRequest,
@@ -159,6 +160,10 @@ func (s *DefaultWebhookService) RetryDeadLetter(
 	// it is reported with its reason (and logged above as a new attempt).
 	if !success {
 		return types.WebhookActionResponse{Success: false, Message: redactSecretMaterial(errMsg)}, nil
+	}
+	if _, err := s.crudPort.Update(ensureSystemScope(ctx), webhookLogEntity, req.LogID, map[string]any{"dead_letter": false}); err != nil {
+		// It has arrived, whatever the log says: asking for it again would send it again.
+		_ = logging.LogInfraErrorAndReturn(ctx, "webhooks.deadletter.settle_failed", "webhooks.service.RetryDeadLetter", "update_log", err)
 	}
 	return types.WebhookActionResponse{Success: true, Message: "The endpoint accepted the delivery."}, nil
 }

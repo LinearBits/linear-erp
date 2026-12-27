@@ -69,7 +69,8 @@ func PluginSpec() entityplugin.Spec {
 			"reopenTimesheet",
 		},
 		// A timesheet that takes entries again takes the attendance recorded
-		// while it was locked.
-		Uses: []pluginkit.Capability{plugincaps.CapHRAttendance, plugincaps.CapAuthorization},
+		// while it was locked. The overtime rule of a company is told the days
+		// off and the employee's role.
+		Uses: []pluginkit.Capability{plugincaps.CapHRAttendance, plugincaps.CapHRCalendar, plugincaps.CapUserLookup, plugincaps.CapAuthorization},
 	}
 }

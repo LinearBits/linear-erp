@@ -19,6 +19,7 @@ import (
 	apperr "github.com/LinearBits/linear-erp/internal/platform/errors"
 	"github.com/LinearBits/linear-erp/internal/platform/logging"
 	"github.com/LinearBits/linear-erp/internal/platform/observability"
+	"github.com/LinearBits/linear-erp/internal/platform/rulehooks"
 	"github.com/LinearBits/linear-erp/internal/platform/tenant"
 )
 
@@ -118,6 +119,7 @@ func (s *DefaultService) ChargeCardByID(ctx context.Context, tenantID, cardID, r
 				return errVerificationRequired(card.ID)
 			}
 		}
+		oldStatus := card.Status
 		newBalance, newStatus, err := s.repo.ChargeAtomic(ctx, tenantID, card.ID, amount, cutoff)
 		if err != nil {
 			return err
@@ -140,7 +142,7 @@ func (s *DefaultService) ChargeCardByID(ctx context.Context, tenantID, cardID, r
 		}); err != nil {
 			return err
 		}
-		return s.publishCardEvent(ctx, events.GiftCardRedeemed, card, amount, referenceType, referenceID)
+		return s.publishCardEvent(rulehooks.Settled(ctx), events.GiftCardRedeemed, events.RecordUpdated, oldStatus, card, amount, referenceType, referenceID)
 	}
 
 	if err := s.withTx(ctx, charge); err != nil {
@@ -262,6 +264,7 @@ func (s *DefaultService) LoadCard(ctx context.Context, tenantID string, req type
 		if expired {
 			return errGiftCardExpired
 		}
+		was := *locked
 		newBalance, newStatus, err := s.repo.LoadAtomic(ctx, tenantID, locked.ID, amount, cutoff)
 		if err != nil {
 			return err
@@ -279,6 +282,9 @@ func (s *DefaultService) LoadCard(ctx context.Context, tenantID string, req type
 			Notes:              plan.ledgerNote("Top-up"),
 			FundingRequestHash: plan.requestHash(""),
 		}); err != nil {
+			return err
+		}
+		if err := s.announceCard(ctx, was); err != nil {
 			return err
 		}
 		paymentID, journalID, err := s.recordFunding(ctx, tenantID, companyID, locked, amount, plan, "load",
@@ -388,6 +394,14 @@ func (s *DefaultService) RefundCharges(ctx context.Context, tenantID, referenceT
 			if existing != nil {
 				continue
 			}
+			was := types.GiftCard{Base: types.Base{ID: charge.GiftCardID}}
+			// An archived card is not found here, and takes its money back all
+			// the same.
+			if card, err := s.repo.LockByID(ctx, tenantID, was.ID); err != nil {
+				return err
+			} else if card != nil {
+				was = *card
+			}
 			newBalance, _, err := s.repo.RefundAtomic(ctx, tenantID, charge.GiftCardID, amount)
 			if err != nil {
 				return err
@@ -408,6 +422,9 @@ func (s *DefaultService) RefundCharges(ctx context.Context, tenantID, referenceT
 				ReferenceID:     charge.ReferenceID,
 				Notes:           "Refunded on sale void",
 			}); err != nil {
+				return err
+			}
+			if err := s.announceCard(rulehooks.Settled(ctx), was); err != nil {
 				return err
 			}
 			restored += amount

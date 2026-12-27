@@ -170,7 +170,7 @@ func (e *Enquiries) finishContact(ctx context.Context, id string) error {
 		if !e.records.InScopeFor(ctx, customerEntity, customer, plugincaps.ActionEdit) {
 			return apperr.Forbidden("your role lets you see this customer but not change it")
 		}
-		changed, err := e.store.MarkFollowedUp(ctx, id)
+		changed, err := e.store.MarkFollowedUp(ctx, row)
 		if err != nil || !changed {
 			return err
 		}

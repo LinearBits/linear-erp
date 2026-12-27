@@ -210,6 +210,31 @@ func TestImportProducts_CreateOnlySkipsExistingSKUs(t *testing.T) {
 	}
 }
 
+func TestImportProducts_TakesTheTaxCategoryAndRate(t *testing.T) {
+	repo := &stubCatalogEntityRepo{createdRows: map[string][]map[string]any{}}
+	res, err := newFixesTestService(repo, nil).ImportProducts(fixesTestCtx(), types.ImportProductsRequest{
+		CompanyID: "c1",
+		Products: []types.ProductImportItem{
+			{SKU: "BREAD", Name: "Bread", TaxCategory: " Food "},
+			{SKU: "BOOK", Name: "Book", TaxRate: ptrFloat(0)},
+			{SKU: "WINE", Name: "Wine", TaxRate: ptrFloat(500)},
+		},
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if res.Created != 2 || res.Rows[2].Error != "tax_rate must be from 0 to 100" {
+		t.Fatalf("import = %+v", res)
+	}
+	bread, book := repo.createdRows["Product"][0], repo.createdRows["Product"][1]
+	if _, set := bread["tax_rate"]; bread["tax_category"] != "Food" || set {
+		t.Errorf("bread was saved with %v", bread)
+	}
+	if _, set := book["tax_category"]; book["tax_rate"] != 0.0 || set {
+		t.Errorf("a book taxed at 0 percent was saved with %v", book)
+	}
+}
+
 // The preview says which rows the import will refuse for their name, so the
 // file can be corrected before anything is saved.
 func TestImportPreviewRefusesANameAlreadyTaken(t *testing.T) {

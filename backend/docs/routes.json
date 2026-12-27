@@ -1089,6 +1089,10 @@
   },
   {
     "method": "GET",
+    "pattern": "/api/v1/workflow/tenants/{tenantId}/logic-executions"
+  },
+  {
+    "method": "GET",
     "pattern": "/api/v1/workflow/tenants/{tenantId}/logic-executions/{id}"
   },
   {
@@ -1118,6 +1122,10 @@
   {
     "method": "GET",
     "pattern": "/api/v1/workflow/tenants/{tenantId}/logic/catalog"
+  },
+  {
+    "method": "GET",
+    "pattern": "/api/v1/workflow/tenants/{tenantId}/logic/places"
   },
   {
     "method": "GET",
@@ -1176,6 +1184,10 @@
     "pattern": "/api/v1/workflow/tenants/{tenantId}/logic/{logicKey}/graph"
   },
   {
+    "method": "GET",
+    "pattern": "/api/v1/workflow/tenants/{tenantId}/logic/{logicKey}/guide"
+  },
+  {
     "method": "POST",
     "pattern": "/api/v1/workflow/tenants/{tenantId}/logic/{logicKey}/import"
   },
@@ -1229,6 +1241,10 @@
   },
   {
     "method": "POST",
+    "pattern": "/api/v1/workflow/tenants/{tenantId}/logic/{logicKey}/steps/reset"
+  },
+  {
+    "method": "POST",
     "pattern": "/api/v1/workflow/tenants/{tenantId}/logic/{logicKey}/submit"
   },
   {
@@ -1236,8 +1252,20 @@
     "pattern": "/api/v1/workflow/tenants/{tenantId}/logic/{logicKey}/templates"
   },
   {
+    "method": "POST",
+    "pattern": "/api/v1/workflow/tenants/{tenantId}/logic/{logicKey}/try"
+  },
+  {
+    "method": "POST",
+    "pattern": "/api/v1/workflow/tenants/{tenantId}/logic/{logicKey}/unpublish"
+  },
+  {
     "method": "GET",
     "pattern": "/api/v1/workflow/tenants/{tenantId}/logic/{logicKey}/validate"
+  },
+  {
+    "method": "GET",
+    "pattern": "/api/v1/workflow/tenants/{tenantId}/record-fields/{entityType}"
   },
   {
     "method": "GET",
@@ -1286,6 +1314,10 @@
   {
     "method": "POST",
     "pattern": "/api/v1/workflow/tenants/{tenantId}/workflows/from-template"
+  },
+  {
+    "method": "GET",
+    "pattern": "/api/v1/workflow/tenants/{tenantId}/workflows/revisions/pending"
   },
   {
     "method": "POST",
@@ -1346,6 +1378,10 @@
   {
     "method": "POST",
     "pattern": "/api/v1/workflow/tenants/{tenantId}/workflows/{id}/revisions/{revisionId}/restore-draft"
+  },
+  {
+    "method": "POST",
+    "pattern": "/api/v1/workflow/tenants/{tenantId}/workflows/{id}/revisions/{revisionId}/withdraw"
   },
   {
     "method": "POST",

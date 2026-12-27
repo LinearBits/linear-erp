@@ -130,6 +130,15 @@ func (r *memRepository) RedeemAtomic(_ context.Context, tenantID, companyID, cus
 	return existing.ID, existing.TotalPoints, nil
 }
 
+func (r *memRepository) SetTier(_ context.Context, tenantID, companyID, customerID, tier, tierID string) error {
+	r.mu.Lock()
+	defer r.mu.Unlock()
+	if existing, ok := r.accounts[key(tenantID, companyID, customerID)]; ok {
+		existing.Tier, existing.TierID = tier, tierID
+	}
+	return nil
+}
+
 func (r *memRepository) AddLedgerEntry(_ context.Context, entry *types.LoyaltyLedger) error {
 	r.mu.Lock()
 	defer r.mu.Unlock()

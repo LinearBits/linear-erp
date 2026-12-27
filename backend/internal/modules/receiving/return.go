@@ -189,10 +189,17 @@ func (r *receiver) ReturnToSupplier(ctx context.Context, req receivingtypes.Retu
 		if out.BillID, out.CreditNoteID, err = r.settleReturnBill(txCtx, scope, req, rec, picks, total, returnedAt); err != nil {
 			return err
 		}
-		return r.receipts.RecordReturn(txCtx, scope, rec.ID, lines, supplierReturn{
+		ret := supplierReturn{
 			ID: req.ReturnID, Date: returnedAt.Format(time.DateOnly), Value: total, Replace: req.Replace,
 			Reason: req.Reason, BillID: out.BillID, CreditNoteID: out.CreditNoteID,
 			OrderStatus: out.PurchaseOrderStatus, Lines: picks,
+		}
+		if err := r.recordReturn(txCtx, scope, rec.ID, lines, ret); err != nil {
+			return err
+		}
+		return r.publishOrderStatus(txCtx, rec.PurchaseOrderID, po.Status, out.PurchaseOrderStatus, map[string]any{
+			"order_number": po.OrderNumber, "supplier_id": po.SupplierID, "supplier_name": po.SupplierName,
+			"goods_receipt_id": rec.ID, "supplier_return_id": ret.ID,
 		})
 	})
 	if err != nil {

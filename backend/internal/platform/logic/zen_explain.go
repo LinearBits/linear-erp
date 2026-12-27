@@ -17,18 +17,33 @@ const explainMaxDepth = 5
 // TraceStep is one node the engine ran for a decision, in the order it ran.
 // A node the decision never reached (a switch branch not taken) has no step.
 type TraceStep struct {
-	NodeID   string `json:"nodeId"`
-	Name     string `json:"name"`
-	Type     string `json:"type"`
-	Order    int    `json:"order"`
-	Input    any    `json:"input,omitempty"`
-	Output   any    `json:"output,omitempty"`
-	Duration string `json:"duration,omitempty"`
+	NodeID string `json:"nodeId"`
+	Name   string `json:"name"`
+	Type   string `json:"type"`
+	Order  int    `json:"order"`
+	Input  any    `json:"input,omitempty"`
+	Output any    `json:"output,omitempty"`
+	// Changed is what the step changed in what it was given; see Changes.
+	Changed  []FieldChange `json:"changed,omitempty"`
+	Duration string        `json:"duration,omitempty"`
 	// MatchedRules are the ids of the decision table rows that fired: one
 	// under the first hit policy, every matching row under collect.
 	MatchedRules []string `json:"matchedRules,omitempty"`
 	// Branches are the ids of the switch statements whose branch was taken.
 	Branches []string `json:"branches,omitempty"`
+
+	given, answered json.RawMessage
+}
+
+// Changes works out what the step changed in what it was given. A step that
+// was read back from a stored run does not know it any more.
+func (s TraceStep) Changes() []FieldChange {
+	if s.Type == "inputNode" || s.Type == "outputNode" {
+		return nil
+	}
+	given, _ := decoded(s.given).(map[string]any)
+	answered, _ := decoded(s.answered).(map[string]any)
+	return Changes(given, answered)
 }
 
 // Explanation is a decision's answer with the path the engine took to it.
@@ -192,9 +207,12 @@ func traceSteps(raw json.RawMessage, types map[string]string, full bool) []Trace
 			Type:     types[id],
 			Order:    n.Order,
 			Duration: n.Performance,
+			given:    n.Input,
+			answered: n.Output,
 		}
 		if full {
 			step.Input, step.Output = decoded(n.Input), decoded(n.Output)
+			step.Changed = step.Changes()
 		}
 		switch step.Type {
 		case "decisionTableNode":

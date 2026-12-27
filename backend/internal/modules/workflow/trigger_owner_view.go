@@ -1,6 +1,7 @@
 package workflow
 
 import (
+	"cmp"
 	"context"
 	"fmt"
 	"log/slog"
@@ -15,6 +16,7 @@ import (
 	"github.com/LinearBits/linear-erp/internal/platform/entitypolicy"
 	"github.com/LinearBits/linear-erp/internal/platform/logging"
 	"github.com/LinearBits/linear-erp/internal/platform/plugincaps"
+	"github.com/LinearBits/linear-erp/internal/platform/recordfields"
 	"github.com/LinearBits/linear-erp/internal/platform/tenant"
 )
 
@@ -35,14 +37,42 @@ func hasViewPermission(entityType string) bool {
 	return entityType != "" && entityaccess.CheckSupported(entityType) == nil && !entitypolicy.IsPlatformOnly(entityType)
 }
 
-// ownerMayViewRecords reports whether the user may view records of entityType
-// in the company of ctx. It answers true when there is nothing to check (no
-// record type, a type the entity API does not serve, an owner whose rights
-// cannot be resolved here): the run then meets the ERP's own gates, which
-// refuse an owner who is gone.
-func ownerMayViewRecords(ctx context.Context, ownerID, entityType string) bool {
-	entityType = strings.TrimSpace(entityType)
-	if ownerID == "" || !hasViewPermission(entityType) {
+// viewRight is what lets somebody see a record: the view permission of its
+// type and the scope of what they see of it. A type only workflows know of
+// (recordfields.Announced) has neither and goes by the record it belongs to, or
+// by a permission it names.
+type viewRight struct {
+	entityType, entityID string
+	permission           string
+}
+
+func viewRightOf(entityType, entityID string, event map[string]any) viewRight {
+	if seen, known := recordfields.SeenBy(entityType, event); known {
+		return viewRight{entityType: seen.Record, entityID: seen.ID, permission: seen.Right}
+	}
+	return viewRight{entityType: strings.TrimSpace(entityType), entityID: entityID}
+}
+
+// none reports that there is nothing to ask for: no record type, or one
+// without a permission.
+func (r viewRight) none() bool { return r.permission == "" && !hasViewPermission(r.entityType) }
+
+func (r viewRight) heldBy(ctx context.Context) bool {
+	if resource, action, named := strings.Cut(r.permission, ":"); named {
+		return authorizationPort().CheckPermission(ctx, resource, action) == nil
+	}
+	return entityaccess.CheckPermission(ctx, authorizationPort(), r.entityType, plugincaps.ActionView) == nil
+}
+
+// on names the records the right is about, for a message.
+func (r viewRight) on(entityType string) string { return cmp.Or(r.entityType, entityType) }
+
+// ownerHolds reports whether the user holds the right in the company of ctx. It
+// answers true when there is nothing to check (no right to ask for, or an owner
+// whose rights cannot be resolved here): the run then meets the ERP's own
+// gates, which refuse an owner who is gone.
+func ownerHolds(ctx context.Context, ownerID string, right viewRight) bool {
+	if ownerID == "" || right.none() {
 		return true
 	}
 	authz := authorizationPort()
@@ -54,13 +84,13 @@ func ownerMayViewRecords(ctx context.Context, ownerID, entityType string) bool {
 		logging.InfraEvent(ctx, slog.LevelWarn, "workflow.trigger.owner_view_context_failed",
 			logging.ErrorAttr(err),
 			slog.String("owner_id", ownerID),
-			slog.String("entity_type", entityType),
-			slog.String(logging.FieldFailureLocation, "workflow.ownerMayViewRecords"),
+			slog.String("entity_type", right.on(right.permission)),
+			slog.String(logging.FieldFailureLocation, "workflow.ownerHolds"),
 			slog.String(logging.FieldErrorKind, string(logging.ErrorKindInfra)),
 		)
 		return true
 	}
-	return entityaccess.CheckPermission(ownerCtx, authz, entityType, plugincaps.ActionView) == nil
+	return right.heldBy(ownerCtx)
 }
 
 // ownerMayReadPay reports whether the user holds every pay permission
@@ -111,14 +141,19 @@ func (s *Service) eventForOwner(ctx context.Context, workflowID string, trigger 
 		// The queue reports a workflow it cannot read.
 		return trigger, ""
 	}
+	return s.eventAsReadBy(ctx, wf.CreatedBy, trigger)
+}
+
+func (s *Service) eventAsReadBy(ctx context.Context, owner string, trigger nodes.ERPTriggerData) (nodes.ERPTriggerData, string) {
 	entityType, entityID := workflowsvc.EventRecord(trigger)
-	if entityType != "" && !ownerMayViewRecords(ctx, wf.CreatedBy, entityType) {
-		return trigger, ownerCannotViewReason(entityType)
+	right := viewRightOf(entityType, entityID, trigger.Payload)
+	if !ownerHolds(ctx, owner, right) {
+		return trigger, ownerCannotViewReason(right.on(entityType))
 	}
-	if reason := s.ownerSeesEventRecord(ctx, wf.CreatedBy, entityType, entityID, &trigger); reason != "" {
+	if reason := s.ownerSeesEventRecord(ctx, owner, right.entityType, right.entityID, &trigger); reason != "" {
 		return trigger, reason
 	}
-	if !ownerMayReadPay(ctx, wf.CreatedBy) {
+	if !ownerMayReadPay(ctx, owner) {
 		trigger.Payload = redact.EventPayloadWithoutPay(trigger.EventType, trigger.Payload)
 	}
 	return trigger, ""
@@ -148,14 +183,15 @@ func triggerOwnerWarning(ctx context.Context, wf *wftypes.Workflow, owner string
 		if entityType == "" {
 			entityType = strings.TrimSpace(workflowtriggers.NodeInputValue(node, workflowtriggers.InputEntityType))
 		}
-		if entityType == "" || ownerMayViewRecords(ctx, owner, entityType) {
+		right := viewRightOf(entityType, "", nil)
+		if ownerHolds(ctx, owner, right) {
 			continue
 		}
 		return []wftypes.GraphIssue{{
 			NodeID: node.ID, Field: workflowtriggers.InputEventName,
 			Code: wftypes.IssueTriggerOwnerCannotView, Severity: wftypes.IssueSeverityWarning,
-			Message: fmt.Sprintf("this workflow will not start: its owner is not allowed to view %s records, and a run acts with its owner's permissions", entityType),
-			Params:  map[string]any{"entityType": entityType},
+			Message: fmt.Sprintf("this workflow will not start: its owner is not allowed to view %s records, and a run acts with its owner's permissions", right.on(entityType)),
+			Params:  map[string]any{"entityType": right.on(entityType)},
 		}}
 	}
 	return nil

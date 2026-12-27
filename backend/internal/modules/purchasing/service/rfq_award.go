@@ -208,35 +208,39 @@ func setRFQQuotationStatuses(ctx context.Context, port plugincaps.CRUDPort, rfqI
 	return nil
 }
 
-// reopenRFQOfOrder puts the RFQ whose award raised this order back to sent,
-// with its quotations received again, when the order is deleted or
-// cancelled: the need is still open and another quote can be awarded.
-func reopenRFQOfOrder(ctx context.Context, port plugincaps.CRUDPort, po map[string]any) error {
+// awardedRFQOfOrder is the RFQ whose award raised this order, "" when none did.
+func awardedRFQOfOrder(ctx context.Context, port plugincaps.CRUDPort, po map[string]any) (string, error) {
 	poID, supplierID := conv.AsString(po["id"]), conv.AsString(po["supplier_id"])
 	if poID == "" || supplierID == "" {
-		return nil
+		return "", nil
 	}
 	const pageSize int32 = 200
-	rfqID := ""
-	for offset := int32(0); rfqID == ""; offset += pageSize {
+	for offset := int32(0); ; offset += pageSize {
 		page, _, err := port.List(ctx, types.EntityRFQ, map[string]any{
 			"status": rfqAwarded, "awarded_supplier_id": supplierID, "__skip_total": true,
 		}, pageSize, offset)
 		if err != nil {
-			return err
+			return "", err
 		}
 		for _, rfq := range page {
 			if awardedOrderID(rfq) == poID {
-				rfqID = conv.AsString(rfq["id"])
-				break
+				return conv.AsString(rfq["id"]), nil
 			}
 		}
 		if len(page) < int(pageSize) {
-			break
+			return "", nil
 		}
 	}
-	if rfqID == "" {
-		return nil
+}
+
+// reopenRFQOfOrder puts the RFQ whose award raised this order back to sent,
+// with its quotations received again, when the order is deleted or
+// cancelled: the need is still open and another quote can be awarded.
+func reopenRFQOfOrder(ctx context.Context, port plugincaps.CRUDPort, po map[string]any) error {
+	poID := conv.AsString(po["id"])
+	rfqID, err := awardedRFQOfOrder(ctx, port, po)
+	if err != nil || rfqID == "" {
+		return err
 	}
 	locked, _, err := port.ListForUpdate(ctx, types.EntityRFQ, map[string]any{"id": rfqID}, 1, 0)
 	if err != nil || len(locked) == 0 {

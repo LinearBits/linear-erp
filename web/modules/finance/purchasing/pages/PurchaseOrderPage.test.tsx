@@ -17,12 +17,18 @@ const api = vi.hoisted(() => ({
   deleteEntity: vi.fn(),
   callErpFunction: vi.fn(async (_name: string): Promise<unknown> => ({ prices: [] })),
 }));
-const access = vi.hoisted(() => ({ edit: true, modules: ['purchasing', 'receiving'] }));
+const access = vi.hoisted(() => ({
+  edit: true,
+  budgets: true,
+  modules: ['purchasing', 'receiving'],
+}));
 vi.mock('@erp-platform/api/client', () => api);
 vi.mock('@erp/hooks/useErpSession', () => ({
   useErpBootstrap: () => ({ data: { enabledModules: new Set(access.modules) } }),
   useErpCan: () => (permission: string | undefined) =>
-    permission !== 'purchaseorder:edit' || access.edit,
+    permission === 'budget:view'
+      ? access.budgets
+      : permission !== 'purchaseorder:edit' || access.edit,
   useErpCurrency: () => 'USD',
 }));
 vi.mock('@erp/components/ErpPage', () => ({
@@ -145,6 +151,7 @@ function renderPage(id: string) {
 
 beforeEach(() => {
   access.edit = true;
+  access.budgets = true;
   access.modules = ['purchasing', 'receiving'];
 });
 afterEach(() => {
@@ -180,6 +187,19 @@ describe('PurchaseOrderPage', () => {
       expect.objectContaining({ filter: { purchase_order_id: 'view' } }),
     );
   });
+
+  it.each([true, false])(
+    'says what the order did to its budget (may see them: %s)',
+    async (may) => {
+      access.budgets = may;
+      const said = 'Budget "Stock": committed 80.00 + this document 154.00 = 234.00';
+      serve(order(`over-${may}`, 'submitted', { raw_payload: { budget_warnings: [said] } }), []);
+      renderPage(`over-${may}`);
+      expect((await screen.findByText(said)).getAttribute('href')).toBe(
+        may ? '/erp/budgeting' : null,
+      );
+    },
+  );
 
   it.each(['approved', 'sent', 'partially_received'])(
     'leads from a %s order to receiving its goods',

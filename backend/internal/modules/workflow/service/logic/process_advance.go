@@ -9,6 +9,7 @@ import (
 	"strings"
 	"time"
 
+	workflowlifecycle "github.com/LinearBits/linear-erp/internal/modules/workflow/logic/lifecycle"
 	"github.com/LinearBits/linear-erp/internal/modules/workflow/nodes"
 	wfexec "github.com/LinearBits/linear-erp/internal/modules/workflow/orchestration/execution"
 	"github.com/LinearBits/linear-erp/internal/modules/workflow/redact"
@@ -143,6 +144,8 @@ func (s *Service) runClaimedProcess(ctx context.Context, rec *ProcessRunRecord) 
 		order[i] = node.ID
 	}
 
+	// decided is what the rule had answered when the run began to wait.
+	var decided map[string]any
 walk:
 	for i, node := range ordered {
 		nodeID := node.ID
@@ -158,7 +161,7 @@ walk:
 			continue
 		}
 
-		step := map[string]any{"node_id": nodeID, "type": node.Type}
+		step := map[string]any{"node_id": nodeID, "type": node.Type, "title": workflowlifecycle.StepTitle(rec.LogicKey, node.Type, node.Name)}
 		steps = append(steps, step)
 		var warnings []wftypes.NodeWarning
 		res, runErr, claimErr := s.executeProcessNodeWithHeartbeat(ctx, rec, wftypes.ProcessRunStaleLease/3,
@@ -192,12 +195,22 @@ walk:
 			rec.WaitNodeID = nodeID
 			rec.WaitSignalName = pause.signalName
 			rec.Checkpoint.WaitContext = pause.context
+			if !rec.Checkpoint.DecisionKept {
+				decided = s.decidedSoFar(ctx, rec, ordered)
+				rec.Checkpoint.DecisionKept = decided != nil
+			}
 			rec.Checkpoint.WaitDeadline = waitDeadline(time.Now(), pause.timeout)
 			step["status"] = processStepWaiting
 			break walk
 		}
 
+		if changed := StepChanges(node.Type, handedTo(nodeID, edges, rec.NodeOutputs), res.Outputs); len(changed) > 0 {
+			step["changed"] = changed
+		}
 		rec.NodeOutputs[nodeID] = res.Outputs
+		if node.Type == "decision-table" {
+			rec.Checkpoint.DecisionKept = false
+		}
 		rec.StepIndex = i + 1
 		rec.Checkpoint.Reclaims = 0
 		step["status"] = processStepCompleted
@@ -212,10 +225,31 @@ walk:
 	}
 
 	rec.Trace = processTrace(rec.Checkpoint, steps)
+	if path := processDecisionPath(ordered, rec.NodeOutputs); len(path) > 0 {
+		rec.Trace["decision_path"] = path
+	}
 	if rec.Status == logicProcessStatusRunning {
 		s.completeProcessRun(ctx, rec, ordered)
 	}
-	return s.finishProcessRun(ctx, rec)
+	run, err := s.finishProcessRun(ctx, rec)
+	if err == nil && decided != nil {
+		s.recordProcessDecision(ctx, rec, logicStatusOK, decided)
+	}
+	return run, err
+}
+
+// decidedSoFar is the rule's answer from the steps a run has taken, nil when
+// none of them decided.
+func (s *Service) decidedSoFar(ctx context.Context, rec *ProcessRunRecord, executed []wftypes.Node) map[string]any {
+	found, _ := extractGraphOutputsFromNodeOutputs(executed, rec.NodeOutputs)
+	if found == nil {
+		return nil
+	}
+	answer, err := s.MapLogicOutput(ctx, rec.LogicKey, rec.Input, found)
+	if err != nil {
+		return nil
+	}
+	return answer
 }
 
 // processRunGraph builds the executable graph of a run from the graph pinned
@@ -353,8 +387,22 @@ func (s *Service) finishProcessRun(ctx context.Context, rec *ProcessRunRecord) (
 	return logicProcessRunFromRecord(rec), nil
 }
 
+// recordProcessExecution keeps how a run ended among the rule's decisions. One
+// that ended well after a wait decided before it, and is there already.
 func (s *Service) recordProcessExecution(ctx context.Context, rec *ProcessRunRecord) {
-	s.recordLogicExecutionFull(ctx, rec.LogicKey, rec.Checkpoint.WorkflowID, "", rec.Input, rec.Output, rec.Status, rec.Error, rec.Trace, 0)
+	if rec.Checkpoint.DecisionKept && rec.Status == logicProcessStatusCompleted {
+		return
+	}
+	s.recordProcessDecision(ctx, rec, rec.Status, rec.Output)
+}
+
+func (s *Service) recordProcessDecision(ctx context.Context, rec *ProcessRunRecord, status string, output map[string]any) {
+	about := recordOf(ctx, s.hooks.CatalogEntryByKey(rec.LogicKey), rec.Checkpoint.Tier, RecordRef{}, rec.Input)
+	s.recordLogicExecution(ctx, &LogicExecution{
+		LogicKey: rec.LogicKey, WorkflowID: rec.Checkpoint.WorkflowID,
+		EntityType: about.Entity, EntityID: about.ID,
+		Status: status, Error: rec.Error, AskedBy: &wftypes.AskedBy{UserID: rec.StartedBy},
+	}, rec.Input, output, rec.Trace)
 }
 
 // leaseNow is the updated_at a worker writes when it claims or heartbeats a

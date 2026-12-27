@@ -462,7 +462,10 @@ func (s *Service) send(ctx context.Context, link string, req Request, clientIP s
 			return err
 		}
 		created, createdPayOnline = true, payOnline
-		return s.received(ctx, id, req, token, payOnline)
+		if err := s.received(ctx, id, req, token, payOnline); err != nil {
+			return err
+		}
+		return s.publish(ctx, id, nil)
 	})
 	if err != nil {
 		return nil, err

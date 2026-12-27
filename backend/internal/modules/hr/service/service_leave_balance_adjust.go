@@ -83,41 +83,38 @@ func (s *DefaultService) moveLeaveBalance(txCtx context.Context, req types.Adjus
 	if err != nil {
 		return nil, err
 	}
-	var balanceID string
-	var balance float64
-	if row == nil {
-		if paid, ok := lt["is_paid"].(bool); !ok || paid {
-			acc, err := s.leaveAccrualFor(txCtx, lt, req.EmployeeID)
-			if err != nil {
-				return nil, err
-			}
-			if balance, err = s.leaveOpening(txCtx, req.EmployeeID, lt, acc, req.Year); err != nil {
-				return nil, err
-			}
-		}
-		balanceID = uuid.New().String()
-		if _, err := repo.Create(txCtx, "LeaveBalance", map[string]any{
-			"id": balanceID, "tenant_id": scope.TenantID, "company_id": scope.CompanyID,
-			"employee_id": req.EmployeeID, "leave_type_id": req.LeaveTypeID, "year": req.Year,
-			"balance": balance, "used_days": 0.0,
-		}); err != nil {
+	balanceID, balance := conv.AsString(row["id"]), conv.ToFloat64(row["balance"])
+	if paid, ok := lt["is_paid"].(bool); row == nil && (!ok || paid) {
+		acc, err := s.leaveAccrualFor(txCtx, lt, req.EmployeeID)
+		if err != nil {
 			return nil, err
 		}
-	} else {
-		balanceID, balance = conv.AsString(row["id"]), conv.ToFloat64(row["balance"])
+		if balance, err = s.leaveOpening(txCtx, req.EmployeeID, lt, acc, req.Year); err != nil {
+			return nil, err
+		}
 	}
 	after := money.Round(balance+days, leaveDayDecimals)
 	if after < 0 {
 		return nil, apperr.Validation("the adjustment would leave a negative balance (" + strconv.FormatFloat(balance, 'f', -1, 64) + " days available)")
 	}
-	if _, err := repo.Update(txCtx, "LeaveBalance", balanceID, map[string]any{"balance": after}); err != nil {
+	if row == nil {
+		balanceID = uuid.New().String()
+		err = createRecord(txCtx, repo, "LeaveBalance", map[string]any{
+			"id": balanceID, "tenant_id": scope.TenantID, "company_id": scope.CompanyID,
+			"employee_id": req.EmployeeID, "leave_type_id": req.LeaveTypeID, "year": req.Year,
+			"balance": after, "used_days": 0.0,
+		})
+	} else {
+		err = updateRecord(txCtx, repo, "LeaveBalance", row, map[string]any{"balance": after})
+	}
+	if err != nil {
 		return nil, err
 	}
 	if err := s.carryForward(txCtx, req.EmployeeID, lt, req.Year+1, carryBefore); err != nil {
 		return nil, err
 	}
 	adjustmentID := uuid.New().String()
-	if _, err := repo.Create(txCtx, "LeaveBalanceAdjustment", map[string]any{
+	if err := createRecord(txCtx, repo, "LeaveBalanceAdjustment", map[string]any{
 		"id": adjustmentID, "tenant_id": scope.TenantID, "company_id": scope.CompanyID,
 		"leave_balance_id": balanceID, "employee_id": req.EmployeeID, "leave_type_id": req.LeaveTypeID,
 		"year": req.Year, "days": days, "balance_after": after, "reason": req.Reason,

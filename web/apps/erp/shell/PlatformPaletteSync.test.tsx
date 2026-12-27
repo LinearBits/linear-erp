@@ -224,7 +224,9 @@ describe('PlatformPaletteSync (unified Cmd+K module source)', () => {
     expect(mock.navigateToAppUrl).toHaveBeenCalledWith('/erp/workflow/canvas/wf-1');
     const tree = commands.find((c) => c.label === 'New decision tree');
     tree!.run();
-    expect(mock.navigateToAppUrl).toHaveBeenCalledWith('/erp/workflow/logic-studio?new=tree');
+    expect(mock.navigateToAppUrl).toHaveBeenCalledWith('/erp/workflow/logic?new=tree');
+    commands.find((c) => c.label === 'Add a rule')!.run();
+    expect(mock.navigateToAppUrl).toHaveBeenCalledWith('/erp/workflow/logic?new=rule');
   });
 
   it('scopes Admin console to Learn mode and ERP platform to ERP mode for non-impersonating admins', () => {

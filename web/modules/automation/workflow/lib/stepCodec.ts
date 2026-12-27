@@ -5,6 +5,8 @@ import {
   type EmittedInput,
 } from './actionInputs';
 import { getAction } from './actions';
+import { writeCondition } from './conditionExpression';
+import { CONDITION_INPUTS, readCondition } from './conditionText';
 import { WorkflowGraphError } from './errors';
 import {
   CRON_PRESETS,
@@ -81,6 +83,8 @@ export interface Encoded {
   readonly inputs: readonly EmittedInput[];
   /** Canvas state no input holds, saved in the node's `data`. */
   readonly data?: Record<string, unknown> | undefined;
+  /** Inputs that say one thing together: a change of one writes them all anew. */
+  readonly replaces?: readonly string[] | undefined;
 }
 
 const BRANCH_CASE_ID = /^case_[1-9]\d*$/;
@@ -160,18 +164,38 @@ function encodeTrigger(data: WorkflowNodeData): Encoded {
   };
 }
 
-/** The designer edits the expression mode; a field/operator condition it did not make stays read-only. */
+/** A condition a list of comparisons cannot show is edited as text; one that is neither stays read-only. */
 function decodeCondition(inputs: Inputs, marker: unknown): Decoded | null {
+  const conditions = readCondition(inputs);
+  if (conditions && (conditions.lines.length > 0 || marker === 'condition'))
+    return { kind: 'condition', state: { conditions } };
   const expression = scalarText(inputs['cel_expression']);
-  if (expression === null || (marker !== 'condition' && !expression.trim())) return null;
-  return { kind: 'condition', state: { expression } };
+  if (!expression?.trim()) return null;
+  const reads = inputs['input'];
+  return {
+    kind: 'condition',
+    state: { expression, ...(isUnsetInput(reads) ? {} : { expressionInput: reads }) },
+  };
 }
+
+const isUnsetInput = (value: unknown) => value === undefined || value === null || value === '';
+
+const CONDITION_INPUT_TYPES: Readonly<Record<string, string>> = { value: 'any', input: 'json' };
 
 function encodeCondition(data: WorkflowNodeData): Encoded {
   const expression = str(data.expression).trim();
+  const inputs = data.conditions
+    ? writeCondition(data.conditions)
+    : {
+        ...(expression ? { cel_expression: expression } : {}),
+        ...(isUnsetInput(data.expressionInput) ? {} : { input: data.expressionInput }),
+      };
   return {
     type: 'erp-condition',
-    inputs: expression ? [input('cel_expression', expression, 'string')] : [],
+    inputs: Object.entries(inputs).map(([name, value]) =>
+      input(name, value, CONDITION_INPUT_TYPES[name] ?? 'string'),
+    ),
+    replaces: CONDITION_INPUTS,
   };
 }
 

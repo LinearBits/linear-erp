@@ -1,6 +1,10 @@
 package catalog
 
-import "encoding/json"
+import (
+	"encoding/json"
+	"slices"
+	"sync"
+)
 
 // Entry describes a built-in or tenant logic domain.
 type Entry struct {
@@ -23,15 +27,48 @@ type Entry struct {
 	Tags                  []string        `json:"tags,omitempty"`
 	InputSchema           json.RawMessage `json:"inputSchema,omitempty"`
 	OutputSchema          json.RawMessage `json:"outputSchema,omitempty"`
+	// TableInputSchema and TableOutputSchema say what the decision table of the
+	// rule reads and answers. They are the schemas of the rule itself unless
+	// other steps stand around its table (table_schemas.go).
+	TableInputSchema  json.RawMessage `json:"tableInputSchema,omitempty"`
+	TableOutputSchema json.RawMessage `json:"tableOutputSchema,omitempty"`
+	// Hook says when the rule is asked and, for one on a record or an action,
+	// where it stands.
+	Hook *Hook `json:"hook,omitempty"`
+	// Example marks a rule whose standard version decides nothing: the ERP acts
+	// on this rule once the company or its workspace has published its own.
+	Example bool `json:"example,omitempty"`
+	// Switch is the company's switch of the rule, nil for a rule without one.
+	Switch *Switch `json:"switch,omitempty"`
+	// Records are the inputs that hold the record a decision is about, the first
+	// one that is filled in. A rule that is asked for every line of a cart has
+	// none: it would bury what else was decided about the record.
+	Records []RecordInput `json:"-"`
+}
+
+// Switch is a company switch that turns a rule on and off. One nobody set lets
+// the company's own rule count and keeps only the standard version out; one
+// somebody set decides.
+type Switch struct {
+	// Flag is the name setWorkflowRuleSwitches takes it by.
+	Flag string `json:"flag"`
+	On   bool   `json:"on"`
+	Set  bool   `json:"set"`
 }
 
 // LogicCatalog returns platform logic definitions available to tenants.
-func LogicCatalog() []Entry {
+func LogicCatalog() []Entry { return slices.Clone(builtInRules()) }
+
+// builtInRules is built once: every evaluation looks its rule up here, and the
+// schemas are long.
+var builtInRules = sync.OnceValue(func() []Entry {
 	base := []Entry{
 		{
 			Key:            "pricing.resolve",
 			Title:          "Pricing resolution",
-			Description:    "Resolve unit price from the catalog, price lists, and quantity breaks.",
+			Description:    "What one unit costs, by the product, the quantity, who buys and where. The built-in version is an example: only your own sets prices. Without it the product's price, your price lists and the customer's discounts decide.",
+			Hook:           &Hook{When: "When an item is priced: at the till, on the online page, and on a quotation, an order or an invoice"},
+			Example:        true,
 			Module:         "sales",
 			Kind:           "logic",
 			Representation: "hybrid",
@@ -41,7 +78,8 @@ func LogicCatalog() []Entry {
 		{
 			Key:            "promotions.stack_policy",
 			Title:          "Promotion stack policy",
-			Description:    "Decide whether multiple promotions may stack on a cart.",
+			Description:    "Whether a cart gets every promotion it qualifies for, or only the one that takes off the most.",
+			Hook:           &Hook{When: "When a cart qualifies for two or more promotions"},
 			Module:         "sales",
 			Kind:           "logic",
 			Representation: "table",
@@ -51,7 +89,8 @@ func LogicCatalog() []Entry {
 		{
 			Key:            "loyalty.calculate",
 			Title:          "Loyalty points calculation",
-			Description:    "Resolve tier multiplier and points earned for a sale amount.",
+			Description:    "How many points a purchase earns, and the loyalty tier it puts the customer on: for every sale and every paid invoice. While this rule is off, the rate of your loyalty program and the usual multiplier of the tier decide.",
+			Hook:           &Hook{When: "When a customer in your loyalty program completes a purchase or pays an invoice"},
 			Module:         "sales",
 			Kind:           "logic",
 			Representation: "hybrid",
@@ -61,7 +100,8 @@ func LogicCatalog() []Entry {
 		{
 			Key:            "loyalty.validate_redemption",
 			Title:          "Loyalty redemption validation",
-			Description:    "Validate loyalty point redemption against balance, minimums, and tier rules.",
+			Description:    "Whether a customer may spend points, by how many, how many they have and their tier. Nobody spends more points than they have, whatever the rule says.",
+			Hook:           &Hook{When: "When a customer pays for a sale with points, and when points are taken off their account by hand"},
 			Module:         "sales",
 			Kind:           "logic",
 			Representation: "table",
@@ -71,7 +111,8 @@ func LogicCatalog() []Entry {
 		{
 			Key:            "sales.credit_check",
 			Title:          "Sales credit check",
-			Description:    "Approve or reject on-account orders against customer credit limits.",
+			Description:    "Whether a customer may owe you more, by their credit limit, what they owe and how late they pay. Without your own version the credit limit decides, and invoices follow Settings, Sales & CRM.",
+			Hook:           &Hook{When: "When a sale goes on the customer's account, when an order is confirmed, and with your own version when an invoice is issued that comes from neither an order nor a subscription"},
 			Module:         "sales",
 			Kind:           "logic",
 			Representation: "table",
@@ -81,7 +122,8 @@ func LogicCatalog() []Entry {
 		{
 			Key:            "promotions.apply",
 			Title:          "Promotion apply",
-			Description:    "Match cart promotions, apply stack policy, and cap discounts by channel and customer group.",
+			Description:    "How much the promotions of a cart may take off together, and whether they count by themselves or only with their coupon code.",
+			Hook:           &Hook{When: "When the promotions of a cart are worked out, at the till and on the online page"},
 			Module:         "sales",
 			Kind:           "logic",
 			Representation: "hybrid",
@@ -91,7 +133,8 @@ func LogicCatalog() []Entry {
 		{
 			Key:            "pos.checkout.validate",
 			Title:          "POS checkout validation",
-			Description:    "Validate cart, payment, and customer requirements before completing a POS sale.",
+			Description:    "Whether a sale may be completed, by what is in the cart, how it is paid and who buys. When it cannot run or no row matches, the sale goes through, unless the cash is short or an account sale names no customer.",
+			Hook:           &Hook{When: "When a sale is completed at the till, before anything of it is saved, and with your own version already when the cashier picks how it is paid"},
 			Module:         "pos",
 			Kind:           "logic",
 			Representation: "table",
@@ -101,7 +144,8 @@ func LogicCatalog() []Entry {
 		{
 			Key:            "pos.return.policy",
 			Title:          "POS return policy",
-			Description:    "Allow or block returns and resolve restocking fees by sale age and reason.",
+			Description:    "Whether goods of a sale may come back, and the restocking fee, by the age of the sale, the reason and the value. The return window and the fee of Settings → POS are what it goes by, and what counts when it cannot run or no row matches.",
+			Hook:           &Hook{When: "When goods of a sale are returned or exchanged, and when the till shows what a return would give back"},
 			Module:         "pos",
 			Kind:           "logic",
 			Representation: "table",
@@ -111,7 +155,8 @@ func LogicCatalog() []Entry {
 		{
 			Key:            "approval.route",
 			Title:          "Approval routing",
-			Description:    "Resolve approver roles and auto-approve rules by entity type, amount, and requester.",
+			Description:    "Who approves a record when no approval chain covers it, by what it is, its amount and who asks. Timesheets, leave, stock counts, journals, budgets, supplier bills, payments and refunds follow it once your own version names them.",
+			Hook:           &Hook{When: "When a record is sent for approval and no approval chain covers it"},
 			Module:         "system",
 			Kind:           "process",
 			Representation: "process",
@@ -121,7 +166,8 @@ func LogicCatalog() []Entry {
 		{
 			Key:            "pos.session.open",
 			Title:          "POS session open policy",
-			Description:    "Allow or block register session opens. The supervisor limit for large opening floats is set in Settings → POS.",
+			Description:    "Whether a cashier may open a register, and when a manager has to approve it. The supervisor limit for large opening floats is set in Settings → POS and counts as well. When the rule cannot run or no row matches, only that limit counts.",
+			Hook:           &Hook{When: "When a cashier opens a register, and with your own version when they open a closed one again"},
 			Module:         "pos",
 			Kind:           "logic",
 			Representation: "table",
@@ -131,7 +177,8 @@ func LogicCatalog() []Entry {
 		{
 			Key:            "pos.session.close",
 			Title:          "POS session close policy",
-			Description:    "Resolve recount requirements when closing a register session, against the till-close limits set in Settings → POS.",
+			Description:    "What happens when the counted cash of a register differs from what should be there: it closes, is counted again, or somebody else approves it. The limits of Settings → POS count as well. When the rule cannot run or no row matches, only those limits count.",
+			Hook:           &Hook{When: "When a register is closed"},
 			Module:         "pos",
 			Kind:           "logic",
 			Representation: "hybrid",
@@ -141,7 +188,8 @@ func LogicCatalog() []Entry {
 		{
 			Key:            "pos.overring.policy",
 			Title:          "POS overring policy",
-			Description:    "Require manager PIN for high-value voids, price overrides, and discounts by cashier role.",
+			Description:    "When somebody else has to approve a voided sale, a price typed at the till or a discount given by hand, by its amount and the cashier's role. Without your own version it is asked about voids, and about new prices once Settings → POS has a limit for them; a discount keeps to the limit of the role. When it cannot run or no row matches, the limits of Settings → POS count.",
+			Hook:           &Hook{When: "When a sale is voided or a line removed at the till, when a sale with a lowered price is completed once Settings → POS has a limit for it, and with your own version for every lowered price and discount given by hand"},
 			Module:         "pos",
 			Kind:           "logic",
 			Representation: "table",
@@ -151,7 +199,8 @@ func LogicCatalog() []Entry {
 		{
 			Key:            "sales.discount_approval",
 			Title:          "Sales discount approval",
-			Description:    "Require manager approval for cart discounts by role, discount percent, and sale total.",
+			Description:    "When somebody else has to approve a discount given by hand, by its size, the role of who gives it and the total. Without your own version it is asked only about a discount above that person's limit.",
+			Hook:           &Hook{When: "When somebody gives a discount above their own limit on a sale or an order, and with your own version for every discount given by hand, on invoices too"},
 			Module:         "sales",
 			Kind:           "logic",
 			Representation: "table",
@@ -159,12 +208,17 @@ func LogicCatalog() []Entry {
 			OutputSchema:   salesDiscountApprovalOutputSchema,
 		},
 	}
-	return append(base, ExtendedLogicCatalog()...)
-}
+	entries := append(base, ExtendedLogicCatalog()...)
+	for i := range entries {
+		entries[i].setTableSchemas()
+		entries[i].Records = recordInputs[entries[i].Key]
+	}
+	return entries
+})
 
 // EntryByKey returns a catalog entry or nil.
 func EntryByKey(key string) *Entry {
-	for _, e := range LogicCatalog() {
+	for _, e := range builtInRules() {
 		if e.Key == key {
 			copy := e
 			return &copy

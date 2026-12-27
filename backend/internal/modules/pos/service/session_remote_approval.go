@@ -16,6 +16,7 @@ import (
 	"github.com/LinearBits/linear-erp/internal/platform/db"
 	apperr "github.com/LinearBits/linear-erp/internal/platform/errors"
 	"github.com/LinearBits/linear-erp/internal/platform/logging"
+	"github.com/LinearBits/linear-erp/internal/platform/logicengine/runner"
 	"github.com/LinearBits/linear-erp/internal/platform/plugincaps"
 	"github.com/LinearBits/linear-erp/internal/platform/tenant"
 )
@@ -183,6 +184,13 @@ func (s *DefaultService) RequestRemoteApproval(ctx context.Context, in RemoteApp
 	for _, k := range remoteApprovalDisplayFields {
 		if v, ok := in.Metadata[k]; ok {
 			metadata[k] = v
+		}
+	}
+	// Which of the company's rules sent the cashier here. The till names it, the
+	// server its title, and only one the company has.
+	if rule := strings.TrimSpace(conv.AsString(in.Metadata["rule"])); rule != "" {
+		if own, err := runner.Own(ctx, rule); err == nil && own {
+			metadata["rule"], metadata["rule_title"] = rule, runner.Title(rule)
 		}
 	}
 	now := time.Now().UTC()

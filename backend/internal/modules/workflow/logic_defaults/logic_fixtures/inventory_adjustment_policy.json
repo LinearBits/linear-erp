@@ -1,13 +1,15 @@
 [
   {
     "name": "over_role_limit",
-    "label": "Adjustment above clerk limit",
-    "description": "A stock adjustment exceeding the role limit requires approval.",
+    "label": "Adjustment above the role's limit",
+    "description": "A stock adjustment above what the role may change waits for approval.",
     "input": {
       "quantity_delta": 25,
+      "quantity_change": -25,
+      "adjustment_type": "lost",
       "value_at_cost": 500,
       "reason": "shrinkage",
-      "requester_role": "stock_clerk",
+      "requester_role": "inventory_staff",
       "role_limit": 10
     },
     "expected": {
@@ -19,19 +21,39 @@
   },
   {
     "name": "within_limit",
-    "label": "Adjustment within limit",
-    "description": "A small stock adjustment within the role limit applies directly.",
+    "label": "Adjustment within the role's limit",
+    "description": "A small stock adjustment applies directly.",
     "input": {
       "quantity_delta": 5,
+      "quantity_change": 5,
+      "adjustment_type": "found",
       "value_at_cost": 100,
       "reason": "recount",
-      "requester_role": "stock_clerk",
+      "requester_role": "inventory_staff",
       "role_limit": 10
     },
     "expected": {
       "allowed": true,
       "requires_approval": false,
       "max_qty": 10
+    }
+  },
+  {
+    "name": "counted_difference",
+    "label": "4 missing in a stock count",
+    "description": "A counted difference is judged like an adjustment. A manager has no limit.",
+    "input": {
+      "quantity_delta": 4,
+      "quantity_change": -4,
+      "adjustment_type": "stock_count",
+      "value_at_cost": 80,
+      "reason": "stock_count",
+      "requester_role": "manager",
+      "role_limit": 0
+    },
+    "expected": {
+      "allowed": true,
+      "requires_approval": false
     }
   }
 ]

@@ -55,7 +55,7 @@ func (m *POSModule) RegisterJobs(jdeps pluginkit.BackgroundJobDeps, register fun
 		newPOSRepository(pool, m.deps.Registry),
 		pluginkit.SystemLookupFromRegistry(m.deps.Registry),
 		m.deps.IsPluginEnabled,
-	)
+	).TellBy(pluginkit.AuthorizationFromRegistry(m.deps.Registry), m.deps.TxMgr)
 	register(pluginkit.BackgroundJobSpec{
 		Name: "pos-reconciliation",
 		Run: func(ctx context.Context) {

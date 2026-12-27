@@ -133,7 +133,7 @@ func (s *DefaultService) reverseCustomerCredit(
 		"created_at":       now,
 		"updated_at":       now,
 	}
-	if _, err := repo.Create(ctx, "CustomerTransaction", reversalData); err != nil {
+	if _, err := createRecord(ctx, repo, "CustomerTransaction", reversalData); err != nil {
 		return logging.LogInfraErrorAndReturn(
 			ctx,
 			"sales.op.failed",

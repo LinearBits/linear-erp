@@ -2,7 +2,6 @@ package service
 
 import (
 	"context"
-	"fmt"
 	"strings"
 	"time"
 
@@ -19,6 +18,19 @@ type rmaEligibilityResult struct {
 	resolution       string
 	reason           string
 	usedLogic        bool
+	refused          bool
+}
+
+func (r rmaEligibilityResult) because() string {
+	if r.reason == "" {
+		return ""
+	}
+	return " (" + strings.ReplaceAll(r.reason, "_", " ") + ")"
+}
+
+func (r rmaEligibilityResult) refusal(ctx context.Context) error {
+	return logicinvoke.Refused(ctx, rmaEligibilityPolicyLogicKey,
+		apperr.Validation("RMA request is not eligible under company return policy"+r.because()))
 }
 
 // evaluateRmaEligibility evaluates rma.eligibility_policy for standalone callers
@@ -140,29 +152,47 @@ func (s *Service) evaluateRmaEligibilityWithItems(ctx context.Context, data map[
 	if data == nil {
 		return rmaEligibilityResult{}, nil
 	}
-	raw, _ := conv.JSONObject(data["raw_payload"])
-	days := rmaDaysSincePurchase(s.currentTime(ctx), data, raw)
-	itemCount, totalAmount, itemCondition := summarizeRmaItemsForPolicy(data, raw, items, fallbackCount)
-	reasonCode := resolveRmaReasonCode(data, raw, itemCondition)
+	out, err := s.askRmaEligibility(ctx, data, items, fallbackCount, s.currentTime(ctx))
+	if err == nil && out.refused {
+		err = out.refusal(ctx)
+	}
+	return out, err
+}
 
-	r, ok := logicinvoke.ResolveOptional(ctx, rmaEligibilityPolicyLogicKey, map[string]any{
-		"days_since_purchase": days,
+// askRmaEligibility puts a request the customer made at asked to the rule. A
+// rule of the company's own is also told when the goods were bought and what
+// the reason says. The platform's table never was: the same request gets the
+// same suggestion there as before.
+func (s *Service) askRmaEligibility(ctx context.Context, data map[string]any, items []map[string]any, fallbackCount int, asked time.Time) (rmaEligibilityResult, error) {
+	raw, _ := conv.JSONObject(data["raw_payload"])
+	itemCount, totalAmount, itemCondition := summarizeRmaItemsForPolicy(data, raw, items, fallbackCount)
+	input := map[string]any{
+		"days_since_purchase": rmaDaysSincePurchase(asked, data, raw),
 		"item_count":          float64(itemCount),
 		"total_amount":        totalAmount,
-		"reason_code":         reasonCode,
+		"reason_code":         resolveRmaReasonCode(data, raw, itemCondition),
 		"item_condition":      itemCondition,
-	})
+	}
+	own := ownRmaRule(ctx)
+	if own {
+		days, known, err := s.daysUntilAsked(ctx, data, raw, asked)
+		if err != nil {
+			return rmaEligibilityResult{}, err
+		}
+		input["days_since_purchase"], input["purchase_known"] = days, known
+		input["reason"] = strings.TrimSpace(conv.AsString(data["reason"]))
+	}
+	r, ok := logicinvoke.ResolveOptional(ctx, rmaEligibilityPolicyLogicKey, input)
 	if !ok || r.Error != "" || !r.UsedLogic {
 		return rmaEligibilityResult{}, nil
 	}
 	out := rmaEligibilityResult{usedLogic: true}
 	reason, _ := logicinvoke.StringOutput(r.Output, "reason")
 	out.reason = strings.TrimSpace(reason)
-	if allowed, found := logicinvoke.BoolOutput(r.Output, "allowed"); found && !allowed {
-		if out.reason == "" {
-			return out, apperr.Validation("RMA request is not eligible under company return policy")
-		}
-		return out, apperr.Validation(fmt.Sprintf("RMA request is not eligible under company return policy (%s)", strings.ReplaceAll(out.reason, "_", " ")))
+	resolution, _ := logicinvoke.StringOutput(r.Output, "resolution")
+	if allowed, found := logicinvoke.BoolOutput(r.Output, "allowed"); found && !allowed || own && strings.EqualFold(strings.TrimSpace(resolution), "deny") {
+		out.refused = true
+		return out, nil
 	}
 	if feePct, found := logicinvoke.FloatOutput(r.Output, "restocking_fee_pct"); found && feePct >= 0 {
 		out.restockingFeePct = feePct
@@ -170,8 +200,6 @@ func (s *Service) evaluateRmaEligibilityWithItems(ctx context.Context, data map[
 	if auto, found := logicinvoke.BoolOutput(r.Output, "auto_approve"); found {
 		out.autoApprove = auto
 	}
-	if res, found := logicinvoke.StringOutput(r.Output, "resolution"); found {
-		out.resolution = res
-	}
+	out.resolution = resolution
 	return out, nil
 }

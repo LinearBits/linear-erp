@@ -1,5 +1,6 @@
 import type { ErpRecord } from '@erp/kit/entity';
 import { readChainProgress, requestLabel, type ChainProgress } from './approvalChain';
+import { requestSource, type RequestSource } from './requestSource';
 
 /**
  * The approvals inbox's view of an `ApprovalWorkflow` row: what is asked, of
@@ -12,6 +13,9 @@ export interface InboxRequest {
   readonly recordId: string;
   /** What the request is about (`PO-000123`, a leave's person and days), or ''. */
   readonly reference: string;
+  /** What the workflow step that asks says about it, or ''. */
+  readonly message: string;
+  readonly source: RequestSource | null;
   readonly status: string;
   readonly createdAt: string;
   readonly progress: ChainProgress | null;
@@ -23,23 +27,28 @@ export type InboxBox = 'waiting' | 'decided' | 'mine';
 
 const text = (value: unknown) => (typeof value === 'string' ? value.trim() : '');
 
-/** What the request is about ("PO-000002"), as its workflow recorded it. */
-export function referenceOf(row: ErpRecord): string {
+function payloadText(row: ErpRecord, key: string): string {
   const payload = row['raw_payload'];
   return payload && typeof payload === 'object'
-    ? text((payload as Record<string, unknown>)['reference'])
+    ? text((payload as Record<string, unknown>)[key])
     : '';
 }
 
+/** What the request is about ("PO-000002"), as its workflow recorded it. */
+export const referenceOf = (row: ErpRecord): string => payloadText(row, 'reference');
+
 function toRequest(row: ErpRecord, now: Date, withChain: boolean): InboxRequest {
+  const progress = withChain ? readChainProgress(row, now) : null;
   return {
     id: text(row.id),
     type: text(row['entity_type']),
     recordId: text(row['entity_id']),
     reference: referenceOf(row),
+    message: payloadText(row, 'message'),
+    source: requestSource(row, progress),
     status: text(row['status']).toLowerCase() || 'pending',
     createdAt: text(row['created_at']),
-    progress: withChain ? readChainProgress(row, now) : null,
+    progress,
     decidesFor: text(row['decides_for']),
   };
 }

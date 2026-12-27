@@ -4,29 +4,71 @@ import (
 	"context"
 	"errors"
 	"log/slog"
+	"maps"
 	"math"
 	"sort"
 	"time"
 
+	"github.com/LinearBits/linear-erp/internal/pkg/conv"
 	"github.com/LinearBits/linear-erp/internal/pkg/money"
 	"github.com/LinearBits/linear-erp/internal/platform/crud"
 	apperr "github.com/LinearBits/linear-erp/internal/platform/errors"
 	"github.com/LinearBits/linear-erp/internal/platform/logging"
+	"github.com/LinearBits/linear-erp/internal/platform/logicinvoke"
 	"github.com/LinearBits/linear-erp/internal/platform/plugincaps"
 )
 
+// budgetOverageLogicKey is the rule by which a company decides what happens to
+// a document that uses up a budget. The Budgeting app evaluates it.
+const budgetOverageLogicKey = "budgeting.overage_policy"
+
 // checkBudget runs the budgeting check for a document. Over budget returns
-// warnings, or an error when the company enforces "block". With the Budgeting
-// app off for the company there are no budgets to check against.
+// warnings, or an error when the company enforces "block" or its budget rule
+// holds the document back.
 func (s *DefaultService) checkBudget(ctx context.Context, req plugincaps.BudgetCheckRequest) ([]string, error) {
-	res, err := s.budgeting.CheckBudget(ctx, req)
-	if errors.Is(err, plugincaps.ErrCapabilityUnavailable) {
-		return nil, nil
-	}
+	res, err := s.askBudget(ctx, req)
 	if err != nil {
 		return nil, err
 	}
 	return res.Warnings, nil
+}
+
+// askBudget is the budgeting check's whole answer. With the Budgeting app off
+// for the company there are no budgets to check against.
+func (s *DefaultService) askBudget(ctx context.Context, req plugincaps.BudgetCheckRequest) (plugincaps.BudgetCheckResult, error) {
+	res, err := s.budgeting.CheckBudget(ctx, req)
+	if errors.Is(err, plugincaps.ErrCapabilityUnavailable) {
+		return plugincaps.BudgetCheckResult{}, nil
+	}
+	return res, err
+}
+
+// budgetWarningsField is the raw_payload key a document keeps its budget
+// warnings under, as purchase orders do: one approved in the Approvals inbox
+// has no caller to hand them to, and whoever opens it later still reads them.
+const budgetWarningsField = "budget_warnings"
+
+// payloadAfterChecks is a document's raw_payload with the rules that decided on
+// it and the warnings of its budget check, which take the place of an earlier
+// check's. ok is false when that changes nothing.
+func payloadAfterChecks(raw any, decisions []logicinvoke.Decision, warnings []string) (map[string]any, bool) {
+	payload, changed := logicinvoke.PayloadWithDecisions(raw, decisions)
+	if !changed {
+		stored, _ := conv.JSONObject(raw)
+		payload = maps.Clone(stored)
+	}
+	if len(warnings) > 0 {
+		if payload == nil {
+			payload = map[string]any{}
+		}
+		payload[budgetWarningsField] = warnings
+		return payload, true
+	}
+	if _, warned := payload[budgetWarningsField]; warned {
+		delete(payload, budgetWarningsField)
+		return payload, true
+	}
+	return payload, changed
 }
 
 // purchaseInvoiceBudgetRequests charges what a bill spends to the accounts its

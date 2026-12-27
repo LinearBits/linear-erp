@@ -79,7 +79,7 @@ func claimSalePromotionUse(
 	if customerID != "" {
 		claim["customer_id"] = customerID
 	}
-	if _, err := repo.Create(ctx, salePromotionClaimEntity, claim); err != nil {
+	if _, err := createRecord(ctx, repo, salePromotionClaimEntity, claim); err != nil {
 		return err
 	}
 	_, err = repo.Update(ctx, "Promotion", promotionID, map[string]any{

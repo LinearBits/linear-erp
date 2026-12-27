@@ -7,6 +7,7 @@ import { callErpFunction, getEntity, listEntities } from '@erp-platform/api/clie
 import { useErpResource } from '@erp-platform/api/useErpResource';
 import { reachedTier } from './packTiers';
 import { cartTotals, type CartDiscount, type CartLine, type CartTotals } from './cart';
+import { evaluateCartPromotions } from './cartPromotions';
 import {
   currencyDecimals,
   lineTaxRate,
@@ -15,7 +16,7 @@ import {
   type SaleTaxRates,
 } from './checkout';
 import { isGiftCardLine } from './giftCardSale';
-import { acceptedTenders, evaluateCartPromotions, loyaltyBalance } from './posApi';
+import { acceptedTenders, loyaltyBalance } from './posApi';
 import { fetchPosInitData, resolvePosRegisterContext } from './posRegisterApi';
 import { tillAccount } from './tillMethods';
 import type { ServiceChargeRule } from './tableService';
@@ -113,6 +114,7 @@ export function useTillPricing({
   lines,
   cartDiscount,
   couponCode = '',
+  onlineOrder = false,
   serviceCharge = null,
   companyCurrency,
   shownProducts = NO_PRODUCTS,
@@ -122,6 +124,8 @@ export function useTillPricing({
   readonly lines: readonly CartLine[];
   readonly cartDiscount: CartDiscount | null;
   readonly couponCode?: string | undefined;
+  /** The cart came from the online page, which a rule on promotions may treat on its own. */
+  readonly onlineOrder?: boolean | undefined;
   /** What this order's type adds (`serviceChargeOn`). */
   readonly serviceCharge?: ServiceChargeRule | null | undefined;
   readonly companyCurrency: string | undefined;
@@ -241,7 +245,9 @@ export function useTillPricing({
   const rawCredit = Number(customer.data?.['store_credit_balance'] ?? 0);
   const storeCreditBalance =
     customerId && Number.isFinite(rawCredit) && rawCredit > 0 ? rawCredit : 0;
-  const account = customerId ? tillAccount(customer.data, decimals) : null;
+  const account = customerId
+    ? tillAccount(customer.data, decimals, tenders.data?.creditRule)
+    : null;
   const loyalty =
     customerId && points.data?.status === 'active'
       ? {
@@ -289,7 +295,7 @@ export function useTillPricing({
   const trimmedCoupon = couponCode.trim();
   const promoKey =
     goods && goods.length > 0
-      ? `pos:promos:${customerId}:${trimmedCoupon}:${goods
+      ? `pos:promos:${onlineOrder ? 'web' : 'pos'}:${customerId}:${trimmedCoupon}:${goods
           .map(
             ({ line: l, unit }) =>
               `${l.key}x${l.quantity}@${unit}${l.discount ? `-${l.discount.kind}${l.discount.value}` : ''}`,
@@ -310,6 +316,7 @@ export function useTillPricing({
       const res = await evaluateCartPromotions(
         {
           customerId: customerId || undefined,
+          channel: onlineOrder ? 'web' : 'pos',
           total: promoSubtotal,
           couponCode: trimmedCoupon || undefined,
           items: goods.map(({ line: l, unit }) => ({
@@ -368,20 +375,20 @@ export function useTillPricing({
               totalDiscount: standalone,
               lineDiscounts: [] as readonly number[],
               standaloneCouponDiscount: standalone,
-              problem: null as string | null,
+              problem: res.leftOut || null,
             };
           }
         }
         return {
           ...res,
           standaloneCouponDiscount: 0,
-          problem: `Coupon "${trimmedCoupon}" does not apply to this cart.`,
+          problem: res.leftOut || `Coupon "${trimmedCoupon}" does not apply to this cart.`,
         };
       }
       return {
         ...res,
         standaloneCouponDiscount: 0,
-        problem: null as string | null,
+        problem: res.leftOut || null,
       };
     } catch (err) {
       return {

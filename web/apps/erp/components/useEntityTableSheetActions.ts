@@ -17,7 +17,7 @@ import { createEntity, deleteEntity, updateEntity } from '@erp-platform/api/clie
 import { invalidateErpResources } from '@erp-platform/api/useErpResource';
 import { undoableEdit } from '@erp/hooks/undoableEdit';
 import { useErpUndo } from '@erp/hooks/useErpUndo';
-import { actionDoneText, ReasonRequired } from './entityActions';
+import { actionDoneText, actionDoneTone, ReasonRequired } from './entityActions';
 import { useUnsavedChanges } from './UnsavedChanges';
 import { errorText, type SheetState } from './useEntityTableParams';
 
@@ -188,7 +188,7 @@ export function useEntityTableSheetActions({
     try {
       const result = await action.run(record, input);
       invalidateAfterWrite();
-      toast.push(actionDoneText(action, result), 'success');
+      toast.push(actionDoneText(action, result), actionDoneTone(result));
       forceClose();
     } catch (err) {
       if (err instanceof ReasonRequired) {

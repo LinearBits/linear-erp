@@ -25,7 +25,7 @@ const registry = JSON.parse(
 
 const action = getAction('business_rule');
 
-describe('Run business rule action', () => {
+describe('the step that asks a business rule', () => {
   it('is its own group, before the AI actions', () => {
     expect(action?.group).toBe('Rules');
     expect(ACTION_GROUPS.indexOf('Rules')).toBeLessThan(ACTION_GROUPS.indexOf('AI'));
@@ -61,8 +61,8 @@ describe('Run business rule action', () => {
 
 const tableAction = getAction('decision_table');
 
-describe('Evaluate decision table action', () => {
-  it('lives in the Rules group alongside Run business rule', () => {
+describe('the step that asks a decision table', () => {
+  it('lives in the Rules group beside the business rule', () => {
     expect(tableAction?.group).toBe('Rules');
     expect(tableAction?.backendType).toBe('decision-table');
   });
@@ -86,5 +86,15 @@ describe('Evaluate decision table action', () => {
       { name: 'tableId', value: 'dt-1', type: 'string' },
       { name: 'input', value: { weight_kg: 4 }, type: 'json' },
     ]);
+  });
+
+  // The step refuses to run without the input; an empty one decides on the record of the run.
+  it('sends an empty input when no facts were listed', () => {
+    if (!tableAction) throw new Error('missing decision_table action');
+    expect(actionInputs(tableAction, { tableId: 'dt-1', input: '' })).toContainEqual({
+      name: 'input',
+      value: {},
+      type: 'json',
+    });
   });
 });

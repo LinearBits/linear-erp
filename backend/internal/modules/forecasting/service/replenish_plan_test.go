@@ -55,7 +55,7 @@ func TestAssemblePlan(t *testing.T) {
 		"salt": {Name: "Sea salt", SKU: "S-1", SupplierID: "v2", UnitCost: 1},
 	}
 
-	items := assemblePlan(models, stock, receipts, facts, nil, settings, today)
+	items := assemblePlan(models, stock, receipts, facts, nil, nil, settings, today)
 	if len(items) != 4 {
 		t.Fatalf("items = %d, want 4 (the deleted product's forecast is left out)", len(items))
 	}
@@ -105,6 +105,26 @@ func TestAssemblePlan(t *testing.T) {
 		t.Fatalf("salt action = %s, reorder point %v", salt.Urgency, salt.ReorderPoint)
 	}
 
+	// The company's own reorder rule, by forecast.
+	for _, item := range assemblePlan(models, stock, receipts, facts, nil, map[string]plugincaps.ReorderAdvice{
+		"m-oil": {Level: 600, SuggestedQuantity: 40, Priority: "urgent"}, "m-rice": {HeldBack: true},
+	}, settings, today) {
+		switch item.ModelID {
+		case "m-oil":
+			if item.Urgency != UrgencyOrderNow || item.SuggestedQuantity != 40 || item.SuggestedValue != 360 || item.RuleLevel != 600 || item.Priority != "urgent" {
+				t.Fatalf("oil under the rule = %+v", item)
+			}
+		case "m-rice":
+			if item.Urgency != UrgencyCovered || item.SuggestedQuantity != 0 || !item.HeldBack {
+				t.Fatalf("rice under the rule = %+v", item)
+			}
+		case "m-rice-north":
+			if item.SuggestedQuantity != 36 || item.HeldBack {
+				t.Fatalf("rice (north) under the rule = %+v", item)
+			}
+		}
+	}
+
 	// Most urgent first, then the earlier day to order by (north: 2 September,
 	// salt: the 3rd, all warehouses: the 8th); covered last.
 	want := []string{"m-rice-north", "m-salt", "m-rice", "m-oil"}
@@ -128,7 +148,7 @@ func TestAssemblePlanCountsAnOrderForItsWarehouse(t *testing.T) {
 		{productID: "rice", Receipt: Receipt{Quantity: 10, Due: date("2026-09-02")}},
 	}
 	items := assemblePlan(models, nil, receipts, map[string]plugincaps.ProductSupplyFacts{"rice": {Name: "Rice"}},
-		map[string]float64{"north": 0.5, "south": 0.5}, planSettings{serviceLevel: 95, reviewDays: 7, cycleDays: 30}, date("2026-09-01"))
+		map[string]float64{"north": 0.5, "south": 0.5}, nil, planSettings{serviceLevel: 95, reviewDays: 7, cycleDays: 30}, date("2026-09-01"))
 	want := map[string]float64{"all": 70, "north": 5, "south": 65}
 	for _, item := range items {
 		if item.OnOrder != want[item.ModelID] {

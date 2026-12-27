@@ -150,23 +150,13 @@ func (p *payrollRunPort) finalizeApproval(ctx context.Context, req payrolltypes.
 		return payrolltypes.PayrollRunResult{}, err
 	}
 	for _, slip := range payslips {
-		slipID := conv.FirstString(slip, "id")
-		if _, err := crud.Update(ctx, "Payslip", slipID, map[string]any{"status": "finalized"}); err != nil {
+		finalized, err := crud.Update(ctx, "Payslip", conv.FirstString(slip, "id"), map[string]any{"status": payslipFinalized})
+		if err != nil {
 			return payrolltypes.PayrollRunResult{}, err
 		}
-		ev := events.Event{
-			Type:      events.PayslipFinalized,
-			TenantID:  req.TenantID,
-			CompanyID: req.CompanyID,
-			EntityID:  slipID,
-			Payload: map[string]any{
-				"payroll_run_id":   req.PayrollRunID,
-				"journal_entry_id": journalEntryID,
-				"net_pay":          conv.ToFloat64(slip["net_pay"]),
-			},
-		}
-		if err := p.outbox.Enqueue(ctx, ev); err != nil {
-			return payrolltypes.PayrollRunResult{}, fmt.Errorf("enqueue payslip.finalized event for %s: %w", slipID, err)
+		if err := publishMove(ctx, p.outbox, events.PayslipFinalized, payrolltypes.EntityPayslip, slip, finalized,
+			map[string]any{"journal_entry_id": journalEntryID}); err != nil {
+			return payrolltypes.PayrollRunResult{}, err
 		}
 	}
 
@@ -187,8 +177,8 @@ func (p *payrollRunPort) finalizeApproval(ctx context.Context, req payrolltypes.
 		return payrolltypes.PayrollRunResult{}, err
 	}
 	// The run is final and its accrual is in the ledger (journal_entry_id).
-	if err := publishRunMove(ctx, p.outbox, events.PayrollRunApproved, req.TenantID, req.CompanyID, req.PayrollRunID, mergeRow(run, approved), runCalculated, runApproved,
-		map[string]any{"journal_entry_id": journalEntryID, "approved_by": approver}); err != nil {
+	if err := publishMove(ctx, p.outbox, events.PayrollRunApproved, payrolltypes.EntityPayrollRun, run, approved,
+		map[string]any{"journal_entry_id": journalEntryID}); err != nil {
 		return payrolltypes.PayrollRunResult{}, err
 	}
 

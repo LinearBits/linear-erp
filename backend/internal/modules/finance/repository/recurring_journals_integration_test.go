@@ -5,13 +5,31 @@ package repository
 import (
 	"context"
 	"encoding/json"
+	"errors"
 	"testing"
 	"time"
 
 	"github.com/google/uuid"
 
+	"github.com/LinearBits/linear-erp/internal/modules/finance/types"
 	"github.com/LinearBits/linear-erp/internal/testutil"
 )
+
+// toldCopies stands in for the finance service: it hears of the copies, or
+// refuses them.
+type toldCopies struct {
+	ids     []string
+	refusal error
+}
+
+func (c *toldCopies) AnnounceScheduledCopy(_ context.Context, journalID string) error {
+	c.ids = append(c.ids, journalID)
+	return c.refusal
+}
+
+func (c *toldCopies) ScheduledCopiesFailed(_ context.Context, _ types.ScheduledJournal, err error) error {
+	return err
+}
 
 func TestRecurringJournalJobGeneratesDueDraftCopiesOnce(t *testing.T) {
 	ctx, cancel := context.WithTimeout(context.Background(), time.Minute)
@@ -56,7 +74,8 @@ VALUES ($1, $2::uuid, $3, 'RENT-TPL', 'draft', 'general', 'Monthly rent', $4::js
 		t.Fatal(err)
 	}
 
-	job := NewRecurringJournalJob(pool, nil)
+	copies := &toldCopies{refusal: errors.New("a rule of the company says no")}
+	job := NewRecurringJournalJob(pool, copies, nil)
 	today := utcDay(time.Date(2026, 9, 25, 12, 0, 0, 0, time.UTC))
 
 	due, err := job.listDueTemplates(ctx, today, "")
@@ -74,9 +93,13 @@ VALUES ($1, $2::uuid, $3, 'RENT-TPL', 'draft', 'general', 'Monthly rent', $4::js
 	}
 
 	tpl := recurringTemplateRef{ID: templateID, TenantID: tenantID, CompanyID: companyID}
+	if n, err := job.generateTemplate(ctx, tpl, today); !errors.Is(err, copies.refusal) || n != 0 {
+		t.Fatalf("refused run created %d, err %v; want none", n, err)
+	}
+	copies.ids, copies.refusal = nil, nil
 	n, err := job.generateTemplate(ctx, tpl, today)
-	if err != nil || n != 2 {
-		t.Fatalf("first run created %d, err %v; want 2 (Jul 31, Aug 31)", n, err)
+	if err != nil || n != 2 || len(copies.ids) != 2 {
+		t.Fatalf("first run created %d and told %d, err %v; want 2 (Jul 31, Aug 31)", n, len(copies.ids), err)
 	}
 	var next time.Time
 	var version int64

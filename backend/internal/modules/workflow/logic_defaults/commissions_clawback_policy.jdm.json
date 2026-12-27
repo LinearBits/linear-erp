@@ -9,6 +9,7 @@
       "content": {
         "hitPolicy": "first",
         "inputs": [
+          { "field": "cause", "id": "inpCause", "name": "What happened", "type": "expression" },
           { "field": "return_reason", "id": "inpReason", "name": "Return reason", "type": "expression" },
           { "field": "already_paid", "id": "inpPaid", "name": "Already paid", "type": "expression" },
           { "field": "days_since_sale", "id": "inpDays", "name": "Days since sale", "type": "expression" }
@@ -19,10 +20,11 @@
           { "field": "reason", "id": "outReason", "name": "Reason", "type": "expression" }
         ],
         "rules": [
-          { "_id": "rule-defective-waived", "inpReason": "\"defective\"", "inpPaid": "", "inpDays": "", "outAllowed": "false", "outPct": "0", "outReason": "\"defective_item_waived\"" },
-          { "_id": "rule-past-window", "inpReason": "", "inpPaid": "true", "inpDays": "> 90", "outAllowed": "false", "outPct": "0", "outReason": "\"past_paid_clawback_window\"" },
-          { "_id": "rule-partial-paid", "inpReason": "", "inpPaid": "true", "inpDays": "> 30", "outAllowed": "true", "outPct": "50", "outReason": "\"partial_paid_clawback\"" },
-          { "_id": "rule-full-clawback", "inpReason": "", "inpPaid": "", "inpDays": "", "outAllowed": "true", "outPct": "100", "outReason": "\"full_pro_rata_clawback\"" }
+          { "_id": "rule-undone", "inpCause": "in [\"sale_voided\", \"invoice_cancelled\", \"invoice_unpaid\"]", "inpReason": "", "inpPaid": "", "inpDays": "", "outAllowed": "true", "outPct": "100", "outReason": "\"sale_undone\"" },
+          { "_id": "rule-defective-waived", "inpCause": "\"credit_note\"", "inpReason": "\"defective\"", "inpPaid": "", "inpDays": "", "outAllowed": "false", "outPct": "0", "outReason": "\"defective_item_waived\"" },
+          { "_id": "rule-past-window", "inpCause": "", "inpReason": "", "inpPaid": "true", "inpDays": "> 90", "outAllowed": "false", "outPct": "0", "outReason": "\"past_paid_clawback_window\"" },
+          { "_id": "rule-partial-paid", "inpCause": "", "inpReason": "", "inpPaid": "true", "inpDays": "> 30", "outAllowed": "true", "outPct": "50", "outReason": "\"partial_paid_clawback\"" },
+          { "_id": "rule-full-clawback", "inpCause": "", "inpReason": "", "inpPaid": "", "inpDays": "", "outAllowed": "true", "outPct": "100", "outReason": "\"full_pro_rata_clawback\"" }
         ]
       }
     },

@@ -4,6 +4,12 @@ import { callForRecord } from '@erp/components/entityActions';
 
 const OPEN = ['open', 'pending'];
 
+const CATEGORY_SUGGESTIONS = [
+  { value: 'billing', label: 'Billing' },
+  { value: 'delivery', label: 'Delivery' },
+  { value: 'outage', label: 'Outage' },
+  { value: 'general', label: 'General' },
+];
 /**
  * A help-desk ticket and a support case share one shape and one lifecycle
  * (escalate, resolve, close); status and resolved_at move only through those
@@ -67,6 +73,15 @@ export function supportSurface(spec: {
           { value: 'high', label: 'High', tone: 'warn' },
           { value: 'urgent', label: 'Urgent', tone: 'bad' },
         ],
+      },
+      {
+        key: 'category',
+        label: 'Category',
+        type: 'text',
+        column: false,
+        suggestions: CATEGORY_SUGGESTIONS,
+        placeholder: 'Billing, delivery, outage…',
+        hint: 'What it is about. Your support rule can set other times for each category.',
       },
       { key: 'assigned_to_id', label: 'Assigned to', type: 'ref', refEntity: 'User', column: true },
       {

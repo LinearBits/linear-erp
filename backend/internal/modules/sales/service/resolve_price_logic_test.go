@@ -288,16 +288,15 @@ func TestResolvePrice_NoProcessCache(t *testing.T) {
 	}
 }
 
-// A back-office document (channel "sales" or none) is priced by the built-in
-// engine and never sent to the pricing rule: the rule's contract names the
-// selling channels only, and each line it refused was logged as an error.
-func TestResolvePrice_BackOfficeChannelSkipsThePricingRule(t *testing.T) {
-	for channel, want := range map[string]bool{
-		"pos": true, " POS ": true, "web": true, "wholesale": true, "api": true,
-		"": false, "sales": false, "backoffice": false,
+// The rule's contract names the channels it prices, so it is asked under one of
+// those names whatever a caller writes; the order desk's screens say sales_order.
+func TestPricingGraphChannel(t *testing.T) {
+	for channel, want := range map[string]string{
+		"pos": "pos", " POS ": "pos", "web": "web", "wholesale": "wholesale", "api": "api",
+		"sales": "sales", "sales_order": "sales", "": "", "backoffice": "",
 	} {
-		if got := pricingGraphTakesChannel(channel); got != want {
-			t.Errorf("pricingGraphTakesChannel(%q) = %v, want %v", channel, got, want)
+		if got := pricingGraphChannel(channel); got != want {
+			t.Errorf("pricingGraphChannel(%q) = %q, want %q", channel, got, want)
 		}
 	}
 }

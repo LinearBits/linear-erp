@@ -22,9 +22,18 @@ func init() {
 
 type Module struct{ pluginkit.Plugin }
 
+// RegisterJobs hands the server the nightly renewals: the embedded interface
+// does not show that the plugin has any.
+func (m *Module) RegisterJobs(deps pluginkit.BackgroundJobDeps, register func(pluginkit.BackgroundJobSpec)) {
+	if jobs, ok := m.Plugin.(pluginkit.JobRegistrar); ok {
+		jobs.RegisterJobs(deps, register)
+	}
+}
+
 func NewModule(deps pluginkit.ServiceDeps) *Module {
 	spec := subscriptionstypes.PluginSpec()
 	svc := subscriptionsservice.New(deps)
+	actions := functions.NewRegistry()
 	return &Module{Plugin: entityplugin.NewPromotedModule(deps, spec, pluginManifest, entityplugin.PromotedOptions{
 		Configurers: map[string]entityplugin.EntityConfigMutator{
 			subscriptionstypes.EntityCustomerSubscription: func(cfg *crud.EntityConfig) {
@@ -47,6 +56,7 @@ func NewModule(deps pluginkit.ServiceDeps) *Module {
 			),
 		},
 		Functions: entityplugin.WithFunctionRegistry(func(registry *functions.Registry) {
+			actions = registry
 			subscriptionsservice.RegisterFunctions(registry, svc)
 		}),
 		Jobs: func(jdeps pluginkit.BackgroundJobDeps, register func(pluginkit.BackgroundJobSpec)) {
@@ -56,12 +66,13 @@ func NewModule(deps pluginkit.ServiceDeps) *Module {
 					return svc
 				}
 				return nil
-			}, deps.IsPluginEnabled)
+			}, deps.IsPluginEnabled).WithActions(actions.Ask)
 			if deps.Registry != nil {
 				renewals.WithInvoiceReads(pluginkit.NewPort(deps.Registry, pluginkit.FinanceDocumentsCapability).Resolve)
 				renewals.WithInvoiceEmails(func(ctx context.Context) (plugincaps.InvoiceEmailPort, bool, error) {
 					return pluginkit.ResolveOptional(ctx, deps.Registry, pluginkit.InvoiceEmailCapability)
 				})
+				renewals.WithDunningMail(deps)
 			}
 			register(pluginkit.BackgroundJobSpec{
 				Name: "subscription-renewals",
@@ -74,4 +85,7 @@ func NewModule(deps pluginkit.ServiceDeps) *Module {
 	})}
 }
 
-var _ pluginkit.Plugin = (*Module)(nil)
+var (
+	_ pluginkit.Plugin       = (*Module)(nil)
+	_ pluginkit.JobRegistrar = (*Module)(nil)
+)

@@ -5,6 +5,7 @@ import (
 	"math"
 	"testing"
 
+	"github.com/LinearBits/linear-erp/internal/domain/events"
 	"github.com/LinearBits/linear-erp/internal/platform/crud"
 	"github.com/LinearBits/linear-erp/internal/platform/localepack"
 	"github.com/LinearBits/linear-erp/internal/platform/pluginkit"
@@ -21,6 +22,10 @@ func TestSetUpLocaleTaxBrackets(t *testing.T) {
 	svc := New(depstest.Complete(pluginkit.ServiceDeps{CRUD: port}))
 	ctx := tenant.WithScope(context.Background(), tenant.Scope{TenantID: "t1", CompanyID: "c1"})
 	pack := localepack.Egypt().PayrollBrackets
+	told, registry, previous := testutil.NewEventRecorder(), crud.NewServiceRegistry(), crud.DefaultRegistry()
+	registry.SetOutbox(testutil.BusOutbox{Bus: told.Bus})
+	crud.SetDefaultRegistryForTest(registry)
+	t.Cleanup(func() { crud.SetDefaultRegistryForTest(previous) })
 
 	created, err := svc.SetUpLocaleTaxBrackets(ctx, "t1", "c1", pack)
 	if err != nil || created != len(pack) {
@@ -47,5 +52,14 @@ func TestSetUpLocaleTaxBrackets(t *testing.T) {
 	ctx2 := tenant.WithScope(context.Background(), tenant.Scope{TenantID: "t1", CompanyID: "c2"})
 	if n, err := svc.SetUpLocaleTaxBrackets(ctx2, "t1", "c2", pack); err != nil || n != 0 {
 		t.Fatalf("a company with its own table got %d brackets, %v", n, err)
+	}
+	heard := told.Events()
+	if len(heard) != len(pack) {
+		t.Fatalf("workflows hear of %d brackets, want each of the %d once", len(heard), len(pack))
+	}
+	for i, event := range heard {
+		if change, _ := events.RecordChangeOf(event); change != "created" || event.Payload["entity_type"] != payrollTaxBracketEntity || event.Payload["name"] != pack[i].Name {
+			t.Fatalf("workflows hear %v", event.Payload)
+		}
 	}
 }

@@ -8,9 +8,11 @@ import {
   useState,
   type ReactNode,
 } from 'react';
+import { Link } from 'react-router-dom';
 import { Redo2Icon, Undo2Icon, XIcon } from 'lucide-react';
 import { chromeText, cn, focusRing } from '@linearbits/sdk/ui';
 import { invalidateErpResources } from '@erp-platform/api/useErpResource';
+import { RuleRefusalContext } from './ruleRefusalContext';
 import type { CurrentVersions } from './undoableEdit';
 
 export const MAX_UNDO_ACTIONS = 20;
@@ -73,6 +75,8 @@ export function ErpUndoProvider({ children }: { readonly children: ReactNode }) 
   const [versions] = useState<CurrentVersions>(() => new Map());
   const [busyId, setBusyId] = useState<string | null>(null);
   const [errorText, setErrorText] = useState<string | null>(null);
+  const findRule = useContext(RuleRefusalContext);
+  const refusedBy = errorText ? (findRule?.(errorText) ?? null) : null;
   const timerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
 
   const scheduleHide = useCallback((id: string) => {
@@ -81,6 +85,18 @@ export function ErpUndoProvider({ children }: { readonly children: ReactNode }) 
       setVisibleId((curr) => (curr === id ? null : curr));
     }, UNDO_TOAST_DURATION_MS);
   }, []);
+
+  const showFailure = useCallback(
+    (id: string, err: unknown, fallback: string) => {
+      const words = err instanceof Error ? err.message : fallback;
+      setErrorText(words);
+      setVisibleId(id);
+      scheduleHide(id);
+      // A rule's reason leads to the rule: it stays until it is dismissed.
+      if (findRule?.(words) && timerRef.current) clearTimeout(timerRef.current);
+    },
+    [findRule, scheduleHide],
+  );
 
   const holdBar = () => {
     if (timerRef.current) clearTimeout(timerRef.current);
@@ -143,14 +159,12 @@ export function ErpUndoProvider({ children }: { readonly children: ReactNode }) 
           setVisibleId((curr) => (curr === target.id ? null : curr));
         }
       } catch (err) {
-        setErrorText(err instanceof Error ? err.message : 'Could not undo that change.');
-        setVisibleId(target.id);
-        scheduleHide(target.id);
+        showFailure(target.id, err, 'Could not undo that change.');
       } finally {
         setBusyId(null);
       }
     },
-    [stack, busyId, scheduleHide],
+    [stack, busyId, scheduleHide, showFailure],
   );
 
   const triggerRedo = useCallback(
@@ -172,14 +186,12 @@ export function ErpUndoProvider({ children }: { readonly children: ReactNode }) 
         setVisibleId(target.id);
         scheduleHide(target.id);
       } catch (err) {
-        setErrorText(err instanceof Error ? err.message : 'Could not redo that change.');
-        setVisibleId(target.id);
-        scheduleHide(target.id);
+        showFailure(target.id, err, 'Could not redo that change.');
       } finally {
         setBusyId(null);
       }
     },
-    [stack, busyId, scheduleHide],
+    [stack, busyId, scheduleHide, showFailure],
   );
 
   useEffect(() => {
@@ -228,23 +240,40 @@ export function ErpUndoProvider({ children }: { readonly children: ReactNode }) 
           aria-live={errorText ? 'assertive' : 'polite'}
           data-print="hide"
           onPointerEnter={holdBar}
-          onPointerLeave={() => scheduleHide(activeItem.id)}
+          onPointerLeave={() => {
+            if (!refusedBy) scheduleHide(activeItem.id);
+          }}
           onFocus={holdBar}
-          onBlur={() => scheduleHide(activeItem.id)}
+          onBlur={() => {
+            if (!refusedBy) scheduleHide(activeItem.id);
+          }}
           className={cn(
             chromeText.xs,
             'erp-undo-bar fixed end-4 bottom-[max(1rem,env(safe-area-inset-bottom))] z-40 flex max-w-[min(24rem,calc(100vw-2rem))] items-center gap-2 rounded-[var(--radius)] border border-edge bg-panel px-3 py-2 text-ink shadow-lg',
           )}
         >
-          <span
-            className={cn('min-w-0 flex-1 font-medium', errorText ? 'break-words' : 'truncate')}
-          >
-            {errorText
-              ? errorText
-              : activeItem.undone
-                ? `Undid: ${activeItem.label}`
-                : activeItem.label}
-          </span>
+          {errorText ? (
+            <span className="min-w-0 flex-1 font-medium wrap-anywhere">
+              {errorText}
+              {refusedBy && (
+                <>
+                  {' '}
+                  <Link
+                    to={refusedBy.to}
+                    target="_blank"
+                    title="Opens in a new tab"
+                    className={cn(focusRing, 'rounded-sm underline underline-offset-2')}
+                  >
+                    See the rule
+                  </Link>
+                </>
+              )}
+            </span>
+          ) : (
+            <span className="min-w-0 flex-1 truncate font-medium">
+              {activeItem.undone ? `Undid: ${activeItem.label}` : activeItem.label}
+            </span>
+          )}
           {!activeItem.undone ? (
             <button
               tabIndex={busyId === activeItem.id ? -1 : 0}

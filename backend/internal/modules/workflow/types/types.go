@@ -221,11 +221,13 @@ const (
 )
 
 // RecordNameKeys are the fields of an ERP event's record that name it, most
-// telling first: its name, then its number.
+// telling first: its name, then its number, then what it is about.
 var RecordNameKeys = []string{
 	"name", "full_name", "employee_name", "title", "number", "order_number", "invoice_number",
 	"quotation_number", "adjustment_number", "run_number", "payment_number", "sale_number", "return_number",
-	"session_number", "reference",
+	"session_number", "transfer_number", "count_number", "receipt_number", "request_number", "quote_number",
+	"journal_number", "assembly_number", "batch_number", "document_number", "ticket_number", "reference",
+	"account_name", "subject", "file_name", "product_name", "description",
 }
 
 // Trigger constants (mirror WorkflowTrigger in workflow.ts).

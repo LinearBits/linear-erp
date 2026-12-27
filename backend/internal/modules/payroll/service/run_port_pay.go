@@ -223,7 +223,7 @@ func (p *payrollRunPort) payPayrollRun(ctx context.Context, req payrolltypes.Pay
 		if err != nil {
 			return none, err
 		}
-		if _, err := crud.Create(ctx, payrolltypes.EntityPayrollPayment, map[string]any{
+		if _, err := createRecord(ctx, crud, payrolltypes.EntityPayrollPayment, map[string]any{
 			"id": paymentID, "tenant_id": req.TenantID, "company_id": req.CompanyID, "payroll_run_id": req.PayrollRunID,
 			"kind": payrolltypes.PaymentKindPayment, "method": firstNonEmpty(req.PaymentMethod, payrolltypes.PaymentMethodBank), "amount": amount,
 			"payment_date": paymentDate.Format(time.DateOnly), "payment_account_id": account, "reference": optionalText(req.Reference),
@@ -236,11 +236,15 @@ func (p *payrollRunPort) payPayrollRun(ctx context.Context, req payrolltypes.Pay
 		account, paymentID = "", ""
 	}
 
-	if err := p.markPayslipsPaid(ctx, req, chosen, settledBy, paymentDate, journalEntryID); err != nil {
+	if err := p.markPayslipsPaid(ctx, chosen, settledBy, paymentDate, journalEntryID); err != nil {
 		return none, err
 	}
 	next, event := runPaid, events.PayrollRunPaid
-	if len(rest) > 0 {
+	switch {
+	case len(rest) == 0:
+	case status == runPartlyPaid:
+		next, event = runPartlyPaid, events.EntityUpdated
+	default:
 		next, event = runPartlyPaid, events.EntityStatusChanged
 	}
 	paidRun, err := crud.Update(ctx, payrolltypes.EntityPayrollRun, req.PayrollRunID, map[string]any{
@@ -253,11 +257,8 @@ func (p *payrollRunPort) payPayrollRun(ctx context.Context, req payrolltypes.Pay
 	if err != nil {
 		return none, err
 	}
-	if next != status {
-		if err := publishRunMove(ctx, p.outbox, event, req.TenantID, req.CompanyID, req.PayrollRunID, mergeRow(run, paidRun), status, next,
-			map[string]any{"journal_entry_id": journalEntryID, "payment_date": paymentDate.Format(time.DateOnly)}); err != nil {
-			return none, err
-		}
+	if err := publishMove(ctx, p.outbox, event, payrolltypes.EntityPayrollRun, run, paidRun, map[string]any{"journal_entry_id": journalEntryID}); err != nil {
+		return none, err
 	}
 	return payrolltypes.PayPayrollRunResult{
 		Paid: next == runPaid, Status: next, PaymentID: paymentID,
@@ -268,24 +269,17 @@ func (p *payrollRunPort) payPayrollRun(ctx context.Context, req payrolltypes.Pay
 }
 
 // markPayslipsPaid settles the payslips a payment covers.
-func (p *payrollRunPort) markPayslipsPaid(ctx context.Context, req payrolltypes.PayPayrollRunRequest, slips []map[string]any, settledBy any, paymentDate time.Time, journalEntryID string) error {
+func (p *payrollRunPort) markPayslipsPaid(ctx context.Context, slips []map[string]any, settledBy any, paymentDate time.Time, journalEntryID string) error {
 	for _, slip := range slips {
-		slipID := conv.FirstString(slip, "id")
-		if _, err := p.crud.Update(ctx, "Payslip", slipID, map[string]any{
+		paid, err := p.crud.Update(ctx, "Payslip", conv.FirstString(slip, "id"), map[string]any{
 			"status": payslipPaid, "payroll_payment_id": settledBy, "paid_on": paymentDate.Format(time.DateOnly),
-		}); err != nil {
+		})
+		if err != nil {
 			return err
 		}
-		if err := events.PublishDomainEvent(ctx, nil, p.outbox, events.PayslipPaid, req.TenantID, req.CompanyID, slipID, "Payslip",
-			events.MarkRecordChange(map[string]any{
-				"payroll_run_id":   req.PayrollRunID,
-				"employee_id":      conv.FirstString(slip, "employee_id"),
-				"net_pay":          conv.ToFloat64(slip["net_pay"]),
-				"journal_entry_id": journalEntryID,
-				"status":           payslipPaid,
-			}, events.RecordUpdated, conv.FirstString(slip, "status"), payslipPaid),
-		); err != nil {
-			return fmt.Errorf("enqueue payslip.paid event for %s: %w", slipID, err)
+		if err := publishMove(ctx, p.outbox, events.PayslipPaid, payrolltypes.EntityPayslip, slip, paid,
+			map[string]any{"journal_entry_id": journalEntryID}); err != nil {
+			return err
 		}
 	}
 	return nil

@@ -462,13 +462,9 @@ func TestProcessDelivery_DecryptFailureRetries(t *testing.T) {
 	}
 }
 
-func TestRetryDeadLetter_Success(t *testing.T) {
-	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
-		w.WriteHeader(http.StatusOK)
-	}))
-	defer srv.Close()
-
-	repo := &stubWebhookRepo{
+// deadLetterRepo holds a delivery to company c1's webhook that failed for good.
+func deadLetterRepo() *stubWebhookRepo {
+	return &stubWebhookRepo{
 		getByEntity: map[string]map[string]map[string]any{
 			webhookLogEntity: {
 				"log-1": {
@@ -486,6 +482,15 @@ func TestRetryDeadLetter_Success(t *testing.T) {
 			},
 		},
 	}
+}
+
+func TestRetryDeadLetter_Success(t *testing.T) {
+	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
+		w.WriteHeader(http.StatusOK)
+	}))
+	defer srv.Close()
+
+	repo := deadLetterRepo()
 	svc := testDeliveryService(repo, srv)
 	var sentTo, sentBody string
 	inner := svc.client.Transport
@@ -517,11 +522,29 @@ func TestRetryDeadLetter_Success(t *testing.T) {
 	if sentBody != "{}" {
 		t.Fatalf("retried empty payload as %q", sentBody)
 	}
+	if settled, ok := repo.lastUpdated["dead_letter"].(bool); !ok || settled || repo.updateCalls != 1 {
+		t.Fatalf("the delivery that arrived is still a dead letter: %v", repo.lastUpdated)
+	}
 
 	// Another company of the tenant cannot retry it.
 	other := tenant.WithScope(context.Background(), tenant.Scope{TenantID: "t1", CompanyID: "c2"})
 	if _, err := svc.RetryDeadLetter(other, types.RetryDeadLetterRequest{LogID: "log-1"}); err == nil {
 		t.Fatal("a dead letter of company c1 was retried from company c2")
+	}
+}
+
+// A delivery the endpoint refuses again stays in the list, to be sent once the
+// endpoint works.
+func TestRetryDeadLetter_KeepsWhatIsRefusedAgain(t *testing.T) {
+	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
+		w.WriteHeader(http.StatusInternalServerError)
+	}))
+	defer srv.Close()
+	repo := deadLetterRepo()
+	ctx := tenant.WithScope(context.Background(), tenant.Scope{TenantID: "t1", CompanyID: "c1"})
+	res, err := testDeliveryService(repo, srv).RetryDeadLetter(ctx, types.RetryDeadLetterRequest{LogID: "log-1"})
+	if err != nil || res.Success || repo.updateCalls != 0 {
+		t.Fatalf("response = %+v (%v), updates = %d; want a failure that keeps the dead letter", res, err, repo.updateCalls)
 	}
 }
 

@@ -1,5 +1,6 @@
-import type { EmittedInput } from './actionInputs';
+import { requireFinished, type EmittedInput } from './actionInputs';
 import { DEFAULT_ACTION_ID, defaultActionParams, getAction } from './actions';
+import { NO_CONDITION } from './conditions';
 import { WorkflowGraphError } from './errors';
 import {
   decodeCandidates,
@@ -125,27 +126,31 @@ function settingsOf(data: WorkflowNodeData): WorkflowNodeData {
 /**
  * Inputs of an edited step: an input the edit did not change keeps its loaded
  * form, a changed one takes the new value, an emptied one is dropped, and
- * inputs the editor does not know stay.
+ * inputs the editor does not know stay. Inputs that say one thing together
+ * (`replaces`) are kept together or written anew together.
  */
 function mergeInputs(
   loaded: readonly BackendParameter[],
-  written: readonly EmittedInput[],
+  { inputs: written, replaces = [] }: Encoded,
   writtenForLoaded: readonly EmittedInput[],
 ): BackendParameter[] {
   const now = new Map(written.map((item) => [item.name, item]));
   const before = new Map(writtenForLoaded.map((item) => [item.name, item]));
+  const unchanged = (name: string) =>
+    now.has(name) === before.has(name) && sameValue(now.get(name)?.value, before.get(name)?.value);
+  const together = new Set(replaces);
+  const keptTogether = replaces.every(unchanged);
   const merged: BackendParameter[] = [];
-  const loadedNames = new Set<string>();
+  const settled = new Set<string>(keptTogether ? replaces : []);
   for (const original of loaded) {
-    loadedNames.add(original.name);
-    const current = now.get(original.name);
-    const pristine = before.get(original.name);
-    if (Boolean(current) === Boolean(pristine) && sameValue(current?.value, pristine?.value))
-      merged.push(original);
+    const { name } = original;
+    settled.add(name);
+    const current = now.get(name);
+    if (together.has(name) ? keptTogether : unchanged(name)) merged.push(original);
     else if (current)
       merged.push({ ...original, type: original.type || current.type, value: current.value });
   }
-  for (const item of written) if (!loadedNames.has(item.name)) merged.push({ ...item });
+  for (const item of written) if (!settled.has(item.name)) merged.push({ ...item });
   return merged;
 }
 
@@ -162,12 +167,14 @@ function storedData(node: WorkflowNode, encoded: Encoded): Record<string, unknow
 
 function encodeEdited(node: WorkflowNode, pristine?: WorkflowNode): BackendNode {
   const encoded = encode(node);
+  const action = node.type === 'action' ? getAction(node.data.actionType) : undefined;
+  if (action) requireFinished(action, node.data.params ?? {});
   const loaded = node.data.backend;
   // Changing what a step does starts a new node: nothing of the old type applies.
   const kept = loaded && loaded.type === encoded.type ? loaded : undefined;
   const inputs =
     kept && pristine
-      ? mergeInputs(kept.inputs ?? [], encoded.inputs, encode(pristine).inputs)
+      ? mergeInputs(kept.inputs ?? [], encoded, encode(pristine).inputs)
       : encoded.inputs.map((item) => ({ ...item }));
   const name = node.data.title.trim();
   const data = storedData(node, encoded);
@@ -303,7 +310,7 @@ export function canvasGraphToBackend(graph: WorkflowGraph): BackendGraph {
   const notes = graph.nodes.filter((node) => node.type === 'note');
   const nodes = steps.map(canvasNodeToBackend);
   if (nodes.filter((node) => TRIGGER_TYPES.has(node.type)).length > 1) {
-    throw new WorkflowGraphError('A workflow can have only one trigger');
+    throw new WorkflowGraphError('A workflow can have only one start');
   }
   return {
     nodes,
@@ -316,7 +323,7 @@ export function canvasGraphToBackend(graph: WorkflowGraph): BackendGraph {
 // ── New steps ───────────────────────────────────────────────────────────────
 
 export const KIND_TITLES: Readonly<Record<WorkflowNodeKind, string>> = {
-  trigger: 'Trigger',
+  trigger: 'Start',
   condition: 'Condition',
   branch: 'Branch',
   action: 'Action',
@@ -329,7 +336,7 @@ export const KIND_TITLES: Readonly<Record<WorkflowNodeKind, string>> = {
 
 const DEFAULT_DATA: Readonly<Record<WorkflowNodeKind, () => Partial<WorkflowNodeData>>> = {
   trigger: () => ({ event: MANUAL_EVENT }),
-  condition: () => ({ expression: '' }),
+  condition: () => ({ conditions: NO_CONDITION }),
   branch: () => ({
     selector: DEFAULT_BRANCH_SELECTOR,
     cases: [{ id: 'case_1', label: '', match: '' }],
@@ -360,14 +367,6 @@ export function createWorkflowNode(
       ...overrides,
     },
   };
-}
-
-/** The graph a new workflow is created with: one trigger, started by hand. */
-export function newWorkflowGraph(): BackendGraph {
-  return canvasGraphToBackend({
-    nodes: [createWorkflowNode('trigger', { x: 0, y: 0 })],
-    edges: [],
-  });
 }
 
 export function nextCaseId(cases: readonly BranchCase[]): string {

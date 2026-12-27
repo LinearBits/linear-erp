@@ -14,6 +14,7 @@ import (
 	"github.com/LinearBits/linear-erp/internal/platform/entitypolicy"
 	apperr "github.com/LinearBits/linear-erp/internal/platform/errors"
 	"github.com/LinearBits/linear-erp/internal/platform/itemunits"
+	"github.com/LinearBits/linear-erp/internal/platform/logicinvoke"
 	"github.com/LinearBits/linear-erp/internal/platform/plugincaps"
 	"github.com/LinearBits/linear-erp/internal/platform/salesperson"
 	"github.com/LinearBits/linear-erp/internal/platform/taxsettings"
@@ -143,6 +144,15 @@ func invoicePaymentState(status string) bool {
 // invoiceNormalizeCreate prices a new invoice and numbers it unless it is
 // created a draft. Nothing is paid on a new invoice.
 func (s *DefaultService) invoiceNormalizeCreate(ctx context.Context, data map[string]any) error {
+	ctx, decisions := logicinvoke.WithDecisions(ctx)
+	if err := s.normalizeNewInvoice(ctx, data); err != nil {
+		return err
+	}
+	storeInvoiceDecisions(data, decisions.List())
+	return nil
+}
+
+func (s *DefaultService) normalizeNewInvoice(ctx context.Context, data map[string]any) error {
 	if strings.TrimSpace(conv.AsString(data["sale_id"])) != "" {
 		return apperr.Conflict("sale_id is set by POS checkout")
 	}
@@ -204,7 +214,7 @@ func (s *DefaultService) invoiceNormalizeCreate(ctx context.Context, data map[st
 			return nil
 		}
 	}
-	return s.issueInvoice(ctx, data, kind)
+	return s.issueInvoice(context.WithValue(ctx, newInvoiceKey{}, true), data, kind)
 }
 
 // invoiceNormalizeUpdate reprices a draft whose lines change or that leaves
@@ -317,7 +327,11 @@ func (s *DefaultService) invoiceNormalizeUpdate(ctx context.Context, id string, 
 			return err
 		}
 	}
+	ctx, decisions := logicinvoke.WithDecisions(ctx)
 	if err := s.priceInvoice(ctx, merged); err != nil {
+		return err
+	}
+	if err := s.reviseInvoiceTerms(ctx, merged, kind); err != nil {
 		return err
 	}
 	merged["invoice_type"] = invoicekind.Type(kind)
@@ -341,6 +355,10 @@ func (s *DefaultService) invoiceNormalizeUpdate(ctx context.Context, id string, 
 			return err
 		}
 		patch["invoice_number"] = merged["invoice_number"]
+	}
+	storeInvoiceDecisions(merged, decisions.List())
+	if len(entitypolicy.ChangedFields(stored, merged, []string{"raw_payload"})) > 0 {
+		patch["raw_payload"] = merged["raw_payload"]
 	}
 	for _, k := range []string{"invoice_type", "items", "subtotal", "tax", "total", "amount_paid", "balance_due", "payment_status", "invoice_date", "issued_at", "due_at", "payment_terms", "cost_center_id"} {
 		if v, ok := merged[k]; ok {
@@ -384,6 +402,7 @@ func (s *DefaultService) priceInvoice(ctx context.Context, doc map[string]any) e
 		return err
 	}
 	if kind.IsPurchase() {
+		pricing.Channel = plugincaps.TaxChannelPurchase
 		if pricing.PricesIncludeTax, err = taxsettings.PurchasePricesIncludeTax(ctx, s.Repo(), resolved.CompanyID); err != nil {
 			return err
 		}

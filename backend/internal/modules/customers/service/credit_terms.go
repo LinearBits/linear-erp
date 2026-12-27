@@ -8,6 +8,7 @@ import (
 	"github.com/LinearBits/linear-erp/internal/pkg/conv"
 	"github.com/LinearBits/linear-erp/internal/pkg/validate"
 	"github.com/LinearBits/linear-erp/internal/platform/approvalchain"
+	"github.com/LinearBits/linear-erp/internal/platform/crud"
 	"github.com/LinearBits/linear-erp/internal/platform/db"
 	apperr "github.com/LinearBits/linear-erp/internal/platform/errors"
 	"github.com/LinearBits/linear-erp/internal/platform/logicengine/route"
@@ -161,8 +162,15 @@ func (s *DefaultService) afterCreditTermsSaved(ctx context.Context, id string, d
 		return err
 	}
 	if conv.AsString(routed["status"]) == approvalchain.StatusApproved {
-		// The company's approval.route rule approves it outright.
-		return s.applyRequestedCreditLimit(ctx, id, approvalchain.StatusApproved)
+		// The company's approval.route rule approves it outright. The save that
+		// asked for it announces the customer.
+		_, after, err := s.applyRequestedCreditLimit(ctx, id, approvalchain.StatusApproved)
+		if err != nil {
+			return err
+		}
+		for _, field := range []string{requestedCreditLimitField, "credit_limit", "allow_credit"} {
+			data[field] = after[field]
+		}
 	}
 	return nil
 }
@@ -172,24 +180,30 @@ func (s *DefaultService) afterCreditTermsSaved(ctx context.Context, id string, d
 // the authority.
 func (s *DefaultService) applyCreditLimitOutcome(ctx context.Context, customerID, decision, _ string) error {
 	return s.withTx(ctx, func(txCtx context.Context, _ db.Tx) error {
-		return s.applyRequestedCreditLimit(txCtx, customerID, decision)
+		before, after, err := s.applyRequestedCreditLimit(txCtx, customerID, decision)
+		if err != nil {
+			return err
+		}
+		return crud.PublishUpdated(txCtx, "Customer", customerID, before, after)
 	})
 }
 
-func (s *DefaultService) applyRequestedCreditLimit(ctx context.Context, customerID, decision string) error {
+// applyRequestedCreditLimit writes the decision on the customer, and returns the
+// record as it was and as it is.
+func (s *DefaultService) applyRequestedCreditLimit(ctx context.Context, customerID, decision string) (before, after map[string]any, err error) {
 	scope := tenant.FromContext(ctx)
 	rows, _, err := s.crud.ListForUpdate(ctx, "Customer", map[string]any{
 		"id": customerID, "tenant_id": scope.TenantID, "company_id": scope.CompanyID, "__skip_total": true,
 	}, 1, 0)
 	if err != nil {
-		return err
+		return nil, nil, err
 	}
 	if len(rows) == 0 {
-		return apperr.NotFound("Customer", customerID)
+		return nil, nil, apperr.NotFound("Customer", customerID)
 	}
 	requested := rows[0][requestedCreditLimitField]
 	if requested == nil {
-		return apperr.Conflict("this customer has no credit limit change waiting for approval")
+		return nil, nil, apperr.Conflict("this customer has no credit limit change waiting for approval")
 	}
 	patch := map[string]any{requestedCreditLimitField: nil}
 	switch decision {
@@ -198,15 +212,16 @@ func (s *DefaultService) applyRequestedCreditLimit(ctx context.Context, customer
 		patch["allow_credit"] = true
 	case approvalchain.StatusRejected:
 	default:
-		return apperr.Validation("unknown approval decision " + decision)
+		return nil, nil, apperr.Validation("unknown approval decision " + decision)
 	}
-	if _, err := s.crud.Update(ctx, "Customer", customerID, patch); err != nil {
-		return err
+	stored, err := s.crud.Update(ctx, "Customer", customerID, patch)
+	if err != nil {
+		return nil, nil, err
 	}
-	if decision != approvalchain.StatusApproved {
-		return nil
+	if decision == approvalchain.StatusApproved {
+		err = s.publishCreditLimitChanged(ctx, customerID)
 	}
-	return s.publishCreditLimitChanged(ctx, customerID)
+	return rows[0], merged(patch, stored), err
 }
 
 // publishCreditLimitChanged publishes the customer's credit terms as saved,

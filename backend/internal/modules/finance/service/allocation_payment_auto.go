@@ -22,8 +22,9 @@ import (
 // AllocatePaymentToOpenInvoices applies a payment's unapplied part to its
 // party's open invoices (a customer's for a receipt or settlement, a
 // supplier's bills for a disbursement) in the payment's currency, oldest due
-// first. It returns the allocations and what stays unapplied (a credit on the
-// party's account). It runs in the caller's transaction.
+// first unless the company's rule names another order. It returns the
+// allocations and what stays unapplied (a credit on the party's account). It
+// runs in the caller's transaction.
 func (s *DefaultService) AllocatePaymentToOpenInvoices(ctx context.Context, paymentID string) ([]types.InvoiceSettlement, float64, error) {
 	resolved, err := tenant.ResolveScope(ctx, "", "")
 	if err != nil {
@@ -66,21 +67,24 @@ func (s *DefaultService) AllocatePaymentToOpenInvoices(ctx context.Context, paym
 	if err != nil {
 		return nil, 0, err
 	}
-	// The company's finance.payment_allocation rule decides the order and
-	// whether an item may be part-paid; its decision is stored on the payment.
-	ctx, decisions := logicinvoke.WithDecisions(ctx)
-	plan := paymentAllocationPlan(ctx, payment, strings.ToLower(partyEntity), rows)
 	base, err := s.companyBaseCurrency(ctx, resolved.TenantID, resolved.CompanyID)
 	if err != nil {
 		return nil, 0, err
 	}
+	payCurrency := documentCurrency(payment, base)
+	// The company's finance.payment_allocation rule decides the order and
+	// whether an item may be part-paid; its decision is stored on the payment.
+	ctx, decisions := logicinvoke.WithDecisions(ctx)
+	plan := paymentAllocationPlan(ctx, allocationSource{
+		kind: allocSourcePayment, partyType: strings.ToLower(partyEntity), amount: conv.ToFloat64(payment["amount"]),
+		currency: payCurrency, method: crud.Stringify(payment["payment_method"]),
+	}, rows)
 	// Applied as of the day the money came in (a receipt recorded late
 	// settles from its date), never later than now.
 	on := time.Now()
 	if paidAt := parseJournalDate(payment["paid_at"]); !paidAt.IsZero() && paidAt.Before(on) {
 		on = paidAt
 	}
-	payCurrency := documentCurrency(payment, base)
 	if payCurrency == base {
 		out, rest, err := s.allocateBaseCurrencyPayment(ctx, resolved.TenantID, resolved.CompanyID, payment, paymentID, partyField, partyID, rows, base, on, plan)
 		if err != nil {

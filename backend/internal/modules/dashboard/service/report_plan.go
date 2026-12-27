@@ -218,7 +218,7 @@ func (s *ReportService) plan(ctx context.Context, spec types.ReportSpec, loc *ti
 	field := func(name string) (reportField, error) {
 		f, known := d.field(strings.TrimSpace(name))
 		if !known {
-			return reportField{}, apperr.Validation(fmt.Sprintf("%s has no field %q", d.title, name))
+			return reportField{}, apperr.Validation(fmt.Sprintf("%s has no field %q. Take it out of the report, or choose another.", d.title, name))
 		}
 		if !readable[f.name] {
 			return reportField{}, apperr.Forbidden(fmt.Sprintf("field %s is not readable", f.name))

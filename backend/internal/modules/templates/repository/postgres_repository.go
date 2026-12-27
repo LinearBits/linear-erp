@@ -6,11 +6,17 @@ import (
 
 	"github.com/LinearBits/linear-erp/internal/adapters/repository/postgres"
 	"github.com/LinearBits/linear-erp/internal/modules/templates/types"
+	"github.com/LinearBits/linear-erp/internal/pkg/conv"
 	"github.com/LinearBits/linear-erp/internal/pkg/templateengine"
+	"github.com/LinearBits/linear-erp/internal/platform/audit"
+	"github.com/LinearBits/linear-erp/internal/platform/crud"
 	"github.com/LinearBits/linear-erp/internal/platform/db"
 	"github.com/LinearBits/linear-erp/internal/platform/pagination"
 	"github.com/LinearBits/linear-erp/internal/platform/plugincaps"
+	"github.com/LinearBits/linear-erp/internal/platform/tenant"
 )
+
+const partialEntity = "TemplatePartial"
 
 // postgresRepository reads templates through the entity CRUD port and keeps
 // template_partials with SQL.
@@ -85,15 +91,36 @@ func (r *postgresRepository) ListPartials(ctx context.Context, tenantID, company
 }
 
 // UpsertPartial saves a partial by name. A save without a description keeps
-// the one the partial has.
+// the one the partial has. Every document that includes the partial changes
+// with it, so the save has its audit entry and its event.
 func (r *postgresRepository) UpsertPartial(ctx context.Context, partial templateengine.TemplatePartial) error {
-	_, err := r.db.Exec(ctx, `
-		INSERT INTO template_partials (name, content, tenant_id, company_id, description)
-		VALUES ($1, $2, $3, $4, NULLIF($5, ''))
-		ON CONFLICT (tenant_id, company_id, name)
-		DO UPDATE SET content = EXCLUDED.content,
-			description = COALESCE(EXCLUDED.description, template_partials.description),
-			updated_at = NOW()`,
-		partial.Name, partial.Content, partial.TenantID, partial.CompanyID, partial.Description)
-	return err
+	return postgres.WithAudit(ctx, r.db, func(ctx context.Context) (*audit.Entry, error) {
+		var before, after map[string]any
+		if err := db.Querier(ctx, r.db).QueryRow(ctx, `
+			INSERT INTO template_partials (name, content, tenant_id, company_id, description)
+			VALUES ($1, $2, $3, $4, NULLIF($5, ''))
+			ON CONFLICT (tenant_id, company_id, name)
+			DO UPDATE SET content = EXCLUDED.content,
+				description = COALESCE(EXCLUDED.description, template_partials.description),
+				updated_at = NOW()
+			RETURNING row_to_json(template_partials.*),
+				(SELECT row_to_json(old.*) FROM template_partials old WHERE old.tenant_id = $3 AND old.company_id = $4 AND old.name = $1)`,
+			partial.Name, partial.Content, partial.TenantID, partial.CompanyID, partial.Description).Scan(&after, &before); err != nil {
+			return nil, err
+		}
+		ctx = tenant.WithRowScope(ctx, after)
+		id := conv.AsString(after["id"])
+		action, err := "create", error(nil)
+		if before == nil {
+			err = crud.PublishCreated(ctx, partialEntity, id, after)
+		} else {
+			action, err = "update", crud.PublishUpdated(ctx, partialEntity, id, before, after)
+		}
+		if err != nil {
+			return nil, err
+		}
+		entry := audit.NewEntry(ctx, partialEntity, id, action)
+		entry.EntityName, entry.Changes = partial.Name, audit.Diff(before, after)
+		return &entry, nil
+	})
 }

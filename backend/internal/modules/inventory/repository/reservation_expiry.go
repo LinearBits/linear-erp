@@ -9,9 +9,12 @@ import (
 	"github.com/jackc/pgx/v5"
 
 	"github.com/LinearBits/linear-erp/internal/adapters/repository/postgres"
+	"github.com/LinearBits/linear-erp/internal/pkg/conv"
+	"github.com/LinearBits/linear-erp/internal/platform/crud"
 	"github.com/LinearBits/linear-erp/internal/platform/db"
 	"github.com/LinearBits/linear-erp/internal/platform/logging"
 	"github.com/LinearBits/linear-erp/internal/platform/pluginkit"
+	"github.com/LinearBits/linear-erp/internal/platform/rulehooks"
 	"github.com/LinearBits/linear-erp/internal/platform/tenant"
 )
 
@@ -72,7 +75,7 @@ WHERE tenant_id = $1::uuid AND company_id = $2
   AND status = 'active' AND deleted_at IS NULL
   AND expires_at IS NOT NULL AND expires_at < $3
   AND (product_id, COALESCE(product_variant_id, ''), warehouse_id) IN (SELECT * FROM unnest($4::text[], $5::text[], $6::text[]))
-RETURNING product_id, COALESCE(product_variant_id, ''), warehouse_id, COALESCE(quantity, 0)::float8`
+RETURNING to_jsonb(stock_reservations)`
 
 // releaseReservedStockSQL mirrors a release: never frees more than is
 // reserved, and available never exceeds on-hand.
@@ -180,20 +183,18 @@ func (j *ReservationExpiryJob) expireScope(ctx context.Context, tenantID, compan
 		if err != nil {
 			return err
 		}
+		expired, err := pgx.CollectRows(expRows, pgx.RowTo[map[string]any])
+		if err != nil {
+			return err
+		}
+		released = len(expired)
 		totals := map[[3]string]float64{}
-		for expRows.Next() {
-			var p, v, w string
-			var qty float64
-			if err := expRows.Scan(&p, &v, &w, &qty); err != nil {
-				expRows.Close()
+		for _, hold := range expired {
+			totals[[3]string{conv.AsString(hold["product_id"]), conv.AsString(hold["product_variant_id"]), conv.AsString(hold["warehouse_id"])}] += conv.ToFloat64(hold["quantity"])
+			// Its time was up, which is no decision for a rule.
+			if err := crud.PublishStatusChange(rulehooks.Settled(db.ContextWithTx(ctx, tx)), "StockReservation", conv.AsString(hold["id"]), map[string]any{"status": "active"}, hold); err != nil {
 				return err
 			}
-			totals[[3]string{p, v, w}] += qty
-			released++
-		}
-		expRows.Close()
-		if err := expRows.Err(); err != nil {
-			return err
 		}
 		for key, qty := range totals {
 			if qty <= 0 {

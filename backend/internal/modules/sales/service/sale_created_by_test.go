@@ -5,6 +5,9 @@ import (
 	"testing"
 
 	"github.com/LinearBits/linear-erp/internal/modules/sales/types"
+	"github.com/LinearBits/linear-erp/internal/platform/crud"
+	"github.com/LinearBits/linear-erp/internal/testutil"
+	"github.com/LinearBits/linear-erp/internal/testutil/depstest"
 )
 
 type capturingSaleRepo struct {
@@ -20,7 +23,7 @@ func (r *capturingSaleRepo) CreateSaleWithItems(_ context.Context, sale *types.S
 // sale records the user who rang it up.
 func TestCreateSaleRecord_StampsCreatedBy(t *testing.T) {
 	repo := &capturingSaleRepo{}
-	svc := &DefaultService{salesRepo: repo}
+	svc := newService(depstest.New(crud.NewCRUDPort(testutil.NewMockEntityRepository())), repo)
 	if _, err := svc.createSaleRecordTyped(journalCtx(), nil, cashSaleParams()); err != nil {
 		t.Fatal(err)
 	}

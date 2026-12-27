@@ -22,9 +22,14 @@ type LoyaltyPointsPort interface {
 
 // LoyaltyEarnQuote is the points an amount earns and how they were reached.
 type LoyaltyEarnQuote struct {
-	Points     float64 // earnable × Rate × Multiplier, four decimals
+	// Points is earnable × Rate × Multiplier, or the number the company's own
+	// rule fixed; four decimals.
+	Points     float64
 	Rate       float64 // the company's active program points_per_unit (0: no program)
 	Multiplier float64
 	Tier       string
-	Balance    float64 // the customer's current points
+	// MovesTo is the tier the company's own rule puts the customer on when the
+	// points are awarded; empty when they stay on theirs.
+	MovesTo string
+	Balance float64 // the customer's current points
 }

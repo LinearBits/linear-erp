@@ -1,11 +1,8 @@
 import { describe, expect, it } from 'vitest';
-import { conditionProblem, gridToJdm, jdmToGrid, outputProblem } from './jdm';
-import {
-  evaluateDecisionTableLocally,
-  formulaCells,
-  type DecisionCellCondition,
-  type DecisionTableDoc,
-} from './model';
+import { conditionProblem, type DecisionCellCondition } from './conditions';
+import { gridToJdm, jdmToGrid } from './jdm';
+import { answerProblem } from './literals';
+import type { DecisionTableDoc } from './model';
 import { DECISION_TABLE_STARTERS } from './starters';
 
 const any: DecisionCellCondition = { op: 'any', value: '' };
@@ -186,33 +183,6 @@ describe('the grid as the document the backend stores', () => {
     }
   });
 
-  it('answers a scenario the way the rule engine answers the stored document', () => {
-    const run = (input: Record<string, unknown>) =>
-      evaluateDecisionTableLocally(RETURNS, input).outputs[0];
-    expect(run({ sale_age_days: 45, condition: 'opened', customer: { tier: 'gold' } })).toEqual({
-      allowed: false,
-      note: 'Too late',
-    });
-    const opened = { allowed: true, fee: { pct: 10 }, note: 'say "hi"' };
-    expect(
-      run({ sale_age_days: 10, condition: 'used, worn', customer: { tier: 'silver' } }),
-    ).toEqual(opened);
-    expect(run({ sale_age_days: 10, condition: 'opened' })).toEqual(opened);
-    expect(run({ sale_age_days: 10, condition: 'PRO-1', customer: { tier: '15' } })).toEqual({
-      allowed: true,
-      fee: { pct: 0 },
-      note: '',
-    });
-    const fallback = { allowed: true, fee: { pct: 2.5 }, note: "it's fine" };
-    expect(run({ sale_age_days: 10, condition: 'PRO-1', customer: { tier: 15 } })).toEqual(
-      fallback,
-    );
-    expect(run({ sale_age_days: '45', condition: 'new' })).toEqual(fallback);
-    expect(run({ sale_age_days: 10, condition: 'Opened', customer: { tier: 'silver' } })).toEqual(
-      fallback,
-    );
-  });
-
   it('quotes text with a quote mark the text does not hold', () => {
     const eq = (value: string) => sourceOf({ op: '==', value });
     expect(eq('gold')).toBe('== "gold"');
@@ -235,15 +205,15 @@ describe('the grid as the document the backend stores', () => {
   it('refuses a cell or a column the rule engine would not read as the grid shows it', () => {
     const save = (when: DecisionCellCondition) => () => gridToJdm(oneRule(when));
     expect(save({ op: '>=', value: '' })).toThrow(
-      'Row 1, amount: add a value to compare with, or set the condition to Any.',
+      'Row 1, amount: add a value to compare with, or choose “can be anything”.',
     );
     expect(save({ op: '==', value: '  ' })).toThrow('Row 1, amount: add a value');
     expect(save({ op: 'contains', value: '' })).toThrow('Row 1, amount: add a value');
-    expect(save({ op: 'in', value: ' , ' })).toThrow('Row 1, amount: list the values to match');
+    expect(save({ op: 'in', value: ' , ' })).toThrow('Row 1, amount: choose at least one value');
     expect(save({ op: '>=', value: 'lots' })).toThrow(
-      'Row 1, amount: ≥ compares numbers, and lots is not one.',
+      'Row 1, amount: lots is not a number, and only numbers are more or less than another.',
     );
-    expect(save({ op: '<', value: '"5"' })).toThrow('< compares numbers');
+    expect(save({ op: '<', value: '"5"' })).toThrow('"5" is not a number');
 
     const columns =
       (inputs: string[], outputs = ['fee']) =>
@@ -273,7 +243,7 @@ describe('the grid as the document the backend stores', () => {
       );
     }
     expect(conditionProblem({ op: '==', value: long })).toBe(problem);
-    expect(outputProblem(long)).toBe(problem);
+    expect(answerProblem(long)).toBe(problem);
     expect(() => gridToJdm(oneRule(any, long))).toThrow(`Row 1, fee: ${problem}`);
 
     // Fifteen digits are kept, zeros in front do not count, and quoted digits are text.
@@ -285,12 +255,12 @@ describe('the grid as the document the backend stores', () => {
       '0',
     ]) {
       expect(conditionProblem({ op: '>=', value }), value).toBeNull();
-      expect(outputProblem(value), value).toBeNull();
+      expect(answerProblem(value), value).toBeNull();
     }
     expect(sourceOf({ op: '==', value: `"${long}"` })).toBe(`== "${long}"`);
     expect(sourceOf({ op: 'contains', value: long })).toBe(`contains($, "${long}")`);
     expect(conditionProblem(any)).toBeNull();
-    expect(outputProblem('')).toBeNull();
+    expect(answerProblem('')).toBeNull();
 
     // A stored number that long opens in its cell, where it is flagged.
     expect(cellOf(`== ${long}`)).toEqual({ op: '==', value: long });
@@ -412,20 +382,20 @@ describe('a stored document as the grid', () => {
     expect(outputOf('"it\'s"')).toBe("it's");
   });
 
-  it('opens a cell that is not a condition or a literal as a formula, stored back unchanged', () => {
+  it('opens a cell the grid has no words for as it is written, stored back unchanged', () => {
     const conditions = [
-      '> void_pin_above_cashier',
+      '> void_pin_above * 2',
       '> "5"',
       'in []',
       'in [1, limit]',
       'in [1, 2,]',
-      'not in ["a"]',
-      '[1..5]',
-      '>= 1 and <= 5',
+      'not in ["a", limit]',
+      '>= 1 and <= limit',
       '== "a" or == "b"',
       '== `a${b}`',
       'contains($, 15)',
-      'startsWith($, "a")',
+      'endsWith($, "a")',
+      'd($) < d("2026-01-31")',
       'null',
       '1e3',
       '  $ > 10 and $ < 20 ',
@@ -443,7 +413,6 @@ describe('a stored document as the grid', () => {
       ...outputs.map((source, i) => ({ _id: `o${i}`, inpAmount: '', outFee: source })),
     ];
     const read = jdmToGrid(stored(rules));
-    expect(formulaCells(read.doc!)).toBe(conditions.length + outputs.length);
     const written = gridToJdm(read.doc!).nodes[1]?.['content'] as {
       rules: Record<string, string>[];
     };
@@ -457,10 +426,10 @@ describe('a stored document as the grid', () => {
 
     // A formula is only checked for being there; text that starts with = is quoted.
     expect(conditionProblem({ op: 'expr', value: ' ' })).toBe(
-      'type the formula, or set the condition to Any.',
+      'type the expression, or choose “can be anything”.',
     );
-    expect(outputProblem(' = ')).toBe('type the formula after =, or clear the cell.');
-    expect(outputProblem('= anything at all (')).toBeNull();
+    expect(answerProblem(' = ')).toBe('type the formula after =, or clear the cell.');
+    expect(answerProblem('= anything at all (')).toBeNull();
     expect(outputOf('"=SUM"')).toBe('"=SUM"');
     expect(sourceOfOutput('"=SUM"')).toBe('"=SUM"');
     expect(sourceOfOutput('= amount * 0.02')).toBe(' amount * 0.02');
@@ -516,7 +485,7 @@ describe('a stored document as the grid', () => {
     ).toBe('its request or response carries settings of its own');
   });
 
-  it('reads a document with no table in it as an empty grid, and the grid JSON as itself', () => {
+  it('reads a document with no table in it as an empty grid, and the short form as itself', () => {
     expect(jdmToGrid({ nodes: [], edges: [] })).toEqual({
       doc: { hitPolicy: 'first', inputs: ['amount'], outputs: ['result'], rules: [] },
     });

@@ -340,8 +340,8 @@ func TestDefaultServiceChargeCardRejectsInvalidCardStates(t *testing.T) {
 		}
 		// Expiry flips status only; a full-row Update would write back the
 		// stale balance and revert concurrent charges.
-		if card.Status != "EXPIRED" || repo.markExpiredCalls != 1 || repo.updateCalls != 0 {
-			t.Fatalf("expired: status=%s markExpired=%d update=%d", card.Status, repo.markExpiredCalls, repo.updateCalls)
+		if card.Status != "EXPIRED" || repo.markExpiredCalls != 1 {
+			t.Fatalf("expired: status=%s markExpired=%d", card.Status, repo.markExpiredCalls)
 		}
 	})
 
@@ -443,7 +443,6 @@ type giftCardRepoStub struct {
 	ledgers          []*types.GiftCardLedger
 	alwaysCollide    bool
 	chargeErr        error
-	updateCalls      int
 	markExpiredCalls int
 	chargeCalls      int
 }
@@ -499,12 +498,6 @@ func (r *giftCardRepoStub) Create(_ context.Context, card *types.GiftCard) error
 	return nil
 }
 
-func (r *giftCardRepoStub) Update(_ context.Context, card *types.GiftCard) error {
-	r.updateCalls++
-	r.put(card.TenantID, card)
-	return nil
-}
-
 func (r *giftCardRepoStub) AddLedgerEntry(_ context.Context, entry *types.GiftCardLedger) error {
 	r.ledgers = append(r.ledgers, entry)
 	return nil
@@ -522,9 +515,9 @@ func (r *giftCardRepoStub) FindLedgerByReference(_ context.Context, _ string, gi
 	return nil, nil
 }
 
-func (r *giftCardRepoStub) MarkExpired(ctx context.Context, tenantID, cardID string) error {
+func (r *giftCardRepoStub) MarkExpired(context.Context, string, string) (bool, error) {
 	r.markExpiredCalls++
-	return nil
+	return true, nil
 }
 
 func (r *giftCardRepoStub) ChargeAtomic(ctx context.Context, tenantID, cardID string, amount float64, _ time.Time) (float64, string, error) {

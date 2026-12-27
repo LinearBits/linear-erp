@@ -29,14 +29,13 @@ export function displayEdgesOf(
       source?.type && edge.sourceHandle
         ? exitsOf(source.type, source.data).ports.find((p) => p.id === edge.sourceHandle)
         : undefined;
-    const stroke = port ? PORT_STROKE[port.tone] : undefined;
     return applyEdgeAppearance({
       ...edge,
       ...(edge.label || !port ? {} : { label: port.label }),
       data: {
         ...edge.data,
         arrow: 'end',
-        ...(stroke ? { stroke } : {}),
+        stroke: PORT_STROKE[port?.tone ?? 'neutral'],
         ...(port?.id === ERROR_PORT ? { dash: 'dashed' } : {}),
       },
     });

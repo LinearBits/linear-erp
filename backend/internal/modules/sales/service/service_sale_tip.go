@@ -2,14 +2,17 @@ package service
 
 import (
 	"context"
+	"fmt"
 	"strings"
 	"time"
 
 	"github.com/google/uuid"
+	"github.com/shopspring/decimal"
 
 	"github.com/LinearBits/linear-erp/internal/pkg/conv"
 	apperr "github.com/LinearBits/linear-erp/internal/platform/errors"
 	"github.com/LinearBits/linear-erp/internal/platform/logging"
+	"github.com/LinearBits/linear-erp/internal/platform/logicinvoke"
 	"github.com/LinearBits/linear-erp/internal/platform/plugincaps"
 )
 
@@ -37,6 +40,48 @@ func saleTipTenderMethod(p saleParams) string {
 		}
 	}
 	return strings.TrimSpace(strings.ToLower(p.PaymentMethod))
+}
+
+const tipsGuardPolicyLogicKey = "tips.guard_policy"
+
+// checkSaleTip asks the company's own tips.guard_policy rule about the sale's
+// tip before anything is written; the tips module asks the same rule when the
+// tip is paid out. The platform's table is an example and holds no tip back. A
+// sale taken offline was paid with its tip already, so it is booked as it was.
+func (s *DefaultService) checkSaleTip(ctx context.Context, p saleParams) error {
+	if !p.TipAmount.IsPositive() || p.QueuedAt != nil || !ownRule(ctx, tipsGuardPolicyLogicKey) {
+		return nil
+	}
+	pct := 0.0
+	if p.Total.IsPositive() {
+		pct = p.TipAmount.Mul(decimal.NewFromInt(100)).Div(p.Total).InexactFloat64()
+	}
+	r, ok := logicinvoke.ResolveOptional(ctx, tipsGuardPolicyLogicKey, map[string]any{
+		"operation":     "checkout",
+		"tip_amount":    p.TipAmount.InexactFloat64(),
+		"sale_total":    p.Total.InexactFloat64(),
+		"tip_pct":       pct,
+		"payout_amount": 0.0,
+	})
+	if !ok || r.Error != "" || !r.Source.Own() {
+		return nil
+	}
+	because := ""
+	if reason := ruleWords(trimLogicString(r.Output["reason"])); reason != "" {
+		because = ": " + reason
+	}
+	refuse := func(err error) error { return logicinvoke.Refused(ctx, tipsGuardPolicyLogicKey, err) }
+	if allowed, answered := logicinvoke.BoolOutput(r.Output, "allowed"); answered && !allowed {
+		return refuse(apperr.Validation("This tip cannot be taken" + because + ". Enter a smaller tip."))
+	}
+	if most, named := logicinvoke.FloatOutput(r.Output, "max_tip_pct"); named && pct > most+discountPctEpsilon {
+		return refuse(apperr.Validation(fmt.Sprintf("The tip is %s%% of the sale and at most %s%% is taken. Enter a smaller tip.", percentText(pct), percentText(most))))
+	}
+	needs, _ := logicinvoke.BoolOutput(r.Output, "requires_approval")
+	if needs && !(parkedOrderGuard{auth: s.auth}).posManager(ctx) {
+		return refuse(apperr.Forbidden("This tip needs a supervisor or a manager" + because + ". Enter a smaller tip, or let one of them complete the sale."))
+	}
+	return nil
 }
 
 // recordSaleTip books the sale's tip as an unpaid TipEntry owed to the
@@ -81,7 +126,7 @@ func (s *DefaultService) recordSaleTip(ctx context.Context, repo plugincaps.CRUD
 	if p.SessionID != "" {
 		row["cashier_session_id"] = p.SessionID
 	}
-	if _, err := repo.Create(ctx, entityTipEntry, row); err != nil {
+	if _, err := createRecord(ctx, repo, entityTipEntry, row); err != nil {
 		return logging.LogInfraErrorAndReturn(ctx, "sales.tip.create_failed", "sales.service", "record_tip", err)
 	}
 	return nil
@@ -121,7 +166,7 @@ func (s *DefaultService) voidSaleTips(ctx context.Context, repo plugincaps.CRUDP
 		if voidedBy != "" {
 			patch["voided_by_id"] = voidedBy
 		}
-		if _, err := repo.Update(ctx, entityTipEntry, id, patch); err != nil {
+		if _, err := updateRecord(ctx, repo, entityTipEntry, row, patch); err != nil {
 			return logging.LogInfraErrorAndReturn(ctx, "sales.tip.void_failed", "sales.service", "void_tip", err)
 		}
 	}

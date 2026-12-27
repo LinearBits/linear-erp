@@ -62,5 +62,10 @@ func PluginSpec() entityplugin.Spec {
 			pluginkit.Capability(plugincaps.CapMembershipTiers),
 		},
 		Uses: []pluginkit.Capability{pluginkit.Capability(plugincaps.CapLoyaltyPoints)},
+		// A tier rule of the company's own can go by what a customer spent.
+		Subscribes: []string{
+			"sale.created", "sale.voided", "return.completed",
+			"invoice.created", "invoice.voided", "credit_note.issued", "entity.status_changed",
+		},
 	}
 }

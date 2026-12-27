@@ -182,14 +182,15 @@ func TestPromotionPreviewPricesLinesForTheCustomer(t *testing.T) {
 	})
 	engine := newTestPromotionEngine(repo)
 	engine.linePrice = func(_ context.Context, req types.ResolvePriceRequest) (float64, error) {
-		if req.CustomerID == "wholesale" {
+		if req.CustomerID == "wholesale" || req.Channel != "pos" {
 			return 80, nil
 		}
 		return 100, nil
 	}
+	channel := "pos"
 	preview := func(customer string) *types.ApplyPromotionsResponse {
 		out, err := engine.ApplyPromotions(ctx, types.ApplyPromotionsRequest{
-			CustomerID: customer, Channel: "pos",
+			CustomerID: customer, Channel: channel,
 			Items: []types.LineItemDTO{{ProductID: "p1", Quantity: 1, UnitPrice: decimal.NewFromInt(100)}},
 		})
 		if err != nil {
@@ -202,6 +203,11 @@ func TestPromotionPreviewPricesLinesForTheCustomer(t *testing.T) {
 	}
 	if got := preview("wholesale"); len(got.AppliedPromotions) != 0 || !got.CartTotal.Equal(decimal.NewFromInt(80)) {
 		t.Fatalf("wholesale preview = %+v, want no promotion on an 80 cart", got)
+	}
+	// An order from the online page is paid at the till's prices.
+	channel = "web"
+	if got := preview("walk-in"); len(got.AppliedPromotions) != 1 || !got.CartTotal.Equal(decimal.NewFromInt(100)) {
+		t.Fatalf("online preview = %+v, want 10 off 100", got)
 	}
 }
 

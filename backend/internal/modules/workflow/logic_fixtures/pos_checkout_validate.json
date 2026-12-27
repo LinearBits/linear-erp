@@ -110,5 +110,52 @@
         "rejection_reason": "Card payments require a linked customer"
       }
     }
+  },
+  {
+    "name": "split_cash_and_card",
+    "label": "Part cash, part card",
+    "description": "A walk-in shopper pays 100 of a 480 basket in cash and the rest by card.",
+    "input": {
+      "item_count": 2,
+      "cart_total": 480,
+      "payment_method": "split",
+      "payment_methods": ["card", "cash"],
+      "payment_amounts": {
+        "cash": 100,
+        "card": 380
+      },
+      "amount_received": 480,
+      "customer_id": "",
+      "channel": "pos"
+    },
+    "expected": {
+      "valid": true
+    },
+    "templates": {
+      "variant:pos.checkout.strict": {
+        "valid": false,
+        "rejection_reason": "Card payments require a linked customer"
+      }
+    }
+  },
+  {
+    "name": "online_order_prepaid",
+    "label": "Online order, paid online",
+    "description": "The guest paid on the ordering page and collects the order at the counter.",
+    "input": {
+      "item_count": 2,
+      "cart_total": 32.5,
+      "payment_method": "prepaid_order",
+      "payment_methods": ["prepaid_order"],
+      "payment_amounts": {
+        "prepaid_order": 32.5
+      },
+      "amount_received": 32.5,
+      "customer_id": "",
+      "channel": "web"
+    },
+    "expected": {
+      "valid": true
+    }
   }
 ]

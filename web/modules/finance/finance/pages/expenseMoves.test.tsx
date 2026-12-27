@@ -10,8 +10,14 @@ const mocks = vi.hoisted(() => {
   const answers: Record<string, unknown> = {};
   const denied = new Set<string>();
   const call: { next: (...args: unknown[]) => Promise<unknown> } = { next: async () => ({}) };
-  return { answers, denied, call };
+  const toasts: unknown[][] = [];
+  return { answers, denied, call, toasts };
 });
+
+vi.mock('@linearbits/sdk/ui', async (importOriginal) => ({
+  ...(await importOriginal<typeof import('@linearbits/sdk/ui')>()),
+  useToast: () => ({ push: (...args: unknown[]) => mocks.toasts.push(args) }),
+}));
 
 vi.mock('@erp-platform/api/useErpResource', () => ({
   invalidateErpResources: () => undefined,
@@ -73,7 +79,7 @@ const page = (items: readonly Record<string, unknown>[]) => ({
   hasMore: false,
 });
 
-function renderBoard() {
+function renderBoard(status = 'pending', opened = '') {
   mocks.answers['entity:Expense:finance-board'] = page([
     {
       id: 'e1',
@@ -81,14 +87,14 @@ function renderBoard() {
       category: 'other',
       amount: 40,
       expense_date: '2026-11-20',
-      status: 'pending',
+      status,
     },
   ]);
   mocks.answers['entity:CashierSession:open-petty'] = page([
     { id: 's1', session_number: 'S-001', register_id: 'r1' },
   ]);
   render(
-    <MemoryRouter initialEntries={['/?from=2026-11-01&to=2026-11-30']}>
+    <MemoryRouter initialEntries={[`/?from=2026-11-01&to=2026-11-30${opened}`]}>
       <ExpenseBoardPage />
     </MemoryRouter>,
   );
@@ -156,6 +162,7 @@ afterEach(() => {
   vi.unstubAllGlobals();
   for (const key of Object.keys(mocks.answers)) delete mocks.answers[key];
   mocks.denied.clear();
+  mocks.toasts.length = 0;
   mocks.call.next = async () => ({});
   updateErpPrefs(() => DEFAULT_ERP_PREFS);
 });
@@ -190,6 +197,34 @@ describe('Rejecting an expense', () => {
       ['rejectExpense', { expense_id: 'e1', reason: 'No receipt' }],
       ['rejectExpense', { expense_id: 'e1', reason: 'No receipt' }],
     ]);
+  });
+});
+
+describe('An expense that goes over a budget', () => {
+  it('says so once it is submitted', async () => {
+    const over = 'Budget "Couriers": committed 80.00 + this document 40.00 = 120.00';
+    mocks.call.next = async () => ({ status: 'approved', budget_warnings: [over] });
+    renderBoard('draft');
+    fireEvent.change(screen.getByLabelText('Move to another stage'), {
+      target: { value: 'pending' },
+    });
+    fireEvent.click(screen.getByRole('button', { name: 'Move' }));
+    await waitFor(() =>
+      expect(mocks.toasts.map(([message, tone]) => [message, tone])).toEqual([
+        ['Expense submitted', 'success'],
+        [over, 'warn'],
+      ]),
+    );
+  });
+
+  it('shows what the budget check said on the opened expense', () => {
+    mocks.answers['entity:Expense:record:e1'] = {
+      id: 'e1',
+      status: 'pending',
+      raw_payload: { budget_warnings: ['Budget "Couriers": 120.00 of 100.00'] },
+    };
+    renderBoard('pending', '&expense=e1');
+    expect(screen.getByText('Budget "Couriers": 120.00 of 100.00')).toBeTruthy();
   });
 });
 
@@ -335,6 +370,30 @@ describe('A manager approval that lands late, or before the payout can be posted
     expect(within(panel).getByText('the approving user may not approve expenses')).toBeTruthy();
     expect(screen.queryByText(/A manager approved this payout/)).toBeNull();
     await postPayout();
+    expect(payouts(sent).map((c) => c.payload['approval_token'])).toEqual([
+      undefined,
+      'tok',
+      undefined,
+    ]);
+  });
+
+  it('asks for somebody else when the budget rule holds back what a manager approved', async () => {
+    const held =
+      'Budget "Utilities" exceeds the budget of 1000.00 by 100.00. Somebody who may approve budgets, such as a company administrator, has to do this';
+    const sent: Sent[] = [];
+    const land = await untilPinIsChecked(sent, (nth) => {
+      throw nth === 2
+        ? new ErpApiError(held, 422, undefined, {
+            rule: 'budgeting.overage_policy',
+            rule_title: 'Budget overage policy',
+          })
+        : refusal('approval_required', NEEDS_MANAGER);
+    });
+    await land();
+    expect(screen.getByText(held)).toBeTruthy();
+    expect(screen.queryByText(/A manager approved this payout/)).toBeNull();
+    await postPayout();
+    expect(await screen.findByRole('region', { name: 'Manager approval' })).toBeTruthy();
     expect(payouts(sent).map((c) => c.payload['approval_token'])).toEqual([
       undefined,
       'tok',

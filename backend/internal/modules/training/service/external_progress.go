@@ -8,6 +8,7 @@ import (
 	"github.com/LinearBits/linear-erp/internal/pkg/conv"
 	"github.com/LinearBits/linear-erp/internal/platform/entityplugin"
 	"github.com/LinearBits/linear-erp/internal/platform/plugincaps"
+	"github.com/LinearBits/linear-erp/internal/platform/rulehooks"
 )
 
 // ExternalProgress is what a learner did in a course outside the ERP (Linear
@@ -32,13 +33,14 @@ var errNoExternalChange = errors.New("training: nothing to record")
 // and leaves completed, cancelled and archived enrolments alone. Days are the
 // company's calendar days; an enrolment whose start date has not come yet is
 // left for later. Progress made before the enrolment counts from the day it
-// was enrolled, and none is dated after today.
+// was enrolled, and none is dated after today. The learner has done the course
+// by then, so no rule of the company refuses the move.
 func (s *Service) ApplyExternalProgress(ctx context.Context, enrollmentID string, progress ExternalProgress) (string, error) {
 	if progress.StartedAt == nil && progress.CompletedAt == nil {
 		return ExternalProgressUnchanged, nil
 	}
 	outcome := ExternalProgressUnchanged
-	_, err := s.transition(ctx, map[string]any{"id": enrollmentID},
+	_, err := s.transition(rulehooks.Settled(ctx), map[string]any{"id": enrollmentID},
 		func(ctx context.Context, port plugincaps.CRUDPort, row map[string]any) (map[string]any, error) {
 			status := conv.AsString(row["status"])
 			if (status != "assigned" && status != "in_progress") || conv.ToBool(row["archived"]) || conv.ToBool(row["voided"]) {

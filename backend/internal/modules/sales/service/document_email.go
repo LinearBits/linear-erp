@@ -1,8 +1,11 @@
 package service
 
 import (
+	"cmp"
 	"context"
+	"errors"
 	"log/slog"
+	"maps"
 	"slices"
 	"strings"
 
@@ -15,6 +18,7 @@ import (
 	"github.com/LinearBits/linear-erp/internal/platform/logging"
 	"github.com/LinearBits/linear-erp/internal/platform/plugincaps"
 	"github.com/LinearBits/linear-erp/internal/platform/pluginkit"
+	"github.com/LinearBits/linear-erp/internal/platform/rulehooks"
 )
 
 // EmailSalesDocumentRequest sends one quotation, sales order or issued sales
@@ -83,6 +87,12 @@ func (s *DefaultService) EmailSalesDocument(ctx context.Context, req EmailSalesD
 			alsoPrinted = plugincaps.EInvoiceCustomerFields
 		}
 		if err := s.checkReadsPaper(ctx, doc, letter.row, alsoPrinted...); err != nil {
+			s.dropMailLink(ctx, letter.link)
+			return nil, err
+		}
+	}
+	if doc.entity == entityQuotation && letter.status() == quotationDraft {
+		if err := s.askToSendQuotation(ctx, letter.row); err != nil {
 			s.dropMailLink(ctx, letter.link)
 			return nil, err
 		}
@@ -174,6 +184,9 @@ func (s *DefaultService) draftDocumentEmail(ctx context.Context, doc paperKind, 
 			}
 			if status == quotationDraft {
 				if err := checkQuotationReady(txCtx, port, out.row, s.deps.Now(txCtx)); err != nil {
+					return err
+				}
+				if err := s.refuseQuotationPrices(txCtx, out.row); err != nil {
 					return err
 				}
 			}
@@ -273,13 +286,35 @@ func (s *DefaultService) electronicInvoice(ctx context.Context, invoiceID string
 	return maker.EInvoiceFile(ctx, invoiceID, firstTime)
 }
 
+// askToSendQuotation puts the draft to the company's rule on the status of a
+// quotation before its email leaves, which makes it sent. The transaction is
+// undone: what is kept as decided is the move that follows.
+func (s *DefaultService) askToSendQuotation(ctx context.Context, draft map[string]any) error {
+	rules, hook := crud.DefaultRegistry().Rules(), rulehooks.Record(entityQuotation, rulehooks.Status)
+	if live, err := rules.Has(ctx, hook); err != nil || !live {
+		return err
+	}
+	sent := maps.Clone(draft)
+	sent["status"] = "sent"
+	err := s.withTx(ctx, func(txCtx context.Context, _ db.Tx) error {
+		_, err := rules.Ask(txCtx, hook, rulehooks.Subject{
+			Record: sent, Before: draft, Changed: []string{"status"}, OldStatus: quotationDraft, NewStatus: "sent",
+		})
+		return cmp.Or(err, errOnlyAsked)
+	})
+	if errors.Is(err, errOnlyAsked) {
+		return nil
+	}
+	return err
+}
+
 // markQuotationSent moves the draft quotation that went out to sent, unless
 // someone moved it on meanwhile. The customer has it either way: a status that
 // cannot move is logged rather than failing a send that happened, because a
 // retry would mail it twice.
 func (s *DefaultService) markQuotationSent(ctx context.Context, letter *documentEmail, out *EmailSalesDocumentResponse) {
 	id, revision := letter.id(), conv.ToTime(letter.row["updated_at"])
-	err := s.withTx(ctx, func(txCtx context.Context, _ db.Tx) error {
+	mark := func(txCtx context.Context, _ db.Tx) error {
 		port := s.Repo()
 		locked, _, err := port.ListForUpdate(txCtx, entityQuotation, map[string]any{"id": id}, 1, 0)
 		if err != nil || len(locked) == 0 {
@@ -302,7 +337,12 @@ func (s *DefaultService) markQuotationSent(ctx context.Context, letter *document
 		}
 		out.DocumentStatus = "sent"
 		return nil
-	})
+	}
+	err := s.withTx(ctx, mark)
+	if rulehooks.IsRefusal(err) {
+		// The rule let it go a moment ago, and it is gone.
+		err = s.withTx(rulehooks.Settled(ctx), mark)
+	}
 	if err != nil {
 		logging.InfraEvent(ctx, slog.LevelError, "sales.document.email_status_failed",
 			slog.String("document", letter.kind.title), slog.String("id", id), logging.ErrorAttr(err))

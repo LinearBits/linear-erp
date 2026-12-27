@@ -41,6 +41,9 @@ type Visit struct {
 	Start, End time.Time
 	// Expected: the customer is expected (booked or confirmed, not archived).
 	Expected bool
+	// Requested: the customer asked for this time themselves and it waits for
+	// the company's word, so they are told when it is called off too.
+	Requested bool
 	// Cancelled: the booking was called off.
 	Cancelled bool
 
@@ -286,7 +289,7 @@ func (d Desk) Updating(ctx context.Context, id string, row map[string]any) error
 	switch {
 	case !before.Expected && after.Expected:
 		return d.booked(ctx, on, row, after)
-	case before.Expected && after.Cancelled:
+	case (before.Expected || before.Requested) && after.Cancelled:
 		return d.cancelled(ctx, on, row, before, after)
 	case before.Expected && !after.Expected:
 		return d.cancelReminder(ctx, before)
@@ -354,7 +357,9 @@ func (d Desk) keyed(message string, v Visit, extra string) string {
 }
 
 // send queues a mail and a text about a visit that is still ahead, each once
-// per key and only where the visit has an address or a number for it.
+// per key and only where the visit has an address or a number for it. One that
+// was dropped before it left, because the booking changed meanwhile, goes out
+// when it is true again.
 func (d Desk) send(ctx context.Context, on channels, message string, row map[string]any, v Visit, mailExtra, textExtra string) error {
 	if !v.Start.After(d.now(ctx)) {
 		return nil
@@ -365,7 +370,7 @@ func (d Desk) send(ctx context.Context, on channels, message string, row map[str
 			return err
 		}
 		mail.DedupeKey, mail.ExpiresAt = d.keyed(message, v, mailExtra), v.Start
-		if _, err := d.Deps.Mail.Enqueue(ctx, mail); err != nil {
+		if _, err := d.Deps.Mail.Schedule(ctx, mail); err != nil {
 			return err
 		}
 	}
@@ -375,7 +380,7 @@ func (d Desk) send(ctx context.Context, on channels, message string, row map[str
 			return err
 		}
 		text.DedupeKey, text.ExpiresAt = d.keyed(message, v, textExtra), v.Start
-		if _, err := d.Deps.Texts.Enqueue(ctx, text); err != nil {
+		if _, err := d.Deps.Texts.Schedule(ctx, text); err != nil {
 			return err
 		}
 	}

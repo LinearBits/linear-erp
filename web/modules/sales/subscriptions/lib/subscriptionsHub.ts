@@ -62,7 +62,10 @@ export function recurringRevenue(subs: readonly ErpRecord[], fallbackCurrency: s
   );
 }
 
-/** Billing subscriptions whose next bill falls from `today` to `horizon`, soonest first. */
+/**
+ * Billing subscriptions whose next bill falls from `today` to `horizon`, and
+ * those that could not be billed when they were due, soonest first.
+ */
 export function renewalsDue(
   subs: readonly ErpRecord[],
   today: string,
@@ -72,7 +75,9 @@ export function renewalsDue(
     .filter((sub) => {
       const next = day(sub['next_billing_date']);
       return (
-        String(sub['status'] ?? '').toLowerCase() === 'active' && next >= today && next <= horizon
+        String(sub['status'] ?? '').toLowerCase() === 'active' &&
+        next <= horizon &&
+        (next >= today || billingProblem(sub, today) !== '')
       );
     })
     .sort((a, b) => day(a['next_billing_date']).localeCompare(day(b['next_billing_date'])));
@@ -140,4 +145,46 @@ export function quickActions(
       (!action.from || action.from.includes(status)) &&
       can(action.permission ?? 'customer_subscriptions:edit'),
   );
+}
+
+const objectOf = (value: unknown): Record<string, unknown> =>
+  value && typeof value === 'object' && !Array.isArray(value)
+    ? (value as Record<string, unknown>)
+    : {};
+
+/**
+ * Why the company's own dunning rule left a subscription as it is, whether it
+ * starts again by itself, and what kept the customer from hearing about it.
+ * Blank when no such rule did.
+ */
+export function dunningNote(sub: ErpRecord): string {
+  const record = objectOf(objectOf(sub['raw_payload'])['dunning']);
+  if (!record['status'] || record['status'] !== sub['status']) return '';
+  const reason = String(record['reason'] ?? '')
+    .replaceAll('_', ' ')
+    .trim();
+  return [
+    reason && `${reason[0]!.toUpperCase()}${reason.slice(1)}${/[.!?]$/.test(reason) ? '' : '.'}`,
+    record['resume_when_paid'] === true && 'It starts again once the customer has paid.',
+    String(record['problem'] ?? '').trim(),
+  ]
+    .filter(Boolean)
+    .join(' ');
+}
+
+/**
+ * Why a subscription that is due was not billed. The nightly run keeps the
+ * reason until it is billed; one paused by hand meanwhile is not due.
+ */
+export function billingProblem(sub: ErpRecord, today: string): string {
+  const payload = objectOf(sub['raw_payload']);
+  const problem = String(payload['billing_problem'] ?? '').trim();
+  const status = String(sub['status'] ?? '').toLowerCase();
+  const waits = BILLING.has(status) || objectOf(payload['dunning'])['status'] === status;
+  return problem && waits && day(sub['next_billing_date']) <= today ? `Not billed. ${problem}` : '';
+}
+
+/** What there is to say about a subscription in a list. */
+export function subscriptionNote(sub: ErpRecord, today: string): string {
+  return [billingProblem(sub, today), dunningNote(sub)].filter(Boolean).join(' ');
 }

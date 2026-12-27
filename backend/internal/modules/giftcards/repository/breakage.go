@@ -93,25 +93,6 @@ func (r *postgresRepository) OpenBreakage(ctx context.Context, tenantID, cardID 
 	return &l, nil
 }
 
-// ReinstateBreakage implements types.Repository.
-func (r *postgresRepository) ReinstateBreakage(ctx context.Context, tenantID, cardID string, amount float64) (float64, error) {
-	companyID := giftCardCompanyID(ctx)
-	if companyID == "" {
-		return 0, types.ErrBreakageNotApplied
-	}
-	var balance float64
-	err := r.Querier(ctx).QueryRow(ctx, `
-		UPDATE gift_cards SET balance = COALESCE(balance, 0) + $1, status = 'ACTIVE', updated_at = $2
-		WHERE id = $3 AND tenant_id = $4 AND company_id = $5 AND `+giftCardActiveFilter+`
-		  AND upper(status) = 'EXPIRED'
-		RETURNING balance`, amount, time.Now().UTC(), cardID, tenantID, companyID,
-	).Scan(&balance)
-	if errors.Is(err, pgx.ErrNoRows) {
-		return 0, types.ErrBreakageNotApplied
-	}
-	return balance, err
-}
-
 // RecognizedBreakage implements types.Repository.
 func (r *postgresRepository) RecognizedBreakage(ctx context.Context, tenantID, companyID, currency string) (float64, int64, error) {
 	ctx = r.ReadCtx(ctx)

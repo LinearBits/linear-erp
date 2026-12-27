@@ -134,8 +134,12 @@ func evaluateCondition(actual any, operator string, expected any) (bool, error) 
 // valuesEqual compares two values by what they mean, not by how they print:
 // numbers as exact decimals (1000000 equals "1000000.00"), dates as instants,
 // booleans as booleans, and everything else as text with a missing value
-// equal to the empty string.
+// equal to the empty string. Digits behind a leading zero are a code, such as
+// a barcode or a postcode: "0123" is not "123".
 func valuesEqual(a, b any) bool {
+	if isCode(a) || isCode(b) {
+		return nodes.CoerceString(a) == nodes.CoerceString(b)
+	}
 	if c, ok := compareTyped(a, b); ok {
 		return c == 0
 	}
@@ -151,6 +155,12 @@ func valuesEqual(a, b any) bool {
 	return nodes.CoerceString(a) == nodes.CoerceString(b)
 }
 
+func isCode(v any) bool {
+	text, ok := v.(string)
+	text = strings.TrimSpace(text)
+	return ok && len(text) > 1 && text[0] == '0' && text[1] >= '0' && text[1] <= '9'
+}
+
 func boolEquals(want bool, other any) bool {
 	if _, isNumber := decimalOf(other); isNumber {
 		return false
@@ -160,7 +170,8 @@ func boolEquals(want bool, other any) bool {
 }
 
 // valueContains reports whether a list holds expected, or whether the text of
-// actual contains the text of expected. A missing value contains nothing.
+// actual contains the text of expected. A missing value contains nothing, and
+// nothing contains an empty text.
 func valueContains(actual, expected any) bool {
 	if list, ok := actual.([]any); ok {
 		for _, item := range list {
@@ -170,10 +181,8 @@ func valueContains(actual, expected any) bool {
 		}
 		return false
 	}
-	if actual == nil {
-		return false
-	}
-	return strings.Contains(nodes.CoerceString(actual), nodes.CoerceString(expected))
+	part := nodes.CoerceString(expected)
+	return actual != nil && part != "" && strings.Contains(nodes.CoerceString(actual), part)
 }
 
 // ordered applies an ordering operator. A missing value is neither greater nor

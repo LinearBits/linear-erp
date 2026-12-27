@@ -175,7 +175,7 @@ afterEach(() => {
 describe('RosterCheckPage', () => {
   it('checks the newest schedule and lists each breach with who it concerns', () => {
     show();
-    expect(state.keys).toContain('entity:Shift:roster-check:s1:11:48');
+    expect(state.keys).toContain('entity:Shift:roster-check:s1:rule:rule');
     expect(screen.getByText('1 on approved leave · 1 rest between days')).toBeTruthy();
     expect(screen.getByText('Of 3 rostered')).toBeTruthy();
     expect(screen.getByText('33 h')).toBeTruthy();
@@ -193,7 +193,11 @@ describe('RosterCheckPage', () => {
 
   it('follows the schedule in the link and re-checks when a rule changes', () => {
     show('?schedule=s2');
-    expect(state.keys).toContain('entity:Shift:roster-check:s2:11:48');
+    expect(state.keys).toContain('entity:Shift:roster-check:s2:rule:rule');
+    for (const choice of ['Rest by rule', 'Week by rule'])
+      expect(screen.getByRole('button', { name: choice }).getAttribute('aria-pressed')).toBe(
+        'true',
+      );
     fireEvent.click(screen.getByRole('button', { name: '8 h rest' }));
     fireEvent.click(screen.getByRole('button', { name: '40 h week' }));
     expect(state.keys).toContain('entity:Shift:roster-check:s2:8:40');
@@ -209,7 +213,7 @@ describe('RosterCheckPage', () => {
       within(breaches).getAllByRole('button', { name: 'Find cover' })[0] as HTMLElement,
     );
     // The last shift of the breach is the one to move.
-    expect(state.keys).toContain('entity:Shift:roster-check:cover:early:11:48');
+    expect(state.keys).toContain('entity:Shift:roster-check:cover:early:rule:rule');
 
     const sheet = screen.getByRole('dialog');
     expect(within(sheet).getByText(/1 of 3 employees can take it/)).toBeTruthy();

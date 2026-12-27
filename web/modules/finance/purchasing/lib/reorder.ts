@@ -35,6 +35,8 @@ export interface PlannedPurchase {
   readonly on_order: number;
   /** 0 when what is on order is enough. */
   readonly quantity: number;
+  /** How pressing the company's own reorder rule says it is. */
+  readonly priority?: string;
   readonly unit_cost: number;
   readonly listed: boolean;
   readonly cost_hidden?: boolean;
@@ -64,6 +66,8 @@ export interface Suggestion {
   readonly onOrder: number;
   /** How many to order: packs when `pack` is set, else units. 0 when covered. */
   readonly quantity: number;
+  /** How pressing the company's own reorder rule says it is; blank without one. */
+  readonly priority?: string;
   /** For one pack when `pack` is set, else for one unit; null when it is not for the viewer to see. */
   readonly unitCost: number | null;
   /** The supplier's own price, not the product's cost. */
@@ -92,6 +96,7 @@ export function toSuggestion(p: PlannedPurchase): Suggestion {
     threshold: p.threshold,
     onOrder: p.on_order,
     quantity: packed ? (p.pack_quantity ?? 0) : p.quantity,
+    priority: str(p.priority),
     unitCost: p.cost_hidden ? null : packed ? (p.pack_price ?? 0) : p.unit_cost,
     listed: p.listed,
     pack: packed ? { unit: str(p.unit_of_measure), size: p.units_per_pack ?? 1 } : null,
@@ -124,7 +129,8 @@ export const groupKey = (supplierId: string, warehouseId: string) => `${supplier
 
 /**
  * One group for each order to draft: a supplier's lines for one warehouse.
- * Those without a usual supplier come last; within a group, most short first.
+ * Those without a usual supplier come last; within a group, urgent ones and then
+ * the most short first.
  */
 export function groupBySupplier(suggestions: readonly Suggestion[]): SupplierGroup[] {
   const map = new Map<string, Suggestion[]>();
@@ -138,7 +144,10 @@ export function groupBySupplier(suggestions: readonly Suggestion[]): SupplierGro
       supplierId: list[0]?.supplierId ?? '',
       warehouseId: list[0]?.warehouseId ?? '',
       suggestions: list.toSorted(
-        (a, b) => b.threshold - b.onHand - (a.threshold - a.onHand) || a.name.localeCompare(b.name),
+        (a, b) =>
+          Number(b.priority === 'urgent') - Number(a.priority === 'urgent') ||
+          b.threshold - b.onHand - (a.threshold - a.onHand) ||
+          a.name.localeCompare(b.name),
       ),
     }))
     .toSorted((a, b) => {

@@ -154,7 +154,7 @@ func (s *Service) Book(ctx context.Context, link string, req Request) (*Booked, 
 			"name": req.Name, "status": "scheduled", "service_id": o.service, "staff_id": staff,
 			"appointment_start": stamp(start), "appointment_end": stamp(start.Add(o.length)),
 			"invitee_name": req.Name, "invitee_email": req.Email, "invitee_phone": req.Phone, "contact_phone": req.Phone,
-			"invitee_notes": req.Notes, "description": req.Notes, "invitee_timezone": o.loc.String(),
+			"invitee_notes": req.Notes, "description": req.Notes, "invitee_timezone": o.loc.String(), "booked_online": true,
 		})
 		if err != nil {
 			return err
@@ -162,7 +162,7 @@ func (s *Service) Book(ctx context.Context, link string, req Request) (*Booked, 
 		id = conv.AsString(row["id"])
 		// The confirmation, written while the row was saved, may already have
 		// given it a link.
-		return q.QueryRow(ctx, `UPDATE appointments SET booked_online = true, online_request_id = $4, manage_token = COALESCE(manage_token, $5)
+		return q.QueryRow(ctx, `UPDATE appointments SET online_request_id = $4, manage_token = COALESCE(manage_token, $5)
 			WHERE tenant_id = $1 AND company_id = $2 AND id = $3 RETURNING manage_token`,
 			scope.TenantID, scope.CompanyID, id, req.RequestID, token).Scan(&token)
 	})
@@ -268,9 +268,16 @@ func (s *Service) load(ctx context.Context, id string, lock bool) (visitRow, err
 
 func (v visitRow) upcoming() bool { return v.status == "scheduled" || v.status == "confirmed" }
 
+// kept reports a visit to come that staff or a workflow set back to a draft,
+// until somebody confirms it.
+func (v visitRow) kept(now time.Time) bool { return v.status == "draft" && v.start.After(now) }
+
 // allowed says whether the customer may still cancel and move the visit, and
 // why not.
 func (s *Service) allowed(ctx context.Context, v visitRow, page *Page) (cancel, move bool, why string) {
+	if v.kept(s.deps.Now(ctx)) {
+		return false, false, "We still have to confirm this booking. Please contact us directly to change it."
+	}
 	if !v.upcoming() {
 		return false, false, ""
 	}
@@ -304,7 +311,7 @@ func (s *Service) visit(ctx context.Context, id string) (*Booked, error) {
 	switch {
 	case v.status == "cancelled" || v.status == "canceled":
 		out.Status = "cancelled"
-	case v.upcoming():
+	case v.upcoming() || v.kept(s.deps.Now(ctx)):
 		out.Status = "booked"
 	}
 	out.CanCancel, out.CanMove, out.Why = s.allowed(ctx, v, page)
@@ -403,7 +410,7 @@ func (s *Service) Move(ctx context.Context, token, to string) (*Booked, error) {
 		if err != nil {
 			return err
 		}
-		_, err = s.save(ctx, id, map[string]any{
+		_, err = s.save(bookingstypes.ByCustomer(ctx), id, map[string]any{
 			"appointment_start": stamp(start), "appointment_end": stamp(start.Add(o.length)), "staff_id": staff,
 		})
 		return err
@@ -432,7 +439,7 @@ func (s *Service) Cancel(ctx context.Context, token string) (*Booked, error) {
 		if cancel, _, why := s.allowed(ctx, v, page); !cancel {
 			return nil, apperr.Conflict(why)
 		}
-		if _, err := s.appointments.CancelAppointment(ctx, id, canceledOnline); err != nil {
+		if _, err := s.appointments.CancelAppointment(bookingstypes.ByCustomer(ctx), id, canceledOnline); err != nil {
 			return nil, err
 		}
 	}

@@ -63,6 +63,11 @@ func (s *DefaultService) CollectLayaway(ctx context.Context, req types.CollectLa
 			if opened, err = s.openDepositDocument(txCtx, opened.owner.ID, "", false); err != nil {
 				return err
 			}
+			collected := *layaway
+			collected.State = types.LayawayCollected
+			if err := announceLayaway(txCtx, opened.row, layaway, &collected); err != nil {
+				return err
+			}
 		}
 		view, err := s.tillOrder(txCtx, port, opened)
 		if err != nil {
@@ -100,7 +105,7 @@ func (s *DefaultService) retaxLayaway(ctx context.Context, d *depositDocument) (
 	if money.ToMinor(total, d.decimals) == money.ToMinor(before, d.decimals) {
 		return nil, nil
 	}
-	if d.row, err = s.Repo().Update(ctx, entitySalesOrder, d.owner.ID, map[string]any{
+	if d.row, err = updateRecord(ctx, s.Repo(), entitySalesOrder, d.row, map[string]any{
 		"items": fresh["items"], "subtotal": fresh["subtotal"], "tax_amount": fresh["tax_amount"], "total": fresh["total"],
 	}); err != nil {
 		return nil, err
@@ -282,6 +287,11 @@ func (s *DefaultService) endLayaway(ctx context.Context, port plugincaps.OrderDe
 	if err := s.layaways.SetCancelReason(ctx, layaway.ID, req.Reason); err != nil {
 		return err
 	}
+	cancelled := *layaway
+	cancelled.State, cancelled.CancelReason = types.LayawayCancelled, req.Reason
+	if err := announceLayaway(ctx, d.row, layaway, &cancelled); err != nil {
+		return err
+	}
 	s.WriteAudit(ctx, "layaway_cancelled", d.owner.ID, map[string]any{
 		"order_number": d.owner.Number, "register_id": req.RegisterID, "reason": req.Reason, "held": held.Held, "kept": keep,
 	})
@@ -337,6 +347,11 @@ func (s *DefaultService) ChangeLayawayDate(ctx context.Context, req types.Change
 			return apperr.Validation("collect_by is required")
 		}
 		if err := s.layaways.SetCollectBy(txCtx, layaway.ID, day); err != nil {
+			return err
+		}
+		moved := *layaway
+		moved.CollectBy = day
+		if err := announceLayaway(txCtx, opened.row, layaway, &moved); err != nil {
 			return err
 		}
 		s.WriteAudit(txCtx, "layaway_date_changed", opened.owner.ID, map[string]any{

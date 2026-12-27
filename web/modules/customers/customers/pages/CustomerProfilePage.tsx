@@ -22,7 +22,7 @@ import { RecordActions, RecordTab, useRecordTabs } from '@erp/components/RecordE
 import { RecordTemplateButton } from '@erp/components/RecordTemplateButton';
 import { ErasedNotice, isErased, PrivacyRequestLink } from '@erp/components/PersonPrivacy';
 import { useUnsavedChanges } from '@erp/components/UnsavedChanges';
-import { RecordAutomationsButton } from '@erp/components/EntityAutomations';
+import { RecordAutomationBar } from '@erp/components/RecordAutomationBar';
 import { ActivityTimeline } from '../components/ActivityTimeline';
 import { BalanceActions } from '../components/BalanceActions';
 import { CustomerDocuments, type DocumentKind } from '../components/CustomerDocuments';
@@ -244,14 +244,6 @@ function Profile({ id }: { readonly id: string }) {
       description={subtitle || undefined}
       actions={
         <>
-          {record && (
-            <RecordAutomationsButton
-              entity="Customer"
-              recordId={id}
-              recordLabel={name}
-              record={record}
-            />
-          )}
           {record && <RecordActions entity="Customer" record={record} onChanged={refresh} />}
           {record && <RecordTemplateButton entity="Customer" record={record} />}
           <PrivacyRequestLink kind="customer" id={id} record={record} />
@@ -326,7 +318,12 @@ function Profile({ id }: { readonly id: string }) {
           <ArchivedRibbon record={record} />
           <ErasedNotice record={record} />
           <MergedNotice record={record} />
-          <CustomerBand name={name} record={record} />
+          <RecordAutomationBar entity="Customer" recordId={id} recordLabel={name} record={record} />
+          <CustomerBand
+            name={name}
+            record={record}
+            lastBought={lifetimeOn ? lifetime.data?.last : undefined}
+          />
 
           <AccountStanding
             record={record}

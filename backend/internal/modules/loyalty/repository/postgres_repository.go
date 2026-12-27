@@ -9,6 +9,7 @@ import (
 
 	"github.com/LinearBits/linear-erp/internal/adapters/repository/postgres"
 	"github.com/LinearBits/linear-erp/internal/modules/loyalty/types"
+	"github.com/LinearBits/linear-erp/internal/platform/crud"
 	"github.com/LinearBits/linear-erp/internal/platform/db"
 	apperr "github.com/LinearBits/linear-erp/internal/platform/errors"
 	"github.com/LinearBits/linear-erp/internal/platform/plugincaps"
@@ -37,12 +38,14 @@ type rowScanner interface {
 	Scan(dest ...any) error
 }
 
-// selectChangedAccountSQL ends a statement whose "acc" CTE changed one
-// account: it returns the account and its totals, which applyAccountChange
-// copies onto the customer.
+const accountEntity = "LoyaltyAccount"
+
+// selectChangedAccountSQL ends a statement whose "acc" CTE changed one account
+// and returned it whole: it returns the account's totals, which
+// applyAccountChange copies onto the customer, and its row.
 const selectChangedAccountSQL = `
 		SELECT id, COALESCE(tenant_id::text, ''), COALESCE(company_id, ''), customer_id,
-			total_points, total_earned, total_redeemed, COALESCE(tier, '')
+			total_points, total_earned, total_redeemed, COALESCE(tier, ''), to_jsonb(acc)
 		FROM acc`
 
 // NewPostgresRepository stores loyalty accounts in pool. loyalty_accounts
@@ -53,24 +56,32 @@ func NewPostgresRepository(pool db.Pool, mirror PointsMirror) types.Repository {
 	return &postgresRepository{RepoBase: postgres.RepoBase{Pool: pool}, mirror: mirror}
 }
 
-// applyAccountChange runs a statement that changes one account and copies
-// the account's new totals onto its customer, in one transaction (the
-// caller's, when ctx carries one). It returns the account id and its
+// applyAccountChange runs a statement that changes one account, copies the
+// account's new totals onto its customer and announces the account, in one
+// transaction (the caller's, when ctx carries one). newID is the id the
+// account has when the statement made it. It returns the account id and its
 // total_points; pgx.ErrNoRows when no account changed.
-func (r *postgresRepository) applyAccountChange(ctx context.Context, query string, args ...any) (string, float64, error) {
+func (r *postgresRepository) applyAccountChange(ctx context.Context, newID, query string, args ...any) (string, float64, error) {
 	var accountID string
 	var balance plugincaps.CustomerLoyaltyBalance
 	err := postgres.RunInTx(ctx, r.Pool, func(tx pgx.Tx) error {
+		var account map[string]any
 		if err := tx.QueryRow(ctx, query, args...).Scan(&accountID,
 			&balance.TenantID, &balance.CompanyID, &balance.CustomerID,
-			&balance.TotalPoints, &balance.TotalEarned, &balance.TotalRedeemed, &balance.Tier,
+			&balance.TotalPoints, &balance.TotalEarned, &balance.TotalRedeemed, &balance.Tier, &account,
 		); err != nil {
 			return err
 		}
-		if r.mirror == nil {
-			return nil
+		ctx := db.ContextWithTx(ctx, tx)
+		if r.mirror != nil {
+			if err := r.mirror.MirrorLoyaltyBalance(ctx, balance); err != nil {
+				return err
+			}
 		}
-		return r.mirror.MirrorLoyaltyBalance(db.ContextWithTx(ctx, tx), balance)
+		if accountID == newID {
+			return crud.PublishCreated(ctx, accountEntity, accountID, account)
+		}
+		return crud.PublishUpdated(ctx, accountEntity, accountID, nil, account)
 	})
 	if err != nil {
 		return "", 0, err
@@ -161,9 +172,9 @@ func (r *postgresRepository) CreateAccount(ctx context.Context, account *types.L
 			total_earned = loyalty_accounts.total_earned + EXCLUDED.total_earned,
 			updated_at = EXCLUDED.updated_at
 		WHERE LOWER(COALESCE(loyalty_accounts.status, 'active')) = 'active'
-		RETURNING id, tenant_id, company_id, customer_id, total_points, total_earned, total_redeemed, tier
+		RETURNING loyalty_accounts.*
 		)` + selectChangedAccountSQL
-	id, balance, err := r.applyAccountChange(ctx, query,
+	id, balance, err := r.applyAccountChange(ctx, account.ID, query,
 		account.ID, account.TenantID, account.CompanyID, account.CreatedAt, account.UpdatedAt, account.CreatedByID,
 		account.CustomerID, account.TotalPoints, account.Tier, account.TotalEarned, account.TotalRedeemed,
 	)
@@ -190,9 +201,9 @@ func (r *postgresRepository) RedeemAtomic(ctx context.Context, tenantID, company
 		  AND voided = FALSE AND archived = FALSE AND customer_id IS NOT NULL
 		  AND LOWER(COALESCE(status, 'active')) = 'active'
 		  AND total_points >= $1
-		RETURNING id, tenant_id, company_id, customer_id, total_points, total_earned, total_redeemed, tier
+		RETURNING loyalty_accounts.*
 		)` + selectChangedAccountSQL
-	accountID, newBalance, err := r.applyAccountChange(ctx, query, points, time.Now().UTC(), tenantID, companyID, customerID)
+	accountID, newBalance, err := r.applyAccountChange(ctx, "", query, points, time.Now().UTC(), tenantID, companyID, customerID)
 	if err != nil {
 		if errors.Is(err, pgx.ErrNoRows) {
 			return "", 0, types.ErrRedeemNotApplied
@@ -216,9 +227,9 @@ func (r *postgresRepository) AwardAtomic(ctx context.Context, tenantID, companyI
 		WHERE tenant_id = $3 AND company_id = $4 AND customer_id = $5
 		  AND voided = FALSE AND archived = FALSE AND customer_id IS NOT NULL
 		  AND LOWER(COALESCE(status, 'active')) = 'active'
-		RETURNING id, tenant_id, company_id, customer_id, total_points, total_earned, total_redeemed, tier
+		RETURNING loyalty_accounts.*
 		)` + selectChangedAccountSQL
-	accountID, newBalance, err := r.applyAccountChange(ctx, query, points, time.Now().UTC(), tenantID, companyID, customerID)
+	accountID, newBalance, err := r.applyAccountChange(ctx, "", query, points, time.Now().UTC(), tenantID, companyID, customerID)
 	if err != nil {
 		if errors.Is(err, pgx.ErrNoRows) {
 			return "", 0, types.ErrRedeemNotApplied
@@ -237,9 +248,9 @@ func (r *postgresRepository) RestoreAtomic(ctx context.Context, tenantID, compan
 			updated_at = $2
 		WHERE tenant_id = $3 AND company_id = $4 AND customer_id = $5
 		  AND voided = FALSE AND archived = FALSE AND customer_id IS NOT NULL
-		RETURNING id, tenant_id, company_id, customer_id, total_points, total_earned, total_redeemed, tier
+		RETURNING loyalty_accounts.*
 		)` + selectChangedAccountSQL
-	accountID, newBalance, err := r.applyAccountChange(ctx, query, points, time.Now().UTC(), tenantID, companyID, customerID)
+	accountID, newBalance, err := r.applyAccountChange(ctx, "", query, points, time.Now().UTC(), tenantID, companyID, customerID)
 	if err != nil {
 		if errors.Is(err, pgx.ErrNoRows) {
 			return "", 0, types.ErrRedeemNotApplied
@@ -247,6 +258,21 @@ func (r *postgresRepository) RestoreAtomic(ctx context.Context, tenantID, compan
 		return "", 0, err
 	}
 	return accountID, newBalance, nil
+}
+
+func (r *postgresRepository) SetTier(ctx context.Context, tenantID, companyID, customerID, tier, tierID string) error {
+	query := `
+		WITH acc AS (
+		UPDATE loyalty_accounts SET
+			tier = $1,
+			tier_id = NULLIF($2, ''),
+			updated_at = $3
+		WHERE tenant_id = $4 AND company_id = $5 AND customer_id = $6
+		  AND voided = FALSE AND archived = FALSE
+		RETURNING loyalty_accounts.*
+		)` + selectChangedAccountSQL
+	_, _, err := r.applyAccountChange(ctx, "", query, tier, tierID, time.Now().UTC(), tenantID, companyID, customerID)
+	return err
 }
 
 func (r *postgresRepository) AddLedgerEntry(ctx context.Context, entry *types.LoyaltyLedger) error {
@@ -260,13 +286,17 @@ func (r *postgresRepository) AddLedgerEntry(ctx context.Context, entry *types.Lo
 			id, tenant_id, company_id, created_at, updated_at, created_by_id,
 			account_id, customer_id, transaction_type, points, balance_after, reference_type, reference_id, notes, transaction_id
 		) VALUES ($1, $2, $3, $4, $5, $6, NULLIF($7, ''), $8, $9, $10, $11, $12, $13, $14, NULLIF($15, ''))
+		RETURNING to_jsonb(loyalty_ledgers)
 	`
-	_, err := r.Querier(ctx).Exec(ctx, query,
+	var row map[string]any
+	if err := r.Querier(ctx).QueryRow(ctx, query,
 		entry.ID, entry.TenantID, entry.CompanyID, entry.CreatedAt, entry.UpdatedAt, entry.CreatedByID,
 		entry.AccountID, entry.CustomerID, entry.TransactionType, entry.Points, entry.BalanceAfter, entry.ReferenceType, entry.ReferenceID, entry.Notes,
 		entry.TransactionID,
-	)
-	return err
+	).Scan(&row); err != nil {
+		return err
+	}
+	return crud.PublishCreated(ctx, "LoyaltyLedger", entry.ID, row)
 }
 
 func (r *postgresRepository) FindLedgerByReference(ctx context.Context, tenantID, companyID, customerID, transactionType, referenceType, referenceID string) (*types.LoyaltyLedger, error) {
@@ -327,9 +357,9 @@ func (r *postgresRepository) ReverseAtomic(ctx context.Context, tenantID, compan
 			updated_at = $3
 		WHERE tenant_id = $4 AND company_id = $5 AND customer_id = $6
 		  AND voided = FALSE AND archived = FALSE AND customer_id IS NOT NULL
-		RETURNING id, tenant_id, company_id, customer_id, total_points, total_earned, total_redeemed, tier
+		RETURNING loyalty_accounts.*
 		)` + selectChangedAccountSQL
-	accountID, newBalance, err := r.applyAccountChange(ctx, query, earned, redeemed, time.Now().UTC(), tenantID, companyID, customerID)
+	accountID, newBalance, err := r.applyAccountChange(ctx, "", query, earned, redeemed, time.Now().UTC(), tenantID, companyID, customerID)
 	if err != nil {
 		if errors.Is(err, pgx.ErrNoRows) {
 			return "", 0, types.ErrRedeemNotApplied

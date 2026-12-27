@@ -3,8 +3,9 @@ package service
 import (
 	"context"
 	"fmt"
+	"maps"
+	"math"
 	"strings"
-	"time"
 
 	financedomain "github.com/LinearBits/linear-erp/internal/modules/finance/domain"
 	"github.com/LinearBits/linear-erp/internal/pkg/conv"
@@ -21,14 +22,15 @@ import (
 // whoever creates it (the form, an order, an import, a workflow), once the
 // invoice is priced:
 //   - an invoice that names no terms and no due date gets its customer's own
-//     terms; a customer without any gets what the company's
-//     finance.payment_terms rule answers for the invoice total, else the one
-//     precedence order of Settings > Sales & CRM: the company default, else
-//     Net 30 (salessettings.ResolvePaymentTerms). The rule's decision is
-//     stored on the invoice (raw_payload.logic_applied);
+//     terms; a customer without any gets what the finance.payment_terms rule
+//     answers for the invoice, else the one precedence order of Settings >
+//     Sales & CRM: the company default, else Net 30
+//     (salessettings.ResolvePaymentTerms);
+//   - a subscription's renewal, due on the day it is issued, gets the terms of
+//     a finance.payment_terms rule of the company's own the same way;
 //   - terms it does name must be ones an invoice can fall due by;
-//   - a credit note may only credit an invoice within the company's credit
-//     note window (0 days: no limit).
+//   - a credit note must be one the company's credit note rule allows, or
+//     credit an invoice within its credit note window (checkCreditNote).
 func (s *DefaultService) applySalesInvoiceTerms(ctx context.Context, data map[string]any, kind invoicekind.Kind) error {
 	if kind != invoicekind.Sales && kind != invoicekind.SalesCredit {
 		return nil
@@ -38,37 +40,66 @@ func (s *DefaultService) applySalesInvoiceTerms(ctx context.Context, data map[st
 		return err
 	}
 	if kind == invoicekind.SalesCredit {
-		return s.checkCreditNoteWindow(ctx, resolved.CompanyID, data, s.deps.Now(ctx))
+		return s.checkCreditNote(ctx, resolved.CompanyID, data, kind, false)
 	}
 	terms := strings.TrimSpace(conv.AsString(data["payment_terms"]))
-	if terms != "" {
-		if !salessettings.IsPaymentTerms(terms) && !paymentTermsDaysRe.MatchString(terms) {
-			return apperr.Validation("payment_terms must be immediate or a Net period such as net_30")
+	own := ownRule(ctx, financedomain.PaymentTermsLogicKey)
+	if own && terms != "" {
+		open, err := s.orderLeftTermsOpen(ctx, resolved.CompanyID, data, terms)
+		if err != nil {
+			return err
 		}
+		if open {
+			terms = ""
+		}
+	}
+	if salessettings.IsPaymentTerms(terms) || paymentTermsDaysRe.MatchString(terms) {
 		_, err := paymentTermDays(terms)
 		return err
 	}
-	if dateValueProvided(data["due_at"]) {
+	// A copy of an invoice brings the label the company's rule gave the first
+	// one. The rule answers for the copy as well.
+	if terms != "" && (!own || !ruleSays(ctx, financedomain.PaymentTermsLogicKey, terms)) {
+		return apperr.Validation("payment_terms must be immediate or a Net period such as net_30")
+	}
+	dated := dateValueProvided(data["due_at"])
+	if dated && (!own || !s.billsCustomerSubscription(ctx, data)) {
 		return nil
 	}
 	customerID := conv.AsString(data["customer_id"])
-	terms, err = customerPaymentTerms(ctx, s.Repo(), customerID)
+	terms, tier, err := customerTerms(ctx, s.Repo(), customerID)
 	if err != nil {
 		return err
 	}
+	var days *int
 	if terms == "" {
-		termsAmount := conv.ToFloat64(data["total"])
-		if converted, convErr := s.approvalAmount(ctx, resolved.TenantID, resolved.CompanyID,
-			conv.AsString(data["currency"]), termsAmount, conv.ToFloat64(data["exchange_rate"]), "invoice"); convErr == nil {
-			termsAmount = converted
+		q := financedomain.TermsQuestion{
+			CustomerID: customerID, CustomerTier: tier, Currency: conv.AsString(data["currency"]), Total: conv.ToFloat64(data["total"]),
 		}
-		ctx, decisions := logicinvoke.WithDecisions(ctx)
-		if ruled, ok := financedomain.PaymentTermsFromLogic(ctx, customerID, termsAmount); ok {
-			terms = ruled
-			if raw, ok := logicinvoke.PayloadWithDecisions(data["raw_payload"], decisions.List()); ok {
-				data["raw_payload"] = raw
+		if own && strings.TrimSpace(q.Currency) == "" {
+			if q.Currency, err = s.companyBaseCurrency(ctx, resolved.TenantID, resolved.CompanyID); err != nil {
+				return err
 			}
 		}
+		converted, convErr := s.approvalAmount(ctx, resolved.TenantID, resolved.CompanyID,
+			q.Currency, q.Total, conv.ToFloat64(data["exchange_rate"]), "invoice")
+		if convErr == nil {
+			q.Total = converted
+		}
+		// Without an exchange rate the total is a number in another currency,
+		// which would pick the wrong row of the company's rule. Issuing the
+		// invoice needs the rate, and the rule is asked again then.
+		if convErr == nil || !own {
+			if ruled, ok := financedomain.PaymentTermsFromLogic(ctx, q); ok {
+				terms, days = ruled.Terms, &ruled.Days
+			}
+		}
+	}
+	if dated {
+		if days == nil {
+			return nil
+		}
+		delete(data, "due_at")
 	}
 	if terms == "" {
 		terms, err = salessettings.ResolvePaymentTerms(ctx, s.Repo(), resolved.CompanyID, customerID)
@@ -77,63 +108,89 @@ func (s *DefaultService) applySalesInvoiceTerms(ctx context.Context, data map[st
 		}
 	}
 	data["payment_terms"] = terms
+	if own {
+		noteWorkedOutTerms(data, terms, days)
+	}
 	return nil
 }
 
-// customerPaymentTerms is the terms the customer agreed to, "" when none.
-func customerPaymentTerms(ctx context.Context, repo plugincaps.CRUDPort, customerID string) (string, error) {
+// orderLeftTermsOpen reports whether terms are only what Settings gave the
+// invoice of a sales order that names none: nobody chose them.
+func (s *DefaultService) orderLeftTermsOpen(ctx context.Context, companyID string, data map[string]any, terms string) (bool, error) {
+	orderID := strings.TrimSpace(conv.AsString(data["sales_order_id"]))
+	if orderID == "" {
+		return false, nil
+	}
+	order, err := s.Repo().Get(ctx, "SalesOrder", orderID)
+	if err != nil || order == nil || strings.TrimSpace(conv.AsString(order["payment_terms"])) != "" {
+		if apperr.IsNotFound(err) {
+			err = nil
+		}
+		return false, err
+	}
+	given, err := salessettings.ResolvePaymentTerms(ctx, s.Repo(), companyID, conv.AsString(data["customer_id"]))
+	return err == nil && given == terms, err
+}
+
+// customerTerms is the terms the customer agreed to, "" when none, and their
+// loyalty tier.
+func customerTerms(ctx context.Context, repo plugincaps.CRUDPort, customerID string) (terms, tier string, err error) {
 	if customerID = strings.TrimSpace(customerID); customerID == "" {
-		return "", nil
+		return "", "", nil
 	}
 	customer, err := repo.Get(ctx, "Customer", customerID)
 	if err != nil && !apperr.IsNotFound(err) {
-		return "", err
+		return "", "", err
 	}
-	return strings.TrimSpace(conv.AsString(customer["payment_terms"])), nil
+	return strings.TrimSpace(conv.AsString(customer["payment_terms"])), conv.AsString(customer["loyalty_tier"]), nil
 }
 
-// checkCreditNoteWindow refuses a credit note for an invoice dated more than
-// the company's credit note window ago.
-func (s *DefaultService) checkCreditNoteWindow(ctx context.Context, companyID string, data map[string]any, now time.Time) error {
-	invoiceID := strings.TrimSpace(conv.AsString(data["credited_invoice_id"]))
-	if invoiceID == "" {
+// workedOutTermsField is where an invoice's raw_payload keeps the terms nobody
+// chose, in a company with a finance.payment_terms rule of its own: what they
+// were, to tell them from terms a person sets later, and the days the rule
+// gave, which its label need not spell out.
+const workedOutTermsField = "payment_terms_rule"
+
+func noteWorkedOutTerms(doc map[string]any, terms string, days *int) {
+	note := map[string]any{"terms": terms}
+	if days != nil {
+		note["due_days"] = *days
+	}
+	payload := maps.Clone(invoicePayload(doc))
+	if payload == nil {
+		payload = map[string]any{}
+	}
+	payload[workedOutTermsField] = note
+	doc["raw_payload"] = payload
+}
+
+// workedOutTerms reads back what noteWorkedOutTerms kept.
+func workedOutTerms(doc map[string]any) map[string]any {
+	note, _ := conv.JSONObject(invoicePayload(doc)[workedOutTermsField])
+	return note
+}
+
+// reviseInvoiceTerms works out a draft's terms anew when nobody chose them and
+// the company has a rule of its own for them: its lines, customer or currency
+// may have changed since the rule answered.
+func (s *DefaultService) reviseInvoiceTerms(ctx context.Context, doc map[string]any, kind invoicekind.Kind) error {
+	terms := strings.TrimSpace(conv.AsString(doc["payment_terms"]))
+	if kind != invoicekind.Sales || dateValueProvided(doc["due_at"]) ||
+		(terms != "" && terms != conv.AsString(workedOutTerms(doc)["terms"])) ||
+		!ownRule(ctx, financedomain.PaymentTermsLogicKey) {
 		return nil
 	}
-	settings, err := salessettings.Load(ctx, s.Repo(), companyID)
-	if err != nil || settings.CreditNoteWindowDays <= 0 {
-		return err
+	doc["payment_terms"] = nil
+	return s.applySalesInvoiceTerms(ctx, doc, kind)
+}
+
+// invoiceTermDays is how many days after its date an invoice falls due.
+func invoiceTermDays(doc map[string]any) (int, error) {
+	terms := strings.TrimSpace(conv.AsString(doc["payment_terms"]))
+	if note := workedOutTerms(doc); note["due_days"] != nil && terms == conv.AsString(note["terms"]) {
+		return conv.ToInt(note["due_days"]), nil
 	}
-	invoice, err := s.Repo().Get(ctx, "Invoice", invoiceID)
-	if err != nil || invoice == nil {
-		// guardCreditedInvoice reports a missing invoice.
-		if apperr.IsNotFound(err) {
-			return nil
-		}
-		return err
-	}
-	dated := parseJournalDate(invoice["invoice_date"])
-	if dated.IsZero() {
-		return nil
-	}
-	today := localAccountingDay(now, s.companyLocation(ctx, companyID))
-	invoiceDay := s.accountingDay(ctx, companyID, dated, true)
-	daysOld := int(today.Sub(invoiceDay).Hours() / 24)
-	if daysOld < 0 {
-		daysOld = 0
-	}
-	if policy := evaluateCreditNotePolicy(ctx, conv.ToFloat64(data["total"]), daysOld, conv.AsString(data["reason"])); policy.usedLogic && !policy.allowed {
-		msg := "credit note is not allowed under company credit-note policy"
-		if policy.reason != "" {
-			msg += " (" + strings.ReplaceAll(policy.reason, "_", " ") + ")"
-		}
-		return apperr.Validation(msg)
-	}
-	if invoiceDay.Before(today.AddDate(0, 0, -settings.CreditNoteWindowDays)) {
-		return apperr.Validation(fmt.Sprintf(
-			"this invoice is more than %d days old; the company takes credit notes within %d days of the invoice (Settings, Sales & CRM)",
-			settings.CreditNoteWindowDays, settings.CreditNoteWindowDays))
-	}
-	return nil
+	return paymentTermDays(terms)
 }
 
 // refuseBlockedInvoiceCustomer refuses issuing a sales invoice to a customer
@@ -171,6 +228,10 @@ const supervisorLevel = 4
 // such orders; when it sends them for approval, a supervisor or above may
 // issue it (they are the approvers) and anyone else is refused. A
 // subscription's renewal is not checked (billsCustomerSubscription).
+//
+// A sales.credit_check rule of the company's own decides instead of the limit
+// itself, whether or not the setting is on, and about customers without a limit
+// too, as on a sales order.
 func (s *DefaultService) checkSalesInvoiceCredit(ctx context.Context, doc map[string]any, kind invoicekind.Kind) error {
 	if kind != invoicekind.Sales || strings.TrimSpace(conv.AsString(doc["sales_order_id"])) != "" ||
 		s.billsCustomerSubscription(ctx, doc) {
@@ -185,8 +246,24 @@ func (s *DefaultService) checkSalesInvoiceCredit(ctx context.Context, doc map[st
 		return err
 	}
 	settings, err := salessettings.Load(ctx, s.Repo(), resolved.CompanyID)
-	if err != nil || !settings.CreditCheckInvoices {
+	if err != nil {
 		return err
+	}
+	own := ownRule(ctx, salesCreditCheckLogicKey)
+	if !own && !settings.CreditCheckInvoices {
+		return nil
+	}
+	if own {
+		// The balance refresh does not repeat a rule's decision, so the customer
+		// is locked for it and two invoices issued at once are judged in turn.
+		// The number comes first: every invoice locks its series before its
+		// customer.
+		if err := s.numberInvoice(ctx, doc, kind); err != nil {
+			return err
+		}
+		if err := s.lockInvoiceCustomer(ctx, doc); err != nil {
+			return err
+		}
 	}
 	customer, err := s.Repo().Get(ctx, "Customer", customerID)
 	if err != nil || customer == nil {
@@ -195,8 +272,8 @@ func (s *DefaultService) checkSalesInvoiceCredit(ctx context.Context, doc map[st
 		}
 		return err
 	}
-	limit := conv.ToFloat64(customer["credit_limit"])
-	if limit <= 0 {
+	limit := math.Max(0, conv.ToFloat64(customer["credit_limit"]))
+	if limit == 0 && !own {
 		return nil
 	}
 	owed := conv.ToFloat64(customer["account_balance"])
@@ -207,7 +284,18 @@ func (s *DefaultService) checkSalesInvoiceCredit(ctx context.Context, doc map[st
 		return err
 	}
 	total := fx.toBase(conv.ToFloat64(doc["total"]))
-	if owed+total <= limit {
+	within := limit == 0 || owed+total <= limit
+	approved, ruled, why := within || !settings.CreditCheckInvoices, false, ""
+	if own {
+		overdue, err := s.customerOverdueDays(ctx, resolved, customerID)
+		if err != nil {
+			return err
+		}
+		if answer, reason, ok := askCreditRule(ctx, customer, total, limit, owed, overdue); ok {
+			approved, ruled, why = answer, true, reason
+		}
+	}
+	if approved {
 		return nil
 	}
 	name := strings.TrimSpace(conv.AsString(customer["full_name"]))
@@ -220,13 +308,25 @@ func (s *DefaultService) checkSalesInvoiceCredit(ctx context.Context, doc map[st
 		return err
 	}
 	reason := fmt.Sprintf("this invoice takes %s past their credit limit of %.*f (they owe %.*f)", name, decimals, limit, decimals, owed)
+	switch {
+	case ruled && within && why != "":
+		reason = why
+	case ruled && within:
+		reason = "your credit rule does not approve it for " + name
+	case why != "":
+		reason += ": " + why
+	}
 	if settings.CreditLimitAction == salessettings.CreditActionApproval && callerIsSupervisor(ctx) {
 		return nil
 	}
+	refusal := apperr.Validation("This invoice needs a supervisor: " + reason + ". Save it as a draft for a supervisor to issue, or raise a sales order")
 	if settings.CreditLimitAction == salessettings.CreditActionBlock {
-		return apperr.Validation("This invoice cannot be issued: " + reason)
+		refusal = apperr.Validation("This invoice cannot be issued: " + reason)
 	}
-	return apperr.Validation("This invoice needs a supervisor: " + reason + ". Save it as a draft for a supervisor to issue, or raise a sales order")
+	if ruled {
+		return logicinvoke.Refused(ctx, salesCreditCheckLogicKey, refusal)
+	}
+	return refusal
 }
 
 // callerIsSupervisor: the caller's role ranks supervisor or above.
@@ -240,10 +340,12 @@ func callerIsSupervisor(ctx context.Context) bool {
 // customer's row lock, so two invoices issued at once cannot both slip under
 // the limit: enforced when the company checks credit on invoices, except for
 // a supervisor where over-limit sales go to approval (they are the
-// approvers). The refresh used to refuse every over-limit invoice, which
-// undid both the setting and the supervisor's issue.
+// approvers), and except where a rule of the company's own decides: it was
+// asked under that lock and may allow more than the limit. The refresh used to
+// refuse every over-limit invoice, which undid both the setting and the
+// supervisor's issue.
 func (s *DefaultService) invoiceCreditLimitEnforced(ctx context.Context, row map[string]any) bool {
-	if !invoiceEnforcesCreditLimit(row) || s.billsCustomerSubscription(ctx, row) {
+	if !invoiceEnforcesCreditLimit(row) || s.billsCustomerSubscription(ctx, row) || ownRule(ctx, salesCreditCheckLogicKey) {
 		return false
 	}
 	settings, err := salessettings.Load(ctx, s.Repo(), conv.AsString(row["company_id"]))

@@ -8,6 +8,7 @@ import { Timestamp } from '@erp/components/Timestamp';
 import { recordPath, requestLabel } from '../lib/approvalChain';
 import type { InboxRequest } from '../lib/approvalInbox';
 import { ChainProgress } from './ChainProgress';
+import { RequestSourceNote } from './RequestSourceNote';
 
 type ChipTone = 'good' | 'bad' | 'warn' | 'muted';
 
@@ -140,9 +141,13 @@ export function RequestCard({
           </Link>
         )}
       </div>
+      {request.message && (
+        <p className={cn(chromeText.sm, 'm-0 break-words text-ink')}>{request.message}</p>
+      )}
       {request.progress && (
         <ChainProgress progress={request.progress} now={now} compact={compact} />
       )}
+      {request.source && <RequestSourceNote source={request.source} />}
       {lastReason && (
         <p className={cn(chromeText.xs, 'text-ink2')}>
           <span className="text-ink3">{`Stage ${lastReason.stage} said: `}</span>

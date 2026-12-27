@@ -12,6 +12,7 @@ import (
 	"github.com/LinearBits/linear-erp/internal/platform/functions"
 	"github.com/LinearBits/linear-erp/internal/platform/jobs"
 	"github.com/LinearBits/linear-erp/internal/platform/logging"
+	"github.com/LinearBits/linear-erp/internal/platform/membershiprule"
 	"github.com/LinearBits/linear-erp/internal/platform/plugincaps"
 	"github.com/LinearBits/linear-erp/internal/platform/pluginkit"
 )
@@ -40,7 +41,7 @@ func NewModule(deps pluginkit.ServiceDeps, svc service.Service) *CustomersModule
 		merger:   service.NewMerger(deps, repository.NewRepository(deps.DB), svc),
 		asked:    service.NewEnquiries(deps, repository.NewRepository(deps.DB)),
 		segments: segments,
-		mailings: service.NewCampaigns(deps, repository.NewRepository(deps.DB), segments, svc),
+		mailings: service.NewCampaigns(deps, repository.NewRepository(deps.DB), segments),
 		page:     customerpage.New(deps),
 	}
 }
@@ -141,4 +142,5 @@ func (m *CustomersModule) RegisterCapabilities(registry pluginkit.ServiceRegistr
 		pluginkit.BindCapability(plugincaps.CapInvoiceContacts, plugincaps.InvoiceContactsPort(m.contacts)),
 		pluginkit.BindCapability(plugincaps.CapCustomerSegments, plugincaps.CustomerSegmentsPort(m.segments)),
 	)
+	membershiprule.RegisterSpending(m.segments.Spent)
 }

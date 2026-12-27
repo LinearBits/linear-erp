@@ -105,7 +105,7 @@ func registerSettlementFunctions(registry *functions.Registry, runs SettlementAc
 	}, functions.WithPermission("payrollrun", plugincaps.ActionView), functions.WithReadOnly())
 	functions.RegisterTyped(registry, "prepareFinalSettlement", func(ctx context.Context, req payrolltypes.PrepareSettlementRequest) (any, error) {
 		return runs.PrepareSettlement(ctx, req)
-	}, functions.WithPermission("payrollrun", plugincaps.ActionCreate))
+	}, functions.WithPermission("payrollrun", plugincaps.ActionCreate), functions.WithRecord("Employee", "employee_id"))
 	functions.RegisterTyped(registry, "approveFinalSettlement", func(ctx context.Context, req payrolltypes.SettlementRequest) (any, error) {
 		return runs.ApproveSettlement(ctx, req)
 	}, functions.WithPermission("payrollrun", plugincaps.ActionApprove),
@@ -137,5 +137,5 @@ func registerPayItemFunctions(registry *functions.Registry, runs RunActions) {
 	}, functions.WithPermission("payrollrun", plugincaps.ActionCreate), functions.WithReadOnly())
 	functions.RegisterTyped(registry, "correctPaidHours", func(ctx context.Context, req payrolltypes.CorrectPaidHoursRequest) (any, error) {
 		return runs.CorrectPaidHours(ctx, req)
-	}, functions.WithPermission("payrollrun", plugincaps.ActionCreate))
+	}, functions.WithPermission("payrollrun", plugincaps.ActionCreate), functions.WithRecord("Timesheet", "timesheet_id"))
 }

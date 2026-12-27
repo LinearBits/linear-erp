@@ -143,7 +143,7 @@ func (s *DefaultService) RefundBooking(ctx context.Context, req plugincaps.Booki
 			Lines: []CreditNoteLineInput{{Line: billed.Line, Quantity: 1, Amount: &give}},
 		})
 		if err != nil {
-			return nil, err
+			return nil, managerHasTo("refund this booking", err)
 		}
 		return &plugincaps.BookingRefunded{ID: note.CreditNoteID, Number: note.CreditNoteNumber, Currency: note.Currency, Total: note.Total}, nil
 	}

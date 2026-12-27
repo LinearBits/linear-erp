@@ -21,6 +21,8 @@ import (
 //     never deleted. A shift never moves to another schedule.
 //   - One employee never holds two overlapping live shifts: the database
 //     rejects it (shifts_employee_no_overlap), including concurrent writes.
+//   - A company's own scheduling.roster_policy binds: a shift that breaks one of
+//     its limits is not saved, nor is a schedule holding one published.
 
 // ConfigureSchedule installs the schedule hooks on its generic CRUD config.
 func (s *Service) ConfigureSchedule(cfg *crud.EntityConfig) {
@@ -150,8 +152,8 @@ func NormalizeShiftUpdate(_ context.Context, data map[string]any) error {
 	return normalizeShiftFields(data, true)
 }
 
-// BeforeShiftCreate validates a new shift against its locked schedule and
-// gives it the schedule's status.
+// BeforeShiftCreate validates a new shift against its locked schedule and the
+// company's own roster rule, and gives it the schedule's status.
 func (s *Service) BeforeShiftCreate(ctx context.Context, doc map[string]any) error {
 	port, err := s.port(ctx)
 	if err != nil {
@@ -174,12 +176,21 @@ func (s *Service) BeforeShiftCreate(ctx context.Context, doc map[string]any) err
 	if err := requireSchedulableEmployee(ctx, port, doc); err != nil {
 		return err
 	}
+	shift, err := workShiftOf(doc)
+	if err != nil {
+		return err
+	}
+	shift.ID = coverShiftID
+	if err := requireRosterPolicyForShift(ctx, port, schedule, shift); err != nil {
+		return err
+	}
 	doc["status"] = status
 	return nil
 }
 
-// BeforeShiftUpdate validates a shift edit against the stored shift and its
-// locked schedule.
+// BeforeShiftUpdate validates a shift edit against the stored shift, its
+// locked schedule and, when who works or when changed, the company's own
+// roster rule.
 func (s *Service) BeforeShiftUpdate(ctx context.Context, id string, doc map[string]any) error {
 	port, err := s.port(ctx)
 	if err != nil {
@@ -202,7 +213,25 @@ func (s *Service) BeforeShiftUpdate(ctx context.Context, id string, doc map[stri
 	if err := checkShiftInSchedule(doc, schedule); err != nil {
 		return err
 	}
-	return requireSchedulableEmployee(ctx, port, doc)
+	if err := requireSchedulableEmployee(ctx, port, doc); err != nil {
+		return err
+	}
+	shift, err := workShiftOf(doc)
+	if err != nil {
+		return err
+	}
+	shift.ID = id
+	// A note or a location on a shift from before the rule must stay editable.
+	if before, err := workShiftOf(stored); err == nil && sameWork(before, shift) {
+		return nil
+	}
+	return requireRosterPolicyForShift(ctx, port, schedule, shift)
+}
+
+// sameWork reports whether two versions of a shift have the same employee
+// working the same time in the same role.
+func sameWork(a, b WorkShift) bool {
+	return a.EmployeeID == b.EmployeeID && a.Start.Equal(b.Start) && a.End.Equal(b.End) && a.Role == b.Role
 }
 
 // BeforeShiftDelete allows deleting draft shifts only.

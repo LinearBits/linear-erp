@@ -16,6 +16,7 @@ import (
 	"github.com/LinearBits/linear-erp/internal/platform/db"
 	apperr "github.com/LinearBits/linear-erp/internal/platform/errors"
 	"github.com/LinearBits/linear-erp/internal/platform/logicengine/route"
+	"github.com/LinearBits/linear-erp/internal/platform/logicinvoke"
 	"github.com/LinearBits/linear-erp/internal/platform/plugincaps"
 	"github.com/LinearBits/linear-erp/internal/platform/tenant"
 )
@@ -25,33 +26,28 @@ import (
 // published approval rule (approval.route, which carries the purchase order
 // rows) names its approver, or approves it outright. Either way the
 // approval request is created with the order, its approvers decide it in the
-// Approvals inbox, and their decision moves the order (applyChainOutcome).
-func (s *DomainService) routeForApproval(ctx context.Context, data map[string]any) error {
+// Approvals inbox, and their decision moves the order (applyChainOutcome). They
+// also read what the company's own purchasing policy said of the order.
+func (s *DomainService) routeForApproval(ctx context.Context, data map[string]any, policy poPolicyResult) error {
 	scope := tenant.FromContext(ctx)
 	amount, err := s.approvalAmount(ctx, data)
 	if err != nil {
 		return err
 	}
+	reference := conv.AsString(data["order_number"])
+	if policy.own {
+		reference += policy.because()
+	}
 	routed, err := route.SubmitEntityApproval(ctx, s.deps.CRUD, approvalchain.RecordPurchaseOrder, conv.AsString(data["id"]),
-		conv.AsString(data["order_number"]), amount, scope.Role)
+		reference, amount, scope.Role)
 	if err != nil {
 		return err
 	}
 	if conv.AsString(routed["status"]) != approvalchain.StatusApproved {
 		return nil
 	}
-	// The rules approve the order outright: nobody is asked, and the policy
-	// is recorded as its approver.
-	if err := s.applyApproval(ctx, data); err != nil {
-		return err
-	}
-	data["approved_by"] = purchaseOrderPolicyApprover
-	return nil
+	return s.approveByRule(ctx, data, route.ApprovalRouteLogicKey)
 }
-
-// purchaseOrderPolicyApprover is approved_by of an order the approval rules
-// approved without asking anyone.
-const purchaseOrderPolicyApprover = "policy:" + route.ApprovalRouteLogicKey
 
 // What a direct approve of an order does (ApproveOutcome).
 const (
@@ -68,14 +64,15 @@ const (
 // routing a submission follows: when the rules approve the order outright,
 // or the caller is a company administrator nobody else could approve it for,
 // the order is approved now; when the routing names another approver,
-// approving submits the order for approval instead. An order waiting for its
-// approval request is decided in the Approvals inbox, never here.
+// approving submits the order for approval instead. Either way the company's
+// own purchasing policy can hold it back. An order waiting for its approval
+// request is decided in the Approvals inbox, never here.
 func (s *DomainService) approve(ctx context.Context, data map[string]any) error {
 	switch strings.ToLower(conv.AsString(data["status"])) {
 	case "draft", "submitted":
 	default:
 		// Says why the order cannot be approved.
-		return s.applyApproval(ctx, data)
+		return s.approveOrder(ctx, data, approving{})
 	}
 	outcome, err := s.approveOutcome(ctx, data, true)
 	if err != nil {
@@ -88,14 +85,15 @@ func (s *DomainService) approve(ctx context.Context, data map[string]any) error 
 		if strings.EqualFold(conv.AsString(data["status"]), "submitted") {
 			// A submitted order no request waits for (it lost its request) is
 			// routed again.
-			if _, err := s.checkOrderable(ctx, data); err != nil {
+			items, err := s.checkOrderable(ctx, data)
+			if err != nil {
 				return err
 			}
-			return s.routeForApproval(ctx, data)
+			return s.routeByPolicy(ctx, data, items)
 		}
 		return s.submit(ctx, data)
 	}
-	return s.applyApproval(ctx, data)
+	return s.applyDirectApproval(ctx, data)
 }
 
 func errWaitingForApprovers() error {
@@ -261,13 +259,20 @@ func (s *DomainService) refusePendingDecision(ctx context.Context, data map[stri
 // approvers are the authority, so no purchase order permission is asked.
 func (s *DomainService) applyChainOutcome(ctx context.Context, purchaseOrderID, decision, reason string) error {
 	actions := map[string]crud.ActionFunc{
-		approvalchain.StatusApproved: s.applyApproval,
-		approvalchain.StatusRejected: func(ctx context.Context, data map[string]any) error {
-			if err := s.applyRejection(ctx, data); err != nil {
+		approvalchain.StatusApproved: func(ctx context.Context, data map[string]any) error {
+			ctx, decisions := logicinvoke.WithDecisions(ctx)
+			given, err := s.decidesBudgetRequest(ctx, purchaseOrderID)
+			if err != nil {
 				return err
 			}
-			data["rejection_reason"] = strings.TrimSpace(reason)
+			if err := s.approveOrder(ctx, data, approving{budgetApproved: given}); err != nil {
+				return err
+			}
+			keepDecisions(data, decisions)
 			return nil
+		},
+		approvalchain.StatusRejected: func(ctx context.Context, data map[string]any) error {
+			return s.applyRejection(ctx, data, reason)
 		},
 	}
 	_, err := crud.ApplyEntityActionLocked(ctx, s.deps, crud.ApplyActionConfig{

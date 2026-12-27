@@ -1,87 +1,89 @@
 import { useMemo } from 'react';
 import { BookOpenIcon } from 'lucide-react';
-import { EmptyState, Skeleton } from '@linearbits/sdk/ui';
-import { useModuleTitle } from '@erp/components/registryContext';
-import { countOf, formatCount } from '@erp/kit/format';
-import { useErpResource } from '@erp-platform/api/useErpResource';
-import { KpiStripSkeleton, LoadFailed as RefreshFailed } from '@erp/components/CommerceBlocks';
+import { Navigate, useNavigate } from 'react-router-dom';
+import { Btn, chromeText, cn, EmptyState, Notice } from '@linearbits/sdk/ui';
+import { ruleStudioPath } from '@erp/components/automationIndex';
+import { ButtonLink } from '@erp/components/ButtonLink';
+import { LoadFailed as PartFailed } from '@erp/components/CommerceBlocks';
 import { ErpPage } from '@erp/components/ErpPage';
-import { KpiRow, LoadFailed, NoMatches, SearchField } from '@erp/components/HubParts';
+import { NoMatches, SearchField } from '@erp/components/HubParts';
 import { NewButton } from '@erp/components/NewButton';
-import { ErpGrid, ErpSection, ErpStack, ErpSwitch, ErpToolbar } from '@erp/components/PageKit';
+import { ErpSection, ErpStack, ErpToolbar } from '@erp/components/PageKit';
 import { RefreshButton } from '@erp/components/RefreshButton';
+import { useModuleTitle } from '@erp/components/registryContext';
 import { Segments, type SegmentOption } from '@erp/components/Segments';
-import { StatTile, StatTileSkeleton } from '@erp/components/charts/StatParts';
 import { erpModulePath } from '@erp/erpPaths';
-import { useErpCan } from '@erp/hooks/useErpSession';
 import { useQueryParam, useQueryText } from '@erp/hooks/useQueryParam';
-import { useScreenPref } from '@erp/hooks/useScreenPref';
-import {
-  catalogStats,
-  filterRules,
-  groupByModule,
-  sortByTitle,
-  templatesByKey,
-  type LogicRule,
-  type SourceFilter,
-} from '../lib/logicCatalog';
-import {
-  fetchLogicCatalog,
-  fetchLogicTemplates,
-  LOGIC_CATALOG_KEY,
-  LOGIC_TEMPLATES_KEY,
-} from '../lib/logicStudio';
-import { RuleCard, RuleSheet } from '../components/RuleParts';
+import { countOf } from '@erp/kit/format';
+import { useErpResource } from '@erp-platform/api/useErpResource';
+import { RuleRow } from '../components/RuleParts';
+import { useAutomationChangeSync } from '../lib/automationCatalog';
+import { groupByApp, OWN_TABLES_TITLE, ruleAppTitle, type LogicRule } from '../lib/logicCatalog';
+import { fetchLogicCatalog, LOGIC_CATALOG_KEY, refreshRules } from '../lib/logicStudio';
+import { listPendingRuleChanges, PENDING_RULES_KEY } from '../lib/logicStudioApproval';
+import { newRuleState, type NewRule } from '../lib/newRule';
+import { countRules, filterRules, type RuleShow } from '../lib/ruleStanding';
+import { CreateCustomTableSheet } from './CreateCustomTableSheet';
+import { LogicAddRuleSheet } from './LogicAddRuleSheet';
+import { RuleCatalogGate } from './RuleCatalogGate';
+import { useRuleAccess } from './useRuleAccess';
 
-const RULE_GRID_MIN = '17rem';
-const SOURCES: readonly SourceFilter[] = ['company', 'tenant', 'platform'];
+const SHOWS: readonly RuleShow[] = ['own', 'erp', 'draft'];
+const SHOW_LABELS: Readonly<Record<RuleShow, string>> = {
+  '': 'All',
+  own: 'Yours',
+  erp: 'Standard',
+  draft: 'Not published',
+};
+
+/** `?new=` words that choose no place: a rule anywhere, one as a tree, a table for workflows. */
+const ANYWHERE = 'rule';
+const AS_TREE = 'tree';
+const FOR_WORKFLOWS = 'custom';
+
+const NO_RULES: readonly LogicRule[] = [];
 
 /**
- * `/erp/workflow/logic`: the business rules the ERP runs (pricing, promotion
- * stacking, till checks…), whose version is live for this company, and the
- * starter templates for each (`GET /logic/catalog`, `GET /logic/templates`).
- * Read-only.
+ * `/erp/workflow/logic`: every business rule by app, when it is asked and
+ * whose version decides. A rule of the company's own is added here;
+ * `?new=<place>` opens the sheet for it, with the place chosen.
  */
 export default function LogicCatalogPage() {
-  const can = useErpCan();
-  const mayEdit = can('workflowlogic:edit');
-  const [source, setSource] = useQueryParam<SourceFilter>('source', '', { allowed: SOURCES });
-  const [query, setQuery] = useQueryText('q');
-  const [openKey, setOpenKey] = useQueryParam('rule', '');
-  const [grouped, setGrouped] = useScreenPref<boolean>('group-by-module', true);
+  const navigate = useNavigate();
+  const may = useRuleAccess();
   const moduleTitle = useModuleTitle();
+  const [show, setShow] = useQueryParam<RuleShow>('show', '', { allowed: SHOWS });
+  const [query, setQuery] = useQueryText('q');
+  const [ruleKey] = useQueryParam('rule', '');
+  const [adding, setAdding] = useQueryParam('new', '');
   const catalog = useErpResource(LOGIC_CATALOG_KEY, fetchLogicCatalog);
-  const templates = useErpResource(LOGIC_TEMPLATES_KEY, fetchLogicTemplates);
-  const rules = useMemo(() => catalog.data ?? [], [catalog.data]);
-  const stats = useMemo(() => catalogStats(rules), [rules]);
-  const moduleCount = useMemo(() => new Set(rules.map((r) => r.module)).size, [rules]);
-  const byKey = useMemo(() => templatesByKey(templates.data ?? []), [templates.data]);
-  const matching = useMemo(() => filterRules(rules, source, query), [rules, source, query]);
-  const groups = useMemo(() => (grouped ? groupByModule(matching) : []), [grouped, matching]);
-  const flat = useMemo(() => (grouped ? [] : sortByTitle(matching)), [grouped, matching]);
-  const openRule = rules.find((r) => r.key === openKey) ?? null;
+  const pending = useErpResource(PENDING_RULES_KEY, listPendingRuleChanges);
+  useAutomationChangeSync(refreshRules);
 
-  const showAll = () => {
-    setQuery('');
-    setSource('');
+  const rules = catalog.data ?? NO_RULES;
+  const groups = useMemo(
+    () => groupByApp(filterRules(rules, show, query, ruleAppTitle(moduleTitle)), moduleTitle),
+    [rules, show, query, moduleTitle],
+  );
+  const waiting = useMemo(
+    () => new Set(pending.data?.map((change) => change.ruleKey)),
+    [pending.data],
+  );
+
+  if (ruleKey) return <Navigate to={ruleStudioPath(ruleKey)} replace />;
+
+  const shows: readonly SegmentOption<RuleShow>[] = (['', ...SHOWS] as const).map((value) => ({
+    value,
+    label: SHOW_LABELS[value],
+    count: countRules(rules, value),
+  }));
+  const stopAdding = () => setAdding('');
+  const write = (key: string, rule: NewRule) =>
+    void navigate(ruleStudioPath(key), { state: newRuleState(rule) });
+  const reload = () => {
+    catalog.reload();
+    pending.reload();
   };
-
-  const sourceOptions: readonly SegmentOption<SourceFilter>[] = [
-    { value: '', label: 'All', count: stats.total },
-    { value: 'company', label: 'Company', count: stats.company, tone: 'accent' },
-    { value: 'tenant', label: 'Workspace', count: stats.tenant, tone: 'good' },
-    { value: 'platform', label: 'LinearBits', count: stats.platform, tone: 'neutral' },
-  ];
-
-  const ruleCards = (list: readonly LogicRule[]) =>
-    list.map((rule) => (
-      <RuleCard
-        key={rule.key}
-        rule={rule}
-        templateCount={byKey.get(rule.key)?.length ?? 0}
-        onOpen={() => setOpenKey(rule.key)}
-      />
-    ));
 
   return (
     <ErpPage
@@ -89,52 +91,47 @@ export default function LogicCatalogPage() {
       icon={BookOpenIcon}
       eyebrow="Workflows"
       title="Business rules"
-      description="The decision rules pricing, promotions and the till follow, whose version runs for this company, and the starter templates for each."
+      description="What the ERP asks before it saves, prices or allows something, and what it answers. Change a standard rule, or add one of your own."
       actions={
         <RefreshButton
-          loading={catalog.loading || templates.loading}
-          onClick={() => {
-            catalog.reload();
-            templates.reload();
-          }}
-          updatedAt={[catalog.updatedAt, templates.updatedAt]}
+          loading={catalog.loading || pending.loading}
+          onClick={reload}
+          updatedAt={[catalog.updatedAt, pending.updatedAt]}
         />
       }
     >
       <ErpStack>
-        {catalog.data ? (
-          <KpiRow label="Rule summary" busy={catalog.loading || templates.loading}>
-            <StatTile
-              label="Rules"
-              value={formatCount(stats.total)}
-              hint={countOf(moduleCount, 'module')}
-            />
-            <StatTile
-              label="Company versions"
-              value={formatCount(stats.company)}
-              hint="Changed for this company"
-              tone={stats.company > 0 ? 'good' : 'neutral'}
-            />
-            <StatTile
-              label="Not published"
-              value={formatCount(stats.unpublished)}
-              hint="Drafts or pending changes"
-              tone={stats.unpublished > 0 ? 'warn' : 'neutral'}
-            />
-            {templates.data || templates.error ? (
-              <StatTile
-                label="Starter templates"
-                value={templates.error ? '—' : formatCount(templates.data?.length ?? 0)}
-                hint="Platform, workspace and saved"
-              />
-            ) : (
-              <StatTileSkeleton />
-            )}
-          </KpiRow>
-        ) : (
-          !catalog.error && <KpiStripSkeleton count={4} />
+        {waiting.size > 0 && (
+          <Notice
+            compact
+            badge="Waiting"
+            badgeTone="warning"
+            title={`${countOf(waiting.size, 'change')} ${waiting.size === 1 ? 'waits' : 'wait'} for approval`}
+            description="What decides now keeps deciding until then."
+            actions={
+              <ButtonLink size="xs" to={erpModulePath('workflow', 'logic-changes')}>
+                See what waits
+              </ButtonLink>
+            }
+          />
         )}
-
+        {adding && !may.edit && (
+          <Notice
+            compact
+            badge="Not allowed"
+            badgeTone="warning"
+            title="Your role does not let you add rules"
+            description="Ask an administrator for the permission to edit business rules."
+          />
+        )}
+        {pending.error && (
+          <PartFailed
+            quiet
+            what="the changes that wait for approval"
+            error={pending.error}
+            onRetry={pending.reload}
+          />
+        )}
         <ErpToolbar
           label="Find rules"
           sticky
@@ -144,104 +141,94 @@ export default function LogicCatalogPage() {
               <SearchField
                 label="Search rules"
                 printLabel="Search"
-                placeholder="Search rules…"
+                placeholder="Try “discount” or “till”"
                 value={query}
                 onChange={setQuery}
                 onClear={() => setQuery('')}
                 className="w-full sm:w-64"
                 slashFocus
               />
-              <Segments<SourceFilter>
-                label="Live version"
-                options={sourceOptions}
-                value={source}
-                onChange={setSource}
+              <Segments<RuleShow>
+                label="Which rules"
+                options={shows}
+                value={show}
+                onChange={setShow}
               />
             </>
           }
           end={
-            <>
-              <ErpSwitch
-                label="Group by module"
-                checked={grouped}
-                onChange={setGrouped}
-                data-print="hide"
-              />
-              {mayEdit && (
-                <span data-print="hide">
-                  <NewButton
-                    noun="custom table"
-                    to={`${erpModulePath('workflow', 'logic-studio')}?new=custom`}
-                  />
-                </span>
-              )}
-            </>
+            may.edit && (
+              <span data-print="hide" className="flex flex-wrap items-center gap-2">
+                <Btn variant="ghost" onClick={() => setAdding(FOR_WORKFLOWS, { push: true })}>
+                  New table for workflows
+                </Btn>
+                <NewButton label="Add a rule" onClick={() => setAdding(ANYWHERE, { push: true })} />
+              </span>
+            )
           }
         />
-
-        {catalog.error && catalog.data && (
-          <RefreshFailed
-            quiet
-            what="the latest rule catalog"
-            error={catalog.error}
-            onRetry={catalog.reload}
-          />
-        )}
-        {catalog.error && !catalog.data ? (
-          <LoadFailed
-            title="Could not load the rule catalog"
-            error={catalog.error}
-            onRetry={catalog.reload}
-          />
-        ) : !catalog.data ? (
-          <ErpGrid min={RULE_GRID_MIN} role="status" label="Loading rules">
-            {Array.from({ length: 6 }, (_, i) => (
-              <Skeleton key={i} className="h-28" />
-            ))}
-          </ErpGrid>
-        ) : rules.length === 0 ? (
-          <EmptyState
-            className="py-10"
-            icon={<BookOpenIcon />}
-            title="No business rules"
-            hint="This workspace runs no configurable rules yet."
-          />
-        ) : matching.length === 0 ? (
-          <NoMatches
-            query={query}
-            {...(query.trim() ? {} : { title: 'No rule has this live version' })}
-            hint="Try another search or live version."
-            onClear={showAll}
-          />
-        ) : grouped ? (
-          groups.map((group) => (
-            <ErpSection
-              key={group.module}
-              id={`logic-${group.module}`}
-              title={group.module === 'custom' ? 'Custom tables' : moduleTitle(group.module)}
-              count={group.rules.length}
-              padded
-            >
-              <ErpGrid
-                as="ul"
-                min={RULE_GRID_MIN}
-                label={`${group.module === 'custom' ? 'Custom tables' : moduleTitle(group.module)} rules`}
+        <RuleCatalogGate catalog={catalog}>
+          {rules.length === 0 ? (
+            <EmptyState
+              className="py-10"
+              icon={<BookOpenIcon />}
+              title="No business rules"
+              hint="The apps that are turned on ask none yet."
+            />
+          ) : groups.length === 0 ? (
+            <NoMatches
+              query={query}
+              {...(query.trim() ? {} : { title: `No rule under “${SHOW_LABELS[show]}”` })}
+              hint="Try other words, or look at all rules."
+              onClear={() => {
+                setQuery('');
+                setShow('');
+              }}
+            />
+          ) : (
+            groups.map((group) => (
+              <ErpSection
+                key={group.title}
+                id={`rules-${group.rules[0]?.module ?? ''}`}
+                title={group.title}
+                count={group.rules.length}
               >
-                {ruleCards(group.rules)}
-              </ErpGrid>
-            </ErpSection>
-          ))
-        ) : (
-          <ErpGrid as="ul" min={RULE_GRID_MIN} label="Business rules">
-            {ruleCards(flat)}
-          </ErpGrid>
-        )}
+                {group.title === OWN_TABLES_TITLE && (
+                  <p className={cn(chromeText.xs, 'm-0 px-3 py-2 text-ink3')}>
+                    They decide only where a workflow asks them.
+                  </p>
+                )}
+                <ul
+                  aria-label={`${group.title}: rules`}
+                  className="m-0 list-none divide-y divide-edge p-0"
+                >
+                  {group.rules.map((rule) => (
+                    <RuleRow key={rule.key} rule={rule} waiting={waiting.has(rule.key)} />
+                  ))}
+                </ul>
+              </ErpSection>
+            ))
+          )}
+        </RuleCatalogGate>
       </ErpStack>
-      <RuleSheet
-        rule={openRule}
-        templates={openRule ? (byKey.get(openRule.key) ?? []) : []}
-        onClose={() => setOpenKey('')}
-      />
+      {may.edit && adding === FOR_WORKFLOWS && catalog.data && (
+        <CreateCustomTableSheet
+          takenKeys={new Set(rules.map((rule) => rule.key))}
+          onCreate={write}
+          onClose={stopAdding}
+        />
+      )}
+      {may.edit && adding !== '' && adding !== FOR_WORKFLOWS && (
+        <LogicAddRuleSheet
+          key={adding}
+          place={adding === ANYWHERE || adding === AS_TREE ? '' : adding}
+          startShape={adding === AS_TREE ? 'tree' : 'table'}
+          rules={rules}
+          onAdd={write}
+          onOpenRule={(key) => void navigate(ruleStudioPath(key))}
+          onClose={stopAdding}
+        />
+      )}
     </ErpPage>
   );
 }

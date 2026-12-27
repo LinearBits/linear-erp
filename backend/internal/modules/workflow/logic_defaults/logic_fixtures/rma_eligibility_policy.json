@@ -25,7 +25,7 @@
       "days_since_purchase": 15,
       "item_count": 1,
       "total_amount": 200,
-      "reason_code": "changed_mind",
+      "reason_code": "",
       "item_condition": "opened"
     },
     "expected": {
@@ -43,8 +43,8 @@
       "days_since_purchase": 120,
       "item_count": 1,
       "total_amount": 80,
-      "reason_code": "changed_mind",
-      "item_condition": "unopened"
+      "reason_code": "",
+      "item_condition": "new"
     },
     "expected": {
       "allowed": false,
@@ -60,8 +60,8 @@
       "days_since_purchase": 10,
       "item_count": 2,
       "total_amount": 120,
-      "reason_code": "changed_mind",
-      "item_condition": "unopened"
+      "reason_code": "",
+      "item_condition": "new"
     },
     "expected": {
       "allowed": true,

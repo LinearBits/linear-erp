@@ -72,7 +72,8 @@ func (s *DefaultService) CreateLeaveRequest(
 		if err != nil {
 			return err
 		}
-		return s.routeLeaveApproval(txCtx, row)
+		row, err = s.routeLeaveApproval(txCtx, row)
+		return err
 	})
 	if err != nil {
 		return nil, err

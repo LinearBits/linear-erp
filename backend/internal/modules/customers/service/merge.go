@@ -32,6 +32,7 @@ const balanceSlack = 0.015
 
 // Merger makes two cards of the same customer one.
 type Merger struct {
+	crud    plugincaps.CRUDPort
 	records *entityaccess.Service
 	store   *repository.PostgresRepository
 	pool    dbpkg.Pool
@@ -48,7 +49,7 @@ type Merger struct {
 func NewMerger(deps pluginkit.ServiceDeps, store *repository.PostgresRepository, customers Service) *Merger {
 	publish, _ := customers.(eventPublisher)
 	return &Merger{
-		records: entityaccess.FromDeps(deps), store: store, pool: deps.DB, tx: deps.TxMgr,
+		crud: deps.CRUD, records: entityaccess.FromDeps(deps), store: store, pool: deps.DB, tx: deps.TxMgr,
 		authz: pluginkit.AuthorizationFromRegistry(deps.Registry), audit: deps.Audit, publish: publish,
 		receivables: func(ctx context.Context) (plugincaps.FinanceReceivablesPort, bool, error) {
 			return pluginkit.ResolveOptional(ctx, deps.Registry, pluginkit.FinanceReceivablesCapability)
@@ -256,7 +257,7 @@ func (m *Merger) join(ctx context.Context, pair customermerge.Pair, late bool) (
 		if err := addsUp(before, after); err != nil {
 			return err
 		}
-		return m.announce(ctx, pair)
+		return m.announce(ctx, pair, !before[1].Archived)
 	})
 	if err != nil || done {
 		return result, err
@@ -307,17 +308,18 @@ func addsUp(before, after [2]repository.MergeCard) error {
 	return nil
 }
 
-func (m *Merger) announce(ctx context.Context, pair customermerge.Pair) error {
-	if m.publish == nil {
-		return nil
+// announce tells what became of the two cards. The joined one names the kept one
+// in merged_into_id.
+func (m *Merger) announce(ctx context.Context, pair customermerge.Pair, archived bool) error {
+	if _, err := announceCustomer(ctx, m.crud, pair.Keep); err != nil {
+		return err
+	}
+	joined, err := announceCustomer(ctx, m.crud, pair.Joined)
+	if err != nil || !archived || m.publish == nil {
+		return err
 	}
 	scope := tenant.FromContext(ctx)
-	for _, id := range []string{pair.Keep, pair.Joined} {
-		if err := m.publish.PublishEventTx(ctx, events.CustomerUpdated, scope.TenantID, scope.CompanyID, id, map[string]any{"id": id}); err != nil {
-			return err
-		}
-	}
-	return nil
+	return m.publish.PublishEventTx(ctx, events.EntityArchived, scope.TenantID, scope.CompanyID, pair.Joined, joined)
 }
 
 // Doubles finds customers that look like the same one. A detail the caller's

@@ -17,6 +17,7 @@ type tipRow struct {
 	ID       string
 	Amount   decimal.Decimal
 	Currency string
+	SaleID   string
 }
 
 // payoutSummary is a payout already recorded under a payout id.
@@ -45,10 +46,11 @@ type paidMark struct {
 type payoutStore interface {
 	lockUnpaid(ctx context.Context, tenantID, companyID, employeeID string, upTo time.Time) ([]tipRow, error)
 	lockPayout(ctx context.Context, tenantID, companyID, payoutID string) (payoutSummary, bool, error)
-	markPaid(ctx context.Context, m paidMark) error
+	// markPaid returns the entries as they are once paid.
+	markPaid(ctx context.Context, m paidMark) ([]map[string]any, error)
 	// setPayoutJournal links a deferred payout journal to the payout's paid
-	// entries that have none yet and returns how many it changed.
-	setPayoutJournal(ctx context.Context, tenantID, companyID, payoutID, journalID string) (int64, error)
+	// entries that have none yet and returns the ones it changed.
+	setPayoutJournal(ctx context.Context, tenantID, companyID, payoutID, journalID string) ([]map[string]any, error)
 }
 
 type pgPayoutStore struct{}
@@ -67,7 +69,7 @@ func (s pgPayoutStore) lockUnpaid(ctx context.Context, tenantID, companyID, empl
 		return nil, err
 	}
 	rows, err := tx.Query(ctx, `
-		SELECT id, amount::text, COALESCE(currency, '')
+		SELECT id, amount::text, COALESCE(currency, ''), COALESCE(sale_id, '')
 		FROM tip_entries
 		WHERE tenant_id = $1::uuid AND company_id = $2 AND employee_id = $3
 		  AND tip_date <= $4::date AND status = $5 AND NOT COALESCE(voided, false)
@@ -82,7 +84,7 @@ func (s pgPayoutStore) lockUnpaid(ctx context.Context, tenantID, companyID, empl
 	for rows.Next() {
 		var r tipRow
 		var amount string
-		if err := rows.Scan(&r.ID, &amount, &r.Currency); err != nil {
+		if err := rows.Scan(&r.ID, &amount, &r.Currency, &r.SaleID); err != nil {
 			return nil, err
 		}
 		if r.Amount, err = decimal.NewFromString(amount); err != nil {
@@ -142,39 +144,37 @@ func (s pgPayoutStore) lockPayout(ctx context.Context, tenantID, companyID, payo
 	return sum, true, nil
 }
 
-func (s pgPayoutStore) markPaid(ctx context.Context, m paidMark) error {
+// change runs an update of tip entries and returns the entries it changed.
+func (s pgPayoutStore) change(ctx context.Context, update string, args ...any) ([]map[string]any, error) {
 	tx, err := s.tx(ctx)
 	if err != nil {
-		return err
+		return nil, err
 	}
-	tag, err := tx.Exec(ctx, `
+	rows, err := tx.Query(ctx, update+` RETURNING row_to_json(tip_entries.*)`, args...)
+	if err != nil {
+		return nil, err
+	}
+	return pgx.CollectRows(rows, pgx.RowTo[map[string]any])
+}
+
+func (s pgPayoutStore) markPaid(ctx context.Context, m paidMark) ([]map[string]any, error) {
+	paid, err := s.change(ctx, `
 		UPDATE tip_entries
 		SET status = $4, paid_at = now(), paid_by_id = NULLIF($5, ''), payout_id = $6,
 		    payout_method = $7, payout_journal_id = NULLIF($8, ''), updated_at = now(), updated_by_id = NULLIF($5, '')
 		WHERE tenant_id = $1::uuid AND company_id = $2 AND id = ANY($3::text[])`,
 		m.TenantID, m.CompanyID, m.IDs, tipstypes.StatusPaid, m.PaidBy, m.PayoutID, m.Method, m.JournalID)
-	if err != nil {
-		return err
+	if err == nil && len(paid) != len(m.IDs) {
+		err = errors.New("not every locked tip entry was marked paid")
 	}
-	if tag.RowsAffected() != int64(len(m.IDs)) {
-		return errors.New("not every locked tip entry was marked paid")
-	}
-	return nil
+	return paid, err
 }
 
-func (s pgPayoutStore) setPayoutJournal(ctx context.Context, tenantID, companyID, payoutID, journalID string) (int64, error) {
-	tx, err := s.tx(ctx)
-	if err != nil {
-		return 0, err
-	}
-	tag, err := tx.Exec(ctx, `
+func (s pgPayoutStore) setPayoutJournal(ctx context.Context, tenantID, companyID, payoutID, journalID string) ([]map[string]any, error) {
+	return s.change(ctx, `
 		UPDATE tip_entries
 		SET payout_journal_id = $4, updated_at = now()
 		WHERE tenant_id = $1::uuid AND company_id = $2 AND payout_id = $3
 		  AND status = $5 AND payout_journal_id IS NULL`,
 		tenantID, companyID, payoutID, journalID, tipstypes.StatusPaid)
-	if err != nil {
-		return 0, err
-	}
-	return tag.RowsAffected(), nil
 }

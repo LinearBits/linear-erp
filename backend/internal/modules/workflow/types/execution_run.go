@@ -43,6 +43,9 @@ const (
 	TriggerKindERPEvent = "erp_event"
 	TriggerKindHTTP     = "http"
 	TriggerKindSchedule = "schedule"
+	// TriggerKindRecord is the record somebody started the run for, as it was
+	// then.
+	TriggerKindRecord = "record"
 )
 
 // Errors recorded on a run that ended without its executor reporting an outcome.

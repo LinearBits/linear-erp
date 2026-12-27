@@ -7,6 +7,7 @@ import (
 
 	"github.com/LinearBits/linear-erp/internal/platform/approval"
 	apperr "github.com/LinearBits/linear-erp/internal/platform/errors"
+	"github.com/LinearBits/linear-erp/internal/platform/logicinvoke"
 	"github.com/LinearBits/linear-erp/internal/platform/tenant"
 )
 
@@ -29,16 +30,46 @@ func enforcePOSSessionOpenPolicy(
 		requireManager, msg = true, "A supervisor must approve an opening float this large."
 	}
 	policy := evaluatePOSSessionOpenPolicy(ctx, registerID, cashierID, cashierRole, openingFloat, rules)
+	return applyPOSSessionOpenPolicy(ctx, policy, requireManager, msg, registerID, openingFloat, approve)
+}
+
+// enforcePOSSessionReopenPolicy asks the company's own pos.session.open rule
+// when a cashier opens a closed register again through their open session. The
+// opening float of that session was judged when it opened, so Settings → POS
+// and the platform's default rule do not ask a second time.
+func enforcePOSSessionReopenPolicy(
+	ctx context.Context,
+	registerID, cashierID, cashierRole string,
+	openingFloat float64,
+	rules posSettings,
+	approve func() (string, error),
+) error {
+	policy := evaluatePOSSessionOpenPolicy(ctx, registerID, cashierID, cashierRole, openingFloat, rules)
+	if !policy.Own {
+		return nil
+	}
+	return applyPOSSessionOpenPolicy(ctx, policy, false, "", registerID, openingFloat, approve)
+}
+
+func applyPOSSessionOpenPolicy(
+	ctx context.Context,
+	policy posSessionOpenPolicy,
+	requireManager bool,
+	msg, registerID string,
+	openingFloat float64,
+	approve func() (string, error),
+) error {
+	byRule := false
 	if policy.UsedLogic {
 		if !policy.Allowed {
 			msg := policy.RejectionReason
 			if msg == "" {
 				msg = "Session open is not allowed"
 			}
-			return apperr.Validation(msg)
+			return logicinvoke.Refused(ctx, posSessionOpenLogicKey, apperr.Validation(msg))
 		}
 		if policy.RequireManager && !requireManager {
-			requireManager, msg = true, policy.RejectionReason
+			requireManager, byRule, msg = true, true, policy.RejectionReason
 		}
 	}
 	if !requireManager {
@@ -53,12 +84,16 @@ func enforcePOSSessionOpenPolicy(
 			msg = "Manager approval required to open session"
 		}
 		// The reason marker lets the POS ask for a manager approval and retry.
-		return apperr.Validation(msg).WithDetails(map[string]any{
+		refusal := apperr.Validation(msg).WithDetails(map[string]any{
 			"reason":          sessionOpenApprovalRequiredReason,
 			"approval_action": approval.ActionOpenSession,
 			"resource_id":     registerID,
 			"amount":          openingFloat,
 		})
+		if byRule {
+			return logicinvoke.Refused(ctx, posSessionOpenLogicKey, refusal)
+		}
+		return refusal
 	}
 	return nil
 }
@@ -66,31 +101,47 @@ func enforcePOSSessionOpenPolicy(
 const sessionOpenApprovalRequiredReason = "manager_approval_required"
 
 // enforcePOSSessionCloseAmounts applies the pos.session.close policy to the
-// server-derived counted/expected figures. A verified manager approval of this
-// session's variance overrides a block (and stands in for the recount): without
-// it the only way past a blocked shortage was a force-close, which records no
-// count, variance or snapshot at all.
-func enforcePOSSessionCloseAmounts(ctx context.Context, sessionID string, rules posSettings, recountConfirmed, managerApproved bool, counted, expected float64) error {
-	policy := evaluatePOSSessionClosePolicy(ctx, sessionID, counted, expected, rules)
-	if !policy.UsedLogic || managerApproved {
-		return nil
+// server-derived counted/expected figures, and returns the warning a close
+// that may go through carries ("" for none). A verified manager approval of
+// this session's variance overrides a block (and stands in for the recount):
+// without it the only way past a blocked shortage was a force-close, which
+// records no count, variance or snapshot at all.
+//
+// A forced close answers only to a rule of the company's own. The closer's own
+// authority does not lift its block; the approval of another manager does.
+func enforcePOSSessionCloseAmounts(ctx context.Context, sessionID string, rules posSettings, attempt posSessionCloseAttempt, managerApproved bool, counted, expected float64) (string, error) {
+	policy := evaluatePOSSessionClosePolicy(ctx, sessionID, counted, expected, rules, attempt)
+	if !policy.UsedLogic || (attempt.forced && !policy.Own) {
+		return "", nil
+	}
+	if managerApproved {
+		return policy.warning(), nil
 	}
 	if policy.VarianceAction == "block" {
 		msg := policy.RejectionReason
 		if msg == "" {
 			msg = "Session close blocked by cash variance policy"
 		}
+		variance := 0.0
+		if !attempt.drawerUncounted {
+			variance = roundSnapshotMoney(counted - expected)
+		}
 		// The reason marker lets the POS ask a supervisor for this difference and retry.
-		return apperr.Validation(msg).WithDetails(varianceRefusalDetails(sessionCloseApprovalRequiredReason, sessionID, roundSnapshotMoney(counted-expected)))
+		details := varianceRefusalDetails(sessionCloseApprovalRequiredReason, sessionID, variance)
+		if attempt.forced {
+			details["approval_action"] = approval.ActionForceCloseSession
+		}
+		return "", logicinvoke.Refused(ctx, posSessionCloseLogicKey, apperr.Validation(msg).WithDetails(details))
 	}
-	if policy.RequireRecount && !recountConfirmed {
+	if policy.RequireRecount && !attempt.recountConfirmed {
 		msg := policy.RejectionReason
 		if msg == "" {
 			msg = "Cash recount required before closing session"
 		}
-		return apperr.Validation(msg).WithDetails(map[string]any{"reason": sessionCloseRecountRequiredReason})
+		return "", logicinvoke.Refused(ctx, posSessionCloseLogicKey,
+			apperr.Validation(msg).WithDetails(map[string]any{"reason": sessionCloseRecountRequiredReason}))
 	}
-	return nil
+	return policy.warning(), nil
 }
 
 // Reason markers (error.details.reason) the POS reacts to on a refused close.

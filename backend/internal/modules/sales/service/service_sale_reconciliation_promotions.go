@@ -11,6 +11,7 @@ import (
 	"github.com/LinearBits/linear-erp/internal/pkg/money"
 	apperr "github.com/LinearBits/linear-erp/internal/platform/errors"
 	"github.com/LinearBits/linear-erp/internal/platform/logging"
+	"github.com/LinearBits/linear-erp/internal/platform/logicinvoke"
 	"github.com/LinearBits/linear-erp/internal/platform/plugincaps"
 )
 
@@ -59,11 +60,12 @@ func (s *DefaultService) verifySaleAppliedPromotions(
 		})
 	}
 	codes := make([]string, 0, len(claimed))
-	only := make(map[string]bool, len(claimed))
+	only, withCode := make(map[string]bool, len(claimed)), make(map[string]bool, len(claimed))
 	for _, c := range claimed {
 		only[c.PromotionID] = true
 		if c.CouponCode != "" {
 			codes = append(codes, c.CouponCode)
+			withCode[c.PromotionID] = true
 		}
 	}
 	alreadyClaimed, err := salePromotionClaimIDs(ctx, repo, p.TenantID, p.SaleID)
@@ -71,15 +73,17 @@ func (s *DefaultService) verifySaleAppliedPromotions(
 		return 0, nil, nil, err
 	}
 
-	matched, err := s.promos.matchPromotions(ctx, promotionMatchInput{
-		TenantID:       p.TenantID,
-		CompanyID:      p.CompanyID,
-		CustomerID:     p.CustomerID,
-		Channel:        "pos",
-		Items:          lines,
-		CouponCodes:    codes,
-		AlreadyClaimed: alreadyClaimed,
-		Only:           only,
+	matched, policy, err := s.promos.grantPromotions(ctx, promotionMatchInput{
+		TenantID:        p.TenantID,
+		CompanyID:       p.CompanyID,
+		CustomerID:      p.CustomerID,
+		Channel:         saleChannel(p),
+		Items:           lines,
+		CouponCodes:     codes,
+		SaleCoupon:      p.CouponCode,
+		AlreadyClaimed:  alreadyClaimed,
+		Only:            only,
+		ClaimedWithCode: withCode,
 	})
 	if err != nil {
 		return 0, nil, nil, err
@@ -88,24 +92,6 @@ func (s *DefaultService) verifySaleAppliedPromotions(
 	granted := make(map[string]types.PromotionMatch, len(matched.Applied))
 	for _, m := range matched.Applied {
 		granted[m.PromotionID] = m
-	}
-	policy := evaluatePromotionsApplyPolicy(ctx, matched.GoodsTotal, "pos", matched.CustomerGroupID, float64(len(lines)))
-	if !policy.AutoApply {
-		explicitPromoIDs := make(map[string]bool, len(claimed))
-		for _, c := range claimed {
-			if c.CouponCode != "" && c.PromotionID != "" {
-				explicitPromoIDs[c.PromotionID] = true
-			}
-		}
-		kept := make(map[string]types.PromotionMatch, len(granted))
-		for id, m := range granted {
-			if explicitPromoIDs[id] {
-				kept[id] = m
-				continue
-			}
-			matched.Rejected[id] = "promotions are not applied automatically for this cart"
-		}
-		granted = kept
 	}
 	capped, total := capPromotionDiscounts(matched, policy, int32(money.Decimals(p.Currency)))
 	amounts := make(map[string]decimal.Decimal, len(capped))
@@ -126,7 +112,11 @@ func (s *DefaultService) verifySaleAppliedPromotions(
 				slog.String("promotion_id", c.PromotionID),
 				slog.String("reason", reason),
 			)
-			return 0, nil, nil, apperr.Conflict(reason + "; remove it from the cart and try again")
+			refusal := apperr.Conflict(reason + "; remove it from the cart and try again")
+			if rule := matched.refusedBy[c.PromotionID]; rule != "" {
+				return 0, nil, nil, logicinvoke.Refused(ctx, rule, refusal)
+			}
+			return 0, nil, nil, refusal
 		}
 		amount := amounts[c.PromotionID]
 		if !amount.IsPositive() {

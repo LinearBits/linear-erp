@@ -9,6 +9,7 @@ import (
 
 	"github.com/LinearBits/linear-erp/internal/modules/sales/types"
 	"github.com/LinearBits/linear-erp/internal/pkg/conv"
+	"github.com/LinearBits/linear-erp/internal/platform/audit"
 	"github.com/LinearBits/linear-erp/internal/platform/crud"
 	"github.com/LinearBits/linear-erp/internal/platform/db"
 	"github.com/LinearBits/linear-erp/internal/platform/entityplugin"
@@ -146,7 +147,7 @@ func (s *RecurringInvoices) MakeNextInvoice(ctx context.Context, id string) (mad
 		if err := s.repeatSource(ctx, row, payload, due); err != nil {
 			return err
 		}
-		invoice, err := creator.Create(ctx, payload)
+		invoice, err := creator.Create(audit.OnlyCommitted(ctx), payload)
 		if err != nil {
 			return fmt.Errorf("make the invoice of %s: %w", due.Format(time.DateOnly), err)
 		}

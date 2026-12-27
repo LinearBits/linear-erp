@@ -12,11 +12,13 @@ import (
 	"github.com/LinearBits/linear-erp/internal/pkg/conv"
 	"github.com/LinearBits/linear-erp/internal/pkg/defaultwarehouse"
 	"github.com/LinearBits/linear-erp/internal/pkg/inventorysettings"
+	"github.com/LinearBits/linear-erp/internal/platform/crud"
 	"github.com/LinearBits/linear-erp/internal/platform/db"
 	apperr "github.com/LinearBits/linear-erp/internal/platform/errors"
 	"github.com/LinearBits/linear-erp/internal/platform/logging"
 	"github.com/LinearBits/linear-erp/internal/platform/observability"
 	"github.com/LinearBits/linear-erp/internal/platform/plugincaps"
+	"github.com/LinearBits/linear-erp/internal/platform/rulehooks"
 	"github.com/LinearBits/linear-erp/internal/platform/tenant"
 )
 
@@ -473,7 +475,8 @@ func reservationTTL(minutes int) time.Duration {
 
 // settleReservationHolds takes qty from the given holds in order: a hold fully
 // covered gets status (released, or fulfilled when a sale consumed it), a
-// partly covered one keeps the rest active.
+// partly covered one keeps the rest active. The sale was judged itself, so a
+// rule on holds is not asked about the ones it uses up.
 func (s *DefaultService) settleReservationHolds(
 	ctx context.Context,
 	holds []types.StockReservation,
@@ -481,11 +484,18 @@ func (s *DefaultService) settleReservationHolds(
 	status string,
 	now time.Time,
 ) error {
-	ctx = withReservationInternalWrite(ctx)
+	write, usedUp := withReservationInternalWrite(ctx), status == reservationStatusFulfilled
+	if usedUp {
+		write = crud.WithOwnRecordEvent(write)
+	}
 	remaining := qty
 	for i := range holds {
 		if remaining <= 0 {
 			break
+		}
+		before, err := conv.ToSingleMap(holds[i])
+		if err != nil {
+			return err
 		}
 		take := math.Min(holds[i].Quantity, remaining)
 		remaining -= take
@@ -496,7 +506,18 @@ func (s *DefaultService) settleReservationHolds(
 			holds[i].Status = status
 			holds[i].ReleasedAt = &now
 		}
-		if _, err := s.reservations.UpdateTyped(ctx, holds[i].ID, holds[i]); err != nil {
+		after, err := conv.ToSingleMap(holds[i])
+		if err != nil {
+			return err
+		}
+		saved, err := s.reservations.Update(write, holds[i].ID, after)
+		if err != nil {
+			return err
+		}
+		if !usedUp {
+			continue
+		}
+		if err := crud.PublishUpdated(rulehooks.Settled(ctx), "StockReservation", holds[i].ID, before, saved); err != nil {
 			return err
 		}
 	}

@@ -11,10 +11,10 @@ import (
 
 	types "github.com/LinearBits/linear-erp/internal/modules/payroll/types"
 	"github.com/LinearBits/linear-erp/internal/pkg/conv"
-	"github.com/LinearBits/linear-erp/internal/platform/crud"
 	"github.com/LinearBits/linear-erp/internal/platform/db"
 	apperr "github.com/LinearBits/linear-erp/internal/platform/errors"
 	"github.com/LinearBits/linear-erp/internal/platform/plugincaps"
+	"github.com/LinearBits/linear-erp/internal/platform/rulehooks"
 	"github.com/LinearBits/linear-erp/internal/platform/tenant"
 )
 
@@ -93,9 +93,9 @@ func (p *payrollRunPort) saveSettlement(ctx context.Context, scope tenant.Scope,
 	if live == nil {
 		id = uuid.NewString()
 		row["id"], row["tenant_id"], row["company_id"], row["employee_id"], row["status"] = id, scope.TenantID, scope.CompanyID, work.employeeID, types.SettlementDraft
-		_, err = p.crud.Create(ctx, types.EntityFinalSettlement, row)
+		_, err = createRecord(ctx, p.crud, types.EntityFinalSettlement, row)
 	} else {
-		_, err = p.crud.Update(ctx, types.EntityFinalSettlement, id, row)
+		_, err = updateRecord(ctx, p.crud, types.EntityFinalSettlement, live, row)
 	}
 	if err != nil {
 		return "", err
@@ -199,7 +199,8 @@ func (p *payrollRunPort) ApproveSettlement(ctx context.Context, req types.Settle
 				"status": types.PayItemApproved, "approved_by": scope.UserID, "approved_at": now, "created_by_id": row["prepared_by"],
 				"source_type": types.PayItemSourceSettlement, "source_id": id, "source_line": i + 1,
 			}
-			if _, err := p.crud.Create(ctx, types.EntityPayrollPayItem, item); err != nil {
+			// The settlement is what the rules judge, when its status moves below.
+			if _, err := createRecord(rulehooks.Settled(ctx), p.crud, types.EntityPayrollPayItem, item); err != nil {
 				return types.SettlementResult{}, err
 			}
 		}
@@ -243,6 +244,8 @@ func (p *payrollRunPort) CancelSettlement(ctx context.Context, req types.Settlem
 	})
 }
 
+// withdrawSettlementItems cancels the pay items of a settlement. The settlement
+// is what the rules judge, when its status moves.
 func (p *payrollRunPort) withdrawSettlementItems(ctx context.Context, scope tenant.Scope, id, reason string) error {
 	items, err := allRows(ctx, p.crud.ListForUpdate, types.EntityPayrollPayItem, map[string]any{
 		"tenant_id": scope.TenantID, "company_id": scope.CompanyID, "source_type": types.PayItemSourceSettlement, "source_id": id,
@@ -260,10 +263,7 @@ func (p *payrollRunPort) withdrawSettlementItems(ctx context.Context, scope tena
 			continue
 		}
 		patch := map[string]any{"status": types.PayItemCancelled, "reason": "Cancelled: " + reason}
-		if _, err := p.crud.Update(ctx, types.EntityPayrollPayItem, conv.FirstString(item, "id"), patch); err != nil {
-			return err
-		}
-		if err := crud.PublishStatusChange(ctx, types.EntityPayrollPayItem, conv.FirstString(item, "id"), item, patch); err != nil {
+		if _, err := updateRecord(rulehooks.Settled(ctx), p.crud, types.EntityPayrollPayItem, item, patch); err != nil {
 			return err
 		}
 	}
@@ -289,10 +289,7 @@ func (p *payrollRunPort) moveSettlementLeave(ctx context.Context, employeeID str
 
 func (p *payrollRunPort) setSettlementStatus(ctx context.Context, row, patch map[string]any) (types.SettlementResult, error) {
 	id := conv.FirstString(row, "id")
-	if _, err := p.crud.Update(ctx, types.EntityFinalSettlement, id, patch); err != nil {
-		return types.SettlementResult{}, err
-	}
-	if err := crud.PublishStatusChange(ctx, types.EntityFinalSettlement, id, row, patch); err != nil {
+	if _, err := updateRecord(ctx, p.crud, types.EntityFinalSettlement, row, patch); err != nil {
 		return types.SettlementResult{}, err
 	}
 	return types.SettlementResult{ID: id, Status: conv.AsString(patch["status"])}, nil

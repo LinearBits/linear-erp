@@ -218,19 +218,12 @@ func (m *Module) onSaleCreated(ctx context.Context, event events.Event) error {
 		)...)
 		return err
 	}
-	points := quote.Points
-	if points <= 0 {
-		return nil
-	}
 	// One transaction: AwardPoints locks the account, so a return completing
 	// meanwhile is reversed either here or by its own event, never both.
-	err = m.deps.TxMgr.WithTx(ctx, func(txCtx context.Context, _ db.Tx) error {
-		if err := m.svc.AwardPoints(txCtx, event.TenantID, customerID, points, "SALE", event.EntityID); err != nil {
-			return err
-		}
-		if err := m.recordSaleDecisions(txCtx, event.TenantID, companyID, event.EntityID, decisions.List()); err != nil {
-			return err
-		}
+	err = m.award(ctx, earned{
+		tenantID: event.TenantID, companyID: companyID, customerID: customerID,
+		entity: "Sale", refType: "SALE", id: event.EntityID, quote: quote, decisions: decisions.List(),
+	}, func(txCtx context.Context) error {
 		return m.reverseEarlierReturns(txCtx, event.TenantID, companyID, customerID, event.EntityID)
 	})
 	if err != nil {
@@ -244,25 +237,70 @@ func (m *Module) onSaleCreated(ctx context.Context, event events.Event) error {
 	return nil
 }
 
-// recordSaleDecisions adds the rule decisions of the earn to the sale's
-// raw_payload.logic_applied, next to the decisions its checkout stored. A sale
-// that is gone records nothing.
-func (m *Module) recordSaleDecisions(ctx context.Context, tenantID, companyID, saleID string, decisions []logicinvoke.Decision) error {
-	if len(decisions) == 0 {
+// earned is what one sale or invoice earns its customer.
+type earned struct {
+	tenantID, companyID, customerID string
+	// entity and refType name the document in the data and in the ledger.
+	entity, refType, id string
+	quote               plugincaps.LoyaltyEarnQuote
+	decisions           []logicinvoke.Decision
+}
+
+// award books what a document earned, and what the company's own rule decided
+// with it: the tier it moves the customer to, and that it earned nothing.
+// reverse then takes back the points of what was returned before they landed.
+func (m *Module) award(ctx context.Context, e earned, reverse func(context.Context) error) error {
+	if e.quote.Points <= 0 && len(e.decisions) == 0 {
 		return nil
 	}
-	sales, _, err := m.deps.CRUD.List(ctx, "Sale", map[string]any{
-		"id": saleID, "tenant_id": tenantID, "company_id": companyID, "__fields": []string{"id", "raw_payload"},
+	return m.deps.TxMgr.WithTx(ctx, func(ctx context.Context, _ db.Tx) error {
+		if e.quote.Points > 0 {
+			if err := m.svc.AwardPoints(ctx, e.tenantID, e.customerID, e.quote.Points, e.refType, e.id); err != nil {
+				return err
+			}
+		}
+		counts, err := m.recordDecisions(ctx, e)
+		if err != nil {
+			return err
+		}
+		if e.quote.MovesTo != "" && counts {
+			if err := m.svc.MoveToTier(ctx, e.tenantID, e.customerID, e.quote.MovesTo); err != nil {
+				return err
+			}
+		}
+		if e.quote.Points <= 0 {
+			return nil
+		}
+		return reverse(ctx)
+	})
+}
+
+// recordDecisions adds the rule decisions of the earn to the document's
+// raw_payload.logic_applied, next to the decisions its checkout stored. It
+// reports whether the tier they name counts: not when the document was voided
+// meanwhile, and not on a repeat of the event, whose rule read the tier it
+// moved the customer to the first time.
+func (m *Module) recordDecisions(ctx context.Context, e earned) (counts bool, err error) {
+	if len(e.decisions) == 0 {
+		return false, nil
+	}
+	rows, _, err := m.deps.CRUD.List(ctx, e.entity, map[string]any{
+		"id": e.id, "tenant_id": e.tenantID, "company_id": e.companyID, "__fields": []string{"id", "status", "raw_payload"},
 	}, 1, 0)
-	if err != nil || len(sales) == 0 {
-		return err
+	if err != nil || len(rows) == 0 {
+		return false, err
 	}
-	raw, ok := logicinvoke.PayloadWithDecisions(sales[0]["raw_payload"], decisions)
-	if !ok {
-		return nil
+	for _, earlier := range logicinvoke.DecisionsFromPayload(rows[0]["raw_payload"]) {
+		if earlier.Key == e.decisions[0].Key {
+			return false, nil
+		}
 	}
-	_, err = m.deps.CRUD.Update(ctx, "Sale", saleID, map[string]any{"raw_payload": raw})
-	return err
+	if raw, ok := logicinvoke.PayloadWithDecisions(rows[0]["raw_payload"], e.decisions); ok {
+		if _, err := m.deps.CRUD.Update(ctx, e.entity, e.id, map[string]any{"raw_payload": raw}); err != nil {
+			return false, err
+		}
+	}
+	return !strings.EqualFold(strings.TrimSpace(crud.Stringify(rows[0]["status"])), "voided"), nil
 }
 
 // reverseEarlierReturns takes back the new earn for returns of the sale that

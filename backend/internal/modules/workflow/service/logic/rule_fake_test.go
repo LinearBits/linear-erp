@@ -104,11 +104,14 @@ func (f *ruleFake) service() *Service {
 	var s *Service
 	s = NewService(auditRepo{fake: f}, Hooks{
 		CatalogEntryByKey: func(key string) *CatalogEntry {
-			entry := workflowcatalog.EntryByKey(key)
+			entry := workflowcatalog.EntryOrCustomByKey(key)
 			if entry == nil {
 				return nil
 			}
-			return &CatalogEntry{Title: entry.Title, Kind: entry.Kind, Representation: entry.Representation}
+			return &CatalogEntry{
+				Title: entry.Title, Kind: entry.Kind, Representation: entry.Representation, MayBeSilent: entry.StandsBeforeAChange(),
+				Example: entry.Example, RecordOf: entry.RecordOf,
+			}
 		},
 		ErrNotFound:           func() error { return errRuleNotFound },
 		ValidateLogicInput:    func(string, map[string]any) error { return nil },
@@ -251,7 +254,7 @@ func (f *ruleFake) draftBundle(ctx context.Context, logicKey string) (*workflowb
 	if rule.graph == nil && len(rule.tables) == 0 {
 		return f.inheritedBundle(ctx, logicKey)
 	}
-	entry := workflowcatalog.EntryByKey(logicKey)
+	entry := workflowcatalog.EntryOrCustomByKey(logicKey)
 	bundle := &workflowbundle.Bundle{
 		Key: logicKey, Representation: entry.Representation, Status: "draft",
 		Provenance: wftypes.TemplateProvenance{Source: wftypes.TemplateScopeCompany, Customized: true},
@@ -605,6 +608,24 @@ func (f *ruleFake) FindPublishedContaining(ctx context.Context, _ string, fragme
 		}
 	}
 	return coderevision.PublishedRef{}, false, nil
+}
+
+func (f *ruleFake) LockResource(context.Context, string, string) error { return nil }
+
+func (f *ruleFake) Retire(ctx context.Context, _, resourceID string, _ coderevision.RetireOptions) (coderevision.Retirement, error) {
+	var done coderevision.Retirement
+	for _, rev := range f.revisions {
+		if !f.inScope(ctx, rev) || rev.ResourceID != resourceID {
+			continue
+		}
+		switch rev.Status {
+		case coderevision.StatusPublished:
+			rev.Status, done.Published = coderevision.StatusSuperseded, true
+		case coderevision.StatusPendingApproval:
+			rev.Status, done.Pending = coderevision.StatusRejected, true
+		}
+	}
+	return done, nil
 }
 
 func (f *ruleFake) RunInTx(ctx context.Context, fn func(txCtx context.Context) error) error {

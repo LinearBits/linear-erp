@@ -14,6 +14,7 @@ import (
 	apperr "github.com/LinearBits/linear-erp/internal/platform/errors"
 	"github.com/LinearBits/linear-erp/internal/platform/logging"
 	"github.com/LinearBits/linear-erp/internal/platform/logicengine/route"
+	"github.com/LinearBits/linear-erp/internal/platform/logicinvoke"
 	"github.com/LinearBits/linear-erp/internal/platform/observability"
 	"github.com/LinearBits/linear-erp/internal/platform/plugincaps"
 	"github.com/LinearBits/linear-erp/internal/platform/tenant"
@@ -187,37 +188,63 @@ func (s *DefaultService) approveLockedExpense(txCtx context.Context, resolved te
 			return nil, nil, err
 		}
 	}
-	return s.finalizeExpenseApproval(txCtx, resolved, expenseID, locked, nil)
-}
-
-// Policy approval already changed the row and emitted ExpenseSubmitted.
-// A human decision still needs to record the approver after the budget check.
-func (s *DefaultService) finalizeExpenseApproval(txCtx context.Context, resolved tenant.ResolvedScope, expenseID string, locked, submitted map[string]any) (map[string]any, []string, error) {
-	amount := expenseAmount(locked)
-	warnings, err := s.checkBudget(txCtx, s.expenseBudgetRequest(txCtx, resolved.TenantID, resolved.CompanyID, expenseID, locked))
+	txCtx, decisions := logicinvoke.WithDecisions(txCtx)
+	check := s.expenseBudgetRequest(txCtx, resolved.TenantID, resolved.CompanyID, expenseID, locked)
+	if inInbox && ownRule(txCtx, budgetOverageLogicKey) {
+		if check.Approved, err = s.decidesBudgetRequest(txCtx, expenseID); err != nil {
+			return nil, nil, err
+		}
+	}
+	warnings, err := s.checkBudget(txCtx, check)
 	if err != nil {
 		return nil, nil, err
 	}
-	updated := submitted
+	if raw, ok := payloadAfterChecks(locked["raw_payload"], decisions.List(), warnings); ok {
+		if _, err := s.Repo().Update(txCtx, "Expense", expenseID, map[string]any{"raw_payload": raw}); err != nil {
+			return nil, nil, err
+		}
+	}
+	updated, err := s.finalizeExpenseApproval(txCtx, resolved, expenseID, locked, nil)
+	return updated, warnings, err
+}
+
+// decidesBudgetRequest reports whether the request being decided in the
+// Approvals inbox is the one the budget rule asked for (routeExpense). Whoever
+// decides it gives that approval, also standing in for an absent administrator.
+func (s *DefaultService) decidesBudgetRequest(ctx context.Context, expenseID string) (bool, error) {
+	request, err := route.LatestApprovalWorkflow(ctx, s.Repo(), approvalchain.RecordExpense, expenseID)
+	if err != nil {
+		return false, fmt.Errorf("find the approval request: %w", err)
+	}
+	if request == nil {
+		return false, nil
+	}
+	chain := approvalchain.SnapshotOf(request)
+	return chain != nil && chain.ID == budgetApprovers.ID, nil
+}
+
+// finalizeExpenseApproval books an approved expense whose budget was checked.
+// Policy approval already changed the row (submitted) and emitted
+// ExpenseSubmitted; a human decision still needs to record the approver.
+func (s *DefaultService) finalizeExpenseApproval(txCtx context.Context, resolved tenant.ResolvedScope, expenseID string, locked, submitted map[string]any) (map[string]any, error) {
+	amount, updated := expenseAmount(locked), submitted
 	if submitted == nil {
+		var err error
 		updated, err = s.Repo().Update(txCtx, "Expense", expenseID, map[string]any{
 			"status": "approved", "approved_by": tenant.FromContext(txCtx).UserID,
 		})
 		if err != nil {
-			return nil, nil, err
+			return nil, err
 		}
 	}
 	if err := s.accrueApprovedExpense(txCtx, resolved.TenantID, resolved.CompanyID, expenseID); err != nil {
-		return nil, nil, err
+		return nil, err
 	}
-	if err := events.PublishDomainEvent(
-		txCtx, s.deps.EventBus, s.deps.Outbox, events.ExpenseApproved,
-		resolved.TenantID, resolved.CompanyID, expenseID, "Expense",
-		map[string]any{"status": "approved", "amount": amount},
-	); err != nil {
-		return nil, nil, err
+	if err := s.announce(txCtx, "Expense", expenseID, events.ExpenseApproved, locked,
+		map[string]any{"status": "approved", "amount": amount}); err != nil {
+		return nil, err
 	}
-	return updated, warnings, nil
+	return updated, nil
 }
 
 // rejectLockedExpense rejects a pending expense with the reviewer's reason
@@ -234,11 +261,8 @@ func (s *DefaultService) rejectLockedExpense(txCtx context.Context, resolved ten
 	if err != nil {
 		return nil, err
 	}
-	if err := events.PublishDomainEvent(
-		txCtx, s.deps.EventBus, s.deps.Outbox, events.ExpenseRejected,
-		resolved.TenantID, resolved.CompanyID, expenseID, "Expense",
-		map[string]any{"reason": reason, "amount": expenseAmount(locked)},
-	); err != nil {
+	if err := s.announce(txCtx, "Expense", expenseID, events.ExpenseRejected, locked,
+		map[string]any{"reason": reason, "amount": expenseAmount(locked)}); err != nil {
 		return nil, err
 	}
 	return updated, nil

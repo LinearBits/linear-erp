@@ -84,8 +84,8 @@ func NewEventTrigger(workflowID, eventName, entityType, toStatus string) (EventT
 // EventKeys are the trigger event names an event starts workflows under: its
 // own type, and the generic record trigger its record-change mark satisfies
 // (events.MarkRecordChange): entity.created for a created record,
-// entity.updated for an update, and entity.status_changed for an update
-// that moved the status.
+// entity.updated for an update, entity.status_changed for an update that moved
+// the status, and entity.deleted for a deleted record.
 func EventKeys(event events.Event) []string {
 	keys := []string{string(event.Type)}
 	add := func(t events.Type) {
@@ -101,6 +101,8 @@ func EventKeys(event events.Event) []string {
 		if newStatus != "" {
 			add(events.EntityStatusChanged)
 		}
+	case events.RecordDeleted:
+		add(events.EntityDeleted)
 	}
 	return keys
 }

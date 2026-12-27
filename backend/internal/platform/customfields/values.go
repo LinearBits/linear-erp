@@ -122,6 +122,21 @@ func (fields Fields) Restore(snapshot Snapshot) map[string]any {
 	return out
 }
 
+// Stored is values as their fields store them. One that no field takes is left
+// as it came: the save refuses it.
+func (fields Fields) Stored(values map[string]any) map[string]any {
+	out := make(map[string]any, len(values))
+	for key, raw := range values {
+		out[key] = raw
+		if f, ok := fields.find(key); ok {
+			if value, err := f.value(raw); err == nil {
+				out[key] = value
+			}
+		}
+	}
+	return out
+}
+
 // value is raw as the field stores it: nil for nothing, else a string, a
 // number or a bool. Text forms are taken too, since a file has nothing else.
 func (f Field) value(raw any) (any, error) {

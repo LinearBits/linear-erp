@@ -123,6 +123,7 @@ func registerRoleFunctions(registry *functions.Registry, d Deps) {
 			return d.RBAC.RevokeUserRole(ctx, req)
 		},
 		functions.WithPermission("accesscontrol", platformauth.ActionManage),
+		functions.WithLifecycle(functions.Lifecycle{Entity: "userRole", Verb: "revoke", IDKey: "assignment_id"}),
 	)
 
 	functions.RegisterTyped(

@@ -9,6 +9,8 @@ export const AUTOMATION_CATALOG_KEY = 'workflow:automation-catalog';
 export const AUTOMATION_LOGIC_KEY = 'workflow:logic:';
 export const LOGIC_CATALOG_KEY = `${AUTOMATION_LOGIC_KEY}catalog`;
 export const DECISION_TABLES_ALL_KEY = `${AUTOMATION_LOGIC_KEY}decision-tables`;
+/** What the automation sheets and panels of records and apps have read. */
+export const RECORD_AUTOMATION_KEY = 'entity-automations:';
 
 export const dependenciesKey = (kind: DependencyKind, id: string) =>
   `workflow:dependencies:${kind}:${id}`;
@@ -62,6 +64,9 @@ function objects<T>(value: unknown): T[] {
     : [];
 }
 
+const strings = (value: unknown): string[] =>
+  Array.isArray(value) ? value.filter((item): item is string => typeof item === 'string') : [];
+
 function workflowTenantPath(path: string): string {
   const selection = currentSelection();
   if (!selection) throw new ErpApiError('Open an ERP workspace first.', 401);
@@ -85,7 +90,7 @@ export async function fetchDependencies(
     kind,
     id,
     module: text(raw['module']),
-    entities: objects<string>(raw['entities']).filter((v): v is string => typeof v === 'string'),
+    entities: strings(raw['entities']),
     workflows: objects<Record<string, unknown>>(raw['workflows']).map((w) => ({
       workflowId: text(w['workflowId']),
       name: text(w['name']) || 'Untitled workflow',
@@ -93,7 +98,7 @@ export async function fetchDependencies(
       draftStatus: text(w['draftStatus']) || 'draft',
       inPublished: w['inPublished'] === true,
       inDraft: w['inDraft'] === true,
-      nodeIds: Array.isArray(w['nodeIds']) ? w['nodeIds'].map(String) : [],
+      nodeIds: strings(w['nodeIds']),
       matchedAs: text(w['matchedAs']),
       matchedValue: text(w['matchedValue']),
     })),
@@ -117,7 +122,8 @@ export function broadcastAutomationChange(kind: AutomationChangeKind, id?: strin
 
 /**
  * Opens an authenticated fetch SSE stream for automation catalog changes from
- * another backend replica.
+ * another backend replica. It connects again after a break, and gives up when
+ * the server says that this person may not listen.
  */
 function startAutomationEventStream(
   selection: { readonly tenantId: string; readonly companyId?: string | undefined },
@@ -126,10 +132,12 @@ function startAutomationEventStream(
   const controller = new AbortController();
   let reconnectTimer: ReturnType<typeof setTimeout> | null = null;
   let disposed = false;
+  let connectedBefore = false;
 
   const connect = async (attempt: number) => {
     if (disposed || typeof fetch === 'undefined') return;
     const bearer = currentTerminalBearerToken();
+    let next = attempt + 1;
     try {
       const res = await fetch(
         apiUrl(`/api/v1/workflow/tenants/${encodeURIComponent(selection.tenantId)}/events/stream`),
@@ -146,7 +154,13 @@ function startAutomationEventStream(
           signal: controller.signal,
         },
       );
+      if (res.status === 403) return;
       if (!res.ok || !res.body) throw new Error(`SSE ${res.status}`);
+      next = 0;
+      // Anything may have changed during the break; an app switched on or off
+      // has every page read again too.
+      if (connectedBefore) onEvent({ kind: 'module' });
+      connectedBefore = true;
       const reader = res.body.getReader();
       const decoder = new TextDecoder();
       let buffer = '';
@@ -171,9 +185,9 @@ function startAutomationEventStream(
       // Reconnect below unless unmounted.
     }
     if (!disposed) {
-      const delay = Math.min(30_000, 1000 * 2 ** Math.min(attempt, 5));
+      const delay = Math.min(30_000, 1000 * 2 ** Math.min(next, 5));
       reconnectTimer = setTimeout(() => {
-        void connect(attempt + 1);
+        void connect(next);
       }, delay);
     }
   };
@@ -201,6 +215,7 @@ export function useAutomationChangeSync(onEvent?: (ev: AutomationChangeEvent) =>
         invalidateErpResources(DECISION_TABLES_ALL_KEY);
       }
       invalidateErpResources('workflow:dependencies:');
+      invalidateErpResources(RECORD_AUTOMATION_KEY);
       onEvent?.(ev);
     };
 

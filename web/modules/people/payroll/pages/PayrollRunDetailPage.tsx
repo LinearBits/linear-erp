@@ -26,6 +26,7 @@ import { ErpPage } from '@erp/components/ErpPage';
 import { useFocusRescue } from '@erp/components/focusRescue';
 import { usePageKeys } from '@erp/components/pageKeys';
 import { ErpStack } from '@erp/components/PageKit';
+import { RecordAutomationBar } from '@erp/components/RecordAutomationBar';
 import { RefreshButton } from '@erp/components/RefreshButton';
 import { Timestamp } from '@erp/components/Timestamp';
 import { StatTile } from '@erp/components/charts/StatParts';
@@ -335,6 +336,7 @@ function RunDetail({ id }: { readonly id: string }) {
             error={run.error}
             onRetry={run.reload}
           />
+          <RecordAutomationBar entity="PayrollRun" recordLabel={name} record={record} />
           <section
             ref={bandRef}
             aria-label="Run"

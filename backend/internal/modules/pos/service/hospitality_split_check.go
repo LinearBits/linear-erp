@@ -13,6 +13,7 @@ import (
 	"github.com/LinearBits/linear-erp/internal/platform/db"
 	apperr "github.com/LinearBits/linear-erp/internal/platform/errors"
 	"github.com/LinearBits/linear-erp/internal/platform/plugincaps"
+	"github.com/LinearBits/linear-erp/internal/platform/rulehooks"
 	"github.com/LinearBits/linear-erp/internal/platform/tenant"
 )
 
@@ -410,8 +411,13 @@ func (s *DefaultService) settleKitchenTicketRows(ctx context.Context, scope tena
 			}
 			updates["served_at"] = now
 		}
-		if _, uerr := s.deps.CRUD.Update(ctx, "POSKitchenTicket", id, updates); uerr != nil {
-			return nil, uerr
+		updated, err := s.deps.CRUD.Update(ctx, "POSKitchenTicket", id, updates)
+		if err != nil {
+			return nil, err
+		}
+		// The order is paid: its tickets follow from the sale.
+		if err := crud.PublishUpdated(rulehooks.Settled(ctx), "POSKitchenTicket", id, row, updated); err != nil {
+			return nil, err
 		}
 		if markTicketServed && curStatus != "served" {
 			servedTicketIDs = append(servedTicketIDs, id)

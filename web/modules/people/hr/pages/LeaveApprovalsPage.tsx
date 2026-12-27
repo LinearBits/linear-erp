@@ -19,6 +19,7 @@ import { ErpBoard, type ErpBoardColumn } from '@erp/components/ErpBoard';
 import { ErpPage } from '@erp/components/ErpPage';
 import { ErpStack, ErpSwitch, ErpToolbar, ViewToggle } from '@erp/components/PageKit';
 import { ReviewQueue } from '@erp/components/ReviewQueue';
+import { RecordAutomationBar } from '@erp/components/RecordAutomationBar';
 import { RefreshButton } from '@erp/components/RefreshButton';
 import { Segments } from '@erp/components/Segments';
 import { LoadFailed, NoMatches } from '@erp/components/HubParts';
@@ -289,11 +290,14 @@ export default function LeaveApprovalsPage() {
       title="Leave approvals"
       description="Leave waiting for a decision, with what each request leaves of the balance and who else is away then. Drag a card, or use its buttons, to decide."
       actions={
-        <RefreshButton
-          loading={loading}
-          onClick={reload}
-          updatedAt={[pending.updatedAt, recent.updatedAt]}
-        />
+        <>
+          <RecordAutomationBar entity="LeaveRequest" />
+          <RefreshButton
+            loading={loading}
+            onClick={reload}
+            updatedAt={[pending.updatedAt, recent.updatedAt]}
+          />
+        </>
       }
     >
       <ErpStack>

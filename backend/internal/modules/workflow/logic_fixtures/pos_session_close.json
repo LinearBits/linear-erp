@@ -73,6 +73,26 @@
     }
   },
   {
+    "name": "shortage_over_supervisor_limit_recounted",
+    "label": "Short by 150, counted twice",
+    "description": "After a second count the till may close; the supervisor limit in Settings → POS still asks for an approval.",
+    "input": {
+      "session_id": "ses-2026-10-10-front-1",
+      "variance": -150,
+      "shortage": 150,
+      "counted_cash": 12350,
+      "expected_cash": 12500,
+      "recount_confirmed": true,
+      "variance_reason_threshold": 5,
+      "variance_approval_threshold": 20
+    },
+    "expected": {
+      "variance_action": "warn",
+      "require_recount": false,
+      "rejection_reason": "The drawer was counted again and is still short by more than the supervisor limit in Settings → POS"
+    }
+  },
+  {
     "name": "raised_supervisor_limit_follows_settings",
     "label": "Short by 150, limit 500",
     "description": "With the supervisor limit raised to 500 in Settings → POS, a 150 shortage closes without a recount.",

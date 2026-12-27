@@ -131,6 +131,9 @@ func (s *DefaultService) ReimburseExpense(ctx context.Context, req types.Reimbur
 		if err != nil {
 			return fmt.Errorf("mark expense paid: %w", err)
 		}
+		if err := crud.PublishStatusChange(txCtx, "Expense", expenseID, locked, updated); err != nil {
+			return err
+		}
 		out = map[string]any{"expense": updated, "status": "paid", "journal_id": posted.EntryID, "amount": amount}
 		return nil
 	})

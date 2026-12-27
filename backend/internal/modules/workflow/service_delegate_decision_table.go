@@ -3,6 +3,9 @@ package workflow
 import (
 	"context"
 	"encoding/json"
+	"maps"
+	"slices"
+	"strings"
 
 	workflowcatalog "github.com/LinearBits/linear-erp/internal/modules/workflow/logic/catalog"
 	decisiontable "github.com/LinearBits/linear-erp/internal/modules/workflow/service/decision_table"
@@ -114,9 +117,13 @@ func (s *Service) ListAllCompanyDecisionTables(ctx context.Context) ([]decisiont
 		pubRevID, published := publishedByTableID[dt.ID]
 		hasUnpublished := !published || dt.DraftStatus != "published" || (dt.PublishedRevisionID != "" && dt.PublishedRevisionID != pubRevID)
 		inputs, outputs := workflowcatalog.ExtractJDMColumns(dt.Content)
-		name := dt.Name
+		entry := LogicCatalogOrCustomEntry(dt.LogicKey)
+		name, when := dt.Name, ""
+		if entry.StandsBeforeAChange() {
+			when = entry.Hook.When
+		}
 		if name == "" {
-			if entry := LogicCatalogOrCustomEntry(dt.LogicKey); entry != nil {
+			if entry != nil {
 				name = entry.Title
 			} else {
 				name = dt.LogicKey
@@ -131,6 +138,7 @@ func (s *Service) ListAllCompanyDecisionTables(ctx context.Context) ([]decisiont
 			Published:             published,
 			HasUnpublishedChanges: hasUnpublished,
 			IsCustom:              IsCustomLogicKey(dt.LogicKey),
+			When:                  when,
 			PublishedRevisionID:   pubRevID,
 			Version:               dt.Version,
 			Inputs:                inputs,
@@ -154,9 +162,23 @@ func (s *Service) CreateDecisionTable(ctx context.Context, logicKey string, req 
 		return s.decisionTableSvc().CreateDecisionTable(ctx, logicKey, req)
 	}
 	var created *decisiontable.DecisionTable
-	err := s.writeLogicDraft(ctx, logicKey, func(txCtx context.Context, _ bool) error {
+	err := s.writeLogicDraft(ctx, logicKey, func(txCtx context.Context, materialized bool) error {
+		tables := s.decisionTableSvc()
+		if materialized {
+			// The company's version was made a moment ago with the inherited
+			// table, which its steps read. The company's own table takes its
+			// place: beside it, no step would read it.
+			inherited, err := tables.ListDecisionTables(txCtx, logicKey)
+			if err != nil {
+				return err
+			}
+			if len(inherited) == 1 {
+				created, err = tables.UpdateDecisionTable(txCtx, inherited[0].ID, req)
+				return err
+			}
+		}
 		var err error
-		created, err = s.decisionTableSvc().CreateDecisionTable(txCtx, logicKey, req)
+		created, err = tables.CreateDecisionTable(txCtx, logicKey, req)
 		return err
 	})
 	return created, err
@@ -167,7 +189,7 @@ func (s *Service) CreateDecisionTable(ctx context.Context, logicKey string, req 
 // template install, a restore): two of them at once must not interleave.
 func (s *Service) UpdateDecisionTable(ctx context.Context, id string, req decisiontable.UpsertDecisionTableRequest) (*decisiontable.DecisionTable, error) {
 	var updated *decisiontable.DecisionTable
-	err := s.withRuleOfTableLocked(ctx, id, func(txCtx context.Context) error {
+	err := s.withRuleOfTableLocked(ctx, id, func(txCtx context.Context, _ string) error {
 		var err error
 		updated, err = s.decisionTableSvc().UpdateDecisionTable(txCtx, id, req)
 		return err
@@ -176,14 +198,45 @@ func (s *Service) UpdateDecisionTable(ctx context.Context, id string, req decisi
 }
 
 func (s *Service) DeleteDecisionTable(ctx context.Context, id string) error {
-	return s.withRuleOfTableLocked(ctx, id, func(txCtx context.Context) error {
-		return s.decisionTableSvc().DeleteDecisionTable(txCtx, id)
+	return s.withRuleOfTableLocked(ctx, id, func(txCtx context.Context, logicKey string) error {
+		if err := s.decisionTableSvc().DeleteDecisionTable(txCtx, id); err != nil {
+			return err
+		}
+		return s.releaseStepsOfTable(txCtx, logicKey, id)
 	})
 }
 
+// releaseStepsOfTable lets the steps of a rule's draft that name a deleted
+// table read the rule's own table instead: the one it has left, else the one it
+// inherits.
+func (s *Service) releaseStepsOfTable(ctx context.Context, logicKey, tableID string) error {
+	if !catalogUsesGraph(logicKey) {
+		return nil
+	}
+	draft, err := s.companyLogicWorkflow(ctx, logicKey)
+	if err != nil || draft == nil {
+		return err
+	}
+	graph, released := draft.Graph(), false
+	graph.Nodes = slices.Clone(graph.Nodes)
+	for i, node := range graph.Nodes {
+		if node.Type != "decision-table" || strings.TrimSpace(node.Metadata["tableId"]) != tableID {
+			continue
+		}
+		metadata := maps.Clone(node.Metadata)
+		metadata["tableId"] = decisiontable.PlatformDefaultTableID
+		graph.Nodes[i].Metadata, released = metadata, true
+	}
+	if !released {
+		return nil
+	}
+	_, err = s.repo.UpsertLogicWorkflow(ctx, logicKey, graph, draft.Name)
+	return err
+}
+
 // withRuleOfTableLocked runs write in a transaction that holds the lock of the
-// rule the table belongs to.
-func (s *Service) withRuleOfTableLocked(ctx context.Context, tableID string, write func(txCtx context.Context) error) error {
+// rule the table belongs to, and hands it that rule's key.
+func (s *Service) withRuleOfTableLocked(ctx context.Context, tableID string, write func(txCtx context.Context, logicKey string) error) error {
 	table, err := s.decisionTableSvc().GetDecisionTable(ctx, tableID)
 	if err != nil {
 		return err
@@ -192,7 +245,7 @@ func (s *Service) withRuleOfTableLocked(ctx context.Context, tableID string, wri
 		if err := s.revs.LockResource(txCtx, coderevision.ResourceLogic, table.LogicKey); err != nil {
 			return err
 		}
-		return write(txCtx)
+		return write(txCtx, table.LogicKey)
 	})
 }
 

@@ -16,6 +16,7 @@ import (
 	"github.com/LinearBits/linear-erp/internal/modules/finance/types"
 	"github.com/LinearBits/linear-erp/internal/pkg/collections"
 	"github.com/LinearBits/linear-erp/internal/pkg/companyday"
+	"github.com/LinearBits/linear-erp/internal/pkg/conv"
 	"github.com/LinearBits/linear-erp/internal/pkg/money"
 	"github.com/LinearBits/linear-erp/internal/platform/collectionsettings"
 	"github.com/LinearBits/linear-erp/internal/platform/crud"
@@ -26,6 +27,7 @@ import (
 	"github.com/LinearBits/linear-erp/internal/platform/mailqueue"
 	"github.com/LinearBits/linear-erp/internal/platform/plugincaps"
 	"github.com/LinearBits/linear-erp/internal/platform/pluginkit"
+	"github.com/LinearBits/linear-erp/internal/platform/rulehooks"
 	"github.com/LinearBits/linear-erp/internal/platform/tenant"
 )
 
@@ -308,11 +310,15 @@ func (s *DefaultService) deliverNotice(ctx context.Context, company *collectionC
 		if err := claim(ctx, kept); err != nil {
 			return err
 		}
-		return s.financeRepo.SaveCollectionNotice(ctx, notice)
+		if err := s.financeRepo.SaveCollectionNotice(ctx, notice); err != nil {
+			return err
+		}
+		return announceNotice(ctx, kept, notice)
 	})
 	if err != nil {
 		return nil, err
 	}
+	sending := *notice
 	reached, sendErr := email.SendEach(ctx, s.deps.EmailSvc.SendAsCompany, email.Message{
 		FromName: company.name, ReplyTo: company.email, Subject: notice.Subject, HTML: html,
 	}, addresses)
@@ -331,9 +337,16 @@ func (s *DefaultService) deliverNotice(ctx context.Context, company *collectionC
 		if err := s.financeRepo.FinishCollectionNotice(ctx, company.TenantID, company.CompanyID, notice.ID, notice.Status, notice.ToEmail, putOff); err != nil {
 			return err
 		}
-		return s.recordAudit(ctx, company.TenantID, company.CompanyID, "customer", notice.CustomerID, "collection_notice_"+notice.Status, map[string]any{
+		if err := s.recordAudit(ctx, company.TenantID, company.CompanyID, "customer", notice.CustomerID, "collection_notice_"+notice.Status, map[string]any{
 			"notice_id": notice.ID, "stage": notice.Stage, "automatic": notice.Automatic, "invoice_ids": notice.InvoiceIDs,
-		})
+		}); err != nil {
+			return err
+		}
+		stored, err := s.financeRepo.CollectionNoticeByKey(ctx, company.TenantID, company.CompanyID, notice.DedupeKey)
+		if err != nil || stored == nil {
+			return err
+		}
+		return announceNotice(rulehooks.Settled(ctx), &sending, stored)
 	}); err != nil {
 		logging.InfraEvent(ctx, slog.LevelError, "finance.collection_notice.finish_failed",
 			slog.String("notice_id", notice.ID), slog.String("status", notice.Status), logging.ErrorAttr(err))
@@ -349,6 +362,27 @@ func (s *DefaultService) deliverNotice(ctx context.Context, company *collectionC
 	sentAt := time.Now()
 	notice.SentAt = &sentAt
 	return notice, nil
+}
+
+const collectionNoticeEntity = "CollectionNotice"
+
+// announceNotice tells the company's workflows that a reminder is on its way,
+// left or did not go. before is the notice as it was kept, nil for a new one.
+func announceNotice(ctx context.Context, before, notice *types.CollectionNotice) error {
+	if before == nil {
+		return crud.PublishCreated(ctx, collectionNoticeEntity, notice.ID, noticeEvent(notice))
+	}
+	return crud.PublishUpdated(ctx, collectionNoticeEntity, notice.ID, noticeEvent(before), noticeEvent(notice))
+}
+
+func noticeEvent(n *types.CollectionNotice) map[string]any {
+	return map[string]any{
+		"id": n.ID, "tenant_id": n.TenantID, "company_id": n.CompanyID, "status": n.Status,
+		"customer_id": n.CustomerID, "stage": n.Stage, "oldest_invoice_id": n.OldestInvoiceID, "invoice_ids": n.InvoiceIDs,
+		"days_overdue": n.DaysOverdue, "amount": n.Amount, "to_email": n.ToEmail, "subject": n.Subject, "message": n.Message,
+		"automatic": n.Automatic, "attempts": n.Attempts, "sent_at": n.SentAt, "created_by_id": conv.NullIfEmpty(n.CreatedByID),
+		"created_at": n.CreatedAt, "updated_at": n.UpdatedAt,
+	}
 }
 
 // LogCollectionContact keeps a call or message about late payment in the

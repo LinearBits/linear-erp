@@ -2,13 +2,16 @@ package service
 
 import (
 	"context"
+	"errors"
 	"fmt"
 	"log/slog"
+	"strings"
 
 	assetstypes "github.com/LinearBits/linear-erp/internal/modules/assets/types"
 	"github.com/LinearBits/linear-erp/internal/platform/db"
 	"github.com/LinearBits/linear-erp/internal/platform/logging"
 	"github.com/LinearBits/linear-erp/internal/platform/pluginkit"
+	"github.com/LinearBits/linear-erp/internal/platform/rulehooks"
 	"github.com/LinearBits/linear-erp/internal/platform/tenant"
 )
 
@@ -67,14 +70,8 @@ func (j *DepreciationJob) RunDaily(ctx context.Context) error {
 			continue
 		}
 		scoped := tenant.WithScope(ctx, tenant.Scope{TenantID: c.tenantID, CompanyID: c.companyID})
-		out, err := j.svc.RunDepreciation(scoped, RunDepreciationRequest{})
-		if err == nil {
-			entries, _ := out["posted"].([]map[string]any)
-			posted += len(entries)
-			if problems, _ := out["failed"].([]map[string]any); len(problems) > 0 {
-				err = fmt.Errorf("%d schedule(s) failed: %v", len(problems), problems)
-			}
-		}
+		entries, err := j.depreciate(scoped)
+		posted += entries
 		if err != nil {
 			failed++
 			logging.InfraEvent(ctx, slog.LevelError, "assets.depreciation_run.company_failed",
@@ -87,4 +84,31 @@ func (j *DepreciationJob) RunDaily(ctx context.Context) error {
 		return fmt.Errorf("depreciation failed for %d compan(ies)", failed)
 	}
 	return nil
+}
+
+// depreciate runs one company and returns the entries posted. What a rule of
+// the company holds back is no failure, and neither is an asset whose bill was
+// cancelled or credited: another run changes nothing about them.
+func (j *DepreciationJob) depreciate(ctx context.Context) (int, error) {
+	err := j.svc.askAction(ctx, "runDepreciation", rulehooks.Subject{Request: map[string]any{}})
+	if rulehooks.IsRefusal(err) {
+		return 0, nil
+	}
+	if err != nil {
+		return 0, err
+	}
+	run, err := j.svc.depreciateCompany(ctx, RunDepreciationRequest{})
+	if err != nil {
+		return 0, err
+	}
+	var problems []string
+	for _, f := range run.failed {
+		if !rulehooks.IsRefusal(f.err) && !errors.Is(f.err, errAssetNotInService) {
+			problems = append(problems, f.scheduleID+": "+runFailureMessage(ctx, f.err))
+		}
+	}
+	if len(problems) > 0 {
+		return len(run.posted), fmt.Errorf("%d schedule(s) failed: %s", len(problems), strings.Join(problems, "; "))
+	}
+	return len(run.posted), nil
 }

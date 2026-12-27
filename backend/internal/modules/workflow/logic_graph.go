@@ -42,7 +42,7 @@ func (s *Service) executeLogicGraph(
 		"mode":        logicModeHybrid,
 		"workflow_id": src.WorkflowID,
 		"duration_ms": int(time.Since(start).Milliseconds()),
-		"graph_steps": nodeExecutionTrace(exec),
+		"graph_steps": nodeExecutionTrace(logicKey, exec),
 	}}
 	if path := logicsvc.GraphDecisionPath(src.Graph, exec); len(path) > 0 {
 		resp.Trace["decision_path"] = path

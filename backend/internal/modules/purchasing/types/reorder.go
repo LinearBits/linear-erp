@@ -42,6 +42,8 @@ type PurchaseSuggestion struct {
 	// OnOrder is what open orders and transfers still bring.
 	OnOrder  float64 `json:"on_order"`
 	Quantity float64 `json:"quantity"`
+	// Priority is how pressing the company's own reorder rule says it is.
+	Priority string `json:"priority,omitempty"`
 	// UnitCost is the supplier's listed price for one unit, else the
 	// product's cost; Listed tells them apart. CostHidden: the caller's role
 	// does not show product costs, and the supplier lists no price.

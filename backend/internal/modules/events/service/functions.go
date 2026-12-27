@@ -34,7 +34,11 @@ func RegisterFunctions(registry *functions.Registry, svc *Service) {
 				if err := svc.CancelEvent(ctx, data, req.Reason); err != nil {
 					return err
 				}
-				return svc.voidEventTickets(ctx, strings.TrimSpace(req.ID))
+				id := strings.TrimSpace(req.ID)
+				if err := svc.cancelEventSessions(ctx, id); err != nil {
+					return err
+				}
+				return svc.voidEventTickets(ctx, id)
 			})
 		},
 		functions.WithPermission("event", plugincaps.ActionEdit),

@@ -17,7 +17,7 @@ import { useErpCan, useErpCompany } from '@erp/hooks/useErpSession';
 import { useQueryParam } from '@erp/hooks/useQueryParam';
 import { readLabelsOnly, useRefLabels } from '@erp/hooks/useRefLabels';
 import { StatusChip } from '@erp/components/CommerceBlocks';
-import { RecordAutomationsButton } from '@erp/components/EntityAutomations';
+import { RecordAutomationBar } from '@erp/components/RecordAutomationBar';
 import { ErpPage } from '@erp/components/ErpPage';
 import { LoadFailed } from '@erp/components/HubParts';
 import { RecordLoadFailed } from '@erp/components/RecordLoadFailed';
@@ -217,12 +217,6 @@ function DeliveryScreen({ id }: { readonly id: string }) {
           >
             {`Print ${DELIVERY_PAPER_TITLE[paper].toLowerCase()}`}
           </Btn>
-          <RecordAutomationsButton
-            entity="SalesDelivery"
-            recordId={id}
-            recordLabel={`Delivery ${number}`}
-            record={delivery}
-          />
           {steps.map((step) => (
             <Btn
               key={step.id}
@@ -261,6 +255,13 @@ function DeliveryScreen({ id }: { readonly id: string }) {
           onRetry={parts.reload}
         />
       )}
+      <RecordAutomationBar
+        entity="SalesDelivery"
+        recordId={id}
+        recordLabel={`Delivery ${number}`.trim()}
+        record={delivery}
+        className="mb-[var(--erp-section-gap,0.75rem)]"
+      />
       <SplitView
         inspectorTitle="Delivery details"
         width="18rem"

@@ -19,6 +19,7 @@ import (
 	"github.com/LinearBits/linear-erp/internal/platform/observability"
 	"github.com/LinearBits/linear-erp/internal/platform/pagination"
 	"github.com/LinearBits/linear-erp/internal/platform/plugincaps"
+	"github.com/LinearBits/linear-erp/internal/platform/rulehooks"
 	"github.com/LinearBits/linear-erp/internal/platform/tenant"
 )
 
@@ -100,6 +101,7 @@ func (s *DefaultService) ImportVariants(
 ) (*types.VariantImportResult, error) {
 	ctx, span := observability.StartServiceSpan(ctx, "service.DefaultService.ImportVariants")
 	defer span.End()
+	ctx = rulehooks.WithVia(ctx, rulehooks.ViaImport)
 	if len(items) == 0 {
 		return nil, apperr.Validation("variants are required")
 	}
@@ -280,7 +282,7 @@ func (s *DefaultService) importProductVariants(ctx context.Context, productID st
 		// A standard product with variants is one that has variants, as the
 		// variant generator marks it: labels and the till list its variants.
 		if strings.TrimSpace(conv.AsString(parent["product_type"])) == "standard" {
-			if _, err := s.Update(txCtx, productID, map[string]any{"product_type": "variant"}); err != nil {
+			if _, err := s.Update(crud.WithModuleWrite(txCtx), productID, map[string]any{"product_type": "variant"}); err != nil {
 				return err
 			}
 		}

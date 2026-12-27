@@ -50,7 +50,7 @@ func (h *AuthHandler) HandleOIDCMFA(w http.ResponseWriter, r *http.Request) {
 	}
 	if !mfa.IsRecoveryCode(req.Code) {
 		if err := validation.OTPCode("code", req.Code, 6); err != nil {
-			platformhttp.RespondError(w, r, apperr.BadRequest(err.Error()))
+			platformhttp.RespondError(w, r, apperr.BadRequest(apperr.ClientMessage(err)))
 			return
 		}
 	}

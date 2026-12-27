@@ -59,6 +59,11 @@ vi.mock('@erp-platform/api/useErpResource', async () => {
   };
 });
 vi.mock('@erp-platform/api/client', () => ({ callErpFunction: call }));
+const toast = vi.hoisted(() => vi.fn());
+vi.mock('@linearbits/sdk/ui', async (importOriginal) => ({
+  ...(await importOriginal<typeof import('@linearbits/sdk/ui')>()),
+  useToast: () => ({ push: toast }),
+}));
 vi.mock('@erp/hooks/useErpSession', () => ({
   useErpCan: () => (permission: string | undefined) => !state.denied.has(permission ?? ''),
 }));
@@ -546,5 +551,25 @@ describe('RequestLeavePage', () => {
       expect.objectContaining({ leave_type_id: 't1', start_date: `${soon}T00:00:00Z` }),
     );
     expect(address()).toBe('/erp/hr/me');
+    expect(toast).toHaveBeenCalledWith(
+      'Leave requested. Your approvers will decide it next.',
+      'success',
+    );
+  });
+
+  it('says so when the approval rule approved the request at once', async () => {
+    call.mockImplementation((name: unknown) =>
+      Promise.resolve(name === 'createLeaveRequest' ? { id: 'lr1', status: 'approved' } : {}),
+    );
+    show(<RequestLeavePage />, '/request?from=me&type=t1');
+    fireEvent.change(screen.getByLabelText(/First day/), { target: { value: soon } });
+    fireEvent.change(screen.getByLabelText(/Last day/), { target: { value: soon } });
+    await act(async () => {
+      fireEvent.click(screen.getByRole('button', { name: 'Send request' }));
+    });
+    expect(toast).toHaveBeenCalledWith(
+      'Leave approved. Your approval rule asks nobody to decide it.',
+      'success',
+    );
   });
 });

@@ -55,6 +55,7 @@ func TestLogicHTTP_CoreHandlersSuccess(t *testing.T) {
 		{"get execution", http.MethodGet, "/tenants/{tenantId}/logic-executions/{id}", "/tenants/tenant-1/logic-executions/exec-1", "", http.StatusOK, h.GetLogicExecution},
 		{"get bundle", http.MethodGet, "/tenants/{tenantId}/logic/{logicKey}", "/tenants/tenant-1/logic/demo", "", http.StatusOK, h.GetLogicBundle},
 		{"patch links", http.MethodPatch, "/tenants/{tenantId}/logic/{logicKey}/entity-links", "/tenants/tenant-1/logic/demo/entity-links", `{"entityTypes":["product"]}`, http.StatusOK, h.PatchLogicEntityLinks},
+		{"reset steps", http.MethodPost, "/tenants/{tenantId}/logic/{logicKey}/steps/reset", "/tenants/tenant-1/logic/demo/steps/reset", ``, http.StatusOK, h.ResetLogicSteps},
 		{"upsert graph", http.MethodPut, "/tenants/{tenantId}/logic/{logicKey}/graph", "/tenants/tenant-1/logic/demo/graph", `{"graph":{"nodes":[],"edges":[]}}`, http.StatusOK, h.UpsertLogicGraph},
 		{"publish", http.MethodPost, "/tenants/{tenantId}/logic/{logicKey}/publish", "/tenants/tenant-1/logic/demo/publish", `{}`, http.StatusOK, h.PublishLogic},
 		{"list revisions", http.MethodGet, "/tenants/{tenantId}/logic/{logicKey}/revisions", "/tenants/tenant-1/logic/demo/revisions", "", http.StatusOK, h.ListLogicRevisions},

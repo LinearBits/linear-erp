@@ -1,127 +1,137 @@
 // @vitest-environment happy-dom
 import { act, renderHook } from '@testing-library/react';
 import { describe, expect, it } from 'vitest';
+import { starterGraph } from '../decision-graph/graphEdit';
 import type { DecisionTableRow } from '../lib/logicStudio';
 import { gridToJdm } from './jdm';
+import type { DecisionTableDoc } from './model';
 import { DECISION_TABLE_STARTERS } from './starters';
-import { useTableDraft } from './useTableDraft';
+import { draftContent, useTableDraft } from './useTableDraft';
+
+const TIERS = DECISION_TABLE_STARTERS[0]!.doc;
+const ROUTING = DECISION_TABLE_STARTERS[1]!.doc;
 
 const saved: DecisionTableRow = {
   id: 'dt_1',
   name: '',
-  content: { hit_policy: 'FIRST', inputs: ['amount'], outputs: ['discount'], rules: [] },
+  content: gridToJdm(ROUTING, 'Routing'),
   state: 'published',
   version: 4,
 };
 
-describe('the decision table in the studio editor', () => {
-  it('starts as a new table from the first starter', () => {
-    const { result } = renderHook(() => useTableDraft());
-    expect(result.current.id).toBe('');
-    expect(result.current.name).toBe('');
-    expect(result.current.doc).toBe(DECISION_TABLE_STARTERS[0]?.doc);
+const start = () => renderHook(() => useTableDraft()).result;
+
+describe('the decision table in the rule’s editor', () => {
+  it('holds nothing, and nothing to lose, until a table is loaded', () => {
+    const draft = start();
+    expect(draft.current).toMatchObject({ open: false, dirty: false, unsaved: false, id: '' });
   });
 
-  it('loads a saved table under a new session, named by its id when it has no name', () => {
-    const { result } = renderHook(() => useTableDraft());
-    const before = result.current.session;
-    act(() => result.current.edit(saved));
-    expect(result.current.id).toBe('dt_1');
-    expect(result.current.name).toBe('dt_1');
-    expect(result.current.doc.inputs).toEqual(['amount']);
-    expect(result.current.session).toBeGreaterThan(before);
-    act(() => result.current.startNew());
-    expect(result.current.id).toBe('');
+  it('loads a saved table as the grid it was saved from, under a new session', () => {
+    const draft = start();
+    const before = draft.current.session;
+    act(() => draft.current.edit(saved));
+    expect(draft.current).toMatchObject({
+      open: true,
+      id: 'dt_1',
+      name: 'dt_1',
+      dirty: false,
+      unsaved: false,
+      locked: null,
+    });
+    expect(draft.current.doc).toEqual(ROUTING);
+    expect(draft.current.session).toBeGreaterThan(before);
+    act(() => draft.current.close());
+    expect(draft.current).toMatchObject({ open: false, id: '', dirty: false });
   });
 
-  it('loads a stored decision document as the grid it was saved from', () => {
-    const { result } = renderHook(() => useTableDraft());
-    const starter = DECISION_TABLE_STARTERS[1]!;
-    act(() =>
-      result.current.edit({
-        ...saved,
-        name: 'Routing',
-        content: gridToJdm(starter.doc, 'Routing'),
-      }),
-    );
-    expect(result.current.doc).toEqual(starter.doc);
-    expect(result.current.locked).toBeNull();
-    expect(result.current.dirty).toBe(false);
+  it('starts from a copy, which is not saved but is lost work only once it changes', () => {
+    const draft = start();
+    act(() => draft.current.startFrom('Tiers', gridToJdm(TIERS, 'Tiers')));
+    expect(draft.current).toMatchObject({ id: '', dirty: false, unsaved: true, name: 'Tiers' });
+    expect(draft.current.doc).toEqual(TIERS);
+    act(() => draft.current.setDoc({ ...TIERS, rules: TIERS.rules.slice(1) }));
+    expect(draft.current.dirty).toBe(true);
   });
 
-  it('locks a stored table the grid cannot show instead of loading another one', () => {
-    const { result } = renderHook(() => useTableDraft());
-    const content = gridToJdm(DECISION_TABLE_STARTERS[0]!.doc, 'Tiers') as unknown as {
+  it('starts a new rule as work that is not saved', () => {
+    const draft = start();
+    act(() => draft.current.startNew('Large orders', { doc: TIERS }));
+    expect(draft.current).toMatchObject({ dirty: true, unsaved: true, name: 'Large orders' });
+    act(() => draft.current.startNew('Tree', { graph: starterGraph() }));
+    expect(draft.current.graph).not.toBeNull();
+  });
+
+  it('locks a stored table neither editor can show instead of loading another one', () => {
+    const draft = start();
+    const content = gridToJdm(TIERS, 'Tiers') as unknown as {
       nodes: { content?: { hitPolicy: string; rules: Record<string, string>[] } }[];
     };
-    // A formula is a cell of the grid: the table opens with it as stored.
     content.nodes[1]!.content!.rules[0]!['out_1'] = 'amount * 0.15';
-    act(() => result.current.edit({ ...saved, name: 'Tiers', content }));
-    expect(result.current.locked).toBeNull();
-    expect(result.current.doc.rules[0]?.then['discount_percent']).toBe('=amount * 0.15');
-    expect(result.current.dirty).toBe(false);
+    act(() => draft.current.edit({ ...saved, name: 'Tiers', content }));
+    expect(draft.current.locked).toBeNull();
+    expect(draft.current.doc.rules[0]?.then['discount_percent']).toBe('=amount * 0.15');
+    expect(draft.current.dirty).toBe(false);
 
     content.nodes[1]!.content!.hitPolicy = 'unique';
-    act(() => result.current.edit({ ...saved, name: 'Tiers', content }));
-    expect(result.current.id).toBe('dt_1');
-    expect(result.current.locked).toEqual({ content, reason: 'its hit policy is "unique"' });
-    expect(result.current.dirty).toBe(false);
-    act(() => result.current.startNew());
-    expect(result.current.locked).toBeNull();
+    act(() => draft.current.edit({ ...saved, name: 'Tiers', content }));
+    expect(draft.current.locked).toEqual({ content, reason: 'its hit policy is "unique"' });
+    expect(draft.current.unsaved).toBe(false);
+    expect(draftContent(draft.current)).toBe(content);
   });
 
   it('adopts a created table only while the editor still holds the table that was saved', () => {
-    const { result } = renderHook(() => useTableDraft());
-    const doc = result.current.doc;
-    const savedIn = result.current.session;
-    act(() => result.current.saved(savedIn, { name: 'A', doc }, { id: 'dt_new', version: 1 }));
-    expect(result.current.id).toBe('dt_new');
-    expect(result.current.version).toBe(1);
+    const draft = start();
+    act(() => draft.current.startNew('A', { doc: TIERS }));
+    const first = draft.current.session;
+    act(() => draft.current.saved(first, { name: 'A', doc: TIERS }, { id: 'dt_new', version: 1 }));
+    expect(draft.current).toMatchObject({ id: 'dt_new', version: 1, unsaved: false });
 
-    act(() => result.current.startNew());
-    const late = result.current.session;
-    act(() => result.current.startNew());
-    act(() => result.current.saved(late, { name: 'B', doc }, { id: 'dt_late', version: 1 }));
-    expect(result.current.id).toBe('');
-    expect(result.current.version).toBeNull();
+    act(() => draft.current.startNew('B', { doc: TIERS }));
+    act(() => draft.current.saved(first, { name: 'A', doc: TIERS }, { id: 'dt_late', version: 1 }));
+    expect(draft.current).toMatchObject({ id: '', version: null, unsaved: true });
   });
 
-  it('bases the next update on the version it loaded, then on the one it saved', () => {
-    const { result } = renderHook(() => useTableDraft());
-    act(() => result.current.edit(saved));
-    expect(result.current.version).toBe(4);
-    const session = result.current.session;
-    const doc = result.current.doc;
-    act(() => result.current.saved(session, { name: 'dt_1', doc }, { id: 'dt_1', version: 5 }));
-    expect(result.current.version).toBe(5);
-    act(() => result.current.startNew());
-    expect(result.current.version).toBeNull();
-  });
+  it('is dirty while the name, a cell or unparsed JSON differ from the last load or save', () => {
+    const draft = start();
+    act(() => draft.current.edit({ ...saved, name: 'Routing' }));
+    act(() => draft.current.setName('Approvals'));
+    expect(draft.current.dirty).toBe(true);
+    act(() => draft.current.setName('Routing'));
+    expect(draft.current.dirty).toBe(false);
 
-  it('is dirty while the name, the document or unparsed JSON differ from the last load or save', () => {
-    const { result } = renderHook(() => useTableDraft());
-    expect(result.current.dirty).toBe(false);
-    act(() => result.current.setName('Tiers'));
-    expect(result.current.dirty).toBe(true);
-    act(() => result.current.setName(''));
-    expect(result.current.dirty).toBe(false);
-
-    act(() => result.current.edit(saved));
-    act(() => result.current.setName('Tiers'));
-    const session = result.current.session;
+    const [first, ...rest] = ROUTING.rules;
+    const half: DecisionTableDoc = {
+      ...ROUTING,
+      rules: [
+        { ...first!, when: { ...first!.when, department: { op: '==', value: '' } } },
+        ...rest,
+      ],
+    };
+    act(() => draft.current.setDoc(half));
+    expect(draft.current.dirty).toBe(true);
     act(() =>
-      result.current.saved(
-        session,
-        { name: 'Tiers', doc: result.current.doc },
+      draft.current.saved(
+        draft.current.session,
+        { name: 'Routing', doc: half },
         { id: 'dt_1', version: 5 },
       ),
     );
-    expect(result.current.dirty).toBe(false);
+    expect(draft.current).toMatchObject({ dirty: false, version: 5 });
 
-    act(() => result.current.setJsonPending(true));
-    expect(result.current.dirty).toBe(true);
-    act(() => result.current.startNew());
-    expect(result.current.jsonPending).toBe(false);
-    expect(result.current.dirty).toBe(false);
+    act(() => draft.current.setJsonPending(true));
+    expect(draft.current.dirty).toBe(true);
+    act(() => draft.current.edit(saved));
+    expect(draft.current).toMatchObject({ jsonPending: false, dirty: false });
+  });
+
+  it('turns a table into a tree of the same table, and back', () => {
+    const draft = start();
+    act(() => draft.current.edit({ ...saved, name: 'Routing' }));
+    act(() => draft.current.toTree());
+    expect(draft.current.graph?.nodes).toHaveLength(3);
+    act(() => draft.current.toTable(ROUTING));
+    expect(draft.current.graph).toBeNull();
+    expect(draft.current.dirty).toBe(false);
   });
 });

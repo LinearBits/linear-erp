@@ -6,6 +6,7 @@ import (
 
 	"github.com/LinearBits/linear-erp/internal/adapters/repository/postgres"
 	"github.com/LinearBits/linear-erp/internal/modules/inventory/service"
+	"github.com/LinearBits/linear-erp/internal/modules/inventory/types"
 	"github.com/LinearBits/linear-erp/internal/pkg/productfields"
 	"github.com/LinearBits/linear-erp/internal/platform/db"
 	"github.com/LinearBits/linear-erp/internal/platform/plugincaps"
@@ -16,7 +17,7 @@ import (
 // and whether a warehouse is low by its own level.
 var reorderItemsSQL = productfields.LowStockItemsCTE(3, 4) + `
 	SELECT t.product_id, COALESCE(t.variant_id, ''), t.name, COALESCE(t.variant_name, ''), t.sku,
-		t.on_hand::float8, t.threshold::float8, s.item_key IS NOT NULL
+		t.on_hand::float8, GREATEST(t.threshold, 0)::float8, s.item_key IS NOT NULL
 	FROM totals t
 	LEFT JOIN shortest s ON s.item_key = t.product_id || '|' || COALESCE(t.variant_id, '')
 	WHERE s.item_key IS NOT NULL OR (t.threshold > 0 AND t.on_hand <= t.threshold)
@@ -49,7 +50,7 @@ var reorderWarehousesSQL = productfields.LowStockItemsCTE(3, 4) + `,
 		SELECT item_key, warehouse_id, 0, 0, 0 FROM warehouse_levels WHERE item_key = ANY($5::text[])
 	)
 	SELECT h.item_key, h.warehouse_id, SUM(h.on_hand)::float8, SUM(h.available)::float8, SUM(h.incoming)::float8,
-		COALESCE(MAX(l.threshold), 0)::float8, COALESCE(MAX(l.max_stock), 0)::float8
+		GREATEST(MAX(l.threshold), 0)::float8, COALESCE(MAX(l.max_stock), 0)::float8
 	FROM held h
 	JOIN warehouses wh ON wh.id = h.warehouse_id AND wh.tenant_id = $1 AND wh.company_id = $2 AND wh.deleted_at IS NULL
 		AND COALESCE(wh.is_active, true) AND NOT COALESCE(wh.archived, false)
@@ -78,13 +79,10 @@ func (p *reorderPort) ReorderItems(ctx context.Context, q plugincaps.ReorderQuer
 	if err != nil || len(stocked) == 0 {
 		return nil, err
 	}
-	items, err := service.LowStockItemsParam(stocked)
+	branches := branchesOf(q)
+	items, answers, err := service.RuledItemsParam(ctx, postgres.Querier(ctx, p.pool), q.TenantID, q.CompanyID, stocked, branches)
 	if err != nil {
 		return nil, err
-	}
-	var branches []string
-	if q.Restricted {
-		branches = append([]string{}, q.WarehouseIDs...)
 	}
 	rows, err := postgres.Querier(ctx, p.pool).Query(ctx, reorderItemsSQL, q.TenantID, q.CompanyID, items, branches)
 	if err != nil {
@@ -101,9 +99,17 @@ func (p *reorderPort) ReorderItems(ctx context.Context, q plugincaps.ReorderQuer
 			&item.OnHand, &item.Threshold, &perWarehouse); err != nil {
 			return nil, fmt.Errorf("list low items: %w", err)
 		}
+		key := types.StockKey{ProductID: item.ProductID, VariantID: item.VariantID}
+		if answers[key].HeldBack {
+			item.HeldBack, item.Threshold = true, answers[key].Level
+		}
+		if item.Low() {
+			advice := answers.Advice(ctx, key)
+			item.SuggestedQuantity, item.Priority = advice.SuggestedQuantity, advice.Priority
+		}
 		if perWarehouse {
-			key := item.ProductID + "|" + item.VariantID
-			keys, at[key] = append(keys, key), len(out)
+			itemKey := item.ProductID + "|" + item.VariantID
+			keys, at[itemKey] = append(keys, itemKey), len(out)
 		}
 		out = append(out, item)
 	}
@@ -126,6 +132,14 @@ func (p *reorderPort) ReorderItems(ctx context.Context, q plugincaps.ReorderQuer
 			return nil, fmt.Errorf("list low items per warehouse: %w", err)
 		}
 		if i, ok := at[key]; ok {
+			at := types.StockKey{ProductID: out[i].ProductID, VariantID: out[i].VariantID, WarehouseID: w.WarehouseID}
+			if answers[at].HeldBack {
+				w.HeldBack, w.Threshold = true, answers[at].Level
+			}
+			if w.Low() {
+				advice := answers.Advice(ctx, at)
+				w.SuggestedQuantity, w.Priority = advice.SuggestedQuantity, advice.Priority
+			}
 			out[i].Warehouses = append(out[i].Warehouses, w)
 		}
 	}
@@ -133,4 +147,19 @@ func (p *reorderPort) ReorderItems(ctx context.Context, q plugincaps.ReorderQuer
 		return nil, fmt.Errorf("list low items per warehouse: %w", err)
 	}
 	return out, nil
+}
+
+// branchesOf are the only warehouses q looks at, nil for every one.
+func branchesOf(q plugincaps.ReorderQuery) []string {
+	if !q.Restricted {
+		return nil
+	}
+	return append([]string{}, q.WarehouseIDs...)
+}
+
+func (p *reorderPort) ReorderAdvice(ctx context.Context, q plugincaps.ReorderQuery, items []plugincaps.StockedItem) ([]plugincaps.ReorderAdvice, error) {
+	if p == nil || p.pool == nil {
+		return nil, nil
+	}
+	return service.ReorderAdvice(ctx, postgres.Querier(ctx, p.pool), q.TenantID, q.CompanyID, items, branchesOf(q))
 }

@@ -17,6 +17,7 @@ import (
 	"github.com/LinearBits/linear-erp/internal/platform/db"
 	"github.com/LinearBits/linear-erp/internal/platform/onlinepay"
 	"github.com/LinearBits/linear-erp/internal/platform/plugincaps"
+	"github.com/LinearBits/linear-erp/internal/platform/rulehooks"
 	"github.com/LinearBits/linear-erp/internal/platform/tenant"
 )
 
@@ -95,6 +96,10 @@ func (s *Service) settleReturnRefundJob(ctx context.Context, job onlinepay.Refun
 			return err
 		}
 		if job.Purpose == onlinepay.PurposeOrder && job.ReferenceID != "" && (settled > 0 || job.SaleID == "") {
+			order, err := s.load(txCtx, job.ReferenceID, true)
+			if err != nil {
+				return err
+			}
 			q := db.Querier(txCtx, s.deps.DB)
 			// The sale took this money of what the guest paid, and gives it back.
 			if _, err := q.Exec(txCtx, `UPDATE online_orders
@@ -104,6 +109,7 @@ func (s *Service) settleReturnRefundJob(ctx context.Context, job onlinepay.Refun
 				scope.TenantID, scope.CompanyID, job.ReferenceID, job.Amount.String(), now); err != nil {
 				return fmt.Errorf("record refunded amount on online order: %w", err)
 			}
+			return s.publish(txCtx, order.ID, order)
 		}
 		return nil
 	})
@@ -138,8 +144,14 @@ func (s *Service) settleReturnRefundPayment(ctx context.Context, job onlinepay.R
 		if back.ProviderRefundID != "" {
 			patch["reference_number"] = back.ProviderRefundID
 		}
-		if _, err := s.deps.CRUD.Update(ctx, "Payment", crud.Stringify(row["id"]), patch); err != nil {
+		id := crud.Stringify(row["id"])
+		updated, err := s.deps.CRUD.Update(ctx, "Payment", id, patch)
+		if err != nil {
 			return 0, fmt.Errorf("settle prepaid return refund payment: %w", err)
+		}
+		// The provider has given the money back.
+		if err := crud.PublishStatusChange(rulehooks.Settled(ctx), "Payment", id, row, updated); err != nil {
+			return 0, err
 		}
 		settled++
 	}
@@ -157,7 +169,7 @@ func (s *Service) returnRefundPayments(ctx context.Context, job onlinepay.Refund
 		"reference_id":   job.SaleID,
 		"payment_method": plugincaps.PrepaidOrderTender,
 		"__skip_total":   true,
-		"__fields":       []string{"id", "raw_payload", "void_reason"},
+		"__fields":       []string{"id", "status", "raw_payload", "void_reason"},
 	}
 	maps.Copy(filter, also)
 	rows, _, err := s.deps.CRUD.List(ctx, "Payment", filter, 50, 0)

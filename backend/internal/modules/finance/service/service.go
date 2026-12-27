@@ -99,6 +99,8 @@ type Service interface {
 	StopJournalRecurrence(ctx context.Context, req types.StopJournalRecurrenceRequest) (*types.JournalScheduleView, error)
 	SetJournalReversalDate(ctx context.Context, req types.SetJournalReversalDateRequest) (*types.JournalScheduleView, error)
 	GetJournalSchedules(ctx context.Context, _ struct{}) (*types.JournalSchedules, error)
+	AnnounceScheduledCopy(ctx context.Context, journalID string) error
+	ScheduledCopiesFailed(ctx context.Context, j types.ScheduledJournal, err error) error
 	PostScheduledCopy(ctx context.Context, j types.ScheduledJournal) (bool, error)
 	ReverseScheduledJournal(ctx context.Context, j types.ScheduledJournal) (bool, error)
 	SeedChartOfAccounts(ctx context.Context, req types.SeedChartOfAccountsRequest) (*types.SeedChartOfAccountsResponse, error)

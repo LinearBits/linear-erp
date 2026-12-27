@@ -17,6 +17,7 @@ import { invalidateErpResources } from '@erp-platform/api/useErpResource';
 import { type ErpEntityAction, type ErpEntitySurface, type ErpRecord } from '@erp/kit/entity';
 import { duplicateSeed } from '@erp/kit/entityViews';
 import { ArchivedRibbon } from './ArchivedRibbon';
+import { useAutomationAccess } from './automationAccess';
 import { CustomFieldsSection } from './CustomFields';
 import { AttachmentsPanel } from './AttachmentsPanel';
 import { CustomerMessages } from './CustomerMessages';
@@ -135,6 +136,7 @@ export function EntityDetailBody({
   ) => void;
 }) {
   const toast = useToast();
+  const automationAccess = useAutomationAccess();
   const relatedId = useId();
   const [keeping, setKeeping] = useState(false);
   const [showExtras, setShowExtras] = useState<boolean>(readSheetExtrasOpen);
@@ -203,7 +205,7 @@ export function EntityDetailBody({
             />
           )}
           <SheetTool icon={PrinterIcon} label="Print" onClick={() => window.print()} />
-          {typeof openRecord.id === 'string' && (
+          {typeof openRecord.id === 'string' && automationAccess.any && (
             <SheetTool
               icon={WorkflowIcon}
               label="Automations"
@@ -249,7 +251,9 @@ export function EntityDetailBody({
         />
       )}
 
-      {!recordLoading && <RecordLogicDecisionHints record={openRecord} />}
+      {!recordLoading && (
+        <RecordLogicDecisionHints record={openRecord} entity={surface.entity} className="mb-2.5" />
+      )}
 
       {typeof openRecord.id === 'string' && !recordLoading && (
         <>

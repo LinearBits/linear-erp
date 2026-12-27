@@ -162,6 +162,7 @@ describe('an action with `when` on a quick sheet', () => {
       <MemoryRouter>
         <QuickActionSheet
           record={{ id: 'a1', status: 'confirmed', appointment_start: start }}
+          entity="Appointment"
           onClose={() => undefined}
           title="Haircut"
           fields={[]}

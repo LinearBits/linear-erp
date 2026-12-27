@@ -16,6 +16,7 @@ import { ErpPage } from '@erp/components/ErpPage';
 import { useFocusRescue } from '@erp/components/focusRescue';
 import { LoadFailed } from '@erp/components/HubParts';
 import { ErpSection, ErpStack } from '@erp/components/PageKit';
+import { RecordAutomationBar } from '@erp/components/RecordAutomationBar';
 import { RefPicker } from '@erp/components/RefPicker';
 import { Timestamp } from '@erp/components/Timestamp';
 import { useUnsavedChanges } from '@erp/components/UnsavedChanges';
@@ -128,6 +129,12 @@ function RequestScreen({ id }: { readonly id: string }) {
     >
       <ErpStack>
         <BackLink to={REQUESTS}>Purchase requests</BackLink>
+        <RecordAutomationBar
+          entity="PurchaseRequest"
+          recordId={id}
+          recordLabel={str(row['request_number'])}
+          record={row}
+        />
         <ErpSection title="Request" padded>
           <dl className={cn(chromeText.sm, 'm-0 grid grid-cols-[auto_1fr] gap-x-4 gap-y-1')}>
             <Term label="Status">

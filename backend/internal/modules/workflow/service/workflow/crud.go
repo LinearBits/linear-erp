@@ -118,6 +118,9 @@ func (s *Service) createWorkflow(ctx context.Context, req wftypes.CreateWorkflow
 		UpdatedAt:   now,
 	}
 	followGraphTrigger(w)
+	if err := s.mayTurnOn(ctx, w); err != nil {
+		return nil, err
+	}
 	if provenance != nil {
 		w.TemplateKey = templateKey
 		w.SourcePlatformTemplateID = provenance.PlatformTemplateID
@@ -173,9 +176,10 @@ func (s *Service) StoreWorkflowUpdate(ctx context.Context, id string, req wftype
 		return nil, errKindChange
 	}
 	if req.Version != nil && !existing.UpdatedAt.Equal(*req.Version) {
-		return nil, versionConflict(existing)
+		return nil, VersionConflict(existing)
 	}
 	previousUpdatedAt := existing.UpdatedAt
+	running := *existing
 	existing.ExpectedUpdatedAt = req.Version
 	scope := tenant.FromContext(ctx)
 
@@ -240,11 +244,21 @@ func (s *Service) StoreWorkflowUpdate(ctx context.Context, id string, req wftype
 	if existing.PublishedRevisionID != "" && req.Status == "" {
 		existing.Status = "draft"
 	}
+	write := s.repo().UpdateWorkflow
+	switch {
+	case !existing.Enabled:
+	case !running.Enabled:
+		if err := s.mayTurnOn(ctx, existing); err != nil {
+			return nil, err
+		}
+	case s.runsUnapproved(ctx, existing):
+		write = s.keepRunning(&running, write)
+	}
 	warnings, err := s.definitionWarnings(ctx, existing)
 	if err != nil {
 		return nil, err
 	}
-	if err := s.saveWithTriggers(ctx, existing, s.repo().UpdateWorkflow); err != nil {
+	if err := s.saveWithTriggers(ctx, existing, write); err != nil {
 		return nil, s.describeVersionConflict(ctx, id, err)
 	}
 	existing.Issues = warnings
@@ -272,12 +286,18 @@ func (s *Service) SetEnabled(ctx context.Context, id string, enabled bool, expec
 		return time.Time{}, err
 	}
 	if expected != nil && !wf.UpdatedAt.Equal(*expected) {
-		return time.Time{}, versionConflict(wf)
+		return time.Time{}, VersionConflict(wf)
 	}
 	scope := tenant.FromContext(ctx)
 	wf.TenantID = scope.TenantID
 	wf.CompanyID = scope.CompanyID
+	turnsOn := enabled && !wf.Enabled
 	wf.Enabled = enabled
+	if turnsOn {
+		if err := s.mayTurnOn(ctx, wf); err != nil {
+			return time.Time{}, err
+		}
+	}
 	var live *wftypes.Workflow
 	err = s.inTx(ctx, func(txCtx context.Context) error {
 		updatedAt, err := s.repo().SetEnabled(txCtx, id, enabled, expected)

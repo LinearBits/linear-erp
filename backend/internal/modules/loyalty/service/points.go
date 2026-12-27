@@ -13,6 +13,7 @@ import (
 	apperr "github.com/LinearBits/linear-erp/internal/platform/errors"
 	"github.com/LinearBits/linear-erp/internal/platform/logging"
 	"github.com/LinearBits/linear-erp/internal/platform/logicinvoke"
+	"github.com/LinearBits/linear-erp/internal/platform/loyaltyprogram"
 	"github.com/LinearBits/linear-erp/internal/platform/observability"
 	"github.com/LinearBits/linear-erp/internal/platform/store"
 )
@@ -122,6 +123,9 @@ func (s *DefaultService) AwardPoints(ctx context.Context, tenantID, customerID s
 				if errors.Is(err, types.ErrInactiveAccount) {
 					return apperr.Validation("loyalty account is not active")
 				}
+				if apperr.IsClientStatus(err) {
+					return err
+				}
 				return logAwardErr(
 					ctx, "loyalty.award_account_create_failed", "create_account", err,
 					slog.String("customer_id_hash", logging.EventID(customerID)),
@@ -226,7 +230,11 @@ func (s *DefaultService) RedeemPoints(ctx context.Context, tenantID, customerID 
 			return nil
 		}
 		if account != nil {
-			if err := validateLoyaltyRedemptionPolicy(ctx, customerID, points, account.TotalPoints, account.Tier); err != nil {
+			rate, err := loyaltyprogram.RedemptionRate(ctx, s.Repo(), tenantID, companyID)
+			if err != nil {
+				return logRedeemErr(ctx, "loyalty.redeem_rate_lookup_failed", "lookup_program", err)
+			}
+			if err := validateLoyaltyRedemptionPolicy(ctx, customerID, points, points*rate, account.TotalPoints, account.Tier); err != nil {
 				return err
 			}
 		}
@@ -287,25 +295,29 @@ func (s *DefaultService) RedeemPoints(ctx context.Context, tenantID, customerID 
 
 const loyaltyValidateRedemptionLogicKey = "loyalty.validate_redemption"
 
-func validateLoyaltyRedemptionPolicy(ctx context.Context, customerID string, pointsToRedeem, pointsBalance float64, tier string) error {
+// validateLoyaltyRedemptionPolicy asks the redemption rule about points that
+// are worth value in money.
+func validateLoyaltyRedemptionPolicy(ctx context.Context, customerID string, pointsToRedeem, value, pointsBalance float64, tier string) error {
 	r, ok := logicinvoke.ResolveOptional(ctx, loyaltyValidateRedemptionLogicKey, map[string]any{
 		"customer_id":      customerID,
 		"points_to_redeem": pointsToRedeem,
 		"points_balance":   pointsBalance,
-		"redemption_value": 0.0,
+		"redemption_value": value,
 		"customer_tier":    ruleTier(tier),
 	})
 	if !ok || !r.UsedLogic {
 		return nil
 	}
 	if r.Error != "" || len(r.Output) == 0 {
-		return apperr.Validation("loyalty redemption check unavailable")
+		return logicinvoke.Refused(ctx, loyaltyValidateRedemptionLogicKey,
+			apperr.Validation("the rule about spending points gave no answer, so none can be spent. Try again, or correct the rule"))
 	}
 	if valid, found := logicinvoke.BoolOutput(r.Output, "valid"); found && !valid {
-		if reason, hasReason := logicinvoke.StringOutput(r.Output, "reason"); hasReason && reason != "" {
-			return apperr.Validation(reason)
+		reason, _ := logicinvoke.StringOutput(r.Output, "reason")
+		if reason == "" {
+			reason = "these points cannot be spent: the rule about spending points does not allow it"
 		}
-		return apperr.Validation("loyalty points redemption rejected by policy")
+		return logicinvoke.Refused(ctx, loyaltyValidateRedemptionLogicKey, apperr.Validation(reason))
 	}
 	return nil
 }

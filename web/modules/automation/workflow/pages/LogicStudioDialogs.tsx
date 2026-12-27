@@ -1,126 +1,66 @@
-import { useState, type FormEvent } from 'react';
-import { Btn, Field, TextInput } from '@linearbits/sdk/ui';
-import { ErpStack } from '@erp/components/PageKit';
-import { ConfirmDialog, Sheet, SheetCancel } from '@erp/components/Sheet';
-import { isCustomRule } from '../lib/logicCatalog';
-import type { DecisionTableRow } from '../lib/logicStudio';
+import { ConfirmDialog } from '@erp/components/Sheet';
 import type { WorkflowRevision } from '../lib/workflowApi';
-import { WhereUsedPanel } from '@erp/components/WhereUsedPanel';
+import type { RuleActions } from './useLogicStudioActions';
 
-/**
- * Confirmation dialogs owned by Logic Studio, including optional change summary
- * on publish, live rollback confirmation, and custom-table delete warning.
- */
+/** An earlier version to write on from, or to have decide again. */
+export type VersionChoice =
+  | { readonly to: 'edit'; readonly revision: WorkflowRevision }
+  | { readonly to: 'use'; readonly revision: WorkflowRevision };
+
+/** Asks before an earlier version takes the place of what is written, or of what decides. */
 export function LogicStudioDialogs({
-  ruleKey,
-  busy,
-  pendingRestore,
-  pendingLiveRestore,
-  pendingDelete,
-  publishOpen,
-  onConfirmRestore,
-  onCloseRestore,
-  onConfirmLiveRestore,
-  onCloseLiveRestore,
-  onConfirmDelete,
-  onCloseDelete,
-  onConfirmPublish,
-  onClosePublish,
+  choice,
+  replaces,
+  needsApproval,
+  actions,
+  onClose,
 }: {
-  readonly ruleKey: string;
-  readonly busy: boolean;
-  readonly pendingRestore: WorkflowRevision | null;
-  readonly pendingLiveRestore: WorkflowRevision | null;
-  readonly pendingDelete: DecisionTableRow | null;
-  readonly publishOpen: boolean;
-  readonly onConfirmRestore: (revision: WorkflowRevision) => void;
-  readonly onCloseRestore: () => void;
-  readonly onConfirmLiveRestore: (revision: WorkflowRevision) => void;
-  readonly onCloseLiveRestore: () => void;
-  readonly onConfirmDelete: (table: DecisionTableRow) => void;
-  readonly onCloseDelete: () => void;
-  readonly onConfirmPublish: (summary: string) => void;
-  readonly onClosePublish: () => void;
+  readonly choice: VersionChoice | null;
+  /** Something is written that the version takes the place of. */
+  readonly replaces: boolean;
+  readonly needsApproval: boolean;
+  readonly actions: RuleActions;
+  readonly onClose: () => void;
 }) {
-  const [summary, setSummary] = useState('');
-  const deleteBody = isCustomRule(ruleKey)
-    ? 'The draft table is deleted. If this custom rule already has a published revision, that revision remains live until retired or replaced.'
-    : "It is removed from this business rule's saved decision tables.";
-
-  const closePublish = () => {
-    setSummary('');
-    onClosePublish();
+  const version = choice?.revision.version ?? '';
+  const editing = choice?.to === 'edit';
+  const confirm = async () => {
+    if (!choice) return;
+    const done =
+      choice.to === 'edit'
+        ? await actions.restoreRevision(choice.revision)
+        : await actions.requestLiveRestore(choice.revision, needsApproval);
+    if (done) onClose();
   };
-
-  const handlePublish = (e: FormEvent) => {
-    e.preventDefault();
-    onConfirmPublish(summary);
-    setSummary('');
-  };
-
-  return (
-    <>
-      <Sheet
-        open={publishOpen}
-        onClose={closePublish}
-        dirty={summary.trim() !== ''}
-        busy={busy}
-        title={`Publish ${ruleKey}?`}
-        subtitle="Validates and publishes the current draft (or submits it for approval when review is required)."
-      >
-        <form onSubmit={handlePublish}>
-          <ErpStack>
-            <Field label="Change summary (optional)" dense>
-              <TextInput
-                value={summary}
-                placeholder="e.g. Raise holiday return window to 45 days"
-                onChange={(e) => setSummary(e.target.value)}
-              />
-            </Field>
-            {ruleKey && (
-              <WhereUsedPanel
-                kind="rule"
-                id={ruleKey}
-                title="Live impact (workflows & modules)"
-                compact
-              />
-            )}
-            <div className="flex justify-end gap-2">
-              <SheetCancel />
-              <Btn type="submit" variant="primary" loading={busy}>
-                Publish rule
-              </Btn>
-            </div>
-          </ErpStack>
-        </form>
-      </Sheet>
-      <ConfirmDialog
-        open={pendingRestore !== null}
-        title={`Restore v${pendingRestore?.version ?? ''} into the draft?`}
-        body="The rule's current draft is replaced by this revision. Publish afterwards to make it live."
-        confirmLabel="Restore to draft"
-        busy={busy}
-        onConfirm={() => pendingRestore && onConfirmRestore(pendingRestore)}
-        onClose={onCloseRestore}
-      />
-      <ConfirmDialog
-        open={pendingLiveRestore !== null}
-        title={`Request live rollback to v${pendingLiveRestore?.version ?? ''}?`}
-        body="Submits a request to restore this revision as the live production rule (taking effect immediately or after reviewer approval)."
-        confirmLabel="Restore live"
-        busy={busy}
-        onConfirm={() => pendingLiveRestore && onConfirmLiveRestore(pendingLiveRestore)}
-        onClose={onCloseLiveRestore}
-      />
-      <ConfirmDialog
-        open={pendingDelete !== null}
-        title={`Delete ${pendingDelete?.name || 'this decision table'}?`}
-        body={deleteBody}
-        confirmLabel="Delete table"
-        busy={busy}
-        onConfirm={() => pendingDelete && onConfirmDelete(pendingDelete)}
-        onClose={onCloseDelete}
-      />
-    </>
+  return editing ? (
+    <ConfirmDialog
+      open
+      title={`Write on from version ${version}?`}
+      body={`${
+        replaces ? 'It takes the place of what you wrote for this rule, saved or not. ' : ''
+      }Nothing decides differently until you publish it.`}
+      confirmLabel="Write on from it"
+      busyLabel="Opening it…"
+      tone={replaces ? 'danger' : 'primary'}
+      busy={actions.busy}
+      onConfirm={() => void confirm()}
+      onClose={onClose}
+    />
+  ) : (
+    <ConfirmDialog
+      open={choice !== null}
+      title={`Put version ${version} back into use?`}
+      body={
+        needsApproval
+          ? 'It is sent for approval, and decides once somebody else approves it. What you wrote since is kept as a draft.'
+          : 'It decides from now on, in place of the version in use. What you wrote since is kept as a draft.'
+      }
+      confirmLabel={needsApproval ? 'Send for approval' : 'Put it back'}
+      busyLabel={needsApproval ? 'Sending…' : 'Putting it back…'}
+      tone="primary"
+      busy={actions.busy}
+      onConfirm={() => void confirm()}
+      onClose={onClose}
+    />
   );
 }

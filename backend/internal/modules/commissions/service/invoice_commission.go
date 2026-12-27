@@ -18,6 +18,7 @@ import (
 	apperr "github.com/LinearBits/linear-erp/internal/platform/errors"
 	"github.com/LinearBits/linear-erp/internal/platform/logicinvoke"
 	"github.com/LinearBits/linear-erp/internal/platform/pagination"
+	"github.com/LinearBits/linear-erp/internal/platform/rulehooks"
 	"github.com/LinearBits/linear-erp/internal/platform/salesperson"
 	"github.com/LinearBits/linear-erp/internal/platform/tenant"
 )
@@ -33,6 +34,11 @@ import (
 // entries what the documents say they are.
 
 const entityInvoice = "Invoice"
+
+// invoiceEntryTypes are the entries an invoice writes itself.
+var invoiceEntryTypes = []string{
+	commissionstypes.EntryTypeInvoice, commissionstypes.EntryTypeCreditClawback, commissionstypes.EntryTypeVoidClawback,
+}
 
 // invoiceEvents are the events after which an invoice's commission can differ:
 // it is issued, paid, cancelled, or its payment is taken back.
@@ -170,13 +176,19 @@ func (s *Service) lockEntries(ctx context.Context, filters map[string]any) ([]ma
 	return rows, err
 }
 
+// run lets a rule of the company judge what the invoice earns. What takes it
+// back again follows from the documents.
 func (r *invoiceReconciliation) run(ctx context.Context) error {
+	follows := rulehooks.Settled(ctx)
 	standing, attempts, closed := standingInvoiceEntry(r.rows)
 	if standing != nil && !invoiceEarns(r.invoice, standing.EarnOn) {
-		if err := r.takeBack(ctx, *standing); err != nil {
+		taken, err := r.takeBack(follows, *standing)
+		if err != nil {
 			return err
 		}
-		standing = nil
+		if taken {
+			standing = nil
+		}
 	}
 	if standing == nil {
 		if closed || !documentIssued(r.invoice) {
@@ -188,7 +200,7 @@ func (r *invoiceReconciliation) run(ctx context.Context) error {
 		}
 		standing = earned
 	}
-	return r.applyCreditNotes(ctx, *standing)
+	return r.applyCreditNotes(follows, *standing)
 }
 
 // standingInvoiceEntry finds the entry an invoice's commission now rests on:
@@ -245,9 +257,20 @@ func (r *invoiceReconciliation) day(value any) time.Time {
 	return companyday.Date(r.now, r.loc)
 }
 
+// held is what the invoice's entries pay as they stand, less what took it back.
+func (r *invoiceReconciliation) held() float64 {
+	sum := 0.0
+	for _, row := range r.rows {
+		if e, live := viewEntry(row); live && slices.Contains(invoiceEntryTypes, e.Type) {
+			sum += e.Amount
+		}
+	}
+	return money.Round(sum, r.decimals)
+}
+
 // earn writes the invoice's commission, or nothing when no rule pays for it as
 // it stands. attempt makes the entry of an invoice paid again after its payment
-// was taken back a new one.
+// was taken back a new one, for what the salesperson did not keep of the last.
 func (r *invoiceReconciliation) earn(ctx context.Context, attempt int) (*entryView, error) {
 	base, err := r.base(ctx, r.invoice)
 	if err != nil || base <= 0 {
@@ -256,9 +279,10 @@ func (r *invoiceReconciliation) earn(ctx context.Context, attempt int) (*entryVi
 	employeeID := invoiceSalesperson(r.invoice)
 	calcCtx, decisions := logicinvoke.WithDecisions(ctx)
 	calc, err := r.s.calculate(calcCtx, commissionCalcInput{
-		EmployeeID: employeeID, SalesChannel: salesChannelInvoice, Base: base,
+		EmployeeID: employeeID, InvoiceID: r.id, SalesChannel: salesChannelInvoice, Base: base,
 		EffectiveDay: r.day(r.invoice["invoice_date"]), Decimals: r.decimals,
 	})
+	calc.Amount = money.Round(calc.Amount-max(r.held(), 0), r.decimals)
 	if err != nil || calc.Amount <= 0 || !invoiceEarns(r.invoice, calc.EarnOn) {
 		return nil, err
 	}
@@ -285,14 +309,8 @@ func (r *invoiceReconciliation) payload(entryType, employeeID string, amount flo
 }
 
 func (r *invoiceReconciliation) create(ctx context.Context, payload map[string]any) (*entryView, error) {
-	created, err := r.s.deps.CRUD.Create(ctx, entityCommissionEntry, payload)
-	if err != nil {
-		return nil, err
-	}
-	if created == nil {
-		created = payload
-	}
-	if err := publishEntryCreated(ctx, created, payload); err != nil {
+	created, err := r.s.bookEntry(ctx, payload)
+	if err != nil || created == nil {
 		return nil, err
 	}
 	r.rows = append(r.rows, created)
@@ -320,33 +338,55 @@ func chainOf(rows []map[string]any, primaryID string) []entryView {
 	return out
 }
 
-// takeBack undoes an invoice's commission: what is not paid out is voided, and
-// what is comes back as one entry against the salesperson's next pay.
-func (r *invoiceReconciliation) takeBack(ctx context.Context, primary entryView) error {
-	reason := "invoice cancelled"
+// takeBack undoes an invoice's commission, as far as the clawback rule says:
+// what is not paid out is voided, and what is comes back as one entry against
+// the salesperson's next pay. A part of it comes back as such an entry alone.
+// It reports whether anything was taken: if not, the commission stands.
+func (r *invoiceReconciliation) takeBack(ctx context.Context, primary entryView) (bool, error) {
+	cause, reason, at := clawbackCauseInvoiceCancelled, "invoice cancelled", r.day(r.invoice["voided_at"])
 	if documentIssued(r.invoice) {
-		reason = "invoice no longer paid"
+		cause, reason, at = clawbackCauseInvoiceUnpaid, "invoice no longer paid", r.day(nil)
+	}
+	chain := chainOf(r.rows, primary.ID)
+	held := 0.0
+	for _, e := range chain {
+		held += e.Amount
+	}
+	var policy clawbackPolicyResult
+	if held = money.Round(held, r.decimals); held > 0 {
+		policy = evaluateCommissionClawbackPolicy(ctx, clawbackCase{
+			cause: cause, reason: conv.AsString(r.invoice["void_reason"]), days: daysBetween(r.day(r.invoice["invoice_date"]), at),
+			paid: primary.Settled(), amount: held, value: primary.Base,
+		})
+		if share := policy.share(); share < 100 {
+			part := money.Round(held*share/100, r.decimals)
+			if part <= 0 {
+				return false, r.s.keepCommission(ctx, r.row(primary.ID), reason, policy)
+			}
+			return true, r.reverse(ctx, primary, -part, reason, policy)
+		}
 	}
 	settled := 0.0
-	for _, e := range chainOf(r.rows, primary.ID) {
+	for _, e := range chain {
 		if e.Settled() {
 			settled += e.Amount
 			continue
 		}
 		if err := r.s.voidOpenEntry(ctx, r.row(e.ID), r.now, r.decimals, reason); err != nil {
-			return err
+			return false, err
 		}
 	}
 	if settled = money.Round(settled, r.decimals); settled == 0 {
-		return nil
+		return true, nil
 	}
-	return r.reverse(ctx, primary, -settled, reason)
+	return true, r.reverse(ctx, primary, -settled, reason, policy)
 }
 
 // reverse writes the entry that gives back amount of a paid one.
-func (r *invoiceReconciliation) reverse(ctx context.Context, of entryView, amount float64, reason string) error {
+func (r *invoiceReconciliation) reverse(ctx context.Context, of entryView, amount float64, reason string, policy clawbackPolicyResult) error {
 	payload := r.payload(commissionstypes.EntryTypeVoidClawback, of.EmployeeID, amount, companyday.Date(r.now, r.loc))
 	payload["source_entry_id"], payload["adjustment_reason"] = of.ID, reason
+	policy.sign(payload)
 	setIfNotEmpty(payload, "credit_note_id", of.CreditNoteID)
 	payload["event_key"] = "void:" + of.ID
 	_, err := r.create(ctx, payload)
@@ -370,9 +410,13 @@ func (r *invoiceReconciliation) applyCreditNotes(ctx context.Context, primary en
 	if err != nil {
 		return err
 	}
-	remaining, returned := 0.0, map[string]bool{}
+	// An invoice paid again after a part of its commission was taken back pays
+	// it by two entries: a credit note takes its share of both.
+	remaining, whole, returned := r.held(), r.held(), map[string]bool{}
 	for _, e := range chainOf(r.rows, primary.ID) {
-		remaining += e.Amount
+		if e.ID != primary.ID {
+			whole -= e.Amount
+		}
 	}
 	for _, row := range r.rows {
 		if e, _ := viewEntry(row); e.Type == commissionstypes.EntryTypeVoidClawback {
@@ -400,7 +444,7 @@ func (r *invoiceReconciliation) applyCreditNotes(ctx context.Context, primary en
 		}
 		remaining -= e.Amount
 		if e.Settled() {
-			err = r.reverse(ctx, e, -e.Amount, "credit note cancelled")
+			err = r.reverse(ctx, e, -e.Amount, "credit note cancelled", clawbackPolicyResult{})
 		} else {
 			err = r.s.voidOpenEntry(ctx, row, r.now, r.decimals, "credit note cancelled")
 		}
@@ -409,7 +453,7 @@ func (r *invoiceReconciliation) applyCreditNotes(ctx context.Context, primary en
 		}
 	}
 	share := func(net float64) float64 {
-		return money.Round(primary.Amount*min(net/primary.Base, 1), r.decimals)
+		return money.Round(whole*min(net/primary.Base, 1), r.decimals)
 	}
 	credited := 0.0
 	for _, note := range notes {
@@ -422,39 +466,27 @@ func (r *invoiceReconciliation) applyCreditNotes(ctx context.Context, primary en
 		if amount <= 0 {
 			continue
 		}
-		amount, raw := r.clawbackByPolicy(ctx, primary, note, amount)
-		if amount <= 0 {
+		policy := evaluateCommissionClawbackPolicy(ctx, clawbackCase{
+			cause: clawbackCauseCreditNote, reason: note.reason, days: daysBetween(r.day(r.invoice["invoice_date"]), r.day(note.date)),
+			paid: primary.Settled(), amount: amount, value: note.base,
+		})
+		if amount = money.Round(amount*policy.share()/100, r.decimals); amount <= 0 {
+			if err := r.s.keepCommission(ctx, r.row(primary.ID), note.label(), policy); err != nil {
+				return err
+			}
 			continue
 		}
 		payload := r.payload(commissionstypes.EntryTypeCreditClawback, primary.EmployeeID, -amount, r.day(note.date))
 		payload["source_entry_id"], payload["credit_note_id"] = primary.ID, note.id
 		payload["adjustment_reason"] = note.label()
 		payload["event_key"] = fmt.Sprintf("credit:%s:%s:%d", note.id, primary.ID, attempts[note.id]+1)
-		if raw != nil {
-			payload["raw_payload"] = raw
-		}
+		policy.sign(payload)
 		if _, err := r.create(ctx, payload); err != nil {
 			return err
 		}
 		remaining -= amount
 	}
 	return nil
-}
-
-// clawbackByPolicy is what of amount the company's clawback decision table, if
-// it published one, takes back for a credit note, with the decision to keep.
-func (r *invoiceReconciliation) clawbackByPolicy(ctx context.Context, primary entryView, note creditNote, amount float64) (float64, any) {
-	ctx, decisions := logicinvoke.WithDecisions(ctx)
-	days := int(r.day(note.date).Sub(r.day(r.invoice["invoice_date"])).Hours() / 24)
-	policy := evaluateCommissionClawbackPolicy(ctx, days, primary.Settled(), note.reason, amount)
-	if !policy.usedLogic {
-		return amount, nil
-	}
-	if !policy.allowed {
-		return 0, nil
-	}
-	raw, _ := logicinvoke.PayloadWithDecisions(nil, decisions.List())
-	return money.Round(amount*policy.pct/100, r.decimals), raw
 }
 
 type creditNote struct {

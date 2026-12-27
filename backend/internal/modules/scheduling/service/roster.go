@@ -174,7 +174,7 @@ func (s *Service) CheckSchedule(ctx context.Context, req RosterCheckRequest) (*R
 	}
 	scheduleID := conv.AsString(schedule["id"])
 	scope, margin := scopeOf(schedule), rosterMargin(rules)
-	shifts, err := liveShiftsBetween(ctx, port, scope, period.start.Add(-margin), period.end.Add(margin))
+	shifts, err := liveShiftsBetween(ctx, port, scope, "", period.start.Add(-margin), period.end.Add(margin))
 	if err != nil {
 		return nil, err
 	}
@@ -214,17 +214,14 @@ func (s *Service) CheckSchedule(ctx context.Context, req RosterCheckRequest) (*R
 	empRulesByID := make(map[string]LaborRules, len(rostered))
 	maxMargin := margin
 	for empID := range rostered {
-		p := names[empID]
-		empRole := firstNonEmpty(primaryShiftRole(empShifts[empID], scheduleID), p.jobTitle)
-		empDept := firstNonEmpty(p.department, scheduleDept)
-		empRules := resolvePolicy(empRole, empDept, p.employmentType, hasNightShift(empShifts[empID], period.loc))
+		empRules := resolvePolicy(policyInputs(names[empID], empShifts[empID], scheduleID, scheduleDept, period.loc))
 		empRulesByID[empID] = empRules
 		if m := rosterMargin(empRules); m > maxMargin {
 			maxMargin = m
 		}
 	}
 	if maxMargin > margin {
-		if shifts, err = liveShiftsBetween(ctx, port, scope, period.start.Add(-maxMargin), period.end.Add(maxMargin)); err != nil {
+		if shifts, err = liveShiftsBetween(ctx, port, scope, "", period.start.Add(-maxMargin), period.end.Add(maxMargin)); err != nil {
 			return nil, err
 		}
 		for empID := range rostered {
@@ -234,10 +231,7 @@ func (s *Service) CheckSchedule(ctx context.Context, req RosterCheckRequest) (*R
 					empOwn = append(empOwn, shift)
 				}
 			}
-			p := names[empID]
-			empRole := firstNonEmpty(primaryShiftRole(empOwn, scheduleID), p.jobTitle)
-			empDept := firstNonEmpty(p.department, scheduleDept)
-			empRulesByID[empID] = resolvePolicy(empRole, empDept, p.employmentType, hasNightShift(empOwn, period.loc))
+			empRulesByID[empID] = resolvePolicy(policyInputs(names[empID], empOwn, scheduleID, scheduleDept, period.loc))
 		}
 		margin = maxMargin
 	}
@@ -409,7 +403,7 @@ func (s *Service) FindShiftCover(ctx context.Context, req CoverRequest) (*ShiftC
 		}
 	}
 	sort.Strings(candidates)
-	shifts, err := liveShiftsBetween(ctx, port, scope, slot.Start.Add(-margin), slot.End.Add(margin))
+	shifts, err := liveShiftsBetween(ctx, port, scope, "", slot.Start.Add(-margin), slot.End.Add(margin))
 	if err != nil {
 		return nil, err
 	}
@@ -498,16 +492,21 @@ func (s *Service) scheduleInCompany(ctx context.Context, port plugincaps.CRUDPor
 	return schedule, nil
 }
 
-// liveShiftsBetween reads the company's shifts that are not cancelled and
-// start in [from, to), a day earlier included so a shift running into the
-// window is not missed (no shift is longer than a day).
-func liveShiftsBetween(ctx context.Context, port plugincaps.CRUDPort, scope rosterScope, from, to time.Time) ([]WorkShift, error) {
-	rows, err := listAll(ctx, port, schedulingtypes.EntityShift, scope.filter(map[string]any{
+// liveShiftsBetween reads the company's shifts, or one employee's when
+// employeeID is given, that are not cancelled and start in [from, to), a day
+// earlier included so a shift running into the window is not missed (no shift
+// is longer than a day).
+func liveShiftsBetween(ctx context.Context, port plugincaps.CRUDPort, scope rosterScope, employeeID string, from, to time.Time) ([]WorkShift, error) {
+	filters := scope.filter(map[string]any{
 		"shift_start": map[string]any{
 			"$gte": from.Add(-maxShiftLength).UTC().Format(time.RFC3339),
 			"$lt":  to.UTC().Format(time.RFC3339),
 		},
-	}))
+	})
+	if employeeID != "" {
+		filters["employee_id"] = employeeID
+	}
+	rows, err := listAll(ctx, port, schedulingtypes.EntityShift, filters)
 	if err != nil {
 		return nil, err
 	}
@@ -516,18 +515,26 @@ func liveShiftsBetween(ctx context.Context, port plugincaps.CRUDPort, scope rost
 		if statusOf(row) == schedulingtypes.StatusCancelled {
 			continue
 		}
-		start, end, err := shiftWindow(row)
+		shift, err := workShiftOf(row)
 		if err != nil {
 			// A stored row the rules cannot read is left out, not fatal.
 			continue
 		}
-		out = append(out, WorkShift{
-			ID: conv.AsString(row["id"]), EmployeeID: conv.AsString(row["employee_id"]),
-			ScheduleID: conv.AsString(row["schedule_id"]), Start: start, End: end,
-			Role: conv.AsString(row["role"]),
-		})
+		out = append(out, shift)
 	}
 	return out, nil
+}
+
+func workShiftOf(row map[string]any) (WorkShift, error) {
+	start, end, err := shiftWindow(row)
+	if err != nil {
+		return WorkShift{}, err
+	}
+	return WorkShift{
+		ID: conv.AsString(row["id"]), EmployeeID: conv.AsString(row["employee_id"]),
+		ScheduleID: conv.AsString(row["schedule_id"]), Start: start, End: end,
+		Role: conv.AsString(row["role"]),
+	}, nil
 }
 
 // approvedLeaveBetween reads the company's approved leave touching the days

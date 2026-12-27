@@ -4,16 +4,19 @@ import (
 	"context"
 	"errors"
 	"log/slog"
+	"maps"
 	"time"
 
 	"github.com/jackc/pgx/v5"
 
 	"github.com/LinearBits/linear-erp/internal/platform/audit"
+	"github.com/LinearBits/linear-erp/internal/platform/crud"
 	dbpkg "github.com/LinearBits/linear-erp/internal/platform/db"
 	apperr "github.com/LinearBits/linear-erp/internal/platform/errors"
 	"github.com/LinearBits/linear-erp/internal/platform/identity"
 	"github.com/LinearBits/linear-erp/internal/platform/logging"
 	"github.com/LinearBits/linear-erp/internal/platform/plugincaps"
+	"github.com/LinearBits/linear-erp/internal/platform/rulehooks"
 	"github.com/LinearBits/linear-erp/internal/platform/tenant"
 )
 
@@ -182,16 +185,29 @@ func (s *ImportService) finish(ctx context.Context, run ImportRun, status, probl
 	if err := s.saveProgress(ctx, run, status); err != nil {
 		return err
 	}
-	if _, err := s.querier(ctx).Exec(ctx, `
+	var row map[string]any
+	if err := s.querier(ctx).QueryRow(ctx, `
 		UPDATE import_histories
 		   SET completed_at = $3::timestamptz, undo_until = $3::timestamptz + $4 * interval '1 day',
 		       metadata = CASE WHEN $5 = '' THEN metadata ELSE COALESCE(metadata, '{}'::jsonb) || jsonb_build_object('problem', $5::text) END
-		 WHERE tenant_id = $1 AND id = $2`, tenant.FromContext(ctx).TenantID, run.ID, s.now(), importUndoDays, problem); err != nil {
+		 WHERE tenant_id = $1 AND id = $2
+		RETURNING row_to_json(import_histories.*)`, tenant.FromContext(ctx).TenantID, run.ID, s.now(), importUndoDays, problem).Scan(&row); err != nil {
+		return err
+	}
+	if err := announceOutcome(ctx, run, row); err != nil {
 		return err
 	}
 	return s.audit(ctx, run, "import", map[string]any{
 		"status": status, "created": counts.Created, "updated": counts.Updated, "skipped": counts.Skipped, "left_out": counts.Refused,
 	})
+}
+
+// announceOutcome tells the company what became of the import, with the
+// figures its history shows. row is the import as it is stored now.
+func announceOutcome(ctx context.Context, run ImportRun, row map[string]any) error {
+	before := maps.Clone(row)
+	before["status"] = run.Status
+	return crud.PublishStatusChange(ctx, "ImportHistory", run.ID, before, row)
 }
 
 func (c ImportCounts) outcome() string {
@@ -221,15 +237,26 @@ func (s *ImportService) noteFailure(ctx context.Context, id string, refused bool
 				tenant.FromContext(ctx).TenantID, id, s.now())
 			return err
 		}
-		problem := "The server could not go on. Try again later."
-		if refused {
-			problem = truncate(apperr.ClientMessage(cause), 500)
-		}
+		problem := problemOf(refused, cause)
 		if run.Status == importUndoing {
 			return s.finishUndo(ctx, run, problem)
 		}
 		return s.finish(ctx, run, importFailed, problem)
 	})
+}
+
+// problemOf is what the history says about an import that stopped. A rule of the
+// company that cannot run is named, as only the company can put it right.
+func problemOf(refused bool, cause error) string {
+	var known *apperr.AppError
+	if !refused && errors.As(cause, &known) {
+		named, _ := known.Details.(map[string]any)
+		refused = named[rulehooks.RefusedBy] != nil
+	}
+	if !refused {
+		return "The server could not go on. Try again later."
+	}
+	return truncate(apperr.ClientMessage(cause), 500)
 }
 
 func (r ImportRun) active() bool {

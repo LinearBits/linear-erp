@@ -10,10 +10,13 @@ import { AttachmentsPanel } from '@erp/components/AttachmentsPanel';
 import { ButtonLink } from '@erp/components/ButtonLink';
 import { LoadFailed } from '@erp/components/CommerceBlocks';
 import { ErpGrid, ErpStack } from '@erp/components/PageKit';
+import { RecordAutomationBar } from '@erp/components/RecordAutomationBar';
 import { Sheet } from '@erp/components/Sheet';
+import { budgetWarnings } from '../lib/budgetWarnings';
 import { isImageUrl, receiptUrls, type ExpenseRow } from '../lib/expenses';
 import { financePath, recordPath } from '../lib/links';
 import { expenseCategoryLabel } from '../lib/paymentOptions';
+import { Notice } from './Notice';
 
 type StatusTone = 'good' | 'bad' | 'warn' | 'default';
 
@@ -52,6 +55,7 @@ export function ExpenseDetailSheet({
   const rejection = record?.['rejection_reason'];
   const supplierName = typeof record?.['supplier_name'] === 'string' ? record['supplier_name'] : '';
   const tax = Number(record?.['tax_amount'] ?? 0);
+  const overBudget = budgetWarnings(record);
 
   return (
     <Sheet
@@ -73,6 +77,12 @@ export function ExpenseDetailSheet({
         </div>
       ) : (
         <ErpStack tight>
+          <RecordAutomationBar
+            entity="Expense"
+            recordId={expenseId}
+            recordLabel={row?.description}
+            record={record}
+          />
           <dl className={cn(chromeText.sm, 'm-0 grid grid-cols-2 gap-2')}>
             <div>
               <dt className={cn(chromeText.xs, 'text-ink3')}>Category</dt>
@@ -107,6 +117,11 @@ export function ExpenseDetailSheet({
               </div>
             )}
           </dl>
+          {overBudget.map((warning) => (
+            <Notice key={warning} tone="warn" size="xs">
+              {warning}
+            </Notice>
+          ))}
           <AttachmentsPanel
             entity="Expense"
             recordId={expenseId}

@@ -20,8 +20,10 @@ export function noShowConfirm(feePercent: number | null): string {
   if (feePercent === null) {
     return `${NO_SHOW} If your company charges a no-show fee, the customer is billed for it on an invoice now.`;
   }
-  if (feePercent <= 0) return `${NO_SHOW} Nothing is charged for it.`;
-  return `${NO_SHOW} Your no-show fee is ${feePercent}% of the price: the customer is billed for it on an invoice now. A booking without a customer, or one already paid, waits under “Cancellations and no-shows to charge or refund” for you to decide.`;
+  if (feePercent <= 0) {
+    return `${NO_SHOW} Nothing is charged for it, unless your cancellation rule asks a fee for no-shows.`;
+  }
+  return `${NO_SHOW} Your no-show fee is ${feePercent}% of the price: the customer is billed for it on an invoice now. A booking without a customer, or one already paid, waits under “Cancellations and no-shows to charge or refund” for you to decide. If your cancellation rule names no-shows, its fee counts instead and waits there too.`;
 }
 
 /**

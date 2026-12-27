@@ -47,32 +47,50 @@ func TestMarkCommissionEntriesPaid_CashAdjustsPOSDrawer(t *testing.T) {
 	}
 }
 
-// What a payout takes back is not handed over, so the till keeps it.
-func TestMarkCommissionEntriesPaid_CashLeavesTheTillByTheNet(t *testing.T) {
+// A drawer that pays commission and takes some back gives out what the journals
+// of the payout take out of cash.
+func TestACashPayoutWithCommissionTakenBackMovesWhatTheBooksShow(t *testing.T) {
+	approved := map[string]any{"approved_at": "2026-09-24T10:00:00Z"}
 	f := newFakeCRUD()
 	f.rows["Employee"] = employees()
 	f.rows[commissionstypes.EntityCommissionEntry] = []map[string]any{
-		scopedEntry("less", "manual", "approved", -20, nil),
-		scopedEntry("sale", "sale", "approved", 100, nil),
+		scopedEntry("sale", "sale", "approved", 100, approved),
+		scopedEntry("back", "return_clawback", "approved", -12.5, approved),
+		scopedEntry("adj", "manual", "approved", -5, approved),
 	}
-	till := &stubPOSOps{}
-	svc := actionService(f, &fakeFinance{}, true)
-	svc.posOps = till
+	finance, drawer := &fakeFinance{}, &stubPOSOps{}
+	svc := actionService(f, finance, true)
+	svc.posOps = drawer
 
-	res, err := svc.MarkCommissionEntriesPaid(scopedCtx("mgr"), MarkCommissionEntriesPaidInput{
-		IDs: []string{"less", "sale"}, PaymentMethod: "cash", RegisterID: "reg-1", SessionID: "sess-1",
+	out, err := svc.MarkCommissionEntriesPaid(scopedCtx("mgr"), MarkCommissionEntriesPaidInput{
+		IDs: []string{"sale", "back", "adj"}, PaymentMethod: "cash", RegisterID: "reg-1", SessionID: "sess-1",
 	})
-	if err != nil || res.Succeeded != 2 {
-		t.Fatalf("res=%+v err=%v, want both paid", res, err)
+	if err != nil || out.Succeeded != 3 {
+		t.Fatalf("payout = %+v, %v", out, err)
 	}
-	got := map[string]float64{}
-	for _, req := range till.reqs {
-		if req.ReferenceType != "commission_payout" || req.IdempotencyKey != "commission-payout-cash:"+req.ReferenceID {
-			t.Fatalf("unexpected drawer request: %+v", req)
+	var given, booked float64
+	for i, want := range []struct {
+		entry, kind string
+		amount      float64
+	}{{"sale", "commission_payout", 100}, {"back", "pay_in", 12.5}, {"adj", "pay_in", 5}} {
+		req := drawer.reqs[i]
+		if req.ReferenceID != want.entry || req.Type != want.kind || req.Amount != want.amount || req.ReferenceType != "commission_payout" {
+			t.Fatalf("movement %d = %+v, want %+v", i, req, want)
 		}
-		got[req.Type+": "+req.Reason] += req.Amount
+		if req.Type == "pay_in" {
+			given -= req.Amount
+		} else {
+			given += req.Amount
+		}
 	}
-	if len(till.reqs) != 2 || got["commission_payout: commission payout"] != 100 || got["pay_in: commission taken back"] != 20 {
-		t.Fatalf("drawer requests = %+v, want 100 out and 20 kept", till.reqs)
+	for _, journal := range finance.posted {
+		for _, line := range journal.Lines {
+			if line.AccountID == acctPOSCash {
+				booked += line.Credit - line.Debit
+			}
+		}
+	}
+	if given != 82.5 || given != booked {
+		t.Fatalf("the drawer gives %v and the books take %v out of cash, want 82.5", given, booked)
 	}
 }

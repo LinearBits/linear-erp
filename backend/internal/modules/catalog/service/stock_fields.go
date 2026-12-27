@@ -52,6 +52,14 @@ func rejectInvalidMinAge(data map[string]any) error {
 	return nil
 }
 
+// rejectInvalidTaxRate refuses a tax rate no sale could be charged at.
+func rejectInvalidTaxRate(data map[string]any) error {
+	if v, ok := conv.AsFloat64(data["tax_rate"]); ok && !(v >= 0 && v <= 100) {
+		return apperr.Validation("the tax rate must be from 0 to 100 percent")
+	}
+	return nil
+}
+
 // productOnCreate fixes the inventory account a new product is carried in
 // (the one chosen, else the default for its product type).
 func productOnCreate(_ context.Context, data map[string]any) error {
@@ -74,6 +82,9 @@ func productOnCreate(_ context.Context, data map[string]any) error {
 		return err
 	}
 	if err := rejectInvalidMinAge(data); err != nil {
+		return err
+	}
+	if err := rejectInvalidTaxRate(data); err != nil {
 		return err
 	}
 	if err := itemcode.Tidy(data, nil); err != nil {
@@ -110,6 +121,9 @@ func (s *DefaultService) productOnUpdate(ctx context.Context, id string, data ma
 		return err
 	}
 	if err := rejectInvalidMinAge(data); err != nil {
+		return err
+	}
+	if err := rejectInvalidTaxRate(data); err != nil {
 		return err
 	}
 	if err := s.tidyItemCode(ctx, id, data); err != nil {
@@ -178,6 +192,9 @@ func (s *DefaultService) variantOnUpdate(ctx context.Context, id string, data ma
 		return err
 	}
 	if err := rejectNegativePrices(data, variantPriceFields); err != nil {
+		return err
+	}
+	if err := rejectInvalidTaxRate(data); err != nil {
 		return err
 	}
 	if err := rejectNegativePrices(data, reorderFields); err != nil {

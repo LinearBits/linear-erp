@@ -12,6 +12,7 @@ import (
 	"github.com/LinearBits/linear-erp/internal/platform/approvalchain"
 	"github.com/LinearBits/linear-erp/internal/platform/crud"
 	apperr "github.com/LinearBits/linear-erp/internal/platform/errors"
+	"github.com/LinearBits/linear-erp/internal/platform/logicengine/runner"
 	"github.com/LinearBits/linear-erp/internal/platform/plugincaps"
 	"github.com/LinearBits/linear-erp/internal/platform/tenant"
 	"github.com/LinearBits/linear-erp/internal/testutil"
@@ -409,3 +410,31 @@ func TestRemoteApproval_ShowsTheBoundRequest(t *testing.T) {
 		t.Fatalf("a requester name the server could not confirm is shown: %v", meta["cashier_name"])
 	}
 }
+
+// The approver reads which rule of the company sent the cashier to them, by the
+// name the company knows it under.
+func TestRemoteApproval_KeepsTheRuleThatAskedForIt(t *testing.T) {
+	for source, want := range map[string]any{"company": "discounts by hand", "platform": nil} {
+		svc, store := newRemoteApprovalService(t)
+		runner.Register(&titledRule{own: source == "company"})
+		t.Cleanup(func() { runner.Register(nil) })
+		created, err := svc.RequestRemoteApproval(remoteApprovalCtx("cashier-1", "cashier"), RemoteApprovalRequestInput{
+			ApprovalAction: approval.ActionApplyDiscount, ApprovalResourceID: "sess-1",
+			Metadata: map[string]any{"rule": "pos.overring.policy", "rule_title": "Approved by the owner"},
+		})
+		if err != nil {
+			t.Fatal(err)
+		}
+		if meta := store.rows[created["id"].(string)].Payload["metadata"].(map[string]any); meta["rule_title"] != want || (want != nil) != (meta["rule"] == "pos.overring.policy") {
+			t.Fatalf("%s rule: the approver reads %v", source, meta)
+		}
+	}
+}
+
+type titledRule struct {
+	stubPOSLogicExecutor
+	own bool
+}
+
+func (r *titledRule) Own(context.Context, string) (bool, error) { return r.own, nil }
+func (r *titledRule) Title(string) string                       { return "discounts by hand" }

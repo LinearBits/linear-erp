@@ -5,10 +5,12 @@ import (
 	"crypto/sha256"
 	"encoding/hex"
 	"log/slog"
+	"maps"
 	"strings"
 
 	"github.com/google/uuid"
 
+	"github.com/LinearBits/linear-erp/internal/domain/events"
 	"github.com/LinearBits/linear-erp/internal/modules/giftcards/types"
 	"github.com/LinearBits/linear-erp/internal/pkg/paymentflow"
 	"github.com/LinearBits/linear-erp/internal/pkg/tender"
@@ -179,7 +181,14 @@ func (s *DefaultService) recordFunding(
 		if userID != "" {
 			row["created_by_id"] = userID
 		}
-		if _, err := s.Repo().Create(ctx, "Payment", row); err != nil {
+		stored, err := s.Repo().Create(ctx, "Payment", row)
+		if err != nil {
+			return "", "", err
+		}
+		payload := maps.Clone(row)
+		maps.Copy(payload, stored)
+		if err := events.PublishDomainEvent(ctx, nil, s.outbox, events.PaymentReceived, tenantID, companyID, paymentID, "Payment",
+			events.MarkRecordChange(payload, events.RecordCreated, "", "completed")); err != nil {
 			return "", "", err
 		}
 		if plan.sessionID != "" {

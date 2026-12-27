@@ -13,10 +13,16 @@ import (
 	"github.com/LinearBits/linear-erp/internal/adapters/repository/postgres"
 	"github.com/LinearBits/linear-erp/internal/modules/hr/types"
 	"github.com/LinearBits/linear-erp/internal/pkg/conv"
+	"github.com/LinearBits/linear-erp/internal/platform/crud"
 	"github.com/LinearBits/linear-erp/internal/platform/db"
 	apperr "github.com/LinearBits/linear-erp/internal/platform/errors"
 	"github.com/LinearBits/linear-erp/internal/platform/tenant"
 )
+
+// entityEmployeeChange is a row of employee_changes, as the workflows of the
+// company hear of it. The entity API does not serve it, so a rule stands before
+// the actions instead: action.changeEmployeePay and action.changeEmployeeJob.
+const entityEmployeeChange = "EmployeeChange"
 
 const employeeChangeColumns = `c.id, c.employee_id, c.kind, c.source, c.effective_from, c.changes, c.previous,
 	COALESCE(c.reason, ''), c.status, COALESCE(c.problem, ''), c.applied_at, c.created_at,
@@ -113,14 +119,22 @@ func (s *DefaultService) insertChange(ctx context.Context, scope tenant.Scope, c
 		}
 		appliedAt = s.deps.Now(ctx).UTC()
 	}
-	if _, err := s.changesDB(ctx).Exec(ctx, `INSERT INTO employee_changes
+	var row map[string]any
+	if err := s.changesDB(ctx).QueryRow(ctx, `INSERT INTO employee_changes
 			(id, tenant_id, company_id, employee_id, kind, source, effective_from, changes, previous, reason, status, applied_at, created_by_id)
-		VALUES ($1, $2::uuid, $3, $4, $5, $6, $7::date, $8::jsonb, $9::jsonb, NULLIF($10, ''), $11, $12, NULLIF($13, ''))`,
+		VALUES ($1, $2::uuid, $3, $4, $5, $6, $7::date, $8::jsonb, $9::jsonb, NULLIF($10, ''), $11, $12, NULLIF($13, ''))
+		RETURNING to_jsonb(employee_changes)`,
 		c.ID, scope.TenantID, scope.CompanyID, c.EmployeeID, c.Kind, c.Source, c.EffectiveFrom, changes, previous, c.Reason,
-		c.Status, appliedAt, strings.TrimSpace(scope.UserID)); err != nil {
+		c.Status, appliedAt, strings.TrimSpace(scope.UserID)).Scan(&row); err != nil {
 		return fmt.Errorf("record employee change: %w", err)
 	}
-	return nil
+	return crud.PublishCreated(tenant.WithRowScope(ctx, row), entityEmployeeChange, c.ID, row)
+}
+
+// announceChangeMove tells what became of a planned change.
+func announceChangeMove(ctx context.Context, row map[string]any) error {
+	return crud.PublishStatusChange(tenant.WithRowScope(ctx, row), entityEmployeeChange, conv.AsString(row["id"]),
+		map[string]any{"status": types.EmployeeChangeScheduled}, row)
 }
 
 func (s *DefaultService) markChangeApplied(ctx context.Context, id string, previous map[string]any) error {
@@ -128,36 +142,59 @@ func (s *DefaultService) markChangeApplied(ctx context.Context, id string, previ
 	if err != nil {
 		return err
 	}
-	tag, err := s.changesDB(ctx).Exec(ctx, `UPDATE employee_changes
+	var row map[string]any
+	err = s.changesDB(ctx).QueryRow(ctx, `UPDATE employee_changes
 		SET status = 'applied', applied_at = $3, previous = $4::jsonb, problem = NULL, updated_at = now()
-		WHERE id = $1 AND tenant_id = $2::uuid AND status = 'scheduled'`,
-		id, tenant.FromContext(ctx).TenantID, s.deps.Now(ctx).UTC(), raw)
+		WHERE id = $1 AND tenant_id = $2::uuid AND status = 'scheduled'
+		RETURNING to_jsonb(employee_changes)`,
+		id, tenant.FromContext(ctx).TenantID, s.deps.Now(ctx).UTC(), raw).Scan(&row)
+	if errors.Is(err, pgx.ErrNoRows) {
+		return apperr.Conflict("this change was applied or cancelled meanwhile")
+	}
 	if err != nil {
 		return fmt.Errorf("mark employee change applied: %w", err)
 	}
-	if tag.RowsAffected() != 1 {
-		return apperr.Conflict("this change was applied or cancelled meanwhile")
-	}
-	return nil
+	return announceChangeMove(ctx, row)
 }
 
 func (s *DefaultService) noteChangeProblem(ctx context.Context, id, problem string) error {
-	_, err := s.changesDB(ctx).Exec(ctx, `UPDATE employee_changes SET problem = $3, updated_at = now()
-		WHERE id = $1 AND tenant_id = $2::uuid AND status = 'scheduled' AND problem IS DISTINCT FROM $3`,
-		id, tenant.FromContext(ctx).TenantID, problem)
-	return err
+	return s.withTx(ctx, func(txCtx context.Context, _ db.Tx) error {
+		var row map[string]any
+		err := s.changesDB(txCtx).QueryRow(txCtx, `UPDATE employee_changes SET problem = $3, updated_at = now()
+			WHERE id = $1 AND tenant_id = $2::uuid AND status = 'scheduled' AND problem IS DISTINCT FROM $3
+			RETURNING to_jsonb(employee_changes)`,
+			id, tenant.FromContext(txCtx).TenantID, problem).Scan(&row)
+		if errors.Is(err, pgx.ErrNoRows) {
+			return nil
+		}
+		if err != nil {
+			return fmt.Errorf("note why an employee change waits: %w", err)
+		}
+		return crud.PublishUpdated(tenant.WithRowScope(txCtx, row), entityEmployeeChange, id, nil, row)
+	})
 }
 
 // cancelChanges withdraws an employee's planned changes: one by id, or every one
 // that starts after a day (YYYY-MM-DD).
 func (s *DefaultService) cancelChanges(ctx context.Context, employeeID, id, after, why string) error {
 	scope := tenant.FromContext(ctx)
-	if _, err := s.changesDB(ctx).Exec(ctx, `UPDATE employee_changes
+	rows, err := s.changesDB(ctx).Query(ctx, `UPDATE employee_changes
 		SET status = 'cancelled', problem = NULLIF($6, ''), updated_by_id = NULLIF($7, ''), updated_at = now()
 		WHERE tenant_id = $1::uuid AND company_id = $2 AND employee_id = $3 AND status = 'scheduled'
-			AND ($4 = '' OR id = $4) AND ($5 = '' OR effective_from > NULLIF($5, '')::date)`,
-		scope.TenantID, scope.CompanyID, employeeID, id, after, why, strings.TrimSpace(scope.UserID)); err != nil {
+			AND ($4 = '' OR id = $4) AND ($5 = '' OR effective_from > NULLIF($5, '')::date)
+		RETURNING to_jsonb(employee_changes)`,
+		scope.TenantID, scope.CompanyID, employeeID, id, after, why, strings.TrimSpace(scope.UserID))
+	if err != nil {
 		return fmt.Errorf("cancel employee changes: %w", err)
+	}
+	cancelled, err := pgx.CollectRows(rows, pgx.RowTo[map[string]any])
+	if err != nil {
+		return fmt.Errorf("cancel employee changes: %w", err)
+	}
+	for _, row := range cancelled {
+		if err := announceChangeMove(ctx, row); err != nil {
+			return err
+		}
 	}
 	return nil
 }

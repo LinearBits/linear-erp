@@ -1,11 +1,14 @@
 package service
 
 import (
+	"context"
 	"strings"
 
 	"github.com/LinearBits/linear-erp/internal/modules/catalog/types"
 	"github.com/LinearBits/linear-erp/internal/platform/customfields"
+	apperr "github.com/LinearBits/linear-erp/internal/platform/errors"
 	"github.com/LinearBits/linear-erp/internal/platform/itemcode"
+	"github.com/LinearBits/linear-erp/internal/platform/plugincaps"
 )
 
 // addImportItemCode puts a row's classification code in the payload. A row
@@ -18,6 +21,28 @@ func addImportItemCode(payload map[string]any, item types.ProductImportItem) {
 	if strings.TrimSpace(item.ItemCodeList) != "" {
 		payload[itemcode.FieldList] = item.ItemCodeList
 	}
+}
+
+// checkImportFields refuses a row that gives a field the caller's role may not
+// write. What the import fills in itself is not held against anybody, nor is
+// the name a row must carry when the product has it already.
+func (s *DefaultService) checkImportFields(ctx context.Context, item types.ProductImportItem, create bool, storedName string) string {
+	given := buildProductImportPayload(item, "", "", false)
+	delete(given, "company_id")
+	if !create && given["name"] == storedName {
+		delete(given, "name")
+	}
+	if strings.TrimSpace(item.CategoryID) != "" || strings.TrimSpace(item.CategoryName) != "" {
+		given["category_id"] = true
+	}
+	action := plugincaps.ActionEdit
+	if create {
+		action = plugincaps.ActionCreate
+	}
+	if err := s.requireWritable(ctx, "Product", given, action); err != nil {
+		return apperr.ClientMessage(err)
+	}
+	return ""
 }
 
 func buildProductImportPayload(item types.ProductImportItem, companyID, categoryID string, isCreate bool) map[string]any {
@@ -67,6 +92,12 @@ func buildProductImportPayload(item types.ProductImportItem, companyID, category
 	}
 	addImportBuying(payload, item)
 	addImportItemCode(payload, item)
+	if category := strings.TrimSpace(item.TaxCategory); category != "" {
+		payload["tax_category"] = category
+	}
+	if item.TaxRate != nil {
+		payload["tax_rate"] = *item.TaxRate
+	}
 	if len(item.CustomFields) > 0 {
 		payload[customfields.Column] = item.CustomFields
 	}

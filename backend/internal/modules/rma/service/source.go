@@ -4,13 +4,13 @@ import (
 	"context"
 	"fmt"
 	"strings"
-	"time"
 
 	"github.com/google/uuid"
 
 	rmatypes "github.com/LinearBits/linear-erp/internal/modules/rma/types"
 	"github.com/LinearBits/linear-erp/internal/pkg/conv"
 	"github.com/LinearBits/linear-erp/internal/pkg/money"
+	"github.com/LinearBits/linear-erp/internal/platform/audit"
 	"github.com/LinearBits/linear-erp/internal/platform/crud"
 	"github.com/LinearBits/linear-erp/internal/platform/db"
 	"github.com/LinearBits/linear-erp/internal/platform/docnumber"
@@ -29,7 +29,7 @@ type getRmaSourceRequest struct {
 }
 
 // rmaSource is the sale or invoice of a request, with what is left to return
-// of it, and the restocking fee the return policy asks for.
+// of it, and the restocking fee and outcome the return policy asks for.
 type rmaSource struct {
 	*plugincaps.ReturnDocument
 	RestockingFeePercent float64 `json:"restocking_fee_percent"`
@@ -42,6 +42,8 @@ func (s *Service) GetRmaSource(ctx context.Context, req getRmaSourceRequest) (*r
 	source := plugincaps.ReturnSource{SaleID: strings.TrimSpace(req.SaleID), InvoiceID: strings.TrimSpace(req.InvoiceID)}
 	out := &rmaSource{}
 	skip := ""
+	var terms rmaEligibilityResult
+	ruled := false
 	if id := strings.TrimSpace(req.ID); id != "" {
 		request, err := s.deps.CRUD.Get(ctx, rmatypes.EntityRmaRequest, id)
 		if err != nil {
@@ -53,6 +55,13 @@ func (s *Service) GetRmaSource(ctx context.Context, req getRmaSourceRequest) (*r
 		}
 		source, skip = requestSource(request), id
 		out.RestockingFeePercent, out.Resolution = policyTerms(request)
+		items, err := s.requestItems(ctx, id)
+		if err != nil {
+			return nil, err
+		}
+		if terms, ruled, err = s.askOwnRmaRule(ctx, request, items); err != nil {
+			return nil, err
+		}
 	}
 	port, err := s.salesPort(ctx)
 	if err != nil {
@@ -60,6 +69,9 @@ func (s *Service) GetRmaSource(ctx context.Context, req getRmaSourceRequest) (*r
 	}
 	if out.ReturnDocument, err = port.ReturnDocument(ctx, source); err != nil {
 		return nil, err
+	}
+	if ruled {
+		out.RestockingFeePercent, out.Resolution = terms.restockingFeePct, terms.outcome(out.ReturnDocument)
 	}
 	return out, s.lessOpenRequests(ctx, out.ReturnDocument, skip)
 }
@@ -196,14 +208,17 @@ func (s *Service) CreateFromDocument(ctx context.Context, req createRmaFromDocum
 		if requests == nil || lines == nil {
 			return apperr.ServiceUnavailable("return requests are not available")
 		}
-		data := map[string]any{"id": id, "reason": reason, "customer_id": nilIfBlank(doc.CustomerID), "customer_name": nilIfBlank(doc.CustomerName)}
+		data := sourceFields(doc.ReturnDocument)
+		data["id"], data["reason"] = id, reason
+		data["customer_id"], data["customer_name"] = nilIfBlank(doc.CustomerID), nilIfBlank(doc.CustomerName)
 		if text := strings.TrimSpace(req.Description); text != "" {
 			data["description"] = text
 		}
 		if priority := strings.TrimSpace(req.Priority); priority != "" {
 			data["priority"] = priority
 		}
-		if _, err := requests.Create(txCtx, data); err != nil {
+		txCtx = audit.OnlyCommitted(txCtx)
+		if out, err = requests.Create(txCtx, data); err != nil {
 			return err
 		}
 		for _, l := range req.Lines {
@@ -211,20 +226,16 @@ func (s *Service) CreateFromDocument(ctx context.Context, req createRmaFromDocum
 			item := map[string]any{
 				"rma_request_id": id, "product_id": sold.ProductID, "product_name": sold.Name, "sku": sold.SKU,
 				"quantity": l.Quantity, "unit_price": money.Round(sold.UnitPrice, money.MaxDecimals), "product_variant_id": nilIfBlank(sold.VariantID),
+				"source_line": l.Line,
 			}
 			if l.Condition != "" {
 				item["condition"] = l.Condition
 			}
-			row, err := lines.Create(txCtx, item)
-			if err != nil {
-				return err
-			}
-			if _, err := s.deps.CRUD.Update(txCtx, rmatypes.EntityRmaItem, conv.AsString(row["id"]), map[string]any{"source_line": l.Line}); err != nil {
+			if _, err := lines.Create(txCtx, item); err != nil {
 				return err
 			}
 		}
-		out, err = s.deps.CRUD.Update(txCtx, rmatypes.EntityRmaRequest, id, sourceFields(doc.ReturnDocument))
-		return err
+		return nil
 	})
 	if err != nil {
 		return nil, err
@@ -235,7 +246,7 @@ func (s *Service) CreateFromDocument(ctx context.Context, req createRmaFromDocum
 func sourceFields(doc *plugincaps.ReturnDocument) map[string]any {
 	return map[string]any{
 		"sale_id": nilIfBlank(doc.SaleID), "invoice_id": nilIfBlank(doc.InvoiceID),
-		"source_number": nilIfBlank(doc.Number), "currency": nilIfBlank(doc.Currency), "updated_at": time.Now(),
+		"source_number": nilIfBlank(doc.Number), "currency": nilIfBlank(doc.Currency),
 	}
 }
 
@@ -282,8 +293,8 @@ func (s *Service) LinkDocument(ctx context.Context, req linkRmaDocumentRequest) 
 				return err
 			}
 			doc.Lines[at].Returnable -= conv.ToFloat64(item["quantity"])
-			if _, err := s.deps.CRUD.Update(ctx, rmatypes.EntityRmaItem, conv.AsString(item["id"]), map[string]any{
-				"source_line": at, "product_variant_id": nilIfBlank(doc.Lines[at].VariantID), "updated_at": time.Now(),
+			if err := s.writeItem(ctx, item, map[string]any{
+				"source_line": at, "product_variant_id": nilIfBlank(doc.Lines[at].VariantID),
 			}); err != nil {
 				return err
 			}

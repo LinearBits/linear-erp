@@ -19,6 +19,18 @@ type ExecuteLogicRequest struct {
 	// RequirePublished evaluates what production runs; false evaluates the
 	// company draft (simulate).
 	RequirePublished bool
+	// About names the record the decision is about; it is kept with the run.
+	About RecordRef
+	// Keep is given the output of a run that did not fail and what stores the
+	// run among the rule's runs, for a caller that stores only some of them or
+	// waits with it. Without it every run is stored at once.
+	Keep func(output map[string]any, store func())
+}
+
+// RecordRef names a record of the ERP.
+type RecordRef struct {
+	Entity string
+	ID     string
 }
 
 // SimulateLogicResponse is the result of one evaluation. Error reports a

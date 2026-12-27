@@ -5,6 +5,7 @@ import (
 	"strings"
 	"testing"
 
+	"github.com/LinearBits/linear-erp/internal/domain/events"
 	"github.com/LinearBits/linear-erp/internal/modules/templates/repository"
 	"github.com/LinearBits/linear-erp/internal/modules/templates/types"
 	"github.com/LinearBits/linear-erp/internal/pkg/templateengine"
@@ -63,6 +64,30 @@ func TestRenderDocument_StandardLayoutFromStoredInvoice(t *testing.T) {
 		if !strings.Contains(got.HTML, want) {
 			t.Fatalf("document lacks %q:\n%s", want, got.HTML)
 		}
+	}
+}
+
+// One template of a kind is the default. The one that was is told about too, so
+// that nobody who follows the templates is left with two.
+func TestTheFormerDefaultTemplateIsAnnounced(t *testing.T) {
+	recorder := testutil.NewEventRecorder()
+	registry, previous := crud.NewServiceRegistry(), crud.DefaultRegistry()
+	registry.SetOutbox(testutil.BusOutbox{Bus: recorder.Bus})
+	crud.SetDefaultRegistryForTest(registry)
+	t.Cleanup(func() { crud.SetDefaultRegistryForTest(previous) })
+	_, svc := newRenderFixture(t)
+	admin := tenant.WithScope(context.Background(), tenant.Scope{TenantID: "t1", CompanyID: "c1", UserID: "u1", Role: "admin"})
+	var ids []string
+	for _, name := range []string{"Old", "New"} {
+		made, err := svc.Create(admin, map[string]any{"name": name, "category": "invoice", "content": "<p>x</p>", "is_default": true, "is_active": true})
+		if err != nil {
+			t.Fatal(err)
+		}
+		ids = append(ids, crud.Stringify(made["id"]))
+	}
+	told := recorder.Events()
+	if len(told) != 1 || told[0].Type != events.EntityUpdated || told[0].EntityID != ids[0] || told[0].Payload["entity_type"] != "Template" || told[0].Payload["is_default"] != false {
+		t.Fatalf("told %+v, want that %s is no longer the default", told, ids[0])
 	}
 }
 

@@ -16,6 +16,7 @@ import (
 	"github.com/LinearBits/linear-erp/internal/platform/logging"
 	"github.com/LinearBits/linear-erp/internal/platform/observability"
 	"github.com/LinearBits/linear-erp/internal/platform/plugincaps"
+	"github.com/LinearBits/linear-erp/internal/platform/rulehooks"
 	"github.com/LinearBits/linear-erp/internal/platform/tenant"
 )
 
@@ -204,7 +205,8 @@ func (s *DefaultService) AcceptInvitation(ctx context.Context, req invtypes.Invi
 	tenantCtx := tenant.WithScope(ctx, tenant.Scope{TenantID: inv.TenantID, CompanyID: inv.CompanyID})
 	var userID string
 	err = s.txMgr.WithTx(tenantCtx, func(txCtx context.Context, _ db.Tx) error {
-		if err := s.repo.MarkAccepted(txCtx, inv.ID, time.Now()); err != nil {
+		at := time.Now()
+		if err := s.repo.MarkAccepted(txCtx, inv.ID, at); err != nil {
 			return err
 		}
 		if account == nil {
@@ -231,24 +233,29 @@ func (s *DefaultService) AcceptInvitation(ctx context.Context, req invtypes.Invi
 				return err
 			}
 			userID = created.ID
-			if !confirm {
-				return nil
+			if confirm {
+				// In the transaction: no set-password email, no account.
+				queued, err := s.accountSetup.SendAccountSetupEmail(txCtx, created.ID)
+				if err != nil {
+					return err
+				}
+				if !queued {
+					return errCannotConfirmEmail
+				}
 			}
-			// In the transaction: no set-password email, no account.
-			queued, err := s.accountSetup.SendAccountSetupEmail(txCtx, created.ID)
-			if err != nil {
+		} else {
+			userID = account.ID
+			if err := GiveRoles(txCtx, s.userWrite, account.ID, inv); err != nil {
 				return err
 			}
-			if !queued {
-				return errCannotConfirmEmail
-			}
-			return nil
 		}
-		userID = account.ID
-		return GiveRoles(txCtx, s.userWrite, account.ID, inv)
+		return AnnounceAccepted(txCtx, inv, userID, at)
 	})
 	if entitlements.IsLimit(err) {
 		return nil, apperr.Conflict(NoRoomMessage)
+	}
+	if RuledOut(err) {
+		return nil, apperr.Conflict(RuledOutMessage)
 	}
 	if err != nil {
 		return nil, err
@@ -267,6 +274,21 @@ func (s *DefaultService) AcceptInvitation(ctx context.Context, req invtypes.Invi
 // NoRoomMessage is what an invited person reads when the workspace's plan
 // covers nobody else: only an administrator there can do something about it.
 const NoRoomMessage = "This workspace has no free place for another person right now. Ask the person who invited you to make room, then open this link again."
+
+// RuledOutMessage is what an invited person reads when a rule of the company
+// stops them. They do not work there yet: what its rules are called and ask for
+// stays with the company.
+const RuledOutMessage = "This company cannot take you in with this invitation right now. Ask the person who invited you."
+
+// RuledOut reports an acceptance that a rule of the company stopped.
+func RuledOut(err error) bool {
+	var app *apperr.AppError
+	if !errors.As(err, &app) {
+		return false
+	}
+	named, _ := app.Details.(map[string]any)
+	return named[rulehooks.RefusedBy] != nil
+}
 
 // GiveRoles gives an existing account the invitation's roles in its company.
 func GiveRoles(ctx context.Context, users plugincaps.UserWritePort, userID string, inv *invtypes.Invitation) error {

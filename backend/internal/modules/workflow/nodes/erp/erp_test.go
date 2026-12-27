@@ -288,9 +288,14 @@ func TestRecordTriggerEntityTypesAreTheEventPublishingEntities(t *testing.T) {
 	if !slices.IsSorted(types) {
 		t.Fatalf("RecordTriggerEntityTypes() must be sorted, got %v", types)
 	}
-	for _, want := range []string{"Brand", "Department", "UnitOfMeasure", "Sale", "CashierSession", "Timesheet"} {
+	for _, want := range []string{"Brand", "Department", "UnitOfMeasure", "Sale", "CashierSession", "Timesheet", "User", "UserRole", "Role"} {
 		if !slices.Contains(types, want) {
 			t.Errorf("RecordTriggerEntityTypes() does not list %s", want)
+		}
+	}
+	for _, silent := range []string{"UserSession", "UserPreference", "RolePermission", "Workflow", "AuditLog"} {
+		if slices.Contains(types, silent) {
+			t.Errorf("RecordTriggerEntityTypes() lists %s, whose changes nobody announces", silent)
 		}
 	}
 	for _, entityType := range types {

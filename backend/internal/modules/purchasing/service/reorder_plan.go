@@ -19,13 +19,15 @@ type reorderProduct struct {
 	leadTimeDays    int
 }
 
-// quantityToOrder is how much brings an item back over its reorder level: its
-// reorder quantity (at least what brings it back to the level), else up to its
-// maximum, else to twice the level; less what is on its way. Whole units,
-// rounded up.
-func quantityToOrder(onHand, threshold, onOrder, reorderQuantity, maxStock float64) float64 {
+// quantityToOrder is how much brings an item back over its reorder level: what
+// the company's own reorder rule suggests, else its reorder quantity (at least
+// what brings it back to the level), else up to its maximum, else to twice the
+// level; less what is on its way. Whole units, rounded up.
+func quantityToOrder(onHand, threshold, onOrder, suggested, reorderQuantity, maxStock float64) float64 {
 	var need float64
 	switch {
+	case suggested > 0:
+		need = suggested
 	case reorderQuantity > 0:
 		need = max(reorderQuantity, threshold-onHand)
 	case maxStock > threshold:
@@ -86,9 +88,9 @@ func planReorder(items []plugincaps.ReorderItem, products map[plannedItem]reorde
 				reorderQuantity = 0
 			}
 			expected := w.Incoming + onOrder[types.OpenOrderKey{ProductID: item.ProductID, VariantID: item.VariantID, WarehouseID: w.WarehouseID}]
-			taken := min(anywhere, quantityToOrder(w.OnHand, w.Threshold, expected, reorderQuantity, w.MaxStock))
+			taken := min(anywhere, quantityToOrder(w.OnHand, w.Threshold, expected, w.SuggestedQuantity, reorderQuantity, w.MaxStock))
 			anywhere, expected = anywhere-taken, expected+taken
-			need := quantityToOrder(w.OnHand, w.Threshold, expected, reorderQuantity, w.MaxStock)
+			need := quantityToOrder(w.OnHand, w.Threshold, expected, w.SuggestedQuantity, reorderQuantity, w.MaxStock)
 			moved := false
 			for _, from := range fullestFirst(spare) {
 				if need <= 0 {
@@ -107,15 +109,15 @@ func planReorder(items []plugincaps.ReorderItem, products map[plannedItem]reorde
 			}
 			forWarehouse := purchase
 			forWarehouse.WarehouseID, forWarehouse.OnHand, forWarehouse.Threshold = w.WarehouseID, w.OnHand, w.Threshold
-			forWarehouse.OnOrder, forWarehouse.Quantity = expected, need
+			forWarehouse.OnOrder, forWarehouse.Quantity, forWarehouse.Priority = expected, need, w.Priority
 			bought += need
 			plan.Purchases = append(plan.Purchases, forWarehouse)
 		}
 		if !item.Low() {
 			continue
 		}
-		purchase.OnHand, purchase.Threshold, purchase.OnOrder = item.OnHand, item.Threshold, coming[key]
-		purchase.Quantity = quantityToOrder(item.OnHand, item.Threshold, coming[key]+bought, product.reorderQuantity, product.maxStock)
+		purchase.OnHand, purchase.Threshold, purchase.OnOrder, purchase.Priority = item.OnHand, item.Threshold, coming[key], item.Priority
+		purchase.Quantity = quantityToOrder(item.OnHand, item.Threshold, coming[key]+bought, item.SuggestedQuantity, product.reorderQuantity, product.maxStock)
 		if purchase.Quantity > 0 || bought == 0 {
 			plan.Purchases = append(plan.Purchases, purchase)
 		}

@@ -12,6 +12,7 @@ import {
 // their manifests' imports, and the barrel would carry Learn's API contracts in.
 import { publishSessionUnauthorized } from '@linearbits/shared/api/sessionSignal';
 import { observeServerDateHeader } from './clockSkew';
+import { noticeRuleRefusal, ruleBehind } from './ruleRefusal';
 import { noticeSignInRefusal } from './signInRefusal';
 
 /** A failed ERP or bridge call. `status` 0 means the network never answered. */
@@ -67,11 +68,19 @@ function asSentence(message: string): string {
   return text.includes(' ') ? text.charAt(0).toUpperCase() + text.slice(1) : message;
 }
 
+function detailsOf(body: unknown): unknown {
+  const error = body && typeof body === 'object' && 'error' in body ? body.error : null;
+  return error && typeof error === 'object' && 'details' in error ? error.details : undefined;
+}
+
 function readErrorMessage(
   body: unknown,
   status: number,
 ): { message: string; code?: string; details?: unknown } {
-  if (isServerFailureStatus(status)) return { message: SERVER_ERROR_MESSAGE };
+  // A company's rule that could not run (503) says which one: only the company can mend it.
+  if (isServerFailureStatus(status) && !ruleBehind(detailsOf(body))) {
+    return { message: SERVER_ERROR_MESSAGE };
+  }
   if (body && typeof body === 'object') {
     const record = body as Record<string, unknown>;
     const error = record['error'];
@@ -180,6 +189,7 @@ async function send<T>(
       if (res.status === 401) publishSessionUnauthorized(path);
       const { message, code, details } = readErrorMessage(body, res.status);
       noticeSignInRefusal(headers.get('X-Tenant-ID'), res.status, message, details);
+      noticeRuleRefusal(message, details);
       throw new ErpApiError(message, res.status, code, details);
     }
     if (body === null) {

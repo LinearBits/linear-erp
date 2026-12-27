@@ -1,6 +1,5 @@
 // @vitest-environment happy-dom
 import { cleanup, fireEvent, render, screen } from '@testing-library/react';
-import { MemoryRouter } from 'react-router-dom';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import type { LogicRule } from '../lib/logicCatalog';
 import { RuleCatalogGate } from './RuleCatalogGate';
@@ -28,11 +27,9 @@ function renderGate(
   reload = vi.fn(),
 ) {
   render(
-    <MemoryRouter>
-      <RuleCatalogGate catalog={{ data, error, reload }}>
-        <p>Studio tabs</p>
-      </RuleCatalogGate>
-    </MemoryRouter>,
+    <RuleCatalogGate catalog={{ data, error, reload }}>
+      <p>Studio tabs</p>
+    </RuleCatalogGate>,
   );
   return reload;
 }
@@ -46,11 +43,12 @@ describe('RuleCatalogGate', () => {
     expect(screen.queryByText('Studio tabs')).toBeNull();
   });
 
-  it('points to the rule catalog when there is no rule to author', () => {
-    renderGate([], null);
-    expect(screen.getByText('No business rules to author')).toBeTruthy();
-    expect(screen.getByRole('link', { name: 'Open the rule catalog' })).toBeTruthy();
+  it('says that the rules could not be read, and tries again', () => {
+    const reload = renderGate(undefined, 'Offline');
+    expect(screen.getByText('Could not load the business rules')).toBeTruthy();
     expect(screen.queryByText('Studio tabs')).toBeNull();
+    fireEvent.click(screen.getByRole('button', { name: 'Try again' }));
+    expect(reload).toHaveBeenCalledOnce();
   });
 
   it('keeps the tabs on screen when a refresh of the rules fails', () => {

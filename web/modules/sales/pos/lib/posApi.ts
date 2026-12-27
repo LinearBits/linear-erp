@@ -119,7 +119,8 @@ export async function fetchTillSummary(sessionId: string, signal?: AbortSignal) 
 /**
  * Closes a till on the counted drawer cash; the server derives expected cash and the difference.
  * A supervisor closes a colleague's (`forColleague`) in their own name: it is recorded as closed
- * for the cashier, with the same count.
+ * for the cashier, with the same count. Returns what the company's close rule warns about a close
+ * it let through, or nothing.
  */
 export async function closeTill(input: {
   readonly sessionId: string;
@@ -130,40 +131,46 @@ export async function closeTill(input: {
   readonly approvalToken?: string | undefined;
   /** The count by note and coin (`denomination_breakdown`), when the drawer was counted that way. */
   readonly breakdown?: Record<string, unknown> | undefined;
-}): Promise<void> {
+}): Promise<string> {
   const count = {
     closing_balance: input.counted,
     ...(input.notes.trim() ? { notes: input.notes.trim() } : {}),
     ...(input.breakdown ? { denomination_breakdown: input.breakdown } : {}),
   };
-  if (input.forColleague) {
-    await callErpFunction('sessionOperations', {
-      action: 'force_close_session',
-      session_id: input.sessionId,
-      updates: { ...count, status: 'force_closed', close_reason: 'closed_for_cashier' },
-    });
-    return;
-  }
-  await callErpFunction('sessionOperations', {
-    action: 'close_session',
-    session_id: input.sessionId,
-    session_update: count,
+  const res = await callErpFunction<unknown>('sessionOperations', {
+    ...(input.forColleague
+      ? {
+          action: 'force_close_session',
+          session_id: input.sessionId,
+          updates: { ...count, status: 'force_closed', close_reason: 'closed_for_cashier' },
+        }
+      : { action: 'close_session', session_id: input.sessionId, session_update: count }),
     ...(input.approvalToken ? { approval_token: input.approvalToken } : {}),
     ...(input.recountConfirmed ? { recount_confirmed: true } : {}),
   });
+  const warning = opsPayload(res)['warning'];
+  return typeof warning === 'string' ? warning : '';
 }
 
-/** A manager's force close (pos:approve or pos:admin): no count, the reason is recorded. */
-export async function forceCloseTill(sessionId: string, reason: string): Promise<void> {
-  await callErpFunction('sessionOperations', {
-    action: 'force_close_session',
-    session_id: sessionId,
-    updates: {
-      status: 'force_closed',
-      close_reason: 'force_closed',
-      notes: `Force closed: ${reason.trim()}`,
-    },
-  });
+/**
+ * A manager's force close (pos:approve or pos:admin): no count, the reason is recorded.
+ * Returns the closed session and what the company's close rule warns about it.
+ */
+export async function forceCloseTill(
+  sessionId: string,
+  reason: string,
+): Promise<Record<string, unknown>> {
+  return opsPayload(
+    await callErpFunction<unknown>('sessionOperations', {
+      action: 'force_close_session',
+      session_id: sessionId,
+      updates: {
+        status: 'force_closed',
+        close_reason: 'force_closed',
+        notes: `Force closed: ${reason.trim()}`,
+      },
+    }),
+  );
 }
 
 /** A float from the safe (`cash_in`) or a drop to it (`drop`) on an open till. */
@@ -421,6 +428,10 @@ export interface TillTenders {
   readonly check?: boolean | undefined;
   /** Gift cards are taken: the Gift cards app and the till's switch are on. */
   readonly giftCard?: boolean | undefined;
+  /** The company's own credit rule decides at checkout what goes on an account, not the limit alone. */
+  readonly creditRule?: boolean | undefined;
+  /** A rule of the company may refuse a sale: the till asks before a card is charged. */
+  readonly saleRule?: boolean | undefined;
 }
 
 /**
@@ -446,6 +457,8 @@ export async function acceptedTenders(
     mobilePayment: accepted?.['mobile_payment'] === true,
     bankTransfer: accepted?.['bank_transfer'] === true,
     check: accepted?.['check'] === true,
+    creditRule: settings?.['credit_rule'] === true,
+    saleRule: settings?.['sale_rule'] === true,
   };
 }
 
@@ -467,75 +480,6 @@ export interface AppliedPromotionMatch {
   readonly discount: number;
   readonly description?: string | undefined;
   readonly coupon_code?: string | undefined;
-}
-
-export interface PromotionsEvaluation {
-  readonly appliedPromotions: readonly AppliedPromotionMatch[];
-  readonly totalDiscount: number;
-  /** Per request item, the promotions the server places on it. */
-  readonly lineDiscounts: readonly number[];
-}
-
-/** Evaluates automatic & coupon-unlocked promotions for the current POS cart. */
-export async function evaluateCartPromotions(
-  input: {
-    readonly customerId?: string | undefined;
-    readonly total: number;
-    readonly items: readonly {
-      readonly productId: string;
-      readonly variantId?: string | undefined;
-      readonly quantity: number;
-      readonly unitPrice: number;
-    }[];
-    readonly couponCode?: string | undefined;
-  },
-  signal?: AbortSignal,
-): Promise<PromotionsEvaluation> {
-  const res = await callErpFunction<Record<string, unknown> | null>(
-    'applyPromotions',
-    {
-      channel: 'pos',
-      ...(input.customerId ? { customer_id: input.customerId } : {}),
-      total: input.total,
-      items: input.items.map((item) => ({
-        product_id: item.productId,
-        variant_id: item.variantId ?? '',
-        quantity: item.quantity,
-        unit_price: item.unitPrice,
-        line_total: item.quantity * item.unitPrice,
-      })),
-      coupons: input.couponCode?.trim() ? [input.couponCode.trim()] : [],
-    },
-    signal,
-  );
-  const rawPromos = Array.isArray(res?.['applied_promotions'])
-    ? (res['applied_promotions'] as Record<string, unknown>[])
-    : [];
-  const appliedPromotions: AppliedPromotionMatch[] = rawPromos
-    .filter((p) => !!p && typeof p === 'object' && typeof p['promotion_id'] === 'string')
-    .map((p) => ({
-      promotion_id: String(p['promotion_id']),
-      promotion_name: String(p['promotion_name'] ?? ''),
-      type: String(p['type'] ?? ''),
-      discount: num(p['discount']),
-      description: typeof p['description'] === 'string' ? p['description'] : undefined,
-      ...(input.couponCode?.trim() ? { coupon_code: input.couponCode.trim() } : {}),
-    }));
-  const lineDiscounts = input.items.map(() => 0);
-  for (const p of rawPromos) {
-    const shares = Array.isArray(p?.['lines']) ? (p['lines'] as Record<string, unknown>[]) : [];
-    for (const share of shares) {
-      const at = Number(share?.['index']);
-      if (Number.isInteger(at) && at >= 0 && at < lineDiscounts.length) {
-        lineDiscounts[at] = (lineDiscounts[at] ?? 0) + num(share['discount']);
-      }
-    }
-  }
-  return {
-    appliedPromotions,
-    totalDiscount: num(res?.['total_discount']),
-    lineDiscounts,
-  };
 }
 
 export interface ReceiptHtml {

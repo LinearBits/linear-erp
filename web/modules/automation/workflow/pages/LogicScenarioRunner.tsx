@@ -1,7 +1,8 @@
-import { useEffect, useState } from 'react';
+import { useState } from 'react';
 import { CheckCircle2Icon, PlayIcon, XCircleIcon } from 'lucide-react';
 import { Btn, Chip, chromeText, cn, Field, TextArea } from '@linearbits/sdk/ui';
 import { ErpSection, ErpStack } from '@erp/components/PageKit';
+import { keepScenarios, keptScenarios } from '../lib/keptScenarios';
 import { evaluateRule } from '../lib/logicStudio';
 
 export interface ScenarioCase {
@@ -19,25 +20,31 @@ export interface ScenarioResult {
   readonly error?: string;
 }
 
+const STATUS_WORDS: Readonly<Record<ScenarioResult['status'], string>> = {
+  pass: 'As expected',
+  fail: 'Something else',
+  error: 'Failed',
+};
+
 function starterScenariosJson(sample: Readonly<Record<string, unknown>> | undefined): string {
   const base = sample && Object.keys(sample).length > 0 ? sample : { amount: 250, quantity: 3 };
-  return JSON.stringify([{ name: 'Default sample', input: base, expected: {} }], null, 2);
+  return JSON.stringify([{ name: 'An ordinary case', input: base, expected: {} }], null, 2);
 }
 
 /** Parses a JSON array of test scenarios for the batch runner. */
 export function parseScenarioCases(raw: string): ScenarioCase[] {
   const parsed: unknown = JSON.parse(raw);
   if (!Array.isArray(parsed) || parsed.length === 0) {
-    throw new Error('Scenarios JSON must be a non-empty array of objects.');
+    throw new Error('Write a list with at least one case.');
   }
   return parsed.map((item, idx) => {
     if (!item || typeof item !== 'object' || Array.isArray(item)) {
-      throw new Error(`Scenario #${idx + 1} must be an object with an "input" object.`);
+      throw new Error(`Case ${idx + 1} has to be an object with an "input".`);
     }
     const obj = item as Record<string, unknown>;
     const input = obj['input'];
     if (!input || typeof input !== 'object' || Array.isArray(input)) {
-      throw new Error(`Scenario #${idx + 1} is missing an "input" object.`);
+      throw new Error(`Case ${idx + 1} has no "input" object.`);
     }
     const expectedRaw = obj['expected'];
     const expected =
@@ -47,7 +54,7 @@ export function parseScenarioCases(raw: string): ScenarioCase[] {
     const name =
       typeof obj['name'] === 'string' && obj['name'].trim()
         ? obj['name'].trim()
-        : `Scenario ${idx + 1}`;
+        : `Case ${idx + 1}`;
     return { name, input: input as Record<string, unknown>, expected };
   });
 }
@@ -72,33 +79,35 @@ export function diffExpectedOutput(
   for (const [key, want] of Object.entries(expected)) {
     const got = actual[key];
     if (JSON.stringify(got) !== JSON.stringify(want)) {
-      mismatches.push(`${key}: expected ${JSON.stringify(want)}, got ${JSON.stringify(got)}`);
+      mismatches.push(`${key}: expected ${JSON.stringify(want)}, answered ${JSON.stringify(got)}`);
     }
   }
   return mismatches;
 }
 
+/**
+ * Many cases put to the saved rule at once, each with what it should answer.
+ * They stay in this browser until they are changed. Mount it anew for another rule.
+ */
 export function LogicScenarioRunner({
   ruleKey,
   sample,
-  mayEdit,
   disabled,
 }: {
   readonly ruleKey: string;
   readonly sample: Readonly<Record<string, unknown>> | undefined;
-  readonly mayEdit: boolean;
   readonly disabled: boolean;
 }) {
-  const [text, setText] = useState(() => starterScenariosJson(sample));
+  const [typed, setTyped] = useState(() => keptScenarios(ruleKey));
+  const text = typed || starterScenariosJson(sample);
   const [running, setRunning] = useState(false);
   const [parseError, setParseError] = useState<string | null>(null);
   const [results, setResults] = useState<readonly ScenarioResult[] | null>(null);
 
-  useEffect(() => {
-    setText(starterScenariosJson(sample));
-    setResults(null);
-    setParseError(null);
-  }, [ruleKey, sample]);
+  const type = (next: string) => {
+    setTyped(next);
+    keepScenarios(ruleKey, next);
+  };
 
   const runAll = async () => {
     setParseError(null);
@@ -106,7 +115,7 @@ export function LogicScenarioRunner({
     try {
       cases = parseScenarioCases(text);
     } catch (err) {
-      setParseError(err instanceof Error ? err.message : 'Invalid scenarios JSON.');
+      setParseError(err instanceof Error ? err.message : 'This is not JSON yet.');
       return;
     }
     setRunning(true);
@@ -131,7 +140,7 @@ export function LogicScenarioRunner({
           name: c.name,
           status: 'error',
           durationMs,
-          error: err instanceof Error ? err.message : 'Simulation failed.',
+          error: err instanceof Error ? err.message : 'The rule could not be tried.',
         });
       }
     }
@@ -144,28 +153,27 @@ export function LogicScenarioRunner({
   return (
     <ErpSection
       id="rule-batch-scenarios"
-      title="Batch scenario runner"
-      description="Run multiple test inputs and expected output assertions against Simulate before publishing."
+      title="Many cases at once"
+      description="Each case is put to the rule as it is saved. Your cases stay in this browser."
       count={results ? results.length : undefined}
-      resetKeys={[ruleKey]}
       padded
       actions={
         <Btn
           size="xs"
           variant="primary"
-          disabled={disabled || running || !ruleKey || !mayEdit}
+          disabled={disabled || running}
           loading={running}
           icon={<PlayIcon aria-hidden="true" className="size-3" />}
           onClick={() => void runAll()}
         >
-          Run all scenarios
+          Try all of them
         </Btn>
       }
     >
       <ErpStack tight>
         <Field
-          label="Scenarios JSON"
-          hint='Array of { "name": string, "input": { ... }, "expected": { ... } }.'
+          label="Cases, as JSON"
+          hint='A list of { "name", "input": { … }, "expected": { … } }. What is not in "expected" is not compared.'
           error={parseError ?? undefined}
           dense
         >
@@ -173,7 +181,7 @@ export function LogicScenarioRunner({
             rows={6}
             spellCheck={false}
             value={text}
-            onChange={(e) => setText(e.target.value)}
+            onChange={(e) => type(e.target.value)}
             className="font-mono text-xs"
           />
         </Field>
@@ -181,11 +189,11 @@ export function LogicScenarioRunner({
           <div className="flex flex-col gap-2">
             <div className="flex items-center gap-2">
               <Chip tone={passed === results.length ? 'good' : 'warn'} icon={null}>
-                {passed} / {results.length} passed
+                {passed} of {results.length} as expected
               </Chip>
             </div>
             <ul
-              aria-label="Scenario results"
+              aria-label="What each case answered"
               className="m-0 list-none divide-y divide-edge rounded-[var(--radius)] border border-edge p-0"
             >
               {results.map((r, idx) => (
@@ -200,12 +208,12 @@ export function LogicScenarioRunner({
                       <span className={cn(chromeText.sm, 'font-medium text-ink')}>{r.name}</span>
                     </span>
                     <span className={cn(chromeText.xs, 'font-mono text-ink3 tabular-nums')}>
-                      {r.status.toUpperCase()} · {r.durationMs}ms
+                      {STATUS_WORDS[r.status]} · {r.durationMs} ms
                     </span>
                   </div>
                   {r.error && <p className={cn(chromeText.xs, 'm-0 text-bad')}>{r.error}</p>}
                   {r.mismatches && r.mismatches.length > 0 && (
-                    <ul className={cn(chromeText.xs, 'm-0 list-disc pl-5 font-mono text-bad')}>
+                    <ul className={cn(chromeText.xs, 'm-0 list-disc ps-5 font-mono text-bad')}>
                       {r.mismatches.map((m) => (
                         <li key={m}>{m}</li>
                       ))}

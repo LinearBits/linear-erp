@@ -210,6 +210,7 @@
     "companysettings",
     "couponredemption",
     "customertransaction",
+    "decisiontable",
     "depreciationentry",
     "employeeloanentry",
     "endofdaysnapshot",
@@ -4680,6 +4681,7 @@
     "calculateCommission",
     "calculateLoyaltyPoints",
     "cancelBooking",
+    "cancelBookingForCustomer",
     "cancelEmployeeChange",
     "cancelEmployeeLoan",
     "cancelEvent",
@@ -5527,6 +5529,9 @@
       "register_id",
       "session_id"
     ],
+    "acknowledgePerformanceReview": [
+      "id"
+    ],
     "acquireAsset": [
       "id",
       "payment_method"
@@ -5627,6 +5632,7 @@
       "id"
     ],
     "approveCommissionEntries": [
+      "id",
       "ids",
       "reason"
     ],
@@ -5653,6 +5659,9 @@
       "company_id",
       "payroll_run_id",
       "tenant_id"
+    ],
+    "approvePerformanceReview": [
+      "id"
     ],
     "approvePurchaseOrder": [
       "action",
@@ -5762,7 +5771,12 @@
       "id",
       "reason"
     ],
+    "cancelBookingForCustomer": [
+      "id",
+      "reason"
+    ],
     "cancelEmployeeChange": [
+      "employee_id",
       "id"
     ],
     "cancelEmployeeLoan": [
@@ -5774,7 +5788,8 @@
       "reason"
     ],
     "cancelExpense": [
-      "expense_id"
+      "expense_id",
+      "reason"
     ],
     "cancelFinalSettlement": [
       "employee_id",
@@ -5833,6 +5848,9 @@
     "cancelSubscription": [
       "id",
       "reason"
+    ],
+    "cancelTrainingEnrollment": [
+      "id"
     ],
     "changeEmployeeJob": [
       "department_id",
@@ -5976,6 +5994,11 @@
       "blank_lines",
       "notes",
       "stock_count_id"
+    ],
+    "completeTrainingEnrollment": [
+      "completed_at",
+      "id",
+      "score"
     ],
     "confirmBooking": [
       "id"
@@ -6283,8 +6306,10 @@
     "evaluatePosCheckoutValidate": [
       "amount_received",
       "cart_total",
+      "channel",
       "customer_id",
       "item_count",
+      "payment_amounts",
       "payment_method"
     ],
     "evaluatePosReturnPolicy": [
@@ -6296,6 +6321,8 @@
     "evaluatePosSessionClosePolicy": [
       "counted_cash",
       "expected_cash",
+      "forced",
+      "recount_confirmed",
       "session_id"
     ],
     "evaluatePosSessionOpenPolicy": [
@@ -6972,6 +6999,7 @@
       "warehouse_id"
     ],
     "issueCreditNote": [
+      "draft",
       "invoice_id",
       "lines",
       "reason"
@@ -7229,6 +7257,7 @@
       "warehouse_id"
     ],
     "markCommissionEntriesPaid": [
+      "id",
       "ids",
       "payment_method",
       "reference",
@@ -7404,6 +7433,7 @@
       "to"
     ],
     "previewCreditNote": [
+      "draft",
       "invoice_id",
       "lines",
       "reason"
@@ -7595,6 +7625,7 @@
       "cost_center_id",
       "description",
       "expense_date",
+      "has_receipt",
       "idempotency_key",
       "notes",
       "payment_account_id",
@@ -7610,6 +7641,7 @@
       "approval_token",
       "category",
       "description",
+      "has_receipt",
       "idempotency_key",
       "notes",
       "reference_number",
@@ -8210,6 +8242,7 @@
       "webhook_id"
     ],
     "setBatchHold": [
+      "action",
       "batch_id",
       "hold",
       "reason"
@@ -8357,6 +8390,9 @@
       "notes",
       "warehouse_id"
     ],
+    "startTrainingEnrollment": [
+      "id"
+    ],
     "stopCampaign": [
       "campaign_id"
     ],
@@ -8372,6 +8408,9 @@
       "company_id",
       "payroll_run_id",
       "tenant_id"
+    ],
+    "submitPerformanceReview": [
+      "id"
     ],
     "submitRmaRequest": [
       "id"
@@ -8415,6 +8454,11 @@
       "payment_method",
       "register_id",
       "session_id"
+    ],
+    "terminateBenefitEnrollment": [
+      "end_date",
+      "id",
+      "reason"
     ],
     "terminateContract": [
       "id",
@@ -8475,7 +8519,8 @@
       "field_rules",
       "permissions",
       "restrictions",
-      "role_id"
+      "role_id",
+      "updated_at"
     ],
     "updateHRSettings": [
       "absence_deduction_from",
@@ -8672,6 +8717,7 @@
       "register_id"
     ],
     "voidCommissionEntries": [
+      "id",
       "ids",
       "reason"
     ],

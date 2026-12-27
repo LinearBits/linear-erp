@@ -97,6 +97,13 @@ func TestReadSalesRules(t *testing.T) {
 	if got.OfferMobilePayment || got.OfferBankTransfer || got.OfferCheck {
 		t.Fatal("a wallet, bank transfer or check is offered before the shop turns it on")
 	}
+	if got.PriceOverridePinSaved {
+		t.Fatal("a limit on price cuts nobody saved counts")
+	}
+	saved, _ := Read(context.Background(), rowsLister{row(KeyPriceOverridePinAbove, "20")}, "t1", "c1")
+	if !saved.PriceOverridePinSaved || saved.PriceOverridePinAbove != 20 {
+		t.Fatalf("the limit saved on price cuts reads as %+v", saved)
+	}
 	if got.TenderAccepted("card") || !got.TenderAccepted("account") || !got.TenderAccepted("loyalty") {
 		t.Fatal("tender switches misread")
 	}

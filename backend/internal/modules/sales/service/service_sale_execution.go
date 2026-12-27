@@ -17,12 +17,21 @@ import (
 
 	apperr "github.com/LinearBits/linear-erp/internal/platform/errors"
 	"github.com/LinearBits/linear-erp/internal/platform/logging"
+	"github.com/LinearBits/linear-erp/internal/platform/rulehooks"
 )
 
-// createSaleRecordTyped inserts the top-level types.Sale and its Items.
+// A sale is completed when checkout has booked it, until it is voided. Its
+// returns say how much of it came back (saleReturnBookkeeping).
+const (
+	saleStatusCompleted = "completed"
+	saleStatusVoided    = rulehooks.StatusVoided
+)
+
+// createSaleRecordTyped inserts the top-level types.Sale and its Items, and
+// announces the sale.
 func (s *DefaultService) createSaleRecordTyped(
 	ctx context.Context,
-	_ plugincaps.CRUDPort,
+	repo plugincaps.CRUDPort,
 	p saleParams,
 ) (*types.Sale, error) {
 	sale := types.Sale{
@@ -37,7 +46,7 @@ func (s *DefaultService) createSaleRecordTyped(
 			CreatedBy: strings.TrimSpace(tenant.FromContext(ctx).UserID),
 		},
 		SaleNumber:     p.InvoiceNumber,
-		Status:         "completed",
+		Status:         saleStatusCompleted,
 		PaymentMethod:  p.PaymentMethod,
 		Currency:       p.Currency,
 		Subtotal:       money.FromDecimal(p.Subtotal, money.Decimals(p.Currency)),
@@ -87,6 +96,9 @@ func (s *DefaultService) createSaleRecordTyped(
 			"create_record",
 			err,
 		)
+	}
+	if err := s.announceSale(ctx, repo, p, &sale); err != nil {
+		return nil, err
 	}
 	return &sale, nil
 }

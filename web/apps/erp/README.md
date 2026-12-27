@@ -776,6 +776,16 @@ The ERP follows Supabase Studio's monochrome architectural language (`styles/erp
   stacked cards (`?view=cards`, automatic on `< 640px` via `components/MobileEntityCardList.tsx`),
   right-click `RowContextMenu` (`components/RowContextMenu.tsx`), and reduced-motion-safe visual
   enrichment classes in `styles/erp.css`.
+- **Rules and workflows on every record.** A page that opens one record renders
+  `<RecordAutomationBar entity recordId recordLabel record />` under its header; a board, a list or an
+  entry form renders it without a record in the header's actions (`components/RecordAutomationBar.tsx`;
+  `shell/recordPages.test.ts` fails for a `recordPage` without it). Entity tables and their sheets,
+  row menus and `QuickActionSheet` have it built in. An app's settings render
+  `<ModuleAutomationPanel moduleId />` (`components/ModuleAutomationPanel.tsx`). Both draw nothing and
+  read nothing for people without `workflowlogic:view` or `workflows:view`
+  (`components/automationAccess.ts`), and read nothing before they are opened. An error that names a
+  rule (`@erp-platform/api/ruleRefusal.ts`) gets a link to it in toasts (`components/RuleRefusals.tsx`),
+  in `ErpFormError` and in the undo bar: screens show the error's message and do nothing else for it.
 - **Domain workflows.** Sales order/quotation composition includes one-click commercial clause chips
   (`modules/sales/sales/components/DocumentTextTemplates.tsx`); Catalog supports side-by-side variant
   comparison (`modules/operations/catalog/components/VariantCompareSheet.tsx`) and printable product spec

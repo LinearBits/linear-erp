@@ -4,6 +4,7 @@ import (
 	"context"
 	"fmt"
 	"log/slog"
+	"maps"
 	"strings"
 	"time"
 
@@ -16,6 +17,7 @@ import (
 	apperr "github.com/LinearBits/linear-erp/internal/platform/errors"
 	"github.com/LinearBits/linear-erp/internal/platform/logging"
 	"github.com/LinearBits/linear-erp/internal/platform/pluginkit"
+	"github.com/LinearBits/linear-erp/internal/platform/rulehooks"
 	"github.com/LinearBits/linear-erp/internal/platform/tenant"
 )
 
@@ -109,16 +111,19 @@ func (s *DefaultService) moveFiscalPeriod(ctx context.Context, req types.FiscalP
 		if err != nil {
 			return err
 		}
-		return events.PublishDomainEvent(txCtx, s.deps.EventBus, s.deps.Outbox, moved,
-			resolved.TenantID, resolved.CompanyID, id, "FiscalPeriod", map[string]any{
-				"id":          id,
-				"name":        conv.AsString(rows[0]["name"]),
-				"start_date":  periodBoundDay(rows[0]["start_date"]),
-				"end_date":    periodBoundDay(rows[0]["end_date"]),
-				"from_status": from,
-				"status":      to,
-				"reason":      strings.TrimSpace(req.Reason),
-			})
+		payload := maps.Clone(out)
+		maps.Copy(payload, map[string]any{
+			"id":          id,
+			"name":        conv.AsString(rows[0]["name"]),
+			"start_date":  periodBoundDay(rows[0]["start_date"]),
+			"end_date":    periodBoundDay(rows[0]["end_date"]),
+			"from_status": from,
+			"status":      to,
+			"reason":      strings.TrimSpace(req.Reason),
+		})
+		return events.PublishDomainEvent(rulehooks.WithBefore(txCtx, rows[0]), s.deps.EventBus, s.deps.Outbox, moved,
+			resolved.TenantID, resolved.CompanyID, id, "FiscalPeriod",
+			events.MarkRecordChange(payload, events.RecordUpdated, from, to))
 	})
 	if err != nil {
 		return nil, err

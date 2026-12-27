@@ -8,6 +8,7 @@ import (
 
 	"github.com/LinearBits/linear-erp/internal/modules/hr/types"
 	"github.com/LinearBits/linear-erp/internal/pkg/conv"
+	"github.com/LinearBits/linear-erp/internal/platform/crud"
 	"github.com/LinearBits/linear-erp/internal/platform/db"
 	"github.com/LinearBits/linear-erp/internal/platform/docnumber"
 	apperr "github.com/LinearBits/linear-erp/internal/platform/errors"
@@ -252,8 +253,11 @@ func (s *DefaultService) saveWorkWeek(ctx context.Context, companyID string, req
 	} else {
 		merged["pay_period_anchor"] = period.anchor.Format(time.DateOnly)
 	}
-	_, err = s.deps.CRUD.Update(ctx, "Company", companyID, map[string]any{"settings": merged})
-	return err
+	company, err := s.deps.CRUD.Update(ctx, "Company", companyID, map[string]any{"settings": merged})
+	if err != nil {
+		return err
+	}
+	return crud.PublishUpdated(ctx, "Company", companyID, nil, company)
 }
 
 // weekendNames lists the weekend as lowercase day names, Sunday first.

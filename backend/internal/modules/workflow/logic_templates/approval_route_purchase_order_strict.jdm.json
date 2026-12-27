@@ -106,15 +106,6 @@
             "outSecondary": "\"\""
           },
           {
-            "_id": "rule-cashier-discount",
-            "inpEntity": "== \"sale_discount\"",
-            "inpAmount": "> 500",
-            "inpRole": "== \"cashier\"",
-            "outAuto": "false",
-            "outPrimary": "\"supervisor\"",
-            "outSecondary": "\"\""
-          },
-          {
             "_id": "rule-default",
             "inpEntity": "",
             "inpAmount": "",

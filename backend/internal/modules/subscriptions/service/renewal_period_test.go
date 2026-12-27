@@ -211,6 +211,9 @@ func TestRenewalInvoicePayload(t *testing.T) {
 	if len(items) != 1 || items[0]["description"] != "Gold SUB-7 (2026-09-25 – 2026-10-24)" || items[0]["unit_price"] != 49.5 {
 		t.Fatalf("items = %#v", items)
 	}
+	if name, ok := p["customer_name"]; ok {
+		t.Fatalf("finance names the customer by their card, not as %v", name)
+	}
 	if _, ok := renewalInvoicePayload("sub-1", &lockedSubscription{Amount: 1}, billingPeriod{}, issued)["currency"]; ok {
 		t.Fatal("a blank currency must be left to finance")
 	}

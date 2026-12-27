@@ -16,6 +16,7 @@ import (
 
 	"github.com/LinearBits/linear-erp/internal/modules/apikeys/types"
 	"github.com/LinearBits/linear-erp/internal/platform/audit"
+	"github.com/LinearBits/linear-erp/internal/platform/crud"
 	apperr "github.com/LinearBits/linear-erp/internal/platform/errors"
 	"github.com/LinearBits/linear-erp/internal/platform/observability"
 	"github.com/LinearBits/linear-erp/internal/platform/tenant"
@@ -119,6 +120,10 @@ func (s *DefaultService) Create(ctx context.Context, key *types.APIKey) (string,
 		if err := s.repo.Insert(ctx, key); err != nil {
 			return nil, err
 		}
+		record := keyRecord(key)
+		if err := crud.PublishCreated(tenant.WithRowScope(ctx, record), keyEntity, key.ID, record); err != nil {
+			return nil, err
+		}
 		entry := keyEntry(ctx, key, "create")
 		entry.Metadata = keyDetails(key)
 		return entry, nil
@@ -129,8 +134,20 @@ func (s *DefaultService) Create(ctx context.Context, key *types.APIKey) (string,
 	return rawKey, nil
 }
 
+const keyEntity = "ApiKey"
+
+// keyRecord is a key as the company's workflows read it: never the key, its
+// hash or how it starts.
+func keyRecord(key *types.APIKey) map[string]any {
+	return map[string]any{
+		"id": key.ID, "tenant_id": key.TenantID, "company_id": key.CompanyID, "name": key.Name,
+		"scopes": key.Scopes, "expires_at": key.ExpiresAt, "rate_limit_per_min": key.RateLimitPerMin,
+		"created_by": key.CreatedBy, "created_at": key.CreatedAt,
+	}
+}
+
 func keyEntry(ctx context.Context, key *types.APIKey, action string) *audit.Entry {
-	entry := audit.NewEntry(ctx, "ApiKey", key.ID, action)
+	entry := audit.NewEntry(ctx, keyEntity, key.ID, action)
 	entry.TenantID, entry.CompanyID = key.TenantID, key.CompanyID
 	entry.EntityName = key.Name
 	entry.Severity = audit.SeverityHigh
@@ -190,6 +207,10 @@ func (s *DefaultService) Roll(ctx context.Context, id, companyID string) (string
 		if err := s.repo.UpdateHash(ctx, id, companyID, newHash, newPrefix, rolledBy); err != nil {
 			return nil, err
 		}
+		record := keyRecord(old)
+		if err := crud.PublishUpdated(tenant.WithRowScope(ctx, record), keyEntity, old.ID, record, map[string]any{"created_by": rolledBy}); err != nil {
+			return nil, err
+		}
 		entry := keyEntry(ctx, old, "roll")
 		entry.Changes = audit.Diff(
 			map[string]any{"starts_with": old.KeyPrefix, "works_as_user": old.CreatedBy},
@@ -228,6 +249,10 @@ func (s *DefaultService) Delete(ctx context.Context, id, companyID string) error
 			return nil, err
 		}
 		if err := s.repo.Delete(ctx, id, companyID); err != nil {
+			return nil, err
+		}
+		record := keyRecord(old)
+		if err := crud.PublishDeleted(tenant.WithRowScope(ctx, record), keyEntity, old.ID, record); err != nil {
 			return nil, err
 		}
 		entry := keyEntry(ctx, old, "delete")

@@ -34,6 +34,7 @@ import { ErpPage } from '@erp/components/ErpPage';
 import { KpiRow, LoadFailed, SearchField } from '@erp/components/HubParts';
 import { NewButton } from '@erp/components/NewButton';
 import { ErpEmpty, ErpStack, ErpSwitch, ErpToolbar, ViewToggle } from '@erp/components/PageKit';
+import { RecordAutomationBar } from '@erp/components/RecordAutomationBar';
 import { RefreshButton } from '@erp/components/RefreshButton';
 import { Segments } from '@erp/components/Segments';
 import { StatTile } from '@erp/components/charts/StatParts';
@@ -191,6 +192,7 @@ export default function WorkBoardPage() {
         <>
           {canCreate && !firstVisit && <NewButton noun="task" to={newTask} />}
           {canCreate && <TaskFromTemplateButton project={project} />}
+          <RecordAutomationBar entity="Task" />
           <RefreshButton
             loading={tasks.loading}
             onClick={tasks.reload}

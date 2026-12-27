@@ -106,8 +106,8 @@ func RegisterApprovalStandInFunctions(registry *functions.Registry, deps plugink
 	s := &approvalStandIns{deps: deps, authz: authz, notes: newNotificationService(deps), now: deps.Now}
 	approve := functions.WithPermission("approvalworkflow", plugincaps.ActionApprove)
 	functions.RegisterTyped(registry, "listApprovalStandIns", s.List, approve, functions.WithReadOnly())
-	functions.RegisterTyped(registry, "saveApprovalStandIn", s.Save, approve)
-	functions.RegisterTyped(registry, "endApprovalStandIn", s.End, approve)
+	functions.RegisterTyped(registry, "saveApprovalStandIn", s.Save, approve, functions.WithoutRecord())
+	functions.RegisterTyped(registry, "endApprovalStandIn", s.End, approve, functions.WithoutRecord())
 }
 
 func (s *approvalStandIns) List(ctx context.Context, _ struct{}) (*ApprovalStandInList, error) {
@@ -334,6 +334,14 @@ func (s *approvalStandIns) Save(ctx context.Context, req SaveApprovalStandInRequ
 		if err := s.record(ctx, q, action, saved, changes); err != nil {
 			return err
 		}
+		if before == nil {
+			err = crud.PublishCreated(ctx, approvalStandInEntity, saved.ID, standInRecord(saved))
+		} else {
+			err = crud.PublishUpdated(ctx, approvalStandInEntity, saved.ID, standInRecord(*before), standInRecord(saved))
+		}
+		if err != nil {
+			return err
+		}
 		return s.tell(ctx, saved)
 	})
 	if err != nil {
@@ -481,12 +489,26 @@ func (s *approvalStandIns) End(ctx context.Context, req EndApprovalStandInReques
 		if err := s.record(ctx, q, "update", ended, audit.Diff(standInAudit(row), standInAudit(&ended))); err != nil {
 			return err
 		}
+		if err := crud.PublishUpdated(ctx, approvalStandInEntity, ended.ID, standInRecord(*row), standInRecord(ended)); err != nil {
+			return err
+		}
 		return s.tell(ctx, ended)
 	})
 	if err != nil {
 		return nil, err
 	}
 	return &ended, nil
+}
+
+// standInRecord is a stand-in as its record events carry it; its status is
+// upcoming, active or ended.
+func standInRecord(row ApprovalStandIn) map[string]any {
+	return map[string]any{
+		"id": row.ID, "approver_id": row.ApproverID, "approver_name": row.Approver,
+		"stand_in_id": row.StandInID, "stand_in_name": row.StandIn,
+		"starts_on": row.StartsOn, "ends_on": row.EndsOn, "record_types": row.RecordTypes,
+		"created_by_id": row.CreatedByID, "status": row.State,
+	}
 }
 
 func standInAudit(row *ApprovalStandIn) map[string]any {

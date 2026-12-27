@@ -1,12 +1,10 @@
 import { describe, expect, it } from 'vitest';
 import {
-  catalogStats,
-  filterRules,
-  groupByModule,
+  groupByApp,
+  isHookRule,
   readLogicCatalog,
   readLogicTemplates,
-  sortByTitle,
-  templatesByKey,
+  sampleInput,
 } from './logicCatalog';
 
 const catalog = readLogicCatalog({
@@ -50,39 +48,105 @@ describe('logic catalog', () => {
     expect(catalog.map((r) => r.source)).toEqual(['company', 'platform', 'tenant', 'platform']);
   });
 
-  it('counts, filters and groups rules', () => {
-    expect(catalogStats(catalog)).toEqual({
-      total: 4,
-      company: 1,
-      tenant: 1,
-      platform: 2,
-      unpublished: 2,
+  it('puts rules under the name of their app, the company’s own tables last', () => {
+    const [approval, table] = readLogicCatalog({
+      entries: [
+        { key: 'approval.route', title: 'Approval routing', module: 'system' },
+        { key: 'custom.carrier', title: 'Carrier by weight', module: 'custom' },
+      ],
     });
-    expect(filterRules(catalog, 'platform', '').map((r) => r.key)).toEqual([
-      'promotions.stack_policy',
-      'hr.leave',
-    ]);
-    expect(filterRules(catalog, '', 'CHECKOUT').map((r) => r.key)).toEqual([
-      'pos.checkout.validate',
-    ]);
-    expect(groupByModule(catalog).map((g) => [g.module, g.rules.map((r) => r.title)])).toEqual([
-      ['hr', ['Leave']],
-      ['pos', ['Checkout']],
-      ['sales', ['Pricing resolution', 'Promotion stack policy']],
-    ]);
-  });
-
-  it('lists rules in title order without touching the catalog', () => {
-    expect(sortByTitle(catalog).map((r) => r.title)).toEqual([
-      'Checkout',
-      'Leave',
-      'Pricing resolution',
-      'Promotion stack policy',
+    const titles: Readonly<Record<string, string>> = {
+      sales: 'Sales',
+      pos: 'Point of sale',
+      hr: 'People',
+    };
+    expect(
+      groupByApp([table!, ...catalog, approval!], (code) => titles[code] ?? code).map((group) => [
+        group.title,
+        group.rules.map((rule) => rule.title),
+      ]),
+    ).toEqual([
+      ['Every app', ['Approval routing']],
+      ['People', ['Leave']],
+      ['Point of sale', ['Checkout']],
+      ['Sales', ['Pricing resolution', 'Promotion stack policy']],
+      ['Tables of your own', ['Carrier by weight']],
     ]);
     expect(catalog[0]?.title).toBe('Pricing resolution');
   });
 
-  it('reads starter templates and indexes them by rule', () => {
+  it('reads where a rule of the company stands and tells it from the others', () => {
+    const [rule] = readLogicCatalog({
+      entries: [
+        {
+          key: 'record.salesorder.create',
+          title: 'Large orders',
+          module: 'sales',
+          source: 'company_override',
+          hook: { when: 'When a sales order is created', entity: 'SalesOrder', moment: 'create' },
+        },
+      ],
+    });
+    expect(rule?.hook).toEqual({
+      when: 'When a sales order is created',
+      entity: 'SalesOrder',
+      moment: 'create',
+      function: undefined,
+    });
+    expect(isHookRule(rule!)).toBe(true);
+    expect(isHookRule('action.sellMembership')).toBe(true);
+    expect(isHookRule('custom.shipping')).toBe(false);
+    expect(catalog[0]?.hook).toBeUndefined();
+  });
+
+  it('starts a scenario from the first example a schema gives', () => {
+    expect(
+      sampleInput({
+        required: ['entity_type'],
+        properties: {
+          entity_type: { type: 'string', examples: ['purchase_order', 'expense'] },
+          amount: { type: 'number' },
+        },
+      }),
+    ).toEqual({ entity_type: 'purchase_order', amount: 100 });
+  });
+
+  it('makes up no record and no role to start a scenario from', () => {
+    expect(
+      sampleInput({
+        required: ['customer_id', 'points_balance', 'approver_role'],
+        properties: {
+          customer_id: { type: 'string' },
+          points_balance: { type: 'number' },
+          approver_role: { type: 'string' },
+        },
+      }),
+    ).toEqual({ points_balance: 100 });
+  });
+
+  it('reads whether a rule comes only as an example, and the switch it has', () => {
+    const [pricing, tax] = readLogicCatalog({
+      entries: [
+        {
+          key: 'pricing.resolve',
+          title: 'Pricing resolution',
+          hook: { when: 'When an item is priced' },
+          example: true,
+          switch: { flag: 'pricing_rules', on: true, set: false },
+        },
+        { key: 'tax.determine_rate', title: 'Tax', switch: { on: true } },
+      ],
+    });
+    expect(pricing).toMatchObject({
+      hook: { when: 'When an item is priced' },
+      example: true,
+      switch: { flag: 'pricing_rules', on: true, set: false },
+    });
+    expect(tax?.example).toBe(false);
+    expect(tax?.switch).toBeUndefined();
+  });
+
+  it('reads starter templates', () => {
     const templates = readLogicTemplates({
       templates: [
         {
@@ -98,6 +162,5 @@ describe('logic catalog', () => {
     });
     expect(templates).toHaveLength(2);
     expect(templates[1]?.name).toBe('pricing.resolve');
-    expect(templatesByKey(templates).get('pricing.resolve')).toHaveLength(2);
   });
 });

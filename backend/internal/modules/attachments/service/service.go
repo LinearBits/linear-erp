@@ -19,10 +19,12 @@ import (
 	"github.com/LinearBits/linear-erp/internal/adapters/repository/postgres"
 	"github.com/LinearBits/linear-erp/internal/modules/attachments/types"
 	"github.com/LinearBits/linear-erp/internal/platform/audit"
+	"github.com/LinearBits/linear-erp/internal/platform/crud"
 	"github.com/LinearBits/linear-erp/internal/platform/db"
 	apperr "github.com/LinearBits/linear-erp/internal/platform/errors"
 	"github.com/LinearBits/linear-erp/internal/platform/logging"
 	"github.com/LinearBits/linear-erp/internal/platform/plugincaps"
+	"github.com/LinearBits/linear-erp/internal/platform/recordfields"
 	"github.com/LinearBits/linear-erp/internal/platform/storage"
 	"github.com/LinearBits/linear-erp/internal/platform/tenant"
 )
@@ -163,6 +165,9 @@ func (s *Service) Add(ctx context.Context, req types.AddRequest) (*types.Attachm
 			if err := s.moveCheckedRecord(ctx, a); err != nil {
 				return nil, err
 			}
+			if err := crud.PublishCreated(ctx, fileEntity, f.ID, fileRecord(a.name, f)); err != nil {
+				return nil, err
+			}
 			return fileEntry(ctx, a.name, f, "file_added", nil), nil
 		})
 	})
@@ -255,6 +260,11 @@ func (s *Service) Remove(ctx context.Context, req types.RemoveRequest) (map[stri
 			return nil, err
 		}
 		if err := s.moveCheckedRecord(ctx, a); err != nil {
+			return nil, err
+		}
+		record := fileRecord(a.name, f)
+		record["removal_reason"], record["removed_by_id"] = reason, scope.UserID
+		if err := crud.PublishDeleted(ctx, fileEntity, f.ID, record); err != nil {
 			return nil, err
 		}
 		return fileEntry(ctx, a.name, f, "file_removed", map[string]any{"removal_reason": reason}), nil
@@ -372,6 +382,19 @@ func recordFile(f *types.Attachment) *plugincaps.RecordFile {
 	return &plugincaps.RecordFile{
 		ID: f.ID, EntityType: f.EntityType, EntityID: f.EntityID, Kind: f.Kind, FileName: f.FileName, ContentType: f.ContentType,
 		SizeBytes: f.SizeBytes, SHA256: f.SHA256, CreatedAt: f.CreatedAt,
+	}
+}
+
+const fileEntity = "Attachment"
+
+// fileRecord is a file as the company's workflows read it, with the record it
+// is kept with. Where its bytes are stays on the server.
+func fileRecord(entity string, f *types.Attachment) map[string]any {
+	return map[string]any{
+		"id": f.ID, "tenant_id": f.TenantID, "company_id": f.CompanyID,
+		"record_type": recordfields.Spelled(entity), "record_id": f.EntityID,
+		"kind": f.Kind, "file_name": f.FileName, "content_type": f.ContentType, "size_bytes": f.SizeBytes,
+		"uploaded_by_id": f.UploadedByID, "created_at": f.CreatedAt,
 	}
 }
 

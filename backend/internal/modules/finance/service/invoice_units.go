@@ -3,6 +3,8 @@ package service
 import (
 	"context"
 	"fmt"
+	"maps"
+	"slices"
 	"strings"
 	"time"
 
@@ -20,7 +22,7 @@ func (s *DefaultService) NameInvoiceUnits(ctx context.Context, tenantID, company
 	if doc == nil {
 		return apperr.NotFound("invoice", invoiceID)
 	}
-	items := conv.ExtractItems(doc["items"])
+	items := slices.Clone(conv.ExtractItems(doc["items"]))
 	for _, l := range lines {
 		var item map[string]any
 		if l.Line >= 0 && l.Line < len(items) {
@@ -30,6 +32,8 @@ func (s *DefaultService) NameInvoiceUnits(ctx context.Context, tenantID, company
 			return apperr.Conflict(fmt.Sprintf("line %d of %s changed since its stock was refused; reload and try again",
 				l.Line+1, firstNonBlank(conv.AsString(doc["invoice_number"]), "the invoice")))
 		}
+		item = maps.Clone(item)
+		items[l.Line] = item
 		delete(item, "serial_numbers")
 		delete(item, "batches")
 		if len(l.SerialNumbers) > 0 {
@@ -45,7 +49,7 @@ func (s *DefaultService) NameInvoiceUnits(ctx context.Context, tenantID, company
 	if _, err := s.Repo().Update(ctx, "Invoice", invoiceID, map[string]any{"items": items, "updated_at": time.Now()}); err != nil {
 		return fmt.Errorf("name the units of an invoice: %w", err)
 	}
-	return nil
+	return s.announce(ctx, "Invoice", invoiceID, "", doc, nil)
 }
 
 // checkNamedUnitsReturn holds a credit note's batches to what its invoice

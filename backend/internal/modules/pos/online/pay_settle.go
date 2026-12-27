@@ -79,6 +79,9 @@ func (p orderPayments) Settle(ctx context.Context, a onlinepay.Attempt) (onlinep
 		WHERE tenant_id = $1 AND company_id = $2 AND id = $3`, scope.TenantID, scope.CompanyID, o.ID, a.Amount.String(), a.PaidAt); err != nil {
 		return onlinepay.Outcome{}, fmt.Errorf("mark the online order paid: %w", err)
 	}
+	if err := s.publish(ctx, o.ID, o); err != nil {
+		return onlinepay.Outcome{}, err
+	}
 	if err := s.announce(ctx, o.ID); err != nil {
 		return onlinepay.Outcome{}, err
 	}
@@ -111,6 +114,9 @@ func (p orderPayments) Hold(ctx context.Context, a onlinepay.Attempt, why error)
 		WHERE tenant_id = $1 AND company_id = $2 AND id = $3`, scope.TenantID, scope.CompanyID, o.ID, a.Amount.String(), a.PaidAt); err != nil {
 		return onlinepay.Outcome{}, fmt.Errorf("keep the payment of an online order: %w", err)
 	}
+	if err := s.publish(ctx, o.ID, o); err != nil {
+		return onlinepay.Outcome{}, err
+	}
 	if o, err = s.load(ctx, o.ID, false); err != nil {
 		return onlinepay.Outcome{}, err
 	}
@@ -139,6 +145,31 @@ func (p orderPayments) Hold(ctx context.Context, a onlinepay.Attempt, why error)
 // of the wait for its payment and shows it to the tills.
 func (p orderPayments) Tell(ctx context.Context, a onlinepay.Attempt) error {
 	s := p.s
+	if err := db.WithReadCommittedTx(ctx, s.deps.TxMgr, func(ctx context.Context, _ db.Tx) error {
+		before, err := s.load(ctx, a.ReferenceID, true)
+		if err != nil {
+			return err
+		}
+		if err := p.flag(ctx, a); err != nil {
+			return err
+		}
+		return s.publish(ctx, a.ReferenceID, before)
+	}); err != nil {
+		return err
+	}
+	title := "An online order's payment needs your attention"
+	switch a.ReviewReason {
+	case onlinepay.ReviewRefunded:
+		title = "An online order's payment was refunded"
+	case onlinepay.ReviewRefundFailed:
+		title = "An online order's refund failed"
+	}
+	return s.tellStaff(ctx, a.ReferenceID, title, a.ReviewNote)
+}
+
+// flag marks an order whose payment somebody has to look at.
+func (p orderPayments) flag(ctx context.Context, a onlinepay.Attempt) error {
+	s := p.s
 	scope := tenant.FromContext(ctx)
 	switch a.ReviewReason {
 	case onlinepay.ReviewNotRecorded, onlinepay.ReviewAmountMismatch:
@@ -165,14 +196,7 @@ func (p orderPayments) Tell(ctx context.Context, a onlinepay.Attempt) error {
 			return fmt.Errorf("flag an online order whose refund failed: %w", err)
 		}
 	}
-	title := "An online order's payment needs your attention"
-	switch a.ReviewReason {
-	case onlinepay.ReviewRefunded:
-		title = "An online order's payment was refunded"
-	case onlinepay.ReviewRefundFailed:
-		title = "An online order's refund failed"
-	}
-	return s.tellStaff(ctx, a.ReferenceID, title, a.ReviewNote)
+	return nil
 }
 
 // tellStaff leaves a notice about an order's money with the people who record

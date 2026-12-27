@@ -21,6 +21,7 @@ import (
 	"github.com/LinearBits/linear-erp/internal/platform/crud"
 	"github.com/LinearBits/linear-erp/internal/platform/entityaccess"
 	apperr "github.com/LinearBits/linear-erp/internal/platform/errors"
+	"github.com/LinearBits/linear-erp/internal/platform/functions"
 )
 
 func normalizeBudgetFiscalYear(data map[string]any) error {
@@ -85,6 +86,8 @@ type DefaultService struct {
 	einvoices einvoice.Provider
 	// registers says which warehouse a till stands in, for its cost center.
 	registers func(context.Context) (plugincaps.POSRegistersPort, error)
+	// actions asks the company's rules on what a job does by itself.
+	actions *functions.Registry
 }
 
 // NewService constructs a finance [DefaultService] with double-entry accounting
@@ -155,7 +158,11 @@ func NewService(deps pluginkit.ServiceDeps, financeRepo financerepo.FinanceRepos
 			return svc.paymentBeforeUpdate(ctx, id, data)
 		},
 		AfterCreate: func(ctx context.Context, data map[string]any) error {
-			return svc.paymentAfterSave(ctx, crud.Stringify(data["id"]))
+			id := crud.Stringify(data["id"])
+			if err := svc.paymentAfterSave(ctx, id); err != nil {
+				return err
+			}
+			return svc.announceProviderReceipt(ctx, id)
 		},
 		AfterUpdate: func(ctx context.Context, id string, _ map[string]any) error {
 			return svc.paymentAfterSave(ctx, id)
@@ -298,6 +305,7 @@ func NewService(deps pluginkit.ServiceDeps, financeRepo financerepo.FinanceRepos
 		taxCalc:       pluginkit.TaxCalculationFromRegistry(deps.Registry),
 		catalog:       pluginkit.CatalogLookupFromRegistry(deps.Registry),
 		registers:     pluginkit.NewPort(deps.Registry, pluginkit.POSRegistersCapability).Resolve,
+		actions:       functions.NewRegistry(),
 	}
 
 	approvalchain.RegisterOutcome(approvalchain.RecordExpense, svc.applyExpenseChainOutcome)

@@ -6,7 +6,7 @@
     "input": {
       "cart_total": 350,
       "channel": "pos",
-      "customer_group_id": "",
+      "customer_group": "",
       "item_count": 4
     },
     "expected": {
@@ -27,7 +27,7 @@
     "input": {
       "cart_total": 4,
       "channel": "pos",
-      "customer_group_id": "",
+      "customer_group": "",
       "item_count": 1
     },
     "expected": {
@@ -48,7 +48,7 @@
     "input": {
       "cart_total": 500,
       "channel": "wholesale",
-      "customer_group_id": "",
+      "customer_group": "",
       "item_count": 24
     },
     "expected": {
@@ -69,7 +69,7 @@
     "input": {
       "cart_total": 120,
       "channel": "web",
-      "customer_group_id": "vip",
+      "customer_group": "VIP",
       "item_count": 2
     },
     "expected": {

@@ -173,6 +173,9 @@ func (s *Service) eraseOwnRecords(ctx context.Context, id, note string, settings
 	}); err != nil {
 		return Request{}, nil, err
 	}
+	if err := announceDecided(ctx, request, statusCompleted); err != nil {
+		return Request{}, nil, err
+	}
 	done, err := s.load(ctx, id, false)
 	return done, pending, err
 }

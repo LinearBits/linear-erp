@@ -22,24 +22,31 @@ var taskStatuses = map[string]struct{}{
 // told when a task is handed to them.
 func NewTaskService(deps pluginkit.ServiceDeps) crud.Service {
 	tasks := &taskService{
-		Service: newTaskCRUD(deps), deps: deps, notes: registeredNotifications,
+		deps: deps, notes: registeredNotifications,
 		authz: pluginkit.AuthorizationFromRegistry(deps.Registry), records: deps.CRUD,
 	}
 	if deps.ReadPool != nil || deps.DB != nil {
 		tasks.assignees = NewMemberDirectory(deps)
 	}
+	tasks.Service = newTaskCRUD(deps, tasks)
 	return tasks
 }
 
-func newTaskCRUD(deps pluginkit.ServiceDeps) *crud.CompositeService {
+func newTaskCRUD(deps pluginkit.ServiceDeps, tasks *taskService) *crud.CompositeService {
 	cfg := crud.EntityConfigFor("Task", "collaboration")
 	cfg.EventCreated = events.TaskCreated
 	cfg.StatusEvents = map[string]events.Type{"completed": events.TaskCompleted}
-	cfg.NormalizeCreate = func(_ context.Context, data map[string]any) error {
-		return normalizeTaskStatus(data, true)
+	cfg.NormalizeCreate = func(ctx context.Context, data map[string]any) error {
+		if err := normalizeTaskStatus(data, true); err != nil {
+			return err
+		}
+		return tasks.nameAssignee(ctx, data, "")
 	}
-	cfg.NormalizeUpdate = func(_ context.Context, _ string, data map[string]any) error {
-		return normalizeTaskStatus(data, false)
+	cfg.NormalizeUpdate = func(ctx context.Context, id string, data map[string]any) error {
+		if err := normalizeTaskStatus(data, false); err != nil {
+			return err
+		}
+		return tasks.nameNextAssignee(ctx, id, data)
 	}
 	// The assignee is a user of this company: an id typed by hand or taken from
 	// another workspace would hand the task to someone who cannot see it.

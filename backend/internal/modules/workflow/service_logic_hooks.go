@@ -27,6 +27,7 @@ func (p logicHooksProvider) Build() logicsvc.Hooks {
 		CatalogUsesGraph:           catalogUsesGraph,
 		DraftBundle:                p.svc.draftLogicBundle,
 		InheritedBundle:            p.svc.inheritedLogicBundle,
+		Describe:                   describeRule,
 		ExecuteGraph:               p.svc.executeLogicGraph,
 		EnsureCompanyOverride:      p.svc.EnsureCompanyLogicOverride,
 		ValidateForPublish:         p.svc.validateLogicBundleForPublish,
@@ -45,7 +46,10 @@ func (p logicHooksProvider) catalogEntryByKey(key string) *logicsvc.CatalogEntry
 	if entry == nil {
 		return nil
 	}
-	return &logicsvc.CatalogEntry{Title: entry.Title, Kind: entry.Kind, Representation: entry.Representation}
+	return &logicsvc.CatalogEntry{
+		Title: entry.Title, Kind: entry.Kind, Representation: entry.Representation,
+		MayBeSilent: entry.StandsBeforeAChange(), Example: entry.Example, RecordOf: entry.RecordOf,
+	}
 }
 
 func (p logicHooksProvider) withTx(ctx context.Context, fn func(txCtx context.Context) error) error {

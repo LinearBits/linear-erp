@@ -38,6 +38,11 @@ var authManifest = pluginkit.New("auth").
 	Perm("pos", "view").
 	EntityWithRestrictedFieldsAndListPolicy("user", "workspace_members", pluginkit.FlagTenantScoped|pluginkit.FlagGlobal|pluginkit.FlagDefaultActive, []string{
 		"status", "employee_id", "must_change_password", "password", "password_hash", "password_reset_token", "invitation_token",
+		// Who signs in with the account and what it opens: a rule of the
+		// company may not fill these in either.
+		"email", "user_id", "oidc_issuer", "oidc_subject", "linearbits_member", "is_platform_operator", "is_system", "is_active",
+		"customer_id", "default_tenant_id", "default_company_id", "pos_only", "pos_role_tier", "developer_mode",
+		"password_reset_expires", "invitation_expires",
 	}, []string{"email"}, []string{"full_name"}).
 	WithEntityLifecycle(nil, "active", []string{"email"}).
 	// Accounts are written by createUserWithDetails, updateUser and deleteUser,
@@ -62,6 +67,7 @@ var authManifest = pluginkit.New("auth").
 	// user_roles links each workspace member via member_id and optional identity via user_id.
 	EntityWithRestrictedFieldsAndListPolicy("userrole", "user_roles", pluginkit.FlagTenantScoped|pluginkit.FlagGlobal, []string{
 		"is_active", "role_type", "member_id", "user_id",
+		"role_id", "role_name", "base_role_type", "permissions", "status", "valid_from", "expires_at", "warehouse_ids", "is_default", "is_system",
 	}, []string{
 		"member_id", "is_active", "role_id", "role_type", "role_name", "base_role_type",
 	}, nil).

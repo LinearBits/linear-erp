@@ -1,38 +1,20 @@
 import type { ReactNode } from 'react';
-import { PlusIcon, XIcon } from 'lucide-react';
-import {
-  Btn,
-  chromeText,
-  cn,
-  Field,
-  focusRing,
-  Hint,
-  RADIUS_CTRL,
-  TextArea,
-  TextInput,
-} from '@linearbits/sdk/ui';
+import { chromeText, cn, Field, TextArea, TextInput } from '@linearbits/sdk/ui';
 import { countOf } from '@erp/kit/format';
-import { useAutomationCatalog } from '../lib/automationCatalog';
-import { nextCaseId } from '../lib/graph';
-import {
-  branchCaseLabel,
-  CUSTOM_CRON_EVENT,
-  DEFAULT_BRANCH_SELECTOR,
-  delayMilliseconds,
-  isScheduleEvent,
-  MAX_RETRIES,
-  RECORD_TYPE_EVENTS,
-  STATUS_CHANGE_EVENT,
-  TRIGGER_EVENTS,
-} from '../lib/stepKinds';
+import { delayMilliseconds, MAX_RETRIES } from '../lib/stepKinds';
+import { pathText } from '../lib/stepValues';
+import { DELAY_UNIT_LABELS } from '../lib/stepWords';
 import { DELAY_UNITS, type WorkflowNode, type WorkflowNodeData } from '../lib/types';
-import { DELAY_UNIT_LABELS } from '../components/visuals';
 import { ActionFields } from './ActionFields';
-import { EntityTypePicker } from './EntityTypePicker';
-import { MONO_CLS, SELECT_CLS, type Patch } from './fieldKit';
-
-const OTHER_EVENT = '__other';
-const TRIGGER_GROUPS = [...new Set(TRIGGER_EVENTS.map((e) => e.group))];
+import { BranchFields } from './BranchFields';
+import type { CalledWorkflow } from './CalledStart';
+import { ConditionFields } from './ConditionFields';
+import { SELECT_CLS, type Patch } from './fieldKit';
+import { LogicStep } from './LogicStep';
+import { StartFields } from './StartFields';
+import { useStepScope } from './stepScope';
+import { CodeWithFields, TextWithFields } from './TextWithFields';
+import { useSettingsFocus } from './useSettingsFocus';
 
 /** A titled group of settings in the inspector, under a hairline. */
 export function InspectorSection({
@@ -49,188 +31,6 @@ export function InspectorSection({
       </h3>
       {children}
     </section>
-  );
-}
-
-function TriggerFields({
-  data,
-  onChange,
-}: {
-  readonly data: WorkflowNodeData;
-  readonly onChange: Patch;
-}) {
-  const catalog = useAutomationCatalog();
-  const event = data.event ?? '';
-  const staticKnown = TRIGGER_EVENTS.some((e) => e.value === event);
-  const liveErpTriggers = (catalog.data?.triggers ?? []).filter(
-    (t) =>
-      t.category === 'erp' && t.eventName && !TRIGGER_EVENTS.some((e) => e.value === t.eventName),
-  );
-  const liveKnown = liveErpTriggers.some((t) => t.eventName === event);
-  const known = staticKnown || liveKnown;
-  const selectedLive = liveErpTriggers.find((t) => t.eventName === event);
-  return (
-    <>
-      <Field
-        label="Starts when"
-        error={
-          selectedLive && !selectedLive.moduleEnabled
-            ? `Module "${selectedLive.module}" is disabled for this workspace.`
-            : undefined
-        }
-      >
-        <select
-          className={SELECT_CLS}
-          value={known ? event : OTHER_EVENT}
-          onChange={(e) =>
-            onChange({ event: e.target.value === OTHER_EVENT ? '' : e.target.value })
-          }
-        >
-          {TRIGGER_GROUPS.map((group) => (
-            <optgroup key={group} label={group}>
-              {TRIGGER_EVENTS.filter((e) => e.group === group).map((e) => (
-                <option key={e.value} value={e.value}>
-                  {e.label}
-                </option>
-              ))}
-            </optgroup>
-          ))}
-          {liveErpTriggers.length > 0 && (
-            <optgroup label="All ERP module events">
-              {liveErpTriggers.map((t) => (
-                <option key={t.eventName} value={t.eventName}>
-                  {t.label} ({t.eventName}){t.moduleEnabled ? '' : ' — module off'}
-                </option>
-              ))}
-            </optgroup>
-          )}
-          <option value={OTHER_EVENT}>Another ERP event…</option>
-        </select>
-      </Field>
-      {!known && (
-        <Field
-          label="ERP event"
-          hint="The event name the ERP publishes, such as quotation.accepted."
-        >
-          <TextInput
-            className={MONO_CLS}
-            value={event}
-            placeholder="quotation.accepted"
-            onChange={(e) => onChange({ event: e.target.value })}
-          />
-        </Field>
-      )}
-      {event === CUSTOM_CRON_EVENT && (
-        <Field label="Cron schedule" hint="Minute, hour, day of month, month, day of week.">
-          <TextInput
-            className={MONO_CLS}
-            value={data.cron ?? ''}
-            placeholder="30 8 * * 1-5"
-            onChange={(e) => onChange({ cron: e.target.value })}
-          />
-        </Field>
-      )}
-      {isScheduleEvent(event) && (
-        <Field label="Time zone" hint="The company's time zone when empty.">
-          <TextInput
-            value={data.cronTimezone ?? ''}
-            placeholder="Asia/Riyadh"
-            onChange={(e) => onChange({ cronTimezone: e.target.value })}
-          />
-        </Field>
-      )}
-      {RECORD_TYPE_EVENTS.has(event) && (
-        <EntityTypePicker
-          label="Record type"
-          value={data.entityType ?? ''}
-          capability="any"
-          allowEmpty
-          emptyLabel="Any record"
-          hint="Any record when empty."
-          onValue={(entityType) => onChange({ entityType })}
-        />
-      )}
-      {event === STATUS_CHANGE_EVENT && (
-        <Field label="Moved to status" hint="Any status when empty.">
-          <TextInput
-            value={data.toStatus ?? ''}
-            placeholder="paid"
-            onChange={(e) => onChange({ toStatus: e.target.value })}
-          />
-        </Field>
-      )}
-    </>
-  );
-}
-
-function BranchFields({
-  data,
-  onChange,
-}: {
-  readonly data: WorkflowNodeData;
-  readonly onChange: Patch;
-}) {
-  const cases = data.cases ?? [];
-  const setCase = (id: string, patch: { label?: string; match?: string }) =>
-    onChange({ cases: cases.map((c) => (c.id === id ? { ...c, ...patch } : c)) });
-  return (
-    <>
-      <Field label="Switch on" hint="A value or {{template}} compared with each case.">
-        <TextInput
-          className={MONO_CLS}
-          value={data.selector ?? ''}
-          placeholder={DEFAULT_BRANCH_SELECTOR}
-          onChange={(e) => onChange({ selector: e.target.value })}
-        />
-      </Field>
-      <ul className="flex flex-col gap-2" aria-label="Cases">
-        {cases.map((c, index) => (
-          <li
-            key={c.id}
-            className={cn(RADIUS_CTRL, 'flex items-end gap-2 border border-edge bg-panel2 p-2')}
-          >
-            <Field dense label="Name" className="min-w-0 flex-1">
-              <TextInput
-                value={c.label}
-                placeholder={branchCaseLabel(c, index)}
-                onChange={(e) => setCase(c.id, { label: e.target.value })}
-              />
-            </Field>
-            <Field dense label="Matches" className="min-w-0 flex-1">
-              <TextInput
-                className={MONO_CLS}
-                value={c.match ?? ''}
-                placeholder={c.label || 'value'}
-                onChange={(e) => setCase(c.id, { match: e.target.value })}
-              />
-            </Field>
-            <button
-              tabIndex={0}
-              type="button"
-              aria-label={`Remove ${branchCaseLabel(c, index)}`}
-              onClick={() => onChange({ cases: cases.filter((other) => other.id !== c.id) })}
-              className={cn(
-                focusRing,
-                RADIUS_CTRL,
-                'mb-1 grid size-7 shrink-0 place-items-center text-ink3 hover:bg-badbg hover:text-bad',
-              )}
-            >
-              <XIcon aria-hidden="true" className="size-3.5" />
-            </button>
-          </li>
-        ))}
-      </ul>
-      <Btn
-        variant="ghost"
-        icon={<PlusIcon aria-hidden="true" className="size-3.5" />}
-        onClick={() =>
-          onChange({ cases: [...cases, { id: nextCaseId(cases), label: '', match: '' }] })
-        }
-      >
-        Add case
-      </Btn>
-      <Hint>A value no case matches leaves through Otherwise.</Hint>
-    </>
   );
 }
 
@@ -266,7 +66,7 @@ function RunSettings({
             }
           >
             <option value="stop">Stop the run</option>
-            <option value="errorPath">Take the error exit</option>
+            <option value="errorPath">Go on with “If it fails”</option>
           </select>
         </Field>
       </div>
@@ -274,33 +74,88 @@ function RunSettings({
   );
 }
 
-/** The settings particular to a step's kind, written straight into its node data. */
-export function KindFields({
-  node,
+/** The record as a script reads it; an expression reads each field by its own name. */
+const scriptName = (language: WorkflowNodeData['scriptLanguage'], name: string) =>
+  language === 'expression' ? pathText(name) : `$input.${pathText(name)}`;
+
+function ScriptFields({
+  data,
   onChange,
 }: {
-  readonly node: WorkflowNode;
+  readonly data: WorkflowNodeData;
   readonly onChange: Patch;
 }) {
+  const { fields } = useStepScope();
+  const language = data.scriptLanguage ?? 'js';
+  return (
+    <>
+      <Field label="Language">
+        <select
+          className={SELECT_CLS}
+          value={language}
+          onChange={(e) =>
+            onChange({ scriptLanguage: e.target.value === 'expression' ? 'expression' : 'js' })
+          }
+        >
+          <option value="js">JavaScript</option>
+          <option value="expression">Expression</option>
+        </select>
+      </Field>
+      <CodeWithFields
+        label="Code"
+        rows={8}
+        hint={
+          language === 'expression'
+            ? 'The fields of the record by their stored names, such as total * 0.1. Later steps read what it comes to.'
+            : 'The record is $input. Return what later steps need, such as return $input.total * 0.1;'
+        }
+        value={data.scriptCode ?? ''}
+        choices={fields.map(({ name, label }) => ({
+          value: scriptName(language, name),
+          label,
+          note: name,
+        }))}
+        onChange={(scriptCode) => onChange({ scriptCode })}
+      />
+      <RunSettings data={data} onChange={onChange} />
+    </>
+  );
+}
+
+export interface KindFieldsProps {
+  readonly node: WorkflowNode;
+  readonly onChange: Patch;
+  /** The kind of record a workflow started by hand is for. */
+  readonly manualRecordType: string;
+  readonly onManualRecordType: (entityType: string) => void;
+  /** Puts an action in the place of a step no editor covers. */
+  readonly onReplace?: (() => void) | undefined;
+  /** The stored workflow, for a start by another system. */
+  readonly called?: CalledWorkflow | undefined;
+}
+
+function SettingsOfKind({
+  node,
+  onChange,
+  manualRecordType,
+  onManualRecordType,
+  onReplace,
+  called,
+}: KindFieldsProps) {
   const { data } = node;
   switch (node.type) {
     case 'trigger':
-      return <TriggerFields data={data} onChange={onChange} />;
-    case 'condition':
       return (
-        <Field
-          label="Condition"
-          hint="A test on the record, such as entity.total > 1000. Join a next step to true and to false."
-        >
-          <TextArea
-            rows={3}
-            spellCheck={false}
-            className={MONO_CLS}
-            value={data.expression ?? ''}
-            onChange={(e) => onChange({ expression: e.target.value })}
-          />
-        </Field>
+        <StartFields
+          start={data}
+          onStart={onChange}
+          manualRecordType={manualRecordType}
+          onManualRecordType={onManualRecordType}
+          called={called && { ...called, stepId: node.id }}
+        />
       );
+    case 'condition':
+      return <ConditionFields data={data} onChange={onChange} />;
     case 'branch':
       return <BranchFields data={data} onChange={onChange} />;
     case 'action':
@@ -341,43 +196,16 @@ export function KindFields({
         </div>
       );
     case 'script':
-      return (
-        <>
-          <Field label="Language">
-            <select
-              className={SELECT_CLS}
-              value={data.scriptLanguage ?? 'js'}
-              onChange={(e) =>
-                onChange({ scriptLanguage: e.target.value === 'expression' ? 'expression' : 'js' })
-              }
-            >
-              <option value="js">JavaScript</option>
-              <option value="expression">Expression</option>
-            </select>
-          </Field>
-          <Field label="Code">
-            <TextArea
-              rows={8}
-              spellCheck={false}
-              className={MONO_CLS}
-              value={data.scriptCode ?? ''}
-              onChange={(e) => onChange({ scriptCode: e.target.value })}
-            />
-          </Field>
-          <RunSettings data={data} onChange={onChange} />
-        </>
-      );
+      return <ScriptFields data={data} onChange={onChange} />;
     case 'output':
       return (
-        <Field label="Result" hint="Text, or a JSON object the run returns.">
-          <TextArea
-            rows={4}
-            spellCheck={false}
-            className={MONO_CLS}
-            value={data.result ?? ''}
-            onChange={(e) => onChange({ result: e.target.value })}
-          />
-        </Field>
+        <TextWithFields
+          label="Result"
+          hint="What the run ends with, shown in its history: a text, or a JSON object."
+          rows={4}
+          value={data.result ?? ''}
+          onChange={(result) => onChange({ result })}
+        />
       );
     case 'note':
       return (
@@ -390,11 +218,16 @@ export function KindFields({
         </Field>
       );
     default:
-      return (
-        <Hint>
-          This {data.backendType ?? 'logic'} step is edited in linear-erp&apos;s logic editor. It
-          can be moved, renamed and connected here, and is saved back unchanged.
-        </Hint>
-      );
+      return <LogicStep data={data} onReplace={onReplace} />;
   }
+}
+
+/** The settings particular to a step's kind, written straight into its node data. */
+export function KindFields(props: KindFieldsProps) {
+  const settings = useSettingsFocus();
+  return (
+    <div ref={settings} className="flex min-w-0 flex-col gap-3">
+      <SettingsOfKind {...props} />
+    </div>
+  );
 }

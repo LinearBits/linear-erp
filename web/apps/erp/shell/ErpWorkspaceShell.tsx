@@ -1,5 +1,6 @@
 import { lazy, type ReactNode } from 'react';
 import { ErpRegistryProvider } from '@erp/components/ErpRegistry';
+import { RuleRefusals } from '@erp/components/RuleRefusals';
 import { LeaveGuard } from '@erp/components/UnsavedChanges';
 import { ErpLayout } from '@erp/shell/ErpLayout';
 import {
@@ -16,7 +17,11 @@ const PosTerminalPage = lazy(loadPosTerminalPage);
 const PosCustomerScreenPage = lazy(loadPosCustomerScreenPage);
 
 function WithRegistry({ children }: { readonly children: ReactNode }) {
-  return <ErpRegistryProvider modules={ERP_MODULES}>{children}</ErpRegistryProvider>;
+  return (
+    <ErpRegistryProvider modules={ERP_MODULES}>
+      <RuleRefusals>{children}</RuleRefusals>
+    </ErpRegistryProvider>
+  );
 }
 
 /**

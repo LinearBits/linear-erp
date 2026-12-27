@@ -1,10 +1,12 @@
-import { useEffect, useRef, type ReactNode } from 'react';
-import { announce, chromeText, cn, RADIUS_CTRL } from '@linearbits/sdk/ui';
+import { useContext, useEffect, useLayoutEffect, useRef, useState, type ReactNode } from 'react';
+import { Link } from 'react-router-dom';
+import { announce, chromeText, cn, focusRing, RADIUS_CTRL } from '@linearbits/sdk/ui';
+import { RuleRefusalContext, type RefusalLink } from '@erp/hooks/ruleRefusalContext';
 
 /** The box's words without its buttons ("Could not load the counts. Timed out"). */
 function spokenText(box: HTMLElement): string {
   const copy = box.cloneNode(true) as HTMLElement;
-  for (const control of copy.querySelectorAll('button')) control.remove();
+  for (const control of copy.querySelectorAll('button, [data-rule-link]')) control.remove();
   return (copy.textContent ?? '').replace(/\s+/g, ' ').trim();
 }
 
@@ -16,7 +18,8 @@ function spokenText(box: HTMLElement): string {
  * spoken once, politely, through `announce()`, and again only when its words
  * change; quiet failures that arrive together are spoken as one sentence. A
  * spot whose page already raised the failure wants the silent `quiet`
- * `LoadFailed` card from `HubParts` instead.
+ * `LoadFailed` card from `HubParts` instead. A message that shows a company
+ * rule's refusal ends with a link to the rule (`RuleRefusals`).
  */
 export function ErpFormError({
   id,
@@ -31,11 +34,21 @@ export function ErpFormError({
 }) {
   const ref = useRef<HTMLParagraphElement>(null);
   const spoken = useRef<string | null>(null);
+  const findRule = useContext(RuleRefusalContext);
+  const [rule, setRule] = useState<(RefusalLink & { readonly named: boolean }) | null>(null);
   // Take focus when a new message appears, not on every re-render of rich children.
   const message = typeof children === 'string' ? children : null;
   useEffect(() => {
     if (!quiet) ref.current?.focus();
   }, [message, quiet]);
+  // Before the box is painted, so that a screen reader reads message and link as one.
+  useLayoutEffect(() => {
+    const text = findRule && ref.current ? spokenText(ref.current) : '';
+    const found = text ? (findRule?.(text) ?? null) : null;
+    setRule((shown) =>
+      shown?.key === found?.key ? shown : found && { ...found, named: text.includes(found.title) },
+    );
+  });
   useEffect(() => {
     const box = ref.current;
     if (!box) return;
@@ -59,6 +72,20 @@ export function ErpFormError({
       )}
     >
       {children}
+      {rule && (
+        <>
+          {' '}
+          <Link
+            data-rule-link
+            to={rule.to}
+            target="_blank"
+            title="Opens in a new tab"
+            className={cn(focusRing, 'rounded-sm font-medium underline underline-offset-2')}
+          >
+            {rule.named ? 'See the rule' : `See the rule “${rule.title}”`}
+          </Link>
+        </>
+      )}
     </p>
   );
 }

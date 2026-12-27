@@ -153,9 +153,8 @@ func (s *Service) TrainForecastModel(ctx context.Context, req ModelRef) (*TrainR
 		if err != nil {
 			return fmt.Errorf("mark forecast model trained: %w", err)
 		}
-		// The model is written past its service: a move to trained is its
-		// record change (entity.status_changed); retraining publishes nothing.
-		if err := publishModelStatus(txCtx, modelID, before, updated, trained); err != nil {
+		// The predictions are the model's: they are announced with it.
+		if err := announceModel(txCtx, modelID, before, updated, trained); err != nil {
 			return err
 		}
 		out = &TrainResult{Model: updated, Predictions: predictions}
@@ -183,7 +182,7 @@ func (s *Service) PublishForecast(ctx context.Context, req ModelRef) (map[string
 		if err != nil {
 			return fmt.Errorf("publish forecast model: %w", err)
 		}
-		if err := publishModelStatus(txCtx, conv.AsString(model["id"]), before, updated, published); err != nil {
+		if err := announceModel(txCtx, conv.AsString(model["id"]), before, updated, published); err != nil {
 			return err
 		}
 		out = updated
@@ -196,14 +195,14 @@ func (s *Service) PublishForecast(ctx context.Context, req ModelRef) (map[string
 	return out, nil
 }
 
-// publishModelStatus publishes a model's status move written past its service
-// as the record change (entity.status_changed). written is the row the port
-// handed back, patch what was written when it handed back nothing.
-func publishModelStatus(ctx context.Context, id string, before, written, patch map[string]any) error {
+// announceModel publishes a change of a model written past its service.
+// written is the row the port handed back, patch what was written when it
+// handed back nothing.
+func announceModel(ctx context.Context, id string, before, written, patch map[string]any) error {
 	if written == nil {
 		written = patch
 	}
-	return crud.PublishStatusChange(ctx, forecastingtypes.EntityForecastModel, id, before, written)
+	return crud.PublishUpdated(ctx, forecastingtypes.EntityForecastModel, id, before, written)
 }
 
 // withLockedModel runs fn in one transaction holding the caller's company's

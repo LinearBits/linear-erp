@@ -24,7 +24,7 @@ import (
 type registerDomainWriteKey struct{}
 
 func withRegisterDomainWrite(ctx context.Context) context.Context {
-	return context.WithValue(ctx, registerDomainWriteKey{}, true)
+	return crud.WithModuleWrite(context.WithValue(ctx, registerDomainWriteKey{}, true))
 }
 
 func registerDomainWrite(ctx context.Context) bool {

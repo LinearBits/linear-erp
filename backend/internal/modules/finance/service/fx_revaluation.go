@@ -151,7 +151,7 @@ func (s *DefaultService) revalueForeignCurrency(ctx context.Context, tenantID, c
 	if existing != nil {
 		key, description = asOf+":"+uuid.NewString(), "Update of the foreign currency revaluation as of "+asOf
 	}
-	journal, err := s.postRevaluationJournal(ctx, tenantID, companyID, fxRevaluationReference, asOf, key, day,
+	journal, err := s.postRevaluationJournal(ownJournal(ctx), tenantID, companyID, fxRevaluationReference, asOf, key, day,
 		description, lines, decimals)
 	if err != nil {
 		return nil, err

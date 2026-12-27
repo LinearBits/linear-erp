@@ -1,6 +1,7 @@
 package logic
 
 import (
+	"context"
 	"net/http"
 	"regexp"
 
@@ -13,18 +14,25 @@ import (
 // idempotencyKeyRe accepts UUID-style keys and alphanumeric slugs (hyphens and underscores allowed).
 var idempotencyKeyRe = regexp.MustCompile(`^[a-zA-Z0-9\-_]+$`)
 
-// SimulateLogic handles POST /{tenantId}/logic/{logicKey}/simulate.
+// SimulateLogic handles POST /{tenantId}/logic/{logicKey}/simulate: whoever may
+// see a rule may try it as it is saved. The steps of one that has more than its
+// table look up costs and customers themselves, so trying that one is for people
+// who may change it.
 func (h *LogicHTTP) SimulateLogic(w http.ResponseWriter, r *http.Request) {
-	h.runLogic(w, r, false)
+	allow := h.deps.CheckLogicEdit
+	if only := h.deps.OnlyATable; only != nil && only(chi.URLParam(r, "logicKey")) {
+		allow = h.deps.CheckLogicView
+	}
+	h.runLogic(w, r, allow, false)
 }
 
 // ExecuteLogic handles POST /{tenantId}/logic/{logicKey}/execute (production path).
 func (h *LogicHTTP) ExecuteLogic(w http.ResponseWriter, r *http.Request) {
-	h.runLogic(w, r, true)
+	h.runLogic(w, r, h.deps.CheckLogicEdit, true)
 }
 
-func (h *LogicHTTP) runLogic(w http.ResponseWriter, r *http.Request, requirePublished bool) {
-	if !h.guardLogic(w, r, h.deps.CheckLogicEdit) {
+func (h *LogicHTTP) runLogic(w http.ResponseWriter, r *http.Request, allow func(context.Context) error, requirePublished bool) {
+	if !h.guardLogic(w, r, allow) {
 		return
 	}
 	var req SimulateLogicRequest
@@ -123,6 +131,25 @@ func (h *LogicHTTP) UpsertLogicGraph(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	bundle, err := h.deps.Svc.UpsertLogicGraph(r.Context(), chi.URLParam(r, "logicKey"), req)
+	if err != nil {
+		h.fail(w, r, err, resourceRule)
+		return
+	}
+	platformhttp.RespondJSON(w, http.StatusOK, bundle)
+}
+
+// ResetLogicSteps handles POST /{tenantId}/logic/{logicKey}/steps/reset: the
+// rule gets the ERP's own steps back and keeps its table. The body is optional.
+func (h *LogicHTTP) ResetLogicSteps(w http.ResponseWriter, r *http.Request) {
+	if !h.guardLogic(w, r, h.deps.CheckLogicEdit) {
+		return
+	}
+	var req ResetLogicStepsRequest
+	if err := platformhttp.DecodeOptionalJSON(r, &req); err != nil {
+		h.deps.RespondErr(w, r, err)
+		return
+	}
+	bundle, err := h.deps.Svc.ResetLogicSteps(r.Context(), chi.URLParam(r, "logicKey"), req)
 	if err != nil {
 		h.fail(w, r, err, resourceRule)
 		return

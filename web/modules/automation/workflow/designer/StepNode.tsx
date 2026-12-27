@@ -1,32 +1,22 @@
-import { memo, useContext, useEffect } from 'react';
-import {
-  Handle,
-  Position,
-  useUpdateNodeInternals,
-  type NodeProps,
-  type NodeTypes,
-} from '@xyflow/react';
+import { memo, useContext } from 'react';
+import { Handle, Position, type NodeProps, type NodeTypes } from '@xyflow/react';
 import { CheckCircle2Icon, Loader2Icon, LockIcon, TriangleAlertIcon } from 'lucide-react';
 import { cn, nodeText, RADIUS_CTRL, RADIUS_SHELL } from '@linearbits/sdk/ui';
 import { HANDLE_DOT_CLASS } from '@linearbits/design/canvasMetrics';
 import { KIND_TITLES } from '../lib/graph';
 import { exitsOf } from '../lib/stepKinds';
 import type { WorkflowNode } from '../lib/types';
-import {
-  KIND_VISUALS,
-  PORT_TEXT,
-  stepIcon,
-  stepKindLabel,
-  stepSummary,
-} from '../components/visuals';
+import { stepSummary } from '../lib/stepWords';
+import { useExitHandles } from '../components/useExitHandles';
+import { KIND_VISUALS, PORT_TEXT, stepIcon, stepKindLabel } from '../components/visuals';
 import { StepFlagsContext } from './stepFlags';
 
 /** Entry and plain exit sit level with the header icon, like n8n's ports. */
 const HEADER_PORT = { top: 30 } as const;
 
 /**
- * One workflow step on Learn's canvas skin (`.panel-node`: soft shadow, a
- * kind-coloured top rail, accent ring when selected): header, a summary line,
+ * One workflow step (`.panel-node` in `@erp/components/canvas.css`: soft shadow, a
+ * kind-colored top rail, accent ring when selected): header, a summary line,
  * then one row per named exit with its handle on the row.
  */
 const StepNode = memo(function StepNode({ id, type, data, selected }: NodeProps<WorkflowNode>) {
@@ -34,9 +24,8 @@ const StepNode = memo(function StepNode({ id, type, data, selected }: NodeProps<
   const Icon = stepIcon(type, data);
   const exits = exitsOf(type, data);
   const title = data.title.trim() || KIND_TITLES[type];
-  const updateInternals = useUpdateNodeInternals();
-  const portKey = `${exits.plain ? '+' : ''}${exits.ports.map((p) => p.id).join('|')}`;
-  useEffect(() => updateInternals(id), [id, portKey, updateInternals]);
+  const kind = stepKindLabel(type, data);
+  useExitHandles(id, `${exits.plain ? '+' : ''}${exits.ports.map((p) => p.id).join('|')}`);
   const flag = useContext(StepFlagsContext).get(id);
 
   return (
@@ -75,10 +64,12 @@ const StepNode = memo(function StepNode({ id, type, data, selected }: NodeProps<
         </span>
         <span className="min-w-0 flex-1">
           <span className={cn(nodeText.sm, 'block truncate font-semibold')}>{title}</span>
-          <span className={cn(nodeText.xs, 'flex items-center gap-1 truncate text-ink3')}>
-            {type === 'logic' && <LockIcon aria-hidden="true" className="size-3 shrink-0" />}
-            <span className="truncate">{stepKindLabel(type, data)}</span>
-          </span>
+          {kind !== title && (
+            <span className={cn(nodeText.xs, 'flex items-center gap-1 truncate text-ink3')}>
+              {type === 'logic' && <LockIcon aria-hidden="true" className="size-3 shrink-0" />}
+              <span className="truncate">{kind}</span>
+            </span>
+          )}
         </span>
         {flag && (
           <span
@@ -106,8 +97,14 @@ const StepNode = memo(function StepNode({ id, type, data, selected }: NodeProps<
           </span>
         )}
       </header>
-      <p className={cn(nodeText.xs, 'line-clamp-2 px-3 pb-3 font-mono break-all text-ink2')}>
-        {stepSummary(type, data)}
+      <p
+        className={cn(
+          nodeText.xs,
+          'px-3 pb-3 wrap-anywhere text-ink2',
+          type === 'script' && 'font-mono',
+        )}
+      >
+        <span className="line-clamp-2">{stepSummary(type, data)}</span>
       </p>
       {exits.plain && (
         <Handle

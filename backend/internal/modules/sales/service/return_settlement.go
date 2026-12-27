@@ -2,6 +2,7 @@ package service
 
 import (
 	"context"
+	"errors"
 	"fmt"
 	"math"
 	"strings"
@@ -9,6 +10,7 @@ import (
 	"github.com/LinearBits/linear-erp/internal/modules/sales/types"
 	"github.com/LinearBits/linear-erp/internal/pkg/conv"
 	"github.com/LinearBits/linear-erp/internal/pkg/money"
+	"github.com/LinearBits/linear-erp/internal/platform/audit"
 	"github.com/LinearBits/linear-erp/internal/platform/crud"
 	"github.com/LinearBits/linear-erp/internal/platform/db"
 	apperr "github.com/LinearBits/linear-erp/internal/platform/errors"
@@ -24,6 +26,26 @@ import (
 // sales order for the same goods. This file moves no money or stock of its own.
 
 var _ plugincaps.ReturnSettlementPort = (*DefaultService)(nil)
+
+// draftAdvice ends finance's refusal of a credit note that a supervisor has to
+// issue. A note issued as part of something else has no draft to save.
+const draftAdvice = ". Ask a supervisor to issue it, or save it as a draft for one to issue"
+
+// managerHasTo says in its place what is to be done instead. It names a manager:
+// the role of a supervisor settles no return request and refunds no booking.
+func managerHasTo(do string, err error) error {
+	var refusal *apperr.AppError
+	if !errors.As(err, &refusal) {
+		return err
+	}
+	why, _, found := strings.Cut(refusal.Message, draftAdvice)
+	if !found {
+		return err
+	}
+	said := *refusal
+	said.Message = why + ". Ask a manager to " + do
+	return &said
+}
 
 func (s *DefaultService) mayDo(ctx context.Context, resource, action string) error {
 	return pluginkit.AuthorizationFromRegistry(s.deps.Registry).CheckPermission(ctx, resource, action)
@@ -326,8 +348,9 @@ func (s *DefaultService) settleInvoiceReturn(ctx context.Context, req plugincaps
 			InvoiceID: req.Source.InvoiceID, Reason: "Return request " + req.RequestNumber + ": " + req.Reason, Lines: lines,
 		})
 		if err != nil {
-			return err
+			return managerHasTo("settle this return request", err)
 		}
+		txCtx = audit.OnlyCommitted(txCtx)
 		out = &plugincaps.ReturnSettled{
 			DocumentType: "credit_note", DocumentID: note.CreditNoteID,
 			CreditNoteID: note.CreditNoteID, CreditNoteNumber: note.CreditNoteNumber,

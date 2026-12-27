@@ -1,9 +1,14 @@
 package service
 
 import (
+	"context"
+	"errors"
+	"fmt"
+	"slices"
 	"testing"
 	"time"
 
+	"github.com/LinearBits/linear-erp/internal/pkg/conv"
 	"github.com/LinearBits/linear-erp/internal/platform/plugincaps"
 )
 
@@ -96,5 +101,48 @@ func TestBestPricePerPack(t *testing.T) {
 	}
 	if got.PriceOf(12) != 25 || got.PriceOf(24) != 50 || got.PriceOf(6) != 12.5 {
 		t.Errorf("prices of packs = %v %v %v", got.PriceOf(12), got.PriceOf(24), got.PriceOf(6))
+	}
+}
+
+// priceList is a list of prices that, as the database does, takes at most 500
+// values in one filter.
+type priceList struct {
+	plugincaps.CRUDPort
+	rows []map[string]any
+}
+
+func (l priceList) ListData(_ context.Context, _ string, filters map[string]any, limit, offset int32) ([]map[string]any, error) {
+	asked := func(column string) []string { return filters[column].(map[string]any)["$in"].([]string) }
+	if len(asked("vendor_id")) > 500 || len(asked("product_id")) > 500 {
+		return nil, errors.New("exceeds 500 values")
+	}
+	var out []map[string]any
+	for _, row := range l.rows {
+		if slices.Contains(asked("vendor_id"), conv.AsString(row["vendor_id"])) && slices.Contains(asked("product_id"), conv.AsString(row["product_id"])) {
+			out = append(out, row)
+		}
+	}
+	return out[min(int(offset), len(out)):min(int(offset+limit), len(out))], nil
+}
+
+// The reorder plan of a large shop prices everything it is short of at once.
+func TestSupplierPricesOfMoreThanOneFilterTakes(t *testing.T) {
+	var list priceList
+	queries := make([]plugincaps.SupplierPriceQuery, 1100)
+	for i := range queries {
+		vendor, product := fmt.Sprint("vendor-", i/2), fmt.Sprint("product-", i)
+		queries[i] = plugincaps.SupplierPriceQuery{VendorID: vendor, ProductID: product, Quantity: 1, Currency: "USD", Day: "2026-06-01"}
+		list.rows = append(list.rows, map[string]any{"id": product, "vendor_id": vendor, "product_id": product, "unit_price": 1.0, "currency": "USD"})
+	}
+	svc, _ := vendorsServiceWith(t)
+	svc.deps.CRUD = list
+	prices, err := svc.SupplierPrices(t.Context(), queries)
+	if err != nil {
+		t.Fatal(err)
+	}
+	for i, price := range prices {
+		if price == nil || price.ID != queries[i].ProductID {
+			t.Fatalf("price of %s = %+v", queries[i].ProductID, price)
+		}
 	}
 }

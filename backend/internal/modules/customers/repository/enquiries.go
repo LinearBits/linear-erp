@@ -87,15 +87,15 @@ func (r *PostgresRepository) FollowUps(ctx context.Context, f FollowUpFilter) ([
 	return list, total, err
 }
 
-// MarkFollowedUp records that a contact's follow-up was done. changed is false
-// when it was done already.
-func (r *PostgresRepository) MarkFollowedUp(ctx context.Context, interactionID string) (changed bool, err error) {
+// MarkFollowedUp records that the follow-up of a contact, given as its row, was
+// done. changed is false when it was done already.
+func (r *PostgresRepository) MarkFollowedUp(ctx context.Context, contact map[string]any) (changed bool, err error) {
 	scope := tenant.FromContext(ctx)
-	tag, err := db.Querier(ctx, r.Pool).Exec(ctx, `
+	return r.change(ctx, "CustomerInteraction", contact, `
 		UPDATE customer_interactions SET followed_up_at = now(), followed_up_by = NULLIF($4, ''), updated_at = now()
-		 WHERE tenant_id = $1 AND company_id = $2 AND id = $3 AND follow_up_at IS NOT NULL AND followed_up_at IS NULL AND deleted_at IS NULL`,
-		scope.TenantID, scope.CompanyID, interactionID, scope.UserID)
-	return tag.RowsAffected() > 0, err
+		 WHERE tenant_id = $1 AND company_id = $2 AND id = $3 AND follow_up_at IS NOT NULL AND followed_up_at IS NULL AND deleted_at IS NULL
+		RETURNING to_jsonb(customer_interactions)`,
+		scope.TenantID, scope.CompanyID, contact["id"], scope.UserID)
 }
 
 // maxLikely is how many customers one look for a person returns.
@@ -114,7 +114,7 @@ func (r *PostgresRepository) LikelyCustomers(ctx context.Context, email, phone s
 		         SELECT 1 FROM unnest(ARRAY[phone, mobile, whatsapp]) v
 		          WHERE length(regexp_replace(v, '\D', '', 'g')) >= 7
 		            AND right(regexp_replace(v, '\D', '', 'g'), 9) = right(regexp_replace($4, '\D', '', 'g'), 9))))
-		 ORDER BY last_purchase_date DESC NULLS LAST, created_at LIMIT $5`,
+		 ORDER BY created_at LIMIT $5`,
 		scope.TenantID, scope.CompanyID, email, phone, maxLikely)
 	if err != nil {
 		return nil, err

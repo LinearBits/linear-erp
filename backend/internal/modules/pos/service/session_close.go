@@ -19,6 +19,7 @@ import (
 	"github.com/LinearBits/linear-erp/internal/platform/logging"
 	"github.com/LinearBits/linear-erp/internal/platform/logicinvoke"
 	"github.com/LinearBits/linear-erp/internal/platform/observability"
+	"github.com/LinearBits/linear-erp/internal/platform/rulehooks"
 	"github.com/LinearBits/linear-erp/internal/platform/tenant"
 )
 
@@ -169,9 +170,11 @@ func (s *DefaultService) closeSession(ctx context.Context, sessionID string, in 
 		}); err != nil {
 			return err
 		}
+		attempt := posSessionCloseAttempt{recountConfirmed: in.recountConfirmed, forced: in.force, drawerUncounted: res.drawerUncounted}
 		// The force-closing manager or supervisor holds the authority an
-		// approval carries: they are recorded as the approver, and the
-		// variance policy records but does not block.
+		// approval carries: they are recorded as the approver, and the till-close
+		// limits of Settings → POS record but do not block. A close rule of the
+		// company's own is asked.
 		if in.force && in.supersedeClosedShift {
 			if closerID == "" {
 				return apperr.Unauthorized("authenticated user is required to open a cashier session")
@@ -208,6 +211,7 @@ func (s *DefaultService) closeSession(ctx context.Context, sessionID string, in 
 					}
 				}
 			}
+			anotherManagerApproved := false
 			// A verified approval records its approver as the closer. That is
 			// how "Clear cashier sessions" closes the signed-in cashier's own
 			// drawer: the approver is someone else. A caller who already has
@@ -233,7 +237,7 @@ func (s *DefaultService) closeSession(ctx context.Context, sessionID string, in 
 						return apperr.Forbidden("a verified force-close approval is required")
 					}
 				} else {
-					closerID = approver
+					closerID, anotherManagerApproved = approver, true
 				}
 			} else if !callerCanForce {
 				return apperr.Forbidden("a verified force-close approval is required")
@@ -249,15 +253,27 @@ func (s *DefaultService) closeSession(ctx context.Context, sessionID string, in 
 				return apperr.Forbidden("you cannot force close your own session; close it with a drawer count")
 			}
 			res.approverID = closerID
+			policyCtx, decisions := logicinvoke.WithDecisions(txCtx)
+			if res.warning, err = enforcePOSSessionCloseAmounts(policyCtx, sessionID, rules, attempt, anotherManagerApproved, res.counted, expected); err != nil {
+				return err
+			}
+			closeDecisions = decisions.List()
 		} else {
 			policyCtx, decisions := logicinvoke.WithDecisions(txCtx)
-			if err := enforcePOSSessionCloseAmounts(policyCtx, sessionID, rules, in.recountConfirmed, res.approverID != "", res.counted, expected); err != nil {
+			if res.warning, err = enforcePOSSessionCloseAmounts(policyCtx, sessionID, rules, attempt, res.approverID != "", res.counted, expected); err != nil {
 				return err
 			}
 			closeDecisions = decisions.List()
 			if err := s.enforceSessionVariance(txCtx, rules, sessionID, current.CashierID, res.variance, res.approverID != "", closeNote); err != nil {
 				return err
 			}
+		}
+		if res.warning != "" {
+			notes := prevNotes
+			if closeNote != "" {
+				notes = conv.AsString(updates["notes"])
+			}
+			updates["notes"] = strings.TrimSpace(notes + "\nWarning at the close: " + res.warning)
 		}
 		res.status = "closed"
 		if in.force {
@@ -336,7 +352,7 @@ func (s *DefaultService) closeSession(ctx context.Context, sessionID string, in 
 		}
 
 		if movementData := buildSessionVarianceMovement(currentMap, in.movementText, expected, res.counted, res.variance, minorUnit, res.approverID, now); movementData != nil {
-			movement, err := s.CashMovements().Create(withCashMovementDomainWrite(txCtx), movementData)
+			movement, err := s.cashMovements.Create(crud.WithOwnRecordEvent(withCashMovementDomainWrite(txCtx)), movementData)
 			if err != nil {
 				return fmt.Errorf("create cash movement: %w", err)
 			}
@@ -344,7 +360,10 @@ func (s *DefaultService) closeSession(ctx context.Context, sessionID string, in 
 				return err
 			}
 			movementID := crud.Stringify(movement["id"])
-			if err := s.PublishEventTx(txCtx, events.POSCashAdjusted, current.TenantID, current.CompanyID, movementID, movement); err != nil {
+			// What the drawer was counted short or over is a fact: the close itself
+			// is what a rule may refuse.
+			if err := s.cashMovements.PublishEventTx(rulehooks.Settled(txCtx), events.POSCashAdjusted, current.TenantID, current.CompanyID, movementID,
+				events.MarkRecordChange(movement, events.RecordCreated, "", "")); err != nil {
 				return fmt.Errorf("publish cash adjustment event: %w", err)
 			}
 			logging.DomainEvent(
@@ -437,5 +456,5 @@ func (s *DefaultService) CloseSession(ctx context.Context, sessionID string, dat
 	if err != nil {
 		return nil, err
 	}
-	return map[string]any{"session": res.session}, nil
+	return res.answer(), nil
 }

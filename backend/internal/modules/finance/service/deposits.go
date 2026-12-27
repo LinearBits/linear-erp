@@ -17,12 +17,14 @@ import (
 	"github.com/LinearBits/linear-erp/internal/pkg/money"
 	"github.com/LinearBits/linear-erp/internal/pkg/paymentflow"
 	"github.com/LinearBits/linear-erp/internal/pkg/tender"
+	"github.com/LinearBits/linear-erp/internal/platform/audit"
 	"github.com/LinearBits/linear-erp/internal/platform/crud"
 	"github.com/LinearBits/linear-erp/internal/platform/db"
 	"github.com/LinearBits/linear-erp/internal/platform/docnumber"
 	apperr "github.com/LinearBits/linear-erp/internal/platform/errors"
 	"github.com/LinearBits/linear-erp/internal/platform/logging"
 	"github.com/LinearBits/linear-erp/internal/platform/plugincaps"
+	"github.com/LinearBits/linear-erp/internal/platform/rulehooks"
 	"github.com/LinearBits/linear-erp/internal/platform/taxsettings"
 	"github.com/LinearBits/linear-erp/internal/platform/tenant"
 )
@@ -408,7 +410,11 @@ func (s *DefaultService) recordDeposit(ctx context.Context, d depositScope, req 
 	}); err != nil {
 		return err
 	}
-	return s.payments.PublishEventTx(ctx, events.PaymentReceived, d.tenantID, d.companyID, id, map[string]any{
+	if req.For.Type == plugincaps.DepositForOnlineOrder {
+		// The card provider has the guest's money already.
+		ctx = rulehooks.Settled(ctx)
+	}
+	return s.announce(ctx, "Payment", id, events.PaymentReceived, nil, map[string]any{
 		"id": id, "payment_number": number, "payment_type": types.PaymentTypeCustomerDeposit, "direction": paymentflow.In,
 		"amount": req.Amount, "currency": d.base, "payment_method": req.PaymentMethod, "customer_id": customerID,
 		"reference_type": req.For.Type, "reference_id": req.For.ID, "reference_number": reference,
@@ -502,13 +508,14 @@ type depositCash struct {
 }
 
 // moveDepositCash puts cash taken at a till into its drawer, or takes a cash
-// refund out of it.
+// refund out of it. The rules of the company are asked about the payment after
+// that, and the audit trail has the movement only when they let it through.
 func (s *DefaultService) moveDepositCash(ctx context.Context, d depositScope, m depositCash) error {
 	registerID := strings.TrimSpace(m.registerID)
 	if registerID == "" || tender.Classify(m.method) != tender.Cash {
 		return nil
 	}
-	_, err := s.posOps.AdjustRegisterCash(ctx, plugincaps.AdjustRegisterCashOpsRequest{
+	_, err := s.posOps.AdjustRegisterCash(audit.OnlyCommitted(ctx), plugincaps.AdjustRegisterCashOpsRequest{
 		RegisterID: registerID, SessionID: strings.TrimSpace(m.sessionID), Type: m.movement, Amount: m.amount,
 		Reason: m.paymentType, TenantID: d.tenantID, CompanyID: d.companyID,
 		ReferenceType: m.paymentType, ReferenceID: m.paymentID, ReferenceNumber: m.number, Notes: m.notes,

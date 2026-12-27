@@ -31,6 +31,49 @@ type Executor interface {
 	IsPublished(ctx context.Context, logicKey string) (bool, error)
 }
 
+// executorAs is the wired executor as a T, the interface one question needs.
+func executorAs[T any]() (T, bool) {
+	defaultRegistry.mu.RLock()
+	defer defaultRegistry.mu.RUnlock()
+	reader, ok := defaultRegistry.exec.(T)
+	return reader, ok
+}
+
+// Own reports whether the rule that runs under logicKey was written in this
+// company or workspace: false while the platform's example runs, and while the
+// rule is turned off. Ask it before gathering facts that only such a rule needs.
+func Own(ctx context.Context, logicKey string) (bool, error) {
+	reader, ok := executorAs[interface {
+		Own(ctx context.Context, logicKey string) (bool, error)
+	}]()
+	if !ok {
+		return false, nil
+	}
+	return reader.Own(ctx, logicKey)
+}
+
+// OwnTexts lists the texts a rule written in this company or workspace compares
+// with and answers. It is empty while the platform's example runs.
+func OwnTexts(ctx context.Context, logicKey string) ([]string, error) {
+	reader, ok := executorAs[interface {
+		OwnTexts(ctx context.Context, logicKey string) ([]string, error)
+	}]()
+	if !ok {
+		return nil, nil
+	}
+	return reader.OwnTexts(ctx, logicKey)
+}
+
+// Title is the name people know the rule under logicKey by, or the key itself.
+func Title(logicKey string) string {
+	if reader, ok := executorAs[interface{ Title(logicKey string) string }](); ok {
+		if title := reader.Title(logicKey); title != "" {
+			return title
+		}
+	}
+	return logicKey
+}
+
 // Registry stores the currently wired logic executor.
 type Registry struct {
 	mu   sync.RWMutex

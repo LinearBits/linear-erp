@@ -76,7 +76,7 @@ func TestRedeemRewardChargesTheSelectedCustomer(t *testing.T) {
 	reg := functions.NewRegistry()
 	points := &rewardPointsStub{err: apperr.Validation("insufficient points")}
 	RegisterFunctions(reg, NewDomain(depstest.Complete(pluginkit.ServiceDeps{CRUD: crud.NewCRUDPort(repo), Registry: registry})), points)
-	if _, err := reg.Dispatch(ctx, "redeemReward", json.RawMessage(`{"id":"reward-2"}`)); err == nil || !strings.Contains(err.Error(), "points_cost") {
+	if _, err := reg.Dispatch(ctx, "redeemReward", json.RawMessage(`{"id":"reward-2"}`)); err == nil || !strings.Contains(err.Error(), "costs 5000 points; choose the customer") {
 		t.Fatalf("a reward with a points cost must not be redeemed for free; err = %v", err)
 	}
 	req := json.RawMessage(`{"id":"reward-2","customer_id":"customer-1"}`)

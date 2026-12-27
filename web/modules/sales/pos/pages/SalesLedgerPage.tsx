@@ -11,6 +11,7 @@ import { DataTable, type DataTableColumn } from '@erp/components/DataTable';
 import { ErpPage } from '@erp/components/ErpPage';
 import { LoadFailed, noMatchesEmpty, SearchField } from '@erp/components/HubParts';
 import { ErpSection, ErpStack, ErpToolbar } from '@erp/components/PageKit';
+import { RecordAutomationBar } from '@erp/components/RecordAutomationBar';
 import { RefreshButton } from '@erp/components/RefreshButton';
 import { ReportCsvButton } from '@erp/components/ReportCsvButton';
 import { Segments } from '@erp/components/Segments';
@@ -214,6 +215,7 @@ export default function SalesLedgerPage() {
               ])
             }
           />
+          <RecordAutomationBar entity="Sale" />
           <RefreshButton
             loading={list.loading || figures.loading}
             onClick={() => {

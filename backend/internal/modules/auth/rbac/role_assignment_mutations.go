@@ -470,6 +470,9 @@ func (s *Service) mutateRoleAssignment(
 		if updated, metaErr = repo.Get(txCtx, "UserRole", assignmentID); metaErr != nil {
 			return metaErr
 		}
+		if err := announceRole(txCtx, previous, updated); err != nil {
+			return err
+		}
 		return s.carryTillRole(txCtx, previous, updated)
 	})
 	return updated, previous, defaultChanges, err

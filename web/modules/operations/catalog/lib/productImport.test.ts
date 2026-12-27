@@ -136,6 +136,57 @@ describe('productImport CSV & XLSX parsing', () => {
     expect(table.rows).toEqual([['Matcha Latte', 'TEA-001', '5.25']]);
   });
 
+  it('reads the tax category and the tax rate, with or without its sign', () => {
+    const { headers, rows } = parseCsvTable(
+      'name,Tax category,VAT %,Weight\nRice,Food,5%,1\nBook,exempt,0,2\nToy,,,3',
+    );
+    const mapping = autoMapProductHeaders(headers);
+    expect(mapping).toEqual(['name', 'tax_category', 'tax_rate', '']);
+    expect(buildProductImportItems(headers, rows, mapping)).toEqual([
+      { name: 'Rice', tax_category: 'Food', tax_rate: 5 },
+      { name: 'Book', tax_category: 'exempt', tax_rate: 0 },
+      { name: 'Toy' },
+    ]);
+    expect(unreadableCells(headers, [['Rice', '', 'five', '']], mapping)).toEqual([
+      'Row 1, Tax rate (%): "five" is not a number.',
+    ]);
+    // A column named VAT may hold amounts, so it is not taken for a rate unasked.
+    expect(autoMapProductHeaders(['VAT', 'Tax', 'Tax rate', 'Price'])).toEqual([
+      '',
+      '',
+      'tax_rate',
+      'price',
+    ]);
+    const percent = autoMapProductHeaders(['name', 'price']);
+    expect(unreadableCells(['name', 'price'], [['Rice', '5%']], percent)).toEqual([
+      'Row 1, Selling price: "5%" is not a number.',
+    ]);
+  });
+
+  it('reads a workbook cell that shows 14% as 14', async () => {
+    const zip = new JSZip();
+    zip.file(
+      'xl/styles.xml',
+      `<styleSheet><numFmts count="1"><numFmt numFmtId="164" formatCode="0.0%"/></numFmts>
+       <cellStyleXfs><xf numFmtId="9"/></cellStyleXfs>
+       <cellXfs><xf numFmtId="0"/><xf numFmtId="9"/><xf numFmtId="164"/></cellXfs></styleSheet>`,
+    );
+    const cells = ['<v>14</v>', '<v>0.14</v>', '<v>0.055</v>', '<v>0</v>'];
+    zip.file(
+      'xl/worksheets/sheet1.xml',
+      `<worksheet><sheetData>
+         <row><c r="A1" t="inlineStr"><is><t>Name</t></is></c><c r="B1" t="inlineStr"><is><t>Tax rate</t></is></c></row>
+         ${cells.map((cell, i) => `<row><c r="A${i + 2}" t="inlineStr"><is><t>P${i}</t></is></c><c r="B${i + 2}" s="${Math.min(i, 2)}">${cell}</c></row>`).join('')}
+       </sheetData></worksheet>`,
+    );
+    const { headers, rows } = await parseXlsxTable(
+      await zip.generateAsync({ type: 'arraybuffer' }),
+    );
+    expect(rows.map((row) => row[1])).toEqual(['14', '14%', '5.5%', '0%']);
+    const items = buildProductImportItems(headers, rows, autoMapProductHeaders(headers));
+    expect(items.map((item) => item.tax_rate)).toEqual([14, 14, 5.5, 0]);
+  });
+
   it('reads supplier, reordering and tracking columns and names the cells it cannot read', () => {
     const headers = [
       'Name',

@@ -155,7 +155,7 @@ func (r *receiver) QuickReceive(ctx context.Context, req receivingtypes.QuickRec
 				return err
 			}
 		}
-		return publishReceiptPosted(txCtx, head.receiptHead, out.Total, "", "")
+		return r.publishReceiptPosted(txCtx, head.receiptHead, out.Total, "", "", nil)
 	})
 	if err != nil {
 		return receivingtypes.QuickReceiveResult{}, err

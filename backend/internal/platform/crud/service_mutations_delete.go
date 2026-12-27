@@ -11,6 +11,7 @@ import (
 	apperr "github.com/LinearBits/linear-erp/internal/platform/errors"
 	"github.com/LinearBits/linear-erp/internal/platform/extensions"
 	"github.com/LinearBits/linear-erp/internal/platform/logging"
+	"github.com/LinearBits/linear-erp/internal/platform/rulehooks"
 	"github.com/LinearBits/linear-erp/internal/platform/validation"
 )
 
@@ -41,6 +42,9 @@ func (s *CRUDService) Delete(ctx context.Context, id string) error {
 			}
 		}
 
+		if _, err := s.askLifecycle(txCtx, id, lifecycleDelete); err != nil {
+			return err
+		}
 		extension := extensions.Write{Entity: s.cfg.EntityName, Operation: extensions.Delete, ID: id}
 		if err := s.extensions.Before(txCtx, extension); err != nil {
 			return err
@@ -73,7 +77,7 @@ func (s *CRUDService) Delete(ctx context.Context, id string) error {
 		}
 
 		tenantID, companyID := s.recordScope(txCtx, before)
-		if err := s.publishEvent(txCtx, s.cfg.EventDeleted, tenantID, companyID, id, nil); err != nil {
+		if err := s.publishRecordDeleted(rulehooks.Settled(txCtx), id, before); err != nil {
 			logMutationFailure(txCtx, "crud.delete.publish_failed", "crud.service.Delete", "publish_event", s.cfg.EntityName, id, err)
 			return err
 		}

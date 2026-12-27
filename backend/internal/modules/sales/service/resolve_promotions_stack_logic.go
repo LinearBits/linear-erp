@@ -12,15 +12,25 @@ import (
 
 const promotionsStackPolicyLogicKey = "promotions.stack_policy"
 
+// What the promotions of a cart say themselves about being combined: one that
+// is not marked for it makes the whole cart not combinable.
+const (
+	promotionsCombinable    = "combinable"
+	promotionsNotCombinable = "not_combinable"
+)
+
 type promotionStackPolicyResult struct {
 	Allowed         bool
 	RejectionReason string
+	// Own marks the answer of a rule the company wrote.
+	Own bool
 }
 
 func evaluatePromotionStackPolicy(
 	ctx context.Context,
 	cartTotal float64,
 	applied []types.PromotionMatch,
+	combination string,
 ) promotionStackPolicyResult {
 	if len(applied) <= 1 {
 		return promotionStackPolicyResult{Allowed: true}
@@ -39,11 +49,13 @@ func evaluatePromotionStackPolicy(
 		"promo_count":        float64(len(applied)),
 		"has_exclusive":      promotionStackHasExclusive(applied),
 		"total_discount_pct": totalDiscountPct,
+		"combination":        combination,
 	}
+	allowed := combination == promotionsCombinable
 
 	r := logicinvoke.Resolve(ctx, promotionsStackPolicyLogicKey, input, logicinvoke.Options{RequireFeatureFlag: true})
 	if !r.UsedLogic {
-		return promotionStackPolicyResult{Allowed: true}
+		return promotionStackPolicyResult{Allowed: allowed}
 	}
 	if r.Error != "" || len(r.Output) == 0 {
 		// Logic engine was configured but errored — deny exclusive promotion stacking
@@ -51,16 +63,16 @@ func evaluatePromotionStackPolicy(
 		if promotionStackHasExclusive(applied) {
 			return promotionStackPolicyResult{Allowed: false, RejectionReason: "exclusive promotion validation unavailable"}
 		}
-		return promotionStackPolicyResult{Allowed: true}
+		return promotionStackPolicyResult{Allowed: allowed}
 	}
 
-	allowed := true
 	if v, ok := r.Output["allowed"].(bool); ok {
 		allowed = v
 	}
 	return promotionStackPolicyResult{
 		Allowed:         allowed,
 		RejectionReason: trimLogicString(r.Output["rejection_reason"]),
+		Own:             r.Source.Own(),
 	}
 }
 

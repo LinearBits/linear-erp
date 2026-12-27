@@ -5,9 +5,14 @@ import (
 	"fmt"
 	"strings"
 
+	"github.com/jackc/pgx/v5"
+
+	"github.com/LinearBits/linear-erp/internal/pkg/conv"
 	"github.com/LinearBits/linear-erp/internal/pkg/money"
+	"github.com/LinearBits/linear-erp/internal/platform/crud"
 	apperr "github.com/LinearBits/linear-erp/internal/platform/errors"
 	"github.com/LinearBits/linear-erp/internal/platform/plugincaps"
+	"github.com/LinearBits/linear-erp/internal/platform/rulehooks"
 )
 
 // returnTrackingMove is the serials one returned line takes out of stock: each
@@ -55,7 +60,11 @@ const lockReturnSerialsSQL = `SELECT serial, COALESCE(product_id, ''), COALESCE(
 const returnSerialsSQL = `UPDATE serial_numbers
 	SET status = 'returned', updated_at = NOW(),
 		raw_payload = COALESCE(raw_payload, '{}'::jsonb) || jsonb_build_object('supplier_return_id', $4::text)
-	WHERE tenant_id::text = $1 AND company_id = $2 AND serial = ANY($3) AND deleted_at IS NULL`
+	WHERE tenant_id::text = $1 AND company_id = $2 AND serial = ANY($3) AND deleted_at IS NULL
+	RETURNING to_jsonb(serial_numbers)`
+
+// serialInStock is the status of a serial number whose unit is in stock.
+const serialInStock = "available"
 
 type returnSerialRow struct {
 	productID, variantID, warehouseID, status string
@@ -95,8 +104,19 @@ func (s *postgresGoodsReceiptStore) ReturnTracking(ctx context.Context, scope re
 			}
 		}
 	}
-	if _, err := q.Exec(ctx, returnSerialsSQL, scope.TenantID, scope.CompanyID, serials, returnID); err != nil {
+	if rows, err = q.Query(ctx, returnSerialsSQL, scope.TenantID, scope.CompanyID, serials, returnID); err != nil {
 		return fmt.Errorf("mark serial numbers returned: %w", err)
+	}
+	returned, err := pgx.CollectRows(rows, pgx.RowTo[map[string]any])
+	if err != nil {
+		return fmt.Errorf("mark serial numbers returned: %w", err)
+	}
+	for _, serial := range returned {
+		// A serial follows from the return that names it.
+		if err := crud.PublishStatusChange(rulehooks.Settled(ctx), "SerialNumber", conv.AsString(serial["id"]),
+			map[string]any{"status": serialInStock}, serial); err != nil {
+			return err
+		}
 	}
 	return nil
 }
@@ -107,7 +127,7 @@ func checkReturnSerial(sn string, row returnSerialRow, m returnTrackingMove) err
 		return apperr.Validation("serial number " + sn + " is not registered")
 	case row.productID != m.ProductID || (m.VariantID != "" && row.variantID != "" && row.variantID != m.VariantID):
 		return apperr.Validation("serial number " + sn + " belongs to another product")
-	case row.status != "available":
+	case row.status != serialInStock:
 		return apperr.Conflict(fmt.Sprintf("serial number %s is %s, not in stock; it cannot be sent back", sn, row.status))
 	case row.warehouseID != m.WarehouseID:
 		return apperr.Conflict("serial number " + sn + " is no longer in the warehouse the goods were received into")

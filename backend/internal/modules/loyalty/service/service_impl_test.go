@@ -32,6 +32,11 @@ type retryLedgerRepository struct {
 	saleRedeemed   float64
 }
 
+// serviceOver is the service on repo, in a company without any program.
+func serviceOver(repo types.Repository) *DefaultService {
+	return NewService(depstest.Complete(pluginkit.ServiceDeps{}), repo).(*DefaultService)
+}
+
 func (r *retryLedgerRepository) GetAccount(ctx context.Context, tenantID, _, _ string) (*types.LoyaltyAccount, error) {
 	r.getTenantID = tenantID
 	return r.account, nil
@@ -77,7 +82,7 @@ func TestLoyaltyReferenceCaseAndWhitespaceDoNotDuplicatePoints(t *testing.T) {
 				t.Fatalf("%s retry err=%v awards=%d redeems=%d ledgers=%d", method, err, repo.awards, repo.redeems, repo.ledgerWrites)
 			}
 			fresh := &retryLedgerRepository{account: &types.LoyaltyAccount{Status: "active"}}
-			freshSvc := &DefaultService{repo: fresh, txMgr: testutil.NoOpTxManager{}}
+			freshSvc := serviceOver(fresh)
 			if method == "award" {
 				err = freshSvc.AwardPoints(ctx, "t1", "customer-1", 10, " sale ", " sale-1 ")
 			} else {

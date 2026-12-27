@@ -69,16 +69,12 @@ func (r *Repository) Sum(
 	return 0, nil
 }
 
-func (r *Repository) CreateJournal(ctx context.Context, j *financetypes.Journal) error {
-	return r.Journals().Create(ctx, j)
-}
-
 func (r *Repository) CreateJournalWithEntries(
 	ctx context.Context,
 	j *financetypes.Journal,
 	e []financetypes.TransactionLedger,
 ) error {
-	if err := r.CreateJournal(ctx, j); err != nil {
+	if err := r.Journals().Create(ctx, j); err != nil {
 		return err
 	}
 	repo := testutil.NewMockGenericRepository[financetypes.TransactionLedger](r.MockEntityRepository, "TransactionLedger")

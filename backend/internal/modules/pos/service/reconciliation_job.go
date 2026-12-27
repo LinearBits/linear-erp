@@ -11,6 +11,7 @@ import (
 	"github.com/LinearBits/linear-erp/internal/modules/pos/types"
 	"github.com/LinearBits/linear-erp/internal/pkg/companyday"
 	"github.com/LinearBits/linear-erp/internal/pkg/conv"
+	"github.com/LinearBits/linear-erp/internal/platform/db"
 	"github.com/LinearBits/linear-erp/internal/platform/logging"
 	"github.com/LinearBits/linear-erp/internal/platform/observability"
 	"github.com/LinearBits/linear-erp/internal/platform/pagination"
@@ -36,6 +37,8 @@ type ReconciliationJob struct {
 	systemLookup  plugincaps.SystemLookupPort
 	pluginEnabled func(ctx context.Context, tenantID, pluginID string) bool
 	now           func() time.Time
+	authz         plugincaps.AuthorizationPort
+	txs           db.TxManager
 }
 
 // NewReconciliationJob creates a reconciliation job. pluginEnabled skips
@@ -146,7 +149,7 @@ func (j *ReconciliationJob) reconcileTenantDay(ctx context.Context, tid string, 
 			// The job fires once a day; a server that was down or deploying at
 			// that moment skips the run. Each run therefore covers the last few
 			// company days, oldest first. Re-checking a day is harmless: the
-			// pass only reads and reports.
+			// pass only reads and reports, and tells people once.
 			today := companyday.Date(now, loc)
 			for back := reconciliationDaysBack; back >= 1; back-- {
 				day := today.AddDate(0, 0, -back).Format(time.DateOnly)
@@ -302,6 +305,9 @@ func (j *ReconciliationJob) reconcileSessions(
 				slog.Float64("recomputed_expected_cash", expected),
 				slog.Float64("drift", drift),
 			)
+			if err := j.tellDrift(ctx, sess, stored, expected); err != nil {
+				failures = errors.Join(failures, fmt.Errorf("session %s: %w", sessionID, err))
+			}
 		}
 	}
 	return failures

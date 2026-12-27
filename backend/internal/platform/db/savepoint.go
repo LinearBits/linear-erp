@@ -13,11 +13,18 @@ var savepointSeq atomic.Uint64
 // the caller can do without is undone alone when it fails: a statement error
 // aborts a Postgres transaction, and what fn wrote before failing must not
 // stay. An error fn swallowed still leaves the savepoint aborted: releasing it
-// fails then, and it is rolled back too. Without a transaction fn just runs.
+// fails then, and it is rolled back too. What fn wants done after the commit
+// (AfterCommit) is undone with it. Without a transaction fn just runs.
 func WithSavepoint(ctx context.Context, fn func(context.Context) error) error {
 	tx := TxFromContext(ctx)
 	if tx == nil {
 		return fn(ctx)
+	}
+	outer, collects := ctx.Value(commitHooksKey{}).(*CommitHooks)
+	var step *CommitHooks
+	stepCtx := ctx
+	if collects {
+		stepCtx, step = ContextWithCommitHooks(ctx)
 	}
 	name := fmt.Sprintf("step_sp_%d", savepointSeq.Add(1))
 	if _, err := tx.Exec(ctx, "SAVEPOINT "+name); err != nil {
@@ -29,11 +36,14 @@ func WithSavepoint(ctx context.Context, fn func(context.Context) error) error {
 		}
 		return cause
 	}
-	if err := fn(ctx); err != nil {
+	if err := fn(stepCtx); err != nil {
 		return rollback(err)
 	}
 	if _, err := tx.Exec(ctx, "RELEASE SAVEPOINT "+name); err != nil {
 		return rollback(fmt.Errorf("release savepoint: %w", err))
+	}
+	if collects {
+		outer.join(step)
 	}
 	return nil
 }

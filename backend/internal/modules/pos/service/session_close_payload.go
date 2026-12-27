@@ -48,6 +48,17 @@ type sessionCloseResult struct {
 	drawerUncounted  bool
 	approverID       string
 	status           string
+	// warning is what the company's close rule says about a close it let through.
+	warning string
+}
+
+// answer is what a close returns to the till.
+func (r *sessionCloseResult) answer() map[string]any {
+	out := map[string]any{"session": r.session}
+	if r.warning != "" {
+		out["warning"] = r.warning
+	}
+	return out
 }
 
 // sessionCloseClientFields are the only session columns a close request may

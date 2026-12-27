@@ -3,7 +3,8 @@ package workflow
 import (
 	"context"
 	"fmt"
-	"sort"
+	"maps"
+	"slices"
 
 	wftypes "github.com/LinearBits/linear-erp/internal/modules/workflow/types"
 
@@ -84,6 +85,7 @@ func (s *Service) ListLogicCatalog(ctx context.Context) ([]workflowcatalog.Entry
 	out := make([]workflowcatalog.Entry, len(catalog))
 	for i, entry := range catalog {
 		out[i] = entry
+		out[i].Switch = ruleSwitch(ctx, entry.Key)
 		if state, overridden := states[entry.Key]; overridden {
 			out[i].Source = wftypes.LogicSourceCompany
 			out[i].Published = state.Published
@@ -112,53 +114,62 @@ func (s *Service) ListLogicCatalog(ctx context.Context) ([]workflowcatalog.Entry
 		out[i].Tags = catalogEntryTags(entry.Key, nil)
 	}
 
-	// Append company-defined standalone custom decision tables (custom.<slug>).
-	if scope.CompanyID != "" {
-		tableByKey := make(map[string]decisiontable.DecisionTable)
-		customKeys := make(map[string]struct{})
-		for _, table := range companyTables {
-			if workflowcatalog.IsCustomLogicKey(table.LogicKey) {
-				if _, exists := tableByKey[table.LogicKey]; !exists {
-					tableByKey[table.LogicKey] = table
-				}
-				customKeys[table.LogicKey] = struct{}{}
+	own, err := s.companyOwnRules(ctx, companyTables, states)
+	if err != nil {
+		return nil, err
+	}
+	return append(out, own...), nil
+}
+
+// companyOwnRules lists the rules the company made itself: its standalone
+// tables and its rules on records and actions, by key. A rule whose draft was
+// deleted is still listed while a revision of it is live.
+func (s *Service) companyOwnRules(
+	ctx context.Context,
+	tables []decisiontable.DecisionTable,
+	states map[string]logicsvc.RuleState,
+) ([]workflowcatalog.Entry, error) {
+	tableByKey := make(map[string]decisiontable.DecisionTable)
+	for _, table := range tables {
+		if _, seen := tableByKey[table.LogicKey]; !seen && workflowcatalog.IsCompanyLogicKey(table.LogicKey) {
+			tableByKey[table.LogicKey] = table
+		}
+	}
+	for logicKey := range states {
+		if _, seen := tableByKey[logicKey]; !seen && workflowcatalog.IsCompanyLogicKey(logicKey) {
+			tableByKey[logicKey] = decisiontable.DecisionTable{}
+		}
+	}
+	if len(tableByKey) == 0 {
+		return nil, nil
+	}
+	keys := slices.Sorted(maps.Keys(tableByKey))
+	graphs, err := s.repo.BulkGetLogicWorkflows(ctx, keys)
+	if err != nil {
+		return nil, fmt.Errorf("read the record types of the company's rules: %w", err)
+	}
+	out := make([]workflowcatalog.Entry, 0, len(keys))
+	for _, logicKey := range keys {
+		table, state := tableByKey[logicKey], states[logicKey]
+		if len(table.Content) == 0 && state.Published {
+			if live, err := s.logic.ResolveSource(ctx, logicKey, true); err == nil && live != nil && len(live.Tables) > 0 {
+				table.Name, table.Description, table.Content = live.Tables[0].Name, live.Tables[0].Description, live.Tables[0].Content
 			}
 		}
-		for logicKey := range states {
-			if workflowcatalog.IsCustomLogicKey(logicKey) {
-				customKeys[logicKey] = struct{}{}
-			}
+		entry := workflowcatalog.CompanyEntryForKey(logicKey, table.Name, table.Description)
+		if entry == nil {
+			continue
 		}
-		if len(customKeys) > 0 {
-			sortedKeys := make([]string, 0, len(customKeys))
-			for k := range customKeys {
-				sortedKeys = append(sortedKeys, k)
-			}
-			sort.Strings(sortedKeys)
-			for _, logicKey := range sortedKeys {
-				tbl := tableByKey[logicKey]
-				if len(tbl.Content) == 0 && states[logicKey].Published {
-					if src, sErr := s.logic.ResolveSource(ctx, logicKey, true); sErr == nil && src != nil && len(src.Tables) > 0 {
-						tbl.Name = src.Tables[0].Name
-						tbl.Content = src.Tables[0].Content
-					}
-				}
-				entry := workflowcatalog.CustomEntryForKey(logicKey, tbl.Name, tbl.Description)
-				if entry == nil {
-					continue
-				}
-				state := states[logicKey]
-				entry.Source = wftypes.LogicSourceCompany
-				entry.Published = state.Published
-				entry.Status = state.Status
-				entry.HasUnpublishedChanges = state.HasUnpublishedChanges
-				entry.Tags = []string{}
-				if len(tbl.Content) > 0 {
-					entry.InputSchema, entry.OutputSchema = workflowcatalog.ExtractJDMSchemas(tbl.Content)
-				}
-				out = append(out, *entry)
-			}
+		entry.Source = wftypes.LogicSourceCompany
+		entry.Published = state.Published
+		entry.Status = state.Status
+		entry.HasUnpublishedChanges = state.HasUnpublishedChanges
+		entry.Tags = catalogEntryTags(logicKey, graphs[logicKey])
+		if len(table.Content) > 0 {
+			entry.InputSchema, entry.OutputSchema = workflowcatalog.ExtractJDMSchemas(table.Content)
+			entry.TableInputSchema, entry.TableOutputSchema = entry.InputSchema, entry.OutputSchema
 		}
+		out = append(out, *entry)
 	}
 	return out, nil
 }

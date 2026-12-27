@@ -162,7 +162,7 @@ func redeemLockedCoupon(
 	if customerID != "" {
 		redemption["customer_id"] = customerID
 	}
-	if _, err := repo.Create(ctx, couponRedemptionEntity, redemption); err != nil {
+	if _, err := createRecord(ctx, repo, couponRedemptionEntity, redemption); err != nil {
 		return logging.LogInfraErrorAndReturn(ctx, "sales.coupon.redemption_create_failed", "sales.coupon", "redeem", err)
 	}
 	if _, err := repo.Update(ctx, "Coupon", couponID, map[string]any{

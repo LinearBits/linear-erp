@@ -8,9 +8,12 @@ import (
 	"github.com/jackc/pgx/v5/pgconn"
 
 	"github.com/LinearBits/linear-erp/internal/modules/inventory/service"
+	"github.com/LinearBits/linear-erp/internal/pkg/conv"
+	"github.com/LinearBits/linear-erp/internal/platform/crud"
 	"github.com/LinearBits/linear-erp/internal/platform/db"
 	apperr "github.com/LinearBits/linear-erp/internal/platform/errors"
 	"github.com/LinearBits/linear-erp/internal/platform/plugincaps"
+	"github.com/LinearBits/linear-erp/internal/platform/rulehooks"
 )
 
 const existingSerialsSQL = `SELECT serial FROM serial_numbers
@@ -21,7 +24,8 @@ const insertSerialSQL = `INSERT INTO serial_numbers (
 					id, tenant_id, company_id, product_id, product_variant_id, warehouse_id, serial, status,
 					purchase_order_id, notes, raw_payload, created_by_id
 				) VALUES (gen_random_uuid()::text, $1::uuid, $2, $3, NULLIF($4, ''), $5, $6, 'available',
-					NULLIF($7, ''), $8, jsonb_build_object('goods_receipt_id', $9::text), NULLIF($10, ''))`
+					NULLIF($7, ''), $8, jsonb_build_object('goods_receipt_id', $9::text), NULLIF($10, ''))
+				RETURNING to_jsonb(serial_numbers)`
 
 type inventoryTrackingPort struct {
 	pool     db.Pool
@@ -104,14 +108,19 @@ func (p *inventoryTrackingPort) RecordTracking(ctx context.Context, tenantID, co
 	note := "Goods receipt " + head.Number
 	for _, l := range lines {
 		for _, sn := range l.SerialNumbers {
-			if _, err := q.Exec(ctx, insertSerialSQL,
+			var serial map[string]any
+			if err := q.QueryRow(ctx, insertSerialSQL,
 				tenantID, companyID, l.ProductID, l.VariantID, l.WarehouseID, sn,
-				head.PurchaseOrderID, note, head.ID, userID); err != nil {
+				head.PurchaseOrderID, note, head.ID, userID).Scan(&serial); err != nil {
 				var pgErr *pgconn.PgError
 				if errors.As(err, &pgErr) && pgErr.Code == "23505" {
 					return apperr.Conflict("serial number " + sn + " is already registered")
 				}
 				return fmt.Errorf("register serial number: %w", err)
+			}
+			// The receipt was judged itself.
+			if err := crud.PublishCreated(rulehooks.Settled(ctx), "SerialNumber", conv.AsString(serial["id"]), serial); err != nil {
+				return err
 			}
 		}
 	}

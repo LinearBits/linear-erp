@@ -1,0 +1,133 @@
+/*
+ * The look of a React Flow canvas on an ERP page. The library's own sheet is
+ * white in every theme and gives a wire's label neither a place nor the
+ * pointer; Learn's canvas sheet is not loaded here.
+ */
+.erp-canvas {
+  --xy-background-pattern-color: color-mix(in srgb, var(--text) 30%, transparent);
+  --xy-edge-stroke: var(--text-3);
+  --xy-edge-stroke-width: 1.5;
+  --xy-edge-stroke-selected: var(--accent);
+  --xy-edge-label-background-color: var(--surface);
+  --xy-edge-label-color: var(--text-2);
+  --xy-connectionline-stroke: var(--accent);
+  --xy-connectionline-stroke-width: 2;
+  --xy-selection-background-color: color-mix(in srgb, var(--accent) 8%, transparent);
+  --xy-selection-border: 1px solid color-mix(in srgb, var(--accent) 60%, transparent);
+  --xy-controls-button-background-color: var(--surface);
+  --xy-controls-button-background-color-hover: var(--surface-2);
+  --xy-controls-button-color: var(--text-2);
+  --xy-controls-button-color-hover: var(--text);
+  --xy-controls-button-border-color: var(--border);
+  --xy-controls-box-shadow: 0 0 0 1px var(--border), var(--shadow-md);
+}
+
+.erp-canvas .react-flow__controls {
+  overflow: hidden;
+  border-radius: var(--radius);
+}
+
+.erp-canvas .react-flow__controls-button:focus-visible {
+  outline: 2px solid var(--ring);
+  outline-offset: -2px;
+}
+
+.erp-canvas .panel-node {
+  border: 1px solid var(--border);
+  box-shadow: var(--shadow-md);
+  transition: box-shadow 0.15s ease;
+}
+
+.erp-canvas .panel-node::before {
+  content: '';
+  position: absolute;
+  inset: -1px -1px auto;
+  height: 2px;
+  border-radius: var(--radius) var(--radius) 0 0;
+  background: var(--panel-accent, var(--accent));
+  pointer-events: none;
+}
+
+.erp-canvas .panel-node:hover {
+  box-shadow: var(--shadow-lg);
+}
+
+.erp-canvas .panel-node.selected {
+  border-color: var(--accent);
+  box-shadow:
+    0 0 0 1px var(--accent),
+    var(--shadow-lg);
+}
+
+.erp-canvas .react-flow__node.selectable:focus-visible {
+  border-radius: var(--radius);
+  outline: 2px solid var(--ring);
+  outline-offset: 2px;
+}
+
+.erp-canvas .react-flow__handle.connectingto {
+  box-shadow: 0 0 0 4px color-mix(in srgb, var(--bad) 40%, transparent);
+}
+
+.erp-canvas .react-flow__handle.connectingto.valid {
+  box-shadow: 0 0 0 4px color-mix(in srgb, var(--good) 40%, transparent);
+}
+
+/* A wire carries the color of its exit inline. */
+.erp-canvas .react-flow__edge:is(.selected, :focus-visible) .react-flow__edge-path {
+  stroke: var(--accent) !important;
+  stroke-width: 2.5;
+}
+
+/* Above the wires of the selected step, which the library lifts to 1000. */
+.erp-canvas .edge-pill {
+  position: absolute;
+  z-index: 1001;
+  display: inline-flex;
+  align-items: center;
+  gap: 2px;
+  min-height: 20px;
+  padding: 1px;
+  border: 1px solid var(--border);
+  border-radius: 999px;
+  background: var(--surface);
+  box-shadow: var(--shadow-sm);
+  color: var(--text-2);
+}
+
+.erp-canvas .edge-pill--active {
+  border-color: var(--accent);
+  pointer-events: all;
+}
+
+.erp-canvas .edge-pill__label {
+  padding: 0 6px;
+  font-size: var(--fs-xs);
+  line-height: 16px;
+  white-space: nowrap;
+}
+
+.erp-canvas .edge-delete {
+  display: grid;
+  place-items: center;
+  width: 24px;
+  height: 24px;
+  border-radius: 999px;
+}
+
+.erp-canvas .edge-delete:hover {
+  background: var(--bad-bg);
+  color: var(--bad);
+}
+
+.erp-canvas .edge-delete:focus-visible {
+  outline: 2px solid var(--ring);
+  outline-offset: 1px;
+}
+
+@media (pointer: coarse) {
+  .erp-canvas .react-flow__controls-button {
+    width: 2.75rem;
+    height: 2.75rem;
+  }
+}

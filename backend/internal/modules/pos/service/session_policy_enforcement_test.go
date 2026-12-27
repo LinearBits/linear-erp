@@ -106,7 +106,7 @@ func TestEnforcePOSSessionCloseAmounts(t *testing.T) {
 	for _, tc := range cases {
 		t.Run(tc.name, func(t *testing.T) {
 			ctx := ctxWithSessionLogic(t, tc.logic)
-			err := enforcePOSSessionCloseAmounts(ctx, "sess-1", defaultPosSettings, tc.recount, tc.approved, 800, 1000)
+			_, err := enforcePOSSessionCloseAmounts(ctx, "sess-1", defaultPosSettings, posSessionCloseAttempt{recountConfirmed: tc.recount}, tc.approved, 800, 1000)
 			if tc.name == "variance block" {
 				var ae *apperr.AppError
 				if !errors.As(err, &ae) {

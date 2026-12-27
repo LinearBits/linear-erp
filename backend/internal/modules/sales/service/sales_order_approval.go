@@ -1,10 +1,11 @@
 package service
 
 import (
+	"cmp"
 	"context"
+	"errors"
 	"fmt"
 	"math"
-	"slices"
 	"strings"
 	"time"
 
@@ -25,7 +26,8 @@ import (
 // A sales order commits the company to the customer, so confirming one is
 // where its exceptions are approved: a line sold below its product's minimum
 // price, a discount above the confirming user's discount limit (unless the
-// published sales.discount_approval rules approve it), or an order that takes
+// published sales.discount_approval rules approve it), a price or a discount
+// that the company's own rules hold, or an order that takes
 // the customer past their credit limit. An order with an exception, or one an
 // active sales order approval chain covers, is not confirmed: it waits for
 // its approval request (status pending_approval), routed like any other
@@ -92,17 +94,35 @@ func (s *DefaultService) salesOrderApprovalReasons(ctx context.Context, order ma
 	}
 	var reasons []string
 	role := tenant.PolicyRole(tenant.EffectiveRole(ctx, ""))
-	// Administrators hold no price or discount limit (as at the till).
-	if !tenant.IsTenantAdminRole(role) {
-		nets, maxLinePct := salesOrderLineNets(lines, conv.ToFloat64(order["discount_amount"]), d)
-		belowMin, err := s.salesOrderLinesBelowMinPrice(ctx, lines, nets, d)
+	// Administrators hold no price or discount limit (as at the till): only a
+	// rule the company published holds their orders.
+	unlimited := tenant.IsTenantAdminRole(role)
+	ownPrices, ownDiscounts := ownRule(ctx, minPriceGuardLogicKey), ownRule(ctx, salesDiscountApprovalLogicKey)
+	rate := 1.0
+	if ownPrices || ownDiscounts {
+		inBase, known, err := s.documentRate(ctx, order)
 		if err != nil {
 			return nil, err
 		}
-		if len(belowMin) > 0 {
-			reasons = append(reasons, strings.Join(belowMin, ", ")+" below the minimum price")
+		if known {
+			rate = inBase
+		} else if unlimited {
+			ownPrices, ownDiscounts = false, false
 		}
-		gross, listLinePct, err := s.salesOrderListGross(ctx, order, lines, d)
+	}
+	nets, maxLinePct := salesOrderLineNets(lines, conv.ToFloat64(order["discount_amount"]), d)
+	if !unlimited || ownPrices {
+		belowMin, err := s.salesDocumentLinesBelowMinPrice(ctx, lines, nets, rate, d)
+		if err != nil {
+			return nil, err
+		}
+		if unlimited {
+			belowMin = ownMinPriceBreaches(belowMin)
+		}
+		reasons = append(reasons, minPriceBreachTexts(belowMin, "below the minimum price")...)
+	}
+	if !unlimited || ownDiscounts {
+		gross, listLinePct, err := s.salesOrderListGross(ctx, order, lines, rate, d)
 		if err != nil {
 			return nil, err
 		}
@@ -115,26 +135,32 @@ func (s *DefaultService) salesOrderApprovalReasons(ctx context.Context, order ma
 		}
 		discount := gross - net
 		if money.ToMinor(discount, d) > 0 && gross > 0 {
-			limits, err := s.auth.CheckPermissionWithLimits(ctx, "salesorder", plugincaps.ActionEdit)
-			if err != nil {
-				return nil, err
+			limits := plugincaps.RoleLimits{MaxDiscountPercent: 100}
+			if !unlimited {
+				limits, err = s.auth.CheckPermissionWithLimits(ctx, "salesorder", plugincaps.ActionEdit)
+				if err != nil {
+					return nil, err
+				}
+				// The same per-role cap as the till (Settings → POS → Discounts).
+				posRules, err := s.companyPosSettings(ctx, tenant.FromContext(ctx).TenantID, conv.AsString(order["company_id"]))
+				if err != nil {
+					return nil, err
+				}
+				limits.MaxDiscountPercent = limits.DiscountCap(posRules.DiscountCap)
 			}
-			// The same per-role cap as the till (Settings → POS → Discounts).
-			posRules, err := s.companyPosSettings(ctx, tenant.FromContext(ctx).TenantID, conv.AsString(order["company_id"]))
-			if err != nil {
-				return nil, err
-			}
-			limits.MaxDiscountPercent = limits.DiscountCap(posRules.DiscountCap)
 			// As at the till: the order's discount, or its largest line
 			// discount when that is the steeper one.
 			pct := math.Max(discount/gross*100, maxLinePct)
-			overCap := money.ToMinor(discount, d) > money.ToMinor(gross*limits.MaxDiscountPercent/100, d) ||
-				maxLinePct > limits.MaxDiscountPercent+discountPctEpsilon
-			autoApproved := slices.ContainsFunc(limits.RolesOr(role), func(held string) bool {
-				return EvaluateSalesDiscountApprovalStrict(ctx, pct, tenant.PolicyRole(held), conv.ToFloat64(order["total"])).AutoApprove
-			})
-			if overCap && !autoApproved {
+			overCap := !unlimited && (money.ToMinor(discount, d) > money.ToMinor(gross*limits.MaxDiscountPercent/100, d) ||
+				maxLinePct > limits.MaxDiscountPercent+discountPctEpsilon)
+			reason, held := discountRuleHold(ctx, limits, role, pct, conv.ToFloat64(order["total"])*rate, overCap)
+			switch {
+			case reason != "":
+				reasons = append(reasons, reason)
+			case held && overCap:
 				reasons = append(reasons, fmt.Sprintf("a %s%% discount is above your %s%% limit", percentText(pct), percentText(limits.MaxDiscountPercent)))
+			case held:
+				reasons = append(reasons, discountNeedsManager)
 			}
 		}
 	}
@@ -150,15 +176,19 @@ func (s *DefaultService) salesOrderApprovalReasons(ctx context.Context, order ma
 	if err != nil {
 		return nil, err
 	}
+	// Settings > Sales & CRM: the order waits for approval, or is refused.
+	if settings.CreditLimitAction == salessettings.CreditActionBlock {
+		if credit != "" {
+			return nil, logicinvoke.Refused(ctx, salesCreditCheckLogicKey, apperr.Validation("This order cannot be confirmed: "+credit))
+		}
+		if overdue != "" {
+			return nil, apperr.Validation("This order cannot be confirmed: " + overdue)
+		}
+	}
 	for _, reason := range []string{credit, overdue} {
-		if reason == "" {
-			continue
+		if reason != "" {
+			reasons = append(reasons, reason)
 		}
-		// Settings > Sales & CRM: the order waits for approval, or is refused.
-		if settings.CreditLimitAction == salessettings.CreditActionBlock {
-			return nil, apperr.Validation("This order cannot be confirmed: " + reason)
-		}
-		reasons = append(reasons, reason)
 	}
 	return reasons, nil
 }
@@ -170,47 +200,15 @@ func (s *DefaultService) salesOrderOverdueReason(ctx context.Context, order map[
 	if holdDays <= 0 || customerID == "" {
 		return "", nil
 	}
-	cutoff := now.AddDate(0, 0, -holdDays)
-	companyID := strings.TrimSpace(conv.AsString(order["company_id"]))
-	const pageSize int32 = 200
-	for offset := int32(0); ; offset += pageSize {
-		filter := map[string]any{
-			"customer_id": customerID, "invoice_type": "sales", "balance_due": map[string]any{"$gt": 0},
-			"__fields": []string{"id", "status", "due_at", "invoice_date", "created_at", "balance_due", "company_id"}, "__skip_total": true,
-		}
-		if companyID != "" {
-			filter["company_id"] = companyID
-		}
-		rows, _, err := s.Repo().List(ctx, "Invoice", filter, pageSize, offset)
-		if err != nil {
-			return "", err
-		}
-		for _, row := range rows {
-			switch strings.ToLower(strings.TrimSpace(conv.AsString(row["status"]))) {
-			case "draft", "cancelled", "canceled", "voided", "void", "paid":
-				continue
-			}
-			// An invoice without a due date (an on-account till sale) is due
-			// on its date, as the customer statement reads it.
-			due := conv.ToTime(row["due_at"])
-			if due.IsZero() {
-				due = conv.ToTime(row["invoice_date"])
-			}
-			if due.IsZero() {
-				due = conv.ToTime(row["created_at"])
-			}
-			if !due.IsZero() && due.Before(cutoff) {
-				name := strings.TrimSpace(conv.AsString(order["customer_name"]))
-				if name == "" {
-					name = "the customer"
-				}
-				return fmt.Sprintf("%s has an invoice more than %d days overdue", name, holdDays), nil
-			}
-		}
-		if len(rows) < int(pageSize) {
-			return "", nil
-		}
+	due, err := s.oldestUnpaidDue(ctx, customerID, strings.TrimSpace(conv.AsString(order["company_id"])))
+	if err != nil || due.IsZero() || !due.Before(now.AddDate(0, 0, -holdDays)) {
+		return "", err
 	}
+	name := strings.TrimSpace(conv.AsString(order["customer_name"]))
+	if name == "" {
+		name = "the customer"
+	}
+	return fmt.Sprintf("%s has an invoice more than %d days overdue", name, holdDays), nil
 }
 
 // salesOrderLineNets is each line as the customer pays it: less its own
@@ -237,10 +235,34 @@ func salesOrderLineNets(lines []salesDocumentLine, headerDiscount float64, d int
 	return nets, maxLinePct
 }
 
-// salesOrderLinesBelowMinPrice names the products whose line, after every
-// discount on it (nets), is below quantity × the product's floor
-// (minPriceFloor), in minor units.
-func (s *DefaultService) salesOrderLinesBelowMinPrice(ctx context.Context, lines []salesDocumentLine, nets []float64, d int) ([]string, error) {
+// documentRate is what one unit of a document's currency is worth in the
+// company's, which the catalog's prices are in. known is false when the company
+// has no rate for that currency.
+func (s *DefaultService) documentRate(ctx context.Context, doc map[string]any) (rate float64, known bool, err error) {
+	companyID := conv.AsString(doc["company_id"])
+	company, err := s.Repo().Get(ctx, "Company", companyID)
+	if err != nil {
+		return 0, false, err
+	}
+	base, currency := strings.TrimSpace(conv.AsString(company["currency"])), strings.TrimSpace(conv.AsString(doc["currency"]))
+	if currency == "" || strings.EqualFold(currency, base) {
+		return 1, true, nil
+	}
+	if s.financeLookup == nil {
+		return 0, false, nil
+	}
+	rate, _, known, err = s.financeLookup.ExchangeRateOn(ctx, conv.AsString(doc["tenant_id"]), companyID, currency, base, s.companyToday(ctx))
+	if errors.Is(err, plugincaps.ErrCapabilityUnavailable) {
+		return 0, false, nil
+	}
+	return rate, known && rate > 0, err
+}
+
+// salesDocumentLinesBelowMinPrice finds the lines that, after every discount
+// on them (nets, worth rate each in the company's currency), are below quantity
+// × the product's floor, in minor units, or at a price the company's own rule
+// does not allow (minPriceCheck).
+func (s *DefaultService) salesDocumentLinesBelowMinPrice(ctx context.Context, lines []salesDocumentLine, nets []float64, rate float64, d int) ([]minPriceBreach, error) {
 	ids := make([]string, 0, len(lines))
 	for _, l := range lines {
 		if l.ProductID != "" {
@@ -260,20 +282,58 @@ func (s *DefaultService) salesOrderLinesBelowMinPrice(ctx context.Context, lines
 		floors[conv.AsString(row["id"])] = conv.ToFloat64(row["min_price"])
 		names[conv.AsString(row["id"])] = conv.AsString(row["name"])
 	}
-	var out []string
+	var out []minPriceBreach
 	for i, l := range lines {
 		if l.Quantity <= 0 {
 			continue
 		}
-		floor := minPriceFloor(ctx, l.ProductID, floors[l.ProductID], nets[i]/l.Quantity, l.Quantity)
-		if floor <= 0 {
-			continue
-		}
-		if money.ToMinor(nets[i], d) < money.ToMinor(floor*l.Quantity, d) {
-			out = append(out, names[l.ProductID])
+		net := nets[i] * rate
+		check := minPriceCheck(ctx, l.ProductID, floors[l.ProductID], net/l.Quantity, l.Quantity)
+		if check.breached(net, l.Quantity, func(v float64) int64 { return money.ToMinor(v, d) }) {
+			out = append(out, minPriceBreach{product: cmp.Or(names[l.ProductID], l.ProductName), reason: check.reason, own: check.own})
 		}
 	}
 	return out, nil
+}
+
+// pricesTheRuleForbids says, for a document nobody approves (a quotation, goods
+// set aside), which of its prices the company's own minimum-price rule does not
+// allow, "" when there are none. Without such a rule nothing is checked here:
+// the product's minimum is, when the goods are ordered or sold.
+func (s *DefaultService) pricesTheRuleForbids(ctx context.Context, doc map[string]any, d int) (string, error) {
+	if !ownRule(ctx, minPriceGuardLogicKey) {
+		return "", nil
+	}
+	rate, known, err := s.documentRate(ctx, doc)
+	if err != nil || !known {
+		return "", err
+	}
+	lines, err := decodeSalesDocumentLines(doc["items"])
+	if err != nil {
+		return "", err
+	}
+	nets, _ := salesOrderLineNets(lines, conv.ToFloat64(doc["discount_amount"]), d)
+	breaches, err := s.salesDocumentLinesBelowMinPrice(ctx, lines, nets, rate, d)
+	if err != nil {
+		return "", err
+	}
+	return strings.Join(minPriceBreachTexts(ownMinPriceBreaches(breaches), "would sell below its minimum price"), ". "), nil
+}
+
+// refuseQuotationPrices stops a quotation from going out with a price the
+// company's own minimum-price rule does not allow.
+func (s *DefaultService) refuseQuotationPrices(ctx context.Context, quote map[string]any) error {
+	pricing, err := docpricing.CompanyPricing(ctx, s.Repo(), conv.AsString(quote["company_id"]), "")
+	if err != nil {
+		return err
+	}
+	forbidden, err := s.pricesTheRuleForbids(ctx, quote, pricing.Decimals)
+	if err != nil || forbidden == "" {
+		return err
+	}
+	return logicinvoke.Refused(ctx, minPriceGuardLogicKey,
+		apperr.Validation(forbidden+". Change the price before you send the quotation, or raise a sales order, which can be approved.").
+			WithDetails(map[string]any{"reason": belowMinPriceCode}))
 }
 
 // lockCustomer locks the customer for the rest of the caller's transaction,
@@ -291,7 +351,8 @@ func (s *DefaultService) lockCustomer(ctx context.Context, id string) error {
 // confirmed orders not invoiced yet (an order's invoice skips the limit, so a
 // run of orders each under it would otherwise add up past it), plus this one.
 // The customer row is locked so two orders confirmed at once are counted
-// one after the other.
+// one after the other. A rule of the company's own is asked about customers
+// without a limit too, and says why in its own words.
 func (s *DefaultService) salesOrderCreditReason(ctx context.Context, order map[string]any, d int) (string, error) {
 	customerID := conv.AsString(order["customer_id"])
 	if customerID == "" || s.customerLookup == nil {
@@ -307,15 +368,40 @@ func (s *DefaultService) salesOrderCreditReason(ctx context.Context, order map[s
 	if !customer.IsActive {
 		return "", apperr.Validation("This order cannot be confirmed: the customer is blocked or archived")
 	}
-	if customer.CreditLimit <= 0 {
+	own := ownRule(ctx, salesCreditCheckLogicKey)
+	if customer.CreditLimit <= 0 && !own {
 		return "", nil
 	}
-	committed, err := s.openSalesOrderTotal(ctx, customerID, conv.AsString(order["company_id"]), conv.AsString(order["id"]))
+	companyID := conv.AsString(order["company_id"])
+	committed, err := s.openSalesOrderTotal(ctx, customerID, companyID, conv.AsString(order["id"]))
 	if err != nil {
 		return "", err
 	}
+	// Where the company has no rate for the order's currency, its total is
+	// compared as it is, and the company's own rule is not asked.
+	rate, known, err := s.documentRate(ctx, order)
+	if err != nil {
+		return "", err
+	}
+	if !known {
+		rate = 1
+	}
+	total := conv.ToFloat64(order["total"]) * rate
+	if own {
+		if known {
+			refusal, ruled, err := s.askOwnCreditRule(ctx, creditQuestion{
+				customer: customer, companyID: companyID, amount: total, owes: customer.CreditUsed,
+				ordered: committed, withoutLimit: orderCreditWithoutLimit, decimals: d,
+			})
+			if ruled || err != nil {
+				return refusal, err
+			}
+		}
+		if customer.CreditLimit <= 0 {
+			return "", nil
+		}
+	}
 	owed := customer.CreditUsed + committed
-	total := conv.ToFloat64(order["total"])
 	check := evaluateSalesCreditCheck(ctx, customerID, total, customer.CreditLimit, owed,
 		customerCreditRiskTier(customer.CustomerType, owed, customer.CreditLimit))
 	if check.Approved {
@@ -330,13 +416,14 @@ func (s *DefaultService) salesOrderCreditReason(ctx context.Context, order map[s
 }
 
 // openSalesOrderTotal is what the customer's confirmed orders, other than
-// exceptID, will invoice: credit already promised but not yet owed.
+// exceptID, will invoice, in the company's currency: credit already promised
+// but not yet owed. An order in a currency without a rate counts as it is.
 func (s *DefaultService) openSalesOrderTotal(ctx context.Context, customerID, companyID, exceptID string) (float64, error) {
 	filters := map[string]any{
 		"customer_id":          customerID,
 		"status":               map[string]any{"$in": []string{salesOrderConfirmed, salesOrderProcessing}},
 		"converted_to_invoice": map[string]any{"$ne": true},
-		"__fields":             []string{"id", "total"},
+		"__fields":             []string{"id", "total", "currency", "company_id", "tenant_id"},
 		"__skip_total":         true,
 	}
 	if companyID != "" {
@@ -344,15 +431,28 @@ func (s *DefaultService) openSalesOrderTotal(ctx context.Context, customerID, co
 	}
 	const pageSize int32 = 200
 	var sum float64
+	rates := map[string]float64{}
 	for offset := int32(0); ; offset += pageSize {
 		rows, _, err := s.Repo().List(ctx, entitySalesOrder, filters, pageSize, offset)
 		if err != nil {
 			return 0, err
 		}
 		for _, row := range rows {
-			if conv.AsString(row["id"]) != exceptID {
-				sum += conv.ToFloat64(row["total"])
+			if conv.AsString(row["id"]) == exceptID {
+				continue
 			}
+			currency := strings.ToUpper(strings.TrimSpace(conv.AsString(row["currency"])))
+			rate, found := rates[currency]
+			if !found {
+				known := false
+				if rate, known, err = s.documentRate(ctx, row); err != nil {
+					return 0, err
+				} else if !known {
+					rate = 1
+				}
+				rates[currency] = rate
+			}
+			sum += conv.ToFloat64(row["total"]) * rate
 		}
 		if int32(len(rows)) < pageSize {
 			return sum, nil

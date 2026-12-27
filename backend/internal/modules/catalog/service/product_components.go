@@ -96,7 +96,7 @@ func (s *DefaultService) SetProductComponents(ctx context.Context, req types.Set
 			return logging.LogInfraErrorAndReturn(txCtx, "catalog.components.save_failed", "catalog.service", "save", err)
 		}
 		s.WriteAudit(txCtx, "set_components", req.ProductID, map[string]any{"variant_id": req.VariantID, "components": parts})
-		return nil
+		return crud.PublishUpdated(txCtx, "Product", req.ProductID, product, map[string]any{"components": parts})
 	})
 	if err != nil {
 		return nil, err

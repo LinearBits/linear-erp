@@ -5,6 +5,7 @@
  * (`can_enable: false`) cannot be turned back on once off.
  */
 
+import { countOf, formatList } from '@erp/kit/format';
 import { matchTerms } from '@erp/kit/termSearch';
 
 type AppRole = 'essential' | 'provider' | 'optional';
@@ -86,4 +87,31 @@ export function countApps(groups: AppGroups): { readonly on: number; readonly av
     on: switchedOn + groups.alwaysOn.length,
     available: groups.switchable.length - switchedOn,
   };
+}
+
+const NAMED = 5;
+
+/** What turning an app off does to the workflows that use it: the ones that are on, by name. */
+export function stoppedWorkflows(
+  workflows: readonly { readonly name: string; readonly enabled: boolean }[],
+): string {
+  const on = workflows.filter((workflow) => workflow.enabled).map(({ name }) => `“${name}”`);
+  const off = workflows.length - on.length;
+  const unnamed = on.length - NAMED;
+  const names = unnamed > 0 ? [...on.slice(0, NAMED), `${unnamed} more`] : on;
+  const said: string[] = [];
+  if (on.length === 1)
+    said.push(`The workflow ${on[0]} uses it and stops working while it is off.`);
+  if (on.length > 1) {
+    said.push(
+      `${on.length} workflows use it and stop working while it is off: ${formatList(names)}.`,
+    );
+  }
+  if (off > 0) {
+    const others = on.length > 0 ? `${off} more` : countOf(off, 'workflow');
+    said.push(
+      `${others} that ${off === 1 ? 'is off uses' : 'are off use'} it${on.length > 0 ? ' too' : ''}.`,
+    );
+  }
+  return said.join(' ');
 }

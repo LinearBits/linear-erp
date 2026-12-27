@@ -10,8 +10,8 @@ import (
 	"github.com/LinearBits/linear-erp/internal/pkg/conv"
 	"github.com/LinearBits/linear-erp/internal/pkg/invoicekind"
 	"github.com/LinearBits/linear-erp/internal/platform/crud"
-	"github.com/LinearBits/linear-erp/internal/platform/db"
 	"github.com/LinearBits/linear-erp/internal/platform/logging"
+	"github.com/LinearBits/linear-erp/internal/platform/logicinvoke"
 	"github.com/LinearBits/linear-erp/internal/platform/plugincaps"
 	"github.com/LinearBits/linear-erp/internal/platform/pluginkit"
 	"github.com/LinearBits/linear-erp/internal/platform/tenant"
@@ -20,7 +20,17 @@ import (
 const (
 	invoiceRefType    = "INVOICE"
 	creditNoteRefType = "CREDIT_NOTE"
+	// invoiceChannel is the channel the points rule reads for a paid invoice,
+	// as "pos" is a sale's at the till.
+	invoiceChannel = "invoice"
 )
+
+// invoicePointFields are what the points of an invoice or a credit note go by.
+// A list of invoices leaves most of them out unless they are named.
+var invoicePointFields = []string{
+	"id", "customer_id", "invoice_type", "status", "total", "subtotal", "tax", "payment_method",
+	"is_opening", "sale_id", "sales_order_id", "credited_invoice_id",
+}
 
 // isEligibleLoyaltyInvoice filters out non-sales invoices, POS sale invoices
 // (already rewarded on SaleCreated), and opening balances.
@@ -56,7 +66,7 @@ func creditNoteShare(note, invoice map[string]any) float64 {
 
 func (m *Module) loadScopedInvoice(ctx context.Context, tenantID, companyID, invoiceID string) (map[string]any, error) {
 	rows, _, err := m.deps.CRUD.List(ctx, "Invoice", map[string]any{
-		"id": invoiceID, "tenant_id": tenantID, "company_id": companyID,
+		"id": invoiceID, "tenant_id": tenantID, "company_id": companyID, "__fields": invoicePointFields,
 	}, 1, 0)
 	if err != nil || len(rows) == 0 {
 		return nil, err
@@ -151,17 +161,15 @@ func (m *Module) onInvoicePaid(ctx context.Context, event events.Event) error {
 	if earnable <= 0 {
 		return nil
 	}
-	quote, err := m.domain.QuoteEarn(ctx, event.TenantID, companyID, customerID, earnable, "invoice")
+	quoteCtx, decisions := logicinvoke.WithDecisions(ctx)
+	quote, err := m.domain.QuoteEarn(quoteCtx, event.TenantID, companyID, customerID, earnable, invoiceChannel)
 	if err != nil {
 		return retryable(err)
 	}
-	if quote.Points <= 0 {
-		return nil
-	}
-	err = m.deps.TxMgr.WithTx(ctx, func(txCtx context.Context, _ db.Tx) error {
-		if err := m.svc.AwardPoints(txCtx, event.TenantID, customerID, quote.Points, invoiceRefType, event.EntityID); err != nil {
-			return err
-		}
+	err = m.award(ctx, earned{
+		tenantID: event.TenantID, companyID: companyID, customerID: customerID,
+		entity: "Invoice", refType: invoiceRefType, id: event.EntityID, quote: quote, decisions: decisions.List(),
+	}, func(txCtx context.Context) error {
 		return m.reverseEarlierCreditNotes(txCtx, event.TenantID, companyID, customerID, invoice)
 	})
 	if err != nil {
@@ -179,7 +187,7 @@ func (m *Module) reverseEarlierCreditNotes(ctx context.Context, tenantID, compan
 	invoiceID := strings.TrimSpace(crud.Stringify(invoice["id"]))
 	filters := map[string]any{
 		"tenant_id": tenantID, "company_id": companyID,
-		"credited_invoice_id": invoiceID, "__skip_total": true,
+		"credited_invoice_id": invoiceID, "__skip_total": true, "__fields": invoicePointFields,
 	}
 	for offset := int32(0); ; offset += salePaymentPageSize {
 		notes, _, err := m.deps.CRUD.List(ctx, "Invoice", filters, salePaymentPageSize, offset)

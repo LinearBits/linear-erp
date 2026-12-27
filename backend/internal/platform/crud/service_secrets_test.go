@@ -12,14 +12,15 @@ import (
 )
 
 // The CRUD service is the one boundary that strips secrets: every row it
-// hands out, and every revision snapshot it stores, is free of SecretFields,
-// so neither the entity API nor a function returning its rows can leak one.
+// hands out, every event it publishes and every revision snapshot it stores is
+// free of SecretFields, so neither the entity API nor a function returning its
+// rows can leak one.
 func TestCRUDService_NeverReturnsSecretFields(t *testing.T) {
-	repo := testutil.NewMockEntityRepository()
+	repo, outbox := testutil.NewMockEntityRepository(), &lifecycleOutbox{}
 	svc := NewCRUDService(EntityConfig{
 		EntityName: "Employee", Module: "test", EnableRevision: true,
 		Archivable: true, Voidable: true,
-	}, NewCRUDPort(repo), nil, nil, testutil.BusOutbox{}, testutil.NoOpTxManager{})
+	}, NewCRUDPort(repo), nil, nil, outbox, testutil.NoOpTxManager{})
 	ctx := tenant.WithScope(context.Background(), tenant.Scope{TenantID: "t1", CompanyID: "c1", UserID: "u1", Role: "admin"})
 
 	row := func(id string) map[string]any {
@@ -118,6 +119,15 @@ func TestCRUDService_NeverReturnsSecretFields(t *testing.T) {
 		t.Fatal(err)
 	}
 	assertClean("Void", voided)
+	if err := svc.Delete(ctx, "e4"); err != nil {
+		t.Fatal(err)
+	}
+	if len(outbox.events) != 6 {
+		t.Fatalf("%d events for six writes", len(outbox.events))
+	}
+	for _, event := range outbox.events {
+		assertClean("the event "+string(event.Type), event.Payload)
+	}
 
 	revisions, _, err := repo.List(ctx, "entity_revisions", map[string]any{"entity_id": "e1"}, 10, 0)
 	if err != nil {

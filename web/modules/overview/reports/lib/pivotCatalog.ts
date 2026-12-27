@@ -231,9 +231,7 @@ export const PIVOT_ENTITIES: readonly PivotEntity[] = [
       month('created_at', 'Joined'),
     ],
     measures: [
-      { field: 'total_purchases', label: 'Lifetime purchases', money: true },
       { field: 'account_balance', label: 'Account balance', money: true },
-      { field: 'total_orders', label: 'Orders' },
       { field: 'loyalty_points', label: 'Loyalty points' },
     ],
   },

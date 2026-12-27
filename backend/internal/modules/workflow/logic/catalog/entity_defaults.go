@@ -18,43 +18,46 @@ const NoEntityLinksTag = "entity-links:none"
 // The names are the entity types the ERP registers (a POS session is a
 // CashierSession), so a link opens on the records it is about.
 var defaultEntityTypes = map[string][]string{
-	"pos.session.open":            {"CashierSession"},
-	"pos.session.close":           {"CashierSession"},
-	"pos.checkout.validate":       {"Sale", "CashierSession"},
-	"pos.return.policy":           {"Return", "Sale"},
-	"pos.overring.policy":         {"Sale", "CashierSession"},
-	"approval.route":              {"PurchaseOrder", "Expense", "SalesOrder", "StockAdjustment", "PayrollRun", "Customer"},
-	"pricing.resolve":             {"Product", "Quotation", "SalesOrder", "Sale", "PriceList"},
-	"pricing.min_price_guard":     {"Product", "Quotation", "SalesOrder"},
-	"loyalty.calculate":           {"Customer", "SalesOrder", "Sale", "LoyaltyAccount"},
-	"loyalty.validate_redemption": {"LoyaltyAccount", "Customer", "Sale"},
-	"promotions.apply":            {"SalesOrder", "Quotation", "Sale", "Promotion"},
-	"promotions.stack_policy":     {"Promotion", "SalesOrder", "Sale"},
-	"promotions.gift_card.rules":  {"SalesOrder", "Sale"},
-	"sales.credit_check":          {"Customer", "SalesOrder"},
-	"sales.discount_approval":     {"SalesOrder", "Quotation"},
-	"commissions.calculate":       {"Employee", "SalesOrder", "CommissionEntry"},
-	"finance.payment_terms":       {"Invoice", "Customer"},
-	"finance.payment_allocation":    {"Payment", "Invoice"},
-	"hr.leave.policy":               {"LeaveRequest", "LeaveType"},
-	"inventory.reorder.policy":      {"Product", "ProductVariant"},
-	"budgeting.overage_policy":      {"Budget", "BudgetLine"},
-	"inventory.adjustment_policy":   {"StockAdjustment", "StockCount"},
-	"scheduling.roster_policy":      {"Schedule", "Shift"},
-	"finance.expense_policy":        {"Expense"},
-	"purchasing.po_policy":          {"PurchaseOrder", "RFQ"},
-	"timesheets.overtime_policy":    {"Timesheet", "TimesheetEntry"},
-	"rma.eligibility_policy":        {"RmaRequest", "RmaItem"},
-	"support.sla_policy":            {"SupportCase", "Ticket"},
-	"bookings.cancellation_policy":  {"Appointment", "BookingService"},
-	"subscriptions.dunning_policy":  {"CustomerSubscription", "SubscriptionPlan"},
-	"receiving.variance_policy":     {"GoodsReceipt", "PurchaseOrder"},
-	"tax.determine_rate":            {"TaxRule", "TaxZone", "Invoice", "SalesOrder", "Sale"},
-	"tips.guard_policy":             {"TipEntry", "Employee"},
-	"commissions.clawback_policy":   {"CommissionEntry", "Return", "Sale"},
-	"reservations.seating_policy":   {"Reservation", "TableLayout"},
-	"memberships.tier_policy":       {"Member", "MembershipTier", "Customer"},
-	"finance.credit_note_policy":    {"Invoice", "Customer"},
+	"pos.session.open":      {"CashierSession"},
+	"pos.session.close":     {"CashierSession"},
+	"pos.checkout.validate": {"Sale", "CashierSession"},
+	"pos.return.policy":     {"Return", "Sale"},
+	"pos.overring.policy":   {"Sale", "CashierSession"},
+	"approval.route": {
+		"PurchaseOrder", "Expense", "SalesOrder", "StockAdjustment", "PayrollRun", "Customer",
+		"LeaveRequest", "StockCount", "Timesheet", "JournalEntry", "Budget", "Invoice", "Payment",
+	},
+	"pricing.resolve":              {"Product", "Quotation", "SalesOrder", "Sale", "PriceList"},
+	"pricing.min_price_guard":      {"Product", "Quotation", "SalesOrder", "Sale", "Invoice"},
+	"loyalty.calculate":            {"Customer", "SalesOrder", "Sale", "LoyaltyAccount"},
+	"loyalty.validate_redemption":  {"LoyaltyAccount", "Customer", "Sale"},
+	"promotions.apply":             {"SalesOrder", "Quotation", "Sale", "Promotion"},
+	"promotions.stack_policy":      {"Promotion", "SalesOrder", "Sale"},
+	"promotions.gift_card.rules":   {"SalesOrder", "Sale"},
+	"sales.credit_check":           {"Customer", "SalesOrder", "Sale", "Invoice"},
+	"sales.discount_approval":      {"SalesOrder", "Quotation", "Sale", "Invoice"},
+	"commissions.calculate":        {"Employee", "Sale", "Invoice", "CommissionEntry"},
+	"finance.payment_terms":        {"Invoice", "Customer"},
+	"finance.payment_allocation":   {"Payment", "Invoice"},
+	"hr.leave.policy":              {"LeaveRequest", "LeaveType"},
+	"inventory.reorder.policy":     {"Product", "ProductVariant"},
+	"budgeting.overage_policy":     {"Budget", "BudgetLine", "PurchaseOrder", "Invoice", "Expense"},
+	"inventory.adjustment_policy":  {"StockAdjustment", "StockCount", "StockTransfer"},
+	"scheduling.roster_policy":     {"Schedule", "Shift"},
+	"finance.expense_policy":       {"Expense"},
+	"purchasing.po_policy":         {"PurchaseOrder", "RFQ"},
+	"timesheets.overtime_policy":   {"Timesheet", "TimesheetEntry"},
+	"rma.eligibility_policy":       {"RmaRequest", "RmaItem"},
+	"support.sla_policy":           {"SupportCase", "Ticket"},
+	"bookings.cancellation_policy": {"Appointment", "BookingService"},
+	"subscriptions.dunning_policy": {"CustomerSubscription", "SubscriptionPlan"},
+	"receiving.variance_policy":    {"GoodsReceipt", "PurchaseOrder"},
+	"tax.determine_rate":           {"TaxRule", "TaxZone", "Invoice", "SalesOrder", "Sale", "Quotation", "PurchaseOrder"},
+	"tips.guard_policy":            {"TipEntry", "Employee"},
+	"commissions.clawback_policy":  {"CommissionEntry", "Return", "Sale", "Invoice"},
+	"reservations.seating_policy":  {"Reservation", "TableLayout"},
+	"memberships.tier_policy":      {"Member", "MembershipTier", "Customer"},
+	"finance.credit_note_policy":   {"Invoice", "Customer"},
 }
 
 // DefaultEntityTypesForKey returns catalog default entity links for a logic key.
@@ -63,6 +66,9 @@ func DefaultEntityTypesForKey(logicKey string) []string {
 		out := make([]string, len(types))
 		copy(out, types)
 		return out
+	}
+	if entry := HookEntryForKey(logicKey, "", ""); entry != nil && entry.Hook.Entity != "" {
+		return []string{entry.Hook.Entity}
 	}
 	return nil
 }

@@ -48,7 +48,8 @@ var lowStockProductsSQL = productfields.LowStockProductsInCTE(5, 6) + `
 
 // GetLowStockItems returns the low sellable items (or, ByProduct, their
 // products) and both counts. ProductCount is the low-stock figure the
-// dashboard, reports and inventory hub show.
+// dashboard, reports and inventory hub show. A reorder rule of the company's
+// own decides what is low, here as there.
 func (s *DefaultService) GetLowStockItems(ctx context.Context, req types.GetLowStockItemsRequest) (*types.GetLowStockItemsResponse, error) {
 	ctx, span := observability.StartServiceSpan(ctx, "service.DefaultService.GetLowStockItems")
 	defer span.End()
@@ -88,14 +89,14 @@ func (s *DefaultService) GetLowStockItems(ctx context.Context, req types.GetLowS
 	if len(stocked) == 0 {
 		return out, nil
 	}
-	items, err := LowStockItemsParam(stocked)
-	if err != nil {
-		return nil, s.LogInfraError(ctx, "low_stock_items.encode", err)
-	}
 	// Whoever is held to some branches sees what is low there.
 	var branches []string
 	if held, limited := plugincaps.BranchLimit(ctx, s.auth, "stocklevel", plugincaps.ActionView); limited {
 		branches = append([]string{}, held...)
+	}
+	items, answers, err := RuledItemsParam(readCtx, pool, resolved.TenantID, resolved.CompanyID, stocked, branches)
+	if err != nil {
+		return nil, s.LogInfraError(ctx, "low_stock_items.ruled_items", err)
 	}
 	rows, err := pool.Query(readCtx, query, resolved.TenantID, resolved.CompanyID, limit, productIDs, items, branches)
 	if err != nil {
@@ -108,6 +109,8 @@ func (s *DefaultService) GetLowStockItems(ctx context.Context, req types.GetLowS
 			&item.OnHand, &item.Threshold, &item.WarehouseID, &item.WarehouseName, &item.LowItems, &out.ItemCount, &out.ProductCount); err != nil {
 			return nil, s.LogInfraError(ctx, "low_stock_items.scan", err)
 		}
+		advice := answers.Advice(ctx, types.StockKey{ProductID: item.ProductID, VariantID: item.VariantID, WarehouseID: item.WarehouseID})
+		item.SuggestedQuantity, item.Priority = advice.SuggestedQuantity, advice.Priority
 		out.Items = append(out.Items, item)
 	}
 	if err := rows.Err(); err != nil {

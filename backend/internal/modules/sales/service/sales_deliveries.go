@@ -10,6 +10,7 @@ import (
 	"github.com/google/uuid"
 
 	"github.com/LinearBits/linear-erp/internal/pkg/conv"
+	"github.com/LinearBits/linear-erp/internal/platform/audit"
 	"github.com/LinearBits/linear-erp/internal/platform/crud"
 	"github.com/LinearBits/linear-erp/internal/platform/db"
 	"github.com/LinearBits/linear-erp/internal/platform/docnumber"
@@ -194,7 +195,7 @@ func (s *DefaultService) CreateSalesDelivery(ctx context.Context, req CreateSale
 			return err
 		}
 		if req.DispatchNow {
-			if created, err = s.dispatchDelivery(txCtx, order, created); err != nil {
+			if created, err = s.dispatchDelivery(audit.OnlyCommitted(txCtx), order, created); err != nil {
 				return err
 			}
 		}
@@ -263,7 +264,7 @@ func (s *DefaultService) UpdateSalesDelivery(ctx context.Context, req UpdateSale
 		if len(patch) == 0 {
 			return delivery, nil
 		}
-		return s.Repo().Update(txCtx, entitySalesDelivery, conv.AsString(delivery["id"]), patch)
+		return updateRecord(txCtx, s.Repo(), entitySalesDelivery, delivery, patch)
 	})
 }
 
@@ -358,7 +359,7 @@ func (s *DefaultService) onDelivery(ctx context.Context, deliveryID, action stri
 		if len(locked) == 0 {
 			return apperr.NotFound(entitySalesDelivery, id)
 		}
-		row, err := change(txCtx, order, locked[0])
+		row, err := change(audit.OnlyCommitted(txCtx), order, locked[0])
 		if err != nil {
 			return err
 		}

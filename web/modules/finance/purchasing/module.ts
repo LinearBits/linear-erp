@@ -357,7 +357,7 @@ export default defineModule({
           label: 'Submit for approval',
           from: ['draft', 'rejected'],
           run: orderStep('submit'),
-          done: 'Purchase order submitted; its approvers decide it in Approvals',
+          done: 'Purchase order submitted. If somebody has to approve it, it waits in Approvals.',
         },
         {
           id: 'approve',
@@ -365,7 +365,7 @@ export default defineModule({
           from: ['draft'],
           permission: 'purchaseorder:approve',
           confirm:
-            'Approves the order and charges it to its budget. When the routing names another approver, it is sent to them instead.',
+            'Approves the order and charges it to its budget. When the routing or your budget rule asks for another approver, it is sent to them instead.',
           run: orderStep('approve'),
           done: 'Purchase order approved or sent for approval',
         },

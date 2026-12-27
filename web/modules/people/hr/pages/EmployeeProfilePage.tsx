@@ -38,7 +38,7 @@ import { RecordLoadFailed } from '@erp/components/RecordLoadFailed';
 import { PanelBoundary } from '@erp/components/PanelBoundary';
 import { ErasedNotice, isErased, PrivacyRequestLink } from '@erp/components/PersonPrivacy';
 import { useBackendModuleOn } from '@erp/components/ErpRegistry';
-import { RecordAutomationsButton } from '@erp/components/EntityAutomations';
+import { RecordAutomationBar } from '@erp/components/RecordAutomationBar';
 import { EmployeeAccessActions } from '../components/profile/EmployeeAccessSheets';
 import { useDepartments, usePatchParams, useStaff } from '../hooks/hooks';
 import { profileLink, recordLink } from '../lib/links';
@@ -230,14 +230,6 @@ function Profile({ id }: { readonly id: string }) {
       }
       actions={
         <>
-          {record && (
-            <RecordAutomationsButton
-              entity="Employee"
-              recordId={id}
-              recordLabel={name}
-              record={record}
-            />
-          )}
           <ButtonLink
             to={`${erpModulePath('hr', 'org-chart')}?focus=${encodeURIComponent(id)}`}
             variant="quiet"
@@ -312,6 +304,7 @@ function Profile({ id }: { readonly id: string }) {
           )}
           <ArchivedRibbon record={record} statusField="employment_status" />
           <ErasedNotice record={record} />
+          <RecordAutomationBar entity="Employee" recordId={id} recordLabel={name} record={record} />
           <ProfileBanner
             record={record}
             name={name}

@@ -1,11 +1,13 @@
 package service
 
 import (
+	"cmp"
 	"context"
 	"fmt"
 	"math"
 	"slices"
 	"sort"
+	"strconv"
 	"strings"
 	"time"
 
@@ -36,6 +38,20 @@ type PromotionMatchResult struct {
 	// lineWeights, per matched promotion id, weighs the cart lines (by
 	// position in Items) its discount is split over.
 	lineWeights map[string][]promotionLineWeight
+	products    map[string]*types.Product
+	decimals    int
+	// names, per in-scope promotion id, is what people know it by.
+	names map[string]string
+	// combines and entered say, per matched promotion id, whether it may be
+	// combined with others and whether its own coupon code was given.
+	combines map[string]bool
+	entered  map[string]bool
+	// leftOut are the promotions a stacking rule of the company's own kept
+	// out, with its reason.
+	leftOut []types.PromotionLeftOut
+	// refusedBy, per rejected promotion id, is the key of the company's own
+	// rule that turned it down.
+	refusedBy map[string]string
 }
 
 // promotionMatchInput is a cart whose lines are already priced by the server.
@@ -46,12 +62,18 @@ type promotionMatchInput struct {
 	Channel     string
 	Items       []types.LineItemDTO
 	CouponCodes []string
+	// SaleCoupon is the code a sale at checkout carries beside its promotions:
+	// the rule on applying promotions knows it, and it unlocks no promotion.
+	SaleCoupon string
 	// AlreadyClaimed lists promotions this sale already holds a use of (resume),
 	// so their own claim does not count against max_uses.
 	AlreadyClaimed map[string]bool
 	// Only, when non-nil, restricts evaluation (and stacking) to these
 	// promotions: checkout verifies exactly the promotions the client claims.
 	Only map[string]bool
+	// ClaimedWithCode lists the promotions the client claims together with a
+	// coupon code, which need not be the promotion's own.
+	ClaimedWithCode map[string]bool
 	// products are the lines' catalog rows when pricing them already read
 	// them; nil makes the match read them (see cartProducts).
 	products map[string]*types.Product
@@ -118,8 +140,9 @@ func (e *PromotionEngine) customerPricedLines(ctx context.Context, tenantID, com
 		return items, nil
 	}
 	channel := strings.TrimSpace(req.Channel)
-	if channel == "" {
-		channel = "pos"
+	// An order from the online page is paid at the till, at the till's prices.
+	if channel == "" || channel == checkoutChannelOnline {
+		channel = checkoutChannelTill
 	}
 	for i, item := range items {
 		unit, err := e.linePrice(ctx, types.ResolvePriceRequest{
@@ -192,15 +215,82 @@ func (e *PromotionEngine) catalogPricedLines(
 	return out, products, nil
 }
 
-// matchPromotions evaluates the company's usable promotions against server-priced
-// cart lines. It never reads client prices and never applies a coupon-gated
-// promotion without its code.
+// matchPromotions matches the company's promotions to the cart and keeps the
+// ones that go together.
 func (e *PromotionEngine) matchPromotions(ctx context.Context, in promotionMatchInput) (PromotionMatchResult, error) {
+	out, err := e.eligiblePromotions(ctx, in)
+	if err != nil {
+		return out, err
+	}
+	out.combine(ctx)
+	return out, nil
+}
+
+// grantPromotions are the promotions the cart gets: of the ones it qualifies
+// for, those the rule on applying promotions leaves it, and of these the ones
+// that go together.
+func (e *PromotionEngine) grantPromotions(ctx context.Context, in promotionMatchInput) (PromotionMatchResult, promotionsApplyPolicy, error) {
+	out, err := e.eligiblePromotions(ctx, in)
+	if err != nil {
+		return out, promotionsApplyPolicy{}, err
+	}
+	policy := e.applyPolicy(ctx, in, out)
+	if !policy.AutoApply {
+		out.Applied = slices.DeleteFunc(out.Applied, func(p types.PromotionMatch) bool {
+			// The platform's rule turns promotions off only where it gives
+			// nothing: there a claim with any code comes to nothing by itself.
+			if out.entered[p.PromotionID] || !policy.Own && in.ClaimedWithCode[p.PromotionID] {
+				return false
+			}
+			out.reject(p.PromotionID, "promotions are not applied automatically for this cart", promotionsApplyLogicKey)
+			return true
+		})
+	}
+	out.combine(ctx)
+	return out, policy, nil
+}
+
+// combine keeps the matched promotions that go together and adds them up.
+func (m *PromotionMatchResult) combine(ctx context.Context) {
+	kept, ruled := applyPromotionStacking(ctx, m.GoodsTotal, m.Applied, m.combines, m.Rejected)
+	if ruled {
+		for _, p := range m.Applied {
+			if p.PromotionID != kept[0].PromotionID {
+				reason := m.Rejected[p.PromotionID]
+				m.reject(p.PromotionID, reason, promotionsStackPolicyLogicKey)
+				m.leftOut = append(m.leftOut, types.PromotionLeftOut{PromotionID: p.PromotionID, PromotionName: p.PromotionName, Reason: reason})
+			}
+		}
+	}
+	m.Applied = kept
+	totalDiscount := 0.0
+	for _, p := range kept {
+		totalDiscount += p.Discount.InexactFloat64()
+	}
+	m.TotalDiscount = money.Round(min(totalDiscount, m.GoodsTotal), m.decimals)
+}
+
+// reject notes why a promotion does not apply and which rule decided it.
+func (m *PromotionMatchResult) reject(promotionID, reason, rule string) {
+	m.Rejected[promotionID] = reason
+	if m.refusedBy == nil {
+		m.refusedBy = map[string]string{}
+	}
+	m.refusedBy[promotionID] = rule
+}
+
+// eligiblePromotions evaluates the company's usable promotions against
+// server-priced cart lines, each on its own. It never reads client prices and
+// never applies a coupon-gated promotion without its code.
+func (e *PromotionEngine) eligiblePromotions(ctx context.Context, in promotionMatchInput) (PromotionMatchResult, error) {
 	out := PromotionMatchResult{
 		Items:      in.Items,
 		CustomerID: in.CustomerID,
 		Channel:    in.Channel,
 		Rejected:   map[string]string{},
+		names:      map[string]string{},
+		combines:   map[string]bool{},
+		entered:    map[string]bool{},
 	}
 	cartTotal := 0.0
 	for _, item := range in.Items {
@@ -213,6 +303,7 @@ func (e *PromotionEngine) matchPromotions(ctx context.Context, in promotionMatch
 	if err != nil {
 		return out, err
 	}
+	out.products = products
 	goods, goodsIndex := discountableLines(in.Items, products)
 	out.lineWeights = map[string][]promotionLineWeight{}
 	goodsTotal := 0.0
@@ -264,9 +355,10 @@ func (e *PromotionEngine) matchPromotions(ctx context.Context, in promotionMatch
 	if err != nil {
 		return out, err
 	}
-	applied := make([]types.PromotionMatch, 0)
-	stackable := make(map[string]bool, len(promos))
+	out.decimals = decimals
+	out.Applied = make([]types.PromotionMatch, 0)
 	for _, promo := range promos {
+		out.names[promo.ID] = promo.Name
 		if reason := promotionIneligibility(promo, now, loc, goodsTotal, in.CouponCodes, customerGroupID, in.AlreadyClaimed[promo.ID]); reason != "" {
 			out.Rejected[promo.ID] = reason
 			continue
@@ -305,33 +397,22 @@ func (e *PromotionEngine) matchPromotions(ctx context.Context, in promotionMatch
 		for _, item := range eligibleItems {
 			eligibleTotal += item.LineTotal.InexactFloat64()
 		}
-		discount := money.Round(computePromoDiscount(promo.Promotion, eligibleTotal, eligibleItems), decimals)
+		discount := money.Round(computePromoDiscount(promo.Promotion, eligibleTotal, eligibleItems), out.decimals)
 		if discount <= 0 {
 			out.Rejected[promo.ID] = "promotion yields no discount for this cart"
 			continue
 		}
-		applied = append(applied, types.PromotionMatch{
+		out.Applied = append(out.Applied, types.PromotionMatch{
 			PromotionID:   promo.ID,
 			PromotionName: promo.Name,
 			Type:          promo.PromotionType,
 			Discount:      decimal.NewFromFloat(discount),
 			Description:   promo.Description,
 		})
-		stackable[promo.ID] = promo.Stackable
+		out.combines[promo.ID] = promo.Stackable
+		out.entered[promo.ID] = couponCodeMatches(promo.CouponCode, in.CouponCodes)
 		out.lineWeights[promo.ID] = weights
 	}
-
-	applied = applyPromotionStacking(ctx, goodsTotal, applied, stackable, out.Rejected)
-	totalDiscount := 0.0
-	for _, p := range applied {
-		totalDiscount += p.Discount.InexactFloat64()
-	}
-	if totalDiscount > goodsTotal {
-		totalDiscount = goodsTotal
-	}
-
-	out.Applied = applied
-	out.TotalDiscount = money.Round(totalDiscount, decimals)
 	return out, nil
 }
 
@@ -345,6 +426,8 @@ func (e *PromotionEngine) customerSegments(ctx context.Context, promos []promoti
 	return e.segments(ctx, customerID)
 }
 
+const promotionNotActive = "promotion is not active"
+
 // promotionIneligibility returns why promo cannot apply to this cart, or "".
 func promotionIneligibility(
 	promo promotionRecord,
@@ -356,7 +439,7 @@ func promotionIneligibility(
 	alreadyClaimed bool,
 ) string {
 	if !promo.Usable {
-		return "promotion is not active"
+		return promotionNotActive
 	}
 	if !isPromoValid(promo.Promotion, now, cartTotal, loc) {
 		return "promotion is outside its validity window or below its minimum purchase"
@@ -397,40 +480,52 @@ func couponCodeMatches(required string, supplied []string) bool {
 
 // applyPromotionStacking keeps only the best promotion when any applied
 // promotion is not stackable, or when the published stack policy forbids the
-// combination; every dropped promotion gets a rejection reason.
+// combination; every dropped promotion gets a rejection reason. A rule of the
+// company's own that names promotions that may not be combined decides on them
+// too. ruled is set when such a rule turned the combination down.
 func applyPromotionStacking(
 	ctx context.Context,
 	cartTotal float64,
 	applied []types.PromotionMatch,
 	stackable map[string]bool,
 	rejected map[string]string,
-) []types.PromotionMatch {
+) (kept []types.PromotionMatch, ruled bool) {
 	if len(applied) <= 1 {
-		return applied
+		return applied, false
 	}
-	combinable := true
+	combination, said := promotionsCombinable, ""
 	for _, p := range applied {
 		if !stackable[p.PromotionID] {
-			combinable = false
+			combination = promotionsNotCombinable
 			break
 		}
 	}
-	if combinable && evaluatePromotionStackPolicy(ctx, cartTotal, applied).Allowed {
-		return applied
-	}
-	kept := keepHighestPromotion(applied)
-	for _, p := range applied {
-		if p.PromotionID != kept[0].PromotionID {
-			rejected[p.PromotionID] = "promotion cannot be combined with the other promotions on this cart"
+	if combination == promotionsCombinable || ownRuleNames(ctx, promotionsStackPolicyLogicKey, promotionsNotCombinable, promotionsCombinable) {
+		policy := evaluatePromotionStackPolicy(ctx, cartTotal, applied, combination)
+		if policy.Allowed {
+			return applied, false
+		}
+		if ruled = policy.Own; ruled {
+			said = ruleWords(policy.RejectionReason)
 		}
 	}
-	return kept
+	kept = keepHighestPromotion(applied)
+	for _, p := range applied {
+		if p.PromotionID != kept[0].PromotionID {
+			rejected[p.PromotionID] = cmp.Or(said, "promotion cannot be combined with the other promotions on this cart")
+		}
+	}
+	return kept, ruled
 }
 
 // promotionMatchSummary formats why a claimed promotion was not verified.
 func promotionMatchSummary(promotionID string, m PromotionMatchResult) string {
 	if reason, ok := m.Rejected[promotionID]; ok && reason != "" {
-		return fmt.Sprintf("promotion %s cannot be applied: %s", promotionID, reason)
+		name := promotionID
+		if known := strings.TrimSpace(m.names[promotionID]); known != "" {
+			name = strconv.Quote(known)
+		}
+		return fmt.Sprintf("promotion %s cannot be applied: %s", name, reason)
 	}
 	return fmt.Sprintf("promotion %s is not available for this company", promotionID)
 }

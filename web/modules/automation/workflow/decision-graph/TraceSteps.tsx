@@ -1,6 +1,8 @@
 import { CheckCircle2Icon } from 'lucide-react';
-import { chromeText, cn, focusRing } from '@linearbits/sdk/ui';
+import { chromeText, cn } from '@linearbits/sdk/ui';
+import { countOf } from '@erp/kit/format';
 import { JsonBlock } from '../components/JsonBlock';
+import { EMPTY_VOCABULARY, type RuleVocabulary } from '../lib/ruleFields';
 import { branchLabel, KIND_LABEL, type DecisionGraph, type GraphNodeKind } from './graph';
 import type { TraceStep } from './trace';
 
@@ -12,46 +14,50 @@ const KIND_BY_TYPE: Readonly<Record<string, GraphNodeKind>> = {
   expressionNode: 'expression',
 };
 
-/** What a step decided, in words: the rows that matched or the branches taken. */
-export function stepVerdict(step: TraceStep, graph?: DecisionGraph | undefined): string | null {
+/** What a step decided, in words: the rows that fit or the ways taken. */
+export function stepVerdict(
+  step: TraceStep,
+  graph?: DecisionGraph | undefined,
+  words: RuleVocabulary = EMPTY_VOCABULARY,
+): string | null {
   const node = graph?.nodes.find((n) => n.id === step.nodeId);
   if (step.type === 'switchNode') {
-    if (step.branches.length === 0) return 'No branch matched';
+    if (step.branches.length === 0) return 'No way fits';
     const labels = step.branches.map((id) => {
       if (node?.kind !== 'switch') return id;
       const branch = node.branches.find((b) => b.id === id);
-      return branch ? branchLabel(node, branch) : id;
+      return branch ? branchLabel(node, branch, words) : id;
     });
-    return `Took ${labels.join(', ')}`;
+    return `Went: ${labels.join(', ')}`;
   }
   if (step.type === 'decisionTableNode') {
-    if (step.matchedRules.length === 0) return 'No row matched';
-    const rows = step.matchedRules.map((id) => {
-      if (node?.kind !== 'table' || !node.table) return id;
-      const index = node.table.rules.findIndex((r) => r.id === id);
-      if (index < 0) return id;
-      const note = node.table.rules[index]?.description;
-      return note ? `row ${index + 1} (${note})` : `row ${index + 1}`;
+    const count = step.matchedRules.length;
+    if (count === 0) return 'No row fits';
+    const listed = node?.kind === 'table' ? (node.table?.rules ?? []) : [];
+    const rows = listed.flatMap((row, index) => {
+      if (!step.matchedRules.includes(row.id)) return [];
+      return [row.description ? `row ${index + 1} (${row.description})` : `row ${index + 1}`];
     });
-    return `Matched ${rows.join(', ')}`;
+    return `Decided by ${rows.length === count ? rows.join(', ') : countOf(count, 'row')}`;
   }
   return null;
 }
 
 /**
  * The steps a decision ran, in order, each with what it decided and what it
- * returned. `onPick` selects a step on the tree; without it the list only reads.
+ * returned.
  */
 export function TraceSteps({
   trace,
   graph,
+  words,
   duration,
-  onPick,
 }: {
   readonly trace: readonly TraceStep[];
   readonly graph?: DecisionGraph | undefined;
+  /** The names of the tree's fields; without them they are named after their paths. */
+  readonly words?: RuleVocabulary | undefined;
   readonly duration?: string | undefined;
-  readonly onPick?: ((nodeId: string) => void) | undefined;
 }) {
   if (trace.length === 0) {
     return (
@@ -61,52 +67,35 @@ export function TraceSteps({
   return (
     <div className="flex min-w-0 flex-col gap-1">
       <span className={cn(chromeText.xs, 'font-medium text-ink2')}>
-        Path taken · {trace.length} step{trace.length === 1 ? '' : 's'}
+        Path taken · {countOf(trace.length, 'step')}
         {duration ? ` · ${duration}` : ''}
       </span>
       <ol className="m-0 flex list-none flex-col gap-1 p-0" aria-label="Decision path">
         {trace.map((step, index) => {
           const kind = KIND_BY_TYPE[step.type];
-          const verdict = stepVerdict(step, graph);
-          const heading = (
-            <>
-              <span className={cn(chromeText.xs, 'w-5 shrink-0 text-end font-mono text-ink3')}>
-                {index + 1}
-              </span>
-              <CheckCircle2Icon aria-hidden="true" className="size-3.5 shrink-0 text-good" />
-              <span className={cn(chromeText.sm, 'min-w-0 truncate font-medium text-ink')}>
-                {step.name || step.nodeId}
-              </span>
-              <span className={cn(chromeText.xs, 'shrink-0 text-ink3')}>
-                {kind ? KIND_LABEL[kind] : step.type}
-              </span>
-              {verdict && (
-                <span className={cn(chromeText.xs, 'min-w-0 truncate font-medium text-good')}>
-                  · {verdict}
-                </span>
-              )}
-            </>
-          );
+          const verdict = stepVerdict(step, graph, words);
           return (
             <li
               key={step.nodeId}
               className="rounded-[var(--radius)] border border-edge bg-panel px-2 py-1.5"
             >
-              {onPick ? (
-                <button
-                  tabIndex={0}
-                  type="button"
-                  className={cn(
-                    focusRing,
-                    'flex w-full min-w-0 items-center gap-2 rounded-sm text-start',
-                  )}
-                  onClick={() => onPick(step.nodeId)}
-                >
-                  {heading}
-                </button>
-              ) : (
-                <div className="flex min-w-0 items-center gap-2">{heading}</div>
-              )}
+              <div className="flex min-w-0 flex-wrap items-center gap-x-2">
+                <span className={cn(chromeText.xs, 'w-5 shrink-0 text-end font-mono text-ink3')}>
+                  {index + 1}
+                </span>
+                <CheckCircle2Icon aria-hidden="true" className="size-3.5 shrink-0 text-good" />
+                <span className={cn(chromeText.sm, 'min-w-0 truncate font-medium text-ink')}>
+                  {step.name || step.nodeId}
+                </span>
+                <span className={cn(chromeText.xs, 'shrink-0 text-ink3')}>
+                  {kind ? KIND_LABEL[kind] : step.type}
+                </span>
+                {verdict && (
+                  <span className={cn(chromeText.xs, 'min-w-0 truncate font-medium text-good')}>
+                    · {verdict}
+                  </span>
+                )}
+              </div>
               {step.type !== 'inputNode' && step.type !== 'outputNode' && step.output != null && (
                 <details className="mt-1 ps-7">
                   <summary className={cn(chromeText.xs, 'cursor-pointer text-ink3')}>

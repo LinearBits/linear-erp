@@ -144,7 +144,7 @@ func (p *postPort) PostJournalEntry(ctx context.Context, req plugincaps.JournalE
 	}
 	if zeroNet {
 		if _, err := tenant.ResolveScope(ctx, "", companyID); err != nil {
-			return plugincaps.JournalPostResult{Posted: false, ValidationErrors: []string{err.Error()}}, nil
+			return plugincaps.JournalPostResult{Posted: false, ValidationErrors: []string{apperr.ClientMessage(err)}}, nil
 		}
 		decimals, err := plugincaps.CompanyDecimals(ctx, p.repo, companyID)
 		if err != nil {
@@ -204,7 +204,7 @@ func (p *postPort) PostJournalEntry(ctx context.Context, req plugincaps.JournalE
 		if apperr.IsBadRequest(err) || apperr.IsForbidden(err) || apperr.IsNotFound(err) || apperr.IsConflict(err) {
 			return plugincaps.JournalPostResult{
 				Posted:           false,
-				ValidationErrors: []string{err.Error()},
+				ValidationErrors: []string{apperr.ClientMessage(err)},
 			}, nil
 		}
 		return plugincaps.JournalPostResult{Posted: false}, err

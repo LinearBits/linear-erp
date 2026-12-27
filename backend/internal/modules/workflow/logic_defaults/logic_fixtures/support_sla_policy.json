@@ -7,6 +7,7 @@
       "priority": "urgent",
       "category": "outage",
       "customer_tier": "standard",
+      "customer_status": "active",
       "channel": "portal"
     },
     "expected": {
@@ -23,6 +24,7 @@
       "priority": "high",
       "category": "billing",
       "customer_tier": "standard",
+      "customer_status": "active",
       "channel": "email"
     },
     "expected": {
@@ -33,12 +35,13 @@
   },
   {
     "name": "vip_customer",
-    "label": "VIP customer SLA",
-    "description": "VIP customers receive expedited 2h response and 12h resolution targets.",
+    "label": "Loyalty tier named vip",
+    "description": "The example gives the loyalty tier vip a 2h response and a 12h resolution target. Read customer_status to give them to customers whose status is VIP.",
     "input": {
       "priority": "normal",
       "category": "general",
       "customer_tier": "vip",
+      "customer_status": "active",
       "channel": "email"
     },
     "expected": {
@@ -55,7 +58,25 @@
       "priority": "normal",
       "category": "general",
       "customer_tier": "standard",
+      "customer_status": "active",
       "channel": "web"
+    },
+    "expected": {
+      "first_response_hours": 24,
+      "resolution_hours": 72,
+      "escalation_role": "supervisor"
+    }
+  },
+  {
+    "name": "vip_status",
+    "label": "Customer with the status VIP",
+    "description": "The example does not look at the status you gave a customer, so a VIP gets the standard targets until your own rule reads customer_status.",
+    "input": {
+      "priority": "normal",
+      "category": "general",
+      "customer_tier": "",
+      "customer_status": "vip",
+      "channel": "email"
     },
     "expected": {
       "first_response_hours": 24,

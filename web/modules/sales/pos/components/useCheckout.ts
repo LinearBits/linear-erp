@@ -4,6 +4,7 @@ import type { ErpRecord } from '@erp/kit/entity';
 import { linePicksText } from '@erp/kit/trackingPicks';
 import { callErpFunction } from '@erp-platform/api/client';
 import { ErpApiError } from '@erp-platform/api/http';
+import { ruleBehind } from '@erp-platform/api/ruleRefusal';
 import { invalidateErpResources } from '@erp-platform/api/useErpResource';
 import {
   approvalNeedFrom,
@@ -37,6 +38,7 @@ import type { KitchenSettlement } from '../lib/posHospitalityApi';
 import { evaluatePosCheckoutValidate } from '../lib/posPolicies';
 import {
   buildCheckoutPayload,
+  paymentAmounts,
   tenderLines,
   type TenderEntry,
   type TenderSummary,
@@ -215,17 +217,21 @@ export function useCheckout({
 
   /**
    * Asks the server, as payment opens, whether this discount needs a manager and
-   * whether a cart past the stock last seen may be sold. No answer (offline, an
-   * older server) asks nothing: checkout decides again.
+   * whether a cart past the stock last seen may be sold; and, for a way to pay the
+   * cashier picks, whether a rule of the company refuses the sale. No answer
+   * (offline, an older server) asks nothing: checkout decides again.
    */
-  const askAhead = async () => {
+  const askAhead = async (method?: TenderEntry['method']) => {
     const turn = (asked.current += 1);
-    if (!totals || (totals.discount <= 0 && !shortOfStock)) return;
+    if (!totals || (!method && totals.discount <= 0 && !shortOfStock)) return;
     const request = requestFor([], NOTHING_PAID, '', 0);
     if (!request) return;
     let need: ApprovalNeed | null;
     try {
-      const answer = await callErpFunction('checkSaleApproval', request);
+      const answer = await callErpFunction('checkSaleApproval', {
+        ...request,
+        ...(method ? { payment_method: method } : {}),
+      });
       const blocked = saleBlocked(answer);
       if (blocked && asked.current === turn) setPayError(blocked);
       need = saleApprovalNeed(answer);
@@ -334,10 +340,12 @@ export function useCheckout({
       scope = captureOfflineQueueScope();
       const policy = await evaluatePosCheckoutValidate({
         itemCount: itemsInCart(lines),
-        cartTotal: totals.total,
-        paymentMethod: entries.length > 1 ? 'split' : (entries[0]?.method ?? 'cash'),
-        amountReceived: summary.paid,
+        cartTotal: roundMoney(totals.total - summary.giftCards - summary.loyalty, decimals),
+        paymentMethod: String(payload['payment_method']),
+        amountReceived: Number(payload['amount_received']),
         customerId: customerId || undefined,
+        channel: onlineOrder ? 'web' : 'pos',
+        paymentAmounts: paymentAmounts(entries, summary.change, decimals),
       });
       if (policy && !policy.valid) {
         setPayError(
@@ -384,10 +392,8 @@ export function useCheckout({
     } catch (err) {
       const refused =
         err instanceof ErpApiError &&
-        err.status >= 400 &&
-        err.status < 500 &&
-        err.status !== 408 &&
-        err.status !== 429;
+        (ruleBehind(err.details) !== null ||
+          (err.status >= 400 && err.status < 500 && err.status !== 408 && err.status !== 429));
       const message = errorText(err, 'The sale was not completed.');
       const details =
         err instanceof ErpApiError && err.details && typeof err.details === 'object'
@@ -526,6 +532,11 @@ export function useCheckout({
       setPayError(null);
       setApproval(null);
       void askAhead();
+    },
+    /** The way to pay on screen, asked about before a card is charged. */
+    payBy: (method: TenderEntry['method']) => {
+      setPayError(null);
+      void askAhead(method);
     },
     dropApproval: () => {
       asked.current += 1;

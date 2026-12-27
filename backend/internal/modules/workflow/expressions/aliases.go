@@ -22,8 +22,8 @@ type studioAliases struct {
 // recordAliases builds the studio template aliases from a trigger's outputs
 // (or, in a preview, from the flat sample context). The triggering record is
 // the payload map; id is filled from entityId when the payload has none, and
-// is an empty string when the run has no record at all (a manual, scheduled
-// or webhook run). user describes the person who caused the event, never the
+// is an empty string when the run has no record at all (a scheduled or webhook
+// run, or one started by hand for no record: see WithRecord). user describes the person who caused the event, never the
 // record: user.id is actorId, and user.email and user.name are filled only
 // from the explicit actorEmail and actorName outputs. Every advertised key
 // (entity.id, user.*, tenant.*) is always present, so a picker chip resolves

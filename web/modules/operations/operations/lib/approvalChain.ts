@@ -45,6 +45,8 @@ interface Decision {
 }
 
 export interface ChainProgress {
+  /** The chain, or what made one for this request: `workflow:<id>`, `rule:<key>`, `default:<kind>`. */
+  readonly chainId: string;
   readonly chainName: string;
   readonly byChain: boolean;
   readonly stages: readonly StageView[];
@@ -81,6 +83,14 @@ export function approverLabel(approver: Row | string): string {
   }
   if (text(approver['type']) === 'user') return 'A named person';
   return text(approver['name']) || humanize(text(approver['role'])) || 'Approver';
+}
+
+/** Who may decide a stage: a rule can name several people, and any of them may. */
+function stageApprovers(stage: Row): string {
+  const approver = stage['approver'];
+  if (typeof approver === 'string') return approver;
+  const others = Array.isArray(stage['others']) ? (stage['others'] as unknown[]) : [];
+  return [approver, ...others].map((one) => approverLabel(record(one))).join(' or ');
 }
 
 function readDecisions(row: Row): Decision[] {
@@ -137,12 +147,11 @@ export function readChainProgress(row: Row, now: Date): ChainProgress {
     else if (status === 'cancelled')
       state = number < closedAt ? 'done' : number === closedAt ? 'cancelled' : 'waiting';
     else state = number < level ? 'done' : number === level ? 'current' : 'waiting';
-    const approver = stage['approver'];
     const isCurrent = state === 'current';
     return {
       number,
       name: text(stage['name']) || `Stage ${number}`,
-      approver: typeof approver === 'string' ? approver : approverLabel(record(approver)),
+      approver: stageApprovers(stage),
       required: Math.max(1, num(stage['required_approvals']) || 1),
       approvals: decisions.filter((d) => d.stage === number && d.decision === 'approved').length,
       state,
@@ -154,6 +163,7 @@ export function readChainProgress(row: Row, now: Date): ChainProgress {
   });
 
   return {
+    chainId: byChain ? text(snap['id']) : '',
     chainName: byChain ? text(snap['name']) || 'Approval chain' : '',
     byChain,
     stages: views,

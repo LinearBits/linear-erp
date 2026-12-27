@@ -16,7 +16,9 @@ func RegisterFunctions(registry *functions.Registry, svc *Service) {
 	functions.RegisterTyped(registry, "planReplenishment", svc.PlanReplenishment,
 		functions.WithPermission("forecastmodel", plugincaps.ActionView), functions.WithReadOnly(), functions.WithBranchChoice())
 	functions.RegisterTyped(registry, "trainForecastModel", svc.TrainForecastModel,
-		functions.WithPermission("forecastmodel", plugincaps.ActionEdit))
+		functions.WithPermission("forecastmodel", plugincaps.ActionEdit),
+		functions.WithLifecycle(functions.Lifecycle{Entity: "forecastModel"}))
 	functions.RegisterTyped(registry, "publishForecast", svc.PublishForecast,
-		functions.WithPermission("forecastmodel", plugincaps.ActionEdit))
+		functions.WithPermission("forecastmodel", plugincaps.ActionEdit),
+		functions.WithLifecycle(functions.Lifecycle{Entity: "forecastModel", Verb: "publish"}))
 }

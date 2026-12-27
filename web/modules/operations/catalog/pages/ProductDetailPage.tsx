@@ -10,7 +10,7 @@ import { chromeText, cn, focusRing, Skeleton } from '@linearbits/sdk/ui';
 import { erpModulePath } from '@erp/erpPaths';
 import { labelFields, pickRecordLabel } from '@erp/kit/entity';
 import { oldestRead } from '@erp/kit/format';
-import { isBackendOn, marginPercent, num, stockHealth, str } from '@erp/kit/supplyStock';
+import { isBackendOn, marginPercent, num, str } from '@erp/kit/supplyStock';
 import { callErpFunction, fetchEntitiesById, listEntities } from '@erp-platform/api/client';
 import { invalidateErpResources, useErpResource } from '@erp-platform/api/useErpResource';
 import { useErpBootstrap, useErpCan, useErpCurrency } from '@erp/hooks/useErpSession';
@@ -18,7 +18,7 @@ import { useQueryParam } from '@erp/hooks/useQueryParam';
 import { ArchivedRibbon } from '@erp/components/ArchivedRibbon';
 import { ButtonLink } from '@erp/components/ButtonLink';
 import { KpiStripSkeleton, LoadFailed as RefreshFailed } from '@erp/components/CommerceBlocks';
-import { RecordAutomationsButton } from '@erp/components/EntityAutomations';
+import { RecordAutomationBar } from '@erp/components/RecordAutomationBar';
 import { ErpPage } from '@erp/components/ErpPage';
 import { LoadFailed } from '@erp/components/HubParts';
 import { usePageKeys } from '@erp/components/pageKeys';
@@ -28,6 +28,7 @@ import { RefreshButton } from '@erp/components/RefreshButton';
 import { RecordActions, RecordTab, useRecordTabs } from '@erp/components/RecordExtensions';
 import { RecordTemplateButton } from '@erp/components/RecordTemplateButton';
 import { Segments } from '@erp/components/Segments';
+import { listedHealth, lowItem } from '../lib/lowStock';
 import { holdsStock, isBundle, productTab, PRODUCT_TABS } from '../lib/product';
 import {
   ProductFigures,
@@ -36,6 +37,7 @@ import {
   type Navigation,
   type QuickStats,
 } from './ProductDetailHeader';
+import { useProductLowStock } from './ProductDetailParts';
 import { ProductMovementsTab } from './ProductMovementsTab';
 import { ProductOverviewTab } from './ProductOverviewTab';
 import { ProductPartsTab } from './ProductPartsTab';
@@ -54,6 +56,7 @@ const PRODUCT_FIELDS = [
   'cost_price',
   'msrp',
   'min_price',
+  'tax_category',
   'tax_rate',
   'image_url',
   'description',
@@ -81,6 +84,7 @@ const panelReads = (id: string) => [
   `entity:Product:history:${id}`,
   `product-parts:${id}`,
   `entity:StockLevel:product:${id}`,
+  `entity:StockLevel:low-stock:product:${id}`,
   `entity:StockMovement:product:${id}:`,
   `entity:ProductVariant:of:${id}:`,
   `entity:PriceHistory:product:${id}`,
@@ -131,6 +135,7 @@ export default function ProductDetailPage() {
         signal,
       }).then((page) => page.total),
   );
+  const lowStock = useProductLowStock(id, showStock && id !== '');
   const p = product.data;
   const refIds = p
     ? ([
@@ -230,7 +235,11 @@ export default function ProductDetailPage() {
   const s = stats.data;
   const unit = str(s?.unit) || str(p['unit_of_measure']);
   const stocked = holdsStock(p);
-  const health = stockHealth(num(s?.stockQty), num(p['reorder_level']));
+  const health = listedHealth(
+    num(s?.stockQty),
+    num(p['reorder_level']),
+    lowItem(lowStock, () => true),
+  );
   const stockVisible = showStock && stocked;
   const movementsVisible = stockVisible && can('stockmovement:view');
   const go = (target: string | undefined) => {
@@ -287,7 +296,6 @@ export default function ProductDetailPage() {
             </ButtonLink>
           )}
           <RecordActions entity="Product" record={p} onChanged={reload} />
-          <RecordAutomationsButton entity="Product" recordId={id} recordLabel={name} record={p} />
           <RecordTemplateButton entity="Product" record={p} />
           <RefreshButton
             loading={product.loading || stats.loading}
@@ -321,6 +329,7 @@ export default function ProductDetailPage() {
         )}
 
         <ArchivedRibbon record={p} />
+        <RecordAutomationBar entity="Product" recordId={id} recordLabel={name} record={p} />
         <ProductSummary
           product={p}
           categoryName={refs.data?.get('Category')}

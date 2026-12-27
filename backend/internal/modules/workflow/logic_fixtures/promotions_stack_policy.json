@@ -4,6 +4,7 @@
     "label": "Two promotions, 20% off in total",
     "description": "Two ordinary promotions within the cap may stack.",
     "input": {
+      "combination": "combinable",
       "promo_count": 2,
       "has_exclusive": false,
       "total_discount_pct": 20
@@ -56,6 +57,21 @@
     },
     "expected": {
       "allowed": true
+    }
+  },
+  {
+    "name": "not_combinable_blocked",
+    "label": "A promotion that does not combine with others",
+    "description": "One of the promotions is not marked to combine, so only the best one counts.",
+    "input": {
+      "combination": "not_combinable",
+      "promo_count": 2,
+      "has_exclusive": false,
+      "total_discount_pct": 20
+    },
+    "expected": {
+      "allowed": false,
+      "rejection_reason": "One of these promotions does not combine with others"
     }
   }
 ]

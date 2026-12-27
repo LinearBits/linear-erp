@@ -14,19 +14,27 @@ export type Method = TenderEntry['method'];
 /** What a customer who may buy on account owes, their limit, and what it still leaves. */
 export interface TillAccount {
   readonly owes: number;
-  readonly limit: number;
-  readonly left: number;
+  /** Null for a customer without a limit. */
+  readonly limit: number | null;
+  /** Null when the company's own credit rule decides that at checkout. */
+  readonly left: number | null;
 }
 
 /** The customer's account at the till, or null when they may not buy on account (checkout's rule). */
 export function tillAccount(
   customer: Readonly<ErpRecord> | null | undefined,
   decimals: number,
+  creditRule = false,
 ): TillAccount | null {
   const limit = Number(customer?.['credit_limit']);
-  if (customer?.['allow_credit'] !== true || !(limit > 0)) return null;
+  const hasLimit = limit > 0;
+  if (customer?.['allow_credit'] !== true || !(hasLimit || creditRule)) return null;
   const owes = roundMoney(Number(customer['account_balance']) || 0, decimals);
-  return { owes, limit, left: Math.max(0, roundMoney(limit - owes, decimals)) };
+  return {
+    owes,
+    limit: hasLimit ? limit : null,
+    left: creditRule ? null : Math.max(0, roundMoney(limit - owes, decimals)),
+  };
 }
 
 /**

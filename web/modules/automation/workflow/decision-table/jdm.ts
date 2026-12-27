@@ -1,25 +1,8 @@
 import { objects, record, text } from '../lib/value';
-import {
-  cellText,
-  formulaOf,
-  formulaText,
-  isExactNumber,
-  isFormula,
-  listItem,
-  MAX_NUMBER_DIGITS,
-  NUMBER_TEXT,
-  searchText,
-  splitList,
-  unquoted,
-} from './cells';
-import {
-  CONDITION_OPS,
-  parseDecisionTableDoc,
-  type ConditionOp,
-  type DecisionCellCondition,
-  type DecisionRuleRow,
-  type DecisionTableDoc,
-} from './model';
+import { formulaText } from './cells';
+import { conditionSource, readCondition, type DecisionCellCondition } from './conditions';
+import { answerSource, FIELD, isField, literalText, reservedPart } from './literals';
+import { parseDecisionTableDoc, type DecisionRuleRow, type DecisionTableDoc } from './model';
 
 /**
  * The codec between the editor's grid and the document the backend stores,
@@ -27,15 +10,9 @@ import {
  * one decision table node and a response node.
  *
  * A grid cell becomes an expression of the rule engine. A condition tests the
- * column's field (`>= 100`, `== "gold"`, `in ["US", "CA"]`,
- * `contains($, "PRO")`, or nothing for any value) and an output is a literal.
- * A formula cell holds an expression of the engine as it is written and is
- * stored and read back unchanged: any stored cell the grid has no condition
- * or literal for opens as one.
- * The engine reads no escapes inside a text literal, so text is quoted with
- * whichever of `"`, `'` and `` ` `` it does not hold. It also takes a column's
- * field as an expression, so a name it would compute (`a-b`) or cannot read
- * (`in`, `1st`) is refused rather than stored as a column that never matches.
+ * column's field (see `conditions.ts`) and an answer is a literal, or a formula
+ * kept as it is written. Any stored condition the grid has no words for opens
+ * as an expression of the engine, and is stored and read back unchanged.
  */
 
 export interface JdmDocument {
@@ -52,90 +29,12 @@ const REQUEST_NODE = 'inputNode';
 const TABLE_NODE = 'decisionTableNode';
 const RESPONSE_NODE = 'outputNode';
 const TABLE_KEYS: ReadonlySet<string> = new Set(['hitPolicy', 'inputs', 'outputs', 'rules']);
-const FIELD = /^[A-Za-z_][A-Za-z0-9_]*(\.[A-Za-z_][A-Za-z0-9_]*)*$/;
-const RESERVED: ReadonlySet<string> = new Set(['true', 'false', 'null', 'and', 'or', 'not', 'in']);
-const KEYWORDS: ReadonlySet<string> = new Set(['true', 'false', 'null']);
-const ORDERING: ReadonlySet<ConditionOp> = new Set<ConditionOp>(['>', '>=', '<', '<=']);
-
-const reservedPart = (field: string) => field.split('.').find((part) => RESERVED.has(part));
-const isField = (field: string) => FIELD.test(field) && reservedPart(field) === undefined;
-const opLabel = (op: ConditionOp) => CONDITION_OPS.find((o) => o.value === op)?.label ?? op;
 
 /** `ids` when each row has one of its own, otherwise the rows numbered. */
 function rowIds(ids: readonly string[], prefix: string): readonly string[] {
   const own = ids.every((id) => id !== '') && new Set(ids).size === ids.length;
   return own ? ids : ids.map((_, index) => `${prefix}_${index + 1}`);
 }
-
-function textSource(value: string): string {
-  if (!value.includes('"')) return `"${value}"`;
-  if (!value.includes("'")) return `'${value}'`;
-  if (!value.includes('`') && !value.includes('${')) return `\`${value}\``;
-  throw new Error('text holding every kind of quote mark cannot be stored.');
-}
-
-function literalSource(raw: string): string {
-  const value = raw.trim();
-  if (KEYWORDS.has(value)) return value;
-  if (!NUMBER_TEXT.test(value)) return textSource(unquoted(value));
-  if (!isExactNumber(value)) {
-    throw new Error(
-      `${value} has more than ${MAX_NUMBER_DIGITS} digits, more than a number keeps exactly. Shorten it, or put it in double quotes if it is text, like an ID.`,
-    );
-  }
-  return value;
-}
-
-function conditionSource(cell: DecisionCellCondition | undefined): string {
-  if (!cell || cell.op === 'any') return '';
-  if (cell.op === 'expr') {
-    if (cell.value.trim() === '') {
-      throw new Error('type the formula, or set the condition to Any.');
-    }
-    return cell.value;
-  }
-  if (cell.op === 'in') {
-    const items = splitList(cell.value);
-    if (items.length === 0) {
-      throw new Error('list the values to match, separated by commas.');
-    }
-    return `in [${items.map(literalSource).join(', ')}]`;
-  }
-  const value = cell.value.trim();
-  if (value === '') {
-    throw new Error('add a value to compare with, or set the condition to Any.');
-  }
-  if (cell.op === 'contains') return `contains($, ${textSource(unquoted(value))})`;
-  if (ORDERING.has(cell.op) && !NUMBER_TEXT.test(value)) {
-    throw new Error(`${opLabel(cell.op)} compares numbers, and ${value} is not one.`);
-  }
-  return `${cell.op} ${literalSource(value)}`;
-}
-
-function outputSource(raw: string): string {
-  if (isFormula(raw)) {
-    const formula = formulaOf(raw);
-    if (formula.trim() === '') throw new Error('type the formula after =, or clear the cell.');
-    return formula;
-  }
-  return raw.trim() === '' ? '' : literalSource(raw);
-}
-
-const problemOf = (read: () => string): string | null => {
-  try {
-    read();
-    return null;
-  } catch (err) {
-    return err instanceof Error ? err.message : String(err);
-  }
-};
-
-/** Why a condition cell cannot be stored as it stands, as a sentence for the cell, or null. */
-export const conditionProblem = (cell: DecisionCellCondition | undefined) =>
-  problemOf(() => conditionSource(cell));
-
-/** Why an output cell cannot be stored as it stands, or null. */
-export const outputProblem = (raw: string) => problemOf(() => outputSource(raw));
 
 /** `read`, with what it throws said of the cell at `where`. */
 function at(where: string, read: () => string): string {
@@ -210,85 +109,11 @@ export function tableNodeContent(doc: DecisionTableDoc): Record<string, unknown>
       rule[column.id] = at(where(column.field), () => conditionSource(row.when[column.field]));
     }
     for (const column of outputs) {
-      rule[column.id] = at(where(column.field), () => outputSource(row.then[column.field] ?? ''));
+      rule[column.id] = at(where(column.field), () => answerSource(row.then[column.field] ?? ''));
     }
     return rule;
   });
   return { hitPolicy: doc.hitPolicy, inputs, outputs, rules };
-}
-
-/** The text inside a text literal of the engine, or null when `source` is not one. */
-function textOf(raw: string): string | null {
-  const source = raw.trim();
-  const quote = source.charAt(0);
-  if (source.length < 2 || !`"'\``.includes(quote) || !source.endsWith(quote)) return null;
-  const inner = source.slice(1, -1);
-  return inner.includes(quote) || (quote === '`' && inner.includes('${')) ? null : inner;
-}
-
-/** The cell text for a literal of the engine, or null when `source` is anything else. */
-function literalText(raw: string): string | null {
-  const source = raw.trim();
-  if (KEYWORDS.has(source) || NUMBER_TEXT.test(source)) return source;
-  const value = textOf(source);
-  return value === null ? null : cellText(value);
-}
-
-const LIST_ITEM = /^\s*("[^"]*"|'[^']*'|`[^`]*`|[^,"'`\s][^,"'`]*?)\s*(,|$)/s;
-
-function literalList(source: string): string[] | null {
-  const items: string[] = [];
-  let rest = source;
-  while (rest.trim() !== '') {
-    const match = LIST_ITEM.exec(rest);
-    const item = match ? literalText(match[1] ?? '') : null;
-    if (!match || item === null) return null;
-    items.push(item);
-    rest = rest.slice(match[0].length);
-    if (match[2] === ',' && rest.trim() === '') return null;
-  }
-  return items;
-}
-
-/** A list cell for the items, when the cell reads back as the same items. */
-function listCondition(items: readonly string[] | null): DecisionCellCondition | null {
-  if (!items || items.length === 0) return null;
-  const shown = items.map(listItem);
-  const value = shown.join(', ');
-  const back = splitList(value);
-  const faithful = back.length === shown.length && back.every((item, i) => item === shown[i]);
-  return faithful ? { op: 'in', value } : null;
-}
-
-const COMPARISON = /^(==|!=|>=|<=|>|<)(.*)$/s;
-const IN_LIST = /^in\s*\[(.*)\]$/s;
-const CONTAINS = /^contains\(\s*\$\s*,(.*)\)$/s;
-
-/** The grid condition for a test of the engine, or null when it is one only a formula cell holds. */
-function conditionOf(raw: string): DecisionCellCondition | null {
-  const source = raw.trim();
-  if (source === '') return { op: 'any', value: '' };
-  const contains = CONTAINS.exec(source);
-  if (contains) {
-    const part = textOf(contains[1] ?? '');
-    return part === null ? null : { op: 'contains', value: searchText(part) };
-  }
-  const list = IN_LIST.exec(source);
-  if (list) return listCondition(literalList(list[1] ?? ''));
-  const comparison = COMPARISON.exec(source);
-  if (comparison) {
-    const op = comparison[1] as ConditionOp;
-    const value = literalText(comparison[2] ?? '');
-    if (value === null || (ORDERING.has(op) && !NUMBER_TEXT.test(value))) return null;
-    return { op, value };
-  }
-  // A bare literal tests equality and a bare list membership.
-  const items = literalList(source);
-  if (!items || items.length === 0 || items.includes('null')) return null;
-  const [only] = items;
-  return items.length === 1 && only !== undefined
-    ? { op: '==', value: only }
-    : listCondition(items);
 }
 
 interface StoredColumn {
@@ -407,7 +232,7 @@ export function tableFromContent(
     for (const column of inputs) {
       const source = cellSource(rule[column.id]);
       if (source === null) return notText(column);
-      when[column.field] = conditionOf(source) ?? { op: 'expr', value: source };
+      when[column.field] = readCondition(source) ?? { op: 'expr', value: source };
     }
     const then: Record<string, string> = {};
     for (const column of outputs) {

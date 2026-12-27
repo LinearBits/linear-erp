@@ -9,9 +9,12 @@ import (
 
 	workflowbundle "github.com/LinearBits/linear-erp/internal/modules/workflow/logic/bundle"
 	decisiontable "github.com/LinearBits/linear-erp/internal/modules/workflow/service/decision_table"
+	wftypes "github.com/LinearBits/linear-erp/internal/modules/workflow/types"
 	apperr "github.com/LinearBits/linear-erp/internal/platform/errors"
 	"github.com/LinearBits/linear-erp/internal/platform/logging"
 	plogic "github.com/LinearBits/linear-erp/internal/platform/logic"
+	"github.com/LinearBits/linear-erp/internal/platform/logicengine/runner"
+	"github.com/LinearBits/linear-erp/internal/platform/rulehooks"
 )
 
 const (
@@ -20,7 +23,7 @@ const (
 	// logic_executions (migration 000143: 'pending','running','success','error',
 	// 'skipped'). "success"/"error" are the only terminal values the constraint
 	// accepts — using "completed" here silently fails the INSERT (see the error
-	// surfacing in recordLogicExecutionFull below).
+	// surfacing in recordLogicExecution).
 	logicStatusOK    = "success"
 	logicStatusError = "error"
 )
@@ -36,7 +39,8 @@ const (
 // FallbackUsed.
 func (s *Service) ExecuteLogic(ctx context.Context, logicKey string, req ExecuteLogicRequest) (*SimulateLogicResponse, error) {
 	start := time.Now()
-	if s.hooks.CatalogEntryByKey(logicKey) == nil {
+	entry := s.hooks.CatalogEntryByKey(logicKey)
+	if entry == nil {
 		return nil, s.hooks.ErrNotFound()
 	}
 
@@ -72,12 +76,48 @@ func (s *Service) ExecuteLogic(ctx context.Context, logicKey string, req Execute
 	}
 
 	status := logicStatusOK
-	if resp.Error != "" || len(resp.Output) == 0 {
+	if resp.Error != "" || (len(resp.Output) == 0 && !entry.MayBeSilent) {
 		status = logicStatusError
 	}
-	s.recordLogicExecutionFull(ctx, logicKey, src.WorkflowID, tableID, input, resp.Output, status, resp.Error, resp.Trace, durationMs)
-
+	if !req.RequirePublished {
+		// Trying a draft decides nothing.
+		return resp, nil
+	}
+	about := recordOf(ctx, entry, src.Tier, req.About, input)
+	store := func() {
+		s.recordLogicExecution(ctx, &LogicExecution{
+			LogicKey: logicKey, WorkflowID: src.WorkflowID, DecisionTableID: tableID,
+			EntityType: about.Entity, EntityID: about.ID,
+			Status: status, Error: resp.Error, DurationMs: durationMs,
+		}, input, resp.Output, resp.Trace)
+	}
+	if status == logicStatusOK && req.Keep != nil {
+		req.Keep(resp.Output, store)
+		return resp, nil
+	}
+	store()
 	return resp, nil
+}
+
+// recordOf is the record a decision of the rule from tier is kept with: the one
+// the caller names, else the one the rule is told. Nobody acts on the standard
+// version of a rule that is an example, so it decides about no record.
+func recordOf(ctx context.Context, entry *CatalogEntry, tier string, named RecordRef, input map[string]any) RecordRef {
+	if named.ID != "" {
+		return named
+	}
+	subject, decides := runner.SubjectOf(ctx)
+	if !decides || entry == nil || (entry.Example && tier == wftypes.TemplateScopePlatform) {
+		return RecordRef{}
+	}
+	entity, id := subject.Entity, subject.ID
+	if id == "" && entry.RecordOf != nil {
+		entity, id = entry.RecordOf(input)
+	}
+	if id == "" {
+		return RecordRef{}
+	}
+	return RecordRef{Entity: rulehooks.RecordName(entity), ID: id}
 }
 
 // sourceLookupError reports why an evaluation has no source. A rule that is
@@ -176,20 +216,22 @@ func (s *Service) evaluateTable(
 	return resp
 }
 
-// DecisionPathStep is one step a decision ran, without its data: what a
-// stored execution keeps of the engine's trace to say which rows matched and
-// which branches were taken.
+// DecisionPathStep is one step a decision ran: what a stored execution keeps
+// of the engine's trace to say which rows matched, which branches were taken
+// and what came out.
 type DecisionPathStep struct {
-	NodeID       string   `json:"nodeId"`
-	Name         string   `json:"name"`
-	Type         string   `json:"type"`
-	Order        int      `json:"order"`
-	MatchedRules []string `json:"matchedRules,omitempty"`
-	Branches     []string `json:"branches,omitempty"`
+	NodeID       string               `json:"nodeId"`
+	Name         string               `json:"name"`
+	Type         string               `json:"type"`
+	Order        int                  `json:"order"`
+	MatchedRules []string             `json:"matchedRules,omitempty"`
+	Branches     []string             `json:"branches,omitempty"`
+	Changed      []plogic.FieldChange `json:"changed,omitempty"`
 }
 
-// DecisionPath is the trace of a decision reduced to its path: the input and
-// output of each step are left out, since the execution records them once.
+// DecisionPath is the trace of a decision reduced to its path: of the input
+// and output of each step only the difference stays, since the execution
+// records both once.
 func DecisionPath(trace []plogic.TraceStep) []DecisionPathStep {
 	out := make([]DecisionPathStep, 0, len(trace))
 	for _, step := range trace {
@@ -200,6 +242,7 @@ func DecisionPath(trace []plogic.TraceStep) []DecisionPathStep {
 			Order:        step.Order,
 			MatchedRules: step.MatchedRules,
 			Branches:     step.Branches,
+			Changed:      withoutSecrets(step.Changes()),
 		})
 	}
 	return out

@@ -92,6 +92,9 @@ func (s *Service) CopyLink(ctx context.Context, id string, readable Readable) (l
 				 WHERE tenant_id = $1 AND id = $2`, scope.TenantID, id, scope.UserID, s.now()); err != nil {
 				return err
 			}
+			if err := announceDecided(ctx, request, statusCompleted); err != nil {
+				return err
+			}
 		}
 		until = s.now().Add(signedlink.Lifetime)
 		link = PublicCopiesPath + url.PathEscape(scope.TenantID) + "/" + url.PathEscape(scope.CompanyID) + "/" + url.PathEscape(id) +

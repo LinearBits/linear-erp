@@ -7,9 +7,11 @@ import (
 
 	"github.com/LinearBits/linear-erp/internal/modules/pos/service"
 	"github.com/LinearBits/linear-erp/internal/modules/pos/service/postest"
+	"github.com/LinearBits/linear-erp/internal/pkg/possettings"
 	"github.com/LinearBits/linear-erp/internal/platform/crud"
 	"github.com/LinearBits/linear-erp/internal/platform/functions"
 	"github.com/LinearBits/linear-erp/internal/platform/logicengine/runner"
+	"github.com/LinearBits/linear-erp/internal/platform/plugincaps"
 	"github.com/LinearBits/linear-erp/internal/platform/tenant"
 	"github.com/LinearBits/linear-erp/internal/testutil"
 )
@@ -83,5 +85,50 @@ func TestPOSFunctions_EvaluateDiscountApproval(t *testing.T) {
 	}
 	if out == nil {
 		t.Fatal("expected map response")
+	}
+}
+
+// limitedSalesPolicy approves a discount up to the limit it was told.
+type limitedSalesPolicy struct{ plugincaps.SalesPolicyPort }
+
+func (limitedSalesPolicy) EvaluateDiscountApproval(ctx context.Context, pct float64, _ string, _ float64) plugincaps.DiscountApprovalResult {
+	limit, known := plugincaps.DiscountLimitFromContext(ctx)
+	return plugincaps.DiscountApprovalResult{AutoApprove: known && pct <= limit, RequiresManager: !known || pct > limit, UsedLogic: true}
+}
+
+// The preview is told the limit the sale will hold the discount to: the role's
+// own, or the one in Settings → POS.
+func TestPOSFunctions_DiscountPreviewKnowsThePersonsLimit(t *testing.T) {
+	for _, tc := range []struct {
+		role  string
+		saved any
+		pct   float64
+		free  bool
+	}{
+		{"pos_cashier", nil, 5, true},
+		{"pos_cashier", nil, 15, false},
+		{"pos_cashier", 20.0, 15, true},
+		{"tenant_admin", nil, 90, true},
+	} {
+		repo := testutil.NewMockEntityRepository()
+		if tc.saved != nil {
+			repo.Seed("SystemSetting", map[string]any{
+				"id": "cap", "tenant_id": "t1", "company_id": "c1", "category": possettings.Category,
+				"setting_key": possettings.KeyMaxDiscountPctCashier, "setting_value": tc.saved,
+			})
+		}
+		deps := posTestDeps(crud.NewCRUDPort(repo))
+		deps.Registry.Register(plugincaps.CapSalesPolicy, limitedSalesPolicy{})
+		reg := functions.NewRegistry()
+		service.RegisterFunctions(reg, service.NewService(deps, postest.NewRepository(repo)), deps)
+		ctx := tenant.WithScope(context.Background(), tenant.Scope{TenantID: "t1", CompanyID: "c1", UserID: "u1", Role: tc.role})
+		payload, _ := json.Marshal(map[string]any{"discount_pct": tc.pct, "role": tc.role, "sale_total": 200})
+		out, err := reg.Dispatch(ctx, "evaluateDiscountApproval", payload)
+		if err != nil {
+			t.Fatal(err)
+		}
+		if m := out.(map[string]any); m["auto_approve"] != tc.free || m["requires_manager"] == tc.free {
+			t.Errorf("%s giving %v%% with a saved limit of %v: %v", tc.role, tc.pct, tc.saved, m)
+		}
 	}
 }

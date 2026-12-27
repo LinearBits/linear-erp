@@ -50,6 +50,9 @@ type Params struct {
 	// sale booked on a session that closed after it was queued.
 	QueuedAt *time.Time
 	LateSale bool
+	// Objections collects what rules of the company say against a sale an
+	// offline till has made already; nil for a sale they can still refuse.
+	Objections *[]types.RuleObjection
 	// CartTabID is the POS cart tab the sale was rung up in; its stock holds
 	// are consumed first (plugincaps.POSHoldReference).
 	CartTabID   string
@@ -58,7 +61,10 @@ type Params struct {
 	// SalesRepID is the employee named as having sold it; empty, the cashier did.
 	SalesRepID   string
 	AmountToAcct decimal.Decimal
-	TipAmount    decimal.Decimal
+	// CreditRuledAt is what the customer owed when the company's own credit
+	// rule let AmountToAcct through; nil when their credit limit decides.
+	CreditRuledAt *float64
+	TipAmount     decimal.Decimal
 	// Tenders are the server-resolved tender lines (net of change) summing to
 	// Total+TipAmount; nil until resolveSaleTenders runs.
 	Tenders []Tender

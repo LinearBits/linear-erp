@@ -237,3 +237,23 @@ func TestValidateHTTPURL(t *testing.T) {
 		t.Fatalf("host: %v", err)
 	}
 }
+
+// A condition, a rule or a script that is given nothing to look at looks at the
+// record of its run: the event's, else the one somebody started it for.
+func TestEventPayload(t *testing.T) {
+	order := map[string]any{"total": 12.5}
+	for name, tc := range map[string]struct {
+		env  any
+		want any
+	}{
+		"an event":              {env: Env{ERPTrigger: &ERPTriggerData{Payload: order}, Record: map[string]any{"total": 1.0}}, want: 12.5},
+		"an event of no record": {env: Env{ERPTrigger: &ERPTriggerData{}}},
+		"started for a record":  {env: Env{Record: order}, want: 12.5},
+		"started for none":      {env: Env{}},
+		"no run":                {env: nil},
+	} {
+		if got := EventPayload(tc.env)["total"]; got != tc.want {
+			t.Errorf("%s: the total is %v, want %v", name, got, tc.want)
+		}
+	}
+}

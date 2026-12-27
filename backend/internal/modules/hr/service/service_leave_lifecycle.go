@@ -11,9 +11,11 @@ import (
 	"github.com/LinearBits/linear-erp/internal/modules/hr/types"
 	"github.com/LinearBits/linear-erp/internal/pkg/conv"
 	"github.com/LinearBits/linear-erp/internal/platform/approvalchain"
+	"github.com/LinearBits/linear-erp/internal/platform/crud"
 	"github.com/LinearBits/linear-erp/internal/platform/db"
 	apperr "github.com/LinearBits/linear-erp/internal/platform/errors"
 	"github.com/LinearBits/linear-erp/internal/platform/logicengine/route"
+	"github.com/LinearBits/linear-erp/internal/platform/logicinvoke"
 	"github.com/LinearBits/linear-erp/internal/platform/observability"
 	"github.com/LinearBits/linear-erp/internal/platform/tenant"
 )
@@ -23,7 +25,10 @@ type leaveRecord struct {
 	id, employeeID, leaveTypeID, status string
 	start, end                          time.Time
 	// deducted is what approval drew from the balance, per calendar year.
-	deducted map[int]float64
+	deducted  map[int]float64
+	createdAt time.Time
+	createdBy string
+	payload   map[string]any
 }
 
 // lockLeave loads a leave request of the caller's company with its row
@@ -51,7 +56,10 @@ func leaveRecordOf(row map[string]any) (leaveRecord, error) {
 		employeeID:  strings.TrimSpace(conv.AsString(row["employee_id"])),
 		leaveTypeID: strings.TrimSpace(conv.AsString(row["leave_type_id"])),
 		status:      strings.ToLower(strings.TrimSpace(conv.AsString(row["status"]))),
+		createdAt:   conv.ToTime(row["created_at"]),
+		createdBy:   strings.TrimSpace(conv.AsString(row["created_by_id"])),
 	}
+	rec.payload, _ = conv.JSONObject(row["raw_payload"])
 	rec.start, _ = mapDate(row, "start_date")
 	rec.end, _ = mapDate(row, "end_date")
 	var err error
@@ -148,7 +156,7 @@ func (s *DefaultService) ApproveLeaveRequest(
 		if err := s.refuseChainedLeaveDecision(txCtx, rec.id); err != nil {
 			return err
 		}
-		row, err = s.approveLockedLeave(txCtx, rec)
+		row, err = s.approveLockedLeave(txCtx, rec, tenant.FromContext(txCtx).UserID)
 		return err
 	})
 	if err != nil {
@@ -158,9 +166,10 @@ func (s *DefaultService) ApproveLeaveRequest(
 }
 
 // approveLockedLeave approves a pending leave request the caller has locked
-// (lockLeave): it draws the working days from the employee's balance, per
-// calendar year, and records the caller as the approver.
-func (s *DefaultService) approveLockedLeave(ctx context.Context, rec leaveRecord) (map[string]any, error) {
+// (lockLeave): it asks the company's leave rule again, draws the working days
+// from the employee's balance, per calendar year, and records who approved it
+// and the rules of the company that decided, decided before it among them.
+func (s *DefaultService) approveLockedLeave(ctx context.Context, rec leaveRecord, approver string, decided ...logicinvoke.Decision) (map[string]any, error) {
 	if rec.start.IsZero() || rec.end.IsZero() {
 		return nil, apperr.Validation("the leave request has no valid dates")
 	}
@@ -179,11 +188,22 @@ func (s *DefaultService) approveLockedLeave(ctx context.Context, rec leaveRecord
 	if days <= 0 {
 		return nil, apperr.Validation("The dates you picked are all weekends or public holidays.")
 	}
+	leaveType, err := s.leaveType(ctx, rec.leaveTypeID)
+	if err != nil {
+		return nil, err
+	}
+	ctx, decisions := logicinvoke.WithDecisions(ctx)
+	policy, err := s.leavePolicyAtApproval(ctx, rec, leavePlan{
+		employeeID: rec.employeeID, leaveType: leaveType, start: leaveDate(rec.start), end: leaveDate(rec.end), days: days, daysByYear: daysByYear,
+	})
+	if err != nil {
+		return nil, err
+	}
 	// A request spanning New Year draws each year's days from that year's
 	// balance; what was drawn is recorded for cancellation.
 	deducted := map[string]any{}
 	for _, year := range sortedYears(daysByYear) {
-		drawn, err := s.drawLeaveBalance(ctx, rec.employeeID, rec.leaveTypeID, daysByYear[year], year, lastDayIn(year, rec.end))
+		drawn, err := s.drawLeaveBalance(ctx, rec.employeeID, rec.leaveTypeID, daysByYear[year], year, lastDayIn(year, rec.end), policy.source.Own())
 		if err != nil {
 			return nil, err
 		}
@@ -191,13 +211,20 @@ func (s *DefaultService) approveLockedLeave(ctx context.Context, rec leaveRecord
 			deducted[strconv.Itoa(year)] = drawn
 		}
 	}
-	return s.leaveRequests.Update(ctx, rec.id, map[string]any{
+	changes := map[string]any{
 		"status":        "approved",
-		"approved_by":   tenant.FromContext(ctx).UserID,
+		"approved_by":   approver,
 		"approved_at":   time.Now().UTC(),
 		"days":          days,
 		"deducted_days": deducted,
-	})
+	}
+	if payload, ok := logicinvoke.PayloadWithDecisions(rec.payload, append(decided, decisions.List()...)); ok {
+		if policy.source.Own() {
+			payload["deduct_pay"] = policy.deductPay
+		}
+		changes["raw_payload"] = payload
+	}
+	return s.leaveRequests.Update(crud.WithModuleWrite(ctx), rec.id, changes)
 }
 
 // rejectLockedLeave rejects a pending leave request the caller has locked,
@@ -207,7 +234,7 @@ func (s *DefaultService) rejectLockedLeave(ctx context.Context, rec leaveRecord,
 	if reason = strings.TrimSpace(reason); reason != "" {
 		rejection = reason
 	}
-	return s.leaveRequests.Update(ctx, rec.id, map[string]any{
+	return s.leaveRequests.Update(crud.WithModuleWrite(ctx), rec.id, map[string]any{
 		"status":           "rejected",
 		"approved_by":      tenant.FromContext(ctx).UserID,
 		"approved_at":      time.Now().UTC(),
@@ -286,7 +313,7 @@ func (s *DefaultService) CancelLeaveRequest(
 		default:
 			return apperr.Validation("only pending or approved leave requests can be cancelled")
 		}
-		row, err = s.leaveRequests.Update(txCtx, rec.id, map[string]any{
+		row, err = s.leaveRequests.Update(crud.WithModuleWrite(txCtx), rec.id, map[string]any{
 			"status":        "cancelled",
 			"deducted_days": map[string]any{},
 		})

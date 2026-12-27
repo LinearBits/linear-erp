@@ -3,8 +3,10 @@ import { Controls, MiniMap, Panel, ReactFlow, useReactFlow, type Edge } from '@x
 import { cn, RADIUS_CTRL } from '@linearbits/sdk/ui';
 import { FIT_VIEW_DURATION_MS } from '@linearbits/design/canvasMetrics';
 import { CanvasDotBackground } from '@/lib/canvas/canvasDotGrid';
+import '@erp/components/canvas.css';
 import {
   layoutOrgForest,
+  ORG_LAYOUT,
   orgNodeLabel,
   orgSearchText,
   pathTo,
@@ -55,6 +57,9 @@ export function OrgCanvas({
           id: placed.id,
           type: placed.node.kind === 'person' ? 'orgPerson' : 'orgDepartment',
           position: { x: placed.x, y: placed.y },
+          // The overview map draws only cards whose size it is told.
+          initialWidth: ORG_LAYOUT.width,
+          initialHeight: ORG_LAYOUT.height,
           selected: placed.id === selectedId,
           draggable: false,
           connectable: false,
@@ -110,7 +115,7 @@ export function OrgCanvas({
   return (
     <ReactFlow<OrgFlowNode, Edge>
       style={FLOW_STYLE}
-      className="algo-canvas h-full w-full"
+      className="erp-canvas h-full w-full"
       nodes={nodes}
       edges={edges}
       nodeTypes={ORG_NODE_TYPES}

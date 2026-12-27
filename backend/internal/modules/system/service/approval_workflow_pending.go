@@ -20,24 +20,6 @@ import (
 // record list.
 const pendingApprovalsMaxIDs = 100
 
-// approvalRecordEntities is the entity each approval record type is about.
-var approvalRecordEntities = map[string]string{
-	approvalchain.RecordPurchaseOrder:       "PurchaseOrder",
-	approvalchain.RecordExpense:             "Expense",
-	approvalchain.RecordLeaveRequest:        "LeaveRequest",
-	approvalchain.RecordPayrollRun:          "PayrollRun",
-	approvalchain.RecordStockCount:          "StockCount",
-	approvalchain.RecordStockAdjustment:     "StockAdjustment",
-	approvalchain.RecordTimesheet:           "Timesheet",
-	approvalchain.RecordSalesOrder:          "SalesOrder",
-	approvalchain.RecordCustomerCreditLimit: "Customer",
-	approvalchain.RecordJournalEntry:        "JournalEntry",
-	approvalchain.RecordBudget:              "Budget",
-	approvalchain.RecordSupplierBill:        "Invoice",
-	approvalchain.RecordSupplierPayment:     "Payment",
-	approvalchain.RecordCustomerRefund:      "Payment",
-}
-
 // pendingApprovalsRequest is getPendingApprovals' payload: records of one
 // approval record type (leave_request, timesheet, …).
 type pendingApprovalsRequest struct {
@@ -96,8 +78,8 @@ func (r pendingApprovalReader) read(ctx context.Context, req pendingApprovalsReq
 		return out, apperr.ServiceUnavailable("approval requests are not available")
 	}
 	recordType := strings.ToLower(strings.TrimSpace(req.RecordType))
-	entity, ok := approvalRecordEntities[recordType]
-	if !ok {
+	entity := approvalchain.EntityOf(recordType)
+	if entity == "" {
 		return out, apperr.Validation("choose what the records are: " + strings.Join(approvalchain.RecordTypes, " or "))
 	}
 	ids := compactRecordIDs(req.RecordIDs)

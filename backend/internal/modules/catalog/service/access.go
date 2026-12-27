@@ -15,8 +15,8 @@ import (
 	"github.com/LinearBits/linear-erp/internal/platform/plugincaps"
 )
 
-// The catalog's own write paths (bulk update, history rollback, variant
-// import) call the services directly, past the entity API that applies the
+// The catalog's own write paths (bulk update, history rollback, imports)
+// call the services directly, past the entity API that applies the
 // role's field permissions and data scope; they apply them here.
 
 // requireWritable refuses data holding a field the caller's role may not

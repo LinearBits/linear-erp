@@ -212,6 +212,7 @@ func TestAdjustLeaveBalance(t *testing.T) {
 		t.Fatal("an interrupted lock must not provision a balance")
 	}
 
+	told := recordAnnouncements(t)
 	got, err := svc.AdjustLeaveBalance(ctx, req)
 	if err != nil {
 		t.Fatal(err)
@@ -219,6 +220,10 @@ func TestAdjustLeaveBalance(t *testing.T) {
 	// No balance yet: it starts from the 21-day allowance.
 	if got.Balance != 23.5 {
 		t.Fatalf("balance = %v, want 23.5", got.Balance)
+	}
+	told.want(t, "LeaveBalanceAdjustment", "created")
+	if row := told.want(t, "LeaveBalance", "created"); row["balance"] != 23.5 {
+		t.Fatalf("the workflows read a balance of %v", row["balance"])
 	}
 	if bal, used, n := balanceOf(t, repo, ctx); n != 1 || bal != 23.5 || used != 0 {
 		t.Fatalf("stored balance=%v used=%v rows=%d", bal, used, n)
@@ -313,11 +318,11 @@ func TestLeaveCarryOver_FollowsLaterChangesToThePreviousYear(t *testing.T) {
 		}
 	}
 
-	if _, err := svc.drawLeaveBalance(ctx, "e1", "annual", 4, 2030, day(2030, 12, 31)); err != nil {
+	if _, err := svc.drawLeaveBalance(ctx, "e1", "annual", 4, 2030, day(2030, 12, 31), false); err != nil {
 		t.Fatal(err)
 	}
 	check("draw within the cap", 6, 24, 26)
-	if _, err := svc.drawLeaveBalance(ctx, "e1", "annual", 4, 2030, day(2030, 12, 31)); err != nil {
+	if _, err := svc.drawLeaveBalance(ctx, "e1", "annual", 4, 2030, day(2030, 12, 31), false); err != nil {
 		t.Fatal(err)
 	}
 	check("draw into the carry-over", 2, 21, 26)

@@ -250,7 +250,7 @@ func (s *DefaultService) setStatementMatch(ctx context.Context, scope tenant.Res
 			journalID = m.JournalID
 		}
 	}
-	return &lines[0], s.PublishEventTx(ctx, events.AccountReconciled, scope.TenantID, scope.CompanyID, line.AccountID, map[string]any{
+	return &lines[0], events.PublishDomainEvent(ctx, s.deps.EventBus, s.deps.Outbox, events.AccountReconciled, scope.TenantID, scope.CompanyID, line.AccountID, "Account", map[string]any{
 		"account_id":        line.AccountID,
 		"statement_line_id": line.ID,
 		"ledger_id":         line.LedgerID,

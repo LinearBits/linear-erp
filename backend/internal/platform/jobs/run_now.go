@@ -56,10 +56,10 @@ func RunNow(jobKey string) bool {
 }
 
 // NextDailyRun returns when a daily job runs next, its next try after a failed
-// run included; ok is false for a job without a daily time.
+// run included; ok is false for a job without a daily time and for one on hold.
 func NextDailyRun(jobKey string, last *JobRun, now time.Time) (next time.Time, ok bool) {
 	job := runnable(jobKey)
-	if job == nil || job.at == nil {
+	if job == nil || job.at == nil || OnHold(jobKey) {
 		return time.Time{}, false
 	}
 	slot := latestDailyRun(now, *job.at)

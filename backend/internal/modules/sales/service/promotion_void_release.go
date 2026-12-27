@@ -39,7 +39,7 @@ func releaseSaleDiscountUses(
 				return err
 			}
 		}
-		if err := markDiscountUseReleased(ctx, repo, salePromotionClaimEntity, conv.AsString(claim["id"])); err != nil {
+		if err := markDiscountUseReleased(ctx, repo, salePromotionClaimEntity, claim); err != nil {
 			return err
 		}
 	}
@@ -58,17 +58,17 @@ func releaseSaleDiscountUses(
 				return err
 			}
 		}
-		if err := markDiscountUseReleased(ctx, repo, couponRedemptionEntity, conv.AsString(redemption["id"])); err != nil {
+		if err := markDiscountUseReleased(ctx, repo, couponRedemptionEntity, redemption); err != nil {
 			return err
 		}
 	}
 	return nil
 }
 
-func markDiscountUseReleased(ctx context.Context, repo plugincaps.CRUDPort, entity, id string) error {
+func markDiscountUseReleased(ctx context.Context, repo plugincaps.CRUDPort, entity string, use map[string]any) error {
 	now := time.Now()
-	if _, err := repo.Update(ctx, entity, id, map[string]any{"released": true, "released_at": now, "updated_at": now}); err != nil {
-		return fmt.Errorf("release %s %s: %w", entity, id, err)
+	if _, err := updateRecord(ctx, repo, entity, use, map[string]any{"released": true, "released_at": now, "updated_at": now}); err != nil {
+		return fmt.Errorf("release %s %s: %w", entity, conv.AsString(use["id"]), err)
 	}
 	return nil
 }

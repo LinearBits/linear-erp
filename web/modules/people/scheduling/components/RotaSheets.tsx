@@ -19,6 +19,7 @@ export function ShiftSheet({
   return (
     <QuickActionSheet
       record={shift}
+      entity="Shift"
       onClose={onClose}
       title={shift ? (names.get(String(shift['employee_id'])) ?? 'Shift') : 'Shift'}
       subtitle={shift ? shiftSpan(shift) : undefined}
@@ -47,6 +48,7 @@ export function ScheduleSheet({
   return (
     <QuickActionSheet
       record={open && schedule ? schedule : null}
+      entity="Schedule"
       onClose={onClose}
       title={scheduleName(schedule)}
       subtitle={

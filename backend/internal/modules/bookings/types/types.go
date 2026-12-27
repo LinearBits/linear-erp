@@ -72,6 +72,7 @@ func PluginSpec() entityplugin.Spec {
 		Functions: []string{
 			"confirmBooking",
 			"cancelBooking",
+			"cancelBookingForCustomer",
 			"markNoShow",
 			"completeBooking",
 			"billBooking",

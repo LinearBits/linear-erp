@@ -62,7 +62,7 @@ const SIZE = { width: ORG_LAYOUT.width, height: ORG_LAYOUT.height } as const;
 
 function frame(selected: boolean, data: OrgNodeData) {
   return cn(
-    'panel-node relative flex items-center gap-2.5 overflow-hidden border bg-panel px-2.5 text-ink transition-[opacity,box-shadow] motion-reduce:transition-none',
+    'relative flex items-center gap-2.5 overflow-hidden border bg-panel px-2.5 text-ink transition-[opacity,box-shadow] motion-reduce:transition-none',
     RADIUS_SHELL,
     selected
       ? 'border-[var(--eh)] shadow-[0_0_0_2px_var(--eh-soft)]'

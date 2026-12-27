@@ -10,6 +10,7 @@ import (
 	"github.com/LinearBits/linear-erp/internal/modules/purchasing/types"
 	"github.com/LinearBits/linear-erp/internal/pkg/conv"
 	"github.com/LinearBits/linear-erp/internal/platform/crud"
+	"github.com/LinearBits/linear-erp/internal/platform/db"
 	"github.com/LinearBits/linear-erp/internal/platform/documents"
 	"github.com/LinearBits/linear-erp/internal/platform/email"
 	apperr "github.com/LinearBits/linear-erp/internal/platform/errors"
@@ -45,7 +46,7 @@ var emailableOrderStatuses = map[string]bool{
 }
 
 // EmailPurchaseOrder emails an approved order to its supplier and marks it
-// sent. The mail goes first: an order is only marked sent once it left.
+// sent.
 func (s *DomainService) EmailPurchaseOrder(ctx context.Context, req EmailPurchaseOrderRequest) (*EmailPurchaseOrderResponse, error) {
 	if err := s.authz.CheckPermission(ctx, "purchaseorder", plugincaps.ActionEdit); err != nil {
 		return nil, err
@@ -72,22 +73,31 @@ func (s *DomainService) EmailPurchaseOrder(ctx context.Context, req EmailPurchas
 	}
 	// The order row is locked while the mail goes out and the status is
 	// written with it: two senders cannot both mail an approved order, and
-	// an order is only marked sent in the transaction the mail left in.
+	// an order is only marked sent in the transaction the mail left in. The
+	// mail goes last: a rule of the company that refuses the order to be sent
+	// keeps it from leaving.
 	var out *EmailPurchaseOrderResponse
-	_, err := crud.ApplyEntityActionLocked(ctx, s.deps, crud.ApplyActionConfig{
-		EntityName: types.EntityPurchaseOrder,
-		CRUD:       s.deps.CRUD,
-		Actions: map[string]crud.ActionFunc{
-			"email": func(ctx context.Context, po map[string]any) error {
-				sent, err := s.emailLockedOrder(ctx, po, mailer, to)
-				if err != nil {
+	err := s.deps.TxMgr.WithTx(ctx, func(txCtx context.Context, _ db.Tx) error {
+		var message *email.Message
+		_, err := crud.ApplyEntityActionLocked(txCtx, s.deps, crud.ApplyActionConfig{
+			EntityName: types.EntityPurchaseOrder,
+			CRUD:       s.deps.CRUD,
+			Actions: map[string]crud.ActionFunc{
+				"email": func(ctx context.Context, po map[string]any) (err error) {
+					out, message, err = s.writeOrderEmail(ctx, po, to)
 					return err
-				}
-				out = sent
-				return nil
+				},
 			},
-		},
-	}, id, "email")
+		}, id, "email")
+		if err != nil || message == nil {
+			return err
+		}
+		if err := mailer.SendAsCompany(txCtx, *message); err != nil {
+			logging.InfraEvent(txCtx, slog.LevelError, "purchasing.po.email_failed", slog.String("id", id), logging.ErrorAttr(err))
+			return email.DeliveryFailed(err)
+		}
+		return nil
+	})
 	if err != nil {
 		return nil, err
 	}
@@ -97,47 +107,47 @@ func (s *DomainService) EmailPurchaseOrder(ctx context.Context, req EmailPurchas
 	return out, nil
 }
 
-// emailLockedOrder mails the locked order to the supplier (or the address
-// asked for) and moves an approved order to sent.
-func (s *DomainService) emailLockedOrder(ctx context.Context, po map[string]any, mailer poMailer, to string) (*EmailPurchaseOrderResponse, error) {
+// writeOrderEmail writes the mail that takes the locked order to the supplier
+// (or the address asked for) and moves an approved order to sent. There is no
+// mail when the order was just mailed there.
+func (s *DomainService) writeOrderEmail(ctx context.Context, po map[string]any, to string) (*EmailPurchaseOrderResponse, *email.Message, error) {
 	status := strings.ToLower(conv.AsString(po["status"]))
 	if !emailableOrderStatuses[status] {
-		return nil, apperr.Conflict("approve the purchase order before sending it to the supplier")
+		return nil, nil, apperr.Conflict("approve the purchase order before sending it to the supplier")
 	}
 	supplier, err := s.deps.CRUD.Get(ctx, "Vendor", conv.AsString(po["supplier_id"]))
 	if err != nil && !apperr.IsNotFound(err) {
-		return nil, err
+		return nil, nil, err
 	}
 	if to == "" {
 		to = strings.TrimSpace(conv.AsString(supplier["email"]))
 	} else if err := s.checkReadsOrderPaper(ctx, po, supplier); err != nil {
-		return nil, err
+		return nil, nil, err
 	}
 	if to == "" {
-		return nil, apperr.Validation("the supplier has no email address; add one or enter the address to send to")
+		return nil, nil, apperr.Validation("the supplier has no email address; add one or enter the address to send to")
 	}
 	addr, err := mail.ParseAddress(to)
 	if err != nil || strings.ContainsAny(to, "\r\n") {
-		return nil, apperr.Validation("enter a valid email address")
+		return nil, nil, apperr.Validation("enter a valid email address")
 	}
-	id := conv.AsString(po["id"])
-	items, err := listPurchaseOrderItems(ctx, s.deps.CRUD, id)
+	items, err := listPurchaseOrderItems(ctx, s.deps.CRUD, conv.AsString(po["id"]))
 	if err != nil {
-		return nil, err
+		return nil, nil, err
 	}
 	company, err := s.deps.CRUD.Get(ctx, "Company", conv.AsString(po["company_id"]))
 	if err != nil {
-		return nil, err
+		return nil, nil, err
 	}
 	paper := s.orderPaper(ctx, po, items, company, supplier)
 	number := paper.Number
 	html, err := paper.HTML(documents.Email{})
 	if err != nil {
-		return nil, err
+		return nil, nil, err
 	}
 	pdf, err := paper.File()
 	if err != nil {
-		return nil, err
+		return nil, nil, err
 	}
 	// Two people pressing "Email to supplier" at once (or one pressing it
 	// twice) wait on the order's row one after the other: the second finds
@@ -145,14 +155,7 @@ func (s *DomainService) emailLockedOrder(ctx context.Context, po map[string]any,
 	// "Email again" a little later, or to another address, still sends.
 	now := time.Now()
 	if lastTo, lastAt := lastOrderEmail(po); lastTo == addr.Address && now.Sub(lastAt) < poEmailRepeatWindow && now.Sub(lastAt) >= 0 {
-		return &EmailPurchaseOrderResponse{To: addr.Address, Number: number, Status: status}, nil
-	}
-	if err := mailer.SendAsCompany(ctx, email.Message{
-		To: []string{addr.Address}, FromName: paper.Seller.Name, ReplyTo: paper.Seller.Email,
-		Subject: "Purchase order " + number + " from " + conv.AsString(company["name"]), HTML: html, Attachments: []email.Attachment{pdf.Attachment()},
-	}); err != nil {
-		logging.InfraEvent(ctx, slog.LevelError, "purchasing.po.email_failed", slog.String("id", id), logging.ErrorAttr(err))
-		return nil, email.DeliveryFailed(err)
+		return &EmailPurchaseOrderResponse{To: addr.Address, Number: number, Status: status}, nil, nil
 	}
 	raw := map[string]any{}
 	if stored, ok := po["raw_payload"].(map[string]any); ok {
@@ -165,16 +168,14 @@ func (s *DomainService) emailLockedOrder(ctx context.Context, po map[string]any,
 	out := &EmailPurchaseOrderResponse{To: addr.Address, Number: number, Status: status}
 	if status == "approved" {
 		if err := s.send(ctx, po); err != nil {
-			return nil, err
+			return nil, nil, err
 		}
 		out.Status = strings.ToLower(conv.AsString(po["status"]))
-	} else {
-		// Persist last_email for re-sent orders so the duplicate-send guard holds.
-		if _, err := s.deps.CRUD.Update(ctx, "PurchaseOrder", id, map[string]any{"raw_payload": raw}); err != nil {
-			logging.InfraEvent(ctx, slog.LevelWarn, "purchasing.po.last_email_persist_failed", slog.String("id", id), logging.ErrorAttr(err))
-		}
 	}
-	return out, nil
+	return out, &email.Message{
+		To: []string{addr.Address}, FromName: paper.Seller.Name, ReplyTo: paper.Seller.Email,
+		Subject: "Purchase order " + number + " from " + conv.AsString(company["name"]), HTML: html, Attachments: []email.Attachment{pdf.Attachment()},
+	}, nil
 }
 
 // poEmailRepeatWindow is how long a second request to mail an order to the

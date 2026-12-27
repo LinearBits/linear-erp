@@ -12,6 +12,7 @@ import (
 	"github.com/LinearBits/linear-erp/internal/modules/sales/types"
 	"github.com/LinearBits/linear-erp/internal/pkg/conv"
 	"github.com/LinearBits/linear-erp/internal/pkg/money"
+	"github.com/LinearBits/linear-erp/internal/platform/crud"
 	apperr "github.com/LinearBits/linear-erp/internal/platform/errors"
 	"github.com/LinearBits/linear-erp/internal/platform/logging"
 	"github.com/LinearBits/linear-erp/internal/platform/plugincaps"
@@ -134,6 +135,15 @@ func (s *DefaultService) createSaleInvoice(ctx context.Context, repo plugincaps.
 	if err != nil {
 		return err
 	}
+	if balanceDue > 0 {
+		terms, due, err := s.accountSaleTerms(ctx, p, customerID)
+		if err != nil {
+			return err
+		}
+		if terms != "" {
+			invoiceMap["payment_terms"], invoiceMap["due_at"] = terms, due
+		}
+	}
 	rawPayload := make(map[string]any, len(invoiceMap))
 	for key, value := range invoiceMap {
 		rawPayload[key] = value
@@ -153,7 +163,12 @@ func (s *DefaultService) createSaleInvoice(ctx context.Context, repo plugincaps.
 	for _, key := range []string{"tax_breakdown", "tags", "archived", "payment_method", "archived_at", "archived_by_id", "archive_reason", "version", "deleted_at"} {
 		delete(invoiceMap, key)
 	}
-	if _, err := repo.Create(ctx, "invoice", invoiceMap); err != nil {
+	stored, err := repo.Create(ctx, "Invoice", invoiceMap)
+	if err == nil {
+		withoutCardNumbers(ctx, stored)
+		err = crud.PublishCreated(ctx, "Invoice", invoice.ID, stored)
+	}
+	if err != nil {
 		return logging.LogInfraErrorAndReturn(
 			ctx,
 			"sales.invoice.create_failed",

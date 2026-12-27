@@ -81,6 +81,12 @@ describe('CancellationPanel', () => {
     expect(api.reload).toHaveBeenCalled();
   });
 
+  it('says why the rule asks a fee', () => {
+    api.cancellation = { ...fee, by_rule: true, reason: 'late cancellation' };
+    show();
+    expect(screen.getByText('Reason: late cancellation.')).toBeTruthy();
+  });
+
   it('charges the fee once it is confirmed', async () => {
     api.cancellation = fee;
     api.call.mockResolvedValue({});
@@ -91,7 +97,7 @@ describe('CancellationPanel', () => {
     await waitFor(() => expect(onChanged).toHaveBeenCalled());
     expect(api.call).toHaveBeenCalledWith('settleBookingCancellation', {
       id: 'a1',
-      outcome: 'apply',
+      outcome: 'apply_cancellation',
     });
   });
 
@@ -121,7 +127,7 @@ describe('CancellationPanel', () => {
     await waitFor(() =>
       expect(api.call).toHaveBeenCalledWith('settleBookingCancellation', {
         id: 'a1',
-        outcome: 'apply',
+        outcome: 'apply_cancellation',
         session_id: 's1',
         register_id: 'r1',
       }),

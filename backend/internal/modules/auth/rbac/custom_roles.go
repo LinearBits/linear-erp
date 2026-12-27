@@ -91,7 +91,8 @@ func (s *Service) CreateCustomRole(
 				roleData[column] = value
 			}
 		}
-		if _, err := repo.Create(ctx, "Role", roleData); err != nil {
+		created, err := repo.Create(ctx, "Role", roleData)
+		if err != nil {
 			return fmt.Errorf("create custom role: %w", err)
 		}
 
@@ -109,7 +110,7 @@ func (s *Service) CreateCustomRole(
 				return fmt.Errorf("create role permission: %w", err)
 			}
 		}
-		return nil
+		return crud.PublishCreated(tenant.WithRowScope(ctx, created), "Role", roleID, created)
 	}
 
 	if err := s.withTx(ctx, func(txCtx context.Context, _ db.Tx) error {
@@ -264,7 +265,8 @@ func (s *Service) UpdateCustomRolePermissions(
 				return err
 			}
 		}
-		if _, err := repo.Update(txCtx, "Role", req.RoleID, ruleColumns); err != nil {
+		updated, err := repo.Update(txCtx, "Role", req.RoleID, ruleColumns)
+		if err != nil {
 			return fmt.Errorf("save role rules: %w", err)
 		}
 		existingPerms, err := listRolePermissionsPaged(txCtx, repo, req.RoleID)
@@ -294,7 +296,7 @@ func (s *Service) UpdateCustomRolePermissions(
 				return fmt.Errorf("create role permission: %w", err)
 			}
 		}
-		return nil
+		return crud.PublishUpdated(tenant.WithRowScope(txCtx, updated), "Role", req.RoleID, locked, updated)
 	}
 
 	if err := s.withTx(ctx, func(txCtx context.Context, _ db.Tx) error {
@@ -438,7 +440,7 @@ func (s *Service) DeleteCustomRole(ctx context.Context, roleID string) error {
 		if _, err := repo.Archive(txCtx, "Role", roleID, "deleted"); err != nil {
 			return fmt.Errorf("archive role: %w", err)
 		}
-		return nil
+		return crud.PublishDeleted(tenant.WithRowScope(txCtx, role), "Role", roleID, role)
 	}); err != nil {
 		return err
 	}

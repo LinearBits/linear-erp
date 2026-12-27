@@ -18,7 +18,7 @@ import {
   TextInput,
   useToast,
 } from '@linearbits/sdk/ui';
-import { entityNoun, humanize } from '@erp/kit/entity';
+import { entityNoun, humanize, startCase } from '@erp/kit/entity';
 import { invalidateErpResources, useErpResource } from '@erp-platform/api/useErpResource';
 import { useErpCan, useErpCompanyId, useErpSession } from '@erp/hooks/useErpSession';
 import { ButtonLink } from '@erp/components/ButtonLink';
@@ -186,7 +186,7 @@ export default function WidgetBuilderPage() {
     typeChoices.find((choice) => choice.value === widgetType)?.label ?? humanize(widgetType);
   const records =
     WIDGET_ENTITY_OPTIONS.find((option) => option.value === spec.entity)?.label ??
-    humanize(entityNoun(spec.entity));
+    startCase(entityNoun(spec.entity));
   const isNav = isNavigationWidgetType(widgetType);
   const config = useMemo(() => buildWidgetConfig(widgetType, spec), [widgetType, spec]);
   const limitUnset = !isNav && isLimitUnset(spec);

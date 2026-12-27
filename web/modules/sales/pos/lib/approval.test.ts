@@ -39,7 +39,7 @@ describe('approval needs from a refusal', () => {
       amount: 12.5,
       refused: false,
       tokenField: 'discount_approval_token',
-      title: 'Discount over the limit',
+      title: 'A discount needs a manager',
     });
     expect(approvalTarget(need!)).toEqual({
       approval_action: 'apply_discount',
@@ -63,6 +63,7 @@ describe('approval needs from a refusal', () => {
   it.each([
     ['open_session', 'manager_approval_required', 422],
     ['close_session_with_variance', 'variance_approval_required', 422],
+    ['force_close_session', 'variance_approval_required', 422],
     ['cash_out', 'cash_out_approval_required', 403],
   ] as const)('reads the exact drawer approval for %s', (action, reason, status) => {
     const details = { approval_action: action, reason, resource_id: 'drawer-or-shift', amount: 11 };
@@ -124,6 +125,20 @@ describe('approval needs from a refusal', () => {
     expect(approvalTarget(need!)).toEqual({
       approval_action: 'return_window_override',
       approval_resource_id: 'sale-9',
+    });
+  });
+
+  it('names the rule of the company that asks, and only then', () => {
+    const details = {
+      reason: 'approval_required',
+      approval_action: 'apply_discount',
+      resource_id: 'sess-1',
+    };
+    expect(approvalNeedFrom(refused(details))?.rule).toBeNull();
+    const rule = { rule: 'pos.overring.policy', rule_title: 'Discounts by hand' };
+    expect(approvalNeedFrom(refused({ ...details, ...rule }))?.rule).toEqual({
+      key: 'pos.overring.policy',
+      title: 'Discounts by hand',
     });
   });
 
@@ -257,6 +272,8 @@ describe('the manager screen', () => {
         cashier_name: 'Omar',
         register_name: 'Front till',
         reason: 'Loyal regular',
+        rule: 'pos.overring.policy',
+        rule_title: 'Discounts by hand',
         submitted_at: '2026-11-28T12:00:00Z',
         amount: 12.5,
       },
@@ -266,12 +283,13 @@ describe('the manager screen', () => {
   it('shows who asks, on which till, for how much, and when', () => {
     expect(tillRequestFrom(row, now)).toMatchObject({
       id: 'apr-1',
-      title: 'Discount over the limit',
+      title: 'A discount needs a manager',
       boundAmount: 12.5,
       shownAmount: 12.5,
       cashier: 'Omar',
       register: 'Front till',
       reason: 'Loyal regular',
+      rule: 'Discounts by hand',
       stale: false,
     });
     expect(tillRequestFrom(row, now + 10 * 60_000)?.stale).toBe(true);

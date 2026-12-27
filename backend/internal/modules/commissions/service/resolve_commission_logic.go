@@ -20,13 +20,19 @@ type commissionLogicResult struct {
 	Used   bool
 }
 
-func evaluateCommissionLogic(ctx context.Context, employeeID, saleID string, saleTotal float64) commissionLogicResult {
+// evaluateCommissionLogic asks the table about a sale or an invoice.
+// commissionType is the type of the commission rule that covers it, blank when
+// none does.
+func evaluateCommissionLogic(ctx context.Context, in commissionCalcInput, commissionType string) commissionLogicResult {
 	ctx, span := observability.StartServiceSpan(ctx, "service.EvaluateCommissionCalculate")
 	defer span.End()
 	input := map[string]any{
-		"employee_id": employeeID,
-		"sale_id":     saleID,
-		"sale_total":  saleTotal,
+		"employee_id":     in.EmployeeID,
+		"sale_id":         in.SaleID,
+		"invoice_id":      in.InvoiceID,
+		"sale_total":      in.Base,
+		"sales_channel":   in.SalesChannel,
+		"commission_type": commissionType,
 	}
 	r, ok := resolveCommissionLogic(ctx, commissionsCalculateLogicKey, input)
 	if !ok || r.Error != "" || len(r.Output) == 0 {

@@ -95,7 +95,9 @@ describe('pay and job history', () => {
     fireEvent.click(screen.getByRole('button', { name: /Cancel the pay change/ }));
     expect(call).not.toHaveBeenCalled();
     fireEvent.click(await screen.findByRole('button', { name: 'Cancel the change' }));
-    await waitFor(() => expect(call).toHaveBeenCalledWith('cancelEmployeeChange', { id: 'c2' }));
+    await waitFor(() =>
+      expect(call).toHaveBeenCalledWith('cancelEmployeeChange', { id: 'c2', employee_id: 'e1' }),
+    );
   });
 
   it('leaves out a field the change kept as it was', () => {

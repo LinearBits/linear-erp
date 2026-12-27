@@ -14,6 +14,7 @@ import (
 	"github.com/LinearBits/linear-erp/internal/platform/observability"
 	"github.com/LinearBits/linear-erp/internal/platform/plugincaps"
 	"github.com/LinearBits/linear-erp/internal/platform/pluginkit"
+	"github.com/LinearBits/linear-erp/internal/platform/rulehooks"
 	"github.com/LinearBits/linear-erp/internal/platform/tenant"
 )
 
@@ -79,7 +80,12 @@ func (s *serviceImpl) checkTemplate(ctx context.Context, id string, merged map[s
 		}
 		for _, other := range others {
 			if otherID := conv.AsString(other["id"]); otherID != id && conv.ToBool(other["is_default"]) {
-				if _, err := port.Update(ctx, "Template", otherID, map[string]any{"is_default": false}); err != nil {
+				former, err := port.Update(ctx, "Template", otherID, map[string]any{"is_default": false})
+				if err != nil {
+					return err
+				}
+				// The company's rules decide about the template that takes its place.
+				if err := crud.PublishUpdated(rulehooks.Settled(ctx), "Template", otherID, other, former); err != nil {
 					return err
 				}
 			}

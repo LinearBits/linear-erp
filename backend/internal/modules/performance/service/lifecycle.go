@@ -20,17 +20,26 @@ const reviewResource = "performancereview"
 
 // RegisterFunctions wires the performance review lifecycle functions.
 func RegisterFunctions(registry *functions.Registry, svc *Service) {
-	functions.RegisterMapFunc(registry, performancetypes.FnSubmitPerformanceReview, svc.SubmitReview,
-		functions.WithPermission(reviewResource, plugincaps.ActionEdit))
-	functions.RegisterMapFunc(registry, performancetypes.FnApprovePerformanceReview, svc.ApproveReview,
-		functions.WithPermission(reviewResource, plugincaps.ActionApprove))
+	// byID is a function that takes a review and nothing else.
+	byID := func(move func(context.Context, map[string]any) (any, error)) func(context.Context, functions.LifecycleRequest) (any, error) {
+		return func(ctx context.Context, req functions.LifecycleRequest) (any, error) {
+			return move(ctx, map[string]any{"id": req.ID})
+		}
+	}
+	functions.RegisterTyped(registry, performancetypes.FnSubmitPerformanceReview, byID(svc.SubmitReview),
+		functions.WithPermission(reviewResource, plugincaps.ActionEdit),
+		functions.WithLifecycle(functions.Lifecycle{Entity: "performanceReview"}))
+	functions.RegisterTyped(registry, performancetypes.FnApprovePerformanceReview, byID(svc.ApproveReview),
+		functions.WithPermission(reviewResource, plugincaps.ActionApprove),
+		functions.WithLifecycle(functions.Lifecycle{Entity: "performanceReview"}))
 	functions.RegisterTyped(registry, performancetypes.FnRejectPerformanceReview, svc.RejectReview,
-		functions.WithPermission(reviewResource, plugincaps.ActionApprove))
+		functions.WithPermission(reviewResource, plugincaps.ActionApprove),
+		functions.WithLifecycle(functions.Lifecycle{Entity: "performanceReview", ReasonKey: "reason", ReasonRequired: true}))
 	// Self-service: the reviewee reads and acknowledges their own reviews,
 	// which needs no review permission (AcknowledgeReview checks the caller
 	// is the reviewee; GetMyReviews lists only the caller's).
-	functions.RegisterMapFunc(registry, performancetypes.FnAcknowledgePerformanceReview, svc.AcknowledgeReview,
-		functions.WithAllowAll())
+	functions.RegisterTyped(registry, performancetypes.FnAcknowledgePerformanceReview, byID(svc.AcknowledgeReview),
+		functions.WithAllowAll(), functions.WithRecord(performancetypes.EntityPerformanceReview, "id"))
 	functions.RegisterMapFunc(registry, performancetypes.FnGetMyReviews, svc.GetMyReviews,
 		functions.WithAllowAll(), functions.WithReadOnly())
 	functions.RegisterMapFunc(registry, performancetypes.FnGetPerformanceReviewActor, svc.GetReviewActor,

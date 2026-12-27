@@ -15,13 +15,16 @@ import (
 	"github.com/jackc/pgx/v5"
 	"github.com/jackc/pgx/v5/pgconn"
 
+	"github.com/LinearBits/linear-erp/internal/domain/events"
 	"github.com/LinearBits/linear-erp/internal/modules/attachments/types"
 	"github.com/LinearBits/linear-erp/internal/platform/audit"
+	"github.com/LinearBits/linear-erp/internal/platform/crud"
 	"github.com/LinearBits/linear-erp/internal/platform/db"
 	apperr "github.com/LinearBits/linear-erp/internal/platform/errors"
 	"github.com/LinearBits/linear-erp/internal/platform/plugincaps"
 	"github.com/LinearBits/linear-erp/internal/platform/storage"
 	"github.com/LinearBits/linear-erp/internal/platform/tenant"
+	"github.com/LinearBits/linear-erp/internal/testutil"
 	"github.com/LinearBits/linear-erp/internal/testutil/authztest"
 )
 
@@ -473,6 +476,52 @@ func TestOpenRemovePurgeAndIssuedDocuments(t *testing.T) {
 	}
 	if len(repo.purgedIDs) != 1 || repo.purgedIDs[0] != "old-1" {
 		t.Fatalf("expected old-1 marked purged, got %v", repo.purgedIDs)
+	}
+}
+
+// A file somebody adds to a record or takes from it is told to the company's
+// workflows with the record it belongs to, and without where its bytes are.
+func TestFilesAreAnnounced(t *testing.T) {
+	recorder := testutil.NewEventRecorder()
+	registry, previous := crud.NewServiceRegistry(), crud.DefaultRegistry()
+	registry.SetOutbox(testutil.BusOutbox{Bus: recorder.Bus})
+	crud.SetDefaultRegistryForTest(registry)
+	t.Cleanup(func() { crud.SetDefaultRegistryForTest(previous) })
+
+	repo := newFakeRepo()
+	svc := New(nil, fakeTxManager{}, repo, newFakeStorage(),
+		&fakeRecords{row: map[string]any{"status": "draft", "version": 2}, showsAll: true, inScope: true},
+		&fakeRows{}, fakeAuthz{allow: map[string]bool{"*:*": true}}, &recordingAudit{}, 10)
+	ctx := db.ContextWithTx(scopedCtx("admin"), &fakePgxTx{})
+	added, err := svc.Add(ctx, types.AddRequest{
+		EntityType: "customer", EntityID: "c1", FileName: "note.txt", ContentType: "text/plain",
+		SizeBytes: 5, SHA256: sha256Hex("hello"), UploadKey: "up-1", Body: strings.NewReader("hello"),
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, err := svc.Remove(ctx, types.RemoveRequest{ID: added.ID, Reason: "wrong customer"}); err != nil {
+		t.Fatal(err)
+	}
+
+	told := recorder.Events()
+	if len(told) != 2 {
+		t.Fatalf("announced %+v, want the file coming and going", told)
+	}
+	for i, want := range []string{events.RecordCreated, events.RecordDeleted} {
+		p := told[i].Payload
+		if change, _ := events.RecordChangeOf(told[i]); change != want || told[i].EntityID != added.ID || told[i].TenantID != "tenant-1" || told[i].CompanyID != "company-1" ||
+			p["entity_type"] != "Attachment" || p["record_type"] != "customer" || p["record_id"] != "c1" || p["file_name"] != "note.txt" {
+			t.Errorf("event %d = %+v, want %s", i, told[i], want)
+		}
+		for _, own := range []string{"storage_key", "sha256", "upload_key"} {
+			if _, ok := p[own]; ok {
+				t.Errorf("event %d carries %s", i, own)
+			}
+		}
+	}
+	if p := told[1].Payload; p["removal_reason"] != "wrong customer" || p["removed_by_id"] != "user-1" {
+		t.Errorf("the removal = %+v", p)
 	}
 }
 

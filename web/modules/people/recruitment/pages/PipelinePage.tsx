@@ -22,6 +22,7 @@ import { ErpBoard, type ErpBoardColumn } from '@erp/components/ErpBoard';
 import { ErpPage } from '@erp/components/ErpPage';
 import { NewButton } from '@erp/components/NewButton';
 import { ErpStack, ErpSwitch, ErpToolbar } from '@erp/components/PageKit';
+import { RecordAutomationBar } from '@erp/components/RecordAutomationBar';
 import { RefreshButton } from '@erp/components/RefreshButton';
 import { Segments } from '@erp/components/Segments';
 import { ConfirmDialog } from '@erp/components/Sheet';
@@ -189,7 +190,10 @@ export default function PipelinePage() {
       title="Pipeline"
       description="Every application by stage. Drag a card, or use its menu, to move a candidate on."
       actions={
-        <RefreshButton loading={apps.loading} onClick={apps.reload} updatedAt={apps.updatedAt} />
+        <>
+          <RecordAutomationBar entity="JobApplication" />
+          <RefreshButton loading={apps.loading} onClick={apps.reload} updatedAt={apps.updatedAt} />
+        </>
       }
     >
       <ErpStack>

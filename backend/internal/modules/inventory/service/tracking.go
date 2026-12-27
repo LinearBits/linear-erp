@@ -11,8 +11,10 @@ import (
 	"github.com/google/uuid"
 
 	"github.com/LinearBits/linear-erp/internal/pkg/conv"
+	"github.com/LinearBits/linear-erp/internal/platform/crud"
 	apperr "github.com/LinearBits/linear-erp/internal/platform/errors"
 	"github.com/LinearBits/linear-erp/internal/platform/plugincaps"
+	"github.com/LinearBits/linear-erp/internal/platform/rulehooks"
 	"github.com/LinearBits/linear-erp/internal/platform/tenant"
 )
 
@@ -167,6 +169,18 @@ func serialState(row map[string]any) string {
 	return strings.ToLower(strings.TrimSpace(conv.AsString(row["status"])))
 }
 
+// saveSerial changes a serial number, for workflows to hear. No rule on serial
+// numbers is asked: they follow from the document that moves the goods, which
+// was judged itself, and a sale made offline has happened.
+func (s *DefaultService) saveSerial(ctx context.Context, row, patch map[string]any) error {
+	id := conv.AsString(row["id"])
+	saved, err := s.Repo().Update(ctx, "SerialNumber", id, patch)
+	if err != nil {
+		return fmt.Errorf("update serial number %s: %w", conv.AsString(row["serial"]), err)
+	}
+	return crud.PublishUpdated(rulehooks.Settled(ctx), "SerialNumber", id, row, saved)
+}
+
 // takeSerials moves serials that are available in the line's warehouse to the
 // given status (a write-off, or in transit on a shipped transfer).
 func (s *DefaultService) takeSerials(ctx context.Context, resolved tenant.ResolvedScope, m trackedMove, status string, now time.Time) error {
@@ -179,10 +193,8 @@ func (s *DefaultService) takeSerials(ctx context.Context, resolved tenant.Resolv
 		if err := checkSerialAvailable(sn, row, m); err != nil {
 			return err
 		}
-		if _, err := s.Repo().Update(ctx, "SerialNumber", conv.AsString(row["id"]), map[string]any{
-			"status": status, "updated_at": now,
-		}); err != nil {
-			return fmt.Errorf("update serial number %s: %w", sn, err)
+		if err := s.saveSerial(ctx, row, map[string]any{"status": status, "updated_at": now}); err != nil {
+			return err
 		}
 	}
 	return nil
@@ -260,10 +272,8 @@ func (s *DefaultService) moveInTransitSerials(ctx context.Context, resolved tena
 		case serialState(row) != serialInTransit:
 			return apperr.Validation(fmt.Sprintf("serial number %s is not in transit (status %s)", sn, serialState(row)))
 		}
-		if _, err := s.Repo().Update(ctx, "SerialNumber", conv.AsString(row["id"]), map[string]any{
-			"status": status, "warehouse_id": warehouseID, "updated_at": now,
-		}); err != nil {
-			return fmt.Errorf("update serial number %s: %w", sn, err)
+		if err := s.saveSerial(ctx, row, map[string]any{"status": status, "warehouse_id": warehouseID, "updated_at": now}); err != nil {
+			return err
 		}
 	}
 	return nil
@@ -291,8 +301,12 @@ func (s *DefaultService) putSerials(ctx context.Context, resolved tenant.Resolve
 			if m.variantID != "" {
 				data["product_variant_id"] = m.variantID
 			}
-			if _, err := s.Repo().Create(ctx, "SerialNumber", data); err != nil {
+			saved, err := s.Repo().Create(ctx, "SerialNumber", data)
+			if err != nil {
 				return fmt.Errorf("register serial number %s: %w", sn, err)
+			}
+			if err := crud.PublishCreated(rulehooks.Settled(ctx), "SerialNumber", conv.AsString(data["id"]), saved); err != nil {
+				return err
 			}
 			continue
 		}
@@ -306,10 +320,8 @@ func (s *DefaultService) putSerials(ctx context.Context, resolved tenant.Resolve
 		if serialState(row) != want {
 			return apperr.Validation(fmt.Sprintf("serial number %s is already registered (status %s)", sn, serialState(row)))
 		}
-		if _, err := s.Repo().Update(ctx, "SerialNumber", conv.AsString(row["id"]), map[string]any{
-			"status": serialAvailable, "warehouse_id": m.warehouseID, "updated_at": now,
-		}); err != nil {
-			return fmt.Errorf("update serial number %s: %w", sn, err)
+		if err := s.saveSerial(ctx, row, map[string]any{"status": serialAvailable, "warehouse_id": m.warehouseID, "updated_at": now}); err != nil {
+			return err
 		}
 	}
 	return nil

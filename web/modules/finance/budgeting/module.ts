@@ -95,7 +95,7 @@ export default defineModule({
           from: ['draft'],
           permission: 'budget:approve',
           confirm:
-            'An approved budget enforces its approved lines. A budget with an approval chain waits for its approvers.',
+            'An approved budget enforces its approved lines. A budget that needs approval waits for its approvers.',
           run: callForRecord('approveBudget'),
           done: 'Budget approved or sent to its approvers',
         },

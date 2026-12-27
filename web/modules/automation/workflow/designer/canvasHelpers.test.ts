@@ -1,26 +1,80 @@
 import { describe, expect, it } from 'vitest';
 import { parseRun } from '../lib/runs';
+import type { WorkflowEdge, WorkflowNode } from '../lib/types';
 import {
   canvasHintBody,
   freeSpot,
   issueCount,
   nextEdgeId,
   removalMessage,
-  savedViewport,
+  replacedByAction,
+  savedView,
   saveState,
+  viewportOn,
 } from './canvasHelpers';
 import { buildStepFlags } from './stepFlags';
 
-describe('savedViewport', () => {
-  it('reads a usable stored viewport only', () => {
-    expect(savedViewport({ viewport: { x: 10, y: -4, zoom: 0.8 } })).toEqual({
-      x: 10,
-      y: -4,
-      zoom: 0.8,
+describe('the view kept with a workflow', () => {
+  const canvas = { width: 1000, height: 600 };
+  const kept = { viewport: { x: 100, y: 50, zoom: 0.8 }, canvas };
+
+  it('is read only when it is a usable one', () => {
+    expect(savedView({ ...kept, annotations: [] })).toEqual(kept);
+    expect(savedView({ viewport: kept.viewport })).toBeUndefined();
+    expect(savedView({ ...kept, viewport: { x: 10, y: -4, zoom: 0 } })).toBeUndefined();
+    expect(savedView({ ...kept, viewport: { x: '10', y: 0, zoom: 1 } })).toBeUndefined();
+    expect(savedView({ ...kept, canvas: { width: 0, height: 600 } })).toBeUndefined();
+    expect(savedView(undefined)).toBeUndefined();
+  });
+
+  it('comes back as it was on a canvas of the same size', () => {
+    const { x, y, zoom } = viewportOn(canvas, kept);
+    expect(x).toBeCloseTo(100);
+    expect(y).toBeCloseTo(50);
+    expect(zoom).toBeCloseTo(0.8);
+  });
+
+  it('shows the same part on a smaller canvas, and does not enlarge it on a larger one', () => {
+    const phone = { width: 375, height: 600 };
+    const small = viewportOn(phone, kept);
+    expect(small.zoom).toBeCloseTo(0.3);
+    // The left and right edges of what was in sight are the edges of the phone.
+    expect(-small.x / small.zoom).toBeCloseTo(-100 / 0.8);
+    expect((phone.width - small.x) / small.zoom).toBeCloseTo((canvas.width - 100) / 0.8);
+    expect(viewportOn({ width: 3000, height: 1800 }, kept).zoom).toBe(1);
+    const closeUp = { viewport: { x: 0, y: 0, zoom: 1.5 }, canvas };
+    expect(viewportOn({ width: 3000, height: 1800 }, closeUp).zoom).toBe(1.5);
+  });
+});
+
+describe('replacedByAction', () => {
+  it('keeps the place, the name and the connections, without exits an action does not have', () => {
+    const nodes: WorkflowNode[] = [
+      { id: 'start', type: 'trigger', position: { x: 0, y: 0 }, data: { title: 'Start' } },
+      {
+        id: 'odd',
+        type: 'logic',
+        position: { x: 300, y: 40 },
+        data: { title: 'Round the total', backendType: 'math-round' },
+      },
+      { id: 'end', type: 'output', position: { x: 600, y: 0 }, data: { title: 'End' } },
+    ];
+    const edges: WorkflowEdge[] = [
+      { id: 'in', source: 'start', target: 'odd' },
+      { id: 'out', source: 'odd', target: 'end', data: { sourceOutput: 'rounded' } },
+      { id: 'too-big', source: 'odd', target: 'end', sourceHandle: 'overflow' },
+    ];
+    const next = replacedByAction(nodes, edges, 'odd');
+    expect(next.nodes[1]).toMatchObject({
+      id: 'odd',
+      type: 'action',
+      position: { x: 300, y: 40 },
+      data: { title: 'Round the total', actionType: 'notify' },
     });
-    expect(savedViewport({ viewport: { x: 10, y: -4, zoom: 0 } })).toBeUndefined();
-    expect(savedViewport({ viewport: { x: '10', y: 0, zoom: 1 } })).toBeUndefined();
-    expect(savedViewport(undefined)).toBeUndefined();
+    expect(next.nodes[1]?.data.backendType).toBeUndefined();
+    expect(next.edges.map(({ id }) => id)).toEqual(['in', 'out']);
+    // What the old step answered under a name is not what an action answers.
+    expect(next.edges[1]?.data?.sourceOutput).toBeUndefined();
   });
 });
 
@@ -36,20 +90,24 @@ describe('removalMessage', () => {
 
 describe('saveState', () => {
   it('puts view only first, then a conflicting save, then unsaved changes', () => {
-    expect(saveState({ editable: false, conflict: true, dirty: true })).toBe('view-only');
-    expect(saveState({ editable: true, conflict: true, dirty: false })).toBe('conflict');
-    expect(saveState({ editable: true, conflict: false, dirty: true })).toBe('dirty');
-    expect(saveState({ editable: true, conflict: false, dirty: false })).toBe('saved');
+    const state = (patch: object) =>
+      saveState({ editable: true, conflict: false, dirty: false, unpublished: false, ...patch });
+    expect(state({ editable: false, conflict: true, dirty: true })).toBe('view-only');
+    expect(state({ conflict: true, unpublished: true })).toBe('conflict');
+    expect(state({ dirty: true, unpublished: true })).toBe('dirty');
+    expect(state({ unpublished: true })).toBe('unpublished');
+    expect(state({})).toBe('saved');
   });
 });
 
 describe('canvasHintBody', () => {
   it('points at the palette only while it is on screen', () => {
-    expect(canvasHintBody(true, 'palette')).toMatch(/^Drag a step from the palette/);
-    expect(canvasHintBody(true, 'button')).toMatch(/^Use Add step/);
+    expect(canvasHintBody(true, 'palette')).toMatch(/^Click a step in the palette/);
+    expect(canvasHintBody(true, 'button')).toMatch(/^Add step puts/);
     expect(canvasHintBody(true, 'button')).not.toMatch(/palette/);
     expect(canvasHintBody(false, 'palette')).toMatch(/from the palette/);
     expect(canvasHintBody(false, 'button')).not.toMatch(/palette/);
+    expect(canvasHintBody(false, 'button')).toMatch(/^The start says when/);
   });
 });
 

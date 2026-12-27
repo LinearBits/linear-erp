@@ -7,7 +7,6 @@ import (
 	"time"
 
 	payrolltypes "github.com/LinearBits/linear-erp/internal/modules/payroll/types"
-	"github.com/LinearBits/linear-erp/internal/pkg/conv"
 	apperr "github.com/LinearBits/linear-erp/internal/platform/errors"
 )
 
@@ -64,8 +63,10 @@ func (p *payrollRunPort) ChangeBookingDate(ctx context.Context, req payrolltypes
 		if start := dateOnly(run["period_start"]); booked < start {
 			return apperr.Validation("the cost cannot be booked before the pay period starts (" + start + ")")
 		}
-		was = bookingDate(run)
-		_, err = p.crud.Update(txCtx, payrolltypes.EntityPayrollRun, conv.FirstString(run, "id"), map[string]any{"accrual_date": booked})
+		if was = bookingDate(run); was == booked {
+			return nil
+		}
+		_, err = updateRecord(txCtx, p.crud, payrolltypes.EntityPayrollRun, run, map[string]any{"accrual_date": booked})
 		return err
 	})
 	if err != nil {

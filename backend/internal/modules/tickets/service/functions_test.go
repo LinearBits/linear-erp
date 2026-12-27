@@ -99,6 +99,20 @@ func TestEscalateAndClosePersistThroughNormalizer(t *testing.T) {
 	}
 }
 
+func TestSendingAReplyAgainIsDescribed(t *testing.T) {
+	reg := functions.NewRegistry()
+	RegisterFunctions(reg, New(depstest.Complete(pluginkit.ServiceDeps{})))
+	for _, fn := range reg.LifecycleFunctions() {
+		if fn.Name == "resendTicketReply" {
+			if fn.Entity != "TicketComment" || fn.Verb != "resend_reply" {
+				t.Fatalf("described as %+v", fn)
+			}
+			return
+		}
+	}
+	t.Fatal("no workflow step can send a reply again")
+}
+
 func TestPluginSpecFunctionsMatchRegistry(t *testing.T) {
 	reg := functions.NewRegistry()
 	RegisterFunctions(reg, New(depstest.Complete(pluginkit.ServiceDeps{})))

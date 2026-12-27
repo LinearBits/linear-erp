@@ -1,25 +1,11 @@
-import { useMemo, useRef, useState } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
-import {
-  ActivityIcon,
-  LayoutTemplateIcon,
-  Share2Icon,
-  Trash2Icon,
-  WorkflowIcon,
-} from 'lucide-react';
-import {
-  Btn,
-  Chip,
-  chromeText,
-  cn,
-  EmptyStatePresentational,
-  ProgressRingSvg,
-  useToast,
-} from '@linearbits/sdk/ui';
+import { ActivityIcon, CableIcon, LayoutTemplateIcon, WorkflowIcon } from 'lucide-react';
+import { chromeText, cn, EmptyStatePresentational, Notice, useToast } from '@linearbits/sdk/ui';
 import { erpModulePath } from '@erp/erpPaths';
 import { ButtonLink } from '@erp/components/ButtonLink';
 import { LoadFailed as RefreshFailed } from '@erp/components/CommerceBlocks';
-import { DataTable, type DataTableColumn } from '@erp/components/DataTable';
+import { DataTable } from '@erp/components/DataTable';
 import { ErpPage } from '@erp/components/ErpPage';
 import { useFocusRescue } from '@erp/components/focusRescue';
 import { LoadFailed, noMatchesEmpty, SearchField } from '@erp/components/HubParts';
@@ -30,16 +16,23 @@ import { RefreshButton } from '@erp/components/RefreshButton';
 import { Segments, type SegmentOption } from '@erp/components/Segments';
 import { ConfirmDialog } from '@erp/components/Sheet';
 import { StudioStatBar } from '@erp/components/StudioStatBar';
+import { useModuleTitle } from '@erp/components/registryContext';
 import { invalidateErpResources, useErpResource } from '@erp-platform/api/useErpResource';
 import { useErpCan } from '@erp/hooks/useErpSession';
 import { useQueryParam, useQueryText } from '@erp/hooks/useQueryParam';
-import { showingOf } from '@erp/kit/format';
+import { countOf, showingOf } from '@erp/kit/format';
 import { issueCount } from '../designer/canvasHelpers';
-import { useAutomationChangeSync } from '../lib/automationCatalog';
-import { newWorkflowGraph } from '../lib/graph';
-import { triggerColumnLabel } from '../lib/stepKinds';
 import {
-  createWorkflow,
+  refreshWorkflows,
+  useAutomationCatalog,
+  useAutomationChangeSync,
+} from '../lib/automationCatalog';
+import { issueWords } from '../lib/issueWords';
+import { connectionsPath, runsPath } from '../lib/paths';
+import { listedWords } from '../lib/publication';
+import { recordTitle } from '../lib/valueChoices';
+import { listWaitingWorkflows, WAITING_WORKFLOWS_KEY } from '../lib/waitingVersions';
+import {
   deleteWorkflow,
   errorMessage,
   listWorkflows,
@@ -52,92 +45,141 @@ import {
   isWorkflowSort,
   sortWorkflows,
   WORKFLOW_SORTS,
+  workflowRows,
   workflowStateCounts,
+  type WorkflowRow,
   type WorkflowSort,
   type WorkflowStateFilter,
 } from '../lib/workflowList';
-import { EnabledSwitch } from '../components/EnabledSwitch';
+import { FilterSelect } from '../components/FilterSelect';
 import { TextLink } from '../components/links';
+import { RunNow } from '../components/RunNow';
 import { ShareSheet } from '../components/ShareSheet';
-import { RunStatusChip } from '../components/RunStatusChip';
-import { WhenCell } from '../components/WhenCell';
+import { NewWorkflowSheet } from './NewWorkflowSheet';
+import { workflowColumns } from './workflowColumns';
 
 const NO_ROWS: readonly WorkflowSummary[] = [];
 const STATES: readonly WorkflowStateFilter[] = ['all', 'on', 'off', 'failing'];
+
+interface NewStart {
+  readonly entity: string;
+  readonly event: string;
+}
+
+const ANY_START: NewStart = { entity: '', event: '' };
+
+/**
+ * What the address asks to create: `?new=SalesOrder` for a workflow about a
+ * kind of record, `?new=1` for any, with `&on=` for the event it starts on. It
+ * is asked once and taken off the address, so Back never asks again.
+ */
+function useNewWorkflow(mayCreate: boolean) {
+  const [asked, setAsked] = useQueryParam('new', '');
+  const [event] = useQueryParam('on', '');
+  const [start, setStart] = useState<NewStart | null>(null);
+  useEffect(() => {
+    if (!asked) return;
+    if (mayCreate) setStart({ entity: asked === '1' ? '' : asked, event });
+    setAsked(null, { resets: ['on'] });
+  }, [asked, event, mayCreate, setAsked]);
+  return {
+    start,
+    begin: useCallback(() => setStart(ANY_START), []),
+    close: useCallback(() => setStart(null), []),
+  } as const;
+}
 
 /** `/erp/workflow`: every automation of the workspace, with its switch. */
 export default function WorkflowListPage() {
   const navigate = useNavigate();
   const toast = useToast();
   const can = useErpCan();
+  const moduleTitle = useModuleTitle();
   const resource = useErpResource(WORKFLOWS_KEY, listWorkflows);
-  useAutomationChangeSync((ev) => {
-    if (ev.kind === 'workflow' || ev.kind === 'module') invalidateErpResources(WORKFLOWS_KEY);
-  });
+  const waiting = useErpResource(WAITING_WORKFLOWS_KEY, listWaitingWorkflows);
+  const catalog = useAutomationCatalog();
+  useAutomationChangeSync(refreshWorkflows);
   const [query, setQuery] = useQueryText('q');
   const [state, setState] = useQueryParam<WorkflowStateFilter>('state', 'all', { allowed: STATES });
   const [sort, setSort] = useQueryParam<WorkflowSort | ''>('sort', '', { allowed: WORKFLOW_SORTS });
-  const [creating, setCreating] = useState(false);
+  const [app, setApp] = useQueryParam('app', '');
+  const [record, setRecord] = useQueryParam('record', '');
   const [toggling, setToggling] = useState<string | null>(null);
-  const [pendingDelete, setPendingDelete] = useState<WorkflowSummary | null>(null);
+  const [pendingDelete, setPendingDelete] = useState<WorkflowRow | null>(null);
   const [deleting, setDeleting] = useState(false);
-  const [sharing, setSharing] = useState<WorkflowSummary | null>(null);
+  const [sharing, setSharing] = useState<WorkflowRow | null>(null);
+  const [running, setRunning] = useState<WorkflowRow | null>(null);
   const mayCreate = can('workflows:create');
   const mayEdit = can('workflows:edit');
-  const mayDelete = can('workflows:delete');
+  const adding = useNewWorkflow(mayCreate);
 
   const open = (id: string) =>
     void navigate(erpModulePath('workflow', `canvas/${encodeURIComponent(id)}`));
 
-  const all = resource.data ?? NO_ROWS;
+  const all = useMemo(
+    () => workflowRows(resource.data ?? NO_ROWS, catalog.data, waiting.data),
+    [catalog.data, resource.data, waiting.data],
+  );
   const counts = useMemo(() => workflowStateCounts(all), [all]);
   const rows = useMemo(
-    () => sortWorkflows(filterWorkflows(all, query, state), sort),
-    [all, query, state, sort],
+    () =>
+      sortWorkflows(filterWorkflows(all, { query, state, module: app, recordType: record }), sort),
+    [all, app, query, record, sort, state],
   );
+  const apps = useMemo(
+    () =>
+      all
+        .map((row) => row.module)
+        .filter(Boolean)
+        .map((id) => [id, moduleTitle(id)] as const),
+    [all, moduleTitle],
+  );
+  const records = useMemo(
+    () =>
+      all
+        .filter((row) => row.recordType && (!app || row.module === app))
+        .map((row) => [row.recordType, recordTitle(row.recordType)] as const),
+    [all, app],
+  );
+  const waitingCount = all.filter((row) => row.waits).length;
+  const known = resource.data ? counts : undefined;
   const stateOptions: readonly SegmentOption<WorkflowStateFilter>[] = [
-    { value: 'all', label: 'All', count: counts.all },
-    { value: 'on', label: 'On', count: counts.on, tone: 'good' },
-    { value: 'off', label: 'Off', count: counts.off, tone: 'neutral' },
-    { value: 'failing', label: 'Last run failed', count: counts.failing, tone: 'bad' },
+    { value: 'all', label: 'All', count: known?.all },
+    { value: 'on', label: 'On', count: known?.on, tone: 'good' },
+    { value: 'off', label: 'Off', count: known?.off, tone: 'neutral' },
+    { value: 'failing', label: 'Last run failed', count: known?.failing, tone: 'bad' },
   ];
   const listRef = useRef<HTMLDivElement>(null);
   const searchRef = useRef<HTMLInputElement>(null);
-  const narrowed = Boolean(query.trim()) || state !== 'all';
+  const narrowed = Boolean(query.trim() || app || record) || state !== 'all';
   const firstVisit = !narrowed && !resource.error && resource.data?.length === 0;
   const showAll = () => {
     setQuery('');
     setState('all');
+    setApp(null);
+    setRecord(null);
   };
   const { activeKey } = useListCursor(rows, (row) => row.id, { onOpen: (row) => open(row.id) });
   useFocusRescue(listRef, { fallback: searchRef });
 
-  const create = async () => {
-    setCreating(true);
-    try {
-      const doc = await createWorkflow('Untitled workflow', newWorkflowGraph());
-      invalidateErpResources(WORKFLOWS_KEY);
-      open(doc.id);
-    } catch (err) {
-      toast.push(errorMessage(err, 'Could not create the workflow.'), 'error');
-    } finally {
-      setCreating(false);
-    }
-  };
-
-  const toggle = async (row: WorkflowSummary, enabled: boolean) => {
+  const toggle = async (row: WorkflowRow, enabled: boolean) => {
     setToggling(row.id);
     try {
       const answer = await setWorkflowEnabled(row.id, enabled, row.updatedAt);
-      const warnings = answer.issues.length;
-      const first = answer.issues[0]?.message;
+      const [first] = enabled ? answer.issues : [];
+      if (first) {
+        const names = { catalog: catalog.data, appTitle: moduleTitle };
+        toast.push(
+          `${row.name} is now on. ${issueCount(answer.issues.length)} attention: ${issueWords(first, undefined, names)}`,
+          'warn',
+          { label: 'Open it', onClick: () => open(row.id) },
+        );
+        return;
+      }
+      const { detail } = listedWords({ ...row, enabled });
       toast.push(
-        enabled
-          ? warnings > 0
-            ? `${row.name} is now on. ${issueCount(warnings)} attention${first ? `: ${first}` : '.'}`
-            : `${row.name} is now on.`
-          : `${row.name} is now off.`,
-        warnings > 0 ? 'warn' : 'success',
+        enabled ? `${row.name} is now on.${detail && ` ${detail}`}` : `${row.name} is now off.`,
+        'success',
       );
     } catch (err) {
       toast.push(errorMessage(err, 'Could not switch the workflow.'), 'error');
@@ -162,101 +204,15 @@ export default function WorkflowListPage() {
     }
   };
 
-  const columns: DataTableColumn<WorkflowSummary>[] = [
-    {
-      key: 'name',
-      header: 'Name',
-      sortable: true,
-      render: (row) => (
-        <span className="flex min-w-0 flex-col">
-          <span className="truncate font-medium text-ink">{row.name}</span>
-          {row.description && (
-            <span className={cn(chromeText.xs, 'truncate text-ink3')}>{row.description}</span>
-          )}
-        </span>
-      ),
-    },
-    { key: 'trigger', header: 'Starts', render: (row) => triggerColumnLabel(row.trigger) },
-    {
-      key: 'publication',
-      header: 'Revision',
-      render: (row) =>
-        row.publishedRevisionId ? (
-          <Chip tone={row.status === 'draft' ? 'warn' : 'good'} icon={null}>
-            {row.status === 'draft' ? 'Live · edits' : 'Published'}
-          </Chip>
-        ) : (
-          <Chip tone="default" icon={null}>
-            Draft
-          </Chip>
-        ),
-    },
-    {
-      key: 'enabled',
-      header: 'On',
-      render: (row) => (
-        <EnabledSwitch
-          enabled={row.enabled}
-          busy={toggling === row.id}
-          disabled={!mayEdit || !row.canChange}
-          label={`${row.enabled ? 'Turn off' : 'Turn on'} ${row.name}`}
-          onChange={(next) => void toggle(row, next)}
-        />
-      ),
-    },
-    {
-      key: 'lastRun',
-      header: 'Last run',
-      render: (row) =>
-        row.lastRunStatus ? (
-          <RunStatusChip status={row.lastRunStatus} />
-        ) : (
-          <span className="text-ink3">Never</span>
-        ),
-    },
-    {
-      key: 'updatedAt',
-      header: 'Updated',
-      sortable: true,
-      render: (row) => <WhenCell value={row.updatedAt} show="relative" />,
-    },
-    {
-      key: 'actions',
-      header: 'Actions',
-      headerHidden: true,
-      align: 'right',
-      render: (row) => (
-        <span className="inline-flex items-center gap-0.5" data-print="hide">
-          {mayEdit && row.canShare && (
-            <Btn
-              variant="quiet"
-              size="xs"
-              aria-label={`Share ${row.name}`}
-              title="Share"
-              icon={<Share2Icon aria-hidden="true" className="size-3.5" />}
-              onClick={(event) => {
-                event.stopPropagation();
-                setSharing(row);
-              }}
-            />
-          )}
-          {mayDelete && row.canChange && (
-            <Btn
-              variant="quiet"
-              size="xs"
-              aria-label={`Delete ${row.name}`}
-              title="Delete"
-              icon={<Trash2Icon aria-hidden="true" className="size-3.5" />}
-              onClick={(event) => {
-                event.stopPropagation();
-                setPendingDelete(row);
-              }}
-            />
-          )}
-        </span>
-      ),
-    },
-  ];
+  const columns = workflowColumns({
+    moduleTitle,
+    toggling,
+    may: { edit: mayEdit, delete: can('workflows:delete'), run: can('workflows:manage') },
+    onToggle: (row, enabled) => void toggle(row, enabled),
+    onRun: setRunning,
+    onShare: setSharing,
+    onDelete: setPendingDelete,
+  });
 
   return (
     <ErpPage
@@ -264,11 +220,18 @@ export default function WorkflowListPage() {
       icon={WorkflowIcon}
       eyebrow="Automation"
       title="Workflows"
-      description="Automations that run on ERP events, on a schedule, or when a webhook is called. New workflows start off."
+      description="What happens by itself when a record changes, at a set time, or when somebody starts it. New workflows start off."
       actions={
         <>
           <ButtonLink
-            to={erpModulePath('workflow', 'executions')}
+            to={connectionsPath(record)}
+            variant="quiet"
+            icon={<CableIcon aria-hidden="true" className="size-3.5" />}
+          >
+            Connections
+          </ButtonLink>
+          <ButtonLink
+            to={runsPath({ record })}
             variant="quiet"
             icon={<ActivityIcon aria-hidden="true" className="size-3.5" />}
           >
@@ -283,13 +246,44 @@ export default function WorkflowListPage() {
           </ButtonLink>
           <RefreshButton
             loading={resource.loading}
-            onClick={resource.reload}
+            onClick={() => {
+              resource.reload();
+              waiting.reload();
+            }}
             updatedAt={resource.updatedAt}
           />
         </>
       }
     >
       <ErpStack>
+        {waitingCount > 0 && (
+          <Notice
+            compact
+            badge="Waiting"
+            badgeTone="warning"
+            title={
+              waitingCount === 1
+                ? 'A version of a workflow waits for approval'
+                : `Versions of ${countOf(waitingCount, 'workflow')} wait for approval`
+            }
+            description="What runs now keeps running until then."
+            actions={
+              can('workflowlogic:view') ? (
+                <ButtonLink size="xs" to={erpModulePath('workflow', 'logic-changes')}>
+                  See what waits
+                </ButtonLink>
+              ) : undefined
+            }
+          />
+        )}
+        {waiting.error && (
+          <RefreshFailed
+            quiet
+            what="the versions that wait for approval"
+            error={waiting.error}
+            onRetry={waiting.reload}
+          />
+        )}
         {resource.data && (
           <StudioStatBar
             label="Workflow status"
@@ -304,7 +298,7 @@ export default function WorkflowListPage() {
               },
               {
                 id: 'on',
-                label: 'Active',
+                label: 'On',
                 value: counts.on,
                 tone: counts.on > 0 ? 'good' : 'neutral',
                 active: state === 'on',
@@ -312,7 +306,7 @@ export default function WorkflowListPage() {
               },
               {
                 id: 'off',
-                label: 'Paused',
+                label: 'Off',
                 value: counts.off,
                 active: state === 'off',
                 onClick: () => setState('off'),
@@ -342,7 +336,7 @@ export default function WorkflowListPage() {
                 onChange={setQuery}
                 onClear={() => setQuery('')}
                 inputRef={searchRef}
-                className="w-full max-w-sm"
+                className="w-full max-w-xs"
                 slashFocus
               />
               <Segments<WorkflowStateFilter>
@@ -351,43 +345,46 @@ export default function WorkflowListPage() {
                 value={state}
                 onChange={setState}
               />
+              <FilterSelect
+                label="App"
+                everything="All apps"
+                value={app}
+                current={app && moduleTitle(app)}
+                options={apps}
+                onChange={(next) => {
+                  setApp(next || null);
+                  setRecord(null);
+                }}
+              />
+              <FilterSelect
+                label="Record"
+                everything="All records"
+                value={record}
+                current={record && recordTitle(record)}
+                options={records}
+                onChange={(next) => setRecord(next || null)}
+              />
             </>
           }
           end={
             <>
               {resource.data && (
-                <div className="inline-flex items-center gap-2">
-                  {all.length > 0 && (
-                    <span
-                      title={`${counts.on} of ${all.length} workflows enabled`}
-                      className={cn(
-                        chromeText.xs,
-                        'hidden items-center gap-1 rounded-full border border-edge/70 bg-panel2/50 px-2 py-0.5 font-medium tabular-nums text-ink3 sm:inline-flex',
-                      )}
-                    >
-                      <ProgressRingSvg
-                        value={counts.on}
-                        max={all.length}
-                        size={15}
-                        strokeWidth={2}
-                        tone={counts.failing > 0 ? 'warn' : 'good'}
-                      />
-                      <span>
-                        {counts.on}/{all.length} on
-                      </span>
-                    </span>
-                  )}
-                  <span role="status" className={cn(chromeText.xs, 'text-ink3 tabular-nums')}>
-                    {showingOf(rows.length, all.length, 'workflow')}
-                  </span>
-                </div>
+                <span role="status" className={cn(chromeText.xs, 'text-ink3 tabular-nums')}>
+                  {showingOf(rows.length, all.length, 'workflow')}
+                </span>
               )}
-              {mayCreate && (
-                <NewButton noun="workflow" loading={creating} onClick={() => void create()} />
-              )}
+              {mayCreate && <NewButton noun="workflow" onClick={adding.begin} />}
             </>
           }
         />
+        {catalog.error && !catalog.data && all.length > 0 && (
+          <RefreshFailed
+            quiet
+            what="which app each workflow belongs to"
+            error={catalog.error}
+            onRetry={catalog.reload}
+          />
+        )}
         {resource.error && !resource.data ? (
           <LoadFailed
             title="Workflows could not be loaded"
@@ -410,14 +407,7 @@ export default function WorkflowListPage() {
                 title={mayCreate ? 'Create your first workflow' : 'No workflows yet'}
                 description="A workflow sends a notification, files a task, or calls an API when something happens."
               >
-                {mayCreate && (
-                  <NewButton
-                    noun="workflow"
-                    shortcut={false}
-                    loading={creating}
-                    onClick={() => void create()}
-                  />
-                )}
+                {mayCreate && <NewButton noun="workflow" shortcut={false} onClick={adding.begin} />}
                 <TextLink to={erpModulePath('workflow', 'templates')}>
                   Start from a template
                 </TextLink>
@@ -441,7 +431,7 @@ export default function WorkflowListPage() {
                           query,
                           onClear: showAll,
                           ...(query.trim() ? {} : { title: 'No workflow matches this filter' }),
-                          hint: 'Try another name or state.',
+                          hint: 'Try another name, state, app or record.',
                         })
                       : { icon: <WorkflowIcon />, title: 'No workflows to show' }
                   }
@@ -451,11 +441,15 @@ export default function WorkflowListPage() {
           </div>
         )}
       </ErpStack>
+      {adding.start && (
+        <NewWorkflowSheet {...adding.start} onCreated={open} onClose={adding.close} />
+      )}
+      <RunNow workflow={running} onClose={() => setRunning(null)} />
       <ShareSheet workflow={sharing} onClose={() => setSharing(null)} />
       <ConfirmDialog
         open={pendingDelete !== null}
         title={`Delete ${pendingDelete?.name ?? 'workflow'}?`}
-        body="Its triggers stop at once and it leaves this list."
+        body="Nothing starts it any more and it leaves this list."
         confirmLabel="Delete workflow"
         busy={deleting}
         onConfirm={() => void remove()}

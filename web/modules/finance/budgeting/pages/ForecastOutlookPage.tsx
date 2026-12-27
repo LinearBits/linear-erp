@@ -21,6 +21,7 @@ import { ErpFormError } from '@erp/components/ErpFormError';
 import { ErpPage, ErpPanel } from '@erp/components/ErpPage';
 import { KpiRow, LoadFailed } from '@erp/components/HubParts';
 import { ErpStack } from '@erp/components/PageKit';
+import { RecordAutomationBar } from '@erp/components/RecordAutomationBar';
 import { RefreshButton } from '@erp/components/RefreshButton';
 import { StatTile, StatTileSkeleton } from '@erp/components/charts/StatParts';
 import { LoadFailed as RefreshFailed } from '@erp/components/CommerceBlocks';
@@ -216,6 +217,14 @@ export default function ForecastOutlookPage() {
     >
       <ErpStack>
         {error && <ErpFormError>{error}</ErpFormError>}
+        {model && (
+          <RecordAutomationBar
+            entity="ForecastModel"
+            recordId={id}
+            recordLabel={typeof model.name === 'string' ? model.name : undefined}
+            record={model}
+          />
+        )}
         {!id && (
           <EmptyState
             icon={<LineChartIcon />}

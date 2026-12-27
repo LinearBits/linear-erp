@@ -34,6 +34,7 @@ func RegisterFunctions(registry *functions.Registry, svc types.WebhookService) {
 		"deleteWebhook",
 		svc.DeleteWebhook,
 		functions.WithPermission("settings", plugincaps.ActionConfigure),
+		functions.WithLifecycle(functions.Lifecycle{Entity: "webhook", Verb: "delete", IDKey: "webhook_id"}),
 	)
 	functions.RegisterTyped(
 		registry,
@@ -54,6 +55,7 @@ func RegisterFunctions(registry *functions.Registry, svc types.WebhookService) {
 		"retryDeadLetter",
 		svc.RetryDeadLetter,
 		functions.WithPermission("settings", plugincaps.ActionConfigure),
+		functions.WithLifecycle(functions.Lifecycle{Entity: "webhookLog", Verb: "retry", IDKey: "log_id"}),
 	)
 	functions.RegisterTyped(
 		registry,

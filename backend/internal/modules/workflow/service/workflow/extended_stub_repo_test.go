@@ -117,6 +117,17 @@ func (m *memoryRepo) SetEnabled(_ context.Context, id string, enabled bool, expe
 	return w.UpdatedAt, nil
 }
 
+func (m *memoryRepo) SetFirstPublished(_ context.Context, id, revisionID string) error {
+	m.mu.Lock()
+	defer m.mu.Unlock()
+	w, ok := m.workflows[id]
+	if !ok {
+		return errMemoryNotFound
+	}
+	w.PublishedRevisionID = revisionID
+	return nil
+}
+
 func (m *memoryRepo) DeleteWorkflow(_ context.Context, id string) error {
 	m.mu.Lock()
 	defer m.mu.Unlock()

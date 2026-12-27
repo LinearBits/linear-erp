@@ -1,62 +1,53 @@
 import { useCallback, useMemo, useRef, useState } from 'react';
-import { Controls, Panel, ReactFlow, useReactFlow, type Edge } from '@xyflow/react';
 import { WorkflowIcon } from 'lucide-react';
-import { useToast } from '@linearbits/sdk/ui';
-import { CanvasDotBackground } from '@/lib/canvas/canvasDotGrid';
 import { ErpPage } from '@erp/components/ErpPage';
 import { usePageKeys } from '@erp/components/pageKeys';
 import { PanelBoundary } from '@erp/components/PanelBoundary';
 import { Sheet } from '@erp/components/Sheet';
-import { invalidateErpResources } from '@erp-platform/api/useErpResource';
 import { useScreenPref } from '@erp/hooks/useScreenPref';
 import { useErpCan } from '@erp/hooks/useErpSession';
-import {
-  broadcastAutomationChange,
-  publishWorkflow,
-  useAutomationChangeSync,
-} from '../lib/automationCatalog';
-import { WorkflowGraphError } from '../lib/errors';
+import { useQueryParam } from '@erp/hooks/useQueryParam';
+import { getEntity } from '@erp-platform/api/client';
+import { useErpResource } from '@erp-platform/api/useErpResource';
 import { backendGraphToCanvas, canvasGraphToBackend } from '../lib/graph';
-import type { BackendGraph, WorkflowNode } from '../lib/types';
-import {
-  errorMessage,
-  isVersionConflict,
-  rejectedIssues,
-  saveWorkflow,
-  setWorkflowEnabled,
-  WORKFLOWS_KEY,
-  type WorkflowDocument,
-  type WorkflowIssue,
-} from '../lib/workflowApi';
-import { issueCount, savedViewport } from './canvasHelpers';
-import { CanvasHint } from './CanvasHint';
-import { CanvasPanels } from './CanvasPanels';
+import { APPROVAL_GATE_KEY, fetchApprovalGate } from '../lib/logicStudioApproval';
+import { publicationWords } from '../lib/publication';
+import { taggedEntities, withRecordType } from '../lib/recordTags';
+import { subjectOf, testStart } from '../lib/runSubject';
+import type { WorkflowGraph } from '../lib/types';
+import type { WorkflowDocument } from '../lib/workflowApi';
+import { stepTitle } from './canvasHelpers';
 import { displayEdgesOf, exitChoicesOf } from './canvasView';
-import { ConflictNotice, DesignerActions } from './DesignerActions';
+import { DesignerActions } from './DesignerActions';
+import { DesignerCanvas } from './DesignerCanvas';
+import { AfterPublishNotice, ConflictNotice, NoPublishNotice } from './DesignerNotices';
+import { DesignerState } from './DesignerState';
 import { InspectorAside, StepInspector, WorkflowPanel } from './Inspector';
 import { Palette } from './Palette';
 import { RevisionsSheet } from './RevisionsSheet';
 import { SaveTemplateButton } from './SaveTemplateButton';
 import { ShortcutsSheet } from './ShortcutsSheet';
-import { buildStepFlags, StepFlagsContext } from './stepFlags';
-import { WORKFLOW_NODE_TYPES } from './StepNode';
-import { TestRunPanel } from './TestRunPanel';
-import { FIT_OPTIONS, useDesignerGraph } from './useDesignerGraph';
+import { buildStepFlags } from './stepFlags';
+import { TestRunSheet } from './TestRunSheet';
+import { useDecidedElsewhere } from './useDecidedElsewhere';
+import { useDesignerGraph } from './useDesignerGraph';
 import { useDesignerKeys } from './useDesignerKeys';
 import { useLeaveGuard } from './useLeaveGuard';
 import { useTestRun } from './useTestRun';
-import { WORKFLOW_EDGE_TYPES } from './WorkflowEdge';
+import { useWorkflowWrites } from './useWorkflowWrites';
 
-const FLOW_STYLE = { width: '100%', height: '100%' } as const;
-const PRO_OPTIONS = { hideAttribution: true } as const;
-const DEFAULT_EDGE_OPTIONS = { type: 'workflow' } as const;
-const DELETE_KEYS = ['Delete', 'Backspace'];
+const SHOWN: readonly string[] = ['1'];
+
+/** The workflow with the step a link leads to selected. */
+const openedAt = (graph: WorkflowGraph, stepId: string): WorkflowGraph =>
+  stepId
+    ? { ...graph, nodes: graph.nodes.map((n) => (n.id === stepId ? { ...n, selected: true } : n)) }
+    : graph;
 
 /**
- * The workflow designer: Learn's React Flow canvas (`.algo-canvas` skin, dot
- * grid, edge styling) with a step palette, an inspector, dagre auto-layout, a
- * minimap, undo for deletions, test runs, and a versioned save that reports a
- * conflicting save instead of overwriting it.
+ * The workflow designer: a React Flow canvas with a step palette, an
+ * inspector, dagre auto-layout, a minimap, undo for deletions, test runs, and a
+ * versioned save that reports a conflicting save instead of overwriting it.
  */
 export function WorkflowDesigner({
   doc,
@@ -65,70 +56,61 @@ export function WorkflowDesigner({
   readonly doc: WorkflowDocument;
   readonly onReload: () => void;
 }) {
-  const toast = useToast();
   const can = useErpCan();
-  const flow = useReactFlow<WorkflowNode>();
-  const initial = useMemo(() => backendGraphToCanvas(doc), [doc]);
+  const [openAt] = useQueryParam('step', '');
+  const initial = useMemo(() => openedAt(backendGraphToCanvas(doc), openAt), [doc, openAt]);
   const canvas = useDesignerGraph(initial);
-  const { nodes, edges, setNodes, setEdges, dirty, setDirty, graphRef, history } = canvas;
-  const { addStep, focusStep, select } = canvas;
+  const { nodes, edges, dirty, setDirty, history, addStep, focusStep, select } = canvas;
   const [name, setName] = useState(doc.name);
-  const nameRef = useRef(name);
-  nameRef.current = name;
-  const [enabled, setEnabled] = useState(doc.enabled);
-  const [version, setVersion] = useState(doc.updatedAt);
-  // Saves and the on/off switch each name the version they replace: one waits
-  // for the other, so neither is refused as a conflict with the other.
-  const versionRef = useRef(doc.updatedAt);
-  const lastWrite = useRef<Promise<void> | null>(null);
-  const afterLastWrite = useCallback(<T,>(write: () => Promise<T>): Promise<T> => {
-    const before = lastWrite.current;
-    const next = before ? before.then(write) : write();
-    const settled = next.then(
-      () => undefined,
-      () => undefined,
-    );
-    lastWrite.current = settled;
-    void settled.then(() => {
-      if (lastWrite.current === settled) lastWrite.current = null;
-    });
-    return next;
-  }, []);
-  const adoptVersion = useCallback((next: string) => {
-    versionRef.current = next;
-    setVersion(next);
-  }, []);
-  const [issues, setIssues] = useState<readonly WorkflowIssue[]>(doc.issues);
-  const [saving, setSaving] = useState(false);
-  const [publishing, setPublishing] = useState(false);
-  const [publishedRevisionNumber, setPublishedRevisionNumber] = useState(
-    doc.publishedRevisionNumber,
-  );
-  const [hasUnpublishedChanges, setHasUnpublishedChanges] = useState(doc.hasUnpublishedChanges);
-  const [pendingRevisionId, setPendingRevisionId] = useState(doc.pendingRevisionId);
-  const [toggling, setToggling] = useState(false);
-  useAutomationChangeSync();
-  const [conflict, setConflict] = useState(false);
-  const [problem, setProblem] = useState<{ nodeId: string | undefined; message: string } | null>(
-    null,
-  );
+  const [tags, setTags] = useState<readonly string[]>(doc.tags);
   const [paletteOpen, setPaletteOpen] = useState(false);
   const [detailsOpen, setDetailsOpen] = useState(false);
   const [shortcutsOpen, setShortcutsOpen] = useState(false);
-  const [revisionsOpen, setRevisionsOpen] = useState(false);
+  const [testing, setTesting] = useState(false);
+  const [versions, setVersions] = useQueryParam('versions', '', { allowed: SHOWN });
   const [paletteShown, setPaletteShown] = useScreenPref<boolean>('palette', true);
   const [minimapShown, setMinimapShown] = useScreenPref<boolean>('minimap', true);
   const viewRef = useRef(initial.view);
   const testRun = useTestRun(doc.id);
+
+  const showWorkflow = useCallback(() => {
+    select(null);
+    setDetailsOpen(true);
+  }, [select]);
+  const writes = useWorkflowWrites({ doc, canvas, name, tags, viewRef, onIssues: showWorkflow });
+  const { enabled, saving, conflict, problem, setProblem, issues, save, toggle } = writes;
+
+  const decided = (stored: WorkflowDocument) => {
+    if (dirty || writes.knowsDraft(stored)) writes.decided(stored);
+    else onReload();
+  };
+  useDecidedElsewhere({
+    workflowId: doc.id,
+    waiting: writes.pendingRevisionId,
+    onDecided: decided,
+    onSeeWhy: () => setVersions('1'),
+  });
+
   const editable = doc.canChange && can('workflows:edit');
-  const mayRun = can('workflows:manage');
+  const mayPublish = editable && (can('workflowlogic:publish') || can('config_revision:publish'));
+  const gate = useErpResource(
+    mayPublish && can('workflowlogic:view') ? APPROVAL_GATE_KEY : null,
+    fetchApprovalGate,
+  );
+  const canSave = editable && dirty && !saving && !conflict;
+  const pending = writes.pendingRevisionId !== '';
+  const runs = publicationWords({
+    enabled,
+    version: writes.publishedNumber,
+    changed: dirty || writes.hasUnpublishedChanges,
+    pending,
+  });
 
   const selectedNodes = nodes.filter((n) => n.selected);
   const selected = selectedNodes.length === 1 ? selectedNodes[0] : undefined;
-  const hasTrigger = nodes.some((n) => n.type === 'trigger');
-  const steps = nodes.filter((n) => n.type !== 'note');
-  const onlyTrigger = steps.length === 0 || (steps.length === 1 && steps[0]?.type === 'trigger');
-  const canSave = editable && dirty && !saving && !conflict;
+  const start = nodes.find((n) => n.type === 'trigger')?.data;
+  const manualRecordType = taggedEntities(tags)[0] ?? '';
+  const subject = start ? subjectOf(start, manualRecordType) : '';
 
   const flags = useMemo(
     () => buildStepFlags(issues, testRun.run, problem),
@@ -137,203 +119,22 @@ export function WorkflowDesigner({
   const displayEdges = useMemo(() => displayEdgesOf(nodes, edges), [nodes, edges]);
   const nextSteps = useMemo(() => exitChoicesOf(selected, nodes, edges), [selected, nodes, edges]);
 
+  const steps = nodes.filter((n) => n.type !== 'note');
+  const onlyTrigger = steps.length === 0 || (steps.length === 1 && steps[0]?.type === 'trigger');
   const readGraph = useCallback(
-    () => canvasGraphToBackend({ ...graphRef.current, view: viewRef.current }),
-    [graphRef],
+    () => canvasGraphToBackend({ ...canvas.graphRef.current, view: viewRef.current }),
+    [canvas.graphRef],
   );
-
-  /** Saves the canvas; false when nothing was saved (a step to fix, a conflict, an error). */
-  const save = useCallback(async (): Promise<boolean> => {
-    const { nodes: current, edges: links } = graphRef.current;
-    let stored: BackendGraph;
-    try {
-      stored = canvasGraphToBackend({
-        nodes: current,
-        edges: links,
-        view: { ...viewRef.current, viewport: flow.getViewport() },
-      });
-    } catch (err) {
-      if (!(err instanceof WorkflowGraphError)) throw err;
-      setProblem({ nodeId: err.nodeId, message: err.message });
-      if (err.nodeId) focusStep(err.nodeId);
-      else toast.push(err.message, 'error');
-      return false;
-    }
-    setSaving(true);
-    try {
-      const saved = await afterLastWrite(() =>
-        saveWorkflow(doc.id, {
-          name: name.trim() || 'Untitled workflow',
-          version: versionRef.current,
-          ...stored,
-        }),
-      );
-      const next = backendGraphToCanvas(saved);
-      const byId = new Map(next.nodes.map((n) => [n.id, n]));
-      // What changed while the save was in flight stays as it is, and unsaved.
-      const sent = new Map(current.map((n) => [n.id, n]));
-      const latest = graphRef.current;
-      const sameEdges =
-        latest.edges.length === links.length && latest.edges.every((e, i) => e.id === links[i]?.id);
-      const settled =
-        sameEdges &&
-        nameRef.current === name &&
-        latest.nodes.length === current.length &&
-        latest.nodes.every((n) => {
-          const was = sent.get(n.id);
-          return was !== undefined && was.data === n.data && was.position === n.position;
-        });
-      setNodes((shown) =>
-        shown.map((n) => {
-          const fresh = byId.get(n.id);
-          return fresh && sent.get(n.id)?.data === n.data
-            ? { ...n, type: fresh.type, data: fresh.data }
-            : n;
-        }),
-      );
-      if (sameEdges) setEdges(next.edges);
-      viewRef.current = next.view;
-      adoptVersion(saved.updatedAt);
-      setIssues(saved.issues);
-      setEnabled(saved.enabled);
-      setPublishedRevisionNumber(saved.publishedRevisionNumber);
-      setHasUnpublishedChanges(saved.hasUnpublishedChanges);
-      setPendingRevisionId(saved.pendingRevisionId);
-      if (settled) setDirty(false);
-      setProblem(null);
-      invalidateErpResources(WORKFLOWS_KEY);
-      broadcastAutomationChange('workflow', doc.id);
-      toast.push(
-        saved.issues.length > 0
-          ? `Draft saved. ${issueCount(saved.issues.length)} attention.`
-          : 'Draft saved.',
-        saved.issues.length > 0 ? 'warn' : 'success',
-      );
-      return true;
-    } catch (err) {
-      if (isVersionConflict(err)) {
-        setConflict(true);
-        return false;
-      }
-      // The server's own checks refused the graph: flag the steps it names.
-      const refused = rejectedIssues(err, current.find((n) => n.type === 'trigger')?.id);
-      const first = refused?.find((issue) => issue.severity === 'error' && issue.nodeId);
-      if (refused) setIssues(refused);
-      if (first?.nodeId) {
-        setProblem({ nodeId: first.nodeId, message: first.message });
-        focusStep(first.nodeId);
-      }
-      toast.push(errorMessage(err, 'Could not save the workflow.'), 'error');
-      return false;
-    } finally {
-      setSaving(false);
-    }
-  }, [
-    adoptVersion,
-    afterLastWrite,
-    doc.id,
-    flow,
-    focusStep,
-    graphRef,
-    name,
-    setDirty,
-    setEdges,
-    setNodes,
-    toast,
-  ]);
-
-  const toggle = useCallback(
-    async (next: boolean) => {
-      setToggling(true);
-      try {
-        const answer = await afterLastWrite(() =>
-          setWorkflowEnabled(doc.id, next, versionRef.current),
-        );
-        setEnabled(answer.enabled);
-        if (answer.updatedAt) adoptVersion(answer.updatedAt);
-        if (answer.issues.length > 0) setIssues(answer.issues);
-        invalidateErpResources(WORKFLOWS_KEY);
-        broadcastAutomationChange('workflow', doc.id);
-        const unsaved =
-          next && dirty ? ' It runs the last published version until you publish.' : '';
-        const attention =
-          answer.issues.length > 0 ? ` ${issueCount(answer.issues.length)} attention.` : '';
-        toast.push(
-          `Workflow turned ${next ? 'on' : 'off'}.${unsaved}${attention}`,
-          answer.issues.length > 0 ? 'warn' : 'success',
-        );
-      } catch (err) {
-        if (isVersionConflict(err)) setConflict(true);
-        else toast.push(errorMessage(err, 'Could not switch the workflow.'), 'error');
-      } finally {
-        setToggling(false);
-      }
-    },
-    [adoptVersion, afterLastWrite, dirty, doc.id, toast],
-  );
-
-  const publish = useCallback(async () => {
-    if (!editable || conflict || publishing) return;
-    setPublishing(true);
-    try {
-      if (dirty) {
-        const ok = await save();
-        if (!ok) return;
-      }
-      const outcome = await publishWorkflow(doc.id);
-      const updated = outcome.workflow;
-      adoptVersion(updated.updatedAt);
-      setPublishedRevisionNumber(updated.publishedRevisionNumber);
-      setHasUnpublishedChanges(updated.hasUnpublishedChanges);
-      setPendingRevisionId(updated.pendingRevisionId);
-      setIssues(updated.issues);
-      setProblem(null);
-      invalidateErpResources(WORKFLOWS_KEY);
-      broadcastAutomationChange('workflow', doc.id);
-      if (outcome.revisionStatus === 'pending_approval') {
-        toast.push(
-          'Submitted for approval. Live runs keep using the previous version until approved.',
-          'info',
-        );
-      } else {
-        toast.push(
-          `Published version ${outcome.revisionNumber ?? updated.publishedRevisionNumber}. Live runs now use it.`,
-          'success',
-        );
-      }
-    } catch (err) {
-      if (isVersionConflict(err)) {
-        setConflict(true);
-        return;
-      }
-      const refused = rejectedIssues(
-        err,
-        graphRef.current.nodes.find((n) => n.type === 'trigger')?.id,
-      );
-      if (refused) {
-        setIssues(refused);
-        const first = refused.find((issue) => issue.severity === 'error' && issue.nodeId);
-        if (first?.nodeId) {
-          setProblem({ nodeId: first.nodeId, message: first.message });
-          focusStep(first.nodeId);
-        }
-      }
-      toast.push(errorMessage(err, 'Could not publish the workflow.'), 'error');
-    } finally {
-      setPublishing(false);
-    }
-  }, [
-    adoptVersion,
-    conflict,
-    dirty,
-    doc.id,
-    editable,
-    focusStep,
-    graphRef,
-    publishing,
-    save,
-    toast,
-  ]);
+  const saved = async () => !dirty || save();
+  const test = async (recordId?: string) => {
+    const started = await testRun.start(
+      saved,
+      recordId && start
+        ? async () => testStart(start, subject, await getEntity(subject, recordId))
+        : undefined,
+    );
+    if (started) setTesting(false);
+  };
 
   const closeInspector = useCallback(() => {
     select(null);
@@ -355,9 +156,8 @@ export function WorkflowDesigner({
   });
 
   const { leaveVia, prompt } = useLeaveGuard(dirty);
-
-  const viewport = savedViewport(initial.view);
   const showPalette = editable && paletteShown;
+  const palette = { hasTrigger: start !== undefined };
 
   return (
     <ErpPage
@@ -366,6 +166,17 @@ export function WorkflowDesigner({
       eyebrow="Workflows"
       title={name.trim() || 'Untitled workflow'}
       fill
+      meta={
+        <DesignerState
+          runs={runs}
+          pending={pending}
+          editable={editable}
+          conflict={conflict}
+          dirty={dirty}
+          unpublished={runs.waits && writes.publishedNumber > 0 && !pending}
+          onVersions={() => setVersions('1')}
+        />
+      }
       actions={
         <DesignerActions
           workflowId={doc.id}
@@ -373,24 +184,23 @@ export function WorkflowDesigner({
           conflict={conflict}
           dirty={dirty}
           saving={saving}
-          publishing={publishing}
-          publishedRevisionNumber={publishedRevisionNumber}
-          hasUnpublishedChanges={hasUnpublishedChanges}
-          pendingRevisionId={pendingRevisionId}
+          publishing={writes.publishing}
+          pending={pending}
+          needsApproval={gate.data?.enabled === true}
           canSave={canSave}
           canUndo={history.canUndo}
           canRedo={history.canRedo}
           enabled={enabled}
-          toggling={toggling}
-          mayRun={mayRun}
+          toggling={writes.toggling}
+          mayRun={can('workflows:manage')}
           startingTest={testRun.starting}
-          onRevisions={() => setRevisionsOpen(true)}
+          onVersions={() => setVersions('1')}
           onUndo={history.undo}
           onRedo={history.redo}
           onToggle={(next) => void toggle(next)}
-          onTest={() => void testRun.start(async () => !dirty || save())}
+          onTest={() => (subject ? setTesting(true) : void test())}
           onSave={() => void save()}
-          onPublish={() => void publish()}
+          onPublish={mayPublish ? () => void writes.publish() : undefined}
           leaveVia={leaveVia}
           saveTemplate={
             can('workflows:create') && !onlyTrigger ? (
@@ -400,98 +210,51 @@ export function WorkflowDesigner({
         />
       }
     >
-      {conflict && <ConflictNotice onReload={onReload} />}
+      {conflict && <ConflictNotice unsaved={dirty} onReload={onReload} />}
+      {!conflict && writes.afterPublish && (
+        <AfterPublishNotice
+          after={writes.afterPublish}
+          publishedNumber={writes.publishedNumber}
+          runs={runs.detail}
+          toggling={writes.toggling}
+          onTurnOn={() => void toggle(true)}
+          onVersions={() => setVersions('1')}
+          onDismiss={writes.dismissAfterPublish}
+        />
+      )}
+      {editable && !mayPublish && !conflict && !pending && runs.waits && (
+        <NoPublishNotice workflowId={doc.id} />
+      )}
       <div className="relative flex min-h-0 flex-1">
         {showPalette && (
           <aside
             aria-label="Step palette"
             className="hidden w-60 shrink-0 overflow-y-auto border-e border-edge bg-panel md:block"
           >
-            <Palette hasTrigger={hasTrigger} onAdd={addStep} />
+            <Palette {...palette} onAdd={addStep} />
           </aside>
         )}
-        <div
-          ref={canvas.wrapperRef}
-          tabIndex={-1}
-          className="relative min-h-0 min-w-0 flex-1 outline-none"
-          onDragOver={canvas.onDragOver}
-          onDrop={canvas.onDrop}
-        >
-          <PanelBoundary what="the workflow canvas">
-            <StepFlagsContext.Provider value={flags}>
-              <ReactFlow<WorkflowNode, Edge>
-                style={FLOW_STYLE}
-                className="algo-canvas h-full w-full"
-                nodes={nodes}
-                edges={displayEdges}
-                nodeTypes={WORKFLOW_NODE_TYPES}
-                edgeTypes={WORKFLOW_EDGE_TYPES}
-                defaultEdgeOptions={DEFAULT_EDGE_OPTIONS}
-                onNodesChange={canvas.onNodesChange}
-                onEdgesChange={canvas.onEdgesChange}
-                onConnect={canvas.onConnect}
-                onConnectEnd={canvas.onConnectEnd}
-                isValidConnection={canvas.isValidConnection}
-                {...(viewport
-                  ? { defaultViewport: viewport }
-                  : { fitView: true, fitViewOptions: FIT_OPTIONS })}
-                minZoom={0.2}
-                maxZoom={1.75}
-                nodesDraggable={editable}
-                nodesConnectable={editable}
-                edgesReconnectable={false}
-                deleteKeyCode={editable ? DELETE_KEYS : null}
-                connectionRadius={36}
-                nodeDragThreshold={2}
-                zoomOnDoubleClick={false}
-                elevateEdgesOnSelect
-                proOptions={PRO_OPTIONS}
-                aria-label="Workflow canvas"
-              >
-                <CanvasDotBackground />
-                <Controls showInteractive={false} position="bottom-left" />
-                <CanvasPanels
-                  editable={editable}
-                  showPalette={showPalette}
-                  paletteShown={paletteShown}
-                  minimapShown={minimapShown}
-                  workflowSettingsOpen={detailsOpen && !selected}
-                  onAddStep={() => setPaletteOpen(true)}
-                  onWorkflowSettings={() => {
-                    select(null);
-                    setDetailsOpen(true);
-                  }}
-                  onTogglePalette={() => setPaletteShown(!paletteShown)}
-                  onToggleMinimap={() => setMinimapShown(!minimapShown)}
-                  onTidy={canvas.tidy}
-                  onShortcuts={() => setShortcutsOpen(true)}
-                />
-                {onlyTrigger && (
-                  <Panel position="bottom-center" className="pointer-events-none !mb-16">
-                    <CanvasHint
-                      editable={editable}
-                      hasTrigger={hasTrigger}
-                      paletteShown={showPalette}
-                      onAddStep={() => setPaletteOpen(true)}
-                    />
-                  </Panel>
-                )}
-                {testRun.runId && (
-                  <Panel position="top-center" className="pointer-events-none">
-                    <TestRunPanel
-                      run={testRun.run}
-                      error={testRun.error}
-                      now={testRun.now}
-                      onShowStep={focusStep}
-                      onClose={testRun.close}
-                      leaveVia={leaveVia}
-                    />
-                  </Panel>
-                )}
-              </ReactFlow>
-            </StepFlagsContext.Provider>
-          </PanelBoundary>
-        </div>
+        <DesignerCanvas
+          canvas={canvas}
+          editable={editable}
+          view={initial.view}
+          openAt={openAt}
+          flags={flags}
+          displayEdges={displayEdges}
+          testRun={testRun}
+          leaveVia={leaveVia}
+          panels={{
+            showPalette,
+            paletteShown,
+            minimapShown,
+            workflowSettingsOpen: detailsOpen && !selected,
+            onAddStep: () => setPaletteOpen(true),
+            onWorkflowSettings: showWorkflow,
+            onTogglePalette: () => setPaletteShown(!paletteShown),
+            onToggleMinimap: () => setMinimapShown(!minimapShown),
+            onShortcuts: () => setShortcutsOpen(true),
+          }}
+        />
         <InspectorAside
           shown={Boolean(selected) || detailsOpen}
           label={selected ? 'Step settings' : 'Workflow settings'}
@@ -510,6 +273,13 @@ export function WorkflowDesigner({
                 editable={editable}
                 problem={problem?.nodeId === selected.id ? problem.message : undefined}
                 exits={nextSteps}
+                manualRecordType={manualRecordType}
+                onManualRecordType={(entityType) => {
+                  setTags(withRecordType(tags, entityType));
+                  setDirty(true);
+                }}
+                onReplace={() => canvas.replaceStep(selected.id)}
+                called={{ workflowId: doc.id, unsaved: dirty, saved }}
                 onChange={(patch) => {
                   canvas.updateNode(selected.id, patch);
                   setProblem((p) => (p?.nodeId === selected.id ? null : p));
@@ -522,15 +292,21 @@ export function WorkflowDesigner({
               <WorkflowPanel
                 name={name}
                 enabled={enabled}
+                runs={runs}
                 editable={editable && !conflict}
-                toggling={toggling}
+                toggling={writes.toggling}
                 issues={issues}
+                titleOf={(id) => {
+                  const step = nodes.find((n) => n.id === id);
+                  return step ? stepTitle(step) : '';
+                }}
                 onName={(next) => {
                   setName(next);
                   setDirty(true);
                 }}
                 onToggle={(next) => void toggle(next)}
                 onSelectStep={focusStep}
+                onWaitingVersion={pending ? () => setVersions('1') : undefined}
                 onClose={() => setDetailsOpen(false)}
               />
             )}
@@ -539,7 +315,7 @@ export function WorkflowDesigner({
       </div>
       <Sheet open={paletteOpen} onClose={() => setPaletteOpen(false)} title="Add a step">
         <Palette
-          hasTrigger={hasTrigger}
+          {...palette}
           onAdd={(item) => {
             addStep(item);
             setPaletteOpen(false);
@@ -551,13 +327,28 @@ export function WorkflowDesigner({
         editable={editable}
         onClose={() => setShortcutsOpen(false)}
       />
+      <TestRunSheet
+        // A new choice each time, and another kind of record after the start changed.
+        key={`${subject}:${testing ? 1 : 0}`}
+        open={testing}
+        start={start}
+        subject={subject}
+        unsaved={dirty}
+        busy={testRun.starting}
+        onTest={(recordId) => void test(recordId)}
+        onClose={() => setTesting(false)}
+      />
       <RevisionsSheet
-        open={revisionsOpen}
+        open={versions === '1'}
         workflowId={doc.id}
-        version={version}
+        version={writes.version}
         editable={editable}
-        onClose={() => setRevisionsOpen(false)}
-        onRestored={onReload}
+        mayPublish={mayPublish}
+        runs={runs.detail}
+        onClose={() => setVersions(null)}
+        onReplaced={onReload}
+        onApproved={decided}
+        onSentBack={writes.sentBack}
       />
       {prompt}
     </ErpPage>

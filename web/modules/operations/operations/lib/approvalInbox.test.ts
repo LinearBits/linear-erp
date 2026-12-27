@@ -96,6 +96,31 @@ describe('approval chain progress', () => {
     });
   });
 
+  it('names everybody a rule sends its request to', () => {
+    const p = readChainProgress(
+      {
+        status: 'pending',
+        chain: {
+          id: 'rule:approval.route',
+          name: "Your company's rule",
+          stages: [
+            {
+              name: 'Approval',
+              approver: { type: 'role', role: 'company_admin' },
+              others: [
+                { type: 'role', role: 'finance_manager' },
+                { type: 'user', user_id: 'u9' },
+              ],
+              required_approvals: 1,
+            },
+          ],
+        },
+      },
+      now,
+    );
+    expect(p.stages[0]!.approver).toBe('Company admin or Finance manager or A named person');
+  });
+
   it('labels approvers, requests and links records', () => {
     expect(approverLabel({ type: 'role', role: 'x', name: 'Floor lead' })).toBe('Floor lead');
     expect(requestLabel('POSApproval')).toBe('Till approval');
@@ -131,6 +156,8 @@ describe('approvals inbox', () => {
         type: 'Expense',
         recordId: 'e1',
         reference: 'EXP-7',
+        message: '',
+        source: null,
         status: 'approved',
         createdAt: 'x',
         progress: null,

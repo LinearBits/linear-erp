@@ -210,9 +210,13 @@ func (s *DefaultService) saveWarehouseLevel(ctx context.Context, productID, vari
 	return err
 }
 
+// warehouseLevel is what a warehouse wants of an item: the level at or below
+// which it is low, and the most it is to hold (0: no maximum above the level).
+type warehouseLevel struct{ reorder, maximum float64 }
+
 // warehouseLevelsOf are the levels that count for items, by item and
 // warehouse: a variant's row before its product's.
-func warehouseLevelsOf(ctx context.Context, port plugincaps.CRUDPort, items []stockItem) (map[types.StockKey]float64, error) {
+func warehouseLevelsOf(ctx context.Context, port plugincaps.CRUDPort, items []stockItem) (map[types.StockKey]warehouseLevel, error) {
 	var products []string
 	for _, item := range items {
 		if !slices.Contains(products, item.productID) {
@@ -226,16 +230,20 @@ func warehouseLevelsOf(ctx context.Context, port plugincaps.CRUDPort, items []st
 	if err != nil || len(rows) == 0 {
 		return nil, err
 	}
-	out := map[types.StockKey]float64{}
+	out := map[types.StockKey]warehouseLevel{}
 	for _, own := range []bool{false, true} {
 		for _, row := range rows {
 			variantID := conv.AsString(row["product_variant_id"])
 			if row["reorder_level"] == nil || (variantID != "") != own {
 				continue
 			}
+			level := warehouseLevel{reorder: conv.ToFloat64(row["reorder_level"]), maximum: conv.ToFloat64(row["max_stock_level"])}
+			if level.maximum <= level.reorder {
+				level.maximum = 0
+			}
 			for _, item := range items {
 				if item.productID == conv.AsString(row["product_id"]) && (!own || item.variantID == variantID) {
-					out[types.StockKey{ProductID: item.productID, VariantID: item.variantID, WarehouseID: conv.AsString(row["warehouse_id"])}] = conv.ToFloat64(row["reorder_level"])
+					out[types.StockKey{ProductID: item.productID, VariantID: item.variantID, WarehouseID: conv.AsString(row["warehouse_id"])}] = level
 				}
 			}
 		}

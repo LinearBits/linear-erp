@@ -25,6 +25,7 @@ import { DataTable, type DataTableColumn } from '@erp/components/DataTable';
 import { ErpPage } from '@erp/components/ErpPage';
 import { RecordLoadFailed } from '@erp/components/RecordLoadFailed';
 import { ErpSection, ErpStack, SplitView } from '@erp/components/PageKit';
+import { RecordAutomationBar } from '@erp/components/RecordAutomationBar';
 import { RefreshButton } from '@erp/components/RefreshButton';
 import { loadFailureKind } from '../lib/failure';
 import {
@@ -245,6 +246,7 @@ function Loan({ id }: { readonly id: string }) {
         </ErpStack>
       ) : (
         <ErpStack>
+          <RecordAutomationBar entity="EmployeeLoan" recordLabel={employee} record={record} />
           <KpiStrip label="What is owed">
             <StatTile
               label="Still owed"

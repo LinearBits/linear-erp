@@ -170,7 +170,7 @@ func (s *DefaultService) productsOf(ctx context.Context, invoice map[string]any)
 // discount of its sale.
 func einvoiceLine(item, product map[string]any, d int) (line einvoice.Line, asked float64, till bool) {
 	field, known := fieldsOf(item), fieldsOf(product)
-	name := firstNonBlank(field("product_name"), field("item_name"), field("name"), field("description"))
+	name := firstNonBlank(field("product_name"), field("item_name"), field("name"), field("description"), known("name"))
 	line = einvoice.Line{
 		Name: oneLine(name), SKU: firstNonBlank(field("sku"), known("sku")), Barcode: known("barcode"),
 		Code: known(itemcode.FieldCode), CodeList: known(itemcode.FieldList), Origin: known("country_of_origin"),

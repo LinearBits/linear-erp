@@ -126,5 +126,21 @@
       "tier": "bronze",
       "points_earned": 25
     }
+  },
+  {
+    "name": "silver_invoice",
+    "label": "Silver member's paid invoice",
+    "description": "An invoice earns points when it is paid in full.",
+    "input": {
+      "customer_id": "cus-mona-hassan",
+      "amount": 200,
+      "customer_tier": "silver",
+      "channel": "invoice"
+    },
+    "expected": {
+      "multiplier": 1.5,
+      "tier": "silver",
+      "points_earned": 300
+    }
   }
 ]

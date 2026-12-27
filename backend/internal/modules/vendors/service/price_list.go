@@ -3,6 +3,7 @@ package service
 import (
 	"context"
 	"math"
+	"slices"
 	"strings"
 
 	"github.com/LinearBits/linear-erp/internal/pkg/conv"
@@ -195,19 +196,25 @@ func (s *Service) supplierCurrency(ctx context.Context, vendorID string) (string
 
 // priceRows reads every price the suppliers list for the products.
 func (s *Service) priceRows(ctx context.Context, vendorIDs, productIDs []string) ([]map[string]any, error) {
+	// A filter takes no more values than this either.
 	const pageSize int32 = 500
 	var out []map[string]any
-	for offset := int32(0); ; offset += pageSize {
-		page, err := s.deps.CRUD.ListData(ctx, vendorItemEntity, map[string]any{
-			"vendor_id":  map[string]any{"$in": vendorIDs},
-			"product_id": map[string]any{"$in": productIDs},
-		}, pageSize, offset)
-		if err != nil {
-			return nil, err
-		}
-		out = append(out, page...)
-		if int32(len(page)) < pageSize {
-			return out, nil
+	for vendors := range slices.Chunk(vendorIDs, int(pageSize)) {
+		for products := range slices.Chunk(productIDs, int(pageSize)) {
+			for offset := int32(0); ; offset += pageSize {
+				page, err := s.deps.CRUD.ListData(ctx, vendorItemEntity, map[string]any{
+					"vendor_id":  map[string]any{"$in": vendors},
+					"product_id": map[string]any{"$in": products},
+				}, pageSize, offset)
+				if err != nil {
+					return nil, err
+				}
+				out = append(out, page...)
+				if int32(len(page)) < pageSize {
+					break
+				}
+			}
 		}
 	}
+	return out, nil
 }

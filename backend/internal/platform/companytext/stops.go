@@ -147,6 +147,7 @@ func (s *Service) GiveBack(ctx context.Context) {
 // same moment wait for each other's row, which the pool's repeatable read
 // would refuse.
 func (s *Service) count(ctx context.Context, sql string, args ...any) error {
+	ctx = db.WithoutTx(ctx)
 	tx, err := s.pool.BeginTx(ctx, pgx.TxOptions{IsoLevel: pgx.ReadCommitted})
 	if err != nil {
 		return err

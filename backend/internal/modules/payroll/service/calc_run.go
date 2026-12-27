@@ -153,7 +153,6 @@ func (s *Service) ProcessPayroll(
 	}
 
 	var runID string
-	var created events.Event
 	err = s.withTx(ctx, func(txCtx context.Context, _ db.Tx) error {
 		crudPort := s.deps.CRUD
 		// Serialize run creation per company so two concurrent requests
@@ -187,23 +186,8 @@ func (s *Service) ProcessPayroll(
 
 		// payroll_run.created is a notification (workflow triggers, webhooks);
 		// the calculation runs below, in this request.
-		payload := map[string]any{
-			"period_start": req.PeriodStart,
-			"period_end":   req.PeriodEnd,
-			"pay_date":     req.PayDate,
-			"currency":     currency,
-			"run_number":   runNumber,
-			"run_type":     req.RunType,
-		}
-		created = events.Event{
-			Type:      events.PayrollRunCreated,
-			TenantID:  tenantID,
-			CompanyID: companyID,
-			EntityID:  runID,
-			Payload:   payload,
-		}
-
-		return s.deps.Outbox.Enqueue(txCtx, created)
+		return events.PublishDomainEvent(txCtx, nil, s.deps.Outbox, events.PayrollRunCreated, tenantID, companyID, runID, types.EntityPayrollRun,
+			events.MarkRecordChange(mergeRow(runRecord, nil), events.RecordCreated, "", runProcessing))
 	})
 
 	if err != nil {

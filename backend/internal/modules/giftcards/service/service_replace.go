@@ -81,6 +81,7 @@ func (s *DefaultService) ReplaceCard(ctx context.Context, tenantID string, req t
 		if err != nil {
 			return err
 		}
+		was := *old
 		newBalance, _, err := s.repo.VoidFundingAtomic(ctx, tenantID, old.ID, amount, true)
 		if err != nil {
 			return err
@@ -99,6 +100,9 @@ func (s *DefaultService) ReplaceCard(ctx context.Context, tenantID string, req t
 			ReferenceID:     card.ID,
 			Notes:           voidNotes,
 		}); err != nil {
+			return err
+		}
+		if err := s.announceCard(ctx, was); err != nil {
 			return err
 		}
 		result = &types.ReplaceCardResult{Replaced: old, Card: card, PIN: pin}

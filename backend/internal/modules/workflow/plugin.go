@@ -48,8 +48,11 @@ var workflowManifest = func() pluginkit.Manifest {
 		).
 		WithEntityReadOnly().
 		EntityWithPolicy("workflowtemplate", "workflow_templates", pluginkit.FlagStandardIsolation|pluginkit.FlagSoftDeletable).
+		// A rule's draft is written on the rule's own routes, which ask for the
+		// permission to change rules, take the rule's lock and check the table.
 		EntityWithPolicy("decisiontable", "decision_tables", pluginkit.FlagStandardIsolation|pluginkit.FlagSoftDeletable).
 		WithEntityLifecycle(nil, "", []string{"logic_key"}).
+		WithEntityReadOnly().
 		EntityWithPolicy("platformlogictemplate", "platform_logic_templates", pluginkit.FlagGlobal|pluginkit.FlagSoftDeletable).
 		EntityWithPolicy("tenantlogictemplate", "tenant_logic_templates", pluginkit.FlagTenantScoped|pluginkit.FlagSoftDeletable).
 		WithEntityLifecycle(nil, "", []string{"logic_key", "name"}).

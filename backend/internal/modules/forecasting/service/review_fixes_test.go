@@ -299,7 +299,7 @@ func TestAssemblePlanCountsAnOpenOrderOnce(t *testing.T) {
 	})
 
 	byModel := map[string]ReplenishmentItem{}
-	for _, item := range assemblePlan(models, stock, receipts, facts, shares, planSettings{serviceLevel: 95, reviewDays: 7, cycleDays: 30}, today) {
+	for _, item := range assemblePlan(models, stock, receipts, facts, shares, nil, planSettings{serviceLevel: 95, reviewDays: 7, cycleDays: 30}, today) {
 		byModel[item.ModelID] = item
 	}
 	for _, id := range []string{"north", "south"} {

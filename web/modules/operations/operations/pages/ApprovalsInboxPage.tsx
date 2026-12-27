@@ -17,6 +17,7 @@ import { useErpViewer } from '@erp/hooks/useErpActionContext';
 import { useErpCan } from '@erp/hooks/useErpSession';
 import { useQueryParam } from '@erp/hooks/useQueryParam';
 import { useScreenPref, useViewMode } from '@erp/hooks/useScreenPref';
+import { approvedRecord } from '@erp/components/automationIndex';
 import { ButtonLink } from '@erp/components/ButtonLink';
 import { KpiStripSkeleton, LoadFailed as StripLoadFailed } from '@erp/components/CommerceBlocks';
 import { ErpPage } from '@erp/components/ErpPage';
@@ -24,6 +25,7 @@ import { useFocusRescue } from '@erp/components/focusRescue';
 import { LoadFailed } from '@erp/components/HubParts';
 import { PanelBoundary } from '@erp/components/PanelBoundary';
 import { ErpStack, ErpSwitch, ErpToolbar, SplitView, ViewToggle } from '@erp/components/PageKit';
+import { RecordAutomationBar } from '@erp/components/RecordAutomationBar';
 import { RefreshButton } from '@erp/components/RefreshButton';
 import { ReviewQueue } from '@erp/components/ReviewQueue';
 import { Segments } from '@erp/components/Segments';
@@ -47,6 +49,7 @@ import { RefreshFailed } from '../components/PanelParts';
 import { RequestCard } from '../components/RequestCard';
 import { StandInNotice } from '../components/StandInNotice';
 import { StandInSheet } from '../components/StandInSheet';
+import { WaitingRuleChanges } from '../components/WaitingRuleChanges';
 import { useInboxReads, useStandIns, WAITING_SIZE } from '../components/useInboxReads';
 
 const APPROVALS_LIST = erpModulePath('operations', 'approvals');
@@ -283,6 +286,7 @@ export default function ApprovalsInboxPage() {
             onClick={reloadAll}
             updatedAt={reads.map((read) => read.updatedAt ?? null)}
           />
+          <RecordAutomationBar entity={approvedRecord(type) ?? 'ApprovalWorkflow'} />
           {canApprove && (
             <Btn
               variant="quiet"
@@ -308,6 +312,7 @@ export default function ApprovalsInboxPage() {
           userId={viewer.userId ?? ''}
           onOpen={() => setStandInParam('open')}
         />
+        <WaitingRuleChanges />
         {canView &&
           (waiting.data ? (
             <>

@@ -16,6 +16,7 @@ import (
 	dbpkg "github.com/LinearBits/linear-erp/internal/platform/db"
 	apperr "github.com/LinearBits/linear-erp/internal/platform/errors"
 	"github.com/LinearBits/linear-erp/internal/platform/plugincaps"
+	"github.com/LinearBits/linear-erp/internal/platform/rulehooks"
 	"github.com/LinearBits/linear-erp/internal/platform/tenant"
 )
 
@@ -71,7 +72,7 @@ func (s *ImportService) nextRows(ctx context.Context, id string, statuses []stri
 // means the server failed and nothing is known about the row. tolerant is set
 // once the same rows failed before.
 func (s *ImportService) bring(ctx context.Context, run ImportRun, row *importRow, tolerant bool) error {
-	err := inSavepoint(ctx, func(ctx context.Context) error {
+	err := inSavepoint(rulehooks.WithVia(ctx, rulehooks.ViaImport), func(ctx context.Context) error {
 		existing, err := s.recordFor(ctx, run, row)
 		if err != nil || row.status == rowSkipped {
 			return err

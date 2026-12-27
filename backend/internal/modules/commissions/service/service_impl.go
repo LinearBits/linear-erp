@@ -1,6 +1,7 @@
 package service
 
 import (
+	"cmp"
 	"context"
 	"log/slog"
 	"maps"
@@ -21,6 +22,7 @@ import (
 	"github.com/LinearBits/linear-erp/internal/platform/logicinvoke"
 	"github.com/LinearBits/linear-erp/internal/platform/plugincaps"
 	"github.com/LinearBits/linear-erp/internal/platform/pluginkit"
+	"github.com/LinearBits/linear-erp/internal/platform/rulehooks"
 	"github.com/LinearBits/linear-erp/internal/platform/salesperson"
 	"github.com/LinearBits/linear-erp/internal/platform/tenant"
 )
@@ -222,14 +224,10 @@ func (s *Service) onSaleCreated(ctx context.Context, evt events.Event) error {
 		if len(locked) > 0 && saleEarnsNoCommission(locked[0]) {
 			return nil
 		}
-		created, createErr := crudPort.Create(txCtx, entityCommissionEntry, payload)
-		if createErr != nil {
-			return createErr
-		}
-		if err := publishEntryCreated(txCtx, created, payload); err != nil {
+		if booked, err := s.bookEntry(txCtx, payload); err != nil || booked == nil {
 			return err
 		}
-		return s.clawBackEarlierReturns(txCtx, giftCardProducts, scope, evt.EntityID, decimals)
+		return s.clawBackEarlierReturns(rulehooks.Settled(txCtx), giftCardProducts, scope, evt.EntityID, decimals)
 	})
 	if err != nil {
 		if pgerr.IsUniqueConflict(err) {
@@ -249,17 +247,6 @@ func saleEarnsNoCommission(sale map[string]any) bool {
 		return true
 	}
 	return false
-}
-
-// publishEntryCreated publishes an entry written past its service as its
-// record change (entity.created), so a workflow on "commission entry created"
-// starts for the subscribers' entries as it does for a manual one.
-func publishEntryCreated(ctx context.Context, created, payload map[string]any) error {
-	row := created
-	if row == nil {
-		row = payload
-	}
-	return crud.PublishCreated(ctx, entityCommissionEntry, strings.TrimSpace(conv.AsString(row["id"])), row)
 }
 
 func setIfNotEmpty(m map[string]any, key, value string) {
@@ -283,7 +270,9 @@ func (s *Service) onSaleVoided(ctx context.Context, evt events.Event) error {
 	if evt.EntityID == "" {
 		return nil
 	}
-	ctx = eventScopeContext(ctx, evt)
+	// The sale is voided, whatever a rule of the company thinks of what
+	// follows for its commission.
+	ctx = rulehooks.Settled(eventScopeContext(ctx, evt))
 	scope := tenant.FromContext(ctx)
 	crudPort := s.deps.CRUD
 	reason := "sale voided"
@@ -297,6 +286,16 @@ func (s *Service) onSaleVoided(ctx context.Context, evt events.Event) error {
 	}
 	now := s.deps.Now(ctx)
 	today := s.companyDay(ctx, now)
+	sale, err := crudPort.Get(ctx, "Sale", evt.EntityID)
+	if err != nil && !apperr.IsNotFound(err) {
+		logCommissionFailure(ctx, "commissions.sale_lookup_failed", "on_sale_voided", "load_sale", evt.EntityID, err)
+		return err
+	}
+	voided := clawbackCase{
+		cause:  clawbackCauseSaleVoided,
+		reason: cmp.Or(strings.TrimSpace(crud.Stringify(evt.Payload["reason"])), crud.Stringify(sale["void_reason"])),
+		days:   daysBetween(firstNonZeroTime(sale["sale_date"], sale["created_at"]), firstNonZeroTime(sale["voided_at"], now)),
+	}
 	err = s.withTx(ctx, func(txCtx context.Context) error {
 		entries, _, listErr := crudPort.ListForUpdate(txCtx, entityCommissionEntry, map[string]any{
 			"tenant_id":  scope.TenantID,
@@ -306,10 +305,20 @@ func (s *Service) onSaleVoided(ctx context.Context, evt events.Event) error {
 		if listErr != nil {
 			return listErr
 		}
-		plan := planSaleVoid(entries, decimals)
-		byID := make(map[string]map[string]any, len(entries))
-		for _, row := range entries {
-			byID[strings.TrimSpace(conv.AsString(row["id"]))] = row
+		byID := rowsByID(entries)
+		policies := map[string]clawbackPolicyResult{}
+		plan := planSaleVoid(entries, decimals, func(e entryView, left float64) float64 {
+			asked := voided
+			asked.paid, asked.amount, asked.value = e.Settled(), left, e.Base
+			policies[e.ID] = evaluateCommissionClawbackPolicy(txCtx, asked)
+			return policies[e.ID].share()
+		})
+		for id, policy := range policies {
+			if policy.share() == 0 {
+				if err := s.keepCommission(txCtx, byID[id], reason, policy); err != nil {
+					return err
+				}
+			}
 		}
 		for _, id := range plan.voidIDs {
 			if err := s.voidOpenEntry(txCtx, byID[id], now, decimals, reason); err != nil {
@@ -318,11 +327,8 @@ func (s *Service) onSaleVoided(ctx context.Context, evt events.Event) error {
 		}
 		for _, c := range plan.clawbacks {
 			payload := clawbackPayload(c, scope, today, commissionstypes.EntryTypeVoidClawback, "", reason)
-			created, createErr := crudPort.Create(txCtx, entityCommissionEntry, payload)
-			if createErr != nil {
-				return createErr
-			}
-			if err := publishEntryCreated(txCtx, created, payload); err != nil {
+			policies[c.SourceEntryID].sign(payload)
+			if _, err := s.bookEntry(txCtx, payload); err != nil {
 				return err
 			}
 		}
@@ -367,7 +373,8 @@ func (s *Service) onReturnCompleted(ctx context.Context, evt events.Event) error
 	if returnID == "" {
 		return nil
 	}
-	ctx = eventScopeContext(ctx, evt)
+	// The goods are back, as in onSaleVoided.
+	ctx = rulehooks.Settled(eventScopeContext(ctx, evt))
 	scope := tenant.FromContext(ctx)
 	crudPort := s.deps.CRUD
 	ret, err := crudPort.Get(ctx, "Return", returnID)
@@ -390,24 +397,13 @@ func (s *Service) onReturnCompleted(ctx context.Context, evt events.Event) error
 		logCommissionFailure(ctx, "commissions.currency_lookup_failed", "on_return_completed", "company_currency", saleID, err)
 		return err
 	}
-	giftCards := newGiftCardProducts(crudPort, scope, decimals)
-	returnedGiftCards, err := returnGiftCardNet(ctx, giftCards, ret)
+	back, err := s.completedReturn(ctx, newGiftCardProducts(crudPort, scope, decimals), saleID, ret, decimals)
 	if err != nil {
 		logCommissionFailure(ctx, "commissions.return_lines_failed", "on_return_completed", "gift_card_lines", saleID, err)
 		return err
 	}
-	returnNet := netOfGiftCards(returnNetAmount(ret), returnedGiftCards, decimals)
-	if returnNet <= 0 {
+	if back.asked.value <= 0 {
 		return nil
-	}
-	reason := "return " + returnID
-	if num := strings.TrimSpace(crud.Stringify(ret["return_number"])); num != "" {
-		reason = "return " + num
-	}
-	today := s.companyDay(ctx, s.deps.Now(ctx))
-	daysSinceSale, returnReason, err := clawbackReturnContext(ctx, crudPort, saleID, ret, reason, s.deps.Now(ctx))
-	if err != nil {
-		return err
 	}
 	err = s.withTx(ctx, func(txCtx context.Context) error {
 		entries, _, listErr := crudPort.ListForUpdate(txCtx, entityCommissionEntry, map[string]any{
@@ -418,38 +414,8 @@ func (s *Service) onReturnCompleted(ctx context.Context, evt events.Event) error
 		if listErr != nil {
 			return listErr
 		}
-		settled := make(map[string]bool, len(entries))
-		for _, entry := range entries {
-			e := entryFields(entry)
-			settled[e.ID] = e.Settled()
-		}
-		policyCtx, decisions := logicinvoke.WithDecisions(txCtx)
-		for _, c := range planReturnClawbacks(entries, returnID, returnNet, decimals) {
-			policy := evaluateCommissionClawbackPolicy(policyCtx, daysSinceSale, settled[c.SourceEntryID], returnReason, -c.Amount)
-			if policy.usedLogic {
-				if !policy.allowed || policy.pct <= 0 {
-					continue
-				}
-				if policy.pct < 100 {
-					c.Amount = money.Round(c.Amount*(policy.pct/100), decimals)
-					if c.Amount == 0 {
-						continue
-					}
-				}
-			}
-			payload := clawbackPayload(c, scope, today, commissionstypes.EntryTypeReturnClawback, returnID, reason)
-			if raw, ok := logicinvoke.PayloadWithDecisions(payload["raw_payload"], decisions.List()); ok {
-				payload["raw_payload"] = raw
-			}
-			created, createErr := crudPort.Create(txCtx, entityCommissionEntry, payload)
-			if createErr != nil {
-				return createErr
-			}
-			if err := publishEntryCreated(txCtx, created, payload); err != nil {
-				return err
-			}
-		}
-		return nil
+		_, bookErr := s.bookReturnClawbacks(txCtx, scope, entries, back, decimals)
+		return bookErr
 	})
 	if err != nil {
 		if pgerr.IsUniqueConflict(err) {
@@ -459,6 +425,63 @@ func (s *Service) onReturnCompleted(ctx context.Context, evt events.Event) error
 		return err
 	}
 	return nil
+}
+
+// completedReturn is a completed return as its sale's commission reads it.
+type completedReturn struct {
+	id, label string
+	asked     clawbackCase
+}
+
+func (s *Service) completedReturn(ctx context.Context, giftCards *giftCardProducts, saleID string, ret map[string]any, decimals int) (completedReturn, error) {
+	returnedGiftCards, err := returnGiftCardNet(ctx, giftCards, ret)
+	if err != nil {
+		return completedReturn{}, err
+	}
+	id := strings.TrimSpace(crud.Stringify(ret["id"]))
+	label := "return " + cmp.Or(strings.TrimSpace(crud.Stringify(ret["return_number"])), id)
+	days, reason, err := clawbackReturnContext(ctx, s.deps.CRUD, saleID, ret, label, s.deps.Now(ctx))
+	if err != nil {
+		return completedReturn{}, err
+	}
+	return completedReturn{id: id, label: label, asked: clawbackCase{
+		cause: clawbackCauseReturn, reason: reason, days: days,
+		value: netOfGiftCards(returnNetAmount(ret), returnedGiftCards, decimals),
+	}}, nil
+}
+
+// bookReturnClawbacks takes back a return's share of the sale's locked entries,
+// as much of it as the clawback rule says, and returns the entries it wrote.
+func (s *Service) bookReturnClawbacks(ctx context.Context, scope tenant.Scope, entries []map[string]any, back completedReturn, decimals int) ([]map[string]any, error) {
+	today, byID := s.companyDay(ctx, s.deps.Now(ctx)), rowsByID(entries)
+	var booked []map[string]any
+	for _, c := range planReturnClawbacks(entries, back.id, back.asked.value, decimals) {
+		source, asked := byID[c.SourceEntryID], back.asked
+		asked.paid, asked.amount = entryFields(source).Settled(), -c.Amount
+		policy := evaluateCommissionClawbackPolicy(ctx, asked)
+		if c.Amount = money.Round(c.Amount*policy.share()/100, decimals); c.Amount == 0 {
+			if err := s.keepCommission(ctx, source, back.label, policy); err != nil {
+				return nil, err
+			}
+			continue
+		}
+		payload := clawbackPayload(c, scope, today, commissionstypes.EntryTypeReturnClawback, back.id, back.label)
+		policy.sign(payload)
+		created, err := s.bookEntry(ctx, payload)
+		if err != nil {
+			return nil, err
+		}
+		booked = append(booked, created)
+	}
+	return booked, nil
+}
+
+func rowsByID(rows []map[string]any) map[string]map[string]any {
+	out := make(map[string]map[string]any, len(rows))
+	for _, row := range rows {
+		out[strings.TrimSpace(conv.AsString(row["id"]))] = row
+	}
+	return out
 }
 
 // clawBackEarlierReturns books, inside the transaction that just wrote a
@@ -486,7 +509,6 @@ func (s *Service) clawBackEarlierReturns(ctx context.Context, giftCards *giftCar
 	if err != nil {
 		return err
 	}
-	today := s.companyDay(ctx, s.deps.Now(ctx))
 	for _, row := range listed {
 		returnID := strings.TrimSpace(crud.Stringify(row["id"]))
 		if returnID == "" {
@@ -500,29 +522,15 @@ func (s *Service) clawBackEarlierReturns(ctx context.Context, giftCards *giftCar
 		if !rowInScope(ret, scope) || ret["voided_at"] != nil || conv.ToBool(ret["voided"]) {
 			continue
 		}
-		returnedGiftCards, err := returnGiftCardNet(ctx, giftCards, ret)
+		back, err := s.completedReturn(ctx, giftCards, saleID, ret, decimals)
 		if err != nil {
 			return err
 		}
-		reason := "return " + returnID
-		if num := strings.TrimSpace(crud.Stringify(ret["return_number"])); num != "" {
-			reason = "return " + num
+		booked, err := s.bookReturnClawbacks(ctx, scope, entries, back, decimals)
+		if err != nil {
+			return err
 		}
-		net := netOfGiftCards(returnNetAmount(ret), returnedGiftCards, decimals)
-		for _, c := range planReturnClawbacks(entries, returnID, net, decimals) {
-			payload := clawbackPayload(c, scope, today, commissionstypes.EntryTypeReturnClawback, returnID, reason)
-			created, err := crudPort.Create(ctx, entityCommissionEntry, payload)
-			if err != nil {
-				return err
-			}
-			if err := publishEntryCreated(ctx, created, payload); err != nil {
-				return err
-			}
-			if created == nil {
-				created = payload
-			}
-			entries = append(entries, created)
-		}
+		entries = append(entries, booked...)
 	}
 	return nil
 }

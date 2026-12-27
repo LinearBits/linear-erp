@@ -7,6 +7,7 @@
       "ordered_qty": 100,
       "received_qty": 135,
       "variance_pct": 35,
+      "signed_variance_pct": 35,
       "unit_cost": 10
     },
     "expected": {
@@ -23,6 +24,7 @@
       "ordered_qty": 100,
       "received_qty": 110,
       "variance_pct": 10,
+      "signed_variance_pct": 10,
       "unit_cost": 10
     },
     "expected": {
@@ -39,11 +41,29 @@
       "ordered_qty": 100,
       "received_qty": 102,
       "variance_pct": 2,
+      "signed_variance_pct": 2,
       "unit_cost": 10
     },
     "expected": {
       "allowed": true,
       "action": "accept"
+    }
+  },
+  {
+    "name": "short_delivery",
+    "label": "40% short",
+    "description": "A delivery far below its order is flagged for review. In your own version it needs an approver.",
+    "input": {
+      "ordered_qty": 100,
+      "received_qty": 60,
+      "variance_pct": 40,
+      "signed_variance_pct": -40,
+      "unit_cost": 10
+    },
+    "expected": {
+      "allowed": true,
+      "action": "require_approval",
+      "reason": "variance_over_25_pct"
     }
   }
 ]

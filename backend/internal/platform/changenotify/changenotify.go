@@ -7,6 +7,7 @@ import (
 	"context"
 	"encoding/json"
 	"errors"
+	"fmt"
 	"log/slog"
 	"strings"
 	"sync"
@@ -133,36 +134,40 @@ func Publish(ctx context.Context, pool db.DBTX, ev Event) {
 	}
 }
 
-// unwrapPool extracts *pgxpool.Pool from a db.Pool (direct or circuit-breaker wrapped).
-func unwrapPool(pool db.Pool) *pgxpool.Pool {
-	if pool == nil {
-		return nil
+// listenPool is the real pool behind the one the app hands out. LISTEN reads no
+// table, so it needs none of its protection.
+func listenPool(pool db.Pool) *pgxpool.Pool {
+	if routed, ok := pool.(*db.ReadWritePool); ok && routed != nil {
+		pool = routed.Write
 	}
-	if raw, ok := pool.(*pgxpool.Pool); ok {
-		return raw
-	}
-	if unwrapper, ok := pool.(interface{ Unwrap() *pgxpool.Pool }); ok {
-		return unwrapper.Unwrap()
-	}
-	return nil
+	return db.UnwrapPgxPool(pool)
 }
+
+const (
+	listenBackoff    = 500 * time.Millisecond
+	maxListenBackoff = 15 * time.Second
+)
 
 // StartListener runs a resilient LISTEN loop against pool until ctx is
 // cancelled. Notifications sent by this same process (matching Origin) are
 // ignored because Publish already dispatched them locally.
 func StartListener(ctx context.Context, pool db.Pool) {
-	pgPool := unwrapPool(pool)
-	if pgPool == nil || ctx == nil {
+	if ctx == nil || pool == nil {
+		return
+	}
+	pgPool := listenPool(pool)
+	if pgPool == nil {
+		logging.InfraEvent(ctx, slog.LevelWarn, "changenotify.no_listener", slog.String("pool", fmt.Sprintf("%T", pool)))
 		return
 	}
 	safe.Go(ctx, "erp.changenotify.listen", func(ctx context.Context) {
-		backoff := 500 * time.Millisecond
-		const maxBackoff = 15 * time.Second
+		backoff := listenBackoff
 		for {
-			if ctx.Err() != nil {
-				return
-			}
-			err := listenOnce(ctx, pgPool)
+			err := listenOnce(ctx, pgPool, func() {
+				backoff = listenBackoff
+				// Whatever changed while nobody listened was missed: drop it all.
+				DispatchLocal(Event{Kind: KindModule})
+			})
 			if ctx.Err() != nil || errors.Is(err, context.Canceled) {
 				return
 			}
@@ -177,28 +182,31 @@ func StartListener(ctx context.Context, pool db.Pool) {
 				return
 			case <-timer.C:
 			}
-			if backoff < maxBackoff {
-				backoff *= 2
-				if backoff > maxBackoff {
-					backoff = maxBackoff
-				}
-			}
+			backoff = min(backoff*2, maxListenBackoff)
 		}
 	})
 }
 
-func listenOnce(ctx context.Context, pool *pgxpool.Pool) error {
-	conn, err := pool.Acquire(ctx)
+// listenOnce listens until the connection or ctx ends. It keeps its connection
+// for good, so it takes it out of the pool: the requests are not one short.
+func listenOnce(ctx context.Context, pool *pgxpool.Pool, listening func()) error {
+	acquired, err := pool.Acquire(ctx)
 	if err != nil {
 		return err
 	}
-	defer conn.Release()
+	conn := acquired.Hijack()
+	defer func() {
+		closeCtx, cancel := context.WithTimeout(context.WithoutCancel(ctx), 2*time.Second)
+		defer cancel()
+		_ = conn.Close(closeCtx)
+	}()
 
 	if _, err := conn.Exec(ctx, "LISTEN "+Channel); err != nil {
 		return err
 	}
+	listening()
 	for {
-		note, err := conn.Conn().WaitForNotification(ctx)
+		note, err := conn.WaitForNotification(ctx)
 		if err != nil {
 			return err
 		}

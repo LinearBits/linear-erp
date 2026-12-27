@@ -8,7 +8,6 @@ import (
 	"strconv"
 	"strings"
 	"time"
-	"unicode"
 
 	"github.com/LinearBits/linear-erp/internal/domain/events"
 	"github.com/LinearBits/linear-erp/internal/pkg/conv"
@@ -19,6 +18,7 @@ import (
 	apperr "github.com/LinearBits/linear-erp/internal/platform/errors"
 	"github.com/LinearBits/linear-erp/internal/platform/notifycopy"
 	"github.com/LinearBits/linear-erp/internal/platform/pluginkit"
+	"github.com/LinearBits/linear-erp/internal/platform/recordfields"
 	"github.com/LinearBits/linear-erp/internal/platform/tenant"
 )
 
@@ -453,11 +453,7 @@ func (n approvalNotifier) approvalCopy(ctx context.Context, payload map[string]a
 // snakeRecordType is the record type as a translation key segment:
 // "PurchaseOrder" and "purchase_order" both read "purchase_order".
 func snakeRecordType(recordType string) string {
-	words := humanizeWords(recordType)
-	for i, w := range words {
-		words[i] = strings.ToLower(w)
-	}
-	return strings.Join(words, "_")
+	return strings.ToLower(strings.Join(recordfields.Words(recordType), "_"))
 }
 
 // approvalReference is how the request names its record ("PO-0012", "Mai
@@ -511,58 +507,10 @@ func countLabel(n float64, unit string) string {
 	return s + " " + unit
 }
 
-// humanizeRecordType names a record type as a sentence-case phrase:
-// "PurchaseOrder" and "purchase_order" read "Purchase order"; an acronym
-// stays one word in capitals ("POSApproval", "pos_approval" read "POS approval").
+// humanizeRecordType names a record type as a sentence-case phrase.
 func humanizeRecordType(recordType string) string {
-	words := humanizeWords(recordType)
-	if len(words) == 0 {
-		return "A request"
+	if name := recordfields.Phrase(recordType); name != "" {
+		return name
 	}
-	for i, w := range words {
-		switch {
-		case recordTypeAcronyms[strings.ToLower(w)]:
-			words[i] = strings.ToUpper(w)
-		case i == 0:
-			words[i] = strings.ToUpper(w[:1]) + strings.ToLower(w[1:])
-		default:
-			words[i] = strings.ToLower(w)
-		}
-	}
-	return strings.Join(words, " ")
-}
-
-// humanizeWords splits a record type into its words, however it is spelled.
-func humanizeWords(recordType string) []string {
-	var words []string
-	for _, part := range strings.FieldsFunc(strings.TrimSpace(recordType), func(r rune) bool {
-		return r == '_' || r == '-' || r == '.' || unicode.IsSpace(r)
-	}) {
-		words = append(words, splitCamel(part)...)
-	}
-	return words
-}
-
-// recordTypeAcronyms are the words a record type spells in capitals.
-var recordTypeAcronyms = map[string]bool{"pos": true, "po": true, "grn": true, "rma": true, "vat": true}
-
-// splitCamel splits "POSApproval" into "POS", "Approval": a word starts at an
-// upper-case letter after a lower-case one, and at the last capital of a run
-// followed by a lower-case letter.
-func splitCamel(s string) []string {
-	runes := []rune(s)
-	var out []string
-	start := 0
-	for i := 1; i < len(runes); i++ {
-		prev, cur := runes[i-1], runes[i]
-		next := rune(0)
-		if i+1 < len(runes) {
-			next = runes[i+1]
-		}
-		if unicode.IsUpper(cur) && (unicode.IsLower(prev) || (unicode.IsUpper(prev) && unicode.IsLower(next))) {
-			out = append(out, string(runes[start:i]))
-			start = i
-		}
-	}
-	return append(out, string(runes[start:]))
+	return "A request"
 }

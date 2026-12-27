@@ -4,9 +4,16 @@ import { Chip, chromeText, cn, focusRing } from '@linearbits/sdk/ui';
 import { erpModulePath } from '@erp/erpPaths';
 import type { ErpRecord } from '@erp/kit/entity';
 import { formatMoney, formatQuantity } from '@erp/kit/format';
-import { HEALTH_LABEL, num, stockHealth, str } from '@erp/kit/supplyStock';
+import { HEALTH_LABEL, num, str } from '@erp/kit/supplyStock';
 import { CopyButton } from '@erp/components/CopyButton';
 import { DataTable, type DataTableColumn } from '@erp/components/DataTable';
+import {
+  listedHealth,
+  lowItem,
+  lowItemLine,
+  type LowItem,
+  type LowStockList,
+} from '../lib/lowStock';
 import { healthChipTone, holdsStock, productTypeLabel } from '../lib/product';
 import { ProductThumb } from './ProductThumb';
 
@@ -23,13 +30,20 @@ interface ProductView {
   readonly unit: string;
   readonly stocked: boolean;
   readonly reorderLevel: number;
+  /** Its lowest item on the low stock list; `undefined` when that is not known. */
+  readonly low: LowItem | null | undefined;
 }
 
 /** The fields a catalog card or row shows, read once from the record. */
-export function productView(product: ErpRecord, categoryName: string | undefined): ProductView {
+export function productView(
+  product: ErpRecord,
+  categoryName: string | undefined,
+  lowStock?: LowStockList,
+): ProductView {
   const type = str(product['product_type']);
+  const id = String(product.id);
   return {
-    id: String(product.id),
+    id,
     name: str(product['name']) || 'Unnamed product',
     sku: str(product['sku']),
     image: str(product['image_url']),
@@ -40,6 +54,7 @@ export function productView(product: ErpRecord, categoryName: string | undefined
     unit: str(product['unit_of_measure']),
     stocked: holdsStock(product),
     reorderLevel: num(product['reorder_level']),
+    low: lowItem(lowStock, (item) => item.product_id === id),
   };
 }
 
@@ -73,13 +88,15 @@ function StockBadge({
       </span>
     );
   }
-  const health = stockHealth(onHand, view.reorderLevel);
+  const health = listedHealth(onHand, view.reorderLevel, view.low);
   return (
-    <Chip tone={healthChipTone(health)} icon={null} mono>
-      {health === 'out'
-        ? HEALTH_LABEL.out
-        : `${formatQuantity(onHand)}${view.unit ? ` ${view.unit}` : ''}`}
-    </Chip>
+    <span title={view.low ? lowItemLine(view.low) : undefined}>
+      <Chip tone={healthChipTone(health)} icon={null} mono>
+        {health === 'out'
+          ? HEALTH_LABEL.out
+          : `${formatQuantity(onHand)}${view.unit ? ` ${view.unit}` : ''}`}
+      </Chip>
+    </span>
   );
 }
 

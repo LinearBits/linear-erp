@@ -251,7 +251,7 @@ func (s *DefaultService) keepDeposit(ctx context.Context, d depositScope, req pl
 		}
 		what := "Deposit " + h.number + " kept: " + req.Reason
 		net := d.round(use.Amount - use.TaxAmount)
-		return s.postDepositJournal(ctx, d, depositJournal{
+		return s.postDepositJournal(ownJournal(ctx), d, depositJournal{
 			key: documentJournalKey("deposit_use", use.ID), paymentID: h.id, number: h.number, day: day, description: what,
 			registerID: strings.TrimSpace(req.RegisterID),
 		}, []types.TransactionLedger{

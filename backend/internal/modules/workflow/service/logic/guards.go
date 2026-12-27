@@ -46,12 +46,16 @@ func DecisionFields(logicKey string) []string {
 	return guardDecisionFields[logicKey]
 }
 
-// MapsTableOutput reports whether a mapper adapts the table result of a rule
-// to its output; without one the table columns are the output fields.
-func MapsTableOutput(logicKey string) bool {
-	_, mapped := outputMapperRegistry[logicKey]
-	return mapped
+// olderAnswers are answers a rule still takes from its table under the name an
+// earlier version of it used.
+var olderAnswers = map[string][]string{
+	"pricing.resolve":       {"final_price"},
+	"commissions.calculate": {"amount"},
 }
+
+// OlderAnswers returns the names, beside those its table is said to answer,
+// under which a rule reads an answer.
+func OlderAnswers(logicKey string) []string { return olderAnswers[logicKey] }
 
 func requireDecision(logicKey string, zenOut map[string]any) error {
 	for _, field := range guardDecisionFields[logicKey] {

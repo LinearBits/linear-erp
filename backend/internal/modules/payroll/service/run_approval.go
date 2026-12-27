@@ -3,7 +3,7 @@ package service
 import (
 	"context"
 	"fmt"
-	"maps"
+	"slices"
 	"strings"
 
 	"github.com/LinearBits/linear-erp/internal/domain/events"
@@ -13,6 +13,7 @@ import (
 	"github.com/LinearBits/linear-erp/internal/platform/approvalchain"
 	apperr "github.com/LinearBits/linear-erp/internal/platform/errors"
 	"github.com/LinearBits/linear-erp/internal/platform/logicengine/route"
+	"github.com/LinearBits/linear-erp/internal/platform/logicinvoke"
 	"github.com/LinearBits/linear-erp/internal/platform/plugincaps"
 	"github.com/LinearBits/linear-erp/internal/platform/tenant"
 )
@@ -87,7 +88,7 @@ func (p *payrollRunPort) SubmitPayrollRun(ctx context.Context, req payrolltypes.
 			result.AlreadyRequested = true
 			return nil
 		}
-		return publishRunMove(txCtx, p.outbox, events.PayrollRunSubmitted, req.TenantID, req.CompanyID, req.PayrollRunID, run, runCalculated, runCalculated,
+		return publishMove(txCtx, p.outbox, events.PayrollRunSubmitted, payrolltypes.EntityPayrollRun, run, run,
 			map[string]any{"approval_request_id": result.ApprovalRequestID, "approval_chain": result.ApprovalChain})
 	})
 	if err != nil {
@@ -149,8 +150,9 @@ func (p *payrollRunPort) applyApprovalOutcome(ctx context.Context, runID, decisi
 }
 
 // refuseWorkflowDecidedRun refuses a direct approval of a run that waits for
-// its approval request, or that an active approval chain covers (it must be
-// submitted to the chain).
+// its approval request, that an active approval chain covers (it must be
+// submitted to the chain), or that the company's own approval rule sends to
+// somebody else.
 func (p *payrollRunPort) refuseWorkflowDecidedRun(ctx context.Context, run map[string]any) error {
 	id := conv.FirstString(run, "id")
 	pending, err := route.LockedPendingApprovalWorkflow(ctx, p.crud, approvalchain.RecordPayrollRun, id)
@@ -168,33 +170,19 @@ func (p *payrollRunPort) refuseWorkflowDecidedRun(ctx context.Context, run map[s
 	if chain != nil {
 		return apperr.Conflict("Request approval for this payroll run: the " + chain.Name + " approval chain decides payroll runs of this amount.")
 	}
-	return nil
-}
-
-// publishRunMove publishes a run's move from one status to another as its
-// payroll_run event, marked as the run's record change so a workflow on any
-// PayrollRun status change starts on it too.
-func publishRunMove(ctx context.Context, outbox events.OutboxWriter, eventType events.Type, tenantID, companyID, runID string, run map[string]any, from, to string, extra map[string]any) error {
-	payload := map[string]any{"status": to}
-	for _, field := range []string{"run_number", "run_type", "period_start", "period_end", "pay_date", "currency", "total_gross", "total_deductions", "total_tax", "total_net", "employee_count", "created_by_id", "notes"} {
-		if v, ok := run[field]; ok && v != nil {
-			payload[field] = v
-		}
+	ruled, err := (route.CompanyRule{}).Names(ctx, approvalchain.RecordPayrollRun)
+	if err != nil || !ruled {
+		return err
 	}
-	maps.Copy(payload, extra)
-	if err := events.PublishDomainEvent(ctx, nil, outbox, eventType, tenantID, companyID, runID, "PayrollRun",
-		events.MarkRecordChange(payload, events.RecordUpdated, from, to)); err != nil {
-		return fmt.Errorf("enqueue %s: %w", eventType, err)
+	scope := tenant.FromContext(ctx)
+	decided := route.PreviewApprovalRoute(ctx, approvalchain.RecordPayrollRun, id, money.Round(net, runDecimals(run)), scope.Role)
+	approvers := approvalchain.WithAdminApprover(decided.ApproverChain)
+	if decided.AutoApprove || slices.ContainsFunc(approvers, func(role string) bool {
+		return approvalchain.RoleSatisfies(role, scope.RoleNames()...)
+	}) {
+		return nil
 	}
-	return nil
-}
-
-// mergeRow is base with the fields of patch (nil patch: base).
-func mergeRow(base, patch map[string]any) map[string]any {
-	out := maps.Clone(base)
-	if out == nil {
-		out = map[string]any{}
-	}
-	maps.Copy(out, patch)
-	return out
+	return logicinvoke.Refused(ctx, route.ApprovalRouteLogicKey, apperr.Conflict(
+		"Request approval for this payroll run: the approval rule of your company sends payroll runs of this amount to a "+
+			strings.ReplaceAll(strings.Join(approvers, " or "), "_", " ")+"."))
 }

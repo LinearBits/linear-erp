@@ -52,6 +52,7 @@ export const API_FUNCTIONS: readonly string[] = [
   'calculateCommission',
   'calculateLoyaltyPoints',
   'cancelBooking',
+  'cancelBookingForCustomer',
   'cancelEmployeeChange',
   'cancelEmployeeLoan',
   'cancelEvent',

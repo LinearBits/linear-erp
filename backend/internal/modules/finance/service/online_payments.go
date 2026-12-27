@@ -50,6 +50,13 @@ func (p invoicePayments) receipt(a onlinepay.Attempt, invoice map[string]any) ma
 	}
 }
 
+// record books money the provider has taken already. A rule of the company
+// decides about a payment before it is made, never about this one: refused, the
+// customer's money would be in no book.
+func (p invoicePayments) record(ctx context.Context, data map[string]any) (map[string]any, error) {
+	return p.s.Payments().Create(crud.WithOwnRecordEvent(afterProvider(ctx)), data)
+}
+
 func (p invoicePayments) invoice(ctx context.Context, id string) (map[string]any, error) {
 	scope := tenant.FromContext(ctx)
 	invoice, err := p.s.lockInvoiceRow(ctx, scope.TenantID, scope.CompanyID, id)
@@ -80,7 +87,7 @@ func (p invoicePayments) Settle(ctx context.Context, a onlinepay.Attempt) (onlin
 	}
 	data := p.receipt(a, invoice)
 	data["reference_type"], data["reference_id"] = "invoice", a.ReferenceID
-	payment, err := p.s.Payments().Create(ctx, data)
+	payment, err := p.record(ctx, data)
 	if err != nil {
 		return onlinepay.Outcome{}, err
 	}
@@ -103,7 +110,7 @@ func (p invoicePayments) Hold(ctx context.Context, a onlinepay.Attempt, why erro
 	if err != nil {
 		return onlinepay.Outcome{}, err
 	}
-	payment, err := p.s.Payments().Create(ctx, p.receipt(a, invoice))
+	payment, err := p.record(ctx, p.receipt(a, invoice))
 	if err != nil {
 		return onlinepay.Outcome{}, err
 	}
@@ -204,5 +211,5 @@ func RegisterOnlinePaymentFunctions(registry *functions.Registry, pay *onlinepay
 		func(ctx context.Context, req reviewOnlinePaymentRequest) (reviewOnlinePaymentResponse, error) {
 			payment, err := pay.MarkReviewed(ctx, req.ID)
 			return reviewOnlinePaymentResponse{Payment: payment}, err
-		}, functions.WithPermission("payment", plugincaps.ActionEdit), functions.WithWholeCompany())
+		}, functions.WithPermission("payment", plugincaps.ActionEdit), functions.WithWholeCompany(), functions.WithoutRecord())
 }

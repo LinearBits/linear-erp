@@ -4,6 +4,7 @@ import (
 	"context"
 	"fmt"
 	"slices"
+	"strconv"
 	"strings"
 	"time"
 
@@ -16,8 +17,10 @@ import (
 	"github.com/LinearBits/linear-erp/internal/pkg/packs"
 	"github.com/LinearBits/linear-erp/internal/pkg/productfields"
 	"github.com/LinearBits/linear-erp/internal/platform/db"
+	"github.com/LinearBits/linear-erp/internal/platform/docpricing"
 	apperr "github.com/LinearBits/linear-erp/internal/platform/errors"
 	"github.com/LinearBits/linear-erp/internal/platform/itemunits"
+	"github.com/LinearBits/linear-erp/internal/platform/logicinvoke"
 	"github.com/LinearBits/linear-erp/internal/platform/plugincaps"
 	"github.com/LinearBits/linear-erp/internal/platform/pluginkit"
 	"github.com/LinearBits/linear-erp/internal/platform/tenant"
@@ -233,15 +236,19 @@ func (s *DomainService) draftReorder(ctx context.Context, q plugincaps.ReorderQu
 			out.Orders = done
 			return nil
 		}
-		lines := req.Lines
+		lines, payload := req.Lines, map[string]any{reorderRequestField: req.RequestID}
 		if len(lines) == 0 {
-			plan, err := s.reorderPlan(txCtx, q)
+			planCtx, decisions := logicinvoke.WithDecisions(txCtx)
+			plan, err := s.reorderPlan(planCtx, q)
 			if err != nil {
 				return err
 			}
 			lines = plannedLines(plan.Purchases)
+			if decided, ok := logicinvoke.PayloadWithDecisions(payload, decisions.List()); ok {
+				payload = decided
+			}
 		}
-		return s.draftOrders(txCtx, q, req.RequestID, lines, out)
+		return s.draftOrders(txCtx, q, req.RequestID, lines, payload, out)
 	})
 	if err != nil {
 		return nil, err
@@ -277,17 +284,25 @@ func itemLabel(name, variant string) string {
 	return name + " · " + variant
 }
 
-type orderTarget struct{ supplierID, warehouseID string }
+// orderTarget is who an order goes to and where it is delivered. part tells the
+// orders of one supplier apart when its lines do not fit on a single one.
+type orderTarget struct {
+	supplierID, warehouseID string
+	part                    int
+}
 
-func (s *DomainService) draftOrders(ctx context.Context, q plugincaps.ReorderQuery, requestID string, lines []types.ReorderLine, out *types.DraftReorderResult) error {
+func (s *DomainService) draftOrders(ctx context.Context, q plugincaps.ReorderQuery, requestID string, lines []types.ReorderLine, payload map[string]any, out *types.DraftReorderResult) error {
 	groups := map[orderTarget][]types.ReorderLine{}
 	var order []orderTarget
 	unassigned := 0
 	for _, line := range lines {
-		target := orderTarget{strings.TrimSpace(line.SupplierID), strings.TrimSpace(line.WarehouseID)}
+		target := orderTarget{supplierID: strings.TrimSpace(line.SupplierID), warehouseID: strings.TrimSpace(line.WarehouseID)}
 		if target.supplierID == "" {
 			unassigned++
 			continue
+		}
+		for len(groups[target]) == docpricing.MaxLines {
+			target.part++
 		}
 		if _, seen := groups[target]; !seen {
 			order = append(order, target)
@@ -318,7 +333,7 @@ func (s *DomainService) draftOrders(ctx context.Context, q plugincaps.ReorderQue
 		err := db.WithSavepoint(ctx, func(ctx context.Context) (err error) {
 			drafted, err = s.draftOrder(ctx, q.CompanyID, orderDraft{
 				id: reorderOrderID(q, requestID, target), target: target, lines: groups[target],
-				notes: reorderNotes, payload: map[string]any{reorderRequestField: requestID},
+				notes: reorderNotes, payload: payload,
 			})
 			return err
 		})
@@ -459,9 +474,11 @@ func (s *DomainService) pricedLines(ctx context.Context, companyID, supplierID s
 
 const reorderRequestField = "reorder_request_id"
 
-// reorderOrderID is the same for the same click, supplier and warehouse.
+// reorderOrderID is the same for the same click, supplier, warehouse and part.
 func reorderOrderID(q plugincaps.ReorderQuery, requestID string, target orderTarget) string {
-	return uuid.NewSHA1(uuid.NameSpaceOID, []byte(strings.Join([]string{
-		"reorder", q.TenantID, q.CompanyID, requestID, target.supplierID, target.warehouseID,
-	}, "|"))).String()
+	name := []string{"reorder", q.TenantID, q.CompanyID, requestID, target.supplierID, target.warehouseID}
+	if target.part > 0 {
+		name = append(name, strconv.Itoa(target.part))
+	}
+	return uuid.NewSHA1(uuid.NameSpaceOID, []byte(strings.Join(name, "|"))).String()
 }

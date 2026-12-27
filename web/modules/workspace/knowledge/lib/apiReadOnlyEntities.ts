@@ -11,6 +11,7 @@ export const API_READ_ONLY_ENTITIES: readonly string[] = [
   'companysettings',
   'couponredemption',
   'customertransaction',
+  'decisiontable',
   'depreciationentry',
   'employeeloanentry',
   'endofdaysnapshot',

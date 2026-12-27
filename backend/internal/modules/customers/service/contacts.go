@@ -9,6 +9,7 @@ import (
 	"github.com/LinearBits/linear-erp/internal/modules/customers/repository"
 	"github.com/LinearBits/linear-erp/internal/pkg/conv"
 	"github.com/LinearBits/linear-erp/internal/platform/audit"
+	"github.com/LinearBits/linear-erp/internal/platform/crud"
 	dbpkg "github.com/LinearBits/linear-erp/internal/platform/db"
 	"github.com/LinearBits/linear-erp/internal/platform/entityaccess"
 	apperr "github.com/LinearBits/linear-erp/internal/platform/errors"
@@ -36,6 +37,7 @@ type contactStore interface {
 
 // Contacts keeps the people to speak to at a customer.
 type Contacts struct {
+	crud    plugincaps.CRUDPort
 	records *entityaccess.Service
 	store   contactStore
 	tx      dbpkg.TxManager
@@ -46,7 +48,7 @@ type Contacts struct {
 // NewContacts returns the contacts service.
 func NewContacts(deps pluginkit.ServiceDeps, store contactStore) *Contacts {
 	return &Contacts{
-		records: entityaccess.FromDeps(deps), store: store, tx: deps.TxMgr,
+		crud: deps.CRUD, records: entityaccess.FromDeps(deps), store: store, tx: deps.TxMgr,
 		authz: pluginkit.AuthorizationFromRegistry(deps.Registry), audit: deps.Audit,
 	}
 }
@@ -79,10 +81,11 @@ type customerContactsResponse struct {
 func RegisterContactFunctions(registry *functions.Registry, c *Contacts) {
 	functions.RegisterTyped(registry, "listCustomerContacts", c.List,
 		functions.WithPermission("customer", plugincaps.ActionView), functions.WithReadOnly())
+	aboutCustomer := functions.WithRecord(customerEntity, "customer_id")
 	functions.RegisterTyped(registry, "saveCustomerContact", c.Save,
-		functions.WithPermission("customer", plugincaps.ActionEdit))
+		functions.WithPermission("customer", plugincaps.ActionEdit), aboutCustomer)
 	functions.RegisterTyped(registry, "removeCustomerContact", c.Remove,
-		functions.WithPermission("customer", plugincaps.ActionEdit))
+		functions.WithPermission("customer", plugincaps.ActionEdit), aboutCustomer)
 }
 
 // List returns the people at a customer the caller may open.
@@ -150,7 +153,8 @@ func (c *Contacts) Save(ctx context.Context, req saveContactRequest) (customerCo
 			return apperr.NotFound("contact", contact.ID)
 		}
 		c.audit.Write(ctx, customerEntity, contact.CustomerID, action, map[string]any{"contact_id": contact.ID, "gets_invoices": contact.GetsInvoices})
-		return nil
+		_, err = announceCustomer(ctx, c.crud, contact.CustomerID)
+		return err
 	})
 	if err != nil {
 		return customerContactsResponse{}, err
@@ -170,12 +174,23 @@ func (c *Contacts) Remove(ctx context.Context, req removeContactRequest) (custom
 			return err
 		}
 		c.audit.Write(ctx, customerEntity, customerID, "contact_removed", map[string]any{"contact_id": id})
-		return nil
+		_, err = announceCustomer(ctx, c.crud, customerID)
+		return err
 	})
 	if err != nil {
 		return customerContactsResponse{}, err
 	}
 	return c.shown(ctx, customerID)
+}
+
+// announceCustomer tells the company's workflows of a change of a customer that
+// no save of the customer made, with the record as it is now.
+func announceCustomer(ctx context.Context, records plugincaps.CRUDPort, id string) (map[string]any, error) {
+	row, err := records.Get(ctx, customerEntity, id)
+	if err != nil {
+		return nil, err
+	}
+	return row, crud.PublishUpdated(ctx, customerEntity, id, nil, row)
 }
 
 // InvoiceContacts implements plugincaps.InvoiceContactsPort.

@@ -4,15 +4,16 @@ import (
 	"context"
 	"errors"
 	"net/http"
+	"regexp"
 	"strings"
 )
 
+var loggingEventKey = regexp.MustCompile(`^[A-Za-z0-9_-]+(\.[A-Za-z0-9_-]+)+$`)
+
+// isLoggingEventKey tells the name of a log event ("server.boot.failed") from
+// words for a person, which may be one word and a full stop ("Closed.").
 func isLoggingEventKey(msg string) bool {
-	msg = strings.TrimSpace(msg)
-	if msg == "" || strings.Contains(msg, " ") {
-		return false
-	}
-	return strings.Count(msg, ".") >= 1
+	return loggingEventKey.MatchString(strings.TrimSpace(msg))
 }
 
 func HTTPStatus(err error) int {

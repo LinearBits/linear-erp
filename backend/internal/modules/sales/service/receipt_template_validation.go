@@ -11,6 +11,7 @@ import (
 	apperr "github.com/LinearBits/linear-erp/internal/platform/errors"
 	"github.com/LinearBits/linear-erp/internal/platform/plugincaps"
 	"github.com/LinearBits/linear-erp/internal/platform/pluginkit"
+	"github.com/LinearBits/linear-erp/internal/platform/rulehooks"
 	"github.com/LinearBits/linear-erp/internal/platform/tenant"
 )
 
@@ -132,6 +133,7 @@ func oneOf(data map[string]any, field string, allowed []string) error {
 }
 
 func clearOtherDefaultReceiptTemplates(ctx context.Context, repo plugincaps.CRUDPort, keepID string) error {
+	ctx = rulehooks.Settled(ctx)
 	scope := tenant.FromContext(ctx)
 	if scope.TenantID == "" || scope.CompanyID == "" {
 		return nil
@@ -150,7 +152,7 @@ func clearOtherDefaultReceiptTemplates(ctx context.Context, repo plugincaps.CRUD
 		if otherID == "" || otherID == keepID || !conv.ToBool(other["is_default"]) {
 			continue
 		}
-		if _, err := repo.Update(ctx, "ReceiptTemplate", otherID, map[string]any{"is_default": false}); err != nil {
+		if _, err := updateRecord(ctx, repo, "ReceiptTemplate", other, map[string]any{"is_default": false}); err != nil {
 			return err
 		}
 	}

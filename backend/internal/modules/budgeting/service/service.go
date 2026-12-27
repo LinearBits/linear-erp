@@ -19,11 +19,6 @@ func New(deps pluginkit.ServiceDeps) *Service {
 	return &Service{deps: deps, store: newPostgresBudgetStore(deps)}
 }
 
-// Deps returns module wiring dependencies.
-func (s *Service) Deps() pluginkit.ServiceDeps {
-	return s.deps
-}
-
 // newPostgresBudgetStore reads budgets and the ledger from the database and
 // open purchase orders through purchasing and the catalog.
 func newPostgresBudgetStore(deps pluginkit.ServiceDeps) *postgresBudgetStore {

@@ -29,8 +29,9 @@ func (s *DefaultService) salesDocumentListPrice(ctx context.Context, doc map[str
 // (each line at its typed price, or its list price when that is higher), and
 // the steepest cut one line takes from its list price, line discount
 // included, in percent. A price typed below the list is a discount, so it
-// counts against the discount limit like one.
-func (s *DefaultService) salesOrderListGross(ctx context.Context, order map[string]any, lines []salesDocumentLine, d int) (gross, maxLinePct float64, err error) {
+// counts against the discount limit like one. rate is what one unit of the
+// order's currency is worth in the company's, which the list prices are in.
+func (s *DefaultService) salesOrderListGross(ctx context.Context, order map[string]any, lines []salesDocumentLine, rate float64, d int) (gross, maxLinePct float64, err error) {
 	for _, l := range lines {
 		unit := l.UnitPrice
 		if l.ProductID != "" && l.Quantity > 0 {
@@ -38,7 +39,7 @@ func (s *DefaultService) salesOrderListGross(ctx context.Context, order map[stri
 			if err != nil {
 				return 0, 0, err
 			}
-			unit = math.Max(unit, list)
+			unit = math.Max(unit, list/rate)
 		}
 		lineList := money.Round(l.Quantity*unit, d)
 		gross += lineList

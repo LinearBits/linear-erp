@@ -71,6 +71,7 @@ type recordingEntityRepo struct {
 	mu      sync.Mutex
 	created map[string][]map[string]any
 	rows    map[string]map[string]any // "Entity/id" -> row
+	cards   *giftCardRepoStub         // the gift_cards table, as this module writes it
 }
 
 func (r *recordingEntityRepo) Get(_ context.Context, entity, id string) (map[string]any, error) {
@@ -78,6 +79,12 @@ func (r *recordingEntityRepo) Get(_ context.Context, entity, id string) (map[str
 	defer r.mu.Unlock()
 	if row, ok := r.rows[entity+"/"+id]; ok {
 		return row, nil
+	}
+	if card := r.cards.cardsByID[id]; entity == "GiftCard" && card != nil {
+		return map[string]any{
+			"id": id, "card_number": card.Code, "balance": card.CurrentBalance, "initial_balance": card.InitialBalance,
+			"status": card.Status, "currency": card.Currency, "expiry_date": card.ExpiresAt,
+		}, nil
 	}
 	return nil, apperr.NotFound(entity, id)
 }
@@ -102,10 +109,11 @@ type reviewHarness struct {
 
 func newReviewHarness(t *testing.T, authz fakeAuthz) *reviewHarness {
 	t.Helper()
+	cards := newGiftCardRepoStub()
 	h := &reviewHarness{
-		repo:    newGiftCardRepoStub(),
+		repo:    cards,
 		finance: &fakeFinance{},
-		crud:    &recordingEntityRepo{},
+		crud:    &recordingEntityRepo{cards: cards},
 		now:     time.Date(2026, 9, 25, 10, 0, 0, 0, time.UTC),
 	}
 	registry := pluginkit.NewServiceRegistry()

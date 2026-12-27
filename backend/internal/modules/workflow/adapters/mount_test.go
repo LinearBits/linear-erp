@@ -29,9 +29,11 @@ func (stubCoreRoutes) GetDependencies(http.ResponseWriter, *http.Request)       
 func (stubCoreRoutes) GetWorkflowDependencies(http.ResponseWriter, *http.Request)               {}
 func (stubCoreRoutes) StreamAutomationChanges(http.ResponseWriter, *http.Request)               {}
 func (stubCoreRoutes) ListWorkflowRevisions(http.ResponseWriter, *http.Request)                 {}
+func (stubCoreRoutes) ListPendingWorkflowRevisions(http.ResponseWriter, *http.Request)          {}
 func (stubCoreRoutes) RestoreWorkflowDraftRevision(http.ResponseWriter, *http.Request)          {}
 func (stubCoreRoutes) ApproveWorkflowRevision(http.ResponseWriter, *http.Request)               {}
 func (stubCoreRoutes) RejectWorkflowRevision(http.ResponseWriter, *http.Request)                {}
+func (stubCoreRoutes) WithdrawWorkflowRevision(http.ResponseWriter, *http.Request)              {}
 func (stubCoreRoutes) RequestWorkflowLiveRestore(http.ResponseWriter, *http.Request)            {}
 func (stubCoreRoutes) ListExecutions(http.ResponseWriter, *http.Request)                        {}
 func (stubCoreRoutes) GetExecution(http.ResponseWriter, *http.Request)                          {}
@@ -54,6 +56,7 @@ func (stubCoreRoutes) ValidatePlatformLogicBundle(http.ResponseWriter, *http.Req
 func (stubCoreRoutes) GetLogicBundle(http.ResponseWriter, *http.Request)                        {}
 func (stubCoreRoutes) PatchLogicEntityLinks(http.ResponseWriter, *http.Request)                 {}
 func (stubCoreRoutes) UpsertLogicGraph(http.ResponseWriter, *http.Request)                      {}
+func (stubCoreRoutes) ResetLogicSteps(http.ResponseWriter, *http.Request)                       {}
 func (stubCoreRoutes) PublishLogic(http.ResponseWriter, *http.Request)                          {}
 func (stubCoreRoutes) SubmitLogicForApproval(http.ResponseWriter, *http.Request)                {}
 func (stubCoreRoutes) ExportLogicBundle(http.ResponseWriter, *http.Request)                     {}
@@ -90,6 +93,12 @@ func (stubCoreRoutes) SimulateLogic(http.ResponseWriter, *http.Request)         
 func (stubCoreRoutes) ExecuteLogic(http.ResponseWriter, *http.Request)                          {}
 func (stubCoreRoutes) ListLogicExecutions(http.ResponseWriter, *http.Request)                   {}
 func (stubCoreRoutes) GetLogicExecution(http.ResponseWriter, *http.Request)                     {}
+func (stubCoreRoutes) UnpublishLogic(http.ResponseWriter, *http.Request)                        {}
+func (stubCoreRoutes) ListRulePlaces(http.ResponseWriter, *http.Request)                        {}
+func (stubCoreRoutes) GetRuleGuide(http.ResponseWriter, *http.Request)                          {}
+func (stubCoreRoutes) TryRule(http.ResponseWriter, *http.Request)                               {}
+func (stubCoreRoutes) ListRecordDecisions(http.ResponseWriter, *http.Request)                   {}
+func (stubCoreRoutes) GetRecordFields(http.ResponseWriter, *http.Request)                       {}
 func (stubCoreRoutes) ListFeatureFlagRevisions(http.ResponseWriter, *http.Request)              {}
 func (stubCoreRoutes) SubmitFeatureFlagBundle(http.ResponseWriter, *http.Request)               {}
 func (stubCoreRoutes) ApproveFeatureFlagRevision(http.ResponseWriter, *http.Request)            {}

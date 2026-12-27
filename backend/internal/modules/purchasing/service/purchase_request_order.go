@@ -69,7 +69,7 @@ func (s *DomainService) OrderPurchaseRequest(ctx context.Context, req types.Orde
 				return err
 			}
 			drafted, err := s.draftOrder(txCtx, companyID, orderDraft{
-				id: uuid.NewString(), target: orderTarget{supplierID, conv.AsString(request["warehouse_id"])},
+				id: uuid.NewString(), target: orderTarget{supplierID: supplierID, warehouseID: conv.AsString(request["warehouse_id"])},
 				lines: orderLines, notes: notes, expectedAt: neededBy,
 				payload: map[string]any{"purchase_request_id": conv.AsString(request["id"])},
 			})
@@ -260,7 +260,7 @@ func stampDecision(ctx context.Context, now time.Time, changes map[string]any, r
 }
 
 // writeRequest stores what an action changed, past the entity's own rules, and
-// publishes the status move.
+// publishes it: a request that is only partly ordered keeps its status.
 func (s *DomainService) writeRequest(ctx context.Context, before map[string]any, lines []types.RequestLine, changes map[string]any) error {
 	id := conv.AsString(before["id"])
 	if err := storeLines(changes, lines); err != nil {
@@ -270,8 +270,7 @@ func (s *DomainService) writeRequest(ctx context.Context, before map[string]any,
 	if err != nil {
 		return err
 	}
-	after := maps.Clone(before)
-	maps.Copy(after, changes)
+	after := maps.Clone(changes)
 	maps.Copy(after, stored)
-	return crud.PublishStatusChange(ctx, types.EntityPurchaseRequest, id, before, after)
+	return crud.PublishUpdated(ctx, types.EntityPurchaseRequest, id, before, after)
 }

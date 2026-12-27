@@ -1,5 +1,6 @@
 import type { ErpRecord } from '@erp/kit/entity';
 import { num, stockHealth, stockMatrix, str, type StockHealth } from '@erp/kit/supplyStock';
+import type { LowStockResponse } from './lowStock';
 
 export interface MatrixRow {
   readonly complete: boolean;
@@ -47,6 +48,29 @@ export function buildMatrixRows(
  */
 export function markLow(rows: readonly MatrixRow[]): MatrixRow[] {
   return rows.map((row) => ({ ...row, health: row.total <= 0 ? 'out' : 'low' }));
+}
+
+/**
+ * Every row as the low stock list has it (`getLowStockItems` by product), with
+ * the level it is low by; by its own level where the list was cut short.
+ */
+export function markListed(
+  rows: readonly MatrixRow[],
+  list: LowStockResponse | undefined,
+): MatrixRow[] {
+  const items = list?.items;
+  if (!items) return [...rows];
+  const low = new Map(items.map((item) => [item.product_id, item]));
+  const cut = (list.count ?? 0) > items.length;
+  return rows.map((row) => {
+    const item = low.get(row.id);
+    if (!item && cut) return row;
+    return {
+      ...row,
+      reorderLevel: item?.threshold ?? row.reorderLevel,
+      health: row.total <= 0 ? 'out' : item ? 'low' : 'ok',
+    };
+  });
 }
 
 /** Rows whose name or SKU contains the query (case-insensitive). */

@@ -58,8 +58,13 @@ var allowedValues = map[string]map[string][]string{
 		"customer_type": {"individual", "business", "wholesale", "preferred", "high_risk", "delinquent"},
 	},
 	// promotions_status_check, rma_requests_status_check, b2b_contracts_status_check.
-	"Promotion":   {"status": {"draft", "active", "paused", "expired", "cancelled"}},
-	"RmaRequest":  {"status": {"draft", "submitted", "approved", "rejected", "received", "closed"}},
+	"Promotion": {"status": {"draft", "active", "paused", "expired", "cancelled"}},
+	"RmaRequest": {
+		"status":   {"draft", "submitted", "approved", "rejected", "received", "closed"},
+		"priority": {"low", "normal", "high", "urgent"},
+	},
+	// inventory/service/reorder_policy_logic.go sets priority from the reorder rule output.
+	"Product":     {"priority": {"low", "normal", "high", "urgent"}},
 	"B2bContract": {"status": {"draft", "active", "terminated"}},
 	// platform/entitypolicy/lifecycle_status_rules.go.
 	"VendorContract": {"status": {"draft", "active", "expired", "terminated"}},

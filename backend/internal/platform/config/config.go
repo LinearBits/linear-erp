@@ -266,6 +266,9 @@ type Config struct {
 	ArchivalRetentionDays int
 	ArchivalTables        string
 
+	// JobsOnHold are the nightly jobs that do not start by themselves.
+	JobsOnHold []string
+
 	// --- Workspace copies and deleted workspaces ---
 	WorkspaceErasureEnabled    bool
 	WorkspaceDeletionGraceDays int

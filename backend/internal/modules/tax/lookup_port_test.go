@@ -5,10 +5,14 @@ import (
 	"math"
 	"testing"
 
+	taxservice "github.com/LinearBits/linear-erp/internal/modules/tax/service"
 	"github.com/LinearBits/linear-erp/internal/modules/tax/types"
 	"github.com/LinearBits/linear-erp/internal/pkg/conv"
+	"github.com/LinearBits/linear-erp/internal/platform/logicengine/runner"
 	"github.com/LinearBits/linear-erp/internal/platform/plugincaps"
+	"github.com/LinearBits/linear-erp/internal/platform/pluginkit"
 	"github.com/LinearBits/linear-erp/internal/platform/tenant"
+	"github.com/LinearBits/linear-erp/internal/testutil/depstest"
 )
 
 type fakeTaxService struct {
@@ -185,5 +189,119 @@ func TestFinalizeDocumentTax_PersistsShippingTaxOnlyWithRuleID(t *testing.T) {
 	}
 	if len(withoutRule.persisted) != 0 {
 		t.Fatalf("persisted without rule id = %+v, want empty", withoutRule.persisted)
+	}
+}
+
+// documentRule is a company's own tax.determine_rate rule: a rate by tax
+// category for the goods, and what it says of delivery.
+type documentRule struct {
+	goods    map[string]float64
+	delivery map[string]any
+}
+
+func (r documentRule) Execute(_ context.Context, _ string, input map[string]any, _ string) (*runner.Result, error) {
+	out := map[string]any{"apply_zero_tax": false, "taxable_shipping": true, "rate_override_pct": -1.0}
+	if input["is_shipping"] == true {
+		for k, v := range r.delivery {
+			out[k] = v
+		}
+	} else if rate, ok := r.goods[input["product_category"].(string)]; ok {
+		out["rate_override_pct"], out["apply_zero_tax"] = rate, rate == 0
+	}
+	return &runner.Result{Output: out, Trace: map[string]any{"source": "company"}}, nil
+}
+func (documentRule) HasTables(context.Context, string) (bool, error)   { return true, nil }
+func (documentRule) IsPublished(context.Context, string) (bool, error) { return true, nil }
+func (documentRule) Own(context.Context, string) (bool, error)         { return true, nil }
+
+// zoneRepo is a company with one general tax rule of 10%.
+type zoneRepo struct{ types.Repository }
+
+func (zoneRepo) GetDefaultZone(context.Context, string, string) (*types.TaxZone, error) {
+	return &types.TaxZone{CountryCode: "EG"}, nil
+}
+
+func (zoneRepo) GetRulesByZone(context.Context, string, string, string) ([]*types.TaxRule, error) {
+	rule := &types.TaxRule{Name: "VAT", Rate: 10, IsActive: true}
+	rule.ID = "vat"
+	return []*types.TaxRule{rule}, nil
+}
+
+func TestFinalizeDocumentTax_FollowsTheCompanysOwnRule(t *testing.T) {
+	port := NewTaxCalculationPort(taxservice.NewService(depstest.Complete(pluginkit.ServiceDeps{}), zoneRepo{}), nil)
+	document := func(extra map[string]any) map[string]any {
+		doc := map[string]any{
+			"currency": "USD", "shipping_amount": 20.0,
+			"items": []any{
+				map[string]any{"amount": 100.0, "product_category": "food"},
+				map[string]any{"amount": 100.0},
+			},
+		}
+		for k, v := range extra {
+			doc[k] = v
+		}
+		return doc
+	}
+	food := map[string]float64{"food": 5}
+	for _, tc := range []struct {
+		name            string
+		rule            *documentRule
+		extra           map[string]any
+		lines, shipping float64
+	}{
+		{"no rule", nil, nil, 20, 0},
+		{"goods by category, delivery at the zone's rate", &documentRule{goods: food}, nil, 15, 2},
+		{"a rate for delivery goes before the document's", &documentRule{delivery: map[string]any{"rate_override_pct": 15.0}}, map[string]any{"shipping_tax_rate": 5.0}, 20, 3},
+		{"the document's rate where the rule sets none", &documentRule{}, map[string]any{"shipping_tax_rate": 5.0}, 20, 1},
+		{"delivery left untaxed", &documentRule{goods: food, delivery: map[string]any{"taxable_shipping": false}}, map[string]any{"shipping_taxable": true, "shipping_tax_rate": 5.0}, 15, 0},
+		{"no tax on delivery leaves the goods taxed", &documentRule{delivery: map[string]any{"apply_zero_tax": true}}, map[string]any{"shipping_taxable": true, "shipping_tax_rate": 5.0}, 20, 0},
+		{"a document that says its delivery is untaxed", &documentRule{}, map[string]any{"shipping_taxable": false}, 20, 0},
+		{"the document's category for a line without one", &documentRule{goods: map[string]float64{"food": 5, "books": 0}}, map[string]any{"product_category": "books"}, 5, 2},
+		{"an exempt customer", &documentRule{goods: food, delivery: map[string]any{"rate_override_pct": 15.0}}, map[string]any{"customer_tax_exempt": true}, 0, 0},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			if tc.rule != nil {
+				runner.Register(*tc.rule)
+				t.Cleanup(func() { runner.Register(nil) })
+			}
+			out, err := port.FinalizeDocumentTax(context.Background(), document(tc.extra))
+			if err != nil {
+				t.Fatal(err)
+			}
+			var lines float64
+			for _, line := range out["lines"].([]map[string]any) {
+				lines += conv.ToFloat64(line["tax_amount"])
+			}
+			if conv.ToFloat64(out["line_tax_total"]) != tc.lines || lines != tc.lines || conv.ToFloat64(out["shipping_tax"]) != tc.shipping ||
+				conv.ToFloat64(out["grand_total"]) != 220+tc.lines+tc.shipping {
+				t.Fatalf("document = %+v, want %v on its lines and %v on delivery", out, tc.lines, tc.shipping)
+			}
+		})
+	}
+}
+
+// exemptRule is the platform's example, which takes the tax off a document of
+// the exempt category.
+type exemptRule struct{ documentRule }
+
+func (exemptRule) Own(context.Context, string) (bool, error) { return false, nil }
+func (exemptRule) Execute(_ context.Context, _ string, input map[string]any, _ string) (*runner.Result, error) {
+	return &runner.Result{Output: map[string]any{
+		"apply_zero_tax": input["product_category"] == "exempt", "taxable_shipping": true, "rate_override_pct": -1.0,
+	}, Trace: map[string]any{"source": "platform"}}, nil
+}
+
+func TestFinalizeDocumentTax_ExemptDocumentShowsNoTaxOnItsLines(t *testing.T) {
+	runner.Register(exemptRule{})
+	t.Cleanup(func() { runner.Register(nil) })
+	out, err := NewTaxCalculationPort(taxableFakeTaxService{}, nil).FinalizeDocumentTax(context.Background(), map[string]any{
+		"currency": "USD", "product_category": "exempt", "items": []any{map[string]any{"amount": 100.0}},
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	line := out["lines"].([]map[string]any)[0]
+	if conv.ToFloat64(out["tax_total"]) != 0 || conv.ToFloat64(line["tax_amount"]) != 0 || len(line["taxes"].([]map[string]any)) != 0 {
+		t.Fatalf("exempt document = %+v", out)
 	}
 }

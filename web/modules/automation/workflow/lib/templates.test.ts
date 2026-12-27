@@ -3,6 +3,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { connectErpWorkspace, resetErpSessionForTests } from '@erp-platform/api/session';
 import {
   deleteTemplate,
+  exitWords,
   filterTemplates,
   instantiateTemplate,
   listTemplates,
@@ -51,6 +52,42 @@ describe('template records', () => {
     ]);
   });
 
+  it('says which answer leads to a step, and nothing where several ways do', () => {
+    const step = (id: string) => ({ ...delay, id, name: id });
+    const { steps } = parseTemplate({
+      id: 'margin',
+      nodes: [
+        trigger,
+        {
+          id: 'low',
+          type: 'erp-condition',
+          name: 'Margin low?',
+          inputs: [{ name: 'cel_expression', value: 'new_margin < 15', type: 'string' }],
+        },
+        step('Tell'),
+        step('Then'),
+        step('Labels'),
+        step('Both'),
+      ],
+      edges: [
+        { id: '1', source: 'start', target: 'low' },
+        { id: '2', source: 'low', target: 'Tell', sourceOutput: 'true' },
+        { id: '3', source: 'Tell', target: 'Then' },
+        { id: '4', source: 'low', target: 'Labels', sourceOutput: 'false' },
+        { id: '5', source: 'Then', target: 'Both' },
+        { id: '6', source: 'Labels', target: 'Both' },
+      ],
+    })!;
+    expect(steps.map((s, i) => `${exitWords(s, steps[i - 1])}${s.title}`)).toEqual([
+      'When an invoice is overdue',
+      'Margin low?',
+      'When “Yes”: Tell',
+      'Then',
+      'When “No” at “Margin low?”: Labels',
+      'Both',
+    ]);
+  });
+
   it('tells the sources apart by flag and id prefix', () => {
     expect(parseTemplate({ id: 'platform-wf:a' })?.source).toBe('platform');
     expect(parseTemplate({ id: 'tenant-wf:a' })?.source).toBe('workspace');
@@ -71,7 +108,6 @@ describe('template records', () => {
     expect(list.map((t) => t.id)).toEqual(['mine', 'platform-wf:p', 'a', 'b']);
     expect(parseTemplates(null)).toEqual([]);
   });
-
   it('filters by words in the name, description or tags, and by source', () => {
     const list = parseTemplates({
       templates: [

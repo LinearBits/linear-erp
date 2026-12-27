@@ -90,7 +90,7 @@ func (p *payrollRunPort) CorrectPaidHours(ctx context.Context, req types.Correct
 		}
 		workDate, _ := time.Parse(time.DateOnly, day.WorkDate)
 		out = types.CorrectPaidHoursResult{PayItemID: uuid.NewString(), Kind: kind, Amount: amount, HoursBefore: day.Hours, HoursAfter: hours}
-		_, err = p.crud.Create(txCtx, types.EntityPayrollPayItem, map[string]any{
+		_, err = createRecord(txCtx, p.crud, types.EntityPayrollPayItem, map[string]any{
 			"id": out.PayItemID, "tenant_id": scope.TenantID, "company_id": scope.CompanyID, "employee_id": day.EmployeeID,
 			"name": fmt.Sprintf("Hours of %s corrected from %g to %g", workDate.Format("2 Jan 2006"), day.Hours, hours),
 			"kind": kind, "amount": amount, "is_taxable": true, "books_to": types.PayItemBooksToExpense,

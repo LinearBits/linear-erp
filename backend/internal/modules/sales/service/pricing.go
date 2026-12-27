@@ -10,12 +10,12 @@ import (
 	"github.com/shopspring/decimal"
 
 	"github.com/LinearBits/linear-erp/internal/modules/sales/types"
+	"github.com/LinearBits/linear-erp/internal/pkg/companyday"
 	"github.com/LinearBits/linear-erp/internal/pkg/conv"
 	"github.com/LinearBits/linear-erp/internal/pkg/money"
 	"github.com/LinearBits/linear-erp/internal/pkg/validitywindow"
 	apperr "github.com/LinearBits/linear-erp/internal/platform/errors"
 	"github.com/LinearBits/linear-erp/internal/platform/logging"
-	"github.com/LinearBits/linear-erp/internal/platform/membershiprule"
 	"github.com/LinearBits/linear-erp/internal/platform/observability"
 	"github.com/LinearBits/linear-erp/internal/platform/pagination"
 	"github.com/LinearBits/linear-erp/internal/platform/plugincaps"
@@ -427,16 +427,44 @@ func (e *PricingEngine) firstActiveCustomerRow(
 	return nil, nil
 }
 
-// membershipCurrent reports whether a membership has not expired: expires_at
-// is a whole day in the company's timezone (validitywindow), and a membership
-// without one does not expire. Nothing moves a lapsed member out of active.
-func (e *PricingEngine) membershipCurrent(ctx context.Context, companyID string, member map[string]any, now time.Time) bool {
+// membershipEnded is how many days ago a membership ended, 0 while it runs:
+// expires_at is a whole day in the company's timezone (validitywindow), and a
+// membership without one does not end. known is false for an end nobody can
+// read. Nothing moves a lapsed member out of active at once.
+func (e *PricingEngine) membershipEnded(ctx context.Context, companyID string, member map[string]any, now time.Time) (days int, known bool) {
 	raw := strings.TrimSpace(conv.AsString(member["expires_at"]))
 	if raw == "" {
-		return true
+		return 0, true
 	}
-	end, err := validitywindow.ParseBound(raw, companyLocation(ctx, e.repo, companyID), true)
-	return err == nil && !now.After(end)
+	loc := companyLocation(ctx, e.repo, companyID)
+	end, err := validitywindow.ParseBound(raw, loc, true)
+	if err != nil || !now.After(end) {
+		return 0, err == nil
+	}
+	return max(1, int(companyday.Date(now, loc).Sub(companyday.Date(end, loc)).Hours()/24)), true
+}
+
+// standingDiscount takes off what the customer always gets: the trade tier
+// decides, else the membership, else the customer group. The price is rounded
+// to the company's minor units.
+func (e *PricingEngine) standingDiscount(
+	ctx context.Context,
+	tenantID, companyID, customerID, groupID string,
+	price float64,
+	now time.Time,
+) (discounted float64, source string, used bool) {
+	discounted, source, err := e.customerDiscountedPrice(
+		ctx,
+		tenant.ResolvedScope{Scope: tenant.Scope{TenantID: tenantID, CompanyID: companyID}},
+		customerID,
+		groupID,
+		price,
+		now,
+	)
+	if err != nil || source == "" {
+		return price, "", false
+	}
+	return roundDiscountedPrice(ctx, e.repo, companyID, discounted), source, true
 }
 
 // customerDiscountedPrice is price less the one discount the customer has: a
@@ -497,84 +525,5 @@ func (e *PricingEngine) applyB2BTierDiscount(
 	}
 	discountPct := conv.ToFloat64(tierRaw["discount_percent"])
 	price, used := percentDiscountedPrice(basePrice, discountPct)
-	return price, used, nil
-}
-
-// applyMembershipTierDiscount applies the tier's discount for an active, unexpired
-// Member linked to the customer: MembershipTier.discount_percent, or what the
-// company's own membership tier rule gives that tier. Skipped when B2B already
-// adjusted the price.
-func (e *PricingEngine) applyMembershipTierDiscount(
-	ctx context.Context,
-	tenantID, companyID, customerID string,
-	basePrice float64,
-	now time.Time,
-) (float64, bool, error) {
-	if basePrice <= 0 || e.repo == nil {
-		return basePrice, false, nil
-	}
-	member, err := e.firstActiveCustomerRow(ctx, "Member", tenantID, companyID, customerID, func(member map[string]any) bool {
-		return e.membershipCurrent(ctx, companyID, member, now)
-	})
-	if err != nil || member == nil {
-		return basePrice, false, err
-	}
-	tierID := membershipTierID(member)
-	if tierID == "" {
-		return basePrice, false, nil
-	}
-	tierRaw, err := e.discountRecord(ctx, "MembershipTier", tierID)
-	if err != nil || tierRaw == nil || conv.ToBool(tierRaw["archived"]) {
-		return basePrice, false, err
-	}
-	if status := strings.ToLower(strings.TrimSpace(conv.AsString(tierRaw["status"]))); status != "" && status != "active" {
-		return basePrice, false, nil
-	}
-	rule, err := e.membershipRule(ctx, customerID, tierRaw)
-	if err != nil {
-		return basePrice, false, err
-	}
-	price, used := percentDiscountedPrice(basePrice, rule.Discount(tierRaw))
-	return price, used, nil
-}
-
-// membershipRule asks the company's own tier rule about a customer once per
-// request: every line of a cart has the same answer.
-func (e *PricingEngine) membershipRule(ctx context.Context, customerID string, tier map[string]any) (membershiprule.Result, error) {
-	cache := pricingRequestCacheFrom(ctx)
-	key := customerID + "\x00" + conv.AsString(tier["id"])
-	if rule, ok := cache.membershipRule(key); ok {
-		return rule, nil
-	}
-	customer, err := e.getCachedEntity(ctx, "Customer", customerID)
-	if apperr.IsClientStatus(err) {
-		return membershiprule.Result{}, nil
-	}
-	if err != nil {
-		return membershiprule.Result{}, err
-	}
-	rule := membershiprule.Evaluate(ctx, membershiprule.InputFor(customer, tier, 0))
-	cache.storeMembershipRule(key, rule)
-	return rule, nil
-}
-
-// applyCustomerGroupDiscount applies the customer's group discount
-// (CustomerGroup.discount_percentage) of an active group. A B2B tier or a
-// membership tier, when the customer has one, decides instead.
-func (e *PricingEngine) applyCustomerGroupDiscount(ctx context.Context, groupID string, basePrice float64) (float64, bool, error) {
-	if basePrice <= 0 || e.repo == nil || strings.TrimSpace(groupID) == "" {
-		return basePrice, false, nil
-	}
-	group, err := e.discountRecord(ctx, "CustomerGroup", groupID)
-	if err != nil || group == nil || conv.ToBool(group["archived"]) {
-		return basePrice, false, err
-	}
-	if active, ok := group["is_active"].(bool); ok && !active {
-		return basePrice, false, nil
-	}
-	if status := strings.ToLower(strings.TrimSpace(conv.AsString(group["status"]))); status != "" && status != "active" {
-		return basePrice, false, nil
-	}
-	price, used := percentDiscountedPrice(basePrice, conv.ToFloat64(group["discount_percentage"]))
 	return price, used, nil
 }

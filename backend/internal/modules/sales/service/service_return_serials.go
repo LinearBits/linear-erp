@@ -150,7 +150,7 @@ func (s *DefaultService) returnSerialsAndBatches(
 					update["warehouse_id"] = into
 				}
 			}
-			if _, err := repo.Update(ctx, "SerialNumber", crud.Stringify(row["id"]), update); err != nil {
+			if _, err := updateRecord(ctx, repo, "SerialNumber", row, update); err != nil {
 				return logging.LogInfraErrorAndReturn(ctx, "sales.return.serial_update_failed", "sales.service", "return_serials", err)
 			}
 		}

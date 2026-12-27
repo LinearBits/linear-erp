@@ -4,6 +4,7 @@ import (
 	"strings"
 
 	workflowcatalog "github.com/LinearBits/linear-erp/internal/modules/workflow/logic/catalog"
+	workflowlifecycle "github.com/LinearBits/linear-erp/internal/modules/workflow/logic/lifecycle"
 	logicsvc "github.com/LinearBits/linear-erp/internal/modules/workflow/service/logic"
 	wftypes "github.com/LinearBits/linear-erp/internal/modules/workflow/types"
 )
@@ -83,22 +84,34 @@ func ExtractOutputs(exec *wftypes.WorkflowExecution) (zenOut, logicOut map[strin
 	return zenOut, logicOut
 }
 
-// NodeExecutionTrace builds a compact trace of node execution steps.
-func NodeExecutionTrace(exec *wftypes.WorkflowExecution) []map[string]any {
+// NodeExecutionTrace lists the steps a rule ran, how each one ended and what
+// it changed.
+func NodeExecutionTrace(logicKey string, exec *wftypes.WorkflowExecution) []map[string]any {
 	if exec == nil {
 		return nil
 	}
+	steps := map[string]wftypes.Node{}
+	if exec.Definition != nil {
+		for _, node := range exec.Definition.Nodes {
+			steps[node.ID] = node
+		}
+	}
 	out := make([]map[string]any, 0, len(exec.NodeExecutions))
 	for _, ne := range exec.NodeExecutions {
+		node := steps[ne.NodeID]
 		step := map[string]any{
 			"node_id": ne.NodeID,
+			"type":    node.Type,
+			"title":   workflowlifecycle.StepTitle(logicKey, node.Type, node.Name),
 			"status":  ne.Status,
 		}
 		if ne.Error != "" {
 			step["error"] = ne.Error
 		}
-		if len(ne.Outputs) > 0 {
-			step["outputs"] = ne.Outputs
+		if ne.Status == wftypes.StatusCompleted {
+			if changed := logicsvc.StepChanges(node.Type, ne.Inputs, ne.Outputs); len(changed) > 0 {
+				step["changed"] = changed
+			}
 		}
 		out = append(out, step)
 	}

@@ -108,16 +108,22 @@ const linesInForceSQL = `FROM budget_lines bl
 		  AND b.deleted_at IS NULL AND NOT COALESCE(b.archived, false)`
 
 func (p *postgresBudgetStore) LinesInForce(ctx context.Context, tenantID, companyID, accountID string, date time.Time, lock bool) ([]budgetLine, error) {
-	q := `SELECT bl.id, bl.budget_id, COALESCE(bl.name, ''), bl.amount::float8, bl.period_start, bl.period_end
-		` + linesInForceSQL + `
+	const inForce = linesInForceSQL + `
 		  AND b.status = 'approved'
-		  AND bl.account_id = $3 AND bl.period_start <= $4::date AND bl.period_end >= $4::date
-		ORDER BY bl.period_start, bl.id`
+		  AND bl.account_id = $3 AND bl.period_start <= $4::date AND bl.period_end >= $4::date`
+	args := []any{tenantID, companyID, accountID, date.Format("2006-01-02")}
 	if lock {
-		// Serialises concurrent checks against the same line in block mode.
-		q += ` FOR UPDATE OF bl`
+		// Documents checked at the same moment take turns. At repeatable read a
+		// lock alone does not show what the one before spent: with the budget
+		// written, the later of two fails to serialize, and its retry counts the
+		// first.
+		if _, err := p.db.Exec(ctx, `UPDATE budgets SET updated_at = updated_at WHERE id IN (SELECT bl.budget_id `+inForce+`)`, args...); err != nil {
+			return nil, fmt.Errorf("lock budget: %w", err)
+		}
 	}
-	rows, err := p.db.Query(ctx, q, tenantID, companyID, accountID, date.Format("2006-01-02"))
+	rows, err := p.db.Query(ctx, `SELECT bl.id, bl.budget_id, COALESCE(bl.name, ''), bl.amount::float8, bl.period_start, bl.period_end
+		`+inForce+`
+		ORDER BY bl.period_start, bl.id`, args...)
 	if err != nil {
 		return nil, fmt.Errorf("list budget lines: %w", err)
 	}

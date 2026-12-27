@@ -206,10 +206,6 @@ func (m *templateRunMail) SendMessage(_ context.Context, message platformemail.M
 // flow that fails on its own sample would fail its first test run.
 func TestBuiltinTemplates_RunOnTheirSamples(t *testing.T) {
 	samples := frontendtest.TriggerSamples(t)
-	ctx := tenant.WithScope(context.Background(), tenant.Scope{
-		TenantID: "11111111-1111-1111-1111-111111111111", CompanyID: "22222222-2222-2222-2222-222222222222",
-		UserID: "u1", Role: roleCompanyAdmin,
-	})
 	// What each flow does with its sample: the status it ends in and the
 	// records it writes. A completed flow wrote what it promises; a waiting
 	// one parked at its approval or delay.
@@ -238,6 +234,7 @@ func TestBuiltinTemplates_RunOnTheirSamples(t *testing.T) {
 		"erp-low-stock-auto-po":         {wftypes.StatusCompleted, []string{"Task", "Notification"}, 0},
 		"erp-high-value-sale-alert":     {wftypes.StatusCompleted, []string{"Notification", "Task"}, 0},
 		"erp-online-order-fulfillment":  {wftypes.StatusCompleted, []string{"Task", "Notification"}, 0},
+		"erp-price-under-minimum":       {wftypes.StatusCompleted, nil, 0},
 		"erp-rma-eligibility-triage":    {wftypes.StatusCompleted, []string{"Task"}, 0},
 		"erp-payment-failed-dunning":    {wftypes.StatusCompleted, []string{"Notification", "Task"}, 0},
 		"erp-vip-customer-welcome":      {wftypes.StatusCompleted, []string{"Notification"}, 0},
@@ -287,19 +284,7 @@ func TestBuiltinTemplates_RunOnTheirSamples(t *testing.T) {
 			if !ok {
 				t.Fatalf("no sample for %s", event)
 			}
-			crud := &templateRunCRUD{}
-			mail := &templateRunMail{}
-			rules := templateRunRules{svc: newUnitService()}
-			env := nodes.Env{CRUD: crud, Functions: templateRunFunctions{}, Email: mail, Rules: rules, TestRun: true}
-			if sample.Trigger.Kind == "erp_event" {
-				env.ERPTrigger = sampleTrigger(sample)
-			}
-			tpl := materializeTemplate(spec)
-			wf := &wftypes.Workflow{ID: spec.ID, Name: spec.Name, Nodes: tpl.Nodes, Edges: tpl.Edges}
-			exec, err := NewExecutor(nodes.Default, env).Execute(ctx, wf)
-			if err != nil {
-				t.Fatalf("execute: %v", err)
-			}
+			exec, crud, mail := runTemplateOn(t, spec, event, sample.Trigger.Kind == "erp_event", sample.Trigger.EntityID, sample.Trigger.Payload)
 			if exec.Status != expect.status {
 				t.Fatalf("status = %s (%s), want %s; steps: %s", exec.Status, exec.Error, expect.status, describeSteps(exec))
 			}
@@ -308,6 +293,67 @@ func TestBuiltinTemplates_RunOnTheirSamples(t *testing.T) {
 			}
 			if len(mail.messages) != expect.emails {
 				t.Fatalf("sent %d emails, want %d", len(mail.messages), expect.emails)
+			}
+		})
+	}
+}
+
+// runTemplateOn runs a template on what its event carries.
+func runTemplateOn(t *testing.T, spec builtinTemplateSpec, event string, ofERP bool, entityID string, payload map[string]any) (*wftypes.WorkflowExecution, *templateRunCRUD, *templateRunMail) {
+	t.Helper()
+	ctx := tenant.WithScope(context.Background(), tenant.Scope{
+		TenantID: "11111111-1111-1111-1111-111111111111", CompanyID: "22222222-2222-2222-2222-222222222222",
+		UserID: "u1", Role: roleCompanyAdmin,
+	})
+	crud, mail := &templateRunCRUD{}, &templateRunMail{}
+	env := nodes.Env{
+		CRUD: crud, Functions: templateRunFunctions{}, Email: mail,
+		Rules: templateRunRules{svc: newUnitService()}, TestRun: true,
+	}
+	if ofERP {
+		var sample frontendtest.TriggerSample
+		sample.Trigger.Kind = "erp_event"
+		sample.Trigger.EventType = event
+		sample.Trigger.EntityID = entityID
+		sample.Trigger.Payload = payload
+		env.ERPTrigger = sampleTrigger(sample)
+	}
+	tpl := materializeTemplate(spec)
+	wf := &wftypes.Workflow{ID: spec.ID, Name: spec.Name, Nodes: tpl.Nodes, Edges: tpl.Edges}
+	exec, err := NewExecutor(nodes.Default, env).Execute(ctx, wf)
+	if err != nil {
+		t.Fatalf("execute: %v", err)
+	}
+	return exec, crud, mail
+}
+
+// The minimum price rule decides on the price as it changed: only a price it
+// does not allow is brought to somebody.
+func TestPriceUnderMinimumTemplate_FollowsTheRule(t *testing.T) {
+	var spec builtinTemplateSpec
+	for _, candidate := range builtinTemplateSpecs() {
+		if candidate.ID == "erp-price-under-minimum" {
+			spec = candidate
+		}
+	}
+	for name, tc := range map[string]struct {
+		lowest, price float64
+		want          string
+	}{
+		"below the lowest price": {lowest: 250, price: 249.99, want: "Notification,Task"},
+		"at the lowest price":    {lowest: 250, price: 250},
+		"no lowest price is set": {lowest: 0, price: 1},
+	} {
+		t.Run(name, func(t *testing.T) {
+			exec, crud, _ := runTemplateOn(t, spec, "product.price_changed", true, "p1", map[string]any{
+				"product_id": "p1", "name": "Rice", "sku": "RICE", "old_price": 285.0,
+				"new_price": tc.price, "min_price": tc.lowest,
+			})
+			if exec.Status != wftypes.StatusCompleted {
+				t.Fatalf("status = %s (%s); steps: %s", exec.Status, exec.Error, describeSteps(exec))
+			}
+			if got := strings.Join(crud.createdOf(), ","); got != tc.want {
+				t.Fatalf("wrote %q, want %q; steps: %s", got, tc.want, describeSteps(exec))
 			}
 		})
 	}

@@ -32,16 +32,22 @@
       "metadata": { "tableKey": "pricing.qty_breaks", "tableId": "platform-default" }
     },
     {
+      "id": "customer",
+      "type": "pricing-apply-customer-discount",
+      "name": "Customer's discount",
+      "position": { "x": 1080, "y": 200 }
+    },
+    {
       "id": "guard",
       "type": "pricing-min-price-guard",
-      "name": "Min price",
-      "position": { "x": 1080, "y": 200 }
+      "name": "Final price",
+      "position": { "x": 1280, "y": 200 }
     },
     {
       "id": "out",
       "type": "logic-output",
       "name": "Output",
-      "position": { "x": 1280, "y": 200 }
+      "position": { "x": 1480, "y": 200 }
     }
   ],
   "edges": [
@@ -49,7 +55,8 @@
     { "source": "base", "target": "variant", "sourceOutput": "context", "targetInput": "context" },
     { "source": "variant", "target": "list", "sourceOutput": "context", "targetInput": "context" },
     { "source": "list", "target": "qty-table", "sourceOutput": "context", "targetInput": "input" },
-    { "source": "qty-table", "target": "guard", "sourceOutput": "context", "targetInput": "context" },
+    { "source": "qty-table", "target": "customer", "sourceOutput": "context", "targetInput": "context" },
+    { "source": "customer", "target": "guard", "sourceOutput": "context", "targetInput": "context" },
     { "source": "guard", "target": "out", "sourceOutput": "result", "targetInput": "result" }
   ]
 }

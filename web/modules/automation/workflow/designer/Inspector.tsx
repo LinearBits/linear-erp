@@ -2,6 +2,7 @@ import type { ReactNode } from 'react';
 import { Trash2Icon, TriangleAlertIcon, XIcon } from 'lucide-react';
 import { Btn, chromeText, cn, Field, focusRing, RADIUS_CTRL, TextInput } from '@linearbits/sdk/ui';
 import { KIND_TITLES } from '../lib/graph';
+import type { PublicationWords } from '../lib/publication';
 import type { WorkflowEdge, WorkflowNode } from '../lib/types';
 import type { WorkflowIssue } from '../lib/workflowApi';
 import { Alert } from '../components/Alert';
@@ -9,9 +10,9 @@ import { EnabledSwitch } from '../components/EnabledSwitch';
 import { KIND_VISUALS, stepIcon, stepKindLabel } from '../components/visuals';
 import { issueCount } from './canvasHelpers';
 import type { ExitChoice } from './canvasView';
-import { SELECT_CLS, type Patch } from './fieldKit';
-import { InspectorSection, KindFields } from './StepFields';
-import { TemplateHelper } from './TemplateHelper';
+import { SELECT_CLS } from './fieldKit';
+import { InspectorSection, KindFields, type KindFieldsProps } from './StepFields';
+import { StepScopeProvider } from './stepScope';
 
 /** The settings column: beside the canvas from `md`, over it (only while open) below. */
 export function InspectorAside({
@@ -102,17 +103,20 @@ export function StepInspector({
   problem,
   exits,
   onChange,
+  onReplace,
+  manualRecordType,
+  onManualRecordType,
+  called,
   onPointExit,
   onDelete,
   onClose,
-}: {
-  readonly node: WorkflowNode;
-  readonly nodes?: readonly WorkflowNode[] | undefined;
-  readonly edges?: readonly WorkflowEdge[] | undefined;
+}: Omit<KindFieldsProps, 'onReplace'> & {
+  readonly nodes: readonly WorkflowNode[];
+  readonly edges: readonly WorkflowEdge[];
   readonly editable: boolean;
   readonly problem?: string | undefined;
   readonly exits: readonly ExitChoice[];
-  readonly onChange: Patch;
+  readonly onReplace: () => void;
   readonly onPointExit: (port: string | null, target: string | null) => void;
   readonly onDelete: () => void;
   readonly onClose: () => void;
@@ -157,36 +161,54 @@ export function StepInspector({
             />
           </Field>
         )}
-        <KindFields node={node} onChange={onChange} />
-        {kind !== 'note' && kind !== 'trigger' && nodes && edges && (
-          <TemplateHelper nodeId={node.id} nodes={nodes} edges={edges} />
-        )}
+        <StepScopeProvider
+          nodeId={node.id}
+          nodes={nodes}
+          edges={edges}
+          manualRecordType={manualRecordType}
+        >
+          <KindFields
+            node={node}
+            onChange={onChange}
+            manualRecordType={manualRecordType}
+            onManualRecordType={onManualRecordType}
+            onReplace={editable ? onReplace : undefined}
+            called={called}
+          />
+        </StepScopeProvider>
         <NextSteps exits={exits} onPoint={onPointExit} />
       </fieldset>
     </div>
   );
 }
 
-/** With nothing selected: the workflow itself — its name, its switch, and what the server flagged. */
+/** With nothing selected: the workflow itself: its name, what of it runs, and what the server flagged. */
 export function WorkflowPanel({
   name,
   enabled,
+  runs,
   editable,
   toggling,
   issues,
+  titleOf,
   onName,
   onToggle,
   onSelectStep,
+  onWaitingVersion,
   onClose,
 }: {
   readonly name: string;
   readonly enabled: boolean;
+  readonly runs: PublicationWords;
   readonly editable: boolean;
   readonly toggling: boolean;
   readonly issues: readonly WorkflowIssue[];
+  readonly titleOf: (stepId: string) => string;
   readonly onName: (name: string) => void;
   readonly onToggle: (enabled: boolean) => void;
   readonly onSelectStep: (id: string) => void;
+  /** Opens the version that waits for approval, while there is one. */
+  readonly onWaitingVersion?: (() => void) | undefined;
   /** Small screens show the panel over the canvas; this hides it again. */
   readonly onClose?: (() => void) | undefined;
 }) {
@@ -212,15 +234,23 @@ export function WorkflowPanel({
       <div
         className={cn(
           RADIUS_CTRL,
-          'flex items-center justify-between gap-2 border border-edge bg-panel2 px-2.5 py-2',
+          'flex items-start justify-between gap-2 border border-edge bg-panel2 px-2.5 py-2',
         )}
       >
-        <span className={cn(chromeText.sm, 'text-ink2')}>Triggers fire only while it is on.</span>
+        <div className="min-w-0">
+          <p className={cn(chromeText.sm, 'm-0 font-medium text-ink')}>{runs.label}</p>
+          {runs.detail && <p className={cn(chromeText.xs, 'm-0 text-ink3')}>{runs.detail}</p>}
+          {onWaitingVersion && (
+            <Btn variant="quiet" size="xs" className="-ms-2 mt-1" onClick={onWaitingVersion}>
+              See the version
+            </Btn>
+          )}
+        </div>
         <EnabledSwitch
           enabled={enabled}
           busy={toggling}
           disabled={!editable}
-          label={enabled ? 'Turn the workflow off' : 'Turn the workflow on'}
+          label="The workflow runs by itself"
           showText
           onChange={onToggle}
         />
@@ -244,7 +274,12 @@ export function WorkflowPanel({
                   )}
                 >
                   <TriangleAlertIcon aria-hidden="true" className="mt-0.5 size-3.5 shrink-0" />
-                  <span>{issue.message}</span>
+                  <span className="min-w-0 break-words">
+                    {issue.nodeId && (
+                      <span className="block font-medium text-ink">{titleOf(issue.nodeId)}</span>
+                    )}
+                    {issue.message}
+                  </span>
                 </button>
               </li>
             ))}

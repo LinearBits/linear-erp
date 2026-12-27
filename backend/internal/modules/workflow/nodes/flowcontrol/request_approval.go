@@ -92,6 +92,27 @@ func (RequestApprovalNode) Execute(nc nodes.NodeContext) (nodes.NodeResult, erro
 	return nodes.NodeResult{Outputs: nodes.ParkForDecision(ask)}, nil
 }
 
+// Unfinished names who is still to be chosen to decide.
+func (RequestApprovalNode) Unfinished(settings nodes.Settings) []string {
+	var missing []string
+	need := func(name string) {
+		if settings.Missing(name) {
+			missing = append(missing, name)
+		}
+	}
+	switch {
+	case settings.Later[approverTypeInput]:
+	case strings.TrimSpace(settings.Known[approverTypeInput]) == nodes.ApproverUser:
+		need(approverUserInput)
+	default:
+		need(approverRoleInput)
+	}
+	if nodes.CoerceFloat64(settings.Known[escalateHoursInput]) > 0 {
+		need(escalateRoleInput)
+	}
+	return missing
+}
+
 // ApprovalDecisionOutputs is what a request-approval step continues with once
 // its request is decided.
 func ApprovalDecisionOutputs(decision, reason, decidedBy, approvalID string) map[string]any {

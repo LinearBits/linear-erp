@@ -236,6 +236,24 @@ func (s *WorkflowStore) SetEnabled(ctx context.Context, id string, enabled bool,
 	return updatedAt, nil
 }
 
+// SetFirstPublished names the published revision of a workflow that has none.
+// updated_at stays: the workflow is what its editors opened.
+func (s *WorkflowStore) SetFirstPublished(ctx context.Context, id, revisionID string) error {
+	scope := tenant.FromContext(ctx)
+	const q = `UPDATE workflows SET published_revision_id = $1
+		WHERE id = $2 AND tenant_id = $3 AND company_id = $4 AND deleted_at IS NULL
+			AND COALESCE(published_revision_id, '') = ''`
+	tag, err := s.querier(ctx).Exec(ctx, q, revisionID, id, scope.TenantID, scope.CompanyID)
+	if err != nil {
+		logWorkflowRepoInfra(ctx, "workflow.repo.first_published.exec_failed", "workflow.repository.WorkflowStore.SetFirstPublished", "exec", err)
+		return fmt.Errorf("set the first published revision: %w", err)
+	}
+	if tag.RowsAffected() == 0 {
+		return ErrVersionConflict
+	}
+	return nil
+}
+
 // DeleteWorkflow soft-deletes a workflow, scoped, and removes its trigger rows
 // in the same transaction so no schedule, queue, endpoint, email or bot binding
 // outlives it.

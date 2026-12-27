@@ -117,11 +117,19 @@ type BatchMovement struct {
 	SupplierName    string    `json:"supplier_name"`
 }
 
+// What SetBatchHold does, for a caller that says it in a word.
+const (
+	BatchHoldAction    = "hold"
+	BatchReleaseAction = "release"
+)
+
 // SetBatchHoldRequest puts a batch on hold (it can no longer be sold) or
 // releases it.
 type SetBatchHoldRequest struct {
 	BatchID string `json:"batch_id"`
 	Hold    bool   `json:"hold"`
+	// Action says hold or release in place of Hold.
+	Action string `json:"action,omitempty"`
 	// Reason is required to hold a batch.
 	Reason string `json:"reason,omitempty"`
 }

@@ -7,15 +7,18 @@ import {
   Trash2Icon,
 } from 'lucide-react';
 import { Btn, Chip, chromeText, cn, RADIUS_CTRL, RADIUS_SHELL } from '@linearbits/sdk/ui';
-import { countOf, formatCount } from '@erp/kit/format';
-import { triggerColumnLabel } from '../lib/stepKinds';
-import { startsWith } from '../lib/templateOutline';
+import { countOf, formatCount, formatList } from '@erp/kit/format';
+import { MANUAL_EVENT } from '../lib/stepKinds';
+import { startWords } from '../lib/startEvents';
+import { startsWith as outlineStartsWith } from '../lib/templateOutline';
+import type { TemplateNeeds } from '../lib/templateNeeds';
 import {
   areaLabel,
   TEMPLATE_SOURCE_LABELS,
   templateAreas,
   type WorkflowTemplate,
 } from '../lib/templates';
+import { stepSummary } from '../lib/stepWords';
 import { KIND_VISUALS, stepIcon } from './visuals';
 
 const SHOWN_STEPS = 6;
@@ -29,6 +32,8 @@ interface TemplateInstall {
 
 export interface TemplateItemProps {
   readonly template: WorkflowTemplate;
+  readonly needs: TemplateNeeds;
+  readonly appTitle: (app: string) => string;
   readonly canUse: boolean;
   readonly starred: boolean;
   readonly disabled: boolean;
@@ -41,8 +46,15 @@ export interface TemplateItemProps {
   readonly onDelete?: (() => void) | undefined;
 }
 
+export function startsWith(template: WorkflowTemplate): string {
+  const trigger = template.steps.find((step) => step.kind === 'trigger');
+  return trigger
+    ? stepSummary('trigger', trigger.data)
+    : startWords({ event: template.trigger || MANUAL_EVENT });
+}
+
 const startLine = (template: WorkflowTemplate) =>
-  startsWith(template) || triggerColumnLabel(template.trigger);
+  outlineStartsWith(template) || startsWith(template);
 
 /** The areas a template belongs to, or its own tags when it belongs to none. */
 function topics(template: WorkflowTemplate): string {
@@ -52,7 +64,20 @@ function topics(template: WorkflowTemplate): string {
   return words.slice(0, 3).join(' · ');
 }
 
-const actionSteps = (template: WorkflowTemplate) =>
+/** What has to be there, and what is left to fill in. */
+export function NeedsLines({ needs, appTitle }: Pick<TemplateItemProps, 'needs' | 'appTitle'>) {
+  const apps = needs.apps.map(appTitle);
+  if (apps.length === 0 && needs.toFillIn.length === 0) return null;
+  return (
+    <p className={cn(chromeText.xs, 'm-0 text-ink3')}>
+      {apps.length > 0 && `Works with ${formatList(apps)}.`}
+      {needs.toFillIn.length > 0 &&
+        ` You fill in: ${needs.toFillIn.map((label) => label.toLowerCase()).join(', ')}.`}
+    </p>
+  );
+}
+
+export const actionSteps = (template: WorkflowTemplate) =>
   template.steps.filter((step) => step.kind !== 'trigger');
 
 function TemplateTile({ size }: { readonly size: 'sm' | 'md' }) {
@@ -131,7 +156,6 @@ function TemplateActions(props: TemplateItemProps) {
         ) : (
           <Btn
             variant="ghost"
-            disabled={disabled}
             loading={install.busy}
             aria-label={`Install ${template.name} into the workspace`}
             title="Add it to the workspace's own templates, for every company"
@@ -167,8 +191,8 @@ export function TemplateCard(props: TemplateItemProps) {
       <div className="flex items-start gap-2">
         <TemplateTile size="md" />
         <div className="min-w-0 flex-1">
-          <h2 className={cn(chromeText.sm, 'font-semibold text-ink')}>{template.name}</h2>
-          <p className={cn(chromeText.xs, 'truncate text-ink3')}>{startLine(template)}</p>
+          <h3 className={cn(chromeText.sm, 'font-semibold text-ink')}>{template.name}</h3>
+          <p className={cn(chromeText.xs, 'line-clamp-2 text-ink3')}>{startLine(template)}</p>
         </div>
         <SourceChip template={template} />
       </div>
@@ -204,6 +228,7 @@ export function TemplateCard(props: TemplateItemProps) {
           )}
         </ol>
       )}
+      <NeedsLines {...props} />
       <div className="mt-auto flex flex-wrap items-center gap-2 pt-1">
         <span className={cn(chromeText.xs, 'min-w-0 flex-1 truncate text-ink3')}>
           {topics(template)}
@@ -222,13 +247,14 @@ export function TemplateRow(props: TemplateItemProps) {
     <li className="flex flex-wrap items-center gap-x-3 gap-y-1.5 px-[var(--erp-panel-pad,0.75rem)] py-2">
       <TemplateTile size="sm" />
       <div className="min-w-[12rem] flex-1">
-        <h2 className={cn(chromeText.sm, 'truncate font-semibold text-ink')}>{template.name}</h2>
+        <h3 className={cn(chromeText.sm, 'truncate font-semibold text-ink')}>{template.name}</h3>
         <p
           className={cn(chromeText.xs, 'truncate text-ink3')}
           title={template.description || undefined}
         >
           {startLine(template)}
         </p>
+        <NeedsLines {...props} />
       </div>
       <SourceChip template={template} />
       <span className={cn(chromeText.xs, 'erp-num w-14 text-ink3')}>{countOf(steps, 'step')}</span>

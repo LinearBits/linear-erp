@@ -35,7 +35,8 @@ type HireApplicantResult struct {
 func RegisterFunctions(registry *functions.Registry, svc *Service) {
 	// Hiring also creates an Employee; the employee:create check runs inside.
 	functions.RegisterTyped(registry, types.FunctionHireApplicant, svc.HireApplicant,
-		functions.WithPermission("jobapplication", plugincaps.ActionEdit))
+		functions.WithPermission("jobapplication", plugincaps.ActionEdit),
+		functions.WithLifecycle(functions.Lifecycle{Entity: "jobApplication", Verb: "hire"}))
 }
 
 // HireApplicant moves an application in offer to hired and creates its

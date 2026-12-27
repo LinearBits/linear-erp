@@ -42,6 +42,10 @@ type ProcessRunCheckpoint struct {
 	// in between; a run that keeps killing its worker is failed, not retried
 	// forever.
 	Reclaims int `json:"reclaims,omitempty"`
+	// DecisionKept reports that what the run decided before its last wait is
+	// among the rule's decisions already: what follows is the answer it waited
+	// for.
+	DecisionKept bool `json:"decisionKept,omitempty"`
 	// WaitContext is the context the wait node paused with. It becomes that
 	// node's output only when the awaited signal arrives.
 	WaitContext map[string]any `json:"waitContext,omitempty"`

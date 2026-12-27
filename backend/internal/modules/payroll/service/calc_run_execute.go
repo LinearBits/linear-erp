@@ -17,6 +17,7 @@ import (
 	"github.com/LinearBits/linear-erp/internal/platform/hrsettings"
 	"github.com/LinearBits/linear-erp/internal/platform/observability"
 	"github.com/LinearBits/linear-erp/internal/platform/plugincaps"
+	"github.com/LinearBits/linear-erp/internal/platform/rulehooks"
 	"github.com/LinearBits/linear-erp/internal/platform/tenant"
 )
 
@@ -190,7 +191,8 @@ func (s *Service) calculatePayrollRun(ctx context.Context, run payrollRunRef) er
 		txCrudPort := s.deps.CRUD
 		// Only a run still in "processing" gets payslips: a run is
 		// calculated once.
-		if pending, err := lockProcessingPayrollRun(txCtx, txCrudPort, runID); err != nil || !pending {
+		pending, err := lockProcessingPayrollRun(txCtx, txCrudPort, runID)
+		if err != nil || pending == nil {
 			return err
 		}
 
@@ -205,7 +207,7 @@ func (s *Service) calculatePayrollRun(ctx context.Context, run payrollRunRef) er
 
 		for _, p := range previews {
 			payslipID := uuid.New().String()
-			if _, err := txCrudPort.Create(txCtx, "Payslip", map[string]any{
+			if _, err := createRecord(txCtx, txCrudPort, types.EntityPayslip, map[string]any{
 				"id":                     payslipID,
 				"company_id":             companyID,
 				"tenant_id":              tenantID,
@@ -283,7 +285,7 @@ func (s *Service) calculatePayrollRun(ctx context.Context, run payrollRunRef) er
 		}
 		// The run waits for approval: workflows can ask for it (Request
 		// approval) or tell the approvers.
-		return publishRunMove(txCtx, s.deps.Outbox, events.PayrollRunCalculated, tenantID, companyID, runID, calculated, runProcessing, runCalculated, nil)
+		return publishMove(txCtx, s.deps.Outbox, events.PayrollRunCalculated, types.EntityPayrollRun, pending, calculated, nil)
 	})
 }
 
@@ -316,15 +318,14 @@ func payrollCompanyContext(ctx context.Context, tenantID, companyID string) cont
 	return tenant.WithScope(ctx, scope)
 }
 
-// lockProcessingPayrollRun locks the run row and reports whether it is still
-// awaiting calculation.
-func lockProcessingPayrollRun(ctx context.Context, crudPort plugincaps.CRUDPort, runID string) (bool, error) {
+// lockProcessingPayrollRun locks a run that still awaits its calculation, and
+// returns nothing for any other.
+func lockProcessingPayrollRun(ctx context.Context, crudPort plugincaps.CRUDPort, runID string) (map[string]any, error) {
 	rows, _, err := crudPort.ListForUpdate(ctx, "PayrollRun", map[string]any{"id": runID}, 1, 0)
-	if err != nil {
-		return false, err
+	if err != nil || len(rows) == 0 || mapString(rows[0], "id") != runID || !strings.EqualFold(mapString(rows[0], "status"), runProcessing) {
+		return nil, err
 	}
-	return len(rows) > 0 && mapString(rows[0], "id") == runID &&
-		strings.EqualFold(mapString(rows[0], "status"), "processing"), nil
+	return rows[0], nil
 }
 
 // failPayrollRun gives a committed run a bounded opportunity to leave "processing"
@@ -335,10 +336,12 @@ func (s *Service) failPayrollRun(ctx context.Context, run payrollRunRef, failure
 	ctx = payrollCompanyContext(ctx, run.tenantID, run.companyID)
 	return s.withTx(ctx, func(txCtx context.Context, _ db.Tx) error {
 		crudPort := s.deps.CRUD
-		if pending, err := lockProcessingPayrollRun(txCtx, crudPort, run.id); err != nil || !pending {
+		pending, err := lockProcessingPayrollRun(txCtx, crudPort, run.id)
+		if err != nil || pending == nil {
 			return err
 		}
-		_, err := crudPort.Update(txCtx, "PayrollRun", run.id, map[string]any{
+		// The calculation has failed, whatever a rule thinks of it.
+		_, err = updateRecord(rulehooks.Settled(txCtx), crudPort, types.EntityPayrollRun, pending, map[string]any{
 			"status": runError, "notes": failureReason(failure),
 		})
 		return err

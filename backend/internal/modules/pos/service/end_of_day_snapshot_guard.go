@@ -19,7 +19,7 @@ type endOfDaySnapshot struct {
 // newEndOfDaySnapshotService lists snapshots and refuses generic writes.
 // Session close inserts the only row, through the repository.
 func newEndOfDaySnapshotService(deps pluginkit.ServiceDeps) *crud.BaseService[endOfDaySnapshot] {
-	cfg := crud.EntityConfigFor("endofdaysnapshot", "pos")
+	cfg := crud.EntityConfigFor("EndOfDaySnapshot", "pos")
 	cfg.NoArchivable = true
 	cfg.NoVoidable = true
 	cfg.NormalizeCreate = rejectEndOfDaySnapshotCreate

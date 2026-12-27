@@ -128,8 +128,9 @@ export function PointsSimulatorSheet({
               onChange={(e) => edit(setChannel)(e.target.value)}
             >
               <option value="pos">POS / In-store</option>
-              <option value="sales_order">Sales order</option>
-              <option value="online">Online</option>
+              <option value="invoice">Paid invoice</option>
+              <option value="web">Online</option>
+              <option value="wholesale">Wholesale</option>
             </select>
           </Field>
         </div>

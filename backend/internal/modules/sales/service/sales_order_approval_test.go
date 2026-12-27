@@ -82,6 +82,43 @@ func TestSalesOrderConfirmGate_PastCreditLimitWaitsForApproval(t *testing.T) {
 	}
 }
 
+// The credit limit is in the company's currency, and so are the orders that are
+// compared with it: the customer has 200 EGP left, and a dollar is 50.
+func TestSalesOrderConfirmGate_ComparesOtherCurrenciesWithTheLimit(t *testing.T) {
+	for _, tc := range []struct {
+		what      string
+		currency  string
+		total     float64
+		rate      float64
+		confirmed bool
+		held      bool
+	}{
+		{what: "10 dollars are past it", currency: "USD", total: 10, rate: 50, held: true},
+		{what: "4 dollars reach it", currency: "USD", total: 4, rate: 50},
+		{what: "4 dollars with another order of 3 are past it", currency: "USD", total: 4, rate: 50, confirmed: true, held: true},
+		{what: "100 pounds with an order of 3 dollars are past it", currency: "EGP", total: 100, rate: 50, confirmed: true, held: true},
+		{what: "without a rate the figures are compared as they are", currency: "USD", total: 10},
+		{what: "and hold an order past them", currency: "USD", total: 250, held: true},
+	} {
+		t.Run(tc.what, func(t *testing.T) {
+			svc, repo, ctx := salesOrderApprovalFixture(t)
+			svc.financeLookup = fixedRate{rate: tc.rate}
+			if tc.confirmed {
+				repo.Seed(entitySalesOrder, map[string]any{
+					"id": "so-0", "tenant_id": "t1", "company_id": "c1", "customer_id": "cust-1",
+					"status": salesOrderConfirmed, "currency": "USD", "total": 3.0,
+				})
+			}
+			order := approvalOrder(tc.total)
+			order["currency"], order["items"] = tc.currency, nil
+			reason, err := svc.salesOrderCreditReason(ctx, order, 2)
+			if err != nil || (reason != "") != tc.held {
+				t.Fatalf("held because of %q (%v), want held: %v", reason, err, tc.held)
+			}
+		})
+	}
+}
+
 func TestApplySalesOrderApprovalOutcome(t *testing.T) {
 	for _, c := range []struct{ decision, status, note string }{
 		{approvalchain.StatusApproved, salesOrderConfirmed, ""},

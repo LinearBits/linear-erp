@@ -54,9 +54,17 @@ describe('reorder plan', () => {
     expect(toSuggestion({ ...MUG, unit_cost: 0, cost_hidden: true }).unitCost).toBeNull();
   });
 
-  it('makes one group for each supplier and warehouse, those without a supplier last', () => {
+  it('makes one group for each supplier and warehouse, those without a supplier last and urgent items first', () => {
     const nobody = toSuggestion({ ...MUG, product_id: 'p9', supplier_id: undefined });
     const short = toSuggestion({ ...MUG, product_id: 'p3', name: 'Bowl', on_hand: 0 });
+    const urgent = toSuggestion({
+      ...MUG,
+      product_id: 'p4',
+      name: 'Tray',
+      on_hand: 9,
+      priority: 'urgent',
+    });
+    expect(groupBySupplier([mug, short, urgent])[0]?.suggestions[0]?.name).toBe('Tray');
     const groups = groupBySupplier([nobody, mug, cola, short]);
     expect(groups.map((g) => [g.key, g.suggestions.map((s) => s.name)])).toEqual([
       ['s1|', ['Bowl', 'Mug']],

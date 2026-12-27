@@ -19,6 +19,7 @@ type cancelReservationPayload struct {
 // function registry. A persisted reservation transitions from its stored
 // status with the row locked, and the new status is saved.
 func RegisterFunctions(registry *functions.Registry, svc *Service) {
+	aboutReservation := functions.WithRecord(reservationstypes.EntityReservation, "id")
 	functions.RegisterMapLifecycleLocked(registry, "confirmReservation", "reservation",
 		"reservation", plugincaps.ActionEdit, svc.deps, svc.ConfirmReservation)
 	functions.RegisterTyped(registry, "cancelReservation",
@@ -36,13 +37,14 @@ func RegisterFunctions(registry *functions.Registry, svc *Service) {
 	functions.RegisterTyped(registry, "getReservationDeposit", svc.GetDeposit,
 		functions.WithPermission("reservation", plugincaps.ActionView), functions.WithReadOnly())
 	functions.RegisterTyped(registry, "takeReservationDeposit", svc.TakeDeposit,
-		functions.WithPermission("payment", plugincaps.ActionCreate))
+		functions.WithPermission("payment", plugincaps.ActionCreate), aboutReservation)
 	functions.RegisterTyped(registry, "settleReservationDeposit", svc.SettleDeposit,
-		functions.WithPermission("payment", plugincaps.ActionCreate))
+		functions.WithPermission("payment", plugincaps.ActionCreate), aboutReservation)
 	functions.RegisterTyped(registry, "waiveReservationDeposit", svc.WaiveDeposit,
-		functions.WithPermission("reservation", plugincaps.ActionEdit))
+		functions.WithPermission("reservation", plugincaps.ActionEdit),
+		functions.WithLifecycle(functions.Lifecycle{Entity: "reservation", ReasonKey: "reason", ReasonRequired: true}))
 	functions.RegisterTyped(registry, "undoReservationDeposit", svc.UndoDeposit,
-		functions.WithPermission("payment", plugincaps.ActionCreate))
+		functions.WithPermission("payment", plugincaps.ActionCreate), aboutReservation)
 	functions.RegisterTyped(registry, "listReservationMessages", CustomerMail(svc.deps).MessagesOf,
 		functions.WithPermission("reservation", plugincaps.ActionView), functions.WithReadOnly())
 }

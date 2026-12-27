@@ -84,6 +84,19 @@ func (c WorkCalendar) IsWorkingDay(d time.Time) bool {
 	return !c.Weekend[d.Weekday()] && !c.Holidays[time.Date(d.Year(), d.Month(), d.Day(), 0, 0, 0, 0, time.UTC)]
 }
 
+// WeekStart is the first day of d's week: the working day after the weekly
+// days off (Sunday after Friday and Saturday), or Monday when there are none.
+func (c WorkCalendar) WeekStart(d time.Time) time.Time {
+	first := time.Monday
+	for day := time.Sunday; day <= time.Saturday; day++ {
+		if !c.Weekend[day] && c.Weekend[(day+6)%7] {
+			first = day
+			break
+		}
+	}
+	return d.AddDate(0, 0, -(int(d.Weekday()-first)+7)%7)
+}
+
 // HRCalendarPort gives other modules (payroll) HR's company work calendar,
 // so unpaid leave is counted on the same working days leave is charged on.
 type HRCalendarPort interface {

@@ -19,6 +19,7 @@ const FIELDS = [
   'next_billing_date',
   'current_period_end',
   'cancelled_at',
+  'raw_payload',
 ];
 
 async function listSubscriptions(filter: Record<string, unknown>, signal: AbortSignal) {

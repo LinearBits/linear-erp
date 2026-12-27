@@ -7,9 +7,12 @@ import type { CompanyDecisionTableSummary } from '../lib/logicStudio';
 const mocks = vi.hoisted(() => ({
   tables: undefined as readonly CompanyDecisionTableSummary[] | undefined,
   error: null as string | null,
-  toast: vi.fn(),
+  mayEdit: true,
 }));
 
+vi.mock('@erp/components/automationAccess', () => ({
+  useAutomationAccess: () => ({ rules: mocks.mayEdit, editRules: mocks.mayEdit }),
+}));
 vi.mock('@erp-platform/api/useErpResource', () => ({
   useErpResource: () => ({
     data: mocks.tables,
@@ -21,18 +24,13 @@ vi.mock('@erp-platform/api/useErpResource', () => ({
   }),
 }));
 
-vi.mock('@linearbits/sdk/ui', async (importOriginal) => ({
-  ...(await importOriginal<typeof import('@linearbits/sdk/ui')>()),
-  useToast: () => ({ push: mocks.toast }),
-}));
-
 import { DecisionTablePicker } from './DecisionTablePicker';
 
-const CUSTOM_DRAFT: CompanyDecisionTableSummary = {
+const SHIPPING: CompanyDecisionTableSummary = {
   id: 'dt-custom-1',
   logicKey: 'custom.shipping_tier',
   name: 'Shipping tier',
-  description: 'Pick carrier by weight',
+  description: 'Picks the carrier by weight.',
   draftStatus: 'draft',
   published: false,
   hasUnpublishedChanges: true,
@@ -47,72 +45,116 @@ const CUSTOM_DRAFT: CompanyDecisionTableSummary = {
   updatedAt: '2026-12-16T00:00:00Z',
 };
 
-const ERP_PUBLISHED: CompanyDecisionTableSummary = {
+const CREDIT: CompanyDecisionTableSummary = {
+  ...SHIPPING,
   id: 'dt-erp-1',
   logicKey: 'sales.credit_check',
-  name: 'Sales credit check',
+  name: 'Credit check',
   description: '',
   draftStatus: 'published',
   published: true,
   hasUnpublishedChanges: false,
   isCustom: false,
   publishedRevisionId: 'rev-1',
-  version: 2,
-  inputs: [{ field: 'order_total', name: 'Order total' }],
-  outputs: [{ field: 'approved', name: 'Approved' }],
-  updatedAt: '2026-12-16T00:00:00Z',
 };
+
+const ORDERS: CompanyDecisionTableSummary = {
+  ...CREDIT,
+  id: 'dt-hook-1',
+  logicKey: 'record.salesorder.create',
+  name: 'Large orders',
+  isCustom: true,
+};
+
+function renderPicker(value: string, onValue = vi.fn()) {
+  render(
+    <MemoryRouter>
+      <DecisionTablePicker
+        label="Decision table"
+        required
+        value={value}
+        stepId="step_dt"
+        onValue={onValue}
+      />
+    </MemoryRouter>,
+  );
+  return onValue;
+}
+
+const picker = () => screen.getByRole<HTMLInputElement>('combobox', { name: 'Decision table' });
+function offered(): string {
+  fireEvent.focus(picker());
+  return screen
+    .queryAllByRole('option')
+    .map((option) => option.textContent)
+    .join();
+}
 
 afterEach(() => {
   cleanup();
   mocks.tables = undefined;
   mocks.error = null;
-  mocks.toast.mockReset();
+  mocks.mayEdit = true;
 });
 
 describe('DecisionTablePicker', () => {
-  it('groups custom vs ERP tables, warns on unpublished drafts, and fills sample input', () => {
-    mocks.tables = [CUSTOM_DRAFT, ERP_PUBLISHED];
-    const onValue = vi.fn();
-    const onFillSample = vi.fn();
-    render(
-      <MemoryRouter>
-        <DecisionTablePicker
-          label="Decision table"
-          required
-          value="dt-custom-1"
-          stepId="step_dt"
-          onValue={onValue}
-          onFillSample={onFillSample}
-        />
-      </MemoryRouter>,
+  it('offers the company’s tables by name, and says what the chosen one looks at and answers', () => {
+    mocks.tables = [CREDIT, SHIPPING];
+    const onValue = renderPicker('dt-custom-1');
+    expect(picker().value).toBe('Shipping tier');
+    expect(screen.getByText(/Picks the carrier by weight\. It is not published\./)).toBeTruthy();
+    expect(screen.getByText('It looks at: Weight and Zone.')).toBeTruthy();
+    expect(screen.getByText(/It answers: Carrier\./)).toBeTruthy();
+    expect(screen.getByText(/node\["step_dt"\]\.outputs\.output\.carrier/)).toBeTruthy();
+    expect(screen.getByRole('link', { name: 'Open the table' }).getAttribute('href')).toContain(
+      'rule=custom.shipping_tier',
     );
 
-    expect(screen.getByText('Draft only')).toBeTruthy();
-    expect(
-      screen.getByText(/Publish in Logic Studio before running this workflow live/),
-    ).toBeTruthy();
-    expect(screen.getByText(/weight_kg, zone/)).toBeTruthy();
-    expect(screen.getByText(/node\["step_dt"\]\.outputs\.output\.carrier/)).toBeTruthy();
-
-    fireEvent.click(screen.getByRole('button', { name: 'Fill input keys' }));
-    expect(onFillSample).toHaveBeenCalledWith({ weight_kg: '', zone: '' });
+    expect(offered()).toMatch(/Shipping tier.*Credit check/);
+    expect(screen.getByText('Tables of your own')).toBeTruthy();
+    expect(screen.getByText('Standard rules you changed')).toBeTruthy();
+    fireEvent.click(screen.getByRole('option', { name: /Credit check/ }));
+    expect(onValue).toHaveBeenCalledWith('dt-erp-1');
   });
 
-  it('rejects synthetic placeholders and resolved refs', () => {
-    mocks.tables = [ERP_PUBLISHED];
-    render(
-      <MemoryRouter>
-        <DecisionTablePicker
-          label="Decision table"
-          required
-          value="platform-default"
-          onValue={vi.fn()}
-        />
-      </MemoryRouter>,
-    );
+  it('offers no table of a rule the ERP asks by itself', () => {
+    mocks.tables = [SHIPPING, ORDERS];
+    renderPicker('dt-hook-1');
     expect(
-      screen.getByText(/Select a stored decision table rather than a template placeholder/),
+      screen.getByText(/The ERP asks “Large orders” by itself, so a step cannot\./),
     ).toBeTruthy();
+    expect(offered()).toContain('Shipping tier');
+    expect(offered()).not.toContain('Large orders');
+  });
+
+  it('says so when the step names a table that is only an example, or is gone', () => {
+    mocks.tables = [CREDIT];
+    renderPicker('platform-default');
+    expect(screen.getByText('This step names no table of yours. Choose one.')).toBeTruthy();
+    cleanup();
+    renderPicker('dt-gone');
+    expect(screen.getByText('This table is no longer there. Choose another one.')).toBeTruthy();
+  });
+
+  it('shows the way to a first table, to somebody who may add one', () => {
+    mocks.tables = [];
+    renderPicker('');
+    expect(screen.getByRole('link', { name: 'Add a table' }).getAttribute('href')).toContain(
+      'new=custom',
+    );
+    cleanup();
+    mocks.mayEdit = false;
+    renderPicker('');
+    expect(screen.queryByRole('link', { name: 'Add a table' })).toBeNull();
+  });
+
+  it('takes a typed id when the tables cannot load', () => {
+    mocks.error = 'Forbidden';
+    const onValue = renderPicker('');
+    fireEvent.change(screen.getByRole('textbox', { name: /Decision table/ }), {
+      target: { value: 'dt-custom-1' },
+    });
+    expect(onValue).toHaveBeenCalledWith('dt-custom-1');
+    expect(screen.getByText(/Could not load the decision tables/)).toBeTruthy();
   });
 });

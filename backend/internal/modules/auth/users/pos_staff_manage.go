@@ -144,7 +144,7 @@ func (s *Service) UpdatePosStaff(ctx context.Context, req types.UpdatePosStaffRe
 		if len(changes) == 0 {
 			return nil
 		}
-		employee, err = s.crud.Update(txCtx, "Employee", strings.TrimSpace(req.EmployeeID), changes)
+		employee, err = s.changeEmployee(txCtx, strings.TrimSpace(req.EmployeeID), changes)
 		return err
 	})
 	if err != nil {
@@ -220,7 +220,7 @@ func (s *Service) RemovePosStaff(ctx context.Context, req types.RemovePosStaffRe
 				return err
 			}
 		}
-		_, err := s.crud.Update(txCtx, "Employee", employeeID, cleared)
+		_, err := s.changeEmployee(txCtx, employeeID, cleared)
 		return err
 	})
 	if err != nil {

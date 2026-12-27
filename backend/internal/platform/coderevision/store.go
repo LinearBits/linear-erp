@@ -280,11 +280,12 @@ func (s *Store) Get(ctx context.Context, id string) (*Revision, error) {
 		args = append(args, scope.TenantID)
 	}
 	var r Revision
-	var submittedAt, approvedAt *time.Time
+	var submittedAt, decidedAt *time.Time
+	var decidedBy string
 	err := s.querier(ctx).QueryRow(ctx, q, args...).Scan(
 		&r.ID, &r.TenantID, &r.CompanyID, &r.ScopeLevel, &r.ResourceType, &r.ResourceID,
 		&r.RevisionNumber, &r.Content, &r.ContentHash, &r.ChangeSummary, &r.Status,
-		&r.SubmittedByID, &submittedAt, &r.ApprovedByID, &approvedAt,
+		&r.SubmittedByID, &submittedAt, &decidedBy, &decidedAt,
 		&r.RejectionReason, &r.ParentRevisionID, &r.CreatedByID, &r.CreatedAt,
 	)
 	if errors.Is(err, pgx.ErrNoRows) {
@@ -301,6 +302,6 @@ func (s *Store) Get(ctx context.Context, id string) (*Revision, error) {
 		return nil, err
 	}
 	r.SubmittedAt = submittedAt
-	r.ApprovedAt = approvedAt
+	r.decided(decidedBy, decidedAt)
 	return &r, nil
 }

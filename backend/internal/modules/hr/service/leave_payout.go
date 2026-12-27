@@ -11,9 +11,11 @@ import (
 	"github.com/LinearBits/linear-erp/internal/modules/hr/types"
 	"github.com/LinearBits/linear-erp/internal/pkg/conv"
 	"github.com/LinearBits/linear-erp/internal/pkg/money"
+	"github.com/LinearBits/linear-erp/internal/platform/crud"
 	"github.com/LinearBits/linear-erp/internal/platform/db"
 	"github.com/LinearBits/linear-erp/internal/platform/pagination"
 	"github.com/LinearBits/linear-erp/internal/platform/plugincaps"
+	"github.com/LinearBits/linear-erp/internal/platform/rulehooks"
 	"github.com/LinearBits/linear-erp/internal/platform/tenant"
 )
 
@@ -165,7 +167,7 @@ func (s *DefaultService) releaseLeaveAfterLastDay(ctx context.Context, employeeI
 		if !leave.start.After(lastDay) {
 			patch = map[string]any{"end_date": lastDay.Format(time.DateOnly), "days": total, "deducted_days": left}
 		}
-		if _, err := s.leaveRequests.Update(ctx, leave.id, patch); err != nil {
+		if _, err := s.leaveRequests.Update(crud.WithModuleWrite(ctx), leave.id, patch); err != nil {
 			return err
 		}
 	}
@@ -184,7 +186,7 @@ func (s *DefaultService) MoveLeavePayout(ctx context.Context, employeeID string,
 				return err
 			}
 		}
-		_, err := s.moveLeaveBalance(txCtx, types.AdjustLeaveBalanceRequest{
+		_, err := s.moveLeaveBalance(rulehooks.Settled(txCtx), types.AdjustLeaveBalanceRequest{
 			EmployeeID: employeeID, LeaveTypeID: payout.LeaveTypeID, Year: payout.Year, Days: days, Reason: reason,
 		}, days)
 		return err
@@ -237,7 +239,7 @@ func (s *DefaultService) restartLeaveOfRehired(ctx context.Context, employeeID s
 		if days == 0 {
 			continue
 		}
-		if _, err := s.moveLeaveBalance(ctx, types.AdjustLeaveBalanceRequest{
+		if _, err := s.moveLeaveBalance(rulehooks.Settled(ctx), types.AdjustLeaveBalanceRequest{
 			EmployeeID: employeeID, LeaveTypeID: id, Year: year, Days: days, Reason: "Hired again after a final settlement",
 		}, days); err != nil {
 			return err

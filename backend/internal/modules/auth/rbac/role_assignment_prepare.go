@@ -187,8 +187,10 @@ func (s *Service) assignPreparedRoleInTx(
 	var mutation roleAssignmentMutation
 	err := entitlements.AdmitPeople(txCtx, prepared.resolved.TenantID, func() error {
 		var err error
-		mutation, err = s.givePreparedRole(txCtx, prepared)
-		return err
+		if mutation, err = s.givePreparedRole(txCtx, prepared); err != nil {
+			return err
+		}
+		return announceRole(txCtx, mutation.previous, mutation.assignment)
 	})
 	return mutation, err
 }

@@ -21,8 +21,9 @@ import (
 	"github.com/LinearBits/linear-erp/internal/platform/tenant"
 )
 
-// A stock adjustment above the user's role limit (MaxStockAdjustment) does
-// not move stock when it is created: it waits as pending_approval and its
+// A stock adjustment above the user's role limit (MaxStockAdjustment), or one
+// the company's own inventory.adjustment_policy wants approved, does not move
+// stock when it is created: it waits as pending_approval and its
 // approval request is routed like any other (route.SubmitEntityApproval: the
 // stock adjustment approval chain covering its value, else approval.route,
 // else the supervisor and the company administrator). The decision that
@@ -173,7 +174,7 @@ func (s *DefaultService) postStockAdjustment(ctx context.Context, resolved tenan
 		variant, _ = s.Repo().Get(ctx, "ProductVariant", adj.variantID)
 	}
 	productName, sku := productLabel(product, variant)
-	if err := s.PublishEventTx(ctx, events.StockAdjusted, resolved.TenantID, resolved.CompanyID, adj.id, map[string]any{
+	if err := s.adjustments.PublishEventTx(ctx, events.StockAdjusted, resolved.TenantID, resolved.CompanyID, adj.id, map[string]any{
 		"id":              adj.id,
 		"product_id":      adj.productID,
 		"product_name":    productName,
@@ -194,12 +195,12 @@ func (s *DefaultService) postStockAdjustment(ctx context.Context, resolved tenan
 	return nil
 }
 
-// submitStockAdjustment routes an adjustment above the requester's limit for
-// approval, its amount being the value it moves at average cost. It reports
-// whether the adjustment waits for the decision (false: a rule approved it
-// and it posts now).
+// submitStockAdjustment routes an adjustment above the requester's limit, or
+// one the company's adjustment rule wants approved, for approval, its amount
+// being the value it moves at average cost. It reports whether the adjustment
+// waits for the decision (false: a rule approved it and it posts now).
 func (s *DefaultService) submitStockAdjustment(
-	ctx context.Context, resolved tenant.ResolvedScope, adj pendingStockAdjustment, requesterRole string, limit int,
+	ctx context.Context, resolved tenant.ResolvedScope, adj pendingStockAdjustment, requesterRole string, limit int, asked policyApproval,
 ) (bool, error) {
 	lines := []types.StockUpdateItem{{ProductID: adj.productID, VariantID: adj.variantID, QuantityChange: adj.delta()}}
 	if adj.openingUnitCost != nil {
@@ -213,7 +214,7 @@ func (s *DefaultService) submitStockAdjustment(
 	}
 	value := money.Round(math.Abs(lines[0].QuantityChange)*lines[0].UnitCost, decimals)
 	routed, err := route.SubmitEntityApproval(ctx, s.deps.CRUD, approvalchain.RecordStockAdjustment, adj.id,
-		adj.number, value, requesterRole)
+		asked.about(adj.number), value, requesterRole)
 	if err != nil {
 		return false, err
 	}

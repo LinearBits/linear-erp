@@ -161,7 +161,11 @@ func releaseOtherDefaultZones(ctx context.Context, repo plugincaps.CRUDPort, id 
 		if otherID == "" || otherID == id {
 			continue
 		}
-		if _, err := repo.Update(ctx, "TaxZone", otherID, map[string]any{"is_default": false}); err != nil {
+		released, err := repo.Update(ctx, "TaxZone", otherID, map[string]any{"is_default": false})
+		if err != nil {
+			return err
+		}
+		if err := crud.PublishUpdated(ctx, "TaxZone", otherID, row, released); err != nil {
 			return err
 		}
 	}

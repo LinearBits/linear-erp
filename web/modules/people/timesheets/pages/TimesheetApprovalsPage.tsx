@@ -24,6 +24,7 @@ import { useFocusRescue } from '@erp/components/focusRescue';
 import { LoadFailed, SearchField } from '@erp/components/HubParts';
 import { useListCursor } from '@erp/components/pageKeys';
 import { ErpSection, ErpStack, ErpSwitch, ErpToolbar, ViewToggle } from '@erp/components/PageKit';
+import { RecordAutomationBar } from '@erp/components/RecordAutomationBar';
 import { RefreshButton } from '@erp/components/RefreshButton';
 import { Segments } from '@erp/components/Segments';
 import { StudioQuickActions, type StudioQuickAction } from '@erp/components/StudioStatBar';
@@ -200,6 +201,7 @@ export default function TimesheetApprovalsPage() {
               {`Approve all shown (${formatCount(actionable.length)})`}
             </Btn>
           )}
+          <RecordAutomationBar entity="Timesheet" />
           <RefreshButton
             loading={loading}
             onClick={reload}

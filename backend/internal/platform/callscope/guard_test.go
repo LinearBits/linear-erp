@@ -177,3 +177,25 @@ func TestAWideRoleDoesNotWidenANarrowOne(t *testing.T) {
 		t.Errorf("the accountant role covers every branch's invoices: %v", err)
 	}
 }
+
+// A company's own rule fills fields in on a request. Whatever the request said
+// under the name, in any spelling, is replaced; a part of an address joins the
+// rest of it.
+func TestFill(t *testing.T) {
+	for name, tc := range map[string]struct {
+		sent   string
+		fields map[string]any
+		want   string
+	}{
+		"nothing sent":          {``, map[string]any{"method": "card"}, `{"method":"card"}`},
+		"null sent":             {`null`, map[string]any{"method": "card"}, `{"method":"card"}`},
+		"another spelling":      {`{"METHOD":"cash","n":1.10}`, map[string]any{"method": "card"}, `{"method":"card","n":1.10}`},
+		"a part of an object":   {`{"address":{"street":"Rainbow","City":"X"}}`, map[string]any{"address": map[string]any{"city": "Amman"}}, `{"address":{"city":"Amman","street":"Rainbow"}}`},
+		"an object for nothing": {`{"address":null}`, map[string]any{"address": map[string]any{"city": "Amman"}}, `{"address":{"city":"Amman"}}`},
+		"an object for a text":  {`{"address":"Rainbow"}`, map[string]any{"address": map[string]any{"city": "Amman"}}, `{"address":{"city":"Amman"}}`},
+	} {
+		if got, err := Fill(json.RawMessage(tc.sent), tc.fields); err != nil || string(got) != tc.want {
+			t.Errorf("%s: %s, %v, want %s", name, got, err, tc.want)
+		}
+	}
+}

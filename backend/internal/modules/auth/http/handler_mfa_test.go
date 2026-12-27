@@ -6,6 +6,7 @@ import (
 	"encoding/json"
 	"net/http"
 	"net/http/httptest"
+	"strings"
 	"testing"
 
 	authhttp "github.com/LinearBits/linear-erp/internal/modules/auth/http"
@@ -58,6 +59,9 @@ func TestAuthHandler_HandleMFAConfirm_Validation(t *testing.T) {
 	h.HandleMFAConfirm(w, req)
 	if w.Code == http.StatusOK {
 		t.Fatal("expected validation error for short OTP")
+	}
+	if got := w.Body.String(); !strings.Contains(got, `"message":"code must be a 6-digit numeric code"`) {
+		t.Fatalf("the person reads %s", got)
 	}
 }
 

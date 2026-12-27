@@ -90,7 +90,7 @@ func (s *Service) BillSource(ctx context.Context, src plugincaps.BillingSource, 
 			if fee {
 				maps.Copy(patch, settledBy(settledByFeeInvoice, src.ID))
 			}
-			if _, err := s.deps.CRUD.Update(ctx, entityAppointment, line.AppointmentID, patch); err != nil {
+			if err := s.writeBooking(ctx, appt, patch); err != nil {
 				return nil, err
 			}
 		}
@@ -142,7 +142,7 @@ func (s *Service) rebill(ctx context.Context, src plugincaps.BillingSource, rev 
 		billedHere := conv.AsString(appt[field]) == src.ID
 		if cancellationStatus(appt) != "" {
 			if patch := afterCancellation(appt, field, src, rev, claim); billedHere && patch != nil {
-				if _, err := s.deps.CRUD.Update(ctx, entityAppointment, id, patch); err != nil {
+				if err := s.writeBooking(ctx, appt, patch); err != nil {
 					return err
 				}
 			}
@@ -154,18 +154,41 @@ func (s *Service) rebill(ctx context.Context, src plugincaps.BillingSource, rev 
 			if err := alreadyBilled(appt); err != nil {
 				return err
 			}
-			if _, err := s.deps.CRUD.Update(ctx, entityAppointment, id, map[string]any{
+			if err := s.writeBooking(ctx, appt, map[string]any{
 				field: src.ID, "billed_at": s.deps.Now(ctx).UTC().Format(time.RFC3339Nano),
 			}); err != nil {
 				return err
 			}
 		case billedHere && rev.Left < 0.0005:
-			if _, err := s.deps.CRUD.Update(ctx, entityAppointment, id, map[string]any{field: nil, "billed_at": nil}); err != nil {
+			if err := s.writeBooking(ctx, appt, map[string]any{field: nil, "billed_at": nil}); err != nil {
 				return err
 			}
 		}
 	}
 	return nil
+}
+
+// writeBooking stores what a document changes on the locked booking appt and
+// tells of it, unless an action is about to save that booking.
+func (s *Service) writeBooking(ctx context.Context, appt, patch map[string]any) error {
+	id := conv.AsString(appt["id"])
+	row, err := s.deps.CRUD.Update(ctx, entityAppointment, id, patch)
+	if err != nil {
+		return err
+	}
+	if saved, _ := ctx.Value(savedByActionKey{}).(string); saved == id {
+		return nil
+	}
+	return crud.PublishUpdated(ctx, entityAppointment, id, appt, row)
+}
+
+type savedByActionKey struct{}
+
+// savedByAction marks ctx with the booking the running action saves when it is
+// done: the documents it makes on the way write on that booking too, and its
+// save tells of both.
+func savedByAction(ctx context.Context, appt map[string]any) context.Context {
+	return context.WithValue(ctx, savedByActionKey{}, conv.AsString(appt["id"]))
 }
 
 func alreadyBilled(appt map[string]any) error {
@@ -347,7 +370,7 @@ func (s *Service) raiseInvoice(ctx context.Context, data map[string]any, in book
 	if in.currency != "" {
 		payload["currency"] = in.currency
 	}
-	return creator.Create(ctx, payload)
+	return creator.Create(savedByAction(ctx, data), payload)
 }
 
 // CompleteBooking marks a scheduled or confirmed booking completed and bills

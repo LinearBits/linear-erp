@@ -67,8 +67,12 @@ func (s *Service) replaceTillRole(ctx context.Context, userID, tenantID, company
 		case next != "":
 			role = next
 		}
-		if _, err := s.crud.Update(ctx, "Employee", conv.AsString(record["id"]), map[string]any{"pos_role": role}); err != nil {
+		moved, err := s.crud.Update(ctx, "Employee", conv.AsString(record["id"]), map[string]any{"pos_role": role})
+		if err != nil {
 			return apperr.Wrap("move the person's till role along with their role", err)
+		}
+		if err := authrepo.AnnounceEmployeeChange(ctx, moved); err != nil {
+			return err
 		}
 	}
 	return nil

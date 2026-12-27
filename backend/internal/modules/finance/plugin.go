@@ -45,6 +45,8 @@ var financeManifest = pluginkit.New("finance").
 		pluginkit.Capability(plugincaps.CapPOSRegisters),
 		// A customer statement numbers its return credits from sales.
 		pluginkit.Capability(plugincaps.CapSalesReporting),
+		// The company's own discount rule decides on an invoice without an order.
+		pluginkit.Capability(plugincaps.CapSalesPolicy),
 		// A sales order's stock holds follow its invoices (issued, voided).
 		pluginkit.Capability(plugincaps.CapSalesOrderStock),
 		// An invoice of a ticket type, a booking or a membership bills it with that app.

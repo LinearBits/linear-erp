@@ -63,41 +63,59 @@ func viewEntry(row map[string]any) (entryView, bool) {
 	return e, true
 }
 
-// planSaleVoid voids every unpaid system entry of a voided sale and, for each
-// sale entry, books a clawback of whatever was already paid out net of paid
-// return clawbacks (rounded to the currency's decimals). Paid rows are never
-// rewritten. Manual adjustments are left for a human to resolve.
-func planSaleVoid(rows []map[string]any, decimals int) saleVoidPlan {
+// planSaleVoid takes back the commission of a voided sale. share is the percent
+// to take back of what a sale's entry pays after its return clawbacks. All of
+// it voids what is not paid yet and books a clawback of what is, rounded to the
+// currency's decimals: paid rows are never rewritten. A part books a clawback
+// of that part, and the entries stand; none leaves them as they are. An entry a
+// void took back already is done with. Manual adjustments are left for a human
+// to resolve.
+func planSaleVoid(rows []map[string]any, decimals int, share func(e entryView, left float64) float64) saleVoidPlan {
 	var plan saleVoidPlan
 	primaries := make([]entryView, 0, len(rows))
-	netPaid := make(map[string]float64)
+	unpaid := make(map[string][]string)
+	left, netPaid := make(map[string]float64), make(map[string]float64)
 	hasVoidClawback := make(map[string]bool)
 	for _, row := range rows {
 		e, ok := viewEntry(row)
 		if !ok {
 			continue
 		}
+		primaryID := e.ID
 		switch e.Type {
 		case commissionstypes.EntryTypeSale:
 			primaries = append(primaries, e)
-			if e.Settled() {
-				netPaid[e.ID] += e.Amount
-			} else {
-				plan.voidIDs = append(plan.voidIDs, e.ID)
-			}
 		case commissionstypes.EntryTypeReturnClawback:
-			if e.Settled() {
-				netPaid[e.SourceEntryID] += e.Amount
-			} else {
-				plan.voidIDs = append(plan.voidIDs, e.ID)
-			}
+			primaryID = e.SourceEntryID
 		case commissionstypes.EntryTypeVoidClawback:
 			hasVoidClawback[e.SourceEntryID] = true
+			continue
+		default:
+			continue
+		}
+		left[primaryID] += e.Amount
+		if e.Settled() {
+			netPaid[primaryID] += e.Amount
+		} else {
+			unpaid[primaryID] = append(unpaid[primaryID], e.ID)
 		}
 	}
 	for _, p := range primaries {
-		amount := money.Round(netPaid[p.ID], decimals)
-		if amount == 0 || hasVoidClawback[p.ID] {
+		open := unpaid[p.ID]
+		delete(unpaid, p.ID)
+		if hasVoidClawback[p.ID] {
+			continue
+		}
+		amount, all := money.Round(netPaid[p.ID], decimals), true
+		if rest := money.Round(left[p.ID], decimals); rest > 0 {
+			if pct := share(p, rest); pct < 100 {
+				amount, all = money.Round(rest*pct/100, decimals), false
+			}
+		}
+		if all {
+			plan.voidIDs = append(plan.voidIDs, open...)
+		}
+		if amount == 0 {
 			continue
 		}
 		plan.clawbacks = append(plan.clawbacks, commissionClawback{
@@ -106,6 +124,9 @@ func planSaleVoid(rows []map[string]any, decimals int) saleVoidPlan {
 			SaleID:        p.SaleID,
 			Amount:        -amount,
 		})
+	}
+	for _, orphans := range unpaid {
+		plan.voidIDs = append(plan.voidIDs, orphans...)
 	}
 	sort.Strings(plan.voidIDs)
 	return plan

@@ -422,6 +422,11 @@ func (s *DefaultService) startCardRefund(ctx context.Context, in startCardRefund
 	if err := s.refreshPartyBalances(ctx, in.tenantID, in.companyID, in.customerID, "", false); err != nil {
 		return nil, err
 	}
+	// The company's rules may refuse the refund here, before the provider is
+	// asked. What the provider then did is a fact.
+	if err := s.announce(ctx, "Payment", in.paymentID, "", nil, nil); err != nil {
+		return nil, err
+	}
 	return &cardRefund{paymentID: in.paymentID, number: number, currency: currency, amount: want}, nil
 }
 

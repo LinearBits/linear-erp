@@ -5,6 +5,7 @@ import (
 	"context"
 	"errors"
 	"log/slog"
+	"maps"
 	"math"
 	"slices"
 	"strings"
@@ -16,6 +17,7 @@ import (
 	"github.com/LinearBits/linear-erp/internal/pkg/companyday"
 	"github.com/LinearBits/linear-erp/internal/pkg/conv"
 	"github.com/LinearBits/linear-erp/internal/pkg/money"
+	"github.com/LinearBits/linear-erp/internal/platform/crud"
 	"github.com/LinearBits/linear-erp/internal/platform/db"
 	apperr "github.com/LinearBits/linear-erp/internal/platform/errors"
 	"github.com/LinearBits/linear-erp/internal/platform/logging"
@@ -300,6 +302,15 @@ func (s *DefaultService) SetBatchHold(ctx context.Context, req types.SetBatchHol
 	if id == "" {
 		return nil, apperr.Validation("batch_id is required")
 	}
+	switch strings.ToLower(strings.TrimSpace(req.Action)) {
+	case "":
+	case types.BatchHoldAction:
+		req.Hold = true
+	case types.BatchReleaseAction:
+		req.Hold = false
+	default:
+		return nil, apperr.Validation("action must be hold or release")
+	}
 	if req.Hold && reason == "" {
 		return nil, apperr.Validation("say why the batch is held")
 	}
@@ -319,7 +330,7 @@ func (s *DefaultService) SetBatchHold(ctx context.Context, req types.SetBatchHol
 		row := rows[0]
 		held := cmp.Or(strings.ToLower(conv.AsString(row["status"])), batchActive) == batchOnHold
 		raw, _ := row["raw_payload"].(map[string]any)
-		if raw == nil {
+		if raw = maps.Clone(raw); raw == nil {
 			raw = map[string]any{}
 		}
 		switch {
@@ -335,8 +346,11 @@ func (s *DefaultService) SetBatchHold(ctx context.Context, req types.SetBatchHol
 			}
 			delete(raw, "hold_reason")
 		}
-		_, err = s.Repo().Update(txCtx, "Batch", id, map[string]any{"status": out.Status, "raw_payload": raw, "updated_at": time.Now()})
-		return err
+		saved, err := s.Repo().Update(txCtx, "Batch", id, map[string]any{"status": out.Status, "raw_payload": raw, "updated_at": time.Now()})
+		if err != nil {
+			return err
+		}
+		return crud.PublishUpdated(txCtx, "Batch", id, row, saved)
 	})
 	if err != nil {
 		return nil, err

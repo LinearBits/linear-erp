@@ -78,6 +78,8 @@ func (s *DefaultService) CreateStockCount(ctx context.Context, req types.CreateS
 		return nil, err
 	}
 	repo := s.deps.CRUD
+	var note string
+	var approved bool
 	err = db.WithReadCommittedTx(ctx, s.txMgr, func(txCtx context.Context, _ db.Tx) error {
 		if err := s.assertWarehouseOwnership(txCtx, resolved.TenantID, resolved.CompanyID, req.WarehouseID); err != nil {
 			return err
@@ -91,7 +93,8 @@ func (s *DefaultService) CreateStockCount(ctx context.Context, req types.CreateS
 			return err
 		}
 		data["count_number"] = number
-		if _, err := repo.Create(txCtx, "StockCount", data); err != nil {
+		count, err := repo.Create(txCtx, "StockCount", data)
+		if err != nil {
 			return err
 		}
 		seen := map[types.StockKey]bool{}
@@ -137,7 +140,12 @@ func (s *DefaultService) CreateStockCount(ctx context.Context, req types.CreateS
 		if err := requireVariantForStyles(txCtx, s.stockFacts, resolved.TenantID, lines); err != nil {
 			return err
 		}
-		return s.submitStockCount(txCtx, resolved, data)
+		var asked policyApproval
+		asked, approved, err = s.submitStockCount(txCtx, resolved, nil, count)
+		if !s.countIsBlind(txCtx) {
+			note = asked.note()
+		}
+		return err
 	})
 	if err != nil {
 		if apperr.IsClientStatus(err) {
@@ -145,10 +153,14 @@ func (s *DefaultService) CreateStockCount(ctx context.Context, req types.CreateS
 		}
 		return nil, s.LogInfraError(ctx, "stock_count.create", err)
 	}
+	if approved {
+		status = stockCountApproved
+	}
 	return &types.CreateStockCountResponse{
 		StockCountID: id,
 		WarehouseID:  req.WarehouseID,
 		Status:       status,
+		ApprovalNote: note,
 	}, nil
 }
 

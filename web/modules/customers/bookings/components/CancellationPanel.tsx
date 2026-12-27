@@ -10,6 +10,7 @@ import { ErpStack } from '@erp/components/PageKit';
 import { RefundCreditSheet, useRefundableCredit } from '@erp/components/RefundCreditSheet';
 import {
   cancellationText,
+  cancellationWhy,
   invalidateAfterSettling,
   outcomeLabel,
   outcomePermission,
@@ -192,6 +193,7 @@ export function CancellationPanel({
     );
   }
   const current = cancellation.data;
+  const why = cancellationWhy(current);
   const allowed = outcomes(current).filter((step) => {
     const needs = outcomePermission(current, step);
     return can('appointments:edit') && (!needs || can(needs));
@@ -199,6 +201,7 @@ export function CancellationPanel({
   return (
     <div className="flex flex-col gap-2">
       <p className={cn(chromeText.sm, 'm-0 text-ink')}>{cancellationText(current)}</p>
+      {why && <p className={cn(chromeText.xs, 'm-0 text-ink3')}>{why}</p>}
       {current.note && (
         <p className={cn(chromeText.xs, 'm-0 text-ink3')}>{`Note: ${current.note}`}</p>
       )}

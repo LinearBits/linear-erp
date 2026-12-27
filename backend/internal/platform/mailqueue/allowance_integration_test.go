@@ -11,6 +11,7 @@ import (
 	"testing"
 	"time"
 
+	"github.com/LinearBits/linear-erp/internal/platform/db"
 	"github.com/LinearBits/linear-erp/internal/platform/email"
 	"github.com/LinearBits/linear-erp/internal/platform/mailallowance"
 	"github.com/LinearBits/linear-erp/internal/platform/mailqueue"
@@ -82,6 +83,23 @@ func TestAWorkspaceSendsAsManyAsItMayInADay(t *testing.T) {
 	}
 	if err := mailallowance.Purge(tenant.BypassContext(f.bare), f.pool, time.Now().Add(91*24*time.Hour), 90*24*time.Hour); err != nil || f.countToday(t, f.ctx) != 0 {
 		t.Errorf("purge: %v, %d left", err, f.countToday(t, f.ctx))
+	}
+}
+
+// A mail can leave in the middle of a save, as an order's does when it is
+// approved. It stays counted when that save is undone.
+func TestAMailInTheMiddleOfASaveIsCounted(t *testing.T) {
+	f := newFixture(t)
+	allowance, undone := mailallowance.New(f.pool, 5), errors.New("undone")
+	err := f.tx.WithTx(f.ctx, func(ctx context.Context, _ db.Tx) error {
+		if err := allowance.Take(ctx, 2); err != nil {
+			return err
+		}
+		allowance.GiveBack(ctx, 1)
+		return undone
+	})
+	if !errors.Is(err, undone) || f.countToday(t, f.ctx) != 1 {
+		t.Fatalf("answered %v, counted %d", err, f.countToday(t, f.ctx))
 	}
 }
 

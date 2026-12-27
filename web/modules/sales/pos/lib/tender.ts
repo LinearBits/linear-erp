@@ -80,8 +80,8 @@ export type TenderEntry =
       readonly id: string;
       readonly method: 'account_credit';
       readonly amount: number;
-      /** What the customer's credit limit still leaves. */
-      readonly balance: number;
+      /** What the customer's credit limit still leaves; null when a credit rule decides that. */
+      readonly balance: number | null;
     };
 
 function isReferencedEntry(
@@ -174,7 +174,7 @@ export function summarizeTenders(
       }
       prepaid += amount;
     } else if (entry.method === 'account_credit') {
-      if (amount > m(entry.balance)) {
+      if (entry.balance !== null && amount > m(entry.balance)) {
         problems.push(`The credit limit leaves only ${formatAmount(entry.balance)}.`);
       }
       account += amount;
@@ -380,6 +380,10 @@ export function buildCheckoutPayload(input: {
           ? { modifier_option_ids: line.modifiers.map((m) => m.id) }
           : {}),
         ...(openPrice ? { open_price: true } : {}),
+        // What came off is a new price, not a discount: the overring policy tells them apart.
+        ...(line.discount?.kind === 'price' && (t?.lineDiscount ?? 0) > 0
+          ? { price_override: true }
+          : {}),
         ...(note ? { notes: note } : {}),
         ...(line.appointmentId ? { appointment_id: line.appointmentId } : {}),
         ...units,
@@ -423,6 +427,23 @@ export function buildCheckoutPayload(input: {
       : {}),
     idempotency_key: input.idempotencyKey,
   };
+}
+
+/** What each payment method pays, net of change, as the checkout rule is told it. */
+export function paymentAmounts(
+  entries: readonly TenderEntry[],
+  change: number,
+  decimals: number,
+): Readonly<Record<string, number>> {
+  const minor: Record<string, number> = {};
+  for (const entry of entries) {
+    const method = entry.method === 'loyalty' ? 'loyalty_points' : entry.method;
+    minor[method] = (minor[method] ?? 0) + toMinor(entry.amount, decimals);
+  }
+  if (minor['cash'] !== undefined) minor['cash'] -= toMinor(change, decimals);
+  return Object.fromEntries(
+    Object.entries(minor).map(([method, amount]) => [method, fromMinor(amount, decimals)]),
+  );
 }
 
 /** One line per tender for the receipt: "Cash 20.00", "Gift card •1234 5.00". */

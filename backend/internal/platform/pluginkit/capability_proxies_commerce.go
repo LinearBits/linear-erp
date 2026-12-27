@@ -301,6 +301,14 @@ func (p *salesPricingProxy) ApplyQuantityBreak(ctx context.Context, productID st
 	return port.ApplyQuantityBreak(ctx, productID, quantity, currentPrice)
 }
 
+func (p *salesPricingProxy) ApplyCustomerDiscount(ctx context.Context, pricingCtx map[string]any, currentPrice float64) (float64, string, bool, error) {
+	port, err := p.resolve(ctx)
+	if err != nil {
+		return 0, "", false, err
+	}
+	return port.ApplyCustomerDiscount(ctx, pricingCtx, currentPrice)
+}
+
 var _ plugincaps.SalesPricingPort = (*salesPricingProxy)(nil)
 
 // SalesPromotionsFromRegistry returns a SalesPromotionsPort that resolves CapSalesPromotions through registry

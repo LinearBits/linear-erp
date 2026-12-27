@@ -459,7 +459,9 @@ func (s *DefaultService) recordCashMovement(
 				delete(row, fk)
 			}
 		}
-		if _, err := s.cashMovements.Create(withCashMovementDomainWrite(txCtx), row); err != nil {
+		// pos.cash.adjusted below is the create's record event.
+		stored, err := s.cashMovements.Create(crud.WithOwnRecordEvent(withCashMovementDomainWrite(txCtx)), row)
+		if err != nil {
 			return err
 		}
 		delta := cashMovementRegisterDelta(movement.MovementType, movement.Amount)
@@ -472,8 +474,8 @@ func (s *DefaultService) recordCashMovement(
 			}
 		}
 
-		resultMap, _ := conv.ToSingleMap(movement)
-		if err := s.PublishEventTx(txCtx, events.POSCashAdjusted, resolved.TenantID, resolved.CompanyID, movement.ID, resultMap); err != nil {
+		if err := s.cashMovements.PublishEventTx(txCtx, events.POSCashAdjusted, resolved.TenantID, resolved.CompanyID, movement.ID,
+			events.MarkRecordChange(stored, events.RecordCreated, "", "")); err != nil {
 			return fmt.Errorf("publish cash adjustment event: %w", err)
 		}
 		return nil

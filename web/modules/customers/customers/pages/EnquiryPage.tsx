@@ -12,6 +12,7 @@ import { ButtonLink } from '@erp/components/ButtonLink';
 import { ErpPage } from '@erp/components/ErpPage';
 import { LoadFailed } from '@erp/components/HubParts';
 import { ErpSection, ErpStack } from '@erp/components/PageKit';
+import { RecordAutomationBar } from '@erp/components/RecordAutomationBar';
 import { Timestamp } from '@erp/components/Timestamp';
 import { ConvertEnquirySheet } from '../components/ConvertEnquirySheet';
 import { DateText } from '../components/ListParts';
@@ -153,6 +154,12 @@ function EnquiryScreen({ id }: { readonly id: string }) {
       }
     >
       <ErpStack>
+        <RecordAutomationBar
+          entity="CustomerEnquiry"
+          recordId={id}
+          recordLabel={text(row['title'])}
+          record={row}
+        />
         <ErpSection
           title="What we know"
           padded

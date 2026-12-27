@@ -2,8 +2,15 @@
  * @vitest-environment happy-dom
  */
 import { act, cleanup, fireEvent, render, screen } from '@testing-library/react';
+import { MemoryRouter } from 'react-router-dom';
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import { ErpUndoProvider, UNDO_KEY_MAX_AGE_MS, useErpUndo } from './useErpUndo';
+import { RuleRefusalContext } from './ruleRefusalContext';
+import {
+  ErpUndoProvider,
+  UNDO_KEY_MAX_AGE_MS,
+  UNDO_TOAST_DURATION_MS,
+  useErpUndo,
+} from './useErpUndo';
 
 afterEach(() => {
   cleanup();
@@ -52,6 +59,42 @@ describe('ErpUndoProvider', () => {
       fireEvent.click(screen.getByRole('button', { name: 'Redo' }));
     });
     expect(redo).toHaveBeenCalledTimes(1);
+  });
+
+  it('leads to the rule that refused the undo, for as long as it takes to read', async () => {
+    vi.useFakeTimers();
+    const refusal = 'An approved order cannot go back to draft.';
+    const rule = { key: 'record.salesorder.status', title: 'Approved orders', to: '/rule' };
+    render(
+      <MemoryRouter>
+        <RuleRefusalContext.Provider value={(message) => (message === refusal ? rule : null)}>
+          <ErpUndoProvider>
+            <Trigger
+              onUndo={vi
+                .fn()
+                .mockRejectedValueOnce(new Error('Timed out'))
+                .mockRejectedValue(new Error(refusal))}
+            />
+          </ErpUndoProvider>
+        </RuleRefusalContext.Provider>
+      </MemoryRouter>,
+    );
+    const undo = () =>
+      act(async () => {
+        fireEvent.click(screen.getByRole('button', { name: 'Undo' }));
+      });
+    fireEvent.click(screen.getByRole('button', { name: 'Trigger' }));
+    await undo();
+    expect(screen.getByRole('alert').textContent).toContain('Timed out');
+    expect(screen.queryByRole('link')).toBeNull();
+
+    await undo();
+    expect(screen.getByRole('alert').textContent).toContain(refusal);
+    expect(screen.getByRole('link', { name: 'See the rule' }).getAttribute('href')).toBe('/rule');
+    act(() => vi.advanceTimersByTime(UNDO_TOAST_DURATION_MS * 5));
+    expect(screen.getByRole('alert')).toBeTruthy();
+    fireEvent.click(screen.getByRole('button', { name: 'Dismiss undo notice' }));
+    expect(screen.queryByRole('alert')).toBeNull();
   });
 
   it('triggers undo via Cmd/Ctrl+Z outside text inputs', async () => {

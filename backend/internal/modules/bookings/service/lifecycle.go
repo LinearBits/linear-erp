@@ -59,14 +59,21 @@ func (s *Service) CancelBooking(ctx context.Context, data map[string]any, reason
 
 // MarkNoShow transitions a scheduled or confirmed appointment to no_show once
 // its start time (plus a grace period) has passed, and charges the company's
-// no-show fee when it asks one.
+// no-show fee when it asks one. A cancellation rule of the company's that names
+// no-shows decides about them instead: what it asks waits for staff, like the
+// fee of a cancelled booking.
 func (s *Service) MarkNoShow(ctx context.Context, data map[string]any) error {
+	var answer *cancellationAnswer
+	asked, decisions := logicinvoke.WithDecisions(ctx)
 	if data != nil {
 		start, err := parseAppointmentTime(data, "appointment_start")
 		if err != nil {
 			return err
 		}
 		if err := checkNoShowTiming(map[string]any{"status": "no_show"}, start, s.deps.Now(ctx)); err != nil {
+			return err
+		}
+		if answer, err = s.askAboutNoShow(asked, data); err != nil {
 			return err
 		}
 	}
@@ -80,6 +87,20 @@ func (s *Service) MarkNoShow(ctx context.Context, data map[string]any) error {
 	}); err != nil {
 		return err
 	}
-	s.chargeNoShow(ctx, data)
+	if answer == nil {
+		s.chargeNoShow(ctx, data)
+		return nil
+	}
+	terms, err := s.termsOf(ctx, data, answer)
+	if err != nil {
+		return err
+	}
+	if terms != nil {
+		terms.record(data)
+		keepSaid(data, terms.said())
+	}
+	if raw, ok := logicinvoke.PayloadWithDecisions(data["raw_payload"], decisions.List()); ok {
+		data["raw_payload"] = raw
+	}
 	return nil
 }

@@ -25,6 +25,14 @@ type UpsertLogicGraphRequest struct {
 	Version *string               `json:"version,omitempty"`
 }
 
+// ResetLogicStepsRequest gives a rule the ERP's own steps back, without the
+// optional ones LeaveOut names by their type. Version is as in
+// UpsertLogicGraphRequest.
+type ResetLogicStepsRequest struct {
+	LeaveOut []string `json:"leaveOut,omitempty"`
+	Version  *string  `json:"version,omitempty"`
+}
+
 // UpdateLogicEntityLinksRequest replaces the record types a rule is linked to.
 // EntityTypes is required: an empty list unlinks the rule from every record
 // type and keeps the catalog defaults off, so a body without the field is
@@ -72,6 +80,25 @@ type UpsertDecisionTableRequest struct {
 	Description string          `json:"description"`
 	Content     json.RawMessage `json:"content"`
 	Version     *int64          `json:"version,omitempty"`
+}
+
+// TryRuleRequest puts a rule on a record or an action to a change that is not
+// made.
+type TryRuleRequest struct {
+	// RecordID is the record the change is about, empty for an action about
+	// none.
+	RecordID string `json:"recordId"`
+	// Changes are the fields the edit would write, the status with them.
+	Changes map[string]any `json:"changes"`
+	// Request is what the action would be asked with.
+	Request map[string]any `json:"request"`
+	// Content is the rule as it is on the screen, empty for the saved draft.
+	Content json.RawMessage `json:"content"`
+}
+
+// Unsaved reports whether the request brings the rule it tries.
+func (r TryRuleRequest) Unsaved() bool {
+	return len(r.Content) > 0 && string(r.Content) != "null"
 }
 
 type EvaluateDecisionTableRequest struct {

@@ -139,6 +139,9 @@ func (s *DefaultService) RecordWithholdingCertificate(ctx context.Context, req t
 		if out, err = s.payments.Repo().Update(txCtx, "Payment", id, patch); err != nil {
 			return fmt.Errorf("record withholding certificate: %w", err)
 		}
+		if err := crud.PublishUpdated(txCtx, "Payment", id, payment, out); err != nil {
+			return err
+		}
 		logging.LogAuditTrail(txCtx, "finance.withholding_certificate.recorded", "Payment", id, "withholding_certificate", slog.String("company_id", resolved.CompanyID))
 		return s.recordAudit(txCtx, resolved.TenantID, resolved.CompanyID, "Payment", id, "withholding_certificate", map[string]any{
 			"certificate_number": number, "certificate_date": day,

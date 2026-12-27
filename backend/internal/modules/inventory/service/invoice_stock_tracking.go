@@ -139,8 +139,8 @@ func (s *DefaultService) moveInvoiceSerials(
 				return err
 			}
 			patch["updated_at"] = now
-			if _, err := s.Repo().Update(ctx, "SerialNumber", conv.AsString(row["id"]), patch); err != nil {
-				return fmt.Errorf("update serial number %s: %w", sn, err)
+			if err := s.saveSerial(ctx, row, patch); err != nil {
+				return err
 			}
 		}
 	}

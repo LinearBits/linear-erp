@@ -58,7 +58,7 @@ export function ChangesSection({
   const cancel = async (change: EmployeeChange) => {
     setBusy(true);
     try {
-      await callErpFunction('cancelEmployeeChange', { id: change.id });
+      await callErpFunction('cancelEmployeeChange', { id: change.id, employee_id: id });
       toast.push('The planned change is cancelled.', 'success');
       setCancelling(null);
     } catch (err) {

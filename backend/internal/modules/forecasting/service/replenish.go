@@ -3,6 +3,8 @@ package service
 import (
 	"math"
 	"time"
+
+	"github.com/LinearBits/linear-erp/internal/platform/plugincaps"
 )
 
 // Replenishment planning defaults.
@@ -125,6 +127,12 @@ type PlanResult struct {
 	CoverDays  *int
 	Urgency    string
 	Projection []ProjectedPeriod
+	// HeldBack: the company's own reorder rule says not to order the product.
+	HeldBack bool
+	// RuleLevel is that rule's level when stock is at or below it (0
+	// otherwise), and Priority how pressing the rule calls it.
+	RuleLevel float64
+	Priority  string
 }
 
 // serviceFactor is the number of standard deviations of buffer that keeps
@@ -320,10 +328,42 @@ func Plan(in PlanInput) PlanResult {
 	// A new order placed today arrives after the dip: the open one is the
 	// only stock that can still be brought in before it.
 	out.Expedite = late && slack < 0
+	out.SuggestedQuantity = in.orderQuantity(need, out.Position)
+	return out
+}
+
+// orderQuantity is what to order for a need above zero: whole units, at least
+// the smallest quantity worth ordering and never past the maximum stock.
+func (in PlanInput) orderQuantity(need, position float64) float64 {
 	need = math.Max(need, in.MinOrder)
 	if in.MaxStock > 0 {
-		need = math.Min(need, math.Max(0, in.MaxStock-out.Position))
+		need = math.Min(need, math.Max(0, in.MaxStock-position))
 	}
-	out.SuggestedQuantity = math.Ceil(need - 1e-9)
-	return out
+	return math.Ceil(need - 1e-9)
+}
+
+// follow puts the company's own reorder rule over the plan. An item the rule
+// holds back is not ordered. One at or below the rule's level is ordered now: as
+// many as the rule suggests, less what is on order, or else up to the plan's
+// level or the rule's. Above that level the forecast decides.
+func (p PlanResult) follow(rule plugincaps.ReorderAdvice, in PlanInput) PlanResult {
+	if rule.HeldBack {
+		p.HeldBack, p.Urgency, p.SuggestedQuantity = true, UrgencyCovered, 0
+		p.Expedite, p.Capped, p.OrderBy = false, false, nil
+		return p
+	}
+	if rule.Level <= 0 || in.OnHand > rule.Level {
+		return p
+	}
+	p.RuleLevel, p.Priority = rule.Level, rule.Priority
+	if rule.SuggestedQuantity > 0 {
+		p.SuggestedQuantity = math.Max(0, math.Ceil(round4(rule.SuggestedQuantity-p.OnOrder)))
+	} else if need := math.Max(p.OrderUpTo, rule.Level) - p.Position; need > 0 {
+		p.SuggestedQuantity = in.orderQuantity(need, p.Position)
+	}
+	if p.SuggestedQuantity > 0 && (p.Urgency == UrgencySoon || p.Urgency == UrgencyCovered) {
+		today := in.Today
+		p.Urgency, p.OrderBy = UrgencyOrderNow, &today
+	}
+	return p
 }

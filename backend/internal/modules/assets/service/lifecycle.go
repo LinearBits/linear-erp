@@ -9,6 +9,7 @@ import (
 
 	"github.com/LinearBits/linear-erp/internal/pkg/conv"
 	"github.com/LinearBits/linear-erp/internal/pkg/money"
+	"github.com/LinearBits/linear-erp/internal/platform/crud"
 	"github.com/LinearBits/linear-erp/internal/platform/db"
 	apperr "github.com/LinearBits/linear-erp/internal/platform/errors"
 	"github.com/LinearBits/linear-erp/internal/platform/observability"
@@ -138,6 +139,9 @@ func (s *Service) AcquireAsset(ctx context.Context, req AcquireAssetRequest) (ma
 		if err != nil {
 			return fmt.Errorf("activate fixed asset: %w", err)
 		}
+		if err := crud.PublishStatusChange(txCtx, "FixedAsset", req.ID, asset, out); err != nil {
+			return err
+		}
 		out["journal_id"] = journalID
 		return nil
 	})
@@ -241,6 +245,9 @@ func (s *Service) DisposeAsset(ctx context.Context, req DisposeAssetRequest) (ma
 		out, err = s.crud.Update(txCtx, "FixedAsset", req.ID, patch)
 		if err != nil {
 			return fmt.Errorf("dispose fixed asset: %w", err)
+		}
+		if err := crud.PublishStatusChange(txCtx, "FixedAsset", req.ID, asset, out); err != nil {
+			return err
 		}
 		out["journal_id"] = journalID
 		out["gain_loss"] = gain

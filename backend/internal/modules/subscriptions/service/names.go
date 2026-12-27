@@ -36,8 +36,8 @@ func (s *Service) NormalizeUpdate(ctx context.Context, id string, data map[strin
 }
 
 // subscriptionRefNames are the names a subscription keeps of the records it
-// picks: the list, the overview and the renewal invoice read customer_name
-// and plan_name, and the form only picks the customer and the plan.
+// picks: the list and the overview read customer_name and plan_name, the
+// renewal invoice plan_name, and the form only picks the customer and the plan.
 var subscriptionRefNames = []struct {
 	idField, nameField, entity string
 	name                       func(map[string]any) string

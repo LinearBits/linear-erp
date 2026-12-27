@@ -1,7 +1,9 @@
 package service
 
 import (
+	"cmp"
 	"context"
+	"errors"
 	"fmt"
 	"log/slog"
 	"math"
@@ -12,6 +14,7 @@ import (
 	"github.com/LinearBits/linear-erp/internal/platform/approval"
 	apperr "github.com/LinearBits/linear-erp/internal/platform/errors"
 	"github.com/LinearBits/linear-erp/internal/platform/logging"
+	"github.com/LinearBits/linear-erp/internal/platform/logicinvoke"
 	"github.com/LinearBits/linear-erp/internal/platform/plugincaps"
 	"github.com/LinearBits/linear-erp/internal/platform/tenant"
 )
@@ -28,13 +31,17 @@ import (
 // approved by configured sales.discount_approval logic; the evaluator FAILS CLOSED
 // (rejects) when the logic engine is unavailable or no tables are configured, so an
 // over-limit Discount is never auto-trusted.
+//
+// Rules the company published (sales.discount_approval, pos.overring.policy and
+// pricing.min_price_guard) hold a Discount within the limit too, and an
+// administrator's, who has no limit: they are told the role and decide.
 func (s *DefaultService) enforceSaleDiscountAuthority(
 	ctx context.Context,
 	serverSubtotal float64,
 	p saleParams,
 	effectiveDiscount float64,
 	verifiedPromotionDiscount float64,
-	floorBreaches []string,
+	floorBreaches []minPriceBreach,
 	maxLinePct float64,
 ) (approvedBy string, err error) {
 	// A non-positive Subtotal cannot carry a meaningful Discount percentage; an
@@ -56,22 +63,15 @@ func (s *DefaultService) enforceSaleDiscountAuthority(
 	// Tenant-wide/platform operators (platform_admin, tenant_admin, admin, setup_admin)
 	// have no Discount cap (their RoleLimits.MaxDiscountPercent is 100), so skip the
 	// cap check for them. This keeps cashier/supervisor enforcement intact without
-	// over-rejecting privileged operators whose limit row may be unmapped.
+	// over-rejecting privileged operators whose limit row may be unmapped. Only a
+	// rule the company published can hold their Discount.
 	role := tenant.PolicyRole(tenant.EffectiveRole(ctx, "cashier"))
-	if tenant.IsTenantAdminRole(role) || strings.EqualFold(strings.TrimSpace(role), "setup_admin") {
-		return "", nil
-	}
-
-	discountPct := math.Max(effectiveDiscount/serverSubtotal*100, maxLinePct)
-
-	// Resolve the caller's role limit. CheckPermissionWithLimits also re-asserts the
-	// sale:create permission (already enforced by the function registry) using the
-	// caller's enriched base role.
-	limits, err := s.auth.CheckPermissionWithLimits(ctx, "sale", plugincaps.ActionCreate)
-	if err != nil {
-		return "", logging.LogInfraErrorAndReturn(
-			ctx, "sales.discount.permission_check_failed", "sales.service", "check_discount_limits", err,
-		)
+	unlimited := tenant.IsTenantAdminRole(role) || strings.EqualFold(strings.TrimSpace(role), "setup_admin")
+	if unlimited {
+		floorBreaches = ownMinPriceBreaches(floorBreaches)
+		if len(floorBreaches) == 0 && !ownRule(ctx, posOverringPolicyLogicKey) && !ownRule(ctx, salesDiscountApprovalLogicKey) {
+			return "", nil
+		}
 	}
 
 	// The company's cap for the caller's till tier (Settings → POS) replaces
@@ -82,25 +82,133 @@ func (s *DefaultService) enforceSaleDiscountAuthority(
 			ctx, "sales.discount.pos_settings_failed", "sales.service", "check_discount_limits", err,
 		)
 	}
-	limits.MaxDiscountPercent = limits.DiscountCap(posRules.DiscountCap)
-
-	// A line below its product's minimum price always needs a manager.
-	if len(floorBreaches) == 0 {
-		// Within the role's Discount cap (the cap's amount rounded to the
-		// currency's minor units): allowed.
-		if withinDiscountCap(p, serverSubtotal, effectiveDiscount, limits.MaxDiscountPercent) && maxLinePct <= limits.MaxDiscountPercent+discountPctEpsilon {
-			return "", nil
+	limits := plugincaps.RoleLimits{MaxDiscountPercent: 100}
+	if !unlimited {
+		// Resolve the caller's role limit. CheckPermissionWithLimits also re-asserts the
+		// sale:create permission (already enforced by the function registry) using the
+		// caller's enriched base role.
+		limits, err = s.auth.CheckPermissionWithLimits(ctx, "sale", plugincaps.ActionCreate)
+		if err != nil {
+			return "", logging.LogInfraErrorAndReturn(
+				ctx, "sales.discount.permission_check_failed", "sales.service", "check_discount_limits", err,
+			)
 		}
+		limits.MaxDiscountPercent = limits.DiscountCap(posRules.DiscountCap)
+	}
+
+	discountPct := math.Max(effectiveDiscount/serverSubtotal*100, maxLinePct)
+	// Within the role's Discount cap (the cap's amount rounded to the
+	// currency's minor units).
+	overLimit := !unlimited && !(withinDiscountCap(p, serverSubtotal, effectiveDiscount, limits.MaxDiscountPercent) &&
+		maxLinePct <= limits.MaxDiscountPercent+discountPctEpsilon)
+
+	// rules are those that may have held the sale, by key.
+	var rules []string
+	// A line below its product's minimum price always needs a manager.
+	why := minPriceBreachTexts(floorBreaches, "would sell below its minimum price; it needs approval")
+	if len(ownMinPriceBreaches(floorBreaches)) > 0 {
+		rules = append(rules, minPriceGuardLogicKey)
+	}
+	if holds := overringHolds(ctx, p, posRules, effectiveDiscount); len(holds) > 0 {
+		why, rules = append(why, holds...), append(rules, posOverringPolicyLogicKey)
+	}
+	if effectiveDiscount > 0 {
 		// Over the cap: the tenant's published discount-approval logic may
 		// approve it; otherwise a manager approves this sale's manual discount
 		// with an approval token bound to the session and the amount.
-		for _, held := range limits.RolesOr(role) {
-			if EvaluateSalesDiscountApprovalStrict(ctx, discountPct, tenant.PolicyRole(held), p.Total.InexactFloat64()).AutoApprove {
-				return "", nil
-			}
+		reason, held := discountRuleHold(ctx, limits, role, discountPct, p.Total.InexactFloat64(), overLimit)
+		if held {
+			rules = append(rules, salesDiscountApprovalLogicKey)
+		}
+		switch {
+		case reason != "":
+			why = append(why, reason)
+		case !held || len(why) > 0:
+		case overLimit:
+			why = append(why, fmt.Sprintf("a %s%% discount is over your %s%% limit; it needs approval",
+				percentText(discountPct), percentText(limits.MaxDiscountPercent)))
+		default:
+			why = append(why, discountNeedsManager)
 		}
 	}
-	return s.consumeDiscountApproval(ctx, p, posRules, serverSubtotal, effectiveDiscount, discountPct, limits.MaxDiscountPercent, floorBreaches)
+	if len(why) == 0 {
+		return "", nil
+	}
+	approvedBy, err = s.consumeDiscountApproval(ctx, p, posRules, serverSubtotal, effectiveDiscount, discountPct, strings.Join(why, ". "))
+	if p.Objections != nil && apperr.IsClientStatus(err) && !overLimit && len(ownMinPriceBreaches(floorBreaches)) == len(floorBreaches) {
+		// Neither the role's limit nor a product's minimum price is broken, and
+		// the till could not ask the company's rules before it took the money.
+		var refusal *apperr.AppError
+		errors.As(logicinvoke.Refused(ctx, rules[0], apperr.Forbidden(strings.Join(why, ". "))), &refusal)
+		*p.Objections = append(*p.Objections, objectionOf(refusal))
+		return "", nil
+	}
+	if len(rules) > 0 && p.DiscountApprovalToken == "" {
+		err = logicinvoke.Refused(ctx, rules[0], err)
+	}
+	return approvedBy, err
+}
+
+// discountNeedsManager is said when a company's rule holds a discount and
+// gives no reason.
+const discountNeedsManager = "a manager has to approve this discount"
+
+// discountRuleHold asks sales.discount_approval about a manual discount, for
+// each role the caller holds: one role it lets go is enough. The platform's
+// table is written for a discount over the role's limit, so within the limit
+// only a table the company published is asked. held is whether somebody else has
+// to approve the discount, and reason what the company's table says about it.
+func discountRuleHold(ctx context.Context, limits plugincaps.RoleLimits, role string, pct, total float64, overLimit bool) (reason string, held bool) {
+	if !overLimit && !ownRule(ctx, salesDiscountApprovalLogicKey) {
+		return "", false
+	}
+	ctx = plugincaps.WithDiscountLimit(ctx, limits.MaxDiscountPercent)
+	for _, role := range limits.RolesOr(role) {
+		verdict := EvaluateSalesDiscountApprovalStrict(ctx, pct, tenant.PolicyRole(role), total)
+		if !verdict.Own && !overLimit || verdict.AutoApprove && !verdict.RequiresManager {
+			return "", false
+		}
+		if verdict.Own && reason == "" {
+			reason = ruleWords(verdict.RejectionReason)
+		}
+	}
+	return reason, true
+}
+
+// overringHolds asks pos.overring.policy about what the cashier took off by
+// hand: the new prices typed on lines, and every other discount. A company
+// without a table of its own has its limit on price cuts (Settings → POS), once
+// it saved one; any other discount answers to the role's limit alone.
+func overringHolds(ctx context.Context, p saleParams, posRules possettings.Settings, manual float64) []string {
+	if !ownRule(ctx, posOverringPolicyLogicKey) && !posRules.PriceOverridePinSaved {
+		return nil
+	}
+	var priceCut float64
+	for _, item := range p.Items {
+		if item.PriceOverride {
+			priceCut += item.DiscountTotal.InexactFloat64()
+		}
+	}
+	priceCut = saleRound(p, math.Max(0, math.Min(priceCut, manual)))
+	ctx = possettings.WithContext(ctx, posRules)
+	var out []string
+	for _, step := range []struct {
+		operation, needsManager string
+		amount                  float64
+		limited                 bool
+	}{
+		{"price_override", "a manager has to approve this price", priceCut, posRules.PriceOverridePinSaved},
+		{"discount", discountNeedsManager, saleRound(p, manual-priceCut), false},
+	} {
+		if step.amount <= 0 {
+			continue
+		}
+		policy := EvaluatePOSOverringPolicy(ctx, step.amount, "", step.operation)
+		if policy.RequiresManagerPin && (policy.Own || step.limited) {
+			out = append(out, cmp.Or(ruleWords(policy.RejectionReason), step.needsManager))
+		}
+	}
+	return out
 }
 
 // percentText writes a percentage as people do: 50, 12.5, 33.33.
@@ -132,31 +240,29 @@ func withinDiscountCap(p saleParams, subtotal, discount, capPct float64) bool {
 	return saleMinor(p, discount) <= saleMinor(p, subtotal*capPct/100)
 }
 
-// saleLinesBelowMinPrice names the products whose line, after every discount
-// on it, is below quantity × the product's floor (minPriceFloor: the
-// pricing.min_price_guard rule, else the product's min_price), in minor units.
-func saleLinesBelowMinPrice(ctx context.Context, p saleParams, lines []saleReconcileLine, lineDiscounts []float64) []string {
-	var out []string
+// saleLinesBelowMinPrice finds the lines that, after every discount on them,
+// are below quantity × the product's floor, in minor units, or at a price the
+// company's own rule does not allow (minPriceCheck: the pricing.min_price_guard
+// rule, else the product's min_price).
+func saleLinesBelowMinPrice(ctx context.Context, p saleParams, lines []saleReconcileLine, lineDiscounts []float64) []minPriceBreach {
+	var out []minPriceBreach
 	for i, line := range lines {
 		if line.qty <= 0 {
 			continue
 		}
 		net := line.gross - lineDiscounts[i]
-		floor := minPriceFloor(ctx, line.product.ID, line.product.MinPrice, net/line.qty, line.qty)
-		if floor <= 0 {
-			continue
-		}
-		if saleMinor(p, net) < saleMinor(p, floor*line.qty) {
-			out = append(out, line.product.Name)
+		check := minPriceCheck(ctx, line.product.ID, line.product.MinPrice, net/line.qty, line.qty)
+		if check.breached(net, line.qty, func(v float64) int64 { return saleMinor(p, v) }) {
+			out = append(out, minPriceBreach{product: line.product.Name, reason: check.reason, own: check.own})
 		}
 	}
 	return out
 }
 
 // consumeDiscountApproval spends the manager's approval of a manual discount
-// above the cashier's cap. The approver must be someone else whose own
-// discount cap covers the discount.
-func (s *DefaultService) consumeDiscountApproval(ctx context.Context, p saleParams, posRules possettings.Settings, subtotal, amount, pct, cap float64, floorBreaches []string) (string, error) {
+// the cashier may not give alone, and says why when there is none. The
+// approver must be someone else whose own discount cap covers the discount.
+func (s *DefaultService) consumeDiscountApproval(ctx context.Context, p saleParams, posRules possettings.Settings, subtotal, amount, pct float64, why string) (string, error) {
 	amount = saleRound(p, amount)
 	details := map[string]any{
 		"approval_action": approval.ActionApplyDiscount,
@@ -172,12 +278,7 @@ func (s *DefaultService) consumeDiscountApproval(ctx context.Context, p salePara
 		return apperr.Forbidden(msg).WithDetails(out)
 	}
 	if p.DiscountApprovalToken == "" {
-		if len(floorBreaches) > 0 {
-			return "", refuse("approval_required", fmt.Sprintf(
-				"%s would sell below its minimum price; it needs approval", strings.Join(floorBreaches, ", ")))
-		}
-		return "", refuse("approval_required", fmt.Sprintf(
-			"a %s%% discount is over your %s%% limit; it needs approval", percentText(pct), percentText(cap)))
+		return "", refuse("approval_required", why)
 	}
 	denied := fmt.Sprintf("the approver's discount limit does not cover %s%%", percentText(pct))
 	claims, err := s.approveTillAction(ctx, p.DiscountApprovalToken, p.TenantID, p.CompanyID, approval.Binding{
@@ -187,7 +288,7 @@ func (s *DefaultService) consumeDiscountApproval(ctx context.Context, p salePara
 		AmountRequired:  true,
 		AmountTolerance: saleFromMinor(p, 1),
 	}, tillApprovalPolicy{
-		resource: "sale", action: plugincaps.ActionCreate, reference: fmt.Sprintf("Discount of %s%% over the limit", percentText(pct)),
+		resource: "sale", action: plugincaps.ActionCreate, reference: fmt.Sprintf("Discount of %s%%", percentText(pct)),
 		selfMessage: "you cannot approve your own discount", deniedMessage: denied,
 		refuse: func(msg string) error { return refuse("approval_refused", msg) },
 		check: func(limits plugincaps.RoleLimits) error {

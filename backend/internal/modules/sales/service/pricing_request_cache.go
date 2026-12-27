@@ -30,9 +30,10 @@ type pricingRequestCache struct {
 	// customerRows holds a customer's active contracts and memberships, by
 	// entity, tenant, company and customer.
 	customerRows map[string][]map[string]any
-	// floors holds each answer of the minimum-price rule by its exact inputs.
-	floors map[minPriceFloorInput]float64
-	// membershipRules holds the tier rule's answer by customer and tier.
+	// minPrices holds each answer of the minimum-price rule by its exact inputs.
+	minPrices map[minPriceCheckInput]minPriceVerdict
+	// membershipRules holds the tier rule's answer by customer, tier and days
+	// since the membership ended.
 	membershipRules map[string]membershiprule.Result
 }
 
@@ -52,37 +53,37 @@ func (c *pricingRequestCache) storeMembershipRule(key string, rule membershiprul
 	c.membershipRules[key] = rule
 }
 
-// minPriceFloorInput is everything the minimum-price rule is given. Two
+// minPriceCheckInput is everything the minimum-price rule is given. Two
 // evaluations with the same input in one request have the same answer.
-type minPriceFloorInput struct {
+type minPriceCheckInput struct {
 	productID string
 	fieldMin  float64
 	unitPrice float64
 	quantity  float64
 }
 
-// minPriceFloor returns the floor already evaluated for this exact input in
+// minPriceVerdict returns the verdict already reached for this exact input in
 // the request, if any. A request with no cache attached remembers nothing.
-func (c *pricingRequestCache) minPriceFloor(in minPriceFloorInput) (float64, bool) {
+func (c *pricingRequestCache) minPriceVerdict(in minPriceCheckInput) (minPriceVerdict, bool) {
 	if c == nil {
-		return 0, false
+		return minPriceVerdict{}, false
 	}
 	c.mu.Lock()
 	defer c.mu.Unlock()
-	floor, ok := c.floors[in]
-	return floor, ok
+	verdict, ok := c.minPrices[in]
+	return verdict, ok
 }
 
-func (c *pricingRequestCache) storeMinPriceFloor(in minPriceFloorInput, floor float64) {
+func (c *pricingRequestCache) storeMinPriceVerdict(in minPriceCheckInput, verdict minPriceVerdict) {
 	if c == nil {
 		return
 	}
 	c.mu.Lock()
 	defer c.mu.Unlock()
-	if c.floors == nil {
-		c.floors = make(map[minPriceFloorInput]float64)
+	if c.minPrices == nil {
+		c.minPrices = make(map[minPriceCheckInput]minPriceVerdict)
 	}
-	c.floors[in] = floor
+	c.minPrices[in] = verdict
 }
 
 func withPricingRequestCache(ctx context.Context) context.Context {

@@ -13,6 +13,7 @@ import (
 	"github.com/LinearBits/linear-erp/internal/pkg/money"
 	apperr "github.com/LinearBits/linear-erp/internal/platform/errors"
 	"github.com/LinearBits/linear-erp/internal/platform/logging"
+	"github.com/LinearBits/linear-erp/internal/platform/logicinvoke"
 	"github.com/LinearBits/linear-erp/internal/platform/plugincaps"
 )
 
@@ -110,13 +111,21 @@ func (s *DefaultService) applyGiftCardRedemptions(ctx context.Context, p salePar
 	if len(charges) == 0 {
 		return nil
 	}
+	tier := ""
+	if ownRule(ctx, giftCardRulesLogicKey) {
+		var err error
+		if tier, err = customerLoyaltyTier(ctx, s.Repo(), p.TenantID, p.CompanyID, p.CustomerID); err != nil {
+			return err
+		}
+	}
 	for _, charge := range charges {
 		amount := charge.amount.InexactFloat64()
-		if allowed, used, reason := evaluatePromotionsGiftCardRules(ctx, amount, p.Total.InexactFloat64(), ""); used && !allowed {
+		if allowed, used, reason := evaluatePromotionsGiftCardRules(ctx, amount, p.Total.InexactFloat64(), tier); used && !allowed {
+			msg := "gift card redemption blocked by promotion policy"
 			if reason != "" {
-				return apperr.Validation(fmt.Sprintf("gift card redemption blocked by promotion policy: %s", reason))
+				msg += ": " + reason
 			}
-			return apperr.Validation("gift card redemption blocked by promotion policy")
+			return logicinvoke.Refused(ctx, giftCardRulesLogicKey, apperr.Validation(msg))
 		}
 		token := strings.TrimSpace(p.GiftCardTokens[charge.cardID])
 		err := s.giftCards.ChargeByID(ctx, p.TenantID, p.CompanyID, charge.cardID, token, amount, "sale", p.SaleID+":"+charge.cardID)
@@ -208,8 +217,9 @@ func (s *DefaultService) createCustomerCharge(
 		Notes:           "Charged to account from sale " + p.InvoiceNumber,
 	}
 	// The sale's invoice carries what was charged to account; the customer's
-	// receivable follows from it, and must stay within the credit limit.
-	newBalance, err := s.receivables.RefreshCustomerBalance(ctx, p.CustomerID, true)
+	// receivable follows from it, and must stay within the credit limit unless
+	// the company's own rule let the charge through.
+	newBalance, err := s.receivables.RefreshCustomerBalance(ctx, p.CustomerID, p.CreditRuledAt == nil)
 	if err != nil {
 		if apperr.IsBadRequest(err) {
 			return err
@@ -221,6 +231,9 @@ func (s *DefaultService) createCustomerCharge(
 			"customer_charge",
 			err,
 		)
+	}
+	if err := s.recheckAccountCredit(ctx, p, newBalance); err != nil {
+		return err
 	}
 	tx.BalanceAfter = newBalance
 	txMap := map[string]any{
@@ -239,7 +252,7 @@ func (s *DefaultService) createCustomerCharge(
 		"created_at":       tx.CreatedAt,
 		"updated_at":       tx.UpdatedAt,
 	}
-	if _, err := repo.Create(ctx, "CustomerTransaction", txMap); err != nil {
+	if _, err := createRecord(ctx, repo, "CustomerTransaction", txMap); err != nil {
 		return logging.LogInfraErrorAndReturn(
 			ctx,
 			"sales.customer_transaction.create_failed",

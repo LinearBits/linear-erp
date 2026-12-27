@@ -72,6 +72,15 @@ type SaleAgeCheck struct {
 	Products    []string `json:"products"`
 }
 
+// RuleObjection is what a rule of the company says against a sale or a return
+// that had taken place when it was asked. The record keeps it in raw_payload
+// under "rule_objections". Rule is empty for a limit of Settings → POS.
+type RuleObjection struct {
+	Rule      string `json:"rule,omitempty"`
+	RuleTitle string `json:"rule_title,omitempty"`
+	Message   string `json:"message"`
+}
+
 func (s *Sale) Validate() error {
 	if s.ID == "" {
 		return apperr.Validation("sale id is required")

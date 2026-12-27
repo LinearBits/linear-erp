@@ -55,6 +55,7 @@ func (s *Service) workflowSvcConfig() workflowsvc.Config {
 		Approvals:        s.runApprovals,
 		NotFound:         errNotFound,
 		MayChange:        s.mayChangeWorkflow,
+		NeedsApproval:    s.logicApprovalGateEnabled,
 		ActorNames: func(ctx context.Context, userID string) (string, string, error) {
 			names, err := s.TriggerNames(ctx, userID)
 			return names.ActorEmail, names.ActorName, err

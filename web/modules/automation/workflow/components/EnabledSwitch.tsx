@@ -13,7 +13,7 @@ export function EnabledSwitch({
   readonly enabled: boolean;
   readonly busy?: boolean;
   readonly disabled?: boolean;
-  /** Accessible name, e.g. "Turn on Invoice reminders". */
+  /** What is on or off, the same in both states: "Invoice reminders runs by itself". */
   readonly label: string;
   readonly showText?: boolean;
   readonly onChange: (next: boolean) => void;
@@ -48,8 +48,8 @@ export function EnabledSwitch({
       >
         <span
           className={cn(
-            'absolute top-1/2 size-3.5 -translate-y-1/2 rounded-full bg-panel shadow-sm transition-[inset-inline-start] motion-reduce:transition-none',
-            enabled ? 'start-[1.125rem]' : 'start-0.5',
+            'absolute top-1/2 size-3.5 -translate-y-1/2 rounded-full shadow-sm transition-[inset-inline-start] motion-reduce:transition-none',
+            enabled ? 'start-[1.125rem] bg-panel' : 'start-0.5 bg-ink3',
           )}
         />
       </span>

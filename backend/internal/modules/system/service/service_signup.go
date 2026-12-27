@@ -12,6 +12,7 @@ import (
 	"github.com/LinearBits/linear-erp/internal/modules/system/types"
 	"github.com/LinearBits/linear-erp/internal/pkg/phone"
 	"github.com/LinearBits/linear-erp/internal/platform/captcha"
+	"github.com/LinearBits/linear-erp/internal/platform/crud"
 	"github.com/LinearBits/linear-erp/internal/platform/db"
 	"github.com/LinearBits/linear-erp/internal/platform/docnumber"
 	apperr "github.com/LinearBits/linear-erp/internal/platform/errors"
@@ -19,6 +20,8 @@ import (
 	"github.com/LinearBits/linear-erp/internal/platform/observability"
 	"github.com/LinearBits/linear-erp/internal/platform/plugincaps"
 	"github.com/LinearBits/linear-erp/internal/platform/pluginkit"
+	"github.com/LinearBits/linear-erp/internal/platform/publicpage"
+	"github.com/LinearBits/linear-erp/internal/platform/rulehooks"
 	"github.com/LinearBits/linear-erp/internal/platform/tenant"
 )
 
@@ -89,7 +92,7 @@ func (s *DefaultService) PublicRegisterCustomer(ctx context.Context, req types.P
 		err = apperr.Forbidden("signup is not available on this host")
 	}
 	if err != nil {
-		return types.PublicRegisterCustomerResponse{}, withSignupField(err)
+		return types.PublicRegisterCustomerResponse{}, withSignupField(publicpage.ForVisitor(err))
 	}
 
 	logging.LogSecurityEvent(ctx, slog.LevelInfo, "system.public_registration.succeeded", "public_signup_complete",
@@ -132,7 +135,7 @@ func (s *DefaultService) registerStoreCustomer(ctx context.Context, tenantID str
 	}
 	scope := tenant.FromContext(ctx)
 	scope.CompanyID = req.CompanyID
-	ctx = tenant.WithScope(ctx, scope)
+	ctx = rulehooks.WithVia(tenant.WithScope(ctx, scope), rulehooks.ViaOnline)
 	var user *plugincaps.AuthServiceUser
 	err := s.txMgr.WithTx(ctx, func(ctx context.Context, _ db.Tx) error {
 		// A suspended workspace takes no signups: its users cannot sign in.
@@ -174,7 +177,7 @@ func (s *DefaultService) registerStoreCustomer(ctx context.Context, tenantID str
 		if err != nil {
 			return err
 		}
-		if _, err := s.Repo().Create(ctx, "Customer", map[string]any{
+		customer, err := s.Repo().Create(ctx, "Customer", map[string]any{
 			"customer_number": number,
 			"id":              customerID,
 			"tenant_id":       tenantID,
@@ -186,10 +189,14 @@ func (s *DefaultService) registerStoreCustomer(ctx context.Context, tenantID str
 			"phone":             phone.Normalize(req.Phone),
 			"status":            "active",
 			"customer_category": "default",
-		}); err != nil {
+		})
+		if err != nil {
 			if apperr.IsConflict(err) && strings.TrimSpace(req.Phone) != "" {
 				return errPhoneTaken
 			}
+			return err
+		}
+		if err := crud.PublishCreated(ctx, "Customer", customerID, customer); err != nil {
 			return err
 		}
 

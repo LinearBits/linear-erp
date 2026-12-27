@@ -106,6 +106,9 @@ func (s *Service) Cancel(ctx context.Context, token string) (*Visit, error) {
 			WHERE tenant_id = $1 AND company_id = $2 AND id = $3`, scope.TenantID, scope.CompanyID, id); err != nil {
 			return fmt.Errorf("cancel the online order: %w", err)
 		}
+		if err := s.publish(ctx, id, o); err != nil {
+			return err
+		}
 		if owed = o.owedBack() > 0; !owed {
 			return nil
 		}

@@ -18,8 +18,8 @@
   },
   {
     "name": "suspend_max_retries",
-    "label": "Suspend after 3 failed retries",
-    "description": "Three failed renewal attempts suspend the subscription.",
+    "label": "Suspend at 3 unpaid invoices",
+    "description": "Three unpaid invoices suspend the subscription.",
     "input": {
       "failed_attempts": 3,
       "days_overdue": 5,
@@ -36,7 +36,7 @@
   {
     "name": "grace_period",
     "label": "Grace period at 7+ days overdue",
-    "description": "Subscriptions 7-29 days overdue enter a 7-day grace window.",
+    "description": "At 7 to 29 days overdue the customer is told; the grace of 7 days is over.",
     "input": {
       "failed_attempts": 1,
       "days_overdue": 10,
@@ -52,8 +52,8 @@
   },
   {
     "name": "initial_retry",
-    "label": "Retry on first failure",
-    "description": "Early failed renewals retry payment with a 3-day grace window.",
+    "label": "Ask again in the first days",
+    "description": "In the first days the customer is asked to pay again, and the subscription stays active for 3 days.",
     "input": {
       "failed_attempts": 1,
       "days_overdue": 1,

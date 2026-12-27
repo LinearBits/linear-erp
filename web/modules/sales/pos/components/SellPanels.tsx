@@ -235,6 +235,7 @@ export function SellPanels({
             ) : null
           }
           awaitingApproval={approval !== null}
+          onMethod={tenders.data?.saleRule ? checkout.payBy : undefined}
           onPay={(entries, summary, notes, tip) =>
             void checkout.complete(entries, summary, notes, tip)
           }

@@ -1,6 +1,11 @@
+import { formulaText } from '../decision-table/cells';
 import { tableFromContent, tableNodeContent, type JdmDocument } from '../decision-table/jdm';
+import { answerSource, literalText } from '../decision-table/literals';
 import type { DecisionTableDoc, HitPolicy } from '../decision-table/model';
+import { conditionWords } from '../decision-table/words';
+import { answerLabel, readLabel, type RuleVocabulary } from '../lib/ruleFields';
 import { objects, record, text } from '../lib/value';
+import { readTests, testsSource, type BranchTest } from './branchTests';
 
 /**
  * A decision tree: the rule engine's graph of a request, switches that send
@@ -18,15 +23,21 @@ export interface GraphPosition {
   readonly y: number;
 }
 
-/** A switch's branch. A blank condition always holds: under "first" it is the otherwise branch. */
+/**
+ * A switch's branch: the tests it asks, or its condition in the engine's own
+ * language. One that asks nothing always holds: under "first" it is the
+ * otherwise branch.
+ */
 export interface SwitchBranch {
   readonly id: string;
   readonly condition: string;
+  /** Used in place of `condition` when set. */
+  readonly tests?: readonly BranchTest[] | undefined;
   /** The stored statement's settings this editor does not change. */
   readonly extra?: Readonly<Record<string, unknown>> | undefined;
 }
 
-/** One field an expression step sets: `key` becomes the value of the expression `value`. */
+/** One field an expression step sets, to a value typed as an answer cell of a table is. */
 export interface ExpressionRow {
   readonly id: string;
   readonly key: string;
@@ -98,11 +109,11 @@ const KIND_OF: Readonly<Record<string, GraphNodeKind>> = Object.fromEntries(
 );
 
 export const KIND_LABEL: Readonly<Record<GraphNodeKind, string>> = {
-  request: 'Request',
-  response: 'Response',
-  switch: 'Switch',
-  table: 'Decision table',
-  expression: 'Expression',
+  request: 'Start',
+  response: 'Answer',
+  switch: 'Split',
+  table: 'Table',
+  expression: 'Set values',
 };
 
 const OWN_TABLE_KEYS: ReadonlySet<string> = new Set(['passThrough']);
@@ -143,6 +154,9 @@ function positionOf(value: unknown, index: number): GraphPosition {
 
 const hitPolicyOf = (value: unknown): HitPolicy => (value === 'collect' ? 'collect' : 'first');
 
+const typedValue = (source: string) =>
+  source.trim() === '' ? '' : (literalText(source) ?? formulaText(source));
+
 /** A stored node as the editor holds it, or why the editor cannot. */
 function nodeOf(raw: Record<string, unknown>, index: number): GraphNode | string {
   const id = text(raw['id']);
@@ -162,11 +176,16 @@ function nodeOf(raw: Record<string, unknown>, index: number): GraphNode | string
       return { ...base, kind, extra: record(content) };
     case 'switch': {
       const body = record(content);
-      const branches = objects<Record<string, unknown>>(body['statements']).map((s, i) => ({
-        id: text(s['id']) || `branch_${i + 1}`,
-        condition: text(s['condition']),
-        ...kept(s, BRANCH_KEYS),
-      }));
+      const branches = objects<Record<string, unknown>>(body['statements']).map((s, i) => {
+        const condition = text(s['condition']);
+        const tests = condition.trim() === '' ? null : readTests(condition);
+        return {
+          id: text(s['id']) || `branch_${i + 1}`,
+          condition,
+          ...(tests ? { tests } : {}),
+          ...kept(s, BRANCH_KEYS),
+        };
+      });
       return {
         ...base,
         kind,
@@ -180,7 +199,7 @@ function nodeOf(raw: Record<string, unknown>, index: number): GraphNode | string
       const rows = objects<Record<string, unknown>>(body['expressions']).map((e, i) => ({
         id: text(e['id']) || `expr_${i + 1}`,
         key: text(e['key']),
-        value: text(e['value']),
+        value: typedValue(text(e['value'])),
         ...kept(e, ROW_KEYS),
       }));
       return {
@@ -241,6 +260,14 @@ export function jdmToGraph(
   return { graph: { nodes, edges, ...kept(root, DOCUMENT_KEYS) } };
 }
 
+/** Whether a branch asks nothing. */
+export const isOtherwise = (branch: SwitchBranch) =>
+  branch.tests ? branch.tests.length === 0 : branch.condition.trim() === '';
+
+/** A branch's condition as stored. Throws an `Error` that says what one of its tests still needs. */
+export const branchSource = (branch: SwitchBranch) =>
+  branch.tests ? testsSource(branch.tests) : branch.condition.trim();
+
 /** `read`, with what it throws said of the step it reads. */
 function inStep<T>(node: GraphNode, read: () => T): T {
   try {
@@ -264,7 +291,7 @@ function contentOf(node: GraphNode): Record<string, unknown> | undefined {
         statements: node.branches.map((b) => ({
           ...b.extra,
           id: b.id,
-          condition: b.condition.trim(),
+          condition: inStep(node, () => branchSource(b)),
         })),
       };
     case 'expression':
@@ -274,7 +301,7 @@ function contentOf(node: GraphNode): Record<string, unknown> | undefined {
           ...row.extra,
           id: row.id,
           key: row.key.trim(),
-          value: row.value.trim(),
+          value: inStep(node, () => answerSource(row.value)).trim(),
         })),
         passThrough: node.passThrough,
       };
@@ -314,151 +341,6 @@ export function graphToJdm(graph: DecisionGraph): JdmDocument {
   };
 }
 
-const FIELD_PATH = /^[A-Za-z_][A-Za-z0-9_]*(\.[A-Za-z_][A-Za-z0-9_]*)*$/;
-const RESERVED: ReadonlySet<string> = new Set(['true', 'false', 'null', 'and', 'or', 'not', 'in']);
-const isFieldPath = (key: string) =>
-  FIELD_PATH.test(key) && !key.split('.').some((part) => RESERVED.has(part));
-
-/** A problem with the graph, said of the step it is in (or of the whole tree). */
-export interface GraphProblem {
-  readonly nodeId?: string | undefined;
-  readonly message: string;
-}
-
-/**
- * What stops the tree from running as drawn: a missing request or response,
- * a step nothing reaches, a step whose answer goes nowhere, a branch with no
- * link, a loop, an otherwise branch that hides the ones after it, or a field
- * an expression cannot set. An empty list means the tree is complete.
- */
-export function graphProblems(graph: DecisionGraph): GraphProblem[] {
-  const problems: GraphProblem[] = [];
-  const requests = graph.nodes.filter((n) => n.kind === 'request');
-  const responses = graph.nodes.filter((n) => n.kind === 'response');
-  if (requests.length !== 1) {
-    problems.push({ message: 'A tree has exactly one request step.' });
-  }
-  if (responses.length !== 1) {
-    problems.push({ message: 'A tree has exactly one response step.' });
-  }
-  const out = new Map<string, GraphEdge[]>();
-  const into = new Map<string, GraphEdge[]>();
-  for (const edge of graph.edges) {
-    out.set(edge.source, [...(out.get(edge.source) ?? []), edge]);
-    into.set(edge.target, [...(into.get(edge.target) ?? []), edge]);
-  }
-
-  const reached = new Set<string>();
-  const queue = requests.map((n) => n.id);
-  while (queue.length > 0) {
-    const id = queue.shift() as string;
-    if (reached.has(id)) continue;
-    reached.add(id);
-    for (const edge of out.get(id) ?? []) queue.push(edge.target);
-  }
-
-  for (const node of graph.nodes) {
-    const leaving = out.get(node.id) ?? [];
-    const arriving = into.get(node.id) ?? [];
-    if (node.kind !== 'request' && arriving.length === 0) {
-      problems.push({ nodeId: node.id, message: `${node.name} is not linked from any step.` });
-    } else if (node.kind !== 'request' && !reached.has(node.id)) {
-      problems.push({
-        nodeId: node.id,
-        message: `${node.name} cannot be reached from the request.`,
-      });
-    }
-    if (node.kind === 'request' && arriving.length > 0) {
-      problems.push({ nodeId: node.id, message: 'Nothing may link into the request.' });
-    }
-    if (node.kind === 'response' && leaving.length > 0) {
-      problems.push({
-        nodeId: node.id,
-        message: 'The response is the last step: nothing leaves it.',
-      });
-    }
-    const branchIds = new Set(node.kind === 'switch' ? node.branches.map((b) => b.id) : []);
-    for (const edge of leaving) {
-      if (edge.branch !== undefined && !branchIds.has(edge.branch)) {
-        problems.push({
-          nodeId: node.id,
-          message: `A link leaves ${node.name} from a branch it does not have.`,
-        });
-      }
-    }
-    if (node.kind === 'switch') {
-      if (node.branches.length === 0) {
-        problems.push({ nodeId: node.id, message: `${node.name} has no branches.` });
-      }
-      if (branchIds.size !== node.branches.length) {
-        problems.push({ nodeId: node.id, message: `${node.name} has two branches with one id.` });
-      }
-      for (const [index, branch] of node.branches.entries()) {
-        if (!leaving.some((edge) => edge.branch === branch.id)) {
-          problems.push({
-            nodeId: node.id,
-            message: `${node.name}, branch ${index + 1} is not linked to a step.`,
-          });
-        }
-        const last = index === node.branches.length - 1;
-        if (node.hitPolicy === 'first' && branch.condition.trim() === '' && !last) {
-          problems.push({
-            nodeId: node.id,
-            message: `${node.name}: the otherwise branch must be the last one; the branches after it never run.`,
-          });
-        }
-      }
-    } else if (node.kind !== 'response' && leaving.length === 0) {
-      problems.push({ nodeId: node.id, message: `${node.name} is not linked to a next step.` });
-    }
-    if (node.kind === 'expression') {
-      if (node.rows.length === 0) {
-        problems.push({ nodeId: node.id, message: `${node.name} sets no fields.` });
-      }
-      const keys = new Set<string>();
-      for (const row of node.rows) {
-        const key = row.key.trim();
-        if (!isFieldPath(key)) {
-          problems.push({
-            nodeId: node.id,
-            message: `${node.name}: "${key || '(blank)'}" is not a field name.`,
-          });
-        } else if (keys.has(key)) {
-          problems.push({ nodeId: node.id, message: `${node.name} sets ${key} twice.` });
-        }
-        keys.add(key);
-        if (row.value.trim() === '') {
-          problems.push({
-            nodeId: node.id,
-            message: `${node.name}: ${key || 'a field'} has no value.`,
-          });
-        }
-      }
-    }
-    if (node.kind === 'table' && node.table && node.table.outputs.length === 0) {
-      problems.push({ nodeId: node.id, message: `${node.name} has no output column.` });
-    }
-  }
-  if (hasCycle(graph, out)) {
-    problems.push({ message: 'The links go round in a loop; a tree only moves forward.' });
-  }
-  return problems;
-}
-
-function hasCycle(graph: DecisionGraph, out: ReadonlyMap<string, readonly GraphEdge[]>): boolean {
-  const state = new Map<string, 'open' | 'done'>();
-  const visit = (id: string): boolean => {
-    const seen = state.get(id);
-    if (seen === 'open') return true;
-    if (seen === 'done') return false;
-    state.set(id, 'open');
-    for (const edge of out.get(id) ?? []) if (visit(edge.target)) return true;
-    state.set(id, 'done');
-    return false;
-  };
-  return graph.nodes.some((node) => visit(node.id));
-}
-
 /** Whether the graph is a request, one table and a response, linked in a line. */
 export function isTableShape(graph: DecisionGraph): boolean {
   const kinds = graph.nodes.map((n) => n.kind).sort();
@@ -485,29 +367,46 @@ export function isSingleTable(graph: DecisionGraph): boolean {
   );
 }
 
+const names = (labels: readonly string[], none: string) => labels.join(', ') || none;
+
 /** A short description of a step for its card on the canvas. */
-export function nodeSummary(node: GraphNode): string {
+export function nodeSummary(node: GraphNode, words: RuleVocabulary): string {
   switch (node.kind) {
     case 'request':
-      return 'The facts the decision is asked about';
+      return 'What the rule is told comes in here';
     case 'response':
-      return 'The answer the ERP receives';
+      return 'What arrives here is the answer';
     case 'switch':
-      return `${node.branches.length} branch${node.branches.length === 1 ? '' : 'es'} · ${
-        node.hitPolicy === 'first' ? 'first match' : 'every match'
-      }`;
+      return node.hitPolicy === 'first'
+        ? 'Takes the first way that fits'
+        : 'Takes every way that fits';
     case 'expression':
-      return node.rows.map((row) => row.key || '?').join(', ') || 'No fields';
-    case 'table':
-      return node.table
-        ? `${node.table.rules.length} row${node.table.rules.length === 1 ? '' : 's'} · ${node.table.inputs.join(', ') || 'no inputs'} → ${node.table.outputs.join(', ') || 'no outputs'}`
-        : 'Stored table (read only)';
+      return names(
+        node.rows.map((row) => (row.key.trim() ? answerLabel(words, row.key.trim()) : '…')),
+        'Sets nothing yet',
+      );
+    case 'table': {
+      if (!node.table) return 'Kept as it is stored';
+      const { rules, inputs, outputs } = node.table;
+      const looks = names(
+        inputs.map((path) => readLabel(words, path)),
+        'nothing',
+      );
+      const answers = names(
+        outputs.map((path) => answerLabel(words, path)),
+        'nothing',
+      );
+      return `${rules.length === 1 ? '1 row' : `${rules.length} rows`}: looks at ${looks}; answers ${answers}`;
+    }
   }
 }
 
-/** The label of a switch branch: its condition, or what a blank condition means. */
-export function branchLabel(node: SwitchNode, branch: SwitchBranch): string {
-  const condition = branch.condition.trim();
-  if (condition) return condition;
-  return node.hitPolicy === 'first' ? 'Otherwise' : 'Always';
+/** What a switch branch asks, in words, or what asking nothing means. */
+export function branchLabel(node: SwitchNode, branch: SwitchBranch, words: RuleVocabulary): string {
+  if (isOtherwise(branch)) {
+    return node.hitPolicy === 'first' ? 'In every other case' : 'Always';
+  }
+  if (!branch.tests) return branch.condition.trim();
+  const asked = branch.tests.map(({ field, cell }) => conditionWords(field, cell, words) || '…');
+  return asked.join(' and ');
 }

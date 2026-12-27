@@ -9,6 +9,7 @@ import (
 	"github.com/LinearBits/linear-erp/internal/pkg/companyday"
 	"github.com/LinearBits/linear-erp/internal/pkg/conv"
 	"github.com/LinearBits/linear-erp/internal/pkg/packs"
+	"github.com/LinearBits/linear-erp/internal/platform/crud"
 	"github.com/LinearBits/linear-erp/internal/platform/db"
 	apperr "github.com/LinearBits/linear-erp/internal/platform/errors"
 	"github.com/LinearBits/linear-erp/internal/platform/plugincaps"
@@ -67,7 +68,9 @@ func (s *DefaultService) Create(ctx context.Context, data map[string]any) (map[s
 		if conv.AsString(header["issued_at"]) == "" {
 			header["issued_at"] = companyday.TodayString(txCtx, s.deps.CRUD, scope.CompanyID, s.deps.Now(txCtx))
 		}
-		order, err := s.CompositeService.Create(txCtx, header)
+		// The order is announced below, once its lines are in its totals: a
+		// rule on new orders then reads what it comes to.
+		order, err := s.CompositeService.Create(crud.WithOwnRecordEvent(txCtx), header)
 		if err != nil {
 			return err
 		}
@@ -85,9 +88,17 @@ func (s *DefaultService) Create(ctx context.Context, data map[string]any) (map[s
 				return fmt.Errorf("purchase order line %d: %w", i+1, err)
 			}
 		}
-		if err := s.hooks.refreshTotals(txCtx, id); err != nil {
+		if err := s.hooks.refreshTotals(lineCtx, id); err != nil {
 			return err
 		}
+		created, err := s.deps.CRUD.Get(txCtx, "PurchaseOrder", id)
+		if err != nil {
+			return err
+		}
+		if err := crud.PublishCreated(txCtx, "PurchaseOrder", id, created); err != nil {
+			return err
+		}
+		// With what a rule filled in.
 		result, err = s.deps.CRUD.Get(txCtx, "PurchaseOrder", id)
 		return err
 	})

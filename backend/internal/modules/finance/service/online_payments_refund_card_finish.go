@@ -4,6 +4,7 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"maps"
 	"time"
 
 	"github.com/LinearBits/linear-erp/internal/pkg/conv"
@@ -22,7 +23,7 @@ func (s *DefaultService) completeCardRefund(ctx context.Context, refund *cardRef
 		return err
 	}
 	tenantID, companyID := resolved.TenantID, resolved.CompanyID
-	return s.withJournalPostingTx(ctx, func(ctx context.Context, _ db.Tx) error {
+	return s.withJournalPostingTx(afterProvider(ctx), func(ctx context.Context, _ db.Tx) error {
 		row, err := s.lockPaymentRow(ctx, tenantID, companyID, refund.paymentID)
 		if err != nil {
 			return err
@@ -39,14 +40,14 @@ func (s *DefaultService) completeCardRefund(ctx context.Context, refund *cardRef
 		if err != nil {
 			return err
 		}
-		raw := decodeRefundRawPayload(row["raw_payload"])
+		raw := maps.Clone(decodeRefundRawPayload(row["raw_payload"]))
 		day := s.pendingRefundDay(ctx, companyID, raw["refund_date"], row["paid_at"])
 		if day, err = s.openPostingDay(ctx, tenantID, companyID, day); err != nil {
 			return err
 		}
 		in := refundInput{
 			rs: customerRefundSide, partyID: crud.Stringify(row["customer_id"]), amount: conv.ToFloat64(row["amount"]),
-			currency: refund.currency, reference: refund.providerRefundID, notes: crud.Stringify(raw["reason"]),
+			currency: refund.currency, reference: refund.providerRefundID, notes: crud.Stringify(raw["reason"]), waited: row,
 		}
 		fx := documentFX{Currency: refund.currency, Base: base, Rate: 1, RateDate: day, Foreign: refund.currency != base}
 		if fx.Foreign {
@@ -115,7 +116,7 @@ func (s *DefaultService) releaseCardRefund(ctx context.Context, paymentID, why s
 		return err
 	}
 	tenantID, companyID := resolved.TenantID, resolved.CompanyID
-	return s.withJournalPostingTx(ctx, func(ctx context.Context, _ db.Tx) error {
+	return s.withJournalPostingTx(afterProvider(ctx), func(ctx context.Context, _ db.Tx) error {
 		row, err := s.lockPaymentRow(ctx, tenantID, companyID, paymentID)
 		if err != nil {
 			return err
@@ -123,10 +124,13 @@ func (s *DefaultService) releaseCardRefund(ctx context.Context, paymentID, why s
 		if row == nil || lowerStatus(row["status"]) != "pending" {
 			return apperr.Conflict("the refund is not pending")
 		}
-		raw := decodeRefundRawPayload(row["raw_payload"])
+		raw := maps.Clone(decodeRefundRawPayload(row["raw_payload"]))
 		delete(raw, "sending_since")
 		raw["problem"] = why
 		if err := s.patchCardRefund(ctx, paymentID, map[string]any{"status": "failed", "raw_payload": raw}); err != nil {
+			return err
+		}
+		if err := s.announceMove(ctx, "Payment", paymentID, row); err != nil {
 			return err
 		}
 		if err := s.restoreRefundedCredit(ctx, tenantID, companyID, paymentID); err != nil {

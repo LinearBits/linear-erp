@@ -2,9 +2,11 @@ package service
 
 import (
 	"context"
+	"maps"
 	"strings"
 	"time"
 
+	"github.com/LinearBits/linear-erp/internal/domain/events"
 	rmatypes "github.com/LinearBits/linear-erp/internal/modules/rma/types"
 	"github.com/LinearBits/linear-erp/internal/pkg/conv"
 	"github.com/LinearBits/linear-erp/internal/platform/crud"
@@ -12,6 +14,7 @@ import (
 	apperr "github.com/LinearBits/linear-erp/internal/platform/errors"
 	"github.com/LinearBits/linear-erp/internal/platform/logging"
 	"github.com/LinearBits/linear-erp/internal/platform/plugincaps"
+	"github.com/LinearBits/linear-erp/internal/platform/rulehooks"
 	"github.com/LinearBits/linear-erp/internal/platform/tenant"
 )
 
@@ -72,9 +75,9 @@ func companyFilter(ctx context.Context, filters map[string]any) map[string]any {
 	return filters
 }
 
-// writeRequest saves patch on a locked request and publishes the status it
-// moved to. A step back to approved or received is no new approval or arrival,
-// so nothing is published for it.
+// writeRequest saves patch on a locked request and announces it. A step back to
+// approved is no new approval: it is told as a status that moved, and the event
+// of an approval is not sent again.
 func (s *Service) writeRequest(ctx context.Context, before, patch map[string]any, verb string) (map[string]any, error) {
 	id := conv.AsString(before["id"])
 	patch["updated_at"] = time.Now()
@@ -87,9 +90,22 @@ func (s *Service) writeRequest(ctx context.Context, before, patch map[string]any
 	}
 	logging.LogAuditTrail(ctx, "rma.request."+verb, rmatypes.EntityRmaRequest, id, verb)
 	if verb == "reopen" || verb == "receive_undone" {
-		return after, nil
+		return after, events.PublishDomainEvent(rulehooks.WithBefore(ctx, before), nil, s.deps.Outbox, events.EntityStatusChanged,
+			conv.AsString(before["tenant_id"]), conv.AsString(before["company_id"]), id, rmatypes.EntityRmaRequest,
+			events.MarkRecordChange(maps.Clone(after), events.RecordUpdated, requestStatus(before), requestStatus(after)))
 	}
-	return after, crud.PublishStatusChange(ctx, rmatypes.EntityRmaRequest, id, before, after)
+	return after, crud.PublishUpdated(ctx, rmatypes.EntityRmaRequest, id, before, after)
+}
+
+// writeItem saves patch on a line of a locked request and announces it.
+func (s *Service) writeItem(ctx context.Context, item, patch map[string]any) error {
+	id := conv.AsString(item["id"])
+	patch["updated_at"] = time.Now()
+	stored, err := s.deps.CRUD.Update(ctx, rmatypes.EntityRmaItem, id, patch)
+	if err != nil {
+		return err
+	}
+	return crud.PublishUpdated(ctx, rmatypes.EntityRmaItem, id, item, stored)
 }
 
 func requestStatus(request map[string]any) string {

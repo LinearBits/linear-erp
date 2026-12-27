@@ -20,7 +20,10 @@ import (
 	"github.com/LinearBits/linear-erp/internal/platform/tenant"
 )
 
-const fundTransferReference = "fund_transfer"
+const (
+	fundTransferEntity    = "FundTransfer"
+	fundTransferReference = "fund_transfer"
+)
 
 // fundTransferInput is a validated transfer, before its accounts are resolved.
 type fundTransferInput struct {
@@ -155,7 +158,7 @@ func (s *DefaultService) afterFundTransfer(ctx context.Context, t *types.FundTra
 		return
 	}
 	s.InvalidateList(context.WithoutCancel(ctx), "JournalEntry")
-	logging.LogAuditTrail(ctx, "finance.fund_transfer.recorded", "FundTransfer", t.ID, action,
+	logging.LogAuditTrail(ctx, "finance.fund_transfer.recorded", fundTransferEntity, t.ID, action,
 		slog.String("transfer_number", t.TransferNumber), slog.String("journal_id", t.JournalID))
 }
 
@@ -233,7 +236,14 @@ func (s *DefaultService) recordFundTransfer(ctx context.Context, tenantID, compa
 	if err := s.financeRepo.InsertFundTransfer(ctx, t); err != nil {
 		return nil, fmt.Errorf("record transfer: %w", err)
 	}
-	if err := s.recordAudit(ctx, tenantID, companyID, "FundTransfer", t.ID, "transfer_funds", map[string]any{
+	stored, err := s.Repo().Get(ctx, fundTransferEntity, t.ID)
+	if err != nil {
+		return nil, fmt.Errorf("read transfer: %w", err)
+	}
+	if err := crud.PublishCreated(ctx, fundTransferEntity, t.ID, stored); err != nil {
+		return nil, err
+	}
+	if err := s.recordAudit(ctx, tenantID, companyID, fundTransferEntity, t.ID, "transfer_funds", map[string]any{
 		"transfer_number": t.TransferNumber, "kind": t.Kind, "journal_id": t.JournalID,
 		"from_account_id": t.FromAccountID, "to_account_id": t.ToAccountID,
 		"amount": t.Amount, "currency": t.Currency, "fee_amount": t.FeeAmount,
@@ -388,12 +398,16 @@ func (s *DefaultService) VoidFundTransfer(ctx context.Context, req types.VoidFun
 			return fmt.Errorf("load transfer: %w", err)
 		}
 		if t == nil {
-			return apperr.NotFound("FundTransfer", id)
+			return apperr.NotFound(fundTransferEntity, id)
 		}
 		out = t
 		if t.Status == types.FundTransferVoided {
 			t.AlreadyRecorded = true
 			return nil
+		}
+		posted, err := s.Repo().Get(txCtx, fundTransferEntity, t.ID)
+		if err != nil {
+			return fmt.Errorf("read transfer: %w", err)
 		}
 		lines, err := s.reversalLinesForJournal(txCtx, tenantID, companyID, t.JournalID)
 		if err != nil {
@@ -416,6 +430,13 @@ func (s *DefaultService) VoidFundTransfer(ctx context.Context, req types.VoidFun
 		if err := s.financeRepo.MarkFundTransferVoided(txCtx, t); err != nil {
 			return err
 		}
+		voided, err := s.Repo().Get(txCtx, fundTransferEntity, t.ID)
+		if err != nil {
+			return fmt.Errorf("read transfer: %w", err)
+		}
+		if err := crud.PublishStatusChange(txCtx, fundTransferEntity, t.ID, posted, voided); err != nil {
+			return err
+		}
 		if t.Kind == types.FundTransferKindCardSettlement {
 			if err := s.financeRepo.DeleteCardSettlementLines(txCtx, tenantID, companyID, t.ID); err != nil {
 				return fmt.Errorf("free settled card sales: %w", err)
@@ -425,7 +446,7 @@ func (s *DefaultService) VoidFundTransfer(ctx context.Context, req types.VoidFun
 		if err := s.unmatchLinesOfJournal(txCtx, resolved, t.JournalID); err != nil {
 			return err
 		}
-		return s.recordAudit(txCtx, tenantID, companyID, "FundTransfer", t.ID, "void_fund_transfer", map[string]any{
+		return s.recordAudit(txCtx, tenantID, companyID, fundTransferEntity, t.ID, "void_fund_transfer", map[string]any{
 			"transfer_number": t.TransferNumber, "void_journal_id": t.VoidJournalID, "reason": reason,
 		})
 	})

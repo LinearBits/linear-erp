@@ -18,6 +18,7 @@ import (
 	"errors"
 	"fmt"
 	"net/http"
+	"strconv"
 	"strings"
 	"time"
 
@@ -31,6 +32,7 @@ import (
 	"github.com/LinearBits/linear-erp/internal/platform/logging"
 	"github.com/LinearBits/linear-erp/internal/platform/mailqueue"
 	"github.com/LinearBits/linear-erp/internal/platform/pluginkit"
+	"github.com/LinearBits/linear-erp/internal/platform/rulehooks"
 	"github.com/LinearBits/linear-erp/internal/platform/tenant"
 )
 
@@ -190,7 +192,8 @@ func Handler[T any](pluginID, target string, do func(r *http.Request, body T) (a
 }
 
 // HandlerUpTo is Handler for a form that can be longer than a few fields: a
-// body of up to limit bytes.
+// body of up to limit bytes. What it changes comes from a visitor of the page,
+// and a company's own rules can go by that.
 func HandlerUpTo[T any](limit int64, pluginID, target string, do func(r *http.Request, body T) (any, error)) http.HandlerFunc {
 	return func(w http.ResponseWriter, r *http.Request) {
 		logging.SetRequestLogTarget(r.Context(), pluginID, target)
@@ -199,7 +202,27 @@ func HandlerUpTo[T any](limit int64, pluginID, target string, do func(r *http.Re
 			Respond(w, r, nil, err)
 			return
 		}
-		data, err := do(r, body)
-		Respond(w, r, data, err)
+		data, err := do(r.WithContext(rulehooks.WithVia(r.Context(), rulehooks.ViaOnline)), body)
+		Respond(w, r, data, ForVisitor(err))
 	}
+}
+
+// ForVisitor is err as somebody without an account may read it. What the
+// company calls its rule, the role it asks for and how to mend it are for its
+// staff; the words it wrote for a refusal are not.
+func ForVisitor(err error) error {
+	var app *apperr.AppError
+	if !errors.As(err, &app) {
+		return err
+	}
+	named, _ := app.Details.(map[string]any)
+	title, _ := named[rulehooks.RefusedByTitle].(string)
+	if title == "" {
+		return err
+	}
+	told := app.WithDetails(map[string]any{rulehooks.RefusedBy: named[rulehooks.RefusedBy]})
+	if strings.Contains(app.Message, strconv.Quote(title)) {
+		told.Message = "This cannot be done online. Please contact us."
+	}
+	return told
 }

@@ -13,6 +13,7 @@ import (
 	"github.com/LinearBits/linear-erp/internal/platform/crud"
 	"github.com/LinearBits/linear-erp/internal/platform/db"
 	apperr "github.com/LinearBits/linear-erp/internal/platform/errors"
+	"github.com/LinearBits/linear-erp/internal/platform/membershiprule"
 	"github.com/LinearBits/linear-erp/internal/platform/plugincaps"
 	"github.com/LinearBits/linear-erp/internal/platform/sourcebilling"
 	"github.com/LinearBits/linear-erp/internal/platform/tenant"
@@ -76,7 +77,7 @@ func (s *Service) SellMembership(ctx context.Context, req SellRequest) (*SaleRes
 		if err := s.refuseSecondMembership(ctx, customerID); err != nil {
 			return nil, salePlan{}, err
 		}
-		plan, err := s.planNew(ctx, strings.TrimSpace(req.TierID))
+		plan, err := s.planNew(ctx, customerID, strings.TrimSpace(req.TierID))
 		if err != nil {
 			return nil, salePlan{}, err
 		}
@@ -140,17 +141,12 @@ func (s *Service) refuseSecondMembership(ctx context.Context, customerID string)
 	if err != nil {
 		return err
 	}
-	today := s.today(ctx)
 	for _, member := range rows {
 		if gone(member) {
 			continue
 		}
-		if end := s.endDay(ctx, member); end != nil && end.Before(today) {
-			tier, err := s.deps.CRUD.Get(ctx, entityTier, text(member["membership_tier_id"]))
-			if err != nil && !apperr.IsNotFound(err) {
-				return err
-			}
-			rule, err := s.rule(ctx, member, tier, int(today.Sub(*end).Hours()/24))
+		if days := s.daysExpired(ctx, member); days > 0 {
+			rule, err := membershiprule.EvaluateMember(ctx, s.deps.CRUD, member, days)
 			if err != nil {
 				return err
 			}

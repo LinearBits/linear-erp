@@ -14,6 +14,7 @@ import (
 
 	"github.com/LinearBits/linear-erp/internal/platform/audit"
 	"github.com/LinearBits/linear-erp/internal/platform/companytext"
+	"github.com/LinearBits/linear-erp/internal/platform/db"
 	"github.com/LinearBits/linear-erp/internal/platform/sms"
 	"github.com/LinearBits/linear-erp/internal/platform/tenant"
 	"github.com/LinearBits/linear-erp/internal/testutil"
@@ -131,6 +132,16 @@ func TestCompanyTextAccount(t *testing.T) {
 	account, err = service.Get(shop)
 	require.NoError(t, err)
 	require.Equal(t, 2, account.SentToday)
+
+	// A text can leave in the middle of a save, and stays counted without it.
+	tx, err := admin.Begin(ctx)
+	require.NoError(t, err)
+	err = service.Take(db.ContextWithTx(shop, tx), 3)
+	require.NoError(t, tx.Rollback(ctx))
+	require.NoError(t, err)
+	account, err = service.Get(shop)
+	require.NoError(t, err)
+	require.Equal(t, 3, account.SentToday)
 
 	require.NoError(t, service.Remove(shop))
 	on, err = service.On(shop)

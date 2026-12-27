@@ -159,6 +159,15 @@ func (s *Store) PublishOwn(ctx context.Context, revisionID string) (*Revision, e
 	return s.publishPending(ctx, rev, "coderevision.Store.PublishOwn")
 }
 
+// rejectRevisionSQL closes a revision that waits for approval and keeps who did
+// it ($4) and when, in the columns of the approval. Somebody without an account
+// in the workspace, such as an operator of the platform, is not named: the
+// column holds members only, and the rejection counts all the same.
+const rejectRevisionSQL = `UPDATE code_revisions r SET status = 'rejected', rejection_reason = $1, approved_at = $3,
+		approved_by_id = (SELECT m.id FROM workspace_members m
+			WHERE m.id::text = $4 AND (m.tenant_id IS NULL OR m.tenant_id = r.tenant_id))
+	WHERE r.id = $2 AND r.status = 'pending_approval'`
+
 // Withdraw takes back the caller's own pending revision, recording reason, so
 // the resource is no longer blocked behind it. Unlike Reject it needs no
 // approve permission, only the submit permission and authorship.
@@ -173,9 +182,9 @@ func (s *Store) Withdraw(ctx context.Context, revisionID, reason string) (*Revis
 	if err := checkSubmitPermission(ctx, s.authorizationPort()); err != nil {
 		return nil, err
 	}
-	const q = `UPDATE code_revisions SET status = 'rejected', rejection_reason = $1
-		WHERE id = $2 AND status = 'pending_approval'`
-	tag, err := s.querier(ctx).Exec(ctx, q, nullable(reason), revisionID)
+	now := time.Now()
+	by := tenant.FromContext(ctx).UserID
+	tag, err := s.querier(ctx).Exec(ctx, rejectRevisionSQL, nullable(reason), revisionID, now, by)
 	if err != nil {
 		logging.InfraEvent(
 			ctx, slog.LevelError, "coderevision.withdraw_failed",
@@ -191,6 +200,7 @@ func (s *Store) Withdraw(ctx context.Context, revisionID, reason string) (*Revis
 	}
 	rev.Status = StatusRejected
 	rev.RejectionReason = reason
+	rev.decided(by, &now)
 	return rev, nil
 }
 
@@ -270,9 +280,9 @@ func (s *Store) Reject(ctx context.Context, revisionID, reason string) (*Revisio
 	if err := checkApprovePermission(ctx, s.authorizationPort()); err != nil {
 		return nil, err
 	}
-	const q = `UPDATE code_revisions SET status = 'rejected', rejection_reason = $1
-		WHERE id = $2 AND status = 'pending_approval'`
-	tag, err := s.querier(ctx).Exec(ctx, q, nullable(reason), revisionID)
+	now := time.Now()
+	by := tenant.FromContext(ctx).UserID
+	tag, err := s.querier(ctx).Exec(ctx, rejectRevisionSQL, nullable(reason), revisionID, now, by)
 	if err != nil {
 		logging.InfraEvent(
 			ctx, slog.LevelError, "coderevision.reject_failed",
@@ -288,6 +298,7 @@ func (s *Store) Reject(ctx context.Context, revisionID, reason string) (*Revisio
 	}
 	rev.Status = StatusRejected
 	rev.RejectionReason = reason
+	rev.decided(by, &now)
 	return rev, nil
 }
 
@@ -306,7 +317,7 @@ func (s *Store) RequestLiveRestore(ctx context.Context, sourceRevisionID, summar
 			return err
 		}
 		if summary == "" {
-			summary = fmt.Sprintf("Restore to revision #%d", source.RevisionNumber)
+			summary = fmt.Sprintf("Back to version %d", source.RevisionNumber)
 		}
 		var content any
 		if err := json.Unmarshal(source.Content, &content); err != nil {

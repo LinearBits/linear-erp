@@ -9,13 +9,13 @@ import (
 
 	"github.com/google/uuid"
 
-	"github.com/LinearBits/linear-erp/internal/domain/events"
 	payrolltypes "github.com/LinearBits/linear-erp/internal/modules/payroll/types"
 	"github.com/LinearBits/linear-erp/internal/pkg/companyday"
 	"github.com/LinearBits/linear-erp/internal/pkg/conv"
 	"github.com/LinearBits/linear-erp/internal/pkg/money"
 	apperr "github.com/LinearBits/linear-erp/internal/platform/errors"
 	"github.com/LinearBits/linear-erp/internal/platform/plugincaps"
+	"github.com/LinearBits/linear-erp/internal/platform/rulehooks"
 	"github.com/LinearBits/linear-erp/internal/platform/tenant"
 )
 
@@ -137,6 +137,8 @@ func (p *payrollRunPort) returnPayslipPayment(ctx context.Context, scope tenant.
 	if paidOn != "" && booked < paidOn {
 		return none, apperr.Validation("the money cannot come back before it was paid (" + paidOn + ")")
 	}
+	// The money is back already: from here on no rule of the company has a say.
+	ctx = rulehooks.Settled(ctx)
 	if err := p.unsettleCommission(ctx, scope, reopened); err != nil {
 		return none, err
 	}
@@ -157,7 +159,7 @@ func (p *payrollRunPort) returnPayslipPayment(ctx context.Context, scope tenant.
 	if err != nil {
 		return none, err
 	}
-	if _, err := crud.Create(ctx, payrolltypes.EntityPayrollPayment, map[string]any{
+	if _, err := createRecord(ctx, crud, payrolltypes.EntityPayrollPayment, map[string]any{
 		"id": req.ReturnID, "tenant_id": scope.TenantID, "company_id": scope.CompanyID, "payroll_run_id": runID,
 		"kind": payrolltypes.PaymentKindReturn, "method": method, "amount": amount, "payment_date": booked,
 		"payment_account_id": account, "payslip_count": 1, "journal_id": optionalJournalID(journalID),
@@ -165,10 +167,10 @@ func (p *payrollRunPort) returnPayslipPayment(ctx context.Context, scope tenant.
 	}); err != nil {
 		return none, err
 	}
-	if err := p.reopenPayslips(ctx, scope, runID, reopened); err != nil {
+	if err := p.reopenPayslips(ctx, reopened); err != nil {
 		return none, err
 	}
-	if err := p.moveReturnedRun(ctx, scope, run, status, next); err != nil {
+	if err := p.moveReturnedRun(ctx, run, status, next); err != nil {
 		return none, err
 	}
 	return payrolltypes.PayslipPaymentFailedResult{ReturnID: req.ReturnID, PayrollRunID: runID, RunStatus: next, Amount: amount, JournalEntryID: journalID}, nil
@@ -188,17 +190,12 @@ func paidBeforePaymentsWereKept(run map[string]any, payments []map[string]any) (
 	return conv.FirstString(run, "payment_account_id"), payrolltypes.PaymentMethodBank, dateOnly(run["payment_date"])
 }
 
-func (p *payrollRunPort) reopenPayslips(ctx context.Context, scope tenant.Scope, runID string, slips []map[string]any) error {
+func (p *payrollRunPort) reopenPayslips(ctx context.Context, slips []map[string]any) error {
 	for _, slip := range slips {
-		id := conv.FirstString(slip, "id")
-		if _, err := p.crud.Update(ctx, "Payslip", id, map[string]any{"status": payslipFinalized, "payroll_payment_id": nil, "paid_on": nil}); err != nil {
+		if _, err := updateRecord(ctx, p.crud, payrolltypes.EntityPayslip, slip, map[string]any{
+			"status": payslipFinalized, "payroll_payment_id": nil, "paid_on": nil,
+		}); err != nil {
 			return err
-		}
-		if err := events.PublishDomainEvent(ctx, nil, p.outbox, events.EntityStatusChanged, scope.TenantID, scope.CompanyID, id, "Payslip",
-			events.MarkRecordChange(map[string]any{
-				"payroll_run_id": runID, "employee_id": conv.FirstString(slip, "employee_id"), "status": payslipFinalized,
-			}, events.RecordUpdated, payslipPaid, payslipFinalized)); err != nil {
-			return fmt.Errorf("enqueue payslip status change for %s: %w", id, err)
 		}
 	}
 	return nil
@@ -206,18 +203,15 @@ func (p *payrollRunPort) reopenPayslips(ctx context.Context, scope tenant.Scope,
 
 // moveReturnedRun takes the run back to partially paid, or to approved once no
 // payment of it stands.
-func (p *payrollRunPort) moveReturnedRun(ctx context.Context, scope tenant.Scope, run map[string]any, from, to string) error {
+func (p *payrollRunPort) moveReturnedRun(ctx context.Context, run map[string]any, from, to string) error {
 	if from == to {
 		return nil
 	}
-	runID := conv.FirstString(run, "id")
 	patch := map[string]any{"status": to}
 	if to == runApproved {
 		patch["payment_date"], patch["payment_account_id"] = nil, nil
 		patch["payment_account_reference"], patch["payment_journal_id"] = nil, nil
 	}
-	if _, err := p.crud.Update(ctx, payrolltypes.EntityPayrollRun, runID, patch); err != nil {
-		return err
-	}
-	return publishRunMove(ctx, p.outbox, events.EntityStatusChanged, scope.TenantID, scope.CompanyID, runID, run, from, to, nil)
+	_, err := updateRecord(ctx, p.crud, payrolltypes.EntityPayrollRun, run, patch)
+	return err
 }

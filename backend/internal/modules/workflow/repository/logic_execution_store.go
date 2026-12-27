@@ -13,23 +13,24 @@ import (
 	"github.com/LinearBits/linear-erp/internal/platform/tenant"
 )
 
-func (s *LogicStore) CreateLogicExecution(ctx context.Context, ex *LogicExecution) error {
-	const q = `INSERT INTO logic_executions
-		(id, tenant_id, company_id, logic_key, workflow_id, decision_table_id,
-		 status, input, output, error, trace, duration_ms, created_at)
-		VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13)`
-	scope := tenant.FromContext(ctx)
-	_, err := s.querier(ctx).Exec(ctx, q,
-		ex.ID, scope.TenantID, scope.CompanyID, ex.LogicKey,
-		nullable(ex.WorkflowID), nullable(ex.DecisionTableID),
-		ex.Status, ex.Input, nullableJSON(ex.Output), nullable(ex.Error),
-		nullableJSON(ex.Trace), ex.DurationMs, ex.CreatedAt,
-	)
-	if err != nil {
-		logWorkflowRepoInfra(ctx, "workflow.repo.logic_execution.insert_logic_execution_failed", "workflow.repository.LogicStore.CreateLogicExecution", "exec", err)
-		return fmt.Errorf("insert logic execution: %w", err)
+// logicExecutionColumns are the columns of a run in the order they are written
+// and read.
+const logicExecutionColumns = `id, logic_key, workflow_id, decision_table_id, status,
+	input, output, error, trace, duration_ms, created_at, entity_type, entity_id`
+
+const logicExecutionColumnCount = 13
+
+func logicExecutionValues(ex *LogicExecution) []any {
+	return []any{
+		ex.ID, ex.LogicKey, nullable(ex.WorkflowID), nullable(ex.DecisionTableID), ex.Status,
+		ex.Input, nullableJSON(ex.Output), nullable(ex.Error), nullableJSON(ex.Trace), ex.DurationMs, ex.CreatedAt,
+		nullable(ex.EntityType), nullable(ex.EntityID),
 	}
-	return nil
+}
+
+// CreateLogicExecution keeps one run of a rule.
+func (s *LogicStore) CreateLogicExecution(ctx context.Context, ex *LogicExecution) error {
+	return s.CreateLogicExecutionsBatch(ctx, []*LogicExecution{ex})
 }
 
 // CreateLogicExecutionsBatch inserts multiple logic_executions rows belonging
@@ -38,32 +39,21 @@ func (s *LogicStore) CreateLogicExecutionsBatch(ctx context.Context, executions 
 	if len(executions) == 0 {
 		return nil
 	}
-	if len(executions) == 1 {
-		return s.CreateLogicExecution(ctx, executions[0])
-	}
 	scope := tenant.FromContext(ctx)
-	const cols = 13
 	var b strings.Builder
-	b.Grow(180 + len(executions)*48)
-	b.WriteString(`INSERT INTO logic_executions
-		(id, tenant_id, company_id, logic_key, workflow_id, decision_table_id,
-		 status, input, output, error, trace, duration_ms, created_at)
-		VALUES `)
-	args := make([]any, 0, len(executions)*cols)
+	b.WriteString(`INSERT INTO logic_executions (tenant_id, company_id, ` + logicExecutionColumns + `) VALUES `)
+	args := make([]any, 0, 2+len(executions)*logicExecutionColumnCount)
+	args = append(args, scope.TenantID, scope.CompanyID)
 	for i, ex := range executions {
 		if i > 0 {
 			b.WriteByte(',')
 		}
-		base := i * cols
-		fmt.Fprintf(&b, "($%d,$%d,$%d,$%d,$%d,$%d,$%d,$%d,$%d,$%d,$%d,$%d,$%d)",
-			base+1, base+2, base+3, base+4, base+5, base+6, base+7,
-			base+8, base+9, base+10, base+11, base+12, base+13)
-		args = append(args,
-			ex.ID, scope.TenantID, scope.CompanyID, ex.LogicKey,
-			nullable(ex.WorkflowID), nullable(ex.DecisionTableID),
-			ex.Status, ex.Input, nullableJSON(ex.Output), nullable(ex.Error),
-			nullableJSON(ex.Trace), ex.DurationMs, ex.CreatedAt,
-		)
+		b.WriteString("($1,$2")
+		for _, value := range logicExecutionValues(ex) {
+			args = append(args, value)
+			fmt.Fprintf(&b, ",$%d", len(args))
+		}
+		b.WriteByte(')')
 	}
 	if _, err := s.querier(ctx).Exec(ctx, b.String(), args...); err != nil {
 		logWorkflowRepoInfra(ctx, "workflow.repo.logic_execution.insert_logic_execution_batch_failed", "workflow.repository.LogicStore.CreateLogicExecutionsBatch", "exec", err)
@@ -74,42 +64,49 @@ func (s *LogicStore) CreateLogicExecutionsBatch(ctx context.Context, executions 
 
 func scanLogicExecution(row rowScanner) (*LogicExecution, error) {
 	var ex LogicExecution
-	var workflowID, tableID, errText *string
+	var workflowID, tableID, errText, entityType, entityID *string
 	if err := row.Scan(
-		&ex.ID, &ex.LogicKey, &workflowID, &tableID,
-		&ex.Status, &ex.Input, &ex.Output, &errText, &ex.Trace,
-		&ex.DurationMs, &ex.CreatedAt,
+		&ex.ID, &ex.LogicKey, &workflowID, &tableID, &ex.Status,
+		&ex.Input, &ex.Output, &errText, &ex.Trace, &ex.DurationMs, &ex.CreatedAt,
+		&entityType, &entityID,
 	); err != nil {
 		return nil, err
 	}
-	if workflowID != nil {
-		ex.WorkflowID = *workflowID
-	}
-	if tableID != nil {
-		ex.DecisionTableID = *tableID
-	}
-	if errText != nil {
-		ex.Error = *errText
-	}
+	ex.WorkflowID, ex.DecisionTableID, ex.Error = said(workflowID), said(tableID), said(errText)
+	ex.EntityType, ex.EntityID = said(entityType), said(entityID)
 	return &ex, nil
+}
+
+func said(text *string) string {
+	if text == nil {
+		return ""
+	}
+	return *text
 }
 
 // ListLogicExecutions returns recent executions for a logic key (newest first).
 func (s *LogicStore) ListLogicExecutions(ctx context.Context, logicKey string, limit int) ([]LogicExecution, error) {
+	return s.listLogicExecutions(ctx, "logic_key = $4", limit, logicKey)
+}
+
+// ListRecordDecisions returns the recent decisions about one record, whichever
+// rule made them (newest first).
+func (s *LogicStore) ListRecordDecisions(ctx context.Context, entityType, entityID string, limit int) ([]LogicExecution, error) {
+	return s.listLogicExecutions(ctx, "entity_type = $4 AND entity_id = $5", limit, entityType, entityID)
+}
+
+func (s *LogicStore) listLogicExecutions(ctx context.Context, where string, limit int, args ...any) ([]LogicExecution, error) {
 	ctx = postgres.ReadQueryCtx(ctx, s.pool)
 	if limit <= 0 || limit > 200 {
 		limit = 50
 	}
 	scope := tenant.FromContext(ctx)
-	const q = `SELECT id, logic_key, workflow_id, decision_table_id, status,
-		input, output, error, trace, duration_ms, created_at
-		FROM logic_executions
-		WHERE tenant_id = $1 AND company_id = $2 AND logic_key = $3
-		ORDER BY created_at DESC
-		LIMIT $4`
-	rows, err := s.querier(ctx).Query(ctx, q, scope.TenantID, scope.CompanyID, logicKey, limit)
+	q := "SELECT " + logicExecutionColumns + " FROM logic_executions" +
+		" WHERE tenant_id = $1 AND company_id = $2 AND " + where +
+		" ORDER BY created_at DESC LIMIT $3"
+	rows, err := s.querier(ctx).Query(ctx, q, append([]any{scope.TenantID, scope.CompanyID, limit}, args...)...)
 	if err != nil {
-		logWorkflowRepoInfra(ctx, "workflow.repo.logic_execution.list_logic_executions_failed", "workflow.repository.LogicStore.ListLogicExecutions", "query", err)
+		logWorkflowRepoInfra(ctx, "workflow.repo.logic_execution.list_logic_executions_failed", "workflow.repository.LogicStore.listLogicExecutions", "query", err)
 		return nil, fmt.Errorf("list logic executions: %w", err)
 	}
 	defer rows.Close()
@@ -117,13 +114,13 @@ func (s *LogicStore) ListLogicExecutions(ctx context.Context, logicKey string, l
 	for rows.Next() {
 		ex, err := scanLogicExecution(rows)
 		if err != nil {
-			logWorkflowRepoInfra(ctx, "workflow.repo.logic_execution.listlogicexecutions_failed", "workflow.repository.LogicStore.ListLogicExecutions", "scan", err)
+			logWorkflowRepoInfra(ctx, "workflow.repo.logic_execution.listlogicexecutions_failed", "workflow.repository.LogicStore.listLogicExecutions", "scan", err)
 			return nil, err
 		}
 		out = append(out, *ex)
 	}
 	if err := rows.Err(); err != nil {
-		logWorkflowRepoInfra(ctx, "workflow.repo.logic_execution.listlogicexecutions.rows_err", "workflow.repository.LogicStore.ListLogicExecutions", "rows_err", err)
+		logWorkflowRepoInfra(ctx, "workflow.repo.logic_execution.listlogicexecutions.rows_err", "workflow.repository.LogicStore.listLogicExecutions", "rows_err", err)
 		return out, err
 	}
 	return out, nil
@@ -133,10 +130,7 @@ func (s *LogicStore) ListLogicExecutions(ctx context.Context, logicKey string, l
 func (s *LogicStore) GetLogicExecution(ctx context.Context, id string) (*LogicExecution, error) {
 	ctx = postgres.ReadQueryCtx(ctx, s.pool)
 	scope := tenant.FromContext(ctx)
-	const q = `SELECT id, logic_key, workflow_id, decision_table_id, status,
-		input, output, error, trace, duration_ms, created_at
-		FROM logic_executions
-		WHERE id = $1 AND tenant_id = $2 AND company_id = $3`
+	const q = "SELECT " + logicExecutionColumns + " FROM logic_executions WHERE id = $1 AND tenant_id = $2 AND company_id = $3"
 	ex, err := scanLogicExecution(s.querier(ctx).QueryRow(ctx, q, id, scope.TenantID, scope.CompanyID))
 	if errors.Is(err, pgx.ErrNoRows) {
 		return nil, NotFound()

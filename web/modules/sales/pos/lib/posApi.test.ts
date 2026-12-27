@@ -3,7 +3,6 @@ import { ErpApiError } from '@erp-platform/api/http';
 import {
   acceptedTenders,
   closeTill,
-  evaluateCartPromotions,
   fetchTillSummary,
   giftCardBalance,
   giftCardsOnSale,
@@ -53,9 +52,18 @@ describe('lookupCode', () => {
 describe('acceptedTenders', () => {
   it('fails with no connection, so the till keeps the ways to pay it already knew', async () => {
     api.call.mockResolvedValueOnce({
-      company_settings: { accepted_tenders: { mobile_payment: true, card: false } },
+      company_settings: {
+        accepted_tenders: { mobile_payment: true, card: false },
+        credit_rule: true,
+        sale_rule: true,
+      },
     });
-    expect(await acceptedTenders('r-1')).toMatchObject({ mobilePayment: true, card: false });
+    expect(await acceptedTenders('r-1')).toMatchObject({
+      mobilePayment: true,
+      card: false,
+      creditRule: true,
+      saleRule: true,
+    });
     api.call.mockRejectedValueOnce(new ErpApiError('no connection', 0));
     await expect(acceptedTenders('r-1')).rejects.toThrow('no connection');
   });
@@ -147,6 +155,21 @@ describe('closeTill', () => {
       },
     });
   });
+
+  it('sends the second count and an approval for either till, and reads the warning back', async () => {
+    api.call.mockResolvedValue({ session: { id: 's1' }, warning: 'Short twice this week' });
+    for (const forColleague of [false, true]) {
+      await expect(
+        closeTill({ ...count, forColleague, recountConfirmed: true, approvalToken: 'tok' }),
+      ).resolves.toBe('Short twice this week');
+      expect(api.call.mock.lastCall?.[1]).toMatchObject({
+        recount_confirmed: true,
+        approval_token: 'tok',
+      });
+    }
+    api.call.mockResolvedValue({ session: { id: 's1' } });
+    await expect(closeTill({ ...count, forColleague: false })).resolves.toBe('');
+  });
 });
 
 describe('gift card lookups', () => {
@@ -206,41 +229,5 @@ describe('loyaltyBalance', () => {
     // The server leaves a zero rate out: still no value, never a 0.01 default.
     api.request.mockResolvedValueOnce({ total_points: 500, status: 'active' });
     expect(await loyaltyBalance('cust-1')).toMatchObject({ redemptionRate: 0 });
-  });
-});
-
-describe('evaluateCartPromotions', () => {
-  it('reads how much of the promotions the server places on each line', async () => {
-    api.call.mockResolvedValueOnce({
-      total_discount: 47,
-      applied_promotions: [
-        {
-          promotion_id: 'feet',
-          discount: 7,
-          lines: [
-            { index: 0, discount: 6 },
-            { index: 2, discount: 1 },
-          ],
-        },
-        {
-          promotion_id: 'shirts',
-          discount: 40,
-          lines: [
-            { index: 1, discount: 40 },
-            { index: 9, discount: 5 },
-          ],
-        },
-      ],
-    });
-    const res = await evaluateCartPromotions({
-      total: 150,
-      items: [
-        { productId: 'shoes', quantity: 1, unitPrice: 60 },
-        { productId: 'shirt', quantity: 2, unitPrice: 40 },
-        { productId: 'socks', quantity: 1, unitPrice: 10 },
-      ],
-    });
-    expect(res.lineDiscounts).toEqual([6, 40, 1]);
-    expect(res.totalDiscount).toBe(47);
   });
 });

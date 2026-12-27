@@ -29,7 +29,7 @@ func (s *Service) ownerSeesEventRecord(ctx context.Context, ownerID, entityType,
 		UserID: ownerID, TenantID: scope.TenantID, CompanyID: scope.CompanyID,
 	})
 	if err != nil {
-		// ownerMayViewRecords has said so; the run meets the ERP's own gates,
+		// ownerHolds has said so; the run meets the ERP's own gates,
 		// which refuse an owner who is gone.
 		return ""
 	}

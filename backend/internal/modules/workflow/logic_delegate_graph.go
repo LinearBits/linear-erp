@@ -14,8 +14,8 @@ func extractGraphOutputs(exec *wftypes.WorkflowExecution) (zenOut, logicOut map[
 	return workflowgraph.ExtractOutputs(exec)
 }
 
-func nodeExecutionTrace(exec *wftypes.WorkflowExecution) []map[string]any {
-	return workflowgraph.NodeExecutionTrace(exec)
+func nodeExecutionTrace(logicKey string, exec *wftypes.WorkflowExecution) []map[string]any {
+	return workflowgraph.NodeExecutionTrace(logicKey, exec)
 }
 
 func catalogUsesGraph(logicKey string) bool {

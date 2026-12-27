@@ -28,6 +28,7 @@
     "employee.terminated",
     "entity.archived",
     "entity.created",
+    "entity.deleted",
     "entity.restored",
     "entity.status_changed",
     "entity.updated",
@@ -558,6 +559,22 @@
       "creatable": true,
       "updatable": true,
       "deletable": true
+    },
+    {
+      "type": "EndOfDaySnapshot",
+      "module": "pos",
+      "readable": true,
+      "creatable": false,
+      "updatable": false,
+      "deletable": false
+    },
+    {
+      "type": "EntityRevisions",
+      "module": "system",
+      "readable": true,
+      "creatable": false,
+      "updatable": false,
+      "deletable": false
     },
     {
       "type": "Event",
@@ -1718,22 +1735,6 @@
       "creatable": false,
       "updatable": false,
       "deletable": false
-    },
-    {
-      "type": "endofdaysnapshot",
-      "module": "pos",
-      "readable": true,
-      "creatable": false,
-      "updatable": false,
-      "deletable": false
-    },
-    {
-      "type": "entityrevisions",
-      "module": "system",
-      "readable": true,
-      "creatable": false,
-      "updatable": false,
-      "deletable": false
     }
   ],
   "recordTriggerEntityTypes": [
@@ -1788,6 +1789,7 @@
     "EmployeeLoanEntry",
     "EmployeeSalaryComponent",
     "EmploymentContract",
+    "EndOfDaySnapshot",
     "Event",
     "EventSession",
     "ExchangeRate",
@@ -1863,6 +1865,7 @@
     "Return",
     "RmaItem",
     "RmaRequest",
+    "Role",
     "SalaryComponent",
     "Sale",
     "SaleItem",
@@ -1906,22 +1909,35 @@
     "TrainingEnrollment",
     "TransactionLedger",
     "UnitOfMeasure",
+    "User",
+    "UserRole",
     "Vendor",
     "VendorContract",
     "VendorItem",
     "VendorQuotation",
     "Warehouse",
     "Webhook",
-    "WithholdingType",
-    "endofdaysnapshot"
+    "WithholdingType"
   ],
   "recordActions": {
     "Appointment": [
+      {
+        "action": "apply_cancellation",
+        "reason": "optional"
+      },
       {
         "action": "bill_booking"
       },
       {
         "action": "cancel_booking",
+        "reason": "optional"
+      },
+      {
+        "action": "cancel_booking_for_customer",
+        "reason": "optional"
+      },
+      {
+        "action": "close_cancellation",
         "reason": "optional"
       },
       {
@@ -1931,12 +1947,54 @@
         "action": "confirm_booking"
       },
       {
+        "action": "forgive_cancellation",
+        "reason": "optional"
+      },
+      {
         "action": "mark_no_show"
+      },
+      {
+        "action": "reopen_cancellation",
+        "reason": "optional"
+      }
+    ],
+    "ApprovalWorkflow": [
+      {
+        "action": "approved",
+        "reason": "optional"
+      },
+      {
+        "action": "cancelled",
+        "reason": "optional"
+      },
+      {
+        "action": "rejected",
+        "reason": "optional"
       }
     ],
     "B2bContract": [
       {
         "action": "activate"
+      },
+      {
+        "action": "terminate",
+        "reason": "required"
+      }
+    ],
+    "BankSignOff": [
+      {
+        "action": "reopen",
+        "reason": "required"
+      }
+    ],
+    "Batch": [
+      {
+        "action": "hold",
+        "reason": "optional"
+      },
+      {
+        "action": "release",
+        "reason": "optional"
       }
     ],
     "Budget": [
@@ -1960,14 +2018,65 @@
         "action": "lock"
       }
     ],
+    "CashierSession": [
+      {
+        "action": "force_close_session"
+      }
+    ],
+    "CommissionEntry": [
+      {
+        "action": "approve",
+        "reason": "optional"
+      },
+      {
+        "action": "void",
+        "reason": "required"
+      }
+    ],
     "Customer": [
       {
         "action": "approve_credit_limit",
         "reason": "optional"
       },
       {
+        "action": "end_page_visits"
+      },
+      {
         "action": "reject_credit_limit",
         "reason": "required"
+      },
+      {
+        "action": "send_page_link"
+      }
+    ],
+    "CustomerCampaign": [
+      {
+        "action": "start"
+      },
+      {
+        "action": "stop"
+      }
+    ],
+    "CustomerEnquiry": [
+      {
+        "action": "convert"
+      },
+      {
+        "action": "lost",
+        "reason": "optional"
+      },
+      {
+        "action": "open",
+        "reason": "optional"
+      },
+      {
+        "action": "won",
+        "reason": "optional"
+      }
+    ],
+    "CustomerSegment": [
+      {
+        "action": "refresh"
       }
     ],
     "CustomerSubscription": [
@@ -1988,6 +2097,17 @@
     "DepreciationSchedule": [
       {
         "action": "activate"
+      },
+      {
+        "action": "post_entry"
+      }
+    ],
+    "Employee": [
+      {
+        "action": "close_access"
+      },
+      {
+        "action": "remove_till_access"
       }
     ],
     "EmployeeDocument": [
@@ -2019,6 +2139,12 @@
         "reason": "required"
       }
     ],
+    "EmployeeLoanEntry": [
+      {
+        "action": "reverse",
+        "reason": "required"
+      }
+    ],
     "Event": [
       {
         "action": "cancel",
@@ -2043,7 +2169,8 @@
         "reason": "optional"
       },
       {
-        "action": "cancel"
+        "action": "cancel",
+        "reason": "optional"
       },
       {
         "action": "reimburse"
@@ -2077,6 +2204,40 @@
         "reason": "required"
       }
     ],
+    "FixedAsset": [
+      {
+        "action": "acquire"
+      },
+      {
+        "action": "dispose",
+        "reason": "optional"
+      }
+    ],
+    "ForecastModel": [
+      {
+        "action": "publish"
+      },
+      {
+        "action": "train"
+      }
+    ],
+    "FundTransfer": [
+      {
+        "action": "void",
+        "reason": "required"
+      }
+    ],
+    "ImportHistory": [
+      {
+        "action": "cancel"
+      },
+      {
+        "action": "start"
+      },
+      {
+        "action": "undo"
+      }
+    ],
     "Invoice": [
       {
         "action": "approve_bill",
@@ -2084,6 +2245,9 @@
       },
       {
         "action": "cancel"
+      },
+      {
+        "action": "make_e_invoice"
       },
       {
         "action": "reject_bill",
@@ -2096,6 +2260,15 @@
     "IssuedTicket": [
       {
         "action": "redeem"
+      },
+      {
+        "action": "void",
+        "reason": "required"
+      }
+    ],
+    "JobApplication": [
+      {
+        "action": "hire"
       }
     ],
     "JournalEntry": [
@@ -2113,6 +2286,15 @@
       {
         "action": "reverse",
         "reason": "optional"
+      },
+      {
+        "action": "stop_recurrence"
+      }
+    ],
+    "LandedCost": [
+      {
+        "action": "reverse",
+        "reason": "required"
       }
     ],
     "LeaveRequest": [
@@ -2142,7 +2324,39 @@
         "reason": "required"
       }
     ],
+    "OpeningBalance": [
+      {
+        "action": "discard"
+      },
+      {
+        "action": "reverse",
+        "reason": "required"
+      }
+    ],
+    "POSKitchenTicket": [
+      {
+        "action": "bump"
+      },
+      {
+        "action": "cancelled"
+      },
+      {
+        "action": "in_prep"
+      },
+      {
+        "action": "ready"
+      },
+      {
+        "action": "recall"
+      },
+      {
+        "action": "served"
+      }
+    ],
     "Payment": [
+      {
+        "action": "apply_to_open_invoices"
+      },
       {
         "action": "approve_customer_refund",
         "reason": "optional"
@@ -2202,6 +2416,18 @@
         "reason": "required"
       }
     ],
+    "PerformanceReview": [
+      {
+        "action": "approve"
+      },
+      {
+        "action": "reject",
+        "reason": "required"
+      },
+      {
+        "action": "submit"
+      }
+    ],
     "Promotion": [
       {
         "action": "cancel"
@@ -2233,6 +2459,9 @@
         "reason": "optional"
       },
       {
+        "action": "email"
+      },
+      {
         "action": "reject",
         "reason": "required"
       },
@@ -2242,6 +2471,20 @@
       },
       {
         "action": "submit",
+        "reason": "optional"
+      }
+    ],
+    "PurchaseRequest": [
+      {
+        "action": "cancel",
+        "reason": "optional"
+      },
+      {
+        "action": "decline",
+        "reason": "optional"
+      },
+      {
+        "action": "reopen",
         "reason": "optional"
       }
     ],
@@ -2280,6 +2523,10 @@
       },
       {
         "action": "mark_no_show"
+      },
+      {
+        "action": "waive_deposit",
+        "reason": "required"
       }
     ],
     "RmaRequest": [
@@ -2316,6 +2563,9 @@
     ],
     "SalesOrder": [
       {
+        "action": "apply_deposits"
+      },
+      {
         "action": "approve",
         "reason": "optional"
       },
@@ -2326,8 +2576,24 @@
         "action": "confirm"
       },
       {
+        "action": "invoice"
+      },
+      {
         "action": "reject",
         "reason": "required"
+      }
+    ],
+    "Schedule": [
+      {
+        "action": "cancel"
+      },
+      {
+        "action": "publish"
+      }
+    ],
+    "Shift": [
+      {
+        "action": "cancel"
       }
     ],
     "StockAdjustment": [
@@ -2349,8 +2615,14 @@
         "action": "cancel"
       },
       {
+        "action": "complete"
+      },
+      {
         "action": "reject",
         "reason": "required"
+      },
+      {
+        "action": "reopen"
       }
     ],
     "StockTransfer": [
@@ -2382,6 +2654,24 @@
         "action": "complete"
       }
     ],
+    "TaxPayment": [
+      {
+        "action": "reverse",
+        "reason": "required"
+      }
+    ],
+    "TaxReport": [
+      {
+        "action": "approve"
+      },
+      {
+        "action": "reopen",
+        "reason": "required"
+      },
+      {
+        "action": "submit"
+      }
+    ],
     "Ticket": [
       {
         "action": "close",
@@ -2393,6 +2683,11 @@
       {
         "action": "resolve",
         "reason": "optional"
+      }
+    ],
+    "TicketComment": [
+      {
+        "action": "resend_reply"
       }
     ],
     "Timesheet": [
@@ -2412,12 +2707,43 @@
         "action": "submit"
       }
     ],
+    "TrainingEnrollment": [
+      {
+        "action": "cancel"
+      },
+      {
+        "action": "complete"
+      },
+      {
+        "action": "start"
+      }
+    ],
+    "User": [
+      {
+        "action": "delete"
+      }
+    ],
+    "UserRole": [
+      {
+        "action": "revoke"
+      }
+    ],
     "Vendor": [
       {
         "action": "activate"
       },
       {
         "action": "suspend"
+      }
+    ],
+    "Webhook": [
+      {
+        "action": "delete"
+      }
+    ],
+    "WebhookLog": [
+      {
+        "action": "retry"
       }
     ]
   }

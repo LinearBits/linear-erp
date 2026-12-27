@@ -25,6 +25,15 @@ export function useRegisteredModules(): readonly PlatformModule[] {
   return useContext(ErpRegistryContext).modules;
 }
 
+/** Where people find the parts of the ERP that have no app of their own. */
+const PARTS: Readonly<Record<string, string>> = {
+  apikeys: 'People and access',
+  attachments: 'Files on records',
+  auth: 'People and access',
+  invitations: 'People and access',
+  system: 'Settings',
+};
+
 /** The title of the app that owns a backend module code (`hr`, `edge_functions`). */
 export function useModuleTitle(): (code: string) => string {
   const { modules } = useContext(ErpRegistryContext);
@@ -34,7 +43,7 @@ export function useModuleTitle(): (code: string) => string {
       const owner =
         modules.find((mod) => mod.id === id) ??
         modules.find((mod) => moduleBackendCodes(mod).includes(code));
-      return owner?.title ?? humanize(code);
+      return owner?.title ?? PARTS[code] ?? humanize(code);
     },
     [modules],
   );

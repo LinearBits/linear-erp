@@ -76,6 +76,15 @@ func NormalizeTicketUpdate(_ context.Context, data map[string]any) error {
 	return entityplugin.NormalizeStatusRule(data, ticketStatusRule, true)
 }
 
+// NormalizeTicketChange validates a change to a stored ticket and gives it the
+// targets of the company's own SLA rule for what it becomes.
+func (s *Service) NormalizeTicketChange(ctx context.Context, id string, data map[string]any) error {
+	if err := NormalizeTicketUpdate(ctx, data); err != nil {
+		return err
+	}
+	return s.refreshSLA(ctx, id, data)
+}
+
 // requireOpenOnCreate rejects a ticket opened already pending, resolved or closed.
 // Those statuses are reached through escalate, resolve and close.
 func requireOpenOnCreate(data map[string]any) error {

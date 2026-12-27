@@ -7,6 +7,7 @@ import (
 
 	"github.com/LinearBits/linear-erp/internal/pkg/pgerr"
 	"github.com/LinearBits/linear-erp/internal/platform/plugincaps"
+	"github.com/LinearBits/linear-erp/internal/platform/rulehooks"
 )
 
 // defaultLeaveTypes let staff ask for leave from a new company's first day.
@@ -29,7 +30,7 @@ func SeedDefaultLeaveTypes(ctx context.Context, repo plugincaps.CRUDPort, tenant
 		return err
 	}
 	for _, leave := range defaultLeaveTypes {
-		_, err := repo.Create(ctx, "LeaveType", map[string]any{
+		err := createRecord(rulehooks.Settled(ctx), repo, "LeaveType", map[string]any{
 			"id": uuid.NewString(), "tenant_id": tenantID, "company_id": companyID,
 			"name": leave.name, "description": leave.description,
 			"days_per_year": leave.days, "is_paid": true, "is_active": true,

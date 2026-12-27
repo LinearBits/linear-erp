@@ -43,7 +43,7 @@ func RegisterFunctions(registry *functions.Registry, svc *Service) {
 	functions.RegisterTyped(registry, "getRmaSource", svc.GetRmaSource,
 		functions.WithPermission("rmarequest", plugincaps.ActionView), functions.WithReadOnly())
 	functions.RegisterTyped(registry, "createRmaFromDocument", svc.CreateFromDocument,
-		functions.WithPermission("rmarequest", plugincaps.ActionCreate))
+		functions.WithPermission("rmarequest", plugincaps.ActionCreate), functions.WithoutRecord())
 	functions.RegisterTyped(registry, "linkRmaDocument", svc.LinkDocument, edit)
 	functions.RegisterTyped(registry, "receiveRmaRequest", svc.Receive, edit)
 	functions.RegisterTyped(registry, "settleRmaRequest", svc.Settle, edit)

@@ -47,33 +47,128 @@ func cancellationStatus(row map[string]any) string {
 	return strings.ToLower(strings.TrimSpace(conv.AsString(row["cancellation_status"])))
 }
 
-// recordCancellationTerms keeps what the rule asks: the fee, for a booking
-// nobody billed yet, and the part that goes back of one that was. Both stay on
-// the booking, as an invoice can still be voided before staff settle it.
-func (s *Service) recordCancellationTerms(ctx context.Context, data, out map[string]any) error {
-	fee, hasFee := logicinvoke.FloatOutput(out, "cancellation_fee")
-	refund, hasRefund := logicinvoke.FloatOutput(out, "refund_percent")
+// Where a booking's raw_payload keeps what the rule said when it was called
+// off, and what it said about a customer's late move before that.
+const (
+	saidField     = "cancellation_policy"
+	lateMoveField = "late_move"
+)
+
+// cancellationTerms is what giving up a booking's time costs the customer.
+type cancellationTerms struct {
+	// refund is the percent that goes back of what was billed.
+	refund float64
+	// fee is the fee the rule names.
+	fee float64
+	// owed is what a booking nobody billed owes: the fee, or without one the
+	// part of the price that would not go back.
+	owed   float64
+	reason string
+	// lateMove: an earlier move of the customer's asks this.
+	lateMove bool
+}
+
+// termsOf reads what the rule asks of a booking, nil when it asks nothing.
+func (s *Service) termsOf(ctx context.Context, data map[string]any, answer *cancellationAnswer) (*cancellationTerms, error) {
+	fee, hasFee := logicinvoke.FloatOutput(answer.out, "cancellation_fee")
+	refund, hasRefund := logicinvoke.FloatOutput(answer.out, "refund_percent")
 	if !hasFee && !hasRefund {
-		return nil
+		return nil, nil
 	}
 	if !hasRefund {
 		refund = 100
 	}
 	currency, err := s.bookingCurrency(ctx, data)
 	if err != nil {
-		return err
+		return nil, err
 	}
-	fee, refund = money.Round(math.Max(fee, 0), money.Decimals(currency)), math.Min(math.Max(refund, 0), 100)
-	billed := alreadyBilled(data) != nil
-	if !billed && fee <= 0 {
+	d := money.Decimals(currency)
+	terms := &cancellationTerms{refund: math.Min(math.Max(refund, 0), 100), fee: money.Round(math.Max(fee, 0), d)}
+	terms.owed = terms.fee
+	if !hasFee {
+		terms.owed = money.Round(answer.amount*(100-terms.refund)/100, d)
+	}
+	terms.reason, _ = logicinvoke.StringOutput(answer.out, "reason")
+	return terms, nil
+}
+
+// lateMoveOf is what the customer's late move of the booking costs once it is
+// called off, nil when there was none.
+func lateMoveOf(appt map[string]any) *cancellationTerms {
+	payload, _ := conv.JSONObject(appt["raw_payload"])
+	kept, _ := payload[lateMoveField].(map[string]any)
+	if kept == nil {
 		return nil
 	}
-	data["cancellation_fee"], data["cancellation_refund_percent"] = fee, refund
+	return &cancellationTerms{
+		refund: conv.ToFloat64(kept["refund_percent"]), fee: conv.ToFloat64(kept["cancellation_fee"]), owed: conv.ToFloat64(kept["owed"]),
+		reason: conv.AsString(kept["reason"]), lateMove: true,
+	}
+}
+
+func (t *cancellationTerms) costs() bool { return t != nil && (t.owed > 0 || t.refund < 100) }
+
+// open reports whether staff would have a fee or a refund to decide.
+func (t *cancellationTerms) open(appt map[string]any) bool {
+	if t == nil {
+		return false
+	}
+	if alreadyBilled(appt) != nil {
+		return t.refund > 0
+	}
+	return t.owed > 0
+}
+
+// orStricter is t, with whatever other asks beyond it.
+func (t *cancellationTerms) orStricter(other *cancellationTerms) *cancellationTerms {
+	switch {
+	case other == nil:
+		return t
+	case t == nil:
+		return other
+	}
+	out := *t
+	if other.refund < t.refund || other.owed > t.owed || other.fee > t.fee {
+		out.reason, out.lateMove = other.reason, other.lateMove
+	}
+	out.refund, out.fee, out.owed = math.Min(t.refund, other.refund), math.Max(t.fee, other.fee), math.Max(t.owed, other.owed)
+	return &out
+}
+
+func (t *cancellationTerms) said() map[string]any {
+	out := map[string]any{"refund_percent": t.refund, "cancellation_fee": t.fee, "owed": t.owed}
+	if t.reason != "" {
+		out["reason"] = t.reason
+	}
+	if t.lateMove {
+		out["moved_late"] = true
+	}
+	return out
+}
+
+// record puts on the booking what is asked of it: the fee, for one nobody
+// billed yet, and the part that goes back of one that was. Both stay on it, as
+// an invoice can still be voided before staff settle it.
+func (t *cancellationTerms) record(data map[string]any) {
+	billed, fee := alreadyBilled(data) != nil, t.owed
+	if billed {
+		fee = t.fee
+	}
+	if !billed && fee <= 0 {
+		return
+	}
+	data["cancellation_fee"], data["cancellation_refund_percent"] = fee, t.refund
 	data["cancellation_status"] = cancellationOpen
-	if billed && refund <= 0 {
+	if billed && t.refund <= 0 {
 		data["cancellation_status"] = cancellationSettled
 	}
-	return nil
+}
+
+// saidOf is what the rule said when the booking was called off.
+func saidOf(appt map[string]any) map[string]any {
+	payload, _ := conv.JSONObject(appt["raw_payload"])
+	said, _ := payload[saidField].(map[string]any)
+	return said
 }
 
 // bookingCurrency is the currency the booking's invoice is raised in.
@@ -125,7 +220,11 @@ func afterCancellation(appt map[string]any, field string, src plugincaps.Billing
 		switch {
 		case kind == "" && cancellationStatus(appt) == cancellationWaived:
 			delete(patch, "cancellation_status")
-		case fee <= 0:
+		case fee > 0:
+		case conv.ToFloat64(saidOf(appt)["owed"]) > 0:
+			// The rule names no fee: what it would not have given back is owed.
+			patch["cancellation_fee"] = conv.ToFloat64(saidOf(appt)["owed"])
+		default:
 			patch["cancellation_status"] = nil
 		}
 		return patch
@@ -151,7 +250,7 @@ type SettleCancellationRequest struct {
 	ID string `json:"id"`
 	// Outcome is "apply" (what the rule says), "forgive" (the customer pays
 	// nothing), "close" (nothing more is booked) or "reopen" (a closed one is
-	// decided again).
+	// decided again), each also written as in settleOutcomes.
 	Outcome string `json:"outcome"`
 	Reason  string `json:"reason"`
 	// RegisterID and SessionID are the open till a cash refund comes out of.
@@ -185,6 +284,13 @@ type Cancellation struct {
 	SettledNumber string `json:"settled_number,omitempty"`
 	CustomerID    string `json:"customer_id,omitempty"`
 	Note          string `json:"note,omitempty"`
+	// ByRule: the company's cancellation rule asks it, not its no-show fee.
+	// Reason is the reason that rule gives, and LateMove says that the customer
+	// moved the booking late before they called it off, so the terms of that
+	// move count.
+	ByRule   bool   `json:"by_rule,omitempty"`
+	Reason   string `json:"reason,omitempty"`
+	LateMove bool   `json:"late_move,omitempty"`
 }
 
 // GetCancellation reports what a cancelled booking owes without changing it.
@@ -208,6 +314,10 @@ func (s *Service) cancellation(ctx context.Context, appt map[string]any, lock bo
 	}
 	if out.Status == "" {
 		return out, nil
+	}
+	if said := saidOf(appt); said != nil {
+		out.ByRule, out.LateMove = true, conv.ToBool(said["moved_late"])
+		out.Reason = strings.ReplaceAll(conv.AsString(said["reason"]), "_", " ")
 	}
 	var err error
 	if out.Currency, err = s.bookingCurrency(ctx, appt); err != nil {
@@ -288,7 +398,7 @@ func (s *Service) refunds(ctx context.Context) (plugincaps.BookingRefundsPort, e
 // nothing.
 func (s *Service) SettleCancellation(ctx context.Context, req SettleCancellationRequest) (*Cancellation, error) {
 	id, reason := strings.TrimSpace(req.ID), strings.TrimSpace(req.Reason)
-	outcome := strings.ToLower(strings.TrimSpace(req.Outcome))
+	outcome := strings.TrimSuffix(strings.ToLower(strings.TrimSpace(req.Outcome)), settleSuffix)
 	switch outcome {
 	case "apply":
 	case "forgive", "close", "reopen":
@@ -429,7 +539,7 @@ func (s *Service) giveBack(ctx context.Context, data map[string]any, terms *Canc
 			reason = fmt.Sprintf("The customer did not come; %.*f kept as the no-show fee", money.Decimals(terms.Currency), terms.Keep)
 		}
 	}
-	refunded, err := port.RefundBooking(ctx, plugincaps.BookingRefund{
+	refunded, err := port.RefundBooking(savedByAction(ctx, data), plugincaps.BookingRefund{
 		Source: src, AppointmentID: conv.AsString(data["id"]), GiveBack: give, Reason: reason,
 		RegisterID: strings.TrimSpace(req.RegisterID), SessionID: strings.TrimSpace(req.SessionID),
 	})

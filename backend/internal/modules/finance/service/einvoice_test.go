@@ -8,6 +8,7 @@ import (
 	"testing"
 	"time"
 
+	"github.com/LinearBits/linear-erp/internal/domain/events"
 	"github.com/LinearBits/linear-erp/internal/modules/finance/einvoice"
 	"github.com/LinearBits/linear-erp/internal/modules/finance/types" //nolint:depguard
 	"github.com/LinearBits/linear-erp/internal/platform/crud"
@@ -90,7 +91,7 @@ func einvoiceBench(t *testing.T) (*DefaultService, context.Context, *testutil.Mo
 		"address": "1 River Street\nFloor 2", "city": "Cairo", "country": "Egypt", "currency": "EGP", "timezone": "UTC", "email": "hello@nile.test"})
 	mock.Seed("Customer", map[string]any{"id": "cu", "tenant_id": "t1", "company_id": "c1", "full_name": "Ada Ltd", "tax_id": "77", "email": "ada@example.test",
 		"phone": "555", "billing_address": "2 Hill Road", "billing_city": "Nairobi", "country": "Kenya", "postal_code": "00100"})
-	mock.Seed("Product", map[string]any{"id": "tea", "tenant_id": "t1", "company_id": "c1", "sku": "T-1", "barcode": "4006381333931",
+	mock.Seed("Product", map[string]any{"id": "tea", "tenant_id": "t1", "company_id": "c1", "name": "Tea", "sku": "T-1", "barcode": "4006381333931",
 		"item_code": "0902.30", "item_code_list": "hs", "country_of_origin": "India", "is_active": true})
 	prior := crud.DefaultRegistry()
 	crud.SetDefaultRegistryForTest(crud.NewServiceRegistry())
@@ -148,6 +149,9 @@ func TestEInvoiceReadsTheStoredDocument(t *testing.T) {
 		"packs": {issued("e", map[string]any{"items": []any{
 			map[string]any{"product_name": "Tea", "quantity": 24.0, "unit_price": 4.16666667, "pack_quantity": 2.0, "units_per_pack": 12.0, "pack_price": 50.0,
 				"unit_of_measure": "Case", "subtotal": 100.0, "tax_amount": 14.0, "taxes": vat(14)},
+		}}), 0, []lineAmounts{{10000, 0, 10000, 0, 1400}}},
+		"only the product is named": {issued("g", map[string]any{"items": []any{
+			map[string]any{"product_id": "tea", "quantity": 2.0, "unit_price": 50.0, "subtotal": 100.0, "tax_amount": 14.0, "taxes": vat(14)},
 		}}), 0, []lineAmounts{{10000, 0, 10000, 0, 1400}}},
 		"before the split was kept": {issued("f", map[string]any{"items": []any{
 			map[string]any{"product_name": "Tea", "quantity": 2.0, "unit_price": 50.0, "subtotal": 100.0, "tax_amount": 14.0},
@@ -209,8 +213,9 @@ func TestPlainRateIsOnlyOneThatIsSure(t *testing.T) {
 
 func TestEInvoiceStatesOfAProviderThatAnswers(t *testing.T) {
 	svc, ctx, mock, repo := einvoiceBench(t)
-	office := &authority{}
+	office, told := &authority{}, &recordingDrawerOutbox{}
 	svc.einvoices = office
+	crud.DefaultRegistry().SetOutbox(told)
 	make := func(id string, again bool) (*types.EInvoice, error) {
 		return svc.MakeEInvoice(ctx, types.MakeEInvoiceRequest{InvoiceID: id, Again: again})
 	}
@@ -253,6 +258,21 @@ func TestEInvoiceStatesOfAProviderThatAnswers(t *testing.T) {
 	}
 	if len(office.got) != 4 || office.got[3].ID != repo.kept[2].ID || !strings.Contains(string(office.got[3].XML), "78") {
 		t.Fatalf("handed over: %d", len(office.got))
+	}
+	news := map[string][]string{}
+	for _, event := range told.events {
+		change, status := events.RecordChangeOf(event)
+		news[event.EntityID] = append(news[event.EntityID], change+" "+status)
+		if _, whole := event.Payload["content"]; whole || event.Payload["invoice_id"] != "inv-1" {
+			t.Errorf("the workflows are told %v", event.Payload)
+		}
+	}
+	for i, want := range []string{
+		"created ready, updated withdrawn", "created ready, updated rejected, updated withdrawn", "created ready, updated accepted",
+	} {
+		if got := strings.Join(news[repo.kept[i].ID], ", "); got != want {
+			t.Errorf("electronic invoice %d: the workflows are told %q, want %q", i+1, got, want)
+		}
 	}
 	if _, err := make("inv-1", true); apperr.HTTPStatus(err) != 409 {
 		t.Fatalf("made again after it was accepted: %v", err)

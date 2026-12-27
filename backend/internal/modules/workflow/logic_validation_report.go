@@ -60,7 +60,9 @@ func (s *Service) validateLogicBundleReport(ctx context.Context, logicKey string
 	v.checkSchema("output_schema", "Output JSON Schema defined", entry.OutputSchema)
 
 	needsGraph := logicBundleNeedsGraph(logicKey, bundle)
-	v.checkTables(entry, bundle, needsGraph)
+	v.checkTables(entry, bundle, needsGraph, func() ([]decisiontable.LintIssue, error) {
+		return s.lintLogicTables(ctx, entry, bundle)
+	})
 	v.checkGraph(logicKey, bundle, needsGraph)
 	v.checkEntityLinks(logicKey, bundle)
 	v.checkGoldenFixtures(s.runLogicGoldenFixtures(ctx, logicKey, bundle), logicKey, bundle)
@@ -88,7 +90,12 @@ func (v *logicValidation) checkSchema(id, label string, schema json.RawMessage) 
 // published snapshot without one has nothing to evaluate, and only the first
 // of several would ever run), that the engine can load every table, and
 // reports the decision-table lint.
-func (v *logicValidation) checkTables(entry *workflowcatalog.Entry, bundle *workflowbundle.Bundle, needsGraph bool) {
+func (v *logicValidation) checkTables(
+	entry *workflowcatalog.Entry,
+	bundle *workflowbundle.Bundle,
+	needsGraph bool,
+	lint func() ([]decisiontable.LintIssue, error),
+) {
 	const tablesLabel = "At least one decision table"
 	switch {
 	case len(bundle.Tables) == 0 && needsGraph:
@@ -101,6 +108,12 @@ func (v *logicValidation) checkTables(entry *workflowcatalog.Entry, bundle *work
 		v.check("decision_tables", tablesLabel, checkStatusFail,
 			fmt.Sprintf("this rule evaluates one decision table and has %d; delete the tables it does not use", len(bundle.Tables)))
 		return
+	case needsGraph:
+		if unread := unreadTables(bundle); len(unread) > 0 {
+			v.check("decision_tables", tablesLabel, checkStatusFail,
+				fmt.Sprintf("no step of this rule reads %s, so what it says would never count; put it into the table the rule uses, or delete it", strings.Join(unread, ", ")))
+			return
+		}
 	}
 	v.check("decision_tables", tablesLabel, checkStatusPass, fmt.Sprintf("%d table(s)", len(bundle.Tables)))
 
@@ -109,12 +122,42 @@ func (v *logicValidation) checkTables(entry *workflowcatalog.Entry, bundle *work
 		return
 	}
 	v.check("jdm_valid", "Decision table JDM validates", checkStatusPass, "")
-	v.checkTableLint(lintLogicTables(entry, bundle))
+	issues, err := lint()
+	if err != nil {
+		v.check("table_lint", tableLintLabel, checkStatusFail, "the fields this rule can read could not be looked up, try again: "+err.Error())
+		return
+	}
+	v.checkTableLint(issues)
 }
+
+// unreadTables names the tables of a rule that none of its steps reads.
+func unreadTables(bundle *workflowbundle.Bundle) []string {
+	read := map[string]bool{}
+	for _, node := range bundle.Graph.Nodes {
+		if node.Type != "decision-table" {
+			continue
+		}
+		id := strings.TrimSpace(node.Metadata["tableId"])
+		if decisiontable.IsSyntheticTableID(id) {
+			// It means the rule's own table, the first one.
+			id = bundle.Tables[0].ID
+		}
+		read[id] = true
+	}
+	var unread []string
+	for _, table := range bundle.Tables {
+		if !read[table.ID] {
+			unread = append(unread, fmt.Sprintf("%q", table.Name))
+		}
+	}
+	return unread
+}
+
+const tableLintLabel = "Decision table rows are reachable and complete"
 
 func (v *logicValidation) checkTableLint(issues []decisiontable.LintIssue) {
 	check := workflowlifecycle.ValidationCheck{
-		ID: "table_lint", Label: "Decision table rows are reachable and complete",
+		ID: "table_lint", Label: tableLintLabel,
 		Status: checkStatusPass, Issues: issues,
 	}
 	details := make([]string, len(issues))
@@ -145,6 +188,10 @@ func (v *logicValidation) checkGraph(logicKey string, bundle *workflowbundle.Bun
 	v.check("graph_present", "Logic graph present", checkStatusPass, fmt.Sprintf("%d nodes", len(bundle.Graph.Nodes)))
 	if err := validateLogicGraph(logicKey, bundle); err != nil {
 		v.check("graph_structure", "Graph structure valid", checkStatusFail, err.Error())
+		return
+	}
+	if problem := workflowlifecycle.StepProblem(logicKey, bundle.Graph); problem != "" {
+		v.check("graph_structure", "Graph structure valid", checkStatusWarn, problem)
 		return
 	}
 	v.check("graph_structure", "Graph structure valid", checkStatusPass, "acyclic with logic input/output")

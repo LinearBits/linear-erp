@@ -141,49 +141,18 @@ func (r *postgresRepository) Create(ctx context.Context, card *types.GiftCard) e
 	return err
 }
 
-func (r *postgresRepository) Update(ctx context.Context, card *types.GiftCard) error {
-	if card == nil {
-		return fmt.Errorf("gift card must not be nil")
-	}
-	card.UpdatedAt = time.Now().UTC()
-	// company_id is part of the predicate, not just tenant_id and id: RLS on
-	// gift_cards is tenant-only, so an id resolved through any looser path
-	// (e.g. a future company-blind lookup) must not be able to write another
-	// company's card.
-	if err := checkCardCustomer(ctx, r.Querier(ctx), card); err != nil {
-		return err
-	}
-	query := `
-		UPDATE gift_cards SET
-			updated_at = $1,
-			balance = $2, status = $3, expiry_date = $4, customer_id = $5
-		WHERE id = $6 AND tenant_id = $7 AND company_id = $8 AND ` + giftCardActiveFilter
-	tag, err := r.Querier(ctx).Exec(ctx, query,
-		card.UpdatedAt,
-		card.CurrentBalance, card.Status, card.ExpiresAt, card.CustomerID,
-		card.ID, card.TenantID, card.CompanyID,
-	)
-	if err != nil {
-		return err
-	}
-	if tag.RowsAffected() == 0 {
-		return fmt.Errorf("gift card not found")
-	}
-	return nil
-}
-
-func (r *postgresRepository) MarkExpired(ctx context.Context, tenantID, cardID string) error {
+func (r *postgresRepository) MarkExpired(ctx context.Context, tenantID, cardID string) (bool, error) {
 	companyID := giftCardCompanyID(ctx)
 	if companyID == "" {
-		return types.ErrChargeNotApplied
+		return false, types.ErrChargeNotApplied
 	}
-	_, err := r.Querier(ctx).Exec(ctx, `
+	tag, err := r.Querier(ctx).Exec(ctx, `
 		UPDATE gift_cards SET status = 'EXPIRED', updated_at = NOW()
 		WHERE id = $1 AND tenant_id = $2 AND company_id = $3
 		  AND `+giftCardActiveFilter+`
 		  AND expiry_date IS NOT NULL AND expiry_date <= NOW()
 		  AND UPPER(TRIM(COALESCE(status, ''))) IN ('ACTIVE', 'EXHAUSTED')`, cardID, tenantID, companyID)
-	return err
+	return tag.RowsAffected() > 0, err
 }
 
 func giftCardCompanyID(ctx context.Context) string {

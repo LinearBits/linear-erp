@@ -86,17 +86,20 @@ func TablesPublished(tables []DecisionTable) bool {
 // pickers (such as the Workflow Designer decision-table step) with publication
 // state and extracted input/output columns.
 type CompanyDecisionTableSummary struct {
-	ID                    string               `json:"id"`
-	LogicKey              string               `json:"logicKey"`
-	Name                  string               `json:"name"`
-	Description           string               `json:"description,omitempty"`
-	DraftStatus           string               `json:"draftStatus"`
-	Published             bool                 `json:"published"`
-	HasUnpublishedChanges bool                 `json:"hasUnpublishedChanges"`
-	IsCustom              bool                 `json:"isCustom"`
-	PublishedRevisionID   string               `json:"publishedRevisionId,omitempty"`
-	Version               int64                `json:"version"`
-	Inputs                []catalog.ColumnMeta `json:"inputs"`
-	Outputs               []catalog.ColumnMeta `json:"outputs"`
-	UpdatedAt             time.Time            `json:"updatedAt"`
+	ID                    string `json:"id"`
+	LogicKey              string `json:"logicKey"`
+	Name                  string `json:"name"`
+	Description           string `json:"description,omitempty"`
+	DraftStatus           string `json:"draftStatus"`
+	Published             bool   `json:"published"`
+	HasUnpublishedChanges bool   `json:"hasUnpublishedChanges"`
+	IsCustom              bool   `json:"isCustom"`
+	// When says where a rule on a record or an action stands: "When a sales
+	// order is created".
+	When                string               `json:"when,omitempty"`
+	PublishedRevisionID string               `json:"publishedRevisionId,omitempty"`
+	Version             int64                `json:"version"`
+	Inputs              []catalog.ColumnMeta `json:"inputs"`
+	Outputs             []catalog.ColumnMeta `json:"outputs"`
+	UpdatedAt           time.Time            `json:"updatedAt"`
 }

@@ -25,6 +25,7 @@ func TestLogicServiceAdapter_Methods(t *testing.T) {
 	_, _ = adapter.ValidatePlatformLogicBundle(ctx, "pricing")
 	_, _ = adapter.UpdateLogicEntityLinks(ctx, "pricing", []string{"sale"})
 	_, _ = adapter.UpsertLogicGraph(ctx, "pricing", workflowlogic.UpsertLogicGraphRequest{})
+	_, _ = adapter.ResetLogicSteps(ctx, "pricing", workflowlogic.ResetLogicStepsRequest{})
 	_, _ = adapter.PublishLogic(ctx, "pricing", "summary")
 	_, _ = adapter.SaveLogicBundleTemplate(ctx, "pricing", workflowlogic.SaveLogicBundleTemplateRequest{Name: "tpl"})
 	_, _ = adapter.InstallLogicTemplate(ctx, "tpl-1")

@@ -8,8 +8,10 @@ import (
 
 	"github.com/LinearBits/linear-erp/internal/adapters/repository/postgres"
 	"github.com/LinearBits/linear-erp/internal/modules/auth/types"
+	"github.com/LinearBits/linear-erp/internal/pkg/conv"
 	platformauth "github.com/LinearBits/linear-erp/internal/platform/authcore"
 	"github.com/LinearBits/linear-erp/internal/platform/authcore/claims"
+	"github.com/LinearBits/linear-erp/internal/platform/crud"
 	"github.com/LinearBits/linear-erp/internal/platform/tenant"
 )
 
@@ -106,18 +108,20 @@ func (r *postgresUserRepository) AddCompanyAccess(ctx context.Context, a *types.
 			status = 'active',
 			valid_from = NULL,
 			expires_at = NULL,
-			updated_at = NOW()`
+			updated_at = NOW()
+		RETURNING row_to_json(user_roles.*)`
 
 	a.CreatedAt = time.Now()
 	branches := a.WarehouseIDs
 	if branches == nil {
 		branches = []string{}
 	}
-	_, err := r.querier(ctx).Exec(ctx, q, a.ID, a.UserID, a.CompanyID, roleID, roleType, a.CreatedAt, branches)
+	var role map[string]any
+	err := r.querier(ctx).QueryRow(ctx, q, a.ID, a.UserID, a.CompanyID, roleID, roleType, a.CreatedAt, branches).Scan(&role)
 	if err != nil {
 		return logUserRepoError(ctx, "auth.user_repo.add_company_access_failed", "add_company_access", fmt.Errorf("add company access: %w", err))
 	}
-	return nil
+	return crud.PublishCreated(tenant.WithRowScope(ctx, role), "UserRole", conv.AsString(role["id"]), role)
 }
 
 // GetUserCompaniesForJWT returns the open companies the user can work in, with

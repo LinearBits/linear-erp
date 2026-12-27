@@ -10,7 +10,7 @@
         "hitPolicy": "first",
         "inputs": [
           { "field": "days_expired", "id": "inpExpired", "name": "Days expired", "type": "expression" },
-          { "field": "points_balance", "id": "inpPoints", "name": "Points balance", "type": "expression" }
+          { "field": "points_earned", "id": "inpPoints", "name": "Points earned", "type": "expression" }
         ],
         "outputs": [
           { "field": "qualified_tier", "id": "outTier", "name": "Qualified tier", "type": "expression" },

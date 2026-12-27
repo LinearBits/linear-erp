@@ -1,7 +1,6 @@
 package service
 
 import (
-	"context"
 	"testing"
 
 	"github.com/LinearBits/linear-erp/internal/modules/customers/types"
@@ -9,8 +8,8 @@ import (
 )
 
 func TestInteractionGenericWriteIsRefused(t *testing.T) {
-	svc := NewService(customersPushDeps(testutil.NewMockEntityRepository()))
-	ctx := context.Background()
+	svc := NewService(notesDeps(testutil.NewMockEntityRepository(), onlyCustomers{}, map[string]any{"id": "c1"}))
+	ctx := testutil.AdminContext(t)
 	if _, err := svc.Interactions().Create(ctx, map[string]any{
 		"entity_type": "customer", "entity_id": "c1", "channel": "note", "body": "hi",
 	}); err == nil {

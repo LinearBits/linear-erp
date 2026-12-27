@@ -106,7 +106,7 @@ func (p *payrollRunPort) ReversePayrollRun(ctx context.Context, req payrolltypes
 			}
 		}
 		for _, slip := range finalized {
-			if _, err := crud.Update(txCtx, "Payslip", conv.FirstString(slip, "id"), map[string]any{"status": "cancelled"}); err != nil {
+			if _, err := updateRecord(txCtx, crud, payrolltypes.EntityPayslip, slip, map[string]any{"status": "cancelled"}); err != nil {
 				return err
 			}
 		}
@@ -121,11 +121,12 @@ func (p *payrollRunPort) ReversePayrollRun(ctx context.Context, req payrolltypes
 		if notes != "" {
 			reversal = notes + "\n" + reversal
 		}
-		if _, err := crud.Update(txCtx, "PayrollRun", req.PayrollRunID, map[string]any{"status": runCancelled, "notes": reversal}); err != nil {
+		reversed, err := crud.Update(txCtx, "PayrollRun", req.PayrollRunID, map[string]any{"status": runCancelled, "notes": reversal})
+		if err != nil {
 			return err
 		}
-		if err := publishRunMove(txCtx, p.outbox, events.PayrollRunReversed, req.TenantID, req.CompanyID, req.PayrollRunID, run, runApproved, runCancelled,
-			map[string]any{"journal_entry_id": out.JournalEntryID, "reason": req.Reason, "notes": reversal}); err != nil {
+		if err := publishMove(txCtx, p.outbox, events.PayrollRunReversed, payrolltypes.EntityPayrollRun, run, reversed,
+			map[string]any{"journal_entry_id": out.JournalEntryID, "reason": req.Reason}); err != nil {
 			return err
 		}
 		out.Reversed, out.PayslipCount = true, len(finalized)
@@ -194,7 +195,7 @@ func releaseLiabilities(ctx context.Context, crud plugincaps.CRUDPort, tenantID,
 		if money.ToMinor(outstanding, d) < money.ToMinor(amount, d) {
 			return apperr.Conflict(fmt.Sprintf("the run's %s (%.*f) was remitted meanwhile (%.*f still owed); correct the run in the next one", liability, d, amount, d, outstanding))
 		}
-		if _, err := crud.Update(ctx, payrolltypes.EntityPayrollLiability, conv.FirstString(row, "id"), map[string]any{
+		if _, err := updateRecord(ctx, crud, payrolltypes.EntityPayrollLiability, row, map[string]any{
 			"outstanding": money.Round(outstanding-amount, d),
 		}); err != nil {
 			return err

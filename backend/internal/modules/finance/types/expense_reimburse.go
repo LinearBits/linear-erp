@@ -28,7 +28,10 @@ type RecordPettyCashExpenseRequest struct {
 	Category        string  `json:"category,omitempty"`
 	Description     string  `json:"description"`
 	ReferenceNumber string  `json:"reference_number,omitempty"`
-	Notes           string  `json:"notes,omitempty"`
+	// HasReceipt says that a receipt is at hand and is attached to the expense
+	// once it is recorded. A reference number counts as a receipt too.
+	HasReceipt bool   `json:"has_receipt,omitempty"`
+	Notes      string `json:"notes,omitempty"`
 	ExpenseSupplier
 	// IdempotencyKey identifies the recording: a retry returns the first one.
 	IdempotencyKey string `json:"idempotency_key"`
@@ -56,7 +59,11 @@ type RecordPaidExpenseRequest struct {
 	ReferenceNumber  string `json:"reference_number,omitempty"`
 	// ReceiptURLs are uploaded receipt files (images or PDFs) kept on the expense.
 	ReceiptURLs []string `json:"receipt_urls,omitempty"`
-	Notes       string   `json:"notes,omitempty"`
+	// HasReceipt says that a receipt is at hand and is attached to the expense
+	// once it is recorded. A receipt file or a reference number counts as a
+	// receipt too.
+	HasReceipt bool   `json:"has_receipt,omitempty"`
+	Notes      string `json:"notes,omitempty"`
 	// CostCenterID is the branch, department or project the money was spent for.
 	CostCenterID string `json:"cost_center_id,omitempty"`
 	ExpenseSupplier

@@ -14,6 +14,7 @@ import (
 	decisiontable "github.com/LinearBits/linear-erp/internal/modules/workflow/service/decision_table"
 	"github.com/LinearBits/linear-erp/internal/platform/entitypolicy"
 	"github.com/LinearBits/linear-erp/internal/platform/functions"
+	"github.com/LinearBits/linear-erp/internal/platform/recordfields"
 )
 
 // CatalogEntity describes an ERP entity type available to workflows with live
@@ -26,6 +27,9 @@ type CatalogEntity struct {
 	Creatable     bool   `json:"creatable"`
 	Updatable     bool   `json:"updatable"`
 	Deletable     bool   `json:"deletable"`
+	// Announced marks a type that workflows can start on and nothing more: its
+	// module keeps it to itself.
+	Announced bool `json:"announced,omitempty"`
 }
 
 // CatalogLifecycleAction describes a module lifecycle verb available on an
@@ -110,6 +114,10 @@ func (s *Service) AutomationCatalog(ctx context.Context) (AutomationCatalogRespo
 			Updatable:     e.Updatable,
 			Deletable:     e.Deletable,
 		})
+	}
+
+	for _, a := range recordfields.Announced() {
+		entities = append(entities, CatalogEntity{Type: a.Type, Module: a.Module, ModuleEnabled: moduleEnabled(a.Module), Announced: true})
 	}
 
 	// 2. Lifecycle actions (static catalog + any live lifecycle functions registered by modules)

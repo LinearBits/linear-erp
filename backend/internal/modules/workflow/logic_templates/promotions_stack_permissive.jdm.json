@@ -15,6 +15,12 @@
         "hitPolicy": "first",
         "inputs": [
           {
+            "field": "combination",
+            "id": "inpCombination",
+            "name": "Combination",
+            "type": "expression"
+          },
+          {
             "field": "promo_count",
             "id": "inpCount",
             "name": "Promotion count",
@@ -49,7 +55,17 @@
         ],
         "rules": [
           {
+            "_id": "rule-not-combinable",
+            "inpCombination": "== \"not_combinable\"",
+            "inpCount": "",
+            "inpExclusive": "",
+            "inpPct": "",
+            "outAllowed": "false",
+            "outReason": "\"One of these promotions does not combine with others\""
+          },
+          {
             "_id": "rule-exclusive-stack",
+            "inpCombination": "",
             "inpCount": "> 1",
             "inpExclusive": "== true",
             "inpPct": "",
@@ -58,6 +74,7 @@
           },
           {
             "_id": "rule-discount-cap",
+            "inpCombination": "",
             "inpCount": "",
             "inpExclusive": "",
             "inpPct": "> 70",
@@ -66,6 +83,7 @@
           },
           {
             "_id": "rule-allow",
+            "inpCombination": "",
             "inpCount": "",
             "inpExclusive": "",
             "inpPct": "",

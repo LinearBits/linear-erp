@@ -4,6 +4,7 @@ import (
 	"encoding/json"
 	"time"
 
+	workflowcatalog "github.com/LinearBits/linear-erp/internal/modules/workflow/logic/catalog"
 	decisiontable "github.com/LinearBits/linear-erp/internal/modules/workflow/service/decision_table"
 	wftypes "github.com/LinearBits/linear-erp/internal/modules/workflow/types"
 )
@@ -27,6 +28,24 @@ type Bundle struct {
 	Provenance   wftypes.TemplateProvenance    `json:"provenance,omitempty"`
 	Tags         []string                      `json:"tags,omitempty"`
 
+	// The fields of the same names in the catalog: what the table reads and
+	// answers, when the rule is asked, whether its standard version is only an
+	// example, and the company's switch.
+	TableInputSchema  json.RawMessage         `json:"tableInputSchema,omitempty"`
+	TableOutputSchema json.RawMessage         `json:"tableOutputSchema,omitempty"`
+	Hook              *workflowcatalog.Hook   `json:"hook,omitempty"`
+	Example           bool                    `json:"example,omitempty"`
+	Switch            *workflowcatalog.Switch `json:"switch,omitempty"`
+
+	// Steps are the steps of the graph in the order they run, for a rule that
+	// has more than its table.
+	Steps []Step `json:"steps,omitempty"`
+	// StandardSteps reports that they are the ERP's own, wired and set up as
+	// they were made. MissingSteps are those the ERP's own version has and this
+	// one does not: left out, or added to the ERP after the company published.
+	StandardSteps *bool  `json:"standardSteps,omitempty"`
+	MissingSteps  []Step `json:"missingSteps,omitempty"`
+
 	// GraphVersion identifies the stored draft graph; a graph save names the
 	// version it was based on. Empty when the company has no draft graph.
 	GraphVersion string `json:"graphVersion,omitempty"`
@@ -44,6 +63,20 @@ type Bundle struct {
 	// DraftChanges lists what differs from the published revision; nil when
 	// nothing does or no company revision is live.
 	DraftChanges *DraftChanges `json:"draftChanges,omitempty"`
+}
+
+// Step is one step of a rule in the words of the people whose rule it is.
+type Step struct {
+	ID    string `json:"id"`
+	Type  string `json:"type"`
+	Title string `json:"title"`
+	What  string `json:"what"`
+	// Optional reports that the company may leave the step out. Without is
+	// what happens then.
+	Optional bool   `json:"optional"`
+	Without  string `json:"without,omitempty"`
+	// Table is the decision table the step asks.
+	Table string `json:"table,omitempty"`
 }
 
 // DraftChanges is the difference between a bundle and the company's published
@@ -133,6 +166,13 @@ func Snapshot(b *Bundle) RevisionContent {
 type UpsertGraphRequest struct {
 	Graph   wftypes.WorkflowGraph `json:"graph"`
 	Version *string               `json:"version,omitempty"`
+}
+
+// ResetStepsRequest asks for the ERP's own steps back. LeaveOut names the
+// optional ones, by type, that stay out.
+type ResetStepsRequest struct {
+	LeaveOut []string `json:"leaveOut,omitempty"`
+	Version  *string  `json:"version,omitempty"`
 }
 
 // UpdateEntityLinksRequest updates entity link tags on a logic graph.

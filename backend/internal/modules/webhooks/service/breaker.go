@@ -29,14 +29,18 @@ const breakerRegistryMaxSize = 10_000
 // breakerRegistry holds one [resilience.CircuitBreaker] per destination host,
 // created lazily. It is safe for concurrent use by the delivery workers.
 type breakerRegistry struct {
-	mu           sync.Mutex
-	breakers     map[string]*resilience.CircuitBreaker
+	mu       sync.Mutex
+	breakers map[string]*resilience.CircuitBreaker
+	// waiting are the webhooks whose endpoint is down, with the end of their
+	// cooldown.
+	waiting      map[string]time.Time
 	resetTimeout time.Duration
 }
 
 func newBreakerRegistry() *breakerRegistry {
 	return &breakerRegistry{
 		breakers:     make(map[string]*resilience.CircuitBreaker),
+		waiting:      make(map[string]time.Time),
 		resetTimeout: breakerResetTimeout,
 	}
 }
@@ -83,4 +87,35 @@ func (r *breakerRegistry) get(ctx context.Context, rawURL string) *resilience.Ci
 // passed the next call is the half-open probe that closes or reopens it.
 func (r *breakerRegistry) run(ctx context.Context, rawURL string, deliver func(context.Context) error) error {
 	return r.get(ctx, rawURL).Execute(ctx, deliver)
+}
+
+// putOff keeps the deliveries of a webhook in the queue until the cooldown of
+// its endpoint is over. Claimed one by one, each of them would only be put off
+// in its turn, with everybody else's waiting behind them.
+func (r *breakerRegistry) putOff(webhookID string) {
+	r.mu.Lock()
+	defer r.mu.Unlock()
+	r.waiting[webhookID] = time.Now().Add(r.resetTimeout)
+}
+
+// takeBack ends the wait of a webhook whose endpoint answers again.
+func (r *breakerRegistry) takeBack(webhookID string) {
+	r.mu.Lock()
+	defer r.mu.Unlock()
+	delete(r.waiting, webhookID)
+}
+
+// waitingNow lists the webhooks that wait.
+func (r *breakerRegistry) waitingNow() []string {
+	r.mu.Lock()
+	defer r.mu.Unlock()
+	var out []string
+	for id, until := range r.waiting {
+		if time.Now().Before(until) {
+			out = append(out, id)
+		} else {
+			delete(r.waiting, id)
+		}
+	}
+	return out
 }

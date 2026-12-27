@@ -76,12 +76,30 @@ func normalizeDocumentUpdate(ctx context.Context, deps pluginkit.ServiceDeps, id
 	if strings.TrimSpace(conv.AsString(data["title"])) != "" {
 		data["title"] = strings.TrimSpace(conv.AsString(data["title"]))
 	}
-	decision, err := normalizeDocumentApproval(ctx, deps, id, data)
+	if !movesDocument(data) {
+		return nil
+	}
+	row, err := documentRow(ctx, deps, id)
+	if err != nil {
+		return err
+	}
+	decision, err := normalizeDocumentApproval(ctx, row, data)
 	if err != nil {
 		return err
 	}
 	stampDocumentReview(ctx, deps, data, decision, notes, hasNotes)
-	return normalizeDocumentVisibility(ctx, deps, id, data, decision == "approved")
+	return normalizeDocumentVisibility(row, data, decision)
+}
+
+// movesDocument reports whether a save can move the review or the publication:
+// it sends one of them, or a text the review was about.
+func movesDocument(data map[string]any) bool {
+	for _, field := range []string{"approval_status", "status", "title", "content"} {
+		if _, sent := data[field]; sent {
+			return true
+		}
+	}
+	return false
 }
 
 // documentReviewRecord is the review's record: when the document was
@@ -169,20 +187,22 @@ func normalizeDocumentDraftStatus(data map[string]any, field string) error {
 }
 
 // normalizeDocumentApproval checks a move of the review state and returns the
-// state the save moves to ("" when it does not move it).
-func normalizeDocumentApproval(ctx context.Context, deps pluginkit.ServiceDeps, id string, data map[string]any) (string, error) {
-	raw, ok := data["approval_status"]
-	if !ok {
-		return "", nil
-	}
-	next := strings.ToLower(strings.TrimSpace(conv.AsString(raw)))
-	row, err := documentRow(ctx, deps, id)
-	if err != nil {
-		return "", err
-	}
-	current := strings.ToLower(strings.TrimSpace(conv.AsString(row["approval_status"])))
-	if next == current {
-		data["approval_status"] = next
+// state the save moves to ("" when it does not move it). An approval stands for
+// the text the reviewer read: when its author changes the text of an approved
+// document, the document waits for a review again. It stays published meanwhile,
+// so nobody loses the article over a corrected word.
+func normalizeDocumentApproval(ctx context.Context, row, data map[string]any) (string, error) {
+	raw, sent := data["approval_status"]
+	next := documentState(raw)
+	current := documentState(row["approval_status"])
+	if !sent || next == current {
+		if current == "approved" && changesDocumentText(row, data) && wroteDocument(ctx, row) {
+			data["approval_status"] = "pending_review"
+			return "pending_review", nil
+		}
+		if sent {
+			data["approval_status"] = next
+		}
 		return "", nil
 	}
 	switch next {
@@ -197,59 +217,74 @@ func normalizeDocumentApproval(ctx context.Context, deps pluginkit.ServiceDeps, 
 		if err := rejectDocumentSelfReview(ctx, row); err != nil {
 			return "", err
 		}
+		data["status"] = "draft"
+		if next == "approved" {
+			data["status"] = "published"
+		}
 	default:
 		return "", apperr.Forbidden("a document review cannot move to " + next)
 	}
 	data["approval_status"] = next
-	if next == "approved" {
-		data["status"] = "published"
-	}
 	return next, nil
 }
 
-func normalizeDocumentVisibility(ctx context.Context, deps pluginkit.ServiceDeps, id string, data map[string]any, approves bool) error {
+// normalizeDocumentVisibility lets a save publish a document whose review is
+// approved. decision is the state the save moves the review to.
+func normalizeDocumentVisibility(row, data map[string]any, decision string) error {
 	raw, ok := data["status"]
 	if !ok {
 		return nil
 	}
-	next := strings.ToLower(strings.TrimSpace(conv.AsString(raw)))
-	if next == "published" {
-		if approves {
-			data["status"] = next
-			return nil
-		}
-		row, err := documentRow(ctx, deps, id)
-		if err != nil {
-			return err
-		}
-		current := strings.ToLower(strings.TrimSpace(conv.AsString(row["status"])))
-		if current == "published" && next == "published" {
-			data["status"] = next
+	next := documentState(raw)
+	data["status"] = next
+	switch next {
+	case "draft", "scheduled":
+		return nil
+	case "published":
+		approved := decision == "approved" || (decision == "" && documentState(row["approval_status"]) == "approved")
+		if approved || documentState(row["status"]) == "published" {
 			return nil
 		}
 		return apperr.Forbidden("a document is published when its review is approved")
 	}
-	if next != "draft" && next != "scheduled" {
-		return apperr.Forbidden("a document status is draft, scheduled, or published")
+	return apperr.Forbidden("a document status is draft, scheduled, or published")
+}
+
+func documentState(value any) string {
+	return strings.ToLower(strings.TrimSpace(conv.AsString(value)))
+}
+
+func changesDocumentText(row, data map[string]any) bool {
+	for _, field := range []string{"title", "content"} {
+		if text, sent := data[field]; sent && conv.AsString(text) != conv.AsString(row[field]) {
+			return true
+		}
 	}
-	data["status"] = next
-	return nil
+	return false
 }
 
 func rejectDocumentSelfReview(ctx context.Context, row map[string]any) error {
-	caller := strings.TrimSpace(tenant.FromContext(ctx).UserID)
-	if caller == "" {
+	if strings.TrimSpace(tenant.FromContext(ctx).UserID) == "" {
 		return apperr.Forbidden("a review is recorded by the signed-in reviewer")
 	}
-	// Both the named author and whoever created the record count: author_id is
-	// the client's to set, so naming someone else as author does not let the
-	// person who wrote the document approve it.
-	for _, field := range []string{"author_id", "created_by_id"} {
-		if strings.TrimSpace(conv.AsString(row[field])) == caller {
-			return apperr.Forbidden("the author cannot review their own document")
-		}
+	if wroteDocument(ctx, row) {
+		return apperr.Forbidden("the author cannot review their own document")
 	}
 	return nil
+}
+
+// wroteDocument reports whether the caller wrote the document. Both the named
+// author and whoever created the record count: author_id is the client's to set,
+// so naming someone else as author does not let the person who wrote the
+// document approve it.
+func wroteDocument(ctx context.Context, row map[string]any) bool {
+	caller := strings.TrimSpace(tenant.FromContext(ctx).UserID)
+	for _, field := range []string{"author_id", "created_by_id"} {
+		if caller != "" && strings.TrimSpace(conv.AsString(row[field])) == caller {
+			return true
+		}
+	}
+	return false
 }
 
 // rejectDocumentLocks keeps a save off the edit lock. The lock lives in

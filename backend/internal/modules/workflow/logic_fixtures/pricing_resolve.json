@@ -6,7 +6,7 @@
     "input": {
       "product_id": "prd-water-1500ml",
       "quantity": 1,
-      "customer_group_id": "retail",
+      "customer_group": "Retail",
       "base_price": 10.0
     },
     "expected": {
@@ -21,7 +21,7 @@
     "input": {
       "product_id": "prd-water-1500ml",
       "quantity": 10,
-      "customer_group_id": "retail",
+      "customer_group": "Retail",
       "base_price": 10.0
     },
     "expected": {
@@ -42,7 +42,7 @@
     "input": {
       "product_id": "prd-water-1500ml",
       "quantity": 50,
-      "customer_group_id": "retail",
+      "customer_group": "Retail",
       "base_price": 10.0
     },
     "expected": {
@@ -56,7 +56,7 @@
     "input": {
       "product_id": "prd-water-1500ml",
       "quantity": 100,
-      "customer_group_id": "wholesale",
+      "customer_group": "Wholesale",
       "base_price": 10.0
     },
     "expected": {
@@ -78,7 +78,7 @@
       "product_id": "prd-water-1500ml",
       "variant_id": "var-sparkling",
       "quantity": 1,
-      "customer_group_id": "retail",
+      "customer_group": "Retail",
       "channel": "pos",
       "base_price": 10.0
     },
@@ -95,7 +95,7 @@
       "product_id": "prd-water-1500ml",
       "variant_id": "var-sparkling",
       "quantity": 10,
-      "customer_group_id": "retail",
+      "customer_group": "Retail",
       "channel": "pos",
       "base_price": 10.0
     },

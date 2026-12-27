@@ -9,7 +9,9 @@
       "credit_limit": 5000,
       "open_balance": 500,
       "available_credit": 4500,
-      "risk_tier": "low"
+      "risk_tier": "low",
+      "has_credit_limit": true,
+      "overdue_days": 0
     },
     "expected": {
       "approved": true,
@@ -26,7 +28,9 @@
       "credit_limit": 5000,
       "open_balance": 2500,
       "available_credit": 2500,
-      "risk_tier": "medium"
+      "risk_tier": "medium",
+      "has_credit_limit": true,
+      "overdue_days": 0
     },
     "expected": {
       "approved": false,
@@ -44,7 +48,9 @@
       "credit_limit": 20000,
       "open_balance": 0,
       "available_credit": 20000,
-      "risk_tier": "high"
+      "risk_tier": "high",
+      "has_credit_limit": true,
+      "overdue_days": 0
     },
     "expected": {
       "approved": false,
@@ -61,7 +67,9 @@
       "credit_limit": 20000,
       "open_balance": 4000,
       "available_credit": 16000,
-      "risk_tier": "high"
+      "risk_tier": "high",
+      "has_credit_limit": true,
+      "overdue_days": 0
     },
     "expected": {
       "approved": true,

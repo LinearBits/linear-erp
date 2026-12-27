@@ -18,6 +18,7 @@ import (
 	"github.com/LinearBits/linear-erp/internal/platform/features"
 	"github.com/LinearBits/linear-erp/internal/platform/logging"
 	"github.com/LinearBits/linear-erp/internal/platform/plugincaps"
+	"github.com/LinearBits/linear-erp/internal/platform/rulehooks"
 )
 
 const (
@@ -106,7 +107,7 @@ func (s *DefaultService) systemGiftCardProductID(ctx context.Context, repo plugi
 		}
 	}
 	id := uuid.New().String()
-	if _, err := repo.Create(ctx, "Product", map[string]any{
+	if _, err := createRecord(rulehooks.Settled(ctx), repo, "Product", map[string]any{
 		"id":               id,
 		"tenant_id":        tenantID,
 		"company_id":       companyID,

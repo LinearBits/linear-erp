@@ -165,6 +165,33 @@ func TestRecordPettyCashExpense(t *testing.T) {
 	}
 }
 
+// Cash that leaves the drawer late in the evening is an expense of that day, as
+// its journal is.
+func TestRecordPettyCashExpense_IsOfTheShopsDay(t *testing.T) {
+	// At any time the day of one of the two is not the day in UTC.
+	for _, zone := range []string{"Pacific/Kiritimati", "Pacific/Pago_Pago"} {
+		svc, finance, mock, ctx := pettyCashService(t, &fakeDrawer{})
+		mock.Seed("Company", map[string]any{"id": "c1", "tenant_id": "t1", "timezone": zone})
+		loc, err := time.LoadLocation(zone)
+		if err != nil {
+			t.Fatal(err)
+		}
+		out, err := svc.RecordPettyCashExpense(ctx, types.RecordPettyCashExpenseRequest{SessionID: "sess-1", Amount: 5, Description: "Milk", IdempotencyKey: "k-1"})
+		if err != nil {
+			t.Fatal(err)
+		}
+		expense, _ := out["expense"].(map[string]any)
+		paidAt, _ := expense["paid_at"].(time.Time)
+		want := localAccountingDay(paidAt, loc)
+		if day, _ := expense["expense_date"].(time.Time); !day.Equal(want) {
+			t.Errorf("%s: the expense is of %v, want %v", zone, expense["expense_date"], want)
+		}
+		if day := finance.journal.JournalDate; day == nil || !day.Equal(want) {
+			t.Errorf("%s: its journal is of %v, want %v", zone, day, want)
+		}
+	}
+}
+
 func TestRecordPettyCashExpense_Refusals(t *testing.T) {
 	cases := []struct {
 		name string

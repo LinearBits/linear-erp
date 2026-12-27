@@ -170,10 +170,8 @@ func (a runApprovals) actorName(ctx context.Context) string {
 	scope := tenant.FromContext(ctx)
 	if scope.UserID != "" {
 		if user, err := a.crud.Get(ctx, "User", scope.UserID); err == nil && user != nil {
-			for _, key := range []string{"full_name", "name", "email"} {
-				if value := strings.TrimSpace(conv.AsString(user[key])); value != "" {
-					return value
-				}
+			if name := accountName(user); name != "" {
+				return name
 			}
 		}
 	}

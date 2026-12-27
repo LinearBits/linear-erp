@@ -143,6 +143,9 @@ type salesDocumentHooks struct {
 	// confirm decides a sales order's confirmation (salesOrderConfirmGate);
 	// nil for quotations.
 	confirm func(ctx context.Context, stored, patch map[string]any) error
+	// beforeSend decides whether a quotation may go to the customer
+	// (refuseQuotationPrices); nil for sales orders.
+	beforeSend func(ctx context.Context, quote map[string]any) error
 	// stock holds and frees a sales order's stock as its status moves
 	// (salesOrderStockMove); nil for quotations.
 	stock func(ctx context.Context, order, patch map[string]any, from, to string) error
@@ -339,7 +342,10 @@ func (h salesDocumentHooks) normalizeUpdate(ctx context.Context, id string, patc
 				order = maps.Clone(order)
 				order["valid_until"] = validUntil
 			}
-			return checkQuotationReady(ctx, h.port(), order, h.deps.Now(ctx))
+			if err := checkQuotationReady(ctx, h.port(), order, h.deps.Now(ctx)); err != nil || target != "sent" || h.beforeSend == nil {
+				return err
+			}
+			return h.beforeSend(ctx, order)
 		case h.doc.entity == entitySalesOrder && target == salesOrderConfirmed:
 			if len(conv.ExtractItems(order["items"])) == 0 {
 				return apperr.Validation("add the sales order's lines before confirming it")
@@ -472,16 +478,18 @@ func NewSalesDocumentServices(
 	deps pluginkit.ServiceDeps,
 	catalog plugincaps.CatalogLookupPort,
 	tax plugincaps.TaxCalculationPort,
+	sendQuotation func(ctx context.Context, quote map[string]any) error,
 	confirmOrder func(ctx context.Context, stored, patch map[string]any) error,
 	orderStock func(ctx context.Context, order, patch map[string]any, from, to string) error,
 	listPrice func(ctx context.Context, doc map[string]any, productID, variantID string, quantity float64) (float64, error),
 ) (quotations, orders *crud.CompositeService) {
 	build := func(
 		doc salesDocument,
+		beforeSend func(context.Context, map[string]any) error,
 		confirm func(context.Context, map[string]any, map[string]any) error,
 		stock func(context.Context, map[string]any, map[string]any, string, string) error,
 	) *crud.CompositeService {
-		h := salesDocumentHooks{deps: deps, doc: doc, catalog: catalog, taxer: docpricing.CatalogTaxer(catalog, tax), confirm: confirm, stock: stock, listPrice: listPrice}
+		h := salesDocumentHooks{deps: deps, doc: doc, catalog: catalog, taxer: docpricing.CatalogTaxer(catalog, tax), beforeSend: beforeSend, confirm: confirm, stock: stock, listPrice: listPrice}
 		cfg := crud.EntityConfigFor(doc.entity, "sales")
 		cfg.NormalizeCreate = h.normalizeCreate
 		cfg.NormalizeUpdate = h.normalizeUpdate
@@ -489,5 +497,5 @@ func NewSalesDocumentServices(
 		cfg.StatusEvents = doc.statusEvents
 		return crud.NewCompositeServiceFromDeps(cfg, deps)
 	}
-	return build(quotationDocument, nil, nil), build(salesOrderDocument, confirmOrder, orderStock)
+	return build(quotationDocument, sendQuotation, nil, nil), build(salesOrderDocument, nil, confirmOrder, orderStock)
 }

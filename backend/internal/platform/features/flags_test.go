@@ -2,6 +2,7 @@ package features
 
 import (
 	"context"
+	"errors"
 	"testing"
 
 	apperr "github.com/LinearBits/linear-erp/internal/platform/errors"
@@ -139,10 +140,75 @@ func TestService_SetCompanyFlags_PatchesTheOwnersCompanyOnly(t *testing.T) {
 	if !LogicKeyEnabled(other, "pricing.resolve") {
 		t.Fatal("another company's pricing rules were switched off")
 	}
-	if err := svc.SetCompanyFlags(owner, map[string]bool{"pos_loyalty_program": true}); !apperr.IsBadRequest(err) {
-		t.Fatalf("platform flag err = %v, want a validation error", err)
+	if err := svc.SetCompanyFlags(owner, map[string]bool{"no_such_switch": true}); !apperr.IsBadRequest(err) {
+		t.Fatalf("unknown flag err = %v, want a validation error", err)
 	}
 	if err := svc.SetCompanyFlags(tenant.WithScope(context.Background(), tenant.Scope{TenantID: "t1"}), map[string]bool{"advanced_promotions": false}); err == nil {
 		t.Fatal("a save without a company must fail")
 	}
+}
+
+// Every switch that stands before a rule is one the company can use: a rule it
+// may publish and can never switch on decides nothing.
+func TestARulesSwitchBelongsToTheCompany(t *testing.T) {
+	for logicKey, flag := range LogicKeyFeatureFlags {
+		if !OwnerSwitchableFlags[flag] {
+			t.Errorf("%s waits for %s, which the company's administrator cannot switch", logicKey, flag)
+		}
+	}
+}
+
+// The switch of the loyalty rule is off until somebody sets it. It keeps the
+// platform's example out, not a rule the company wrote, and comes back to what
+// it was when that rule is withdrawn.
+func TestACompanysOwnRuleCountsWithoutItsSwitch(t *testing.T) {
+	inCompany := func(id string) context.Context {
+		return tenant.WithScope(context.Background(), tenant.Scope{TenantID: "t1", CompanyID: id, UserID: "owner"})
+	}
+	const key, flag = "loyalty.calculate", "pos_loyalty_program"
+	repo := testutil.NewMockEntityRepository()
+	seedTwoCompanies(repo)
+	RegisterCompanyFlags(NewCompanyFlags(repo))
+	wrote, failure := map[string]bool{}, error(nil)
+	RegisterOwnRule(func(ctx context.Context, logicKey string) (bool, error) {
+		return wrote[tenant.FromContext(ctx).CompanyID+" "+logicKey], failure
+	})
+	t.Cleanup(func() { RegisterCompanyFlags(nil); RegisterOwnRule(nil) })
+	svc := NewService(repo)
+	counts := func(when string, c1, c2 bool) {
+		t.Helper()
+		if got := [2]bool{LogicKeyEnabled(inCompany("c1"), key), LogicKeyEnabled(inCompany("c2"), key)}; got != [2]bool{c1, c2} {
+			t.Fatalf("%s: the rule counts in the two companies: %v, want %v", when, got, [2]bool{c1, c2})
+		}
+	}
+
+	counts("nobody wrote one", false, false)
+	wrote["c1 "+key] = true
+	counts("the first company wrote one", true, false)
+	failure = errors.New("no database")
+	counts("nobody can tell", false, false)
+	failure = nil
+
+	// The platform's operator saves every flag at once, also those it left alone.
+	if err := svc.SetFlags(inCompany(""), map[string]bool{flag: false, "pos_gift_cards": false}); err != nil {
+		t.Fatal(err)
+	}
+	counts("a bundle repeats the default", true, false)
+	if saved := companyFlagValue(t, repo, "c1"); saved["pos_gift_cards"] {
+		t.Fatalf("the rest of the bundle was not saved: %v", saved)
+	}
+
+	if err := svc.SetCompanyFlags(inCompany("c1"), map[string]bool{flag: false}); err != nil {
+		t.Fatal(err)
+	}
+	counts("the administrator switched it off", false, false)
+	if err := svc.SetCompanyFlags(inCompany("c1"), map[string]bool{flag: true}); err != nil {
+		t.Fatal(err)
+	}
+	wrote = map[string]bool{}
+	counts("the administrator switched it on, for the example too", true, false)
+	if err := svc.SetFlags(inCompany(""), map[string]bool{flag: false}); err != nil {
+		t.Fatal(err)
+	}
+	counts("the operator switched off what somebody had set", false, false)
 }

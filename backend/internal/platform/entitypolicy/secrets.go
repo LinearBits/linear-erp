@@ -45,6 +45,34 @@ func IsSecretField(field string) bool {
 	return false
 }
 
+// IsSecretInput reports whether a field of a request holds what a person proves
+// who they are or pays with. Requests name these more freely than tables do:
+// owner_pos_pin, cash_refund_approval_token, card_number.
+func IsSecretInput(field string) bool { return isOutboundSecretKey(field) }
+
+// StripSecretInput removes such fields from a decoded request in place, at any
+// depth.
+func StripSecretInput(request map[string]any) {
+	for name, value := range request {
+		if IsSecretInput(name) {
+			delete(request, name)
+			continue
+		}
+		stripSecretInputIn(value)
+	}
+}
+
+func stripSecretInputIn(value any) {
+	switch v := value.(type) {
+	case map[string]any:
+		StripSecretInput(v)
+	case []any:
+		for _, item := range v {
+			stripSecretInputIn(item)
+		}
+	}
+}
+
 // StripSecretFields removes SecretFields from an entity row in place.
 func StripSecretFields(row map[string]any) {
 	for _, field := range SecretFields {

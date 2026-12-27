@@ -16,6 +16,7 @@ import { ErpFormError } from '@erp/components/ErpFormError';
 import { ErpPage } from '@erp/components/ErpPage';
 import { LoadFailed } from '@erp/components/HubParts';
 import { ErpStack } from '@erp/components/PageKit';
+import { RecordAutomationBar } from '@erp/components/RecordAutomationBar';
 import { RefreshButton } from '@erp/components/RefreshButton';
 import { ConfirmDialog } from '@erp/components/Sheet';
 import { LogQuote } from '../components/LogQuote';
@@ -296,6 +297,14 @@ function RfqCompare({ id }: { readonly id: string }) {
           <LoadNotice quiet what="the latest quotes" error={quotes.error} onRetry={quotes.reload} />
         )}
         {error && <ErpFormError>{error}</ErpFormError>}
+        {r && (
+          <RecordAutomationBar
+            entity="RFQ"
+            recordId={id}
+            recordLabel={str(r['rfq_number'])}
+            record={r}
+          />
+        )}
         {raised && (
           <p
             ref={raisedRef}

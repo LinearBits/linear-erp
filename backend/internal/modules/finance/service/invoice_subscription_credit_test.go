@@ -1,8 +1,10 @@
 package service
 
 import (
+	"context"
 	"strings"
 	"testing"
+	"time"
 
 	"github.com/LinearBits/linear-erp/internal/pkg/invoicekind"
 	"github.com/LinearBits/linear-erp/internal/platform/tenant"
@@ -61,5 +63,58 @@ func TestSubscriptionRenewalSkipsTheInvoiceCreditCheck(t *testing.T) {
 		if !svc.invoiceCreditLimitEnforced(job, invoice(id)) {
 			t.Fatalf("invoice naming %q: the balance refresh must enforce the limit", id)
 		}
+	}
+}
+
+// The renewal job dates an invoice due on the day it issues it. A
+// finance.payment_terms rule of the company's own gives it longer, except for a
+// customer with terms of their own, where the rule is asked about no invoice.
+func TestSubscriptionRenewalTakesTheCompanysTerms(t *testing.T) {
+	svc, ctx := newInvoicePricingService(t)
+	for _, id := range []string{"customer-1", "cust-own"} {
+		if _, err := svc.Repo().Create(ctx, "CustomerSubscription", map[string]any{
+			"id": "sub-" + id, "tenant_id": "tenant-1", "company_id": "company-1", "customer_id": id, "status": "active",
+		}); err != nil {
+			t.Fatal(err)
+		}
+	}
+	if _, err := svc.Repo().Create(ctx, "Customer", map[string]any{"id": "cust-own", "tenant_id": "tenant-1", "company_id": "company-1", "payment_terms": "net_60"}); err != nil {
+		t.Fatal(err)
+	}
+	job := tenant.WithScope(ctx, tenant.Scope{TenantID: "tenant-1", CompanyID: "company-1"})
+	issued := time.Date(2026, 12, 1, 0, 0, 0, 0, time.UTC)
+	due := func(ctx context.Context, customer string) (terms any, day string) {
+		t.Helper()
+		doc := map[string]any{"invoice_type": "sales", "customer_id": customer, "subscription_id": "sub-" + customer, "invoice_date": issued, "due_at": issued, "total": 10.0}
+		if err := svc.applySalesInvoiceTerms(ctx, doc, invoicekind.Sales); err != nil {
+			t.Fatal(err)
+		}
+		if err := setInvoiceDates(doc, issued); err != nil {
+			t.Fatal(err)
+		}
+		return doc["payment_terms"], parseJournalDate(doc["due_at"]).Format(time.DateOnly)
+	}
+	net15 := func(map[string]any) map[string]any {
+		return map[string]any{"due_days": 15.0, "payment_terms_label": "Net 15"}
+	}
+	for name, tc := range map[string]struct {
+		rule     func(map[string]any) map[string]any
+		ctx      context.Context
+		customer string
+		terms    any
+		day      string
+	}{
+		"no rule of the company's own": {nil, job, "customer-1", nil, "2026-12-01"},
+		"the rule answers":             {net15, job, "customer-1", "net_15", "2026-12-16"},
+		"the rule gives no answer":     {func(map[string]any) map[string]any { return nil }, job, "customer-1", nil, "2026-12-01"},
+		"terms of the customer's own":  {net15, job, "cust-own", nil, "2026-12-01"},
+		"a day a person gave":          {net15, invoiceStaff(ctx, "sales_rep"), "customer-1", nil, "2026-12-01"},
+	} {
+		t.Run(name, func(t *testing.T) {
+			useCompanyRules(t, map[string]func(map[string]any) map[string]any{"finance.payment_terms": tc.rule})
+			if terms, day := due(tc.ctx, tc.customer); terms != tc.terms || day != tc.day {
+				t.Errorf("terms %v, due %s; want %v, %s", terms, day, tc.terms, tc.day)
+			}
+		})
 	}
 }

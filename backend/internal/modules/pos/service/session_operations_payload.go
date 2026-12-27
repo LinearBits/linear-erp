@@ -207,7 +207,7 @@ func (s *DefaultService) sessionFieldUpdates(ctx context.Context, source map[str
 // pos.session.closed event — with the count optional. The close time and the
 // closer are server-owned. approvalToken, when set, is a force_close_session
 // approval for this session; its approver is recorded as the closer.
-func (s *DefaultService) forceCloseSession(ctx context.Context, sessionID string, source map[string]any, approvalToken string) (any, error) {
+func (s *DefaultService) forceCloseSession(ctx context.Context, sessionID string, source map[string]any, approvalToken string, recounted bool) (any, error) {
 	counted, err := countedClosingBalance(source)
 	if err != nil {
 		return nil, err
@@ -215,6 +215,7 @@ func (s *DefaultService) forceCloseSession(ctx context.Context, sessionID string
 	res, err := s.closeSession(ctx, sessionID, sessionCloseInput{
 		counted:            counted,
 		fields:             filterPOSSessionCloseUpdate(source),
+		recountConfirmed:   recounted,
 		force:              true,
 		forceApprovalToken: approvalToken,
 	})
@@ -224,7 +225,7 @@ func (s *DefaultService) forceCloseSession(ctx context.Context, sessionID string
 		}
 		return nil, s.LogInfraError(ctx, "session.force_close", err)
 	}
-	return map[string]any{"session": res.session}, nil
+	return res.answer(), nil
 }
 
 func (s *DefaultService) ListOpenSessionsFromPayload(ctx context.Context, payload map[string]any) (any, error) {

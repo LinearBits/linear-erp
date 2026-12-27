@@ -1,7 +1,8 @@
-import { useMemo, useState } from 'react';
+import { useMemo, useState, type ReactNode } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { LayoutGridIcon, LayoutTemplateIcon, ListIcon } from 'lucide-react';
 import {
+  chromeText,
   cn,
   EmptyStatePresentational,
   RADIUS_SHELL,
@@ -10,7 +11,10 @@ import {
   useToast,
 } from '@linearbits/sdk/ui';
 import { useTemplateLibrary } from '@/lib/templates';
+import { workflowDesignerPath } from '@erp/components/automationPaths';
+import { useModuleTitle } from '@erp/components/registryContext';
 import { erpModulePath } from '@erp/erpPaths';
+import { countOf, formatList } from '@erp/kit/format';
 import { LoadFailed as RefreshFailed } from '@erp/components/CommerceBlocks';
 import { ErpPage } from '@erp/components/ErpPage';
 import { LoadFailed, NoMatches, SearchField } from '@erp/components/HubParts';
@@ -35,9 +39,16 @@ import {
   listInstalled,
   mayInstallTemplates,
 } from '../lib/marketplace';
+import { useAutomationCatalog } from '../lib/automationCatalog';
+import {
+  appsOff,
+  filterTemplates,
+  groupTemplates,
+  templateNeeds,
+  type ListedTemplate,
+} from '../lib/templateNeeds';
 import {
   deleteTemplate,
-  filterTemplates,
   instantiateTemplate,
   listTemplates,
   TEMPLATE_AREAS,
@@ -73,15 +84,58 @@ const VIEW_OPTIONS: readonly ViewToggleOption<TemplateView>[] = [
   { value: 'list', label: 'List', icon: ListIcon },
 ];
 
+/** The templates of one app, as cards or as rows. */
+function TemplateSection({
+  title,
+  label,
+  count,
+  view,
+  children,
+}: {
+  readonly title: string;
+  readonly label: string;
+  readonly count: number;
+  readonly view: TemplateView;
+  readonly children: ReactNode;
+}) {
+  return (
+    <section className="flex flex-col gap-2">
+      <h2 className={cn(chromeText.sm, 'm-0 font-semibold text-ink')}>
+        {title} <span className="font-normal text-ink3 tabular-nums">{count}</span>
+      </h2>
+      {view === 'list' ? (
+        <ul
+          aria-label={label}
+          className={cn(
+            RADIUS_SHELL,
+            'm-0 list-none divide-y divide-edge border border-edge bg-panel p-0',
+          )}
+        >
+          {children}
+        </ul>
+      ) : (
+        <ErpGrid as="ul" min="18rem" label={label}>
+          {children}
+        </ErpGrid>
+      )}
+    </section>
+  );
+}
+
+const NO_TEMPLATES: readonly WorkflowTemplate[] = [];
+
 /**
- * `/erp/workflow/templates`: starters to build a workflow from. Each opens with
- * its steps and its values to fill in, then the new workflow in the designer.
+ * `/erp/workflow/templates`: ready-made workflows to start from, by app, for
+ * the apps that are on. Each opens with its steps and its values to fill in,
+ * then the new workflow in the designer.
  */
 export default function TemplatesPage() {
   const navigate = useNavigate();
   const toast = useToast();
   const can = useErpCan();
+  const appTitle = useModuleTitle();
   const resource = useErpResource(TEMPLATES_KEY, listTemplates);
+  const catalog = useAutomationCatalog();
   const [query, setQuery] = useQueryText('q');
   const [filter, setFilter] = useQueryParam<TemplateFilter>('source', 'all', {
     allowed: FILTER_VALUES,
@@ -114,10 +168,35 @@ export default function TemplatesPage() {
     }
   };
 
-  const shown = useMemo(
-    () => filterTemplates(resource.data ?? [], query, filter, { area, stars }),
-    [resource.data, query, filter, area, stars],
+  const all = useMemo(
+    () =>
+      (resource.data ?? NO_TEMPLATES).map((template) => ({
+        template,
+        needs: templateNeeds(template, catalog.data),
+      })),
+    [catalog.data, resource.data],
   );
+  const modules = catalog.data?.modules;
+  const usable = useMemo(
+    () => all.filter(({ needs }) => appsOff(needs, modules).length === 0),
+    [all, modules],
+  );
+  const off = useMemo(
+    () => [...new Set(all.flatMap(({ needs }) => appsOff(needs, modules)))].map(appTitle).sort(),
+    [all, appTitle, modules],
+  );
+  const matching = useMemo(() => {
+    const found = filterTemplates(usable, query, filter, appTitle).filter(
+      ({ template }) =>
+        (filter !== 'starred' || stars.has(template.id)) &&
+        (!area || templateAreas(template).includes(area)),
+    );
+    return [
+      ...found.filter(({ template }) => stars.has(template.id)),
+      ...found.filter(({ template }) => !stars.has(template.id)),
+    ];
+  }, [appTitle, area, filter, query, stars, usable]);
+  const groups = useMemo(() => groupTemplates(matching, appTitle), [appTitle, matching]);
   const open = resource.data?.find((template) => template.id === openId);
 
   const createFrom = async (template: WorkflowTemplate, answers: TemplateAnswers) => {
@@ -134,7 +213,7 @@ export default function TemplatesPage() {
         `${doc.name || template.name} created. It stays off until you turn it on.`,
         'success',
       );
-      void navigate(erpModulePath('workflow', `canvas/${encodeURIComponent(doc.id)}`));
+      void navigate(workflowDesignerPath(doc.id));
     } catch (err) {
       toast.push(errorMessage(err, 'Could not create a workflow from this template.'), 'error');
       setCreating(false);
@@ -169,8 +248,10 @@ export default function TemplatesPage() {
     }
   };
 
-  const itemProps = (template: WorkflowTemplate): TemplateItemProps => ({
+  const itemProps = ({ template, needs }: ListedTemplate): TemplateItemProps => ({
     template,
+    needs,
+    appTitle,
     canUse,
     starred: stars.has(template.id),
     disabled: creating || saving,
@@ -181,16 +262,17 @@ export default function TemplatesPage() {
       ? { onDelete: () => setDeleting(template) }
       : {}),
     install:
-      canInstall && template.source === 'platform'
+      canInstall && template.source === 'platform' && installed.data
         ? {
-            installed: installed.data ? isInstalled(template, installed.data) : false,
+            installed: isInstalled(template, installed.data),
             busy: installing === template.id,
             onInstall: () => void install(template),
           }
         : undefined,
   });
 
-  const loadingFirst = resource.loading && !resource.data;
+  const loadingFirst =
+    (resource.loading && !resource.data) || (catalog.loading && !catalog.data && !catalog.error);
   const narrowed = Boolean(query.trim()) || filter !== 'all' || area !== '';
   const showAll = () => {
     setQuery('');
@@ -204,11 +286,14 @@ export default function TemplatesPage() {
       icon={LayoutTemplateIcon}
       eyebrow="Workflows"
       title="Templates"
-      description="Start from a ready-made workflow, or install one from the LinearBits library into your workspace. See every step and set its values first. Using a template creates a copy you can change; it starts off."
+      description="Start from a ready-made workflow, or install one from the LinearBits library into your workspace. See every step and set its values first. You get a copy that you can change; it starts turned off."
       actions={
         <RefreshButton
           loading={resource.loading}
-          onClick={resource.reload}
+          onClick={() => {
+            resource.reload();
+            catalog.reload();
+          }}
           updatedAt={resource.updatedAt}
         />
       }
@@ -217,6 +302,7 @@ export default function TemplatesPage() {
         <ErpToolbar
           label="Find templates"
           sticky
+          stickyFrom="lg"
           print="params"
           start={
             <>
@@ -253,6 +339,22 @@ export default function TemplatesPage() {
             />
           }
         />
+        {catalog.error && !catalog.data && resource.data && (
+          <RefreshFailed
+            quiet
+            what="which apps are on, so every template is listed"
+            error={catalog.error}
+            onRetry={catalog.reload}
+          />
+        )}
+        {installed.error && !installed.data && (
+          <RefreshFailed
+            quiet
+            what="which templates are already in your workspace"
+            error={installed.error}
+            onRetry={installed.reload}
+          />
+        )}
         {resource.error && resource.data && (
           <RefreshFailed
             quiet
@@ -277,39 +379,47 @@ export default function TemplatesPage() {
               />
             ))}
           </ErpGrid>
-        ) : shown.length === 0 && narrowed ? (
+        ) : groups.length === 0 && narrowed ? (
           <NoMatches
             query={query}
             {...(query.trim() ? {} : { title: 'No template matches' })}
             hint="Try another word, source or area."
             onClear={showAll}
           />
-        ) : shown.length === 0 ? (
+        ) : groups.length === 0 ? (
           <EmptyStatePresentational
             icon={LayoutTemplateIcon}
-            title="No templates yet"
-            description="To add one, open a workflow and choose Save as template. It appears here next to the built-in ones."
+            title={off.length > 0 ? 'No templates for the apps that are on' : 'No templates yet'}
+            description={
+              off.length > 0
+                ? `There are templates for ${formatList(off)}. They show here when their app is turned on.`
+                : 'To add one, open a workflow and choose Save as template. It appears here next to the built-in ones.'
+            }
           >
             <TextLink to={erpModulePath('workflow')}>Go to workflows</TextLink>
           </EmptyStatePresentational>
-        ) : view === 'list' ? (
-          <ul
-            aria-label="Workflow templates"
-            className={cn(
-              RADIUS_SHELL,
-              'm-0 list-none divide-y divide-edge border border-edge bg-panel p-0',
-            )}
-          >
-            {shown.map((template) => (
-              <TemplateRow key={template.id} {...itemProps(template)} />
-            ))}
-          </ul>
         ) : (
-          <ErpGrid as="ul" min="18rem" label="Workflow templates">
-            {shown.map((template) => (
-              <TemplateCard key={template.id} {...itemProps(template)} />
-            ))}
-          </ErpGrid>
+          groups.map(({ app, title, templates }) => (
+            <TemplateSection
+              key={app || 'any'}
+              title={title}
+              label={app ? `Templates for ${title}` : 'Templates for any app'}
+              count={templates.length}
+              view={view}
+            >
+              {templates.map((listed) => {
+                const Item = view === 'list' ? TemplateRow : TemplateCard;
+                return <Item key={listed.template.id} {...itemProps(listed)} />;
+              })}
+            </TemplateSection>
+          ))
+        )}
+        {!loadingFirst && groups.length > 0 && off.length > 0 && (
+          <p className={cn(chromeText.xs, 'm-0 text-ink3')}>
+            {`${countOf(all.length - usable.length, 'template')} for ${formatList(off)} ${
+              all.length - usable.length === 1 ? 'is' : 'are'
+            } not shown, because the app is turned off.`}
+          </p>
         )}
       </ErpStack>
       {open && (

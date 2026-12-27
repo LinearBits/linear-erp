@@ -86,7 +86,9 @@ func TestSyncEmployeeStatusWritesHRStatuses(t *testing.T) {
 		repo.Seed("Employee", map[string]any{"id": "e-1", "tenant_id": "t1", "company_id": "c1", "employment_status": tc.current})
 		svc := newTestService(t, Deps{CRUD: crud.NewCRUDPort(repo)})
 		ctx := tenant.WithScope(context.Background(), tenant.Scope{TenantID: "t1", CompanyID: "c1", Role: "platform_admin"})
-		svc.syncEmployeeStatus(ctx, "e-1", tc.userStatus)
+		if err := svc.syncEmployeeStatus(ctx, "e-1", tc.userStatus); err != nil {
+			t.Fatal(err)
+		}
 		row, _ := repo.Get(ctx, "Employee", "e-1")
 		if row["employment_status"] != tc.want {
 			t.Errorf("%s + user %s: employment_status = %v, want %s", tc.current, tc.userStatus, row["employment_status"], tc.want)

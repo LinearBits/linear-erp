@@ -26,6 +26,7 @@ import { KpiRow, LoadFailed, NoMatches } from '@erp/components/HubParts';
 import { NewButton } from '@erp/components/NewButton';
 import { ErpStack, ErpToolbar } from '@erp/components/PageKit';
 import { PeriodStepper } from '@erp/components/PeriodStepper';
+import { RecordAutomationBar } from '@erp/components/RecordAutomationBar';
 import { RefreshButton } from '@erp/components/RefreshButton';
 import { Segments } from '@erp/components/Segments';
 import { StatTile } from '@erp/components/charts/StatParts';
@@ -214,6 +215,7 @@ export default function RotaPage() {
             </Btn>
           )}
           {canCreateShift && <NewButton noun="shift" to={newShiftPath} />}
+          <RecordAutomationBar entity="Shift" />
           <RefreshButton
             loading={refreshing}
             onClick={reload}

@@ -9,11 +9,16 @@ import (
 	"time"
 
 	"github.com/LinearBits/linear-erp/internal/domain/events"
+	"github.com/LinearBits/linear-erp/internal/pkg/conv"
 	"github.com/LinearBits/linear-erp/internal/pkg/money"
+	"github.com/LinearBits/linear-erp/internal/platform/approvalchain"
 	apperr "github.com/LinearBits/linear-erp/internal/platform/errors"
 	"github.com/LinearBits/linear-erp/internal/platform/logging"
+	"github.com/LinearBits/linear-erp/internal/platform/logicengine/route"
+	"github.com/LinearBits/linear-erp/internal/platform/logicinvoke"
 	"github.com/LinearBits/linear-erp/internal/platform/observability"
 	"github.com/LinearBits/linear-erp/internal/platform/plugincaps"
+	"github.com/LinearBits/linear-erp/internal/platform/pluginkit"
 	"github.com/LinearBits/linear-erp/internal/platform/tenant"
 )
 
@@ -100,7 +105,8 @@ type budgetStore interface {
 	EnforcementSettings(ctx context.Context, tenantID, companyID string) (mode, currency string, err error)
 	DefaultAccounts(ctx context.Context, tenantID, companyID string) (defaultBudgetAccounts, error)
 	// LinesInForce returns the approved or locked lines of approved budgets
-	// for the account whose period covers date, row-locked when lock is set.
+	// for the account whose period covers date. With lock set, documents checked
+	// at the same moment take turns.
 	LinesInForce(ctx context.Context, tenantID, companyID, accountID string, date time.Time, lock bool) ([]budgetLine, error)
 	// LinesForYear returns the approved or locked lines of the approved or
 	// closed budgets of fiscalYear, including their posted ledger spend.
@@ -115,7 +121,8 @@ type budgetStore interface {
 // CheckBudget implements plugincaps.BudgetingPort. Defaults: enforcement is
 // "warn" unless the company set settings.budget_enforcement = "block"; only
 // approved or locked lines of an approved budget are enforced; amounts are
-// compared in the company base currency.
+// compared in the company base currency. Where the company's rule wants an
+// approval, somebody who may approve budgets gives it by carrying on.
 func (s *Service) CheckBudget(ctx context.Context, req plugincaps.BudgetCheckRequest) (plugincaps.BudgetCheckResult, error) {
 	ctx, span := observability.StartServiceSpan(ctx, "service.Service.CheckBudget")
 	defer span.End()
@@ -124,10 +131,72 @@ func (s *Service) CheckBudget(ctx context.Context, req plugincaps.BudgetCheckReq
 	if err != nil {
 		return res, err
 	}
+	if res.NeedsApproval {
+		given, err := s.budgetApprovalGiven(ctx, req)
+		if err != nil {
+			return res, err
+		}
+		res.NeedsApproval = !given
+	}
+	if res.NeedsApproval {
+		if req.MayWait {
+			return res, nil
+		}
+		return res, logicinvoke.Refused(ctx, budgetingOveragePolicyLogicKey, apperr.Validation(strings.Join(res.Warnings, "; ")+
+			". Somebody who may approve budgets, such as a company administrator, has to do this"))
+	}
 	for _, a := range alerts {
 		s.publishBudgetAlert(ctx, req, a)
 	}
 	return res, nil
+}
+
+// budgetRequests names the approval requests of the documents checked.
+var budgetRequests = map[string]string{
+	plugincaps.BudgetDocPurchaseOrder:   approvalchain.RecordPurchaseOrder,
+	plugincaps.BudgetDocPurchaseInvoice: approvalchain.RecordSupplierBill,
+	plugincaps.BudgetDocExpense:         approvalchain.RecordExpense,
+}
+
+// budgetApprovalGiven reports whether somebody who may approve budgets lets
+// the document go on: the caller, or a company administrator who sent it for
+// approval or approved it at an earlier stage. The last approver then needs no
+// say over budgets: nobody decides what they sent themselves, so an owner whose
+// orders a supervisor approves could otherwise never go past a budget.
+func (s *Service) budgetApprovalGiven(ctx context.Context, req plugincaps.BudgetCheckRequest) (bool, error) {
+	if req.Approved || s.mayApproveBudgets(ctx) {
+		return true, nil
+	}
+	record := budgetRequests[req.DocumentType]
+	if record == "" || req.DocumentID == "" {
+		return false, nil
+	}
+	request, err := route.LatestApprovalWorkflow(ctx, s.deps.CRUD, record, req.DocumentID)
+	if err != nil {
+		return false, fmt.Errorf("find the approval request: %w", err)
+	}
+	if request == nil || !strings.EqualFold(conv.AsString(request["status"]), approvalchain.StatusApproved) {
+		return false, nil
+	}
+	people := []string{conv.AsString(request["created_by_id"])}
+	for _, step := range approvalchain.History(request) {
+		if conv.AsString(step[approvalchain.HistoryDecisionKey]) == approvalchain.StatusApproved {
+			people = append(people, conv.AsString(step[approvalchain.HistoryUserKey]))
+		}
+	}
+	for _, person := range people {
+		if admin, err := approvalchain.UserSatisfiesRole(ctx, person, approvalchain.RoleCompanyAdmin); err != nil || admin {
+			return admin, err
+		}
+	}
+	return false, nil
+}
+
+// mayApproveBudgets reports whether the caller holds budget:approve. Work
+// without a person behind it (a scheduled bill) does not.
+func (s *Service) mayApproveBudgets(ctx context.Context) bool {
+	authz := pluginkit.AuthorizationFromRegistry(s.deps.Registry)
+	return authz.CheckPermission(plugincaps.WithSilentPermissionCheck(ctx), "budget", string(plugincaps.ActionApprove)) == nil
 }
 
 // publishBudgetAlert records a budget event in the caller's transaction (the
@@ -261,11 +330,18 @@ func checkBudget(ctx context.Context, store budgetStore, req plugincaps.BudgetCh
 	if accountID == "" {
 		return result, nil
 	}
-	lines, err := store.LinesInForce(ctx, req.TenantID, req.CompanyID, accountID, req.Date, block)
+	// A rule of the company's own can hold a document back too, so documents
+	// checked at the same moment take turns under it as well.
+	takesTurns := block || ownOverageRule(ctx)
+	lines, err := store.LinesInForce(ctx, req.TenantID, req.CompanyID, accountID, req.Date, takesTurns)
 	if err != nil {
+		if takesTurns {
+			// One that lost its turn is tried again from the start.
+			return result, fmt.Errorf("budget check: %w", err)
+		}
 		return fail(err)
 	}
-	shouldBlock := false
+	shouldBlock, ruledOut := false, false
 	for _, line := range lines {
 		result.Checked = true
 		actual, encumbered, err := lineSpend(ctx, store, defaults, accountID, spendScope{
@@ -278,45 +354,59 @@ func checkBudget(ctx context.Context, store budgetStore, req plugincaps.BudgetCh
 		}
 		committed := actual + encumbered
 		policy := resolveBudgetOveragePolicy(ctx, req.DocumentType, line.Amount, committed, req.Amount, block)
-		warnRatio := policy.warningRatio
+		ruledOut = ruledOut || policy.own && policy.action == overageBlock
 		msg, over := budgetLineOverrun(line, committed, req.Amount, decimals)
 		if over {
 			result.OverBudget = true
-			if policy.usedLogic {
-				switch policy.action {
-				case "allow":
-					// Policy explicitly waives the overrun, overriding company hard-stop.
-				case "block", "require_approval":
-					result.Warnings = append(result.Warnings, msg)
-					alert(budgetAlert{Type: events.BudgetExceeded, Line: line, Committed: committed, Amount: req.Amount})
-					shouldBlock = true
-				default:
-					result.Warnings = append(result.Warnings, msg)
-					alert(budgetAlert{Type: events.BudgetExceeded, Line: line, Committed: committed, Amount: req.Amount})
-				}
-			} else {
-				result.Warnings = append(result.Warnings, msg)
-				alert(budgetAlert{Type: events.BudgetExceeded, Line: line, Committed: committed, Amount: req.Amount})
+			action := policy.action
+			if action == "" {
+				action = overageWarn
 				if block {
-					shouldBlock = true
+					action = overageBlock
 				}
 			}
+			if action == overageAllow {
+				// Policy explicitly waives the overrun, overriding company hard-stop.
+				continue
+			}
+			result.Warnings = append(result.Warnings, policy.explain(msg))
+			alert(budgetAlert{Type: events.BudgetExceeded, Line: line, Committed: committed, Amount: req.Amount})
+			shouldBlock = shouldBlock || action == overageBlock
+			result.NeedsApproval = result.NeedsApproval || action == overageRequireApproval
 			continue
 		}
 
-		warnAt := line.Amount * warnRatio
-		if warnAt > 0 && committed < warnAt && committed+req.Amount >= warnAt && (!policy.usedLogic || policy.action != "allow") {
+		warnAt := line.Amount * policy.warningRatio
+		if warnAt > 0 && committed < warnAt && committed+req.Amount >= warnAt && policy.action != overageAllow {
 			alert(budgetAlert{Type: events.BudgetWarning, Line: line, Committed: committed, Amount: req.Amount})
 		}
-		if policy.usedLogic && (policy.action == "block" || policy.action == "require_approval") && line.Amount > 0 {
+		if line.Amount <= 0 {
+			continue
+		}
+		switch policy.action {
+		case overageBlock:
 			result.OverBudget = true
-			result.Warnings = append(result.Warnings, fmt.Sprintf("Budget %q reached %.0f%% utilization and was blocked by budget policy", line.Name, ((committed+req.Amount)/line.Amount)*100))
-			alert(budgetAlert{Type: events.BudgetExceeded, Line: line, Committed: committed, Amount: req.Amount})
+			result.Warnings = append(result.Warnings, policy.explain(fmt.Sprintf(
+				"Budget %q reached %.0f%% utilization and was blocked by budget policy", line.Name, ((committed+req.Amount)/line.Amount)*100)))
 			shouldBlock = true
+		case overageRequireApproval:
+			result.Warnings = append(result.Warnings, policy.explain(budgetLineUse(line, committed, req.Amount, decimals)))
+			result.NeedsApproval = true
+		case overageWarn:
+			// The platform's example warns from its warning share on: that is
+			// the budget.warning event above.
+			if policy.own {
+				result.Warnings = append(result.Warnings, policy.explain(budgetLineUse(line, committed, req.Amount, decimals)))
+			}
 		}
 	}
 	if shouldBlock {
-		return result, apperr.Validation(strings.Join(result.Warnings, "; "))
+		result.NeedsApproval = false
+		var err error = apperr.Validation(strings.Join(result.Warnings, "; "))
+		if ruledOut {
+			err = logicinvoke.Refused(ctx, budgetingOveragePolicyLogicKey, err)
+		}
+		return result, err
 	}
 	return result, nil
 }
@@ -344,13 +434,24 @@ func budgetLineOverrun(line budgetLine, committed, amount float64, decimals int)
 	if money.ToMinor(after, decimals) <= money.ToMinor(line.Amount, decimals) {
 		return "", false
 	}
+	return fmt.Sprintf("%s: committed %.*f + this document %.*f = %.*f exceeds the budget of %.*f by %.*f",
+		budgetLineLabel(line),
+		decimals, committed, decimals, amount, decimals, after, decimals, line.Amount, decimals, after-line.Amount), true
+}
+
+// budgetLineUse says how much of a line a document within it leaves used.
+func budgetLineUse(line budgetLine, committed, amount float64, decimals int) string {
+	after := committed + amount
+	return fmt.Sprintf("%s: this document takes it to %.*f of %.*f (%.0f%%)",
+		budgetLineLabel(line), decimals, after, decimals, line.Amount, after/line.Amount*100)
+}
+
+func budgetLineLabel(line budgetLine) string {
 	name := strings.TrimSpace(line.Name)
 	if name == "" {
 		name = line.ID
 	}
-	return fmt.Sprintf("Budget %q (%s to %s): committed %.*f + this document %.*f = %.*f exceeds the budget of %.*f by %.*f",
-		name, line.PeriodStart.Format("2006-01-02"), line.PeriodEnd.Format("2006-01-02"),
-		decimals, committed, decimals, amount, decimals, after, decimals, line.Amount, decimals, after-line.Amount), true
+	return fmt.Sprintf("Budget %q (%s to %s)", name, line.PeriodStart.Format("2006-01-02"), line.PeriodEnd.Format("2006-01-02"))
 }
 
 func normalizeEnforcementMode(mode string) string {

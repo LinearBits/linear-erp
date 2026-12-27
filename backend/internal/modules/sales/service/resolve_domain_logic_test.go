@@ -2,6 +2,7 @@ package service
 
 import (
 	"context"
+	"errors"
 	"testing"
 
 	"github.com/shopspring/decimal"
@@ -9,15 +10,17 @@ import (
 	"github.com/LinearBits/linear-erp/internal/modules/sales/types"
 
 	"github.com/LinearBits/linear-erp/internal/platform/logicengine/runner"
+	"github.com/LinearBits/linear-erp/internal/platform/plugincaps"
 	"github.com/LinearBits/linear-erp/internal/platform/tenant"
 )
 
 type stubStackLogicExecutor struct {
 	result *runner.Result
+	err    error
 }
 
 func (s *stubStackLogicExecutor) Execute(_ context.Context, _ string, _ map[string]any, _ string) (*runner.Result, error) {
-	return s.result, nil
+	return s.result, s.err
 }
 
 func (s *stubStackLogicExecutor) HasTables(_ context.Context, _ string) (bool, error) {
@@ -44,7 +47,7 @@ func TestEvaluatePromotionStackPolicy_BlocksExclusiveStack(t *testing.T) {
 		{PromotionID: "p1", Type: "buy_x_get_y", Discount: decimal.NewFromInt(10)},
 		{PromotionID: "p2", Type: "percentage", Discount: decimal.NewFromInt(5)},
 	}
-	out := evaluatePromotionStackPolicy(ctx, 100, applied)
+	out := evaluatePromotionStackPolicy(ctx, 100, applied, promotionsCombinable)
 	if out.Allowed {
 		t.Fatal("expected stack to be blocked")
 	}
@@ -67,7 +70,7 @@ func TestEvaluatePOSCheckoutValidate_RejectsCashShort(t *testing.T) {
 		Total:          decimal.NewFromInt(50),
 		PaymentMethod:  "cash",
 		AmountReceived: decimal.NewFromInt(40),
-	})
+	}, plugincaps.CheckoutPayments{})
 	if out.Valid {
 		t.Fatal("expected checkout validation to fail")
 	}
@@ -109,16 +112,35 @@ func TestEvaluatePOSReturnPolicy_AppliesRestockingFee(t *testing.T) {
 	}
 }
 
-// A published rule that answers nothing refuses the return; the caller must
-// not fall back to the settings window as if no rule existed.
-func TestEvaluatePOSReturnPolicy_FailsClosedOnEmptyRule(t *testing.T) {
+// A till does not stop because of a rule that cannot run or decides nothing:
+// checkout's own checks, the return window and the void limits of Settings →
+// POS count then.
+func TestTillRulesThatDecideNothingLeaveItToTheSettings(t *testing.T) {
 	ctx := tenant.WithScope(context.Background(), tenant.Scope{TenantID: "t1", CompanyID: "c1"})
-	runner.Register(&stubStackLogicExecutor{result: &runner.Result{Output: map[string]any{}}})
 	t.Cleanup(func() { runner.Register(nil) })
-
-	out := evaluatePOSReturnPolicy(ctx, 2, "defective", 1, 10)
-	if !out.UsedLogic || out.Allowed {
-		t.Fatalf("policy = %+v, want a refusal from the rule", out)
+	for name, rule := range map[string]*stubStackLogicExecutor{
+		"answers nothing": {result: &runner.Result{Output: map[string]any{}}},
+		"cannot run":      {err: errors.New("the table is broken")},
+	} {
+		t.Run(name, func(t *testing.T) {
+			runner.Register(rule)
+			sale := saleParams{
+				Items: []types.ProcessSaleItem{{ProductID: "p1", Quantity: 1}}, Total: decimal.NewFromInt(50),
+				PaymentMethod: "cash", AmountReceived: decimal.NewFromInt(50),
+			}
+			if out := evaluatePOSCheckoutValidate(ctx, sale, plugincaps.CheckoutPayments{}); !out.Valid || out.UsedLogic {
+				t.Errorf("checkout = %+v, want the sale to go on", out)
+			}
+			if out := evaluatePOSReturnPolicy(ctx, 2, "defective", 1, 10); !out.Allowed || out.UsedLogic || out.RestockingFeePct != -1 {
+				t.Errorf("return = %+v, want the settings to decide", out)
+			}
+			if out := EvaluatePOSOverringPolicy(ctx, 10, "cashier", "void"); out.RequiresManagerPin {
+				t.Errorf("a small void = %+v, want it let through", out)
+			}
+			if out := EvaluatePOSOverringPolicy(ctx, 600, "cashier", "void"); !out.RequiresManagerPin {
+				t.Errorf("a void over the limit = %+v, want a manager", out)
+			}
+		})
 	}
 }
 

@@ -3,6 +3,7 @@ package service
 import (
 	"context"
 	"fmt"
+	"maps"
 	"math"
 	"slices"
 	"strings"
@@ -20,16 +21,24 @@ import (
 	"github.com/LinearBits/linear-erp/internal/platform/logicengine/route"
 	"github.com/LinearBits/linear-erp/internal/platform/logicinvoke"
 	"github.com/LinearBits/linear-erp/internal/platform/plugincaps"
+	"github.com/LinearBits/linear-erp/internal/platform/rulehooks"
 	"github.com/LinearBits/linear-erp/internal/platform/tenant"
 )
 
 // Stock count approval and approval chains: a count submitted for approval
 // (status completed) publishes stock_count.submitted, and an active chain for
 // stock counts whose amount range covers the value of the count's variances
-// routes it through the chain's stages in the Approvals inbox. The chain's
+// routes it through the chain's stages in the Approvals inbox. Where no chain
+// does, the company's own approval rule says who approves a count, once it names
+// stock counts; one it asks nobody about is approved as it is handed in. The
 // last decision approves the count (posting its variances) or cancels it. A
-// count no chain covers is approved directly by a user who may adjust stock
-// (ApproveStockCount).
+// count neither covers is approved directly by a user who may adjust stock
+// (ApproveStockCount), unless the company's own inventory.adjustment_policy
+// wants one of its differences approved: it then waits in the Approvals inbox
+// too, for the approvers of a stock adjustment.
+
+// countRuleApprover is who approved a count the approval rule asks nobody about.
+const countRuleApprover = "policy:" + route.ApprovalRouteLogicKey
 
 // registerStockCountApprovalOutcome sets how a closed chain request moves its
 // stock count.
@@ -38,75 +47,155 @@ func (s *DefaultService) registerStockCountApprovalOutcome() {
 }
 
 // submitStockCount runs when a count reaches completed, in the transaction
-// that records it: it publishes stock_count.submitted and routes the count
-// through the approval chain covering its variance value, if one does.
-func (s *DefaultService) submitStockCount(ctx context.Context, resolved tenant.ResolvedScope, count map[string]any) error {
+// that records it: it publishes stock_count.submitted and routes the count to
+// its approvers, if it has any (routeStockCount). before is the count as it
+// was, nil for one recorded in one go. It returns why a rule of the
+// company's own sent it to them, when one did, and approved when the approval
+// rule asks nobody about it: its differences are then posted.
+func (s *DefaultService) submitStockCount(
+	ctx context.Context, resolved tenant.ResolvedScope, before, count map[string]any,
+) (asked policyApproval, approved bool, err error) {
 	id := conv.AsString(count["id"])
-	number := conv.AsString(count["count_number"])
-	warehouseID := conv.AsString(count["warehouse_id"])
 	items, err := loadStockCountItems(ctx, s.deps.CRUD, id, resolved)
 	if err != nil {
-		return err
+		return asked, false, err
 	}
-	posting, err := s.stockCountPosting(ctx, resolved, items, warehouseID)
+	posting, err := s.stockCountPosting(ctx, resolved, items, conv.AsString(count["warehouse_id"]))
 	if err != nil {
-		return err
+		return asked, false, err
 	}
 	if err := s.refuseCountedLater(ctx, resolved, id, posting.lines, s.countIsBlind(ctx)); err != nil {
-		return err
+		return asked, false, err
 	}
-	lines := posting.judged
-	if err := s.costStockLines(ctx, lines); err != nil {
-		return err
+	value, err := s.judgedValue(ctx, resolved, posting)
+	if err != nil {
+		return asked, false, err
 	}
 	policyCtx, decisions := logicinvoke.WithDecisions(ctx)
-	if err := s.checkStockCountAdjustmentPolicy(policyCtx, lines, tenant.FromContext(policyCtx).Role, nil); err != nil {
-		return err
+	asked, err = s.checkStockCountAdjustmentPolicy(policyCtx, posting.judged, tenant.FromContext(policyCtx).Role, nil)
+	if err != nil {
+		return asked, false, err
 	}
-	if list := decisions.List(); len(list) > 0 {
-		if raw, ok := logicinvoke.PayloadWithDecisions(count["raw_payload"], list); ok {
-			count["raw_payload"] = raw
-			if _, err := s.deps.CRUD.Update(ctx, "StockCount", id, map[string]any{"raw_payload": raw}); err != nil {
-				return err
-			}
+	change := events.RecordUpdated
+	if before == nil {
+		change = events.RecordCreated
+	}
+	submitted := events.MarkRecordChange(maps.Clone(count), change, conv.AsString(before["status"]), stockCountCompleted)
+	submitted["lines"], submitted["variance_lines"], submitted["variance_value"] = len(countedLines(items)), len(posting.variances), value
+	if err := s.stockCounts.PublishEventTx(rulehooks.WithBefore(ctx, before), events.StockCountSubmitted,
+		resolved.TenantID, resolved.CompanyID, id, submitted); err != nil {
+		return asked, false, err
+	}
+	asked, approved, err = s.routeStockCount(policyCtx, count, countersOf(count, items), value, asked)
+	if err != nil {
+		return asked, false, err
+	}
+	if raw, ok := logicinvoke.PayloadWithDecisions(count["raw_payload"], decisions.List()); ok {
+		count["raw_payload"] = raw
+		if _, err := s.deps.CRUD.Update(ctx, "StockCount", id, map[string]any{"raw_payload": raw}); err != nil {
+			return asked, false, err
 		}
 	}
+	if approved {
+		if _, err := s.postStockCount(ctx, resolved, id, countRuleApprover, nil); err != nil {
+			return asked, false, err
+		}
+	}
+	return asked, approved, nil
+}
+
+// judgedValue is what the differences an approver answers for are worth at the
+// average cost of each item, which it puts on them.
+func (s *DefaultService) judgedValue(ctx context.Context, resolved tenant.ResolvedScope, posting *countPosting) (float64, error) {
+	if err := s.costStockLines(ctx, posting.judged); err != nil {
+		return 0, err
+	}
 	var value float64
-	for _, l := range lines {
+	for _, l := range posting.judged {
 		value += math.Abs(l.QuantityChange) * l.UnitCost
 	}
 	decimals, err := plugincaps.CompanyDecimals(ctx, s.deps.CRUD, resolved.CompanyID)
 	if err != nil {
-		return err
+		return 0, err
 	}
-	value = money.Round(value, decimals)
-	if err := s.PublishEventTx(ctx, events.StockCountSubmitted, resolved.TenantID, resolved.CompanyID, id, map[string]any{
-		"id":             id,
-		"count_number":   number,
-		"warehouse_id":   warehouseID,
-		"count_type":     conv.AsString(count["count_type"]),
-		"lines":          len(countedLines(items)),
-		"variance_lines": len(posting.variances),
-		"variance_value": value,
-		"entity_type":    "stock_count",
-	}); err != nil {
-		return err
-	}
-	// Nobody who counted decides what became of it.
-	requesters := []string{tenant.FromContext(ctx).UserID, conv.AsString(count["counted_by"])}
+	return money.Round(value, decimals), nil
+}
+
+// countersOf is everybody who counted. None of them decides what became of the
+// count.
+func countersOf(count map[string]any, items []map[string]any) []string {
+	out := []string{conv.AsString(count["counted_by"])}
 	for _, item := range items {
-		if by := conv.AsString(item["counted_by"]); by != "" && !slices.Contains(requesters, by) {
-			requesters = append(requesters, by)
+		if by := conv.AsString(item["counted_by"]); by != "" && !slices.Contains(out, by) {
+			out = append(out, by)
 		}
 	}
-	_, err = approvalchain.Route(ctx, s.deps.CRUD, approvalchain.RecordStockCount, id,
-		"Stock count "+number, value, requesters, time.Now())
-	return err
+	return out
+}
+
+// routeStockCount opens the count's approval request, which neither the caller
+// nor a counter decides. A count the company's adjustment rule wants approved
+// is routed as a stock adjustment is; any other waits only for a chain or an
+// approval rule that covers stock counts. It returns what the count waits for, and
+// approved when the company's approval rule asks nobody about this stock count.
+func (s *DefaultService) routeStockCount(
+	ctx context.Context, count map[string]any, counters []string, value float64, asked policyApproval,
+) (waitsFor policyApproval, approved bool, err error) {
+	id, reference := conv.AsString(count["id"]), "Stock count "+conv.AsString(count["count_number"])
+	scope := tenant.FromContext(ctx)
+	if asked.needed {
+		routed, err := route.SubmitEntityApproval(ctx, s.deps.CRUD, approvalchain.RecordStockCount, id,
+			asked.about(reference), value, scope.Role, counters...)
+		if err != nil || conv.AsString(routed["status"]) != approvalchain.StatusApproved {
+			return asked, false, err
+		}
+	} else {
+		routed, err := approvalchain.Route(ctx, s.deps.CRUD, approvalchain.RecordStockCount, id, reference, value,
+			append([]string{scope.UserID}, counters...), time.Now())
+		if err != nil {
+			return asked, false, err
+		}
+		if routed != nil {
+			chain := approvalchain.SnapshotOf(routed)
+			byRule := chain != nil && chain.ID == approvalchain.RuleRouteID
+			return policyApproval{needed: true, byApprovers: byRule, byChain: !byRule}, false, nil
+		}
+	}
+	// Nobody was asked. That approves the count only when the rule names stock
+	// counts.
+	approved, err = (route.CompanyRule{}).Names(ctx, approvalchain.RecordStockCount)
+	return policyApproval{}, approved, err
+}
+
+// awaitPolicyApproval sends a count that is being approved directly to its
+// approvers when the company's adjustment rule wants it approved or its approval
+// rule says who approves stock counts: only one of those approvers who did not
+// count it gives that approval here. It returns what the count now waits for.
+func (s *DefaultService) awaitPolicyApproval(
+	ctx context.Context, resolved tenant.ResolvedScope, count map[string]any, items []map[string]any, posting *countPosting, asked policyApproval,
+) (policyApproval, error) {
+	if !asked.needed {
+		if named, err := (route.CompanyRule{}).Names(ctx, approvalchain.RecordStockCount); err != nil || !named {
+			return asked, err
+		}
+	}
+	value, err := s.judgedValue(ctx, resolved, posting)
+	if err != nil {
+		return asked, err
+	}
+	counters := countersOf(count, items)
+	if !slices.Contains(counters, tenant.FromContext(ctx).UserID) {
+		if approves, _ := approvesStockChange(ctx, approvalchain.RecordStockCount, conv.AsString(count["id"]), value); approves {
+			return policyApproval{}, nil
+		}
+	}
+	asked, _, err = s.routeStockCount(ctx, count, counters, value, asked)
+	return asked, err
 }
 
 // refuseChainedStockCountDecision refuses a direct approval of a count that
-// waits for its approval chain: the chain's approvers decide it in the
-// Approvals inbox. The pending request stays locked until the caller's
+// waits for its approval request: its approvers decide it in the Approvals
+// inbox. The pending request stays locked until the caller's
 // transaction ends, so a decision there cannot cross this one.
 func (s *DefaultService) refuseChainedStockCountDecision(ctx context.Context, countID string) error {
 	pending, err := route.LockedPendingApprovalWorkflow(ctx, s.deps.CRUD, approvalchain.RecordStockCount, countID)
@@ -114,7 +203,7 @@ func (s *DefaultService) refuseChainedStockCountDecision(ctx context.Context, co
 		return err
 	}
 	if pending != nil {
-		return apperr.Conflict("This stock count is waiting for its approval chain. Its approvers decide it in the Approvals inbox.")
+		return apperr.Conflict("This stock count is waiting for approval. Its approvers decide it in the Approvals inbox.")
 	}
 	return nil
 }
@@ -131,7 +220,8 @@ func (s *DefaultService) applyStockCountChainOutcome(ctx context.Context, countI
 	approver := strings.TrimSpace(tenant.FromContext(ctx).UserID)
 	switch decision {
 	case approvalchain.StatusApproved:
-		return s.postStockCount(ctx, resolved, countID, approver, nil)
+		_, err := s.postStockCount(ctx, resolved, countID, approver, nil)
+		return err
 	case approvalchain.StatusRejected:
 		return s.withTx(ctx, func(txCtx context.Context, _ db.Tx) error {
 			return s.cancelLockedStockCount(txCtx, resolved, countID, reason)

@@ -15,8 +15,12 @@ type recordedPolicyInput struct {
 }
 
 type stubRosterPolicyRunner struct {
-	out    map[string]any
-	fn     func(in map[string]any) map[string]any
+	out map[string]any
+	fn  func(in map[string]any) map[string]any
+	// source is who wrote the rule: the company unless a test says otherwise.
+	source string
+	// failed is the error of a rule in which no row answers.
+	failed string
 	inputs []recordedPolicyInput
 }
 
@@ -35,7 +39,11 @@ func (s *stubRosterPolicyRunner) Execute(_ context.Context, key string, input ma
 	if s.fn != nil {
 		out = s.fn(input)
 	}
-	return &runner.Result{Output: out, Trace: map[string]any{"source": "company", "revision": 1}}, nil
+	source := s.source
+	if source == "" {
+		source = "company"
+	}
+	return &runner.Result{Output: out, Trace: map[string]any{"source": source, "revision": 1}, Error: s.failed}, nil
 }
 func (*stubRosterPolicyRunner) HasTables(context.Context, string) (bool, error)   { return true, nil }
 func (*stubRosterPolicyRunner) IsPublished(context.Context, string) (bool, error) { return true, nil }

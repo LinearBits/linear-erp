@@ -21,7 +21,7 @@
     "label": "Supplier paid 900 against 2 bills",
     "description": "Supplier payments follow the same order.",
     "input": {
-      "party_type": "supplier",
+      "party_type": "vendor",
       "payment_amount": 900,
       "currency": "EGP",
       "payment_method": "cash",

@@ -15,9 +15,11 @@ import (
 	"github.com/LinearBits/linear-erp/internal/pkg/companyday"
 	"github.com/LinearBits/linear-erp/internal/pkg/conv"
 	"github.com/LinearBits/linear-erp/internal/pkg/money"
+	"github.com/LinearBits/linear-erp/internal/platform/crud"
 	"github.com/LinearBits/linear-erp/internal/platform/db"
 	apperr "github.com/LinearBits/linear-erp/internal/platform/errors"
 	"github.com/LinearBits/linear-erp/internal/platform/plugincaps"
+	"github.com/LinearBits/linear-erp/internal/platform/rulehooks"
 	"github.com/LinearBits/linear-erp/internal/platform/tenant"
 )
 
@@ -52,6 +54,8 @@ type batchState struct {
 	quantity           float64
 	registered         bool
 	changed            bool
+	// row is the batch as it was locked.
+	row map[string]any
 }
 
 // checkedBatches merges a line's batches by number and checks they add up to
@@ -206,7 +210,7 @@ func (s *DefaultService) lockBatchStates(ctx context.Context, resolved tenant.Re
 		}
 		states[ref] = &batchState{
 			id: conv.AsString(row["id"]), status: cmp.Or(strings.ToLower(strings.TrimSpace(conv.AsString(row["status"]))), batchActive),
-			expiry: batchExpiryDay(row["expiry_date"]), quantity: conv.ToFloat64(row["quantity"]), registered: true,
+			expiry: batchExpiryDay(row["expiry_date"]), quantity: conv.ToFloat64(row["quantity"]), registered: true, row: row,
 		}
 	}
 	return states, nil
@@ -279,6 +283,10 @@ func (b *batchState) add(delta float64) {
 	}
 }
 
+// saveBatchState writes a batch after the lines that moved it. A batch that is
+// registered, used up, in stock again or given its expiry date is announced; no
+// rule is asked, since the document that moves the goods was. Its quantity
+// alone follows every movement, and those are announced.
 func (s *DefaultService) saveBatchState(ctx context.Context, resolved tenant.ResolvedScope, ref batchRef, state *batchState, now time.Time) error {
 	row := map[string]any{"quantity": state.quantity, "status": state.status, "updated_at": now}
 	if state.expiry != "" {
@@ -288,17 +296,22 @@ func (s *DefaultService) saveBatchState(ctx context.Context, resolved tenant.Res
 		if !state.changed {
 			return nil
 		}
-		if _, err := s.Repo().Update(ctx, "Batch", state.id, row); err != nil {
+		saved, err := s.Repo().Update(ctx, "Batch", state.id, row)
+		if err != nil {
 			return fmt.Errorf("update batch %s: %w", ref.number, err)
 		}
-		return nil
+		if conv.AsString(state.row["status"]) == state.status && batchExpiryDay(state.row["expiry_date"]) == state.expiry {
+			return nil
+		}
+		return crud.PublishUpdated(rulehooks.Settled(ctx), "Batch", state.id, state.row, saved)
 	}
 	row["id"], row["tenant_id"], row["company_id"] = state.id, resolved.TenantID, resolved.CompanyID
 	row["product_id"], row["batch_number"], row["created_at"] = ref.productID, ref.number, now
-	if _, err := s.Repo().Create(ctx, "Batch", row); err != nil {
+	saved, err := s.Repo().Create(ctx, "Batch", row)
+	if err != nil {
 		return fmt.Errorf("register batch %s: %w", ref.number, err)
 	}
-	return nil
+	return crud.PublishCreated(rulehooks.Settled(ctx), "Batch", state.id, saved)
 }
 
 const saveBatchPlaceSQL = `INSERT INTO batch_stock (tenant_id, company_id, batch_id, product_variant_id, warehouse_id, quantity)

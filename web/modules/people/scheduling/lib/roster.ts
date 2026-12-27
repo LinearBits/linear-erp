@@ -85,17 +85,17 @@ export function ruleLabel(rule: string): string {
   return RULE_LABELS[rule as RuleId] ?? rule;
 }
 
-/** Rest between days and the weekly limit a planner can pick for one check. */
-export const REST_CHOICES = ['8', '10', '11', '12'] as const;
-export const WEEK_CHOICES = ['40', '44', '48', '56'] as const;
+/** Rest between days and the weekly limit of one check: the roster rule's, or hours a planner tries. */
+export const REST_CHOICES = ['rule', '8', '10', '12'] as const;
+export const WEEK_CHOICES = ['rule', '40', '44', '56'] as const;
 export type RestChoice = (typeof REST_CHOICES)[number];
 export type WeekChoice = (typeof WEEK_CHOICES)[number];
 
-/** The overrides to send; the defaults (11 hours, 48 hours) are left to the server. */
+/** The limits to send in place of the roster rule's. */
 export function rulesPayload(rest: RestChoice, week: WeekChoice): Record<string, number> {
   return {
-    ...(rest === '11' ? {} : { min_rest_hours: Number(rest) }),
-    ...(week === '48' ? {} : { max_weekly_hours: Number(week) }),
+    ...(rest === 'rule' ? {} : { min_rest_hours: Number(rest) }),
+    ...(week === 'rule' ? {} : { max_weekly_hours: Number(week) }),
   };
 }
 

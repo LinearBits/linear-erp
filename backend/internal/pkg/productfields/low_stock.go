@@ -27,6 +27,10 @@ import "strconv"
 // warehouse_id, which is NULL when it is the total that is low. Of several
 // low warehouses the shortest one speaks for the item.
 //
+// An item's object may carry warehouse_levels, an object of level by
+// warehouse: what the company's own reorder rule made of the levels stored
+// there. A negative level, the item's or a warehouse's, is never low.
+//
 // A product's own on-hand (product_lvl) is added up once and joined: summing
 // it per product in a subquery read every stock row of the company again for
 // each product.
@@ -75,9 +79,9 @@ func LowStockItemsCTE(itemsArg, branchesArg int) string {
 	),
 	stocked AS (
 		SELECT product_id, NULLIF(variant_id, '') AS variant_id, name, variant_name, sku,
-			NULLIF(NULLIF(threshold, '')::numeric, 0) AS threshold
+			NULLIF(NULLIF(threshold, '')::numeric, 0) AS threshold, warehouse_levels AS ruled_levels
 		FROM jsonb_to_recordset($` + strconv.Itoa(itemsArg) + `::jsonb)
-			AS t(product_id text, variant_id text, name text, variant_name text, sku text, threshold text)` + stockedThere + `
+			AS t(product_id text, variant_id text, name text, variant_name text, sku text, threshold text, warehouse_levels jsonb)` + stockedThere + `
 	),` + warehouseLevelsCTE(ruledBranches) + `,
 	totals AS (
 		SELECT s.product_id, s.variant_id, s.name,
@@ -120,7 +124,7 @@ func warehouseLevelsCTE(ruledBranches string) string {
 		FROM (
 			SELECT DISTINCT ON (s.product_id, s.variant_id, w.warehouse_id)
 				s.product_id || '|' || COALESCE(s.variant_id, '') AS item_key, s.product_id, s.variant_id, w.warehouse_id,
-				w.reorder_level AS threshold, w.max_stock_level AS max_stock
+				COALESCE((s.ruled_levels ->> w.warehouse_id)::numeric, w.reorder_level) AS threshold, w.max_stock_level AS max_stock
 			FROM product_warehouse_settings w
 			JOIN warehouses wh ON wh.id = w.warehouse_id AND wh.tenant_id = w.tenant_id AND wh.deleted_at IS NULL
 				AND COALESCE(wh.is_active, true) AND NOT COALESCE(wh.archived, false)

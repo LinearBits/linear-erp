@@ -21,7 +21,7 @@
             "type": "expression"
           },
           {
-            "field": "customer_group_id",
+            "field": "customer_group",
             "id": "inpGroup",
             "name": "Customer group",
             "type": "expression"
@@ -45,14 +45,14 @@
           {
             "_id": "rule-wholesale-100",
             "inpQty": ">= 100",
-            "inpGroup": "== \"wholesale\"",
+            "inpGroup": "== \"Wholesale\"",
             "outPrice": "base_price * 0.75",
             "outSource": "\"quantity_break\""
           },
           {
             "_id": "rule-wholesale-50",
             "inpQty": ">= 50",
-            "inpGroup": "== \"wholesale\"",
+            "inpGroup": "== \"Wholesale\"",
             "outPrice": "base_price * 0.8",
             "outSource": "\"quantity_break\""
           },

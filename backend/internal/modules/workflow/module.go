@@ -16,6 +16,7 @@ import (
 	workflowlogic "github.com/LinearBits/linear-erp/internal/modules/workflow/adapters/logic"
 	wfresources "github.com/LinearBits/linear-erp/internal/modules/workflow/adapters/resources"
 	revisionshandlers "github.com/LinearBits/linear-erp/internal/modules/workflow/adapters/revisions"
+	workflowcatalog "github.com/LinearBits/linear-erp/internal/modules/workflow/logic/catalog"
 	workflowplatform "github.com/LinearBits/linear-erp/internal/modules/workflow/logic/platform"
 	nodereg "github.com/LinearBits/linear-erp/internal/modules/workflow/nodes/nodereg"
 	workflowservice "github.com/LinearBits/linear-erp/internal/modules/workflow/service"
@@ -76,12 +77,18 @@ func (m *WorkflowModule) StartBackground(ctx context.Context) {
 		switch ev.Kind {
 		case changenotify.KindLogic, changenotify.KindDecisionTable:
 			rulecache.InvalidateLocal(ev.TenantID, ev.CompanyID)
-		case changenotify.KindWorkflow, changenotify.KindModule:
+		case changenotify.KindModule:
+			// A company's rules on records and actions stop with the module.
+			rulecache.InvalidateLocal(ev.TenantID, ev.CompanyID)
+			fallthrough
+		case changenotify.KindWorkflow:
 			if m.runtime != nil && m.runtime.EventListener != nil {
 				m.runtime.EventListener.InvalidateCache(ev.TenantID, ev.CompanyID)
 			}
 		}
 	})
+	// The switches before the rules are kept too, here and on the other replicas.
+	m.unsubFlags = rulecache.RegisterInvalidator(func(tenantID, _ string) { features.InvalidateCompanyFlags(tenantID) })
 	rulecache.SetForgetNotifier(func(notifyCtx context.Context, tenantID, companyID string) {
 		changenotify.Publish(notifyCtx, m.deps.DB, changenotify.Event{
 			Kind:      changenotify.KindLogic,
@@ -99,6 +106,10 @@ func (m *WorkflowModule) Shutdown(ctx context.Context) error {
 	if m.unsubChange != nil {
 		m.unsubChange()
 		m.unsubChange = nil
+	}
+	if m.unsubFlags != nil {
+		m.unsubFlags()
+		m.unsubFlags = nil
 	}
 	rulecache.SetForgetNotifier(nil)
 	if m.runtime != nil {
@@ -119,6 +130,7 @@ type WorkflowModule struct {
 	runtime     *Runtime
 	svc         *Service
 	unsubChange func()
+	unsubFlags  func()
 	// functions is the host's function registry; ERP nodes run ERP functions
 	// (lifecycle actions, reports) through it.
 	functions atomic.Pointer[functions.Registry]
@@ -169,10 +181,12 @@ func (m *WorkflowModule) wire() {
 				Services:      entityaccess.NewResolver(crud.DefaultRegistry(), m.deps.CRUD, m.deps.EventBus, m.deps.Redis, m.deps.Outbox, m.deps.TxMgr),
 				PluginEnabled: m.deps.PluginEnabled,
 				Functions:     m.functions.Load,
+				Rules:         m.deps.Rules,
 			},
 			PlatformSecrets: secrets,
 			Audit:           m.deps.Audit,
 		})
+		workflowcatalog.UsePlaces(m.svc.hookPlace)
 		rt := NewRuntime(m.svc, m.deps.EventBus)
 		// Gate the ERP bus listener with the same PluginEnabled check used
 		// by the HTTP handlers, so disabling the workflow plugin for a tenant

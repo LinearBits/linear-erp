@@ -1,7 +1,27 @@
 import { erpModulePath } from '@erp/erpPaths';
-import { erpRequest } from '@erp-platform/api/client';
+import { storedItems } from '@erp/kit/rows';
+import { erpRequest, listEntities } from '@erp-platform/api/client';
 import { unwrapData } from '@erp-platform/api/http';
 import { currentSelection } from '@erp-platform/api/session';
+import {
+  isAsked,
+  isOnlyExample,
+  isOwnRule,
+  isSwitchedOff,
+  readRuleSwitch,
+  ruleRuns,
+  ruleSourceOf,
+  type StandingRule,
+} from './automationStanding';
+
+export { isOwnRule };
+export {
+  newRulePath,
+  newWorkflowPath,
+  ruleStudioPath,
+  workflowDesignerPath,
+  workflowRunPath,
+} from './automationPaths';
 
 /**
  * The workspace's business rules and workflows as the rest of the ERP finds
@@ -10,11 +30,16 @@ import { currentSelection } from '@erp-platform/api/session';
  * lists can be narrowed to the ones linked to an entity type.
  */
 
-export interface RuleIndexEntry {
-  readonly key: string;
+export interface RuleIndexEntry extends StandingRule {
   readonly title: string;
   readonly module: string;
   readonly description: string;
+  /** The company's draft differs from what runs, or was never published. */
+  readonly unpublishedChanges: boolean;
+  /** The record types it is linked to. */
+  readonly entities: readonly string[];
+  /** When it is asked, in words. */
+  readonly when: string;
 }
 
 export interface WorkflowIndexEntry {
@@ -22,29 +47,56 @@ export interface WorkflowIndexEntry {
   readonly name: string;
   readonly enabled: boolean;
   readonly trigger: string;
+  readonly entity: string;
+  readonly canChange: boolean;
+  readonly lastRunStatus: string;
 }
 
-/** Where a rule opens in the Rules Studio, on one of its tabs. */
-export function ruleStudioPath(
-  key: string,
-  tab?: 'tables' | 'simulator' | 'revisions' | 'switches',
-): string {
-  const query = new URLSearchParams({ rule: key });
-  if (tab) query.set('tab', tab);
-  return `${erpModulePath('workflow', 'logic-studio')}?${query.toString()}`;
+/** A moment in the life of a record, or an action, that a rule can stand before. */
+export interface RulePlace {
+  readonly key: string;
+  readonly when: string;
 }
 
-/** Where a workflow opens in its designer. */
-export const workflowDesignerPath = (id: string): string =>
-  erpModulePath('workflow', `canvas/${encodeURIComponent(id)}`);
+export interface RecordPlace {
+  readonly type: string;
+  readonly title: string;
+  readonly module: string;
+  readonly moments: readonly RulePlace[];
+}
 
-function tenantWorkflowPath(tail: string): string | null {
+export interface ActionPlace extends RulePlace {
+  /** What people call the action: "Convert quotation". */
+  readonly title: string;
+  readonly module: string;
+  /** The record type the action is about; empty when it is about none. */
+  readonly record: string;
+}
+
+export interface RulePlaces {
+  readonly records: readonly RecordPlace[];
+  readonly actions: readonly ActionPlace[];
+}
+
+/** A path of the open workspace's workflow API; null without an open workspace. */
+export function tenantWorkflowPath(tail: string): string | null {
   const sel = currentSelection();
   if (!sel) return null;
   return `/api/v1/workflow/tenants/${encodeURIComponent(sel.tenantId)}${tail}`;
 }
 
 const text = (value: unknown): string => (typeof value === 'string' ? value : '');
+
+const ENTITY_TAG = 'entity:';
+
+/** The record types in a list of tags: `entity:SalesOrder`, or one record of the type. */
+function taggedEntities(tags: unknown): string[] {
+  if (!Array.isArray(tags)) return [];
+  const types = tags
+    .filter((tag): tag is string => typeof tag === 'string' && tag.startsWith(ENTITY_TAG))
+    .map((tag) => tag.slice(ENTITY_TAG.length).split(':')[0] ?? '');
+  return [...new Set(types.filter(Boolean))];
+}
 
 function listOf(raw: unknown, field: string): Record<string, unknown>[] {
   const list = Array.isArray(raw)
@@ -70,38 +122,208 @@ export async function fetchRuleIndex(
   return listOf(raw, 'entries')
     .map((r) => {
       const key = text(r['key']) || text(r['logic_key']);
+      const hook = r['hook'];
       return {
         key,
         title: text(r['title']) || text(r['name']) || key,
         module: text(r['module']) || text(r['domain']),
         description: text(r['description']),
+        source: ruleSourceOf(r['source']),
+        published: r['published'] === true,
+        example: r['example'] === true,
+        switch: readRuleSwitch(r['switch']),
+        unpublishedChanges: r['hasUnpublishedChanges'] === true,
+        entities: taggedEntities(r['tags']),
+        when:
+          hook && typeof hook === 'object' ? text((hook as Record<string, unknown>)['when']) : '',
       };
     })
     .filter((r) => r.key !== '');
 }
 
-/** The workflows (`GET canvas/documents?kind=workflow`), optionally only those for `entityType`. */
+/** Whether two spellings name one record type: rule keys and trigger events write them in lower case. */
+export const sameRecordType = (a: string, b: string): boolean =>
+  a.toLowerCase() === b.toLowerCase();
+
+/** Every place a rule of the company's own can stand (`GET logic/places`), for the apps that are on. */
+export async function fetchRulePlaces(signal?: AbortSignal): Promise<RulePlaces> {
+  const path = tenantWorkflowPath('/logic/places');
+  if (!path) return { records: [], actions: [] };
+  const raw = unwrapData<unknown>(await erpRequest(path, { signal }));
+  const place = (p: Record<string, unknown>): RulePlace => ({
+    key: text(p['key']),
+    when: text(p['when']),
+  });
+  return {
+    records: listOf(raw, 'records').map((r) => ({
+      type: text(r['type']),
+      title: text(r['title']) || text(r['type']),
+      module: text(r['module']),
+      moments: listOf(r, 'moments').map(place),
+    })),
+    actions: listOf(raw, 'actions').map((a) => ({
+      ...place(a),
+      title: text(a['title']) || text(a['when']),
+      module: text(a['module']),
+      record: text(a['record']),
+    })),
+  };
+}
+
+export interface RuleState {
+  readonly on: boolean;
+  readonly note: string;
+}
+
+/** Whether a rule decides now, and in whose version. */
+export function ruleState(rule: RuleIndexEntry): RuleState {
+  if (isSwitchedOff(rule)) return { on: false, note: 'Your company switched it off' };
+  const draft = rule.source === 'company';
+  if (isOnlyExample(rule)) {
+    return {
+      on: false,
+      note: draft
+        ? 'Comes as an example; yours is not published'
+        : 'Comes as an example: a version of your own decides once you publish it',
+    };
+  }
+  if (!isAsked(rule)) return { on: false, note: 'Only a version of your own is asked' };
+  switch (ruleRuns(rule)) {
+    case 'nothing':
+      return { on: false, note: 'Not published, so it decides nothing' };
+    case 'workspace':
+      return { on: true, note: 'The workspace’s version' };
+    case 'erp':
+      return {
+        on: true,
+        note: draft ? 'Standard version; yours is not published' : 'Standard version',
+      };
+    case 'own':
+      if (isOwnRule(rule)) {
+        return {
+          on: true,
+          note: rule.unpublishedChanges ? 'Has changes that are not published' : '',
+        };
+      }
+      return {
+        on: true,
+        note: rule.unpublishedChanges
+          ? 'Your version, with changes that are not published'
+          : 'Your version',
+      };
+  }
+}
+
+/** The workflows (`GET canvas/documents?kind=workflow`), optionally only those for `entityType`, or for one record of it. */
 export async function fetchWorkflowIndex(
   signal?: AbortSignal,
   entityType?: string,
+  entityId?: string,
 ): Promise<WorkflowIndexEntry[]> {
   const path = tenantWorkflowPath('/canvas/documents');
   if (!path) return [];
   const raw = unwrapData<unknown>(
     await erpRequest(path, {
-      query: { kind: 'workflow', ...(entityType ? { entityType } : {}) },
+      query: {
+        kind: 'workflow',
+        ...(entityType ? { entityType } : {}),
+        ...(entityType && entityId ? { entityId } : {}),
+      },
       signal,
     }),
   );
   return listOf(raw, 'documents')
-    .map((d) => ({
-      id: text(d['id']),
-      name: text(d['name']) || 'Workflow',
-      enabled: d['enabled'] === true,
-      trigger: text(d['trigger']) || 'manual',
-    }))
+    .map((d) => {
+      const lastRun = d['lastRun'];
+      return {
+        id: text(d['id']),
+        name: text(d['name']) || 'Workflow',
+        enabled: d['enabled'] === true,
+        trigger: text(d['trigger']) || 'manual',
+        entity: text(d['triggerEntityType']) || (taggedEntities(d['tags'])[0] ?? ''),
+        canChange: d['canChange'] !== false,
+        lastRunStatus:
+          lastRun && typeof lastRun === 'object'
+            ? text((lastRun as Record<string, unknown>)['status'])
+            : '',
+      };
+    })
     .filter((d) => d.id !== '');
 }
+
+/**
+ * What an approval chain approves (`ApprovalChain.record_type`), by the record
+ * type it is about.
+ */
+export const APPROVED_RECORDS: Readonly<Record<string, readonly string[]>> = {
+  Budget: ['budget'],
+  Customer: ['customer_credit_limit'],
+  Expense: ['expense'],
+  Invoice: ['supplier_bill'],
+  JournalEntry: ['journal_entry'],
+  LeaveRequest: ['leave_request'],
+  Payment: ['supplier_payment', 'customer_refund'],
+  PayrollRun: ['payroll_run'],
+  PurchaseOrder: ['purchase_order'],
+  SalesOrder: ['sales_order'],
+  StockAdjustment: ['stock_adjustment'],
+  StockCount: ['stock_count'],
+  Timesheet: ['timesheet'],
+};
+
+export interface ApprovalChainEntry {
+  readonly id: string;
+  readonly name: string;
+  readonly recordType: string;
+  readonly from: number | null;
+  readonly upTo: number | null;
+  readonly active: boolean;
+  readonly steps: number;
+}
+
+const amountOf = (value: unknown): number | null => {
+  const amount = typeof value === 'string' && value.trim() !== '' ? Number(value) : value;
+  return typeof amount === 'number' && Number.isFinite(amount) ? amount : null;
+};
+
+const CHAIN_FIELDS = ['name', 'record_type', 'min_amount', 'max_amount', 'is_active', 'stages'];
+
+/** The approval chains that approve these kinds of record; every chain without a list. */
+export async function fetchApprovalChains(
+  signal?: AbortSignal,
+  recordTypes?: readonly string[],
+): Promise<ApprovalChainEntry[]> {
+  const page = await listEntities('ApprovalChain', {
+    size: 100,
+    sort: 'name',
+    fields: CHAIN_FIELDS,
+    filter: recordTypes ? { record_type: { $in: recordTypes } } : {},
+    signal,
+  });
+  return page.items.map((chain) => ({
+    id: String(chain.id),
+    name: text(chain['name']) || 'Approval chain',
+    recordType: text(chain['record_type']),
+    from: amountOf(chain['min_amount']),
+    upTo: amountOf(chain['max_amount']),
+    active: chain['is_active'] === true,
+    steps: storedItems(chain['stages']).length,
+  }));
+}
+
+/** The record type a request of a kind (`purchase_order`) is about, when a chain can approve it. */
+export const approvedRecord = (kind: string): string | undefined =>
+  Object.keys(APPROVED_RECORDS).find((entity) => APPROVED_RECORDS[entity]?.includes(kind));
+
+export const approvalChainPath = (id: string): string =>
+  `${erpModulePath('workflow', 'approval-chains')}?${new URLSearchParams({ record: id }).toString()}`;
+
+export const newApprovalChainPath = (): string =>
+  `${erpModulePath('workflow', 'approval-chains')}?new=1`;
+
+/** One app on the page that shows what happens by itself in every app. */
+export const connectionsPath = (app: string): string =>
+  `${erpModulePath('workflow', 'connections')}?${new URLSearchParams({ app }).toString()}`;
 
 /**
  * A business rule the company published that decided part of a record, as

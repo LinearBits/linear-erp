@@ -54,6 +54,10 @@ func TestPricingKeepsAZeroPriceTheRuleSet(t *testing.T) {
 	if unit["final_price"] != 12.5 {
 		t.Fatalf("unit_price line = %v, want 12.5", unit)
 	}
+	pair := mapPricingResolveOutput(input, map[string]any{"final_price": 12.5, "line_total": 20.0})
+	if pair["final_price"] != 12.5 || pair["line_total"] != 20.0 {
+		t.Fatalf("two for 20 = %v, want the total the rule set", pair)
+	}
 	negative := mapPricingResolveOutput(input, map[string]any{"final_price": -3.0})
 	if negative["final_price"] != 15.0 {
 		t.Fatalf("negative price = %v, want the base price", negative)

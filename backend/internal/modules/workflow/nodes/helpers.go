@@ -157,14 +157,18 @@ func ObjectInput(raw any, name string) (map[string]any, error) {
 	return nil, fmt.Errorf("%s must be a JSON object", name)
 }
 
-// EventPayload returns the domain-event payload for this run.
-// It is nil when the workflow was not started by an ERP event.
+// EventPayload returns what this run was told of its record: the payload of the
+// ERP event that started it, or the record somebody started it for. It is nil
+// for a run about no record.
 func EventPayload(env any) map[string]any {
 	runtime, ok := env.(Env)
-	if !ok || runtime.ERPTrigger == nil || runtime.ERPTrigger.Payload == nil {
+	if !ok {
 		return nil
 	}
-	return runtime.ERPTrigger.Payload
+	if runtime.ERPTrigger != nil {
+		return runtime.ERPTrigger.Payload
+	}
+	return runtime.Record
 }
 
 // CoerceSlice attempts to coerce a value into an []any.

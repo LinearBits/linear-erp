@@ -153,6 +153,14 @@ export default defineModule({
           column: false,
           readOnly: true,
         },
+        { key: 'logic_tier', label: 'Tier', type: 'text', column: false, readOnly: true },
+        {
+          key: 'logic_rule_id',
+          label: 'Decided by row',
+          type: 'text',
+          column: false,
+          readOnly: true,
+        },
         { key: 'approved_at', label: 'Approved', type: 'datetime', column: false, readOnly: true },
         { key: 'paid_at', label: 'Paid', type: 'datetime', column: false, readOnly: true },
         {

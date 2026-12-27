@@ -402,8 +402,8 @@ func (s *DefaultService) moveCountedSerials(ctx context.Context, resolved tenant
 			if move.variantID != "" {
 				patch["product_variant_id"] = move.variantID
 			}
-			if _, err := s.Repo().Update(ctx, "SerialNumber", conv.AsString(row["id"]), patch); err != nil {
-				return fmt.Errorf("place serial number %s: %w", serial, err)
+			if err := s.saveSerial(ctx, row, patch); err != nil {
+				return err
 			}
 		}
 		move.serials = register

@@ -12,32 +12,52 @@ import (
 
 const schedulingRosterPolicyLogicKey = "scheduling.roster_policy"
 
-// laborRulesFromPolicy evaluates scheduling.roster_policy to determine the
-// company's baseline labor limits before any per-request RulesInput overrides.
-func laborRulesFromPolicy(ctx context.Context, employeeRole, department, employmentType string, isNightShift bool) LaborRules {
-	rules := DefaultLaborRules()
+// rosterPolicyAnswer is what scheduling.roster_policy answers for one kind of
+// employee.
+type rosterPolicyAnswer struct {
+	// rules are the limits the roster check measures against: the built-in one
+	// wherever the rule names none.
+	rules LaborRules
+	// own: the company wrote the rule. binding holds the limits it states, past
+	// which no shift is saved or published; a zero one is not checked.
+	own     bool
+	binding LaborRules
+}
+
+// rosterPolicy asks scheduling.roster_policy for the limits of one kind of
+// employee, before any per-request RulesInput overrides.
+func rosterPolicy(ctx context.Context, employeeRole, department, employmentType string, isNightShift bool) rosterPolicyAnswer {
+	answer := rosterPolicyAnswer{rules: DefaultLaborRules()}
 	r, ok := logicinvoke.ResolveOptional(ctx, schedulingRosterPolicyLogicKey, map[string]any{
 		"employee_role":   strings.ToLower(strings.TrimSpace(employeeRole)),
 		"department":      strings.ToLower(strings.TrimSpace(department)),
 		"employment_type": strings.ToLower(strings.TrimSpace(employmentType)),
 		"is_night_shift":  isNightShift,
 	})
+	answer.own = ok && r.Source.Own()
 	if !ok || r.Error != "" || !r.UsedLogic {
-		return rules
+		return answer
 	}
-	if v, found := logicinvoke.FloatOutput(r.Output, "min_rest_hours"); found && v >= 0 && v <= 24 {
-		rules.MinRestHours = v
+	limit := func(field string, most float64, set func(*LaborRules, float64)) {
+		v, found := logicinvoke.FloatOutput(r.Output, field)
+		if !found || v < 0 || v > most {
+			return
+		}
+		set(&answer.rules, v)
+		if answer.own {
+			set(&answer.binding, v)
+		}
 	}
-	if v, found := logicinvoke.FloatOutput(r.Output, "max_daily_hours"); found && v >= 0 && v <= 24 {
-		rules.MaxDailyHours = v
-	}
-	if v, found := logicinvoke.FloatOutput(r.Output, "max_weekly_hours"); found && v >= 0 && v <= 168 {
-		rules.MaxWeeklyHours = v
-	}
-	if v, found := logicinvoke.FloatOutput(r.Output, "max_consecutive_days"); found && v >= 0 && v <= 31 {
-		rules.MaxConsecutiveDays = int(v)
-	}
-	return rules
+	limit("min_rest_hours", 24, func(l *LaborRules, v float64) { l.MinRestHours = v })
+	limit("max_daily_hours", 24, func(l *LaborRules, v float64) { l.MaxDailyHours = v })
+	limit("max_weekly_hours", 168, func(l *LaborRules, v float64) { l.MaxWeeklyHours = v })
+	limit("max_consecutive_days", 31, func(l *LaborRules, v float64) { l.MaxConsecutiveDays = int(v) })
+	return answer
+}
+
+// laborRulesFromPolicy are the limits the roster check starts from.
+func laborRulesFromPolicy(ctx context.Context, employeeRole, department, employmentType string, isNightShift bool) LaborRules {
+	return rosterPolicy(ctx, employeeRole, department, employmentType, isNightShift).rules
 }
 
 type rosterPolicyCacheKey struct {
@@ -45,28 +65,45 @@ type rosterPolicyCacheKey struct {
 	night               bool
 }
 
-// rosterPolicyResolver memoizes per-employee scheduling.roster_policy lookups
-// and applies validated per-request overrides on top of the resolved policy.
-func rosterPolicyResolver(ctx context.Context, overrides *RulesInput) func(role, department, employmentType string, isNightShift bool) LaborRules {
-	cache := map[rosterPolicyCacheKey]LaborRules{}
-	return func(role, department, employmentType string, isNightShift bool) LaborRules {
+// rosterPolicies memoizes scheduling.roster_policy per kind of employee.
+func rosterPolicies(ctx context.Context) func(role, department, employmentType string, isNightShift bool) rosterPolicyAnswer {
+	cache := map[rosterPolicyCacheKey]rosterPolicyAnswer{}
+	return func(role, department, employmentType string, isNightShift bool) rosterPolicyAnswer {
 		k := rosterPolicyCacheKey{
 			role:    strings.ToLower(strings.TrimSpace(role)),
 			dept:    strings.ToLower(strings.TrimSpace(department)),
 			empType: strings.ToLower(strings.TrimSpace(employmentType)),
 			night:   isNightShift,
 		}
-		if cached, ok := cache[k]; ok {
-			return cached
+		answer, ok := cache[k]
+		if !ok {
+			answer = rosterPolicy(ctx, k.role, k.dept, k.empType, k.night)
+			cache[k] = answer
 		}
-		base := laborRulesFromPolicy(ctx, k.role, k.dept, k.empType, k.night)
+		return answer
+	}
+}
+
+// rosterPolicyResolver applies validated per-request overrides on top of each
+// employee's scheduling.roster_policy.
+func rosterPolicyResolver(ctx context.Context, overrides *RulesInput) func(role, department, employmentType string, isNightShift bool) LaborRules {
+	policies := rosterPolicies(ctx)
+	return func(role, department, employmentType string, isNightShift bool) LaborRules {
+		base := policies(role, department, employmentType, isNightShift).rules
 		resolved, err := overrides.resolveWithBase(base)
 		if err != nil {
-			resolved = base
+			return base
 		}
-		cache[k] = resolved
 		return resolved
 	}
+}
+
+// policyInputs are what scheduling.roster_policy is asked about an employee
+// holding shifts: the role they are rostered in, their department, how they
+// are employed, and whether any of the shifts is at night.
+func policyInputs(p person, shifts []WorkShift, scheduleID, scheduleDept string, loc *time.Location) (role, department, employmentType string, isNightShift bool) {
+	return firstNonEmpty(primaryShiftRole(shifts, scheduleID), p.jobTitle),
+		firstNonEmpty(p.department, scheduleDept), p.employmentType, hasNightShift(shifts, loc)
 }
 
 // shiftIsNight reports whether at least three hours of [start, end) fall inside
@@ -154,6 +191,51 @@ func resolveDepartment(row map[string]any, deptNames map[string]string) string {
 	return deptID
 }
 
+// departmentNames are the company's departments by id; none when they cannot
+// be read.
+func departmentNames(ctx context.Context, port plugincaps.CRUDPort, scope rosterScope) map[string]string {
+	names, err := loadDepartmentNames(ctx, port, scope)
+	if err != nil {
+		return map[string]string{}
+	}
+	return names
+}
+
+// loadDepartmentNames reads the company's departments by id.
+func loadDepartmentNames(ctx context.Context, port plugincaps.CRUDPort, scope rosterScope) (map[string]string, error) {
+	names := map[string]string{}
+	rows, err := listAll(ctx, port, "Department", scope.filter(map[string]any{}))
+	if err != nil {
+		return nil, err
+	}
+	for _, dept := range rows {
+		if id := strings.TrimSpace(conv.AsString(dept["id"])); id != "" {
+			if name := strings.TrimSpace(conv.AsString(dept["name"])); name != "" {
+				names[id] = name
+			}
+		}
+	}
+	return names, nil
+}
+
+func personOf(row map[string]any, deptNames map[string]string) person {
+	name := strings.TrimSpace(conv.AsString(row["full_name"]))
+	if name == "" {
+		name = strings.TrimSpace(strings.TrimSpace(conv.AsString(row["first_name"])) + " " + strings.TrimSpace(conv.AsString(row["last_name"])))
+	}
+	if name == "" {
+		name = strings.TrimSpace(conv.AsString(row["employee_number"]))
+	}
+	_, ended := endedEmploymentStatuses[strings.ToLower(strings.TrimSpace(conv.AsString(row["employment_status"])))]
+	return person{
+		name:           name,
+		jobTitle:       strings.TrimSpace(conv.AsString(row["job_title"])),
+		employmentType: strings.ToLower(strings.TrimSpace(conv.AsString(row["employment_type"]))),
+		department:     resolveDepartment(row, deptNames),
+		schedulable:    !ended && !conv.ToBool(row["archived"]),
+	}
+}
+
 // employeeNames reads the company's employees by id. The list leaves out
 // archived employees and carries the full name, job title, employment type,
 // department, and employment status.
@@ -162,38 +244,14 @@ func employeeNames(ctx context.Context, port plugincaps.CRUDPort, scope rosterSc
 	if err != nil {
 		return nil, nil, err
 	}
-	deptNames := map[string]string{}
-	depts, err := listAll(ctx, port, "Department", scope.filter(map[string]any{}))
+	deptNames, err := loadDepartmentNames(ctx, port, scope)
 	if err != nil {
 		return nil, nil, err
 	}
-	for _, dept := range depts {
-		if id := strings.TrimSpace(conv.AsString(dept["id"])); id != "" {
-			if name := strings.TrimSpace(conv.AsString(dept["name"])); name != "" {
-				deptNames[id] = name
-			}
-		}
-	}
 	out := make(map[string]person, len(rows))
 	for _, row := range rows {
-		id := conv.AsString(row["id"])
-		if id == "" {
-			continue
-		}
-		name := strings.TrimSpace(conv.AsString(row["full_name"]))
-		if name == "" {
-			name = strings.TrimSpace(strings.TrimSpace(conv.AsString(row["first_name"])) + " " + strings.TrimSpace(conv.AsString(row["last_name"])))
-		}
-		if name == "" {
-			name = strings.TrimSpace(conv.AsString(row["employee_number"]))
-		}
-		_, ended := endedEmploymentStatuses[strings.ToLower(strings.TrimSpace(conv.AsString(row["employment_status"])))]
-		out[id] = person{
-			name:           name,
-			jobTitle:       strings.TrimSpace(conv.AsString(row["job_title"])),
-			employmentType: strings.ToLower(strings.TrimSpace(conv.AsString(row["employment_type"]))),
-			department:     resolveDepartment(row, deptNames),
-			schedulable:    !ended && !conv.ToBool(row["archived"]),
+		if id := conv.AsString(row["id"]); id != "" {
+			out[id] = personOf(row, deptNames)
 		}
 	}
 	return out, deptNames, nil

@@ -3,7 +3,7 @@ import { Btn, chromeText, cn, RADIUS_SHELL } from '@linearbits/sdk/ui';
 import { modKeyLabel } from '../components/keys';
 import { canvasHintBody } from './canvasHelpers';
 
-/** Shown over a canvas with no steps past the trigger: what to do first, and the key shortcuts. */
+/** Shown over a canvas with no steps past the start: what to do first, and the key shortcuts. */
 export function CanvasHint({
   editable,
   hasTrigger,
@@ -27,7 +27,7 @@ export function CanvasHint({
         {editable
           ? hasTrigger
             ? 'Add what happens next'
-            : 'Start with a trigger'
+            : 'Say how it starts'
           : 'This workflow has no steps yet'}
       </p>
       {editable &&

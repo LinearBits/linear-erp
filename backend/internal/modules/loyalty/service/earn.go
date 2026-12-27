@@ -17,9 +17,10 @@ import (
 // Points earning has one rule, here: a sale's earnable amount (pre-tax,
 // post-discount, paid with earning tenders) times the company's active
 // program rate (points_per_unit) times the customer's tier multiplier. The
-// company's published loyalty.calculate rule sets the multiplier and tier;
-// without one the tier's default multiplier applies. The till's preview
-// (calculateLoyaltyPoints) and the award on sale.created both quote it.
+// company's published loyalty.calculate rule sets the multiplier, or fixes the
+// number of points, and the customer's tier; without one the tier's default
+// multiplier applies. The till's preview (calculateLoyaltyPoints) and the
+// award on sale.created both quote it.
 
 const (
 	loyaltyCalculateLogicKey = "loyalty.calculate"
@@ -104,14 +105,20 @@ func quoteEarn(ctx context.Context, customerID string, rate float64, tier string
 		"points_rate":   rate,
 	}, logicinvoke.Options{RequireFeatureFlag: true})
 	if r.UsedLogic && r.Error == "" {
-		if v := conv.ToFloat64(r.Output["multiplier"]); v > 0 {
+		if v, found := logicinvoke.FloatOutput(r.Output, "multiplier"); found && v >= 0 {
 			quote.Multiplier = v
 		}
 		if t := strings.TrimSpace(conv.AsString(r.Output["tier"])); t != "" {
 			quote.Tier = t
 		}
+		if r.Source.Own() {
+			quote.MovesTo = ruledTier(ctx, tier, quote.Tier)
+		}
 	}
 	quote.Points = roundPoints(earnable * rate * quote.Multiplier)
+	if fixed, _ := logicinvoke.BoolOutput(r.Output, "points_fixed"); fixed && r.Error == "" {
+		quote.Points = roundPoints(conv.ToFloat64(r.Output["points_earned"]))
+	}
 	return quote
 }
 

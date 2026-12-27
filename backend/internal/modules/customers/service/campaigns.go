@@ -53,15 +53,13 @@ type Campaigns struct {
 	tx       dbpkg.TxManager
 	authz    plugincaps.AuthorizationPort
 	audit    audit.Writer
-	publish  eventPublisher
 }
 
 // NewCampaigns returns the campaigns service.
-func NewCampaigns(deps pluginkit.ServiceDeps, store *repository.PostgresRepository, segments *Segments, customers Service) *Campaigns {
-	publish, _ := customers.(eventPublisher)
+func NewCampaigns(deps pluginkit.ServiceDeps, store *repository.PostgresRepository, segments *Segments) *Campaigns {
 	c := &Campaigns{
 		deps: deps, records: entityaccess.FromDeps(deps), store: store, segments: segments, tx: deps.TxMgr,
-		authz: pluginkit.AuthorizationFromRegistry(deps.Registry), audit: deps.Audit, publish: publish,
+		authz: pluginkit.AuthorizationFromRegistry(deps.Registry), audit: deps.Audit,
 	}
 	deps.Mail.Handle(campaignMail, mailqueue.Handler{StillWanted: c.stillWanted, Settled: c.settled})
 	return c
@@ -80,8 +78,10 @@ func RegisterCampaignFunctions(registry *functions.Registry, c *Campaigns) {
 		functions.WithPermission(campaignResource, plugincaps.ActionView), functions.WithReadOnly(), company)
 	functions.RegisterTyped(registry, "sendCampaignTest", c.SendTest,
 		functions.WithPermission(campaignResource, plugincaps.ActionEdit), company)
-	functions.RegisterTyped(registry, "startCampaign", c.Start, functions.WithPermission(campaignResource, plugincaps.ActionPublish), company)
-	functions.RegisterTyped(registry, "stopCampaign", c.Stop, functions.WithPermission(campaignResource, plugincaps.ActionPublish), company)
+	functions.RegisterTyped(registry, "startCampaign", c.Start, functions.WithPermission(campaignResource, plugincaps.ActionPublish), company,
+		functions.WithLifecycle(functions.Lifecycle{Entity: campaignEntity, Verb: "start", IDKey: "campaign_id"}))
+	functions.RegisterTyped(registry, "stopCampaign", c.Stop, functions.WithPermission(campaignResource, plugincaps.ActionPublish), company,
+		functions.WithLifecycle(functions.Lifecycle{Entity: campaignEntity, Verb: "stop", IDKey: "campaign_id"}))
 }
 
 type campaignRequest struct {
@@ -246,7 +246,7 @@ func (c *Campaigns) Start(ctx context.Context, req campaignRequest) (campaignPro
 		if _, err := c.segments.workOut(ctx, campaign.SegmentID); err != nil {
 			return err
 		}
-		if people, err = c.store.StartCampaign(ctx, id, campaign.SegmentID); err != nil {
+		if people, err = c.store.StartCampaign(ctx, campaign); err != nil {
 			return err
 		}
 		if people == 0 {
@@ -282,7 +282,7 @@ func (c *Campaigns) Stop(ctx context.Context, req campaignRequest) (campaignProg
 			return nil
 		case campaignSending:
 			stopped = true
-			return c.store.StopCampaign(ctx, id, reasonStopped)
+			return c.store.StopCampaign(ctx, campaign, reasonStopped)
 		}
 		return apperr.Conflict("this campaign is not going out")
 	})

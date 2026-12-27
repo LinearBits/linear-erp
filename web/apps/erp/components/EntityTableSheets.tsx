@@ -13,13 +13,13 @@ import {
 import { actionConfirmTitle, pluralNoun, skippedNote } from '@erp/kit/actionRules';
 import { deleteEntity } from '@erp-platform/api/client';
 import { EditPaginationBar } from './EditPaginationBar';
-import { EntityAutomationsSheet } from './EntityAutomations';
 import { EntityDetailBody, type SheetPagination } from './EntityDetailBody';
 import { EntityForm, FieldInput } from './EntityForm';
 import { ErpFormError } from './ErpFormError';
 import type { FieldValueContext } from './FieldValue';
 import { ConfirmDialog, Sheet } from './Sheet';
 import { LoadErrorNotice } from './EntityTableBoardAndGrid';
+import { AutomationsSheet } from './RecordAutomationBar';
 import { RecordGone } from './RecordLoadFailed';
 import { errorText, type SheetState } from './useEntityTableParams';
 
@@ -431,14 +431,13 @@ export function EntityTableSheets({
         onClose={onCloseBulkConfirm}
       />
 
-      <EntityAutomationsSheet
-        open={automationsTarget !== null}
-        entity={surface.entity}
-        recordId={automationsTarget?.recordId}
-        recordLabel={automationsTarget?.recordLabel}
-        record={automationsTarget?.record}
-        onClose={() => onSetAutomationsTarget(null)}
-      />
+      {automationsTarget && (
+        <AutomationsSheet
+          entity={surface.entity}
+          {...automationsTarget}
+          onClose={() => onSetAutomationsTarget(null)}
+        />
+      )}
 
       <TextConfirmDialog
         open={asksName && pendingDelete !== null}

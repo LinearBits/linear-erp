@@ -40,9 +40,9 @@ const candidate = (patch: Partial<CoverCandidate>): CoverCandidate => ({
 });
 
 describe('rules', () => {
-  it('sends only what differs from the defaults', () => {
-    expect(rulesPayload('11', '48')).toEqual({});
-    expect(rulesPayload('8', '48')).toEqual({ min_rest_hours: 8 });
+  it('sends only the limits a planner tries in place of the roster rule', () => {
+    expect(rulesPayload('rule', 'rule')).toEqual({});
+    expect(rulesPayload('8', 'rule')).toEqual({ min_rest_hours: 8 });
     expect(rulesPayload('12', '40')).toEqual({ min_rest_hours: 12, max_weekly_hours: 40 });
   });
 

@@ -24,10 +24,12 @@ import { countOf, formatCount, formatMoney } from '@erp/kit/format';
 import { callErpFunction, listEntities } from '@erp-platform/api/client';
 import { useReviewResource } from '@erp/components/useReviewResource';
 import { useErpCan, useErpCurrency } from '@erp/hooks/useErpSession';
+import { ErpFormError } from '@erp/components/ErpFormError';
 import { ErpPage } from '@erp/components/ErpPage';
 import { ErpGrid, ErpStack, ErpSwitch, ErpToolbar, ViewToggle } from '@erp/components/PageKit';
 import { ReviewQueue } from '@erp/components/ReviewQueue';
 import { useScreenPref, useViewMode } from '@erp/hooks/useScreenPref';
+import { RecordAutomationBar } from '@erp/components/RecordAutomationBar';
 import { RefreshButton } from '@erp/components/RefreshButton';
 import { Monogram } from '@erp/components/CommerceBlocks';
 import { focusLanding } from '@erp/components/focusRescue';
@@ -132,6 +134,9 @@ function RequestCard({
           “{request.reason}”
         </p>
       )}
+      {request.rule && (
+        <p className={cn(chromeText.xs, 'text-ink2')}>Your rule asks for this: {request.rule}</p>
+      )}
       <p className={cn(chromeText.xs, 'flex items-center gap-1.5 text-ink3 tabular-nums')}>
         <ClockIcon aria-hidden="true" className="size-3" />
         {request.stale ? (
@@ -143,11 +148,7 @@ function RequestCard({
           </>
         ) : null}
       </p>
-      {error && (
-        <p role="alert" className={cn(chromeText.xs, 'text-bad')}>
-          {error}
-        </p>
-      )}
+      {error && <ErpFormError>{error}</ErpFormError>}
       {mayDecide && !request.stale && (
         <>
           {rejecting && (
@@ -217,8 +218,8 @@ function RequestCard({
 }
 
 /**
- * Till approvals: what cashiers asked a manager for from the till (a discount
- * over their limit, a refund, cash back on a card sale, a void), live. An
+ * Till approvals: what cashiers asked a manager for from the till (a discount,
+ * a refund, cash back on a card sale, a void), live. An
  * approval goes to that cashier's till alone, for exactly the amount shown;
  * a request nobody answers runs out after 10 minutes.
  */
@@ -320,7 +321,14 @@ export default function TillApprovalsPage() {
       title="Till approvals"
       description="What cashiers asked a manager for at the till. Approving sends it to that till alone, for exactly the amount shown."
       actions={
-        <RefreshButton loading={requests.loading} onClick={reload} updatedAt={requests.updatedAt} />
+        <>
+          <RecordAutomationBar entity="Sale" />
+          <RefreshButton
+            loading={requests.loading}
+            onClick={reload}
+            updatedAt={requests.updatedAt}
+          />
+        </>
       }
     >
       <ErpStack>
@@ -396,7 +404,7 @@ export default function TillApprovalsPage() {
               </span>
             }
             title="No till is waiting on a manager"
-            hint="When a cashier asks for a discount over their limit or a refund, it shows up here."
+            hint="When a cashier asks for a discount, a refund or a void, it shows up here."
             action={
               expired > 0 && !showExpired ? (
                 <Btn size="xs" variant="quiet" onClick={() => setShowExpired(true)}>

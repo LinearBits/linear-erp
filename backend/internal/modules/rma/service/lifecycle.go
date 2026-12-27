@@ -46,19 +46,7 @@ func (s *Service) SubmitRmaRequest(ctx context.Context, data map[string]any) err
 		return err
 	}
 	if outcome.usedLogic {
-		payload, _ := conv.JSONObject(data["raw_payload"])
-		if payload == nil {
-			payload = map[string]any{}
-		}
-		policyOut := map[string]any{"restocking_fee_pct": outcome.restockingFeePct, "auto_approve": outcome.autoApprove}
-		if outcome.resolution != "" {
-			policyOut["resolution"] = outcome.resolution
-		}
-		if outcome.reason != "" {
-			policyOut["reason"] = outcome.reason
-		}
-		payload["eligibility_policy"] = policyOut
-		data["raw_payload"] = payload
+		keepTerms(data, outcome)
 	}
 	if outcome.usedLogic && outcome.autoApprove {
 		data["status"] = "approved"
@@ -86,8 +74,24 @@ func (s *Service) ApproveRmaRequest(ctx context.Context, data map[string]any) er
 	}); err != nil {
 		return err
 	}
-	if _, err := s.requireRmaItems(ctx, data); err != nil {
+	items, err := s.requireRmaItems(ctx, data)
+	if err != nil {
 		return err
+	}
+	policyCtx, decisions := logicinvoke.WithDecisions(ctx)
+	terms, ruled, err := s.askOwnRmaRule(policyCtx, data, items)
+	if err != nil {
+		return err
+	}
+	if terms.refused {
+		return terms.refusal(ctx)
+	}
+	if ruled {
+		terms.autoApprove = false
+		keepTerms(data, terms)
+	}
+	if raw, ok := logicinvoke.PayloadWithDecisions(data["raw_payload"], decisions.List()); ok {
+		data["raw_payload"] = raw
 	}
 	if userID := strings.TrimSpace(tenant.FromContext(ctx).UserID); userID != "" {
 		data["approved_by_id"] = userID

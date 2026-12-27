@@ -63,6 +63,7 @@ func registerReplyFunctions(registry *functions.Registry, svc *Service) {
 			return svc.ResendTicketReply(ctx, req.ID)
 		},
 		functions.WithPermission("ticketcomment", plugincaps.ActionCreate),
+		functions.WithLifecycle(functions.Lifecycle{Entity: "ticketComment"}),
 	)
 }
 

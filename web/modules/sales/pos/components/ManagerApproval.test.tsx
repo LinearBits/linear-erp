@@ -21,9 +21,10 @@ const need: ApprovalNeed = {
   amount: 12.5,
   discountPct: 25,
   message: 'a 25% discount is over your 10% limit; it needs approval',
+  rule: null,
   refused: false,
   tokenField: 'discount_approval_token',
-  title: 'Discount over the limit',
+  title: 'A discount needs a manager',
 };
 const session = { id: 'sess-1', register_id: 'reg-1', register_name: 'Front till' };
 const money = (n: number) => `EGP ${n.toFixed(2)}`;
@@ -83,6 +84,19 @@ describe('ManagerApproval', () => {
     });
     expect(onApproved).toHaveBeenCalledTimes(1);
     expect(onApproved).toHaveBeenCalledWith('tok-1');
+  });
+
+  it('says what the company’s rule wants and passes on which rule it was', async () => {
+    call.mockResolvedValue({ id: 'apr-9', status: 'pending' });
+    const rule = { key: 'pos.overring.policy', title: 'Discounts by hand' };
+    const asks = { ...need, message: 'Discounts on lamps go through Mona', rule };
+    render(<ManagerApproval need={asks} session={session} money={money} onApproved={vi.fn()} />);
+    expect(screen.getByText('Discounts on lamps go through Mona')).toBeTruthy();
+    await act(async () => {
+      fireEvent.click(screen.getByRole('button', { name: 'Ask a manager' }));
+      await Promise.resolve();
+    });
+    expect(call.mock.calls[0]?.[1]).toMatchObject({ metadata: { rule: 'pos.overring.policy' } });
   });
 
   it('keeps focus on the ask while it sends', async () => {

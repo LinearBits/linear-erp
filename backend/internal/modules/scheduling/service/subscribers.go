@@ -12,6 +12,7 @@ import (
 	"github.com/LinearBits/linear-erp/internal/platform/entityplugin"
 	apperr "github.com/LinearBits/linear-erp/internal/platform/errors"
 	"github.com/LinearBits/linear-erp/internal/platform/plugincaps"
+	"github.com/LinearBits/linear-erp/internal/platform/rulehooks"
 	"github.com/LinearBits/linear-erp/internal/platform/tenant"
 )
 
@@ -28,13 +29,14 @@ func (s *Service) RegisterSubscribers(bus *events.Bus) {
 // happened on. It keeps shifts that have started by the time it runs (a
 // departure recorded after the last day does not rewrite past rosters) and
 // ignores stale departures delivered after a rehire, which clears the date.
+// Nobody can work after they left, so no rule of the company keeps a shift.
 func (s *Service) OnEmployeeTerminated(ctx context.Context, evt events.Event) error {
 	employeeID := strings.TrimSpace(evt.EntityID)
 	companyID := strings.TrimSpace(evt.CompanyID)
 	if employeeID == "" || strings.TrimSpace(evt.TenantID) == "" || companyID == "" {
 		return nil
 	}
-	ctx = tenant.WithScope(ctx, tenant.Scope{TenantID: evt.TenantID, CompanyID: companyID})
+	ctx = rulehooks.Settled(tenant.WithScope(ctx, tenant.Scope{TenantID: evt.TenantID, CompanyID: companyID}))
 	now := s.deps.Now(ctx)
 	departed := evt.Timestamp
 	if departed.IsZero() {

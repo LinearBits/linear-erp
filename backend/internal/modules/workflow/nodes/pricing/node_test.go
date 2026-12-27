@@ -18,6 +18,7 @@ type fakePricing struct {
 	listSource   string
 	breakPrice   float64
 	breakApplied bool
+	discountPct  float64
 	err          error
 
 	gotListBase float64
@@ -50,6 +51,13 @@ func (f *fakePricing) ApplyQuantityBreak(_ context.Context, _ string, quantity, 
 	return f.breakPrice, f.breakApplied, f.err
 }
 
+func (f *fakePricing) ApplyCustomerDiscount(_ context.Context, pricingCtx map[string]any, currentPrice float64) (float64, string, bool, error) {
+	if f.err != nil || pricingCtx["customer_id"] == nil || f.discountPct == 0 {
+		return currentPrice, "", false, f.err
+	}
+	return currentPrice * (100 - f.discountPct) / 100, "membership_tier", true, nil
+}
+
 func run(t *testing.T, node nodes.ExecutableNode, env any, inputs map[string]any) nodes.NodeResult {
 	t.Helper()
 	res, err := node.Execute(nodes.NodeContext{Ctx: context.Background(), Env: env, Inputs: inputs})
@@ -68,6 +76,7 @@ func TestPricingNodesFailWithoutThePricingService(t *testing.T) {
 		"pricing-resolve-variant":  ResolveVariantNode{},
 		"pricing-apply-price-list": ApplyPriceListNode{},
 		"pricing-apply-qty-break":  ApplyQtyBreakNode{},
+		"customer's discount":      ApplyCustomerDiscountNode{},
 	} {
 		for _, env := range []any{nil, nodes.Env{}} {
 			res := run(t, node, env, inputs)
@@ -129,6 +138,88 @@ func TestPriceListAndQuantityBreakUseTheLatestPrice(t *testing.T) {
 	}
 	if listCtx["final_price"] != nil {
 		t.Fatal("a node must not write into the context it was given")
+	}
+}
+
+// A company that writes its own prices keeps the discounts it promised its
+// members, unless a row of its table says that the price is net.
+func TestCustomersDiscountComesOffTheTablesPrice(t *testing.T) {
+	env := nodes.Env{Pricing: &fakePricing{discountPct: 10}}
+	for name, tc := range map[string]struct {
+		ctx        map[string]any
+		wantPrice  float64
+		wantSource string
+	}{
+		"off the table's price": {
+			ctx:       map[string]any{"customer_id": "c1", "unit_price": 30.0, "base_price": 40.0, "price_source": "quantity_break"},
+			wantPrice: 27, wantSource: "membership_tier",
+		},
+		"off the list price when the table gave none": {
+			ctx:       map[string]any{"customer_id": "c1", "list_price": 38.0, "base_price": 40.0, "price_source": "price_list"},
+			wantPrice: 34.2, wantSource: "membership_tier",
+		},
+		"a net price stays": {
+			ctx:       map[string]any{"customer_id": "c1", "unit_price": 30.0, "base_price": 40.0, "price_source": "quantity_break", "customer_discount": false},
+			wantPrice: 30, wantSource: "quantity_break",
+		},
+		"a walk-in customer has none": {
+			ctx:       map[string]any{"unit_price": 30.0, "base_price": 40.0, "price_source": "quantity_break", "customer_discount": true},
+			wantPrice: 30, wantSource: "quantity_break",
+		},
+		"an item the table gives away stays free": {
+			ctx:       map[string]any{"customer_id": "c1", "unit_price": 0.0, "base_price": 40.0, "price_source": "gift"},
+			wantPrice: 0, wantSource: "gift",
+		},
+	} {
+		t.Run(name, func(t *testing.T) {
+			step := run(t, ApplyCustomerDiscountNode{}, env, map[string]any{"context": tc.ctx})
+			if step.Error != "" || step.Outputs["final_price"] != tc.wantPrice {
+				t.Fatalf("step = %q %#v", step.Error, step.Outputs)
+			}
+			if tc.ctx["final_price"] != nil {
+				t.Fatal("a node must not write into the context it was given")
+			}
+			final := run(t, MinPriceGuardNode{}, env, map[string]any{"context": step.Outputs["context"]})
+			if final.Error != "" {
+				t.Fatal(final.Error)
+			}
+			result := final.Outputs["result"].(map[string]any)
+			if result["final_price"] != tc.wantPrice || result["price_source"] != tc.wantSource {
+				t.Fatalf("result = %#v, want %v from %q", result, tc.wantPrice, tc.wantSource)
+			}
+		})
+	}
+	failing := nodes.Env{Pricing: &fakePricing{err: errors.New("the customer cannot be read")}}
+	if res := run(t, ApplyCustomerDiscountNode{}, failing, map[string]any{"context": map[string]any{"base_price": 4.0}}); res.Error != "the customer cannot be read" {
+		t.Fatalf("a service error must fail the node, got %q", res.Error)
+	}
+}
+
+// A table may price the whole line, such as three for 100, and the customer's
+// discount comes off that too.
+func TestAPriceForTheWholeLineIsKept(t *testing.T) {
+	env := nodes.Env{Pricing: &fakePricing{discountPct: 10}}
+	for name, tc := range map[string]struct {
+		ctx  map[string]any
+		want float64
+	}{
+		"three for 100":                       {map[string]any{"base_price": 40.0, "quantity": 3.0, "line_total": 100.0}, 100},
+		"three for 100, less the discount":    {map[string]any{"customer_id": "c1", "base_price": 40.0, "quantity": 3.0, "line_total": 100.0}, 90},
+		"three for 100 and nothing off":       {map[string]any{"customer_id": "c1", "base_price": 40.0, "quantity": 3.0, "line_total": 100.0, "customer_discount": false}, 100},
+		"three for nothing":                   {map[string]any{"customer_id": "c1", "base_price": 40.0, "quantity": 3.0, "line_total": 0.0}, 0},
+		"no total: the price times three":     {map[string]any{"base_price": 40.0, "quantity": 3.0}, 120},
+		"a total below zero is not an answer": {map[string]any{"base_price": 40.0, "quantity": 3.0, "line_total": -1.0}, 120},
+	} {
+		t.Run(name, func(t *testing.T) {
+			step := run(t, ApplyCustomerDiscountNode{}, env, map[string]any{"context": tc.ctx})
+			final := run(t, MinPriceGuardNode{}, env, map[string]any{"context": step.Outputs["context"]})
+			if step.Error != "" || final.Error != "" {
+				t.Fatal(step.Error, final.Error)
+			}
+			if got := final.Outputs["result"].(map[string]any)["line_total"]; got != tc.want {
+				t.Fatalf("the line costs %v, want %v", got, tc.want)
+			}
+		})
 	}
 }
 

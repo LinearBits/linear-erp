@@ -15,6 +15,7 @@ import (
 	"github.com/LinearBits/linear-erp/internal/platform/entityplugin"
 	"github.com/LinearBits/linear-erp/internal/platform/logging"
 	"github.com/LinearBits/linear-erp/internal/platform/plugincaps"
+	"github.com/LinearBits/linear-erp/internal/platform/rulehooks"
 	"github.com/LinearBits/linear-erp/internal/platform/tenant"
 )
 
@@ -204,7 +205,7 @@ func (s *DefaultService) syncAttendanceTimesheet(ctx context.Context, att types.
 		if err != nil {
 			return err
 		}
-		if _, err := crudPort.Create(ctx, "Timesheet", sheet.scoped(map[string]any{
+		if err := createRecord(rulehooks.Settled(ctx), crudPort, "Timesheet", sheet.scoped(map[string]any{
 			"id":            timesheetID,
 			"name":          "Timesheet " + from.Format("2006-01-02") + " – " + to.Format("2006-01-02"),
 			"employee_id":   att.EmployeeID,

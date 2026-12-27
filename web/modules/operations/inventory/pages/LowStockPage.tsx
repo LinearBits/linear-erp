@@ -3,6 +3,7 @@ import { useNavigate } from 'react-router-dom';
 import { AlertTriangleIcon, ClipboardPlusIcon, PackageCheckIcon } from 'lucide-react';
 import { Btn, Chip, chromeText, cn } from '@linearbits/sdk/ui';
 import { erpModulePath } from '@erp/erpPaths';
+import { humanize } from '@erp/kit/entity';
 import { formatCount, formatQuantity } from '@erp/kit/format';
 import { sortRowsBy } from '@erp/kit/sort';
 import { useErpCan } from '@erp/hooks/useErpSession';
@@ -39,6 +40,7 @@ const SORT_KEYS = {
   threshold: (item: LowStockItem) => item.threshold,
   short: shortBy,
   warehouse: (item: LowStockItem) => item.warehouse_name ?? '',
+  suggested: (item: LowStockItem) => item.suggested_quantity ?? 0,
 };
 
 const NAME_COLUMN: DataTableColumn<LowStockItem> = {
@@ -116,6 +118,26 @@ const STOCK_COLUMNS: readonly DataTableColumn<LowStockItem>[] = [
 const PRODUCT_COLUMNS = [PRODUCT_COLUMN, ...STOCK_COLUMNS];
 const ITEM_COLUMNS = [NAME_COLUMN, ...STOCK_COLUMNS];
 
+/** The answer of the company's own reorder rule: only a company with one gets it. */
+const RULE_COLUMN: DataTableColumn<LowStockItem> = {
+  key: 'suggested',
+  sortable: true,
+  header: 'To order',
+  align: 'right',
+  render: (item) => (
+    <span className="inline-flex items-center gap-1.5">
+      {item.priority && item.priority !== 'normal' && (
+        <Chip tone={item.priority === 'urgent' ? 'bad' : 'muted'} icon={null}>
+          {humanize(item.priority)}
+        </Chip>
+      )}
+      <span className="erp-num">
+        {item.suggested_quantity ? formatQuantity(item.suggested_quantity) : '—'}
+      </span>
+    </span>
+  ),
+};
+
 /** The rows listed (by product, the figure the dashboard and reports show) and the other count. */
 function countLine(view: View, data: LowStockResponse, shown: number): string {
   const products = data.product_count ?? (view === 'products' ? (data.count ?? shown) : undefined);
@@ -166,6 +188,12 @@ export default function LowStockPage() {
     ? (item: LowStockItem) => void navigate(erpModulePath('catalog', `products/${item.product_id}`))
     : undefined;
   const { activeKey } = useListCursor(rows, lowStockKey, { onOpen: openItem });
+  const columns = useMemo(() => {
+    const own = byProduct ? PRODUCT_COLUMNS : ITEM_COLUMNS;
+    return items.some((item) => item.suggested_quantity || item.priority)
+      ? [...own, RULE_COLUMN]
+      : own;
+  }, [byProduct, items]);
   const count = resource.data?.count ?? items.length;
   const truncated = count > items.length;
   const noun = byProduct ? 'product' : 'item';
@@ -256,7 +284,7 @@ export default function LowStockPage() {
         ) : (
           <DataTable
             label={byProduct ? 'Low stock products' : 'Low stock items'}
-            columns={byProduct ? PRODUCT_COLUMNS : ITEM_COLUMNS}
+            columns={columns}
             rows={rows}
             rowKey={lowStockKey}
             loading={resource.loading && !resource.data}

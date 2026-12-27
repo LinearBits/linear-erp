@@ -22,23 +22,37 @@ func GraphDecisionPath(graph wftypes.WorkflowGraph, exec *wftypes.WorkflowExecut
 	}
 	var out []DecisionPathStep
 	for _, ne := range exec.NodeExecutions {
-		if ne.Status != wftypes.StatusCompleted {
-			continue
-		}
-		trace, _ := ne.Outputs["trace"].(map[string]any)
-		for _, step := range DecisionPath(tableTraceSteps(trace["steps"])) {
-			if step.Type == "inputNode" || step.Type == "outputNode" {
-				continue
-			}
-			step.NodeID = ne.NodeID + "/" + step.NodeID
-			if name := names[ne.NodeID]; name != "" {
-				step.Name = name + " · " + step.Name
-			}
-			step.Order = len(out)
-			out = append(out, step)
+		if ne.Status == wftypes.StatusCompleted {
+			out = appendTablePath(out, ne.NodeID, names[ne.NodeID], ne.Outputs)
 		}
 	}
 	return out
+}
+
+// processDecisionPath is GraphDecisionPath of a process run, whose steps are in
+// the order they ran.
+func processDecisionPath(ordered []wftypes.Node, outputs map[string]map[string]any) []DecisionPathStep {
+	var out []DecisionPathStep
+	for _, node := range ordered {
+		out = appendTablePath(out, node.ID, node.Name, outputs[node.ID])
+	}
+	return out
+}
+
+func appendTablePath(path []DecisionPathStep, nodeID, name string, outputs map[string]any) []DecisionPathStep {
+	trace, _ := outputs["trace"].(map[string]any)
+	for _, step := range DecisionPath(tableTraceSteps(trace["steps"])) {
+		if step.Type == "inputNode" || step.Type == "outputNode" {
+			continue
+		}
+		step.NodeID = nodeID + "/" + step.NodeID
+		if name != "" {
+			step.Name = name + " · " + step.Name
+		}
+		step.Order = len(path)
+		path = append(path, step)
+	}
+	return path
 }
 
 // tableTraceSteps reads the steps a decision-table node reported: as it produced

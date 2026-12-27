@@ -5,6 +5,7 @@ import (
 	"time"
 
 	"github.com/LinearBits/linear-erp/internal/platform/logicengine/process"
+	"github.com/LinearBits/linear-erp/internal/platform/logicengine/runner"
 	"github.com/LinearBits/linear-erp/internal/platform/logicinvoke"
 )
 
@@ -78,7 +79,7 @@ func PreviewApprovalRoute(
 	amount float64,
 	requesterRole string,
 ) ApprovalRouteResult {
-	return evaluateApprovalRouteTable(ctx, entityType, approvalRouteInput(entityType, entityID, amount, requesterRole), time.Now())
+	return evaluateApprovalRouteTable(runner.OnlyAsking(ctx), entityType, approvalRouteInput(entityType, entityID, amount, requesterRole), time.Now())
 }
 
 func approvalRouteInput(entityType, entityID string, amount float64, requesterRole string) map[string]any {

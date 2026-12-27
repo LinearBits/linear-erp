@@ -23,7 +23,6 @@ describe('applicationConfiguration', () => {
       expect.arrayContaining(['access', 'finance', 'inventory', 'pos', 'purchasing', 'sales']),
     );
     for (const app of configuration.apps) {
-      expect(app.settings.length + app.records.length).toBeGreaterThan(0);
       for (const href of [
         app.href,
         ...[...app.settings, ...app.records].map((link) => link.href),
@@ -76,6 +75,14 @@ describe('applicationConfiguration', () => {
     expect(app?.records.map((record) => record.href)).toContain(erpModulePath(id, path));
   });
 
+  it('leads to the tables of a rule by its rule alone', () => {
+    const configuration = applicationConfiguration(ERP_ALL_MODULES, administrator);
+    const automation = configuration.apps.find((entry) => entry.id === 'workflow');
+    const paths = automation?.records.map((record) => record.href);
+    expect(paths).toContain(erpModulePath('workflow', 'logic'));
+    expect(paths).not.toContain(erpModulePath('workflow', 'decision-tables'));
+  });
+
   it('only links shared Sales settings when the target module runs', () => {
     const enabled = new Set(['gift_cards', 'giftcards']);
     const viewer = { ...administrator, enabled };
@@ -85,6 +92,25 @@ describe('applicationConfiguration', () => {
     expect(applicationConfiguration(ERP_ALL_MODULES, viewer).appPath('giftcards')).toBe(
       '/erp/settings/app/giftcards',
     );
+  });
+
+  it('gives an app without setup of its own a page once its rules or workflows may be seen', () => {
+    const listed = (viewer: Partial<Parameters<typeof applicationConfiguration>[1]>) =>
+      applicationConfiguration(ERP_ALL_MODULES, { ...administrator, ...viewer }).apps.map(
+        (app) => app.id,
+      );
+    const noAutomation = (permission: string | undefined) =>
+      permission !== 'workflowlogic:view' && permission !== 'workflows:view';
+
+    expect(listed({})).toEqual(
+      expect.arrayContaining(['customers', 'recruitment', 'scheduling', 'support', 'timesheets']),
+    );
+    expect(listed({})).not.toContain('edge-functions');
+    expect(listed({ can: noAutomation })).not.toContain('scheduling');
+    expect(
+      listed({ can: (permission) => permission === 'workflows:view' || noAutomation(permission) }),
+    ).toContain('scheduling');
+    expect(listed({ enabled: new Set(['scheduling', 'sales']) })).not.toContain('scheduling');
   });
 
   it('exposes the destination route gate to the settings finder', () => {

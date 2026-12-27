@@ -9,17 +9,22 @@ import (
 	"strings"
 )
 
-// The engine keeps a number as a 96-bit integer with up to 28 decimal places.
-// Handed one it cannot hold, it aborts the whole process rather than failing
-// the evaluation, and an everyday float does that: 0.1+0.2-0.3 is
-// 5.551115123125783e-17, which needs 32 places.
-const engineDecimalPlaces = 28
+// A float holds about 15 digits, and what follows them is noise of the
+// calculation it comes from: 3.3/3 is 1.0999999999999999 and 0.1+0.2-0.3 is
+// 5.551115123125783e-17. The engine compares digit by digit, so a price at
+// exactly the minimum would be below it and a balance of nothing above zero.
+const (
+	floatDigits   = 15
+	decimalPlaces = 10
+)
 
+// The engine keeps a number as a 96-bit integer. Handed one it cannot hold, it
+// aborts the whole process rather than failing the evaluation.
 var engineLargestMantissa, _ = new(big.Int).SetString("79228162514264337593543950335", 10)
 
 // engineInput re-encodes a decision input so every number in it is one the
-// engine can hold: decimal places past the 28th are rounded off, and a number
-// too large for the engine is refused.
+// engine can hold and people would write: the noise of a calculation is rounded
+// off, and a number too large for the engine is refused.
 func engineInput(input any) (json.RawMessage, error) {
 	raw, err := json.Marshal(input)
 	if err != nil {
@@ -136,28 +141,23 @@ func engineNumber(number json.Number, path string) (json.Number, error) {
 		}
 		scale -= exponent
 	}
-	for scale > 0 && strings.HasSuffix(digits, "0") {
-		digits, scale = digits[:len(digits)-1], scale-1
-	}
 	if scale < 0 {
 		if len(digits)-scale > len(engineLargestMantissa.String()) {
 			return "", tooLarge
 		}
 		digits, scale = digits+strings.Repeat("0", -scale), 0
 	}
-	if scale > engineDecimalPlaces {
-		digits, scale = roundOff(digits, scale-engineDecimalPlaces), engineDecimalPlaces
-	}
-	if value, _ := new(big.Int).SetString(digits, 10); value.Cmp(engineLargestMantissa) > 0 {
-		// Too many digits in all: the fraction gives up places until 28 digits are left.
-		drop := len(digits) - engineDecimalPlaces
-		if drop > scale {
-			return "", tooLarge
-		}
-		digits, scale = roundOff(digits, drop), scale-drop
+	if places := min(max(floatDigits-(len(digits)-scale), 0), decimalPlaces); scale > places {
+		digits, scale = roundOff(digits, scale-places), places
 	}
 	if strings.Trim(digits, "0") == "" {
 		return "0", nil
+	}
+	for scale > 0 && strings.HasSuffix(digits, "0") {
+		digits, scale = digits[:len(digits)-1], scale-1
+	}
+	if value, _ := new(big.Int).SetString(digits, 10); value.Cmp(engineLargestMantissa) > 0 {
+		return "", tooLarge
 	}
 	if len(digits) <= scale {
 		digits = strings.Repeat("0", scale-len(digits)+1) + digits

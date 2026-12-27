@@ -8,6 +8,7 @@ import { fetchEntitiesById, listEntities } from '@erp-platform/api/client';
 import { useErpResource } from '@erp-platform/api/useErpResource';
 import { LoadFailed } from '@erp/components/HubParts';
 import { Timestamp } from '@erp/components/Timestamp';
+import { readLowStock } from '../lib/lowStock';
 
 const VARIANT_FIELDS = [
   'id',
@@ -175,6 +176,13 @@ export function useProductLevels(id: string, enabled: boolean) {
   return useErpResource(enabled ? `entity:StockLevel:product:${id}` : null, (signal) =>
     readProductLevels(id, signal),
   );
+}
+
+/** What of the product is on the low stock list; undefined until that is known. */
+export function useProductLowStock(id: string, enabled: boolean) {
+  return useErpResource(enabled ? `entity:StockLevel:low-stock:product:${id}` : null, (signal) =>
+    readLowStock(id, signal),
+  ).data;
 }
 
 export function useProductVariants(id: string) {

@@ -161,8 +161,9 @@ func (r *receiver) defaultReceivingWarehouse(ctx context.Context, scope receiptS
 // goods receipt, posts the stock at each line's net unit cost (in base
 // currency) with the receipt journal, adds the received quantities to the
 // order lines and derives the order status (partially_received / received).
-// Receiving more than a line has open is refused; a retry with the same
-// receipt_id posts nothing twice.
+// Receiving more than a line has open is refused, unless the company's own
+// variance rule lets it in; a retry with the same receipt_id posts nothing
+// twice.
 func (r *receiver) ReceivePurchaseOrder(ctx context.Context, req receivingtypes.ReceivePurchaseOrderRequest) (receivingtypes.ReceivePurchaseOrderResult, error) {
 	var out receivingtypes.ReceivePurchaseOrderResult
 	scope, err := scopeFrom(ctx)
@@ -280,12 +281,21 @@ func (r *receiver) ReceivePurchaseOrder(ctx context.Context, req receivingtypes.
 		if err := r.receipts.CheckWarehouse(txCtx, scope, req.WarehouseID); err != nil {
 			return err
 		}
-		lines, err := resolvePurchaseOrderLines(req.Lines, poLines, req.WarehouseID, rules.OverReceiptPct)
+		allowance := rules.OverReceiptPct
+		lines, err := resolvePurchaseOrderLines(req.Lines, poLines, req.WarehouseID, allowance)
+		var aboveSetting error
+		if apperr.IsConflict(err) {
+			// More than the setting allows: the company's own rule may let it in.
+			aboveSetting, allowance = err, inventorysettings.MaxOverReceiptPct
+			if lines, err = resolvePurchaseOrderLines(req.Lines, poLines, req.WarehouseID, allowance); err != nil {
+				return aboveSetting
+			}
+		}
 		if err != nil {
 			return err
 		}
 		policyCtx, decisions := logicinvoke.WithDecisions(txCtx)
-		warnings, err := checkReceivingVariancePolicy(policyCtx, r.auth, lines, poLines)
+		warnings, err := checkReceivingVariancePolicy(policyCtx, r.auth, lines, poLines, rules.OverReceiptPct, aboveSetting)
 		if err != nil {
 			return err
 		}
@@ -310,7 +320,7 @@ func (r *receiver) ReceivePurchaseOrder(ctx context.Context, req receivingtypes.
 		if out.Total, err = receiptDocumentTotal(lines, decimals); err != nil {
 			return err
 		}
-		if out.PurchaseOrderStatus, err = r.receipts.ApplyPurchaseOrderReceipt(txCtx, scope, po.ID, received, rules.OverReceiptPct); err != nil {
+		if out.PurchaseOrderStatus, err = r.receipts.ApplyPurchaseOrderReceipt(txCtx, scope, po.ID, received, allowance); err != nil {
 			return err
 		}
 		if err := r.receipts.MarkReceived(txCtx, scope, req.ReceiptID, lines); err != nil {
@@ -334,7 +344,7 @@ func (r *receiver) ReceivePurchaseOrder(ctx context.Context, req receivingtypes.
 				return err
 			}
 		}
-		return publishReceiptPostedWithPolicy(txCtx, head, out.Total, po.Status, out.PurchaseOrderStatus, decisions.List(), warnings)
+		return r.publishReceiptPosted(txCtx, head, out.Total, po.Status, out.PurchaseOrderStatus, warnings)
 	})
 	if err != nil {
 		return receivingtypes.ReceivePurchaseOrderResult{}, err
@@ -350,12 +360,10 @@ func resolvePurchaseOrderLines(requested []receivingtypes.ReceivePurchaseOrderLi
 	open := make(map[string]int64, len(poLines))
 	due := make(map[string]int64, len(poLines))
 	byID := make(map[string]orderLine, len(poLines))
-	limitFactor := decimal.NewFromInt(1).Add(decimal.NewFromFloat(overReceiptPct).Shift(-2))
 	for _, l := range poLines {
 		ordered := money.ToMinor(l.Ordered, money.MaxDecimals)
 		received := money.ToMinor(l.Received, money.MaxDecimals)
-		limit := decimal.NewFromInt(ordered).Mul(limitFactor).Floor().IntPart()
-		open[l.ID] = limit - received
+		open[l.ID] = receiptLimit(l, overReceiptPct) - received
 		due[l.ID] = ordered - received
 		byID[l.ID] = l
 	}
@@ -424,6 +432,13 @@ func resolvePurchaseOrderLines(requested []receivingtypes.ReceivePurchaseOrderLi
 		})
 	}
 	return out, nil
+}
+
+// receiptLimit is the most an order line may have received with an over-receipt
+// allowance of overReceiptPct percent, in minor units.
+func receiptLimit(line orderLine, overReceiptPct float64) int64 {
+	factor := decimal.NewFromInt(1).Add(decimal.NewFromFloat(overReceiptPct).Shift(-2))
+	return decimal.NewFromInt(money.ToMinor(line.Ordered, money.MaxDecimals)).Mul(factor).Floor().IntPart()
 }
 
 // firstNonBlank is the first value that is not blank.

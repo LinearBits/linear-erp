@@ -4,7 +4,6 @@ import {
   BoxesIcon,
   PackageSearchIcon,
   ScaleIcon,
-  Table2Icon,
   WarehouseIcon,
 } from 'lucide-react';
 import { erpModulePath } from '@erp/erpPaths';
@@ -58,12 +57,6 @@ const LINKS: readonly SettingsLink[] = [
     label: 'Stock adjustments',
     description: 'Adjustments waiting for approval.',
     icon: ScaleIcon,
-  },
-  {
-    to: `${erpModulePath('workflow', 'logic-studio')}?rule=inventory.reorder.policy`,
-    label: 'Inventory decision tables',
-    description: 'Edit reorder, adjustment and receiving variance rules in Logic Studio.',
-    icon: Table2Icon,
   },
 ];
 
@@ -127,6 +120,7 @@ export default function InventorySettingsPage() {
         />
       ) : (
         <BusinessSettingsLayout
+          moduleId="inventory"
           sections={purchasing ? [STOCK_SECTION, RECEIVING_SECTION] : [STOCK_SECTION]}
           links={LINKS}
         >

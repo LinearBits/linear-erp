@@ -13,6 +13,7 @@ import (
 	"github.com/LinearBits/linear-erp/internal/pkg/conv"
 	"github.com/LinearBits/linear-erp/internal/pkg/possettings"
 	"github.com/LinearBits/linear-erp/internal/platform/approval"
+	"github.com/LinearBits/linear-erp/internal/platform/audit"
 	"github.com/LinearBits/linear-erp/internal/platform/crud"
 	"github.com/LinearBits/linear-erp/internal/platform/db"
 	apperr "github.com/LinearBits/linear-erp/internal/platform/errors"
@@ -21,6 +22,7 @@ import (
 	"github.com/LinearBits/linear-erp/internal/platform/observability"
 	"github.com/LinearBits/linear-erp/internal/platform/pagination"
 	"github.com/LinearBits/linear-erp/internal/platform/plugincaps"
+	"github.com/LinearBits/linear-erp/internal/platform/rulehooks"
 	"github.com/LinearBits/linear-erp/internal/platform/tenant"
 )
 
@@ -138,63 +140,69 @@ func (s *DefaultService) VoidSale(ctx context.Context, req types.VoidSaleRequest
 			return txErr
 		}
 
+		// The reversals below follow from the void, which the company's rules
+		// judge as a whole.
+		txCtx = audit.OnlyCommitted(txCtx)
+		undo := rulehooks.Settled(txCtx)
 		// Gift cards this sale sold give their value back first: a card already
 		// spent below it blocks the void.
-		if txErr := s.voidSaleGiftCards(txCtx, repo, existing, tenantID, companyID, id); txErr != nil {
+		if txErr := s.voidSaleGiftCards(undo, repo, existing, tenantID, companyID, id); txErr != nil {
 			return txErr
 		}
 		// Its event tickets and bookings go back: a ticket used at the door
 		// blocks the void.
-		if txErr := s.unbillVoidedSale(txCtx, existing, id, reason); txErr != nil {
+		if txErr := s.unbillVoidedSale(undo, existing, id, reason); txErr != nil {
 			return txErr
 		}
-		if txErr := s.reopenOnlineOrder(txCtx, id); txErr != nil {
+		if txErr := s.reopenOnlineOrder(undo, id); txErr != nil {
 			return txErr
 		}
-		if txErr := s.restoreVoidStock(txCtx, repo, existing, tenantID, companyID, id, reason, now); txErr != nil {
+		if txErr := s.restoreVoidStock(undo, repo, existing, tenantID, companyID, id, reason, now); txErr != nil {
 			return txErr
 		}
-		if txErr := s.createVoidReversalPayments(txCtx, repo, tenantID, companyID, id, customerID, existing, tenders, reason, now); txErr != nil {
+		if txErr := s.createVoidReversalPayments(undo, repo, tenantID, companyID, id, customerID, existing, tenders, reason, now); txErr != nil {
 			return txErr
 		}
-		if txErr := s.restoreStoreCredit(txCtx, repo, tenantID, companyID, id, customerID, tenders, now); txErr != nil {
+		if txErr := s.restoreStoreCredit(undo, repo, tenantID, companyID, id, customerID, tenders, now); txErr != nil {
 			return txErr
 		}
-		if txErr := s.voidSaleInvoices(txCtx, repo, tenantID, companyID, id, reason, now); txErr != nil {
+		if txErr := s.voidSaleInvoices(undo, repo, tenantID, companyID, id, reason, now); txErr != nil {
 			return txErr
 		}
-		if txErr := s.reverseCustomerCredit(txCtx, repo, tenantID, companyID, id, customerID, now); txErr != nil {
+		if txErr := s.reverseCustomerCredit(undo, repo, tenantID, companyID, id, customerID, now); txErr != nil {
 			return txErr
 		}
-		if txErr := s.voidSaleTaxEntries(txCtx, id, reason); txErr != nil {
+		if txErr := s.voidSaleTaxEntries(undo, id, reason); txErr != nil {
 			return txErr
 		}
-		if txErr := s.reverseSaleJournal(txCtx, repo, tenantID, companyID, id, crud.Stringify(existing["sale_number"])); txErr != nil {
+		if txErr := s.reverseSaleJournal(undo, repo, tenantID, companyID, id, crud.Stringify(existing["sale_number"])); txErr != nil {
 			return txErr
 		}
-		if txErr := s.restoreVoidGiftCards(txCtx, tenantID, companyID, id, existing, tenders); txErr != nil {
+		if txErr := s.restoreVoidGiftCards(undo, tenantID, companyID, id, existing, tenders); txErr != nil {
 			return txErr
 		}
-		if txErr := s.reverseVoidLoyaltyPoints(txCtx, tenantID, companyID, id, customerID, existing, tenders); txErr != nil {
+		if txErr := s.reverseVoidLoyaltyPoints(undo, tenantID, companyID, id, customerID, existing, tenders); txErr != nil {
 			return txErr
 		}
-		if txErr := releaseSaleDiscountUses(txCtx, repo, tenantID, companyID, id); txErr != nil {
+		if txErr := releaseSaleDiscountUses(undo, repo, tenantID, companyID, id); txErr != nil {
 			return txErr
 		}
-		if txErr := releaseExchangeCredit(txCtx, repo, tenantID, companyID, id, existing, now); txErr != nil {
+		if txErr := releaseExchangeCredit(undo, repo, tenantID, companyID, id, existing, now); txErr != nil {
 			return txErr
 		}
-		if txErr := s.voidSaleTips(txCtx, repo, tenantID, companyID, id, tenant.FromContext(txCtx).UserID, reason); txErr != nil {
+		if txErr := s.voidSaleTips(undo, repo, tenantID, companyID, id, tenant.FromContext(undo).UserID, reason); txErr != nil {
 			return txErr
 		}
-		if txErr := s.reverseSessionTotals(txCtx, tenantID, companyID, sessionID, saleTotal, tenders); txErr != nil {
+		if txErr := s.reverseSessionTotals(undo, tenantID, companyID, sessionID, saleTotal, tenders); txErr != nil {
 			return txErr
 		}
-		if txErr := s.markSaleVoided(txCtx, repo, tenantID, companyID, id, reason, saleTotal, now, existing["raw_payload"], decisions.List()); txErr != nil {
+		voided, txErr := s.markSaleVoided(txCtx, repo, tenantID, companyID, id, reason, saleTotal, now, existing["raw_payload"], decisions.List())
+		if txErr != nil {
 			return txErr
 		}
-		if err := s.PublishEventTx(txCtx, events.SaleVoided, tenantID, companyID, id, saleVoidedPayload(existing, reason, saleTotal, companyID)); err != nil {
-			return fmt.Errorf("publish sale voided event: %w", err)
+		payload := events.MarkRecordChange(saleVoidedPayload(voided, reason, saleTotal, companyID), events.RecordUpdated, status, saleStatusVoided)
+		if err := s.PublishEventTx(rulehooks.WithBefore(txCtx, existing), events.SaleVoided, tenantID, companyID, id, payload); err != nil {
+			return err
 		}
 		if err := s.PublishEventTx(txCtx, events.TransactionVoided, tenantID, companyID, id, map[string]any{"transaction_type": "sale", "reason": reason}); err != nil {
 			return fmt.Errorf("publish transaction voided event: %w", err)
@@ -394,10 +402,10 @@ func (s *DefaultService) markSaleVoided(
 	now time.Time,
 	rawPayload any,
 	decided []logicinvoke.Decision,
-) error {
+) (map[string]any, error) {
 	// The same marks a generic void leaves on a voidable record.
 	update := map[string]any{
-		"status":      "voided",
+		"status":      saleStatusVoided,
 		"voided":      true,
 		"voided_at":   now,
 		"void_reason": reason,
@@ -410,8 +418,9 @@ func (s *DefaultService) markSaleVoided(
 	if raw, ok := logicinvoke.PayloadWithDecisions(rawPayload, decided); ok {
 		update["raw_payload"] = raw
 	}
-	if _, err := repo.Update(ctx, "Sale", saleID, update); err != nil {
-		return logging.LogInfraErrorAndReturn(
+	voided, err := repo.Update(ctx, "Sale", saleID, update)
+	if err != nil {
+		return nil, logging.LogInfraErrorAndReturn(
 			ctx,
 			"sales.op.failed",
 			"sales.service",
@@ -427,17 +436,24 @@ func (s *DefaultService) markSaleVoided(
 		"total":      saleTotal,
 		"at":         now,
 	})
-	return nil
+	return voided, nil
 }
 
 // saleVoidedPayload is what sale.voided carries: enough for a workflow to say
-// which sale was voided, by whom, for how much and why.
+// which sale was voided, by whom, for how much and why, and for a rule of the
+// company to judge it.
 func saleVoidedPayload(sale map[string]any, reason string, total float64, companyID string) map[string]any {
 	number := crud.Stringify(sale["sale_number"])
 	if number == "" {
 		number = crud.Stringify(sale["invoice_number"])
 	}
 	return map[string]any{
+		"id":             crud.Stringify(sale["id"]),
+		"status":         saleStatusVoided,
+		"voided":         true,
+		"voided_at":      sale["voided_at"],
+		"voided_by_id":   sale["voided_by_id"],
+		"void_reason":    reason,
 		"reason":         reason,
 		"sale_number":    number,
 		"invoice_number": number,

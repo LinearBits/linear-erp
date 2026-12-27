@@ -1,19 +1,67 @@
-import { CopyIcon } from 'lucide-react';
-import { Btn, Field, Hint, TextInput, useToast } from '@linearbits/sdk/ui';
+import { useMemo } from 'react';
+import { Field, Hint, TextInput } from '@linearbits/sdk/ui';
 import { useErpResource } from '@erp-platform/api/useErpResource';
-import { ButtonLink } from '@erp/components/ButtonLink';
+import { useAutomationAccess } from '@erp/components/automationAccess';
 import { ruleStudioPath } from '@erp/components/automationIndex';
-import { writeTextToClipboard } from '@erp/components/CopyButton';
-import { groupByModule, isCustomRule, isProcessRule, type LogicRule } from '../lib/logicCatalog';
+import { ButtonLink } from '@erp/components/ButtonLink';
+import { LoadFailed } from '@erp/components/CommerceBlocks';
+import { useModuleTitle } from '@erp/components/registryContext';
+import { formatList } from '@erp/kit/format';
+import { ChoicePicker } from '../components/ChoicePicker';
+import {
+  groupByApp,
+  isCustomRule,
+  isHookRule,
+  isProcessRule,
+  type LogicRule,
+} from '../lib/logicCatalog';
 import { fetchLogicCatalog, LOGIC_CATALOG_KEY } from '../lib/logicStudio';
-import { MONO_CLS, SELECT_CLS } from './fieldKit';
+import { hasUnpublishedWork, ruleRuns } from '../lib/ruleStanding';
+import { ConditionForDevelopers } from './ConditionForDevelopers';
+import { MONO_CLS } from './fieldKit';
 
-/** The business rule a step decides with, chosen from the company's rule catalog. */
+/** Which version answers when a workflow asks the rule. */
+function versionWords(rule: LogicRule): string {
+  const newer = hasUnpublishedWork(rule);
+  switch (ruleRuns(rule)) {
+    case 'own':
+      return newer
+        ? 'Your published version answers. What you changed since is not published.'
+        : 'Your version answers.';
+    case 'workspace':
+      return 'The version your workspace set for all its companies answers.';
+    case 'erp':
+      return newer
+        ? 'The standard version answers until you publish yours.'
+        : 'The standard version answers.';
+    case 'nothing':
+      return isCustomRule(rule)
+        ? 'It is not published. A test run tries it as it is; publish it before you turn the workflow on.'
+        : 'Nothing answers yet.';
+  }
+}
+
+/** Why a step cannot ask the chosen rule; undefined when it can. */
+function problemWith(key: string, rule: LogicRule | undefined): string | undefined {
+  const name = rule ? `“${rule.title}”` : 'this rule';
+  if (isHookRule(key)) {
+    return `The ERP asks ${name} by itself, so a step cannot. Choose another one.`;
+  }
+  if (!rule) return 'This rule is no longer there. Choose another one.';
+  return isProcessRule(rule)
+    ? `${name} works in steps of its own and waits in between, so a step cannot ask it.`
+    : undefined;
+}
+
+/**
+ * The business rule a step asks, by its name and app. A rule that stands
+ * before a record or an action is not offered: the ERP asks it by itself.
+ */
 export function RulePicker({
   label,
   required,
   value,
-  stepId,
+  stepId = 'this step',
   onValue,
 }: {
   readonly label: string;
@@ -23,102 +71,85 @@ export function RulePicker({
   readonly onValue: (value: string) => void;
 }) {
   const catalog = useErpResource(LOGIC_CATALOG_KEY, fetchLogicCatalog);
-  const toast = useToast();
+  const access = useAutomationAccess();
+  const moduleTitle = useModuleTitle();
   const key = typeof value === 'string' ? value.trim() : '';
-  if (catalog.error)
+  const choices = useMemo(
+    () =>
+      groupByApp(
+        (catalog.data ?? []).filter((rule) => !isHookRule(rule) && !isProcessRule(rule)),
+        moduleTitle,
+      ).flatMap(({ title, rules }) =>
+        rules.map((rule) => ({
+          value: rule.key,
+          label: rule.title,
+          group: title,
+          note: ruleRuns(rule) === 'nothing' ? 'not published' : undefined,
+        })),
+      ),
+    [catalog.data, moduleTitle],
+  );
+
+  if (catalog.error && !catalog.data)
     return (
-      <Field
-        label={label}
-        required={required}
-        hint="The rule catalog could not be loaded: enter the rule key."
-      >
-        <TextInput
-          className={MONO_CLS}
-          value={key}
-          placeholder="sales.credit_check"
-          onChange={(e) => onValue(e.target.value)}
+      <>
+        <Field
+          label={label}
+          required={required}
+          hint="Until the list loads, type the key of the rule."
+        >
+          <TextInput
+            className={MONO_CLS}
+            value={key}
+            placeholder="sales.credit_check"
+            onChange={(e) => onValue(e.target.value)}
+          />
+        </Field>
+        <LoadFailed
+          quiet
+          what="the business rules"
+          error={catalog.error}
+          onRetry={catalog.reload}
         />
-      </Field>
+      </>
     );
-  // A process runs through its own steps and waits: a step cannot decide it.
-  const rules = (catalog.data ?? []).filter((r) => !isProcessRule(r));
-  const rule = rules.find((r) => r.key === key);
-  const process = catalog.data?.find((r) => r.key === key && isProcessRule(r));
-  const unknown = Boolean(key && catalog.data && !rule);
+
+  const rule = catalog.data?.find((each) => each.key === key);
+  const problem = key && catalog.data ? problemWith(key, rule) : undefined;
+  const answers = rule?.outputFields?.map((field) => field.label) ?? [];
+
   return (
     <>
-      <Field
-        label={label}
-        required={required}
-        error={
-          process
-            ? `${process.title} is a process: it runs through its own steps, so a step cannot decide it`
-            : unknown
-              ? 'Not a business rule of this company'
-              : undefined
-        }
-      >
-        <select
-          className={SELECT_CLS}
+      <Field label={label} required={required} error={problem}>
+        <ChoicePicker
+          label={label}
+          placeholder={catalog.data ? 'Search and choose' : 'Loading the rules…'}
           value={key}
+          unknownLabel={rule?.title}
+          choices={choices}
           disabled={!catalog.data}
-          onChange={(e) => onValue(e.target.value)}
-        >
-          <option value="">{catalog.data ? 'Choose a rule' : 'Loading rules…'}</option>
-          {unknown && <option value={key}>{key}</option>}
-          {groupByModule(rules).map((group) => (
-            <optgroup
-              key={group.module}
-              label={group.module === 'custom' ? 'Custom tables' : group.module}
-            >
-              {group.rules.map((r) => (
-                <option key={r.key} value={r.key}>
-                  {r.title}
-                </option>
-              ))}
-            </optgroup>
-          ))}
-        </select>
+          onChange={onValue}
+        />
       </Field>
-      {rule && (
-        <Hint>
-          <span className="block">
-            {rule.description || rule.title}{' '}
-            {rule.published
-              ? rule.hasUnpublishedChanges
-                ? 'Uses this company’s published version (draft edits pending).'
-                : 'Uses this company’s published version.'
-              : isCustomRule(rule)
-                ? 'Draft custom table — publish in Logic Studio before running live; test runs preview the draft.'
-                : `Uses the ${rule.source === 'platform' ? 'LinearBits' : 'workspace'} default until this company publishes its own.`}
-          </span>
-          {rule.outputs.length > 0 && (
-            <span className="block">
-              Decides <code>{rule.outputs.join(', ')}</code>. Branch on it with a condition such as{' '}
-              <code>{branchCondition(rule, stepId ?? 'this step')}</code>.
-            </span>
-          )}
-          <span className="mt-1.5 flex flex-wrap items-center gap-1.5">
-            {rule.outputs.length > 0 && (
-              <Btn
-                size="xs"
-                variant="quiet"
-                icon={<CopyIcon aria-hidden="true" className="size-3" />}
-                onClick={() => {
-                  const snippet = branchCondition(rule, stepId ?? 'this step');
-                  void writeTextToClipboard(snippet).then((ok) =>
-                    ok
-                      ? toast.push('Branch condition copied', 'success')
-                      : toast.push('Copy the expression from the hint above', 'info'),
-                  );
-                }}
-              >
-                Copy branch condition
-              </Btn>
+      {rule && !problem && (
+        <>
+          <Hint>
+            <span className="block">{`${rule.description} ${versionWords(rule)}`.trim()}</span>
+            {answers.length > 0 && (
+              <span className="mt-1 block">
+                {`It answers: ${formatList(answers)}. Later steps can use that.`}
+              </span>
             )}
-            <ButtonLink to={ruleStudioPath(rule.key)}>Open in Logic Studio</ButtonLink>
-          </span>
-        </Hint>
+            {access.rules && (
+              <span className="mt-1.5 block">
+                <ButtonLink to={ruleStudioPath(rule.key)}>Open the rule</ButtonLink>
+              </span>
+            )}
+          </Hint>
+          {rule.outputs.length > 0 && (
+            <ConditionForDevelopers condition={branchCondition(rule, stepId)} />
+          )}
+        </>
       )}
     </>
   );

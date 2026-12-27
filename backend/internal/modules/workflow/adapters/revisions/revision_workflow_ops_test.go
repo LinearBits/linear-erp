@@ -57,6 +57,9 @@ func (stubWorkflowRevisionSvc) ApproveWorkflowRevision(_ context.Context, id, re
 func (stubWorkflowRevisionSvc) RejectWorkflowRevision(_ context.Context, _, revID, reason string) (*coderevision.Revision, error) {
 	return &coderevision.Revision{ID: revID, Status: "rejected", RejectionReason: reason}, nil
 }
+func (stubWorkflowRevisionSvc) WithdrawWorkflowRevision(_ context.Context, _, revisionID, reason string) (*coderevision.Revision, error) {
+	return &coderevision.Revision{ID: revisionID, Status: coderevision.StatusRejected, RejectionReason: reason}, nil
+}
 func (stubWorkflowRevisionSvc) RollbackWorkflow(_ context.Context, _, revID string, _ time.Time) (any, error) {
 	return map[string]any{"revisionId": revID, "restored": true}, nil
 }
@@ -132,6 +135,19 @@ func TestRejectWorkflowRevision_HTTP(t *testing.T) {
 	})
 	h.RejectWorkflowRevision(rec, req)
 	if rec.Code != http.StatusOK {
+		t.Fatalf("status=%d body=%s", rec.Code, rec.Body.String())
+	}
+}
+
+func TestWithdrawWorkflowRevision_HTTP(t *testing.T) {
+	h := testWorkflowRevisionHTTP()
+	rec := httptest.NewRecorder()
+	req := chiReq(http.MethodPost, "/tenants/t1/workflows/wf-1/revisions/rev-1/withdraw", nil, map[string]string{
+		"id":         "wf-1",
+		"revisionId": "rev-1",
+	})
+	h.WithdrawWorkflowRevision(rec, req)
+	if rec.Code != http.StatusOK || !bytes.Contains(rec.Body.Bytes(), []byte(`"status":"rejected"`)) {
 		t.Fatalf("status=%d body=%s", rec.Code, rec.Body.String())
 	}
 }

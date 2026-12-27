@@ -44,6 +44,9 @@ func triggerOf(env nodes.Env) runTrigger {
 	if env.CronTrigger != nil {
 		return runTrigger{wftypes.TriggerKindSchedule, env.CronTrigger}
 	}
+	if env.Record != nil {
+		return runTrigger{wftypes.TriggerKindRecord, env.Record}
+	}
 	return runTrigger{}
 }
 
@@ -153,10 +156,13 @@ func (s *Service) replayEnv(ctx context.Context, original *wftypes.WorkflowExecu
 		return env, nil
 	}
 	env.Parameters = mergeParameters(env.Parameters, input.Parameters)
-	if input.TriggerKind == "" {
+	kept := input.Trigger != "" && s.cfg.TriggerVault != nil
+	if input.TriggerKind == "" || input.TriggerKind == wftypes.TriggerKindRecord && !kept {
+		// The run knows which record it is about, and reads it as it is now.
+		readRunRecord(ctx, &env)
 		return env, nil
 	}
-	if input.Trigger == "" || s.cfg.TriggerVault == nil {
+	if !kept {
 		return env, apperr.Conflict("this run's trigger payload was not recorded, so it cannot be replayed")
 	}
 	raw, err := s.cfg.TriggerVault.Decrypt(input.Trigger, original.CompanyID)
@@ -191,6 +197,8 @@ func restoreTrigger(env *nodes.Env, kind string, raw []byte) error {
 			return err
 		}
 		env.CronTrigger = &td
+	case wftypes.TriggerKindRecord:
+		return json.Unmarshal(raw, &env.Record)
 	default:
 		return fmt.Errorf("unknown trigger kind %q", kind)
 	}

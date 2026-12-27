@@ -4,6 +4,7 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"reflect"
 	"strings"
 	"testing"
 
@@ -12,7 +13,9 @@ import (
 	"github.com/LinearBits/linear-erp/internal/platform/crud"
 	dbpkg "github.com/LinearBits/linear-erp/internal/platform/db"
 	apperr "github.com/LinearBits/linear-erp/internal/platform/errors"
+	"github.com/LinearBits/linear-erp/internal/platform/functions"
 	"github.com/LinearBits/linear-erp/internal/platform/pluginkit"
+	"github.com/LinearBits/linear-erp/internal/platform/rulehooks"
 	"github.com/LinearBits/linear-erp/internal/testutil"
 	"github.com/LinearBits/linear-erp/internal/testutil/depstest"
 )
@@ -121,5 +124,38 @@ func TestImportHistoryKeepsServerFieldsFromClients(t *testing.T) {
 	}
 	if _, err := history.Update(ctx, fmt.Sprint(server["id"]), map[string]any{"status": "completed"}); !apperr.IsForbidden(err) {
 		t.Errorf("a client moved an import the server runs: %v", err)
+	}
+}
+
+func TestAStoppedImportSaysWhatToDo(t *testing.T) {
+	broken := apperr.ServiceUnavailable("Your company's rule \"Our customers\" could not check this, so nothing was saved. Correct the rule or turn it off, then try again.")
+	for name, c := range map[string]struct {
+		refused bool
+		cause   error
+		want    string
+	}{
+		"the person may no longer do it": {true, apperr.Forbidden("You may not add customers."), "You may not add customers."},
+		"a rule that cannot run":         {false, fmt.Errorf("line 2: %w", broken.WithDetails(map[string]any{rulehooks.RefusedBy: "record.customer.create"})), broken.Message},
+		"the database is away":           {false, apperr.ServiceUnavailable("pool closed"), "The server could not go on. Try again later."},
+		"anything else":                  {false, errors.New("dial tcp 10.0.0.1"), "The server could not go on. Try again later."},
+	} {
+		if got := problemOf(c.refused, c.cause); got != c.want {
+			t.Errorf("%s: %q, want %q", name, got, c.want)
+		}
+	}
+}
+
+// A workflow step and a rule of the company find the import an action is about
+// by its description.
+func TestImportActionsNameTheirImport(t *testing.T) {
+	registry := functions.NewRegistry()
+	RegisterImportFunctions(registry, &ImportService{})
+	want := []functions.LifecycleFunction{
+		{Name: "cancelImport", Entity: "ImportHistory", Verb: "cancel", IDKey: "id"},
+		{Name: "startImport", Entity: "ImportHistory", Verb: "start", IDKey: "id"},
+		{Name: "undoImport", Entity: "ImportHistory", Verb: "undo", IDKey: "id"},
+	}
+	if got := registry.LifecycleFunctions(); !reflect.DeepEqual(got, want) {
+		t.Fatalf("described = %+v, want %+v", got, want)
 	}
 }

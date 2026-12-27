@@ -4,6 +4,9 @@ import (
 	"fmt"
 	"regexp"
 	"strings"
+
+	plogic "github.com/LinearBits/linear-erp/internal/platform/logic"
+	"github.com/LinearBits/linear-erp/internal/platform/rulehooks"
 )
 
 // Lint severities. An error blocks publishing; a warning is shown to the author.
@@ -21,6 +24,12 @@ const (
 	LintRowWithoutDecision = "row_without_decision"
 	LintUnknownInput       = "unknown_input"
 	LintUnknownOutput      = "unknown_output"
+	LintBadExpression      = "bad_expression"
+	LintUnreachableField   = "unreachable_field"
+	LintUnconnectedStep    = "unconnected_step"
+	LintUnknownValue       = "unknown_value"
+	LintNoAnswer           = "no_answer"
+	LintApproverRole       = "approver_role"
 )
 
 // LintIssue is one finding about a decision table. Row is 1-based and zero
@@ -52,12 +61,15 @@ type LintContract struct {
 	// SingleResult marks a rule that reads one result object. Only a
 	// first-hit table returns one: a collect table returns a list.
 	SingleResult bool
+	// GoesOn marks a rule that answers when no row of its table fits: its other
+	// steps do, or saying nothing is an answer.
+	GoesOn bool
 	// DecisionFields are outputs every evaluation must produce. Guard rules
 	// (approve, allow, validate) declare theirs: a result without the field
 	// fails the evaluation instead of defaulting to "allowed".
 	DecisionFields []string
-	// InputFields and OutputFields are the fields the rule's schemas declare.
-	// A nil slice skips the check.
+	// InputFields and OutputFields are what the table can read and answer. A
+	// nil slice skips the check.
 	InputFields  []string
 	OutputFields []string
 }
@@ -70,7 +82,7 @@ type LintContract struct {
 // inputs is unreachable, and inputs matching no row have no result. Under
 // "collect" every matching row contributes and the result is a list.
 func LintTable(jdm []byte, contract LintContract) []LintIssue {
-	var issues []LintIssue
+	issues := lintSyntax(jdm)
 	for _, table := range decisionTables(jdm) {
 		issues = append(issues, lintHitPolicy(table, contract)...)
 		issues = append(issues, lintColumns(table, contract)...)
@@ -79,6 +91,28 @@ func LintTable(jdm []byte, contract LintContract) []LintIssue {
 			issues = append(issues, lintCatchAll(table, contract)...)
 		}
 		issues = append(issues, lintDecisionFields(table, contract)...)
+	}
+	return issues
+}
+
+// lintSyntax finds the cells the engine cannot read. It does not report them
+// when it runs: the row of one never matches. A document that is none at all is
+// ValidateJDM's to report.
+func lintSyntax(jdm []byte) []LintIssue {
+	bad, err := plogic.BadExpressions(jdm)
+	if err != nil {
+		return nil
+	}
+	var issues []LintIssue
+	for _, expression := range bad {
+		where := ""
+		if expression.Column != "" {
+			where = fmt.Sprintf(" for %q", expression.Column)
+		}
+		issues = append(issues, LintIssue{
+			Code: LintBadExpression, Severity: SeverityError, Table: expression.Step, Row: expression.Row,
+			Message: fmt.Sprintf("%s%s cannot be read, so it would never match (%s)", expression.Expression, where, expression.Reason),
+		})
 	}
 	return issues
 }
@@ -123,7 +157,7 @@ func rowShadows(table jdmTable, earlier, later map[string]any) bool {
 }
 
 func lintCatchAll(table jdmTable, contract LintContract) []LintIssue {
-	if !contract.SingleResult || len(table.Rules) == 0 {
+	if !contract.SingleResult || contract.GoesOn || len(table.Rules) == 0 {
 		return nil
 	}
 	for _, rule := range table.Rules {
@@ -191,15 +225,17 @@ var plainField = regexp.MustCompile(`^[A-Za-z_][A-Za-z0-9_]*(\.[A-Za-z_][A-Za-z0
 func lintColumns(table jdmTable, contract LintContract) []LintIssue {
 	var issues []LintIssue
 	if !table.AfterStep {
-		issues = append(issues, unknownColumns(table.Name, table.Inputs, contract.InputFields, LintUnknownInput, "input")...)
+		issues = append(issues, unknownColumns(table.Name, table.Inputs, contract.InputFields, LintUnknownInput,
+			"%q is not a field this rule can read, so the rows that ask about it never fit")...)
 	}
 	if !table.BeforeStep {
-		issues = append(issues, unknownColumns(table.Name, table.Outputs, contract.OutputFields, LintUnknownOutput, "output")...)
+		issues = append(issues, unknownColumns(table.Name, table.Outputs, contract.OutputFields, LintUnknownOutput,
+			"%q is not an answer of this rule, so nobody would read it")...)
 	}
 	return issues
 }
 
-func unknownColumns(tableName string, columns []jdmField, known []string, code, kind string) []LintIssue {
+func unknownColumns(tableName string, columns []jdmField, known []string, code, words string) []LintIssue {
 	if known == nil {
 		return nil
 	}
@@ -217,10 +253,11 @@ func unknownColumns(tableName string, columns []jdmField, known []string, code, 
 		if declared[root] {
 			continue
 		}
-		issues = append(issues, LintIssue{
-			Code: code, Severity: SeverityWarning, Table: tableName,
-			Message: fmt.Sprintf("%s column %q is not a field of this rule's %s schema", kind, field, kind),
-		})
+		message := fmt.Sprintf(words, field)
+		if near := rulehooks.Suggest(field, known); near != "" {
+			message += fmt.Sprintf(". Did you mean %q?", near)
+		}
+		issues = append(issues, LintIssue{Code: code, Severity: SeverityWarning, Table: tableName, Message: message})
 	}
 	return issues
 }

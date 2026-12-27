@@ -26,6 +26,7 @@ import { ErpFormError } from '@erp/components/ErpFormError';
 import { ErpPage } from '@erp/components/ErpPage';
 import { LoadFailed } from '@erp/components/HubParts';
 import { ErpSection, ErpStack } from '@erp/components/PageKit';
+import { RecordAutomationBar } from '@erp/components/RecordAutomationBar';
 import { RefreshButton } from '@erp/components/RefreshButton';
 import { Timestamp } from '@erp/components/Timestamp';
 import { RMA_STEPS } from '../lib/actions';
@@ -242,6 +243,14 @@ export default function ReturnRequestPage() {
           RMA requests
         </Link>
         {row && <ArchivedRibbon record={row} />}
+        {row && (
+          <RecordAutomationBar
+            entity="RmaRequest"
+            recordId={id}
+            recordLabel={str(row['request_number'])}
+            record={row}
+          />
+        )}
         {error && <ErpFormError>{error}</ErpFormError>}
         {request.error && (
           <LoadFailed
@@ -409,7 +418,12 @@ function Facts({ row, children }: { readonly row: ErpRecord; readonly children: 
       <Fact label="Priority">
         <StatusChip option={priorityOption(row['priority'] ?? 'normal')} />
       </Fact>
-      {policy && <Fact label="Return policy">{policy.label}</Fact>}
+      {policy && (
+        <Fact label="Return policy">
+          {policy.label}
+          {policy.reason ? ` — ${policy.reason}` : ''}
+        </Fact>
+      )}
       {str(row['rejection_reason']) && (
         <Fact label="Why it was rejected">{str(row['rejection_reason'])}</Fact>
       )}

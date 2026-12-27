@@ -6,6 +6,10 @@ import (
 	"sync/atomic"
 	"testing"
 	"time"
+
+	"github.com/jackc/pgx/v5"
+
+	"github.com/LinearBits/linear-erp/internal/platform/db"
 )
 
 type countingReader struct {
@@ -71,6 +75,54 @@ func TestCachingEnablementReader_SingleflightCollapsesConcurrentLoads(t *testing
 	wg.Wait()
 	if n := inner.calls.Load(); n != 1 {
 		t.Fatalf("expected concurrent loads collapsed to 1, got %d", n)
+	}
+}
+
+// slowReader answers a transaction at once and everybody else when the gate
+// opens.
+type slowReader struct {
+	countingReader
+	gate chan struct{}
+}
+
+func (r *slowReader) EnabledPlugins(ctx context.Context, tenantID string) (map[string]bool, error) {
+	if db.TxFromContext(ctx) == nil {
+		<-r.gate
+	}
+	return r.countingReader.EnabledPlugins(ctx, tenantID)
+}
+
+// A transaction may have begun before a toggle, and it holds a connection the
+// request it would wait for may need.
+func TestCachingEnablementReader_ATransactionReadsForItself(t *testing.T) {
+	inner := &slowReader{countingReader: countingReader{set: map[string]bool{"sales": true}}, gate: make(chan struct{})}
+	c := NewCachingEnablementReader(inner, time.Minute)
+	open := sync.OnceFunc(func() { close(inner.gate) })
+	// A transaction that waits after all is let go, and fails the count below.
+	defer time.AfterFunc(5*time.Second, open).Stop()
+	inTx := db.ContextWithTx(context.Background(), struct{ pgx.Tx }{})
+	read := func(ctx context.Context) {
+		t.Helper()
+		if got, err := c.EnabledPlugins(ctx, "tenant-1"); err != nil || !got["sales"] {
+			t.Fatalf("read %v, %v", got, err)
+		}
+	}
+
+	waiting := make(chan struct{})
+	go func() {
+		defer close(waiting)
+		_, _ = c.EnabledPlugins(context.Background(), "tenant-1")
+	}()
+	read(inTx)
+	read(inTx)
+	if n := inner.calls.Load(); n != 2 {
+		t.Fatalf("%d reads for two questions in a transaction, want its answers not kept", n)
+	}
+	open()
+	<-waiting
+	read(inTx)
+	if n := inner.calls.Load(); n != 3 {
+		t.Fatalf("%d reads, want a transaction to use what another request found", n)
 	}
 }
 

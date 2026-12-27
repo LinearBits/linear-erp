@@ -101,6 +101,8 @@ type purchaseOrderHooks struct {
 	number func(ctx context.Context, tenantID, companyID string) (string, error)
 }
 
+// deferOrderTotalsKey marks the lines of an order that is still being made:
+// its totals follow once they are all in, and are announced with the order.
 type deferOrderTotalsKey struct{}
 
 func (h purchaseOrderHooks) parent(ctx context.Context, poID string) (map[string]any, error) {
@@ -301,8 +303,12 @@ func (h purchaseOrderHooks) writeTotals(ctx context.Context, po map[string]any, 
 	if sameValue(po["subtotal"], totals["subtotal"]) && sameValue(po["total"], totals["total"]) && sameValue(po["tax_total"], totals["tax_total"]) {
 		return nil
 	}
-	_, err = h.port.Update(ctx, "PurchaseOrder", conv.AsString(po["id"]), totals)
-	return err
+	id := conv.AsString(po["id"])
+	saved, err := h.port.Update(ctx, "PurchaseOrder", id, totals)
+	if err != nil || ctx.Value(deferOrderTotalsKey{}) == id {
+		return err
+	}
+	return crud.PublishUpdated(ctx, "PurchaseOrder", id, po, saved)
 }
 
 // deriveTotals prices the order's lines under today's tax settings, stores

@@ -215,6 +215,15 @@ describe('warnings', () => {
     expect(itemWarnings({ ...covered, supplier_id: '' })).toEqual([]);
   });
 
+  it('says what the company’s own reorder rule decided', () => {
+    expect(itemWarnings({ ...covered, held_back: true })[0]).toMatch(
+      /^Held back: your reorder rule/,
+    );
+    expect(itemWarnings(item({ rule_level: 40, priority: 'urgent' }))[0]).toBe(
+      'At or below 40, the level of your reorder rule, which decides what to order (priority: urgent).',
+    );
+  });
+
   it('says what the plan took on trust', () => {
     const hurried = item({ urgency: 'overdue', expedite: true, on_order: 4 });
     expect(itemWarnings(hurried)[0]).toMatch(/arrives too late: expedite what is already on order/);

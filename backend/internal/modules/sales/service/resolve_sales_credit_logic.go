@@ -41,7 +41,7 @@ func evaluateSalesCreditCheck(
 		"customer_id":      customerID,
 		"order_total":      orderTotal,
 		"credit_limit":     creditLimit,
-		"open_balance":     openBalance,
+		"open_balance":     max(0, openBalance),
 		"available_credit": creditLimit - openBalance,
 		"risk_tier":        riskTier,
 	}, logicinvoke.Options{RequireFeatureFlag: true})

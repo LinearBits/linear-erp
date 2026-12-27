@@ -1,6 +1,9 @@
 package entitypolicy
 
-import "testing"
+import (
+	"reflect"
+	"testing"
+)
 
 func TestStripSecretFieldsDropsSecretsKeepsBusinessData(t *testing.T) {
 	row := map[string]any{
@@ -43,5 +46,29 @@ func TestStripSecretFieldsListCopiesRows(t *testing.T) {
 func TestAppointmentManageTokenIsASecret(t *testing.T) {
 	if !IsSecretField("manage_token") {
 		t.Fatal("an appointment's manage token reschedules the booking; it must never leave the server")
+	}
+}
+
+func TestSecretInputIsWhatARequestProvesOrPaysWith(t *testing.T) {
+	for name, secret := range map[string]bool{
+		"pin": true, "manager_pin": true, "owner_pos_pin": true, "new_password": true, "cash_refund_approval_token": true,
+		"window_override_token": true, "card_number": true, "Card-CVC": true, "manage_token": true,
+		"shipping": false, "coupon_code": false, "postal_code": false, "card_refund_reference": false, "tokens": false, "opening_balance": false,
+	} {
+		if IsSecretInput(name) != secret {
+			t.Errorf("%s: secret = %v, want %v", name, !secret, secret)
+		}
+	}
+
+	request := map[string]any{"amount": 5, "manager_pin": "4711", "payments": []any{
+		map[string]any{"method": "gift_card", "card_number": "6006", "amount": 5},
+		"cash",
+	}, "guest": map[string]any{"name": "Pat", "token": "t"}}
+	StripSecretInput(request)
+	want := map[string]any{"amount": 5, "payments": []any{
+		map[string]any{"method": "gift_card", "amount": 5}, "cash",
+	}, "guest": map[string]any{"name": "Pat"}}
+	if !reflect.DeepEqual(request, want) {
+		t.Fatalf("request = %v, want %v", request, want)
 	}
 }

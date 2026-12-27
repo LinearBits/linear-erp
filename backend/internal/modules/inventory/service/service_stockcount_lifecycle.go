@@ -2,6 +2,7 @@ package service
 
 import (
 	"context"
+	"maps"
 	"strings"
 	"time"
 
@@ -9,11 +10,13 @@ import (
 	"github.com/LinearBits/linear-erp/internal/modules/inventory/types"
 	"github.com/LinearBits/linear-erp/internal/pkg/conv"
 	"github.com/LinearBits/linear-erp/internal/platform/approvalchain"
+	"github.com/LinearBits/linear-erp/internal/platform/crud"
 	"github.com/LinearBits/linear-erp/internal/platform/db"
 	apperr "github.com/LinearBits/linear-erp/internal/platform/errors"
 	"github.com/LinearBits/linear-erp/internal/platform/logicengine/route"
 	"github.com/LinearBits/linear-erp/internal/platform/observability"
 	"github.com/LinearBits/linear-erp/internal/platform/plugincaps"
+	"github.com/LinearBits/linear-erp/internal/platform/rulehooks"
 	"github.com/LinearBits/linear-erp/internal/platform/tenant"
 )
 
@@ -50,11 +53,19 @@ func (s *DefaultService) ApproveStockCount(ctx context.Context, req types.Approv
 		return nil, limErr
 	}
 
-	if err := s.postStockCount(ctx, resolved, req.StockCountID, approvedBy, &limits); err != nil {
+	asked, err := s.postStockCount(ctx, resolved, req.StockCountID, approvedBy, &limits)
+	if err != nil {
 		if apperr.IsBadRequest(err) || apperr.IsForbidden(err) || apperr.IsNotFound(err) || apperr.IsConflict(err) {
 			return nil, err
 		}
 		return nil, s.LogInfraError(ctx, "stock_count.approve", err)
+	}
+	if asked.needed {
+		return &types.ApproveStockCountResponse{
+			StockCountID: req.StockCountID,
+			Status:       stockAdjustmentPendingApproval,
+			ApprovalNote: asked.note(),
+		}, nil
 	}
 	return &types.ApproveStockCountResponse{
 		StockCountID: req.StockCountID,
@@ -66,11 +77,14 @@ func (s *DefaultService) ApproveStockCount(ctx context.Context, req types.Approv
 // postStockCount applies a completed count: its variances move stock at the
 // products' average cost, their value is booked against the inventory
 // adjustment account, and the count becomes approved by approvedBy. limits
-// are the direct approver's role limits; nil when an approval chain decided
-// the count. It joins the caller's transaction.
-func (s *DefaultService) postStockCount(ctx context.Context, resolved tenant.ResolvedScope, countID, approvedBy string, limits *plugincaps.RoleLimits) error {
+// are the direct approver's role limits; nil when an approval request decided
+// the count, or the approval rule asks nobody about it. A direct approval a rule
+// of the company's own wants more approval for leaves the count as it is and
+// returns what it now waits for. It joins the caller's transaction.
+func (s *DefaultService) postStockCount(ctx context.Context, resolved tenant.ResolvedScope, countID, approvedBy string, limits *plugincaps.RoleLimits) (policyApproval, error) {
 	repo := s.deps.CRUD
-	return s.withTx(ctx, func(txCtx context.Context, _ db.Tx) error {
+	var asked policyApproval
+	err := s.withTx(ctx, func(txCtx context.Context, _ db.Tx) error {
 		// The count is read under a row lock: two approvals racing must not
 		// both post the variances.
 		locked, _, lockErr := repo.ListForUpdate(txCtx, "StockCount", scopedEntityFilter(resolved, countID), 1, 0)
@@ -113,7 +127,13 @@ func (s *DefaultService) postStockCount(ctx context.Context, resolved tenant.Res
 		if err := s.refuseLateEntries(txCtx, resolved, warehouseID, items, posting.lines); err != nil {
 			return err
 		}
-		if err := s.checkStockCountAdjustmentPolicy(txCtx, posting.judged, tenant.FromContext(txCtx).Role, limits); err != nil {
+		asked, err = s.checkStockCountAdjustmentPolicy(txCtx, posting.judged, tenant.FromContext(txCtx).Role, limits)
+		if err != nil {
+			return err
+		}
+		if limits == nil {
+			asked = policyApproval{}
+		} else if asked, err = s.awaitPolicyApproval(txCtx, resolved, count, items, posting, asked); err != nil || asked.needed {
 			return err
 		}
 		now := time.Now()
@@ -141,23 +161,21 @@ func (s *DefaultService) postStockCount(ctx context.Context, resolved tenant.Res
 				return err
 			}
 		}
-		if _, err := repo.Update(txCtx, "StockCount", countID, map[string]any{
-			"status":      "approved",
+		approved, err := repo.Update(txCtx, "StockCount", countID, map[string]any{
+			"status":      stockCountApproved,
 			"approved_by": approvedBy,
 			"approved_at": now,
 			"updated_at":  now,
-		}); err != nil {
+		})
+		if err != nil {
 			return err
 		}
-		return s.PublishEventTx(txCtx, events.StockCountApproved, resolved.TenantID, resolved.CompanyID, countID, map[string]any{
-			"id":             countID,
-			"count_number":   number,
-			"warehouse_id":   warehouseID,
-			"approved_by":    approvedBy,
-			"variance_lines": len(lines),
-			"entity_type":    "stock_count",
-		})
+		payload := events.MarkRecordChange(maps.Clone(approved), events.RecordUpdated, status, stockCountApproved)
+		payload["variance_lines"] = len(lines)
+		return s.stockCounts.PublishEventTx(rulehooks.WithBefore(txCtx, count), events.StockCountApproved,
+			resolved.TenantID, resolved.CompanyID, countID, payload)
 	})
+	return asked, err
 }
 
 // CancelStockCount abandons a count that has not been approved. An approved
@@ -213,8 +231,11 @@ func (s *DefaultService) cancelLockedStockCount(ctx context.Context, resolved te
 		}
 		patch["notes"] = notes + "Rejected: " + reason
 	}
-	_, err = repo.Update(ctx, "StockCount", countID, patch)
-	return err
+	cancelled, err := repo.Update(ctx, "StockCount", countID, patch)
+	if err != nil {
+		return err
+	}
+	return crud.PublishStatusChange(ctx, "StockCount", countID, locked[0], cancelled)
 }
 
 // Counts are recorded with createStockCount (which freezes each line's

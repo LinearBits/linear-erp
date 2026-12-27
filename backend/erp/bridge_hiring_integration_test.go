@@ -180,6 +180,11 @@ func TestJobsHiringMirror(t *testing.T) {
 		require.Equal(t, "offer", updated.Status)
 		require.Equal(t, 1, countRows(ctx, t, pool, "job_applications", owned.TenantID, submissionExt))
 		applicationID = created.ApplicationID
+		var told string
+		require.NoError(t, pool.QueryRow(ctx, `SELECT string_agg(concat_ws(' ', payload_json->>'record_change', payload_json->>'candidate_email', payload_json->>'old_status', payload_json->>'status'), ', ' ORDER BY created_at)
+			FROM event_outbox WHERE tenant_id = $1 AND entity_id = $2`, owned.TenantID, applicationID).Scan(&told))
+		require.Equal(t, "created "+application.CandidateEmail+" applied, updated "+application.CandidateEmail+" applied offer", told,
+			"a workflow reads the whole application")
 
 		orphan := application
 		orphan.ExternalID, orphan.PostingExternalID = uuid.NewString(), uuid.NewString()

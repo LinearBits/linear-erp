@@ -20,35 +20,59 @@ import (
 const maxChainsPerRecordType = 200
 
 // Match returns the active chain that routes a record of recordType for
-// amount in the caller's company, or nil when none covers it.
+// amount in the caller's company, or nil when none covers it. Where no chain
+// does, the company's own approval rule may name the approvers (Rule).
 func Match(ctx context.Context, repo plugincaps.CRUDPort, recordType string, amount float64) (*Chain, error) {
 	chains, err := activeChains(ctx, repo, recordType)
 	if err != nil {
 		return nil, err
 	}
-	return Select(chains, recordType, amount), nil
+	if chain := Select(chains, recordType, amount); chain != nil {
+		return chain, nil
+	}
+	rule, err := ruleFor(ctx, recordType)
+	if err != nil || rule == nil {
+		return nil, err
+	}
+	return rule.Route(ctx, repo, recordType, amount)
 }
 
 // MatchAmount is Match on the amount amountOf returns, which it calls only
-// when the company has an active chain for recordType: converting a
-// foreign-currency amount needs an exchange rate a company without chains is
-// never asked for. It returns the chain and the amount it was matched on.
+// when the company has an active chain or an approval rule for recordType:
+// converting a foreign-currency amount needs an exchange rate a company
+// without them is never asked for. It returns the chain and the amount it was
+// matched on.
 func MatchAmount(ctx context.Context, repo plugincaps.CRUDPort, recordType string, amountOf func() (float64, error)) (*Chain, float64, error) {
 	chains, err := activeChains(ctx, repo, recordType)
-	if err != nil || len(chains) == 0 {
+	if err != nil {
+		return nil, 0, err
+	}
+	rule, err := ruleFor(ctx, recordType)
+	if err != nil || (len(chains) == 0 && rule == nil) {
 		return nil, 0, err
 	}
 	amount, err := amountOf()
 	if err != nil {
 		return nil, 0, err
 	}
-	return Select(chains, recordType, amount), amount, nil
+	chain := Select(chains, recordType, amount)
+	if chain == nil && rule != nil {
+		if chain, err = rule.Route(ctx, repo, recordType, amount); err != nil {
+			return nil, 0, err
+		}
+	}
+	return chain, amount, nil
 }
 
-// HasActive reports whether the company has an active chain for recordType.
+// HasActive reports whether the company has an active chain or an approval rule
+// for recordType.
 func HasActive(ctx context.Context, repo plugincaps.CRUDPort, recordType string) (bool, error) {
 	chains, err := activeChains(ctx, repo, recordType)
-	return len(chains) > 0, err
+	if err != nil || len(chains) > 0 {
+		return len(chains) > 0, err
+	}
+	rule, err := ruleFor(ctx, recordType)
+	return rule != nil, err
 }
 
 // activeChains lists the active chains of the caller's company for recordType.
@@ -77,12 +101,12 @@ func activeChains(ctx context.Context, repo plugincaps.CRUDPort, recordType stri
 }
 
 // Route creates the approval request that routes a record through the active
-// chain covering it, and returns it. It returns nil when no chain covers the
-// record: the record is then routed as it was before chains. requesterIDs
+// chain covering it (Match), and returns it. It returns nil when no chain covers
+// the record: the record is then routed as it was before chains. requesterIDs
 // are the users who may not decide the request. It must run in the
 // transaction that submits the record.
 func Route(ctx context.Context, repo plugincaps.CRUDPort, recordType, recordID, reference string, amount float64, requesterIDs []string, now time.Time) (map[string]any, error) {
-	chain, err := Match(ctx, repo, recordType, amount)
+	chain, err := Match(ForRecord(ctx, recordID), repo, recordType, amount)
 	if err != nil || chain == nil {
 		return nil, err
 	}

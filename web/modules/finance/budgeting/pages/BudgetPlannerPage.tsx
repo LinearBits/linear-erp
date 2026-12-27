@@ -21,6 +21,7 @@ import { LoadFailed, NoMatches, SearchField } from '@erp/components/HubParts';
 import { NewButton } from '@erp/components/NewButton';
 import { ErpSection, ErpStack, ErpSwitch, ErpToolbar } from '@erp/components/PageKit';
 import { PanelBoundary } from '@erp/components/PanelBoundary';
+import { RecordAutomationBar } from '@erp/components/RecordAutomationBar';
 import { RefreshButton } from '@erp/components/RefreshButton';
 import { ReportCsvButton } from '@erp/components/ReportCsvButton';
 import { Segments } from '@erp/components/Segments';
@@ -201,6 +202,13 @@ export default function BudgetPlannerPage() {
         </ErpStack>
       ) : (
         <ErpStack>
+          {budget && (
+            <RecordAutomationBar
+              entity="Budget"
+              recordLabel={textOf(budget['name'])}
+              record={budget}
+            />
+          )}
           <ErpToolbar
             label="Plan options"
             print="params"

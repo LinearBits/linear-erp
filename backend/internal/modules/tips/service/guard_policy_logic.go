@@ -15,6 +15,9 @@ type tipGuardPolicyResult struct {
 	maxTipPct        float64
 	reason           string
 	usedLogic        bool
+	// own: the company wrote the rule. A payout waits for approval only then;
+	// the default's threshold is the example they start from.
+	own bool
 }
 
 // EvaluateTipGuardPolicy checks checkout tip percentages and tip payout
@@ -34,7 +37,7 @@ func EvaluateTipGuardPolicy(ctx context.Context, operation string, tipAmount, sa
 	if !ok || r.Error != "" || !r.UsedLogic {
 		return tipGuardPolicyResult{allowed: true}
 	}
-	out := tipGuardPolicyResult{allowed: true, usedLogic: true}
+	out := tipGuardPolicyResult{allowed: true, usedLogic: true, own: r.Source.Own()}
 	if v, found := logicinvoke.BoolOutput(r.Output, "allowed"); found {
 		out.allowed = v
 	}

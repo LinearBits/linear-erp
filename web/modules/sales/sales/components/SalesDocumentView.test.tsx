@@ -516,6 +516,45 @@ describe('SalesDocumentView', () => {
     expect(screen.getByTestId('where').textContent).toBe('/erp/sales/credit-note?id=cn-9');
   });
 
+  it('keeps a credit note as a draft for somebody else to issue', async () => {
+    doc.error = null;
+    doc.data = {
+      id: 'inv-6',
+      invoice_number: 'INV-0060',
+      invoice_type: 'sales',
+      status: 'sent',
+      currency: 'USD',
+      total: 100,
+      balance_due: 100,
+      items: [{ product_id: 'desk', product_name: 'Desk', quantity: 2, unit_price: 50 }],
+    };
+    render(
+      <MemoryRouter initialEntries={['/erp/sales/invoice?id=inv-6']}>
+        <SalesDocumentView kind="invoice" />
+        <Where />
+      </MemoryRouter>,
+    );
+    fireEvent.click(screen.getByRole('button', { name: 'Issue credit note' }));
+    const sheet = screen.getByRole('dialog', { name: 'Issue credit note' });
+    fireEvent.change(within(sheet).getByRole('textbox', { name: /Reason/ }), {
+      target: { value: 'Scratched' },
+    });
+    const refusal = 'This credit note needs a supervisor. Save it as a draft for one to issue';
+    invoke.mockRejectedValueOnce(new Error(refusal));
+    fireEvent.click(within(sheet).getByRole('button', { name: 'Issue credit note' }));
+    expect(await within(sheet).findByText(refusal)).toBeTruthy();
+    invoke.mockResolvedValueOnce({ credit_note_id: 'cn-10' });
+    fireEvent.click(within(sheet).getByRole('button', { name: 'Save as draft' }));
+    await act(async () => {});
+    expect(invoke).toHaveBeenLastCalledWith('issueCreditNote', {
+      invoice_id: 'inv-6',
+      reason: 'Scratched',
+      draft: true,
+      lines: [{ line: 0, quantity: 2, amount: 100 }],
+    });
+    expect(screen.getByTestId('where').textContent).toBe('/erp/sales/credit-note?id=cn-10');
+  });
+
   it('sends a till sale back through a POS return, not a credit note', () => {
     doc.error = null;
     doc.data = {

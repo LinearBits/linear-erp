@@ -188,11 +188,18 @@ export function PlatformPaletteSync() {
     if (automationOpen) {
       if (can('workflowlogic:edit')) {
         out.push({
+          id: 'automation:new-rule',
+          label: 'Add a rule',
+          hint: 'Before a record or an action',
+          keywords: ['business rule', 'decision table', 'refuse', 'allow', 'fill in', 'logic'],
+          run: () => navigateToAppUrl(`${erpModulePath('workflow', 'logic')}?new=rule`),
+        });
+        out.push({
           id: 'automation:new-decision-tree',
           label: 'New decision tree',
-          hint: 'Rules & decision tables',
+          hint: 'Business rules',
           keywords: ['decision tree', 'decision table', 'rule', 'switch', 'branch', 'logic'],
-          run: () => navigateToAppUrl(`${erpModulePath('workflow', 'logic-studio')}?new=tree`),
+          run: () => navigateToAppUrl(`${erpModulePath('workflow', 'logic')}?new=tree`),
         });
       }
       for (const rule of rules.data ?? []) {

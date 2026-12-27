@@ -8,6 +8,7 @@ import (
 	"github.com/LinearBits/linear-erp/internal/platform/logging"
 	"github.com/LinearBits/linear-erp/internal/platform/observability"
 	"github.com/LinearBits/linear-erp/internal/platform/plugincaps"
+	"github.com/LinearBits/linear-erp/internal/platform/rulehooks"
 )
 
 type saleStage struct {
@@ -38,11 +39,16 @@ func (s *DefaultService) runSaleStages(
 		{"session_totals", s.updateSessionTotals},
 		{"create_receipt", s.createSaleReceipt},
 	}
-	for _, stage := range stages {
+	for i, stage := range stages {
 		stageCtx, span := observability.StartServiceSpan(ctx, "service.DefaultService.sale_stage."+stage.name)
 		err := stage.run(stageCtx, repo, p)
 		span.End()
 		if err == nil {
+			if i == 0 {
+				// The company's rules have judged the sale. Its payment, invoice
+				// and receipt only follow from it.
+				ctx = rulehooks.Settled(ctx)
+			}
 			continue
 		}
 		if st := apperr.HTTPStatus(err); st >= 400 && st < 500 {

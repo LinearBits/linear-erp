@@ -6,9 +6,9 @@ import (
 	"strings"
 
 	wftypes "github.com/LinearBits/linear-erp/internal/modules/workflow/types"
-	"github.com/LinearBits/linear-erp/internal/platform/entityaccess"
 	"github.com/LinearBits/linear-erp/internal/platform/entitypolicy"
 	"github.com/LinearBits/linear-erp/internal/platform/plugincaps"
+	"github.com/LinearBits/linear-erp/internal/platform/recordfields"
 	"github.com/LinearBits/linear-erp/internal/platform/tenant"
 )
 
@@ -48,13 +48,14 @@ func readerMayReadPay(ctx context.Context) bool {
 	return true
 }
 
-// readerMayViewRecords reports whether the caller of ctx may view records of
-// entityType; a type the entity API does not serve has no permission to ask.
-func readerMayViewRecords(ctx context.Context, entityType string) bool {
-	if !hasViewPermission(entityType) {
-		return true
+// eventOf is the event a run was started by, nil for a run without one.
+func eventOf(run *wftypes.WorkflowExecution) map[string]any {
+	for _, step := range run.NodeExecutions {
+		if payload, ok := step.Outputs["payload"].(map[string]any); ok {
+			return payload
+		}
 	}
-	return entityaccess.CheckPermission(ctx, authorizationPort(), entityType, plugincaps.ActionView) == nil
+	return nil
 }
 
 // showRunToReader rewrites a run that was read for the caller of ctx so it
@@ -68,14 +69,15 @@ func showRunToReader(ctx context.Context, run *wftypes.WorkflowExecution) {
 	if scope.UserID == "" && scope.Role == "" {
 		return
 	}
-	if !readerMayViewRecords(ctx, run.EntityType) {
+	if right := viewRightOf(run.EntityType, run.EntityID, eventOf(run)); !right.none() && !right.heldBy(ctx) {
 		for i := range run.NodeExecutions {
 			step := &run.NodeExecutions[i]
 			step.Inputs, step.Outputs, step.Items = nil, nil, nil
 		}
 		run.Parameters = nil
+		run.EntityName = ""
 		run.DataHidden = runDataHiddenRecord
-		run.DataHiddenReason = fmt.Sprintf("You are not allowed to view %s records, so what the steps of this run received and produced is not shown.", run.EntityType)
+		run.DataHiddenReason = fmt.Sprintf("You are not allowed to view %s records, so what the steps of this run received and produced is not shown.", right.on(run.EntityType))
 		return
 	}
 	if readerMayReadPay(ctx) {
@@ -109,6 +111,35 @@ func showRunToReader(ctx context.Context, run *wftypes.WorkflowExecution) {
 	if changed {
 		run.DataHidden = runDataHiddenPay
 		run.DataHiddenReason = "Pay, bank and tax fields are left out of this run's step data: you do not hold the permissions to view them."
+	}
+}
+
+// nameRunsForReader leaves out the names of records that the caller of ctx may
+// not view. A context without a user or a role is the server itself.
+func nameRunsForReader(ctx context.Context, runs []wftypes.WorkflowExecution) {
+	scope := tenant.FromContext(ctx)
+	if scope.UserID == "" && scope.Role == "" {
+		return
+	}
+	hidden := map[string]bool{}
+	for i := range runs {
+		run := &runs[i]
+		if run.EntityName == "" {
+			continue
+		}
+		hide, asked := hidden[run.EntityType]
+		if !asked {
+			right := viewRightOf(run.EntityType, run.EntityID, nil)
+			hide = !right.none() && !right.heldBy(ctx)
+			if _, announced := recordfields.AnnouncedFields(run.EntityType); announced && right.none() {
+				// Seen by whoever sees the record it hangs on, which a list does not know.
+				hide = true
+			}
+			hidden[run.EntityType] = hide
+		}
+		if hide {
+			run.EntityName = ""
+		}
 	}
 }
 
@@ -150,11 +181,12 @@ func countFields(v any) int {
 // event name, so the fields of that record are judged as the record's own.
 func recordEventHint(entityType string) string {
 	switch entitypolicy.NormalizeEntity(entityType) {
-	case "employee":
+	case "employee", "employeechange":
 		return "employee.record"
 	case "payslip", "payslipline", "salarycomponent", "employeesalarycomponent":
 		return "payslip.record"
-	case "payrollrun", "payrollliability", "payrollremittance", "payrollpayment", "employeeloan", "employeeloanentry", "payrollleaveday", "payrollpaidday", "payrolltaxbracket", "payrollpayitem":
+	case "payrollrun", "payrollliability", "payrollremittance", "payrollpayment", "employeeloan", "employeeloanentry", "payrollleaveday", "payrollpaidday", "payrolltaxbracket", "payrollpayitem",
+		"finalsettlement", "finalsettlementline":
 		return "payroll_run.record"
 	}
 	return ""

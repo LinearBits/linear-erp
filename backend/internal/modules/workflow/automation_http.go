@@ -2,6 +2,7 @@ package workflow
 
 import (
 	"encoding/json"
+	"errors"
 	"fmt"
 	"net/http"
 	"strings"
@@ -32,6 +33,24 @@ func (h *Handler) GetAutomationCatalog(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	platformhttp.RespondJSON(w, http.StatusOK, catalog)
+}
+
+// GetRecordFields handles GET /tenants/{tenantId}/record-fields/{entityType}.
+func (h *Handler) GetRecordFields(w http.ResponseWriter, r *http.Request) {
+	logging.SetRequestLogTarget(r.Context(), "workflow", "record_fields")
+	if err := h.guard(r, plugincaps.ActionView); err != nil {
+		platformhttp.RespondError(w, r, err)
+		return
+	}
+	fields, err := h.svc().RecordFields(r.Context(), chi.URLParam(r, "entityType"))
+	if err != nil {
+		if errors.Is(err, errNotFound) {
+			err = apperr.NotFoundMsg("record type not found")
+		}
+		respondAPIError(w, r, err)
+		return
+	}
+	platformhttp.RespondJSON(w, http.StatusOK, map[string]any{"fields": fields})
 }
 
 // GetDependencies handles GET /tenants/{tenantId}/dependencies?kind=...&id=...
@@ -78,6 +97,9 @@ func (h *Handler) GetWorkflowDependencies(w http.ResponseWriter, r *http.Request
 
 type publishWorkflowRequest struct {
 	ChangeSummary string `json:"changeSummary"`
+	// Version is the updatedAt of the draft the caller looked at. Another one
+	// that was saved since is not published in its place.
+	Version *time.Time `json:"version"`
 }
 
 // PublishWorkflow handles POST /tenants/{tenantId}/workflows/{id}/publish.
@@ -94,7 +116,7 @@ func (h *Handler) PublishWorkflow(w http.ResponseWriter, r *http.Request) {
 			return
 		}
 	}
-	res, err := h.svc().PublishWorkflow(r.Context(), chi.URLParam(r, "id"), strings.TrimSpace(req.ChangeSummary))
+	res, err := h.svc().PublishWorkflow(r.Context(), chi.URLParam(r, "id"), strings.TrimSpace(req.ChangeSummary), req.Version)
 	if err != nil {
 		respondAPIError(w, r, err)
 		return
@@ -107,7 +129,12 @@ func (h *Handler) PublishWorkflow(w http.ResponseWriter, r *http.Request) {
 // (and company when present) so open Workflow Designer, Logic Studio, and Edge
 // Functions tabs refresh immediately when anything is published or toggled.
 func (h *Handler) StreamAutomationChanges(w http.ResponseWriter, r *http.Request) {
-	if err := h.guard(r, plugincaps.ActionView); err != nil {
+	err := h.guard(r, plugincaps.ActionView)
+	if err != nil && verifyTenant(r) == nil {
+		// The pages of the rules are open to whoever may see only those.
+		err = checkLogicView(r.Context())
+	}
+	if err != nil {
 		platformhttp.RespondError(w, r, err)
 		return
 	}

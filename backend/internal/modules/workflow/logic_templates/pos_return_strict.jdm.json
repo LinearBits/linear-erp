@@ -27,6 +27,12 @@
             "type": "expression"
           },
           {
+            "field": "reason_code",
+            "id": "inpReasonCode",
+            "name": "Reason in one word",
+            "type": "expression"
+          },
+          {
             "field": "item_count",
             "id": "inpItems",
             "name": "Item count",
@@ -58,6 +64,7 @@
             "_id": "rule-final-sale",
             "inpAge": "",
             "inpReason": "== \"final_sale\"",
+            "inpReasonCode": "",
             "inpItems": "",
             "outAllowed": "false",
             "outFee": "0",
@@ -67,6 +74,7 @@
             "_id": "rule-expired",
             "inpAge": "> 30",
             "inpReason": "",
+            "inpReasonCode": "",
             "inpItems": "",
             "outAllowed": "false",
             "outFee": "0",
@@ -76,6 +84,7 @@
             "_id": "rule-change-of-mind-late",
             "inpAge": "> 7",
             "inpReason": "== \"change_of_mind\"",
+            "inpReasonCode": "",
             "inpItems": "",
             "outAllowed": "true",
             "outFee": "20",
@@ -84,7 +93,8 @@
           {
             "_id": "rule-damaged",
             "inpAge": "",
-            "inpReason": "== \"damaged\"",
+            "inpReason": "",
+            "inpReasonCode": "== \"damaged\"",
             "inpItems": "",
             "outAllowed": "true",
             "outFee": "0",
@@ -94,6 +104,7 @@
             "_id": "rule-default",
             "inpAge": "",
             "inpReason": "",
+            "inpReasonCode": "",
             "inpItems": "",
             "outAllowed": "true",
             "outFee": "0",

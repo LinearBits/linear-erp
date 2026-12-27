@@ -7,30 +7,40 @@ import (
 	"time"
 
 	"github.com/LinearBits/linear-erp/internal/modules/tax/types"
+	"github.com/LinearBits/linear-erp/internal/pkg/conv"
 	apperr "github.com/LinearBits/linear-erp/internal/platform/errors"
 	"github.com/LinearBits/linear-erp/internal/platform/observability"
 	"github.com/LinearBits/linear-erp/internal/platform/plugincaps"
 )
 
+// maxTaxCategories is the most tax categories of products a till is told the
+// rate of.
+const maxTaxCategories = 1000
+
+// liveRules are the company's default tax zone, nil when it has none, and the
+// zone's rules.
+func (s *DefaultService) liveRules(ctx context.Context, tenantID, companyID string) (*types.TaxZone, []*types.TaxRule, error) {
+	zone, err := s.repo.GetDefaultZone(ctx, tenantID, companyID)
+	if err != nil || zone == nil {
+		return nil, nil, err
+	}
+	rules, err := s.repo.GetRulesByZone(ctx, tenantID, companyID, zone.ID)
+	if err != nil {
+		return nil, nil, err
+	}
+	return zone, rules, validateTaxRules(rules)
+}
+
 // LineTaxes is the tax on each line (see plugincaps.TaxCalculationPort).
 func (s *DefaultService) LineTaxes(ctx context.Context, tenantID, companyID string, lines []plugincaps.LineTaxInput) ([]plugincaps.LineTax, error) {
 	ctx, span := observability.StartServiceSpan(ctx, "service.DefaultService.LineTaxes")
 	defer span.End()
-	zone, err := s.repo.GetDefaultZone(ctx, tenantID, companyID)
+	zone, rules, err := s.liveRules(ctx, tenantID, companyID)
 	if err != nil {
 		return nil, err
 	}
-	var rules []*types.TaxRule
-	if zone != nil {
-		rules, err = s.repo.GetRulesByZone(ctx, tenantID, companyID, zone.ID)
-		if err != nil {
-			return nil, err
-		}
-		if err := validateTaxRules(rules); err != nil {
-			return nil, err
-		}
-	}
-	return taxLines(rules, zone != nil, lines)
+	ruled, _ := byCompanyRule(ctx, zone, lines)
+	return taxLines(rules, zone != nil, ruled)
 }
 
 // PastLineTaxes is LineTaxes at the rates the company charged before (see
@@ -42,16 +52,31 @@ func (s *DefaultService) PastLineTaxes(ctx context.Context, tenantID, companyID 
 	if err != nil {
 		return nil, err
 	}
-	out := make([]plugincaps.PastLineTaxes, 0, len(past))
+	zone, live, err := s.liveRules(ctx, tenantID, companyID)
+	if err != nil {
+		return nil, err
+	}
+	ways := [][]plugincaps.LineTaxInput{lines}
+	if ruled, own := byCompanyRule(ctx, zone, lines); own {
+		// A till that went offline before the rule was published charges the
+		// zone's rates.
+		ways = append(ways, ruled)
+		if zone != nil {
+			past = append([]types.PastRules{{From: since, Until: until, Rules: live}}, past...)
+		}
+	}
+	out := make([]plugincaps.PastLineTaxes, 0, len(past)*len(ways))
 	for _, charged := range past {
 		if err := validateTaxRules(charged.Rules); err != nil {
 			return nil, err
 		}
-		taxes, err := taxLines(charged.Rules, true, lines)
-		if err != nil {
-			return nil, err
+		for _, way := range ways {
+			taxes, err := taxLines(charged.Rules, true, way)
+			if err != nil {
+				return nil, err
+			}
+			out = append(out, plugincaps.PastLineTaxes{From: charged.From, Until: charged.Until, Lines: taxes})
 		}
-		out = append(out, plugincaps.PastLineTaxes{From: charged.From, Until: charged.Until, Lines: taxes})
 	}
 	return out, nil
 }
@@ -65,7 +90,7 @@ func taxLines(rules []*types.TaxRule, hasZone bool, lines []plugincaps.LineTaxIn
 		if line.TaxRate != nil && (!finiteTaxNumber(*line.TaxRate) || *line.TaxRate < 0 || *line.TaxRate > 100) {
 			return nil, apperr.Validation("product tax rate must be between zero and 100")
 		}
-		if !hasZone && line.TaxRate == nil && !strings.EqualFold(strings.TrimSpace(line.TaxCategory), plugincaps.TaxCategoryExempt) {
+		if !hasZone && line.TaxRate == nil && !isExemptCategory(line.TaxCategory) {
 			return nil, apperr.Validation("company has no default tax zone")
 		}
 		out[i] = lineTax(rules, line)
@@ -86,18 +111,14 @@ func taxLines(rules []*types.TaxRule, hasZone bool, lines []plugincaps.LineTaxIn
 func (s *DefaultService) TaxRates(ctx context.Context, tenantID, companyID string) (plugincaps.TaxRateTable, error) {
 	ctx, span := observability.StartServiceSpan(ctx, "service.DefaultService.TaxRates")
 	defer span.End()
-	zone, err := s.repo.GetDefaultZone(ctx, tenantID, companyID)
-	if err != nil || zone == nil {
-		return plugincaps.TaxRateTable{CategoryRates: map[string]float64{}}, err
-	}
-	rules, err := s.repo.GetRulesByZone(ctx, tenantID, companyID, zone.ID)
+	zone, rules, err := s.liveRules(ctx, tenantID, companyID)
 	if err != nil {
 		return plugincaps.TaxRateTable{}, err
 	}
-	if err := validateTaxRules(rules); err != nil {
+	table := rateTable(rules)
+	if err := s.applyCompanyRule(ctx, zone, rules, &table); err != nil {
 		return plugincaps.TaxRateTable{}, err
 	}
-	table := rateTable(rules)
 	if !finiteTaxNumber(table.DefaultRate) {
 		return plugincaps.TaxRateTable{}, apperr.Validation("effective tax rate exceeds the supported range")
 	}
@@ -106,8 +127,40 @@ func (s *DefaultService) TaxRates(ctx context.Context, tenantID, companyID strin
 			return plugincaps.TaxRateTable{}, apperr.Validation("effective tax rate exceeds the supported range")
 		}
 	}
-	table.HasDefaultZone = true
+	table.HasDefaultZone = zone != nil
 	return table, nil
+}
+
+// applyCompanyRule puts the rates of the company's own tax.determine_rate rule
+// into the table: for a product without a tax category, and for each category
+// the zone's rules or the products have.
+func (s *DefaultService) applyCompanyRule(ctx context.Context, zone *types.TaxZone, rules []*types.TaxRule, table *plugincaps.TaxRateTable) error {
+	general, own := byCompanyRule(ctx, zone, []plugincaps.LineTaxInput{{}})
+	if !own {
+		return nil
+	}
+	table.DefaultRate = lineTax(rules, general[0]).Rate
+	for _, entity := range []string{"Product", "ProductVariant"} {
+		rows, err := s.Repo().QueryAnalytical(ctx, entity, plugincaps.Pagination{Limit: maxTaxCategories}, nil,
+			[]plugincaps.GroupOption{{Field: "tax_category"}}, nil)
+		if err != nil {
+			return apperr.Wrap("read the tax categories of products", err)
+		}
+		for _, row := range rows {
+			if c := strings.TrimSpace(conv.AsString(row["tax_category"])); c != "" && !isExemptCategory(c) {
+				table.CategoryRates[c] = 0
+			}
+		}
+	}
+	lines := make([]plugincaps.LineTaxInput, 0, len(table.CategoryRates))
+	for category := range table.CategoryRates {
+		lines = append(lines, plugincaps.LineTaxInput{TaxCategory: category})
+	}
+	ruled, _ := byCompanyRule(ctx, zone, lines)
+	for _, line := range ruled {
+		table.CategoryRates[line.TaxCategory] = lineTax(rules, line).Rate
+	}
+	return nil
 }
 
 func finiteTaxNumber(v float64) bool {
@@ -130,7 +183,7 @@ func rateTable(rules []*types.TaxRule) plugincaps.TaxRateTable {
 		if rule == nil {
 			continue
 		}
-		if c := strings.TrimSpace(rule.ProductCategory); c != "" && !strings.EqualFold(c, plugincaps.TaxCategoryExempt) {
+		if c := strings.TrimSpace(rule.ProductCategory); c != "" && !isExemptCategory(c) {
 			table.CategoryRates[c], _ = effectiveRate(rulesFor(rules, c))
 		}
 	}
@@ -138,13 +191,13 @@ func rateTable(rules []*types.TaxRule) plugincaps.TaxRateTable {
 }
 
 // lineTax taxes one line: an exempt category or a zero own rate pays
-// nothing. A product's own rate takes precedence over zone rules; otherwise
-// the line's category selects the zone rules. A tax-inclusive net has the tax
-// backed out.
+// nothing. A rate of the line's own, its product's or the one byCompanyRule
+// gave it, takes precedence over zone rules; otherwise the line's category
+// selects the zone rules. A tax-inclusive net has the tax backed out.
 func lineTax(rules []*types.TaxRule, line plugincaps.LineTaxInput) plugincaps.LineTax {
 	net := math.Max(0, line.Net)
 	category := strings.TrimSpace(line.TaxCategory)
-	if strings.EqualFold(category, plugincaps.TaxCategoryExempt) {
+	if isExemptCategory(category) {
 		return plugincaps.LineTax{}
 	}
 	if line.TaxRate != nil && *line.TaxRate <= 0 {

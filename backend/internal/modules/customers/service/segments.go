@@ -5,6 +5,7 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"reflect"
 	"strings"
 	"time"
 
@@ -12,7 +13,9 @@ import (
 
 	"github.com/LinearBits/linear-erp/internal/modules/customers/repository"
 	"github.com/LinearBits/linear-erp/internal/pkg/companyday"
+	"github.com/LinearBits/linear-erp/internal/pkg/conv"
 	"github.com/LinearBits/linear-erp/internal/platform/audit"
+	"github.com/LinearBits/linear-erp/internal/platform/crud"
 	"github.com/LinearBits/linear-erp/internal/platform/customfields"
 	dbpkg "github.com/LinearBits/linear-erp/internal/platform/db"
 	"github.com/LinearBits/linear-erp/internal/platform/entityaccess"
@@ -36,6 +39,9 @@ const (
 	maxBuyers = 5_000_000
 )
 
+// firstDay is before anything a customer bought.
+var firstDay = time.Date(1970, 1, 2, 0, 0, 0, 0, time.UTC)
+
 // Segments works out who is in a segment and what they buy.
 type Segments struct {
 	deps    pluginkit.ServiceDeps
@@ -44,24 +50,28 @@ type Segments struct {
 	tx      dbpkg.TxManager
 	authz   plugincaps.AuthorizationPort
 	audit   audit.Writer
+	// actions asks the company's rules on what the hour does by itself.
+	actions *functions.Registry
 }
 
 // NewSegments returns the segments service.
 func NewSegments(deps pluginkit.ServiceDeps, store *repository.PostgresRepository) *Segments {
 	return &Segments{
 		deps: deps, records: entityaccess.FromDeps(deps), store: store, tx: deps.TxMgr,
-		authz: pluginkit.AuthorizationFromRegistry(deps.Registry), audit: deps.Audit,
+		authz: pluginkit.AuthorizationFromRegistry(deps.Registry), audit: deps.Audit, actions: functions.NewRegistry(),
 	}
 }
 
 // RegisterSegmentFunctions registers what a segment's page does.
 func RegisterSegmentFunctions(registry *functions.Registry, s *Segments) {
+	s.actions = registry
 	functions.RegisterTyped(registry, "setSegmentRules", s.SetRules,
 		functions.WithPermission(segmentResource, plugincaps.ActionEdit), functions.WithWholeCompany())
 	functions.RegisterTyped(registry, "previewSegmentRules", s.Preview,
 		functions.WithPermission(segmentResource, plugincaps.ActionEdit), functions.WithReadOnly(), functions.WithWholeCompany())
 	functions.RegisterTyped(registry, "refreshSegment", s.Refresh,
-		functions.WithPermission(segmentResource, plugincaps.ActionEdit), functions.WithWholeCompany())
+		functions.WithPermission(segmentResource, plugincaps.ActionEdit), functions.WithWholeCompany(),
+		functions.WithLifecycle(functions.Lifecycle{Entity: segmentEntity, Verb: "refresh", IDKey: "segment_id"}))
 	functions.RegisterTyped(registry, "listSegmentMembers", s.Members,
 		functions.WithPermission(segmentResource, plugincaps.ActionView), functions.WithReadOnly(), functions.WithWholeCompany())
 	functions.RegisterTyped(registry, "listSegmentChoices", s.Choices,
@@ -161,13 +171,33 @@ func (s *Segments) audience(ctx context.Context, match string, rules []SegmentRu
 	return audienceOf(ctx, rules, match, own, today.Format(time.DateOnly), func(ctx context.Context, days int) ([]repository.Bought, error) {
 		window := plugincaps.SalesWindow{
 			TenantID: scope.TenantID, CompanyID: scope.CompanyID, TZ: loc.String(),
-			Start: time.Date(1970, 1, 2, 0, 0, 0, 0, time.UTC), End: companyday.End(today, loc),
+			Start: firstDay, End: companyday.End(today, loc),
 		}
 		if days > 0 {
 			window.Start = time.Date(today.Year(), today.Month(), today.Day()-days+1, 0, 0, 0, 0, loc)
 		}
 		return s.bought(ctx, window)
 	})
+}
+
+// Spent is what one customer bought until today, less what they brought back.
+func (s *Segments) Spent(ctx context.Context, customerID string) (float64, error) {
+	scope := tenant.FromContext(ctx)
+	loc := companyday.Location(ctx, s.deps.CRUD, scope.CompanyID)
+	rows, err := s.bought(ctx, plugincaps.SalesWindow{
+		TenantID: scope.TenantID, CompanyID: scope.CompanyID, TZ: loc.String(),
+		Start: firstDay, End: companyday.End(companyday.Date(s.deps.Now(ctx), loc), loc),
+		Scope: plugincaps.RowScope{"customer_id": customerID},
+	})
+	if err != nil {
+		return 0, err
+	}
+	for _, row := range rows {
+		if row.CustomerID == customerID {
+			return row.Spent, nil
+		}
+	}
+	return 0, nil
 }
 
 // bought adds what the tills and orders sold to what was only invoiced. A
@@ -266,6 +296,7 @@ func (s *Segments) SetRules(ctx context.Context, req segmentRulesRequest) (segme
 	if err != nil {
 		return segmentFigures{}, err
 	}
+	set := repository.SegmentRules{ID: id, Match: match, Rules: raw}
 	var before repository.SegmentRules
 	var out segmentFigures
 	err = dbpkg.WithReadCommittedTx(ctx, s.tx, func(ctx context.Context, _ dbpkg.Tx) error {
@@ -273,10 +304,14 @@ func (s *Segments) SetRules(ctx context.Context, req segmentRulesRequest) (segme
 		if before, err = s.hold(ctx, id); err != nil {
 			return err
 		}
-		if err := s.store.SetSegmentRules(ctx, repository.SegmentRules{ID: id, Match: match, Rules: raw}, len(rules) == 0); err != nil {
+		kept, err := s.store.SetSegmentRules(ctx, set, len(rules) == 0)
+		if err != nil {
 			return err
 		}
-		out, err = s.workOut(ctx, id)
+		if len(rules) == 0 {
+			return announceSegment(ctx, before.Row, kept)
+		}
+		out, err = s.fill(ctx, set, before.Row)
 		return err
 	})
 	if err != nil {
@@ -308,14 +343,26 @@ func (s *Segments) refresh(ctx context.Context, id string) (segmentFigures, erro
 	if err == nil {
 		return out, nil
 	}
+	return segmentFigures{}, s.notRefreshed(ctx, id, err)
+}
+
+// notRefreshed says on the segment why its members were not worked out, and
+// when they are tried again. It returns that reason.
+func (s *Segments) notRefreshed(ctx context.Context, id string, err error) error {
 	problem, next := "The members could not be worked out. It is tried again shortly.", s.deps.Now(ctx).Add(segmentRetry)
 	if apperr.IsClientStatus(err) {
 		problem, next = apperr.ClientMessage(err), s.deps.Now(ctx).Add(segmentEvery)
 	}
-	if noteErr := s.store.NoteSegmentProblem(ctx, id, problem, next); noteErr != nil {
+	if noteErr := s.note(ctx, id, problem, next); noteErr != nil {
 		err = errors.Join(err, noteErr)
 	}
-	return segmentFigures{}, err
+	return err
+}
+
+func (s *Segments) note(ctx context.Context, id, problem string, next time.Time) error {
+	return dbpkg.WithReadCommittedTx(ctx, s.tx, func(ctx context.Context, _ dbpkg.Tx) error {
+		return s.store.NoteSegmentProblem(ctx, id, problem, next)
+	})
 }
 
 func (s *Segments) hold(ctx context.Context, id string) (repository.SegmentRules, error) {
@@ -333,6 +380,12 @@ func (s *Segments) workOut(ctx context.Context, id string) (segmentFigures, erro
 	if err != nil {
 		return segmentFigures{}, err
 	}
+	return s.fill(ctx, segment, segment.Row)
+}
+
+// fill works out a segment that is held. before is its record as it was, which
+// the announcement compares with.
+func (s *Segments) fill(ctx context.Context, segment repository.SegmentRules, before map[string]any) (segmentFigures, error) {
 	rules, err := decodeRules(segment.Rules)
 	if err != nil || len(rules) == 0 {
 		return segmentFigures{}, err
@@ -345,8 +398,28 @@ func (s *Segments) workOut(ctx context.Context, id string) (segmentFigures, erro
 	if err != nil {
 		return segmentFigures{}, err
 	}
-	f, err := s.store.KeepAudience(ctx, id, a, s.deps.Now(ctx).Add(segmentEvery))
-	return figuresOf(f), err
+	kept, err := s.store.KeepAudience(ctx, segment.ID, a, s.deps.Now(ctx).Add(segmentEvery))
+	if err != nil {
+		return segmentFigures{}, err
+	}
+	return figuresOf(kept.AudienceFigures), announceSegment(ctx, before, kept)
+}
+
+// announceSegment tells the company's workflows what became of a segment, with
+// the customers who entered and left it. A night in which nothing changed is no
+// news.
+func announceSegment(ctx context.Context, before map[string]any, kept repository.KeptAudience) error {
+	changed := kept.Entered > 0 || kept.Left > 0
+	for _, field := range []string{"rules", "rules_match", "customer_count", "avg_ltv", "avg_order_frequency", "refresh_problem"} {
+		changed = changed || !reflect.DeepEqual(before[field], kept.Row[field])
+	}
+	if !changed {
+		return nil
+	}
+	return crud.PublishUpdated(ctx, segmentEntity, conv.AsString(kept.Row["id"]), before, merged(kept.Row, map[string]any{
+		"entered_count": kept.Entered, "entered_customer_ids": kept.EnteredIDs,
+		"left_count": kept.Left, "left_customer_ids": kept.LeftIDs,
+	}))
 }
 
 // RefreshDue works out every segment that is due, each in its own company. One
@@ -362,12 +435,17 @@ func (s *Segments) RefreshDue(ctx context.Context) error {
 		}
 		scoped := tenant.WithScope(ctx, tenant.Scope{TenantID: d.TenantID, CompanyID: d.CompanyID, UserID: "system", Role: "system"})
 		if !s.deps.IsPluginEnabled(scoped, d.TenantID, "customers") {
-			if err := s.store.NoteSegmentProblem(scoped, d.ID, "", s.deps.Now(ctx).Add(segmentEvery)); err != nil {
+			if err := s.note(scoped, d.ID, "", s.deps.Now(ctx).Add(segmentEvery)); err != nil {
 				return err
 			}
 			continue
 		}
-		if _, err := s.refresh(scoped, d.ID); err != nil && !apperr.IsClientStatus(err) {
+		if err = s.actions.Ask(scoped, "refreshSegment", segmentRequest{SegmentID: d.ID}); err != nil {
+			err = s.notRefreshed(scoped, d.ID, err)
+		} else {
+			_, err = s.refresh(scoped, d.ID)
+		}
+		if err != nil && !apperr.IsClientStatus(err) {
 			logging.LogInfraFailure(scoped, "customers.segment_refresh_failed", "customers.Segments.RefreshDue", "refresh", err)
 		}
 	}

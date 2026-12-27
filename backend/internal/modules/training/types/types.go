@@ -1,6 +1,8 @@
 package types
 
 import (
+	"github.com/shopspring/decimal"
+
 	"github.com/LinearBits/linear-erp/internal/platform/entityplugin"
 	"github.com/LinearBits/linear-erp/internal/platform/pluginkit"
 )
@@ -15,6 +17,13 @@ const (
 	FnGetMyTraining              = "getMyTraining"
 	FnStartMyTrainingEnrollment  = "startMyTrainingEnrollment"
 )
+
+// CompleteEnrollmentRequest records a completion: today, unless it names a day.
+type CompleteEnrollmentRequest struct {
+	ID          string           `json:"id"`
+	CompletedAt string           `json:"completed_at,omitempty"`
+	Score       *decimal.Decimal `json:"score,omitempty"`
+}
 
 // CourseTransitions are the status changes an edit of a course may make.
 var CourseTransitions = []pluginkit.StatusTransition{

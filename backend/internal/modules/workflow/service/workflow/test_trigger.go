@@ -93,6 +93,8 @@ func applyTestTrigger(ctx context.Context, env *nodes.Env, trigger *testTrigger)
 			Timestamp:  now.Format(time.RFC3339Nano),
 			TenantName: env.TenantName,
 		}
+		// The event itself is stored sealed, so the run lists read the name here.
+		nameRunRecord(env, env.ERPTrigger.Payload)
 	case wftypes.TriggerKindHTTP:
 		method := strings.ToUpper(strings.TrimSpace(trigger.Method))
 		if method == "" {

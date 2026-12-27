@@ -178,8 +178,11 @@ func (s *DefaultService) SaveOpeningBalances(ctx context.Context, req types.Save
 			fields["tenant_id"], fields["company_id"] = resolved.TenantID, resolved.CompanyID
 			fields["status"], fields["revision"] = "draft", 1
 			fields["created_by_id"] = conv.NullIfEmpty(tenant.FromContext(txCtx).UserID)
-			_, err := s.Repo().Create(txCtx, openingBalanceEntity, fields)
-			return err
+			created, err := s.Repo().Create(txCtx, openingBalanceEntity, fields)
+			if err != nil {
+				return err
+			}
+			return crud.PublishCreated(txCtx, openingBalanceEntity, crud.Stringify(created["id"]), created)
 		}
 		if lowerStatus(row["status"]) != "draft" {
 			return apperr.Conflict("The opening balances are posted. Take them back to change them.")
@@ -188,8 +191,12 @@ func (s *DefaultService) SaveOpeningBalances(ctx context.Context, req types.Save
 			return errOpeningBalancesChanged
 		}
 		fields["revision"] = req.Revision + 1
-		_, err = s.Repo().Update(txCtx, openingBalanceEntity, crud.Stringify(row["id"]), fields)
-		return err
+		id := crud.Stringify(row["id"])
+		saved, err := s.Repo().Update(txCtx, openingBalanceEntity, id, fields)
+		if err != nil {
+			return err
+		}
+		return crud.PublishUpdated(txCtx, openingBalanceEntity, id, row, saved)
 	})
 	if err != nil {
 		if pgerr.IsUniqueViolationOf(err, "opening_balances_one_live_per_company_uidx") {
@@ -223,8 +230,12 @@ func (s *DefaultService) DiscardOpeningBalances(ctx context.Context, req types.D
 		if lowerStatus(row["status"]) != "draft" {
 			return apperr.Conflict("The opening balances are posted. Take them back instead.")
 		}
-		if _, err := s.Repo().Update(txCtx, openingBalanceEntity, id, map[string]any{"status": "discarded"}); err != nil {
+		discarded, err := s.Repo().Update(txCtx, openingBalanceEntity, id, map[string]any{"status": "discarded"})
+		if err != nil {
 			return fmt.Errorf("discard opening balances: %w", err)
+		}
+		if err := crud.PublishStatusChange(txCtx, openingBalanceEntity, id, row, discarded); err != nil {
+			return err
 		}
 		return s.recordAudit(txCtx, resolved.TenantID, resolved.CompanyID, openingBalanceEntity, id, "discard",
 			map[string]any{"cutover_date": conv.ToTime(row["cutover_date"]).Format(time.DateOnly)})

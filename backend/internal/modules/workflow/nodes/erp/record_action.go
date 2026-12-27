@@ -248,6 +248,21 @@ var recordActionType = nodes.NodeType{
 	ConfigSchema: recordActionSchema(),
 }
 
+// Unfinished names the reason of an action that the ERP refuses without one.
+func (RecordActionNode) Unfinished(settings nodes.Settings) []string {
+	if settings.Later["entityType"] || settings.Later["action"] || !settings.Missing("reason") {
+		return nil
+	}
+	_, spec, err := findRecordAction(settings.Known["entityType"], strings.ToLower(strings.TrimSpace(settings.Known["action"])))
+	if err != nil {
+		return nil
+	}
+	if _, required := spec.takesReason(); !required {
+		return nil
+	}
+	return []string{"reason"}
+}
+
 func (RecordActionNode) Execute(nc nodes.NodeContext) (nodes.NodeResult, error) {
 	crud, err := envCRUD(nc)
 	if err != nil {

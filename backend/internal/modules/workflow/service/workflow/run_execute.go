@@ -7,6 +7,7 @@ import (
 	"log/slog"
 	"time"
 
+	"github.com/LinearBits/linear-erp/internal/modules/workflow/nodes"
 	wfexec "github.com/LinearBits/linear-erp/internal/modules/workflow/orchestration/execution"
 	wftypes "github.com/LinearBits/linear-erp/internal/modules/workflow/types"
 	"github.com/LinearBits/linear-erp/internal/platform/logging"
@@ -18,7 +19,7 @@ import (
 // to record the outcome; node failures are part of the returned record. It is
 // the one place a run executes, whichever path reserved it.
 func (s *Service) execute(run *reservedRun) (final *wftypes.WorkflowExecution, err error) {
-	run.base = withRunOrigin(run.base, run.exec.WorkflowID)
+	run.base = nodes.WithRun(withRunOrigin(run.base, run.exec.WorkflowID), nodes.Run{ID: run.exec.ID, WorkflowID: run.exec.WorkflowID})
 	execID := run.exec.ID
 	started := time.Now()
 	runCtx, cancel := context.WithTimeout(run.base, runTimeout())

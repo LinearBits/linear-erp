@@ -22,6 +22,10 @@ const NO_STAND_INS = {
   record_types: ['purchase_order', 'expense'],
 };
 let standIns = NO_STAND_INS;
+const RULE_CHANGES = 'workflow:logic:pending:senders';
+let ruleChangeSenders: string[] = [];
+const WORKFLOW_VERSIONS = 'workflow:documents:waiting:senders';
+let workflowVersionSenders: string[] = [];
 const request = (id: string, type: string, createdAt = '2026-12-01T09:00:00Z') => ({
   id,
   entity_type: type,
@@ -45,6 +49,18 @@ vi.mock('@erp-platform/api/useErpResource', () => ({
     const items = key === WAITING ? waitingItems : [];
     if (key === STAND_INS)
       return { data: standIns, error: null, loading: false, lastError: null, reload: vi.fn() };
+    if (key === RULE_CHANGES || key === WORKFLOW_VERSIONS)
+      return {
+        data: failed
+          ? undefined
+          : key === RULE_CHANGES
+            ? ruleChangeSenders
+            : workflowVersionSenders,
+        error: failed ? 'Offline' : null,
+        loading: false,
+        lastError: null,
+        reload: reloadOf(key),
+      };
     return {
       data:
         key && !failed
@@ -125,6 +141,8 @@ afterEach(() => {
   reloads.clear();
   waitingItems = [];
   standIns = NO_STAND_INS;
+  ruleChangeSenders = [];
+  workflowVersionSenders = [];
   decideCall.mockClear();
 });
 
@@ -143,6 +161,60 @@ function renderInbox(path: string) {
 }
 
 describe('ApprovalsInboxPage', () => {
+  it('leads who may approve them to the changes of business rules that somebody else sent', () => {
+    ruleChangeSenders = ['me', 'omar', 'lina'];
+    renderInbox('/erp/operations/inbox');
+    expect(screen.getByText('2 changes of business rules wait for approval')).toBeTruthy();
+    expect(screen.getByRole('link', { name: 'See what waits' }).getAttribute('href')).toBe(
+      '/erp/workflow/logic-changes',
+    );
+    cleanup();
+
+    ruleChangeSenders = ['me'];
+    renderInbox('/erp/operations/inbox');
+    expect(screen.queryByText(/of business rules/)).toBeNull();
+    cleanup();
+
+    ruleChangeSenders = ['omar'];
+    denied.add('workflowlogic:approve');
+    denied.add('config_revision:approve');
+    renderInbox('/erp/operations/inbox');
+    expect(screen.queryByText(/of business rules/)).toBeNull();
+  });
+
+  it('counts the versions of workflows that somebody else sent as well', () => {
+    workflowVersionSenders = ['me', 'omar'];
+    renderInbox('/erp/operations/inbox');
+    expect(screen.getByText('1 workflow version waits for approval')).toBeTruthy();
+    expect(screen.getByText('What runs now keeps running until then.')).toBeTruthy();
+    cleanup();
+
+    ruleChangeSenders = ['omar'];
+    renderInbox('/erp/operations/inbox');
+    expect(
+      screen.getByText('1 change of business rules and 1 workflow version wait for approval'),
+    ).toBeTruthy();
+    cleanup();
+
+    // Whoever may not change workflows is refused the decision, so it is not asked for.
+    denied.add('workflows:edit');
+    renderInbox('/erp/operations/inbox');
+    expect(screen.getByText('1 change of business rules waits for approval')).toBeTruthy();
+  });
+
+  it.each([
+    [RULE_CHANGES, /the changes of business rules that wait/],
+    [WORKFLOW_VERSIONS, /the workflow versions that wait/],
+  ])('does not look as if nothing waited when %s could not be read', (key, words) => {
+    failing.add(key);
+    renderInbox('/erp/operations/inbox');
+    const failure = screen.getByText(words);
+    fireEvent.click(
+      within(failure.closest('div') as HTMLElement).getByRole('button', { name: /again/i }),
+    );
+    expect(reloadOf(key)).toHaveBeenCalledOnce();
+  });
+
   it('names a stand-in for the days away', async () => {
     renderInbox('/erp/operations/inbox');
     fireEvent.click(screen.getByRole('button', { name: 'Stand-ins' }));
@@ -211,6 +283,31 @@ describe('ApprovalsInboxPage', () => {
     renderInbox('/erp/operations/inbox');
     expect(screen.getByRole('button', { name: 'Approve' })).toBeTruthy();
     expect(screen.queryByText(/somebody else has to decide/)).toBeNull();
+  });
+
+  it('says which workflow asks and what for, and leads there only who may open it', () => {
+    waitingItems = [
+      {
+        ...request('a', 'workflow_run'),
+        raw_payload: { message: 'Order SO-7 is over 5,000. May we ship it?' },
+        chain: {
+          id: 'workflow:w-7',
+          name: 'Check big orders',
+          stages: [{ name: 'Manager', approver: { type: 'role', role: 'manager' } }],
+        },
+      },
+    ];
+    const { unmount } = renderInbox('/erp/operations/inbox');
+    expect(screen.getByText('Order SO-7 is over 5,000. May we ship it?')).toBeTruthy();
+    expect(screen.getByRole('link', { name: 'Check big orders' }).getAttribute('href')).toBe(
+      '/erp/workflow/canvas/w-7',
+    );
+    unmount();
+
+    denied.add('workflows:view');
+    renderInbox('/erp/operations/inbox');
+    expect(screen.getByText('Order SO-7 is over 5,000. May we ship it?')).toBeTruthy();
+    expect(screen.queryByRole('link', { name: 'Check big orders' })).toBeNull();
   });
 
   it('shows a failed waiting read as the compact row in place of the figures', () => {

@@ -28,7 +28,7 @@ import (
 // threshold. One dated in a closed fiscal period is refused when it is
 // issued, chain or not.
 
-const billWaitsForChainMessage = "This bill is waiting for its approval chain. Its approvers decide it in the Approvals inbox."
+const billWaitsForChainMessage = "This bill is waiting for approval. Its approvers decide it in the Approvals inbox."
 
 // billApprovedKey marks the issue an approved chain request makes, which must
 // not be routed again.
@@ -90,7 +90,7 @@ func (s *DefaultService) routeBillApproval(ctx context.Context, id string, bill 
 	if batched {
 		reference = fmt.Sprintf("%s (bill %d of %d)", reference, position, len(batch.RecordIDs))
 	}
-	chain, amount, err := approvalchain.MatchAmount(ctx, s.Repo(), approvalchain.RecordSupplierBill, func() (float64, error) {
+	chain, amount, err := approvalchain.MatchAmount(approvalchain.ForRecord(ctx, id), s.Repo(), approvalchain.RecordSupplierBill, func() (float64, error) {
 		if batched {
 			return batch.Amount, nil
 		}
@@ -136,7 +136,7 @@ func (s *DefaultService) applyBillChainOutcome(ctx context.Context, billID, deci
 	if st := invoiceStatusOf(bill); st != "draft" {
 		return apperr.Conflict("the bill is " + st + ", not waiting for approval")
 	}
-	if _, err := s.invoices.Update(context.WithValue(ctx, billApprovedKey{}, true), billID, map[string]any{"status": "sent"}); err != nil {
+	if _, err := s.invoices.Update(crud.WithModuleWrite(context.WithValue(ctx, billApprovedKey{}, true)), billID, map[string]any{"status": "sent"}); err != nil {
 		return err
 	}
 	issued, err := s.Repo().Get(ctx, "Invoice", billID)

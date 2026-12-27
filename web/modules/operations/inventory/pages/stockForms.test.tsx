@@ -136,9 +136,10 @@ vi.mock('@erp/components/RefPicker', () => ({
     />
   ),
 }));
+const toast = vi.hoisted(() => vi.fn());
 vi.mock('@linearbits/sdk/ui', async (importOriginal) => ({
   ...(await importOriginal<typeof import('@linearbits/sdk/ui')>()),
-  useToast: () => ({ push: vi.fn() }),
+  useToast: () => ({ push: toast }),
 }));
 
 import { invalidateErpResources } from '@erp-platform/api/useErpResource';
@@ -221,6 +222,21 @@ describe('AdjustStockPage', () => {
     expect(callErpFunction).toHaveBeenCalledWith(
       'adjustStock',
       expect.objectContaining({ product_id: 'p1', warehouse_id: 'w1', quantity: 3 }),
+    );
+  });
+
+  it('says why an adjustment waits for approval', async () => {
+    callErpFunction.mockResolvedValue({
+      status: 'pending_approval',
+      approval_note: 'Losses over 100 need the manager.',
+    });
+    show(AdjustStockPage, '/erp/inventory/adjust');
+    fill('3');
+    submitForm(screen.getByRole('spinbutton', { name: 'Quantity' }));
+    await waitFor(() => expect(where()).toBe('/erp/inventory/adjustments'));
+    expect(toast).toHaveBeenCalledWith(
+      'The adjustment waits in Approvals. Losses over 100 need the manager.',
+      'info',
     );
   });
 

@@ -15,8 +15,9 @@ export type CancellationWay = 'fee_invoice' | 'credit_note' | 'sale_return';
 /** What `getBookingCancellation` answers. Amounts are written as the document's prices are. */
 export interface Cancellation {
   readonly status?: string;
-  /** The customer did not come: the fee is the company's no-show fee, not its cancellation rule's. */
+  /** The customer did not come. The fee is the company's no-show fee, or its cancellation rule's (`by_rule`). */
   readonly no_show?: boolean;
+  readonly by_rule?: boolean;
   /** How it is settled; unset once nothing is left to decide. */
   readonly way?: CancellationWay;
   readonly billed: number;
@@ -29,6 +30,10 @@ export interface Cancellation {
   readonly settled_number?: string;
   readonly customer_id?: string;
   readonly note?: string;
+  /** The reason the company's rule gives for what it asks. */
+  readonly reason?: string;
+  /** The customer moved the booking late before they cancelled it: the terms of that move count. */
+  readonly late_move?: boolean;
 }
 
 export type Outcome = 'apply' | 'forgive' | 'close' | 'reopen';
@@ -86,12 +91,13 @@ export function cancellationText(c: Cancellation): string {
       : 'No fee and no refund. They are worked out when an appointment is cancelled, from your own cancellation rule.';
   }
   if (c.status === 'open') {
+    const settings = c.no_show && !c.by_rule;
     if (c.way === 'fee_invoice') {
-      return c.no_show
+      return settings
         ? `The customer did not come, and your no-show fee is ${keep}. It could not be billed on its own, so nothing is charged until you do it here.`
-        : `Your cancellation rule asks a fee of ${keep}. Nothing is charged until you do it here.`;
+        : `Your cancellation rule asks a ${fee} of ${keep}. Nothing is charged until you do it here.`;
     }
-    return c.no_show
+    return settings
       ? `The customer did not come. Your no-show fee keeps ${keep} and gives ${back} back of the ${billed}. Nothing is given back until you do it here. Tax follows that document.`
       : `Your cancellation rule keeps ${keep} and gives ${back} back of the ${billed}. Tax follows that document.`;
   }
@@ -110,6 +116,16 @@ export function cancellationText(c: Cancellation): string {
     return `${c.give_back > 0 ? `${back} was` : 'Nothing is'} given back of the ${billed}.`;
   }
   return `The ${fee} of ${keep} was let go.`;
+}
+
+/** Why the company's rule asks what it asks, or '' when it gives no reason. */
+export function cancellationWhy(c: Cancellation): string {
+  if (!c.status) return '';
+  const reason = c.reason ? `Reason: ${c.reason}.` : '';
+  const moved = c.late_move
+    ? 'The customer moved this booking late before they cancelled it, so what that move costs counts.'
+    : '';
+  return [reason, moved].filter(Boolean).join(' ');
 }
 
 /** The decisions open now; what the rule says comes first. */
@@ -159,7 +175,8 @@ export function settleRequest(
   const reason = form.reason.trim();
   return {
     id,
-    outcome,
+    // The word a workflow step and the company's rule on this action read.
+    outcome: `${outcome}_cancellation`,
     ...(reason ? { reason } : {}),
     ...(returnsAtTill(c, outcome) && form.sessionId
       ? { session_id: form.sessionId, register_id: form.registerId }

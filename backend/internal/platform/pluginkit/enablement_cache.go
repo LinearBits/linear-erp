@@ -10,6 +10,7 @@ import (
 
 	"golang.org/x/sync/singleflight"
 
+	"github.com/LinearBits/linear-erp/internal/platform/db"
 	"github.com/LinearBits/linear-erp/internal/platform/logging"
 	"github.com/LinearBits/linear-erp/internal/platform/observability"
 )
@@ -128,6 +129,13 @@ func (c *CachingEnablementReader) EnabledPlugins(ctx context.Context, tenantID s
 		return cloneBoolMap(e.set), nil
 	}
 	c.mu.Unlock()
+
+	// A transaction may read what was true before a toggle, and it holds a
+	// connection: it reads for itself and never waits for another request.
+	if db.TxFromContext(ctx) != nil {
+		observability.RecordEnablementCacheMiss()
+		return c.inner.EnabledPlugins(ctx, tenantID)
+	}
 
 	v, err, _ := c.group.Do(tenantID, func() (any, error) {
 		// Re-check inside the flight in case another goroutine populated the

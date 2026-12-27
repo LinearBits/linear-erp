@@ -9,37 +9,19 @@ import {
   splitList,
   unquoted,
 } from './cells';
+import { ANY_VALUE, needsValue, type ConditionOp, type DecisionCellCondition } from './conditions';
+
+export type { ConditionOp, DecisionCellCondition };
 
 /**
- * The decision table as the editor's grid holds it, the grid's
- * own JSON (`{ hit_policy, inputs, outputs, rules }`, the editor's JSON view)
- * and a local dry run that matches rows the way the rule engine does. What is
- * stored is the engine's document: see `jdm.ts`.
+ * The decision table as the editor's grid holds it, the short form
+ * (`{ hit_policy, inputs, outputs, rules }`), and a local dry run that matches
+ * rows the way the rule engine does. What is stored is the engine's document:
+ * see `jdm.ts`.
  */
 
-/** The hit policies the rule engine has. */
+/** The hit policies the rule engine has: the first row that matches, or every one. */
 export type HitPolicy = 'first' | 'collect';
-/**
- * How a condition cell tests its column's field. `expr` is a test written in
- * the rule engine's own language (`> credit_limit`, `$ > 10 and $ < 20`),
- * kept as typed.
- */
-export type ConditionOp =
-  | 'any'
-  | '=='
-  | '!='
-  | '>'
-  | '>='
-  | '<'
-  | '<='
-  | 'contains'
-  | 'in'
-  | 'expr';
-
-export interface DecisionCellCondition {
-  readonly op: ConditionOp;
-  readonly value: string;
-}
 
 export interface DecisionRuleRow {
   readonly id: string;
@@ -81,7 +63,7 @@ export const HIT_POLICIES: readonly {
   { value: 'collect', label: 'Collect all', hint: 'Returns every matching row in order.' },
 ];
 
-/** The formula of `{ "expr": "…" }`, how the grid's JSON writes a formula cell. */
+/** The formula of `{ "expr": "…" }`, how the short form writes a formula cell. */
 function formulaIn(value: object): string | undefined {
   const expr = (value as Record<string, unknown>)['expr'];
   return typeof expr === 'string' ? expr : undefined;
@@ -91,7 +73,7 @@ const CONDITION_KEYS: readonly ConditionOp[] = ['==', '!=', '>=', '<=', '>', '<'
 
 function parseCondition(raw: unknown): DecisionCellCondition {
   if (raw === undefined || raw === null || raw === '' || raw === '*') {
-    return { op: 'any', value: '' };
+    return ANY_VALUE;
   }
   if (typeof raw === 'object' && !Array.isArray(raw)) {
     const obj = raw as Record<string, unknown>;
@@ -107,7 +89,10 @@ function parseCondition(raw: unknown): DecisionCellCondition {
   return { op: '==', value: cellText(raw) };
 }
 
-/** Reads the grid's own JSON into the grid model. */
+/**
+ * Reads a table written as `{ hit_policy, inputs, outputs, rules }`, the short
+ * form that came before the rule engine's document.
+ */
 export function parseDecisionTableDoc(raw: unknown): DecisionTableDoc {
   const obj = raw && typeof raw === 'object' ? (raw as Record<string, unknown>) : {};
   const hpRaw = String(obj['hit_policy'] ?? obj['hitPolicy'] ?? 'first').toLowerCase();
@@ -192,7 +177,7 @@ export function serializeDecisionTableDoc(doc: DecisionTableDoc): Record<string,
       for (const col of doc.inputs) {
         const cell = r.when[col];
         const text = cell?.value.trim() ?? '';
-        if (!cell || cell.op === 'any' || text === '') continue;
+        if (!cell || !needsValue(cell.op) || text === '') continue;
         if (cell.op === 'expr') {
           when[col] = { expr: cell.value };
         } else if (cell.op === 'in') {
@@ -230,7 +215,7 @@ export function unfinishedCondition(doc: DecisionTableDoc): string | null {
   for (const [index, row] of doc.rules.entries()) {
     for (const col of doc.inputs) {
       const cell = row.when[col];
-      if (cell && cell.op !== 'any' && cell.value.trim() === '') return `Row ${index + 1}, ${col}`;
+      if (cell && needsValue(cell.op) && cell.value.trim() === '') return `Row ${index + 1}, ${col}`;
     }
   }
   return null;
@@ -252,6 +237,8 @@ const same = (actual: unknown, target: unknown) =>
 function matchesCondition(actual: unknown, cond: DecisionCellCondition | undefined): boolean {
   if (!cond || cond.op === 'any') return true;
   if (cond.op === 'expr') return false;
+  if (cond.op === 'empty') return actual === null || actual === undefined || actual === '';
+  if (cond.op === 'filled') return actual !== null && actual !== undefined && actual !== '';
   if (cond.op === 'in') return splitList(cond.value).some((item) => same(actual, cellValue(item)));
   const text = cond.value.trim();
   if (text === '') return false;
@@ -268,7 +255,8 @@ function matchesCondition(actual: unknown, cond: DecisionCellCondition | undefin
   if (cond.op === '>') return actual > target;
   if (cond.op === '>=') return actual >= target;
   if (cond.op === '<') return actual < target;
-  return actual <= target;
+  if (cond.op === '<=') return actual <= target;
+  return false;
 }
 
 /** The value at a field name or a dotted path of them. */

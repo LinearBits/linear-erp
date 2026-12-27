@@ -6,10 +6,13 @@ import (
 	"github.com/LinearBits/linear-erp/internal/pkg/conv"
 )
 
+// mapLoyaltyCalculateOutput answers what the finalize step of the rule does
+// (nodes/loyalty): a multiplier or a number of points the table gave counts,
+// zero included.
 func mapLoyaltyCalculateOutput(input, zenOut map[string]any) map[string]any {
 	amount := conv.ToFloat64(input["amount"])
-	multiplier := conv.ToFloat64(zenOut["multiplier"])
-	if multiplier <= 0 {
+	multiplier, ruled := conv.AsFloat64(zenOut["multiplier"])
+	if !ruled || multiplier < 0 {
 		multiplier = 1.0
 	}
 	tier := StringifyCEL(zenOut["tier"])
@@ -19,14 +22,14 @@ func mapLoyaltyCalculateOutput(input, zenOut map[string]any) map[string]any {
 	if tier == "" {
 		tier = "bronze"
 	}
-	points := conv.ToFloat64(zenOut["points_earned"])
-	if points <= 0 {
-		points = amount * multiplier
-	}
-	points = math.Round(points*100) / 100
-	return map[string]any{
-		"points_earned": points,
+	out := map[string]any{
+		"points_earned": math.Round(amount*multiplier*100) / 100,
 		"multiplier":    multiplier,
 		"tier":          tier,
 	}
+	if fixed, ruled := conv.AsFloat64(zenOut["points_earned"]); ruled && fixed >= 0 {
+		out["points_earned"] = math.Round(fixed*100) / 100
+		out["points_fixed"] = true
+	}
+	return out
 }

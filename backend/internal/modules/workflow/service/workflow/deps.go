@@ -39,6 +39,9 @@ type Repository interface {
 	CreateWorkflow(ctx context.Context, w *wftypes.Workflow) error
 	UpdateWorkflow(ctx context.Context, w *wftypes.Workflow) error
 	SetEnabled(ctx context.Context, id string, enabled bool, expected *time.Time) (time.Time, error)
+	// SetFirstPublished names the revision that a workflow without a published
+	// one runs from now on. The version its editors save against stays.
+	SetFirstPublished(ctx context.Context, id, revisionID string) error
 	DeleteWorkflow(ctx context.Context, id string) error
 	ListExecutions(ctx context.Context, filter wftypes.ExecutionListFilter) (wftypes.ExecutionPage, error)
 	GetExecution(ctx context.Context, id string) (*wftypes.WorkflowExecution, error)
@@ -108,6 +111,9 @@ type Config struct {
 	// workflow edit permission: see Service.mayChange. Nil allows every
 	// caller the routes let through (unit tests).
 	MayChange func(ctx context.Context, wf *wftypes.Workflow) error
+	// NeedsApproval reports whether a change waits for a second person before
+	// it runs. Nil: none does.
+	NeedsApproval func(ctx context.Context) bool
 	// ActorNames resolves the email and display name of a user of the
 	// caller's workspace. A test run's sample event names the person who
 	// runs it, as a real event names whoever caused it ({{user.name}},

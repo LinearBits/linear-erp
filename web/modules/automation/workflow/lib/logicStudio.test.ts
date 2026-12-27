@@ -6,15 +6,15 @@ const erp = vi.hoisted(() => ({ callErpFunction: vi.fn(), erpRequest: vi.fn() })
 vi.mock('@erp-platform/api/client', () => erp);
 
 import {
-  fetchWorkflowSettingsInfo,
-  hasRuleSwitch,
   parseCompanyDecisionTables,
   parseDecisionTables,
+  parseLogicExecutions,
   parseLogicRevisions,
   parseValidationReport,
   publishRule,
-  ruleSwitchesFrom,
+  restoreRuleSteps,
   saveDecisionTable,
+  saveRuleSteps,
   setRuleSwitch,
 } from './logicStudio';
 
@@ -121,7 +121,7 @@ describe('parseLogicRevisions', () => {
         id: 'x',
         version: '0',
         status: 'revision',
-        summary: 'Published rule update',
+        summary: '',
         createdAt: '',
       },
     ]);
@@ -157,53 +157,60 @@ describe('parseLogicRevisions', () => {
   });
 });
 
-describe('fetchWorkflowSettingsInfo', () => {
-  it('lets a failed read fail instead of reading as no switches (every rule on)', async () => {
-    erp.callErpFunction.mockRejectedValueOnce(new Error('The server is away.'));
-    await expect(fetchWorkflowSettingsInfo()).rejects.toThrow('The server is away.');
-  });
-});
-
-describe('ruleSwitchesFrom', () => {
-  it('prefers rule_switches and keeps only boolean switches', () => {
-    expect(
-      ruleSwitchesFrom({
-        rule_switches: { 'pricing.resolve': false, 'pos.validate': true, odd: 'yes' },
-        switches: { ignored: false },
-      }),
-    ).toEqual({ 'pricing.resolve': false, 'pos.validate': true });
-  });
-
-  it('falls back to switches, and to nothing', () => {
-    expect(ruleSwitchesFrom({ switches: { a: false } })).toEqual({ a: false });
-    expect(ruleSwitchesFrom(null)).toEqual({});
-    expect(ruleSwitchesFrom({ rule_switches: ['a'] })).toEqual({});
-  });
-
-  it('reads the pricing and promotion switches the settings answer with', () => {
-    expect(
-      ruleSwitchesFrom({ pricing_rules: false, promotion_rules: true, limits: { max: 1 } }),
-    ).toEqual({ 'pricing.resolve': false, 'promotions.apply': true });
+describe('parseLogicExecutions', () => {
+  it('says who had the rule asked, or which workflow', () => {
+    const askers = parseLogicExecutions({
+      executions: [
+        { id: 'e1', askedBy: { userId: 'u1', name: 'Ada Byron' } },
+        {
+          id: 'e2',
+          askedBy: { name: 'Ada', workflowId: 'w1', workflowName: 'Big orders', runId: 'run1' },
+        },
+        { id: 'e3', askedBy: { userId: 'u9' } },
+        { id: 'e4' },
+      ],
+    }).map((run) => run.askedBy);
+    expect(askers).toEqual([
+      { name: 'Ada Byron', workflowId: '', workflowName: '', runId: '' },
+      { name: 'Ada', workflowId: 'w1', workflowName: 'Big orders', runId: 'run1' },
+      null,
+      null,
+    ]);
   });
 });
 
 describe('setRuleSwitch', () => {
   it('sends the setting that holds the rule’s switch', async () => {
     erp.callErpFunction.mockResolvedValue({});
-    await setRuleSwitch('pricing.resolve', false);
-    await setRuleSwitch('promotions.apply', true);
+    await setRuleSwitch('pricing_rules', false);
+    await setRuleSwitch('loyalty_rules', true);
     expect(erp.callErpFunction.mock.calls).toEqual([
       ['setWorkflowRuleSwitches', { pricing_rules: false }],
-      ['setWorkflowRuleSwitches', { promotion_rules: true }],
+      ['setWorkflowRuleSwitches', { loyalty_rules: true }],
     ]);
   });
+});
 
-  it('refuses a rule the settings cannot switch', async () => {
-    erp.callErpFunction.mockClear();
-    expect(hasRuleSwitch('pricing.resolve')).toBe(true);
-    expect(hasRuleSwitch('pos.checkout.validate')).toBe(false);
-    await expect(setRuleSwitch('pos.checkout.validate', false)).rejects.toThrow('has no switch');
-    expect(erp.callErpFunction).not.toHaveBeenCalled();
+describe('the steps of a rule', () => {
+  it('are sent with the version they were changed from, and so is the way back', async () => {
+    resetErpSessionForTests();
+    connectErpWorkspace({ tenantId: 't1' }, 'pad-user');
+    erp.erpRequest.mockReset().mockResolvedValue({ data: {} });
+    const graph = { nodes: [], edges: [] };
+    await saveRuleSteps('pricing.resolve', graph, 'v1');
+    await restoreRuleSteps('pricing.resolve', ['pricing-resolve-variant'], 'v2');
+    expect(
+      erp.erpRequest.mock.calls.map(([path, { method, body }]) => [method, path, body]),
+    ).toEqual([
+      ['PUT', '/api/v1/workflow/tenants/t1/logic/pricing.resolve/graph', { graph, version: 'v1' }],
+      [
+        'POST',
+        '/api/v1/workflow/tenants/t1/logic/pricing.resolve/steps/reset',
+        { leaveOut: ['pricing-resolve-variant'], version: 'v2' },
+      ],
+    ]);
+    resetErpSessionForTests();
+    erp.erpRequest.mockReset();
   });
 });
 

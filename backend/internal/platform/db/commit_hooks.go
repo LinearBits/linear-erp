@@ -32,6 +32,17 @@ func AfterCommit(ctx context.Context, hook func()) bool {
 	return true
 }
 
+// join takes over the hooks of a step of the same transaction that is kept.
+func (h *CommitHooks) join(step *CommitHooks) {
+	step.mu.Lock()
+	hooks := step.hooks
+	step.hooks = nil
+	step.mu.Unlock()
+	h.mu.Lock()
+	h.hooks = append(h.hooks, hooks...)
+	h.mu.Unlock()
+}
+
 // Run executes registered hooks after the owner confirms the commit.
 func (h *CommitHooks) Run() {
 	h.mu.Lock()

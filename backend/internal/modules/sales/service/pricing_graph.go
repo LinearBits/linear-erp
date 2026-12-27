@@ -137,3 +137,29 @@ func (e *PricingEngine) ApplyQuantityBreak(
 	}
 	return price, true, nil
 }
+
+// ApplyCustomerDiscount takes the customer's standing discount off a unit
+// price, as ResolvePrice does.
+func (e *PricingEngine) ApplyCustomerDiscount(ctx context.Context, pricingCtx map[string]any, currentPrice float64) (float64, string, bool, error) {
+	ctx, span := observability.StartServiceSpan(ctx, "service.PricingEngine.ApplyCustomerDiscount")
+	defer span.End()
+	customerID := strings.TrimSpace(stringFromMap(pricingCtx, "customer_id"))
+	if customerID == "" || currentPrice <= 0 {
+		return currentPrice, "", false, nil
+	}
+	resolved, err := tenant.ResolveScope(ctx, "", "")
+	if err != nil {
+		return 0, "", false, err
+	}
+	ctx = withPricingRequestCache(ctx)
+	groupID := strings.TrimSpace(stringFromMap(pricingCtx, "customer_group_id"))
+	if groupID == "" {
+		rec, err := e.customerPricingRecord(ctx, customerID)
+		if err != nil {
+			return 0, "", false, err
+		}
+		groupID, _ = customerPricingFields(rec)
+	}
+	price, source, used := e.standingDiscount(ctx, resolved.TenantID, resolved.CompanyID, customerID, groupID, currentPrice, e.companyNow(ctx, resolved.CompanyID))
+	return price, source, used, nil
+}

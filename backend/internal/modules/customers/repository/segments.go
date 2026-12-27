@@ -2,12 +2,14 @@ package repository
 
 import (
 	"context"
+	"errors"
 	"fmt"
 	"strings"
 	"time"
 
 	"github.com/jackc/pgx/v5"
 
+	"github.com/LinearBits/linear-erp/internal/platform/crud"
 	"github.com/LinearBits/linear-erp/internal/platform/db"
 	"github.com/LinearBits/linear-erp/internal/platform/tenant"
 )
@@ -90,19 +92,40 @@ func (r *PostgresRepository) CountAudience(ctx context.Context, a Audience) (Aud
 	return f, err
 }
 
+// maxNamedMembers is how many of the customers who entered or left a segment at
+// once are named.
+const maxNamedMembers = 500
+
+// KeptAudience is a segment after its members were worked out.
+type KeptAudience struct {
+	AudienceFigures
+	// Row is the segment's record.
+	Row map[string]any
+	// Entered and Left count who joined and who no longer belongs; the ids name
+	// the first maxNamedMembers of each.
+	Entered, Left       int64
+	EnteredIDs, LeftIDs []string
+}
+
 // KeepAudience makes the audience the members of the segment: who no longer
 // belongs leaves, who does joins, and the segment says when that was.
-func (r *PostgresRepository) KeepAudience(ctx context.Context, segmentID string, a Audience, next time.Time) (AudienceFigures, error) {
+func (r *PostgresRepository) KeepAudience(ctx context.Context, segmentID string, a Audience, next time.Time) (KeptAudience, error) {
 	scope := tenant.FromContext(ctx)
 	args := append(params{}, a.Args...)
 	tenantID, companyID, segment := args.bind(scope.TenantID), args.bind(scope.CompanyID), args.bind(segmentID)
 	head := a.found(&args, tenantID, companyID)
 	own := `tenant_id = ` + tenantID + `::uuid AND %[1]scompany_id = ` + companyID
-	var f AudienceFigures
-	err := db.Querier(ctx, r.Pool).QueryRow(ctx, head+`, gone AS (
+	most := args.bind(maxNamedMembers)
+	var f KeptAudience
+	err := db.Querier(ctx, r.Pool).QueryRow(ctx, head+`, came AS (
+			SELECT found.id AS customer_id FROM found
+			 WHERE NOT EXISTS (SELECT 1 FROM customer_segment_members m
+			        WHERE m.`+fmt.Sprintf(own, "m.")+` AND m.segment_id = `+segment+` AND m.customer_id = found.id)
+		), gone AS (
 			DELETE FROM customer_segment_members m
 			 WHERE m.`+fmt.Sprintf(own, "m.")+` AND m.segment_id = `+segment+`
 			   AND NOT EXISTS (SELECT 1 FROM found WHERE found.id = m.customer_id)
+			RETURNING m.customer_id
 		), members AS (
 			INSERT INTO customer_segment_members AS m (tenant_id, company_id, segment_id, customer_id, orders, spent, last_purchase_on)
 			SELECT `+tenantID+`::uuid, `+companyID+`, `+segment+`, id, orders, spent, last_on FROM found
@@ -114,8 +137,10 @@ func (r *PostgresRepository) KeepAudience(ctx context.Context, segmentID string,
 		   SET customer_count = f.customers, avg_ltv = f.avg_spent, avg_order_frequency = f.avg_orders,
 		       refreshed_at = now(), next_refresh_at = `+args.bind(next)+`, refresh_problem = ''
 		  FROM figures f WHERE s.`+fmt.Sprintf(own, "s.")+` AND s.id = `+segment+`
-		RETURNING f.customers, f.avg_spent::float8, f.avg_orders::float8`, args...).
-		Scan(&f.Customers, &f.AvgSpent, &f.AvgOrders)
+		RETURNING f.customers, f.avg_spent::float8, f.avg_orders::float8, to_jsonb(s),
+		          ARRAY(SELECT customer_id FROM came ORDER BY customer_id LIMIT `+most+`), (SELECT count(*) FROM came),
+		          ARRAY(SELECT customer_id FROM gone ORDER BY customer_id LIMIT `+most+`), (SELECT count(*) FROM gone)`, args...).
+		Scan(&f.Customers, &f.AvgSpent, &f.AvgOrders, &f.Row, &f.EnteredIDs, &f.Entered, &f.LeftIDs, &f.Left)
 	return f, err
 }
 
@@ -123,6 +148,8 @@ func (r *PostgresRepository) KeepAudience(ctx context.Context, segmentID string,
 type SegmentRules struct {
 	ID, Name, Match string
 	Rules           []byte
+	// Row is the segment's whole record.
+	Row map[string]any
 }
 
 // HoldSegment locks a segment until the transaction ends. pgx.ErrNoRows when
@@ -131,43 +158,55 @@ func (r *PostgresRepository) HoldSegment(ctx context.Context, id string) (Segmen
 	scope := tenant.FromContext(ctx)
 	var s SegmentRules
 	err := db.Querier(ctx, r.Pool).QueryRow(ctx, `
-		SELECT id, COALESCE(name, ''), rules_match, rules FROM customer_segments
+		SELECT id, COALESCE(name, ''), rules_match, rules, to_jsonb(customer_segments) FROM customer_segments
 		 WHERE tenant_id = $1 AND company_id = $2 AND id = $3 AND deleted_at IS NULL FOR UPDATE`,
-		scope.TenantID, scope.CompanyID, id).Scan(&s.ID, &s.Name, &s.Match, &s.Rules)
+		scope.TenantID, scope.CompanyID, id).Scan(&s.ID, &s.Name, &s.Match, &s.Rules, &s.Row)
 	return s, err
 }
 
 // SetSegmentRules stores what the segment asks of its members. Without rules it
 // has no members and nothing to work out.
-func (r *PostgresRepository) SetSegmentRules(ctx context.Context, s SegmentRules, empty bool) error {
+func (r *PostgresRepository) SetSegmentRules(ctx context.Context, s SegmentRules, empty bool) (KeptAudience, error) {
 	scope := tenant.FromContext(ctx)
 	q := db.Querier(ctx, r.Pool)
-	if _, err := q.Exec(ctx, `
+	out := KeptAudience{EnteredIDs: []string{}, LeftIDs: []string{}}
+	if err := q.QueryRow(ctx, `
 		UPDATE customer_segments SET rules = $4, rules_match = $5, next_refresh_at = CASE WHEN $6 THEN NULL ELSE now() END,
 		       refresh_problem = '', updated_at = now(), version = version + 1,
 		       customer_count = CASE WHEN $6 THEN 0 ELSE customer_count END, avg_ltv = CASE WHEN $6 THEN 0 ELSE avg_ltv END,
 		       avg_order_frequency = CASE WHEN $6 THEN 0 ELSE avg_order_frequency END, refreshed_at = CASE WHEN $6 THEN NULL ELSE refreshed_at END
-		 WHERE tenant_id = $1 AND company_id = $2 AND id = $3`,
-		scope.TenantID, scope.CompanyID, s.ID, string(s.Rules), s.Match, empty); err != nil {
-		return err
+		 WHERE tenant_id = $1 AND company_id = $2 AND id = $3
+		RETURNING to_jsonb(customer_segments)`,
+		scope.TenantID, scope.CompanyID, s.ID, string(s.Rules), s.Match, empty).Scan(&out.Row); err != nil || !empty {
+		return out, err
 	}
-	if !empty {
-		return nil
-	}
-	_, err := q.Exec(ctx, `DELETE FROM customer_segment_members WHERE tenant_id = $1 AND company_id = $2 AND segment_id = $3`,
+	tag, err := q.Exec(ctx, `DELETE FROM customer_segment_members WHERE tenant_id = $1 AND company_id = $2 AND segment_id = $3`,
 		scope.TenantID, scope.CompanyID, s.ID)
-	return err
+	out.Left = tag.RowsAffected()
+	return out, err
 }
 
 // NoteSegmentProblem says on the segment why it could not be worked out. Its
-// members stay as they were.
+// members stay as they were. A problem it had already is not announced again.
 func (r *PostgresRepository) NoteSegmentProblem(ctx context.Context, id, problem string, next time.Time) error {
 	scope := tenant.FromContext(ctx)
-	_, err := db.Querier(ctx, r.Pool).Exec(ctx, `
-		UPDATE customer_segments SET refresh_problem = $4, next_refresh_at = $5
-		 WHERE tenant_id = $1 AND company_id = $2 AND id = $3 AND jsonb_array_length(rules) > 0`,
-		scope.TenantID, scope.CompanyID, id, problem, next)
-	return err
+	var before, after map[string]any
+	err := db.Querier(ctx, r.Pool).QueryRow(ctx, `
+		WITH was AS (
+			SELECT s.id, to_jsonb(s) AS row FROM customer_segments s
+			 WHERE s.tenant_id = $1 AND s.company_id = $2 AND s.id = $3 AND jsonb_array_length(s.rules) > 0 FOR UPDATE
+		)
+		UPDATE customer_segments s SET refresh_problem = $4, next_refresh_at = $5 FROM was
+		 WHERE s.tenant_id = $1 AND s.company_id = $2 AND s.id = was.id
+		RETURNING was.row, to_jsonb(s)`,
+		scope.TenantID, scope.CompanyID, id, problem, next).Scan(&before, &after)
+	if errors.Is(err, pgx.ErrNoRows) {
+		return nil
+	}
+	if err != nil || before["refresh_problem"] == after["refresh_problem"] {
+		return err
+	}
+	return crud.PublishUpdated(ctx, "CustomerSegment", id, before, after)
 }
 
 // SegmentMembers lists the members of a segment, the biggest spenders first,

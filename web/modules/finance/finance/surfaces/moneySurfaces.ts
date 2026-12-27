@@ -18,6 +18,7 @@ import {
 } from '../lib/paymentOptions';
 import { heldForApproval } from '../lib/approvalHold';
 import { billItemsField } from '../lib/billItemsField';
+import { budgetField } from '../lib/budgetWarnings';
 import { decideExpense } from '../lib/expenseDecision';
 import { billCreditField } from './supplierCreditsSurface';
 
@@ -265,7 +266,7 @@ export const billsSurface = defineEntitySurface({
       label: 'Issue',
       from: ['draft'],
       confirm:
-        'Issuing numbers the bill and adds its total to what is owed to the supplier. A bill an approval chain covers goes to its approvers first. It cannot go back to draft.',
+        'Issuing numbers the bill and adds its total to what is owed to the supplier. A bill that needs approval goes to its approvers first. It cannot go back to draft.',
       // A bill a chain covers stays a draft and goes to its approvers.
       run: heldForApproval(saveStatus('Invoice', 'sent'), (saved) => saved['status'] === 'draft'),
       done: 'Bill issued',
@@ -301,6 +302,7 @@ export const billsSurface = defineEntitySurface({
     { key: 'supplier_invoice_ref', label: 'Supplier’s reference', type: 'text', column: false },
     billItemsField,
     billCreditField,
+    budgetField,
     { key: 'amount_paid', label: 'Paid', type: 'money', column: false },
     { key: 'tax', label: 'Tax', type: 'money', column: false },
     { key: 'payment_terms', label: 'Terms', type: 'text', column: false },
@@ -512,5 +514,6 @@ export const expensesSurface = defineEntitySurface({
       column: false,
       readOnly: true,
     },
+    budgetField,
   ],
 });

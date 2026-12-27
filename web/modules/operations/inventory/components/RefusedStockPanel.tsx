@@ -4,6 +4,7 @@ import { formatDateTime } from '@erp/kit/format';
 import { callErpFunction } from '@erp-platform/api/client';
 import { invalidateErpResources, useErpResource } from '@erp-platform/api/useErpResource';
 import { LoadFailed } from '@erp/components/CommerceBlocks';
+import { ErpFormError } from '@erp/components/ErpFormError';
 import { ErpSection } from '@erp/components/PageKit';
 import { errorText } from '@erp/components/useEntityTableParams';
 import { RefusedStockUnitsSheet, type RefusedStockLine } from './RefusedStockUnitsSheet';
@@ -107,11 +108,7 @@ export function RefusedStockPanel({ canEdit }: { readonly canEdit: boolean }) {
               <span className="text-xs text-ink3">{formatDateTime(row.failed_at)}</span>
             </div>
             {row.reason && <p className="text-sm text-ink2">{row.reason}</p>}
-            {errors[row.id] && (
-              <p role="alert" className="text-sm text-bad">
-                {errors[row.id]}
-              </p>
-            )}
+            {errors[row.id] && <ErpFormError>{errors[row.id]}</ErpFormError>}
             {canEdit && (
               <div className="flex gap-2">
                 <Btn

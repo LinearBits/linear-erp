@@ -25,6 +25,12 @@
             "id": "inpVariance",
             "name": "Cash variance",
             "type": "expression"
+          },
+          {
+            "field": "recount_confirmed",
+            "id": "inpRecounted",
+            "name": "Counted again",
+            "type": "expression"
           }
         ],
         "outputs": [
@@ -52,14 +58,25 @@
             "_id": "rule-shortage-over-supervisor-limit",
             "inpShortage": "> variance_approval_threshold",
             "inpVariance": "",
+            "inpRecounted": "!= true",
             "outAction": "\"warn\"",
             "outRecount": "true",
             "outReason": "\"Count the drawer again: it is short by more than the supervisor limit in Settings → POS\""
           },
           {
+            "_id": "rule-shortage-after-recount",
+            "inpShortage": "> variance_approval_threshold",
+            "inpVariance": "",
+            "inpRecounted": "",
+            "outAction": "\"warn\"",
+            "outRecount": "false",
+            "outReason": "\"The drawer was counted again and is still short by more than the supervisor limit in Settings → POS\""
+          },
+          {
             "_id": "rule-default",
             "inpShortage": "",
             "inpVariance": "",
+            "inpRecounted": "",
             "outAction": "\"allow\"",
             "outRecount": "false",
             "outReason": "\"\""

@@ -52,10 +52,13 @@ func (s *DefaultService) applyRefundChainOutcome(ctx context.Context, paymentID,
 		}
 		switch decision {
 		case approvalchain.StatusRejected:
-			_, err := s.payments.Repo().Update(txCtx, "Payment", paymentID, map[string]any{
+			cancelled, err := s.payments.Repo().Update(txCtx, "Payment", paymentID, map[string]any{
 				"status": "cancelled", "updated_at": time.Now(),
 			})
-			return err
+			if err != nil {
+				return err
+			}
+			return crud.PublishStatusChange(txCtx, "Payment", paymentID, locked, cancelled)
 		case approvalchain.StatusApproved:
 		default:
 			return apperr.Validation("unknown approval decision " + decision)
@@ -85,6 +88,7 @@ func (s *DefaultService) applyRefundChainOutcome(ctx context.Context, paymentID,
 			notes:     strings.TrimSpace(crud.Stringify(raw["notes"])),
 			sourceIDs: refundSourceIDs(raw["source_ids"]),
 			key:       strings.TrimSpace(crud.Stringify(raw["idempotency_key"])),
+			waited:    locked,
 		}
 
 		parties, _, err := s.Repo().ListForUpdate(txCtx, rs.partyEntity, map[string]any{

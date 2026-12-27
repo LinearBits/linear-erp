@@ -45,7 +45,7 @@ func (s *Service) EscalateTicket(ctx context.Context, data map[string]any) error
 			return err
 		}
 		s.applySLAPolicy(ctx, data)
-		return nil
+		return s.tellEscalationRole(ctx, data)
 	})
 }
 

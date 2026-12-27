@@ -324,6 +324,23 @@ describe('return request', () => {
     await waitFor(() => expect(sent('linkRmaDocument')).toEqual([{ id: 'q1', invoice_id: 'inv' }]));
   });
 
+  it('says what the return rule decided and why', async () => {
+    server.request = {
+      ...server.request,
+      raw_payload: {
+        eligibility_policy: {
+          restocking_fee_pct: 15,
+          resolution: 'store_credit',
+          reason: 'Asked after 30 days',
+        },
+      },
+    };
+    show('/erp/returns/requests/q1');
+    expect(
+      await screen.findByText('15% restocking · Store credit — Asked after 30 days'),
+    ).toBeTruthy();
+  });
+
   it('offers no step to somebody who may only look', async () => {
     server.denied = new Set(['rma_requests:edit']);
     show('/erp/returns/requests/q1');

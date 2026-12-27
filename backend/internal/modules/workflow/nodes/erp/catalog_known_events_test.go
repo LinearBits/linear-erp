@@ -16,7 +16,7 @@ import (
 // TestStudioContractFixture writes), with a label, a sentence and a sample
 // trigger event for each entry.
 func TestKnownEventsCountBaseline(t *testing.T) {
-	const expected = 132
+	const expected = 133
 	if len(KnownEvents) != expected {
 		t.Fatalf("KnownEvents count = %d, want %d (regenerate the studio contract fixture and add the studio label, sentence and sample)", len(KnownEvents), expected)
 	}
@@ -134,7 +134,7 @@ const (
 // an event to KnownEvents means adding its emit site here, and for an event a
 // CRUD service is merely configured with, the write path that reaches it.
 var knownEventEmitSites = map[events.Type]emitSite{
-	events.SaleCreated:            {file: "modules/sales/service/service_sale_core.go"},
+	events.SaleCreated:            {file: "modules/sales/service/announce.go"},
 	events.SaleVoided:             {file: "modules/sales/service/service_impl_void.go"},
 	events.SaleDiscountApplied:    {file: "modules/sales/service/service_sale_core.go"},
 	events.ReturnCompleted:        {file: "modules/sales/service/service_return_process_replay.go"},
@@ -252,7 +252,7 @@ var knownEventEmitSites = map[events.Type]emitSite{
 	events.ProductPriceChanged:         {file: "modules/catalog/service/price_history.go"},
 
 	events.UserCreated:       {file: "modules/auth/users/create.go"},
-	events.UserStatusChanged: {file: "modules/auth/users/update.go"},
+	events.UserStatusChanged: {file: "modules/auth/users/announce.go"},
 	events.EmployeeHired:     {file: employeeService, reach: entityAPICreates},
 	events.EmployeeTerminated: {
 		file:  employeeService,
@@ -290,6 +290,7 @@ var knownEventEmitSites = map[events.Type]emitSite{
 	events.EntityCreated:       {file: crudRecords},
 	events.EntityUpdated:       {file: crudRecords},
 	events.EntityStatusChanged: {file: crudRecords},
+	events.EntityDeleted:       {file: crudRecords},
 	events.EntityArchived:      {file: crudLifecycle},
 	events.EntityRestored:      {file: crudLifecycle},
 	events.EntityVoided:        {file: crudLifecycle},

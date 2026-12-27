@@ -1,7 +1,10 @@
 package workflow
 
 import (
+	"encoding/json"
 	"errors"
+	"slices"
+	"strconv"
 	"strings"
 	"testing"
 
@@ -9,6 +12,7 @@ import (
 	workflowcatalog "github.com/LinearBits/linear-erp/internal/modules/workflow/logic/catalog"
 	workflowlifecycle "github.com/LinearBits/linear-erp/internal/modules/workflow/logic/lifecycle"
 	decisiontable "github.com/LinearBits/linear-erp/internal/modules/workflow/service/decision_table"
+	logicsvc "github.com/LinearBits/linear-erp/internal/modules/workflow/service/logic"
 	wftypes "github.com/LinearBits/linear-erp/internal/modules/workflow/types"
 )
 
@@ -262,6 +266,77 @@ func TestTableLint_ShippedDefaultsAreCleanForEveryRule(t *testing.T) {
 			t.Errorf("%s: shipped default table has lint findings: %+v", entry.Key, issues)
 		}
 	}
+}
+
+// A rule whose answer misses a required field does not count, and the ERP goes
+// on in silence as if it had none. So a table that can be published answers,
+// whichever of the rule's answers it leaves out.
+func TestATableThatCanBePublishedAnswers(t *testing.T) {
+	for _, entry := range LogicCatalog() {
+		if catalogUsesGraph(entry.Key) {
+			continue // Its other steps fill in what its table leaves out.
+		}
+		fixtures, err := goldenFixturesFor(entry.Key)
+		if err != nil || len(fixtures) == 0 {
+			t.Fatalf("%s has no reference case: %v", entry.Key, err)
+		}
+		cells := sampleAnswers(t, entry.TableOutputSchema)
+		for answer := range cells {
+			columns := slices.Clone(logicsvc.DecisionFields(entry.Key))
+			if !slices.Contains(columns, answer) {
+				columns = append(columns, answer)
+			}
+			row := make([]string, len(columns))
+			for i, column := range columns {
+				row[i] = cells[column]
+			}
+			table := ruleTable(t, nil, columns, row)
+			for _, issue := range lintLogicTables(&entry, &workflowbundle.Bundle{Tables: []decisiontable.DecisionTable{{Content: table}}}) {
+				if issue.Severity == decisiontable.SeverityError {
+					t.Errorf("%s: a table that answers %q cannot be published: %s", entry.Key, columns, issue.Message)
+				}
+			}
+			s := newUnitServiceWithRevisions(publishedLogicRevision(t, "r1", entry.Key, workflowbundle.RevisionContent{
+				Tables: []workflowbundle.RevisionTable{{ID: "t", Name: "Table", Content: table}},
+			}))
+			decided, err := s.ExecuteLogic(unitCompanyCtx(), entry.Key, ExecuteLogicRequest{Input: fixtures[0].Input, RequirePublished: true})
+			if err != nil {
+				t.Fatal(err)
+			}
+			if decided.Error != "" {
+				t.Errorf("%s: a table that answers %q can be published and never counts: %s", entry.Key, columns, decided.Error)
+			}
+		}
+	}
+}
+
+// sampleAnswers is a cell for each field of a schema that the schema allows.
+func sampleAnswers(t *testing.T, schema json.RawMessage) map[string]string {
+	t.Helper()
+	var described struct {
+		Properties map[string]struct {
+			Type    string   `json:"type"`
+			Enum    []string `json:"enum"`
+			Minimum float64  `json:"minimum"`
+		} `json:"properties"`
+	}
+	if err := json.Unmarshal(schema, &described); err != nil {
+		t.Fatal(err)
+	}
+	cells := map[string]string{}
+	for name, field := range described.Properties {
+		switch {
+		case len(field.Enum) > 0:
+			cells[name] = strconv.Quote(field.Enum[0])
+		case field.Type == "boolean":
+			cells[name] = "true"
+		case field.Type == "string":
+			cells[name] = `"x"`
+		default:
+			cells[name] = strconv.FormatFloat(field.Minimum, 'f', -1, 64)
+		}
+	}
+	return cells
 }
 
 func TestValidateLogicBundleReport_EntityLinksWarnWithoutTags(t *testing.T) {

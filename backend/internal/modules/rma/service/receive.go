@@ -4,9 +4,9 @@ import (
 	"context"
 	"fmt"
 	"math"
+	"reflect"
 	"slices"
 	"strings"
-	"time"
 
 	rmatypes "github.com/LinearBits/linear-erp/internal/modules/rma/types"
 	"github.com/LinearBits/linear-erp/internal/pkg/conv"
@@ -65,23 +65,34 @@ func (s *Service) Receive(ctx context.Context, req receiveRmaRequest) (map[strin
 			}
 			parts[line.ItemID] = checked
 		}
-		total := 0.0
+		total, news := 0.0, false
 		for _, item := range items {
-			id := conv.AsString(item["id"])
-			came, named := parts[id]
+			came, named := parts[conv.AsString(item["id"])]
 			if !named {
 				total += conv.ToFloat64(item["received_quantity"])
 				continue
 			}
 			quantity := partsTotal(came)
 			total += quantity
-			patch := map[string]any{"received": came, "received_quantity": quantity, "updated_at": time.Now()}
+			recorded, err := partsOf(item)
+			if err != nil {
+				return err
+			}
+			if reflect.DeepEqual(recorded, came) {
+				continue
+			}
+			news = true
+			patch := map[string]any{"received": came, "received_quantity": quantity}
 			if came == nil {
 				patch["received"] = []receivedPart{}
 			}
-			if _, err := s.deps.CRUD.Update(ctx, rmatypes.EntityRmaItem, id, patch); err != nil {
+			if err := s.writeItem(ctx, item, patch); err != nil {
 				return err
 			}
+		}
+		if !news && (total > 0) == (status == rmatypes.StatusReceived) {
+			out = request
+			return nil
 		}
 		patch, verb := map[string]any{}, "receive"
 		if total > 0 {

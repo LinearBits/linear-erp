@@ -8,8 +8,10 @@ import (
 	"github.com/google/uuid"
 
 	"github.com/LinearBits/linear-erp/internal/modules/auth/access"
+	authrepo "github.com/LinearBits/linear-erp/internal/modules/auth/repository"
 	"github.com/LinearBits/linear-erp/internal/modules/auth/types" //nolint:depguard
 	"github.com/LinearBits/linear-erp/internal/pkg/conv"
+	"github.com/LinearBits/linear-erp/internal/platform/crud"
 	"github.com/LinearBits/linear-erp/internal/platform/db"
 	apperr "github.com/LinearBits/linear-erp/internal/platform/errors"
 	"github.com/LinearBits/linear-erp/internal/platform/identity"
@@ -140,7 +142,7 @@ func (s *Service) CreatePosStaff(
 			}
 		} else {
 			out.UserID, out.PosOnly = member.ID, member.PosOnly
-			if _, err := s.crud.Update(txCtx, "Employee", out.EmployeeID, tillAccess); err != nil {
+			if _, err := s.changeEmployee(txCtx, out.EmployeeID, tillAccess); err != nil {
 				return err
 			}
 		}
@@ -169,6 +171,11 @@ func (s *Service) createTillAccount(ctx context.Context, tenantID, companyID, ac
 	if err := s.userRepo.Create(ctx, user); err != nil {
 		return nil, apperr.Internal("create POS staff account", err)
 	}
+	// Not user.created: a workflow on that writes to the new user, and a till
+	// account's address reaches nobody.
+	if err := crud.PublishCreated(accountScope(ctx, user), "User", userID, accountRecord(user)); err != nil {
+		return nil, err
+	}
 	if err := s.roles.EnsureUserRole(ctx, userID, accountRole, tenantID, companyID); err != nil {
 		return nil, apperr.Wrap("assign POS staff role", err)
 	}
@@ -179,7 +186,7 @@ func (s *Service) createTillAccount(ctx context.Context, tenantID, companyID, ac
 // creates the record of somebody new and sets staff.EmployeeID.
 func (s *Service) saveTillEmployee(ctx context.Context, companyID string, staff *types.CreatePosStaffResponse, access map[string]any) error {
 	if staff.EmployeeID != "" {
-		_, err := s.crud.Update(ctx, "Employee", staff.EmployeeID, access)
+		_, err := s.changeEmployee(ctx, staff.EmployeeID, access)
 		return err
 	}
 	payload := map[string]any{
@@ -188,10 +195,10 @@ func (s *Service) saveTillEmployee(ctx context.Context, companyID string, staff 
 	for k, v := range access {
 		payload[k] = v
 	}
-	created, err := s.crud.Create(ctx, "Employee", payload)
+	created, err := authrepo.CreateEmployee(ctx, s.crud, payload)
 	if err != nil {
 		return err
 	}
 	staff.EmployeeID = strings.TrimSpace(conv.AsString(created["id"]))
-	return nil
+	return authrepo.AnnounceHire(ctx, created)
 }

@@ -16,6 +16,7 @@ import (
 	"github.com/LinearBits/linear-erp/internal/platform/crud"
 	"github.com/LinearBits/linear-erp/internal/platform/entityregistry"
 	plogic "github.com/LinearBits/linear-erp/internal/platform/logic"
+	"github.com/LinearBits/linear-erp/internal/platform/recordfields"
 )
 
 // ValidateGraph inspects a workflow graph and returns everything it finds, as
@@ -178,6 +179,7 @@ func (v *graphValidator) checkNodes() {
 		v.checkDecisionTableNode(step, configured, delivered[step.ID])
 		v.checkBusinessRuleNode(step, configured)
 		v.checkRequiredInputs(step, nodeType, settings.PerItem, configured, delivered[step.ID])
+		v.checkUnfinished(step, configured, delivered[step.ID])
 		v.checkPlannedWait(step, configured)
 	}
 }
@@ -296,6 +298,15 @@ func (v *graphValidator) checkBusinessRuleNode(step wftypes.Node, configured map
 		})
 		return
 	}
+	if entry.StandsBeforeAChange() {
+		v.report(wftypes.GraphIssue{
+			NodeID: step.ID, Field: ruleKeyField,
+			Code: wftypes.IssueInvalidBusinessRule, Severity: wftypes.IssueSeverityError,
+			Message: fmt.Sprintf("%q decides on its own when the change is made, so a workflow step cannot run it", entry.Title),
+			Params:  map[string]any{"ruleKey": ruleKey},
+		})
+		return
+	}
 	if strings.EqualFold(entry.Kind, "process") || strings.EqualFold(entry.Representation, "process") {
 		v.report(wftypes.GraphIssue{
 			NodeID: step.ID, Field: ruleKeyField,
@@ -307,10 +318,14 @@ func (v *graphValidator) checkBusinessRuleNode(step wftypes.Node, configured map
 }
 
 // knownRecordType reports whether the ERP has a record type of that name: one
-// a module manifest declares, or one with a registered CRUD service. Events
-// carry the type under the name the module registered it with.
+// a module manifest declares, one with a registered CRUD service, or one its
+// module only announces. Events carry the type under the name the module
+// registered it with.
 func knownRecordType(name string) bool {
 	if _, ok := entityregistry.Get(name); ok {
+		return true
+	}
+	if _, ok := recordfields.AnnouncedFields(name); ok {
 		return true
 	}
 	return crud.DefaultRegistry().Get(name) != nil
@@ -423,12 +438,40 @@ func (v *graphValidator) checkRequiredInputs(step wftypes.Node, nodeType nodes.N
 		if !def.Required || set || metaTableID || delivered[def.Name] || hasOpaqueInput(step, def.Name) || (perItem && def.Name == "item") {
 			continue
 		}
-		v.report(wftypes.GraphIssue{
-			NodeID: step.ID, Field: def.Name,
-			Code: wftypes.IssueMissingRequiredInput, Severity: wftypes.IssueSeverityWarning,
-			Message: fmt.Sprintf("required input %q has no value and nothing is connected to it", def.Name),
-			Params:  map[string]any{"input": def.Name},
-		})
+		v.missing(step, def.Name)
+	}
+}
+
+func (v *graphValidator) missing(step wftypes.Node, input string) {
+	v.report(wftypes.GraphIssue{
+		NodeID: step.ID, Field: input,
+		Code: wftypes.IssueMissingRequiredInput, Severity: wftypes.IssueSeverityWarning,
+		Message: fmt.Sprintf("required input %q has no value and nothing is connected to it", input),
+		Params:  map[string]any{"input": input},
+	})
+}
+
+// checkUnfinished warns of a setting that is needed only because of what else
+// is chosen in the step, such as the role that decides an approval.
+func (v *graphValidator) checkUnfinished(step wftypes.Node, configured map[string]any, delivered map[string]bool) {
+	instance, _ := nodes.Default.Create(step.Type)
+	checker, ok := instance.(nodes.UnfinishedChecker)
+	if !ok {
+		return
+	}
+	settings := nodes.Settings{Known: make(map[string]string, len(configured)), Later: make(map[string]bool, len(delivered))}
+	for _, p := range step.Inputs {
+		if value, set := configured[p.Name]; set && !expressions.HasTemplate(value) {
+			settings.Known[p.Name] = nodes.CoerceString(value)
+		} else {
+			settings.Later[p.Name] = set || hasOpaqueInput(step, p.Name)
+		}
+	}
+	for name := range delivered {
+		settings.Later[name] = true
+	}
+	for _, name := range checker.Unfinished(settings) {
+		v.missing(step, name)
 	}
 }
 

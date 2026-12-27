@@ -85,15 +85,17 @@ const (
 	SaleDiscountApplied Type = "sale.discount.applied"
 	EntityArchived      Type = "entity.archived" // archive-not-delete
 	EntityRestored      Type = "entity.restored"
-	// EntityCreated, EntityUpdated and EntityStatusChanged are the generic
-	// record events of the CRUD service (see MarkRecordChange): a write
+	// EntityCreated, EntityUpdated, EntityStatusChanged and EntityDeleted are the
+	// generic record events of the CRUD service (see MarkRecordChange): a write
 	// publishes one of them only when its entity names no event of its own
 	// for that change.
 	EntityCreated       Type = "entity.created"
 	EntityUpdated       Type = "entity.updated"
 	EntityStatusChanged Type = "entity.status_changed"
-	TransactionVoided   Type = "transaction.voided" // sale, invoice, payment, etc.
-	JournalCreated      Type = "journal.created"
+	// EntityDeleted carries the record as it was before the delete.
+	EntityDeleted     Type = "entity.deleted"
+	TransactionVoided Type = "transaction.voided" // sale, invoice, payment, etc.
+	JournalCreated    Type = "journal.created"
 	// Ledger lifecycle (finance): a manual journal posted (directly or when
 	// its approval chain approves it) or reversed; a fiscal period closed,
 	// reopened or locked; a budget approved.

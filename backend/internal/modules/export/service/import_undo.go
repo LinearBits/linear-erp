@@ -15,6 +15,7 @@ import (
 	"github.com/LinearBits/linear-erp/internal/platform/plugincaps"
 	"github.com/LinearBits/linear-erp/internal/platform/pluginkit"
 	"github.com/LinearBits/linear-erp/internal/platform/refguard"
+	"github.com/LinearBits/linear-erp/internal/platform/rulehooks"
 	"github.com/LinearBits/linear-erp/internal/platform/tenant"
 )
 
@@ -137,7 +138,7 @@ func (s *ImportService) undoNext(ctx context.Context, run ImportRun) error {
 func (s *ImportService) undoRow(ctx context.Context, run ImportRun, row *importRow, uses []refguard.Use, started time.Time) error {
 	made := row.status == rowCreated
 	var why string
-	err := inSavepoint(ctx, func(ctx context.Context) error {
+	err := inSavepoint(rulehooks.WithVia(ctx, rulehooks.ViaImport), func(ctx context.Context) error {
 		current, err := s.access.ServiceFor(run.Entity).Get(ctx, row.recordID)
 		if apperr.HTTPStatus(err) == 404 {
 			why = "It was already deleted."
@@ -232,10 +233,14 @@ func (s *ImportService) finishUndo(ctx context.Context, run ImportRun, problem s
 	if err := s.saveProgress(ctx, run, status); err != nil {
 		return err
 	}
-	_, err = s.querier(ctx).Exec(ctx, `
+	var row map[string]any
+	if err := s.querier(ctx).QueryRow(ctx, `
 		UPDATE import_histories
 		   SET undone_at = CASE WHEN $3 = 'rolled_back' THEN $4 ELSE undone_at END,
 		       metadata = CASE WHEN $5 = '' THEN metadata ELSE COALESCE(metadata, '{}'::jsonb) || jsonb_build_object('problem', $5::text) END
-		 WHERE tenant_id = $1 AND id = $2`, tenant.FromContext(ctx).TenantID, run.ID, status, s.now(), problem)
-	return err
+		 WHERE tenant_id = $1 AND id = $2
+		RETURNING row_to_json(import_histories.*)`, tenant.FromContext(ctx).TenantID, run.ID, status, s.now(), problem).Scan(&row); err != nil {
+		return err
+	}
+	return announceOutcome(ctx, run, row)
 }

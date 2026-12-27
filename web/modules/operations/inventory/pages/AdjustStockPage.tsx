@@ -11,6 +11,7 @@ import { ErpPage } from '@erp/components/ErpPage';
 import { LoadFailed } from '@erp/components/CommerceBlocks';
 import { ErpFormError, focusFirstInvalid } from '@erp/components/ErpFormError';
 import { ErpGrid, ErpSection, ErpStack, ErpToolbar } from '@erp/components/PageKit';
+import { RecordAutomationBar } from '@erp/components/RecordAutomationBar';
 import { RefPicker } from '@erp/components/RefPicker';
 import { TRACKING_UNKNOWN, useTracking } from '@erp/components/productTracking';
 import { useUnsavedChanges } from '@erp/components/UnsavedChanges';
@@ -165,7 +166,10 @@ export default function AdjustStockPage() {
     setError(null);
     setInvalid(null);
     try {
-      const result = await callErpFunction<{ readonly status?: string } | null>('adjustStock', {
+      const result = await callErpFunction<{
+        readonly status?: string;
+        readonly approval_note?: string;
+      } | null>('adjustStock', {
         id: attempt.current,
         product_id: productId,
         ...(variantId ? { variant_id: variantId } : {}),
@@ -181,7 +185,12 @@ export default function AdjustStockPage() {
       attempt.current = newId();
       refreshStock();
       if (result?.status === 'pending_approval') {
-        toast.push('Above your limit: the adjustment waits in Approvals', 'info');
+        toast.push(
+          result.approval_note
+            ? `The adjustment waits in Approvals. ${result.approval_note}`
+            : 'Above your limit: the adjustment waits in Approvals',
+          'info',
+        );
       } else {
         if (opening) {
           invalidateErpResources('entity:Product:');
@@ -206,6 +215,7 @@ export default function AdjustStockPage() {
       eyebrow="Inventory"
       title="Adjust stock"
       description="Add stock or write it off by hand. Physical recounts go through stock counts instead."
+      actions={<RecordAutomationBar entity="StockAdjustment" />}
     >
       <ErpStack as="form" ref={formRef} onSubmit={(e) => void submit(e)} className="max-w-3xl">
         {error && <ErpFormError>{error}</ErpFormError>}

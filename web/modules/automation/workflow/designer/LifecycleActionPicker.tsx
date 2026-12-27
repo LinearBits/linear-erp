@@ -77,7 +77,7 @@ export function LifecycleActionPicker({
         >
           <option value="">
             {!targetEntity
-              ? 'Choose a record type first'
+              ? 'Choose the kind of record first'
               : !catalog.data
                 ? 'Loading actions…'
                 : actions.length === 0

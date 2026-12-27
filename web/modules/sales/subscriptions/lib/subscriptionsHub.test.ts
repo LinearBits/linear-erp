@@ -1,8 +1,10 @@
 import { describe, expect, it } from 'vitest';
 import {
+  billingProblem,
   cancelledSince,
   churnRate,
   cycleLabel,
+  dunningNote,
   monthlyAmount,
   planMix,
   quickActions,
@@ -101,5 +103,49 @@ describe('subscriptions hub', () => {
     expect(cycleLabel('ANNUALLY')).toBe('Annually');
     expect(cycleLabel('weekly')).toBe('weekly');
     expect(cycleLabel(undefined)).toBe('');
+  });
+
+  it('says why a subscription that is due was not billed, until it is no longer due', () => {
+    const due = (extra: Record<string, unknown>) => ({
+      id: 'x',
+      status: 'active',
+      next_billing_date: '2026-11-20',
+      raw_payload: { billing_problem: 'This customer is blocked.' },
+      ...extra,
+    });
+    const words = 'Not billed. This customer is blocked.';
+    expect(billingProblem(due({}), '2026-11-28')).toBe(words);
+    expect(billingProblem(due({ status: 'overdue' }), '2026-11-28')).toBe(words);
+    expect(billingProblem(due({ next_billing_date: '2026-12-20' }), '2026-11-28')).toBe('');
+    expect(billingProblem(due({ status: 'paused' }), '2026-11-28')).toBe('');
+    expect(billingProblem(due({ raw_payload: {} }), '2026-11-28')).toBe('');
+    const waiting = { ...subs[0]!, ...due({}) };
+    expect(renewalsDue([...subs, waiting], '2026-11-28', '2026-12-05').map((s) => s.id)).toEqual([
+      'x',
+      'a',
+    ]);
+  });
+
+  it('says why the dunning rule left a subscription as it is, and nothing about older answers', () => {
+    const paused = (dunning: unknown) => ({ id: 'x', status: 'paused', raw_payload: { dunning } });
+    expect(dunningNote(paused({ status: 'paused', reason: 'Unpaid for two weeks' }))).toBe(
+      'Unpaid for two weeks.',
+    );
+    expect(
+      dunningNote(
+        paused({ status: 'paused', reason: 'max_retries_reached', problem: 'Nobody was told.' }),
+      ),
+    ).toBe('Max retries reached. Nobody was told.');
+    expect(dunningNote(paused({ status: 'paused', reason: 'We waited two weeks.' }))).toBe(
+      'We waited two weeks.',
+    );
+    expect(
+      dunningNote(
+        paused({ status: 'paused', reason: 'We waited two weeks.', resume_when_paid: true }),
+      ),
+    ).toBe('We waited two weeks. It starts again once the customer has paid.');
+    expect(dunningNote(paused({ status: 'active', reason: 'Unpaid for two weeks' }))).toBe('');
+    expect(dunningNote(paused(null))).toBe('');
+    expect(dunningNote({ id: 'y', status: 'paused' })).toBe('');
   });
 });

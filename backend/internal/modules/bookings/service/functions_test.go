@@ -1,8 +1,11 @@
 package service
 
 import (
+	"cmp"
 	"context"
 	"encoding/json"
+	"maps"
+	"strings"
 	"testing"
 
 	"github.com/LinearBits/linear-erp/internal/modules/bookings/online"
@@ -82,6 +85,60 @@ func TestRegisterFunctions_markNoShowStampsTime(t *testing.T) {
 	}
 	if out["no_show_at"] == nil {
 		t.Fatalf("unexpected result: %#v", out)
+	}
+}
+
+// A workflow step and a company's rule on an action name what is done to a
+// booking by these words.
+func TestActionsOnABookingAreDescribed(t *testing.T) {
+	reg := functions.NewRegistry()
+	RegisterFunctions(reg, New(depstest.Complete(pluginkit.ServiceDeps{})))
+	got := map[string]string{}
+	for _, fn := range reg.LifecycleFunctions() {
+		if fn.Entity != "Appointment" || fn.IDKey != "id" {
+			t.Errorf("%s is about %s by %s", fn.Name, fn.Entity, fn.IDKey)
+		}
+		got[fn.Name] = cmp.Or(fn.Verb, fn.ActionKey+": "+strings.Join(fn.Actions, ", "))
+	}
+	want := map[string]string{
+		"confirmBooking":            "confirm_booking",
+		"cancelBooking":             "cancel_booking",
+		"cancelBookingForCustomer":  "cancel_booking_for_customer",
+		"markNoShow":                "mark_no_show",
+		"completeBooking":           "complete_booking",
+		"billBooking":               "bill_booking",
+		"settleBookingCancellation": "outcome: apply_cancellation, close_cancellation, forgive_cancellation, reopen_cancellation",
+	}
+	if !maps.Equal(got, want) {
+		t.Fatalf("got %v\nwant %v", got, want)
+	}
+}
+
+func TestSettlingTakesBothWordsForAnOutcome(t *testing.T) {
+	for outcome, want := range map[string]string{
+		"close": "waived", "close_cancellation": "waived", " Forgive_Cancellation ": "waived", "forgive": "waived", "refund": "", "_cancellation": "",
+	} {
+		deps, repo := depstest.Stored(t, "Appointment", map[string]any{
+			"id": "a-1", "appointment_start": "2026-07-01T10:00:00Z", "status": "cancelled", "price": 80.0, "currency": "USD",
+			"cancellation_status": "open", "cancellation_fee": 25.0, "cancellation_refund_percent": 40.0,
+		})
+		reg := functions.NewRegistry()
+		RegisterFunctions(reg, New(deps))
+		raw, _ := json.Marshal(map[string]any{"id": "a-1", "outcome": outcome, "reason": "a regular"})
+		_, err := reg.Dispatch(context.Background(), "settleBookingCancellation", raw)
+		row, getErr := repo.Get(context.Background(), "Appointment", "a-1")
+		if getErr != nil {
+			t.Fatal(getErr)
+		}
+		if want == "" {
+			if err == nil || row["cancellation_status"] != "open" {
+				t.Errorf("%q: %v, %v", outcome, err, row["cancellation_status"])
+			}
+			continue
+		}
+		if err != nil || row["cancellation_status"] != want {
+			t.Errorf("%q: %v, %v", outcome, err, row["cancellation_status"])
+		}
 	}
 }
 

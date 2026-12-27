@@ -59,6 +59,7 @@ func CustomerMail(deps pluginkit.ServiceDeps, manageURL func(context.Context, ma
 			if origin := strings.TrimSpace(conv.AsString(row["booking_origin"])); origin == "" || origin == erpBookingOrigin {
 				status := appointmentStatusOf(row)
 				v.Expected, v.Cancelled = holdsAppointmentSlot(status), status == "cancelled"
+				v.Requested = status == "draft" && conv.ToBool(row["booked_online"])
 			}
 			return v, nil
 		},

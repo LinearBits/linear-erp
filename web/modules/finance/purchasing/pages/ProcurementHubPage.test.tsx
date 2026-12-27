@@ -10,6 +10,7 @@ import ProcurementHubPage from './ProcurementHubPage';
 const mocks = vi.hoisted(() => ({
   announce: vi.fn(),
   callErpFunction: vi.fn(),
+  toast: vi.fn(),
   orders: [] as Record<string, unknown>[],
   metricsError: null as string | null,
   ordersError: null as string | null,
@@ -40,6 +41,7 @@ const ORDERS = [
 vi.mock('@linearbits/sdk/ui', async (importOriginal) => ({
   ...(await importOriginal<typeof import('@linearbits/sdk/ui')>()),
   announce: mocks.announce,
+  useToast: () => ({ push: mocks.toast }),
 }));
 vi.mock('@erp-platform/api/client', () => ({
   callErpFunction: mocks.callErpFunction,
@@ -309,6 +311,26 @@ describe('ProcurementHubPage', () => {
     expect(screen.queryByText('Could not load open orders.')).toBeNull();
     expect(screen.getByRole('link', { name: 'PO-1' })).toBeTruthy();
     expect(screen.getByRole('link', { name: 'PO-2' })).toBeTruthy();
+  });
+
+  it('says that an order goes past its budget once it is handed in', async () => {
+    const over = 'Budget "Stock": committed 80.00 + this document 40.00 = 120.00';
+    mocks.callErpFunction.mockResolvedValueOnce({
+      message: 'Purchase order submitted',
+      budget_warnings: [over],
+    });
+    renderHub();
+    const card = screen.getByRole('link', { name: 'PO-1' }).closest('[data-board-column]');
+    fireEvent.change(within(card as HTMLElement).getByLabelText('Move to another stage'), {
+      target: { value: 'submitted' },
+    });
+    fireEvent.click(within(card as HTMLElement).getByRole('button', { name: 'Move' }));
+    await waitFor(() =>
+      expect(mocks.toast.mock.calls).toEqual([
+        ['Purchase order submitted', 'success'],
+        [over, 'warn'],
+      ]),
+    );
   });
 
   it('follows an emailed order to its new stage on the board', async () => {

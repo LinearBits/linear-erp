@@ -1,6 +1,7 @@
 import JSZip from 'jszip';
 import { customChoiceOf } from '@erp/kit/customFields';
 import type { ErpEntityField } from '@erp/kit/entity';
+import { isCustomFieldKey } from '@erp-platform/api/customFields';
 
 export type ProductImportFieldKey =
   | ''
@@ -10,6 +11,8 @@ export type ProductImportFieldKey =
   | 'category_name'
   | 'price'
   | 'cost_price'
+  | 'tax_category'
+  | 'tax_rate'
   | 'initial_stock'
   | 'warehouse_name'
   | 'unit_of_measure'
@@ -40,6 +43,8 @@ export const PRODUCT_IMPORT_FIELDS: readonly ProductImportFieldOption[] = [
   { key: 'category_name', label: 'Category' },
   { key: 'price', label: 'Selling price' },
   { key: 'cost_price', label: 'Cost price' },
+  { key: 'tax_category', label: 'Tax category' },
+  { key: 'tax_rate', label: 'Tax rate (%)' },
   { key: 'initial_stock', label: 'Opening stock qty' },
   { key: 'warehouse_name', label: 'Location / Warehouse' },
   { key: 'unit_of_measure', label: 'Unit of measure' },
@@ -64,6 +69,8 @@ export interface ProductImportItemPayload {
   readonly category_name?: string;
   readonly price?: number;
   readonly cost_price?: number;
+  readonly tax_category?: string;
+  readonly tax_rate?: number;
   readonly initial_stock?: number;
   readonly warehouse_name?: string;
   readonly stock_by_location?: Readonly<Record<string, number>>;
@@ -109,10 +116,10 @@ export interface ProductImportResult {
 }
 
 export const PRODUCT_TEMPLATE_CSV = [
-  'name,sku,barcode,category,price,cost_price,initial_stock,location,unit,reorder_level,reorder_quantity,lead_time_days,image_url',
-  'Arabica Espresso Beans 1kg,COF-ESP-001,6220001000011,Beverages,24.50,14.00,40,Main Store,bag,10,40,7,',
-  'Cold Brew Bottle 330ml,COF-CB-002,6220001000028,Beverages,4.75,2.10,120,Main Store,bottle,24,120,3,',
-  'Ceramic Pour-Over Dripper,EQP-DRP-003,6220001000035,Equipment,38.00,19.50,15,Main Store,piece,5,10,21,',
+  'name,sku,barcode,category,price,cost_price,tax_category,initial_stock,location,unit,reorder_level,reorder_quantity,lead_time_days,image_url',
+  'Arabica Espresso Beans 1kg,COF-ESP-001,6220001000011,Beverages,24.50,14.00,Food,40,Main Store,bag,10,40,7,',
+  'Cold Brew Bottle 330ml,COF-CB-002,6220001000028,Beverages,4.75,2.10,Food,120,Main Store,bottle,24,120,3,',
+  'Ceramic Pour-Over Dripper,EQP-DRP-003,6220001000035,Equipment,38.00,19.50,,15,Main Store,piece,5,10,21,',
 ].join('\n');
 
 const csvCell = (text: string) => (/[",\n]/.test(text) ? `"${text.replaceAll('"', '""')}"` : text);
@@ -165,6 +172,13 @@ const HEADER_ALIASES: Readonly<Record<string, ProductImportFieldKey>> = {
   cost: 'cost_price',
   costprice: 'cost_price',
   purchaseprice: 'cost_price',
+  taxcategory: 'tax_category',
+  taxclass: 'tax_category',
+  vatcategory: 'tax_category',
+  taxrate: 'tax_rate',
+  taxpercent: 'tax_rate',
+  vatrate: 'tax_rate',
+  vatpercent: 'tax_rate',
   stock: 'initial_stock',
   qty: 'initial_stock',
   quantity: 'initial_stock',
@@ -211,6 +225,9 @@ const HEADER_ALIASES: Readonly<Record<string, ProductImportFieldKey>> = {
   notes: 'description',
 };
 
+/** "VAT %": without the sign, a column of that name may hold amounts. */
+const TAX_PERCENT_HEADER = /^(?:tax|vat|gst)\W*%\W*$/i;
+
 function normalizeHeader(header: string): string {
   return header.toLowerCase().replace(/[^\p{L}\p{M}\p{N}]/gu, '');
 }
@@ -238,7 +255,10 @@ export function autoMapProductHeaders(
   return headers.map((header) => {
     if (locationStockColumnOf(header)) return '';
     const name = normalizeHeader(header);
-    const candidate = (name && named(name)) || HEADER_ALIASES[name] || '';
+    const candidate =
+      (name && named(name)) ||
+      (TAX_PERCENT_HEADER.test(header.trim()) ? 'tax_rate' : HEADER_ALIASES[name]) ||
+      '';
     if (!candidate || used.has(candidate)) return '';
     used.add(candidate);
     return candidate;
@@ -301,6 +321,25 @@ function colRefToIndex(ref: string): number {
   return Math.max(0, index - 1);
 }
 
+/** The cell styles of a workbook that show their number as a percentage. */
+async function percentStyles(zip: JSZip): Promise<ReadonlySet<number>> {
+  const xml = await zip.file('xl/styles.xml')?.async('text');
+  if (!xml) return new Set();
+  const doc = new DOMParser().parseFromString(xml, 'application/xml');
+  // Excel's own 0% and 0.00%, then the workbook's.
+  const formats = new Set(['9', '10']);
+  for (const format of Array.from(doc.getElementsByTagName('numFmt'))) {
+    if (format.getAttribute('formatCode')?.includes('%'))
+      formats.add(format.getAttribute('numFmtId') ?? '');
+  }
+  const styles = doc.getElementsByTagName('cellXfs')[0]?.getElementsByTagName('xf') ?? [];
+  return new Set(
+    Array.from(styles).flatMap((style, index) =>
+      formats.has(style.getAttribute('numFmtId') ?? '') ? [index] : [],
+    ),
+  );
+}
+
 /** Lightweight `.xlsx` parser for the workbook's first worksheet using JSZip. */
 export async function parseXlsxTable(buffer: ArrayBuffer): Promise<{
   readonly headers: readonly string[];
@@ -325,6 +364,7 @@ export async function parseXlsxTable(buffer: ArrayBuffer): Promise<{
     throw new Error('No worksheet found inside this .xlsx workbook.');
   }
 
+  const percent = await percentStyles(zip);
   const sheetXml = await sheetFile.async('text');
   const doc = new DOMParser().parseFromString(sheetXml, 'application/xml');
   const rowNodes = doc.getElementsByTagName('row');
@@ -347,6 +387,13 @@ export async function parseXlsxTable(buffer: ArrayBuffer): Promise<{
         value = (cell.getElementsByTagName('is')[0]?.textContent ?? '').trim();
       } else {
         value = (cell.getElementsByTagName('v')[0]?.textContent ?? '').trim();
+        // A cell that shows 14% holds 0.14.
+        if (
+          value &&
+          percent.has(Number(cell.getAttribute('s') ?? 0)) &&
+          !type.match(/^(?:str|b|e)$/)
+        )
+          value = `${Number((Number(value) * 100).toPrecision(12))}%`;
       }
       values[colIdx] = value;
     }
@@ -367,9 +414,16 @@ function parseOptionalNumber(raw: string): number | undefined {
   return Number.isFinite(num) ? num : Number.NaN;
 }
 
+/** The number in a cell; a tax rate or a number of the company's own may carry a percent sign. */
+const numberIn = (field: string, raw: string) =>
+  parseOptionalNumber(
+    field === 'tax_rate' || isCustomFieldKey(field) ? raw.replace(/%\s*$/, '') : raw,
+  );
+
 const NUMBER_FIELDS: ReadonlySet<ProductImportFieldKey> = new Set([
   'price',
   'cost_price',
+  'tax_rate',
   'initial_stock',
   'reorder_level',
   'reorder_quantity',
@@ -387,7 +441,7 @@ const YES = new Set(['yes', 'y', 'true', '1', 'on']);
 const NO = new Set(['no', 'n', 'false', '0', 'off']);
 
 function ownCellProblem(field: ErpEntityField, raw: string): string {
-  if (field.type === 'number') return Number.isNaN(parseOptionalNumber(raw)) ? 'a number' : '';
+  if (field.type === 'number') return Number.isNaN(numberIn(field.key, raw)) ? 'a number' : '';
   if (field.type === 'date') return /^\d{4}-\d{2}-\d{2}$/.test(raw) ? '' : 'a date like 2026-01-31';
   if (field.type === 'enum' && customChoiceOf(field, raw) === undefined)
     return `one of: ${(field.options ?? []).map((option) => option.label).join(', ')}`;
@@ -395,7 +449,7 @@ function ownCellProblem(field: ErpEntityField, raw: string): string {
 }
 
 function ownCellValue(field: ErpEntityField, raw: string): unknown {
-  if (field.type === 'number') return parseOptionalNumber(raw);
+  if (field.type === 'number') return numberIn(field.key, raw);
   return field.type === 'enum' ? customChoiceOf(field, raw) : raw;
 }
 
@@ -419,7 +473,7 @@ export function unreadableCells(
         return problem ? [`Row ${r + 1}, ${mine.label}: "${raw}" is not ${problem}.`] : [];
       }
       const what =
-        NUMBER_FIELDS.has(field) && Number.isNaN(parseOptionalNumber(raw))
+        NUMBER_FIELDS.has(field) && Number.isNaN(numberIn(field, raw))
           ? 'a number'
           : YES_NO_FIELDS.has(field) && !YES.has(raw.toLowerCase()) && !NO.has(raw.toLowerCase())
             ? 'yes or no'
@@ -456,7 +510,7 @@ export function buildProductImportItems(
       if (mine) {
         custom[field.slice(field.indexOf('.') + 1)] = ownCellValue(mine, rawValue);
       } else if (NUMBER_FIELDS.has(field)) {
-        const num = parseOptionalNumber(rawValue);
+        const num = numberIn(field, rawValue);
         if (num !== undefined) item[field] = num;
       } else if (YES_NO_FIELDS.has(field)) {
         item[field] = YES.has(rawValue.toLowerCase());

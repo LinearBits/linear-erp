@@ -1,5 +1,6 @@
 import type { ErpRecord } from '@erp/kit/entity';
 import { ErpApiError } from '@erp-platform/api/http';
+import { ruleBehind, type RefusingRule } from '@erp-platform/api/ruleRefusal';
 
 /**
  * Manager approval at the till. Checkout and returns refuse a step over the
@@ -19,6 +20,7 @@ type ApprovalAction =
   | 'refund_deposit'
   | 'open_session'
   | 'close_session_with_variance'
+  | 'force_close_session'
   | 'cash_out'
   | 'return_window_override'
   | 'discard_offline_sale'
@@ -33,6 +35,7 @@ const TOKEN_FIELD: Readonly<Record<ApprovalAction, string>> = {
   refund_deposit: 'approval_token',
   open_session: 'approval_token',
   close_session_with_variance: 'approval_token',
+  force_close_session: 'approval_token',
   cash_out: 'approval_token',
   return_window_override: 'window_override_token',
   discard_offline_sale: 'approval_token',
@@ -40,13 +43,14 @@ const TOKEN_FIELD: Readonly<Record<ApprovalAction, string>> = {
 };
 
 const TITLES: Readonly<Record<ApprovalAction, string>> = {
-  apply_discount: 'Discount over the limit',
+  apply_discount: 'A discount needs a manager',
   void_sale: 'Void a sale',
   process_return: 'A refund needs a manager',
   cash_refund: 'Cash back on a card sale',
   refund_deposit: 'Money paid ahead goes back',
   open_session: 'Approve opening cash',
   close_session_with_variance: 'Approve drawer difference',
+  force_close_session: 'Force-close a till',
   cash_out: 'Approve cash paid out',
   return_window_override: 'Return after the return window',
   discard_offline_sale: 'Discard an offline sale',
@@ -63,6 +67,8 @@ export interface ApprovalNeed {
   readonly discountPct: number | null;
   /** The server's own words for why. */
   readonly message: string;
+  /** The rule of the company that asks for it, when it is not a limit of the role. */
+  readonly rule: RefusingRule | null;
   /** A token was offered and refused (expired, the approver's limit too low): ask again. */
   readonly refused: boolean;
   readonly tokenField: string;
@@ -85,6 +91,7 @@ export function offlineEntryNeed(entry: {
       entry.kind === 'sale'
         ? 'Another person who may void sales has to approve this.'
         : 'Another person who may give refunds has to approve this.',
+    rule: null,
     refused: false,
     tokenField: TOKEN_FIELD[action],
     title: TITLES[action],
@@ -135,7 +142,10 @@ function needFromDetails(
   const action = details['approval_action'];
   if (!NEEDS_APPROVAL.has(reason) || !isAction(action)) return null;
   const tillControl =
-    action === 'open_session' || action === 'close_session_with_variance' || action === 'cash_out';
+    action === 'open_session' ||
+    action === 'close_session_with_variance' ||
+    action === 'force_close_session' ||
+    action === 'cash_out';
   // A return past its window is refused as a validation error (422), not a 403.
   const windowOverride = action === 'return_window_override';
   if (!tillControl && !windowOverride && status !== 403) return null;
@@ -154,6 +164,7 @@ function needFromDetails(
     amount,
     discountPct: finite(details['discount_pct']),
     message,
+    rule: ruleBehind(details),
     refused: reason === 'approval_refused' || reason === 'approver_limit_exceeded',
     tokenField: TOKEN_FIELD[action],
     title: TITLES[action],
@@ -282,6 +293,8 @@ export interface TillRequest {
   readonly cashier: string;
   readonly register: string;
   readonly reason: string;
+  /** The rule of the company the cashier was sent here by, or ''. */
+  readonly rule: string;
   readonly submittedAt: number | null;
   readonly stale: boolean;
 }
@@ -336,6 +349,7 @@ export function tillRequestFrom(row: ErpRecord, now: number): TillRequest | null
     cashier: String(meta['cashier_name'] ?? '').trim(),
     register: String(meta['register_name'] ?? '').trim(),
     reason: String(meta['reason'] ?? '').trim(),
+    rule: String(meta['rule_title'] ?? '').trim(),
     submittedAt,
     stale: submittedAt !== null && now - submittedAt > REMOTE_TTL_MS,
   };

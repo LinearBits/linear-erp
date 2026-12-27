@@ -5,6 +5,7 @@ import (
 	"testing"
 
 	"github.com/LinearBits/linear-erp/internal/domain/events"
+	"github.com/LinearBits/linear-erp/internal/modules/auth/types"
 	"github.com/LinearBits/linear-erp/internal/platform/crud"
 	apperr "github.com/LinearBits/linear-erp/internal/platform/errors"
 	"github.com/LinearBits/linear-erp/internal/platform/tenant"
@@ -71,7 +72,9 @@ func TestPublishUserCreated(t *testing.T) {
 	outbox := &recordingOutbox{}
 	svc := newTestService(t, Deps{Outbox: outbox})
 	ctx := tenant.WithScope(context.Background(), tenant.Scope{TenantID: "t1", CompanyID: "c1", UserID: "admin"})
-	svc.publishUserCreated(ctx, "t1", "c1", "u-new", map[string]any{"email": "new@example.com"})
+	if err := svc.publishUserCreated(ctx, &types.User{ID: "u-new", TenantID: "t1", DefaultCompanyID: "c1", Email: "new@example.com"}, "cashier"); err != nil {
+		t.Fatal(err)
+	}
 	var got []events.Type
 	found := false
 	for _, e := range outbox.events {

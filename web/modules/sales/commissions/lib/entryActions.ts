@@ -1,59 +1,53 @@
 import type { ErpActionInput, ErpEntityAction, ErpRecord } from '@erp/kit/entity';
 import { callErpFunction } from '@erp-platform/api/client';
+import { ErpApiError } from '@erp-platform/api/http';
 import { ReasonRequired } from '@erp/components/entityActions';
 import { allGates, notViewersOwn, type ActionGate } from '@erp/kit/actionRules';
-import type { EntriesResponse, EntryResult } from './approval';
 
 const SELF_APPROVAL = 'self_approval_reason_required';
 
-/** The entry functions take id lists and report each entry's refusal inside a 200. */
-async function runEntries(
-  fn: string,
-  record: ErpRecord,
-  extra: Record<string, unknown>,
-): Promise<EntryResult | null> {
+/** Named by `id` and not in a list, so what refuses the entry is thrown with the rule behind it. */
+async function runEntry(fn: string, record: ErpRecord, extra: Record<string, unknown>) {
   const id = typeof record.id === 'string' ? record.id : '';
   if (!id) throw new Error('This entry has no id.');
-  const response = await callErpFunction<EntriesResponse | null>(fn, { ids: [id], ...extra });
-  const failure = response?.results?.find((r) => r.ok === false);
-  if (failure) return failure;
-  return (response?.failed ?? 0) > 0 ? {} : null;
+  await callErpFunction(fn, { id, ...extra });
 }
 
-function refuse(result: EntryResult): never {
-  throw new Error(result.error || 'The server refused this entry.');
+function needsOwnReason(error: unknown): boolean {
+  const details = error instanceof ErpApiError ? error.details : null;
+  return Boolean(
+    details &&
+    typeof details === 'object' &&
+    'reason' in details &&
+    details.reason === SELF_APPROVAL,
+  );
 }
 
 async function approve(record: ErpRecord, input: ErpActionInput) {
-  const failure = await runEntries(
-    'approveCommissionEntries',
-    record,
-    input.reason ? { reason: input.reason } : {},
-  );
-  if (!failure) return;
-  if (failure.code === SELF_APPROVAL && !input.reason) {
+  try {
+    await runEntry(
+      'approveCommissionEntries',
+      record,
+      input.reason ? { reason: input.reason } : {},
+    );
+  } catch (error) {
+    if (input.reason || !needsOwnReason(error)) throw error;
     throw new ReasonRequired(
       'Why you are approving your own adjustment',
       'You entered this adjustment and are the company’s only approver, so approving it needs a reason.',
     );
   }
-  refuse(failure);
 }
 
 function markPaid(method: 'cash' | 'bank') {
-  return async (record: ErpRecord) => {
-    const failure = await runEntries('markCommissionEntriesPaid', record, {
-      payment_method: method,
-    });
-    if (failure) refuse(failure);
-  };
+  return (record: ErpRecord) =>
+    runEntry('markCommissionEntriesPaid', record, { payment_method: method });
 }
 
-async function voidEntry(record: ErpRecord, input: ErpActionInput) {
-  const failure = await runEntries('voidCommissionEntries', record, {
+function voidEntry(record: ErpRecord, input: ErpActionInput) {
+  return runEntry('voidCommissionEntries', record, {
     reason: input.reason || 'Voided from commission entries',
   });
-  if (failure) refuse(failure);
 }
 
 /** Nobody approves, pays or voids their own commission. */

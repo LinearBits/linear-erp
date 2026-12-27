@@ -80,6 +80,8 @@ export function LineSheet({
   const [reason, setReason] = useState(line.discount?.reason ?? '');
   const [note, setNote] = useState(line.note ?? '');
   const [needRemoveApproval, setNeedRemoveApproval] = useState(askRemoval);
+  /** Remove was pressed while the overring policy had not answered: the next press is knowing. */
+  const [unchecked, setUnchecked] = useState(false);
   const fields = useFieldErrors<DiscountField>();
   const formId = useId();
   const { guard, prompt } = useUnsavedChanges(
@@ -115,6 +117,7 @@ export function LineSheet({
         signal,
       ),
   );
+  const removalUnknown = overringAmount > 0 && !line.giftCard && !overringPolicy.data;
 
   const apply = () => {
     if (qty === null || qty <= 0) return fields.fail('quantity', 'Enter a quantity above zero.');
@@ -163,11 +166,15 @@ export function LineSheet({
                 setNeedRemoveApproval(true);
                 return;
               }
+              if (removalUnknown && !unchecked) {
+                setUnchecked(true);
+                return;
+              }
               onRemove();
             }}
             className="me-auto"
           >
-            Remove line
+            {removalUnknown && unchecked ? 'Remove anyway' : 'Remove line'}
           </Btn>
           <Btn variant="quiet" onClick={leave}>
             Cancel
@@ -266,6 +273,12 @@ export function LineSheet({
               'Overring policy: removing or voiding this line amount requires a manager approval.'}
           </p>
         )}
+        {removalUnknown && unchecked && (
+          <p role="alert" className={cn(chromeText.xs, 'text-warn')}>
+            Could not check whether removing {line.name} needs a manager. Press Remove anyway to
+            take it off.
+          </p>
+        )}
       </form>
       {needRemoveApproval && session && (
         <ManagerApproval
@@ -276,6 +289,7 @@ export function LineSheet({
             message:
               overringPolicy.data?.rejectionReason ||
               `Removing ${line.name} (${money(overringAmount)}) requires manager approval.`,
+            rule: overringPolicy.data?.rule ?? null,
             refused: false,
             discountPct: null,
             tokenField: 'approval_token',

@@ -53,6 +53,10 @@ function displayTime(value?: string) {
   return formatDateTime(value) || value;
 }
 
+function nextRun(job: Worker) {
+  return job.onHold ? 'On hold until somebody starts it' : displayTime(job.nextRun);
+}
+
 const RUN_RESULTS: Readonly<Record<string, string>> = {
   ok: 'Finished',
   failed: 'Failed',
@@ -172,7 +176,7 @@ export function PlatformHealthTab() {
     { key: 'status', header: 'Status', render: (job) => <WorkerStatus job={job} /> },
     { key: 'health', header: 'Health', render: (job) => humanize(job.health || '—') },
     { key: 'last_run', header: 'Last run', render: (job) => displayTime(job.lastRun) },
-    { key: 'next_run', header: 'Next run', render: (job) => displayTime(job.nextRun) },
+    { key: 'next_run', header: 'Next run', render: nextRun },
     {
       key: 'last_error',
       header: 'Last error',
@@ -315,7 +319,7 @@ export function PlatformHealthTab() {
               </div>
               <div>
                 <dt>Next run</dt>
-                <dd>{displayTime(selected.nextRun)}</dd>
+                <dd>{nextRun(selected)}</dd>
               </div>
               <div>
                 <dt>Critical</dt>

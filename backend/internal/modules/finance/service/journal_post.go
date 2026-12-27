@@ -173,7 +173,10 @@ func (s *DefaultService) persistJournal(ctx context.Context, journal *types.Jour
 		// when it is posted, from the entries as they are then. Lines written
 		// at draft time went stale when the draft was edited, and posting
 		// skipped rewriting them.
-		return s.financeRepo.CreateJournalWithEntries(ctx, journal, nil)
+		if err := s.financeRepo.CreateJournalWithEntries(ctx, journal, nil); err != nil {
+			return err
+		}
+		return s.announceJournal(ctx, journal)
 	}
 	decimals, err := s.ledgerDecimals(ctx, journal.TenantID, journal.CompanyID)
 	if err != nil {
@@ -202,7 +205,10 @@ func (s *DefaultService) persistJournal(ctx context.Context, journal *types.Jour
 	if err := s.fillJournalEntriesFromLedger(ctx, journal, entries); err != nil {
 		return err
 	}
-	return s.financeRepo.CreateJournalWithEntries(ctx, journal, entries)
+	if err := s.financeRepo.CreateJournalWithEntries(ctx, journal, entries); err != nil {
+		return err
+	}
+	return s.announceJournal(ctx, journal)
 }
 
 // fillJournalEntriesFromLedger writes a posted journal's lines into its

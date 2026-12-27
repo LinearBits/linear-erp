@@ -259,32 +259,6 @@ func assignJournalNumber(ctx context.Context, tx pgx.Tx, journal *types.Journal)
 	return nil
 }
 
-func (r *PostgresRepository) CreateJournal(ctx context.Context, journal *types.Journal) error {
-	if err := r.ResolveScope(ctx, &journal.TenantID, &journal.CompanyID); err != nil {
-		logFinanceRepoInfra(ctx, "db.finance.create_journal.resolve_scope_failed", "finance.repository.PostgresRepository.CreateJournal", "resolve_scope", err)
-		return apperr.Wrap("finance create journal resolve scope", err)
-	}
-	ctx, span := observability.StartSpan(ctx, "db.CreateJournal")
-	span.SetAttributes(attribute.String("db.entity", "JournalEntry"), attribute.String("db.operation", "CreateJournal"))
-	defer span.End()
-	err := postgres.RunInTx(ctx, r.Pool, func(tx pgx.Tx) error {
-		if err := assignJournalNumber(ctx, tx, journal); err != nil {
-			return err
-		}
-		raw, err := json.Marshal(journal)
-		if err != nil {
-			return fmt.Errorf("marshal journal: %w", err)
-		}
-		_, err = tx.Exec(ctx, insertJournalSQL, journalInsertArgs(journal, raw)...)
-		return err
-	})
-	if err != nil {
-		logFinanceRepoInfra(ctx, "db.finance.create_journal.exec_failed", "finance.repository.PostgresRepository.CreateJournal", "insert", err)
-		return apperr.Wrap("finance create journal", err)
-	}
-	return nil
-}
-
 // GetJournalByDedupeKey returns the company's journal posted under key, or nil.
 func (r *PostgresRepository) GetJournalByDedupeKey(ctx context.Context, tenantID, companyID, key string) (*types.Journal, error) {
 	ctx = r.ReadCtx(ctx)

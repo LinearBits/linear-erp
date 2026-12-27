@@ -164,10 +164,46 @@ func TestRejectAndLiveRestore_ApplyPrivateVisibility(t *testing.T) {
 	if rev, err := svc.RejectWorkflowRevision(stranger, "wf-1", "rev-1", "no"); !apperr.IsNotFound(err) || rev != nil {
 		t.Fatalf("reject: revision=%v err=%v, want workflow not found", rev, err)
 	}
+	if rev, err := svc.WithdrawWorkflowRevision(stranger, "wf-1", "rev-1", ""); !apperr.IsNotFound(err) || rev != nil {
+		t.Fatalf("take back: revision=%v err=%v, want workflow not found", rev, err)
+	}
 	if rev, err := svc.RequestWorkflowLiveRestore(stranger, "wf-1", "rev-1", ""); !apperr.IsNotFound(err) || rev != nil {
 		t.Fatalf("live restore: revision=%v err=%v, want workflow not found", rev, err)
 	}
 	if pool.revisionReads != 0 || len(pool.execs) != 0 {
 		t.Fatalf("revision reads=%d writes=%v for a workflow the caller cannot open", pool.revisionReads, pool.execs)
+	}
+}
+
+// The changes that wait for approval are listed across all workflows, and each
+// carries its graph: one of somebody's private workflow is not listed.
+func TestListPendingWorkflowRevisions_LeavesOutWhatTheCallerCannotOpen(t *testing.T) {
+	h := newDelegateTestHandler(t, &revisionPool{revisionOf: "wf-1"})
+	stranger := tenant.WithScope(context.Background(), tenant.Scope{
+		TenantID: "t1", CompanyID: "c1", UserID: "cashier-1", Role: "cashier",
+	})
+	for name, tc := range map[string]struct {
+		ctx  context.Context
+		want int
+	}{
+		"somebody who cannot open it": {stranger, 0},
+		"somebody who can":            {extendedDelegateCtx(), 1},
+	} {
+		pending, err := h.svc().ListPendingWorkflowRevisions(tc.ctx)
+		if err != nil || len(pending) != tc.want {
+			t.Errorf("%s: revisions = %+v, %v; want %d", name, pending, err, tc.want)
+		}
+	}
+
+	rec := httptest.NewRecorder()
+	h.ListPendingWorkflowRevisions(rec, withDelegateParams(
+		delegateAdminRequest(http.MethodGet, "/tenants/t1/workflows/revisions/pending", ""), "tenantId", "t1",
+	))
+	var answer struct{ Data ListRevisionsResponse }
+	if err := json.Unmarshal(rec.Body.Bytes(), &answer); err != nil {
+		t.Fatal(err)
+	}
+	if listed := answer.Data.Revisions; rec.Code != http.StatusOK || len(listed) != 1 || listed[0].ResourceID != "wf-1" {
+		t.Errorf("status %d, body %s, want the change of the workflow", rec.Code, rec.Body)
 	}
 }

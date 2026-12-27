@@ -33,6 +33,12 @@ type StockedItem struct {
 	VariantName string `json:"variant_name"`
 	SKU         string `json:"sku"`
 	Threshold   string `json:"threshold"`
+	// What inventory's reorder rule is told besides (0: not set). A variant's
+	// own reorder quantity and cost come before its product's.
+	ReorderQuantity float64 `json:"-"`
+	MaxStockLevel   float64 `json:"-"`
+	UnitCost        float64 `json:"-"`
+	LeadTimeDays    int     `json:"-"`
 }
 
 // CatalogStockFactsPort is provided by catalog. Each call runs in the

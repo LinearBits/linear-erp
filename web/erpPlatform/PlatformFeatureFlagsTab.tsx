@@ -35,14 +35,6 @@ interface FlagDef {
 
 const FLAG_DEFS: readonly FlagDef[] = [
   {
-    name: 'pos_loyalty_program',
-    label: 'Loyalty points',
-    description: 'Customers earn and redeem points at the till.',
-    category: 'pos',
-    defaultValue: false,
-    logicKey: 'loyalty.calculate',
-  },
-  {
     name: 'pos_gift_cards',
     label: 'Gift cards',
     description: 'Sell, check, and redeem gift cards at the till.',
@@ -85,6 +77,15 @@ const FLAG_DEFS: readonly FlagDef[] = [
     category: 'advanced',
     defaultValue: true,
     logicKey: 'pricing.resolve',
+  },
+  {
+    name: 'pos_loyalty_program',
+    label: 'Loyalty rules',
+    description:
+      'Work out points with the built-in example of the loyalty rule (loyalty.calculate). A rule that a company publishes itself counts without this. Without either, the loyalty program’s own rate and tiers count.',
+    category: 'advanced',
+    defaultValue: false,
+    logicKey: 'loyalty.calculate',
   },
 ];
 
