@@ -4,12 +4,17 @@ package http_test
 
 import (
 	"context"
+	"errors"
+	"os"
+	"path/filepath"
+	"slices"
 	"strings"
 	"sync"
 	"testing"
 	"time"
 
 	"github.com/google/uuid"
+	"github.com/shopspring/decimal"
 
 	"github.com/LinearBits/linear-erp/internal/modules/returns"
 	salesmodule "github.com/LinearBits/linear-erp/internal/modules/sales"
@@ -131,6 +136,108 @@ func TestOnlineRefundJobGivenBackByHandNeverRuns(t *testing.T) {
 	}
 }
 
+// byHandBefore marks a refund as given back by hand the way servers did that
+// left its card refund in the queue.
+func (q *refundQueue) byHandBefore(b queued) {
+	q.t.Helper()
+	q.exec(`UPDATE payments SET status = 'completed', paid_at = now(), refund_status = 'manual' WHERE id = $1`, b.payment)
+}
+
+// A server of the last version may still mark a refund as given back while this
+// one runs. The card refund asks for nothing then, by itself or by Retry.
+func TestOnlineRefundJobGivenBackByHandElsewhereNeverRuns(t *testing.T) {
+	q := newRefundQueue(t)
+	swept, retried := q.bringBack(), q.bringBack()
+	q.byHandBefore(swept)
+	q.byHandBefore(retried)
+	_, err := q.deps.OnlinePay.RetryRefundJob(q.till.scoped, retried.job)
+	q.sweep()
+	for name, b := range map[string]queued{"swept": swept, "retried": retried} {
+		if got := q.givenBack(b); got != 0 || q.job(b) != "cancelled" {
+			t.Fatalf("%s: the guest got %d on the card on top of the money given by hand, the job is %s", name, got, q.job(b))
+		}
+	}
+	if !apperr.IsClientStatus(err) {
+		t.Fatalf("retrying it answered %v", err)
+	}
+}
+
+// The migration to claimed jobs ends the card refunds that were given back by
+// hand, and takes those up again whose money went back unrecorded. Its role
+// owns the tables, and row security holds for it.
+func TestOnlineRefundJobsMigrationEndsThoseGivenBackByHand(t *testing.T) {
+	q := newRefundQueue(t)
+	jobs := map[string]queued{}
+	want := map[string]string{
+		"waiting, by hand":        "cancelled due false",
+		"failed, by hand":         "cancelled due false",
+		"card and hand":           "done due false",
+		"sent, by hand":           "done due true",
+		"sent, not in the books":  "failed due true",
+		"sent, in the books":      "done due true",
+		"waiting, nobody paid it": "pending due true",
+	}
+	for name := range want {
+		b := q.bringBack()
+		jobs[name] = b
+		if strings.HasSuffix(name, "hand") {
+			q.byHandBefore(b)
+		}
+		switch name {
+		case "failed, by hand":
+			q.exec(`UPDATE online_payment_refund_jobs SET status = 'failed', attempts = 40 WHERE id = $1`, b.job)
+		case "card and hand":
+			q.exec(`UPDATE online_payment_refund_jobs SET status = 'failed', provider_refund_id = 're_1' WHERE id = $1`, b.job)
+		case "sent, by hand", "sent, not in the books", "sent, in the books":
+			q.exec(`UPDATE online_payment_refund_jobs SET status = 'done', provider_refund_id = 're_1' WHERE id = $1`, b.job)
+		}
+		if name == "sent, in the books" {
+			q.exec(`UPDATE payments SET status = 'completed', paid_at = now(), refund_status = NULL WHERE id = $1`, b.payment)
+		}
+	}
+	files, err := filepath.Glob("../../../../../linear-bits/backend/db/migrations/erp/*_erp_pos_refund_job_claims.sql")
+	if err != nil || len(files) != 1 {
+		t.Fatalf("the migration: %v, %v", files, err)
+	}
+	migration, err := os.ReadFile(files[0])
+	if err != nil {
+		t.Fatal(err)
+	}
+	tx, err := q.till.db.Begin(q.ctx)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer func() { _ = tx.Rollback(context.Background()) }()
+	for _, statement := range []string{
+		`CREATE ROLE refund_jobs_migrator NOBYPASSRLS`,
+		`GRANT USAGE, CREATE ON SCHEMA erp TO refund_jobs_migrator`,
+		`ALTER TABLE erp.online_payment_refund_jobs OWNER TO refund_jobs_migrator`,
+		`ALTER TABLE erp.payments OWNER TO refund_jobs_migrator`,
+		`SET LOCAL app.tenant_id = ''`,
+		`SET LOCAL ROLE refund_jobs_migrator`,
+		string(migration),
+		`RESET ROLE`,
+	} {
+		if _, err := tx.Exec(q.ctx, statement); err != nil {
+			t.Fatalf("%.80s: %v", statement, err)
+		}
+	}
+	for name, b := range jobs {
+		var got string
+		if err := tx.QueryRow(q.ctx, `SELECT status || ' due ' || (due_at IS NOT NULL) FROM erp.online_payment_refund_jobs WHERE id = $1`, b.job).Scan(&got); err != nil {
+			t.Fatal(err)
+		}
+		if got != want[name] {
+			t.Errorf("%s: %s, want %s", name, got, want[name])
+		}
+	}
+	var forced bool
+	if err := tx.QueryRow(q.ctx, `SELECT bool_and(relforcerowsecurity) FROM pg_class
+		WHERE oid IN ('erp.payments'::regclass, 'erp.online_payment_refund_jobs'::regclass)`).Scan(&forced); err != nil || !forced {
+		t.Fatalf("row security is held for the owner again: %v, %v", forced, err)
+	}
+}
+
 // later makes the job due, as time would.
 func (q *refundQueue) later(b queued) {
 	q.t.Helper()
@@ -200,8 +307,12 @@ func TestOnlineRefundJobThatMayHaveGoneOutRefusesTheManualMark(t *testing.T) {
 	}
 	q.wantRefused("with the answer lost", b, "may already")
 	list, err := q.sales.ListPendingRefunds(q.till.scoped, salesservice.ListPendingRefundsRequest{})
-	if err != nil || len(list.Items) != 1 || list.Items[0].CardRefund != onlinepay.CardRefundUnsure || list.Items[0].CardProblem == "" {
-		t.Fatalf("the list of open refunds says %+v, %v", list, err)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if i := slices.IndexFunc(list.Items, func(r salesservice.PendingRefund) bool { return r.PaymentID == b.payment }); i < 0 ||
+		list.Items[i].CardRefund != onlinepay.CardRefundUnsure || list.Items[i].CardProblem == "" {
+		t.Fatalf("the list of open refunds says %+v", list.Items)
 	}
 
 	// A later answer that is not about this refund does not settle it.
@@ -269,5 +380,45 @@ func TestOnlineRefundJobOfADeadServerIsTakenUpAgain(t *testing.T) {
 	q.sweep()
 	if got := q.job(b); got != "done" || q.givenBack(b) != 8000 {
 		t.Fatalf("a job whose claim ran out is %s, Stripe gave %d", got, q.givenBack(b))
+	}
+}
+
+// A refund is over for good only when no try of it can have moved money. One
+// that is let go can be marked given back by hand.
+func TestOnlineRefundIsFinalOnlyWhenNoTryMovedMoney(t *testing.T) {
+	q := newRefundQueue(t)
+	b := q.bringBack()
+	order := onlinepay.RefundOrder{
+		Purpose: onlinepay.PurposeOrder, ReferenceID: b.order.id,
+		Key: q.text(`SELECT refund_key FROM online_payment_refund_jobs WHERE id = $1`, b.job), Amount: decimal.NewFromInt(80),
+	}
+	want := func(when string, final bool) {
+		t.Helper()
+		_, err := q.deps.OnlinePay.Refund(q.till.scoped, order)
+		var problem *onlinepay.RefundProblem
+		if !errors.As(err, &problem) || problem.Final != final {
+			t.Fatalf("%s: %+v (%v), want final %v", when, problem, err, final)
+		}
+	}
+	q.stripeIs(func(s *stripeSim) { s.refuseRefunds = true })
+	want("refused", true)
+	q.stripeIs(func(s *stripeSim) { s.refuseRefunds, s.brokenRefunds = false, true })
+	want("Stripe out of order", false)
+	q.stripeIs(func(s *stripeSim) { s.brokenRefunds, s.loseRefunds = false, true })
+	want("the answer lost", false)
+	q.stripeIs(func(s *stripeSim) { s.loseRefunds, s.keys[q.key] = false, false })
+	want("then the key refused", false)
+	q.stripeIs(func(s *stripeSim) { s.keys[q.key], s.refundKeys = true, map[string]string{} })
+	want("then already refunded", false)
+	q.exec(`UPDATE online_payment_attempts SET provider = 'revolut' WHERE tenant_id = $1 AND provider_payment_id = $2`, q.tenantID, b.intent)
+	want("then the account changed", false)
+
+	q.exec(`UPDATE online_payment_refund_jobs SET status = 'failed' WHERE id = $1`, b.job)
+	q.wantRefused("while it may have gone out", b, "may already")
+	if err := q.deps.OnlinePay.AbandonRefund(q.till.scoped, order.Key); err != nil {
+		t.Fatal(err)
+	}
+	if err := q.byHand(b); err != nil || q.job(b) != "cancelled" {
+		t.Fatalf("a refund that was let go: %v, the job is %s", err, q.job(b))
 	}
 }

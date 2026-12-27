@@ -14,6 +14,7 @@ import (
 	"github.com/LinearBits/linear-erp/internal/platform/db"
 	apperr "github.com/LinearBits/linear-erp/internal/platform/errors"
 	"github.com/LinearBits/linear-erp/internal/platform/logging"
+	"github.com/LinearBits/linear-erp/internal/platform/plugincaps"
 	"github.com/LinearBits/linear-erp/internal/platform/tenant"
 )
 
@@ -186,7 +187,20 @@ func (s *Service) claimRefundJob(ctx context.Context, id string, dueOnly bool) (
 	scope := tenant.FromContext(ctx)
 	var job *RefundJob
 	err := s.tx.WithTx(ctx, func(ctx context.Context, _ db.Tx) error {
-		var err error
+		job = nil
+		// A server of an older version marks a return's refund as given back by
+		// hand without ending its card refund.
+		ended, err := db.Querier(ctx, s.pool).Exec(ctx, `UPDATE online_payment_refund_jobs j
+			SET status = 'cancelled', due_at = NULL, updated_at = now()
+			WHERE j.tenant_id = $1 AND j.company_id = $2 AND j.id = $3 AND j.provider_refund_id = ''
+				AND (j.status IN ('pending', 'failed') OR (j.status = 'running' AND j.due_at <= now()))
+				AND EXISTS (SELECT 1 FROM payments p WHERE p.tenant_id = j.tenant_id AND p.company_id = j.company_id
+					AND p.reference_type = 'sale' AND p.reference_id = j.sale_id AND p.payment_method = $4
+					AND p.refund_status = 'manual' AND p.raw_payload ->> 'return_id' = j.return_id)`,
+			scope.TenantID, scope.CompanyID, id, plugincaps.PrepaidOrderTender)
+		if err != nil || ended.RowsAffected() > 0 {
+			return err
+		}
 		job, err = scanRefundJob(db.Querier(ctx, s.pool).QueryRow(ctx, `UPDATE online_payment_refund_jobs
 			SET status = 'running', attempts = attempts + 1, due_at = now() + $4::interval, updated_at = now()
 			WHERE tenant_id = $1 AND company_id = $2 AND id = $3
