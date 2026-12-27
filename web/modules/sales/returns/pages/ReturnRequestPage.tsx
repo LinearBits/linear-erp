@@ -415,7 +415,12 @@ function Facts({ row, children }: { readonly row: ErpRecord; readonly children: 
       <Fact label="Priority">
         <StatusChip option={priorityOption(row['priority'] ?? 'normal')} />
       </Fact>
-      {policy && <Fact label="Return policy">{policy.label}</Fact>}
+      {policy && (
+        <Fact label="Return policy">
+          {policy.label}
+          {policy.reason ? ` — ${policy.reason}` : ''}
+        </Fact>
+      )}
       {str(row['rejection_reason']) && (
         <Fact label="Why it was rejected">{str(row['rejection_reason'])}</Fact>
       )}

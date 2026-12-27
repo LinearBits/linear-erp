@@ -106,6 +106,7 @@ export default function SellPage({
     lines,
     cartDiscount: order.discount,
     couponCode,
+    onlineOrder: order.onlineOrder !== null,
     serviceCharge: kitchen.serviceCharge,
     companyCurrency,
     shownProducts,
@@ -125,7 +126,6 @@ export default function SellPage({
     loyalty,
     appliedPromotions,
     couponDiscount,
-    promoProblem,
     promotionsLoading,
     reloadPromotions,
     totals,
@@ -535,7 +535,7 @@ export default function SellPage({
           storeCreditBalance={storeCreditBalance}
           appliedPromotions={appliedPromotions}
           couponCode={couponCode}
-          promoProblem={promoProblem}
+          promoProblem={pricing.promoProblem}
           exchangeCredit={exchangeCredit}
           prepaid={heldFor(web.orders, order.onlineOrder)}
           hospitalityMode={hospitalityMode}

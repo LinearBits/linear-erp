@@ -4,6 +4,7 @@ import (
 	"context"
 
 	apperr "github.com/LinearBits/linear-erp/internal/platform/errors"
+	"github.com/LinearBits/linear-erp/internal/platform/logicinvoke"
 )
 
 func (s *DefaultService) validatePOSCheckoutLogic(ctx context.Context, p saleParams) error {
@@ -19,5 +20,5 @@ func (s *DefaultService) validatePOSCheckoutLogic(ctx context.Context, p salePar
 	if msg == "" {
 		msg = "Checkout validation failed"
 	}
-	return apperr.Validation(msg)
+	return logicinvoke.Refused(ctx, posCheckoutValidateLogicKey, apperr.Validation(msg))
 }

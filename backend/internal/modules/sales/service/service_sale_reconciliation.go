@@ -349,7 +349,7 @@ func (s *DefaultService) reconcileSaleTotals(
 		return p, err
 	}
 
-	if err := s.validateSaleAccountCredit(ctx, p); err != nil {
+	if p, err = s.validateSaleAccountCredit(ctx, p); err != nil {
 		return p, err
 	}
 

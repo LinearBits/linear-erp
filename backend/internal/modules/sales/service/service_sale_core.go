@@ -381,16 +381,13 @@ func (s *DefaultService) resolveSaleTendersChecked(ctx context.Context, repo plu
 		return p, err
 	}
 	if resolved.AmountToAcct.IsPositive() && saleMinor(resolved, resolved.AmountToAcct.InexactFloat64()) != saleMinor(resolved, checked) {
-		if err := s.validateSaleAccountCredit(ctx, resolved); err != nil {
+		if resolved, err = s.validateSaleAccountCredit(ctx, resolved); err != nil {
 			return p, err
 		}
 	}
 	return resolved, nil
 }
 
-// saleCreatedPayload is the SaleCreated contract read by loyalty (customer_id,
-// net_amount) and commissions (sales_rep_id, else employee_id, net_amount). net_amount is
-// pre-tax, post-discount so rewards are not earned on tax collected.
 // saleDiscountPayload is what sale.discount.applied carries: the manual
 // discount, its share of the subtotal, and who approved it over the limit
 // (empty when it was within the cashier's own limit).
@@ -414,6 +411,9 @@ func saleDiscountPayload(p saleParams) map[string]any {
 	}
 }
 
+// saleCreatedPayload is the SaleCreated contract read by loyalty (customer_id,
+// net_amount, channel) and commissions (sales_rep_id, else employee_id, net_amount). net_amount is
+// pre-tax, post-discount so rewards are not earned on tax collected.
 func saleCreatedPayload(p saleParams) map[string]any {
 	net := p.Total.Sub(p.Tax)
 	if net.IsNegative() {
@@ -426,6 +426,7 @@ func saleCreatedPayload(p saleParams) map[string]any {
 		"discount":       p.Discount.InexactFloat64(),
 		"net_amount":     net.InexactFloat64(),
 		"payment_method": p.PaymentMethod,
+		"channel":        saleChannel(p),
 		"tip_amount":     p.TipAmount.InexactFloat64(),
 		"currency":       p.Currency,
 		"customer_id":    p.CustomerID,

@@ -31,7 +31,7 @@ func TestValidateSaleAccountCredit_RejectsOverLimit(t *testing.T) {
 		return r
 	}()}), newMockSaleStore(repo))
 
-	err := svc.(*DefaultService).validateSaleAccountCredit(ctx, saleParams{
+	_, err := svc.(*DefaultService).validateSaleAccountCredit(ctx, saleParams{
 		CustomerID:    "cust-1",
 		PaymentMethod: "account_credit",
 		Total:         decimal.NewFromInt(3000),
@@ -58,7 +58,7 @@ func TestValidateSaleAccountCredit_AllowsWithinLimit(t *testing.T) {
 		return r
 	}()}), newMockSaleStore(repo))
 
-	err := svc.(*DefaultService).validateSaleAccountCredit(ctx, saleParams{
+	_, err := svc.(*DefaultService).validateSaleAccountCredit(ctx, saleParams{
 		CustomerID:    "cust-1",
 		PaymentMethod: "account_credit",
 		Total:         decimal.NewFromInt(1000),

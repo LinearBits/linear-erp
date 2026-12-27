@@ -194,14 +194,17 @@ export function AmountForm({
               >
                 {(
                   [
-                    ['Owes now', account.owes],
-                    ['Credit limit', account.limit],
-                    ['Can still charge', account.left],
+                    ['Owes now', money(account.owes)],
+                    ['Credit limit', account.limit === null ? 'None' : money(account.limit)],
+                    [
+                      'Can still charge',
+                      account.left === null ? 'Your credit rule decides' : money(account.left),
+                    ],
                   ] as const
                 ).map(([label, value]) => (
                   <div key={label} className="contents">
                     <dt className="text-ink3">{label}</dt>
-                    <dd className="erp-num m-0 font-medium text-ink">{money(value)}</dd>
+                    <dd className="erp-num m-0 font-medium text-ink">{value}</dd>
                   </div>
                 ))}
               </dl>

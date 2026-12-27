@@ -29,7 +29,7 @@ type getRmaSourceRequest struct {
 }
 
 // rmaSource is the sale or invoice of a request, with what is left to return
-// of it, and the restocking fee the return policy asks for.
+// of it, and the restocking fee and outcome the return policy asks for.
 type rmaSource struct {
 	*plugincaps.ReturnDocument
 	RestockingFeePercent float64 `json:"restocking_fee_percent"`
@@ -42,6 +42,8 @@ func (s *Service) GetRmaSource(ctx context.Context, req getRmaSourceRequest) (*r
 	source := plugincaps.ReturnSource{SaleID: strings.TrimSpace(req.SaleID), InvoiceID: strings.TrimSpace(req.InvoiceID)}
 	out := &rmaSource{}
 	skip := ""
+	var terms rmaEligibilityResult
+	ruled := false
 	if id := strings.TrimSpace(req.ID); id != "" {
 		request, err := s.deps.CRUD.Get(ctx, rmatypes.EntityRmaRequest, id)
 		if err != nil {
@@ -53,6 +55,13 @@ func (s *Service) GetRmaSource(ctx context.Context, req getRmaSourceRequest) (*r
 		}
 		source, skip = requestSource(request), id
 		out.RestockingFeePercent, out.Resolution = policyTerms(request)
+		items, err := s.requestItems(ctx, id)
+		if err != nil {
+			return nil, err
+		}
+		if terms, ruled, err = s.askOwnRmaRule(ctx, request, items); err != nil {
+			return nil, err
+		}
 	}
 	port, err := s.salesPort(ctx)
 	if err != nil {
@@ -60,6 +69,9 @@ func (s *Service) GetRmaSource(ctx context.Context, req getRmaSourceRequest) (*r
 	}
 	if out.ReturnDocument, err = port.ReturnDocument(ctx, source); err != nil {
 		return nil, err
+	}
+	if ruled {
+		out.RestockingFeePercent, out.Resolution = terms.restockingFeePct, terms.outcome(out.ReturnDocument)
 	}
 	return out, s.lessOpenRequests(ctx, out.ReturnDocument, skip)
 }

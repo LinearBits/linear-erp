@@ -80,8 +80,8 @@ export type TenderEntry =
       readonly id: string;
       readonly method: 'account_credit';
       readonly amount: number;
-      /** What the customer's credit limit still leaves. */
-      readonly balance: number;
+      /** What the customer's credit limit still leaves; null when a credit rule decides that. */
+      readonly balance: number | null;
     };
 
 function isReferencedEntry(
@@ -174,7 +174,7 @@ export function summarizeTenders(
       }
       prepaid += amount;
     } else if (entry.method === 'account_credit') {
-      if (amount > m(entry.balance)) {
+      if (entry.balance !== null && amount > m(entry.balance)) {
         problems.push(`The credit limit leaves only ${formatAmount(entry.balance)}.`);
       }
       account += amount;

@@ -70,15 +70,16 @@ func (s *DefaultService) checkSaleTip(ctx context.Context, p saleParams) error {
 	if reason := ruleWords(trimLogicString(r.Output["reason"])); reason != "" {
 		because = ": " + reason
 	}
+	refuse := func(err error) error { return logicinvoke.Refused(ctx, tipsGuardPolicyLogicKey, err) }
 	if allowed, answered := logicinvoke.BoolOutput(r.Output, "allowed"); answered && !allowed {
-		return apperr.Validation("This tip cannot be taken" + because + ". Enter a smaller tip.")
+		return refuse(apperr.Validation("This tip cannot be taken" + because + ". Enter a smaller tip."))
 	}
 	if most, named := logicinvoke.FloatOutput(r.Output, "max_tip_pct"); named && pct > most+discountPctEpsilon {
-		return apperr.Validation(fmt.Sprintf("The tip is %s%% of the sale and at most %s%% is taken. Enter a smaller tip.", percentText(pct), percentText(most)))
+		return refuse(apperr.Validation(fmt.Sprintf("The tip is %s%% of the sale and at most %s%% is taken. Enter a smaller tip.", percentText(pct), percentText(most))))
 	}
 	needs, _ := logicinvoke.BoolOutput(r.Output, "requires_approval")
 	if needs && !(parkedOrderGuard{auth: s.auth}).posManager(ctx) {
-		return apperr.Forbidden("This tip needs a supervisor or a manager" + because + ". Enter a smaller tip, or let one of them complete the sale.")
+		return refuse(apperr.Forbidden("This tip needs a supervisor or a manager" + because + ". Enter a smaller tip, or let one of them complete the sale."))
 	}
 	return nil
 }

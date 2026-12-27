@@ -17,6 +17,8 @@ type posReturnPolicyResult struct {
 	RestockingFeePct float64
 	RejectionReason  string
 	UsedLogic        bool
+	// Own marks the answer of a rule the company wrote.
+	Own bool
 }
 
 const (
@@ -89,7 +91,7 @@ func evaluatePOSReturnPolicy(
 		return posReturnPolicyResult{Allowed: false, RestockingFeePct: -1, UsedLogic: true, RejectionReason: "return policy validation unavailable"}
 	}
 
-	out := posReturnPolicyResult{Allowed: true, RestockingFeePct: -1, UsedLogic: true}
+	out := posReturnPolicyResult{Allowed: true, RestockingFeePct: -1, UsedLogic: true, Own: r.Source.Own()}
 	if v, ok := r.Output["allowed"].(bool); ok {
 		out.Allowed = v
 	}

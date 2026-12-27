@@ -2,6 +2,7 @@ package service
 
 import (
 	"context"
+	"maps"
 	"strings"
 
 	"github.com/shopspring/decimal"
@@ -57,34 +58,34 @@ func (e *PromotionEngine) ApplyPromotions(
 	if err != nil {
 		return nil, err
 	}
-	matched, err := e.matchPromotions(ctx, in)
+	matched, policy, err := e.grantPromotions(ctx, in)
 	if err != nil {
 		return nil, err
 	}
 
-	applyPolicy := evaluatePromotionsApplyPolicy(
-		ctx,
-		matched.GoodsTotal,
-		req.Channel,
-		matched.CustomerGroupID,
-		float64(len(matched.Items)),
-	)
-	decimals := promotionDecimals(ctx, e.repo, in.CompanyID)
-	applied, totalDiscount := capPromotionDiscounts(matched, applyPolicy, int32(decimals))
-	cartTotal := decimal.NewFromFloat(matched.CartTotal).Round(int32(decimals))
+	decimals := int32(matched.decimals)
+	applied, totalDiscount := capPromotionDiscounts(matched, policy, decimals)
+	cut := "the other promotions already take off as much as this cart may get"
+	if len(applied) == 0 {
+		cut = "no promotion may take anything off this cart"
+	}
+	for _, p := range matched.Applied[len(applied):] {
+		matched.Rejected[p.PromotionID] = cut
+	}
+	maps.DeleteFunc(matched.Rejected, func(_, reason string) bool { return reason == promotionNotActive })
+	cartTotal := decimal.NewFromFloat(matched.CartTotal).Round(decimals)
 	return &types.ApplyPromotionsResponse{
 		Items:             matched.Items,
 		AppliedPromotions: applied,
 		TotalDiscount:     totalDiscount,
 		CartTotal:         cartTotal,
 		FinalTotal:        cartTotal.Sub(totalDiscount),
+		Rejected:          matched.Rejected,
+		LeftOut:           matched.leftOut,
 	}, nil
 }
 
 func capPromotionDiscounts(matched PromotionMatchResult, policy promotionsApplyPolicy, decimals int32) ([]types.PromotionMatch, decimal.Decimal) {
-	if !policy.AutoApply {
-		return nil, decimal.Zero
-	}
 	cap := decimal.NewFromFloat(matched.GoodsTotal).Round(decimals)
 	if policy.MaxTotalDiscountPct >= 0 {
 		rate := decimal.NewFromFloat(policy.MaxTotalDiscountPct).Shift(-2)

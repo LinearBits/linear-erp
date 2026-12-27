@@ -77,6 +77,17 @@ type ApplyPromotionsResponse struct {
 	TotalDiscount     decimal.Decimal  `json:"total_discount"`
 	CartTotal         decimal.Decimal  `json:"cart_total"`
 	FinalTotal        decimal.Decimal  `json:"final_total"`
+	// Rejected says, per active promotion that did not apply, why.
+	Rejected map[string]string `json:"rejected,omitempty"`
+	// LeftOut are the promotions the cart had but for a rule of the company's
+	// own, with the rule's reason: the person at the till is told.
+	LeftOut []PromotionLeftOut `json:"left_out,omitempty"`
+}
+
+type PromotionLeftOut struct {
+	PromotionID   string `json:"promotion_id"`
+	PromotionName string `json:"promotion_name"`
+	Reason        string `json:"reason"`
 }
 
 type PromotionMatch struct {

@@ -79,6 +79,7 @@ type agePolicy struct {
 	plugincaps.SalesPolicyPort
 	window int
 	banned string
+	own    bool
 }
 
 func (p agePolicy) EvaluateReturnPolicy(_ context.Context, saleAgeDays int, reason string, _ int, _ float64) plugincaps.ReturnPolicyResult {
@@ -86,7 +87,7 @@ func (p agePolicy) EvaluateReturnPolicy(_ context.Context, saleAgeDays int, reas
 	case p.banned != "" && reason == p.banned:
 		return plugincaps.ReturnPolicyResult{UsedLogic: true, RejectionReason: "Not returnable"}
 	case saleAgeDays > p.window:
-		return plugincaps.ReturnPolicyResult{UsedLogic: true, RejectionReason: "Return window expired"}
+		return plugincaps.ReturnPolicyResult{UsedLogic: true, Own: p.own, RejectionReason: "Come back within a month."}
 	}
 	return plugincaps.ReturnPolicyResult{UsedLogic: true, Allowed: true}
 }
@@ -137,5 +138,32 @@ func TestReturnWindowOverride_AppliesToAPublishedRule(t *testing.T) {
 	}
 	if out := validate(token(), "wrong_item"); out.Valid || out.ReasonCode != plugincaps.ReturnRefusalPolicy {
 		t.Fatalf("banned reason: valid=%v code=%q, want a policy refusal", out.Valid, out.ReasonCode)
+	}
+}
+
+// A rule of the company's own says in its own words why the goods come too
+// late. The platform's rule goes by the window in Settings, so that is named.
+func TestReturnWindowRefusal_TellsTheReasonOfTheCompanysRule(t *testing.T) {
+	repo := testutil.NewMockEntityRepository()
+	repo.Seed("Sale", map[string]any{
+		"id": "sale-old", "tenant_id": "t1", "company_id": "c1", "status": "completed",
+		"created_at": time.Now().AddDate(0, 0, -75).UTC().Format(time.RFC3339),
+		"items":      []any{map[string]any{"product_id": "p1", "quantity": 1.0, "unit_price": 10.0, "line_total": 10.0}},
+	})
+	ctx := tenant.WithScope(context.Background(),
+		tenant.Scope{TenantID: "t1", CompanyID: "c1", UserID: "u1", Role: "admin", BaseRoleType: "tenant_admin"})
+	const needs = "; override not applied: a manager or supervisor approval is required to override the return window"
+	for own, want := range map[bool]string{true: "Come back within a month", false: "return window of 60 days has expired"} {
+		e := NewReturnEngine(agePolicy{window: possettings.Defaults.ReturnWindowDays, own: own}, crudSalesLookup{repo: crud.NewCRUDPort(repo)},
+			roleByUserAuthz{authztest.RealAuthorizationPort(), nil})
+		out, err := e.ValidateReturn(ctx, plugincaps.ValidateReturnRequest{
+			SaleID: "sale-old", Reason: "late", Items: []plugincaps.ReturnItemItem{{ProductID: "p1", Quantity: 1}},
+		})
+		if err != nil {
+			t.Fatal(err)
+		}
+		if out.Valid || out.ReasonCode != plugincaps.ReturnRefusalWindowExpired || out.Reason != want+needs {
+			t.Fatalf("own %v: valid=%v code=%q %q, want %q", own, out.Valid, out.ReasonCode, out.Reason, want+needs)
+		}
 	}
 }

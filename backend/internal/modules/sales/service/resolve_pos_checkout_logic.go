@@ -33,22 +33,26 @@ func evaluatePOSCheckoutValidate(ctx context.Context, p saleParams, payments plu
 	)
 }
 
-// Where a sale checked out at a till was ordered, as the rule's channel input
-// names it. An order of the order desk is paid by deposits and invoices and
-// never comes through checkout.
+// Where a sale checked out at a till was ordered, as the channel input of the
+// rules names it. An order of the order desk is paid by deposits and invoices
+// and never comes through checkout.
 const (
 	checkoutChannelTill   = "pos"
 	checkoutChannelOnline = "web"
 )
 
+func saleChannel(p saleParams) string {
+	if p.OnlineOrderID != "" {
+		return checkoutChannelOnline
+	}
+	return checkoutChannelTill
+}
+
 // checkoutPayments tells the checkout rule where the sale was ordered and what
 // each payment method pays. Payments that do not add up are left out:
 // resolveSaleTendersChecked refuses them after the rule.
 func checkoutPayments(p saleParams, loyaltyRate float64) plugincaps.CheckoutPayments {
-	out := plugincaps.CheckoutPayments{Channel: checkoutChannelTill}
-	if p.OnlineOrderID != "" {
-		out.Channel = checkoutChannelOnline
-	}
+	out := plugincaps.CheckoutPayments{Channel: saleChannel(p)}
 	if paid, err := resolveSaleTenders(p, loyaltyRate); err == nil {
 		out.Amounts = make(map[string]float64, len(paid.Tenders))
 		for _, t := range paid.Tenders {

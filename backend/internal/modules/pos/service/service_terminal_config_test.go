@@ -6,6 +6,7 @@ import (
 
 	"github.com/LinearBits/linear-erp/internal/pkg/possettings"
 	apperr "github.com/LinearBits/linear-erp/internal/platform/errors"
+	"github.com/LinearBits/linear-erp/internal/platform/logicengine/runner"
 	"github.com/LinearBits/linear-erp/internal/platform/tenant"
 	"github.com/LinearBits/linear-erp/internal/testutil"
 )
@@ -91,4 +92,25 @@ func TestGetPosTerminalConfigCarriesCompanySettings(t *testing.T) {
 	if tenders["bank_transfer"] != true || tenders["mobile_payment"] != false || tenders["check"] != false {
 		t.Fatalf("accepted_tenders = %v, want only the bank transfer offered", tenders)
 	}
+
+	// The till is told whether a credit rule of the company's own decides who
+	// may buy on account.
+	t.Cleanup(func() { runner.Register(nil) })
+	for _, own := range []bool{false, true} {
+		runner.Register(creditRuleOwner{own: own})
+		out, err = svc.GetPosTerminalConfig(ctx, PosTerminalConfigRequest{RegisterID: "reg"})
+		if err != nil || out.CompanySettings["credit_rule"] != own {
+			t.Fatalf("credit_rule = %v, %v; want %v", out.CompanySettings["credit_rule"], err, own)
+		}
+	}
+}
+
+// creditRuleOwner is a company that wrote its own credit rule, or did not.
+type creditRuleOwner struct {
+	runner.Executor
+	own bool
+}
+
+func (c creditRuleOwner) Own(_ context.Context, key string) (bool, error) {
+	return c.own && key == "sales.credit_check", nil
 }

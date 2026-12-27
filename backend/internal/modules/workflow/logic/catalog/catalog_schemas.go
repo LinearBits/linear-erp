@@ -37,9 +37,10 @@ var promotionsStackPolicyInputSchema = json.RawMessage(`{
   "type": "object",
   "required": ["promo_count"],
   "properties": {
-    "promo_count": { "type": "number", "minimum": 0 },
-    "has_exclusive": { "type": "boolean" },
-    "total_discount_pct": { "type": "number", "minimum": 0 }
+    "promo_count": { "type": "number", "minimum": 0, "description": "How many promotions the cart qualifies for. The rule is asked from two on" },
+    "combination": { "type": "string", "enum": ["combinable", "not_combinable"], "description": "not_combinable when one of them is not marked to combine with other promotions. A cart like that is put to this rule only when a row names it, and otherwise gets the promotion that takes off the most" },
+    "has_exclusive": { "type": "boolean", "description": "True when one of them is a buy X, get Y promotion" },
+    "total_discount_pct": { "type": "number", "minimum": 0, "description": "What they take off together, in percent of the cart" }
   }
 }`)
 
@@ -47,8 +48,8 @@ var promotionsStackPolicyOutputSchema = json.RawMessage(`{
   "type": "object",
   "required": ["allowed"],
   "properties": {
-    "allowed": { "type": "boolean" },
-    "rejection_reason": { "type": "string" }
+    "allowed": { "type": "boolean", "description": "False leaves the cart the promotion that takes off the most" },
+    "rejection_reason": { "type": "string", "description": "Shown at the till with the promotions that are left out" }
   }
 }`)
 
@@ -100,11 +101,13 @@ var salesCreditCheckInputSchema = json.RawMessage(`{
   "required": ["customer_id", "order_total", "credit_limit", "open_balance"],
   "properties": {
     "customer_id": { "type": "string", "minLength": 1 },
-    "order_total": { "type": "number", "minimum": 0 },
-    "credit_limit": { "type": "number", "minimum": 0 },
-    "open_balance": { "type": "number", "minimum": 0 },
-    "available_credit": { "type": "number" },
-    "risk_tier": { "type": "string", "enum": ["low", "medium", "high"] }
+    "order_total": { "type": "number", "minimum": 0, "description": "What the order or the invoice comes to, or what a sale puts on the customer's account, in the company's currency" },
+    "credit_limit": { "type": "number", "minimum": 0, "description": "0 for a customer without a limit" },
+    "has_credit_limit": { "type": "boolean", "description": "False for a customer without a limit. Without a rule their orders pass and the till sells them nothing on account" },
+    "open_balance": { "type": "number", "minimum": 0, "description": "What the customer owes. For an order, with their confirmed orders that are not invoiced yet" },
+    "available_credit": { "type": "number", "description": "The limit less what they owe. Without a limit it is 0 less what they owe at the till, and as good as endless for an order" },
+    "risk_tier": { "type": "string", "enum": ["low", "medium", "high"], "description": "high when they owe 85% of their limit or more, or are of the type high_risk or delinquent. low for the types wholesale and preferred. Else medium" },
+    "overdue_days": { "type": "number", "minimum": 0, "description": "How many days their longest unpaid invoice is past its due date. 0 when none is late" }
   }
 }`)
 
@@ -112,48 +115,46 @@ var salesCreditCheckOutputSchema = json.RawMessage(`{
   "type": "object",
   "required": ["approved", "limit_remaining"],
   "properties": {
-    "approved": { "type": "boolean" },
-    "limit_remaining": { "type": "number" },
-    "rejection_reason": { "type": "string" }
+    "approved": { "type": "boolean", "description": "False refuses the charge at the till. An order waits for approval and an invoice for a supervisor, or they are refused if Settings, Sales & CRM says so" },
+    "limit_remaining": { "type": "number", "description": "What the customer can still have. It is shown when the answer is no. 0 shows the limit less what they owe" },
+    "rejection_reason": { "type": "string", "description": "Why not. The cashier reads it, and so does whoever approves the order" }
   }
 }`)
 
 var promotionsApplyInputSchema = json.RawMessage(`{
   "type": "object",
   "properties": {
-    "cart_total": { "type": "number", "minimum": 0 },
-    "channel": { "type": "string", "enum": ["pos", "web", "wholesale", "api"] },
-    "customer_group_id": { "type": "string" },
-    "customer_id": { "type": "string" },
-    "item_count": { "type": "number", "minimum": 0 },
+    "cart_total": { "type": "number", "minimum": 0, "description": "What the goods cost, before discounts and without gift cards" },
+    "channel": { "type": "string", "enum": ["pos", "web", "wholesale", "api"], "description": "pos for a sale at the till, web for an order from the online page. The others come from the promotion test and from integrations of your own" },
+    "customer_group": { "type": "string", "description": "The name of the customer's group as you wrote it. Empty without one", "examples": ["VIP"] },
+    "customer_group_id": { "type": "string", "description": "The record of the customer's group. customer_group is its name" },
+    "customer_id": { "type": "string", "description": "Empty for a walk-in customer" },
+    "item_count": { "type": "number", "minimum": 0, "description": "The number of lines in the cart" },
     "items": {
       "type": "array",
+      "description": "The lines of the cart, for a cell such as some($, #.sku == \"LAMP\")",
       "items": {
         "type": "object",
         "required": ["product_id", "quantity", "unit_price"],
         "properties": {
           "product_id": { "type": "string" },
           "variant_id": { "type": "string" },
+          "sku": { "type": "string" },
+          "name": { "type": "string" },
           "quantity": { "type": "number", "exclusiveMinimum": 0 },
           "unit_price": { "type": "number", "minimum": 0 }
         }
       }
     },
-    "coupons": { "type": "array", "items": { "type": "string" } }
+    "coupons": { "type": "array", "items": { "type": "string" }, "description": "The coupon codes that were entered, in capital letters" }
   }
 }`)
 
 var promotionsApplyOutputSchema = json.RawMessage(`{
   "type": "object",
-  "required": ["cart_total", "total_discount", "final_total"],
   "properties": {
-    "items": { "type": "array" },
-    "applied_promotions": { "type": "array" },
-    "total_discount": { "type": "number", "minimum": 0 },
-    "cart_total": { "type": "number", "minimum": 0 },
-    "final_total": { "type": "number", "minimum": 0 },
-    "max_total_discount_pct": { "type": "number", "minimum": 0 },
-    "auto_apply": { "type": "boolean" }
+    "max_total_discount_pct": { "type": "number", "minimum": 0, "description": "The most the promotions may take off together, in percent of the cart. Leave it empty for 50" },
+    "auto_apply": { "type": "boolean", "description": "False gives only the promotions whose own coupon code was entered. Leave it empty to give every promotion that fits" }
   }
 }`)
 

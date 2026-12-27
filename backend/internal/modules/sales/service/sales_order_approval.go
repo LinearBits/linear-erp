@@ -175,15 +175,19 @@ func (s *DefaultService) salesOrderApprovalReasons(ctx context.Context, order ma
 	if err != nil {
 		return nil, err
 	}
+	// Settings > Sales & CRM: the order waits for approval, or is refused.
+	if settings.CreditLimitAction == salessettings.CreditActionBlock {
+		if credit != "" {
+			return nil, logicinvoke.Refused(ctx, salesCreditCheckLogicKey, apperr.Validation("This order cannot be confirmed: "+credit))
+		}
+		if overdue != "" {
+			return nil, apperr.Validation("This order cannot be confirmed: " + overdue)
+		}
+	}
 	for _, reason := range []string{credit, overdue} {
-		if reason == "" {
-			continue
+		if reason != "" {
+			reasons = append(reasons, reason)
 		}
-		// Settings > Sales & CRM: the order waits for approval, or is refused.
-		if settings.CreditLimitAction == salessettings.CreditActionBlock {
-			return nil, apperr.Validation("This order cannot be confirmed: " + reason)
-		}
-		reasons = append(reasons, reason)
 	}
 	return reasons, nil
 }
@@ -195,47 +199,15 @@ func (s *DefaultService) salesOrderOverdueReason(ctx context.Context, order map[
 	if holdDays <= 0 || customerID == "" {
 		return "", nil
 	}
-	cutoff := now.AddDate(0, 0, -holdDays)
-	companyID := strings.TrimSpace(conv.AsString(order["company_id"]))
-	const pageSize int32 = 200
-	for offset := int32(0); ; offset += pageSize {
-		filter := map[string]any{
-			"customer_id": customerID, "invoice_type": "sales", "balance_due": map[string]any{"$gt": 0},
-			"__fields": []string{"id", "status", "due_at", "invoice_date", "created_at", "balance_due", "company_id"}, "__skip_total": true,
-		}
-		if companyID != "" {
-			filter["company_id"] = companyID
-		}
-		rows, _, err := s.Repo().List(ctx, "Invoice", filter, pageSize, offset)
-		if err != nil {
-			return "", err
-		}
-		for _, row := range rows {
-			switch strings.ToLower(strings.TrimSpace(conv.AsString(row["status"]))) {
-			case "draft", "cancelled", "canceled", "voided", "void", "paid":
-				continue
-			}
-			// An invoice without a due date (an on-account till sale) is due
-			// on its date, as the customer statement reads it.
-			due := conv.ToTime(row["due_at"])
-			if due.IsZero() {
-				due = conv.ToTime(row["invoice_date"])
-			}
-			if due.IsZero() {
-				due = conv.ToTime(row["created_at"])
-			}
-			if !due.IsZero() && due.Before(cutoff) {
-				name := strings.TrimSpace(conv.AsString(order["customer_name"]))
-				if name == "" {
-					name = "the customer"
-				}
-				return fmt.Sprintf("%s has an invoice more than %d days overdue", name, holdDays), nil
-			}
-		}
-		if len(rows) < int(pageSize) {
-			return "", nil
-		}
+	due, err := s.oldestUnpaidDue(ctx, customerID, strings.TrimSpace(conv.AsString(order["company_id"])))
+	if err != nil || due.IsZero() || !due.Before(now.AddDate(0, 0, -holdDays)) {
+		return "", err
 	}
+	name := strings.TrimSpace(conv.AsString(order["customer_name"]))
+	if name == "" {
+		name = "the customer"
+	}
+	return fmt.Sprintf("%s has an invoice more than %d days overdue", name, holdDays), nil
 }
 
 // salesOrderLineNets is each line as the customer pays it: less its own
@@ -355,8 +327,9 @@ func (s *DefaultService) refuseQuotationPrices(ctx context.Context, quote map[st
 	if err != nil || forbidden == "" {
 		return err
 	}
-	return apperr.Validation(forbidden + ". Change the price before you send the quotation, or raise a sales order, which can be approved.").
-		WithDetails(map[string]any{"reason": belowMinPriceCode})
+	return logicinvoke.Refused(ctx, minPriceGuardLogicKey,
+		apperr.Validation(forbidden+". Change the price before you send the quotation, or raise a sales order, which can be approved.").
+			WithDetails(map[string]any{"reason": belowMinPriceCode}))
 }
 
 // lockCustomer locks the customer for the rest of the caller's transaction,
@@ -374,7 +347,8 @@ func (s *DefaultService) lockCustomer(ctx context.Context, id string) error {
 // confirmed orders not invoiced yet (an order's invoice skips the limit, so a
 // run of orders each under it would otherwise add up past it), plus this one.
 // The customer row is locked so two orders confirmed at once are counted
-// one after the other.
+// one after the other. A rule of the company's own is asked about customers
+// without a limit too, and says why in its own words.
 func (s *DefaultService) salesOrderCreditReason(ctx context.Context, order map[string]any, d int) (string, error) {
 	customerID := conv.AsString(order["customer_id"])
 	if customerID == "" || s.customerLookup == nil {
@@ -390,15 +364,34 @@ func (s *DefaultService) salesOrderCreditReason(ctx context.Context, order map[s
 	if !customer.IsActive {
 		return "", apperr.Validation("This order cannot be confirmed: the customer is blocked or archived")
 	}
-	if customer.CreditLimit <= 0 {
+	own := ownRule(ctx, salesCreditCheckLogicKey)
+	if customer.CreditLimit <= 0 && !own {
 		return "", nil
 	}
-	committed, err := s.openSalesOrderTotal(ctx, customerID, conv.AsString(order["company_id"]), conv.AsString(order["id"]))
+	companyID, total := conv.AsString(order["company_id"]), conv.ToFloat64(order["total"])
+	committed, err := s.openSalesOrderTotal(ctx, customerID, companyID, conv.AsString(order["id"]))
 	if err != nil {
 		return "", err
 	}
+	if own {
+		rate, known, err := s.documentRate(ctx, order)
+		if err != nil {
+			return "", err
+		}
+		if known {
+			refusal, ruled, err := s.askOwnCreditRule(ctx, creditQuestion{
+				customer: customer, companyID: companyID, amount: total * rate, owes: customer.CreditUsed,
+				ordered: committed, withoutLimit: orderCreditWithoutLimit, decimals: d,
+			})
+			if ruled || err != nil {
+				return refusal, err
+			}
+		}
+		if customer.CreditLimit <= 0 {
+			return "", nil
+		}
+	}
 	owed := customer.CreditUsed + committed
-	total := conv.ToFloat64(order["total"])
 	check := evaluateSalesCreditCheck(ctx, customerID, total, customer.CreditLimit, owed,
 		customerCreditRiskTier(customer.CustomerType, owed, customer.CreditLimit))
 	if check.Approved {

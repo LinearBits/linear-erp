@@ -17,6 +17,7 @@ import (
 	"github.com/LinearBits/linear-erp/internal/platform/db"
 	"github.com/LinearBits/linear-erp/internal/platform/docpricing"
 	apperr "github.com/LinearBits/linear-erp/internal/platform/errors"
+	"github.com/LinearBits/linear-erp/internal/platform/logicinvoke"
 	"github.com/LinearBits/linear-erp/internal/platform/plugincaps"
 	"github.com/LinearBits/linear-erp/internal/platform/salessettings"
 	"github.com/LinearBits/linear-erp/internal/platform/tenant"
@@ -109,12 +110,16 @@ func (s *DefaultService) planLayaway(ctx context.Context, req types.LayawayQuote
 		return nil, err
 	}
 	if forbidden != "" {
-		return nil, apperr.Validation(forbidden + ". These goods cannot be set aside at this price. Sell them now, and a manager can approve it.")
+		return nil, logicinvoke.Refused(ctx, minPriceGuardLogicKey,
+			apperr.Validation(forbidden+". These goods cannot be set aside at this price. Sell them now, and a manager can approve it."))
 	}
 	plan.today = s.companyToday(ctx)
 	total := money.Round(conv.ToFloat64(plan.order["total"]), plan.decimals)
 	if total <= 0 {
 		return nil, apperr.Validation("There is nothing to pay for these goods.")
+	}
+	if err := s.refuseUnapprovedLayaway(ctx, pricing.Currency, total, plan.decimals); err != nil {
+		return nil, err
 	}
 	plan.quote = types.LayawayQuote{
 		Currency: pricing.Currency, Total: total, Tax: money.Round(conv.ToFloat64(plan.order["tax_amount"]), plan.decimals),
@@ -203,7 +208,8 @@ func (s *DefaultService) CreateLayaway(ctx context.Context, req types.CreateLaya
 func layawayDepositKey(key string) string { return "layaway:" + key }
 
 func (s *DefaultService) makeLayaway(ctx context.Context, port plugincaps.OrderDepositsPort, req types.CreateLayawayRequest, key string) (*types.Layaway, error) {
-	plan, err := s.planLayaway(ctx, types.LayawayQuoteRequest{
+	rulesCtx, decisions := logicinvoke.WithDecisions(ctx)
+	plan, err := s.planLayaway(rulesCtx, types.LayawayQuoteRequest{
 		RegisterID: req.RegisterID, SessionID: req.SessionID, CustomerID: req.CustomerID, Lines: req.Lines,
 	})
 	if err != nil {
@@ -232,7 +238,7 @@ func (s *DefaultService) makeLayaway(ctx context.Context, port plugincaps.OrderD
 	if err := s.lockCustomer(ctx, plan.till.CustomerID); err != nil {
 		return nil, err
 	}
-	order, err := s.setGoodsAside(ctx, plan, quote.FirstPayment, req.Notes)
+	order, err := s.setGoodsAside(ctx, plan, quote.FirstPayment, req.Notes, decisions.List())
 	if err != nil {
 		return nil, err
 	}
@@ -283,10 +289,11 @@ func layawayDay(asked string, today time.Time) (string, error) {
 }
 
 // setGoodsAside makes the sales order and holds its stock. The prices are the
-// shop's own and the goods stay until they are paid for, so nobody approves it
-// and it takes no credit; goods the shop does not have are refused, also when
-// orders may wait for stock.
-func (s *DefaultService) setGoodsAside(ctx context.Context, plan *layawayPlan, first float64, notes string) (map[string]any, error) {
+// shop's own and the goods stay until they are paid for, so it is not submitted
+// for approval and takes no credit; goods the shop does not have are refused,
+// also when orders may wait for stock. What the business rules decided about it
+// stays on the order.
+func (s *DefaultService) setGoodsAside(ctx context.Context, plan *layawayPlan, first float64, notes string, ruled []logicinvoke.Decision) (map[string]any, error) {
 	data := map[string]any{
 		"tenant_id": plan.till.TenantID, "company_id": plan.till.CompanyID, "customer_id": plan.till.CustomerID,
 		"items": plan.order["items"], "warehouse_id": orNil(plan.warehouse), "notes": strings.TrimSpace(notes),
@@ -307,7 +314,11 @@ func (s *DefaultService) setGoodsAside(ctx context.Context, plan *layawayPlan, f
 	if err != nil && !errors.Is(err, plugincaps.ErrCapabilityUnavailable) {
 		return nil, err
 	}
-	confirmed, err := s.Repo().Update(ctx, entitySalesOrder, id, map[string]any{"status": salesOrderConfirmed})
+	patch := map[string]any{"status": salesOrderConfirmed}
+	if raw, ok := logicinvoke.PayloadWithDecisions(created["raw_payload"], ruled); ok {
+		patch["raw_payload"] = raw
+	}
+	confirmed, err := s.Repo().Update(ctx, entitySalesOrder, id, patch)
 	if err != nil {
 		return nil, err
 	}

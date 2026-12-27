@@ -28,4 +28,11 @@ func TestSaleCreatedPayloadCarriesSubscriberContract(t *testing.T) {
 	if !events.IsCheckoutSale(got) {
 		t.Fatal("checkout payload must be marked so subscribers ignore generic creates")
 	}
+	if got["channel"] != "pos" {
+		t.Fatalf("a sale at the till was sold on %v", got["channel"])
+	}
+	p.OnlineOrderID = "order-1"
+	if online := saleCreatedPayload(p); online["channel"] != "web" {
+		t.Fatalf("an order from the online page was sold on %v", online["channel"])
+	}
 }

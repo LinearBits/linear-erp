@@ -27,7 +27,7 @@
             "type": "expression"
           },
           {
-            "field": "customer_group_id",
+            "field": "customer_group",
             "id": "inpGroup",
             "name": "Customer group",
             "type": "expression"
@@ -68,7 +68,7 @@
             "_id": "rule-vip",
             "inpTotal": "",
             "inpChannel": "",
-            "inpGroup": "== \"vip\"",
+            "inpGroup": "== \"VIP\"",
             "outMaxPct": "55",
             "outAuto": "true"
           },

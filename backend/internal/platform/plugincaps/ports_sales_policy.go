@@ -29,6 +29,8 @@ type ReturnPolicyResult struct {
 	RestockingFeePct float64
 	RejectionReason  string
 	UsedLogic        bool
+	// Own marks the answer of a rule the company wrote.
+	Own bool
 }
 
 // CheckoutValidateResult mirrors the POS checkout validation outcome.

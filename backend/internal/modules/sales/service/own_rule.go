@@ -3,6 +3,7 @@ package service
 import (
 	"context"
 	"log/slog"
+	"slices"
 	"strings"
 
 	"github.com/LinearBits/linear-erp/internal/platform/logging"
@@ -20,6 +21,18 @@ func ownRule(ctx context.Context, key string) bool {
 			slog.String("logic_key", key), logging.ErrorAttr(err))
 	}
 	return err == nil && own
+}
+
+// ownRuleNames reports whether such a rule says one of the texts. Naming a
+// value is how a company asks to decide on something its rule was not asked
+// about before.
+func ownRuleNames(ctx context.Context, key string, texts ...string) bool {
+	said, err := runner.OwnTexts(ctx, key)
+	if err != nil {
+		logging.InfraEvent(ctx, slog.LevelWarn, "sales.rule.read_failed",
+			slog.String("logic_key", key), logging.ErrorAttr(err))
+	}
+	return slices.ContainsFunc(texts, func(text string) bool { return slices.Contains(said, text) })
 }
 
 // ruleWords is a reason a rule gives, as part of a sentence: some rules answer

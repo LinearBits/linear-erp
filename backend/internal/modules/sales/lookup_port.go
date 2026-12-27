@@ -3,6 +3,7 @@ package sales
 import (
 	"context"
 	"errors"
+	"maps"
 
 	"github.com/shopspring/decimal"
 
@@ -49,6 +50,7 @@ func (policyPort) EvaluateReturnPolicy(ctx context.Context, saleAgeDays int, rea
 		RestockingFeePct: r.RestockingFeePct,
 		RejectionReason:  r.RejectionReason,
 		UsedLogic:        r.UsedLogic,
+		Own:              r.Own,
 	}
 }
 
@@ -118,11 +120,14 @@ func (p promotionsPort) MatchCartPromotions(ctx context.Context, input map[strin
 	if err != nil {
 		return nil, err
 	}
-	if len(req.Items) == 0 {
-		// The apply-policy call sends the cart's totals without its lines:
-		// nothing can match, and the policy table still needs the totals.
-		return map[string]any{
-			"items":              []map[string]any{},
+	// The table reads the rest of the cart too: what the rule was asked with
+	// stays, and the match adds to it.
+	out := map[string]any{"items": []map[string]any{}}
+	maps.Copy(out, input)
+	if service.CartIsMatched(ctx) || len(req.Items) == 0 {
+		// Nothing to match: the sale is matching this cart itself, or the rule
+		// is tried with totals alone.
+		maps.Copy(out, map[string]any{
 			"applied_promotions": []map[string]any{},
 			"total_discount":     0.0,
 			"cart_total":         toAdapterFloat(input["cart_total"]),
@@ -130,13 +135,18 @@ func (p promotionsPort) MatchCartPromotions(ctx context.Context, input map[strin
 			"channel":            req.Channel,
 			"customer_group_id":  conv.AsString(input["customer_group_id"]),
 			"customer_id":        req.CustomerID,
-		}, nil
+		})
+		return out, nil
 	}
 	matched, err := p.engine.MatchPromotionsForApply(ctx, req)
 	if err != nil {
 		return nil, err
 	}
-	return promotionContextFromMatch(matched), nil
+	maps.Copy(out, promotionContextFromMatch(matched))
+	if matched.CustomerGroupID == "" {
+		out["customer_group_id"] = conv.AsString(input["customer_group_id"])
+	}
+	return out, nil
 }
 
 func (p promotionsPort) ApplyPromotions(

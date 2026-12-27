@@ -20,6 +20,8 @@ type publishedRules struct {
 	source string
 	rules  map[string]func(input map[string]any) map[string]any
 	asked  map[string][]map[string]any
+	// texts are what the cells of a rule say, by key.
+	texts map[string][]string
 }
 
 func publish(t *testing.T, source string, rules map[string]func(input map[string]any) map[string]any) *publishedRules {
@@ -49,6 +51,13 @@ func (r *publishedRules) IsPublished(_ context.Context, key string) (bool, error
 
 func (r *publishedRules) Own(_ context.Context, key string) (bool, error) {
 	return r.rules[key] != nil && r.source != "platform", nil
+}
+
+func (r *publishedRules) OwnTexts(ctx context.Context, key string) ([]string, error) {
+	if own, _ := r.Own(ctx, key); !own {
+		return nil, nil
+	}
+	return r.texts[key], nil
 }
 
 // last is what the rule was asked the last time.

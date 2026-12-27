@@ -7,6 +7,7 @@ import (
 	"github.com/LinearBits/linear-erp/internal/pkg/possettings"
 	"github.com/LinearBits/linear-erp/internal/platform/crud"
 	apperr "github.com/LinearBits/linear-erp/internal/platform/errors"
+	"github.com/LinearBits/linear-erp/internal/platform/logicengine/runner"
 	"github.com/LinearBits/linear-erp/internal/platform/tenant"
 )
 
@@ -19,7 +20,8 @@ type PosTerminalConfigResponse struct {
 	// CompanySettings are the Settings → POS values the till applies itself
 	// (the server enforces them too): the manual discount cap of each till
 	// tier the company set, the payment methods the company takes, the
-	// service charge and the kitchen printers.
+	// service charge and the kitchen printers. credit_rule is true when a
+	// credit rule of the company's own decides who may buy on account.
 	CompanySettings map[string]any `json:"company_settings"`
 }
 
@@ -88,6 +90,11 @@ func (s *DefaultService) GetPosTerminalConfig(ctx context.Context, req PosTermin
 		return nil, s.LogInfraError(ctx, "terminal_config.pos_settings", err)
 	}
 	out := &PosTerminalConfigResponse{CompanySettings: tillCompanySettings(rules)}
+	// Checkout asks that rule itself, so a till that cannot tell goes on
+	// selling by the credit limit.
+	if own, err := runner.Own(ctx, "sales.credit_check"); err == nil {
+		out.CompanySettings["credit_rule"] = own
+	}
 	if len(rows) == 0 {
 		return out, nil
 	}

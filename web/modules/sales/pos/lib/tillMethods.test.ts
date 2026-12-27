@@ -13,4 +13,14 @@ describe('tillAccount', () => {
       tillAccount({ allow_credit: true, credit_limit: 100, account_balance: 120 }, 2)?.left,
     ).toBe(0);
   });
+
+  it('leaves the amount to the company’s own credit rule, also without a limit', () => {
+    expect(
+      tillAccount({ allow_credit: true, credit_limit: null, account_balance: 40 }, 2, true),
+    ).toEqual({ owes: 40, limit: null, left: null });
+    expect(
+      tillAccount({ allow_credit: true, credit_limit: 100, account_balance: 120 }, 2, true),
+    ).toEqual({ owes: 120, limit: 100, left: null });
+    expect(tillAccount({ allow_credit: false, credit_limit: 100 }, 2, true)).toBeNull();
+  });
 });

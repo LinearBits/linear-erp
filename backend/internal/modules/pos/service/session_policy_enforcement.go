@@ -7,6 +7,7 @@ import (
 
 	"github.com/LinearBits/linear-erp/internal/platform/approval"
 	apperr "github.com/LinearBits/linear-erp/internal/platform/errors"
+	"github.com/LinearBits/linear-erp/internal/platform/logicinvoke"
 	"github.com/LinearBits/linear-erp/internal/platform/tenant"
 )
 
@@ -29,7 +30,7 @@ func enforcePOSSessionOpenPolicy(
 		requireManager, msg = true, "A supervisor must approve an opening float this large."
 	}
 	policy := evaluatePOSSessionOpenPolicy(ctx, registerID, cashierID, cashierRole, openingFloat, rules)
-	return applyPOSSessionOpenPolicy(policy, requireManager, msg, registerID, openingFloat, approve)
+	return applyPOSSessionOpenPolicy(ctx, policy, requireManager, msg, registerID, openingFloat, approve)
 }
 
 // enforcePOSSessionReopenPolicy asks the company's own pos.session.open rule
@@ -47,26 +48,28 @@ func enforcePOSSessionReopenPolicy(
 	if !policy.Own {
 		return nil
 	}
-	return applyPOSSessionOpenPolicy(policy, false, "", registerID, openingFloat, approve)
+	return applyPOSSessionOpenPolicy(ctx, policy, false, "", registerID, openingFloat, approve)
 }
 
 func applyPOSSessionOpenPolicy(
+	ctx context.Context,
 	policy posSessionOpenPolicy,
 	requireManager bool,
 	msg, registerID string,
 	openingFloat float64,
 	approve func() (string, error),
 ) error {
+	byRule := false
 	if policy.UsedLogic {
 		if !policy.Allowed {
 			msg := policy.RejectionReason
 			if msg == "" {
 				msg = "Session open is not allowed"
 			}
-			return apperr.Validation(msg)
+			return logicinvoke.Refused(ctx, posSessionOpenLogicKey, apperr.Validation(msg))
 		}
 		if policy.RequireManager && !requireManager {
-			requireManager, msg = true, policy.RejectionReason
+			requireManager, byRule, msg = true, true, policy.RejectionReason
 		}
 	}
 	if !requireManager {
@@ -81,12 +84,16 @@ func applyPOSSessionOpenPolicy(
 			msg = "Manager approval required to open session"
 		}
 		// The reason marker lets the POS ask for a manager approval and retry.
-		return apperr.Validation(msg).WithDetails(map[string]any{
+		refusal := apperr.Validation(msg).WithDetails(map[string]any{
 			"reason":          sessionOpenApprovalRequiredReason,
 			"approval_action": approval.ActionOpenSession,
 			"resource_id":     registerID,
 			"amount":          openingFloat,
 		})
+		if byRule {
+			return logicinvoke.Refused(ctx, posSessionOpenLogicKey, refusal)
+		}
+		return refusal
 	}
 	return nil
 }
@@ -124,14 +131,15 @@ func enforcePOSSessionCloseAmounts(ctx context.Context, sessionID string, rules 
 		if attempt.forced {
 			details["approval_action"] = approval.ActionForceCloseSession
 		}
-		return "", apperr.Validation(msg).WithDetails(details)
+		return "", logicinvoke.Refused(ctx, posSessionCloseLogicKey, apperr.Validation(msg).WithDetails(details))
 	}
 	if policy.RequireRecount && !attempt.recountConfirmed {
 		msg := policy.RejectionReason
 		if msg == "" {
 			msg = "Cash recount required before closing session"
 		}
-		return "", apperr.Validation(msg).WithDetails(map[string]any{"reason": sessionCloseRecountRequiredReason})
+		return "", logicinvoke.Refused(ctx, posSessionCloseLogicKey,
+			apperr.Validation(msg).WithDetails(map[string]any{"reason": sessionCloseRecountRequiredReason}))
 	}
 	return policy.warning(), nil
 }

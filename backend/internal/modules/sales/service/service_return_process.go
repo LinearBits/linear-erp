@@ -153,7 +153,12 @@ func (s *DefaultService) ProcessReturn(ctx context.Context, req ProcessReturnReq
 			return err
 		}
 		if !validation.Valid {
-			return returnRefusalError(validation)
+			refusal := returnRefusalError(validation)
+			switch validation.ReasonCode {
+			case plugincaps.ReturnRefusalPolicy, plugincaps.ReturnRefusalWindowExpired:
+				return logicinvoke.Refused(txCtx, posReturnPolicyLogicKey, refusal)
+			}
+			return refusal
 		}
 		refund, valid := conv.AsFloat64(validation.NetRefund)
 		if !valid || refund < 0 {

@@ -230,10 +230,10 @@ export function PaymentSheet({
   const exchangeRemaining = exchangeCredit
     ? roundMoney(Math.max(0, exchangeCredit.amount - summary.exchangeCredit), decimals)
     : 0;
-  const accountRemaining = roundMoney(
-    Math.max(0, (account?.left ?? 0) - summary.account),
-    decimals,
-  );
+  /** Null when the company's own credit rule decides at checkout. */
+  const accountLeft = account ? account.left : 0;
+  const accountRemaining =
+    accountLeft === null ? null : roundMoney(Math.max(0, accountLeft - summary.account), decimals);
   /** The most this way can still pay: left empty, the amount is this. */
   const suggested =
     method === 'store_credit'
@@ -241,7 +241,7 @@ export function PaymentSheet({
       : method === 'exchange_credit'
         ? Math.min(leftForStored, exchangeRemaining)
         : method === 'account_credit'
-          ? Math.min(leftForStored, accountRemaining)
+          ? Math.min(leftForStored, accountRemaining ?? leftForStored)
           : left;
 
   const add = (entry: TenderEntry) => {
@@ -264,7 +264,7 @@ export function PaymentSheet({
         amount: pointsValue(n, loyalty.rate, decimals),
       });
     }
-    if (method === 'account_credit' && accountRemaining <= 0) {
+    if (method === 'account_credit' && accountRemaining !== null && accountRemaining <= 0) {
       return setProblem('This customer has used all of their credit limit.');
     }
     const value = amount.trim() === '' ? suggested : parseAmount(amount, decimals);
@@ -304,13 +304,13 @@ export function PaymentSheet({
       return add({ id: nextTenderId(), method: 'card', amount: value, reference });
     }
     if (method === 'account_credit') {
-      if (value > accountRemaining) {
+      if (accountRemaining !== null && value > accountRemaining) {
         return setProblem(`The credit limit leaves only ${money(accountRemaining)}.`);
       }
       if (value > leftForStored) {
         return setProblem(`The account can take at most ${money(leftForStored)}.`);
       }
-      return add({ id: nextTenderId(), method, amount: value, balance: account?.left ?? 0 });
+      return add({ id: nextTenderId(), method, amount: value, balance: accountLeft });
     }
     if (isReferenced(method)) {
       if (!reference.trim()) return setProblem(REFERENCE_MISSING[method]);

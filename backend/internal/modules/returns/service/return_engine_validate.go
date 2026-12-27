@@ -156,7 +156,11 @@ func (e *ReturnEngine) ValidateReturn(ctx context.Context, req plugincaps.Valida
 				return invalidReturn(saleID, plugincaps.ReturnRefusalPolicy, rejectReason), nil
 			}
 			var refusal *plugincaps.ValidateReturnResponse
-			returnWindowDays, windowOverriddenBy, refusal, err = e.overrideReturnWindow(ctx, req, resolved, saleID, saleAgeDays, now, rules.ReturnWindowDays)
+			expired := returnWindowExpired(rules.ReturnWindowDays)
+			if policy.Own && policy.RejectionReason != "" {
+				expired = strings.TrimRight(policy.RejectionReason, ".")
+			}
+			returnWindowDays, windowOverriddenBy, refusal, err = e.overrideReturnWindow(ctx, req, resolved, saleID, saleAgeDays, now, rules.ReturnWindowDays, expired)
 			if err != nil || refusal != nil {
 				return refusal, err
 			}
@@ -167,7 +171,7 @@ func (e *ReturnEngine) ValidateReturn(ctx context.Context, req plugincaps.Valida
 		policy.RestockingFeePct = changeOfMindFeePct(rules, reason, saleAgeDays)
 		if saleAgeDays > returnWindowDays {
 			var refusal *plugincaps.ValidateReturnResponse
-			returnWindowDays, windowOverriddenBy, refusal, err = e.overrideReturnWindow(ctx, req, resolved, saleID, saleAgeDays, now, returnWindowDays)
+			returnWindowDays, windowOverriddenBy, refusal, err = e.overrideReturnWindow(ctx, req, resolved, saleID, saleAgeDays, now, returnWindowDays, returnWindowExpired(returnWindowDays))
 			if err != nil || refusal != nil {
 				return refusal, err
 			}
@@ -282,9 +286,14 @@ func isReturnPreview(ctx context.Context) bool {
 	return preview
 }
 
+func returnWindowExpired(days int) string {
+	return fmt.Sprintf("return window of %d days has expired", days)
+}
+
 // overrideReturnWindow spends a return_window_override approval for this sale
 // once its window has expired: it extends the window to the requested days,
-// or waives it when none are requested.
+// or waives it when none are requested. expired says what stands in the way:
+// the window, or the company's own rule in its own words.
 func (e *ReturnEngine) overrideReturnWindow(
 	ctx context.Context,
 	req plugincaps.ValidateReturnRequest,
@@ -293,6 +302,7 @@ func (e *ReturnEngine) overrideReturnWindow(
 	saleAgeDays int,
 	now time.Time,
 	windowDays int,
+	expired string,
 ) (int, string, *plugincaps.ValidateReturnResponse, error) {
 	refused := ""
 	token := strings.TrimSpace(req.ApprovalToken)
@@ -339,8 +349,7 @@ func (e *ReturnEngine) overrideReturnWindow(
 			return windowDays, claims.ApproverUserID, nil, nil
 		}
 	}
-	out := invalidReturn(saleID, plugincaps.ReturnRefusalWindowExpired,
-		fmt.Sprintf("return window of %d days has expired; override not applied: %s", windowDays, refused))
+	out := invalidReturn(saleID, plugincaps.ReturnRefusalWindowExpired, expired+"; override not applied: "+refused)
 	out.ReturnWindowDays = windowDays
 	return windowDays, "", out, nil
 }

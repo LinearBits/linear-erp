@@ -391,7 +391,7 @@ func ExtendedLogicCatalog() []Entry {
 		{
 			Key:            "rma.eligibility_policy",
 			Title:          "RMA eligibility policy",
-			Description:    "Determine whether an RMA request is eligible, its restocking fee percent, and preferred resolution by age, condition, and reason.",
+			Description:    "Whether goods may be sent back, the restocking fee, and how the return should end, by age, condition and reason. Asked when a request is submitted. Your own version is asked again when it is approved and when it is settled, for what arrived. The built-in version is an example: it only suggests, and does not know how old the purchase is. Goods of a till sale keep to the POS return policy as well.",
 			Module:         "rma",
 			Kind:           "logic",
 			Representation: "table",
@@ -399,22 +399,24 @@ func ExtendedLogicCatalog() []Entry {
   "type": "object",
   "required": ["days_since_purchase"],
   "properties": {
-    "days_since_purchase": { "type": "number", "minimum": 0 },
-    "item_count": { "type": "number", "minimum": 0 },
-    "total_amount": { "type": "number", "minimum": 0 },
-    "reason_code": { "type": "string" },
-    "item_condition": { "type": "string" }
+    "days_since_purchase": { "type": "number", "minimum": 0, "description": "Days from the sale or invoice to the day the customer asked. 0 for a request that names neither" },
+    "purchase_known": { "type": "boolean", "description": "False for a request that names no sale or invoice" },
+    "item_count": { "type": "number", "minimum": 0, "description": "How many different goods" },
+    "total_amount": { "type": "number", "minimum": 0, "description": "What the goods were sold for" },
+    "reason": { "type": "string", "description": "The reason as it was typed" },
+    "reason_code": { "type": "string", "description": "defective when the reason names a defect or the goods are defective, else empty. For other reasons, look for a word in the reason" },
+    "item_condition": { "type": "string", "description": "new, opened, damaged or defective. When goods differ: damaged, then opened, then defective", "examples": ["new", "opened", "damaged", "defective"] }
   }
 }`),
 			OutputSchema: json.RawMessage(`{
   "type": "object",
   "required": ["allowed"],
   "properties": {
-    "allowed": { "type": "boolean" },
-    "restocking_fee_pct": { "type": "number", "minimum": 0 },
-    "auto_approve": { "type": "boolean" },
-    "resolution": { "type": "string" },
-    "reason": { "type": "string" }
+    "allowed": { "type": "boolean", "description": "False refuses the request. Once the goods are here, a supervisor or a manager can still settle it" },
+    "restocking_fee_pct": { "type": "number", "minimum": 0, "description": "Kept from what is given back. Under your own version only a supervisor or a manager can lower it" },
+    "auto_approve": { "type": "boolean", "description": "True approves the request as it is submitted" },
+    "resolution": { "type": "string", "description": "How the return should end: refund, store_credit, credit_note or replacement. Under your own version only a supervisor or a manager can pay money back instead, and deny refuses the request", "examples": ["refund", "store_credit", "credit_note", "replacement", "deny"] },
+    "reason": { "type": "string", "description": "Shown on the request, and to whoever is refused" }
   }
 }`),
 		},

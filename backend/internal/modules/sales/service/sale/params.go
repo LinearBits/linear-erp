@@ -58,7 +58,10 @@ type Params struct {
 	// SalesRepID is the employee named as having sold it; empty, the cashier did.
 	SalesRepID   string
 	AmountToAcct decimal.Decimal
-	TipAmount    decimal.Decimal
+	// CreditRuledAt is what the customer owed when the company's own credit
+	// rule let AmountToAcct through; nil when their credit limit decides.
+	CreditRuledAt *float64
+	TipAmount     decimal.Decimal
 	// Tenders are the server-resolved tender lines (net of change) summing to
 	// Total+TipAmount; nil until resolveSaleTenders runs.
 	Tenders []Tender

@@ -13,6 +13,7 @@ import (
 	"github.com/LinearBits/linear-erp/internal/platform/approval"
 	apperr "github.com/LinearBits/linear-erp/internal/platform/errors"
 	"github.com/LinearBits/linear-erp/internal/platform/logging"
+	"github.com/LinearBits/linear-erp/internal/platform/logicinvoke"
 	"github.com/LinearBits/linear-erp/internal/platform/plugincaps"
 	"github.com/LinearBits/linear-erp/internal/platform/tenant"
 )
@@ -100,14 +101,24 @@ func (s *DefaultService) enforceSaleDiscountAuthority(
 	overLimit := !unlimited && !(withinDiscountCap(p, serverSubtotal, effectiveDiscount, limits.MaxDiscountPercent) &&
 		maxLinePct <= limits.MaxDiscountPercent+discountPctEpsilon)
 
+	// rules are those that may have held the sale, by key.
+	var rules []string
 	// A line below its product's minimum price always needs a manager.
 	why := minPriceBreachTexts(floorBreaches, "would sell below its minimum price; it needs approval")
-	why = append(why, overringHolds(ctx, p, posRules, effectiveDiscount)...)
+	if len(ownMinPriceBreaches(floorBreaches)) > 0 {
+		rules = append(rules, minPriceGuardLogicKey)
+	}
+	if holds := overringHolds(ctx, p, posRules, effectiveDiscount); len(holds) > 0 {
+		why, rules = append(why, holds...), append(rules, posOverringPolicyLogicKey)
+	}
 	if effectiveDiscount > 0 {
 		// Over the cap: the tenant's published discount-approval logic may
 		// approve it; otherwise a manager approves this sale's manual discount
 		// with an approval token bound to the session and the amount.
 		reason, held := discountRuleHold(ctx, limits, role, discountPct, p.Total.InexactFloat64(), overLimit)
+		if held {
+			rules = append(rules, salesDiscountApprovalLogicKey)
+		}
 		switch {
 		case reason != "":
 			why = append(why, reason)
@@ -122,7 +133,11 @@ func (s *DefaultService) enforceSaleDiscountAuthority(
 	if len(why) == 0 {
 		return "", nil
 	}
-	return s.consumeDiscountApproval(ctx, p, posRules, serverSubtotal, effectiveDiscount, discountPct, strings.Join(why, ". "))
+	approvedBy, err = s.consumeDiscountApproval(ctx, p, posRules, serverSubtotal, effectiveDiscount, discountPct, strings.Join(why, ". "))
+	if len(rules) > 0 && p.DiscountApprovalToken == "" {
+		err = logicinvoke.Refused(ctx, rules[0], err)
+	}
+	return approvedBy, err
 }
 
 // discountNeedsManager is said when a company's rule holds a discount and

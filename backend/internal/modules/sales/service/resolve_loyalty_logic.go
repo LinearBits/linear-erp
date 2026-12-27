@@ -54,14 +54,14 @@ func validateLoyaltyRedemption(ctx context.Context, repo plugincaps.CRUDPort, p 
 		return nil
 	}
 	if r.Error != "" || len(r.Output) == 0 {
-		return apperr.Validation("loyalty redemption check unavailable")
+		return logicinvoke.Refused(ctx, loyaltyValidateRedemptionLogicKey, apperr.Validation("loyalty redemption check unavailable"))
 	}
 	if valid, ok := r.Output["valid"].(bool); ok && !valid {
 		reason := trimLogicString(r.Output["reason"])
 		if reason == "" {
 			reason = "this points redemption is not allowed"
 		}
-		return apperr.Validation(reason)
+		return logicinvoke.Refused(ctx, loyaltyValidateRedemptionLogicKey, apperr.Validation(reason))
 	}
 	return nil
 }

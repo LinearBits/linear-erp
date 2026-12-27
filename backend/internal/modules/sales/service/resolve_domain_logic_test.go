@@ -45,7 +45,7 @@ func TestEvaluatePromotionStackPolicy_BlocksExclusiveStack(t *testing.T) {
 		{PromotionID: "p1", Type: "buy_x_get_y", Discount: decimal.NewFromInt(10)},
 		{PromotionID: "p2", Type: "percentage", Discount: decimal.NewFromInt(5)},
 	}
-	out := evaluatePromotionStackPolicy(ctx, 100, applied)
+	out := evaluatePromotionStackPolicy(ctx, 100, applied, promotionsCombinable)
 	if out.Allowed {
 		t.Fatal("expected stack to be blocked")
 	}

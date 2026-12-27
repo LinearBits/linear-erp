@@ -108,19 +108,19 @@ func TestApplyPromotionStacking(t *testing.T) {
 	applied := []types.PromotionMatch{match("a", 5), match("b", 8)}
 
 	rejected := map[string]string{}
-	got := applyPromotionStacking(context.Background(), 100, applied, map[string]bool{"a": true, "b": true}, rejected)
+	got, _ := applyPromotionStacking(context.Background(), 100, applied, map[string]bool{"a": true, "b": true}, rejected)
 	if len(got) != 2 || len(rejected) != 0 {
 		t.Fatalf("stackable promotions must combine: %v %v", got, rejected)
 	}
 
 	rejected = map[string]string{}
-	got = applyPromotionStacking(context.Background(), 100, applied, map[string]bool{"a": true, "b": false}, rejected)
+	got, _ = applyPromotionStacking(context.Background(), 100, applied, map[string]bool{"a": true, "b": false}, rejected)
 	if len(got) != 1 || got[0].PromotionID != "b" || rejected["a"] == "" {
 		t.Fatalf("a non-stackable promotion keeps only the best: %v %v", got, rejected)
 	}
 
 	rejected = map[string]string{}
-	got = applyPromotionStacking(context.Background(), 100, applied[:1], map[string]bool{}, rejected)
+	got, _ = applyPromotionStacking(context.Background(), 100, applied[:1], map[string]bool{}, rejected)
 	if len(got) != 1 || len(rejected) != 0 {
 		t.Fatalf("a single promotion always applies: %v %v", got, rejected)
 	}

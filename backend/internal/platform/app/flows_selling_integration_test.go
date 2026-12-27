@@ -155,6 +155,15 @@ func (f sellingFlow) says(what string, got answer, status int, words string) ans
 	return got
 }
 
+// because checks which rule of the company a refusal leads to, "" for none.
+func (f sellingFlow) because(key string, refusal answer) answer {
+	f.t.Helper()
+	if named, _ := refusal.details["rule"].(string); named != key {
+		f.t.Fatalf("%q names the rule %q, want %q", refusal.message, named, key)
+	}
+	return refusal
+}
+
 // asks checks that somebody else has to approve a sale, and why.
 func (f sellingFlow) asks(what string, got answer, why string) answer {
 	f.t.Helper()
@@ -181,13 +190,13 @@ func (f sellingFlow) openRule() {
 		{`> 50`, `"cashier"`, `false`, `false`, `"Start with 50 or less"`},
 		{``, ``, `true`, `false`, ``},
 	}})
-	f.says("open it again under the rule", f.startShift(newcomer, register, 100), http.StatusUnprocessableEntity, "Start with 50 or less")
+	f.because(key, f.says("open it again under the rule", f.startShift(newcomer, register, 100), http.StatusUnprocessableEntity, "Start with 50 or less"))
 	if !isClosed() {
 		f.t.Fatal("the register was opened although the rule refused it")
 	}
 	another := f.as("cashier")
 	theirs := f.till(another)
-	f.says("start a shift under the rule", f.startShift(another, theirs, 100), http.StatusUnprocessableEntity, "Start with 50 or less")
+	f.because(key, f.says("start a shift under the rule", f.startShift(another, theirs, 100), http.StatusUnprocessableEntity, "Start with 50 or less"))
 	f.takes("start a shift the rule allows", f.startShift(another, theirs, 50))
 
 	f.turnOff(key)
@@ -236,7 +245,7 @@ func (f sellingFlow) closeRule() {
 		},
 	})
 	who, session = shift()
-	first := f.says("the first count", count(who, session, 98, false), http.StatusUnprocessableEntity, "Count it again")
+	first := f.because(key, f.says("the first count", count(who, session, 98, false), http.StatusUnprocessableEntity, "Count it again"))
 	if first.details["reason"] != "recount_required" || status(session) != "open" {
 		f.t.Fatalf("a recount: %v, the session is %v", first.details, status(session))
 	}
@@ -251,7 +260,7 @@ func (f sellingFlow) closeRule() {
 		f.t.Fatalf("a warning about nothing: %v", exact.data["warning"])
 	}
 	_, session = shift()
-	held := f.says("a forced close under the rule", force(session, nil), http.StatusUnprocessableEntity, "Count the drawer with the cashier")
+	held := f.because(key, f.says("a forced close under the rule", force(session, nil), http.StatusUnprocessableEntity, "Count the drawer with the cashier"))
 	if held.details["approval_action"] != "force_close_session" || status(session) != "open" {
 		f.t.Fatalf("a forced close asks for %v, the session is %v", held.details, status(session))
 	}
@@ -280,10 +289,10 @@ func (f sellingFlow) checkoutRule() {
 			{``, ``, ``, ``, `true`, ``},
 		},
 	})
-	f.says("60 in cash under the rule", f.ring(f.cashier, split(60)), http.StatusUnprocessableEntity, "Take no more than 50 in cash beside a card")
+	f.because(key, f.says("60 in cash under the rule", f.ring(f.cashier, split(60)), http.StatusUnprocessableEntity, "Take no more than 50 in cash beside a card"))
 	f.takes("40 in cash and 60 by card", f.ring(f.cashier, split(40)))
 	f.takes("all of it in cash", f.ring(f.cashier, nil))
-	f.says("a card sale to nobody", f.ring(f.cashier, map[string]any{"payment_method": "card"}), http.StatusUnprocessableEntity, "Name the customer of a card sale")
+	f.because(key, f.says("a card sale to nobody", f.ring(f.cashier, map[string]any{"payment_method": "card"}), http.StatusUnprocessableEntity, "Name the customer of a card sale"))
 	f.takes("a card sale to a customer", f.ring(f.cashier, map[string]any{"payment_method": "card", "customer_id": f.customer}))
 	// The till asks before it takes the money, with the same amounts.
 	asked := f.takes("the till asks", f.cashier.do(f.first, "evaluatePosCheckoutValidate", map[string]any{
@@ -314,7 +323,7 @@ func (f sellingFlow) returnRule() {
 		{`"damaged"`, `false`, `0`, `"The carrier pays for this"`},
 		{``, `true`, `0`, ``},
 	}})
-	f.says("a damaged lamp under the rule", giveBack("Damaged in transit"), http.StatusUnprocessableEntity, "The carrier pays for this")
+	f.because(key, f.says("a damaged lamp under the rule", giveBack("Damaged in transit"), http.StatusUnprocessableEntity, "The carrier pays for this"))
 	f.takes("a lamp that does not work", giveBack("Defective"))
 
 	f.turnOff(key)
@@ -332,9 +341,9 @@ func (f sellingFlow) overringRule() {
 	}})
 	f.takes("a small change of price", f.ring(f.cashier, f.off(5, true, nil)))
 	f.takes("a small discount", f.ring(f.cashier, f.off(6, false, nil)))
-	f.asks("a larger discount", f.ring(f.cashier, f.off(8, false, nil)), "a manager has to approve this discount")
-	f.asks("a new price of the administrator", f.ring(f.flowCompany, f.off(8, true, nil)), "Sara sets the prices")
-	refusal := f.asks("a new price", f.ring(f.cashier, f.off(8, true, nil)), "Sara sets the prices")
+	f.because(key, f.asks("a larger discount", f.ring(f.cashier, f.off(8, false, nil)), "a manager has to approve this discount"))
+	f.because(key, f.asks("a new price of the administrator", f.ring(f.flowCompany, f.off(8, true, nil)), "Sara sets the prices"))
+	refusal := f.because(key, f.asks("a new price", f.ring(f.cashier, f.off(8, true, nil)), "Sara sets the prices"))
 	f.takes("a new price Sara approved", f.ring(f.cashier, f.off(8, true, f.approved(f.cashier, refusal))))
 
 	f.turnOff(key)
@@ -364,7 +373,7 @@ func (f sellingFlow) discountRule() {
 	const key = "sales.discount_approval"
 	overLimit := "a 15% discount is over your 10% limit; it needs approval"
 	f.takes("5% off without a rule", f.ring(f.cashier, f.off(5, false, nil)))
-	f.asks("15% off without a rule", f.ring(f.cashier, f.off(15, false, nil)), overLimit)
+	f.because("", f.asks("15% off without a rule", f.ring(f.cashier, f.off(15, false, nil)), overLimit))
 	f.confirmed("an order with 5% off without a rule", f.order(100, 5), "confirmed", "")
 	// The discount sheet says beforehand whether somebody has to approve.
 	hint := func(pct float64) map[string]any {
@@ -386,15 +395,15 @@ func (f sellingFlow) discountRule() {
 	}})
 	f.takes("2% off", f.ring(f.cashier, f.off(2, false, nil)))
 	f.takes("15% off, which the rule allows a cashier", f.ring(f.cashier, f.off(15, false, nil)))
-	f.asks("5% off by the administrator", f.ring(f.flowCompany, f.off(5, false, nil)), "More than 3% off takes two people")
-	refusal := f.asks("5% off by the cashier", f.ring(f.cashier, f.off(5, false, nil)), "More than 3% off takes two people")
+	f.because(key, f.asks("5% off by the administrator", f.ring(f.flowCompany, f.off(5, false, nil)), "More than 3% off takes two people"))
+	refusal := f.because(key, f.asks("5% off by the cashier", f.ring(f.cashier, f.off(5, false, nil)), "More than 3% off takes two people"))
 	f.takes("5% off, approved", f.ring(f.cashier, f.off(5, false, f.approved(f.cashier, refusal))))
 	f.confirmed("an order with 5% off", f.order(100, 5), "pending_approval", "More than 3% off takes two people")
 	f.confirmed("an order with 2% off", f.order(100, 2), "confirmed", "")
 
 	f.turnOff(key)
 	f.takes("5% off after the rule", f.ring(f.cashier, f.off(5, false, nil)))
-	f.asks("15% off after the rule", f.ring(f.cashier, f.off(15, false, nil)), overLimit)
+	f.because("", f.asks("15% off after the rule", f.ring(f.cashier, f.off(15, false, nil)), overLimit))
 	f.confirmed("an order with 5% off after the rule", f.order(100, 5), "confirmed", "")
 }
 
@@ -430,16 +439,16 @@ func (f sellingFlow) minPriceRule() {
 		{``, `true`, ``, ``},
 	}})
 	f.takes("8 off", f.ring(f.cashier, f.off(8, false, nil)))
-	f.asks("30 off by the administrator", f.ring(f.flowCompany, f.off(30, false, nil)), "Lamp: Never under 75")
-	refusal := f.asks("20 off, under the floor of the rule", f.ring(f.flowCompany, f.off(20, false, nil)), "Lamp would sell below its minimum price; it needs approval")
+	f.because(key, f.asks("30 off by the administrator", f.ring(f.flowCompany, f.off(30, false, nil)), "Lamp: Never under 75"))
+	refusal := f.because(key, f.asks("20 off, under the floor of the rule", f.ring(f.flowCompany, f.off(20, false, nil)), "Lamp would sell below its minimum price; it needs approval"))
 	f.takes("20 off, approved", f.ring(f.flowCompany, f.off(20, false, f.approved(f.flowCompany, refusal))))
 	f.confirmed("an order at 70", f.order(70, 0), "pending_approval", "Lamp: Never under 75")
 	f.confirmed("an order at 95", f.order(95, 0), "confirmed", "")
-	f.says("a quotation at 70", send(70), http.StatusUnprocessableEntity, "Lamp: Never under 75. Change the price before you send the quotation, or raise a sales order, which can be approved.")
+	f.because(key, f.says("a quotation at 70", send(70), http.StatusUnprocessableEntity, "Lamp: Never under 75. Change the price before you send the quotation, or raise a sales order, which can be approved."))
 	f.takes("a quotation at 95", send(95))
 	f.takes("a lamp set aside at 100", setAside())
 	f.put(key, rule{reads: []string{"quantity"}, answers: []string{"allowed", "reason"}, rows: [][]string{{`1`, `false`, `"Only sold in pairs"`}, {``, `true`, ``}}})
-	f.says("a lamp set aside at a price nobody may take", setAside(), http.StatusUnprocessableEntity, "Lamp: Only sold in pairs. These goods cannot be set aside at this price.")
+	f.because(key, f.says("a lamp set aside at a price nobody may take", setAside(), http.StatusUnprocessableEntity, "Lamp: Only sold in pairs. These goods cannot be set aside at this price."))
 
 	// It may also let a product go for less than its own minimum.
 	f.put(key, rule{reads: []string{"final_price"}, answers: []string{"allowed"}, rows: [][]string{{``, `true`}}})
@@ -448,7 +457,7 @@ func (f sellingFlow) minPriceRule() {
 	f.tills[supervisor.userID] = f.open(supervisor)
 	f.takes("10 off a lamp that may not go under 95", f.ring(supervisor, f.off(10, false, nil)))
 	f.turnOff(key)
-	f.asks("10 off it after the rule", f.ring(supervisor, f.off(10, false, nil)), "Lamp would sell below its minimum price; it needs approval")
+	f.because("", f.asks("10 off it after the rule", f.ring(supervisor, f.off(10, false, nil)), "Lamp would sell below its minimum price; it needs approval"))
 	f.exec(`UPDATE products SET min_price = 60 WHERE id = $1`, f.lamp)
 	asBefore("after the rule")
 }
@@ -542,7 +551,7 @@ func (f sellingFlow) giftCardRule() {
 		{`"gold"`, `true`, ``}, {``, `false`, `"Gold members only"`},
 	}})
 	f.takes("30 from the card of a gold member", pays(member))
-	f.says("30 from the card of somebody else", pays(f.customer), http.StatusUnprocessableEntity, "gift card redemption blocked by promotion policy: Gold members only")
+	f.because(key, f.says("30 from the card of somebody else", pays(f.customer), http.StatusUnprocessableEntity, "gift card redemption blocked by promotion policy: Gold members only"))
 
 	f.turnOff(key)
 	f.takes("30 from the card after the rule", pays(f.customer))
@@ -561,9 +570,9 @@ func (f sellingFlow) tipRule() {
 		{`"checkout"`, `> 10`, `true`, `true`, `40`, `"large_tip"`},
 		{``, ``, `true`, `false`, `40`, ``},
 	}})
-	f.says("a tip of 60", tipped(f.flowCompany, 60), http.StatusUnprocessableEntity, "This tip cannot be taken: typed by mistake. Enter a smaller tip.")
-	f.says("a tip of 45", tipped(f.flowCompany, 45), http.StatusUnprocessableEntity, "The tip is 45% of the sale and at most 40% is taken. Enter a smaller tip.")
-	f.says("a tip of 20 taken by a cashier", tipped(f.cashier, 20), http.StatusForbidden, "This tip needs a supervisor or a manager: large tip.")
+	f.because(key, f.says("a tip of 60", tipped(f.flowCompany, 60), http.StatusUnprocessableEntity, "This tip cannot be taken: typed by mistake. Enter a smaller tip."))
+	f.because(key, f.says("a tip of 45", tipped(f.flowCompany, 45), http.StatusUnprocessableEntity, "The tip is 45% of the sale and at most 40% is taken. Enter a smaller tip."))
+	f.because(key, f.says("a tip of 20 taken by a cashier", tipped(f.cashier, 20), http.StatusForbidden, "This tip needs a supervisor or a manager: large tip."))
 	f.takes("a tip of 20 taken by the manager", tipped(f.manager, 20))
 	f.takes("a tip of 5", tipped(f.cashier, 5))
 
