@@ -17,6 +17,7 @@ func init() {
 		{Name: "salesorder", TableName: "sales_orders", AllowedStatuses: []string{"draft", "confirmed"}},
 		{Name: "taxcategory", TableName: "tax_categories"},
 		{Name: "priceaccess", TableName: "price_accesses"},
+		{Name: "pricenotes", TableName: "price_notes"},
 		{Name: "accountingperiod", TableName: "fiscal_periods"},
 		{Name: "Customer", TableName: "customers"},
 		{Name: "ProductVariant", TableName: "product_variants"},
@@ -33,7 +34,7 @@ func init() {
 func TestSpelled(t *testing.T) {
 	for entity, want := range map[string]string{
 		"salesorder": "SalesOrder", "sales_order": "SalesOrder", "SalesOrder": "SalesOrder", "taxcategory": "TaxCategory",
-		"priceaccess": "PriceAccess", "customer": "Customer", "accountingperiod": "accountingperiod", "NoSuchType": "NoSuchType",
+		"priceaccess": "PriceAccess", "pricenotes": "PriceNotes", "customer": "Customer", "accountingperiod": "accountingperiod", "NoSuchType": "NoSuchType",
 	} {
 		if got := Spelled(entity); got != want {
 			t.Errorf("Spelled(%q) = %q, want %q", entity, got, want)

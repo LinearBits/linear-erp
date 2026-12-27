@@ -67,14 +67,17 @@ func Spelled(entity string) string {
 	if def.CanonicalName != strings.ToLower(def.CanonicalName) {
 		return def.CanonicalName
 	}
-	var spelled strings.Builder
-	for _, word := range strings.Split(singular(strings.TrimSpace(def.TableName)), "_") {
-		if word != "" {
-			spelled.WriteString(strings.ToUpper(word[:1]) + word[1:])
+	table := strings.TrimSpace(def.TableName)
+	for _, words := range []string{singular(table), table} {
+		var spelled strings.Builder
+		for _, word := range strings.Split(words, "_") {
+			if word != "" {
+				spelled.WriteString(strings.ToUpper(word[:1]) + word[1:])
+			}
 		}
-	}
-	if entitypolicy.NormalizeEntity(spelled.String()) == def.Name {
-		return spelled.String()
+		if entitypolicy.NormalizeEntity(spelled.String()) == def.Name {
+			return spelled.String()
+		}
 	}
 	return def.CanonicalName
 }
