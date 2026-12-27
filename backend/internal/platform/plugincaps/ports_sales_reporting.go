@@ -144,6 +144,13 @@ type CustomerPurchases struct {
 	Last       time.Time
 }
 
+// SaleFieldRevenue is the sales that share one value of a sale column.
+type SaleFieldRevenue struct {
+	Key          any
+	Transactions int64
+	Net          float64
+}
+
 // SalesReportingPort is provided by the sales module (owner of sales,
 // sale_items and returns). Every figure applies the window's scope; a scope
 // that is not expressible in SQL fails with ErrUnsupportedRowScope.
@@ -173,6 +180,10 @@ type SalesReportingPort interface {
 	// WindowTotals is the window's sales count and takings and the refunds of
 	// its returns (the same sales and returns every figure reads).
 	WindowTotals(ctx context.Context, w SalesWindow) (SalesWindowTotals, error)
+	// RevenueBySaleField is the window's sales count and net revenue per value
+	// of field, a plain column of a sale; a refund counts under the value its
+	// sale has. At most limit values.
+	RevenueBySaleField(ctx context.Context, w SalesWindow, field string, limit int) ([]SaleFieldRevenue, error)
 	// WindowDocumentIDs lists the ids of the sales and returns the window's
 	// figures count, for figures another module keeps about them (the
 	// tenders finance recorded for them). It lists all of them: ask for a

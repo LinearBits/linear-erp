@@ -160,7 +160,7 @@ func TestQueryWidgetData_PeriodAndDaysUseTheEntitysDateColumn(t *testing.T) {
 
 	// The same column on the widgets that read rows or one figure.
 	ctx := adminCtx(t)
-	filters, err := svc.widgetFilters(ctx, "company-test", "Invoice", map[string]any{"dateField": "sale_date", "period": "7d"}, svc.widgetColumns(ctx, "Invoice"))
+	filters, err := svc.widgetFilters(ctx, "company-test", "Invoice", map[string]any{"dateField": "sale_date", "period": "7d"}, svc.widgetColumns(ctx, "Invoice"), false)
 	if _, lost := filters["sale_date"]; err != nil || lost || filters["created_at"] == nil {
 		t.Fatalf("filters = %v (%v), want the period on created_at", filters, err)
 	}

@@ -185,6 +185,19 @@ func (r *PortReader) SalesWindowTotals(ctx context.Context, w SalesWindow) (plug
 	return sales.WindowTotals(ctx, w)
 }
 
+// RevenueBySaleField is the window's sales count and net revenue per value of
+// one column of a sale.
+func (r *PortReader) RevenueBySaleField(ctx context.Context, w SalesWindow, field string, limit int) ([]plugincaps.SaleFieldRevenue, error) {
+	if err := w.Scope.Validate(); err != nil {
+		return nil, err
+	}
+	sales, ok, err := resolve(ctx, r.sales)
+	if err != nil || !ok {
+		return nil, err
+	}
+	return sales.RevenueBySaleField(ctx, w, field, limit)
+}
+
 // tenderPortChunkSize bounds each TenderRevenue port call so neither side
 // builds an oversized parameter array or payload for wide dashboard windows.
 const tenderPortChunkSize = 1000

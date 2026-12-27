@@ -32,12 +32,25 @@ const maxKPIGridMetrics = 6
 // nothing to a total and groups nothing, exactly as when it was missing from
 // the rows: a group key is returned as stored, so a payload column would hand
 // back the fields the role's rules strip from a row.
-func (s *DefaultConfigService) queryWidgetTotals(ctx context.Context, widgetType, companyID, entity string, config map[string]any) (types.QueryWidgetDataResponse, bool, error) {
+func (s *DefaultConfigService) queryWidgetTotals(ctx context.Context, widgetType, tenantID, companyID, entity string, config map[string]any) (types.QueryWidgetDataResponse, bool, error) {
 	cols := s.widgetColumns(ctx, entity)
 	if err := cols.refuse(config); err != nil {
 		return types.QueryWidgetDataResponse{}, false, err
 	}
-	filters, err := s.widgetFilters(ctx, companyID, entity, config, cols)
+	value := widgetValueField(config)
+	agg, _ := config["agg"].(string)
+	group := ""
+	if widgetType == "pivot-chart" {
+		for _, name := range pivotGroupFields(config) {
+			if cols.scalar(name) {
+				group = name
+				break
+			}
+		}
+	}
+	// How many documents stand in each status: every status is asked for.
+	byStatus := group == "status" && (agg == "" || agg == "count")
+	filters, err := s.widgetFilters(ctx, companyID, entity, config, cols, !byStatus)
 	if err != nil {
 		return types.QueryWidgetDataResponse{}, false, err
 	}
@@ -67,8 +80,7 @@ func (s *DefaultConfigService) queryWidgetTotals(ctx context.Context, widgetType
 		Limit:        maxWidgetGroups,
 	}
 
-	value := widgetValueField(config)
-	agg, _ := config["agg"].(string)
+	window, _, revenue := s.saleRevenueWindow(ctx, tenantID, companyID, entity, widgetType, config)
 	switch widgetType {
 	case "kpi-grid":
 		aliases := map[string]string{}
@@ -87,16 +99,33 @@ func (s *DefaultConfigService) queryWidgetTotals(ctx context.Context, widgetType
 		for field, alias := range aliases {
 			sums[field] = floatOf(totals[0][alias])
 		}
-		return answer(map[string]any{"count": int64(floatOf(totals[0][totalCountAlias])), "sums": sums})
+		count := int64(floatOf(totals[0][totalCountAlias]))
+		if revenue {
+			sold, err := s.metrics.SalesWindowTotals(ctx, window)
+			if err != nil {
+				return types.QueryWidgetDataResponse{}, false, err
+			}
+			count = sold.Count
+			if _, shown := sums["total"]; shown {
+				sums["total"] = sold.Net
+			}
+		}
+		return answer(map[string]any{"count": count, "sums": sums})
 
 	case "pivot-chart":
-		group := ""
-		for _, name := range pivotGroupFields(config) {
-			if cols.scalar(name) {
-				group = name
-				query.Columns = []plugincaps.ReportColumn{{Field: name}}
-				break
+		if revenue && group != "" && !byStatus {
+			sold, err := s.metrics.RevenueBySaleField(ctx, window, group, maxWidgetGroups)
+			if err != nil || len(sold) >= maxWidgetGroups {
+				return listRows("revenue", err)
 			}
+			groups := make([]map[string]any, 0, len(sold))
+			for _, g := range sold {
+				groups = append(groups, map[string]any{"key": g.Key, "count": float64(g.Transactions), "sum": g.Net})
+			}
+			return answer(map[string]any{"groups": groups})
+		}
+		if group != "" {
+			query.Columns = []plugincaps.ReportColumn{{Field: group}}
 		}
 		if agg != "" && agg != "count" && cols.number(value) {
 			query.Aggregations = append(query.Aggregations, plugincaps.AggregationOption{Field: value, Type: "SUM", Alias: totalSumAlias})

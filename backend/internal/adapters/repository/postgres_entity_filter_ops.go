@@ -74,7 +74,11 @@ func buildNumericFilter(k string, opMap map[string]any, baseIdx int, args []any)
 	}
 	// $ine: not that text, ignoring case and surrounding spaces. A row with
 	// no value is not that text either, so it is kept (a plain != drops it).
-	if opVal, hasOp := opMap["$ine"]; hasOp && opVal != nil {
+	// A list: none of those texts.
+	if texts, isList := opMap["$ine"].([]string); isList {
+		out = append(out, fmt.Sprintf("(%s IS NULL OR upper(btrim(%s::text)) <> ALL (SELECT upper(btrim(t)) FROM unnest($%d::text[]) t))", k, k, baseIdx+len(a)))
+		a = append(a, texts)
+	} else if opVal, hasOp := opMap["$ine"]; hasOp && opVal != nil {
 		out = append(out, fmt.Sprintf("(%s IS NULL OR upper(btrim(%s::text)) <> upper(btrim($%d::text)))", k, k, baseIdx+len(a)))
 		a = append(a, opVal)
 	}
