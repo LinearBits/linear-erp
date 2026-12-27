@@ -16,6 +16,7 @@ import {
   savePlatformPlan,
   type PlatformPlan,
 } from './api/platformApi';
+import { DataTable, type DataTableColumn } from '@erp/components/DataTable';
 import { formatMinorUnits } from '@erp/kit/format';
 import { planCovers } from '@erp/kit/planLimits';
 import { invalidateErpResources } from './api/useErpResource';
@@ -27,15 +28,18 @@ import {
 } from './access';
 import { usePlatformRead } from './usePlatformRead';
 import { PlanLimitFields } from './PlanLimitFields';
+import { PlanModulesField } from './PlanModulesField';
+import { priceMinor, priceText } from './planPrice';
 import { PlatformCollection } from './PlatformCollection';
 import { PlatformReadNotice } from './PlatformResults';
 import { usePlatformDraft, type RegisterPlatformDraft } from './usePlatformDraft';
 
 const DISCARD_BODY = 'Closing discards your changes to this plan.';
 
-function money(cents: number, currency: string): string {
+function money(minor: number | null | undefined, currency: string): string {
+  if (typeof minor !== 'number') return '—';
   if (currency && !/^[a-z]{3}$/i.test(currency)) return '—';
-  return formatMinorUnits(cents, currency || 'USD');
+  return formatMinorUnits(minor, currency || 'USD');
 }
 
 const EMPTY_PLAN: PlatformPlan = {
@@ -56,13 +60,34 @@ interface PlanDraft {
   readonly plan: PlatformPlan;
   readonly original: PlatformPlan;
   readonly isNew: boolean;
+  readonly monthly: string;
+  readonly yearly: string;
 }
 
-const modulesOf = (plan: PlatformPlan) => (plan.included_modules ?? []).join(', ');
+const sorted = (codes: readonly string[] | undefined) => [...(codes ?? [])].sort().join();
 
-function planChanged({ plan, original }: PlanDraft): boolean {
+/** The plan with its typed prices; a price is null while it is not an amount. */
+function typedPrices({ plan, monthly, yearly }: PlanDraft) {
+  return {
+    price_monthly_cents: priceMinor(monthly, plan.currency),
+    price_yearly_cents: priceMinor(yearly, plan.currency),
+  };
+}
+
+function planChanged(draft: PlanDraft): boolean {
+  const { original } = draft;
+  const plan = { ...draft.plan, ...typedPrices(draft) };
   const keys = Object.keys({ ...original, ...plan }) as (keyof PlatformPlan)[];
-  return keys.some((key) => (plan[key] ?? '') !== (original[key] ?? ''));
+  return keys.some((key) =>
+    key === 'included_modules'
+      ? sorted(plan.included_modules) !== sorted(original.included_modules)
+      : (plan[key] ?? '') !== (original[key] ?? ''),
+  );
+}
+
+function priceError(minor: number | null, currency: string): string | undefined {
+  if (minor !== null) return undefined;
+  return `Enter an amount like ${priceText(1200, currency)}`;
 }
 
 export function PlatformBillingTab({
@@ -78,23 +103,19 @@ export function PlatformBillingTab({
   const tenants = usePlatformRead('platform:tenants', fetchPlatformTenantSummaries);
 
   const [draft, setEditing] = useState<PlanDraft | null>(null);
-  const [modulesText, setModulesText] = useState('');
   const [saving, setSaving] = useState(false);
 
   const editing =
     draft && (draft.isNew ? canEdit : plans.data?.some((plan) => plan.code === draft.plan.code))
       ? draft
       : null;
-  const dirty =
-    canEdit &&
-    editing !== null &&
-    (planChanged(editing) || modulesText !== modulesOf(editing.original));
+  const prices = editing && typedPrices(editing);
+  const patch = (change: Partial<PlatformPlan>) =>
+    setEditing((current) => current && { ...current, plan: { ...current.plan, ...change } });
+  const dirty = canEdit && editing !== null && planChanged(editing);
   const { prompt } = usePlatformDraft(dirty, onDraftGuard, DISCARD_BODY);
   useEffect(() => {
-    if (draft && !editing) {
-      setEditing(null);
-      setModulesText('');
-    }
+    if (draft && !editing) setEditing(null);
   }, [draft, editing]);
 
   const tenantsByPlan = new Map<string, number>();
@@ -106,35 +127,125 @@ export function PlatformBillingTab({
   }
 
   const openEditor = (plan: PlatformPlan, isNew: boolean) => {
-    setEditing({ plan, original: plan, isNew });
-    setModulesText(modulesOf(plan));
+    setEditing({
+      plan,
+      original: plan,
+      isNew,
+      monthly: priceText(plan.price_monthly_cents, plan.currency),
+      yearly: priceText(plan.price_yearly_cents, plan.currency),
+    });
   };
 
   const handleSave = async (e: FormEvent) => {
     e.preventDefault();
-    if (!canEdit || !editing || saving) return;
+    if (!canEdit || !editing || !prices || saving) return;
+    const { price_monthly_cents, price_yearly_cents } = prices;
+    if (price_monthly_cents === null || price_yearly_cents === null) return;
     setSaving(true);
     try {
-      const included_modules = modulesText
-        .split(',')
-        .map((m) => m.trim())
-        .filter(Boolean);
-      await savePlatformPlan({ ...editing.plan, included_modules }, editing.isNew);
+      await savePlatformPlan(
+        { ...editing.plan, price_monthly_cents, price_yearly_cents },
+        editing.isNew,
+      );
       toast.push(editing.isNew ? 'Plan created' : 'Plan updated', 'success');
       setEditing(null);
       invalidateErpResources('platform:plans');
     } catch (err) {
-      toast.push(err instanceof Error ? err.message : 'Could not save plan', 'error');
+      toast.push(err instanceof Error ? err.message : 'Could not save the plan', 'error');
     } finally {
       setSaving(false);
     }
   };
 
+  const columns: readonly DataTableColumn<PlatformPlan>[] = [
+    {
+      key: 'plan',
+      header: 'Plan',
+      wrap: true,
+      render: (plan) => (
+        <>
+          <div className="font-medium text-ink">{plan.name}</div>
+          <div className="font-mono text-[12px] text-ink3">{plan.code}</div>
+        </>
+      ),
+    },
+    {
+      key: 'monthly',
+      header: 'Monthly',
+      align: 'right',
+      render: (plan) => money(plan.price_monthly_cents, plan.currency),
+    },
+    {
+      key: 'yearly',
+      header: 'Yearly',
+      align: 'right',
+      render: (plan) => money(plan.price_yearly_cents, plan.currency),
+    },
+    {
+      key: 'stripe',
+      header: 'Stripe',
+      render: (plan) =>
+        [plan.stripe_price_monthly ? 'Monthly' : '', plan.stripe_price_yearly ? 'Yearly' : '']
+          .filter(Boolean)
+          .join(' · ') || '—',
+    },
+    {
+      key: 'modules',
+      header: 'Modules',
+      align: 'right',
+      render: (plan) => plan.included_modules?.length ?? 0,
+    },
+    {
+      key: 'covers',
+      header: 'Covers',
+      wrap: true,
+      render: (plan) =>
+        planCovers({
+          people: plan.people_limit ?? null,
+          companies: plan.company_limit ?? null,
+          tills: plan.till_limit ?? null,
+        }) || 'No limits',
+    },
+    {
+      key: 'tenants',
+      header: 'Tenants',
+      align: 'right',
+      render: (plan) => (tenants.data ? (tenantsByPlan.get(plan.code.toLowerCase()) ?? 0) : '—'),
+    },
+    {
+      key: 'status',
+      header: 'Status',
+      render: (plan) => (
+        <Chip tone={plan.is_active ? 'good' : 'muted'}>
+          {plan.is_active ? 'Active' : 'Inactive'}
+        </Chip>
+      ),
+    },
+    {
+      key: 'open',
+      header: canEdit ? 'Edit' : 'View',
+      headerHidden: true,
+      align: 'right',
+      render: (plan) => (
+        <Btn
+          size="xs"
+          variant="ghost"
+          icon={canEdit ? <PencilIcon className="size-3" /> : <EyeIcon className="size-3" />}
+          aria-haspopup="dialog"
+          aria-label={`${canEdit ? 'Edit' : 'View'} ${plan.name}`}
+          onClick={() => openEditor(plan, false)}
+        >
+          {canEdit ? 'Edit' : 'View'}
+        </Btn>
+      ),
+    },
+  ];
+
   return (
     <div className="space-y-4">
       {tenants.error && <PlatformReadNotice read={tenants} label="tenant counts" />}
       <PlatformCollection
-        title="Platform Billing Plans"
+        title="Billing plans"
         label="billing plans"
         read={plans}
         empty="No billing plans configured"
@@ -156,103 +267,14 @@ export function PlatformBillingTab({
         }
       >
         {(visible) => (
-          <div className="overflow-x-auto">
-            <table
-              aria-label="Billing plans"
-              className="erp-directory erp-directory--plans w-full text-left text-sm"
-            >
-              <thead className="border-b border-edge bg-panel2 text-xs text-ink3 uppercase">
-                <tr>
-                  <th scope="col" className="px-3 py-2">
-                    Plan
-                  </th>
-                  <th scope="col" className="px-3 py-2 text-right">
-                    Monthly
-                  </th>
-                  <th scope="col" className="px-3 py-2 text-right">
-                    Yearly
-                  </th>
-                  <th scope="col" className="px-3 py-2">
-                    Stripe
-                  </th>
-                  <th scope="col" className="px-3 py-2 text-right">
-                    Modules
-                  </th>
-                  <th scope="col" className="px-3 py-2">
-                    Covers
-                  </th>
-                  <th scope="col" className="px-3 py-2 text-right">
-                    Tenants
-                  </th>
-                  <th scope="col" className="px-3 py-2">
-                    Status
-                  </th>
-                  <th scope="col" className="px-3 py-2 text-right">
-                    {canEdit ? 'Edit' : 'View'}
-                  </th>
-                </tr>
-              </thead>
-              <tbody className="divide-y divide-edge">
-                {visible.map((plan) => (
-                  <tr key={plan.code} className="hover:bg-panel2/60">
-                    <td className="px-3 py-2">
-                      <div className="font-medium text-ink">{plan.name}</div>
-                      <div className="font-mono text-xs text-ink3">{plan.code}</div>
-                    </td>
-                    <td className="px-3 py-2 text-right tabular-nums text-ink2">
-                      {money(plan.price_monthly_cents, plan.currency)}
-                    </td>
-                    <td className="px-3 py-2 text-right tabular-nums text-ink2">
-                      {money(plan.price_yearly_cents, plan.currency)}
-                    </td>
-                    <td className="px-3 py-2 text-xs text-ink3">
-                      {[
-                        plan.stripe_price_monthly ? 'Monthly' : '',
-                        plan.stripe_price_yearly ? 'Yearly' : '',
-                      ]
-                        .filter(Boolean)
-                        .join(' · ') || '—'}
-                    </td>
-                    <td className="px-3 py-2 text-right tabular-nums text-ink2">
-                      {plan.included_modules?.length ?? 0}
-                    </td>
-                    <td className="px-3 py-2 text-xs text-ink3">
-                      {planCovers({
-                        people: plan.people_limit ?? null,
-                        companies: plan.company_limit ?? null,
-                        tills: plan.till_limit ?? null,
-                      }) || 'No limits'}
-                    </td>
-                    <td className="px-3 py-2 text-right tabular-nums text-ink2">
-                      {tenants.data ? (tenantsByPlan.get(plan.code.toLowerCase()) ?? 0) : '—'}
-                    </td>
-                    <td className="px-3 py-2">
-                      <Chip tone={plan.is_active ? 'good' : 'muted'}>
-                        {plan.is_active ? 'Active' : 'Inactive'}
-                      </Chip>
-                    </td>
-                    <td className="px-3 py-2 text-right">
-                      <Btn
-                        size="xs"
-                        variant="ghost"
-                        icon={
-                          canEdit ? (
-                            <PencilIcon className="size-3" />
-                          ) : (
-                            <EyeIcon className="size-3" />
-                          )
-                        }
-                        aria-haspopup="dialog"
-                        aria-label={`${canEdit ? 'Edit' : 'View'} ${plan.name}`}
-                        onClick={() => openEditor(plan, false)}
-                      >
-                        {canEdit ? 'Edit' : 'View'}
-                      </Btn>
-                    </td>
-                  </tr>
-                ))}
-              </tbody>
-            </table>
+          <div className="erp-directory erp-directory--plans">
+            <DataTable
+              label="Billing plans"
+              columns={columns}
+              rows={visible}
+              rowKey={(plan) => plan.code}
+              empty={{ title: 'No billing plans configured' }}
+            />
           </div>
         )}
       </PlatformCollection>
@@ -265,8 +287,8 @@ export function PlatformBillingTab({
         busy={saving}
         title={
           editing?.isNew
-            ? 'Create Billing Plan'
-            : `${canEdit ? 'Edit' : 'View'} Plan · ${editing?.plan.code ?? ''}`
+            ? 'New billing plan'
+            : `${canEdit ? 'Edit' : 'View'} plan · ${editing?.plan.code ?? ''}`
         }
       >
         {editing && (
@@ -275,11 +297,11 @@ export function PlatformBillingTab({
               <dl className="erp-platform-fields" aria-label="Plan overview">
                 <div>
                   <dt>Monthly</dt>
-                  <dd>{money(editing.plan.price_monthly_cents, editing.plan.currency)}</dd>
+                  <dd>{money(prices?.price_monthly_cents, editing.plan.currency)}</dd>
                 </div>
                 <div>
                   <dt>Yearly</dt>
-                  <dd>{money(editing.plan.price_yearly_cents, editing.plan.currency)}</dd>
+                  <dd>{money(prices?.price_yearly_cents, editing.plan.currency)}</dd>
                 </div>
                 <div>
                   <dt>Tenants</dt>
@@ -289,7 +311,7 @@ export function PlatformBillingTab({
                 </div>
                 <div>
                   <dt>Included modules</dt>
-                  <dd>{modulesText.split(',').filter((item) => item.trim()).length}</dd>
+                  <dd>{editing.plan.included_modules?.length ?? 0}</dd>
                 </div>
               </dl>
             )}
@@ -298,9 +320,7 @@ export function PlatformBillingTab({
                 <TextInput
                   value={editing.plan.code}
                   disabled={!editing.isNew}
-                  onChange={(e) =>
-                    setEditing({ ...editing, plan: { ...editing.plan, code: e.target.value } })
-                  }
+                  onChange={(e) => patch({ code: e.target.value })}
                   placeholder="growth"
                   required
                 />
@@ -308,9 +328,7 @@ export function PlatformBillingTab({
               <Field label="Name" dense>
                 <TextInput
                   value={editing.plan.name}
-                  onChange={(e) =>
-                    setEditing({ ...editing, plan: { ...editing.plan, name: e.target.value } })
-                  }
+                  onChange={(e) => patch({ name: e.target.value })}
                   required
                 />
               </Field>
@@ -318,50 +336,38 @@ export function PlatformBillingTab({
                 <TextArea
                   rows={2}
                   value={editing.plan.description}
-                  onChange={(e) =>
-                    setEditing({
-                      ...editing,
-                      plan: { ...editing.plan, description: e.target.value },
-                    })
-                  }
+                  onChange={(e) => patch({ description: e.target.value })}
                 />
               </Field>
               <div className="erp-platform-plan-fields grid grid-cols-3 gap-2">
                 <Field label="Currency" dense>
                   <TextInput
                     value={editing.plan.currency}
-                    onChange={(e) =>
-                      setEditing({
-                        ...editing,
-                        plan: { ...editing.plan, currency: e.target.value },
-                      })
-                    }
+                    onChange={(e) => patch({ currency: e.target.value })}
                     placeholder="usd"
                     required
                   />
                 </Field>
-                <Field label="Monthly (cents)" dense>
+                <Field
+                  label="Monthly price"
+                  error={priceError(prices?.price_monthly_cents ?? null, editing.plan.currency)}
+                  dense
+                >
                   <TextInput
-                    type="number"
-                    value={String(editing.plan.price_monthly_cents)}
-                    onChange={(e) =>
-                      setEditing({
-                        ...editing,
-                        plan: { ...editing.plan, price_monthly_cents: Number(e.target.value) || 0 },
-                      })
-                    }
+                    inputMode="decimal"
+                    value={editing.monthly}
+                    onChange={(e) => setEditing({ ...editing, monthly: e.target.value })}
                   />
                 </Field>
-                <Field label="Yearly (cents)" dense>
+                <Field
+                  label="Yearly price"
+                  error={priceError(prices?.price_yearly_cents ?? null, editing.plan.currency)}
+                  dense
+                >
                   <TextInput
-                    type="number"
-                    value={String(editing.plan.price_yearly_cents)}
-                    onChange={(e) =>
-                      setEditing({
-                        ...editing,
-                        plan: { ...editing.plan, price_yearly_cents: Number(e.target.value) || 0 },
-                      })
-                    }
+                    inputMode="decimal"
+                    value={editing.yearly}
+                    onChange={(e) => setEditing({ ...editing, yearly: e.target.value })}
                   />
                 </Field>
               </div>
@@ -369,64 +375,39 @@ export function PlatformBillingTab({
                 <Field label="Stripe monthly price ID" dense>
                   <TextInput
                     value={editing.plan.stripe_price_monthly ?? ''}
-                    onChange={(e) =>
-                      setEditing({
-                        ...editing,
-                        plan: { ...editing.plan, stripe_price_monthly: e.target.value },
-                      })
-                    }
+                    onChange={(e) => patch({ stripe_price_monthly: e.target.value })}
                     placeholder="price_..."
                   />
                 </Field>
                 <Field label="Stripe yearly price ID" dense>
                   <TextInput
                     value={editing.plan.stripe_price_yearly ?? ''}
-                    onChange={(e) =>
-                      setEditing({
-                        ...editing,
-                        plan: { ...editing.plan, stripe_price_yearly: e.target.value },
-                      })
-                    }
+                    onChange={(e) => patch({ stripe_price_yearly: e.target.value })}
                     placeholder="price_..."
                   />
                 </Field>
               </div>
-              <Field label="Included modules (comma-separated)" dense>
-                <TextArea
-                  rows={2}
-                  value={modulesText}
-                  onChange={(e) => setModulesText(e.target.value)}
-                  placeholder="accounting, inventory, pos, sales"
-                />
-              </Field>
-              <PlanLimitFields
-                plan={editing.plan}
-                onChange={(limits) =>
-                  setEditing({ ...editing, plan: { ...editing.plan, ...limits } })
-                }
+              <PlanModulesField
+                tenantId={tenants.data?.[0]?.id}
+                knownCodes={(plans.data ?? [])
+                  .flatMap((plan) => plan.included_modules ?? [])
+                  .concat(editing.original.included_modules ?? [])}
+                value={editing.plan.included_modules ?? []}
+                onChange={(included_modules) => patch({ included_modules })}
               />
+              <PlanLimitFields plan={editing.plan} onChange={(limits) => patch(limits)} />
               <Field label="Display order" hint="Lower numbers appear first." dense>
                 <TextInput
                   type="number"
                   value={String(editing.plan.display_order ?? 0)}
-                  onChange={(e) =>
-                    setEditing({
-                      ...editing,
-                      plan: { ...editing.plan, display_order: Number(e.target.value) || 0 },
-                    })
-                  }
+                  onChange={(e) => patch({ display_order: Number(e.target.value) || 0 })}
                 />
               </Field>
               <label className="flex items-center gap-2 text-sm text-ink">
                 <input
                   type="checkbox"
                   checked={editing.plan.is_active}
-                  onChange={(e) =>
-                    setEditing({
-                      ...editing,
-                      plan: { ...editing.plan, is_active: e.target.checked },
-                    })
-                  }
+                  onChange={(e) => patch({ is_active: e.target.checked })}
                 />
                 Active plan
               </label>

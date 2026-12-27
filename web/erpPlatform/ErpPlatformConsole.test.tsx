@@ -6,6 +6,7 @@ import {
   deletePlatformTenant,
   deletePlatformUser,
   resetPlatformUserMfa,
+  savePlatformPlan,
   setPlatformTenantActive,
   updatePlatformUser,
 } from './api/platformApi';
@@ -41,6 +42,7 @@ vi.mock('./api/platformApi', async (original) => ({
   deletePlatformTenant: vi.fn(async () => undefined),
   deletePlatformUser: vi.fn(async () => undefined),
   resetPlatformUserMfa: vi.fn(async () => ({ reset: true })),
+  savePlatformPlan: vi.fn(async () => undefined),
   setPlatformTenantActive: vi.fn(async () => ({ success: true })),
   updatePlatformUser: vi.fn(async () => undefined),
 }));
@@ -807,7 +809,7 @@ describe('Billing plan access', () => {
     const view = render(<ErpPlatformConsole tab="billing" canManage />);
     expect(screen.getByRole<HTMLButtonElement>('button', { name: 'New plan' }).disabled).toBe(true);
     fireEvent.click(screen.getByRole('button', { name: 'View Growth' }));
-    const dialog = within(screen.getByRole('dialog', { name: 'View Plan · pro' }));
+    const dialog = within(screen.getByRole('dialog', { name: 'View plan · pro' }));
     const overview = within(dialog.getByLabelText('Plan overview'));
     expect(overview.getByText('1')).toBeTruthy();
     expect(overview.getByText('2')).toBeTruthy();
@@ -830,7 +832,7 @@ describe('Billing plan access', () => {
       target: { value: 'crm' },
     });
     fireEvent.click(screen.getByRole('button', { name: 'Edit Growth' }));
-    const dialog = within(screen.getByRole('dialog', { name: 'Edit Plan · pro' }));
+    const dialog = within(screen.getByRole('dialog', { name: 'Edit plan · pro' }));
     expect(dialog.getByDisplayValue('Growth').closest('fieldset')?.disabled).toBe(false);
     expect(dialog.getByRole<HTMLButtonElement>('button', { name: 'Save plan' }).disabled).toBe(
       false,
@@ -845,7 +847,7 @@ describe('Billing plan access', () => {
     reads.set('platform:plans', { data: [plan] });
     render(<ErpPlatformConsole tab="billing" canManage isOwner />);
     const open = () => fireEvent.click(screen.getByRole('button', { name: 'Edit Growth' }));
-    const editor = () => within(screen.getByRole('dialog', { name: 'Edit Plan · pro' }));
+    const editor = () => within(screen.getByRole('dialog', { name: 'Edit plan · pro' }));
     const cancel = () => fireEvent.click(editor().getByRole('button', { name: 'Cancel' }));
     const ask = () => within(screen.getByRole('alertdialog', { name: 'Discard changes?' }));
     open();
@@ -853,20 +855,48 @@ describe('Billing plan access', () => {
     expect(screen.queryByRole('dialog')).toBeNull();
 
     open();
-    fireEvent.change(editor().getByDisplayValue('inventory, crm'), {
-      target: { value: 'inventory' },
-    });
+    fireEvent.click(editor().getByRole('checkbox', { name: 'crm' }));
     cancel();
     fireEvent.click(ask().getByRole('button', { name: 'Keep editing' }));
-    fireEvent.change(editor().getByDisplayValue('inventory'), {
-      target: { value: 'inventory, crm' },
-    });
+    fireEvent.click(editor().getByRole('checkbox', { name: 'crm' }));
     fireEvent.change(editor().getByDisplayValue('Growth'), { target: { value: 'Scale' } });
     cancel();
     fireEvent.click(ask().getByRole('button', { name: 'Discard changes' }));
     expect(screen.queryByRole('dialog')).toBeNull();
     open();
     expect(editor().getByDisplayValue('Growth')).toBeTruthy();
+  });
+
+  it('edits prices as currency amounts and modules by name, and saves the exact values', async () => {
+    reads.set('platform:plans', { data: [plan] });
+    reads.set('platform:tenants', { data: tenants });
+    reads.set('platform:enablement:a', {
+      data: [
+        { module_code: 'pos', title: 'Point of sale', can_toggle: true },
+        { module_code: 'crm', title: 'Customers', can_toggle: true },
+        { module_code: 'core', title: 'Core', can_toggle: false },
+      ],
+    });
+    render(<ErpPlatformConsole tab="billing" canManage isOwner />);
+    fireEvent.click(screen.getByRole('button', { name: 'Edit Growth' }));
+    const editor = within(screen.getByRole('dialog', { name: 'Edit plan · pro' }));
+    const monthly = editor.getByRole<HTMLInputElement>('textbox', { name: 'Monthly price' });
+    expect(monthly.value).toBe('12.00');
+    expect(editor.queryByRole('checkbox', { name: 'Core' })).toBeNull();
+    fireEvent.change(monthly, { target: { value: '19.999' } });
+    expect(editor.getByRole('alert').textContent).toBe('Enter an amount like 12.00');
+    fireEvent.click(editor.getByRole('button', { name: 'Save plan' }));
+    expect(savePlatformPlan).not.toHaveBeenCalled();
+    fireEvent.change(monthly, { target: { value: '19.99' } });
+    fireEvent.click(editor.getByRole('checkbox', { name: 'Point of sale' }));
+    fireEvent.click(editor.getByRole('checkbox', { name: 'Customers' }));
+    fireEvent.click(editor.getByRole('button', { name: 'Save plan' }));
+    await waitFor(() =>
+      expect(savePlatformPlan).toHaveBeenCalledExactlyOnceWith(
+        { ...plan, price_monthly_cents: 1999, included_modules: ['inventory', 'pos'] },
+        false,
+      ),
+    );
   });
 
   it('asks once when a section is opened over an edited plan', () => {
