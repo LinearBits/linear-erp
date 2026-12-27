@@ -101,6 +101,8 @@ func seedShop(ctx context.Context, t *testing.T, pool *pgxpool.Pool, key []byte,
 	exec(`INSERT INTO workflows (id, tenant_id, company_id, name, created_by) VALUES ($1, $2, $3, 'Rekey', $4)`, "wd-"+s.user, s.tenant, s.company, s.user)
 	exec(`INSERT INTO workflow_executions (id, tenant_id, company_id, workflow_id, status, input_params) VALUES ($1, $2, $3, $4, 'finished', jsonb_build_object('triggerKind', 'webhook', 'trigger', $5::text))`,
 		"we-"+s.user, s.tenant, s.company, "wd-"+s.user, seal("workflow-secrets", s.company, `{"a":1}`))
+	exec(`INSERT INTO workflow_run_waits (execution_id, tenant_id, company_id, node_id, resume_at, sealed_outputs) VALUES ($1, $2, $3, 'n1', now() + interval '1 day', $4)`,
+		"we-"+s.user, s.tenant, s.company, seal("workflow-secrets", s.company, `{"n0":2}`))
 	return s
 }
 
@@ -129,6 +131,7 @@ func (s shop) opens(ctx context.Context, t *testing.T, pool *pgxpool.Pool, key [
 		"hook":        {"webhook-secrets", "", `SELECT secret FROM webhooks WHERE id = 'wh-' || $1`, s.user},
 		"credential":  {"workflow-secrets", s.company, `SELECT encrypted_value FROM workflow_secrets WHERE id = 'ws-' || $1`, s.user},
 		`{"a":1}`:     {"workflow-secrets", s.company, `SELECT input_params->>'trigger' FROM workflow_executions WHERE id = 'we-' || $1`, s.user},
+		`{"n0":2}`:    {"workflow-secrets", s.company, `SELECT sealed_outputs FROM workflow_run_waits WHERE execution_id = 'we-' || $1`, s.user},
 	} {
 		var sealed string
 		require.NoError(t, pool.QueryRow(ctx, q.sql, q.arg).Scan(&sealed))

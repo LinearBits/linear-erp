@@ -55,6 +55,7 @@ var targets = []target{
 	{table: "webhook_delivery_queue", column: "secret", idType: "text", purpose: "webhook-secrets", scope: "''"},
 	{table: "workflow_secrets", column: "encrypted_value", idType: "text", purpose: "workflow-secrets", scope: "company_id"},
 	{table: "workflow_executions", column: "input_params", jsonKey: "trigger", idType: "text", purpose: "workflow-secrets", scope: "company_id"},
+	{table: "workflow_run_waits", idCol: "execution_id", column: "sealed_outputs", idType: "text", purpose: "workflow-secrets", scope: "company_id"},
 }
 
 // Purposes names every key derived from APP_ENCRYPTION_KEY that something
