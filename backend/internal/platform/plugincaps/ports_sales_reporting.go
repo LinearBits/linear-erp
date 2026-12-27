@@ -175,7 +175,8 @@ type SalesReportingPort interface {
 	WindowTotals(ctx context.Context, w SalesWindow) (SalesWindowTotals, error)
 	// WindowDocumentIDs lists the ids of the sales and returns the window's
 	// figures count, for figures another module keeps about them (the
-	// tenders finance recorded for them).
+	// tenders finance recorded for them). It lists all of them: ask for a
+	// long window in parts.
 	WindowDocumentIDs(ctx context.Context, w SalesWindow) (saleIDs, returnIDs []string, err error)
 	// RecentSales is the company's latest sales that are not drafts or held,
 	// newest first (by sale date, else creation time), at most limit.

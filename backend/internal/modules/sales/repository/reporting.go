@@ -425,10 +425,6 @@ func (p *ReportingPort) PurchasesByCustomer(ctx context.Context, w plugincaps.Sa
 	return out, err
 }
 
-// maxWindowDocumentIDs caps WindowDocumentIDs so an abnormally large date
-// window cannot exhaust memory collecting unbounded document id lists.
-const maxWindowDocumentIDs = 50_000
-
 // WindowDocumentIDs implements plugincaps.SalesReportingPort.
 func (p *ReportingPort) WindowDocumentIDs(ctx context.Context, w plugincaps.SalesWindow) ([]string, []string, error) {
 	saleIDs, returnIDs := []string{}, []string{}
@@ -437,8 +433,7 @@ func (p *ReportingPort) WindowDocumentIDs(ctx context.Context, w plugincaps.Sale
 			SELECT 'sale' AS kind, id FROM s
 			UNION ALL
 			SELECT 'return' AS kind, id FROM r
-		) docs
-		LIMIT $`+nextWindowParam(w), []any{maxWindowDocumentIDs}, func(rows pgx.Rows) error {
+		) docs`, nil, func(rows pgx.Rows) error {
 		var kind, id string
 		if err := rows.Scan(&kind, &id); err != nil {
 			return err

@@ -4,6 +4,7 @@ import (
 	"context"
 	"errors"
 	"sort"
+	"time"
 
 	"github.com/LinearBits/linear-erp/internal/modules/dashboard/types"
 	"github.com/LinearBits/linear-erp/internal/platform/plugincaps"
@@ -188,6 +189,21 @@ func (r *PortReader) SalesWindowTotals(ctx context.Context, w SalesWindow) (plug
 // builds an oversized parameter array or payload for wide dashboard windows.
 const tenderPortChunkSize = 1000
 
+// tenderWindowPart is how much of a window's documents are listed at once, so
+// years of them are never all in memory.
+const tenderWindowPart = 31 * 24 * time.Hour
+
+func windowParts(w SalesWindow) []SalesWindow {
+	var parts []SalesWindow
+	for w.End.Sub(w.Start) > tenderWindowPart {
+		part := w
+		part.End = w.Start.Add(tenderWindowPart)
+		parts = append(parts, part)
+		w.Start = part.End
+	}
+	return append(parts, w)
+}
+
 // RevenueByTender is the money taken per payment method: each tender of a
 // split payment under its own method, net of the refunds paid out through
 // that method. Sales picks the window's sales and returns; finance sums the
@@ -205,54 +221,33 @@ func (r *PortReader) RevenueByTender(ctx context.Context, w SalesWindow) ([]type
 	if err != nil || !ok {
 		return out, err
 	}
-	saleIDs, returnIDs, err := sales.WindowDocumentIDs(ctx, w)
-	if err != nil {
-		return out, err
-	}
-	if len(saleIDs) == 0 && len(returnIDs) == 0 {
-		return out, nil
-	}
-	if len(saleIDs) <= tenderPortChunkSize && len(returnIDs) <= tenderPortChunkSize {
-		tenders, err := finance.TenderRevenue(ctx, w.TenantID, w.CompanyID, saleIDs, returnIDs)
-		for _, t := range tenders {
-			out = append(out, types.TenderRevenue(t))
-		}
-		return out, err
-	}
-
 	byMethod := map[string]*types.TenderRevenue{}
-	merge := func(batch []plugincaps.TenderRevenue) {
-		for _, t := range batch {
-			entry, exists := byMethod[t.Method]
-			if !exists {
-				entry = &types.TenderRevenue{Method: t.Method}
-				byMethod[t.Method] = entry
-			}
-			entry.Taken += t.Taken
-			entry.Refunded += t.Refunded
-			entry.Net = entry.Taken - entry.Refunded
-		}
-	}
-	for sIdx, rIdx := 0, 0; sIdx < len(saleIDs) || rIdx < len(returnIDs); {
-		if err := ctx.Err(); err != nil {
-			return out, err
-		}
-		var saleChunk, returnChunk []string
-		if sIdx < len(saleIDs) {
-			end := min(sIdx+tenderPortChunkSize, len(saleIDs))
-			saleChunk = saleIDs[sIdx:end]
-			sIdx = end
-		}
-		if rIdx < len(returnIDs) {
-			end := min(rIdx+tenderPortChunkSize, len(returnIDs))
-			returnChunk = returnIDs[rIdx:end]
-			rIdx = end
-		}
-		batch, err := finance.TenderRevenue(ctx, w.TenantID, w.CompanyID, saleChunk, returnChunk)
+	for _, part := range windowParts(w) {
+		saleIDs, returnIDs, err := sales.WindowDocumentIDs(ctx, part)
 		if err != nil {
 			return out, err
 		}
-		merge(batch)
+		for len(saleIDs) > 0 || len(returnIDs) > 0 {
+			if err := ctx.Err(); err != nil {
+				return out, err
+			}
+			saleChunk, returnChunk := saleIDs[:min(tenderPortChunkSize, len(saleIDs))], returnIDs[:min(tenderPortChunkSize, len(returnIDs))]
+			saleIDs, returnIDs = saleIDs[len(saleChunk):], returnIDs[len(returnChunk):]
+			tenders, err := finance.TenderRevenue(ctx, w.TenantID, w.CompanyID, saleChunk, returnChunk)
+			if err != nil {
+				return out, err
+			}
+			for _, t := range tenders {
+				entry, exists := byMethod[t.Method]
+				if !exists {
+					entry = &types.TenderRevenue{Method: t.Method}
+					byMethod[t.Method] = entry
+				}
+				entry.Taken += t.Taken
+				entry.Refunded += t.Refunded
+				entry.Net = entry.Taken - entry.Refunded
+			}
+		}
 	}
 	for _, entry := range byMethod {
 		out = append(out, *entry)
