@@ -276,17 +276,17 @@ type payFlow struct {
 	shop   payShop
 }
 
-func newPayFlow(t *testing.T) *payFlow {
+func newPayFlow(t *testing.T, setup ...func(*pluginkit.ServiceDeps)) *payFlow {
 	t.Helper()
 	f := &payFlow{stripe: newStripeSim()}
-	f.sharedFlow = newSharedFlow(t, func(d *pluginkit.ServiceDeps) {
+	f.sharedFlow = newSharedFlow(t, append(setup, func(d *pluginkit.ServiceDeps) {
 		d.OnlinePay = onlinepay.New(d.Config, d.DB, d.TxMgr, nil, func(context.Context) time.Time {
 			if f.now.IsZero() {
 				return time.Now()
 			}
 			return f.now
 		}, onlinepay.NewStripe(f.stripe, ""))
-	})
+	})...)
 	f.deps.Registry.Register(plugincaps.CapTaxCalculation, integrationTaxPort(f.owner))
 	financeservice.HandleOnlineInvoicePayments(f.deps.OnlinePay, f.books)
 	financeservice.RegisterOnlinePaymentFunctions(f.registered, f.deps.OnlinePay, f.books)

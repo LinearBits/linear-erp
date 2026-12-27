@@ -396,6 +396,17 @@ func (f financeFlow) creditRule() {
 	})
 	f.namesRule("a cent more than is left", f.invoice(f.accountant, "sent", other, piece(item, 1, 453.94), nil), key, "Order exceeds available credit")
 	f.must("exactly what is left", f.invoice(f.accountant, "sent", other, piece(item, 1, 453.93), nil), http.StatusCreated)
+	unlimited, late := f.client(nil), f.client(nil)
+	f.must("a rule about the credit left lets a customer without a limit through", f.invoice(f.accountant, "sent", unlimited, piece(item, 1, 90000), nil), http.StatusCreated)
+
+	ago := func(days int) string { return time.Now().UTC().AddDate(0, 0, -days).Format(time.DateOnly) }
+	f.must("an invoice that is 20 days late", f.invoice(f.accountant, "sent", late, piece(item, 1, 50), map[string]any{"invoice_date": ago(40), "due_at": ago(20)}), http.StatusCreated)
+	f.put(key, rule{
+		reads: []string{"has_credit_limit", "overdue_days"}, answers: []string{"approved", "limit_remaining", "rejection_reason"},
+		rows: [][]string{{`false`, `20`, `false`, `0`, `"Settle the old invoice first"`}, {``, ``, `true`, `0`, `""`}},
+	})
+	f.namesRule("another one of a customer who is late", f.invoice(f.accountant, "sent", late, piece(item, 1, 50), nil), key, needs+"Settle the old invoice first")
+	f.must("one of a customer who is not", f.invoice(f.accountant, "sent", unlimited, piece(item, 1, 50), nil), http.StatusCreated)
 
 	f.turnOff(key)
 	f.must("a large invoice after the rule", bill(f.accountant, "sent", 400), http.StatusCreated)
@@ -478,6 +489,8 @@ func (f financeFlow) discountRule() {
 	draft := f.must("a draft of it", bill(f.accountant, "draft", 2, 20), http.StatusCreated).data["id"]
 	f.namesRule("a supervisor's limit covers it, but the rule wants a manager", f.issue(f.as("supervisor"), draft), key, "This invoice needs a manager: Ask Mona about a discount like this.")
 	f.must("a manager issues the draft", f.issue(f.as("manager"), draft), http.StatusOK)
+	f.namesRule("a manager's own", bill(f.as("manager"), "sent", 2, 20), key, "This invoice needs another manager: Ask Mona about a discount like this. Save it as a draft for them to issue")
+	f.must("an administrator's own", bill(f.as("company_admin"), "sent", 2, 20), http.StatusCreated)
 
 	// A table begun from the platform's says so of every discount, and means
 	// those over the person's limit.

@@ -15,6 +15,7 @@ import (
 )
 
 type scheduledJournalPoster interface {
+	financerepo.RecurringCopies
 	PostScheduledCopy(ctx context.Context, j types.ScheduledJournal) (bool, error)
 	ReverseScheduledJournal(ctx context.Context, j types.ScheduledJournal) (bool, error)
 }
@@ -37,7 +38,7 @@ type JournalScheduleJob struct {
 func NewJournalScheduleJob(pool db.Pool, svc scheduledJournalPoster, pluginEnabled func(ctx context.Context, tenantID, pluginID string) bool) *JournalScheduleJob {
 	return &JournalScheduleJob{
 		pool: pool, svc: svc, pluginEnabled: pluginEnabled, now: time.Now,
-		recurring: financerepo.NewRecurringJournalJob(pool, pluginEnabled),
+		recurring: financerepo.NewRecurringJournalJob(pool, svc, pluginEnabled),
 	}
 }
 

@@ -1,9 +1,11 @@
 package service
 
 import (
+	"cmp"
 	"context"
 	"fmt"
 	"math"
+	"strings"
 	"time"
 
 	"github.com/google/uuid"
@@ -11,6 +13,7 @@ import (
 	"github.com/LinearBits/linear-erp/internal/pkg/conv"
 	"github.com/LinearBits/linear-erp/internal/platform/crud"
 	apperr "github.com/LinearBits/linear-erp/internal/platform/errors"
+	"github.com/LinearBits/linear-erp/internal/platform/rulehooks"
 	"github.com/LinearBits/linear-erp/internal/platform/tenant"
 )
 
@@ -70,25 +73,69 @@ func (s *DefaultService) putBillAssetsInUse(ctx context.Context, resolved tenant
 			patch["cost_center_id"] = center
 		}
 		if a.Asset.AssetID != "" {
-			if _, err := s.draftAsset(ctx, resolved, a.Asset.AssetID, true); err != nil {
+			draft, err := s.draftAsset(ctx, resolved, a.Asset.AssetID, true)
+			if err != nil {
 				return err
 			}
-			if _, err := s.Repo().Update(ctx, "FixedAsset", a.Asset.AssetID, patch); err != nil {
+			inUse, err := s.Repo().Update(ctx, "FixedAsset", a.Asset.AssetID, patch)
+			if err != nil {
 				return fmt.Errorf("put fixed asset in use: %w", err)
+			}
+			if err := crud.PublishStatusChange(ctx, "FixedAsset", a.Asset.AssetID, draft, inUse); err != nil {
+				return err
 			}
 			continue
 		}
-		patch["id"] = uuid.New().String()
+		id, category := uuid.New().String(), firstNonEmptyString(a.Asset.AssetCategory, "equipment")
+		method, months, err := s.assetTerms(ctx, resolved, category)
+		if err != nil {
+			return err
+		}
+		patch["id"] = id
 		patch["tenant_id"], patch["company_id"] = resolved.TenantID, resolved.CompanyID
 		patch["asset_code"] = fmt.Sprintf("%s-%d", billNumber, a.Asset.Index+1)
 		patch["name"] = a.Asset.Name
-		patch["category"] = firstNonEmptyString(a.Asset.AssetCategory, "equipment")
-		patch["depreciation_method"], patch["useful_life_months"] = "straight_line", 60
-		if _, err := s.Repo().Create(ctx, "FixedAsset", patch); err != nil {
+		patch["category"], patch["depreciation_method"], patch["useful_life_months"] = category, method, months
+		created, err := s.Repo().Create(ctx, "FixedAsset", patch)
+		if err != nil {
 			return fmt.Errorf("create fixed asset: %w", err)
+		}
+		if err := crud.PublishCreated(ctx, "FixedAsset", id, created); err != nil {
+			return err
 		}
 	}
 	return nil
+}
+
+// assetTerms are the depreciation method and life in months the company keeps
+// for a type of asset: those of the asset category with that name or code
+// ("Vehicles & Delivery Fleet" for vehicles, EQUIP for equipment), or five
+// years straight line.
+func (s *DefaultService) assetTerms(ctx context.Context, resolved tenant.ResolvedScope, assetType string) (string, int, error) {
+	rows, _, err := s.Repo().List(ctx, "AssetCategory", map[string]any{
+		"tenant_id": resolved.TenantID, "company_id": resolved.CompanyID, "status": "active", "__skip_total": true,
+	}, 500, 0)
+	if err != nil {
+		return "", 0, fmt.Errorf("load asset categories: %w", err)
+	}
+	assetType = strings.ToLower(assetType)
+	var terms map[string]any
+	for _, row := range rows {
+		if crud.ToBool(row["archived"]) {
+			continue
+		}
+		name, code := strings.ToLower(conv.AsString(row["name"])), strings.ToLower(conv.AsString(row["category_code"]))
+		if name == assetType || code == assetType {
+			terms = row
+			break
+		}
+		first, _, _ := strings.Cut(name, " ")
+		if terms == nil && (first == assetType || len(code) > 2 && strings.HasPrefix(assetType, code)) {
+			terms = row
+		}
+	}
+	months, _ := conv.AsWholeInt64(terms["useful_life_months"])
+	return cmp.Or(conv.AsString(terms["depreciation_method"]), "straight_line"), cmp.Or(max(int(months), 0), 60), nil
 }
 
 // untouchedAsset refuses to change what a bill booked for an asset that has
@@ -116,11 +163,17 @@ func (s *DefaultService) withdrawBillAssets(ctx context.Context, resolved tenant
 		if err := untouchedAsset(asset); err != nil {
 			return err
 		}
-		if _, err := s.Repo().Update(ctx, "FixedAsset", crud.Stringify(asset["id"]), map[string]any{
+		id := crud.Stringify(asset["id"])
+		withdrawn, err := s.Repo().Update(ctx, "FixedAsset", id, map[string]any{
 			"status": "draft", "acquired_at": nil, "current_value": nil,
 			"source_invoice_id": nil, "source_invoice_line": nil,
-		}); err != nil {
+		})
+		if err != nil {
 			return fmt.Errorf("withdraw fixed asset of a cancelled bill: %w", err)
+		}
+		// The company's rules decided about cancelling the bill.
+		if err := crud.PublishStatusChange(rulehooks.Settled(ctx), "FixedAsset", id, asset, withdrawn); err != nil {
+			return err
 		}
 	}
 	return nil

@@ -10,6 +10,7 @@ import (
 	"github.com/LinearBits/linear-erp/internal/pkg/money"
 	"github.com/LinearBits/linear-erp/internal/platform/crud"
 	apperr "github.com/LinearBits/linear-erp/internal/platform/errors"
+	"github.com/LinearBits/linear-erp/internal/platform/rulehooks"
 	"github.com/LinearBits/linear-erp/internal/platform/tenant"
 )
 
@@ -77,8 +78,18 @@ func (s *DefaultService) adjustCreditedAssets(ctx context.Context, resolved tena
 		case credited:
 			patch["status"], patch["disposed_at"], patch["dispose_reason"] = "active", nil, nil
 		}
-		if _, err := s.Repo().Update(ctx, "FixedAsset", crud.Stringify(asset["id"]), patch); err != nil {
+		id := crud.Stringify(asset["id"])
+		adjusted, err := s.Repo().Update(ctx, "FixedAsset", id, patch)
+		if err != nil {
 			return fmt.Errorf("adjust credited fixed asset: %w", err)
+		}
+		announceCtx := ctx
+		if sign > 0 {
+			// The company's rules decided about cancelling the credit note.
+			announceCtx = rulehooks.Settled(ctx)
+		}
+		if err := crud.PublishUpdated(announceCtx, "FixedAsset", id, asset, adjusted); err != nil {
+			return err
 		}
 	}
 	return nil

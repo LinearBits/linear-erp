@@ -303,5 +303,5 @@ func (s *DefaultService) syncOrderPaymentStatus(ctx context.Context, tenantID, c
 	if _, err := s.Repo().Update(ctx, "SalesOrder", orderID, map[string]any{"payment_status": status}); err != nil {
 		return fmt.Errorf("record the order's payment status: %w", err)
 	}
-	return nil
+	return s.announce(ctx, "SalesOrder", orderID, "", order, nil)
 }

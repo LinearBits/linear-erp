@@ -111,9 +111,10 @@ func (s *DefaultService) lockJournal(txCtx context.Context, resolved tenant.Reso
 	return rows[0], nil
 }
 
-// preparedJournal is a draft journal checked for posting: its header as it
-// will be stamped and its ledger lines.
+// preparedJournal is a draft journal checked for posting: the stored draft, its
+// header as it will be stamped and its ledger lines.
 type preparedJournal struct {
+	draft   map[string]any
 	journal *types.Journal
 	lines   []types.TransactionLedger
 }
@@ -174,7 +175,7 @@ func (s *DefaultService) prepareDraftJournal(txCtx context.Context, resolved ten
 			lines[i].Notes = description
 		}
 	}
-	return preparedJournal{journal: journal, lines: lines}, nil
+	return preparedJournal{draft: draft, journal: journal, lines: lines}, nil
 }
 
 // postPreparedJournal posts a prepared draft or pending journal and publishes
@@ -184,15 +185,14 @@ func (s *DefaultService) postPreparedJournal(txCtx context.Context, p preparedJo
 		return err
 	}
 	j := p.journal
-	return events.PublishDomainEvent(txCtx, s.deps.EventBus, s.deps.Outbox, events.JournalPosted,
-		j.TenantID, j.CompanyID, j.ID, "JournalEntry", map[string]any{
-			"id":             j.ID,
-			"journal_number": j.JournalNumber,
-			"journal_type":   j.JournalType,
-			"journal_date":   j.JournalDate.Format(time.DateOnly),
-			"total":          j.TotalDebit,
-			"posted_by":      j.PostedBy,
-		})
+	return s.announce(txCtx, "JournalEntry", j.ID, events.JournalPosted, p.draft, map[string]any{
+		"id":             j.ID,
+		"journal_number": j.JournalNumber,
+		"journal_type":   j.JournalType,
+		"journal_date":   j.JournalDate.Format(time.DateOnly),
+		"total":          j.TotalDebit,
+		"posted_by":      j.PostedBy,
+	})
 }
 
 // ReverseJournal reverses a posted manual journal with a mirror entry dated
@@ -293,15 +293,14 @@ func (s *DefaultService) reverseJournal(ctx context.Context, req types.ReverseJo
 		if _, err := s.Repo().Update(txCtx, "JournalEntry", journalID, reversed); err != nil {
 			return fmt.Errorf("mark journal reversed: %w", err)
 		}
-		if err := events.PublishDomainEvent(txCtx, s.deps.EventBus, s.deps.Outbox, events.JournalReversed,
-			resolved.TenantID, resolved.CompanyID, journalID, "JournalEntry", map[string]any{
-				"id":                  journalID,
-				"journal_number":      number,
-				"reversal_journal_id": reversal.ID,
-				"reversal_date":       date.Format(time.DateOnly),
-				"total":               reversal.TotalDebit,
-				"reason":              reason,
-			}); err != nil {
+		if err := s.announce(txCtx, "JournalEntry", journalID, events.JournalReversed, original, map[string]any{
+			"id":                  journalID,
+			"journal_number":      number,
+			"reversal_journal_id": reversal.ID,
+			"reversal_date":       date.Format(time.DateOnly),
+			"total":               reversal.TotalDebit,
+			"reason":              reason,
+		}); err != nil {
 			return err
 		}
 		out = &types.AccountingResponse{Success: true, JournalID: reversal.ID}

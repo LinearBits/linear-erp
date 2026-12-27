@@ -3,16 +3,19 @@ package service
 import (
 	"context"
 	"fmt"
+	"maps"
 	"strings"
 	"time"
 
 	"github.com/LinearBits/linear-erp/internal/modules/finance/types" //nolint:depguard
 	"github.com/LinearBits/linear-erp/internal/pkg/conv"
+	"github.com/LinearBits/linear-erp/internal/platform/audit"
 	"github.com/LinearBits/linear-erp/internal/platform/crud"
 	"github.com/LinearBits/linear-erp/internal/platform/db"
 	apperr "github.com/LinearBits/linear-erp/internal/platform/errors"
 	"github.com/LinearBits/linear-erp/internal/platform/logicengine/route"
 	"github.com/LinearBits/linear-erp/internal/platform/plugincaps"
+	"github.com/LinearBits/linear-erp/internal/platform/rulehooks"
 	"github.com/LinearBits/linear-erp/internal/platform/tenant"
 )
 
@@ -25,6 +28,7 @@ func (s *DefaultService) CancelExpense(ctx context.Context, req types.CancelExpe
 	if expenseID == "" {
 		return nil, apperr.Validation("expense_id is required")
 	}
+	reason := strings.TrimSpace(req.Reason)
 	resolved, err := tenant.ResolveScope(ctx, "", "")
 	if err != nil {
 		return nil, err
@@ -81,11 +85,11 @@ func (s *DefaultService) CancelExpense(ctx context.Context, req types.CancelExpe
 			if !paid {
 				return apperr.Conflict("the expense was approved or paid meanwhile; reload and try again")
 			}
-			if err := s.reverseExpenseJournals(txCtx, resolved, expenseID, locked[0]); err != nil {
+			if err := s.reverseExpenseJournals(txCtx, resolved, expenseID, locked[0], reason); err != nil {
 				return err
 			}
 			if tillSession != "" {
-				if _, err := s.posOps.AdjustRegisterCash(txCtx, plugincaps.AdjustRegisterCashOpsRequest{
+				if _, err := s.posOps.AdjustRegisterCash(audit.OnlyCommitted(txCtx), plugincaps.AdjustRegisterCashOpsRequest{
 					RegisterID:     strings.TrimSpace(crud.Stringify(till["register_id"])),
 					SessionID:      tillSession,
 					Type:           "pay_in",
@@ -106,10 +110,22 @@ func (s *DefaultService) CancelExpense(ctx context.Context, req types.CancelExpe
 		default:
 			return apperr.Validation("this expense cannot be cancelled")
 		}
+		patch, said := map[string]any{"status": "cancelled"}, map[string]any(nil)
+		if reason != "" {
+			raw := maps.Clone(expenseRawPayload(locked[0]))
+			if raw == nil {
+				raw = map[string]any{}
+			}
+			raw["cancel_reason"] = reason
+			patch["raw_payload"], said = raw, map[string]any{"reason": reason}
+		}
 		var updErr error
-		updated, updErr = s.Repo().Update(txCtx, "Expense", expenseID, map[string]any{"status": "cancelled"})
+		updated, updErr = s.Repo().Update(txCtx, "Expense", expenseID, patch)
 		if updErr != nil {
 			return updErr
+		}
+		if err := s.announce(txCtx, "Expense", expenseID, "", locked[0], said); err != nil {
+			return err
 		}
 		return route.CancelPendingApprovalWorkflow(txCtx, s.Repo(), "expense", expenseID)
 	})
@@ -128,7 +144,7 @@ func expenseRawPayload(expense map[string]any) map[string]any {
 // reverseExpenseJournals posts a mirror entry, dated today, for every posted
 // journal of a paid expense (its booking and, after approval, its payment)
 // and marks each original reversed, in the caller's posting transaction.
-func (s *DefaultService) reverseExpenseJournals(txCtx context.Context, resolved tenant.ResolvedScope, expenseID string, expense map[string]any) error {
+func (s *DefaultService) reverseExpenseJournals(txCtx context.Context, resolved tenant.ResolvedScope, expenseID string, expense map[string]any, reason string) error {
 	refNum := expenseReference(expense)
 	// Only the expense's own journals: an id is unique per table, so a journal
 	// of another document can carry the same reference_id.
@@ -152,12 +168,17 @@ func (s *DefaultService) reverseExpenseJournals(txCtx context.Context, resolved 
 		if _, err := s.postReversal(txCtx, resolved.TenantID, resolved.CompanyID, lines, reversalPosting{
 			created: time.Now(), date: date, referenceType: "expense", referenceID: expenseID,
 			number: expenseDocumentNumber(expense), key: documentJournalKey("expense_cancel", journalID),
-			description: "Reversal for cancelled expense " + refNum, lineNote: "Cancelled expense " + refNum,
+			description: "Reversal for cancelled expense " + refNum, reason: reason, lineNote: "Cancelled expense " + refNum,
 		}); err != nil {
 			return err
 		}
-		if _, err := s.Repo().Update(txCtx, "JournalEntry", journalID, map[string]any{"status": "reversed"}); err != nil {
+		reversed, err := s.Repo().Update(txCtx, "JournalEntry", journalID, map[string]any{"status": "reversed"})
+		if err != nil {
 			return fmt.Errorf("mark expense journal reversed: %w", err)
+		}
+		// The company's rules judge the cancelled expense, not each of its journals.
+		if err := crud.PublishStatusChange(rulehooks.Settled(txCtx), "JournalEntry", journalID, row, reversed); err != nil {
+			return err
 		}
 	}
 	return nil

@@ -6,6 +6,7 @@ import (
 	"encoding/hex"
 	"fmt"
 	"strings"
+	"time"
 
 	"github.com/google/uuid"
 
@@ -18,6 +19,7 @@ import (
 	"github.com/LinearBits/linear-erp/internal/platform/documents"
 	apperr "github.com/LinearBits/linear-erp/internal/platform/errors"
 	"github.com/LinearBits/linear-erp/internal/platform/plugincaps"
+	"github.com/LinearBits/linear-erp/internal/platform/rulehooks"
 	"github.com/LinearBits/linear-erp/internal/platform/tenant"
 )
 
@@ -169,6 +171,20 @@ const (
 	einvoiceAnew
 )
 
+const einvoiceEntity = "EInvoice"
+
+// einvoiceEvent is an electronic invoice as the company's workflows hear of it:
+// where it stands is its status, and the document itself is left out.
+func einvoiceEvent(e *types.EInvoiceRecord) map[string]any {
+	return map[string]any{
+		"id": e.ID, "tenant_id": e.TenantID, "company_id": e.CompanyID, "status": e.State,
+		"invoice_id": e.InvoiceID, "customer_id": conv.NullIfEmpty(e.CustomerID),
+		"document_type": e.DocumentType, "document_number": e.Number, "document_date": e.Date.Format(time.DateOnly),
+		"provider": e.Provider, "provider_reference": e.Reference, "provider_messages": e.Messages,
+		"made_by_id": conv.NullIfEmpty(e.MadeByID), "created_at": e.CreatedAt,
+	}
+}
+
 // keepEInvoice returns the invoice's electronic form, made now when there is
 // none.
 func (s *DefaultService) keepEInvoice(ctx context.Context, invoiceID string, want einvoiceWanted) (*types.EInvoiceRecord, error) {
@@ -232,6 +248,9 @@ func (s *DefaultService) keepEInvoice(ctx context.Context, invoiceID string, wan
 		if err := s.financeRepo.InsertEInvoice(txCtx, kept); err != nil {
 			return err
 		}
+		if err := crud.PublishCreated(txCtx, einvoiceEntity, kept.ID, einvoiceEvent(kept)); err != nil {
+			return err
+		}
 		handOver = true
 		return s.recordAudit(txCtx, tenantID, companyID, "Invoice", invoiceID, "make_einvoice", map[string]any{
 			"einvoice_id": kept.ID, "provider": kept.Provider, "content_hash": hash,
@@ -262,8 +281,12 @@ func (s *DefaultService) handOverEInvoice(ctx context.Context, kept *types.EInvo
 		if _, err := s.lockInvoiceForWrite(txCtx, kept.InvoiceID); err != nil {
 			return err
 		}
+		ready := einvoiceEvent(kept)
 		kept.State, kept.Reference, kept.Messages = result.State, result.Reference, result.Messages
 		if err := s.financeRepo.MoveEInvoice(txCtx, kept, einvoice.Ready); err != nil {
+			return err
+		}
+		if err := crud.PublishStatusChange(rulehooks.Settled(txCtx), einvoiceEntity, kept.ID, ready, einvoiceEvent(kept)); err != nil {
 			return err
 		}
 		return s.recordAudit(txCtx, kept.TenantID, kept.CompanyID, "Invoice", kept.InvoiceID, "einvoice_"+result.State, map[string]any{
@@ -273,9 +296,12 @@ func (s *DefaultService) handOverEInvoice(ctx context.Context, kept *types.EInvo
 }
 
 func (s *DefaultService) withdrawEInvoice(ctx context.Context, kept *types.EInvoiceRecord, why string) error {
-	from := kept.State
+	from, before := kept.State, einvoiceEvent(kept)
 	kept.State = einvoice.Withdrawn
 	if err := s.financeRepo.MoveEInvoice(ctx, kept, from); err != nil {
+		return err
+	}
+	if err := crud.PublishStatusChange(ctx, einvoiceEntity, kept.ID, before, einvoiceEvent(kept)); err != nil {
 		return err
 	}
 	return s.recordAudit(ctx, kept.TenantID, kept.CompanyID, "Invoice", kept.InvoiceID, "withdraw_einvoice", map[string]any{

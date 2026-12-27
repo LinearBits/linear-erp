@@ -174,22 +174,7 @@ func (s *DefaultService) RecordPaidExpense(ctx context.Context, req types.Record
 			return err
 		}
 		budgetWarnings = warnings
-		// Workflows can trigger on a recorded expense (and add an approval
-		// step of their own when an owner wants one).
-		base, err := s.companyBaseCurrency(txCtx, resolved.TenantID, resolved.CompanyID)
-		if err != nil {
-			return err
-		}
-		if err := events.PublishDomainEvent(
-			txCtx, s.deps.EventBus, s.deps.Outbox, events.ExpenseRecorded,
-			resolved.TenantID, resolved.CompanyID, expenseID, "Expense",
-			map[string]any{
-				"id": expenseID, "name": description, "description": description,
-				"amount": amount, "currency": base, "category": category,
-				"expense_date": expenseDate.Format(time.DateOnly), "payment_method": method,
-				"status": "paid", "recorded_by": caller,
-			},
-		); err != nil {
+		if err := s.announcePaidExpense(txCtx, resolved, expense); err != nil {
 			return err
 		}
 		out = map[string]any{"expense": created, "status": "paid", "amount": amount}
@@ -282,6 +267,24 @@ func (s *DefaultService) bookPaidExpense(
 		return nil, nil, err
 	}
 	return created, warnings, nil
+}
+
+// announcePaidExpense tells of an expense recorded as paid, in the office or at
+// a till: the company's rules may refuse it, and workflows can start on it (and
+// add an approval step of their own when an owner wants one).
+func (s *DefaultService) announcePaidExpense(txCtx context.Context, resolved tenant.ResolvedScope, expense map[string]any) error {
+	base, err := s.companyBaseCurrency(txCtx, resolved.TenantID, resolved.CompanyID)
+	if err != nil {
+		return err
+	}
+	day, _ := expense["expense_date"].(time.Time)
+	id := crud.Stringify(expense["id"])
+	return s.announce(txCtx, "Expense", id, events.ExpenseRecorded, nil, map[string]any{
+		"id": id, "name": expense["description"], "description": expense["description"],
+		"amount": expense["amount"], "currency": base, "category": expense["category"],
+		"expense_date": day.Format(time.DateOnly), "payment_method": crud.Stringify(expenseRawPayload(expense)["payment_method"]),
+		"status": "paid", "recorded_by": strings.TrimSpace(tenant.FromContext(txCtx).UserID),
+	})
 }
 
 func setExpenseSupplier(expense map[string]any, id, name string) {

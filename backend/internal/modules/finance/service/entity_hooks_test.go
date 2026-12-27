@@ -301,6 +301,28 @@ func TestGenericPaymentsAreFinanceOwnOnly(t *testing.T) {
 	}
 }
 
+// A label on the payment of a sale is no reason to post it: the sale has done
+// that.
+func TestLabelsOnAPaymentOfASale(t *testing.T) {
+	mock := testutil.NewMockEntityRepository()
+	mock.Seed("Payment", map[string]any{"id": "pay-sale", "tenant_id": "t1", "company_id": "c1", "amount": 10.0, "customer_id": "cu",
+		"reference_id": "s1", "reference_type": "sale", "payment_type": "sale_payment", "payment_method": "cash", "status": "completed"})
+	finance := &stubFinanceRepo{}
+	svc, ctx := newHookTestService(t, mock, finance)
+	if _, err := svc.Payments().Update(ctx, "pay-sale", map[string]any{"tags": []any{"gift"}}); err != nil {
+		t.Fatalf("a label on the payment of a sale: %v", err)
+	}
+	if row, err := svc.Payments().Get(ctx, "pay-sale"); err != nil || row["tags"] == nil {
+		t.Fatalf("the payment is %+v: %v", row, err)
+	}
+	if finance.createdJournal != nil {
+		t.Fatalf("the money of the sale was posted again: %+v", finance.createdJournal)
+	}
+	if _, err := svc.Payments().Update(ctx, "pay-sale", map[string]any{"tags": []any{"gift"}, "amount": 99.0}); err == nil {
+		t.Fatal("a label let another amount through")
+	}
+}
+
 func TestInvoiceVoidReversesItsJournal(t *testing.T) {
 	mock := testutil.NewMockEntityRepository()
 	issued := time.Date(2026, 9, 20, 0, 0, 0, 0, time.UTC)

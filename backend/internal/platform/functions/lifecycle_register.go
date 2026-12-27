@@ -82,21 +82,7 @@ func RegisterMapLifecycle(
 	action string,
 	fn func(ctx context.Context, data map[string]any) error,
 ) {
-	registerMapLifecycle(r, name, entityKey, resource, action, pluginkit.ServiceDeps{}, nil, fn)
-}
-
-// RegisterMapLifecycleWithDeps is RegisterMapLifecycle loading and persisting
-// the row through deps.CRUD instead of the entity's CRUD service.
-func RegisterMapLifecycleWithDeps(
-	r *Registry,
-	name string,
-	entityKey string,
-	resource string,
-	action string,
-	deps pluginkit.ServiceDeps,
-	fn func(ctx context.Context, data map[string]any) error,
-) {
-	registerMapLifecycle(r, name, entityKey, resource, action, deps, nil, fn)
+	registerMapLifecycle(r, name, entityKey, resource, action, nil, fn)
 }
 
 // RegisterMapLifecycleLocked is RegisterMapLifecycle run in one transaction
@@ -113,7 +99,7 @@ func RegisterMapLifecycleLocked(
 	lock pluginkit.ServiceDeps,
 	fn func(ctx context.Context, data map[string]any) error,
 ) {
-	registerMapLifecycle(r, name, entityKey, resource, action, pluginkit.ServiceDeps{}, &lock, fn)
+	registerMapLifecycle(r, name, entityKey, resource, action, &lock, fn)
 }
 
 func registerMapLifecycle(
@@ -122,7 +108,6 @@ func registerMapLifecycle(
 	entityKey string,
 	resource string,
 	action string,
-	deps pluginkit.ServiceDeps,
 	lock *pluginkit.ServiceDeps,
 	fn func(ctx context.Context, data map[string]any) error,
 ) {
@@ -132,7 +117,6 @@ func registerMapLifecycle(
 		cfg := crud.ApplyActionConfig{
 			EntityName:    entityName,
 			DefaultAction: actionName,
-			CRUD:          deps.CRUD,
 			Actions: map[string]crud.ActionFunc{
 				actionName: fn,
 			},

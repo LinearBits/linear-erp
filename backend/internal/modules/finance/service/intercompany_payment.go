@@ -255,8 +255,8 @@ func (s *DefaultService) recordIntercompanyPayment(ctx context.Context, both sid
 	if err := s.financeRepo.InsertIntercompanyPayment(ctx, p); err != nil {
 		return nil, false, fmt.Errorf("record payment between companies: %w", err)
 	}
-	// Each company's log says what happened in its own books, and not which
-	// company the other one is.
+	// Each company's log and workflows say what happened in its own books, and
+	// not which company the other one is.
 	for _, side := range []struct {
 		desk            companyDesk
 		number, journal string
@@ -267,8 +267,32 @@ func (s *DefaultService) recordIntercompanyPayment(ctx context.Context, both sid
 		}); err != nil {
 			return nil, false, err
 		}
+		if err := crud.PublishCreated(side.desk.ctx, sisterPaymentEntity, p.ID, sisterPaymentEvent(p, side.desk.id)); err != nil {
+			return nil, false, err
+		}
 	}
 	return p, false, nil
+}
+
+const sisterPaymentEntity = "IntercompanyPayment"
+
+// sisterPaymentEvent is a payment between companies as the workflows of one of
+// the two hear of it: its own number, account and journals, and the bill and
+// payment of the one that owed. paid says whether it is the one that paid.
+func sisterPaymentEvent(p *types.IntercompanyPayment, companyID string) map[string]any {
+	event := map[string]any{
+		"id": p.ID, "tenant_id": p.TenantID, "company_id": companyID, "status": p.Status, "kind": p.Kind, "paid": companyID == p.CompanyID,
+		"payment_date": p.Date.Format(time.DateOnly), "amount": p.Amount, "currency": p.Currency, "reference": p.Reference, "notes": p.Notes,
+		"payment_number": p.Number, "account_id": p.AccountID, "base_amount": p.BaseAmount, "journal_id": p.JournalID,
+		"void_journal_id": conv.NullIfEmpty(p.VoidJournalID), "void_reason": p.VoidReason, "voided_at": p.VoidedAt,
+		"bill_id": nil, "payment_id": nil,
+	}
+	if companyID != p.CompanyID {
+		event["payment_number"], event["account_id"], event["base_amount"] = p.PartnerNumber, conv.NullIfEmpty(p.PartnerAccountID), p.PartnerBaseAmount
+		event["journal_id"], event["void_journal_id"] = p.PartnerJournalID, conv.NullIfEmpty(p.PartnerVoidJournalID)
+		event["bill_id"], event["payment_id"] = conv.NullIfEmpty(p.BillID), conv.NullIfEmpty(p.PartnerPaymentID)
+	}
+	return event
 }
 
 // sameSisterPayment compares a request sent again with the payment its key

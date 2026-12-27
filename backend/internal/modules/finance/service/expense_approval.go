@@ -111,9 +111,13 @@ func (s *DefaultService) expenseAccountingDay(ctx context.Context, companyID str
 	return localAccountingDay(time.Now(), s.companyLocation(ctx, companyID))
 }
 
-// expensePolicyApprover is approved_by on an expense the approval policy
-// (approval.route) approved without a person: the decision stays attributed.
-const expensePolicyApprover = "policy:" + route.ApprovalRouteLogicKey
+// What approved_by says of an expense that was approved without a person, so
+// the decision stays attributed: by the approval policy (approval.route), or by
+// the company's rule on expenses.
+const (
+	expensePolicyApprover = "policy:" + route.ApprovalRouteLogicKey
+	expenseRuleApprover   = "policy:" + financeExpensePolicyLogicKey
+)
 
 // SubmitExpenseForApproval routes an expense through approval.route and updates its status.
 func (s *DefaultService) SubmitExpenseForApproval(
@@ -191,10 +195,10 @@ func (s *DefaultService) SubmitExpenseForApproval(
 			status = "approved"
 		}
 		// A resubmitted expense no longer carries the previous rejection. An
-		// expense the policy approves records the policy as its approver.
+		// expense a rule approves records the rule as its approver.
 		patch := map[string]any{"status": status, "rejection_reason": nil}
 		if status == "approved" {
-			patch["approved_by"] = expensePolicyApprover
+			patch["approved_by"] = routed.approver
 		}
 		if supplierName != "" {
 			patch["supplier_name"] = supplierName
@@ -206,18 +210,19 @@ func (s *DefaultService) SubmitExpenseForApproval(
 		if err != nil {
 			return fmt.Errorf("update expense status: %w", err)
 		}
+		submitted := map[string]any{"status": status, "amount": amount, "category": category}
+		if status != "approved" {
+			return s.announce(txCtx, "Expense", expenseID, events.ExpenseSubmitted, expense, submitted)
+		}
+		// Approved at once: the change of the record is its approval.
 		if err := events.PublishDomainEvent(
 			txCtx, s.deps.EventBus, s.deps.Outbox, events.ExpenseSubmitted,
-			resolved.TenantID, resolved.CompanyID, expenseID, "Expense",
-			map[string]any{"status": status, "amount": amount, "category": category},
+			resolved.TenantID, resolved.CompanyID, expenseID, "Expense", submitted,
 		); err != nil {
 			return err
 		}
-		if status == "approved" {
-			updated, err = s.finalizeExpenseApproval(txCtx, resolved, expenseID, expense, updated)
-			return err
-		}
-		return nil
+		updated, err = s.finalizeExpenseApproval(txCtx, resolved, expenseID, expense, updated)
+		return err
 	})
 	if txErr != nil {
 		return nil, txErr
@@ -241,10 +246,11 @@ func (s *DefaultService) SubmitExpenseForApproval(
 }
 
 // expenseRoute is where a submitted expense goes: what its policy says, and who
-// approves it, or that nobody has to.
+// approves it, or that nobody has to and which rule says so (approver).
 type expenseRoute struct {
 	policy         expensePolicyResult
 	approval       map[string]any
+	approver       string
 	budgetWarnings []string
 }
 
@@ -278,8 +284,9 @@ func (s *DefaultService) routeExpense(ctx context.Context, resolved tenant.Resol
 	}
 	reference, claimant := expenseReference(expense)+out.policy.because(), crud.Stringify(expense["created_by_id"])
 	if out.policy.autoApprove && (!out.policy.requiresReceipt || hasReceipt) {
-		out.approval = map[string]any{"status": "approved", "auto_approved": true}
+		out.approval, out.approver = map[string]any{"status": "approved", "auto_approved": true}, expenseRuleApprover
 	} else {
+		out.approver = expensePolicyApprover
 		out.approval, err = route.SubmitEntityApproval(ctx, s.Repo(), "expense", expenseID, reference, amount, role, claimant)
 		if err != nil || !strings.EqualFold(crud.Stringify(out.approval["status"]), "approved") {
 			return out, err

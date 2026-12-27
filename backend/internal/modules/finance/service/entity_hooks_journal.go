@@ -11,6 +11,7 @@ import (
 	"github.com/LinearBits/linear-erp/internal/pkg/conv"
 	"github.com/LinearBits/linear-erp/internal/pkg/money"
 	"github.com/LinearBits/linear-erp/internal/platform/crud"
+	"github.com/LinearBits/linear-erp/internal/platform/customfields"
 	apperr "github.com/LinearBits/linear-erp/internal/platform/errors"
 	"github.com/LinearBits/linear-erp/internal/platform/tenant"
 )
@@ -136,6 +137,9 @@ func (s *DefaultService) journalBeforeUpdate(ctx context.Context, id string, mer
 	oldStatus := lowerStatus(old["status"])
 	newStatus := lowerStatus(merged["status"])
 	if oldStatus == journalStatusPending {
+		if !rowChanged(old, merged, customfields.Column) {
+			return nil
+		}
 		if err := s.refusePendingJournalEdit(ctx, id); err != nil {
 			return err
 		}

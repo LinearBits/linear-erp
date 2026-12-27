@@ -59,7 +59,7 @@ func (s *DefaultService) ReturnKeptDeposit(ctx context.Context, owner plugincaps
 				if u.Voided {
 					return apperr.Conflict("this deposit is already held again")
 				}
-				if err := s.takeBackDepositUse(txCtx, d, u, reason); err != nil {
+				if err := s.takeBackDepositUse(ownJournal(txCtx), d, u, reason); err != nil {
 					return err
 				}
 				if owner.Type == plugincaps.DepositForSalesOrder {

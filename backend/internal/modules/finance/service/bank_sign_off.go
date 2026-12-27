@@ -15,6 +15,8 @@ import (
 	"github.com/LinearBits/linear-erp/internal/platform/tenant"
 )
 
+const bankSignOffEntity = "BankSignOff"
+
 // maxOutstandingLines bounds the ledger lines a sign-off carries open.
 const maxOutstandingLines = 5000
 
@@ -83,7 +85,14 @@ func (s *DefaultService) CompleteBankSignOff(ctx context.Context, req types.Bank
 			}
 			return fmt.Errorf("record sign-off: %w", err)
 		}
-		return s.recordAudit(txCtx, resolved.TenantID, resolved.CompanyID, "BankSignOff", out.ID, "complete_bank_sign_off", map[string]any{
+		signed, err := s.Repo().Get(txCtx, bankSignOffEntity, out.ID)
+		if err != nil {
+			return fmt.Errorf("read sign-off: %w", err)
+		}
+		if err := crud.PublishCreated(txCtx, bankSignOffEntity, out.ID, signed); err != nil {
+			return err
+		}
+		return s.recordAudit(txCtx, resolved.TenantID, resolved.CompanyID, bankSignOffEntity, out.ID, "complete_bank_sign_off", map[string]any{
 			"account_id": out.AccountID, "statement_date": p.StatementDate, "closing_balance": out.ClosingBalance, "book_balance": out.BookBalance,
 		})
 	})
@@ -324,7 +333,7 @@ func (s *DefaultService) ReopenBankSignOff(ctx context.Context, req types.Reopen
 			return fmt.Errorf("load sign-off: %w", err)
 		}
 		if b == nil {
-			return apperr.NotFound("BankSignOff", id)
+			return apperr.NotFound(bankSignOffEntity, id)
 		}
 		out = b
 		if b.Status == types.BankSignOffReopened {
@@ -337,12 +346,23 @@ func (s *DefaultService) ReopenBankSignOff(ctx context.Context, req types.Reopen
 		if last == nil || last.ID != b.ID {
 			return apperr.Conflict("A later statement of this account is signed off. Reopen the latest one first.")
 		}
+		signed, err := s.Repo().Get(txCtx, bankSignOffEntity, b.ID)
+		if err != nil {
+			return fmt.Errorf("read sign-off: %w", err)
+		}
 		now := time.Now().UTC()
 		b.Status, b.ReopenedAt, b.ReopenedByID, b.ReopenReason = types.BankSignOffReopened, &now, resolved.UserID, reason
 		if err := s.financeRepo.MarkBankSignOffReopened(txCtx, b); err != nil {
 			return err
 		}
-		return s.recordAudit(txCtx, resolved.TenantID, resolved.CompanyID, "BankSignOff", b.ID, "reopen_bank_sign_off", map[string]any{
+		reopened, err := s.Repo().Get(txCtx, bankSignOffEntity, b.ID)
+		if err != nil {
+			return fmt.Errorf("read sign-off: %w", err)
+		}
+		if err := crud.PublishStatusChange(txCtx, bankSignOffEntity, b.ID, signed, reopened); err != nil {
+			return err
+		}
+		return s.recordAudit(txCtx, resolved.TenantID, resolved.CompanyID, bankSignOffEntity, b.ID, "reopen_bank_sign_off", map[string]any{
 			"account_id": b.AccountID, "statement_date": b.StatementDate.Format(time.DateOnly), "reason": reason,
 		})
 	})

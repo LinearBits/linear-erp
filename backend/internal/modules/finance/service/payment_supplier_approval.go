@@ -193,7 +193,7 @@ func (s *DefaultService) applySupplierPaymentChainOutcome(ctx context.Context, p
 	default:
 		return apperr.Validation("unknown approval decision " + decision)
 	}
-	if _, err := s.payments.Update(context.WithValue(ctx, supplierPaymentApprovedKey{}, true), paymentID, patch); err != nil {
+	if _, err := s.payments.Update(crud.WithModuleWrite(context.WithValue(ctx, supplierPaymentApprovedKey{}, true)), paymentID, patch); err != nil {
 		return err
 	}
 	// A payment on account goes to the supplier's open bills, oldest due

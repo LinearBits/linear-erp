@@ -105,6 +105,9 @@ type refundInput struct {
 	notes     string
 	sourceIDs []string
 	key       string
+	// waited is the refund's payment as it waited for its approvers or for the
+	// card provider, nil for a refund made at once.
+	waited map[string]any
 }
 
 func parseRefundRequest(req types.RefundCreditRequest) (refundInput, error) {
@@ -341,7 +344,7 @@ func (s *DefaultService) recordRefund(ctx context.Context, tenantID, companyID, 
 	// Chains are matched on the refund in the company's base currency, at the
 	// refund day's rate.
 	baseAmount := fx.toBase(in.amount)
-	chain, err := approvalchain.Match(ctx, s.Repo(), rs.approvalRecord, baseAmount)
+	chain, err := approvalchain.Match(approvalchain.ForRecord(ctx, refundID), s.Repo(), rs.approvalRecord, baseAmount)
 	if err != nil {
 		return nil, err
 	}
@@ -373,10 +376,14 @@ func (s *DefaultService) recordRefund(ctx context.Context, tenantID, companyID, 
 	if caller != "" {
 		row["created_by"], row["created_by_id"] = caller, caller
 	}
-	if _, err := s.payments.Repo().Create(ctx, "Payment", row); err != nil {
+	stored, err := s.payments.Repo().Create(ctx, "Payment", row)
+	if err != nil {
 		return nil, fmt.Errorf("record refund: %w", err)
 	}
 	if chain != nil {
+		if err := crud.PublishCreated(ctx, "Payment", refundID, stored); err != nil {
+			return nil, err
+		}
 		reference := strings.Join(strings.Fields(strings.Join([]string{number, partyName, in.reference}, " ")), " ")
 		approval, err := approvalchain.Open(ctx, s.Repo(), *chain, rs.approvalRecord, refundID, reference,
 			baseAmount, []string{caller}, now)
@@ -430,7 +437,7 @@ func (s *DefaultService) finishRefund(ctx context.Context, tenantID, companyID, 
 	if err := s.refreshPartyBalances(ctx, tenantID, companyID, customerID, supplierID, false); err != nil {
 		return err
 	}
-	if err := s.payments.PublishEventTx(ctx, event, tenantID, companyID, refundID, map[string]any{
+	if err := s.announce(ctx, "Payment", refundID, event, in.waited, map[string]any{
 		"id": refundID, "payment_number": number, "payment_type": rs.paymentType, "direction": rs.direction,
 		"amount": in.amount, "currency": in.currency, "payment_method": method,
 		"customer_id": customerID, "supplier_id": supplierID, "reference_number": in.reference,

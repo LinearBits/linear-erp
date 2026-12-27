@@ -159,12 +159,15 @@ func (s *DefaultService) recordTaxPayment(ctx context.Context, resolved tenant.R
 	if err != nil {
 		return nil, fmt.Errorf("record tax payment: %w", err)
 	}
+	if err := crud.PublishCreated(ctx, taxPaymentEntity, paymentID, payment); err != nil {
+		return nil, err
+	}
 	patch := map[string]any{"amount_paid": money.Round(conv.ToFloat64(report["amount_paid"])+amount, decimals)}
 	if amount == outstanding {
 		patch["paid_at"] = date
 	}
-	if report, err = s.Repo().Update(ctx, taxReportEntity, req.ID, patch); err != nil {
-		return nil, fmt.Errorf("update tax report: %w", err)
+	if report, err = s.updateTaxReport(ctx, report, patch); err != nil {
+		return nil, err
 	}
 	logging.LogAuditTrail(ctx, "finance.tax_payment.recorded", taxPaymentEntity, paymentID, "record", slog.String("tax_report_id", req.ID))
 	if err := s.recordAudit(ctx, resolved.TenantID, resolved.CompanyID, taxPaymentEntity, paymentID, "record", map[string]any{
@@ -228,10 +231,13 @@ func (s *DefaultService) ReverseTaxPayment(ctx context.Context, req types.Revers
 		}); err != nil {
 			return fmt.Errorf("update tax payment: %w", err)
 		}
-		if report, err = s.Repo().Update(txCtx, taxReportEntity, reportID, map[string]any{
+		if err := crud.PublishStatusChange(txCtx, taxPaymentEntity, paymentID, rows[0], payment); err != nil {
+			return err
+		}
+		if report, err = s.updateTaxReport(txCtx, report, map[string]any{
 			"amount_paid": money.Round(conv.ToFloat64(report["amount_paid"])-conv.ToFloat64(payment["amount"]), decimals), "paid_at": nil,
 		}); err != nil {
-			return fmt.Errorf("update tax report: %w", err)
+			return err
 		}
 		logging.LogAuditTrail(txCtx, "finance.tax_payment.reversed", taxPaymentEntity, paymentID, "reverse", slog.String("tax_report_id", reportID))
 		if err := s.recordAudit(txCtx, resolved.TenantID, resolved.CompanyID, taxPaymentEntity, paymentID, "reverse", map[string]any{
@@ -246,6 +252,16 @@ func (s *DefaultService) ReverseTaxPayment(ctx context.Context, req types.Revers
 		return nil, err
 	}
 	return out, nil
+}
+
+// updateTaxReport writes what is paid on a locked return.
+func (s *DefaultService) updateTaxReport(ctx context.Context, report, patch map[string]any) (map[string]any, error) {
+	id := crud.Stringify(report["id"])
+	updated, err := s.Repo().Update(ctx, taxReportEntity, id, patch)
+	if err != nil {
+		return nil, fmt.Errorf("update tax report: %w", err)
+	}
+	return updated, crud.PublishUpdated(ctx, taxReportEntity, id, report, updated)
 }
 
 // requirePayment refuses a caller who may work with tax returns but not with

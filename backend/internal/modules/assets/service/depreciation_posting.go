@@ -4,6 +4,7 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"maps"
 	"math"
 	"strings"
 	"time"
@@ -296,13 +297,19 @@ func (s *Service) postPeriod(txCtx context.Context, scope tenant.ResolvedScope, 
 	progress.periods++
 	progress.last = period
 	bookValue := money.Round(cost-progress.posted, progress.decimals)
-	if _, err := s.crud.Update(txCtx, "FixedAsset", crud.Stringify(asset["id"]), map[string]any{"current_value": bookValue}); err != nil {
+	assetID := crud.Stringify(asset["id"])
+	written, err := s.crud.Update(txCtx, "FixedAsset", assetID, map[string]any{"current_value": bookValue})
+	if err != nil {
 		return nil, fmt.Errorf("update asset book value: %w", err)
 	}
+	if err := crud.PublishUpdated(txCtx, "FixedAsset", assetID, asset, written); err != nil {
+		return nil, err
+	}
+	maps.Copy(asset, written)
 	fullyDepreciated := share >= 1 && charge.FullyDepreciated
 	if fullyDepreciated {
-		if _, err := s.crud.Update(txCtx, assetstypes.EntityDepreciationSchedule, scheduleID, map[string]any{"status": "posted"}); err != nil {
-			return nil, fmt.Errorf("close depreciation schedule: %w", err)
+		if err := s.closeSchedule(txCtx, schedule); err != nil {
+			return nil, err
 		}
 	}
 	return map[string]any{

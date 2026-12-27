@@ -11,6 +11,7 @@ import (
 	financerepo "github.com/LinearBits/linear-erp/internal/modules/finance/repository"
 	"github.com/LinearBits/linear-erp/internal/modules/finance/types" //nolint:depguard
 	"github.com/LinearBits/linear-erp/internal/pkg/money"
+	"github.com/LinearBits/linear-erp/internal/platform/crud"
 	"github.com/LinearBits/linear-erp/internal/platform/db"
 	apperr "github.com/LinearBits/linear-erp/internal/platform/errors"
 	"github.com/LinearBits/linear-erp/internal/platform/observability"
@@ -244,7 +245,14 @@ func (s *DefaultService) changeJournalSchedule(ctx context.Context, journalID st
 		if err := checkSchedulable(j, journalID); err != nil {
 			return err
 		}
+		before, err := s.Repo().Get(txCtx, "JournalEntry", journalID)
+		if err != nil {
+			return fmt.Errorf("read journal: %w", err)
+		}
 		if err := change(txCtx, store, resolved, j); err != nil {
+			return err
+		}
+		if err := s.announce(txCtx, "JournalEntry", journalID, "", before, nil); err != nil {
 			return err
 		}
 		out = journalScheduleView(j)
@@ -316,6 +324,26 @@ func journalScheduleView(j *types.JournalSchedule) types.JournalScheduleView {
 	return v
 }
 
+// AnnounceScheduledCopy tells of a copy that the job wrote from a repeating
+// journal, like any journal somebody writes: a rule of the company may refuse it.
+func (s *DefaultService) AnnounceScheduledCopy(txCtx context.Context, journalID string) error {
+	row, err := s.Repo().Get(txCtx, "JournalEntry", journalID)
+	if err != nil {
+		return fmt.Errorf("read the copy: %w", err)
+	}
+	return crud.PublishCreated(txCtx, "JournalEntry", journalID, row)
+}
+
+// ScheduledCopiesFailed keeps on a repeating journal why the job did not copy it.
+func (s *DefaultService) ScheduledCopiesFailed(ctx context.Context, j types.ScheduledJournal, err error) error {
+	store, storeErr := s.journalSchedules()
+	if storeErr != nil {
+		return errors.Join(err, storeErr)
+	}
+	ctx = tenant.WithScope(ctx, tenant.Scope{TenantID: j.TenantID, CompanyID: j.CompanyID})
+	return s.scheduleOutcome(ctx, store, j, "This journal was not repeated by itself: ", err)
+}
+
 // PostScheduledCopy posts a copy the recurring job marked to be posted, or
 // sends it to its approval chain. It is false when the copy is no longer the
 // job's to post. A copy that cannot be posted stays a draft and says why.
@@ -359,7 +387,22 @@ func (s *DefaultService) scheduleOutcome(ctx context.Context, store journalSched
 	if !apperr.IsClientStatus(err) {
 		return err
 	}
-	if saveErr := store.SaveScheduleProblem(ctx, j.TenantID, j.CompanyID, j.JournalID, what+apperr.ClientMessage(err)); saveErr != nil {
+	problem := what + apperr.ClientMessage(err)
+	saveErr := s.txMgr.WithTx(ctx, func(txCtx context.Context, _ db.Tx) error {
+		locked, err := store.LockJournalSchedule(txCtx, j.TenantID, j.CompanyID, j.JournalID)
+		if err != nil || locked == nil {
+			return err
+		}
+		before, err := s.Repo().Get(txCtx, "JournalEntry", j.JournalID)
+		if err != nil {
+			return fmt.Errorf("read journal: %w", err)
+		}
+		if err := store.SaveScheduleProblem(txCtx, j.TenantID, j.CompanyID, j.JournalID, problem); err != nil {
+			return err
+		}
+		return s.announce(txCtx, "JournalEntry", j.JournalID, "", before, nil)
+	})
+	if saveErr != nil {
 		return errors.Join(err, saveErr)
 	}
 	s.InvalidateList(context.WithoutCancel(ctx), "JournalEntry")

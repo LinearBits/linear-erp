@@ -20,6 +20,7 @@ import (
 	"github.com/LinearBits/linear-erp/internal/platform/logging"
 	"github.com/LinearBits/linear-erp/internal/platform/pagination"
 	"github.com/LinearBits/linear-erp/internal/platform/plugincaps"
+	"github.com/LinearBits/linear-erp/internal/platform/rulehooks"
 	"github.com/LinearBits/linear-erp/internal/platform/tenant"
 )
 
@@ -87,7 +88,7 @@ func (s *DefaultService) refundDeposit(ctx context.Context, d depositScope, req 
 	var chain *approvalchain.Chain
 	// What the provider gave back already has nobody left to ask.
 	if !req.ByProvider {
-		if chain, err = approvalchain.Match(ctx, s.Repo(), approvalchain.RecordCustomerRefund, amount); err != nil {
+		if chain, err = approvalchain.Match(approvalchain.ForRecord(ctx, id), s.Repo(), approvalchain.RecordCustomerRefund, amount); err != nil {
 			return nil, err
 		}
 	}
@@ -128,16 +129,23 @@ func (s *DefaultService) refundDeposit(ctx context.Context, d depositScope, req 
 	if caller != "" {
 		row["created_by"], row["created_by_id"] = caller, caller
 	}
-	if _, err := s.payments.Repo().Create(ctx, "Payment", row); err != nil {
+	stored, err := s.payments.Repo().Create(ctx, "Payment", row)
+	if err != nil {
 		return nil, fmt.Errorf("record deposit refund: %w", err)
 	}
 	out := &plugincaps.DepositRelease{Amount: amount, RefundID: id, RefundNumber: number, Status: status, Held: heldTotal(deposits, d)}
 	if chain != nil {
+		if err := crud.PublishCreated(ctx, "Payment", id, stored); err != nil {
+			return nil, err
+		}
 		reference := strings.Join(strings.Fields(strings.Join([]string{number, customerName, req.For.Number}, " ")), " ")
 		_, err := approvalchain.Open(ctx, s.Repo(), *chain, approvalchain.RecordCustomerRefund, id, reference, amount, []string{caller}, now)
 		return out, err
 	}
-	if err := s.payDepositRefund(ctx, d, deposits, row, day); err != nil {
+	if req.ByProvider {
+		ctx = rulehooks.Settled(ctx)
+	}
+	if err := s.payDepositRefund(ctx, d, deposits, row, nil, day); err != nil {
 		return nil, err
 	}
 	out.Held = heldTotal(deposits, d)
@@ -161,8 +169,9 @@ func (s *DefaultService) replayDepositRefund(ctx context.Context, d depositScope
 }
 
 // payDepositRefund takes a refund out of the locked deposits, posts it and, at
-// a till, takes the cash out of its drawer.
-func (s *DefaultService) payDepositRefund(ctx context.Context, d depositScope, deposits []*heldDeposit, refund map[string]any, day time.Time) error {
+// a till, takes the cash out of its drawer. waited is the refund as it waited
+// for its approvers, nil for one paid at once.
+func (s *DefaultService) payDepositRefund(ctx context.Context, d depositScope, deposits []*heldDeposit, refund, waited map[string]any, day time.Time) error {
 	id, number := crud.Stringify(refund["id"]), crud.Stringify(refund["payment_number"])
 	raw := decodeRefundRawPayload(refund["raw_payload"])
 	amount := d.round(conv.ToFloat64(refund["amount"]))
@@ -196,7 +205,7 @@ func (s *DefaultService) payDepositRefund(ctx context.Context, d depositScope, d
 	}); err != nil {
 		return err
 	}
-	return s.payments.PublishEventTx(ctx, events.PaymentSent, d.tenantID, d.companyID, id, map[string]any{
+	return s.announce(ctx, "Payment", id, events.PaymentSent, waited, map[string]any{
 		"id": id, "payment_number": number, "payment_type": types.PaymentTypeDepositRefund, "direction": paymentflow.Out,
 		"amount": amount, "currency": d.base, "payment_method": method, "customer_id": crud.Stringify(refund["customer_id"]),
 		"reference_type": owner.Type, "reference_id": owner.ID, "reference_number": crud.Stringify(refund["reference_number"]),
@@ -255,8 +264,11 @@ func (s *DefaultService) applyDepositRefundOutcome(ctx context.Context, refundID
 		owner := paymentDepositOwner(refund)
 		switch decision {
 		case approvalchain.StatusRejected:
-			_, err := s.payments.Repo().Update(txCtx, "Payment", refundID, map[string]any{"status": "cancelled", "updated_at": time.Now()})
-			return err
+			cancelled, err := s.payments.Repo().Update(txCtx, "Payment", refundID, map[string]any{"status": "cancelled", "updated_at": time.Now()})
+			if err != nil {
+				return err
+			}
+			return crud.PublishStatusChange(txCtx, "Payment", refundID, refund, cancelled)
 		case approvalchain.StatusApproved:
 		default:
 			return apperr.Validation("unknown approval decision " + decision)
@@ -277,7 +289,7 @@ func (s *DefaultService) applyDepositRefundOutcome(ctx context.Context, refundID
 		if _, err := s.payments.Repo().Update(txCtx, "Payment", refundID, map[string]any{"status": "completed", "updated_at": time.Now()}); err != nil {
 			return fmt.Errorf("complete deposit refund: %w", err)
 		}
-		if err := s.payDepositRefund(txCtx, d, deposits, refund, s.pendingRefundDay(txCtx, d.companyID, raw["refund_date"], refund["paid_at"])); err != nil {
+		if err := s.payDepositRefund(txCtx, d, deposits, refund, refund, s.pendingRefundDay(txCtx, d.companyID, raw["refund_date"], refund["paid_at"])); err != nil {
 			return err
 		}
 		if owner.Type == plugincaps.DepositForSalesOrder {

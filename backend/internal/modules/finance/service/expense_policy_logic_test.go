@@ -43,6 +43,22 @@ func TestEvaluateExpensePolicy(t *testing.T) {
 	}
 }
 
+// An expense that the company's rule on expenses approves at once names that
+// rule as its approver, and not the approval policy, which was never asked.
+func TestSubmitExpense_NamesTheRuleThatApprovedIt(t *testing.T) {
+	runner.Register(&stubExpensePolicyRunner{out: map[string]any{"allowed": true, "auto_approve": true}})
+	t.Cleanup(func() { runner.Register(nil) })
+	mock := testutil.NewMockEntityRepository()
+	mock.Seed("Expense", map[string]any{"id": "exp", "tenant_id": "t1", "company_id": "c1", "amount": 12.0, "status": "draft", "created_by_id": "u1"})
+	svc, ctx := newHookTestService(t, mock, accrualFinance())
+	if _, err := svc.SubmitExpenseForApproval(ctx, types.SubmitExpenseForApprovalRequest{ExpenseID: "exp"}); err != nil {
+		t.Fatal(err)
+	}
+	if row := expenseStatus(t, ctx, mock, "exp"); row["status"] != "approved" || row["approved_by"] != "policy:finance.expense_policy" {
+		t.Fatalf("expense = %v", row)
+	}
+}
+
 type receiptRuleRunner struct{ sawReceipt []any }
 
 func (r *receiptRuleRunner) Execute(_ context.Context, key string, in map[string]any, _ string) (*runner.Result, error) {

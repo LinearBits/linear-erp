@@ -240,11 +240,8 @@ func (s *DefaultService) finalizeExpenseApproval(txCtx context.Context, resolved
 	if err := s.accrueApprovedExpense(txCtx, resolved.TenantID, resolved.CompanyID, expenseID); err != nil {
 		return nil, err
 	}
-	if err := events.PublishDomainEvent(
-		txCtx, s.deps.EventBus, s.deps.Outbox, events.ExpenseApproved,
-		resolved.TenantID, resolved.CompanyID, expenseID, "Expense",
-		map[string]any{"status": "approved", "amount": amount},
-	); err != nil {
+	if err := s.announce(txCtx, "Expense", expenseID, events.ExpenseApproved, locked,
+		map[string]any{"status": "approved", "amount": amount}); err != nil {
 		return nil, err
 	}
 	return updated, nil
@@ -264,11 +261,8 @@ func (s *DefaultService) rejectLockedExpense(txCtx context.Context, resolved ten
 	if err != nil {
 		return nil, err
 	}
-	if err := events.PublishDomainEvent(
-		txCtx, s.deps.EventBus, s.deps.Outbox, events.ExpenseRejected,
-		resolved.TenantID, resolved.CompanyID, expenseID, "Expense",
-		map[string]any{"reason": reason, "amount": expenseAmount(locked)},
-	); err != nil {
+	if err := s.announce(txCtx, "Expense", expenseID, events.ExpenseRejected, locked,
+		map[string]any{"reason": reason, "amount": expenseAmount(locked)}); err != nil {
 		return nil, err
 	}
 	return updated, nil

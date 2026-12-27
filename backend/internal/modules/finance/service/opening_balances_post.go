@@ -20,6 +20,7 @@ import (
 	"github.com/LinearBits/linear-erp/internal/platform/logging"
 	"github.com/LinearBits/linear-erp/internal/platform/pagination"
 	"github.com/LinearBits/linear-erp/internal/platform/plugincaps"
+	"github.com/LinearBits/linear-erp/internal/platform/rulehooks"
 	"github.com/LinearBits/linear-erp/internal/platform/tenant"
 )
 
@@ -130,8 +131,12 @@ func (s *DefaultService) postOpeningBalance(ctx context.Context, resolved tenant
 		}
 		patch["journal_id"] = journal.ID
 	}
-	if _, err := s.Repo().Update(ctx, openingBalanceEntity, set.ID, patch); err != nil {
+	posted, err := s.Repo().Update(ctx, openingBalanceEntity, set.ID, patch)
+	if err != nil {
 		return fmt.Errorf("mark opening balances posted: %w", err)
+	}
+	if err := crud.PublishStatusChange(ctx, openingBalanceEntity, set.ID, row, posted); err != nil {
+		return err
 	}
 	return s.recordAudit(ctx, resolved.TenantID, resolved.CompanyID, openingBalanceEntity, set.ID, "post", map[string]any{
 		"cutover_date": set.CutoverDate, "documents": len(plan.open), "lines": len(plan.lines),
@@ -320,15 +325,24 @@ func (s *DefaultService) reverseOpeningBalance(ctx context.Context, resolved ten
 	if err := s.refreshOpeningParties(ctx, resolved, parties); err != nil {
 		return err
 	}
-	if _, err := s.Repo().Update(ctx, openingBalanceEntity, id, patch); err != nil {
+	reversed, err := s.Repo().Update(ctx, openingBalanceEntity, id, patch)
+	if err != nil {
 		return fmt.Errorf("mark opening balances reversed: %w", err)
 	}
-	if _, err := s.Repo().Create(ctx, openingBalanceEntity, map[string]any{
+	if err := crud.PublishStatusChange(ctx, openingBalanceEntity, id, row, reversed); err != nil {
+		return err
+	}
+	draft, err := s.Repo().Create(ctx, openingBalanceEntity, map[string]any{
 		"tenant_id": resolved.TenantID, "company_id": resolved.CompanyID, "status": "draft", "revision": 1,
 		"cutover_date": cutover.Format(time.DateOnly), "lines": row["lines"], "documents": row["documents"],
 		"created_by_id": actor,
-	}); err != nil {
+	})
+	if err != nil {
 		return fmt.Errorf("keep the opening balances as a draft: %w", err)
+	}
+	// The company's rules decided about taking them back; the draft follows.
+	if err := crud.PublishCreated(rulehooks.Settled(ctx), openingBalanceEntity, crud.Stringify(draft["id"]), draft); err != nil {
+		return err
 	}
 	return s.recordAudit(ctx, resolved.TenantID, resolved.CompanyID, openingBalanceEntity, id, "reverse", map[string]any{
 		"cutover_date": cutover.Format(time.DateOnly), "documents": len(documents), "reason": reason,

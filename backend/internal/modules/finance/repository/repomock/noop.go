@@ -25,10 +25,6 @@ func (r NoOp) LatestExchangeRate(_ context.Context, _, _, _, _ string, _ time.Ti
 	return 0, time.Time{}, false, nil
 }
 
-func (r NoOp) CreateJournal(_ context.Context, _ *financetypes.Journal) error {
-	return nil
-}
-
 func (r NoOp) CreateJournalWithEntries(
 	_ context.Context,
 	_ *financetypes.Journal,

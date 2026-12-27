@@ -155,7 +155,11 @@ func NewService(deps pluginkit.ServiceDeps, financeRepo financerepo.FinanceRepos
 			return svc.paymentBeforeUpdate(ctx, id, data)
 		},
 		AfterCreate: func(ctx context.Context, data map[string]any) error {
-			return svc.paymentAfterSave(ctx, crud.Stringify(data["id"]))
+			id := crud.Stringify(data["id"])
+			if err := svc.paymentAfterSave(ctx, id); err != nil {
+				return err
+			}
+			return svc.announceProviderReceipt(ctx, id)
 		},
 		AfterUpdate: func(ctx context.Context, id string, _ map[string]any) error {
 			return svc.paymentAfterSave(ctx, id)

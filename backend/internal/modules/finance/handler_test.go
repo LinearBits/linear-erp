@@ -191,6 +191,12 @@ func (m *mockFinanceService) GetJournalSchedules(context.Context, struct{}) (*fi
 	return nil, nil
 }
 
+func (m *mockFinanceService) AnnounceScheduledCopy(context.Context, string) error { return nil }
+
+func (m *mockFinanceService) ScheduledCopiesFailed(_ context.Context, _ financetypes.ScheduledJournal, err error) error {
+	return err
+}
+
 func (m *mockFinanceService) PostScheduledCopy(context.Context, financetypes.ScheduledJournal) (bool, error) {
 	return false, nil
 }

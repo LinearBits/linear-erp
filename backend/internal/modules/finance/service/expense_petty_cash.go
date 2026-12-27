@@ -13,6 +13,7 @@ import (
 	"github.com/LinearBits/linear-erp/internal/modules/finance/types" //nolint:depguard
 	"github.com/LinearBits/linear-erp/internal/pkg/money"
 	"github.com/LinearBits/linear-erp/internal/platform/approval"
+	"github.com/LinearBits/linear-erp/internal/platform/audit"
 	"github.com/LinearBits/linear-erp/internal/platform/crud"
 	"github.com/LinearBits/linear-erp/internal/platform/db"
 	apperr "github.com/LinearBits/linear-erp/internal/platform/errors"
@@ -113,7 +114,7 @@ func (s *DefaultService) RecordPettyCashExpense(ctx context.Context, req types.R
 			"amount":       amount,
 			"category":     category,
 			"description":  description,
-			"expense_date": now,
+			"expense_date": localAccountingDay(now, s.companyLocation(txCtx, resolved.CompanyID)),
 			"status":       "paid",
 			"paid_at":      now,
 			"paid_by":      crud.Stringify(sess["cashier_id"]),
@@ -141,7 +142,9 @@ func (s *DefaultService) RecordPettyCashExpense(ctx context.Context, req types.R
 			return err
 		}
 		budgetWarnings = warnings
-		_, err = s.posOps.AdjustRegisterCash(txCtx, plugincaps.AdjustRegisterCashOpsRequest{
+		// A rule of the company may still refuse the expense: then the audit
+		// trail names no cash that left the drawer.
+		_, err = s.posOps.AdjustRegisterCash(audit.OnlyCommitted(txCtx), plugincaps.AdjustRegisterCashOpsRequest{
 			RegisterID:     registerID,
 			SessionID:      sessionID,
 			Type:           "expense",
@@ -155,6 +158,9 @@ func (s *DefaultService) RecordPettyCashExpense(ctx context.Context, req types.R
 			IdempotencyKey: "petty-cash:" + expenseID,
 		})
 		if err != nil {
+			return err
+		}
+		if err := s.announcePaidExpense(txCtx, resolved, expense); err != nil {
 			return err
 		}
 		out = map[string]any{"expense": created, "status": "paid", "amount": amount}

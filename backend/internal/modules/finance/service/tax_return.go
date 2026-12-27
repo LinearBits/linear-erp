@@ -153,8 +153,10 @@ func (s *DefaultService) changeTaxReport(
 		if err != nil {
 			return err
 		}
-		out, err = s.Repo().Update(txCtx, taxReportEntity, id, patch)
-		return err
+		if out, err = s.Repo().Update(txCtx, taxReportEntity, id, patch); err != nil {
+			return err
+		}
+		return crud.PublishStatusChange(txCtx, taxReportEntity, id, report, out)
 	})
 	if err != nil {
 		return nil, err

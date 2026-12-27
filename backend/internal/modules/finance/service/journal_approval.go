@@ -45,10 +45,11 @@ func (s *DefaultService) routeJournalApproval(txCtx context.Context, draft map[s
 	if err != nil || request == nil {
 		return false, err
 	}
-	if _, err := s.Repo().Update(txCtx, "JournalEntry", id, map[string]any{"status": journalStatusPending}); err != nil {
+	pending, err := s.Repo().Update(txCtx, "JournalEntry", id, map[string]any{"status": journalStatusPending})
+	if err != nil {
 		return false, err
 	}
-	return true, nil
+	return true, crud.PublishStatusChange(txCtx, "JournalEntry", id, draft, pending)
 }
 
 // applyJournalChainOutcome posts (approved) or returns to draft (rejected) the
@@ -79,7 +80,11 @@ func (s *DefaultService) applyJournalChainOutcome(ctx context.Context, journalID
 				return err
 			}
 		case approvalchain.StatusRejected:
-			if _, err := s.Repo().Update(txCtx, "JournalEntry", journalID, map[string]any{"status": "draft"}); err != nil {
+			draft, err := s.Repo().Update(txCtx, "JournalEntry", journalID, map[string]any{"status": "draft"})
+			if err != nil {
+				return err
+			}
+			if err := crud.PublishStatusChange(txCtx, "JournalEntry", journalID, row, draft); err != nil {
 				return err
 			}
 		default:

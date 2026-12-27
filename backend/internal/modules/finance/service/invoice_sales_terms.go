@@ -4,6 +4,7 @@ import (
 	"context"
 	"fmt"
 	"maps"
+	"math"
 	"strings"
 
 	financedomain "github.com/LinearBits/linear-erp/internal/modules/finance/domain"
@@ -25,6 +26,8 @@ import (
 //     answers for the invoice, else the one precedence order of Settings >
 //     Sales & CRM: the company default, else Net 30
 //     (salessettings.ResolvePaymentTerms);
+//   - a subscription's renewal, due on the day it is issued, gets the terms of
+//     a finance.payment_terms rule of the company's own the same way;
 //   - terms it does name must be ones an invoice can fall due by;
 //   - a credit note must be one the company's credit note rule allows, or
 //     credit an invoice within its credit note window (checkCreditNote).
@@ -56,10 +59,11 @@ func (s *DefaultService) applySalesInvoiceTerms(ctx context.Context, data map[st
 	}
 	// A copy of an invoice brings the label the company's rule gave the first
 	// one. The rule answers for the copy as well.
-	if terms != "" && !(own && ruleSays(ctx, financedomain.PaymentTermsLogicKey, terms)) {
+	if terms != "" && (!own || !ruleSays(ctx, financedomain.PaymentTermsLogicKey, terms)) {
 		return apperr.Validation("payment_terms must be immediate or a Net period such as net_30")
 	}
-	if dateValueProvided(data["due_at"]) {
+	dated := dateValueProvided(data["due_at"])
+	if dated && (!own || !s.billsCustomerSubscription(ctx, data)) {
 		return nil
 	}
 	customerID := conv.AsString(data["customer_id"])
@@ -90,6 +94,12 @@ func (s *DefaultService) applySalesInvoiceTerms(ctx context.Context, data map[st
 				terms, days = ruled.Terms, &ruled.Days
 			}
 		}
+	}
+	if dated {
+		if days == nil {
+			return nil
+		}
+		delete(data, "due_at")
 	}
 	if terms == "" {
 		terms, err = salessettings.ResolvePaymentTerms(ctx, s.Repo(), resolved.CompanyID, customerID)
@@ -220,9 +230,8 @@ const supervisorLevel = 4
 // subscription's renewal is not checked (billsCustomerSubscription).
 //
 // A sales.credit_check rule of the company's own decides instead of the limit
-// itself, whether or not the setting is on. A customer without a limit is not
-// put to it, as on a sales order: to a rule that compares with the credit left,
-// no limit reads as no credit.
+// itself, whether or not the setting is on, and about customers without a limit
+// too, as on a sales order.
 func (s *DefaultService) checkSalesInvoiceCredit(ctx context.Context, doc map[string]any, kind invoicekind.Kind) error {
 	if kind != invoicekind.Sales || strings.TrimSpace(conv.AsString(doc["sales_order_id"])) != "" ||
 		s.billsCustomerSubscription(ctx, doc) {
@@ -263,8 +272,8 @@ func (s *DefaultService) checkSalesInvoiceCredit(ctx context.Context, doc map[st
 		}
 		return err
 	}
-	limit := conv.ToFloat64(customer["credit_limit"])
-	if limit <= 0 {
+	limit := math.Max(0, conv.ToFloat64(customer["credit_limit"]))
+	if limit == 0 && !own {
 		return nil
 	}
 	owed := conv.ToFloat64(customer["account_balance"])
@@ -275,10 +284,14 @@ func (s *DefaultService) checkSalesInvoiceCredit(ctx context.Context, doc map[st
 		return err
 	}
 	total := fx.toBase(conv.ToFloat64(doc["total"]))
-	within := owed+total <= limit
+	within := limit == 0 || owed+total <= limit
 	approved, ruled, why := within || !settings.CreditCheckInvoices, false, ""
 	if own {
-		if answer, reason, ok := askCreditRule(ctx, customer, total, limit, owed); ok {
+		overdue, err := s.customerOverdueDays(ctx, resolved, customerID)
+		if err != nil {
+			return err
+		}
+		if answer, reason, ok := askCreditRule(ctx, customer, total, limit, owed, overdue); ok {
 			approved, ruled, why = answer, true, reason
 		}
 	}

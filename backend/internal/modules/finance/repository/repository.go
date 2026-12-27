@@ -41,7 +41,6 @@ type LedgerSourceRow struct {
 
 type FinanceRepository interface {
 	// Direct operations.
-	CreateJournal(ctx context.Context, journal *financetypes.Journal) error
 	CreateJournalWithEntries(ctx context.Context, journal *financetypes.Journal, entries []financetypes.TransactionLedger) error
 	// LockFiscalPeriods share-locks the company's fiscal periods in the caller's
 	// transaction, so a period cannot close while a posting checks it.

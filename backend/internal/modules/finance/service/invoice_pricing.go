@@ -214,7 +214,7 @@ func (s *DefaultService) normalizeNewInvoice(ctx context.Context, data map[strin
 			return nil
 		}
 	}
-	return s.issueInvoice(ctx, data, kind)
+	return s.issueInvoice(context.WithValue(ctx, newInvoiceKey{}, true), data, kind)
 }
 
 // invoiceNormalizeUpdate reprices a draft whose lines change or that leaves

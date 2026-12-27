@@ -253,10 +253,12 @@ export function creditNoteRequest(
   reason: string,
   planned: readonly PlannedCredit[],
   digits: number,
+  draft = false,
 ): Record<string, unknown> {
   return {
     invoice_id: invoiceId,
     reason: reason.trim(),
+    ...(draft ? { draft: true } : {}),
     lines: planned.map((p) => ({
       line: p.line,
       quantity: p.quantity,

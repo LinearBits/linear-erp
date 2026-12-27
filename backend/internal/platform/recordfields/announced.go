@@ -44,6 +44,20 @@ var announced = named([]AnnouncedType{
 		{Name: "uploaded_by_id", Record: "User"}, {Name: "created_at", Kind: DateTime},
 		{Name: "removed_by_id", Record: "User"}, {Name: "removal_reason", Kind: Text},
 	}},
+	{Type: "CollectionNotice", Module: "finance", With: "customer_id", Fields: []Field{
+		{Name: "customer_id", Record: "Customer"}, {Name: "stage", Kind: Text, Options: []string{"reminder", "second_notice", "final_notice"}},
+		{Name: "status", Kind: Text, Options: []string{"sending", "sent", "failed"}}, {Name: "automatic", Kind: YesNo},
+		{Name: "amount", Kind: Number}, {Name: "days_overdue", Kind: Number}, {Name: "oldest_invoice_id", Record: "Invoice"}, {Name: "invoice_ids", Kind: Data},
+		{Name: "to_email", Kind: Text}, {Name: "subject", Kind: Text}, {Name: "message", Kind: Text}, {Name: "attempts", Kind: Number},
+		{Name: "sent_at", Kind: DateTime}, {Name: "created_by_id", Record: "User"}, {Name: "created_at", Kind: DateTime}, {Name: "updated_at", Kind: DateTime},
+	}},
+	{Type: "EInvoice", Module: "finance", With: "invoice_id", Fields: []Field{
+		{Name: "status", Kind: Text, Options: []string{"ready", "submitted", "accepted", "rejected", "withdrawn"}},
+		{Name: "invoice_id", Record: "Invoice"}, {Name: "customer_id", Record: "Customer"},
+		{Name: "document_type", Kind: Text, Options: []string{"invoice", "credit_note"}}, {Name: "document_number", Kind: Text}, {Name: "document_date", Kind: Date},
+		{Name: "provider", Kind: Text}, {Name: "provider_reference", Kind: Text}, {Name: "provider_messages", Kind: Data},
+		{Name: "made_by_id", Record: "User"}, {Name: "created_at", Kind: DateTime},
+	}},
 	{Type: "EmployeeCertification", Module: "hr", With: "employee_id", Fields: []Field{
 		{Name: "employee_id", Record: "Employee"}, {Name: "profile_id", Kind: Text}, {Name: "credential_id", Kind: Text},
 		{Name: "certification_slug", Kind: Text}, {Name: "title", Kind: Text}, {Name: "issuer", Kind: Text}, {Name: "verification_code", Kind: Text},
@@ -58,6 +72,13 @@ var announced = named([]AnnouncedType{
 		{Name: "status", Kind: Text, Options: []string{"scheduled", "applied", "cancelled"}}, {Name: "problem", Kind: Text},
 		{Name: "applied_at", Kind: DateTime}, {Name: "created_by_id", Record: "User"}, {Name: "updated_by_id", Record: "User"},
 		{Name: "created_at", Kind: DateTime}, {Name: "updated_at", Kind: DateTime},
+	}},
+	{Type: "IntercompanyPayment", Module: "finance", Right: "payment:view", Fields: []Field{
+		{Name: "status", Kind: Text, Options: []string{"posted", "voided"}}, {Name: "kind", Kind: Text, Options: []string{"bill", "expense", "advance", "repayment"}},
+		{Name: "paid", Kind: YesNo}, {Name: "payment_date", Kind: Date}, {Name: "amount", Kind: Number}, {Name: "currency", Kind: Text}, {Name: "base_amount", Kind: Number},
+		{Name: "payment_number", Kind: Text}, {Name: "reference", Kind: Text}, {Name: "notes", Kind: Text}, {Name: "account_id", Record: "Account"},
+		{Name: "bill_id", Record: "Invoice"}, {Name: "payment_id", Record: "Payment"}, {Name: "journal_id", Record: "JournalEntry"},
+		{Name: "void_journal_id", Record: "JournalEntry"}, {Name: "void_reason", Kind: Text}, {Name: "voided_at", Kind: DateTime},
 	}},
 	{Type: "Invitation", Module: "invitations", Right: "invitation:view", Fields: []Field{
 		{Name: "email", Kind: Text}, {Name: "role", Kind: Text}, {Name: "roles", Kind: Data},

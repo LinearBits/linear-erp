@@ -3,16 +3,19 @@ package service
 import (
 	"context"
 	"fmt"
+	"maps"
 	"strings"
 	"time"
 
 	"github.com/LinearBits/linear-erp/internal/domain/events"
 	"github.com/LinearBits/linear-erp/internal/pkg/conv"
 	"github.com/LinearBits/linear-erp/internal/platform/approvalchain"
+	"github.com/LinearBits/linear-erp/internal/platform/crud"
 	"github.com/LinearBits/linear-erp/internal/platform/db"
 	apperr "github.com/LinearBits/linear-erp/internal/platform/errors"
 	"github.com/LinearBits/linear-erp/internal/platform/functions"
 	"github.com/LinearBits/linear-erp/internal/platform/logicengine/route"
+	"github.com/LinearBits/linear-erp/internal/platform/rulehooks"
 	"github.com/LinearBits/linear-erp/internal/platform/tenant"
 )
 
@@ -74,7 +77,7 @@ func (s *Service) ApproveBudget(ctx context.Context, req functions.LifecycleRequ
 			return err
 		}
 		if request != nil {
-			out, err = s.deps.CRUD.Update(txCtx, "Budget", id, map[string]any{"status": budgetStatusPending})
+			out, err = s.moveBudget(txCtx, budget, budgetStatusPending)
 			return err
 		}
 		out, err = s.approveLockedBudget(txCtx, resolved, budget)
@@ -106,12 +109,22 @@ func (s *Service) applyBudgetChainOutcome(ctx context.Context, budgetID, decisio
 		case approvalchain.StatusApproved:
 			_, err = s.approveLockedBudget(txCtx, resolved, budget)
 		case approvalchain.StatusRejected:
-			_, err = s.deps.CRUD.Update(txCtx, "Budget", budgetID, map[string]any{"status": "draft"})
+			_, err = s.moveBudget(txCtx, budget, "draft")
 		default:
 			err = apperr.Validation("unknown approval decision " + decision)
 		}
 		return err
 	})
+}
+
+// moveBudget sets the status of a locked budget and announces the move.
+func (s *Service) moveBudget(txCtx context.Context, budget map[string]any, status string) (map[string]any, error) {
+	id := conv.AsString(budget["id"])
+	updated, err := s.deps.CRUD.Update(txCtx, "Budget", id, map[string]any{"status": status})
+	if err != nil {
+		return nil, err
+	}
+	return updated, crud.PublishStatusChange(txCtx, "Budget", id, budget, updated)
 }
 
 func (s *Service) approveLockedBudget(txCtx context.Context, resolved tenant.ResolvedScope, budget map[string]any) (map[string]any, error) {
@@ -121,14 +134,17 @@ func (s *Service) approveLockedBudget(txCtx context.Context, resolved tenant.Res
 		return nil, err
 	}
 	total, _ := conv.AsFloat64(budget["total_amount"])
-	if err := events.PublishDomainEvent(txCtx, s.deps.EventBus, s.deps.Outbox, events.BudgetApproved,
-		resolved.TenantID, resolved.CompanyID, id, "Budget", map[string]any{
-			"id":           id,
-			"name":         conv.AsString(budget["name"]),
-			"fiscal_year":  conv.AsString(budget["fiscal_year"]),
-			"total_amount": total,
-			"approved_by":  tenant.FromContext(txCtx).UserID,
-		}); err != nil {
+	payload := maps.Clone(updated)
+	maps.Copy(payload, map[string]any{
+		"id":           id,
+		"name":         conv.AsString(budget["name"]),
+		"fiscal_year":  conv.AsString(budget["fiscal_year"]),
+		"total_amount": total,
+		"approved_by":  tenant.FromContext(txCtx).UserID,
+	})
+	if err := events.PublishDomainEvent(rulehooks.WithBefore(txCtx, budget), s.deps.EventBus, s.deps.Outbox, events.BudgetApproved,
+		resolved.TenantID, resolved.CompanyID, id, "Budget",
+		events.MarkRecordChange(payload, events.RecordUpdated, budgetStatus(budget), "approved")); err != nil {
 		return nil, err
 	}
 	return updated, nil

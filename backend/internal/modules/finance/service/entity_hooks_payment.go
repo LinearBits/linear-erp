@@ -13,6 +13,7 @@ import (
 	"github.com/LinearBits/linear-erp/internal/pkg/money"
 	"github.com/LinearBits/linear-erp/internal/pkg/paymentflow"
 	"github.com/LinearBits/linear-erp/internal/platform/crud"
+	"github.com/LinearBits/linear-erp/internal/platform/customfields"
 	"github.com/LinearBits/linear-erp/internal/platform/docnumber"
 	apperr "github.com/LinearBits/linear-erp/internal/platform/errors"
 	"github.com/LinearBits/linear-erp/internal/platform/logicengine/route"
@@ -230,10 +231,14 @@ func stampPaymentFromInvoice(data, invoice map[string]any, scopeCompanyID string
 	fill("customer_name", "customer_name")
 }
 
-// paymentBeforeUpdate refuses generic changes to module-owned payments and
-// keeps a journaled payment consistent with its journal: its status can only
-// leave "completed" through voidPaymentAccounting, which reverses the journal
-// and the invoice application.
+// paymentLabels are what anybody may write on a payment that a sale, a deposit
+// or a refund recorded: nothing in the books depends on them.
+var paymentLabels = []string{"attachment_url", "tags", customfields.Column}
+
+// paymentBeforeUpdate refuses generic changes to module-owned payments, but for
+// their labels, and keeps a journaled payment consistent with its journal: its
+// status can only leave "completed" through voidPaymentAccounting, which
+// reverses the journal and the invoice application.
 func (s *DefaultService) paymentBeforeUpdate(ctx context.Context, id string, merged map[string]any) error {
 	decimals, err := s.paymentDecimals(ctx, merged)
 	if err != nil {
@@ -252,6 +257,9 @@ func (s *DefaultService) paymentBeforeUpdate(ctx context.Context, id string, mer
 	}
 	if old == nil {
 		return apperr.NotFound("Payment", id)
+	}
+	if checkGenericPayment(old) != nil && !rowChanged(old, merged, paymentLabels...) {
+		return nil
 	}
 	oldStatus := lowerStatus(old["status"])
 	if isRefundPaymentType(crud.Stringify(old["payment_type"])) {
@@ -332,7 +340,8 @@ func paymentPostingFieldsChanged(old, merged map[string]any) bool {
 // saved completed (created completed, or moved to completed), applying it to
 // its invoice: a completed payment always has its journal, and a posting the
 // ledger refuses (overpayment, closed period, currency mismatch) refuses the
-// save. Idempotent per payment.
+// save. Idempotent per payment. A module-owned payment was posted by the module
+// that recorded it.
 func (s *DefaultService) journalCompletedPayment(ctx context.Context, id string) error {
 	if strings.TrimSpace(id) == "" {
 		return nil
@@ -341,7 +350,8 @@ func (s *DefaultService) journalCompletedPayment(ctx context.Context, id string)
 	if err != nil {
 		return fmt.Errorf("reload payment: %w", err)
 	}
-	if row == nil || !paymentStatusPostable(crud.Stringify(row["status"])) || conv.ToBool(row["voided"]) || row["voided_at"] != nil {
+	if row == nil || checkGenericPayment(row) != nil ||
+		!paymentStatusPostable(crud.Stringify(row["status"])) || conv.ToBool(row["voided"]) || row["voided_at"] != nil {
 		return nil
 	}
 	_, err = s.ProcessPaymentAccounting(ctx, types.ProcessPaymentAccountingRequest{

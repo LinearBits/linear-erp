@@ -14,6 +14,7 @@ const UNCAPITALISED = ['draft', 'pending'];
 const DRAFT_ONLY = ['draft'];
 
 const METHODS = DEPRECIATION_METHODS;
+const METHODS_OR_NONE = [...METHODS, { value: 'none', label: 'Not depreciated' }];
 
 /**
  * Fixed assets (linear-erp `/finance/assets` and `domains/assets`). A draft
@@ -148,7 +149,7 @@ export default defineModule({
           type: 'enum',
           column: false,
           defaultValue: 'straight_line',
-          options: METHODS,
+          options: METHODS_OR_NONE,
         },
         withFieldLink(
           {
@@ -215,7 +216,7 @@ export default defineModule({
           type: 'enum',
           column: true,
           defaultValue: 'straight_line',
-          options: [...METHODS, { value: 'none', label: 'Not depreciated' }],
+          options: METHODS_OR_NONE,
         },
         {
           key: 'useful_life_months',

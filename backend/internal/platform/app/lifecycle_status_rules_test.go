@@ -14,9 +14,14 @@ import (
 // do not move a client-editable status: the entity guards status itself or
 // is read-only on the generic API.
 var lifecycleEntitiesWithoutStatusRule = map[string]string{
+	"BankSignOff":       "read-only on the generic API: completeBankSignOff and reopenBankSignOff write it",
 	"Employee":          "employment_status is an edit HR checks itself: closeEmployeeAccess and removePosStaff take the account away",
 	"EmployeeLoanEntry": "read-only on the generic API: payroll writes it",
+	"FundTransfer":      "read-only on the generic API: transferFunds and voidFundTransfer write it",
 	"LandedCost":        "read-only on the generic API: allocateLandedCosts and reverseLandedCost write it",
+	"OpeningBalance":    "read-only on the generic API: the functions for opening balances write it",
+	"TaxPayment":        "read-only on the generic API: payTaxReturn and reverseTaxPayment write it",
+	"TaxReport":         "read-only on the generic API: the functions for tax returns write it",
 	"TicketComment":     "has no status: resendTicketReply only sends the reply's email again",
 	"User":              "read-only on the generic API: the functions for people write it",
 	"UserRole":          "read-only on the generic API: the functions for people write it",

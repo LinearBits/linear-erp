@@ -5,6 +5,7 @@ import (
 	"time"
 
 	financerepo "github.com/LinearBits/linear-erp/internal/modules/finance/repository"
+	apperr "github.com/LinearBits/linear-erp/internal/platform/errors"
 	"github.com/LinearBits/linear-erp/internal/platform/plugincaps"
 	"github.com/LinearBits/linear-erp/internal/platform/pluginkit"
 )
@@ -14,6 +15,7 @@ import (
 // changes nothing: budgeting with no budgets, a tax engine with no rules and
 // invoice stock with nothing to move.
 func newTestService(deps pluginkit.ServiceDeps, repo financerepo.FinanceRepository) Service {
+	deps.CRUD = postedJournals{deps.CRUD}
 	svc := NewService(deps, repo)
 	for capability, port := range map[string]any{
 		plugincaps.CapBudgeting:      noBudgets{},
@@ -25,6 +27,18 @@ func newTestService(deps pluginkit.ServiceDeps, repo financerepo.FinanceReposito
 		}
 	}
 	return svc
+}
+
+// postedJournals finds every journal: the finance repository of a test keeps
+// the ones it posts to itself.
+type postedJournals struct{ plugincaps.CRUDPort }
+
+func (p postedJournals) Get(ctx context.Context, entity, id string) (map[string]any, error) {
+	row, err := p.CRUDPort.Get(ctx, entity, id)
+	if entity == "JournalEntry" && apperr.IsNotFound(err) {
+		return map[string]any{"id": id}, nil
+	}
+	return row, err
 }
 
 // overridePort replaces the port registered under capability.

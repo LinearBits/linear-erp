@@ -11,6 +11,7 @@ import (
 	"strconv"
 	"strings"
 
+	"github.com/LinearBits/linear-erp/internal/pkg/companyday"
 	"github.com/LinearBits/linear-erp/internal/pkg/conv"
 	"github.com/LinearBits/linear-erp/internal/pkg/invoicekind"
 	"github.com/LinearBits/linear-erp/internal/pkg/money"
@@ -20,6 +21,7 @@ import (
 	"github.com/LinearBits/linear-erp/internal/platform/logging"
 	"github.com/LinearBits/linear-erp/internal/platform/logicengine/runner"
 	"github.com/LinearBits/linear-erp/internal/platform/logicinvoke"
+	"github.com/LinearBits/linear-erp/internal/platform/pagination"
 	"github.com/LinearBits/linear-erp/internal/platform/plugincaps"
 	"github.com/LinearBits/linear-erp/internal/platform/pluginkit"
 	"github.com/LinearBits/linear-erp/internal/platform/rolelevel"
@@ -88,16 +90,28 @@ func ruleWords(reason string) string {
 // digit: to it, 3.3 / 3 is less than a minimum price of 1.1.
 func exact(v float64) float64 { return math.Round(v*1e6) / 1e6 }
 
+// creditWithoutLimit is the credit left a rule is told about a customer without
+// a limit, as sales orders tell it. Nothing else holds their invoice, so a rule
+// that compares with the credit left has to let it through too.
+const creditWithoutLimit = 1e12
+
 // askCreditRule puts an invoice to the company's sales.credit_check rule, in
-// the company's currency. ok is false when the rule cannot answer.
-func askCreditRule(ctx context.Context, customer map[string]any, total, limit, owed float64) (approved bool, reason string, ok bool) {
+// the company's currency. overdue is customerOverdueDays. ok is false when the
+// rule cannot answer.
+func askCreditRule(ctx context.Context, customer map[string]any, total, limit, owed float64, overdue int) (approved bool, reason string, ok bool) {
+	left := exact(limit - owed)
+	if limit <= 0 {
+		left = creditWithoutLimit - owed
+	}
 	r, ok := logicinvoke.ResolveOptional(ctx, salesCreditCheckLogicKey, map[string]any{
 		"customer_id":      conv.AsString(customer["id"]),
 		"order_total":      total,
 		"credit_limit":     limit,
+		"has_credit_limit": limit > 0,
 		"open_balance":     math.Max(0, owed),
-		"available_credit": exact(limit - owed),
+		"available_credit": left,
 		"risk_tier":        creditRiskTier(conv.AsString(customer["customer_type"]), owed, limit),
+		"overdue_days":     overdue,
 	})
 	if !ok || r.Error != "" || !r.UsedLogic {
 		return false, "", false
@@ -110,12 +124,42 @@ func askCreditRule(ctx context.Context, customer map[string]any, total, limit, o
 // to the credit rule.
 func creditRiskTier(customerType string, owed, limit float64) string {
 	switch kind := strings.ToLower(strings.TrimSpace(customerType)); {
-	case kind == "high_risk", kind == "delinquent", owed/limit >= 0.85:
+	case kind == "high_risk", kind == "delinquent", limit > 0 && owed/limit >= 0.85:
 		return "high"
 	case kind == "wholesale", kind == "preferred":
 		return "low"
 	}
 	return "medium"
+}
+
+// customerOverdueDays is how many days the customer's longest unpaid sales
+// invoice is past its due date, 0 when none is, as sales orders and the till
+// tell it to the credit rule. An invoice without a due date (an on-account till
+// sale) is due on its own date.
+func (s *DefaultService) customerOverdueDays(ctx context.Context, resolved tenant.ResolvedScope, customerID string) (int, error) {
+	loc, page := s.companyLocation(ctx, resolved.CompanyID), int32(pagination.InternalScanBatch)
+	today, late := companyday.Date(s.deps.Now(ctx), loc), 0
+	for offset := int32(0); ; offset += page {
+		rows, _, err := s.invoices.Repo().List(ctx, "Invoice", map[string]any{
+			"tenant_id": resolved.TenantID, "company_id": resolved.CompanyID, "customer_id": customerID, "invoice_type": "sales",
+			"status": map[string]any{"$in": payableInvoiceStatuses}, "balance_due": map[string]any{"$gt": 0},
+			"__fields": []string{"id", "due_at", "invoice_date", "created_at"}, "__skip_total": true,
+		}, page, offset)
+		if err != nil {
+			return 0, fmt.Errorf("list the customer's unpaid invoices: %w", err)
+		}
+		for _, row := range rows {
+			for _, field := range []string{"due_at", "invoice_date", "created_at"} {
+				if due := conv.ToTime(row[field]); !due.IsZero() {
+					late = max(late, int(today.Sub(companyday.OfDocument(due, loc)).Hours()/24))
+					break
+				}
+			}
+		}
+		if len(rows) < int(page) {
+			return late, nil
+		}
+	}
 }
 
 // askMinPriceRule asks the company's pricing.min_price_guard rule about one
@@ -153,8 +197,10 @@ func askMinPriceRule(ctx context.Context, productID string, productMin, unitPric
 // checkSalesInvoiceDiscount runs when a sales invoice raised on its own is
 // issued in a company with a sales.discount_approval rule of its own, which is
 // asked about any discount, as at the till. Where the rule asks for a manager,
-// one whose discount limit covers the discount has to issue the invoice. An
-// invoice the app makes by itself repeats a discount somebody gave before.
+// one whose discount limit covers the discount has to issue the invoice, and as
+// at the till somebody else than who wrote it. Nobody stands above an
+// administrator, so theirs is not held. An invoice the app makes by itself
+// repeats a discount somebody gave before.
 func (s *DefaultService) checkSalesInvoiceDiscount(ctx context.Context, doc map[string]any, kind invoicekind.Kind) error {
 	if kind != invoicekind.Sales || strings.TrimSpace(conv.AsString(doc["sales_order_id"])) != "" ||
 		strings.TrimSpace(conv.AsString(doc["sale_id"])) != "" || tenant.FromContext(ctx).UserID == "" || s.authz == nil {
@@ -196,7 +242,8 @@ func (s *DefaultService) checkSalesInvoiceDiscount(ctx context.Context, doc map[
 	}
 	limit, d := limits.DiscountCap(rules.DiscountCap), money.Decimals(documentCurrency(doc, base))
 	covered := money.ToMinor(given, d) <= money.ToMinor(gross*limit/100, d) && steepest <= limit+discountLimitEpsilon
-	if covered && callerIsManager(ctx) {
+	manager := covered && callerIsManager(ctx)
+	if manager && (callerIsAdministrator(ctx) || !wroteInvoice(ctx, doc)) {
 		return nil
 	}
 	total, err := s.approvalAmount(ctx, resolved.TenantID, resolved.CompanyID, conv.AsString(doc["currency"]),
@@ -217,9 +264,13 @@ func (s *DefaultService) checkSalesInvoiceDiscount(ctx context.Context, doc map[
 		reason = cmp.Or(reason, ruleWords(verdict.RejectionReason))
 	}
 	if covered {
+		who := "a manager"
+		if manager {
+			who = "another manager"
+		}
 		return logicinvoke.Refused(ctx, salesDiscountApprovalLogicKey, apperr.Validation(fmt.Sprintf(
-			"This invoice needs a manager: %s. Save it as a draft for a manager to issue, or raise a sales order",
-			cmp.Or(reason, "a "+percentText(pct)+"% discount has to be approved"))))
+			"This invoice needs %s: %s. Save it as a draft for them to issue, or raise a sales order",
+			who, cmp.Or(reason, "a "+percentText(pct)+"% discount has to be approved"))))
 	}
 	if reason != "" {
 		reason = ": " + reason
@@ -233,8 +284,20 @@ func (s *DefaultService) checkSalesInvoiceDiscount(ctx context.Context, doc map[
 // manager a rule asks for.
 const managerLevel = 3
 
-func callerIsManager(ctx context.Context) bool {
-	return rolelevel.AssignmentLevel(tenant.PolicyRole(tenant.EffectiveRole(ctx, ""))) <= managerLevel
+func callerLevel(ctx context.Context) int {
+	return rolelevel.AssignmentLevel(tenant.PolicyRole(tenant.EffectiveRole(ctx, "")))
+}
+
+func callerIsManager(ctx context.Context) bool { return callerLevel(ctx) <= managerLevel }
+
+func callerIsAdministrator(ctx context.Context) bool { return callerLevel(ctx) < managerLevel }
+
+type newInvoiceKey struct{}
+
+// wroteInvoice reports whether the caller wrote the invoice being issued: it is
+// new, or a draft of theirs.
+func wroteInvoice(ctx context.Context, doc map[string]any) bool {
+	return ctx.Value(newInvoiceKey{}) != nil || conv.AsString(doc["created_by_id"]) == tenant.FromContext(ctx).UserID
 }
 
 // discountLimitEpsilon absorbs float noise when a line's discount meets the

@@ -4,16 +4,33 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"maps"
+	"slices"
 	"strings"
 
 	"github.com/LinearBits/linear-erp/internal/pkg/conv"
 	"github.com/LinearBits/linear-erp/internal/pkg/orderbilling"
 	"github.com/LinearBits/linear-erp/internal/platform/plugincaps"
 	"github.com/LinearBits/linear-erp/internal/platform/pluginkit"
+	"github.com/LinearBits/linear-erp/internal/platform/rulehooks"
 	"github.com/LinearBits/linear-erp/internal/platform/salessettings"
 )
 
-// syncSalesOrderBilling records on the order what its issued invoices
+// syncSalesOrderBilling brings an order in step with its invoices
+// (writeSalesOrderBilling) and tells of it. The company's rules may refuse that
+// an order becomes invoiced; one that is open again follows from the void of its
+// invoice, which they have judged.
+func (s *DefaultService) syncSalesOrderBilling(ctx context.Context, order map[string]any, exclude, latest string, rehold bool) error {
+	if err := s.writeSalesOrderBilling(ctx, order, exclude, latest, rehold); err != nil {
+		return err
+	}
+	if rehold {
+		ctx = rulehooks.Settled(ctx)
+	}
+	return s.announce(ctx, "SalesOrder", conv.AsString(order["id"]), "", order, nil)
+}
+
+// writeSalesOrderBilling records on the order what its issued invoices
 // (except exclude, an invoice being voided) bill: each line's invoiced
 // quantity, how much of that its deliveries had sent, and the status:
 // confirmed when none bills it and nothing was delivered, invoiced when they
@@ -21,7 +38,7 @@ import (
 // linked as the order's invoice. The order then holds no more than it still
 // has to ship, and nothing once it is fully invoiced; rehold (a voided invoice)
 // sets its open lines aside again.
-func (s *DefaultService) syncSalesOrderBilling(ctx context.Context, order map[string]any, exclude, latest string, rehold bool) error {
+func (s *DefaultService) writeSalesOrderBilling(ctx context.Context, order map[string]any, exclude, latest string, rehold bool) error {
 	orderID := conv.AsString(order["id"])
 	lines, err := orderbilling.ParseLines(order["items"])
 	if err != nil {
@@ -32,7 +49,7 @@ func (s *DefaultService) syncSalesOrderBilling(ctx context.Context, order map[st
 		return err
 	}
 	open := orderbilling.Remaining(lines, billed)
-	items := conv.ExtractItems(order["items"])
+	items := slices.Clone(conv.ExtractItems(order["items"]))
 	invoicedAny := len(billed) > 0
 	fromDeliveries := make([]float64, len(lines))
 	for _, invoice := range billed {
@@ -48,6 +65,8 @@ func (s *DefaultService) syncSalesOrderBilling(ctx context.Context, order map[st
 		if !ok || i >= len(lines) {
 			continue
 		}
+		row = maps.Clone(row)
+		items[i] = row
 		row[orderbilling.InvoicedField] = lines[i].Quantity - open[i]
 		if conv.ToFloat64(row[orderbilling.DeliveredField]) > 0 {
 			deliveredAny = true

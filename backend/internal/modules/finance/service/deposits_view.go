@@ -7,8 +7,7 @@ import (
 	"strings"
 	"time"
 
-	//nolint:depguard
-
+	"github.com/LinearBits/linear-erp/internal/modules/finance/types" //nolint:depguard
 	"github.com/LinearBits/linear-erp/internal/platform/crud"
 	"github.com/LinearBits/linear-erp/internal/platform/plugincaps"
 )
@@ -132,8 +131,21 @@ func (s *DefaultService) MoveDeposits(ctx context.Context, from, to plugincaps.D
 	if err != nil {
 		return err
 	}
+	moving, _, err := s.payments.Repo().List(ctx, "Payment", map[string]any{
+		"tenant_id": d.tenantID, "company_id": d.companyID, "reference_type": from.Type, "reference_id": from.ID,
+		"payment_type": map[string]any{"$in": []string{types.PaymentTypeCustomerDeposit, types.PaymentTypeDepositRefund}},
+		"__skip_total": true, "__full_row": true,
+	}, 500, 0)
+	if err != nil {
+		return fmt.Errorf("list deposits to move: %w", err)
+	}
 	if err := s.financeRepo.MoveDeposits(ctx, d.tenantID, d.companyID, from.Type, from.ID, to.Type, to.ID, to.Number); err != nil {
 		return fmt.Errorf("move deposits: %w", err)
+	}
+	for _, deposit := range moving {
+		if err := s.announce(ctx, "Payment", crud.Stringify(deposit["id"]), "", deposit, nil); err != nil {
+			return err
+		}
 	}
 	if to.Type == plugincaps.DepositForSalesOrder {
 		return s.syncOrderPaymentStatus(ctx, d.tenantID, d.companyID, to.ID, true)

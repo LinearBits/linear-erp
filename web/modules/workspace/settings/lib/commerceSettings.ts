@@ -43,7 +43,7 @@ export const SALES_SETTINGS: ModuleSettingsSchema = {
           min: 0,
           max: 3650,
           unit: 'days old',
-          hint: '0 means no limit.',
+          hint: '0 means no limit. A credit note rule of your own comes first.',
         },
         {
           key: 'invoice_footer',

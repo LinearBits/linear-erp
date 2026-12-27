@@ -57,7 +57,8 @@ function useEditedCreditPreview(id: string, request: string) {
 /**
  * "Issue credit note" on a sales invoice: each line prefilled with what is
  * left to credit, to lower by quantity or amount, a reason, and where the
- * credit will go. The server prices, numbers, posts and applies the note.
+ * credit will go. The server prices, numbers, posts and applies the note, or
+ * keeps it as a draft for somebody else to issue.
  */
 export function CreditNoteSheet({
   invoice,
@@ -86,7 +87,8 @@ export function CreditNoteSheet({
   const [reason, setReason] = useState('');
   const [attempt, setAttempt] = useState(0);
   const [serverError, setServerError] = useState<string | null>(null);
-  const [busy, setBusy] = useState(false);
+  const [saving, setSaving] = useState<'draft' | 'issue' | null>(null);
+  const busy = saving !== null;
   const { guard, prompt } = useUnsavedChanges(!busy && (edited !== null || reason.trim() !== ''), {
     body: 'The credit note has not been issued.',
   });
@@ -112,15 +114,14 @@ export function CreditNoteSheet({
     setServerError(null);
   };
 
-  const submit = async (event: FormEvent) => {
-    event.preventDefault();
+  const save = async (asDraft: boolean) => {
     if (!check || busy) return;
     if (check.reasonError || check.formError || Object.keys(check.lineErrors).length > 0) {
       setAttempt((n) => n + 1);
       return;
     }
     if (!current || preview.error) return;
-    setBusy(true);
+    setSaving(asDraft ? 'draft' : 'issue');
     setServerError(null);
     try {
       const result =
@@ -136,25 +137,41 @@ export function CreditNoteSheet({
                 : line;
             }),
             digits,
+            asDraft,
           ),
         )) ?? {};
       toast.push(
-        issuedCreditText(result, (value) => formatMoney(value, currency)),
+        asDraft
+          ? 'Draft credit note saved. It credits nothing until it is issued.'
+          : issuedCreditText(result, (value) => formatMoney(value, currency)),
         'success',
       );
       onIssued(result);
     } catch (err) {
-      setServerError(errorText(err, 'The credit note was not issued. Try again.'));
+      setServerError(
+        errorText(
+          err,
+          asDraft
+            ? 'The credit note was not saved. Try again.'
+            : 'The credit note was not issued. Try again.',
+        ),
+      );
       setAttempt((n) => n + 1);
     } finally {
-      setBusy(false);
+      setSaving(null);
     }
+  };
+
+  const submit = (event: FormEvent) => {
+    event.preventDefault();
+    void save(false);
   };
 
   const close = () => {
     if (!busy) guard(onClose);
   };
   const shown = attempt > 0;
+  const cannotSave = !lines || nothingLeft || (!!request && (!current || !!preview.error));
 
   return (
     <>
@@ -169,11 +186,18 @@ export function CreditNoteSheet({
               Cancel
             </Btn>
             <Btn
+              loading={saving === 'draft'}
+              disabled={cannotSave || saving === 'issue'}
+              onClick={() => void save(true)}
+            >
+              Save as draft
+            </Btn>
+            <Btn
               type="submit"
               form={formId}
               variant="primary"
-              loading={busy}
-              disabled={!lines || nothingLeft || (!!request && (!current || !!preview.error))}
+              loading={saving === 'issue'}
+              disabled={cannotSave || saving === 'draft'}
             >
               Issue credit note
             </Btn>
@@ -196,7 +220,7 @@ export function CreditNoteSheet({
             id={formId}
             ref={formRef}
             noValidate
-            onSubmit={(e) => void submit(e)}
+            onSubmit={submit}
             className="flex flex-col gap-3"
           >
             {serverError && <ErpFormError>{serverError}</ErpFormError>}

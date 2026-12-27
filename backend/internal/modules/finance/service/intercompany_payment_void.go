@@ -96,7 +96,7 @@ func (s *DefaultService) voidIntercompanyPayment(ctx context.Context, both sides
 			return apperr.Conflict("Money was paid back after this payment. Take the repayment back first.")
 		}
 	}
-	now := time.Now()
+	posted, now := *p, time.Now()
 	var err error
 	if p.VoidJournalID, err = s.reverseSisterJournal(both.payer, p, p.JournalID, p.Number, reason, now); err != nil {
 		return err
@@ -127,6 +127,10 @@ func (s *DefaultService) voidIntercompanyPayment(ctx context.Context, both sides
 		if err := s.recordAudit(side.desk.ctx, p.TenantID, side.desk.id, "IntercompanyPayment", p.ID, "void_sister_payment", map[string]any{
 			"number": side.number, "void_journal_id": side.void, "reason": reason,
 		}); err != nil {
+			return err
+		}
+		if err := crud.PublishStatusChange(side.desk.ctx, sisterPaymentEntity, p.ID,
+			sisterPaymentEvent(&posted, side.desk.id), sisterPaymentEvent(p, side.desk.id)); err != nil {
 			return err
 		}
 	}

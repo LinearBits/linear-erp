@@ -10,6 +10,7 @@ import (
 	"github.com/LinearBits/linear-erp/internal/pkg/conv"
 	"github.com/LinearBits/linear-erp/internal/pkg/invoicekind"
 	apperr "github.com/LinearBits/linear-erp/internal/platform/errors"
+	"github.com/LinearBits/linear-erp/internal/platform/logicengine/runner"
 	"github.com/LinearBits/linear-erp/internal/platform/logicinvoke"
 	"github.com/LinearBits/linear-erp/internal/platform/salessettings"
 	"github.com/LinearBits/linear-erp/internal/platform/tenant"
@@ -88,6 +89,9 @@ func evaluateCreditNotePolicy(ctx context.Context, q creditNoteQuestion) creditN
 // rule that names suppliers: the others were written about customers, and the
 // supplier decides what it credits.
 func (s *DefaultService) checkCreditNote(ctx context.Context, companyID string, note map[string]any, kind invoicekind.Kind, issuing bool) error {
+	// What is decided is found with the invoice that is credited, or with the
+	// note when it names none.
+	ctx = runner.ForRecord(ctx, "Invoice", strings.TrimSpace(cmp.Or(conv.AsString(note["credited_invoice_id"]), conv.AsString(note["id"]))))
 	supplier := kind == invoicekind.PurchaseCredit
 	asked := kind.IsCredit() && ownRule(ctx, financeCreditNotePolicyLogicKey)
 	if supplier {

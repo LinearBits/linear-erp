@@ -4,6 +4,7 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"maps"
 	"strings"
 	"time"
 
@@ -15,6 +16,7 @@ import (
 	"github.com/LinearBits/linear-erp/internal/platform/logging"
 	"github.com/LinearBits/linear-erp/internal/platform/observability"
 	"github.com/LinearBits/linear-erp/internal/platform/pagination"
+	"github.com/LinearBits/linear-erp/internal/platform/rulehooks"
 	"github.com/LinearBits/linear-erp/internal/platform/tenant"
 )
 
@@ -173,8 +175,21 @@ func (s *Service) depreciateForDisposal(txCtx context.Context, scope tenant.Reso
 			break
 		}
 	}
-	if _, err := s.crud.Update(txCtx, assetstypes.EntityDepreciationSchedule, crud.Stringify(schedule["id"]), map[string]any{"status": "posted"}); err != nil {
+	return s.closeSchedule(txCtx, schedule)
+}
+
+// closeSchedule ends a schedule that has nothing left to post. It follows from
+// the posting or the disposal that the company's rules judge, so they are not
+// asked again.
+func (s *Service) closeSchedule(txCtx context.Context, schedule map[string]any) error {
+	id := crud.Stringify(schedule["id"])
+	closed, err := s.crud.Update(txCtx, assetstypes.EntityDepreciationSchedule, id, map[string]any{"status": "posted"})
+	if err != nil {
 		return fmt.Errorf("close depreciation schedule: %w", err)
 	}
+	if err := crud.PublishStatusChange(rulehooks.Settled(txCtx), assetstypes.EntityDepreciationSchedule, id, schedule, closed); err != nil {
+		return err
+	}
+	maps.Copy(schedule, closed)
 	return nil
 }

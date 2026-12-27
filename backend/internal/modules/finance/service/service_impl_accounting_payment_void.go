@@ -20,6 +20,7 @@ import (
 	"github.com/LinearBits/linear-erp/internal/platform/observability"
 	"github.com/LinearBits/linear-erp/internal/platform/plugincaps"
 	"github.com/LinearBits/linear-erp/internal/platform/pluginkit"
+	"github.com/LinearBits/linear-erp/internal/platform/rulehooks"
 	"github.com/LinearBits/linear-erp/internal/platform/tenant"
 )
 
@@ -61,16 +62,19 @@ func (s *DefaultService) reverseSettlementStatement(ctx context.Context, tenantI
 		return nil
 	}
 	now := time.Now().UTC()
-	if _, err := s.Repo().Create(ctx, "CustomerTransaction", map[string]any{
-		"id": uuid.New().String(), "tenant_id": tenantID, "company_id": companyID,
+	id := uuid.New().String()
+	line, err := s.Repo().Create(ctx, "CustomerTransaction", map[string]any{
+		"id": id, "tenant_id": tenantID, "company_id": companyID,
 		"customer_id": payment.CustomerID, "transaction_type": "void_reversal",
 		"reference_type": "payment", "reference_id": payment.ID,
 		"payment_method": payment.PaymentMethod, "amount": payment.Amount,
 		"notes": reason, "created_at": now, "updated_at": now,
-	}); err != nil {
+	})
+	if err != nil {
 		return fmt.Errorf("reverse settlement statement: %w", err)
 	}
-	return nil
+	// It follows from the void of the payment, which the company's rules judge.
+	return crud.PublishCreated(rulehooks.Settled(ctx), "CustomerTransaction", id, line)
 }
 
 // reversePaymentDrawer reverses a payment's register pay-in, or puts back the
@@ -267,6 +271,9 @@ func (s *DefaultService) VoidPaymentAccounting(
 		}
 		if err := financeRepo.UpdatePaymentStatus(txCtx, tenantID, companyID, paymentID, "voided", reason, true, voidedByID); err != nil {
 			return logging.LogInfraErrorAndReturn(txCtx, "finance.accounting.update_payment_voided_failed", "finance.service.VoidPaymentAccounting", "update_payment", err)
+		}
+		if err := s.announceMove(txCtx, "Payment", paymentID, locked); err != nil {
+			return err
 		}
 
 		// What the payment settled is owed again.

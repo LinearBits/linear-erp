@@ -6,11 +6,13 @@ import (
 	"reflect"
 	"strings"
 	"testing"
+	"time"
 
 	"github.com/LinearBits/linear-erp/internal/pkg/invoicekind"
 	apperr "github.com/LinearBits/linear-erp/internal/platform/errors"
 	"github.com/LinearBits/linear-erp/internal/platform/logicinvoke"
 	"github.com/LinearBits/linear-erp/internal/platform/plugincaps"
+	"github.com/LinearBits/linear-erp/internal/platform/pluginkit"
 	"github.com/LinearBits/linear-erp/internal/platform/tenant"
 	"github.com/LinearBits/linear-erp/internal/testutil/authztest"
 )
@@ -70,7 +72,8 @@ func TestDirectInvoiceFollowsTheCompanysCreditRule(t *testing.T) {
 	// The setting that checks invoices is off: the rule decides all the same.
 	refused("within the limit", check(clerk, invoice("cust-cr", 20)), "This invoice needs a supervisor: Wholesale invoices are paid up front. Save it as a draft")
 	want := map[string]any{
-		"customer_id": "cust-cr", "order_total": 20.0, "credit_limit": 100.0, "open_balance": 40.0, "available_credit": 60.0, "risk_tier": "low",
+		"customer_id": "cust-cr", "order_total": 20.0, "credit_limit": 100.0, "has_credit_limit": true, "open_balance": 40.0,
+		"available_credit": 60.0, "risk_tier": "low", "overdue_days": 0,
 	}
 	if in := rules.asked["sales.credit_check"][0]; !reflect.DeepEqual(in, want) {
 		t.Errorf("asked with %+v, want %+v", in, want)
@@ -93,9 +96,29 @@ func TestDirectInvoiceFollowsTheCompanysCreditRule(t *testing.T) {
 		t.Error("the balance refresh undoes what the rule approved")
 	}
 	refused("past the limit", check(clerk, invoice("cust-cr", 600)), "past their credit limit of 100.00 (they owe 40.00): Nothing over 500")
+	// A customer without a limit has as good as endless credit, so a rule that
+	// compares with what is left lets them through, and one that reads something
+	// else about them, a late invoice say, can still refuse.
+	for id, due := range map[string]string{"late": "2026-11-20", "later": "2026-11-28", "next": "2027-01-10"} {
+		if _, err := repo.Create(ctx, "Invoice", map[string]any{
+			"id": id, "tenant_id": "tenant-1", "company_id": "company-1", "customer_id": "cust-free", "invoice_type": "sales",
+			"status": "sent", "balance_due": 5.0, "due_at": due,
+		}); err != nil {
+			t.Fatal(err)
+		}
+	}
+	svc.deps.Clock = pluginkit.FixedClock{Fixed: time.Date(2026, 12, 1, 12, 0, 0, 0, time.UTC)}
 	asked := len(rules.asked["sales.credit_check"])
-	if err := check(clerk, invoice("cust-free", 20)); err != nil || len(rules.asked["sales.credit_check"]) != asked {
-		t.Errorf("a customer without a limit was put to the rule: %v", err)
+	refused("without a limit", check(clerk, invoice("cust-free", 20)), "This invoice needs a supervisor: Wholesale invoices are paid up front. Save it as a draft")
+	want = map[string]any{
+		"customer_id": "cust-free", "order_total": 20.0, "credit_limit": 0.0, "has_credit_limit": false, "open_balance": 40.0,
+		"available_credit": 1e12 - 40, "risk_tier": "medium", "overdue_days": 11,
+	}
+	if in := rules.asked["sales.credit_check"][asked:]; len(in) != 1 || !reflect.DeepEqual(in[0], want) {
+		t.Errorf("without a limit, asked with %+v, want %+v", in, want)
+	}
+	if err := check(clerk, invoice("cust-free", 200)); err != nil {
+		t.Errorf("without a limit, approved by the rule: %v", err)
 	}
 	ordered := invoice("cust-cr", 20)
 	ordered["sales_order_id"] = "so-1"
@@ -109,8 +132,10 @@ func TestDirectInvoiceFollowsTheCompanysCreditRule(t *testing.T) {
 	useCompanyRules(t, map[string]func(map[string]any) map[string]any{
 		"sales.credit_check": func(map[string]any) map[string]any { return map[string]any{} },
 	})
-	if err := check(clerk, invoice("cust-cr", 20)); err != nil {
-		t.Errorf("no answer, within the limit: %v", err)
+	for _, customer := range []string{"cust-cr", "cust-free"} {
+		if err := check(clerk, invoice(customer, 20)); err != nil {
+			t.Errorf("no answer, nothing held against %s: %v", customer, err)
+		}
 	}
 	refused("no answer, past the limit", check(clerk, invoice("cust-cr", 200)), "past their credit limit of 100.00")
 }
@@ -283,8 +308,24 @@ func TestDirectInvoiceFollowsTheCompanysDiscountRule(t *testing.T) {
 		t.Errorf("an invoice the app repeats: %v", err)
 	}
 	svc.authz = limitAuthz{limits: plugincaps.RoleLimits{MaxDiscountPercent: 50, DiscountTier: "manager"}}
-	if err := check(invoiceStaff(ctx, "manager"), invoice(40, map[string]any{})); err != nil {
-		t.Errorf("a manager whose limit covers it: %v", err)
+	for author, words := range map[string]string{
+		"u-cashier": "", "": "", "u-manager": "This invoice needs another manager: Ask Sam about 20% and more. Save it as a draft for them",
+	} {
+		draft := invoice(40, map[string]any{})
+		draft["created_by_id"] = author
+		if err := check(invoiceStaff(ctx, "manager"), draft); words == "" && err != nil || words != "" && (err == nil || !strings.Contains(err.Error(), words)) {
+			t.Errorf("a manager whose limit covers it issues the draft of %q: err = %v, want %q", author, err, words)
+		}
+	}
+	written := context.WithValue(ctx, newInvoiceKey{}, true)
+	if err := check(invoiceStaff(written, "manager"), invoice(40, map[string]any{})); err == nil || !strings.Contains(err.Error(), "needs another manager") {
+		t.Errorf("a manager's own new invoice: %v", err)
+	}
+	if err := check(invoiceStaff(written, "manager"), invoice(10, map[string]any{})); err != nil {
+		t.Errorf("a manager's own, and the rule lets it go: %v", err)
+	}
+	if err := check(invoiceStaff(written, "admin"), invoice(40, map[string]any{})); err != nil {
+		t.Errorf("an administrator's own: %v", err)
 	}
 	if err := check(invoiceStaff(ctx, "manager"), invoice(60, map[string]any{})); err == nil || !strings.Contains(err.Error(), "covers 60%, and yours is 50%") {
 		t.Errorf("a manager past their own limit: %v", err)

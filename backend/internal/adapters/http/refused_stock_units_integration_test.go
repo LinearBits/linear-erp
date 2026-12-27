@@ -202,7 +202,8 @@ func TestRefusedStockPostingMovesTheUnitsAPersonNames(t *testing.T) {
 // person names the units of the rest only, the ones the delivery sent stay
 // named on the invoice, and a credit note offers both.
 func TestRefusedStockPostingAsksOnlyForUnitsNotDelivered(t *testing.T) {
-	f := newTradeFixture(t, "RefusedDelivered")
+	told := &heldOutbox{}
+	f := newTradeFixture(t, "RefusedDelivered", func(d *pluginkit.ServiceDeps) { d.Outbox = told })
 	f.deps.Registry.Register(plugincaps.CapInvoiceUnits, f.finance)
 	inventory := f.inventory.(*inventoryservice.DefaultService)
 	phone := f.product("phone", 5, 3, m{"track_serial_numbers": true})
@@ -273,6 +274,15 @@ func TestRefusedStockPostingAsksOnlyForUnitsNotDelivered(t *testing.T) {
 	items := conv.ExtractItems(f.row("Invoice", conv.AsString(invoice["id"]))["items"])
 	if got, want := fmt.Sprint(items[0].(m)["serial_numbers"], items[1].(m)["batches"]), "[P1 P2] [map[batch_number:M1 quantity:4] map[batch_number:M2 quantity:1]]"; got != want {
 		t.Fatalf("the invoice names %s, want %s", got, want)
+	}
+	var heard []any
+	for _, event := range told.take() {
+		if event.EntityID == invoice["id"] && event.Payload[events.PayloadRecordChange] == events.RecordUpdated {
+			heard = append(heard, event.Payload["items"])
+		}
+	}
+	if len(heard) != 1 || fmt.Sprint(heard[0]) != fmt.Sprint(items) {
+		t.Fatalf("the workflows heard %v of the invoice, want once %v", heard, items)
 	}
 
 	posting = park(stockpost.OpRestockCreditNote, m{
