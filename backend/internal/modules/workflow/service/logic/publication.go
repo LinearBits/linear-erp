@@ -186,8 +186,11 @@ func ruleStateOf(bundle *workflowbundle.Bundle) RuleState {
 }
 
 // diffContent returns what differs between a draft and a published revision,
-// or nil when they are the same.
+// or nil when they are the same. Tags do not count: they say on which records a
+// rule is listed, which follows the draft at once, and a rule nobody linked has
+// the links of the catalog, which change with the ERP.
 func diffContent(draft, published workflowbundle.RevisionContent) (*workflowbundle.DraftChanges, error) {
+	draft.Graph.Tags, published.Graph.Tags = nil, nil
 	graphChanged, err := differs(draft.Graph, published.Graph)
 	if err != nil {
 		return nil, err

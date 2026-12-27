@@ -191,9 +191,10 @@ func firstSeedRoleHolder(t *testing.T, path, roleType string) string {
 }
 
 // revisionContent is what publishing the seeded rule would snapshot: the
-// editor bundle of the rule (its graph with the catalog's default entity
-// links, and its tables) reduced by the snapshot the publish itself takes.
-func (r *seededRule) revisionContent() workflowbundle.RevisionContent {
+// editor bundle of the rule (its graph and its tables) reduced by the snapshot
+// the publish itself takes. tags are those its revision has already: they are
+// no part of what is compared. Without any it gets the links of the catalog.
+func (r *seededRule) revisionContent(tags []string) workflowbundle.RevisionContent {
 	bundle := &workflowbundle.Bundle{Key: r.logicKey, Graph: r.graph}
 	for _, table := range r.tables {
 		bundle.Tables = append(bundle.Tables, decisiontable.DecisionTable{
@@ -201,13 +202,16 @@ func (r *seededRule) revisionContent() workflowbundle.RevisionContent {
 		})
 	}
 	enrichLogicBundleTags(bundle, r.logicKey)
+	if tags != nil {
+		bundle.Graph.Tags = tags
+	}
 	return workflowbundle.Snapshot(bundle)
 }
 
 // seedRevisionRow is the published revision row of a seeded rule.
-func seedRevisionRow(t *testing.T, r *seededRule, tenantID, companyID, owner string) seedRevision {
+func seedRevisionRow(t *testing.T, r *seededRule, tenantID, companyID, owner string, tags []string) seedRevision {
 	t.Helper()
-	content := r.revisionContent()
+	content := r.revisionContent(tags)
 	encoded, err := json.Marshal(content)
 	if err != nil {
 		t.Fatalf("encode the revision of %s: %v", r.logicKey, err)
@@ -280,6 +284,14 @@ func TestDevelopmentSeedPublishesItsLogicRules(t *testing.T) {
 		}
 		seeded += len(rules)
 
+		path := filepath.Join(companyDir, filepath.FromSlash(seedRevisionsFile))
+		var stored []seedRevision
+		readSeedFile(t, path, &stored)
+		tagsOf := map[string][]string{}
+		for _, revision := range stored {
+			tagsOf[revision.ID] = revision.Content.Graph.Tags
+		}
+
 		want := make([]seedRevision, 0, len(rules))
 		revisionOf := map[string]string{}
 		for _, rule := range rules {
@@ -293,10 +305,9 @@ func TestDevelopmentSeedPublishesItsLogicRules(t *testing.T) {
 			if LogicCatalogEntryByKey(rule.logicKey) == nil {
 				t.Errorf("%s: seeded rule %s is not a catalog key", company.Name(), rule.logicKey)
 			}
-			want = append(want, seedRevisionRow(t, rule, tenantID, companyID, owner))
+			want = append(want, seedRevisionRow(t, rule, tenantID, companyID, owner, tagsOf[rule.revisionID]))
 			revisionOf[rule.logicKey] = rule.revisionID
 		}
-		path := filepath.Join(companyDir, filepath.FromSlash(seedRevisionsFile))
 		encoded := encodeSeedRows(t, want)
 
 		if update {

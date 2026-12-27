@@ -801,6 +801,8 @@ func TestDiffContent(t *testing.T) {
 		Graph:  tableGraph("t1"),
 		Tables: []workflowbundle.RevisionTable{table("t1", "One", `{"a":1,"b":[]}`), table("t2", "Two", `{"x":1}`)},
 	}
+	linked := tableGraph("t1")
+	linked.Tags = []string{"entity:SalesOrder", "entity:Invoice"}
 	tests := []struct {
 		name       string
 		draft      workflowbundle.RevisionContent
@@ -813,6 +815,10 @@ func TestDiffContent(t *testing.T) {
 				Graph:  tableGraph("t1"),
 				Tables: []workflowbundle.RevisionTable{table("t1", "One", `{ "b": [], "a": 1 }`), table("t2", "Two", `{"x":1}`)},
 			},
+		},
+		{
+			name:  "listed on other records",
+			draft: workflowbundle.RevisionContent{Graph: linked, Tables: published.Tables},
 		},
 		{
 			name: "graph rewired",
