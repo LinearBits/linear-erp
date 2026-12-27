@@ -184,6 +184,47 @@ describe('startNewProject', () => {
   });
 });
 
+describe('leaving a project another tab changed', () => {
+  /** Edits the open project, then lets another tab save its own newer version. */
+  function editThenLoseTheRace() {
+    const doc = stored('Shared', '2026-01-01T00:00:00.000Z');
+    useProjectStore.getState().loadDoc(doc);
+    const autosave = startAutosave();
+    useProjectStore.getState().renameProject('Edited here');
+    const key = `lb.erp.price-tags.project:${doc.meta.id}:v1`;
+    const newer = { ...doc.meta, name: 'Saved there', updatedAt: '2099-01-01T00:00:00.000Z' };
+    memory.setItem(key, JSON.stringify({ ...doc, meta: newer }));
+    const event = { key, newValue: memory.getItem(key), storageArea: memory };
+    for (const listener of listeners.get('storage') ?? []) {
+      (listener as unknown as (event: unknown) => void)(event);
+    }
+    expect(autosave.conflict()?.kind).toBe('changed');
+    return { id: doc.meta.id, autosave };
+  }
+
+  it('asks before this tab’s unsaved edits are replaced, and stays when cancelled', async () => {
+    const target = stored('Target', '2026-01-01T00:00:00.000Z');
+    const { id, autosave } = editThenLoseTheRace();
+    try {
+      confirmMock.mockResolvedValue(false);
+      expect(await openProjectById(target.meta.id)).toBe(false);
+      expect(await startNewProject()).toBe(false);
+      expect(confirmMock).toHaveBeenCalledTimes(2);
+      expect(confirmMock).toHaveBeenLastCalledWith(
+        expect.objectContaining({ body: expect.stringContaining('Keep mine') }),
+      );
+      expect(currentProjectId()).toBe(id);
+      expect(useProjectStore.getState().meta.name).toBe('Edited here');
+
+      confirmMock.mockResolvedValue(true);
+      expect(await openProjectById(target.meta.id)).toBe(true);
+      expect(loadProject(id)?.meta.name).toBe('Saved there');
+    } finally {
+      autosave.stop();
+    }
+  });
+});
+
 describe('duplicateProjectById', () => {
   it("copies a stored project under a new id and a 'copy' name", () => {
     const source = stored('Weekly offers', '2026-01-01T00:00:00.000Z');

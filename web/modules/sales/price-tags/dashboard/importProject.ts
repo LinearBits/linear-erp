@@ -1,6 +1,6 @@
 import { duplicateName } from '../lib/names';
 import { importProjectJson, listProjects, saveProject } from '../store/persistence';
-import { confirmLosingUnsaved } from '../store/projectActions';
+import { confirmLosingUnsaved, hasPausedEdits } from '../store/projectActions';
 import { docFromState, useProjectStore } from '../store/projectStore';
 import { validateProjectFile } from './dashboardData';
 
@@ -31,7 +31,7 @@ export async function importProjectFile(file: File): Promise<ImportResult> {
     state.nodes.length > 0 || listProjects().some((summary) => summary.id === state.meta.id);
   if (
     keepsCurrent &&
-    !saveProject(docFromState(state)) &&
+    (hasPausedEdits() || !saveProject(docFromState(state))) &&
     !(await confirmLosingUnsaved('Open anyway'))
   ) {
     return { ok: false, error: null };

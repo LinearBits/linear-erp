@@ -114,4 +114,15 @@ describe('importProjectFile', () => {
     expect(await importProjectFile(projectFile())).toMatchObject({ ok: true });
     expect(useProjectStore.getState().meta.name).toBe('Imported');
   });
+
+  it('asks before dropping edits another tab keeps from being saved', async () => {
+    useProjectStore.getState().setSavePaused(true);
+    try {
+      confirmMock.mockResolvedValue(false);
+      expect(await importProjectFile(projectFile())).toEqual({ ok: false, error: null });
+      expect(useProjectStore.getState().meta.id).toBe(currentId);
+    } finally {
+      useProjectStore.getState().setSavePaused(false);
+    }
+  });
 });
