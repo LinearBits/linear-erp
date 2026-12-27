@@ -43,4 +43,45 @@ describe('RowContextMenu', () => {
     expect(onEdit).toHaveBeenCalledWith({ id: 'r1', name: 'INV-9' });
     expect(onClose).toHaveBeenCalledTimes(1);
   });
+
+  it('returns the focus on Escape and Tab, and stays open while it is scrolled', () => {
+    const onClose = vi.fn();
+    const menu = (open: boolean) => (
+      <>
+        <button tabIndex={0} type="button">
+          Row
+        </button>
+        <RowContextMenu
+          state={open ? { record: { id: 'r1' }, x: 10, y: 10 } : null}
+          recordTitle="INV-9"
+          canEdit
+          canDuplicate
+          canDelete
+          actions={[]}
+          onOpen={vi.fn()}
+          onEdit={vi.fn()}
+          onDuplicate={vi.fn()}
+          onCopyLink={vi.fn()}
+          onAutomations={vi.fn()}
+          onRunAction={vi.fn()}
+          onDelete={vi.fn()}
+          onClose={onClose}
+        />
+      </>
+    );
+    const view = render(menu(false));
+    const row = screen.getByRole('button', { name: 'Row' });
+    for (const key of ['Escape', 'Tab']) {
+      row.focus();
+      view.rerender(menu(true));
+      expect(document.activeElement?.textContent).toBe('Open details');
+      fireEvent.scroll(screen.getByRole('menu'));
+      expect(onClose).not.toHaveBeenCalled();
+      fireEvent.keyDown(document.activeElement!, { key });
+      expect(onClose).toHaveBeenCalledTimes(1);
+      expect(document.activeElement).toBe(row);
+      onClose.mockClear();
+      view.rerender(menu(false));
+    }
+  });
 });

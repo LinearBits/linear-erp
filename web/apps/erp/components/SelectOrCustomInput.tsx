@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useState, useEffect, useRef } from 'react';
 import { ListIcon } from 'lucide-react';
 import { chromeText, cn, focusRing, INPUT_CLS, RADIUS_CTRL, TextInput } from '@linearbits/sdk/ui';
 import type { ErpFieldOption } from '@erp/kit/entity';
@@ -32,6 +32,19 @@ export function SelectOrCustomInput({
   readonly 'aria-invalid'?: boolean | undefined;
 }) {
   const [customMode, setCustomMode] = useState(false);
+  const inputRef = useRef<HTMLInputElement>(null);
+  const selectRef = useRef<HTMLSelectElement>(null);
+  const switched = useRef(false);
+  const switchMode = (custom: boolean) => {
+    switched.current = true;
+    setCustomMode(custom);
+  };
+  // The control that was used is replaced by the other one: take the focus along.
+  useEffect(() => {
+    if (!switched.current) return;
+    switched.current = false;
+    (customMode ? inputRef.current : selectRef.current)?.focus();
+  }, [customMode]);
   const selectable = suggestions.filter((o) => o.selectable !== false || o.value === value);
   const hasCurrent = value === '' || selectable.some((o) => o.value === value);
 
@@ -39,6 +52,7 @@ export function SelectOrCustomInput({
     return (
       <div className="flex items-center gap-1.5">
         <TextInput
+          ref={inputRef}
           name={name}
           value={value}
           required={required}
@@ -52,7 +66,7 @@ export function SelectOrCustomInput({
         <button
           tabIndex={0}
           type="button"
-          onClick={() => setCustomMode(false)}
+          onClick={() => switchMode(false)}
           title="Choose from predefined list"
           className={cn(
             chromeText.xs,
@@ -70,6 +84,7 @@ export function SelectOrCustomInput({
 
   return (
     <select
+      ref={selectRef}
       name={name}
       disabled={disabled}
       required={required}
@@ -80,7 +95,7 @@ export function SelectOrCustomInput({
       value={value}
       onChange={(e) => {
         if (e.target.value === CUSTOM_SENTINEL) {
-          setCustomMode(true);
+          switchMode(true);
           return;
         }
         onChange(e.target.value);

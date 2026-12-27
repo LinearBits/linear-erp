@@ -54,6 +54,9 @@ describe('ReferenceRecordPeek', () => {
       name: 'Acme Logistics',
       status: 'vip',
       city: 'Cairo',
+      type: 'walk_in',
+      total: 1500,
+      currency: 'USD',
     });
 
     render(
@@ -74,6 +77,8 @@ describe('ReferenceRecordPeek', () => {
     await waitFor(() => expect(loadRecord).toHaveBeenCalledWith('Customer', 'cust_1'));
     expect(await screen.findByText('Cairo')).toBeTruthy();
     expect(screen.getByRole('link', { name: /Open full record/i })).toBeTruthy();
+    expect(screen.getByText('Walk in')).toBeTruthy();
+    expect(document.activeElement).toBe(screen.getByRole('dialog', { name: 'Customer preview' }));
 
     const parentEscape = vi.fn();
     window.addEventListener('keydown', parentEscape);

@@ -45,4 +45,13 @@ describe('JsonFormatter', () => {
     expect(screen.getByText('null')).toBeTruthy();
     expect(screen.getByText('""')).toBeTruthy();
   });
+
+  it('opens every level with one Expand', () => {
+    render(<JsonFormatter value={{ a: { b: { c: { d: { e: 'deep' } } } } }} />);
+    expect(screen.queryByText('"deep"')).toBeNull();
+    fireEvent.click(screen.getByRole('button', { name: 'Expand' }));
+    expect(screen.getByText('"deep"')).toBeTruthy();
+    fireEvent.click(screen.getByRole('button', { name: 'Collapse' }));
+    expect(screen.queryByText('"deep"')).toBeNull();
+  });
 });

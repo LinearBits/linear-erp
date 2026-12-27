@@ -25,4 +25,12 @@ describe('PendingChangesBar', () => {
     fireEvent.click(screen.getByRole('button', { name: 'Discard' }));
     expect(onDiscard).toHaveBeenCalledTimes(1);
   });
+
+  it('keeps the shortcut from the browser when it cannot save yet', () => {
+    const onSave = vi.fn();
+    render(<PendingChangesBar count={1} saveDisabled onSave={onSave} onDiscard={vi.fn()} />);
+    // fireEvent returns false when the default was prevented.
+    expect(fireEvent.keyDown(window, { key: 's', metaKey: true })).toBe(false);
+    expect(onSave).not.toHaveBeenCalled();
+  });
 });

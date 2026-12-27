@@ -57,4 +57,23 @@ describe('StatusPipeline', () => {
     fireEvent.click(screen.getByRole('button', { name: 'Confirmed' }));
     expect(onStartAction).toHaveBeenCalledWith({ id: 'o1', status: 'draft' }, confirmAction);
   });
+
+  it('never offers a destructive action as the way to a stage it only starts from', () => {
+    const derived = buildEntityStatusPipeline({
+      surface: SURFACE,
+      record: { id: 'o1', status: 'fulfilled' },
+      eligibleActions: [
+        {
+          id: 'cancel-confirmed',
+          label: 'Cancel order',
+          done: 'Cancelled',
+          danger: true,
+          run: vi.fn(),
+        },
+      ],
+      busy: false,
+      onStartAction: vi.fn(),
+    });
+    expect(derived!.steps.every((step) => step.onClick === undefined)).toBe(true);
+  });
 });

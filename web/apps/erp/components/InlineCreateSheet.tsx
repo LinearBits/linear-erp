@@ -32,7 +32,7 @@ export function selectInlineCreateFields(surface: ErpEntitySurface): readonly Er
     (f) => f.type !== 'ref' && f.type !== 'json' && !f.rows,
   );
   const required = eligible.filter((f) => f.required || f.key === titleKey);
-  if (required.length >= MAX_INLINE_FIELDS) return required.slice(0, MAX_INLINE_FIELDS);
+  if (required.length >= MAX_INLINE_FIELDS) return required;
   const pickedKeys = new Set(required.map((f) => f.key));
   const extras = eligible
     .filter((f) => !pickedKeys.has(f.key))
@@ -105,6 +105,9 @@ export function InlineCreateSheet({
 
   const submit = async (event: FormEvent) => {
     event.preventDefault();
+    // React carries a submit through the sheet's portal to the form the picker
+    // sits in, which would save that form as well.
+    event.stopPropagation();
     if (saving) return;
     const payload: Record<string, unknown> = { ...surface.baseFilter, ...baseFilter };
     if (shown.fields.some((field) => isCustomFieldKey(field.key))) payload['custom_fields'] = {};
@@ -244,6 +247,11 @@ export function InlineCreateSheet({
                               field.type === 'percent'
                             ? 'number'
                             : 'text'
+                  }
+                  step={
+                    field.type === 'number' || field.type === 'money' || field.type === 'percent'
+                      ? 'any'
+                      : undefined
                   }
                   required={field.required === true}
                   value={String(val)}
