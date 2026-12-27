@@ -11,13 +11,13 @@ import (
 	"github.com/jackc/pgx/v5"
 	"github.com/jackc/pgx/v5/pgxpool"
 
+	"github.com/LinearBits/linear-bits/shared/safe"
 	platformcfg "github.com/LinearBits/linear-erp/internal/platform/config"
 	dbpkg "github.com/LinearBits/linear-erp/internal/platform/db"
 	apperr "github.com/LinearBits/linear-erp/internal/platform/errors"
 	"github.com/LinearBits/linear-erp/internal/platform/logging"
 	"github.com/LinearBits/linear-erp/internal/platform/observability"
 	"github.com/LinearBits/linear-erp/internal/platform/resilience"
-	"github.com/LinearBits/linear-bits/shared/safe"
 )
 
 type databaseInfra struct {

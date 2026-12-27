@@ -7,11 +7,11 @@ import (
 	"log/slog"
 	"time"
 
+	"github.com/LinearBits/linear-bits/shared/safe"
 	"github.com/LinearBits/linear-erp/internal/modules/workflow/nodes"
 	wfexec "github.com/LinearBits/linear-erp/internal/modules/workflow/orchestration/execution"
 	wftypes "github.com/LinearBits/linear-erp/internal/modules/workflow/types"
 	"github.com/LinearBits/linear-erp/internal/platform/logging"
-	"github.com/LinearBits/linear-bits/shared/safe"
 )
 
 // execute runs a reserved execution to its end and records the outcome. The

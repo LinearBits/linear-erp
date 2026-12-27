@@ -22,8 +22,10 @@ func (s *stubTicketSLAPolicyRunner) Execute(_ context.Context, key string, in ma
 	}
 	return &runner.Result{Output: s.fn(in), Trace: map[string]any{"source": "company", "revision": 2}}, nil
 }
-func (*stubTicketSLAPolicyRunner) HasTables(context.Context, string) (bool, error)   { return true, nil }
-func (*stubTicketSLAPolicyRunner) IsPublished(context.Context, string) (bool, error) { return true, nil }
+func (*stubTicketSLAPolicyRunner) HasTables(context.Context, string) (bool, error) { return true, nil }
+func (*stubTicketSLAPolicyRunner) IsPublished(context.Context, string) (bool, error) {
+	return true, nil
+}
 
 func TestTicketSLAPolicy_CustomerTierUpdateAndEscalate(t *testing.T) {
 	exec := &stubTicketSLAPolicyRunner{fn: func(in map[string]any) map[string]any {

@@ -109,13 +109,13 @@ func (s *DefaultService) DepositStoreCredit(
 			ReferenceID:     customerID,
 			ReferenceNumber: strings.TrimSpace(req.Reference),
 			CustomerID:      customerID,
-			PaymentMethod: method,
-			Direction:     paymentflow.In,
-			Status:        "completed",
-			Amount:        amount.InexactFloat64(),
-			Notes:         req.Notes,
-			RegisterID:    req.RegisterID,
-			SessionID:     req.SessionID,
+			PaymentMethod:   method,
+			Direction:       paymentflow.In,
+			Status:          "completed",
+			Amount:          amount.InexactFloat64(),
+			Notes:           req.Notes,
+			RegisterID:      req.RegisterID,
+			SessionID:       req.SessionID,
 		}
 		if err := s.insertPayment(txCtx, repo, payment); err != nil {
 			return logging.LogInfraErrorAndReturn(txCtx, "sales.store_credit_deposit.payment_failed", "sales.service", "deposit", err)

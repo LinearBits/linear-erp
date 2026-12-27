@@ -7,9 +7,9 @@ import (
 	"sync"
 	"time"
 
+	"github.com/LinearBits/linear-bits/shared/safe"
 	"github.com/LinearBits/linear-erp/internal/platform/logging"
 	"github.com/LinearBits/linear-erp/internal/platform/tenant"
-	"github.com/LinearBits/linear-bits/shared/safe"
 )
 
 // scheduledJob is one registered schedule. A job whose expression cannot be

@@ -5,8 +5,8 @@ import (
 	"slices"
 	"testing"
 
-	"github.com/LinearBits/linear-erp/internal/platform/entitystore"
 	platformauth "github.com/LinearBits/linear-erp/internal/platform/authcore"
+	"github.com/LinearBits/linear-erp/internal/platform/entitystore"
 	"github.com/LinearBits/linear-erp/internal/platform/plugincaps"
 	"github.com/LinearBits/linear-erp/internal/platform/tenant"
 	"github.com/LinearBits/linear-erp/internal/testutil"

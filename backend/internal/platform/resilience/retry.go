@@ -6,8 +6,8 @@ import (
 	"math/rand"
 	"time"
 
-	"github.com/LinearBits/linear-erp/internal/platform/logging"
 	"github.com/LinearBits/linear-bits/shared/safe"
+	"github.com/LinearBits/linear-erp/internal/platform/logging"
 )
 
 // RetryConfig holds configuration for the retry strategy.

@@ -14,12 +14,12 @@ import (
 )
 
 const (
-	interactionEntity  = "CustomerInteraction"
-	followUpEnquiry    = "enquiry"
-	followUpContact    = "contact"
-	defaultFollowUps   = 200
-	maxFollowUpsPage   = 500
-	maxFollowUpDays    = 31
+	interactionEntity = "CustomerInteraction"
+	followUpEnquiry   = "enquiry"
+	followUpContact   = "contact"
+	defaultFollowUps  = 200
+	maxFollowUpsPage  = 500
+	maxFollowUpDays   = 31
 )
 
 type followUpsRequest struct {

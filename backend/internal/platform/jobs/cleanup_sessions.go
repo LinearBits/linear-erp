@@ -8,8 +8,8 @@ import (
 
 	"github.com/LinearBits/linear-erp/internal/pkg/conv"
 
-	"github.com/LinearBits/linear-erp/internal/platform/entitystore"
 	"github.com/LinearBits/linear-erp/internal/domain/events"
+	"github.com/LinearBits/linear-erp/internal/platform/entitystore"
 	"github.com/LinearBits/linear-erp/internal/platform/logging"
 	"github.com/LinearBits/linear-erp/internal/platform/tenant"
 )

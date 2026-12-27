@@ -12,8 +12,8 @@ import (
 	"strings"
 	"time"
 
-	"github.com/LinearBits/linear-erp/internal/platform/logging"
 	"github.com/LinearBits/linear-bits/shared/safe"
+	"github.com/LinearBits/linear-erp/internal/platform/logging"
 	"github.com/jackc/pgx/v5/pgconn"
 )
 

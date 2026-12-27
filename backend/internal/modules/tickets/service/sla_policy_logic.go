@@ -10,6 +10,7 @@ import (
 
 	ticketstypes "github.com/LinearBits/linear-erp/internal/modules/tickets/types"
 	"github.com/LinearBits/linear-erp/internal/pkg/conv"
+	"github.com/LinearBits/linear-erp/internal/pkg/supportsla"
 	"github.com/LinearBits/linear-erp/internal/platform/crud"
 	"github.com/LinearBits/linear-erp/internal/platform/entitypolicy"
 	"github.com/LinearBits/linear-erp/internal/platform/logging"
@@ -145,7 +146,7 @@ func (s *Service) refreshSLA(ctx context.Context, id string, patch map[string]an
 	}
 	ticket := maps.Clone(rows[0])
 	maps.Copy(ticket, patch)
-	clampOpenedAt(ticket)
+	supportsla.ClampOpenedAt(ticket)
 	if s.applySLAPolicy(ctx, ticket) {
 		patch["raw_payload"] = ticket["raw_payload"]
 	}

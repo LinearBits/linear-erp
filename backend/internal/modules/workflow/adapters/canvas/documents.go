@@ -64,15 +64,15 @@ type DocumentRunStats struct {
 
 // CanvasDocumentSummary is one row in the unified document list.
 type CanvasDocumentSummary struct {
-	ID          string   `json:"id"`
-	Kind        string   `json:"kind"`
-	Name        string   `json:"name"`
-	Description string   `json:"description,omitempty"`
-	Tags        []string `json:"tags,omitempty"`
+	ID                  string   `json:"id"`
+	Kind                string   `json:"kind"`
+	Name                string   `json:"name"`
+	Description         string   `json:"description,omitempty"`
+	Tags                []string `json:"tags,omitempty"`
 	Status              string   `json:"status,omitempty"`
 	PublishedRevisionID string   `json:"publishedRevisionId,omitempty"`
 	Enabled             bool     `json:"enabled"`
-	Trigger     string   `json:"trigger,omitempty"`
+	Trigger             string   `json:"trigger,omitempty"`
 	// TriggerEntityType is the record type the ERP-event trigger step is
 	// limited to; a generic record trigger (entity.status_changed) is about it.
 	TriggerEntityType string           `json:"triggerEntityType,omitempty"`
@@ -166,19 +166,19 @@ func WorkflowSummaryStatus(wf wftypes.Workflow) string {
 // WorkflowToSummary maps a workflow to a CanvasDocumentSummary.
 func WorkflowToSummary(wf wftypes.Workflow) CanvasDocumentSummary {
 	return CanvasDocumentSummary{
-		ID:             wf.ID,
-		Kind:           canvasDocumentKind(wf.Kind),
-		Name:           wf.Name,
-		Description:    wf.Description,
-		Tags:           wf.Tags,
-		Status:         WorkflowSummaryStatus(wf),
-		Enabled:        wf.Enabled,
+		ID:                  wf.ID,
+		Kind:                canvasDocumentKind(wf.Kind),
+		Name:                wf.Name,
+		Description:         wf.Description,
+		Tags:                wf.Tags,
+		Status:              WorkflowSummaryStatus(wf),
+		Enabled:             wf.Enabled,
 		Trigger:             wf.Trigger,
 		PublishedRevisionID: wf.PublishedRevisionID,
 		UpdatedAt:           FormatDocumentTime(wf.UpdatedAt),
-		LogicKey:       wf.LogicKey,
-		Representation: wf.Representation,
-		OwnerID:        wf.CreatedBy,
+		LogicKey:            wf.LogicKey,
+		Representation:      wf.Representation,
+		OwnerID:             wf.CreatedBy,
 	}
 }
 

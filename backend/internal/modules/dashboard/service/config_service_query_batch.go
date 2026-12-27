@@ -5,9 +5,9 @@ import (
 	"fmt"
 	"sync"
 
+	"github.com/LinearBits/linear-bits/shared/safe"
 	"github.com/LinearBits/linear-erp/internal/modules/dashboard/types"
 	apperr "github.com/LinearBits/linear-erp/internal/platform/errors"
-	"github.com/LinearBits/linear-bits/shared/safe"
 )
 
 const maxWidgetDataBatch = 32

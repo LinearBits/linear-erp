@@ -194,7 +194,7 @@ func (s *DefaultService) CreateSalesDelivery(ctx context.Context, req CreateSale
 			"customer_id": order["customer_id"], "customer_name": conv.AsString(order["customer_name"]),
 			"warehouse_id": orNil(warehouseID), "items": items, "ship_to": shipTo,
 			"delivery_zone": zone,
-			"carrier": strings.TrimSpace(req.Carrier), "tracking_number": strings.TrimSpace(req.TrackingNumber),
+			"carrier":       strings.TrimSpace(req.Carrier), "tracking_number": strings.TrimSpace(req.TrackingNumber),
 			"notes": strings.TrimSpace(req.Notes), "created_by_id": orNil(tenant.FromContext(txCtx).UserID),
 		})
 		if err != nil {

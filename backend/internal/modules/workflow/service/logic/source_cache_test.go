@@ -278,7 +278,9 @@ func BenchmarkExecuteLogic_CachedAndAsyncAuditVsUncached(b *testing.B) {
 
 	runBench := func(b *testing.B, cached bool, dbDelay time.Duration) {
 		svc := NewService(benchExecRepo{delay: dbDelay}, Hooks{
-			CatalogEntryByKey:   func(string) *CatalogEntry { return &CatalogEntry{Title: "Credit", Kind: "logic", Representation: "table"} },
+			CatalogEntryByKey: func(string) *CatalogEntry {
+				return &CatalogEntry{Title: "Credit", Kind: "logic", Representation: "table"}
+			},
 			ErrNotFound:         func() error { return context.Canceled },
 			ValidateLogicInput:  func(string, map[string]any) error { return nil },
 			ValidateLogicOutput: func(string, map[string]any) error { return nil },

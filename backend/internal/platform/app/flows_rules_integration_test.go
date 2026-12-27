@@ -213,7 +213,7 @@ func (c *flowCompany) priceSteps() {
 	}
 
 	for name, tc := range map[string]struct {
-		leaveOut               []string
+		leaveOut              []string
 		passerBy, theNeighbor string
 	}{
 		"the variant":             {[]string{variantStep}, "80", "54"},

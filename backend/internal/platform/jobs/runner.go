@@ -8,9 +8,9 @@ import (
 	"sync"
 	"time"
 
+	"github.com/LinearBits/linear-bits/shared/safe"
 	"github.com/LinearBits/linear-erp/internal/platform/logging"
 	"github.com/LinearBits/linear-erp/internal/platform/observability"
-	"github.com/LinearBits/linear-bits/shared/safe"
 )
 
 // Backoff bounds for self-healing critical-job restarts. A critical job that
