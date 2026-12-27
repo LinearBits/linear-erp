@@ -2,6 +2,7 @@ import { useCallback, useEffect, useMemo, useReducer, useRef, useState } from 'r
 import { Code2Icon, PlayIcon } from 'lucide-react';
 import { announce, Btn, useToast } from '@linearbits/sdk/ui';
 import { createEntity, deleteEntity, listEntities, updateEntity } from '@erp-platform/api/client';
+import { ErpApiError } from '@erp-platform/api/http';
 import { invalidateErpResources, useErpResource } from '@erp-platform/api/useErpResource';
 import { useErpCan } from '@erp/hooks/useErpSession';
 import { useScreenPref } from '@erp/hooks/useScreenPref';
@@ -29,6 +30,7 @@ import {
   hasOwnEdits,
   sameDraft,
   toEdgeFunction,
+  versionOf,
   withTemplate,
   type FunctionDraft,
 } from '../lib/functions';
@@ -156,19 +158,21 @@ export default function EdgeFunctionsPage() {
         ...(canApprove || saved.active === baseline.active ? { active: saved.active } : {}),
       };
       const stored = saved.id
-        ? await updateEntity(ENTITY, saved.id, payload)
+        ? await updateEntity(ENTITY, saved.id, payload, saved.updatedAt)
         : await createEntity(ENTITY, payload);
       const id = saved.id || String(stored.id ?? '');
       // Without the approve permission, new or changed code is stored off
       // until an approver publishes it: show the function as the server keeps it.
+      const updatedAt = versionOf(stored);
       const active = typeof stored.active === 'boolean' ? stored.active : saved.active;
       if (stillOpen()) {
         setDraft((current) => ({
           ...current,
           id,
+          updatedAt,
           active: current.active === saved.active ? active : current.active,
         }));
-        setBaseline({ ...saved, id, active });
+        setBaseline({ ...saved, id, active, updatedAt });
       }
       const done = saved.id ? 'Edge function saved' : 'Edge function created';
       if (saved.active && !active) {
@@ -183,7 +187,16 @@ export default function EdgeFunctionsPage() {
       broadcastAutomationChange('edge_function', id);
       setConfirmUnpublish(false);
     } catch (err) {
-      toast.push(err instanceof Error ? err.message : 'Save failed', 'error');
+      const outdated = err instanceof ErpApiError && err.status === 412;
+      if (outdated) invalidateErpResources('entity:ServerlessFunction');
+      toast.push(
+        outdated
+          ? 'Someone saved this function since you opened it. Copy your script, open the function again and apply your change.'
+          : err instanceof Error
+            ? err.message
+            : 'Save failed',
+        'error',
+      );
     } finally {
       setSaving(false);
     }
