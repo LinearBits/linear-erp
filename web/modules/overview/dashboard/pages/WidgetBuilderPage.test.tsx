@@ -94,10 +94,8 @@ const back = () => screen.getAllByRole('link', { name: 'Back to designer' })[0]!
 describe('WidgetBuilderPage', () => {
   it('starts a new widget on the surface it was opened from', () => {
     renderPage('?dashboard=sales&type=kpi-metric');
-    expect(screen.getByRole('region', { name: 'Widget specification' })).toBeTruthy();
-    expect(screen.getByLabelText<HTMLSelectElement>('Target dashboard surface').value).toBe(
-      'sales',
-    );
+    expect(screen.getByRole('region', { name: 'Widget settings' })).toBeTruthy();
+    expect(screen.getByLabelText<HTMLSelectElement>('Dashboard').value).toBe('sales');
     expect(titleField().getAttribute('aria-required')).toBe('true');
     expect(back().getAttribute('href')).toBe('/erp/dashboard/designer?dashboard=sales');
   });
@@ -130,7 +128,7 @@ describe('WidgetBuilderPage', () => {
     save.mockResolvedValue(undefined);
     renderPage('?instance=w-1');
     expect(titleField().value).toBe('Open invoices');
-    expect(screen.getByLabelText<HTMLSelectElement>('Drill-down target').value).toBe('Invoices');
+    expect(screen.getByLabelText<HTMLSelectElement>('Opens this page').value).toBe('Invoices');
     fireEvent.click(screen.getByRole('button', { name: 'Save widget' }));
     await waitFor(() => expect(location()).toBe('/erp/dashboard/designer?dashboard=sales'));
     expect(save).toHaveBeenCalledWith(
@@ -149,7 +147,7 @@ describe('WidgetBuilderPage', () => {
   it('notes a missing permission without pulling focus into the form', () => {
     perms.configure = false;
     renderPage();
-    const note = screen.getByText(/permission to/).closest('p');
+    const note = screen.getByText(/ask an administrator/i).closest('p');
     expect(note?.getAttribute('role')).toBe('status');
     expect(document.activeElement).toBe(document.body);
     expect(screen.getByRole('button', { name: 'Save widget' })).toHaveProperty('disabled', true);

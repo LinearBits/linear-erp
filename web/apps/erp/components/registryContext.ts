@@ -1,6 +1,6 @@
 import { createContext, useContext, useMemo } from 'react';
 import { areBackendCodesEnabled, moduleBackendCodes, type PlatformModule } from '@linearbits/sdk';
-import type { ErpEntitySurface } from '@erp/kit/entity';
+import type { ErpEntityField, ErpEntitySurface } from '@erp/kit/entity';
 
 export interface ErpRegistryValue {
   readonly modules: readonly PlatformModule[];
@@ -38,6 +38,25 @@ export function useEntitySearchFields(entity: string): readonly string[] | undef
     );
     return fields.size > 0 ? [...fields] : undefined;
   }, [entity, modules]);
+}
+
+/** Every field the lists of `entity` show, each once; none when no app lists it. */
+export function entityFieldsIn(
+  modules: readonly PlatformModule[],
+  entity: string,
+): readonly ErpEntityField[] {
+  const fields = new Map<string, ErpEntityField>();
+  for (const mod of modules)
+    for (const surface of mod.entities ?? [])
+      if (surface.entity === entity)
+        for (const field of surface.fields)
+          if (!fields.has(field.key)) fields.set(field.key, field);
+  return [...fields.values()];
+}
+
+export function useEntityFields(entity: string): readonly ErpEntityField[] {
+  const { modules } = useContext(ErpRegistryContext);
+  return useMemo(() => entityFieldsIn(modules, entity), [entity, modules]);
 }
 
 /**
