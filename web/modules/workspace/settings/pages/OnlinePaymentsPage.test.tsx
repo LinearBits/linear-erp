@@ -85,6 +85,23 @@ const press = (name: string) =>
 const saved = () => call.mock.calls.filter(([name]) => name === 'saveOnlinePayments');
 
 describe('Online payments', () => {
+  it('keeps what is typed in one field when another is saved', async () => {
+    state.account = { ...connected, webhook_secret_set: true };
+    await show();
+    const value = (label: string) => (screen.getByLabelText(label) as HTMLInputElement).value;
+    type('Signing secret', SECRET);
+    type('Secret key', KEY);
+    await act(async () =>
+      fireEvent.click(screen.getByRole('switch', { name: /Let customers pay invoices online/ })),
+    );
+    expect([value('Secret key'), value('Signing secret')]).toEqual([KEY, SECRET]);
+    await press('Check and replace the key');
+    expect([value('Secret key'), value('Signing secret')]).toEqual(['', SECRET]);
+    type('Secret key', KEY);
+    await press('Save the signing secret');
+    expect([value('Secret key'), value('Signing secret')]).toEqual([KEY, '']);
+  });
+
   it('connects an account in three steps and never shows the key again', async () => {
     await show();
     expect(screen.getByText(/this system never holds your money/)).toBeTruthy();
