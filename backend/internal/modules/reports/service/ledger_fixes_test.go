@@ -3,11 +3,13 @@ package service
 import (
 	"context"
 	"errors"
+	"fmt"
 	"slices"
 	"testing"
 	"time"
 
 	apperr "github.com/LinearBits/linear-erp/internal/platform/errors"
+	"github.com/LinearBits/linear-erp/internal/platform/pagination"
 	"github.com/LinearBits/linear-erp/internal/platform/plugincaps"
 	"github.com/LinearBits/linear-erp/internal/platform/pluginkit"
 	"github.com/LinearBits/linear-erp/internal/testutil"
@@ -29,11 +31,11 @@ type invoiceListErrorRepo struct {
 	err error
 }
 
-func (r invoiceListErrorRepo) List(ctx context.Context, entity string, filters map[string]any, limit, offset int32) ([]map[string]any, int64, error) {
+func (r invoiceListErrorRepo) ListWithCursor(ctx context.Context, entity string, filters map[string]any, limit int32, cursor string) ([]map[string]any, int64, int64, error) {
 	if entity == "Invoice" {
-		return nil, 0, r.err
+		return nil, 0, 0, r.err
 	}
-	return r.CRUDPort.List(ctx, entity, filters, limit, offset)
+	return r.CRUDPort.ListWithCursor(ctx, entity, filters, limit, cursor)
 }
 
 func (l *ledgerArgsStub) AggregateLedgers(_ context.Context, _, _, from, to string) ([]plugincaps.FinanceLedgerAggregateRow, error) {
@@ -90,30 +92,43 @@ func TestFinancialReportsRejectInvalidDateBeforeLedgerQuery(t *testing.T) {
 	}
 }
 
-func TestTaxSummaryFailsWhenInvoiceRowsAreUnavailableOrCapped(t *testing.T) {
-	t.Run("read failure", func(t *testing.T) {
-		readErr := errors.New("invoice list unavailable")
-		svc := NewService(reportsTestDeps(invoiceListErrorRepo{CRUDPort: newMockRepo(), err: readErr}))
-		resp, err := svc.GetTaxSummary(testCtx(), defaultParams())
-		if resp != nil || !errors.Is(err, readErr) {
-			t.Fatalf("tax summary returned partial invoice totals: response=%+v err=%v", resp, err)
-		}
-	})
-	t.Run("row cap", func(t *testing.T) {
-		priorLimit := reportMaxRows
-		reportMaxRows = 1
-		t.Cleanup(func() { reportMaxRows = priorLimit })
-		repo := newMockRepo()
-		repo.seed("Invoice",
-			map[string]any{"id": "inv-1", "tenant_id": "tenant-test", "company_id": "company-test", "status": "sent", "total": 10.0},
-			map[string]any{"id": "inv-2", "tenant_id": "tenant-test", "company_id": "company-test", "status": "sent", "total": 20.0},
-		)
-		svc := NewService(reportsTestDeps(repo))
-		resp, err := svc.GetTaxSummary(testCtx(), defaultParams())
-		if resp != nil || apperr.ToCode(err) != apperr.CodeValidation {
-			t.Fatalf("capped tax summary returned partial invoice totals: response=%+v err=%v", resp, err)
-		}
-	})
+func TestTaxSummaryFailsWhenInvoiceRowsAreUnavailable(t *testing.T) {
+	readErr := errors.New("invoice list unavailable")
+	svc := NewService(reportsTestDeps(invoiceListErrorRepo{CRUDPort: newMockRepo(), err: readErr}))
+	resp, err := svc.GetTaxSummary(testCtx(), defaultParams())
+	if resp != nil || !errors.Is(err, readErr) {
+		t.Fatalf("tax summary returned partial invoice totals: response=%+v err=%v", resp, err)
+	}
+}
+
+// Every sale raises an invoice, so a busy shop's filing period holds more of
+// them than one report scans; the period of a return cannot be narrowed.
+func TestTaxSummaryReadsEveryInvoiceReturnAndVoidOfTheWindow(t *testing.T) {
+	priorLimit := reportMaxRows
+	reportMaxRows = 10
+	t.Cleanup(func() { reportMaxRows = priorLimit })
+	repo := newMockRepo()
+	count := int(pagination.ScanPageSize) + 5
+	for i := range count {
+		repo.seed("Invoice", map[string]any{"id": fmt.Sprintf("inv-%06d", i), "tenant_id": "tenant-test", "company_id": "company-test",
+			"invoice_type": "sales", "status": "sent", "tax": 1.0, "subtotal": 10.0, "invoice_date": "2024-06-10T00:00:00Z"})
+		repo.seed("Return", map[string]any{"id": fmt.Sprintf("ret-%06d", i), "tenant_id": "tenant-test", "company_id": "company-test",
+			"status": "completed", "tax": 0.1, "subtotal": 1.0, "return_date": "2024-06-10T00:00:00Z"})
+		// Voided in June, dated in May: each comes off June.
+		repo.seed("Invoice", map[string]any{"id": fmt.Sprintf("old-%06d", i), "tenant_id": "tenant-test", "company_id": "company-test",
+			"invoice_type": "sales", "status": "voided", "tax": 0.2, "subtotal": 2.0, "invoice_date": "2024-05-10T00:00:00Z"})
+		repo.seed("JournalEntry", map[string]any{"id": fmt.Sprintf("jrn-%06d", i), "tenant_id": "tenant-test", "company_id": "company-test",
+			"journal_type": "reversal", "reference_type": "invoice", "reference_id": fmt.Sprintf("old-%06d", i), "journal_date": "2024-06-12T00:00:00Z"})
+	}
+	req := defaultParams()
+	req.DateFrom, req.DateTo = "2024-06-01", "2024-06-30"
+	resp, err := NewService(reportsTestDeps(repo)).GetTaxSummary(testCtx(), req)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if want := float64(count) * (10 - 1 - 2); resp.TaxableSales != want || resp.SalesInvoiceCount != count {
+		t.Fatalf("taxable sales = %v over %d invoices, want %v over %d", resp.TaxableSales, resp.SalesInvoiceCount, want, count)
+	}
 }
 
 func TestGetTaxSummary_AccountsNotDateScopedAndEmptyTypeIsSales(t *testing.T) {

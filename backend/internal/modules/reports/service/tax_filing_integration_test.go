@@ -26,21 +26,21 @@ type realTaxReportStore struct {
 	store plugincaps.CRUDPort
 }
 
-func (r realTaxReportStore) List(ctx context.Context, entity string, filters map[string]any, limit, offset int32) ([]map[string]any, int64, error) {
+func (r realTaxReportStore) ListWithCursor(ctx context.Context, entity string, filters map[string]any, limit int32, cursor string) ([]map[string]any, int64, int64, error) {
 	if entity == "Invoice" {
 		tx := db.TxFromContext(ctx)
 		if tx == nil {
-			return nil, 0, fmt.Errorf("invoice tax bases read outside the tax report transaction")
+			return nil, 0, 0, fmt.Errorf("invoice tax bases read outside the tax report transaction")
 		}
 		var isolation string
 		if err := tx.QueryRow(ctx, `SHOW transaction_isolation`).Scan(&isolation); err != nil {
-			return nil, 0, err
+			return nil, 0, 0, err
 		}
 		if isolation != "serializable" {
-			return nil, 0, fmt.Errorf("invoice tax bases read at %s isolation", isolation)
+			return nil, 0, 0, fmt.Errorf("invoice tax bases read at %s isolation", isolation)
 		}
 	}
-	return r.mockEntityRepo.List(ctx, entity, filters, limit, offset)
+	return r.mockEntityRepo.ListWithCursor(ctx, entity, filters, limit, cursor)
 }
 
 func (r realTaxReportStore) ListForUpdate(ctx context.Context, entity string, filters map[string]any, limit, offset int32) ([]map[string]any, int64, error) {

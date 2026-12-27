@@ -112,10 +112,6 @@ func (s *DefaultReportService) GetTaxSummary(ctx context.Context, req types.Repo
 	// --- 3. Aggregate invoices for the period ---
 	// Invoices belong to the period of their invoice date (created_at when it
 	// is missing), in the company's timezone, and only once issued.
-	invoiceRows, err := s.listInvoicesForPeriod(ctx, scopeFilters, resolved.CompanyID, req)
-	if err != nil {
-		return nil, logging.LogAndReturn(ctx, "reports.tax.invoices_failed", fmt.Errorf("list invoices: %w", err))
-	}
 
 	// Expenses with tax on their receipt are purchases too; one without tax
 	// was never on a return.
@@ -165,13 +161,15 @@ func (s *DefaultReportService) GetTaxSummary(ctx context.Context, req types.Repo
 		}
 	}
 	var voidedInWindow []map[string]any
-	for _, inv := range invoiceRows {
+	if err := s.eachInvoiceForPeriod(ctx, scopeFilters, resolved.CompanyID, req, func(inv map[string]any) {
 		switch {
 		case invoiceIssued(inv):
 			addBase(inv, 1, true)
 		case invoiceVoided(inv):
 			voidedInWindow = append(voidedInWindow, inv)
 		}
+	}); err != nil {
+		return nil, logging.LogAndReturn(ctx, "reports.tax.invoices_failed", fmt.Errorf("list invoices: %w", err))
 	}
 	// An invoice voided in a later period than its own (its period was
 	// closed, so the reversal was dated when it was made) still stands in the
