@@ -368,8 +368,8 @@ func unpaidLeaveAdjustment(emp map[string]any, periodBase float64, period payrol
 	// days taken at the rates before this one.
 	var n int
 	var rate, earlier, total float64
-	take := func(day time.Time, limit float64) bool {
-		if r := rateOn(day); r != rate {
+	take := func(day time.Time, r, limit float64) bool {
+		if r != rate {
 			earlier, n, rate = earlier+float64(n)*rate, 0, r
 		}
 		amount := money.Round(money.Round(earlier+float64(n+1)*rate, d)-money.Round(earlier+float64(n)*rate, d), d)
@@ -383,15 +383,16 @@ func unpaidLeaveAdjustment(emp map[string]any, periodBase float64, period payrol
 		})
 		return true
 	}
+	scale := wholeLeaveScale(current, workingDays(from, to, inputs.calendar), periodBase, rateOn, inputs.calendar)
 	for _, day := range current {
-		if !take(day, periodBase) {
+		if !take(day, rateOn(day)*scale, periodBase) {
 			break
 		}
 		adj.currentDays++
 		adj.currentAmount = total
 	}
 	for _, day := range late {
-		if !take(day, periodBase+adj.refundAmount) {
+		if !take(day, rateOn(day), periodBase+adj.refundAmount) {
 			break
 		}
 		adj.lateDays++
