@@ -1063,7 +1063,7 @@ dependencies = [
 requires-dist = [
     { name = "evidently", marker = "extra == 'monitoring'", specifier = ">=0.4.30" },
     { name = "fastapi", specifier = ">=0.115,<1" },
-    { name = "huggingface-hub", marker = "extra == 'embeddings'", specifier = ">=0.24,<2" },
+    { name = "huggingface-hub", marker = "extra == 'embeddings'", specifier = ">=0.24,<3" },
     { name = "ipykernel", marker = "extra == 'workbench'", specifier = ">=6.29,<7" },
     { name = "jupyterlab", marker = "extra == 'workbench'", specifier = ">=4.2,<5" },
     { name = "matplotlib", marker = "extra == 'workbench'", specifier = ">=3.9,<4" },
@@ -1129,7 +1129,7 @@ requires-dist = [
     { name = "linearml-erp", extras = ["api", "ui", "orchestration", "vector", "polars", "monitoring", "embeddings", "hpo"], marker = "extra == 'all'", editable = "../../services/erp" },
     { name = "mlflow", specifier = ">=3.18,<4" },
     { name = "mypy", marker = "extra == 'quality'", specifier = ">=1.10" },
-    { name = "numpy", specifier = ">=1.26" },
+    { name = "numpy", specifier = ">=2" },
     { name = "omegaconf", specifier = ">=2.3" },
     { name = "pandas", specifier = ">=2.2" },
     { name = "pandera", marker = "extra == 'monitoring'", specifier = ">=0.20" },
