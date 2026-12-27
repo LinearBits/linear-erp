@@ -5,8 +5,7 @@ import { pickRecordLabel } from '@erp/kit/entity';
 import { formatMoney, formatQuantity } from '@erp/kit/format';
 import { priceIn, type ItemUnit } from '@erp/kit/itemUnits';
 import { useDefaultCost } from '../lib/useDefaultCost';
-import { listEntities } from '@erp-platform/api/client';
-import { useErpResource } from '@erp-platform/api/useErpResource';
+import { useVariantsOf } from '../lib/useVariantsOf';
 import { RefPicker } from '@erp/components/RefPicker';
 import { UnitSelect } from '@erp/components/UnitSelect';
 import {
@@ -49,17 +48,7 @@ export function QuickLineRow({
   /** What is wrong with one of the line's fields, if anything. */
   readonly problemAt: (field: ReceiveField) => string | undefined;
 }) {
-  const variants = useErpResource(
-    line.productId ? `entity:ProductVariant:of:${line.productId}` : null,
-    (signal) =>
-      listEntities('ProductVariant', {
-        size: 100,
-        sort: 'name',
-        filter: { product_id: line.productId },
-        fields: ['id', 'name', 'sku'],
-        signal,
-      }),
-  );
+  const variants = useVariantsOf(line.productId);
   const defaultCost = useDefaultCost(line.productId, line.variantId);
   const variantRows = variants.data?.items ?? [];
   const label = `Line ${index + 1}`;

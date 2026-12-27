@@ -5,6 +5,7 @@ package http_test
 import (
 	"context"
 	"net/http"
+	"strings"
 	"sync"
 	"testing"
 
@@ -265,6 +266,58 @@ func TestDailyReorderDraftsAreOffUntilAskedFor(t *testing.T) {
 	if n := a.number(`SELECT count(*)::float8 FROM purchase_orders WHERE company_id = $1 AND status = 'draft'`, a.companyID); n != 1 {
 		t.Fatal("the order did not stay a draft")
 	}
+}
+
+// A product that cannot be ordered costs its own supplier's order alone: the
+// others are drafted, on the page and by the daily job.
+func TestReorderDraftsPastAnItemThatCannotBeOrdered(t *testing.T) {
+	a := newBuyingApp(t)
+	cola, tape, paperCo := a.product("Cola"), a.product("Tape"), a.vendor("Paper Co")
+	a.supplied(cola, a.vendorID)
+	a.supplied(tape, paperCo)
+	for _, id := range []string{cola, tape} {
+		a.levels(id, map[string]any{"warehouse_id": a.warehouseID, "reorder_level": 10})
+	}
+	a.exec(`UPDATE products SET is_purchasable = false WHERE id = $1`, tape)
+
+	out := a.call(http.StatusOK, caller{}, "draftReorderOrders", map[string]any{"request_id": uuid.NewString()})
+	orders, skipped := rowsOf(t, out, "orders"), rowsOf(t, out, "skipped")
+	if len(orders) != 1 || orders[0]["supplier_id"] != a.vendorID || a.draftOrders() != 1 {
+		t.Fatalf("orders = %v, want the other supplier's", orders)
+	}
+	if len(skipped) != 1 || skipped[0]["supplier_id"] != paperCo || skipped[0]["items"] != 1.0 || !strings.Contains(skipped[0]["reason"].(string), "Tape") {
+		t.Fatalf("skipped = %v, want Paper Co and the product", skipped)
+	}
+
+	a.exec(`UPDATE purchase_orders SET deleted_at = now() WHERE company_id = $1`, a.companyID)
+	a.exec(`INSERT INTO system_settings (id, tenant_id, company_id, category, setting_key, setting_value) VALUES (gen_random_uuid(),$1,$2,'purchasing','auto_draft_purchase_orders','true'::jsonb)`,
+		a.tenantID, a.companyID)
+	job := purchasingservice.NewReorderJob(a.purchasing, func(_ context.Context, tenantID, _ string) bool { return tenantID == a.tenantID })
+	if err := job.RunDaily(a.ctx); err != nil {
+		t.Fatal(err)
+	}
+	if a.draftOrders() != 1 {
+		t.Fatalf("%v orders from the daily job, want 1", a.draftOrders())
+	}
+}
+
+// A product whose variants are all switched off is stocked, sold and planned
+// as itself, so it is ordered as itself too.
+func TestProductWithOnlyInactiveVariantsIsOrderedAsItself(t *testing.T) {
+	a := newBuyingApp(t)
+	shirt := a.product("Shirt")
+	a.supplied(shirt, a.vendorID)
+	variant := uuid.NewString()
+	a.exec(`INSERT INTO product_variants (id, tenant_id, company_id, product_id, name, sku, is_active) VALUES ($1,$2,$3,$4,'Red',$1,true)`, variant, a.tenantID, a.companyID, shirt)
+	order := func(want int) {
+		t.Helper()
+		a.entity(want, caller{}, http.MethodPost, "/PurchaseOrder", map[string]any{
+			"supplier_id": a.vendorID, "items": []any{map[string]any{"product_id": shirt, "quantity": 1, "unit_price": 2}},
+		})
+	}
+	order(http.StatusUnprocessableEntity)
+	a.exec(`UPDATE product_variants SET is_active = false WHERE id = $1`, variant)
+	order(http.StatusCreated)
 }
 
 func TestOrderReceivedIntoTheWarehouseItIsFor(t *testing.T) {

@@ -117,7 +117,7 @@ func requireOrderableProducts(ctx context.Context, port plugincaps.CRUDPort, ite
 
 func requireOrderableVariant(ctx context.Context, port plugincaps.CRUDPort, key rfqProductKey, productName string) error {
 	if key.variantID == "" {
-		variants, err := port.ListData(ctx, "ProductVariant", map[string]any{"product_id": key.productID, "__skip_total": true}, 1, 0)
+		variants, err := port.ListData(ctx, "ProductVariant", map[string]any{"product_id": key.productID, "is_active": true, "__skip_total": true}, 1, 0)
 		if err != nil {
 			return err
 		}

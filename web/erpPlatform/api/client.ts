@@ -470,7 +470,9 @@ export async function callErpFunction<T>(
   name: string,
   payload: Record<string, unknown> = {},
   signal?: AbortSignal,
-  options: { readonly keepalive?: boolean | undefined } = {},
+  options: Pick<HttpOptions, 'keepalive' | 'timeoutMs'> & {
+    readonly idempotencyKey?: string | undefined;
+  } = {},
 ): Promise<T> {
   const call = async () =>
     unwrapData<T>(
@@ -478,6 +480,8 @@ export async function callErpFunction<T>(
         method: 'POST',
         body: payload,
         signal,
+        timeoutMs: options.timeoutMs,
+        idempotencyKey: options.idempotencyKey,
         ...(options.keepalive ? { keepalive: true } : {}),
       }),
     );

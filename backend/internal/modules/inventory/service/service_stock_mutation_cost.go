@@ -67,7 +67,16 @@ func (s *DefaultService) weighInboundCost(ctx context.Context, scope tenant.Reso
 	if len(lockedRows) == 0 {
 		return 0, apperr.NotFound(entityName, entityID)
 	}
-	row := lockedRows[0]
+	// A variant without a cost of its own is valued and sold at its product's
+	// (averageUnitCost), so that is the cost its stock blends in at.
+	storedCost := lockedRows[0][costColumn]
+	if cmd.VariantID != "" && storedCost == nil {
+		rows, err := s.stockItemRows(ctx, []stockItem{{productID: cmd.ProductID}})
+		if err != nil {
+			return 0, err
+		}
+		storedCost = rows.product(cmd.ProductID)[costColumn]
+	}
 
 	// The average blends the stock already on hand (the variant's for a
 	// variant line) at the current cost with the receipt at its cost.
@@ -87,7 +96,7 @@ func (s *DefaultService) weighInboundCost(ctx context.Context, scope tenant.Reso
 	// difference to book.
 	variance := 0.0
 	if existingStock < 0 {
-		if relieved, _, err := storedAverageCost(row[costColumn]); err == nil {
+		if relieved, _, err := storedAverageCost(storedCost); err == nil {
 			variance = math.Min(-existingStock, cmd.Delta) * (cmd.UnitCost - relieved)
 		}
 		existingStock = 0
@@ -98,9 +107,9 @@ func (s *DefaultService) weighInboundCost(ctx context.Context, scope tenant.Reso
 	// it would leave the item unreceivable and its transfers stuck in transit,
 	// since its cost cannot be set by hand once it has moved.
 	oldCost := 0.0
-	if raw := row[costColumn]; existingStock > 0 && raw != nil {
+	if existingStock > 0 && storedCost != nil {
 		var ok bool
-		oldCost, ok = conv.AsFloat64(raw)
+		oldCost, ok = conv.AsFloat64(storedCost)
 		if !ok || oldCost < 0 || !validate.NumericFitsScale(oldCost, 10, 4) {
 			return 0, apperr.Conflict("stock cost basis is invalid")
 		}
