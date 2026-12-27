@@ -10,7 +10,6 @@ import (
 	"github.com/LinearBits/linear-erp/internal/pkg/companyday"
 	"github.com/LinearBits/linear-erp/internal/pkg/conv"
 	"github.com/LinearBits/linear-erp/internal/pkg/money"
-	"github.com/LinearBits/linear-erp/internal/platform/crud"
 	apperr "github.com/LinearBits/linear-erp/internal/platform/errors"
 	"github.com/LinearBits/linear-erp/internal/platform/plugincaps"
 	"github.com/LinearBits/linear-erp/internal/platform/tenant"
@@ -115,10 +114,7 @@ func (p *payrollRunPort) setLoanStatus(ctx context.Context, loan map[string]any,
 	for k, v := range extra {
 		patch[k] = v
 	}
-	if _, err := p.crud.Update(ctx, types.EntityEmployeeLoan, id, patch); err != nil {
-		return types.LoanResult{}, err
-	}
-	if err := crud.PublishStatusChange(ctx, types.EntityEmployeeLoan, id, loan, patch); err != nil {
+	if _, err := updateRecord(ctx, p.crud, types.EntityEmployeeLoan, loan, patch); err != nil {
 		return types.LoanResult{}, err
 	}
 	return types.LoanResult{ID: id, Status: status}, nil
@@ -246,7 +242,7 @@ func (p *payrollRunPort) RescheduleLoan(ctx context.Context, req types.Reschedul
 			return types.LoanResult{}, err
 		}
 		principal := conv.ToFloat64(loan["principal"])
-		if _, err := p.crud.Update(ctx, types.EntityEmployeeLoan, conv.FirstString(loan, "id"), map[string]any{"installment_amount": min(instalment, principal)}); err != nil {
+		if _, err := updateRecord(ctx, p.crud, types.EntityEmployeeLoan, loan, map[string]any{"installment_amount": min(instalment, principal)}); err != nil {
 			return types.LoanResult{}, err
 		}
 		return loanResult(loan), nil

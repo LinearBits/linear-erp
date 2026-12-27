@@ -150,7 +150,7 @@ func (s *DefaultService) refuseChainedLeaveDecision(ctx context.Context, leaveID
 		return err
 	}
 	if pending != nil {
-		return apperr.Conflict("This leave request is waiting for its approval chain. Its approvers decide it in the Approvals inbox.")
+		return apperr.Conflict("This leave request is waiting for approval. Its approvers decide it in the Approvals inbox.")
 	}
 	return nil
 }

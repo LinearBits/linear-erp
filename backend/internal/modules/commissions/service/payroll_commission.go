@@ -10,9 +10,7 @@ import (
 	"github.com/jackc/pgx/v5"
 
 	"github.com/LinearBits/linear-erp/internal/pkg/companyday"
-	"github.com/LinearBits/linear-erp/internal/pkg/conv"
 	"github.com/LinearBits/linear-erp/internal/pkg/money"
-	"github.com/LinearBits/linear-erp/internal/platform/crud"
 	"github.com/LinearBits/linear-erp/internal/platform/db"
 	apperr "github.com/LinearBits/linear-erp/internal/platform/errors"
 	"github.com/LinearBits/linear-erp/internal/platform/hrsettings"
@@ -25,8 +23,6 @@ import (
 // so they are neither paid out on their own nor voided until that item is
 // cancelled; what a return, a void or a credit note takes back meanwhile is an
 // entry of its own for a later run.
-
-const payrollPaymentMethod = "payroll"
 
 type unpaidEntry struct {
 	id, employeeID, approvedBy string
@@ -120,7 +116,7 @@ func claimEntries(ctx context.Context, q db.DBTX, scope tenant.Scope, entries []
 	if err != nil {
 		return err
 	}
-	if _, err := q.Exec(ctx, `
+	if err := changeEntries(ctx, q, map[string]any{"payroll_item_id": nil}, `
 		UPDATE commission_entries SET payroll_item_id = $4, updated_at = now()
 		WHERE tenant_id = $1::uuid AND company_id = $2 AND id = ANY ($3)`,
 		scope.TenantID, scope.CompanyID, ids, itemID); err != nil {
@@ -149,30 +145,11 @@ func (s *Service) movePayrollEntries(ctx context.Context, payItemIDs []string, f
 		return nil
 	}
 	scope := tenant.FromContext(ctx)
-	rows, err := db.Querier(ctx, s.deps.DB).Query(ctx, `
+	if err := changeEntries(ctx, db.Querier(ctx, s.deps.DB), map[string]any{"status": from}, `
 		UPDATE commission_entries SET updated_at = now(),`+set+`
-		WHERE tenant_id = $1::uuid AND company_id = $2 AND payroll_item_id = ANY ($3) AND status = $4
-		RETURNING id, employee_id, commission_amount::float8`,
-		append([]any{scope.TenantID, scope.CompanyID, payItemIDs, from}, args...)...)
-	if err != nil {
+		WHERE tenant_id = $1::uuid AND company_id = $2 AND payroll_item_id = ANY ($3) AND status = $4`,
+		append([]any{scope.TenantID, scope.CompanyID, payItemIDs, from}, args...)...); err != nil {
 		return fmt.Errorf("mark commission %s: %w", to, err)
-	}
-	moved, err := pgx.CollectRows(rows, func(row pgx.CollectableRow) (map[string]any, error) {
-		var id, employeeID string
-		var amount float64
-		err := row.Scan(&id, &employeeID, &amount)
-		return map[string]any{
-			"id": id, "tenant_id": scope.TenantID, "company_id": scope.CompanyID, "employee_id": employeeID,
-			"commission_amount": amount, "status": to, "payment_method": payrollPaymentMethod,
-		}, err
-	})
-	if err != nil {
-		return fmt.Errorf("mark commission %s: %w", to, err)
-	}
-	for _, row := range moved {
-		if err := crud.PublishStatusChange(ctx, entityCommissionEntry, conv.AsString(row["id"]), map[string]any{"status": from}, row); err != nil {
-			return err
-		}
 	}
 	return nil
 }
@@ -180,7 +157,7 @@ func (s *Service) movePayrollEntries(ctx context.Context, payItemIDs []string, f
 // ReleaseCommission implements plugincaps.CommissionPayrollPort.
 func (s *Service) ReleaseCommission(ctx context.Context, payItemID string) error {
 	scope := tenant.FromContext(ctx)
-	if _, err := db.Querier(ctx, s.deps.DB).Exec(ctx, `
+	if err := changeEntries(ctx, db.Querier(ctx, s.deps.DB), map[string]any{"payroll_item_id": payItemID}, `
 		UPDATE commission_entries SET payroll_item_id = NULL, updated_at = now()
 		WHERE tenant_id = $1::uuid AND company_id = $2 AND payroll_item_id = $3 AND status = 'approved'`,
 		scope.TenantID, scope.CompanyID, payItemID); err != nil {

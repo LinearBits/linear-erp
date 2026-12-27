@@ -9,6 +9,7 @@ import (
 	"github.com/LinearBits/linear-erp/internal/pkg/conv"
 	"github.com/LinearBits/linear-erp/internal/pkg/money"
 	apperr "github.com/LinearBits/linear-erp/internal/platform/errors"
+	"github.com/LinearBits/linear-erp/internal/platform/rulehooks"
 	"github.com/LinearBits/linear-erp/internal/platform/tenant"
 )
 
@@ -28,8 +29,9 @@ func (p *payrollRunPort) recoverLoans(ctx context.Context, companyID, runID stri
 	if money.ToMinor(sumItems(items, decimals), decimals) != money.ToMinor(recovered, decimals) {
 		return apperr.Conflict("the loan instalments of this run changed since it was calculated; cancel it and run payroll again")
 	}
+	follows := rulehooks.Settled(ctx)
 	return p.eachLoan(ctx, companyID, items, func(loan, item map[string]any) error {
-		_, _, err := p.moveLoan(ctx, loan, loanEntry{
+		_, _, err := p.moveLoan(follows, loan, loanEntry{
 			kind: types.LoanEntryPayroll, amount: -money.Round(conv.ToFloat64(item["amount"]), decimals), date: booked,
 			runID: runID, itemID: conv.FirstString(item, "id"),
 		}, types.LoanSettled, nil, decimals)
@@ -55,8 +57,9 @@ func (p *payrollRunPort) restoreLoans(ctx context.Context, companyID, runID stri
 	for _, entry := range taken {
 		entry["source_id"] = entry["loan_id"]
 	}
+	follows := rulehooks.Settled(ctx)
 	return p.eachLoan(ctx, companyID, taken, func(loan, entry map[string]any) error {
-		_, _, err := p.moveLoan(ctx, loan, loanEntry{
+		_, _, err := p.moveLoan(follows, loan, loanEntry{
 			kind: types.LoanEntryReversal, amount: -money.Round(conv.ToFloat64(entry["amount"]), decimals), date: date, reason: reason,
 			runID: runID, itemID: conv.FirstString(entry, "pay_item_id"), reversesID: conv.FirstString(entry, "id"),
 		}, types.LoanSettled, nil, decimals)

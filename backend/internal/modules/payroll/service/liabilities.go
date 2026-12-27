@@ -13,6 +13,7 @@ import (
 	"github.com/LinearBits/linear-erp/internal/pkg/money"
 	apperr "github.com/LinearBits/linear-erp/internal/platform/errors"
 	"github.com/LinearBits/linear-erp/internal/platform/plugincaps"
+	"github.com/LinearBits/linear-erp/internal/platform/rulehooks"
 	"github.com/LinearBits/linear-erp/internal/platform/tenant"
 )
 
@@ -57,7 +58,8 @@ func lockLiability(ctx context.Context, crud plugincaps.CRUDPort, tenantID, comp
 	if len(rows) > 0 {
 		return rows[0], nil
 	}
-	return crud.Create(ctx, payrolltypes.EntityPayrollLiability, map[string]any{
+	// What it will hold follows from the runs.
+	return createRecord(rulehooks.Settled(ctx), crud, payrolltypes.EntityPayrollLiability, map[string]any{
 		"id": uuid.New().String(), "tenant_id": tenantID, "company_id": companyID,
 		"liability": liability, "outstanding": 0.0,
 	})
@@ -87,7 +89,7 @@ func accrueLiabilities(ctx context.Context, crud plugincaps.CRUDPort, tenantID, 
 		if err != nil {
 			return err
 		}
-		if _, err := crud.Update(ctx, payrolltypes.EntityPayrollLiability, conv.FirstString(row, "id"), map[string]any{
+		if _, err := updateRecord(ctx, crud, payrolltypes.EntityPayrollLiability, row, map[string]any{
 			"outstanding": money.Round(outstanding+amount, totals.decimals),
 		}); err != nil {
 			return err
@@ -188,7 +190,7 @@ func (p *payrollRunPort) RemitPayrollLiability(ctx context.Context, req payrollt
 		if err != nil {
 			return err
 		}
-		if _, err := crud.Create(txCtx, payrolltypes.EntityPayrollRemittance, map[string]any{
+		if _, err := createRecord(txCtx, crud, payrolltypes.EntityPayrollRemittance, map[string]any{
 			"id": req.RemittanceID, "tenant_id": scope.TenantID, "company_id": scope.CompanyID,
 			"liability": req.Liability, "amount": amount, "payment_date": paymentDate.Format(time.DateOnly),
 			"payment_account_id": paidFrom, "reference": req.Reference, "journal_id": optionalJournalID(journalID),
@@ -197,7 +199,7 @@ func (p *payrollRunPort) RemitPayrollLiability(ctx context.Context, req payrollt
 			return err
 		}
 		left := money.Round(outstanding-amount, decimals)
-		if _, err := crud.Update(txCtx, payrolltypes.EntityPayrollLiability, conv.FirstString(row, "id"), map[string]any{"outstanding": left}); err != nil {
+		if _, err := updateRecord(txCtx, crud, payrolltypes.EntityPayrollLiability, row, map[string]any{"outstanding": left}); err != nil {
 			return err
 		}
 		out = payrolltypes.RemitPayrollLiabilityResult{RemittanceID: req.RemittanceID, JournalID: journalID, Outstanding: left}

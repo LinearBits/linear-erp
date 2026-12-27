@@ -45,8 +45,9 @@ func New(deps pluginkit.ServiceDeps) *Service {
 	}
 }
 
-// RegisterFunctions wires the tips functions into the platform function registry.
+// RegisterFunctions wires the tips functions into the platform function
+// registry. A payout is about the employee it pays.
 func RegisterFunctions(registry *functions.Registry, svc *Service) {
 	functions.RegisterTyped(registry, "payoutTips", svc.PayoutTips,
-		functions.WithPermission("tipentry", plugincaps.ActionEdit))
+		functions.WithPermission("tipentry", plugincaps.ActionEdit), functions.WithRecord("Employee", "employee_id"))
 }

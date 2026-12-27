@@ -20,16 +20,27 @@ const enrollmentResource = "trainingenrollment"
 
 // RegisterFunctions wires the training enrolment lifecycle functions.
 func RegisterFunctions(registry *functions.Registry, svc *Service) {
-	functions.RegisterMapFunc(registry, trainingtypes.FnStartTrainingEnrollment, svc.StartEnrollment,
-		functions.WithPermission(enrollmentResource, plugincaps.ActionEdit))
-	functions.RegisterMapFunc(registry, trainingtypes.FnCompleteTrainingEnrollment, svc.CompleteEnrollment,
-		functions.WithPermission(enrollmentResource, plugincaps.ActionEdit))
-	functions.RegisterMapFunc(registry, trainingtypes.FnCancelTrainingEnrollment, svc.CancelEnrollment,
-		functions.WithPermission(enrollmentResource, plugincaps.ActionEdit))
+	step := []functions.RegistryOption{
+		functions.WithPermission(enrollmentResource, plugincaps.ActionEdit),
+		functions.WithLifecycle(functions.Lifecycle{Entity: "trainingEnrollment"}),
+	}
+	functions.RegisterTyped(registry, trainingtypes.FnStartTrainingEnrollment, func(ctx context.Context, req functions.LifecycleRequest) (any, error) {
+		return svc.StartEnrollment(ctx, map[string]any{"id": req.ID})
+	}, step...)
+	functions.RegisterTyped(registry, trainingtypes.FnCompleteTrainingEnrollment, func(ctx context.Context, req trainingtypes.CompleteEnrollmentRequest) (any, error) {
+		payload := map[string]any{"id": req.ID, "completed_at": req.CompletedAt}
+		if req.Score != nil {
+			payload["score"] = req.Score.InexactFloat64()
+		}
+		return svc.CompleteEnrollment(ctx, payload)
+	}, step...)
+	functions.RegisterTyped(registry, trainingtypes.FnCancelTrainingEnrollment, func(ctx context.Context, req functions.LifecycleRequest) (any, error) {
+		return svc.CancelEnrollment(ctx, map[string]any{"id": req.ID})
+	}, step...)
 	functions.RegisterTyped(registry, trainingtypes.FnGetMyTraining, svc.GetMyTraining,
 		functions.WithAllowAll(), functions.WithReadOnly())
 	functions.RegisterTyped(registry, trainingtypes.FnStartMyTrainingEnrollment, svc.StartMyEnrollment,
-		functions.WithAllowAll())
+		functions.WithAllowAll(), functions.WithRecord(trainingtypes.EntityTrainingEnrollment, "id"))
 }
 
 // StartEnrollment marks an assigned enrolment as in progress.

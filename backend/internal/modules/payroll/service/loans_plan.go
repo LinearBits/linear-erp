@@ -11,14 +11,15 @@ import (
 	types "github.com/LinearBits/linear-erp/internal/modules/payroll/types"
 	"github.com/LinearBits/linear-erp/internal/pkg/conv"
 	"github.com/LinearBits/linear-erp/internal/pkg/money"
-	"github.com/LinearBits/linear-erp/internal/platform/crud"
 	apperr "github.com/LinearBits/linear-erp/internal/platform/errors"
+	"github.com/LinearBits/linear-erp/internal/platform/rulehooks"
 	"github.com/LinearBits/linear-erp/internal/platform/tenant"
 )
 
 // The instalments of an active loan are approved pay items. What they and the
 // ones on payslips of runs nobody approved yet add up to is always what is
-// owed on the loan.
+// owed on the loan. They follow from the loan, so a rule of the company judges
+// the loan and never its instalments.
 
 func loanItemName(kind string) string {
 	if kind == types.LoanKindLoan {
@@ -69,7 +70,7 @@ func (p *payrollRunPort) addInstallments(ctx context.Context, loan map[string]an
 	}
 	scope := tenant.FromContext(ctx)
 	for i, inst := range planInstallments(amount, instalment, first, decimals) {
-		if _, err := p.crud.Create(ctx, types.EntityPayrollPayItem, map[string]any{
+		if _, err := createRecord(rulehooks.Settled(ctx), p.crud, types.EntityPayrollPayItem, map[string]any{
 			"id": uuid.NewString(), "tenant_id": scope.TenantID, "company_id": conv.FirstString(loan, "company_id"),
 			"employee_id": conv.FirstString(loan, "employee_id"), "name": loanItemName(conv.FirstString(loan, "kind")),
 			"kind": types.PayItemDeduction, "amount": inst.amount, "is_taxable": false, "books_to": types.PayItemBooksToAdvance,
@@ -107,14 +108,8 @@ func (p *payrollRunPort) dropInstallments(ctx context.Context, loan map[string]a
 			patch = map[string]any{"amount": money.FromMinor(owed-left, decimals)}
 		}
 		left -= min(owed, left)
-		id := conv.FirstString(item, "id")
-		if _, err := p.crud.Update(ctx, types.EntityPayrollPayItem, id, patch); err != nil {
+		if _, err := updateRecord(rulehooks.Settled(ctx), p.crud, types.EntityPayrollPayItem, item, patch); err != nil {
 			return err
-		}
-		if patch["status"] != nil {
-			if err := crud.PublishStatusChange(ctx, types.EntityPayrollPayItem, id, item, patch); err != nil {
-				return err
-			}
 		}
 	}
 	return nil
@@ -143,7 +138,7 @@ func (p *payrollRunPort) moveLoan(ctx context.Context, loan map[string]any, e lo
 	if e.id == "" {
 		e.id = uuid.NewString()
 	}
-	if _, err := p.crud.Create(ctx, types.EntityEmployeeLoanEntry, map[string]any{
+	if _, err := createRecord(ctx, p.crud, types.EntityEmployeeLoanEntry, map[string]any{
 		"id": e.id, "tenant_id": scope.TenantID, "company_id": conv.FirstString(loan, "company_id"), "loan_id": loanID,
 		"entry_type": e.kind, "amount": e.amount, "entry_date": e.date.Format(time.DateOnly),
 		"payment_account_id": e.account, "payment_method": e.method, "reference": e.reference, "reason": e.reason,
@@ -160,14 +155,8 @@ func (p *payrollRunPort) moveLoan(ctx context.Context, loan map[string]any, e lo
 	for k, v := range extra {
 		patch[k] = v
 	}
-	if _, err := p.crud.Update(ctx, types.EntityEmployeeLoan, loanID, patch); err != nil {
+	if _, err := updateRecord(ctx, p.crud, types.EntityEmployeeLoan, loan, patch); err != nil {
 		return 0, "", err
-	}
-	before := conv.FirstString(loan, "status")
-	if before != status {
-		if err := crud.PublishStatusChange(ctx, types.EntityEmployeeLoan, loanID, loan, patch); err != nil {
-			return 0, "", err
-		}
 	}
 	loan["outstanding"], loan["status"] = left, status
 	return left, status, nil

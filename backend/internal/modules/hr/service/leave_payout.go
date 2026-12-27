@@ -15,6 +15,7 @@ import (
 	"github.com/LinearBits/linear-erp/internal/platform/db"
 	"github.com/LinearBits/linear-erp/internal/platform/pagination"
 	"github.com/LinearBits/linear-erp/internal/platform/plugincaps"
+	"github.com/LinearBits/linear-erp/internal/platform/rulehooks"
 	"github.com/LinearBits/linear-erp/internal/platform/tenant"
 )
 
@@ -185,7 +186,7 @@ func (s *DefaultService) MoveLeavePayout(ctx context.Context, employeeID string,
 				return err
 			}
 		}
-		_, err := s.moveLeaveBalance(txCtx, types.AdjustLeaveBalanceRequest{
+		_, err := s.moveLeaveBalance(rulehooks.Settled(txCtx), types.AdjustLeaveBalanceRequest{
 			EmployeeID: employeeID, LeaveTypeID: payout.LeaveTypeID, Year: payout.Year, Days: days, Reason: reason,
 		}, days)
 		return err
@@ -238,7 +239,7 @@ func (s *DefaultService) restartLeaveOfRehired(ctx context.Context, employeeID s
 		if days == 0 {
 			continue
 		}
-		if _, err := s.moveLeaveBalance(ctx, types.AdjustLeaveBalanceRequest{
+		if _, err := s.moveLeaveBalance(rulehooks.Settled(ctx), types.AdjustLeaveBalanceRequest{
 			EmployeeID: employeeID, LeaveTypeID: id, Year: year, Days: days, Reason: "Hired again after a final settlement",
 		}, days); err != nil {
 			return err

@@ -424,10 +424,14 @@ func TestAttendanceOnLockedTimesheet_IsMarkedAndSyncedLater(t *testing.T) {
 		t.Fatalf("mark = %v, want %s", got, sheet)
 	}
 	setSheet("draft")
+	told := recordAnnouncements(t)
 	if err := svc.withTx(ctx, func(txCtx context.Context, _ db.Tx) error {
 		return svc.SyncTimesheetAttendance(txCtx, sheet)
 	}); err != nil {
 		t.Fatal(err)
+	}
+	if row := told.want(t, "Attendance", "updated"); row["employee_id"] != "emp-h" || row["timesheet_locked_id"] != nil {
+		t.Fatalf("the workflows read %v", row)
 	}
 	entries := entriesFor(t, repo, ctx)
 	if len(entries) != 1 || payrollCountsEntry(entries[0]) {

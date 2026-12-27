@@ -8,13 +8,15 @@ import (
 	commissionstypes "github.com/LinearBits/linear-erp/internal/modules/commissions/types"
 	"github.com/LinearBits/linear-erp/internal/platform/crud"
 	apperr "github.com/LinearBits/linear-erp/internal/platform/errors"
+	"github.com/LinearBits/linear-erp/internal/platform/rulehooks"
 	"github.com/LinearBits/linear-erp/internal/platform/tenant"
 )
 
 // voidClawbacksOf voids, with a sale's or an invoice's entry voided by hand, the
 // clawbacks taken from it, by a return, a credit note, or the part of it that a
 // voided document takes back: left standing, they would still be approved and
-// deducted from a commission that no longer exists. An approved one has its
+// deducted from a commission that no longer exists. A rule of the company
+// therefore judges the entry and not its clawbacks. An approved one has its
 // accrual reversed. One that is paid, or that payroll is paying, cannot be
 // undone by a void, so the entry stays as it is and the correction is a manual
 // adjustment.
@@ -60,7 +62,7 @@ func (s *Service) voidClawbacksOf(ctx context.Context, e entryView, now time.Tim
 		if updated == nil {
 			updated = patch
 		}
-		if err := crud.PublishStatusChange(ctx, entityCommissionEntry, c.ID, before, updated); err != nil {
+		if err := crud.PublishStatusChange(rulehooks.Settled(ctx), entityCommissionEntry, c.ID, before, updated); err != nil {
 			return err
 		}
 	}

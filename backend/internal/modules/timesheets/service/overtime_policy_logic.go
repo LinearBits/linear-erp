@@ -49,7 +49,8 @@ func evaluateTimesheetOvertimePolicy(ctx context.Context, data map[string]any) (
 		"employee_role": strings.TrimSpace(scope.Role),
 	})
 	if out.refused {
-		return out, apperr.Validation(fmt.Sprintf("timesheet hours are not allowed by company overtime policy%s", out.because()))
+		return out, logicinvoke.Refused(ctx, timesheetsOvertimePolicyLogicKey,
+			apperr.Validation(fmt.Sprintf("timesheet hours are not allowed by company overtime policy%s", out.because())))
 	}
 	return out, nil
 }

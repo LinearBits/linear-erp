@@ -12,6 +12,7 @@ import (
 	"github.com/LinearBits/linear-erp/internal/pkg/money"
 	apperr "github.com/LinearBits/linear-erp/internal/platform/errors"
 	"github.com/LinearBits/linear-erp/internal/platform/logicengine/runner"
+	"github.com/LinearBits/linear-erp/internal/platform/logicinvoke"
 	"github.com/LinearBits/linear-erp/internal/platform/plugincaps"
 	"github.com/LinearBits/linear-erp/internal/platform/pluginkit"
 	"github.com/LinearBits/linear-erp/internal/platform/tenant"
@@ -78,7 +79,8 @@ func (s *Service) decideOvertimeByDay(ctx context.Context, data map[string]any, 
 			"worker_role":   facts.workerRole,
 		})
 		if answer.refused {
-			return overtimeDecision{}, apperr.Validation(fmt.Sprintf("the overtime rule does not allow the hours of %s%s: correct them, then send the timesheet again", day.Format(time.DateOnly), answer.because()))
+			return overtimeDecision{}, logicinvoke.Refused(ctx, timesheetsOvertimePolicyLogicKey, apperr.Validation(
+				fmt.Sprintf("the overtime rule does not allow the hours of %s%s: correct them, then send the timesheet again", day.Format(time.DateOnly), answer.because())))
 		}
 		if len(answer.limit) > 0 {
 			limits[day.Format(time.DateOnly)] = answer.limit

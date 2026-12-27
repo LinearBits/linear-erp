@@ -155,6 +155,24 @@ func (s *Service) postJournal(ctx context.Context, req plugincaps.JournalEntryRe
 	return nil
 }
 
+// drawerPayout is the cash of one entry paid from a drawer: out for the
+// employee, or back in for an entry that takes commission back. A drawer counts
+// an amount by the type of its movement, so those are two types, and together
+// they take out what the journals of the payout take out of cash.
+func drawerPayout(ctx context.Context, entryID string, amount float64) plugincaps.AdjustRegisterCashOpsRequest {
+	scope := tenant.FromContext(ctx)
+	req := plugincaps.AdjustRegisterCashOpsRequest{
+		Type: "commission_payout", Amount: amount, Reason: "commission_payout",
+		TenantID: scope.TenantID, CompanyID: scope.CompanyID,
+		ReferenceType: "commission_payout", ReferenceID: entryID,
+		Notes: "Commission payout " + entryID, IdempotencyKey: "commission-payout-cash:" + entryID,
+	}
+	if amount < 0 {
+		req.Type, req.Amount, req.Notes = "pay_in", -amount, "Commission taken back "+entryID
+	}
+	return req
+}
+
 // ensureNotOwnCommission refuses approving or paying one's own commission (by
 // user, linked employee or session employee).
 func (s *Service) ensureNotOwnCommission(ctx context.Context, row map[string]any) error {
@@ -199,7 +217,6 @@ func isOwnManualAdjustment(ctx context.Context, row map[string]any) bool {
 		strings.TrimSpace(conv.AsString(row["created_by_id"])) == userID
 }
 
-// errorCode is the "reason" detail of an application error, if any.
 // errorMessage is what the user is told about an entry that failed: the
 // refusal's own message, without the transaction and error-code wrapping.
 func errorMessage(err error) string {
@@ -210,6 +227,7 @@ func errorMessage(err error) string {
 	return err.Error()
 }
 
+// errorCode is the "reason" detail of an application error, if any.
 func errorCode(err error) string {
 	var appErr *apperr.AppError
 	if errors.As(err, &appErr) {

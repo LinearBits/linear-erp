@@ -22,6 +22,7 @@ import (
 	"github.com/LinearBits/linear-erp/internal/platform/logicinvoke"
 	"github.com/LinearBits/linear-erp/internal/platform/plugincaps"
 	"github.com/LinearBits/linear-erp/internal/platform/pluginkit"
+	"github.com/LinearBits/linear-erp/internal/platform/rulehooks"
 	"github.com/LinearBits/linear-erp/internal/platform/salesperson"
 	"github.com/LinearBits/linear-erp/internal/platform/tenant"
 )
@@ -223,14 +224,10 @@ func (s *Service) onSaleCreated(ctx context.Context, evt events.Event) error {
 		if len(locked) > 0 && saleEarnsNoCommission(locked[0]) {
 			return nil
 		}
-		created, createErr := crudPort.Create(txCtx, entityCommissionEntry, payload)
-		if createErr != nil {
-			return createErr
-		}
-		if err := publishEntryCreated(txCtx, created, payload); err != nil {
+		if booked, err := s.bookEntry(txCtx, payload); err != nil || booked == nil {
 			return err
 		}
-		return s.clawBackEarlierReturns(txCtx, giftCardProducts, scope, evt.EntityID, decimals)
+		return s.clawBackEarlierReturns(rulehooks.Settled(txCtx), giftCardProducts, scope, evt.EntityID, decimals)
 	})
 	if err != nil {
 		if pgerr.IsUniqueConflict(err) {
@@ -250,17 +247,6 @@ func saleEarnsNoCommission(sale map[string]any) bool {
 		return true
 	}
 	return false
-}
-
-// publishEntryCreated publishes an entry written past its service as its
-// record change (entity.created), so a workflow on "commission entry created"
-// starts for the subscribers' entries as it does for a manual one.
-func publishEntryCreated(ctx context.Context, created, payload map[string]any) error {
-	row := created
-	if row == nil {
-		row = payload
-	}
-	return crud.PublishCreated(ctx, entityCommissionEntry, strings.TrimSpace(conv.AsString(row["id"])), row)
 }
 
 func setIfNotEmpty(m map[string]any, key, value string) {
@@ -284,7 +270,9 @@ func (s *Service) onSaleVoided(ctx context.Context, evt events.Event) error {
 	if evt.EntityID == "" {
 		return nil
 	}
-	ctx = eventScopeContext(ctx, evt)
+	// The sale is voided, whatever a rule of the company thinks of what
+	// follows for its commission.
+	ctx = rulehooks.Settled(eventScopeContext(ctx, evt))
 	scope := tenant.FromContext(ctx)
 	crudPort := s.deps.CRUD
 	reason := "sale voided"
@@ -340,11 +328,7 @@ func (s *Service) onSaleVoided(ctx context.Context, evt events.Event) error {
 		for _, c := range plan.clawbacks {
 			payload := clawbackPayload(c, scope, today, commissionstypes.EntryTypeVoidClawback, "", reason)
 			policies[c.SourceEntryID].sign(payload)
-			created, createErr := crudPort.Create(txCtx, entityCommissionEntry, payload)
-			if createErr != nil {
-				return createErr
-			}
-			if err := publishEntryCreated(txCtx, created, payload); err != nil {
+			if _, err := s.bookEntry(txCtx, payload); err != nil {
 				return err
 			}
 		}
@@ -389,7 +373,8 @@ func (s *Service) onReturnCompleted(ctx context.Context, evt events.Event) error
 	if returnID == "" {
 		return nil
 	}
-	ctx = eventScopeContext(ctx, evt)
+	// The goods are back, as in onSaleVoided.
+	ctx = rulehooks.Settled(eventScopeContext(ctx, evt))
 	scope := tenant.FromContext(ctx)
 	crudPort := s.deps.CRUD
 	ret, err := crudPort.Get(ctx, "Return", returnID)
@@ -479,15 +464,9 @@ func (s *Service) bookReturnClawbacks(ctx context.Context, scope tenant.Scope, e
 		}
 		payload := clawbackPayload(c, scope, today, commissionstypes.EntryTypeReturnClawback, back.id, back.label)
 		policy.sign(payload)
-		created, err := s.deps.CRUD.Create(ctx, entityCommissionEntry, payload)
+		created, err := s.bookEntry(ctx, payload)
 		if err != nil {
 			return nil, err
-		}
-		if err := publishEntryCreated(ctx, created, payload); err != nil {
-			return nil, err
-		}
-		if created == nil {
-			created = payload
 		}
 		booked = append(booked, created)
 	}

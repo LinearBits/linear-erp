@@ -197,6 +197,7 @@ func (f peopleFlow) leaveApproval() {
 		f.t.Fatalf("%d requests, decided by %v", f.requests(short), row["raw_payload"])
 	}
 	long := f.must("leave the rule sends to a supervisor", f.leave(annual, 4), http.StatusOK).data["id"]
+	f.says("approving around the approver the rule wants", f.do(f.first, "approveLeaveRequest", map[string]any{"id": long}), "is waiting for approval")
 	if got := (peopleFlow{f.as("inventory_manager")}).decide(long, "approved"); got.status < 400 {
 		f.t.Fatalf("a role the rule does not name decided: %s", got.body)
 	}
@@ -291,7 +292,7 @@ func (f peopleFlow) overtimeRule() {
 			f.t.Errorf("%s: overtime %s, want %s (%v)", day, got, want, policy)
 		}
 	}
-	f.says("approving around the approver the rule wants", reviewer.do(f.first, "approveTimesheet", map[string]any{"id": sheet}), "Approvals inbox")
+	f.says("approving around the approver the rule wants", reviewer.do(f.first, "approveTimesheet", map[string]any{"id": sheet}), "is waiting for approval")
 	supervisor := peopleFlow{f.as("supervisor")}
 	f.must("a supervisor approves the holiday", supervisor.decide(sheet, "approved"), http.StatusOK)
 	f.is("a timesheet a supervisor approved", "Timesheet", sheet, "approved")
@@ -370,7 +371,11 @@ func (f peopleFlow) payrollApproval() {
 		{``, `false`, `"company_admin"`},
 	}})
 	february := run("2026-02")
-	f.says("the clerk approves a run the rule sends to somebody else", approve(clerk, february), "a supervisor or company admin")
+	refused := approve(clerk, february)
+	f.says("the clerk approves a run the rule sends to somebody else", refused, "a supervisor or company admin")
+	if refused.details["rule"] != key || refused.details["rule_title"] == "" {
+		f.t.Errorf("the refusal leads to %v, want %s", refused.details, key)
+	}
 	f.is("a run the rule sends to somebody else", "PayrollRun", february, "calculated")
 	f.must("ask for its approval", f.do(f.first, "submitPayrollRun", map[string]any{"payroll_run_id": february}), http.StatusOK)
 	f.must("the supervisor decides", (peopleFlow{f.as("supervisor")}).decide(february, "approved"), http.StatusOK)
@@ -425,17 +430,23 @@ func (f peopleFlow) rosterRule() {
 	f.must("publish 50 hours after the rule", publish(drafted), http.StatusOK)
 }
 
-// sold issues an invoice of 200 the seller sold and waits for its commission.
-func (f peopleFlow) sold(seller any) any {
+// invoiced issues an invoice of 200 the seller sold.
+func (f peopleFlow) invoiced(seller any) any {
 	f.t.Helper()
 	service := f.must("a service", f.create(f.first, "Product", map[string]any{
 		"name": "Repair " + uuid.NewString()[:8], "sku": "P-" + uuid.NewString()[:8], "price": 200, "product_type": "service", "track_inventory": false,
 	}), http.StatusCreated).data["id"]
 	client := f.must("a customer", f.create(f.first, "Customer", map[string]any{"full_name": "Client " + uuid.NewString()[:8]}), http.StatusCreated).data["id"]
-	invoice := f.must("an invoice", f.create(f.first, "Invoice", map[string]any{
+	return f.must("an invoice", f.create(f.first, "Invoice", map[string]any{
 		"invoice_type": "sales", "status": "sent", "customer_id": client, "sales_rep_id": seller,
 		"items": []any{map[string]any{"product_id": service, "quantity": 1, "unit_price": 200}},
 	}), http.StatusCreated).data["id"]
+}
+
+// sold issues an invoice and waits for its commission.
+func (f peopleFlow) sold(seller any) any {
+	f.t.Helper()
+	invoice := f.invoiced(seller)
 	f.soon("the invoice earns its commission", func() bool {
 		return f.count("commission_entries WHERE invoice_id = $1", invoice) == 1
 	})
@@ -491,47 +502,47 @@ func (f peopleFlow) clawbackRule() {
 		return invoice
 	}
 	cancel("an invoice cancelled without a rule", 0)
-	f.put(key, rule{reads: []string{"cause", "returned_value"}, answers: []string{"clawback_allowed", "clawback_pct", "reason"}, rows: [][]string{
-		{`"invoice_cancelled"`, `>= 200`, `true`, `25`, `"shared with the seller"`},
-		{``, ``, `true`, `100`, `""`},
+	f.put(key, rule{reads: []string{"cause", "returned_value"}, answers: []string{"clawback_pct", "reason"}, rows: [][]string{
+		{`"invoice_cancelled"`, `>= 200`, `25`, `"shared with the seller"`},
+		{``, ``, `100`, `""`},
 	}})
 	cancel("an invoice cancelled under the rule", 15)
 	f.turnOff(key)
 	cancel("an invoice cancelled after the rule", 0)
 }
 
+// tipped is an employee with one unpaid tip, left on a sale.
+func (f peopleFlow) tipped(tip, sale float64) any {
+	f.t.Helper()
+	employee, register, id := f.employee(nil), uuid.NewString(), uuid.NewString()
+	f.exec(`INSERT INTO registers (id, tenant_id, company_id, name) VALUES ($1, $2, $3, 'Till ' || $1)`, register, f.tenantID, f.companyID)
+	f.exec(`INSERT INTO sales (id, tenant_id, company_id, register_id, cashier_id, subtotal, total, currency, status) VALUES ($1, $2, $3, $4, $5, $6, $6, 'USD', 'completed')`,
+		id, f.tenantID, f.companyID, register, employee, sale)
+	f.exec(`INSERT INTO tip_entries (id, tenant_id, company_id, sale_id, employee_id, amount, currency, payment_method, tip_date, status)
+		VALUES (gen_random_uuid()::text, $1, $2, $3, $4, $5, 'USD', 'card', '2026-06-10', 'unpaid')`, f.tenantID, f.companyID, id, employee, tip)
+	return employee
+}
+
 func (f peopleFlow) tipRule() {
 	const key = "tips.guard_policy"
 	clerk := f.clerk(map[string]string{"tipentry": "edit"})
-	register := uuid.NewString()
-	f.exec(`INSERT INTO registers (id, tenant_id, company_id, name) VALUES ($1, $2, $3, 'Till')`, register, f.tenantID, f.companyID)
-	// tipped is an employee with one unpaid tip, left on a sale.
-	tipped := func(tip, sale float64) any {
-		f.t.Helper()
-		employee, id := f.employee(nil), uuid.NewString()
-		f.exec(`INSERT INTO sales (id, tenant_id, company_id, register_id, cashier_id, subtotal, total, currency, status) VALUES ($1, $2, $3, $4, $5, $6, $6, 'USD', 'completed')`,
-			id, f.tenantID, f.companyID, register, employee, sale)
-		f.exec(`INSERT INTO tip_entries (id, tenant_id, company_id, sale_id, employee_id, amount, currency, payment_method, tip_date, status)
-			VALUES (gen_random_uuid()::text, $1, $2, $3, $4, $5, 'USD', 'card', '2026-06-10', 'unpaid')`, f.tenantID, f.companyID, id, employee, tip)
-		return employee
-	}
 	pay := func(who peopleFlow, employee any) answer {
 		f.t.Helper()
 		return who.do(f.first, "payoutTips", map[string]any{"employee_id": employee, "up_to": "2026-06-30", "method": "bank", "idempotency_key": uuid.NewString()})
 	}
-	f.must("the clerk pays out a large share without a rule", pay(clerk, tipped(50, 100)), http.StatusOK)
+	f.must("the clerk pays out a large share without a rule", pay(clerk, f.tipped(50, 100)), http.StatusOK)
 
 	f.put(key, rule{reads: []string{"operation", "payout_amount", "tip_pct"}, answers: []string{"allowed", "requires_approval", "reason"}, rows: [][]string{
 		{`"payout"`, `> 100`, ``, `false`, `false`, `"too_large"`},
 		{`"payout"`, ``, `> 40`, `true`, `true`, `"a large share"`},
 		{``, ``, ``, `true`, `false`, `""`},
 	}})
-	f.must("the clerk pays out a usual tip", pay(clerk, tipped(10, 100)), http.StatusOK)
-	f.says("a payout the rule blocks", pay(f, tipped(150, 1000)), "(too large)")
-	large := tipped(50, 100)
+	f.must("the clerk pays out a usual tip", pay(clerk, f.tipped(10, 100)), http.StatusOK)
+	f.says("a payout the rule blocks", pay(f, f.tipped(150, 1000)), "(too large)")
+	large := f.tipped(50, 100)
 	f.says("the clerk pays out a large share", pay(clerk, large), "needs a manager's approval (a large share)")
 	f.must("a manager pays it out", pay(peopleFlow{f.as("manager")}, large), http.StatusOK)
 
 	f.turnOff(key)
-	f.must("the clerk pays out a large share after the rule", pay(clerk, tipped(50, 100)), http.StatusOK)
+	f.must("the clerk pays out a large share after the rule", pay(clerk, f.tipped(50, 100)), http.StatusOK)
 }

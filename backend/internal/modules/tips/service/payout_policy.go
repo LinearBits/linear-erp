@@ -10,6 +10,7 @@ import (
 	"github.com/LinearBits/linear-erp/internal/pkg/conv"
 	"github.com/LinearBits/linear-erp/internal/platform/entityplugin"
 	apperr "github.com/LinearBits/linear-erp/internal/platform/errors"
+	"github.com/LinearBits/linear-erp/internal/platform/logicinvoke"
 	"github.com/LinearBits/linear-erp/internal/platform/plugincaps"
 	"github.com/LinearBits/linear-erp/internal/platform/tenant"
 )
@@ -31,7 +32,7 @@ func (s *Service) requireTipPolicy(ctx context.Context, employeeID string, rows 
 		because = " (" + strings.ReplaceAll(policy.reason, "_", " ") + ")"
 	}
 	if !policy.allowed {
-		return apperr.Validation("tip payout is blocked by company tips policy" + because)
+		return logicinvoke.Refused(ctx, tipsGuardPolicyLogicKey, apperr.Validation("tip payout is blocked by company tips policy"+because))
 	}
 	if !policy.own || !policy.requiresApproval {
 		return nil
@@ -48,7 +49,8 @@ func (s *Service) requireApprover(ctx context.Context, employeeID, because strin
 		return err
 	}
 	if !limits.CanApproveOrders {
-		return apperr.Forbidden("this tip payout needs a manager's approval" + because + ": ask a manager to pay it out")
+		return logicinvoke.Refused(ctx, tipsGuardPolicyLogicKey,
+			apperr.Forbidden("this tip payout needs a manager's approval"+because+": ask a manager to pay it out"))
 	}
 	own, err := s.isCaller(ctx, employeeID)
 	if err != nil || !own {
@@ -59,7 +61,8 @@ func (s *Service) requireApprover(ctx context.Context, employeeID, because strin
 		return err
 	}
 	if !sole {
-		return apperr.Forbidden("this tip payout needs a manager's approval" + because + ": your own tips are paid out by another manager")
+		return logicinvoke.Refused(ctx, tipsGuardPolicyLogicKey,
+			apperr.Forbidden("this tip payout needs a manager's approval"+because+": your own tips are paid out by another manager"))
 	}
 	return nil
 }

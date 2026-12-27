@@ -14,6 +14,7 @@ import (
 	apperr "github.com/LinearBits/linear-erp/internal/platform/errors"
 	"github.com/LinearBits/linear-erp/internal/platform/logicengine/route"
 	"github.com/LinearBits/linear-erp/internal/platform/plugincaps"
+	"github.com/LinearBits/linear-erp/internal/platform/rulehooks"
 	"github.com/LinearBits/linear-erp/internal/platform/tenant"
 )
 
@@ -72,7 +73,7 @@ func (p *payrollRunPort) cancelLockedRun(ctx context.Context, req payrolltypes.P
 		if strings.EqualFold(strings.TrimSpace(conv.FirstString(slip, "status")), "cancelled") {
 			continue
 		}
-		if _, err := crud.Update(ctx, "Payslip", conv.FirstString(slip, "id"), map[string]any{"status": "cancelled"}); err != nil {
+		if _, err := updateRecord(ctx, crud, payrolltypes.EntityPayslip, slip, map[string]any{"status": "cancelled"}); err != nil {
 			return err
 		}
 	}
@@ -86,10 +87,11 @@ func (p *payrollRunPort) cancelLockedRun(ctx context.Context, req payrolltypes.P
 		}
 		patch["notes"] = note
 	}
-	if _, err := crud.Update(ctx, "PayrollRun", req.PayrollRunID, patch); err != nil {
+	cancelled, err := crud.Update(ctx, "PayrollRun", req.PayrollRunID, patch)
+	if err != nil {
 		return err
 	}
-	return publishRunMove(ctx, p.outbox, events.PayrollRunCancelled, req.TenantID, req.CompanyID, req.PayrollRunID, mergeRow(run, patch), status, runCancelled, nil)
+	return publishMove(ctx, p.outbox, events.PayrollRunCancelled, payrolltypes.EntityPayrollRun, run, cancelled, nil)
 }
 
 // releaseRunInputs frees what a cancelled or reversed run consumed: the
@@ -106,12 +108,8 @@ func releaseRunInputs(ctx context.Context, pool db.Pool, crud plugincaps.CRUDPor
 			runID, companyID, tenantID); err != nil {
 			return fmt.Errorf("release timesheet hours: %w", err)
 		}
-		if _, err := pool.Exec(ctx, `
-			UPDATE payroll_pay_items
-			SET status = 'approved', paid_in_run_id = NULL, payslip_id = NULL, updated_at = NOW()
-			WHERE paid_in_run_id = $1 AND company_id = $2 AND tenant_id = $3::uuid`,
-			runID, companyID, tenantID); err != nil {
-			return fmt.Errorf("release pay items: %w", err)
+		if err := releasePayItems(ctx, pool, tenantID, companyID, runID); err != nil {
+			return err
 		}
 		return releaseLeaveDaysSQL(ctx, pool, companyID, tenantID, runID)
 	}
@@ -130,7 +128,12 @@ func releaseRunInputs(ctx context.Context, pool db.Pool, crud plugincaps.CRUDPor
 				return err
 			}
 			for _, row := range rows {
-				if _, err := crud.Update(ctx, release.entity, conv.FirstString(row, "id"), maps.Clone(release.patch)); err != nil {
+				if release.entity == payrolltypes.EntityPayrollPayItem {
+					_, err = updateRecord(rulehooks.Settled(ctx), crud, release.entity, row, maps.Clone(release.patch))
+				} else {
+					_, err = crud.Update(ctx, release.entity, conv.FirstString(row, "id"), maps.Clone(release.patch))
+				}
+				if err != nil {
 					return err
 				}
 			}

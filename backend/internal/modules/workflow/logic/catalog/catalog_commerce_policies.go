@@ -56,7 +56,6 @@ func CommercePolicyLogicCatalog() []Entry {
 }`),
 			OutputSchema: json.RawMessage(`{
   "type": "object",
-  "required": ["allowed", "requires_approval"],
   "properties": {
     "allowed": { "type": "boolean", "description": "False: the tip is not taken, or not paid out" },
     "requires_approval": { "type": "boolean", "description": "Only a supervisor or a manager completes the sale, and only a manager pays the tips out, to somebody else" },
@@ -86,7 +85,6 @@ func CommercePolicyLogicCatalog() []Entry {
 }`),
 			OutputSchema: json.RawMessage(`{
   "type": "object",
-  "required": ["clawback_allowed", "clawback_pct"],
   "properties": {
     "clawback_allowed": { "type": "boolean", "description": "False leaves the salesperson the commission" },
     "clawback_pct": { "type": "number", "minimum": 0, "maximum": 100, "description": "The part of return_amount to take back" },

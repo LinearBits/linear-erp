@@ -40,7 +40,7 @@ func PluginSpec() entityplugin.Spec {
 		Requires:    []pluginkit.Capability{plugincaps.CapAuthorization},
 		// commissions.payroll lets a payroll run pay approved commission.
 		Provides:         []pluginkit.Capability{plugincaps.CapCommissionPayroll},
-		Uses:             []pluginkit.Capability{plugincaps.CapFinancePost},
+		Uses:             []pluginkit.Capability{plugincaps.CapFinancePost, plugincaps.CapPOSSessionOps},
 		EnabledByDefault: true,
 		Entities: []entityplugin.EntitySpec{
 			{

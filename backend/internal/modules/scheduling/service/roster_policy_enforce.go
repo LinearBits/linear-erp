@@ -9,6 +9,7 @@ import (
 
 	"github.com/LinearBits/linear-erp/internal/pkg/conv"
 	apperr "github.com/LinearBits/linear-erp/internal/platform/errors"
+	"github.com/LinearBits/linear-erp/internal/platform/logicinvoke"
 	"github.com/LinearBits/linear-erp/internal/platform/plugincaps"
 )
 
@@ -111,8 +112,8 @@ func requireRosterPolicyForShift(ctx context.Context, port plugincaps.CRUDPort, 
 	if err != nil || len(breaches) == 0 {
 		return err
 	}
-	return apperr.Validation("the roster rule does not allow this shift. " + breachText(breaches) +
-		". Change its times or give it to someone else")
+	return logicinvoke.Refused(ctx, schedulingRosterPolicyLogicKey, apperr.Validation(
+		"the roster rule does not allow this shift. "+breachText(breaches)+". Change its times or give it to someone else"))
 }
 
 // requireRosterPolicyForSchedule refuses to publish shifts that break the
@@ -130,8 +131,8 @@ func requireRosterPolicyForSchedule(ctx context.Context, port plugincaps.CRUDPor
 	if err != nil || len(breaches) == 0 {
 		return err
 	}
-	return apperr.Validation("the roster rule does not allow this schedule. " + breachText(breaches) +
-		". Change these shifts, then publish again")
+	return logicinvoke.Refused(ctx, schedulingRosterPolicyLogicKey, apperr.Validation(
+		"the roster rule does not allow this schedule. "+breachText(breaches)+". Change these shifts, then publish again"))
 }
 
 func breachText(breaches []string) string {

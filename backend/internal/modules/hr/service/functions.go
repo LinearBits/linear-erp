@@ -57,15 +57,19 @@ func RegisterFunctions(registry *functions.Registry, svc Service) {
 	// leavers: somebody with a last working day ahead keeps their access until
 	// it is over, unless closeEmployeeAccess ends it now.
 	functions.RegisterTyped(registry, "changeEmployeePay", svc.ChangeEmployeePay,
-		functions.WithPermission("employeecompensation", plugincaps.ActionEdit))
+		functions.WithPermission("employeecompensation", plugincaps.ActionEdit), functions.WithRecord("Employee", "employee_id"))
 	functions.RegisterTyped(registry, "changeEmployeeJob", svc.ChangeEmployeeJob,
 		functions.WithPermission("employee", plugincaps.ActionEdit))
+	// Withdrawing a change needs the right to make one of its kind: a payroll
+	// clerk who may set pay need not be allowed to edit employees. The function
+	// checks that itself, once it knows the kind.
 	functions.RegisterTyped(registry, "cancelEmployeeChange", svc.CancelEmployeeChange,
-		functions.WithPermission("employee", plugincaps.ActionView))
+		functions.WithPermission("employee", plugincaps.ActionView), functions.WithRecord("Employee", "employee_id"))
 	functions.RegisterTyped(registry, "getEmployeeChanges", svc.GetEmployeeChanges,
 		functions.WithPermission("employee", plugincaps.ActionView), functions.WithReadOnly())
 	functions.RegisterTyped(registry, "closeEmployeeAccess", svc.CloseEmployeeAccess,
-		functions.WithPermission("employee", plugincaps.ActionEdit))
+		functions.WithPermission("employee", plugincaps.ActionEdit),
+		functions.WithLifecycle(functions.Lifecycle{Entity: "employee", Verb: "close_access", IDKey: "employee_id"}))
 	// Settings > HR & payroll: anyone in HR reads them; hr:configure
 	// (employee:configure, "hr" is its alias) saves them (the work week
 	// included, without company edit).

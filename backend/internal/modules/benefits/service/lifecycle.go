@@ -17,8 +17,9 @@ import (
 
 // RegisterFunctions wires the benefits lifecycle functions.
 func RegisterFunctions(registry *functions.Registry, svc *Service) {
-	functions.RegisterMapFunc(registry, benefitstypes.FnTerminateBenefitEnrollment, svc.TerminateEnrollment,
-		functions.WithPermission("benefitenrollment", plugincaps.ActionEdit))
+	functions.RegisterTyped(registry, benefitstypes.FnTerminateBenefitEnrollment, func(ctx context.Context, req benefitstypes.TerminateEnrollmentRequest) (any, error) {
+		return svc.TerminateEnrollment(ctx, map[string]any{"id": req.ID, "end_date": req.EndDate, "reason": req.Reason})
+	}, functions.WithPermission("benefitenrollment", plugincaps.ActionEdit))
 }
 
 func (s *Service) ValidateEnrollmentLifecycle(_ context.Context, _ string, action string, row map[string]any) error {

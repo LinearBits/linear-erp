@@ -4,13 +4,23 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"reflect"
 	"time"
 
 	"github.com/jackc/pgx/v5"
 	"github.com/jackc/pgx/v5/pgconn"
 
+	"github.com/LinearBits/linear-erp/internal/adapters/repository/postgres"
+	"github.com/LinearBits/linear-erp/internal/pkg/conv"
+	"github.com/LinearBits/linear-erp/internal/platform/crud"
 	"github.com/LinearBits/linear-erp/internal/platform/db"
+	"github.com/LinearBits/linear-erp/internal/platform/rulehooks"
+	"github.com/LinearBits/linear-erp/internal/platform/tenant"
 )
+
+// entityEmployeeCertification is a row of employee_certifications, as the
+// workflows of the company hear of it. Linear Learn issues what it says.
+const entityEmployeeCertification = "EmployeeCertification"
 
 // ExecQuerier executes a SQL statement inside a transaction or pool.
 type ExecQuerier interface {
@@ -88,12 +98,32 @@ const ReleaseClosedEmployeesSQL = `
 	 WHERE user_id::text = ANY($1::text[])`
 
 // ReleaseClosedEmployees frees the employee records linked to retired user IDs.
+// In a transaction it also tells the workflows of each workspace, which ask no
+// rule: the person has closed their account.
 func ReleaseClosedEmployees(ctx context.Context, q ExecQuerier, userIDs []string, now time.Time) error {
 	if len(userIDs) == 0 {
 		return nil
 	}
-	if _, err := q.Exec(ctx, ReleaseClosedEmployeesSQL, userIDs, now); err != nil {
+	tx, ok := q.(pgx.Tx)
+	if !ok {
+		if _, err := q.Exec(ctx, ReleaseClosedEmployeesSQL, userIDs, now); err != nil {
+			return fmt.Errorf("hr release closed employees: %w", err)
+		}
+		return nil
+	}
+	rows, err := tx.Query(ctx, ReleaseClosedEmployeesSQL+` RETURNING row_to_json(employees.*)`, userIDs, now)
+	if err != nil {
 		return fmt.Errorf("hr release closed employees: %w", err)
+	}
+	released, err := pgx.CollectRows(rows, pgx.RowTo[map[string]any])
+	if err != nil {
+		return fmt.Errorf("hr release closed employees: %w", err)
+	}
+	ctx = rulehooks.Settled(db.ContextWithTx(ctx, tx))
+	for _, employee := range released {
+		if err := crud.PublishUpdated(tenant.WithRowScope(ctx, employee), "Employee", conv.AsString(employee["id"]), nil, employee); err != nil {
+			return fmt.Errorf("hr release closed employees: %w", err)
+		}
 	}
 	return nil
 }
@@ -132,9 +162,16 @@ func FindActiveEmployeesForProfile(ctx context.Context, pool db.Pool, profileID 
 }
 
 // UpsertEmployeeCertification upserts one synced certification row under the
-// caller's tenant-scoped context.
+// caller's tenant-scoped context. The workflows of the workspace hear of a new
+// one and of one that changed, not of a sync that finds it as it was.
 func UpsertEmployeeCertification(ctx context.Context, pool db.Pool, p EmployeeCertificationUpsertParams) error {
-	_, err := pool.Exec(ctx, `
+	err := postgres.NewTxManager(pool).WithTx(ctx, func(txCtx context.Context, _ db.Tx) error {
+		var before, after map[string]any
+		if err := db.TxFromContext(txCtx).QueryRow(txCtx, `
+		WITH was AS (
+			SELECT to_jsonb(c) AS row FROM employee_certifications c
+			 WHERE c.tenant_id = $1::uuid AND c.employee_id = $3 AND c.certification_slug = $6
+		)
 		INSERT INTO employee_certifications (
 			tenant_id, company_id, employee_id, profile_id, credential_id,
 			certification_slug, title, issuer, verification_code,
@@ -152,11 +189,23 @@ func UpsertEmployeeCertification(ctx context.Context, pool db.Pool, p EmployeeCe
 			expires_at        = EXCLUDED.expires_at,
 			status            = EXCLUDED.status,
 			metadata          = employee_certifications.metadata || EXCLUDED.metadata,
-			updated_at        = now()`,
-		p.TenantID, p.CompanyID, p.EmployeeID, p.ProfileID, p.CredentialID,
-		p.Slug, p.Title, p.Issuer, p.VerificationCode,
-		p.IssuedAt, p.ExpiresAt, p.Status, p.Metadata,
-	)
+			updated_at        = now()
+		RETURNING (SELECT row FROM was), to_jsonb(employee_certifications)`,
+			p.TenantID, p.CompanyID, p.EmployeeID, p.ProfileID, p.CredentialID,
+			p.Slug, p.Title, p.Issuer, p.VerificationCode,
+			p.IssuedAt, p.ExpiresAt, p.Status, p.Metadata,
+		).Scan(&before, &after); err != nil {
+			return err
+		}
+		id := conv.AsString(after["id"])
+		if before == nil {
+			return crud.PublishCreated(txCtx, entityEmployeeCertification, id, after)
+		}
+		if before["updated_at"] = after["updated_at"]; reflect.DeepEqual(before, after) {
+			return nil
+		}
+		return crud.PublishUpdated(txCtx, entityEmployeeCertification, id, before, after)
+	})
 	if err != nil {
 		return fmt.Errorf("erp upsert employee certification (%s/%s): %w", p.TenantID, p.EmployeeID, err)
 	}

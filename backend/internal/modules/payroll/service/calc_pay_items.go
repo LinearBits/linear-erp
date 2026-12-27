@@ -14,6 +14,7 @@ import (
 	apperr "github.com/LinearBits/linear-erp/internal/platform/errors"
 	"github.com/LinearBits/linear-erp/internal/platform/pagination"
 	"github.com/LinearBits/linear-erp/internal/platform/plugincaps"
+	"github.com/LinearBits/linear-erp/internal/platform/rulehooks"
 )
 
 // payItem is an approved pay item a run may put on a payslip.
@@ -206,6 +207,8 @@ func claimPayItems(ctx context.Context, crudPort plugincaps.CRUDPort, tenantID, 
 		return err
 	}
 	changed := apperr.Conflict("pay items of this run changed meanwhile; cancel this run and run payroll again")
+	// They follow from the payslip.
+	follows := rulehooks.Settled(ctx)
 	if len(rows) != len(in) {
 		return changed
 	}
@@ -229,11 +232,11 @@ func claimPayItems(ctx context.Context, crudPort plugincaps.CRUDPort, tenantID, 
 					rest[key] = v
 				}
 			}
-			if _, err := crudPort.Create(ctx, types.EntityPayrollPayItem, rest); err != nil {
+			if _, err := createRecord(follows, crudPort, types.EntityPayrollPayItem, rest); err != nil {
 				return fmt.Errorf("carry forward pay item %s: %w", take.ID, err)
 			}
 		}
-		if _, err := crudPort.Update(ctx, types.EntityPayrollPayItem, take.ID, patch); err != nil {
+		if _, err := updateRecord(follows, crudPort, types.EntityPayrollPayItem, row, patch); err != nil {
 			return err
 		}
 	}

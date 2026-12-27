@@ -2,6 +2,7 @@ package service
 
 import (
 	"context"
+	"slices"
 	"testing"
 
 	"github.com/LinearBits/linear-erp/internal/platform/plugincaps"
@@ -22,7 +23,7 @@ func (c *leaveTypeCRUD) Create(_ context.Context, _ string, row map[string]any) 
 }
 
 func TestSeedDefaultLeaveTypes(t *testing.T) {
-	repo := &leaveTypeCRUD{}
+	repo, told := &leaveTypeCRUD{}, recordAnnouncements(t)
 	for range 2 {
 		if err := SeedDefaultLeaveTypes(context.Background(), repo, "t1", "c1"); err != nil {
 			t.Fatal(err)
@@ -31,6 +32,7 @@ func TestSeedDefaultLeaveTypes(t *testing.T) {
 	if len(repo.rows) != len(defaultLeaveTypes) {
 		t.Fatalf("%d leave types after two runs, want %d", len(repo.rows), len(defaultLeaveTypes))
 	}
+	told.want(t, "LeaveType", slices.Repeat([]string{"created active"}, len(defaultLeaveTypes))...)
 	own := &leaveTypeCRUD{rows: []map[string]any{{"name": "Holiday"}}}
 	if err := SeedDefaultLeaveTypes(context.Background(), own, "t1", "c1"); err != nil || len(own.rows) != 1 {
 		t.Fatalf("a company with its own leave types got more: %v, %v", own.rows, err)

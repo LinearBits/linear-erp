@@ -108,11 +108,15 @@ func (s *Service) keepCommission(ctx context.Context, row map[string]any, event 
 		patch["raw_payload"] = raw
 	}
 	id, before := strings.TrimSpace(conv.AsString(row["id"])), maps.Clone(row)
-	if _, err := s.deps.CRUD.Update(ctx, entityCommissionEntry, id, patch); err != nil {
+	kept, err := s.deps.CRUD.Update(ctx, entityCommissionEntry, id, patch)
+	if err != nil {
 		return err
 	}
+	if kept == nil {
+		kept = patch
+	}
 	maps.Copy(row, patch)
-	return crud.PublishUpdated(ctx, entityCommissionEntry, id, before, patch)
+	return crud.PublishUpdated(ctx, entityCommissionEntry, id, before, kept)
 }
 
 // canonicalReason is a reason as the clawback rule reads it: in lower case,

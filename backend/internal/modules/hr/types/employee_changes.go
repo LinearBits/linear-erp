@@ -62,9 +62,12 @@ type ChangeEmployeeJobRequest struct {
 	Reason         string  `json:"reason"`
 }
 
-// CancelEmployeeChangeRequest withdraws a change that has not taken effect.
+// CancelEmployeeChangeRequest withdraws a change that has not taken effect. A
+// request that names the employee as well lets a company's own rule on it read
+// their record.
 type CancelEmployeeChangeRequest struct {
-	ID string `json:"id"`
+	ID         string `json:"id"`
+	EmployeeID string `json:"employee_id,omitempty"`
 }
 
 // EmployeeChange is one change of an employee's pay or job.

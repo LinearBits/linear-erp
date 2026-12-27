@@ -3,6 +3,7 @@ package service
 import (
 	"context"
 	"fmt"
+	"maps"
 	"strings"
 	"time"
 
@@ -11,6 +12,7 @@ import (
 
 	tipstypes "github.com/LinearBits/linear-erp/internal/modules/tips/types"
 	"github.com/LinearBits/linear-erp/internal/pkg/companyday"
+	"github.com/LinearBits/linear-erp/internal/pkg/conv"
 	"github.com/LinearBits/linear-erp/internal/pkg/money"
 	"github.com/LinearBits/linear-erp/internal/platform/crud"
 	"github.com/LinearBits/linear-erp/internal/platform/db"
@@ -238,13 +240,17 @@ func (s *Service) PayoutTips(ctx context.Context, req tipstypes.PayoutTipsReques
 		for i, r := range rows {
 			ids[i] = r.ID
 		}
-		if err := s.store.markPaid(txCtx, paidMark{
+		paid, err := s.store.markPaid(txCtx, paidMark{
 			TenantID: scope.TenantID, CompanyID: scope.CompanyID, IDs: ids,
 			PayoutID: id, Method: in.Method, JournalID: journalID, PaidBy: scope.UserID,
-		}); err != nil {
+		})
+		if err != nil {
 			return fmt.Errorf("mark tips paid: %w", err)
 		}
-		if err := publishTipsPaid(txCtx, rows, in, scope, id, journalID); err != nil {
+		if err := publishTips(txCtx, paid, map[string]any{
+			"status": tipstypes.StatusUnpaid, "paid_at": nil, "paid_by_id": nil,
+			"payout_id": nil, "payout_method": nil, "payout_journal_id": nil,
+		}); err != nil {
 			return fmt.Errorf("publish tip payout events: %w", err)
 		}
 		out = &tipstypes.PayoutTipsResponse{
@@ -259,33 +265,18 @@ func (s *Service) PayoutTips(ctx context.Context, req tipstypes.PayoutTipsReques
 	return out, nil
 }
 
-// publishTipsPaid publishes, in the payout's transaction, each entry's move
-// from unpaid to paid as its record change (entity.status_changed), so a
-// workflow can start on a tip payout like on any other status move. The
-// payout writes the table directly, past the entry's service.
-func publishTipsPaid(ctx context.Context, rows []tipRow, in payoutInput, scope tenant.ResolvedScope, payoutID, journalID string) error {
-	for _, r := range rows {
-		before := map[string]any{
-			"id": r.ID, "tenant_id": scope.TenantID, "company_id": scope.CompanyID,
-			"employee_id": in.EmployeeID, "amount": r.Amount.String(), "currency": r.Currency,
-			"status": tipstypes.StatusUnpaid,
-		}
-		after := map[string]any{
-			"status": tipstypes.StatusPaid, "payout_id": payoutID, "payout_method": in.Method,
-			"payout_journal_id": nilIfBlank(journalID), "paid_by_id": scope.UserID,
-		}
-		if err := crud.PublishStatusChange(ctx, tipstypes.EntityTipEntry, r.ID, before, after); err != nil {
+// publishTips announces, in the payout's transaction, entries it changed in
+// the table directly, past their service. was is what the columns it set held
+// before.
+func publishTips(ctx context.Context, tips []map[string]any, was map[string]any) error {
+	for _, tip := range tips {
+		before := maps.Clone(tip)
+		maps.Copy(before, was)
+		if err := crud.PublishUpdated(ctx, tipstypes.EntityTipEntry, conv.FirstString(tip, "id"), before, tip); err != nil {
 			return err
 		}
 	}
 	return nil
-}
-
-func nilIfBlank(v string) any {
-	if v == "" {
-		return nil
-	}
-	return v
 }
 
 // RecordPayoutJournal links the journal finance posted for a payout that
@@ -304,14 +295,16 @@ func (s *Service) RecordPayoutJournal(ctx context.Context, payoutID, journalID s
 	if scope.TenantID == "" || scope.CompanyID == "" {
 		return 0, apperr.Forbidden("recording a tip payout journal requires company scope")
 	}
-	var n int64
+	var linked []map[string]any
 	err := s.txMgr.WithTx(ctx, func(txCtx context.Context, _ db.Tx) error {
 		var err error
-		n, err = s.store.setPayoutJournal(txCtx, scope.TenantID, scope.CompanyID, payoutID, journalID)
-		return err
+		if linked, err = s.store.setPayoutJournal(txCtx, scope.TenantID, scope.CompanyID, payoutID, journalID); err != nil {
+			return err
+		}
+		return publishTips(txCtx, linked, map[string]any{"payout_journal_id": nil})
 	})
 	if err != nil {
 		return 0, fmt.Errorf("record tip payout journal: %w", err)
 	}
-	return n, nil
+	return int64(len(linked)), nil
 }

@@ -2,6 +2,7 @@ package service
 
 import (
 	"context"
+	"errors"
 	"fmt"
 	"strings"
 	"time"
@@ -11,9 +12,11 @@ import (
 	types "github.com/LinearBits/linear-erp/internal/modules/payroll/types"
 	"github.com/LinearBits/linear-erp/internal/pkg/conv"
 	"github.com/LinearBits/linear-erp/internal/platform/crud"
+	"github.com/LinearBits/linear-erp/internal/platform/db"
 	apperr "github.com/LinearBits/linear-erp/internal/platform/errors"
 	"github.com/LinearBits/linear-erp/internal/platform/pagination"
 	"github.com/LinearBits/linear-erp/internal/platform/plugincaps"
+	"github.com/LinearBits/linear-erp/internal/platform/rulehooks"
 	"github.com/LinearBits/linear-erp/internal/platform/tenant"
 )
 
@@ -91,10 +94,7 @@ func (p *payrollRunPort) ApprovePayItems(ctx context.Context, req types.PayItems
 				selfApproved = append(selfApproved, id)
 			}
 			patch := map[string]any{"status": types.PayItemApproved, "approved_by": scope.UserID, "approved_at": now}
-			if _, err := p.crud.Update(txCtx, types.EntityPayrollPayItem, id, patch); err != nil {
-				return err
-			}
-			if err := crud.PublishStatusChange(txCtx, types.EntityPayrollPayItem, id, row, patch); err != nil {
+			if _, err := updateRecord(txCtx, p.crud, types.EntityPayrollPayItem, row, patch); err != nil {
 				return err
 			}
 			approved = append(approved, id)
@@ -169,7 +169,8 @@ func (p *payrollRunPort) CancelPayItem(ctx context.Context, req types.CancelPayI
 			reason = stored + "\n" + reason
 		}
 		patch := map[string]any{"status": types.PayItemCancelled, "reason": reason}
-		if _, err := p.crud.Update(txCtx, types.EntityPayrollPayItem, req.ID, patch); err != nil {
+		cancelled, err := p.crud.Update(txCtx, types.EntityPayrollPayItem, req.ID, patch)
+		if err != nil {
 			return err
 		}
 		if conv.FirstString(row, "source_type") == types.PayItemSourceCommission {
@@ -178,7 +179,7 @@ func (p *payrollRunPort) CancelPayItem(ctx context.Context, req types.CancelPayI
 			}
 		}
 		out = types.CancelPayItemResult{Cancelled: true}
-		return crud.PublishStatusChange(txCtx, types.EntityPayrollPayItem, req.ID, row, patch)
+		return crud.PublishStatusChange(txCtx, types.EntityPayrollPayItem, req.ID, row, cancelled)
 	})
 	if err != nil {
 		return types.CancelPayItemResult{}, err
@@ -206,6 +207,7 @@ func (p *payrollRunPort) ImportPayItems(ctx context.Context, req types.ImportPay
 	}
 	var out types.ImportPayItemsResult
 	err = p.inTx(ctx, func(txCtx context.Context) error {
+		out = types.ImportPayItemsResult{}
 		if err := lockKey(txCtx, "payroll_pay_items:"+scope.TenantID+":"+scope.CompanyID); err != nil {
 			return err
 		}
@@ -242,10 +244,8 @@ func (p *payrollRunPort) ImportPayItems(ctx context.Context, req types.ImportPay
 		if len(out.Errors) > 0 {
 			return nil
 		}
-		for _, item := range items {
-			if _, err := p.crud.Create(txCtx, types.EntityPayrollPayItem, item); err != nil {
-				return err
-			}
+		if out.Errors, err = p.writeImport(txCtx, items); err != nil || len(out.Errors) > 0 {
+			return err
 		}
 		out.Created = len(items)
 		return nil
@@ -257,6 +257,37 @@ func (p *payrollRunPort) ImportPayItems(ctx context.Context, req types.ImportPay
 		p.audit.Write(ctx, types.EntityPayrollPayItem, req.ImportID, "import", map[string]any{"rows": out.Created})
 	}
 	return out, nil
+}
+
+var errRowsRefused = apperr.Validation("the rules of your company refuse some of these pay items")
+
+// writeImport writes the pay items of a file. When the rules of the company
+// refuse some, it writes none and returns what they say about each.
+func (p *payrollRunPort) writeImport(ctx context.Context, items []map[string]any) ([]types.PayItemImportError, error) {
+	var refused []types.PayItemImportError
+	err := db.WithSavepoint(ctx, func(ctx context.Context) error {
+		ctx = rulehooks.WithVia(ctx, rulehooks.ViaImport)
+		for i, item := range items {
+			stored, err := p.crud.Create(ctx, types.EntityPayrollPayItem, item)
+			if err != nil {
+				return err
+			}
+			err = crud.PublishCreated(ctx, types.EntityPayrollPayItem, conv.FirstString(stored, "id"), stored)
+			if apperr.IsClientStatus(err) {
+				refused = append(refused, types.PayItemImportError{Row: i + 1, Message: failureReason(err)})
+			} else if err != nil {
+				return err
+			}
+		}
+		if len(refused) > 0 {
+			return errRowsRefused
+		}
+		return nil
+	})
+	if errors.Is(err, errRowsRefused) {
+		return refused, nil
+	}
+	return nil, err
 }
 
 // importedPayItem is a file's row as a pay item, or what is wrong with it.

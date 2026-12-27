@@ -9,6 +9,8 @@ import (
 
 	"github.com/google/uuid"
 
+	"github.com/LinearBits/linear-erp/internal/domain/events"
+	"github.com/LinearBits/linear-erp/internal/platform/crud"
 	"github.com/LinearBits/linear-erp/internal/platform/plugincaps"
 	"github.com/LinearBits/linear-erp/internal/testutil"
 )
@@ -46,6 +48,25 @@ func TestEmployeeAccountsPostgres(t *testing.T) {
 	exec(employee, leaverEmployee, tenantID, companyID, leaver, "Lee Leaver", "lee@example.test", "B-2", "terminated")
 
 	p := New(pool)
+	recorder := testutil.NewEventRecorder()
+	registry, previous := crud.NewServiceRegistry(), crud.DefaultRegistry()
+	registry.SetOutbox(testutil.BusOutbox{Bus: recorder.Bus})
+	crud.SetDefaultRegistryForTest(registry)
+	t.Cleanup(func() { crud.SetDefaultRegistryForTest(previous) })
+	// told is the one change of an employee that was announced since the last
+	// call, in the employee's company and without what they sign in with.
+	told := func(what, employeeID, change string) map[string]any {
+		t.Helper()
+		heard := recorder.Events()
+		recorder.Reset()
+		if len(heard) != 1 || heard[0].EntityID != employeeID || heard[0].TenantID != tenantID || heard[0].CompanyID == "" || heard[0].CompanyID != heard[0].Payload["company_id"] {
+			t.Fatalf("%s: announced %+v", what, heard)
+		}
+		if got, _ := events.RecordChangeOf(heard[0]); got != change || heard[0].Payload["pos_pin_hash"] != nil || heard[0].Payload["pos_pin_fingerprint"] != nil {
+			t.Fatalf("%s: announced %v", what, heard[0].Payload)
+		}
+		return heard[0].Payload
+	}
 
 	ids, err := p.EmployeeIdentities(ctx, plugincaps.EmployeeIdentityQuery{
 		TenantID: tenantID, CompanyID: companyID, OwnerIDs: []string{cashier, leaverEmployee, "unknown"},
@@ -116,6 +137,13 @@ func TestEmployeeAccountsPostgres(t *testing.T) {
 	if err := pool.QueryRow(ctx, `SELECT pos_pin_hash FROM employees WHERE id = $1`, leaverEmployee).Scan(&pin); err != nil || pin == nil {
 		t.Fatalf("another account's PIN was cleared: %v", err)
 	}
+	if row := told("cleared credentials", cashierEmployee, events.RecordUpdated); row["full_name"] != "Cara Cashier" || row["badge_id"] != nil {
+		t.Fatalf("the workflows read %v", row)
+	}
+	// There is nothing left to clear, and nothing to tell.
+	if err := p.ClearAccountCredentials(ctx, tenantID, cashier, ""); err != nil || len(recorder.Events()) != 0 {
+		t.Fatalf("cleared twice: %v, announced %+v", err, recorder.Events())
+	}
 
 	// The owner gets a record once; a second call sets the PIN only if unset.
 	ownerEmployee, created, err := p.EnsureOwnerEmployee(ctx, plugincaps.OwnerEmployee{
@@ -124,11 +152,17 @@ func TestEmployeeAccountsPostgres(t *testing.T) {
 	if err != nil || !created || ownerEmployee == "" {
 		t.Fatalf("owner employee = %q, created %v, %v", ownerEmployee, created, err)
 	}
+	if row := told("the owner's record", ownerEmployee, events.RecordCreated); row["full_name"] != "Olga Owner" || row["employment_status"] != "active" {
+		t.Fatalf("the workflows read %v", row)
+	}
 	again, created, err := p.EnsureOwnerEmployee(ctx, plugincaps.OwnerEmployee{
 		TenantID: tenantID, CompanyID: companyID, UserID: owner, PINHash: "owner-pin",
 	})
 	if err != nil || created || again != ownerEmployee {
 		t.Fatalf("second ensure = %q, created %v, %v; want the same record", again, created, err)
+	}
+	if heard := recorder.Events(); len(heard) != 0 {
+		t.Fatalf("a till PIN was announced: %+v", heard)
 	}
 	var email, role, ownerPin string
 	if err := pool.QueryRow(ctx, `SELECT email, pos_role, pos_pin_hash FROM employees WHERE id = $1`, ownerEmployee).Scan(&email, &role, &ownerPin); err != nil ||

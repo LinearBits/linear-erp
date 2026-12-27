@@ -14,13 +14,14 @@ import (
 // do not move a client-editable status: the entity guards status itself or
 // is read-only on the generic API.
 var lifecycleEntitiesWithoutStatusRule = map[string]string{
-	"Employee":      "employment_status is an edit HR checks itself: removePosStaff takes the till account away",
-	"LandedCost":    "read-only on the generic API: allocateLandedCosts and reverseLandedCost write it",
-	"TicketComment": "has no status: resendTicketReply only sends the reply's email again",
-	"User":          "read-only on the generic API: the functions for people write it",
-	"UserRole":      "read-only on the generic API: the functions for people write it",
-	"Webhook":       "read-only on the generic API: the functions for webhooks write it",
-	"WebhookLog":    "read-only on the generic API: webhook delivery writes it",
+	"Employee":          "employment_status is an edit HR checks itself: closeEmployeeAccess and removePosStaff take the account away",
+	"EmployeeLoanEntry": "read-only on the generic API: payroll writes it",
+	"LandedCost":        "read-only on the generic API: allocateLandedCosts and reverseLandedCost write it",
+	"TicketComment":     "has no status: resendTicketReply only sends the reply's email again",
+	"User":              "read-only on the generic API: the functions for people write it",
+	"UserRole":          "read-only on the generic API: the functions for people write it",
+	"Webhook":           "read-only on the generic API: the functions for webhooks write it",
+	"WebhookLog":        "read-only on the generic API: webhook delivery writes it",
 }
 
 // Every entity a lifecycle function transitions must declare which statuses

@@ -156,11 +156,11 @@ func (s *DefaultService) askLeaveRule(ctx context.Context, plan leavePlan, filed
 	}
 	out.source = r.Source
 	if allowed, _ := r.Output["allowed"].(bool); !allowed {
-		out.refusal = leavePolicyRefusal(strings.TrimSpace(crud.Stringify(r.Output["reason"])), lt, days, minNotice)
+		out.refusal = logicinvoke.Refused(ctx, hrLeavePolicyLogicKey, leavePolicyRefusal(strings.TrimSpace(crud.Stringify(r.Output["reason"])), lt, days, minNotice))
 		return out
 	}
 	if maxDays, found := logicinvoke.FloatOutput(r.Output, "max_days"); found && maxDays > 0 && days.need > maxDays {
-		out.refusal = leavePolicyRefusal("over_max_days", lt, days, int(maxDays))
+		out.refusal = logicinvoke.Refused(ctx, hrLeavePolicyLogicKey, leavePolicyRefusal("over_max_days", lt, days, int(maxDays)))
 		return out
 	}
 	if deduct, ok := r.Output["deduct_pay"].(bool); ok {

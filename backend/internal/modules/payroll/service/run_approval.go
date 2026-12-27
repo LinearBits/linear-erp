@@ -3,7 +3,6 @@ package service
 import (
 	"context"
 	"fmt"
-	"maps"
 	"slices"
 	"strings"
 
@@ -14,6 +13,7 @@ import (
 	"github.com/LinearBits/linear-erp/internal/platform/approvalchain"
 	apperr "github.com/LinearBits/linear-erp/internal/platform/errors"
 	"github.com/LinearBits/linear-erp/internal/platform/logicengine/route"
+	"github.com/LinearBits/linear-erp/internal/platform/logicinvoke"
 	"github.com/LinearBits/linear-erp/internal/platform/tenant"
 )
 
@@ -85,7 +85,7 @@ func (p *payrollRunPort) SubmitPayrollRun(ctx context.Context, req payrolltypes.
 			result.AlreadyRequested = true
 			return nil
 		}
-		return publishRunMove(txCtx, p.outbox, events.PayrollRunSubmitted, req.TenantID, req.CompanyID, req.PayrollRunID, run, runCalculated, runCalculated,
+		return publishMove(txCtx, p.outbox, events.PayrollRunSubmitted, payrolltypes.EntityPayrollRun, run, run,
 			map[string]any{"approval_request_id": result.ApprovalRequestID, "approval_chain": result.ApprovalChain})
 	})
 	if err != nil {
@@ -179,34 +179,7 @@ func (p *payrollRunPort) refuseWorkflowDecidedRun(ctx context.Context, run map[s
 	}) {
 		return nil
 	}
-	return apperr.Conflict("Request approval for this payroll run: the approval rule of your company sends payroll runs of this amount to a " +
-		strings.ReplaceAll(strings.Join(approvers, " or "), "_", " ") + ".")
-}
-
-// publishRunMove publishes a run's move from one status to another as its
-// payroll_run event, marked as the run's record change so a workflow on any
-// PayrollRun status change starts on it too.
-func publishRunMove(ctx context.Context, outbox events.OutboxWriter, eventType events.Type, tenantID, companyID, runID string, run map[string]any, from, to string, extra map[string]any) error {
-	payload := map[string]any{"status": to}
-	for _, field := range []string{"run_number", "run_type", "period_start", "period_end", "pay_date", "currency", "total_gross", "total_deductions", "total_tax", "total_net", "employee_count", "created_by_id", "notes"} {
-		if v, ok := run[field]; ok && v != nil {
-			payload[field] = v
-		}
-	}
-	maps.Copy(payload, extra)
-	if err := events.PublishDomainEvent(ctx, nil, outbox, eventType, tenantID, companyID, runID, "PayrollRun",
-		events.MarkRecordChange(payload, events.RecordUpdated, from, to)); err != nil {
-		return fmt.Errorf("enqueue %s: %w", eventType, err)
-	}
-	return nil
-}
-
-// mergeRow is base with the fields of patch (nil patch: base).
-func mergeRow(base, patch map[string]any) map[string]any {
-	out := maps.Clone(base)
-	if out == nil {
-		out = map[string]any{}
-	}
-	maps.Copy(out, patch)
-	return out
+	return logicinvoke.Refused(ctx, route.ApprovalRouteLogicKey, apperr.Conflict(
+		"Request approval for this payroll run: the approval rule of your company sends payroll runs of this amount to a "+
+			strings.ReplaceAll(strings.Join(approvers, " or "), "_", " ")+"."))
 }

@@ -12,6 +12,13 @@ const (
 	FnTerminateBenefitEnrollment = "terminateBenefitEnrollment"
 )
 
+// TerminateEnrollmentRequest ends an employee's cover on a day.
+type TerminateEnrollmentRequest struct {
+	ID      string `json:"id"`
+	EndDate string `json:"end_date"`
+	Reason  string `json:"reason,omitempty"`
+}
+
 // PluginSpec describes the benefits module. Plan and enrolment costs are
 // monthly amounts in the company currency. A plan moves draft -> active ->
 // retired (and may be reactivated); an enrolment is active until

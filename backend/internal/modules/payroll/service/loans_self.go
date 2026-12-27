@@ -122,7 +122,7 @@ func (s *Service) RequestLoan(ctx context.Context, req types.RequestLoanRequest)
 				return apperr.Conflict("you already have a request waiting for an answer")
 			}
 		}
-		_, err = s.deps.CRUD.Create(txCtx, types.EntityEmployeeLoan, loan)
+		_, err = createRecord(txCtx, s.deps.CRUD, types.EntityEmployeeLoan, loan)
 		return err
 	})
 	if err != nil {

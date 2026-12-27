@@ -15,18 +15,21 @@ func RegisterFunctions(registry *functions.Registry, svc *Service) {
 			return svc.PublishSchedule(ctx, req.ID)
 		},
 		functions.WithPermission("schedule", plugincaps.ActionEdit),
+		functions.WithLifecycle(functions.Lifecycle{Entity: "schedule"}),
 	)
 	functions.RegisterTyped(registry, "cancelSchedule",
 		func(ctx context.Context, req functions.LifecycleRequest) (map[string]any, error) {
 			return svc.CancelSchedule(ctx, req.ID)
 		},
 		functions.WithPermission("schedule", plugincaps.ActionEdit),
+		functions.WithLifecycle(functions.Lifecycle{Entity: "schedule"}),
 	)
 	functions.RegisterTyped(registry, "cancelShift",
 		func(ctx context.Context, req functions.LifecycleRequest) (map[string]any, error) {
 			return svc.CancelShift(ctx, req.ID)
 		},
 		functions.WithPermission("shift", plugincaps.ActionEdit),
+		functions.WithLifecycle(functions.Lifecycle{Entity: "shift"}),
 	)
 	// Checking a roster against the labor rules reads every shift of the
 	// schedule; ranking cover reads the company's shifts and approved leave.

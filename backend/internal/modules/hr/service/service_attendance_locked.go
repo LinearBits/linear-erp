@@ -93,7 +93,7 @@ func (s *DefaultService) SyncTimesheetAttendance(ctx context.Context, timesheetI
 		if att.TimesheetLockedID == "" {
 			continue
 		}
-		if _, err := s.deps.CRUD.Update(ctx, "Attendance", att.ID, map[string]any{"timesheet_locked_id": nil}); err != nil {
+		if err := updateRecord(ctx, s.deps.CRUD, "Attendance", row, map[string]any{"timesheet_locked_id": nil}); err != nil {
 			return err
 		}
 	}

@@ -12,13 +12,18 @@ import (
 	"time"
 
 	"github.com/google/uuid"
+	"github.com/jackc/pgx/v5"
 
 	"github.com/LinearBits/linear-erp/internal/adapters/repository/postgres"
 	"github.com/LinearBits/linear-erp/internal/modules/hr/types"
 	"github.com/LinearBits/linear-erp/internal/pkg/companyday"
+	"github.com/LinearBits/linear-erp/internal/pkg/conv"
+	"github.com/LinearBits/linear-erp/internal/platform/crud"
 	"github.com/LinearBits/linear-erp/internal/platform/db"
 	platformidentity "github.com/LinearBits/linear-erp/internal/platform/identity"
 	"github.com/LinearBits/linear-erp/internal/platform/plugincaps"
+	"github.com/LinearBits/linear-erp/internal/platform/rulehooks"
+	"github.com/LinearBits/linear-erp/internal/platform/tenant"
 )
 
 // Port implements the hr.accounts and hr.till_staff capabilities over the
@@ -96,11 +101,28 @@ func (p *Port) EmployeeIdentities(ctx context.Context, q plugincaps.EmployeeIden
 	return out, nil
 }
 
-// ClearAccountCredentials implements plugincaps.HRAccountsPort.
+// ClearAccountCredentials implements plugincaps.HRAccountsPort. No rule of a
+// company is asked: the account is deleted, whatever a rule says of its till
+// PIN.
 func (p *Port) ClearAccountCredentials(ctx context.Context, tenantID, userID, employeeID string) error {
-	_, err := postgres.Querier(ctx, p.pool).Exec(ctx, `UPDATE employees SET pos_pin_hash = NULL, pos_pin_fingerprint = NULL, badge_id = NULL, updated_at = NOW()
-		WHERE (user_id::text = $1 OR id = NULLIF($2, '')) AND ($3 = '' OR tenant_id = NULLIF($3, '')::uuid)`, userID, employeeID, tenantID)
-	return err
+	rows, err := postgres.Querier(ctx, p.pool).Query(ctx, `UPDATE employees SET pos_pin_hash = NULL, pos_pin_fingerprint = NULL, badge_id = NULL, updated_at = NOW()
+		WHERE (user_id::text = $1 OR id = NULLIF($2, '')) AND ($3 = '' OR tenant_id = NULLIF($3, '')::uuid)
+			AND (pos_pin_hash IS NOT NULL OR pos_pin_fingerprint IS NOT NULL OR badge_id IS NOT NULL)
+		RETURNING row_to_json(employees.*)`, userID, employeeID, tenantID)
+	if err != nil {
+		return err
+	}
+	cleared, err := pgx.CollectRows(rows, pgx.RowTo[map[string]any])
+	if err != nil {
+		return err
+	}
+	for _, employee := range cleared {
+		ctx := rulehooks.Settled(tenant.WithRowScope(ctx, employee))
+		if err := crud.PublishUpdated(ctx, "Employee", conv.AsString(employee["id"]), nil, employee); err != nil {
+			return err
+		}
+	}
+	return nil
 }
 
 // ActiveEmployeeCounts implements plugincaps.HRAccountsPort.
@@ -153,14 +175,21 @@ func (p *Port) EnsureOwnerEmployee(ctx context.Context, owner plugincaps.OwnerEm
 	}
 	employeeID = uuid.New().String()
 	firstName, lastName, _ := strings.Cut(owner.FullName, " ")
-	if _, err := q.Exec(ctx, `
+	var employee map[string]any
+	if err := q.QueryRow(ctx, `
 		INSERT INTO employees (id, tenant_id, company_id, user_id, email, first_name, last_name, full_name,
 			employment_status, pos_role, pos_pin_hash, is_tenant_admin, created_at, updated_at)
 		VALUES ($1, $2, $3, $4, NULLIF(LOWER(BTRIM($5)), ''), NULLIF($6, ''), NULLIF(BTRIM($7), ''), NULLIF($8, ''),
-			'active', 'tenant_admin', NULLIF($9, ''), true, NOW(), NOW())`,
+			'active', 'tenant_admin', NULLIF($9, ''), true, NOW(), NOW())
+		RETURNING row_to_json(employees.*)`,
 		employeeID, owner.TenantID, owner.CompanyID, owner.UserID, owner.Email, firstName, lastName, owner.FullName, owner.PINHash,
-	); err != nil {
+	).Scan(&employee); err != nil {
 		return "", false, fmt.Errorf("seed owner employee: %w", err)
+	}
+	// The company is being set up, and its owner is there whatever a rule of
+	// the workspace says of new staff.
+	if err := crud.PublishCreated(rulehooks.Settled(tenant.WithRowScope(ctx, employee)), "Employee", employeeID, employee); err != nil {
+		return "", false, err
 	}
 	return employeeID, true, nil
 }

@@ -46,3 +46,51 @@ func TestMarkCommissionEntriesPaid_CashAdjustsPOSDrawer(t *testing.T) {
 		t.Fatalf("unexpected drawer request: %+v", req)
 	}
 }
+
+// A drawer that pays commission and takes some back gives out what the journals
+// of the payout take out of cash.
+func TestACashPayoutWithCommissionTakenBackMovesWhatTheBooksShow(t *testing.T) {
+	approved := map[string]any{"approved_at": "2026-09-24T10:00:00Z"}
+	f := newFakeCRUD()
+	f.rows["Employee"] = employees()
+	f.rows[commissionstypes.EntityCommissionEntry] = []map[string]any{
+		scopedEntry("sale", "sale", "approved", 100, approved),
+		scopedEntry("back", "return_clawback", "approved", -12.5, approved),
+		scopedEntry("adj", "manual", "approved", -5, approved),
+	}
+	finance, drawer := &fakeFinance{}, &stubPOSOps{}
+	svc := actionService(f, finance, true)
+	svc.posOps = drawer
+
+	out, err := svc.MarkCommissionEntriesPaid(scopedCtx("mgr"), MarkCommissionEntriesPaidInput{
+		IDs: []string{"sale", "back", "adj"}, PaymentMethod: "cash", RegisterID: "reg-1", SessionID: "sess-1",
+	})
+	if err != nil || out.Succeeded != 3 {
+		t.Fatalf("payout = %+v, %v", out, err)
+	}
+	var given, booked float64
+	for i, want := range []struct {
+		entry, kind string
+		amount      float64
+	}{{"sale", "commission_payout", 100}, {"back", "pay_in", 12.5}, {"adj", "pay_in", 5}} {
+		req := drawer.reqs[i]
+		if req.ReferenceID != want.entry || req.Type != want.kind || req.Amount != want.amount || req.ReferenceType != "commission_payout" {
+			t.Fatalf("movement %d = %+v, want %+v", i, req, want)
+		}
+		if req.Type == "pay_in" {
+			given -= req.Amount
+		} else {
+			given += req.Amount
+		}
+	}
+	for _, journal := range finance.posted {
+		for _, line := range journal.Lines {
+			if line.AccountID == acctPOSCash {
+				booked += line.Credit - line.Debit
+			}
+		}
+	}
+	if given != 82.5 || given != booked {
+		t.Fatalf("the drawer gives %v and the books take %v out of cash, want 82.5", given, booked)
+	}
+}

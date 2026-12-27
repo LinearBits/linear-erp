@@ -18,6 +18,7 @@ import (
 	apperr "github.com/LinearBits/linear-erp/internal/platform/errors"
 	"github.com/LinearBits/linear-erp/internal/platform/logicinvoke"
 	"github.com/LinearBits/linear-erp/internal/platform/pagination"
+	"github.com/LinearBits/linear-erp/internal/platform/rulehooks"
 	"github.com/LinearBits/linear-erp/internal/platform/salesperson"
 	"github.com/LinearBits/linear-erp/internal/platform/tenant"
 )
@@ -175,10 +176,13 @@ func (s *Service) lockEntries(ctx context.Context, filters map[string]any) ([]ma
 	return rows, err
 }
 
+// run lets a rule of the company judge what the invoice earns. What takes it
+// back again follows from the documents.
 func (r *invoiceReconciliation) run(ctx context.Context) error {
+	follows := rulehooks.Settled(ctx)
 	standing, attempts, closed := standingInvoiceEntry(r.rows)
 	if standing != nil && !invoiceEarns(r.invoice, standing.EarnOn) {
-		taken, err := r.takeBack(ctx, *standing)
+		taken, err := r.takeBack(follows, *standing)
 		if err != nil {
 			return err
 		}
@@ -196,7 +200,7 @@ func (r *invoiceReconciliation) run(ctx context.Context) error {
 		}
 		standing = earned
 	}
-	return r.applyCreditNotes(ctx, *standing)
+	return r.applyCreditNotes(follows, *standing)
 }
 
 // standingInvoiceEntry finds the entry an invoice's commission now rests on:
@@ -305,14 +309,8 @@ func (r *invoiceReconciliation) payload(entryType, employeeID string, amount flo
 }
 
 func (r *invoiceReconciliation) create(ctx context.Context, payload map[string]any) (*entryView, error) {
-	created, err := r.s.deps.CRUD.Create(ctx, entityCommissionEntry, payload)
-	if err != nil {
-		return nil, err
-	}
-	if created == nil {
-		created = payload
-	}
-	if err := publishEntryCreated(ctx, created, payload); err != nil {
+	created, err := r.s.bookEntry(ctx, payload)
+	if err != nil || created == nil {
 		return nil, err
 	}
 	r.rows = append(r.rows, created)

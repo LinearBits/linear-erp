@@ -33,16 +33,20 @@ const (
 	maxEntriesPerAction = 200
 )
 
-// CommissionEntriesInput selects the entries an action applies to. Reason is
-// required only when the company's sole approver approves a manual adjustment
-// they entered themselves.
+// CommissionEntriesInput selects the entries an action applies to: the one ID
+// names, the ones in IDs, or both. What refuses an entry named alone by ID is
+// the answer of the call; otherwise each entry has a result of its own. Reason
+// is required only when the company's sole approver approves a manual
+// adjustment they entered themselves.
 type CommissionEntriesInput struct {
+	ID     string   `json:"id,omitempty"`
 	IDs    []string `json:"ids"`
 	Reason string   `json:"reason,omitempty"`
 }
 
 // MarkCommissionEntriesPaidInput is the payload of markCommissionEntriesPaid.
 type MarkCommissionEntriesPaidInput struct {
+	ID            string   `json:"id,omitempty"`
 	IDs           []string `json:"ids"`
 	PaymentMethod string   `json:"payment_method"`
 	Reference     string   `json:"reference"`
@@ -52,6 +56,7 @@ type MarkCommissionEntriesPaidInput struct {
 
 // VoidCommissionEntriesInput is the payload of voidCommissionEntries.
 type VoidCommissionEntriesInput struct {
+	ID     string   `json:"id,omitempty"`
 	IDs    []string `json:"ids"`
 	Reason string   `json:"reason"`
 }
@@ -65,6 +70,8 @@ type CommissionEntryActionResult struct {
 	Error       string `json:"error,omitempty"`
 	// Code is the machine-readable refusal (e.g. self_approval_reason_required).
 	Code string `json:"code,omitempty"`
+
+	refusal error
 }
 
 // CommissionEntriesActionResult reports every requested entry.
@@ -72,6 +79,15 @@ type CommissionEntriesActionResult struct {
 	Results   []CommissionEntryActionResult `json:"results"`
 	Succeeded int                           `json:"succeeded"`
 	Failed    int                           `json:"failed"`
+}
+
+// alone is what refused the entry a call named by its id and nothing else. A
+// workflow step and the page of a record have no list to show it in.
+func (r CommissionEntriesActionResult) alone(ids []string) error {
+	if len(ids) == 0 && len(r.Results) == 1 {
+		return r.Results[0].refusal
+	}
+	return nil
 }
 
 type entryTransition struct {
@@ -86,7 +102,7 @@ type entryTransition struct {
 // author is an owner/tenant admin and the company's only approver: they may
 // approve it with a reason (at least 3 characters), kept on the entry.
 func (s *Service) ApproveCommissionEntries(ctx context.Context, in CommissionEntriesInput) (CommissionEntriesActionResult, error) {
-	ids, err := s.prepareEntryAction(ctx, in.IDs, "approving")
+	ids, err := s.prepareEntryAction(ctx, append([]string{in.ID}, in.IDs...), "approving")
 	if err != nil {
 		return CommissionEntriesActionResult{}, err
 	}
@@ -132,7 +148,7 @@ func (s *Service) ApproveCommissionEntries(ctx context.Context, in CommissionEnt
 			s.auditSelfApproval(ctx, r.ID, reason)
 		}
 	}
-	return out, nil
+	return out, out.alone(in.IDs)
 }
 
 // MarkCommissionEntriesPaid settles approved entries from the cash drawer or
@@ -161,7 +177,7 @@ func (s *Service) MarkCommissionEntriesPaid(ctx context.Context, in MarkCommissi
 	if method == "cash" && registerID != "" && sessionID != "" && s.posOps == nil {
 		return CommissionEntriesActionResult{}, apperr.Validation("POS register drawer integration is unavailable")
 	}
-	ids, err := s.prepareEntryAction(ctx, in.IDs, "paying")
+	ids, err := s.prepareEntryAction(ctx, append([]string{in.ID}, in.IDs...), "paying")
 	if err != nil {
 		return CommissionEntriesActionResult{}, err
 	}
@@ -205,22 +221,10 @@ func (s *Service) MarkCommissionEntriesPaid(ctx context.Context, in MarkCommissi
 			j.ReferenceNumber = reference
 			t.journals = append(t.journals, *j)
 		}
-		if method == "cash" && registerID != "" && sessionID != "" && e.Amount > 0 && s.posOps != nil {
-			scope := tenant.FromContext(ctx)
-			t.drawerReqs = append(t.drawerReqs, plugincaps.AdjustRegisterCashOpsRequest{
-				RegisterID:      registerID,
-				SessionID:       sessionID,
-				Type:            "commission_payout",
-				Amount:          money.Round(e.Amount, decimals),
-				Reason:          "commission_payout",
-				TenantID:        scope.TenantID,
-				CompanyID:       scope.CompanyID,
-				ReferenceType:   "commission_payout",
-				ReferenceID:     e.ID,
-				ReferenceNumber: reference,
-				Notes:           "Commission payout " + e.ID,
-				IdempotencyKey:  "commission-payout-cash:" + e.ID,
-			})
+		if amount := money.Round(e.Amount, decimals); method == "cash" && registerID != "" && amount != 0 {
+			req := drawerPayout(ctx, e.ID, amount)
+			req.RegisterID, req.SessionID, req.ReferenceNumber = registerID, sessionID, reference
+			t.drawerReqs = append(t.drawerReqs, req)
 		}
 		return t, nil
 	}
@@ -256,7 +260,7 @@ func (s *Service) MarkCommissionEntriesPaid(ctx context.Context, in MarkCommissi
 	for _, id := range ids {
 		out.Results = append(out.Results, byID[id])
 	}
-	return out, nil
+	return out, out.alone(in.IDs)
 }
 
 // VoidCommissionEntries voids pending or approved entries; an approved
@@ -267,7 +271,7 @@ func (s *Service) VoidCommissionEntries(ctx context.Context, in VoidCommissionEn
 	if reason == "" {
 		return CommissionEntriesActionResult{}, apperr.Validation("reason is required to void a commission entry")
 	}
-	ids, err := s.prepareEntryAction(ctx, in.IDs, "voiding")
+	ids, err := s.prepareEntryAction(ctx, append([]string{in.ID}, in.IDs...), "voiding")
 	if err != nil {
 		return CommissionEntriesActionResult{}, err
 	}
@@ -275,7 +279,7 @@ func (s *Service) VoidCommissionEntries(ctx context.Context, in VoidCommissionEn
 	if err != nil {
 		return CommissionEntriesActionResult{}, err
 	}
-	return s.runEntryAction(ctx, "void", ids, func(ctx context.Context, e entryView, row map[string]any, now time.Time) (entryTransition, error) {
+	out, err := s.runEntryAction(ctx, "void", ids, func(ctx context.Context, e entryView, row map[string]any, now time.Time) (entryTransition, error) {
 		switch {
 		case e.Status == "voided":
 			return entryTransition{done: true}, nil
@@ -298,6 +302,10 @@ func (s *Service) VoidCommissionEntries(ctx context.Context, in VoidCommissionEn
 		}
 		return t, nil
 	})
+	if err != nil {
+		return out, err
+	}
+	return out, out.alone(in.IDs)
 }
 
 func voidPatch(now time.Time, userID, reason string) map[string]any {
@@ -415,7 +423,7 @@ func (s *Service) runEntryAction(ctx context.Context, action string, ids []strin
 			return nil
 		})
 		if err != nil {
-			res = CommissionEntryActionResult{ID: id, Error: errorMessage(err), Code: errorCode(err)}
+			res = CommissionEntryActionResult{ID: id, Error: errorMessage(err), Code: errorCode(err), refusal: err}
 			out.Failed++
 		} else {
 			res.OK = true

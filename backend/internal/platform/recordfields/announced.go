@@ -44,6 +44,21 @@ var announced = named([]AnnouncedType{
 		{Name: "uploaded_by_id", Record: "User"}, {Name: "created_at", Kind: DateTime},
 		{Name: "removed_by_id", Record: "User"}, {Name: "removal_reason", Kind: Text},
 	}},
+	{Type: "EmployeeCertification", Module: "hr", With: "employee_id", Fields: []Field{
+		{Name: "employee_id", Record: "Employee"}, {Name: "profile_id", Kind: Text}, {Name: "credential_id", Kind: Text},
+		{Name: "certification_slug", Kind: Text}, {Name: "title", Kind: Text}, {Name: "issuer", Kind: Text}, {Name: "verification_code", Kind: Text},
+		{Name: "issued_at", Kind: DateTime}, {Name: "expires_at", Kind: DateTime},
+		{Name: "status", Kind: Text, Options: []string{"active", "expired", "revoked"}}, {Name: "metadata", Kind: Data},
+		{Name: "created_at", Kind: DateTime}, {Name: "updated_at", Kind: DateTime},
+	}},
+	{Type: "EmployeeChange", Module: "hr", With: "employee_id", Fields: []Field{
+		{Name: "employee_id", Record: "Employee"}, {Name: "kind", Kind: Text, Options: []string{"pay", "job"}},
+		{Name: "source", Kind: Text, Options: []string{"dated", "edit"}}, {Name: "effective_from", Kind: Date},
+		{Name: "changes", Kind: Data}, {Name: "previous", Kind: Data}, {Name: "reason", Kind: Text},
+		{Name: "status", Kind: Text, Options: []string{"scheduled", "applied", "cancelled"}}, {Name: "problem", Kind: Text},
+		{Name: "applied_at", Kind: DateTime}, {Name: "created_by_id", Record: "User"}, {Name: "updated_by_id", Record: "User"},
+		{Name: "created_at", Kind: DateTime}, {Name: "updated_at", Kind: DateTime},
+	}},
 	{Type: "Invitation", Module: "invitations", Right: "invitation:view", Fields: []Field{
 		{Name: "email", Kind: Text}, {Name: "role", Kind: Text}, {Name: "roles", Kind: Data},
 		{Name: "status", Kind: Text, Options: []string{"pending", "accepted"}},

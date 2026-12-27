@@ -15,6 +15,7 @@ import (
 	apperr "github.com/LinearBits/linear-erp/internal/platform/errors"
 	"github.com/LinearBits/linear-erp/internal/platform/logging"
 	"github.com/LinearBits/linear-erp/internal/platform/pluginkit"
+	"github.com/LinearBits/linear-erp/internal/platform/rulehooks"
 	"github.com/LinearBits/linear-erp/internal/platform/tenant"
 )
 
@@ -65,8 +66,9 @@ func NewEmploymentDayJob(pool db.Pool, svc Service, pluginEnabled func(ctx conte
 // Run does what is due now.
 func (j *EmploymentDayJob) Run(ctx context.Context) error { return j.RunAt(ctx, j.now()) }
 
-// RunAt is Run as of now. An employee whose change or departure fails does not
-// stop the others, and is tried again on the next run.
+// RunAt is Run as of now. An employee whose change or departure fails, or is
+// refused by a rule of the company, does not stop the others, and is tried again
+// on the next run. A refusal is no failure of the run.
 func (j *EmploymentDayJob) RunAt(ctx context.Context, now time.Time) error {
 	if j.pool == nil || j.svc == nil {
 		return errors.New("the employment day job needs a database and the HR service")
@@ -100,8 +102,12 @@ func (j *EmploymentDayJob) each(ctx context.Context, now time.Time, step, query 
 		// out for the whole company.
 		scoped := tenant.WithScope(ctx, tenant.Scope{TenantID: d.tenantID, CompanyID: d.companyID, Role: "tenant_admin"})
 		if err := act(scoped, d); err != nil {
-			failed++
-			logging.InfraEvent(ctx, slog.LevelWarn, "hr.employment_day.failed", logging.ErrorAttr(err), slog.String("step", step),
+			level, event := slog.LevelInfo, "hr.employment_day.kept_by_rule"
+			if !rulehooks.IsRefusal(err) {
+				failed++
+				level, event = slog.LevelWarn, "hr.employment_day.failed"
+			}
+			logging.InfraEvent(ctx, level, event, logging.ErrorAttr(err), slog.String("step", step),
 				slog.String("tenant_id", d.tenantID), slog.String("company_id", d.companyID), slog.String("employee_id", d.employeeID))
 			continue
 		}

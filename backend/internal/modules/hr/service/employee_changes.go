@@ -358,6 +358,9 @@ func (s *DefaultService) CancelEmployeeChange(ctx context.Context, req types.Can
 	if err != nil {
 		return nil, err
 	}
+	if named := strings.TrimSpace(req.EmployeeID); named != "" && named != change.EmployeeID {
+		return nil, apperr.NotFound("EmployeeChange", id)
+	}
 	resource := "employee"
 	if change.Kind == types.EmployeeChangePay {
 		resource = "employeecompensation"
