@@ -174,18 +174,16 @@ export function DiscountSection({
         options={TYPE_OPTIONS}
       />
       {(draft.type === 'percentage' || draft.type === 'fixed_amount') && (
-        <>
-          <ErpGrid min="12rem" className="gap-3">
-            <AmountField
-              label={draft.type === 'percentage' ? 'Percent off' : 'Amount off'}
-              error={errorOf('discount_value')}
-              value={draft.discountValue}
-              disabled={!mayEdit}
-              onChange={(discountValue) => set({ discountValue })}
-            />
-            {capField}
-          </ErpGrid>
-        </>
+        <ErpGrid min="12rem" className="gap-3">
+          <AmountField
+            label={draft.type === 'percentage' ? 'Percent off' : 'Amount off'}
+            error={errorOf('discount_value')}
+            value={draft.discountValue}
+            disabled={!mayEdit}
+            onChange={(discountValue) => set({ discountValue })}
+          />
+          {capField}
+        </ErpGrid>
       )}
       {draft.type === 'buy_x_get_y' && (
         <>
