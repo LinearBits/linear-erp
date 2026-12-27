@@ -2,6 +2,7 @@ import { useSyncExternalStore, type ComponentProps, type ReactNode } from 'react
 import {
   Building2Icon,
   ChevronsUpDownIcon,
+  LockIcon,
   PinIcon,
   ServerCogIcon,
   ShieldCheckIcon,
@@ -158,6 +159,7 @@ export function RailLink({
   chord,
   collapsed,
   showTooltips = collapsed,
+  locked = false,
   ...link
 }: Omit<ComponentProps<typeof UnifiedLink>, 'children' | 'nested'> & {
   readonly label: string;
@@ -166,6 +168,8 @@ export function RailLink({
   readonly chord?: string | undefined;
   readonly collapsed: boolean;
   readonly showTooltips?: boolean | undefined;
+  /** The viewer's plan lacks this page: it opens on its upgrade screen. */
+  readonly locked?: boolean | undefined;
 }) {
   const hint = chordHint(chord);
   return (
@@ -178,6 +182,14 @@ export function RailLink({
       <UnifiedLink {...link} collapsed={collapsed}>
         <SidebarRowIcon icon={icon} />
         <SidebarRowLabel collapsed={collapsed}>{label}</SidebarRowLabel>
+        {locked ? (
+          <>
+            {collapsed ? null : (
+              <LockIcon aria-hidden="true" className="ms-auto size-3 shrink-0 text-ink3" />
+            )}
+            <span className="sr-only"> (locked)</span>
+          </>
+        ) : null}
       </UnifiedLink>
     </SidebarTooltip>
   );
