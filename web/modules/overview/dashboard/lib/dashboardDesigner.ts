@@ -197,14 +197,15 @@ export function designerPath(dashboardKey = 'main'): string {
   return dashboardKey === 'main' ? path : `${path}?dashboard=${encodeURIComponent(dashboardKey)}`;
 }
 
-/** The widget builder for a surface, optionally editing an instance or starting from a type. */
+/** The widget builder for a surface: editing an instance, or starting from a type or a ready widget. */
 export function widgetBuilderPath(
   dashboardKey: string,
-  extra: { readonly instance?: string; readonly type?: string } = {},
+  extra: { readonly instance?: string; readonly type?: string; readonly preset?: string } = {},
 ): string {
   let path = `${erpModulePath('dashboard', 'widget-builder')}?dashboard=${encodeURIComponent(dashboardKey)}`;
   if (extra.instance) path += `&instance=${encodeURIComponent(extra.instance)}`;
   if (extra.type) path += `&type=${encodeURIComponent(extra.type)}`;
+  if (extra.preset) path += `&preset=${encodeURIComponent(extra.preset)}`;
   return path;
 }
 

@@ -5,7 +5,6 @@ import { defineEntitySurface, type ErpActionInput, type ErpRecord } from '@erp/k
 import { callErpFunction } from '@erp-platform/api/client';
 import { invalidateErpResources } from '@erp-platform/api/useErpResource';
 import { EMPLOYEE_REF, LEAVE_STATUS_OPTIONS, LEAVE_TYPE_REF } from '../lib/leaveFields';
-import { LEAVE_TYPE_PRESETS, LEAVE_TYPE_STARTERS } from '../lib/hrPresets';
 
 /** Approving and cancelling leave move the employee's balance. */
 function movingBalances(fn: string) {
@@ -190,11 +189,18 @@ export const leaveTypesSurface = defineEntitySurface({
   allowCreate: true,
   allowEdit: true,
   allowDelete: true,
-  presets: LEAVE_TYPE_PRESETS,
-  starterTemplates: LEAVE_TYPE_STARTERS,
+  loadPresets: () => import('../lib/leavePresets').then((m) => m.LEAVE_TYPE_PRESETS),
+  loadStarterTemplates: () => import('../lib/leavePresets').then((m) => m.LEAVE_TYPE_STARTERS),
   fields: [
-    { key: 'name', label: 'Leave type', type: 'text', required: true, column: true },
-    { key: 'days_per_year', label: 'Days / year', type: 'number', column: true },
+    {
+      key: 'name',
+      label: 'Leave type',
+      type: 'text',
+      required: true,
+      column: true,
+      placeholder: 'Annual leave',
+    },
+    { key: 'days_per_year', label: 'Days / year', type: 'number', column: true, placeholder: '21' },
     {
       key: 'accrual_method',
       label: 'Accrual',
@@ -216,6 +222,7 @@ export const leaveTypesSurface = defineEntitySurface({
       column: false,
       defaultValue: 0,
       hint: '0: unused days lapse at the year end.',
+      placeholder: '5',
     },
     {
       key: 'leaving_payout',
@@ -237,7 +244,14 @@ export const leaveTypesSurface = defineEntitySurface({
       column: false,
       defaultValue: 0,
       hint: 'A request must start at least this many days ahead. HR can still book it at once.',
+      placeholder: '7',
     },
-    { key: 'description', label: 'Description', type: 'longtext', column: false },
+    {
+      key: 'description',
+      label: 'Description',
+      type: 'longtext',
+      column: false,
+      placeholder: 'Who can take it, and what they need to show.',
+    },
   ],
 });

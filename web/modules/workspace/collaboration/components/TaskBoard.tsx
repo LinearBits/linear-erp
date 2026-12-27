@@ -26,6 +26,7 @@ import { RecordCommentsPanel } from './RecordCommentsPanel';
 import { SubtaskManager } from './SubtaskManager';
 import { TaskCard } from './TaskCard';
 import { TaskList } from './TaskList';
+import { SaveAsTemplateButton } from './templates/TemplateButtons';
 import { TimeTracker } from './TimeTracker';
 
 type TaskSheetTab = 'discussion' | 'subtasks' | 'time';
@@ -234,6 +235,15 @@ export function TaskBoard({
             )}
             {sheetTab === 'time' && (
               <TimeTracker key={String(discussed.id)} taskId={String(discussed.id)} />
+            )}
+            {can('tasks:create') && (
+              <div className="border-t border-edge pt-3">
+                <SaveAsTemplateButton
+                  key={String(discussed.id)}
+                  kind="task"
+                  id={String(discussed.id)}
+                />
+              </div>
             )}
           </div>
         )}

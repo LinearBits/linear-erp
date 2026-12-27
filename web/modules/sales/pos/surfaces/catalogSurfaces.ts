@@ -1,5 +1,5 @@
 import { defineEntitySurface } from '@erp/kit/entity';
-import { RECEIPT_TEMPLATE_STARTERS } from '../lib/receiptStarters';
+import { IDLE_TIMEOUT_OPTIONS } from '../lib/formChoices';
 
 /**
  * The POS catalog rows people edit in the back office: registers, cash
@@ -20,6 +20,7 @@ export const registersSurface = defineEntitySurface({
   statusTabs: ['open', 'closed'],
   allowCreate: true,
   allowEdit: true,
+  loadPresets: () => import('../lib/tillPresets').then((m) => m.REGISTER_PRESETS),
   fields: [
     {
       key: 'name',
@@ -71,6 +72,7 @@ export const registersSurface = defineEntitySurface({
       type: 'money',
       column: false,
       hint: 'Suggested float when a till opens on this register.',
+      placeholder: '200',
     },
     {
       key: 'price_list_filter_mode',
@@ -111,6 +113,8 @@ export const cashReasonsSurface = defineEntitySurface({
   allowCreate: true,
   allowEdit: true,
   allowDelete: true,
+  loadStarterTemplates: () => import('../lib/tillPresets').then((m) => m.CASH_REASON_STARTERS),
+  loadPresets: () => import('../lib/tillPresets').then((m) => m.CASH_REASON_PRESETS),
   fields: [
     {
       key: 'label',
@@ -133,9 +137,22 @@ export const cashReasonsSurface = defineEntitySurface({
         { value: 'both', label: 'Both', tone: 'accent' },
       ],
     },
-    { key: 'description', label: 'Description', type: 'longtext', column: false },
+    {
+      key: 'description',
+      label: 'Description',
+      type: 'longtext',
+      column: false,
+      placeholder: 'Keep the receipt with the drawer count.',
+    },
     { key: 'is_active', label: 'Active', type: 'boolean', column: true, defaultValue: true },
-    { key: 'display_order', label: 'Order', type: 'integer', column: true, defaultValue: 0 },
+    {
+      key: 'display_order',
+      label: 'Order',
+      type: 'integer',
+      column: true,
+      defaultValue: 0,
+      placeholder: '10',
+    },
     { key: 'is_system', label: 'Built in', type: 'boolean', column: false, readOnly: true },
   ],
 });
@@ -154,7 +171,8 @@ export const receiptTemplatesSurface = defineEntitySurface({
   allowEdit: true,
   allowDelete: true,
   backendModules: ['sales'],
-  starterTemplates: RECEIPT_TEMPLATE_STARTERS,
+  loadStarterTemplates: () =>
+    import('../lib/receiptStarters').then((m) => m.RECEIPT_TEMPLATE_STARTERS),
   fields: [
     { key: 'name', label: 'Name', type: 'text', required: true, column: true },
     {
@@ -231,8 +249,16 @@ export const terminalConfigsSurface = defineEntitySurface({
   allowCreate: true,
   allowEdit: true,
   allowDelete: true,
+  loadPresets: () => import('../lib/tillPresets').then((m) => m.TERMINAL_PRESETS),
   fields: [
-    { key: 'config_name', label: 'Profile name', type: 'text', required: true, column: true },
+    {
+      key: 'config_name',
+      label: 'Profile name',
+      type: 'text',
+      required: true,
+      column: true,
+      placeholder: 'Front counter',
+    },
     {
       key: 'register_id',
       label: 'Register',
@@ -248,6 +274,7 @@ export const terminalConfigsSurface = defineEntitySurface({
       type: 'integer',
       column: true,
       defaultValue: 15,
+      suggestions: IDLE_TIMEOUT_OPTIONS,
     },
     { key: 'is_active', label: 'Active', type: 'boolean', column: true, defaultValue: true },
     { key: 'updated_at', label: 'Updated', type: 'datetime', column: true, readOnly: true },
@@ -267,6 +294,8 @@ export const modifierGroupsSurface = defineEntitySurface({
   allowCreate: true,
   allowEdit: true,
   allowDelete: true,
+  loadStarterTemplates: () => import('../lib/tillPresets').then((m) => m.MODIFIER_GROUP_STARTERS),
+  loadPresets: () => import('../lib/tillPresets').then((m) => m.MODIFIER_GROUP_PRESETS),
   fields: [
     {
       key: 'name',
@@ -289,9 +318,23 @@ export const modifierGroupsSurface = defineEntitySurface({
       ],
     },
     { key: 'required', label: 'Required', type: 'boolean', column: true, defaultValue: false },
-    { key: 'min_select', label: 'Min choices', type: 'integer', column: true, defaultValue: 0 },
-    { key: 'max_select', label: 'Max choices', type: 'integer', column: true },
-    { key: 'display_order', label: 'Order', type: 'integer', column: true, defaultValue: 0 },
+    {
+      key: 'min_select',
+      label: 'Min choices',
+      type: 'integer',
+      column: true,
+      defaultValue: 0,
+      placeholder: '1',
+    },
+    { key: 'max_select', label: 'Max choices', type: 'integer', column: true, placeholder: '3' },
+    {
+      key: 'display_order',
+      label: 'Order',
+      type: 'integer',
+      column: true,
+      defaultValue: 0,
+      placeholder: '10',
+    },
     { key: 'is_active', label: 'Active', type: 'boolean', column: true, defaultValue: true },
   ],
 });
@@ -309,6 +352,7 @@ export const modifierOptionsSurface = defineEntitySurface({
   allowCreate: true,
   allowEdit: true,
   allowDelete: true,
+  loadPresets: () => import('../lib/tillPresets').then((m) => m.MODIFIER_OPTION_PRESETS),
   fields: [
     {
       key: 'name',
@@ -333,8 +377,16 @@ export const modifierOptionsSurface = defineEntitySurface({
       type: 'money',
       column: true,
       defaultValue: 0,
+      placeholder: '5',
     },
-    { key: 'display_order', label: 'Order', type: 'integer', column: true, defaultValue: 0 },
+    {
+      key: 'display_order',
+      label: 'Order',
+      type: 'integer',
+      column: true,
+      defaultValue: 0,
+      placeholder: '10',
+    },
     { key: 'is_active', label: 'Active', type: 'boolean', column: true, defaultValue: true },
   ],
 });

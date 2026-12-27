@@ -227,6 +227,7 @@ export function EntityTablePage({
     screenModuleId: screen?.moduleId,
     linkedRecord: view.record,
     wantsNew: view.wantsNew,
+    wantedTemplate: view.wantedTemplate,
     mayCreate,
     setRecordParam: view.setRecord,
     clearNewParam: view.clearNew,

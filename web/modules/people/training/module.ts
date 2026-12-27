@@ -2,6 +2,7 @@ import { GraduationCapIcon, LayoutDashboardIcon } from 'lucide-react';
 import { callForRecord, saveStatus } from '@erp/components/entityActions';
 import { defineEntitySurface } from '@erp/kit/entity';
 import { defineModule } from '@linearbits/sdk';
+import { RENEWAL_MONTHS_OPTIONS } from './lib/formChoices';
 
 /** An enrollment changes while assigned or in progress; completed and cancelled are final. */
 const OPEN_ENROLLMENT = ['assigned', 'in_progress'];
@@ -61,9 +62,25 @@ export default defineModule({
           done: 'Course retired',
         },
       ],
+      loadStarterTemplates: () => import('./lib/trainingPresets').then((m) => m.COURSE_STARTERS),
+      loadPresets: () => import('./lib/trainingPresets').then((m) => m.COURSE_PRESETS),
       fields: [
-        { key: 'course_code', label: 'Code', type: 'text', required: true, column: true },
-        { key: 'name', label: 'Course', type: 'text', required: true, column: true },
+        {
+          key: 'course_code',
+          label: 'Code',
+          type: 'text',
+          required: true,
+          column: true,
+          placeholder: 'SAF-FIRE',
+        },
+        {
+          key: 'name',
+          label: 'Course',
+          type: 'text',
+          required: true,
+          column: true,
+          placeholder: 'Fire safety',
+        },
         {
           key: 'course_type',
           label: 'Type',
@@ -79,13 +96,14 @@ export default defineModule({
             { value: 'leadership', label: 'Leadership' },
           ],
         },
-        { key: 'duration_hours', label: 'Hours', type: 'number', column: true },
+        { key: 'duration_hours', label: 'Hours', type: 'number', column: true, placeholder: '2' },
         {
           key: 'renewal_months',
           label: 'Renew every (months)',
           type: 'integer',
           column: true,
           hint: 'Completion expires after this many months. Blank: never.',
+          suggestions: RENEWAL_MONTHS_OPTIONS,
         },
         {
           key: 'owner_employee_id',
@@ -106,7 +124,13 @@ export default defineModule({
             { value: 'retired', label: 'Retired', tone: 'warn' },
           ],
         },
-        { key: 'description', label: 'Description', type: 'longtext', column: false },
+        {
+          key: 'description',
+          label: 'Description',
+          type: 'longtext',
+          column: false,
+          placeholder: 'What people can do after this course.',
+        },
       ],
     }),
     defineEntitySurface({
@@ -149,6 +173,7 @@ export default defineModule({
         },
       ],
       // The server fixes an enrollment's employee and course.
+      loadPresets: () => import('./lib/trainingPresets').then((m) => m.TRAINING_ENROLLMENT_PRESETS),
       fields: [
         {
           key: 'employee_id',
@@ -175,6 +200,7 @@ export default defineModule({
           label: 'Enrolled on',
           type: 'date',
           column: true,
+          defaultFrom: 'today',
         },
         {
           key: 'due_date',
@@ -206,6 +232,7 @@ export default defineModule({
           label: 'Notes',
           type: 'longtext',
           column: false,
+          placeholder: 'Needs the course before working alone.',
         },
       ],
     }),

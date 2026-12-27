@@ -284,6 +284,7 @@ export default function OnlineOrderingPage() {
             <ErpGrid min="12rem">
               <Field label="Minutes to prepare" hint="The soonest an order for later can be ready.">
                 <TextInput
+                  placeholder="20"
                   type="number"
                   min="0"
                   max="600"

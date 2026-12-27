@@ -1,7 +1,7 @@
 import { defineEntitySurface } from '@erp/kit/entity';
 import { RELATIONSHIP_OPTIONS } from '@erp/kit/formDefaults';
 import { EMPLOYEE_REF } from '../lib/leaveFields';
-import { DEPARTMENT_STARTERS, EMPLOYEE_PRESETS } from '../lib/hrPresets';
+import { JOB_TITLE_OPTIONS } from '../lib/formChoices';
 
 const EMPLOYMENT_STATUS = [
   { value: 'active', label: 'Active', tone: 'good' },
@@ -32,10 +32,24 @@ export const employeesSurface = defineEntitySurface({
   searchFields: ['full_name', 'email', 'employee_number', 'job_title'],
   allowCreate: true,
   allowEdit: true,
-  presets: EMPLOYEE_PRESETS,
+  loadPresets: () => import('../lib/hrPresets').then((m) => m.EMPLOYEE_PRESETS),
   fields: [
-    { key: 'full_name', label: 'Name', type: 'text', required: true, column: true },
-    { key: 'job_title', label: 'Job title', type: 'text', column: true },
+    {
+      key: 'full_name',
+      label: 'Name',
+      type: 'text',
+      required: true,
+      column: true,
+      placeholder: 'Sara Kim',
+    },
+    {
+      key: 'job_title',
+      label: 'Job title',
+      type: 'text',
+      column: true,
+      placeholder: 'Shift supervisor',
+      suggestions: JOB_TITLE_OPTIONS,
+    },
     {
       key: 'department_id',
       label: 'Department',
@@ -43,7 +57,13 @@ export const employeesSurface = defineEntitySurface({
       refEntity: 'Department',
       column: true,
     },
-    { key: 'email', label: 'Work email', type: 'email', column: true },
+    {
+      key: 'email',
+      label: 'Work email',
+      type: 'email',
+      column: true,
+      placeholder: 'sara@example.com',
+    },
     {
       key: 'employment_status',
       label: 'Status',
@@ -59,6 +79,7 @@ export const employeesSurface = defineEntitySurface({
       type: 'text',
       column: false,
       hint: 'Leave blank to take the next number when automatic numbering is on.',
+      placeholder: 'E-0042',
     },
     { key: 'manager_id', label: 'Manager', type: 'ref', refEntity: 'Employee', column: false },
     {
@@ -75,10 +96,22 @@ export const employeesSurface = defineEntitySurface({
       type: 'date',
       column: false,
     },
-    { key: 'phone', label: 'Phone', type: 'phone', column: false },
-    { key: 'personal_email', label: 'Personal email', type: 'email', column: false },
+    { key: 'phone', label: 'Phone', type: 'phone', column: false, placeholder: '+1 555 010 0177' },
+    {
+      key: 'personal_email',
+      label: 'Personal email',
+      type: 'email',
+      column: false,
+      placeholder: 'sara.kim@example.com',
+    },
     { key: 'date_of_birth', label: 'Date of birth', type: 'date', column: false },
-    { key: 'nationality', label: 'Nationality', type: 'text', column: false },
+    {
+      key: 'nationality',
+      label: 'Nationality',
+      type: 'text',
+      column: false,
+      placeholder: 'Canadian',
+    },
     {
       key: 'gender',
       label: 'Gender',
@@ -89,9 +122,27 @@ export const employeesSurface = defineEntitySurface({
         { value: 'male', label: 'Male' },
       ],
     },
-    { key: 'address', label: 'Address', type: 'longtext', column: false },
-    { key: 'emergency_contact_name', label: 'Emergency contact', type: 'text', column: false },
-    { key: 'emergency_contact_phone', label: 'Emergency phone', type: 'phone', column: false },
+    {
+      key: 'address',
+      label: 'Address',
+      type: 'longtext',
+      column: false,
+      placeholder: '12 Garden Street, second floor',
+    },
+    {
+      key: 'emergency_contact_name',
+      label: 'Emergency contact',
+      type: 'text',
+      column: false,
+      placeholder: 'Daniel Kim',
+    },
+    {
+      key: 'emergency_contact_phone',
+      label: 'Emergency phone',
+      type: 'phone',
+      column: false,
+      placeholder: '+1 555 010 0178',
+    },
     {
       key: 'emergency_contact_relationship',
       label: 'Relationship',
@@ -138,6 +189,7 @@ export const employeesSurface = defineEntitySurface({
       type: 'money',
       column: false,
       hint: 'For monthly and annual pay.',
+      placeholder: '3000',
     },
     {
       key: 'hourly_rate',
@@ -145,6 +197,7 @@ export const employeesSurface = defineEntitySurface({
       type: 'money',
       column: false,
       hint: 'For hourly pay.',
+      placeholder: '15',
     },
     {
       key: 'overtime_pay',
@@ -168,8 +221,20 @@ export const employeesSurface = defineEntitySurface({
       column: false,
       hint: 'Goes on the social insurance return. Shown only to people who may view pay.',
     },
-    { key: 'bank_name', label: 'Bank', type: 'text', column: false },
-    { key: 'bank_account_number', label: 'Bank account / IBAN', type: 'text', column: false },
+    {
+      key: 'bank_name',
+      label: 'Bank',
+      type: 'text',
+      column: false,
+      placeholder: 'First National Bank',
+    },
+    {
+      key: 'bank_account_number',
+      label: 'Bank account / IBAN',
+      type: 'text',
+      column: false,
+      placeholder: '0012 3456 7890',
+    },
     {
       key: 'user_id',
       label: 'Login',
@@ -196,10 +261,17 @@ export const departmentsSurface = defineEntitySurface({
   allowCreate: true,
   allowEdit: true,
   allowDelete: true,
-  starterTemplates: DEPARTMENT_STARTERS,
+  loadStarterTemplates: () => import('../lib/hrPresets').then((m) => m.DEPARTMENT_STARTERS),
   fields: [
-    { key: 'name', label: 'Department', type: 'text', required: true, column: true },
-    { key: 'code', label: 'Code', type: 'text', column: true },
+    {
+      key: 'name',
+      label: 'Department',
+      type: 'text',
+      required: true,
+      column: true,
+      placeholder: 'Customer support',
+    },
+    { key: 'code', label: 'Code', type: 'text', column: true, placeholder: 'SUP' },
     {
       key: 'parent_department_id',
       label: 'Parent',
@@ -208,16 +280,23 @@ export const departmentsSurface = defineEntitySurface({
       column: true,
     },
     { key: 'manager_id', label: 'Manager', type: 'ref', refEntity: 'Employee', column: true },
-    { key: 'budget', label: 'Annual budget', type: 'money', column: true },
+    { key: 'budget', label: 'Annual budget', type: 'money', column: true, placeholder: '120000' },
     {
       key: 'cost_center',
       label: 'Cost center code',
       type: 'text',
       column: false,
       hint: 'A cost center from Finance. Pay and expenses of this department are booked to it.',
+      placeholder: 'SUP',
     },
     { key: 'is_active', label: 'Active', type: 'boolean', column: true, defaultValue: true },
-    { key: 'description', label: 'Description', type: 'longtext', column: false },
+    {
+      key: 'description',
+      label: 'Description',
+      type: 'longtext',
+      column: false,
+      placeholder: 'What this team looks after.',
+    },
   ],
 });
 
@@ -234,6 +313,7 @@ export const timeLogsSurface = defineEntitySurface({
   allowCreate: true,
   allowEdit: true,
   allowDelete: true,
+  loadPresets: () => import('../lib/timePresets').then((m) => m.TIME_LOG_PRESETS),
   fields: [
     { ...EMPLOYEE_REF, required: true, column: true },
     {
@@ -251,9 +331,16 @@ export const timeLogsSurface = defineEntitySurface({
       required: true,
       column: true,
       defaultValue: 8,
+      placeholder: '7.5',
     },
     { key: 'task_id', label: 'Task', type: 'ref', refEntity: 'Task', required: true, column: true },
-    { key: 'description', label: 'Work done', type: 'text', column: true },
+    {
+      key: 'description',
+      label: 'Work done',
+      type: 'text',
+      column: true,
+      placeholder: 'Set up the new shelves',
+    },
     { key: 'user_name', label: 'Logged by', type: 'text', column: false, readOnly: true },
   ],
 });
@@ -278,6 +365,7 @@ export const attendanceSurface = defineEntitySurface({
   allowCreate: true,
   allowEdit: true,
   allowDelete: true,
+  loadPresets: () => import('../lib/timePresets').then((m) => m.ATTENDANCE_PRESETS),
   fields: [
     { ...EMPLOYEE_REF, required: true, column: true },
     {
@@ -336,7 +424,13 @@ export const attendanceSurface = defineEntitySurface({
       readOnly: true,
       column: false,
     },
-    { key: 'notes', label: 'Notes', type: 'longtext', column: false },
+    {
+      key: 'notes',
+      label: 'Notes',
+      type: 'longtext',
+      column: false,
+      placeholder: 'Forgot to clock in. Times confirmed by the shift lead.',
+    },
     {
       key: 'timesheet_locked_id',
       label: 'Not on timesheet',
@@ -362,9 +456,18 @@ export const holidaysSurface = defineEntitySurface({
   allowCreate: true,
   allowEdit: true,
   allowDelete: true,
+  loadStarterTemplates: () => import('../lib/timePresets').then((m) => m.HOLIDAY_STARTERS),
+  loadPresets: () => import('../lib/timePresets').then((m) => m.HOLIDAY_PRESETS),
   fields: [
     { key: 'holiday_date', label: 'Date', type: 'date', required: true, column: true },
-    { key: 'name', label: 'Holiday', type: 'text', required: true, column: true },
+    {
+      key: 'name',
+      label: 'Holiday',
+      type: 'text',
+      required: true,
+      column: true,
+      placeholder: 'New Year’s Day',
+    },
     {
       key: 'repeats_yearly',
       label: 'Every year',
@@ -373,6 +476,12 @@ export const holidaysSurface = defineEntitySurface({
       defaultValue: false,
       hint: 'Same month and day each year from this date on.',
     },
-    { key: 'notes', label: 'Notes', type: 'longtext', column: false },
+    {
+      key: 'notes',
+      label: 'Notes',
+      type: 'longtext',
+      column: false,
+      placeholder: 'Shops close at 14:00 the day before.',
+    },
   ],
 });

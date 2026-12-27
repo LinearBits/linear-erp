@@ -102,6 +102,7 @@ export const BUILTIN_PARTIALS = [
 
 const HELPERS = [
   'barcode',
+  'code128',
   'default',
   'formatCurrency',
   'formatDate',

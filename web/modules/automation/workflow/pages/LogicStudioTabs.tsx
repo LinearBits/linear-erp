@@ -10,6 +10,7 @@ import type { WorkflowRevision } from '../lib/workflowApi';
 import { JsonBlock } from '../components/JsonBlock';
 import { ReadGate, type ReadState } from '../components/ReadGate';
 import { RevisionList } from '../components/RevisionList';
+import { SaveRuleTemplateButton } from '../components/SaveRuleTemplateButton';
 import { LogicRevisionDiffSheet } from './LogicRevisionDiffSheet';
 import { LogicScenarioRunner } from './LogicScenarioRunner';
 
@@ -133,6 +134,10 @@ export function SimulatorTab({
           count={templates.length}
           resetKeys={[ruleKey]}
           padded
+          actions={
+            mayEdit &&
+            ruleKey && <SaveRuleTemplateButton key={ruleKey} ruleKey={ruleKey} disabled={busy} />
+          }
         >
           <ErpStack tight>
             {templates.length > 0 && (
@@ -144,9 +149,7 @@ export function SimulatorTab({
                         {tpl.name}
                       </div>
                       {tpl.description && (
-                        <div className={cn(chromeText.xs, 'truncate text-ink3')}>
-                          {tpl.description}
-                        </div>
+                        <div className={cn(chromeText.xs, 'text-ink3')}>{tpl.description}</div>
                       )}
                     </div>
                     {!tpl.installable ? (

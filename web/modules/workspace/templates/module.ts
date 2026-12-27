@@ -1,11 +1,14 @@
-import { FileCode2Icon, LayoutTemplateIcon, LibraryIcon, PackageIcon } from 'lucide-react';
+import {
+  FileCode2Icon,
+  LayoutTemplateIcon,
+  LibraryIcon,
+  PackageIcon,
+  ScrollTextIcon,
+  SparklesIcon,
+} from 'lucide-react';
 import { defineEntitySurface, type ErpRecord } from '@erp/kit/entity';
 import { defineModule } from '@linearbits/sdk';
 import { updateEntity } from '@erp-platform/api/client';
-import {
-  DOCUMENT_STARTER_TEMPLATES,
-  DOCUMENT_TEMPLATE_PRESETS,
-} from './lib/starterDocumentTemplates';
 
 function makeDefault(record: ErpRecord) {
   const id = typeof record.id === 'string' ? record.id.trim() : '';
@@ -22,7 +25,7 @@ export default defineModule({
   id: 'templates',
   suite: 'automation',
   title: 'Templates',
-  description: 'The layouts invoices, quotations, sales orders and purchase orders print with.',
+  description: 'Layouts for printed documents, and letters to staff, customers and suppliers.',
   icon: LayoutTemplateIcon,
   category: 'Workspace',
   order: 30,
@@ -44,8 +47,10 @@ export default defineModule({
       allowEdit: true,
       allowDelete: true,
       invalidates: ['templates:'],
-      presets: DOCUMENT_TEMPLATE_PRESETS,
-      starterTemplates: DOCUMENT_STARTER_TEMPLATES,
+      loadPresets: () =>
+        import('./lib/starterDocumentTemplates').then((m) => m.DOCUMENT_TEMPLATE_PRESETS),
+      loadStarterTemplates: () =>
+        import('./lib/starterDocumentTemplates').then((m) => m.DOCUMENT_STARTER_TEMPLATES),
       fields: [
         { key: 'name', label: 'Template', type: 'text', required: true, column: true },
         {
@@ -116,6 +121,12 @@ export default defineModule({
   ],
   pages: [
     {
+      path: 'start',
+      title: 'Start from a template',
+      icon: SparklesIcon,
+      load: () => import('./pages/StartFromTemplatePage'),
+    },
+    {
       path: 'designer',
       title: 'Designer',
       permission: 'templates:view',
@@ -128,6 +139,13 @@ export default defineModule({
       permission: 'templates:view',
       icon: LibraryIcon,
       load: () => import('./pages/TemplateCatalogPage'),
+    },
+    {
+      path: 'letters',
+      title: 'Letters',
+      permission: 'templates:view',
+      icon: ScrollTextIcon,
+      load: () => import('./pages/LettersPage'),
     },
     {
       path: 'packs',

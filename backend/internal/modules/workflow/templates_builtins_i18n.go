@@ -55,6 +55,16 @@ func templateTexts(tpl *wftypes.WorkflowTemplate) []string {
 	return out
 }
 
+// builtinArabicText is the Arabic of a built-in template's text.
+func builtinArabicText(text string) (string, bool) {
+	for _, texts := range []map[string]string{builtinTemplateTextsAr, shopTemplateTextsAr, supplyTemplateTextsAr, officeTemplateTextsAr} {
+		if translated, ok := texts[text]; ok {
+			return translated, true
+		}
+	}
+	return "", false
+}
+
 // localizedTemplate returns the template in the language asked for: a copy
 // with its description, step names and step texts translated, or tpl itself
 // for English and for a template that is not a built-in (a company's own
@@ -65,7 +75,7 @@ func localizedTemplate(tpl *wftypes.WorkflowTemplate, language string) *wftypes.
 		return tpl
 	}
 	translate := func(text string) string {
-		if translated, ok := builtinTemplateTextsAr[text]; ok {
+		if translated, ok := builtinArabicText(text); ok {
 			return translated
 		}
 		return text

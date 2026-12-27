@@ -216,6 +216,7 @@ export function PayTaxReturnSheet({
           error={errorOf('reference')}
         >
           <TextInput
+            placeholder="TRF-20418"
             value={draft.reference}
             maxLength={120}
             autoComplete="off"

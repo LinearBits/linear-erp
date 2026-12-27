@@ -49,6 +49,7 @@ vi.mock('@erp-platform/api/client', () => ({
 }));
 vi.mock('@erp/hooks/useErpSession', () => ({
   useErpCan: () => () => true,
+  useErpCompany: () => ({ id: 'co-1', name: 'Linear', currency: 'USD' }),
   useErpCurrency: () => 'USD',
 }));
 vi.mock('@erp/components/ErpPage', () => ({

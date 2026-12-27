@@ -66,6 +66,7 @@ export function StepSheet({
           error={error}
         >
           <TextArea
+            placeholder="The return window ended last month."
             value={reason}
             rows={3}
             autoFocus

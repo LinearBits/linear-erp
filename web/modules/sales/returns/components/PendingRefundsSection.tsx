@@ -283,7 +283,12 @@ export function PendingRefundsSection({
             />
           </Field>
           <Field label="Notes">
-            <TextArea rows={2} value={manualNote} onChange={(e) => setManualNote(e.target.value)} />
+            <TextArea
+              placeholder="Sent to the card used for the sale."
+              rows={2}
+              value={manualNote}
+              onChange={(e) => setManualNote(e.target.value)}
+            />
           </Field>
           <div className="flex justify-end gap-2">
             <Btn variant="ghost" type="button" disabled={busy} onClick={() => guard(close)}>

@@ -1,53 +1,9 @@
 import { BadgeCheckIcon, LayoutDashboardIcon } from 'lucide-react';
-import { defineEntitySurface, type ErpFormPreset } from '@erp/kit/entity';
+import { defineEntitySurface } from '@erp/kit/entity';
 import { defineModule } from '@linearbits/sdk';
 import { MEMBER_ACTIONS } from './lib/actions';
 import { BENEFIT_ROWS } from './lib/benefitRows';
-
-const TIER_PRESETS: readonly ErpFormPreset[] = [
-  {
-    id: 'silver',
-    label: 'Silver',
-    description: 'Entry loyalty tier with 5% discount at 500 points.',
-    values: {
-      name: 'Silver',
-      tier_code: 'SILVER',
-      points_required: 500,
-      discount_percent: 5,
-      period_months: 12,
-      status: 'active',
-      benefits: ['5% member discount', 'Birthday reward'],
-    },
-  },
-  {
-    id: 'gold',
-    label: 'Gold',
-    description: 'Mid-tier membership with 10% discount at 2,000 points.',
-    values: {
-      name: 'Gold',
-      tier_code: 'GOLD',
-      points_required: 2000,
-      discount_percent: 10,
-      period_months: 12,
-      status: 'active',
-      benefits: ['10% member discount', 'Priority support', 'Early sale access'],
-    },
-  },
-  {
-    id: 'platinum',
-    label: 'Platinum',
-    description: 'Top VIP membership with 15% discount at 5,000 points.',
-    values: {
-      name: 'Platinum',
-      tier_code: 'PLATINUM',
-      points_required: 5000,
-      discount_percent: 15,
-      period_months: 12,
-      status: 'active',
-      benefits: ['15% VIP discount', 'Complimentary delivery', 'Dedicated account concierge'],
-    },
-  },
-];
+import { MEMBERSHIP_MONTHS_OPTIONS } from './lib/formChoices';
 
 /**
  * Memberships (backend module `memberships`; linear-erp `Members` and
@@ -101,6 +57,7 @@ export default defineModule({
       allowEdit: true,
       allowDelete: true,
       actions: MEMBER_ACTIONS,
+      loadPresets: () => import('./lib/membershipPresets').then((m) => m.MEMBER_PRESETS),
       fields: [
         {
           key: 'member_number',
@@ -125,7 +82,7 @@ export default defineModule({
           autoSelect: 'sole',
           column: true,
         },
-        { key: 'joined_at', label: 'Joined', type: 'date', column: true },
+        { key: 'joined_at', label: 'Joined', type: 'date', column: true, defaultFrom: 'today' },
         {
           key: 'expires_at',
           label: 'Expires',
@@ -153,10 +110,34 @@ export default defineModule({
           column: false,
           readOnly: true,
         },
-        { key: 'name', label: 'Name on the card', type: 'text', column: false },
-        { key: 'email', label: 'Email', type: 'email', column: false },
-        { key: 'phone', label: 'Phone', type: 'phone', column: false },
-        { key: 'description', label: 'Notes', type: 'longtext', column: false },
+        {
+          key: 'name',
+          label: 'Name on the card',
+          type: 'text',
+          column: false,
+          placeholder: 'Lina Haddad',
+        },
+        {
+          key: 'email',
+          label: 'Email',
+          type: 'email',
+          column: false,
+          placeholder: 'lina@example.com',
+        },
+        {
+          key: 'phone',
+          label: 'Phone',
+          type: 'phone',
+          column: false,
+          placeholder: '+1 555 010 0199',
+        },
+        {
+          key: 'description',
+          label: 'Notes',
+          type: 'longtext',
+          column: false,
+          placeholder: 'Joined at the spring fair.',
+        },
       ],
     }),
     defineEntitySurface({
@@ -175,7 +156,8 @@ export default defineModule({
       allowCreate: true,
       allowEdit: true,
       allowDelete: true,
-      presets: TIER_PRESETS,
+      loadPresets: () => import('./lib/membershipPresets').then((m) => m.TIER_PRESETS),
+      loadStarterTemplates: () => import('./lib/membershipPresets').then((m) => m.TIER_STARTERS),
       fields: [
         {
           key: 'name',
@@ -193,6 +175,7 @@ export default defineModule({
           column: true,
           defaultValue: 0,
           hint: 'Points a customer earned in all. They move a member up when that is on in Settings, Memberships.',
+          placeholder: '2000',
         },
         {
           key: 'discount_percent',
@@ -201,6 +184,7 @@ export default defineModule({
           column: true,
           defaultValue: 0,
           hint: '0 to 100.',
+          placeholder: '10',
         },
         {
           key: 'price',
@@ -208,6 +192,7 @@ export default defineModule({
           type: 'money',
           column: true,
           hint: 'What one period costs, before tax. Empty or 0 is free.',
+          placeholder: '30',
         },
         {
           key: 'period_months',
@@ -215,6 +200,7 @@ export default defineModule({
           type: 'number',
           column: false,
           hint: '1 to 120. Without it this tier is not sold or renewed, only given by hand.',
+          suggestions: MEMBERSHIP_MONTHS_OPTIONS,
         },
         {
           key: 'product_id',
@@ -235,7 +221,13 @@ export default defineModule({
             { value: 'inactive', label: 'Inactive', tone: 'neutral' },
           ],
         },
-        { key: 'description', label: 'Description', type: 'longtext', column: false },
+        {
+          key: 'description',
+          label: 'Description',
+          type: 'longtext',
+          column: false,
+          placeholder: 'Loyal customers. Checked once a year.',
+        },
         {
           key: 'benefits',
           label: 'Benefits',

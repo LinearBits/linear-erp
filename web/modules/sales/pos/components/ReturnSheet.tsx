@@ -468,6 +468,7 @@ export function ReturnSheet({
             />
             <Field label="Reason" required error={fields.errorOf('reason')}>
               <TextInput
+                placeholder="Wrong size"
                 list={reasonList}
                 value={reason}
                 onChange={(e) => setReason(e.target.value)}
@@ -500,7 +501,11 @@ export function ReturnSheet({
               />
             )}
             <Field label="Notes">
-              <TextInput value={notes} onChange={(e) => setNotes(e.target.value)} />
+              <TextInput
+                placeholder="Tags still on, box opened."
+                value={notes}
+                onChange={(e) => setNotes(e.target.value)}
+              />
             </Field>
             {windowToken && preview.data?.valid && (
               <p role="status" className={cn(chromeText.sm, 'text-ink')}>

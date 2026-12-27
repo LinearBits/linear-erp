@@ -149,7 +149,7 @@ function EditableLine({
         <TextInput
           value={line.description}
           onChange={(e) => model.update(line.id, { description: e.target.value })}
-          placeholder="Item description"
+          placeholder={requiresProduct ? 'As in the catalog' : 'On-site installation'}
           required={!requiresProduct && !line.productId}
         />
       </Field>

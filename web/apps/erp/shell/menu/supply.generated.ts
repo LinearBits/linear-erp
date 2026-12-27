@@ -109,6 +109,7 @@ const menus: readonly ErpModuleMenu[] = [
         title: 'Suppliers',
         description: 'Who you buy from, on what terms, and what you owe them.',
         noun: 'Supplier',
+        entity: 'Vendor',
         resource: 'vendor',
         allowCreate: true,
       },
@@ -117,6 +118,7 @@ const menus: readonly ErpModuleMenu[] = [
         title: 'Purchase orders',
         description: 'Orders placed with suppliers, from draft through approval to received.',
         noun: 'Purchase order',
+        entity: 'PurchaseOrder',
         resource: 'purchaseorder',
         createPage: 'new-order',
       },
@@ -125,6 +127,7 @@ const menus: readonly ErpModuleMenu[] = [
         title: 'Supplier contracts',
         description: 'Agreed supplier terms: dates and minimum order commitments.',
         noun: 'Supplier contract',
+        entity: 'VendorContract',
         resource: 'vendorcontracts',
         allowCreate: true,
       },
@@ -134,6 +137,7 @@ const menus: readonly ErpModuleMenu[] = [
         description:
           'What each supplier charges. New order lines take the price for their quantity and day.',
         noun: 'Supplier price',
+        entity: 'VendorItem',
         resource: 'purchaseorder',
         allowCreate: true,
       },
@@ -143,6 +147,7 @@ const menus: readonly ErpModuleMenu[] = [
         description:
           'What people asked for. Anyone in the shop asks; a buyer turns the request into orders.',
         noun: 'Purchase request',
+        entity: 'PurchaseRequest',
         resource: 'purchaserequest',
         createPage: 'new-request',
       },
@@ -152,6 +157,7 @@ const menus: readonly ErpModuleMenu[] = [
         description:
           'Price requests sent to suppliers, with their lines. Award one from the quotations it received.',
         noun: 'RFQ',
+        entity: 'RFQ',
         resource: 'rfq',
         createPage: 'new-rfq',
       },
@@ -160,6 +166,7 @@ const menus: readonly ErpModuleMenu[] = [
         title: 'Supplier quotations',
         description: 'The quotes suppliers sent back for an RFQ, and which one was awarded.',
         noun: 'Supplier quotation',
+        entity: 'VendorQuotation',
         resource: 'vendorquotation',
       },
     ],
@@ -319,6 +326,7 @@ const menus: readonly ErpModuleMenu[] = [
         title: 'Stock on hand',
         description: 'What each warehouse holds of each item, less what open orders have reserved.',
         noun: 'Stock level',
+        entity: 'StockLevel',
         resource: 'stocklevel',
         group: 'Records',
       },
@@ -328,6 +336,7 @@ const menus: readonly ErpModuleMenu[] = [
         description:
           'The stock ledger: every receipt, sale, return, transfer, and adjustment, newest first.',
         noun: 'Movement',
+        entity: 'StockMovement',
         resource: 'stockmovement',
         group: 'Records',
       },
@@ -337,6 +346,7 @@ const menus: readonly ErpModuleMenu[] = [
         description:
           'Stock added or written off by hand, made on the Adjust stock page. Above your limit an adjustment waits in Approvals; a posted one is corrected by another.',
         noun: 'Adjustment',
+        entity: 'StockAdjustment',
         resource: 'stockadjustment',
         group: 'Operations',
       },
@@ -346,6 +356,7 @@ const menus: readonly ErpModuleMenu[] = [
         description:
           'When each warehouse is low on an item, how much it wants at most, and the shelf it keeps it on. An item not listed follows its own reorder level.',
         noun: 'Level',
+        entity: 'ProductWarehouseSetting',
         resource: 'stocklevel',
         allowCreate: true,
         group: 'Records',
@@ -356,6 +367,7 @@ const menus: readonly ErpModuleMenu[] = [
         description:
           'Stock moving between warehouses: shipped out of one, received into the other.',
         noun: 'Transfer',
+        entity: 'StockTransfer',
         resource: 'stocktransfer',
         createPage: 'new-transfer',
         group: 'Operations',
@@ -365,6 +377,7 @@ const menus: readonly ErpModuleMenu[] = [
         title: 'Transfer lines',
         description: 'Line-by-line quantities shipped and received across stock transfers.',
         noun: 'Transfer line',
+        entity: 'StockTransferItem',
         resource: 'stocktransferitem',
         allowCreate: false,
         group: 'Operations',
@@ -375,6 +388,7 @@ const menus: readonly ErpModuleMenu[] = [
         description:
           'Soft stock holds placed by open carts, draft transfers, or manual reservations.',
         noun: 'Reservation',
+        entity: 'StockReservation',
         resource: 'stockreservation',
         group: 'Records',
       },
@@ -384,6 +398,7 @@ const menus: readonly ErpModuleMenu[] = [
         description:
           'Physical counts of a warehouse, counted by one person or several. Approving a finished count posts its differences to stock.',
         noun: 'Stock count',
+        entity: 'StockCount',
         resource: 'stockcount',
         createPage: 'count',
         group: 'Operations',
@@ -393,6 +408,7 @@ const menus: readonly ErpModuleMenu[] = [
         title: 'Warehouses',
         description: 'Where stock is kept: warehouses, branches, shops, and transit points.',
         noun: 'Warehouse',
+        entity: 'Warehouse',
         resource: 'warehouse',
         allowCreate: true,
         group: 'Setup',
@@ -403,6 +419,7 @@ const menus: readonly ErpModuleMenu[] = [
         description:
           'Deliveries received against purchase orders. Receiving an order writes its receipt and posts the stock.',
         noun: 'Goods receipt',
+        entity: 'GoodsReceipt',
         resource: 'goodsreceipt',
         group: 'Receiving',
       },
@@ -412,6 +429,7 @@ const menus: readonly ErpModuleMenu[] = [
         description:
           'Lots recorded by goods receipts, with what is left and when they expire. Trace one to see who sent it and who received it.',
         noun: 'Batch',
+        entity: 'Batch',
         resource: 'batch',
         group: 'Traceability',
       },
@@ -421,6 +439,7 @@ const menus: readonly ErpModuleMenu[] = [
         description:
           'Individual units recorded by receipts and followed through sales and returns. Notes and warranty dates are editable.',
         noun: 'Serial number',
+        entity: 'SerialNumber',
         resource: 'serialnumber',
         group: 'Traceability',
       },

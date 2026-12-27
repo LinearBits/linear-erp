@@ -8,7 +8,7 @@ import (
 	"testing"
 )
 
-var templateVariable = regexp.MustCompile(`\{\{[^}]*\}\}`)
+var templateVariable = regexp.MustCompile(`\{\{[^}]*\}\}|\[\[[a-z_]+\]\]`)
 
 func variablesOf(text string) []string {
 	found := templateVariable.FindAllString(text, -1)
@@ -21,9 +21,10 @@ func variablesOf(text string) []string {
 // in the same record fields.
 func TestBuiltinTemplatesAreWrittenInArabic(t *testing.T) {
 	var missing []string
-	for _, tpl := range builtinTemplates() {
+	for _, spec := range builtinTemplateSpecs() {
+		tpl := templateSource(spec)
 		for _, text := range templateTexts(&tpl) {
-			arabic, ok := builtinTemplateTextsAr[text]
+			arabic, ok := builtinArabicText(text)
 			if !ok || strings.TrimSpace(arabic) == "" {
 				if !slices.Contains(missing, text) {
 					missing = append(missing, text)
@@ -31,7 +32,7 @@ func TestBuiltinTemplatesAreWrittenInArabic(t *testing.T) {
 				continue
 			}
 			if !slices.Equal(variablesOf(text), variablesOf(arabic)) {
-				t.Errorf("%s: the Arabic of %q names other variables: %v, want %v", tpl.ID, text, variablesOf(arabic), variablesOf(text))
+				t.Errorf("%s: the Arabic of %q names other variables or settings: %v, want %v", tpl.ID, text, variablesOf(arabic), variablesOf(text))
 			}
 		}
 	}

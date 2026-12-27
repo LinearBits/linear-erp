@@ -107,6 +107,7 @@ export const loansSurface = defineEntitySurface({
   allowDelete: true,
   deletableIn: REQUESTED,
   actions: LOAN_ACTIONS,
+  loadPresets: () => import('../lib/payrollPresets').then((m) => m.LOAN_PRESETS),
   fields: [
     {
       key: 'employee_id',
@@ -134,6 +135,7 @@ export const loansSurface = defineEntitySurface({
       editableIn: REQUESTED,
       required: true,
       column: true,
+      placeholder: '1200',
     },
     {
       key: 'outstanding',
@@ -149,6 +151,7 @@ export const loansSurface = defineEntitySurface({
       editableIn: REQUESTED,
       column: true,
       hint: 'Leave it blank to take all of it from one pay.',
+      placeholder: '200',
     },
     {
       key: 'first_deduction_date',
@@ -167,6 +170,7 @@ export const loansSurface = defineEntitySurface({
       type: 'longtext',
       editableIn: REQUESTED,
       column: false,
+      placeholder: 'Advance on the pay for March',
     },
     { key: 'decision_note', label: 'Decision note', type: 'text', column: false, readOnly: true },
     { key: 'paid_out_on', label: 'Paid out on', type: 'date', column: false, readOnly: true },

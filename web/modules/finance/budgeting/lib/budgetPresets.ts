@@ -1,0 +1,203 @@
+import type { ErpFormPreset } from '@erp/kit/entity';
+
+export const BUDGET_PRESETS: readonly ErpFormPreset[] = [
+  {
+    id: 'operating-this-year',
+    label: 'Running costs, this year',
+    category: 'This year',
+    description: 'Rent, pay, utilities and everything daily.',
+    values: { name: 'Running costs {{@year}}', fiscal_year: '@year' },
+  },
+  {
+    id: 'marketing-this-year',
+    label: 'Marketing, this year',
+    category: 'This year',
+    description: 'Ads, events, samples and design.',
+    values: { name: 'Marketing {{@year}}', fiscal_year: '@year' },
+  },
+  {
+    id: 'second-look',
+    label: 'Second look at this year',
+    category: 'This year',
+    description: 'A new plan beside the first one, so you can compare.',
+    values: { name: 'Updated plan {{@month}}', fiscal_year: '@year' },
+  },
+  {
+    id: 'operating-next-year',
+    label: 'Running costs, next year',
+    category: 'Next year',
+    description: 'Start with this year and change what will differ.',
+    values: { name: 'Running costs {{@year+1y}}', fiscal_year: '@year+1y' },
+  },
+  {
+    id: 'investment-next-year',
+    label: 'Big purchases, next year',
+    category: 'Next year',
+    description: 'Machines, vehicles, fittings and computers.',
+    values: { name: 'Big purchases {{@year+1y}}', fiscal_year: '@year+1y' },
+  },
+];
+
+export const BUDGET_LINE_PRESETS: readonly ErpFormPreset[] = [
+  {
+    id: 'whole-year',
+    label: 'One amount for the year',
+    category: 'Period',
+    description: 'January to December.',
+    values: { period_start: '@yearStart', period_end: '@yearEnd' },
+  },
+  {
+    id: 'this-month',
+    label: 'This month',
+    category: 'Period',
+    description: 'Shows in this month of the planner.',
+    values: { period_start: '@monthStart', period_end: '@monthEnd' },
+  },
+  {
+    id: 'next-month',
+    label: 'Next month',
+    category: 'Period',
+    description: 'Shows in next month of the planner.',
+    values: { period_start: '@monthStart+1m', period_end: '@monthEnd+1m' },
+  },
+  {
+    id: 'this-quarter',
+    label: 'This quarter',
+    category: 'Period',
+    description: 'Three months together.',
+    values: { period_start: '@quarterStart', period_end: '@quarterEnd' },
+  },
+  {
+    id: 'rent',
+    label: 'Rent',
+    category: 'Common costs',
+    description: 'Known ahead and the same all year.',
+    values: {
+      name: 'Rent',
+      period_start: '@yearStart',
+      period_end: '@yearEnd',
+      description: 'Monthly rent times 12. Rises in:',
+    },
+  },
+  {
+    id: 'pay',
+    label: 'Pay and insurance',
+    category: 'Common costs',
+    description: 'Include bonuses and people you plan to hire.',
+    values: {
+      name: 'Pay and social insurance',
+      period_start: '@yearStart',
+      period_end: '@yearEnd',
+      description: 'People now:\nPeople to hire and when:\nRaises:',
+    },
+  },
+  {
+    id: 'ads',
+    label: 'Advertising',
+    category: 'Common costs',
+    description: 'Busy months cost more. Split it by month if you can.',
+    values: {
+      name: 'Advertising',
+      period_start: '@yearStart',
+      period_end: '@yearEnd',
+      description: 'Busy months:\nMain channels:',
+    },
+  },
+  {
+    id: 'reserve',
+    label: 'Reserve for surprises',
+    category: 'Common costs',
+    description: 'Many companies keep 5% to 10% of all costs.',
+    values: {
+      name: 'Reserve',
+      period_start: '@yearStart',
+      period_end: '@yearEnd',
+      description: 'Used only with approval from:',
+    },
+  },
+];
+
+export const FORECAST_PRESETS: readonly ErpFormPreset[] = [
+  {
+    id: 'automatic',
+    label: 'Let the system choose',
+    category: 'Start here',
+    description: 'Tries every method on your history and keeps the best one.',
+    values: {
+      model_type: 'auto',
+      period: 'month',
+      history_periods: 12,
+      horizon_periods: 3,
+      coverage_percent: 80,
+    },
+  },
+  {
+    id: 'weekly-fresh',
+    label: 'Fresh goods, week by week',
+    category: 'Fast sellers',
+    description: 'Learns from 26 weeks and plans the next 4.',
+    values: {
+      model_type: 'auto',
+      period: 'week',
+      history_periods: 26,
+      horizon_periods: 4,
+      coverage_percent: 90,
+    },
+  },
+  {
+    id: 'growing',
+    label: 'Growing or shrinking product',
+    category: 'Fast sellers',
+    description: 'Follows a trend up or down.',
+    values: {
+      model_type: 'holt_linear',
+      period: 'month',
+      history_periods: 12,
+      horizon_periods: 3,
+      smoothing_alpha: 0.4,
+      smoothing_beta: 0.2,
+      coverage_percent: 80,
+    },
+  },
+  {
+    id: 'seasonal',
+    label: 'Seasonal product',
+    category: 'Special cases',
+    description: 'Needs at least two full years of sales.',
+    values: {
+      model_type: 'holt_winters',
+      period: 'month',
+      history_periods: 36,
+      horizon_periods: 6,
+      season_length: 12,
+      coverage_percent: 80,
+    },
+  },
+  {
+    id: 'slow-mover',
+    label: 'Sells now and then',
+    category: 'Special cases',
+    description: 'For spare parts and items that skip months.',
+    values: {
+      model_type: 'croston',
+      period: 'month',
+      history_periods: 24,
+      horizon_periods: 3,
+      coverage_percent: 80,
+    },
+  },
+  {
+    id: 'new-product',
+    label: 'New product, short history',
+    category: 'Special cases',
+    description: 'A plain average of the last three months.',
+    values: {
+      model_type: 'moving_average',
+      period: 'month',
+      history_periods: 6,
+      horizon_periods: 2,
+      smoothing_window: 3,
+      coverage_percent: 80,
+    },
+  },
+];

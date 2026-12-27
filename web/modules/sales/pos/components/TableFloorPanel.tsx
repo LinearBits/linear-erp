@@ -108,6 +108,7 @@ export function TableFloorPanel({
           }
         >
           <TextInput
+            placeholder="4"
             inputMode="numeric"
             value={guestCount}
             onChange={(e) => setGuestCount(e.target.value)}

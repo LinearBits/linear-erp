@@ -1,5 +1,8 @@
 import { CheckIcon, PlusIcon } from 'lucide-react';
 import { chromeText, cn, focusRing } from '@linearbits/sdk/ui';
+import { TextTemplateBar } from '@erp/components/templates/TextTemplateBar';
+import { useTemplateFacts } from '@erp/components/templates/useTemplateFacts';
+import { TERM_CATEGORIES, TERM_PARTS, TERM_TEMPLATES, TERM_VARIABLES } from '../lib/documentTerms';
 
 export interface DocumentTextTemplate {
   readonly id: string;
@@ -7,11 +10,7 @@ export interface DocumentTextTemplate {
   readonly text: string;
 }
 
-/**
- * Standard commercial terms snippets ported from archived linear-erp
- * `DocumentTextTemplates.tsx`. Clicking a pill appends the clause once into
- * the document notes/terms textarea so sales reps never retype boilerplate.
- */
+/** The terms that need no answer: one press adds the clause, once. */
 export const SALES_DOCUMENT_TEMPLATES: readonly DocumentTextTemplate[] = [
   {
     id: 'validity',
@@ -67,8 +66,9 @@ export function DocumentTextTemplates({
   readonly onChange: (next: string) => void;
   readonly templates?: readonly DocumentTextTemplate[] | undefined;
 }) {
+  const { facts, currency } = useTemplateFacts();
   return (
-    <div className="flex flex-col gap-1" role="group" aria-label="Insert standard terms">
+    <div className="flex flex-col gap-1.5" role="group" aria-label="Insert standard terms">
       <span className={cn(chromeText.xs, 'text-ink3')}>Quick terms</span>
       <div className="flex flex-wrap gap-1">
         {templates.map((tpl) => {
@@ -106,6 +106,20 @@ export function DocumentTextTemplates({
           );
         })}
       </div>
+      <TextTemplateBar
+        surface="sales-terms"
+        label="More terms"
+        builtIn={TERM_TEMPLATES}
+        parts={TERM_PARTS}
+        categories={TERM_CATEGORIES}
+        variables={TERM_VARIABLES}
+        facts={facts}
+        factsLabel="From your company"
+        currency={currency}
+        current={{ text: value }}
+        useLabel="Add these terms"
+        onUse={(next) => onChange(next['text'] ?? '')}
+      />
     </div>
   );
 }

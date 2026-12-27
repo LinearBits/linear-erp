@@ -415,7 +415,12 @@ export default function BankSignOffPage() {
             {can('journalentry:create') && (
               <ErpSection title="Notes" padded collapsible={false}>
                 <Field label="Notes for whoever reads this later">
-                  <TextArea rows={2} value={notes} onChange={(e) => setNotes(e.target.value)} />
+                  <TextArea
+                    placeholder="One check from last month is still not cashed."
+                    rows={2}
+                    value={notes}
+                    onChange={(e) => setNotes(e.target.value)}
+                  />
                 </Field>
               </ErpSection>
             )}

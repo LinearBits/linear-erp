@@ -5,6 +5,7 @@ import {
   CheckIcon,
   FilePlus2Icon,
   LayoutDashboardIcon,
+  LayoutTemplateIcon,
   MoveIcon,
   PackagePlusIcon,
   Settings2Icon,
@@ -44,6 +45,7 @@ import {
 } from '../lib/dashboardData';
 import { visibleWidgets } from '../lib/dashboardLayout';
 import { salesReportLink } from '../lib/dashboardWidgets';
+import { DashboardTemplatesDialog } from '../components/DashboardTemplatesDialog';
 import { CustomWidgetsSection } from '../components/CustomWidgetsSection';
 import type { SalesContext } from '../components/SalesWidgets';
 import { WidgetBoard } from '../components/WidgetBoard';
@@ -56,7 +58,7 @@ import { useModuleOn } from '../hooks/useModuleOn';
 import { erpModulePath } from '@erp/erpPaths';
 
 const PERIOD_VALUES = DASHBOARD_PERIODS.map((p) => p.value);
-const ARRANGE_FLAGS = ['0', '1'] as const;
+const FLAGS = ['0', '1'] as const;
 
 function LoadingBody({ figures }: { readonly figures: boolean }) {
   return (
@@ -72,9 +74,11 @@ function LoadingBody({ figures }: { readonly figures: boolean }) {
 
 function EmptyBoard({
   onCustomise,
+  onTemplates,
   customiseRef,
 }: {
   readonly onCustomise: () => void;
+  readonly onTemplates: () => void;
   readonly customiseRef: RefObject<HTMLButtonElement | null>;
 }) {
   return (
@@ -82,11 +86,14 @@ function EmptyBoard({
       className="py-6"
       illustration="empty-board"
       title="Your dashboard is empty"
-      hint="Every widget is hidden. Pick the ones you want back."
+      hint="Every widget is hidden. Pick the ones you want back, or start from a template."
       action={
-        <Btn ref={customiseRef} variant="primary" onClick={onCustomise}>
-          Customize
-        </Btn>
+        <div className="flex flex-wrap justify-center gap-2">
+          <Btn ref={customiseRef} variant="primary" onClick={onCustomise}>
+            Customize
+          </Btn>
+          <Btn onClick={onTemplates}>Use a template</Btn>
+        </div>
       }
     />
   );
@@ -116,11 +123,9 @@ export default function DashboardPage() {
     DEFAULT_DASHBOARD_PERIOD,
     { allowed: PERIOD_VALUES },
   );
-  const [arrangeFlag, setArrangeFlag] = useQueryParam<(typeof ARRANGE_FLAGS)[number]>(
-    'arrange',
-    '0',
-    { allowed: ARRANGE_FLAGS },
-  );
+  const [arrangeFlag, setArrangeFlag] = useQueryParam<(typeof FLAGS)[number]>('arrange', '0', {
+    allowed: FLAGS,
+  });
   const currency = useErpCurrency();
   const session = useErpSession();
   const bootstrap = useErpBootstrap();
@@ -131,6 +136,18 @@ export default function DashboardPage() {
   const display = useDashboardDisplay();
   const [layout, updateLayout] = useDashboardLayout();
   const [customising, setCustomising] = useState(false);
+  const [templating, setTemplating] = useState(false);
+  const templatesRef = useRef<HTMLButtonElement>(null);
+  const [templatesLink, setTemplatesLink] = useQueryParam<(typeof FLAGS)[number]>(
+    'templates',
+    '0',
+    { allowed: FLAGS },
+  );
+  useEffect(() => {
+    if (templatesLink !== '1') return;
+    setTemplating(true);
+    setTemplatesLink(null);
+  }, [templatesLink, setTemplatesLink]);
   const [live, setLive] = useState(false);
   const shown = visibleWidgets(layout);
   const arranging = arrangeFlag === '1' && shown.length > 0;
@@ -258,7 +275,13 @@ export default function DashboardPage() {
 
   let body: ReactNode;
   if (shown.length === 0) {
-    body = <EmptyBoard onCustomise={() => setCustomising(true)} customiseRef={customiseRef} />;
+    body = (
+      <EmptyBoard
+        onCustomise={() => setCustomising(true)}
+        onTemplates={() => setTemplating(true)}
+        customiseRef={customiseRef}
+      />
+    );
   } else if (ctx) {
     body = (
       <ErpStack tight ref={arranging ? boardRef : undefined}>
@@ -370,6 +393,16 @@ export default function DashboardPage() {
                   {arranging ? 'Done arranging' : 'Arrange'}
                 </Btn>
                 <Btn
+                  ref={templatesRef}
+                  variant="quiet"
+                  size="sm"
+                  icon={<LayoutTemplateIcon className="size-3.5" />}
+                  aria-haspopup="dialog"
+                  onClick={() => setTemplating(true)}
+                >
+                  Templates
+                </Btn>
+                <Btn
                   variant="quiet"
                   size="sm"
                   icon={<Settings2Icon className="size-3.5" />}
@@ -409,6 +442,18 @@ export default function DashboardPage() {
         layout={layout}
         onChange={updateLayout}
         display={display}
+        onTemplates={() => {
+          setCustomising(false);
+          setTemplating(true);
+        }}
+      />
+      <DashboardTemplatesDialog
+        open={templating}
+        onClose={() => setTemplating(false)}
+        board={{ layout, updateLayout, period, setPeriod, display }}
+        viewer={{ can, on, hasChecks: advisors.pending || advisors.checks.length > 0 }}
+        canConfigure={can('settings:configure')}
+        restoreFocusTo={templatesRef}
       />
     </ErpPage>
   );

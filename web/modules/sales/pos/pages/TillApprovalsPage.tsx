@@ -153,6 +153,7 @@ function RequestCard({
           {rejecting && (
             <Field label="Why not? The cashier sees this." dense>
               <TextInput
+                placeholder="The discount is over the limit for this item."
                 value={reason}
                 maxLength={200}
                 autoFocus

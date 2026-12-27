@@ -1,7 +1,8 @@
 // @vitest-environment happy-dom
 import { useState } from 'react';
-import { cleanup, fireEvent, render, screen } from '@testing-library/react';
-import { afterEach, describe, expect, it } from 'vitest';
+import { act, cleanup, fireEvent, render, screen, within } from '@testing-library/react';
+import { afterEach, describe, expect, it, vi } from 'vitest';
+import { ToastContext } from '@linearbits/shared/ui/toast';
 import { DecisionTableEditor } from './DecisionTableEditor';
 import type { DecisionTableDoc } from './model';
 
@@ -121,5 +122,41 @@ describe('DecisionTableEditor', () => {
       document.getElementById(box('Row 1 output fee').getAttribute('aria-describedby') ?? '')
         ?.textContent,
     ).toBe('Type the formula after =, or clear the cell.');
+  });
+
+  it('puts a ready table in the grid and takes it back with Undo', () => {
+    const push = vi.fn();
+    render(
+      <ToastContext.Provider value={{ push }}>
+        <Harness doc={DOC} />
+      </ToastContext.Provider>,
+    );
+    fireEvent.click(screen.getByRole('button', { name: 'Ready tables' }));
+    const sheet = screen.getByRole('dialog', { name: 'Ready decision tables' });
+    fireEvent.click(within(sheet).getByRole('button', { name: /^Delivery fee by distance/ }));
+    expect(screen.queryByRole('dialog')).toBeNull();
+    expect(latest.inputs).toEqual(['order_total', 'distance_km']);
+    // The table keeps the name it was given.
+    expect(box('Table name').value).toBe('Fees');
+    const undo = push.mock.lastCall?.[2] as { readonly onClick: () => void };
+    act(() => undo.onClick());
+    expect(latest).toEqual(DOC);
+  });
+
+  it('keeps the table in the grid as a template of your own', () => {
+    render(<Harness doc={DOC} />);
+    fireEvent.click(screen.getByRole('button', { name: 'Save as template' }));
+    const dialog = screen.getByRole('dialog', { name: 'Save as template' });
+    fireEvent.change(within(dialog).getByRole('textbox'), { target: { value: 'Small fees' } });
+    fireEvent.click(within(dialog).getByRole('button', { name: /Save/ }));
+    expect(screen.queryByRole('dialog')).toBeNull();
+    fireEvent.click(screen.getByRole('button', { name: 'Ready tables' }));
+    expect(screen.getByRole('button', { name: /^Small fees/ })).toBeTruthy();
+  });
+
+  it('reads the table in plain words', () => {
+    render(<Harness doc={DOC} />);
+    expect(screen.getByText('When amount is 100 or more: fee is 5.')).toBeTruthy();
+    expect(screen.getByText('In every other case: fee is 1.')).toBeTruthy();
   });
 });

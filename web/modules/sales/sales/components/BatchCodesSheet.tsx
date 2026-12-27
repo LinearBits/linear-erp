@@ -212,6 +212,7 @@ export function BatchCodesSheet({
             <div className="grid grid-cols-2 gap-3">
               <Field label="Prefix" hint="Optional, e.g. XMAS" error={errorFor('prefix')}>
                 <TextInput
+                  placeholder="SPRING"
                   value={draft.prefix}
                   maxLength={12}
                   autoComplete="off"
@@ -227,6 +228,7 @@ export function BatchCodesSheet({
                 error={errorFor('count')}
               >
                 <TextInput
+                  placeholder="100"
                   inputMode="numeric"
                   value={draft.count}
                   onChange={(e) => set({ count: e.target.value })}
@@ -235,6 +237,7 @@ export function BatchCodesSheet({
             </div>
             <Field label="Name" hint="Shown to staff, e.g. the campaign">
               <TextInput
+                placeholder="Spring mailing"
                 value={draft.name}
                 autoComplete="off"
                 onChange={(e) => set({ name: e.target.value })}
@@ -269,6 +272,7 @@ export function BatchCodesSheet({
               </Field>
               <Field label="Uses per code" hint="0 means unlimited" error={errorFor('maxUses')}>
                 <TextInput
+                  placeholder="1"
                   inputMode="numeric"
                   value={draft.maxUses}
                   onChange={(e) => set({ maxUses: e.target.value })}
@@ -276,6 +280,7 @@ export function BatchCodesSheet({
               </Field>
               <Field label="Minimum purchase" error={errorFor('minOrder')}>
                 <TextInput
+                  placeholder="50.00"
                   inputMode="decimal"
                   value={draft.minOrder}
                   onChange={(e) => set({ minOrder: e.target.value })}

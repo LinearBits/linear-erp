@@ -268,6 +268,7 @@ function LayawayForm({
       </Field>
       <Field label="Notes">
         <TextArea
+          placeholder="Picks it up before the holidays."
           rows={2}
           name="notes"
           maxLength={500}

@@ -3,63 +3,219 @@
     {
       "id": "pack.retail",
       "name": "Retail starter pack",
-      "description": "A shop with a till: strict checkout, thermal receipts, promotion stacking and low-stock reorder.",
-      "industries": [
-        "retail"
-      ],
-      "requiredModules": [
-        "pos",
-        "inventory",
-        "sales",
-        "promotions",
-        "loyalty"
-      ],
+      "description": "A shop with a till: strict checkout, thermal receipts, promotion stacking, cash check, refund review, and low-stock reorder.",
+      "industries": ["retail"],
+      "requiredModules": ["pos", "inventory", "sales", "promotions", "loyalty", "returns"],
       "bundleIds": [
         "doc.receipt.thermal",
         "logic.pos.checkout.validate",
         "logic.promotions.stack",
-        "wf.low.stock.reorder"
+        "wf.low.stock.reorder",
+        "wf.low.stock.auto.po",
+        "wf.pos.cash.check",
+        "wf.return.refund.review"
       ]
     },
     {
       "id": "pack.fnb",
       "name": "F&B / café starter pack",
       "description": "A café counter with tips, thermal receipts and promotion stacking.",
-      "industries": [
-        "fnb"
-      ],
-      "requiredModules": [
-        "pos",
-        "inventory",
-        "sales",
-        "promotions",
-        "tips"
-      ],
+      "industries": ["fnb"],
+      "requiredModules": ["pos", "inventory", "sales", "promotions", "tips"],
       "bundleIds": [
         "doc.receipt.thermal",
         "logic.pos.checkout.validate",
-        "logic.promotions.stack"
+        "logic.promotions.stack",
+        "wf.pos.cash.check"
       ]
     },
     {
       "id": "pack.wholesale",
       "name": "Wholesale starter pack",
-      "description": "A trade counter with A4 receipts, discount approval thresholds, purchasing and a welcome for new customers.",
-      "industries": [
-        "wholesale"
+      "description": "A trade counter with A4 receipts, discount approval, credit limit checks, quotation follow-up, purchasing and trade customer onboarding.",
+      "industries": ["wholesale"],
+      "requiredModules": ["pos", "inventory", "sales", "purchasing", "vendors", "customers", "b2b"],
+      "bundleIds": [
+        "doc.receipt.a4",
+        "logic.sales.discount.approval",
+        "wf.customer.onboarding",
+        "wf.vip.customer.onboarding",
+        "wf.credit.limit.check",
+        "wf.quotation.follow.up",
+        "wf.goods.received.bill"
+      ]
+    },
+    {
+      "id": "pack.ecommerce",
+      "name": "Online store starter pack",
+      "description": "E-commerce storefront readiness: fulfillment handoff, RMA decision-table triage, reorder policy, tax, and failed-payment dunning.",
+      "industries": ["ecommerce", "online"],
+      "requiredModules": [
+        "catalog",
+        "inventory",
+        "sales",
+        "promotions",
+        "returns",
+        "rma",
+        "tax",
+        "subscriptions",
+        "support"
       ],
+      "bundleIds": [
+        "doc.receipt.a4",
+        "logic.promotions.stack",
+        "wf.online.order.fulfillment",
+        "wf.rma.eligibility.triage",
+        "wf.low.stock.auto.po",
+        "wf.payment.failed.dunning"
+      ]
+    },
+    {
+      "id": "pack.services",
+      "name": "Appointments & hospitality pack",
+      "description": "Bookings, table reservations, loyalty, tips, and customer onboarding with till cash variance alerts.",
+      "industries": ["services", "hospitality", "salon"],
+      "requiredModules": [
+        "pos",
+        "sales",
+        "bookings",
+        "reservations",
+        "customers",
+        "loyalty",
+        "tips",
+        "support"
+      ],
+      "bundleIds": [
+        "doc.receipt.thermal",
+        "logic.pos.checkout.validate",
+        "wf.pos.cash.check",
+        "wf.customer.onboarding"
+      ]
+    },
+    {
+      "id": "pack.grocery",
+      "name": "Grocery and convenience pack",
+      "description": "A busy till with short receipts, supplier deliveries, weekly stock reviews and a cash check at closing.",
+      "industries": ["grocery", "convenience", "supermarket"],
+      "requiredModules": ["pos", "inventory", "sales", "purchasing", "vendors", "promotions"],
+      "bundleIds": [
+        "doc.receipt.compact",
+        "logic.promotions.stack",
+        "wf.low.stock.reorder",
+        "wf.weekly.stock.review",
+        "wf.goods.received.bill",
+        "wf.pos.cash.check"
+      ]
+    },
+    {
+      "id": "pack.fashion",
+      "name": "Clothing and shoes pack",
+      "description": "A shop with exchanges, promotions, loyalty tiers, refund reviews and price change checks.",
+      "industries": ["fashion", "clothing", "shoes"],
       "requiredModules": [
         "pos",
         "inventory",
         "sales",
-        "purchasing",
-        "vendors"
+        "catalog",
+        "promotions",
+        "loyalty",
+        "returns"
       ],
       "bundleIds": [
-        "doc.receipt.a4",
-        "logic.sales.discount.approval",
-        "wf.customer.onboarding"
+        "doc.receipt.exchange",
+        "logic.pos.return.policy",
+        "logic.promotions.stack",
+        "wf.low.stock.reorder",
+        "wf.return.refund.review",
+        "wf.loyalty.tier.up",
+        "wf.price.change.review"
       ]
+    },
+    {
+      "id": "pack.electronics",
+      "name": "Electronics shop pack",
+      "description": "Proof of purchase on A4, a clear return policy, return requests, and checks on large sales and low margins.",
+      "industries": ["electronics", "phones", "appliances"],
+      "requiredModules": ["pos", "inventory", "sales", "catalog", "returns", "rma", "support"],
+      "bundleIds": [
+        "doc.receipt.warranty",
+        "logic.pos.return.policy",
+        "wf.rma.eligibility.triage",
+        "wf.high.value.sale",
+        "wf.price.change.review",
+        "wf.low.stock.reorder"
+      ]
+    },
+    {
+      "id": "pack.pharmacy",
+      "name": "Pharmacy counter pack",
+      "description": "A till with a pharmacist line on the receipt, weekly stock reviews, supplier deliveries and a cash check at closing.",
+      "industries": ["pharmacy", "health"],
+      "requiredModules": ["pos", "inventory", "sales", "purchasing", "vendors"],
+      "bundleIds": [
+        "doc.receipt.pharmacy",
+        "wf.low.stock.reorder",
+        "wf.weekly.stock.review",
+        "wf.goods.received.bill",
+        "wf.pos.cash.check"
+      ]
+    },
+    {
+      "id": "pack.restaurant",
+      "name": "Restaurant pack",
+      "description": "Tables, tips and shifts, with a large-type receipt, weekly stock reviews and a cash check at closing.",
+      "industries": ["restaurant", "bar", "hospitality"],
+      "requiredModules": ["pos", "inventory", "sales", "reservations", "tips", "hr", "scheduling"],
+      "bundleIds": [
+        "doc.receipt.counter",
+        "wf.pos.cash.check",
+        "wf.weekly.stock.review",
+        "wf.new.hire"
+      ]
+    },
+    {
+      "id": "pack.repair",
+      "name": "Repair and workshop pack",
+      "description": "Booked jobs with an A4 proof of purchase, quotation follow-up, overdue invoices and a welcome for new customers.",
+      "industries": ["repair", "workshop", "garage"],
+      "requiredModules": [
+        "pos",
+        "inventory",
+        "sales",
+        "customers",
+        "finance",
+        "bookings",
+        "support"
+      ],
+      "bundleIds": [
+        "doc.receipt.warranty",
+        "wf.customer.onboarding",
+        "wf.quotation.follow.up",
+        "wf.overdue.invoice",
+        "wf.low.stock.reorder"
+      ]
+    },
+    {
+      "id": "pack.office",
+      "name": "Office and consulting pack",
+      "description": "Work sold by quotation and invoice, with follow-ups on both, credit checks and expense reviews. No till.",
+      "industries": ["consulting", "agency", "office"],
+      "requiredModules": ["sales", "customers", "finance", "timesheets"],
+      "bundleIds": [
+        "doc.receipt.a4",
+        "wf.quotation.follow.up",
+        "wf.overdue.invoice",
+        "wf.credit.limit.check",
+        "wf.expense.review"
+      ]
+    },
+    {
+      "id": "pack.team",
+      "name": "Team and payroll pack",
+      "description": "For any business with staff: hiring and leaving checklists, leave requests, timesheets and a second look before salaries are paid.",
+      "industries": ["any business", "staff"],
+      "requiredModules": ["hr", "payroll", "timesheets", "scheduling"],
+      "bundleIds": ["wf.new.hire", "wf.leaver", "wf.leave.review", "wf.payroll.release"]
     }
   ],
   "bundles": [
@@ -98,6 +254,91 @@
       }
     },
     {
+      "id": "doc.receipt.compact",
+      "kind": "receipt_template",
+      "name": "Compact receipt",
+      "description": "A short receipt for a narrow 58 mm printer, with the barcode and cashier only.",
+      "receipt": {
+        "paperSize": "58",
+        "fontSize": "small",
+        "headerText": null,
+        "footerText": "Thank you. See you soon.",
+        "promotionalMessage": null,
+        "showCompanyLogo": false,
+        "showBarcode": true,
+        "showCustomerInfo": false,
+        "showCashierName": true
+      }
+    },
+    {
+      "id": "doc.receipt.counter",
+      "kind": "receipt_template",
+      "name": "Café and restaurant receipt",
+      "description": "An 80 mm receipt in large type with the logo and the name of whoever served, and no barcode.",
+      "receipt": {
+        "paperSize": "80",
+        "fontSize": "large",
+        "headerText": null,
+        "footerText": "Thank you for visiting.\nWe hope to see you again soon.",
+        "promotionalMessage": null,
+        "showCompanyLogo": true,
+        "showBarcode": false,
+        "showCustomerInfo": false,
+        "showCashierName": true
+      }
+    },
+    {
+      "id": "doc.receipt.exchange",
+      "kind": "receipt_template",
+      "name": "Receipt with a returns note",
+      "description": "An 80 mm receipt that asks the customer to keep it for returns and exchanges.",
+      "receipt": {
+        "paperSize": "80",
+        "fontSize": "medium",
+        "headerText": null,
+        "footerText": "Thank you for shopping with us.\nPlease keep this receipt for returns and exchanges.",
+        "promotionalMessage": null,
+        "showCompanyLogo": true,
+        "showBarcode": true,
+        "showCustomerInfo": true,
+        "showCashierName": true
+      }
+    },
+    {
+      "id": "doc.receipt.warranty",
+      "kind": "receipt_template",
+      "name": "A4 proof of purchase",
+      "description": "A full-page A4 receipt with the customer block and barcode, to keep with a product or a repair.",
+      "receipt": {
+        "paperSize": "A4",
+        "fontSize": "medium",
+        "headerText": null,
+        "footerText": "Please keep this page as your proof of purchase.",
+        "promotionalMessage": null,
+        "showCompanyLogo": true,
+        "showBarcode": true,
+        "showCustomerInfo": true,
+        "showCashierName": true
+      }
+    },
+    {
+      "id": "doc.receipt.pharmacy",
+      "kind": "receipt_template",
+      "name": "Pharmacy receipt",
+      "description": "An 80 mm receipt without the customer’s details, with a line that points questions to the pharmacist.",
+      "receipt": {
+        "paperSize": "80",
+        "fontSize": "medium",
+        "headerText": null,
+        "footerText": "Questions about your medicine?\nPlease ask our pharmacist.",
+        "promotionalMessage": null,
+        "showCompanyLogo": true,
+        "showBarcode": true,
+        "showCustomerInfo": false,
+        "showCashierName": true
+      }
+    },
+    {
       "id": "logic.pos.checkout.validate",
       "kind": "logic",
       "name": "Strict POS checkout",
@@ -122,6 +363,14 @@
       "template": "variant:sales.discount.generous"
     },
     {
+      "id": "logic.pos.return.policy",
+      "kind": "logic",
+      "name": "Strict return policy",
+      "description": "Returns within 30 days, with a 20% restocking fee for a change of mind after a week.",
+      "logicKey": "pos.return.policy",
+      "template": "variant:pos.return.strict"
+    },
+    {
       "id": "wf.low.stock.reorder",
       "kind": "workflow",
       "name": "Low stock: reorder or escalate",
@@ -134,6 +383,146 @@
       "name": "Welcome new customers",
       "description": "Emails a new customer a welcome, or opens a task to collect their contact details.",
       "template": "erp-customer-welcome"
+    },
+    {
+      "id": "wf.pos.cash.check",
+      "kind": "workflow",
+      "name": "POS session cash check",
+      "description": "Alerts supervisors and opens a review task when a register closes off by more than 50.",
+      "template": "erp-pos-session-closed"
+    },
+    {
+      "id": "wf.return.refund.review",
+      "kind": "workflow",
+      "name": "Large refund review",
+      "description": "Routes large refunds for approval so store managers review high-value returns.",
+      "template": "erp-return-refund-review"
+    },
+    {
+      "id": "wf.online.order.fulfillment",
+      "kind": "workflow",
+      "name": "Online order fulfillment handoff",
+      "description": "Creates a pick-and-pack task and notifies supervisors when an order is confirmed.",
+      "template": "erp-online-order-fulfillment"
+    },
+    {
+      "id": "wf.rma.eligibility.triage",
+      "kind": "workflow",
+      "name": "RMA eligibility triage",
+      "description": "Runs the RMA eligibility decision table when a return authorization is submitted.",
+      "template": "erp-rma-eligibility-triage"
+    },
+    {
+      "id": "wf.low.stock.auto.po",
+      "kind": "workflow",
+      "name": "Low stock reorder policy triage",
+      "description": "Runs the reorder policy decision table on low-stock events and creates a draft PO task.",
+      "template": "erp-low-stock-auto-po"
+    },
+    {
+      "id": "wf.payment.failed.dunning",
+      "kind": "workflow",
+      "name": "Payment failed dunning follow-up",
+      "description": "Evaluates the subscription dunning decision table when a payment fails.",
+      "template": "erp-payment-failed-dunning"
+    },
+    {
+      "id": "wf.vip.customer.onboarding",
+      "kind": "workflow",
+      "name": "VIP & business onboarding",
+      "description": "Opens dedicated onboarding tasks for VIP and wholesale customers.",
+      "template": "erp-vip-customer-welcome"
+    },
+    {
+      "id": "wf.weekly.stock.review",
+      "kind": "workflow",
+      "name": "Weekly stock review",
+      "description": "Builds the low-stock report every week and opens a review task when anything needs reordering.",
+      "template": "erp-weekly-stock-review"
+    },
+    {
+      "id": "wf.goods.received.bill",
+      "kind": "workflow",
+      "name": "Goods received: record the bill",
+      "description": "Opens a task to record the supplier bill when a purchase order is received.",
+      "template": "erp-po-received-bill"
+    },
+    {
+      "id": "wf.price.change.review",
+      "kind": "workflow",
+      "name": "Price change check",
+      "description": "Checks the margin when a price changes, and reminds supervisors to update the shelf labels.",
+      "template": "erp-price-change-review"
+    },
+    {
+      "id": "wf.high.value.sale",
+      "kind": "workflow",
+      "name": "High-value sale check",
+      "description": "Alerts the supervisors and opens a verification task for a sale of 1,000 or more.",
+      "template": "erp-high-value-sale-alert"
+    },
+    {
+      "id": "wf.quotation.follow.up",
+      "kind": "workflow",
+      "name": "Quotation follow-up",
+      "description": "Opens a follow-up task when a customer has not answered a quotation after three days.",
+      "template": "erp-quotation-follow-up"
+    },
+    {
+      "id": "wf.overdue.invoice",
+      "kind": "workflow",
+      "name": "Overdue invoice follow-up",
+      "description": "Opens a collection or payment task when an invoice passes its due date, and reminds the customer by email.",
+      "template": "erp-overdue-invoice-follow-up"
+    },
+    {
+      "id": "wf.credit.limit.check",
+      "kind": "workflow",
+      "name": "Customer over the credit limit",
+      "description": "Asks a company admin whether credit sales may continue when a customer owes more than their limit.",
+      "template": "erp-credit-limit-exceeded"
+    },
+    {
+      "id": "wf.expense.review",
+      "kind": "workflow",
+      "name": "Large expense check",
+      "description": "Alerts the company admins and opens a receipts check for an expense of 1,000 or more.",
+      "template": "erp-expense-review"
+    },
+    {
+      "id": "wf.loyalty.tier.up",
+      "kind": "workflow",
+      "name": "Loyalty tier upgrade",
+      "description": "Congratulates a member who moves to a new loyalty tier.",
+      "template": "erp-loyalty-tier-up"
+    },
+    {
+      "id": "wf.leave.review",
+      "kind": "workflow",
+      "name": "Leave request triage",
+      "description": "Tells the right people about a leave request, and plans cover for five days or more.",
+      "template": "erp-leave-request-review"
+    },
+    {
+      "id": "wf.new.hire",
+      "kind": "workflow",
+      "name": "New hire onboarding",
+      "description": "Opens the onboarding tasks when someone is hired and tells the company admins.",
+      "template": "erp-new-hire-onboarding"
+    },
+    {
+      "id": "wf.leaver",
+      "kind": "workflow",
+      "name": "Leaver offboarding",
+      "description": "Opens the offboarding tasks when someone leaves and asks an admin to release the final settlement.",
+      "template": "erp-leaver-offboarding"
+    },
+    {
+      "id": "wf.payroll.release",
+      "kind": "workflow",
+      "name": "Payroll approved: release the payment",
+      "description": "Asks a company admin to release the salary payment once a payroll run is approved.",
+      "template": "erp-payroll-approved-payment"
     }
   ]
 }

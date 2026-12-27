@@ -200,6 +200,16 @@ func workflowRequestFromCanvasTemplate(tpl *wftypes.WorkflowTemplate, req wftype
 	}
 }
 
+// installedBuiltin is a built-in template in the installer's language, with
+// the values they chose.
+func installedBuiltin(source *wftypes.WorkflowTemplate, req wftypes.InstantiateTemplateRequest) (*wftypes.WorkflowTemplate, error) {
+	values, err := templateSettingValues(source.Settings, req.Settings)
+	if err != nil {
+		return nil, err
+	}
+	return withTemplateSettings(localizedTemplate(source, req.Language), values, req.Language), nil
+}
+
 // CreateWorkflowFromCanvasTemplate materializes a new workflow document from
 // any template the gallery lists. The workflow is created disabled unless the
 // request enables it, in the same write.
@@ -212,11 +222,21 @@ func (s *Service) CreateWorkflowFromCanvasTemplate(
 	if templateID == "" {
 		return nil, apperr.BadRequest("template id is required")
 	}
+	if source := builtinSource(templateID); source != nil {
+		tpl, err := installedBuiltin(source, req)
+		if err != nil {
+			return nil, err
+		}
+		return s.CreateWorkflow(ctx, workflowRequestFromCanvasTemplate(tpl, req))
+	}
 	tpl, err := s.GetTemplate(ctx, templateID)
 	if err != nil {
 		return nil, err
 	}
-	return s.CreateWorkflow(ctx, workflowRequestFromCanvasTemplate(localizedTemplate(tpl, req.Language), req))
+	if _, err := templateSettingValues(nil, req.Settings); err != nil {
+		return nil, err
+	}
+	return s.CreateWorkflow(ctx, workflowRequestFromCanvasTemplate(tpl, req))
 }
 
 // CancelExecution marks a running/submitted execution cancelled. Returns

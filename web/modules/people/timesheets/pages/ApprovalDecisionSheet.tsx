@@ -77,6 +77,7 @@ export function ApprovalDecisionSheet({
             </p>
             <Field label="Reason (the employee sees this)" required>
               <TextArea
+                placeholder="Tuesday has no end time. Please add it and send it again."
                 value={reason}
                 rows={3}
                 required

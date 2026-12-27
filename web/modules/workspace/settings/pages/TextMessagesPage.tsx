@@ -249,6 +249,7 @@ function TextScreen({ texts }: { readonly texts: CompanyText }) {
             >
               {(id) => (
                 <TextInput
+                  placeholder="200"
                   id={id}
                   inputMode="numeric"
                   value={draft.per_day}
@@ -267,6 +268,7 @@ function TextScreen({ texts }: { readonly texts: CompanyText }) {
             >
               {(id) => (
                 <TextInput
+                  placeholder="+1 555 010 0142"
                   id={id}
                   type="tel"
                   value={draft.test_to}

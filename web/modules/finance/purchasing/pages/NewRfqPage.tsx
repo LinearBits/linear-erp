@@ -9,12 +9,15 @@ import { useUnsavedChanges } from '@erp/components/UnsavedChanges';
 import { erpModulePath } from '@erp/erpPaths';
 import { DraftLines } from '../components/DraftLines';
 import { DraftReview } from '../components/DraftReview';
+import { PurchaseTemplateBar } from '../components/PurchaseTemplateBar';
 import { useDraftLines } from '../components/useDraftLines';
 import { createRecordOnce } from '../lib/createPurchaseDraft';
 import { errorText } from '../lib/format';
+import { RFQ_STARTS } from '../lib/purchaseTemplateList';
+import { RFQ_FIELDS, supplierIds } from '../lib/purchaseTemplates';
 import { refreshPurchasing } from '../lib/refresh';
 
-const newSupplier = () => ({ key: crypto.randomUUID(), id: '' });
+const newSupplier = (id = '') => ({ key: crypto.randomUUID(), id });
 
 /**
  * A new request for quotation: what is wanted, from which suppliers, by when.
@@ -30,6 +33,10 @@ export default function NewRfqPage() {
   const [suppliers, setSuppliers] = useState(() => [newSupplier()]);
   const draft = useDraftLines('rfq');
   const { lines } = draft;
+  const asked = suppliers
+    .map((supplier) => supplier.id)
+    .filter(Boolean)
+    .join(',');
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
   const ready = Boolean(title.trim() && draft.ready === lines.length);
@@ -82,12 +89,35 @@ export default function NewRfqPage() {
         <fieldset disabled={busy} className="erp-draft-form min-w-0">
           <div className="erp-draft-frame">
             <ErpStack>
+              <PurchaseTemplateBar
+                surface="purchase-rfq"
+                noun="request for quotation"
+                builtIn={RFQ_STARTS}
+                fields={RFQ_FIELDS}
+                form={{
+                  title,
+                  due,
+                  description,
+                  suppliers: asked,
+                }}
+                draft={draft}
+                onForm={(next) => {
+                  setTitle(String(next['title'] ?? ''));
+                  setDue(String(next['due'] ?? ''));
+                  setDescription(String(next['description'] ?? ''));
+                  if (next['suppliers'] !== asked) {
+                    const ids = supplierIds(next['suppliers']);
+                    setSuppliers(ids.length ? ids.map((id) => newSupplier(id)) : [newSupplier()]);
+                  }
+                }}
+              />
               <ErpSection title="Request" padded>
                 <div className="grid gap-3 sm:grid-cols-2">
                   <Field label="Title" required>
                     <TextInput
                       name="title"
                       required
+                      placeholder="Paper and ink for the spring"
                       value={title}
                       onChange={(event) => setTitle(event.target.value)}
                     />
@@ -105,6 +135,7 @@ export default function NewRfqPage() {
                   <TextArea
                     name="description"
                     rows={3}
+                    placeholder="Please include delivery, and say how long the price is valid."
                     value={description}
                     onChange={(event) => setDescription(event.target.value)}
                   />

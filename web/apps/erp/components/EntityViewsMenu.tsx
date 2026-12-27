@@ -127,7 +127,7 @@ function subscribe(state: ViewStoreState, listener: () => void): () => void {
   };
 }
 
-const TRANSIENT = new Set(['page', 'record', 'new']);
+const TRANSIENT = new Set(['page', 'record', 'new', 'template']);
 
 /** The part of a list URL worth saving: filters, status, sort, search, layout. */
 export function viewSearch(params: URLSearchParams): string {

@@ -97,7 +97,7 @@ export function SavedPivotsMenu({
                 </Btn>
               </span>
               <span className={cn(chromeText.xs, 'text-ink3')}>
-                Kept in this browser for this company. The same name replaces the older one.
+                Yours only, for this company. The same name replaces the older one.
               </span>
             </form>
             {saved.length === 0 ? (
@@ -162,7 +162,7 @@ export function SavedPivotsMenu({
       <ConfirmDialog
         open={forgetting !== null}
         title={`Forget “${forgetting?.name ?? ''}”?`}
-        body="The saved pivot is removed from this browser. The records it groups stay as they are."
+        body="The saved pivot is removed from your list. The records it groups stay as they are."
         confirmLabel="Forget"
         onConfirm={() => {
           if (forgetting) {

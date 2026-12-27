@@ -226,7 +226,12 @@ function LogForm({
         error={fieldError('body')}
         className="sm:col-span-2"
       >
-        <TextArea value={draft.body} rows={3} onChange={(e) => set('body', e.target.value)} />
+        <TextArea
+          placeholder="Asked for a price on 20 units. I send the quote on Thursday."
+          value={draft.body}
+          rows={3}
+          onChange={(e) => set('body', e.target.value)}
+        />
       </Field>
       <Field label="Outcome" dense>
         <TextInput

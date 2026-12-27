@@ -295,6 +295,7 @@ export function SisterPaymentSheet({
         </Field>
         <Field label="Reference" hint="Optional. The bank’s number for it.">
           <TextInput
+            placeholder="TRF-20418"
             autoComplete="off"
             maxLength={200}
             value={draft.reference}
@@ -303,6 +304,7 @@ export function SisterPaymentSheet({
         </Field>
         <Field label="Notes" hint="Both companies see the reference and the notes.">
           <TextArea
+            placeholder="Their bill was due before our transfer arrived."
             rows={2}
             maxLength={2000}
             value={draft.notes}

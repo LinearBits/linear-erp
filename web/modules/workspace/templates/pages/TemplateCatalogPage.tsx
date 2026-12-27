@@ -14,13 +14,13 @@ import { formatCount, formatDate, showingOf } from '@erp/kit/format';
 import { listEntities } from '@erp-platform/api/client';
 import { useErpResource } from '@erp-platform/api/useErpResource';
 import { useErpCan } from '@erp/hooks/useErpSession';
-import { useQueryParam } from '@erp/hooks/useQueryParam';
+import { useQueryParam, useQueryText } from '@erp/hooks/useQueryParam';
 import { useScreenPref, useViewMode } from '@erp/hooks/useScreenPref';
 import { KpiStripSkeleton, LoadFailed as LoadFailedLine } from '@erp/components/CommerceBlocks';
 import { ButtonLink } from '@erp/components/ButtonLink';
 import { DataTable, type DataTableColumn } from '@erp/components/DataTable';
 import { ErpPage } from '@erp/components/ErpPage';
-import { KpiRow, LoadFailed, noMatchesEmpty } from '@erp/components/HubParts';
+import { KpiRow, LoadFailed, noMatchesEmpty, SearchField } from '@erp/components/HubParts';
 import {
   ErpGrid,
   ErpSection,
@@ -42,10 +42,11 @@ import {
   type PartialRow,
   type TemplateRow,
 } from '../lib/catalog';
+import type { PreviewTarget } from '../lib/preview';
 import { loadPartials, newPartialPath } from '../lib/requests';
 import { KindCard } from '../components/KindCard';
 import { PartialSheet } from '../components/PartialSheet';
-import { PreviewSheet, type PreviewTarget } from '../components/PreviewSheet';
+import { PreviewSheet } from '../components/PreviewSheet';
 import { StarterTemplatesSection } from '../components/StarterTemplatesSection';
 import { TemplateTable } from '../components/TemplateTable';
 
@@ -113,6 +114,7 @@ export default function TemplateCatalogPage() {
   const canEditPartials = can('templates:update');
   const canCreate = can('templates:create');
   const [kind, setKind] = useQueryParam<KindFilter>('kind', '', { allowed: KIND_FILTERS });
+  const [query, setQuery] = useQueryText('q');
   const [view, setView] = useViewMode<View>(VIEW_VALUES, 'cards');
   const [showInactive, setShowInactive] = useScreenPref<boolean>('inactive', true);
   const [preview, setPreview] = useState<PreviewTarget | null>(null);
@@ -131,8 +133,8 @@ export default function TemplateCatalogPage() {
   const total = Math.max(templates.data?.total ?? 0, rows.length);
   const kinds = useMemo(() => summarizeKinds(rows), [rows]);
   const listed = useMemo(
-    () => filterTemplates(rows, kind, showInactive),
-    [rows, kind, showInactive],
+    () => filterTemplates(rows, kind, showInactive, query),
+    [rows, kind, showInactive, query],
   );
   const shown = kind ? kinds.filter((k) => k.kind === kind) : kinds;
   const active = useMemo(() => rows.filter((r) => r.isActive).length, [rows]);
@@ -145,6 +147,7 @@ export default function TemplateCatalogPage() {
 
   const clearFilters = () => {
     setKind(null);
+    setQuery('');
     setShowInactive(true);
   };
 
@@ -223,7 +226,7 @@ export default function TemplateCatalogPage() {
         title="Templates"
         count={templates.data ? listed.length : undefined}
         landmark
-        resetKeys={[kind, showInactive]}
+        resetKeys={[kind, showInactive, query]}
       >
         <TemplateTable
           rows={listed}
@@ -259,6 +262,7 @@ export default function TemplateCatalogPage() {
               key={summary.kind}
               summary={summary}
               showInactive={showInactive}
+              query={query}
               onPreview={setPreview}
             />
           ))}
@@ -275,7 +279,7 @@ export default function TemplateCatalogPage() {
       icon={LayoutTemplateIcon}
       eyebrow="Templates"
       title="Template catalog"
-      description="What each document prints with, the templates and partials the company keeps, and a live preview of any of them."
+      description="See what each document prints with, pick a ready-made layout, or change a copy to fit your company."
       actions={
         <>
           <RefreshButton
@@ -303,19 +307,30 @@ export default function TemplateCatalogPage() {
           label="Templates to show"
           sticky
           start={
-            <Segments
-              label="Document type"
-              options={[
-                { value: '' as KindFilter, label: 'All', count: rows.length },
-                ...kinds.map((k) => ({
-                  value: k.kind as KindFilter,
-                  label: k.label,
-                  count: k.total,
-                })),
-              ]}
-              value={kind}
-              onChange={setKind}
-            />
+            <>
+              <SearchField
+                label="Search templates and layouts"
+                placeholder="Search, for example “hours” or “Arabic”"
+                value={query}
+                onChange={setQuery}
+                onClear={() => setQuery('')}
+                slashFocus
+                className="w-full sm:w-72"
+              />
+              <Segments
+                label="Document type"
+                options={[
+                  { value: '' as KindFilter, label: 'All', count: rows.length },
+                  ...kinds.map((k) => ({
+                    value: k.kind as KindFilter,
+                    label: k.label,
+                    count: k.total,
+                  })),
+                ]}
+                value={kind}
+                onChange={setKind}
+              />
+            </>
           }
           end={
             <>
@@ -340,10 +355,12 @@ export default function TemplateCatalogPage() {
         {body}
 
         <StarterTemplatesSection
-          kindFilter={kind}
-          existingRows={rows}
+          kind={kind}
+          query={query}
+          existing={templates.data}
           onPreview={setPreview}
           onInstalled={templates.reload}
+          onClear={clearFilters}
         />
 
         <ErpSection

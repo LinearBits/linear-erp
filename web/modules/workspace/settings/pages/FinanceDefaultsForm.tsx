@@ -187,6 +187,7 @@ export function CompanyDefaultsForm({
               >
                 {(id) => (
                   <TextInput
+                    placeholder="7"
                     id={id}
                     type="number"
                     inputMode="numeric"
@@ -290,6 +291,7 @@ export function CompanyDefaultsForm({
                 >
                   {(id) => (
                     <TextInput
+                      placeholder="5"
                       id={id}
                       type="number"
                       inputMode="numeric"

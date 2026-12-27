@@ -36,6 +36,7 @@ import { ConflictNotice, DesignerActions } from './DesignerActions';
 import { InspectorAside, StepInspector, WorkflowPanel } from './Inspector';
 import { Palette } from './Palette';
 import { RevisionsSheet } from './RevisionsSheet';
+import { SaveTemplateButton } from './SaveTemplateButton';
 import { ShortcutsSheet } from './ShortcutsSheet';
 import { buildStepFlags, StepFlagsContext } from './stepFlags';
 import { WORKFLOW_NODE_TYPES } from './StepNode';
@@ -135,6 +136,11 @@ export function WorkflowDesigner({
   );
   const displayEdges = useMemo(() => displayEdgesOf(nodes, edges), [nodes, edges]);
   const nextSteps = useMemo(() => exitChoicesOf(selected, nodes, edges), [selected, nodes, edges]);
+
+  const readGraph = useCallback(
+    () => canvasGraphToBackend({ ...graphRef.current, view: viewRef.current }),
+    [graphRef],
+  );
 
   /** Saves the canvas; false when nothing was saved (a step to fix, a conflict, an error). */
   const save = useCallback(async (): Promise<boolean> => {
@@ -386,6 +392,11 @@ export function WorkflowDesigner({
           onSave={() => void save()}
           onPublish={() => void publish()}
           leaveVia={leaveVia}
+          saveTemplate={
+            can('workflows:create') && !onlyTrigger ? (
+              <SaveTemplateButton name={name} readGraph={readGraph} />
+            ) : undefined
+          }
         />
       }
     >

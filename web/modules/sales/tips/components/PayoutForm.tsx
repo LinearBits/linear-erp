@@ -195,7 +195,12 @@ export function PayoutForm({
           </Field>
         ))}
       <Field label="Notes">
-        <TextArea rows={2} value={notes} onChange={(e) => setNotes(e.target.value)} />
+        <TextArea
+          placeholder="Paid in cash at the end of the shift."
+          rows={2}
+          value={notes}
+          onChange={(e) => setNotes(e.target.value)}
+        />
       </Field>
       {mayPayout ? (
         <Btn

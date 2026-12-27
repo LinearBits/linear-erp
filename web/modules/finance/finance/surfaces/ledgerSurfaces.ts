@@ -125,6 +125,7 @@ export const accountsSurface = defineEntitySurface({
   lockedWhen: { is_system_account: true },
   allowCreate: true,
   allowEdit: true,
+  loadPresets: () => import('../lib/ledgerPresets').then((m) => m.ACCOUNT_PRESETS),
   fields: [
     {
       key: 'account_code',
@@ -134,7 +135,14 @@ export const accountsSurface = defineEntitySurface({
       column: true,
       placeholder: '1000',
     },
-    { key: 'account_name', label: 'Account', type: 'text', required: true, column: true },
+    {
+      key: 'account_name',
+      label: 'Account',
+      type: 'text',
+      required: true,
+      column: true,
+      placeholder: 'Bank account, main branch',
+    },
     {
       key: 'account_type',
       label: 'Type',
@@ -164,7 +172,13 @@ export const accountsSurface = defineEntitySurface({
     },
     { key: 'is_active', label: 'Active', type: 'boolean', column: true, defaultValue: true },
     { key: 'parent_id', label: 'Parent account', type: 'ref', refEntity: 'Account', column: false },
-    { key: 'description', label: 'Description', type: 'longtext', column: false },
+    {
+      key: 'description',
+      label: 'Description',
+      type: 'longtext',
+      column: false,
+      placeholder: 'What belongs here, and what does not.',
+    },
     {
       key: 'is_system_account',
       label: 'System account',

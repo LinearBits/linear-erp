@@ -104,6 +104,7 @@ export const recurringSurface = defineEntitySurface({
   allowEdit: true,
   allowDelete: true,
   lockedWhen: { status: 'ended' },
+  loadPresets: () => import('../lib/recurringPresets').then((m) => m.RECURRING_PRESETS),
   fields: [
     {
       key: 'name',
@@ -156,7 +157,14 @@ export const recurringSurface = defineEntitySurface({
     },
     { key: 'problem', label: 'Not made because', type: 'text', column: true, readOnly: true },
     items,
-    { key: 'discount', label: 'Discount', type: 'money', currencyField: 'currency', column: false },
+    {
+      key: 'discount',
+      label: 'Discount',
+      type: 'money',
+      currencyField: 'currency',
+      column: false,
+      placeholder: '50',
+    },
     {
       key: 'auto_issue',
       label: 'Issue each invoice',
@@ -199,9 +207,21 @@ export const recurringSurface = defineEntitySurface({
       hint: 'For products in stock. Blank uses the default warehouse.',
     },
     { ...SALESPERSON, column: false, hint: 'Earns the commission of each invoice.' },
-    { key: 'reference', label: 'Reference', type: 'text', column: false },
-    { key: 'notes', label: 'Notes', type: 'longtext', column: false },
-    { key: 'terms', label: 'Terms', type: 'longtext', column: false },
+    { key: 'reference', label: 'Reference', type: 'text', column: false, placeholder: 'PO-4512' },
+    {
+      key: 'notes',
+      label: 'Notes',
+      type: 'longtext',
+      column: false,
+      placeholder: 'Billed on the first of each month. Tell us about changes a week before.',
+    },
+    {
+      key: 'terms',
+      label: 'Terms',
+      type: 'longtext',
+      column: false,
+      placeholder: 'Payment is due by the date shown. Cancel with 30 days’ notice.',
+    },
     {
       key: 'last_invoice_id',
       label: 'Last invoice',

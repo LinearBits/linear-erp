@@ -102,6 +102,7 @@ export default defineModule({
       allowDelete: true,
       // A sent-back timesheet is fixed and resubmitted; the server deletes only a draft.
       deletableIn: ['draft'],
+      loadPresets: () => import('./lib/timesheetPresets').then((m) => m.TIMESHEET_PRESETS),
       fields: [
         {
           key: 'name',
@@ -175,6 +176,7 @@ export default defineModule({
           type: 'longtext',
           column: false,
           editableIn: OPEN,
+          placeholder: 'Anything unusual about this period.',
         },
       ],
     }),
@@ -192,6 +194,7 @@ export default defineModule({
       allowEdit: true,
       allowDelete: true,
       lockedWhen: { source: 'attendance' },
+      loadPresets: () => import('./lib/timesheetPresets').then((m) => m.TIMESHEET_ENTRY_PRESETS),
       fields: [
         {
           key: 'employee_id',
@@ -217,6 +220,7 @@ export default defineModule({
           type: 'number',
           column: true,
           hint: 'Leave blank when clock times are set: the server takes the span.',
+          placeholder: '7.5',
         },
         {
           key: 'source',
@@ -250,7 +254,13 @@ export default defineModule({
           column: false,
         },
         { key: 'project_id', label: 'Project', type: 'ref', refEntity: 'Project', column: false },
-        { key: 'description', label: 'Description', type: 'longtext', column: false },
+        {
+          key: 'description',
+          label: 'Description',
+          type: 'longtext',
+          column: false,
+          placeholder: 'Served the counter and counted stock',
+        },
         {
           key: 'paid_in_run_id',
           label: 'Paid in run',

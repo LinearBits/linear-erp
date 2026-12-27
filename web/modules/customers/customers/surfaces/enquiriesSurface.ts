@@ -1,5 +1,6 @@
 import { defineEntitySurface } from '@erp/kit/entity';
 import { settleEnquiry } from '../lib/enquiries';
+import { NEXT_STEP_OPTIONS } from '../lib/formChoices';
 
 const OPEN = ['new', 'contacted', 'quoted'];
 
@@ -51,6 +52,7 @@ export const enquiriesSurface = defineEntitySurface({
       done: 'Enquiry opened again',
     },
   ],
+  loadPresets: () => import('../lib/customerPresets').then((m) => m.ENQUIRY_PRESETS),
   fields: [
     {
       key: 'title',
@@ -59,6 +61,7 @@ export const enquiriesSurface = defineEntitySurface({
       required: true,
       column: true,
       editableIn: OPEN,
+      placeholder: '40 office chairs',
     },
     {
       key: 'person_name',
@@ -67,10 +70,32 @@ export const enquiriesSurface = defineEntitySurface({
       column: true,
       editableIn: OPEN,
       hint: 'Enter a person, a business or an existing customer.',
+      placeholder: 'Omar Reyes',
     },
-    { key: 'organisation', label: 'Business', type: 'text', column: true, editableIn: OPEN },
-    { key: 'phone', label: 'Phone', type: 'phone', column: true, editableIn: OPEN },
-    { key: 'email', label: 'Email', type: 'email', column: false, editableIn: OPEN },
+    {
+      key: 'organisation',
+      label: 'Business',
+      type: 'text',
+      column: true,
+      editableIn: OPEN,
+      placeholder: 'Reyes Interiors',
+    },
+    {
+      key: 'phone',
+      label: 'Phone',
+      type: 'phone',
+      column: true,
+      editableIn: OPEN,
+      placeholder: '+1 555 010 0142',
+    },
+    {
+      key: 'email',
+      label: 'Email',
+      type: 'email',
+      column: false,
+      editableIn: OPEN,
+      placeholder: 'omar@example.com',
+    },
     {
       key: 'status',
       label: 'Stage',
@@ -92,6 +117,7 @@ export const enquiriesSurface = defineEntitySurface({
       type: 'money',
       column: true,
       editableIn: OPEN,
+      placeholder: '3500',
     },
     {
       key: 'owner_id',
@@ -109,6 +135,7 @@ export const enquiriesSurface = defineEntitySurface({
       column: true,
       editableIn: OPEN,
       placeholder: 'Send prices',
+      suggestions: NEXT_STEP_OPTIONS,
     },
     {
       key: 'next_step_on',
@@ -144,7 +171,14 @@ export const enquiriesSurface = defineEntitySurface({
       editableIn: OPEN,
       hint: 'If they buy from you already.',
     },
-    { key: 'notes', label: 'Notes', type: 'longtext', column: false, editableIn: OPEN },
+    {
+      key: 'notes',
+      label: 'Notes',
+      type: 'longtext',
+      column: false,
+      editableIn: OPEN,
+      placeholder: 'Needs delivery before the end of the month. Two colors.',
+    },
     {
       key: 'quotation_id',
       label: 'Quotation',

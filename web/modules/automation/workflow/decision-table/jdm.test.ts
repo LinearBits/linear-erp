@@ -1,12 +1,12 @@
 import { describe, expect, it } from 'vitest';
 import { conditionProblem, gridToJdm, jdmToGrid, outputProblem } from './jdm';
 import {
-  DECISION_TABLE_STARTERS,
   evaluateDecisionTableLocally,
   formulaCells,
   type DecisionCellCondition,
   type DecisionTableDoc,
 } from './model';
+import { DECISION_TABLE_STARTERS } from './starters';
 
 const any: DecisionCellCondition = { op: 'any', value: '' };
 

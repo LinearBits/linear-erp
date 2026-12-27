@@ -1,9 +1,10 @@
-import { useId, useMemo, useState } from 'react';
+import { Suspense, useId, useMemo, useState } from 'react';
 import {
   ChevronDownIcon,
   CopyIcon,
   EyeIcon,
   EyeOffIcon,
+  LayoutTemplateIcon,
   Link2Icon,
   NetworkIcon,
   PrinterIcon,
@@ -26,6 +27,7 @@ import { EntityRevisionsPanel } from './EntityRevisions';
 import type { FieldValueContext } from './FieldValue';
 import { RecordActions, RecordPanels } from './RecordExtensions';
 import { RecordProperties } from './RecordProperties';
+import { RecordTemplateSave } from './lazyTemplates';
 import { SisterDocument } from './SisterDocument';
 import { RecordLogicDecisionHints } from './RecordLogicDecisionHints';
 import { RelatedRecords } from './RelatedRecords';
@@ -134,6 +136,7 @@ export function EntityDetailBody({
 }) {
   const toast = useToast();
   const relatedId = useId();
+  const [keeping, setKeeping] = useState(false);
   const [showExtras, setShowExtras] = useState<boolean>(readSheetExtrasOpen);
   const toggleExtras = () => {
     const next = !showExtras;
@@ -190,6 +193,13 @@ export function EntityDetailBody({
                 onSetFormDirty(false, 0);
                 onSetSheet({ kind: 'form', record: null, seed });
               }}
+            />
+          )}
+          {mayCreateInForm && fullRecordHasData && (
+            <SheetTool
+              icon={LayoutTemplateIcon}
+              label="Save as template"
+              onClick={() => setKeeping(true)}
             />
           )}
           <SheetTool icon={PrinterIcon} label="Print" onClick={() => window.print()} />
@@ -344,6 +354,15 @@ export function EntityDetailBody({
             recordId={openRecord.id}
           />
         </div>
+      )}
+      {keeping && (
+        <Suspense fallback={null}>
+          <RecordTemplateSave
+            surface={surface}
+            record={openRecord}
+            onClose={() => setKeeping(false)}
+          />
+        </Suspense>
       )}
     </>
   );

@@ -10,6 +10,7 @@ import {
   RMA_PRIORITIES,
   RMA_REQUEST_STATUSES,
 } from './lib/statuses';
+import { RETURN_REASON_OPTIONS } from './lib/formChoices';
 
 /**
  * Returns (linear-erp `domains/returns`): refunds taken at the till, and
@@ -102,7 +103,13 @@ export default defineModule({
       allowCreate: true,
       allowEdit: true,
       fields: [
-        { key: 'request_number', label: 'Request #', type: 'text', column: true },
+        {
+          key: 'request_number',
+          label: 'Request #',
+          type: 'text',
+          column: true,
+          placeholder: 'RMA-1042',
+        },
         {
           key: 'customer_id',
           label: 'Customer',
@@ -116,8 +123,17 @@ export default defineModule({
           type: 'text',
           column: true,
           hint: 'Taken from the customer; type one only for a customer not on file.',
+          placeholder: 'Lina Haddad',
         },
-        { key: 'reason', label: 'Reason', type: 'text', required: true, column: true },
+        {
+          key: 'reason',
+          label: 'Reason',
+          type: 'text',
+          required: true,
+          column: true,
+          placeholder: 'The zipper broke after two days',
+          suggestions: RETURN_REASON_OPTIONS,
+        },
         {
           key: 'priority',
           label: 'Priority',
@@ -134,8 +150,21 @@ export default defineModule({
           readOnly: true,
           options: RMA_REQUEST_STATUSES,
         },
-        { key: 'requested_at', label: 'Requested', type: 'date', column: true },
-        { key: 'description', label: 'Details', type: 'longtext', column: false },
+        {
+          key: 'requested_at',
+          label: 'Requested',
+          type: 'date',
+          column: true,
+          defaultFrom: 'today',
+        },
+        {
+          key: 'description',
+          label: 'Details',
+          type: 'longtext',
+          column: false,
+          placeholder:
+            'What is wrong, since when, and what the customer wants: a refund, an exchange or a repair.',
+        },
         { key: 'approved_at', label: 'Approved', type: 'datetime', column: false, readOnly: true },
         { key: 'rejected_at', label: 'Rejected', type: 'datetime', column: false, readOnly: true },
         {
@@ -194,6 +223,7 @@ export default defineModule({
       allowCreate: true,
       allowEdit: true,
       allowDelete: true,
+      loadPresets: () => import('./lib/returnPresets').then((m) => m.RMA_ITEM_PRESETS),
       fields: [
         {
           key: 'rma_request_id',
@@ -220,8 +250,16 @@ export default defineModule({
           required: true,
           column: true,
           defaultValue: 1,
+          placeholder: '1',
         },
-        { key: 'unit_price', label: 'Unit price', type: 'money', column: true, defaultValue: 0 },
+        {
+          key: 'unit_price',
+          label: 'Unit price',
+          type: 'money',
+          column: true,
+          defaultValue: 0,
+          placeholder: '120',
+        },
         { key: 'line_total', label: 'Line total', type: 'money', column: true, readOnly: true },
         {
           key: 'condition',
@@ -248,7 +286,13 @@ export default defineModule({
           defaultValue: 'draft',
           options: RMA_ITEM_STATUSES,
         },
-        { key: 'description', label: 'Notes', type: 'longtext', column: false },
+        {
+          key: 'description',
+          label: 'Notes',
+          type: 'longtext',
+          column: false,
+          placeholder: 'Scratch on the left side. All parts present.',
+        },
       ],
     }),
   ],

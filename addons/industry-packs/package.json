@@ -1,37 +1,25 @@
 {
   "name": "@linearbits/industry-packs",
-  "version": "1.0.2",
+  "version": "1.1.0",
   "description": "Industry starter packs for the LinearBits ERP: the apps a retail shop, a café or a wholesaler needs, with their receipt templates, business rules and workflows.",
-  "author": "Ahmed Abdelmaaboud",
-  "license": "AGPL-3.0-or-later",
+  "keywords": [
+    "cafe",
+    "erp",
+    "linearbits",
+    "retail",
+    "starter-pack",
+    "wholesale"
+  ],
   "homepage": "https://github.com/LinearBits/linear-erp/tree/main/addons/industry-packs#readme",
+  "bugs": {
+    "url": "https://github.com/LinearBits/linear-erp/issues"
+  },
+  "license": "AGPL-3.0-or-later",
+  "author": "Ahmed Abdelmaaboud",
   "repository": {
     "type": "git",
     "url": "git+https://github.com/LinearBits/linear-erp.git",
     "directory": "addons/industry-packs"
-  },
-  "bugs": {
-    "url": "https://github.com/LinearBits/linear-erp/issues"
-  },
-  "keywords": [
-    "erp",
-    "retail",
-    "cafe",
-    "wholesale",
-    "starter-pack",
-    "linearbits"
-  ],
-  "type": "module",
-  "engines": {
-    "node": ">=24.19.0"
-  },
-  "publishConfig": {
-    "access": "public"
-  },
-  "sideEffects": false,
-  "linearbits": {
-    "kind": "addon",
-    "targetModule": "erp"
   },
   "files": [
     "NOTICE",
@@ -39,6 +27,8 @@
     "scripts/build-packs.mjs",
     "dist"
   ],
+  "type": "module",
+  "sideEffects": false,
   "exports": {
     ".": {
       "types": "./dist/index.d.ts",
@@ -50,8 +40,8 @@
     },
     "./packs.json": "./dist/packs.json"
   },
-  "peerDependencies": {
-    "@linearbits/sdk": ">=1.0.0"
+  "publishConfig": {
+    "access": "public"
   },
   "scripts": {
     "clean": "node -e \"require('node:fs').rmSync('dist', { recursive: true, force: true })\"",
@@ -60,5 +50,15 @@
     "pages:build": "npm run build && node scripts/build-pages.mjs",
     "prepack": "npm run build && node ../pack-config.mjs",
     "test": "npm run pages:build && node --test test/*.test.mjs"
+  },
+  "peerDependencies": {
+    "@linearbits/sdk": ">=1.0.0"
+  },
+  "engines": {
+    "node": ">=24.19.0"
+  },
+  "linearbits": {
+    "kind": "addon",
+    "targetModule": "erp"
   }
 }

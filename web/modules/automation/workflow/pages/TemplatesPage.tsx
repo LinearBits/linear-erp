@@ -1,7 +1,15 @@
 import { useMemo, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { LayoutGridIcon, LayoutTemplateIcon, ListIcon } from 'lucide-react';
-import { cn, EmptyStatePresentational, RADIUS_SHELL, Skeleton, useToast } from '@linearbits/sdk/ui';
+import {
+  cn,
+  EmptyStatePresentational,
+  RADIUS_SHELL,
+  Select,
+  Skeleton,
+  useToast,
+} from '@linearbits/sdk/ui';
+import { useTemplateLibrary } from '@/lib/templates';
 import { erpModulePath } from '@erp/erpPaths';
 import { LoadFailed as RefreshFailed } from '@erp/components/CommerceBlocks';
 import { ErpPage } from '@erp/components/ErpPage';
@@ -15,6 +23,7 @@ import {
 } from '@erp/components/PageKit';
 import { RefreshButton } from '@erp/components/RefreshButton';
 import { Segments } from '@erp/components/Segments';
+import { ConfirmDialog } from '@erp/components/Sheet';
 import { invalidateErpResources, useErpResource } from '@erp-platform/api/useErpResource';
 import { useQueryParam, useQueryText } from '@erp/hooks/useQueryParam';
 import { useViewMode } from '@erp/hooks/useScreenPref';
@@ -27,24 +36,35 @@ import {
   mayInstallTemplates,
 } from '../lib/marketplace';
 import {
+  deleteTemplate,
   filterTemplates,
   instantiateTemplate,
   listTemplates,
+  TEMPLATE_AREAS,
+  templateAreas,
   TEMPLATES_KEY,
+  updateTemplate,
+  type TemplateDetails,
   type TemplateFilter,
   type WorkflowTemplate,
 } from '../lib/templates';
 import { errorMessage, WORKFLOWS_KEY } from '../lib/workflowApi';
 import { TextLink } from '../components/links';
+import { TemplateDetailsSheet } from '../components/TemplateDetailsSheet';
 import { TemplateCard, TemplateRow, type TemplateItemProps } from '../components/TemplateItems';
+import { TemplateUseSheet, type TemplateAnswers } from '../components/TemplateUseSheet';
 
 const FILTERS: readonly { readonly value: TemplateFilter; readonly label: string }[] = [
   { value: 'all', label: 'All' },
   { value: 'builtin', label: 'Built in' },
   { value: 'library', label: 'LinearBits library' },
   { value: 'own', label: 'Your organization' },
+  { value: 'starred', label: 'Starred' },
 ];
 const FILTER_VALUES: readonly TemplateFilter[] = FILTERS.map((f) => f.value);
+
+const AREA_OPTIONS = [{ value: '', label: 'Every area' }, ...TEMPLATE_AREAS];
+const AREA_VALUES: readonly string[] = AREA_OPTIONS.map((option) => option.value);
 
 type TemplateView = 'cards' | 'list';
 const VIEWS: readonly TemplateView[] = ['cards', 'list'];
@@ -53,7 +73,10 @@ const VIEW_OPTIONS: readonly ViewToggleOption<TemplateView>[] = [
   { value: 'list', label: 'List', icon: ListIcon },
 ];
 
-/** `/erp/workflow/templates`: starters to build a workflow from, opened in the designer. */
+/**
+ * `/erp/workflow/templates`: starters to build a workflow from. Each opens with
+ * its steps and its values to fill in, then the new workflow in the designer.
+ */
 export default function TemplatesPage() {
   const navigate = useNavigate();
   const toast = useToast();
@@ -64,9 +87,17 @@ export default function TemplatesPage() {
     allowed: FILTER_VALUES,
   });
   const [view, setView] = useViewMode(VIEWS, 'cards');
-  const [using, setUsing] = useState<string | null>(null);
+  const [area, setArea] = useQueryParam('area', '', { allowed: AREA_VALUES });
+  const [openId, setOpenId] = useQueryParam('use', '');
+  const { stars, library } = useTemplateLibrary('erp', 'workflow-templates');
+  const [creating, setCreating] = useState(false);
+  const [editing, setEditing] = useState<WorkflowTemplate | null>(null);
+  const [deleting, setDeleting] = useState<WorkflowTemplate | null>(null);
+  const [saving, setSaving] = useState(false);
   const [installing, setInstalling] = useState<string | null>(null);
   const canUse = can('workflows:create');
+  const canEdit = can('workflows:edit');
+  const canDelete = can('workflows:delete');
   const canInstall = mayInstallTemplates(useErpRole());
   const installed = useErpResource(canInstall ? INSTALLED_KEY : null, listInstalled);
 
@@ -84,14 +115,20 @@ export default function TemplatesPage() {
   };
 
   const shown = useMemo(
-    () => filterTemplates(resource.data ?? [], query, filter),
-    [resource.data, query, filter],
+    () => filterTemplates(resource.data ?? [], query, filter, { area, stars }),
+    [resource.data, query, filter, area, stars],
   );
+  const open = resource.data?.find((template) => template.id === openId);
 
-  const applyTemplate = async (template: WorkflowTemplate) => {
-    setUsing(template.id);
+  const createFrom = async (template: WorkflowTemplate, answers: TemplateAnswers) => {
+    setCreating(true);
     try {
-      const doc = await instantiateTemplate(template.id);
+      const doc = await instantiateTemplate(
+        template.id,
+        answers.name === template.name ? undefined : answers.name,
+        answers.settings,
+      );
+      library.markUsed(template.id);
       invalidateErpResources(WORKFLOWS_KEY);
       toast.push(
         `${doc.name || template.name} created. It stays off until you turn it on.`,
@@ -100,16 +137,49 @@ export default function TemplatesPage() {
       void navigate(erpModulePath('workflow', `canvas/${encodeURIComponent(doc.id)}`));
     } catch (err) {
       toast.push(errorMessage(err, 'Could not create a workflow from this template.'), 'error');
-      setUsing(null);
+      setCreating(false);
+    }
+  };
+
+  const saveDetails = async (template: WorkflowTemplate, details: TemplateDetails) => {
+    setSaving(true);
+    try {
+      await updateTemplate(template, details);
+      toast.push(`${details.name.trim()} saved.`, 'success');
+      setEditing(null);
+    } catch (err) {
+      toast.push(errorMessage(err, 'Could not save the template.'), 'error');
+    } finally {
+      setSaving(false);
+      invalidateErpResources(TEMPLATES_KEY);
+    }
+  };
+
+  const remove = async (template: WorkflowTemplate) => {
+    setSaving(true);
+    try {
+      await deleteTemplate(template.id);
+      toast.push(`${template.name} was deleted.`, 'success');
+      setDeleting(null);
+    } catch (err) {
+      toast.push(errorMessage(err, 'Could not delete the template.'), 'error');
+    } finally {
+      setSaving(false);
+      invalidateErpResources(TEMPLATES_KEY);
     }
   };
 
   const itemProps = (template: WorkflowTemplate): TemplateItemProps => ({
     template,
     canUse,
-    busy: using === template.id,
-    disabled: using !== null,
-    onUse: () => void applyTemplate(template),
+    starred: stars.has(template.id),
+    disabled: creating || saving,
+    onOpen: () => setOpenId(template.id),
+    onStar: (on) => library.setStar(template.id, on),
+    ...(canEdit && template.source === 'company' ? { onEdit: () => setEditing(template) } : {}),
+    ...(canDelete && template.source === 'company'
+      ? { onDelete: () => setDeleting(template) }
+      : {}),
     install:
       canInstall && template.source === 'platform'
         ? {
@@ -121,10 +191,11 @@ export default function TemplatesPage() {
   });
 
   const loadingFirst = resource.loading && !resource.data;
-  const narrowed = Boolean(query.trim()) || filter !== 'all';
+  const narrowed = Boolean(query.trim()) || filter !== 'all' || area !== '';
   const showAll = () => {
     setQuery('');
     setFilter('all');
+    setArea('');
   };
 
   return (
@@ -133,7 +204,7 @@ export default function TemplatesPage() {
       icon={LayoutTemplateIcon}
       eyebrow="Workflows"
       title="Templates"
-      description="Start from a ready-made workflow, or install one from the LinearBits library into your workspace. Using a template creates a copy you can change; it starts off."
+      description="Start from a ready-made workflow, or install one from the LinearBits library into your workspace. See every step and set its values first. Using a template creates a copy you can change; it starts off."
       actions={
         <RefreshButton
           loading={resource.loading}
@@ -163,6 +234,13 @@ export default function TemplatesPage() {
                 options={FILTERS}
                 value={filter}
                 onChange={setFilter}
+              />
+              <Select
+                aria-label="Area"
+                options={AREA_OPTIONS}
+                value={area}
+                onChange={(event) => setArea(event.target.value)}
+                className="w-auto"
               />
             </>
           }
@@ -202,15 +280,15 @@ export default function TemplatesPage() {
         ) : shown.length === 0 && narrowed ? (
           <NoMatches
             query={query}
-            {...(query.trim() ? {} : { title: 'No template comes from this source' })}
-            hint="Try another word or source."
+            {...(query.trim() ? {} : { title: 'No template matches' })}
+            hint="Try another word, source or area."
             onClear={showAll}
           />
         ) : shown.length === 0 ? (
           <EmptyStatePresentational
             icon={LayoutTemplateIcon}
             title="No templates yet"
-            description="Templates your organization saves appear here, next to the built-in ones."
+            description="To add one, open a workflow and choose Save as template. It appears here next to the built-in ones."
           >
             <TextLink to={erpModulePath('workflow')}>Go to workflows</TextLink>
           </EmptyStatePresentational>
@@ -234,6 +312,41 @@ export default function TemplatesPage() {
           </ErpGrid>
         )}
       </ErpStack>
+      {open && (
+        <TemplateUseSheet
+          key={open.id}
+          template={open}
+          canUse={canUse}
+          busy={creating}
+          onClose={() => setOpenId('')}
+          onCreate={(answers) => void createFrom(open, answers)}
+        />
+      )}
+      {editing && (
+        <TemplateDetailsSheet
+          title="Edit template"
+          submitLabel="Save changes"
+          initial={{
+            name: editing.name,
+            description: editing.description,
+            area: templateAreas(editing)[0] ?? '',
+          }}
+          busy={saving}
+          onClose={() => setEditing(null)}
+          onSave={(details) => void saveDetails(editing, details)}
+        />
+      )}
+      <ConfirmDialog
+        open={deleting !== null}
+        title={`Delete ${deleting?.name ?? 'template'}?`}
+        body="Nobody in your company can start from it any more. Workflows already made from it stay."
+        confirmLabel="Delete template"
+        busy={saving}
+        onConfirm={() => {
+          if (deleting) void remove(deleting);
+        }}
+        onClose={() => setDeleting(null)}
+      />
     </ErpPage>
   );
 }

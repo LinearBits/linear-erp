@@ -3,7 +3,7 @@ import { act, renderHook } from '@testing-library/react';
 import { describe, expect, it } from 'vitest';
 import type { DecisionTableRow } from '../lib/logicStudio';
 import { gridToJdm } from './jdm';
-import { DECISION_TABLE_STARTERS } from './model';
+import { DECISION_TABLE_STARTERS } from './starters';
 import { useTableDraft } from './useTableDraft';
 
 const saved: DecisionTableRow = {

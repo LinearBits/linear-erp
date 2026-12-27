@@ -508,7 +508,12 @@ export function DirectExpenseSheet({
             />
           </Field>
           <Field label="Notes">
-            <TextArea rows={2} value={notes} onChange={(e) => setNotes(e.target.value)} />
+            <TextArea
+              placeholder="Paid on the company card."
+              rows={2}
+              value={notes}
+              onChange={(e) => setNotes(e.target.value)}
+            />
           </Field>
         </ErpStack>
       </Sheet>

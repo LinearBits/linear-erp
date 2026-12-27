@@ -19,6 +19,7 @@ import { KpiStripSkeleton, LoadFailed as RefreshFailed } from '@erp/components/C
 import { RecordLoadFailed } from '@erp/components/RecordLoadFailed';
 import { useBackendModuleOn } from '@erp/components/ErpRegistry';
 import { RecordActions, RecordTab, useRecordTabs } from '@erp/components/RecordExtensions';
+import { RecordTemplateButton } from '@erp/components/RecordTemplateButton';
 import { ErasedNotice, isErased, PrivacyRequestLink } from '@erp/components/PersonPrivacy';
 import { useUnsavedChanges } from '@erp/components/UnsavedChanges';
 import { RecordAutomationsButton } from '@erp/components/EntityAutomations';
@@ -252,6 +253,7 @@ function Profile({ id }: { readonly id: string }) {
             />
           )}
           {record && <RecordActions entity="Customer" record={record} onChanged={refresh} />}
+          {record && <RecordTemplateButton entity="Customer" record={record} />}
           <PrivacyRequestLink kind="customer" id={id} record={record} />
           {record && open && can('customers:archive') && (
             <Btn

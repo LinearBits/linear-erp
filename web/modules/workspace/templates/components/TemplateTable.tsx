@@ -8,8 +8,8 @@ import { Timestamp } from '@erp/components/Timestamp';
 import { useListCursor } from '@erp/components/pageKeys';
 import { sortRowsBy } from '@erp/kit/sort';
 import { isDocumentKind, kindLabel, TEMPLATE_SORT, type TemplateRow } from '../lib/catalog';
+import type { PreviewTarget } from '../lib/preview';
 import { templateRecordPath } from '../lib/requests';
-import type { PreviewTarget } from './PreviewSheet';
 
 const COLUMNS: readonly DataTableColumn<TemplateRow>[] = [
   {

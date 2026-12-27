@@ -27,6 +27,7 @@ interface UseEntityTableSheetActionsArgs {
   screenModuleId: string | undefined;
   linkedRecord: string | null;
   wantsNew: boolean;
+  wantedTemplate?: string | null | undefined;
   mayCreate: boolean;
   setRecordParam: (id: string | null) => void;
   clearNewParam: () => void;
@@ -40,6 +41,7 @@ export function useEntityTableSheetActions({
   screenModuleId,
   linkedRecord,
   wantsNew,
+  wantedTemplate,
   mayCreate,
   setRecordParam,
   clearNewParam,
@@ -103,14 +105,19 @@ export function useEntityTableSheetActions({
     surface.createPage !== undefined && screenModuleId
       ? erpModulePath(screenModuleId, surface.createPage)
       : null;
-  const openCreate = useCallback(() => {
-    if (createPath) {
-      void navigate(createPath);
-      return;
-    }
-    setFormDirty(false, 0);
-    setSheet({ kind: 'form', record: null });
-  }, [createPath, navigate, setFormDirty]);
+  const openNewForm = useCallback(
+    (templateId?: string) => {
+      if (createPath) {
+        void navigate(createPath);
+        return;
+      }
+      setFormDirty(false, 0);
+      setSheet({ kind: 'form', record: null, templateId });
+    },
+    [createPath, navigate, setFormDirty],
+  );
+  // Buttons pass their click event, which must not be taken for a template.
+  const openCreate = useCallback(() => openNewForm(), [openNewForm]);
 
   const openEdit = (record: ErpRecord) => {
     setFormError(null);
@@ -128,7 +135,7 @@ export function useEntityTableSheetActions({
 
   const consumeCreateLink = useEffectEvent(() => {
     clearNewParam();
-    if (mayCreate) openCreate();
+    if (mayCreate) openNewForm(wantedTemplate ?? undefined);
   });
   useEffect(() => {
     if (wantsNew) consumeCreateLink();

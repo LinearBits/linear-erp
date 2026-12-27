@@ -1,5 +1,11 @@
 import { useId, useRef, useState, type DragEvent } from 'react';
-import { ArrowDownIcon, ArrowUpIcon, GripVerticalIcon, RotateCcwIcon } from 'lucide-react';
+import {
+  ArrowDownIcon,
+  ArrowUpIcon,
+  GripVerticalIcon,
+  LayoutTemplateIcon,
+  RotateCcwIcon,
+} from 'lucide-react';
 import { announce, Btn, chromeText, cn } from '@linearbits/sdk/ui';
 import { Sheet } from '@erp/components/Sheet';
 import { ErpStack, ErpSwitch } from '@erp/components/PageKit';
@@ -37,12 +43,15 @@ export function WidgetCatalogSheet({
   layout,
   onChange,
   display,
+  onTemplates,
 }: {
   readonly open: boolean;
   readonly onClose: () => void;
   readonly layout: DashboardLayout;
   readonly onChange: (change: (layout: DashboardLayout) => DashboardLayout) => void;
   readonly display: DashboardDisplay;
+  /** Opens the ready dashboards instead of this sheet. */
+  readonly onTemplates?: (() => void) | undefined;
 }) {
   const displayId = useId();
   const widgetsId = useId();
@@ -95,6 +104,19 @@ export function WidgetCatalogSheet({
       }
     >
       <ErpStack>
+        {onTemplates && (
+          <div className="flex flex-wrap items-center justify-between gap-2 rounded-[var(--radius)] border border-edge bg-panel2 p-[var(--erp-panel-pad,0.75rem)]">
+            <p className={cn(chromeText.sm, 'm-0 min-w-0 flex-1 basis-48 text-ink2')}>
+              Not sure where to begin? Pick a dashboard made for your work, then change it here.
+            </p>
+            <Btn
+              icon={<LayoutTemplateIcon aria-hidden="true" className="size-3.5" />}
+              onClick={onTemplates}
+            >
+              See templates
+            </Btn>
+          </div>
+        )}
         <ErpStack
           as="section"
           aria-labelledby={displayId}

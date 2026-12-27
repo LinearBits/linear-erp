@@ -138,6 +138,7 @@ function DepositStep({
           }
         >
           <TextArea
+            placeholder="Canceled a day ahead, so the deposit goes back."
             rows={2}
             maxLength={500}
             value={form.reason}

@@ -5,6 +5,7 @@ import {
   CheckSquareIcon,
   FolderKanbanIcon,
   KanbanSquareIcon,
+  LayoutTemplateIcon,
   ListTodoIcon,
   UsersIcon,
 } from 'lucide-react';
@@ -356,6 +357,14 @@ export default function CollaborationHubPage() {
                 title="All tasks"
                 hint="The full list, with search and filters."
                 to={erpModulePath('collaboration', 'tasks')}
+              />
+            )}
+            {tasksOn && can('tasks:create') && (
+              <HubLink
+                icon={LayoutTemplateIcon}
+                title="Templates"
+                hint="Start a task or a whole project with its steps and dates."
+                to={erpModulePath('collaboration', 'templates')}
               />
             )}
           </ErpGrid>

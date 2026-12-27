@@ -9,6 +9,7 @@ describe('work board', () => {
   it('filters to the board statuses, and to a project when one is picked', () => {
     expect(taskBoardFilter('')).toEqual({
       status: { $in: ['todo', 'in_progress', 'review', 'completed'] },
+      parent_task_id: null,
     });
     expect(taskBoardFilter('p1')).toMatchObject({
       linked_entity_type: 'Project',

@@ -358,6 +358,7 @@ export default function ReadBillPage() {
                   </Field>
                   <Field label="Supplier’s reference">
                     <TextInput
+                      placeholder="INV-20418"
                       aria-label="Supplier’s reference"
                       value={draft.reference}
                       onChange={(event) => change({ reference: event.target.value })}
@@ -424,6 +425,7 @@ export default function ReadBillPage() {
                 <CustomFieldInputs custom={custom} framed={false} />
                 <Field label="Notes">
                   <TextArea
+                    placeholder="Delivered in two parts."
                     aria-label="Notes"
                     rows={2}
                     value={draft.notes}

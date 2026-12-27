@@ -2,6 +2,7 @@ import { useEffect, useState } from 'react';
 import {
   CalendarClockIcon,
   HistoryIcon,
+  LayoutTemplateIcon,
   PencilIcon,
   PlusIcon,
   SendIcon,
@@ -39,12 +40,15 @@ import {
   type ScheduleDraft,
   type SchedulesPageData,
 } from '../lib/schedules';
+import { draftFromPreset } from '../lib/schedulePresets';
 import { RunOutcome, ScheduleRunsSheet } from '../components/ScheduleRuns';
 import { ScheduleSheet } from '../components/ScheduleSheet';
 import { useQueryPatch } from '../hooks/useReportParams';
+import { useSchedulePresets } from '../hooks/useSchedulePresets';
 
 const RECHECK_MS = 3000;
 const NEW = 'new';
+const NO_REPORTS: readonly ReportChoice[] = [];
 
 const said = (err: unknown, fallback: string) =>
   err instanceof Error && err.message ? err.message : fallback;
@@ -247,14 +251,34 @@ export default function SchedulesPage() {
       );
   };
 
+  const presets = useSchedulePresets({
+    reports: data?.reports ?? NO_REPORTS,
+    onPick: ({ payload }) => {
+      if (!data) return;
+      const blank = newDraft(crypto.randomUUID(), payload.report, data);
+      setEditing(draftFromPreset(payload, blank, data.reports));
+    },
+  });
+
   const addButton = canAdd && (
-    <Btn
-      variant="primary"
-      icon={<PlusIcon aria-hidden="true" className="size-3.5" />}
-      onClick={() => add(null)}
-    >
-      New schedule
-    </Btn>
+    <>
+      {presets.any && (
+        <Btn
+          icon={<LayoutTemplateIcon aria-hidden="true" className="size-3.5" />}
+          aria-haspopup="dialog"
+          onClick={presets.open}
+        >
+          Ready schedules
+        </Btn>
+      )}
+      <Btn
+        variant="primary"
+        icon={<PlusIcon aria-hidden="true" className="size-3.5" />}
+        onClick={() => add(null)}
+      >
+        New schedule
+      </Btn>
+    </>
   );
 
   return (
@@ -299,7 +323,7 @@ export default function SchedulesPage() {
               title={canAdd ? 'Set up your first email schedule' : 'No email schedules yet'}
               description={
                 canAdd
-                  ? 'Pick a report, who gets it and when. For example yesterday’s sales, every morning at 7.'
+                  ? 'Pick a report, who gets it and when. Or start from a ready one, such as yesterday’s sales every morning at 7.'
                   : 'Somebody who may export reports can set one up.'
               }
             >
@@ -345,8 +369,10 @@ export default function SchedulesPage() {
             setEditing(null);
             reload();
           }}
+          onKeep={presets.keep}
         />
       )}
+      {presets.dialogs}
       {history && <ScheduleRunsSheet schedule={history} onClose={() => setHistory(null)} />}
       <ConfirmDialog
         open={asked !== null}

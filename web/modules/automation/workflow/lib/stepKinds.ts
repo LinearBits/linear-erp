@@ -102,12 +102,44 @@ export const TRIGGER_EVENTS: readonly {
   { group: 'Support', value: 'support_case.sla_breached', label: 'Support case resolution late' },
 ];
 
+/** Events the ready templates start from that the designer lists with the module events. */
+const MODULE_EVENT_LABELS: Readonly<Record<string, string>> = {
+  'bill.issued': 'Supplier bill recorded',
+  'customer.credit_limit_exceeded': 'Customer over the credit limit',
+  'employee.hired': 'Employee hired',
+  'employee.terminated': 'Employee left',
+  'expense.submitted': 'Expense submitted',
+  'fiscal_period.closed': 'Accounting period closed',
+  'leave.approved': 'Leave approved',
+  'leave.requested': 'Leave requested',
+  'payroll_run.approved': 'Payroll run approved',
+  'product.price_changed': 'Product price changed',
+  'purchase_order.sent': 'Purchase order sent',
+  'quotation.expired': 'Quotation expired',
+  'quotation.sent': 'Quotation sent',
+  'sale.discount.applied': 'Discount given on a sale',
+  'sale.voided': 'Sale voided',
+  'stock.adjusted': 'Stock adjusted',
+  'stock_count.submitted': 'Stock count submitted',
+  'stock_transfer.shipped': 'Stock transfer sent',
+  'task.overdue': 'Task overdue',
+  'user.created': 'User created',
+  'vendor_quotation.received': 'Supplier quotation received',
+};
+
+/** An event in words, or the event's own name when nothing here describes it. */
+export function triggerEventLabel(event: string): string {
+  return (
+    TRIGGER_EVENTS.find((e) => e.value === event)?.label ?? MODULE_EVENT_LABELS[event] ?? event
+  );
+}
+
 /** The trigger column of a stored workflow (`manual`, `scheduled`, a webhook, or the ERP event) as a label. */
 export function triggerColumnLabel(trigger: string): string {
   if (!trigger || trigger === MANUAL_EVENT) return 'Started by hand';
   if (trigger === 'scheduled') return 'On a schedule';
   if (trigger.includes('webhook')) return 'Webhook';
-  return TRIGGER_EVENTS.find((e) => e.value === trigger)?.label ?? trigger;
+  return triggerEventLabel(trigger);
 }
 
 // ── Delay ───────────────────────────────────────────────────────────────────

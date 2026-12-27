@@ -1,5 +1,11 @@
 import { describe, expect, it } from 'vitest';
-import { designerPath, errorText, newPartialPath, templateRecordPath } from './requests';
+import {
+  customizePath,
+  designerPath,
+  errorText,
+  newPartialPath,
+  templateRecordPath,
+} from './requests';
 
 describe('template paths', () => {
   it('opens the designer on a saved template, or on a copy of the standard layout', () => {
@@ -8,6 +14,9 @@ describe('template paths', () => {
     );
     expect(designerPath('quotation', null)).toBe(
       '/erp/templates/designer?kind=quotation&from=standard',
+    );
+    expect(customizePath('invoice', 'starter-invoice-bold')).toBe(
+      '/erp/templates/designer?kind=invoice&from=starter-invoice-bold',
     );
   });
 

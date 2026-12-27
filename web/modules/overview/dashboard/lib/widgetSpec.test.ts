@@ -150,6 +150,30 @@ describe('widget builder spec', () => {
     expect(specFromConfig(buildWidgetConfig('pivot-chart', spec))).toEqual(spec);
   });
 
+  it('saves what a breakdown groups by and the one kind a widget is limited to', () => {
+    const spec = {
+      ...withEntity(DEFAULT_WIDGET_SPEC, 'Invoice'),
+      groupBy: 'customer_name',
+      onlyField: 'invoice_type',
+      onlyValue: 'sales',
+    };
+    const saved = buildWidgetConfig('pivot-chart', spec);
+    expect(saved).toMatchObject({
+      group_by: 'customer_name',
+      filters: { invoice_type: 'sales' },
+    });
+    expect(specFromConfig(saved)).toEqual(spec);
+    for (const type of ['kpi-metric', 'kpi-grid', 'chart-timeseries', 'entity-list', 'alert-list'])
+      expect(buildWidgetConfig(type, spec)).toMatchObject({ filters: { invoice_type: 'sales' } });
+    // Half a limit is no limit.
+    expect(buildWidgetConfig('kpi-metric', { ...spec, onlyValue: undefined })).not.toHaveProperty(
+      'filters',
+    );
+    expect(
+      withEntity(spec, 'Product', [{ key: 'name', label: 'Name', type: 'text' }]),
+    ).toMatchObject({ groupBy: undefined, onlyField: undefined, onlyValue: undefined });
+  });
+
   it('dates a widget by a field its entity has: sale_date only on a sale', () => {
     expect(defaultDateField('Sale')).toBe('sale_date');
     expect(defaultDateField('Invoice')).toBe('created_at');

@@ -285,6 +285,7 @@ export function PairSheet({
         </Field>
         <Field label="Terminal name" hint="Shown in the device list, e.g. Front counter iPad.">
           <TextInput
+            placeholder="Front counter"
             value={label}
             disabled={live}
             autoComplete="off"

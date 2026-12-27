@@ -94,9 +94,9 @@ export function useComposerLines({
       update(line.id, patch);
       quote({ ...line, ...patch }, customerId);
     },
-    /** Quotes every line again for another customer. */
-    requote: (customer: string) => {
-      for (const line of lines) quote(line, customer);
+    /** Quotes every line again, for another customer or lines just put in. */
+    requote: (customer: string, of = lines, prices = listPrices) => {
+      for (const line of of) quote(line, customer, prices);
     },
     add: () => {
       const line = newLine();

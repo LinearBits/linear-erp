@@ -40,6 +40,7 @@ export function UndoEntrySheet({
     >
       <Field label="Why" required error={missing ? 'Say why it is undone.' : undefined}>
         <TextArea
+          placeholder="Entered twice for the same week."
           value={reason}
           rows={3}
           required
