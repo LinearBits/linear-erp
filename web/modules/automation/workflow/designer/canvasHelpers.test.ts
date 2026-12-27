@@ -69,10 +69,13 @@ describe('removalMessage', () => {
 
 describe('saveState', () => {
   it('puts view only first, then a conflicting save, then unsaved changes', () => {
-    expect(saveState({ editable: false, conflict: true, dirty: true })).toBe('view-only');
-    expect(saveState({ editable: true, conflict: true, dirty: false })).toBe('conflict');
-    expect(saveState({ editable: true, conflict: false, dirty: true })).toBe('dirty');
-    expect(saveState({ editable: true, conflict: false, dirty: false })).toBe('saved');
+    const state = (patch: object) =>
+      saveState({ editable: true, conflict: false, dirty: false, unpublished: false, ...patch });
+    expect(state({ editable: false, conflict: true, dirty: true })).toBe('view-only');
+    expect(state({ conflict: true, unpublished: true })).toBe('conflict');
+    expect(state({ dirty: true, unpublished: true })).toBe('dirty');
+    expect(state({ unpublished: true })).toBe('unpublished');
+    expect(state({})).toBe('saved');
   });
 });
 

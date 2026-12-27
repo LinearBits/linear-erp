@@ -81,17 +81,19 @@ export function removalMessage(removal: Pick<Removal, 'steps' | 'notes' | 'links
     : `${formatCount(removal.links)} connections deleted.`;
 }
 
-/** What the header says about saving: read only, overtaken by another save, unsaved, or saved. */
-type SaveState = 'view-only' | 'conflict' | 'dirty' | 'saved';
+/** What the header says about saving: read only, overtaken by another save, unsaved, saved but not what runs, or saved. */
+type SaveState = 'view-only' | 'conflict' | 'dirty' | 'unpublished' | 'saved';
 
 export function saveState(state: {
   readonly editable: boolean;
   readonly conflict: boolean;
   readonly dirty: boolean;
+  readonly unpublished: boolean;
 }): SaveState {
   if (!state.editable) return 'view-only';
   if (state.conflict) return 'conflict';
-  return state.dirty ? 'dirty' : 'saved';
+  if (state.dirty) return 'dirty';
+  return state.unpublished ? 'unpublished' : 'saved';
 }
 
 /**

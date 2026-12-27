@@ -9,17 +9,15 @@ import {
   SaveIcon,
   Undo2Icon,
 } from 'lucide-react';
-import { Btn, Chip, chromeText, cn, focusRing } from '@linearbits/sdk/ui';
+import { Btn } from '@linearbits/sdk/ui';
 import { ButtonLink } from '@erp/components/ButtonLink';
 import { erpModulePath } from '@erp/erpPaths';
 import { EnabledSwitch } from '../components/EnabledSwitch';
 import { isApplePlatform } from '../components/keys';
-import type { PublicationWords } from '../lib/publication';
-import { saveState } from './canvasHelpers';
 
 /**
- * The designer's header: where to go, history, the save state, the switch, test and save.
- * What changes its words keeps its width, so the canvas does not move while somebody edits.
+ * The designer's buttons: where to go, history, the switch, test and save.
+ * What changes its words keeps its width, so nothing moves under the pointer while somebody edits.
  */
 export function DesignerActions({
   workflowId,
@@ -28,8 +26,8 @@ export function DesignerActions({
   dirty,
   saving,
   publishing,
-  runs,
   pending,
+  needsApproval,
   canSave,
   canUndo,
   canRedo,
@@ -52,10 +50,10 @@ export function DesignerActions({
   readonly dirty: boolean;
   readonly saving: boolean;
   readonly publishing: boolean;
-  /** What of the workflow runs now. */
-  readonly runs: PublicationWords;
   /** A version waits for somebody to approve it. */
   readonly pending: boolean;
+  /** The company wants somebody else to approve a version before it runs. */
+  readonly needsApproval: boolean;
   readonly canSave: boolean;
   readonly canUndo: boolean;
   readonly canRedo: boolean;
@@ -74,7 +72,6 @@ export function DesignerActions({
   /** Click handler for a link out of the designer (asks first while there are unsaved changes). */
   readonly leaveVia: (to: string) => MouseEventHandler<HTMLAnchorElement>;
 }) {
-  const state = saveState({ editable, conflict, dirty });
   const apple = isApplePlatform();
   const listPath = erpModulePath('workflow');
   const runsPath = `${erpModulePath('workflow', 'executions')}?workflow=${encodeURIComponent(workflowId)}&test=1`;
@@ -95,7 +92,7 @@ export function DesignerActions({
         title="View runs"
         onClick={leaveVia(runsPath)}
       >
-        <span className="max-xl:sr-only">View runs</span>
+        <span className="max-[100rem]:sr-only">View runs</span>
       </ButtonLink>
       <Btn
         variant="quiet"
@@ -103,7 +100,7 @@ export function DesignerActions({
         title="Versions"
         onClick={onVersions}
       >
-        <span className="max-xl:sr-only">Versions</span>
+        <span className="max-[100rem]:sr-only">Versions</span>
       </Btn>
       {editable && (
         <>
@@ -127,37 +124,6 @@ export function DesignerActions({
           />
         </>
       )}
-      <span aria-live="polite" className="flex items-center gap-1.5">
-        {pending ? (
-          <button
-            tabIndex={0}
-            type="button"
-            title={runs.detail}
-            aria-label={`${runs.label}. See the version`}
-            onClick={onVersions}
-            className={cn(focusRing, 'rounded-full')}
-          >
-            <Chip tone={runs.tone} icon={null}>
-              {runs.label}
-            </Chip>
-          </button>
-        ) : (
-          <span title={runs.detail || undefined}>
-            <Chip tone={runs.tone} icon={null}>
-              {runs.label}
-            </Chip>
-          </span>
-        )}
-        <span className="inline-flex md:min-w-[7.9rem] justify-center">
-          {state === 'saved' ? (
-            <span className={cn(chromeText.xs, 'text-ink3')}>All changes saved</span>
-          ) : (
-            <Chip tone={SAVE_STATE_TONE[state]} icon={null}>
-              {SAVE_STATE_LABEL[state]}
-            </Chip>
-          )}
-        </span>
-      </span>
       <EnabledSwitch
         enabled={enabled}
         busy={toggling}
@@ -194,18 +160,26 @@ export function DesignerActions({
           {onPublish && (
             <Btn
               variant="primary"
-              className="md:min-w-[7.2rem]"
+              className={needsApproval ? 'md:min-w-[11rem]' : 'md:min-w-[7.2rem]'}
               loading={publishing}
               icon={<RocketIcon aria-hidden="true" className="size-3.5" />}
               disabled={conflict || saving || publishing || pending}
               title={
                 pending
                   ? 'A version already waits for approval. You can publish again once it is decided on.'
-                  : 'Checks the workflow, then makes this version the one that runs.'
+                  : needsApproval
+                    ? 'Checks the workflow, then asks somebody else to approve this version. It runs once they do.'
+                    : 'Checks the workflow, then makes this version the one that runs.'
               }
               onClick={onPublish}
             >
-              {publishing ? 'Publishing…' : 'Publish'}
+              {needsApproval
+                ? publishing
+                  ? 'Sending…'
+                  : 'Send for approval'
+                : publishing
+                  ? 'Publishing…'
+                  : 'Publish'}
             </Btn>
           )}
         </>
@@ -213,10 +187,3 @@ export function DesignerActions({
     </>
   );
 }
-
-const SAVE_STATE_TONE = { 'view-only': 'default', conflict: 'bad', dirty: 'warn' } as const;
-const SAVE_STATE_LABEL = {
-  'view-only': 'View only',
-  conflict: 'Out of date',
-  dirty: 'Unsaved changes',
-} as const;

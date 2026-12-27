@@ -101,14 +101,17 @@ vi.mock('@erp/components/RefPicker', () => ({
 vi.mock('@erp/components/ErpPage', () => ({
   ErpPage: ({
     title,
+    meta,
     actions,
     children,
   }: {
     readonly title: string;
+    readonly meta?: ReactNode;
     readonly actions?: ReactNode;
     readonly children: ReactNode;
   }) => (
     <section aria-label={title}>
+      <div>{meta}</div>
       <div>{actions}</div>
       {children}
     </section>
@@ -445,17 +448,22 @@ describe('publishing a workflow', () => {
 
 describe('a version that waits for approval', () => {
   it('says that it is not live, who can approve it and where', async () => {
+    on('GET /logic/approval-gate', () => ({ enabled: true }));
     on('POST /workflows/w1/publish', () => ({
       workflow: { ...DOC, ...PENDING },
       revision: { id: 'r-4', status: 'pending_approval', revisionNumber: 4 },
     }));
     await open();
-    await press('Publish');
+    expect(screen.queryByRole('button', { name: 'Publish' })).toBeNull();
+    await press('Send for approval');
     const notice = screen
       .getByText('Your version waits for approval')
       .closest<HTMLElement>('[role="status"]')!;
     expect(notice.textContent).toContain('an administrator, or a person whose role may approve');
-    expect(screen.getByRole('button', { name: 'Publish' })).toHaveProperty('disabled', true);
+    expect(screen.getByRole('button', { name: 'Send for approval' })).toHaveProperty(
+      'disabled',
+      true,
+    );
     await press('See the version', notice);
     expect(screen.getByRole('status', { name: 'Address' }).textContent).toBe('?versions=1');
     const waiting = within(screen.getByRole('region', { name: 'Waits for approval' }));
@@ -668,7 +676,7 @@ describe('a version somebody else decides about', () => {
     expect(screen.getByLabelText('Name')).toHaveProperty('value', 'Confirm big orders');
     expect(screen.getByRole('button', { name: 'Reload their version' })).toBeTruthy();
     expect(screen.getByText(/your unsaved changes here are discarded\.$/)).toBeTruthy();
-    expect(runsNow()).toContain('Version 4 runs, without your changes');
+    expect(runsNow()).toContain('Version 4 runs');
   });
 
   it('can be published again once it was sent back, and leads to the reason', async () => {

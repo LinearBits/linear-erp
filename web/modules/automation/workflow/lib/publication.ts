@@ -55,14 +55,12 @@ export function publicationWords({
       waits: changed,
       detail: 'Nothing starts it until you turn it on.',
     };
-  return changed
-    ? {
-        label: `Version ${version} runs, without your changes`,
-        tone: 'warn',
-        waits: true,
-        detail: 'Your changes run once you publish them.',
-      }
-    : { label: `Version ${version} runs`, tone: 'good', waits: false, detail: '' };
+  return {
+    label: `Version ${version} runs`,
+    tone: 'good',
+    waits: changed,
+    detail: changed ? 'Your changes run once you publish them.' : '',
+  };
 }
 
 /** What turning a workflow on makes run, said after the switch. */

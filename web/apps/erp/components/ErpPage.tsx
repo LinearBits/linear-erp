@@ -76,6 +76,7 @@ export function ErpPage({
   eyebrow,
   title,
   description,
+  meta,
   actions,
   children,
   bodyClassName,
@@ -86,6 +87,8 @@ export function ErpPage({
   readonly eyebrow?: string | undefined;
   readonly title: string;
   readonly description?: string | undefined;
+  /** Status badges beside the title, or under it on a phone. The actions move to a row of their own before these squeeze the title. */
+  readonly meta?: ReactNode;
   readonly actions?: ReactNode;
   readonly children: ReactNode;
   readonly bodyClassName?: string | undefined;
@@ -119,6 +122,8 @@ export function ErpPage({
         eyebrow={eyebrow !== title ? eyebrow : undefined}
         title={title}
         subtitle={showLedes ? description : undefined}
+        titleAccessory={meta}
+        identityClassName={meta ? 'sm:basis-auto' : undefined}
         actions={actions}
         tools={
           <>

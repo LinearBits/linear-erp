@@ -100,14 +100,17 @@ vi.mock('@erp/hooks/useErpActionContext', () => ({ useErpViewer: () => ({}) }));
 vi.mock('@erp/components/ErpPage', () => ({
   ErpPage: ({
     title,
+    meta,
     actions,
     children,
   }: {
     readonly title: string;
+    readonly meta?: ReactNode;
     readonly actions?: ReactNode;
     readonly children: ReactNode;
   }) => (
     <section aria-label={title}>
+      <div>{meta}</div>
       <div>{actions}</div>
       {children}
     </section>

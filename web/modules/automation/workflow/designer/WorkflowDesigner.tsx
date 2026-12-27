@@ -8,7 +8,9 @@ import { useScreenPref } from '@erp/hooks/useScreenPref';
 import { useErpCan } from '@erp/hooks/useErpSession';
 import { useQueryParam } from '@erp/hooks/useQueryParam';
 import { getEntity } from '@erp-platform/api/client';
+import { useErpResource } from '@erp-platform/api/useErpResource';
 import { backendGraphToCanvas } from '../lib/graph';
+import { APPROVAL_GATE_KEY, fetchApprovalGate } from '../lib/logicStudioApproval';
 import { publicationWords } from '../lib/publication';
 import { taggedEntities, withRecordType } from '../lib/recordTags';
 import { subjectOf, testStart } from '../lib/runSubject';
@@ -19,6 +21,7 @@ import { displayEdgesOf, exitChoicesOf } from './canvasView';
 import { DesignerActions } from './DesignerActions';
 import { DesignerCanvas } from './DesignerCanvas';
 import { AfterPublishNotice, ConflictNotice, NoPublishNotice } from './DesignerNotices';
+import { DesignerState } from './DesignerState';
 import { InspectorAside, StepInspector, WorkflowPanel } from './Inspector';
 import { Palette } from './Palette';
 import { RevisionsSheet } from './RevisionsSheet';
@@ -89,6 +92,10 @@ export function WorkflowDesigner({
 
   const editable = doc.canChange && can('workflows:edit');
   const mayPublish = editable && (can('workflowlogic:publish') || can('config_revision:publish'));
+  const gate = useErpResource(
+    mayPublish && can('workflowlogic:view') ? APPROVAL_GATE_KEY : null,
+    fetchApprovalGate,
+  );
   const canSave = editable && dirty && !saving && !conflict;
   const pending = writes.pendingRevisionId !== '';
   const runs = publicationWords({
@@ -152,6 +159,17 @@ export function WorkflowDesigner({
       eyebrow="Workflows"
       title={name.trim() || 'Untitled workflow'}
       fill
+      meta={
+        <DesignerState
+          runs={runs}
+          pending={pending}
+          editable={editable}
+          conflict={conflict}
+          dirty={dirty}
+          unpublished={runs.waits && writes.publishedNumber > 0 && !pending}
+          onVersions={() => setVersions('1')}
+        />
+      }
       actions={
         <DesignerActions
           workflowId={doc.id}
@@ -160,8 +178,8 @@ export function WorkflowDesigner({
           dirty={dirty}
           saving={saving}
           publishing={writes.publishing}
-          runs={runs}
           pending={pending}
+          needsApproval={gate.data?.enabled === true}
           canSave={canSave}
           canUndo={history.canUndo}
           canRedo={history.canRedo}

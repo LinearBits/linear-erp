@@ -19,8 +19,9 @@ describe('what of a workflow runs', () => {
   });
 
   it('tells changes from what runs', () => {
-    expect(publicationWords(state({ changed: true })).label).toBe(
-      'Version 3 runs, without your changes',
+    expect(publicationWords(state()).detail).toBe('');
+    expect(publicationWords(state({ changed: true })).detail).toBe(
+      'Your changes run once you publish them.',
     );
     expect(publicationWords(state({ pending: true })).detail).toBe(
       'Version 3 keeps running until somebody approves the change.',
