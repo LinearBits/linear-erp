@@ -20,7 +20,12 @@ from typing import Any
 import pandas as pd
 
 from linearml_erp.core import registry
-from linearml_erp.core.base_task import BaseTask, ModelNotTrained
+from linearml_erp.core.base_task import (
+    BaseTask,
+    ModelNotTrained,
+    outdated_model_message,
+    trained_on_current_definition,
+)
 from linearml_erp.core.features.spec import FeatureSpec
 from linearml_erp.core.logging import get_logger
 from linearml_erp.core.registry_tasks import get_task
@@ -96,6 +101,8 @@ class Predictor:
                     self._cache.move_to_end(cache_key)
                     return cached
             task = get_task(name)
+            if not trained_on_current_definition(task, version_dir):
+                raise ModelNotTrained(outdated_model_message(name))
             if hasattr(task, "_artifact_scope"):
                 task._artifact_scope = scope
             model = task.load_model(version_dir)

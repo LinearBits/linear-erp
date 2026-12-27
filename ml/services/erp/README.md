@@ -251,6 +251,8 @@ Models are fitted on the training part of the data only and measured on held-out
 4. List it under `SCAFFOLD_TASKS` in [`maturity.py`](src/linearml_erp/core/maturity.py). Move it to `MATURE_TASKS` once `tests/test_task_sql.py` covers its SQL.
 5. Run the tests.
 
+When you later change what a task's features or label mean, raise its `definition_version`. Models saved before the change then stop serving, and a new one does not have to beat their scores.
+
 ## Tests
 
 From `linear-erp/ml`:
@@ -266,6 +268,8 @@ uv run pytest services/erp
 | --- | --- | --- |
 | A task stops because the database cannot be reached | The service does not fall back to generated data | Check `LINEAR_ML_DB__URL`, or set `LINEAR_ML_USE_SYNTHETIC=true` to explore |
 | `ModuleNotFoundError: tensorflow` | A neural model without the `tf` extra | Sync with `--extra tf`, or pass a classical `--estimator` |
+| `uses an older definition of the task` | The task's features or label changed since the model was trained | Train the task again |
+| `Cash flow cannot be forecast` | A payment in another currency has no exchange rate | Add the rate in the ERP, dated on or before the payment |
 | `X-Tenant-Id header is required` | Production needs a tenant on every request | Send the header |
 | `predict capacity is busy` | Eight predictions are already running | Retry after the delay in `Retry-After` |
 | uv cannot find `linearml-core` | The host checkout is missing | Clone `linear-bits` beside `linear-erp` |

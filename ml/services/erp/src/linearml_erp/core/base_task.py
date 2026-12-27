@@ -30,6 +30,16 @@ class ModelNotTrained(RuntimeError):
     """The task has no published model in the scope it was asked for."""
 
 
+def trained_on_current_definition(task: Any, version_dir: Path) -> bool:
+    """Whether a saved model learned the features and label the task has now."""
+    saved = registry.read_metadata(version_dir).get("definition_version", 1)
+    return saved == getattr(task, "definition_version", 1)
+
+
+def outdated_model_message(name: str) -> str:
+    return f"The trained model for '{name}' uses an older definition of the task. Train it again."
+
+
 class BaseTask(ABC):
     # Identity (set by concrete tasks)
     name: ClassVar[str] = "base.task"
@@ -38,6 +48,9 @@ class BaseTask(ABC):
     description: ClassVar[str] = ""
     output_target: ClassVar[str] = "erp.ml_predictions"
     default_config: ClassVar[TaskConfig] = TaskConfig()
+    # Raise it when the features or the label change meaning: a model saved under
+    # another version is neither served nor used as the incumbent to beat.
+    definition_version: ClassVar[int] = 1
 
     # ----- modelling hooks (implemented by archetypes / concrete tasks) ----- #
     @abstractmethod
@@ -125,6 +138,8 @@ class BaseTask(ABC):
             model = self.build_model(ds, cfg)
             fitted, metrics = self.fit(model, ds, cfg)
             incumbent_dir = registry.latest_dir(self.name, scope=artifact_scope)
+            if incumbent_dir and not trained_on_current_definition(self, incumbent_dir):
+                incumbent_dir = None
             incumbent_metadata = (
                 registry.read_metadata(incumbent_dir) if incumbent_dir is not None else None
             )
@@ -172,6 +187,7 @@ class BaseTask(ABC):
                 version_dir,
                 {
                     "task": self.name,
+                    "definition_version": self.definition_version,
                     "metrics": metrics,
                     "params": cfg.model_dump(),
                     "n_rows": len(ds),
@@ -244,6 +260,8 @@ class BaseTask(ABC):
                 f"No trained model for '{self.name}' in scope "
                 f"'{artifact_scope or 'global'}'. Train it first."
             )
+        if not trained_on_current_definition(self, version_dir):
+            raise ModelNotTrained(outdated_model_message(self.name))
         model = self.load_model(version_dir)
         from linearml_erp.core import data_access
 
