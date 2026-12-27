@@ -94,20 +94,10 @@ export function LifecycleActionPicker({
           ))}
         </select>
       </Field>
-      {selected && (
-        <Hint>
-          {selected.function ? (
-            <>
-              Runs <code>{selected.function}</code>.{' '}
-            </>
-          ) : null}
-          {selected.reason === 'required'
-            ? 'This action needs a reason. Fill in Reason below.'
-            : selected.reason === 'optional'
-              ? 'You can add a reason below.'
-              : null}
-        </Hint>
+      {selected?.reason === 'required' && (
+        <Hint>This action needs a reason. Fill in Reason below.</Hint>
       )}
+      {selected?.reason === 'optional' && <Hint>You can add a reason below.</Hint>}
     </>
   );
 }

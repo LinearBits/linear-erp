@@ -96,7 +96,7 @@ export default function LogicStudioPage() {
     { value: 'tables', label: 'Decision tables', count: tables.data?.length },
     { value: 'simulator', label: 'Simulator & templates' },
     { value: 'revisions', label: 'Revisions' },
-    { value: 'executions', label: 'Executions' },
+    { value: 'executions', label: 'Runs' },
     { value: 'switches', label: 'Rule switches' },
   ];
 
@@ -161,7 +161,7 @@ export default function LogicStudioPage() {
       icon={SlidersIcon}
       eyebrow="Workflows"
       title="Rules & decision tables"
-      description="Author decision tables and decision trees, trace the path a scenario takes, simulate or execute business rules, toggle rule switches, inspect executions, and restore rule revisions."
+      description="Author decision tables and decision trees, trace the path a scenario takes, simulate or execute business rules, toggle rule switches, inspect runs, and restore rule revisions."
       actions={
         <>
           {mayEdit && (

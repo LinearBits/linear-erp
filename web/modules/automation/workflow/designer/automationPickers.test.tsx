@@ -159,7 +159,7 @@ describe('dynamic automation pickers & WhereUsedPanel', () => {
     expect(screen.getByText('The People app is turned off for this workspace.')).toBeTruthy();
   });
 
-  it('cascades lifecycle actions and shows underlying function + reason hint', () => {
+  it('cascades lifecycle actions and says when a reason is needed', () => {
     state.catalog = { data: SAMPLE_CATALOG, error: null, loading: false };
     const onValue = vi.fn();
     render(
@@ -171,7 +171,7 @@ describe('dynamic automation pickers & WhereUsedPanel', () => {
         onValue={onValue}
       />,
     );
-    expect(screen.getByText('approvePurchaseOrder')).toBeTruthy();
+    expect(screen.queryByText(/approvePurchaseOrder/)).toBeNull();
     expect(screen.getByText(/needs a reason/i)).toBeTruthy();
     fireEvent.change(screen.getByRole('combobox'), { target: { value: 'approve' } });
     expect(onValue).toHaveBeenCalledWith('approve');
