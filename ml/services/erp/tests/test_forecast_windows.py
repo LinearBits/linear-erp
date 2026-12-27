@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import numpy as np
 import pandas as pd
+import pytest
 
 from linearml_erp.core.features.spec import FeatureSpec
 from linearml_erp.core.schemas import Dataset
@@ -233,3 +234,25 @@ def test_predict_returns_typed_empty_frame_when_no_series_meets_lookback() -> No
     res = task.predict(_FailIfCalledModel(), short_ds)
     assert res.frame.empty
     assert list(res.frame.columns) == ["series_id", "prediction", "forecast", "forecast_start"]
+
+
+def _cash_frame(**daily: list[float | None]) -> pd.DataFrame:
+    return pd.concat(
+        [
+            pd.DataFrame(
+                {"series_id": company, "ds": pd.date_range("2024-01-01", periods=len(y)), "y": y}
+            )
+            for company, y in daily.items()
+        ],
+        ignore_index=True,
+    )
+
+
+def test_cashflow_leaves_out_a_company_with_an_unconverted_payment() -> None:
+    frame = CashflowForecast()._regularize_frame(_cash_frame(a=[1.0, None, 3.0], b=[4.0, 5.0]))
+    assert frame["series_id"].unique().tolist() == ["b"]
+
+
+def test_cashflow_refuses_when_no_company_can_be_converted() -> None:
+    with pytest.raises(ValueError, match="no exchange rate"):
+        CashflowForecast()._regularize_frame(_cash_frame(a=[1.0, None, 3.0]))

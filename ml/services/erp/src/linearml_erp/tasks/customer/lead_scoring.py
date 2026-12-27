@@ -9,6 +9,7 @@ from linearml_erp.core.registry_tasks import register
 from linearml_erp.core.schemas import TaskConfig
 from linearml_erp.core.task_types import TabularSupervisedTask
 
+# The quotation's status is left out of the features: the label is read from it.
 SQL = """
 WITH interactions AS (
     SELECT ci.customer_target_id AS customer_id,
@@ -24,7 +25,6 @@ WITH interactions AS (
 )
 SELECT q.id::text                                                           AS lead_id,
        COALESCE(ci.primary_channel, 'direct')                               AS source,
-       COALESCE(q.status, 'draft')                                          AS stage,
        (now()::date - q.created_at::date)                                   AS days_since_created,
        COALESCE(ci.num_activities, 0)                                       AS num_activities,
        COALESCE(ci.num_emails, 0)                                           AS num_emails,
@@ -40,9 +40,9 @@ WHERE (CAST(:tenant_id AS uuid) IS NULL OR q.tenant_id = CAST(:tenant_id AS uuid
 SPEC = FeatureSpec(
     id_cols=["lead_id"],
     numeric=["days_since_created", "num_activities", "num_emails", "deal_value"],
-    categorical=["source", "stage"],
+    categorical=["source"],
     label="converted",
-    cardinality={"source": 6, "stage": 5},
+    cardinality={"source": 6},
 )
 
 
@@ -53,6 +53,7 @@ class LeadScoring(TabularSupervisedTask):
     title: ClassVar[str] = "Lead scoring"
     description: ClassVar[str] = "Rank sales leads by conversion probability."
     output_target: ClassVar[str] = "ai_predictions"
+    definition_version: ClassVar[int] = 2
 
     objective: ClassVar[str] = "binary"
     sql: ClassVar[str] = SQL
