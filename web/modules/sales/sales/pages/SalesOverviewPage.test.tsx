@@ -69,6 +69,8 @@ vi.mock('../components/useOverviewLoads', () => ({
 vi.mock('@erp/hooks/useErpSession', () => ({
   useErpCan: () => (permission: string) => permission !== 'quotations:view' || mocks.quotesOn,
   useErpCurrency: () => 'USD',
+  useErpSession: () => ({ status: 'idle', selection: { tenantId: '', companyId: '' } }),
+  useErpCompanyId: () => undefined,
 }));
 vi.mock('@erp/components/ErpPage', () => ({
   ErpPage: ({ actions, children }: { actions?: ReactNode; children: ReactNode }) => (

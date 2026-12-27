@@ -83,8 +83,12 @@ export async function fetchFollowUps(
   mine: boolean,
   days: number,
   signal: AbortSignal,
+  paging?: { readonly limit?: number; readonly offset?: number },
 ): Promise<FollowUps> {
-  const data = await callErpFunction<FollowUps>('listFollowUps', { mine, days }, signal);
+  const params: Record<string, unknown> = { mine, days };
+  if (paging?.limit && paging.limit > 0) params.limit = paging.limit;
+  if (paging?.offset && paging.offset > 0) params.offset = paging.offset;
+  const data = await callErpFunction<FollowUps>('listFollowUps', params, signal);
   return { ...data, follow_ups: data.follow_ups ?? [] };
 }
 

@@ -20,9 +20,6 @@
       "accounts_receivable": {
         "view": true
       },
-      "api_documentation": {
-        "view": true
-      },
       "appointments": {
         "view": true
       },
@@ -56,9 +53,6 @@
       "booking_services": {
         "view": true
       },
-      "budget_lines": {
-        "view": true
-      },
       "cashier_sessions": {
         "view": true
       },
@@ -69,12 +63,6 @@
         "view": true
       },
       "companies": {
-        "view": true
-      },
-      "customer_loyalties": {
-        "view": true
-      },
-      "customer_loyalty": {
         "view": true
       },
       "customer_subscriptions": {
@@ -183,9 +171,6 @@
       "operations": {
         "view": true
       },
-      "pay_stubs": {
-        "view": true
-      },
       "payments": {
         "view": true
       },
@@ -259,9 +244,6 @@
       "shifts": {
         "view": true
       },
-      "singletons": {
-        "view": true
-      },
       "stock_counts": {
         "view": true
       },
@@ -269,9 +251,6 @@
         "view": true
       },
       "stock_transfers": {
-        "view": true
-      },
-      "subscriptions": {
         "view": true
       },
       "suppliers": {
@@ -358,13 +337,10 @@
       "workflows": {
         "view": true
       },
-      "production": {
+      "giftcardledgers": {
         "view": true
       },
-      "gift_card_ledgers": {
-        "view": true
-      },
-      "giftcard_ledgers": {
+      "payslip": {
         "view": true
       }
     },
@@ -404,9 +380,6 @@
       "accounts_receivable": {
         "view": true
       },
-      "api_documentation": {
-        "view": true
-      },
       "appointments": {
         "view": true
       },
@@ -440,9 +413,6 @@
       "booking_services": {
         "view": true
       },
-      "budget_lines": {
-        "view": true
-      },
       "cashier_sessions": {
         "view": true
       },
@@ -453,12 +423,6 @@
         "view": true
       },
       "companies": {
-        "view": true
-      },
-      "customer_loyalties": {
-        "view": true
-      },
-      "customer_loyalty": {
         "view": true
       },
       "customer_subscriptions": {
@@ -578,9 +542,6 @@
       "operations": {
         "view": true
       },
-      "pay_stubs": {
-        "view": true
-      },
       "payments": {
         "view": true
       },
@@ -654,9 +615,6 @@
       "shifts": {
         "view": true
       },
-      "singletons": {
-        "view": true
-      },
       "stock_counts": {
         "view": true
       },
@@ -670,9 +628,6 @@
         "view": true,
         "create": true,
         "approve": true
-      },
-      "subscriptions": {
-        "view": true
       },
       "suppliers": {
         "edit": true,
@@ -761,13 +716,10 @@
       "workflows": {
         "view": true
       },
-      "production": {
+      "giftcardledgers": {
         "view": true
       },
-      "gift_card_ledgers": {
-        "view": true
-      },
-      "giftcard_ledgers": {
+      "payslip": {
         "view": true
       }
     },
@@ -801,7 +753,6 @@
       },
       "journals": {
         "edit": true,
-        "post": true,
         "view": true,
         "create": true
       },
@@ -809,25 +760,21 @@
         "view": true
       },
       "dashboard": {
-        "view": true,
-        "export": true
+        "view": true
       },
       "suppliers": {
         "view": true
       },
       "accounting": {
         "edit": true,
-        "post": true,
         "view": true,
         "create": true
       },
       "trial_balance": {
-        "view": true,
-        "export": true
+        "view": true
       },
       "general_ledger": {
-        "view": true,
-        "export": true
+        "view": true
       },
       "chart_of_accounts": {
         "edit": true,
@@ -837,6 +784,52 @@
       "accounts_receivable": {
         "edit": true,
         "view": true
+      },
+      "accountspayable": {
+        "view": true,
+        "create": true,
+        "edit": true
+      },
+      "budget": {
+        "view": true,
+        "create": true,
+        "edit": true,
+        "export": true
+      },
+      "costcenter": {
+        "view": true,
+        "create": true,
+        "edit": true
+      },
+      "fiscalperiod": {
+        "view": true
+      },
+      "exchangerate": {
+        "view": true,
+        "create": true,
+        "edit": true,
+        "export": true
+      },
+      "taxrule": {
+        "view": true
+      },
+      "taxentries": {
+        "view": true
+      },
+      "sale": {
+        "view": true,
+        "export": true
+      },
+      "return": {
+        "view": true,
+        "export": true
+      },
+      "purchaseorder": {
+        "view": true
+      },
+      "payment": {
+        "view": true,
+        "export": true
       }
     },
     "raw_payload": {},
@@ -848,7 +841,7 @@
     "template_code": "senior_accountant",
     "description": "Full accounting access with posting and reconciliation",
     "category": "finance",
-    "base_role_type": "accountant",
+    "base_role_type": "employee",
     "is_system_template": true,
     "is_active": true,
     "usage_count": 0,
@@ -862,17 +855,19 @@
     "permissions": {
       "pos": {
         "view": true,
-        "access": true
+        "access": true,
+        "approve": true
       },
       "sales": {
         "edit": true,
         "view": true,
-        "create": true
+        "create": true,
+        "void": true
       },
       "returns": {
-        "create": true,
         "view": true,
-        "approve": true
+        "create": true,
+        "edit": true
       },
       "reports": {
         "view": true
@@ -901,7 +896,7 @@
     "template_code": "store_supervisor",
     "description": "Supervises daily store operations and staff",
     "category": "operations",
-    "base_role_type": "supervisor",
+    "base_role_type": "cashier",
     "is_system_template": true,
     "is_active": true,
     "usage_count": 0,
@@ -919,6 +914,9 @@
       "inventory": {
         "view": true
       },
+      "warehouse": {
+        "view": true
+      },
       "suppliers": {
         "edit": true,
         "view": true,
@@ -929,14 +927,22 @@
         "create": true
       },
       "goods_receipts": {
-        "edit": true,
-        "view": true,
-        "create": true
+        "view": true
       },
       "purchase_orders": {
         "edit": true,
         "view": true,
         "create": true
+      },
+      "rfq": {
+        "view": true,
+        "create": true,
+        "edit": true
+      },
+      "vendorquotation": {
+        "view": true,
+        "create": true,
+        "edit": true
       }
     },
     "raw_payload": {},
@@ -948,7 +954,7 @@
     "template_code": "purchasing_clerk",
     "description": "Handles purchase orders and supplier management",
     "category": "operations",
-    "base_role_type": "inventory_staff",
+    "base_role_type": "employee",
     "is_system_template": true,
     "is_active": true,
     "usage_count": 0,
@@ -973,9 +979,6 @@
         "view": true
       },
       "accounts_receivable": {
-        "view": true
-      },
-      "api_documentation": {
         "view": true
       },
       "appointments": {
@@ -1011,9 +1014,6 @@
       "booking_services": {
         "view": true
       },
-      "budget_lines": {
-        "view": true
-      },
       "cashier_sessions": {
         "view": true
       },
@@ -1024,12 +1024,6 @@
         "view": true
       },
       "companies": {
-        "view": true
-      },
-      "customer_loyalties": {
-        "view": true
-      },
-      "customer_loyalty": {
         "view": true
       },
       "customer_subscriptions": {
@@ -1146,9 +1140,6 @@
         "view": true
       },
       "operations": {
-        "view": true
-      },
-      "pay_stubs": {
         "view": true
       },
       "payments": {
@@ -1230,9 +1221,6 @@
       "shifts": {
         "view": true
       },
-      "singletons": {
-        "view": true
-      },
       "stock_counts": {
         "view": true
       },
@@ -1240,9 +1228,6 @@
         "view": true
       },
       "stock_transfers": {
-        "view": true
-      },
-      "subscriptions": {
         "view": true
       },
       "suppliers": {
@@ -1329,13 +1314,10 @@
       "workflows": {
         "view": true
       },
-      "production": {
+      "giftcardledgers": {
         "view": true
       },
-      "gift_card_ledgers": {
-        "view": true
-      },
-      "giftcard_ledgers": {
+      "payslip": {
         "view": true
       }
     },
@@ -1362,7 +1344,8 @@
     "permissions": {
       "pos": {
         "view": true,
-        "access": true
+        "access": true,
+        "approve": true
       },
       "sales": {
         "void": true,
@@ -1388,7 +1371,7 @@
     "template_code": "head_cashier",
     "description": "Senior cashier with supervisor permissions",
     "category": "sales",
-    "base_role_type": "supervisor",
+    "base_role_type": "cashier",
     "is_system_template": true,
     "is_active": true,
     "usage_count": 0,
@@ -1424,12 +1407,10 @@
         "view": true
       },
       "warehouse": {
-        "view": true,
-        "manage": true
+        "view": true
       },
       "purchase_orders": {
-        "view": true,
-        "receive": true
+        "view": true
       },
       "stock_movements": {
         "edit": true,
@@ -1440,6 +1421,16 @@
         "edit": true,
         "view": true,
         "create": true
+      },
+      "batch": {
+        "view": true,
+        "create": true,
+        "edit": true
+      },
+      "serialnumber": {
+        "view": true,
+        "create": true,
+        "edit": true
       }
     },
     "raw_payload": {},
@@ -1451,7 +1442,7 @@
     "template_code": "stock_controller",
     "description": "Inventory and warehouse management",
     "category": "inventory",
-    "base_role_type": "inventory_staff",
+    "base_role_type": "employee",
     "is_system_template": true,
     "is_active": true,
     "usage_count": 0,
@@ -1475,28 +1466,41 @@
       },
       "journals": {
         "edit": true,
-        "post": true,
         "view": true,
         "create": true
       },
       "dashboard": {
-        "view": true,
-        "export": true
+        "view": true
       },
       "accounting": {
         "edit": true,
-        "post": true,
         "view": true,
         "create": true
       },
       "general_ledger": {
-        "view": true,
-        "export": true
+        "view": true
       },
       "chart_of_accounts": {
         "edit": true,
         "view": true,
         "create": true
+      },
+      "budget": {
+        "view": true,
+        "export": true
+      },
+      "costcenter": {
+        "view": true
+      },
+      "fiscalperiod": {
+        "view": true
+      },
+      "taxrule": {
+        "view": true
+      },
+      "payment": {
+        "view": true,
+        "export": true
       }
     },
     "raw_payload": {},
@@ -1508,7 +1512,7 @@
     "template_code": "finance_officer",
     "description": "Accounting and financial operations",
     "category": "finance",
-    "base_role_type": "accountant",
+    "base_role_type": "employee",
     "is_system_template": true,
     "is_active": true,
     "usage_count": 0,
@@ -1539,10 +1543,23 @@
       "dashboard": {
         "view": true
       },
+      "sales": {
+        "edit": true,
+        "view": true,
+        "create": true
+      },
       "sales_orders": {
         "edit": true,
         "view": true,
         "create": true
+      },
+      "quotation": {
+        "edit": true,
+        "view": true,
+        "create": true
+      },
+      "stocklevel": {
+        "view": true
       }
     },
     "raw_payload": {},
@@ -1554,7 +1571,7 @@
     "template_code": "sales_rep",
     "description": "Field sales and customer management",
     "category": "sales",
-    "base_role_type": "sales_rep",
+    "base_role_type": "employee",
     "is_system_template": true,
     "is_active": true,
     "usage_count": 0,
@@ -1573,38 +1590,43 @@
         "view": true,
         "edit": true
       },
-      "stockcount": {
-        "view": true,
-        "create": true,
-        "edit": true
-      },
-      "stocktransfer": {
-        "view": true,
-        "create": true,
-        "edit": true
-      },
       "warehouse": {
-        "view": true,
-        "manage": true
+        "view": true
+      },
+      "stockcount": {
+        "view": true
       },
       "stock_counts": {
         "view": true,
-        "create": true,
+        "approve": true
+      },
+      "stocktransfer": {
+        "view": true
+      },
+      "stock_transfers": {
+        "view": true,
         "approve": true
       },
       "purchase_orders": {
-        "view": true,
-        "receive": true
+        "view": true
       },
       "stock_movements": {
         "edit": true,
         "view": true,
         "create": true
       },
-      "stock_transfers": {
+      "salesdelivery": {
         "view": true,
-        "create": true,
-        "approve": true
+        "edit": true
+      },
+      "goods_receipts": {
+        "view": true
+      },
+      "batch": {
+        "view": true
+      },
+      "serialnumber": {
+        "view": true
       }
     },
     "raw_payload": {},
@@ -1616,7 +1638,7 @@
     "template_code": "warehouse_supervisor",
     "description": "Warehouse operations oversight",
     "category": "operations",
-    "base_role_type": "supervisor",
+    "base_role_type": "employee",
     "is_system_template": true,
     "is_active": true,
     "usage_count": 0,
@@ -1927,6 +1949,9 @@
       },
       "timesheetentries": {
         "view": true
+      },
+      "template": {
+        "view": true
       }
     },
     "raw_payload": {},
@@ -1964,6 +1989,9 @@
         "view": true
       },
       "department": {
+        "view": true
+      },
+      "template": {
         "view": true
       }
     },

@@ -15,6 +15,7 @@ import (
 	"github.com/go-chi/chi/v5"
 	"github.com/redis/go-redis/v9"
 
+	apperr "github.com/LinearBits/linear-erp/internal/platform/errors"
 	"github.com/LinearBits/linear-erp/internal/platform/tenant"
 )
 
@@ -429,5 +430,32 @@ func TestIdempotencyMiddlewareKeepsNoPINForReplay(t *testing.T) {
 	handler.ServeHTTP(replay, call.request())
 	if runs.Load() != 1 || strings.Contains(replay.Body.String(), "123456") || !strings.Contains(replay.Body.String(), `"card_number":"GC1"`) {
 		t.Fatalf("runs %d, replay %s", runs.Load(), replay.Body.String())
+	}
+}
+
+func TestIdempotencyMiddleware_DoesNotCacheVerificationAndReturnWindowRefusals(t *testing.T) {
+	for _, reason := range []string{"gift_card_verification_expired", "return_window_expired"} {
+		t.Run(reason, func(t *testing.T) {
+			var runs atomic.Int32
+			handler := newIdempotencyMiddleware(newMemoryIdempotencyStore())(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+				if runs.Add(1) == 1 {
+					RespondError(w, r, apperr.Validation("expired").WithDetails(map[string]any{"reason": reason}))
+					return
+				}
+				w.WriteHeader(http.StatusOK)
+				_, _ = fmt.Fprint(w, `{"ok":true}`)
+			}))
+			first := httptest.NewRecorder()
+			handler.ServeHTTP(first, idemCall{key: "k-" + reason, body: `{"pin":"1234"}`}.request())
+			if first.Code != http.StatusUnprocessableEntity {
+				t.Fatalf("first status = %d, want 422", first.Code)
+			}
+			// A prompt retry after re-verifying (different payload) runs cleanly instead of replaying the 422 for 24h.
+			retry := httptest.NewRecorder()
+			handler.ServeHTTP(retry, idemCall{key: "k-" + reason, body: `{"pin":"5678"}`}.request())
+			if retry.Code != http.StatusOK || retry.Header().Get(IdempotentReplayedHeader) == "true" || runs.Load() != 2 {
+				t.Fatalf("retry status=%d replayed=%q runs=%d, want 200 and 2 runs", retry.Code, retry.Header().Get(IdempotentReplayedHeader), runs.Load())
+			}
+		})
 	}
 }

@@ -31,6 +31,7 @@ type AuthHandler struct {
 	appEnv          config.Env
 	handoff         *platformauth.HandoffCodeStore
 	oidcClient      *oidcclient.Client
+	oidcStateStore  oidcclient.StateStore
 	tenantOIDC      TenantOIDCLoader
 	tenantSSOConfig TenantSSOConfigUpdater
 	corsOrigins     []string // allowed CORS origins; used to validate OIDC redirect_uri

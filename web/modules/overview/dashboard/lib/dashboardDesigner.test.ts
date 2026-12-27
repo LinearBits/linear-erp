@@ -16,7 +16,7 @@ import {
   pickEntityColumns,
   resolveCustomPageRoute,
   summarizeKpiGridRows,
-} from './customWidgetData';
+} from '@erp/kit/customWidgetData';
 
 describe('dashboardDesigner helpers', () => {
   afterEach(() => {

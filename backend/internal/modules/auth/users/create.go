@@ -30,6 +30,25 @@ import (
 )
 
 // normalizeEmail returns the form a login email is stored and looked up in.
+// strongestRoleType picks the highest-privilege non-empty role type from roles
+// (falling back to the first non-empty one when ranks tie).
+func strongestRoleType(roles []plugincaps.CompanyRole) string {
+	best := ""
+	bestLevel := int(^uint(0) >> 1)
+	for _, r := range roles {
+		rt := strings.TrimSpace(r.RoleType)
+		if rt == "" {
+			continue
+		}
+		lvl := rolelevel.AssignmentLevel(rt)
+		if best == "" || lvl < bestLevel {
+			best = rt
+			bestLevel = lvl
+		}
+	}
+	return best
+}
+
 func normalizeEmail(email string) string {
 	return strings.ToLower(strings.TrimSpace(email))
 }
@@ -87,6 +106,7 @@ func (s *Service) CreateUser(ctx context.Context, input types.CreateUserInput) (
 		return nil, apperr.Validation("password is required")
 	}
 
+	resolvedRole := stringutil.FirstNonEmpty(input.Role, input.RoleType, strongestRoleType(input.Roles))
 	userID := uuid.New().String()
 	user := &types.User{
 		ID:               userID,
@@ -106,7 +126,7 @@ func (s *Service) CreateUser(ctx context.Context, input types.CreateUserInput) (
 		BadgeID:          input.BadgeID,
 		Barcode:          input.Barcode,
 		EmployeeNumber:   input.EmployeeNum,
-		RoleType:         stringutil.FirstNonEmpty(input.RoleType, input.Role),
+		RoleType:         resolvedRole,
 		Status:           "active",
 		IsVerified:       input.EmailVerified,
 	}
@@ -186,7 +206,7 @@ func (s *Service) CreateUser(ctx context.Context, input types.CreateUserInput) (
 			}
 		}
 
-		return s.publishUserCreated(txCtx, user, stringutil.FirstNonEmpty(input.Role, input.RoleType))
+		return s.publishUserCreated(txCtx, user, resolvedRole)
 	})
 
 	if err != nil {

@@ -452,3 +452,40 @@ func TestRunERPMonitors_EmitsSLABreaches(t *testing.T) {
 		t.Fatalf("keys = %v, want one per late record", keys)
 	}
 }
+
+func TestScanOverdueTasks_SkipsClosedAndResolved(t *testing.T) {
+	repo := testutil.NewMockEntityRepository()
+	repo.Seed("Tenant", map[string]any{"id": "t1"})
+	repo.Seed("Company", map[string]any{"id": "c1", "tenant_id": "t1"})
+	pastDue := time.Now().UTC().Add(-48 * time.Hour).Format(time.RFC3339)
+	for _, tc := range []struct {
+		id, status string
+	}{
+		{"task-open", "open"},
+		{"task-todo", "todo"},
+		{"task-completed", "completed"},
+		{"task-done", "done"},
+		{"task-cancelled", "cancelled"},
+		{"task-resolved", "resolved"},
+		{"task-closed", "closed"},
+	} {
+		repo.Seed("Task", map[string]any{
+			"id": tc.id, "tenant_id": "t1", "company_id": "c1",
+			"status": tc.status, "title": tc.id, "due_at": pastDue,
+		})
+	}
+	rec := &monitorEventRecorder{}
+	ctx := tenant.WithScope(context.Background(), tenant.Scope{TenantID: "t1", CompanyID: "c1"})
+	if scanOverdueTasks(ctx, repo, &DomainEventPublisher{Outbox: rec}, time.UTC) {
+		t.Fatal("expected no failures")
+	}
+	got := map[string]bool{}
+	for _, e := range rec.events {
+		if e.Type == events.TaskOverdue {
+			got[e.EntityID] = true
+		}
+	}
+	if len(got) != 2 || !got["task-open"] || !got["task-todo"] {
+		t.Fatalf("task.overdue emitted for %v, want only task-open and task-todo", got)
+	}
+}

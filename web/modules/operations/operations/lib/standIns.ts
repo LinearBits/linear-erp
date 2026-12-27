@@ -12,7 +12,8 @@ export interface StandIn {
   readonly ends_on: string;
   readonly record_types: readonly string[];
   readonly state: 'upcoming' | 'active' | 'over' | 'ended';
-  readonly can_change: boolean;
+  readonly can_edit: boolean;
+  readonly can_end: boolean;
 }
 
 export interface StandInPerson {

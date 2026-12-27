@@ -254,7 +254,8 @@ describe('ApprovalsInboxPage', () => {
           ends_on: '2026-12-30',
           record_types: [],
           state: 'active',
-          can_change: true,
+          can_edit: false,
+          can_end: true,
         },
       ],
     };

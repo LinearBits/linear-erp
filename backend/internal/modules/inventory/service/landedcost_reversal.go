@@ -272,9 +272,11 @@ func (e *LandedCostEngine) releaseLandedCost(ctx context.Context, resolved tenan
 		capitalised = landedCostStillInStock(share.Allocated, share.Quantity, math.Max(onHandThen, 0))
 	}
 	current := decimal.NewFromFloat(item.unitCost)
-	decrement := decimal.NewFromFloat(capitalised * left).Round(8).Div(decimal.NewFromFloat(item.onHand)).Truncate(4)
+	totalReleasable := capitalised * left
+	decrement := decimal.NewFromFloat(totalReleasable).Round(8).Div(decimal.NewFromFloat(item.onHand)).Round(4)
 	decrement = decimal.Min(decrement, current)
 	taken, _ := decrement.Mul(decimal.NewFromFloat(item.onHand)).Float64()
+	taken = math.Min(taken, totalReleasable)
 	if money.Round(taken, decimals) <= 0 {
 		return 0, nil
 	}

@@ -17,7 +17,8 @@ const (
 	interactionEntity = "CustomerInteraction"
 	followUpEnquiry   = "enquiry"
 	followUpContact   = "contact"
-	maxFollowUps      = 200
+	defaultFollowUps  = 200
+	maxFollowUpsPage  = 500
 	maxFollowUpDays   = 31
 )
 
@@ -26,6 +27,9 @@ type followUpsRequest struct {
 	Mine bool `json:"mine"`
 	// Days also shows what is due in the days after today.
 	Days int `json:"days"`
+	// Limit and Offset paginate beyond the default page size of 200.
+	Limit  int `json:"limit"`
+	Offset int `json:"offset"`
 }
 
 type followUp struct {
@@ -55,11 +59,22 @@ func (e *Enquiries) FollowUps(ctx context.Context, req followUpsRequest) (follow
 	if req.Days < 0 || req.Days > maxFollowUpDays {
 		return followUpsResponse{}, apperr.Validation("days must be between 0 and 31").WithDetails(map[string]any{"field": "days"})
 	}
+	if req.Offset < 0 {
+		return followUpsResponse{}, apperr.Validation("offset must be zero or positive").WithDetails(map[string]any{"field": "offset"})
+	}
+	limit := req.Limit
+	if limit <= 0 {
+		limit = defaultFollowUps
+	}
+	if limit > maxFollowUpsPage {
+		limit = maxFollowUpsPage
+	}
 	scope := tenant.FromContext(ctx)
 	today := companyday.Today(ctx, e.deps.CRUD, scope.CompanyID, e.deps.Now(ctx))
 	filter := repository.FollowUpFilter{
 		Until: today.AddDate(0, 0, req.Days), Timezone: companyday.Location(ctx, e.deps.CRUD, scope.CompanyID).String(),
-		Enquiries: true, Contacts: e.authz.CheckPermission(ctx, "customer", plugincaps.ActionView) == nil, Limit: maxFollowUps,
+		Enquiries: true, Contacts: e.authz.CheckPermission(ctx, "customer", plugincaps.ActionView) == nil,
+		Limit: limit, Offset: req.Offset,
 	}
 	if req.Mine {
 		filter.OwnerID = scope.UserID
@@ -94,7 +109,7 @@ func (e *Enquiries) shown(ctx context.Context, f repository.FollowUp, name func(
 		}
 	}
 	person, note = e.authz.StripReadRestrictedFields(ctx, entity, person), e.authz.StripReadRestrictedFields(ctx, noteEntity, note)
-	out.Name = conv.AsString(conv.FirstNonNil(person["full_name"], person["person_name"]))
+	out.Name = strings.TrimSpace(conv.AsString(conv.FirstNonNil(person["full_name"], person["person_name"])))
 	out.Phone, out.Email = conv.AsString(person["phone"]), conv.AsString(person["email"])
 	out.About = conv.AsString(conv.FirstNonNil(note["subject"], note["title"]))
 	out.Todo = conv.AsString(conv.FirstNonNil(note["outcome"], note["next_step"]))

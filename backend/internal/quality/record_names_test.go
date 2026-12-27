@@ -21,7 +21,7 @@ var recordsWithoutAName = []string{
 	"Payrollleaveday", "Payrollliability", "Payrollpaidday", "Posterminalconfig", "Pricehistory",
 	"Productwarehousesetting", "Rolepermission", "Saleitem", "Salepromotionclaim", "Serialnumber", "Stockcountitem",
 	"Stocklevel", "Stockreservation", "Stocktransferitem", "Taxentry", "Taxreport", "Tenantmodule",
-	"Userpreference", "Userrole", "Usersession", "Vendoritem", "Webhook", "Webhookdeliveryqueue", "Webhooklog",
+	"Userpreference", "Userrole", "Usersession", "Vendoritem", "Webhookdeliveryqueue", "Webhooklog",
 	"Workflowexecution",
 }
 

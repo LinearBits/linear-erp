@@ -86,9 +86,6 @@ func Open(ctx context.Context, opts Options) (*Runtime, error) {
 		if ownerDSN == "" {
 			ownerDSN = cfg.DatabaseURL
 		}
-		if err := ReconcileSuiteSchemas(ctx, ownerDSN); err != nil {
-			return nil, err
-		}
 		// The tenant role and the RLS bypass role get the same DML; the bypass
 		// role's only extra power is its BYPASSRLS attribute.
 		for _, runtimeDSN := range []string{cfg.DatabaseURL, cfg.RLSBypassDatabaseURL} {

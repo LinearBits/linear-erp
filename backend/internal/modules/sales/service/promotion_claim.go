@@ -30,7 +30,7 @@ func claimSalePromotionUse(
 	if promotionID == "" || saleID == "" {
 		return nil
 	}
-	promo, err := lockScopedPromotion(ctx, repo, tenantID, companyID, promotionID)
+	_, promo, err := lockScopedPromotionRow(ctx, repo, tenantID, companyID, promotionID)
 	if err != nil {
 		return err
 	}
@@ -105,22 +105,31 @@ func lockScopedPromotion(
 	repo plugincaps.CRUDPort,
 	tenantID, companyID, promotionID string,
 ) (promotionRecord, error) {
+	_, rec, err := lockScopedPromotionRow(ctx, repo, tenantID, companyID, promotionID)
+	return rec, err
+}
+
+func lockScopedPromotionRow(
+	ctx context.Context,
+	repo plugincaps.CRUDPort,
+	tenantID, companyID, promotionID string,
+) (map[string]any, promotionRecord, error) {
 	filters := map[string]any{"id": promotionID}
 	if tenantID != "" {
 		filters["tenant_id"] = tenantID
 	}
 	rows, _, err := repo.ListForUpdate(ctx, "Promotion", filters, 1, 0)
 	if err != nil {
-		return promotionRecord{}, err
+		return nil, promotionRecord{}, err
 	}
 	if len(rows) == 0 || !rowVisibleToCompany(rows[0], companyID) {
-		return promotionRecord{}, apperr.NotFound("Promotion", promotionID)
+		return nil, promotionRecord{}, apperr.NotFound("Promotion", promotionID)
 	}
 	rec, err := promotionRecordFromRow(rows[0])
 	if err != nil {
-		return promotionRecord{}, fmt.Errorf("map promotion %s: %w", promotionID, err)
+		return nil, promotionRecord{}, fmt.Errorf("map promotion %s: %w", promotionID, err)
 	}
-	return rec, nil
+	return rows[0], rec, nil
 }
 
 // salePromotionClaimIDs returns the promotions saleID already holds a use of.

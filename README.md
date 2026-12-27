@@ -2,14 +2,14 @@
 
 **A modular business suite for selling, stock, finance and people, built into the LinearBits platform.** Follow a sale from the till to the ledger, and turn on only the modules a business needs.
 
-[**Browse the feature catalog**](https://linearbits.com/erp/features) · [Quick start](#quick-start) · [Modules](#modules) · [Architecture](docs/ARCHITECTURE.md) · [Documentation](#documentation) · [First contribution](#first-contribution)
+[**Browse the feature catalog**](https://linearbits.com/erp/product) · [Quick start](#quick-start) · [Modules](#modules) · [Architecture](docs/ARCHITECTURE.md) · [Documentation](#documentation) · [First contribution](#first-contribution)
 
 [![License: BUSL-1.1](https://img.shields.io/badge/license-BUSL--1.1-2563eb)](LICENSE)
 ![Go 1.26.11](https://img.shields.io/badge/go-1.26.11-0f766e)
 ![Node.js 24.19.0](https://img.shields.io/badge/node-24.19.0-0f766e)
 ![Python 3.12](https://img.shields.io/badge/python-3.12-0f766e)
 
-<a href="https://linearbits.com/erp/features">
+<a href="https://linearbits.com/erp/product">
   <picture>
     <source media="(max-width: 600px)" srcset="docs/showcase/narrow.png">
     <img src="docs/showcase/features.png" alt="Linear ERP feature catalog with filters for sales, operations, finance, people, service and platform features" width="100%">

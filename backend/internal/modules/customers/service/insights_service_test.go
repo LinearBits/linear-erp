@@ -3,6 +3,7 @@ package service
 import (
 	"context"
 	"encoding/json"
+	"errors"
 	"net/http"
 	"testing"
 	"time"
@@ -30,6 +31,28 @@ type purchasesPort struct {
 func (p *purchasesPort) PurchasesByCustomer(_ context.Context, w plugincaps.SalesWindow, limit int) ([]plugincaps.CustomerPurchases, error) {
 	p.window, p.limit = w, limit
 	return p.rows, nil
+}
+
+type financeDocsPort struct {
+	plugincaps.FinanceDocumentsPort
+	rows   []plugincaps.CustomerPurchases
+	window plugincaps.SalesWindow
+}
+
+func (p *financeDocsPort) InvoicedByCustomer(_ context.Context, w plugincaps.SalesWindow) ([]plugincaps.CustomerPurchases, error) {
+	p.window = w
+	return p.rows, nil
+}
+
+type failingCustomerListCRUD struct {
+	plugincaps.CRUDPort
+}
+
+func (c failingCustomerListCRUD) List(ctx context.Context, entity string, filters map[string]any, limit, offset int32) ([]map[string]any, int64, error) {
+	if entity == "Customer" {
+		return nil, 0, errors.New("db timeout")
+	}
+	return c.CRUDPort.List(ctx, entity, filters, limit, offset)
 }
 
 // ownScope answers the data-scope question for a role limited to its own records.
@@ -184,5 +207,52 @@ func TestGetCustomerInsights_HidesContactFieldsTheRoleMayNotRead(t *testing.T) {
 	}
 	if len(got.Best) != 1 || got.Best[0].Name != "Amira Hassan" || got.Best[0].Email != "" || got.Best[0].Phone != "" {
 		t.Fatalf("best = %+v, want the name without email or phone", got.Best)
+	}
+}
+
+func TestGetCustomerInsights_IncludesInvoicedOnlyPurchasesAndFallbackNameOnReadFailure(t *testing.T) {
+	repo := testutil.NewMockEntityRepository()
+	repo.Seed("Company", map[string]any{"id": "c1", "tenant_id": "t1", "timezone": "UTC"})
+	repo.Seed("Customer",
+		map[string]any{"id": "invoiced-only", "tenant_id": "t1", "company_id": "c1", "full_name": "Nadia Kamal"},
+	)
+	reg := pluginkit.NewServiceRegistry()
+	reg.Register(plugincaps.CapAuthorization, readsCustomers{})
+	reg.Register(plugincaps.CapSalesReporting, plugincaps.SalesReportingPort(&purchasesPort{rows: []plugincaps.CustomerPurchases{
+		{CustomerID: "invoiced-only", Orders: 3, Spent: 900, First: isoDate("2026-08-01"), Last: isoDate("2026-09-01")},
+	}}))
+	reg.Register(plugincaps.CapFinanceDocuments, plugincaps.FinanceDocumentsPort(&financeDocsPort{rows: []plugincaps.CustomerPurchases{
+		{CustomerID: "invoiced-only", Orders: 9, Spent: 5100, First: isoDate("2026-01-10"), Last: isoDate("2026-11-25")},
+	}}))
+	svc := NewInsights(depstest.Complete(pluginkit.ServiceDeps{
+		CRUD: crud.NewCRUDPort(repo), Registry: reg,
+		Clock: pluginkit.FixedClock{Fixed: time.Date(2026, 12, 1, 12, 0, 0, 0, time.UTC)},
+	}))
+	ctx := tenant.WithScope(context.Background(), tenant.Scope{TenantID: "t1", CompanyID: "c1", UserID: "u1"})
+
+	got, err := svc.GetCustomerInsights(ctx, CustomerInsightsRequest{})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(got.Best) != 1 || got.Best[0].CustomerID != "invoiced-only" || got.Best[0].Orders != 12 || got.Best[0].Spent != 6000 || got.Best[0].Name != "Nadia Kamal" {
+		t.Fatalf("merged best = %+v, want orders=12 spent=6000", got.Best)
+	}
+
+	// Works even with finance documents alone (without sales reporting), and uses fallback name if customer list read fails.
+	regOnlyFinance := pluginkit.NewServiceRegistry()
+	regOnlyFinance.Register(plugincaps.CapAuthorization, readsCustomers{})
+	regOnlyFinance.Register(plugincaps.CapFinanceDocuments, plugincaps.FinanceDocumentsPort(&financeDocsPort{rows: []plugincaps.CustomerPurchases{
+		{CustomerID: "invoiced-only", Orders: 12, Spent: 6000, First: isoDate("2026-01-10"), Last: isoDate("2026-11-25")},
+	}}))
+	svcFallback := NewInsights(depstest.Complete(pluginkit.ServiceDeps{
+		CRUD: failingCustomerListCRUD{CRUDPort: crud.NewCRUDPort(repo)}, Registry: regOnlyFinance,
+		Clock: pluginkit.FixedClock{Fixed: time.Date(2026, 12, 1, 12, 0, 0, 0, time.UTC)},
+	}))
+	fallbackGot, err := svcFallback.GetCustomerInsights(ctx, CustomerInsightsRequest{})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(fallbackGot.Best) != 1 || fallbackGot.Best[0].Name != "Unnamed customer" {
+		t.Fatalf("fallback name = %+v, want Unnamed customer", fallbackGot.Best)
 	}
 }

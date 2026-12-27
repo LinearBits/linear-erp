@@ -112,6 +112,13 @@ func (s *DefaultService) ApplyCreditNote(ctx context.Context, req types.ApplyCre
 			if err != nil {
 				return err
 			}
+			if noteKind == invoicekind.SalesCredit && customer != "" {
+				if reserved, _, err := s.reservedCreditAmount(txCtx, resolved.TenantID, resolved.CompanyID, customer, types.AllocationCreditNote, req.CreditNoteID); err != nil {
+					return err
+				} else if reserved > 0 {
+					noteDue = math.Max(0, roundAlloc(noteDue-reserved, note))
+				}
+			}
 			invoiceDue, err := invoiceSettlementAmount(inv, "balance_due")
 			if err != nil {
 				return err

@@ -44,16 +44,16 @@ func TestAssignDashboardToRoleKeepsTemplateLabel(t *testing.T) {
 	}
 
 	existing := uuid.NewString()
-	if err := repo.SaveDashboardTemplate(ctx, existing, tn, co, "home", "Sales team", "tenant", "", "", false, now); err != nil {
+	if err := repo.SaveDashboardTemplate(ctx, existing, tn, co, "home", "Sales team", "tenant", "", "", false, nil, now); err != nil {
 		t.Fatal(err)
 	}
-	if err := repo.AssignDashboardToRole(ctx, existing, tn, co, "home", "", "role-1", "", true, now); err != nil {
+	if err := repo.AssignDashboardToRole(ctx, existing, tn, co, "home", "", "role-1", "", true, nil, now); err != nil {
 		t.Fatal(err)
 	}
 	if l, scope, role := label(existing); l != "Sales team" || scope != "role" || role != "role-1" {
 		t.Fatalf("assigned template = %q %s %s, want its label kept, scope role, role-1", l, scope, role)
 	}
-	if err := repo.AssignDashboardToRole(ctx, existing, tn, co, "home", "Floor staff", "role-1", "", true, now); err != nil {
+	if err := repo.AssignDashboardToRole(ctx, existing, tn, co, "home", "Floor staff", "role-1", "", true, nil, now); err != nil {
 		t.Fatal(err)
 	}
 	if l, _, _ := label(existing); l != "Floor staff" {
@@ -61,7 +61,7 @@ func TestAssignDashboardToRoleKeepsTemplateLabel(t *testing.T) {
 	}
 
 	created := uuid.NewString()
-	if err := repo.AssignDashboardToRole(ctx, created, tn, co, "home", "", "role-2", "", true, now); err != nil {
+	if err := repo.AssignDashboardToRole(ctx, created, tn, co, "home", "", "role-2", "", true, nil, now); err != nil {
 		t.Fatal(err)
 	}
 	if l, _, _ := label(created); l != "Role dashboard (role-2)" {

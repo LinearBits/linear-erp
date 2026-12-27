@@ -17,32 +17,48 @@ export async function runProductImport(
   items: readonly ProductImportItemPayload[],
   send: (batch: readonly ProductImportItemPayload[]) => Promise<ProductImportResult>,
   onProgress: (done: number) => void,
+  options?: { readonly dryRun?: boolean },
 ): Promise<{ readonly result: ProductImportResult; readonly error: unknown }> {
   const answers: ProductImportResult[] = [];
   const rows: ProductImportRowOutcome[] = [];
   const firstRow = new Map<string, number>();
+  const firstNameRow = new Map<string, number>();
   let error: unknown = null;
   for (let start = 0; start < items.length; start += IMPORT_BATCH) {
     onProgress(start);
+    const isDryRun = options?.dryRun ?? answers[0]?.dry_run === true;
     const batch: number[] = [];
-    // The server compares the SKUs of one batch; a repeat in a later batch
-    // would update the product the first one made.
+    // The server compares the SKUs (and during preview, product names) of one
+    // batch; a repeat in a later batch would slip past a dry-run preview.
     items.slice(start, start + IMPORT_BATCH).forEach((item, i) => {
       const row = start + i + 1;
       const sku = item.sku?.trim() ?? '';
       const first = sku ? firstRow.get(sku.toLowerCase()) : undefined;
-      if (first === undefined) {
-        if (sku) firstRow.set(sku.toLowerCase(), row);
-        batch.push(row);
+      if (first !== undefined) {
+        rows.push({
+          row,
+          name: item.name,
+          sku,
+          action: 'error',
+          error: `duplicate SKU "${sku}" in upload (already on row ${first})`,
+        });
         return;
       }
-      rows.push({
-        row,
-        name: item.name,
-        sku,
-        action: 'error',
-        error: `duplicate SKU "${sku}" in upload (already on row ${first})`,
-      });
+      const nameKey = item.name.trim().toLowerCase();
+      const dupName = isDryRun && nameKey ? firstNameRow.get(nameKey) : undefined;
+      if (dupName !== undefined) {
+        rows.push({
+          row,
+          name: item.name,
+          sku,
+          action: 'error',
+          error: `a product with this name is already on row ${dupName}`,
+        });
+        return;
+      }
+      if (sku) firstRow.set(sku.toLowerCase(), row);
+      if (nameKey) firstNameRow.set(nameKey, row);
+      batch.push(row);
     });
     if (batch.length === 0) continue;
     try {

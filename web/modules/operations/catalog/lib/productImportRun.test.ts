@@ -32,3 +32,31 @@ it('numbers rows as the file does and refuses a SKU an earlier batch had', async
   expect(result.rows[200]?.error).toContain('row 5');
   expect(result.rows[202]).toMatchObject({ row: 203, sku: 'S203' });
 });
+
+it('flags a duplicate product name more than 100 rows later during dry-run preview', async () => {
+  const items: ProductImportItemPayload[] = Array.from({ length: 150 }, (_, i) => ({
+    name: i === 120 ? '  item 12  ' : `Item ${i + 1}`,
+    sku: `SKU-${i + 1}`,
+  }));
+  const send = vi.fn((batch: readonly ProductImportItemPayload[]) =>
+    Promise.resolve({
+      dry_run: true,
+      total: batch.length,
+      created: batch.length,
+      updated: 0,
+      skipped: 0,
+      failed: 0,
+      categories_created: [],
+      rows: batch.map((item, i) => ({
+        row: i + 1,
+        sku: item.sku ?? '',
+        action: 'create' as const,
+      })),
+    }),
+  );
+  const { result, error } = await runProductImport(items, send, vi.fn(), { dryRun: true });
+  expect(error).toBeNull();
+  expect(result).toMatchObject({ total: 150, created: 149, failed: 1, dry_run: true });
+  expect(result.rows[120]).toMatchObject({ row: 121, action: 'error' });
+  expect(result.rows[120]?.error).toContain('row 12');
+});

@@ -1,4 +1,4 @@
-import { useRef, useState, type FormEvent } from 'react';
+import { useMemo, useRef, useState, type FormEvent } from 'react';
 import { flushSync } from 'react-dom';
 import { DownloadIcon, FileDownIcon, SlidersHorizontalIcon } from 'lucide-react';
 import {
@@ -8,7 +8,6 @@ import {
   Field,
   INPUT_CLS,
   Notice,
-  TextArea,
   TextInput,
   useToast,
 } from '@linearbits/sdk/ui';
@@ -24,12 +23,14 @@ import { ErpPage } from '@erp/components/ErpPage';
 import { focusFirstInvalid } from '@erp/components/ErpFormError';
 import { ErpSection, ErpStack, ErpToolbar } from '@erp/components/PageKit';
 import { useEntityFields } from '@erp/components/registryContext';
+import { ExportFilterBuilder } from '../components/ExportFilterBuilder';
 import { downloadText } from '../lib/download';
 import {
   EXPORT_LABELS,
   EXPORTABLE_ENTITIES,
   exportRequest,
   isExportable,
+  type ExportFilterRule,
   type ExportableEntity,
   type ExportFormat,
 } from '../lib/exportRequest';
@@ -54,14 +55,24 @@ export default function ExportCenterPage() {
   const [customEntity, setCustomEntity] = useState('');
   const [format, setFormat] = useQueryParam<ExportFormat>('format', 'csv', { allowed: FORMATS });
   const [picked, setPicked] = useState<readonly string[]>([]);
+  const [filterRules, setFilterRules] = useState<readonly ExportFilterRule[]>([]);
   const [filtersRaw, setFiltersRaw] = useState('');
+  const [useRawFilters, setUseRawFilters] = useState(false);
   const [filterError, setFilterError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
 
   const recordType = customEntity.trim() || entityName;
   const listed = useEntityFields(recordType);
   const own = useCustomFields(recordType);
-  const columnChoices = [...listed, ...own].map((field) => ({
+  const allFields = useMemo(() => {
+    const seen = new Set<string>();
+    return [...listed, ...own].filter((field) => {
+      if (seen.has(field.key)) return false;
+      seen.add(field.key);
+      return true;
+    });
+  }, [listed, own]);
+  const columnChoices = allFields.map((field) => ({
     value: field.key,
     label: field.label,
   }));
@@ -77,6 +88,9 @@ export default function ExportCenterPage() {
       format,
       columns: picked,
       filters: filtersRaw,
+      filterRules,
+      fields: allFields,
+      useRawFilters,
     });
     if ('filterError' in built) {
       flushSync(() => setFilterError(built.filterError));
@@ -151,6 +165,8 @@ export default function ExportCenterPage() {
                     if (isExportable(e.target.value)) {
                       setEntityName(e.target.value);
                       setPicked([]);
+                      setFilterRules([]);
+                      setFilterError(null);
                     }
                   }}
                 >
@@ -195,30 +211,33 @@ export default function ExportCenterPage() {
                     onChange={(e) => {
                       setCustomEntity(e.target.value);
                       setPicked([]);
+                      setFilterRules([]);
+                      setFilterError(null);
                     }}
                     placeholder="LoyaltyAccount"
                     autoComplete="off"
                     spellCheck={false}
                   />
                 </Field>
-                <Field
-                  label="Filter"
-                  hint="Only rows with these values, written as JSON."
-                  dense
+                <ExportFilterBuilder
+                  fields={allFields}
+                  rules={filterRules}
+                  rawJson={filtersRaw}
+                  useRawJson={useRawFilters}
                   error={filterError}
-                >
-                  <TextArea
-                    rows={3}
-                    value={filtersRaw}
-                    spellCheck={false}
-                    onChange={(e) => {
-                      setFiltersRaw(e.target.value);
-                      setFilterError(null);
-                    }}
-                    placeholder='{"status": "active"}'
-                    className={cn('font-mono text-xs', filterError && 'border-bad')}
-                  />
-                </Field>
+                  onRulesChange={(next) => {
+                    setFilterRules(next);
+                    setFilterError(null);
+                  }}
+                  onRawJsonChange={(next) => {
+                    setFiltersRaw(next);
+                    setFilterError(null);
+                  }}
+                  onToggleRawJson={(raw) => {
+                    setUseRawFilters(raw);
+                    setFilterError(null);
+                  }}
+                />
               </ErpStack>
             </AdvancedOptions>
             <ErpToolbar

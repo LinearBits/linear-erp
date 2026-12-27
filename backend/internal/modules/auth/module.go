@@ -59,7 +59,8 @@ func (m *AuthModule) buildHandler() *authhttp.AuthHandler {
 			ClientSecret:       m.deps.Config.OIDCClientSecret,
 			ProviderLabel:      m.deps.Config.OIDCProviderLabel,
 			TrustProviderEmail: m.deps.Config.OIDCTrustProviderEmail,
-		}))
+		})).
+		WithOIDCStateStore(oidcclient.NewRedisStateStore(m.deps.Redis))
 
 	if loader, found := pluginkit.MustExtensionAs[authhttp.TenantOIDCLoader](m.moduleServices, "auth", pluginkit.ModuleServiceSystem); found {
 		h = h.WithTenantOIDCLoader(loader)

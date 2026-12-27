@@ -15,9 +15,10 @@ import { dayRangeLabel, localIsoDay } from '@erp/kit/days';
 import { humanize } from '@erp/kit/entity';
 import { countOf, formatCount, formatPercent, formatQuantity } from '@erp/kit/format';
 import { useErpResource } from '@erp-platform/api/useErpResource';
-import { useErpCan } from '@erp/hooks/useErpSession';
+import { useErpCan, useErpCurrency } from '@erp/hooks/useErpSession';
 import { ButtonLink } from '@erp/components/ButtonLink';
 import { ErpPage } from '@erp/components/ErpPage';
+import { CustomWidgetsSection } from '@erp/components/customWidgets/CustomWidgetsSection';
 import { ErpColumns, ErpSection, ErpStack } from '@erp/components/PageKit';
 import { RefreshButton } from '@erp/components/RefreshButton';
 import { BreakdownList, StatTile, StatTileSkeleton } from '@erp/components/charts/StatParts';
@@ -51,6 +52,7 @@ const employeesLink = (
 /** `/erp/hr`: headcount, who is out today, leave waiting for a decision, and new hires. */
 export default function PeopleHubPage() {
   const today = localIsoDay();
+  const currency = useErpCurrency();
   const staff = useStaff();
   const departments = useDepartments();
   const leaveTypes = useLeaveTypeNames();
@@ -457,6 +459,8 @@ export default function PeopleHubPage() {
             </ErpSection>
           )}
         </ErpColumns>
+
+        <CustomWidgetsSection dashboardKey="hr" currency={currency} />
       </ErpStack>
     </ErpPage>
   );

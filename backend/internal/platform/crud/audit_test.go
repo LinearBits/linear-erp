@@ -5,8 +5,8 @@ import (
 	"testing"
 	"time"
 
-	"github.com/LinearBits/linear-erp/internal/platform/entitystore"
 	"github.com/LinearBits/linear-erp/internal/platform/audit"
+	"github.com/LinearBits/linear-erp/internal/platform/entitystore"
 	"github.com/LinearBits/linear-erp/internal/platform/plugincaps"
 )
 

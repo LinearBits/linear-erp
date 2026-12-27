@@ -17,6 +17,7 @@ import { StatTile } from '@erp/components/charts/StatParts';
 import { KpiStrip, KpiStripSkeleton } from '@erp/components/CommerceBlocks';
 import { DataTable, type DataTableColumn } from '@erp/components/DataTable';
 import { ErpPage } from '@erp/components/ErpPage';
+import { CustomWidgetsSection } from '@erp/components/customWidgets/CustomWidgetsSection';
 import { useFocusRescue } from '@erp/components/focusRescue';
 import { LoadFailed } from '@erp/components/HubParts';
 import { NewButton } from '@erp/components/NewButton';
@@ -255,6 +256,8 @@ export default function TillsPage() {
             />
           </ErpSection>
         </div>
+
+        <CustomWidgetsSection dashboardKey="pos" currency={currency} />
       </ErpStack>
       {pending?.kind === 'open' && <OpenTillSheet onClose={close} />}
       {pending?.kind === 'cash' && (

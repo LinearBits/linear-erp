@@ -123,4 +123,21 @@ describe('NewWebhookForm', () => {
     expect(secretProblem('é'.repeat(8))).toBeNull();
     expect(secretProblem('x'.repeat(151))).toMatch(/150/);
   });
+
+  it('sends an entered webhook name when registering', async () => {
+    const form = openForm();
+    const nameInput = screen.getByLabelText<HTMLInputElement>(/^Name/);
+    fireEvent.change(nameInput, { target: { value: '  ERP sync  ' } });
+    fireEvent.change(form.address, { target: { value: 'https://hooks.example.com/named' } });
+    const secret = 'y'.repeat(16);
+    fireEvent.change(form.secret, { target: { value: secret } });
+    form.submit();
+    await waitFor(() => expect(form.onCreated).toHaveBeenCalled());
+    expect(mocks.call).toHaveBeenCalledWith('registerWebhook', {
+      name: 'ERP sync',
+      url: 'https://hooks.example.com/named',
+      events: ['sale.created'],
+      secret,
+    });
+  });
 });

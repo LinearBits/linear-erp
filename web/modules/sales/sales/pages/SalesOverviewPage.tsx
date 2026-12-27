@@ -16,6 +16,7 @@ import { useQueryParam } from '@erp/hooks/useQueryParam';
 import { ButtonLink } from '@erp/components/ButtonLink';
 import { TrendChart } from '@erp/components/charts/TrendChart';
 import { ErpPage } from '@erp/components/ErpPage';
+import { CustomWidgetsSection } from '@erp/components/customWidgets/CustomWidgetsSection';
 import { NewButton } from '@erp/components/NewButton';
 import { ErpColumns, ErpSection, ErpStack } from '@erp/components/PageKit';
 import { RefreshButton } from '@erp/components/RefreshButton';
@@ -459,6 +460,8 @@ export default function SalesOverviewPage() {
             </ErpSection>
           )}
         </ErpColumns>
+
+        <CustomWidgetsSection dashboardKey="sales" currency={currency} />
       </ErpStack>
     </ErpPage>
   );

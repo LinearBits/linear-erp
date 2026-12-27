@@ -337,7 +337,7 @@ func scanOverdueTasks(ctx context.Context, repo entitystore.EntityRepository, pu
 	var overdue []events.Event
 	for _, row := range rows {
 		status := strings.ToLower(conv.AsString(row["status"]))
-		if status == "completed" || status == "cancelled" || status == "done" {
+		if status == "completed" || status == "cancelled" || status == "done" || status == "resolved" || status == "closed" {
 			continue
 		}
 		due := parseDateField(row["due_at"])

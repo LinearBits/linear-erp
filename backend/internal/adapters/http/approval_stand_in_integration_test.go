@@ -306,7 +306,8 @@ func TestNamingAStandInForSomebodyElse(t *testing.T) {
 	}
 	listed := w.ok(manager, "manager", "listApprovalStandIns", map[string]any{})
 	items := listed["items"].([]any)
-	if len(items) != 1 || items[0].(map[string]any)["can_change"] != true || len(listed["people"].([]any)) != 6 {
+	item := items[0].(map[string]any)
+	if len(items) != 1 || item["can_change"] != true || item["can_edit"] != true || item["can_end"] != true || len(listed["people"].([]any)) != 6 {
 		t.Fatalf("listed = %v", listed)
 	}
 	id := items[0].(map[string]any)["id"]

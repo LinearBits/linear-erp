@@ -215,7 +215,8 @@ export function unfinishedCondition(doc: DecisionTableDoc): string | null {
   for (const [index, row] of doc.rules.entries()) {
     for (const col of doc.inputs) {
       const cell = row.when[col];
-      if (cell && needsValue(cell.op) && cell.value.trim() === '') return `Row ${index + 1}, ${col}`;
+      if (cell && needsValue(cell.op) && cell.value.trim() === '')
+        return `Row ${index + 1}, ${col}`;
     }
   }
   return null;

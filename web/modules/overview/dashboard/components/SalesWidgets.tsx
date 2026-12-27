@@ -29,8 +29,8 @@ import {
 import type { WidgetSpan } from '../lib/dashboardLayout';
 import { peakPoint } from '../lib/dashboardWidgets';
 import { useModuleOn } from '../hooks/useModuleOn';
-import { SPAN_CLASS, WidgetFrame } from './WidgetFrame';
-import { NoSalesInPeriod } from './WidgetStates';
+import { SPAN_CLASS, WidgetFrame } from '@erp/components/customWidgets/WidgetFrame';
+import { NoSalesInPeriod } from '@erp/components/customWidgets/WidgetStates';
 import { WIDGET_ICONS } from './widgetIcons';
 
 /** What every sales widget reads: the shaped period and the viewer's display choices. */

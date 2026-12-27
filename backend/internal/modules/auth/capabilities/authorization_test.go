@@ -64,9 +64,9 @@ func TestNewAuthorizationPort_GetPermissions(t *testing.T) {
 		"id":        "ur1",
 		"member_id": "u1",
 		"tenant_id": "t1",
-		"role_id":      "role-admin",
-		"role_type":    "platform_admin",
-		"is_active":    true,
+		"role_id":   "role-admin",
+		"role_type": "platform_admin",
+		"is_active": true,
 	})
 	port := NewAuthorizationPort(crud.NewCRUDPort(repo), NewAuthcorePermissionEngine())
 	perms, err := port.GetPermissions(context.Background(), "u1", "t1")

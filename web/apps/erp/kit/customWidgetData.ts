@@ -3,8 +3,7 @@ import { dayAxisLabel, isoDayOf } from '@erp/kit/days';
 import { formatCount, formatMoney, formatQuantity } from '@erp/kit/format';
 import { num } from '@erp/kit/salesAnalytics';
 import type { TrendPoint } from '@erp/kit/trendChart';
-import { WIDGET_PAGE_OPTIONS } from './dashboardDesigner';
-import type { WidgetSpan } from './dashboardLayout';
+import { WIDGET_PAGE_OPTIONS, type WidgetSpan } from '@erp/kit/customWidgets';
 
 type Row = Readonly<Record<string, unknown>>;
 

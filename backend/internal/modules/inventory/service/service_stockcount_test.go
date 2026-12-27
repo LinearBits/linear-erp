@@ -3,6 +3,7 @@ package service
 import (
 	"context"
 	"math"
+	"strings"
 	"testing"
 
 	"github.com/LinearBits/linear-erp/internal/modules/inventory/types"
@@ -534,6 +535,25 @@ func TestCreateStockCount_RefusesADifferenceOnATrackedItem(t *testing.T) {
 	}
 	if err := count(4); err != nil {
 		t.Fatalf("a tracked line that matches the books: %v", err)
+	}
+
+	// Refused count with multiple tracked products/variants names ALL of them.
+	repo.Seed("Product", map[string]any{
+		"id": "p-batch", "tenant_id": "t1", "company_id": "c1", "name": "Vitamin Syrup", "track_batches": true,
+	})
+	repo.Seed("StockLevel", map[string]any{
+		"id": "sl-batch", "tenant_id": "t1", "company_id": "c1", "product_id": "p-batch",
+		"warehouse_id": "w-src", "quantity_on_hand": 5.0, "quantity_available": 5.0,
+	})
+	_, multiErr := svc.CreateStockCount(ctx, types.CreateStockCountRequest{
+		WarehouseID: "w-src",
+		Items: []map[string]any{
+			{"product_id": "p1", "product_variant_id": "v-serial", "counted_quantity": 3.0},
+			{"product_id": "p-batch", "counted_quantity": 2.0},
+		},
+	})
+	if !apperr.IsBadRequest(multiErr) || !strings.Contains(multiErr.Error(), "Vitamin Syrup") || !strings.Contains(multiErr.Error(), "serial- or batch-tracked") {
+		t.Fatalf("multi tracked error = %v, want all tracked item names", multiErr)
 	}
 }
 

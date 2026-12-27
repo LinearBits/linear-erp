@@ -44,13 +44,14 @@ const scoreKey = (score: CustomerScore) => score.customer_id;
 const segmentKey = (segment: SegmentSummary) => segment.segment;
 
 function CustomerCell({ score }: { readonly score: CustomerScore }) {
+  const displayName = score.name.trim() || 'Unnamed customer';
   return (
     <span className="flex min-w-0 flex-col">
       <Link
         to={profilePath(score.customer_id)}
         className={cn('truncate text-ink underline-offset-2 hover:underline', focusRing)}
       >
-        {score.name || 'Unnamed customer'}
+        {displayName}
       </Link>
       {(score.email || score.phone) && (
         <span className={cn(chromeText.xs, 'truncate text-ink3')}>
@@ -82,7 +83,7 @@ export default function CustomerInsightsPage() {
   const segments = useMemo(() => summary?.segments ?? [], [summary]);
   const matches = matchTerms(query);
   const matchesCustomer = (s: CustomerScore) =>
-    matches(s.name || 'Unnamed customer', s.phone, s.email, segmentCopy(s.segment).label);
+    matches(s.name.trim() || 'Unnamed customer', s.phone, s.email, segmentCopy(s.segment).label);
   const winBack = insights?.win_back.filter(matchesCustomer) ?? [];
   const best = insights?.best.filter(matchesCustomer) ?? [];
   const clear = () => setQuery('');

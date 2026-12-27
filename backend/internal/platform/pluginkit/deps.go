@@ -262,7 +262,6 @@ type ModuleServices interface {
 type ModuleProvider func(deps ServiceDeps, container any) Module
 
 // NamedModuleProvider pairs a module factory with its plugin manifest ID.
-// Empty ID means "legacy anonymous provider" — selective boot always constructs it.
 type NamedModuleProvider struct {
 	ID       string
 	Provider ModuleProvider

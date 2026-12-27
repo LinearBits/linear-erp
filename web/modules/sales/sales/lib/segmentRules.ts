@@ -62,6 +62,16 @@ const STANDARD: readonly (Choice & { readonly ops: readonly Choice[] })[] = [
   { value: 'group', label: 'Customer group', ops: LIST_OPS },
   { value: 'city', label: 'City', ops: LIST_OPS },
   { value: 'tag', label: 'Tag', ops: LIST_OPS },
+  {
+    value: 'birthday',
+    label: 'Birthday',
+    ops: [
+      { value: 'this_month', label: 'this month' },
+      { value: 'within', label: 'in the next' },
+      { value: 'in_month', label: 'in month' },
+      ...FILLED_OPS,
+    ],
+  },
 ];
 
 const isAmount = (field: string) => field === 'spent' || field === 'orders';
@@ -101,7 +111,7 @@ export function newRule(field = 'spent', own: readonly ErpEntityField[] = []): R
     op: ruleOps(field, own)[0]?.value ?? 'is',
     value: '',
     values: [],
-    days: field === 'last_purchase' ? '90' : '',
+    days: field === 'last_purchase' ? '90' : field === 'birthday' ? '30' : '',
   };
 }
 
@@ -153,6 +163,18 @@ export function rulesFrom(drafts: readonly RuleDraft[]): RulesAnswer {
         return wrong(draft, 'Enter between 1 and 3650 days.');
       }
       rules.push(op === 'never' ? { field, op } : { field, op, days });
+    } else if (field === 'birthday') {
+      if (op === 'within') {
+        if (!Number.isInteger(days) || days < 1 || days > 365) {
+          return wrong(draft, 'Enter between 1 and 365 days.');
+        }
+        rules.push({ field, op, days });
+      } else if (op === 'in_month') {
+        if (draft.values.length === 0) return wrong(draft, 'Choose at least one month.');
+        rules.push({ field, op, value: draft.values });
+      } else {
+        rules.push({ field, op });
+      }
     } else if (isList(field)) {
       if (draft.values.length === 0) return wrong(draft, 'Choose at least one.');
       rules.push({ field, op, value: draft.values });
@@ -208,6 +230,12 @@ export function describeRule(rule: SegmentRule, words: RuleWords): string {
       return `${op === 'not_in' ? 'Not in' : 'Lives in'} ${list.join(' or ')}`;
     case 'tag':
       return `${op === 'not_in' ? 'Not tagged' : 'Tagged'} ${list.join(' or ')}`;
+    case 'birthday': {
+      if (op === 'this_month') return 'Birthday this month';
+      if (op === 'within') return `Birthday in the next ${countOf(rule.days ?? 0, 'day')}`;
+      if (op === 'in_month') return `Birthday in ${list.join(', ')}`;
+      return op === 'filled' ? 'Birthday is recorded' : 'Birthday is empty';
+    }
   }
   const mine = words.own.find((f) => f.key === field);
   const label = mine?.label ?? 'A field no longer in use';

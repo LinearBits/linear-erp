@@ -39,17 +39,21 @@ import {
   DASHBOARD_SURFACE_CHOICES,
   DASHBOARD_SURFACES,
   WIDGET_TYPES_FALLBACK,
+  buildDashboardTemplateLayout,
   widgetSizeLabel,
   deleteRemoteWidgetInstance,
   listRemoteDashboardTemplates,
   listRemoteWidgetInstances,
   listRemoteWidgetTypes,
   moduleCodeForSurface,
+  saveRemoteWidgetInstance,
   widgetBuilderPath,
   widgetCategoryLabel,
   type DashboardTemplateRecord,
   type WidgetInstanceRecord,
 } from '../lib/dashboardDesigner';
+import { parseDashboardLayout } from '../lib/dashboardLayout';
+import { useDashboardLayout } from '../hooks/useDashboardLayout';
 import { SelectField } from '../components/SelectField';
 import { EMPTY_TEMPLATE_DRAFTS, TemplatesInspector } from '../components/TemplatesInspector';
 import { useWidgetPreview, WidgetPreviewSheet } from '../components/WidgetPreviewSheet';
@@ -76,6 +80,7 @@ export default function DashboardDesignerPage() {
   const [removing, setRemoving] = useState<WidgetInstanceRecord | null>(null);
   const focusPoolAfterRemove = useRef(false);
   const [templateDrafts, setTemplateDrafts] = useState(EMPTY_TEMPLATE_DRAFTS);
+  const [mainLayout, updateMainLayout] = useDashboardLayout();
   const preview = useWidgetPreview(tenantId, companyId);
 
   const moduleCode = moduleCodeForSurface(dashboardKey);
@@ -119,6 +124,68 @@ export default function DashboardDesignerPage() {
 
   const refreshAll = () => {
     invalidateErpResources('dashboard:designer:');
+  };
+
+  const currentTemplateLayout = useMemo(
+    () =>
+      buildDashboardTemplateLayout(
+        dashboardKey,
+        instances,
+        dashboardKey === 'main' ? mainLayout : undefined,
+      ),
+    [dashboardKey, instances, mainLayout],
+  );
+
+  const handleApplyTemplate = async (template: DashboardTemplateRecord) => {
+    const raw = template.layout as Readonly<Record<string, unknown>> | undefined;
+    if (!raw || typeof raw !== 'object') return;
+    if (dashboardKey === 'main' && (raw['order'] || raw['hidden'] || raw['sizes'])) {
+      updateMainLayout(() => parseDashboardLayout(JSON.stringify(raw)));
+    }
+    const rawWidgets = Array.isArray(raw['widgets']) ? raw['widgets'] : [];
+    if (canConfigure && rawWidgets.length > 0 && instances.length > 0) {
+      const savedById = new Map<string, { default_size?: string; is_visible_default?: boolean }>();
+      for (const item of rawWidgets) {
+        if (typeof item === 'object' && item !== null && typeof item['id'] === 'string') {
+          savedById.set(item['id'], {
+            ...(typeof item['default_size'] === 'string'
+              ? { default_size: item['default_size'] }
+              : {}),
+            ...(typeof item['is_visible_default'] === 'boolean'
+              ? { is_visible_default: item['is_visible_default'] }
+              : {}),
+          });
+        }
+      }
+      const updates = instances.filter((inst) => {
+        if (!scopeMatches(inst.company_id)) return false;
+        const spec = savedById.get(inst.id);
+        if (!spec) return false;
+        const nextVisible = spec.is_visible_default ?? inst.is_visible_default;
+        const nextSize = spec.default_size ?? inst.default_size;
+        return nextVisible !== inst.is_visible_default || nextSize !== inst.default_size;
+      });
+      await Promise.all(
+        updates.map((inst) => {
+          const spec = savedById.get(inst.id)!;
+          return saveRemoteWidgetInstance({
+            tenant_id: tenantId,
+            ...company,
+            id: inst.id,
+            dashboard_key: inst.dashboard_key,
+            widget_type_key: inst.widget_type_key,
+            title: inst.title,
+            config: inst.config,
+            default_size: spec.default_size ?? inst.default_size ?? 'md',
+            is_visible_default: spec.is_visible_default ?? inst.is_visible_default,
+            ...(inst.drill_down ? { drill_down: inst.drill_down } : {}),
+          });
+        }),
+      );
+      if (updates.length > 0) {
+        invalidateErpResources('dashboard:');
+      }
+    }
   };
 
   const removeWidget = async (inst: WidgetInstanceRecord) => {
@@ -297,6 +364,8 @@ export default function DashboardDesignerPage() {
               onRetry={templates.reload}
               drafts={templateDrafts}
               onDraftsChange={setTemplateDrafts}
+              currentLayout={currentTemplateLayout as unknown as Readonly<Record<string, unknown>>}
+              onApplyTemplate={handleApplyTemplate}
             />
           }
         >

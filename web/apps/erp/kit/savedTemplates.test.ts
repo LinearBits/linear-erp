@@ -5,6 +5,7 @@ import {
   isFromElsewhere,
   readSavedValues,
   savedValues,
+  scrubPrivateValues,
   TEMPLATE_COMPANY,
   templateUse,
 } from './savedTemplates';
@@ -208,5 +209,21 @@ describe('a template and its company', () => {
     const plain = savedValues(surface, { note: 'Hi' }, 'co-1');
     const changed = savedValues(surface, { note: 'Hello' }, 'co-2', plain);
     expect(changed).toEqual(savedValues(surface, { note: 'Hello' }, 'co-2'));
+  });
+
+  it('scrubs private fields stored before the rule while preserving allowed fields and company scope', () => {
+    const legacy = {
+      [TEMPLATE_COMPANY]: 'co-1',
+      job_title: 'Cashier',
+      national_id: '12345678901234',
+      salary: 9000,
+    };
+    expect(scrubPrivateValues(EMPLOYEE, legacy)).toEqual({
+      [TEMPLATE_COMPANY]: 'co-1',
+      job_title: 'Cashier',
+    });
+    expect(
+      scrubPrivateValues(EMPLOYEE, { [TEMPLATE_COMPANY]: 'co-1', job_title: 'Cashier' }),
+    ).toBeNull();
   });
 });

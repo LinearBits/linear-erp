@@ -175,16 +175,14 @@ export default function PeoplePage() {
       title="People"
       description="Everyone who can open this company, and what they can do."
       actions={
-        <>
-          <RefreshButton
-            loading={people.loading || summaries.loading}
-            onClick={() => {
-              people.reload();
-              summaries.reload();
-            }}
-            updatedAt={people.updatedAt}
-          />
-        </>
+        <RefreshButton
+          loading={people.loading || summaries.loading}
+          onClick={() => {
+            people.reload();
+            summaries.reload();
+          }}
+          updatedAt={people.updatedAt}
+        />
       }
     >
       <ErpStack>

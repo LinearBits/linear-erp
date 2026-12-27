@@ -54,6 +54,8 @@ function StandInRow({
   readonly onEnd?: (() => void) | undefined;
 }) {
   const state = STATES[row.state];
+  const mayEdit = Boolean(onEdit) && row.can_edit;
+  const mayEnd = Boolean(onEnd) && row.can_end;
   return (
     <li className="flex flex-col gap-1.5 rounded-[var(--radius)] border border-edge bg-panel2 px-3 py-2">
       <div className="flex items-start gap-2">
@@ -69,14 +71,14 @@ function StandInRow({
           {state.label}
         </Chip>
       </div>
-      {row.can_change && (onEdit || onEnd) && (
+      {(mayEdit || mayEnd) && (
         <div className="flex flex-wrap gap-2">
-          {onEdit && (
+          {mayEdit && (
             <Btn size="xs" variant="ghost" disabled={busy} onClick={onEdit}>
               Change
             </Btn>
           )}
-          {onEnd && (
+          {mayEnd && (
             <Btn size="xs" variant="quiet" loading={busy} onClick={onEnd}>
               Hand back now
             </Btn>
@@ -359,14 +361,17 @@ export function StandInSheet({
                     key={row.id}
                     row={row}
                     busy={busy === row.id}
-                    onEdit={row.stand_in_id === userId ? undefined : () => start(draftOf(row))}
-                    onEnd={() =>
-                      void send(
-                        'endApprovalStandIn',
-                        { id: row.id },
-                        row.id,
-                        `${row.stand_in_name} no longer decides for ${row.approver_name}`,
-                      )
+                    onEdit={row.can_edit ? () => start(draftOf(row)) : undefined}
+                    onEnd={
+                      row.can_end
+                        ? () =>
+                            void send(
+                              'endApprovalStandIn',
+                              { id: row.id },
+                              row.id,
+                              `${row.stand_in_name} no longer decides for ${row.approver_name}`,
+                            )
+                        : undefined
                     }
                   />
                 ))}

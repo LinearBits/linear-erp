@@ -45,6 +45,21 @@ function Select({
   );
 }
 
+const MONTH_CHOICES: readonly ChipChoice[] = [
+  { value: '1', label: 'January' },
+  { value: '2', label: 'February' },
+  { value: '3', label: 'March' },
+  { value: '4', label: 'April' },
+  { value: '5', label: 'May' },
+  { value: '6', label: 'June' },
+  { value: '7', label: 'July' },
+  { value: '8', label: 'August' },
+  { value: '9', label: 'September' },
+  { value: '10', label: 'October' },
+  { value: '11', label: 'November' },
+  { value: '12', label: 'December' },
+];
+
 /** One rule of a segment: what it is about, what is asked, and the answer. */
 export function SegmentRuleRow({
   n,
@@ -71,7 +86,11 @@ export function SegmentRuleRow({
   const mine = own.find((f) => f.key === rule.field);
   const set = (patch: Partial<RuleDraft>) => onChange({ ...rule, ...patch });
   const amount = rule.field === 'spent' || rule.field === 'orders';
-  const span = amount || (rule.field === 'last_purchase' && rule.op !== 'never');
+  const birthdayMonths = rule.field === 'birthday' && rule.op === 'in_month';
+  const span =
+    amount ||
+    (rule.field === 'last_purchase' && rule.op !== 'never') ||
+    (rule.field === 'birthday' && rule.op === 'within');
   const typed = mine && rule.op !== 'filled' && rule.op !== 'empty';
   const invalid = error ? { 'aria-invalid': true, 'aria-describedby': errorId } : {};
   return (
@@ -122,17 +141,19 @@ export function SegmentRuleRow({
               <span>days</span>
             </span>
           )}
-          {isList(rule.field) && (
+          {(isList(rule.field) || birthdayMonths) && (
             <ChoiceChips
               label={`rule ${n}`}
               value={rule.values}
-              strict={rule.field === 'group'}
+              strict={rule.field === 'group' || birthdayMonths}
               choices={
-                rule.field === 'group'
-                  ? choices.groups
-                  : rule.field === 'city'
-                    ? choices.cities
-                    : choices.tags
+                birthdayMonths
+                  ? MONTH_CHOICES
+                  : rule.field === 'group'
+                    ? choices.groups
+                    : rule.field === 'city'
+                      ? choices.cities
+                      : choices.tags
               }
               disabled={disabled}
               onChange={(values) => set({ values })}

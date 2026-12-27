@@ -20,6 +20,7 @@ func TestRespondErrorHidesInternalDetailUnlessEnabled(t *testing.T) {
 		err         error
 		wantStatus  int
 		wantMessage string
+		wantReason  string
 		wantDetails bool
 	}{
 		{
@@ -52,6 +53,7 @@ func TestRespondErrorHidesInternalDetailUnlessEnabled(t *testing.T) {
 			err:         apperr.Validation("name is required").WithDetails(map[string]any{"field": "name"}),
 			wantStatus:  http.StatusUnprocessableEntity,
 			wantMessage: "name is required",
+			wantReason:  "name_is_required",
 			wantDetails: true,
 		},
 		{
@@ -80,6 +82,9 @@ func TestRespondErrorHidesInternalDetailUnlessEnabled(t *testing.T) {
 			}
 			if !strings.HasPrefix(body.Error.Message, tc.wantMessage) || body.Error.Detail != body.Error.Message {
 				t.Fatalf("message = %q / detail = %q, want prefix %q", body.Error.Message, body.Error.Detail, tc.wantMessage)
+			}
+			if body.Error.Reason != tc.wantReason {
+				t.Fatalf("reason = %q, want %q", body.Error.Reason, tc.wantReason)
 			}
 			if (body.Error.Details != nil) != tc.wantDetails {
 				t.Fatalf("details = %v, want present=%t", body.Error.Details, tc.wantDetails)

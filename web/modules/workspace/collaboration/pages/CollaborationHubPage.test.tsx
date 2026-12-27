@@ -54,6 +54,8 @@ vi.mock('@erp/hooks/useErpSession', () => ({
   useErpCan: () => (permission: string) => permission !== state.denied,
   useErpCurrency: () => 'USD',
   useErpBootstrap: () => ({ data: undefined }),
+  useErpSession: () => ({ status: 'idle', selection: { tenantId: '', companyId: '' } }),
+  useErpCompanyId: () => undefined,
 }));
 vi.mock('@erp/components/ErpPage', () => ({
   ErpPage: ({

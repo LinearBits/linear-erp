@@ -102,8 +102,7 @@ func (r *ServiceRegistry) Audit() audit.Writer {
 
 var defaultRegistry = NewServiceRegistry()
 
-// DefaultRegistry returns the process-wide CRUD registry used by the
-// compatibility facade.
+// DefaultRegistry returns the process-wide CRUD registry.
 func DefaultRegistry() *ServiceRegistry {
 	return defaultRegistry
 }

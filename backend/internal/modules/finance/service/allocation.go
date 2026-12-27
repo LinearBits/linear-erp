@@ -215,10 +215,17 @@ func (s *DefaultService) allocate(
 			return nil, err
 		}
 		open := roundAlloc(openAmount, note)
+		if noteCustomer := crud.Stringify(note["customer_id"]); noteCustomer != "" {
+			if reserved, _, err := s.reservedCreditAmount(ctx, tenantID, companyID, noteCustomer, types.AllocationCreditNote, sourceID); err != nil {
+				return nil, err
+			} else if reserved > 0 {
+				open = roundAlloc(math.Max(0, open-reserved), note)
+			}
+		}
 		if exceedsAlloc(amount, open, note) {
 			return nil, apperr.Validation(fmt.Sprintf("the amount %.*f exceeds the credit note's unapplied %.*f", allocDecimals(note), amount, allocDecimals(note), open))
 		}
-		if err := s.setInvoiceSettlement(ctx, note, notePaid+amount, open-amount, on); err != nil {
+		if err := s.setInvoiceSettlement(ctx, note, notePaid+amount, roundAlloc(openAmount-amount, note), on); err != nil {
 			return nil, err
 		}
 	}

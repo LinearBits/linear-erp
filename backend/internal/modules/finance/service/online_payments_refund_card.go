@@ -389,9 +389,11 @@ func (s *DefaultService) startCardRefund(ctx context.Context, in startCardRefund
 
 	caller := strings.TrimSpace(tenant.FromContext(ctx).UserID)
 	now := time.Now()
+	reserved := planCardRefundCredits(refund.amount, currency, sources)
 	raw := map[string]any{
 		"source": cardRefundSource, "invoice_id": invoiceID, "reason": in.req.Reason, "idempotency_key": in.req.IdempotencyKey,
 		"refund_date": day.Format(time.DateOnly), "sending_since": now.Format(time.RFC3339Nano),
+		"reserved_credits": reserved,
 	}
 	row := map[string]any{
 		"id": in.paymentID, "tenant_id": in.tenantID, "company_id": in.companyID,
@@ -407,20 +409,11 @@ func (s *DefaultService) startCardRefund(ctx context.Context, in startCardRefund
 		row["created_by"], row["created_by_id"] = caller, caller
 	}
 	// The payment repository, as in recordRefund: checkGenericPayment refuses
-	// module-owned customer_refund rows.
+	// module-owned customer_refund rows. Credit consumption and balance updates
+	// run together with the journal in completeCardRefund so customer balance
+	// and ledger never diverge while the refund waits to finish.
 	if _, err := s.payments.Repo().Create(ctx, "Payment", row); err != nil {
 		return nil, fmt.Errorf("record refund: %w", err)
-	}
-	_, relief, err := s.consumeRefundSources(ctx, in.tenantID, in.companyID, in.base, in.paymentID, refund, day, sources, caller)
-	if err != nil {
-		return nil, err
-	}
-	raw["credit_base_amount"] = relief
-	if err := s.patchCardRefund(ctx, in.paymentID, map[string]any{"raw_payload": raw}); err != nil {
-		return nil, err
-	}
-	if err := s.refreshPartyBalances(ctx, in.tenantID, in.companyID, in.customerID, "", false); err != nil {
-		return nil, err
 	}
 	// The company's rules may refuse the refund here, before the provider is
 	// asked. What the provider then did is a fact.

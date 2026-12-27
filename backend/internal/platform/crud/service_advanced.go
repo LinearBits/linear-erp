@@ -6,10 +6,10 @@ import (
 	"maps"
 	"strings"
 
-	"github.com/LinearBits/linear-erp/internal/platform/entitystore"
 	platformauth "github.com/LinearBits/linear-erp/internal/platform/authcore"
 	"github.com/LinearBits/linear-erp/internal/platform/constants"
 	"github.com/LinearBits/linear-erp/internal/platform/entitypolicy"
+	"github.com/LinearBits/linear-erp/internal/platform/entitystore"
 	"github.com/LinearBits/linear-erp/internal/platform/logging"
 	"github.com/LinearBits/linear-erp/internal/platform/plugincaps"
 )

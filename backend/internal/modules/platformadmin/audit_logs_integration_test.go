@@ -35,6 +35,13 @@ func TestPlatformAuditLogs(t *testing.T) {
 		_, _ = admin.Exec(context.Background(), `DELETE FROM tenants WHERE id::text = ANY($1)`, tenantIDs)
 	})
 	baseTime := time.Now().UTC().Add(time.Hour)
+	var latest time.Time
+	if err := admin.QueryRow(ctx, `SELECT COALESCE(MAX(created_at), NOW()) FROM audit_logs`).Scan(&latest); err != nil {
+		t.Fatal(err)
+	}
+	if !latest.Before(baseTime) {
+		baseTime = latest.UTC().Add(time.Hour)
+	}
 	for i, id := range eventIDs {
 		tenantID := tenantIDs[0]
 		if i == 1 {

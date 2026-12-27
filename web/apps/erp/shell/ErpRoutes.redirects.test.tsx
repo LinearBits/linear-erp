@@ -114,14 +114,14 @@ describe('/erp without the ERP runtime', () => {
   it('redirects legacy /erp/palaces and /erp/big-o-city paths into Learn Memory System', async () => {
     open('/erp/palaces');
     await waitFor(() =>
-      expect(navMock.navigateToAppUrl).toHaveBeenCalledWith('/learn/memory/palaces', {
+      expect(navMock.navigateToAppUrl).toHaveBeenCalledWith('/learn/memory/worlds', {
         replace: true,
       }),
     );
     cleanup();
     open('/erp/big-o-city/rooms');
     await waitFor(() =>
-      expect(navMock.navigateToAppUrl).toHaveBeenCalledWith('/learn/memory/city/rooms', {
+      expect(navMock.navigateToAppUrl).toHaveBeenCalledWith('/learn/memory/worlds/rooms', {
         replace: true,
       }),
     );

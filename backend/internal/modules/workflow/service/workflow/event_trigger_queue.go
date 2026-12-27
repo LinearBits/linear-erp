@@ -9,6 +9,8 @@ import (
 	"sync"
 	"time"
 
+	"github.com/LinearBits/linear-bits/shared/safe"
+
 	"github.com/LinearBits/linear-erp/internal/domain/events"
 	"github.com/LinearBits/linear-erp/internal/modules/workflow/nodes"
 	wfexec "github.com/LinearBits/linear-erp/internal/modules/workflow/orchestration/execution"
@@ -16,7 +18,6 @@ import (
 	apperr "github.com/LinearBits/linear-erp/internal/platform/errors"
 	"github.com/LinearBits/linear-erp/internal/platform/logging"
 	"github.com/LinearBits/linear-erp/internal/platform/tenant"
-	"github.com/LinearBits/linear-bits/shared/safe"
 )
 
 // The ERP event trigger queue is how an event-triggered run starts. Delivery

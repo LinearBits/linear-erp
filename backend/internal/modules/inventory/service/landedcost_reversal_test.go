@@ -92,3 +92,46 @@ func TestReverseLandedCostRefusesBadRequests(t *testing.T) {
 		}
 	}
 }
+
+func TestReverseLandedCost_AfterStockAdjustmentRoundsUnitCostCleanly(t *testing.T) {
+	repo := companyRepo()
+	since := time.Date(2026, 12, 1, 0, 0, 0, 0, time.UTC)
+	repo.Seed("GoodsReceipt", map[string]any{
+		"id": "gr1", "tenant_id": "t1", "company_id": "c1", "status": "received",
+		"items": []any{map[string]any{"product_id": "a", "quantity": 3.0, "unit_cost": 10.0}},
+	})
+	// $10 landed cost on 3 units: +3.3333/unit -> capitalised 9.9999, unit cost 13.3333.
+	// A subsequent +1 stock adjustment brings on_hand to 4 (9.9999 / 4 = 2.499975 -> rounds to 2.5000).
+	repo.Seed("Product", map[string]any{"id": "a", "tenant_id": "t1", "company_id": "c1", "cost_price": 13.3333})
+	repo.Seed("StockLevel", map[string]any{
+		"id": "sl1", "tenant_id": "t1", "company_id": "c1", "product_id": "a", "warehouse_id": "w1", "quantity_on_hand": 4.0,
+	})
+	repo.Seed("StockMovement", map[string]any{
+		"id": "m1", "tenant_id": "t1", "company_id": "c1", "product_id": "a",
+		"product_variant_id": nil, "movement_type": "adjustment", "quantity": 1.0, "created_at": since.Add(time.Minute),
+	})
+	repo.Seed("LandedCost", map[string]any{
+		"id": "lc1", "tenant_id": "t1", "company_id": "c1", "goods_receipt_id": "gr1",
+		"status": landedCostAllocated, "total_cost": 10.0, "created_at": since,
+		"raw_payload": map[string]any{
+			"method": "by_value",
+			"shares": []any{map[string]any{"product_id": "a", "quantity": 3.0, "allocated": 10.0, "capitalised": 9.9999}},
+		},
+	})
+	e := landedCostEngine(repo)
+	e.finance = &recordingLandedCostFinance{}
+	out, err := e.ReverseLandedCost(landedCostCtx(), types.ReverseLandedCostRequest{ID: "lc1", Reason: "wrong bill"})
+	if err != nil {
+		t.Fatal(err)
+	}
+	product, err := repo.Get(context.Background(), "Product", "a")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if got := product["cost_price"]; got != 10.8333 {
+		t.Fatalf("cost_price after reversal = %v, want 10.8333", got)
+	}
+	if out.FromStock != 10.0 {
+		t.Fatalf("FromStock = %v, want 10", out.FromStock)
+	}
+}

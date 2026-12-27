@@ -142,6 +142,13 @@ export const DOCUMENT_SURFACES = [
       },
       { key: 'order_date', label: 'Ordered', type: 'date', column: true },
       { key: 'delivery_date', label: 'Delivery', type: 'date', column: true },
+      {
+        key: 'delivery_zone',
+        label: 'Delivery zone',
+        type: 'text',
+        column: false,
+        placeholder: 'Downtown',
+      },
       { key: 'total', label: 'Amount', type: 'money', column: true },
       {
         key: 'status',
@@ -253,6 +260,13 @@ export const DOCUMENT_SURFACES = [
         column: false,
       },
       { key: 'ship_to', label: 'Deliver to', type: 'longtext', column: false },
+      {
+        key: 'delivery_zone',
+        label: 'Delivery zone',
+        type: 'text',
+        column: true,
+        placeholder: 'Downtown',
+      },
       { key: 'delivered_at', label: 'Received', type: 'datetime', column: false },
       { key: 'received_by', label: 'Received by', type: 'text', column: false },
       { key: 'cancelled_at', label: 'Cancelled', type: 'datetime', column: false },

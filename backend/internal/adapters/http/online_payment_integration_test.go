@@ -1166,8 +1166,13 @@ func TestOnlinePayment_CardRefundFinishesItsBooks(t *testing.T) {
 	require.Contains(t, fmt.Sprint(out), "money went back")
 	require.Equal(t, "0 refunds, 0 journals", f.refundsMade())
 	require.InDelta(t, 10, f.creditLeft(), 1e-9, "the credit the card refund used is open to another refund")
+	// Customer balance and AR ledger agree while waiting for Finish refund.
+	rec, err := f.books.GetSubledgerReconciliation(tenant.WithScope(f.ctx, f.admin(f.shop)), financetypes.SubledgerReconciliationRequest{})
+	require.NoError(t, err)
+	require.InDelta(t, 0, rec.Receivable.Difference, 1e-9)
+	require.InDelta(t, rec.Receivable.Ledger, conv.ToFloat64(f.text(`SELECT account_balance::float8 FROM customers WHERE company_id = $1 LIMIT 1`, f.shop.company)), 1e-9)
 	stuck := f.text(`SELECT id FROM payments WHERE company_id = $1 AND payment_type = 'customer_refund'`, f.shop.company)
-	_, err := f.books.Payments().Update(tenant.WithScope(f.ctx, f.admin(f.shop)), stuck, map[string]any{"status": "cancelled"})
+	_, err = f.books.Payments().Update(tenant.WithScope(f.ctx, f.admin(f.shop)), stuck, map[string]any{"status": "cancelled"})
 	require.ErrorContains(t, err, "already went back", "the credit would be spent twice")
 	heal()
 	// Finishing the books asks nothing of the provider any more.

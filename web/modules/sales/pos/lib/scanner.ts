@@ -89,11 +89,20 @@ function checkDigit(digits: string): string {
   return String((10 - (sum % 10)) % 10);
 }
 
-/** A code nobody types as an amount: letters in it, or a retail barcode's check digit. */
+/**
+ * A code nobody types as an amount: letters in it, a retail barcode with a
+ * valid check digit, a leading-zero 8+ digit barcode, or an 8+ digit code
+ * that is not a round whole-unit cash figure (like `10000000`).
+ */
 function isBarcodeOnly(code: string): boolean {
   if (code.length < 8) return false;
   if (/[a-z]/i.test(code)) return true;
-  return /^(\d{8}|\d{12,14})$/.test(code) && code.endsWith(checkDigit(code.slice(0, -1)));
+  if (!/^\d+$/.test(code)) return false;
+  if (/^(\d{8}|\d{12,14})$/.test(code) && code.endsWith(checkDigit(code.slice(0, -1)))) {
+    return true;
+  }
+  if (code.startsWith('0')) return true;
+  return !/^[1-9]\d{0,2}0{4,}$/.test(code);
 }
 
 /**

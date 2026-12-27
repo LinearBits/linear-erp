@@ -35,6 +35,7 @@ import { useScreenPref } from '@erp/hooks/useScreenPref';
 import { StatTile } from '@erp/components/charts/StatParts';
 import { KpiStripSkeleton, LoadFailed } from '@erp/components/CommerceBlocks';
 import { ErpPage } from '@erp/components/ErpPage';
+import { CustomWidgetsSection } from '@erp/components/customWidgets/CustomWidgetsSection';
 import { HubLink, KpiRow } from '@erp/components/HubParts';
 import { OverviewLinks } from '@erp/components/OverviewLinks';
 import { ErpColumns, ErpSection, ErpStack, ErpToolbar } from '@erp/components/PageKit';
@@ -404,6 +405,8 @@ export default function InventoryDashboardPage() {
           )}
           <LowStockPanel low={low} canOpenProduct={can('product:view')} />
         </ErpColumns>
+
+        <CustomWidgetsSection dashboardKey="inventory" currency={currency} />
       </ErpStack>
     </ErpPage>
   );

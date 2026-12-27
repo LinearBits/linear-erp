@@ -9,6 +9,8 @@ import (
 	"sync"
 	"time"
 
+	"github.com/LinearBits/linear-bits/shared/safe"
+
 	"github.com/LinearBits/linear-erp/internal/adapters/repository"
 	dashboardrepo "github.com/LinearBits/linear-erp/internal/modules/dashboard/repository"
 	"github.com/LinearBits/linear-erp/internal/modules/dashboard/types"
@@ -19,7 +21,6 @@ import (
 	"github.com/LinearBits/linear-erp/internal/platform/pagination"
 	"github.com/LinearBits/linear-erp/internal/platform/plugincaps"
 	"github.com/LinearBits/linear-erp/internal/platform/tenant"
-	"github.com/LinearBits/linear-bits/shared/safe"
 )
 
 func (s *DefaultService) GetKPIMetrics(ctx context.Context, req types.DashboardRequest) (types.KPIMetricsResponse, error) {

@@ -223,7 +223,10 @@ export const API_ROUTES: readonly (readonly [method: string, path: string])[] = 
   ['GET', '/api/v1/workflow/platform/logic/templates/{id}/revisions'],
   ['POST', '/api/v1/workflow/platform/logic/templates/{id}/revisions/{revisionId}/approve'],
   ['POST', '/api/v1/workflow/platform/logic/templates/{id}/revisions/{revisionId}/reject'],
-  ['POST', '/api/v1/workflow/platform/logic/templates/{id}/revisions/{revisionId}/request-live-restore'],
+  [
+    'POST',
+    '/api/v1/workflow/platform/logic/templates/{id}/revisions/{revisionId}/request-live-restore',
+  ],
   ['POST', '/api/v1/workflow/platform/logic/templates/{id}/submit'],
   ['GET', '/api/v1/workflow/platform/logic/validate/{logicKey}'],
   ['GET', '/api/v1/workflow/platform/logic/{logicKey}'],
@@ -235,7 +238,10 @@ export const API_ROUTES: readonly (readonly [method: string, path: string])[] = 
   ['GET', '/api/v1/workflow/platform/workflow/templates/{id}/revisions'],
   ['POST', '/api/v1/workflow/platform/workflow/templates/{id}/revisions/{revisionId}/approve'],
   ['POST', '/api/v1/workflow/platform/workflow/templates/{id}/revisions/{revisionId}/reject'],
-  ['POST', '/api/v1/workflow/platform/workflow/templates/{id}/revisions/{revisionId}/request-live-restore'],
+  [
+    'POST',
+    '/api/v1/workflow/platform/workflow/templates/{id}/revisions/{revisionId}/request-live-restore',
+  ],
   ['POST', '/api/v1/workflow/platform/workflow/templates/{id}/submit'],
   ['GET', '/api/v1/workflow/templates/{id}'],
   ['GET', '/api/v1/workflow/tenants/{tenantId}/canvas/documents'],
@@ -261,7 +267,10 @@ export const API_ROUTES: readonly (readonly [method: string, path: string])[] = 
   ['GET', '/api/v1/workflow/tenants/{tenantId}/feature-flags/revisions'],
   ['POST', '/api/v1/workflow/tenants/{tenantId}/feature-flags/revisions/{revisionId}/approve'],
   ['POST', '/api/v1/workflow/tenants/{tenantId}/feature-flags/revisions/{revisionId}/reject'],
-  ['POST', '/api/v1/workflow/tenants/{tenantId}/feature-flags/revisions/{revisionId}/request-live-restore'],
+  [
+    'POST',
+    '/api/v1/workflow/tenants/{tenantId}/feature-flags/revisions/{revisionId}/request-live-restore',
+  ],
   ['POST', '/api/v1/workflow/tenants/{tenantId}/feature-flags/submit'],
   ['POST', '/api/v1/workflow/tenants/{tenantId}/layout/evaluate'],
   ['GET', '/api/v1/workflow/tenants/{tenantId}/logic-executions'],
@@ -276,6 +285,8 @@ export const API_ROUTES: readonly (readonly [method: string, path: string])[] = 
   ['GET', '/api/v1/workflow/tenants/{tenantId}/logic/places'],
   ['GET', '/api/v1/workflow/tenants/{tenantId}/logic/revisions/pending'],
   ['GET', '/api/v1/workflow/tenants/{tenantId}/logic/templates'],
+  ['DELETE', '/api/v1/workflow/tenants/{tenantId}/logic/templates/{templateId}'],
+  ['PATCH', '/api/v1/workflow/tenants/{tenantId}/logic/templates/{templateId}'],
   ['POST', '/api/v1/workflow/tenants/{tenantId}/logic/templates/{templateId}/fork-tenant'],
   ['POST', '/api/v1/workflow/tenants/{tenantId}/logic/templates/{templateId}/install'],
   ['GET', '/api/v1/workflow/tenants/{tenantId}/logic/tenant-templates'],
@@ -298,8 +309,14 @@ export const API_ROUTES: readonly (readonly [method: string, path: string])[] = 
   ['GET', '/api/v1/workflow/tenants/{tenantId}/logic/{logicKey}/revisions'],
   ['POST', '/api/v1/workflow/tenants/{tenantId}/logic/{logicKey}/revisions/{revisionId}/approve'],
   ['POST', '/api/v1/workflow/tenants/{tenantId}/logic/{logicKey}/revisions/{revisionId}/reject'],
-  ['POST', '/api/v1/workflow/tenants/{tenantId}/logic/{logicKey}/revisions/{revisionId}/request-live-restore'],
-  ['POST', '/api/v1/workflow/tenants/{tenantId}/logic/{logicKey}/revisions/{revisionId}/restore-draft'],
+  [
+    'POST',
+    '/api/v1/workflow/tenants/{tenantId}/logic/{logicKey}/revisions/{revisionId}/request-live-restore',
+  ],
+  [
+    'POST',
+    '/api/v1/workflow/tenants/{tenantId}/logic/{logicKey}/revisions/{revisionId}/restore-draft',
+  ],
   ['POST', '/api/v1/workflow/tenants/{tenantId}/logic/{logicKey}/revisions/{revisionId}/withdraw'],
   ['POST', '/api/v1/workflow/tenants/{tenantId}/logic/{logicKey}/simulate'],
   ['POST', '/api/v1/workflow/tenants/{tenantId}/logic/{logicKey}/steps/reset'],
@@ -335,8 +352,14 @@ export const API_ROUTES: readonly (readonly [method: string, path: string])[] = 
   ['GET', '/api/v1/workflow/tenants/{tenantId}/workflows/{id}/revisions'],
   ['POST', '/api/v1/workflow/tenants/{tenantId}/workflows/{id}/revisions/{revisionId}/approve'],
   ['POST', '/api/v1/workflow/tenants/{tenantId}/workflows/{id}/revisions/{revisionId}/reject'],
-  ['POST', '/api/v1/workflow/tenants/{tenantId}/workflows/{id}/revisions/{revisionId}/request-live-restore'],
-  ['POST', '/api/v1/workflow/tenants/{tenantId}/workflows/{id}/revisions/{revisionId}/restore-draft'],
+  [
+    'POST',
+    '/api/v1/workflow/tenants/{tenantId}/workflows/{id}/revisions/{revisionId}/request-live-restore',
+  ],
+  [
+    'POST',
+    '/api/v1/workflow/tenants/{tenantId}/workflows/{id}/revisions/{revisionId}/restore-draft',
+  ],
   ['POST', '/api/v1/workflow/tenants/{tenantId}/workflows/{id}/revisions/{revisionId}/withdraw'],
   ['POST', '/api/v1/workflow/tenants/{tenantId}/workflows/{id}/run-node'],
   ['GET', '/api/v1/workflow/tenants/{tenantId}/workflows/{id}/schedule'],
@@ -353,7 +376,7 @@ export const API_ROUTES: readonly (readonly [method: string, path: string])[] = 
   ['POST', '/api/v1/workflow/ws-ticket'],
   ['GET', '/api/v1/ws'],
   ['POST', '/api/v1/ws/ticket'],
-];;
+];
 
 /** Entity names `/api/v1/entities/{entityName}` serves (matched without regard to case). */
 export const API_ENTITIES: readonly string[] = [

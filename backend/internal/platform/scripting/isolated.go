@@ -16,8 +16,8 @@ import (
 	"strings"
 	"time"
 
-	"github.com/LinearBits/linear-erp/internal/platform/logging"
 	"github.com/LinearBits/linear-bits/shared/safe"
+	"github.com/LinearBits/linear-erp/internal/platform/logging"
 )
 
 // Tenant scripts run in a child process, the script-runner binary, when one is

@@ -382,6 +382,7 @@ function DeliveryInspector({
     ['Status', status],
     ['Order', order],
     ['Ships from', warehouse],
+    ['Delivery zone', text(delivery['delivery_zone'])],
     ['Carrier', text(delivery['carrier'])],
     ['Tracking number', text(delivery['tracking_number'])],
     ['Created', when(delivery['created_at'])],

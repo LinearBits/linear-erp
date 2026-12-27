@@ -83,6 +83,9 @@ describe('POS scanner', () => {
     };
     expect(type('6291041500213', 90)).toBe('6291041500213');
     expect(type('BOX-00042', 90)).toBe('BOX-00042');
+    expect(type('00123456', 90)).toBe('00123456');
+    expect(type('49012345', 90)).toBe('49012345');
+    expect(type('6291041500219', 90)).toBe('6291041500219');
     expect(type('10000000', 90)).toBeNull();
     expect(type('1250.00', 90)).toBeNull();
     expect(type('6291041500213', 180)).toBeNull();

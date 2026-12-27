@@ -176,6 +176,7 @@ export default function ProductImportPage() {
       items,
       (batch) => send(dryRun, batch),
       setDone,
+      { dryRun },
     );
     setBusy(false);
     if (error) {

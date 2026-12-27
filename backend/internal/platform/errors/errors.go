@@ -104,6 +104,7 @@ var (
 	HTTPStatus                = apperr.HTTPStatus
 	ToCode                    = apperr.ToCode
 	ToErrorCode               = apperr.ToErrorCode
+	CanonicalReason           = apperr.CanonicalReason
 	ClientMessage             = apperr.ClientMessage
 	ToHTTPError               = apperr.ToHTTPError
 	IsNotFound                = apperr.IsNotFound

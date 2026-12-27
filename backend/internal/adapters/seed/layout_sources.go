@@ -54,8 +54,7 @@ func privateSeedDataDir(seedDataDir string) string {
 		return ""
 	}
 	ossSuffix := filepath.Join("linear-erp", "backend", "db", "seed", "data")
-	legacySuffix := filepath.Join("linear-erp", "backend", "db", "seed", "data")
-	if !strings.HasSuffix(abs, ossSuffix) && !strings.HasSuffix(abs, legacySuffix) {
+	if !strings.HasSuffix(abs, ossSuffix) {
 		return ""
 	}
 	workspaceRoot := abs

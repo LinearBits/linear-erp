@@ -80,7 +80,7 @@ export function ErpSidebarHost({
 
   // Keep ERP cloud-synced prefs and shared appSidebarPrefs (Settings > Appearance) in lockstep.
   // On initial mount, reconcile any drift from Settings edits made while the rail was unmounted
-  // OR legacy `erp.prefs.v1` (`railCollapsed: true -> 'closed'`) migrations before first write.
+  // OR parsed `erp.prefs.v1` (`railCollapsed: true -> 'closed'`) migrations before first write.
   const initializedSyncRef = useRef(false);
   const prevAppBehaviorRef = useRef(appBehavior);
   const prevErpBehaviorRef = useRef(prefs.sidebarBehavior);

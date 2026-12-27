@@ -46,11 +46,11 @@ import {
 import { visibleWidgets } from '../lib/dashboardLayout';
 import { salesReportLink } from '../lib/dashboardWidgets';
 import { DashboardTemplatesDialog } from '../components/DashboardTemplatesDialog';
-import { CustomWidgetsSection } from '../components/CustomWidgetsSection';
+import { CustomWidgetsSection } from '@erp/components/customWidgets/CustomWidgetsSection';
 import type { SalesContext } from '../components/SalesWidgets';
 import { WidgetBoard } from '../components/WidgetBoard';
 import { WidgetCatalogSheet } from '../components/WidgetCatalogSheet';
-import { SPAN_CLASS, WidgetBoardGrid } from '../components/WidgetFrame';
+import { SPAN_CLASS, WidgetBoardGrid } from '@erp/components/customWidgets/WidgetFrame';
 import { useAdvisors } from '../hooks/useAdvisors';
 import { useDashboardDisplay } from '../hooks/useDashboardDisplay';
 import { useDashboardLayout } from '../hooks/useDashboardLayout';

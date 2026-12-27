@@ -316,13 +316,14 @@ type ListDashboardTemplatesRequest struct {
 }
 
 type DashboardTemplateDTO struct {
-	ID           string `json:"id"`
-	CompanyID    string `json:"company_id,omitempty"`
-	DashboardKey string `json:"dashboard_key"`
-	Label        string `json:"label"`
-	Scope        string `json:"scope"`
-	RoleID       string `json:"role_id,omitempty"`
-	IsDefault    bool   `json:"is_default"`
+	ID           string         `json:"id"`
+	CompanyID    string         `json:"company_id,omitempty"`
+	DashboardKey string         `json:"dashboard_key"`
+	Label        string         `json:"label"`
+	Scope        string         `json:"scope"`
+	RoleID       string         `json:"role_id,omitempty"`
+	IsDefault    bool           `json:"is_default"`
+	Layout       map[string]any `json:"layout,omitempty"`
 }
 
 type ListDashboardTemplatesResponse struct {
@@ -330,15 +331,16 @@ type ListDashboardTemplatesResponse struct {
 }
 
 type SaveDashboardTemplateRequest struct {
-	TenantID     string `json:"tenant_id"`
-	CompanyID    string `json:"company_id,omitempty"`
-	ID           string `json:"id,omitempty"`
-	DashboardKey string `json:"dashboard_key"`
-	Label        string `json:"label"`
-	Scope        string `json:"scope"`
-	RoleID       string `json:"role_id,omitempty"`
-	IsDefault    bool   `json:"is_default"`
-	UserID       string `json:"user_id,omitempty"`
+	TenantID     string         `json:"tenant_id"`
+	CompanyID    string         `json:"company_id,omitempty"`
+	ID           string         `json:"id,omitempty"`
+	DashboardKey string         `json:"dashboard_key"`
+	Label        string         `json:"label"`
+	Scope        string         `json:"scope"`
+	RoleID       string         `json:"role_id,omitempty"`
+	IsDefault    bool           `json:"is_default"`
+	Layout       map[string]any `json:"layout,omitempty"`
+	UserID       string         `json:"user_id,omitempty"`
 }
 
 type SaveDashboardTemplateResponse struct {
@@ -447,14 +449,15 @@ type QueryWidgetsDataResponse struct {
 }
 
 type AssignDashboardToRoleRequest struct {
-	TenantID     string `json:"tenant_id"`
-	CompanyID    string `json:"company_id,omitempty"`
-	DashboardKey string `json:"dashboard_key"`
-	RoleID       string `json:"role_id"`
-	TemplateID   string `json:"template_id,omitempty"`
-	Label        string `json:"label,omitempty"`
-	IsDefault    bool   `json:"is_default"`
-	UserID       string `json:"user_id,omitempty"`
+	TenantID     string         `json:"tenant_id"`
+	CompanyID    string         `json:"company_id,omitempty"`
+	DashboardKey string         `json:"dashboard_key"`
+	RoleID       string         `json:"role_id"`
+	TemplateID   string         `json:"template_id,omitempty"`
+	Label        string         `json:"label,omitempty"`
+	IsDefault    bool           `json:"is_default"`
+	Layout       map[string]any `json:"layout,omitempty"`
+	UserID       string         `json:"user_id,omitempty"`
 }
 
 type AssignDashboardToRoleResponse struct {

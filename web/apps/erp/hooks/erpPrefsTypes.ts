@@ -52,8 +52,6 @@ export interface ErpPrefs {
   readonly focusMode: boolean;
   /** Desktop sidebar mode: 'expandable' (hover overlay), 'open' (pinned), or 'closed' (icon rail). */
   readonly sidebarBehavior: SidebarBehavior;
-  /** Legacy mirror of `sidebarBehavior === 'closed'`. */
-  readonly railCollapsed: boolean;
   /** Inside an app, the rail lists only that app's category; the rest wait under "Other apps". */
   readonly railFocus: boolean;
   /** Rail categories folded shut. */
@@ -95,7 +93,6 @@ export const DEFAULT_ERP_PREFS: ErpPrefs = {
   condenseHeader: true,
   focusMode: false,
   sidebarBehavior: DEFAULT_SIDEBAR_BEHAVIOR,
-  railCollapsed: false,
   railFocus: true,
   foldedCategories: [],
   pinned: {},
@@ -205,7 +202,6 @@ export function parseErpPrefs(raw: string | null): ErpPrefs {
       condenseHeader: value['condenseHeader'] !== false,
       focusMode: value['focusMode'] === true,
       sidebarBehavior,
-      railCollapsed: sidebarBehavior === 'closed',
       railFocus: value['railFocus'] !== false,
       foldedCategories: Array.isArray(value['foldedCategories'])
         ? value['foldedCategories'].filter((v): v is string => typeof v === 'string')
@@ -338,10 +334,10 @@ export function withColumnsReset(prefs: ErpPrefs, surfaceKey: string): ErpPrefs 
 }
 
 export function withSidebarBehavior(prefs: ErpPrefs, behavior: SidebarBehavior): ErpPrefs {
-  if (prefs.sidebarBehavior === behavior && prefs.railCollapsed === (behavior === 'closed')) {
+  if (prefs.sidebarBehavior === behavior) {
     return prefs;
   }
-  return { ...prefs, sidebarBehavior: behavior, railCollapsed: behavior === 'closed' };
+  return { ...prefs, sidebarBehavior: behavior };
 }
 
 export function withRailWidth(prefs: ErpPrefs, width: number | undefined): ErpPrefs {

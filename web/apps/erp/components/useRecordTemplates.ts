@@ -1,10 +1,15 @@
-import { useMemo } from 'react';
+import { useEffect, useMemo } from 'react';
 import type { TemplateDefinition } from '@linearbits/shared/templates';
 import { useRankedTemplates, useTemplateGalleryActions, useTemplateLibrary } from '@/lib/templates';
 import type { ErpEntitySurface, ErpFormPreset } from '@erp/kit/entity';
 import { useErpCompany } from '@erp/hooks/useErpSession';
 import { useSurfacePresets } from '@erp/hooks/useSurfaceTemplates';
-import { readSavedValues, savedValues, type RecordValues } from '@erp/kit/savedTemplates';
+import {
+  readSavedValues,
+  savedValues,
+  scrubPrivateValues,
+  type RecordValues,
+} from '@erp/kit/savedTemplates';
 import { recordTemplateSurface } from '@erp/kit/templateLinks';
 
 export interface RecordTemplate extends TemplateDefinition<RecordValues> {
@@ -33,6 +38,12 @@ export function useRecordTemplates(surface: ErpEntitySurface) {
   const stored = useTemplateLibrary<RecordValues>('erp', recordTemplateSurface(surface), builtIn, {
     partial: true,
   });
+  useEffect(() => {
+    for (const item of stored.saved) {
+      const cleaned = scrubPrivateValues(surface, item.payload);
+      if (cleaned) stored.library.save({ ...item, payload: cleaned });
+    }
+  }, [stored.library, stored.saved, surface]);
   const view = useMemo(() => {
     const saved = stored.saved.map((item) => {
       const { values, leftOut } = readSavedValues(surface, item.payload, companyId);

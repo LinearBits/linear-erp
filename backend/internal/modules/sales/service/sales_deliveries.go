@@ -52,6 +52,7 @@ type CreateSalesDeliveryRequest struct {
 	Lines        []SalesDeliveryLine `json:"lines,omitempty"`
 	// ShipTo is where the goods go; the customer's address when left out.
 	ShipTo         *string `json:"ship_to,omitempty"`
+	DeliveryZone   string  `json:"delivery_zone,omitempty"`
 	Carrier        string  `json:"carrier"`
 	TrackingNumber string  `json:"tracking_number"`
 	Notes          string  `json:"notes"`
@@ -66,6 +67,7 @@ type UpdateSalesDeliveryRequest struct {
 	WarehouseID    *string              `json:"warehouse_id,omitempty"`
 	Lines          *[]SalesDeliveryLine `json:"lines,omitempty"`
 	ShipTo         *string              `json:"ship_to,omitempty"`
+	DeliveryZone   *string              `json:"delivery_zone,omitempty"`
 	Carrier        *string              `json:"carrier,omitempty"`
 	TrackingNumber *string              `json:"tracking_number,omitempty"`
 	Notes          *string              `json:"notes,omitempty"`
@@ -94,12 +96,14 @@ type SalesDeliveryResult struct {
 	DeliveryNumber string `json:"delivery_number"`
 	Status         string `json:"status"`
 	SalesOrderID   string `json:"sales_order_id"`
+	DeliveryZone   string `json:"delivery_zone,omitempty"`
 }
 
 func deliveryResult(row map[string]any) *SalesDeliveryResult {
 	return &SalesDeliveryResult{
 		DeliveryID: conv.AsString(row["id"]), DeliveryNumber: conv.AsString(row["delivery_number"]),
 		Status: conv.AsString(row["status"]), SalesOrderID: conv.AsString(row["sales_order_id"]),
+		DeliveryZone: conv.AsString(row["delivery_zone"]),
 	}
 }
 
@@ -179,13 +183,18 @@ func (s *DefaultService) CreateSalesDelivery(ctx context.Context, req CreateSale
 		if err != nil {
 			return err
 		}
+		zone := strings.TrimSpace(req.DeliveryZone)
+		if zone == "" {
+			zone = conv.AsString(order["delivery_zone"])
+		}
 		created, err := s.Repo().Create(txCtx, entitySalesDelivery, map[string]any{
 			"id": id, "tenant_id": tenantID, "company_id": companyID,
 			"delivery_number": docnumber.Format(deliveryNumberPrefix, n), "status": deliveryDraft,
 			"sales_order_id": orderID, "order_number": conv.AsString(order["order_number"]),
 			"customer_id": order["customer_id"], "customer_name": conv.AsString(order["customer_name"]),
 			"warehouse_id": orNil(warehouseID), "items": items, "ship_to": shipTo,
-			"carrier": strings.TrimSpace(req.Carrier), "tracking_number": strings.TrimSpace(req.TrackingNumber),
+			"delivery_zone": zone,
+			"carrier":       strings.TrimSpace(req.Carrier), "tracking_number": strings.TrimSpace(req.TrackingNumber),
 			"notes": strings.TrimSpace(req.Notes), "created_by_id": orNil(tenant.FromContext(txCtx).UserID),
 		})
 		if err != nil {
@@ -219,7 +228,7 @@ func (s *DefaultService) CreateSalesDelivery(ctx context.Context, req CreateSale
 func (s *DefaultService) UpdateSalesDelivery(ctx context.Context, req UpdateSalesDeliveryRequest) (*SalesDeliveryResult, error) {
 	patch := map[string]any{}
 	for field, value := range map[string]*string{
-		"ship_to": req.ShipTo, "carrier": req.Carrier, "tracking_number": req.TrackingNumber, "notes": req.Notes,
+		"ship_to": req.ShipTo, "delivery_zone": req.DeliveryZone, "carrier": req.Carrier, "tracking_number": req.TrackingNumber, "notes": req.Notes,
 	} {
 		if value == nil {
 			continue

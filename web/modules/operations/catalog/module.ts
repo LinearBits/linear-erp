@@ -374,6 +374,24 @@ export default defineModule({
         },
         { key: 'cost_price', label: 'Cost', type: 'money', column: false, placeholder: '5.80' },
         {
+          key: 'tax_category',
+          label: 'Tax category',
+          type: 'text',
+          column: false,
+          placeholder: 'Food',
+          hint: 'Overrides the product tax category for this variant when set.',
+          get suggestions() {
+            return taxCategorySuggestions();
+          },
+        },
+        {
+          key: 'tax_rate',
+          label: 'Tax rate',
+          type: 'percent',
+          column: false,
+          hint: 'Leave empty to inherit the product or company tax rate.',
+        },
+        {
           key: 'reorder_level',
           label: 'Reorder at',
           type: 'number',

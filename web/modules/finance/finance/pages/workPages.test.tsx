@@ -65,6 +65,8 @@ vi.mock('@erp/hooks/useErpSession', () => ({
   useErpCurrency: () => 'USD',
   useErpCompany: () => undefined,
   useErpBootstrap: () => ({ data: { enabledModules: new Set<string>() } }),
+  useErpSession: () => ({ status: 'idle', selection: { tenantId: '', companyId: '' } }),
+  useErpCompanyId: () => undefined,
 }));
 vi.mock('@erp/components/ErpPage', () => ({
   ErpPage: ({

@@ -104,6 +104,17 @@ func (a *logicServiceAdapter) InstallLogicTemplate(ctx context.Context, template
 	return a.svc.InstallLogicTemplate(ctx, templateID)
 }
 
+func (a *logicServiceAdapter) UpdateLogicTemplate(ctx context.Context, templateID string, req workflowlogic.UpdateLogicBundleTemplateRequest) (any, error) {
+	return a.svc.UpdateLogicTemplate(ctx, templateID, workflowbundle.UpdateTemplateRequest{
+		Name:        req.Name,
+		Description: req.Description,
+	})
+}
+
+func (a *logicServiceAdapter) DeleteLogicTemplate(ctx context.Context, templateID string) error {
+	return a.svc.DeleteLogicTemplate(ctx, templateID)
+}
+
 func (a *logicServiceAdapter) ValidateLogicBundle(ctx context.Context, logicKey string) (any, error) {
 	return a.svc.ValidateLogicBundle(ctx, logicKey)
 }

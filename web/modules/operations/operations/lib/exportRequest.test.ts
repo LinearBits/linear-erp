@@ -1,4 +1,5 @@
 import { describe, expect, it } from 'vitest';
+import type { ErpEntityField } from '@erp/kit/entity';
 import { exportRequest, isExportable } from './exportRequest';
 
 const form: Parameters<typeof exportRequest>[0] = {
@@ -42,6 +43,47 @@ describe('export request', () => {
     for (const filters of ['[1]', '"x"', '12']) {
       expect(exportRequest({ ...form, filters })).toHaveProperty('filterError');
     }
+  });
+
+  it('compiles structured filter rules with typed values and range operators', () => {
+    const fields: ErpEntityField[] = [
+      { key: 'status', label: 'Status', type: 'enum', options: [{ value: 'sent', label: 'Sent' }] },
+      { key: 'total', label: 'Total', type: 'money' },
+      { key: 'is_active', label: 'Active', type: 'boolean' },
+    ];
+    expect(
+      exportRequest({
+        ...form,
+        fields,
+        filterRules: [
+          { id: '1', field: 'status', operator: 'eq', value: 'sent' },
+          { id: '2', field: 'total', operator: 'gte', value: '100' },
+          { id: '3', field: 'total', operator: 'lte', value: '500' },
+          { id: '4', field: 'is_active', operator: 'ne', value: 'false' },
+        ],
+      }),
+    ).toEqual({
+      request: {
+        entity_name: 'Product',
+        format: 'csv',
+        filters: {
+          status: 'sent',
+          total: { $gte: 100, $lte: 500 },
+          is_active: { $ne: false },
+        },
+      },
+    });
+  });
+
+  it('refuses an incomplete or invalid structured filter rule', () => {
+    const fields: ErpEntityField[] = [{ key: 'total', label: 'Total', type: 'money' }];
+    expect(
+      exportRequest({
+        ...form,
+        fields,
+        filterRules: [{ id: '1', field: 'total', operator: 'gte', value: 'abc' }],
+      }),
+    ).toHaveProperty('filterError');
   });
 
   it('knows the exportable entities', () => {

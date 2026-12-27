@@ -24,3 +24,14 @@ func AsStringList(v any) []string {
 	}
 	return out
 }
+
+// FirstNonBlank returns the first string in values that is non-empty after
+// trimming leading and trailing whitespace, preserving original trimmed text.
+func FirstNonBlank(values ...string) string {
+	for _, v := range values {
+		if trimmed := strings.TrimSpace(v); trimmed != "" {
+			return trimmed
+		}
+	}
+	return ""
+}

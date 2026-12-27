@@ -15,6 +15,7 @@ import { useErpCan, useErpCurrency } from '@erp/hooks/useErpSession';
 import { ButtonLink } from '@erp/components/ButtonLink';
 import { DataTable } from '@erp/components/DataTable';
 import { ErpPage } from '@erp/components/ErpPage';
+import { CustomWidgetsSection } from '@erp/components/customWidgets/CustomWidgetsSection';
 import { HubLink, LoadFailed } from '@erp/components/HubParts';
 import { ErpColumns, ErpSection, ErpStack } from '@erp/components/PageKit';
 import { PanelBoundary } from '@erp/components/PanelBoundary';
@@ -483,6 +484,8 @@ export default function FinanceDashboardPage() {
             </ErpSection>
           </ErpStack>
         </ErpColumns>
+
+        <CustomWidgetsSection dashboardKey="finance" currency={currency} />
       </ErpStack>
     </ErpPage>
   );

@@ -137,4 +137,31 @@ describe('Follow-ups', () => {
     fireEvent.click(screen.getByRole('switch', { name: 'Also the next 7 days' }));
     expect(mocks.keys.at(-1)).toBe('customers:follow-ups:mine:7');
   });
+
+  it('loads additional follow-ups beyond the initial page when total exceeds shown', async () => {
+    mocks.data = { ...due, total: 4 };
+    mocks.call.mockResolvedValueOnce({
+      today: '2026-12-22',
+      total: 4,
+      follow_ups: [
+        {
+          kind: 'contact',
+          id: 'i2',
+          customer_id: 'c2',
+          name: 'Karim',
+          about: 'Follow-up #4',
+          due_on: '2026-12-19',
+        },
+      ],
+    });
+    show();
+    await act(async () => fireEvent.click(screen.getByRole('button', { name: 'Load more' })));
+    expect(mocks.call).toHaveBeenCalledWith(
+      'listFollowUps',
+      { mine: false, days: 0, offset: 3 },
+      expect.any(AbortSignal),
+    );
+    expect(screen.getByText('Karim')).toBeTruthy();
+    expect(screen.queryByRole('button', { name: 'Load more' })).toBeNull();
+  });
 });

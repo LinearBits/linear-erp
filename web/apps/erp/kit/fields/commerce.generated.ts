@@ -333,6 +333,7 @@ const fields: ErpSuiteFields = {
       'is_active',
       'scale_number',
       'sku',
+      'tax_category',
     ],
     promotion: [
       'id',
@@ -527,6 +528,7 @@ const fields: ErpSuiteFields = {
       'sales_order_id',
       'customer_id',
       'warehouse_id',
+      'delivery_zone',
     ],
     salesorder: [
       'id',
@@ -544,6 +546,7 @@ const fields: ErpSuiteFields = {
       'quotation_id',
       'has_backorder',
       'payment_status',
+      'delivery_zone',
     ],
     unitofmeasure: [
       'id',

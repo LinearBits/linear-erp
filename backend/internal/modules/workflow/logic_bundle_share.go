@@ -142,7 +142,71 @@ func (s *Service) SaveLogicBundleTemplate(
 		Source:      logicTemplateSourceTenant,
 		HasGraph:    len(export.Graph.Nodes) > 0,
 		HasTable:    len(export.Tables) > 0,
+		Installable: true,
 	}, nil
+}
+
+func (s *Service) resolveMutableTenantTemplateID(templateID string) (string, error) {
+	if id, ok := parseTenantLogicTemplateID(templateID); ok {
+		return id, nil
+	}
+	if strings.HasPrefix(templateID, "platform:") || strings.HasPrefix(templateID, "variant:") || strings.HasPrefix(templateID, "tenant-tier:") {
+		return "", apperr.Forbidden("only your company's own saved rule templates can be renamed or deleted")
+	}
+	for _, variant := range logicTemplateVariants {
+		if variant.id == templateID {
+			return "", apperr.Forbidden("only your company's own saved rule templates can be renamed or deleted")
+		}
+	}
+	return "", errNotFound
+}
+
+// UpdateLogicTemplate renames (and optionally updates the description of) a
+// company-saved rule template.
+func (s *Service) UpdateLogicTemplate(
+	ctx context.Context,
+	templateID string,
+	req workflowbundle.UpdateTemplateRequest,
+) (*workflowbundle.Template, error) {
+	name := strings.TrimSpace(req.Name)
+	if name == "" {
+		return nil, apperr.BadRequest("name is required")
+	}
+	id, err := s.resolveMutableTenantTemplateID(templateID)
+	if err != nil {
+		return nil, err
+	}
+	var desc *string
+	if req.Description != nil {
+		trimmed := strings.TrimSpace(*req.Description)
+		desc = &trimmed
+	}
+	rec, err := s.repo.UpdateLogicBundleTemplate(ctx, id, name, desc)
+	if err != nil {
+		return nil, err
+	}
+	var export workflowbundle.Export
+	hasGraph, hasTable := false, false
+	if err := json.Unmarshal(rec.Content, &export); err == nil {
+		hasGraph = len(export.Graph.Nodes) > 0
+		hasTable = len(export.Tables) > 0
+	}
+	tpl := newLogicTemplate(tenantLogicTemplateID(rec.ID), rec.LogicKey, logicTemplateSourceTenant)
+	tpl.Name = rec.Name
+	tpl.Description = rec.Description
+	tpl.Tags = append([]string{"tenant", "shared"}, rec.Tags...)
+	tpl.HasGraph = hasGraph
+	tpl.HasTable = hasTable
+	return &tpl, nil
+}
+
+// DeleteLogicTemplate soft-deletes a company-saved rule template.
+func (s *Service) DeleteLogicTemplate(ctx context.Context, templateID string) error {
+	id, err := s.resolveMutableTenantTemplateID(templateID)
+	if err != nil {
+		return err
+	}
+	return s.repo.DeleteLogicBundleTemplate(ctx, id)
 }
 
 func (s *Service) resolveTenantLogicTemplateBundle(ctx context.Context, templateID string) (*workflowbundle.Bundle, error) {

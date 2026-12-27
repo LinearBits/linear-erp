@@ -22,6 +22,8 @@ type LogicService interface {
 	ExportLogicBundle(ctx context.Context, logicKey string) (any, error)
 	ImportLogicBundle(ctx context.Context, logicKey string, payload LogicBundleExport) (any, error)
 	SaveLogicBundleTemplate(ctx context.Context, logicKey string, req SaveLogicBundleTemplateRequest) (any, error)
+	UpdateLogicTemplate(ctx context.Context, templateID string, req UpdateLogicBundleTemplateRequest) (any, error)
+	DeleteLogicTemplate(ctx context.Context, templateID string) error
 	InstallLogicTemplate(ctx context.Context, templateID string) (any, error)
 	ValidateLogicBundle(ctx context.Context, logicKey string) (any, error)
 	GetPlatformLogicBundle(ctx context.Context, logicKey string) (any, error)

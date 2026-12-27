@@ -20,11 +20,18 @@ type seededRoleTemplate struct {
 	Permissions map[string]map[string]bool `json:"permissions"`
 }
 
-// comparableRole is the built-in role that already does the work of a template,
-// which must therefore hold every permission the template adds. The templates
-// from before this list start from roles that hold a pair by themselves, so
-// they are not in it.
+// comparableRole is the built-in role that already does the work of each
+// non-manager template, which must therefore hold every permission the template
+// adds.
 var comparableRole = map[string]string{
+	"senior_accountant":      "accountant",
+	"finance_officer":        "accountant",
+	"purchasing_clerk":       "inventory_staff",
+	"stock_controller":       "inventory_staff",
+	"warehouse_supervisor":   "inventory_manager",
+	"store_supervisor":       "supervisor",
+	"head_cashier":           "supervisor",
+	"sales_rep":              "sales_rep",
 	"returns_desk":           "supervisor",
 	"stock_counter":          "inventory_clerk",
 	"receiving_clerk":        "inventory_staff",
@@ -60,10 +67,6 @@ func TestSeededRoleTemplatesNameRealPermissions(t *testing.T) {
 		if tenant.IsTenantAdminRole(tpl.Base) || tenant.IsPlatformAdminRole(tpl.Base) || tpl.Base == "company_admin" {
 			t.Errorf("%s starts from the administrator role %s", tpl.Code, tpl.Base)
 		}
-		// The three manager templates still name a few resources no role can hold.
-		if _, checked := comparableRole[tpl.Code]; !checked {
-			continue
-		}
 		for resource, actions := range tpl.Permissions {
 			for action := range actions {
 				if _, err := permissionKey(resource + ":" + action); err != nil {
@@ -82,14 +85,17 @@ func TestSeededRoleTemplatesNameRealPermissions(t *testing.T) {
 func TestLeastPrivilegeRoleTemplates(t *testing.T) {
 	ctx := context.Background()
 	for _, tpl := range seededRoleTemplates(t) {
-		comparable, ok := comparableRole[tpl.Code]
-		if !ok {
-			continue
-		}
-		ceiling := platformauth.ListEffectivePermissions(ctx, comparable, "", comparable)
 		held := Allowed(platformauth.ListEffectivePermissions(ctx, tpl.Base, "", tpl.Base))
-		if len(ceiling) == 0 || len(held) == 0 {
-			t.Fatalf("%s: %s or %s is not a built-in role", tpl.Code, comparable, tpl.Base)
+		if len(held) == 0 {
+			t.Fatalf("%s: %s is not a built-in role", tpl.Code, tpl.Base)
+		}
+		comparable, hasComparable := comparableRole[tpl.Code]
+		ceiling := platformauth.ListEffectivePermissions(ctx, tpl.Base, "", tpl.Base)
+		if hasComparable {
+			ceiling = platformauth.ListEffectivePermissions(ctx, comparable, "", comparable)
+			if len(ceiling) == 0 {
+				t.Fatalf("%s: %s is not a built-in role", tpl.Code, comparable)
+			}
 		}
 		for resource, actions := range tpl.Permissions {
 			resource = platformauth.NormalizeResource(resource)
@@ -100,14 +106,27 @@ func TestLeastPrivilegeRoleTemplates(t *testing.T) {
 				if !granted {
 					t.Errorf("%s names %s:%s without granting it", tpl.Code, resource, action)
 				}
-				if !platformauth.PermissionsAllow(ceiling, resource, platformauth.Action(action)) {
+				if hasComparable && !platformauth.PermissionsAllow(ceiling, resource, platformauth.Action(action)) {
 					t.Errorf("%s grants %s:%s, which %s does not have", tpl.Code, resource, action, comparable)
 				}
 				held[resource][action] = true
 			}
 		}
+		if tpl.Base == "manager" {
+			// Branch manager templates intentionally retain manager permissions; only
+			// non-manager templates enforce strict SoD and least-privilege ceilings.
+			continue
+		}
 		for _, pair := range heldBy(startingPairs, held) {
 			t.Errorf("%s holds %s: %s", tpl.Code, pair.key(), pair.Reason)
+		}
+	}
+	// Letters (templates) must be readable by payroll preparer and recruiter templates.
+	for _, code := range []string{"payroll_preparer", "recruiter"} {
+		for _, tpl := range seededRoleTemplates(t) {
+			if tpl.Code == code && !tpl.Permissions["template"]["view"] {
+				t.Errorf("%s must grant template:view so letters are visible", code)
+			}
 		}
 	}
 }

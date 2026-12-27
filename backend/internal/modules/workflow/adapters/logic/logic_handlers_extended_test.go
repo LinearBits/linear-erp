@@ -26,6 +26,8 @@ func exerciseLogicHandler(t *testing.T, method, route, target, body string, stat
 		r.Post(route, handler)
 	case http.MethodPut:
 		r.Put(route, handler)
+	case http.MethodDelete:
+		r.Delete(route, handler)
 	default:
 		t.Fatalf("unsupported method %s", method)
 	}
@@ -63,6 +65,8 @@ func TestLogicHTTP_CoreHandlersSuccess(t *testing.T) {
 		{"export bundle", http.MethodGet, "/tenants/{tenantId}/logic/{logicKey}/export", "/tenants/tenant-1/logic/demo/export", "", http.StatusOK, h.ExportLogicBundle},
 		{"import bundle", http.MethodPost, "/tenants/{tenantId}/logic/{logicKey}/import", "/tenants/tenant-1/logic/demo/import", `{"version":1,"logicKey":"demo","graph":{"nodes":[],"edges":[]}}`, http.StatusOK, h.ImportLogicBundle},
 		{"save template", http.MethodPost, "/tenants/{tenantId}/logic/{logicKey}/templates", "/tenants/tenant-1/logic/demo/templates", `{"name":"Demo","tags":["ops"]}`, http.StatusCreated, h.SaveLogicBundleTemplate},
+		{"update template", http.MethodPatch, "/tenants/{tenantId}/logic/templates/{templateId}", "/tenants/tenant-1/logic/templates/tenant:tpl-1", `{"name":"Renamed"}`, http.StatusOK, h.UpdateLogicTemplate},
+		{"delete template", http.MethodDelete, "/tenants/{tenantId}/logic/templates/{templateId}", "/tenants/tenant-1/logic/templates/tenant:tpl-1", "", http.StatusOK, h.DeleteLogicTemplate},
 		{"install template", http.MethodPost, "/tenants/{tenantId}/logic/templates/{templateId}/install", "/tenants/tenant-1/logic/templates/tpl-1/install", "", http.StatusOK, h.InstallLogicTemplate},
 		{"validate bundle", http.MethodGet, "/tenants/{tenantId}/logic/{logicKey}/validate", "/tenants/tenant-1/logic/demo/validate", "", http.StatusOK, h.ValidateLogicBundle},
 		{"platform default", http.MethodGet, "/tenants/{tenantId}/logic/{logicKey}/platform-default", "/tenants/tenant-1/logic/demo/platform-default", "", http.StatusOK, h.GetLogicPlatformDefault},

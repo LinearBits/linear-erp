@@ -27,3 +27,21 @@ func TestOf(t *testing.T) {
 		}
 	}
 }
+
+func TestClampOpenedAt(t *testing.T) {
+	created := time.Date(2026, 12, 1, 9, 0, 0, 0, time.UTC)
+	earlier := created.Add(-time.Hour)
+	later := created.Add(time.Hour)
+
+	doc := map[string]any{"created_at": created, "opened_at": later}
+	ClampOpenedAt(doc)
+	if got := doc["opened_at"]; got != created.Format(time.RFC3339Nano) {
+		t.Fatalf("clamped opened_at = %v, want %v", got, created.Format(time.RFC3339Nano))
+	}
+
+	retro := map[string]any{"created_at": created, "opened_at": earlier}
+	ClampOpenedAt(retro)
+	if got := retro["opened_at"]; got != earlier {
+		t.Fatalf("earlier opened_at mutated to %v", got)
+	}
+}

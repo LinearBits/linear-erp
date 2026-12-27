@@ -113,17 +113,8 @@ export function updateErpPrefs(
 ): void {
   const store = getPrefsStore(runtime);
   const before = readErpPrefs(runtime);
-  let changed = change(before);
+  const changed = change(before);
   if (changed === before) return;
-  // Keep legacy `railCollapsed` writes and `sidebarBehavior` writes mutually coherent.
-  if (changed.sidebarBehavior !== before.sidebarBehavior) {
-    changed = { ...changed, railCollapsed: changed.sidebarBehavior === 'closed' };
-  } else if (changed.railCollapsed !== before.railCollapsed) {
-    changed = {
-      ...changed,
-      sidebarBehavior: changed.railCollapsed ? 'closed' : 'open',
-    };
-  }
   const onlyRecents = (Object.keys(changed) as (keyof ErpPrefs)[]).every(
     (key) =>
       key === 'recents' ||

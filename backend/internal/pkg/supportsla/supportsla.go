@@ -65,3 +65,21 @@ func Of(row map[string]any) Due {
 	}
 	return due
 }
+
+// ClampOpenedAt runs on a support case or ticket document before persistence:
+// an opened_at timestamp after created_at is clamped back to created_at
+// (truncated to microseconds to match PostgreSQL storage), while an earlier
+// opened_at (such as a phone call logged retroactively) stands.
+func ClampOpenedAt(data map[string]any) {
+	if data == nil {
+		return
+	}
+	logged := conv.ToTime(data["created_at"])
+	opened := conv.ToTime(data["opened_at"])
+	if logged.IsZero() || opened.IsZero() || !opened.After(logged) {
+		return
+	}
+	// The database rounds text to the microsecond but cuts the time it is given,
+	// so finer digits here could land after created_at.
+	data["opened_at"] = logged.UTC().Truncate(time.Microsecond).Format(time.RFC3339Nano)
+}

@@ -9,6 +9,13 @@ import (
 	"github.com/LinearBits/linear-erp/internal/platform/tenant"
 )
 
+// ContextKey is the context key storing JWT *Claims so middleware and
+// downstream checks share one key without importing the outer authcore package.
+type ContextKey string
+
+// ClaimsContextKey is the canonical context key for *Claims.
+const ClaimsContextKey = ContextKey("auth_claims")
+
 // CompanyClaim represents a single company the user has access to.
 type CompanyClaim struct {
 	ID       string `json:"id"`

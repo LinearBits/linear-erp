@@ -6,27 +6,9 @@
  * what width, kept per browser and per workspace.
  */
 
-export type WidgetSpan = 'full' | 'wide' | 'narrow';
+import { isWidgetSpan, spanName, WIDGET_SPANS, type WidgetSpan } from '@erp/kit/customWidgets';
 
-export const WIDGET_SPANS: readonly { readonly value: WidgetSpan; readonly label: string }[] = [
-  { value: 'narrow', label: 'S' },
-  { value: 'wide', label: 'M' },
-  { value: 'full', label: 'L' },
-];
-
-const SPAN_NAMES: Readonly<Record<WidgetSpan, string>> = {
-  narrow: 'one column',
-  wide: 'two columns',
-  full: 'full width',
-};
-
-export function spanName(span: WidgetSpan): string {
-  return SPAN_NAMES[span];
-}
-
-function isWidgetSpan(value: unknown): value is WidgetSpan {
-  return value === 'full' || value === 'wide' || value === 'narrow';
-}
+export { spanName, WIDGET_SPANS, type WidgetSpan };
 
 export interface DashboardWidgetMeta {
   readonly id: string;

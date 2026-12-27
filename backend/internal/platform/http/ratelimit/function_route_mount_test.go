@@ -44,14 +44,14 @@ func TestFunctionRateLimit_AppliesWhenMountedBeforeRouting(t *testing.T) {
 
 func TestFunctionNameFromPath(t *testing.T) {
 	for path, want := range map[string]string{
-		"/api/v1/functions/verifyEmployeePIN":   "verifyEmployeePIN",
-		"/api/v1/functions/verifyEmployeePIN/":  "verifyEmployeePIN",
-		"/api/v1/functions/verifyEmployeePIN ":  "verifyEmployeePIN",
-		"/api/v1/functions/ verifyEmployeePIN":  "verifyEmployeePIN",
-		"/functions/x":                          "x",
-		"/api/v1/functions/":                    "",
-		"/api/v1/functions/a/b":                 "",
-		"/api/v1/entities/Product":              "",
+		"/api/v1/functions/verifyEmployeePIN":  "verifyEmployeePIN",
+		"/api/v1/functions/verifyEmployeePIN/": "verifyEmployeePIN",
+		"/api/v1/functions/verifyEmployeePIN ": "verifyEmployeePIN",
+		"/api/v1/functions/ verifyEmployeePIN": "verifyEmployeePIN",
+		"/functions/x":                         "x",
+		"/api/v1/functions/":                   "",
+		"/api/v1/functions/a/b":                "",
+		"/api/v1/entities/Product":             "",
 	} {
 		if got := functionNameFromPath(path); got != want {
 			t.Errorf("functionNameFromPath(%q) = %q, want %q", path, got, want)

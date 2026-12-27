@@ -186,3 +186,9 @@ type SaveTemplateRequest struct {
 	Description string   `json:"description"`
 	Tags        []string `json:"tags"`
 }
+
+// UpdateTemplateRequest renames or updates the description of a saved logic template.
+type UpdateTemplateRequest struct {
+	Name        string  `json:"name"`
+	Description *string `json:"description,omitempty"`
+}

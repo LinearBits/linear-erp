@@ -3290,7 +3290,8 @@
       "barcode",
       "is_active",
       "scale_number",
-      "sku"
+      "sku",
+      "tax_category"
     ],
     "productwarehousesetting": [
       "id",
@@ -3636,7 +3637,8 @@
       "number",
       "sales_order_id",
       "customer_id",
-      "warehouse_id"
+      "warehouse_id",
+      "delivery_zone"
     ],
     "salesorder": [
       "id",
@@ -3653,7 +3655,8 @@
       "sales_rep_id",
       "quotation_id",
       "has_backorder",
-      "payment_status"
+      "payment_status",
+      "delivery_zone"
     ],
     "schedule": [
       "id",
@@ -5691,6 +5694,7 @@
       "dashboard_key",
       "is_default",
       "label",
+      "layout",
       "role_id",
       "template_id",
       "tenant_id",
@@ -6101,6 +6105,7 @@
     ],
     "createSalesDelivery": [
       "carrier",
+      "delivery_zone",
       "dispatch_now",
       "id",
       "lines",
@@ -7093,7 +7098,9 @@
     ],
     "listFollowUps": [
       "days",
-      "mine"
+      "limit",
+      "mine",
+      "offset"
     ],
     "listInteractions": [
       "company_id",
@@ -7732,6 +7739,7 @@
     "registerWebhook": [
       "company_id",
       "events",
+      "name",
       "secret",
       "tenant_id",
       "url"
@@ -8117,6 +8125,7 @@
       "id",
       "is_default",
       "label",
+      "layout",
       "role_id",
       "scope",
       "tenant_id",
@@ -8583,6 +8592,7 @@
     "updateSalesDelivery": [
       "carrier",
       "delivery_id",
+      "delivery_zone",
       "lines",
       "notes",
       "ship_to",
@@ -8639,6 +8649,7 @@
     ],
     "updateWebhook": [
       "events",
+      "name",
       "secret",
       "status",
       "url",

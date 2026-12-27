@@ -19,6 +19,7 @@ import {
 import { chromeText, cn, EmptyState, focusRing } from '@linearbits/sdk/ui';
 import { hueForCategory } from '@linearbits/sdk';
 import { ErpPage } from '@erp/components/ErpPage';
+import { CustomWidgetsSection } from '@erp/components/customWidgets/CustomWidgetsSection';
 import { NoMatches, SearchField } from '@erp/components/HubParts';
 import { usePageKeys } from '@erp/components/pageKeys';
 import { matchTerms } from '@erp/kit/termSearch';
@@ -35,7 +36,7 @@ import { RefreshButton } from '@erp/components/RefreshButton';
 import { Segments } from '@erp/components/Segments';
 import { useScreenPref, useViewMode } from '@erp/hooks/useScreenPref';
 import { invalidateErpResources } from '@erp-platform/api/useErpResource';
-import { useErpCan } from '@erp/hooks/useErpSession';
+import { useErpCan, useErpCurrency } from '@erp/hooks/useErpSession';
 import {
   DEFAULT_HUB_RANGE,
   HUB_RANGES,
@@ -68,6 +69,7 @@ const LIBRARY_ICONS: Readonly<Record<string, LucideIcon>> = {
 
 /** `/erp/reports`: headline reports across sales, money owed, stock and payroll, and every report screen. */
 export default function ReportsOverviewPage() {
+  const currency = useErpCurrency();
   const [params, update] = useQueryPatch();
   const raw = params.get('range');
   const range: HubRange = isHubRange(raw) ? raw : DEFAULT_HUB_RANGE;
@@ -252,6 +254,8 @@ export default function ReportsOverviewPage() {
             </ErpStack>
           </ErpSection>
         )}
+
+        <CustomWidgetsSection dashboardKey="reports" currency={currency} />
       </ErpStack>
     </ErpPage>
   );

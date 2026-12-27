@@ -26,7 +26,11 @@ var coverageLevels = map[string]bool{
 // NormalizePlanCreate validates a new benefit plan. A plan starts as a draft
 // or directly active.
 func (s *Service) NormalizePlanCreate(ctx context.Context, data map[string]any) error {
-	if err := normalizePlanFields(data, false); err != nil {
+	decimals, err := s.currencyDecimals(ctx)
+	if err != nil {
+		return err
+	}
+	if err := normalizePlanFields(data, false, decimals); err != nil {
 		return err
 	}
 	status := strings.ToLower(entityplugin.Trimmed(data, "status"))
@@ -49,7 +53,11 @@ func (s *Service) NormalizePlanCreate(ctx context.Context, data map[string]any) 
 
 // NormalizePlanUpdate validates a plan edit, including its status change.
 func (s *Service) NormalizePlanUpdate(ctx context.Context, id string, data map[string]any) error {
-	if err := normalizePlanFields(data, true); err != nil {
+	decimals, err := s.currencyDecimals(ctx)
+	if err != nil {
+		return err
+	}
+	if err := normalizePlanFields(data, true, decimals); err != nil {
 		return err
 	}
 	port := s.deps.CRUD
@@ -101,7 +109,7 @@ func (s *Service) NormalizePlanUpdate(ctx context.Context, id string, data map[s
 	return nil
 }
 
-func normalizePlanFields(data map[string]any, isUpdate bool) error {
+func normalizePlanFields(data map[string]any, isUpdate bool, decimals int) error {
 	if data == nil {
 		return apperr.Validation("benefit plan data is required")
 	}
@@ -136,7 +144,7 @@ func normalizePlanFields(data map[string]any, isUpdate bool) error {
 		}
 	}
 	for _, field := range []string{"employee_cost", "employer_cost"} {
-		if _, present, err := normalizeMoney(data, field); err != nil {
+		if _, present, err := normalizeMoney(data, field, decimals); err != nil {
 			return err
 		} else if !present {
 			if _, sent := data[field]; sent {
@@ -213,13 +221,17 @@ func (s *Service) NormalizeEnrollmentCreate(ctx context.Context, data map[string
 	if conv.AsString(plan["status"]) != "active" {
 		return apperr.Validation("employees can only enrol in an active benefit plan")
 	}
+	decimals, err := s.currencyDecimals(ctx)
+	if err != nil {
+		return err
+	}
 	for _, field := range []string{"employee_cost", "employer_cost"} {
-		_, present, err := normalizeMoney(data, field)
+		_, present, err := normalizeMoney(data, field, decimals)
 		if err != nil {
 			return err
 		}
 		if !present {
-			data[field] = roundMoney(conv.ToFloat64(plan[field]))
+			data[field] = roundMoney(conv.ToFloat64(plan[field]), decimals)
 		}
 	}
 	active, err := port.Count(ctx, "BenefitEnrollment", map[string]any{
@@ -294,10 +306,14 @@ func (s *Service) NormalizeEnrollmentUpdate(ctx context.Context, id string, data
 	if err := normalizeCoverage(data, false); err != nil {
 		return err
 	}
+	decimals, err := s.currencyDecimals(ctx)
+	if err != nil {
+		return err
+	}
 	// A cost cleared on an edit falls back to the plan's, as on enrolment.
 	var plan map[string]any
 	for _, field := range []string{"employee_cost", "employer_cost"} {
-		_, present, err := normalizeMoney(data, field)
+		_, present, err := normalizeMoney(data, field, decimals)
 		if err != nil {
 			return err
 		}
@@ -309,7 +325,7 @@ func (s *Service) NormalizeEnrollmentUpdate(ctx context.Context, id string, data
 				return err
 			}
 		}
-		data[field] = roundMoney(conv.ToFloat64(plan[field]))
+		data[field] = roundMoney(conv.ToFloat64(plan[field]), decimals)
 	}
 	return nil
 }

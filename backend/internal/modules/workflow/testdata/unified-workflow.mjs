@@ -37,6 +37,7 @@ async function scenarios() {
 
 async function catalog() {
   const { readLogicCatalog } = await load('lib/logicCatalog.ts');
+  const { isChosenInput } = await load('lib/ruleFields.ts');
   const rules = readLogicCatalog(payload);
   assert.ok(rules.length);
   assert.equal(rules.length, payload.entries.length);
@@ -48,7 +49,9 @@ async function catalog() {
     assert.deepEqual(rule.inputs, Object.keys(entry.inputSchema?.properties ?? {}), entry.key);
     assert.deepEqual(rule.outputs, Object.keys(entry.outputSchema?.properties ?? {}), entry.key);
     for (const field of entry.inputSchema?.required ?? []) {
-      assert.ok(Object.hasOwn(rule.sample, field), entry.key + '/' + field);
+      if (!isChosenInput(field)) {
+        assert.ok(Object.hasOwn(rule.sample, field), entry.key + '/' + field);
+      }
     }
   }
 }
