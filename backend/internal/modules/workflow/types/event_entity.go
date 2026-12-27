@@ -4,7 +4,7 @@ import "strings"
 
 // The record type an ERP event is about. It decides which record pages show a
 // workflow that starts on the event and which record a run of it belongs to.
-// The frontend reads the same table (domains/workflow/lib/workflowTriggerEntity.ts);
+// The web app reads the same table (automation/workflow/lib/eventPayloads.ts);
 // TestEventEntityTypesMatchFrontend keeps the two in line.
 
 // eventEntityTypes are the events whose record type their name does not tell.

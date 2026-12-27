@@ -1,11 +1,6 @@
 package types
 
 import (
-	"maps"
-	"os"
-	"path/filepath"
-	"regexp"
-	"runtime"
 	"slices"
 	"strings"
 	"testing"
@@ -64,43 +59,12 @@ func TestEntityEventMatchAgreesWithEventEntityType(t *testing.T) {
 	}
 }
 
-// The frontend keeps its own copy of the table; both must say the same.
+// The web app keeps its own copy of the table; both must say the same.
 func TestEventEntityTypesMatchFrontend(t *testing.T) {
-	const source = "frontend/apps/tenants/src/domains/workflow/lib/workflowTriggerEntity.ts"
-	_, here, _, _ := runtime.Caller(0)
-	path := filepath.Join(filepath.Dir(here), "../../../../..", source)
-	raw, err := os.ReadFile(path)
-	if os.IsNotExist(err) {
-		events := frontendtest.TriggerSamples(t)
-		entities := make(map[string]string, len(events))
-		for event := range events {
-			entities[event] = EventEntityType(event)
-		}
-		frontendtest.Check(t, "triggers", map[string]any{"samples": events, "entities": entities})
-		return
+	events := frontendtest.TriggerSamples(t)
+	entities := make(map[string]string, len(events))
+	for event := range events {
+		entities[event] = EventEntityType(event)
 	}
-	if err != nil {
-		t.Fatal(err)
-	}
-	src := string(raw)
-	read := func(name string) map[string]string {
-		start := strings.Index(src, "const "+name)
-		if start < 0 {
-			t.Fatalf("%s not found in %s", name, path)
-		}
-		body := src[start:]
-		body = body[strings.Index(body, "{")+1 : strings.Index(body, "};")]
-		out := map[string]string{}
-		entry := regexp.MustCompile(`(?m)^\s*'?([a-z_.]+)'?\s*:\s*'([A-Za-z]+)'`)
-		for _, m := range entry.FindAllStringSubmatch(body, -1) {
-			out[m[1]] = m[2]
-		}
-		return out
-	}
-	if got := read("EVENT_ENTITY_TYPES"); !maps.Equal(got, eventEntityTypes) {
-		t.Errorf("EVENT_ENTITY_TYPES = %v, Go has %v", got, eventEntityTypes)
-	}
-	if got := read("EVENT_PREFIX_ENTITY_TYPES"); !maps.Equal(got, eventPrefixEntityTypes) {
-		t.Errorf("EVENT_PREFIX_ENTITY_TYPES = %v, Go has %v", got, eventPrefixEntityTypes)
-	}
+	frontendtest.Check(t, "triggers", map[string]any{"samples": events, "entities": entities})
 }
