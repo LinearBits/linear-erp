@@ -3,7 +3,6 @@ package service
 import (
 	"context"
 	"encoding/json"
-	"errors"
 	"fmt"
 	"time"
 
@@ -12,8 +11,6 @@ import (
 	subscriptionstypes "github.com/LinearBits/linear-erp/internal/modules/subscriptions/types"
 	"github.com/LinearBits/linear-erp/internal/platform/audit"
 	"github.com/LinearBits/linear-erp/internal/platform/crud"
-	apperr "github.com/LinearBits/linear-erp/internal/platform/errors"
-	"github.com/LinearBits/linear-erp/internal/platform/rulehooks"
 	"github.com/LinearBits/linear-erp/internal/platform/tenant"
 )
 
@@ -90,15 +87,4 @@ func historyOf(row map[string]any) map[string]any {
 		out[field] = row[field]
 	}
 	return out
-}
-
-// refusedByRule reports whether a rule of the company refused what a run would
-// have saved. The subscription then stays as it is, and the run did not fail.
-func refusedByRule(err error) bool {
-	var refusal *apperr.AppError
-	if !apperr.IsClientStatus(err) || !errors.As(err, &refusal) {
-		return false
-	}
-	details, _ := refusal.Details.(map[string]any)
-	return details[rulehooks.RefusedBy] != nil
 }

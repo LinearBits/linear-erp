@@ -69,7 +69,6 @@ func (s *CRUDService) Create(ctx context.Context, input map[string]any) (map[str
 			)
 			return err
 		}
-		result = mergeEphemeralResponseFields(result, ephemeral)
 
 		entityID = Stringify(data["id"])
 		tenantID, companyID := s.recordScope(txCtx, data)
@@ -84,9 +83,14 @@ func (s *CRUDService) Create(ctx context.Context, input map[string]any) (map[str
 				)
 				return fmt.Errorf("after-create hook: %w", err)
 			}
+			if result, err = s.asSaved(txCtx, entityID, result); err != nil {
+				return err
+			}
 		}
+		stored := result
+		result = mergeEphemeralResponseFields(result, ephemeral)
 
-		if err := s.publishRecordCreated(rulehooks.Settled(txCtx), entityID, data); err != nil {
+		if err := s.publishRecordCreated(rulehooks.Settled(txCtx), entityID, createdRow(data, stored)); err != nil {
 			logging.InfraEvent(
 				txCtx, slog.LevelError, "crud.create.publish_failed",
 				logging.ErrorAttr(err),

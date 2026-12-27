@@ -3,11 +3,14 @@ package jobs
 import (
 	"context"
 	"errors"
+	"net/http"
 	"testing"
 	"time"
 
 	"github.com/LinearBits/linear-erp/internal/domain/events"
 	"github.com/LinearBits/linear-erp/internal/platform/db"
+	apperr "github.com/LinearBits/linear-erp/internal/platform/errors"
+	"github.com/LinearBits/linear-erp/internal/platform/rulehooks"
 	"github.com/LinearBits/linear-erp/internal/platform/tenant"
 	"github.com/LinearBits/linear-erp/internal/testutil"
 )
@@ -138,6 +141,7 @@ func TestRunERPMonitors_ExpiresMemberships(t *testing.T) {
 	repo.Seed("Member", map[string]any{
 		"id": "mem-expired", "tenant_id": "t1", "company_id": "c1",
 		"customer_id": "cust-1", "status": "active", "expires_at": now.Add(-48 * time.Hour).Format(time.DateOnly),
+		"membership_tier_id": "tier-gold",
 	})
 	repo.Seed("Member", map[string]any{
 		"id": "mem-active", "tenant_id": "t1", "company_id": "c1",
@@ -149,18 +153,68 @@ func TestRunERPMonitors_ExpiresMemberships(t *testing.T) {
 	if RunERPMonitors(ctx, repo, nil, &DomainEventPublisher{Outbox: rec}, nil) {
 		t.Fatal("expected no failures")
 	}
-	var ids []string
+	var told []events.Event
 	for _, e := range rec.events {
 		if e.Type == events.EntityStatusChanged && e.Payload["entity_type"] == "Member" {
-			ids = append(ids, e.EntityID)
+			told = append(told, e)
 		}
 	}
-	if len(ids) != 1 || ids[0] != "mem-expired" {
-		t.Fatalf("expired member events = %v, want mem-expired only", ids)
+	if len(told) != 1 || told[0].EntityID != "mem-expired" {
+		t.Fatalf("expired member events = %v, want mem-expired only", told)
+	}
+	for field, want := range map[string]any{
+		"membership_tier_id": "tier-gold", "customer_id": "cust-1", "reason": "membership_expired",
+		events.PayloadOldStatus: "active", events.PayloadNewStatus: "inactive",
+	} {
+		if got := told[0].Payload[field]; got != want {
+			t.Errorf("the event tells %v as %s, want %v", got, field, want)
+		}
 	}
 	updated, err := repo.Get(ctx, "Member", "mem-expired")
 	if err != nil || updated["status"] != "inactive" {
 		t.Fatalf("mem-expired status = %v (err=%v), want inactive", updated["status"], err)
+	}
+}
+
+// refusingOutbox stands for a rule of the company on the status of a record.
+type refusingOutbox struct{ refuses string }
+
+func (o refusingOutbox) Enqueue(_ context.Context, e events.Event) error {
+	if e.EntityID != o.refuses {
+		return nil
+	}
+	return apperr.Domain(apperr.CodeValidation, "Founders stay.", http.StatusUnprocessableEntity).
+		WithDetails(map[string]any{rulehooks.RefusedBy: "record.member.status"})
+}
+
+// A membership or a promotion that a rule of the company keeps is no failure
+// of the run, and the others still end.
+func TestRunERPMonitors_KeepsWhatARuleKeeps(t *testing.T) {
+	for entity, ends := range map[string]struct{ column, status string }{
+		"Member":    {"expires_at", "inactive"},
+		"Promotion": {"ends_at", "expired"},
+	} {
+		t.Run(entity, func(t *testing.T) {
+			repo := testutil.NewMockEntityRepository()
+			repo.Seed("Tenant", map[string]any{"id": "t1"})
+			repo.Seed("Company", map[string]any{"id": "c1", "tenant_id": "t1"})
+			for _, id := range []string{"kept", "other"} {
+				repo.Seed(entity, map[string]any{
+					"id": id, "tenant_id": "t1", "company_id": "c1", "status": "active", "name": id,
+					ends.column: time.Now().UTC().Add(-48 * time.Hour).Format(time.RFC3339),
+				})
+			}
+			ctx := tenant.WithScope(context.Background(), tenant.Scope{TenantID: "t1", CompanyID: "c1"})
+			txs := restoreStatusTx{repo: repo, records: map[string]string{entity: "kept"}}
+			if RunERPMonitors(ctx, repo, txs, &DomainEventPublisher{Outbox: refusingOutbox{refuses: "kept"}}, nil) {
+				t.Fatal("a record that a rule keeps counts as a failure of the run")
+			}
+			for id, want := range map[string]string{"kept": "active", "other": ends.status} {
+				if row, err := repo.Get(ctx, entity, id); err != nil || row["status"] != want {
+					t.Errorf("%s is %v (%v), want %s", id, row["status"], err, want)
+				}
+			}
+		})
 	}
 }
 
@@ -246,13 +300,14 @@ func (failingOutbox) Enqueue(context.Context, events.Event) error { return error
 // rolled-back transaction does.
 type restoreStatusTx struct {
 	db.TxManager
-	repo *testutil.MockEntityRepository
+	repo    *testutil.MockEntityRepository
+	records map[string]string
 }
 
 func (r restoreStatusTx) WithTx(ctx context.Context, fn db.TxFunc) error {
 	err := fn(ctx, nil)
 	if err != nil {
-		for entity, id := range map[string]string{"Promotion": "promo", "Member": "member"} {
+		for entity, id := range r.records {
 			if _, updateErr := r.repo.Update(ctx, entity, id, map[string]any{"status": "active"}); updateErr != nil {
 				return updateErr
 			}
@@ -274,7 +329,7 @@ func TestRunERPMonitors_LostExpiryEventIsSentByTheNextScan(t *testing.T) {
 		"id": "member", "tenant_id": "t1", "company_id": "c1", "status": "active", "expires_at": past.Format(time.DateOnly),
 	})
 	ctx := tenant.WithScope(context.Background(), tenant.Scope{TenantID: "t1", CompanyID: "c1"})
-	txs := restoreStatusTx{repo: repo}
+	txs := restoreStatusTx{repo: repo, records: map[string]string{"Promotion": "promo", "Member": "member"}}
 
 	if !RunERPMonitors(ctx, repo, txs, &DomainEventPublisher{Outbox: failingOutbox{}}, nil) {
 		t.Fatal("a lost event must fail the scan")

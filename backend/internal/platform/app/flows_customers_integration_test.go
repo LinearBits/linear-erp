@@ -8,6 +8,7 @@ import (
 	"fmt"
 	"maps"
 	"net/http"
+	"strconv"
 	"strings"
 	"sync"
 	"testing"
@@ -374,11 +375,15 @@ func (f customersFlow) tierRule() {
 func (f customersFlow) renewalRule() {
 	day := func(offset int) string { return time.Now().UTC().AddDate(0, 0, offset).Format(time.DateOnly) }
 	club := f.tier("Club "+uuid.NewString()[:8], nil)
-	ended := func(daysAgo int) any {
+	endedOn := func(tier any, daysAgo int) any {
 		f.t.Helper()
-		id := f.must("a member", f.member(f.regular(), club, map[string]any{"joined_at": day(-300), "expires_at": day(5)}), http.StatusCreated).data["id"]
+		id := f.must("a member", f.member(f.regular(), tier, map[string]any{"joined_at": day(-300), "expires_at": day(5)}), http.StatusCreated).data["id"]
 		f.exec(`UPDATE members SET expires_at = $2::date WHERE id = $1`, id, day(-daysAgo))
 		return id
+	}
+	ended := func(daysAgo int) any {
+		f.t.Helper()
+		return endedOn(club, daysAgo)
 	}
 	renew := func(member any) answer {
 		f.t.Helper()
@@ -424,6 +429,23 @@ func (f customersFlow) renewalRule() {
 		f.endMemberships(server)
 		return f.text(`SELECT status FROM members WHERE id = $1`, inGrace) == "inactive"
 	})
+
+	// A rule on the record itself is asked at night too and reads the whole
+	// membership; one it keeps does not fail the run.
+	founders := f.tier("Founders "+uuid.NewString()[:8], nil)
+	f.put("record.member.status", rule{reads: []string{"membership_tier_id", "new_status"}, answers: []string{"allowed", "message"}, rows: [][]string{
+		{strconv.Quote(fmt.Sprint(founders)), `"inactive"`, `false`, `"Founders stay."`},
+		{``, ``, `true`, ``},
+	}})
+	f.soon("a founder stays a member", func() bool {
+		founder := endedOn(founders, 10)
+		f.endMemberships(server)
+		return f.text(`SELECT status FROM members WHERE id = $1`, founder) == "active"
+	})
+	another := ended(10)
+	f.endMemberships(server)
+	status("of somebody else, after ten days,", another, "inactive")
+	f.turnOff("record.member.status")
 }
 
 const dunningKey = "subscriptions.dunning_policy"
@@ -488,7 +510,7 @@ func (f customersFlow) endMemberships(server *testServer) {
 	ours := func(_ context.Context, tenantID, plugin string) bool {
 		return tenantID == f.tenantID && plugin == "memberships"
 	}
-	if jobs.RunERPMonitors(f.t.Context(), core.entityRepo, core.txMgr, &jobs.DomainEventPublisher{Outbox: core.eventOutbox}, ours) {
+	if jobs.RunERPMonitors(f.t.Context(), core.entityRepo, core.txMgr, monitorEvents(nil, core.services), ours) {
 		f.t.Fatal("the look for memberships that ended failed")
 	}
 }

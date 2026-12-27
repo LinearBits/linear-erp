@@ -130,3 +130,58 @@ func TestPublishStatusChange_UsesTheRegisteredServicesStatusEvents(t *testing.T)
 		t.Fatalf("an entity without a service publishes nothing, got %v", err)
 	}
 }
+
+// What a module writes on the same record right after a save belongs to that
+// save: the caller gets it back and the event tells it.
+func TestRecordEvents_TellWhatTheFollowUpOfASaveWrote(t *testing.T) {
+	repo := testutil.NewMockEntityRepository()
+	repo.Seed("Customer", map[string]any{"id": "c1", "name": "Mona", "credit_limit": 100.0})
+	grant := func(ctx context.Context, id string) error {
+		_, err := repo.Update(ctx, "Customer", id, map[string]any{"credit_limit": 900.0})
+		return err
+	}
+	outbox := &lifecycleOutbox{}
+	svc := NewCRUDService(EntityConfig{
+		EntityName:  "Customer",
+		AfterCreate: func(ctx context.Context, data map[string]any) error { return grant(ctx, Stringify(data["id"])) },
+		AfterUpdate: func(ctx context.Context, id string, _ map[string]any) error { return grant(ctx, id) },
+	}, NewCRUDPort(repo), nil, nil, outbox, testutil.NoOpTxManager{})
+
+	updated, err := svc.Update(context.Background(), "c1", map[string]any{"name": "Mona S"})
+	if err != nil {
+		t.Fatal(err)
+	}
+	created, err := svc.Create(context.Background(), map[string]any{"name": "Omar", "credit_limit": 50.0})
+	if err != nil {
+		t.Fatal(err)
+	}
+	for i, row := range []map[string]any{updated, created} {
+		if row["credit_limit"] != 900.0 {
+			t.Errorf("the caller of write %d got %v", i, row)
+		}
+		if len(outbox.events) <= i || outbox.events[i].Payload["credit_limit"] != 900.0 {
+			t.Errorf("the event of write %d: %+v", i, outbox.events)
+		}
+	}
+	if outbox.events[0].Payload["name"] != "Mona S" || outbox.events[1].Payload["name"] != "Omar" {
+		t.Errorf("events = %+v", outbox.events)
+	}
+}
+
+// A new record is told with the values the database filled in, so a workflow
+// can ask for one nobody typed. What nobody filled stays out.
+func TestCreatedRow(t *testing.T) {
+	row := createdRow(
+		map[string]any{"name": "Leak", "amount": "12.50", "note": nil},
+		map[string]any{"name": "Leak", "amount": 12.5, "note": nil, "priority": "normal", "closed_at": nil},
+	)
+	if row["priority"] != "normal" || row["amount"] != 12.5 {
+		t.Fatalf("row = %v", row)
+	}
+	if _, told := row["closed_at"]; told {
+		t.Fatalf("an empty column nobody sent is told: %v", row)
+	}
+	if note, told := row["note"]; !told || note != nil {
+		t.Fatalf("an emptied field is not told: %v", row)
+	}
+}

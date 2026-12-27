@@ -373,7 +373,10 @@ func inCompany(ctx context.Context, event events.Event) context.Context {
 }
 
 // stamps are what an event says about itself, not about its record.
-var stamps = []string{"entity_type", "entity_name", events.PayloadRecordChange, events.PayloadOldStatus, events.PayloadNewStatus}
+var stamps = []string{
+	"entity_type", "entity_name", events.PayloadAboutType,
+	events.PayloadRecordChange, events.PayloadOldStatus, events.PayloadNewStatus,
+}
 
 // announcement is the subject of an announced change: the record as the event
 // has it, with the columns the event leaves out, and as it was.

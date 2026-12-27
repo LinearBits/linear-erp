@@ -97,7 +97,7 @@ func newDomainEvent(
 		payload = make(map[string]any)
 	}
 	if entityType != "" {
-		payload["entity_type"] = entityType
+		NameRecord(payload, entityType)
 	}
 	StampWorkflowOrigin(ctx, payload)
 	scope := tenant.FromContext(ctx)

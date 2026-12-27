@@ -83,6 +83,10 @@ func (j *Judge) Unfit(ctx context.Context, hook Hook, cause error) error {
 	return unfit.WithDetails(details(rule))
 }
 
+// IsRefusal reports whether a rule of the company refused a change. A job then
+// leaves the record as it is and goes on; it did not fail.
+func IsRefusal(err error) bool { return apperr.IsClientStatus(err) && namesRule(err) }
+
 // namesRule reports whether an error says already which rule is behind it.
 func namesRule(err error) bool {
 	var app *apperr.AppError

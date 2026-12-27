@@ -2,10 +2,12 @@ package crud
 
 import (
 	"context"
+	"fmt"
 	"log/slog"
 	"maps"
 
 	"github.com/LinearBits/linear-erp/internal/domain/events"
+	apperr "github.com/LinearBits/linear-erp/internal/platform/errors"
 	"github.com/LinearBits/linear-erp/internal/platform/logging"
 	"github.com/LinearBits/linear-erp/internal/platform/rulehooks"
 	"github.com/LinearBits/linear-erp/internal/platform/tenant"
@@ -99,6 +101,33 @@ func WithOwnRecordEvent(ctx context.Context) context.Context {
 func ownRecordEvent(ctx context.Context) bool {
 	own, _ := ctx.Value(ownRecordEventKey{}).(bool)
 	return own
+}
+
+// asSaved is a record once the module's own follow-up of its save ran, which
+// may have written to it again: what the caller gets back and what the events
+// tell. A record that cannot be read any more is told as it was written.
+func (s *CRUDService) asSaved(ctx context.Context, id string, written map[string]any) (map[string]any, error) {
+	row, err := s.repo.Get(ctx, s.cfg.EntityName, id)
+	if err != nil && !apperr.IsNotFound(err) {
+		return nil, fmt.Errorf("read %s after its save: %w", s.cfg.EntityName, err)
+	}
+	if err != nil || len(row) == 0 {
+		return written, nil
+	}
+	return row, nil
+}
+
+// createdRow is a new record as its event tells it: the values it was sent
+// with as they are stored, and those the database filled in. A column nobody
+// filled stays out.
+func createdRow(sent, stored map[string]any) map[string]any {
+	row := maps.Clone(sent)
+	for column, value := range stored {
+		if _, given := row[column]; given || value != nil {
+			row[column] = value
+		}
+	}
+	return row
 }
 
 // publishRecordCreated publishes the created record's event: EventCreated, or

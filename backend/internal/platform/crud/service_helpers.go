@@ -77,7 +77,7 @@ func (s *CRUDService) publishEvent(
 	// The outbox keeps an event long after the change, and nobody who hears of
 	// it needs a PIN hash or a token.
 	entitypolicy.StripSecretFields(payload)
-	payload["entity_type"] = s.cfg.EntityName
+	events.NameRecord(payload, s.cfg.EntityName)
 	payload["entity_name"] = s.cfg.EntityName
 	events.StampWorkflowOrigin(ctx, payload)
 	scope := tenant.FromContext(ctx)

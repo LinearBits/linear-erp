@@ -26,6 +26,13 @@ import (
 // the queue table, so a "did they get it?" question can be answered.
 const outboundEmailRetention = 90 * 24 * time.Hour
 
+// monitorEvents is where the monitors announce what they change by themselves,
+// such as a membership that ended. It puts a change to the company's rules
+// first, as every module's outbox does.
+func monitorEvents(bus *events.Bus, services *ModuleServices) *jobs.DomainEventPublisher {
+	return &jobs.DomainEventPublisher{Bus: bus, Outbox: services.Deps.Outbox}
+}
+
 // startBackgroundJobs starts session cleanup, backup, retention,
 // archival, scheduled reports, event outbox poller, and module-owned jobs.
 // Plugin-scoped jobs are registered only when the owning plugin is compiled
@@ -90,7 +97,7 @@ func startBackgroundJobs(
 		},
 	})
 
-	erpMonitorsPub := &jobs.DomainEventPublisher{Bus: eventBus, Outbox: eventOutbox}
+	erpMonitorsPub := monitorEvents(eventBus, services)
 	runner.Register("session-cleanup", func(ctx context.Context) {
 		jobs.StartSessionCleanup(
 			ctx, entityRepo, db, 30*time.Minute, jobHealth, erpMonitorsPub,

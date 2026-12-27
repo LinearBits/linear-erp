@@ -90,6 +90,19 @@ func TestWhatAColumnIs(t *testing.T) {
 	}
 }
 
+// What a customer bought is counted from sales and invoices. The columns that
+// once held it are empty, and a rule that read one would take 0 for a fact.
+func TestAColumnNothingFillsIsNoField(t *testing.T) {
+	customer, _ := entityregistry.Get("Customer")
+	order, _ := entityregistry.Get("SalesOrder")
+	if field, ok := fieldOf(customer, "total_purchases", "numeric", nil); ok {
+		t.Errorf("a rule can read %+v of a customer", field)
+	}
+	if _, ok := fieldOf(order, "total_purchases", "numeric", nil); !ok {
+		t.Error("a column of another record type is hidden too")
+	}
+}
+
 // columns answers the query for the fields of a table and counts how often it
 // is asked.
 type columns struct {

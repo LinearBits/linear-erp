@@ -78,6 +78,9 @@ func (s *CRUDService) Update(ctx context.Context, id string, input map[string]an
 				)
 				return fmt.Errorf("after-update hook: %w", err)
 			}
+			if result, err = s.asSaved(txCtx, id, result); err != nil {
+				return err
+			}
 		}
 
 		// The record events see the row as written; a status move is told by

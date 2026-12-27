@@ -19,6 +19,7 @@ import (
 	"github.com/LinearBits/linear-erp/internal/platform/logicinvoke"
 	"github.com/LinearBits/linear-erp/internal/platform/plugincaps"
 	"github.com/LinearBits/linear-erp/internal/platform/pluginkit"
+	"github.com/LinearBits/linear-erp/internal/platform/rulehooks"
 	"github.com/LinearBits/linear-erp/internal/platform/tenant"
 )
 
@@ -197,7 +198,7 @@ func (j *RenewalJob) RunDaily(ctx context.Context) error {
 			issued += n
 			if err != nil {
 				level, event := slog.LevelError, "subscriptions.renewal.subscription_failed"
-				if refusedByRule(err) {
+				if rulehooks.IsRefusal(err) {
 					level, event = slog.LevelWarn, "subscriptions.renewal.subscription_refused"
 					refused++
 				} else {

@@ -183,9 +183,15 @@ func (r *Reader) read(ctx context.Context, def entityregistry.EntityDefinition) 
 // hidden are the columns that are no field of the record to anybody.
 var hidden = map[string]bool{"tenant_id": true, "company_id": true, "search_vector": true, "deleted_at": true}
 
+// unfilled are the columns of a record type that nothing in the ERP fills. A
+// rule or a workflow that read one would take the empty value for a fact.
+var unfilled = map[string][]string{
+	"customer": {"total_orders", "total_purchases", "average_order_value", "first_purchase_date", "last_purchase_date"},
+}
+
 func fieldOf(def entityregistry.EntityDefinition, name, typed string, parents []string) (Field, bool) {
 	kind, ok := kindOf(typed)
-	if !ok || hidden[name] || entitypolicy.IsSecretField(name) {
+	if !ok || hidden[name] || slices.Contains(unfilled[def.Name], name) || entitypolicy.IsSecretField(name) {
 		return Field{}, false
 	}
 	field := Field{Name: name, Label: Label(name), Kind: kind}
