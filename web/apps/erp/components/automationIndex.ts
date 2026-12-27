@@ -174,8 +174,8 @@ const SWITCHED_RULES: Readonly<Record<string, string>> = {
 export const hasRuleSwitch = (ruleKey: string): boolean => Object.hasOwn(SWITCHED_RULES, ruleKey);
 
 /** A rule the company made itself: on a record, an action, or a table of its own. Nothing stands in for it while it is off. */
-export const isOwnRule = (rule: RuleIndexEntry): boolean =>
-  rule.when !== '' || rule.key.startsWith('custom.');
+export const isOwnRule = (rule: Pick<RuleIndexEntry, 'key'>): boolean =>
+  /^(record|action|custom)\./.test(rule.key);
 
 /** The rules whose switch in the workflow settings is off. */
 export async function fetchSwitchedOffRules(signal?: AbortSignal): Promise<readonly string[]> {

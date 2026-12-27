@@ -196,7 +196,10 @@ describe('connect', () => {
   it('lists built-in rules and approval chains with their records', () => {
     const { apps } = join({
       rules: [
-        rule('sales.credit_check', { entities: ['SalesOrder', 'Invoice'] }),
+        rule('sales.credit_check', {
+          entities: ['SalesOrder', 'Invoice'],
+          when: 'When an order on account is confirmed or an invoice is issued',
+        }),
         rule('sales.day', { entities: [] }),
       ],
       chains: [chain('Large orders', 'sales_order'), chain('Bills', 'supplier_bill')],

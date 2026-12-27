@@ -79,6 +79,7 @@ describe('the rules of the workspace', () => {
   it('decide or not, and in whose version', () => {
     const own = rule({ key: 'record.salesorder.create', source: 'company', when: 'When …' });
     expect(isOwnRule(own)).toBe(true);
+    expect(isOwnRule(rule({ key: 'sales.credit_check', when: 'When an order …' }))).toBe(false);
     expect(ruleState(own, undefined)).toEqual({ on: true, note: '' });
     expect(ruleState({ ...own, published: false }, undefined)).toEqual({
       on: false,

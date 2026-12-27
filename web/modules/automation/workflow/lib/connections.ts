@@ -243,7 +243,7 @@ export function connect(
     const [about = ''] = moment ? rule.key.split('.').slice(1) : rule.entities;
     const place =
       standing.get(rule.key) ??
-      (rule.when
+      (rule.when && isOwnRule(rule)
         ? put(
             moment ? draftOf(about, rule.module).moments : draftOf(about, rule.module).actions,
             rule.key,
