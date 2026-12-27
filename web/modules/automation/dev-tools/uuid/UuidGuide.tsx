@@ -42,7 +42,7 @@ export function UuidGuide() {
           <ol className={cn(BULLETS, 'gap-2.5')}>
             {STEPS.map((step, index) => (
               <li className="grid grid-cols-[1.5rem_minmax(0,1fr)] gap-2.5" key={step}>
-                <span className="mt-px grid size-6 place-items-center rounded-full bg-[var(--eh-soft)] font-mono text-[10px] font-bold text-[var(--eh-ink)]">
+                <span className="mt-px grid size-6 place-items-center rounded-full bg-[var(--eh-soft)] font-mono text-[12px] font-bold text-[var(--eh-ink)]">
                   {index + 1}
                 </span>
                 <span>{step}</span>
@@ -173,7 +173,7 @@ export function UuidGuide() {
                     >
                       {label}
                     </th>
-                    <td className={cn(TD, 'font-mono text-[11px] break-all')}>{value}</td>
+                    <td className={cn(TD, 'font-mono text-[12px] break-all')}>{value}</td>
                   </tr>
                 ))}
               </tbody>

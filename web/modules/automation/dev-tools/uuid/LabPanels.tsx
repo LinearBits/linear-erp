@@ -31,7 +31,7 @@ const COLLISION_SPACES = [
 
 const ICON_BUTTON =
   'grid size-6 place-items-center rounded-md text-ink3 transition hover:text-[var(--eh-ink)]';
-const NUMBER_LABEL = 'text-[10px] font-bold uppercase tracking-[.06em] text-ink3';
+const NUMBER_LABEL = 'text-[12px] font-bold uppercase tracking-[.06em] text-ink3';
 
 interface CopyProps {
   readonly copied: string | null;
@@ -69,7 +69,7 @@ export function ValidatorPanel({
   return (
     <PanelShell title="Batch validator" icon={ListChecksIcon} onClose={onClose}>
       <textarea
-        className={`${FIELD} h-24 resize-none py-2 font-mono text-[11px]`}
+        className={`${FIELD} h-24 resize-none py-2 font-mono text-[12px]`}
         value={input}
         onChange={(event) => onInputChange(event.target.value)}
         placeholder={
@@ -80,7 +80,7 @@ export function ValidatorPanel({
         spellCheck={false}
       />
       <div className="mt-2 flex items-center justify-between">
-        <span className="text-[10px] text-ink3">
+        <span className="text-[12px] text-ink3">
           {stats.total
             ? `${stats.valid} valid · ${stats.invalid} invalid · ${stats.duplicates} dup`
             : '0 lines'}
@@ -99,14 +99,14 @@ export function ValidatorPanel({
         {results.map((entry, index) => (
           <li
             key={index}
-            className={`rounded-lg border px-2 py-1.5 font-mono text-[10px] ${entry.valid ? 'border-edge' : 'border-bad/40 text-bad'}`}
+            className={`rounded-lg border px-2 py-1.5 font-mono text-[12px] ${entry.valid ? 'border-edge' : 'border-bad/40 text-bad'}`}
           >
             <div className="truncate text-ink3">{entry.input}</div>
             <div className="flex items-center justify-between gap-2">
               <span className="truncate">{entry.valid ? entry.canonical : 'not a UUID'}</span>
               {entry.valid && (
                 <span
-                  className={`shrink-0 rounded-full px-1.5 text-[8px] font-bold ${entry.duplicate ? 'bg-warnbg text-warn' : 'bg-goodbg text-good'}`}
+                  className={`shrink-0 rounded-full px-1.5 text-[12px] font-bold ${entry.duplicate ? 'bg-warnbg text-warn' : 'bg-goodbg text-good'}`}
                 >
                   {entry.duplicate ? 'dup' : entry.versionLabel}
                 </span>
@@ -160,7 +160,7 @@ export function NamespaceLabPanel({
   };
   return (
     <PanelShell title="Namespace lab" icon={FlaskConicalIcon} onClose={onClose}>
-      <p className="text-[11px] text-ink3">
+      <p className="text-[12px] text-ink3">
         Derive deterministic v3/v5 identifiers for many names at once — same inputs always give the
         same UUIDs.
       </p>
@@ -170,7 +170,7 @@ export function NamespaceLabPanel({
             tabIndex={0}
             key={entry}
             type="button"
-            className={`flex-1 rounded-lg border px-2 py-1.5 text-[11px] font-bold transition ${version === entry ? 'border-[var(--eh-line)] bg-[var(--eh-soft)] text-[var(--eh-ink)]' : 'border-edge bg-panel2 text-ink3'}`}
+            className={`flex-1 rounded-lg border px-2 py-1.5 text-[12px] font-bold transition ${version === entry ? 'border-[var(--eh-line)] bg-[var(--eh-soft)] text-[var(--eh-ink)]' : 'border-edge bg-panel2 text-ink3'}`}
             aria-pressed={version === entry}
             onClick={() => onVersionChange(entry)}
           >
@@ -191,7 +191,7 @@ export function NamespaceLabPanel({
         ))}
       </select>
       <textarea
-        className={`${FIELD} mt-2 h-20 resize-none py-2 font-mono text-[11px]`}
+        className={`${FIELD} mt-2 h-20 resize-none py-2 font-mono text-[12px]`}
         value={names}
         onChange={(event) => onNamesChange(event.target.value)}
         placeholder={'One name per line\nexample.com'}
@@ -200,7 +200,7 @@ export function NamespaceLabPanel({
         spellCheck={false}
       />
       <div className="mt-2 flex items-center justify-between">
-        <span className="text-[10px] text-ink3">{showingOf(results.length, total, 'name')}</span>
+        <span className="text-[12px] text-ink3">{showingOf(results.length, total, 'name')}</span>
         <button
           tabIndex={!results.length ? -1 : 0}
           className={SIDEBAR_BUTTON}
@@ -215,7 +215,7 @@ export function NamespaceLabPanel({
         {results.map((entry, index) => (
           <li
             key={index}
-            className="rounded-lg border border-edge px-2 py-1.5 font-mono text-[10px]"
+            className="rounded-lg border border-edge px-2 py-1.5 font-mono text-[12px]"
           >
             <div className="truncate text-ink3">{entry.name}</div>
             <button
@@ -268,7 +268,7 @@ export function CollisionPanel({
   }, [rate, years, bits]);
   return (
     <PanelShell title="Collision odds" icon={CalculatorIcon} onClose={onClose}>
-      <p className="text-[11px] text-ink3">
+      <p className="text-[12px] text-ink3">
         Birthday-bound estimate: how likely is at least one duplicate at your minting rate?
       </p>
       <select
@@ -310,17 +310,17 @@ export function CollisionPanel({
           <strong className="block text-[18px] font-bold text-[var(--eh-ink)]">
             p ≈ {formatProbability(result.probability)}
           </strong>
-          <small className="mt-1 block text-[10px] text-ink3">
+          <small className="mt-1 block text-[12px] text-ink3">
             after {formatBigCount(result.total)} {plural(Math.round(result.total), 'identifier')}
           </small>
-          <small className="mt-2 block text-[10px] text-ink3">
+          <small className="mt-2 block text-[12px] text-ink3">
             1% odds at {formatBigCount(result.onePercent)} · 50% at{' '}
             {formatBigCount(result.fiftyPercent)}
           </small>
         </div>
       )}
       {bits < 128 && (
-        <p className="mt-2 text-[10px] text-ink3">
+        <p className="mt-2 text-[12px] text-ink3">
           Time-ordered flavors (v7, ULID) only risk collision inside the same millisecond —
           real-world odds are far lower than this whole-space bound.
         </p>
@@ -354,7 +354,7 @@ export function AltIdsPanel({
 }: CopyProps & { readonly ids: readonly AltId[] }) {
   return (
     <PanelShell title="Beyond UUID" icon={DnaIcon} onClose={onClose}>
-      <p className="text-[11px] text-ink3">
+      <p className="text-[12px] text-ink3">
         Sibling identifier formats, minted locally like everything else.
       </p>
       {ids.map((entry) => (
@@ -382,10 +382,10 @@ export function AltIdsPanel({
               </button>
             </div>
           </div>
-          <code className="mt-1 block break-all font-mono text-[10px] text-[var(--eh-ink)]">
+          <code className="mt-1 block break-all font-mono text-[12px] text-[var(--eh-ink)]">
             {entry.value || '…'}
           </code>
-          <small className="mt-1 block text-[9px] text-ink3">{entry.meta}</small>
+          <small className="mt-1 block text-[12px] text-ink3">{entry.meta}</small>
           {entry.length && (
             <input
               className="mt-2 h-1 w-full cursor-pointer accent-[var(--eh)]"

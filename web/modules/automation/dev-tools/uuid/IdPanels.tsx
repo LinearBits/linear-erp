@@ -65,7 +65,7 @@ export function PinsPanel({
           <PlusIcon size={13} /> Pin
         </button>
       </div>
-      <p className="mt-2 truncate font-mono text-[10px] text-ink3" title={current}>
+      <p className="mt-2 truncate font-mono text-[12px] text-ink3" title={current}>
         Pinning: {current}
       </p>
       <ul ref={listRef} className="mt-3 grid gap-1.5">
@@ -83,7 +83,7 @@ export function PinsPanel({
               }}
             >
               <strong className="block truncate text-[12px] font-bold">{entry.label}</strong>
-              <small className="block truncate font-mono text-[10px] text-ink3">{entry.uuid}</small>
+              <small className="block truncate font-mono text-[12px] text-ink3">{entry.uuid}</small>
             </button>
             <div className="flex shrink-0 items-center gap-1">
               <button
@@ -133,7 +133,7 @@ export function HistoryPanel({
         <span
           ref={keptRef}
           tabIndex={-1}
-          className="text-[10px] text-ink3 outline-none"
+          className="text-[12px] text-ink3 outline-none"
           onFocus={(event) => focusLanding(event.currentTarget, { preventScroll: true })}
         >
           {history.length} of 100 kept
@@ -176,10 +176,10 @@ export function HistoryPanel({
                 onAdopt(entry.uuid);
               }}
             >
-              <strong className="block truncate font-mono text-[11px] font-bold tabular-nums">
+              <strong className="block truncate font-mono text-[12px] font-bold tabular-nums">
                 {entry.uuid}
               </strong>
-              <small className="block truncate text-[10px] text-ink3">
+              <small className="block truncate text-[12px] text-ink3">
                 {entry.version} · <Timestamp value={entry.at} show="time" seconds />
               </small>
             </button>

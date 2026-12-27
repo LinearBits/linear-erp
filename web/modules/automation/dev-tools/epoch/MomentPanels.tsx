@@ -79,7 +79,7 @@ export function BookmarksPanel({
               }}
             >
               <strong className="block truncate text-[12px] font-bold">{entry.label}</strong>
-              <small className="block truncate text-[10px] text-ink3">
+              <small className="block truncate text-[12px] text-ink3">
                 {new Date(entry.moment).toISOString()}
               </small>
             </button>
@@ -204,7 +204,7 @@ export function CountdownPanel({
                   </button>
                 </div>
               </div>
-              <span className="mt-0.5 block font-mono text-[11px] tabular-nums text-[var(--eh-ink)]">
+              <span className="mt-0.5 block font-mono text-[12px] tabular-nums text-[var(--eh-ink)]">
                 {past ? 'Arrived — ' : ''}
                 {d > 0 ? `${d}d ` : ''}
                 {h}h {m}m {past ? 'ago' : 'remaining'}

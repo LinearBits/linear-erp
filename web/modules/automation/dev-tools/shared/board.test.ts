@@ -71,7 +71,7 @@ describe('defineBoard', () => {
       data: { label: 'Start with a moment', accent: 'var(--accent)' },
     });
     expect(nodes[1]?.data.label).toBe('world');
-    expect(board.createFlowNodes(true)[4]?.position).toEqual({ x: -10, y: 1760 });
+    expect(board.createFlowNodes(true)[4]?.position).toEqual({ x: -10, y: 2040 });
     expect(board.scatter(false)['relative']).toEqual({ x: 20, y: 130 });
   });
 

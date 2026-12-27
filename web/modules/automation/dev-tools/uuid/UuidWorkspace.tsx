@@ -53,10 +53,10 @@ const BOARD = defineBoard({
   },
   accents: {
     generator: 'var(--accent)',
-    inspect: '#10b981',
+    inspect: 'var(--good)',
     formats: 'var(--accent)',
-    bulk: '#f59e0b',
-    code: '#f43f5e',
+    bulk: 'var(--warn)',
+    code: 'var(--bad)',
   },
   heights: {
     generator: 360,
