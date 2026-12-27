@@ -3,6 +3,7 @@ package service
 import (
 	"context"
 	"reflect"
+	"slices"
 	"testing"
 
 	"github.com/LinearBits/linear-erp/internal/modules/dashboard/repository"
@@ -139,5 +140,22 @@ func TestQueryWidget_RefusesFiltersAndSortOnUnreadableFields(t *testing.T) {
 	}
 	if rows, _ := out.Data.([]map[string]any); len(rows) != 1 || rows[0]["id"] != "p1" {
 		t.Fatalf("rows = %v, want the one product named Tea", out.Data)
+	}
+}
+
+// Both spellings of a cancelled or voided document are in use, and neither
+// adds up.
+func TestAddedUpWidgetsLeaveOutEverySpellingOfVoidedAndCancelled(t *testing.T) {
+	cols := widgetColumns{types: map[string]repository.EntityColumn{
+		"status": {Type: "text", Category: "S"}, "total": {Type: "numeric", Category: "N"},
+	}}
+	filters := map[string]any{}
+	countOnlyStandingDocuments("Invoice", filters, cols)
+	condition, _ := filters["status"].(map[string]any)
+	left, _ := condition["$ine"].([]string)
+	for _, status := range []string{"voided", "void", "cancelled", "canceled"} {
+		if !slices.Contains(left, status) {
+			t.Errorf("documents with status %q are added up: %v", status, filters)
+		}
 	}
 }
