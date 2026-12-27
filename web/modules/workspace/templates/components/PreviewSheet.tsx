@@ -2,49 +2,15 @@ import { Link } from 'react-router-dom';
 import { chromeText, cn, focusRing, Skeleton } from '@linearbits/sdk/ui';
 import { erpModulePath } from '@erp/erpPaths';
 import { formatList } from '@erp/kit/format';
-import { erpRequest, getEntity } from '@erp-platform/api/client';
-import { unwrapData } from '@erp-platform/api/http';
 import { useErpResource } from '@erp-platform/api/useErpResource';
 import { LoadFailed } from '@erp/components/HubParts';
 import { PanelBoundary } from '@erp/components/PanelBoundary';
 import { Sheet } from '@erp/components/Sheet';
-import { partialsUsed, type DocumentKind } from '../lib/catalog';
-import { designerPath, loadStandardLayout, templateRecordPath } from '../lib/requests';
-
-export interface PreviewTarget {
-  readonly kind: DocumentKind;
-  /** A template id, or null for the standard layout / inline starter markup. */
-  readonly templateId: string | null;
-  readonly inlineContent?: string | undefined;
-  readonly title: string;
-}
+import { partialsUsed } from '../lib/catalog';
+import { previewKey, renderPreview, type PreviewTarget } from '../lib/preview';
+import { customizePath, designerPath, templateRecordPath } from '../lib/requests';
 
 const LINK = cn(chromeText.sm, focusRing, 'font-medium text-[var(--eh-ink)] underline');
-
-async function templateMarkup(id: string, signal: AbortSignal): Promise<string> {
-  const record = await getEntity('Template', id, signal);
-  return typeof record['content'] === 'string' ? record['content'] : '';
-}
-
-async function renderPreview(
-  target: PreviewTarget,
-  signal: AbortSignal,
-): Promise<{ html: string; content: string }> {
-  const content =
-    target.inlineContent ??
-    (target.templateId
-      ? await templateMarkup(target.templateId, signal)
-      : await loadStandardLayout(signal));
-  const rendered = unwrapData<{ html?: unknown } | null>(
-    await erpRequest('/api/v1/templates/preview', {
-      method: 'POST',
-      read: true,
-      body: { category: target.kind, content },
-      signal,
-    }),
-  );
-  return { html: typeof rendered?.html === 'string' ? rendered.html : '', content };
-}
 
 /** A template (or the standard layout) rendered against sample data (`POST /templates/preview`). */
 export function PreviewSheet({
@@ -54,9 +20,7 @@ export function PreviewSheet({
   readonly target: PreviewTarget | null;
   readonly onClose: () => void;
 }) {
-  const key = target
-    ? `templates:preview:${target.kind}:${target.templateId ?? (target.inlineContent ? target.title : 'standard')}`
-    : null;
+  const key = target ? previewKey(target) : null;
   const preview = useErpResource(key, (signal) =>
     target ? renderPreview(target, signal) : Promise.resolve({ html: '', content: '' }),
   );
@@ -69,18 +33,31 @@ export function PreviewSheet({
       subtitle="Rendered with sample data"
       footer={
         <span className="flex flex-wrap items-center gap-3">
-          {target?.templateId ? (
-            <Link to={templateRecordPath(target.templateId)} className={LINK}>
-              Open the template
-            </Link>
-          ) : (
-            <Link to={erpModulePath('templates', 'standard')} className={LINK}>
-              View the standard markup
+          {target && (
+            <Link
+              to={
+                target.starter
+                  ? customizePath(target.kind, target.starter.id)
+                  : designerPath(target.kind, target.templateId)
+              }
+              className={LINK}
+            >
+              {target.templateId ? 'Edit in the designer' : 'Customize a copy'}
             </Link>
           )}
-          {target && (
-            <Link to={designerPath(target.kind, target.templateId)} className={LINK}>
-              {target.templateId ? 'Edit in the designer' : 'Start a copy in the designer'}
+          {target?.templateId && (
+            <>
+              <Link to={customizePath(target.kind, target.templateId)} className={LINK}>
+                Customize a copy
+              </Link>
+              <Link to={templateRecordPath(target.templateId)} className={LINK}>
+                Open the template
+              </Link>
+            </>
+          )}
+          {target && !target.templateId && !target.starter && (
+            <Link to={erpModulePath('templates', 'standard')} className={LINK}>
+              View the standard markup
             </Link>
           )}
         </span>

@@ -15,7 +15,7 @@ import { useFocusRescue } from '@erp/components/focusRescue';
 import { ErpColumns, ErpStack, ErpSwitch, SplitView } from '@erp/components/PageKit';
 import { useUnsavedChanges } from '@erp/components/UnsavedChanges';
 import { DOCUMENT_KINDS, isDocumentKind, kindLabel, type DocumentKind } from '../lib/catalog';
-import { errorText, loadPartials, loadStandardLayout } from '../lib/requests';
+import { errorText, loadCopySource, loadPartials } from '../lib/requests';
 import { insertAt, templateProblems } from '../lib/sampleData';
 import { DesignerPreview, PREVIEW_WIDTHS, type PreviewWidth } from '../components/DesignerPreview';
 import { MarkupEditor } from '../components/MarkupEditor';
@@ -32,7 +32,6 @@ const STARTER = `{{> document_styles}}
 {{> company_footer}}`;
 
 const NEW_NAME = 'New layout';
-const COPY_NAME = 'Copy of the standard layout';
 const WIDTH_VALUES: readonly PreviewWidth[] = PREVIEW_WIDTHS.map((w) => w.value);
 
 /** What the editor last opened or saved, to tell edits from untouched layouts. */
@@ -63,8 +62,8 @@ function templateOption(t: Readonly<Record<string, unknown>>): string {
  * the same engine and partials real documents print with). The data panel
  * lists every field the sample holds and inserts it at the caret; references
  * the data does not have are flagged before saving. `?template=<id>` opens a
- * saved template, `?kind=` picks the document type, `?from=standard` starts
- * from the standard layout. ⌘/Ctrl+S saves; opening another layout or leaving
+ * saved template, `?kind=` picks the document type, `?from=` starts an unsaved
+ * copy of the standard layout, a starter, or a saved template. ⌘/Ctrl+S saves; opening another layout or leaving
  * the tab over unsaved edits asks first.
  */
 export default function DocumentDesignerPage() {
@@ -135,26 +134,30 @@ export default function DocumentDesignerPage() {
   }, [loaded.data, templateId, loadedFor, category, version, edited]);
 
   const { queryClient } = useAppRuntime();
-  // `?from=standard`: start from the built-in layout, unless typing or another
-  // template got there first.
-  const fromStandard = fromParam === 'standard' && !templateId;
-  const standardQuery = useQuery(
+  // `?from=`: start from a copy, unless typing or another template got there first.
+  const copyOf = templateId ? '' : fromParam;
+  const sourceQuery = useQuery(
     {
-      queryKey: ['erp', 'templates', 'standard-layout'],
-      queryFn: ({ signal }) => loadStandardLayout(signal),
-      enabled: fromStandard,
+      queryKey: ['erp', 'templates', 'copy-source', copyOf],
+      queryFn: ({ signal }) => loadCopySource(copyOf, signal),
+      enabled: copyOf !== '',
       staleTime: Infinity,
       retry: false,
     },
     queryClient,
   );
   useEffect(() => {
-    const markup = standardQuery.data;
-    if (!fromStandard || !markup || contentRef.current !== STARTER) return;
-    setContent(markup);
-    setName((current) => (current === NEW_NAME ? COPY_NAME : current));
-    setBase((b) => ({ ...b, content: markup, name: b.name === NEW_NAME ? COPY_NAME : b.name }));
-  }, [fromStandard, standardQuery.data]);
+    const source = sourceQuery.data;
+    if (!copyOf || !source?.content || contentRef.current !== STARTER) return;
+    setContent(source.content);
+    if (source.category) setCategory(source.category);
+    setName((current) => (current === NEW_NAME ? source.name : current));
+    setBase((b) => ({
+      category: source.category ?? b.category,
+      content: source.content,
+      name: b.name === NEW_NAME ? source.name : b.name,
+    }));
+  }, [copyOf, sourceQuery.data]);
 
   const partialNames = useMemo(() => (partials.data ?? []).map((p) => p.name), [partials.data]);
   const problems = useMemo(() => templateProblems(content, partialNames), [content, partialNames]);
@@ -313,6 +316,14 @@ export default function DocumentDesignerPage() {
         </div>
         {loaded.error && ready && (
           <LoadFailed quiet what="this template" error={loaded.error} onRetry={loaded.reload} />
+        )}
+        {copyOf && sourceQuery.error && (
+          <LoadFailed
+            quiet
+            what="the layout to copy"
+            error={errorText(sourceQuery.error, 'The server did not answer.')}
+            onRetry={() => void sourceQuery.refetch()}
+          />
         )}
         {templates.error && (
           <LoadFailed

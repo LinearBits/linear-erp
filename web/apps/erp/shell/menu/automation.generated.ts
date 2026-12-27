@@ -13,6 +13,7 @@ import {
   Package,
   ScrollText,
   SlidersVertical,
+  Sparkles,
   Workflow,
   Wrench,
 } from 'lucide-react';
@@ -144,6 +145,7 @@ const menus: readonly ErpModuleMenu[] = [
     order: 30,
     backendModules: ['templates'],
     pages: [
+      { path: 'start', title: 'Start from a template', icon: Sparkles },
       { path: 'designer', title: 'Designer', permission: 'templates:view', icon: FileCode2 },
       { path: 'catalog', title: 'Catalog', permission: 'templates:view', icon: Library },
       { path: 'letters', title: 'Letters', permission: 'templates:view', icon: ScrollText },

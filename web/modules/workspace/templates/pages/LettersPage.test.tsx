@@ -1,0 +1,164 @@
+/** @vitest-environment happy-dom */
+import { cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
+import { MemoryRouter, useLocation } from 'react-router-dom';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { resetTemplateLibrariesForTests } from '@/lib/templates';
+
+const mocks = vi.hoisted(() => ({
+  print: vi.fn((_element: HTMLElement, _title: string) => true),
+  denied: new Set<string>(),
+  records: {} as Record<string, Record<string, unknown>>,
+}));
+vi.mock('@erp/components/printFrame', () => ({ printElement: mocks.print }));
+vi.mock('@erp/hooks/useErpSession', () => ({
+  useErpCan: () => (code: string) => !mocks.denied.has(code),
+  useErpCompany: () => ({ id: 'co-1', name: 'Nile Home Store', currency: 'EGP' }),
+}));
+vi.mock('@erp-platform/api/client', () => ({ getEntity: vi.fn(), fetchEntitiesById: vi.fn() }));
+vi.mock('@erp-platform/api/useErpResource', () => ({
+  useErpResource: (key: string | null) => ({
+    data: key ? mocks.records[key] : undefined,
+    error: null,
+    loading: false,
+  }),
+}));
+vi.mock('@erp/components/RefPicker', () => ({
+  RefPicker: ({ label, onChange }: { label: string; onChange: (id: string) => void }) => (
+    <button tabIndex={0} type="button" onClick={() => onChange('e2')}>{`Pick ${label}`}</button>
+  ),
+}));
+vi.mock('@erp/components/ErpPage', () => ({
+  ErpPage: ({ title, children }: { title: string; children: React.ReactNode }) => (
+    <main>
+      <h1>{title}</h1>
+      {children}
+    </main>
+  ),
+}));
+import LettersPage from './LettersPage';
+
+function Where() {
+  return <output aria-label="address">{useLocation().search}</output>;
+}
+const show = (search = '') =>
+  render(
+    <MemoryRouter initialEntries={[`/${search}`]}>
+      <LettersPage />
+      <Where />
+    </MemoryRouter>,
+  );
+const paper = () => screen.getByRole('region', { name: 'The letter' }).textContent ?? '';
+const fill = (label: RegExp, value: string) =>
+  fireEvent.change(screen.getByLabelText(label), { target: { value } });
+
+beforeEach(() => {
+  resetTemplateLibrariesForTests();
+  mocks.print.mockClear();
+  mocks.denied.clear();
+  mocks.records = {
+    'entity:Company:letterhead:co-1': {
+      name: 'Nile Home Store',
+      address: '15 Road 9',
+      email: 'hr@nile.example',
+    },
+    'entity:Employee:letter:e1': {
+      record: {
+        full_name: 'Sara Kim',
+        job_title: 'Shift supervisor',
+        hire_date: '2021-03-01',
+        salary: 12000,
+      },
+      department: 'Sales',
+    },
+    'entity:Employee:letter:e2': {
+      record: { full_name: 'Omar Fathy', job_title: 'Driver', hire_date: '2023-05-02' },
+    },
+  };
+});
+afterEach(cleanup);
+
+describe('LettersPage', () => {
+  it('fills a letter from the employee, and prints it once the blanks are known', () => {
+    show('?employee=e1');
+    fireEvent.click(screen.getByRole('button', { name: 'Employment confirmation' }));
+    expect(screen.getByLabelText('address').textContent).toBe(
+      '?letter=letter-employment-confirmation&employee=e1',
+    );
+    expect(paper()).toContain('Confirmation of employment: Sara Kim');
+    expect(paper()).toContain('15 Road 9');
+    expect(paper()).toContain('Monday, March 1, 2021');
+    expect(paper()).toContain('please contact hr@nile.example');
+
+    fireEvent.click(screen.getByRole('button', { name: 'Print or save as PDF' }));
+    expect(mocks.print).not.toHaveBeenCalled();
+    expect(screen.getByText(/2 blanks left: .*Who signs/)).toBeTruthy();
+    fill(/^Kind of employment/, 'Full time');
+    fill(/^Who signs/, 'Mona Adel');
+    fireEvent.click(screen.getByRole('button', { name: 'Print or save as PDF' }));
+    expect(mocks.print).toHaveBeenCalledWith(
+      expect.any(HTMLElement),
+      'Employment confirmation - Sara Kim',
+    );
+    expect(mocks.print.mock.calls[0]?.[0].textContent).not.toContain('[[');
+  });
+
+  it('never carries one person’s answers to another', async () => {
+    show('?letter=letter-warning&employee=e1');
+    fill(/^The facts/, 'You came late');
+    expect(paper()).toContain('You came late');
+    fireEvent.click(screen.getByText('Pick Employee'));
+    fireEvent.click(await screen.findByRole('button', { name: 'Leave it' }));
+    await waitFor(() => expect(paper()).toContain('Omar Fathy'));
+    expect(paper()).not.toContain('You came late');
+    expect(paper()).not.toContain('Sara');
+  });
+
+  it('takes the name from the record, and keeps what else was typed first', () => {
+    show('?letter=letter-warning');
+    fill(/^Employee name/, 'Somebody');
+    fill(/^The facts/, 'You came late');
+    fireEvent.click(screen.getByText('Pick Employee'));
+    expect(paper()).toContain('Omar Fathy');
+    expect(paper()).not.toContain('Somebody');
+    expect(paper()).toContain('You came late');
+  });
+
+  it('keeps pay away from people who may not see it', () => {
+    mocks.denied.add('employeecompensation:view');
+    show();
+    expect(screen.queryByRole('button', { name: 'Salary certificate' })).toBeNull();
+    expect(screen.queryByRole('button', { name: 'Salary change' })).toBeNull();
+    cleanup();
+    show('?letter=letter-bank-or-visa&employee=e1');
+    fireEvent.click(screen.getByRole('button', { name: 'Loan' }));
+    expect(screen.queryByLabelText(/^Salary/)).toBeNull();
+    expect(paper()).not.toContain('salary');
+    cleanup();
+    show('?letter=letter-salary-certificate&employee=e1');
+    expect(screen.queryByRole('region', { name: 'The letter' })).toBeNull();
+  });
+
+  it('shows the note on a termination, and lets the words be edited and kept', async () => {
+    show('?letter=letter-termination&employee=e1');
+    expect(screen.getByRole('note').textContent).toContain('not legal advice');
+    fireEvent.click(screen.getByRole('button', { name: 'Edit the words' }));
+    fill(/^Subject/, 'Your last day');
+    expect(paper()).toContain('Your last day');
+    fireEvent.click(screen.getByRole('button', { name: 'Save as template' }));
+    const dialog = within(await screen.findByRole('dialog', { name: 'Save as template' }));
+    fireEvent.click(dialog.getByRole('button', { name: /^Save/ }));
+    fireEvent.click(screen.getByRole('button', { name: 'All letters' }));
+    fireEvent.click(await screen.findByRole('button', { name: 'Leave it' }));
+    expect(
+      await screen.findByRole('button', { name: 'End of employment (my wording)' }),
+    ).toBeTruthy();
+  });
+
+  it('offers only the lists the viewer may open', () => {
+    mocks.denied.add('customers:view');
+    show('?letter=letter-payment-demand');
+    expect(screen.queryByText('Pick Customer')).toBeNull();
+    fill(/^Customer name/, 'Lina Haddad');
+    expect(paper()).toContain('Dear Lina Haddad,');
+  });
+});
