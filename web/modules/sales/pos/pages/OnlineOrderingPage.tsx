@@ -284,10 +284,7 @@ export default function OnlineOrderingPage() {
                 label={currency ? `Smallest order (${currency})` : 'Smallest order'}
                 hint="Without the delivery fee. 0 for any order."
               >
-                <NumberBox
-                  value={draft.min_order}
-                  onValue={(next) => set('min_order', next)}
-                />
+                <NumberBox value={draft.min_order} onValue={(next) => set('min_order', next)} />
               </Field>
               <Field label="Branch" hint="Whose tills get the orders. Empty: every till.">
                 <RefPicker

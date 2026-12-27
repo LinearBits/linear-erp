@@ -30,7 +30,13 @@ export interface OnlinePaymentAttempt {
   readonly amount: string | number;
   readonly currency: string;
   readonly status:
-    'created' | 'processing' | 'paid' | 'expired' | 'failed' | 'refunded' | 'needs_review';
+    | 'created'
+    | 'processing'
+    | 'paid'
+    | 'expired'
+    | 'failed'
+    | 'refunded'
+    | 'needs_review';
   readonly paid_at?: string;
   /** Given back at the provider so far. */
   readonly refunded: string | number;

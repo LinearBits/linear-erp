@@ -93,6 +93,29 @@ describe('CorrectHoursPage', () => {
     expect(leaving()).toBe(true);
   });
 
+  it('asks before another day replaces an unsaved correction, and not once it is saved', async () => {
+    callErpFunction.mockImplementation((name) =>
+      Promise.resolve(name === 'getPaidHours' ? PAID : { kind: 'earning', amount: 30 }),
+    );
+    show(OPENED);
+    await screen.findByLabelText(/^Hours really worked/);
+    const day = () => screen.getByLabelText<HTMLInputElement>(/^Day/);
+    const why = () => screen.getByLabelText<HTMLInputElement>(/^Why/);
+    fireEvent.change(why(), { target: { value: 'forgot' } });
+    fireEvent.change(day(), { target: { value: '2026-06-09' } });
+    fireEvent.click(screen.getByRole('button', { name: 'Cancel' }));
+    expect(day().value).toBe('2026-06-08');
+    expect(why().value).toBe('forgot');
+    await act(async () => {
+      fireEvent.click(screen.getByRole('button', { name: 'Save correction' }));
+    });
+    await act(async () => {
+      fireEvent.change(day(), { target: { value: '2026-06-09' } });
+    });
+    expect(screen.queryByRole('alertdialog')).toBeNull();
+    expect(day().value).toBe('2026-06-09');
+  });
+
   it('does not save without a reason or with hours no day has', async () => {
     callErpFunction.mockResolvedValue(PAID);
     show(OPENED);

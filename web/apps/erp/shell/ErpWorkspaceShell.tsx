@@ -1,5 +1,6 @@
 import { lazy, type ReactNode } from 'react';
 import { ErpRegistryProvider } from '@erp/components/ErpRegistry';
+import { LeaveGuard } from '@erp/components/UnsavedChanges';
 import { ErpLayout } from '@erp/shell/ErpLayout';
 import {
   ERP_MODULES,
@@ -27,9 +28,11 @@ export function ErpWorkspaceShell() {
   return (
     <WithRegistry>
       <WorkspaceGate>
-        <ErpLayout>
-          <ErpRoutes />
-        </ErpLayout>
+        <LeaveGuard>
+          <ErpLayout>
+            <ErpRoutes />
+          </ErpLayout>
+        </LeaveGuard>
       </WorkspaceGate>
     </WithRegistry>
   );
