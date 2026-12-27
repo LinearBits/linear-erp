@@ -1,18 +1,21 @@
 import { ArrowUpRightIcon, WorkflowIcon } from 'lucide-react';
 import { Chip, chromeText, cn, RADIUS_CTRL } from '@linearbits/sdk/ui';
 import { useErpResource } from '@erp-platform/api/useErpResource';
+import { recordNoun } from '@erp/components/automationWords';
 import { ButtonLink } from '@erp/components/ButtonLink';
 import { LoadFailed } from '@erp/components/CommerceBlocks';
 import { useModuleTitle } from '@erp/components/registryContext';
 import { pluralNoun } from '@erp/kit/actionRules';
-import { entityNoun } from '@erp/kit/entity';
 import { erpModulePath } from '@erp/erpPaths';
 import { dependenciesKey, fetchDependencies, type DependencyKind } from '@erp/hooks/automationSync';
 
+/** Rules of the company's own tables belong to no app: only a workflow uses them. */
+const NO_APP = new Set(['', 'custom', 'system']);
+
 /**
- * Shows every workflow (and, for built-in business rules, ERP module & entity
- * records) that depends on the given rule, decision table, edge function,
- * entity, or module.
+ * Shows every workflow that depends on the given rule, decision table, edge
+ * function, entity, or module, and for a rule that an app checks by itself
+ * which app does, and for which records.
  */
 export function WhereUsedPanel({
   kind,
@@ -35,7 +38,8 @@ export function WhereUsedPanel({
 
   const workflows = impact.data?.workflows ?? [];
   const entities = impact.data?.entities ?? [];
-  const moduleName = impact.data?.module ?? '';
+  const app = impact.data?.module ?? '';
+  const checkedByApp = !NO_APP.has(app);
 
   return (
     <section
@@ -53,12 +57,17 @@ export function WhereUsedPanel({
         )}
       </div>
 
-      {entities.length > 0 && (
+      {(checkedByApp || entities.length > 0) && (
         <p className={cn(chromeText.xs, 'mb-2 text-ink2')}>
-          Checked{moduleName ? ` by the ${moduleTitle(moduleName)} app` : ''} for{' '}
-          <span className="text-ink">
-            {entities.map((entity) => pluralNoun(entityNoun(entity))).join(', ')}
-          </span>
+          {checkedByApp ? `The ${moduleTitle(app)} app checks this rule` : 'Checked'}
+          {entities.length > 0 && (
+            <>
+              {' for: '}
+              <span className="text-ink">
+                {entities.map((entity) => pluralNoun(recordNoun(entity))).join(', ')}
+              </span>
+            </>
+          )}
         </p>
       )}
 
@@ -70,7 +79,9 @@ export function WhereUsedPanel({
       )}
       {impact.data && workflows.length === 0 && (
         <p className={cn(chromeText.xs, 'text-ink3')}>
-          No workflows use this {kind.replace('_', ' ')} yet.
+          {checkedByApp
+            ? 'No workflow uses it as well.'
+            : `No workflow uses this ${kind.replace('_', ' ')} yet.`}
         </p>
       )}
       {workflows.length > 0 && (

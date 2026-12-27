@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { countApps, groupApps, readAppCatalogue } from './apps';
+import { countApps, groupApps, readAppCatalogue, stoppedWorkflows } from './apps';
 import {
   RULE_GROUPS,
   changedRuleValues,
@@ -40,6 +40,23 @@ describe('app catalog', () => {
 
   it('counts the apps running and the ones still to switch on', () => {
     expect(countApps(groupApps(readAppCatalogue(catalogue)))).toEqual({ on: 2, available: 1 });
+  });
+
+  it('names the workflows that stop with an app, and counts the ones that are off', () => {
+    const workflow = (name: string, enabled = true) => ({ name, enabled });
+    expect(stoppedWorkflows([])).toBe('');
+    expect(stoppedWorkflows([workflow('Low stock'), workflow('Old one', false)])).toBe(
+      'The workflow “Low stock” uses it and stops working while it is off. 1 more that is off uses it too.',
+    );
+    expect(stoppedWorkflows([workflow('A', false), workflow('B', false)])).toBe(
+      '2 workflows that are off use it.',
+    );
+    const many = stoppedWorkflows(
+      ['A', 'B', 'C', 'D', 'E', 'F', 'G'].map((name) => workflow(name)),
+    );
+    expect(many).toMatch(/^7 workflows use it and stop working while it is off: “A”/);
+    expect(many).toContain('2 more');
+    expect(many).not.toContain('“F”');
   });
 });
 

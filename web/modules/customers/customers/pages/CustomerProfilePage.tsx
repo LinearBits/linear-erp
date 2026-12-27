@@ -21,7 +21,7 @@ import { useBackendModuleOn } from '@erp/components/ErpRegistry';
 import { RecordActions, RecordTab, useRecordTabs } from '@erp/components/RecordExtensions';
 import { ErasedNotice, isErased, PrivacyRequestLink } from '@erp/components/PersonPrivacy';
 import { useUnsavedChanges } from '@erp/components/UnsavedChanges';
-import { RecordAutomationsButton } from '@erp/components/EntityAutomations';
+import { RecordAutomationBar } from '@erp/components/RecordAutomationBar';
 import { ActivityTimeline } from '../components/ActivityTimeline';
 import { BalanceActions } from '../components/BalanceActions';
 import { CustomerDocuments, type DocumentKind } from '../components/CustomerDocuments';
@@ -243,14 +243,6 @@ function Profile({ id }: { readonly id: string }) {
       description={subtitle || undefined}
       actions={
         <>
-          {record && (
-            <RecordAutomationsButton
-              entity="Customer"
-              recordId={id}
-              recordLabel={name}
-              record={record}
-            />
-          )}
           {record && <RecordActions entity="Customer" record={record} onChanged={refresh} />}
           <PrivacyRequestLink kind="customer" id={id} record={record} />
           {record && open && can('customers:archive') && (
@@ -316,6 +308,7 @@ function Profile({ id }: { readonly id: string }) {
           <ArchivedRibbon record={record} />
           <ErasedNotice record={record} />
           <MergedNotice record={record} />
+          <RecordAutomationBar entity="Customer" recordId={id} recordLabel={name} record={record} />
           <CustomerBand name={name} record={record} />
 
           <AccountStanding

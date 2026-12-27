@@ -42,7 +42,7 @@ vi.mock('@erp/components/ErpPage', () => ({
     </main>
   ),
 }));
-vi.mock('@erp/components/EntityAutomations', () => ({ RecordAutomationsButton: () => null }));
+vi.mock('@erp/components/RecordAutomationBar', () => ({ RecordAutomationBar: () => null }));
 vi.mock('@erp/components/printFrame', () => ({ printElement }));
 vi.mock('@linearbits/sdk/ui', async (importOriginal) => ({
   ...(await importOriginal<typeof import('@linearbits/sdk/ui')>()),

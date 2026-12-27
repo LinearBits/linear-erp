@@ -24,6 +24,7 @@ import { useFocusRescue } from '@erp/components/focusRescue';
 import { ArchivedRibbon } from '@erp/components/ArchivedRibbon';
 import { AttachmentsPanel } from '@erp/components/AttachmentsPanel';
 import { usePageKeys } from '@erp/components/pageKeys';
+import { RecordAutomationBar } from '@erp/components/RecordAutomationBar';
 import { RefreshButton } from '@erp/components/RefreshButton';
 import { RecordLoadFailed } from '@erp/components/RecordLoadFailed';
 import { ErpColumns, ErpStack, SplitView } from '@erp/components/PageKit';
@@ -370,6 +371,14 @@ function ArticleEditor({
     >
       <ErpStack onKeyDown={onKeyDown}>
         <ArchivedRibbon record={record} statusField="approval_status" />
+        {id && (
+          <RecordAutomationBar
+            entity="Document"
+            recordId={id}
+            recordLabel={saved.title}
+            record={current}
+          />
+        )}
         <ArticleStatusBar
           backTo={backTo}
           backLabel={id ? 'Review and publishing' : 'All articles'}

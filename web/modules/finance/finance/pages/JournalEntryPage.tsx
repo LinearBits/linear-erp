@@ -21,6 +21,7 @@ import { focusFirstInvalid } from '@erp/components/ErpFormError';
 import { ErpPage } from '@erp/components/ErpPage';
 import { RecordLoadFailed } from '@erp/components/RecordLoadFailed';
 import { ErpEmpty, ErpSection, ErpStack, ErpToolbar } from '@erp/components/PageKit';
+import { RecordAutomationBar } from '@erp/components/RecordAutomationBar';
 import { RefreshButton } from '@erp/components/RefreshButton';
 import { ConfirmDialog } from '@erp/components/Sheet';
 import { useUnsavedChanges } from '@erp/components/UnsavedChanges';
@@ -341,6 +342,12 @@ export default function JournalEntryPage() {
         />
       ) : (
         <ErpStack>
+          <RecordAutomationBar
+            entity="JournalEntry"
+            recordId={journalId || undefined}
+            recordLabel={journalId ? title : undefined}
+            record={journal.data}
+          />
           {journalId && journal.data && (
             <JournalMeta
               journalId={journalId}

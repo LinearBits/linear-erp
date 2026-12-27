@@ -24,6 +24,7 @@ import type { DataTableColumn } from '@erp/components/DataTable';
 import { ErpPage } from '@erp/components/ErpPage';
 import { usePageKeys } from '@erp/components/pageKeys';
 import { ErpSection, ErpStack, SplitView } from '@erp/components/PageKit';
+import { RecordAutomationBar } from '@erp/components/RecordAutomationBar';
 import { RefreshButton } from '@erp/components/RefreshButton';
 import { StatTile } from '@erp/components/charts/StatParts';
 import { KpiStrip, KpiStripSkeleton, LoadFailed, StatusChip } from '@erp/components/CommerceBlocks';
@@ -269,6 +270,11 @@ function Payslip({ id }: { readonly id: string }) {
             />
           )}
           <ArchivedRibbon record={record} />
+          <RecordAutomationBar
+            entity="Payslip"
+            recordLabel={`${employee}, ${periodLabel(record)}`}
+            record={record}
+          />
           <KpiStrip label="Payslip totals">
             <StatTile
               label="Net pay"

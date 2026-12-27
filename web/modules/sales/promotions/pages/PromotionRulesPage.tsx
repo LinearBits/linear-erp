@@ -21,6 +21,7 @@ import {
   useExpandSection,
 } from '@erp/components/PageKit';
 import { RefPicker } from '@erp/components/RefPicker';
+import { RecordAutomationBar } from '@erp/components/RecordAutomationBar';
 import { RefreshButton } from '@erp/components/RefreshButton';
 import { ConfirmDialog } from '@erp/components/Sheet';
 import { RecordLoadFailed } from '@erp/components/RecordLoadFailed';
@@ -251,6 +252,7 @@ function RulesScreen({ id }: { readonly id: string }) {
           aria-label="Promotion rules"
           onSubmit={(event) => void save(event)}
         >
+          <RecordAutomationBar entity="Promotion" recordLabel={name} record={record} />
           <DiscountSection draft={current} mayEdit={mayEdit} set={set} errorOf={errorOf} />
 
           <TargetingSections draft={current} mayEdit={mayEdit} set={set} errorOf={errorOf} />

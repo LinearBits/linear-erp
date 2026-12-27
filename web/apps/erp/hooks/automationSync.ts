@@ -9,6 +9,8 @@ export const AUTOMATION_CATALOG_KEY = 'workflow:automation-catalog';
 export const AUTOMATION_LOGIC_KEY = 'workflow:logic:';
 export const LOGIC_CATALOG_KEY = `${AUTOMATION_LOGIC_KEY}catalog`;
 export const DECISION_TABLES_ALL_KEY = `${AUTOMATION_LOGIC_KEY}decision-tables`;
+/** What the automation sheets and panels of records and apps have read. */
+export const RECORD_AUTOMATION_KEY = 'entity-automations:';
 
 export const dependenciesKey = (kind: DependencyKind, id: string) =>
   `workflow:dependencies:${kind}:${id}`;
@@ -62,6 +64,9 @@ function objects<T>(value: unknown): T[] {
     : [];
 }
 
+const strings = (value: unknown): string[] =>
+  Array.isArray(value) ? value.filter((item): item is string => typeof item === 'string') : [];
+
 function workflowTenantPath(path: string): string {
   const selection = currentSelection();
   if (!selection) throw new ErpApiError('Open an ERP workspace first.', 401);
@@ -85,7 +90,7 @@ export async function fetchDependencies(
     kind,
     id,
     module: text(raw['module']),
-    entities: objects<string>(raw['entities']).filter((v): v is string => typeof v === 'string'),
+    entities: strings(raw['entities']),
     workflows: objects<Record<string, unknown>>(raw['workflows']).map((w) => ({
       workflowId: text(w['workflowId']),
       name: text(w['name']) || 'Untitled workflow',
@@ -93,7 +98,7 @@ export async function fetchDependencies(
       draftStatus: text(w['draftStatus']) || 'draft',
       inPublished: w['inPublished'] === true,
       inDraft: w['inDraft'] === true,
-      nodeIds: Array.isArray(w['nodeIds']) ? w['nodeIds'].map(String) : [],
+      nodeIds: strings(w['nodeIds']),
       matchedAs: text(w['matchedAs']),
       matchedValue: text(w['matchedValue']),
     })),
@@ -201,6 +206,7 @@ export function useAutomationChangeSync(onEvent?: (ev: AutomationChangeEvent) =>
         invalidateErpResources(DECISION_TABLES_ALL_KEY);
       }
       invalidateErpResources('workflow:dependencies:');
+      invalidateErpResources(RECORD_AUTOMATION_KEY);
       onEvent?.(ev);
     };
 

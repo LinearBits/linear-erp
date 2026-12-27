@@ -9,7 +9,6 @@ import {
   ReceiptIcon,
   SmartphoneIcon,
   StoreIcon,
-  Table2Icon,
   UsersIcon,
 } from 'lucide-react';
 import { Skeleton } from '@linearbits/sdk/ui';
@@ -97,12 +96,6 @@ const LINKS: readonly SettingsLink[] = [
     icon: CalendarCheckIcon,
   },
   {
-    to: `${erpModulePath('workflow', 'logic-studio')}?rule=pos.checkout.validate`,
-    label: 'POS decision tables',
-    description: 'Edit checkout, return, session and overring decision tables in Logic Studio.',
-    icon: Table2Icon,
-  },
-  {
     to: erpModulePath('settings', 'inventory'),
     label: 'Selling below zero stock',
     description: 'Set in the Inventory settings.',
@@ -158,7 +151,7 @@ export default function PosSettingsPage() {
           hint="Turn on POS in Apps to set its rules."
         />
       ) : (
-        <BusinessSettingsLayout sections={SECTIONS} links={LINKS}>
+        <BusinessSettingsLayout moduleId="pos" sections={SECTIONS} links={LINKS}>
           <FeatureSwitches canConfigure={can('pos:configure')} />
           <SettingsGroup id="till-rules" title="Till rules">
             <RulesForm key={formKey} group={TILL} level={3} />

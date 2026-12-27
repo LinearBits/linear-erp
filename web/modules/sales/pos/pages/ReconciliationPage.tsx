@@ -14,6 +14,7 @@ import { useRefLabels } from '@erp/hooks/useRefLabels';
 import { DataTable, type DataTableColumn } from '@erp/components/DataTable';
 import { ErpPage } from '@erp/components/ErpPage';
 import { ErpSection, ErpStack, ErpToolbar } from '@erp/components/PageKit';
+import { RecordAutomationBar } from '@erp/components/RecordAutomationBar';
 import { RefreshButton } from '@erp/components/RefreshButton';
 import { ReportCsvButton } from '@erp/components/ReportCsvButton';
 import { Segments } from '@erp/components/Segments';
@@ -254,6 +255,7 @@ export default function ReconciliationPage() {
               ])
             }
           />
+          <RecordAutomationBar entity="CashierSession" />
           <RefreshButton
             loading={snapshots.loading}
             onClick={snapshots.reload}

@@ -24,6 +24,8 @@ const server = {
   lines: new Map<string, SheetLineData>(),
   people: { u1: 'Me', u2: 'Sam' } as Record<string, string>,
   down: false,
+  approvalNote: '',
+  approvesItself: false,
   calls: [] as { readonly name: string; readonly body: Entry }[],
 };
 
@@ -95,7 +97,10 @@ const callErpFunction = vi.fn(async (name: string, body: Entry): Promise<unknown
         : { matches: [] };
     case 'completeStockCount':
       server.status = 'completed';
-      return {};
+      return {
+        status: server.approvesItself ? 'approved' : 'completed',
+        ...(server.approvalNote ? { approval_note: server.approvalNote } : {}),
+      };
     case 'startStockCount':
       return { stock_count_id: 'c1', status: 'in_progress' };
     default:
@@ -158,9 +163,10 @@ vi.mock('@erp/components/RefPicker', () => ({
     />
   ),
 }));
+const toast = vi.hoisted(() => vi.fn());
 vi.mock('@linearbits/sdk/ui', async (importOriginal) => ({
   ...(await importOriginal<typeof import('@linearbits/sdk/ui')>()),
-  useToast: () => ({ push: vi.fn() }),
+  useToast: () => ({ push: toast }),
 }));
 
 import CountSheetPage from './CountSheetPage';
@@ -170,7 +176,10 @@ beforeEach(() => {
   server.status = 'in_progress';
   server.blind = false;
   server.down = false;
+  server.approvalNote = '';
+  server.approvesItself = false;
   server.calls = [];
+  toast.mockClear();
   server.lines = new Map([
     ['p1', { product_id: 'p1', expected: 5 }],
     ['p2', { product_id: 'p2', expected: 2 }],
@@ -386,6 +395,31 @@ describe('CountSheetPage', () => {
     const order = server.calls.map((c) => c.name);
     expect(order.indexOf('saveStockCountLines')).toBeLessThan(order.indexOf('completeStockCount'));
     expect(server.lines.get('p2')?.counted_quantity).toBe(2);
+  });
+
+  it('says why a finished count waits for approval', async () => {
+    server.approvalNote = 'Losses over 100 need the manager.';
+    await openSheet();
+    count('Bolt', '3');
+    count('Nut', '2');
+    fireEvent.click(screen.getByRole('button', { name: 'Finish the count' }));
+    await waitFor(() =>
+      expect(toast).toHaveBeenCalledWith(
+        'Count finished and sent for approval. Losses over 100 need the manager.',
+        'info',
+      ),
+    );
+  });
+
+  it('does not ask for the approval of a count the rules approved', async () => {
+    server.approvesItself = true;
+    await openSheet();
+    count('Bolt', '3');
+    count('Nut', '2');
+    fireEvent.click(screen.getByRole('button', { name: 'Finish the count' }));
+    await waitFor(() =>
+      expect(toast).toHaveBeenCalledWith('Count finished. The differences are posted.', 'success'),
+    );
   });
 
   it('says that the count was finished while this person counted', async () => {

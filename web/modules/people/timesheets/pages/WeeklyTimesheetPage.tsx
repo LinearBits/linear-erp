@@ -32,6 +32,7 @@ import {
   ErpToolbar,
   SplitView,
 } from '@erp/components/PageKit';
+import { RecordAutomationBar } from '@erp/components/RecordAutomationBar';
 import { useUnsavedChanges } from '@erp/components/UnsavedChanges';
 import { errorText, hoursLabel } from '../lib/format';
 import {
@@ -196,9 +197,17 @@ export default function WeeklyTimesheetPage() {
     if (!maySubmit || !selectedSheetId || busy !== null) return;
     setBusy('submit');
     try {
-      await callErpFunction('submitTimesheet', { id: selectedSheetId });
+      const sent = await callErpFunction<{ readonly status?: string } | undefined>(
+        'submitTimesheet',
+        { id: selectedSheetId },
+      );
       invalidateErpResources('entity:Timesheet');
-      toast.push('Timesheet submitted for approval', 'success');
+      toast.push(
+        sent?.status === 'approved'
+          ? 'Timesheet approved. Your approval rule asks nobody to decide it.'
+          : 'Timesheet submitted for approval',
+        'success',
+      );
     } catch (err) {
       toast.push(errorText(err, 'Submit failed'), 'error');
     } finally {
@@ -214,15 +223,18 @@ export default function WeeklyTimesheetPage() {
       title="Weekly grid"
       description="Log daily hours against a timesheet and project, then submit the week for approval."
       actions={
-        <Btn
-          variant="primary"
-          disabled={submitDisabled}
-          loading={busy === 'submit'}
-          icon={<SendIcon className="size-3.5" />}
-          onClick={() => guard(() => void handleSubmitSheet())}
-        >
-          {busy === 'submit' ? 'Submitting…' : 'Submit timesheet'}
-        </Btn>
+        <>
+          <Btn
+            variant="primary"
+            disabled={submitDisabled}
+            loading={busy === 'submit'}
+            icon={<SendIcon className="size-3.5" />}
+            onClick={() => guard(() => void handleSubmitSheet())}
+          >
+            {busy === 'submit' ? 'Submitting…' : 'Submit timesheet'}
+          </Btn>
+          <RecordAutomationBar entity="Timesheet" recordId={selectedSheetId || undefined} />
+        </>
       }
     >
       <SplitView

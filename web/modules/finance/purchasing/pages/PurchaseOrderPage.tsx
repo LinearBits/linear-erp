@@ -27,7 +27,7 @@ import { labelFields, pickRecordLabel, type ErpRecord } from '@erp/kit/entity';
 import { formatMoney, formatQuantity } from '@erp/kit/format';
 import { packLabel, packsOfLine, unitsIn } from '@erp/kit/itemUnits';
 import { num, str } from '@erp/kit/supplyStock';
-import { RecordAutomationsButton } from '@erp/components/EntityAutomations';
+import { RecordAutomationBar } from '@erp/components/RecordAutomationBar';
 import {
   deleteEntity,
   fetchEntitiesById,
@@ -235,12 +235,6 @@ function OrderScreen({ id }: { readonly id: string }) {
           )}
           <RecordActions entity="PurchaseOrder" record={po} />
           <DownloadPdfButton document="purchase_order" id={id} />
-          <RecordAutomationsButton
-            entity="PurchaseOrder"
-            recordId={id}
-            recordLabel={str(po['order_number']) || 'Purchase order'}
-            record={po}
-          />
           <ButtonLink
             variant="quiet"
             to={`${ORDERS}?record=${encodeURIComponent(id)}`}
@@ -254,6 +248,12 @@ function OrderScreen({ id }: { readonly id: string }) {
       <ErpStack>
         <BackLink to={ORDERS}>Purchase orders</BackLink>
         <ArchivedRibbon record={po} />
+        <RecordAutomationBar
+          entity="PurchaseOrder"
+          recordId={id}
+          recordLabel={str(po['order_number'])}
+          record={po}
+        />
         <ErpSection title="Order" padded>
           <div className="grid gap-4 sm:grid-cols-[minmax(0,2fr)_minmax(12rem,1fr)]">
             <dl className={cn(chromeText.sm, 'm-0 grid grid-cols-[auto_1fr] gap-x-4 gap-y-1')}>

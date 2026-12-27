@@ -430,6 +430,7 @@ const reload = vi.fn();
 const callErpFunction = vi.fn();
 const readKeys: (string | null)[] = [];
 const announce = vi.hoisted(() => vi.fn());
+const toast = vi.hoisted(() => vi.fn());
 const denied = vi.hoisted(() => new Set<string>());
 
 function readFor(key: string | null): Read | null {
@@ -503,7 +504,7 @@ vi.mock('@erp/components/RefPicker', () => ({
 }));
 vi.mock('@linearbits/sdk/ui', async (importOriginal) => ({
   ...(await importOriginal<typeof import('@linearbits/sdk/ui')>()),
-  useToast: () => ({ push: vi.fn() }),
+  useToast: () => ({ push: toast }),
   announce,
 }));
 
@@ -528,6 +529,7 @@ afterEach(() => {
   reload.mockClear();
   callErpFunction.mockReset();
   announce.mockClear();
+  toast.mockClear();
   readKeys.length = 0;
   updateErpPrefs(() => DEFAULT_ERP_PREFS);
 });
@@ -993,6 +995,29 @@ describe('LowStockPage', () => {
     expect(
       within(items).getByRole('row', { name: /Nut · M6.*All warehouses together/ }),
     ).toBeTruthy();
+  });
+
+  it('says what the company’s own reorder rule wants ordered', () => {
+    show(LowStockPage, '/erp/inventory/low-stock');
+    expect(screen.queryByRole('columnheader', { name: 'To order' })).toBeNull();
+    cleanup();
+    const read = reads['entity:StockLevel:low-stock'];
+    const data = read?.data as { readonly items: readonly object[] };
+    reads['entity:StockLevel:low-stock'] = {
+      data: {
+        ...data,
+        items: [
+          { ...data.items[0], suggested_quantity: 24, priority: 'urgent' },
+          { ...data.items[1], priority: 'normal' },
+        ],
+      },
+      error: null,
+    };
+    show(LowStockPage, '/erp/inventory/low-stock');
+    const table = screen.getByRole('table', { name: 'Low stock products' });
+    expect(within(table).getByRole('columnheader', { name: 'To order' })).toBeTruthy();
+    expect(within(table).getByRole('row', { name: /Bolt.*Urgent.*24/ })).toBeTruthy();
+    expect(within(table).getByRole('row', { name: /Nut.*—/ }).textContent).not.toContain('Normal');
   });
 
   it('sorts the products by how short they are and opens one', () => {
@@ -1469,6 +1494,25 @@ describe('CountReviewPage', () => {
     expect(document.activeElement?.textContent).toContain('Approved');
     expect(screen.queryByRole('button', { name: 'Approve and post' })).toBeNull();
     expect(document.activeElement?.className).toContain('focus-visible:ring');
+  });
+
+  it('says that a count waits for approval, and why', async () => {
+    callErpFunction.mockResolvedValue({
+      status: 'pending_approval',
+      approval_note: 'Losses over 100 need the manager.',
+    });
+    show(CountReviewPage, url, pattern);
+    fireEvent.click(screen.getByRole('button', { name: 'Approve and post' }));
+    fireEvent.click(
+      within(screen.getByRole('alertdialog')).getByRole('button', { name: 'Approve and post' }),
+    );
+    await waitFor(() =>
+      expect(toast).toHaveBeenCalledWith(
+        'Sent for approval. Losses over 100 need the manager.',
+        'info',
+      ),
+    );
+    expect(toast).toHaveBeenCalledTimes(1);
   });
 
   it('names the units behind a difference and leaves uncounted lines alone', () => {

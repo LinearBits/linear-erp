@@ -29,6 +29,7 @@ import { NewButton } from '@erp/components/NewButton';
 import { ErpSection, ErpStack, ErpSwitch, ErpToolbar, ViewToggle } from '@erp/components/PageKit';
 import { PeriodStepper } from '@erp/components/PeriodStepper';
 import { QuickActionSheet } from '@erp/components/QuickActionSheet';
+import { RecordAutomationBar } from '@erp/components/RecordAutomationBar';
 import { RefreshButton } from '@erp/components/RefreshButton';
 import { Segments } from '@erp/components/Segments';
 import { appointmentActions } from '../lib/actions';
@@ -229,6 +230,7 @@ export default function BookingsPage() {
       actions={
         <>
           {can('appointments:create') && <NewButton noun="appointment" to={newHref} />}
+          <RecordAutomationBar entity="Appointment" />
           <RefreshButton loading={list.loading} onClick={list.reload} updatedAt={list.updatedAt} />
         </>
       }
@@ -430,6 +432,7 @@ export default function BookingsPage() {
 
       <QuickActionSheet
         record={open}
+        entity="Appointment"
         onClose={() => setOpenId(null)}
         title={open ? appointmentLabel(open, refs) : 'Appointment'}
         subtitle={

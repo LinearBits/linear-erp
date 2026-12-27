@@ -20,6 +20,7 @@ import {
   StoreIcon,
   Table2Icon,
   UserCircleIcon,
+  WorkflowIcon,
   type LucideIcon,
 } from 'lucide-react';
 import { chromeText, cn } from '@linearbits/sdk/ui';
@@ -278,16 +279,29 @@ export default function SettingsHubPage() {
         summary: 'Retail · Café · Wholesale · Online · Services',
       });
     }
-    if (has(['workflow']) && can('workflows:view'))
+    if (has(['workflow']) && can('workflowlogic:view'))
       out.push({
         id: 'logic',
         group: 'automation',
-        to: erpModulePath('workflow', 'logic-studio'),
+        to: erpModulePath('workflow', 'logic'),
         icon: Table2Icon,
-        title: 'Business rules & decision tables',
-        description: 'Edit, simulate, validate and publish every decision rule powering the ERP.',
-        keywords: 'logic rules decision tables workflow templates simulator',
-        summary: 'Logic Studio · 37 native decision tables',
+        title: 'Business rules',
+        description:
+          'What decides in every app: discounts, credit, returns, approvals, stock and pay.',
+        keywords: 'logic studio rules decision tables conditions policy simulator',
+        summary: 'Change a rule, try it, then publish it',
+      });
+    if (has(['workflow']) && can('workflows:view'))
+      out.push({
+        id: 'workflows',
+        group: 'automation',
+        to: erpModulePath('workflow'),
+        icon: WorkflowIcon,
+        title: 'Workflows',
+        description:
+          'What happens by itself when something changes, on a schedule, or when you say so.',
+        keywords: 'workflow automation flows triggers approval templates',
+        summary: 'Turn one on, change it, or start from a template',
       });
     out.push(
       {

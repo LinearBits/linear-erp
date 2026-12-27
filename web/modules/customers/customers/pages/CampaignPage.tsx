@@ -23,6 +23,7 @@ import { ErpFormError } from '@erp/components/ErpFormError';
 import { ErpPage } from '@erp/components/ErpPage';
 import { LoadFailed } from '@erp/components/HubParts';
 import { ErpStack } from '@erp/components/PageKit';
+import { RecordAutomationBar } from '@erp/components/RecordAutomationBar';
 import { ConfirmDialog } from '@erp/components/Sheet';
 import { CampaignLinks } from '../components/CampaignLinks';
 import { CampaignMail } from '../components/CampaignMail';
@@ -200,6 +201,12 @@ function CampaignScreen({ id, row }: { readonly id: string; readonly row: ErpRec
     >
       <ErpStack>
         {error && <ErpFormError>{error}</ErpFormError>}
+        <RecordAutomationBar
+          entity="CustomerCampaign"
+          recordId={id}
+          recordLabel={text(row['name'])}
+          record={row}
+        />
         {draft ? (
           <CampaignReach segmentId={segmentId} missing={missing} preview={preview} />
         ) : (

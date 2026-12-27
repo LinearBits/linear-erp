@@ -3,6 +3,7 @@ import { ChevronRightIcon, SlidersHorizontalIcon } from 'lucide-react';
 import { chromeText, cn, EmptyState, focusRing } from '@linearbits/sdk/ui';
 import { ButtonLink } from '@erp/components/ButtonLink';
 import { ErpPage } from '@erp/components/ErpPage';
+import { ModuleAutomationPanel } from '@erp/components/ModuleAutomationPanel';
 import { ErpSection, ErpStack } from '@erp/components/PageKit';
 import { erpModulePath } from '@erp/erpPaths';
 import {
@@ -95,6 +96,7 @@ export default function AppConfigurationPage() {
               <LinkRows links={app.records} />
             </ErpSection>
           )}
+          {app.category !== 'Automation' && <ModuleAutomationPanel moduleId={app.id} />}
         </ErpStack>
       ) : appId || !apps.length ? (
         <EmptyState

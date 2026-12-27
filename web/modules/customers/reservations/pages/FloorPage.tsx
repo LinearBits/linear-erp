@@ -26,6 +26,7 @@ import {
 import { PeriodStepper } from '@erp/components/PeriodStepper';
 import { CustomerMessages } from '@erp/components/CustomerMessages';
 import { QuickActionSheet } from '@erp/components/QuickActionSheet';
+import { RecordAutomationBar } from '@erp/components/RecordAutomationBar';
 import { RefreshButton } from '@erp/components/RefreshButton';
 import {
   arrivalOf,
@@ -199,6 +200,7 @@ export default function FloorPage() {
       actions={
         <>
           {mayBook && <NewButton noun="reservation" to={newHref} />}
+          <RecordAutomationBar entity="Reservation" />
           <RefreshButton
             loading={layouts.loading || bookings.loading}
             onClick={reload}
@@ -352,6 +354,7 @@ export default function FloorPage() {
 
       <QuickActionSheet
         record={open}
+        entity="Reservation"
         onClose={() => setOpenId(null)}
         title={open ? guestName(open, refs) : 'Reservation'}
         subtitle={open ? `${timeLabel(open)} · party of ${partySize(open)}` : undefined}

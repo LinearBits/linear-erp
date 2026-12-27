@@ -16,7 +16,6 @@ import { useErpCan } from '@erp/hooks/useErpSession';
 import { returnRequestPath, useMayAskReturn } from '@erp/hooks/useReturnRequestPath';
 import { ButtonLink } from '@erp/components/ButtonLink';
 import { DownloadPdfButton } from '@erp/components/DownloadPdfButton';
-import { RecordAutomationsButton } from '@erp/components/EntityAutomations';
 import { RecordActions } from '@erp/components/RecordExtensions';
 import { ShareLinkButton } from '@erp/components/ShareLinkButton';
 import { creditNoteBlock } from '../lib/creditNote';
@@ -113,12 +112,6 @@ export function DocumentButtons({
       </Btn>
       <DownloadPdfButton document={spec.emailDocument} id={id} />
       <RecordActions entity={spec.entity} record={record} />
-      <RecordAutomationsButton
-        entity={spec.entity}
-        recordId={id}
-        recordLabel={title}
-        record={record}
-      />
       {mayEmail && <EmailDocumentButton spec={spec} id={id} draft={draft} />}
       {!draft && (
         <ShareLinkButton document={spec.emailDocument} id={id} title={title} canShare={mayEmail} />

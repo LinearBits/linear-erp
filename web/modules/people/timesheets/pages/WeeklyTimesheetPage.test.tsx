@@ -323,6 +323,18 @@ describe('WeeklyTimesheetPage', () => {
     );
   });
 
+  it('says when the approval rule asks nobody about a timesheet', async () => {
+    callErpFunction.mockResolvedValue({ id: 't1', status: 'approved' });
+    renderPage('/erp/timesheets/weekly?sheet=t1');
+    fireEvent.click(screen.getByRole('button', { name: 'Submit timesheet' }));
+    await waitFor(() =>
+      expect(push).toHaveBeenCalledWith(
+        'Timesheet approved. Your approval rule asks nobody to decide it.',
+        'success',
+      ),
+    );
+  });
+
   it('asks before submitting while typed hours are not logged', async () => {
     callErpFunction.mockResolvedValue({});
     renderPage('/erp/timesheets/weekly?sheet=t1');

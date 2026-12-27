@@ -6,6 +6,7 @@ import { useErpResource } from '@erp-platform/api/useErpResource';
 import { useErpCan } from '@erp/hooks/useErpSession';
 import { ErpFormError } from '@erp/components/ErpFormError';
 import { ErpPage } from '@erp/components/ErpPage';
+import { ModuleAutomationPanel } from '@erp/components/ModuleAutomationPanel';
 import { ErpGrid, ErpSection, ErpStack, ErpSwitch } from '@erp/components/PageKit';
 import { LoadFailed } from '@erp/components/HubParts';
 import { NumberBox } from '@erp/components/NumberBox';
@@ -309,6 +310,10 @@ export default function HrSettingsPage() {
           )}
         </ErpStack>
       )}
+      <ModuleAutomationPanel
+        moduleId="hr"
+        className="mt-[var(--erp-section-gap,0.75rem)] max-w-3xl"
+      />
       {prompt}
     </ErpPage>
   );

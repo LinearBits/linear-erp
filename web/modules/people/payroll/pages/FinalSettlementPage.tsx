@@ -30,6 +30,7 @@ import { ErpPage } from '@erp/components/ErpPage';
 import { LoadFailed } from '@erp/components/HubParts';
 import { ErpSection, ErpStack } from '@erp/components/PageKit';
 import { downloadHtml, printHtml } from '@erp/components/printFrame';
+import { RecordAutomationBar } from '@erp/components/RecordAutomationBar';
 import { RefreshButton } from '@erp/components/RefreshButton';
 import {
   buildSettlementHtml,
@@ -227,7 +228,14 @@ function SettlementView({ ask }: { readonly ask: Ask }) {
           <Skeleton className="h-64 w-full" />
         </ErpStack>
       ) : settlement ? (
-        <SettlementBody settlement={settlement} money={money} />
+        <ErpStack>
+          <RecordAutomationBar
+            entity="FinalSettlement"
+            recordId={settlement.id}
+            recordLabel={settlement.employee}
+          />
+          <SettlementBody settlement={settlement} money={money} />
+        </ErpStack>
       ) : (
         <EmptyState
           icon={<DoorOpenIcon />}

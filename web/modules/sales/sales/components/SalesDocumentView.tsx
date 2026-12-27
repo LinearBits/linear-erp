@@ -13,6 +13,7 @@ import { useErpCan, useErpCompany, useErpCurrency } from '@erp/hooks/useErpSessi
 import { useQueryParam } from '@erp/hooks/useQueryParam';
 import { ErpPage } from '@erp/components/ErpPage';
 import { ErpColumns, SplitView } from '@erp/components/PageKit';
+import { RecordAutomationBar } from '@erp/components/RecordAutomationBar';
 import { RefreshButton } from '@erp/components/RefreshButton';
 import { ConfirmDialog } from '@erp/components/Sheet';
 import { PanelBoundary } from '@erp/components/PanelBoundary';
@@ -363,6 +364,13 @@ function DocumentScreen({
           onRetry={doc.reload}
         />
       )}
+      <RecordAutomationBar
+        entity={spec.entity}
+        recordId={id}
+        recordLabel={title}
+        record={record}
+        className="mb-[var(--erp-section-gap,0.75rem)]"
+      />
       <SplitView
         inspectorTitle="Document details"
         width="18rem"

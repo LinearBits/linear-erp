@@ -108,6 +108,16 @@ const CONFIGURATION_RECORDS: Readonly<Record<string, readonly string[]>> = {
 
 const backendCodes = (module: ErpModuleInfo) => moduleBackendCodes(module);
 
+/** Whether the person may see rules or workflows, and the app keeps records they can act on. */
+function hasAutomation(module: ErpModuleMenu, viewer: Viewer): boolean {
+  return (
+    module.category !== 'Automation' &&
+    Boolean(module.entities?.length) &&
+    areBackendCodesEnabled(['workflow'], viewer.enabled) &&
+    (viewer.can('workflowlogic:view') || viewer.can('workflows:view'))
+  );
+}
+
 function available(module: ErpModuleMenu, path: string, viewer: Viewer): boolean {
   return savedScreenAvailable(
     module,
@@ -199,7 +209,7 @@ export function applicationConfiguration(
       const link = recordLink(module, path, viewer);
       return link ? [link] : [];
     });
-    if (!settings.length && !records.length) continue;
+    if (!settings.length && !records.length && !hasAutomation(module, viewer)) continue;
 
     const href = erpModulePath('settings', `app/${module.id}`);
     apps.push({

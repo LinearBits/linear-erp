@@ -17,6 +17,7 @@ import { ErpPage } from '@erp/components/ErpPage';
 import { NewButton } from '@erp/components/NewButton';
 import { PanelBoundary } from '@erp/components/PanelBoundary';
 import { ErpStack, ErpSwitch, ErpToolbar } from '@erp/components/PageKit';
+import { RecordAutomationBar } from '@erp/components/RecordAutomationBar';
 import { RefreshButton } from '@erp/components/RefreshButton';
 import { Segments } from '@erp/components/Segments';
 import { ConfirmDialog } from '@erp/components/Sheet';
@@ -175,6 +176,7 @@ export default function PipelinePage() {
       description="Quotations and sales orders by stage. Drag a card, or pick a stage from its menu, to run that step; the server checks every move."
       actions={
         <>
+          <RecordAutomationBar entity={spec.entity} />
           <RefreshButton
             loading={board.loading || metrics.loading}
             onClick={() => {

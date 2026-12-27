@@ -23,6 +23,7 @@ import { KpiStrip } from '@erp/components/CommerceBlocks';
 import { ErpPage } from '@erp/components/ErpPage';
 import { LoadFailed } from '@erp/components/HubParts';
 import { ErpStack } from '@erp/components/PageKit';
+import { RecordAutomationBar } from '@erp/components/RecordAutomationBar';
 import { Timestamp } from '@erp/components/Timestamp';
 import { num, text } from '../lib/documents';
 import { errorText } from '../lib/format';
@@ -141,6 +142,12 @@ function SegmentScreen({ id }: { readonly id: string }) {
       }
     >
       <ErpStack>
+        <RecordAutomationBar
+          entity="CustomerSegment"
+          recordId={id}
+          recordLabel={text(row['name'])}
+          record={row}
+        />
         {problem && (
           <p
             role="status"

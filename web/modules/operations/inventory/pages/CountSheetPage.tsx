@@ -16,6 +16,7 @@ import { LoadFailed as InlineLoadFailed } from '@erp/components/CommerceBlocks';
 import { ErpPage } from '@erp/components/ErpPage';
 import { LoadFailed } from '@erp/components/HubParts';
 import { ErpEmpty, ErpStack, ErpSwitch } from '@erp/components/PageKit';
+import { RecordAutomationBar } from '@erp/components/RecordAutomationBar';
 import { RefreshButton } from '@erp/components/RefreshButton';
 import { ConfirmDialog } from '@erp/components/Sheet';
 import { Timestamp } from '@erp/components/Timestamp';
@@ -43,6 +44,7 @@ import {
   type CountView,
 } from '../lib/countSheet';
 import type { LineInfo } from '../lib/countSheetLoad';
+import { refreshStock } from '../lib/fields';
 import { AddFoundItemSheet } from './AddFoundItemSheet';
 import type { LineActions } from './CountLineRow';
 import { COUNT_TYPE_LABEL } from './CountReviewParts';
@@ -287,14 +289,22 @@ export default function CountSheetPage() {
         setError('Some counts did not reach the server yet, so the count was not finished.');
         return;
       }
-      await callErpFunction('completeStockCount', {
+      const result = await callErpFunction<{
+        readonly status?: string;
+        readonly approval_note?: string;
+      }>('completeStockCount', {
         stock_count_id: id,
         ...(blankLines ? { blank_lines: blankLines } : {}),
         ...(notes.trim() ? { notes: notes.trim() } : {}),
       });
       setTypedNotes(null);
       sheet.finished();
-      toast.push('Count finished. Approve it to post the differences.', 'success');
+      if (result?.approval_note)
+        toast.push(`Count finished and sent for approval. ${result.approval_note}`, 'info');
+      else if (result?.status === 'approved') {
+        refreshStock();
+        toast.push('Count finished. The differences are posted.', 'success');
+      } else toast.push('Count finished. Approve it to post the differences.', 'success');
       void navigate(reviewPath);
     } catch (err) {
       setError(err instanceof Error && err.message ? err.message : 'The count was not finished.');
@@ -362,6 +372,13 @@ export default function CountSheetPage() {
           >
             Stock counts
           </ButtonLink>
+          {header && (
+            <RecordAutomationBar
+              entity="StockCount"
+              recordId={id}
+              recordLabel={header.count_number}
+            />
+          )}
           <RefreshButton loading={!header && !sheet.loadError} onClick={sheet.reload} />
         </>
       }

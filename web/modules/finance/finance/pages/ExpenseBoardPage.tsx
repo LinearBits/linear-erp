@@ -35,6 +35,7 @@ import {
   ViewToggle,
   type ViewToggleOption,
 } from '@erp/components/PageKit';
+import { RecordAutomationBar } from '@erp/components/RecordAutomationBar';
 import { RefreshButton } from '@erp/components/RefreshButton';
 import { BreakdownList, StatTile } from '@erp/components/charts/StatParts';
 import { useViewMode } from '@erp/hooks/useScreenPref';
@@ -257,6 +258,7 @@ export default function ExpenseBoardPage() {
           <ButtonLink size="sm" variant="quiet" to={financePath('expenses')}>
             All expenses
           </ButtonLink>
+          <RecordAutomationBar entity="Expense" />
           <RefreshButton
             loading={list.loading}
             onClick={() => {

@@ -10,6 +10,7 @@ import { AttachmentsPanel } from '@erp/components/AttachmentsPanel';
 import { ButtonLink } from '@erp/components/ButtonLink';
 import { LoadFailed } from '@erp/components/CommerceBlocks';
 import { ErpGrid, ErpStack } from '@erp/components/PageKit';
+import { RecordAutomationBar } from '@erp/components/RecordAutomationBar';
 import { Sheet } from '@erp/components/Sheet';
 import { isImageUrl, receiptUrls, type ExpenseRow } from '../lib/expenses';
 import { financePath, recordPath } from '../lib/links';
@@ -73,6 +74,12 @@ export function ExpenseDetailSheet({
         </div>
       ) : (
         <ErpStack tight>
+          <RecordAutomationBar
+            entity="Expense"
+            recordId={expenseId}
+            recordLabel={row?.description}
+            record={record}
+          />
           <dl className={cn(chromeText.sm, 'm-0 grid grid-cols-2 gap-2')}>
             <div>
               <dt className={cn(chromeText.xs, 'text-ink3')}>Category</dt>

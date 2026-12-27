@@ -12,6 +12,7 @@ import { FieldInput } from '@erp/components/EntityForm';
 import { focusFirstInvalid } from '@erp/components/ErpFormError';
 import { ErpPage, ErpPanel } from '@erp/components/ErpPage';
 import { ErpStack, ErpToolbar } from '@erp/components/PageKit';
+import { RecordAutomationBar } from '@erp/components/RecordAutomationBar';
 import { Segments } from '@erp/components/Segments';
 import { useUnsavedChanges } from '@erp/components/UnsavedChanges';
 import { useQueryParam } from '@erp/hooks/useQueryParam';
@@ -323,6 +324,7 @@ export default function RecordPaymentPage() {
       eyebrow="Finance"
       title="Payments & allocations"
       description="Record a new receipt or supplier disbursement, take a deposit on an order, allocate an unapplied payment to an invoice, or apply a credit note."
+      actions={<RecordAutomationBar entity="Payment" />}
     >
       <ErpStack>
         <ErpToolbar

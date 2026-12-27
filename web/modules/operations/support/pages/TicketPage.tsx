@@ -19,7 +19,7 @@ import {
   useToast,
 } from '@linearbits/sdk/ui';
 import { erpModulePath } from '@erp/erpPaths';
-import type { ErpEntityField, ErpRecord } from '@erp/kit/entity';
+import { humanize, type ErpEntityField, type ErpRecord } from '@erp/kit/entity';
 import { countOf, formatCount } from '@erp/kit/format';
 import { callErpFunction, getEntity, listEntities } from '@erp-platform/api/client';
 import { invalidateErpResources, useErpResource } from '@erp-platform/api/useErpResource';
@@ -39,7 +39,7 @@ import { PanelBoundary } from '@erp/components/PanelBoundary';
 import { ErpSection, ErpStack, ErpSwitch, ErpToolbar, SplitView } from '@erp/components/PageKit';
 import { RefreshButton } from '@erp/components/RefreshButton';
 import { Timestamp } from '@erp/components/Timestamp';
-import { RecordAutomationsButton } from '@erp/components/EntityAutomations';
+import { RecordAutomationBar } from '@erp/components/RecordAutomationBar';
 import { errorText, textOf } from '../lib/records';
 import {
   PRIORITY_LABEL,
@@ -222,6 +222,7 @@ export default function TicketPage() {
   const customer = customerId ? (refs.get(customerId) ?? 'Customer') : '';
   const assigneeId = textOf(record, 'assigned_to_id');
   const openedAt = textOf(record, 'opened_at') || textOf(record, 'created_at');
+  const category = textOf(record, 'category');
   const resolvedAt = textOf(record, 'resolved_at');
   const resolutionText = textOf(record, 'resolution');
   const mayStep = can('tickets:edit');
@@ -254,6 +255,12 @@ export default function TicketPage() {
         <dl className={cn(chromeText.sm, 'm-0 grid grid-cols-[auto_1fr] gap-x-3 gap-y-1')}>
           <dt className="text-ink3">Number</dt>
           <dd className="m-0 text-end font-mono text-ink">{number || '—'}</dd>
+          {category && (
+            <>
+              <dt className="text-ink3">Category</dt>
+              <dd className="m-0 truncate text-end text-ink">{humanize(category)}</dd>
+            </>
+          )}
           <dt className="text-ink3">Assigned to</dt>
           <dd className="m-0 truncate text-end text-ink">
             {assigneeId ? (refs.get(assigneeId) ?? 'Someone') : 'Nobody yet'}
@@ -301,12 +308,6 @@ export default function TicketPage() {
         .join(' · ')}
       actions={
         <>
-          <RecordAutomationsButton
-            entity="Ticket"
-            recordId={id}
-            recordLabel={textOf(record, 'subject') || 'Ticket'}
-            record={record}
-          />
           {mayStep &&
             moves.map((move) => {
               const Icon = STEP_ICON[move.step];
@@ -339,6 +340,13 @@ export default function TicketPage() {
         </>
       }
     >
+      <RecordAutomationBar
+        entity="Ticket"
+        recordId={id}
+        recordLabel={textOf(record, 'subject')}
+        record={record}
+        className="mb-[var(--erp-section-gap,0.75rem)]"
+      />
       <SplitView
         inspectorTitle="Ticket details"
         inspector={inspector}

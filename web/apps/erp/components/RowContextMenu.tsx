@@ -12,6 +12,7 @@ import {
 } from 'lucide-react';
 import { chromeText, cn, focusRing, RADIUS_SHELL } from '@linearbits/sdk/ui';
 import type { ErpEntityAction, ErpRecord } from '@erp/kit/entity';
+import { useAutomationAccess } from './automationAccess';
 
 export interface RowContextMenuState {
   readonly record: ErpRecord;
@@ -82,6 +83,7 @@ export function RowContextMenu({
   readonly onDelete: (record: ErpRecord) => void;
   readonly onClose: () => void;
 }) {
+  const automationAccess = useAutomationAccess();
   const menuRef = useRef<HTMLDivElement>(null);
   const [pos, setPos] = useState<{ left: number; top: number } | null>(null);
 
@@ -171,7 +173,7 @@ export function RowContextMenu({
         ]
       : []),
     { id: 'copy-link', label: 'Copy link', icon: Link2Icon, onSelect: () => onCopyLink(record) },
-    ...(typeof record.id === 'string'
+    ...(typeof record.id === 'string' && automationAccess.any
       ? [
           {
             id: 'automations',

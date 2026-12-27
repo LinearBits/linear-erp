@@ -1,10 +1,4 @@
-import {
-  ClipboardListIcon,
-  PackageCheckIcon,
-  ShoppingCartIcon,
-  Table2Icon,
-  TruckIcon,
-} from 'lucide-react';
+import { ClipboardListIcon, PackageCheckIcon, ShoppingCartIcon, TruckIcon } from 'lucide-react';
 import { ErpPage } from '@erp/components/ErpPage';
 import { RefreshButton } from '@erp/components/RefreshButton';
 import { erpModulePath } from '@erp/erpPaths';
@@ -57,12 +51,6 @@ export default function PurchasingSettingsPage() {
       icon: PackageCheckIcon,
     });
   }
-  links.push({
-    to: `${erpModulePath('workflow', 'logic-studio')}?rule=purchasing.po_policy`,
-    label: 'Purchasing decision tables',
-    description: 'Edit PO spending thresholds, RFQ triggers and variance rules in Logic Studio.',
-    icon: Table2Icon,
-  });
 
   return (
     <ErpPage
@@ -74,7 +62,7 @@ export default function PurchasingSettingsPage() {
       actions={enabled && <RefreshButton loading={receiving.loading} onClick={refresh} />}
     >
       {enabled ? (
-        <BusinessSettingsLayout sections={SECTIONS} links={links}>
+        <BusinessSettingsLayout moduleId="purchasing" sections={SECTIONS} links={links}>
           <div id="receiving-policy" tabIndex={-1} className="scroll-mt-6">
             <RulesForm key={formKey} group={PURCHASING} />
           </div>

@@ -8,6 +8,7 @@ import { useErpCan, useErpCurrency } from '@erp/hooks/useErpSession';
 import { actionDoneText, ReasonRequired } from './entityActions';
 import { ErpFormError } from './ErpFormError';
 import { FieldValue } from './FieldValue';
+import { RecordAutomationBar } from './RecordAutomationBar';
 import { Sheet, SheetCancel } from './Sheet';
 
 interface Pending {
@@ -26,6 +27,7 @@ function errorText(err: unknown, fallback: string): string {
  */
 export function QuickActionSheet({
   record,
+  entity,
   onClose,
   title,
   subtitle,
@@ -40,6 +42,8 @@ export function QuickActionSheet({
 }: {
   /** The record on show; null closes the sheet. */
   readonly record: ErpRecord | null;
+  /** Its type: shows what acts on it. */
+  readonly entity: string;
   readonly onClose: () => void;
   readonly title: string;
   readonly subtitle?: string | undefined;
@@ -178,6 +182,7 @@ export function QuickActionSheet({
       {record && (
         <div className="flex flex-col gap-4">
           {error && <ErpFormError>{error}</ErpFormError>}
+          {!pending && <RecordAutomationBar entity={entity} record={record} recordLabel={title} />}
           {pending ? (
             <div className="flex flex-col gap-3">
               {pending.action.confirm && (

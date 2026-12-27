@@ -44,6 +44,7 @@ import { ErpFormError } from '@erp/components/ErpFormError';
 import { ErpPage } from '@erp/components/ErpPage';
 import { KpiRow, LoadFailed } from '@erp/components/HubParts';
 import { ErpSection, ErpStack, ErpToolbar } from '@erp/components/PageKit';
+import { RecordAutomationBar } from '@erp/components/RecordAutomationBar';
 import { RefreshButton } from '@erp/components/RefreshButton';
 import { Segments } from '@erp/components/Segments';
 import { ConfirmDialog } from '@erp/components/Sheet';
@@ -118,7 +119,7 @@ export default function CountReviewPage() {
   const lines = useErpResource(id ? `entity:StockCount:review-lines:${id}` : null, (signal) =>
     loadReviewLines(id, signal),
   );
-  // A count routed to an approval chain is decided in the Approvals inbox:
+  // A count with an approval request is decided in the Approvals inbox:
   // approving it here is refused.
   const chain = useErpResource(
     id ? `entity:ApprovalWorkflow:stock-count:${id}` : null,
@@ -182,8 +183,16 @@ export default function CountReviewPage() {
     setBusy(true);
     setError(null);
     try {
-      await callErpFunction(STEPS[step].fn, { stock_count_id: id });
+      const result = await callErpFunction<{
+        readonly status?: string;
+        readonly approval_note?: string;
+      }>(STEPS[step].fn, { stock_count_id: id });
       invalidateErpResources('entity:StockCount:');
+      if (result?.status === 'pending_approval') {
+        invalidateErpResources('entity:ApprovalWorkflow:');
+        toast.push(`Sent for approval. ${result.approval_note ?? ''}`.trim(), 'info');
+        return;
+      }
       if (step === 'approve') refreshStock();
       toast.push(STEPS[step].done, 'success');
       if (step === 'reopen' && can('stockcount:create')) void navigate(sheetPath);
@@ -238,7 +247,7 @@ export default function CountReviewPage() {
         <>
           {awaiting && chained && (
             <TextLink to={erpModulePath('operations', 'approvals')} size="sm">
-              Waiting for its approval chain: decide it in Approvals
+              Waiting for approval: decide it in Approvals
             </TextLink>
           )}
           {awaiting && !chained && can('stockcount:approve') && (
@@ -323,6 +332,14 @@ export default function CountReviewPage() {
               onRetry={count.reload}
             />
           ))}
+        {c && (
+          <RecordAutomationBar
+            entity="StockCount"
+            recordId={id}
+            recordLabel={str(c['count_number'])}
+            record={c}
+          />
+        )}
         {c && (
           <p
             ref={statusRef}

@@ -24,10 +24,12 @@ import { countOf, formatCount, formatMoney } from '@erp/kit/format';
 import { callErpFunction, listEntities } from '@erp-platform/api/client';
 import { useReviewResource } from '@erp/components/useReviewResource';
 import { useErpCan, useErpCurrency } from '@erp/hooks/useErpSession';
+import { ErpFormError } from '@erp/components/ErpFormError';
 import { ErpPage } from '@erp/components/ErpPage';
 import { ErpGrid, ErpStack, ErpSwitch, ErpToolbar, ViewToggle } from '@erp/components/PageKit';
 import { ReviewQueue } from '@erp/components/ReviewQueue';
 import { useScreenPref, useViewMode } from '@erp/hooks/useScreenPref';
+import { RecordAutomationBar } from '@erp/components/RecordAutomationBar';
 import { RefreshButton } from '@erp/components/RefreshButton';
 import { Monogram } from '@erp/components/CommerceBlocks';
 import { focusLanding } from '@erp/components/focusRescue';
@@ -143,11 +145,7 @@ function RequestCard({
           </>
         ) : null}
       </p>
-      {error && (
-        <p role="alert" className={cn(chromeText.xs, 'text-bad')}>
-          {error}
-        </p>
-      )}
+      {error && <ErpFormError>{error}</ErpFormError>}
       {mayDecide && !request.stale && (
         <>
           {rejecting && (
@@ -319,7 +317,14 @@ export default function TillApprovalsPage() {
       title="Till approvals"
       description="What cashiers asked a manager for at the till. Approving sends it to that till alone, for exactly the amount shown."
       actions={
-        <RefreshButton loading={requests.loading} onClick={reload} updatedAt={requests.updatedAt} />
+        <>
+          <RecordAutomationBar entity="Sale" />
+          <RefreshButton
+            loading={requests.loading}
+            onClick={reload}
+            updatedAt={requests.updatedAt}
+          />
+        </>
       }
     >
       <ErpStack>

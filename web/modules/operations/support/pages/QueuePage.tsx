@@ -32,6 +32,7 @@ import {
   type ViewToggleOption,
 } from '@erp/components/PageKit';
 import { useListCursor } from '@erp/components/pageKeys';
+import { RecordAutomationBar } from '@erp/components/RecordAutomationBar';
 import { RefreshButton } from '@erp/components/RefreshButton';
 import { Segments } from '@erp/components/Segments';
 import { StatTile } from '@erp/components/charts/StatParts';
@@ -184,14 +185,17 @@ export default function QueuePage() {
       title="Queue"
       description={`Open ${kind.label.toLowerCase()} by priority, the one closest to missing its resolution target first.`}
       actions={
-        <RefreshButton
-          loading={active.loading || done.loading}
-          onClick={() => {
-            active.reload();
-            done.reload();
-          }}
-          updatedAt={[active.updatedAt, done.updatedAt]}
-        />
+        <>
+          <RecordAutomationBar entity={entity} />
+          <RefreshButton
+            loading={active.loading || done.loading}
+            onClick={() => {
+              active.reload();
+              done.reload();
+            }}
+            updatedAt={[active.updatedAt, done.updatedAt]}
+          />
+        </>
       }
     >
       <ErpStack>

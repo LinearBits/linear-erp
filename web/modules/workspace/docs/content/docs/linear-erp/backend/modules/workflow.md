@@ -108,5 +108,8 @@ The module exposes one live, tenant-scoped, module-aware catalog and full depend
 Rules and workflows can be reached from several places:
 
 - **⌘K palette:** every workflow is listed, and so is every rule for users with `workflowlogic:view`. "New decision tree" opens the editor (`apps/erp/shell/PlatformPaletteSync.tsx`).
-- **Record pages:** the Automations button shows the workflows and rules linked to the record type. It also shows the rules that decided that record (`apps/erp/components/EntityAutomations.tsx`).
-- **Deep links:** `/erp/workflow/logic-studio?rule=<key>[&tab=…]` opens a rule, and `?new=tree` starts a decision tree.
+- **Record pages, lists and boards:** the Automations button (`apps/erp/components/RecordAutomationBar.tsx`) opens what acts on the record type: the rules at each moment, the workflows and the approval chains, each on or off, with the way to add one. For one record it also shows what rules decided about it and which workflows ran. Nothing is read before it is opened, and people who may see neither rules nor workflows do not get the button.
+- **Settings of an app:** "Rules and workflows" (`apps/erp/components/ModuleAutomationPanel.tsx`) shows the same for the whole app.
+- **A refusal:** when a rule refuses something, the message has a link to that rule for people who may see rules (`apps/erp/components/RuleRefusals.tsx`). The server names the rule in `error.details` as `rule` and `rule_title`.
+- **Approvals inbox:** each request names the chain, rule or workflow that asks for it. People who may approve changes of business rules see how many wait.
+- **Deep links:** `/erp/workflow/logic-studio?rule=<key>[&tab=…]` opens a rule. `?new=<place>` adds a rule before a record or an action (the places come from `GET logic/places`), and `?new=tree` starts a decision tree. `/erp/workflow?new=<RecordType>` starts a workflow for a record type, and `/erp/workflow/executions?record=<RecordType>&id=<id>` lists the runs of one record.

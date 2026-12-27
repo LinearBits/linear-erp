@@ -26,6 +26,7 @@ const answers: Record<string, unknown> = {
     description: 'The till will not start.',
     status: 'open',
     priority: 'high',
+    category: 'outage',
     opened_at: '2026-12-01T09:00:00Z',
   },
   [COMMENTS]: {
@@ -135,6 +136,11 @@ describe('TicketPage', () => {
     expect(times).toHaveLength(2);
     expect(times[1]?.getAttribute('dateTime')).toBe('2026-12-01T10:00:00.000Z');
     expect(screen.getByText(/^Updated/)).toBeTruthy();
+  });
+
+  it('says what the ticket is about', () => {
+    renderTicket();
+    expect(screen.getByText('Category').nextElementSibling?.textContent).toBe('Outage');
   });
 
   it('jumps to the reply box with r', () => {
