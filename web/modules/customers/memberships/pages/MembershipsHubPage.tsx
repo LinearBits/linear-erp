@@ -7,7 +7,7 @@ import {
   UserPlusIcon,
   UsersIcon,
 } from 'lucide-react';
-import { Btn, chromeText, cn, EmptyState, Skeleton, useToast } from '@linearbits/sdk/ui';
+import { Btn, EmptyState, Skeleton, useToast } from '@linearbits/sdk/ui';
 import { erpModulePath } from '@erp/erpPaths';
 import { addDays, isoDayOf, localDayStart, localIsoDay } from '@erp/kit/days';
 import type { ErpEntityField, ErpRecord } from '@erp/kit/entity';
@@ -42,7 +42,6 @@ const STATUSES = ['active', 'pending', 'suspended', 'inactive'] as const;
 type MemberStatus = (typeof STATUSES)[number];
 const NO_RECORDS: readonly ErpRecord[] = [];
 const NO_COUNTS: readonly number[] = [];
-const SAMPLE = 200;
 const HORIZON_DAYS = 30;
 const LAPSED_ROWS = 4;
 const LIST_ROWS = 8;
@@ -73,7 +72,7 @@ function dated(label: string, value: unknown, thisYear: string): ReactNode {
   ) : null;
 }
 
-async function loadMembers(monthStart: string, signal: AbortSignal) {
+async function loadMembers(monthStart: string, today: string, signal: AbortSignal) {
   const count = (filter: Record<string, unknown>) =>
     listEntities('Member', { filter, size: 1, fields: ['id'], signal }).then((p) => p.total);
   const tiers = await listEntities('MembershipTier', {
@@ -82,14 +81,23 @@ async function loadMembers(monthStart: string, signal: AbortSignal) {
     fields: ['id', 'name', 'discount_percent', 'points_required', 'status'],
     signal,
   });
-  const [active, pending, all, fresh, statusCounts, tierCounts] = await Promise.all([
+  // An end date is stored as its day at midnight UTC.
+  const midnight = (day: string) => `${day}T00:00:00Z`;
+  const active = (expires_at: Record<string, string>, sort: string, size: number) =>
     listEntities('Member', {
-      filter: { status: 'active' },
-      sort: '-created_at',
-      size: SAMPLE,
+      filter: { status: 'active', expires_at },
+      sort,
+      size,
       fields: MEMBER_FIELDS,
       signal,
-    }),
+    });
+  const [ending, late, pending, all, fresh, statusCounts, tierCounts] = await Promise.all([
+    active(
+      { $gte: midnight(today), $lt: midnight(addDays(today, HORIZON_DAYS + 1)) },
+      'expires_at',
+      LIST_ROWS,
+    ),
+    active({ $lt: midnight(today) }, '-expires_at', LAPSED_ROWS),
     listEntities('Member', {
       filter: { status: 'pending' },
       sort: '-created_at',
@@ -105,8 +113,9 @@ async function loadMembers(monthStart: string, signal: AbortSignal) {
   return {
     tiers: tiers.items,
     tierCounts,
-    active: active.items,
-    activeSampled: active.total > active.items.length,
+    active: [...ending.items, ...late.items],
+    endingTotal: ending.total,
+    lateTotal: late.total,
     pending: pending.items,
     total: all,
     fresh,
@@ -129,8 +138,8 @@ export default function MembershipsHubPage() {
   const thisYear = today.slice(0, 4);
   const monthStart = `${today.slice(0, 7)}-01`;
   const horizon = addDays(today, HORIZON_DAYS);
-  const data = useErpResource(`entity:Member:hub:${monthStart}`, (signal) =>
-    loadMembers(monthStart, signal),
+  const data = useErpResource(`entity:Member:hub:${today}`, (signal) =>
+    loadMembers(monthStart, today, signal),
   );
   const [busy, setBusy] = useState<ReadonlySet<string>>(() => new Set());
   const [keepPending, setKeepPending] = useState(false);
@@ -252,12 +261,12 @@ export default function MembershipsHubPage() {
                 />
                 <StatTile
                   label={`Ending in ${HORIZON_DAYS} days`}
-                  value={formatCount(ending.length)}
+                  value={formatCount(d.endingTotal)}
                   hint={
-                    late.length ? `${formatCount(late.length)} already past their date` : undefined
+                    d.lateTotal ? `${formatCount(d.lateTotal)} already past their date` : undefined
                   }
                   icon={CalendarClockIcon}
-                  tone={late.length > 0 ? 'bad' : ending.length > 0 ? 'warn' : 'neutral'}
+                  tone={d.lateTotal > 0 ? 'bad' : d.endingTotal > 0 ? 'warn' : 'neutral'}
                 />
                 <StatTile
                   label="Suspended"
@@ -278,7 +287,7 @@ export default function MembershipsHubPage() {
 
               <ErpSection
                 title={`Ending in the next ${HORIZON_DAYS} days`}
-                count={d ? ending.length + late.length : undefined}
+                count={d ? d.endingTotal + d.lateTotal : undefined}
                 description="Active memberships near their end date, and ones already past it."
                 landmark
                 bodyClassName="p-1.5"
@@ -300,7 +309,7 @@ export default function MembershipsHubPage() {
                   <MemberList
                     label="Memberships ending soon"
                     shown={Math.min(late.length, LAPSED_ROWS) + Math.min(ending.length, LIST_ROWS)}
-                    total={ending.length + late.length}
+                    total={d.endingTotal + d.lateTotal}
                   >
                     {late.slice(0, LAPSED_ROWS).map((row) => (
                       <MemberRow
@@ -319,11 +328,6 @@ export default function MembershipsHubPage() {
                       />
                     ))}
                   </MemberList>
-                )}
-                {d?.activeSampled && (
-                  <p className={cn(chromeText.xs, 'px-1.5 pt-1 text-ink3')}>
-                    {`Checked across the latest ${formatCount(SAMPLE)} active members.`}
-                  </p>
                 )}
               </ErpSection>
 

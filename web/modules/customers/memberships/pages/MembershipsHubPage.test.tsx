@@ -15,7 +15,8 @@ const hub = {
   ],
   tierCounts: [8, 3, 0],
   active: [],
-  activeSampled: false,
+  endingTotal: 0,
+  lateTotal: 0,
   pending: [{ id: 'm1', member_number: 'M-1', name: 'Ada', joined_at: '2026-11-20' }],
   total: 12,
   fresh: 2,
@@ -120,6 +121,36 @@ describe('MembershipsHubPage', () => {
     );
   });
 
+  it('finds the memberships that end among all active members, not only the newest', async () => {
+    const total = 340;
+    listEntities.mockImplementation(
+      (_entity: string, query: { filter?: object; size?: number }) => {
+        const ends = JSON.stringify(query.filter ?? {}).includes('expires_at');
+        return Promise.resolve({
+          items: ends && query.size !== 1 ? [{ id: 'old', status: 'active' }] : [],
+          total: ends ? total : 0,
+        });
+      },
+    );
+    renderHub();
+    const loaded = await loader.run?.(new AbortController().signal);
+    expect(loaded).toMatchObject({
+      active: [{ id: 'old' }, { id: 'old' }],
+      endingTotal: total,
+      lateTotal: total,
+    });
+    const today = localIsoDay();
+    for (const expires_at of [
+      { $gte: `${today}T00:00:00Z`, $lt: `${addDays(today, 31)}T00:00:00Z` },
+      { $lt: `${today}T00:00:00Z` },
+    ]) {
+      expect(listEntities).toHaveBeenCalledWith(
+        'Member',
+        expect.objectContaining({ filter: { status: 'active', expires_at } }),
+      );
+    }
+  });
+
   it('orders tiers by members or by level, and can leave empty tiers out', () => {
     render(
       <MemoryRouter>
@@ -206,6 +237,7 @@ describe('MembershipsHubPage', () => {
   it('dates memberships by their calendar day, with the full date on hover', () => {
     read.data = {
       ...hub,
+      lateTotal: 1,
       active: [{ id: 'm9', name: 'Bo', status: 'active', expires_at: '2020-01-04T23:30:00Z' }],
     };
     renderHub();

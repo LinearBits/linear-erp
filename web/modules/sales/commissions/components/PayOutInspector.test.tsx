@@ -36,6 +36,8 @@ function show(
         money={money}
         mayEdit
         withPayroll={withPayroll}
+        mayPay={() => true}
+        onPayOut={vi.fn()}
       />
     </MemoryRouter>,
   );
@@ -78,11 +80,13 @@ describe('PayOutInspector', () => {
   it('says payroll pays them, and offers no way to mark them paid, when the company chose that', () => {
     const owed = { data: { items: [] }, error: null, reload: vi.fn() };
     show(owed, [ROW]);
-    expect(screen.getByText(/^Mark entries paid in cash or by bank/)).toBeTruthy();
+    expect(screen.getByText(/^Pay out records all of somebody’s/)).toBeTruthy();
+    expect(screen.getByRole('button', { name: 'Pay out Ana Ruiz' })).toBeTruthy();
     cleanup();
     show(owed, [ROW], true);
     expect(screen.getByText(/^Payroll pays these/)).toBeTruthy();
-    expect(screen.queryByText(/^Mark entries paid/)).toBeNull();
+    expect(screen.queryByText(/^Pay out records/)).toBeNull();
+    expect(screen.queryByRole('button', { name: 'Pay out Ana Ruiz' })).toBeNull();
     cleanup();
     show(owed, [], true);
     expect(screen.getByText(/until a payroll run pays them/)).toBeTruthy();

@@ -208,10 +208,12 @@ export function useReturnRefund({
     done,
     approval,
     refund,
-    /** Adds a manager's token for `field`; returns every token for the retry. */
+    /** Adds a manager's token for `field` and closes the question; returns every token for the retry. */
     approve: (field: string, token: string): Tokens => {
       const next = { ...approvals, [field]: token };
       setApprovals(next);
+      setApproval(null);
+      setError(null);
       return next;
     },
     /** Another return: the summary and error go. */

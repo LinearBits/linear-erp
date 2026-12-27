@@ -1,6 +1,6 @@
 import { useMemo } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
-import { chromeText, cn, focusRing } from '@linearbits/sdk/ui';
+import { Btn, chromeText, cn, focusRing } from '@linearbits/sdk/ui';
 import { erpModulePath } from '@erp/erpPaths';
 import { countOf, formatCount, formatPercent } from '@erp/kit/format';
 import { useScreenPref } from '@erp/hooks/useScreenPref';
@@ -235,7 +235,16 @@ export function LeaderboardTable({ rows, names, money, payout }: LeaderboardProp
  * Approved, unpaid commission per employee. A negative balance is not a
  * payment: it is said as what comes off the employee's next payout.
  */
-export function OwedList({ rows, names, money }: BoardProps) {
+export function OwedList({
+  rows,
+  names,
+  money,
+  mayPay,
+  onPayOut,
+}: BoardProps & {
+  readonly mayPay: (employeeId: string) => boolean;
+  readonly onPayOut: (employeeId: string) => void;
+}) {
   return (
     <ul aria-label="Approved commission by employee" className="m-0 flex list-none flex-col p-0">
       {rows.map((row) => {
@@ -253,6 +262,16 @@ export function OwedList({ rows, names, money }: BoardProps) {
             >
               {owes ? `${money(-row.approved)} off next payout` : money(row.approved)}
             </span>
+            {mayPay(row.employeeId) && (
+              <Btn
+                size="xs"
+                variant="ghost"
+                aria-label={`Pay out ${name}`}
+                onClick={() => onPayOut(row.employeeId)}
+              >
+                Pay out
+              </Btn>
+            )}
           </li>
         );
       })}

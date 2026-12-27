@@ -99,6 +99,7 @@ func (s *DefaultService) createSaleRecordTyped(
 // whole sale rolls back. A resumed sale finds its existing claims and does not
 // claim again.
 func (s *DefaultService) claimAppliedPromotions(ctx context.Context, repo plugincaps.CRUDPort, p saleParams) error {
+	ctx = withSoldAt(ctx, p.QueuedAt)
 	entries := appliedPromotionEntries(p.AppliedPromos)
 	// Lock promotion rows in one global order so two sales claiming the same
 	// promotions cannot deadlock.
