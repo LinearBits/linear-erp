@@ -4,6 +4,7 @@ import { defineModule } from '@linearbits/sdk';
 import { APPOINTMENT_ACTIONS } from './lib/actions';
 import { CANCELLATION_STATUS } from './lib/cancellation';
 import { APPOINTMENT_STATUS } from './lib/statuses';
+import { DURATION_OPTIONS, SERVICE_CATEGORY_OPTIONS } from './lib/formChoices';
 
 const SERVICE_STATUS = [
   { value: 'active', label: 'Active', tone: 'good' },
@@ -57,6 +58,7 @@ export default defineModule({
       statusTabs: ['draft', 'scheduled', 'confirmed', 'completed', 'cancelled', 'no_show'],
       initialStatus: '',
       actions: APPOINTMENT_ACTIONS,
+      loadPresets: () => import('./lib/bookingPresets').then((m) => m.APPOINTMENT_PRESETS),
       fields: [
         {
           key: 'appointment_start',
@@ -92,13 +94,20 @@ export default defineModule({
           hint: 'Confirm, cancel and no-show are steps on the appointment.',
         },
         { key: 'name', label: 'Title', type: 'text', column: false, placeholder: 'e.g. Fitting' },
-        { key: 'contact_phone', label: 'Phone', type: 'phone', column: false },
+        {
+          key: 'contact_phone',
+          label: 'Phone',
+          type: 'phone',
+          column: false,
+          placeholder: '+1 555 010 0199',
+        },
         {
           key: 'invitee_email',
           label: 'Email',
           type: 'email',
           column: false,
           hint: 'Where confirmations and reminders go. Leave empty to use the customer’s own address.',
+          placeholder: 'lina@example.com',
         },
         {
           key: 'booked_online',
@@ -108,7 +117,13 @@ export default defineModule({
           readOnly: true,
           hint: 'The customer made it on your booking page.',
         },
-        { key: 'description', label: 'Notes', type: 'longtext', column: false },
+        {
+          key: 'description',
+          label: 'Notes',
+          type: 'longtext',
+          column: false,
+          placeholder: 'First visit. Allergic to nuts.',
+        },
         {
           key: 'cancellation_reason',
           label: 'Cancellation reason',
@@ -139,6 +154,7 @@ export default defineModule({
           type: 'money',
           column: false,
           hint: 'Leave empty for the service’s price. A priced booking is billed when it is completed.',
+          placeholder: '80',
         },
         {
           key: 'invoice_id',
@@ -172,8 +188,18 @@ export default defineModule({
       allowEdit: true,
       statusTabs: ['active', 'inactive'],
       initialStatus: 'active',
+      loadStarterTemplates: () =>
+        import('./lib/bookingPresets').then((m) => m.BOOKING_SERVICE_STARTERS),
+      loadPresets: () => import('./lib/bookingPresets').then((m) => m.BOOKING_SERVICE_PRESETS),
       fields: [
-        { key: 'name', label: 'Service', type: 'text', required: true, column: true },
+        {
+          key: 'name',
+          label: 'Service',
+          type: 'text',
+          required: true,
+          column: true,
+          placeholder: 'Haircut',
+        },
         {
           key: 'duration_minutes',
           label: 'Minutes',
@@ -181,8 +207,16 @@ export default defineModule({
           required: true,
           column: true,
           defaultValue: 30,
+          suggestions: DURATION_OPTIONS,
         },
-        { key: 'price', label: 'Price', type: 'money', column: true, defaultValue: 0 },
+        {
+          key: 'price',
+          label: 'Price',
+          type: 'money',
+          column: true,
+          defaultValue: 0,
+          placeholder: '45',
+        },
         {
           key: 'product_id',
           label: 'Billed as product',
@@ -198,8 +232,16 @@ export default defineModule({
           column: true,
           defaultValue: 1,
           hint: 'How many bookings the service takes in the same slot.',
+          placeholder: '1',
         },
-        { key: 'category', label: 'Category', type: 'text', column: true },
+        {
+          key: 'category',
+          label: 'Category',
+          type: 'text',
+          column: true,
+          placeholder: 'Hair and beauty',
+          suggestions: SERVICE_CATEGORY_OPTIONS,
+        },
         {
           key: 'status',
           label: 'Status',
@@ -209,7 +251,13 @@ export default defineModule({
           defaultValue: 'active',
           options: SERVICE_STATUS,
         },
-        { key: 'description', label: 'Description', type: 'longtext', column: false },
+        {
+          key: 'description',
+          label: 'Description',
+          type: 'longtext',
+          column: false,
+          placeholder: 'What is included, and what to bring or prepare.',
+        },
       ],
     }),
   ],

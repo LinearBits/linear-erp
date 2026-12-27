@@ -1,0 +1,76 @@
+import { defineEntitySurface } from '@erp/kit/entity';
+import { ISO_CURRENCY_OPTIONS } from '@erp/kit/formDefaults';
+
+/** What was agreed with a supplier, and until when: `VendorContract`. */
+export const supplierContractsSurface = defineEntitySurface({
+  id: 'contracts',
+  entity: 'VendorContract',
+  title: 'Supplier contracts',
+  noun: 'Supplier contract',
+  description: 'Agreed supplier terms: dates and minimum order commitments.',
+  resource: 'vendorcontracts',
+  titleField: 'contract_number',
+  defaultSort: '-created_at',
+  searchFields: ['contract_number', 'name', 'description'],
+  allowCreate: true,
+  allowEdit: true,
+  loadPresets: () => import('../lib/supplierPresets').then((m) => m.SUPPLIER_CONTRACT_PRESETS),
+  fields: [
+    {
+      key: 'contract_number',
+      label: 'Contract',
+      type: 'text',
+      required: true,
+      column: true,
+      placeholder: 'SC-2026-007',
+    },
+    {
+      key: 'vendor_id',
+      label: 'Supplier',
+      type: 'ref',
+      refEntity: 'Vendor',
+      required: true,
+      column: true,
+    },
+    {
+      key: 'status',
+      label: 'Status',
+      type: 'enum',
+      required: true,
+      column: true,
+      defaultValue: 'draft',
+      options: [
+        { value: 'draft', label: 'Draft' },
+        { value: 'active', label: 'Active', tone: 'good' },
+        { value: 'expired', label: 'Expired', tone: 'warn' },
+        { value: 'terminated', label: 'Terminated', tone: 'bad' },
+      ],
+    },
+    { key: 'start_date', label: 'Starts', type: 'date', column: true, defaultFrom: 'today' },
+    { key: 'end_date', label: 'Ends', type: 'date', column: true },
+    {
+      key: 'minimum_order_amount',
+      label: 'Minimum order',
+      type: 'money',
+      column: true,
+      defaultValue: 0,
+      placeholder: '1000',
+    },
+    {
+      key: 'currency',
+      label: 'Currency',
+      type: 'text',
+      column: false,
+      defaultFrom: 'companyCurrency',
+      suggestions: ISO_CURRENCY_OPTIONS,
+      placeholder: 'USD',
+    },
+    {
+      key: 'description',
+      label: 'Description',
+      type: 'longtext',
+      column: false,
+      placeholder: 'Goods and prices, delivery time, and how to renew or end it.',
+    },
+  ],
+});

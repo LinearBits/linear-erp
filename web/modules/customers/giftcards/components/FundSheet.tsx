@@ -288,6 +288,7 @@ export function FundSheet({
               ) : (
                 <Field label="Payment reference" hint="Optional: the card slip or transfer number.">
                   <TextInput
+                    placeholder="TRF-20418"
                     value={form.reference}
                     autoComplete="off"
                     onChange={(e) => set('reference', e.target.value)}

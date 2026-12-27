@@ -3,6 +3,7 @@ import { defineEntitySurface } from '@erp/kit/entity';
 import { defineModule } from '@linearbits/sdk';
 import { ENTRY_ACTIONS } from './lib/entryActions';
 import { EARN_ON, ENTRY_STATUSES, ENTRY_TYPES, PAID_FROM, SALES_CHANNELS } from './lib/statuses';
+import { COMMISSION_REASON_OPTIONS } from './lib/formChoices';
 
 /**
  * Commissions (linear-erp `domains/commissions`). Till sales, invoices, returns
@@ -42,6 +43,7 @@ export default defineModule({
       actions: ENTRY_ACTIONS,
       allowCreate: true,
       allowEdit: true,
+      loadPresets: () => import('./lib/commissionPresets').then((m) => m.COMMISSION_ENTRY_PRESETS),
       fields: [
         {
           key: 'employee_id',
@@ -84,6 +86,7 @@ export default defineModule({
           column: true,
           editableIn: ['pending'],
           hint: 'Enter a negative amount to take back commission paid in error. Zero is not an adjustment.',
+          placeholder: '-25',
         },
         {
           key: 'status',
@@ -102,6 +105,8 @@ export default defineModule({
           required: true,
           column: false,
           hint: 'Every entry entered by hand is an adjustment and needs a reason, such as the overpayment a negative amount corrects.',
+          placeholder: 'Sale rung up under another person',
+          suggestions: COMMISSION_REASON_OPTIONS,
         },
         {
           key: 'credit_note_id',
@@ -119,8 +124,20 @@ export default defineModule({
           readOnly: true,
           options: EARN_ON,
         },
-        { key: 'name', label: 'Entry', type: 'text', column: false },
-        { key: 'description', label: 'Notes', type: 'longtext', column: false },
+        {
+          key: 'name',
+          label: 'Entry',
+          type: 'text',
+          column: false,
+          placeholder: 'Correction for March',
+        },
+        {
+          key: 'description',
+          label: 'Notes',
+          type: 'longtext',
+          column: false,
+          placeholder: 'Sale number, date and who agreed.',
+        },
         {
           key: 'commission_base',
           label: 'Commission base',
@@ -177,8 +194,16 @@ export default defineModule({
       statusTabs: ['draft', 'active', 'inactive'],
       allowCreate: true,
       allowEdit: true,
+      loadPresets: () => import('./lib/commissionPresets').then((m) => m.COMMISSION_RULE_PRESETS),
       fields: [
-        { key: 'name', label: 'Rule', type: 'text', required: true, column: true },
+        {
+          key: 'name',
+          label: 'Rule',
+          type: 'text',
+          required: true,
+          column: true,
+          placeholder: 'Till sales commission',
+        },
         { key: 'role_id', label: 'Role', type: 'ref', refEntity: 'Role', column: true },
         {
           key: 'commission_type',
@@ -200,6 +225,7 @@ export default defineModule({
           column: true,
           defaultValue: 0,
           hint: 'A percent for percent of sale, an amount per sale or invoice for fixed amount. Tiered rules evaluate through the commissions.calculate decision table in Workflows.',
+          placeholder: '2.5',
         },
         {
           key: 'effective_from',
@@ -238,7 +264,13 @@ export default defineModule({
           options: EARN_ON,
           hint: 'For invoices that name a salesperson. Left blank, invoices earn nothing by this rule. A till sale earns at checkout, and the invoice made from it earns nothing more.',
         },
-        { key: 'description', label: 'Description', type: 'longtext', column: false },
+        {
+          key: 'description',
+          label: 'Description',
+          type: 'longtext',
+          column: false,
+          placeholder: 'Who earns it, on which sales, and when it is paid.',
+        },
       ],
     }),
   ],

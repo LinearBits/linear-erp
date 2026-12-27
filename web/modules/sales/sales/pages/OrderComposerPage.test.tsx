@@ -1,8 +1,9 @@
 /** @vitest-environment happy-dom */
-import { fireEvent, render, screen, waitFor } from '@testing-library/react';
+import { cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react';
 import type { ReactNode } from 'react';
 import { MemoryRouter } from 'react-router-dom';
 import { afterEach, describe, expect, it, vi } from 'vitest';
+import { resetTemplateLibrariesForTests, templateLibrary } from '@/lib/templates';
 import OrderComposerPage from './OrderComposerPage';
 
 const { createEntity } = vi.hoisted(() => ({
@@ -80,6 +81,7 @@ vi.mock('@erp/hooks/useErpSession', () => ({
   useErpCompany: () => ({ id: 'company', currency: 'USD' }),
   useErpCurrency: () => 'USD',
 }));
+vi.mock('@erp/hooks/useRefLabels', () => ({ useRefLabels: () => new Map() }));
 vi.mock('@erp/components/RefPicker', () => ({
   RefPicker: ({
     entity,
@@ -134,8 +136,81 @@ afterEach(() => {
   createEntity.mockClear();
   updateEntity.mockClear();
   saved.record = null;
+  localStorage.clear();
+  resetTemplateLibrariesForTests();
   callErpFunction.mockClear();
   can.mockImplementation(() => true);
+});
+
+describe('templates of a sales document', () => {
+  const pick = (name: string) => fireEvent.click(screen.getByRole('button', { name }));
+
+  it('starts an invoice with its line in words, and keeps what was typed', async () => {
+    renderComposer('/erp/sales/compose?type=invoice');
+    fireEvent.change(screen.getByLabelText('Notes'), { target: { value: 'Thank you' } });
+    pick('Deposit invoice');
+    expect(screen.getByLabelText<HTMLInputElement>(/^Description/).value).toBe(
+      'Deposit to book the work',
+    );
+    expect(screen.getByLabelText<HTMLTextAreaElement>('Notes').value).toBe('Thank you');
+    expect(screen.getByText(/Kept what you typed in Notes/)).toBeTruthy();
+    fireEvent.change(screen.getByLabelText('Unit price'), { target: { value: '250' } });
+    fireEvent.click(screen.getByRole('button', { name: 'Create invoice' }));
+    await waitFor(() => expect(createEntity).toHaveBeenCalledOnce());
+    expect(createEntity.mock.lastCall?.[1]).toMatchObject({
+      customer_id: 'customer',
+      payment_terms: 'immediate',
+      notes: 'Thank you',
+      items: [{ description: 'Deposit to book the work', quantity: 1, unit_price: 250 }],
+    });
+  });
+
+  it('switches to the document a template is for', () => {
+    renderComposer('/erp/sales/compose?type=invoice');
+    fireEvent.click(screen.getByRole('button', { name: /^See all/ }));
+    fireEvent.click(screen.getByRole('button', { name: 'Wholesale order' }));
+    expect(screen.getByLabelText<HTMLSelectElement>('Document type').value).toBe('SalesOrder');
+    expect(screen.getByLabelText<HTMLSelectElement>('Payment terms').value).toBe('net_30');
+  });
+
+  it('leaves out documents the role cannot create', () => {
+    can.mockImplementation((permission: string) => permission === 'invoices:create');
+    renderComposer('/erp/sales/compose?type=invoice');
+    fireEvent.click(screen.getByRole('button', { name: /^See all/ }));
+    expect(screen.queryByRole('button', { name: 'Wholesale order' })).toBeNull();
+    expect(screen.getByRole('button', { name: 'Training session' })).toBeTruthy();
+  });
+
+  it('keeps the lines and terms without prices, and brings a product back at today’s price', async () => {
+    renderComposer('/erp/sales/compose?type=quote');
+    fireEvent.change(screen.getByRole('combobox', { name: 'Product' }), {
+      target: { value: 'product' },
+    });
+    await waitFor(() =>
+      expect(screen.getByLabelText<HTMLInputElement>('Unit price').value).toBe('11'),
+    );
+    fireEvent.change(screen.getByLabelText('Unit price'), { target: { value: '7' } });
+    fireEvent.change(screen.getByLabelText('Terms'), { target: { value: 'Pay on delivery' } });
+    fireEvent.click(screen.getByRole('button', { name: 'Save as template (whole quotation)' }));
+    fireEvent.change(screen.getByRole('textbox', { name: /^Name/ }), {
+      target: { value: 'Usual shirt' },
+    });
+    fireEvent.click(screen.getByRole('button', { name: 'Save template' }));
+    const [own] = templateLibrary('erp', 'order-composer').getState().items;
+    expect(own?.payload).toEqual({
+      kinds: ['Quotation', 'SalesOrder', 'Invoice'],
+      terms: 'Pay on delivery',
+      lines: [{ productId: 'product', productName: 'Shirt', quantity: 1 }],
+    });
+
+    cleanup();
+    renderComposer('/erp/sales/compose?type=quote');
+    pick('Usual shirt');
+    await waitFor(() =>
+      expect(screen.getByLabelText<HTMLInputElement>('Unit price').value).toBe('11'),
+    );
+    expect(screen.getByLabelText<HTMLTextAreaElement>('Terms').value).toBe('Pay on delivery');
+  });
 });
 
 describe('OrderComposerPage', () => {

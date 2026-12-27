@@ -100,6 +100,7 @@ export function TableFloorPanel({
       <div className="flex flex-col gap-4">
         <Field label="Guests">
           <TextInput
+            placeholder="4"
             inputMode="numeric"
             value={guestCount}
             onChange={(e) => setGuestCount(e.target.value)}

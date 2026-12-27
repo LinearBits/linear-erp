@@ -112,6 +112,7 @@ export function PointsSimulatorSheet({
         <div className="grid grid-cols-2 gap-3">
           <Field label="Purchase amount" required>
             <TextInput
+              placeholder="80.00"
               type="number"
               inputMode="decimal"
               min="0"

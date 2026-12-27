@@ -89,7 +89,7 @@ const sent = (name: string) => mocks.calls.find(([n]) => n === name)?.[1];
 
 function spread() {
   type(/^Date/, '2026-01-31');
-  click('Spread a Prepaid');
+  click('Spread a prepaid cost');
   type('Total paid', '1000');
   type('Over how many months', '3');
   click('Work out the parts');
@@ -103,6 +103,21 @@ describe('a journal that acts by itself', () => {
     mocks.refused.clear();
   });
   afterEach(cleanup);
+
+  it('takes the parts of a spread away with its template, and keeps a typed line', () => {
+    open();
+    spread();
+    type('Line 1 debit', '90');
+    click('Accrued expense');
+    expect(field('Line 1 debit').value).toBe('90');
+    expect(field('Line 2 credit').value).toBe('');
+    expect(field('Line 3 memo').value).toBe('Owed to the supplier');
+    expect(screen.queryByLabelText('Total paid')).toBeNull();
+    expect(screen.queryByText(/The last copy is for/)).toBeNull();
+    expect(field('Description').value).toBe('Accrued expense for January 2026');
+    type(/^Date/, '2026-02-28');
+    expect(field('Description').value).toBe('Accrued expense for February 2026');
+  });
 
   it('saves the reversal day and the repeat of a spread cost before it posts', async () => {
     open();

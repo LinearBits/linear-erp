@@ -7,6 +7,7 @@ import {
   GraduationCapIcon,
   NetworkIcon,
   PencilIcon,
+  ScrollTextIcon,
   StarIcon,
   UserRoundIcon,
 } from 'lucide-react';
@@ -239,6 +240,15 @@ function Profile({ id }: { readonly id: string }) {
           >
             Org chart
           </ButtonLink>
+          {record && !isErased(record) && on('templates') && can('templates:view') && (
+            <ButtonLink
+              to={`${erpModulePath('templates', 'letters')}?employee=${encodeURIComponent(id)}`}
+              variant="quiet"
+              icon={<ScrollTextIcon className="size-3.5" />}
+            >
+              Write a letter
+            </ButtonLink>
+          )}
           <PrivacyRequestLink kind="employee" id={id} record={record} />
           {record && !isErased(record) && (
             <EmployeeAccessActions

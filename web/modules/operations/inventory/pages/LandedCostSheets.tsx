@@ -318,6 +318,7 @@ export function AllocateSheet({
               hint="The carrier’s or customs bill, if you have it. A later credit on that bill is then booked correctly."
             >
               <TextInput
+                placeholder="FR-88120"
                 value={draft.reference}
                 maxLength={200}
                 onChange={(e) => setDraft((d) => ({ ...d, reference: e.target.value }))}

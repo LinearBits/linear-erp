@@ -112,6 +112,7 @@ export function DeliveryAddress({
         }
       >
         <TextArea
+          placeholder="12 Harbor Street, receiving dock at the back"
           name="delivery_address"
           rows={2}
           value={value.address}

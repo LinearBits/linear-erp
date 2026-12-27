@@ -231,8 +231,16 @@ export const bankRulesSurface = defineEntitySurface({
   allowEdit: true,
   allowDelete: true,
   invalidates: ['fn:getBankReconciliation:'],
+  loadPresets: () => import('../lib/ledgerPresets').then((m) => m.BANK_RULE_PRESETS),
   fields: [
-    { key: 'name', label: 'Name', type: 'text', required: true, column: true },
+    {
+      key: 'name',
+      label: 'Name',
+      type: 'text',
+      required: true,
+      column: true,
+      placeholder: 'Monthly bank fee',
+    },
     {
       key: 'match_text',
       label: 'When the line says',
@@ -276,6 +284,7 @@ export const bankRulesSurface = defineEntitySurface({
       label: 'Description in the books',
       type: 'text',
       hint: 'The bank’s own text is used otherwise.',
+      placeholder: 'Monthly bank fee',
     },
     { key: 'is_active', label: 'Active', type: 'boolean', column: true, defaultValue: true },
   ],

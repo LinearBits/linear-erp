@@ -160,6 +160,7 @@ vi.mock('@erp-platform/api/useErpResource', () => ({
 vi.mock('@erp-platform/api/client', () => ({ callErpFunction: call }));
 vi.mock('@erp/hooks/useErpSession', () => ({
   useErpCurrency: () => 'USD',
+  useErpCompany: () => ({ id: 'co-1', name: 'Nile Home Store', currency: 'USD' }),
   useErpCan: () => (permission: string) => state.permissions.has(permission),
 }));
 vi.mock('@erp/components/ErpPage', () => ({
@@ -300,6 +301,24 @@ describe('CollectionsPage', () => {
       }),
     );
     await waitFor(() => expect(screen.queryByRole('button', { name: 'Send email' })).toBeNull());
+  });
+
+  it('sends the tone you choose', async () => {
+    show();
+    fireEvent.click(screen.getByText('Cairo Bakery'));
+    fireEvent.click(screen.getByRole('button', { name: 'Send reminder' }));
+    const message = () => screen.getByLabelText<HTMLTextAreaElement>(/^Message/).value;
+    expect(message()).toBe('Hello Cairo Bakery');
+    fireEvent.click(screen.getByRole('button', { name: 'Formal' }));
+    expect(message()).toMatch(/^Dear Cairo Bakery,/);
+    expect(message()).toContain('€90.00 remains unpaid, and the oldest invoice is 20 days overdue');
+    expect(message()).toMatch(/Nile Home Store$/);
+    fireEvent.click(screen.getByRole('button', { name: 'Send email' }));
+    await waitFor(() => expect(call).toHaveBeenCalled());
+    const [name, sent] = call.mock.calls.at(-1) as [string, Record<string, string>];
+    expect(name).toBe('sendCollectionNotice');
+    expect(sent).toMatchObject({ stage: 'second_notice', to: 'ap@bakery.example' });
+    expect(`${sent['subject']}${sent['message']}`).not.toMatch(/\{\{|\[\[/);
   });
 
   it('keeps the reminder on screen when it is refused, and does not send without email', async () => {

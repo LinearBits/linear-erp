@@ -19,8 +19,16 @@ export const salaryComponentsSurface = defineEntitySurface({
   allowCreate: true,
   allowEdit: true,
   allowDelete: true,
+  loadPresets: () => import('../lib/payrollPresets').then((m) => m.SALARY_COMPONENT_PRESETS),
   fields: [
-    { key: 'name', label: 'Component', type: 'text', required: true, column: true },
+    {
+      key: 'name',
+      label: 'Component',
+      type: 'text',
+      required: true,
+      column: true,
+      placeholder: 'Transport allowance',
+    },
     {
       key: 'component_type',
       label: 'Type',
@@ -60,6 +68,7 @@ export const salaryComponentsSurface = defineEntitySurface({
       type: 'money',
       column: true,
       hint: 'For a fixed amount.',
+      placeholder: '150',
     },
     {
       key: 'rate',
@@ -67,6 +76,7 @@ export const salaryComponentsSurface = defineEntitySurface({
       type: 'percent',
       column: true,
       hint: 'For a % of base salary.',
+      placeholder: '11',
     },
     {
       key: 'applies_to',
@@ -102,6 +112,7 @@ export const salaryComponentsSurface = defineEntitySurface({
       type: 'money',
       column: false,
       hint: 'A rate applies to at most this much pay a month. Blank: no ceiling.',
+      placeholder: '12000',
     },
     {
       key: 'is_taxable',
@@ -125,7 +136,13 @@ export const salaryComponentsSurface = defineEntitySurface({
       column: false,
       hint: 'Earnings only: part of the pay that unused leave and end of service are worked out from.',
     },
-    { key: 'description', label: 'Description', type: 'longtext', column: false },
+    {
+      key: 'description',
+      label: 'Description',
+      type: 'longtext',
+      column: false,
+      placeholder: 'Who gets it, and since when.',
+    },
   ],
 });
 
@@ -142,6 +159,7 @@ export const salaryAssignmentsSurface = defineEntitySurface({
   allowCreate: true,
   allowEdit: true,
   allowDelete: true,
+  loadPresets: () => import('../lib/payrollPresets').then((m) => m.SALARY_ASSIGNMENT_PRESETS),
   fields: [
     {
       key: 'employee_id',
@@ -166,6 +184,7 @@ export const salaryAssignmentsSurface = defineEntitySurface({
       type: 'money',
       column: true,
       hint: 'Blank: the component amount.',
+      placeholder: '150',
     },
     {
       key: 'rate',
@@ -173,6 +192,7 @@ export const salaryAssignmentsSurface = defineEntitySurface({
       type: 'percent',
       column: true,
       hint: 'Blank: the component rate.',
+      placeholder: '11',
     },
     {
       key: 'starts_on',
@@ -188,7 +208,13 @@ export const salaryAssignmentsSurface = defineEntitySurface({
       column: true,
       hint: 'Blank: it goes on until you end it.',
     },
-    { key: 'notes', label: 'Notes', type: 'longtext', column: false },
+    {
+      key: 'notes',
+      label: 'Notes',
+      type: 'longtext',
+      column: false,
+      placeholder: 'Agreed in the yearly review.',
+    },
     { key: 'created_at', label: 'Assigned', type: 'datetime', column: true, readOnly: true },
   ],
 });
@@ -206,14 +232,23 @@ export const taxBracketsSurface = defineEntitySurface({
   allowCreate: true,
   allowEdit: true,
   allowDelete: true,
+  loadPresets: () => import('../lib/payrollPresets').then((m) => m.TAX_BRACKET_PRESETS),
   fields: [
-    { key: 'name', label: 'Band', type: 'text', required: true, column: true },
+    {
+      key: 'name',
+      label: 'Band',
+      type: 'text',
+      required: true,
+      column: true,
+      placeholder: 'Second band',
+    },
     {
       key: 'up_to',
       label: 'Up to (annual)',
       type: 'money',
       column: true,
       hint: 'Blank on the top band.',
+      placeholder: '40000',
     },
     {
       key: 'rate',
@@ -222,9 +257,16 @@ export const taxBracketsSurface = defineEntitySurface({
       required: true,
       column: true,
       defaultValue: 0,
+      placeholder: '10',
     },
-    { key: 'sort_order', label: 'Order', type: 'integer', column: true },
+    { key: 'sort_order', label: 'Order', type: 'integer', column: true, placeholder: '2' },
     { key: 'is_active', label: 'Active', type: 'boolean', column: true, defaultValue: true },
-    { key: 'description', label: 'Description', type: 'longtext', column: false },
+    {
+      key: 'description',
+      label: 'Description',
+      type: 'longtext',
+      column: false,
+      placeholder: 'The law or notice this band comes from.',
+    },
   ],
 });

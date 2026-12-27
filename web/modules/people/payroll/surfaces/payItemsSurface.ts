@@ -75,29 +75,7 @@ export const payItemsSurface = defineEntitySurface({
   allowDelete: true,
   deletableIn: DRAFT,
   actions: PAY_ITEM_ACTIONS,
-  presets: [
-    {
-      id: 'bonus',
-      label: 'Bonus',
-      values: { name: 'Bonus', kind: 'earning', is_taxable: true, books_to: 'expense' },
-    },
-    {
-      id: 'refund',
-      label: 'Money they spent for us',
-      values: { name: 'Expense refund', kind: 'earning', is_taxable: false, books_to: 'expense' },
-    },
-    {
-      id: 'penalty',
-      label: 'Penalty',
-      values: { name: 'Penalty', kind: 'deduction', is_taxable: false, books_to: 'expense' },
-    },
-    {
-      id: 'paid-over',
-      label: 'Paid over to someone else',
-      description: 'A court order or a union fee.',
-      values: { name: 'Court order', kind: 'deduction', is_taxable: false, books_to: 'withheld' },
-    },
-  ],
+  loadPresets: () => import('../lib/payrollPresets').then((m) => m.PAY_ITEM_PRESETS),
   fields: [
     {
       key: 'name',
@@ -135,6 +113,7 @@ export const payItemsSurface = defineEntitySurface({
       required: true,
       column: true,
       editableIn: DRAFT,
+      placeholder: '250',
     },
     {
       key: 'effective_date',
@@ -192,6 +171,7 @@ export const payItemsSurface = defineEntitySurface({
       type: 'longtext',
       column: false,
       editableIn: DRAFT,
+      placeholder: 'Who agreed to it, and when.',
     },
     {
       key: 'paid_in_run_id',

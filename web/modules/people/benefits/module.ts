@@ -4,7 +4,6 @@ import { localIsoDay } from '@erp/kit/days';
 import { defineEntitySurface, type ErpRecord } from '@erp/kit/entity';
 import { defineModule } from '@linearbits/sdk';
 import { callErpFunction } from '@erp-platform/api/client';
-import { BENEFIT_PLAN_PRESETS, BENEFIT_PLAN_STARTERS } from './lib/benefitPresets';
 
 /** Coverage ends on the company's today, or on its start date when it has not started yet. */
 function endCoverage(record: ErpRecord, input: { readonly reason?: string | undefined }) {
@@ -54,8 +53,9 @@ export default defineModule({
       allowCreate: true,
       allowEdit: true,
       statusTabs: ['active', 'draft', 'retired'],
-      presets: BENEFIT_PLAN_PRESETS,
-      starterTemplates: BENEFIT_PLAN_STARTERS,
+      loadPresets: () => import('./lib/benefitPresets').then((m) => m.BENEFIT_PLAN_PRESETS),
+      loadStarterTemplates: () =>
+        import('./lib/benefitPresets').then((m) => m.BENEFIT_PLAN_STARTERS),
       actions: [
         {
           id: 'activate',
@@ -76,8 +76,22 @@ export default defineModule({
         },
       ],
       fields: [
-        { key: 'plan_code', label: 'Code', type: 'text', required: true, column: true },
-        { key: 'name', label: 'Plan', type: 'text', required: true, column: true },
+        {
+          key: 'plan_code',
+          label: 'Code',
+          type: 'text',
+          required: true,
+          column: true,
+          placeholder: 'MED-STD',
+        },
+        {
+          key: 'name',
+          label: 'Plan',
+          type: 'text',
+          required: true,
+          column: true,
+          placeholder: 'Medical insurance',
+        },
         {
           key: 'plan_type',
           label: 'Type',
@@ -94,13 +108,20 @@ export default defineModule({
             { value: 'wellness', label: 'Wellness' },
           ],
         },
-        { key: 'provider_name', label: 'Provider', type: 'text', column: true },
+        {
+          key: 'provider_name',
+          label: 'Provider',
+          type: 'text',
+          column: true,
+          placeholder: 'Northwind Insurance',
+        },
         {
           key: 'employee_cost',
           label: 'Employee cost / month',
           type: 'money',
           column: true,
           defaultValue: 0,
+          placeholder: '40',
         },
         {
           key: 'employer_cost',
@@ -108,6 +129,7 @@ export default defineModule({
           type: 'money',
           column: true,
           defaultValue: 0,
+          placeholder: '120',
         },
         {
           key: 'status',
@@ -128,7 +150,13 @@ export default defineModule({
           column: false,
           defaultValue: false,
         },
-        { key: 'description', label: 'Description', type: 'longtext', column: false },
+        {
+          key: 'description',
+          label: 'Description',
+          type: 'longtext',
+          column: false,
+          placeholder: 'What is covered, and how to claim.',
+        },
       ],
     }),
     defineEntitySurface({
@@ -156,6 +184,7 @@ export default defineModule({
           done: 'Coverage ended',
         },
       ],
+      loadPresets: () => import('./lib/benefitPresets').then((m) => m.BENEFIT_ENROLLMENT_PRESETS),
       fields: [
         // Who and which plan are fixed once enrolled: the server refuses a change.
         {
@@ -208,6 +237,7 @@ export default defineModule({
           type: 'money',
           column: true,
           hint: 'Blank: the plan’s cost.',
+          placeholder: '40',
         },
         {
           key: 'employer_cost',
@@ -216,6 +246,7 @@ export default defineModule({
           type: 'money',
           column: false,
           hint: 'Blank: the plan’s cost.',
+          placeholder: '120',
         },
         {
           key: 'status',
@@ -241,6 +272,7 @@ export default defineModule({
           label: 'Notes',
           type: 'longtext',
           column: false,
+          placeholder: 'Names of the family members covered.',
         },
       ],
     }),

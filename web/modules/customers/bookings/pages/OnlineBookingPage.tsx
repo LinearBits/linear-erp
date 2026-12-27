@@ -317,6 +317,7 @@ export default function OnlineBookingPage() {
             <ErpGrid min="12rem">
               <Field label="Offer a time every (minutes)">
                 <TextInput
+                  placeholder="30"
                   type="number"
                   min="5"
                   max="240"
@@ -331,6 +332,7 @@ export default function OnlineBookingPage() {
                 hint="The latest a customer can book, move or cancel before the visit."
               >
                 <TextInput
+                  placeholder="4"
                   type="number"
                   min="0"
                   max="336"
@@ -341,6 +343,7 @@ export default function OnlineBookingPage() {
               </Field>
               <Field label="Days ahead" hint="How far into the future they can book.">
                 <TextInput
+                  placeholder="60"
                   type="number"
                   min="1"
                   max="365"

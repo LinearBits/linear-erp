@@ -261,10 +261,18 @@ export default function QuickReceivePage() {
                   />
                 </Field>
                 <Field label="Supplier reference" hint="Their delivery note or invoice number.">
-                  <TextInput value={reference} onChange={(e) => setReference(e.target.value)} />
+                  <TextInput
+                    placeholder="Delivery note 4471"
+                    value={reference}
+                    onChange={(e) => setReference(e.target.value)}
+                  />
                 </Field>
                 <Field label="Note" className="col-span-full">
-                  <TextInput value={notes} onChange={(e) => setNotes(e.target.value)} />
+                  <TextInput
+                    placeholder="One carton was wet."
+                    value={notes}
+                    onChange={(e) => setNotes(e.target.value)}
+                  />
                 </Field>
               </ErpGrid>
             </ErpSection>

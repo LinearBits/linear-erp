@@ -112,6 +112,7 @@ export function PaymentFields({
       </Field>
       <Field label="Payment reference" hint="The bank’s transfer number, if there is one.">
         <TextInput
+          placeholder="TRF-20418"
           value={payment.reference}
           maxLength={120}
           autoComplete="off"

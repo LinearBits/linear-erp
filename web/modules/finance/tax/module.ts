@@ -2,6 +2,7 @@ import { LayoutDashboardIcon, PercentIcon } from 'lucide-react';
 import { defineEntitySurface } from '@erp/kit/entity';
 import { COUNTRY_CODE_OPTIONS } from '@erp/kit/formDefaults';
 import { defineModule } from '@linearbits/sdk';
+import { TAX_CATEGORY_OPTIONS } from './lib/formChoices';
 
 /**
  * Tax (linear-erp `domains/tax`). Prices are tax-exclusive: the rates of the
@@ -40,6 +41,7 @@ export default defineModule({
       allowCreate: true,
       allowEdit: true,
       allowDelete: true,
+      loadPresets: () => import('./lib/taxPresets').then((m) => m.TAX_RATE_PRESETS),
       fields: [
         {
           key: 'name',
@@ -56,6 +58,7 @@ export default defineModule({
           required: true,
           column: true,
           defaultValue: 0,
+          placeholder: '14',
         },
         {
           key: 'tax_zone_id',
@@ -66,7 +69,14 @@ export default defineModule({
           required: true,
           column: true,
         },
-        { key: 'priority', label: 'Priority', type: 'integer', column: true, defaultValue: 0 },
+        {
+          key: 'priority',
+          label: 'Priority',
+          type: 'integer',
+          column: true,
+          defaultValue: 0,
+          placeholder: '1',
+        },
         {
           key: 'is_compound',
           label: 'Compound',
@@ -81,6 +91,8 @@ export default defineModule({
           type: 'text',
           column: false,
           hint: 'Optional: only products of this tax category are taxed at this rate.',
+          placeholder: 'food',
+          suggestions: TAX_CATEGORY_OPTIONS,
         },
       ],
     }),
@@ -98,8 +110,17 @@ export default defineModule({
       allowCreate: true,
       allowEdit: true,
       allowDelete: true,
+      loadStarterTemplates: () => import('./lib/taxPresets').then((m) => m.TAX_ZONE_STARTERS),
+      loadPresets: () => import('./lib/taxPresets').then((m) => m.TAX_ZONE_PRESETS),
       fields: [
-        { key: 'name', label: 'Zone', type: 'text', required: true, column: true },
+        {
+          key: 'name',
+          label: 'Zone',
+          type: 'text',
+          required: true,
+          column: true,
+          placeholder: 'Domestic',
+        },
         {
           key: 'country_code',
           label: 'Country',
@@ -108,8 +129,8 @@ export default defineModule({
           suggestions: COUNTRY_CODE_OPTIONS,
           placeholder: 'EG',
         },
-        { key: 'state_code', label: 'State', type: 'text', column: true },
-        { key: 'city', label: 'City', type: 'text', column: true },
+        { key: 'state_code', label: 'State', type: 'text', column: true, placeholder: 'CA' },
+        { key: 'city', label: 'City', type: 'text', column: true, placeholder: 'Springfield' },
         {
           key: 'is_default',
           label: 'Default zone',
@@ -117,8 +138,20 @@ export default defineModule({
           column: true,
           defaultValue: false,
         },
-        { key: 'postal_code', label: 'Postal code', type: 'text', column: false },
-        { key: 'description', label: 'Description', type: 'longtext', column: false },
+        {
+          key: 'postal_code',
+          label: 'Postal code',
+          type: 'text',
+          column: false,
+          placeholder: '10001',
+        },
+        {
+          key: 'description',
+          label: 'Description',
+          type: 'longtext',
+          column: false,
+          placeholder: 'Which sales belong to this zone.',
+        },
       ],
     }),
   ],

@@ -24,13 +24,17 @@ import { useErpCurrency } from '@erp/hooks/useErpSession';
 import { COMPANY_ADDRESS, DeliveryAddress, deliverToValues } from '../components/DeliveryAddress';
 import { DraftLines } from '../components/DraftLines';
 import { DraftReview } from '../components/DraftReview';
+import { PurchaseNoteTemplates } from '../components/PurchaseNoteTemplates';
+import { PurchaseTemplateBar } from '../components/PurchaseTemplateBar';
 import { orderedValues, useDraftLines } from '../components/useDraftLines';
 import { getEntity } from '@erp-platform/api/client';
 import { useErpResource } from '@erp-platform/api/useErpResource';
 import { createPurchaseDraft } from '../lib/createPurchaseDraft';
 import { errorText } from '../lib/format';
 import { PAYMENT_TERMS } from '../lib/options';
-import { expectedDateIn, PO_EXPECTED_CHIPS, PO_NOTE_TEMPLATES } from '../lib/poPresets';
+import { expectedDateIn, PO_EXPECTED_CHIPS } from '../lib/poPresets';
+import { ORDER_STARTS } from '../lib/purchaseTemplateList';
+import { ORDER_FIELDS } from '../lib/purchaseTemplates';
 import { refreshPurchasing } from '../lib/refresh';
 
 export default function NewPurchaseOrderPage() {
@@ -111,6 +115,34 @@ export default function NewPurchaseOrderPage() {
         <fieldset disabled={busy} className="erp-draft-form min-w-0">
           <div className="erp-draft-frame">
             <ErpStack>
+              <PurchaseTemplateBar
+                surface="purchase-order"
+                noun="purchase order"
+                builtIn={ORDER_STARTS}
+                fields={ORDER_FIELDS}
+                form={{
+                  supplier,
+                  expected,
+                  terms: terms ?? '',
+                  warehouse: deliverTo.warehouse,
+                  address: deliverTo.own ? '' : deliverTo.address,
+                  notes,
+                }}
+                draft={draft}
+                onForm={(next) => {
+                  const at = (key: string) => String(next[key] ?? '');
+                  if (at('supplier') !== supplier) setSupplier(at('supplier'));
+                  setExpected(at('expected'));
+                  if (at('terms') !== (terms ?? '')) setTerms(at('terms') || null);
+                  if (at('warehouse') !== deliverTo.warehouse || !deliverTo.own)
+                    setDeliverTo({
+                      warehouse: at('warehouse'),
+                      address: at('address'),
+                      own: false,
+                    });
+                  setNotes(at('notes'));
+                }}
+              />
               <ErpSection title="Supplier" padded>
                 <Field label="Supplier" required>
                   <RefPicker
@@ -198,43 +230,12 @@ export default function NewPurchaseOrderPage() {
                     <TextArea
                       name="notes"
                       rows={3}
+                      placeholder="Use the rear entrance and ask for the receiving desk."
                       value={notes}
                       onChange={(event) => setNotes(event.target.value)}
                     />
                   </Field>
-                  <div className="flex flex-wrap items-center gap-1" aria-label="Note templates">
-                    {PO_NOTE_TEMPLATES.map((tpl) => {
-                      const active = notes.trim() === tpl.text;
-                      return (
-                        <button
-                          tabIndex={0}
-                          key={tpl.id}
-                          type="button"
-                          aria-pressed={active}
-                          onClick={() =>
-                            setNotes((cur) =>
-                              cur.trim() === tpl.text
-                                ? ''
-                                : cur.trim()
-                                  ? `${cur.trim()}\n${tpl.text}`
-                                  : tpl.text,
-                            )
-                          }
-                          className={cn(
-                            chromeText.xs,
-                            RADIUS_CTRL,
-                            focusRing,
-                            'border px-2 py-0.5 font-medium transition-colors',
-                            active
-                              ? 'border-[var(--eh-line)] bg-[var(--eh-soft)] text-[var(--eh-ink)]'
-                              : 'border-edge bg-panel2 text-ink2 hover:border-edge2 hover:text-ink',
-                          )}
-                        >
-                          {tpl.label}
-                        </button>
-                      );
-                    })}
-                  </div>
+                  <PurchaseNoteTemplates value={notes} onChange={setNotes} />
                 </div>
               </ErpSection>
               <CustomFieldInputs custom={custom} />

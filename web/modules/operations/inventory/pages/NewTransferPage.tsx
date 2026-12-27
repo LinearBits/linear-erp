@@ -440,7 +440,12 @@ export default function NewTransferPage() {
         <ErpSection title="Notes and arrival" padded collapsible={false}>
           <ErpStack tight>
             <Field label="Notes">
-              <TextArea rows={2} value={notes} onChange={(e) => setNotes(e.target.value)} />
+              <TextArea
+                placeholder="Stock for the weekend market."
+                rows={2}
+                value={notes}
+                onChange={(e) => setNotes(e.target.value)}
+              />
             </Field>
             <ErpSwitch
               label="It has already arrived: ship and receive it now"

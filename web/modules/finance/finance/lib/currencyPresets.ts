@@ -1,0 +1,223 @@
+import type { ErpFormPreset, ErpStarterTemplate } from '@erp/kit/entity';
+
+export const CURRENCY_PRESETS: readonly ErpFormPreset[] = [
+  {
+    id: 'two-decimals',
+    label: 'Two decimals',
+    description: 'Most currencies, such as the dollar and the euro.',
+    values: { decimal_places: 2, is_active: true },
+  },
+  {
+    id: 'three-decimals',
+    label: 'Three decimals',
+    description: 'The Kuwaiti, Bahraini and Jordanian dinar and the Omani rial.',
+    values: { decimal_places: 3, is_active: true },
+  },
+  {
+    id: 'no-decimals',
+    label: 'No decimals',
+    description: 'The Japanese yen and the Korean won.',
+    values: { decimal_places: 0, is_active: true },
+  },
+];
+
+export const CURRENCY_STARTERS: readonly ErpStarterTemplate[] = [
+  {
+    id: 'usd',
+    label: 'US dollar (USD)',
+    description: 'Shown as $.',
+    matchField: 'code',
+    payload: { code: 'USD', name: 'US dollar', symbol: '$', decimal_places: 2, is_active: true },
+  },
+  {
+    id: 'eur',
+    label: 'Euro (EUR)',
+    description: 'Shown as €.',
+    matchField: 'code',
+    payload: { code: 'EUR', name: 'Euro', symbol: '€', decimal_places: 2, is_active: true },
+  },
+  {
+    id: 'gbp',
+    label: 'British pound (GBP)',
+    description: 'Shown as £.',
+    matchField: 'code',
+    payload: {
+      code: 'GBP',
+      name: 'British pound',
+      symbol: '£',
+      decimal_places: 2,
+      is_active: true,
+    },
+  },
+  {
+    id: 'egp',
+    label: 'Egyptian pound (EGP)',
+    description: 'Shown as E£.',
+    matchField: 'code',
+    payload: {
+      code: 'EGP',
+      name: 'Egyptian pound',
+      symbol: 'E£',
+      decimal_places: 2,
+      is_active: true,
+    },
+  },
+  {
+    id: 'sar',
+    label: 'Saudi riyal (SAR)',
+    description: 'Shown as SR.',
+    matchField: 'code',
+    payload: { code: 'SAR', name: 'Saudi riyal', symbol: 'SR', decimal_places: 2, is_active: true },
+  },
+  {
+    id: 'aed',
+    label: 'UAE dirham (AED)',
+    description: 'Shown as DH.',
+    matchField: 'code',
+    payload: { code: 'AED', name: 'UAE dirham', symbol: 'DH', decimal_places: 2, is_active: true },
+  },
+  {
+    id: 'kwd',
+    label: 'Kuwaiti dinar (KWD)',
+    description: 'Shown as KD, with 3 decimals.',
+    matchField: 'code',
+    payload: {
+      code: 'KWD',
+      name: 'Kuwaiti dinar',
+      symbol: 'KD',
+      decimal_places: 3,
+      is_active: true,
+    },
+  },
+  {
+    id: 'bhd',
+    label: 'Bahraini dinar (BHD)',
+    description: 'Shown as BD, with 3 decimals.',
+    matchField: 'code',
+    payload: {
+      code: 'BHD',
+      name: 'Bahraini dinar',
+      symbol: 'BD',
+      decimal_places: 3,
+      is_active: true,
+    },
+  },
+  {
+    id: 'omr',
+    label: 'Omani rial (OMR)',
+    description: 'Shown as RO, with 3 decimals.',
+    matchField: 'code',
+    payload: { code: 'OMR', name: 'Omani rial', symbol: 'RO', decimal_places: 3, is_active: true },
+  },
+  {
+    id: 'qar',
+    label: 'Qatari riyal (QAR)',
+    description: 'Shown as QR.',
+    matchField: 'code',
+    payload: {
+      code: 'QAR',
+      name: 'Qatari riyal',
+      symbol: 'QR',
+      decimal_places: 2,
+      is_active: true,
+    },
+  },
+  {
+    id: 'jod',
+    label: 'Jordanian dinar (JOD)',
+    description: 'Shown as JD, with 3 decimals.',
+    matchField: 'code',
+    payload: {
+      code: 'JOD',
+      name: 'Jordanian dinar',
+      symbol: 'JD',
+      decimal_places: 3,
+      is_active: true,
+    },
+  },
+  {
+    id: 'mad',
+    label: 'Moroccan dirham (MAD)',
+    description: 'Shown as DH.',
+    matchField: 'code',
+    payload: {
+      code: 'MAD',
+      name: 'Moroccan dirham',
+      symbol: 'DH',
+      decimal_places: 2,
+      is_active: true,
+    },
+  },
+  {
+    id: 'try',
+    label: 'Turkish lira (TRY)',
+    description: 'Shown as ₺.',
+    matchField: 'code',
+    payload: { code: 'TRY', name: 'Turkish lira', symbol: '₺', decimal_places: 2, is_active: true },
+  },
+  {
+    id: 'chf',
+    label: 'Swiss franc (CHF)',
+    description: 'Shown as CHF.',
+    matchField: 'code',
+    payload: {
+      code: 'CHF',
+      name: 'Swiss franc',
+      symbol: 'CHF',
+      decimal_places: 2,
+      is_active: true,
+    },
+  },
+  {
+    id: 'cny',
+    label: 'Chinese yuan (CNY)',
+    description: 'Shown as ¥.',
+    matchField: 'code',
+    payload: { code: 'CNY', name: 'Chinese yuan', symbol: '¥', decimal_places: 2, is_active: true },
+  },
+  {
+    id: 'jpy',
+    label: 'Japanese yen (JPY)',
+    description: 'Shown as ¥, with no decimals.',
+    matchField: 'code',
+    payload: { code: 'JPY', name: 'Japanese yen', symbol: '¥', decimal_places: 0, is_active: true },
+  },
+  {
+    id: 'inr',
+    label: 'Indian rupee (INR)',
+    description: 'Shown as ₹.',
+    matchField: 'code',
+    payload: { code: 'INR', name: 'Indian rupee', symbol: '₹', decimal_places: 2, is_active: true },
+  },
+];
+
+export const EXCHANGE_RATE_PRESETS: readonly ErpFormPreset[] = [
+  {
+    id: 'today-manual',
+    label: 'Today’s rate',
+    description: 'Typed in by hand.',
+    values: { effective_date: '@today', source: 'manual' },
+  },
+  {
+    id: 'month-start',
+    label: 'Rate for the whole month',
+    description: 'Dated the first. Documents use it until a newer one.',
+    values: { effective_date: '@monthStart', source: 'central_bank', notes: 'Rate for {{@month}}' },
+  },
+  {
+    id: 'month-end',
+    label: 'Closing rate of last month',
+    description: 'For closing the books.',
+    values: {
+      effective_date: '@monthEnd-1m',
+      source: 'central_bank',
+      notes: 'Closing rate for {{@month-1m}}',
+    },
+  },
+  {
+    id: 'budget',
+    label: 'Budget rate for the year',
+    description: 'One rate for planning, dated January 1.',
+    values: { effective_date: '@yearStart', source: 'manual', notes: 'Budget rate for {{@year}}' },
+  },
+];

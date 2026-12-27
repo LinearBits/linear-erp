@@ -204,6 +204,7 @@ export function RemitSheet({
           error={fieldError('reference')}
         >
           <TextInput
+            placeholder="TRF-20418"
             value={reference}
             maxLength={120}
             autoComplete="off"

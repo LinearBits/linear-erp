@@ -154,6 +154,7 @@ export function RecordCertificateSheet({
           error={missing ? 'Enter the number on the certificate.' : undefined}
         >
           <TextInput
+            placeholder="WHT-0418"
             value={draft.number}
             maxLength={100}
             autoComplete="off"

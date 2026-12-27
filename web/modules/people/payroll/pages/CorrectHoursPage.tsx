@@ -259,6 +259,7 @@ function CorrectionForm({
       </p>
       <Field label="Hours really worked" required error={wrongHours}>
         <TextInput
+          placeholder="7.5"
           inputMode="decimal"
           autoComplete="off"
           value={hours}
@@ -271,6 +272,7 @@ function CorrectionForm({
       </Field>
       <Field label="Why" required hint="Kept on the pay item.">
         <TextInput
+          placeholder="Forgot to clock out on Tuesday."
           value={reason}
           maxLength={500}
           required

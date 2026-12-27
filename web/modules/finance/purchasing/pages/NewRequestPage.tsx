@@ -9,9 +9,12 @@ import { RefPicker } from '@erp/components/RefPicker';
 import { useUnsavedChanges } from '@erp/components/UnsavedChanges';
 import { erpModulePath } from '@erp/erpPaths';
 import { DraftLines } from '../components/DraftLines';
+import { PurchaseTemplateBar } from '../components/PurchaseTemplateBar';
 import { useDraftLines } from '../components/useDraftLines';
 import { createRecordOnce } from '../lib/createPurchaseDraft';
 import { errorText } from '../lib/format';
+import { REQUEST_STARTS } from '../lib/purchaseTemplateList';
+import { REQUEST_FIELDS } from '../lib/purchaseTemplates';
 import { refreshPurchasing } from '../lib/refresh';
 
 /** Ask for something to be bought: what, how many, for which warehouse and by when. */
@@ -78,6 +81,19 @@ export default function NewRequestPage() {
       <form onSubmit={(event) => void submit(event)} className="max-w-3xl">
         <fieldset disabled={busy} className="min-w-0">
           <ErpStack>
+            <PurchaseTemplateBar
+              surface="purchase-request"
+              noun="purchase request"
+              builtIn={REQUEST_STARTS}
+              fields={REQUEST_FIELDS}
+              form={{ warehouse, needed: neededBy, notes }}
+              draft={draft}
+              onForm={(next) => {
+                setWarehouse(String(next['warehouse'] ?? ''));
+                setNeededBy(String(next['needed'] ?? ''));
+                setNotes(String(next['notes'] ?? ''));
+              }}
+            />
             <DraftLines draft={draft} />
             <ErpSection title="Details" padded>
               <div className="grid gap-3 sm:grid-cols-2">
@@ -103,6 +119,7 @@ export default function NewRequestPage() {
                 <TextArea
                   name="notes"
                   rows={3}
+                  placeholder="We run out by Friday. The brand does not matter."
                   value={notes}
                   onChange={(event) => setNotes(event.target.value)}
                 />

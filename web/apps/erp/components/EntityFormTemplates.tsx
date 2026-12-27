@@ -1,19 +1,14 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { LayoutTemplateIcon, XIcon } from 'lucide-react';
-import { TemplateGallery } from '@linearbits/shared/templates/ui';
 import { chromeText, cn, focusRing, RADIUS_CTRL } from '@linearbits/sdk/ui';
 import { nounInSentence, type ErpEntityField, type ErpEntitySurface } from '@erp/kit/entity';
 import { formatList } from '@erp/kit/format';
-import { recordFacts, type RecordValues } from '@erp/kit/recordTemplates';
-import { useErpCompany } from '@erp/hooks/useErpSession';
-import { useRefLabels } from '@erp/hooks/useRefLabels';
-import { RecordTemplateFacts } from './RecordTemplateFacts';
+import { RecordTemplateGallery } from './RecordTemplateGallery';
 import { RecordTemplateSave } from './RecordTemplateSave';
 import { Sheet } from './Sheet';
 import { useRecordTemplates, type RecordTemplate } from './useRecordTemplates';
 
 const CHIP_COUNT = 5;
-const NO_ROWS: readonly RecordValues[] = [];
 
 const LINK_BTN = cn(
   chromeText.xs,
@@ -136,79 +131,26 @@ export function EntityFormTemplates({
         )}
       </div>
       {browsing && (
-        <EntityTemplateSheet
-          surface={surface}
-          activeId={activeId}
-          gallery={gallery}
-          onEdit={setEditing}
+        <Sheet
+          open
           onClose={() => setBrowsing(false)}
-          onPick={(template) => {
-            setBrowsing(false);
-            pick(template);
-          }}
-        />
+          title={`${surface.noun} templates`}
+          subtitle={`Pick one to start the ${nounInSentence(surface.noun)}`}
+        >
+          <RecordTemplateGallery
+            surface={surface}
+            gallery={gallery}
+            activeId={activeId}
+            onEdit={setEditing}
+            onPick={(template) => {
+              setBrowsing(false);
+              pick(template);
+            }}
+            gridClassName="@3xl:grid-cols-2"
+          />
+        </Sheet>
       )}
       <RecordTemplateSave surface={surface} editing={editing} onClose={() => setEditing(null)} />
     </div>
-  );
-}
-
-function EntityTemplateSheet({
-  surface,
-  activeId,
-  gallery,
-  onEdit,
-  onPick,
-  onClose,
-}: {
-  readonly surface: ErpEntitySurface;
-  readonly activeId: string | null;
-  readonly gallery: ReturnType<typeof useRecordTemplates>['gallery'];
-  readonly onEdit: (template: RecordTemplate) => void;
-  readonly onPick: (template: RecordTemplate) => void;
-  readonly onClose: () => void;
-}) {
-  const fallbackCurrency = useErpCompany()?.currency;
-  const payloads = useMemo(
-    () => gallery.templates.map((item) => item.payload),
-    [gallery.templates],
-  );
-  const refLabels = useRefLabels(surface.fields, payloads.length ? payloads : NO_ROWS);
-  const facts = useMemo(
-    () =>
-      new Map(
-        gallery.templates.map((item) => [
-          item.id,
-          recordFacts(surface, item.payload, { refLabels, fallbackCurrency }),
-        ]),
-      ),
-    [fallbackCurrency, gallery.templates, refLabels, surface],
-  );
-  const categories = useMemo(
-    () =>
-      [...new Set(gallery.templates.flatMap((item) => item.category ?? []))].map((label) => ({
-        id: label,
-        label,
-      })),
-    [gallery.templates],
-  );
-  const noun = nounInSentence(surface.noun);
-  return (
-    <Sheet
-      open
-      onClose={onClose}
-      title={`${surface.noun} templates`}
-      subtitle={`Pick one to start the ${noun}`}
-    >
-      <TemplateGallery
-        {...gallery}
-        activeId={activeId}
-        categories={categories}
-        onPick={onPick}
-        onEdit={onEdit}
-        gridClassName="@3xl:grid-cols-2"
-        renderPreview={(template) => <RecordTemplateFacts facts={facts.get(template.id) ?? []} />}
-      />
-    </Sheet>
   );
 }

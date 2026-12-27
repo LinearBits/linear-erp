@@ -1,46 +1,5 @@
-import { defineEntitySurface, type ErpFormPreset } from '@erp/kit/entity';
+import { defineEntitySurface } from '@erp/kit/entity';
 import { ISO_CURRENCY_OPTIONS } from '@erp/kit/formDefaults';
-
-const COUPON_PRESETS: readonly ErpFormPreset[] = [
-  {
-    id: 'welcome-10',
-    label: 'Welcome 10% (WELCOME10)',
-    description: '10% off a customer’s first order (1 use per customer).',
-    values: {
-      code: 'WELCOME10',
-      name: 'Welcome 10% off',
-      discount_type: 'percentage',
-      discount_value: 10,
-      max_uses_per_customer: 1,
-      status: 'active',
-    },
-  },
-  {
-    id: 'flat-50-off-500',
-    label: 'Flat 50 Off 500+',
-    description: '50 amount off on baskets of 500 or more.',
-    values: {
-      code: 'SAVE50',
-      name: '50 off orders over 500',
-      discount_type: 'fixed_amount',
-      discount_value: 50,
-      min_order_amount: 500,
-      status: 'active',
-    },
-  },
-  {
-    id: 'weekend-20',
-    label: 'Weekend 20%',
-    description: '20% percentage-off promo code for weekend campaigns.',
-    values: {
-      code: 'WEEKEND20',
-      name: 'Weekend 20% off',
-      discount_type: 'percentage',
-      discount_value: 20,
-      status: 'active',
-    },
-  },
-];
 
 /** What sets a sale's price: price lists, coupons, customer groups, and segments. */
 export const PRICING_SURFACES = [
@@ -57,6 +16,8 @@ export const PRICING_SURFACES = [
     searchFields: ['name'],
     allowCreate: true,
     allowEdit: true,
+    loadStarterTemplates: () => import('../lib/pricingPresets').then((m) => m.PRICE_LIST_STARTERS),
+    loadPresets: () => import('../lib/pricingPresets').then((m) => m.PRICE_LIST_PRESETS),
     fields: [
       {
         key: 'name',
@@ -104,7 +65,7 @@ export const PRICING_SURFACES = [
     searchFields: ['code', 'name'],
     allowCreate: true,
     allowEdit: true,
-    presets: COUPON_PRESETS,
+    loadPresets: () => import('../lib/pricingPresets').then((m) => m.COUPON_PRESETS),
     fields: [
       {
         key: 'code',
@@ -114,7 +75,13 @@ export const PRICING_SURFACES = [
         column: true,
         placeholder: 'SUMMER10',
       },
-      { key: 'name', label: 'Name', type: 'text', column: true },
+      {
+        key: 'name',
+        label: 'Name',
+        type: 'text',
+        column: true,
+        placeholder: 'Summer sale 10% off',
+      },
       {
         key: 'discount_type',
         label: 'Discount type',
@@ -127,7 +94,14 @@ export const PRICING_SURFACES = [
           { value: 'fixed_amount', label: 'Amount off' },
         ],
       },
-      { key: 'discount_value', label: 'Discount', type: 'number', required: true, column: true },
+      {
+        key: 'discount_value',
+        label: 'Discount',
+        type: 'number',
+        required: true,
+        column: true,
+        placeholder: '10',
+      },
       {
         key: 'status',
         label: 'Status',
@@ -142,13 +116,20 @@ export const PRICING_SURFACES = [
       { key: 'current_uses', label: 'Uses', type: 'integer', column: true, readOnly: true },
       { key: 'valid_to', label: 'Valid until', type: 'date', column: true },
       { key: 'valid_from', label: 'Valid from', type: 'date', column: false },
-      { key: 'min_order_amount', label: 'Minimum purchase', type: 'money', column: false },
+      {
+        key: 'min_order_amount',
+        label: 'Minimum purchase',
+        type: 'money',
+        column: false,
+        placeholder: '100',
+      },
       {
         key: 'max_uses',
         label: 'Usage limit',
         type: 'integer',
         column: false,
         hint: '0 means unlimited.',
+        placeholder: '500',
       },
       {
         key: 'max_uses_per_customer',
@@ -156,6 +137,7 @@ export const PRICING_SURFACES = [
         type: 'integer',
         column: false,
         hint: 'Blank or 0 means unlimited. A limited coupon needs a customer on the sale.',
+        placeholder: '1',
       },
     ],
   }),
@@ -172,6 +154,9 @@ export const PRICING_SURFACES = [
     allowCreate: true,
     allowEdit: true,
     allowDelete: true,
+    loadStarterTemplates: () =>
+      import('../lib/pricingPresets').then((m) => m.CUSTOMER_GROUP_STARTERS),
+    loadPresets: () => import('../lib/pricingPresets').then((m) => m.CUSTOMER_GROUP_PRESETS),
     fields: [
       {
         key: 'name',
@@ -189,7 +174,13 @@ export const PRICING_SURFACES = [
         defaultValue: 0,
       },
       { key: 'is_active', label: 'Active', type: 'boolean', column: true, defaultValue: true },
-      { key: 'description', label: 'Description', type: 'longtext', column: false },
+      {
+        key: 'description',
+        label: 'Description',
+        type: 'longtext',
+        column: false,
+        placeholder: 'Shops and resellers that buy in quantity.',
+      },
     ],
   }),
   defineEntitySurface({
@@ -206,8 +197,18 @@ export const PRICING_SURFACES = [
     allowCreate: true,
     allowEdit: true,
     allowDelete: true,
+    loadStarterTemplates: () =>
+      import('../lib/pricingPresets').then((m) => m.CUSTOMER_SEGMENT_STARTERS),
+    loadPresets: () => import('../lib/pricingPresets').then((m) => m.CUSTOMER_SEGMENT_PRESETS),
     fields: [
-      { key: 'name', label: 'Segment', type: 'text', required: true, column: true },
+      {
+        key: 'name',
+        label: 'Segment',
+        type: 'text',
+        required: true,
+        column: true,
+        placeholder: 'Big spenders',
+      },
       {
         key: 'code',
         label: 'Code',
@@ -249,7 +250,13 @@ export const PRICING_SURFACES = [
         ],
       },
       { key: 'refreshed_at', label: 'Worked out', type: 'datetime', column: true, readOnly: true },
-      { key: 'description', label: 'Description', type: 'longtext', column: false },
+      {
+        key: 'description',
+        label: 'Description',
+        type: 'longtext',
+        column: false,
+        placeholder: 'Spent more than 1,000 in the last 12 months.',
+      },
     ],
   }),
 ];

@@ -113,6 +113,7 @@ export function JournalHeaderFields({
       <Field label="Reference" dense>
         <TextInput
           value={header.reference_number}
+          placeholder="BANK-0612"
           onChange={(e) => onChange({ reference_number: e.target.value })}
         />
       </Field>

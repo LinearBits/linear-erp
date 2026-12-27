@@ -179,6 +179,7 @@ export function AdjustPointsSheet({
           <div className="grid grid-cols-2 gap-3">
             <Field label="Points" required error={fieldError('points')}>
               <TextInput
+                placeholder="100"
                 type="number"
                 inputMode="numeric"
                 min="1"
@@ -203,6 +204,7 @@ export function AdjustPointsSheet({
           </div>
           <Field label="Reference" hint="Optional: a ticket or case number the entry points to.">
             <TextInput
+              placeholder="Receipt 1042"
               value={reference}
               maxLength={60}
               autoComplete="off"

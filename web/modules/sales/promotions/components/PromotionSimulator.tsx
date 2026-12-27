@@ -156,6 +156,7 @@ export function PromotionSimulator({
         </Field>
         <Field label="Quantity" required>
           <TextInput
+            placeholder="3"
             required
             type="number"
             inputMode="numeric"

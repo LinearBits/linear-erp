@@ -61,8 +61,16 @@ export default defineModule({
       actions: CONTRACT_ACTIONS,
       allowCreate: true,
       allowEdit: true,
+      loadPresets: () => import('./lib/b2bPresets').then((m) => m.B2B_CONTRACT_PRESETS),
       fields: [
-        { key: 'contract_number', label: 'Contract #', type: 'text', required: true, column: true },
+        {
+          key: 'contract_number',
+          label: 'Contract #',
+          type: 'text',
+          required: true,
+          column: true,
+          placeholder: 'C-2026-014',
+        },
         {
           key: 'customer_id',
           label: 'Customer',
@@ -79,9 +87,16 @@ export default defineModule({
           autoSelect: 'sole',
           column: true,
         },
-        { key: 'start_date', label: 'Starts', type: 'date', column: true },
+        { key: 'start_date', label: 'Starts', type: 'date', column: true, defaultFrom: 'today' },
         { key: 'end_date', label: 'Ends', type: 'date', column: true },
-        { key: 'contract_value', label: 'Value', type: 'money', column: true, defaultValue: 0 },
+        {
+          key: 'contract_value',
+          label: 'Value',
+          type: 'money',
+          column: true,
+          defaultValue: 0,
+          placeholder: '50000',
+        },
         {
           key: 'status',
           label: 'Status',
@@ -99,7 +114,13 @@ export default defineModule({
           suggestions: ISO_CURRENCY_OPTIONS,
           hint: 'Blank uses the company currency.',
         },
-        { key: 'description', label: 'Description', type: 'longtext', column: false },
+        {
+          key: 'description',
+          label: 'Description',
+          type: 'longtext',
+          column: false,
+          placeholder: 'What is covered, how orders are placed, delivery and how to end it.',
+        },
         {
           key: 'activated_at',
           label: 'Activated',
@@ -136,6 +157,8 @@ export default defineModule({
       statusTabs: ['active', 'inactive'],
       allowCreate: true,
       allowEdit: true,
+      loadStarterTemplates: () => import('./lib/b2bPresets').then((m) => m.B2B_TIER_STARTERS),
+      loadPresets: () => import('./lib/b2bPresets').then((m) => m.B2B_TIER_PRESETS),
       fields: [
         {
           key: 'tier_code',
@@ -145,13 +168,21 @@ export default defineModule({
           column: true,
           placeholder: 'GOLD',
         },
-        { key: 'name', label: 'Name', type: 'text', required: true, column: true },
+        {
+          key: 'name',
+          label: 'Name',
+          type: 'text',
+          required: true,
+          column: true,
+          placeholder: 'Gold',
+        },
         {
           key: 'discount_percent',
           label: 'Discount',
           type: 'percent',
           column: true,
           defaultValue: 0,
+          placeholder: '15',
         },
         {
           key: 'min_order_amount',
@@ -159,6 +190,7 @@ export default defineModule({
           type: 'money',
           column: true,
           defaultValue: 0,
+          placeholder: '1000',
         },
         {
           key: 'currency',
@@ -181,7 +213,13 @@ export default defineModule({
             { value: 'inactive', label: 'Inactive', tone: 'neutral' },
           ],
         },
-        { key: 'description', label: 'Description', type: 'longtext', column: false },
+        {
+          key: 'description',
+          label: 'Description',
+          type: 'longtext',
+          column: false,
+          placeholder: 'Largest accounts, reviewed every year.',
+        },
       ],
     }),
   ],

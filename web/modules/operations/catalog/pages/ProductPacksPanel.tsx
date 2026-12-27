@@ -269,6 +269,7 @@ function PacksForm({
                 </Field>
                 <Field label="Barcode" dense>
                   <TextInput
+                    placeholder="5012345678900"
                     value={pack.barcode}
                     disabled={!canEdit}
                     onChange={(e) => update(pack.key, { barcode: e.target.value })}

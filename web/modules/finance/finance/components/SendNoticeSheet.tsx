@@ -15,7 +15,11 @@ import { callErpFunction } from '@erp-platform/api/client';
 import { invalidateErpResources, useErpResource } from '@erp-platform/api/useErpResource';
 import { ErpFormError } from '@erp/components/ErpFormError';
 import { LoadFailed } from '@erp/components/HubParts';
+import { Segments } from '@erp/components/Segments';
 import { Sheet } from '@erp/components/Sheet';
+import { blankProblem } from '@erp/components/templates/textTemplate';
+import { TextTemplateBar } from '@erp/components/templates/TextTemplateBar';
+import { useTemplateFacts } from '@erp/components/templates/useTemplateFacts';
 import { useUnsavedChanges } from '@erp/components/UnsavedChanges';
 import {
   NOTICE_STAGES,
@@ -27,9 +31,25 @@ import {
   type NoticeDraft,
   type NoticeStage,
 } from '../lib/collections';
+import {
+  REMINDER_CATEGORIES,
+  REMINDER_PARTS,
+  REMINDER_VARIABLES,
+  reminderFacts,
+  reminderInTone,
+  reminderTemplates,
+  type ReminderTone,
+} from '../lib/reminderTemplates';
 import { PanelSkeleton } from './ReportParts';
 
 const FORM_ID = 'collection-notice-form';
+
+const VOICES: readonly { readonly value: ReminderTone | 'company'; readonly label: string }[] = [
+  { value: 'company', label: 'Your wording' },
+  { value: 'friendly', label: 'Friendly' },
+  { value: 'direct', label: 'Direct' },
+  { value: 'formal', label: 'Formal' },
+];
 
 type Words = Pick<NoticeDraft, 'to' | 'subject' | 'message'>;
 
@@ -43,6 +63,7 @@ export function SendNoticeSheet({
 }) {
   const toast = useToast();
   const [stage, setStage] = useState<NoticeStage>(() => noticeStageFor(account.stage));
+  const [voice, setVoice] = useState<ReminderTone | 'company'>('company');
   const [changes, setChanges] = useState<Partial<Words>>({});
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -57,10 +78,12 @@ export function SendNoticeSheet({
       ),
   );
   const draft = preview.data?.stage === stage ? preview.data : undefined;
+  const { facts, currency } = useTemplateFacts(draft ? reminderFacts(draft) : undefined);
+  const wording = voice === 'company' || !draft ? draft : reminderInTone(stage, voice, facts);
   const words: Words = {
     to: changes.to ?? draft?.to ?? '',
-    subject: changes.subject ?? draft?.subject ?? '',
-    message: changes.message ?? draft?.message ?? '',
+    subject: changes.subject ?? wording?.subject ?? '',
+    message: changes.message ?? wording?.message ?? '',
   };
   const { guard, prompt } = useUnsavedChanges(Object.keys(changes).length > 0, {
     body: 'The reminder has not been sent.',
@@ -70,11 +93,32 @@ export function SendNoticeSheet({
   };
   const change = (patch: Partial<Words>) => setChanges((current) => ({ ...current, ...patch }));
 
+  const speak = (next: ReminderTone | 'company') => {
+    if (next === voice) return;
+    const before = { voice, changes };
+    setVoice(next);
+    setError(null);
+    setChanges(({ to }) => (to === undefined ? {} : { to }));
+    if (changes.subject === undefined && changes.message === undefined) return;
+    toast.push('Your changes were replaced.', 'success', {
+      label: 'Undo',
+      onClick: () => {
+        setVoice(before.voice);
+        setChanges(before.changes);
+      },
+    });
+  };
+
   const submit = async (event: FormEvent) => {
     event.preventDefault();
     if (busy || !draft?.email_ready) return;
     setChecked(true);
     if (!words.to.trim() || !words.subject.trim() || !words.message.trim()) return;
+    const blank = blankProblem(words.subject, words.message);
+    if (blank) {
+      setError(blank);
+      return;
+    }
     setBusy(true);
     setError(null);
     try {
@@ -169,6 +213,33 @@ export function SendNoticeSheet({
         {!draft && preview.error === null && <PanelSkeleton label="Writing the reminder" />}
         {draft && (
           <>
+            <div className="flex flex-wrap items-center justify-between gap-2">
+              <Segments
+                label="How it sounds"
+                options={VOICES}
+                value={voice}
+                onChange={speak}
+                disabled={busy}
+              />
+              <TextTemplateBar
+                surface="payment-reminder"
+                label="More wordings"
+                builtIn={reminderTemplates(stage)}
+                parts={REMINDER_PARTS}
+                categories={REMINDER_CATEGORIES}
+                variables={REMINDER_VARIABLES}
+                facts={facts}
+                factsLabel="From this customer and your company"
+                currency={currency}
+                current={{ subject: changes.subject ?? '', message: changes.message ?? '' }}
+                saveCategory={stage}
+                disabled={busy}
+                useLabel="Use this wording"
+                onUse={(next) =>
+                  change({ subject: next['subject'] ?? '', message: next['message'] ?? '' })
+                }
+              />
+            </div>
             <Field
               label="To"
               required

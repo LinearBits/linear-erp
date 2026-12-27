@@ -3,6 +3,7 @@ import { act, cleanup, fireEvent, render, screen, waitFor } from '@testing-libra
 import type { ReactNode } from 'react';
 import { MemoryRouter } from 'react-router-dom';
 import { afterEach, expect, it, vi } from 'vitest';
+import { resetTemplateLibrariesForTests, templateLibrary } from '@/lib/templates';
 import NewPurchaseOrderPage from './NewPurchaseOrderPage';
 
 const api = vi.hoisted(() => ({
@@ -16,11 +17,13 @@ vi.mock('@erp-platform/api/client', () => api);
 vi.mock('@erp/hooks/useErpSession', () => ({
   useErpBootstrap: () => ({ data: undefined }),
   useErpCan: () => session.can,
+  useErpCompany: () => null,
   useErpCurrency: () => 'USD',
 }));
 vi.mock('@erp/components/ErpPage', () => ({
   ErpPage: ({ children }: { children: ReactNode }) => <main>{children}</main>,
 }));
+vi.mock('@erp/hooks/useRefLabels', () => ({ useRefLabels: () => new Map() }));
 vi.mock('@erp/components/RefPicker', () => ({
   RefPicker: ({
     label,
@@ -35,6 +38,8 @@ vi.mock('@erp/components/RefPicker', () => ({
 
 afterEach(() => {
   cleanup();
+  localStorage.clear();
+  resetTemplateLibrariesForTests();
   session.can = () => false;
   vi.clearAllMocks();
 });
@@ -322,4 +327,51 @@ it('delivers to a warehouse picked by name, or to the address typed', async () =
     warehouse_id: 'w1',
     shipping_address: { address: 'Back gate' },
   });
+});
+
+it('starts from a template, and keeps the order as one that follows the supplier’s prices', async () => {
+  api.getEntity.mockResolvedValue({ id: 'supplier', currency: 'USD' });
+  api.listEntities.mockResolvedValue({ items: [], total: 0 });
+  api.createEntity.mockResolvedValue({ id: 'order', order_number: 'PO-1' });
+  const open = () =>
+    render(
+      <MemoryRouter>
+        <NewPurchaseOrderPage />
+      </MemoryRouter>,
+    );
+  open();
+  const notes = () => screen.getByRole<HTMLTextAreaElement>('textbox', { name: /^Notes/ });
+  fireEvent.click(screen.getByRole('button', { name: 'Regular restock' }));
+  expect(notes().value).toContain('one delivery');
+  expect(screen.getByLabelText<HTMLInputElement>('Expected delivery').value).toMatch(/^\d{4}-/);
+
+  fireEvent.change(screen.getByRole('textbox', { name: 'Supplier' }), {
+    target: { value: 'supplier' },
+  });
+  fireEvent.change(screen.getByRole('textbox', { name: 'Product' }), {
+    target: { value: 'paper' },
+  });
+  fireEvent.change(screen.getByRole('spinbutton', { name: 'Quantity' }), {
+    target: { value: '6' },
+  });
+  fireEvent.change(screen.getByRole('spinbutton', { name: /unit price/i }), {
+    target: { value: '3' },
+  });
+  fireEvent.click(screen.getByRole('button', { name: 'Save as template (whole purchase order)' }));
+  fireEvent.change(screen.getByRole('textbox', { name: /^Name/ }), { target: { value: 'Paper' } });
+  fireEvent.click(screen.getByRole('button', { name: 'Save template' }));
+  expect(api.createEntity).not.toHaveBeenCalled();
+  expect(templateLibrary('erp', 'purchase-order').getState().items).toMatchObject([
+    { title: 'Paper', payload: { lines: [{ product: 'paper', quantity: '6' }] } },
+  ]);
+  const saved = templateLibrary('erp', 'purchase-order').getState().items[0]?.payload;
+  expect(saved).not.toHaveProperty('supplier');
+  expect(JSON.stringify(saved)).not.toContain('price');
+
+  cleanup();
+  open();
+  fireEvent.click(screen.getByRole('button', { name: 'Paper' }));
+  expect(screen.getAllByRole('textbox', { name: 'Product' })).toHaveLength(1);
+  expect(screen.getByRole<HTMLInputElement>('spinbutton', { name: 'Quantity' }).value).toBe('6');
+  expect(screen.getByRole<HTMLInputElement>('spinbutton', { name: /unit price/i }).value).toBe('');
 });

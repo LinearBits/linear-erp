@@ -335,6 +335,7 @@ export default function PeriodClosePage() {
                                 className="w-full sm:w-64"
                               >
                                 <TextInput
+                                  placeholder="A supplier bill for this month arrived late."
                                   value={reason}
                                   onChange={(e) => setReason(e.target.value)}
                                   onKeyDown={(e) => {

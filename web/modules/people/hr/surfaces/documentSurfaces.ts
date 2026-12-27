@@ -4,6 +4,7 @@ import { callErpFunction } from '@erp-platform/api/client';
 import { invalidateErpResources } from '@erp-platform/api/useErpResource';
 import { CONTRACT_TYPES, DOCUMENT_STATUS, DOCUMENT_TYPES } from '../lib/staffDocuments';
 import { EMPLOYEE_REF } from '../lib/leaveFields';
+import { NOTICE_DAYS_OPTIONS } from '../lib/formChoices';
 
 /**
  * Employees' papers and contracts. Everyone on staff sees and adds their own;
@@ -65,6 +66,7 @@ export const employeeDocumentsSurface = defineEntitySurface({
       ...NOT_YOUR_OWN,
     },
   ],
+  loadPresets: () => import('../lib/hrPresets').then((m) => m.STAFF_DOCUMENT_PRESETS),
   fields: [
     { ...EMPLOYEE_REF, required: true, column: true },
     {
@@ -81,8 +83,9 @@ export const employeeDocumentsSurface = defineEntitySurface({
       type: 'text',
       column: false,
       hint: 'Needed for “Other document”.',
+      placeholder: 'Signed employment contract',
     },
-    { key: 'id_number', label: 'Number', type: 'text', column: false },
+    { key: 'id_number', label: 'Number', type: 'text', column: false, placeholder: 'A1234567' },
     { key: 'issued_on', label: 'Issued', type: 'date', column: false },
     {
       key: 'expires_on',
@@ -92,7 +95,13 @@ export const employeeDocumentsSurface = defineEntitySurface({
       hint: 'Leave it blank for one that does not run out. Reminders go out 60, 30 and 7 days before, and on the day.',
     },
     { key: 'status', label: 'Status', type: 'enum', column: true, options: DOCUMENT_STATUS },
-    { key: 'notes', label: 'Notes', type: 'longtext', column: false },
+    {
+      key: 'notes',
+      label: 'Notes',
+      type: 'longtext',
+      column: false,
+      placeholder: 'Original seen by, and where the copy is kept.',
+    },
     {
       key: 'rejection_reason',
       label: 'Sent back because',
@@ -117,6 +126,7 @@ export const employmentContractsSurface = defineEntitySurface({
   allowCreate: true,
   allowEdit: true,
   allowDelete: true,
+  loadPresets: () => import('../lib/hrPresets').then((m) => m.EMPLOYMENT_CONTRACT_PRESETS),
   fields: [
     { ...EMPLOYEE_REF, required: true, column: true },
     {
@@ -128,7 +138,13 @@ export const employmentContractsSurface = defineEntitySurface({
       defaultValue: 'permanent',
       options: CONTRACT_TYPES,
     },
-    { key: 'reference', label: 'Reference', type: 'text', column: false },
+    {
+      key: 'reference',
+      label: 'Reference',
+      type: 'text',
+      column: false,
+      placeholder: 'EC-2026-018',
+    },
     { key: 'starts_on', label: 'Starts', type: 'date', required: true, column: true },
     {
       key: 'ends_on',
@@ -137,7 +153,19 @@ export const employmentContractsSurface = defineEntitySurface({
       column: true,
       hint: 'Leave it blank for a contract with no end. To end one early, put the last day here.',
     },
-    { key: 'notice_days', label: 'Notice (days)', type: 'number', column: false },
-    { key: 'notes', label: 'Notes', type: 'longtext', column: false },
+    {
+      key: 'notice_days',
+      label: 'Notice (days)',
+      type: 'number',
+      column: false,
+      suggestions: NOTICE_DAYS_OPTIONS,
+    },
+    {
+      key: 'notes',
+      label: 'Notes',
+      type: 'longtext',
+      column: false,
+      placeholder: 'Working hours, place of work and anything agreed by hand.',
+    },
   ],
 });

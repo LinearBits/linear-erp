@@ -3,6 +3,7 @@ import { defineEntitySurface } from '@erp/kit/entity';
 import { COMMON_TIMEZONE_OPTIONS } from '@erp/kit/formDefaults';
 import { defineModule } from '@linearbits/sdk';
 import { SCHEDULE_ACTIONS, SHIFT_ACTIONS } from './lib/actions';
+import { SHIFT_ROLE_OPTIONS } from './lib/formChoices';
 
 const PUBLISH_STATUS = [
   { value: 'draft', label: 'Draft', tone: 'neutral', selectable: false },
@@ -69,6 +70,7 @@ export default defineModule({
       statusTabs: ['published', 'draft', 'cancelled'],
       initialStatus: '',
       actions: SHIFT_ACTIONS,
+      loadPresets: () => import('./lib/schedulePresets').then((m) => m.SHIFT_PRESETS),
       fields: [
         {
           key: 'employee_id',
@@ -111,9 +113,17 @@ export default defineModule({
           label: 'Role',
           type: 'text',
           column: true,
-          placeholder: 'e.g. Cashier',
+          placeholder: 'Cashier',
+          suggestions: SHIFT_ROLE_OPTIONS,
         },
-        { key: 'location', editableIn: LIVE, label: 'Location', type: 'text', column: true },
+        {
+          key: 'location',
+          editableIn: LIVE,
+          label: 'Location',
+          type: 'text',
+          column: true,
+          placeholder: 'Main branch, till 2',
+        },
         {
           key: 'status',
           label: 'Status',
@@ -122,7 +132,14 @@ export default defineModule({
           readOnly: true,
           options: PUBLISH_STATUS,
         },
-        { key: 'description', editableIn: LIVE, label: 'Notes', type: 'longtext', column: false },
+        {
+          key: 'description',
+          editableIn: LIVE,
+          label: 'Notes',
+          type: 'longtext',
+          column: false,
+          placeholder: 'Bring the keys. Delivery arrives at 08:00.',
+        },
       ],
     }),
     defineEntitySurface({
@@ -142,6 +159,7 @@ export default defineModule({
       statusTabs: ['draft', 'published', 'cancelled'],
       initialStatus: '',
       actions: SCHEDULE_ACTIONS,
+      loadPresets: () => import('./lib/schedulePresets').then((m) => m.SCHEDULE_PRESETS),
       fields: [
         {
           key: 'name',
@@ -150,8 +168,16 @@ export default defineModule({
           type: 'text',
           required: true,
           column: true,
+          placeholder: 'Week of March 2',
         },
-        { key: 'schedule_code', editableIn: LIVE, label: 'Code', type: 'text', column: true },
+        {
+          key: 'schedule_code',
+          editableIn: LIVE,
+          label: 'Code',
+          type: 'text',
+          column: true,
+          placeholder: 'W10',
+        },
         {
           key: 'start_date',
           editableIn: LIVE,
@@ -202,6 +228,7 @@ export default defineModule({
           label: 'Description',
           type: 'longtext',
           column: false,
+          placeholder: 'Longer hours on Friday. No leave on Saturday.',
         },
       ],
     }),

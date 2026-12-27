@@ -245,7 +245,12 @@ export function MatchLinesForm({
             />
           </Field>
           <Field label="What it is for" hint="Optional. The bank’s own text is used otherwise.">
-            <TextInput autoComplete="off" value={note} onChange={(e) => setNote(e.target.value)} />
+            <TextInput
+              placeholder="Bank charges for the month"
+              autoComplete="off"
+              value={note}
+              onChange={(e) => setNote(e.target.value)}
+            />
           </Field>
         </ErpGrid>
       )}
@@ -268,6 +273,7 @@ export function MatchLinesForm({
               hint="Leave out dates and numbers that change. Bank rules in the menu list what is remembered."
             >
               <TextInput
+                placeholder="MONTHLY FEE"
                 autoComplete="off"
                 value={text}
                 onChange={(e) => setText(e.target.value)}
