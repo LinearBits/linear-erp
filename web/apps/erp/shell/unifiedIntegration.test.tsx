@@ -719,24 +719,37 @@ describe('Unified ERP shell integration', () => {
   });
 
   it.each([
-    ['/learn/plans?practiceView=companies', 'Company Prep', null],
-    ['/learn/plans?company=google', 'Company Prep', null],
-    ['/learn/plans', 'Company Prep', null],
-    ['/learn/plans?practiceView=sets', null, 'Plans & Dojos'],
-    ['/learn/plans?practiceView=sessions', null, 'Plans & Dojos'],
-    ['/learn/plans/plan-123', null, 'Plans & Dojos'],
-    ['/learn/dojo', null, 'Plans & Dojos'],
-  ])(
-    'highlights only one of Company Prep or Plans & Dojos at %s',
-    (url, expectedCompany, expectedPlans) => {
-      window.history.replaceState(null, '', url);
-      render(<ErpSidebarContent collapsed={false} />);
-      expect(screen.getByRole('link', { name: 'Company Prep' }).getAttribute('aria-current')).toBe(
-        expectedCompany ? 'page' : null,
-      );
-      expect(screen.getByRole('link', { name: 'Plans & Dojos' }).getAttribute('aria-current')).toBe(
-        expectedPlans ? 'page' : null,
-      );
-    },
-  );
+    ['/learn', 'Dashboard'],
+    ['/learn/map', 'Courses'],
+    ['/learn/map/design', 'System Design'],
+    ['/learn/plans?practiceView=companies', 'Company Prep'],
+    ['/learn/plans?company=google', 'Company Prep'],
+    ['/learn/plans', 'Company Prep'],
+    ['/learn/plans?practiceView=sets', 'Plans'],
+    ['/learn/plans?practiceView=sessions', 'Plans'],
+    ['/learn/plans/plan-123', 'Plans'],
+    ['/learn/dojo/duel', 'Game Dojos'],
+    ['/learn/memory/rooms', 'Memory System'],
+    ['/learn/memory/code-to-pattern', 'Code to Pattern'],
+    ['/learn/scratch', 'My Scratch'],
+    ['/learn/analytics', 'Analytics'],
+  ])('lights exactly one Tech Prep row at %s', (url, label) => {
+    window.history.replaceState(null, '', url);
+    render(<ErpSidebarContent collapsed={false} />);
+    const nav = screen.getByRole('navigation', { name: 'Tech Prep navigation' });
+    const current = within(nav)
+      .getAllByRole('link')
+      .filter((link) => link.getAttribute('aria-current') === 'page');
+    expect(current.map((link) => link.textContent)).toEqual([label]);
+  });
+
+  it('keeps pages that need an account out of a guest rail', () => {
+    navMock.guest = true;
+    window.history.replaceState(null, '', '/learn');
+    render(<ErpSidebarContent collapsed={false} />);
+    for (const name of ['My Scratch', 'Analytics', 'Interviews']) {
+      expect(screen.queryByRole('link', { name })).toBeNull();
+    }
+    expect(screen.getByRole('link', { name: 'Certifications' })).toBeTruthy();
+  });
 });

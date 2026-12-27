@@ -1,19 +1,11 @@
 import type { ReactNode } from 'react';
 import {
-  BrainIcon,
   BriefcaseIcon,
-  Building2Icon,
-  Code2Icon,
-  CompassIcon,
-  CpuIcon,
   FileTextIcon,
   HomeIcon,
   KanbanIcon,
-  ListChecksIcon,
-  NetworkIcon,
   SearchIcon,
   SettingsIcon,
-  type LucideIcon,
 } from 'lucide-react';
 import {
   SidebarCommandButton,
@@ -25,135 +17,16 @@ import {
 import { isExtendedFeatureFlagEnabled } from '@/lib/featureFlags';
 import { shortcutHint } from '@/lib/utils/keyboard';
 import { useSiteConfig } from '@/platform/config/siteConfigContext';
+import { useNavRegistry } from '@/shell/navRegistryContext';
 import type { ErpModuleMenu } from '@erp/kit/moduleMenu';
 import { ErpChordHud } from './ErpChordHud';
 import { GuestSignIn } from './GuestSignIn';
 import { ErpSidebarHelpPopover } from './ErpSidebarHelpPopover';
 import { LearnSectionSlot, RailLink } from './ErpSidebarLinks';
+import { visibleLearnRail } from './learnRail';
 import { ProductSwitcher } from './ProductSwitcher';
+import type { TrackNavItem } from './railTypes';
 import { useNavChords } from './useNavChords';
-
-interface TrackNavItem {
-  readonly id: string;
-  /** Letter pressed after `g` to open this item; unique within a product's rail. */
-  readonly chord: string;
-  readonly label: string;
-  readonly href: string;
-  readonly icon: LucideIcon;
-  readonly hue: string;
-  readonly exact?: boolean | undefined;
-  readonly alias?: string | undefined;
-  readonly aliases?: readonly string[] | undefined;
-  readonly isActive?: ((pathname: string, search: string) => boolean) | undefined;
-}
-
-function cleanRailPath(pathname: string): string {
-  const clean = pathname.split(/[?#]/)[0] ?? '/';
-  return clean.length > 1 && clean.endsWith('/') ? clean.slice(0, -1) : clean || '/';
-}
-
-function isCompanyPrepActive(pathname: string, search: string): boolean {
-  const path = cleanRailPath(pathname);
-  if (path === '/company-prep' || path.startsWith('/company-prep/')) return true;
-  if (path !== '/learn/plans') return false;
-  const params = new URLSearchParams(search);
-  if (params.has('company')) return true;
-  const view = params.get('practiceView');
-  return view === 'companies' || view === null;
-}
-
-function isPlansDojosActive(pathname: string, search: string): boolean {
-  const path = cleanRailPath(pathname);
-  if (path === '/learn/dojo' || path.startsWith('/learn/dojo/')) return true;
-  if (path.startsWith('/learn/plans/')) return true;
-  if (path !== '/learn/plans') return false;
-  return !isCompanyPrepActive(pathname, search);
-}
-
-const TECH_PREP_CORE_ITEMS: readonly TrackNavItem[] = [
-  {
-    id: 'dashboard',
-    chord: 'h',
-    label: 'Dashboard',
-    href: '/learn',
-    exact: true,
-    icon: HomeIcon,
-    hue: 'teal',
-  },
-  {
-    id: 'full-stack',
-    chord: 'f',
-    label: 'Full-Stack Hub',
-    href: '/learn/tech',
-    icon: CpuIcon,
-    hue: 'cyan',
-  },
-  {
-    id: 'dsa-studio',
-    chord: 'p',
-    label: 'DSA & Coding',
-    href: '/learn/studio',
-    alias: '/workspace',
-    icon: Code2Icon,
-    hue: 'cyan',
-  },
-  {
-    id: 'system-design',
-    chord: 's',
-    label: 'System Design',
-    href: '/learn/map/design',
-    icon: NetworkIcon,
-    hue: 'indigo',
-  },
-];
-
-const TECH_PREP_STUDY_ITEMS: readonly TrackNavItem[] = [
-  {
-    id: 'courses',
-    chord: 'c',
-    label: 'Courses',
-    href: '/learn/map',
-    icon: CompassIcon,
-    hue: 'cyan',
-  },
-  {
-    id: 'company-prep',
-    chord: 'o',
-    label: 'Company Prep',
-    href: '/learn/plans?practiceView=companies',
-    alias: '/company-prep',
-    isActive: isCompanyPrepActive,
-    icon: Building2Icon,
-    hue: 'indigo',
-  },
-  {
-    id: 'plans-dojos',
-    chord: 'l',
-    label: 'Plans & Dojos',
-    href: '/learn/plans?practiceView=sets',
-    aliases: ['/learn/dojo', '/learn/dojo/duel', '/learn/dojo/quiz'],
-    isActive: isPlansDojosActive,
-    icon: ListChecksIcon,
-    hue: 'teal',
-  },
-  {
-    id: 'memory-system',
-    chord: 'm',
-    label: 'Memory System',
-    href: '/learn/memory',
-    aliases: [
-      '/learn/memory/city',
-      '/learn/memory/palaces',
-      '/learn/memory-rooms',
-      '/learn/memory-language',
-      '/learn/mind-maps',
-      '/learn/scenes',
-      '/learn/memory-alphabet',
-    ],
-    icon: BrainIcon,
-    hue: 'purple',
-  },
-];
 
 /**
  * The Jobs rail lists areas, not pages: the tab row under the Jobs header
@@ -273,33 +146,32 @@ export function TechPrepRail({
   const prepModules = modules.filter((m) => m.category === 'Learning' || m.category === 'Career');
   const hasLearn = prepModules.some((m) => m.category === 'Learning');
   const hasCareer = prepModules.some((m) => m.category === 'Career');
-  const hasTech =
-    hasLearn &&
-    prepModules.some(
-      (m) =>
-        m.id === 'learn-practice' &&
-        (m.pages ?? []).some((p) => p.href === '/learn/tech' && canViewPage(m, p)),
-    );
-
   const isCareer = hasCareer && (currentPath === '/jobs' || currentPath.startsWith('/jobs/'));
-  const coreLearnItems = hasLearn
-    ? TECH_PREP_CORE_ITEMS.filter((item) => item.id !== 'full-stack' || hasTech)
-    : [];
-  const studyLearnItems = hasLearn ? TECH_PREP_STUDY_ITEMS : [];
+  const registry = useNavRegistry();
 
   const activeSections: ReadonlyArray<{
     readonly id: string;
     readonly label: string;
-    readonly items: readonly TrackNavItem[];
+    readonly hideLabel?: boolean | undefined;
+    readonly items: readonly (TrackNavItem & { readonly locked?: boolean })[];
   }> = isCareer
     ? [
-        { id: 'career-areas', label: 'Your job search', items: CAREER_AREA_ITEMS },
-        { id: 'career-more', label: 'Hiring and settings', items: CAREER_MORE_ITEMS },
+        {
+          id: 'career-areas',
+          label: 'Your job search',
+          hideLabel: true,
+          items: CAREER_AREA_ITEMS,
+        },
+        {
+          id: 'career-more',
+          label: 'Hiring and settings',
+          hideLabel: true,
+          items: CAREER_MORE_ITEMS,
+        },
       ]
-    : [
-        { id: 'tech-prep', label: 'Tech Prep', items: coreLearnItems },
-        { id: 'study-hub', label: 'Practice & Memory', items: studyLearnItems },
-      ].filter((section) => section.items.length > 0);
+    : hasLearn
+      ? visibleLearnRail({ modules: prepModules, canViewPage, isGuest, registry })
+      : [];
   const chords = activeSections.flatMap((section) =>
     section.items.map(({ chord, label, href }) => ({ key: chord, label, href })),
   );
@@ -368,7 +240,12 @@ export function TechPrepRail({
         }
       >
         {activeSections.map((section) => (
-          <SidebarGroup key={section.id} label={section.label} collapsed={collapsed} hideLabel>
+          <SidebarGroup
+            key={section.id}
+            label={section.label}
+            collapsed={collapsed}
+            hideLabel={section.hideLabel}
+          >
             <ul aria-label={section.label} className="flex flex-col gap-0.5">
               {section.items.map((item) => (
                 <li key={item.id}>
@@ -377,10 +254,8 @@ export function TechPrepRail({
                     icon={item.icon}
                     chord={item.chord}
                     href={item.href}
-                    exact={Boolean(
-                      item.exact ||
-                      (item.id === 'courses' && currentPath.startsWith('/learn/map/design')),
-                    )}
+                    exact={item.exact}
+                    locked={item.locked}
                     alias={item.alias}
                     aliases={item.aliases}
                     isActive={item.isActive}
