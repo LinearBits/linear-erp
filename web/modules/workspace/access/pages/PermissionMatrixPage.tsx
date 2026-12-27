@@ -25,10 +25,18 @@ import { RefreshButton } from '@erp/components/RefreshButton';
 import { ReportCsvButton } from '@erp/components/ReportCsvButton';
 import { Segments } from '@erp/components/Segments';
 import { StatTile } from '@erp/components/charts/StatParts';
-import { roleLabel, summarizePermissions } from '../lib/roles';
-import { buildMatrix, grantSummary, indexGrants, roleReach } from '../lib/permissionMatrix';
+import { roleLabel } from '../lib/roles';
+import {
+  buildMatrix,
+  customRoleGrants,
+  grantSummary,
+  indexGrants,
+  roleReach,
+  type GrantIndex,
+} from '../lib/permissionMatrix';
 import { loadBuiltInRoles } from '../lib/builtInRoles';
 import { isSystemRole, roleName, text } from '../lib/roleRecords';
+import { parseRoleSettings } from '../lib/roleRules';
 import { MatrixLegend, PermissionMatrixTable, type MatrixColumn } from './PermissionMatrixTable';
 
 interface LoadedRole extends MatrixColumn {
@@ -36,15 +44,7 @@ interface LoadedRole extends MatrixColumn {
   readonly code: string;
 }
 
-const ROLE_FIELDS = [
-  'id',
-  'name',
-  'role_name',
-  'base_role_type',
-  'is_system_role',
-  'is_active',
-  'permissions',
-];
+const ROLE_FIELDS = ['id', 'name', 'role_name', 'base_role_type', 'is_system_role', 'is_active'];
 
 /** The most roles compared when the URL names none. */
 const MAX_DEFAULT = 10;
@@ -59,20 +59,20 @@ async function loadRoles(signal: AbortSignal): Promise<LoadedRole[]> {
       .filter((role) => !isSystemRole(role))
       .map(async (role: ErpRecord): Promise<LoadedRole> => {
         const id = text(role.id);
-        let lines = summarizePermissions(role['permissions']);
+        let index: GrantIndex = new Map();
         let unreadable = false;
-        // Custom roles keep their grants as RolePermission rows, not on the role.
-        if (lines.length === 0 && id) {
-          try {
-            const stored = await callErpFunction<{ readonly permissions?: unknown } | null>(
-              'getCustomRolePermissions',
-              { role_id: id },
-              signal,
-            );
-            lines = summarizePermissions(stored?.permissions);
-          } catch {
-            unreadable = true;
-          }
+        try {
+          index = customRoleGrants(
+            parseRoleSettings(
+              await callErpFunction<Record<string, unknown> | null>(
+                'getCustomRolePermissions',
+                { role_id: id },
+                signal,
+              ),
+            ),
+          );
+        } catch {
+          unreadable = true;
         }
         return {
           id,
@@ -81,7 +81,7 @@ async function loadRoles(signal: AbortSignal): Promise<LoadedRole[]> {
           system: false,
           active: role['is_active'] !== false,
           unreadable,
-          index: indexGrants(lines),
+          index,
         };
       }),
   );

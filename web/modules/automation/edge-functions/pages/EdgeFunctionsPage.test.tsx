@@ -5,6 +5,7 @@ import { MemoryRouter } from 'react-router-dom';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { DEFAULT_ERP_PREFS, updateErpPrefs } from '@erp/hooks/useErpPrefs';
 import { resetErpResourcesForTests } from '@erp-platform/api/useErpResource';
+import { ErpApiError } from '@erp-platform/api/http';
 import EdgeFunctionsPage from './EdgeFunctionsPage';
 
 const api = vi.hoisted(() => ({
@@ -13,6 +14,12 @@ const api = vi.hoisted(() => ({
   update: vi.fn(),
   remove: vi.fn(),
   call: vi.fn(),
+  toast: vi.fn(),
+}));
+
+vi.mock('@linearbits/sdk/ui', async (importOriginal) => ({
+  ...(await importOriginal<typeof import('@linearbits/sdk/ui')>()),
+  useToast: () => ({ push: api.toast }),
 }));
 
 vi.mock('@erp/components/ErpPage', () => ({
@@ -44,8 +51,22 @@ vi.mock('@erp-platform/api/client', () => ({
 }));
 
 const ROWS = [
-  { id: 'f1', name: 'alpha', description: '', script_body: 'return 1;', active: true },
-  { id: 'f2', name: 'beta', description: '', script_body: 'return 2;', active: false },
+  {
+    id: 'f1',
+    name: 'alpha',
+    description: '',
+    script_body: 'return 1;',
+    active: true,
+    updated_at: '2026-12-26T10:00:00Z',
+  },
+  {
+    id: 'f2',
+    name: 'beta',
+    description: '',
+    script_body: 'return 2;',
+    active: false,
+    updated_at: '2026-12-26T10:00:00Z',
+  },
 ];
 
 beforeEach(() => {
@@ -115,10 +136,32 @@ describe('EdgeFunctionsPage', () => {
     expect(unload()).toBe(false);
   });
 
+  it('refuses to overwrite a function someone else saved and keeps the script typed', async () => {
+    api.update.mockRejectedValue(new ErpApiError('stale', 412));
+    const row = await openPage();
+    fireEvent.click(row('alpha'));
+    const source = screen.getByRole<HTMLTextAreaElement>('textbox', { name: /Handler source/ });
+    fireEvent.change(source, { target: { value: 'return 3;' } });
+    fireEvent.click(screen.getByRole('button', { name: 'Save function' }));
+    await waitFor(() =>
+      expect(api.toast).toHaveBeenCalledWith(
+        expect.stringContaining('Someone saved this function'),
+        'error',
+      ),
+    );
+    expect(source.value).toBe('return 3;');
+    expect(screen.getByText('Unsaved')).toBeTruthy();
+    expect(api.update.mock.calls[0]?.[3]).toBe('2026-12-26T10:00:00Z');
+  });
+
   it('shows a function the server kept off after an edit, and does not ask to publish it on the next save', async () => {
     denied.add('serverlessfunction:manage');
     denied.add('serverlessfunction:approve');
-    api.update.mockResolvedValue({ id: 'f1', active: false });
+    api.update.mockResolvedValue({
+      id: 'f1',
+      active: false,
+      updated_at: '2026-12-26T10:05:00Z',
+    });
     const row = await openPage();
     fireEvent.click(row('alpha'));
     const live = () => screen.getByRole('switch', { name: 'Enabled for live invocation' });
@@ -140,6 +183,7 @@ describe('EdgeFunctionsPage', () => {
       'ServerlessFunction',
       'f1',
       expect.objectContaining({ description: 'Returns three', active: false }),
+      '2026-12-26T10:05:00Z',
     );
   });
 
@@ -183,6 +227,7 @@ describe('EdgeFunctionsPage', () => {
         'ServerlessFunction',
         'f2',
         expect.objectContaining({ name: 'beta' }),
+        '2026-12-26T10:00:00Z',
       ),
     );
   });

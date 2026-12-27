@@ -114,7 +114,7 @@ func (s *Service) syncEmployeeLogin(ctx context.Context, employeeID, employmentS
 	linkedUser.Status = loginStatus
 	if err := s.txMgr.WithTx(ctx, func(ctx context.Context, _ db.Tx) error {
 		return entitlements.AdmitPeople(ctx, linkedUser.TenantID, func() error {
-			return s.userRepo.Update(ctx, linkedUser)
+			return s.userRepo.UpdateStatus(ctx, linkedUser)
 		})
 	}); err != nil {
 		return apperr.Wrap("carry the employment status onto the linked user account", err)

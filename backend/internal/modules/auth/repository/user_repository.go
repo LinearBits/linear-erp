@@ -20,7 +20,10 @@ type UserRepository interface {
 	// FindByIDForAuth loads by id without tenant filter — use only when id comes from auth claims (e.g. /auth/me).
 	FindByIDForAuth(ctx context.Context, id string) (*types.User, error)
 	Create(ctx context.Context, u *types.User) error
+	// Update stores u's profile and settings, not its password or status.
 	Update(ctx context.Context, u *types.User) error
+	// UpdateStatus stores u's status.
+	UpdateStatus(ctx context.Context, u *types.User) error
 	// DeleteIdentity deletes the account and the rows only it owns; history
 	// that names the user keeps its row with the reference cleared.
 	DeleteIdentity(ctx context.Context, u *types.User) error

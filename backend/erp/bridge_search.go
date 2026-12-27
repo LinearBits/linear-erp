@@ -201,31 +201,21 @@ func selectSearchCompanies(ws WorkspaceSummary, maxCompanies int) []string {
 	return out
 }
 
-func (r *Runtime) resolveWorkspaceSearchTargets(ctx context.Context, ws WorkspaceSummary, registry *crud.ServiceRegistry) []erpSearchEntity {
-	// Resolve enabled modules once per workspace: trust preloaded EnabledModules
-	// first and fall back to pluginOn (memoized per module) when not listed.
-	preloaded := make(map[string]bool, len(ws.EnabledModules))
-	for _, mod := range ws.EnabledModules {
-		if code := strings.ToLower(strings.TrimSpace(mod)); code != "" {
-			preloaded[code] = true
-		}
-	}
-	moduleAllowed := make(map[string]bool, len(erpSearchEntities))
+// companySearchTargets lists the searchable records whose app is on for the
+// company.
+func (r *Runtime) companySearchTargets(ctx context.Context, tenantID, companyID string, registry *crud.ServiceRegistry) []erpSearchEntity {
+	allowed := make(map[string]bool, len(erpSearchEntities))
 	var targets []erpSearchEntity
 	for _, entity := range erpSearchEntities {
 		if registry.Get(entity.name) == nil {
 			continue
 		}
-		allowed, resolved := moduleAllowed[entity.module]
-		if !resolved {
-			if preloaded[entity.module] {
-				allowed = true
-			} else {
-				allowed = r.pluginOn(ctx, ws.TenantID, entity.module)
-			}
-			moduleAllowed[entity.module] = allowed
+		on, known := allowed[entity.module]
+		if !known {
+			on = r.pluginOn(ctx, tenantID, companyID, entity.module)
+			allowed[entity.module] = on
 		}
-		if allowed {
+		if on {
 			targets = append(targets, entity)
 		}
 	}
@@ -243,10 +233,6 @@ func (r *Runtime) searchSingleWorkspace(ctx context.Context, ws WorkspaceSummary
 			return nil, nil
 		}
 		return nil, err
-	}
-	targets := r.resolveWorkspaceSearchTargets(ctx, ws, services.CRUDRegistry)
-	if len(targets) == 0 {
-		return nil, nil
 	}
 	auth := pluginkit.AuthorizationFromRegistry(services.ServiceRegistry)
 	repo := services.Deps.CRUD
@@ -269,7 +255,7 @@ func (r *Runtime) searchSingleWorkspace(ctx context.Context, ws WorkspaceSummary
 			return nil, fmt.Errorf("resolve ERP search company: %w", err)
 		}
 		scoped := plugincaps.WithSilentPermissionCheck(memberScope(ctx, cl))
-		for _, target := range targets {
+		for _, target := range r.companySearchTargets(ctx, ws.TenantID, cl.CompanyID, services.CRUDRegistry) {
 			if ctx.Err() != nil || len(hits) >= limit {
 				break
 			}

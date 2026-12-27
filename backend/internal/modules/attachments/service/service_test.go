@@ -475,3 +475,34 @@ func TestOpenRemovePurgeAndIssuedDocuments(t *testing.T) {
 		t.Fatalf("expected old-1 marked purged, got %v", repo.purgedIDs)
 	}
 }
+
+type refusingStorage struct {
+	*fakeStorage
+	refused string
+}
+
+func (s refusingStorage) Delete(ctx context.Context, key string) error {
+	if key == s.refused {
+		return errors.New("access denied")
+	}
+	return s.fakeStorage.Delete(ctx, key)
+}
+
+// A file the storage will not delete is reported and does not keep the files
+// after it, of every other workspace too, from being purged.
+func TestPurgeGoesOnPastAFileItCannotDelete(t *testing.T) {
+	t.Parallel()
+	repo := newFakeRepo()
+	repo.duePurge = []types.Attachment{
+		{ID: "stuck", TenantID: "tenant-1", CompanyID: "company-1", StorageKey: "stuck/key"},
+		{ID: "next", TenantID: "tenant-2", CompanyID: "company-2", StorageKey: "next/key"},
+	}
+	svc := New(nil, fakeTxManager{}, repo, refusingStorage{newFakeStorage(), "stuck/key"},
+		&fakeRecords{}, &fakeRows{}, fakeAuthz{}, &recordingAudit{}, 1024)
+	if err := svc.Purge(context.Background(), time.Now()); err == nil {
+		t.Fatal("the file left behind was not reported")
+	}
+	if len(repo.purgedIDs) != 1 || repo.purgedIDs[0] != "next" {
+		t.Fatalf("purged %v, want the next file", repo.purgedIDs)
+	}
+}

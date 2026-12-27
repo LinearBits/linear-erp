@@ -307,7 +307,13 @@ func (s *Service) UpdateUser(
 					return err
 				}
 			}
-			return s.userRepo.Update(txCtx, user)
+			if err := s.userRepo.Update(txCtx, user); err != nil {
+				return err
+			}
+			if user.Status == before.Status {
+				return nil
+			}
+			return s.userRepo.UpdateStatus(txCtx, user)
 		}); err != nil {
 			return err
 		}

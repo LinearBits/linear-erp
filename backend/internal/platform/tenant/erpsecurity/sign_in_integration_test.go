@@ -44,7 +44,7 @@ func TestSignInRulesInTheStore(t *testing.T) {
 	owner := tenant.WithScope(ctx, tenant.Scope{TenantID: tenantID, UserID: alone, Role: "tenant_admin"})
 	save := func(rules erpsecurity.SignInRules) {
 		t.Helper()
-		if err := store.SaveSignInRules(owner, tenantID, rules); err != nil {
+		if _, err := store.SaveSignInRules(owner, tenantID, func(r *erpsecurity.SignInRules) { *r = rules }); err != nil {
 			t.Fatal(err)
 		}
 	}

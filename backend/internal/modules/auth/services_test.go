@@ -979,6 +979,15 @@ func (s *stubUserRepo) Create(ctx context.Context, u *types.User) error {
 	return nil
 }
 
+func (s *stubUserRepo) UpdateStatus(_ context.Context, u *types.User) error {
+	stored, ok := s.usersByID[u.ID]
+	if !ok {
+		return types.ErrUserNotFound
+	}
+	stored.Status = u.Status
+	return nil
+}
+
 func (s *stubUserRepo) UpdatePassword(_ context.Context, u *types.User) error {
 	stored, ok := s.usersByID[u.ID]
 	if !ok {
