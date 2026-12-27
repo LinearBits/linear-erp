@@ -148,7 +148,7 @@ export function DesignerActions({
             </Chip>
           </span>
         )}
-        <span className="inline-flex min-w-[7.9rem] justify-center">
+        <span className="inline-flex md:min-w-[7.9rem] justify-center">
           {state === 'saved' ? (
             <span className={cn(chromeText.xs, 'text-ink3')}>All changes saved</span>
           ) : (
@@ -169,7 +169,7 @@ export function DesignerActions({
       {mayRun && (
         <Btn
           variant="ghost"
-          className="min-w-[7.9rem]"
+          className="md:min-w-[7.9rem]"
           loading={startingTest}
           icon={<FlaskConicalIcon aria-hidden="true" className="size-3.5" />}
           disabled={(saving && !startingTest) || conflict || (dirty && !editable)}
@@ -183,7 +183,7 @@ export function DesignerActions({
         <>
           <Btn
             variant={onPublish ? 'ghost' : 'primary'}
-            className="min-w-[6.8rem]"
+            className="md:min-w-[6.8rem]"
             loading={saving}
             icon={<SaveIcon aria-hidden="true" className="size-3.5" />}
             disabled={!canSave && !saving}
@@ -194,7 +194,7 @@ export function DesignerActions({
           {onPublish && (
             <Btn
               variant="primary"
-              className="min-w-[7.2rem]"
+              className="md:min-w-[7.2rem]"
               loading={publishing}
               icon={<RocketIcon aria-hidden="true" className="size-3.5" />}
               disabled={conflict || saving || publishing || pending}
