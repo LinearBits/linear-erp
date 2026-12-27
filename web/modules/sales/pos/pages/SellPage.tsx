@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useRef, useState } from 'react';
+import { lazy, Suspense, useEffect, useMemo, useRef, useState } from 'react';
 import { useToast } from '@linearbits/sdk/ui';
 import { formatMoney } from '@erp/kit/format';
 import { useErpCan, useErpCurrency } from '@erp/hooks/useErpSession';
@@ -13,7 +13,6 @@ import { ProductSearch } from '../components/ProductSearch';
 import { RegisterBar, type RegisterStation } from '../components/RegisterBar';
 import { RegisterScreen, type RegisterView } from '../components/RegisterScreen';
 import { type SellConfirming } from '../components/SellConfirm';
-import { SellOverlays } from '../components/SellOverlays';
 import { type SellPanel } from '../components/SellPanels';
 import { SoldByField } from '../components/SoldByField';
 import { TillStart } from '../components/TillPicker';
@@ -48,6 +47,10 @@ import { useSaleParking } from '../lib/useSaleParking';
 import { useCartDraft } from '../lib/cartDraft';
 import { useTillPricing } from '../lib/useTillPricing';
 import { KEYPAD_MODES } from '../lib/keypad';
+
+const SellOverlays = lazy(() =>
+  import('../components/SellOverlays').then((module) => ({ default: module.SellOverlays })),
+);
 
 /**
  * The till. Without one it asks which to ring up on; with one it is the register, over the whole
@@ -337,60 +340,62 @@ export default function SellPage({
     onPark: () => void parking.park(),
   });
   const usual = useOftenSold(registerId, order.generation);
-  const overlays = (
-    <SellOverlays
-      panel={panel}
-      picked={picked}
-      sessionId={sessionId}
-      registerId={registerId}
-      lines={lines}
-      order={order}
-      online={online}
-      tipsOn={tipsOn}
-      giftCardsOn={giftCardsOn}
-      selectedTable={kitchen.table}
-      pricing={pricing}
-      checkout={checkout}
-      lineUnits={lineUnits}
-      stockOf={stockOf}
-      web={web}
-      parking={parking}
-      confirming={confirming}
-      asksAge={asksAge}
-      age={age}
-      notice={notice}
-      money={money}
-      onOpenPayShare={(share) => payment.openShare(share.toFixed(decimals))}
-      onSetQuantity={setQuantity}
-      onWeighed={(item, quantity) => {
-        add({ ...item, quantity });
-        focusSearch();
-      }}
-      onPicks={(key, picks) =>
-        setLines((current) => current.map((l) => (l.key === key ? { ...l, picks } : l)))
-      }
-      onAddGiftCard={(line) => setLines((current) => addToCart(current, line, 1))}
-      onAddBooking={(line) =>
-        setLines((current) =>
-          current.some((l) => l.key === line.key) ? current : addToCart(current, line, 1),
-        )
-      }
-      onNewSale={newSale}
-      onSetPanel={setPanel}
-      onTillClosed={(closed) => {
-        till.closed();
-        setPanel({ kind: 'z-report', session: closed });
-      }}
-      onOfflineCount={setOfflinePendingCount}
-      onSelectTable={kitchen.setTable}
-      onClearTable={() => kitchen.setTable(null)}
-      onDropCart={(cart) => void parking.drop(cart.id)}
-      onClearCart={clearCart}
-      onCloseConfirm={() => setConfirming(null)}
-      restoreFocusTo={searchRef}
-      onFocusSearch={focusSearch}
-    />
-  );
+  const overlays = covered ? (
+    <Suspense fallback={<span role="status">Opening till controls…</span>}>
+      <SellOverlays
+        panel={panel}
+        picked={picked}
+        sessionId={sessionId}
+        registerId={registerId}
+        lines={lines}
+        order={order}
+        online={online}
+        tipsOn={tipsOn}
+        giftCardsOn={giftCardsOn}
+        selectedTable={kitchen.table}
+        pricing={pricing}
+        checkout={checkout}
+        lineUnits={lineUnits}
+        stockOf={stockOf}
+        web={web}
+        parking={parking}
+        confirming={confirming}
+        asksAge={asksAge}
+        age={age}
+        notice={notice}
+        money={money}
+        onOpenPayShare={(share) => payment.openShare(share.toFixed(decimals))}
+        onSetQuantity={setQuantity}
+        onWeighed={(item, quantity) => {
+          add({ ...item, quantity });
+          focusSearch();
+        }}
+        onPicks={(key, picks) =>
+          setLines((current) => current.map((l) => (l.key === key ? { ...l, picks } : l)))
+        }
+        onAddGiftCard={(line) => setLines((current) => addToCart(current, line, 1))}
+        onAddBooking={(line) =>
+          setLines((current) =>
+            current.some((l) => l.key === line.key) ? current : addToCart(current, line, 1),
+          )
+        }
+        onNewSale={newSale}
+        onSetPanel={setPanel}
+        onTillClosed={(closed) => {
+          till.closed();
+          setPanel({ kind: 'z-report', session: closed });
+        }}
+        onOfflineCount={setOfflinePendingCount}
+        onSelectTable={kitchen.setTable}
+        onClearTable={() => kitchen.setTable(null)}
+        onDropCart={(cart) => void parking.drop(cart.id)}
+        onClearCart={clearCart}
+        onCloseConfirm={() => setConfirming(null)}
+        restoreFocusTo={searchRef}
+        onFocusSearch={focusSearch}
+      />
+    </Suspense>
+  ) : null;
 
   if (!session) {
     return (
