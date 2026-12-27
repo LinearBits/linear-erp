@@ -420,7 +420,7 @@ func (s *Service) ListRecordDecisions(ctx context.Context, entityType, entityID 
 type ruleName struct{ title, when string }
 
 // ruleNamed is what people call a rule: its own name while it is live, and
-// what the catalogue says otherwise.
+// what the catalog says otherwise.
 func (s *Service) ruleNamed(ctx context.Context, logicKey string) ruleName {
 	name := ruleName{title: logicKey}
 	entry := LogicCatalogOrCustomEntry(logicKey)

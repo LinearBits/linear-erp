@@ -40,7 +40,7 @@ var rmaAskedOn = time.Date(2026, 12, 20, 22, 30, 0, 0, time.UTC)
 // its calendar has it, and invoiced a desk on 1 December.
 func rmaRuleFixture(t *testing.T, request map[string]any) (*functions.Registry, *Service, *testutil.MockEntityRepository, context.Context) {
 	t.Helper()
-	row := map[string]any{"id": "rma-1", "tenant_id": "t1", "company_id": "c1", "reason": " Wrong colour ", "status": "draft"}
+	row := map[string]any{"id": "rma-1", "tenant_id": "t1", "company_id": "c1", "reason": " Wrong color ", "status": "draft"}
 	maps.Copy(row, request)
 	deps, repo := depstest.Stored(t, rmatypes.EntityRmaRequest, row)
 	deps.Clock = pluginkit.FixedClock{Fixed: rmaAskedOn}
@@ -94,7 +94,7 @@ func TestOwnRmaRule_IsToldWhenTheGoodsWereBought(t *testing.T) {
 			}
 			want := map[string]any{
 				"days_since_purchase": tc.days, "purchase_known": tc.known, "item_count": 1.0, "total_amount": 50.0,
-				"reason": "Wrong colour", "reason_code": "", "item_condition": "opened",
+				"reason": "Wrong color", "reason_code": "", "item_condition": "opened",
 			}
 			if len(exec.inputs) != 1 || !reflect.DeepEqual(exec.inputs[0], want) {
 				t.Fatalf("the rule was told %v, want %v", exec.inputs, want)

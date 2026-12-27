@@ -170,15 +170,15 @@ func (c *flowCompany) priceSteps() {
 		fields["name"] = fmt.Sprint(fields["name"], " ", uuid.NewString()[:8])
 		return c.must("a "+entity, c.create(c.first, entity, fields), http.StatusCreated).data["id"]
 	}
-	// A shirt costs 40 and the long one 50; the neighbours have it for 30, less
+	// A shirt costs 40 and the long one 50; the neighbors have it for 30, less
 	// a tenth.
 	shirt := record("Product", map[string]any{"name": "Shirt", "sku": "SHIRT-" + uuid.NewString()[:8], "price": 40})
 	long := record("ProductVariant", map[string]any{"name": "Long", "product_id": shirt, "sku": "LONG-" + uuid.NewString()[:8], "pricing_mode": "fixed", "price": 50})
-	group := record("CustomerGroup", map[string]any{"name": "Neighbours", "discount_percentage": 10})
-	record("PriceList", map[string]any{"name": "Neighbours", "status": "active", "raw_payload": map[string]any{
+	group := record("CustomerGroup", map[string]any{"name": "Neighbors", "discount_percentage": 10})
+	record("PriceList", map[string]any{"name": "Neighbors", "status": "active", "raw_payload": map[string]any{
 		"customer_group_ids": []any{group}, "items": []any{map[string]any{"product_id": shirt, "price": 30}},
 	}})
-	neighbour := c.must("a customer", c.create(c.first, "Customer", map[string]any{
+	neighbor := c.must("a customer", c.create(c.first, "Customer", map[string]any{
 		"full_name": "Salma " + uuid.NewString()[:8], "customer_group_id": group,
 	}), http.StatusCreated).data["id"]
 	costs := func(what string, customer any, want string) {
@@ -195,14 +195,14 @@ func (c *flowCompany) priceSteps() {
 	c.put(key, rule{reads: []string{"quantity"}, answers: []string{"unit_price", "price_source"}, rows: [][]string{{``, `base_price * 2`, `"double"`}}})
 	table := tablesOf(c.ruleBundle(key))
 	costs("a passer-by, by all the steps", nil, "100")
-	costs("a neighbour, by all the steps", neighbour, "54")
+	costs("a neighbor, by all the steps", neighbor, "54")
 	all := stepTypes(c.ruleBundle(key), "steps")
 	if want := []string{"logic-input", "pricing-get-product-base", variantStep, listStep, "decision-table", discountStep, "pricing-min-price-guard", "logic-output"}; !slices.Equal(all, want) {
 		c.t.Fatalf("the steps are %q, want them in the order they run: %q", all, want)
 	}
 
 	tried := c.must("try the rule", c.ask(http.MethodPost, c.first, c.automation("/logic/"+key+"/simulate"), map[string]any{
-		"input": map[string]any{"product_id": shirt, "variant_id": long, "customer_id": neighbour, "customer_group_id": group, "quantity": 2, "channel": "pos"},
+		"input": map[string]any{"product_id": shirt, "variant_id": long, "customer_id": neighbor, "customer_group_id": group, "quantity": 2, "channel": "pos"},
 	}), http.StatusOK)
 	told := pricesTold(tried.data)
 	if want := []string{
@@ -214,7 +214,7 @@ func (c *flowCompany) priceSteps() {
 
 	for name, tc := range map[string]struct {
 		leaveOut               []string
-		passerBy, theNeighbour string
+		passerBy, theNeighbor string
 	}{
 		"the variant":             {[]string{variantStep}, "80", "54"},
 		"the price list":          {[]string{listStep}, "100", "90"},
@@ -227,7 +227,7 @@ func (c *flowCompany) priceSteps() {
 			costs("a passer-by before it is published", nil, "100")
 			c.publish(key)
 			costs("a passer-by", nil, tc.passerBy)
-			costs("a neighbour", neighbour, tc.theNeighbour)
+			costs("a neighbor", neighbor, tc.theNeighbor)
 			changed := c.ruleBundle(key)
 			if missing := stepTypes(changed, "missingSteps"); changed["standardSteps"] != false || !slices.Equal(missing, tc.leaveOut) {
 				t.Errorf("standard = %v, missing %q, want %q", changed["standardSteps"], missing, tc.leaveOut)
@@ -235,7 +235,7 @@ func (c *flowCompany) priceSteps() {
 			// So a rule from before the ERP had a step does without it, however
 			// often it is published, until somebody goes back to the ERP's steps.
 			c.publish(key)
-			costs("a neighbour, published once more", neighbour, tc.theNeighbour)
+			costs("a neighbor, published once more", neighbor, tc.theNeighbor)
 
 			back := c.must("back to the ERP's steps", c.ask(http.MethodPost, c.first, c.automation("/logic/"+key+"/steps/reset"), nil), http.StatusOK).data
 			if back["standardSteps"] != true || !slices.Equal(stepTypes(back, "steps"), all) || tablesOf(back) != table {
@@ -244,7 +244,7 @@ func (c *flowCompany) priceSteps() {
 			}
 			c.publish(key)
 			costs("a passer-by, by all the steps again", nil, "100")
-			costs("a neighbour, by all the steps again", neighbour, "54")
+			costs("a neighbor, by all the steps again", neighbor, "54")
 		})
 	}
 
@@ -258,7 +258,7 @@ func (c *flowCompany) priceSteps() {
 		}
 	}
 	c.turnOff(key)
-	costs("a neighbour after the rule", neighbour, "27")
+	costs("a neighbor after the rule", neighbor, "27")
 }
 
 // pricesTold is what each step of a trial says it did to the price.

@@ -3,7 +3,7 @@ package quality
 // A company's rules, its workflows and its webhooks hear of a record through
 // the event of its write. An entity service publishes one; a module that writes
 // past it (the CRUD port, Repo(), SQL) announces the record itself, with
-// crud.PublishCreated and its neighbours or with an event of its own that is
+// crud.PublishCreated and its neighbors or with an event of its own that is
 // marked with events.MarkRecordChange. This ratchet lists the writes nobody
 // hears of today in a shrink-only baseline; a new one fails.
 

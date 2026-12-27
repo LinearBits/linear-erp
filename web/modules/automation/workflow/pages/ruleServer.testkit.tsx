@@ -188,7 +188,7 @@ function Address() {
 }
 
 export const address = (): string => screen.getByTestId('address').textContent;
-/** What travelled with the link to where the person is now. */
+/** What traveled with the link to where the person is now. */
 export const carried = (): unknown =>
   JSON.parse(screen.getByTestId('carried').textContent || 'null');
 

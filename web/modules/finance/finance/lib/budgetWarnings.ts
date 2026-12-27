@@ -18,7 +18,7 @@ export function budgetWarnings(of: unknown): string[] {
 
 /** On a record's detail: what it did to its budget, leading to the budgets. */
 export const budgetField: ErpEntityField = withFieldLink(
-  { key: 'budget_warnings', label: 'Budget', type: 'text', column: false, readOnly: true },
+  { key: 'raw_payload', label: 'Budget', type: 'text', column: false, readOnly: true },
   (record) => {
     const said = budgetWarnings(record);
     return said.length > 0 ? { to: erpModulePath('budgeting'), label: said.join('; ') } : null;

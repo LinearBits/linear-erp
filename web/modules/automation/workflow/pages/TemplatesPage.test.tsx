@@ -223,7 +223,7 @@ describe('TemplatesPage', () => {
       'Templates for any app',
     ]);
     const accounting = screen.getByRole('list', { name: 'Templates for Accounting' });
-    expect(accounting.textContent).toContain('Every day while an invoice is overdue');
+    expect(accounting.textContent).toContain('Invoice overdue (every day until paid)');
     expect(accounting.textContent).toContain('Works with Accounting. You fill in: role.');
     expect(screen.getByRole('button', { name: 'Use template Invoice reminders' })).toBeTruthy();
   });

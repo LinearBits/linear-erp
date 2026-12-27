@@ -85,16 +85,16 @@ describe('ErpUndoProvider', () => {
       });
     fireEvent.click(screen.getByRole('button', { name: 'Trigger' }));
     await undo();
-    expect(screen.getByRole('status').textContent).toContain('Timed out');
+    expect(screen.getByRole('alert').textContent).toContain('Timed out');
     expect(screen.queryByRole('link')).toBeNull();
 
     await undo();
-    expect(screen.getByRole('status').textContent).toContain(refusal);
+    expect(screen.getByRole('alert').textContent).toContain(refusal);
     expect(screen.getByRole('link', { name: 'See the rule' }).getAttribute('href')).toBe('/rule');
     act(() => vi.advanceTimersByTime(UNDO_TOAST_DURATION_MS * 5));
-    expect(screen.getByRole('status')).toBeTruthy();
+    expect(screen.getByRole('alert')).toBeTruthy();
     fireEvent.click(screen.getByRole('button', { name: 'Dismiss undo notice' }));
-    expect(screen.queryByRole('status')).toBeNull();
+    expect(screen.queryByRole('alert')).toBeNull();
   });
 
   it('triggers undo via Cmd/Ctrl+Z outside text inputs', async () => {

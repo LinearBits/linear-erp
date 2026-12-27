@@ -38,7 +38,7 @@ func TestFlowsProveCustomers(t *testing.T) {
 	t.Run("a pause that ends once it is paid", func(t *testing.T) { f.in(t).pauseUntilPaid() })
 	t.Run("what people do is done by itself", func(t *testing.T) { f.in(t).byItself() })
 	t.Run("every way to a tier", func(t *testing.T) { f.in(t).waysToATier() })
-	t.Run("the rule of somebody else", func(t *testing.T) { f.in(t).neighbours() })
+	t.Run("the rule of somebody else", func(t *testing.T) { f.in(t).neighbors() })
 	t.Run("who does a task", func(t *testing.T) { f.in(t).assignees() })
 	t.Run("points without a rule", func(t *testing.T) { f.in(t).points() })
 	t.Run("points under rules of the company", func(t *testing.T) { f.in(t).ruledPoints() })
@@ -347,9 +347,9 @@ func (f proofFlow) newNames() {
 			"full_name": name, "email": uuid.NewString()[:8] + "@customers.test",
 		}), http.StatusCreated).data["id"]
 	}
-	misspelt, kept, twin := person("Mona Adl"), person("Karim Said"), person("Karim S.")
-	names := map[any]string{f.since(misspelt, 0, nil): "Mona Adel", f.since(twin, 0, nil): "Karim Said"}
-	f.must("spell it right", f.edit(f.first, "Customer", misspelt, map[string]any{"full_name": "Mona Adel"}), http.StatusOK)
+	misspelled, kept, twin := person("Mona Adl"), person("Karim Said"), person("Karim S.")
+	names := map[any]string{f.since(misspelled, 0, nil): "Mona Adel", f.since(twin, 0, nil): "Karim Said"}
+	f.must("spell it right", f.edit(f.first, "Customer", misspelled, map[string]any{"full_name": "Mona Adel"}), http.StatusOK)
 	f.must("one customer with two cards", f.do(f.first, "mergeCustomers", map[string]any{"keep_id": kept, "join_id": twin}), http.StatusOK)
 	f.night()
 	for id, want := range names {
@@ -557,10 +557,10 @@ func (f proofFlow) waysToATier() {
 	price(9)
 }
 
-// neighbours have rules of their own: one company's do not count in another,
+// neighbors have rules of their own: one company's do not count in another,
 // a key obeys them as a person does, and nobody reaches another's records, nor
 // learns of them from a rule.
-func (f proofFlow) neighbours() {
+func (f proofFlow) neighbors() {
 	const newcomers, words = "record.customer.create", "Nobody new this week."
 	other := f.branch("Elsewhere", "USD", "UTC")
 	f.put(newcomers, rule{reads: []string{"full_name"}, answers: []string{"allowed", "message"}, rows: [][]string{{``, `false`, strconv.Quote(words)}}})

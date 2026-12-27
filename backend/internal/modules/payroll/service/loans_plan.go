@@ -16,10 +16,10 @@ import (
 	"github.com/LinearBits/linear-erp/internal/platform/tenant"
 )
 
-// The instalments of an active loan are approved pay items. What they and the
+// The installments of an active loan are approved pay items. What they and the
 // ones on payslips of runs nobody approved yet add up to is always what is
 // owed on the loan. They follow from the loan, so a rule of the company judges
-// the loan and never its instalments.
+// the loan and never its installments.
 
 func loanItemName(kind string) string {
 	if kind == types.LoanKindLoan {
@@ -28,7 +28,7 @@ func loanItemName(kind string) string {
 	return "Salary advance repayment"
 }
 
-// loanItems locks a loan's instalments no run has taken, the last one first.
+// loanItems locks a loan's installments no run has taken, the last one first.
 func (p *payrollRunPort) loanItems(ctx context.Context, loan map[string]any) ([]map[string]any, error) {
 	rows, err := allRows(ctx, p.crud.ListForUpdate, types.EntityPayrollPayItem, map[string]any{
 		"company_id": conv.FirstString(loan, "company_id"), "source_type": types.PayItemSourceLoan,

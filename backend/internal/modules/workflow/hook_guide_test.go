@@ -351,7 +351,7 @@ func TestVisibleRunsLeaveOutWhatThePersonMayNotSee(t *testing.T) {
 	}
 	other := svc.visibleRuns(deskCtx("rep"), "sales.credit_check", slices.Clone(*kept))
 	if string(other[0].Input) != string((*kept)[0].Input) {
-		t.Errorf("the run of a rule of the catalogue was changed: %s", other[0].Input)
+		t.Errorf("the run of a rule of the catalog was changed: %s", other[0].Input)
 	}
 }
 

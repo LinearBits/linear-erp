@@ -32,7 +32,7 @@ type retryLedgerRepository struct {
 	saleRedeemed   float64
 }
 
-// serviceOver is the service on repo, in a company without any programme.
+// serviceOver is the service on repo, in a company without any program.
 func serviceOver(repo types.Repository) *DefaultService {
 	return NewService(depstest.Complete(pluginkit.ServiceDeps{}), repo).(*DefaultService)
 }

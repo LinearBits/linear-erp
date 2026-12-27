@@ -357,7 +357,7 @@ func (f staffFlow) loans() {
 		do:   func() answer { return approver.do(f.first, "approveEmployeeLoan", about) },
 		told: []string{"EmployeeLoan status_changed to approved"},
 	})
-	// Its instalments follow from the loan, and no rule on pay items stops them.
+	// Its installments follow from the loan, and no rule on pay items stops them.
 	f.whatever(map[string]map[string]string{"record.payrollpayitem.create": {"amount": `> 0`}, "record.payrollpayitem.status": becomes("cancelled")}, func() {
 		step(deed{
 			what: "a loan that is paid out", rule: "record.employeeloan.status", when: becomes("active"),
@@ -365,14 +365,14 @@ func (f staffFlow) loans() {
 			told: []string{"EmployeeLoan status_changed to active"}, holds: map[string]any{"outstanding": 600},
 		})
 		item := f.one(`payroll_pay_items WHERE source_id = $1 AND source_line = 1`, loan)
-		f.platform().heard("an instalment", item, "PayrollPayItem created")
+		f.platform().heard("an installment", item, "PayrollPayItem created")
 		step(deed{
 			what: "a loan paid back slower", do: func() answer {
 				return approver.do(f.first, "rescheduleEmployeeLoan", map[string]any{"id": loan, "installment_amount": 100, "next_deduction_date": due.Format(time.DateOnly)})
 			},
 			told: []string{"EmployeeLoan updated"}, holds: map[string]any{"installment_amount": 100},
 		})
-		f.platform().heard("an instalment that is planned anew", item, "PayrollPayItem created", "PayrollPayItem status_changed to cancelled")
+		f.platform().heard("an installment that is planned anew", item, "PayrollPayItem created", "PayrollPayItem status_changed to cancelled")
 	})
 	step(deed{
 		what: "money that is paid back", do: f.calls("recordEmployeeLoanRepayment", map[string]any{

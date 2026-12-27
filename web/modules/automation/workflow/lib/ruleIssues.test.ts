@@ -94,8 +94,8 @@ describe('what the server finds in a rule', () => {
     ).toBe(
       '"priority" is not an answer of this rule, so nobody would read it. To fill in the field, name it “Fill in Priority”',
     );
-    expect(said('unknown_input', '"colour" is not a field this rule can read')).toBe(
-      '"colour" is not a field this rule can read',
+    expect(said('unknown_input', '"color" is not a field this rule can read')).toBe(
+      '"color" is not a field this rule can read',
     );
   });
 

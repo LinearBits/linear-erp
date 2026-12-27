@@ -7,12 +7,14 @@ import { ERP_ALL_MODULES } from './moduleRegistry';
 const MODULES = fileURLToPath(new URL('../../../modules/', import.meta.url));
 
 /** Each app's folder with its manifest. */
-const manifests = readdirSync(MODULES).flatMap((group) =>
-  readdirSync(join(MODULES, group))
-    .map((app) => join(MODULES, group, app))
-    .filter((folder) => existsSync(join(folder, 'module.ts')))
-    .map((folder) => ({ folder, source: readFileSync(join(folder, 'module.ts'), 'utf8') })),
-);
+const manifests = readdirSync(MODULES, { withFileTypes: true })
+  .filter((entry) => entry.isDirectory())
+  .flatMap((group) =>
+    readdirSync(join(MODULES, group.name))
+      .map((app) => join(MODULES, group.name, app))
+      .filter((folder) => existsSync(join(folder, 'module.ts')))
+      .map((folder) => ({ folder, source: readFileSync(join(folder, 'module.ts'), 'utf8') })),
+  );
 
 function pageFile(moduleId: string, path: string): string {
   const app = manifests.find(({ source }) => source.includes(`\n  id: '${moduleId}'`));

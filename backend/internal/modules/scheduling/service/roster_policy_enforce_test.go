@@ -90,7 +90,7 @@ func TestARosterRuleBindsOnlyTheLimitsItNames(t *testing.T) {
 	wantRefusal(t, f.svc.BeforeShiftCreate(f.ctx, early()), "7 hours of rest before the shift on 2026-06-03", "11 are required")
 }
 
-// A neighbouring schedule's shifts count, and so does the night shift among
+// A neighboring schedule's shifts count, and so does the night shift among
 // them: the rule is asked about the employee's whole roster, as the check is.
 func TestARosterRuleCountsTheShiftsAroundTheSavedOne(t *testing.T) {
 	f := rosterFixture(t)

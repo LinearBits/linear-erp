@@ -73,7 +73,7 @@ func TestCompanyRulesAreCustomTablesAndHooks(t *testing.T) {
 		}
 	}
 	if IsCompanyLogicKey("sales.credit_check") {
-		t.Error("a rule of the catalogue is taken for one the company made")
+		t.Error("a rule of the catalog is taken for one the company made")
 	}
 	if none := (*Entry)(nil); none.StandsBeforeAChange() {
 		t.Error("a rule that does not exist stands before a change")

@@ -97,7 +97,7 @@ func (a *logicRunnerAdapter) OwnTexts(ctx context.Context, logicKey string) ([]s
 	return textsOf(live)
 }
 
-// Title is the rule's name in the catalogue.
+// Title is the rule's name in the catalog.
 func (a *logicRunnerAdapter) Title(logicKey string) string {
 	entry := LogicCatalogOrCustomEntry(logicKey)
 	if entry == nil {

@@ -68,10 +68,13 @@ const render = (
     { initialProps: { lines } },
   );
 
-vi.mock('./cartPromotions', async (importOriginal) => ({
-  ...(await importOriginal<typeof import('./cartPromotions')>()),
-  evaluateCartPromotions: vi.fn(),
-}));
+vi.mock('./cartPromotions', async (importOriginal) => {
+  const actual = await importOriginal<typeof import('./cartPromotions')>();
+  return {
+    ...actual,
+    evaluateCartPromotions: vi.fn(actual.evaluateCartPromotions),
+  };
+});
 vi.mock('./checkout', async (importOriginal) => ({
   ...(await importOriginal<typeof import('./checkout')>()),
   lineTaxRate: () => 0,

@@ -300,8 +300,8 @@ func (clientsFlow) livingIn(segment any, city string) map[string]any {
 	return map[string]any{"segment_id": segment, "match": "all", "rules": []map[string]any{{"field": "city", "op": "in", "value": []string{city}}}}
 }
 
-// neighbour is a customer in a city who agreed to marketing.
-func (f clientsFlow) neighbour(city string) any {
+// neighbor is a customer in a city who agreed to marketing.
+func (f clientsFlow) neighbor(city string) any {
 	f.t.Helper()
 	id := f.regular()
 	f.must("an address", f.edit(f.first, "Customer", id, map[string]any{"billing_city": city}), http.StatusOK)
@@ -310,7 +310,7 @@ func (f clientsFlow) neighbour(city string) any {
 }
 
 func (f clientsFlow) segment() {
-	first := f.neighbour("Aswan")
+	first := f.neighbor("Aswan")
 	id := f.must("a segment", f.create(f.first, "CustomerSegment", map[string]any{"code": "Aswan", "name": "People of Aswan"}), http.StatusCreated).data["id"]
 	about := func(h happening) {
 		f.t.Helper()
@@ -324,7 +324,7 @@ func (f clientsFlow) segment() {
 	})
 	refresh := f.calls("refreshSegment", map[string]any{"segment_id": id})
 	about(happening{what: "another look that finds nothing new", do: refresh})
-	second := f.neighbour("Aswan")
+	second := f.neighbor("Aswan")
 	f.must("somebody moves", f.edit(f.first, "Customer", first, map[string]any{"billing_city": "Luxor"}), http.StatusOK)
 	about(happening{
 		what: "somebody who comes and somebody who goes", do: refresh, told: []string{"CustomerSegment updated"},
@@ -349,7 +349,7 @@ func (f clientsFlow) segment() {
 }
 
 func (f clientsFlow) campaign() {
-	reader := f.neighbour("Dahab")
+	reader := f.neighbor("Dahab")
 	segment := f.everybody("Dahab")
 	campaign := func() any {
 		f.t.Helper()
@@ -559,7 +559,7 @@ func (f clientsFlow) step() {
 
 // actions: a rule on what people do reads the record they do it to.
 func (f clientsFlow) actions() {
-	f.neighbour("Siwa")
+	f.neighbor("Siwa")
 	segment := f.everybody("Siwa")
 	campaign := f.must("a campaign", f.create(f.first, "CustomerCampaign", map[string]any{
 		"name": "Dates", "segment_id": segment, "subject": "Dates for {name}", "message": "They are ripe.",

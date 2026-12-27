@@ -88,7 +88,7 @@ func TestLiveKeysAreTheRulesOfTheAskedKindAlone(t *testing.T) {
 	fake.addDraftTable(authorCtx(), invoiceRule, "Only a draft", refusingTable(t, "draft"))
 
 	if got := liveRules(t, s, authorCtx(), whileOn); !slices.Equal(got, []string{orderRule}) {
-		t.Fatalf("live = %v, want the published rule on a record alone: a draft and a rule of the catalogue decide no change", got)
+		t.Fatalf("live = %v, want the published rule on a record alone: a draft and a rule of the catalog decide no change", got)
 	}
 	if got := liveRules(t, s, userCtx(otherCompany, "author"), whileOn); len(got) != 0 {
 		t.Fatalf("another company of the workspace has %v live, want nothing", got)
@@ -178,7 +178,7 @@ func TestUnpublishStopsTheRuleAndKeepsItsDraft(t *testing.T) {
 	}
 }
 
-// Turning off the company's version of a rule of the catalogue gives the rule
+// Turning off the company's version of a rule of the catalog gives the rule
 // it inherits, and closes a version that waits for approval: approved later, it
 // would turn the rule on again.
 func TestUnpublishFallsBackAndClosesAWaitingVersion(t *testing.T) {

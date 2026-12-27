@@ -46,7 +46,7 @@ func TestAnnouncedRecordTypes_CanStartAWorkflow(t *testing.T) {
 }
 
 // announcedRecordTypes are the types passed to crud.PublishCreated and its
-// neighbours by name, each with a place that does.
+// neighbors by name, each with a place that does.
 func announcedRecordTypes(t *testing.T) map[string]string {
 	t.Helper()
 	source := &moduleSource{root: erpBackendRoot(t), fset: token.NewFileSet()}

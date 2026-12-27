@@ -212,7 +212,7 @@ func (c *flowCompany) workflowAfterARecord() {
 func (c *flowCompany) ruleThatCannotWork() {
 	const key = "record.vendor.update"
 	for what, broken := range map[string]rule{
-		"a field suppliers do not have": {reads: []string{"colour"}, answers: []string{"allowed"}, rows: [][]string{{`"red"`, `false`}}},
+		"a field suppliers do not have": {reads: []string{"color"}, answers: []string{"allowed"}, rows: [][]string{{`"red"`, `false`}}},
 		"a cell nobody can read":        {reads: []string{"country"}, answers: []string{"allowed"}, rows: [][]string{{`= = "US"`, `false`}}},
 		"an answer nobody listens to":   {reads: []string{"country"}, answers: []string{"forbidden"}, rows: [][]string{{`"US"`, `true`}}},
 	} {
