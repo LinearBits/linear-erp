@@ -18,6 +18,7 @@ import (
 	"github.com/LinearBits/linear-erp/internal/platform/logging"
 	"github.com/LinearBits/linear-erp/internal/platform/plugincaps"
 	"github.com/LinearBits/linear-erp/internal/platform/pluginkit"
+	"github.com/LinearBits/linear-erp/internal/platform/rulehooks"
 	"github.com/LinearBits/linear-erp/internal/platform/tenant"
 )
 
@@ -31,8 +32,8 @@ const (
 	reminderRetryAfter = 20 * time.Hour
 )
 
-// errReminderNotDue says, under the customer's lock, that the reminder no
-// longer has to go.
+// errReminderNotDue says that the reminder does not have to go, or no longer:
+// a rule of the company keeps it back, or someone has written to the customer.
 var errReminderNotDue = errors.New("reminder not due")
 
 // SendDueReminders emails the reminders due today to the company's late
@@ -102,6 +103,12 @@ func (s *DefaultService) sendDueReminder(ctx context.Context, company *collectio
 	}
 	if notice.ToEmail, err = noticeAddresses(notice.ToEmail); err != nil {
 		return errReminderNotDue
+	}
+	if err := s.actions.Ask(ctx, "sendCollectionNotice", map[string]any{"customer_id": notice.CustomerID, "stage": stage}); err != nil {
+		if rulehooks.IsRefusal(err) {
+			return errReminderNotDue
+		}
+		return err
 	}
 	notice.Automatic = true
 	notice.DedupeKey = "auto|" + notice.CustomerID + "|" + stage + "|" + oldest

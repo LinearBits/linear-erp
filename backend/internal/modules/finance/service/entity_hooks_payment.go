@@ -271,6 +271,14 @@ func (s *DefaultService) paymentBeforeUpdate(ctx context.Context, id string, mer
 	if err := checkGenericPayment(merged); err != nil {
 		return err
 	}
+	for _, field := range []string{"payment_type", "reference_type", "customer_id", "supplier_id"} {
+		if crud.Stringify(old[field]) == crud.Stringify(merged[field]) {
+			continue
+		}
+		if err := requirePaymentParty(merged); err != nil {
+			return err
+		}
+	}
 	if crud.Stringify(old["payment_account_id"]) != crud.Stringify(merged["payment_account_id"]) {
 		if err := s.normalizePaymentAccount(ctx, merged); err != nil {
 			return err

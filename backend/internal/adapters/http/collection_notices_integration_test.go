@@ -4,7 +4,9 @@ package http_test
 
 import (
 	"context"
+	"encoding/json"
 	"errors"
+	"net/http"
 	"strings"
 	"sync"
 	"testing"
@@ -22,6 +24,7 @@ import (
 	apperr "github.com/LinearBits/linear-erp/internal/platform/errors"
 	"github.com/LinearBits/linear-erp/internal/platform/functions"
 	"github.com/LinearBits/linear-erp/internal/platform/plugincaps"
+	"github.com/LinearBits/linear-erp/internal/platform/rulehooks"
 	"github.com/LinearBits/linear-erp/internal/platform/tenant"
 )
 
@@ -276,6 +279,48 @@ func TestAutomaticRemindersFollowTheCompanysRules(t *testing.T) {
 	run("nothing after it", 200, 0)
 	require.Zero(t, b.count(`SELECT count(*) FROM collection_notices WHERE tenant_id = $1 AND customer_id = $2`, b.tenantID, silent))
 	require.Equal(t, 3, b.count(`SELECT count(*) FROM audit_logs WHERE tenant_id = $1 AND action = 'collection_notice_sent'`, b.tenantID))
+}
+
+// The company's rule on sending a reminder counts for the ones that go by
+// themselves: what it refuses does not go, and the next customer gets theirs.
+// While the rule cannot answer nobody gets one, and the run says so.
+func TestAutomaticRemindersAskTheRuleOnSendingOne(t *testing.T) {
+	b, mailer, spared := newCollectionBooks(t, permissiveIntegrationAuthPort{})
+	b.latePayer("Alex Cafe", "alex@cafe.example")
+	b.collectionSetting("automatic_reminders", "true")
+	var says func(customer any) error
+	b.registry.SetCallGuard(func(_ context.Context, call functions.Call) (json.RawMessage, error) {
+		payload, err := callscope.Decode(call.Payload)
+		b.must("read what the rule is asked", err)
+		require.Equal(t, []any{"sendCollectionNotice", "reminder"}, []any{call.Name, payload["stage"]})
+		return call.Payload, says(payload["customer_id"])
+	})
+	// The kept reminder has the database's time, so each run is a day later.
+	run := func(day int) (int, error) {
+		return b.fin.SendDueReminders(context.Background(), b.tenantID, b.companyID, time.Now().UTC().AddDate(0, 0, day))
+	}
+	kept := `SELECT count(*) FROM collection_notices WHERE tenant_id = $1`
+
+	says = func(any) error { return apperr.ServiceUnavailable("the rule could not check this") }
+	if sent, err := run(0); err == nil || sent != 0 || mailer.count() != 0 || b.count(kept, b.tenantID) != 0 {
+		t.Fatalf("a rule that cannot answer: %d sent, %v", sent, err)
+	}
+	says = func(customer any) error {
+		if customer != spared {
+			return nil
+		}
+		return apperr.Domain(apperr.CodeValidation, "not this one", http.StatusUnprocessableEntity).
+			WithDetails(map[string]any{rulehooks.RefusedBy: "action.sendCollectionNotice"})
+	}
+	sent, err := run(0)
+	b.must("the rule spares one customer", err)
+	require.Equal(t, []int{1, 1, 1}, []int{sent, mailer.count(), b.count(kept, b.tenantID)})
+	require.Equal(t, "alex@cafe.example", mailer.sent[0].to)
+	says = func(any) error { return nil }
+	sent, err = run(1)
+	b.must("without the rule", err)
+	require.Equal(t, 1, sent)
+	require.Equal(t, "ap@bakery.example", mailer.sent[1].to)
 }
 
 // A reminder that was cut off on its way, or that never got through, does not

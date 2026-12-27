@@ -105,7 +105,8 @@ type budgetStore interface {
 	EnforcementSettings(ctx context.Context, tenantID, companyID string) (mode, currency string, err error)
 	DefaultAccounts(ctx context.Context, tenantID, companyID string) (defaultBudgetAccounts, error)
 	// LinesInForce returns the approved or locked lines of approved budgets
-	// for the account whose period covers date, row-locked when lock is set.
+	// for the account whose period covers date. With lock set, documents checked
+	// at the same moment take turns.
 	LinesInForce(ctx context.Context, tenantID, companyID, accountID string, date time.Time, lock bool) ([]budgetLine, error)
 	// LinesForYear returns the approved or locked lines of the approved or
 	// closed budgets of fiscalYear, including their posted ledger spend.
@@ -331,8 +332,13 @@ func checkBudget(ctx context.Context, store budgetStore, req plugincaps.BudgetCh
 	}
 	// A rule of the company's own can hold a document back too, so documents
 	// checked at the same moment take turns under it as well.
-	lines, err := store.LinesInForce(ctx, req.TenantID, req.CompanyID, accountID, req.Date, block || ownOverageRule(ctx))
+	takesTurns := block || ownOverageRule(ctx)
+	lines, err := store.LinesInForce(ctx, req.TenantID, req.CompanyID, accountID, req.Date, takesTurns)
 	if err != nil {
+		if takesTurns {
+			// One that lost its turn is tried again from the start.
+			return result, fmt.Errorf("budget check: %w", err)
+		}
 		return fail(err)
 	}
 	shouldBlock, ruledOut := false, false

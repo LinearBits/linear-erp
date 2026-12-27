@@ -33,25 +33,50 @@ type RunDepreciationRequest struct {
 func (s *Service) RunDepreciation(ctx context.Context, req RunDepreciationRequest) (map[string]any, error) {
 	ctx, span := observability.StartServiceSpan(ctx, "service.Service.RunDepreciation")
 	defer span.End()
-	resolved, err := tenant.ResolveScope(ctx, "", "")
+	run, err := s.depreciateCompany(ctx, req)
 	if err != nil {
 		return nil, err
 	}
+	failed := make([]map[string]any, 0, len(run.failed))
+	for _, f := range run.failed {
+		failed = append(failed, map[string]any{"schedule_id": f.scheduleID, "error": runFailureMessage(ctx, f.err)})
+	}
+	return map[string]any{"through": run.through.Format("2006-01-02"), "posted": run.posted, "failed": failed}, nil
+}
+
+// depreciationRun is what one run did for a company.
+type depreciationRun struct {
+	through time.Time
+	posted  []map[string]any
+	failed  []scheduleFailure
+}
+
+type scheduleFailure struct {
+	scheduleID string
+	err        error
+}
+
+func (s *Service) depreciateCompany(ctx context.Context, req RunDepreciationRequest) (depreciationRun, error) {
+	run := depreciationRun{posted: []map[string]any{}}
+	resolved, err := tenant.ResolveScope(ctx, "", "")
+	if err != nil {
+		return run, err
+	}
 	today := s.companyToday(ctx, resolved.CompanyID)
-	through := time.Date(today.Year(), today.Month(), 1, 0, 0, 0, 0, time.UTC).AddDate(0, 0, -1)
+	run.through = time.Date(today.Year(), today.Month(), 1, 0, 0, 0, 0, time.UTC).AddDate(0, 0, -1)
 	if raw := strings.TrimSpace(req.Period); raw != "" {
 		start, err := time.Parse("2006-01", raw)
 		if err != nil {
-			return nil, apperr.Validation("period must be a YYYY-MM month")
+			return run, apperr.Validation("period must be a YYYY-MM month")
 		}
-		through = start.AddDate(0, 1, -1)
-		if through.After(today) {
-			through = today
+		run.through = start.AddDate(0, 1, -1)
+		if run.through.After(today) {
+			run.through = today
 		}
 	}
 	decimals, err := s.ledgerDecimals(ctx, resolved.CompanyID)
 	if err != nil {
-		return nil, err
+		return run, err
 	}
 	schedules, err := pagination.ScanCapped(0, func(limit, offset int32) ([]map[string]any, error) {
 		page, _, listErr := s.crud.List(ctx, assetstypes.EntityDepreciationSchedule, map[string]any{
@@ -60,19 +85,29 @@ func (s *Service) RunDepreciation(ctx context.Context, req RunDepreciationReques
 		return page, listErr
 	})
 	if err != nil {
-		return nil, fmt.Errorf("list depreciation schedules: %w", err)
+		return run, fmt.Errorf("list depreciation schedules: %w", err)
 	}
-	posted := []map[string]any{}
-	failed := []map[string]any{}
 	for _, sch := range schedules {
 		id := crud.Stringify(sch["id"])
-		entries, err := s.depreciateThrough(ctx, resolved, id, through, decimals)
-		posted = append(posted, entries...)
+		entries, err := s.depreciateThrough(ctx, resolved, id, run.through, decimals)
+		run.posted = append(run.posted, entries...)
 		if err != nil {
-			failed = append(failed, map[string]any{"schedule_id": id, "error": runFailureMessage(ctx, err)})
+			run.failed = append(run.failed, scheduleFailure{scheduleID: id, err: err})
 		}
 	}
-	return map[string]any{"through": through.Format("2006-01-02"), "posted": posted, "failed": failed}, nil
+	return run, nil
+}
+
+// askAction puts what a run does by itself to the company's rule on the action
+// people do it with.
+func (s *Service) askAction(ctx context.Context, action string, subject rulehooks.Subject) error {
+	hook := rulehooks.Action(action)
+	live, err := s.deps.Rules.Has(ctx, hook)
+	if err != nil || !live {
+		return err
+	}
+	_, err = s.deps.Rules.Ask(ctx, hook, subject)
+	return err
 }
 
 const unexpectedRunFailure = "This schedule couldn't be posted. Try again; if it keeps failing, contact support."
@@ -108,6 +143,18 @@ func (s *Service) depreciateThrough(ctx context.Context, scope tenant.ResolvedSc
 		}
 		progress, err := s.scheduleProgress(txCtx, scope, schedule, decimals)
 		if err != nil {
+			return err
+		}
+		due, err := nextDepreciationPeriod(conv.AsString(schedule["start_date"]), progress.last)
+		if err != nil {
+			return err
+		}
+		if due.After(through) {
+			return nil
+		}
+		if err := s.askAction(txCtx, "postDepreciationEntry", rulehooks.Subject{
+			Entity: assetstypes.EntityDepreciationSchedule, Record: schedule, Request: map[string]any{"id": scheduleID},
+		}); err != nil {
 			return err
 		}
 		for {

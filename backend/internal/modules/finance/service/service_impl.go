@@ -21,6 +21,7 @@ import (
 	"github.com/LinearBits/linear-erp/internal/platform/crud"
 	"github.com/LinearBits/linear-erp/internal/platform/entityaccess"
 	apperr "github.com/LinearBits/linear-erp/internal/platform/errors"
+	"github.com/LinearBits/linear-erp/internal/platform/functions"
 )
 
 func normalizeBudgetFiscalYear(data map[string]any) error {
@@ -85,6 +86,8 @@ type DefaultService struct {
 	einvoices einvoice.Provider
 	// registers says which warehouse a till stands in, for its cost center.
 	registers func(context.Context) (plugincaps.POSRegistersPort, error)
+	// actions asks the company's rules on what a job does by itself.
+	actions *functions.Registry
 }
 
 // NewService constructs a finance [DefaultService] with double-entry accounting
@@ -302,6 +305,7 @@ func NewService(deps pluginkit.ServiceDeps, financeRepo financerepo.FinanceRepos
 		taxCalc:       pluginkit.TaxCalculationFromRegistry(deps.Registry),
 		catalog:       pluginkit.CatalogLookupFromRegistry(deps.Registry),
 		registers:     pluginkit.NewPort(deps.Registry, pluginkit.POSRegistersCapability).Resolve,
+		actions:       functions.NewRegistry(),
 	}
 
 	approvalchain.RegisterOutcome(approvalchain.RecordExpense, svc.applyExpenseChainOutcome)

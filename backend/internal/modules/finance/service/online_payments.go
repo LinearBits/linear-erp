@@ -211,5 +211,5 @@ func RegisterOnlinePaymentFunctions(registry *functions.Registry, pay *onlinepay
 		func(ctx context.Context, req reviewOnlinePaymentRequest) (reviewOnlinePaymentResponse, error) {
 			payment, err := pay.MarkReviewed(ctx, req.ID)
 			return reviewOnlinePaymentResponse{Payment: payment}, err
-		}, functions.WithPermission("payment", plugincaps.ActionEdit), functions.WithWholeCompany())
+		}, functions.WithPermission("payment", plugincaps.ActionEdit), functions.WithWholeCompany(), functions.WithoutRecord())
 }

@@ -10,6 +10,9 @@ import (
 )
 
 func RegisterFunctions(registry *functions.Registry, svc Service) {
+	if s, ok := svc.(*DefaultService); ok {
+		s.actions = registry
+	}
 	// Closing, reopening and locking a period are finance administration.
 	functions.RegisterTyped(registry, "closeFiscalPeriod", svc.CloseFiscalPeriod,
 		functions.WithPermission("fiscalperiod", plugincaps.ActionAdmin),

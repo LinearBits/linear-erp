@@ -4,14 +4,17 @@ package service
 
 import (
 	"context"
+	"fmt"
 	"math"
 	"strings"
+	"sync"
 	"testing"
 	"time"
 
 	"github.com/google/uuid"
 	"github.com/jackc/pgx/v5"
 
+	"github.com/LinearBits/linear-erp/internal/adapters/repository/postgres"
 	"github.com/LinearBits/linear-erp/internal/platform/db"
 	"github.com/LinearBits/linear-erp/internal/platform/plugincaps"
 	"github.com/LinearBits/linear-erp/internal/testutil"
@@ -223,6 +226,69 @@ func TestPostgresBudgetStoreSpend(t *testing.T) {
 	}
 	if len(want) != 0 || reads.reads > 5 || orders.commitmentCalls-beforeCommitments != 1 {
 		t.Fatalf("missing report rows=%v, SQL reads=%d, commitment reads=%d", want, reads.reads, orders.commitmentCalls-beforeCommitments)
+	}
+}
+
+// Documents checked at the same moment take turns: the later one fails to
+// serialize, is run again, and counts what the first spent.
+func TestCheckBudget_DocumentsTakeTurns(t *testing.T) {
+	ctx, cancel := context.WithTimeout(context.Background(), time.Minute)
+	defer cancel()
+	pool := testutil.OpenIntegrationPool(t, ctx)
+	tn, co := uuid.NewString(), "co-"+uuid.NewString()
+	expense, bank := "acc-exp-"+co, "acc-bank-"+co
+	exec := func(q db.DBTX, sql string, args ...any) {
+		t.Helper()
+		if _, err := q.Exec(ctx, sql, args...); err != nil {
+			t.Errorf("%s: %v", sql, err)
+		}
+	}
+	exec(pool, `INSERT INTO tenants (id, name) VALUES ($1::uuid, 'Two at once')`, tn)
+	t.Cleanup(func() {
+		_, _ = pool.Exec(context.WithoutCancel(ctx), `DELETE FROM tenants WHERE id = $1::uuid`, tn)
+	})
+	exec(pool, `INSERT INTO companies (id, tenant_id, name, currency, settings) VALUES ($1, $2::uuid, 'Two at once', 'USD', '{"budget_enforcement":"block"}')`, co, tn)
+	exec(pool, `INSERT INTO chart_of_accounts (id, tenant_id, company_id, account_code, account_name, account_type)
+		VALUES ($3, $1::uuid, $2, '6800', 'Travel', 'expense'), ($4, $1::uuid, $2, '1010', 'Bank', 'asset')`, tn, co, expense, bank)
+	exec(pool, `INSERT INTO budgets (id, tenant_id, company_id, name, fiscal_year) VALUES ('b-' || $2, $1::uuid, $2, 'FY', '2026')`, tn, co)
+	exec(pool, `INSERT INTO budget_lines (id, tenant_id, company_id, name, budget_id, account_id, amount, period_start, period_end)
+		VALUES ('bl-' || $2, $1::uuid, $2, 'Travel', 'b-' || $2, $3, 1000, '2026-01-01', '2026-12-31')`, tn, co, expense)
+	exec(pool, `UPDATE budget_lines SET status = 'approved' WHERE company_id = $1`, co)
+	exec(pool, `UPDATE budgets SET status = 'approved' WHERE company_id = $1`, co)
+
+	var began, done sync.WaitGroup
+	began.Add(2)
+	answers := make([]error, 2)
+	for i := range answers {
+		journal, first := fmt.Sprintf("j%d-%s", i, co), true
+		done.Go(func() {
+			answers[i] = postgres.NewTxManager(pool).WithTx(ctx, func(ctx context.Context, _ db.Tx) error {
+				if first {
+					first = false
+					began.Done()
+					began.Wait()
+				}
+				tx := db.TxFromContext(ctx)
+				if _, err := checkBudget(ctx, &postgresBudgetStore{db: tx}, plugincaps.BudgetCheckRequest{
+					TenantID: tn, CompanyID: co, AccountID: expense, DocumentType: plugincaps.BudgetDocExpense, DocumentID: journal,
+					Date: time.Date(2026, 6, 1, 0, 0, 0, 0, time.UTC), Amount: 600,
+				}, noAlerts); err != nil {
+					return err
+				}
+				exec(tx, `INSERT INTO journals (id, tenant_id, company_id, status, journal_date, dedupe_key, total_debit, total_credit)
+					VALUES ($1, $2::uuid, $3, 'posted', '2026-06-01', $1, 600, 600)`, journal, tn, co)
+				exec(tx, `INSERT INTO transaction_ledgers (id, tenant_id, company_id, journal_id, account_id, debit, credit) VALUES
+					($1 || '-a', $2::uuid, $3, $1, $4, 600, 0), ($1 || '-b', $2::uuid, $3, $1, $5, 0, 600)`, journal, tn, co, expense, bank)
+				return nil
+			})
+		})
+	}
+	done.Wait()
+	if answers[0] != nil {
+		answers[0], answers[1] = answers[1], answers[0]
+	}
+	if answers[0] != nil || answers[1] == nil || !strings.Contains(answers[1].Error(), "committed 600.00 + this document 600.00 = 1200.00 exceeds the budget of 1000.00") {
+		t.Fatalf("two documents of 600 on a budget of 1,000: %v and %v, want one to pass and one to be refused", answers[0], answers[1])
 	}
 }
 

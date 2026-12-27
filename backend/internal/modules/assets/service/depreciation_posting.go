@@ -415,9 +415,11 @@ func (s *Service) scheduleAsset(ctx context.Context, schedule map[string]any) (m
 	return asset, nil
 }
 
+var errAssetNotInService = apperr.Validation("the schedule's asset is not in service: acquire it first, and a disposed asset no longer depreciates")
+
 func requireActiveDepreciationAsset(asset map[string]any) error {
 	if !strings.EqualFold(strings.TrimSpace(conv.AsString(asset["status"])), "active") {
-		return apperr.Validation("the schedule's asset is not in service: acquire it first, and a disposed asset no longer depreciates")
+		return errAssetNotInService
 	}
 	return nil
 }
