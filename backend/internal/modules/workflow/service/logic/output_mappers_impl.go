@@ -103,6 +103,10 @@ func mapPricingResolveOutput(input, zenOut map[string]any) map[string]any {
 	if !priced {
 		unitPrice = conv.ToFloat64(input["base_price"])
 	}
+	lineTotal, answered := rulePrice(zenOut, "line_total")
+	if !answered {
+		lineTotal = unitPrice * qty
+	}
 	productID, _ := input["product_id"].(string)
 	priceSource := StringifyCEL(zenOut["price_source"])
 	if priceSource == "" {
@@ -113,7 +117,7 @@ func mapPricingResolveOutput(input, zenOut map[string]any) map[string]any {
 		"final_price":  unitPrice,
 		"price_source": priceSource,
 		"quantity":     qty,
-		"line_total":   unitPrice * qty,
+		"line_total":   lineTotal,
 	}
 	if v, ok := input["variant_id"].(string); ok && v != "" {
 		out["variant_id"] = v

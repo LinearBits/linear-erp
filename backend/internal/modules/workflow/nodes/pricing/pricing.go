@@ -286,13 +286,26 @@ func (ApplyCustomerDiscountNode) Execute(nc nodes.NodeContext) (nodes.NodeResult
 	}
 	next := ctx
 	if applied {
-		next = maps.MergeAny(ctx, map[string]any{"unit_price": discounted, "final_price": discounted, "price_source": source})
+		answers := map[string]any{"unit_price": discounted, "final_price": discounted, "price_source": source}
+		if total, ok := wholeLine(ctx); ok {
+			answers[lineTotal] = total * discounted / price
+		}
+		next = maps.MergeAny(ctx, answers)
 	}
 	return nodes.NodeResult{Outputs: map[string]any{
 		"final_price":      discounted,
 		"discount_applied": applied,
 		"context":          next,
 	}}, nil
+}
+
+// lineTotal is what the whole line costs: a table may answer it (three for 10)
+// instead of a price per unit.
+const lineTotal = "line_total"
+
+func wholeLine(ctx map[string]any) (float64, bool) {
+	total, ok := nodes.ToNumber(ctx[lineTotal])
+	return total, ok && total >= 0
 }
 
 // givenAway reports that the rule's table answered a price of zero for a
@@ -361,12 +374,16 @@ func (MinPriceGuardNode) Execute(nc nodes.NodeContext) (nodes.NodeResult, error)
 	if source == "" {
 		source = "logic_table"
 	}
+	total, answered := wholeLine(ctx)
+	if !answered {
+		total = guarded * qty
+	}
 	result := map[string]any{
 		"product_id":   nodes.CoerceString(ctx["product_id"]),
 		"final_price":  guarded,
 		"price_source": source,
 		"quantity":     qty,
-		"line_total":   money.Round(guarded*qty, decimals),
+		lineTotal:      money.Round(total, decimals),
 	}
 	if bp := nodes.CoerceFloat64(ctx["base_price"]); bp > 0 {
 		result["base_price"] = bp

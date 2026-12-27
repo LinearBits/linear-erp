@@ -195,6 +195,34 @@ func TestCustomersDiscountComesOffTheTablesPrice(t *testing.T) {
 	}
 }
 
+// A table may price the whole line, such as three for 100, and the customer's
+// discount comes off that too.
+func TestAPriceForTheWholeLineIsKept(t *testing.T) {
+	env := nodes.Env{Pricing: &fakePricing{discountPct: 10}}
+	for name, tc := range map[string]struct {
+		ctx  map[string]any
+		want float64
+	}{
+		"three for 100":                       {map[string]any{"base_price": 40.0, "quantity": 3.0, "line_total": 100.0}, 100},
+		"three for 100, less the discount":    {map[string]any{"customer_id": "c1", "base_price": 40.0, "quantity": 3.0, "line_total": 100.0}, 90},
+		"three for 100 and nothing off":       {map[string]any{"customer_id": "c1", "base_price": 40.0, "quantity": 3.0, "line_total": 100.0, "customer_discount": false}, 100},
+		"three for nothing":                   {map[string]any{"customer_id": "c1", "base_price": 40.0, "quantity": 3.0, "line_total": 0.0}, 0},
+		"no total: the price times three":     {map[string]any{"base_price": 40.0, "quantity": 3.0}, 120},
+		"a total below zero is not an answer": {map[string]any{"base_price": 40.0, "quantity": 3.0, "line_total": -1.0}, 120},
+	} {
+		t.Run(name, func(t *testing.T) {
+			step := run(t, ApplyCustomerDiscountNode{}, env, map[string]any{"context": tc.ctx})
+			final := run(t, MinPriceGuardNode{}, env, map[string]any{"context": step.Outputs["context"]})
+			if step.Error != "" || final.Error != "" {
+				t.Fatal(step.Error, final.Error)
+			}
+			if got := final.Outputs["result"].(map[string]any)["line_total"]; got != tc.want {
+				t.Fatalf("the line costs %v, want %v", got, tc.want)
+			}
+		})
+	}
+}
+
 func TestMinPriceGuard(t *testing.T) {
 	cases := []struct {
 		name      string

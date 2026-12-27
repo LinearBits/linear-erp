@@ -29,7 +29,7 @@ var pricingResolveOutputSchema = json.RawMessage(`{
     "final_price": { "type": "number", "minimum": 0, "description": "The price of one unit" },
     "price_source": { "type": "string", "description": "Where the price comes from, in one word, such as quantity_break. Shown in the price simulator" },
     "quantity": { "type": "number" },
-    "line_total": { "type": "number", "minimum": 0, "description": "What the whole line costs: the unit price times the quantity" }
+    "line_total": { "type": "number", "minimum": 0, "description": "What the whole line costs, for a price such as three for 10. Leave it empty to charge the unit price times the quantity" }
   }
 }`)
 

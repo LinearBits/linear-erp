@@ -15,6 +15,8 @@ import (
 	workflowcatalog "github.com/LinearBits/linear-erp/internal/modules/workflow/logic/catalog"
 	decisiontable "github.com/LinearBits/linear-erp/internal/modules/workflow/service/decision_table"
 	"github.com/LinearBits/linear-erp/internal/platform/crud"
+	"github.com/LinearBits/linear-erp/internal/platform/entitypolicy"
+	"github.com/LinearBits/linear-erp/internal/platform/entityregistry"
 	"github.com/LinearBits/linear-erp/internal/platform/features"
 	"github.com/LinearBits/linear-erp/internal/platform/tenant"
 	"github.com/LinearBits/linear-erp/internal/testutil"
@@ -41,6 +43,9 @@ func newRuleCompany(t *testing.T) (context.Context, *Service) {
 	t.Cleanup(func() {
 		_, _ = db.Exec(context.WithoutCancel(ctx), `DELETE FROM tenants WHERE id = $1`, tenantID)
 	})
+	// The system module registers it in the app: a rule's switch is kept there.
+	entityregistry.DefaultRegistry().Register(entityregistry.EntityDefinition{Name: "CompanySettings", TableName: "company_settings"})
+	entitypolicy.Register("CompanySettings", entitypolicy.Behavior{TenantScoped: true, CompanyScoped: true})
 	entities := repository.NewPostgresEntityRepository(db)
 	svc := NewService(ServiceDeps{
 		Repo: NewRepository(db), CRUD: crud.NewCRUDPort(entities), Flags: features.NewService(entities),
