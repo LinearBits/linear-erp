@@ -12,8 +12,8 @@ import (
 )
 
 // Some rules have a switch in the settings that is off in a new company. A rule
-// the company publishes counts from then on, on every server, and stays out of
-// the way once its administrator switches it off.
+// the company publishes counts from then on, on every server, until it is
+// withdrawn or an administrator switches it off.
 func TestFlowsSwitches(t *testing.T) {
 	c := newFlowCompany(t, 2)
 	c.must("a loyalty program", c.create(c.first, "LoyaltyProgram", map[string]any{
@@ -53,6 +53,11 @@ func TestFlowsSwitches(t *testing.T) {
 	}
 	c.put("loyalty.calculate", gives("7"))
 	follows("published", "7")
+	c.turnOff("loyalty.calculate")
+	// 110 is the platform's example, which gives a tenth more at the till.
+	follows("withdrawn", "100")
+	c.put("loyalty.calculate", gives("7"))
+	follows("published again", "7")
 	switched(false)
 	follows("switched off", "100")
 	c.put("loyalty.calculate", gives("9"))
@@ -61,4 +66,6 @@ func TestFlowsSwitches(t *testing.T) {
 	}
 	switched(true)
 	follows("switched on again", "9")
+	c.turnOff("loyalty.calculate")
+	follows("withdrawn while the administrator wants loyalty rules", "110")
 }

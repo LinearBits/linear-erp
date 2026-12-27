@@ -31,7 +31,6 @@ func (p logicHooksProvider) Build() logicsvc.Hooks {
 		EnsureCompanyOverride:      p.svc.EnsureCompanyLogicOverride,
 		ValidateForPublish:         p.svc.validateLogicBundleForPublish,
 		ApprovalGateEnabled:        p.svc.logicApprovalGateEnabled,
-		WentLive:                   p.svc.switchOnOwnRule,
 		Revisions:                  p.svc.revs,
 		Drafts:                     p.svc.repo,
 		PrepareLogicGraphExecution: prepareLogicGraphExecution,

@@ -110,9 +110,6 @@ type Hooks struct {
 	// ApprovalGateEnabled reports whether the tenant requires a second
 	// approver before a revision goes live.
 	ApprovalGateEnabled func(ctx context.Context) bool
-	// WentLive is told of a company's rule in the transaction that publishes
-	// it. Nil when nothing depends on it.
-	WentLive func(ctx context.Context, logicKey string) error
 
 	Revisions RevisionStore
 	Drafts    DraftStore

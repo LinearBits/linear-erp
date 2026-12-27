@@ -51,15 +51,24 @@ func (a *logicRunnerAdapter) IsPublished(ctx context.Context, logicKey string) (
 }
 
 func registerLogicRunner(svc *Service) {
-	runner.Register(&logicRunnerAdapter{svc: svc})
+	adapter := &logicRunnerAdapter{svc: svc}
+	runner.Register(adapter)
+	features.RegisterOwnRule(func(ctx context.Context, logicKey string) (bool, error) {
+		written, err := adapter.writtenSource(ctx, logicKey)
+		return written != nil, err
+	})
 }
 
 // ownSource is the live rule under logicKey when the company or the workspace
-// wrote it, and nil when it did not.
+// wrote it, and nil when it did not or when the rule is switched off.
 func (a *logicRunnerAdapter) ownSource(ctx context.Context, logicKey string) (*logicsvc.Source, error) {
 	if !features.LogicKeyEnabled(ctx, logicKey) {
 		return nil, nil
 	}
+	return a.writtenSource(ctx, logicKey)
+}
+
+func (a *logicRunnerAdapter) writtenSource(ctx context.Context, logicKey string) (*logicsvc.Source, error) {
 	live, err := a.svc.logic.ResolveSource(ctx, logicKey, true)
 	if errors.Is(err, logicsvc.ErrNotPublished) {
 		return nil, nil

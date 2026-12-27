@@ -99,7 +99,7 @@ func (s *Service) SetFlags(ctx context.Context, flags map[string]bool) error {
 			// platform operator scoped to the tenant only, or to another company).
 			scope := tenant.FromContext(ctx)
 			scope.CompanyID = companyID
-			if err := s.setCompanyFlags(tenant.WithScope(ctx, scope), tenantID, companyID, flags); err != nil {
+			if err := s.setCompanyFlags(tenant.WithScope(ctx, scope), tenantID, companyID, flags, true); err != nil {
 				return err
 			}
 		}
@@ -107,7 +107,10 @@ func (s *Service) SetFlags(ctx context.Context, flags map[string]bool) error {
 	})
 }
 
-func (s *Service) setCompanyFlags(ctx context.Context, tenantID, companyID string, flags map[string]bool) error {
+// setCompanyFlags saves flags of one company. A bundle names every flag, also
+// those nobody touched: a rule's switch it repeats at "off by default" is not
+// saved as somebody's choice, which would stop the company's own rule.
+func (s *Service) setCompanyFlags(ctx context.Context, tenantID, companyID string, flags map[string]bool, bundle bool) error {
 	rows, _, err := s.repo.ListForUpdate(ctx, "CompanySettings", map[string]any{
 		"tenant_id":  tenantID,
 		"company_id": companyID,
@@ -116,9 +119,19 @@ func (s *Service) setCompanyFlags(ctx context.Context, tenantID, companyID strin
 	if err != nil {
 		return logFlagWriteFailure(ctx, "list_settings", fmt.Errorf("read feature flags of company %s: %w", companyID, err))
 	}
+	var saved map[string]bool
+	if len(rows) > 0 {
+		saved = parseCompanyFlagMap(rows[0]["value"])
+	}
+	if bundle {
+		flags = withoutUntouchedSwitches(flags, saved)
+	}
+	if len(flags) == 0 {
+		return nil
+	}
 	if len(rows) > 0 {
 		id := conv.AsString(rows[0]["id"])
-		merged := mergeCompanyFlags(parseCompanyFlagMap(rows[0]["value"]), flags)
+		merged := mergeCompanyFlags(saved, flags)
 		if _, err := s.repo.Update(ctx, "CompanySettings", id, map[string]any{"value": merged}); err != nil {
 			return logFlagWriteFailure(ctx, "update_settings", fmt.Errorf("save feature flags of company %s: %w", companyID, err))
 		}
@@ -134,6 +147,16 @@ func (s *Service) setCompanyFlags(ctx context.Context, tenantID, companyID strin
 		return logFlagWriteFailure(ctx, "create_settings", fmt.Errorf("save feature flags of company %s: %w", companyID, err))
 	}
 	return nil
+}
+
+func withoutUntouchedSwitches(flags, saved map[string]bool) map[string]bool {
+	out := mergeCompanyFlags(nil, flags)
+	for _, name := range LogicKeyFeatureFlags {
+		if _, set := saved[name]; !set && !DefaultCompanyFlags[name] && !out[name] {
+			delete(out, name)
+		}
+	}
+	return out
 }
 
 // OwnerSwitchableFlags are the flags a company's own administrator may turn
@@ -169,35 +192,7 @@ func (s *Service) SetCompanyFlags(ctx context.Context, flags map[string]bool) er
 	}
 	defer InvalidateCompanyFlags(scope.TenantID)
 	return inFlagTx(ctx, func(ctx context.Context) error {
-		return s.setCompanyFlags(ctx, scope.TenantID, scope.CompanyID, flags)
-	})
-}
-
-// SwitchOnOwnRule makes a rule count that the company of ctx publishes of its
-// own when the rule's switch is off by default. A switch somebody set stays as
-// it is.
-func (s *Service) SwitchOnOwnRule(ctx context.Context, logicKey string) error {
-	scope := tenant.FromContext(ctx)
-	flag := LogicKeyFeatureFlag(logicKey)
-	if flag == "" || DefaultCompanyFlags[flag] || scope.TenantID == "" || scope.CompanyID == "" {
-		return nil
-	}
-	defer InvalidateCompanyFlags(scope.TenantID)
-	return inFlagTx(ctx, func(ctx context.Context) error {
-		rows, _, err := s.repo.ListForUpdate(ctx, "CompanySettings", map[string]any{
-			"tenant_id":  scope.TenantID,
-			"company_id": scope.CompanyID,
-			"key":        companyFlagsSettingKey,
-		}, 1, 0)
-		if err != nil {
-			return logFlagWriteFailure(ctx, "list_settings", fmt.Errorf("read feature flags of company %s: %w", scope.CompanyID, err))
-		}
-		if len(rows) > 0 {
-			if _, set := parseCompanyFlagMap(rows[0]["value"])[flag]; set {
-				return nil
-			}
-		}
-		return s.setCompanyFlags(ctx, scope.TenantID, scope.CompanyID, map[string]bool{flag: true})
+		return s.setCompanyFlags(ctx, scope.TenantID, scope.CompanyID, flags, false)
 	})
 }
 

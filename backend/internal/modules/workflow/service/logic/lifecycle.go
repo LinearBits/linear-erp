@@ -101,11 +101,6 @@ func (s *Service) publishRevision(
 		if err != nil {
 			return err
 		}
-		if s.hooks.WentLive != nil {
-			if err := s.hooks.WentLive(txCtx, rev.ResourceID); err != nil {
-				return err
-			}
-		}
 		return s.flagDraftTablesPublished(txCtx, published)
 	}); err != nil {
 		return nil, err

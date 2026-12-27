@@ -23,8 +23,8 @@ const companyFlagCacheTTL = 15 * time.Second
 var DefaultCompanyFlags = map[string]bool{
 	// Off by default: the points of a sale follow the loyalty program's own rate
 	// and tiers, and the example table of loyalty.calculate stays out of it,
-	// until the company publishes a table of its own or its administrator turns
-	// loyalty rules on (Settings > Workflow).
+	// until an administrator turns loyalty rules on (Settings > Workflow). A
+	// table the company publishes itself counts without it (LogicKeyEnabled).
 	"pos_loyalty_program":  false,
 	"pos_gift_cards":       true,
 	"pos_customer_display": false,
@@ -61,6 +61,16 @@ type CompanyFlagReader interface {
 	IsEnabled(ctx context.Context, flagName string) bool
 }
 
+// savedFlagReader is a reader that also tells a flag somebody set from one at
+// its default.
+type savedFlagReader interface {
+	Saved(ctx context.Context, flagName string) (on, set bool)
+}
+
+// OwnRule reports whether the rule that runs under a logic key was written in
+// the company or its workspace, whatever the key's switch says.
+type OwnRule func(ctx context.Context, logicKey string) (bool, error)
+
 type companyFlags struct {
 	repo  entitystore.EntityRepository
 	cache *cache.LocalTTLCache[string, map[string]bool]
@@ -69,12 +79,20 @@ type companyFlags struct {
 var (
 	companyFlagsMu     sync.RWMutex
 	companyFlagsReader CompanyFlagReader
+	ownRule            OwnRule
 )
 
 // RegisterCompanyFlags wires the global company flag reader (typically at app startup).
 func RegisterCompanyFlags(reader CompanyFlagReader) {
 	companyFlagsMu.Lock()
 	companyFlagsReader = reader
+	companyFlagsMu.Unlock()
+}
+
+// RegisterOwnRule wires the answer of the module that keeps the rules.
+func RegisterOwnRule(ask OwnRule) {
+	companyFlagsMu.Lock()
+	ownRule = ask
 	companyFlagsMu.Unlock()
 }
 
@@ -119,11 +137,17 @@ func companyFlagCacheKey(tenantID, companyID string) string {
 }
 
 func (c *companyFlags) IsEnabled(ctx context.Context, flagName string) bool {
-	flags := c.load(ctx)
-	if v, ok := flags[flagName]; ok {
-		return v
+	on, _ := c.Saved(ctx, flagName)
+	return on
+}
+
+// Saved is the flag as the company's row has it, or its default when nobody
+// set it.
+func (c *companyFlags) Saved(ctx context.Context, flagName string) (on, set bool) {
+	if v, ok := c.load(ctx)[flagName]; ok {
+		return v, true
 	}
-	return defaultCompanyFlag(flagName)
+	return defaultCompanyFlag(flagName), false
 }
 
 func (c *companyFlags) load(ctx context.Context) map[string]bool {
@@ -134,11 +158,7 @@ func (c *companyFlags) load(ctx context.Context) map[string]bool {
 		return v
 	}
 
-	merged := make(map[string]bool, len(DefaultCompanyFlags))
-	for name, enabled := range DefaultCompanyFlags {
-		merged[name] = enabled
-	}
-
+	var saved map[string]bool
 	if c.repo != nil && scope.TenantID != "" && scope.CompanyID != "" {
 		items, _, err := c.repo.List(ctx, "CompanySettings", map[string]any{
 			"tenant_id":  scope.TenantID,
@@ -152,15 +172,15 @@ func (c *companyFlags) load(ctx context.Context) map[string]bool {
 				logging.ErrorAttr(err),
 			)
 			// A failed read is not cached: the next request retries.
-			return merged
+			return nil
 		}
 		for _, item := range items {
-			merged = mergeCompanyFlags(merged, parseCompanyFlagMap(item["value"]))
+			saved = parseCompanyFlagMap(item["value"])
 		}
 	}
 
-	c.cache.Set(now, key, merged)
-	return merged
+	c.cache.Set(now, key, saved)
+	return saved
 }
 
 func defaultCompanyFlag(flagName string) bool {
@@ -234,19 +254,35 @@ func LogicKeyFeatureFlag(logicKey string) string {
 }
 
 // LogicKeyEnabled reports whether a logic key may execute for the current company.
-// Keys without a mapped flag are always enabled when published.
+// Keys without a mapped flag are always enabled when published. A flag that is
+// off by default keeps the platform's example out until somebody sets it: a
+// rule the company wrote counts from the moment it is published, and stops
+// with it.
 func LogicKeyEnabled(ctx context.Context, logicKey string) bool {
 	flagName := LogicKeyFeatureFlag(logicKey)
 	if flagName == "" {
 		return true
 	}
 	companyFlagsMu.RLock()
-	reader := companyFlagsReader
+	reader, own := companyFlagsReader, ownRule
 	companyFlagsMu.RUnlock()
-	if reader == nil {
-		return defaultCompanyFlag(flagName)
+	on, set := defaultCompanyFlag(flagName), false
+	switch reader := reader.(type) {
+	case nil:
+	case savedFlagReader:
+		on, set = reader.Saved(ctx, flagName)
+	default:
+		on, set = reader.IsEnabled(ctx, flagName), true
 	}
-	return reader.IsEnabled(ctx, flagName)
+	if on || set || own == nil {
+		return on
+	}
+	wrote, err := own(ctx, logicKey)
+	if err != nil {
+		logging.LogInfraFailure(ctx, "features.own_rule.read_failed", "features.LogicKeyEnabled", "own_rule", err)
+		return false
+	}
+	return wrote
 }
 
 // CompanyFlagEnabled reports a company flag of the company in ctx (its saved
