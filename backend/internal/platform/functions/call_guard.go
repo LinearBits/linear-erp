@@ -29,14 +29,17 @@ type Call struct {
 	// Record names the record a lifecycle function moves; nil for the others.
 	Record *LifecycleFunction
 	// About names the record a function that is no lifecycle function said its
-	// calls are about (WithRecord).
+	// calls are about (WithRecord, WithoutRecord).
 	About   RecordKey
 	Payload json.RawMessage
 }
 
 // RecordKey is a stored record a payload names: its type, and the field that
-// carries its id.
-type RecordKey struct{ Entity, IDKey string }
+// carries its id. None says that it names no record a rule can read.
+type RecordKey struct {
+	Entity, IDKey string
+	None          bool
+}
 
 // WithRecord declares the stored record a call is about, so that a company's
 // own rule on the action can decide by it. A function that takes the id of a
@@ -45,6 +48,14 @@ type RecordKey struct{ Entity, IDKey string }
 // WithLifecycle.
 func WithRecord(entity, idKey string) RegistryOption {
 	return func(c *registrationConfig) { c.record = RecordKey{Entity: entity, IDKey: idKey} }
+}
+
+// WithoutRecord says that the id a call carries names no record a rule can
+// read: it is the id of what the call is about to make, or of something the
+// company never sees as a record. A rule on the action then decides by the
+// request and the person alone.
+func WithoutRecord() RegistryOption {
+	return func(c *registrationConfig) { c.record = RecordKey{None: true} }
 }
 
 // CallGuard checks a call against the caller's record rules before the

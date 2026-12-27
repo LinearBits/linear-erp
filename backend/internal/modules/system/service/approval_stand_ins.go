@@ -106,8 +106,8 @@ func RegisterApprovalStandInFunctions(registry *functions.Registry, deps plugink
 	s := &approvalStandIns{deps: deps, authz: authz, notes: newNotificationService(deps), now: deps.Now}
 	approve := functions.WithPermission("approvalworkflow", plugincaps.ActionApprove)
 	functions.RegisterTyped(registry, "listApprovalStandIns", s.List, approve, functions.WithReadOnly())
-	functions.RegisterTyped(registry, "saveApprovalStandIn", s.Save, approve)
-	functions.RegisterTyped(registry, "endApprovalStandIn", s.End, approve)
+	functions.RegisterTyped(registry, "saveApprovalStandIn", s.Save, approve, functions.WithoutRecord())
+	functions.RegisterTyped(registry, "endApprovalStandIn", s.End, approve, functions.WithoutRecord())
 }
 
 func (s *approvalStandIns) List(ctx context.Context, _ struct{}) (*ApprovalStandInList, error) {

@@ -81,10 +81,11 @@ type customerContactsResponse struct {
 func RegisterContactFunctions(registry *functions.Registry, c *Contacts) {
 	functions.RegisterTyped(registry, "listCustomerContacts", c.List,
 		functions.WithPermission("customer", plugincaps.ActionView), functions.WithReadOnly())
+	aboutCustomer := functions.WithRecord(customerEntity, "customer_id")
 	functions.RegisterTyped(registry, "saveCustomerContact", c.Save,
-		functions.WithPermission("customer", plugincaps.ActionEdit))
+		functions.WithPermission("customer", plugincaps.ActionEdit), aboutCustomer)
 	functions.RegisterTyped(registry, "removeCustomerContact", c.Remove,
-		functions.WithPermission("customer", plugincaps.ActionEdit))
+		functions.WithPermission("customer", plugincaps.ActionEdit), aboutCustomer)
 }
 
 // List returns the people at a customer the caller may open.

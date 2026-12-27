@@ -304,6 +304,8 @@ func TestClientMessage(t *testing.T) {
 		{context.DeadlineExceeded, "request_timeout"},
 		{fmt.Errorf("secret"), "operation_failed"},
 		{Internal("sales.transaction.failed", fmt.Errorf("db down")), "operation_failed"},
+		{Validation("Closed."), "Closed."},
+		{Validation("مغلق."), "مغلق."},
 	}
 	for _, tt := range tests {
 		got := ClientMessage(tt.err)

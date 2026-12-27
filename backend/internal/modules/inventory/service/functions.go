@@ -43,7 +43,7 @@ func RegisterFunctions(registry *functions.Registry, svc Service) {
 
 	functions.RegisterTyped(registry, "createStockTransfer", func(ctx context.Context, req types.CreateStockTransferRequest) (any, error) {
 		return svc.CreateStockTransfer(ctx, req)
-	}, functions.WithPermission("stocktransfer", plugincaps.ActionCreate))
+	}, functions.WithPermission("stocktransfer", plugincaps.ActionCreate), functions.WithRecord("Warehouse", "from_warehouse_id"))
 	for name, action := range map[string]func(context.Context, types.StockTransferActionRequest) (*types.StockTransferActionResponse, error){
 		"shipStockTransfer":    svc.ShipStockTransfer,
 		"receiveStockTransfer": svc.ReceiveStockTransfer,
@@ -57,7 +57,7 @@ func RegisterFunctions(registry *functions.Registry, svc Service) {
 
 	functions.RegisterTyped(registry, "createStockCount", func(ctx context.Context, req types.CreateStockCountRequest) (any, error) {
 		return svc.CreateStockCount(ctx, req)
-	}, functions.WithPermission("stockcount", plugincaps.ActionCreate))
+	}, functions.WithPermission("stockcount", plugincaps.ActionCreate), functions.WithRecord("Warehouse", "warehouse_id"))
 	registerCountSheetFunctions(registry, svc)
 	functions.RegisterTyped(registry, "approveStockCount", func(ctx context.Context, req types.ApproveStockCountRequest) (any, error) {
 		return svc.ApproveStockCount(ctx, req)
@@ -142,7 +142,7 @@ func RegisterFunctions(registry *functions.Registry, svc Service) {
 		}, functions.WithPermission("stocklevel", plugincaps.ActionEdit), functions.WithWholeCompany(), functions.WithRecord("Warehouse", "warehouse_id"))
 		functions.RegisterTyped(registry, "dismissRefusedStockPosting", func(ctx context.Context, req types.RefusedStockPostingRequest) (any, error) {
 			return refused.DismissRefusedStockPosting(ctx, req)
-		}, functions.WithPermission("stocklevel", plugincaps.ActionEdit), functions.WithWholeCompany())
+		}, functions.WithPermission("stocklevel", plugincaps.ActionEdit), functions.WithWholeCompany(), functions.WithoutRecord())
 	}
 }
 
@@ -159,7 +159,7 @@ type refusedStockPostings interface {
 func registerCountSheetFunctions(registry *functions.Registry, svc Service) {
 	functions.RegisterTyped(registry, "startStockCount", func(ctx context.Context, req types.StartStockCountRequest) (any, error) {
 		return svc.StartStockCount(ctx, req)
-	}, functions.WithPermission("stockcount", plugincaps.ActionCreate))
+	}, functions.WithPermission("stockcount", plugincaps.ActionCreate), functions.WithRecord("Warehouse", "warehouse_id"))
 	functions.RegisterTyped(registry, "saveStockCountLines", func(ctx context.Context, req types.SaveStockCountLinesRequest) (any, error) {
 		return svc.SaveStockCountLines(ctx, req)
 	}, functions.WithPermission("stockcount", plugincaps.ActionCreate))

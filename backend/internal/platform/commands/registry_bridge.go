@@ -85,6 +85,7 @@ func commandRegistrations() []commandRegistration {
 			name:       "settleCustomerDue",
 			fromJSON:   func(p json.RawMessage) (Command, error) { return SettleCustomerDueFromJSON(p) },
 			permission: functions.WithPermission("payment", platformauth.ActionCreate),
+			record:     functions.RecordKey{Entity: "Customer", IDKey: "customer_id"},
 		},
 		{
 			name:     "executeWorkflow",

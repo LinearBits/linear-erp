@@ -57,6 +57,7 @@ func TestWhichRecordAnActionIsAbout(t *testing.T) {
 	functions.RegisterTyped(r, "collectOrder", nothing[struct {
 		LayawayID string `json:"layaway_id"`
 	}], on("pos", "edit"), functions.WithRecord("SalesOrder", "layaway_id"))
+	functions.RegisterTyped(r, "copyOrder", nothing[byID], on("SalesOrder", "create"), functions.WithoutRecord())
 	functions.RegisterTyped(r, "receiveTransfer", nothing[struct {
 		TransferID string `json:"transfer_id"`
 		Action     string `json:"action"`
@@ -78,6 +79,7 @@ func TestWhichRecordAnActionIsAbout(t *testing.T) {
 		"shipOrder":       {"SalesOrder", "sales_order_id", false},
 		"refreshSegment":  {"CustomerSegment", "segment_id", false},
 		"createOrder":     {"SalesOrder", "", false},
+		"copyOrder":       {"", "", false},
 		"collectOrder":    {"SalesOrder", "layaway_id", false},
 		"receiveTransfer": {"StockTransfer", "transfer_id", false},
 		"saveOrder":       {"SalesOrder", "id", true},

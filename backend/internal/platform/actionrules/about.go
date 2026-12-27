@@ -94,6 +94,9 @@ func entityOf(call functions.Call) string {
 	if call.Record != nil {
 		return call.Record.Entity
 	}
+	if call.About.None {
+		return ""
+	}
 	if call.About.Entity != "" {
 		return call.About.Entity
 	}
@@ -112,7 +115,7 @@ func recordKey(call functions.Call, payload []functions.PayloadField, closed boo
 	if call.Record != nil {
 		return call.Record.IDKey
 	}
-	if call.About.IDKey != "" {
+	if call.About.IDKey != "" || call.About.None {
 		return call.About.IDKey
 	}
 	if !closed || slices.ContainsFunc(payload, func(field functions.PayloadField) bool { return field.Name == "id" }) {
