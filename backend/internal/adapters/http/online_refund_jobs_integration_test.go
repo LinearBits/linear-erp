@@ -45,6 +45,9 @@ func newRefundQueue(t *testing.T) *refundQueue {
 	t.Helper()
 	q := &refundQueue{paidRestaurant: newPaidRestaurant(t, "online")}
 	q.flags["pos_returns"] = true
+	// The workspace is shared, and refunds other tests left open fill its list.
+	q.exec(`UPDATE payments SET status = 'completed', paid_at = now(), refund_status = 'manual'
+		WHERE tenant_id = $1 AND payment_method = 'prepaid_order' AND status = 'pending'`, q.tenantID)
 	deps := q.till.services.deps
 	deps.Registry.Register(plugincaps.CapSalesLookup, salesmodule.NewSalesLookupPort(q.till.services.crud, q.till.db))
 	deps.Registry.Register(plugincaps.CapSalesPolicy, salesmodule.NewPolicyPort())
