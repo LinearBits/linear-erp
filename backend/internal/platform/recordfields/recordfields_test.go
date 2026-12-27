@@ -102,6 +102,10 @@ func TestAColumnNothingFillsIsNoField(t *testing.T) {
 	if _, ok := fieldOf(order, "total_purchases", "numeric", nil); !ok {
 		t.Error("a column of another record type is hidden too")
 	}
+	log := entityregistry.EntityDefinition{Name: "timelog", TableName: "time_logs"}
+	if _, ok := fieldOf(log, "minutes", "numeric", nil); ok {
+		t.Error("a rule can read the minutes of a time log, which only has hours")
+	}
 }
 
 // columns answers the query for the fields of a table and counts how often it

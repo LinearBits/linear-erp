@@ -187,6 +187,8 @@ var hidden = map[string]bool{"tenant_id": true, "company_id": true, "search_vect
 // rule or a workflow that read one would take the empty value for a fact.
 var unfilled = map[string][]string{
 	"customer": {"total_orders", "total_purchases", "average_order_value", "first_purchase_date", "last_purchase_date"},
+	"employee": {"work_schedule"},
+	"timelog":  {"minutes", "logged_at", "user_name"},
 }
 
 func fieldOf(def entityregistry.EntityDefinition, name, typed string, parents []string) (Field, bool) {

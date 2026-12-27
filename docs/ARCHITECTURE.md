@@ -242,7 +242,9 @@ What a module has to do:
 | publishes an event of its own for that change | marks it with `events.MarkRecordChange` instead; a change is announced once |
 | posts what follows from a document that was judged already | announces it with `rulehooks.Settled(ctx)`: workflows hear of it, no rule is asked |
 | keeps its own books on a record through an entity service | uses `crud.WithModuleWrite(ctx)`, so it is not taken for an edit |
-| registers a function | gives it a typed payload, and `functions.WithRecord` when its `id` is a record of another type than its permission names |
+| registers a function | gives it a typed payload, and `functions.WithRecord` when its `id` is a record of another type than its permission names, or `functions.WithoutRecord` when it names no record a rule can read |
+| has a job do by itself what people do with an action | asks the rule on that action first, with `Registry.Ask`, and leaves out what is refused |
+| announces something the entity API does not serve, such as an API key | lists it in [`recordfields/announced.go`](../backend/internal/platform/recordfields/announced.go) with the record it belongs to or the right it takes to see one. A workflow hears of it only when its owner may. |
 | does work for a visitor or from a file | says so with `rulehooks.WithVia`, as `publicpage.Handler` and the import wizard do |
 
 - A rule that cannot run refuses the change with a 503 that names it and says to correct it or turn it off, because the check it stands for was not made. So does one that fills in something the record or the action cannot take.
