@@ -84,7 +84,7 @@ export function DraftTemplateBar({
   pickable = true,
   children,
 }: DraftTemplateBarProps) {
-  const view = useTemplateLibrary<RecordValues>('erp', surface, builtIn);
+  const view = useTemplateLibrary<RecordValues>('erp', surface, builtIn, { partial: true });
   const gallery = useTemplateGalleryActions(view);
   const [browsing, setBrowsing] = useState(false);
   const [saving, setSaving] = useState(false);

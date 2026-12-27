@@ -21,7 +21,9 @@ function fromPreset(preset: ErpFormPreset): RecordTemplate {
 export function useRecordTemplates(surface: ErpEntitySurface) {
   const { items: presets, loading } = useSurfacePresets(surface);
   const builtIn = useMemo(() => presets.map(fromPreset), [presets]);
-  const view = useTemplateLibrary<RecordValues>('erp', recordTemplateSurface(surface), builtIn);
+  const view = useTemplateLibrary<RecordValues>('erp', recordTemplateSurface(surface), builtIn, {
+    partial: true,
+  });
   const gallery = useTemplateGalleryActions(view);
   const ranked = useRankedTemplates(view);
   return { view, gallery, ranked, loading };
