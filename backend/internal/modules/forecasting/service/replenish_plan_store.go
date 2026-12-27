@@ -181,7 +181,7 @@ func loadPlanStock(ctx context.Context, q db.DBTX, scope tenant.ResolvedScope, p
 // loadPlanReceipts reads what open purchase orders still owe for the
 // products, with the company-local day each order is expected.
 func loadPlanReceipts(ctx context.Context, q db.DBTX, scope tenant.ResolvedScope, productIDs []string, loc *time.Location) ([]receiptRow, error) {
-	rows, err := q.Query(ctx, `SELECT i.product_id,
+	rows, err := q.Query(ctx, `SELECT i.product_id, COALESCE(o.warehouse_id, ''),
 			(i.quantity - COALESCE(i.received_quantity, 0))::float8,
 			(o.expected_at AT TIME ZONE $5)::date
 		FROM purchase_order_items i
@@ -200,7 +200,7 @@ func loadPlanReceipts(ctx context.Context, q db.DBTX, scope tenant.ResolvedScope
 	for rows.Next() {
 		var r receiptRow
 		var due *time.Time
-		if err := rows.Scan(&r.productID, &r.Quantity, &due); err != nil {
+		if err := rows.Scan(&r.productID, &r.warehouseID, &r.Quantity, &due); err != nil {
 			return nil, fmt.Errorf("scan open purchase order for the plan: %w", err)
 		}
 		if due != nil {

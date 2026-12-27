@@ -86,8 +86,8 @@ type ReplenishmentItem struct {
 	Reserved  float64 `json:"reserved"`
 	Available float64 `json:"available"`
 	OnOrder   float64 `json:"on_order"`
-	// OnOrderShare is the share of the product's open purchase orders this
-	// forecast counts (1 unless the product has forecasts for several
+	// OnOrderShare is the share this forecast counts of the product's open
+	// purchase orders that name no warehouse (1 unless the product has forecasts for several
 	// warehouses); OverdueOnOrder and UndatedOnOrder are the parts of OnOrder
 	// past their expected day and without one.
 	OnOrderShare   float64 `json:"on_order_share"`
@@ -161,8 +161,8 @@ type forecastRate struct {
 }
 
 // receiptShares divides each product's open purchase orders among the
-// warehouses that forecast it. An order names no warehouse, so the forecasts
-// of two warehouses would each count all of it and both look covered;
+// warehouses that forecast it when they name none of them: the forecasts of
+// two warehouses would each count all of it and both look covered;
 // instead each warehouse counts the share its forecast demand is of the
 // product's (an even share when none predicts any demand).
 //
@@ -225,6 +225,8 @@ type stockRow struct {
 
 type receiptRow struct {
 	productID string
+	// warehouseID is empty for an order that names no warehouse.
+	warehouseID string
 	Receipt
 }
 
@@ -232,9 +234,9 @@ var urgencyRank = map[string]int{UrgencyOverdue: 0, UrgencyOrderNow: 1, UrgencyS
 
 // assemblePlan plans each forecast against its product's stock, open orders
 // and buying terms. A forecast for one warehouse counts that warehouse's
-// stock, one for all warehouses counts all of it. Open purchase orders are
-// not tied to a warehouse: a forecast counts the share of them shares gives
-// it (see receiptShares), all of them when it has none. A forecast whose
+// stock, one for all warehouses counts all of it. A purchase order for a
+// warehouse counts there alone; of those that name none, a forecast counts the
+// share shares gives it (see receiptShares), all of them when it has none. A forecast whose
 // product the catalog no longer holds is left out.
 //
 // Items come most urgent first, then by the day to order by, then by the
@@ -274,9 +276,17 @@ func assemblePlan(
 			}
 		}
 		for _, r := range receipts {
-			if r.productID == m.productID && share > 0 {
-				in.Receipts = append(in.Receipts, Receipt{Quantity: r.Quantity * share, Due: r.Due})
+			if r.productID != m.productID {
+				continue
 			}
+			counted := share
+			if r.warehouseID != "" && m.warehouseID != "" {
+				if r.warehouseID != m.warehouseID {
+					continue
+				}
+				counted = 1
+			}
+			in.Receipts = append(in.Receipts, Receipt{Quantity: r.Quantity * counted, Due: r.Due})
 		}
 		plan := Plan(in)
 		item := ReplenishmentItem{

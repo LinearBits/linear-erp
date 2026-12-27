@@ -114,3 +114,25 @@ func TestAssemblePlan(t *testing.T) {
 		}
 	}
 }
+
+// An order that names a warehouse is coming to that one alone; one that names
+// none is shared among the warehouses that forecast the product.
+func TestAssemblePlanCountsAnOrderForItsWarehouse(t *testing.T) {
+	models := []planModel{
+		{id: "all", productID: "rice", period: PeriodMonth, periods: steadyPeriods()},
+		{id: "north", productID: "rice", warehouseID: "north", period: PeriodMonth, periods: steadyPeriods()},
+		{id: "south", productID: "rice", warehouseID: "south", period: PeriodMonth, periods: steadyPeriods()},
+	}
+	receipts := []receiptRow{
+		{productID: "rice", warehouseID: "south", Receipt: Receipt{Quantity: 60, Due: date("2026-09-02")}},
+		{productID: "rice", Receipt: Receipt{Quantity: 10, Due: date("2026-09-02")}},
+	}
+	items := assemblePlan(models, nil, receipts, map[string]plugincaps.ProductSupplyFacts{"rice": {Name: "Rice"}},
+		map[string]float64{"north": 0.5, "south": 0.5}, planSettings{serviceLevel: 95, reviewDays: 7, cycleDays: 30}, date("2026-09-01"))
+	want := map[string]float64{"all": 70, "north": 5, "south": 65}
+	for _, item := range items {
+		if item.OnOrder != want[item.ModelID] {
+			t.Errorf("%s: on order = %v, want %v", item.ModelID, item.OnOrder, want[item.ModelID])
+		}
+	}
+}
