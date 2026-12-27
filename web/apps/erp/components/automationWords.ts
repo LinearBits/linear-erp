@@ -200,40 +200,89 @@ export function decisionWords(
   return { label: 'Allowed', tone: 'good', detail: message };
 }
 
+/** Events whose code does not read as a sentence. */
 const EVENTS: Readonly<Record<string, string>> = {
-  'stock.low': 'When stock runs low',
-  'pos.session.opened': 'When a till is opened',
-  'pos.session.closed': 'When a till is closed',
-  'pos.session.variance_exceeded': 'When a till is over or short by more than allowed',
-  'pos.cash.adjusted': 'When cash in a till is adjusted',
+  'approval.decided': 'When a request for approval is approved or rejected',
+  'approval.escalated': 'When a request for approval is passed on to somebody else',
+  'approval.reminded': 'When the approvers of a request are reminded',
+  'approval.requested': 'When somebody asks for approval',
+  'auth.login.failed': 'When a sign-in fails',
+  'auth.login.succeeded': 'When somebody signs in',
+  'auth.logout': 'When somebody signs out',
+  'auth.mfa.required': 'When a sign-in needs a second step',
+  'auth.refresh.reuse': 'When a sign-in that has ended is used again',
+  'auth.session.timeout': 'When a sign-in times out',
+  'budget.warning': 'When a budget is nearly used up',
+  'company.provisioned': 'When a company is set up',
   'invoice.became_overdue': 'When an invoice becomes overdue',
   'invoice.overdue': 'Every day while an invoice is overdue',
-  'payment.failed': 'When a payment fails',
-  'budget.warning': 'When a budget is nearly used up',
+  'leave.requested': 'When somebody asks for leave',
   'loyalty.tier_changed': 'When a customer moves to another loyalty tier',
-  'promotion.launched': 'When a promotion starts',
+  'payment.failed': 'When a payment fails',
+  'pos.cash.adjusted': 'When cash in a till is adjusted',
+  'pos.session.closed': 'When a till is closed',
+  'pos.session.force_closed': 'When a manager closes a till by force',
+  'pos.session.opened': 'When a till is opened',
+  'pos.session.variance_exceeded': 'When a till is over or short by more than allowed',
   'promotion.expired': 'When a promotion ends',
-  'ticket.sla_breached': 'When a ticket is answered or solved late',
+  'promotion.launched': 'When a promotion starts',
+  'quotation.expired': 'When a quotation expires',
+  'sale.discount.applied': 'When a cashier gives a discount',
+  'session.closed': 'When a sign-in ends',
+  'session.opened': 'When a sign-in starts',
+  'stock.adjusted': 'When stock is adjusted',
+  'stock.low': 'When stock runs low',
+  'stock.updated': 'When the stock of a product changes',
   'support_case.sla_breached': 'When a support case is solved late',
+  'task.overdue': 'When a task is overdue',
+  'ticket.sla_breached': 'When a ticket is answered or solved late',
+  'transaction.voided': 'When a sale, an invoice or a payment is voided',
+  'workflow.run.completed': 'When a workflow has finished',
+  'workflow.run.failed': 'When a workflow fails',
 };
+
+/** What events call the record they are about, where its screens call it something else. */
+const EVENT_SUBJECTS: Readonly<Record<string, string>> = {
+  journal: 'journal_entry',
+  leave: 'leave_request',
+  order: 'purchase_order',
+  rma: 'rma_request',
+};
+
+/** `product.price_changed`: the subject has something that changed. */
+const PART_CHANGED = /^([a-z_]+)\.([a-z_]+)_(changed|exceeded)$/;
+
+/** An event of an app in words: "When an RFQ is sent". */
+function eventWords(event: string, entity: string | undefined): string {
+  const [, whose = '', part = '', change = ''] = PART_CHANGED.exec(event) ?? [];
+  if (whose && part !== 'status')
+    return `When the ${spaced(part)} of ${withArticle(spaced(whose))} ${change === 'changed' ? 'changes' : 'is exceeded'}`;
+  const cut = event.lastIndexOf('.');
+  if (cut < 0) return humanize(spaced(event));
+  const subject = event.slice(0, cut);
+  const happened = event.slice(cut + 1);
+  const noun =
+    subject === 'entity'
+      ? entity
+        ? recordNoun(entity)
+        : 'record'
+      : spaced(EVENT_SUBJECTS[subject] ?? subject);
+  const moment = MOMENTS[EVENT_MOMENTS[happened] ?? ''];
+  if (moment) return `When ${withArticle(noun)} ${moment}`;
+  return /ed$|^(?:paid|sent)$/.test(happened)
+    ? `When ${withArticle(noun)} is ${spaced(happened)}`
+    : humanize(spaced(event));
+}
 
 /** What starts a workflow, for the records of `entity`: "When a sales order is confirmed". */
 export function triggerWords(trigger: string, entity?: string): string {
   const event = trigger.trim().toLowerCase();
   if (!event || event === 'manual') return 'Started by hand';
   if (event === 'scheduled' || event.startsWith('cron.')) return 'On a schedule';
-  if (event.includes('webhook')) return 'When another system calls it';
-  if (EVENTS[event]) return EVENTS[event];
-  const cut = event.lastIndexOf('.');
-  if (cut < 0) return humanize(spaced(event));
-  const subject = event.slice(0, cut);
-  const happened = event.slice(cut + 1);
-  const noun = subject === 'entity' ? (entity ? recordNoun(entity) : 'record') : spaced(subject);
-  const moment = MOMENTS[EVENT_MOMENTS[happened] ?? ''];
-  if (moment) return `When ${withArticle(noun)} ${moment}`;
-  return /ed$|^paid$/.test(happened)
-    ? `When ${withArticle(noun)} is ${spaced(happened)}`
-    : humanize(spaced(event));
+  if (/^(?:http_)?webhook(?:\.received)?$/.test(event)) return 'When another system calls it';
+  return (EVENTS[event] ?? eventWords(event, entity)).replaceAll(/\b(?:rfq|rma)\b/g, (letters) =>
+    letters.toUpperCase(),
+  );
 }
 
 export interface RunWording extends Wording {

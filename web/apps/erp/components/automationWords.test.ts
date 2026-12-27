@@ -142,7 +142,17 @@ describe('workflows and their runs', () => {
     expect(triggerWords('sales_order.confirmed')).toBe('When a sales order is confirmed');
     expect(triggerWords('stock.low')).toBe('When stock runs low');
     expect(triggerWords('scheduled')).toBe('On a schedule');
+    expect(triggerWords('http_webhook')).toBe('When another system calls it');
+    expect(triggerWords('webhook.created')).toBe('When a webhook is created');
     expect(triggerWords('')).toBe('Started by hand');
+  });
+
+  it('read an event of an app as somebody would say it', () => {
+    expect(triggerWords('rfq.sent')).toBe('When an RFQ is sent');
+    expect(triggerWords('order.approved')).toBe('When a purchase order is approved');
+    expect(triggerWords('product.price_changed')).toBe('When the price of a product changes');
+    expect(triggerWords('payment.status_changed')).toBe('When a payment changes status');
+    expect(triggerWords('leave.requested')).toBe('When somebody asks for leave');
   });
 
   it('say how they ended, and whether they still move', () => {

@@ -1,4 +1,5 @@
-import { entityNoun, humanize } from '@erp/kit/entity';
+import { recordNoun, withArticle } from '@erp/components/automationWords';
+import { humanize } from '@erp/kit/entity';
 import { CUSTOM_GROUP } from './fieldGroups';
 import { objects, record, strings, text } from './value';
 
@@ -103,9 +104,5 @@ export const writableFields = (fields: readonly RecordField[]): readonly RecordF
   fields.filter((field) => !SELF_FILLED.has(field.name));
 
 /** "a sales order", "an expense": a record type inside a sentence. */
-export function aRecord(entityType: string): string {
-  const noun = entityNoun(entityType);
-  if (!noun) return 'a record';
-  const vowel = /^[aeiou]/.test(noun) && !/^(user|unit|one)/.test(noun);
-  return `${vowel ? 'an' : 'a'} ${noun}`;
-}
+export const aRecord = (entityType: string): string =>
+  withArticle(recordNoun(entityType) || 'record');

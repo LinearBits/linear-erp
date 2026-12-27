@@ -268,7 +268,11 @@ export function humanize(token: string): string {
 }
 
 /** Record types whose screens call them something else. */
-const ENTITY_NOUNS: Readonly<Record<string, string>> = { Vendor: 'supplier' };
+const ENTITY_NOUNS: Readonly<Record<string, string>> = {
+  ApiKey: 'API key',
+  ApprovalStandIn: 'stand-in for an approver',
+  Vendor: 'supplier',
+};
 
 /** A record type in plain words: "sales order" from "SalesOrder". */
 export function entityNoun(entity: string): string {

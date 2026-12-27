@@ -1,5 +1,5 @@
 import type { RecordPlace } from '@erp/components/automationIndex';
-import { triggerWords, withArticle } from '@erp/components/automationWords';
+import { triggerWords } from '@erp/components/automationWords';
 import { humanize } from '@erp/kit/entity';
 import type { Choice } from '../components/ChoicePicker';
 import type { CatalogTrigger } from './automationCatalog';
@@ -126,64 +126,6 @@ export function eventChoices(
     .map(({ off: _off, ...choice }) => choice);
 }
 
-/** Events whose code does not read as a sentence. */
-const EVENT_SENTENCES: Readonly<Record<string, string>> = {
-  'approval.decided': 'When a request for approval is approved or rejected',
-  'approval.escalated': 'When a request for approval is passed on to somebody else',
-  'approval.reminded': 'When the approvers of a request are reminded',
-  'approval.requested': 'When somebody asks for approval',
-  'auth.login.failed': 'When a sign-in fails',
-  'auth.login.succeeded': 'When somebody signs in',
-  'auth.logout': 'When somebody signs out',
-  'auth.mfa.required': 'When a sign-in needs a second step',
-  'auth.refresh.reuse': 'When a sign-in that has ended is used again',
-  'auth.session.timeout': 'When a sign-in times out',
-  'company.provisioned': 'When a company is set up',
-  'leave.requested': 'When somebody asks for leave',
-  'loyalty.tier_changed': 'When a customer moves to another loyalty tier',
-  'pos.session.force_closed': 'When a manager closes a till by force',
-  'quotation.expired': 'When a quotation expires',
-  'sale.discount.applied': 'When a cashier gives a discount',
-  'session.closed': 'When a sign-in ends',
-  'session.opened': 'When a sign-in starts',
-  'stock.adjusted': 'When stock is adjusted',
-  'stock.updated': 'When the stock of a product changes',
-  'task.overdue': 'When a task is overdue',
-  'transaction.voided': 'When a sale, an invoice or a payment is voided',
-  'workflow.run.completed': 'When a workflow has finished',
-  'workflow.run.failed': 'When a workflow fails',
-};
-
-/** What events call the record they are about, where its screens call it something else. */
-const EVENT_SUBJECTS: Readonly<Record<string, string>> = {
-  journal: 'journal_entry',
-  leave: 'leave_request',
-  order: 'purchase_order',
-  rma: 'rma_request',
-};
-
-/** `product.price_changed`: the subject has something that changed. */
-const PART_CHANGED = /^([a-z_]+)\.([a-z_]+)_(changed|exceeded)$/;
-
-/** "When an RFQ is sent", from the event of an app. */
-function eventWords(event: string): string {
-  const name = event.toLowerCase();
-  const sentence = EVENT_SENTENCES[name];
-  if (sentence) return sentence;
-  const [, subject = '', what = '', happened = ''] = PART_CHANGED.exec(name) ?? [];
-  if (subject && what !== 'status') {
-    const verb = happened === 'changed' ? 'changes' : 'is exceeded';
-    return `When the ${what.replaceAll('_', ' ')} of ${aRecord(subject)} ${verb}`;
-  }
-  const [head = '', ...rest] = name.split('.');
-  const about = EVENT_SUBJECTS[head] ?? head;
-  const words =
-    rest.join('.') === 'sent'
-      ? `When ${withArticle(about.replaceAll('_', ' '))} is sent`
-      : triggerWords([about, ...rest].join('.'));
-  return words.replaceAll(/\b(?:rfq|rma)\b/g, (letters) => letters.toUpperCase());
-}
-
 /** What starts a workflow: "When a sales order moves to Confirmed", "Every day at 08:00". */
 export function startWords(start: StartSettings): string {
   const event = start.event?.trim() ?? '';
@@ -193,7 +135,5 @@ export function startWords(start: StartSettings): string {
   const toStatus = start.toStatus?.trim() ?? '';
   if (event === STATUS_CHANGE_EVENT && toStatus)
     return `When ${entity ? aRecord(entity) : 'a record'} moves to ${optionText(toStatus)}`;
-  return RECORD_TYPE_EVENTS.has(event)
-    ? triggerWords(event, entity || undefined)
-    : eventWords(event);
+  return triggerWords(event, entity || undefined);
 }

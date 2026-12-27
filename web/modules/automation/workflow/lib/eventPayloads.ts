@@ -1,6 +1,6 @@
 import type { FieldKind, RecordField } from './recordFields';
 import { fieldText, findField } from './recordFields';
-import { RECORD_TYPE_EVENTS, STATUS_CHANGE_EVENT } from './stepKinds';
+import { MANUAL_EVENT, RECORD_TYPE_EVENTS, STATUS_CHANGE_EVENT } from './stepKinds';
 import type { WorkflowNodeData } from './types';
 
 /**
@@ -300,6 +300,18 @@ export const tellsMoreThanRecord = (event: string): boolean =>
   hasOwnPayload(event) ||
   (event.trim() !== STATUS_CHANGE_EVENT && Object.hasOwn(ADDED_FIELDS, event.trim()));
 
+/**
+ * A comment, a note or a file says itself which kind of record it is about. In
+ * an event `entity_type` is the kind of the record that changed, so the
+ * record's own column stands under another name there.
+ */
+const asTold = (fields: readonly RecordField[]): readonly RecordField[] =>
+  fields.map((field) =>
+    field.name === 'entity_type'
+      ? { ...field, name: 'about_type', label: 'About what kind of record' }
+      : field,
+  );
+
 /** The fields a run started by `start` can read, given its record type's fields. */
 export function startFields(
   start: Pick<WorkflowNodeData, 'event'> | undefined,
@@ -309,9 +321,10 @@ export function startFields(
   const named = (names: string) =>
     names.split(' ').map((name) => findField(recordFields, name) ?? eventField(name, recordFields));
   if (hasOwnPayload(event)) return named(OWN_PAYLOADS[event]!);
-  if (recordFields.length === 0 || !Object.hasOwn(ADDED_FIELDS, event)) return recordFields;
+  const own = event && event !== MANUAL_EVENT ? asTold(recordFields) : recordFields;
+  if (own.length === 0 || !Object.hasOwn(ADDED_FIELDS, event)) return own;
   return [
-    ...recordFields,
+    ...own,
     ...named(ADDED_FIELDS[event]!).filter(({ name }) => !findField(recordFields, name)),
   ];
 }

@@ -105,6 +105,17 @@ describe('startFields', () => {
     expect(startFields({ event: 'stock_count.submitted' }, [])).toEqual([]);
   });
 
+  it('names what a comment is about apart from the comment itself', () => {
+    const comment: readonly RecordField[] = [
+      { name: 'content', label: 'Text', kind: 'text' },
+      { name: 'entity_type', label: 'Entity type', kind: 'text' },
+    ];
+    const told = { name: 'about_type', label: 'About what kind of record', kind: 'text' };
+    expect(startFields({ event: 'entity.created' }, comment)).toEqual([comment[0], told]);
+    // A run started by hand reads the stored comment.
+    expect(startFields({ event: 'manual' }, comment)).toEqual(comment);
+  });
+
   it('leaves out what a till does not tell when it opens', () => {
     const session: readonly RecordField[] = [
       { name: 'register_name', label: 'Register name', kind: 'text' },
