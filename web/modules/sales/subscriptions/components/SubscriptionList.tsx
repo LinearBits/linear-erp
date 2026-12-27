@@ -18,6 +18,7 @@ export const stepKey = (row: ErpRecord, action: ErpEntityAction) =>
 function SubRow({
   row,
   meta,
+  note,
   amount,
   actions,
   onAction,
@@ -25,6 +26,7 @@ function SubRow({
 }: {
   readonly row: ErpRecord;
   readonly meta: ReactNode;
+  readonly note: string;
   readonly amount: string;
   readonly actions: readonly ErpEntityAction[];
   readonly onAction: (row: ErpRecord, action: ErpEntityAction) => void;
@@ -49,6 +51,7 @@ function SubRow({
             .filter(Boolean)
             .join(' · ')}
         </span>
+        {note && <span className={cn(chromeText.xs, 'block text-ink2')}>{note}</span>}
       </Link>
       <span className="erp-sub-row-values ms-auto flex min-w-0 flex-wrap items-center gap-2">
         <span className={cn(chromeText.xs, 'whitespace-nowrap text-ink3 tabular-nums')}>
@@ -99,6 +102,7 @@ export function SubList({
   loading,
   empty,
   metaOf,
+  noteOf,
   amountOf,
   actionsOf,
   onAction,
@@ -112,6 +116,8 @@ export function SubList({
   readonly loading: boolean;
   readonly empty: ReactNode;
   readonly metaOf: (row: ErpRecord) => ReactNode;
+  /** A sentence about one subscription, such as why it is paused. */
+  readonly noteOf?: ((row: ErpRecord) => string) | undefined;
   readonly amountOf: (row: ErpRecord) => string;
   readonly actionsOf: (row: ErpRecord) => readonly ErpEntityAction[];
   readonly onAction: (row: ErpRecord, action: ErpEntityAction) => void;
@@ -180,6 +186,7 @@ export function SubList({
               key={String(row.id)}
               row={row}
               meta={metaOf(row)}
+              note={noteOf?.(row) ?? ''}
               amount={amountOf(row)}
               actions={actionsOf(row)}
               onAction={onAction}

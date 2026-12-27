@@ -36,6 +36,9 @@ const (
 	maxBuyers = 5_000_000
 )
 
+// firstDay is before anything a customer bought.
+var firstDay = time.Date(1970, 1, 2, 0, 0, 0, 0, time.UTC)
+
 // Segments works out who is in a segment and what they buy.
 type Segments struct {
 	deps    pluginkit.ServiceDeps
@@ -161,13 +164,33 @@ func (s *Segments) audience(ctx context.Context, match string, rules []SegmentRu
 	return audienceOf(ctx, rules, match, own, today.Format(time.DateOnly), func(ctx context.Context, days int) ([]repository.Bought, error) {
 		window := plugincaps.SalesWindow{
 			TenantID: scope.TenantID, CompanyID: scope.CompanyID, TZ: loc.String(),
-			Start: time.Date(1970, 1, 2, 0, 0, 0, 0, time.UTC), End: companyday.End(today, loc),
+			Start: firstDay, End: companyday.End(today, loc),
 		}
 		if days > 0 {
 			window.Start = time.Date(today.Year(), today.Month(), today.Day()-days+1, 0, 0, 0, 0, loc)
 		}
 		return s.bought(ctx, window)
 	})
+}
+
+// Spent is what one customer bought until today, less what they brought back.
+func (s *Segments) Spent(ctx context.Context, customerID string) (float64, error) {
+	scope := tenant.FromContext(ctx)
+	loc := companyday.Location(ctx, s.deps.CRUD, scope.CompanyID)
+	rows, err := s.bought(ctx, plugincaps.SalesWindow{
+		TenantID: scope.TenantID, CompanyID: scope.CompanyID, TZ: loc.String(),
+		Start: firstDay, End: companyday.End(companyday.Date(s.deps.Now(ctx), loc), loc),
+		Scope: plugincaps.RowScope{"customer_id": customerID},
+	})
+	if err != nil {
+		return 0, err
+	}
+	for _, row := range rows {
+		if row.CustomerID == customerID {
+			return row.Spent, nil
+		}
+	}
+	return 0, nil
 }
 
 // bought adds what the tills and orders sold to what was only invoiced. A

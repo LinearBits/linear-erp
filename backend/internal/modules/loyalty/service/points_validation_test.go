@@ -82,7 +82,7 @@ func TestAwardAndRedeemUseLedgerPointPrecision(t *testing.T) {
 				t.Fatalf("rounded replay err=%v awards=%d redeems=%d ledger writes=%d", err, replay.awards, replay.redeems, replay.ledgerWrites)
 			}
 			fresh := &retryLedgerRepository{account: &types.LoyaltyAccount{Status: "active"}}
-			if err := tc.run(&DefaultService{repo: fresh, txMgr: testutil.NoOpTxManager{}}, ctx, 0.00005); err != nil ||
+			if err := tc.run(serviceOver(fresh), ctx, 0.00005); err != nil ||
 				fresh.writtenLedger == nil || fresh.writtenLedger.Points != tc.recorded {
 				t.Fatalf("rounded write err=%v ledger=%+v", err, fresh.writtenLedger)
 			}

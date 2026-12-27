@@ -68,12 +68,13 @@ func (s *Service) quotePlan(ctx context.Context, req QuoteRequest) (salePlan, er
 		}
 		return s.planRenewal(ctx, member, strings.TrimSpace(req.TierID))
 	}
-	if customerID := strings.TrimSpace(req.CustomerID); customerID != "" {
+	customerID := strings.TrimSpace(req.CustomerID)
+	if customerID != "" {
 		if err := s.refuseSecondMembership(ctx, customerID); err != nil {
 			return salePlan{}, err
 		}
 	}
-	return s.planNew(ctx, strings.TrimSpace(req.TierID))
+	return s.planNew(ctx, customerID, strings.TrimSpace(req.TierID))
 }
 
 // MemberPeriodsRequest names a member.

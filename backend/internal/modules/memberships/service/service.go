@@ -66,6 +66,16 @@ func (s *Service) endDay(ctx context.Context, member map[string]any) *time.Time 
 	return &day
 }
 
+// daysExpired is how many days ago the membership ended: 0 while it runs, and for
+// one without an end.
+func (s *Service) daysExpired(ctx context.Context, member map[string]any) int {
+	end := s.endDay(ctx, member)
+	if end == nil {
+		return 0
+	}
+	return max(int(s.today(ctx).Sub(*end).Hours()/24), 0)
+}
+
 func (s *Service) lockMember(ctx context.Context, id string) (map[string]any, error) {
 	rows, _, err := s.deps.CRUD.ListForUpdate(ctx, entityMember, map[string]any{"id": id}, 1, 0)
 	if err != nil {

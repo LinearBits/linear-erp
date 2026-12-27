@@ -249,6 +249,21 @@ func (r *postgresRepository) RestoreAtomic(ctx context.Context, tenantID, compan
 	return accountID, newBalance, nil
 }
 
+func (r *postgresRepository) SetTier(ctx context.Context, tenantID, companyID, customerID, tier, tierID string) error {
+	query := `
+		WITH acc AS (
+		UPDATE loyalty_accounts SET
+			tier = $1,
+			tier_id = NULLIF($2, ''),
+			updated_at = $3
+		WHERE tenant_id = $4 AND company_id = $5 AND customer_id = $6
+		  AND voided = FALSE AND archived = FALSE
+		RETURNING id, tenant_id, company_id, customer_id, total_points, total_earned, total_redeemed, tier
+		)` + selectChangedAccountSQL
+	_, _, err := r.applyAccountChange(ctx, query, tier, tierID, time.Now().UTC(), tenantID, companyID, customerID)
+	return err
+}
+
 func (r *postgresRepository) AddLedgerEntry(ctx context.Context, entry *types.LoyaltyLedger) error {
 	if err := refguard.Default().CheckWrite(ctx, r.Querier(ctx), "loyalty_ledgers", map[string]any{
 		"tenant_id": entry.TenantID, "company_id": entry.CompanyID, "customer_id": entry.CustomerID,

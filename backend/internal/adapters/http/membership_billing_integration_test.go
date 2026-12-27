@@ -356,6 +356,7 @@ func (r ownTierRule) Execute(_ context.Context, key string, _ map[string]any, _ 
 }
 func (ownTierRule) HasTables(context.Context, string) (bool, error)   { return true, nil }
 func (ownTierRule) IsPublished(context.Context, string) (bool, error) { return true, nil }
+func (ownTierRule) Own(context.Context, string) (bool, error)         { return true, nil }
 
 // The tier rule a company edited decides: who moves up, how late a renewal
 // still goes on from the old end, and when it is too late to renew at all.
@@ -382,5 +383,20 @@ func TestMembership_TheCompanysOwnTierRuleDecides(t *testing.T) {
 	f.must("move up", err)
 	if len(moved.Moved) != 1 || moved.Moved[0].To != "Gold" || conv.AsString(f.get("Member", id)["membership_tier_id"]) != f.tierID {
 		t.Fatalf("moved = %+v", moved)
+	}
+
+	// The same rule moves a member down again, but never below the tier of a
+	// period the customer paid for.
+	f.create("MembershipTier", map[string]any{"name": "Bronze", "status": "active", "points_required": 100})
+	rule(map[string]any{"qualified_tier": "bronze", "discount_pct": 0.0, "renewal_allowed": true, "grace_days": 0.0})
+	moved, err = f.memberships.MoveMembersUp(f.scope, struct{}{})
+	f.must("move down", err)
+	if len(moved.Moved) != 1 || moved.Moved[0].To != "Silver" || !moved.Moved[0].Down || conv.AsString(f.get("Member", id)["membership_tier_id"]) != silver {
+		t.Fatalf("moved = %+v, want the member back on the tier they paid for", moved)
+	}
+	moved, err = f.memberships.MoveMembersUp(f.scope, struct{}{})
+	f.must("look again", err)
+	if len(moved.Moved) != 0 {
+		t.Fatalf("moved = %+v, want a paid period to keep its tier", moved)
 	}
 }

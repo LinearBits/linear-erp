@@ -15,7 +15,7 @@
         "hitPolicy": "first",
         "inputs": [
           { "field": "days_overdue", "id": "inpDaysOverdue", "name": "Days overdue", "type": "expression" },
-          { "field": "failed_attempts", "id": "inpAttempts", "name": "Failed attempts", "type": "expression" },
+          { "field": "failed_attempts", "id": "inpAttempts", "name": "Unpaid invoices", "type": "expression" },
           { "field": "billing_cycle", "id": "inpCycle", "name": "Billing cycle", "type": "expression" }
         ],
         "outputs": [

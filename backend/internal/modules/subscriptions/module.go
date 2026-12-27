@@ -22,6 +22,14 @@ func init() {
 
 type Module struct{ pluginkit.Plugin }
 
+// RegisterJobs hands the server the nightly renewals: the embedded interface
+// does not show that the plugin has any.
+func (m *Module) RegisterJobs(deps pluginkit.BackgroundJobDeps, register func(pluginkit.BackgroundJobSpec)) {
+	if jobs, ok := m.Plugin.(pluginkit.JobRegistrar); ok {
+		jobs.RegisterJobs(deps, register)
+	}
+}
+
 func NewModule(deps pluginkit.ServiceDeps) *Module {
 	spec := subscriptionstypes.PluginSpec()
 	svc := subscriptionsservice.New(deps)
@@ -62,6 +70,7 @@ func NewModule(deps pluginkit.ServiceDeps) *Module {
 				renewals.WithInvoiceEmails(func(ctx context.Context) (plugincaps.InvoiceEmailPort, bool, error) {
 					return pluginkit.ResolveOptional(ctx, deps.Registry, pluginkit.InvoiceEmailCapability)
 				})
+				renewals.WithDunningMail(deps)
 			}
 			register(pluginkit.BackgroundJobSpec{
 				Name: "subscription-renewals",
@@ -74,4 +83,7 @@ func NewModule(deps pluginkit.ServiceDeps) *Module {
 	})}
 }
 
-var _ pluginkit.Plugin = (*Module)(nil)
+var (
+	_ pluginkit.Plugin       = (*Module)(nil)
+	_ pluginkit.JobRegistrar = (*Module)(nil)
+)

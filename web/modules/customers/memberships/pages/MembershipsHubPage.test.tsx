@@ -38,7 +38,8 @@ const loader = vi.hoisted(() => ({
 
 vi.mock('@erp-platform/api/useErpResource', () => ({
   invalidateErpResources: invalidate,
-  useErpResource: (_key: string, load: (signal: AbortSignal) => Promise<unknown>) => {
+  useErpResource: (key: string | null, load: (signal: AbortSignal) => Promise<unknown>) => {
+    if (key === null) return { data: undefined };
     loader.run = load;
     return { ...read, reload: vi.fn(), updatedAt: Date.now() };
   },
@@ -48,6 +49,9 @@ vi.mock('@erp-platform/api/client', async (importOriginal) => ({
   listEntities,
 }));
 vi.mock('@erp/components/entityActions', () => ({ callForRecord: () => activateRun }));
+vi.mock('@erp/components/automationAccess', () => ({
+  useAutomationAccess: () => ({ rules: false }),
+}));
 vi.mock('@erp/hooks/useErpSession', () => ({
   useErpCan: () => () => true,
   useErpBootstrap: () => ({ data: { enabledModules: new Set(['memberships', 'loyalty']) } }),

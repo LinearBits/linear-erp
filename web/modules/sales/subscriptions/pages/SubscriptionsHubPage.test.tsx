@@ -120,6 +120,31 @@ describe('SubscriptionsHubPage', () => {
     expect(callErpFunction).not.toHaveBeenCalled();
   });
 
+  it('shows why the dunning rule paused a subscription and that nobody could be told', () => {
+    read.data = {
+      ...hub,
+      paused: [
+        sub('p', {
+          status: 'paused',
+          raw_payload: {
+            dunning: {
+              status: 'paused',
+              reason: 'Unpaid for two weeks',
+              problem: 'The customer was not told: there is no email address on their card.',
+            },
+          },
+        }),
+      ],
+    };
+    render(page());
+    const list = within(screen.getByRole('list', { name: 'Paused subscriptions' }));
+    expect(
+      list.getByText(
+        'Unpaid for two weeks. The customer was not told: there is no email address on their card.',
+      ),
+    ).toBeTruthy();
+  });
+
   it('names quick actions by their subscription context and drops private rows after access is revoked', () => {
     const view = render(page());
     const list = within(screen.getByRole('list', { name: 'Paused subscriptions' }));

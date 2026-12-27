@@ -31,7 +31,8 @@ func NewModule(deps pluginkit.ServiceDeps) *Module {
 					membershipsservice.NormalizeMemberCreate,
 					membershipsservice.NormalizeMemberUpdate,
 				)(cfg)
-				cfg.BeforeUpdate = crud.UpdateHookFromHook(membershipsservice.CheckMemberDates)
+				cfg.BeforeCreate = svc.RuleMemberCreate
+				cfg.BeforeUpdate = svc.RuleMemberUpdate
 				// A member is known by its number; the name is optional and the
 				// platform's default search fields have no other member column.
 				cfg.SearchFields = []string{"member_number", "name", "email", "phone", "id"}
@@ -47,6 +48,7 @@ func NewModule(deps pluginkit.ServiceDeps) *Module {
 		Functions: entityplugin.WithFunctionRegistry(func(registry *functions.Registry) {
 			membershipsservice.RegisterFunctions(registry, svc)
 		}),
+		Subscribers: svc.RegisterSubscribers,
 	})}
 }
 

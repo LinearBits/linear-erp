@@ -10,11 +10,13 @@ import (
 	"time"
 
 	subscriptionstypes "github.com/LinearBits/linear-erp/internal/modules/subscriptions/types"
+	"github.com/LinearBits/linear-erp/internal/pkg/companyday"
 	"github.com/LinearBits/linear-erp/internal/pkg/conv"
 	"github.com/LinearBits/linear-erp/internal/pkg/validitywindow"
 	"github.com/LinearBits/linear-erp/internal/platform/crud"
 	"github.com/LinearBits/linear-erp/internal/platform/db"
 	"github.com/LinearBits/linear-erp/internal/platform/logging"
+	"github.com/LinearBits/linear-erp/internal/platform/logicengine/runner"
 	"github.com/LinearBits/linear-erp/internal/platform/logicinvoke"
 	"github.com/LinearBits/linear-erp/internal/platform/plugincaps"
 	"github.com/LinearBits/linear-erp/internal/platform/pluginkit"
@@ -38,6 +40,7 @@ type RenewalJob struct {
 	invoices      func() InvoiceCreator
 	invoiceReads  func(context.Context) (plugincaps.FinanceDocumentsPort, error)
 	invoiceEmails func(context.Context) (plugincaps.InvoiceEmailPort, bool, error)
+	dunningMail   *dunningMailer
 	pluginEnabled func(ctx context.Context, tenantID, pluginID string) bool
 	now           func() time.Time
 }
@@ -67,6 +70,13 @@ func (j *RenewalJob) WithInvoiceReads(resolve func(context.Context) (plugincaps.
 // sales is off, invoices are issued and not emailed.
 func (j *RenewalJob) WithInvoiceEmails(resolve func(context.Context) (plugincaps.InvoiceEmailPort, bool, error)) *RenewalJob {
 	j.invoiceEmails = resolve
+	return j
+}
+
+// WithDunningMail lets the job email customers what the company's own dunning
+// rule decided about their subscription. Without it nobody is told.
+func (j *RenewalJob) WithDunningMail(deps pluginkit.ServiceDeps) *RenewalJob {
+	j.dunningMail = &dunningMailer{deps: deps}
 	return j
 }
 
@@ -112,20 +122,22 @@ JOIN companies c ON c.id = s.company_id AND c.tenant_id = s.tenant_id
 
 // renewalCandidatesSQL over-selects: $1 is tomorrow (UTC) so every
 // timezone's today is covered, and $4..$6 (tenant, company, subscription) are
-// the subscriptions finance reports an open invoice of due before tomorrow.
-// The exact checks run under the row lock.
+// the subscriptions finance reports an open invoice of due before tomorrow. A
+// subscription that the company's own dunning rule paused is among them: the
+// same rule may cancel it later. The exact checks run under the row lock.
 const renewalCandidatesSQL = `
 SELECT s.id, s.tenant_id::text, s.company_id` + activeRenewalScopeSQL + `
-WHERE s.status IN ('active', 'overdue')
-  AND NOT COALESCE(s.archived, false) AND NOT COALESCE(s.voided, false)
+WHERE NOT COALESCE(s.archived, false) AND NOT COALESCE(s.voided, false)
   AND (
     s.status = 'overdue'
-    OR s.next_billing_date IS NULL
-    OR s.next_billing_date <= $1::date
-    OR EXISTS (
-      SELECT 1 FROM unnest($4::text[], $5::text[], $6::text[]) AS due(tenant_id, company_id, subscription_id)
-      WHERE due.tenant_id = s.tenant_id::text AND due.company_id = s.company_id
-        AND due.subscription_id = s.id)
+    OR (s.status = 'paused' AND s.raw_payload #>> '{` + dunningField + `,status}' = 'paused')
+    OR (s.status = 'active' AND (
+      s.next_billing_date IS NULL
+      OR s.next_billing_date <= $1::date
+      OR EXISTS (
+        SELECT 1 FROM unnest($4::text[], $5::text[], $6::text[]) AS due(tenant_id, company_id, subscription_id)
+        WHERE due.tenant_id = s.tenant_id::text AND due.company_id = s.company_id
+          AND due.subscription_id = s.id)))
   )
   AND s.id > $2
 ORDER BY s.id
@@ -252,6 +264,22 @@ type lockedSubscription struct {
 	// EmailInvoices is the subscription's own choice, or else the company's.
 	EmailInvoices bool
 	CreatedBy     string
+	RawPayload    map[string]any
+}
+
+// label names the subscription to its customer: the plan and the number.
+func (s *lockedSubscription) label() string {
+	label := s.PlanName
+	if label == "" {
+		label = s.Name
+	}
+	if label == "" {
+		label = "Subscription"
+	}
+	if s.SubscriptionNumber != "" {
+		label += " " + s.SubscriptionNumber
+	}
+	return label
 }
 
 // lockSubscriptionSQL locks the subscription row and reads the company
@@ -266,7 +294,7 @@ SELECT s.status, s.billing_cycle, s.amount::float8,
 	COALESCE(p.revenue_recognition, ''), COALESCE(s.payment_terms, ''),
 	CASE s.email_invoices WHEN 'yes' THEN true WHEN 'no' THEN false
 		ELSE COALESCE(c.settings ->> 'subscription_email_invoices', '') = 'true' END,
-	COALESCE(s.created_by_id, '')` + activeRenewalScopeSQL + `
+	COALESCE(s.created_by_id, ''), COALESCE(s.raw_payload, '{}'::jsonb)` + activeRenewalScopeSQL + `
 LEFT JOIN subscription_plans p ON p.id = s.plan_id AND p.tenant_id = s.tenant_id
   AND (p.company_id IS NULL OR p.company_id = s.company_id)
 WHERE s.id = $1 AND s.tenant_id = $2::uuid AND s.company_id = $3
@@ -306,7 +334,7 @@ func (j *RenewalJob) ProcessSubscription(ctx context.Context, id, tenantID, comp
 			err = rows.Scan(&sub.Status, &sub.BillingCycle, &sub.Amount, &sub.Currency, &sub.CustomerID,
 				&sub.CustomerName, &sub.PlanName, &sub.Name, &sub.SubscriptionNumber, &sub.NextBilling,
 				&sub.BillingAnchor, &sub.CurrentPeriodStart, &sub.CurrentPeriodEnd,
-				&sub.Timezone, &sub.GraceDays, &sub.RevenueRecognition, &sub.PaymentTerms, &sub.EmailInvoices, &sub.CreatedBy)
+				&sub.Timezone, &sub.GraceDays, &sub.RevenueRecognition, &sub.PaymentTerms, &sub.EmailInvoices, &sub.CreatedBy, &sub.RawPayload)
 		}
 		rows.Close()
 		if err == nil {
@@ -319,29 +347,37 @@ func (j *RenewalJob) ProcessSubscription(ctx context.Context, id, tenantID, comp
 			return nil
 		}
 
+		ownRule, err := runner.Own(txCtx, subscriptionsDunningPolicyLogicKey)
+		if err != nil {
+			return fmt.Errorf("look for the company's dunning rule: %w", err)
+		}
+		switch sub.Status {
+		case subscriptionStatusActive, subscriptionStatusOver:
+		case subscriptionStatusPaused:
+			// One that somebody paused by hand is left alone.
+			if !ownRule || dunningRecordOf(sub.RawPayload).Status != subscriptionStatusPaused {
+				return nil
+			}
+		default:
+			return nil
+		}
 		today := companyToday(now, sub.Timezone)
-		// Is an open invoice of the subscription due on a calendar day before
-		// the oldest due date still in grace? Finance reads its due dates by
-		// the company's whole-day rule.
-		var overdue plugincaps.SubscriptionOverdueSummary
 		finance, err := j.financeDocuments(txCtx)
 		if err != nil {
 			return fmt.Errorf("check overdue invoices: %w", err)
 		}
-		if finance != nil {
-			cutoff := overdueCutoff(today, graceDays(sub.GraceDays))
-			tz := validitywindow.Location(sub.Timezone).String()
-			if summaryPort, ok := finance.(plugincaps.SubscriptionOverdueSummaryPort); ok {
-				if overdue, err = summaryPort.SubscriptionOverdueSummary(txCtx, tenantID, companyID, id, cutoff, tz); err != nil {
-					return fmt.Errorf("check overdue invoices: %w", err)
-				}
-			} else {
-				has, checkErr := finance.SubscriptionHasOverdueInvoice(txCtx, tenantID, companyID, id, cutoff, tz)
-				if checkErr != nil {
-					return fmt.Errorf("check overdue invoices: %w", checkErr)
-				}
-				overdue.HasOverdue = has
-			}
+		// Is an open invoice of the subscription due on a calendar day before
+		// the oldest due date still in grace? A dunning rule of the company's
+		// own says itself how long the grace is, so it is asked from the first
+		// day an invoice is late.
+		grace := graceDays(sub.GraceDays)
+		cutoff := overdueCutoff(today, grace)
+		if ownRule {
+			cutoff = today
+		}
+		overdue, err := lateInvoices(txCtx, finance, tenantID, companyID, id, cutoff, sub.Timezone)
+		if err != nil {
+			return fmt.Errorf("check overdue invoices: %w", err)
 		}
 		hasOverdue := overdue.HasOverdue
 		next := today
@@ -349,29 +385,45 @@ func (j *RenewalJob) ProcessSubscription(ctx context.Context, id, tenantID, comp
 			next = calendarDay(*sub.NextBilling)
 		}
 		anchor := renewalAnchor(sub.BillingAnchor, sub.CurrentPeriodStart, sub.CurrentPeriodEnd, next)
+		var dunning dunningPolicyResult
+		var record *dunningRecord
+		var until time.Time
+		daysOverdue := 0
+		dunningCtx, decisions := logicinvoke.WithDecisions(txCtx)
+		if hasOverdue && ownRule {
+			overdue.OldestDueDate = companyDueDay(overdue.OldestDueDate, sub.Timezone)
+			var failedAttempts int
+			failedAttempts, daysOverdue = resolveDunningInputs(overdue, next, today)
+			due := today.AddDate(0, 0, -daysOverdue)
+			before := dunningRecordOf(sub.RawPayload).about(due)
+			dunning = evaluateSubscriptionDunningPolicy(dunningCtx, failedAttempts, daysOverdue, before.retriesBefore(today), sub.Amount, sub.BillingCycle)
+			record = &before
+			var limited bool
+			until, limited = dunning.graceEnds(due, grace)
+			hasOverdue = limited && !today.Before(until)
+		}
 		plan, err := planRenewal(sub.Status, sub.NextBilling, anchor, sub.BillingCycle, today, hasOverdue, maxRenewalPeriodsPerRun)
 		if err != nil {
 			return err
 		}
-		var dunning dunningPolicyResult
-		var dunningDecisions []byte
-		if hasOverdue {
-			failedAttempts, daysOverdue := resolveDunningInputs(overdue, next, today)
-			dunningCtx, decisions := logicinvoke.WithDecisions(txCtx)
-			dunning = evaluateSubscriptionDunningPolicy(dunningCtx, failedAttempts, daysOverdue, sub.Amount, sub.BillingCycle)
-			applyDunningPolicyToPlan(&plan, dunning, daysOverdue)
-			if list := decisions.List(); len(list) > 0 {
-				if raw, ok := logicinvoke.PayloadWithDecisions(nil, list); ok {
-					dunningDecisions, _ = json.Marshal(raw)
+		applyDunningPolicyToPlan(&plan, dunning, daysOverdue)
+		if record != nil {
+			after, write := record.next(dunning, plan.Status, today)
+			if write && j.dunningMail != nil {
+				notice := dunningNotice{answer: dunning, status: plan.Status, until: until}
+				if after.Problem, err = j.dunningMail.send(txCtx, id, &sub, notice, today); err != nil {
+					return fmt.Errorf("tell the customer about the unpaid invoice: %w", err)
 				}
 			}
+			record = &after
 		}
+		patch := dunningPatch(sub.RawPayload, record, decisions.List())
 		var nextBilling any
 		if !plan.NextBilling.IsZero() {
 			nextBilling = plan.NextBilling
 		}
 		sameNext := nextBilling == nil || (sub.NextBilling != nil && plan.NextBilling.Equal(calendarDay(*sub.NextBilling)))
-		if plan.Status == sub.Status && len(plan.Periods) == 0 && sameNext {
+		if plan.Status == sub.Status && len(plan.Periods) == 0 && sameNext && patch == nil {
 			return nil
 		}
 
@@ -404,18 +456,22 @@ func (j *RenewalJob) ProcessSubscription(ctx context.Context, id, tenantID, comp
 			periodStart, periodEnd, lastInvoiceID, savedAnchor); err != nil {
 			return fmt.Errorf("save subscription renewal: %w", err)
 		}
-		if dunning.usedLogic && (plan.Status == "cancelled" || plan.Status == "paused" || len(dunningDecisions) > 0) {
+		if patch != nil {
 			reason := dunning.reason
 			if reason == "" {
 				reason = "dunning_policy_" + dunning.action
 			}
+			kept, err := json.Marshal(patch)
+			if err != nil {
+				return fmt.Errorf("save subscription dunning details: %w", err)
+			}
 			if _, err := tx.Exec(txCtx, `
 UPDATE customer_subscriptions
-SET raw_payload = COALESCE(raw_payload, '{}'::jsonb) || COALESCE($4::jsonb, '{}'::jsonb),
+SET raw_payload = COALESCE(raw_payload, '{}'::jsonb) || $4::jsonb,
 	cancelled_at = CASE WHEN $5 = 'cancelled' THEN COALESCE(cancelled_at, NOW()) ELSE cancelled_at END,
 	cancel_reason = CASE WHEN $5 = 'cancelled' THEN COALESCE(NULLIF(cancel_reason, ''), $6) ELSE cancel_reason END
 WHERE id = $1 AND tenant_id = $2::uuid AND company_id = $3`,
-				id, tenantID, companyID, nullableJSONBytes(dunningDecisions), plan.Status, reason); err != nil {
+				id, tenantID, companyID, kept, plan.Status, reason); err != nil {
 				return fmt.Errorf("save subscription dunning details: %w", err)
 			}
 		}
@@ -427,6 +483,31 @@ WHERE id = $1 AND tenant_id = $2::uuid AND company_id = $3`,
 	return issued, nil
 }
 
+// lateInvoices are the unpaid invoices of a subscription that fell due on a day
+// before cutoff. Finance reads its due dates by the company's whole-day rule;
+// without finance there are none.
+func lateInvoices(ctx context.Context, finance plugincaps.FinanceDocumentsPort, tenantID, companyID, id string, cutoff time.Time, timezone string) (plugincaps.SubscriptionOverdueSummary, error) {
+	if finance == nil {
+		return plugincaps.SubscriptionOverdueSummary{}, nil
+	}
+	tz := validitywindow.Location(timezone).String()
+	if port, ok := finance.(plugincaps.SubscriptionOverdueSummaryPort); ok {
+		return port.SubscriptionOverdueSummary(ctx, tenantID, companyID, id, cutoff, tz)
+	}
+	has, err := finance.SubscriptionHasOverdueInvoice(ctx, tenantID, companyID, id, cutoff, tz)
+	return plugincaps.SubscriptionOverdueSummary{HasOverdue: has}, err
+}
+
+// companyDueDay is a due date as the company's calendar day, by the same
+// whole-day rule finance finds late invoices with.
+func companyDueDay(due *time.Time, timezone string) *time.Time {
+	if due == nil {
+		return nil
+	}
+	day := companyday.OfDocument(*due, companyday.LocationNamed(timezone))
+	return &day
+}
+
 func resolveDunningInputs(overdue plugincaps.SubscriptionOverdueSummary, next, today time.Time) (failedAttempts, daysOverdue int) {
 	dueAnchor := next
 	if overdue.OldestDueDate != nil && !overdue.OldestDueDate.IsZero() {
@@ -435,13 +516,6 @@ func resolveDunningInputs(overdue plugincaps.SubscriptionOverdueSummary, next, t
 	daysOverdue = max(int(today.Sub(dueAnchor).Hours()/24), 1)
 	failedAttempts = max(overdue.OverdueCount, 1)
 	return failedAttempts, daysOverdue
-}
-
-func nullableJSONBytes(b []byte) any {
-	if len(b) == 0 {
-		return nil
-	}
-	return b
 }
 
 func (j *RenewalJob) invoiceCreator() InvoiceCreator {
@@ -478,17 +552,7 @@ func issueRenewalInvoice(
 // date). It is due the same day, unless the subscription has payment terms:
 // finance then sets the due date from them.
 func renewalInvoicePayload(subscriptionID string, sub *lockedSubscription, period billingPeriod, issued time.Time) map[string]any {
-	label := sub.PlanName
-	if label == "" {
-		label = sub.Name
-	}
-	if label == "" {
-		label = "Subscription"
-	}
-	if sub.SubscriptionNumber != "" {
-		label += " " + sub.SubscriptionNumber
-	}
-	description := label + " (" + period.Label() + ")"
+	description := sub.label() + " (" + period.Label() + ")"
 	payload := map[string]any{
 		"invoice_type":    "sales",
 		"status":          "sent",

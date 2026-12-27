@@ -12,6 +12,7 @@ import (
 	"github.com/LinearBits/linear-erp/internal/platform/functions"
 	"github.com/LinearBits/linear-erp/internal/platform/jobs"
 	"github.com/LinearBits/linear-erp/internal/platform/logging"
+	"github.com/LinearBits/linear-erp/internal/platform/membershiprule"
 	"github.com/LinearBits/linear-erp/internal/platform/plugincaps"
 	"github.com/LinearBits/linear-erp/internal/platform/pluginkit"
 )
@@ -141,4 +142,5 @@ func (m *CustomersModule) RegisterCapabilities(registry pluginkit.ServiceRegistr
 		pluginkit.BindCapability(plugincaps.CapInvoiceContacts, plugincaps.InvoiceContactsPort(m.contacts)),
 		pluginkit.BindCapability(plugincaps.CapCustomerSegments, plugincaps.CustomerSegmentsPort(m.segments)),
 	)
+	membershiprule.RegisterSpending(m.segments.Spent)
 }

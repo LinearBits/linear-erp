@@ -6,9 +6,14 @@ package membershiprule
 
 import (
 	"context"
+	"log/slog"
 	"strings"
+	"sync/atomic"
 
 	"github.com/LinearBits/linear-erp/internal/pkg/conv"
+	apperr "github.com/LinearBits/linear-erp/internal/platform/errors"
+	"github.com/LinearBits/linear-erp/internal/platform/logging"
+	"github.com/LinearBits/linear-erp/internal/platform/logicengine/runner"
 	"github.com/LinearBits/linear-erp/internal/platform/logicinvoke"
 )
 
@@ -17,13 +22,28 @@ const Key = "memberships.tier_policy"
 
 // Input is what the rule decides from.
 type Input struct {
+	// CustomerID is whose spending is added up when the rule is the company's own.
+	CustomerID    string
 	PointsBalance float64
+	// PointsEarned are all points the customer ever earned, spent ones too.
+	PointsEarned  float64
 	LifetimeSpend float64
 	// Tier is the tier held now, by its code or name.
 	Tier string
+	// TierName is the name of that tier as the company wrote it.
+	TierName string
 	// DaysExpired is how long ago the membership ended; 0 while it runs.
 	DaysExpired int
 }
+
+// SpendingReader is what a customer bought so far, less what they brought back.
+type SpendingReader func(ctx context.Context, customerID string) (float64, error)
+
+var spending atomic.Pointer[SpendingReader]
+
+// RegisterSpending says who adds up what a customer spent. The customers module
+// does when it starts; without it only the figure on the customer is known.
+func RegisterSpending(read SpendingReader) { spending.Store(&read) }
 
 // Result is what the company's own rule says. Own is false when nobody here
 // published one: then the tier itself decides everything.
@@ -36,15 +56,39 @@ type Result struct {
 	GraceDays       int
 }
 
+// Covers reports whether a membership that ended daysExpired days ago is still
+// in the days of grace the company's own rule gives it.
+func (r Result) Covers(daysExpired int) bool {
+	return r.Own && daysExpired > 0 && daysExpired <= r.GraceDays
+}
+
+// Own reports whether a rule the company or the workspace wrote decides now. A
+// rule that cannot be read decides nothing.
+func Own(ctx context.Context) bool {
+	own, err := runner.Own(ctx, Key)
+	if err != nil {
+		logFailure(ctx, "read_rule", err)
+	}
+	return err == nil && own
+}
+
 // Evaluate runs the rule. The platform's default is an example with tiers and
 // percentages nobody here chose, so it decides nothing.
 func Evaluate(ctx context.Context, in Input) Result {
 	none := Result{RenewalAllowed: true}
+	spent, err := lifetimeSpend(ctx, in)
+	if err != nil {
+		// Asked with too little spending, the rule could take a tier away.
+		logFailure(ctx, "read_spending", err)
+		return none
+	}
 	r, ok := logicinvoke.ResolveOptional(ctx, Key, map[string]any{
-		"points_balance": max(in.PointsBalance, 0),
-		"lifetime_spend": max(in.LifetimeSpend, 0),
-		"current_tier":   strings.ToLower(strings.TrimSpace(in.Tier)),
-		"days_expired":   float64(max(in.DaysExpired, 0)),
+		"points_balance":    max(in.PointsBalance, 0),
+		"points_earned":     max(in.PointsEarned, 0),
+		"lifetime_spend":    max(spent, 0),
+		"current_tier":      strings.ToLower(strings.TrimSpace(in.Tier)),
+		"current_tier_name": strings.TrimSpace(in.TierName),
+		"days_expired":      float64(max(in.DaysExpired, 0)),
 	})
 	if !ok || r.Error != "" || !r.UsedLogic || !r.Source.Own() {
 		return none
@@ -65,14 +109,79 @@ func Evaluate(ctx context.Context, in Input) Result {
 	return out
 }
 
+// lifetimeSpend adds up what the customer spent, but only for a rule that will
+// decide something: the platform's example decides nothing.
+func lifetimeSpend(ctx context.Context, in Input) (float64, error) {
+	read := spending.Load()
+	if read == nil || *read == nil || in.CustomerID == "" || !Own(ctx) {
+		return in.LifetimeSpend, nil
+	}
+	spent, err := (*read)(ctx, in.CustomerID)
+	return max(in.LifetimeSpend, spent), err
+}
+
+func logFailure(ctx context.Context, step string, err error) {
+	logging.InfraEvent(ctx, slog.LevelWarn, "memberships.tier_rule_failed",
+		slog.String("step", step), logging.ErrorAttr(err))
+}
+
 // InputFor is the rule's input for a customer who holds tier.
 func InputFor(customer, tier map[string]any, daysExpired int) Input {
 	return Input{
+		CustomerID:    strings.TrimSpace(conv.AsString(customer["id"])),
 		PointsBalance: conv.ToFloat64(customer["loyalty_points"]),
+		PointsEarned:  conv.ToFloat64(customer["total_points_earned"]),
 		LifetimeSpend: conv.ToFloat64(customer["total_purchases"]),
 		Tier:          TierName(tier),
+		TierName:      strings.TrimSpace(conv.AsString(tier["name"])),
 		DaysExpired:   daysExpired,
 	}
+}
+
+// Reader loads one record by its id.
+type Reader interface {
+	Get(ctx context.Context, entity, id string) (map[string]any, error)
+}
+
+// EvaluateMember asks the rule about a member whose membership ended
+// daysExpired days ago; 0 while it runs.
+func EvaluateMember(ctx context.Context, records Reader, member map[string]any, daysExpired int) (Result, error) {
+	customer, err := related(ctx, records, "Customer", member["customer_id"])
+	if err != nil {
+		return Result{}, err
+	}
+	tier, err := related(ctx, records, "MembershipTier", member["membership_tier_id"])
+	if err != nil {
+		return Result{}, err
+	}
+	return Evaluate(ctx, InputFor(customer, tier, daysExpired)), nil
+}
+
+// InGrace reports whether a membership that ended daysExpired days ago still
+// gives its benefits: the days of grace in the company's own rule. While the
+// company has no such rule it is false and no record is read.
+func InGrace(ctx context.Context, records Reader, member map[string]any, daysExpired int) (bool, error) {
+	if daysExpired <= 0 {
+		return false, nil
+	}
+	if own, err := runner.Own(ctx, Key); err != nil || !own {
+		return false, err
+	}
+	rule, err := EvaluateMember(ctx, records, member, daysExpired)
+	return rule.Covers(daysExpired), err
+}
+
+// related is the record id names, or nil when there is none.
+func related(ctx context.Context, records Reader, entity string, id any) (map[string]any, error) {
+	name := strings.TrimSpace(conv.AsString(id))
+	if name == "" {
+		return nil, nil
+	}
+	row, err := records.Get(ctx, entity, name)
+	if apperr.IsNotFound(err) {
+		return nil, nil
+	}
+	return row, err
 }
 
 // TierName is how the rule names a tier: its code, else its name.

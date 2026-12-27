@@ -39,6 +39,7 @@ import {
   cancelledSince,
   churnRate,
   cycleLabel,
+  dunningNote,
   monthlyAmount,
   planMix,
   quickActions,
@@ -326,6 +327,7 @@ export default function SubscriptionsHubPage() {
                       </>
                     ) : null
                   }
+                  noteOf={dunningNote}
                   actionsOf={allowed(['cancel'])}
                 />
               </ErpSection>
@@ -351,6 +353,7 @@ export default function SubscriptionsHubPage() {
                     />
                   }
                   metaOf={(row) => cycleLabel(row['billing_cycle'])}
+                  noteOf={dunningNote}
                   actionsOf={allowed(['resume', 'cancel'])}
                 />
               </ErpSection>

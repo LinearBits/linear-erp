@@ -33,6 +33,8 @@ func (m *mockLoyaltyService) RedeemPoints(_ context.Context, _, _ string, _ floa
 	return nil
 }
 
+func (m *mockLoyaltyService) MoveToTier(context.Context, string, string, string) error { return nil }
+
 func (m *mockLoyaltyService) TakeBackPoints(_ context.Context, _, _ string, points float64, _, _ string) error {
 	m.takeBack = points
 	return nil

@@ -9,6 +9,7 @@ import (
 	"github.com/LinearBits/linear-erp/internal/pkg/conv"
 	"github.com/LinearBits/linear-erp/internal/pkg/money"
 	apperr "github.com/LinearBits/linear-erp/internal/platform/errors"
+	"github.com/LinearBits/linear-erp/internal/platform/logicinvoke"
 	"github.com/LinearBits/linear-erp/internal/platform/membershiprule"
 	"github.com/LinearBits/linear-erp/internal/platform/plugincaps"
 	"github.com/LinearBits/linear-erp/internal/platform/tenant"
@@ -67,8 +68,9 @@ func (s *Service) tierTerms(ctx context.Context, tier map[string]any) (months in
 	return months, money.Round(conv.ToFloat64(tier["price"]), decimals), nil
 }
 
-// planNew plans selling tier to somebody who holds no membership.
-func (s *Service) planNew(ctx context.Context, tierID string) (salePlan, error) {
+// planNew plans selling tier to a customer who holds no membership; a quote may
+// not name the customer yet.
+func (s *Service) planNew(ctx context.Context, customerID, tierID string) (salePlan, error) {
 	tier, err := s.tier(ctx, tierID)
 	if err != nil {
 		return salePlan{}, err
@@ -78,7 +80,20 @@ func (s *Service) planNew(ctx context.Context, tierID string) (salePlan, error) 
 		return salePlan{}, err
 	}
 	today := s.today(ctx)
-	return salePlan{tier: tier, months: months, price: price, startsOn: today, endsOn: periodEnd(today, months)}, nil
+	plan := salePlan{tier: tier, months: months, price: price, startsOn: today, endsOn: periodEnd(today, months)}
+	return plan, s.checkFree(ctx, plan, "", customerID)
+}
+
+// checkFree refuses giving a tier away to a customer whom the company's own tier
+// rule puts on another one. A tier somebody pays for is theirs for as long as the
+// payment lasts, whatever the rule says.
+func (s *Service) checkFree(ctx context.Context, plan salePlan, memberID, customerID string) error {
+	if !plan.free() || customerID == "" || !membershiprule.Own(ctx) {
+		return nil
+	}
+	return s.ruleTier(ctx, map[string]any{
+		"id": memberID, "customer_id": customerID, "membership_tier_id": plan.tier["id"],
+	}, "")
 }
 
 // planRenewal plans one more period for member, on tierID or the tier held.
@@ -104,42 +119,47 @@ func (s *Service) planRenewal(ctx context.Context, member map[string]any, tierID
 		return salePlan{}, apperr.Validation("this membership has no end date, so there is nothing to renew. Give it an end date first.").
 			WithDetails(map[string]any{"reason": "no_end_date"})
 	}
-	today := s.today(ctx)
-	grace := 0
-	if end != nil && end.Before(today) {
-		rule, err := s.rule(ctx, member, tier, int(today.Sub(*end).Hours()/24))
-		if err != nil {
-			return salePlan{}, err
-		}
-		if !rule.RenewalAllowed {
-			return salePlan{}, apperr.Validation(fmt.Sprintf("this membership ended on %s, too long ago to renew by your membership tier rule. Sell the customer a new one.", dayText(*end))).
-				WithDetails(map[string]any{"reason": "renewal_refused"})
-		}
-		grace = rule.GraceDays
+	rule, err := s.mayRenew(ctx, member)
+	if err != nil {
+		return salePlan{}, err
 	}
-	start := renewalStart(end, today, grace)
+	today := s.today(ctx)
+	start := renewalStart(end, today, rule.GraceDays)
 	last := periodEnd(start, months)
 	if last.Before(today) {
 		start, last = today, periodEnd(today, months)
 	}
-	return salePlan{tier: tier, months: months, price: price, startsOn: start, endsOn: last}, nil
+	plan := salePlan{tier: tier, months: months, price: price, startsOn: start, endsOn: last}
+	return plan, s.checkFree(ctx, plan, text(member["id"]), text(member["customer_id"]))
 }
 
-// rule asks the company's own tier rule about the member's customer.
-func (s *Service) rule(ctx context.Context, member, tier map[string]any, daysExpired int) (membershiprule.Result, error) {
-	customer, err := s.deps.CRUD.Get(ctx, "Customer", text(member["customer_id"]))
-	if err != nil && !apperr.IsNotFound(err) {
-		return membershiprule.Result{}, err
+// mayRenew refuses a renewal that the company's own tier rule does not allow.
+func (s *Service) mayRenew(ctx context.Context, member map[string]any) (membershiprule.Result, error) {
+	days := s.daysExpired(ctx, member)
+	rule, err := membershiprule.EvaluateMember(ctx, s.deps.CRUD, member, days)
+	if err != nil || rule.RenewalAllowed {
+		return rule, err
 	}
-	return membershiprule.Evaluate(ctx, membershiprule.InputFor(customer, tier, daysExpired)), nil
+	message := "your membership tier rule does not renew this membership"
+	switch end := s.endDay(ctx, member); {
+	case days > 0:
+		message = fmt.Sprintf("this membership ended on %s, too long ago to renew by your membership tier rule. Sell the customer a new one.", dayText(*end))
+	case end != nil:
+		message = fmt.Sprintf("your membership tier rule does not renew this membership. It runs until %s; sell the customer a new one after that.", dayText(*end))
+	}
+	return rule, logicinvoke.Refused(ctx, membershiprule.Key, apperr.Validation(message).WithDetails(map[string]any{"reason": "renewal_refused"}))
 }
 
 // unpaid refuses switching on by hand a membership somebody pays for: one
-// that ended, and one of a priced tier that was never sold.
+// that ended, unless it is in its days of grace, and one of a priced tier that
+// was never sold.
 func (s *Service) unpaid(ctx context.Context, member map[string]any) error {
 	end := s.endDay(ctx, member)
 	if end != nil {
-		if end.Before(s.today(ctx)) {
+		if days := s.daysExpired(ctx, member); days > 0 {
+			if grace, err := membershiprule.InGrace(ctx, s.deps.CRUD, member, days); err != nil || grace {
+				return err
+			}
 			return apperr.Validation(fmt.Sprintf("this membership ended on %s. Renew it, or change its end date first.", dayText(*end))).
 				WithDetails(map[string]any{"reason": "membership_ended"})
 		}

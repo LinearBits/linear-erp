@@ -21,12 +21,16 @@ import (
 //   - a renewal invoice is due on its issue date; the subscription turns
 //     overdue while any of its invoices is unpaid more than the company's
 //     settings.subscription_grace_days (default 7) after its due date, is not
-//     renewed while overdue, and returns to active once none is.
+//     renewed while overdue, and returns to active once none is. A dunning rule
+//     of the company's own is asked from the first day instead and says itself
+//     how long the subscription stays active, pauses or ends.
 const (
-	maxRenewalPeriodsPerRun  = 24
-	defaultGraceDays         = 7
-	subscriptionStatusActive = "active"
-	subscriptionStatusOver   = "overdue"
+	maxRenewalPeriodsPerRun     = 24
+	defaultGraceDays            = 7
+	subscriptionStatusActive    = "active"
+	subscriptionStatusOver      = "overdue"
+	subscriptionStatusPaused    = "paused"
+	subscriptionStatusCancelled = "cancelled"
 )
 
 func billingCycleMonths(cycle string) (int, bool) {

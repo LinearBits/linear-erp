@@ -77,7 +77,19 @@ type reverseReturnCall struct {
 
 type recordingService struct {
 	loyaltytypes.Service
-	calls []reverseReturnCall
+	calls   []reverseReturnCall
+	awarded []float64
+	tiers   []string
+}
+
+func (s *recordingService) AwardPoints(_ context.Context, _, _ string, points float64, _, _ string) error {
+	s.awarded = append(s.awarded, points)
+	return nil
+}
+
+func (s *recordingService) MoveToTier(_ context.Context, _, _, tier string) error {
+	s.tiers = append(s.tiers, tier)
+	return nil
 }
 
 func (s *recordingService) ReverseReturn(_ context.Context, tenantID, customerID, saleID, returnID string, share float64, restore bool) error {
@@ -226,35 +238,64 @@ func assertReverseCalls(t *testing.T, got, want []reverseReturnCall) {
 	}
 }
 
-// The earn rule's decision is written on the sale that earned the points,
-// beside what its checkout stored.
-func TestRecordSaleDecisions_WritesTheEarnRuleOnTheSale(t *testing.T) {
+// What the company's own earn rule decided is written on the document it
+// decided about, beside what its checkout stored, also when it gave no points.
+// The tier it answered counts once for a document.
+func TestAward_TheCompanysOwnRule(t *testing.T) {
 	const tenantID = "tenant-1"
-	repo := testutil.NewMockEntityRepository()
-	repo.Seed("Sale", map[string]any{"id": "sale-1", "tenant_id": tenantID, "company_id": "co-1", "customer_id": "cust-1",
-		"raw_payload": map[string]any{"logic_applied": []any{map[string]any{"key": "pricing.resolve", "source": "company", "revision": 2, "outcome": "applied"}}}})
-	deps := depstest.Complete(pluginkit.ServiceDeps{CRUD: crud.NewCRUDPort(repo), Registry: pluginkit.NewServiceRegistry()})
-	m := NewModule(deps, &recordingService{}, loyaltysvc.NewDomain(deps))
+	ruled := []logicinvoke.Decision{{Key: "loyalty.calculate", Source: "company", Revision: 1, Outcome: "applied"}}
+	pricing := logicinvoke.Decision{Key: "pricing.resolve", Source: "company", Revision: 2, Outcome: "applied"}
 	ctx := tenant.WithScope(context.Background(), tenant.Scope{TenantID: tenantID, CompanyID: "co-1"})
-
-	if err := m.recordSaleDecisions(ctx, tenantID, "co-1", "sale-1", []logicinvoke.Decision{{Key: "loyalty.calculate", Source: "company", Revision: 1, Outcome: "applied"}}); err != nil {
-		t.Fatal(err)
-	}
-	sale, err := repo.Get(ctx, "Sale", "sale-1")
-	if err != nil {
-		t.Fatal(err)
-	}
-	want := []logicinvoke.Decision{
-		{Key: "pricing.resolve", Source: "company", Revision: 2, Outcome: "applied"},
-		{Key: "loyalty.calculate", Source: "company", Revision: 1, Outcome: "applied"},
-	}
-	if got := logicinvoke.DecisionsFromPayload(sale["raw_payload"]); !reflect.DeepEqual(got, want) {
-		t.Fatalf("decisions = %+v, want %+v", got, want)
-	}
-	if err := m.recordSaleDecisions(ctx, tenantID, "co-1", "sale-1", nil); err != nil {
-		t.Fatalf("nothing to record: %v", err)
-	}
-	if err := m.recordSaleDecisions(ctx, tenantID, "co-1", "gone", want); err != nil {
-		t.Fatalf("a sale that is gone records nothing: %v", err)
+	for _, tt := range []struct {
+		name, entity, id string
+		quote            plugincaps.LoyaltyEarnQuote
+		decisions        []logicinvoke.Decision
+		times            int
+		wantAwarded      []float64
+		wantTiers        []string
+		wantReversed     int
+		wantDecisions    []logicinvoke.Decision
+	}{
+		{"points and a tier", "Sale", "open", plugincaps.LoyaltyEarnQuote{Points: 5, MovesTo: "gold"}, ruled, 1, []float64{5}, []string{"gold"}, 1, []logicinvoke.Decision{pricing, ruled[0]}},
+		{"no points, still a tier", "Sale", "open", plugincaps.LoyaltyEarnQuote{MovesTo: "gold"}, ruled, 1, nil, []string{"gold"}, 0, []logicinvoke.Decision{pricing, ruled[0]}},
+		{"a repeated event", "Invoice", "open", plugincaps.LoyaltyEarnQuote{Points: 5, MovesTo: "gold"}, ruled, 2, []float64{5, 5}, []string{"gold"}, 2, []logicinvoke.Decision{pricing, ruled[0]}},
+		{"voided meanwhile", "Invoice", "voided", plugincaps.LoyaltyEarnQuote{Points: 5, MovesTo: "gold"}, ruled, 1, []float64{5}, nil, 1, []logicinvoke.Decision{pricing, ruled[0]}},
+		{"no rule of its own", "Sale", "open", plugincaps.LoyaltyEarnQuote{Points: 5}, nil, 1, []float64{5}, nil, 1, []logicinvoke.Decision{pricing}},
+		{"no rule and no points", "Sale", "open", plugincaps.LoyaltyEarnQuote{}, nil, 1, nil, nil, 0, []logicinvoke.Decision{pricing}},
+		{"the document is gone", "Sale", "gone", plugincaps.LoyaltyEarnQuote{Points: 5}, ruled, 1, []float64{5}, nil, 1, nil},
+	} {
+		t.Run(tt.name, func(t *testing.T) {
+			repo := testutil.NewMockEntityRepository()
+			for id, status := range map[string]string{"open": "completed", "voided": "voided"} {
+				repo.Seed(tt.entity, map[string]any{"id": id, "tenant_id": tenantID, "company_id": "co-1", "status": status,
+					"raw_payload": map[string]any{"logic_applied": []any{map[string]any{"key": "pricing.resolve", "source": "company", "revision": 2, "outcome": "applied"}}}})
+			}
+			deps := depstest.Complete(pluginkit.ServiceDeps{CRUD: crud.NewCRUDPort(repo), Registry: pluginkit.NewServiceRegistry()})
+			svc := &recordingService{}
+			m := NewModule(deps, svc, loyaltysvc.NewDomain(deps))
+			reversed := 0
+			for range tt.times {
+				err := m.award(ctx, earned{
+					tenantID: tenantID, companyID: "co-1", customerID: "cust-1", entity: tt.entity, refType: "SALE", id: tt.id,
+					quote: tt.quote, decisions: tt.decisions,
+				}, func(context.Context) error { reversed++; return nil })
+				if err != nil {
+					t.Fatal(err)
+				}
+			}
+			if !slices.Equal(svc.awarded, tt.wantAwarded) || !slices.Equal(svc.tiers, tt.wantTiers) || reversed != tt.wantReversed {
+				t.Fatalf("awarded %v, tiers %v, reversed %d", svc.awarded, svc.tiers, reversed)
+			}
+			if tt.wantDecisions == nil {
+				return
+			}
+			doc, err := repo.Get(ctx, tt.entity, tt.id)
+			if err != nil {
+				t.Fatal(err)
+			}
+			if got := logicinvoke.DecisionsFromPayload(doc["raw_payload"]); !reflect.DeepEqual(got, tt.wantDecisions) {
+				t.Fatalf("decisions = %+v, want %+v", got, tt.wantDecisions)
+			}
+		})
 	}
 }

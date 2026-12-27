@@ -10,8 +10,8 @@ import (
 	"github.com/LinearBits/linear-erp/internal/pkg/conv"
 	"github.com/LinearBits/linear-erp/internal/pkg/invoicekind"
 	"github.com/LinearBits/linear-erp/internal/platform/crud"
-	"github.com/LinearBits/linear-erp/internal/platform/db"
 	"github.com/LinearBits/linear-erp/internal/platform/logging"
+	"github.com/LinearBits/linear-erp/internal/platform/logicinvoke"
 	"github.com/LinearBits/linear-erp/internal/platform/plugincaps"
 	"github.com/LinearBits/linear-erp/internal/platform/pluginkit"
 	"github.com/LinearBits/linear-erp/internal/platform/tenant"
@@ -20,6 +20,9 @@ import (
 const (
 	invoiceRefType    = "INVOICE"
 	creditNoteRefType = "CREDIT_NOTE"
+	// invoiceChannel is the channel the points rule reads for a paid invoice,
+	// as "pos" is a sale's at the till.
+	invoiceChannel = "invoice"
 )
 
 // isEligibleLoyaltyInvoice filters out non-sales invoices, POS sale invoices
@@ -151,17 +154,15 @@ func (m *Module) onInvoicePaid(ctx context.Context, event events.Event) error {
 	if earnable <= 0 {
 		return nil
 	}
-	quote, err := m.domain.QuoteEarn(ctx, event.TenantID, companyID, customerID, earnable, "invoice")
+	quoteCtx, decisions := logicinvoke.WithDecisions(ctx)
+	quote, err := m.domain.QuoteEarn(quoteCtx, event.TenantID, companyID, customerID, earnable, invoiceChannel)
 	if err != nil {
 		return retryable(err)
 	}
-	if quote.Points <= 0 {
-		return nil
-	}
-	err = m.deps.TxMgr.WithTx(ctx, func(txCtx context.Context, _ db.Tx) error {
-		if err := m.svc.AwardPoints(txCtx, event.TenantID, customerID, quote.Points, invoiceRefType, event.EntityID); err != nil {
-			return err
-		}
+	err = m.award(ctx, earned{
+		tenantID: event.TenantID, companyID: companyID, customerID: customerID,
+		entity: "Invoice", refType: invoiceRefType, id: event.EntityID, quote: quote, decisions: decisions.List(),
+	}, func(txCtx context.Context) error {
 		return m.reverseEarlierCreditNotes(txCtx, event.TenantID, companyID, customerID, invoice)
 	})
 	if err != nil {

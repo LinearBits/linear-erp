@@ -141,3 +141,26 @@ export function quickActions(
       can(action.permission ?? 'customer_subscriptions:edit'),
   );
 }
+
+const objectOf = (value: unknown): Record<string, unknown> =>
+  value && typeof value === 'object' && !Array.isArray(value)
+    ? (value as Record<string, unknown>)
+    : {};
+
+/**
+ * Why the company's own dunning rule left a subscription as it is, and what
+ * kept the customer from hearing about it. Blank when no such rule did.
+ */
+export function dunningNote(sub: ErpRecord): string {
+  const record = objectOf(objectOf(sub['raw_payload'])['dunning']);
+  if (!record['status'] || record['status'] !== sub['status']) return '';
+  const reason = String(record['reason'] ?? '')
+    .replaceAll('_', ' ')
+    .trim();
+  return [
+    reason && `${reason[0]!.toUpperCase()}${reason.slice(1)}${/[.!?]$/.test(reason) ? '' : '.'}`,
+    String(record['problem'] ?? '').trim(),
+  ]
+    .filter(Boolean)
+    .join(' ');
+}

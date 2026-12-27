@@ -3,6 +3,7 @@ import {
   cancelledSince,
   churnRate,
   cycleLabel,
+  dunningNote,
   monthlyAmount,
   planMix,
   quickActions,
@@ -101,5 +102,23 @@ describe('subscriptions hub', () => {
     expect(cycleLabel('ANNUALLY')).toBe('Annually');
     expect(cycleLabel('weekly')).toBe('weekly');
     expect(cycleLabel(undefined)).toBe('');
+  });
+
+  it('says why the dunning rule left a subscription as it is, and nothing about older answers', () => {
+    const paused = (dunning: unknown) => ({ id: 'x', status: 'paused', raw_payload: { dunning } });
+    expect(dunningNote(paused({ status: 'paused', reason: 'Unpaid for two weeks' }))).toBe(
+      'Unpaid for two weeks.',
+    );
+    expect(
+      dunningNote(
+        paused({ status: 'paused', reason: 'max_retries_reached', problem: 'Nobody was told.' }),
+      ),
+    ).toBe('Max retries reached. Nobody was told.');
+    expect(dunningNote(paused({ status: 'paused', reason: 'We waited two weeks.' }))).toBe(
+      'We waited two weeks.',
+    );
+    expect(dunningNote(paused({ status: 'active', reason: 'Unpaid for two weeks' }))).toBe('');
+    expect(dunningNote(paused(null))).toBe('');
+    expect(dunningNote({ id: 'y', status: 'paused' })).toBe('');
   });
 });

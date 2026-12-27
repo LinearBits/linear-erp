@@ -15,6 +15,7 @@ import (
 	dbpkg "github.com/LinearBits/linear-erp/internal/platform/db"
 	"github.com/LinearBits/linear-erp/internal/platform/entitystore"
 	"github.com/LinearBits/linear-erp/internal/platform/logging"
+	"github.com/LinearBits/linear-erp/internal/platform/membershiprule"
 	"github.com/LinearBits/linear-erp/internal/platform/pagination"
 	"github.com/LinearBits/linear-erp/internal/platform/tenant"
 )
@@ -443,8 +444,9 @@ func scanExpiredPromotions(ctx context.Context, repo entitystore.EntityRepositor
 // scanExpiredMemberships moves active Member rows whose expires_at has passed
 // (using the same company-calendar rule as taskPastDue) to inactive — the
 // terminal non-suspended status in memberships — and publishes
-// entity.status_changed once per member and company day. Candidates are
-// collected before mutating status so offset pagination never skips rows.
+// entity.status_changed once per member and company day. A member in the days of
+// grace that the company's own tier rule gives keeps the membership. Candidates
+// are collected before mutating status so offset pagination never skips rows.
 func scanExpiredMemberships(ctx context.Context, repo entitystore.EntityRepository, txs dbpkg.TxManager, pub *DomainEventPublisher, loc *time.Location) bool {
 	sc := tenant.FromContext(ctx)
 	now := time.Now()
@@ -454,7 +456,7 @@ func scanExpiredMemberships(ctx context.Context, repo entitystore.EntityReposito
 		expiresAt      time.Time
 	}
 	var toExpire []expiredMember
-	rows, err := listPastDue(ctx, repo, "Member", "expires_at", now, map[string]any{"status": "active"}, "customer_id")
+	rows, err := listPastDue(ctx, repo, "Member", "expires_at", now, map[string]any{"status": "active"}, "customer_id", "membership_tier_id")
 	if err != nil {
 		logging.InfraEvent(
 			ctx, slog.LevelWarn, "job.erp_monitors.list_members_failed",
@@ -465,6 +467,18 @@ func scanExpiredMemberships(ctx context.Context, repo entitystore.EntityReposito
 		)
 		return true
 	}
+	hadFailures := false
+	failed := func(id string, err error) {
+		logging.InfraEvent(
+			ctx, slog.LevelWarn, "job.erp_monitors.expire_member_failed",
+			slog.String("job_key", "erp-domain-monitors"),
+			slog.String("tenant_id", sc.TenantID),
+			slog.String("company_id", sc.CompanyID),
+			slog.String("member_id", id),
+			logging.ErrorAttr(err),
+		)
+		hadFailures = true
+	}
 	for _, row := range rows {
 		expiresAt := parseDateField(row["expires_at"])
 		if expiresAt.IsZero() || !taskPastDue(expiresAt, now, loc) {
@@ -474,13 +488,19 @@ func scanExpiredMemberships(ctx context.Context, repo entitystore.EntityReposito
 		if id == "" {
 			continue
 		}
+		days := int(today.Sub(companyday.OfDocument(expiresAt, loc)).Hours() / 24)
+		if kept, err := membershiprule.InGrace(ctx, repo, row, days); err != nil {
+			failed(id, err)
+			continue
+		} else if kept {
+			continue
+		}
 		toExpire = append(toExpire, expiredMember{
 			id:         id,
 			customerID: conv.AsString(row["customer_id"]),
 			expiresAt:  expiresAt,
 		})
 	}
-	hadFailures := false
 	for _, item := range toExpire {
 		err := expireRecord(ctx, repo, txs, "Member", item.id, "inactive", func(ctx context.Context) error {
 			return pub.publish(ctx, events.EntityStatusChanged, sc.TenantID, sc.CompanyID, item.id, "Member",
@@ -496,15 +516,7 @@ func scanExpiredMemberships(ctx context.Context, repo entitystore.EntityReposito
 				})
 		})
 		if err != nil {
-			logging.InfraEvent(
-				ctx, slog.LevelWarn, "job.erp_monitors.expire_member_failed",
-				slog.String("job_key", "erp-domain-monitors"),
-				slog.String("tenant_id", sc.TenantID),
-				slog.String("company_id", sc.CompanyID),
-				slog.String("member_id", item.id),
-				logging.ErrorAttr(err),
-			)
-			hadFailures = true
+			failed(item.id, err)
 		}
 	}
 	return hadFailures

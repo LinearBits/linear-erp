@@ -65,6 +65,9 @@ type Repository interface {
 	// RestoreAtomic credits back points previously deducted (e.g. a voided
 	// credit note) on any unarchived, non-voided account regardless of status.
 	RestoreAtomic(ctx context.Context, tenantID, companyID, customerID string, points float64) (accountID string, newBalance float64, err error)
+	// SetTier puts a customer's unarchived account on a tier; tierID names the
+	// membership tier it is, when it is one.
+	SetTier(ctx context.Context, tenantID, companyID, customerID, tier, tierID string) error
 	AddLedgerEntry(ctx context.Context, entry *LoyaltyLedger) error
 	// FindLedgerByReference returns an existing ledger entry for the given
 	// (tenant, company, customer, transaction type, reference) tuple, or nil if none
@@ -95,6 +98,9 @@ type Service interface {
 	Ledgers() crud.Service
 	AwardPoints(ctx context.Context, tenantID, customerID string, points float64, referenceType, referenceID string) error
 	RedeemPoints(ctx context.Context, tenantID, customerID string, points float64, referenceType, referenceID string) error
+	// MoveToTier puts a customer on the tier the company's own points rule
+	// answered. It does nothing for a customer without an active account.
+	MoveToTier(ctx context.Context, tenantID, customerID, tier string) error
 	// TakeBackPoints corrects points awarded by mistake: they leave the balance
 	// and the lifetime earnings (a VOID ledger row). Idempotent per reference.
 	TakeBackPoints(ctx context.Context, tenantID, customerID string, points float64, referenceType, referenceID string) error
