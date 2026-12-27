@@ -75,9 +75,7 @@ export default function PerformanceHubPage() {
     loadAll('PerformanceReview', REVIEW_FIELDS, '-review_period_end'),
   );
   const actor = useErpResource(canReviews ? 'fn:getPerformanceReviewActor:hub' : null, (signal) =>
-    callErpFunction<{ employee_id?: string }>('getPerformanceReviewActor', {}, signal).catch(
-      () => ({ employee_id: '' }),
-    ),
+    callErpFunction<{ employee_id?: string }>('getPerformanceReviewActor', {}, signal),
   );
   const myEmployeeId = actor.data?.employee_id ?? '';
   const [moved, setMoved] = useState<{
@@ -231,6 +229,14 @@ export default function PerformanceHubPage() {
             start={
               <Segments label="Review period" value={period} onChange={setYear} options={periods} />
             }
+          />
+        )}
+        {actor.error && !actor.data && !reviewsFailed && (
+          <LoadFailed
+            quiet
+            what="which reviews are yours"
+            error={actor.error}
+            onRetry={actor.reload}
           />
         )}
         {staleError && (

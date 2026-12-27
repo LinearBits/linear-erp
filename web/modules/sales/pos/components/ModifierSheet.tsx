@@ -3,6 +3,7 @@ import { Btn, chromeText, cn, Field, Skeleton, TextInput } from '@linearbits/sdk
 import { formatMoney } from '@erp/kit/format';
 import { useErpResource } from '@erp-platform/api/useErpResource';
 import { useEdited } from '@erp/hooks/useEdited';
+import { LoadFailed } from '@erp/components/CommerceBlocks';
 import { ErpFormError } from '@erp/components/ErpFormError';
 import { Segments } from '@erp/components/Segments';
 import { Sheet, SheetCancel } from '@erp/components/Sheet';
@@ -132,7 +133,7 @@ export function ModifierSheet({
       footer={
         <>
           <SheetCancel />
-          <Btn variant="primary" onClick={apply}>
+          <Btn variant="primary" disabled={!catalog.data && !catalog.error} onClick={apply}>
             Apply
           </Btn>
         </>
@@ -169,6 +170,9 @@ export function ModifierSheet({
         </Field>
         {catalog.loading && !catalog.data && (
           <Skeleton className="h-16 w-full" ariaLabel="Loading modifiers" />
+        )}
+        {catalog.error && !catalog.data && (
+          <LoadFailed what="the modifiers" error={catalog.error} onRetry={catalog.reload} />
         )}
         {groups.map((grp) => {
           const opts = options.filter((o) => o.group_id === grp.id);

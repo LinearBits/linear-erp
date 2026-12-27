@@ -168,6 +168,12 @@ describe('PerformanceHubPage', () => {
     expect(reloads[REVIEWS]).toHaveBeenCalledTimes(1);
   });
 
+  it('says when it could not tell which reviews are your own', () => {
+    failing.add('fn:getPerformanceReviewActor:hub');
+    renderHub();
+    expect(screen.getByText(/Could not load which reviews are yours/)).toBeTruthy();
+  });
+
   it('keeps the reviews when the goals fail, with a retry in the goals panel', () => {
     failing.add(GOALS);
     renderHub();

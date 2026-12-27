@@ -102,13 +102,13 @@ export async function listModifierCatalog(signal?: AbortSignal): Promise<{
       sort: 'display_order',
       size: 100,
       signal,
-    }).catch(() => ({ items: [] as readonly ErpRecord[] })),
+    }),
     listEntities('POSModifierOption', {
       filter: { is_active: true },
       sort: 'display_order',
       size: 200,
       signal,
-    }).catch(() => ({ items: [] as readonly ErpRecord[] })),
+    }),
   ]);
   const groups: PosModifierGroup[] = groupsPage.items.map((g) => ({
     id: String(g.id ?? ''),
