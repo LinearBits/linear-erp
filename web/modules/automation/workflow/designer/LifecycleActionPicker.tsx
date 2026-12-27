@@ -1,6 +1,7 @@
 import { useMemo } from 'react';
 import { Field, Hint, TextInput } from '@linearbits/sdk/ui';
 import { pluralNoun } from '@erp/kit/actionRules';
+import { useModuleTitle } from '@erp/components/registryContext';
 import { entityNoun, humanize } from '@erp/kit/entity';
 import { useAutomationCatalog } from '../lib/automationCatalog';
 import { MONO_CLS, SELECT_CLS } from './fieldKit';
@@ -23,6 +24,7 @@ export function LifecycleActionPicker({
   readonly onValue: (value: string) => void;
 }) {
   const catalog = useAutomationCatalog();
+  const moduleTitle = useModuleTitle();
   const current = typeof value === 'string' ? value.trim() : '';
   const targetEntity = entityType.trim();
 
@@ -61,7 +63,7 @@ export function LifecycleActionPicker({
         required={required}
         error={
           selected && !selected.moduleEnabled
-            ? `The ${humanize(selected.module)} app is turned off for this workspace.`
+            ? `The ${moduleTitle(selected.module)} app is turned off for this workspace.`
             : unknown
               ? `${humanize(current)} is not available for ${nouns}. Choose another action.`
               : undefined
@@ -92,20 +94,10 @@ export function LifecycleActionPicker({
           ))}
         </select>
       </Field>
-      {selected && (
-        <Hint>
-          {selected.function ? (
-            <>
-              Runs <code>{selected.function}</code>.{' '}
-            </>
-          ) : null}
-          {selected.reason === 'required'
-            ? 'This action needs a reason. Fill in Reason below.'
-            : selected.reason === 'optional'
-              ? 'You can add a reason below.'
-              : null}
-        </Hint>
+      {selected?.reason === 'required' && (
+        <Hint>This action needs a reason. Fill in Reason below.</Hint>
       )}
+      {selected?.reason === 'optional' && <Hint>You can add a reason below.</Hint>}
     </>
   );
 }

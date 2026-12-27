@@ -3,6 +3,9 @@ import { Chip, chromeText, cn, RADIUS_CTRL } from '@linearbits/sdk/ui';
 import { useErpResource } from '@erp-platform/api/useErpResource';
 import { ButtonLink } from '@erp/components/ButtonLink';
 import { LoadFailed } from '@erp/components/CommerceBlocks';
+import { useModuleTitle } from '@erp/components/registryContext';
+import { pluralNoun } from '@erp/kit/actionRules';
+import { entityNoun } from '@erp/kit/entity';
 import { erpModulePath } from '@erp/erpPaths';
 import { dependenciesKey, fetchDependencies, type DependencyKind } from '@erp/hooks/automationSync';
 
@@ -23,6 +26,7 @@ export function WhereUsedPanel({
   readonly compact?: boolean | undefined;
 }) {
   const key = id ? dependenciesKey(kind, id) : '';
+  const moduleTitle = useModuleTitle();
   const impact = useErpResource(key, (signal) =>
     id ? fetchDependencies(kind, id, signal) : Promise.resolve(null),
   );
@@ -51,8 +55,10 @@ export function WhereUsedPanel({
 
       {entities.length > 0 && (
         <p className={cn(chromeText.xs, 'mb-2 text-ink2')}>
-          Module hook{moduleName ? ` (${moduleName})` : ''}:{' '}
-          <span className="font-mono text-ink">{entities.join(', ')}</span>
+          Checked{moduleName ? ` by the ${moduleTitle(moduleName)} app` : ''} for{' '}
+          <span className="text-ink">
+            {entities.map((entity) => pluralNoun(entityNoun(entity))).join(', ')}
+          </span>
         </p>
       )}
 

@@ -97,7 +97,7 @@ export function EdgeFunctionPicker({
               {selected.active ? 'Published' : 'Draft'}
             </Chip>
             {selected.scriptSha256 && (
-              <code className="text-[11px] text-ink3">
+              <code className="text-[12px] text-ink3">
                 sha256:{selected.scriptSha256.slice(0, 10)}
               </code>
             )}

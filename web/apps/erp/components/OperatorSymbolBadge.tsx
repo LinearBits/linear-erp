@@ -86,7 +86,7 @@ export function OperatorSymbolBadge({
       title={label}
       aria-label={label}
       className={cn(
-        'inline-flex items-center justify-center rounded border border-edge/80 bg-panel px-1 py-px font-mono text-[10px] leading-none font-semibold text-ink2',
+        'inline-flex items-center justify-center rounded border border-edge/80 bg-panel px-1 py-px font-mono text-[12px] leading-none font-semibold text-ink2',
         className,
       )}
     >

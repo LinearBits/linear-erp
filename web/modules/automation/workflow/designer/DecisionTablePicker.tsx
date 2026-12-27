@@ -181,7 +181,7 @@ export function DecisionTablePicker({
                 Custom
               </Chip>
             )}
-            <code className="text-[11px]">{selected.logicKey}</code>
+            <code className="text-[12px]">{selected.logicKey}</code>
           </span>
           {!selected.published && (
             <span className="block text-warn">

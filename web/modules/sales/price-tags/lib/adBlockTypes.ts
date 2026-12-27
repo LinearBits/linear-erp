@@ -2,7 +2,11 @@ import type { LabelBackground, LabelElement, Mm } from './types';
 import type { BrandPalette } from './brandKit';
 
 export type AdBlockKind =
-  'headline' | 'price-lockup' | 'discount-badge' | 'cta-ribbon' | 'fine-print';
+  | 'headline'
+  | 'price-lockup'
+  | 'discount-badge'
+  | 'cta-ribbon'
+  | 'fine-print';
 
 /** Wording of blocks and badges: English, Arabic, or Arabic over English. */
 export type BlockLanguage = 'en' | 'ar' | 'bilingual';

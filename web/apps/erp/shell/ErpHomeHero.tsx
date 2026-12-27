@@ -98,7 +98,7 @@ export function ErpHomeHero({
                   : [roles.join(', '), parentWorkspaceName ?? ''].filter(Boolean).join(' · ')}
               </span>
               {activeHost && (
-                <span className="inline-flex items-center gap-1 rounded-[var(--radius)] border border-border-default bg-surface-75 px-1.5 py-0.5 font-mono text-[11px] text-foreground-light">
+                <span className="inline-flex items-center gap-1 rounded-[var(--radius)] border border-border-default bg-surface-75 px-1.5 py-0.5 font-mono text-[12px] text-foreground-light">
                   <span aria-hidden="true" className="size-1.5 rounded-full bg-accent" />
                   {activeHost}.{baseDomain ?? 'linearbits.com'}
                 </span>
@@ -206,7 +206,7 @@ export function ErpHomeHero({
           Jump to…
           <kbd
             aria-hidden="true"
-            className="ms-1 rounded border border-current/25 bg-black/10 px-1 py-0.5 font-mono text-[10px]"
+            className="ms-1 rounded border border-current/25 bg-black/10 px-1 py-0.5 font-mono text-[12px]"
           >
             {shortcutHint('K')}
           </kbd>

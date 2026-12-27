@@ -162,7 +162,7 @@ export function WorkspaceCard({
                   {url && (
                     <a
                       href={url}
-                      className="inline-flex shrink-0 items-center gap-1 font-mono text-[11px] text-foreground-light transition-colors hover:text-accent-text hover:underline"
+                      className="inline-flex shrink-0 items-center gap-1 font-mono text-[12px] text-foreground-light transition-colors hover:text-accent-text hover:underline"
                     >
                       {url.replace(/^https?:\/\//, '')}
                       <ExternalLinkIcon aria-hidden="true" className="size-3" />

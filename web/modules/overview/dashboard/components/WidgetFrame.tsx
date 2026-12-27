@@ -144,7 +144,7 @@ export function RankedLinkList({
             <span className="flex min-w-0 items-baseline gap-2">
               <span
                 aria-hidden="true"
-                className="w-4 shrink-0 font-mono text-[11px] font-medium text-foreground-lighter tabular-nums"
+                className="w-4 shrink-0 font-mono text-[12px] font-medium text-foreground-lighter tabular-nums"
               >
                 {i + 1}
               </span>

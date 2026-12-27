@@ -7,7 +7,12 @@ import { countOf, formatCount } from '@erp/kit/format';
  */
 
 export type PosFeature =
-  'gift_cards' | 'returns' | 'discounts' | 'customer_display' | 'hospitality_mode' | 'salesperson';
+  | 'gift_cards'
+  | 'returns'
+  | 'discounts'
+  | 'customer_display'
+  | 'hospitality_mode'
+  | 'salesperson';
 
 export const POS_FEATURES: readonly {
   readonly key: PosFeature;

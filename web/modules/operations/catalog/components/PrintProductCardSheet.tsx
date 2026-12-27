@@ -55,9 +55,7 @@ export function PrintProductCardSheet({
         </>
       }
     >
-      <div
-        className="mx-auto max-w-md rounded-xl border border-edge bg-panel p-5 text-ink shadow-sm"
-      >
+      <div className="mx-auto max-w-md rounded-xl border border-edge bg-panel p-5 text-ink shadow-sm">
         <div className="flex items-start gap-4">
           <span className="size-20 shrink-0 overflow-hidden rounded-lg border border-edge bg-panel2">
             <ProductThumb

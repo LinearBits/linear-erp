@@ -477,10 +477,13 @@ describe('ReadBillPage', () => {
     });
   });
 
-  it('starts over', async () => {
+  it('asks before a bill it read is thrown away unedited, then starts over', async () => {
     render(<ReadBillPage />);
     await readIt();
     fireEvent.click(button('Start over'));
+    expect(screen.getByLabelText('The bill to save')).toBeTruthy();
+    const ask = screen.getByRole('alertdialog', { name: 'Start over?' });
+    fireEvent.click(within(ask).getByRole('button', { name: 'Start over' }));
     expect(screen.getByLabelText('Bill (PDF or picture)')).toBeTruthy();
     expect(screen.queryByLabelText('The bill to save')).toBeNull();
     expect(button('Read the bill').disabled).toBe(true);

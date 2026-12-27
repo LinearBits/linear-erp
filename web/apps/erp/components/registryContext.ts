@@ -1,5 +1,6 @@
-import { createContext, useContext, useMemo } from 'react';
+import { createContext, useCallback, useContext, useMemo } from 'react';
 import { areBackendCodesEnabled, moduleBackendCodes, type PlatformModule } from '@linearbits/sdk';
+import { humanize } from '@erp/kit/entity';
 import type { ErpEntityField, ErpEntitySurface } from '@erp/kit/entity';
 
 export interface ErpRegistryValue {
@@ -22,6 +23,21 @@ export const ErpRegistryContext = createContext<ErpRegistryValue>(DEFAULT_REGIST
 
 export function useRegisteredModules(): readonly PlatformModule[] {
   return useContext(ErpRegistryContext).modules;
+}
+
+/** The title of the app that owns a backend module code (`hr`, `edge_functions`). */
+export function useModuleTitle(): (code: string) => string {
+  const { modules } = useContext(ErpRegistryContext);
+  return useCallback(
+    (code) => {
+      const id = code.replaceAll('_', '-');
+      const owner =
+        modules.find((mod) => mod.id === id) ??
+        modules.find((mod) => moduleBackendCodes(mod).includes(code));
+      return owner?.title ?? humanize(code);
+    },
+    [modules],
+  );
 }
 
 /**

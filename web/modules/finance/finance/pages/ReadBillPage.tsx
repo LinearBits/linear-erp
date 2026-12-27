@@ -130,7 +130,7 @@ export default function ReadBillPage() {
   const [saved, setSaved] = useState<SavedBill | null>(null);
   const [touched, setTouched] = useState(false);
   const { guard, prompt } = useUnsavedChanges(
-    draft !== null && !saved && (touched || custom.dirty),
+    draft !== null && !saved && (read !== null || touched || custom.dirty),
     {
       title: 'Start over?',
       body: 'This bill is not saved. Starting over clears everything entered here.',
