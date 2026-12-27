@@ -145,7 +145,7 @@ describe('dynamic automation pickers & WhereUsedPanel', () => {
         onValue={vi.fn()}
       />,
     );
-    expect(screen.getByText(/Module "hr" is disabled/i)).toBeTruthy();
+    expect(screen.getByText(/The Hr app is turned off/i)).toBeTruthy();
   });
 
   it('cascades lifecycle actions and shows underlying function + reason hint', () => {

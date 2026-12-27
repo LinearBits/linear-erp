@@ -180,7 +180,7 @@ export function ReturnSheet({
         sessionId: String(session.id ?? ''),
         currency: saleCurrency,
         net: preview.data?.net ?? 0,
-        summary: `${pieces} ${pieces === 1 ? 'item' : 'items'} · ${String(record['sale_number'] ?? '') || saleId.slice(0, 8)}`,
+        summary: `${pieces} ${pieces === 1 ? 'item' : 'items'} · ${String(record['sale_number'] ?? '') || 'sale without a number'}`,
         check: (tokens) =>
           offlineRefund({
             sale: record,
@@ -332,7 +332,7 @@ export function ReturnSheet({
                       amount: exchangeHeld,
                       returnId: done.returnId!,
                       originalSaleId: saleId,
-                      returnNumber: done.number || done.returnId!.slice(0, 8),
+                      returnNumber: done.number || 'this return',
                       customerId:
                         typeof record?.['customer_id'] === 'string'
                           ? record['customer_id']

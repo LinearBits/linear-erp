@@ -17,6 +17,7 @@ import {
   INPUT_CLS,
   useToast,
 } from '@linearbits/sdk/ui';
+import { dayRangeLabel } from '@erp/kit/days';
 import { useErpCan } from '@erp/hooks/useErpSession';
 import { useScreenPref } from '@erp/hooks/useScreenPref';
 import { callErpFunction, getEntity, listEntities, updateEntity } from '@erp-platform/api/client';
@@ -292,8 +293,10 @@ export default function RosterCheckPage() {
                 >
                   {(schedules.data ?? []).map((s) => (
                     <option key={str(s.id)} value={str(s.id)}>
-                      {str(s.name)} · {str(s.start_date).slice(0, 10)} to{' '}
-                      {str(s.end_date).slice(0, 10)}
+                      {str(s.name)} ·{' '}
+                      {dayRangeLabel(str(s.start_date).slice(0, 10), str(s.end_date).slice(0, 10), {
+                        year: 'auto',
+                      })}
                     </option>
                   ))}
                 </select>

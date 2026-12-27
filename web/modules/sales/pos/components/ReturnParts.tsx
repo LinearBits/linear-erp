@@ -140,7 +140,7 @@ export function ExchangeCredits({
         {summary.credits.map((c) => (
           <li key={c.returnId} className="flex flex-wrap items-center justify-between gap-2">
             <span className={cn(chromeText.xs, 'text-ink2 tabular-nums')}>
-              {c.returnNumber || c.returnId.slice(0, 8)} · {money(c.amount)}
+              {c.returnNumber || 'Return without a number'} · {money(c.amount)}
             </span>
             <span className="flex items-center gap-1.5">
               {onRingUpExchange && (
@@ -152,7 +152,7 @@ export function ExchangeCredits({
                     onRingUpExchange({
                       amount: c.amount,
                       returnId: c.returnId,
-                      returnNumber: c.returnNumber || c.returnId.slice(0, 8),
+                      returnNumber: c.returnNumber || 'an earlier return',
                     })
                   }
                 >

@@ -9,6 +9,7 @@ import {
   XIcon,
 } from 'lucide-react';
 import { Btn, Chip, chromeText, cn, EmptyState, Skeleton, useToast } from '@linearbits/sdk/ui';
+import { humanize } from '@erp/kit/entity';
 import { formatTime } from '@erp/kit/format';
 import { invalidateErpResources, useErpResource } from '@erp-platform/api/useErpResource';
 import { ErpPage } from '@erp/components/ErpPage';
@@ -34,6 +35,15 @@ const STATUS_TONE: Readonly<Record<KitchenTicketStatus, 'accent' | 'warn' | 'goo
   ready: 'good',
   served: 'muted',
   cancelled: 'muted',
+};
+
+/** What the main button of a ticket does next, as the server moves it. */
+const NEXT_STEP: Readonly<
+  Partial<Record<KitchenTicketStatus, { readonly label: string; readonly done: string }>>
+> = {
+  new: { label: 'Start prep', done: 'Ticket marked in prep' },
+  in_prep: { label: 'Mark ready', done: 'Ticket marked ready' },
+  ready: { label: 'Mark served', done: 'Ticket marked served' },
 };
 
 function elapsedLabel(firedAt: string): { readonly label: string; readonly late: boolean } {
@@ -87,7 +97,7 @@ export default function KdsPage() {
       invalidateErpResources('pos:hospitality-floor');
       tickets.reload();
     } catch (err) {
-      toast.push(errorText(err, 'Could not update kitchen ticket.'), 'error');
+      toast.push(errorText(err, 'Could not update the kitchen ticket. Try again.'), 'error');
     } finally {
       setBusyId(null);
     }
@@ -121,7 +131,7 @@ export default function KdsPage() {
         icon={ChefHatIcon}
         eyebrow="Point of sale"
         title="Kitchen display"
-        description="Live kitchen tickets fired from hospitality registers: bump dishes as they cook, mark ready, or recall."
+        description="Orders sent to the kitchen, as they arrive. Start each one, mark it ready, then served, or send it back."
         actions={
           <>
             <RefreshButton
@@ -140,7 +150,7 @@ export default function KdsPage() {
               }
               onClick={() => setFullscreen((v) => !v)}
             >
-              {fullscreen ? 'Exit KDS fullscreen' : 'Fullscreen KDS'}
+              {fullscreen ? 'Exit full screen' : 'Full screen'}
             </Btn>
           </>
         }
@@ -168,7 +178,7 @@ export default function KdsPage() {
                 <ErpSwitch
                   checked={autoRefresh}
                   onChange={setAutoRefresh}
-                  label="10s auto-refresh"
+                  label="Refresh every 10 seconds"
                 />
                 <ErpSwitch
                   checked={includeServed}
@@ -180,7 +190,7 @@ export default function KdsPage() {
           />
           {tickets.error && !tickets.data ? (
             <LoadFailed
-              title="Could not load kitchen queue"
+              title="Could not load the kitchen tickets"
               error={tickets.error}
               onRetry={tickets.reload}
             />
@@ -189,8 +199,8 @@ export default function KdsPage() {
           ) : rows.length === 0 ? (
             <EmptyState
               icon={<ChefHatIcon />}
-              title="No active kitchen tickets"
-              hint="Orders fired to the kitchen from a hospitality till appear here automatically."
+              title="No open kitchen tickets"
+              hint="Orders sent to the kitchen from a till appear here on their own."
             />
           ) : (
             <ErpGrid min="19rem" align="start" label="Active kitchen tickets">
@@ -208,8 +218,9 @@ export default function KdsPage() {
                           {ticket.table_label || ticket.ticket_number}
                         </p>
                         <p className={cn(chromeText.xs, 'text-ink3')}>
-                          {ticket.ticket_number} · {ticket.station.toUpperCase()} ·{' '}
-                          {ticket.course.toUpperCase()}
+                          {[ticket.ticket_number, humanize(ticket.station), humanize(ticket.course)]
+                            .filter(Boolean)
+                            .join(' · ')}
                           {orderTypeLabel(ticket.order_type) &&
                           orderTypeLabel(ticket.order_type) !== ticket.table_label
                             ? ` · ${orderTypeLabel(ticket.order_type)}`
@@ -219,7 +230,7 @@ export default function KdsPage() {
                       </div>
                       <div className="flex flex-col items-end gap-1">
                         <Chip tone={STATUS_TONE[ticket.status] ?? 'muted'}>
-                          {ticket.status.replace('_', ' ')}
+                          {humanize(ticket.status)}
                         </Chip>
                         <Chip tone={wait.late ? 'bad' : 'muted'}>{wait.label}</Chip>
                       </div>
@@ -230,7 +241,7 @@ export default function KdsPage() {
                           <span className={cn(chromeText.sm, 'font-medium text-ink')}>
                             {item.quantity} × {item.product_name}{' '}
                             <span className={cn(chromeText.xs, 'text-ink3')}>
-                              (Seat {item.seat_number} · {item.course})
+                              (Seat {item.seat_number} · {humanize(item.course)})
                             </span>
                           </span>
                           {item.modifiers?.length > 0 && (
@@ -252,22 +263,6 @@ export default function KdsPage() {
                       </p>
                     )}
                     <div className="flex flex-wrap items-center gap-1.5">
-                      {ticket.status === 'new' && (
-                        <Btn
-                          size="xs"
-                          variant="ghost"
-                          disabled={busy}
-                          onClick={() =>
-                            void act(
-                              ticket.id,
-                              () => updateKitchenTicketStatus(ticket.id, 'in_prep'),
-                              'Ticket marked in prep',
-                            )
-                          }
-                        >
-                          Start prep
-                        </Btn>
-                      )}
                       {ticket.status !== 'served' && (
                         <Btn
                           size="xs"
@@ -278,11 +273,11 @@ export default function KdsPage() {
                             void act(
                               ticket.id,
                               () => bumpKitchenTicket(ticket.id, ticket.status === 'ready'),
-                              ticket.status === 'ready' ? 'Ticket bumped' : 'Ticket advanced',
+                              NEXT_STEP[ticket.status]?.done ?? 'Ticket updated',
                             )
                           }
                         >
-                          {ticket.status === 'ready' ? 'Bump (Served)' : 'Bump'}
+                          {NEXT_STEP[ticket.status]?.label ?? 'Mark served'}
                         </Btn>
                       )}
                       {(ticket.status === 'ready' || ticket.status === 'served') && (
@@ -295,11 +290,11 @@ export default function KdsPage() {
                             void act(
                               ticket.id,
                               () => recallKitchenTicket(ticket.id),
-                              'Ticket recalled to kitchen',
+                              'Ticket sent back to the kitchen',
                             )
                           }
                         >
-                          Recall
+                          Send back
                         </Btn>
                       )}
                       <Btn

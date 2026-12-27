@@ -228,7 +228,7 @@ function parseExchangeCredit(raw: unknown): ParkedExchangeCredit | undefined {
     amount,
     returnId,
     originalSaleId,
-    returnNumber: text(row['returnNumber']) || returnId.slice(0, 8),
+    returnNumber: text(row['returnNumber']) || 'an earlier return',
     ...(customerId ? { customerId } : {}),
   };
 }

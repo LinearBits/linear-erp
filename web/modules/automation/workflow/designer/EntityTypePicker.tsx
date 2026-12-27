@@ -1,10 +1,12 @@
 import { useMemo, useState } from 'react';
 import { Field, Hint, TextInput } from '@linearbits/sdk/ui';
-import { humanize } from '@erp/kit/entity';
+import { entityNoun, humanize } from '@erp/kit/entity';
 import { useAutomationCatalog, type CatalogEntity } from '../lib/automationCatalog';
 import { SELECT_CLS } from './fieldKit';
 
 export type EntityCapability = 'read' | 'create' | 'update' | 'delete' | 'action' | 'any';
+
+const plainName = (type: string) => humanize(entityNoun(type));
 
 function supports(
   entity: CatalogEntity,
@@ -69,7 +71,9 @@ export function EntityTypePicker({
     const q = search.trim().toLowerCase();
     if (!q) return list;
     return list.filter(
-      (e) => e.type === current || `${e.type} ${e.module}`.toLowerCase().includes(q),
+      (e) =>
+        e.type === current ||
+        `${e.type} ${plainName(e.type)} ${e.module}`.toLowerCase().includes(q),
     );
   }, [catalog.data?.entities, capability, actionEntities, search, current]);
 
@@ -106,7 +110,7 @@ export function EntityTypePicker({
         <Field label={`Filter ${label.toLowerCase()}`} dense>
           <TextInput
             value={search}
-            placeholder="Search record type or module…"
+            placeholder="Search by record type or app…"
             onChange={(e) => setSearch(e.target.value)}
           />
         </Field>
@@ -117,9 +121,9 @@ export function EntityTypePicker({
         hint={hint}
         error={
           selected && !selected.moduleEnabled
-            ? `Module "${selected.module}" is disabled for this workspace.`
+            ? `The ${humanize(selected.module)} app is turned off for this workspace.`
             : unknown
-              ? `"${current}" is not an available record type.`
+              ? `${plainName(current)} records are not available here. Choose another record type.`
               : undefined
         }
       >
@@ -136,13 +140,13 @@ export function EntityTypePicker({
                 ? emptyLabel
                 : 'Choose a record type'}
           </option>
-          {unknown && <option value={current}>{current}</option>}
+          {unknown && <option value={current}>{plainName(current)}</option>}
           {grouped.map(([mod, entities]) => (
             <optgroup key={mod} label={humanize(mod)}>
               {entities.map((e) => (
                 <option key={e.type} value={e.type}>
-                  {e.type}
-                  {e.moduleEnabled ? '' : ' (module off)'}
+                  {plainName(e.type)}
+                  {e.moduleEnabled ? '' : ' (app turned off)'}
                 </option>
               ))}
             </optgroup>
@@ -150,7 +154,7 @@ export function EntityTypePicker({
         </select>
       </Field>
       {selected && !selected.moduleEnabled && (
-        <Hint>Enable the {humanize(selected.module)} module before publishing this workflow.</Hint>
+        <Hint>Turn on the {humanize(selected.module)} app before you publish this workflow.</Hint>
       )}
     </>
   );

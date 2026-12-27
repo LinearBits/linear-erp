@@ -145,11 +145,11 @@ describe('RatesByZone', () => {
         <RatesByZone zones={withCategory.zones} loading={false} />
       </MemoryRouter>,
     );
-    expect(screen.getByText('tobacco: 64%')).toBeTruthy();
+    expect(screen.getByText('Tobacco: 64%')).toBeTruthy();
 
     fireEvent.click(screen.getByRole('switch', { name: 'Category rates' }));
 
-    expect(screen.queryByText('tobacco: 64%')).toBeNull();
+    expect(screen.queryByText('Tobacco: 64%')).toBeNull();
   });
 
   it('offers a new zone when there is none, and loading rows while the zones are read', () => {

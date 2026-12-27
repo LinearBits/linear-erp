@@ -68,6 +68,9 @@ vi.mock('@erp/components/RefPicker', () => ({
       </button>
     ) : null,
 }));
+vi.mock('@erp/hooks/useRefLabels', () => ({
+  useRefLabels: () => new Map([['promo-1', 'Winter sale']]),
+}));
 vi.mock('@erp/hooks/useErpSession', () => ({
   useErpCan: () => (permission: string) => !denied.has(permission),
   useErpCurrency: () => 'USD',

@@ -24,6 +24,7 @@ import {
   DASHBOARD_SURFACE_CHOICES,
   designerPath,
   WIDGET_PAGE_OPTIONS,
+  WIDGET_SIZE_CHOICES,
   WIDGET_TYPES_FALLBACK,
   isNavigationWidgetType,
   listRemoteWidgetInstances,
@@ -51,13 +52,6 @@ const PAGE_CHOICES: readonly SelectChoice[] = WIDGET_PAGE_OPTIONS.map((page) => 
 }));
 
 const PREVIEW_PREF = 'inspector';
-
-const SIZE_CHOICES: readonly SelectChoice[] = [
-  { value: 'sm', label: 'Compact (1 col)' },
-  { value: 'md', label: 'Medium (2 cols)' },
-  { value: 'lg', label: 'Wide (3 cols)' },
-  { value: 'full', label: 'Full row' },
-];
 
 function PreviewInspector({
   config,
@@ -351,7 +345,7 @@ export default function WidgetBuilderPage() {
                   label="Grid size"
                   value={defaultSize}
                   onChange={setField('defaultSize')}
-                  options={SIZE_CHOICES}
+                  options={WIDGET_SIZE_CHOICES}
                 />
                 <SelectField
                   label="Drill-down target"
