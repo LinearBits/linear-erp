@@ -1,7 +1,6 @@
 package auth
 
 import (
-	"context"
 	"testing"
 
 	sessionsvc "github.com/LinearBits/linear-erp/internal/modules/auth/session"
@@ -115,7 +114,7 @@ func TestDefaultLoginRedirect(t *testing.T) {
 	}
 	for _, tc := range cases {
 		t.Run(tc.name, func(t *testing.T) {
-			got := (&sessionsvc.Service{}).ResolveLoginRedirect(context.Background(), tc.identity, nil, "")
+			got := (&sessionsvc.Service{}).ResolveLoginRedirect(tc.identity, nil)
 			if got.URL != tc.wantURL || got.Surface != tc.wantSurf {
 				t.Fatalf("got %+v, want url=%q surface=%q", got, tc.wantURL, tc.wantSurf)
 			}

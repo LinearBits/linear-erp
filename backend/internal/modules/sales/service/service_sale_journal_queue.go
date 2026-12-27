@@ -126,11 +126,10 @@ func (s *DefaultService) postSaleJournal(ctx context.Context, repo plugincaps.CR
 // reverseSaleJournal undoes the sale's journal: finance cancels it while it is
 // still a pending request, or posts the mirror entry once it posted. Finance
 // serializes this with any retry of the sale journal by its dedupe key.
-func (s *DefaultService) reverseSaleJournal(ctx context.Context, repo plugincaps.CRUDPort, tenantID, companyID, saleID, number string) error {
+func (s *DefaultService) reverseSaleJournal(ctx context.Context, repo plugincaps.CRUDPort, companyID, saleID, number string) error {
 	if repo == nil {
 		return nil
 	}
-	_ = tenantID
 	if _, err := journalpost.Reverse(ctx, s.deps.Registry, s.outbox, plugincaps.JournalReversal{
 		DedupeKey:    saleJournalKey(saleID),
 		ReversalKey:  saleVoidJournalKey(saleID),

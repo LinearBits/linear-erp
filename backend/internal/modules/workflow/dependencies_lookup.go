@@ -8,7 +8,6 @@ import (
 
 	workflowcatalog "github.com/LinearBits/linear-erp/internal/modules/workflow/logic/catalog"
 	wftypes "github.com/LinearBits/linear-erp/internal/modules/workflow/types"
-	"github.com/LinearBits/linear-erp/internal/platform/coderevision"
 	"github.com/LinearBits/linear-erp/internal/platform/entitypolicy"
 	apperr "github.com/LinearBits/linear-erp/internal/platform/errors"
 )
@@ -184,6 +183,3 @@ func (s *Service) WorkflowDependencies(ctx context.Context, workflowID string) (
 	}
 	return ExtractGraphDependencies(wf.Nodes), nil
 }
-
-// unused compile guard ensuring coderevision stays imported when needed.
-var _ = coderevision.ResourceWorkflow

@@ -1,7 +1,6 @@
 package session
 
 import (
-	"context"
 	"strings"
 
 	loginplatform "github.com/LinearBits/linear-erp/internal/modules/auth/http/login/platform"
@@ -19,13 +18,9 @@ const shopSetupPath = "/tenantonboarding"
 // owner without a workspace the shop setup, and other tenant users the
 // Companies hub (/companies). Every path is below the ERP's own address (/erp).
 func (s *Service) ResolveLoginRedirect(
-	ctx context.Context,
 	identity *Identity,
 	user *types.User,
-	tenantHost string,
 ) LoginRedirect {
-	_ = ctx
-	_ = tenantHost
 	return defaultLoginRedirect(identity, user)
 }
 
