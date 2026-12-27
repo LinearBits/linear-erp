@@ -2,6 +2,7 @@ package service
 
 import (
 	"context"
+	"errors"
 	"math"
 	"sort"
 	"strings"
@@ -11,6 +12,7 @@ import (
 	"github.com/LinearBits/linear-erp/internal/platform/crud"
 	"github.com/LinearBits/linear-erp/internal/platform/db"
 	apperr "github.com/LinearBits/linear-erp/internal/platform/errors"
+	"github.com/LinearBits/linear-erp/internal/platform/plugincaps"
 	"github.com/LinearBits/linear-erp/internal/platform/tenant"
 )
 
@@ -67,9 +69,11 @@ func (s *DefaultService) SplitCheckBySeat(ctx context.Context, req SplitCheckReq
 	}
 
 	if strings.TrimSpace(req.Currency) == "" {
-		if base, err := s.companyBaseCurrency(ctx); err == nil && base != "" {
-			req.Currency = base
+		base, err := s.companyBaseCurrency(ctx)
+		if err != nil && !errors.Is(err, plugincaps.ErrCapabilityUnavailable) {
+			return nil, err
 		}
+		req.Currency = base
 	}
 	decimals := money.Decimals(req.Currency)
 	mode := strings.ToLower(strings.TrimSpace(req.Mode))

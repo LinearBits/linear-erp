@@ -2,11 +2,13 @@ package service
 
 import (
 	"context"
+	"fmt"
 	"strings"
 	"time"
 
 	"github.com/LinearBits/linear-erp/internal/pkg/conv"
 	"github.com/LinearBits/linear-erp/internal/platform/crud"
+	apperr "github.com/LinearBits/linear-erp/internal/platform/errors"
 	"github.com/LinearBits/linear-erp/internal/platform/logicinvoke"
 	"github.com/LinearBits/linear-erp/internal/platform/plugincaps"
 )
@@ -43,13 +45,17 @@ func evaluateCommissionClawbackPolicy(ctx context.Context, daysSinceSale int, al
 	return out
 }
 
-func clawbackReturnContext(ctx context.Context, crudPort plugincaps.CRUDPort, saleID string, ret map[string]any, fallbackReason string, now time.Time) (int, string) {
+func clawbackReturnContext(ctx context.Context, crudPort plugincaps.CRUDPort, saleID string, ret map[string]any, fallbackReason string, now time.Time) (int, string, error) {
 	returnReason := strings.TrimSpace(crud.Stringify(ret["reason"]))
 	if returnReason == "" {
 		returnReason = fallbackReason
 	}
 	daysSinceSale := 0
-	if sale, saleErr := crudPort.Get(ctx, "Sale", saleID); saleErr == nil && sale != nil {
+	sale, err := crudPort.Get(ctx, "Sale", saleID)
+	if err != nil && !apperr.IsNotFound(err) {
+		return 0, "", fmt.Errorf("read the sale of a return: %w", err)
+	}
+	if err == nil && sale != nil {
 		saleAt := firstNonZeroTime(sale["sale_date"], sale["created_at"])
 		retAt := firstNonZeroTime(ret["completed_at"], ret["return_date"], ret["created_at"])
 		if retAt.IsZero() {
@@ -59,7 +65,7 @@ func clawbackReturnContext(ctx context.Context, crudPort plugincaps.CRUDPort, sa
 			daysSinceSale = int(retAt.Sub(saleAt).Hours() / 24)
 		}
 	}
-	return daysSinceSale, returnReason
+	return daysSinceSale, returnReason, nil
 }
 
 func firstNonZeroTime(values ...any) time.Time {

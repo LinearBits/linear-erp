@@ -16,7 +16,7 @@ import { sortRowsBy } from '@erp/kit/sort';
 import { getEntity, listEntities, type EntityPage } from '@erp-platform/api/client';
 import { useErpResource } from '@erp-platform/api/useErpResource';
 import { useErpCurrency } from '@erp/hooks/useErpSession';
-import { KpiStripSkeleton } from '@erp/components/CommerceBlocks';
+import { KpiStripSkeleton, LoadFailed as RefreshFailed } from '@erp/components/CommerceBlocks';
 import { DataTable } from '@erp/components/DataTable';
 import { ErpPage } from '@erp/components/ErpPage';
 import { KpiRow, LoadFailed } from '@erp/components/HubParts';
@@ -265,6 +265,14 @@ export default function AccountLedgerPage() {
           <PeriodControls period={period} withCompare={false} />
         </ErpStack>
 
+        {!accountId && movement.data && movement.lastError && (
+          <RefreshFailed
+            quiet
+            what="the accounts' movement"
+            error={movement.lastError}
+            onRetry={movement.reload}
+          />
+        )}
         {!accountId ? (
           movement.error && !movement.data ? (
             <LoadFailed

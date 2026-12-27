@@ -39,12 +39,12 @@ export function PendingChangesBar({
   const visible = count > 0;
 
   useEffect(() => {
-    if (!visible || !keyboardShortcut || isSaving || saveDisabled) return undefined;
+    if (!visible || !keyboardShortcut) return undefined;
     const onKeyDown = (event: KeyboardEvent) => {
       if (isBehindModal()) return;
       if ((event.metaKey || event.ctrlKey) && !event.altKey && event.key.toLowerCase() === 's') {
         event.preventDefault();
-        void onSave();
+        if (!isSaving && !saveDisabled && !event.repeat) void onSave();
       }
     };
     window.addEventListener('keydown', onKeyDown);

@@ -2,6 +2,7 @@ import { CopyIcon } from 'lucide-react';
 import { Btn, Chip, Field, Hint, TextInput, useToast } from '@linearbits/sdk/ui';
 import { ButtonLink } from '@erp/components/ButtonLink';
 import { erpModulePath } from '@erp/erpPaths';
+import { writeTextToClipboard } from '@erp/components/CopyButton';
 import { useAutomationCatalog } from '../lib/automationCatalog';
 import { MONO_CLS, SELECT_CLS } from './fieldKit';
 
@@ -112,9 +113,10 @@ export function EdgeFunctionPicker({
               variant="quiet"
               icon={<CopyIcon aria-hidden="true" className="size-3" />}
               onClick={() => {
-                void navigator.clipboard?.writeText(snippet).then(
-                  () => toast.push('Branch condition copied', 'success'),
-                  () => toast.push('Copy the expression from the hint above', 'info'),
+                void writeTextToClipboard(snippet).then((ok) =>
+                  ok
+                    ? toast.push('Branch condition copied', 'success')
+                    : toast.push('Copy the expression from the hint above', 'info'),
                 );
               }}
             >

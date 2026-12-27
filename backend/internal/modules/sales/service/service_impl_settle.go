@@ -14,6 +14,7 @@ import (
 	"github.com/google/uuid"
 
 	"github.com/LinearBits/linear-erp/internal/pkg/conv"
+	"github.com/LinearBits/linear-erp/internal/pkg/money"
 	"github.com/LinearBits/linear-erp/internal/pkg/paymentflow"
 	"github.com/LinearBits/linear-erp/internal/pkg/pgerr"
 	"github.com/LinearBits/linear-erp/internal/pkg/tender"
@@ -114,7 +115,7 @@ func (s *DefaultService) SettleCustomerDue(
 			return err
 		}
 		if amount.GreaterThan(decimal.NewFromFloat(owed).Round(int32(decimals))) {
-			return apperr.Validation(fmt.Sprintf("the settlement amount exceeds customer balance (%.2f owed)", owed))
+			return apperr.Validation(fmt.Sprintf("the settlement amount exceeds customer balance (%s owed)", money.Text(owed, decimals)))
 		}
 
 		pricing, err := s.companySalePricing(txCtx, tenantID, companyID)

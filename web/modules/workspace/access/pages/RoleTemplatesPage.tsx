@@ -22,7 +22,7 @@ import { useErpResource } from '@erp-platform/api/useErpResource';
 import { useQueryParam, useQueryText } from '@erp/hooks/useQueryParam';
 import { useViewMode } from '@erp/hooks/useScreenPref';
 import { ButtonLink } from '@erp/components/ButtonLink';
-import { KpiStripSkeleton } from '@erp/components/CommerceBlocks';
+import { KpiStripSkeleton, LoadFailed as RefreshFailed } from '@erp/components/CommerceBlocks';
 import { DataTable, type DataTableColumn } from '@erp/components/DataTable';
 import { ErpPage } from '@erp/components/ErpPage';
 import { KpiRow, LoadFailed, noMatchesEmpty, SearchField } from '@erp/components/HubParts';
@@ -255,6 +255,14 @@ export default function RoleTemplatesPage() {
               </>
             }
           />
+          {templates.data && templates.lastError && (
+            <RefreshFailed
+              quiet
+              what="the role templates"
+              error={templates.lastError}
+              onRetry={templates.reload}
+            />
+          )}
           {templates.error && !templates.data ? (
             <LoadFailed
               title="Role templates could not load"

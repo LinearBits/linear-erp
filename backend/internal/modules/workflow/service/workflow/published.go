@@ -74,16 +74,13 @@ func (s *Service) LoadPublishedWorkflow(ctx context.Context, wf *wftypes.Workflo
 
 // publishedOrDraftForTriggers returns the workflow copy whose triggers and
 // schedule should be live: the immutable published snapshot once a workflow has
-// been published, or the draft itself for legacy unpublished workflows.
-func (s *Service) publishedOrDraftForTriggers(ctx context.Context, wf *wftypes.Workflow) *wftypes.Workflow {
+// been published, or the draft itself for legacy unpublished workflows. A
+// snapshot that cannot be loaded is an error: the draft must not go live.
+func (s *Service) publishedOrDraftForTriggers(ctx context.Context, wf *wftypes.Workflow) (*wftypes.Workflow, error) {
 	if wf == nil || wf.PublishedRevisionID == "" || s.revs() == nil {
-		return wf
+		return wf, nil
 	}
-	live, err := s.LoadPublishedWorkflow(ctx, wf)
-	if err != nil {
-		return wf
-	}
-	return live
+	return s.LoadPublishedWorkflow(ctx, wf)
 }
 
 // DescribeWorkflowChanges reports whether a workflow draft differs from its

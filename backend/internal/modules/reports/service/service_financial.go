@@ -113,7 +113,11 @@ func (s *DefaultReportService) GetBalanceSheet(ctx context.Context, req types.Re
 	if err != nil {
 		return nil, err
 	}
-	fyStart := fiscalYearStart(asOf, s.companyFiscalYearStart(ctx, resolved.CompanyID))
+	startMonth, err := s.companyFiscalYearStart(ctx, resolved.CompanyID)
+	if err != nil {
+		return nil, err
+	}
+	fyStart := fiscalYearStart(asOf, startMonth)
 	yearToDate, err := s.statementAccounts(ctx, types.ReportRequest{TenantID: req.TenantID, CompanyID: req.CompanyID, DateFrom: fyStart, DateTo: asOf})
 	if err != nil {
 		return nil, err
@@ -144,12 +148,15 @@ func (s *DefaultReportService) GetCashFlow(ctx context.Context, req types.Report
 }
 
 // companyFiscalYearStart is the month (1-12) the company's fiscal year starts.
-func (s *DefaultReportService) companyFiscalYearStart(ctx context.Context, companyID string) int {
+func (s *DefaultReportService) companyFiscalYearStart(ctx context.Context, companyID string) (int, error) {
 	company, err := s.repo.Get(ctx, "Company", companyID)
-	if err != nil || company == nil {
-		return 1
+	if err != nil && !apperr.IsClientStatus(err) {
+		return 0, fmt.Errorf("read the company's fiscal year: %w", err)
 	}
-	return int(conv.ToFloat64(company["fiscal_year_start"]))
+	if err != nil || company == nil {
+		return 1, nil
+	}
+	return int(conv.ToFloat64(company["fiscal_year_start"])), nil
 }
 
 // fiscalYearStart is the first day (YYYY-MM-DD) of the fiscal year holding

@@ -26,6 +26,7 @@ import { ErpStack } from '@erp/components/PageKit';
 import { RefreshButton } from '@erp/components/RefreshButton';
 import { Sheet } from '@erp/components/Sheet';
 import { StatTile, StatTileSkeleton } from '@erp/components/charts/StatParts';
+import { LoadFailed as RefreshFailed } from '@erp/components/CommerceBlocks';
 import {
   activeStages,
   accountName,
@@ -217,11 +218,23 @@ export default function CollectionsPage() {
           <ButtonLink size="sm" variant="quiet" to={financePath('cash-forecast')}>
             Cash forecast
           </ButtonLink>
-          <RefreshButton loading={resource.loading} onClick={resource.reload} />
+          <RefreshButton
+            loading={resource.loading}
+            onClick={resource.reload}
+            updatedAt={resource.updatedAt}
+          />
         </>
       }
     >
       <ErpStack>
+        {resource.data && resource.lastError && (
+          <RefreshFailed
+            quiet
+            what="the collections worklist"
+            error={resource.lastError}
+            onRetry={resource.reload}
+          />
+        )}
         {resource.error !== null && !worklist && (
           <LoadFailed
             title="Could not load the collections worklist"

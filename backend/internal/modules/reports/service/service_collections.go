@@ -123,7 +123,10 @@ func (s *DefaultReportService) GetCollectionsWorklist(ctx context.Context, req C
 	for _, it := range items {
 		docs = append(docs, collections.NewDoc(it.ID, it.Number, it.PartyID, it.Date, it.DueDate, it.Amount, loc, today))
 	}
-	_, decimals := s.companyAging(ctx, resolved.CompanyID)
+	_, decimals, err := s.companyAging(ctx, resolved.CompanyID)
+	if err != nil {
+		return nil, err
+	}
 	accounts, summary := collections.Build(docs, today, policy, collectionInvoicesPerAccount, decimals)
 	out := &CollectionsWorklist{
 		AsOf: today.Format(time.DateOnly), Policy: policy, Summary: summary, Automatic: settings.Automatic,

@@ -13,6 +13,10 @@ describe('readStateOf', () => {
     expect(readStateOf({ data: [], loading: true, error: null, reload }).loading).toBe(false);
   });
 
+  it('keeps the answer it has when a reload fails', () => {
+    expect(readStateOf({ data: [], loading: false, error: 'Offline', reload }).error).toBeNull();
+  });
+
   it('passes a failure through with its retry', () => {
     const state = readStateOf({ data: undefined, loading: false, error: 'Offline', reload });
     expect(state.error).toBe('Offline');

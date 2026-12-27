@@ -139,9 +139,15 @@ export function TillOrdersSheet({
           <h3 className={cn(chromeText.xs, 'm-0 font-semibold tracking-wide text-ink3 uppercase')}>
             {heading}
           </h3>
-          {found.error ? (
-            <LoadFailed quiet what="the orders" error={found.error} onRetry={found.reload} />
-          ) : !found.data ? (
+          {(found.data ? found.lastError : found.error) && (
+            <LoadFailed
+              quiet
+              what={found.data ? 'the latest orders' : 'the orders'}
+              error={found.data ? found.lastError : found.error}
+              onRetry={found.reload}
+            />
+          )}
+          {found.error && !found.data ? null : !found.data ? (
             <div className="flex flex-col gap-1.5">
               {[0, 1, 2].map((i) => (
                 <Skeleton

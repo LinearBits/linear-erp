@@ -231,7 +231,10 @@ func (s *Service) MarkCommissionEntriesPaid(ctx context.Context, in MarkCommissi
 		return t, nil
 	}
 
-	entries := s.requestedEntries(ctx, ids)
+	entries, err := s.requestedEntries(ctx, ids)
+	if err != nil {
+		return CommissionEntriesActionResult{}, err
+	}
 	var others, adjustments []string
 	for _, id := range ids {
 		if e, ok := entries[id]; ok && negativeAdjustment(e, decimals) {

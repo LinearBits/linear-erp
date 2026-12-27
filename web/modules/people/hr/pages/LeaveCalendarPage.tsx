@@ -11,7 +11,7 @@ import { PeriodStepper } from '@erp/components/PeriodStepper';
 import { RefreshButton } from '@erp/components/RefreshButton';
 import { Segments } from '@erp/components/Segments';
 import { StatTile } from '@erp/components/charts/StatParts';
-import { KpiStripSkeleton } from '@erp/components/CommerceBlocks';
+import { KpiStripSkeleton, LoadFailed as RefreshFailed } from '@erp/components/CommerceBlocks';
 import { KpiRow, LoadFailed } from '@erp/components/HubParts';
 import { loadEmployeeNames, loadHolidays, loadLeaveOverlapping } from '../lib/data';
 import { useLeaveTypeNames, usePatchParams, useWeekend } from '../hooks/hooks';
@@ -157,6 +157,9 @@ export default function LeaveCalendarPage() {
           }
         />
 
+        {data.data && data.lastError && (
+          <RefreshFailed quiet what="leave" error={data.lastError} onRetry={data.reload} />
+        )}
         {data.error && !data.data ? (
           <LoadFailed title="Could not load leave." error={data.error} onRetry={data.reload} />
         ) : (

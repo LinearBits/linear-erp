@@ -27,6 +27,7 @@ import { LoadingOpacity } from './LoadingOpacity';
 import { MobileEntityCardList, useIsNarrowViewport } from './MobileEntityCardList';
 import { RowContextMenu, type RowContextMenuState } from './RowContextMenu';
 import { OTHER_BOARD_STATUS, PAGE_SIZE, PAGE_SIZES } from './useEntityTableParams';
+import { writeTextToClipboard } from './CopyButton';
 
 /**
  * A list that would not load. A 403 is the role, not a fault: say so, with
@@ -254,10 +255,9 @@ export function EntityTableBoardAndGrid({
   const copyRecordLink = (record: ErpRecord) => {
     const url = new URL(window.location.href);
     if (typeof record.id === 'string') url.searchParams.set('record', record.id);
-    void navigator.clipboard
-      ?.writeText(url.toString())
-      .then(() => toast.push('Link copied', 'success'))
-      .catch(() => toast.push('Could not copy the link.', 'error'));
+    void writeTextToClipboard(url.toString()).then((ok) =>
+      ok ? toast.push('Link copied', 'success') : toast.push('Could not copy the link.', 'error'),
+    );
   };
 
   return (

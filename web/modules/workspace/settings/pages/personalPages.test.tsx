@@ -99,7 +99,7 @@ vi.mock('@erp-platform/api/client', async (importOriginal) => ({
 vi.mock('@erp-platform/api/platformApi', async (importOriginal) => ({
   ...(await importOriginal<typeof import('@erp-platform/api/platformApi')>()),
   fetchTenantIpAllowlist: vi.fn(),
-  fetchTenantBillingOverview: vi.fn(async () => ({ subscription: null, plans: [], invoices: [] })),
+  fetchTenantBillingOverview: vi.fn(async () => ({ subscription: null, plans: [] })),
   updateTenantIpAllowlist: vi.fn(async () => ({})),
   openBillingPortal: vi.fn(),
   startBillingCheckout: vi.fn(),
@@ -313,16 +313,25 @@ describe('SecurityBillingPage', () => {
     vi.mocked(openBillingPortal).mockResolvedValue({
       data: { url: 'https://billing.example/portal' },
     } as never);
-    const opened = vi.spyOn(window, 'open').mockReturnValue(null);
+    const replace = vi.fn();
+    const close = vi.fn();
+    const tab = { opener: window, location: { replace }, close } as unknown as Window;
+    const opened = vi.spyOn(window, 'open').mockReturnValue(tab);
     renderPage(<SecurityBillingPage />);
+    fireEvent.click(screen.getByRole('button', { name: 'Billing portal' }));
+    // Opened with the click: a browser blocks a tab opened after the answer.
+    expect(opened).toHaveBeenCalledWith('', '_blank');
+    expect(tab.opener).toBeNull();
+    await act(async () => {});
+    expect(replace).toHaveBeenCalledWith('https://billing.example/portal');
+    expect(close).not.toHaveBeenCalled();
+
+    vi.mocked(openBillingPortal).mockResolvedValueOnce({ data: {} } as never);
     await act(async () => {
       fireEvent.click(screen.getByRole('button', { name: 'Billing portal' }));
     });
-    expect(opened).toHaveBeenCalledWith(
-      'https://billing.example/portal',
-      '_blank',
-      'noopener,noreferrer',
-    );
+    expect(replace).toHaveBeenCalledTimes(1);
+    expect(close).toHaveBeenCalledOnce();
     opened.mockRestore();
   });
 
@@ -336,6 +345,7 @@ describe('SecurityBillingPage', () => {
       ],
     };
     vi.mocked(startBillingCheckout).mockResolvedValue({ data: { url: '' } } as never);
+    const opened = vi.spyOn(window, 'open').mockReturnValue(null);
     try {
       renderPage(<SecurityBillingPage />);
       expect(screen.getByText('Billed yearly')).toBeTruthy();
@@ -352,6 +362,7 @@ describe('SecurityBillingPage', () => {
         expect.objectContaining({ plan_code: 'team', cycle: 'monthly' }),
       );
     } finally {
+      opened.mockRestore();
       ANSWERS['settings:billing'] = saved;
     }
   });
@@ -360,7 +371,6 @@ describe('SecurityBillingPage', () => {
     vi.mocked(fetchTenantBillingOverview).mockResolvedValueOnce({
       subscription: {},
       plans: [{ code: 'team', name: 'Team' }],
-      invoices: [],
     });
     expect(await loadBillingOverview()).toEqual({
       subscription: null,

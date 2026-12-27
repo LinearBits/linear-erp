@@ -11,6 +11,7 @@ import { ErpStack } from '@erp/components/PageKit';
 import { PanelBoundary } from '@erp/components/PanelBoundary';
 import { Sheet } from '@erp/components/Sheet';
 import { StatusChip } from '@erp/components/CommerceBlocks';
+import { writeTextToClipboard } from '@erp/components/CopyButton';
 import { BalanceBar } from './BalanceBar';
 import { CardLedger } from './CardLedger';
 import { ExpiryField } from './ExpiryField';
@@ -34,9 +35,10 @@ function CopyButton({ value, label }: { readonly value: string; readonly label: 
       icon={<CopyIcon className="size-3" />}
       aria-label={`Copy ${label}`}
       onClick={() => {
-        void navigator.clipboard?.writeText(value).then(
-          () => toast.push(`${label} copied`, 'success'),
-          () => toast.push(`Could not copy the ${label.toLowerCase()}`, 'error'),
+        void writeTextToClipboard(value).then((ok) =>
+          ok
+            ? toast.push(`${label} copied`, 'success')
+            : toast.push(`Could not copy the ${label.toLowerCase()}`, 'error'),
         );
       }}
     >

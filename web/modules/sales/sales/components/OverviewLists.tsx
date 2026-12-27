@@ -17,7 +17,15 @@ import { ErpGrid } from '@erp/components/PageKit';
 import type { ErpRecord } from '@erp/kit/entity';
 import { countOf, formatCount, formatMoney } from '@erp/kit/format';
 import { Monogram, StatusChip } from '@erp/components/CommerceBlocks';
-import { DOCUMENT_SPECS, dayDiff, documentPath, num, statusOptionOf, text } from '../lib/documents';
+import {
+  DOCUMENT_SPECS,
+  dayDiff,
+  documentPath,
+  num,
+  statusOptionOf,
+  text,
+  dueDayOf,
+} from '../lib/documents';
 import { percent } from '../lib/format';
 import type { AgingBucket, FunnelStep, LatestDocument, TopCustomer } from '../lib/overview';
 import type { DocumentCounts, TillSale } from '../lib/overviewLoad';
@@ -161,7 +169,7 @@ export function PastDueList({
       <ul aria-label="Oldest past-due invoices" className="flex flex-col">
         {rows.slice(0, 6).map((row) => {
           const id = String(row.id ?? '');
-          const late = dayDiff(text(row['due_at']).slice(0, 10), today);
+          const late = dayDiff(dueDayOf(row['due_at']), today);
           return (
             <li key={id}>
               <Link to={documentPath('invoice', id)} className={cn(ROW_LINK, 'px-1 py-1')}>

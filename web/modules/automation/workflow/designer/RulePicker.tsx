@@ -3,6 +3,7 @@ import { Btn, Field, Hint, TextInput, useToast } from '@linearbits/sdk/ui';
 import { useErpResource } from '@erp-platform/api/useErpResource';
 import { ButtonLink } from '@erp/components/ButtonLink';
 import { ruleStudioPath } from '@erp/components/automationIndex';
+import { writeTextToClipboard } from '@erp/components/CopyButton';
 import { groupByModule, isCustomRule, isProcessRule, type LogicRule } from '../lib/logicCatalog';
 import { fetchLogicCatalog, LOGIC_CATALOG_KEY } from '../lib/logicStudio';
 import { MONO_CLS, SELECT_CLS } from './fieldKit';
@@ -105,9 +106,10 @@ export function RulePicker({
                 icon={<CopyIcon aria-hidden="true" className="size-3" />}
                 onClick={() => {
                   const snippet = branchCondition(rule, stepId ?? 'this step');
-                  void navigator.clipboard?.writeText(snippet).then(
-                    () => toast.push('Branch condition copied', 'success'),
-                    () => toast.push('Copy the expression from the hint above', 'info'),
+                  void writeTextToClipboard(snippet).then((ok) =>
+                    ok
+                      ? toast.push('Branch condition copied', 'success')
+                      : toast.push('Copy the expression from the hint above', 'info'),
                   );
                 }}
               >

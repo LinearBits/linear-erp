@@ -111,10 +111,14 @@ func (s *DefaultService) guardCreditedInvoice(ctx context.Context, id string, do
 	// before tax gives back the tax that is left, no more.
 	// Only there: where prices include tax a note's total is its prices, and
 	// only by the unit or so per line that rounding can add.
+	pricesIncludeTax, err := s.creditPricesIncludeTax(ctx, companyID, kind, doc)
+	if err != nil {
+		return err
+	}
 	if over := money.ToMinor(credited+this, d) - money.ToMinor(invoiceTotal, d); over > 0 &&
 		over <= int64(len(conv.ExtractItems(doc["items"]))) &&
 		money.ToMinor(creditedNet+conv.ToFloat64(doc["subtotal"]), d) <= money.ToMinor(conv.ToFloat64(original["subtotal"]), d) &&
-		!s.creditPricesIncludeTax(ctx, companyID, kind, doc) &&
+		!pricesIncludeTax &&
 		trimCreditNoteTax(doc, money.FromMinor(over, d), d) {
 		this = conv.ToFloat64(doc["total"])
 	}
@@ -162,27 +166,29 @@ func touchCreditedInvoice(ctx context.Context, tenantID, invoiceID string) error
 }
 
 // pricesIncludeTax reports whether the company's prices include tax (true
-// when the company cannot be read: the stricter reading for the credit cap).
-func (s *DefaultService) pricesIncludeTax(ctx context.Context, companyID string) bool {
+// when the company is missing: the stricter reading for the credit cap).
+func (s *DefaultService) pricesIncludeTax(ctx context.Context, companyID string) (bool, error) {
 	company, err := s.Repo().Get(ctx, "Company", companyID)
-	if err != nil || company == nil {
-		return true
+	if err != nil && !apperr.IsClientStatus(err) {
+		return true, fmt.Errorf("read whether the company's prices include tax: %w", err)
 	}
-	return conv.ToBool(company["prices_include_tax"])
+	if err != nil || company == nil {
+		return true, nil
+	}
+	return conv.ToBool(company["prices_include_tax"]), nil
 }
 
 // creditPricesIncludeTax reports whether a credit note's prices include tax: a
 // supplier's as the note or the purchase setting says, a customer's as the
 // company's prices do.
-func (s *DefaultService) creditPricesIncludeTax(ctx context.Context, companyID string, kind invoicekind.Kind, doc map[string]any) bool {
+func (s *DefaultService) creditPricesIncludeTax(ctx context.Context, companyID string, kind invoicekind.Kind, doc map[string]any) (bool, error) {
 	if kind != invoicekind.PurchaseCredit {
 		return s.pricesIncludeTax(ctx, companyID)
 	}
 	if basis, stated := billPricesIncludeTax(doc); stated {
-		return basis
+		return basis, nil
 	}
-	basis, err := taxsettings.PurchasePricesIncludeTax(ctx, s.Repo(), companyID)
-	return err != nil || basis
+	return taxsettings.PurchasePricesIncludeTax(ctx, s.Repo(), companyID)
 }
 
 // addCreditNoteTax adds missing to a credit note's tax, on the line and the

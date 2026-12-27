@@ -17,6 +17,7 @@ import (
 	"github.com/LinearBits/linear-erp/internal/platform/crud"
 	apperr "github.com/LinearBits/linear-erp/internal/platform/errors"
 	"github.com/LinearBits/linear-erp/internal/platform/pagination"
+	"github.com/LinearBits/linear-erp/internal/platform/plugincaps"
 	"github.com/LinearBits/linear-erp/internal/platform/tenant"
 )
 
@@ -215,18 +216,17 @@ func (s *DefaultService) fillJournalEntriesFromLedger(ctx context.Context, journ
 	if trimmed := strings.TrimSpace(string(journal.Entries)); trimmed != "" && trimmed != "null" && trimmed != "[]" {
 		return nil
 	}
-	accounts := map[string]map[string]any{}
+	refs := make([]plugincaps.EntityRef, len(entries))
+	for i, e := range entries {
+		refs[i] = plugincaps.EntityRef{Entity: "Account", ID: e.AccountID}
+	}
+	accounts, err := plugincaps.GetEach(ctx, s.Repo(), refs)
+	if err != nil {
+		return fmt.Errorf("load journal line accounts: %w", err)
+	}
 	lines := make([]map[string]any, 0, len(entries))
 	for _, e := range entries {
-		account, seen := accounts[e.AccountID]
-		if !seen && e.AccountID != "" {
-			row, err := s.Repo().Get(ctx, "Account", e.AccountID)
-			if err != nil && !apperr.IsNotFound(err) {
-				return fmt.Errorf("load journal line account: %w", err)
-			}
-			account = row
-			accounts[e.AccountID] = row
-		}
+		account := accounts[plugincaps.EntityRef{Entity: "Account", ID: e.AccountID}]
 		name := e.AccountName
 		if name == "" {
 			name = crud.Stringify(account["account_name"])

@@ -141,7 +141,9 @@ func (s *DefaultService) stockAdjustmentBeforeCreateHook(ctx context.Context, da
 	if !limits.CanAdjustStock {
 		return apperr.Forbidden("role does not allow stock adjustments")
 	}
-	limits = s.withCompanyAdjustmentLimit(ctx, resolved, limits)
+	if limits, err = s.withCompanyAdjustmentLimit(ctx, resolved, limits); err != nil {
+		return err
+	}
 
 	policyCtx, decisions := logicinvoke.WithDecisions(ctx)
 	var estimatedValue float64

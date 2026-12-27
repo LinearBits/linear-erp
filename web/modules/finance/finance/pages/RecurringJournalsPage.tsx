@@ -22,6 +22,7 @@ import { LoadFailed } from '@erp/components/HubParts';
 import { ErpSection, ErpStack } from '@erp/components/PageKit';
 import { RefreshButton } from '@erp/components/RefreshButton';
 import { ConfirmDialog } from '@erp/components/Sheet';
+import { LoadFailed as RefreshFailed } from '@erp/components/CommerceBlocks';
 import { journalPostHeld } from '../lib/approvalHold';
 import { FREQUENCIES, type JournalSchedules, type ScheduledJournal } from '../lib/journalSchedule';
 import { LEDGER_CACHES } from '../lib/ledgerCaches';
@@ -213,7 +214,11 @@ export default function RecurringJournalsPage() {
               New journal
             </ButtonLink>
           )}
-          <RefreshButton loading={schedules.loading} onClick={schedules.reload} />
+          <RefreshButton
+            loading={schedules.loading}
+            onClick={schedules.reload}
+            updatedAt={schedules.updatedAt}
+          />
         </>
       }
     >
@@ -247,6 +252,14 @@ export default function RecurringJournalsPage() {
         </EmptyStatePresentational>
       ) : (
         <ErpStack>
+          {schedules.data && schedules.lastError && (
+            <RefreshFailed
+              quiet
+              what="the repeating journals"
+              error={schedules.lastError}
+              onRetry={schedules.reload}
+            />
+          )}
           {error && <Notice>{error}</Notice>}
           {data.truncated && (
             <Notice>Only the first 500 of each list are shown. The rest are in Journals.</Notice>

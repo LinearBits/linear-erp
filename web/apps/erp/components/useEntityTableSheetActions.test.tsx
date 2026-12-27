@@ -139,7 +139,7 @@ describe('useEntityTableSheetActions undo', () => {
       [{ name: 'A' }, 'v2'],
       [{ name: 'B' }, 'v3'],
     ]);
-    expect(screen.getByRole('status').textContent).toContain('Someone changed this since');
+    expect(screen.getByRole('alert').textContent).toContain('Someone changed this since');
   });
 
   it('takes back two edits of the same record one after the other', async () => {

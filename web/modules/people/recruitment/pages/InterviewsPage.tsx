@@ -21,7 +21,7 @@ import {
 import { RefreshButton } from '@erp/components/RefreshButton';
 import { Sheet, SheetCancel } from '@erp/components/Sheet';
 import { StatTile } from '@erp/components/charts/StatParts';
-import { KpiStripSkeleton } from '@erp/components/CommerceBlocks';
+import { KpiStripSkeleton, LoadFailed as RefreshFailed } from '@erp/components/CommerceBlocks';
 import { KpiRow, LoadFailed } from '@erp/components/HubParts';
 import { useUnsavedChanges } from '@erp/components/UnsavedChanges';
 import { listInterviewSessions, type InterviewSession } from '../lib/data';
@@ -154,6 +154,14 @@ export default function InterviewsPage() {
           />
         ) : (
           <>
+            {sessions.data && sessions.lastError && (
+              <RefreshFailed
+                quiet
+                what="interviews"
+                error={sessions.lastError}
+                onRetry={sessions.reload}
+              />
+            )}
             {sessions.data ? (
               <KpiRow label="Interviews on this page" busy={sessions.loading}>
                 <StatTile

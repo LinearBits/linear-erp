@@ -139,6 +139,7 @@ export function BlankLinesSheet({
     <Sheet
       open
       onClose={onClose}
+      busy={finishing}
       title={`${countOf(blank, 'line')} ${blank === 1 ? 'is' : 'are'} not counted`}
       subtitle="Decide what happens to them"
       footer={

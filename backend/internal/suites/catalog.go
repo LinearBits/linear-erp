@@ -194,14 +194,6 @@ func SuiteForModule(moduleID string) (SuiteID, bool) {
 	return id, ok
 }
 
-// SchemaForSuite returns the designated Postgres schema name for id.
-func SchemaForSuite(id SuiteID) string {
-	if s, ok := suiteByID[id]; ok {
-		return s.Schema
-	}
-	return ""
-}
-
 // SchemaForModule returns the designated Postgres schema name for a module ID.
 func SchemaForModule(moduleID string) string {
 	return schemaByModule[moduleID]

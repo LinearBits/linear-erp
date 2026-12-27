@@ -3,9 +3,11 @@ import { useSearchParams } from 'react-router-dom';
 import { FilePlus2Icon } from 'lucide-react';
 import { chromeText, cn, EmptyState, Skeleton } from '@linearbits/sdk/ui';
 import { getEntity } from '@erp-platform/api/client';
+import { readUnlessRefused } from '@erp-platform/api/optionalRead';
 import { useErpCan, useErpCompany, useErpCurrency } from '@erp/hooks/useErpSession';
 import { ButtonLink } from '@erp/components/ButtonLink';
 import { ErpPage } from '@erp/components/ErpPage';
+import { LoadFailed as ReadFailed } from '@erp/components/CommerceBlocks';
 import { LoadFailed } from '@erp/components/HubParts';
 import { useReviewResource } from '@erp/components/useReviewResource';
 import { DOCUMENT_SPECS, documentPath, documentTitle } from '../lib/documents';
@@ -39,8 +41,21 @@ export default function OrderComposerPage() {
 function useCompanyRow() {
   const company = useErpCompany();
   return useReviewResource(company?.id ? `entity:Company:composer:${company.id}` : null, (signal) =>
-    getEntity('Company', company?.id ?? '', signal).catch(() => null),
-  ).data;
+    readUnlessRefused(getEntity('Company', company?.id ?? '', signal)),
+  );
+}
+
+function CompanyReadFailed({ read }: { readonly read: ReturnType<typeof useCompanyRow> }) {
+  if (!read.error || read.data !== undefined) return null;
+  return (
+    <ReadFailed
+      quiet
+      className="mb-3"
+      what="the currencies this company sells in"
+      error={read.error}
+      onRetry={read.reload}
+    />
+  );
 }
 
 function NewDocument({ requested }: { readonly requested: DocKind }) {
@@ -73,6 +88,7 @@ function NewDocument({ requested }: { readonly requested: DocKind }) {
       title="New sales document"
       description="Compose multi-line quotations, sales orders, or invoices with automatic totals."
     >
+      <CompanyReadFailed read={company} />
       <ComposerForm
         key={currency}
         kind={kind}
@@ -80,7 +96,7 @@ function NewDocument({ requested }: { readonly requested: DocKind }) {
         onKind={setKind}
         start={emptyDraft(currency)}
         editing={null}
-        company={company ?? null}
+        company={company.data}
         currency={currency}
         onReload={() => undefined}
       />
@@ -154,6 +170,7 @@ function SavedDocument({
       title={title}
       description={`${copy ? 'From ' : ''}${documentTitle(DOCUMENT_SPECS[page], record)}`}
     >
+      <CompanyReadFailed read={company} />
       <ComposerForm
         key={reading}
         kind={kind}
@@ -161,7 +178,7 @@ function SavedDocument({
         onKind={() => undefined}
         start={draftFromRecord(kind, record, copy, currency)}
         editing={copy ? null : record}
-        company={company ?? null}
+        company={company.data}
         currency={currency}
         onReload={() => setReading(nextKey('composer'))}
       />

@@ -82,8 +82,8 @@ func TestNotifications_ScopedGINAndBatchedDeduplication(t *testing.T) {
 		}
 	}
 
-	got := findExistingSourceEventRecipients(context.Background(), pool, "t1", "c1", []string{"u1", "u2", "u3"}, "evt-1")
-	if !got["u2"] || got["u1"] || len(pool.querySQLs) != 1 {
+	got, err := findExistingSourceEventRecipients(context.Background(), pool, "t1", "c1", []string{"u1", "u2", "u3"}, "evt-1")
+	if err != nil || !got["u2"] || got["u1"] || len(pool.querySQLs) != 1 {
 		t.Fatalf("batch source_event lookup got=%v queries=%d", got, len(pool.querySQLs))
 	}
 	q := pool.querySQLs[0]

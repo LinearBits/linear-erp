@@ -75,6 +75,24 @@ describe('POS scanner', () => {
     expect(typed.feed('Enter', 700)).toBeNull();
   });
 
+  it('knows a slow scan by its check digit or letters, and never takes an amount for one', () => {
+    const type = (keys: string, gap: number, enter = gap) => {
+      const guard = createWedgeDetector({ slowGapMs: 120 });
+      [...keys].forEach((k, i) => guard.feed(k, 1000 + i * gap));
+      return guard.feed('Enter', 1000 + (keys.length - 1) * gap + enter);
+    };
+    expect(type('6291041500213', 90)).toBe('6291041500213');
+    expect(type('BOX-00042', 90)).toBe('BOX-00042');
+    expect(type('10000000', 90)).toBeNull();
+    expect(type('1250.00', 90)).toBeNull();
+    expect(type('6291041500213', 180)).toBeNull();
+    expect(type('10000', 30, 90)).toBeNull();
+
+    const hiccup = createWedgeDetector({ slowGapMs: 120 });
+    [0, 8, 90, 98, 106, 114, 122].forEach((at, i) => hiccup.feed(String(i), at));
+    expect(hiccup.feed('Enter', 130)).toBe('0123456');
+  });
+
   it('reads a lookup into a product, a customer, or a gift card', () => {
     expect(
       scanMatchOf({ matches: [{ entityType: 'variant', entityId: 'v1', product_id: 'p1' }] }, 'x'),

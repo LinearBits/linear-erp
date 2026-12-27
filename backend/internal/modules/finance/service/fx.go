@@ -135,7 +135,11 @@ func (s *DefaultService) rateInForce(ctx context.Context, tenantID, companyID, f
 	}
 	maxAge := defaultFXRateMaxAgeDays
 	if s.Repo() != nil {
-		if company, err := s.Repo().Get(ctx, "Company", companyID); err == nil && company != nil {
+		company, err := s.Repo().Get(ctx, "Company", companyID)
+		if err != nil && !apperr.IsClientStatus(err) {
+			return 0, eff, false, err
+		}
+		if err == nil && company != nil {
 			if days := int(conv.ToFloat64(company["fx_rate_max_age_days"])); days > 0 {
 				maxAge = days
 			}

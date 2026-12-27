@@ -29,16 +29,16 @@ func (s *DefaultReportService) GetBudgetVsActual(
 		return nil, err
 	}
 
-	fiscalYear := req.FiscalYear
-	if fiscalYear == 0 {
-		fiscalYear = time.Now().Year()
-	}
-	if fiscalYear < 1000 || fiscalYear > 9999 {
-		return nil, apperr.Validation("fiscal_year must be a four-digit year")
-	}
 	scope, err := resolveReportScope(ctx, req.ReportRequest)
 	if err != nil {
 		return nil, logging.LogAndReturn(ctx, "reports.budget.scope_failed", fmt.Errorf("resolve scope: %w", err))
+	}
+	fiscalYear := req.FiscalYear
+	if fiscalYear == 0 {
+		fiscalYear = time.Now().In(s.companyLocation(ctx, scope.CompanyID)).Year()
+	}
+	if fiscalYear < 1000 || fiscalYear > 9999 {
+		return nil, apperr.Validation("fiscal_year must be a four-digit year")
 	}
 	lines, err := s.budgeting.BudgetLinesForYear(ctx, scope.TenantID, scope.CompanyID, fiscalYear)
 	if err != nil {

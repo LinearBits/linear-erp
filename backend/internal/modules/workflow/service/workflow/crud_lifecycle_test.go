@@ -8,8 +8,12 @@ import (
 	"testing"
 	"time"
 
+	"github.com/jackc/pgx/v5"
+
 	_ "github.com/LinearBits/linear-erp/internal/modules/workflow/nodes/scheduled" // registers receive-scheduled-trigger
 	wftypes "github.com/LinearBits/linear-erp/internal/modules/workflow/types"
+	"github.com/LinearBits/linear-erp/internal/platform/coderevision"
+	"github.com/LinearBits/linear-erp/internal/platform/db"
 	apperr "github.com/LinearBits/linear-erp/internal/platform/errors"
 	"github.com/LinearBits/linear-erp/internal/platform/tenant"
 )
@@ -486,5 +490,35 @@ func TestSave_TriggerColumnFollowsTheGraph(t *testing.T) {
 	}
 	if got := h.repo.workflows[wf.ID].Trigger; got != wftypes.TriggerScheduled {
 		t.Fatalf("trigger column = %q, want scheduled", got)
+	}
+}
+
+type unreadableRevisions struct{ db.Pool }
+
+func (unreadableRevisions) QueryRow(context.Context, string, ...any) pgx.Row { return failedRow{} }
+
+type failedRow struct{}
+
+func (failedRow) Scan(...any) error { return errors.New("connection reset") }
+
+// A published workflow whose published version cannot be loaded does not run
+// its draft instead. It can still be turned off.
+func TestSetEnabled_NeverPutsTheDraftLiveForAPublishedWorkflow(t *testing.T) {
+	h := newLifecycleHarness(0)
+	h.svc.cfg.Revs = coderevision.NewStore(unreadableRevisions{}, nil)
+	ctx := lifecycleCtx("owner-1")
+	wf, err := h.svc.CreateWorkflow(ctx, scheduledRequest("*/5 * * * *"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	h.repo.workflows[wf.ID].PublishedRevisionID = "rev-1"
+
+	h.triggerActive[wf.ID] = false
+	if _, err := h.svc.SetEnabled(ctx, wf.ID, true, nil); err == nil || h.triggerActive[wf.ID] {
+		t.Fatalf("the draft went live (active %v), err %v", h.triggerActive[wf.ID], err)
+	}
+	h.triggerActive[wf.ID] = true
+	if _, err := h.svc.SetEnabled(ctx, wf.ID, false, nil); err != nil || h.triggerActive[wf.ID] {
+		t.Fatalf("turning it off: active %v, err %v", h.triggerActive[wf.ID], err)
 	}
 }

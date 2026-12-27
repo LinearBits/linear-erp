@@ -17,7 +17,7 @@ import {
   INPUT_CLS,
   useToast,
 } from '@linearbits/sdk/ui';
-import { dayRangeLabel } from '@erp/kit/days';
+import { dayRangeLabel, dayMediumLabel } from '@erp/kit/days';
 import { useErpCan } from '@erp/hooks/useErpSession';
 import { useScreenPref } from '@erp/hooks/useScreenPref';
 import { callErpFunction, getEntity, listEntities, updateEntity } from '@erp-platform/api/client';
@@ -32,6 +32,7 @@ import { RefreshButton } from '@erp/components/RefreshButton';
 import { Segments } from '@erp/components/Segments';
 import { Sheet } from '@erp/components/Sheet';
 import { StatTile, StatTileSkeleton } from '@erp/components/charts/StatParts';
+import { LoadFailed as RefreshFailed } from '@erp/components/CommerceBlocks';
 import {
   CANDIDATE_STATE,
   candidateNote,
@@ -190,7 +191,7 @@ export default function RosterCheckPage() {
         </Chip>
       ),
     },
-    { key: 'day', header: 'Day', render: (v) => v.day },
+    { key: 'day', header: 'Day', render: (v) => dayMediumLabel(v.day) || v.day },
     { key: 'message', header: 'What is wrong', render: (v) => v.message },
     {
       key: 'action',
@@ -270,7 +271,9 @@ export default function RosterCheckPage() {
       eyebrow="Staff scheduling"
       title="Roster check"
       description="Rest, hours and leave across a schedule, and who can cover a shift."
-      actions={<RefreshButton loading={check.loading} onClick={check.reload} />}
+      actions={
+        <RefreshButton loading={check.loading} onClick={check.reload} updatedAt={check.updatedAt} />
+      }
     >
       <ErpStack>
         <ErpToolbar
@@ -331,6 +334,14 @@ export default function RosterCheckPage() {
           >
             {canCreate && <NewButton noun="schedule" to={newSchedulePath} />}
           </EmptyStatePresentational>
+        )}
+        {check.data && check.lastError && (
+          <RefreshFailed
+            quiet
+            what="the roster check"
+            error={check.lastError}
+            onRetry={check.reload}
+          />
         )}
         {check.error !== null && !check.data && (
           <LoadFailed

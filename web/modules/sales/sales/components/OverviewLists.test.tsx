@@ -2,7 +2,8 @@
 import { cleanup, fireEvent, render, screen } from '@testing-library/react';
 import { MemoryRouter } from 'react-router-dom';
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import { LatestDocuments } from './OverviewLists';
+import { setCompanyTimeZone } from '@erp/kit/days';
+import { LatestDocuments, PastDueList } from './OverviewLists';
 
 afterEach(cleanup);
 
@@ -55,5 +56,27 @@ describe('LatestDocuments', () => {
     );
     expect(screen.getByText('No sales documents yet')).toBeTruthy();
     expect(screen.getByRole('link', { name: 'New document' })).toBeTruthy();
+  });
+});
+
+describe('PastDueList', () => {
+  it('counts days late from the due day of the company', () => {
+    setCompanyTimeZone('Africa/Cairo');
+    try {
+      render(
+        <MemoryRouter>
+          <PastDueList
+            aging={[]}
+            rows={[{ id: 'i1', invoice_number: 'INV-1', due_at: '2026-12-20T22:30:00Z' }]}
+            today="2026-12-22"
+            currency="EGP"
+            compact={String}
+          />
+        </MemoryRouter>,
+      );
+      expect(screen.getByText('1d late')).toBeTruthy();
+    } finally {
+      setCompanyTimeZone(undefined);
+    }
   });
 });

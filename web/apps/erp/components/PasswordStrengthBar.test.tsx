@@ -18,5 +18,6 @@ describe('PasswordStrengthBar', () => {
     const meter = screen.getByRole('meter');
     expect(meter.getAttribute('aria-valuenow')).toBe('5');
     expect(screen.getByText('Strong')).toBeTruthy();
+    expect(screen.getAllByText('(met)')).toHaveLength(4);
   });
 });

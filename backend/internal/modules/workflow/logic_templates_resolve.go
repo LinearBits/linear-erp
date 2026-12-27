@@ -3,6 +3,7 @@ package workflow
 import (
 	"context"
 	"encoding/json"
+	"errors"
 	"fmt"
 	"strings"
 
@@ -37,7 +38,11 @@ func (s *Service) resolveLogicTemplateBundle(ctx context.Context, templateID str
 		if entry := LogicCatalogEntryByKey(logicKey); entry != nil {
 			return s.GetPlatformLogicBundle(ctx, logicKey)
 		}
-		if tpl, err := s.repo.GetPlatformLogicTemplate(ctx, logicKey); err == nil && platformTemplateOffered(tpl.Status) {
+		tpl, err := s.repo.GetPlatformLogicTemplate(ctx, logicKey)
+		if err != nil && !errors.Is(err, errNotFound) {
+			return nil, err
+		}
+		if err == nil && platformTemplateOffered(tpl.Status) {
 			return s.installablePlatformLogicTemplate(ctx, tpl)
 		}
 		return nil, errNotFound

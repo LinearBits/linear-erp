@@ -66,7 +66,11 @@ func TestCurrentB2BContract_IsTheLatestStarted(t *testing.T) {
 		for _, id := range order {
 			repo.Seed("B2bContract", contract(id, starts[id]))
 		}
-		got, ok := currentB2BContract(context.Background(), crud.NewCRUDPort(repo), "t1", "c1", "cust-1", now)
+		got, err := currentB2BContract(context.Background(), crud.NewCRUDPort(repo), "t1", "c1", "cust-1", now)
+		if err != nil {
+			t.Fatal(err)
+		}
+		ok := got != nil
 		if !ok || got["id"] != "new" {
 			t.Fatalf("listed %v: current = %v, want new", order, got["id"])
 		}

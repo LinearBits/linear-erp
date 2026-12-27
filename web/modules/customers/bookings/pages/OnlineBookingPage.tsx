@@ -26,6 +26,7 @@ import { ErpGrid, ErpSection, ErpStack, ErpSwitch } from '@erp/components/PageKi
 import { RefreshButton } from '@erp/components/RefreshButton';
 import { ConfirmDialog } from '@erp/components/Sheet';
 import { useUnsavedChanges } from '@erp/components/UnsavedChanges';
+import { LoadFailed as RefreshFailed } from '@erp/components/CommerceBlocks';
 import { ChoiceList, OpeningHoursField, type Choice } from '../components/OnlineBookingFields';
 import {
   bookingLink,
@@ -158,7 +159,9 @@ export default function OnlineBookingPage() {
       eyebrow="Bookings"
       title="Online booking"
       description="A page of your own where customers book an appointment. It shows your services and free times, never who else is booked."
-      actions={<RefreshButton loading={page.loading} onClick={page.reload} />}
+      actions={
+        <RefreshButton loading={page.loading} onClick={page.reload} updatedAt={page.updatedAt} />
+      }
     >
       {page.error && !page.data ? (
         <LoadFailed
@@ -170,6 +173,14 @@ export default function OnlineBookingPage() {
         <Skeleton className="h-72 w-full max-w-3xl" />
       ) : (
         <ErpStack as="form" onSubmit={(e) => void save(e)} className="max-w-3xl">
+          {page.data && page.lastError && (
+            <RefreshFailed
+              quiet
+              what="the booking page"
+              error={page.lastError}
+              onRetry={page.reload}
+            />
+          )}
           {error && <ErpFormError>{error}</ErpFormError>}
           <ErpSection
             title="Your booking page"

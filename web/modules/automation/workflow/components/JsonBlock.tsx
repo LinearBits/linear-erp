@@ -1,21 +1,28 @@
-import { useState } from 'react';
+import { useState, useEffect } from 'react';
 import { CheckIcon, CopyIcon } from 'lucide-react';
-import { announce, chromeText, cn, focusRing, RADIUS_CTRL } from '@linearbits/sdk/ui';
+import { announce, chromeText, cn, focusRing, RADIUS_CTRL, useToast } from '@linearbits/sdk/ui';
 import { prettyJson } from '../lib/runTimeline';
+import { writeTextToClipboard } from '@erp/components/CopyButton';
 
 /** Indented JSON in a bounded, scrollable panel with a copy button. */
 export function JsonBlock({ label, value }: { readonly label: string; readonly value: unknown }) {
   const [copied, setCopied] = useState(false);
+  const toast = useToast();
+  useEffect(() => {
+    if (!copied) return;
+    const id = window.setTimeout(() => setCopied(false), 1500);
+    return () => window.clearTimeout(id);
+  }, [copied]);
   const json = prettyJson(value);
   const copy = () => {
-    void navigator.clipboard?.writeText(json).then(
-      () => {
-        setCopied(true);
-        announce(`${label} copied.`);
-        window.setTimeout(() => setCopied(false), 1500);
-      },
-      () => undefined,
-    );
+    void writeTextToClipboard(json).then((ok) => {
+      if (!ok) {
+        toast.push(`Could not copy ${label}. Select the text and copy it yourself.`, 'error');
+        return;
+      }
+      setCopied(true);
+      announce(`${label} copied.`);
+    });
   };
   return (
     <div className={cn(RADIUS_CTRL, 'relative border border-edge bg-panel2')}>

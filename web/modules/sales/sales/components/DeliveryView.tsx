@@ -39,6 +39,7 @@ import {
 } from '../lib/deliveries';
 import { documentPath, text } from '../lib/documents';
 import { errorText } from '../lib/format';
+import { readUnlessRefused } from '@erp-platform/api/optionalRead';
 import { DeliverSheet } from './DeliverSheet';
 import { DeliveryPaper, DELIVERY_PAPER_TITLE, type DeliveryPaperKind } from './DeliveryPaper';
 import { DocumentActionSheet } from './DocumentActionSheet';
@@ -112,7 +113,7 @@ function DeliveryScreen({ id }: { readonly id: string }) {
   const delivery = read.data;
   const companyRecord = useReviewResource(
     company?.id ? `entity:Company:sales-doc-header:${company.id}` : null,
-    (signal) => getEntity('Company', company?.id ?? '', signal).catch(() => null),
+    (signal) => readUnlessRefused(getEntity('Company', company?.id ?? '', signal)),
   );
   const labels = useRefLabels(WAREHOUSE, delivery ? [delivery] : []);
   const tracked = useShipsTracked(
@@ -242,6 +243,14 @@ function DeliveryScreen({ id }: { readonly id: string }) {
           title="This delivery could not be refreshed."
           error={read.error}
           onRetry={read.reload}
+        />
+      )}
+      {companyRecord.error && (
+        <LoadFailed
+          quiet
+          title="Your company details could not be read, so this paper leaves out its address."
+          error={companyRecord.error}
+          onRetry={companyRecord.reload}
         />
       )}
       {parts.error && (

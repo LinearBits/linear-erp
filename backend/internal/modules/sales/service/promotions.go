@@ -7,6 +7,7 @@ import (
 	"github.com/shopspring/decimal"
 
 	"github.com/LinearBits/linear-erp/internal/modules/sales/types"
+	apperr "github.com/LinearBits/linear-erp/internal/platform/errors"
 	"github.com/LinearBits/linear-erp/internal/platform/logging"
 	"github.com/LinearBits/linear-erp/internal/platform/observability"
 	"github.com/LinearBits/linear-erp/internal/platform/plugincaps"
@@ -69,7 +70,10 @@ func (e *PromotionEngine) ApplyPromotions(
 		matched.CustomerGroupID,
 		float64(len(matched.Items)),
 	)
-	decimals := promotionDecimals(ctx, e.repo, in.CompanyID)
+	decimals, err := promotionDecimals(ctx, e.repo, in.CompanyID)
+	if err != nil {
+		return nil, err
+	}
 	applied, totalDiscount := capPromotionDiscounts(matched, applyPolicy, int32(decimals))
 	cartTotal := decimal.NewFromFloat(matched.CartTotal).Round(int32(decimals))
 	return &types.ApplyPromotionsResponse{
@@ -106,16 +110,17 @@ func capPromotionDiscounts(matched PromotionMatchResult, policy promotionsApplyP
 }
 
 // promotionDecimals is the company's ISO 4217 minor units (2 unless JPY/KWD
-// and the rest of the table say otherwise). Missing company data keeps 2.
-func promotionDecimals(ctx context.Context, repo plugincaps.CRUDPort, companyID string) int {
+// and the rest of the table say otherwise). A missing
+// company keeps 2; one that cannot be read is an error.
+func promotionDecimals(ctx context.Context, repo plugincaps.CRUDPort, companyID string) (int, error) {
 	if repo == nil || strings.TrimSpace(companyID) == "" {
-		return 2
+		return 2, nil
 	}
 	d, err := plugincaps.CompanyDecimals(ctx, companyCachingCRUD{repo}, companyID)
-	if err != nil {
-		return 2
+	if apperr.IsClientStatus(err) {
+		return 2, nil
 	}
-	return d
+	return d, err
 }
 
 func (s *DefaultService) ApplyPromotions(

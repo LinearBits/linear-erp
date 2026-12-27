@@ -165,7 +165,9 @@ def test_request_payload_bounds_return_422() -> None:
     assert client.post("/predict/customer.churn", json={"limit": 0}).status_code == 422
     assert client.post("/predict/customer.churn", json={"limit": 5001}).status_code == 422
     assert (
-        client.post("/predict/customer.churn", json={"records": [{} for _ in range(5001)]}).status_code
+        client.post(
+            "/predict/customer.churn", json={"records": [{} for _ in range(5001)]}
+        ).status_code
         == 422
     )
     assert client.post("/train/customer.churn", json={"epochs": 0}).status_code == 422
@@ -256,3 +258,25 @@ def test_oversized_body_is_refused() -> None:
     )
 
     assert response.status_code == 413
+
+
+@pytest.mark.parametrize(
+    ("error", "status", "code"),
+    [("untrained", 409, "model_not_trained"), ("database", 503, "data_unavailable")],
+)
+def test_predict_says_what_is_missing(
+    monkeypatch: pytest.MonkeyPatch, error: str, status: int, code: str
+) -> None:
+    from unittest.mock import Mock
+
+    from linearml_erp.core.base_task import ModelNotTrained
+    from linearml_erp.core.db import DatabaseUnavailable
+
+    raised = {"untrained": ModelNotTrained("Train it first."), "database": DatabaseUnavailable("x")}
+    monkeypatch.setattr(
+        "linearml_erp.core.serving.get_predictor",
+        lambda: Mock(predict=Mock(side_effect=raised[error])),
+    )
+    response = TestClient(create_app()).post("/predict/customer.churn", json={})
+    assert response.status_code == status
+    assert response.json()["detail"]["code"] == code

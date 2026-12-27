@@ -15,7 +15,7 @@ import { callErpFunction, listEntities } from '@erp-platform/api/client';
 import { useErpResource } from '@erp-platform/api/useErpResource';
 import { useQueryParam, useQueryText } from '@erp/hooks/useQueryParam';
 import { ButtonLink } from '@erp/components/ButtonLink';
-import { KpiStripSkeleton } from '@erp/components/CommerceBlocks';
+import { KpiStripSkeleton, LoadFailed as RefreshFailed } from '@erp/components/CommerceBlocks';
 import { ErpMenu } from '@erp/components/ErpMenu';
 import { ErpPage } from '@erp/components/ErpPage';
 import { KpiRow, LoadFailed, NoMatches, SearchField } from '@erp/components/HubParts';
@@ -185,6 +185,9 @@ export default function PermissionMatrixPage() {
       }
     >
       <ErpStack>
+        {roles.data && roles.lastError && (
+          <RefreshFailed quiet what="the roles" error={roles.lastError} onRetry={roles.reload} />
+        )}
         {roles.data ? (
           <KpiRow label="Matrix at a glance" className="xl:grid-cols-4" busy={roles.loading}>
             <StatTile

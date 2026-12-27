@@ -16,6 +16,7 @@ import (
 	"github.com/LinearBits/linear-erp/internal/platform/approvalchain"
 	"github.com/LinearBits/linear-erp/internal/platform/crud"
 	"github.com/LinearBits/linear-erp/internal/platform/db"
+	apperr "github.com/LinearBits/linear-erp/internal/platform/errors"
 	"github.com/LinearBits/linear-erp/internal/platform/notifycopy"
 	"github.com/LinearBits/linear-erp/internal/platform/pluginkit"
 	"github.com/LinearBits/linear-erp/internal/platform/tenant"
@@ -178,8 +179,11 @@ func (n approvalNotifier) onDecided(ctx context.Context, e events.Event) error {
 		return err
 	}
 	row, err := n.deps.CRUD.Get(ctx, approvalWorkflowEntity, e.EntityID)
-	if err != nil {
+	if apperr.IsNotFound(err) {
 		return nil // the request is gone; nobody to tell
+	}
+	if err != nil {
+		return fmt.Errorf("read approval %s: %w", e.EntityID, err)
 	}
 	var recipients []string
 	for _, id := range approvalRequesters(row) {
@@ -244,7 +248,10 @@ func (n approvalNotifier) notify(ctx context.Context, e events.Event, recipients
 	// An event is delivered at least once: batch-check which recipients already
 	// received this source_event so retries never duplicate rows and large
 	// recipient sets never issue N+1 EXISTS queries.
-	alreadyNotified := findExistingSourceEventRecipients(ctx, n.deps.DB, e.TenantID, e.CompanyID, recipients, key)
+	alreadyNotified, err := findExistingSourceEventRecipients(ctx, n.deps.DB, e.TenantID, e.CompanyID, recipients, key)
+	if err != nil {
+		return err
+	}
 	for _, userID := range recipients {
 		if alreadyNotified[userID] {
 			continue
@@ -278,10 +285,10 @@ func findExistingSourceEventRecipients(
 	tenantID, companyID string,
 	recipients []string,
 	key string,
-) map[string]bool {
+) (map[string]bool, error) {
 	out := make(map[string]bool)
 	if pool == nil || key == "" || len(recipients) == 0 {
-		return out
+		return out, nil
 	}
 	rows, err := pool.Query(ctx, `
 		SELECT DISTINCT auth_user_id
@@ -293,19 +300,22 @@ func findExistingSourceEventRecipients(
 		   AND metadata @> jsonb_build_object('source_event', $4::text)`,
 		tenantID, companyID, recipients, key)
 	if err != nil {
-		return out
+		return nil, fmt.Errorf("find who was already notified: %w", err)
 	}
 	defer rows.Close()
 	for rows.Next() {
 		var uid string
-		if scanErr := rows.Scan(&uid); scanErr == nil && uid != "" {
+		if err := rows.Scan(&uid); err != nil {
+			return nil, fmt.Errorf("find who was already notified: %w", err)
+		}
+		if uid != "" {
 			out[uid] = true
 		}
 	}
 	if err := rows.Err(); err != nil {
-		return out
+		return nil, fmt.Errorf("find who was already notified: %w", err)
 	}
-	return out
+	return out, nil
 }
 
 // approverUsers resolves required_approvers tokens ("user:<id>", a role, or

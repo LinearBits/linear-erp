@@ -32,6 +32,7 @@ import { RelatedRecords } from './RelatedRecords';
 import { EntitySmartButtons } from './SmartButtonsBar';
 import { buildEntityStatusPipeline, StatusPipeline } from './StatusPipeline';
 import type { SheetState } from './useEntityTableParams';
+import { writeTextToClipboard } from './CopyButton';
 
 function SheetTool({
   icon: ToolIcon,
@@ -172,10 +173,11 @@ export function EntityDetailBody({
             icon={Link2Icon}
             label="Copy link"
             onClick={() => {
-              void navigator.clipboard
-                ?.writeText(window.location.href)
-                .then(() => toast.push('Link copied', 'success'))
-                .catch(() => toast.push('Could not copy the link.', 'error'));
+              void writeTextToClipboard(window.location.href).then((ok) =>
+                ok
+                  ? toast.push('Link copied', 'success')
+                  : toast.push('Could not copy the link.', 'error'),
+              );
             }}
           />
           {mayCreateInForm && fullRecordHasData && (

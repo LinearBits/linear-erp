@@ -19,7 +19,12 @@ import { RefPicker } from '@erp/components/RefPicker';
 import { RefreshButton } from '@erp/components/RefreshButton';
 import { ReportCsvButton } from '@erp/components/ReportCsvButton';
 import { Segments } from '@erp/components/Segments';
-import { KpiStrip, KpiStripSkeleton, StatusChip } from '@erp/components/CommerceBlocks';
+import {
+  KpiStrip,
+  KpiStripSkeleton,
+  LoadFailed as RefreshFailed,
+  StatusChip,
+} from '@erp/components/CommerceBlocks';
 import { LoadFailed, noMatchesEmpty } from '@erp/components/HubParts';
 import { useListCursor } from '@erp/components/pageKeys';
 import { businessDay } from '../lib/endOfDay';
@@ -220,7 +225,15 @@ export default function TipsReportPage() {
           }
         />
 
-        {tips.error ? (
+        {tips.data && tips.lastError && (
+          <RefreshFailed
+            quiet
+            what="the latest tips"
+            error={tips.lastError}
+            onRetry={tips.reload}
+          />
+        )}
+        {tips.error && !tips.data ? (
           <LoadFailed title="Could not load tips." error={tips.error} onRetry={tips.reload} />
         ) : !tips.data ? (
           <KpiStripSkeleton count={4} />

@@ -3,11 +3,13 @@ package service
 import (
 	"context"
 	"fmt"
-	"math"
 
 	"github.com/LinearBits/linear-erp/internal/pkg/conv"
+	"github.com/LinearBits/linear-erp/internal/pkg/money"
 	"github.com/LinearBits/linear-erp/internal/platform/crud"
 	apperr "github.com/LinearBits/linear-erp/internal/platform/errors"
+	"github.com/LinearBits/linear-erp/internal/platform/plugincaps"
+	"github.com/LinearBits/linear-erp/internal/platform/tenant"
 )
 
 // guardCustomerArchive keeps a customer with money on their account in the
@@ -23,14 +25,22 @@ func (s *DefaultService) guardCustomerArchive(ctx context.Context, id, action st
 		return err
 	}
 	name := conv.AsString(row["full_name"])
-	if owed := conv.ToFloat64(row["account_balance"]); math.Abs(owed) >= 0.005 {
-		if owed > 0 {
-			return apperr.Conflict(fmt.Sprintf("%s still owes %.2f; settle the balance before archiving them", name, owed))
-		}
-		return apperr.Conflict(fmt.Sprintf("%s has a credit of %.2f on account; refund or use it before archiving them", name, -owed))
+	companyID := conv.AsString(row["company_id"])
+	if companyID == "" {
+		companyID = tenant.FromContext(ctx).CompanyID
 	}
-	if credit := conv.ToFloat64(row["store_credit_balance"]); credit >= 0.005 {
-		return apperr.Conflict(fmt.Sprintf("%s has %.2f store credit; use or refund it before archiving them", name, credit))
+	decimals, err := plugincaps.CompanyDecimals(ctx, s.crud, companyID)
+	if err != nil {
+		return err
+	}
+	if owed := money.Round(conv.ToFloat64(row["account_balance"]), decimals); owed != 0 {
+		if owed > 0 {
+			return apperr.Conflict(fmt.Sprintf("%s still owes %s; settle the balance before archiving them", name, money.Text(owed, decimals)))
+		}
+		return apperr.Conflict(fmt.Sprintf("%s has a credit of %s on account; refund or use it before archiving them", name, money.Text(-owed, decimals)))
+	}
+	if credit := money.Round(conv.ToFloat64(row["store_credit_balance"]), decimals); credit > 0 {
+		return apperr.Conflict(fmt.Sprintf("%s has %s store credit; use or refund it before archiving them", name, money.Text(credit, decimals)))
 	}
 	return nil
 }

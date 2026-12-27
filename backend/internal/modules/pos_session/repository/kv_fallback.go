@@ -234,12 +234,15 @@ func (ls *RedisLinkStore) pgRestoreClaim(ctx context.Context, link *types.Pendin
 	if ttl <= 0 {
 		return nil
 	}
-	_ = pgKVSet(bctx, ls.db, linkTokenKey(cur.PairingToken), restored, ttl)
-	_ = pgKVSet(bctx, ls.db, linkIDKey(cur.LinkID), restored, ttl)
+	keys := []string{linkTokenKey(cur.PairingToken), linkIDKey(cur.LinkID)}
 	if cur.NumericCode != "" {
-		_ = pgKVSet(bctx, ls.db, linkNumericKey(cur.NumericCode), restored, ttl)
+		keys = append(keys, linkNumericKey(cur.NumericCode))
 	}
-	return nil
+	var failed error
+	for _, key := range keys {
+		failed = errors.Join(failed, pgKVSet(bctx, ls.db, key, restored, ttl))
+	}
+	return failed
 }
 
 func (ls *RedisLinkStore) pgUpdateAfterClaim(ctx context.Context, link *types.PendingLink, retention time.Duration) error {
@@ -315,8 +318,14 @@ func (s *Store) pgBeginPINAttempt(ctx context.Context, tenantID, userID string) 
 	} else if lockouts == 2 {
 		lockDur = SecondPINLockout
 	}
-	_ = pgKVSet(ctx, s.Db, s.LockoutKey(tenantID, userID), []byte(`{"locked":true}`), lockDur)
-	_, _ = pgKVDelete(ctx, s.Db, s.AttemptsKey(tenantID, userID))
+	// The attempts are cleared only once the lockout stands: without it they
+	// would start a new round of guesses.
+	if err := pgKVSet(ctx, s.Db, s.LockoutKey(tenantID, userID), []byte(`{"locked":true}`), lockDur); err != nil {
+		return fmt.Errorf("pos: save pin lockout: %w", err)
+	}
+	if _, err := pgKVDelete(ctx, s.Db, s.AttemptsKey(tenantID, userID)); err != nil {
+		return fmt.Errorf("pos: clear pin attempts: %w", err)
+	}
 	return types.ErrLockedOut
 }
 
@@ -377,7 +386,9 @@ func (s *Store) pgRevokeDeviceSessions(ctx context.Context, deviceID string) err
 		var doc struct {
 			TokenID string `json:"token_id"`
 		}
-		_ = json.Unmarshal(raw, &doc)
+		if err := json.Unmarshal(raw, &doc); err != nil {
+			return fmt.Errorf("pos: read device session: %w", err)
+		}
 		if strings.TrimSpace(doc.TokenID) != "" {
 			live = append(live, sess{key: key, tokenID: doc.TokenID, exp: exp})
 		}
@@ -390,11 +401,15 @@ func (s *Store) pgRevokeDeviceSessions(ctx context.Context, deviceID string) err
 		keysToDelete = append(keysToDelete, it.key)
 		ttl := time.Until(it.exp) + time.Second
 		if ttl > 0 {
-			_ = pgKVSet(ctx, s.Db, jwtRevokedKeyPrefix+it.tokenID, []byte(`{"revoked":true}`), ttl)
+			if err := pgKVSet(bctx, s.Db, jwtRevokedKeyPrefix+it.tokenID, []byte(`{"revoked":true}`), ttl); err != nil {
+				return fmt.Errorf("pos: revoke device session: %w", err)
+			}
 		}
 	}
 	if len(keysToDelete) > 0 {
-		_, _ = pgKVDelete(ctx, s.Db, keysToDelete...)
+		if _, err := pgKVDelete(bctx, s.Db, keysToDelete...); err != nil {
+			return fmt.Errorf("pos: clear device sessions: %w", err)
+		}
 	}
 	return nil
 }

@@ -4,6 +4,8 @@ import (
 	"math"
 	"sort"
 	"time"
+
+	"github.com/LinearBits/linear-erp/internal/pkg/money"
 )
 
 // Scorecard grades, best first.
@@ -307,7 +309,7 @@ func ScoreVendors(orders []ScoreOrder, receipts []ScoreReceipt, pricing []ScoreP
 	out := make([]VendorScore, 0, len(tallies))
 	for _, t := range tallies {
 		s := t.score
-		s.Spend = round2(s.Spend)
+		s.Spend = money.Round(s.Spend, money.MaxDecimals)
 		s.OverdueQuantity = math.Round(s.OverdueQuantity*10000) / 10000
 		s.OnTimeRate = ratePtr(t.onTime, t.ordered)
 		s.InFullRate = ratePtr(t.inFull, t.ordered)

@@ -170,23 +170,34 @@ function Editor({ id }: { readonly id: string }) {
       toast.push('That product is already on the list', 'error');
       return;
     }
-    const product = await getEntity('Product', productId).catch(() => null);
+    let product: Awaited<ReturnType<typeof getEntity>>;
+    try {
+      product = await getEntity('Product', productId);
+    } catch (err) {
+      toast.push(errorText(err, 'Could not read that product. Choose it again.'), 'error');
+      return;
+    }
     const key = nextKey('i');
     focusItem.current = key;
-    setRows((prev) => [
-      ...(prev ?? stored),
-      {
-        key,
-        productId,
-        productName: product ? pickRecordLabel(product) : '',
-        sku: product ? text(product['sku']) : '',
-        price: product && num(product['price']) > 0 ? String(num(product['price'])) : '',
-        minQty: '',
-        tiers: [],
-      },
-    ]);
+    setRows((prev) => {
+      const now = prev ?? stored;
+      // Chosen twice before the first answer: one row is enough.
+      if (now.some((row) => row.productId === productId)) return now;
+      return [
+        ...now,
+        {
+          key,
+          productId,
+          productName: pickRecordLabel(product),
+          sku: text(product['sku']),
+          price: num(product['price']) > 0 ? String(num(product['price'])) : '',
+          minQty: '',
+          tiers: [],
+        },
+      ];
+    });
     setError(null);
-    if (product) announce(`${pickRecordLabel(product)} added`);
+    announce(`${pickRecordLabel(product)} added`);
   };
 
   const save = async (event: FormEvent) => {

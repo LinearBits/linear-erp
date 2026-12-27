@@ -12,6 +12,7 @@ import { Link } from 'react-router-dom';
 import { ExternalLinkIcon, EyeIcon } from 'lucide-react';
 import { chromeText, cn, focusRing, Skeleton } from '@linearbits/sdk/ui';
 import { humanize, type ErpRecord } from '@erp/kit/entity';
+import { formatMoney, formatQuantity } from '@erp/kit/format';
 import { useReviewResource } from './useReviewResource';
 import { CopyableIdPill } from './DetailRow';
 
@@ -52,13 +53,25 @@ const SUMMARY_KEYS = [
   'total',
 ] as const;
 
+/** Codes in words and amounts as money; anything else as it is stored. */
+function summaryText(key: string, val: string | number | boolean, currency: unknown): string {
+  if (typeof val === 'boolean') return val ? 'Yes' : 'No';
+  if (key === 'total' && Number.isFinite(Number(val))) {
+    return typeof currency === 'string' && currency
+      ? formatMoney(Number(val), currency)
+      : formatQuantity(Number(val));
+  }
+  if (typeof val === 'string' && (key === 'status' || key === 'type')) return humanize(val);
+  return String(val);
+}
+
 function pickSummaryFields(record: ErpRecord): readonly (readonly [string, string])[] {
   const out: (readonly [string, string])[] = [];
   for (const key of SUMMARY_KEYS) {
     const val = record[key];
     if (val === undefined || val === null || val === '') continue;
     if (typeof val === 'string' || typeof val === 'number' || typeof val === 'boolean') {
-      out.push([humanize(key), String(val)]);
+      out.push([humanize(key), summaryText(key, val, record['currency'])]);
     }
     if (out.length >= 4) break;
   }
@@ -189,6 +202,11 @@ export function ReferenceRecordPeek({
       window.removeEventListener('keydown', onKeyDown, true);
       window.removeEventListener('pointerdown', onPointerDown, true);
     };
+  }, [open]);
+
+  // The popover sits at the end of the page, so Tab from its button would never reach it.
+  useEffect(() => {
+    if (open) popoverRef.current?.focus({ preventScroll: true });
   }, [open]);
 
   const summary = record ? pickSummaryFields(record) : [];

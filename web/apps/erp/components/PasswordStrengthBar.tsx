@@ -112,6 +112,7 @@ export function PasswordStrengthBar({
             >
               {rule.met && <CheckIcon aria-hidden="true" className="size-2.5" strokeWidth={3} />}
               <span>{rule.label}</span>
+              <span className="sr-only">{rule.met ? '(met)' : '(not met)'}</span>
             </li>
           ))}
         </ul>

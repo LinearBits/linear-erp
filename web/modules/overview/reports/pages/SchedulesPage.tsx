@@ -27,6 +27,7 @@ import { RefreshButton } from '@erp/components/RefreshButton';
 import { ConfirmDialog } from '@erp/components/Sheet';
 import { Timestamp } from '@erp/components/Timestamp';
 import { countOf } from '@erp/kit/format';
+import { LoadFailed as RefreshFailed } from '@erp/components/CommerceBlocks';
 import {
   draftFrom,
   newDraft,
@@ -276,6 +277,14 @@ export default function SchedulesPage() {
         <Skeleton className="h-56 w-full max-w-4xl" />
       ) : (
         <ErpStack className="max-w-4xl">
+          {page.data && page.lastError && (
+            <RefreshFailed
+              quiet
+              what="the schedules"
+              error={page.lastError}
+              onRetry={page.reload}
+            />
+          )}
           {!data.email_ready && (
             <Notice
               badge="Email is off"

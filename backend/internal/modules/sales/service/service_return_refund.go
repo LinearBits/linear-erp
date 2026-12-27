@@ -41,9 +41,9 @@ func (s *DefaultService) checkReturnRefundAuthority(
 	if token == "" {
 		msg := "a manager or supervisor must approve this refund"
 		if callerMayRefund {
-			msg = fmt.Sprintf("refund of %.2f exceeds your role limit of %.2f; a manager must approve it", netRefund, limits.MaxRefundAmount)
+			msg = fmt.Sprintf("refund of %s exceeds your role limit of %s; a manager must approve it", money.Text(netRefund, decimals), money.Text(limits.MaxRefundAmount, decimals))
 			if cumulative > netRefund {
-				msg = fmt.Sprintf("refunds on this sale would total %.2f, over your role limit of %.2f; a manager must approve this one", cumulative, limits.MaxRefundAmount)
+				msg = fmt.Sprintf("refunds on this sale would total %s, over your role limit of %s; a manager must approve this one", money.Text(cumulative, decimals), money.Text(limits.MaxRefundAmount, decimals))
 			}
 		}
 		return "", apperr.Forbidden(msg).WithDetails(map[string]any{
@@ -75,7 +75,7 @@ func (s *DefaultService) checkReturnRefundAuthority(
 				return refuse(denied)
 			}
 			if limits.MaxRefundAmount > 0 && exceedsLimit(netRefund, limits.MaxRefundAmount, decimals) {
-				return apperr.Forbidden(fmt.Sprintf("refund of %.2f exceeds the approving user's refund limit of %.2f; a manager must approve it", netRefund, limits.MaxRefundAmount)).WithDetails(map[string]any{
+				return apperr.Forbidden(fmt.Sprintf("refund of %s exceeds the approving user's refund limit of %s; a manager must approve it", money.Text(netRefund, decimals), money.Text(limits.MaxRefundAmount, decimals))).WithDetails(map[string]any{
 					"reason": "approver_limit_exceeded", "approval_action": approval.ActionProcessReturn, "net_refund": netRefund, "approver_max_refund": limits.MaxRefundAmount,
 				})
 			}
@@ -136,7 +136,7 @@ func (s *DefaultService) checkCashRefundOfNonCash(
 	token := strings.TrimSpace(req.CashRefundApprovalToken)
 	if token == "" {
 		return refuse("approval_required", fmt.Sprintf(
-			"%.2f of this refund was paid by card or another non-cash method; a manager must approve refunding it in cash", excess))
+			"%s of this refund was paid by card or another non-cash method; a manager must approve refunding it in cash", money.Text(excess, d)))
 	}
 	const denied = "the approving user's role does not allow refunds"
 	_, err := s.approveTillAction(ctx, token, tenantID, companyID, approval.Binding{

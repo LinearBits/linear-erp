@@ -46,8 +46,9 @@ def create_app() -> Any:
     from pydantic import BaseModel, Field
 
     from linearml_erp import __version__
+    from linearml_erp.core.base_task import ModelNotTrained
     from linearml_erp.core.config import get_settings
-    from linearml_erp.core.db import dispose_engine
+    from linearml_erp.core.db import DatabaseUnavailable, dispose_engine
     from linearml_erp.core.logging import get_logger
     from linearml_erp.core.registry_tasks import all_tasks, by_domain, get_task
     from linearml_erp.core.serving import get_predictor
@@ -203,6 +204,19 @@ def create_app() -> Any:
                 ) from exc
             except HTTPException:
                 raise
+            except ModelNotTrained as exc:
+                raise HTTPException(
+                    status_code=status.HTTP_409_CONFLICT,
+                    detail=error_detail("model_not_trained", str(exc)),
+                ) from exc
+            except DatabaseUnavailable as exc:
+                log.warning("predict.no_data", task=task_name, error=str(exc))
+                raise HTTPException(
+                    status_code=status.HTTP_503_SERVICE_UNAVAILABLE,
+                    detail=error_detail(
+                        "data_unavailable", "the ERP data could not be read, or there is none yet"
+                    ),
+                ) from exc
             except ValueError as exc:
                 log.warning("predict.bad_request", task=task_name, error=str(exc))
                 raise HTTPException(
@@ -250,6 +264,14 @@ def create_app() -> Any:
                 ) from exc
             except HTTPException:
                 raise
+            except DatabaseUnavailable as exc:
+                log.warning("train.no_data", task=task_name, error=str(exc))
+                raise HTTPException(
+                    status_code=status.HTTP_503_SERVICE_UNAVAILABLE,
+                    detail=error_detail(
+                        "data_unavailable", "the ERP data could not be read, or there is none yet"
+                    ),
+                ) from exc
             except ValueError as exc:
                 log.warning("train.bad_request", task=task_name, error=str(exc))
                 raise HTTPException(

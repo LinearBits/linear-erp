@@ -12,6 +12,7 @@ import { LoadFailed } from '@erp/components/HubParts';
 import { ErpSection, ErpStack, ErpSwitch, ErpToolbar } from '@erp/components/PageKit';
 import { RefreshButton } from '@erp/components/RefreshButton';
 import { Timestamp } from '@erp/components/Timestamp';
+import { LoadFailed as RefreshFailed } from '@erp/components/CommerceBlocks';
 import { CappedNote, RowsSkeleton } from '../components/ListParts';
 import { NextStepSheet } from '../components/NextStepSheet';
 import {
@@ -88,6 +89,9 @@ export default function FollowUpsPage() {
             </>
           }
         />
+        {due.data && due.lastError && (
+          <RefreshFailed quiet what="the follow-ups" error={due.lastError} onRetry={due.reload} />
+        )}
         {due.error && !due.data ? (
           <LoadFailed
             title="Could not load the follow-ups."

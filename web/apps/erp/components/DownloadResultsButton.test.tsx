@@ -26,7 +26,6 @@ describe('DownloadResultsButton', () => {
     const trigger = screen.getByRole('button', { name: 'More export formats for orders' });
     fireEvent.click(trigger);
     const menu = screen.getByRole('menu', { name: 'Export format' });
-    fireEvent.keyDown(menu, { key: 'ArrowDown' });
     expect(document.activeElement?.textContent).toContain('CSV');
     fireEvent.keyDown(menu, { key: 'ArrowDown' });
     expect(document.activeElement?.textContent).toContain('JSON');

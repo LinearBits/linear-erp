@@ -17,6 +17,7 @@ import (
 	"github.com/anthropics/anthropic-sdk-go/v2"
 
 	"github.com/LinearBits/linear-erp/internal/modules/ai/types"
+	"github.com/LinearBits/linear-erp/internal/pkg/money"
 	apperr "github.com/LinearBits/linear-erp/internal/platform/errors"
 	"github.com/LinearBits/linear-erp/internal/platform/logging"
 	"github.com/LinearBits/linear-erp/internal/platform/observability"
@@ -347,7 +348,12 @@ func amountOf(value *float64) float64 {
 	return *value
 }
 
-func money(value float64) string { return fmt.Sprintf("%.2f", value) }
+// billMoney writes an amount with the decimals of the bill's currency, and at
+// least two: a figure read off paper may hold cents its currency has not.
+func billMoney(currency string) func(float64) string {
+	decimals := max(money.Decimals(currency), 2)
+	return func(value float64) string { return fmt.Sprintf("%.*f", decimals, value) }
+}
 
 // checkBill verifies an extracted bill by arithmetic: each line's amount
 // against its quantity and price, the lines against the subtotal, and the
@@ -356,6 +362,7 @@ func money(value float64) string { return fmt.Sprintf("%.2f", value) }
 // on its own.
 func checkBill(bill types.ExtractedBill) []types.BillCheck {
 	checks := []types.BillCheck{}
+	amount := billMoney(bill.Currency)
 	if !bill.IsBill {
 		kind := bill.DocumentKind
 		if kind == "" {
@@ -405,7 +412,7 @@ func checkBill(bill types.ExtractedBill) []types.BillCheck {
 		expected := *line.Quantity**line.UnitPrice - amountOf(line.Discount)
 		if math.Abs(expected-*line.Amount) > billTolerance(*line.Amount, 1) {
 			off = append(off, fmt.Sprintf("line %d (%s × %s is %s, the line says %s)", i+1,
-				trimNumber(*line.Quantity), trimNumber(*line.UnitPrice), money(expected), money(*line.Amount)))
+				trimNumber(*line.Quantity), trimNumber(*line.UnitPrice), amount(expected), amount(*line.Amount)))
 		}
 	}
 	if len(off) > 0 {
@@ -423,7 +430,7 @@ func checkBill(bill types.ExtractedBill) []types.BillCheck {
 		ok := math.Abs(sum-*bill.Subtotal) <= billTolerance(sum, len(bill.Lines))
 		message := "The lines add up to the subtotal."
 		if !ok {
-			message = fmt.Sprintf("The lines add up to %s, but the subtotal says %s.", money(sum), money(*bill.Subtotal))
+			message = fmt.Sprintf("The lines add up to %s, but the subtotal says %s.", amount(sum), amount(*bill.Subtotal))
 		}
 		add("subtotal", ok, message)
 	}
@@ -437,7 +444,7 @@ func checkBill(bill types.ExtractedBill) []types.BillCheck {
 		ok := math.Abs(expected-*bill.Total) <= billTolerance(expected, len(bill.Lines))
 		message := "The subtotal, tax and charges add up to the total."
 		if !ok {
-			message = fmt.Sprintf("The subtotal, tax and charges add up to %s, but the total says %s.", money(expected), money(*bill.Total))
+			message = fmt.Sprintf("The subtotal, tax and charges add up to %s, but the total says %s.", amount(expected), amount(*bill.Total))
 		}
 		add("total", ok, message)
 	}

@@ -217,7 +217,7 @@ func (e *ReturnEngine) ValidateReturn(ctx context.Context, req plugincaps.Valida
 		}
 		if limits.MaxRefundAmount > 0 && netRefund > limits.MaxRefundAmount {
 			return invalidReturn(saleID, plugincaps.ReturnRefusalLimitExceeded,
-				fmt.Sprintf("refund of %.2f exceeds your role limit of %.2f", netRefund, limits.MaxRefundAmount)), nil
+				fmt.Sprintf("refund of %s exceeds your role limit of %s", money.Text(netRefund, decimals), money.Text(limits.MaxRefundAmount, decimals))), nil
 		}
 	}
 

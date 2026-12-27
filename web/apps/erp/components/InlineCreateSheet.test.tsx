@@ -1,6 +1,7 @@
 /**
  * @vitest-environment happy-dom
  */
+import type { FormEvent } from 'react';
 import { cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import type { ErpEntitySurface } from '@erp/kit/entity';
@@ -82,5 +83,36 @@ describe('InlineCreateSheet', () => {
     expect(onClose).toHaveBeenCalledTimes(1);
     fireEvent.click(screen.getByRole('button', { name: 'Discard changes' }));
     expect(onClose).toHaveBeenCalledTimes(2);
+  });
+
+  it('does not submit the form its picker sits in', async () => {
+    const outerSubmit = vi.fn((event: FormEvent) => event.preventDefault());
+    render(
+      <form onSubmit={outerSubmit}>
+        <InlineCreateSheet
+          open
+          surface={CUSTOMER_SURFACE}
+          initialQuery="Oasis Bakery"
+          onClose={vi.fn()}
+          onCreated={vi.fn()}
+        />
+      </form>,
+    );
+    fireEvent.submit(screen.getByLabelText(/Name/i).closest('form')!);
+    await waitFor(() => expect(createEntity).toHaveBeenCalledTimes(1));
+    expect(outerSubmit).not.toHaveBeenCalled();
+  });
+
+  it('shows every required field and takes decimals', () => {
+    const fields = Array.from({ length: 8 }, (_, i) => ({
+      key: `price_${i}`,
+      label: `Price ${i}`,
+      type: 'money' as const,
+      required: true,
+    }));
+    const surface = { ...CUSTOMER_SURFACE, fields };
+    expect(selectInlineCreateFields(surface)).toHaveLength(8);
+    render(<InlineCreateSheet open surface={surface} onClose={vi.fn()} onCreated={vi.fn()} />);
+    expect(screen.getByLabelText(/Price 7/).getAttribute('step')).toBe('any');
   });
 });

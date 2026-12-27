@@ -98,4 +98,14 @@ describe('docs knowledgeBridge', () => {
     expect(payload).not.toHaveProperty('is_public');
     expect(String(payload['content'])).toContain('/erp/docs/read/database/unified');
   });
+
+  it('drops the oldest bookmark, not the new one, past the limit', () => {
+    signIn('account-a');
+    for (let i = 0; i < 200; i += 1) toggleDocBookmark(`doc/${i}`);
+    expect(toggleDocBookmark('doc/new')).toBe(true);
+    const kept = readDocBookmarks();
+    expect(kept.has('doc/new')).toBe(true);
+    expect(kept.has('doc/0')).toBe(false);
+    expect(kept.size).toBe(200);
+  });
 });

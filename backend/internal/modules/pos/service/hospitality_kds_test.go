@@ -2,6 +2,7 @@ package service
 
 import (
 	"context"
+	"errors"
 	"fmt"
 	"math"
 	"testing"
@@ -581,5 +582,32 @@ func TestHospitalityKDS_ValidatesOptionalRefsLocksRowsAndBatchesItems(t *testing
 	}
 	if repo.bulkStatusCalls != 1 || repo.bulkStatusRowCnt != 10 {
 		t.Fatalf("expected 1 BulkUpdateStatus call covering 10 items, got calls=%d rows=%d", repo.bulkStatusCalls, repo.bulkStatusRowCnt)
+	}
+}
+
+type failingBaseCurrency struct {
+	plugincaps.FinanceLookupPort
+	err error
+}
+
+func (l failingBaseCurrency) GetBaseCurrency(context.Context, string) (string, error) {
+	return "", l.err
+}
+
+func TestSplitCheckBySeat_WithoutACurrency(t *testing.T) {
+	svc := newPOSTestService(testutil.NewMockEntityRepository()).(*DefaultService)
+	ctx := tenant.WithScope(context.Background(), tenant.Scope{TenantID: "t1", CompanyID: "c1", UserID: "u1", Role: "cashier"})
+	req := SplitCheckRequest{Mode: "even", Seats: 2, Items: []SplitCheckItem{{Name: "A", Quantity: 1, UnitPrice: 10}}}
+
+	svc.financeLookup = failingBaseCurrency{err: fmt.Errorf("finance: %w", plugincaps.ErrCapabilityUnavailable)}
+	got, err := svc.SplitCheckBySeat(ctx, req)
+	if err != nil || got["total"] != 10.0 {
+		t.Fatalf("finance switched off: %v, %v, want a split of 10", got, err)
+	}
+
+	down := errors.New("connection reset")
+	svc.financeLookup = failingBaseCurrency{err: down}
+	if _, err := svc.SplitCheckBySeat(ctx, req); !errors.Is(err, down) {
+		t.Fatalf("failed currency read: %v, want it reported", err)
 	}
 }

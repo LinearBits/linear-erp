@@ -27,7 +27,12 @@ import { RefreshButton } from '@erp/components/RefreshButton';
 import { RecordActions, RecordTab, useRecordTabs } from '@erp/components/RecordExtensions';
 import { Segments } from '@erp/components/Segments';
 import { StatTile } from '@erp/components/charts/StatParts';
-import { KpiStrip, KpiStripSkeleton, SeeAll } from '@erp/components/CommerceBlocks';
+import {
+  KpiStrip,
+  KpiStripSkeleton,
+  SeeAll,
+  LoadFailed as RefreshFailed,
+} from '@erp/components/CommerceBlocks';
 import { RecordLoadFailed } from '@erp/components/RecordLoadFailed';
 import { PanelBoundary } from '@erp/components/PanelBoundary';
 import { ErasedNotice, isErased, PrivacyRequestLink } from '@erp/components/PersonPrivacy';
@@ -287,6 +292,14 @@ function Profile({ id }: { readonly id: string }) {
         </ErpStack>
       ) : (
         <ErpStack>
+          {employee.data && employee.lastError && (
+            <RefreshFailed
+              quiet
+              what="this employee"
+              error={employee.lastError}
+              onRetry={employee.reload}
+            />
+          )}
           <ArchivedRibbon record={record} statusField="employment_status" />
           <ErasedNotice record={record} />
           <ProfileBanner

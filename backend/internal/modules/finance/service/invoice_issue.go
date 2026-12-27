@@ -56,7 +56,9 @@ func (s *DefaultService) issueInvoice(ctx context.Context, doc map[string]any, k
 			return err
 		}
 	}
-	s.fillBillPaymentTerms(ctx, doc)
+	if err := s.fillBillPaymentTerms(ctx, doc); err != nil {
+		return err
+	}
 	if err := setInvoiceDates(doc, localAccountingDay(now, s.companyLocation(ctx, companyID))); err != nil {
 		return err
 	}

@@ -395,3 +395,57 @@ describe('a picker that fills itself in', () => {
     expect(dirty).toHaveBeenLastCalledWith(true);
   });
 });
+
+describe('the offer to create a record', () => {
+  const variants = {
+    id: 'inventory',
+    backendModules: ['inventory'],
+    entities: [
+      {
+        id: 'variants',
+        entity: 'ProductVariant',
+        title: 'Variants',
+        noun: 'Variant',
+        resource: 'productvariants',
+        allowCreate: true,
+        fields: [
+          { key: 'name', label: 'Name', type: 'text', required: true },
+          {
+            key: 'product_id',
+            label: 'Product',
+            type: 'ref',
+            refEntity: 'Product',
+            required: true,
+          },
+        ],
+      },
+    ],
+  } as unknown as PlatformModule;
+  const offer = async (filter?: Readonly<Record<string, string>>) => {
+    const view = render(
+      <ErpRegistryContext.Provider
+        value={{ modules: [variants], enabledModules: undefined, can: () => true }}
+      >
+        <RefPicker
+          entity="ProductVariant"
+          filter={filter}
+          name="product_variant_id"
+          value=""
+          onChange={vi.fn()}
+        />
+      </ErpRegistryContext.Provider>,
+    );
+    fireEvent.focus(screen.getByRole('combobox'));
+    await screen.findByRole('listbox');
+    await waitFor(() => expect(screen.getAllByRole('option').length).toBeGreaterThan(0));
+    const shown = screen.queryByRole('button', { name: /^New / }) !== null;
+    view.unmount();
+    return shown;
+  };
+
+  it('is made only when the short form can fill every required field', async () => {
+    expect(await offer()).toBe(false);
+    expect(await offer({ product_id: '' })).toBe(false);
+    expect(await offer({ product_id: 'p-1' })).toBe(true);
+  });
+});

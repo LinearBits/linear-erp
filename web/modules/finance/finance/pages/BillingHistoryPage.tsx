@@ -13,7 +13,7 @@ import { countOf, formatCount, formatDate, formatMoney } from '@erp/kit/format';
 import { erpRequest } from '@erp-platform/api/client';
 import { unwrapData } from '@erp-platform/api/http';
 import { useErpResource } from '@erp-platform/api/useErpResource';
-import { KpiStripSkeleton } from '@erp/components/CommerceBlocks';
+import { KpiStripSkeleton, LoadFailed as RefreshFailed } from '@erp/components/CommerceBlocks';
 import { DataTable, type DataTableColumn } from '@erp/components/DataTable';
 import { ErpPage } from '@erp/components/ErpPage';
 import { KpiRow, LoadFailed } from '@erp/components/HubParts';
@@ -283,6 +283,14 @@ export default function BillingHistoryPage() {
           />
         )}
 
+        {invoices.data && invoices.lastError && (
+          <RefreshFailed
+            quiet
+            what="the plan invoices"
+            error={invoices.lastError}
+            onRetry={invoices.reload}
+          />
+        )}
         {invoices.error && !invoices.data ? (
           <LoadFailed
             title="Could not load the plan invoices"

@@ -328,6 +328,8 @@ func TestCheckBill(t *testing.T) {
 			"subtotal", "The lines add up to 100.00, but the subtotal says 120.00."},
 		"a total that does not follow": {func(b *types.ExtractedBill) { b.Total = num(111) },
 			"total", "add up to 110.00, but the total says 111.00"},
+		"a currency with three decimals": {func(b *types.ExtractedBill) { b.Currency = "KWD"; b.Total = num(110.125) },
+			"total", "add up to 110.000, but the total says 110.125"},
 		"a due date before the bill": {func(b *types.ExtractedBill) { b.DueDate = "2026-11-01" },
 			"dates", "before the bill date"},
 		"what is missing": {func(b *types.ExtractedBill) { b.SupplierName, b.BillDate = "", "" },

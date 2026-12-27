@@ -91,15 +91,29 @@ func ToInt(v any) int {
 		return int(val)
 	case float32:
 		return ToInt(float64(val))
+	case int16:
+		return int(val)
+	case int8:
+		return int(val)
 	case json.Number:
-		i, _ := val.Int64()
-		return ToInt(i)
+		return textToInt(val.String())
 	case string:
-		i, _ := strconv.Atoi(strings.TrimSpace(val))
-		return i
+		return textToInt(val)
 	default:
 		return 0
 	}
+}
+
+// textToInt reads a number written as text: a NUMERIC column comes as "5.00",
+// which counts as 5 like the float64 does.
+func textToInt(text string) int {
+	text = strings.TrimSpace(text)
+	if i, err := strconv.ParseInt(text, 10, 64); err == nil {
+		n, _ := AsWholeInt(i)
+		return n
+	}
+	f, _ := AsFloat64(text)
+	return ToInt(f)
 }
 
 // AsWholeInt accepts int, int64, and whole float64 values. Fractional floats are rejected.

@@ -223,7 +223,11 @@ func (e *PromotionEngine) matchPromotions(ctx context.Context, in promotionMatch
 
 	customerGroupID := ""
 	if in.CustomerID != "" && e.customerLookup != nil {
-		if cust, err := e.customerLookup.GetCustomer(ctx, in.CustomerID); err == nil && cust != nil {
+		cust, err := e.customerLookup.GetCustomer(ctx, in.CustomerID)
+		if err != nil && !apperr.IsClientStatus(err) {
+			return out, logging.LogInfraErrorAndReturn(ctx, "sales.promotions.customer_failed", "sales.promotion_engine", "get_customer", err)
+		}
+		if err == nil && cust != nil {
 			customerGroupID = cust.CustomerGroupID
 		}
 	}
@@ -256,7 +260,10 @@ func (e *PromotionEngine) matchPromotions(ctx context.Context, in promotionMatch
 
 	now := sellingTime(ctx)
 	loc := companyLocation(ctx, e.repo, in.CompanyID)
-	decimals := promotionDecimals(ctx, e.repo, in.CompanyID)
+	decimals, err := promotionDecimals(ctx, e.repo, in.CompanyID)
+	if err != nil {
+		return out, err
+	}
 	applied := make([]types.PromotionMatch, 0)
 	stackable := make(map[string]bool, len(promos))
 	for _, promo := range promos {

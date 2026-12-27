@@ -2,6 +2,7 @@ package service
 
 import (
 	"context"
+	"errors"
 	"log/slog"
 	"strings"
 
@@ -69,19 +70,25 @@ func (s *DefaultService) GetProductQuickStats(ctx context.Context, productID str
 	}
 	stats.ForecastedQty = stats.TotalStock - stats.TotalReserved
 
-	if n, err := s.repo.Count(ctx, "SerialNumber", inBranches(map[string]any{"product_id": productID})); err == nil {
-		stats.SerialCount = n
+	// A count that fails is an error, not a zero: "0 sold" about a product that
+	// sells every day is worse than no answer.
+	if stats.SerialCount, err = s.repo.Count(ctx, "SerialNumber", inBranches(map[string]any{"product_id": productID})); err != nil {
+		return nil, err
 	}
 
 	// A movement's quantity is signed: stock in is positive (receipts,
 	// returns, transfers in), stock out negative (sales, transfers out).
-	if n, err := s.repo.Count(ctx, "StockMovement", inBranches(map[string]any{"product_id": productID, "quantity": map[string]any{"$gt": 0}})); err == nil {
-		stats.InCount = int(n)
+	inMoves, err := s.repo.Count(ctx, "StockMovement", inBranches(map[string]any{"product_id": productID, "quantity": map[string]any{"$gt": 0}}))
+	if err != nil {
+		return nil, err
 	}
+	stats.InCount = int(inMoves)
 
-	if n, err := s.repo.Count(ctx, "StockMovement", inBranches(map[string]any{"product_id": productID, "quantity": map[string]any{"$lt": 0}})); err == nil {
-		stats.OutCount = int(n)
+	outMoves, err := s.repo.Count(ctx, "StockMovement", inBranches(map[string]any{"product_id": productID, "quantity": map[string]any{"$lt": 0}}))
+	if err != nil {
+		return nil, err
 	}
+	stats.OutCount = int(outMoves)
 
 	if stats.BranchesOnly {
 		return stats, nil
@@ -89,10 +96,11 @@ func (s *DefaultService) GetProductQuickStats(ctx context.Context, productID str
 
 	// Sold is what left on sales that count, less what came back: a voided
 	// sale sold nothing and a returned unit is not sold.
-	if qty, sales, err := s.salesLookup.ProductSoldQuantity(ctx, resolved.TenantID, resolved.CompanyID, productID); err == nil {
-		stats.SoldQty = qty
-		stats.SoldOrderCount = int(sales)
+	qty, sales, err := s.salesLookup.ProductSoldQuantity(ctx, resolved.TenantID, resolved.CompanyID, productID)
+	if err != nil && !errors.Is(err, plugincaps.ErrCapabilityUnavailable) {
+		return nil, err
 	}
+	stats.SoldQty, stats.SoldOrderCount = qty, int(sales)
 	if n, ok := s.distinctPurchaseOrderCount(ctx, productID, resolved.TenantID, resolved.CompanyID); ok {
 		stats.PurchaseOrders = n
 	}
