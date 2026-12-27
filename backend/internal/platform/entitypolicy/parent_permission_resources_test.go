@@ -23,7 +23,7 @@ func TestParentPermissionResources_QuotationHasNoSaleFallback(t *testing.T) {
 func TestParentPermissionResources_SubEntityFallbacks(t *testing.T) {
 	cases := map[string]string{
 		"SubscriptionPlan":       "customersubscriptions",
-		"DecisionTable":          "workflow",
+		"DecisionTable":          "workflowlogic",
 		"TenantWorkflowTemplate": "workflow",
 		"TaskTemplate":           "task",
 		"TemplatePartial":        "template",

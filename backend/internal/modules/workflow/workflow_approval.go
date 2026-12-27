@@ -8,11 +8,9 @@ import (
 
 	workflowsvc "github.com/LinearBits/linear-erp/internal/modules/workflow/service/workflow"
 	wftypes "github.com/LinearBits/linear-erp/internal/modules/workflow/types"
-	"github.com/LinearBits/linear-erp/internal/platform/changenotify"
 	"github.com/LinearBits/linear-erp/internal/platform/coderevision"
 	apperr "github.com/LinearBits/linear-erp/internal/platform/errors"
 	"github.com/LinearBits/linear-erp/internal/platform/logging"
-	"github.com/LinearBits/linear-erp/internal/platform/tenant"
 )
 
 // WorkflowPublishResult is the outcome of PublishWorkflow: the workflow with
@@ -46,7 +44,12 @@ func (s *Service) SubmitWorkflowForApproval(ctx context.Context, id, summary str
 	if summary == "" {
 		summary = "Submit workflow for approval"
 	}
-	return s.revs.SubmitForApproval(ctx, coderevision.ResourceWorkflow, id, workflowsvc.RevisionContent(wf), summary)
+	rev, err := s.revs.SubmitForApproval(ctx, coderevision.ResourceWorkflow, id, workflowsvc.RevisionContent(wf), summary)
+	if err != nil {
+		return nil, err
+	}
+	s.notifyWorkflowChange(ctx, id)
+	return rev, nil
 }
 
 // PublishWorkflow validates the draft workflow (graph + live module, rule,
@@ -66,6 +69,14 @@ func (s *Service) PublishWorkflow(ctx context.Context, id, summary string) (*Wor
 		}
 		return &WorkflowPublishResult{Workflow: wf, Revision: rev}, nil
 	}
+	return s.publishOwnWorkflow(ctx, id, rev)
+}
+
+// publishOwnWorkflow makes a revision live for the person who submitted it,
+// where the approval gate is off. One that cannot go live is withdrawn: left
+// waiting it would block every later publish, since nobody approves without
+// the gate.
+func (s *Service) publishOwnWorkflow(ctx context.Context, id string, rev *coderevision.Revision) (*WorkflowPublishResult, error) {
 	var published *coderevision.Revision
 	if err := s.runInTx(ctx, func(txCtx context.Context) error {
 		var pErr error
@@ -109,13 +120,7 @@ func (s *Service) PublishWorkflow(ctx context.Context, id, summary string) (*Wor
 	} else {
 		s.notifyScheduleChange(wf)
 	}
-	scope := tenant.FromContext(ctx)
-	changenotify.Publish(ctx, s.repoPool(), changenotify.Event{
-		Kind:      changenotify.KindWorkflow,
-		TenantID:  scope.TenantID,
-		CompanyID: scope.CompanyID,
-		ID:        id,
-	})
+	s.notifyWorkflowChange(ctx, id)
 	return &WorkflowPublishResult{Workflow: wf, Revision: published}, nil
 }
 
@@ -141,13 +146,7 @@ func (s *Service) ApproveWorkflowRevision(ctx context.Context, workflowID, revis
 	if err != nil {
 		return nil, err
 	}
-	scope := tenant.FromContext(ctx)
-	changenotify.Publish(ctx, s.repoPool(), changenotify.Event{
-		Kind:      changenotify.KindWorkflow,
-		TenantID:  scope.TenantID,
-		CompanyID: scope.CompanyID,
-		ID:        workflowID,
-	})
+	s.notifyWorkflowChange(ctx, workflowID)
 	return wf, nil
 }
 
@@ -197,10 +196,17 @@ func (s *Service) RejectWorkflowRevision(ctx context.Context, workflowID, revisi
 	if rev.ResourceType != coderevision.ResourceWorkflow || rev.ResourceID != workflowID {
 		return nil, errNotFound
 	}
-	return s.revs.Reject(ctx, revisionID, reason)
+	rejected, err := s.revs.Reject(ctx, revisionID, reason)
+	if err != nil {
+		return nil, err
+	}
+	s.notifyWorkflowChange(ctx, workflowID)
+	return rejected, nil
 }
 
-// RequestWorkflowLiveRestore submits approval to restore a historical workflow revision live.
+// RequestWorkflowLiveRestore makes a historical revision of a workflow the live
+// one again. With the approval gate on it waits for a reviewer, as a publish
+// does; without it, it goes live at once.
 func (s *Service) RequestWorkflowLiveRestore(ctx context.Context, workflowID, revisionID, summary string) (*coderevision.Revision, error) {
 	wf, err := s.workflowSvc().GetWorkflow(ctx, workflowID)
 	if err != nil {
@@ -216,7 +222,19 @@ func (s *Service) RequestWorkflowLiveRestore(ctx context.Context, workflowID, re
 	if rev.ResourceType != coderevision.ResourceWorkflow || rev.ResourceID != workflowID {
 		return nil, errNotFound
 	}
-	return s.revs.RequestLiveRestore(ctx, revisionID, summary)
+	restore, err := s.revs.RequestLiveRestore(ctx, revisionID, summary)
+	if err != nil {
+		return nil, err
+	}
+	if s.logicApprovalGateEnabled(ctx) {
+		s.notifyWorkflowChange(ctx, workflowID)
+		return restore, nil
+	}
+	res, err := s.publishOwnWorkflow(ctx, workflowID, restore)
+	if err != nil {
+		return nil, err
+	}
+	return res.Revision, nil
 }
 
 // storeWorkflowRevisionPayload writes a revision's content to the workflow and

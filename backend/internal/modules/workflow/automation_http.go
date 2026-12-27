@@ -126,7 +126,12 @@ func (h *Handler) PublishWorkflow(w http.ResponseWriter, r *http.Request) {
 // (and company when present) so open Workflow Designer, Logic Studio, and Edge
 // Functions tabs refresh immediately when anything is published or toggled.
 func (h *Handler) StreamAutomationChanges(w http.ResponseWriter, r *http.Request) {
-	if err := h.guard(r, plugincaps.ActionView); err != nil {
+	err := h.guard(r, plugincaps.ActionView)
+	if err != nil && verifyTenant(r) == nil {
+		// The pages of the rules are open to whoever may see only those.
+		err = checkLogicView(r.Context())
+	}
+	if err != nil {
 		platformhttp.RespondError(w, r, err)
 		return
 	}

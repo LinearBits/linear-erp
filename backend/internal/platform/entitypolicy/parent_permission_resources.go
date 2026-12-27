@@ -73,7 +73,7 @@ var parentPermissionResources = map[string][]string{
 	"transactionledger":      {"report"},
 	"workflowexecution":      {"workflow"},
 	"workflowtemplate":       {"workflow"},
-	"decisiontable":          {"workflow"},
+	"decisiontable":          {"workflowlogic"},
 	"tenantworkflowtemplate": {"workflow"},
 	"tasktemplate":           {"task"},
 	"templatepartial":        {"template"},
