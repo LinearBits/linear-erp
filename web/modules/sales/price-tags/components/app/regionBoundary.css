@@ -76,6 +76,35 @@
   background: var(--pt-overlay);
 }
 
+/* Fades in late, so a dialog that opens quickly never flashes this first. */
+.erp-price-tags .region-dialog--loading {
+  animation: region-dialog-wait 160ms ease-out 200ms both;
+}
+
+.erp-price-tags .region-dialog__status {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--pt-s-2);
+  margin: 0;
+  padding: var(--pt-s-3) var(--pt-s-4);
+  border: 1px solid var(--pt-line);
+  border-radius: var(--pt-radius);
+  color: var(--pt-ink);
+  background: var(--pt-surface);
+  box-shadow: var(--pt-shadow-3);
+  font-size: var(--pt-text-base);
+}
+
+.erp-price-tags .region-dialog__status svg {
+  animation: var(--pt-spin);
+}
+
+@keyframes region-dialog-wait {
+  from {
+    opacity: 0;
+  }
+}
+
 .erp-price-tags .region-dialog__card {
   width: 100%;
   max-width: 420px;
