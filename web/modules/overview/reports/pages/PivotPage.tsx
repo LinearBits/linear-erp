@@ -55,6 +55,7 @@ import {
 import { PivotGrid } from '../components/PivotGrid';
 import { PivotSettings } from '../components/PivotSettings';
 import { EmptyPanel, Notice, ReportLoading } from '../components/ReportParts';
+import { ReadyPivotsMenu } from '../components/ReadyPivotsMenu';
 import { SavedPivotsMenu } from '../components/SavedPivotsMenu';
 import { useModuleOn } from '../hooks/useModuleOn';
 import { useQueryPatch } from '../hooks/useReportParams';
@@ -335,6 +336,7 @@ export default function PivotPage() {
         entity &&
         rowDim && (
           <>
+            {setup && <ReadyPivotsMenu available={available} current={setup} />}
             {setup && (
               <SavedPivotsMenu
                 saved={saved}

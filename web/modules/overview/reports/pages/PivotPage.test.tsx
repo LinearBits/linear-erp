@@ -133,4 +133,17 @@ describe('PivotPage', () => {
     expect(saved.change).toHaveBeenCalledOnce();
     await waitFor(() => expect(spoken()).toBe('Saved “Takings by method”.'));
   });
+
+  it('opens a ready pivot from the menu, and Back returns to the one before', () => {
+    renderAt('?entity=sales&rows=status');
+    fireEvent.click(screen.getByRole('button', { name: 'Ready pivots' }));
+    const link = screen.getByRole('link', { name: /^Discounts by cashier/ });
+    expect(screen.getByRole('link', { name: /^Payroll cost by month/ })).toBeTruthy();
+    fireEvent.click(link);
+    expect(screen.getByLabelText('Query').textContent).toBe(
+      '?entity=sales&rows=cashier_name&measure=sum%3Adiscount&period=30d',
+    );
+    fireEvent.click(screen.getByRole('button', { name: 'Go back' }));
+    expect(screen.getByLabelText('Query').textContent).toBe('?entity=sales&rows=status');
+  });
 });
