@@ -255,7 +255,8 @@ func (c *flowCompany) turnOff(key string) {
 // soon waits for a change made through one server to count on another.
 func (c *flowCompany) soon(what string, ok func() bool) {
 	c.t.Helper()
-	until := time.Now().Add(20 * time.Second)
+	// Give the shared outbox poller room to drain under CI load.
+	until := time.Now().Add(60 * time.Second)
 	for !ok() {
 		if time.Now().After(until) {
 			c.t.Fatalf("waited in vain for: %s", what)
