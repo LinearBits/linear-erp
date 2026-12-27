@@ -89,6 +89,11 @@ func TestRevolutCheckKeyAndWebhookSecret(t *testing.T) {
 		}
 	}
 
+	plain := "sk_1234567890ABCdefGHIjklMNOpqrSTU_1234567890-Ab_cde"
+	if info, err := rev.CheckKey(plain); err != nil || !info.ModeUnknown {
+		t.Fatalf("a key without its mode: %+v, %v", info, err)
+	}
+
 	if err := rev.CheckWebhookSecret(testRevolutSecret); err != nil {
 		t.Fatalf("CheckWebhookSecret valid: %v", err)
 	}
@@ -159,6 +164,16 @@ func TestRevolutVerifyRoutesSandboxAndLive(t *testing.T) {
 	}
 	if got := fake.calls[1]; got.URL.Host != "merchant.revolut.com" {
 		t.Fatalf("unexpected live host: %s", got.URL.Host)
+	}
+	plain := "sk_1234567890ABCdefGHIjklMNOpqrSTU_1234567890-Ab_cde"
+	for i, live := range []bool{false, true} {
+		if err := rev.Verify(context.Background(), rev.KeyWithMode(plain, live)); err != nil {
+			t.Fatal(err)
+		}
+		got, host := fake.calls[2+i], map[bool]string{false: "sandbox-merchant.revolut.com", true: "merchant.revolut.com"}[live]
+		if got.URL.Host != host || got.Header.Get("Authorization") != "Bearer "+plain {
+			t.Fatalf("live %v: asked %s with %q", live, got.URL.Host, got.Header.Get("Authorization"))
+		}
 	}
 
 	for status, want := range map[int]error{

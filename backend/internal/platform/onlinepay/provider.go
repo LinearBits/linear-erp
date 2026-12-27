@@ -149,6 +149,15 @@ type ProviderInfo struct {
 type KeyInfo struct {
 	// Live is false for a key of the provider's test mode.
 	Live bool
+	// ModeUnknown is true for a good key that does not say whether it is a test
+	// key; the company then has to.
+	ModeUnknown bool
+}
+
+// modeKeeper is a provider whose keys may not say their mode. KeyWithMode is
+// the key as it is stored and handed back to the provider.
+type modeKeeper interface {
+	KeyWithMode(secretKey string, live bool) string
 }
 
 // RefundRequest gives money of a payment back. AmountMinor 0 is all of it.

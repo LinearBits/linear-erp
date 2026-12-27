@@ -77,7 +77,7 @@ All three are off until a company sets them up. They use the company's own accou
 - `charge.refund.updated`
 - `refund.failed`
 
-For Revolut, select **Revolut**, paste a Merchant API secret key (`sk_sandbox_` / `sk_rev_test_` for sandbox or `sk_rev_prod_` / `sk_live_` for production), add the webhook endpoint with `ORDER_COMPLETED`, `ORDER_AUTHORISED`, `ORDER_CANCELLED`, and `ORDER_FAILED`, and paste the `wsk_` signing secret back.
+For Revolut, select **Revolut**, paste a Merchant API secret key (it starts with `sk_`) and, when the key does not say so itself, choose sandbox or live, add the webhook endpoint with `ORDER_COMPLETED`, `ORDER_AUTHORISED`, `ORDER_CANCELLED`, and `ORDER_FAILED`, and paste the `wsk_` signing secret back.
 
 After that, an invoice opened from a shared link or from the customer's own page has **Pay now**. The customer pays on the provider's hosted page, and the payment is recorded against the invoice when confirmed. A payment that cannot be recorded (the invoice was paid or cancelled meanwhile, or the amount differs) is kept under **Payments to check** on the same settings page and on the invoice, never dropped. The money reaches the bank as a payout: match it under **Finance > Bank reconciliation > Card payout**.
 

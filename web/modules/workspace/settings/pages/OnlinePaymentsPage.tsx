@@ -26,6 +26,7 @@ import { errorText } from '../lib/common';
 import { SettingRow, SettingRows, SETTINGS_COLUMN } from '../components/SettingRows';
 import {
   DEFAULT_PROVIDERS,
+  keyModeUnknown,
   keyProblem,
   loadOnlinePayments,
   ONLINE_PAYMENTS_KEY,
@@ -86,8 +87,11 @@ function PaymentsScreen({
   const activeProvider = account?.provider || providers[0]?.name || 'stripe';
   const [selectedProvider, setSelectedProvider] = useState(activeProvider);
   const [key, setKey] = useState('');
+  const [mode, setMode] = useState<'' | 'sandbox' | 'live'>('');
   const [secret, setSecret] = useState('');
-  const [wrong, setWrong] = useState<{ field: 'key' | 'secret'; text: string } | null>(null);
+  const [wrong, setWrong] = useState<{ field: 'key' | 'mode' | 'secret'; text: string } | null>(
+    null,
+  );
   const [busy, setBusy] = useState(false);
   const [removing, setRemoving] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -101,6 +105,7 @@ function PaymentsScreen({
   const selectedInfo = providers.find((p) => p.name === selectedProvider);
   const selectedCopy = providerCopy(selectedProvider, selectedInfo?.title);
   const connectedCopy = providerCopy(account?.provider || 'stripe', connectedName);
+  const askMode = keyModeUnknown(key, selectedProvider);
   const switching = Boolean(account && selectedProvider !== account.provider);
 
   const run = async (work: () => Promise<unknown>, done: string) => {
@@ -110,6 +115,7 @@ function PaymentsScreen({
     try {
       await work();
       setKey('');
+      setMode('');
       setSecret('');
       toast.push(done, 'success');
     } catch (err) {
@@ -123,13 +129,19 @@ function PaymentsScreen({
     event.preventDefault();
     const problem = keyProblem(key, selectedProvider);
     setWrong(problem ? { field: 'key', text: problem } : null);
+    if (!problem && askMode && !mode) {
+      setWrong({ field: 'mode', text: 'Choose sandbox or live.' });
+      return;
+    }
     if (!problem) {
       const includeProvider = selectedProvider !== (account?.provider ?? 'stripe');
       void run(
         () =>
-          saveOnlinePayments(
-            includeProvider ? { provider: selectedProvider, secret_key: key } : { secret_key: key },
-          ),
+          saveOnlinePayments({
+            ...(includeProvider ? { provider: selectedProvider } : {}),
+            secret_key: key,
+            ...(askMode ? { live: mode === 'live' } : {}),
+          }),
         `${selectedCopy.title} accepted the key`,
       );
     }
@@ -254,6 +266,30 @@ function PaymentsScreen({
                 />
               )}
             </SettingRow>
+            {askMode && (
+              <SettingRow
+                label="Account of this key"
+                error={wrong?.field === 'mode' ? wrong.text : undefined}
+                hint={`The key does not say which ${selectedCopy.title} account it is from.`}
+              >
+                {(id) => (
+                  <select
+                    id={id}
+                    className={cn(INPUT_CLS, 'w-full')}
+                    value={mode}
+                    disabled={busy}
+                    onChange={(e) => {
+                      setWrong(null);
+                      setMode(e.target.value as typeof mode);
+                    }}
+                  >
+                    <option value="">Choose one</option>
+                    <option value="sandbox">Sandbox, for tests</option>
+                    <option value="live">Live, for real payments</option>
+                  </select>
+                )}
+              </SettingRow>
+            )}
           </SettingRows>
           <FormCardFooter dirty={key !== ''}>
             <Btn type="submit" variant="primary" loading={busy}>

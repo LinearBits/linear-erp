@@ -8103,6 +8103,7 @@
       "warehouse_id"
     ],
     "saveOnlinePayments": [
+      "live",
       "pay_invoices",
       "pay_orders",
       "provider",
