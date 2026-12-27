@@ -50,14 +50,16 @@ func (s *Service) envWithParameters(params map[string]any, testRun bool) func(co
 		if err != nil {
 			return env, err
 		}
-		env.Parameters = mergeParameters(env.Parameters, nameRunRecord(ctx, env, params))
+		env.Parameters = mergeParameters(env.Parameters, params)
 		env.TestRun = testRun
 		if testRun && trigger != nil {
 			if err := applyTestTrigger(ctx, &env, trigger); err != nil {
 				return env, err
 			}
 			s.nameTestActor(ctx, &env)
+			return env, nil
 		}
+		readRunRecord(ctx, &env)
 		return env, nil
 	}
 }
@@ -80,28 +82,43 @@ func (s *Service) nameTestActor(ctx context.Context, env *nodes.Env) {
 // it; without it they could only show the record's id.
 const RunRecordNameParam = "entityName"
 
-// nameRunRecord adds the name of the record a manual run is about to its
-// parameters: the execute endpoint sends the record's type and id only. The
-// record is read as the caller, so a record the caller may not read stays
-// unnamed, as does one that has no name; the run starts either way.
-func nameRunRecord(ctx context.Context, env nodes.Env, params map[string]any) map[string]any {
-	entityType, _ := params["entityType"].(string)
-	entityID, _ := params["entityId"].(string)
-	entityType, entityID = strings.TrimSpace(entityType), strings.TrimSpace(entityID)
-	if entityType == "" || entityID == "" || env.CRUD == nil {
-		return params
+// namedRecord is the record a start names: the execute endpoint says entityType
+// and entityId, a function call entity_type and entity_id.
+func namedRecord(params map[string]any) (entityType, entityID string) {
+	read := func(keys ...string) string {
+		for _, key := range keys {
+			value, _ := params[key].(string)
+			if value = strings.TrimSpace(value); value != "" {
+				return value
+			}
+		}
+		return ""
+	}
+	return read("entityType", "entity_type"), read("entityId", "entity_id")
+}
+
+// readRunRecord makes a run that names the record it is started for know that
+// record: its values for the templates and its name for the run lists. It is
+// read as the caller, so a record the caller may not read stays unknown; the
+// run starts either way.
+func readRunRecord(ctx context.Context, env *nodes.Env) {
+	entityType, entityID := namedRecord(env.Parameters)
+	if entityType == "" || entityID == "" {
+		return
+	}
+	env.Parameters = maps.Clone(env.Parameters)
+	env.Parameters["entityType"], env.Parameters["entityId"] = entityType, entityID
+	if env.CRUD == nil {
+		return
 	}
 	record, err := env.CRUD.Get(ctx, entityType, entityID)
 	if err != nil {
-		return params
+		return
 	}
-	name := erp.RecordName(record)
-	if name == "" {
-		return params
+	env.Record = record
+	if name := erp.RecordName(record); name != "" {
+		env.Parameters[RunRecordNameParam] = name
 	}
-	named := maps.Clone(params)
-	named[RunRecordNameParam] = name
-	return named
 }
 
 // RetryExecution starts a new run that replays a failed or cancelled one: the

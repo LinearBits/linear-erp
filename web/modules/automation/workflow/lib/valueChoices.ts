@@ -2,7 +2,6 @@ import { sameRecordType } from '@erp/components/automationIndex';
 import { entityNoun, humanize } from '@erp/kit/entity';
 import type { Choice } from '../components/ChoicePicker';
 import { findField, type FieldChoice } from './recordFields';
-import { STARTED_FOR, STARTED_FOR_NAME } from './startRecord';
 import type { StepResults } from './stepOutputs';
 import {
   readStepValue,
@@ -17,8 +16,6 @@ export interface ReadableValues {
   /** The type of the record the run is about; empty when it is about none, or about any. */
   readonly recordType: string;
   readonly fields: readonly FieldChoice[];
-  /** The kind of record a person starts the workflow for: the run knows which one, not its fields. */
-  readonly startedFor: string;
   /** The steps before this one that answer something. */
   readonly results: readonly StepResults[];
 }
@@ -26,7 +23,6 @@ export interface ReadableValues {
 export const NOTHING_READABLE: ReadableValues = {
   recordType: '',
   fields: [],
-  startedFor: '',
   results: [],
 };
 
@@ -40,8 +36,8 @@ const ABOUT_THE_RUN: readonly (readonly [string, string])[] = [
 ];
 const RUN_GROUP = 'Person and time';
 const STARTED_WORDS: Readonly<Record<string, string>> = {
-  [STARTED_FOR]: 'The record it is started for',
-  [STARTED_FOR_NAME]: 'Name or number of the record it is started for',
+  '{{env.entityId}}': 'The record it is started for',
+  '{{env.entityName}}': 'Name or number of the record it is started for',
 };
 export const STARTER = '{{user.id}}';
 const STARTER_WORDS = 'The person who started it';
@@ -76,30 +72,13 @@ export function fits(
   }
 }
 
-/** What a run knows of the record it was started for, where `target` can take it. */
-function startedForChoices(
-  startedFor: string,
-  target: Pick<FieldChoice, 'kind' | 'record'> | undefined,
-): readonly Choice[] {
-  if (!startedFor) return [];
-  const group = recordTitle(startedFor);
-  const noun = entityNoun(startedFor);
-  if (target?.kind === 'record')
-    return !target.record || sameRecordType(target.record, startedFor)
-      ? [{ value: STARTED_FOR, label: `The ${noun} it is started for`, group }]
-      : [];
-  return !target?.kind || target.kind === 'text'
-    ? [{ value: STARTED_FOR_NAME, label: `Name or number of the ${noun}`, group }]
-    : [];
-}
-
 /** A text that names a customer by its field gets the id of the customer, not the name. */
 const inText = (field: FieldChoice, words: string): string =>
   field.kind === 'record' ? `${words} (id)` : words;
 
 /** Every field of the record and of earlier steps that can stand for `target`, as template text. */
 export function valueChoices(
-  { recordType, fields, startedFor, results }: ReadableValues,
+  { recordType, fields, results }: ReadableValues,
   target?: Pick<FieldChoice, 'kind' | 'record'>,
 ): readonly Choice[] {
   const itself = (type: string) =>
@@ -108,7 +87,6 @@ export function valueChoices(
     target?.kind === 'text' ? inText(field, field.label) : field.label;
   const own = recordTitle(recordType);
   return [
-    ...startedForChoices(startedFor, target),
     ...(itself(recordType)
       ? [{ value: '{{entity.id}}', label: `This ${entityNoun(recordType)}`, group: own }]
       : []),

@@ -22,35 +22,41 @@ func envMapFromRuntime(env any) map[string]any {
 	return map[string]any{}
 }
 
+// runtimeEnv is the env of a run, false for any other value a caller hands in.
+func runtimeEnv(env any) (nodes.Env, bool) {
+	switch e := env.(type) {
+	case nodes.Env:
+		return e, true
+	case *nodes.Env:
+		if e != nil {
+			return *e, true
+		}
+	}
+	return nodes.Env{}, false
+}
+
 // envTimezone is the company's IANA timezone the run's env carries ("" when
 // it has none).
 func envTimezone(env any) string {
-	switch e := env.(type) {
-	case nodes.Env:
-		return e.Timezone
-	case *nodes.Env:
-		if e != nil {
-			return e.Timezone
-		}
+	e, _ := runtimeEnv(env)
+	return e.Timezone
+}
+
+// withRunRecord fills {{entity.…}} of a run somebody started for a record. An
+// event tells its record itself.
+func withRunRecord(ctx expressions.EvalContext, env any) expressions.EvalContext {
+	e, _ := runtimeEnv(env)
+	id := nodes.CoerceString(e.Parameters["entityId"])
+	if e.ERPTrigger != nil || id == "" {
+		return ctx
 	}
-	return ""
+	return ctx.WithRecord(id, e.Record)
 }
 
 // withRunTenant fills {{tenant.id}} and {{tenant.name}} from the run's env when
 // its trigger did not name the workspace (a manual, scheduled or webhook run).
 func withRunTenant(ctx expressions.EvalContext, env any) expressions.EvalContext {
-	var e nodes.Env
-	switch v := env.(type) {
-	case nodes.Env:
-		e = v
-	case *nodes.Env:
-		if v == nil {
-			return ctx
-		}
-		e = *v
-	default:
-		return ctx
-	}
+	e, _ := runtimeEnv(env)
 	if e.TenantID == "" {
 		return ctx
 	}

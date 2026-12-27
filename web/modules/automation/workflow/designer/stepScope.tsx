@@ -1,8 +1,9 @@
 import { createContext, useContext, useMemo, type ReactNode } from 'react';
 import { useAutomationCatalog } from '../lib/automationCatalog';
-import { hasOwnPayload, recordTypeOfStart, startFields } from '../lib/eventPayloads';
+import { hasOwnPayload, startFields } from '../lib/eventPayloads';
 import type { FieldChoice } from '../lib/recordFields';
-import { MANUAL_EVENT, RECORD_TYPE_EVENTS, WEBHOOK_EVENT } from '../lib/stepKinds';
+import { subjectOf } from '../lib/runSubject';
+import { RECORD_TYPE_EVENTS, WEBHOOK_EVENT } from '../lib/stepKinds';
 import { answeredRecordType, stepResults, stepsBefore } from '../lib/stepOutputs';
 import type { WorkflowEdge, WorkflowNode, WorkflowNodeData } from '../lib/types';
 import { useFieldsByType, useRecordFields } from '../lib/useRecordFields';
@@ -52,8 +53,7 @@ export function StepScopeProvider({
 }) {
   const catalog = useAutomationCatalog();
   const start = nodes.find((node) => node.type === 'trigger')?.data;
-  const recordType = recordTypeOfStart(start);
-  const startedFor = start?.event === MANUAL_EVENT ? manualRecordType : '';
+  const recordType = start ? subjectOf(start, manualRecordType) : '';
   const before = useMemo(() => stepsBefore(nodeId, nodes, edges), [nodeId, nodes, edges]);
   const record = useRecordFields(recordType);
   const answered = useFieldsByType(
@@ -66,7 +66,6 @@ export function StepScopeProvider({
     return {
       recordType,
       fields,
-      startedFor,
       called: start?.event === WEBHOOK_EVENT,
       results: before
         .map((node) => stepResults(node, catalog.data, (type) => answered.data?.[type] ?? []))
@@ -91,7 +90,6 @@ export function StepScopeProvider({
     record.reload,
     recordType,
     start,
-    startedFor,
   ]);
 
   return <StepScopeContext.Provider value={scope}>{children}</StepScopeContext.Provider>;

@@ -247,7 +247,6 @@ export function WorkflowDesigner({
                   setTags(withRecordType(tags, entityType));
                   setDirty(true);
                 }}
-                onLookUp={() => canvas.lookUpRecord(manualRecordType)}
                 onReplace={() => canvas.replaceStep(selected.id)}
                 called={{ workflowId: doc.id, unsaved: dirty, saved }}
                 onChange={(patch) => {

@@ -223,10 +223,20 @@ describe('ConditionFields', () => {
     cleanup();
     openStep(step('if', 'condition', {}), {
       before: [step('start', 'trigger', { event: 'manual' })],
-      startedFor: 'SalesOrder',
     });
-    expect(
-      screen.getByText(/a step before this one has to look it up: the first step offers to add it/),
-    ).toBeTruthy();
+    expect(screen.getByText(/This workflow starts without a record/)).toBeTruthy();
+  });
+
+  it('reads the record somebody starts the workflow for', () => {
+    const { current } = openStep(
+      step('if', 'condition', { expression: 'total * 0.1 > deposit ' }),
+      {
+        before: [step('start', 'trigger', { event: 'manual' })],
+        startedFor: 'SalesOrder',
+      },
+    );
+    press('Insert a field into Condition as text');
+    choose('Field to insert into Condition as text', /^Status/);
+    expect(current().expression).toBe('total * 0.1 > deposit status');
   });
 });

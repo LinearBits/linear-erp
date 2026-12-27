@@ -11,7 +11,6 @@ import type { ReadableValues } from './valueChoices';
 
 const VALUES: ReadableValues = {
   recordType: 'SalesOrder',
-  startedFor: '',
   fields: [
     { name: 'id', label: 'ID', kind: 'text' },
     { name: 'order_number', label: 'Order number', kind: 'text' },
@@ -58,26 +57,6 @@ describe('valueChoices', () => {
     const some = { name: 'a', label: 'A', kind: 'record' } as const;
     expect(fits(some, { kind: 'record', record: 'Customer' })).toBe(true);
     expect(fits({ ...some, record: 'Vendor' }, { kind: 'record' })).toBe(true);
-  });
-
-  it('offers the record a run is started for where it can stand', () => {
-    const started: ReadableValues = {
-      recordType: '',
-      fields: [],
-      startedFor: 'Invoice',
-      results: [],
-    };
-    const offered = (target?: Parameters<typeof valueChoices>[1]) =>
-      valueChoices(started, target).map(({ value, label }) => [value, label]);
-    const itself = [['{{env.entityId}}', 'The invoice it is started for']];
-    const named = [['{{env.entityName}}', 'Name or number of the invoice']];
-    expect(offered({ kind: 'record', record: 'Invoice' })).toEqual(itself);
-    expect(offered({ kind: 'record' })).toEqual(itself);
-    expect(offered({ kind: 'record', record: 'Customer' })).toEqual([]);
-    expect(offered({ kind: 'text' })).toEqual(named);
-    expect(offered()).toEqual(named);
-    expect(offered({ kind: 'number' })).toEqual([]);
-    expect(valueChoices({ ...started, startedFor: '' })).toEqual([]);
   });
 
   it('offers a record itself where one of its type is asked for', () => {

@@ -1,5 +1,5 @@
 import { useMemo } from 'react';
-import { Btn, Field, Hint, TextInput } from '@linearbits/sdk/ui';
+import { Field, Hint, TextInput } from '@linearbits/sdk/ui';
 import { fetchRulePlaces, sameRecordType } from '@erp/components/automationIndex';
 import { LoadFailed } from '@erp/components/CommerceBlocks';
 import { useModuleTitle } from '@erp/components/registryContext';
@@ -38,8 +38,6 @@ export interface StartFieldsProps {
   /** The kind of record a workflow started by hand is for; it is kept with the workflow, not in the step. */
   readonly manualRecordType: string;
   readonly onManualRecordType: (entityType: string) => void;
-  /** Adds the step that looks up the record a person starts it for; absent once one does. */
-  readonly onLookUp?: (() => void) | undefined;
   /** What another system calls; absent while the workflow is not stored. */
   readonly called?: (CalledWorkflow & { readonly stepId: string }) | undefined;
 }
@@ -54,40 +52,26 @@ const FIRST_OF: Readonly<Record<StartKind, StartSettings>> = {
 
 export const PLACES_KEY = 'workflow:rule-places';
 
-/** What a workflow started by hand is for, and the step its other steps read the record from. */
+/** What a workflow started by hand is for. */
 function ManualStart({
   manualRecordType,
   onManualRecordType,
-  onLookUp,
-}: Omit<StartFieldsProps, 'start' | 'onStart' | 'called'>) {
+}: Pick<StartFieldsProps, 'manualRecordType' | 'onManualRecordType'>) {
   const noun = manualRecordType && entityNoun(manualRecordType);
   return (
-    <>
-      <EntityTypePicker
-        label="For which kind of record"
-        value={manualRecordType}
-        capability="any"
-        allowEmpty
-        emptyLabel="Without a record"
-        hint={
-          noun
-            ? `People start it from the automations of a certain ${noun}.`
-            : 'People start it from the list of workflows.'
-        }
-        onValue={onManualRecordType}
-      />
-      {noun && onLookUp && (
-        <>
-          <Hint>
-            The run knows which {noun} it is for. To use the fields of the {noun}, a step has to
-            look it up first.
-          </Hint>
-          <Btn variant="ghost" onClick={onLookUp}>
-            Add that step
-          </Btn>
-        </>
-      )}
-    </>
+    <EntityTypePicker
+      label="For which kind of record"
+      value={manualRecordType}
+      capability="any"
+      allowEmpty
+      emptyLabel="Without a record"
+      hint={
+        noun
+          ? `People start it from the automations of a certain ${noun}. The steps can use the fields of that ${noun}.`
+          : 'People start it from the list of workflows.'
+      }
+      onValue={onManualRecordType}
+    />
   );
 }
 
@@ -220,7 +204,7 @@ function EventStart({ start, onStart }: Pick<StartFieldsProps, 'start' | 'onStar
 
 /** How a workflow starts: a record that changes, an event of an app, a schedule, a person or another system. */
 export function StartFields(props: StartFieldsProps) {
-  const { start, onStart, manualRecordType, onManualRecordType, onLookUp, called } = props;
+  const { start, onStart, manualRecordType, onManualRecordType, called } = props;
   const catalog = useAutomationCatalog();
   const kind = startKindOf(start.event);
   /** Another way to start keeps the kind of record the workflow is about. */
@@ -253,11 +237,7 @@ export function StartFields(props: StartFieldsProps) {
       {kind === 'event' && <EventStart start={start} onStart={onStart} />}
       {kind === 'schedule' && <ScheduleFields start={start} onStart={onStart} />}
       {kind === 'manual' && (
-        <ManualStart
-          manualRecordType={manualRecordType}
-          onManualRecordType={onManualRecordType}
-          onLookUp={onLookUp}
-        />
+        <ManualStart manualRecordType={manualRecordType} onManualRecordType={onManualRecordType} />
       )}
       {kind === 'webhook' &&
         (called ? (

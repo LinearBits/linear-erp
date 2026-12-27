@@ -14,6 +14,7 @@ import { canRemove, connect, removeNode, replaceNode } from './graphEdit';
 import { STEP_NODE_TYPES, type StepCard } from './GraphNodes';
 import { EMPTY_PATH, type TracePath, type TraceStep } from './trace';
 import type { StepProblem } from './treeProblems';
+import '../components/canvas.css';
 
 const FLOW_STYLE = { width: '100%', height: '100%' } as const;
 const PRO_OPTIONS = { hideAttribution: true } as const;
@@ -139,7 +140,7 @@ export function TreeCanvas({
     >
       <ReactFlow<StepCard, Edge>
         style={FLOW_STYLE}
-        className="algo-canvas h-full w-full"
+        className="erp-canvas h-full w-full"
         nodes={nodes}
         edges={edges}
         nodeTypes={STEP_NODE_TYPES}

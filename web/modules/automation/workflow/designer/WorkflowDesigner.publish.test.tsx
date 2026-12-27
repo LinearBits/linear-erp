@@ -741,17 +741,13 @@ describe('a workflow another system calls', () => {
 });
 
 describe('a workflow somebody starts for a record', () => {
-  it('keeps the kind of record with the workflow and adds the step that looks it up', async () => {
+  it('keeps the kind of record with the workflow while people start it', async () => {
     on('PUT /workflows/w1', (body) => ({ ...DOC, ...body, updatedAt: 'v2' }));
     await open(
       { ...graphOf({ event: 'manual' }), tags: ['vip', 'entity:SalesOrder'] },
       '?step=start',
     );
-    await press('Add that step');
-    expect(screen.getByRole('list', { name: 'Steps on the canvas' }).textContent).toContain(
-      'Look up the sales order',
-    );
-    expect(screen.queryByRole('button', { name: 'Add that step' })).toBeNull();
+    expect(screen.getByLabelText('For which kind of record')).toHaveProperty('value', 'SalesOrder');
     fireEvent.change(screen.getByLabelText('Starts'), { target: { value: 'schedule' } });
     await press('Save draft');
     // It is about no kind of record any more; the other tags stay.

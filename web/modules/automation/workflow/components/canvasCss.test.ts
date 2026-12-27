@@ -52,9 +52,12 @@ describe('the look of a canvas on an ERP page', () => {
     expect(css).toMatch(/__edge:is\(\.selected, :focus-visible\)[^{]*\{\s*stroke: var\(--accent\)/);
   });
 
-  it('is what the workflow designer draws with', () => {
-    const canvas = read('../designer/DesignerCanvas.tsx');
-    expect(canvas).toContain("import '../components/canvas.css';");
-    expect(canvas).toContain('className="erp-canvas ');
-  });
+  it.each(['../designer/DesignerCanvas.tsx', '../decision-graph/TreeCanvas.tsx'])(
+    'is what %s draws with',
+    (path) => {
+      const canvas = read(path);
+      expect(canvas).toContain("import '../components/canvas.css';");
+      expect(canvas).toContain('className="erp-canvas ');
+    },
+  );
 });

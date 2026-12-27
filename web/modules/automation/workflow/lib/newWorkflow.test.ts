@@ -18,13 +18,9 @@ describe('a new workflow', () => {
     expect(tags).toEqual([]);
   });
 
-  it('looks up the record people start it for, and is linked to that kind of record', () => {
+  it('is linked to the kind of record people start it for', () => {
     const { graph, tags } = newWorkflow({ event: 'manual' }, 'Customer');
-    expect(graph.nodes.map((node) => node.type)).toEqual([
-      'receive-scheduled-trigger',
-      'erp-find-entity',
-    ]);
-    expect(graph.edges).toHaveLength(1);
+    expect(graph.nodes.map((node) => node.type)).toEqual(['receive-scheduled-trigger']);
     expect(tags).toEqual(['entity:Customer']);
   });
 

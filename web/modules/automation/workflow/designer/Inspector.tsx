@@ -3,7 +3,6 @@ import { Trash2Icon, TriangleAlertIcon, XIcon } from 'lucide-react';
 import { Btn, chromeText, cn, Field, focusRing, RADIUS_CTRL, TextInput } from '@linearbits/sdk/ui';
 import { KIND_TITLES } from '../lib/graph';
 import type { PublicationWords } from '../lib/publication';
-import { looksUpRecord } from '../lib/startRecord';
 import type { WorkflowEdge, WorkflowNode } from '../lib/types';
 import type { WorkflowIssue } from '../lib/workflowApi';
 import { Alert } from '../components/Alert';
@@ -107,7 +106,6 @@ export function StepInspector({
   onReplace,
   manualRecordType,
   onManualRecordType,
-  onLookUp,
   called,
   onPointExit,
   onDelete,
@@ -174,7 +172,6 @@ export function StepInspector({
             onChange={onChange}
             manualRecordType={manualRecordType}
             onManualRecordType={onManualRecordType}
-            onLookUp={editable && !looksUpRecord(nodes) ? onLookUp : undefined}
             onReplace={editable ? onReplace : undefined}
             called={called}
           />

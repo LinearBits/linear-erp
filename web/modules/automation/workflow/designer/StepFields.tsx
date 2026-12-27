@@ -128,8 +128,6 @@ export interface KindFieldsProps {
   /** The kind of record a workflow started by hand is for. */
   readonly manualRecordType: string;
   readonly onManualRecordType: (entityType: string) => void;
-  /** Adds the step that looks up the record a person starts it for; absent once one does. */
-  readonly onLookUp?: (() => void) | undefined;
   /** Puts an action in the place of a step no editor covers. */
   readonly onReplace?: (() => void) | undefined;
   /** The stored workflow, for a start by another system. */
@@ -141,7 +139,6 @@ function SettingsOfKind({
   onChange,
   manualRecordType,
   onManualRecordType,
-  onLookUp,
   onReplace,
   called,
 }: KindFieldsProps) {
@@ -154,7 +151,6 @@ function SettingsOfKind({
           onStart={onChange}
           manualRecordType={manualRecordType}
           onManualRecordType={onManualRecordType}
-          onLookUp={onLookUp}
           called={called && { ...called, stepId: node.id }}
         />
       );

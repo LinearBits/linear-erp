@@ -207,14 +207,12 @@ export function openStep(
   {
     before = [ORDER_CREATED],
     startedFor = '',
-    onLookUp,
     onReplace,
     called,
   }: {
     readonly before?: readonly WorkflowNode[];
     /** The kind of record a workflow started by hand is for. */
     readonly startedFor?: string;
-    readonly onLookUp?: (() => void) | undefined;
     readonly onReplace?: (() => void) | undefined;
     readonly called?: CalledWorkflow;
   } = {},
@@ -242,7 +240,6 @@ export function openStep(
           onChange={(patch) => setNow((was) => ({ ...was, data: { ...was.data, ...patch } }))}
           manualRecordType={now.startedFor}
           onManualRecordType={(type) => setNow((was) => ({ ...was, startedFor: type }))}
-          onLookUp={onLookUp}
           onReplace={onReplace}
           called={called}
         />

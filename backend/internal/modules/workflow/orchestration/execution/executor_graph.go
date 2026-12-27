@@ -156,7 +156,7 @@ func (g graphIndex) evalContext(nodeID string, outputs map[string]map[string]any
 		}
 	}
 	ctx.Workflow, ctx.Execution = meta.workflow, meta.execution
-	return withRunTenant(ctx, env).InZone(envTimezone(env))
+	return withRunRecord(withRunTenant(ctx, env), env).InZone(envTimezone(env))
 }
 
 // skipReason says why a node must not run ("" when it runs), given the edges

@@ -128,20 +128,14 @@ describe('StartFields', () => {
     expect(current().event).toBe('invoice.voided');
   });
 
-  it('keeps the kind of record when somebody is to start it, and offers to look it up', () => {
-    const onLookUp = vi.fn();
-    const { current, startedFor } = open(
-      { event: 'entity.created', entityType: 'SalesOrder' },
-      { onLookUp },
-    );
+  it('keeps the kind of record when somebody is to start it', () => {
+    const { current, startedFor } = open({ event: 'entity.created', entityType: 'SalesOrder' });
     set('Starts', 'manual');
     expect(current().event).toBe('manual');
     expect(startedFor()).toBe('SalesOrder');
     expect(
-      screen.getByText('People start it from the automations of a certain sales order.'),
+      screen.getByText(/^People start it from the automations of a certain sales order\./),
     ).toBeTruthy();
-    fireEvent.click(screen.getByRole('button', { name: 'Add that step' }));
-    expect(onLookUp).toHaveBeenCalledTimes(1);
     set('Starts', 'record');
     expect(current()).toMatchObject({ event: 'entity.created', entityType: 'SalesOrder' });
     expect(startedFor()).toBe('');

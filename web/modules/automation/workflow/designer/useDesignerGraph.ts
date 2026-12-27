@@ -16,7 +16,6 @@ import { layoutIdeaGraph } from '@/lib/canvas/ideaBoardLayout';
 import { defaultActionParams, getAction } from '../lib/actions';
 import { createWorkflowNode, KIND_TITLES } from '../lib/graph';
 import { connectionRejection, pointExit } from '../lib/graphConnections';
-import { withRecordLookup } from '../lib/startRecord';
 import type { WorkflowEdge, WorkflowGraph, WorkflowNode, WorkflowNodeData } from '../lib/types';
 import {
   freeSpot,
@@ -235,20 +234,6 @@ export function useDesignerGraph(initial: WorkflowGraph) {
     [pushHistory],
   );
 
-  /** Adds the step that looks up the record a person starts the workflow for, right after the start. */
-  const lookUpRecord = useCallback(
-    (entityType: string) => {
-      pushHistory();
-      const { nodes: current, edges: links } = graphRef.current;
-      const next = withRecordLookup(current, links, entityType, nextEdgeId);
-      setNodes(next.nodes);
-      setEdges(next.edges);
-      setDirty(true);
-      announce('A step that looks up the record is added after the start.');
-    },
-    [pushHistory],
-  );
-
   const pointNodeExit = useCallback(
     (source: string, port: string | null, target: string | null) => {
       const { nodes: currentNodes, edges: currentEdges } = graphRef.current;
@@ -389,7 +374,6 @@ export function useDesignerGraph(initial: WorkflowGraph) {
     select,
     updateNode,
     replaceStep,
-    lookUpRecord,
     pointNodeExit,
     focusStep,
     deleteNode,
