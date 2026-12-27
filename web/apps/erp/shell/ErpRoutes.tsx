@@ -50,6 +50,7 @@ function NotFound() {
   return (
     <div className="flex flex-1 items-center justify-center p-8">
       <EmptyState
+        titleAs="h1"
         icon={<SearchXIcon />}
         title="This ERP page does not exist"
         action={
@@ -114,6 +115,7 @@ export function AccessGuard({ module, page, permission, backendModules, children
     return (
       <div className="flex flex-1 items-center justify-center p-8">
         <EmptyState
+          titleAs="h1"
           icon={<Building2Icon />}
           title={`Company ERP workspace required for ${module.title}`}
           hint="Switch to a company workspace or ask its owner to invite you."
@@ -130,6 +132,7 @@ export function AccessGuard({ module, page, permission, backendModules, children
     return (
       <div className="flex flex-1 items-center justify-center p-8">
         <EmptyState
+          titleAs="h1"
           icon={<LockIcon />}
           title={`${page.title} is unavailable`}
           hint="This screen is disabled or requires additional account permissions."
@@ -141,6 +144,7 @@ export function AccessGuard({ module, page, permission, backendModules, children
     return (
       <div className="flex flex-1 items-center justify-center p-8">
         <EmptyState
+          titleAs="h1"
           icon={<LockIcon />}
           title={`${module.title} is unavailable`}
           hint="This module is currently turned off or restricted."
@@ -161,6 +165,7 @@ export function AccessGuard({ module, page, permission, backendModules, children
     return (
       <div className="flex flex-1 items-center justify-center p-8">
         <EmptyState
+          titleAs="h1"
           icon={<PlugZapIcon />}
           title="This workspace could not be loaded"
           hint={bootstrap.error}
@@ -178,6 +183,7 @@ export function AccessGuard({ module, page, permission, backendModules, children
     return (
       <div className="flex flex-1 items-center justify-center p-8">
         <EmptyState
+          titleAs="h1"
           icon={<PlugZapIcon />}
           title={`${module.title} · App disabled`}
           hint={
@@ -397,6 +403,7 @@ function RouteError() {
   return (
     <div className="flex flex-1 items-center justify-center p-8">
       <EmptyState
+        titleAs="h1"
         title="This page hit an error"
         hint="Reload to try again, or go back to your modules. The rest of the ERP keeps working."
         action={
