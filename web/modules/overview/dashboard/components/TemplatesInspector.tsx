@@ -1,6 +1,15 @@
 import { useId, useMemo, useRef, useState, type FormEvent } from 'react';
 import { LayoutDashboardIcon } from 'lucide-react';
-import { Btn, Chip, chromeText, cn, EmptyState, TextInput, useToast } from '@linearbits/sdk/ui';
+import {
+  Btn,
+  Chip,
+  chromeText,
+  cn,
+  EmptyState,
+  Skeleton,
+  TextInput,
+  useToast,
+} from '@linearbits/sdk/ui';
 import { LoadFailed as LoadFailedRow } from '@erp/components/CommerceBlocks';
 import { LoadFailed } from '@erp/components/HubParts';
 import { ErpStack } from '@erp/components/PageKit';
@@ -69,7 +78,8 @@ export function TemplatesInspector({
   readonly companyId: string | undefined;
   readonly dashboardKey: string;
   readonly canConfigure: boolean;
-  readonly templates: readonly DashboardTemplateRecord[];
+  /** Undefined until they load. */
+  readonly templates: readonly DashboardTemplateRecord[] | undefined;
   /** Why the saved templates could not be read. */
   readonly error: string | null;
   readonly onRetry: () => void;
@@ -103,7 +113,7 @@ export function TemplatesInspector({
   );
   const templateChoices = [
     { value: NEW_TEMPLATE, label: 'Create role-specific template' },
-    ...templates
+    ...(templates ?? [])
       .filter((t) => (t.company_id ?? '') === (companyId ?? ''))
       .map((t) => ({ value: t.id, label: t.label })),
   ];
@@ -127,7 +137,10 @@ export function TemplatesInspector({
       invalidateErpResources('dashboard:designer:templates:');
       labelRef.current?.focus();
     } catch (err) {
-      toast.push(err instanceof Error ? err.message : 'Failed to save template', 'error');
+      toast.push(
+        err instanceof Error ? err.message : 'Could not save the template. Try again.',
+        'error',
+      );
     } finally {
       setBusy(null);
     }
@@ -139,7 +152,7 @@ export function TemplatesInspector({
     try {
       const chosenTemplate =
         assignTemplateId !== NEW_TEMPLATE
-          ? templates.find((t) => t.id === assignTemplateId)
+          ? templates?.find((t) => t.id === assignTemplateId)
           : undefined;
       await assignRemoteDashboardToRole({
         tenant_id: tenantId,
@@ -152,7 +165,10 @@ export function TemplatesInspector({
       toast.push('Default dashboard assigned to role', 'success');
       invalidateErpResources('dashboard:designer:templates:');
     } catch (err) {
-      toast.push(err instanceof Error ? err.message : 'Failed to assign dashboard', 'error');
+      toast.push(
+        err instanceof Error ? err.message : 'Could not assign the dashboard. Try again.',
+        'error',
+      );
     } finally {
       setBusy(null);
     }
@@ -163,18 +179,22 @@ export function TemplatesInspector({
       <ErpStack as="section" tight aria-labelledby={templatesId}>
         <h3 id={templatesId} className={HEADING}>
           Saved templates
-          <span className="erp-section__count rounded-full px-1.5 text-[0.68rem] leading-4 font-medium tabular-nums">
-            {formatCount(templates.length)}
-          </span>
+          {templates && (
+            <span className="erp-section__count rounded-full px-1.5 text-[0.68rem] leading-4 font-medium tabular-nums">
+              {formatCount(templates.length)}
+            </span>
+          )}
         </h3>
         {error ? (
           <LoadFailed title="Could not load the templates" error={error} onRetry={onRetry} bare />
+        ) : !templates ? (
+          <Skeleton className="h-16 w-full" ariaLabel="Loading the templates" />
         ) : templates.length === 0 ? (
           <EmptyState
             className="py-4"
             icon={<LayoutDashboardIcon />}
             title="No templates saved yet"
-            hint="Name a template below to capture layout configuration for this surface."
+            hint="Name one below to save this dashboard’s layout."
           />
         ) : (
           <ul className="divide-y divide-edge rounded-[var(--radius)] border border-edge">
@@ -188,7 +208,7 @@ export function TemplatesInspector({
                   <div className="min-w-0">
                     <p className="truncate font-medium text-ink">{tpl.label}</p>
                     <p className={cn(chromeText.xs, 'text-ink3')}>
-                      {tpl.company_id ? 'Company scoped' : 'Workspace-wide'}
+                      {tpl.company_id ? 'This company only' : 'Every company'}
                       {roleName ? ` · Role: ${roleName}` : ''}
                     </p>
                   </div>
@@ -240,8 +260,7 @@ export function TemplatesInspector({
         </h3>
         {!canConfigure ? (
           <p className={cn(chromeText.sm, 'text-ink3')}>
-            Requires <code className="font-mono">settings:configure</code> permission to assign role
-            defaults.
+            Your role cannot set defaults for other roles. Ask a workspace admin.
           </p>
         ) : (
           <>

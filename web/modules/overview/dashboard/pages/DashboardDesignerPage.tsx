@@ -129,7 +129,10 @@ export default function DashboardDesignerPage() {
       focusPoolAfterRemove.current = true;
       invalidateErpResources('dashboard:designer:pool:');
     } catch (err) {
-      toast.push(err instanceof Error ? err.message : 'Failed to remove widget', 'error');
+      toast.push(
+        err instanceof Error ? err.message : 'Could not remove the widget. Try again.',
+        'error',
+      );
     } finally {
       setDeletingId(null);
       setRemoving(null);
@@ -276,7 +279,7 @@ export default function DashboardDesignerPage() {
               companyId={companyId}
               dashboardKey={dashboardKey}
               canConfigure={canConfigure}
-              templates={templateList}
+              templates={templates.data}
               error={templates.error}
               onRetry={templates.reload}
               drafts={templateDrafts}

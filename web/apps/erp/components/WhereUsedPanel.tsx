@@ -2,6 +2,7 @@ import { ArrowUpRightIcon, WorkflowIcon } from 'lucide-react';
 import { Chip, chromeText, cn, RADIUS_CTRL } from '@linearbits/sdk/ui';
 import { useErpResource } from '@erp-platform/api/useErpResource';
 import { ButtonLink } from '@erp/components/ButtonLink';
+import { LoadFailed } from '@erp/components/CommerceBlocks';
 import { erpModulePath } from '@erp/erpPaths';
 import { dependenciesKey, fetchDependencies, type DependencyKind } from '@erp/hooks/automationSync';
 
@@ -59,11 +60,11 @@ export function WhereUsedPanel({
         <p className={cn(chromeText.xs, 'text-ink3')}>Checking references…</p>
       )}
       {impact.error && (
-        <p className={cn(chromeText.xs, 'text-ink3')}>Could not load dependency list.</p>
+        <LoadFailed quiet what="what uses this" error={impact.error} onRetry={impact.reload} />
       )}
       {impact.data && workflows.length === 0 && (
         <p className={cn(chromeText.xs, 'text-ink3')}>
-          No workflows reference this {kind.replace('_', ' ')} yet.
+          No workflows use this {kind.replace('_', ' ')} yet.
         </p>
       )}
       {workflows.length > 0 && (
