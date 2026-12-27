@@ -3,6 +3,7 @@ package service
 import (
 	"context"
 	"reflect"
+	"strconv"
 	"strings"
 	"testing"
 
@@ -101,5 +102,29 @@ func TestCreateLeaveRequest_BuiltInPolicyWhenNoRuleRuns(t *testing.T) {
 	row, _ := repo.Get(ctx, "LeaveRequest", created.ID)
 	if payload, _ := row["raw_payload"].(map[string]any); payload["deduct_pay"] != false || payload["logic_applied"] != nil {
 		t.Fatalf("raw_payload = %v, want deduct_pay false and no decisions", row["raw_payload"])
+	}
+}
+
+// Approval draws each calendar year's days from that year's balance, so a
+// request over New Year that one year cannot cover is refused when it is made,
+// although both years together could.
+func TestCreateLeaveRequest_EachYearCoversItsOwnDays(t *testing.T) {
+	repo := leavePolicyRepo()
+	for year, left := range map[int]float64{2026: 0, 2027: 21} {
+		repo.Seed("LeaveBalance", map[string]any{
+			"id": "lb" + strconv.Itoa(year), "tenant_id": "tenant-test", "company_id": "company-test",
+			"employee_id": "e1", "leave_type_id": "annual", "year": year, "balance": left, "used_days": 21 - left,
+		})
+	}
+	svc := newLeaveTestService(repo)
+	ctx := testutil.AdminContext(t)
+	runner.Register(&leavePolicyExecutor{output: map[string]any{"allowed": true}})
+	t.Cleanup(func() { runner.Register(nil) })
+	req := types.CreateLeaveRequest{EmployeeID: "e1", LeaveTypeID: "annual", StartDate: day(2026, 12, 28), EndDate: day(2027, 1, 7)}
+	if _, err := svc.PreviewLeaveRequest(ctx, req); err == nil || !strings.Contains(err.Error(), "in 2026") {
+		t.Fatalf("preview: err = %v, want the 2026 balance to refuse it", err)
+	}
+	if _, err := svc.CreateLeaveRequest(ctx, req); err == nil || !strings.Contains(err.Error(), "in 2026") {
+		t.Fatalf("request: err = %v, want the 2026 balance to refuse it", err)
 	}
 }
