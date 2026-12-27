@@ -329,6 +329,10 @@ export const approvalChainPath = (id: string): string =>
 export const newApprovalChainPath = (): string =>
   `${erpModulePath('workflow', 'approval-chains')}?new=1`;
 
+/** One app on the page that shows what happens by itself in every app. */
+export const connectionsPath = (app: string): string =>
+  `${erpModulePath('workflow', 'connections')}?${new URLSearchParams({ app }).toString()}`;
+
 /**
  * A business rule the company published that decided part of a record, as
  * the record stores it (`raw_payload.logic_applied`): the rule, the tier its

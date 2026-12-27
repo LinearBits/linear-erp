@@ -127,6 +127,9 @@ describe('ModuleAutomationPanel', () => {
       'QuotationsNo rules yetOpen',
       'Sales orders2 rules, 1 of your ownOpen',
     ]);
+    expect(screen.getByRole('link', { name: 'Show in Connections' }).getAttribute('href')).toBe(
+      '/erp/workflow/connections?app=sales',
+    );
   });
 
   it('opens what acts on one kind of record', async () => {

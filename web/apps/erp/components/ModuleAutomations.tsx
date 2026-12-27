@@ -1,5 +1,5 @@
 import { useMemo, useState } from 'react';
-import { ChevronRightIcon, WorkflowIcon } from 'lucide-react';
+import { CableIcon, ChevronRightIcon, WorkflowIcon } from 'lucide-react';
 import { moduleBackendCodes } from '@linearbits/sdk';
 import { Btn } from '@linearbits/sdk/ui';
 import {
@@ -14,6 +14,7 @@ import { useErpResource } from '@erp-platform/api/useErpResource';
 import type { AutomationAccess } from './automationAccess';
 import {
   APPROVED_RECORDS,
+  connectionsPath,
   fetchApprovalChains,
   fetchRuleIndex,
   fetchRulePlaces,
@@ -245,6 +246,18 @@ export function ModuleAutomations({
           </>
         )}
       </AutomationSection>
+      {access.workflows && (
+        <div>
+          <ButtonLink
+            size="sm"
+            variant="quiet"
+            to={connectionsPath(codes[0] ?? moduleId)}
+            icon={<CableIcon className="size-3.5" aria-hidden="true" />}
+          >
+            Show in Connections
+          </ButtonLink>
+        </div>
+      )}
       {opened && <AutomationsSheet entity={opened} onClose={() => setOpened(null)} />}
     </div>
   );
