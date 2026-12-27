@@ -14,7 +14,6 @@ import (
 	"github.com/LinearBits/linear-erp/internal/platform/db"
 	apperr "github.com/LinearBits/linear-erp/internal/platform/errors"
 	"github.com/LinearBits/linear-erp/internal/platform/logging"
-	"github.com/LinearBits/linear-erp/internal/platform/plugincaps"
 	"github.com/LinearBits/linear-erp/internal/platform/tenant"
 )
 
@@ -185,28 +184,30 @@ func (s *Service) RetryRefundJob(ctx context.Context, id string) (*RefundJob, er
 // died runs out and can be taken again.
 func (s *Service) claimRefundJob(ctx context.Context, id string, dueOnly bool) (*RefundJob, error) {
 	scope := tenant.FromContext(ctx)
+	s.mu.RLock()
+	givenBack := s.refundJobGivenBack
+	s.mu.RUnlock()
 	var job *RefundJob
 	err := s.tx.WithTx(ctx, func(ctx context.Context, _ db.Tx) error {
-		job = nil
-		// A server of an older version marks a return's refund as given back by
-		// hand without ending its card refund.
-		ended, err := db.Querier(ctx, s.pool).Exec(ctx, `UPDATE online_payment_refund_jobs j
-			SET status = 'cancelled', due_at = NULL, updated_at = now()
-			WHERE j.tenant_id = $1 AND j.company_id = $2 AND j.id = $3 AND j.provider_refund_id = ''
-				AND (j.status IN ('pending', 'failed') OR (j.status = 'running' AND j.due_at <= now()))
-				AND EXISTS (SELECT 1 FROM payments p WHERE p.tenant_id = j.tenant_id AND p.company_id = j.company_id
-					AND p.reference_type = 'sale' AND p.reference_id = j.sale_id AND p.payment_method = $4
-					AND p.refund_status = 'manual' AND p.raw_payload ->> 'return_id' = j.return_id)`,
-			scope.TenantID, scope.CompanyID, id, plugincaps.PrepaidOrderTender)
-		if err != nil || ended.RowsAffected() > 0 {
-			return err
-		}
+		var err error
 		job, err = scanRefundJob(db.Querier(ctx, s.pool).QueryRow(ctx, `UPDATE online_payment_refund_jobs
 			SET status = 'running', attempts = attempts + 1, due_at = now() + $4::interval, updated_at = now()
 			WHERE tenant_id = $1 AND company_id = $2 AND id = $3
 				AND (status IN ('pending', 'failed') OR (status = 'running' AND due_at <= now()))
 				AND (NOT $5::boolean OR due_at <= now())
 			RETURNING `+refundJobColumns, scope.TenantID, scope.CompanyID, id, refundJobClaim, dueOnly))
+		if err != nil || job == nil || givenBack == nil || job.ProviderRefundID != "" {
+			return err
+		}
+		// Marking a refund given back ends its job, but a server of an older
+		// version does not do that.
+		over, err := givenBack(ctx, *job)
+		if err != nil || !over {
+			return err
+		}
+		job = nil
+		_, err = db.Querier(ctx, s.pool).Exec(ctx, `UPDATE online_payment_refund_jobs SET status = 'cancelled', due_at = NULL
+			WHERE tenant_id = $1 AND company_id = $2 AND id = $3`, scope.TenantID, scope.CompanyID, id)
 		return err
 	})
 	if err != nil {
@@ -224,6 +225,18 @@ func (s *Service) OnRefundJobDone(fn func(context.Context, RefundJob, Refunded) 
 	}
 	s.mu.Lock()
 	s.refundJobDone = fn
+	s.mu.Unlock()
+}
+
+// RefundJobGivenBack registers what tells whether the money of a queued refund
+// was given back by hand already. It is asked in the transaction that takes the
+// job.
+func (s *Service) RefundJobGivenBack(fn func(context.Context, RefundJob) (bool, error)) {
+	if s == nil {
+		return
+	}
+	s.mu.Lock()
+	s.refundJobGivenBack = fn
 	s.mu.Unlock()
 }
 

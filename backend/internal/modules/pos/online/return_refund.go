@@ -4,6 +4,8 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"maps"
+	"slices"
 	"strings"
 
 	"github.com/jackc/pgx/v5"
@@ -111,27 +113,13 @@ func (s *Service) settleReturnRefundPayment(ctx context.Context, job onlinepay.R
 	if job.SaleID == "" || job.ReturnID == "" || s.deps.CRUD == nil {
 		return 0, nil
 	}
-	scope := tenant.FromContext(ctx)
 	now := s.deps.Now(ctx)
-	rows, _, err := s.deps.CRUD.List(ctx, "Payment", map[string]any{
-		"tenant_id":      scope.TenantID,
-		"company_id":     scope.CompanyID,
-		"reference_type": "sale",
-		"reference_id":   job.SaleID,
-		"payment_method": plugincaps.PrepaidOrderTender,
-		"status":         "pending",
-		"__skip_total":   true,
-		"__fields":       []string{"id", "raw_payload", "void_reason"},
-	}, 50, 0)
+	rows, err := s.returnRefundPayments(ctx, job, map[string]any{"status": "pending"})
 	if err != nil {
-		return 0, fmt.Errorf("find pending prepaid return refund payment: %w", err)
+		return 0, err
 	}
 	settled := 0
 	for _, row := range rows {
-		raw, _ := row["raw_payload"].(map[string]any)
-		if raw == nil || strings.TrimSpace(conv.AsString(raw["return_id"])) != job.ReturnID {
-			continue
-		}
 		notes := strings.TrimSpace(crud.Stringify(row["void_reason"]))
 		line := "Refunded automatically to card"
 		if back.ProviderRefundID != "" {
@@ -156,4 +144,38 @@ func (s *Service) settleReturnRefundPayment(ctx context.Context, job onlinepay.R
 		settled++
 	}
 	return settled, nil
+}
+
+// returnRefundPayments are the payments of the return a job refunds that match
+// also.
+func (s *Service) returnRefundPayments(ctx context.Context, job onlinepay.RefundJob, also map[string]any) ([]map[string]any, error) {
+	scope := tenant.FromContext(ctx)
+	filter := map[string]any{
+		"tenant_id":      scope.TenantID,
+		"company_id":     scope.CompanyID,
+		"reference_type": "sale",
+		"reference_id":   job.SaleID,
+		"payment_method": plugincaps.PrepaidOrderTender,
+		"__skip_total":   true,
+		"__fields":       []string{"id", "raw_payload", "void_reason"},
+	}
+	maps.Copy(filter, also)
+	rows, _, err := s.deps.CRUD.List(ctx, "Payment", filter, 50, 0)
+	if err != nil {
+		return nil, fmt.Errorf("find the prepaid refund payments of a return: %w", err)
+	}
+	return slices.DeleteFunc(rows, func(row map[string]any) bool {
+		raw, _ := row["raw_payload"].(map[string]any)
+		return strings.TrimSpace(conv.AsString(raw["return_id"])) != job.ReturnID
+	}), nil
+}
+
+// returnRefundGivenBack reports that staff gave the money of a return's queued
+// card refund back by hand.
+func (s *Service) returnRefundGivenBack(ctx context.Context, job onlinepay.RefundJob) (bool, error) {
+	if job.SaleID == "" || job.ReturnID == "" || s.deps.CRUD == nil {
+		return false, nil
+	}
+	rows, err := s.returnRefundPayments(ctx, job, map[string]any{"refund_status": "manual"})
+	return len(rows) > 0, err
 }

@@ -45,6 +45,9 @@ func newRefundQueue(t *testing.T) *refundQueue {
 	t.Helper()
 	q := &refundQueue{paidRestaurant: newPaidRestaurant(t, "online")}
 	q.flags["pos_returns"] = true
+	// The workspace is shared, and refunds other tests left open fill its list.
+	q.exec(`UPDATE payments SET status = 'completed', paid_at = now(), refund_status = 'manual'
+		WHERE tenant_id = $1 AND payment_method = 'prepaid_order' AND status = 'pending'`, q.tenantID)
 	deps := q.till.services.deps
 	deps.Registry.Register(plugincaps.CapSalesLookup, salesmodule.NewSalesLookupPort(q.till.services.crud, q.till.db))
 	deps.Registry.Register(plugincaps.CapSalesPolicy, salesmodule.NewPolicyPort())
@@ -211,8 +214,8 @@ func TestOnlineRefundJobsMigrationEndsThoseGivenBackByHand(t *testing.T) {
 	for _, statement := range []string{
 		`CREATE ROLE refund_jobs_migrator NOBYPASSRLS`,
 		`GRANT USAGE, CREATE ON SCHEMA erp TO refund_jobs_migrator`,
-		`ALTER TABLE erp.online_payment_refund_jobs OWNER TO refund_jobs_migrator`,
-		`ALTER TABLE erp.payments OWNER TO refund_jobs_migrator`,
+		`ALTER TABLE online_payment_refund_jobs OWNER TO refund_jobs_migrator`,
+		`ALTER TABLE payments OWNER TO refund_jobs_migrator`,
 		`SET LOCAL app.tenant_id = ''`,
 		`SET LOCAL ROLE refund_jobs_migrator`,
 		string(migration),
@@ -224,7 +227,7 @@ func TestOnlineRefundJobsMigrationEndsThoseGivenBackByHand(t *testing.T) {
 	}
 	for name, b := range jobs {
 		var got string
-		if err := tx.QueryRow(q.ctx, `SELECT status || ' due ' || (due_at IS NOT NULL) FROM erp.online_payment_refund_jobs WHERE id = $1`, b.job).Scan(&got); err != nil {
+		if err := tx.QueryRow(q.ctx, `SELECT status || ' due ' || (due_at IS NOT NULL) FROM online_payment_refund_jobs WHERE id = $1`, b.job).Scan(&got); err != nil {
 			t.Fatal(err)
 		}
 		if got != want[name] {
@@ -233,7 +236,7 @@ func TestOnlineRefundJobsMigrationEndsThoseGivenBackByHand(t *testing.T) {
 	}
 	var forced bool
 	if err := tx.QueryRow(q.ctx, `SELECT bool_and(relforcerowsecurity) FROM pg_class
-		WHERE oid IN ('erp.payments'::regclass, 'erp.online_payment_refund_jobs'::regclass)`).Scan(&forced); err != nil || !forced {
+		WHERE oid IN ('payments'::regclass, 'online_payment_refund_jobs'::regclass)`).Scan(&forced); err != nil || !forced {
 		t.Fatalf("row security is held for the owner again: %v, %v", forced, err)
 	}
 }
