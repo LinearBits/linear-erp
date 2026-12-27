@@ -67,7 +67,7 @@ func TestValidateGraphRefusesAnUnknownRecordType(t *testing.T) {
 		!strings.Contains(issue.Message, `"Unicorn"`) {
 		t.Fatalf("unknown record type issue = %+v (all: %+v)", issue, issues)
 	}
-	for _, recordType := range []string{"WorkflowValidateProbe", "workflowvalidateprobe", "", "{{ json.type }}"} {
+	for _, recordType := range []string{"WorkflowValidateProbe", "workflowvalidateprobe", "Attachment", "", "{{ json.type }}"} {
 		issues, _ := svc.ValidateGraph(context.Background(), []wftypes.Node{eventTriggerNode("entity.status_changed", recordType)}, nil)
 		if issueByCode(issues, wftypes.IssueUnknownRecordType) != nil {
 			t.Fatalf("record type %q was refused: %+v", recordType, issues)

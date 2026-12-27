@@ -24,6 +24,7 @@ import (
 	"github.com/LinearBits/linear-erp/internal/platform/approvalchain"
 	"github.com/LinearBits/linear-erp/internal/platform/entitypolicy"
 	"github.com/LinearBits/linear-erp/internal/platform/pluginkit"
+	"github.com/LinearBits/linear-erp/internal/platform/recordfields"
 	"github.com/LinearBits/linear-erp/internal/testutil"
 )
 
@@ -47,6 +48,29 @@ func TestFlowsPlatform(t *testing.T) {
 	t.Run("a report that is sent on a schedule", func(t *testing.T) { f.in(t).schedules() })
 	t.Run("a report nobody was sent", func(t *testing.T) { f.in(t).unsent(due) })
 	t.Run("somebody asks for their data", func(t *testing.T) { f.in(t).privacy() })
+	t.Run("the fields a workflow is offered are the ones it gets", func(t *testing.T) { f.in(t).offered() })
+}
+
+// offered compares the record types that only workflows know of with the events
+// this test caused.
+func (f platformFlow) offered() {
+	always := []string{"id", "tenant_id", "company_id", "entity_type", "entity_name", "_actor_id",
+		events.PayloadRecordChange, events.PayloadOldStatus, events.PayloadNewStatus}
+	for _, kept := range recordfields.Announced() {
+		carried := strings.Fields(f.text(`SELECT string_agg(DISTINCT field, ' ') FROM event_outbox, jsonb_object_keys(payload_json) AS field
+			WHERE tenant_id = $1 AND payload_json->>'entity_type' = $2`, f.tenantID, kept.Type))
+		carried = slices.DeleteFunc(carried, func(name string) bool { return slices.Contains(always, name) })
+		var offered []string
+		fields, _ := f.must("the fields of "+kept.Type, f.ask(http.MethodGet, f.first, f.automation("/record-fields/"+kept.Type), nil), http.StatusOK).data["fields"].([]any)
+		for _, field := range fields {
+			offered = append(offered, fmt.Sprint(field.(map[string]any)["name"]))
+		}
+		slices.Sort(carried)
+		slices.Sort(offered)
+		if !slices.Equal(carried, offered) {
+			f.t.Errorf("%s: a workflow is offered %q and gets %q", kept.Type, offered, carried)
+		}
+	}
 }
 
 // platformFlow is a shop that numbers its employees.

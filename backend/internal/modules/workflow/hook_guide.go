@@ -195,6 +195,9 @@ func (s *Service) hiddenFields(ctx context.Context, record string, fields []stri
 // RecordFields lists the fields of a record type a workflow or a rule can name,
 // for the person who asks.
 func (s *Service) RecordFields(ctx context.Context, entityType string) ([]recordfields.Field, error) {
+	if fields, only := recordfields.AnnouncedFields(entityType); only {
+		return fields, nil
+	}
 	place, known := recordPlaces()[entitypolicy.NormalizeEntity(entityType)]
 	if !known {
 		return nil, errNotFound

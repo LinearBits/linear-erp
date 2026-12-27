@@ -16,6 +16,7 @@ import (
 	"github.com/LinearBits/linear-erp/internal/platform/crud"
 	"github.com/LinearBits/linear-erp/internal/platform/entityregistry"
 	plogic "github.com/LinearBits/linear-erp/internal/platform/logic"
+	"github.com/LinearBits/linear-erp/internal/platform/recordfields"
 )
 
 // ValidateGraph inspects a workflow graph and returns everything it finds, as
@@ -316,10 +317,14 @@ func (v *graphValidator) checkBusinessRuleNode(step wftypes.Node, configured map
 }
 
 // knownRecordType reports whether the ERP has a record type of that name: one
-// a module manifest declares, or one with a registered CRUD service. Events
-// carry the type under the name the module registered it with.
+// a module manifest declares, one with a registered CRUD service, or one its
+// module only announces. Events carry the type under the name the module
+// registered it with.
 func knownRecordType(name string) bool {
 	if _, ok := entityregistry.Get(name); ok {
+		return true
+	}
+	if _, ok := recordfields.AnnouncedFields(name); ok {
 		return true
 	}
 	return crud.DefaultRegistry().Get(name) != nil
