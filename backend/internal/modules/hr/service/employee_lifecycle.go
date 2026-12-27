@@ -68,8 +68,9 @@ func (s *DefaultService) fillTerminationDate(ctx context.Context, id string, dat
 // restartRehiredEmployment reopens the employment of a leaver moved back to a
 // working status (a rehire): the old termination date goes, or payroll would
 // stop paying on it again, and a new hire date starts today, the company's
-// day, so the gap is not paid. A date the save names itself is kept; an edit
-// form sends the stored dates back, which names nothing.
+// day, so the gap is not paid. Somebody back without a gap keeps the hire date
+// (see keepsHireDate). A date the save names itself is kept; an edit form sends
+// the stored dates back, which names nothing.
 func (s *DefaultService) restartRehiredEmployment(ctx context.Context, id string, data map[string]any) error {
 	raw, ok := data["employment_status"]
 	if !ok || id == "" {
@@ -99,6 +100,9 @@ func (s *DefaultService) restartRehiredEmployment(ctx context.Context, id string
 		data["termination_date"] = nil
 	}
 	if sameDate("hire_date") {
+		if kept, err := s.keepsHireDate(ctx, id, stored); err != nil || kept {
+			return err
+		}
 		data["hire_date"] = s.companyToday(ctx).Format(time.DateOnly)
 	}
 	hired, ok := mapDate(data, "hire_date")
