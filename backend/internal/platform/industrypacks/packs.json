@@ -228,8 +228,8 @@
     {
       "id": "wf.low.stock.auto.po",
       "kind": "workflow",
-      "name": "Low stock reorder policy triage",
-      "description": "Runs the reorder policy decision table on low-stock events and creates a draft PO task.",
+      "name": "Low stock: follow the reorder rule",
+      "description": "Opens a task to order what the reorder rule says, and alerts the supervisors when it is urgent.",
       "template": "erp-low-stock-auto-po"
     },
     {
