@@ -144,9 +144,8 @@ describe('InspectorPanel', () => {
     setState([design(stack)], ['price']);
     const editing = renderToStaticMarkup(createElement(InspectorPanel));
     expect(editing).toContain('Layers');
-    expect(editing.indexOf('role="grid"')).toBeLessThan(
-      editing.indexOf('class="inspector-header"'),
-    );
+    expect(editing).toContain('role="grid"');
+    expect(editing.indexOf('role="grid"')).toBeLessThan(editing.indexOf('Loading properties…'));
 
     setState([{ ...design(stack), selected: true }], [], null);
     const selected = renderToStaticMarkup(createElement(InspectorPanel));

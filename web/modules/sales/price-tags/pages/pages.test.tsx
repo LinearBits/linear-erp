@@ -282,7 +282,7 @@ describe('Products page', () => {
 });
 
 describe('Studio page', () => {
-  it('claims "?" for its own shortcuts, so the ERP sheet stays shut', () => {
+  it('claims "?" for its own shortcuts, so the ERP sheet stays shut', async () => {
     let listed: readonly { key: string; label: string }[] = [];
     function ShortcutsProbe() {
       listed = usePageShortcuts();
@@ -294,7 +294,7 @@ describe('Studio page', () => {
     expect(listed).toContainEqual({ key: '?', label: 'Studio shortcuts' });
     const unclaimed = fireEvent.keyDown(document.body, { key: '?', shiftKey: true });
     expect(unclaimed).toBe(false);
-    expect(screen.getByRole('dialog', { name: 'Keyboard shortcuts' })).toBeTruthy();
+    expect(await screen.findByRole('dialog', { name: 'Keyboard shortcuts' })).toBeTruthy();
     fireEvent.keyDown(document.body, { key: '?', shiftKey: true });
     expect(screen.queryByRole('dialog', { name: 'Keyboard shortcuts' })).toBeNull();
   });

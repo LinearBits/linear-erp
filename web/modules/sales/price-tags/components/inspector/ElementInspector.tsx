@@ -39,12 +39,7 @@ import {
   toggledAspectLock,
   typedPosition,
 } from './inspectorMath';
-import {
-  ELEMENT_ICONS,
-  GradientFields,
-  SHAPE_ICONS,
-  priceFieldNote,
-} from './ElementInspectorShared';
+import { ELEMENT_ICONS, SHAPE_ICONS, priceFieldNote } from './ElementInspectorShared';
 import { ArrangeToolbar, MultiInspector } from './MultiInspector';
 import { PriceSections, TextSections } from './ElementInspectorTextSections';
 import {
@@ -55,7 +50,7 @@ import {
   ShapeSections,
 } from './ElementInspectorMediaSections';
 
-export { ELEMENT_ICONS, SHAPE_ICONS, GradientFields, priceFieldNote };
+export { priceFieldNote };
 
 interface ElementInspectorProps {
   nodeId: string;

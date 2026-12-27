@@ -18,8 +18,6 @@ import { DesignPanel } from '../design/DesignPanel';
 import { InspectorPanel } from '../inspector/InspectorPanel';
 import { revealLayersPanel } from '../inspector/LayersPanel';
 import { Toolbar } from './Toolbar';
-import { PropsDialog } from './PropsDialog';
-import { ShortcutDialog } from './ShortcutDialog';
 import {
   commandLetter,
   detectShortcutPlatform,
@@ -44,6 +42,12 @@ const FindReplaceDialog = lazy(() =>
 );
 const CommandPalette = lazy(() =>
   import('./StudioTools').then((module) => ({ default: module.CommandPalette })),
+);
+const PropsDialog = lazy(() =>
+  import('./PropsDialog').then((module) => ({ default: module.PropsDialog })),
+);
+const ShortcutDialog = lazy(() =>
+  import('./ShortcutDialog').then((module) => ({ default: module.ShortcutDialog })),
 );
 const PreflightDialog = lazy(() =>
   import('./StudioTools').then((module) => ({ default: module.PreflightDialog })),
@@ -518,8 +522,16 @@ export function EditorPage({ banner, onOpenTemplates, onGoHome }: EditorPageProp
           <FindReplaceDialog open={findOpen} onClose={closeFind} onGoTo={goToMatch} />
         </DialogBoundary>
       ) : null}
-      <ShortcutDialog open={shortcutsOpen} onClose={() => setShortcutsOpen(false)} />
-      <PropsDialog open={propsOpen} onClose={() => setPropsOpen(false)} />
+      {shortcutsOpen ? (
+        <DialogBoundary name="Keyboard shortcuts" onClose={() => setShortcutsOpen(false)}>
+          <ShortcutDialog open onClose={() => setShortcutsOpen(false)} />
+        </DialogBoundary>
+      ) : null}
+      {propsOpen ? (
+        <DialogBoundary name="Properties" onClose={() => setPropsOpen(false)}>
+          <PropsDialog open onClose={() => setPropsOpen(false)} />
+        </DialogBoundary>
+      ) : null}
       {settingsOpen ? (
         <DialogBoundary name="Project settings" onClose={() => setSettingsOpen(false)}>
           <ProjectSettingsDialog open onClose={() => setSettingsOpen(false)} />

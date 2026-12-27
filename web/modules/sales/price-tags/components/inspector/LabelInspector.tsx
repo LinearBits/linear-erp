@@ -21,7 +21,7 @@ import {
 } from '../../catalog/sizes';
 import { formatMoney } from '../../lib/pricing';
 import { roundMm } from '../../lib/units';
-import { GradientFields } from './ElementInspector';
+import { GradientFields } from './ElementInspectorShared';
 import {
   ColorField,
   InspectorEmpty,

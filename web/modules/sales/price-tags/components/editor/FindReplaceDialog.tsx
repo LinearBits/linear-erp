@@ -16,7 +16,7 @@ import { useModalDialog } from '../../hooks/useModalDialog';
 import { useProjectStore } from '../../store/projectStore';
 import { tooltipProps } from '../app/useTooltip';
 import { IconButton, Segmented } from '../inspector/controls';
-import { ELEMENT_ICONS, SHAPE_ICONS } from '../inspector/ElementInspector';
+import { ELEMENT_ICONS, SHAPE_ICONS } from '../inspector/ElementInspectorShared';
 import { elementDisplayName } from '../inspector/inspectorMath';
 import '../inspector/inspector.css';
 import {
