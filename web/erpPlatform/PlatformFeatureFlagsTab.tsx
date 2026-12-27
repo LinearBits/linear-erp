@@ -82,7 +82,7 @@ const FLAG_DEFS: readonly FlagDef[] = [
     name: 'pos_loyalty_program',
     label: 'Loyalty rules',
     description:
-      'Work out points with published loyalty rules (loyalty.calculate). While this is off, the loyalty program’s own rate and tiers count.',
+      'Work out points with the built-in example of the loyalty rule (loyalty.calculate). A rule that a company publishes itself counts without this. Without either, the loyalty program’s own rate and tiers count.',
     category: 'advanced',
     defaultValue: false,
     logicKey: 'loyalty.calculate',
