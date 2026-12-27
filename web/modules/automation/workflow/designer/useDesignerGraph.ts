@@ -18,6 +18,7 @@ import { createWorkflowNode, KIND_TITLES } from '../lib/graph';
 import { connectionRejection, exitToContinue, pointExit } from '../lib/graphConnections';
 import type { WorkflowEdge, WorkflowGraph, WorkflowNode, WorkflowNodeData } from '../lib/types';
 import {
+  STEP_SIZE,
   freeSpot,
   nextEdgeId,
   prunedEdges,
@@ -25,12 +26,12 @@ import {
   replacedByAction,
   stepTitle,
   type Removal,
+  type SavedView,
 } from './canvasHelpers';
 import { PALETTE_MIME, type PaletteItem } from './Palette';
 import { useGraphHistory } from './useGraphHistory';
 
 export const FIT_OPTIONS = { padding: 0.2, maxZoom: 1 } as const;
-const STEP_SIZE = { width: 240, height: 96 } as const;
 /** Inspector edits of one field closer together than this are one undo step. */
 const EDIT_PAUSE_MS = 1000;
 
@@ -352,6 +353,14 @@ export function useDesignerGraph(initial: WorkflowGraph) {
     [addStep, flow],
   );
 
+  /** What is in sight, to come back to. */
+  const currentView = useCallback((): SavedView | undefined => {
+    const box = wrapperRef.current?.getBoundingClientRect();
+    return (
+      box && { viewport: flow.getViewport(), canvas: { width: box.width, height: box.height } }
+    );
+  }, [flow]);
+
   const fit = useCallback(
     () => void flow.fitView({ ...FIT_OPTIONS, duration: FIT_VIEW_DURATION_MS }),
     [flow],
@@ -410,6 +419,7 @@ export function useDesignerGraph(initial: WorkflowGraph) {
     addStep,
     onDragOver,
     onDrop,
+    currentView,
     fit,
     tidy,
   } as const;

@@ -5,7 +5,7 @@ import { PanelBoundary } from '@erp/components/PanelBoundary';
 import type { WorkflowNode } from '../lib/types';
 import { CanvasHint } from './CanvasHint';
 import { CanvasPanels } from './CanvasPanels';
-import { savedViewport } from './canvasHelpers';
+import { MIN_ZOOM, savedView, viewportOn } from './canvasHelpers';
 import { StepFlagsContext, type StepFlag } from './stepFlags';
 import { WORKFLOW_NODE_TYPES } from './StepNode';
 import { TestRunPanel } from './TestRunPanel';
@@ -45,7 +45,7 @@ export function DesignerCanvas({
 }) {
   const { nodes } = canvas;
   const [asked] = useState(() => nodes.find((n) => n.id === openAt)?.id);
-  const viewport = asked ? undefined : savedViewport(view);
+  const kept = asked ? undefined : savedView(view);
   const fitOptions = asked ? { nodes: [{ id: asked }], maxZoom: 1 } : FIT_OPTIONS;
   const steps = nodes.filter((n) => n.type !== 'note');
   const hasTrigger = steps.some((n) => n.type === 'trigger');
@@ -73,10 +73,13 @@ export function DesignerCanvas({
             onConnect={canvas.onConnect}
             onConnectEnd={canvas.onConnectEnd}
             isValidConnection={canvas.isValidConnection}
-            {...(viewport
-              ? { defaultViewport: viewport }
-              : { fitView: true, fitViewOptions: fitOptions })}
-            minZoom={0.2}
+            fitView={!kept}
+            fitViewOptions={fitOptions}
+            onInit={(flow) => {
+              const size = canvas.wrapperRef.current?.getBoundingClientRect();
+              if (kept && size) void flow.setViewport(viewportOn(size, kept));
+            }}
+            minZoom={MIN_ZOOM}
             maxZoom={1.75}
             nodesDraggable={editable}
             nodesConnectable={editable}

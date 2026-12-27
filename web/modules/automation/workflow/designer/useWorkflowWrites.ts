@@ -1,12 +1,11 @@
 import { useCallback, useRef, useState, type RefObject } from 'react';
-import { useReactFlow } from '@xyflow/react';
 import { useToast } from '@linearbits/sdk/ui';
 import { invalidateErpResources } from '@erp-platform/api/useErpResource';
 import { broadcastAutomationChange, publishWorkflow } from '../lib/automationCatalog';
 import { WorkflowGraphError } from '../lib/errors';
 import { backendGraphToCanvas, canvasGraphToBackend } from '../lib/graph';
 import { turnedOnWords } from '../lib/publication';
-import type { BackendGraph, WorkflowNode } from '../lib/types';
+import type { BackendGraph } from '../lib/types';
 import {
   errorMessage,
   isVersionConflict,
@@ -55,8 +54,7 @@ export function useWorkflowWrites({
   readonly onIssues: () => void;
 }) {
   const toast = useToast();
-  const flow = useReactFlow<WorkflowNode>();
-  const { graphRef, setNodes, setEdges, setDirty, dirty, focusStep } = canvas;
+  const { graphRef, setNodes, setEdges, setDirty, dirty, focusStep, currentView } = canvas;
   const typedRef = useRef({ name, tags });
   typedRef.current = { name, tags };
   const [enabled, setEnabled] = useState(doc.enabled);
@@ -152,7 +150,7 @@ export function useWorkflowWrites({
       stored = canvasGraphToBackend({
         nodes: current,
         edges: links,
-        view: { ...viewRef.current, viewport: flow.getViewport() },
+        view: { ...viewRef.current, ...currentView() },
       });
     } catch (err) {
       if (!(err instanceof WorkflowGraphError)) throw err;
@@ -211,9 +209,9 @@ export function useWorkflowWrites({
   }, [
     adoptPublication,
     afterLastWrite,
+    currentView,
     doc.id,
     doc.tags,
-    flow,
     focusStep,
     graphRef,
     refused,

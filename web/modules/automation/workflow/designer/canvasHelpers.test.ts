@@ -8,21 +8,42 @@ import {
   nextEdgeId,
   removalMessage,
   replacedByAction,
-  savedViewport,
+  savedView,
   saveState,
+  viewportOn,
 } from './canvasHelpers';
 import { buildStepFlags } from './stepFlags';
 
-describe('savedViewport', () => {
-  it('reads a usable stored viewport only', () => {
-    expect(savedViewport({ viewport: { x: 10, y: -4, zoom: 0.8 } })).toEqual({
-      x: 10,
-      y: -4,
-      zoom: 0.8,
-    });
-    expect(savedViewport({ viewport: { x: 10, y: -4, zoom: 0 } })).toBeUndefined();
-    expect(savedViewport({ viewport: { x: '10', y: 0, zoom: 1 } })).toBeUndefined();
-    expect(savedViewport(undefined)).toBeUndefined();
+describe('the view kept with a workflow', () => {
+  const canvas = { width: 1000, height: 600 };
+  const kept = { viewport: { x: 100, y: 50, zoom: 0.8 }, canvas };
+
+  it('is read only when it is a usable one', () => {
+    expect(savedView({ ...kept, annotations: [] })).toEqual(kept);
+    expect(savedView({ viewport: kept.viewport })).toBeUndefined();
+    expect(savedView({ ...kept, viewport: { x: 10, y: -4, zoom: 0 } })).toBeUndefined();
+    expect(savedView({ ...kept, viewport: { x: '10', y: 0, zoom: 1 } })).toBeUndefined();
+    expect(savedView({ ...kept, canvas: { width: 0, height: 600 } })).toBeUndefined();
+    expect(savedView(undefined)).toBeUndefined();
+  });
+
+  it('comes back as it was on a canvas of the same size', () => {
+    const { x, y, zoom } = viewportOn(canvas, kept);
+    expect(x).toBeCloseTo(100);
+    expect(y).toBeCloseTo(50);
+    expect(zoom).toBeCloseTo(0.8);
+  });
+
+  it('shows the same part on a smaller canvas, and does not enlarge it on a larger one', () => {
+    const phone = { width: 375, height: 600 };
+    const small = viewportOn(phone, kept);
+    expect(small.zoom).toBeCloseTo(0.3);
+    // The left and right edges of what was in sight are the edges of the phone.
+    expect(-small.x / small.zoom).toBeCloseTo(-100 / 0.8);
+    expect((phone.width - small.x) / small.zoom).toBeCloseTo((canvas.width - 100) / 0.8);
+    expect(viewportOn({ width: 3000, height: 1800 }, kept).zoom).toBe(1);
+    const closeUp = { viewport: { x: 0, y: 0, zoom: 1.5 }, canvas };
+    expect(viewportOn({ width: 3000, height: 1800 }, closeUp).zoom).toBe(1.5);
   });
 });
 

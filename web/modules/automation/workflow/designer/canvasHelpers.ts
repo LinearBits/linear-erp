@@ -1,4 +1,4 @@
-import type { Viewport } from '@xyflow/react';
+import { getViewportForBounds, type Viewport } from '@xyflow/react';
 import { formatCount } from '@erp/kit/format';
 import { createWorkflowNode, KIND_TITLES } from '../lib/graph';
 import { exitsOf } from '../lib/stepKinds';
@@ -10,14 +10,46 @@ export function nextEdgeId(): string {
   return `e_${crypto.randomUUID()}`;
 }
 
-/** The viewport saved with the graph, when it is a usable one. */
-export function savedViewport(view: Record<string, unknown> | undefined): Viewport | undefined {
-  const v = view?.['viewport'];
-  if (!v || typeof v !== 'object') return undefined;
-  const { x, y, zoom } = v as Record<string, unknown>;
-  return typeof x === 'number' && typeof y === 'number' && typeof zoom === 'number' && zoom > 0
-    ? { x, y, zoom }
+/** The size of a step nobody has measured yet. */
+export const STEP_SIZE = { width: 240, height: 96 } as const;
+export const MIN_ZOOM = 0.2;
+
+type Size = { readonly width: number; readonly height: number };
+/** What was in sight when a workflow was saved, and on how large a canvas. */
+export interface SavedView {
+  readonly viewport: Viewport;
+  readonly canvas: Size;
+}
+
+function numbers<Key extends string>(
+  value: unknown,
+  ...keys: readonly Key[]
+): Record<Key, number> | undefined {
+  if (!value || typeof value !== 'object') return undefined;
+  const given = value as Record<string, unknown>;
+  return keys.every((key) => typeof given[key] === 'number')
+    ? (given as Record<Key, number>)
     : undefined;
+}
+
+/** The view kept with a workflow; none for one saved before the size of the canvas was kept with it. */
+export function savedView(view: Record<string, unknown> | undefined): SavedView | undefined {
+  const viewport = numbers(view?.['viewport'], 'x', 'y', 'zoom');
+  const canvas = numbers(view?.['canvas'], 'width', 'height');
+  return viewport && canvas && viewport.zoom > 0 && canvas.width > 0 && canvas.height > 0
+    ? { viewport, canvas }
+    : undefined;
+}
+
+/** The viewport that shows the same part of the workflow on a canvas of another size. */
+export function viewportOn(size: Size, { viewport: { x, y, zoom }, canvas }: SavedView): Viewport {
+  const part = {
+    x: -x / zoom,
+    y: -y / zoom,
+    width: canvas.width / zoom,
+    height: canvas.height / zoom,
+  };
+  return getViewportForBounds(part, size.width, size.height, MIN_ZOOM, Math.max(1, zoom), 0);
 }
 
 /** Edges whose named exit is gone (a removed case, an action that no longer asks for approval). */
