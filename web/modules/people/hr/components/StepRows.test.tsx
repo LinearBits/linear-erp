@@ -29,5 +29,6 @@ it('keeps a zero typed after the decimal point on the way to 1.05', () => {
   fireEvent.click(screen.getByRole('button', { name: 'Reset to 1.05' }));
   expect(input.value).toBe('7');
   type('');
+  fireEvent.blur(input);
   expect(input.value).toBe('0');
 });

@@ -1,6 +1,6 @@
 import { Field, TextInput } from '@linearbits/sdk/ui';
 import { ErpGrid, ErpSection, ErpSwitch } from '@erp/components/PageKit';
-import { SettingNumber } from './SettingNumber';
+import { NumberBox } from '@erp/components/NumberBox';
 import { StepNumber, StepRows } from './StepRows';
 
 interface LateStep {
@@ -92,11 +92,11 @@ export function TimePaySettings({
 }) {
   const overtime = value.overtime_enabled ?? false;
   const number = (key: NumberKey, fallback: number, max: number) => (
-    <SettingNumber
+    <NumberBox
       max={max}
       disabled={disabled}
       value={value[key] ?? fallback}
-      onChange={(next) => onChange(key, next)}
+      onValue={(next) => onChange(key, next)}
     />
   );
   return (

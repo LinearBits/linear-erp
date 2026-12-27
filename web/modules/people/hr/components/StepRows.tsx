@@ -1,7 +1,7 @@
 import type { ReactNode } from 'react';
 import { PlusIcon, Trash2Icon } from 'lucide-react';
 import { Btn, chromeText, cn } from '@linearbits/sdk/ui';
-import { SettingNumber } from './SettingNumber';
+import { NumberBox } from '@erp/components/NumberBox';
 
 const NUMBER = 'w-24';
 
@@ -17,13 +17,13 @@ export function StepNumber({
   readonly onChange: (value: number) => void;
 }) {
   return (
-    <SettingNumber
+    <NumberBox
       inputMode="decimal"
       max={max}
       aria-label={label}
       className={NUMBER}
       value={value}
-      onChange={onChange}
+      onValue={onChange}
     />
   );
 }

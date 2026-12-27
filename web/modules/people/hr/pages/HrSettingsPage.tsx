@@ -8,6 +8,7 @@ import { ErpFormError } from '@erp/components/ErpFormError';
 import { ErpPage } from '@erp/components/ErpPage';
 import { ErpGrid, ErpSection, ErpStack, ErpSwitch } from '@erp/components/PageKit';
 import { LoadFailed } from '@erp/components/HubParts';
+import { NumberBox } from '@erp/components/NumberBox';
 import { RefreshButton } from '@erp/components/RefreshButton';
 import { useUnsavedChanges } from '@erp/components/UnsavedChanges';
 import { errorText } from '../lib/errors';
@@ -246,14 +247,13 @@ export default function HrSettingsPage() {
                 label="Hours in a working day"
                 hint="What a day of approved paid leave pays hourly staff, less the hours their timesheet has for that day."
               >
-                <TextInput
-                  type="number"
+                <NumberBox
                   min="1"
                   max="24"
                   step="0.25"
                   disabled={!canEdit}
-                  value={String(cur.standard_daily_hours ?? 8)}
-                  onChange={(e) => set('standard_daily_hours', Number(e.target.value))}
+                  value={cur.standard_daily_hours ?? 8}
+                  onValue={(next) => set('standard_daily_hours', next)}
                 />
               </Field>
               <Field

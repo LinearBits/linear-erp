@@ -7,7 +7,7 @@ import { RefPicker } from '@erp/components/RefPicker';
 import { UnitSelect, UnitsNote } from '@erp/components/UnitSelect';
 import { lineAmount, type LineDraft } from '../lib/orderComposer';
 import { ComposerVariantSelect } from './ComposerVariantSelect';
-import { NumberBox } from './NumberBox';
+import { NumberBox } from '@erp/components/NumberBox';
 import type { ComposerLinesModel } from './useComposerLines';
 
 /** The document's lines to write; `locked` lines (an order's invoice) are only shown. */

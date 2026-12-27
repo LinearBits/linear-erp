@@ -1,6 +1,6 @@
 import { cn, Field, INPUT_CLS } from '@linearbits/sdk/ui';
 import { ErpGrid, ErpSection, ErpSwitch } from '@erp/components/PageKit';
-import { SettingNumber } from './SettingNumber';
+import { NumberBox } from '@erp/components/NumberBox';
 import { StepNumber, StepRows } from './StepRows';
 
 interface ServiceStep {
@@ -57,25 +57,25 @@ export function LeavingSettings({
           label="Days in a month of pay"
           hint="A day of pay is a month of pay divided by this. 0: not set, so nothing counted in days can be paid out."
         >
-          <SettingNumber
+          <NumberBox
             max={31}
             disabled={disabled}
             value={value.leaving_month_days ?? 0}
-            onChange={(next) => onChange('leaving_month_days', next)}
+            onValue={(next) => onChange('leaving_month_days', next)}
           />
         </Field>
         <Field label="Years needed for end of service" hint="0: from the first day.">
-          <SettingNumber
+          <NumberBox
             disabled={disabled}
             value={value.end_of_service_min_years ?? 0}
-            onChange={(next) => onChange('end_of_service_min_years', next)}
+            onValue={(next) => onChange('end_of_service_min_years', next)}
           />
         </Field>
         <Field label="At most this many months of pay" hint="0: no limit.">
-          <SettingNumber
+          <NumberBox
             disabled={disabled}
             value={value.end_of_service_max_months ?? 0}
-            onChange={(next) => onChange('end_of_service_max_months', next)}
+            onValue={(next) => onChange('end_of_service_max_months', next)}
           />
         </Field>
       </ErpGrid>
