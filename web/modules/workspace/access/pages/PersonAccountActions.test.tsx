@@ -73,11 +73,16 @@ describe('PersonAccountActions', () => {
   it('resets two-step sign-in and deletes the login', async () => {
     callErpFunction.mockResolvedValue({});
     show('active');
-    await confirm(/reset two-step/i, /turn it off/i);
+    await confirm(/turn off two-step sign-in/i, /turn off two-step sign-in/i);
     await waitFor(() =>
       expect(callErpFunction).toHaveBeenCalledWith('resetUserMFA', { user_id: 'u-7' }),
     );
-    await confirm(/^delete$/i, /delete login/i);
+    fireEvent.click(screen.getByRole('button', { name: /^delete login$/i }));
+    const dialog = await screen.findByRole('alertdialog');
+    const remove = within(dialog).getByRole<HTMLButtonElement>('button', { name: 'Delete login' });
+    expect(remove.disabled).toBe(true);
+    fireEvent.change(within(dialog).getByRole('textbox'), { target: { value: 'Ana' } });
+    fireEvent.click(remove);
     await waitFor(() =>
       expect(callErpFunction).toHaveBeenCalledWith('deleteUser', { user_id: 'u-7' }),
     );
