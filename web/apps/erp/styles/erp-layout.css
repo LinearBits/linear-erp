@@ -83,6 +83,13 @@
   --hpad: 1.75rem;
 }
 
+/* Desktop root text is 90%, so 0.75rem lands at 10.8px: small text stops at 12px. */
+.erp-app[data-density],
+:root .erp-overlay {
+  --fs-xs: max(0.75rem, 12px);
+  --text-xs: max(0.75rem, 12px);
+}
+
 /* Focus mode: the rail steps aside on ERP screens (the mobile drawer still opens). */
 @media (min-width: 768px) {
   :root[data-erp-focus='true'] .erp-rail-slot,
