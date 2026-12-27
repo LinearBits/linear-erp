@@ -235,4 +235,16 @@ describe('RunsPage', () => {
       vi.useRealTimers();
     }
   });
+
+  it('opens the last page when the page in the link is past the end', () => {
+    mocks.page = { runs: [], total: 60, page: 9, size: 25 };
+    renderPage('/erp/workflow/executions?status=completed&page=9');
+    expect(where()).toBe('/erp/workflow/executions?status=completed&page=3');
+  });
+
+  it('drops the page from the link when there is only one', () => {
+    mocks.page = { runs: [], total: 0, page: 9, size: 25 };
+    renderPage('/erp/workflow/executions?page=9');
+    expect(where()).toBe('/erp/workflow/executions');
+  });
 });

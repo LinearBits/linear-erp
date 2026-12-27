@@ -1,4 +1,4 @@
-import { useCallback, useMemo, useState } from 'react';
+import { useCallback, useEffect, useMemo, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { ActivityIcon } from 'lucide-react';
 import { chromeText, cn, EmptyStatePresentational, INPUT_CLS, Pager } from '@linearbits/sdk/ui';
@@ -75,6 +75,15 @@ export default function RunsPage() {
     reload();
   }, [reload]);
   usePolling(live.length > 0, tick, working ? LIVE_POLL_MS : WAITING_POLL_MS);
+
+  const lastPage = resource.data
+    ? Math.max(1, Math.ceil(resource.data.total / resource.data.size))
+    : page;
+  const pastEnd =
+    resource.data?.runs.length === 0 && !resource.loading && !resource.error && page > lastPage;
+  useEffect(() => {
+    if (pastEnd) setPage(lastPage > 1 ? String(lastPage) : null);
+  }, [pastEnd, lastPage, setPage]);
 
   const firstPage = () => setPage(null, PUSH);
   const clearFilters = () => {
