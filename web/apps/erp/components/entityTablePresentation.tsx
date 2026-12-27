@@ -225,7 +225,7 @@ export function useEntityTablePresentation({
           scope="row"
           className={cn(
             chromeText.xs,
-            'px-[var(--erp-cell-x,0.75rem)] py-1.5 text-left text-[0.66rem] font-semibold tracking-wide text-ink3 uppercase',
+            'px-[var(--erp-cell-x,0.75rem)] py-1.5 text-left text-[12px] font-semibold tracking-wide text-ink3 uppercase',
           )}
           colSpan={mayBulk ? 2 : 1}
         >

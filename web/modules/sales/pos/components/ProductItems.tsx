@@ -8,7 +8,7 @@ function QuickKey({ value, className }: { readonly value: number; readonly class
   return (
     <kbd
       className={cn(
-        'rounded border border-edge bg-panel2 px-1 font-mono text-[0.6rem] text-ink3',
+        'rounded border border-edge bg-panel2 px-1 font-mono text-[12px] text-ink3',
         className,
       )}
     >

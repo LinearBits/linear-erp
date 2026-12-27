@@ -226,7 +226,7 @@ export function EntityTableToolbar({
             aria-pressed={showArchived}
             onClick={() => onShowArchivedChange(!showArchived)}
             className={cn(
-              'erp-tool inline-flex h-7 items-center gap-1 rounded-[calc(var(--radius)-2px)] border border-transparent bg-surface-100/80 px-2 text-[0.72rem] font-medium text-ink2 transition-colors hover:border-border-control hover:bg-surface-200 hover:text-ink focus-visible:ring-2 focus-visible:ring-accent/70 focus-visible:outline-none pointer-coarse:h-11',
+              'erp-tool inline-flex h-7 items-center gap-1 rounded-[calc(var(--radius)-2px)] border border-transparent bg-surface-100/80 px-2 text-[12px] font-medium text-ink2 transition-colors hover:border-border-control hover:bg-surface-200 hover:text-ink focus-visible:ring-2 focus-visible:ring-accent/70 focus-visible:outline-none pointer-coarse:h-11',
               showArchived && 'border-border-control bg-surface-200 text-foreground',
             )}
           >
@@ -416,7 +416,7 @@ export function EntityTableToolbar({
               title="Automations and business rules for these records"
               aria-label={`Automations for ${surface.title.toLowerCase()}`}
               onClick={onOpenAutomations}
-              className="erp-tool inline-flex h-7 items-center gap-1 rounded-[calc(var(--radius)-2px)] border border-transparent bg-surface-100/80 px-2 text-[0.72rem] font-medium text-ink2 transition-colors hover:border-border-control hover:bg-surface-200 hover:text-ink focus-visible:ring-2 focus-visible:ring-accent/70 focus-visible:outline-none pointer-coarse:h-11"
+              className="erp-tool inline-flex h-7 items-center gap-1 rounded-[calc(var(--radius)-2px)] border border-transparent bg-surface-100/80 px-2 text-[12px] font-medium text-ink2 transition-colors hover:border-border-control hover:bg-surface-200 hover:text-ink focus-visible:ring-2 focus-visible:ring-accent/70 focus-visible:outline-none pointer-coarse:h-11"
             >
               <WorkflowIcon aria-hidden="true" className="size-3.5" />
               <span className="max-sm:sr-only">Automations</span>

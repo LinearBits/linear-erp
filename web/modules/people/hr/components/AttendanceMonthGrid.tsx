@@ -118,7 +118,7 @@ export function AttendanceMonthGrid({
                 key={day}
                 scope="col"
                 className={cn(
-                  'px-px text-center text-[0.625rem] leading-tight font-medium tabular-nums',
+                  'px-px text-center text-[12px] leading-tight font-medium tabular-nums',
                   day === today ? 'text-[var(--eh-ink)]' : 'text-ink3',
                 )}
               >
@@ -160,7 +160,7 @@ export function AttendanceMonthGrid({
               <td className={cn(chromeText.xs, 'erp-num px-1 text-ink2')}>
                 {`${formatCount(row.present)} · ${hoursText(row.hours)}`}
                 {(row.late > 0 || row.absent > 0) && (
-                  <span className="block text-[0.625rem] text-ink3">
+                  <span className="block text-[12px] text-ink3">
                     {[
                       row.late && `${formatCount(row.late)} late`,
                       row.absent && `${formatCount(row.absent)} absent`,
@@ -185,10 +185,7 @@ export function AttendanceMonthGrid({
               In each day
             </th>
             {days.map((day) => (
-              <td
-                key={day}
-                className="px-px pt-1 text-center text-[0.625rem] text-ink3 tabular-nums"
-              >
+              <td key={day} className="px-px pt-1 text-center text-[12px] text-ink3 tabular-nums">
                 {grid.inByDay.get(day) ? formatCount(grid.inByDay.get(day) ?? 0) : ''}
               </td>
             ))}

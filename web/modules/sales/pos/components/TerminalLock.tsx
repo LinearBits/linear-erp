@@ -283,7 +283,7 @@ export function TerminalLock({
               <div className="flex items-center gap-2">
                 <h1 className="text-xl font-semibold tracking-tight text-ink">Who is selling?</h1>
                 {offline && (
-                  <span className="inline-flex items-center gap-1 rounded border border-warn/40 bg-warnbg px-1.5 py-0.5 font-mono text-[0.625rem] text-warn uppercase">
+                  <span className="inline-flex items-center gap-1 rounded border border-warn/40 bg-warnbg px-1.5 py-0.5 font-mono text-[12px] text-warn uppercase">
                     <WifiOffIcon aria-hidden="true" className="size-3" />
                     Offline
                   </span>
@@ -450,7 +450,7 @@ export function TerminalLock({
                         >
                           <span className="truncate">{terminalRoleName(c)}</span>
                           {isLast && (
-                            <span className="font-mono text-[0.625rem] text-accent-text uppercase">
+                            <span className="font-mono text-[12px] text-accent-text uppercase">
                               Last
                             </span>
                           )}

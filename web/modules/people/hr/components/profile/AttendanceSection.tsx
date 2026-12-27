@@ -40,7 +40,7 @@ function CalendarCell({ cell }: { readonly cell: AttendanceCell }) {
       )}
     >
       <span className="flex items-center gap-1">
-        <span className="text-[0.625rem] text-ink3 tabular-nums">{dayOfMonthLabel(cell.day)}</span>
+        <span className="text-[12px] text-ink3 tabular-nums">{dayOfMonthLabel(cell.day)}</span>
         {kind.tone && (
           <span
             aria-hidden="true"
@@ -54,7 +54,7 @@ function CalendarCell({ cell }: { readonly cell: AttendanceCell }) {
       </span>
       <span className="sr-only">{kind.label}</span>
       {cell.hours > 0 && (
-        <span className="text-[0.625rem] font-medium text-ink2 tabular-nums">
+        <span className="text-[12px] font-medium text-ink2 tabular-nums">
           {hoursText(cell.hours)}
         </span>
       )}
@@ -167,7 +167,7 @@ export function AttendanceSection({
             >
               <ol aria-hidden="true" className="mb-1 grid grid-cols-7 gap-1">
                 {WEEKDAYS.map((d) => (
-                  <li key={d} className="text-center text-[0.625rem] font-medium text-ink3">
+                  <li key={d} className="text-center text-[12px] font-medium text-ink3">
                     {d}
                   </li>
                 ))}

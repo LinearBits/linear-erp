@@ -60,7 +60,7 @@ const PORTAL_TABS: readonly PortalTab[] = [
 
 const TOTAL_LABEL = cn(
   chromeText.xs,
-  'text-start text-[0.66rem] font-semibold tracking-wide text-ink3 uppercase',
+  'text-start text-[12px] font-semibold tracking-wide text-ink3 uppercase',
 );
 
 /**

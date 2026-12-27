@@ -52,7 +52,7 @@ export function TeamManager({
       <Monogram name={manager} size="sm" />
       <span className="min-w-0">
         <span className={cn(chromeText.xs, 'block truncate font-medium text-ink')}>{manager}</span>
-        <span className="block text-[0.625rem] text-ink3">Manager</span>
+        <span className="block text-[12px] text-ink3">Manager</span>
       </span>
     </Link>
   );

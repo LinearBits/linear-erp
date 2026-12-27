@@ -239,7 +239,7 @@ export function EntityStarterToolbarButton({ surface }: { readonly surface: ErpE
         className={cn(
           RADIUS_CTRL,
           focusRing,
-          'erp-tool inline-flex h-7 items-center gap-1 border border-transparent bg-panel/80 px-2 text-[0.72rem] font-medium text-ink2 hover:border-edge hover:text-ink pointer-coarse:h-11',
+          'erp-tool inline-flex h-7 items-center gap-1 border border-transparent bg-panel/80 px-2 text-[12px] font-medium text-ink2 hover:border-edge hover:text-ink pointer-coarse:h-11',
         )}
       >
         <LayoutTemplateIcon aria-hidden="true" className="size-3.5" />

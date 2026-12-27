@@ -296,7 +296,7 @@ export function PairSheet({
           <div className="flex flex-col items-center gap-2.5 overflow-hidden rounded-[var(--radius)] border border-border-default bg-surface-100 p-4">
             {link.method === 'numeric' && (
               <>
-                <p className="font-mono text-[0.625rem] tracking-[0.08em] text-ink3 uppercase">
+                <p className="font-mono text-[12px] tracking-[0.08em] text-ink3 uppercase">
                   One-time pairing code
                 </p>
                 <div className="flex items-center gap-2">
@@ -316,7 +316,7 @@ export function PairSheet({
 
             {link.method === 'qr' && (
               <>
-                <p className="font-mono text-[0.625rem] tracking-[0.08em] text-ink3 uppercase">
+                <p className="font-mono text-[12px] tracking-[0.08em] text-ink3 uppercase">
                   Scan on the till device
                 </p>
                 <div
@@ -328,7 +328,7 @@ export function PairSheet({
                   <QrSvg value={qrHref} size={168} level="M" label="Terminal pairing QR code" />
                 </div>
                 <div className="flex w-full min-w-0 items-center gap-1 rounded-[var(--radius)] border border-border-default bg-surface-75 px-2 py-1">
-                  <code className="min-w-0 flex-1 truncate font-mono text-[0.6875rem] text-ink3">
+                  <code className="min-w-0 flex-1 truncate font-mono text-[12px] text-ink3">
                     {qrHref}
                   </code>
                   {live && <CopyButton value={qrHref} label="Copy pairing link" />}
@@ -338,7 +338,7 @@ export function PairSheet({
 
             {link.method === 'nfc' && (
               <>
-                <p className="font-mono text-[0.625rem] tracking-[0.08em] text-ink3 uppercase">
+                <p className="font-mono text-[12px] tracking-[0.08em] text-ink3 uppercase">
                   Text for the tap card
                 </p>
                 <div className="flex w-full min-w-0 items-center gap-1 rounded-[var(--radius)] border border-border-default bg-surface-75 px-2.5 py-2">

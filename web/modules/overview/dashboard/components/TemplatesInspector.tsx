@@ -180,7 +180,7 @@ export function TemplatesInspector({
         <h3 id={templatesId} className={HEADING}>
           Saved templates
           {templates && (
-            <span className="erp-section__count rounded-full px-1.5 text-[0.68rem] leading-4 font-medium tabular-nums">
+            <span className="erp-section__count rounded-full px-1.5 text-[12px] leading-4 font-medium tabular-nums">
               {formatCount(templates.length)}
             </span>
           )}

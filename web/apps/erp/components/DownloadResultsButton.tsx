@@ -104,7 +104,7 @@ export function DownloadResultsButton({
         aria-label={`Export ${lower} as CSV`}
         disabled={disabled || busy}
         onClick={() => void onExport('csv')}
-        className="erp-tool inline-flex h-7 items-center gap-1 rounded-s-[calc(var(--radius)-2px)] border border-transparent bg-panel/80 ps-2 pe-1.5 text-[0.72rem] font-medium text-ink2 hover:border-edge hover:text-ink focus-visible:ring-2 focus-visible:ring-accent/70 focus-visible:outline-none disabled:opacity-50 pointer-coarse:h-11"
+        className="erp-tool inline-flex h-7 items-center gap-1 rounded-s-[calc(var(--radius)-2px)] border border-transparent bg-panel/80 ps-2 pe-1.5 text-[12px] font-medium text-ink2 hover:border-edge hover:text-ink focus-visible:ring-2 focus-visible:ring-accent/70 focus-visible:outline-none disabled:opacity-50 pointer-coarse:h-11"
       >
         <DownloadIcon aria-hidden="true" className="size-3.5" />
         <span className="max-sm:sr-only">{busy ? 'Exporting…' : 'CSV'}</span>
