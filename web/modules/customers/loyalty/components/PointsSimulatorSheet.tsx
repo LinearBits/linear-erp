@@ -62,7 +62,7 @@ export function PointsSimulatorSheet({
       set(value);
     };
 
-  const ready = Boolean(customerId) && Boolean(Number(amount));
+  const ready = Boolean(customerId) && Number(amount) > 0;
   const calculate = async (event: FormEvent) => {
     event.preventDefault();
     if (busy || !ready) return;

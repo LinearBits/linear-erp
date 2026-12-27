@@ -52,10 +52,8 @@ describe('ExpiryField', () => {
       fireEvent.click(screen.getByRole('button', { name: 'Save expiry' }));
     });
     expect(api.setExpiry).not.toHaveBeenCalled();
-    expect(api.toast).toHaveBeenCalledWith(
-      'Pick today or a later day to bring the card back.',
-      'error',
-    );
+    expect(screen.getByText('Pick today or a later day to bring the card back.')).toBeTruthy();
+    expect(screen.getByLabelText('New expiry date').getAttribute('aria-invalid')).toBe('true');
   });
 
   it('refuses a past day for an active card before asking the server', async () => {
@@ -67,10 +65,10 @@ describe('ExpiryField', () => {
       fireEvent.click(screen.getByRole('button', { name: 'Save expiry' }));
     });
     expect(api.setExpiry).not.toHaveBeenCalled();
-    expect(api.toast).toHaveBeenCalledWith(
-      'The expiry cannot be before today; to end a gift card early, cancel it.',
-      'error',
-    );
+    expect(
+      screen.getByText('The expiry cannot be before today; to end a gift card early, cancel it.'),
+    ).toBeTruthy();
+    expect(screen.getByLabelText('New expiry date').getAttribute('aria-invalid')).toBe('true');
   });
 
   it('shows the date only to viewers who cannot edit, or on a cancelled card', () => {
@@ -89,5 +87,18 @@ describe('ExpiryField', () => {
     );
     expect(screen.getByText('Never')).toBeTruthy();
     expect(screen.getByRole('button', { name: 'Change expiry' })).toBeTruthy();
+  });
+
+  it('takes focus to the date, and Enter saves it', async () => {
+    api.setExpiry.mockResolvedValue(EXPIRED);
+    render(<ExpiryField card={EXPIRED} mayEdit currency="EGP" />);
+    fireEvent.click(screen.getByRole('button', { name: 'Extend expiry' }));
+    const day = screen.getByLabelText('New expiry date');
+    expect(document.activeElement).toBe(day);
+    fireEvent.change(day, { target: { value: '2099-06-30' } });
+    await act(async () => {
+      fireEvent.keyDown(day, { key: 'Enter' });
+    });
+    expect(api.setExpiry).toHaveBeenCalledWith('g1', '2099-06-30');
   });
 });

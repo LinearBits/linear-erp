@@ -22,7 +22,10 @@ import { ReviewQueue } from '@erp/components/ReviewQueue';
 import { RefreshButton } from '@erp/components/RefreshButton';
 import { Segments } from '@erp/components/Segments';
 import { LoadFailed, NoMatches } from '@erp/components/HubParts';
-import { LoadFailed as InlineLoadFailed } from '@erp/components/CommerceBlocks';
+import {
+  LoadFailed as InlineLoadFailed,
+  LoadFailed as RefreshFailed,
+} from '@erp/components/CommerceBlocks';
 import { PanelBoundary } from '@erp/components/PanelBoundary';
 import {
   loadBalancesOf,
@@ -312,6 +315,14 @@ export default function LeaveApprovalsPage() {
             decided={recent.data?.total}
             decidedDays={DECIDED_DAYS}
             busy={loading}
+          />
+        )}
+        {pending.data && pending.lastError && (
+          <RefreshFailed
+            quiet
+            what="the waiting requests"
+            error={pending.lastError}
+            onRetry={pending.reload}
           />
         )}
         {reviews.error && (

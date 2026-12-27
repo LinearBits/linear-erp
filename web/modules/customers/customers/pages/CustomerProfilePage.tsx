@@ -15,7 +15,7 @@ import { usePageKeys } from '@erp/components/pageKeys';
 import { ErpSection, ErpStack, ErpToolbar } from '@erp/components/PageKit';
 import { RefreshButton } from '@erp/components/RefreshButton';
 import { Segments } from '@erp/components/Segments';
-import { KpiStripSkeleton } from '@erp/components/CommerceBlocks';
+import { KpiStripSkeleton, LoadFailed as RefreshFailed } from '@erp/components/CommerceBlocks';
 import { RecordLoadFailed } from '@erp/components/RecordLoadFailed';
 import { useBackendModuleOn } from '@erp/components/ErpRegistry';
 import { RecordActions, RecordTab, useRecordTabs } from '@erp/components/RecordExtensions';
@@ -313,6 +313,14 @@ function Profile({ id }: { readonly id: string }) {
         </ErpStack>
       ) : (
         <ErpStack>
+          {customer.data && customer.lastError && (
+            <RefreshFailed
+              quiet
+              what="this customer"
+              error={customer.lastError}
+              onRetry={customer.reload}
+            />
+          )}
           <ArchivedRibbon record={record} />
           <ErasedNotice record={record} />
           <MergedNotice record={record} />

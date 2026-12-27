@@ -8,7 +8,7 @@ import { ButtonLink } from '@erp/components/ButtonLink';
 import { ErpPage } from '@erp/components/ErpPage';
 import { ErpColumns, ErpGrid, ErpStack } from '@erp/components/PageKit';
 import { RefreshButton } from '@erp/components/RefreshButton';
-import { Monogram } from '@erp/components/CommerceBlocks';
+import { Monogram, LoadFailed as RefreshFailed } from '@erp/components/CommerceBlocks';
 import { LoadFailed } from '@erp/components/HubParts';
 import { useErpCan } from '@erp/hooks/useErpSession';
 import { useBackendModuleOn } from '@erp/components/ErpRegistry';
@@ -104,6 +104,14 @@ export default function MePage() {
         />
       ) : (
         <ErpStack>
+          {profile.data && profile.lastError && (
+            <RefreshFailed
+              quiet
+              what="your employee record"
+              error={profile.lastError}
+              onRetry={profile.reload}
+            />
+          )}
           <section
             aria-label="You"
             className="erp-band flex flex-wrap items-center gap-[var(--erp-section-gap,0.75rem)] rounded-[var(--radius)] border px-[var(--erp-panel-pad,0.75rem)] py-2.5"

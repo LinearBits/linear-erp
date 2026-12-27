@@ -28,7 +28,11 @@ import {
 import { RefreshButton } from '@erp/components/RefreshButton';
 import { Segments } from '@erp/components/Segments';
 import { StatTile, StatTileSkeleton } from '@erp/components/charts/StatParts';
-import { KpiStripSkeleton, LoadFailed as InlineLoadFailed } from '@erp/components/CommerceBlocks';
+import {
+  KpiStripSkeleton,
+  LoadFailed as InlineLoadFailed,
+  LoadFailed as RefreshFailed,
+} from '@erp/components/CommerceBlocks';
 import { KpiRow, LoadFailed, NoMatches, SearchField } from '@erp/components/HubParts';
 import { useListCursor } from '@erp/components/pageKeys';
 import { loadChecklists } from '../lib/data';
@@ -180,6 +184,9 @@ export default function OnboardingPage() {
       }
     >
       <ErpStack>
+        {staff.data && staff.lastError && (
+          <RefreshFailed quiet what="staff" error={staff.lastError} onRetry={staff.reload} />
+        )}
         {staff.error && !staff.data ? (
           <LoadFailed title="Could not load staff." error={staff.error} onRetry={staff.reload} />
         ) : (

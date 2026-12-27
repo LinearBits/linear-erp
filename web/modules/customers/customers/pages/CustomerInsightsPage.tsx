@@ -10,7 +10,7 @@ import {
 } from 'lucide-react';
 import { Chip, chromeText, cn, focusRing } from '@linearbits/sdk/ui';
 import { dayLongLabel } from '@erp/kit/days';
-import { formatCount, formatMoney } from '@erp/kit/format';
+import { formatCount, formatMoney, countOf, formatPercent } from '@erp/kit/format';
 import { matchTerms } from '@erp/kit/termSearch';
 import { useErpCurrency } from '@erp/hooks/useErpSession';
 import { useScreenPref } from '@erp/hooks/useScreenPref';
@@ -124,7 +124,7 @@ export default function CustomerInsightsPage() {
       key: 'share',
       header: 'Of takings',
       align: 'right',
-      render: (s) => <span className="erp-num">{s.share.toFixed(1)}%</span>,
+      render: (s) => <span className="erp-num">{formatPercent(s.share)}</span>,
     },
   ];
 
@@ -255,7 +255,7 @@ export default function CustomerInsightsPage() {
                 />
                 <StatTile
                   label="Came back"
-                  value={`${summary.repeat_rate.toFixed(0)}%`}
+                  value={formatPercent(summary.repeat_rate, 0)}
                   hint={
                     summary.typical_gap_days
                       ? `${formatCount(summary.repeat)} bought again, typically ${rhythmLabel(summary.typical_gap_days)}`
@@ -265,7 +265,7 @@ export default function CustomerInsightsPage() {
                 />
                 <StatTile
                   label="Best fifth of customers"
-                  value={`${summary.top_fifth_share.toFixed(0)}%`}
+                  value={formatPercent(summary.top_fifth_share, 0)}
                   hint={concentrationNote(summary)}
                   tone={summary.top_fifth_share >= 80 ? 'warn' : 'neutral'}
                   icon={PieChartIcon}
@@ -275,7 +275,7 @@ export default function CustomerInsightsPage() {
                   value={money(summary.at_risk_spent)}
                   hint={
                     summary.at_risk_customers
-                      ? `${formatCount(summary.at_risk_customers)} customers are late by their own rhythm`
+                      ? `${countOf(summary.at_risk_customers, 'customer')} ${summary.at_risk_customers === 1 ? 'is' : 'are'} late by their own rhythm`
                       : 'Everyone is buying on rhythm'
                   }
                   tone={summary.at_risk_customers ? 'warn' : 'good'}

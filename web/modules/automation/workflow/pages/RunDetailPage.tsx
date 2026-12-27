@@ -24,6 +24,7 @@ import { invalidateErpResources, useErpResource } from '@erp-platform/api/useErp
 import { useErpCan } from '@erp/hooks/useErpSession';
 import { useScreenPref } from '@erp/hooks/useScreenPref';
 import { countOf, formatCount, formatDateTime } from '@erp/kit/format';
+import { LoadFailed as RefreshFailed } from '@erp/components/CommerceBlocks';
 import {
   buildRunSteps,
   formatDuration,
@@ -237,6 +238,14 @@ export default function RunDetailPage() {
       }
     >
       <ErpStack ref={bodyRef}>
+        {resource.data && resource.lastError && (
+          <RefreshFailed
+            quiet
+            what="this run"
+            error={resource.lastError}
+            onRetry={resource.reload}
+          />
+        )}
         <ErpSection padded>
           <ErpGrid as="dl" min="9rem" label="About this run">
             <Fact label="Status">
