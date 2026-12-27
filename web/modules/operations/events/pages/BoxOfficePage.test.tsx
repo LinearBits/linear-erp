@@ -1,6 +1,6 @@
 // @vitest-environment happy-dom
 import type { ReactNode } from 'react';
-import { cleanup, fireEvent, render, screen, within } from '@testing-library/react';
+import { cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import { MemoryRouter, useLocation, useNavigate } from 'react-router-dom';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { DEFAULT_ERP_PREFS, updateErpPrefs } from '@erp/hooks/useErpPrefs';
@@ -215,6 +215,34 @@ describe('BoxOfficePage', () => {
     fireEvent.click(screen.getByRole('button', { name: 'Issue ticket' }));
     expect(screen.getByText('Choose who to bill for this ticket.')).toBeTruthy();
     expect(callErpFunction).not.toHaveBeenCalled();
+  });
+
+  it('sells one ticket when the first answer was lost and Issue is pressed again', async () => {
+    seedEvent();
+    answers['entity:TicketType:box-office-sell:e1'] = answers['entity:TicketType:box-office:e1'];
+    renderBoxOffice('/erp/events/box-office?event=e1');
+    fireEvent.change(screen.getByRole('combobox', { name: 'Ticket type' }), {
+      target: { value: 'ga' },
+    });
+    const call = vi.mocked(callErpFunction);
+    const issue = async () => {
+      fireEvent.click(screen.getByRole('button', { name: 'Issue ticket' }));
+      await waitFor(() =>
+        expect(screen.getByRole('button', { name: 'Issue ticket' })).toBeTruthy(),
+      );
+    };
+    call.mockRejectedValueOnce(new Error('The network dropped.'));
+    await issue();
+    expect(await screen.findByText('The network dropped.')).toBeTruthy();
+    call.mockResolvedValue({ ticket_code: 'T-1' });
+    await issue();
+    expect(await screen.findByText('T-1')).toBeTruthy();
+    await issue();
+    await waitFor(() => expect(call).toHaveBeenCalledTimes(3));
+    const keys = call.mock.calls.map((sent) => sent[3]?.idempotencyKey);
+    expect(keys[0]).toBeTruthy();
+    expect(keys[1]).toBe(keys[0]);
+    expect(keys[2]).not.toBe(keys[0]);
   });
 
   // A cancelled or finished event's types stay active, but issueTicket refuses to sell them.
