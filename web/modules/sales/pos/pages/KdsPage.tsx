@@ -17,6 +17,7 @@ import { LoadFailed } from '@erp/components/HubParts';
 import { ErpGrid, ErpStack, ErpSwitch, ErpToolbar } from '@erp/components/PageKit';
 import { RefreshButton } from '@erp/components/RefreshButton';
 import { Segments } from '@erp/components/Segments';
+import { LoadFailed as RefreshFailed } from '@erp/components/CommerceBlocks';
 import { errorText } from '../lib/errors';
 import { kitchenTicketPrint, printKitchenTicket } from '../lib/hardware/kitchenTicket';
 import {
@@ -46,10 +47,13 @@ const NEXT_STEP: Readonly<
   ready: { label: 'Mark served', done: 'Ticket marked served' },
 };
 
-function elapsedLabel(firedAt: string): { readonly label: string; readonly late: boolean } {
+function elapsedLabel(
+  firedAt: string,
+  now: number,
+): { readonly label: string; readonly late: boolean } {
   const ts = Date.parse(firedAt);
   if (Number.isNaN(ts)) return { label: 'Now', late: false };
-  const mins = Math.max(0, Math.floor((Date.now() - ts) / 60_000));
+  const mins = Math.max(0, Math.floor((now - ts) / 60_000));
   return { label: mins === 0 ? '<1m' : `${mins}m`, late: mins >= 10 };
 }
 
@@ -60,7 +64,14 @@ export default function KdsPage() {
   const [includeServed, setIncludeServed] = useState(false);
   const [autoRefresh, setAutoRefresh] = useState(true);
   const [fullscreen, setFullscreen] = useState(false);
-  const [busyId, setBusyId] = useState<string | null>(null);
+  const [busyIds, setBusyIds] = useState<ReadonlySet<string>>(new Set());
+  const markBusy = (id: string, on: boolean) =>
+    setBusyIds((prev) => {
+      const next = new Set(prev);
+      if (on) next.add(id);
+      else next.delete(id);
+      return next;
+    });
 
   const tickets = useErpResource(`pos:kds:${station}:${includeServed ? '1' : '0'}`, (signal) =>
     getActiveKitchenTickets(
@@ -89,8 +100,25 @@ export default function KdsPage() {
     };
   }, [autoRefresh]);
 
+  // The wait keeps counting, and turns late, when no refresh comes in.
+  const [now, setNow] = useState(() => Date.now());
+  useEffect(() => {
+    setNow(Date.now());
+    const id = window.setInterval(() => setNow(Date.now()), 15_000);
+    return () => window.clearInterval(id);
+  }, [tickets.data]);
+
+  useEffect(() => {
+    if (!fullscreen) return;
+    const leave = (event: KeyboardEvent) => {
+      if (event.key === 'Escape' && !event.defaultPrevented) setFullscreen(false);
+    };
+    document.addEventListener('keydown', leave);
+    return () => document.removeEventListener('keydown', leave);
+  }, [fullscreen]);
+
   const act = async (ticketId: string, fn: () => Promise<void>, label: string) => {
-    setBusyId(ticketId);
+    markBusy(ticketId, true);
     try {
       await fn();
       toast.push(label, 'success');
@@ -99,12 +127,12 @@ export default function KdsPage() {
     } catch (err) {
       toast.push(errorText(err, 'Could not update the kitchen ticket. Try again.'), 'error');
     } finally {
-      setBusyId(null);
+      markBusy(ticketId, false);
     }
   };
 
   const printCopy = async (ticket: KitchenTicketRecord) => {
-    setBusyId(ticket.id);
+    markBusy(ticket.id, true);
     try {
       await printKitchenTicket(
         kitchenTicketPrint(ticket, ticket.items),
@@ -118,7 +146,7 @@ export default function KdsPage() {
         'error',
       );
     } finally {
-      setBusyId(null);
+      markBusy(ticket.id, false);
     }
   };
 
@@ -188,6 +216,14 @@ export default function KdsPage() {
               </div>
             }
           />
+          {tickets.data && tickets.lastError && (
+            <RefreshFailed
+              quiet
+              what="the latest tickets"
+              error={tickets.lastError}
+              onRetry={tickets.reload}
+            />
+          )}
           {tickets.error && !tickets.data ? (
             <LoadFailed
               title="Could not load the kitchen tickets"
@@ -199,14 +235,29 @@ export default function KdsPage() {
           ) : rows.length === 0 ? (
             <EmptyState
               icon={<ChefHatIcon />}
-              title="No open kitchen tickets"
-              hint="Orders sent to the kitchen from a till appear here on their own."
+              title={
+                station === 'all'
+                  ? 'No open kitchen tickets'
+                  : `No tickets for ${humanize(station)}`
+              }
+              hint={
+                station === 'all'
+                  ? 'Orders sent to the kitchen from a till appear here on their own.'
+                  : 'Only this station is shown. Other stations may have tickets waiting.'
+              }
+              action={
+                station === 'all' ? undefined : (
+                  <Btn variant="ghost" onClick={() => setStation('all')}>
+                    Show all stations
+                  </Btn>
+                )
+              }
             />
           ) : (
             <ErpGrid min="19rem" align="start" label="Active kitchen tickets">
               {rows.map((ticket: KitchenTicketRecord) => {
-                const wait = elapsedLabel(ticket.fired_at);
-                const busy = busyId === ticket.id;
+                const wait = elapsedLabel(ticket.fired_at, now);
+                const busy = busyIds.has(ticket.id);
                 return (
                   <article
                     key={ticket.id}

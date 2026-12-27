@@ -6,6 +6,7 @@ import { afterEach, describe, expect, it, vi } from 'vitest';
 import {
   appendTemplateText,
   DocumentTextTemplates,
+  removeTemplateText,
   SALES_DOCUMENT_TEMPLATES,
 } from './DocumentTextTemplates';
 
@@ -36,5 +37,16 @@ describe('DocumentTextTemplates', () => {
     expect(screen.getByRole('button', { name: 'Validity' }).getAttribute('aria-pressed')).toBe(
       'true',
     );
+  });
+
+  it('takes a clause out again and leaves other paragraphs alone', () => {
+    const clause = SALES_DOCUMENT_TEMPLATES[1]!.text;
+    expect(removeTemplateText(`First.\n\nSecond.\n${clause}\nLast.`, clause)).toBe(
+      'First.\n\nSecond.\nLast.',
+    );
+    const onChange = vi.fn();
+    render(<DocumentTextTemplates value={clause} onChange={onChange} />);
+    fireEvent.click(screen.getByRole('button', { name: '50% advance' }));
+    expect(onChange).toHaveBeenCalledWith('');
   });
 });

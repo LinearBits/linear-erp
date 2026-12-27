@@ -52,6 +52,12 @@ export function appendTemplateText(current: string, snippet: string): string {
   return `${trimmed}\n${snippet}`;
 }
 
+export function removeTemplateText(current: string, snippet: string): string {
+  const lines = current.split('\n');
+  const kept = lines.filter((line) => line.trim() !== snippet);
+  return (kept.length < lines.length ? kept.join('\n') : current.replace(snippet, '')).trim();
+}
+
 export function DocumentTextTemplates({
   value,
   onChange,
@@ -74,7 +80,13 @@ export function DocumentTextTemplates({
               type="button"
               aria-pressed={applied}
               title={tpl.text}
-              onClick={() => onChange(appendTemplateText(value, tpl.text))}
+              onClick={() =>
+                onChange(
+                  applied
+                    ? removeTemplateText(value, tpl.text)
+                    : appendTemplateText(value, tpl.text),
+                )
+              }
               className={cn(
                 chromeText.xs,
                 focusRing,

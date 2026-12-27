@@ -2,7 +2,8 @@
 import { act, renderHook } from '@testing-library/react';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import type { CartLine } from './cart';
-import { useTillPricing } from './useTillPricing';
+import { setCompanyTimeZone } from '@erp/kit/days';
+import { couponValidToday, useTillPricing } from './useTillPricing';
 
 type Read = { data?: unknown; error?: string | null; errorStatus?: number | null };
 const state = vi.hoisted(() => ({ reads: {} as Record<string, unknown>, reload: vi.fn() }));
@@ -163,5 +164,24 @@ describe('useTillPricing while a changed cart is priced', () => {
     const { result } = render([line({ listPrice: 5 })]);
     expect(result.current.estimate).toBeNull();
     expect(result.current.problem).toContain('not for sale');
+  });
+});
+
+describe('couponValidToday', () => {
+  it('goes by the day of the company, not of the device', () => {
+    vi.useFakeTimers({ now: Date.parse('2026-12-26T22:30:00Z') });
+    try {
+      // Already the 27th in Cairo.
+      setCompanyTimeZone('Africa/Cairo');
+      expect(couponValidToday({ valid_to: '2026-12-26' })).toBe(false);
+      expect(couponValidToday({ valid_from: '2026-12-27' })).toBe(true);
+      // Still the 26th in Chicago.
+      setCompanyTimeZone('America/Chicago');
+      expect(couponValidToday({ valid_to: '2026-12-26' })).toBe(true);
+      expect(couponValidToday({ valid_from: '2026-12-27' })).toBe(false);
+    } finally {
+      setCompanyTimeZone(undefined);
+      vi.useRealTimers();
+    }
   });
 });

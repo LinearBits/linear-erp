@@ -1,5 +1,5 @@
 import { useEffect, useRef } from 'react';
-import { announce } from '@linearbits/sdk/ui';
+import { announce, useToast } from '@linearbits/sdk/ui';
 import { callErpFunction, getEntity } from '@erp-platform/api/client';
 import { unitsIn, useItemUnits } from '@erp/kit/itemUnits';
 import { lineUnits, newLine, type LineDraft } from '../lib/orderComposer';
@@ -27,6 +27,7 @@ export function useComposerLines({
   const focusLine = useRef<string | null>(null);
   const productInputs = useRef(new Map<string, HTMLInputElement>());
   const quoteSeq = useRef(new Map<string, number>());
+  const toast = useToast();
   const units = useItemUnits(lines.map((l) => ({ product: l.productId, variant: l.variantId })));
 
   useEffect(() => {
@@ -44,6 +45,7 @@ export function useComposerLines({
     if (!line.productId) return;
     const seq = (quoteSeq.current.get(line.id) ?? 0) + 1;
     quoteSeq.current.set(line.id, seq);
+    let failed = false;
     void Promise.all([
       prices
         ? callErpFunction<Record<string, unknown> | null>('resolvePrice', {
@@ -52,13 +54,20 @@ export function useComposerLines({
             ...(customer ? { customer_id: customer } : {}),
             quantity: line.quantity > 0 ? lineUnits(line) : 1,
             channel: 'sales_order',
-          }).catch(() => null)
+          }).catch(() => {
+            failed = true;
+            return null;
+          })
         : Promise.resolve(null),
       line.productName
         ? Promise.resolve(null)
         : getEntity('Product', line.productId).catch(() => null),
     ]).then(([price, product]) => {
       if (quoteSeq.current.get(line.id) !== seq) return;
+      if (failed && !line.manualPrice) {
+        const name = line.productName || String(product?.['name'] ?? '') || 'this product';
+        toast.push(`Could not read the price of ${name}. Check the price on its line.`, 'error');
+      }
       const unit = prices ? Number(price?.['final_price'] ?? product?.['price']) : Number.NaN;
       setLines((prev) =>
         prev.map((l) =>

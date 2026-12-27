@@ -19,6 +19,7 @@ import { focusLanding } from '@erp/components/focusRescue';
 import { ReportCsvButton } from '@erp/components/ReportCsvButton';
 import { Sheet } from '@erp/components/Sheet';
 import { useUnsavedChanges } from '@erp/components/UnsavedChanges';
+import { writeTextToClipboard } from '@erp/components/CopyButton';
 import { BATCH_LIMIT, batchPayload, generateCodes, type BatchDraft } from '../lib/coupons';
 
 const EMPTY: BatchDraft = {
@@ -185,9 +186,10 @@ export function BatchCodesSheet({
                 variant="ghost"
                 icon={<CopyIcon className="size-3.5" />}
                 onClick={() => {
-                  void navigator.clipboard?.writeText(made.join('\n')).then(
-                    () => toast.push('Codes copied', 'success'),
-                    () => toast.push('Could not copy the codes', 'error'),
+                  void writeTextToClipboard(made.join('\n')).then((ok) =>
+                    ok
+                      ? toast.push('Codes copied', 'success')
+                      : toast.push('Could not copy the codes. Download the CSV instead.', 'error'),
                   );
                 }}
               >
