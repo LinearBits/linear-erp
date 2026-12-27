@@ -51,17 +51,18 @@ func (s *Shared[V]) Load(ctx context.Context, key string, load func() (V, error)
 		return hit, nil
 	}
 	began := time.Now()
-	if db.TxFromContext(ctx) != nil {
-		began = began.Add(-oldestSnapshot)
+	inTx := db.TxFromContext(ctx) != nil
+	if inTx {
+		var known bool
+		if began, known = db.TxBegan(ctx); !known {
+			began = time.Now().Add(-oldestSnapshot)
+		}
 	}
 	seen := recent.last(scope.TenantID, scope.CompanyID)
 	if seen.After(began) {
 		return load()
 	}
-	// The change a read follows is part of what it is shared under, so a
-	// request that begins after a change never waits for a read from before it.
-	flight := full + sep + strconv.FormatInt(seen.UnixNano(), 36)
-	got, err, _ := s.flight.Do(flight, func() (any, error) {
+	keep := func() (V, error) {
 		value, err := load()
 		overtaken := func() bool { return recent.last(scope.TenantID, scope.CompanyID).After(began) }
 		if err != nil || overtaken() {
@@ -73,7 +74,25 @@ func (s *Shared[V]) Load(ctx context.Context, key string, load func() (V, error)
 			s.entries.RemoveWhere(func(key string) bool { return key == full })
 		}
 		return value, nil
+	}
+	// A transaction holds a connection. Waiting with it for a request that may
+	// be waiting for a connection could stop them both.
+	if inTx {
+		return keep()
+	}
+	// The change a read follows is part of what it is shared under, so a
+	// request that begins after a change never waits for a read from before it.
+	flight := full + sep + strconv.FormatInt(seen.UnixNano(), 36)
+	own := false
+	got, err, _ := s.flight.Do(flight, func() (any, error) {
+		own = true
+		return keep()
 	})
+	if err != nil && !own {
+		// The request this one waited for failed, which may be its own affair:
+		// its caller went away.
+		return keep()
+	}
 	value, _ := got.(V)
 	return value, err
 }

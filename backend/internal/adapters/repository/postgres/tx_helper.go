@@ -91,6 +91,7 @@ func WithTxOnce(ctx context.Context, pool db.Pool, fn func(tx pgx.Tx) error) err
 }
 
 func WithTxOnceOptions(ctx context.Context, pool db.Pool, opts pgx.TxOptions, fn func(tx pgx.Tx) error) error {
+	began := time.Now()
 	tx, err := pool.BeginTx(ctx, opts)
 	if err != nil {
 		logging.LogInfraFailure(ctx, "db.tx.begin_failed", "postgres.WithTxOnceOptions", "begin", err)
@@ -110,7 +111,7 @@ func WithTxOnceOptions(ctx context.Context, pool db.Pool, opts pgx.TxOptions, fn
 			)
 		}
 	}()
-	if err := fn(tx); err != nil {
+	if err := fn(db.BegunAt(tx, began)); err != nil {
 		return err
 	}
 	if err := tx.Commit(ctx); err != nil {

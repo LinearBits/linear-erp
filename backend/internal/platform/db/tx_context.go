@@ -4,6 +4,7 @@ import (
 	"context"
 	"fmt"
 	"log/slog"
+	"time"
 
 	"github.com/jackc/pgx/v5"
 
@@ -37,6 +38,22 @@ func TxFromContext(ctx context.Context) pgx.Tx {
 // in the transaction.
 func ContextWithTx(ctx context.Context, tx pgx.Tx) context.Context {
 	return context.WithValue(ctx, txContextKey{}, tx)
+}
+
+// begunTx is a transaction that knows when it began.
+type begunTx struct {
+	pgx.Tx
+	at time.Time
+}
+
+// BegunAt returns tx with the time taken right before it began, for TxBegan.
+func BegunAt(tx pgx.Tx, at time.Time) pgx.Tx { return begunTx{Tx: tx, at: at} }
+
+// TxBegan is when the transaction of ctx began: what was committed before then,
+// it reads. ok is false outside a transaction and when nobody took the time.
+func TxBegan(ctx context.Context) (at time.Time, ok bool) {
+	tx, ok := TxFromContext(ctx).(begunTx)
+	return tx.at, ok
 }
 
 // Querier returns the active transaction from ctx when running inside WithTx,

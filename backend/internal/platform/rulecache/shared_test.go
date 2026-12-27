@@ -86,6 +86,25 @@ func TestSharedDoesNotKeepWhatAnOlderTransactionReads(t *testing.T) {
 	}
 }
 
+// A shop that has just changed a rule goes on selling: every sale is a
+// transaction, and it must not read all its rules anew for a minute.
+func TestSharedKeepsWhatATransactionFromAfterTheChangeReads(t *testing.T) {
+	shared := newShared(t)
+	ctx := scoped(context.Background(), "begun", "c1")
+	before := db.ContextWithTx(ctx, db.BegunAt(openTx{}, time.Now()))
+	Forget(ctx)
+	after := db.ContextWithTx(ctx, db.BegunAt(openTx{}, time.Now()))
+	if got := read(t, shared, before, "old"); got != "old" {
+		t.Fatalf("got %q", got)
+	}
+	if got := read(t, shared, after, "new"); got != "new" {
+		t.Fatalf("what a transaction from before the change read was kept: %q", got)
+	}
+	if got := read(t, shared, ctx, "newer"); got != "new" {
+		t.Fatalf("what a transaction from after the change read was not kept: %q", got)
+	}
+}
+
 func TestSharedNeverJoinsAReadFromBeforeAChange(t *testing.T) {
 	shared := newShared(t)
 	ctx := scoped(context.Background(), "joined", "c1")
@@ -141,3 +160,67 @@ func TestForgetInATransactionIsAnnouncedAgainAfterTheCommit(t *testing.T) {
 }
 
 type openTx struct{ pgx.Tx }
+
+// Every write of a busy company asks for the same value. When the one request
+// that reads it for all of them goes away, the others must not fail with it.
+func TestSharedDoesNotPassOnTheFailureOfAnotherRequest(t *testing.T) {
+	shared := newShared(t)
+	ctx := scoped(context.Background(), "gone", "c1")
+	reading, leave := make(chan struct{}), make(chan struct{})
+	first := make(chan error, 1)
+	go func() {
+		_, err := shared.Load(ctx, "live", func() (string, error) {
+			close(reading)
+			<-leave
+			return "", context.Canceled
+		})
+		first <- err
+	}()
+	<-reading
+	second := make(chan string, 1)
+	go func() {
+		got, _ := shared.Load(ctx, "live", func() (string, error) { return "v1", nil })
+		second <- got
+	}()
+	time.Sleep(20 * time.Millisecond)
+	close(leave)
+	if err := <-first; !errors.Is(err, context.Canceled) {
+		t.Errorf("the request that went away got %v", err)
+	}
+	if got := <-second; got != "v1" {
+		t.Errorf("the request that waited for it got %q", got)
+	}
+}
+
+// A transaction holds a connection. Waiting with it for a request that waits
+// for a connection would stop them both.
+func TestSharedNeverMakesATransactionWait(t *testing.T) {
+	shared := newShared(t)
+	ctx := scoped(context.Background(), "waiting", "c1")
+	reading, release := make(chan struct{}), make(chan struct{})
+	done := make(chan struct{})
+	go func() {
+		defer close(done)
+		_, _ = shared.Load(ctx, "live", func() (string, error) {
+			close(reading)
+			<-release
+			return "slow", nil
+		})
+	}()
+	<-reading
+	got := make(chan string, 1)
+	go func() {
+		value, _ := shared.Load(db.ContextWithTx(ctx, openTx{}), "live", func() (string, error) { return "own", nil })
+		got <- value
+	}()
+	select {
+	case value := <-got:
+		if value != "own" {
+			t.Errorf("the transaction got %q", value)
+		}
+	case <-time.After(5 * time.Second):
+		t.Error("the transaction waits for the other request")
+	}
+	close(release)
+	<-done
+}

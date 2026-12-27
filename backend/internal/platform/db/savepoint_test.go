@@ -69,3 +69,42 @@ func TestWithSavepoint(t *testing.T) {
 		t.Fatalf("without a transaction: %v", err)
 	}
 }
+
+// A step that is undone must not send the message it wanted to send after the
+// commit.
+func TestWhatAnUndoneStepWantedAfterTheCommitIsDropped(t *testing.T) {
+	ctx, hooks := ContextWithCommitHooks(ContextWithTx(context.Background(), &savepointTx{}))
+	var told []string
+	tell := func(what string, outcome error) func(context.Context) error {
+		return func(ctx context.Context) error {
+			if !AfterCommit(ctx, func() { told = append(told, what) }) {
+				t.Errorf("%s: a step has no commit to wait for", what)
+			}
+			return outcome
+		}
+	}
+	failed := errors.New("the step failed")
+	_ = WithSavepoint(ctx, tell("undone", failed))
+	_ = WithSavepoint(ctx, tell("kept", nil))
+	_ = WithSavepoint(ctx, func(ctx context.Context) error {
+		_ = tell("kept with the step around it", nil)(ctx)
+		_ = WithSavepoint(ctx, tell("undone inside", failed))
+		return WithSavepoint(ctx, tell("kept inside", nil))
+	})
+	AfterCommit(ctx, func() { told = append(told, "last") })
+	if len(told) != 0 {
+		t.Fatalf("told before the commit: %v", told)
+	}
+	hooks.Run()
+	if want := "kept; kept with the step around it; kept inside; last"; strings.Join(told, "; ") != want {
+		t.Errorf("told %q, want %q", strings.Join(told, "; "), want)
+	}
+	if err := WithSavepoint(ContextWithTx(context.Background(), &savepointTx{}), func(ctx context.Context) error {
+		if AfterCommit(ctx, func() {}) {
+			t.Error("a step waits for a commit nobody will announce")
+		}
+		return nil
+	}); err != nil {
+		t.Fatal(err)
+	}
+}
