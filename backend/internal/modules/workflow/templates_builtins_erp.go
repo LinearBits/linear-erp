@@ -1,6 +1,8 @@
 package workflow
 
 import (
+	"slices"
+
 	wftypes "github.com/LinearBits/linear-erp/internal/modules/workflow/types"
 )
 
@@ -114,7 +116,8 @@ func approval(id, name, role, title, message string, x, y float64) builtinNodeSp
 		Set: map[string]any{"approverType": "role", "approverRole": role, "title": title, "message": message}}
 }
 
-func delay(id, name string, ms int, x, y float64) builtinNodeSpec {
+// delay waits ms milliseconds, or the days of a setting ("[[wait]]").
+func delay(id, name string, ms any, x, y float64) builtinNodeSpec {
 	return builtinNodeSpec{ID: id, Name: name, Type: delayType, X: x, Y: y, Set: map[string]any{"delayMs": ms}}
 }
 
@@ -173,20 +176,20 @@ func erpEventFlow(id, name, description, icon, module string, nodes []builtinNod
 // Condition expressions shared by several flows. A record field may be
 // absent or null, so optional ones are read through `input` with has().
 const (
-	hasEmailExpr      = `has(input.email) && input.email != null && input.email != ""`
-	hasCustomerExpr   = `has(input.customer_id) && input.customer_id != null && input.customer_id != ""`
-	hasGoodsReceipt   = `has(input.goods_receipt_id) && input.goods_receipt_id != null && input.goods_receipt_id != ""`
-	cashOffByOver50   = `variance != null && (variance > 50 || variance < -50)`
-	taskStillOpenExpr = `status != "completed" && status != "cancelled"`
+	hasEmailExpr       = `has(input.email) && input.email != null && input.email != ""`
+	hasCustomerExpr    = `has(input.customer_id) && input.customer_id != null && input.customer_id != ""`
+	hasGoodsReceipt    = `has(input.goods_receipt_id) && input.goods_receipt_id != null && input.goods_receipt_id != ""`
+	cashOffByOverLimit = `variance != null && (variance > [[limit]] || variance < -[[limit]])`
+	taskStillOpenExpr  = `status != "completed" && status != "cancelled"`
 )
 
 func erpTemplateSpecs() []builtinTemplateSpec {
-	backoffice := erpBackofficeTemplateSpecs()
-	commerce := erpCommerceTemplateSpecs()
-	rules := erpRuleDrivenTemplateSpecs()
-	specs := make([]builtinTemplateSpec, 0, len(backoffice)+len(commerce)+len(rules))
-	specs = append(specs, backoffice...)
-	specs = append(specs, commerce...)
-	specs = append(specs, rules...)
-	return specs
+	return slices.Concat(
+		erpBackofficeTemplateSpecs(),
+		erpCommerceTemplateSpecs(),
+		erpRuleDrivenTemplateSpecs(),
+		erpShopTemplateSpecs(),
+		erpSupplyTemplateSpecs(),
+		erpOfficeTemplateSpecs(),
+	)
 }

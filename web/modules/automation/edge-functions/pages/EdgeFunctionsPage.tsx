@@ -22,6 +22,7 @@ import {
 import { WhereUsedPanel } from '@erp/components/WhereUsedPanel';
 import { FunctionEditor } from '../components/FunctionEditor';
 import { FunctionList } from '../components/FunctionList';
+import { StarterSheet } from '../components/StarterSheet';
 import { TestRunner } from '../components/TestRunner';
 import {
   cloneDraft,
@@ -34,7 +35,7 @@ import {
   withTemplate,
   type FunctionDraft,
 } from '../lib/functions';
-import type { StarterTemplate } from '../lib/templates';
+import { isReadyPayload, type StarterTemplate } from '../lib/templates';
 import { useSaveShortcut } from '../lib/useSaveShortcut';
 import { useTestRunner } from '../lib/useTestRunner';
 
@@ -81,6 +82,7 @@ export default function EdgeFunctionsPage() {
   const [saving, setSaving] = useState(false);
   const [confirmDelete, setConfirmDelete] = useState(false);
   const [confirmUnpublish, setConfirmUnpublish] = useState(false);
+  const [browsing, setBrowsing] = useState(false);
   const [wrap, setWrap] = useScreenPref<boolean>('wrapLines', true);
   useAutomationChangeSync();
   const draftGeneration = useRef(0);
@@ -120,8 +122,13 @@ export default function EdgeFunctionsPage() {
 
   const applyTemplate = (template: StarterTemplate) => {
     setDraft((current) => withTemplate(current, template));
-    runner.setPayload(template.sample);
-    announce(`${template.label} starter applied.`);
+    setBrowsing(false);
+    if (isReadyPayload(runner.payload)) {
+      runner.setPayload(template.sample);
+      announce(`${template.label} starter applied.`);
+    } else {
+      toast.push(`${template.label} starter applied. Your test payload is unchanged.`, 'info');
+    }
   };
 
   const invoke = async () => {
@@ -318,7 +325,7 @@ export default function EdgeFunctionsPage() {
             <FunctionEditor
               draft={draft}
               onChange={patchDraft}
-              onApplyTemplate={(template) => unsaved.guard(() => applyTemplate(template))}
+              onBrowseStarters={() => setBrowsing(true)}
               onSave={() => void saveFn()}
               onClone={cloneCurrent}
               onDelete={
@@ -339,6 +346,12 @@ export default function EdgeFunctionsPage() {
         </div>
       </SplitView>
 
+      <StarterSheet
+        open={browsing}
+        replaces={draft.id ? draft.name : null}
+        onClose={() => setBrowsing(false)}
+        onUse={(template) => unsaved.guard(() => applyTemplate(template))}
+      />
       <ConfirmDialog
         open={confirmUnpublish}
         title={`Unpublish ${target}?`}

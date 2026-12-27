@@ -37,6 +37,7 @@ type builtinTemplateSpec struct {
 	Tags                                 []string
 	Nodes                                []builtinNodeSpec
 	Edges                                []wftypes.Edge
+	Settings                             []wftypes.TemplateSetting
 }
 
 // fromNodeParam converts a registry wftypes.Parameter into the model's wftypes.Parameter type.
@@ -75,8 +76,9 @@ func materializeNode(s builtinNodeSpec) wftypes.Node {
 }
 
 var (
-	builtinOnce  sync.Once
-	builtinCache []wftypes.WorkflowTemplate
+	builtinOnce    sync.Once
+	builtinCache   []wftypes.WorkflowTemplate
+	builtinSources map[string]*wftypes.WorkflowTemplate
 )
 
 // builtinTemplates materializes (once) and returns the built-in templates the
@@ -85,22 +87,44 @@ func builtinTemplates() []wftypes.WorkflowTemplate {
 	builtinOnce.Do(func() {
 		specs := builtinTemplateSpecs()
 		builtinCache = make([]wftypes.WorkflowTemplate, 0, len(specs))
+		builtinSources = make(map[string]*wftypes.WorkflowTemplate, len(specs))
 		for _, s := range specs {
 			if t := materializeTemplate(s); templateOfferable(t) {
+				source := templateSource(s)
 				builtinCache = append(builtinCache, t)
+				builtinSources[s.ID] = &source
 			}
 		}
 	})
 	return builtinCache
 }
 
-// materializeTemplate builds the template a spec describes.
+// builtinSource is a built-in template as it is written, with [[key]] where
+// its settings go, or nil.
+func builtinSource(id string) *wftypes.WorkflowTemplate {
+	builtinTemplates()
+	return builtinSources[id]
+}
+
+// materializeTemplate builds the template a spec describes, with the default
+// of every setting filled in. A default that is not valid leaves its [[key]]
+// in place (TestBuiltinSettings_HoldValidDefaults).
 func materializeTemplate(s builtinTemplateSpec) wftypes.WorkflowTemplate {
+	source := templateSource(s)
+	values, err := templateSettingValues(s.Settings, nil)
+	if err != nil {
+		return source
+	}
+	return *withTemplateSettings(&source, values, "")
+}
+
+// templateSource builds the template of a spec without filling in its settings.
+func templateSource(s builtinTemplateSpec) wftypes.WorkflowTemplate {
 	t := wftypes.WorkflowTemplate{
 		ID: s.ID, Name: s.Name, Description: s.Description,
 		Icon: s.Icon, Tags: s.Tags, Trigger: s.Trigger,
 		Edges: s.Edges, CreatedAt: builtinTime, UpdatedAt: builtinTime,
-		Builtin: true,
+		Builtin: true, Settings: s.Settings,
 	}
 	for _, ns := range s.Nodes {
 		t.Nodes = append(t.Nodes, materializeNode(ns))
@@ -108,6 +132,7 @@ func materializeTemplate(s builtinTemplateSpec) wftypes.WorkflowTemplate {
 	if t.Edges == nil {
 		t.Edges = []wftypes.Edge{}
 	}
+	t.SettingTexts = settingTexts(t)
 	return t
 }
 

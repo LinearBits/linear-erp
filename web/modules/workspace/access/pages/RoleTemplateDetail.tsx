@@ -124,6 +124,7 @@ function CreateFromTemplate({
         <TextInput
           value={name}
           autoComplete="off"
+          placeholder={`${template.name}, main store`}
           onChange={(e) => {
             setName(e.target.value);
             if (nameError) setNameError(null);
@@ -135,6 +136,7 @@ function CreateFromTemplate({
         <TextInput
           value={description}
           autoComplete="off"
+          placeholder="Who gets this role and what they do with it"
           onChange={(e) => setDescription(e.target.value)}
         />
       </Field>

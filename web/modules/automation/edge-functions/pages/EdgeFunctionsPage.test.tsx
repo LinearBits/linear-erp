@@ -354,4 +354,41 @@ describe('EdgeFunctionsPage', () => {
     fireEvent.change(payload, { target: { value: '{}' } });
     expect(payload.getAttribute('aria-invalid')).toBeNull();
   });
+
+  it('shows a starter and its settings before putting it in the editor', async () => {
+    await openPage();
+    fireEvent.click(screen.getByRole('button', { name: /^Browse \d+ starters$/ }));
+    const sheet = await screen.findByRole('dialog', { name: 'Function starters' });
+    fireEvent.click(within(sheet).getByRole('button', { name: 'Loyalty points' }));
+    const detail = await screen.findByRole('dialog', { name: 'Loyalty points' });
+    expect(within(detail).getByText(/"points": 168/)).toBeTruthy();
+
+    const perUnit = within(detail).getByLabelText('Points for each 1.00 spent');
+    fireEvent.change(perUnit, { target: { value: 'many' } });
+    fireEvent.click(within(detail).getByRole('button', { name: 'Use this starter' }));
+    expect(within(detail).getByText(/Enter a number/)).toBeTruthy();
+    expect(nameField().value).toBe('');
+
+    fireEvent.change(perUnit, { target: { value: '3' } });
+    fireEvent.click(within(detail).getByRole('button', { name: 'Use this starter' }));
+    await waitFor(() => expect(nameField().value).toBe('loyalty-points'));
+    const source = screen.getByRole<HTMLTextAreaElement>('textbox', { name: /Handler source/ });
+    expect(source.value).toContain('pointsPerUnit: 3,');
+    expect(
+      screen.getByRole<HTMLTextAreaElement>('textbox', { name: 'JSON payload' }).value,
+    ).toContain('birthday_month');
+    expect(screen.queryByRole('dialog')).toBeNull();
+    expect(api.create).not.toHaveBeenCalled();
+  });
+
+  it('keeps a test payload the person typed when a starter is used', async () => {
+    await openPage();
+    const payload = screen.getByRole<HTMLTextAreaElement>('textbox', { name: 'JSON payload' });
+    fireEvent.change(payload, { target: { value: '{ "amount": 3 }' } });
+    fireEvent.click(screen.getByRole('button', { name: /^Browse \d+ starters$/ }));
+    fireEvent.click(await screen.findByRole('button', { name: 'Budget check' }));
+    fireEvent.click(await screen.findByRole('button', { name: 'Use this starter' }));
+    await waitFor(() => expect(nameField().value).toBe('validate-po-budget'));
+    expect(payload.value).toBe('{ "amount": 3 }');
+  });
 });

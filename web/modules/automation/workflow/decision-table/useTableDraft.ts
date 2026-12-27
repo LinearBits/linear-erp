@@ -3,7 +3,8 @@ import { graphToJdm, isTableShape, jdmToGraph, type DecisionGraph } from '../dec
 import { starterGraph, tableAsGraph } from '../decision-graph/graphEdit';
 import type { DecisionTableRow } from '../lib/logicStudio';
 import { jdmToGrid } from './jdm';
-import { DECISION_TABLE_STARTERS, serializeDecisionTableDoc, type DecisionTableDoc } from './model';
+import { serializeDecisionTableDoc, type DecisionTableDoc } from './model';
+import { DECISION_TABLE_STARTERS } from './starters';
 
 const STARTER_DOC: DecisionTableDoc = DECISION_TABLE_STARTERS[0]!.doc;
 

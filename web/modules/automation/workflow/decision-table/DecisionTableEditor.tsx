@@ -1,6 +1,19 @@
-import { useEffect, useMemo, useState } from 'react';
-import { SaveIcon, SparklesIcon } from 'lucide-react';
-import { Btn, chromeText, cn, Field, INPUT_CLS, TextArea, TextInput } from '@linearbits/sdk/ui';
+import { useEffect, useMemo, useRef, useState } from 'react';
+import { BookmarkPlusIcon, SaveIcon, SparklesIcon } from 'lucide-react';
+import {
+  RecordTemplateDialog,
+  type RecordTemplateDialogProps,
+} from '@linearbits/shared/templates/ui';
+import {
+  Btn,
+  chromeText,
+  cn,
+  Field,
+  INPUT_CLS,
+  TextArea,
+  TextInput,
+  useToast,
+} from '@linearbits/sdk/ui';
 import { ErpStack, ErpToolbar } from '@erp/components/PageKit';
 import { Segments } from '@erp/components/Segments';
 import { countOf } from '@erp/kit/format';
@@ -9,7 +22,6 @@ import { Alert } from '../components/Alert';
 import { DecisionTableGrid } from './DecisionTableGrid';
 import { jdmToGrid } from './jdm';
 import {
-  DECISION_TABLE_STARTERS,
   evaluateDecisionTableLocally,
   formulaCells,
   HIT_POLICIES,
@@ -19,6 +31,9 @@ import {
   type HitPolicy,
 } from './model';
 import { ScenarioTest, scenarioInput } from './ScenarioTest';
+import { rowsInWords } from './tableInWords';
+import { TableStarterSheet } from './TableStarterSheet';
+import { useTableStarters, type TableStarter } from './useTableStarters';
 
 type EditorMode = 'grid' | 'json';
 
@@ -117,15 +132,57 @@ export function DecisionTableEditor({
     }
   };
 
-  const applyStarter = (starterId: string) => {
-    const starter = DECISION_TABLE_STARTERS.find((s) => s.id === starterId);
-    if (!starter) return;
-    if (!name.trim()) onNameChange(starter.name);
-    onChange(starter.doc);
+  const toast = useToast();
+  const starters = useTableStarters();
+  const [galleryOpen, setGalleryOpen] = useState(false);
+  // The template being saved: the table in the grid, or one of the person's own.
+  const [keeping, setKeeping] = useState<Pick<TableStarter, 'payload'> & Partial<TableStarter>>();
+
+  const live = useRef(true);
+  useEffect(() => {
+    live.current = true;
+    return () => {
+      live.current = false;
+    };
+  }, []);
+
+  const show = (next: { doc: DecisionTableDoc; scenario: string }) => {
+    onChange(next.doc);
     setUnfinished(null);
-    setTestInput(JSON.stringify(starter.sampleInput, null, 2));
-    setRawJson(JSON.stringify(serializeDecisionTableDoc(starter.doc), null, 2));
+    setTestInput(next.scenario);
+    setRawJson(JSON.stringify(serializeDecisionTableDoc(next.doc), null, 2));
     settleJson(null);
+  };
+
+  const applyStarter = (starter: TableStarter) => {
+    const before = { doc, scenario: testInput, name };
+    if (!name.trim()) onNameChange(starter.title);
+    show(starter.payload);
+    starters.view.library.markUsed(starter.id);
+    setGalleryOpen(false);
+    toast.push(`${starter.title} is in the grid.`, 'success', {
+      label: 'Undo',
+      onClick: () => {
+        // Another table may be in the editor by now: this grid is gone then.
+        if (!live.current) return;
+        onNameChange(before.name);
+        show(before);
+      },
+    });
+  };
+
+  const keep: RecordTemplateDialogProps['onSave'] = ({ title, keys }) => {
+    if (!keeping) return;
+    if (!keys.includes('rows')) throw new Error('Keep the rows. A table template is made of them.');
+    const { id, description, category, payload } = keeping;
+    starters.view.library.save({
+      id,
+      title,
+      description,
+      category,
+      payload: { ...payload, scenario: keys.includes('scenario') ? payload.scenario : '{}' },
+    });
+    toast.push(`${title} is in your ready tables.`, 'success');
   };
 
   return (
@@ -186,15 +243,25 @@ export function DecisionTableEditor({
       />
 
       <div className="flex flex-wrap items-center gap-1.5">
-        <span className={cn(chromeText.xs, 'flex items-center gap-1 text-ink3')}>
-          <SparklesIcon className="size-3" aria-hidden="true" />
-          Starters:
-        </span>
-        {DECISION_TABLE_STARTERS.map((s) => (
-          <Btn key={s.id} size="xs" variant="quiet" onClick={() => applyStarter(s.id)}>
-            {s.name}
-          </Btn>
-        ))}
+        <Btn
+          size="xs"
+          variant="ghost"
+          icon={<SparklesIcon className="size-3" aria-hidden="true" />}
+          onClick={() => setGalleryOpen(true)}
+        >
+          Ready tables
+        </Btn>
+        <Btn
+          size="xs"
+          variant="quiet"
+          icon={<BookmarkPlusIcon className="size-3" aria-hidden="true" />}
+          disabled={jsonError !== null}
+          onClick={() =>
+            setKeeping({ title: name.trim(), payload: { doc, scenario: testInput.trim() || '{}' } })
+          }
+        >
+          Save as template
+        </Btn>
       </div>
 
       {mode === 'json' ? (
@@ -245,6 +312,16 @@ export function DecisionTableEditor({
             formula, or in an output after an equals sign, as in = amount * 0.02; it is stored as
             typed.
           </p>
+          <details className={chromeText.sm}>
+            <summary className="cursor-pointer font-medium text-ink2">
+              Read this table in plain words
+            </summary>
+            <ol className="m-0 mt-1.5 flex list-decimal flex-col gap-1 ps-5 text-ink2">
+              {rowsInWords(doc).map((row, index) => (
+                <li key={doc.rules[index]?.id ?? index}>{row}</li>
+              ))}
+            </ol>
+          </details>
         </>
       )}
 
@@ -265,6 +342,36 @@ export function DecisionTableEditor({
         }
         onServerEvaluate={onServerEvaluate}
       />
+      <TableStarterSheet
+        open={galleryOpen}
+        starters={starters}
+        onClose={() => setGalleryOpen(false)}
+        onPick={applyStarter}
+        onEdit={setKeeping}
+      />
+      {keeping && (
+        <RecordTemplateDialog
+          open
+          noun="decision table"
+          suggestedTitle={keeping.title ?? ''}
+          fields={[
+            {
+              key: 'rows',
+              label: 'Columns and rows',
+              display: countOf(keeping.payload.doc.rules.length, 'row'),
+              keep: true,
+            },
+            {
+              key: 'scenario',
+              label: 'Test scenario',
+              display: keeping.payload.scenario.replace(/\s+/g, ' '),
+              keep: true,
+            },
+          ]}
+          onSave={keep}
+          onClose={() => setKeeping(undefined)}
+        />
+      )}
     </ErpStack>
   );
 }

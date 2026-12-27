@@ -100,9 +100,9 @@ func TestPluginsHandler_ListPacks(t *testing.T) {
 			t.Fatalf("pack %s lists no apps or bundles", p.ID)
 		}
 		for _, a := range p.Apps {
-			// Essential apps and providers are always on; the reader turns on loyalty.
+			// Default apps and providers are on already; the reader turns on loyalty.
 			m := pluginkit.Manifest{ID: a.ID}
-			want := a.ID == "loyalty" || pluginkit.IsEssentialShopModule(m) || pluginkit.IsShopProvider(m)
+			want := a.ID == "loyalty" || pluginkit.ShopModuleEnabledByDefault(m) || pluginkit.IsShopProvider(m)
 			if a.Enabled != want || a.Title != "App "+a.ID {
 				t.Fatalf("pack %s app %+v", p.ID, a)
 			}
