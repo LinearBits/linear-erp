@@ -96,3 +96,24 @@ func TestRehireAfterAGapPaysTheEarlierDaysFirst(t *testing.T) {
 	require.EqualValues(t, 1200, slip["gross_pay"], "20 to 31 December")
 	require.EqualValues(t, 1200, f.slip(run["id"], named)["gross_pay"])
 }
+
+// A final run made before somebody's last day was put off pays them up to the
+// old one; the month's run pays the rest.
+func TestDaysAfterAFinalPayArePaidByTheMonth(t *testing.T) {
+	f := newPayrollFlow(t)
+	f.today("2026-12-08")
+	mona := f.employee("Mona", map[string]any{"salary": 3100})
+	gone := f.employee("Gone", map[string]any{"salary": 3100})
+	for _, id := range []string{mona, gone} {
+		require.Equal(t, http.StatusOK, f.edit("Employee", id, map[string]any{"employment_status": "resigned", "termination_date": "2026-12-10"}))
+	}
+	final := f.run(map[string]any{"period_start": "2026-12-01", "period_end": "2026-12-31", "run_type": "final", "employee_ids": []string{mona, gone}})
+	require.EqualValues(t, 2000, final["total_gross"])
+	f.approveRun(final["id"])
+	require.Equal(t, http.StatusOK, f.edit("Employee", mona, map[string]any{"termination_date": "2026-12-20"}))
+	f.employee("Stays", map[string]any{"salary": 3100})
+	run := f.run(december)
+	require.EqualValues(t, 1000, f.slip(run["id"], mona)["gross_pay"], "11 to 20 December")
+	require.Equal(t, 0, f.count(`SELECT count(*) FROM payslips WHERE payroll_run_id = $1 AND employee_id = $2`, run["id"], gone))
+	require.Contains(t, run["notes"], "FP-2026-12")
+}
