@@ -178,6 +178,29 @@ describe('the role editor', () => {
     expect(saved()['restrictions']).toEqual([{ resource: '*', action: 'delete' }]);
   });
 
+  it('keeps the draft when somebody saved the role first, and shows theirs on Cancel', async () => {
+    let current = { ...stored, updated_at: '2026-12-26T10:00:00.123456Z' };
+    mocks.call.mockImplementation(async (name: string) => {
+      if (name !== 'updateCustomRolePermissions') return current;
+      current = {
+        ...current,
+        updated_at: '2026-12-26T10:05:00Z',
+        restrictions: [{ resource: 'sale', action: 'void' }] as never[],
+      };
+      throw new ErpApiError('this role was changed by someone else', 412, 'precondition_failed');
+    });
+    await open();
+    await press('Edit the role');
+    tab(/^Never allow/);
+    await press('Add');
+    await press('Save the role');
+    expect(saved()['updated_at']).toBe('2026-12-26T10:00:00.123456Z');
+    expect(screen.getByRole('alert').textContent).toContain('changed by someone else');
+    expect(screen.getByText('Delete anything')).toBeTruthy();
+    await press('Cancel');
+    expect(await screen.findByText(/^Void sale/)).toBeTruthy();
+  });
+
   it('shows a refused setting on its own tab and keeps the draft', async () => {
     mocks.call.mockImplementation(async (name: string) => {
       if (name !== 'updateCustomRolePermissions') return stored;

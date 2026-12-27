@@ -31,6 +31,8 @@ export interface RoleSettings {
   readonly ownRecords: readonly string[];
   readonly fields: readonly FieldRule[];
   readonly never: readonly NeverRule[];
+  /** The version these settings were read at; a save of an older one is refused. */
+  readonly updatedAt?: string | undefined;
 }
 
 /** Areas a role on its own records can also be held to; the server knows who added each. */
@@ -86,6 +88,7 @@ export function parseRoleSettings(raw: Record<string, unknown> | null | undefine
       resource: str(r['resource']),
       action: str(r['action']),
     })),
+    updatedAt: str(raw?.['updated_at']) || undefined,
   };
 }
 
@@ -103,6 +106,7 @@ export function roleSettingsPayload(settings: RoleSettings): Record<string, unkn
     },
     field_rules: settings.fields,
     restrictions: settings.never,
+    ...(settings.updatedAt ? { updated_at: settings.updatedAt } : {}),
   };
 }
 

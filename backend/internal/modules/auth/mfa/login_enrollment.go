@@ -84,19 +84,15 @@ func (s *Service) BeginLogin(ctx context.Context, enrollmentToken string) (*type
 }
 
 // ConfirmLogin activates the authenticator for a user holding a login
-// enrollment token. The token is spent on success.
+// enrollment token. The token is spent once the code is right.
 func (s *Service) ConfirmLogin(ctx context.Context, enrollmentToken, code string) (*types.MFAEnrollmentStatus, error) {
 	scoped, user, err := s.resolveEnrollmentToken(ctx, enrollmentToken)
 	if err != nil {
 		return nil, err
 	}
-	out, err := s.Confirm(scoped, user.ID, code)
-	if err != nil {
-		return nil, err
-	}
 	_, token, _ := strings.Cut(strings.TrimSpace(enrollmentToken), ":")
-	if _, err := approval.Consume(scoped, token, tenant.FromContext(scoped).TenantID, "", enrollmentBinding(user.ID), time.Now()); err != nil {
-		return nil, err
-	}
-	return out, nil
+	return s.confirm(scoped, user.ID, code, func() error {
+		_, err := approval.Consume(scoped, token, tenant.FromContext(scoped).TenantID, "", enrollmentBinding(user.ID), time.Now())
+		return err
+	})
 }

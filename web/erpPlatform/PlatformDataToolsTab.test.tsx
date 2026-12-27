@@ -55,6 +55,20 @@ describe('Platform record inspector', () => {
     ).toBe(true);
   });
 
+  it('shows every field of an inspected record', async () => {
+    const fields = ['id', 'name', 'code', 'slug', 'status', 'plan', 'suspended_reason'];
+    browse.mockResolvedValueOnce({
+      items: [{ id: 'one' }, Object.fromEntries(fields.map((field) => [field, `${field} of two`]))],
+      total: 2,
+    });
+    render(screenFor(true));
+    click('Inspect records');
+    await screen.findByText('one');
+    click('Inspect record 2');
+    const record = within(screen.getByRole('dialog'));
+    for (const field of fields) expect(record.getByText(`${field} of two`)).toBeTruthy();
+  });
+
   it('cancels a pending read when the requested scope changes and ignores late results', async () => {
     const pending = Promise.withResolvers<unknown>();
     browse.mockReturnValueOnce(pending.promise);

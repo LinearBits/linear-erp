@@ -50,13 +50,15 @@ func (f tillFixture) openedLongAgo(t *testing.T) {
 // charged it.
 func TestQueuedSaleKeepsTheTaxRateItWasRungUpAt(t *testing.T) {
 	till := newTillFixture(t)
-	var began time.Time
-	if err := till.db.QueryRow(till.ctx, `SELECT clock_timestamp()`).Scan(&began); err != nil {
-		t.Fatal(err)
+	// The company is shared: a rate another test left behind is one the shop
+	// charged lately.
+	forgetRates := func() {
+		if _, err := till.db.Exec(context.WithoutCancel(till.ctx), `DELETE FROM tax_rate_history WHERE company_id = $1`, till.companyID); err != nil {
+			t.Error(err)
+		}
 	}
-	t.Cleanup(func() {
-		_, _ = till.db.Exec(context.WithoutCancel(till.ctx), `DELETE FROM tax_rate_history WHERE company_id = $1 AND (in_force_from >= $2 OR in_force_from <= $2 - interval '1 day')`, till.companyID, began)
-	})
+	forgetRates()
+	t.Cleanup(forgetRates)
 	till.openedLongAgo(t)
 	till.salesTax(t, 5)
 	seedSaleJournalChart(till.ctx, t, till.db, till.tenantID, till.companyID, []saleJournalAccount{{"2200", "Sales Tax Payable", "liability", "sales_tax_payable"}})

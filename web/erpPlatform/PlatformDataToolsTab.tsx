@@ -342,7 +342,7 @@ export function PlatformDataToolsTab() {
         {inspected && (
           <div className="erp-platform-details">
             <dl className="erp-platform-fields">
-              {columns.map((column) => (
+              {Object.keys(inspected).map((column) => (
                 <div key={column}>
                   <dt>{column}</dt>
                   <dd className="whitespace-pre-wrap">

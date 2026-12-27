@@ -108,15 +108,13 @@ function PaymentsScreen({
   const askMode = keyModeUnknown(key, selectedProvider);
   const switching = Boolean(account && selectedProvider !== account.provider);
 
-  const run = async (work: () => Promise<unknown>, done: string) => {
+  const run = async (work: () => Promise<unknown>, done: string, clear?: () => void) => {
     if (busy) return;
     setBusy(true);
     setError(null);
     try {
       await work();
-      setKey('');
-      setMode('');
-      setSecret('');
+      clear?.();
       toast.push(done, 'success');
     } catch (err) {
       setError(errorText(err, 'That did not work. Try again.'));
@@ -143,6 +141,12 @@ function PaymentsScreen({
             ...(askMode ? { live: mode === 'live' } : {}),
           }),
         `${selectedCopy.title} accepted the key`,
+        () => {
+          setKey('');
+          setMode('');
+          // The secret was typed for the provider that was just replaced.
+          if (switching) setSecret('');
+        },
       );
     }
   };
@@ -151,7 +155,11 @@ function PaymentsScreen({
     const problem = signingSecretProblem(secret, account?.provider || 'stripe');
     setWrong(problem ? { field: 'secret', text: problem } : null);
     if (!problem)
-      void run(() => saveOnlinePayments({ webhook_secret: secret }), 'Signing secret saved');
+      void run(
+        () => saveOnlinePayments({ webhook_secret: secret }),
+        'Signing secret saved',
+        () => setSecret(''),
+      );
   };
 
   return (
@@ -439,7 +447,12 @@ function PaymentsScreen({
         confirmLabel="Disconnect"
         tone="danger"
         busy={busy}
-        onConfirm={() => void run(removeOnlinePayments, `${connectedName} is disconnected`)}
+        onConfirm={() =>
+          void run(removeOnlinePayments, `${connectedName} is disconnected`, () => {
+            setKey('');
+            setSecret('');
+          })
+        }
         onClose={() => setRemoving(false)}
       />
     </ErpStack>
