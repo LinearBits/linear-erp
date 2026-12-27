@@ -25,6 +25,13 @@ const (
 	invoiceChannel = "invoice"
 )
 
+// invoicePointFields are what the points of an invoice or a credit note go by.
+// A list of invoices leaves most of them out unless they are named.
+var invoicePointFields = []string{
+	"id", "customer_id", "invoice_type", "status", "total", "subtotal", "tax", "payment_method",
+	"is_opening", "sale_id", "sales_order_id", "credited_invoice_id",
+}
+
 // isEligibleLoyaltyInvoice filters out non-sales invoices, POS sale invoices
 // (already rewarded on SaleCreated), and opening balances.
 func isEligibleLoyaltyInvoice(invoice map[string]any) bool {
@@ -59,7 +66,7 @@ func creditNoteShare(note, invoice map[string]any) float64 {
 
 func (m *Module) loadScopedInvoice(ctx context.Context, tenantID, companyID, invoiceID string) (map[string]any, error) {
 	rows, _, err := m.deps.CRUD.List(ctx, "Invoice", map[string]any{
-		"id": invoiceID, "tenant_id": tenantID, "company_id": companyID,
+		"id": invoiceID, "tenant_id": tenantID, "company_id": companyID, "__fields": invoicePointFields,
 	}, 1, 0)
 	if err != nil || len(rows) == 0 {
 		return nil, err
@@ -180,7 +187,7 @@ func (m *Module) reverseEarlierCreditNotes(ctx context.Context, tenantID, compan
 	invoiceID := strings.TrimSpace(crud.Stringify(invoice["id"]))
 	filters := map[string]any{
 		"tenant_id": tenantID, "company_id": companyID,
-		"credited_invoice_id": invoiceID, "__skip_total": true,
+		"credited_invoice_id": invoiceID, "__skip_total": true, "__fields": invoicePointFields,
 	}
 	for offset := int32(0); ; offset += salePaymentPageSize {
 		notes, _, err := m.deps.CRUD.List(ctx, "Invoice", filters, salePaymentPageSize, offset)

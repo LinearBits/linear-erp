@@ -149,9 +149,7 @@ func (f clientsFlow) leaves(what string, refused func()) {
 
 func (f clientsFlow) books() map[string]string {
 	f.t.Helper()
-	f.soon("everything that was told is heard", func() bool {
-		return f.count(`event_outbox WHERE tenant_id = $1 AND delivered_at IS NULL`, f.tenantID) == 0
-	})
+	f.allHeard()
 	out := map[string]string{"event_outbox": fmt.Sprint(f.count(`event_outbox WHERE tenant_id = $1`, f.tenantID))}
 	for _, table := range []string{
 		"approval_workflows", "customer_campaign_people", "customer_campaigns", "customer_consents", "customer_contacts", "customer_enquiries",

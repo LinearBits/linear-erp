@@ -121,6 +121,14 @@ func (f customersFlow) number(sql string, args ...any) float64 {
 	return out
 }
 
+// allHeard waits until whoever listens has worked off everything that was told.
+func (f customersFlow) allHeard() {
+	f.t.Helper()
+	f.soon("everything that was told is heard", func() bool {
+		return f.count(`event_outbox WHERE tenant_id = $1 AND delivered_at IS NULL`, f.tenantID) == 0
+	})
+}
+
 func (f customersFlow) loyaltyTier(customer any) string {
 	f.t.Helper()
 	return f.text(`SELECT COALESCE(max(tier), '') FROM loyalty_accounts WHERE customer_id = $1`, customer)
@@ -313,6 +321,8 @@ func (f customersFlow) tierRule() {
 	}
 	f.must("any tier by hand before the rule", f.edit(f.first, "Member", member, map[string]any{"membership_tier_id": friend}), http.StatusOK)
 	f.must("and back", f.edit(f.first, "Member", member, map[string]any{"membership_tier_id": guest}), http.StatusOK)
+	// The invoice heard under the rule would move the member by itself.
+	f.allHeard()
 
 	// The discount and the renewal are left to the tiers.
 	f.put(tierKey, rule{reads: []string{"lifetime_spend", "current_tier_name"}, answers: []string{"qualified_tier", "discount_pct", "renewal_allowed", "grace_days"}, rows: [][]string{
@@ -403,12 +413,14 @@ func (f customersFlow) renewalRule() {
 		{`> 30`, ``, ``, `false`, ``},
 		{``, ``, ``, ``, `14`},
 	}})
-	inGrace, afterGrace := ended(10), ended(15)
+	// The server that looks hears of the rule a moment later.
+	var inGrace any
 	f.soon("the days of grace count", func() bool {
+		inGrace = ended(10)
+		afterGrace := ended(15)
 		f.endMemberships(server)
-		return f.text(`SELECT status FROM members WHERE id = $1`, afterGrace) == "inactive"
+		return f.count(`members WHERE (id = $1 AND status = 'active') OR (id = $2 AND status = 'inactive')`, inGrace, afterGrace) == 2
 	})
-	status("in its days of grace", inGrace, "active")
 	starts("a renewal in the days of grace", renew(ended(10)), day(-9))
 	starts("a renewal after them", renew(ended(20)), day(0))
 	f.refusal("a renewal that comes too late", renew(ended(40)), tierKey, "too long ago")

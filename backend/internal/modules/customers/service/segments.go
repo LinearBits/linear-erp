@@ -50,18 +50,21 @@ type Segments struct {
 	tx      dbpkg.TxManager
 	authz   plugincaps.AuthorizationPort
 	audit   audit.Writer
+	// actions asks the company's rules on what the hour does by itself.
+	actions *functions.Registry
 }
 
 // NewSegments returns the segments service.
 func NewSegments(deps pluginkit.ServiceDeps, store *repository.PostgresRepository) *Segments {
 	return &Segments{
 		deps: deps, records: entityaccess.FromDeps(deps), store: store, tx: deps.TxMgr,
-		authz: pluginkit.AuthorizationFromRegistry(deps.Registry), audit: deps.Audit,
+		authz: pluginkit.AuthorizationFromRegistry(deps.Registry), audit: deps.Audit, actions: functions.NewRegistry(),
 	}
 }
 
 // RegisterSegmentFunctions registers what a segment's page does.
 func RegisterSegmentFunctions(registry *functions.Registry, s *Segments) {
+	s.actions = registry
 	functions.RegisterTyped(registry, "setSegmentRules", s.SetRules,
 		functions.WithPermission(segmentResource, plugincaps.ActionEdit), functions.WithWholeCompany())
 	functions.RegisterTyped(registry, "previewSegmentRules", s.Preview,
@@ -340,6 +343,12 @@ func (s *Segments) refresh(ctx context.Context, id string) (segmentFigures, erro
 	if err == nil {
 		return out, nil
 	}
+	return segmentFigures{}, s.notRefreshed(ctx, id, err)
+}
+
+// notRefreshed says on the segment why its members were not worked out, and
+// when they are tried again. It returns that reason.
+func (s *Segments) notRefreshed(ctx context.Context, id string, err error) error {
 	problem, next := "The members could not be worked out. It is tried again shortly.", s.deps.Now(ctx).Add(segmentRetry)
 	if apperr.IsClientStatus(err) {
 		problem, next = apperr.ClientMessage(err), s.deps.Now(ctx).Add(segmentEvery)
@@ -347,7 +356,7 @@ func (s *Segments) refresh(ctx context.Context, id string) (segmentFigures, erro
 	if noteErr := s.note(ctx, id, problem, next); noteErr != nil {
 		err = errors.Join(err, noteErr)
 	}
-	return segmentFigures{}, err
+	return err
 }
 
 func (s *Segments) note(ctx context.Context, id, problem string, next time.Time) error {
@@ -431,7 +440,12 @@ func (s *Segments) RefreshDue(ctx context.Context) error {
 			}
 			continue
 		}
-		if _, err := s.refresh(scoped, d.ID); err != nil && !apperr.IsClientStatus(err) {
+		if err = s.actions.Ask(scoped, "refreshSegment", segmentRequest{SegmentID: d.ID}); err != nil {
+			err = s.notRefreshed(scoped, d.ID, err)
+		} else {
+			_, err = s.refresh(scoped, d.ID)
+		}
+		if err != nil && !apperr.IsClientStatus(err) {
 			logging.LogInfraFailure(scoped, "customers.segment_refresh_failed", "customers.Segments.RefreshDue", "refresh", err)
 		}
 	}

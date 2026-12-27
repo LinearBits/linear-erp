@@ -2,6 +2,7 @@ package loyalty
 
 import (
 	"context"
+	"maps"
 	"testing"
 
 	"github.com/LinearBits/linear-erp/internal/domain/events"
@@ -20,7 +21,37 @@ func (s stubInvoiceCRUD) List(_ context.Context, _ string, filter map[string]any
 	if !ok {
 		return nil, 0, nil
 	}
-	return []map[string]any{row}, 1, nil
+	// Like the database: a list has a few fields, or those that are named.
+	named, ok := filter["__fields"].([]string)
+	if !ok {
+		named = []string{"id", "customer_id", "status", "total"}
+	}
+	out := map[string]any{}
+	for _, field := range named {
+		if value, stored := row[field]; stored {
+			out[field] = value
+		}
+	}
+	return []map[string]any{out}, 1, nil
+}
+
+// An invoice of the till or of an opening balance earns nothing: the module has
+// no service here, so it would panic if one were taken for a sale.
+func TestOnInvoicePaidLeavesOtherInvoicesAlone(t *testing.T) {
+	for name, fields := range map[string]map[string]any{
+		"an opening balance": {"invoice_type": "sales", "is_opening": true},
+		"a sale at the till": {"invoice_type": "sales", "sale_id": "sale-1"},
+		"a supplier's bill":  {"invoice_type": "purchase"},
+	} {
+		t.Run(name, func(t *testing.T) {
+			invoice := map[string]any{"id": "inv-1", "customer_id": "c-1", "status": "paid", "total": 100.0}
+			maps.Copy(invoice, fields)
+			mod := &Module{deps: pluginkit.ServiceDeps{CRUD: stubInvoiceCRUD{rows: map[string]map[string]any{"inv-1": invoice}}}}
+			if err := mod.onInvoicePaid(t.Context(), events.Event{TenantID: "t1", CompanyID: "c1", EntityID: "inv-1"}); err != nil {
+				t.Fatal(err)
+			}
+		})
+	}
 }
 
 func TestOnCreditNoteIssuedSkipsInactiveStatuses(t *testing.T) {

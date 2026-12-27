@@ -2,6 +2,7 @@ package service
 
 import (
 	"encoding/json"
+	"maps"
 	"testing"
 
 	"github.com/LinearBits/linear-erp/internal/platform/logicinvoke"
@@ -61,6 +62,34 @@ func TestDunningRecordResumesOnlyWhatIsPaused(t *testing.T) {
 	for status, want := range map[string]bool{subscriptionStatusActive: false, subscriptionStatusPaused: true} {
 		if next, _ := (dunningRecord{}).next(answer, status, day("2026-12-02")); next.ResumeWhenPaid != want {
 			t.Errorf("%s: the record is %+v, want resume_when_paid %v", status, next, want)
+		}
+	}
+}
+
+// A subscription the rule paused stays paused while anything is unpaid, and
+// starts again as the last pause said, whatever the rule answers meanwhile.
+func TestDunningRecordRemembersThePause(t *testing.T) {
+	pause := answered(dunningSuspend, "Unpaid for two weeks", false)
+	pause.resumeWhenPaid = true
+	paused, _ := dunningRecord{}.about(day("2026-12-01")).next(pause, subscriptionStatusPaused, day("2026-12-15"))
+	for what, later := range map[string]struct {
+		due    string
+		answer dunningPolicyResult
+		resume bool
+	}{
+		"no row fits any more":                     {"2026-12-01", dunningPolicyResult{}, true},
+		"another letter":                           {"2026-12-01", answered(dunningRetry, "", false), true},
+		"the oldest invoice is paid, no row fits":  {"2026-12-10", dunningPolicyResult{}, true},
+		"the oldest invoice is paid, a letter":     {"2026-12-10", answered(dunningRetry, "", false), true},
+		"a pause that somebody has to end":         {"2026-12-01", answered(dunningSuspend, "Unpaid for a month", false), false},
+		"the oldest is paid, a pause as it was":    {"2026-12-10", pause, true},
+		"the oldest is paid, a pause for somebody": {"2026-12-10", answered(dunningSuspend, "", false), false},
+	} {
+		next, _ := paused.about(day(later.due)).next(later.answer, subscriptionStatusPaused, day("2026-12-20"))
+		kept := map[string]any{dunningField: paused}
+		maps.Copy(kept, dunningPatch(kept, &next, nil))
+		if got := dunningRecordOf(kept); got.Status != subscriptionStatusPaused || got.ResumeWhenPaid != later.resume {
+			t.Errorf("%s: the record is %+v, want it paused and resume_when_paid %v", what, got, later.resume)
 		}
 	}
 }

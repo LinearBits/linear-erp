@@ -49,12 +49,17 @@ func dunningRecordOf(rawPayload any) dunningRecord {
 }
 
 // about is the record of the debt that fell due on due: an older one that was
-// paid meanwhile does not count.
+// paid meanwhile does not count, but a pause goes on until all is paid.
 func (r dunningRecord) about(due time.Time) dunningRecord {
-	if day := due.Format(time.DateOnly); r.DueSince != day {
-		return dunningRecord{DueSince: day}
+	day := due.Format(time.DateOnly)
+	if r.DueSince == day {
+		return r
 	}
-	return r
+	out := dunningRecord{DueSince: day}
+	if r.Status == subscriptionStatusPaused {
+		out.Status, out.Reason, out.ResumeWhenPaid = r.Status, r.Reason, r.ResumeWhenPaid
+	}
+	return out
 }
 
 // retriesBefore is how often the customer was asked to pay again before today. A
@@ -73,11 +78,16 @@ func (r dunningRecord) retriesBefore(today time.Time) int {
 // the rule wants them to know.
 func (r dunningRecord) next(answer dunningPolicyResult, status string, today time.Time) (out dunningRecord, write bool) {
 	out = dunningRecord{DueSince: r.DueSince, RetriesMade: r.RetriesMade, AskedOn: r.AskedOn}
+	paused := status == subscriptionStatusPaused
 	if !answer.usedLogic {
+		if paused && r.Status == status {
+			return r, false
+		}
 		return out, false
 	}
 	out.Action, out.Reason, out.Status = answer.action, answer.reason, status
-	out.ResumeWhenPaid = answer.resumeWhenPaid && status == subscriptionStatusPaused
+	// Only another pause says anew how it ends.
+	out.ResumeWhenPaid = paused && (answer.resumeWhenPaid || (r.ResumeWhenPaid && answer.action != dunningSuspend))
 	fresh := out.Action != r.Action || out.Reason != r.Reason
 	if answer.action == dunningRetry && (fresh || r.askedLongAgo(today)) {
 		write = true
@@ -103,7 +113,7 @@ func (r dunningRecord) askedLongAgo(today time.Time) bool {
 // as they are.
 func dunningPatch(rawPayload any, record *dunningRecord, decisions []logicinvoke.Decision) map[string]any {
 	stored := dunningRecordOf(rawPayload)
-	if record != nil && record.Action == "" && record.RetriesMade == 0 {
+	if record != nil && record.Action == "" && record.Status == "" && record.RetriesMade == 0 {
 		record = nil
 	}
 	patch := map[string]any{}

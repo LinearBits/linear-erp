@@ -153,7 +153,7 @@ func (m *dunningMailer) send(ctx context.Context, id string, sub *lockedSubscrip
 	if notice.invoices, err = m.unpaid(ctx, id, sub, today); err != nil {
 		return "", err
 	}
-	notice.label, notice.customer = sub.label(), mailqueue.SingleLine(sub.CustomerName)
+	notice.label, notice.customer = sub.label(), mailqueue.SingleLine(conv.CoalesceString(customer["full_name"], sub.CustomerName))
 	mail, err := notice.mail(company)
 	if err != nil {
 		return "", err

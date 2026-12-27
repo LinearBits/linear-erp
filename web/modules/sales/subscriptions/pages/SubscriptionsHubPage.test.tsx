@@ -145,6 +145,25 @@ describe('SubscriptionsHubPage', () => {
     ).toBeTruthy();
   });
 
+  it('lists a subscription that could not be billed among the renewals, with the reason', () => {
+    read.data = {
+      ...hub,
+      billing: [
+        ...hub.billing,
+        sub('late', {
+          next_billing_date: addDays(today, -2),
+          raw_payload: { billing_problem: 'This subscription has no price; enter its amount.' },
+        }),
+      ],
+    };
+    render(page());
+    const list = within(screen.getByRole('list', { name: 'Renewals coming up' }));
+    expect(list.getByText('Customer late')).toBeTruthy();
+    expect(
+      list.getByText('Not billed. This subscription has no price; enter its amount.'),
+    ).toBeTruthy();
+  });
+
   it('names quick actions by their subscription context and drops private rows after access is revoked', () => {
     const view = render(page());
     const list = within(screen.getByRole('list', { name: 'Paused subscriptions' }));

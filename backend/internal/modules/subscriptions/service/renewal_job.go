@@ -14,12 +14,12 @@ import (
 	"github.com/LinearBits/linear-erp/internal/pkg/validitywindow"
 	"github.com/LinearBits/linear-erp/internal/platform/crud"
 	"github.com/LinearBits/linear-erp/internal/platform/db"
+	apperr "github.com/LinearBits/linear-erp/internal/platform/errors"
 	"github.com/LinearBits/linear-erp/internal/platform/logging"
 	"github.com/LinearBits/linear-erp/internal/platform/logicengine/runner"
 	"github.com/LinearBits/linear-erp/internal/platform/logicinvoke"
 	"github.com/LinearBits/linear-erp/internal/platform/plugincaps"
 	"github.com/LinearBits/linear-erp/internal/platform/pluginkit"
-	"github.com/LinearBits/linear-erp/internal/platform/rulehooks"
 	"github.com/LinearBits/linear-erp/internal/platform/tenant"
 )
 
@@ -41,6 +41,7 @@ type RenewalJob struct {
 	invoiceReads  func(context.Context) (plugincaps.FinanceDocumentsPort, error)
 	invoiceEmails func(context.Context) (plugincaps.InvoiceEmailPort, bool, error)
 	dunningMail   *dunningMailer
+	askAction     func(ctx context.Context, action string, payload any) error
 	pluginEnabled func(ctx context.Context, tenantID, pluginID string) bool
 	now           func() time.Time
 }
@@ -168,8 +169,8 @@ func (j *RenewalJob) openInvoiceRefs(ctx context.Context, horizon time.Time) (op
 }
 
 // RunDaily processes every candidate subscription. One subscription's failure
-// is logged and does not stop the others, and neither does a rule of the
-// company that refuses what the run would make of it.
+// is logged and does not stop the others. One that finance or a rule of the
+// company refuses to bill did not fail: it says why, and is tried again.
 func (j *RenewalJob) RunDaily(ctx context.Context) error {
 	if j == nil || j.pool == nil || j.txMgr == nil {
 		return errors.New("subscription renewal requires a database and transaction manager")
@@ -180,6 +181,9 @@ func (j *RenewalJob) RunDaily(ctx context.Context) error {
 	scanCtx := tenant.BypassContext(ctx)
 	horizon := calendarDay(now.UTC()).AddDate(0, 0, 1)
 	var failed, refused, issued int
+	untold := notBilled{}
+	// Those are told as well when the server stops half way.
+	defer func() { untold.tell(context.WithoutCancel(ctx)) }()
 	after := ""
 	dueInvoices, err := j.openInvoiceRefs(scanCtx, horizon)
 	if err != nil {
@@ -191,25 +195,20 @@ func (j *RenewalJob) RunDaily(ctx context.Context) error {
 			return fmt.Errorf("list subscription renewal candidates: %w", err)
 		}
 		for _, ref := range page {
+			if ctx.Err() != nil {
+				return ctx.Err()
+			}
 			if !pluginkit.CompanyHasApps(ctx, j.pluginEnabled, ref.TenantID, ref.CompanyID, subscriptionstypes.PluginSpec().ID, "finance") {
 				continue
 			}
 			n, err := j.ProcessSubscription(ctx, ref.ID, ref.TenantID, ref.CompanyID, now)
 			issued += n
 			if err != nil {
-				level, event := slog.LevelError, "subscriptions.renewal.subscription_failed"
-				if rulehooks.IsRefusal(err) {
-					level, event = slog.LevelWarn, "subscriptions.renewal.subscription_refused"
+				if j.notRenewed(ctx, ref, err, untold) {
 					refused++
 				} else {
 					failed++
 				}
-				logging.InfraEvent(ctx, level, event,
-					logging.ErrorAttr(err),
-					slog.String("tenant_id", ref.TenantID),
-					slog.String("company_id", ref.CompanyID),
-					slog.String("subscription_id", ref.ID),
-				)
 			}
 		}
 		if len(page) < renewalScanPageSize {
@@ -318,8 +317,9 @@ var errInvoicesUnavailable = errors.New("finance invoice service is not availabl
 func (j *RenewalJob) ProcessSubscription(ctx context.Context, id, tenantID, companyID string, now time.Time) (int, error) {
 	scoped := tenant.WithScope(ctx, tenant.Scope{TenantID: tenantID, CompanyID: companyID})
 	var issued int
+	var due bool
 	err := j.txMgr.WithTx(scoped, func(txCtx context.Context, _ db.Tx) error {
-		issued = 0
+		issued, due = 0, false
 		tx := db.TxFromContext(txCtx)
 		if tx == nil {
 			return errors.New("subscription renewal requires a database transaction")
@@ -392,6 +392,7 @@ func (j *RenewalJob) ProcessSubscription(ctx context.Context, id, tenantID, comp
 		if billFrom != nil {
 			next = calendarDay(*billFrom)
 		}
+		due = !next.After(today)
 		anchor := renewalAnchor(sub.BillingAnchor, sub.CurrentPeriodStart, sub.CurrentPeriodEnd, next)
 		var dunning dunningPolicyResult
 		var record *dunningRecord
@@ -415,6 +416,9 @@ func (j *RenewalJob) ProcessSubscription(ctx context.Context, id, tenantID, comp
 			return err
 		}
 		applyDunningPolicyToPlan(&plan, dunning, daysOverdue)
+		if err := j.mayMove(txCtx, id, sub.Status, plan.Status, dunning.reason); err != nil {
+			return err
+		}
 		if record != nil {
 			after, write := record.next(dunning, plan.Status, today)
 			if write && j.dunningMail != nil {
@@ -425,7 +429,8 @@ func (j *RenewalJob) ProcessSubscription(ctx context.Context, id, tenantID, comp
 			}
 			record = &after
 		}
-		made := renewal{status: plan.Status, answer: dunning, payload: dunningPatch(sub.RawPayload, record, decisions.List())}
+		payload := withoutBillingProblem(sub.RawPayload, dunningPatch(sub.RawPayload, record, decisions.List()))
+		made := renewal{status: plan.Status, answer: dunning, payload: payload}
 		if !plan.NextBilling.IsZero() {
 			made.nextBilling = plan.NextBilling
 		}
@@ -436,11 +441,18 @@ func (j *RenewalJob) ProcessSubscription(ctx context.Context, id, tenantID, comp
 
 		if len(plan.Periods) > 0 {
 			if _, valid := conv.AsFloat64(sub.Amount); !valid || sub.Amount <= 0 {
-				return fmt.Errorf("subscription amount must be positive to invoice")
+				return apperr.Validation("this subscription has no price; enter its amount")
 			}
 			creator := j.invoiceCreator()
 			if creator == nil {
 				return errInvoicesUnavailable
+			}
+			if sub.Status == subscriptionStatusPaused {
+				// Finance holds the invoice of a subscription that is stored as
+				// running to the terms agreed for it, not to the credit limit.
+				if _, err := tx.Exec(txCtx, `UPDATE customer_subscriptions SET status = $2 WHERE id = $1`, id, plan.Status); err != nil {
+					return fmt.Errorf("start the subscription again: %w", err)
+				}
 			}
 			for _, period := range plan.Periods {
 				invoiceID, err := issueRenewalInvoice(txCtx, creator, id, &sub, period, today)
@@ -459,6 +471,9 @@ func (j *RenewalJob) ProcessSubscription(ctx context.Context, id, tenantID, comp
 		return saveRenewal(txCtx, tx, sub.Row, made, now)
 	})
 	if err != nil {
+		if due {
+			err = notBilledError{err}
+		}
 		return 0, err
 	}
 	return issued, nil
@@ -555,7 +570,8 @@ func renewalInvoicePayload(subscriptionID string, sub *lockedSubscription, perio
 		delete(payload, "due_at")
 		payload["payment_terms"] = sub.PaymentTerms
 	}
-	if sub.CustomerName != "" {
+	// Finance names a customer on file by their card as it is today.
+	if sub.CustomerID == "" && sub.CustomerName != "" {
 		payload["customer_name"] = sub.CustomerName
 	}
 	if sub.Currency != "" {

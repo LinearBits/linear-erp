@@ -130,15 +130,16 @@ const searchMembersQuery = memberColumns + memberFrom + `
 ORDER BY ` + memberLabel + ` ILIKE $5 DESC, LOWER(` + memberLabel + `), u.id
 LIMIT $6`
 
-// membersByIDQuery: $4 the ids.
+// membersByIDQuery: $4 the ids, compared as text so that one that is not a
+// uuid matches nobody instead of failing the read.
 const membersByIDQuery = memberColumns + memberFrom + `
-  AND u.id = ANY($4::text[])
+  AND u.id::text = ANY($4::text[])
 ORDER BY LOWER(` + memberLabel + `), u.id`
 
 // assigneesQuery: $4 the ids. Every member counts, named or not ($3 is
 // true): it decides who may hold a task, not what the caller may read.
 const assigneesQuery = `SELECT u.id::text, BTRIM(COALESCE(u.full_name, ''))` + memberFrom + `
-  AND u.id = ANY($4::text[])`
+  AND u.id::text = ANY($4::text[])`
 
 // Lookup answers the function call: the members among ids, else the ones
 // whose name matches q.

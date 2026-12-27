@@ -62,7 +62,10 @@ export function recurringRevenue(subs: readonly ErpRecord[], fallbackCurrency: s
   );
 }
 
-/** Billing subscriptions whose next bill falls from `today` to `horizon`, soonest first. */
+/**
+ * Billing subscriptions whose next bill falls from `today` to `horizon`, and
+ * those that could not be billed when they were due, soonest first.
+ */
 export function renewalsDue(
   subs: readonly ErpRecord[],
   today: string,
@@ -72,7 +75,9 @@ export function renewalsDue(
     .filter((sub) => {
       const next = day(sub['next_billing_date']);
       return (
-        String(sub['status'] ?? '').toLowerCase() === 'active' && next >= today && next <= horizon
+        String(sub['status'] ?? '').toLowerCase() === 'active' &&
+        next <= horizon &&
+        (next >= today || billingProblem(sub, today) !== '')
       );
     })
     .sort((a, b) => day(a['next_billing_date']).localeCompare(day(b['next_billing_date'])));
@@ -165,4 +170,21 @@ export function dunningNote(sub: ErpRecord): string {
   ]
     .filter(Boolean)
     .join(' ');
+}
+
+/**
+ * Why a subscription that is due was not billed. The nightly run keeps the
+ * reason until it is billed; one paused by hand meanwhile is not due.
+ */
+export function billingProblem(sub: ErpRecord, today: string): string {
+  const payload = objectOf(sub['raw_payload']);
+  const problem = String(payload['billing_problem'] ?? '').trim();
+  const status = String(sub['status'] ?? '').toLowerCase();
+  const waits = BILLING.has(status) || objectOf(payload['dunning'])['status'] === status;
+  return problem && waits && day(sub['next_billing_date']) <= today ? `Not billed. ${problem}` : '';
+}
+
+/** What there is to say about a subscription in a list. */
+export function subscriptionNote(sub: ErpRecord, today: string): string {
+  return [billingProblem(sub, today), dunningNote(sub)].filter(Boolean).join(' ');
 }

@@ -33,6 +33,7 @@ func (m *Module) RegisterJobs(deps pluginkit.BackgroundJobDeps, register func(pl
 func NewModule(deps pluginkit.ServiceDeps) *Module {
 	spec := subscriptionstypes.PluginSpec()
 	svc := subscriptionsservice.New(deps)
+	actions := functions.NewRegistry()
 	return &Module{Plugin: entityplugin.NewPromotedModule(deps, spec, pluginManifest, entityplugin.PromotedOptions{
 		Configurers: map[string]entityplugin.EntityConfigMutator{
 			subscriptionstypes.EntityCustomerSubscription: func(cfg *crud.EntityConfig) {
@@ -55,6 +56,7 @@ func NewModule(deps pluginkit.ServiceDeps) *Module {
 			),
 		},
 		Functions: entityplugin.WithFunctionRegistry(func(registry *functions.Registry) {
+			actions = registry
 			subscriptionsservice.RegisterFunctions(registry, svc)
 		}),
 		Jobs: func(jdeps pluginkit.BackgroundJobDeps, register func(pluginkit.BackgroundJobSpec)) {
@@ -64,7 +66,7 @@ func NewModule(deps pluginkit.ServiceDeps) *Module {
 					return svc
 				}
 				return nil
-			}, deps.IsPluginEnabled)
+			}, deps.IsPluginEnabled).WithActions(actions.Ask)
 			if deps.Registry != nil {
 				renewals.WithInvoiceReads(pluginkit.NewPort(deps.Registry, pluginkit.FinanceDocumentsCapability).Resolve)
 				renewals.WithInvoiceEmails(func(ctx context.Context) (plugincaps.InvoiceEmailPort, bool, error) {

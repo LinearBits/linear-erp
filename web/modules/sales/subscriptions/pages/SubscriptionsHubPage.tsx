@@ -39,13 +39,13 @@ import {
   cancelledSince,
   churnRate,
   cycleLabel,
-  dunningNote,
   monthlyAmount,
   planMix,
   quickActions,
   recurringRevenue,
   renewalsDue,
   subscriptionCurrency,
+  subscriptionNote,
   subscriptionTotals,
 } from '../lib/subscriptionsHub';
 import { SUBSCRIPTION_STATUSES } from '../lib/statuses';
@@ -151,7 +151,13 @@ export default function SubscriptionsHubPage() {
   const onAction = (record: ErpRecord, action: ErpEntityAction) =>
     action.confirm || action.reason ? setPending({ record, action }) : void run({ record, action });
   const list = erpModulePath('subscriptions', 'customers');
-  const listProps = { loading: firstLoad, amountOf, onAction, running: runningStep } as const;
+  const listProps = {
+    loading: firstLoad,
+    amountOf,
+    noteOf: (row: ErpRecord) => subscriptionNote(row, today),
+    onAction,
+    running: runningStep,
+  } as const;
 
   return (
     <ErpPage
@@ -327,7 +333,6 @@ export default function SubscriptionsHubPage() {
                       </>
                     ) : null
                   }
-                  noteOf={dunningNote}
                   actionsOf={allowed(['cancel'])}
                 />
               </ErpSection>
@@ -353,7 +358,6 @@ export default function SubscriptionsHubPage() {
                     />
                   }
                   metaOf={(row) => cycleLabel(row['billing_cycle'])}
-                  noteOf={dunningNote}
                   actionsOf={allowed(['resume', 'cancel'])}
                 />
               </ErpSection>
