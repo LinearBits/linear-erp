@@ -8,7 +8,7 @@ import {
   type DependentWorkflow,
 } from '@erp/hooks/automationSync';
 import { pluralNoun } from '@erp/kit/actionRules';
-import { humanize } from '@erp/kit/entity';
+import { entityNoun, humanize } from '@erp/kit/entity';
 import { countOf } from '@erp/kit/format';
 import { useErpResource } from '@erp-platform/api/useErpResource';
 import type { AutomationAccess } from './automationAccess';
@@ -25,7 +25,6 @@ import {
   workflowDesignerPath,
   type RuleIndexEntry,
 } from './automationIndex';
-import { recordNoun } from './automationWords';
 import { ButtonLink } from './ButtonLink';
 import { ApprovalChainRow, CHAINS_KEY } from './EntityAutomationsApprovals';
 import {
@@ -55,7 +54,7 @@ function useApp(moduleId: string): {
   }, [modules, moduleId]);
 }
 
-const recordsOf = (entity: string): string => pluralNoun(recordNoun(entity));
+const recordsOf = (entity: string): string => pluralNoun(entityNoun(entity));
 
 function ruleCount(rules: readonly RuleIndexEntry[], entity: string): string {
   const about = rules.filter((rule) => rule.entities.some((type) => sameRecordType(type, entity)));

@@ -1,13 +1,13 @@
 import { useMemo } from 'react';
 import { PlusIcon } from 'lucide-react';
 import { Accordion, AccordionItem } from '@linearbits/sdk/ui';
+import { entityNoun } from '@erp/kit/entity';
 import type { AutomationAccess } from '@erp/components/automationAccess';
 import {
   APPROVED_RECORDS,
   newApprovalChainPath,
   newWorkflowPath,
 } from '@erp/components/automationIndex';
-import { recordNoun } from '@erp/components/automationWords';
 import { ButtonLink } from '@erp/components/ButtonLink';
 import { LoadFailed } from '@erp/components/CommerceBlocks';
 import { ApprovalChainRow } from '@erp/components/EntityAutomationsApprovals';
@@ -73,7 +73,7 @@ export function ConnectedRecordDetails({
   const free = access.editRules ? record.actions.filter((action) => !isBusy(action)) : [];
   const chained = access.chains && Object.hasOwn(APPROVED_RECORDS, record.type);
   const { others, error, retry } = useOtherWorkflows(record, workflows, access.workflows);
-  const records = record.type ? pluralNoun(recordNoun(record.type)) : 'the app';
+  const records = record.type ? pluralNoun(entityNoun(record.type)) : 'the app';
   const choosesMoment = record.kept || record.moments.every(({ startsOn }) => startsOn === '');
   const nothing =
     record.moments.length + record.actions.length > 0

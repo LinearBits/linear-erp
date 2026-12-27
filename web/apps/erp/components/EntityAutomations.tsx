@@ -3,10 +3,9 @@ import { Btn } from '@linearbits/sdk/ui';
 import { erpModulePath } from '@erp/erpPaths';
 import { RECORD_AUTOMATION_KEY } from '@erp/hooks/automationSync';
 import { pluralNoun } from '@erp/kit/actionRules';
-import { humanize } from '@erp/kit/entity';
+import { entityNoun, humanize } from '@erp/kit/entity';
 import { invalidateErpResources } from '@erp-platform/api/useErpResource';
 import { useAutomationAccess } from './automationAccess';
-import { recordNoun } from './automationWords';
 import { ButtonLink } from './ButtonLink';
 import { AutomationNote } from './EntityAutomationsParts';
 import { ApprovalsSection } from './EntityAutomationsApprovals';
@@ -40,7 +39,7 @@ export function EntityAutomationsSheet({
   readonly onClose: () => void;
 }) {
   const access = useAutomationAccess();
-  const noun = recordNoun(entity);
+  const noun = entityNoun(entity);
   const records = pluralNoun(noun);
   const named = recordLabel || `this ${noun}`;
 

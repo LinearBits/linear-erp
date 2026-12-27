@@ -1,5 +1,5 @@
 import { sameRecordType } from '@erp/components/automationIndex';
-import { entityNoun, humanize } from '@erp/kit/entity';
+import { entityNoun, startCase } from '@erp/kit/entity';
 import type { Choice } from '../components/ChoicePicker';
 import { findField, type FieldChoice } from './recordFields';
 import type { StepResults } from './stepOutputs';
@@ -43,7 +43,7 @@ export const STARTER = '{{user.id}}';
 const STARTER_WORDS = 'The person who started it';
 
 export const recordTitle = (recordType: string): string =>
-  recordType ? humanize(entityNoun(recordType)) : 'The record';
+  recordType ? startCase(entityNoun(recordType)) : 'The record';
 
 const EVERY_DATE: ReadonlySet<string> = new Set(['date', 'datetime']);
 

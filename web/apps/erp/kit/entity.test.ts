@@ -2,12 +2,14 @@ import { describe, expect, it } from 'vitest';
 import {
   coerceFormValue,
   defineEntitySurface,
+  entityNoun,
   formatFieldValue,
   formFields,
   FieldValueError,
   inputValueOf,
   labelFields,
   pickRecordLabel,
+  startCase,
   tableFields,
   type ErpEntityField,
 } from './entity';
@@ -232,5 +234,22 @@ describe('permissions', () => {
     expect(canAccessPermission(perms, 'Customers')).toBe(true);
     expect(canAccessPermission(null, 'customers:view')).toBe(false);
     expect(canAccessPermission(null, undefined)).toBe(true);
+  });
+});
+
+describe('the names of records', () => {
+  it('are the words of their screens', () => {
+    const said = (entity: string) => startCase(entityNoun(entity));
+    expect(['SalesOrder', 'SalesDelivery', 'ApprovalWorkflow'].map(said)).toEqual([
+      'Sales order',
+      'Delivery',
+      'Approval request',
+    ]);
+    expect(['RFQ', 'EInvoice', 'POSKitchenTicket', 'VendorContract'].map(said)).toEqual([
+      'RFQ',
+      'E-invoice',
+      'Kitchen ticket',
+      'Supplier contract',
+    ]);
   });
 });

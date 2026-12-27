@@ -1,7 +1,7 @@
 import { ArrowUpRightIcon, WorkflowIcon } from 'lucide-react';
 import { Chip, chromeText, cn, RADIUS_CTRL } from '@linearbits/sdk/ui';
+import { entityNoun } from '@erp/kit/entity';
 import { useErpResource } from '@erp-platform/api/useErpResource';
-import { recordNoun } from '@erp/components/automationWords';
 import { ButtonLink } from '@erp/components/ButtonLink';
 import { LoadFailed } from '@erp/components/CommerceBlocks';
 import { useModuleTitle } from '@erp/components/registryContext';
@@ -64,7 +64,7 @@ export function WhereUsedPanel({
             <>
               {' for: '}
               <span className="text-ink">
-                {entities.map((entity) => pluralNoun(recordNoun(entity))).join(', ')}
+                {entities.map((entity) => pluralNoun(entityNoun(entity))).join(', ')}
               </span>
             </>
           )}

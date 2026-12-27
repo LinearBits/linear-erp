@@ -3,13 +3,13 @@ import { Field, TextInput } from '@linearbits/sdk/ui';
 import { LoadFailed } from '@erp/components/CommerceBlocks';
 import { useModuleTitle } from '@erp/components/registryContext';
 import { pluralNoun } from '@erp/kit/actionRules';
-import { entityNoun, humanize } from '@erp/kit/entity';
+import { entityNoun, startCase } from '@erp/kit/entity';
 import { useAutomationCatalog, type CatalogEntity } from '../lib/automationCatalog';
 import { ChoicePicker } from '../components/ChoicePicker';
 
 export type EntityCapability = 'start' | 'read' | 'create' | 'update' | 'delete' | 'action' | 'any';
 
-const plainName = (type: string) => humanize(entityNoun(type));
+const plainName = (type: string) => startCase(entityNoun(type));
 
 function supports(
   entity: CatalogEntity,

@@ -1,5 +1,5 @@
-import { recordNoun, withArticle } from '@erp/components/automationWords';
-import { humanize } from '@erp/kit/entity';
+import { withArticle } from '@erp/components/automationWords';
+import { entityNoun, humanize } from '@erp/kit/entity';
 import { CUSTOM_GROUP } from './fieldGroups';
 import { objects, record, strings, text } from './value';
 
@@ -105,4 +105,4 @@ export const writableFields = (fields: readonly RecordField[]): readonly RecordF
 
 /** "a sales order", "an expense": a record type inside a sentence. */
 export const aRecord = (entityType: string): string =>
-  withArticle(recordNoun(entityType) || 'record');
+  withArticle(entityNoun(entityType) || 'record');

@@ -5,7 +5,6 @@ import {
   BUILT_IN_RULES,
   decisionWords,
   outcomeWords,
-  recordNoun,
   roleWords,
   ruleName,
   runWords,
@@ -53,12 +52,6 @@ describe('the names of rules', () => {
 });
 
 describe('the names of records', () => {
-  it('are the words of their screens', () => {
-    expect(recordNoun('SalesOrder')).toBe('sales order');
-    expect(recordNoun('SalesDelivery')).toBe('delivery');
-    expect(recordNoun('ApprovalWorkflow')).toBe('approval request');
-  });
-
   it('take the article they are spoken with', () => {
     expect(
       ['invoice', 'unit of measure', 'user', 'RFQ', 'RMA request', 'refund'].map(withArticle),

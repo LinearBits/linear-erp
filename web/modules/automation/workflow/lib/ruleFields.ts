@@ -1,4 +1,4 @@
-import { entityNoun, humanize } from '@erp/kit/entity';
+import { entityNoun, humanize, startCase } from '@erp/kit/entity';
 import { objects, record, strings, text } from './value';
 
 /**
@@ -298,7 +298,7 @@ const KIND_WORDS: Readonly<Record<RuleFieldKind, string>> = {
 
 /** What a field holds, for the list it is chosen from. */
 export function kindWords(field: RuleField): string {
-  if (field.kind === 'record' && field.record) return humanize(entityNoun(field.record));
+  if (field.kind === 'record' && field.record) return startCase(entityNoun(field.record));
   if (field.options && field.kind === 'text') return 'Choice';
   return KIND_WORDS[field.kind];
 }

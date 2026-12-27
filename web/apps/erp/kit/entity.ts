@@ -271,7 +271,31 @@ export function humanize(token: string): string {
 const ENTITY_NOUNS: Readonly<Record<string, string>> = {
   ApiKey: 'API key',
   ApprovalStandIn: 'stand-in for an approver',
+  ApprovalWorkflow: 'approval request',
+  BankSignOff: 'signed-off statement',
+  CollectionNotice: 'payment reminder',
+  CustomerCampaign: 'campaign',
+  CustomerEnquiry: 'enquiry',
+  Document: 'article',
+  EInvoice: 'e-invoice',
+  EmployeeChange: 'pay or job change',
+  ImportHistory: 'import',
+  KbBookmark: 'bookmark',
+  POSKitchenTicket: 'kitchen ticket',
+  POSKitchenTicketItem: 'kitchen ticket item',
+  POSModifierGroup: 'modifier group',
+  POSModifierOption: 'modifier option',
+  POSTerminalConfig: 'POS terminal config',
+  RFQ: 'RFQ',
+  RmaItem: 'RMA item',
+  RmaRequest: 'RMA request',
+  SalesDelivery: 'delivery',
+  SupportArticle: 'help article',
+  TaxReport: 'tax return',
   Vendor: 'supplier',
+  VendorContract: 'supplier contract',
+  VendorItem: 'supplier price',
+  VendorQuotation: 'supplier quotation',
 };
 
 /** A record type in plain words: "sales order" from "SalesOrder". */
@@ -284,6 +308,9 @@ export function entityNoun(entity: string): string {
       .toLowerCase()
   );
 }
+
+/** Words at the start of a line: "Sales order", "E-invoice". */
+export const startCase = (words: string): string => words.charAt(0).toUpperCase() + words.slice(1);
 
 /** A form value that cannot become the field's type (malformed JSON). */
 export class FieldValueError extends Error {

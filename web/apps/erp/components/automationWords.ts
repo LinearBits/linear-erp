@@ -53,20 +53,6 @@ export const BUILT_IN_RULES: Readonly<Record<string, string>> = {
   'tips.guard_policy': 'Tips guard & payout policy',
 };
 
-/** Record types whose screens have another word for them than the type's own name. */
-const RECORD_NOUNS: Readonly<Record<string, string>> = {
-  ApprovalWorkflow: 'approval request',
-  CustomerCampaign: 'campaign',
-  CustomerEnquiry: 'enquiry',
-  Document: 'article',
-  RFQ: 'RFQ',
-  RmaRequest: 'RMA request',
-  SalesDelivery: 'delivery',
-};
-
-/** A record type in the words of its screens: "sales order", "delivery". */
-export const recordNoun = (entity: string): string => RECORD_NOUNS[entity] ?? entityNoun(entity);
-
 const MOMENTS: Readonly<Record<string, string>> = {
   create: 'is created',
   update: 'is changed',
@@ -99,7 +85,7 @@ export function ruleName(key: string, entity?: string): string {
   if (title) return title;
   const [kind = '', subject = '', moment = ''] = key.split('.');
   if (kind === 'record' && MOMENTS[moment]) {
-    const noun = entity?.toLowerCase() === subject ? withArticle(recordNoun(entity)) : 'a record';
+    const noun = entity?.toLowerCase() === subject ? withArticle(entityNoun(entity)) : 'a record';
     return `Your rule for when ${noun} ${MOMENTS[moment]}`;
   }
   if (kind === 'action' && subject) return `Your rule before: ${entityNoun(subject)}`;
@@ -264,7 +250,7 @@ function eventWords(event: string, entity: string | undefined): string {
   const noun =
     subject === 'entity'
       ? entity
-        ? recordNoun(entity)
+        ? entityNoun(entity)
         : 'record'
       : spaced(EVENT_SUBJECTS[subject] ?? subject);
   const moment = MOMENTS[EVENT_MOMENTS[happened] ?? ''];

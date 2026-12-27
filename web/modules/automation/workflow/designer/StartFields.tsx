@@ -5,7 +5,7 @@ import { LoadFailed } from '@erp/components/CommerceBlocks';
 import { useModuleTitle } from '@erp/components/registryContext';
 import { useErpCan } from '@erp/hooks/useErpSession';
 import { useErpResource } from '@erp-platform/api/useErpResource';
-import { entityNoun, humanize } from '@erp/kit/entity';
+import { entityNoun, startCase } from '@erp/kit/entity';
 import { pluralNoun } from '@erp/kit/actionRules';
 import { isKeptType, useAutomationCatalog } from '../lib/automationCatalog';
 import { findField, optionText } from '../lib/recordFields';
@@ -98,7 +98,7 @@ function StatusField({ start, onStart }: Pick<StartFieldsProps, 'start' | 'onSta
       error={
         known
           ? undefined
-          : `${humanize(pluralNoun(entityNoun(entity)))} never have the status “${toStatus}”, so this would not start. Choose one of the list.`
+          : `${startCase(pluralNoun(entityNoun(entity)))} never have the status “${toStatus}”, so this would not start. Choose one of the list.`
       }
     >
       <select className={SELECT_CLS} value={toStatus} onChange={(e) => set(e.target.value)}>

@@ -1,7 +1,8 @@
 import { useMemo, useState, type FormEvent } from 'react';
 import { FlaskConicalIcon, PlayIcon } from 'lucide-react';
 import { Btn, chromeText, cn, EmptyState, Field } from '@linearbits/sdk/ui';
-import { recordNoun, withArticle } from '@erp/components/automationWords';
+import { entityNoun } from '@erp/kit/entity';
+import { withArticle } from '@erp/components/automationWords';
 import { ErpColumns, ErpSection, ErpStack } from '@erp/components/PageKit';
 import { RefPicker } from '@erp/components/RefPicker';
 import { Segments } from '@erp/components/Segments';
@@ -84,7 +85,7 @@ export function LogicTryPanel({
     );
   }
   const about = moment ? words.about : '';
-  const noun = about ? recordNoun(about) : 'record';
+  const noun = about ? entityNoun(about) : 'record';
   const needsRecord = !WITHOUT_RECORD.has(moment);
   if (needsRecord && !about) {
     return (

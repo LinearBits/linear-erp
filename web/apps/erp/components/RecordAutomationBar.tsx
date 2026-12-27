@@ -1,9 +1,9 @@
 import { Suspense, useState } from 'react';
 import { WorkflowIcon } from 'lucide-react';
 import { Btn, cn } from '@linearbits/sdk/ui';
+import { entityNoun } from '@erp/kit/entity';
 import { pluralNoun } from '@erp/kit/actionRules';
 import { useAutomationAccess } from './automationAccess';
-import { recordNoun } from './automationWords';
 import type { AutomationsTarget } from './EntityAutomations';
 import { lazyOnce } from './lazyOnce';
 import { PanelBoundary } from './PanelBoundary';
@@ -51,7 +51,7 @@ export function RecordAutomationBar({
   const [open, setOpen] = useState(false);
   const access = useAutomationAccess();
   if (!access.any) return null;
-  const noun = recordNoun(entity);
+  const noun = entityNoun(entity);
   return (
     <div className={cn('flex flex-wrap items-center gap-1.5 print:hidden', className)}>
       {recordId && <RecordLogicDecisionHints record={record} entity={entity} />}
