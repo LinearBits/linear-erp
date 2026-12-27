@@ -165,14 +165,13 @@ func redeemLockedCoupon(
 	if _, err := createRecord(ctx, repo, couponRedemptionEntity, redemption); err != nil {
 		return logging.LogInfraErrorAndReturn(ctx, "sales.coupon.redemption_create_failed", "sales.coupon", "redeem", err)
 	}
-	updated, err := repo.Update(ctx, "Coupon", couponID, map[string]any{
+	if _, err := repo.Update(ctx, "Coupon", couponID, map[string]any{
 		"current_uses": currentUses + 1,
 		"updated_at":   time.Now(),
-	})
-	if err != nil {
+	}); err != nil {
 		return logging.LogInfraErrorAndReturn(ctx, "sales.coupon.update_failed", "sales.coupon", "redeem", err)
 	}
-	return crud.PublishUpdated(ctx, "Coupon", couponID, coupon, updated)
+	return nil
 }
 
 // checkCouponCustomerLimit applies the coupon's max_uses_per_customer (unset

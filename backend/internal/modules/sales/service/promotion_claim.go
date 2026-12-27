@@ -9,7 +9,6 @@ import (
 	"github.com/google/uuid"
 
 	"github.com/LinearBits/linear-erp/internal/pkg/conv"
-	"github.com/LinearBits/linear-erp/internal/platform/crud"
 	apperr "github.com/LinearBits/linear-erp/internal/platform/errors"
 	"github.com/LinearBits/linear-erp/internal/platform/plugincaps"
 )
@@ -31,7 +30,7 @@ func claimSalePromotionUse(
 	if promotionID == "" || saleID == "" {
 		return nil
 	}
-	promoRow, promo, err := lockScopedPromotionRow(ctx, repo, tenantID, companyID, promotionID)
+	_, promo, err := lockScopedPromotionRow(ctx, repo, tenantID, companyID, promotionID)
 	if err != nil {
 		return err
 	}
@@ -83,13 +82,10 @@ func claimSalePromotionUse(
 	if _, err := createRecord(ctx, repo, salePromotionClaimEntity, claim); err != nil {
 		return err
 	}
-	updated, err := repo.Update(ctx, "Promotion", promotionID, map[string]any{
+	_, err = repo.Update(ctx, "Promotion", promotionID, map[string]any{
 		"current_uses": promo.CurrentUses + 1,
 	})
-	if err != nil {
-		return err
-	}
-	return crud.PublishUpdated(ctx, "Promotion", promotionID, promoRow, updated)
+	return err
 }
 
 func countCustomerPromotionUses(ctx context.Context, repo plugincaps.CRUDPort, tenantID, companyID, customerID, promotionID string) (int64, error) {

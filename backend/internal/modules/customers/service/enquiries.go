@@ -237,9 +237,6 @@ func (e *Enquiries) addCustomer(ctx context.Context, enquiry map[string]any) (st
 		return "", err
 	}
 	id := conv.AsString(row["id"])
-	if err := crud.PublishCreated(ctx, customerEntity, id, row); err != nil {
-		return "", err
-	}
 	if business != "" && person != "" {
 		if _, err := e.store.SaveContact(ctx, &repository.Contact{
 			CustomerID: id, Name: person, Email: conv.AsString(enquiry["email"]), Phone: conv.AsString(enquiry["phone"]),

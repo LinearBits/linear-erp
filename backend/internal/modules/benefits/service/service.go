@@ -3,6 +3,7 @@ package service
 
 import (
 	"context"
+	"errors"
 	"math"
 	"math/big"
 	"strconv"
@@ -55,7 +56,8 @@ func (s *Service) currencyDecimals(ctx context.Context) (int, error) {
 	}
 	decimals, err := plugincaps.CompanyDecimals(ctx, s.deps.CRUD, companyID)
 	if err != nil {
-		if apperr.IsNotFound(err) {
+		var appErr *apperr.AppError
+		if apperr.IsNotFound(err) || (errors.As(err, &appErr) && appErr.Code == apperr.CodeBadRequest && strings.HasPrefix(appErr.Message, "unsupported entity:")) {
 			return defaultBenefitDecimals, nil
 		}
 		return 0, err
