@@ -140,7 +140,7 @@ export function workflowColumns({
           enabled={row.enabled}
           busy={toggling === row.id}
           disabled={!may.edit || !row.canChange}
-          label={`${row.enabled ? 'Turn off' : 'Turn on'} ${row.name}`}
+          label={`${row.name} runs by itself`}
           onChange={(next) => onToggle(row, next)}
         />
       ),

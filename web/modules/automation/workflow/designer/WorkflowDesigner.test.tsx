@@ -329,7 +329,7 @@ describe('WorkflowDesigner', () => {
       fireEvent.click(screen.getByRole('button', { name: 'Save draft' }));
     });
     await act(async () => {
-      fireEvent.click(screen.getByRole('switch', { name: 'Turn the workflow on' }));
+      fireEvent.click(screen.getByRole('switch', { name: 'The workflow runs by itself' }));
     });
     expect(mocks.setWorkflowEnabled).not.toHaveBeenCalled();
     const sent = mocks.saveWorkflow.mock.calls[0]?.[1] as Pick<WorkflowDocument, 'nodes' | 'edges'>;

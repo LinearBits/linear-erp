@@ -419,7 +419,7 @@ describe('the switch of a workflow', () => {
     } as unknown as AutomationCatalog;
     renderPage();
     await act(async () => {
-      fireEvent.click(screen.getByRole('switch', { name: 'Turn on Low stock alert' }));
+      fireEvent.click(screen.getByRole('switch', { name: 'Low stock alert runs by itself' }));
     });
   };
 

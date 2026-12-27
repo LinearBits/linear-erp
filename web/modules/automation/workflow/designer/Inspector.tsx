@@ -250,7 +250,7 @@ export function WorkflowPanel({
           enabled={enabled}
           busy={toggling}
           disabled={!editable}
-          label={enabled ? 'Turn the workflow off' : 'Turn the workflow on'}
+          label="The workflow runs by itself"
           showText
           onChange={onToggle}
         />
