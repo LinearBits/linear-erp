@@ -84,7 +84,7 @@ func LintTable(jdm []byte, contract LintContract) []LintIssue {
 }
 
 func lintHitPolicy(table jdmTable, contract LintContract) []LintIssue {
-	if !contract.SingleResult || table.HitPolicy != hitPolicyCollect {
+	if !contract.SingleResult || table.BeforeStep || table.HitPolicy != hitPolicyCollect {
 		return nil
 	}
 	return []LintIssue{{
@@ -147,6 +147,11 @@ func isCatchAll(table jdmTable, rule map[string]any) bool {
 }
 
 func lintDecisionFields(table jdmTable, contract LintContract) []LintIssue {
+	// A later step decides, or an earlier one may have and its values pass
+	// through this table. An evaluation without the decision still fails.
+	if table.BeforeStep || (table.AfterStep && table.PassThrough) {
+		return nil
+	}
 	var issues []LintIssue
 	for _, field := range contract.DecisionFields {
 		column, ok := outputColumn(table, field)
@@ -185,8 +190,12 @@ var plainField = regexp.MustCompile(`^[A-Za-z_][A-Za-z0-9_]*(\.[A-Za-z_][A-Za-z0
 
 func lintColumns(table jdmTable, contract LintContract) []LintIssue {
 	var issues []LintIssue
-	issues = append(issues, unknownColumns(table.Name, table.Inputs, contract.InputFields, LintUnknownInput, "input")...)
-	issues = append(issues, unknownColumns(table.Name, table.Outputs, contract.OutputFields, LintUnknownOutput, "output")...)
+	if !table.AfterStep {
+		issues = append(issues, unknownColumns(table.Name, table.Inputs, contract.InputFields, LintUnknownInput, "input")...)
+	}
+	if !table.BeforeStep {
+		issues = append(issues, unknownColumns(table.Name, table.Outputs, contract.OutputFields, LintUnknownOutput, "output")...)
+	}
 	return issues
 }
 
