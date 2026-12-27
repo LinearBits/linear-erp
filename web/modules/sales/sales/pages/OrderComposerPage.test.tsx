@@ -18,6 +18,8 @@ const { updateEntity, saved } = vi.hoisted(() => ({
   saved: { record: null as Record<string, unknown> | null },
 }));
 
+const companyRead = vi.hoisted(() => ({ failed: false, reload: vi.fn() }));
+
 const { callErpFunction, can } = vi.hoisted(() => ({
   callErpFunction: vi.fn(
     async (_name: string, payload: Record<string, unknown>): Promise<Record<string, unknown>> => ({
@@ -38,7 +40,9 @@ vi.mock('@erp-platform/api/client', () => ({
 vi.mock('@erp/components/useReviewResource', () => ({
   useReviewResource: (key: string | null) => {
     if (key?.startsWith('entity:Company:'))
-      return { data: { settings: { document_currencies: ['EUR'] } }, loading: false, error: null };
+      return companyRead.failed
+        ? { data: undefined, loading: false, error: 'Server down.', reload: companyRead.reload }
+        : { data: { settings: { document_currencies: ['EUR'] } }, loading: false, error: null };
     return { data: saved.record ?? undefined, loading: false, error: null, reload: vi.fn() };
   },
 }));
@@ -134,6 +138,7 @@ afterEach(() => {
   createEntity.mockClear();
   updateEntity.mockClear();
   saved.record = null;
+  companyRead.failed = false;
   callErpFunction.mockClear();
   can.mockImplementation(() => true);
 });
@@ -304,6 +309,22 @@ describe('OrderComposerPage', () => {
     fireEvent.click(screen.getByRole('button', { name: 'Remove line 1' }));
     const [left] = screen.getAllByRole('combobox', { name: 'Product' });
     expect(document.activeElement).toBe(left);
+  });
+
+  it('does not pick a currency for a new invoice when the company could not be read', () => {
+    companyRead.failed = true;
+    renderComposer('/erp/sales/compose?type=invoice');
+    fireEvent.change(screen.getByRole('textbox', { name: 'Description' }), {
+      target: { value: 'Consulting' },
+    });
+    const submit = screen.getByRole<HTMLButtonElement>('button', { name: 'Create invoice' });
+    expect(submit.disabled).toBe(true);
+    expect(screen.getByText(/currencies must load before you create it/)).toBeTruthy();
+    fireEvent.click(screen.getByRole('button', { name: 'Try again' }));
+    expect(companyRead.reload).toHaveBeenCalledOnce();
+
+    fireEvent.change(screen.getByLabelText('Document type'), { target: { value: 'SalesOrder' } });
+    expect(screen.queryByText(/currencies must load/)).toBeNull();
   });
 
   it('keeps a description-only invoice available', async () => {

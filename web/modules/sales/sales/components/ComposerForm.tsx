@@ -77,7 +77,8 @@ export function ComposerForm({
   readonly onKind: (kind: DocKind) => void;
   readonly start: DocumentDraft;
   readonly editing: ErpRecord | null;
-  readonly company: Readonly<Record<string, unknown>> | null;
+  /** Null for a role that may not read it; undefined until it is read. */
+  readonly company: Readonly<Record<string, unknown>> | null | undefined;
   readonly currency: string;
   readonly onReload: () => void;
 }) {
@@ -111,9 +112,13 @@ export function ComposerForm({
   const dirty = draftSignature(draft) !== saved || (!editing && custom.dirty);
   useUnsavedChanges(dirty);
   const missing = missingFrom(kind, draft);
+  // A new quotation or invoice picks its currency; until the choices are known
+  // it is not saved in one nobody chose.
+  const currencyUnknown = kinds.length > 0 && kind !== 'SalesOrder' && company === undefined;
   const reason = missing
     ? `${missing} to ${editing ? 'save' : 'create'} it.`
-    : discountError(draft.lines);
+    : (discountError(draft.lines) ??
+      (currencyUnknown ? `The company's currencies must load before you create it.` : null));
   const blocked = reason !== null || (editing !== null && !dirty);
   const fields = composerFields(kind).filter((field) => {
     const permission = FIELD_PERMISSION[field.key];
