@@ -11,6 +11,7 @@ import (
 	"strings"
 	"time"
 
+	"github.com/LinearBits/linear-bits/shared/safe"
 	"github.com/LinearBits/linear-erp/internal/modules/workflow/nodes"
 	"github.com/LinearBits/linear-erp/internal/modules/workflow/nodes/flowcontrol"
 	"github.com/LinearBits/linear-erp/internal/modules/workflow/redact"
@@ -19,7 +20,6 @@ import (
 	apperr "github.com/LinearBits/linear-erp/internal/platform/errors"
 	"github.com/LinearBits/linear-erp/internal/platform/logging"
 	"github.com/LinearBits/linear-erp/internal/platform/tenant"
-	"github.com/LinearBits/linear-bits/shared/safe"
 )
 
 // A run parks at a step that waits for something outside it (an approver's
