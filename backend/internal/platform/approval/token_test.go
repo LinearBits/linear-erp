@@ -3,6 +3,7 @@ package approval
 import (
 	"context"
 	"errors"
+	"strings"
 	"testing"
 	"time"
 
@@ -30,7 +31,11 @@ func TestIssueVerifyRoundTrip(t *testing.T) {
 	if _, err := Verify(tok, "t1", "c1", now.Add(TTL+time.Second)); err != ErrExpired {
 		t.Fatalf("expired: want ErrExpired, got %v", err)
 	}
-	if _, err := Verify(tok[:len(tok)-2]+"xx", "t1", "c1", now); err != ErrInvalid {
+	tamperedSuffix := "xx"
+	if strings.HasSuffix(tok, tamperedSuffix) {
+		tamperedSuffix = "yy"
+	}
+	if _, err := Verify(tok[:len(tok)-2]+tamperedSuffix, "t1", "c1", now); err != ErrInvalid {
 		t.Fatalf("tampered: want ErrInvalid, got %v", err)
 	}
 	if _, err := Verify("mgr-1", "t1", "c1", now); err != ErrInvalid {
