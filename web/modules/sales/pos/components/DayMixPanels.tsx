@@ -1,6 +1,7 @@
 import { CoinsIcon, PackageIcon } from 'lucide-react';
 import { chromeText, cn, EmptyState, Skeleton } from '@linearbits/sdk/ui';
 import { countOf, formatCount, formatQuantity } from '@erp/kit/format';
+import { LoadFailed as RefreshFailed } from '@erp/components/CommerceBlocks';
 import { LoadFailed } from '@erp/components/HubParts';
 import { ErpSection } from '@erp/components/PageKit';
 import { BreakdownList } from '@erp/components/charts/StatParts';
@@ -36,7 +37,15 @@ export function DayMixPanels({
         padded
         resetKeys={resetKeys}
       >
-        {sales.error ? (
+        {sales.data && sales.lastError && (
+          <RefreshFailed
+            quiet
+            what="the latest sales"
+            error={sales.lastError}
+            onRetry={sales.reload}
+          />
+        )}
+        {sales.error && !sales.data ? (
           <LoadFailed
             bare
             title="Could not load the day’s sales."
@@ -78,7 +87,7 @@ export function DayMixPanels({
         padded
         resetKeys={resetKeys}
       >
-        {sales.error ? (
+        {sales.error && !sales.data ? (
           <LoadFailed
             bare
             quiet

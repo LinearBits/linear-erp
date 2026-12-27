@@ -23,7 +23,11 @@ import { ErpColumns, ErpStack } from '@erp/components/PageKit';
 import { PanelBoundary } from '@erp/components/PanelBoundary';
 import { RefreshButton } from '@erp/components/RefreshButton';
 import { Segments } from '@erp/components/Segments';
-import { KpiStrip, KpiStripSkeleton } from '@erp/components/CommerceBlocks';
+import {
+  KpiStrip,
+  KpiStripSkeleton,
+  LoadFailed as RefreshFailed,
+} from '@erp/components/CommerceBlocks';
 import { StudioQuickActions, type StudioQuickAction } from '@erp/components/StudioStatBar';
 import { AdjustPointsSheet } from '../components/AdjustPointsSheet';
 import { ActivityPanel, PointsTrendPanel, SourcesPanel } from '../components/LedgerPanels';
@@ -102,6 +106,12 @@ export default function LoyaltyHubPage() {
   const windowLabel = dayRangeLabel(from, today);
   const ledgerState = readStateOf(ledger);
   const accountsState = readStateOf(accounts);
+  const refreshes = [
+    { what: 'the latest loyalty accounts', read: accounts },
+    { what: 'the latest points ledger', read: ledger },
+    { what: 'the latest programs', read: programs },
+    { what: 'the latest tiers', read: ladderTiers },
+  ];
 
   const mayAdjust = can('loyalty:edit');
   const [adjustFor, setAdjustFor] = useQueryParam('adjust', '');
@@ -196,6 +206,19 @@ export default function LoyaltyHubPage() {
             ] satisfies StudioQuickAction[]
           }
         />
+        {refreshes.map(
+          ({ what, read }) =>
+            read.data !== undefined &&
+            read.lastError && (
+              <RefreshFailed
+                key={what}
+                quiet
+                what={what}
+                error={read.lastError}
+                onRetry={read.reload}
+              />
+            ),
+        )}
         <PanelBoundary what="the loyalty figures" resetKeys={[span]}>
           {!accounts.data && !accounts.error ? (
             <KpiStripSkeleton count={ledgerOn ? 4 : 2} />

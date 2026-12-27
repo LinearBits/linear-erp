@@ -278,6 +278,18 @@ describe('a person with several roles', () => {
     expect(onAdd).toHaveBeenCalled();
   });
 
+  it('keeps them on screen when a refresh fails, and offers a retry', () => {
+    const data = { ...loaded([row({ roleType: 'accountant' })]), error: 'Offline' };
+    render(
+      <MemoryRouter>
+        <PersonRolesSection data={data} onOpen={vi.fn()} />
+      </MemoryRouter>,
+    );
+    expect(screen.getByText('Accountant')).toBeTruthy();
+    fireEvent.click(screen.getByRole('button', { name: 'Try again' }));
+    expect(data.reload).toHaveBeenCalled();
+  });
+
   it('names all of them under the company, and none that is off or elsewhere', () => {
     render(
       <MemoryRouter>
