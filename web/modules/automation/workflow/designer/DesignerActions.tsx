@@ -182,7 +182,7 @@ export function DesignerActions({
               loading={Boolean(publishing)}
               icon={<RocketIcon aria-hidden="true" className="size-3.5" />}
               disabled={conflict || saving || Boolean(publishing)}
-              title="Validates modules, rules, decision tables, and edge functions, then publishes an immutable live revision."
+              title="Checks the workflow, then makes this version the one that runs."
               onClick={onPublish}
             >
               {publishing ? 'Publishing…' : 'Publish'}

@@ -161,7 +161,7 @@ describe('dynamic automation pickers & WhereUsedPanel', () => {
       />,
     );
     expect(screen.getByText('approvePurchaseOrder')).toBeTruthy();
-    expect(screen.getByText(/requires one/i)).toBeTruthy();
+    expect(screen.getByText(/needs a reason/i)).toBeTruthy();
     fireEvent.change(screen.getByRole('combobox'), { target: { value: 'approve' } });
     expect(onValue).toHaveBeenCalledWith('approve');
   });
