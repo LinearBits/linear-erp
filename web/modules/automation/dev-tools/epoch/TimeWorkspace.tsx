@@ -56,10 +56,10 @@ const BOARD = defineBoard({
   },
   accents: {
     converter: 'var(--accent)',
-    world: '#10b981',
+    world: 'var(--good)',
     formats: 'var(--accent)',
-    relative: '#f59e0b',
-    code: '#f43f5e',
+    relative: 'var(--warn)',
+    code: 'var(--bad)',
   },
   heights: {
     converter: 330,

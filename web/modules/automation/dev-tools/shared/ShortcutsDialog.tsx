@@ -17,7 +17,10 @@ export function ShortcutsDialog({
   useFocusTrap(open, panelRef, { onEscape: onClose });
   if (!open) return null;
   return (
-    <div className="erp-backdrop fixed inset-0 z-50 grid place-items-center p-4" onClick={onClose}>
+    <div
+      className="erp-backdrop fixed inset-0 z-[var(--z-modal)] grid place-items-center p-4"
+      onClick={onClose}
+    >
       <div
         ref={panelRef}
         role="dialog"
@@ -45,7 +48,7 @@ export function ShortcutsDialog({
             <div className="flex items-center justify-between gap-3" key={keys}>
               <dt className="text-[12px] text-ink2">{label}</dt>
               <dd>
-                <kbd className="rounded-md border border-edge bg-panel2 px-1.5 py-0.5 font-mono text-[10px] font-bold text-ink2">
+                <kbd className="rounded-md border border-edge bg-panel2 px-1.5 py-0.5 font-mono text-[12px] font-bold text-ink2">
                   {keys}
                 </kbd>
               </dd>

@@ -67,7 +67,7 @@ export function PlatformTenantFilter({
         open={open}
         onClose={close}
         title="Filter by tenant"
-        subtitle="Applies to Users, Tenant Modules and Logs Console."
+        subtitle="Applies to Users, Tenant modules and Logs."
       >
         <TextInput
           ref={search}

@@ -8,7 +8,7 @@ import {
 } from 'react';
 import { CopyIcon, ImageIcon, ImagePlusIcon, PackageIcon, Trash2Icon, XIcon } from 'lucide-react';
 import type { Product } from '../../lib/types';
-import { useModalDialog } from '../../hooks/useModalDialog';
+import { leaveFieldThen, useModalDialog } from '../../hooks/useModalDialog';
 import { useProjectStore } from '../../store/projectStore';
 import {
   chargedPrice,
@@ -62,7 +62,11 @@ export function ProductEditDialog({
   const removeProducts = useProjectStore((state) => state.removeProducts);
   const addProduct = useProjectStore((state) => state.addProduct);
 
-  const dialogRef = useModalDialog<HTMLDivElement>(Boolean(open && product), onClose, nameInputRef);
+  const dialogRef = useModalDialog<HTMLDivElement>(
+    Boolean(open && product),
+    leaveFieldThen(onClose),
+    nameInputRef,
+  );
 
   const baseId = useId();
   const [photoWorking, setPhotoWorking] = useState(false);

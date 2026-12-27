@@ -14,18 +14,24 @@ import {
   Chip,
   chromeText,
   cn,
+  ConfirmDialog,
   focusRing,
   Notice,
+  Select,
   Sheet,
+  TextConfirmDialog,
   TextInput,
   useToast,
 } from '@linearbits/sdk/ui';
+import { DataTable, type DataTableColumn } from '@erp/components/DataTable';
+import { humanize } from '@erp/kit/entity';
+import { formatDate, formatDateTime } from '@erp/kit/format';
 import { getAdminUrl } from '@/lib/adminUrl';
-import { requestConfirm } from '@/lib/chrome/confirmDialogStore';
 import { navigateToAppUrl } from '@/lib/navigation/appRoute';
 import {
   assignPlatformTenantAdmin,
   deletePlatformUser,
+  fetchPlatformTenantSummaries,
   fetchPlatformUsers,
   resetPlatformUserMfa,
   updatePlatformUser,
@@ -33,14 +39,68 @@ import {
 } from './api/platformApi';
 import { invalidateErpResources } from './api/useErpResource';
 import { usePlatformRead } from './usePlatformRead';
-import { PlatformResults } from './PlatformResults';
+import { PlatformReadNotice, PlatformResults } from './PlatformResults';
 import { manageControl, useErpPlatformCanManage } from './access';
-import { ErpPanel } from './ui';
-import { Segments } from './ui';
-import { StatTile } from './ui';
+import { DirectoryTrigger, ErpPanel, Segments, StatTile } from './ui';
 import { usePlatformDraft, type RegisterPlatformDraft } from './usePlatformDraft';
 
+const personName = (user: PlatformUserRow) => user.full_name || user.email || 'this user';
 const userKey = (user: PlatformUserRow) => JSON.stringify([user.id, user.tenant_id ?? null]);
+
+const roleName = (user: PlatformUserRow) => humanize(user.role_type || user.role || 'member');
+
+const userColumns = (
+  open: (user: PlatformUserRow) => void,
+): readonly DataTableColumn<PlatformUserRow>[] => [
+  {
+    key: 'user',
+    header: 'User',
+    wrap: true,
+    render: (user) => (
+      <>
+        <DirectoryTrigger
+          label={`Inspect ${user.full_name || user.email || user.id}`}
+          onOpen={() => open(user)}
+        >
+          {user.full_name || user.email || user.id}
+        </DirectoryTrigger>
+        <div className="text-[12px] text-ink3">
+          {user.full_name && user.email ? user.email : user.id}
+        </div>
+      </>
+    ),
+  },
+  {
+    key: 'role',
+    header: 'Role',
+    render: (user) => (
+      <Chip tone={(user.role_type ?? user.role) === 'platform_admin' ? 'accent' : 'default'}>
+        {roleName(user)}
+      </Chip>
+    ),
+  },
+  {
+    key: 'tenant',
+    header: 'Tenant',
+    wrap: true,
+    render: (user) => user.tenant_name || user.tenant_id || 'Platform',
+  },
+  {
+    key: 'status',
+    header: 'Status',
+    render: (user) => (
+      <Chip tone={user.is_active === false ? 'bad' : 'good'}>
+        {user.is_active === false ? 'Inactive' : 'Active'}
+      </Chip>
+    ),
+  },
+  { key: 'mfa', header: 'MFA', render: (user) => (user.mfa_enabled ? 'Enabled' : 'Off') },
+  {
+    key: 'last_login',
+    header: 'Last login',
+    render: (user) => formatDate(user.last_login_at) || '—',
+  },
+];
 
 type RoleFilter = 'all' | 'platform_admin' | 'tenant_admin' | 'inactive';
 
@@ -109,6 +169,7 @@ export function PlatformUsersTab({
   }, [initialQuery]);
   const [grantTenantId, setGrantTenantId] = useState('');
   const [selectedKey, setSelectedKey] = useState<string | null>(null);
+  const [question, setQuestion] = useState<'deactivate' | 'mfa' | 'delete' | null>(null);
   const [busy, setBusy] = useState(false);
 
   const users = usePlatformRead('platform:users', fetchPlatformUsers);
@@ -118,13 +179,30 @@ export function PlatformUsersTab({
   );
 
   const selected = rows.find((row) => userKey(row) === selectedKey) ?? null;
+  const tenants = usePlatformRead(
+    selected?.email ? 'platform:tenants' : null,
+    fetchPlatformTenantSummaries,
+  );
+  const tenantOptions = [
+    { value: '', label: tenants.data || !tenants.loading ? 'Choose a tenant' : 'Loading tenants…' },
+    ...(tenants.data ?? []).map(({ id, name, host }) => ({
+      value: id,
+      label: host ? `${name} (${host})` : name,
+    })),
+  ];
+  const openUser = (user: PlatformUserRow) => {
+    setSelectedKey(userKey(user));
+    setGrantTenantId(user.tenant_id ?? '');
+  };
+  const target = tenants.data?.find((tenant) => tenant.id === grantTenantId);
   const granting =
-    selected !== null &&
-    grantTenantId.trim() !== '' &&
-    grantTenantId !== (selected.tenant_id ?? '');
+    selected !== null && grantTenantId !== '' && grantTenantId !== (selected.tenant_id ?? '');
   const { prompt } = usePlatformDraft(granting, onDraftGuard, GRANT_DISCARD_BODY);
   useEffect(() => {
-    if (selectedKey && !selected && !users.loading) setSelectedKey(null);
+    if (selectedKey && !selected && !users.loading) {
+      setSelectedKey(null);
+      setQuestion(null);
+    }
   }, [selectedKey, selected, users.loading]);
 
   const stats = useMemo(() => {
@@ -157,6 +235,7 @@ export function PlatformUsersTab({
     try {
       await resetPlatformUserMfa(u.id, u.tenant_id ?? undefined);
       toast.push(`MFA reset for ${u.email ?? u.id}.`, 'success');
+      setQuestion(null);
       invalidateErpResources('platform:users');
     } catch (err) {
       toast.push(err instanceof Error ? err.message : 'Could not reset MFA.', 'error');
@@ -175,6 +254,7 @@ export function PlatformUsersTab({
         u.tenant_id ?? undefined,
       );
       toast.push(next ? 'User reactivated.' : 'User deactivated.', 'success');
+      setQuestion(null);
       invalidateErpResources('platform:users');
     } catch (err) {
       toast.push(err instanceof Error ? err.message : 'Could not update user status.', 'error');
@@ -185,11 +265,11 @@ export function PlatformUsersTab({
 
   const handleGrantTenantAdmin = async (e: FormEvent) => {
     e.preventDefault();
-    if (!canManage || busy || users.loading || !selected?.email || !grantTenantId.trim()) return;
+    if (!canManage || busy || users.loading || !selected?.email || !target) return;
     setBusy(true);
     try {
-      await assignPlatformTenantAdmin(grantTenantId.trim(), selected.email);
-      toast.push(`Granted Tenant Admin on ${grantTenantId.trim()}.`, 'success');
+      await assignPlatformTenantAdmin(target.id, selected.email);
+      toast.push(`${personName(selected)} is now a tenant admin of ${target.name}.`, 'success');
       setGrantTenantId('');
       invalidateErpResources('platform:users');
     } catch (err) {
@@ -201,16 +281,11 @@ export function PlatformUsersTab({
 
   const handleDelete = async (u: PlatformUserRow) => {
     if (!canManage || busy || users.loading) return;
-    const accepted = await requestConfirm({
-      title: `Delete ${u.full_name || u.email || 'this user'}?`,
-      body: `They lose every role in ${u.tenant_name || 'this workspace'} and can no longer sign in to it. Their sales, documents and employee records stay. This cannot be undone.`,
-      confirmLabel: 'Delete user',
-    });
-    if (!accepted) return;
     setBusy(true);
     try {
       await deletePlatformUser(u.id, u.tenant_id ?? undefined);
       toast.push(`User ${u.email ?? u.id} removed.`, 'success');
+      setQuestion(null);
       setSelectedKey(null);
       invalidateErpResources('platform:users');
     } catch (err) {
@@ -224,17 +299,17 @@ export function PlatformUsersTab({
     <div className="space-y-4">
       {users.data && (
         <dl aria-label="Users summary" className="erp-platform-figures" aria-busy={users.loading}>
-          <StatTile label="Total Users" value={String(stats.total)} icon={UsersIcon} />
+          <StatTile label="Total users" value={String(stats.total)} icon={UsersIcon} />
           <StatTile label="Active" value={String(stats.active)} tone="good" />
           <StatTile label="Linked platform admins" value={String(stats.admins)} tone="good" />
-          <StatTile label="MFA Enrolled" value={String(stats.mfa)} />
+          <StatTile label="MFA enrolled" value={String(stats.mfa)} />
         </dl>
       )}
 
       <PlatformAdminGrantNotice onOpenAccessGrants={onOpenAccessGrants} />
 
       <ErpPanel
-        title="Platform Users Directory"
+        title="Platform users"
         actions={
           <div className="flex flex-wrap items-center gap-2">
             <Segments
@@ -244,7 +319,7 @@ export function PlatformUsersTab({
               options={[
                 { value: 'all', label: 'All' },
                 { value: 'platform_admin', label: 'LinearBits platform admin (linked)' },
-                { value: 'tenant_admin', label: 'Tenant Admin' },
+                { value: 'tenant_admin', label: 'Tenant admin' },
                 { value: 'inactive', label: 'Inactive' },
               ]}
             />
@@ -275,87 +350,15 @@ export function PlatformUsersTab({
           }
         >
           {(visible) => (
-            <div
-              className="overflow-x-auto"
-              tabIndex={0}
-              role="region"
-              aria-label="Platform users table"
-            >
-              <table
-                aria-label="Platform users"
-                className="erp-directory erp-directory--users w-full text-left text-sm"
-              >
-                <thead className="border-b border-edge bg-panel2 text-xs text-ink3 uppercase">
-                  <tr>
-                    <th scope="col" className="px-3 py-2">
-                      User
-                    </th>
-                    <th scope="col" className="px-3 py-2">
-                      Role
-                    </th>
-                    <th scope="col" className="px-3 py-2">
-                      Tenant
-                    </th>
-                    <th scope="col" className="px-3 py-2">
-                      Status
-                    </th>
-                    <th scope="col" className="px-3 py-2">
-                      MFA
-                    </th>
-                    <th scope="col" className="px-3 py-2">
-                      Last login
-                    </th>
-                  </tr>
-                </thead>
-                <tbody className="divide-y divide-edge">
-                  {visible.map((u) => (
-                    <tr
-                      key={userKey(u)}
-                      onClick={() => {
-                        setSelectedKey(userKey(u));
-                        setGrantTenantId(u.tenant_id ?? '');
-                      }}
-                      className="cursor-pointer hover:bg-panel2/60"
-                    >
-                      <td className="px-3 py-2">
-                        <button
-                          tabIndex={0}
-                          type="button"
-                          aria-haspopup="dialog"
-                          aria-label={`Inspect ${u.full_name || u.email || u.id}`}
-                          className={cn(focusRing, 'erp-directory-trigger')}
-                        >
-                          {u.full_name || u.email || u.id}
-                        </button>
-                        <div className="text-xs text-ink3">
-                          {u.full_name && u.email ? u.email : u.id}
-                        </div>
-                      </td>
-                      <td className="px-3 py-2">
-                        <Chip
-                          tone={(u.role_type ?? u.role) === 'platform_admin' ? 'accent' : 'default'}
-                        >
-                          {u.role_type || u.role || 'member'}
-                        </Chip>
-                      </td>
-                      <td className="px-3 py-2 text-xs text-ink2">
-                        {u.tenant_name || u.tenant_id || 'Platform'}
-                      </td>
-                      <td className="px-3 py-2">
-                        <Chip tone={u.is_active === false ? 'bad' : 'good'}>
-                          {u.is_active === false ? 'Inactive' : 'Active'}
-                        </Chip>
-                      </td>
-                      <td className="px-3 py-2 text-xs text-ink2">
-                        {u.mfa_enabled ? 'Enabled' : 'Off'}
-                      </td>
-                      <td className="px-3 py-2 text-xs text-ink3">
-                        {u.last_login_at ? new Date(u.last_login_at).toLocaleDateString() : '—'}
-                      </td>
-                    </tr>
-                  ))}
-                </tbody>
-              </table>
+            <div className="erp-directory erp-directory--users">
+              <DataTable
+                label="Platform users"
+                columns={userColumns(openUser)}
+                rows={visible}
+                rowKey={userKey}
+                empty={{ title: 'No users to display' }}
+                onRowActivate={openUser}
+              />
             </div>
           )}
         </PlatformResults>
@@ -368,11 +371,7 @@ export function PlatformUsersTab({
         discardBody={GRANT_DISCARD_BODY}
         busy={busy}
         title={selected?.full_name || selected?.email || 'Platform user'}
-        subtitle={
-          selected
-            ? `${selected.email ?? selected.id} · ${selected.role_type ?? selected.role ?? 'member'}`
-            : ''
-        }
+        subtitle={selected ? `${selected.email ?? selected.id} · ${roleName(selected)}` : ''}
       >
         {selected && (
           <div className="erp-platform-details space-y-4">
@@ -395,15 +394,11 @@ export function PlatformUsersTab({
               </div>
               <div>
                 <dt>Created</dt>
-                <dd>
-                  {selected.created_at ? new Date(selected.created_at).toLocaleDateString() : '—'}
-                </dd>
+                <dd>{formatDate(selected.created_at) || '—'}</dd>
               </div>
               <div>
                 <dt>Last login</dt>
-                <dd>
-                  {selected.last_login_at ? new Date(selected.last_login_at).toLocaleString() : '—'}
-                </dd>
+                <dd>{formatDateTime(selected.last_login_at) || '—'}</dd>
               </div>
             </dl>
             <div className="flex flex-wrap gap-2">
@@ -428,7 +423,10 @@ export function PlatformUsersTab({
                     <UserXIcon className="size-3.5" />
                   )
                 }
-                onClick={() => void handleToggleActive(selected)}
+                onClick={() => {
+                  if (selected.is_active === false) void handleToggleActive(selected);
+                  else setQuestion('deactivate');
+                }}
               >
                 {selected.is_active === false ? 'Activate user' : 'Deactivate user'}
               </Btn>
@@ -437,7 +435,7 @@ export function PlatformUsersTab({
                 variant="quiet"
                 {...manageControl(canManage, busy || users.loading)}
                 icon={<KeyRoundIcon className="size-3.5" />}
-                onClick={() => void handleResetMfa(selected)}
+                onClick={() => setQuestion('mfa')}
               >
                 Reset MFA
               </Btn>
@@ -446,7 +444,7 @@ export function PlatformUsersTab({
                 variant="danger"
                 {...manageControl(canManage, busy || users.loading)}
                 icon={<Trash2Icon className="size-3.5" />}
-                onClick={() => void handleDelete(selected)}
+                onClick={() => setQuestion('delete')}
               >
                 Delete user
               </Btn>
@@ -457,22 +455,23 @@ export function PlatformUsersTab({
                 onSubmit={(e) => void handleGrantTenantAdmin(e)}
                 className="space-y-2 rounded-[var(--radius)] border border-edge p-3"
               >
-                <div className="text-xs font-semibold text-ink uppercase">Grant Tenant Admin</div>
+                <div className="text-sm font-medium text-ink">Grant tenant admin</div>
+                {tenants.error && <PlatformReadNotice read={tenants} label="tenants" />}
                 <div className="flex gap-2">
-                  <TextInput
-                    aria-label="Target tenant ID"
+                  <Select
+                    aria-label="Tenant to grant"
+                    className="flex-1"
                     value={grantTenantId}
                     onChange={(e) => setGrantTenantId(e.target.value)}
-                    placeholder="Target tenant ID"
-                    className="flex-1 font-mono text-xs"
-                    disabled={!canManage}
+                    options={tenantOptions}
+                    disabled={!canManage || !tenants.data}
                     required
                   />
                   <Btn
                     type="submit"
                     size="sm"
                     variant="primary"
-                    {...manageControl(canManage, busy || users.loading)}
+                    {...manageControl(canManage, busy || users.loading || !target)}
                     icon={<ShieldPlusIcon className="size-3.5" />}
                   >
                     Grant
@@ -480,6 +479,34 @@ export function PlatformUsersTab({
                 </div>
               </form>
             )}
+            <ConfirmDialog
+              open={question === 'deactivate'}
+              onClose={() => setQuestion(null)}
+              onConfirm={() => void handleToggleActive(selected)}
+              title={`Deactivate ${personName(selected)}?`}
+              body={`They are signed out at once and cannot sign in to ${selected.tenant_name || 'this workspace'} until you activate them again.`}
+              confirmLabel="Deactivate user"
+              busy={busy}
+            />
+            <ConfirmDialog
+              open={question === 'mfa'}
+              onClose={() => setQuestion(null)}
+              onConfirm={() => void handleResetMfa(selected)}
+              title={`Reset MFA for ${personName(selected)}?`}
+              body="Their authenticator and recovery codes stop working. They sign in without a second step until they set up MFA again."
+              confirmLabel="Reset MFA"
+              busy={busy}
+            />
+            <TextConfirmDialog
+              open={question === 'delete'}
+              onClose={() => setQuestion(null)}
+              onConfirm={() => void handleDelete(selected)}
+              title={`Delete ${personName(selected)}?`}
+              description={`They lose every role in ${selected.tenant_name || 'this workspace'} and can no longer sign in to it. Their sales, documents and employee records stay. This cannot be undone.`}
+              confirmString={selected.email || selected.full_name || selected.id}
+              confirmLabel="Delete user"
+              loading={busy}
+            />
           </div>
         )}
       </Sheet>

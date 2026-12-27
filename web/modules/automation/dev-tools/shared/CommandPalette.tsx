@@ -98,7 +98,7 @@ function PaletteDialog({ onClose, commands }: PaletteProps) {
 
   return (
     <div
-      className="erp-backdrop fixed inset-0 z-50 grid place-items-start justify-center p-4 pt-[12vh]"
+      className="erp-backdrop fixed inset-0 z-[var(--z-modal)] grid place-items-start justify-center p-4 pt-[12vh]"
       onClick={onClose}
       role="dialog"
       aria-modal="true"
@@ -139,7 +139,7 @@ function PaletteDialog({ onClose, commands }: PaletteProps) {
               results[activeIndex] ? `cmd-${results[activeIndex].id}` : undefined
             }
           />
-          <kbd className="shrink-0 rounded-md border border-edge bg-panel2 px-1.5 py-0.5 font-mono text-[9px] font-bold text-ink3">
+          <kbd className="shrink-0 rounded-md border border-edge bg-panel2 px-1.5 py-0.5 font-mono text-[12px] font-bold text-ink3">
             esc
           </kbd>
         </div>
@@ -166,7 +166,7 @@ function PaletteDialog({ onClose, commands }: PaletteProps) {
               onClick={runActive}
             >
               <span className="min-w-0 truncate">
-                <span className="me-2 text-[9px] font-bold uppercase tracking-[.06em] text-ink3">
+                <span className="me-2 text-[12px] font-bold uppercase tracking-[.06em] text-ink3">
                   {command.group}
                 </span>
                 {command.label}
@@ -178,7 +178,7 @@ function PaletteDialog({ onClose, commands }: PaletteProps) {
                   className="shrink-0 text-[var(--eh)] rtl:-scale-x-100"
                 />
               ) : command.hint ? (
-                <span className="shrink-0 text-[10px] text-ink3">{command.hint}</span>
+                <span className="shrink-0 text-[12px] text-ink3">{command.hint}</span>
               ) : null}
             </button>
           ))}

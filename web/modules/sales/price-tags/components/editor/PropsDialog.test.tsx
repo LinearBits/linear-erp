@@ -1,5 +1,5 @@
 // @vitest-environment happy-dom
-import { cleanup, fireEvent, render, screen } from '@testing-library/react';
+import { act, cleanup, fireEvent, render, screen } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { createElement as createLabelElement } from '../../lib/elementFactory';
 import { emptyDoc } from '../../store/defaults';
@@ -58,6 +58,16 @@ describe('PropsDialog', () => {
     fireEvent.blur(width);
 
     expect(current().frame).toEqual({ xMm: 12.3456, yMm: 4, wMm: 25, hMm: 10, rotationDeg: 30 });
+  });
+
+  it('keeps the field being typed in when Escape closes the dialog', () => {
+    const { current } = openOnRotatedElement();
+    const width = screen.getByLabelText('Width (mm)');
+    act(() => width.focus());
+    fireEvent.change(width, { target: { value: '25' } });
+    fireEvent.keyDown(width, { key: 'Escape' });
+
+    expect(current().frame.wMm).toBe(25);
   });
 
   it('does not move or resize a locked element', () => {

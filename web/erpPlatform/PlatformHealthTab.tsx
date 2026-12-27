@@ -1,6 +1,9 @@
 import { useEffect, useState } from 'react';
 import { RefreshCwIcon } from 'lucide-react';
-import { Btn, Chip, cn, focusRing, Sheet, TextInput, useToast } from '@linearbits/sdk/ui';
+import { Btn, Chip, Sheet, TextInput, useToast } from '@linearbits/sdk/ui';
+import { DataTable, type DataTableColumn } from '@erp/components/DataTable';
+import { humanize } from '@erp/kit/entity';
+import { formatDateTime } from '@erp/kit/format';
 import { formatRelativeTimestamp } from '@erp/components/TimestampInfo';
 import { runPlatformJob, type PlatformBackup } from './api/platformOpsApi';
 import { PlatformOperationsPanel } from './PlatformOperationsPanel';
@@ -14,7 +17,7 @@ import {
 } from './api/platformApi';
 import { invalidateErpResources } from './api/useErpResource';
 import { manageControl, useErpPlatformCanManage } from './access';
-import { ErpPanel, Segments, StatTile } from './ui';
+import { DirectoryTrigger, ErpPanel, Segments, StatTile } from './ui';
 
 const LOG_LEVELS = ['debug', 'info', 'warn', 'error'] as const;
 const TELEMETRY = [
@@ -47,8 +50,7 @@ function needsAttention(job: Worker) {
 
 function displayTime(value?: string) {
   if (!value) return '—';
-  const date = new Date(value);
-  return Number.isNaN(date.getTime()) ? value : date.toLocaleString();
+  return formatDateTime(value) || value;
 }
 
 const RUN_RESULTS: Readonly<Record<string, string>> = {
@@ -69,7 +71,7 @@ function WorkerStatus({ job }: { job: Worker }) {
   const tone = job.panicked ? 'bad' : serviceTone(job.status);
   return (
     <Chip tone={tone === 'neutral' ? 'muted' : tone}>
-      {job.panicked ? 'panicked' : job.status || 'Unknown'}
+      {job.panicked ? 'Crashed' : humanize(job.status || 'Unknown')}
     </Chip>
   );
 }
@@ -130,10 +132,10 @@ export function PlatformHealthTab() {
     setUpdating(lvl);
     try {
       await updatePlatformLogLevel(lvl);
-      toast.push(`Log level set to ${lvl}`, 'success');
+      toast.push(`Log level is now ${lvl}`, 'success');
       invalidateErpResources('platform:log-level');
     } catch (err) {
-      toast.push(err instanceof Error ? err.message : 'Failed to update log level', 'error');
+      toast.push(err instanceof Error ? err.message : 'Could not change the log level', 'error');
     } finally {
       setUpdating(null);
     }
@@ -153,26 +155,56 @@ export function PlatformHealthTab() {
     }
   };
 
+  const jobColumns: readonly DataTableColumn<Worker>[] = [
+    {
+      key: 'worker',
+      header: 'Worker',
+      wrap: true,
+      render: (job) => (
+        <div className="flex items-center gap-1.5">
+          <DirectoryTrigger label={`Inspect worker ${job.name}`} onOpen={() => setWorker(job.name)}>
+            {job.name}
+          </DirectoryTrigger>
+          {job.critical && <Chip tone="warn">Critical</Chip>}
+        </div>
+      ),
+    },
+    { key: 'status', header: 'Status', render: (job) => <WorkerStatus job={job} /> },
+    { key: 'health', header: 'Health', render: (job) => humanize(job.health || '—') },
+    { key: 'last_run', header: 'Last run', render: (job) => displayTime(job.lastRun) },
+    { key: 'next_run', header: 'Next run', render: (job) => displayTime(job.nextRun) },
+    {
+      key: 'last_error',
+      header: 'Last error',
+      wrap: true,
+      render: (job) => (
+        <span className={job.lastError ? 'line-clamp-2 text-bad' : undefined}>
+          {job.lastError || '—'}
+        </span>
+      ),
+    },
+  ];
+
   return (
     <div className="min-w-0 space-y-4">
       <dl className="erp-platform-figures" aria-label="Service health">
         <StatTile
           label="System"
-          value={health.data?.status || unavailable}
+          value={humanize(health.data?.status || unavailable)}
           tone={serviceTone(health.data?.status)}
         />
         <StatTile
           label="Database"
-          value={health.data?.database || unavailable}
+          value={humanize(health.data?.database || unavailable)}
           tone={serviceTone(health.data?.database)}
         />
         <StatTile
           label="Redis"
-          value={health.data?.redis || unavailable}
+          value={humanize(health.data?.redis || unavailable)}
           tone={serviceTone(health.data?.redis)}
         />
         <StatTile
-          label="Background Workers"
+          label="Background workers"
           value={all ? String(all.length) : '—'}
           hint={attention?.length ? `Needs attention · ${attention.length}` : undefined}
           tone={attention?.length ? 'warn' : 'neutral'}
@@ -181,7 +213,7 @@ export function PlatformHealthTab() {
       </dl>
       {health.data?.operations && <PlatformOperationsPanel operations={health.data.operations} />}
       <ErpPanel
-        title="Background Jobs & Workers"
+        title="Background jobs"
         actions={
           <div className="flex flex-wrap items-center gap-2">
             <Segments<Filter>
@@ -233,56 +265,15 @@ export function PlatformHealthTab() {
           empty={activeFilter ? 'No workers match this filter' : 'No background jobs reported'}
         >
           {(visible) => (
-            <div className="overflow-x-auto">
-              <table
-                aria-label="Background jobs"
-                className="erp-directory erp-directory--jobs w-full text-left text-xs"
-              >
-                <thead className="border-b border-edge bg-panel2 text-ink3">
-                  <tr>
-                    {['Worker', 'Status', 'Health', 'Last run', 'Next run', 'Last error'].map(
-                      (name) => (
-                        <th scope="col" key={name} className="px-3 py-2">
-                          {name}
-                        </th>
-                      ),
-                    )}
-                  </tr>
-                </thead>
-                <tbody className="divide-y divide-edge">
-                  {visible.map((job) => (
-                    <tr
-                      key={job.name}
-                      onClick={() => setWorker(job.name)}
-                      className="cursor-pointer hover:bg-panel2/60"
-                    >
-                      <td className="px-3 py-2">
-                        <div className="flex items-center gap-1.5">
-                          <button
-                            tabIndex={0}
-                            type="button"
-                            className={cn(focusRing, 'erp-directory-trigger')}
-                            aria-label={`Inspect worker ${job.name}`}
-                            aria-haspopup="dialog"
-                          >
-                            {job.name}
-                          </button>
-                          {job.critical && <Chip tone="warn">Critical</Chip>}
-                        </div>
-                      </td>
-                      <td className="px-3 py-2">
-                        <WorkerStatus job={job} />
-                      </td>
-                      <td className="px-3 py-2 text-ink2">{job.health || '—'}</td>
-                      <td className="px-3 py-2 text-ink3">{displayTime(job.lastRun)}</td>
-                      <td className="px-3 py-2 text-ink3">{displayTime(job.nextRun)}</td>
-                      <td className="px-3 py-2 text-bad">
-                        <span className="line-clamp-2">{job.lastError || '—'}</span>
-                      </td>
-                    </tr>
-                  ))}
-                </tbody>
-              </table>
+            <div className="erp-directory erp-directory--jobs">
+              <DataTable
+                label="Background jobs"
+                columns={jobColumns}
+                rows={visible}
+                rowKey={(job) => job.name}
+                empty={{ title: 'No background jobs reported' }}
+                onRowActivate={(job) => setWorker(job.name)}
+              />
             </div>
           )}
         </PlatformResults>
@@ -304,7 +295,7 @@ export function PlatformHealthTab() {
               </div>
               <div>
                 <dt>Health</dt>
-                <dd>{selected.health || 'Unavailable'}</dd>
+                <dd>{humanize(selected.health || 'Unavailable')}</dd>
               </div>
               <div>
                 <dt>Started</dt>
@@ -359,7 +350,7 @@ export function PlatformHealthTab() {
         )}
       </Sheet>
       <div className="grid gap-4 lg:grid-cols-2">
-        <ErpPanel title="Runtime Log Level">
+        <ErpPanel title="Log level">
           <PlatformReadNotice read={logLevel} label="runtime log level" />
           {logLevel.data && (
             <div
@@ -379,14 +370,14 @@ export function PlatformHealthTab() {
                     {...manageControl(canManage, !!updating || logLevel.loading || active)}
                     onClick={() => void handleLogLevel(lvl)}
                   >
-                    {lvl.toUpperCase()}
+                    {humanize(lvl)}
                   </Btn>
                 );
               })}
             </div>
           )}
         </ErpPanel>
-        <ErpPanel title="Database Query & Index Telemetry">
+        <ErpPanel title="Database queries and indexes">
           <PlatformReadNotice read={observability} label="telemetry" />
           {observability.data && (
             <div className="divide-y divide-edge">

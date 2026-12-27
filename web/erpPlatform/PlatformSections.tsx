@@ -21,27 +21,27 @@ const SECTIONS = [
     tabs: [
       { value: 'tenants', label: 'Tenants', icon: Building2Icon },
       { value: 'users', label: 'Users', icon: UsersIcon },
-      { value: 'governance', label: 'Audit & RBAC', icon: ShieldCheckIcon },
+      { value: 'governance', label: 'Audit and access', icon: ShieldCheckIcon },
     ],
   },
   {
     title: 'Configuration',
     tabs: [
-      { value: 'billing', label: 'Billing & Plans', icon: CreditCardIcon },
-      { value: 'plugins', label: 'Tenant Modules', icon: BlocksIcon },
-      { value: 'flags', label: 'Feature Flags', icon: FlagIcon },
-      { value: 'templates', label: 'Templates & Config', icon: LayoutTemplateIcon },
-      { value: 'tools', label: 'Data & Packs', icon: DatabaseIcon },
+      { value: 'billing', label: 'Billing and plans', icon: CreditCardIcon },
+      { value: 'plugins', label: 'Tenant modules', icon: BlocksIcon },
+      { value: 'flags', label: 'Feature flags', icon: FlagIcon },
+      { value: 'templates', label: 'Templates and settings', icon: LayoutTemplateIcon },
+      { value: 'tools', label: 'Data and packs', icon: DatabaseIcon },
     ],
   },
   {
     title: 'Operations',
     tabs: [
-      { value: 'logs', label: 'Logs Console', icon: ScrollTextIcon },
+      { value: 'logs', label: 'Logs', icon: ScrollTextIcon },
       { value: 'dlq', label: 'DLQ', icon: MailWarningIcon },
       { value: 'announcements', label: 'Announcements', icon: MegaphoneIcon },
       { value: 'demos', label: 'Demo requests', icon: CalendarDaysIcon },
-      { value: 'health', label: 'Health & DB', icon: HeartPulseIcon },
+      { value: 'health', label: 'Health', icon: HeartPulseIcon },
     ],
   },
 ] as const;

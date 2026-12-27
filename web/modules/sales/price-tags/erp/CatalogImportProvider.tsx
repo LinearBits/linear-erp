@@ -1,6 +1,7 @@
 import { lazy, Suspense, useCallback, useState, type ReactNode } from 'react';
 import { useBackendModuleOn } from '@erp/components/ErpRegistry';
 import { useErpCan, useErpCurrency } from '@erp/hooks/useErpSession';
+import { DialogLoading } from '../components/app/RegionBoundary';
 import { CatalogImportContext } from '../components/products/catalogImportContext';
 
 const CatalogImportDialog = lazy(() =>
@@ -30,7 +31,7 @@ export function CatalogImportProvider({ children }: { children: ReactNode }) {
     <CatalogImportContext.Provider value={available ? open : null}>
       {children}
       {request ? (
-        <Suspense fallback={null}>
+        <Suspense fallback={<DialogLoading name="Import from Catalog" />}>
           <CatalogImportDialog
             workspaceCurrency={currency}
             tillPricing={backendOn('sales')}

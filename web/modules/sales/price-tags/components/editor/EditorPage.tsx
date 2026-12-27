@@ -464,89 +464,75 @@ export function EditorPage({ banner, onOpenTemplates, onGoHome }: EditorPageProp
       </div>
       {exportOpen ? (
         <DialogBoundary name="Export" onClose={() => setExportOpen(false)}>
-          <Suspense fallback={null}>
-            <ExportDialog open intent={exportIntent} onClose={() => setExportOpen(false)} />
-          </Suspense>
+          <ExportDialog open intent={exportIntent} onClose={() => setExportOpen(false)} />
         </DialogBoundary>
       ) : null}
       {importRequest ? (
         <DialogBoundary name="Import products" onClose={() => setImportRequest(null)}>
-          <Suspense fallback={null}>
-            <ImportDialog
-              open
-              initialFiles={importRequest.files}
-              onImported={importRequest.onImported}
-              onClose={() => setImportRequest(null)}
-            />
-          </Suspense>
+          <ImportDialog
+            open
+            initialFiles={importRequest.files}
+            onImported={importRequest.onImported}
+            onClose={() => setImportRequest(null)}
+          />
         </DialogBoundary>
       ) : null}
       {photoMatch ? (
         <DialogBoundary name="Match photos" onClose={() => setPhotoMatch(null)}>
-          <Suspense fallback={null}>
-            <PhotoMatchDialog
-              open
-              initialFiles={photoMatch.files}
-              onImported={photoMatch.onImported}
-              onClose={() => setPhotoMatch(null)}
-            />
-          </Suspense>
+          <PhotoMatchDialog
+            open
+            initialFiles={photoMatch.files}
+            onImported={photoMatch.onImported}
+            onClose={() => setPhotoMatch(null)}
+          />
         </DialogBoundary>
       ) : null}
       {commandOpen ? (
         <DialogBoundary name="Command palette" onClose={() => setCommandOpen(false)}>
-          <Suspense fallback={null}>
-            <CommandPalette
-              open
-              focusMode={focusMode}
-              onClose={() => setCommandOpen(false)}
-              onOpenExport={openExport}
-              onCopyDesignImage={hasDesigns && copySupported ? copyCurrentDesign : undefined}
-              onPrintAlignmentTest={printAlignmentTest}
-              onAddProduct={addProduct}
-              onOpenImport={openImport}
-              onOpenPhotoMatch={openPhotoMatch}
-              onOpenTemplates={onOpenTemplates}
-              onOpenPreflight={openPreflight}
-              onOpenShortcuts={openShortcuts}
-              onOpenFind={openFind}
-              onOpenSettings={openSettings}
-              onOpenProps={openProps}
-              onGoHome={onGoHome}
-              onToggleFocus={toggleFocus}
-              onSetView={setView}
-              onOpenPanel={openPanel}
-              onShowLayers={showLayers}
-            />
-          </Suspense>
+          <CommandPalette
+            open
+            focusMode={focusMode}
+            onClose={() => setCommandOpen(false)}
+            onOpenExport={openExport}
+            onCopyDesignImage={hasDesigns && copySupported ? copyCurrentDesign : undefined}
+            onPrintAlignmentTest={printAlignmentTest}
+            onAddProduct={addProduct}
+            onOpenImport={openImport}
+            onOpenPhotoMatch={openPhotoMatch}
+            onOpenTemplates={onOpenTemplates}
+            onOpenPreflight={openPreflight}
+            onOpenShortcuts={openShortcuts}
+            onOpenFind={openFind}
+            onOpenSettings={openSettings}
+            onOpenProps={openProps}
+            onGoHome={onGoHome}
+            onToggleFocus={toggleFocus}
+            onSetView={setView}
+            onOpenPanel={openPanel}
+            onShowLayers={showLayers}
+          />
         </DialogBoundary>
       ) : null}
       {findOpen !== undefined ? (
         <DialogBoundary name="Find and replace" onClose={closeFind}>
-          <Suspense fallback={null}>
-            <FindReplaceDialog open={findOpen} onClose={closeFind} onGoTo={goToMatch} />
-          </Suspense>
+          <FindReplaceDialog open={findOpen} onClose={closeFind} onGoTo={goToMatch} />
         </DialogBoundary>
       ) : null}
       <ShortcutDialog open={shortcutsOpen} onClose={() => setShortcutsOpen(false)} />
       <PropsDialog open={propsOpen} onClose={() => setPropsOpen(false)} />
       {settingsOpen ? (
         <DialogBoundary name="Project settings" onClose={() => setSettingsOpen(false)}>
-          <Suspense fallback={null}>
-            <ProjectSettingsDialog open onClose={() => setSettingsOpen(false)} />
-          </Suspense>
+          <ProjectSettingsDialog open onClose={() => setSettingsOpen(false)} />
         </DialogBoundary>
       ) : null}
       {preflightOpen ? (
         <DialogBoundary name="Check before printing" onClose={() => setPreflightOpen(false)}>
-          <Suspense fallback={null}>
-            <PreflightDialog
-              open
-              onClose={() => setPreflightOpen(false)}
-              onExport={openExport}
-              onJump={jumpToFix}
-            />
-          </Suspense>
+          <PreflightDialog
+            open
+            onClose={() => setPreflightOpen(false)}
+            onExport={openExport}
+            onJump={jumpToFix}
+          />
         </DialogBoundary>
       ) : null}
       <div className="editor__print-note">

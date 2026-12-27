@@ -11,6 +11,9 @@ import {
   TextInput,
   useToast,
 } from '@linearbits/sdk/ui';
+import { Timestamp } from '@erp/components/Timestamp';
+import { humanize } from '@erp/kit/entity';
+import { formatDateTime } from '@erp/kit/format';
 import { requestConfirm, type ConfirmOptions } from '@/lib/chrome/confirmDialogStore';
 import {
   deletePlatformAnnouncement,
@@ -232,7 +235,7 @@ export function ErpPlatformConsole({
                 id,
                 execute: () => setPlatformTenantModuleEnabled(row, !row.enabled),
                 success: `${row.title || row.module_code} ${row.enabled ? 'disabled' : 'enabled'} for ${tenant?.name || row.tenant_id}.`,
-                failure: 'Toggle failed.',
+                failure: 'Could not change the module.',
               })
             }
           />
@@ -259,7 +262,7 @@ export function ErpPlatformConsole({
                         {[
                           entry.tenant_id,
                           entry.attempts != null ? `Attempts · ${entry.attempts}` : null,
-                          entry.created_at && new Date(entry.created_at).toLocaleString(),
+                          entry.created_at && formatDateTime(entry.created_at),
                         ]
                           .filter(Boolean)
                           .join(' · ')}
@@ -278,7 +281,7 @@ export function ErpPlatformConsole({
                             id: entry.id,
                             execute: () => replayPlatformDlqEntry(entry.id),
                             success: 'Message queued for replay',
-                            failure: 'Replay failed',
+                            failure: 'Could not replay the event',
                           })
                         }
                       >
@@ -300,8 +303,8 @@ export function ErpPlatformConsole({
                               resource: 'platform:dlq',
                               id: entry.id,
                               execute: () => deletePlatformDlqEntry(entry.id),
-                              success: 'DLQ item removed',
-                              failure: 'Delete failed',
+                              success: 'Event deleted',
+                              failure: 'Could not delete the event',
                             },
                           )
                         }
@@ -318,7 +321,7 @@ export function ErpPlatformConsole({
 
         {tab === 'announcements' && (
           <div className="erp-platform-announcements grid gap-4">
-            <ErpPanel title="Publish Announcement">
+            <ErpPanel title="Publish announcement">
               <form
                 onSubmit={(e) => void handleSaveAnnouncement(e)}
                 className="flex flex-col gap-3 p-4"
@@ -380,7 +383,7 @@ export function ErpPlatformConsole({
               </form>
             </ErpPanel>
             <PlatformCollection
-              title="Existing Announcements"
+              title="Announcements"
               label="announcements"
               empty="No announcements yet."
               read={announcements}
@@ -407,7 +410,7 @@ export function ErpPlatformConsole({
                               }
                               icon={null}
                             >
-                              {item.severity}
+                              {humanize(item.severity)}
                             </Chip>
                           )}
                         </div>
@@ -457,7 +460,7 @@ export function ErpPlatformConsole({
 
         {tab === 'demos' && (
           <PlatformCollection
-            title="Sales Demo Requests"
+            title="Demo requests"
             label="demo requests"
             empty="No demo requests"
             read={demos}
@@ -480,9 +483,7 @@ export function ErpPlatformConsole({
                       </div>
                       <div className="text-xs text-ink2">{item.email}</div>
                       {item.created_at && (
-                        <time className="text-xs text-ink3" dateTime={item.created_at}>
-                          {new Date(item.created_at).toLocaleString()}
-                        </time>
+                        <Timestamp value={item.created_at} className="text-xs text-ink3" />
                       )}
                       {item.message && <p className="mt-1 text-xs text-ink3">{item.message}</p>}
                     </div>

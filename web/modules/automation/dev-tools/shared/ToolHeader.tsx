@@ -81,7 +81,7 @@ export function ToolTextButton({
       onClick={onClick}
       className={cn(
         BUTTON,
-        'px-3 text-[11px] font-semibold max-[620px]:w-8 max-[620px]:px-0 max-[620px]:text-[0px]',
+        'px-3 text-[12px] font-semibold max-[620px]:w-8 max-[620px]:px-0 max-[620px]:text-[0px]',
         TONES[tone],
         className,
       )}
@@ -102,7 +102,7 @@ export function ToolChip({
   return (
     <span
       className={cn(
-        'inline-flex h-8 items-center gap-2 rounded-full border border-edge bg-panel2 px-3 font-mono text-[10px] font-semibold text-ink3 tabular-nums max-[820px]:hidden',
+        'inline-flex h-8 items-center gap-2 rounded-full border border-edge bg-panel2 px-3 font-mono text-[12px] font-semibold text-ink3 tabular-nums max-[820px]:hidden',
         className,
       )}
     >
