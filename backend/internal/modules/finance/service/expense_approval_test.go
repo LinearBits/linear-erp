@@ -179,6 +179,9 @@ func TestSubmitExpenseForApproval_PublishesSubmittedEvent(t *testing.T) {
 	for _, evt := range rec.Events() {
 		if evt.Type == events.ExpenseSubmitted {
 			submitted = true
+			if evt.Payload["id"] != "exp-2" || evt.Payload["entity_type"] != "Expense" || evt.Payload["record_change"] != nil {
+				t.Fatalf("expense.submitted told %v, want the whole claim without a second change of it", evt.Payload)
+			}
 		}
 		if evt.Type == events.ExpenseApproved {
 			approved = true

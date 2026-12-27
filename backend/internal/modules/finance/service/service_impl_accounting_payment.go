@@ -294,6 +294,7 @@ func (s *DefaultService) ProcessPaymentAccounting(
 			"id": paymentID, "payment_number": paymentNumber, "payment_type": payment.PaymentType,
 			"direction": payment.Direction, "amount": amount, "currency": payment.Currency,
 			"payment_method": payment.PaymentMethod, "customer_id": payment.CustomerID, "supplier_id": payment.SupplierID,
+			"customer_name": locked["customer_name"], "supplier_name": locked["supplier_name"],
 			"reference_type": payment.ReferenceType, "reference_id": payment.ReferenceID,
 			"reference_number": payment.ReferenceNumber, "withholding_amount": payment.WithholdingAmount,
 		}); err != nil {

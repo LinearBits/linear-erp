@@ -33,7 +33,7 @@ func TestEventSamples(t *testing.T) {
 		{"stock", eventSource.causeStockEvents},
 		{"people", eventSource.causePeopleEvents},
 	} {
-		t.Run("events of "+part.name, func(t *testing.T) { part.do(eventSource{f.moneyFlow.in(t)}) })
+		t.Run("events of "+part.name, func(t *testing.T) { part.do(eventSource{f.in(t)}) })
 	}
 	sent := f.sentEvents(samples)
 
@@ -45,12 +45,13 @@ func TestEventSamples(t *testing.T) {
 	t.Run("a field that is never sent is found", func(t *testing.T) {
 		wrong := maps.Clone(samples)
 		payload := maps.Clone(samples["journal.posted"])
-		payload["posted_by_horse"] = true
+		payload["posted_by_horse"], payload["entity_type"] = true, "Horse"
 		delete(payload, "record_change")
 		wrong["journal.posted"] = payload
 		want := []string{
 			"journal.posted carries its whole record, its example does not say so (record_change)",
 			"journal.posted never carries posted_by_horse",
+			"journal.posted is about a Horse in its example, and about [JournalEntry] when it is sent",
 		}
 		faults := wrongInSamples(wrong, sent)
 		for _, fault := range want {
@@ -88,6 +89,8 @@ func readEventSamples(t *testing.T) map[string]map[string]any {
 // sentEvent is what the events of one kind carried, taken together.
 type sentEvent struct {
 	keys map[string]bool
+	// about are the kinds of record they said they are about.
+	about map[any]bool
 	// marked is whether every one of them was the change of a record.
 	marked bool
 }
@@ -100,6 +103,9 @@ func wrongInSamples(samples map[string]map[string]any, sent map[string]sentEvent
 			if !sent[event].keys[key] {
 				faults = append(faults, fmt.Sprintf("%s never carries %s", event, key))
 			}
+		}
+		if kind, says := sample["entity_type"]; says && (len(sent[event].about) != 1 || !sent[event].about[kind]) {
+			faults = append(faults, fmt.Sprintf("%s is about a %v in its example, and about %v when it is sent", event, kind, slices.Collect(maps.Keys(sent[event].about))))
 		}
 		if _, marked := sample["record_change"]; sent[event].marked && !marked {
 			faults = append(faults, event+" carries its whole record, its example does not say so (record_change)")
@@ -131,11 +137,12 @@ func (f eventSource) sentEvents(samples map[string]map[string]any) map[string]se
 		}
 		seen, met := out[event]
 		if !met {
-			seen = sentEvent{keys: map[string]bool{}, marked: true}
+			seen = sentEvent{keys: map[string]bool{}, about: map[any]bool{}, marked: true}
 		}
 		for key := range told {
 			seen.keys[key] = true
 		}
+		seen.about[told["entity_type"]] = true
 		seen.marked = seen.marked && told["record_change"] != nil
 		out[event] = seen
 		return nil
@@ -225,6 +232,21 @@ func (f eventSource) causeMoneyEvents() {
 	f.must("ask for its approval", f.issue(f.accountant, large), http.StatusOK)
 	f.must("approve the bill", f.decided(large, "approved")(), http.StatusOK)
 	f.must("a paid expense", f.paidExpense(f.accountant, "office", 20, nil), http.StatusOK)
+
+	debtor := f.client(map[string]any{"credit_limit": 100, "allow_credit": true})
+	owes := func() {
+		f.must("an invoice on their account", f.invoice(f.accountant, "sent", debtor, repairs, nil), http.StatusCreated)
+	}
+	owes()
+	settled := f.paid("customer_id", debtor, 80, nil)
+	owes()
+	f.must("their payment bounces", f.do(f.first, "voidPaymentAccounting", map[string]any{"payment_id": settled, "reason": "It bounced"}), http.StatusOK)
+
+	f.call("importBankStatement", map[string]any{
+		"account_id": f.accounts["1010"], "lines": []any{map[string]any{"date": time.Now().UTC().Format(time.DateOnly), "description": "Interest", "amount": 12}},
+	})
+	line := f.text(`SELECT id::text FROM bank_statement_lines WHERE tenant_id = $1`, f.tenantID)
+	f.call("matchBankStatementLines", map[string]any{"statement_line_id": line, "difference_account_id": f.accounts["3000"]})
 }
 
 func (f eventSource) causeBookEvents() {

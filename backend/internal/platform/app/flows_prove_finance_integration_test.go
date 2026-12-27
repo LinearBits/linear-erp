@@ -44,16 +44,22 @@ func TestFlowsProveFinanceReminders(t *testing.T) {
 		t.Fatalf("%d reminders went to a customer whom the rule spares, %d are kept", n, f.count(kept, f.tenantID, spared))
 	}
 	f.turnOff("action.sendCollectionNotice")
-	// Another server leaves the hour to the one that is still at it.
-	f.soon("the end of the run", func() bool {
-		return f.count(`pg_locks WHERE locktype = 'advisory' AND database = (SELECT oid FROM pg_database WHERE datname = current_database())
-			AND (classid::bigint << 32) | objid::bigint = $1`, jobs.AdvisoryLockKeyCollectionReminders) == 0
-	})
+	f.nobodyRuns(jobs.AdvisoryLockKeyCollectionReminders)
 	f.platform().runJobs("finance")
 	f.soon("the reminder after the rule", func() bool { return mail.to(spared) == 1 })
 	if n := mail.to(asked); n != 1 {
 		t.Fatalf("the other customer got %d reminders", n)
 	}
+}
+
+// nobodyRuns waits for the end of a job's run: a second one leaves the work to
+// the one that is still at it.
+func (f financeFlow) nobodyRuns(lock int64) {
+	f.t.Helper()
+	f.soon("the end of the run", func() bool {
+		return f.count(`pg_locks WHERE locktype = 'advisory' AND database = (SELECT oid FROM pg_database WHERE datname = current_database())
+			AND (classid::bigint << 32) | objid::bigint = $1`, lock) == 0
+	})
 }
 
 // whereItIsNoon is a time zone in which it is between twelve and one now.
@@ -242,6 +248,7 @@ func (f booksFlow) months(schedule any) int {
 func (f booksFlow) night() (failure string) {
 	f.t.Helper()
 	f.soon("the timer of the depreciation", func() bool { return jobs.CanRunNow("depreciation-run") })
+	f.nobodyRuns(jobs.AdvisoryLockKeyDepreciation)
 	began := time.Now()
 	jobs.RunNow("depreciation-run")
 	run := "job_runs WHERE job_key = 'depreciation-run' AND finished_at IS NOT NULL AND started_at > $1"

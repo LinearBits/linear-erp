@@ -105,7 +105,8 @@ export const OWN_PAYLOADS: Readonly<Record<string, string>> = {
     'id invoice_number invoice_type status customer_id customer_name currency invoice_date due_at total tax amount_paid balance_due credited_invoice_id',
   'customer.credit_limit_changed':
     'customer_id full_name credit_limit account_balance allow_credit',
-  'customer.credit_limit_exceeded': 'customer_id full_name credit_limit account_balance',
+  'customer.credit_limit_exceeded':
+    'customer_id full_name credit_limit account_balance allow_credit',
   'gift_card.issued':
     'gift_card_id code currency status customer_id reference_type amount current_balance initial_balance issued_date expiry_date',
   'gift_card.redeemed':
@@ -120,9 +121,9 @@ export const OWN_PAYLOADS: Readonly<Record<string, string>> = {
     'id invoice_number invoice_type status customer_id customer_name currency invoice_date due_at total tax amount_paid balance_due sales_order_id sale_id',
   'loyalty.tier_changed': 'loyalty_account_id customer_id previous_tier tier total_points',
   'payment.received':
-    'id payment_number payment_type direction currency payment_method customer_id supplier_id reference_type reference_number amount withholding_amount',
+    'id payment_number payment_type direction currency payment_method customer_id customer_name supplier_id supplier_name reference_type reference_number amount withholding_amount',
   'payment.sent':
-    'id payment_number payment_type direction currency payment_method customer_id supplier_id reference_type reference_number amount withholding_amount',
+    'id payment_number payment_type direction currency payment_method customer_id customer_name supplier_id supplier_name reference_type reference_number amount withholding_amount',
   'pos.cash.adjusted':
     'id register_id cashier_id cashier_name movement_type reason reference_type amount notes',
   'pos.session.closed':

@@ -55,10 +55,12 @@ func (s *DefaultService) refreshCustomerBalance(ctx context.Context, tenantID, c
 		return 0, fmt.Errorf("update customer balance: %w", err)
 	}
 	if overLimit && money.ToMinor(previous, decimals) <= money.ToMinor(limit, decimals) {
-		if err := s.PublishEventTx(ctx, events.CustomerCreditLimitExceeded, tenantID, companyID, customerID, map[string]any{
+		if err := events.PublishDomainEvent(ctx, s.deps.EventBus, s.deps.Outbox, events.CustomerCreditLimitExceeded, tenantID, companyID, customerID, "Customer", map[string]any{
+			"entity_name":     "Customer",
 			"customer_id":     customerID,
 			"full_name":       rows[0]["full_name"],
 			"credit_limit":    limit,
+			"allow_credit":    conv.ToBool(rows[0]["allow_credit"]),
 			"account_balance": balance,
 		}); err != nil {
 			return 0, err

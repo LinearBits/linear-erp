@@ -3,6 +3,7 @@ package service
 import (
 	"context"
 	"fmt"
+	"maps"
 	"strings"
 	"time"
 
@@ -12,6 +13,7 @@ import (
 	"github.com/LinearBits/linear-erp/internal/platform/approvalchain"
 	"github.com/LinearBits/linear-erp/internal/platform/crud"
 	"github.com/LinearBits/linear-erp/internal/platform/db"
+	"github.com/LinearBits/linear-erp/internal/platform/entitypolicy"
 	apperr "github.com/LinearBits/linear-erp/internal/platform/errors"
 	"github.com/LinearBits/linear-erp/internal/platform/logging"
 	"github.com/LinearBits/linear-erp/internal/platform/logicengine/route"
@@ -215,9 +217,14 @@ func (s *DefaultService) SubmitExpenseForApproval(
 			return s.announce(txCtx, "Expense", expenseID, events.ExpenseSubmitted, expense, submitted)
 		}
 		// Approved at once: the change of the record is its approval.
+		whole := entitypolicy.WithoutSecretFields(updated)
+		if whole == nil {
+			whole = make(map[string]any, len(submitted))
+		}
+		maps.Copy(whole, submitted)
 		if err := events.PublishDomainEvent(
 			txCtx, s.deps.EventBus, s.deps.Outbox, events.ExpenseSubmitted,
-			resolved.TenantID, resolved.CompanyID, expenseID, "Expense", submitted,
+			resolved.TenantID, resolved.CompanyID, expenseID, "Expense", whole,
 		); err != nil {
 			return err
 		}
