@@ -28,6 +28,7 @@ import (
 	systemhttp "github.com/LinearBits/linear-erp/internal/modules/system/handlers/http"
 	systemservice "github.com/LinearBits/linear-erp/internal/modules/system/service"
 	"github.com/LinearBits/linear-erp/internal/platform/onlinepay"
+	"github.com/LinearBits/linear-erp/internal/platform/plugincaps"
 	"github.com/LinearBits/linear-erp/internal/platform/pluginkit"
 	"github.com/LinearBits/linear-erp/internal/platform/tenant"
 )
@@ -169,8 +170,9 @@ func TestOnlinePayment_RevolutConnectPayWebhookAndRefund(t *testing.T) {
 			onlinepay.NewRevolut(rev, "", ""),
 		)
 	})
+	sf.deps.Registry.Register(plugincaps.CapTaxCalculation, integrationTaxPort(sf.owner))
 	financeservice.HandleOnlineInvoicePayments(sf.deps.OnlinePay, sf.books)
-	financeservice.RegisterOnlinePaymentFunctions(sf.registered, sf.deps.OnlinePay)
+	financeservice.RegisterOnlinePaymentFunctions(sf.registered, sf.deps.OnlinePay, sf.books)
 	financeservice.RegisterOnlineRefundFunctions(sf.registered, sf.deps.OnlinePay, sf.books)
 	systemservice.RegisterOnlinePaymentFunctions(sf.registered, sf.deps)
 	r := chi.NewRouter()
@@ -255,9 +257,14 @@ func TestOnlinePayment_RevolutConnectPayWebhookAndRefund(t *testing.T) {
 	require.Equal(t, "revolut|paid|195|EUR", sf.text(`SELECT provider || '|' || status || '|' || fee_minor || '|' || fee_currency FROM online_payment_attempts WHERE reference_id = $1`, invoiceID))
 	require.NotEmpty(t, sf.text(`SELECT COALESCE(webhook_seen_at::text, '') FROM online_payment_accounts WHERE company_id = $1`, sf.company))
 
-	// Staff issues a partial refund (50 EUR) from ERP through Revolut.
+	// Staff credits the returned item and refunds it (50 EUR) from ERP through Revolut.
+	_, err = sf.books.Invoices().Create(tenant.WithScope(sf.ctx, admin), map[string]any{
+		"invoice_type": "credit_note", "status": "sent", "customer_id": customerID, "credited_invoice_id": invoiceID, "currency": "EUR",
+		"items": []any{map[string]any{"description": "Returned item", "quantity": 1, "unit_price": 50, "tax_rate": 0}},
+	})
+	require.NoError(t, err)
 	code, refOut := sf.call(admin, "refundOnlineInvoicePayment", map[string]any{
-		"invoice_id": invoiceID, "amount": 50, "reason": "Returned item",
+		"invoice_id": invoiceID, "amount": 50, "reason": "Returned item", "idempotency_key": "returned-item",
 	})
 	require.Equal(t, http.StatusOK, code, refOut)
 	require.NotEmpty(t, refOut["payment_id"])

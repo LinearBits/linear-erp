@@ -416,7 +416,12 @@ func (s *DefaultService) checkPendingRefundUpdate(ctx context.Context, id string
 		return err
 	}
 	switch lowerStatus(merged["status"]) {
-	case "pending", "cancelled", "failed":
+	case "cancelled", "failed":
+		if isCardRefund(old) {
+			return s.cancelCardRefund(ctx, old)
+		}
+		return nil
+	case "pending":
 		return nil
 	default:
 		return apperr.Conflict("sale, refund, void and gift-card payments are changed only by their modules")

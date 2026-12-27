@@ -123,8 +123,16 @@ func (s *DefaultService) AllocatePaymentToOpenInvoices(ctx context.Context, paym
 		if plan.skips(due, remaining) {
 			continue
 		}
+		// The exchange difference posts on the allocation's day: today when the
+		// books of that day are closed since.
+		day := notBeforeInvoice(on, inv)
+		if _, err := s.checkPostingPeriod(ctx, resolved.TenantID, resolved.CompanyID, day); apperr.IsBadRequest(err) {
+			day = s.voidDay(ctx, resolved.CompanyID)
+		} else if err != nil {
+			return nil, 0, err
+		}
 		a, err := s.allocate(ctx, resolved.TenantID, resolved.CompanyID, inv, types.AllocationPayment, paymentID,
-			math.Min(remaining, due), notBeforeInvoice(on, inv), "")
+			math.Min(remaining, due), day, "")
 		if err != nil {
 			return nil, 0, err
 		}

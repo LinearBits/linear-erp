@@ -35,11 +35,11 @@ func (s *DefaultService) RecognizeDueRevenue(ctx context.Context, tenantID, comp
 	recognised, failed := 0, 0
 	skip := map[string]bool{}
 	for {
-		ids, err := store.DueRevenueScheduleLineIDs(ctx, tenantID, companyID, today, page+len(skip))
+		limit := page + len(skip)
+		ids, err := store.DueRevenueScheduleLineIDs(ctx, tenantID, companyID, today, limit)
 		if err != nil {
 			return recognised, fmt.Errorf("list due revenue: %w", err)
 		}
-		progressed := false
 		for _, id := range ids {
 			if skip[id] {
 				continue
@@ -58,13 +58,13 @@ func (s *DefaultService) RecognizeDueRevenue(ctx context.Context, tenantID, comp
 			}
 			if done {
 				recognised++
-				progressed = true
 			} else {
 				// Held by another run, or no longer due.
 				skip[id] = true
 			}
 		}
-		if len(ids) < page+len(skip) || !progressed {
+		// A full page always recognises or skips at least page lines, so this ends.
+		if len(ids) < limit {
 			break
 		}
 	}

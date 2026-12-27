@@ -135,7 +135,7 @@ func (m *FinanceModule) Name() string { return "finance" }
 func (m *FinanceModule) RegisterFunctions(registry any) {
 	reg := functions.MustRegistry(registry, "finance")
 	service.RegisterFunctions(reg, m.svc)
-	service.RegisterOnlinePaymentFunctions(reg, m.onlinePay)
+	service.RegisterOnlinePaymentFunctions(reg, m.onlinePay, m.svc)
 	service.RegisterOnlineRefundFunctions(reg, m.onlinePay, m.svc)
 }
 
