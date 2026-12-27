@@ -113,7 +113,7 @@ func LogicCatalog() []Entry {
 		{
 			Key:            "approval.route",
 			Title:          "Approval routing",
-			Description:    "Resolve approver roles and auto-approve rules by entity type, amount, and requester.",
+			Description:    "Who approves a record when no approval chain covers it, by what it is, its amount and who asks. Timesheets, leave, stock counts, journals, budgets, supplier bills, payments and refunds follow it once your own version names them.",
 			Module:         "system",
 			Kind:           "process",
 			Representation: "process",

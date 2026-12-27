@@ -23,7 +23,10 @@ var defaultEntityTypes = map[string][]string{
 	"pos.checkout.validate":       {"Sale", "CashierSession"},
 	"pos.return.policy":           {"Return", "Sale"},
 	"pos.overring.policy":         {"Sale", "CashierSession"},
-	"approval.route":              {"PurchaseOrder", "Expense", "SalesOrder", "StockAdjustment", "PayrollRun", "Customer"},
+	"approval.route": {
+		"PurchaseOrder", "Expense", "SalesOrder", "StockAdjustment", "PayrollRun", "Customer",
+		"LeaveRequest", "StockCount", "Timesheet", "JournalEntry", "Budget", "Invoice", "Payment",
+	},
 	"pricing.resolve":             {"Product", "Quotation", "SalesOrder", "Sale", "PriceList"},
 	"pricing.min_price_guard":     {"Product", "Quotation", "SalesOrder"},
 	"loyalty.calculate":           {"Customer", "SalesOrder", "Sale", "LoyaltyAccount"},

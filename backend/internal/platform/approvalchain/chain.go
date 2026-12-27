@@ -116,6 +116,9 @@ func (a Approver) Token() string {
 type Stage struct {
 	Name     string   `json:"name"`
 	Approver Approver `json:"approver"`
+	// Others may decide the stage as well as Approver. Only a route the
+	// approval rule made has them.
+	Others []Approver `json:"others,omitempty"`
 	// RequiredApprovals is how many different approvers must approve before
 	// the request moves on; 1 means any one of them.
 	RequiredApprovals int `json:"required_approvals"`

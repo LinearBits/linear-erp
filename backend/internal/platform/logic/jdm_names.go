@@ -268,3 +268,35 @@ func TextsIn(expression string) []string {
 	}
 	return out
 }
+
+// DocumentTexts lists the texts written out in a decision document's
+// conditions, calculations and answers.
+func DocumentTexts(jdm []byte) ([]string, error) {
+	var doc jdmDoc
+	if err := json.Unmarshal(jdm, &doc); err != nil {
+		return nil, err
+	}
+	var out []string
+	add := func(expression string) {
+		for _, written := range TextsIn(expression) {
+			if !slices.Contains(out, written) {
+				out = append(out, written)
+			}
+		}
+	}
+	for _, step := range doc.Nodes {
+		for _, rule := range step.Content.Rules {
+			for _, column := range slices.Concat(step.Content.Inputs, step.Content.Outputs) {
+				cell, _ := rule[column.ID].(string)
+				add(cell)
+			}
+		}
+		for _, expression := range step.Content.Expressions {
+			add(expression.Value)
+		}
+		for _, statement := range step.Content.Statements {
+			add(statement.Condition)
+		}
+	}
+	return out, nil
+}

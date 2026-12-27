@@ -204,9 +204,21 @@ var approvalRouteInputSchema = json.RawMessage(`{
   "type": "object",
   "required": ["entity_type", "amount", "requester_role"],
   "properties": {
-    "entity_type": { "type": "string" },
-    "amount": { "type": "number", "minimum": 0 },
-    "requester_role": { "type": "string" }
+    "entity_type": {
+      "type": "string",
+      "description": "What is submitted for approval",
+      "examples": [
+        "purchase_order", "expense", "leave_request", "payroll_run", "stock_count", "stock_adjustment", "timesheet", "sales_order",
+        "customer_credit_limit", "journal_entry", "budget", "supplier_bill", "supplier_payment", "customer_refund"
+      ]
+    },
+    "entity_id": { "type": "string" },
+    "amount": {
+      "type": "number",
+      "minimum": 0,
+      "description": "Its value in the company's currency: the total of an order, a bill or a budget, the hours of a timesheet, the working days of a leave request"
+    },
+    "requester_role": { "type": "string", "description": "The role of whoever submits it" }
   }
 }`)
 
@@ -214,9 +226,9 @@ var approvalRouteOutputSchema = json.RawMessage(`{
   "type": "object",
   "required": ["auto_approve", "primary_approver_role"],
   "properties": {
-    "auto_approve": { "type": "boolean" },
-    "primary_approver_role": { "type": "string" },
-    "secondary_approver_role": { "type": "string" }
+    "auto_approve": { "type": "boolean", "description": "True when nobody needs to approve it" },
+    "primary_approver_role": { "type": "string", "description": "The role that approves it: a built-in role or one of the company's own" },
+    "secondary_approver_role": { "type": "string", "description": "Another role that may approve it instead" }
   }
 }`)
 

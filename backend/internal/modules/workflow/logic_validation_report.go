@@ -108,6 +108,12 @@ func (v *logicValidation) checkTables(
 		v.check("decision_tables", tablesLabel, checkStatusFail,
 			fmt.Sprintf("this rule evaluates one decision table and has %d; delete the tables it does not use", len(bundle.Tables)))
 		return
+	case needsGraph:
+		if unread := unreadTables(bundle); len(unread) > 0 {
+			v.check("decision_tables", tablesLabel, checkStatusFail,
+				fmt.Sprintf("no step of this rule reads %s, so what it says would never count; put it into the table the rule uses, or delete it", strings.Join(unread, ", ")))
+			return
+		}
 	}
 	v.check("decision_tables", tablesLabel, checkStatusPass, fmt.Sprintf("%d table(s)", len(bundle.Tables)))
 
@@ -122,6 +128,29 @@ func (v *logicValidation) checkTables(
 		return
 	}
 	v.checkTableLint(issues)
+}
+
+// unreadTables names the tables of a rule that none of its steps reads.
+func unreadTables(bundle *workflowbundle.Bundle) []string {
+	read := map[string]bool{}
+	for _, node := range bundle.Graph.Nodes {
+		if node.Type != "decision-table" {
+			continue
+		}
+		id := strings.TrimSpace(node.Metadata["tableId"])
+		if decisiontable.IsSyntheticTableID(id) {
+			// It means the rule's own table, the first one.
+			id = bundle.Tables[0].ID
+		}
+		read[id] = true
+	}
+	var unread []string
+	for _, table := range bundle.Tables {
+		if !read[table.ID] {
+			unread = append(unread, fmt.Sprintf("%q", table.Name))
+		}
+	}
+	return unread
 }
 
 const tableLintLabel = "Decision table rows are reachable and complete"

@@ -25,6 +25,7 @@ func TestFlowsDecideWhatTheModulesDo(t *testing.T) {
 	t.Run("rules on an edit, a status and an archive", func(t *testing.T) { c.in(t).rulesOnAChange() })
 	t.Run("a rule about who does it", func(t *testing.T) { c.in(t).ruleAboutThePerson() })
 	t.Run("trying a rule before it is live", func(t *testing.T) { c.in(t).tryARule() })
+	t.Run("who approves a budget", func(t *testing.T) { c.in(t).approvalRule() })
 }
 
 func (c *flowCompany) ruleOnARecord() {
@@ -332,4 +333,62 @@ func (c *flowCompany) tryARule() {
 			c.t.Fatalf("the fields leave out %s: %.400s", name, fields.body)
 		}
 	}
+}
+
+// Documents that waited for an approval chain only follow the company's own
+// approval rule once it names them, and no rule that does not.
+func (c *flowCompany) approvalRule() {
+	const key = "approval.route"
+	account := c.must("an account", c.create(c.first, "Account", map[string]any{
+		"account_name": "Travel", "account_code": "6100", "account_type": "expense",
+	}), http.StatusCreated).data["id"]
+	budget := func(server string, total int) map[string]any {
+		added := c.must("a budget", c.create(server, "Budget", map[string]any{
+			"name": "Budget " + uuid.NewString()[:8], "fiscal_year": "2027",
+		}), http.StatusCreated)
+		c.must("a line of the budget", c.create(server, "BudgetLine", map[string]any{
+			"budget_id": added.data["id"], "account_id": account, "name": "Travel", "amount": total,
+			"period_start": "2027-01-01", "period_end": "2027-12-31",
+		}), http.StatusCreated)
+		c.must("approve a budget", c.do(server, "approveBudget", map[string]any{"id": added.data["id"]}), http.StatusOK)
+		return c.read("Budget", added.data["id"])
+	}
+	if row := budget(c.second, 50000); row["status"] != "approved" {
+		c.t.Fatalf("a budget is %v without a rule", row["status"])
+	}
+
+	answers := []string{"auto_approve", "primary_approver_role"}
+	c.put(key, rule{reads: []string{"entity_type", "amount"}, answers: answers, rows: [][]string{
+		{`"budget"`, `> 10000`, `false`, `"supervisor"`},
+		{`"budget"`, ``, `true`, `""`},
+		{``, ``, `false`, `"company_admin"`},
+	}})
+	var waiting map[string]any
+	c.soon("the second server follows the approval rule", func() bool {
+		waiting = budget(c.second, 50000)
+		return waiting["status"] == "pending"
+	})
+	if row := budget(c.second, 500); row["status"] != "approved" {
+		c.t.Fatalf("a budget the rule lets through is %v", row["status"])
+	}
+	var request string
+	if err := c.pool.QueryRow(c.t.Context(), `SELECT id::text FROM approval_workflows WHERE entity_id = $1`, waiting["id"]).Scan(&request); err != nil {
+		c.t.Fatalf("the request of the budget: %v", err)
+	}
+	decision := map[string]any{"approval_id": request, "decision": "approved"}
+	if got := c.as("inventory_manager").do(c.second, "decideApprovalRequest", decision); got.status < 400 {
+		c.t.Fatalf("a role the rule does not name decided: %s", got.body)
+	}
+	c.must("the supervisor decides", c.as("supervisor").do(c.first, "decideApprovalRequest", decision), http.StatusOK)
+	if row := c.read("Budget", waiting["id"]); row["status"] != "approved" {
+		c.t.Fatalf("the budget is %v after its approval", row["status"])
+	}
+
+	c.put(key, rule{reads: []string{"entity_type"}, answers: answers, rows: [][]string{
+		{`"purchase_order"`, `false`, `"supervisor"`},
+		{``, `false`, `"company_admin"`},
+	}})
+	c.soon("a rule that does not name budgets leaves them alone", func() bool {
+		return budget(c.second, 50000)["status"] == "approved"
+	})
 }

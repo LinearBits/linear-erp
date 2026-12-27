@@ -102,20 +102,6 @@
     }
   },
   {
-    "name": "cashier_large_discount",
-    "label": "Cashier discount of 600",
-    "description": "Large cashier discounts need a supervisor.",
-    "input": {
-      "entity_type": "sale_discount",
-      "amount": 600,
-      "requester_role": "cashier"
-    },
-    "expected": {
-      "auto_approve": false,
-      "primary_approver_role": "supervisor"
-    }
-  },
-  {
     "name": "payroll_run_admin",
     "label": "Monthly payroll run",
     "description": "Payroll runs are approved by the company admin.",

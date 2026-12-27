@@ -7,10 +7,12 @@ import (
 
 	"github.com/LinearBits/linear-erp/internal/adapters/repository"
 	"github.com/LinearBits/linear-erp/internal/pkg/companyday"
+	"github.com/LinearBits/linear-erp/internal/platform/approvalchain"
 	"github.com/LinearBits/linear-erp/internal/platform/crud"
 	"github.com/LinearBits/linear-erp/internal/platform/customfields"
 	"github.com/LinearBits/linear-erp/internal/platform/db"
 	"github.com/LinearBits/linear-erp/internal/platform/entityaccess"
+	"github.com/LinearBits/linear-erp/internal/platform/logicengine/route"
 	"github.com/LinearBits/linear-erp/internal/platform/recordfields"
 	"github.com/LinearBits/linear-erp/internal/platform/rulehooks"
 	"github.com/LinearBits/linear-erp/internal/platform/tenant"
@@ -19,12 +21,14 @@ import (
 // companyRules is the judge that puts a company's own rules to every record
 // change and every action. The entity services, the outbox and the function
 // registry ask it; the workflow module gives it the rules that are live.
-// services writes what a rule fills in on a record a module made itself.
+// services writes what a rule fills in on a record a module made itself. The
+// company's approval rule speaks for the records no approval chain covers.
 func companyRules(
 	entityRepo repository.EntityRepository,
 	pool db.Pool,
 	services func() *entityaccess.Resolver,
 ) *rulehooks.Judge {
+	approvalchain.SetRule(route.CompanyRule{})
 	return rulehooks.New(rulehooks.Config{
 		Records: entityRepo,
 		Fields:  recordfields.NewReader(pool).Fields,

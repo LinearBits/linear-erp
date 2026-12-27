@@ -31,6 +31,23 @@ type Executor interface {
 	IsPublished(ctx context.Context, logicKey string) (bool, error)
 }
 
+// textReader is an Executor that can say what stands in a rule.
+type textReader interface {
+	OwnTexts(ctx context.Context, logicKey string) ([]string, error)
+}
+
+// OwnTexts lists the texts a rule written in this company or workspace compares
+// with and answers. It is empty while the platform's example runs.
+func OwnTexts(ctx context.Context, logicKey string) ([]string, error) {
+	defaultRegistry.mu.RLock()
+	reader, ok := defaultRegistry.exec.(textReader)
+	defaultRegistry.mu.RUnlock()
+	if !ok {
+		return nil, nil
+	}
+	return reader.OwnTexts(ctx, logicKey)
+}
+
 // Registry stores the currently wired logic executor.
 type Registry struct {
 	mu   sync.RWMutex

@@ -100,11 +100,11 @@ func (s *Snapshot) enterStage(index int, now time.Time) {
 	}
 }
 
-// approvers lists who may decide stage index: its approver, and its
+// approvers lists who may decide stage index: its approvers, and its
 // escalation target once the stage was escalated.
 func (s *Snapshot) approvers(index int) []Approver {
 	stage := s.Stages[index]
-	out := []Approver{stage.Approver}
+	out := append([]Approver{stage.Approver}, stage.Others...)
 	if s.EscalatedAt != nil && stage.EscalateTo != nil {
 		out = append(out, *stage.EscalateTo)
 	}
