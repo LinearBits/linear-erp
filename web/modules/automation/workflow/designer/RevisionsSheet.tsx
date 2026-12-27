@@ -4,6 +4,7 @@ import { Btn, EmptyState, useToast } from '@linearbits/sdk/ui';
 import { useModuleTitle } from '@erp/components/registryContext';
 import { ConfirmDialog, Sheet } from '@erp/components/Sheet';
 import { useErpResource } from '@erp-platform/api/useErpResource';
+import { useErpViewer } from '@erp/hooks/useErpActionContext';
 import { useErpCan } from '@erp/hooks/useErpSession';
 import { useAutomationCatalog } from '../lib/automationCatalog';
 import { refusalWords } from '../lib/issueWords';
@@ -12,27 +13,28 @@ import {
   listWorkflowRevisions,
   PENDING_STATUS,
   restoreWorkflowRevision,
+  type WorkflowDocument,
   type WorkflowRevision,
 } from '../lib/workflowApi';
 import { ReadGate } from '../components/ReadGate';
 import { RevisionList } from '../components/RevisionList';
-import { usePeopleNames } from '../components/usePeopleNames';
 import { WaitingVersion } from './WaitingVersion';
 
 /**
  * The versions of the workflow: the one that waits for approval first, to be
- * approved or sent back, then the ones before it. Restoring one puts it in the
- * draft and reloads the designer.
+ * approved, sent back or taken back, then the ones before it. Restoring one
+ * puts it in the draft and reloads the designer.
  */
 export function RevisionsSheet({
   open,
   workflowId,
   version,
   editable,
-  unsaved,
+  mayPublish,
   runs,
   onClose,
   onReplaced,
+  onApproved,
   onSentBack,
 }: {
   readonly open: boolean;
@@ -40,24 +42,26 @@ export function RevisionsSheet({
   /** The updatedAt of the saved draft the restore replaces. */
   readonly version: string;
   readonly editable: boolean;
-  readonly unsaved: boolean;
+  readonly mayPublish: boolean;
   /** What of the workflow runs now, in words. */
   readonly runs: string;
   readonly onClose: () => void;
   /** The draft on the server is another one now. */
   readonly onReplaced: () => void;
+  /** The version that waited is the one that runs now. */
+  readonly onApproved: (stored: WorkflowDocument) => void;
   readonly onSentBack: () => void;
 }) {
   const toast = useToast();
   const catalog = useAutomationCatalog();
   const appTitle = useModuleTitle();
   const can = useErpCan();
+  const viewer = useErpViewer();
   const [pending, setPending] = useState<WorkflowRevision | null>(null);
   const [restoring, setRestoring] = useState(false);
   const revisions = useErpResource(open ? `workflow:revisions:${workflowId}` : null, (signal) =>
     listWorkflowRevisions(workflowId, signal),
   );
-  const names = usePeopleNames((revisions.data ?? []).map((rev) => rev.submittedBy));
   const waiting = revisions.data?.find((rev) => rev.status === PENDING_STATUS);
   const others = revisions.data?.filter((rev) => rev !== waiting) ?? [];
   const mayApprove = editable && (can('workflowlogic:approve') || can('config_revision:approve'));
@@ -99,16 +103,17 @@ export function RevisionsSheet({
               <WaitingVersion
                 workflowId={workflowId}
                 revision={waiting}
-                sentBy={waiting.submittedBy ? names.get(waiting.submittedBy) : undefined}
+                sentBy={waiting.submittedByName}
+                mine={viewer.userId !== undefined && viewer.userId === waiting.submittedBy}
                 runs={runs}
                 mayApprove={mayApprove}
-                unsaved={unsaved}
-                onDecided={(verdict) => {
+                mayPublish={mayPublish}
+                onDecided={(approved) => {
                   revisions.reload();
-                  if (verdict === 'reject') onSentBack();
+                  if (!approved) onSentBack();
                   else {
                     onClose();
-                    onReplaced();
+                    onApproved(approved);
                   }
                 }}
               />
@@ -116,7 +121,6 @@ export function RevisionsSheet({
             {others.length > 0 ? (
               <RevisionList
                 revisions={others}
-                names={names}
                 className="rounded-[var(--radius)] border border-edge"
                 action={
                   editable

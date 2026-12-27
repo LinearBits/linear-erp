@@ -158,24 +158,33 @@ func (s *Service) goLive(ctx context.Context, id string, publish func(context.Co
 
 // ApproveWorkflowRevision makes a version that waits the one that runs.
 func (s *Service) ApproveWorkflowRevision(ctx context.Context, workflowID, revisionID string) (*wftypes.Workflow, error) {
-	wf, err := s.workflowSvc().GetWorkflow(ctx, workflowID)
-	if err != nil {
-		return nil, s.rejectDecisionTableMutation(ctx, workflowID, err)
-	}
-	if err := s.workflowSvc().MayChangeWorkflow(ctx, wf); err != nil {
+	if err := s.mayDecideRevision(ctx, workflowID, revisionID); err != nil {
 		return nil, err
 	}
-	rev, err := s.revs.Get(ctx, revisionID)
-	if err != nil {
-		return nil, err
-	}
-	if rev.ResourceType != coderevision.ResourceWorkflow || rev.ResourceID != workflowID {
-		return nil, errNotFound
-	}
-	wf, _, err = s.goLive(ctx, workflowID, func(txCtx context.Context) (*coderevision.Revision, error) {
+	wf, _, err := s.goLive(ctx, workflowID, func(txCtx context.Context) (*coderevision.Revision, error) {
 		return s.revs.Approve(txCtx, revisionID)
 	})
 	return wf, err
+}
+
+// mayDecideRevision refuses a version of another workflow, and a workflow the
+// caller may not open or change: a version carries the workflow's graph.
+func (s *Service) mayDecideRevision(ctx context.Context, workflowID, revisionID string) error {
+	wf, err := s.workflowSvc().GetWorkflow(ctx, workflowID)
+	if err != nil {
+		return s.rejectDecisionTableMutation(ctx, workflowID, err)
+	}
+	if err := s.workflowSvc().MayChangeWorkflow(ctx, wf); err != nil {
+		return err
+	}
+	rev, err := s.revs.Get(ctx, revisionID)
+	if err != nil {
+		return err
+	}
+	if rev.ResourceType != coderevision.ResourceWorkflow || rev.ResourceID != workflowID {
+		return errNotFound
+	}
+	return nil
 }
 
 // publishAndApply marks a revision published and applies it inside one
@@ -226,48 +235,37 @@ func (s *Service) ListPendingWorkflowRevisions(ctx context.Context) ([]coderevis
 	return s.nameRevisions(ctx, open), nil
 }
 
-// RejectWorkflowRevision rejects a pending workflow revision. A revision carries
-// the workflow's graph, so the caller must be able to open the workflow.
+// RejectWorkflowRevision sends a version that waits back to its author.
 func (s *Service) RejectWorkflowRevision(ctx context.Context, workflowID, revisionID, reason string) (*coderevision.Revision, error) {
-	wf, err := s.workflowSvc().GetWorkflow(ctx, workflowID)
-	if err != nil {
-		return nil, s.rejectDecisionTableMutation(ctx, workflowID, err)
-	}
-	if err := s.workflowSvc().MayChangeWorkflow(ctx, wf); err != nil {
+	return s.closeRevision(ctx, workflowID, revisionID, reason, s.revs.Reject)
+}
+
+// WithdrawWorkflowRevision lets the author take back a version of their own
+// that waits. The draft stays as it is.
+func (s *Service) WithdrawWorkflowRevision(ctx context.Context, workflowID, revisionID, reason string) (*coderevision.Revision, error) {
+	return s.closeRevision(ctx, workflowID, revisionID, reason, s.revs.Withdraw)
+}
+
+func (s *Service) closeRevision(ctx context.Context, workflowID, revisionID, reason string,
+	end func(ctx context.Context, revisionID, reason string) (*coderevision.Revision, error),
+) (*coderevision.Revision, error) {
+	if err := s.mayDecideRevision(ctx, workflowID, revisionID); err != nil {
 		return nil, err
 	}
-	rev, err := s.revs.Get(ctx, revisionID)
-	if err != nil {
-		return nil, err
-	}
-	if rev.ResourceType != coderevision.ResourceWorkflow || rev.ResourceID != workflowID {
-		return nil, errNotFound
-	}
-	rejected, err := s.revs.Reject(ctx, revisionID, reason)
+	rev, err := end(ctx, revisionID, reason)
 	if err != nil {
 		return nil, err
 	}
 	s.notifyWorkflowChange(ctx, workflowID)
-	return rejected, nil
+	return rev, nil
 }
 
 // RequestWorkflowLiveRestore makes a historical revision of a workflow the live
 // one again. With the approval gate on it waits for a reviewer, as a publish
 // does; without it, it goes live at once.
 func (s *Service) RequestWorkflowLiveRestore(ctx context.Context, workflowID, revisionID, summary string) (*coderevision.Revision, error) {
-	wf, err := s.workflowSvc().GetWorkflow(ctx, workflowID)
-	if err != nil {
-		return nil, s.rejectDecisionTableMutation(ctx, workflowID, err)
-	}
-	if err := s.workflowSvc().MayChangeWorkflow(ctx, wf); err != nil {
+	if err := s.mayDecideRevision(ctx, workflowID, revisionID); err != nil {
 		return nil, err
-	}
-	rev, err := s.revs.Get(ctx, revisionID)
-	if err != nil {
-		return nil, err
-	}
-	if rev.ResourceType != coderevision.ResourceWorkflow || rev.ResourceID != workflowID {
-		return nil, errNotFound
 	}
 	restore, err := s.revs.RequestLiveRestore(ctx, revisionID, summary)
 	if err != nil {

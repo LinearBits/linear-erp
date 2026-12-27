@@ -51,6 +51,10 @@ func (a revisionServiceAdapter) RejectWorkflowRevision(ctx context.Context, id, 
 	return a.svc.RejectWorkflowRevision(ctx, id, revisionID, reason)
 }
 
+func (a revisionServiceAdapter) WithdrawWorkflowRevision(ctx context.Context, id, revisionID, reason string) (*coderevision.Revision, error) {
+	return a.svc.WithdrawWorkflowRevision(ctx, id, revisionID, reason)
+}
+
 func (a revisionServiceAdapter) RollbackWorkflow(ctx context.Context, id, revisionID string, version time.Time) (any, error) {
 	return a.svc.RollbackWorkflow(ctx, id, revisionID, version)
 }

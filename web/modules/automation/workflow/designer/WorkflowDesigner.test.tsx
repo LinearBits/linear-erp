@@ -96,7 +96,7 @@ vi.mock('../lib/runs', async (importOriginal) => ({
   startTestRun: mocks.startTestRun,
 }));
 vi.mock('@erp/hooks/useErpSession', () => ({ useErpCan: () => () => true }));
-vi.mock('../components/usePeopleNames', () => ({ usePeopleNames: () => new Map() }));
+vi.mock('@erp/hooks/useErpActionContext', () => ({ useErpViewer: () => ({}) }));
 vi.mock('@erp/components/ErpPage', () => ({
   ErpPage: ({
     title,

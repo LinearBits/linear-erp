@@ -31,6 +31,7 @@ type CoreRoutes interface {
 	RestoreWorkflowDraftRevision(http.ResponseWriter, *http.Request)
 	ApproveWorkflowRevision(http.ResponseWriter, *http.Request)
 	RejectWorkflowRevision(http.ResponseWriter, *http.Request)
+	WithdrawWorkflowRevision(http.ResponseWriter, *http.Request)
 	RequestWorkflowLiveRestore(http.ResponseWriter, *http.Request)
 	ListExecutions(http.ResponseWriter, *http.Request)
 	GetExecution(http.ResponseWriter, *http.Request)
@@ -148,6 +149,7 @@ func MountCore(r chi.Router, h CoreRoutes) {
 	r.Post("/tenants/{tenantId}/workflows/{id}/revisions/{revisionId}/restore-draft", h.RestoreWorkflowDraftRevision)
 	r.Post("/tenants/{tenantId}/workflows/{id}/revisions/{revisionId}/approve", h.ApproveWorkflowRevision)
 	r.Post("/tenants/{tenantId}/workflows/{id}/revisions/{revisionId}/reject", h.RejectWorkflowRevision)
+	r.Post("/tenants/{tenantId}/workflows/{id}/revisions/{revisionId}/withdraw", h.WithdrawWorkflowRevision)
 	r.Post("/tenants/{tenantId}/workflows/{id}/revisions/{revisionId}/request-live-restore", h.RequestWorkflowLiveRestore)
 
 	r.Get("/tenants/{tenantId}/executions", h.ListExecutions)

@@ -170,9 +170,11 @@ func TestWorkflowRevisionActions_NeedTheWorkflowEditPermission(t *testing.T) {
 		r.Post("/workflows/{id}/submit", h.SubmitWorkflowForApproval)
 		r.Post("/workflows/{id}/revisions/{revisionId}/approve", h.ApproveWorkflowRevision)
 		r.Post("/workflows/{id}/revisions/{revisionId}/reject", h.RejectWorkflowRevision)
+		r.Post("/workflows/{id}/revisions/{revisionId}/withdraw", h.WithdrawWorkflowRevision)
 		r.Post("/workflows/{id}/revisions/{revisionId}/request-live-restore", h.RequestWorkflowLiveRestore)
 		for _, path := range []string{"/workflows/wf-1/submit", "/workflows/wf-1/revisions/rev-1/approve",
-			"/workflows/wf-1/revisions/rev-1/reject", "/workflows/wf-1/revisions/rev-1/request-live-restore"} {
+			"/workflows/wf-1/revisions/rev-1/reject", "/workflows/wf-1/revisions/rev-1/withdraw",
+			"/workflows/wf-1/revisions/rev-1/request-live-restore"} {
 			rec := httptest.NewRecorder()
 			r.ServeHTTP(rec, httptest.NewRequest(http.MethodPost, path, nil))
 			if rec.Code != http.StatusForbidden {

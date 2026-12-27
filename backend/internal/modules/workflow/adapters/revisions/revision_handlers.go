@@ -154,6 +154,15 @@ func (h *HTTP) RejectWorkflowRevision(w http.ResponseWriter, r *http.Request) {
 		})
 }
 
+// WithdrawWorkflowRevision handles POST /{tenantId}/workflows/{id}/revisions/{revisionId}/withdraw.
+// The submitter takes back their own pending version; no approve permission needed.
+func (h *HTTP) WithdrawWorkflowRevision(w http.ResponseWriter, r *http.Request) {
+	withAction(h, w, r, revisionAction{h.workflowChange(h.deps.CheckLogicPublish), http.StatusOK, resourceWorkflowRevision},
+		func(ctx context.Context, req revisionActionRequest) (*coderevision.Revision, error) {
+			return h.deps.Svc.WithdrawWorkflowRevision(ctx, chi.URLParam(r, "id"), chi.URLParam(r, "revisionId"), req.Reason)
+		})
+}
+
 // restoreWorkflowDraftRequest is the body of a workflow restore-draft. Version
 // is the updatedAt of the workflow the caller is looking at.
 type restoreWorkflowDraftRequest struct {

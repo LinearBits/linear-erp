@@ -291,6 +291,10 @@ export interface WorkflowRevision {
   readonly createdAt: string;
   /** Who sent it, by id. */
   readonly submittedBy?: string | undefined;
+  /** What people call them. */
+  readonly submittedByName?: string | undefined;
+  /** Whoever sent it closed it again before anybody decided. */
+  readonly takenBack?: boolean | undefined;
   /** Why it was sent back. */
   readonly rejectionReason?: string | undefined;
   readonly content?: unknown;
@@ -317,21 +321,33 @@ export async function listWorkflowRevisions(
       'Saved workflow version',
     createdAt: text(r['created_at']) || text(r['createdAt']),
     ...(text(r['submittedById']) ? { submittedBy: text(r['submittedById']) } : {}),
+    ...(text(r['submittedByName']) ? { submittedByName: text(r['submittedByName']) } : {}),
+    ...(text(r['rejectedById']) && r['rejectedById'] === r['submittedById']
+      ? { takenBack: true }
+      : {}),
     ...(text(r['rejectionReason']) ? { rejectionReason: text(r['rejectionReason']) } : {}),
   }));
 }
 
-/** Approves the version that waits, which makes it the one that runs, or sends it back. */
+export type RevisionVerdict = 'approve' | 'reject' | 'withdraw';
+
+/**
+ * Approves the version that waits, which makes it the one that runs and answers
+ * the workflow; or sends it back, or takes it back for whoever sent it.
+ */
 export async function decideWorkflowRevision(
   workflowId: string,
   revisionId: string,
-  verdict: 'approve' | 'reject',
+  verdict: RevisionVerdict,
   reason = '',
-): Promise<void> {
-  await erpRequest(
-    workflowPath(workflowId, `/revisions/${encodeURIComponent(revisionId)}/${verdict}`),
-    { method: 'POST', body: verdict === 'reject' ? { reason: reason.trim() } : {} },
+): Promise<WorkflowDocument | null> {
+  const answer = unwrapData(
+    await erpRequest(
+      workflowPath(workflowId, `/revisions/${encodeURIComponent(revisionId)}/${verdict}`),
+      { method: 'POST', body: verdict === 'reject' ? { reason: reason.trim() } : {} },
+    ),
   );
+  return verdict === 'approve' ? parseWorkflowDocument(answer) : null;
 }
 
 /** Restores a revision into the draft; `version` is the updatedAt of the draft it replaces. */

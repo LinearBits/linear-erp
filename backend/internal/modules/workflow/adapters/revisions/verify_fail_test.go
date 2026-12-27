@@ -24,7 +24,7 @@ func TestRevisionsHTTPVerifyTenantFailure(t *testing.T) {
 	for _, fn := range []http.HandlerFunc{
 		h.SubmitLogicForApproval, h.ApproveLogicRevision, h.RejectLogicRevision, h.WithdrawLogicRevision,
 		h.RestoreLogicDraftRevision, h.RequestLogicLiveRestore, h.ListPendingLogicRevisions,
-		h.SubmitWorkflowForApproval, h.ApproveWorkflowRevision, h.RejectWorkflowRevision,
+		h.SubmitWorkflowForApproval, h.ApproveWorkflowRevision, h.RejectWorkflowRevision, h.WithdrawWorkflowRevision,
 		h.RestoreWorkflowDraftRevision, h.RequestWorkflowLiveRestore,
 		h.ListPlatformFeatureFlagRevisions, h.SubmitPlatformFeatureFlagBundle,
 		h.ApprovePlatformFeatureFlagRevision, h.RejectPlatformFeatureFlagRevision,

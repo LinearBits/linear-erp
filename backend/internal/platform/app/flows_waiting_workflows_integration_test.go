@@ -183,6 +183,40 @@ func TestFlowsWaitingWorkflows(t *testing.T) {
 		reviewer.must("approve it", reviewer.ask(http.MethodPost, reviewer.first, approve, nil), http.StatusOK)
 	})
 
+	t.Run("its author takes a version back, and sends another one", func(t *testing.T) {
+		c, reviewer := in(t)
+		needApproval(true)
+		id := c.must("make it", c.ask(http.MethodPost, c.first, c.automation("/workflows"), c.steps("too soon")), http.StatusCreated).data["id"]
+		defer c.ask(http.MethodDelete, c.first, c.path(id, ""), nil)
+		revision := c.send(id)
+		waits := func() bool {
+			t.Helper()
+			list := reviewer.must("list what waits", reviewer.ask(http.MethodGet, reviewer.second, reviewer.automation("/workflows/revisions/pending"), nil), http.StatusOK)
+			return strings.Contains(list.body, revision)
+		}
+		if !waits() {
+			t.Fatal("the version is not among those that wait")
+		}
+		back := "/revisions/" + revision + "/withdraw"
+		if got := reviewer.ask(http.MethodPost, reviewer.first, reviewer.path(id, back), nil); got.status != http.StatusForbidden {
+			t.Fatalf("somebody else took it back: %d %s", got.status, got.body)
+		}
+		taken := c.must("take it back", c.ask(http.MethodPost, c.first, c.path(id, back), nil), http.StatusOK).data
+		if taken["status"] != "rejected" || taken["rejectedById"] != taken["submittedById"] {
+			t.Fatalf("the version is %v, closed by %v", taken["status"], taken["rejectedById"])
+		}
+		if waits() {
+			t.Fatal("it still waits")
+		}
+		if got := reviewer.ask(http.MethodPost, reviewer.first, reviewer.path(id, "/revisions/"+revision+"/approve"), nil); got.status == http.StatusOK {
+			t.Fatalf("approved what its author took back: %s", got.body)
+		}
+		c.save(id, "ready")
+		reviewer.must("approve the next one", reviewer.ask(http.MethodPost, reviewer.first, reviewer.path(id, "/revisions/"+c.send(id)+"/approve"), nil), http.StatusOK)
+		c.must("turn it on", c.turnOn(id), http.StatusOK)
+		c.leaves("ready")
+	})
+
 	t.Run("a draft somebody else saved meanwhile is not published", func(t *testing.T) {
 		c, _ := in(t)
 		needApproval(false)

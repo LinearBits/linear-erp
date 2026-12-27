@@ -36,7 +36,8 @@ export function RevisionList({
   return (
     <ul aria-label="Versions" className={cn('divide-y divide-edge', className)}>
       {revisions.map((rev) => {
-        const by = rev.submittedBy ? names?.get(rev.submittedBy) : undefined;
+        const by =
+          rev.submittedByName ?? (rev.submittedBy ? names?.get(rev.submittedBy) : undefined);
         const summary = changeWords(rev.summary);
         const author = by && `${summary ? 'by' : 'By'} ${by}`;
         return (
@@ -59,7 +60,9 @@ export function RevisionList({
                   }
                   icon={null}
                 >
-                  {STATUS_WORDS[rev.status] ?? humanize(rev.status)}
+                  {rev.takenBack
+                    ? 'Taken back'
+                    : (STATUS_WORDS[rev.status] ?? humanize(rev.status))}
                 </Chip>
               </div>
               <p className={cn(chromeText.xs, 'mt-0.5 text-ink3')}>

@@ -52,6 +52,10 @@ func (h *Handler) RejectWorkflowRevision(w http.ResponseWriter, r *http.Request)
 	h.forwardRevisionsHTTP(w, r, (*revisionshandlers.HTTP).RejectWorkflowRevision)
 }
 
+func (h *Handler) WithdrawWorkflowRevision(w http.ResponseWriter, r *http.Request) {
+	h.forwardRevisionsHTTP(w, r, (*revisionshandlers.HTTP).WithdrawWorkflowRevision)
+}
+
 func (h *Handler) RestoreWorkflowDraftRevision(w http.ResponseWriter, r *http.Request) {
 	h.forwardRevisionsHTTP(w, r, (*revisionshandlers.HTTP).RestoreWorkflowDraftRevision)
 }

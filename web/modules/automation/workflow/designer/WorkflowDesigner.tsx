@@ -76,13 +76,14 @@ export function WorkflowDesigner({
   const writes = useWorkflowWrites({ doc, canvas, name, tags, viewRef, onIssues: showWorkflow });
   const { enabled, saving, conflict, problem, setProblem, issues, save, toggle } = writes;
 
+  const decided = (stored: WorkflowDocument) => {
+    if (dirty || writes.knowsDraft(stored)) writes.decided(stored);
+    else onReload();
+  };
   useDecidedElsewhere({
     workflowId: doc.id,
     waiting: writes.pendingRevisionId,
-    onDecided: (stored, approved) => {
-      if (approved && !dirty) onReload();
-      else writes.decidedElsewhere(stored);
-    },
+    onDecided: decided,
     onSeeWhy: () => setVersions('1'),
   });
 
@@ -312,10 +313,11 @@ export function WorkflowDesigner({
         workflowId={doc.id}
         version={writes.version}
         editable={editable}
-        unsaved={dirty}
+        mayPublish={mayPublish}
         runs={runs.detail}
         onClose={() => setVersions(null)}
         onReplaced={onReload}
+        onApproved={decided}
         onSentBack={writes.sentBack}
       />
       {prompt}

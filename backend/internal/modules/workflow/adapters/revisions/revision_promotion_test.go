@@ -57,6 +57,10 @@ func (stubPromotionRevisionService) RejectWorkflowRevision(_ context.Context, _,
 	return nil, nil
 }
 
+func (stubPromotionRevisionService) WithdrawWorkflowRevision(_ context.Context, _, revisionID, reason string) (*coderevision.Revision, error) {
+	return &coderevision.Revision{ID: revisionID, Status: coderevision.StatusRejected, RejectionReason: reason}, nil
+}
+
 func (stubPromotionRevisionService) RollbackWorkflow(_ context.Context, _, _ string, _ time.Time) (any, error) {
 	return nil, nil
 }

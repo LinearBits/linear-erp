@@ -164,6 +164,9 @@ func TestRejectAndLiveRestore_ApplyPrivateVisibility(t *testing.T) {
 	if rev, err := svc.RejectWorkflowRevision(stranger, "wf-1", "rev-1", "no"); !apperr.IsNotFound(err) || rev != nil {
 		t.Fatalf("reject: revision=%v err=%v, want workflow not found", rev, err)
 	}
+	if rev, err := svc.WithdrawWorkflowRevision(stranger, "wf-1", "rev-1", ""); !apperr.IsNotFound(err) || rev != nil {
+		t.Fatalf("take back: revision=%v err=%v, want workflow not found", rev, err)
+	}
 	if rev, err := svc.RequestWorkflowLiveRestore(stranger, "wf-1", "rev-1", ""); !apperr.IsNotFound(err) || rev != nil {
 		t.Fatalf("live restore: revision=%v err=%v, want workflow not found", rev, err)
 	}

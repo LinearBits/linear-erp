@@ -33,6 +33,7 @@ func (stubCoreRoutes) ListPendingWorkflowRevisions(http.ResponseWriter, *http.Re
 func (stubCoreRoutes) RestoreWorkflowDraftRevision(http.ResponseWriter, *http.Request)          {}
 func (stubCoreRoutes) ApproveWorkflowRevision(http.ResponseWriter, *http.Request)               {}
 func (stubCoreRoutes) RejectWorkflowRevision(http.ResponseWriter, *http.Request)                {}
+func (stubCoreRoutes) WithdrawWorkflowRevision(http.ResponseWriter, *http.Request)              {}
 func (stubCoreRoutes) RequestWorkflowLiveRestore(http.ResponseWriter, *http.Request)            {}
 func (stubCoreRoutes) ListExecutions(http.ResponseWriter, *http.Request)                        {}
 func (stubCoreRoutes) GetExecution(http.ResponseWriter, *http.Request)                          {}

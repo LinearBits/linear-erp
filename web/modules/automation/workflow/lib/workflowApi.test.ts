@@ -212,10 +212,18 @@ describe('workflow API', () => {
     ]);
   });
 
-  it('approves a version that waits, or sends it back with the reason', async () => {
-    const calls = installFetch(() => Response.json({ data: {} }));
-    await decideWorkflowRevision('w 1', 'r/3', 'approve', 'ignored');
-    await decideWorkflowRevision('w 1', 'r/3', 'reject', ' The limit is too high ');
+  it('approves a version that waits, sends it back with the reason, or takes it back', async () => {
+    const calls = installFetch((path) =>
+      Response.json({ data: path.endsWith('/approve') ? { id: 'w 1', enabled: true } : {} }),
+    );
+    expect(await decideWorkflowRevision('w 1', 'r/3', 'approve', 'ignored')).toMatchObject({
+      id: 'w 1',
+      enabled: true,
+    });
+    expect(
+      await decideWorkflowRevision('w 1', 'r/3', 'reject', ' The limit is too high '),
+    ).toBeNull();
+    expect(await decideWorkflowRevision('w 1', 'r/3', 'withdraw')).toBeNull();
     expect(calls.map((call) => [call.path, call.init.method, String(call.init.body)])).toEqual([
       ['/api/v1/workflow/tenants/t%201/workflows/w%201/revisions/r%2F3/approve', 'POST', '{}'],
       [
@@ -223,6 +231,7 @@ describe('workflow API', () => {
         'POST',
         '{"reason":"The limit is too high"}',
       ],
+      ['/api/v1/workflow/tenants/t%201/workflows/w%201/revisions/r%2F3/withdraw', 'POST', '{}'],
     ]);
   });
 

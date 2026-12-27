@@ -7,7 +7,7 @@ import { getWorkflow, type WorkflowDocument } from '../lib/workflowApi';
 /** A decision made on this page is heard here too; by then the page has taken it over itself. */
 const SETTLE_MS = 1500;
 
-/** Tells an open workflow that somebody else approved the version that waited, or sent it back. */
+/** Tells an open workflow that the version that waited was approved, sent back or taken back elsewhere. */
 export function useDecidedElsewhere({
   workflowId,
   waiting,
@@ -17,8 +17,8 @@ export function useDecidedElsewhere({
   readonly workflowId: string;
   /** The id of the version that waits; empty when none does. */
   readonly waiting: string;
-  readonly onDecided: (stored: WorkflowDocument, approved: boolean) => void;
-  /** Shows the versions, with why one was sent back. */
+  readonly onDecided: (stored: WorkflowDocument) => void;
+  /** Shows the versions, with what became of this one. */
   readonly onSeeWhy: () => void;
 }): void {
   const toast = useToast();
@@ -48,7 +48,7 @@ export function useDecidedElsewhere({
     const approved = stored.publishedRevisionId === waiting;
     invalidateErpResources(`workflow:revisions:${workflowId}`);
     if (!approved)
-      toast.push('The version that waited for approval was sent back.', 'warn', {
+      toast.push('The version that waited for approval went back to whoever sent it.', 'warn', {
         label: 'See why',
         onClick: onSeeWhy,
       });
@@ -62,7 +62,7 @@ export function useDecidedElsewhere({
         `Version ${stored.publishedRevisionNumber} was approved. Nothing starts the workflow until you turn it on.`,
         'warn',
       );
-    onDecided(stored, approved);
+    onDecided(stored);
   });
 
   useEffect(() => {

@@ -12,6 +12,8 @@ const server = vi.hoisted(() => ({
   answers: new Map<string, Answer>(),
   calls: [] as { readonly name: string; readonly body: unknown }[],
   denied: new Set<string>(),
+  /** Who has the page open. */
+  viewer: 'u-1',
   toast: vi.fn<(message: string, tone: string, action?: { onClick: () => void }) => void>(),
   /** What the page does when the server tells of a change. */
   hear: undefined as ((event: { readonly kind: string; readonly id?: string }) => void) | undefined,
@@ -82,8 +84,8 @@ vi.mock('@erp/hooks/automationSync', async (importOriginal) => ({
 vi.mock('@erp/hooks/useErpSession', () => ({
   useErpCan: () => (permission: string) => !server.denied.has(permission),
 }));
-vi.mock('../components/usePeopleNames', () => ({
-  usePeopleNames: () => new Map([['u-2', 'Mona Adel']]),
+vi.mock('@erp/hooks/useErpActionContext', () => ({
+  useErpViewer: () => ({ userId: server.viewer }),
 }));
 vi.mock('@erp/components/RefPicker', () => ({
   RefPicker: ({
@@ -159,6 +161,13 @@ const PUBLISHED = {
   hasUnpublishedChanges: false,
 } as const;
 const PENDING = { updatedAt: 'v2', pendingRevisionId: 'r-4' } as const;
+const APPROVED = {
+  updatedAt: 'v3',
+  pendingRevisionId: '',
+  publishedRevisionId: 'r-4',
+  publishedRevisionNumber: 4,
+  hasUnpublishedChanges: false,
+} as const;
 const REVISIONS = [
   {
     id: 'r-4',
@@ -166,6 +175,7 @@ const REVISIONS = [
     status: 'pending_approval',
     changeSummary: 'Thank the buyer by name',
     submittedById: 'u-2',
+    submittedByName: 'Mona Adel',
     createdAt: '2026-12-26T09:00:00Z',
   },
   {
@@ -174,6 +184,7 @@ const REVISIONS = [
     status: 'published',
     changeSummary: 'Submit workflow for approval',
     submittedById: 'u-2',
+    submittedByName: 'Mona Adel',
     createdAt: '2026-12-20T09:00:00Z',
   },
 ];
@@ -226,6 +237,7 @@ beforeEach(() => {
   server.answers.clear();
   server.calls.length = 0;
   server.denied.clear();
+  server.viewer = 'u-1';
   server.toast.mockClear();
   reloaded.mockClear();
   resetErpSessionForTests();
@@ -464,16 +476,78 @@ describe('a version that waits for approval', () => {
     expect(screen.queryByRole('button', { name: 'See the version' })).toBeNull();
   });
 
-  it('is approved from the link that was sent, and warns what that throws away', async () => {
-    on('POST /workflows/w1/revisions/r-4/approve', () => ({}));
+  it('is approved from the link that was sent, and leaves the draft of this page alone', async () => {
+    on('POST /workflows/w1/revisions/r-4/approve', () => ({ ...DOC, ...APPROVED, enabled: true }));
+    on('PUT /workflows/w1', (body) => ({ ...DOC, ...APPROVED, ...body, updatedAt: 'v4' }));
     await open(PENDING, '?versions=1');
+    fireEvent.change(screen.getByLabelText('Name'), { target: { value: 'Confirm big orders' } });
     await press('Approve');
     const confirm = screen.getByRole('alertdialog', { name: 'Approve version 4?' });
-    expect(confirm.textContent).toContain('It also replaces the draft');
+    expect(confirm.textContent).toContain('The draft stays as it is');
     expect(callsOf('POST /workflows/w1/revisions/r-4/approve')).toEqual([]);
     await press('Approve', confirm);
     expect(callsOf('POST /workflows/w1/revisions/r-4/approve')).toHaveLength(1);
+    expect(screen.queryByRole('dialog', { name: 'Versions' })).toBeNull();
+    expect(reloaded).not.toHaveBeenCalled();
+    expect(screen.getByLabelText('Name')).toHaveProperty('value', 'Confirm big orders');
+    expect(runsNow()).toContain('Version 4 runs');
+    await press('Save draft');
+    expect(callsOf('PUT /workflows/w1')).toEqual([
+      expect.objectContaining({ name: 'Confirm big orders', version: 'v3' }),
+    ]);
+  });
+
+  it('is shown anew after its approval when somebody saved the draft meanwhile', async () => {
+    on('POST /workflows/w1/revisions/r-4/approve', () => ({
+      ...DOC,
+      ...APPROVED,
+      name: 'Confirm small orders',
+    }));
+    await open(PENDING, '?versions=1');
+    await press('Approve');
+    await press('Approve', screen.getByRole('alertdialog'));
     expect(reloaded).toHaveBeenCalledTimes(1);
+  });
+
+  it('is taken back by the person who sent it, who is not asked to approve it', async () => {
+    server.viewer = 'u-2';
+    on('POST /workflows/w1/revisions/r-4/withdraw', () => ({}));
+    await open(PENDING, '?versions=1');
+    const waiting = within(screen.getByRole('region', { name: 'Waits for approval' }));
+    expect(waiting.getByText(/^You sent it/)).toBeTruthy();
+    expect(waiting.queryByRole('button', { name: 'Approve' })).toBeNull();
+    expect(waiting.queryByRole('button', { name: /^Send it back/ })).toBeNull();
+    expect(waiting.getByRole('button', { name: 'Copy a link for them' })).toBeTruthy();
+    await press('Take it back');
+    const confirm = screen.getByRole('alertdialog', { name: 'Take version 4 back?' });
+    expect(confirm.textContent).toContain('The draft stays as it is');
+    await press('Take it back', confirm);
+    expect(callsOf('POST /workflows/w1/revisions/r-4/withdraw')).toEqual([{}]);
+    expect(server.toast).toHaveBeenCalledWith(
+      'Version 4 is taken back. The draft stays as it is.',
+      'success',
+    );
+    expect(reloaded).not.toHaveBeenCalled();
+    expect(screen.getByRole('button', { name: 'Publish', hidden: true })).toHaveProperty(
+      'disabled',
+      false,
+    );
+  });
+
+  it('is told apart later from one that was sent back', async () => {
+    on('GET /workflows/w1/revisions', () => ({
+      revisions: REVISIONS.map((revision, index) => ({
+        ...revision,
+        status: 'rejected',
+        rejectedById: index === 0 ? 'u-2' : 'u-1',
+      })),
+    }));
+    await open({}, '?versions=1');
+    const [taken, sent] = within(screen.getByRole('list', { name: 'Versions' })).getAllByRole(
+      'listitem',
+    );
+    expect(taken?.textContent).toContain('Taken back');
+    expect(sent?.textContent).toContain('Sent back');
   });
 
   it('is sent back with the reason, and can then be published again', async () => {
@@ -544,14 +618,6 @@ describe('a version somebody else decides about', () => {
     await act(() => vi.advanceTimersByTimeAsync(1500));
     await settled();
   };
-  const APPROVED = {
-    updatedAt: 'v3',
-    pendingRevisionId: '',
-    publishedRevisionId: 'r-4',
-    publishedRevisionNumber: 4,
-    hasUnpublishedChanges: false,
-  };
-
   it('shows what runs now once it is approved', async () => {
     await open(PENDING);
     await decide({ ...APPROVED, enabled: true }, { kind: 'workflow', id: 'w1' });
@@ -559,6 +625,13 @@ describe('a version somebody else decides about', () => {
       'Version 4 was approved. Runs use it from now on.',
       'success',
     );
+    expect(reloaded).not.toHaveBeenCalled();
+    expect(runsNow()).toContain('Version 4 runs');
+  });
+
+  it('shows the draft somebody saved meanwhile', async () => {
+    await open(PENDING);
+    await decide({ ...APPROVED, name: 'Confirm small orders' }, { kind: 'workflow', id: 'w1' });
     expect(reloaded).toHaveBeenCalledTimes(1);
   });
 
@@ -571,10 +644,26 @@ describe('a version somebody else decides about', () => {
     );
   });
 
-  it('keeps what was typed here, and says that it can no longer be saved', async () => {
+  it('keeps what was typed here, which can still be saved', async () => {
+    on('PUT /workflows/w1', (body) => ({ ...DOC, ...APPROVED, ...body, updatedAt: 'v4' }));
     await open(PENDING);
     fireEvent.change(screen.getByLabelText('Name'), { target: { value: 'Confirm big orders' } });
     await decide({ ...APPROVED, enabled: true }, { kind: 'workflow', id: 'w1' });
+    expect(reloaded).not.toHaveBeenCalled();
+    expect(screen.queryByRole('button', { name: 'Reload their version' })).toBeNull();
+    await press('Save draft');
+    expect(callsOf('PUT /workflows/w1')).toEqual([
+      expect.objectContaining({ name: 'Confirm big orders', version: 'v3' }),
+    ]);
+  });
+
+  it('says that what was typed here can no longer be saved once somebody saved the draft', async () => {
+    await open(PENDING);
+    fireEvent.change(screen.getByLabelText('Name'), { target: { value: 'Confirm big orders' } });
+    await decide(
+      { ...APPROVED, enabled: true, name: 'Confirm small orders' },
+      { kind: 'workflow', id: 'w1' },
+    );
     expect(reloaded).not.toHaveBeenCalled();
     expect(screen.getByLabelText('Name')).toHaveProperty('value', 'Confirm big orders');
     expect(screen.getByRole('button', { name: 'Reload their version' })).toBeTruthy();
@@ -586,7 +675,7 @@ describe('a version somebody else decides about', () => {
     await open(PENDING);
     await decide({ pendingRevisionId: '' }, { kind: 'workflow', id: 'w1' });
     expect(server.toast).toHaveBeenCalledWith(
-      'The version that waited for approval was sent back.',
+      'The version that waited for approval went back to whoever sent it.',
       'warn',
       expect.objectContaining({ label: 'See why' }),
     );

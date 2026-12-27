@@ -22,6 +22,9 @@ import { issueCount } from './canvasHelpers';
 import type { useDesignerGraph } from './useDesignerGraph';
 import { useReportedIssues } from './useReportedIssues';
 
+const draftOf = ({ name, tags, nodes, edges }: WorkflowDocument): string =>
+  JSON.stringify([name, tags, nodes, edges]);
+
 /** Why a publish did not make the workflow run. */
 export type AfterPublish = 'turned-off' | 'pending';
 
@@ -59,6 +62,7 @@ export function useWorkflowWrites({
   const [enabled, setEnabled] = useState(doc.enabled);
   const [version, setVersion] = useState(doc.updatedAt);
   const versionRef = useRef(doc.updatedAt);
+  const storedRef = useRef(doc);
   const lastWrite = useRef<Promise<void> | null>(null);
   const { issues, report, tell } = useReportedIssues(doc.issues, graphRef);
   const [saving, setSaving] = useState(false);
@@ -98,6 +102,7 @@ export function useWorkflowWrites({
    */
   const adoptPublication = useCallback(
     (stored: WorkflowDocument): number => {
+      storedRef.current = stored;
       adopt(stored.updatedAt);
       setPublishedNumber(stored.publishedRevisionNumber);
       setHasUnpublishedChanges(stored.hasUnpublishedChanges);
@@ -219,25 +224,33 @@ export function useWorkflowWrites({
     viewRef,
   ]);
 
-  /** The version that waited for approval was sent back; the draft stays as it is. */
+  /** The version that waited for approval went back to whoever sent it; the draft stays as it is. */
   const sentBack = useCallback(() => {
     setPendingRevisionId('');
     setAfterPublish(null);
-    invalidateErpResources(WORKFLOWS_KEY);
-    broadcastAutomationChange('workflow', doc.id);
-  }, [doc.id]);
-
-  /** What somebody else's decision about that version made of the workflow. */
-  const decidedElsewhere = useCallback((stored: WorkflowDocument) => {
-    // A write on its way answers the same.
-    if (lastWrite.current) return;
-    setEnabled(stored.enabled);
-    setPublishedNumber(stored.publishedRevisionNumber);
-    setHasUnpublishedChanges(stored.hasUnpublishedChanges);
-    setPendingRevisionId(stored.pendingRevisionId);
-    setAfterPublish(null);
-    if (!sameVersion(stored.updatedAt, versionRef.current)) setConflict(true);
   }, []);
+
+  /** Whether the stored draft is still the one this page knows. */
+  const knowsDraft = useCallback(
+    (stored: WorkflowDocument) => draftOf(stored) === draftOf(storedRef.current),
+    [],
+  );
+
+  /** Takes over what a decision about that version made of the workflow. */
+  const decided = useCallback(
+    (stored: WorkflowDocument) => {
+      // A write on its way answers the same.
+      if (lastWrite.current) return;
+      setEnabled(stored.enabled);
+      setPublishedNumber(stored.publishedRevisionNumber);
+      setHasUnpublishedChanges(stored.hasUnpublishedChanges);
+      setPendingRevisionId(stored.pendingRevisionId);
+      setAfterPublish(null);
+      if (knowsDraft(stored)) adopt(stored.updatedAt);
+      else if (!sameVersion(stored.updatedAt, versionRef.current)) setConflict(true);
+    },
+    [adopt, knowsDraft],
+  );
 
   const toggle = useCallback(
     async (next: boolean) => {
@@ -316,6 +329,7 @@ export function useWorkflowWrites({
     toggle,
     publish,
     sentBack,
-    decidedElsewhere,
+    knowsDraft,
+    decided,
   } as const;
 }
