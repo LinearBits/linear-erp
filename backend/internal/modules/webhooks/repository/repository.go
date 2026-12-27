@@ -152,11 +152,14 @@ func queueMaxRetries(v any) int {
 }
 
 // ClaimPendingQueueItems atomically claims up to limit pending delivery rows.
-func (r *Repository) ClaimPendingQueueItems(ctx context.Context, limit int) ([]map[string]any, error) {
+// Those of the waiting webhooks stay in the queue, except the ones that were
+// queued before tooOld.
+func (r *Repository) ClaimPendingQueueItems(ctx context.Context, limit int, waiting []string, tooOld time.Time) ([]map[string]any, error) {
 	if limit <= 0 {
 		limit = 10
 	}
-	return r.claimQueueItems(ctx, limit, "q.attempts <= q.max_retries AND q.next_retry_at <= NOW()", "next_retry_at")
+	return r.claimQueueItems(ctx, limit, `q.attempts <= q.max_retries AND q.next_retry_at <= NOW()
+				AND (q.webhook_id <> ALL(COALESCE($2::text[], '{}')) OR q.created_at < $3)`, "next_retry_at", waiting, tooOld)
 }
 
 // ClaimPastBudget claims exhausted deliveries for dead-lettering after lost leases.
@@ -169,7 +172,7 @@ func (r *Repository) ClaimPastBudget(ctx context.Context, limit int) ([]map[stri
 
 // claimQueueItems leaves the deliveries of a closed workspace or company where
 // they are: they go out when it is open again, or go with it.
-func (r *Repository) claimQueueItems(ctx context.Context, limit int, eligibility, orderColumn string) ([]map[string]any, error) {
+func (r *Repository) claimQueueItems(ctx context.Context, limit int, eligibility, orderColumn string, args ...any) ([]map[string]any, error) {
 	// Materialize the locking selection exactly once. A joined subquery can
 	// be evaluated again for each row under RLS, exceeding the claim limit.
 	rows, err := postgres.Querier(ctx, r.pool).Query(ctx, `
@@ -188,7 +191,7 @@ func (r *Repository) claimQueueItems(ctx context.Context, limit int, eligibility
 		FROM picked
 		WHERE q.id = picked.id
 		RETURNING row_to_json(q)
-	`, limit)
+	`, append([]any{limit}, args...)...)
 	if err != nil {
 		return nil, err
 	}

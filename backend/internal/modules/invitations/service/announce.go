@@ -41,8 +41,8 @@ func (s *DefaultService) revoke(ctx context.Context, inv *invtypes.Invitation) e
 	})
 }
 
-// announceAccepted tells the company who joined by the invitation.
-func announceAccepted(ctx context.Context, inv *invtypes.Invitation, userID string, at time.Time) error {
+// AnnounceAccepted tells the company who joined by the invitation.
+func AnnounceAccepted(ctx context.Context, inv *invtypes.Invitation, userID string, at time.Time) error {
 	before := invitationRecord(inv)
 	before["status"] = "pending"
 	return crud.PublishStatusChange(ctx, invitationEntity, inv.ID, before,

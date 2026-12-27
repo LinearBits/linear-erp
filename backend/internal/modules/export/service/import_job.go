@@ -16,6 +16,7 @@ import (
 	"github.com/LinearBits/linear-erp/internal/platform/identity"
 	"github.com/LinearBits/linear-erp/internal/platform/logging"
 	"github.com/LinearBits/linear-erp/internal/platform/plugincaps"
+	"github.com/LinearBits/linear-erp/internal/platform/rulehooks"
 	"github.com/LinearBits/linear-erp/internal/platform/tenant"
 )
 
@@ -236,15 +237,26 @@ func (s *ImportService) noteFailure(ctx context.Context, id string, refused bool
 				tenant.FromContext(ctx).TenantID, id, s.now())
 			return err
 		}
-		problem := "The server could not go on. Try again later."
-		if refused {
-			problem = truncate(apperr.ClientMessage(cause), 500)
-		}
+		problem := problemOf(refused, cause)
 		if run.Status == importUndoing {
 			return s.finishUndo(ctx, run, problem)
 		}
 		return s.finish(ctx, run, importFailed, problem)
 	})
+}
+
+// problemOf is what the history says about an import that stopped. A rule of the
+// company that cannot run is named, as only the company can put it right.
+func problemOf(refused bool, cause error) string {
+	var known *apperr.AppError
+	if !refused && errors.As(cause, &known) {
+		named, _ := known.Details.(map[string]any)
+		refused = named[rulehooks.RefusedBy] != nil
+	}
+	if !refused {
+		return "The server could not go on. Try again later."
+	}
+	return truncate(apperr.ClientMessage(cause), 500)
 }
 
 func (r ImportRun) active() bool {

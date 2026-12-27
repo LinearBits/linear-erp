@@ -105,7 +105,8 @@ func (a *cancellationAnswer) refusal(ctx context.Context, action string) error {
 	if types.MadeByCustomer(ctx) {
 		return apperr.Validation(fmt.Sprintf("This booking cannot be %s here%s. Please contact us directly.", what, why))
 	}
-	return apperr.Validation(fmt.Sprintf("Your cancellation rule does not allow this booking to be %s%s.", what, why))
+	return logicinvoke.Refused(ctx, bookingsCancellationPolicyLogicKey,
+		apperr.Validation(fmt.Sprintf("Your cancellation rule does not allow this booking to be %s%s.", what, why)))
 }
 
 // askCancellationRule asks bookings.cancellation_policy about a booking as it
@@ -239,7 +240,7 @@ func (s *Service) PrepareMove(ctx context.Context, stored, patch map[string]any)
 	if _, set := patch["appointment_start"]; !set || crud.IsLifecyclePersist(ctx) || !holdsAppointmentSlot(appointmentStatusOf(stored)) {
 		return nil
 	}
-	if _, set := patch["status"]; set && !holdsAppointmentSlot(appointmentStatusOf(patch)) {
+	if _, set := patch["status"]; set && !upcomingAppointmentStatuses[appointmentStatusOf(patch)] {
 		return nil
 	}
 	before, err := parseAppointmentTime(stored, "appointment_start")
@@ -304,8 +305,9 @@ func (s *Service) AfterAppointmentLifecycle(ctx context.Context, _, action strin
 		return err
 	}
 	if terms.open(row) {
-		return apperr.Validation("Your cancellation rule asks a fee or a refund for this booking. Cancel it first, then archive it.").
-			WithDetails(map[string]any{"reason": "cancel_first"})
+		return logicinvoke.Refused(ctx, bookingsCancellationPolicyLogicKey,
+			apperr.Validation("Your cancellation rule asks a fee or a refund for this booking. Cancel it first, then archive it.").
+				WithDetails(map[string]any{"reason": "cancel_first"}))
 	}
 	return nil
 }

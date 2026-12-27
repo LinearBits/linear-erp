@@ -20,6 +20,7 @@ import (
 	"github.com/LinearBits/linear-erp/internal/platform/observability"
 	"github.com/LinearBits/linear-erp/internal/platform/plugincaps"
 	"github.com/LinearBits/linear-erp/internal/platform/pluginkit"
+	"github.com/LinearBits/linear-erp/internal/platform/publicpage"
 	"github.com/LinearBits/linear-erp/internal/platform/rulehooks"
 	"github.com/LinearBits/linear-erp/internal/platform/tenant"
 )
@@ -91,7 +92,7 @@ func (s *DefaultService) PublicRegisterCustomer(ctx context.Context, req types.P
 		err = apperr.Forbidden("signup is not available on this host")
 	}
 	if err != nil {
-		return types.PublicRegisterCustomerResponse{}, withSignupField(err)
+		return types.PublicRegisterCustomerResponse{}, withSignupField(publicpage.ForVisitor(err))
 	}
 
 	logging.LogSecurityEvent(ctx, slog.LevelInfo, "system.public_registration.succeeded", "public_signup_complete",

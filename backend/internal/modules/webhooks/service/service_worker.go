@@ -137,7 +137,7 @@ func (s *DefaultWebhookService) claimOne(ctx context.Context) ([]map[string]any,
 	var err error
 	for attempt := 0; attempt < 5; attempt++ {
 		var items []map[string]any
-		items, err = s.repo.ClaimPendingQueueItems(ctx, 1)
+		items, err = s.repo.ClaimPendingQueueItems(ctx, 1, s.breakers.waitingNow(), time.Now().Add(-deliveryMaxAge))
 		if err == nil {
 			return items, nil
 		}
@@ -268,6 +268,7 @@ func (s *DefaultWebhookService) processDelivery(ctx context.Context, item map[st
 		return resilience.EndpointError(deliveryErr, statusCode)
 	})
 	if errors.Is(breakerErr, resilience.ErrCircuitOpen) {
+		s.breakers.putOff(webhookID)
 		// A deferral uses no attempt, so the retry budget alone never closes the
 		// deliveries queued for an endpoint that stays down: they would pile up
 		// for as long as the webhook exists. After deliveryMaxAge in the queue
@@ -307,6 +308,9 @@ func (s *DefaultWebhookService) processDelivery(ctx context.Context, item map[st
 	durationMs := time.Since(start).Milliseconds()
 
 	success := deliveryErr == nil && statusCode >= 200 && statusCode < 300
+	if success {
+		s.breakers.takeBack(webhookID)
+	}
 	errMsg := ""
 	if deliveryErr != nil {
 		errMsg = deliveryErrorText(deliveryErr)

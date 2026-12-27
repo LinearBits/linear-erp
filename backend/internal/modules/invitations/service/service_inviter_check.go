@@ -6,10 +6,13 @@ import (
 	"strings"
 
 	invtypes "github.com/LinearBits/linear-erp/internal/modules/invitations/types"
+	"github.com/LinearBits/linear-erp/internal/platform/crud"
 	apperr "github.com/LinearBits/linear-erp/internal/platform/errors"
 	"github.com/LinearBits/linear-erp/internal/platform/logging"
 	"github.com/LinearBits/linear-erp/internal/platform/plugincaps"
 	"github.com/LinearBits/linear-erp/internal/platform/rolelevel"
+	"github.com/LinearBits/linear-erp/internal/platform/rulehooks"
+	"github.com/LinearBits/linear-erp/internal/platform/tenant"
 )
 
 // inviterCannotGrantReason is why an invitation whose inviter lost the right
@@ -64,13 +67,39 @@ func InviterMayStillGrant(
 	if inviters.CheckPermission(plugincaps.WithSilentPermissionCheck(inviterCtx), "invitation", plugincaps.ActionCreate) != nil {
 		return refuse("inviter_lacks_permission")
 	}
-	if _, err := checkRoles(inviterCtx, users, inv.CompanyID, inv.GivenRoles()); err != nil {
+	_, err = checkRoles(inviterCtx, users, inv.CompanyID, inv.GivenRoles())
+	if err == nil {
+		err = heldToRule(inviterCtx, inv)
+	}
+	if err != nil {
 		if !apperr.IsClientStatus(err) {
 			logging.LogInfraFailure(ctx, "invitations.inviter_check_failed", "invitations.InviterMayStillGrant", "check_roles", err)
 		}
 		return refuse("inviter_cannot_give_roles")
 	}
 	return true
+}
+
+// heldToRule puts the roles of an invitation to the company's own rule on new
+// roles, as given by the caller of ctx. Whoever opens the invitation is not
+// signed in, so the rule could not ask them for the role the giver needs.
+func heldToRule(ctx context.Context, inv *invtypes.Invitation) error {
+	ctx = tenant.WithRowScope(ctx, map[string]any{"tenant_id": inv.TenantID, "company_id": inv.CompanyID})
+	rules, hook := crud.DefaultRegistry().Rules(), rulehooks.Record("userrole", rulehooks.Create)
+	if live, err := rules.Has(ctx, hook); err != nil || !live {
+		return err
+	}
+	for _, role := range inv.GivenRoles() {
+		if _, err := rules.Ask(ctx, hook, rulehooks.Subject{Record: map[string]any{
+			"tenant_id": inv.TenantID, "company_id": inv.CompanyID, "status": "active", "is_active": true,
+			"role_type": role.RoleType, "base_role_type": role.RoleType, "role_id": role.RoleID, "role_name": role.RoleName,
+			"warehouse_ids": role.WarehouseIDs,
+			"member":        map[string]any{"email": inv.Email, "full_name": localPart(inv.Email), "status": "active"},
+		}}); err != nil {
+			return err
+		}
+	}
+	return nil
 }
 
 // authorizeRevoke lets a caller revoke an invitation for roles they could

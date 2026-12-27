@@ -346,7 +346,7 @@ func (s *Service) validateCreateUserRole(ctx context.Context, role string) error
 		return nil
 	}
 	if !rolelevel.CanAssign(access.GrantingRole(ctx), role) {
-		return apperr.Forbidden(types.ErrCannotAssignRole.Error())
+		return types.ErrCannotAssignRole
 	}
 	return nil
 }
@@ -391,13 +391,13 @@ func (s *Service) CreateUserWithDetails(
 	// The till role is a role grant too: as on update, never above the caller's own.
 	if req.PosRole != nil {
 		if posRole := strings.TrimSpace(*req.PosRole); posRole != "" && !rolelevel.CanAssign(access.GrantingRole(ctx), posRole) {
-			return nil, apperr.Forbidden(types.ErrCannotAssignRole.Error())
+			return nil, types.ErrCannotAssignRole
 		}
 	} else if roleType := strings.TrimSpace(req.RoleType); roleType != "" && !strings.EqualFold(roleType, strings.TrimSpace(req.Role)) {
 		// With no till role sent, the new employee's is the role_type: a
 		// role_type that differs from the (checked) role is checked as well.
 		if !rolelevel.CanAssign(access.GrantingRole(ctx), roleType) {
-			return nil, apperr.Forbidden(types.ErrCannotAssignRole.Error())
+			return nil, types.ErrCannotAssignRole
 		}
 	}
 	tenantID, err := resolveCreateUserTenant(ctx, req.TenantID, req.Role)

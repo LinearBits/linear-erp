@@ -427,7 +427,9 @@ func (f platformFlow) invitation() {
 	}
 	const onRole = "record.userrole.create"
 	f.refuseWhen(onRole, "Managers are named by the owner.", map[string]string{"role_type": `"manager"`})
-	f.refused("a role the rule refuses", accept(), onRole, "Managers are named by the owner.")
+	if got := accept(); got.status < 400 || got.details != nil || !strings.Contains(got.message, "the person who invited you") {
+		f.t.Fatalf("a role the rule refuses: %s", got.body)
+	}
 	f.nothingOf(email)
 	if status := f.text(`SELECT status FROM company_invitations WHERE id = $1`, emailed); status != "pending" {
 		f.t.Fatalf("the refused invitation is %s", status)
@@ -703,6 +705,12 @@ func (f platformFlow) signUp() {
 	rival := uuid.NewString()[:13] + "@rival.test"
 	f.refused("a sign-up the rule refuses", sign(rival), key, "Ask us for an account.")
 	f.nothingOf(rival)
+	f.put(key, rule{reads: []string{"user.via"}, answers: []string{"require_role"}, rows: [][]string{{`"online"`, `"manager"`}}})
+	silent := sign(rival)
+	f.refused("a sign-up that asks for a role", silent, key, "This cannot be done online. Please contact us.")
+	if silent.details["rule_title"] != nil {
+		f.t.Fatalf("whoever signs up is told of the rule: %s", silent.body)
+	}
 	desk := f.must("the same customer at the desk", f.create(f.first, "Customer", map[string]any{"full_name": "Rival", "email": rival}), http.StatusCreated).data["id"]
 	f.turnOff(key)
 	f.must("a sign-up without the rule", sign(uuid.NewString()[:13]+"@rival.test"), http.StatusOK)

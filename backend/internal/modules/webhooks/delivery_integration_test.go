@@ -52,9 +52,10 @@ func TestWebhookQueueClaimsAreBoundedAndExclusive(t *testing.T) {
 	}
 	ctx = tenant.WithScope(ctx, tenant.Scope{TenantID: tenantID, CompanyID: companyID, Role: "tenant_admin"})
 	repo := webhookrepo.New(testutil.OpenIntegrationRLSDBPool(t, ctx))
-	for _, claim := range []func(context.Context, int) ([]map[string]any, error){
-		repo.ClaimPendingQueueItems, repo.ClaimPastBudget,
-	} {
+	pending := func(ctx context.Context, limit int) ([]map[string]any, error) {
+		return repo.ClaimPendingQueueItems(ctx, limit, nil, time.Time{})
+	}
+	for _, claim := range []func(context.Context, int) ([]map[string]any, error){pending, repo.ClaimPastBudget} {
 		first, err := claim(ctx, 1)
 		if err != nil || len(first) != 1 {
 			t.Fatalf("first claim returned %d rows: %v", len(first), err)
@@ -111,7 +112,7 @@ func TestWebhookQueueWaitsForAClosedWorkspace(t *testing.T) {
 	repo := webhookrepo.New(testutil.OpenIntegrationRLSDBPool(t, ctx))
 	claimed := func() map[string]bool {
 		t.Helper()
-		rows, err := repo.ClaimPendingQueueItems(tenant.BypassContext(ctx), 1000)
+		rows, err := repo.ClaimPendingQueueItems(tenant.BypassContext(ctx), 1000, nil, time.Time{})
 		if err != nil {
 			t.Fatal(err)
 		}

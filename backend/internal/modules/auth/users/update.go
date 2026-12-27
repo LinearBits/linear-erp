@@ -188,7 +188,7 @@ func (s *Service) UpdateUser(
 	if roleType := strings.TrimSpace(req.RoleType); roleType != "" && !strings.EqualFold(roleType, user.RoleType) &&
 		!(roleHeld && strings.EqualFold(roleType, strings.TrimSpace(req.Role))) &&
 		!rolelevel.CanAssign(access.GrantingRole(ctx), roleType) {
-		return nil, apperr.Forbidden(types.ErrCannotAssignRole.Error())
+		return nil, types.ErrCannotAssignRole
 	}
 	// The employee editor re-sends the current pos_role on every save; only a
 	// change is a role assignment. An empty pos_role ("No POS Access") grants
@@ -196,7 +196,7 @@ func (s *Service) UpdateUser(
 	if posRole := sentPOSRole(req); posRole != "" &&
 		!strings.EqualFold(posRole, s.currentEmployeePOSRole(ctx, user.EmployeeID)) &&
 		!rolelevel.CanAssign(access.GrantingRole(ctx), posRole) {
-		return nil, apperr.Forbidden(types.ErrCannotAssignRole.Error())
+		return nil, types.ErrCannotAssignRole
 	}
 
 	prevEmployeeID := strings.TrimSpace(user.EmployeeID)
@@ -208,7 +208,7 @@ func (s *Service) UpdateUser(
 	// must not leave the new role behind.
 	grantRole := req.Role != "" && !roleHeld
 	if grantRole && !rolelevel.CanAssign(access.GrantingRole(ctx), req.Role) {
-		return nil, apperr.Forbidden(types.ErrCannotAssignRole.Error())
+		return nil, types.ErrCannotAssignRole
 	}
 
 	emailChanged := false

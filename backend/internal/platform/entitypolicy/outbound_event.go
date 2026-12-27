@@ -55,6 +55,9 @@ var outboundPayrollKeys = map[string]bool{
 	"principal": true, "installmentamount": true, "outstanding": true,
 	"monthpay": true, "daypay": true, "totalpay": true,
 	"costrecovered": true, "advancerecovered": true, "oneofftaxable": true, "commissionpay": true,
+	// Of its posting, and of the notices about it.
+	"debit": true, "credit": true, "totaldebit": true, "totalcredit": true,
+	"amountvalue": true, "message": true,
 }
 
 var outboundPayrollEntities = map[string]bool{
@@ -109,7 +112,8 @@ type outboundContext struct{ employee, payroll bool }
 // whose entity_type is Employee or that sits under an "employee" key) also
 // loses the rest of EmployeeCompensationFields, and a payroll record (a
 // payslip.* or payroll_run.* event, a payroll entity, an object under a
-// "payslip" or "payroll_run" key) loses its amounts and totals.
+// "payslip" or "payroll_run" key) loses its amounts and totals. So does what
+// was made of a payroll record: its posting, its approval, a notice about it.
 func OutboundEventPayload(eventType string, payload map[string]any) map[string]any {
 	if payload == nil {
 		return nil
@@ -122,7 +126,7 @@ func OutboundEventPayload(eventType string, payload map[string]any) map[string]a
 }
 
 func outboundMap(m map[string]any, in outboundContext) map[string]any {
-	for _, k := range []string{"entity_type", "entity_name", "entity"} {
+	for _, k := range []string{"entity_type", "entity_name", "entity", "reference_type", "record_type", "about_type"} {
 		if s, ok := m[k].(string); ok {
 			switch name := NormalizeEntity(s); {
 			case name == "employee", name == "employeechange":

@@ -5,9 +5,11 @@ import (
 	"fmt"
 	"strings"
 
+	"github.com/LinearBits/linear-erp/internal/pkg/companyday"
 	"github.com/LinearBits/linear-erp/internal/pkg/conv"
 	"github.com/LinearBits/linear-erp/internal/platform/entityplugin"
 	apperr "github.com/LinearBits/linear-erp/internal/platform/errors"
+	"github.com/LinearBits/linear-erp/internal/platform/logicinvoke"
 	"github.com/LinearBits/linear-erp/internal/platform/observability"
 	"github.com/LinearBits/linear-erp/internal/platform/plugincaps"
 	"github.com/LinearBits/linear-erp/internal/platform/tenant"
@@ -38,9 +40,10 @@ func (s *Service) ConfirmReservation(ctx context.Context, data map[string]any) e
 		if err != nil {
 			return err
 		}
-		return apperr.Validation(fmt.Sprintf("A deposit of %.*f %s is due for this reservation. Take it, or let the guest book without it, then confirm.",
-			int(decimals), conv.ToFloat64(data["deposit_amount"]), currency)).
-			WithDetails(map[string]any{"reason": "deposit_due"})
+		return logicinvoke.Refused(ctx, reservationsSeatingPolicyLogicKey,
+			apperr.Validation(fmt.Sprintf("A deposit of %.*f %s is due for this reservation. Take it, or let the guest book without it, then confirm.",
+				int(decimals), conv.ToFloat64(data["deposit_amount"]), currency)).
+				WithDetails(map[string]any{"reason": "deposit_due"}))
 	}
 	if err := s.applyReservationTransition(ctx, "ConfirmReservation", data, entityplugin.LifecycleTransition{
 		From:        []string{"pending", "draft", "scheduled"},
@@ -71,7 +74,9 @@ func (s *Service) MarkReservationNoShow(ctx context.Context, data map[string]any
 			return err
 		}
 		if seating.usedLogic && seating.noShowGrace > 0 && now.Before(at.Add(seating.noShowGrace)) {
-			return apperr.Validation("no-show grace period has not elapsed under company seating policy")
+			until := at.Add(seating.noShowGrace).In(companyday.Location(ctx, s.deps.CRUD, tenant.FromContext(ctx).CompanyID))
+			return logicinvoke.Refused(ctx, reservationsSeatingPolicyLogicKey, apperr.Validation(
+				"The guest still has until "+until.Format("15:04")+" to arrive. Mark the no-show after that."))
 		}
 	}
 	dropUnpaidDeposit(data)

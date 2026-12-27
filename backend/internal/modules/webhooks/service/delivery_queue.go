@@ -15,7 +15,7 @@ type deliveryStore interface {
 	ListHooksForEvent(ctx context.Context, tenantID, companyID, event string) ([]map[string]any, error)
 	EnqueueDeliveries(ctx context.Context, items []map[string]any) error
 	ReleaseStaleProcessing(ctx context.Context, staleAfter time.Duration) error
-	ClaimPendingQueueItems(ctx context.Context, limit int) ([]map[string]any, error)
+	ClaimPendingQueueItems(ctx context.Context, limit int, waiting []string, tooOld time.Time) ([]map[string]any, error)
 	ClaimPastBudget(ctx context.Context, limit int) ([]map[string]any, error)
 }
 

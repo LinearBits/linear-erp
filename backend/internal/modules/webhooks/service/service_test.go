@@ -364,7 +364,7 @@ func (s *stubWebhookRepo) ClaimPastBudget(context.Context, int) ([]map[string]an
 	return s.pastBudget, nil
 }
 
-func (s *stubWebhookRepo) ClaimPendingQueueItems(_ context.Context, limit int) ([]map[string]any, error) {
+func (s *stubWebhookRepo) ClaimPendingQueueItems(_ context.Context, limit int, _ []string, _ time.Time) ([]map[string]any, error) {
 	s.mu.Lock()
 	defer s.mu.Unlock()
 	items := s.entityList(webhookQueueEntity)

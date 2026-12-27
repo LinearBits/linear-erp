@@ -54,7 +54,7 @@ func (h *AuthHandler) HandleMFAConfirm(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	if err := validation.OTPCode("code", req.Code, 6); err != nil {
-		platformhttp.RespondError(w, r, apperr.BadRequest(err.Error()))
+		platformhttp.RespondError(w, r, apperr.BadRequest(apperr.ClientMessage(err)))
 		return
 	}
 	out, err := h.mfa.Confirm(r.Context(), userID, req.Code)
@@ -80,7 +80,7 @@ func (h *AuthHandler) HandleMFADisable(w http.ResponseWriter, r *http.Request) {
 	// A lost authenticator is turned off with one of its recovery codes.
 	if !mfa.IsRecoveryCode(req.Code) {
 		if err := validation.OTPCode("code", req.Code, 6); err != nil {
-			platformhttp.RespondError(w, r, apperr.BadRequest(err.Error()))
+			platformhttp.RespondError(w, r, apperr.BadRequest(apperr.ClientMessage(err)))
 			return
 		}
 	}
@@ -107,7 +107,7 @@ func (h *AuthHandler) HandleMFARecoveryCodes(w http.ResponseWriter, r *http.Requ
 		return
 	}
 	if err := validation.OTPCode("code", req.Code, 6); err != nil {
-		platformhttp.RespondError(w, r, apperr.BadRequest(err.Error()))
+		platformhttp.RespondError(w, r, apperr.BadRequest(apperr.ClientMessage(err)))
 		return
 	}
 	out, err := h.mfa.RegenerateRecoveryCodes(r.Context(), userID, req.Code)
@@ -146,7 +146,7 @@ func (h *AuthHandler) HandleLoginMFAEnrollmentConfirm(w http.ResponseWriter, r *
 		return
 	}
 	if err := validation.OTPCode("code", req.Code, 6); err != nil {
-		platformhttp.RespondError(w, r, apperr.BadRequest(err.Error()))
+		platformhttp.RespondError(w, r, apperr.BadRequest(apperr.ClientMessage(err)))
 		return
 	}
 	out, err := h.mfa.ConfirmLogin(r.Context(), req.EnrollmentToken, req.Code)

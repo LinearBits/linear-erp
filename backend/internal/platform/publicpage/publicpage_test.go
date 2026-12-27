@@ -57,6 +57,40 @@ func TestDevice(t *testing.T) {
 	}
 }
 
+// What a rule answers without words of the company's own names the rule, and
+// the role it asks for. That is not for a visitor.
+func TestAVisitorIsNotToldOfTheRule(t *testing.T) {
+	const neutral = "This cannot be done online. Please contact us."
+	rule := rulehooks.Rule{Key: "record.appointment.create", Title: `No "walk-ins" of Mr Adel`}
+	for name, c := range map[string]struct {
+		answer map[string]any
+		status int
+		want   string
+	}{
+		"refused":                          {map[string]any{"allowed": false}, http.StatusUnprocessableEntity, neutral},
+		"refused in the company's words":   {map[string]any{"allowed": false, "message": "Please call us."}, http.StatusUnprocessableEntity, "Please call us."},
+		"asks for a role":                  {map[string]any{"require_role": "night_guard"}, http.StatusUnprocessableEntity, neutral},
+		"cannot run":                       {map[string]any{"allowed": "perhaps"}, http.StatusServiceUnavailable, neutral},
+		"asks for a role in its own words": {map[string]any{"require_role": "night_guard", "message": "Ask at the desk."}, http.StatusUnprocessableEntity, "Ask at the desk."},
+	} {
+		h := Handler("bookings", "booking_page", func(r *http.Request, _ struct{}) (any, error) {
+			_, err := rulehooks.Weigh(r.Context(), rule, c.answer)
+			return nil, err
+		})
+		rec := httptest.NewRecorder()
+		h(rec, httptest.NewRequest(http.MethodPost, "/", strings.NewReader(`{}`)))
+		body := rec.Body.String()
+		assert.Equal(t, c.status, rec.Code, name)
+		assert.Contains(t, body, `"message":"`+c.want+`"`, name)
+		for _, inside := range []string{"Adel", "walk-ins", "guard", "rule_title", "turn it off"} {
+			assert.NotContains(t, body, inside, name)
+		}
+	}
+	plain := apperr.Conflict("That time was just taken.")
+	assert.Equal(t, error(plain), ForVisitor(plain))
+	assert.NoError(t, ForVisitor(nil))
+}
+
 func TestHandlerAnswersAreNotKept(t *testing.T) {
 	type body struct {
 		Token string `json:"token"`

@@ -18,6 +18,7 @@ import (
 	"errors"
 	"fmt"
 	"net/http"
+	"strconv"
 	"strings"
 	"time"
 
@@ -202,6 +203,26 @@ func HandlerUpTo[T any](limit int64, pluginID, target string, do func(r *http.Re
 			return
 		}
 		data, err := do(r.WithContext(rulehooks.WithVia(r.Context(), rulehooks.ViaOnline)), body)
-		Respond(w, r, data, err)
+		Respond(w, r, data, ForVisitor(err))
 	}
+}
+
+// ForVisitor is err as somebody without an account may read it. What the
+// company calls its rule, the role it asks for and how to mend it are for its
+// staff; the words it wrote for a refusal are not.
+func ForVisitor(err error) error {
+	var app *apperr.AppError
+	if !errors.As(err, &app) {
+		return err
+	}
+	named, _ := app.Details.(map[string]any)
+	title, _ := named[rulehooks.RefusedByTitle].(string)
+	if title == "" {
+		return err
+	}
+	told := app.WithDetails(map[string]any{rulehooks.RefusedBy: named[rulehooks.RefusedBy]})
+	if strings.Contains(app.Message, strconv.Quote(title)) {
+		told.Message = "This cannot be done online. Please contact us."
+	}
+	return told
 }

@@ -196,6 +196,18 @@ func (s *DefaultService) CreateInvitation(ctx context.Context, in CreateInvitati
 	if err := s.refuseMember(ctx, addr, in.CompanyID); err != nil {
 		return nil, err
 	}
+	inv := &invtypes.Invitation{
+		Email:      addr,
+		TenantID:   scope.TenantID,
+		CompanyID:  in.CompanyID,
+		Role:       roles[0].RoleType,
+		Roles:      roles,
+		InvitedBy:  scope.UserID,
+		LinkShared: !s.canEmailInvitations(),
+	}
+	if err := heldToRule(ctx, inv); err != nil {
+		return nil, err
+	}
 	if err := s.txMgr.WithTx(ctx, func(txCtx context.Context, _ db.Tx) error {
 		return entitlements.RoomForPerson(txCtx, scope.TenantID, addr)
 	}); err != nil {
@@ -214,14 +226,6 @@ func (s *DefaultService) CreateInvitation(ctx context.Context, in CreateInvitati
 		if err := s.repo.Delete(ctx, existing.ID, in.CompanyID); err != nil {
 			return nil, apperr.Internal("replace an expired invitation", err)
 		}
-	}
-	inv := &invtypes.Invitation{
-		Email:      addr,
-		CompanyID:  in.CompanyID,
-		Role:       roles[0].RoleType,
-		Roles:      roles,
-		InvitedBy:  scope.UserID,
-		LinkShared: !s.canEmailInvitations(),
 	}
 	if err := s.store(ctx, inv); err != nil {
 		return nil, apperr.Wrap("create invitation", err)
@@ -275,6 +279,9 @@ func (s *DefaultService) ResendInvitation(ctx context.Context, invitationID, com
 		return nil, apperr.NotFoundMsg("this invitation was accepted or revoked; send a new one")
 	}
 	if _, err := checkRoles(ctx, s.userWrite, companyID, current.GivenRoles()); err != nil {
+		return nil, err
+	}
+	if err := heldToRule(ctx, current); err != nil {
 		return nil, err
 	}
 	inv, err := s.repo.Reissue(ctx, invitationID, companyID, tenant.FromContext(ctx).UserID, !s.canEmailInvitations())

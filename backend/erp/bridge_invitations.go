@@ -7,6 +7,7 @@ import (
 	"fmt"
 	"net/http"
 	"strings"
+	"time"
 
 	"github.com/jackc/pgx/v5"
 
@@ -176,14 +177,14 @@ func (a invitationAcceptance) accept(ctx context.Context, req AcceptInvitationRe
 		if q == nil {
 			return fmt.Errorf("erp accept invitation: no transaction")
 		}
-		inv := invtypes.Invitation{ID: invitationID, TenantID: tenantID, CompanyID: companyID}
+		inv := invtypes.Invitation{ID: invitationID, TenantID: tenantID, CompanyID: companyID, Email: email}
 		var roles []byte
 		err := q.QueryRow(txCtx, `
-			SELECT COALESCE(role, ''), COALESCE(invited_by::text, ''), roles
+			SELECT COALESCE(role, ''), COALESCE(invited_by::text, ''), roles, expires_at
 			  FROM company_invitations
 			 WHERE id = $1 AND tenant_id = $2::uuid AND lower(email) = $3
 			   AND status = 'pending' AND deleted_at IS NULL AND expires_at > now()
-			 FOR UPDATE`, invitationID, tenantID, email).Scan(&inv.Role, &inv.InvitedBy, &roles)
+			 FOR UPDATE`, invitationID, tenantID, email).Scan(&inv.Role, &inv.InvitedBy, &roles, &inv.ExpiresAt)
 		if errors.Is(err, pgx.ErrNoRows) {
 			return ErrInvitationNotFound
 		}
@@ -260,17 +261,24 @@ func (a invitationAcceptance) accept(ctx context.Context, req AcceptInvitationRe
 				return fmt.Errorf("erp link accepted workspace user: %w", err)
 			}
 		}
+		at := time.Now()
 		if _, err := q.Exec(txCtx, `
 			UPDATE company_invitations
-			   SET status = 'accepted', accepted_at = now(), updated_at = now()
-			 WHERE id = $1`, invitationID); err != nil {
+			   SET status = 'accepted', accepted_at = $2, updated_at = now()
+			 WHERE id = $1`, invitationID, at); err != nil {
 			return fmt.Errorf("erp mark invitation accepted: %w", err)
+		}
+		if err := invservice.AnnounceAccepted(txCtx, &inv, userID, at); err != nil {
+			return err
 		}
 		res = AcceptInvitationResult{ERPUserID: userID, TenantID: tenantID, CompanyID: companyID}
 		return nil
 	})
 	if entitlements.IsLimit(err) {
 		return nil, &ClientError{Status: http.StatusConflict, Message: invservice.NoRoomMessage}
+	}
+	if invservice.RuledOut(err) {
+		return nil, &ClientError{Status: http.StatusConflict, Message: invservice.RuledOutMessage}
 	}
 	if err != nil {
 		return nil, err

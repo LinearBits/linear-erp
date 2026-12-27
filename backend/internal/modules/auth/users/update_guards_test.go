@@ -149,6 +149,36 @@ func TestCreateUserWithDetails_PosRoleAboveCallerRefused(t *testing.T) {
 	}
 }
 
+// Whoever gives a role above their own reads what to do, not an error code.
+func TestARoleAboveTheCallersIsRefusedInPlainWords(t *testing.T) {
+	svc, owner := guardService(t, true)
+	manager := tenant.WithScope(context.Background(), tenant.Scope{TenantID: "t1", CompanyID: "c1", UserID: "mgr", Role: "manager"})
+	above := "platform_admin"
+	account := types.CreateUserWithDetailsRequest{Email: "new@example.com", Password: "Strong-Pass-2026!", Role: "cashier", CompanyID: "c1"}
+	create := func(change func(*types.CreateUserWithDetailsRequest)) error {
+		req := account
+		change(&req)
+		_, err := svc.CreateUserWithDetails(manager, req)
+		return err
+	}
+	update := func(req types.UpdateUserRequest) error {
+		_, err := svc.UpdateUser(owner, "admin-2", req)
+		return err
+	}
+	for name, err := range map[string]error{
+		"a new account's role":        create(func(r *types.CreateUserWithDetailsRequest) { r.Role = above }),
+		"a new account's till role":   create(func(r *types.CreateUserWithDetailsRequest) { r.PosRole = &above }),
+		"a new account's kind of job": create(func(r *types.CreateUserWithDetailsRequest) { r.RoleType = above }),
+		"an account's role":           update(types.UpdateUserRequest{Role: above}),
+		"an account's till role":      update(types.UpdateUserRequest{PosRole: &above}),
+		"an account's kind of job":    update(types.UpdateUserRequest{RoleType: above}),
+	} {
+		if apperr.HTTPStatus(err) != 403 || apperr.ClientMessage(err) != "you can only give people roles below your own; ask somebody with a higher role" {
+			t.Errorf("%s: %d %q", name, apperr.HTTPStatus(err), apperr.ClientMessage(err))
+		}
+	}
+}
+
 // A reset link is sent only for an account the caller ranks above (or their own).
 func TestAssertCanManageCredentials(t *testing.T) {
 	svc, ctx := guardService(t, true)

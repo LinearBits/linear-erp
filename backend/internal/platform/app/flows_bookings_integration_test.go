@@ -22,6 +22,7 @@ func TestFlowsBookings(t *testing.T) {
 	t.Run("a customer who does not come", func(t *testing.T) { c.in(t).noShowUnderTheRule() })
 	t.Run("a workflow that cancels", func(t *testing.T) { c.in(t).workflowCancels() })
 	t.Run("how long a table is kept", func(t *testing.T) { c.in(t).seatingRule() })
+	t.Run("a deposit for a big party", func(t *testing.T) { c.in(t).depositRule() })
 	t.Run("when a request is due", func(t *testing.T) { c.in(t).supportRule() })
 	t.Run("who is done", func(t *testing.T) { c.in(t).rulesOnCompleting() })
 	t.Run("tickets that are sold and given back", func(t *testing.T) { c.in(t).rulesOnTickets() })
@@ -100,9 +101,10 @@ func (c bookingsFlow) wantNothingOwed(what, id string) {
 	}
 }
 
+// wantRefused is a refusal that a visitor reads: it names no rule.
 func (c bookingsFlow) wantRefused(what string, got answer, message string) {
 	c.t.Helper()
-	if got.status != http.StatusUnprocessableEntity || got.message != message {
+	if got.status != http.StatusUnprocessableEntity || got.message != message || len(got.details) != 0 {
 		c.t.Fatalf("%s: answered %d %q, want %q\n%s", what, got.status, got.message, message, got.body)
 	}
 }
@@ -146,11 +148,15 @@ func (c bookingsFlow) cancellationRule() {
 	c.wantNothingOwed("a cancellation in time", cancel(guest, 30, nil))
 	c.wantNothingOwed("what the company calls off", cancel(guest, 3, map[string]any{"cancelled_by": "staff"}))
 	kept := c.booking(guest, 3)
-	c.wantRefused("a move the rule refuses", c.edit(c.first, "Appointment", kept, map[string]any{
-		"appointment_start": inHours(80), "appointment_end": inHours(81),
-	}), "Your cancellation rule does not allow this booking to be moved (ask the customer).")
+	for what, move := range map[string]map[string]any{
+		"a move the rule refuses":             {"appointment_start": inHours(80), "appointment_end": inHours(81)},
+		"a move the rule refuses, to a draft": {"appointment_start": inHours(80), "appointment_end": inHours(81), "status": "draft"},
+	} {
+		c.refused(what, c.edit(c.first, "Appointment", kept, move), cancellationKey,
+			"Your cancellation rule does not allow this booking to be moved (ask the customer).")
+	}
 	c.must("a note on it", c.edit(c.first, "Appointment", kept, map[string]any{"description": "Bring the file"}), http.StatusOK)
-	c.wantRefused("an archive the rule refuses", c.archive("Appointment", kept),
+	c.refused("an archive the rule refuses", c.archive("Appointment", kept), cancellationKey,
 		"Your cancellation rule does not allow this booking to be archived (booked work).")
 	if n := c.count("appointments WHERE id = $1 AND NOT COALESCE(archived, false) AND appointment_start < now() + interval '4 hours'", kept); n != 1 {
 		c.t.Fatal("the refused booking was moved or archived")
@@ -256,10 +262,20 @@ func (c bookingsFlow) onlineMoveUnderTheRule() {
 		{`"online"`, `true`, `false`, `"Please call us to book this week."`},
 		{`"online"`, ``, `false`, `"The booking does not say that it was made online."`},
 	}})
-	refused := c.visitor(http.MethodPost, "/booking-pages/"+link, map[string]any{
-		"service_id": service, "start": free(4), "name": "Nour", "email": "nour@example.com", "request_id": uuid.NewString(),
-	})
-	c.refused("a booking online the rule refuses", refused, key, "Please call us to book this week.")
+	try := func() answer {
+		return c.visitor(http.MethodPost, "/booking-pages/"+link, map[string]any{
+			"service_id": service, "start": free(4), "name": "Nour", "email": "nour@example.com", "request_id": uuid.NewString(),
+		})
+	}
+	c.refused("a booking online the rule refuses", try(), key, "Please call us to book this week.")
+	c.booking(c.customer("active"), 49)
+	// A visitor does not read what the company calls its rule, nor its roles.
+	c.put(key, rule{reads: []string{"user.via"}, answers: []string{"require_role"}, rows: [][]string{{`"online"`, `"manager"`}}})
+	silent := try()
+	c.refused("a booking online that asks for a role", silent, key, "This cannot be done online. Please contact us.")
+	if silent.details["rule_title"] != nil {
+		c.t.Fatalf("the visitor is told of the rule: %s", silent.body)
+	}
 	c.booking(c.customer("active"), 50)
 	c.turnOff(key)
 
@@ -421,6 +437,72 @@ func (c bookingsFlow) seatingRule() {
 	if got := turn(garden, late); got != nil {
 		c.t.Fatalf("a table is kept %v minutes after the rule", got)
 	}
+}
+
+// depositRule: a deposit that the rule asks for stands between the guest and a
+// confirmed table, and stays with its reservation whatever another rule refuses.
+func (c bookingsFlow) depositRule() {
+	const key, onStatus, onPayment = "reservations.seating_policy", "record.reservation.status", "record.payment.create"
+	guest := c.customer("active")
+	party := func(size int) string {
+		c.t.Helper()
+		return fmt.Sprint(c.must("a reservation", c.create(c.first, "Reservation", map[string]any{
+			"name": "Mona", "customer_id": guest, "party_size": size, "reservation_time": inHours(5),
+		}), http.StatusCreated).data["id"])
+	}
+	act := func(function, id string, with map[string]any) answer {
+		c.t.Helper()
+		payload := map[string]any{"id": id}
+		if strings.HasSuffix(function, "Deposit") {
+			payload["payment_method"], payload["idempotency_key"] = "card", uuid.NewString()
+		}
+		for field, value := range with {
+			payload[field] = value
+		}
+		return c.do(c.first, function, payload)
+	}
+	stands := func(what, id, want string, payments int) {
+		c.t.Helper()
+		got := c.text(`SELECT concat_ws(' ', status, deposit_status, round(deposit_amount, 2)) FROM reservations WHERE id = $1`, id)
+		if n := c.count("payments WHERE customer_id = $1", guest); got != want || n != payments {
+			c.t.Fatalf("%s: %q with %d payments, want %q with %d", what, got, n, want, payments)
+		}
+	}
+	c.must("confirm a table without a rule", act("confirmReservation", party(8), nil), http.StatusOK)
+
+	c.put(key, rule{
+		reads: []string{"party_size"}, answers: []string{"no_show_grace_minutes", "require_deposit", "deposit_per_guest"},
+		rows: [][]string{{`>= 6`, `90`, `true`, `10`}, {``, `90`, `false`, `0`}},
+	})
+	c.must("confirm a small party", act("confirmReservation", party(2), nil), http.StatusOK)
+	id := party(8)
+	c.refused("a table without its deposit", act("confirmReservation", id, nil), key,
+		"A deposit of 80.00 USD is due for this reservation. Take it, or let the guest book without it, then confirm.")
+	c.must("take the deposit", act("takeReservationDeposit", id, nil), http.StatusOK)
+	c.must("confirm it", act("confirmReservation", id, nil), http.StatusOK)
+	stands("a deposit that was paid", id, "confirmed held 80.00", 1)
+
+	no := func(message string) rule {
+		return rule{reads: []string{"user.via"}, answers: []string{"allowed", "message"}, rows: [][]string{{``, `false`, `"` + message + `"`}}}
+	}
+	c.put(onStatus, no("Call the owner first."))
+	c.refused("a cancellation", act("cancelReservation", id, map[string]any{"reason": "ill"}), onStatus, "Call the owner first.")
+	stands("a cancellation that was refused", id, "confirmed held 80.00", 1)
+	c.turnOff(onStatus)
+	c.must("cancel it", act("cancelReservation", id, map[string]any{"reason": "ill"}), http.StatusOK)
+	c.put(onPayment, no("The owner gives money back."))
+	c.refused("the deposit given back", act("settleReservationDeposit", id, map[string]any{"outcome": "return", "reason": "a gesture"}), onPayment, "The owner gives money back.")
+	stands("a deposit nobody may give back", id, "cancelled held 80.00", 1)
+	c.turnOff(onPayment)
+	c.must("give it back", act("settleReservationDeposit", id, map[string]any{"outcome": "return", "reason": "a gesture"}), http.StatusOK)
+	stands("a deposit given back", id, "cancelled returned 80.00", 2)
+
+	late := party(2)
+	c.exec(`UPDATE reservations SET reservation_time = now() - interval '1 hour' WHERE id = $1`, late)
+	until := time.Now().UTC().Add(30 * time.Minute).Format("15:04")
+	c.refused("a guest who may still come", act("markReservationNoShow", late, nil), key, "The guest still has until "+until+" to arrive. Mark the no-show after that.")
+	c.turnOff(key)
+	c.must("a no-show without the rule", act("markReservationNoShow", late, nil), http.StatusOK)
 }
 
 // supportRule is about tickets and cases alike.

@@ -3,6 +3,8 @@ package service
 import (
 	"context"
 	"errors"
+	"net/http"
+	"net/http/httptest"
 	"testing"
 	"time"
 
@@ -76,5 +78,27 @@ func TestBreakerFailedProbeReopens(t *testing.T) {
 	}
 	if err := r.run(ctx, url, func(context.Context) error { return nil }); !errors.Is(err, resilience.ErrCircuitOpen) {
 		t.Fatalf("breaker should reopen after a failed probe: %v", err)
+	}
+}
+
+// A webhook that was put off waits for one cooldown, or until its endpoint
+// answers.
+func TestAWebhookWaitsUntilItsEndpointAnswers(t *testing.T) {
+	srv := httptest.NewServer(http.HandlerFunc(func(http.ResponseWriter, *http.Request) {}))
+	defer srv.Close()
+	svc := testDeliveryService(&stubWebhookRepo{}, srv)
+	svc.breakers.resetTimeout = 200 * time.Millisecond
+	svc.breakers.putOff("wh-1")
+	svc.breakers.putOff("wh-2")
+	svc.processDelivery(context.Background(), map[string]any{
+		"id": "q-1", "webhook_id": "wh-1", "tenant_id": "t1", "company_id": "c1", "event": "sale.created",
+		"url": "https://8.8.8.8/hook", "secret": testEncryptedSecret, "payload": map[string]any{}, "max_retries": float64(4),
+	})
+	if got := svc.breakers.waitingNow(); len(got) != 1 || got[0] != "wh-2" {
+		t.Fatalf("%v wait after the endpoint of wh-1 answered", got)
+	}
+	time.Sleep(250 * time.Millisecond)
+	if got := svc.breakers.waitingNow(); len(got) != 0 {
+		t.Fatalf("%v still wait after the cooldown", got)
 	}
 }
