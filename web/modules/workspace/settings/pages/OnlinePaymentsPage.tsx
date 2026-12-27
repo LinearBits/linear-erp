@@ -94,6 +94,7 @@ function PaymentsScreen({
   );
   const [busy, setBusy] = useState(false);
   const [removing, setRemoving] = useState(false);
+  const [secretRemoved, setSecretRemoved] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const { prompt } = useUnsavedChanges((key !== '' || secret !== '') && !busy);
 
@@ -134,12 +135,14 @@ function PaymentsScreen({
     if (!problem) {
       const includeProvider = selectedProvider !== (account?.provider ?? 'stripe');
       void run(
-        () =>
-          saveOnlinePayments({
+        async () => {
+          const next = await saveOnlinePayments({
             ...(includeProvider ? { provider: selectedProvider } : {}),
             secret_key: key,
             ...(askMode ? { live: mode === 'live' } : {}),
-          }),
+          });
+          if (account?.webhook_secret_set) setSecretRemoved(!next.account?.webhook_secret_set);
+        },
         `${selectedCopy.title} accepted the key`,
         () => {
           setKey('');
@@ -323,6 +326,17 @@ function PaymentsScreen({
           className={SETTINGS_COLUMN}
         >
           <form onSubmit={saveSecret} noValidate>
+            {secretRemoved && !account.webhook_secret_set && (
+              <p
+                role="status"
+                aria-label="Signing secret needed"
+                className={cn(chromeText.sm, 'm-0 px-4 pt-3 text-warn')}
+              >
+                The old signing secret was removed, because the new key may be of another{' '}
+                {connectedName} account. Customers cannot pay online now. Paste the signing secret
+                of that account here, then switch payments on again in step 3.
+              </p>
+            )}
             <SettingRows>
               <SettingRow label="Endpoint address">
                 {account.webhook_url ? (
@@ -450,6 +464,7 @@ function PaymentsScreen({
         onConfirm={() =>
           void run(removeOnlinePayments, `${connectedName} is disconnected`, () => {
             setKey('');
+            setMode('');
             setSecret('');
           })
         }

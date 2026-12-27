@@ -146,6 +146,27 @@ describe('Online payments', () => {
     expect(await screen.findByText(/Customers can pay invoices online\./)).toBeTruthy();
   });
 
+  it('says that a key of another account needs its own signing secret', async () => {
+    state.account = { ...connected, webhook_secret_set: true, pay_invoices: true };
+    await show();
+    type('Secret key', KEY);
+    await press('Check and replace the key');
+    expect(screen.queryByText(/The old signing secret was removed/)).toBeNull();
+
+    call.mockImplementationOnce(async () => {
+      state.account = { ...connected };
+      return { account: state.account };
+    });
+    type('Secret key', KEY);
+    await press('Check and replace the key');
+    expect(screen.getByRole('status', { name: 'Signing secret needed' }).textContent).toContain(
+      'The old signing secret was removed',
+    );
+    type('Signing secret', SECRET);
+    await press('Save the signing secret');
+    expect(screen.queryByText(/The old signing secret was removed/)).toBeNull();
+  });
+
   it('lets guests pay online orders with a switch of its own, off until asked', async () => {
     state.account = { ...connected };
     await show();

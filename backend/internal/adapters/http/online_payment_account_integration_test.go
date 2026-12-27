@@ -145,3 +145,40 @@ func TestOnlinePayment_NoPageOutlivesItsAccount(t *testing.T) {
 		})
 	}
 }
+
+// A signing secret belongs to one Stripe account. With a key of another one
+// every message would be refused, so it has to be pasted again.
+func TestOnlinePayment_KeyOfAnotherAccountNeedsItsOwnSecret(t *testing.T) {
+	f := newPayFlow(t)
+	invoice := f.bill(f.shop, "sent")
+	session := f.start(f.linkOf(f.shop, invoice))
+	f.stripe.pay(session)
+	require.Equal(t, http.StatusOK, f.deliver(f.shop.hook, f.shop.secret, f.stripe.event("checkout.session.completed", session)))
+	state := func() []any {
+		account := f.account()
+		return []any{account["key_hint"], account["webhook_secret_set"], account["pay_invoices"]}
+	}
+
+	rolled := "sk_test_51FakeAKeyForTestsRolled2222"
+	f.knowKey(rolled)
+	f.stripe.sameAs[rolled] = f.shop.key
+	code, out := f.saveAccount(map[string]any{"secret_key": rolled})
+	require.Equal(t, http.StatusOK, code, out)
+	require.Equal(t, []any{"2222", true, true}, state(), "a new key of the same account")
+
+	f.start(f.linkOf(f.shop, f.bill(f.shop, "sent")))
+	f.knowKey(otherStripeKey)
+	code, out = f.saveAccount(map[string]any{"secret_key": otherStripeKey})
+	require.Equal(t, http.StatusOK, code, out)
+	require.Equal(t, []any{"1111", false, false}, state(), "a key of another account")
+
+	// Its own secret with it is kept. Nothing was opened on this account yet,
+	// so nothing shows that the next key is of the same one.
+	secret := "whsec_" + strings.Repeat("B", 24)
+	code, out = f.saveAccount(map[string]any{"secret_key": otherStripeKey, "webhook_secret": secret, "pay_invoices": true})
+	require.Equal(t, http.StatusOK, code, out)
+	require.Equal(t, []any{"1111", true, true}, state())
+	code, out = f.saveAccount(map[string]any{"secret_key": rolled})
+	require.Equal(t, http.StatusOK, code, out)
+	require.Equal(t, []any{"2222", false, false}, state(), "the last page was opened on the account before")
+}

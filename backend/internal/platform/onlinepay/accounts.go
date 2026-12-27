@@ -5,6 +5,7 @@ import (
 	"errors"
 	"fmt"
 	"log/slog"
+	"net/http"
 	"strings"
 	"sync"
 	"time"
@@ -288,6 +289,7 @@ func (s *Service) Save(ctx context.Context, c Change) (*Account, error) {
 	}
 	changed := []string{}
 	var newKey, newSecret string
+	var keepSecret bool
 	var info KeyInfo
 	if c.SecretKey != "" {
 		if info, err = provider.CheckKey(c.SecretKey); err != nil {
@@ -303,6 +305,12 @@ func (s *Service) Save(ctx context.Context, c Change) (*Account, error) {
 		}
 		if err := s.tryKey(ctx, provider, key); err != nil {
 			return nil, err
+		}
+		// Test mode and live mode have separate webhook endpoints.
+		if before != nil && before.provider == name && before.live == info.Live {
+			if keepSecret, err = s.sameAccount(ctx, provider, before, key); err != nil {
+				return nil, err
+			}
 		}
 		if newKey, err = s.seal(ctx, key); err != nil {
 			return nil, fmt.Errorf("onlinepay: seal the key: %w", err)
@@ -331,8 +339,7 @@ func (s *Service) Save(ctx context.Context, c Change) (*Account, error) {
 			row = *now
 		}
 		if newKey != "" {
-			// Test mode and live mode have separate webhook endpoints.
-			if row.provider != name || row.live != info.Live {
+			if !keepSecret {
 				row.webhookSealed, row.webhookSeenAt = "", nil
 			}
 			checked := s.now(ctx)
@@ -387,6 +394,32 @@ func (s *Service) keep(ctx context.Context, row stored, first bool) error {
 		return errAccountChanged
 	}
 	return nil
+}
+
+// sameAccount reports whether key is of the provider account that a is
+// connected to: it is the same key, or it finds a payment that was opened with
+// the key of a. Without such a payment nothing shows it, and the answer is no.
+func (s *Service) sameAccount(ctx context.Context, provider Provider, a *stored, key string) (bool, error) {
+	if old, err := s.open(ctx, a.secretSealed); err == nil && old == key {
+		return true, nil
+	}
+	if a.webhookSealed == "" || a.checkedAt == nil {
+		return false, nil
+	}
+	last, err := s.attempts(ctx, `provider = $3 AND created_at > $4 AND provider_session_id IS NOT NULL`, 1, a.provider, *a.checkedAt)
+	if err != nil || len(last) == 0 {
+		return false, err
+	}
+	_, err = provider.Checkout(ctx, key, last[0].SessionID)
+	var refused *ProviderError
+	switch {
+	case err == nil:
+		return true, nil
+	case errors.Is(err, ErrKeyPermission), errors.As(err, &refused) && refused.Status == http.StatusNotFound:
+		return false, nil
+	}
+	logging.LogInfraWarning(ctx, "onlinepay.verify_failed", "onlinepay.Service.Save", "same_account", err)
+	return false, apperr.ServiceUnavailable(provider.Title() + " could not be reached to check the key. Try again in a minute.")
 }
 
 func (s *Service) tryKey(ctx context.Context, provider Provider, key string) error {
