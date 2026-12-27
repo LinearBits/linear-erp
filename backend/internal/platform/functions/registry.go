@@ -65,6 +65,9 @@ type Registry struct {
 	// branches holds how each function treats a caller held to some branches,
 	// for those that said (WithBranchChoice, WithWholeCompany).
 	branches map[string]BranchRule
+	// records holds the record a call is about, for the functions that said
+	// (WithRecord).
+	records map[string]RecordKey
 	// payloads holds the type each function decodes its payload into
 	// (RegisterTyped).
 	payloads map[string]reflect.Type
@@ -85,6 +88,7 @@ type registrationConfig struct {
 	permission Permission
 	readOnly   bool
 	branches   BranchRule
+	record     RecordKey
 	lifecycle  *Lifecycle
 	payload    reflect.Type
 }
@@ -120,6 +124,7 @@ func NewRegistry() *Registry {
 		permissions: make(map[string]Permission),
 		readOnly:    make(map[string]struct{}),
 		branches:    make(map[string]BranchRule),
+		records:     make(map[string]RecordKey),
 		payloads:    make(map[string]reflect.Type),
 	}
 }
@@ -197,6 +202,9 @@ func (r *Registry) Register(name string, executor Executor, opts ...RegistryOpti
 	}
 	if cfg.branches != BranchRuleNone {
 		r.branches[name] = cfg.branches
+	}
+	if cfg.record != (RecordKey{}) {
+		r.records[name] = cfg.record
 	}
 	if cfg.payload != nil {
 		r.payloads[name] = cfg.payload

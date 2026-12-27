@@ -31,6 +31,13 @@ const (
 	serverReady      = "server is listening on "
 )
 
+// startBackground runs what a deployed server does beside its requests that
+// automations depend on: the modules' own workers and the delivery of events.
+func (s *testServer) startBackground(ctx context.Context) {
+	s.core.moduleRegistry.startBackgroundModules(ctx)
+	go s.core.eventOutbox.RunPoller(ctx, s.bus, 50*time.Millisecond, 100)
+}
+
 // TestServerProcess is one server of the tests that run two, in a process of
 // its own: caches, tickets and limits live in package variables, so two servers
 // in one process would share them by accident.

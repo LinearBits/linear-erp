@@ -60,7 +60,7 @@ func Filled(answer map[string]any) map[string]any {
 
 // RolesOf are the roles an answer asks for, as people write them.
 func RolesOf(output map[string]any) []string {
-	roles := names(output[OutputRole])
+	roles, _ := names(output[OutputRole])
 	for i, role := range roles {
 		roles[i] = strings.ReplaceAll(role, "_", " ")
 	}
@@ -86,7 +86,11 @@ func readAnswer(output map[string]any) (answer, error) {
 		}
 		out.allowed = allowed
 	}
-	out.roles = names(output[OutputRole])
+	roles, ok := names(output[OutputRole])
+	if !ok {
+		return out, fmt.Errorf("its answer for %q is %v, which names no role", OutputRole, output[OutputRole])
+	}
+	out.roles = roles
 	out.set = known(Filled(output))
 	return out, nil
 }
@@ -133,23 +137,32 @@ func text(v any) string {
 	return strings.TrimSpace(s)
 }
 
-func names(v any) []string {
+// names reads a list of roles, none for an empty answer. It is false for an
+// answer that is no list of names: a change that needs a role must not pass
+// because the rule says it in a way nobody understands.
+func names(v any) (roles []string, ok bool) {
 	var raw []string
 	switch v := v.(type) {
+	case nil:
 	case string:
 		raw = strings.Split(v, ",")
 	case []any:
 		for _, item := range v {
-			raw = append(raw, text(item))
+			name, is := item.(string)
+			if !is && item != nil {
+				return nil, false
+			}
+			raw = append(raw, name)
 		}
+	default:
+		return nil, false
 	}
-	var out []string
 	for _, name := range raw {
-		if name = roleKey(name); name != "" && !slices.Contains(out, name) {
-			out = append(out, name)
+		if name = roleKey(name); name != "" && !slices.Contains(roles, name) {
+			roles = append(roles, name)
 		}
 	}
-	return out
+	return roles, true
 }
 
 // roleKey is a role's name in the one spelling roles are compared in: a rule
@@ -191,10 +204,11 @@ func roleList(roles []string) string {
 
 // holdsRole reports whether the caller holds one of roles. Work of the server
 // itself has nobody to ask; a workspace administrator may do what any role may.
+// A customer on a public page is not signed in either, but holds no role.
 func holdsRole(ctx context.Context, roles []string) bool {
 	scope := tenant.FromContext(ctx)
 	if unattended(scope) {
-		return true
+		return via(ctx, scope) != ViaOnline
 	}
 	held := callerRoles(scope)
 	return slices.ContainsFunc(held, tenant.IsTenantAdminRole) ||
@@ -212,8 +226,10 @@ func unattended(scope tenant.Scope) bool {
 // and by the roles of the person who signed in.
 func callerRoles(scope tenant.Scope) []string {
 	named := scope.RoleNames()
-	if person, behind := scope.PersonScope(); behind {
-		named = append(named, person.RoleNames()...)
+	if scope.Held != nil {
+		for _, person := range scope.Held.Person {
+			named = append(named, person.Role, person.BaseRoleType)
+		}
 	}
 	var out []string
 	for _, name := range named {
@@ -227,9 +243,12 @@ func callerRoles(scope tenant.Scope) []string {
 // RefusedBy is the detail of an error that names the rule behind it.
 const RefusedBy = "rule"
 
+func details(rule Rule) map[string]any {
+	return map[string]any{RefusedBy: rule.Key, "rule_title": rule.Title}
+}
+
 func refusal(rule Rule, message string) error {
-	return apperr.Domain(apperr.CodeValidation, message, http.StatusUnprocessableEntity).
-		WithDetails(map[string]any{RefusedBy: rule.Key, "rule_title": rule.Title})
+	return apperr.Domain(apperr.CodeValidation, message, http.StatusUnprocessableEntity).WithDetails(details(rule))
 }
 
 // failed is the answer to a change whose rule could not run. It is refused: a
@@ -238,5 +257,13 @@ func failed(rule Rule, cause error) error {
 	unavailable := apperr.ServiceUnavailable(fmt.Sprintf(
 		"Your company's rule %q could not check this, so nothing was saved. Correct the rule or turn it off, then try again.", rule.Title))
 	unavailable.Err = fmt.Errorf("rule %s: %w", rule.Key, cause)
-	return unavailable.WithDetails(map[string]any{RefusedBy: rule.Key, "rule_title": rule.Title})
+	return unavailable.WithDetails(details(rule))
+}
+
+// unread is the answer to a change while nobody can tell which rules the
+// company has.
+func unread(cause error) error {
+	unavailable := apperr.ServiceUnavailable("Your company's rules could not be read, so nothing was saved. Try again in a moment.")
+	unavailable.Err = fmt.Errorf("read the live rules: %w", cause)
+	return unavailable
 }

@@ -15,6 +15,7 @@ import (
 	"github.com/jackc/pgx/v5"
 	"golang.org/x/sync/singleflight"
 
+	"github.com/LinearBits/linear-erp/internal/platform/db"
 	"github.com/LinearBits/linear-erp/internal/platform/entitypolicy"
 	"github.com/LinearBits/linear-erp/internal/platform/entityregistry"
 )
@@ -115,17 +116,30 @@ func (r *Reader) Fields(ctx context.Context, entity string) ([]Field, error) {
 	if fields, hit := r.recall(def.Name); hit {
 		return fields, nil
 	}
-	read, err, _ := r.flight.Do(def.Name, func() (any, error) {
+	look := func() ([]Field, error) {
 		fields, err := r.read(ctx, def)
 		if err == nil && len(fields) > 0 {
 			r.remember(def.Name, fields)
 		}
 		return fields, err
-	})
-	if err != nil {
-		return nil, err
 	}
-	return read.([]Field), nil
+	// A transaction holds a connection already: it reads with that one, and
+	// waits for nobody who may be waiting for a connection.
+	if db.TxFromContext(ctx) != nil {
+		return look()
+	}
+	own := false
+	read, err, _ := r.flight.Do(def.Name, func() (any, error) {
+		own = true
+		return look()
+	})
+	if err != nil && !own {
+		// The request this one waited for failed, which may be its own affair:
+		// its caller went away.
+		return look()
+	}
+	fields, _ := read.([]Field)
+	return fields, err
 }
 
 const selectColumns = `
@@ -143,7 +157,11 @@ SELECT a.attname::text, format_type(a.atttypid, NULL), COALESCE(array_agg(DISTIN
  ORDER BY a.attnum`
 
 func (r *Reader) read(ctx context.Context, def entityregistry.EntityDefinition) ([]Field, error) {
-	rows, err := r.db.Query(ctx, selectColumns, def.QualifiedTableName())
+	q := r.db
+	if tx := db.TxFromContext(ctx); tx != nil {
+		q = tx
+	}
+	rows, err := q.Query(ctx, selectColumns, def.QualifiedTableName())
 	if err != nil {
 		return nil, fmt.Errorf("record fields of %s: %w", def.CanonicalName, err)
 	}
@@ -204,9 +222,9 @@ func kindOf(typed string) (Kind, bool) {
 // aliases are the id fields whose name is not the name of the record type.
 var aliases = map[string]string{"supplier": "Vendor", "variant": "ProductVariant", "bill": "Invoice"}
 
-// ConnectedRecord is the record type an id field names by its own name alone:
-// "Customer" for customer_id and for billed_customer_id. It serves the fields
-// no foreign key describes, a function's payload among them.
+// ConnectedRecord is the record type an id field names by its own name alone,
+// as Spelled has it: "Customer" for customer_id and for billed_customer_id. It
+// serves the fields no foreign key describes, a function's payload among them.
 func ConnectedRecord(name string) string {
 	stem, ok := strings.CutSuffix(name, "_id")
 	for ok && stem != "" {
@@ -214,7 +232,7 @@ func ConnectedRecord(name string) string {
 			return alias
 		}
 		if def, found := entityregistry.Get(stem); found && !def.Internal {
-			return def.CanonicalName
+			return Spelled(def.Name)
 		}
 		_, stem, ok = strings.Cut(stem, "_")
 	}
@@ -229,10 +247,11 @@ func pointsAt(name string, parents []string) string {
 	var candidates []string
 	for _, def := range entityregistry.GetAPIEntities() {
 		if slices.Contains(parents, def.TableName) {
-			if def.CanonicalName == named {
+			record := Spelled(def.Name)
+			if record == named {
 				return named
 			}
-			candidates = append(candidates, def.CanonicalName)
+			candidates = append(candidates, record)
 		}
 	}
 	if len(candidates) == 0 {

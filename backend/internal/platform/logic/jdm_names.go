@@ -26,6 +26,9 @@ type Names struct {
 	Lost []Reference
 	// Answers are the fields the last steps put into the answer.
 	Answers []Reference
+	// Apart are the steps that no arrow leads to from the input. The engine
+	// never comes to them, so what they say is not the document's.
+	Apart []string
 	// Open marks a document that takes its input apart in a way that is not
 	// followed here (a loop over a list, the whole of $root): it may read any
 	// field.
@@ -92,8 +95,15 @@ func DocumentNames(jdm []byte) (Names, error) {
 		after[edge.Source] = append(after[edge.Source], edge.Target)
 	}
 	walk := nameWalk{steps: steps, before: before, given: map[string]*reach{}}
+	asked := askedSteps(doc.Nodes, after)
 	for i := range doc.Nodes {
 		step := &doc.Nodes[i]
+		if !asked[step.ID] {
+			if step.Type != "outputNode" {
+				walk.names.Apart = append(walk.names.Apart, step.Name)
+			}
+			continue
+		}
 		walk.read(step, walk.reaching(step.ID, nil))
 		last := !slices.ContainsFunc(after[step.ID], func(id string) bool {
 			return steps[id] != nil && steps[id].Type != "outputNode"
@@ -103,6 +113,26 @@ func DocumentNames(jdm []byte) (Names, error) {
 		}
 	}
 	return walk.names, nil
+}
+
+// askedSteps are the steps an evaluation can come to.
+func askedSteps(nodes []jdmStep, after map[string][]string) map[string]bool {
+	asked := map[string]bool{}
+	var next []string
+	for _, step := range nodes {
+		if step.Type == "inputNode" {
+			next = append(next, step.ID)
+		}
+	}
+	for len(next) > 0 {
+		id := next[len(next)-1]
+		next = next[:len(next)-1]
+		if !asked[id] {
+			asked[id] = true
+			next = append(next, after[id]...)
+		}
+	}
+	return asked
 }
 
 type nameWalk struct {
@@ -216,8 +246,17 @@ func (w *nameWalk) expression(step *jdmStep, row int, source string, from reach)
 	}
 }
 
+// local is a name an expression gives a value itself: the line of
+// some(lines as line, line.qty > 5), known until its bracket closes, and the x
+// of x = 5; x + 1.
+type local struct {
+	name  string
+	depth int
+}
+
 // pathsIn lists the dotted names an expression reads. The name of a function,
-// a key of an object and what follows a closure's # are none.
+// a key of an object, a name the expression makes itself and what follows a
+// closure's # are none.
 func pathsIn(expression string) []string {
 	tokens := lexZen(expression)
 	kind := func(i int) byte {
@@ -228,6 +267,7 @@ func pathsIn(expression string) []string {
 	}
 	var paths []string
 	var open []byte
+	var locals []local
 	for i := 0; i < len(tokens); i++ {
 		switch tokens[i].kind {
 		case '(', '[', '{':
@@ -237,24 +277,55 @@ func pathsIn(expression string) []string {
 			if len(open) > 0 {
 				open = open[:len(open)-1]
 			}
+			locals = slices.DeleteFunc(locals, func(known local) bool { return known.depth > len(open) })
 			continue
 		case 'i':
 		default:
 			continue
 		}
 		name := tokens[i].text
+		if name == "as" && kind(i+1) == 'i' && slices.Contains([]byte{'i', ')', ']', '}'}, kind(i-1)) {
+			i++
+			locals = append(locals, local{tokens[i].text, len(open)})
+			continue
+		}
 		objectKey := kind(i+1) == ':' && (kind(i-1) == '{' || kind(i-1) == ',') && len(open) > 0 && open[len(open)-1] == '{'
 		if kind(i-1) == '.' || kind(i+1) == '(' || zenKeywords[name] || strings.HasPrefix(name, "#") || name == "$" || objectKey {
 			continue
 		}
 		path := []string{name}
-		for kind(i+1) == '.' && kind(i+2) == 'i' {
-			path = append(path, tokens[i+2].text)
-			i += 2
+		for {
+			part, taken := insideAt(tokens, i+1)
+			if taken == 0 {
+				break
+			}
+			path = append(path, part)
+			i += taken
 		}
-		paths = append(paths, strings.Join(path, "."))
+		if kind(i+1) == '=' && kind(i+2) != '=' {
+			locals = append(locals, local{name, 0})
+		}
+		if !slices.ContainsFunc(locals, func(known local) bool { return known.name == name }) {
+			paths = append(paths, strings.Join(path, "."))
+		}
 	}
 	return paths
+}
+
+// insideAt is the field a path goes on with at token i, .tier or ['tier'], and
+// the number of tokens that say so, 0 when it ends there.
+func insideAt(tokens []zenToken, i int) (part string, taken int) {
+	if i+1 < len(tokens) && tokens[i].kind == '.' && tokens[i+1].kind == 'i' {
+		return tokens[i+1].text, 2
+	}
+	if i+2 >= len(tokens) || tokens[i].kind != '[' || tokens[i+1].kind != 's' || tokens[i+2].kind != ']' {
+		return "", 0
+	}
+	named := TextsIn(tokens[i+1].text)
+	if len(named) != 1 || strings.ContainsAny(named[0], ". ") {
+		return "", 0
+	}
+	return named[0], 3
 }
 
 // TextsIn lists the texts written out in an expression: draft and sent for

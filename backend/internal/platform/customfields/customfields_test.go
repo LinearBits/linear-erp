@@ -158,3 +158,17 @@ func TestNewKey(t *testing.T) {
 		}
 	}
 }
+
+// A company's rule on a new record is asked before the values are checked. It
+// has to see them as the record will keep them, and what no field takes as it
+// was sent.
+func TestStoredIsWhatARecordWillKeep(t *testing.T) {
+	got := sample().Stored(map[string]any{"floor": "5", "area": " North ", "vip": "true", "unknown": "x"})
+	want := map[string]any{"floor": 5.0, "area": "North", "vip": true, "unknown": "x"}
+	if !reflect.DeepEqual(got, want) {
+		t.Errorf("%v, want %v", got, want)
+	}
+	if got := sample().Stored(map[string]any{"floor": "many", "area": "East"}); !reflect.DeepEqual(got, map[string]any{"floor": "many", "area": "East"}) {
+		t.Errorf("what no field takes became %v", got)
+	}
+}

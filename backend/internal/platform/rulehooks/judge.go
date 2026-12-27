@@ -5,6 +5,7 @@ import (
 	"errors"
 	"log/slog"
 	"maps"
+	"slices"
 	"strings"
 	"sync"
 	"time"
@@ -16,6 +17,7 @@ import (
 	apperr "github.com/LinearBits/linear-erp/internal/platform/errors"
 	"github.com/LinearBits/linear-erp/internal/platform/logging"
 	"github.com/LinearBits/linear-erp/internal/platform/recordfields"
+	"github.com/LinearBits/linear-erp/internal/platform/tenant"
 )
 
 // Rule is a rule a company has live on a hook.
@@ -77,11 +79,14 @@ type Config struct {
 	// Custom lists the fields the company of ctx added to a record type, by
 	// the names a rule reads them under ("custom_fields.delivery_area").
 	Custom func(ctx context.Context, entity string) ([]recordfields.Field, error)
+	// Stored is what a record of the type will keep for the custom values
+	// somebody sent.
+	Stored func(ctx context.Context, entity string, values map[string]any) (map[string]any, error)
 	// Zone is the time zone of the company of ctx.
 	Zone func(ctx context.Context) *time.Location
-	// Write fills fields in on a record a module has just made, as an edit of
-	// it would, in the same transaction.
-	Write func(ctx context.Context, entity, id string, fields map[string]any) error
+	// Write fills fields in on a record a module has just written, as an edit
+	// of it would, in the same transaction, and returns the record it leaves.
+	Write func(ctx context.Context, entity, id string, fields map[string]any) (map[string]any, error)
 	Now   func() time.Time
 }
 
@@ -114,6 +119,11 @@ func (j *Judge) Fields(ctx context.Context, entity string) ([]recordfields.Field
 	return j.known(ctx, entity)
 }
 
+// Columns lists the fields every company has on a record type.
+func (j *Judge) Columns(ctx context.Context, entity string) ([]recordfields.Field, error) {
+	return j.fields(ctx, entity)
+}
+
 // Use sets where the live rules come from.
 func (j *Judge) Use(rules Rules) {
 	if j == nil {
@@ -142,13 +152,11 @@ func (l Live) Has(moment Moment) bool {
 	return ok
 }
 
-// On lists the moments of a record type with a live rule.
+// On lists the moments of a record type with a live rule. Its error is what
+// the caller reads: the change is not made while nobody knows what the company
+// rules say about it.
 func (j *Judge) On(ctx context.Context, entity string) (Live, error) {
-	rules := j.source()
-	if rules == nil {
-		return nil, nil
-	}
-	keys, err := rules.Live(ctx)
+	keys, err := j.live(ctx)
 	if err != nil || len(keys) == 0 {
 		return nil, err
 	}
@@ -164,13 +172,9 @@ func (j *Judge) On(ctx context.Context, entity string) (Live, error) {
 	return live, nil
 }
 
-// Has reports whether hook has a live rule.
+// Has reports whether hook has a live rule. Its error is like that of On.
 func (j *Judge) Has(ctx context.Context, hook Hook) (bool, error) {
-	rules := j.source()
-	if rules == nil {
-		return false, nil
-	}
-	keys, err := rules.Live(ctx)
+	keys, err := j.live(ctx)
 	if err != nil {
 		return false, err
 	}
@@ -178,16 +182,37 @@ func (j *Judge) Has(ctx context.Context, hook Hook) (bool, error) {
 	return ok, nil
 }
 
-// Describe is the live rule on hook. One that is off reads and fills in
-// nothing.
-func (j *Judge) Describe(ctx context.Context, hook Hook) (Rule, error) {
+func (j *Judge) live(ctx context.Context) (map[string]struct{}, error) {
 	rules := j.source()
 	if rules == nil {
-		return Rule{Key: hook.Key()}, nil
+		return nil, nil
+	}
+	keys, err := rules.Live(ctx)
+	if err != nil {
+		return nil, unread(err)
+	}
+	return keys, nil
+}
+
+// Fills reports whether the live rule on hook can fill in a field.
+func (j *Judge) Fills(ctx context.Context, hook Hook) (bool, error) {
+	rule, err := j.describe(ctx, hook)
+	if errors.Is(err, ErrOff) {
+		return false, nil
+	}
+	return len(rule.Sets) > 0, err
+}
+
+// describe is the live rule on hook, ErrOff when there is none any more. Any
+// other error is what the caller reads.
+func (j *Judge) describe(ctx context.Context, hook Hook) (Rule, error) {
+	rules := j.source()
+	if rules == nil {
+		return Rule{}, ErrOff
 	}
 	rule, err := rules.Describe(ctx, hook.Key())
-	if errors.Is(err, ErrOff) {
-		return Rule{Key: hook.Key()}, nil
+	if err != nil && !errors.Is(err, ErrOff) {
+		return Rule{}, failed(Rule{Key: hook.Key(), Title: hook.When("")}, err)
 	}
 	return rule, err
 }
@@ -196,22 +221,18 @@ func (j *Judge) Describe(ctx context.Context, hook Hook) (Rule, error) {
 // caller reads, or says that the rule could not run; the change is not made in
 // either case. The caller has checked that hook has a live rule.
 func (j *Judge) Ask(ctx context.Context, hook Hook, subject Subject) (Verdict, error) {
-	rules := j.source()
-	if rules == nil {
-		return Verdict{}, nil
-	}
-	rule, err := rules.Describe(ctx, hook.Key())
+	rule, err := j.describe(ctx, hook)
 	if errors.Is(err, ErrOff) {
 		return Verdict{}, nil
 	}
 	if err != nil {
-		return Verdict{}, failed(Rule{Key: hook.Key(), Title: hook.Key()}, err)
+		return Verdict{}, err
 	}
 	facts, err := j.Facts(ctx, hook, rule, subject)
 	if err != nil {
 		return Verdict{}, failed(rule, err)
 	}
-	output, err := rules.Run(ctx, rule.Key, Question{Facts: facts, About: aboutOf(hook, subject), Again: subject.Again})
+	output, err := j.source().Run(ctx, rule.Key, Question{Facts: facts, About: aboutOf(hook, subject), Again: subject.Again})
 	if errors.Is(err, ErrOff) {
 		return Verdict{}, nil
 	}
@@ -247,6 +268,35 @@ func settled(ctx context.Context) bool {
 	return done
 }
 
+type decidedInKey struct{}
+
+// DecidedIn is step, an attempt that is undone and made again once a rule
+// filled fields in, with its decisions kept as part of ctx: the undone attempt
+// is the one in which the rule filled them in.
+func DecidedIn(step, ctx context.Context) context.Context {
+	return context.WithValue(step, decidedInKey{}, ctx)
+}
+
+// WhenSaved runs keep when the change that a decision let through is saved, or
+// at once where there is no transaction to wait for: an action is judged before
+// it opens one.
+func WhenSaved(ctx context.Context, keep func()) {
+	if whole, ok := ctx.Value(decidedInKey{}).(context.Context); ok {
+		ctx = whole
+	}
+	if !db.AfterCommit(ctx, keep) {
+		keep()
+	}
+}
+
+type beforeKey struct{}
+
+// WithBefore marks ctx for announcing a change of a stored record: before is
+// the record as it was.
+func WithBefore(ctx context.Context, before map[string]any) context.Context {
+	return context.WithValue(ctx, beforeKey{}, before)
+}
+
 // announced judges a record change a module wrote itself and now announces.
 // The announcement is stored in the write's own transaction, so a refusal
 // here undoes the write. One made after the write was committed comes too late
@@ -257,37 +307,150 @@ func (j *Judge) announced(ctx context.Context, event *events.Event) error {
 		return nil
 	}
 	entity := entitypolicy.NormalizeEntity(conv.CoalesceString(event.Payload["entity_type"], event.Payload["entity_name"]))
-	if entity == "" || !Open(entity) {
+	moments := momentsOf(change, newStatus)
+	if entity == "" || len(moments) == 0 || !Open(entity) {
 		return nil
 	}
-	moment := Status
-	if change == events.RecordCreated {
-		moment = Create
-	} else if newStatus == "" {
-		return nil
-	}
+	ctx = inCompany(ctx, *event)
 	live, err := j.On(ctx, entity)
-	if err != nil || !live.Has(moment) {
+	if err != nil || !slices.ContainsFunc(moments, live.Has) {
 		return err
 	}
-	subject := Subject{Record: maps.Clone(event.Payload)}
-	if moment == Status {
-		subject.NewStatus = newStatus
-		subject.OldStatus = conv.AsString(event.Payload[events.PayloadOldStatus])
-		subject.Before = map[string]any{"status": subject.OldStatus}
-	}
-	if err := j.complete(ctx, entity, event.EntityID, subject.Record); err != nil {
+	subject, err := j.announcement(ctx, entity, *event)
+	if err != nil {
 		return err
 	}
-	verdict, err := j.Ask(ctx, Record(entity, moment), subject)
-	if err != nil || len(verdict.Set) == 0 || j.cfg.Write == nil {
-		return err
+	for _, moment := range moments {
+		if !live.Has(moment) {
+			continue
+		}
+		verdict, err := j.Ask(ctx, Record(entity, moment), subject.at(moment))
+		if err != nil {
+			return err
+		}
+		if err := j.fillIn(ctx, Record(entity, moment), subject, verdict.Set, event); err != nil {
+			return err
+		}
 	}
-	if err := j.cfg.Write(Settled(ctx), entity, event.EntityID, verdict.Set); err != nil {
-		return err
-	}
-	maps.Copy(event.Payload, verdict.Set)
 	return nil
+}
+
+// momentsOf are the moments an announced change is, none for an edit: what a
+// module writes on a record of its own accord is not one (see Update).
+func momentsOf(change, newStatus string) []Moment {
+	switch {
+	case change == events.RecordCreated:
+		return []Moment{Create}
+	case change == events.RecordDeleted:
+		return []Moment{Delete}
+	case newStatus != "":
+		return MovesTo(newStatus)
+	}
+	return nil
+}
+
+// StatusVoided is the status a voided record has.
+const StatusVoided = "voided"
+
+// MovesTo are the moments a move to a status is: a record that is voided also
+// changes its status.
+func MovesTo(status string) []Moment {
+	if strings.EqualFold(status, StatusVoided) {
+		return []Moment{Void, Status}
+	}
+	return []Moment{Status}
+}
+
+// inCompany is ctx in the company of the event, for work that covers a whole
+// workspace and announces a change in one of its companies.
+func inCompany(ctx context.Context, event events.Event) context.Context {
+	scope := tenant.FromContext(ctx)
+	if scope.CompanyID != "" || event.CompanyID == "" || (scope.TenantID != "" && scope.TenantID != event.TenantID) {
+		return ctx
+	}
+	scope.TenantID, scope.CompanyID = event.TenantID, event.CompanyID
+	return tenant.WithScope(ctx, scope)
+}
+
+// stamps are what an event says about itself, not about its record.
+var stamps = []string{"entity_type", "entity_name", events.PayloadRecordChange, events.PayloadOldStatus, events.PayloadNewStatus}
+
+// announcement is the subject of an announced change: the record as the event
+// has it, with the columns the event leaves out, and as it was.
+func (j *Judge) announcement(ctx context.Context, entity string, event events.Event) (Subject, error) {
+	s := Subject{Record: maps.Clone(event.Payload)}
+	for _, stamp := range stamps {
+		delete(s.Record, stamp)
+	}
+	if err := j.complete(ctx, entity, event.EntityID, s.Record); err != nil {
+		return Subject{}, err
+	}
+	if conv.AsString(s.Record["id"]) == "" && event.EntityID != "" {
+		s.Record["id"] = event.EntityID
+	}
+	_, s.NewStatus = events.RecordChangeOf(event)
+	if s.NewStatus == "" {
+		return s, nil
+	}
+	s.OldStatus = conv.AsString(event.Payload[events.PayloadOldStatus])
+	before, _ := ctx.Value(beforeKey{}).(map[string]any)
+	if len(before) == 0 {
+		s.Before, s.Changed = map[string]any{"status": s.OldStatus}, []string{"status"}
+		return s, nil
+	}
+	s.Before = before
+	names := slices.Sorted(maps.Keys(before))
+	s.Changed = entitypolicy.ChangedFields(before, s.Record, slices.DeleteFunc(names, func(name string) bool { return name == "updated_at" }))
+	return s, nil
+}
+
+// at is the subject as the rule on one moment is asked about it. Only a move
+// of the status compares two states of the record; any other rule on a stored
+// record sees it as it was.
+func (s Subject) at(moment Moment) Subject {
+	switch moment {
+	case Status:
+	case Void:
+		return Subject{Record: WithFields(s.Record, s.Before)}
+	default:
+		s.Before, s.Changed, s.OldStatus, s.NewStatus = nil, nil, "", ""
+	}
+	return s
+}
+
+// fillIn writes what the rule on hook fills in on an announced record and asks
+// it once more about the record this leaves.
+func (j *Judge) fillIn(ctx context.Context, hook Hook, subject Subject, set map[string]any, event *events.Event) error {
+	if len(set) == 0 || j.cfg.Write == nil || (hook.Moment != Create && hook.Moment != Status) {
+		return nil
+	}
+	set = News(subject.Record, set)
+	delete(set, "id")
+	if len(set) == 0 {
+		return nil
+	}
+	if err := Fit(set, func(fields map[string]any) error {
+		return entitypolicy.PrepareGenericUpdate(hook.Entity, subject.Record, fields)
+	}); err != nil {
+		return j.Unfit(ctx, hook, err)
+	}
+	row, err := j.cfg.Write(Settled(ctx), hook.Entity, event.EntityID, set)
+	if err != nil {
+		return j.Unfit(ctx, hook, err)
+	}
+	record := WithFields(subject.Record, set)
+	maps.Copy(record, row)
+	for _, name := range entitypolicy.ChangedFields(subject.Record, record, slices.Sorted(maps.Keys(record))) {
+		_, told := event.Payload[name]
+		if _, filled := set[name]; told || filled {
+			event.Payload[name] = record[name]
+		}
+	}
+	subject.Record = record
+	again := subject.at(hook.Moment)
+	again.Again = true
+	_, err = j.Ask(ctx, hook, again)
+	return err
 }
 
 // complete adds the stored columns an announcement leaves out, so a rule sees

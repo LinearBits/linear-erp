@@ -85,10 +85,10 @@ var (
 // people ("SalesOrder"), "" to use the hook's own.
 func (h Hook) When(entity string) string {
 	if h.Function != "" {
-		return "Before: " + strings.ToLower(recordfields.Phrase(h.Function)[:1]) + recordfields.Phrase(h.Function)[1:]
+		return "Before: " + recordfields.Inside(h.Function)
 	}
 	if entity == "" {
-		entity = h.Entity
+		entity = recordfields.Spelled(h.Entity)
 	}
 	record := recordfields.Noun(entity)
 	switch h.Moment {
@@ -151,6 +151,9 @@ var closed = map[string]bool{
 	"loyaltyledger": true, "giftcardtransaction": true, "customertransaction": true, "cashierledger": true,
 	"depreciationentry": true, "endofdaysnapshot": true, "pricehistory": true,
 	"payrollleaveday": true, "payrollpaidday": true, "employeeloanentry": true, "leavebalance": true,
+	// Lines only their module writes are announced with their document.
+	"saleitem": true, "stockcountitem": true, "stocktransferitem": true, "poskitchenticketitem": true,
+	"payslipline": true, "finalsettlementline": true,
 }
 
 // closedActions are the functions no rule of a company can stand before, for

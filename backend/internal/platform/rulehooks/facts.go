@@ -5,11 +5,13 @@ import (
 	"encoding/json"
 	"fmt"
 	"reflect"
+	"slices"
 	"strings"
 	"time"
 
 	"github.com/LinearBits/linear-erp/internal/domain/events"
 	"github.com/LinearBits/linear-erp/internal/pkg/conv"
+	"github.com/LinearBits/linear-erp/internal/platform/customfields"
 	"github.com/LinearBits/linear-erp/internal/platform/entitypolicy"
 	apperr "github.com/LinearBits/linear-erp/internal/platform/errors"
 	"github.com/LinearBits/linear-erp/internal/platform/recordfields"
@@ -32,6 +34,12 @@ const (
 	// FactNow is the company's own clock: now.weekday, now.hour.
 	FactNow = "now"
 )
+
+// reserved reports a name that never means a connected record: the user of
+// user.role makes the change, whatever user_id the record has.
+func reserved(name string) bool {
+	return slices.Contains([]string{FactBefore, FactRequest, FactUser, FactNow}, name)
+}
 
 // How a change came about (user.via).
 const (
@@ -67,12 +75,18 @@ func via(ctx context.Context, scope tenant.Scope) string {
 	switch {
 	case unattended(scope):
 		return ViaJob
-	case strings.EqualFold(scope.BaseRoleType, "api_key"), strings.EqualFold(scope.Role, "api_key"):
+	case acts(scope, "api_key"):
 		return ViaAPI
+	case acts(scope, "customer"):
+		return ViaOnline
 	case scope.TillRegisterID != "", strings.HasPrefix(strings.ToLower(scope.Role), "pos_"):
 		return ViaTill
 	}
 	return ViaScreen
+}
+
+func acts(scope tenant.Scope, role string) bool {
+	return strings.EqualFold(scope.BaseRoleType, role) || strings.EqualFold(scope.Role, role)
 }
 
 // Subject is what a rule is asked about.
@@ -89,8 +103,10 @@ type Subject struct {
 	Changed []string
 	// OldStatus and NewStatus are the ends of a status move.
 	OldStatus, NewStatus string
-	// Request is what an action was asked with.
+	// Request is what an action was asked with, and Asked describes it for an
+	// action that says what it takes.
 	Request map[string]any
+	Asked   []recordfields.Field
 	// Again is the second look at a change a rule filled fields in on (see
 	// Question).
 	Again bool
@@ -107,8 +123,12 @@ func (j *Judge) Facts(ctx context.Context, hook Hook, rule Rule, s Subject) (map
 		return nil, err
 	}
 	out := typed(fields, s.Record)
+	if err := j.stored(ctx, entity, rule, out); err != nil {
+		return nil, err
+	}
 	if hook.Function != "" {
-		request := typed(nil, s.Request)
+		request := typed(slices.Concat(s.Asked, fields), s.Request)
+		entitypolicy.StripSecretInput(request)
 		for name, value := range request {
 			if _, taken := out[name]; !taken {
 				out[name] = value
@@ -126,12 +146,16 @@ func (j *Judge) Facts(ctx context.Context, hook Hook, rule Rule, s Subject) (map
 		out[FactOldStatus], out[FactNewStatus] = s.OldStatus, s.NewStatus
 	}
 	out[FactUser] = userFacts(ctx)
-	out[FactNow] = j.nowFacts(ctx)
+	if rule.reads(FactNow) {
+		out[FactNow] = j.nowFacts(ctx)
+	}
+	looked := map[string]bool{}
 	for _, name := range rule.Reads {
-		root, _, inside := strings.Cut(name, ".")
-		if !inside {
+		root, _, _ := strings.Cut(name, ".")
+		if reserved(root) || looked[root] {
 			continue
 		}
+		looked[root] = true
 		if err := j.connect(ctx, out, fields, root); err != nil {
 			return nil, err
 		}
@@ -140,6 +164,30 @@ func (j *Judge) Facts(ctx context.Context, hook Hook, rule Rule, s Subject) (map
 		return out, nil
 	}
 	return only(out, rule.Reads), nil
+}
+
+// reads reports whether the rule reads name or anything inside it.
+func (r Rule) reads(name string) bool {
+	return r.Open || slices.ContainsFunc(r.Reads, func(read string) bool {
+		root, _, _ := strings.Cut(read, ".")
+		return root == name
+	})
+}
+
+// stored puts the custom values of a record a rule reads into the form they
+// are kept in: a number sent as text is a number, a choice is spelled as the
+// company spells it.
+func (j *Judge) stored(ctx context.Context, entity string, rule Rule, record map[string]any) error {
+	values, ok := record[customfields.Column].(map[string]any)
+	if !ok || len(values) == 0 || j == nil || j.cfg.Stored == nil || !rule.reads(customfields.Column) {
+		return nil
+	}
+	kept, err := j.cfg.Stored(ctx, entity, values)
+	if err != nil {
+		return err
+	}
+	record[customfields.Column] = kept
+	return nil
 }
 
 // only is the part of facts that names say: the branch of each dotted name.
@@ -162,8 +210,6 @@ func only(facts map[string]any, names []string) map[string]any {
 			if !begun {
 				kept = map[string]any{}
 				to[root] = kept
-			} else if len(kept) == len(deeper) {
-				break
 			}
 			from, to, name = deeper, kept, rest
 		}
@@ -179,21 +225,27 @@ func (j *Judge) fields(ctx context.Context, entity string) ([]recordfields.Field
 }
 
 // connect adds the record the rule reads fields of by name ("customer" of
-// customer.tier), found through the id field of that name. A name that is no
-// such field, or a record that has none, adds nothing: a row that asks about it
-// does not match.
+// customer.tier), found through the id field of that name. Where the record
+// has such a field, it stands in for what an event says about that record. A
+// name that is no such field, or a record that has none, adds nothing: a row
+// that asks about it does not match.
 func (j *Judge) connect(ctx context.Context, facts map[string]any, fields []recordfields.Field, name string) error {
-	if _, known := facts[name]; known || j.cfg.Records == nil {
+	if j == nil || j.cfg.Records == nil {
 		return nil
 	}
 	column := name + "_id"
+	field, points := recordfields.Find(fields, column)
+	_, own := recordfields.Find(fields, name)
+	if _, said := facts[name]; own || (said && !points) {
+		return nil
+	}
 	id := conv.AsString(facts[column])
 	if strings.TrimSpace(id) == "" {
 		return nil
 	}
-	entity := recordfields.ConnectedRecord(column)
-	if field, ok := recordfields.Find(fields, column); ok && field.Record != "" {
-		entity = field.Record
+	entity := field.Record
+	if entity == "" {
+		entity = recordfields.ConnectedRecord(column)
 	}
 	if entity == "" {
 		return nil

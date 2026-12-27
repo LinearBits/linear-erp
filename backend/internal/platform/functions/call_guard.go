@@ -27,8 +27,24 @@ type Call struct {
 	Permission Permission
 	Branches   BranchRule
 	// Record names the record a lifecycle function moves; nil for the others.
-	Record  *LifecycleFunction
+	Record *LifecycleFunction
+	// About names the record a function that is no lifecycle function said its
+	// calls are about (WithRecord).
+	About   RecordKey
 	Payload json.RawMessage
+}
+
+// RecordKey is a stored record a payload names: its type, and the field that
+// carries its id.
+type RecordKey struct{ Entity, IDKey string }
+
+// WithRecord declares the stored record a call is about, so that a company's
+// own rule on the action can decide by it. A function that takes the id of a
+// record of its permission's own kind, as "id" or under the name of the kind
+// (purchase_order_id), needs no declaration, and neither does one described by
+// WithLifecycle.
+func WithRecord(entity, idKey string) RegistryOption {
+	return func(c *registrationConfig) { c.record = RecordKey{Entity: entity, IDKey: idKey} }
 }
 
 // CallGuard checks a call against the caller's record rules before the
@@ -44,7 +60,7 @@ func (r *Registry) Describe(name string) (Call, bool) {
 }
 
 func (r *Registry) callLocked(name string) Call {
-	call := Call{Name: name, Permission: r.permissions[name], Branches: r.branches[name]}
+	call := Call{Name: name, Permission: r.permissions[name], Branches: r.branches[name], About: r.records[name]}
 	if lifecycle, moves := r.lifecycles[name]; moves {
 		call.Record = &lifecycle
 	}

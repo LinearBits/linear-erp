@@ -185,6 +185,7 @@ func wireModuleServicesWithOptions(
 	crudRegistry.SetExtensions(deps.Extensions)
 	crudRegistry.SetRules(deps.Rules)
 	crudRegistry.SetOutbox(deps.Outbox)
+	crudRegistry.SetAudit(deps.Audit)
 
 	ms := &ModuleServices{
 		Deps:            deps,

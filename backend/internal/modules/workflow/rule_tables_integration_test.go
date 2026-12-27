@@ -18,6 +18,7 @@ import (
 	"github.com/LinearBits/linear-erp/internal/platform/entitypolicy"
 	"github.com/LinearBits/linear-erp/internal/platform/entityregistry"
 	"github.com/LinearBits/linear-erp/internal/platform/features"
+	"github.com/LinearBits/linear-erp/internal/platform/rulehooks"
 	"github.com/LinearBits/linear-erp/internal/platform/tenant"
 	"github.com/LinearBits/linear-erp/internal/testutil"
 )
@@ -129,6 +130,40 @@ func TestACompanysFirstTableIsTheOneItsRuleRuns(t *testing.T) {
 				t.Fatalf("the published rule reads %v", live)
 			}
 		})
+	}
+}
+
+// A rule is tried to find out what it would change, so what was saved is tried
+// and not what is live.
+func TestARuleIsTriedAsItWasSaved(t *testing.T) {
+	const key = "record.salesorder.create"
+	ctx, svc := newRuleCompany(t)
+	registerSaleRecords()
+	svc.judge = rulehooks.New(rulehooks.Config{Fields: deskFields})
+	refusing := func(message string) decisiontable.UpsertDecisionTableRequest {
+		return decisiontable.UpsertDecisionTableRequest{Name: "House rule", Content: ruleTable(t,
+			[]string{"cost"}, []string{"allowed", "message"}, []string{"> 100", "false", `"` + message + `"`})}
+	}
+	if _, _, err := svc.ruleToTry(ctx, key, nil); err == nil {
+		t.Fatal("a rule nobody has written yet can be tried")
+	}
+
+	saved, err := svc.CreateDecisionTable(ctx, key, refusing("the live one"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, err := svc.PublishLogic(ctx, key, "first"); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := svc.UpdateDecisionTable(ctx, saved.ID, refusing("the saved one")); err != nil {
+		t.Fatal(err)
+	}
+	table, name, err := svc.ruleToTry(ctx, key, nil)
+	if err != nil || name != "House rule" || !strings.Contains(string(table), "the saved one") {
+		t.Fatalf("tried %q %s (%v), want the draft", name, table, err)
+	}
+	if _, _, err := svc.ruleToTry(tenant.WithScope(ctx, tenant.Scope{TenantID: uuid.NewString(), CompanyID: uuid.NewString()}), key, nil); err == nil {
+		t.Fatal("another workspace tries this company's rule")
 	}
 }
 

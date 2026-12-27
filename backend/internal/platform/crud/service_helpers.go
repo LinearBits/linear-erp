@@ -14,6 +14,7 @@ import (
 	"github.com/LinearBits/linear-erp/internal/pkg/maps"
 	"github.com/LinearBits/linear-erp/internal/platform/cache"
 	"github.com/LinearBits/linear-erp/internal/platform/db"
+	"github.com/LinearBits/linear-erp/internal/platform/entitypolicy"
 	apperr "github.com/LinearBits/linear-erp/internal/platform/errors"
 	"github.com/LinearBits/linear-erp/internal/platform/logging"
 	"github.com/LinearBits/linear-erp/internal/platform/observability"
@@ -73,6 +74,9 @@ func (s *CRUDService) publishEvent(
 	if s.cfg.EventPayload != nil {
 		s.cfg.EventPayload(ctx, payload)
 	}
+	// The outbox keeps an event long after the change, and nobody who hears of
+	// it needs a PIN hash or a token.
+	entitypolicy.StripSecretFields(payload)
 	payload["entity_type"] = s.cfg.EntityName
 	payload["entity_name"] = s.cfg.EntityName
 	events.StampWorkflowOrigin(ctx, payload)

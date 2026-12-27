@@ -12,6 +12,7 @@ import (
 
 	"github.com/LinearBits/linear-erp/internal/platform/config"
 	apperr "github.com/LinearBits/linear-erp/internal/platform/errors"
+	"github.com/LinearBits/linear-erp/internal/platform/rulehooks"
 )
 
 func TestAddressIsBelowErpOnce(t *testing.T) {
@@ -76,6 +77,20 @@ func TestHandlerAnswersAreNotKept(t *testing.T) {
 	assert.Equal(t, http.StatusNotFound, call(`{}`).Code)
 	assert.Equal(t, http.StatusUnprocessableEntity, call(`{"token":`).Code)
 	assert.Equal(t, http.StatusUnprocessableEntity, call(`{"token":"`+strings.Repeat("x", maxBody)+`"}`).Code)
+}
+
+// A company can have a rule on what visitors of its pages send, whichever
+// module the page belongs to.
+func TestAFormComesFromAVisitor(t *testing.T) {
+	var user any
+	h := Handler("bookings", "booking_page_book", func(r *http.Request, _ struct{}) (any, error) {
+		facts, err := rulehooks.New(rulehooks.Config{}).Facts(r.Context(), rulehooks.Record("Booking", rulehooks.Create),
+			rulehooks.Rule{Reads: []string{"user.via"}}, rulehooks.Subject{})
+		user = facts["user"]
+		return nil, err
+	})
+	h(httptest.NewRecorder(), httptest.NewRequest(http.MethodPost, "/", strings.NewReader(`{}`)))
+	assert.Equal(t, map[string]any{"via": rulehooks.ViaOnline}, user)
 }
 
 func TestAtLeastWaitsOutTheTimeAndStopsWithTheRequest(t *testing.T) {

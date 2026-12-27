@@ -221,6 +221,37 @@ A module can act on another module's record without either knowing the other. [`
 - They run for writes through the entity services: screens, the API, imports and bulk edits. A module function that writes its own tables with SQL passes no hook. Follow its event for that, and for any work that must not be lost: the outbox repeats an event, nothing repeats a hook.
 
 On the web, `recordExtensions` in a module's manifest adds a panel, a tab or an action to another module's record pages ([guide](../web/apps/erp/README.md#extending-another-modules-records)). Loyalty uses both sides: it shows a customer's points on their page, can give new customers welcome points, and can keep a customer with points left from being archived.
+
+### The company's own rules
+
+A company can put a rule of its own before every change of a record and every action. A rule is a decision table or tree of the Workflow Automation app, published under the key of a hook. [`internal/platform/rulehooks`](../backend/internal/platform/rulehooks) knows the hooks and asks the rules, so no module knows of them.
+
+| Hook | Key | Asked |
+| --- | --- | --- |
+| A record | `record.<type>.<moment>`: create, update, status, archive, restore, void or delete | In the write's transaction. An entity service asks before it writes. What a module writes itself is asked about when it is announced: a new record, a move of its status or a delete, but not another edit. |
+| An action | `action.<function>` | Before a function of the [registry](../backend/internal/platform/functions) runs, once the caller's roles were checked. |
+
+A rule reads the record, the request, the caller and the time. It can refuse with a message, ask for a role, or fill fields in. What it fills in is checked like input of the caller, and the rule is asked once more about the result. A refusal is a 422 that names the rule, and the whole transaction is undone.
+
+What a module has to do:
+
+| When it | It |
+| --- | --- |
+| writes a record through its entity service | does nothing more |
+| writes one past it (the CRUD port, `Repo()`, SQL) | calls `crud.PublishCreated`, `PublishUpdated`, `PublishStatusChange` or `PublishDeleted` in the same transaction and returns the error, which may be a refusal |
+| publishes an event of its own for that change | marks it with `events.MarkRecordChange` instead; a change is announced once |
+| posts what follows from a document that was judged already | announces it with `rulehooks.Settled(ctx)`: workflows hear of it, no rule is asked |
+| keeps its own books on a record through an entity service | uses `crud.WithModuleWrite(ctx)`, so it is not taken for an edit |
+| registers a function | gives it a typed payload, and `functions.WithRecord` when its `id` is a record of another type than its permission names |
+| does work for a visitor or from a file | says so with `rulehooks.WithVia`, as `publicpage.Handler` and the import wizard do |
+
+- A rule that cannot run refuses the change with a 503 that names it and says to correct it or turn it off, because the check it stands for was not made. So does one that fills in something the record or the action cannot take.
+- A rule that is turned off, or a workspace without the Workflow Automation app, has no objection. A company without rules pays one lookup in memory for each write.
+- A refusal, and any decision before an action, is kept in the history of the rule at once. A decision that let a change of a record through is kept there, and with the record, when the change is saved.
+- Sign-ins, roles and the rules themselves take no rule, so that a company cannot lock itself out. Neither do ledgers and the lines a module writes with its document: the rule stands before the document. `hook.go` lists them.
+
+`TestRecordWrites_AreAnnounced` finds writes that nobody hears of. Those that were there before it are in `testdata/silent_writes_baseline.txt`.
+
 ### Privacy requests
 
 A customer or a former employee can ask for a copy of their data or to be erased. Neither [`personaldata`](../backend/internal/platform/personaldata), which answers both, nor any module knows another module's tables. Each module declares its own with `PersonalData(...)` in its manifest: which rows belong to the person, which columns hold their name, which are emptied, which hold uploaded files, and what has to be settled before an erasure.
@@ -457,6 +488,7 @@ The rules above are tests. `make arch` runs all three groups.
 - no module imports another module, and no suite requires a capability from another business suite;
 - every migrated table has exactly one owning suite;
 - SQL that crosses suites can only decrease, measured against the baselines in `testdata/`;
+- a module announces the records it writes past their entity service, except the writes listed in `testdata/`;
 - only allowlisted packages bypass row-level security;
 - production files stay within their size limits;
 - seeded pages match the frontend routes.

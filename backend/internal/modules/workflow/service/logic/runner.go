@@ -76,15 +76,18 @@ func (s *Service) ExecuteLogic(ctx context.Context, logicKey string, req Execute
 	if resp.Error != "" || (len(resp.Output) == 0 && !entry.MayBeSilent) {
 		status = logicStatusError
 	}
-	if status == logicStatusOK && req.Keep != nil && !req.Keep(resp.Output) {
+	store := func() {
+		s.recordLogicExecution(ctx, &LogicExecution{
+			LogicKey: logicKey, WorkflowID: src.WorkflowID, DecisionTableID: tableID,
+			EntityType: req.About.Entity, EntityID: req.About.ID,
+			Status: status, Error: resp.Error, DurationMs: durationMs,
+		}, input, resp.Output, resp.Trace)
+	}
+	if status == logicStatusOK && req.Keep != nil {
+		req.Keep(resp.Output, store)
 		return resp, nil
 	}
-	s.recordLogicExecution(ctx, &LogicExecution{
-		LogicKey: logicKey, WorkflowID: src.WorkflowID, DecisionTableID: tableID,
-		EntityType: req.About.Entity, EntityID: req.About.ID,
-		Status: status, Error: resp.Error, DurationMs: durationMs,
-	}, input, resp.Output, resp.Trace)
-
+	store()
 	return resp, nil
 }
 

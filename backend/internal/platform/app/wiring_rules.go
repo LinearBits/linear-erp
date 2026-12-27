@@ -33,18 +33,21 @@ func companyRules(
 		Records: entityRepo,
 		Fields:  recordfields.NewReader(pool).Fields,
 		Custom: func(ctx context.Context, entity string) ([]recordfields.Field, error) {
-			defined, err := customfields.Load(ctx, pool, entity)
+			defined, err := customfields.Load(ctx, db.Querier(ctx, pool), entity)
 			if err != nil {
 				return nil, err
 			}
 			return customRecordFields(defined), nil
 		},
+		Stored: func(ctx context.Context, entity string, values map[string]any) (map[string]any, error) {
+			defined, err := customfields.Load(ctx, db.Querier(ctx, pool), entity)
+			return defined.Stored(values), err
+		},
 		Zone: func(ctx context.Context) *time.Location {
 			return companyday.Location(ctx, entityRepo, tenant.FromContext(ctx).CompanyID)
 		},
-		Write: func(ctx context.Context, entity, id string, fields map[string]any) error {
-			_, err := services().Service(entity).Update(crud.WithOwnRecordEvent(ctx), id, fields)
-			return err
+		Write: func(ctx context.Context, entity, id string, fields map[string]any) (map[string]any, error) {
+			return services().Service(entity).Update(crud.WithOwnRecordEvent(ctx), id, fields)
 		},
 	})
 }

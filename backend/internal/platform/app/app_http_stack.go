@@ -62,7 +62,6 @@ func buildHTTPStackWithMode(cfg platformcfg.Config, infra *Infra, core *applicat
 		core.entityRepo,
 		core.txMgr,
 		infra.Cache,
-		core.eventOutbox,
 		infra.EventBus,
 		core.auditWriter,
 		core.funcRegistry,

@@ -25,6 +25,7 @@ const (
 	LintUnknownOutput      = "unknown_output"
 	LintBadExpression      = "bad_expression"
 	LintUnreachableField   = "unreachable_field"
+	LintUnconnectedStep    = "unconnected_step"
 	LintUnknownValue       = "unknown_value"
 	LintNoAnswer           = "no_answer"
 )

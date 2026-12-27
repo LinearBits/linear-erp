@@ -21,9 +21,10 @@ type ExecuteLogicRequest struct {
 	RequirePublished bool
 	// About names the record the decision is about; it is kept with the run.
 	About RecordRef
-	// Keep says by its output whether a run that did not fail is kept among
-	// the rule's runs. Without it every run is.
-	Keep func(output map[string]any) bool
+	// Keep is given the output of a run that did not fail and what stores the
+	// run among the rule's runs, for a caller that stores only some of them or
+	// waits with it. Without it every run is stored at once.
+	Keep func(output map[string]any, store func())
 }
 
 // RecordRef names a record of the ERP.

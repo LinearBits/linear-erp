@@ -19,9 +19,6 @@ func (s *Service) LiveKeys(
 ) (map[string]struct{}, error) {
 	return rulecache.Load(ctx, cachedLiveKind, kind, func() (map[string]struct{}, error) {
 		return s.sourceCache.getOrLoadLive(ctx, kind, func() (map[string]struct{}, error) {
-			if counts, err := on(ctx); err != nil || !counts {
-				return nil, err
-			}
 			refs, err := s.hooks.Revisions.ListPublishedRefs(ctx, coderevision.ResourceLogic)
 			if err != nil {
 				return nil, err
@@ -31,6 +28,12 @@ func (s *Service) LiveKeys(
 				if is(logicKey) {
 					live[logicKey] = struct{}{}
 				}
+			}
+			if len(live) == 0 {
+				return live, nil
+			}
+			if counts, err := on(ctx); err != nil || !counts {
+				return nil, err
 			}
 			return live, nil
 		})

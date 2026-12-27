@@ -23,6 +23,7 @@ type commandRegistration struct {
 	name       string
 	fromJSON   func(json.RawMessage) (Command, error)
 	permission functions.RegistryOption
+	record     functions.RecordKey
 }
 
 // WireBus registers typed command handlers on the bus.
@@ -61,7 +62,7 @@ func AttachFilteredToRegistry(registry *functions.Registry, bus *Bus, allow func
 				return nil, err
 			}
 			return bus.Dispatch(ctx, cmd)
-		}, reg.permission)
+		}, reg.permission, functions.WithRecord(reg.record.Entity, reg.record.IDKey))
 	}
 }
 
@@ -78,6 +79,7 @@ func commandRegistrations() []commandRegistration {
 			// Any POS user may ask; VoidSale itself requires sale:void or a
 			// supervisor's approval token.
 			permission: functions.WithPermission("pos", platformauth.ActionAccess),
+			record:     functions.RecordKey{Entity: "Sale", IDKey: "sale_id"},
 		},
 		{
 			name:       "settleCustomerDue",

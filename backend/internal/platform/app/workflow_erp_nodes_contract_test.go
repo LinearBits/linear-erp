@@ -21,6 +21,7 @@ import (
 	"github.com/LinearBits/linear-erp/internal/platform/entitywire"
 	"github.com/LinearBits/linear-erp/internal/platform/functions"
 	"github.com/LinearBits/linear-erp/internal/platform/pluginkit"
+	"github.com/LinearBits/linear-erp/internal/platform/recordfields"
 )
 
 // The workflow ERP nodes reach the ERP through a catalog of what its modules
@@ -50,38 +51,14 @@ type workflowERPEntity struct {
 
 // entityTypeSpelling is the spelling of an entity type that record events
 // carry and the studio shows: the EntityName of the CRUD service its module
-// registers (PurchaseOrder), else the manifest name when a module declared it
-// in PascalCase, else the singular of the table name in PascalCase
-// (cost_centers is CostCenter) when that names the same entity. A manifest
-// name nothing better spells stays as it is.
+// registers (PurchaseOrder), else recordfields.Spelled.
 func entityTypeSpelling(def entityregistry.EntityDefinition, service crud.Service) string {
 	if configured, ok := service.(interface{ Config() crud.EntityConfig }); ok {
 		if spelled := strings.TrimSpace(configured.Config().EntityName); spelled != "" {
 			return spelled
 		}
 	}
-	if def.CanonicalName != strings.ToLower(def.CanonicalName) {
-		return def.CanonicalName
-	}
-	singular := strings.TrimSpace(def.TableName)
-	switch {
-	case strings.HasSuffix(singular, "ies"):
-		singular = strings.TrimSuffix(singular, "ies") + "y"
-	case strings.HasSuffix(singular, "sses") || strings.HasSuffix(singular, "xes") || strings.HasSuffix(singular, "ches") || strings.HasSuffix(singular, "shes"):
-		singular = strings.TrimSuffix(singular, "es")
-	case strings.HasSuffix(singular, "s") && !strings.HasSuffix(singular, "ss"):
-		singular = strings.TrimSuffix(singular, "s")
-	}
-	var spelled strings.Builder
-	for _, word := range strings.Split(singular, "_") {
-		if word != "" {
-			spelled.WriteString(strings.ToUpper(word[:1]) + word[1:])
-		}
-	}
-	if entitypolicy.NormalizeEntity(spelled.String()) == def.Name {
-		return spelled.String()
-	}
-	return def.CanonicalName
+	return recordfields.Spelled(def.Name)
 }
 
 // workflowERPCatalog reads the booted ERP: every entity type the entity API

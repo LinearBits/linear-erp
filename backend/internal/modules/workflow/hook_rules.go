@@ -86,14 +86,18 @@ func describeHookRule(key, name string, jdm []byte) (rulehooks.Rule, error) {
 	return rule, nil
 }
 
-// Run decides the live rule. The decision is kept with the rule's other runs
-// and, where the change is saved, with the record itself.
+// Run decides the live rule. A refusal is kept with the rule's other runs at
+// once. What lets a change through is kept when the change is saved: an import
+// tries its lines before it brings them in, and a save can still fail.
 func (r *hookRules) Run(ctx context.Context, key string, question rulehooks.Question) (map[string]any, error) {
 	resp, err := r.svc.logic.ExecuteLogic(ctx, key, ExecuteLogicRequest{
 		Input: question.Facts, RequirePublished: true, About: logicsvc.RecordRef(question.About),
-		Keep: func(output map[string]any) bool {
-			_, refused := rulehooks.Weigh(ctx, rulehooks.Rule{Key: key}, output)
-			return !question.Again || refused != nil
+		Keep: func(output map[string]any, store func()) {
+			if _, refused := rulehooks.Weigh(ctx, rulehooks.Rule{Key: key}, output); refused != nil {
+				store()
+			} else if !question.Again {
+				rulehooks.WhenSaved(ctx, store)
+			}
 		},
 	})
 	if err != nil {

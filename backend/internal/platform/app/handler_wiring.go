@@ -6,7 +6,6 @@ import (
 	"github.com/redis/go-redis/v9"
 
 	adaptershttp "github.com/LinearBits/linear-erp/internal/adapters/http"
-	"github.com/LinearBits/linear-erp/internal/adapters/outbox"
 	"github.com/LinearBits/linear-erp/internal/adapters/repository"
 	"github.com/LinearBits/linear-erp/internal/domain/events"
 	platformaudit "github.com/LinearBits/linear-erp/internal/platform/audit"
@@ -30,7 +29,6 @@ func buildCoreHTTPHandlers(
 	entityRepo repository.EntityRepository,
 	txMgr db.TxManager,
 	cacheStore *cache.Store,
-	eventOutbox *outbox.PostgresOutbox,
 	eventBus *events.Bus,
 	auditWriter platformaudit.Writer,
 	funcRegistry *functions.Registry,

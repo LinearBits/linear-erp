@@ -35,7 +35,7 @@ func (r *tenantModuleReader) EnabledPlugins(ctx context.Context, tenantID string
 	if r == nil || r.pool == nil {
 		return nil, fmt.Errorf("tenant enablement reader: database pool not configured")
 	}
-	return queryEnabledPlugins(asTenant(ctx, tenantID), r.pool, tenantID)
+	return queryEnabledPlugins(asTenant(ctx, tenantID), r.connection(ctx, tenantID), tenantID)
 }
 
 // queryEnabledPlugins reads a tenant's stored enablement map from tenant_modules.
@@ -50,7 +50,17 @@ func (r *tenantModuleReader) CompanyEnabledPlugins(ctx context.Context, tenantID
 	if r == nil || r.pool == nil {
 		return nil, fmt.Errorf("company enablement reader: database pool not configured")
 	}
-	return queryCompanyEnabledPlugins(asTenant(ctx, tenantID), r.pool, tenantID, companyID)
+	return queryCompanyEnabledPlugins(asTenant(ctx, tenantID), r.connection(ctx, tenantID), tenantID, companyID)
+}
+
+// connection is what the switches of a tenant are read on: the transaction of
+// the one who asks when it is of that tenant. A write that held its connection
+// and waited for another could wait for writes that do the same.
+func (r *tenantModuleReader) connection(ctx context.Context, tenantID string) db.DBTX {
+	if tenant.FromContext(ctx).TenantID == tenantID {
+		return db.Querier(ctx, r.pool)
+	}
+	return r.pool
 }
 
 // asTenant reads as the tenant asked about, whoever asks. Row-level security

@@ -6,7 +6,6 @@ import (
 	"maps"
 	"slices"
 
-	"github.com/LinearBits/linear-erp/internal/platform/customfields"
 	"github.com/LinearBits/linear-erp/internal/platform/db"
 	"github.com/LinearBits/linear-erp/internal/platform/entitypolicy"
 	"github.com/LinearBits/linear-erp/internal/platform/rulehooks"
@@ -22,10 +21,16 @@ import (
 // errFilledIn undoes a prepared write whose fields a rule filled in.
 var errFilledIn = errors.New("crud: a rule filled in fields")
 
-// attempt prepares a write from input and puts it to the rules. It returns the
-// fields they fill in that the prepared record does not have already. again
-// says that input holds what they filled in before.
-type attempt func(ctx context.Context, input map[string]any, again bool) (filled map[string]any, err error)
+// filling is what a rule filled in, and the moment it stands on.
+type filling struct {
+	fields map[string]any
+	by     rulehooks.Moment
+}
+
+// attempt prepares a write from input and puts it to the rules, in the context
+// deciding. It returns the fields they fill in that the prepared record does
+// not have already. again says that input holds what they filled in before.
+type attempt func(ctx, deciding context.Context, input map[string]any, again bool) (filling, error)
 
 // underRules runs try, and once more with what the rules filled in. The second
 // outcome is only held to what they allow. fills says whether a live rule can
@@ -38,13 +43,13 @@ func (s *CRUDService) underRules(
 	try attempt,
 ) error {
 	if !fills {
-		_, err := try(ctx, input, false)
+		_, err := try(ctx, ctx, input, false)
 		return err
 	}
-	var filled map[string]any
-	err := db.WithSavepoint(ctx, func(ctx context.Context) (err error) {
-		filled, err = try(ctx, input, false)
-		if err == nil && len(filled) > 0 {
+	var filled filling
+	err := db.WithSavepoint(ctx, func(step context.Context) (err error) {
+		filled, err = try(step, rulehooks.DecidedIn(step, ctx), input, false)
+		if err == nil && len(filled.fields) > 0 {
 			return errFilledIn
 		}
 		return err
@@ -52,46 +57,12 @@ func (s *CRUDService) underRules(
 	if !errors.Is(err, errFilledIn) {
 		return err
 	}
-	delete(filled, "id")
-	if err := allow(filled); err != nil {
-		return err
+	delete(filled.fields, "id")
+	err = allow(filled.fields)
+	if err == nil {
+		_, err = try(ctx, ctx, rulehooks.WithFields(input, filled.fields), true)
 	}
-	_, err = try(ctx, withFields(input, filled), true)
-	return err
-}
-
-// withFields is input with fields filled in. Custom values join the ones the
-// input has.
-func withFields(input, fields map[string]any) map[string]any {
-	out := maps.Clone(input)
-	if out == nil {
-		out = make(map[string]any, len(fields))
-	}
-	for name, value := range fields {
-		if name == customfields.Column {
-			if own, ok := value.(map[string]any); ok {
-				have, _ := customfields.Values(out[name])
-				value = withFields(have, own)
-			}
-		}
-		out[name] = value
-	}
-	return out
-}
-
-// news are the fields of filled the record does not hold already.
-func news(record, filled map[string]any) map[string]any {
-	out := map[string]any{}
-	for _, name := range entitypolicy.ChangedFields(record, filled, slices.Sorted(maps.Keys(filled))) {
-		out[name] = filled[name]
-	}
-	if own, ok := out[customfields.Column].(map[string]any); ok {
-		have, _ := customfields.Values(record[customfields.Column])
-		if len(entitypolicy.ChangedFields(have, own, slices.Sorted(maps.Keys(own)))) == 0 {
-			delete(out, customfields.Column)
-		}
-	}
-	return out
+	return s.rules.Unfit(ctx, rulehooks.Record(s.cfg.EntityName, filled.by), err)
 }
 
 // fills reports whether a live rule on one of moments can fill in a field.
@@ -100,12 +71,8 @@ func (s *CRUDService) fills(ctx context.Context, live rulehooks.Live, moments ..
 		if !live.Has(moment) {
 			continue
 		}
-		rule, err := s.rules.Describe(ctx, rulehooks.Record(s.cfg.EntityName, moment))
-		if err != nil {
-			return false, err
-		}
-		if len(rule.Sets) > 0 {
-			return true, nil
+		if fills, err := s.rules.Fills(ctx, rulehooks.Record(s.cfg.EntityName, moment)); err != nil || fills {
+			return fills, err
 		}
 	}
 	return false, nil
@@ -154,19 +121,19 @@ func (s *CRUDService) createUnderRules(ctx context.Context, input map[string]any
 		return nil, nil, err
 	}
 	allow := func(filled map[string]any) error {
-		return entitypolicy.PrepareGenericCreate(s.cfg.EntityName, filled)
+		return rulehooks.Fit(filled, func(fields map[string]any) error { return entitypolicy.PrepareGenericCreate(s.cfg.EntityName, fields) })
 	}
-	err = s.underRules(ctx, input, fills, allow, func(ctx context.Context, input map[string]any, again bool) (map[string]any, error) {
+	err = s.underRules(ctx, input, fills, allow, func(ctx, deciding context.Context, input map[string]any, again bool) (filling, error) {
 		if again {
 			// The decision was kept with the record under its first id.
 			input["id"] = data["id"]
 		}
 		var err error
 		if data, ephemeral, err = s.prepareCreate(ctx, input); err != nil {
-			return nil, err
+			return filling{}, err
 		}
-		filled, err := s.ask(ctx, rulehooks.Create, rulehooks.Subject{Record: data, Again: again})
-		return news(data, filled), err
+		set, err := s.ask(deciding, rulehooks.Create, rulehooks.Subject{Record: data, Again: again})
+		return filling{rulehooks.News(data, set), rulehooks.Create}, err
 	})
 	return data, ephemeral, err
 }
@@ -181,7 +148,7 @@ func (s *CRUDService) updateUnderRules(
 	if err != nil {
 		return nil, nil, err
 	}
-	if !live.Has(rulehooks.Update) && !live.Has(rulehooks.Status) {
+	if !live.Has(rulehooks.Update) && !live.Has(rulehooks.Status) && !live.Has(rulehooks.Void) {
 		return s.prepareUpdate(ctx, id, input, isRollback, false)
 	}
 	fills, err := s.fills(ctx, live, rulehooks.Update, rulehooks.Status)
@@ -189,47 +156,66 @@ func (s *CRUDService) updateUnderRules(
 		return nil, nil, err
 	}
 	allow := func(filled map[string]any) error {
-		return entitypolicy.PrepareGenericUpdate(s.cfg.EntityName, stored, filled)
+		return rulehooks.Fit(filled, func(fields map[string]any) error {
+			return entitypolicy.PrepareGenericUpdate(s.cfg.EntityName, stored, fields)
+		})
 	}
-	err = s.underRules(ctx, input, fills, allow, func(ctx context.Context, input map[string]any, again bool) (map[string]any, error) {
+	err = s.underRules(ctx, input, fills, allow, func(ctx, deciding context.Context, input map[string]any, again bool) (filling, error) {
 		var err error
 		if data, stored, err = s.prepareUpdate(ctx, id, input, isRollback, true); err != nil {
-			return nil, err
+			return filling{}, err
 		}
-		return s.askUpdate(ctx, live, data, stored, again)
+		return s.askUpdate(deciding, live, data, stored, again)
 	})
 	return data, stored, err
 }
 
 // askUpdate puts an edit to the rule on edits and, when it moves the status,
-// to the rule on that. A save that changes nothing is nothing to decide, and
+// to the rules on that. A save that changes nothing is nothing to decide, and
 // one that moves the status alone is no edit.
-func (s *CRUDService) askUpdate(ctx context.Context, live rulehooks.Live, data, stored map[string]any, again bool) (map[string]any, error) {
+func (s *CRUDService) askUpdate(ctx context.Context, live rulehooks.Live, data, stored map[string]any, again bool) (filling, error) {
 	edited := maps.Clone(data)
 	delete(edited, "updated_at")
 	changed := entitypolicy.ChangedFields(stored, edited, slices.Sorted(maps.Keys(edited)))
 	if len(changed) == 0 {
-		return nil, nil
+		return filling{}, nil
 	}
-	subject := rulehooks.Subject{Record: withFields(stored, data), Before: stored, Changed: changed, Again: again}
-	filled := map[string]any{}
-	if live.Has(rulehooks.Update) && !isModuleWrite(ctx) && !s.statusAlone(changed) {
-		set, err := s.ask(ctx, rulehooks.Update, subject)
-		if err != nil {
-			return nil, err
+	subject := rulehooks.Subject{Record: rulehooks.WithFields(stored, data), Before: stored, Changed: changed, Again: again}
+	var filled filling
+	fill := func(moment rulehooks.Moment) error {
+		set, err := s.ask(ctx, moment, subject)
+		if err == nil && len(set) > 0 {
+			filled = filling{rulehooks.WithFields(filled.fields, set), moment}
 		}
-		maps.Copy(filled, set)
+		return err
+	}
+	if live.Has(rulehooks.Update) && !isModuleWrite(ctx) && !s.statusAlone(changed) {
+		if err := fill(rulehooks.Update); err != nil {
+			return filling{}, err
+		}
 	}
 	before, after := s.recordStatus(stored), s.recordStatus(subject.Record)
-	if live.Has(rulehooks.Status) && after != "" && after != before {
-		subject.OldStatus, subject.NewStatus = before, after
-		set, err := s.ask(ctx, rulehooks.Status, subject)
-		if err != nil {
-			return nil, err
-		}
-		maps.Copy(filled, set)
+	if after == "" || after == before {
+		filled.fields = rulehooks.News(subject.Record, filled.fields)
+		return filled, nil
 	}
-	return news(subject.Record, filled), nil
+	for _, moment := range rulehooks.MovesTo(after) {
+		if !live.Has(moment) {
+			continue
+		}
+		if moment == rulehooks.Void {
+			if _, err := s.ask(ctx, moment, rulehooks.Subject{Record: stored, Again: again}); err != nil {
+				return filling{}, err
+			}
+			continue
+		}
+		subject.OldStatus, subject.NewStatus = before, after
+		if err := fill(moment); err != nil {
+			return filling{}, err
+		}
+	}
+	filled.fields = rulehooks.News(subject.Record, filled.fields)
+	return filled, nil
 }
 
 // statusAlone reports a change of nothing but the status.
@@ -253,6 +239,9 @@ const lifecycleDelete = "delete"
 // the rules. A void is also a move of the status. The stored row is returned
 // for a void, and for the others when a rule needed it.
 func (s *CRUDService) askLifecycle(ctx context.Context, id, action string) (map[string]any, error) {
+	if action == lifecycleDelete && ownRecordEvent(ctx) {
+		return nil, nil
+	}
 	live, err := s.rules.On(ctx, s.cfg.EntityName)
 	if err != nil {
 		return nil, err
@@ -266,20 +255,19 @@ func (s *CRUDService) askLifecycle(ctx context.Context, id, action string) (map[
 	if err != nil {
 		return nil, err
 	}
-	subject := rulehooks.Subject{Record: row}
 	if live.Has(moment) {
-		if _, err := s.ask(ctx, moment, subject); err != nil {
+		if _, err := s.ask(ctx, moment, rulehooks.Subject{Record: row}); err != nil {
 			return nil, err
 		}
 	}
 	if voids && live.Has(rulehooks.Status) {
-		subject.Before = row
-		subject.OldStatus, subject.NewStatus = s.recordStatus(row), statusVoided
-		if _, err := s.ask(ctx, rulehooks.Status, subject); err != nil {
+		moved := map[string]any{"status": rulehooks.StatusVoided}
+		if _, err := s.ask(ctx, rulehooks.Status, rulehooks.Subject{
+			Record: rulehooks.WithFields(row, moved), Before: row, Changed: []string{"status"},
+			OldStatus: s.recordStatus(row), NewStatus: rulehooks.StatusVoided,
+		}); err != nil {
 			return nil, err
 		}
 	}
 	return row, nil
 }
-
-const statusVoided = "voided"

@@ -3,9 +3,13 @@ package entityaccess_test
 import (
 	"context"
 	"maps"
+	"slices"
+	"strings"
 	"sync"
 	"testing"
 
+	"github.com/LinearBits/linear-erp/internal/domain/events"
+	"github.com/LinearBits/linear-erp/internal/platform/audit"
 	"github.com/LinearBits/linear-erp/internal/platform/crud"
 	"github.com/LinearBits/linear-erp/internal/platform/entityaccess"
 	"github.com/LinearBits/linear-erp/internal/platform/entitypolicy"
@@ -23,7 +27,8 @@ const (
 )
 
 func registerProbes() {
-	entityregistry.Register(entityregistry.EntityDefinition{Name: probe, TableName: "entity_access_probes"})
+	// In lower case, as many modules declare their record types.
+	entityregistry.Register(entityregistry.EntityDefinition{Name: strings.ToLower(probe), TableName: "entity_access_probes"})
 	entityregistry.Register(entityregistry.EntityDefinition{Name: readOnlyProbe, TableName: "entity_access_ro_probes", ReadOnly: true})
 	entitypolicy.Register(probe, entitypolicy.Behavior{TenantScoped: true, CompanyScoped: true, ListMaxPageSize: 25})
 	entitypolicy.Register(readOnlyProbe, entitypolicy.Behavior{TenantScoped: true, CompanyScoped: true})
@@ -352,5 +357,63 @@ func TestShowsFieldsNoticesAHiddenAmount(t *testing.T) {
 		if got := svc.ShowsFields(staff(), "Invoice", row, []string{"total", "tax_exempt", "city", "note", "tax"}); got != shown {
 			t.Errorf("hiding %s: shown %v, want %v", field, got, shown)
 		}
+	}
+}
+
+// trail keeps what the audit trail is told.
+type trail struct {
+	audit.NullWriter
+	kept []string
+}
+
+func (t *trail) WriteCreate(_ context.Context, entity, id string, _ map[string]any) {
+	t.kept = append(t.kept, "create "+entity+" "+id)
+}
+
+func (t *trail) WriteUpdate(_ context.Context, entity, id string, _, _ map[string]any) {
+	t.kept = append(t.kept, "update "+entity+" "+id)
+}
+
+func (t *trail) WriteDelete(_ context.Context, entity, id string, _ map[string]any) {
+	t.kept = append(t.kept, "delete "+entity+" "+id)
+}
+
+type announced struct {
+	testutil.BusOutbox
+	types []string
+}
+
+func (o *announced) Enqueue(_ context.Context, event events.Event) error {
+	entity, _ := event.Payload["entity_type"].(string)
+	o.types = append(o.types, entity)
+	return nil
+}
+
+// A record type whose module registered no service is changed through the
+// generic one. The audit trail, the events and the company's rules must know
+// of it as of any other, by its own name and not by the caller's spelling.
+func TestARecordWithoutAServiceOfItsOwnLeavesATrail(t *testing.T) {
+	registerProbes()
+	repo := testutil.NewMockEntityRepository()
+	repo.Seed(probe, map[string]any{"id": "p1", "tenant_id": "t1", "company_id": "c1", "status": "open"})
+	written, outbox := &trail{}, &announced{}
+	registry := crud.NewServiceRegistry()
+	registry.SetAudit(written)
+	service := entityaccess.NewResolver(registry, crud.NewCRUDPort(repo), nil, nil, outbox, testutil.NoOpTxManager{}).Service("entity_access_probe")
+
+	if _, err := service.Create(staff(), map[string]any{"id": "p2", "status": "open"}); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := service.Update(staff(), "p1", map[string]any{"status": "closed"}); err != nil {
+		t.Fatal(err)
+	}
+	if err := service.Delete(staff(), "p1"); err != nil {
+		t.Fatal(err)
+	}
+	if want := []string{"create " + probe + " p2", "update " + probe + " p1", "delete " + probe + " p1"}; !slices.Equal(written.kept, want) {
+		t.Errorf("the audit trail has %v, want %v", written.kept, want)
+	}
+	if want := []string{probe, probe, probe}; !slices.Equal(outbox.types, want) {
+		t.Errorf("the events are about %v, want %v", outbox.types, want)
 	}
 }

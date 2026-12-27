@@ -116,3 +116,19 @@ func TestAttachToRegistry_ExecuteWorkflowRequiresManage(t *testing.T) {
 		t.Fatalf("executeWorkflow permission = %+v, want %+v", perm, want)
 	}
 }
+
+// A company's rule before a void reads the sale it voids.
+func TestAttachToRegistry_AVoidNamesItsSale(t *testing.T) {
+	bus := NewBus(nil)
+	WireBus(bus, WireDeps{Registry: testRegistryWithCheckout(&stubCheckoutPort{})})
+	reg := functions.NewRegistry()
+	AttachToRegistry(reg, bus)
+	for name, want := range map[string]functions.RecordKey{
+		"processVoidTransaction": {Entity: "Sale", IDKey: "sale_id"},
+		"processSaleTransaction": {},
+	} {
+		if call, ok := reg.Describe(name); !ok || call.About != want {
+			t.Errorf("%s is about %+v (%v), want %+v", name, call.About, ok, want)
+		}
+	}
+}

@@ -14,10 +14,11 @@ import (
 	"github.com/LinearBits/linear-erp/internal/modules/workflow/nodes/erp"
 	workflowrepo "github.com/LinearBits/linear-erp/internal/modules/workflow/repository"
 	decisiontable "github.com/LinearBits/linear-erp/internal/modules/workflow/service/decision_table"
-	"github.com/LinearBits/linear-erp/internal/pkg/conv"
 	"github.com/LinearBits/linear-erp/internal/platform/actionrules"
+	"github.com/LinearBits/linear-erp/internal/platform/crud"
 	"github.com/LinearBits/linear-erp/internal/platform/entityaccess"
 	"github.com/LinearBits/linear-erp/internal/platform/entitypolicy"
+	"github.com/LinearBits/linear-erp/internal/platform/entityregistry"
 	apperr "github.com/LinearBits/linear-erp/internal/platform/errors"
 	"github.com/LinearBits/linear-erp/internal/platform/plugincaps"
 	"github.com/LinearBits/linear-erp/internal/platform/recordfields"
@@ -85,6 +86,15 @@ func (s *Service) ListRulePlaces(ctx context.Context) (RulePlaces, error) {
 		}
 		place := RecordPlace{Type: record.Type, Title: recordfields.Phrase(record.Type), Module: record.Module}
 		for _, moment := range moments {
+			if moment == rulehooks.Status {
+				moves, err := s.hasStatus(ctx, record.Type)
+				if err != nil {
+					return RulePlaces{}, fmt.Errorf("read whether %s has a status: %w", record.Type, err)
+				}
+				if !moves {
+					continue
+				}
+			}
 			hook := rulehooks.Record(record.Type, moment)
 			place.Moments = append(place.Moments, MomentPlace{Moment: string(moment), Key: hook.Key(), When: hook.When(record.Type)})
 		}
@@ -113,6 +123,23 @@ func (s *Service) ListRulePlaces(ctx context.Context) (RulePlaces, error) {
 		})
 	}
 	return out, nil
+}
+
+// hasStatus reports whether a record type has a status. A comment has none, and
+// a rule that waits for it to move would never be asked.
+func (s *Service) hasStatus(ctx context.Context, entity string) (bool, error) {
+	if def, ok := entityregistry.Get(entity); ok && len(def.AllowedStatuses) > 0 {
+		return true, nil
+	}
+	columns, err := s.judge.Columns(ctx, entity)
+	if err != nil || len(columns) == 0 {
+		return true, err
+	}
+	row := make(map[string]any, len(columns))
+	for _, column := range columns {
+		row[column.Name] = "true"
+	}
+	return crud.StatusOf(entity, row) != "", nil
 }
 
 // RuleGuide lists what a rule on a record or an action can read and answer,
@@ -228,6 +255,9 @@ func (s *Service) TryRule(ctx context.Context, logicKey string, req TryRuleReque
 		return nil, err
 	}
 	facts, err := s.judge.Reading(s.erp).Facts(ctx, hook, rule, subject)
+	if apperr.IsForbidden(err) {
+		return nil, apperr.Forbidden("this rule reads a record you may not open, so you cannot try it here. Ask somebody who may.")
+	}
 	if err != nil {
 		return nil, err
 	}
@@ -271,7 +301,8 @@ func (s *Service) trialSubject(ctx context.Context, hook rulehooks.Hook, about r
 		entity = about.Entity
 	}
 	var stored map[string]any
-	if id := strings.TrimSpace(req.RecordID); id != "" && entity != "" {
+	names := hook.Function == "" || about.ID != ""
+	if id := strings.TrimSpace(req.RecordID); id != "" && entity != "" && names {
 		row, err := s.erp.Get(ctx, entity, id)
 		if err != nil {
 			return rulehooks.Subject{}, err
@@ -279,30 +310,23 @@ func (s *Service) trialSubject(ctx context.Context, hook rulehooks.Hook, about r
 		stored = row
 	}
 	if hook.Function != "" {
-		request := maps.Clone(req.Request)
-		if stored != nil && about.ID != "" {
-			if request == nil {
-				request = map[string]any{}
-			}
-			request[about.ID] = req.RecordID
+		request := req.Request
+		if stored != nil {
+			request = rulehooks.WithFields(request, map[string]any{about.ID: req.RecordID})
 		}
-		return rulehooks.Subject{Entity: entity, Record: stored, Request: request}, nil
+		return rulehooks.Subject{Entity: entity, Record: stored, Request: request, Asked: about.Request}, nil
 	}
 	if stored == nil && hook.Moment != rulehooks.Create {
 		return rulehooks.Subject{}, apperr.Validation("choose a record to try the rule on")
 	}
-	record := maps.Clone(stored)
-	if record == nil {
-		record = map[string]any{}
-	}
-	maps.Copy(record, req.Changes)
-	subject := rulehooks.Subject{Record: record}
+	subject := rulehooks.Subject{Record: rulehooks.WithFields(stored, req.Changes)}
 	switch hook.Moment {
-	case rulehooks.Update:
-		subject.Before, subject.Changed = stored, slices.Sorted(maps.Keys(req.Changes))
-	case rulehooks.Status:
-		subject.Before, subject.Changed = stored, slices.Sorted(maps.Keys(req.Changes))
-		subject.OldStatus, subject.NewStatus = conv.AsString(stored["status"]), conv.AsString(record["status"])
+	case rulehooks.Update, rulehooks.Status:
+		subject.Before = stored
+		subject.Changed = entitypolicy.ChangedFields(stored, req.Changes, slices.Sorted(maps.Keys(req.Changes)))
+	}
+	if hook.Moment == rulehooks.Status {
+		subject.OldStatus, subject.NewStatus = crud.StatusOf(entity, stored), crud.StatusOf(entity, subject.Record)
 	}
 	return subject, nil
 }

@@ -287,7 +287,8 @@ func withWarehouse(raw json.RawMessage, warehouseID string) (json.RawMessage, er
 }
 
 // Fill sets fields of a payload in place of whatever it names under them, in
-// any spelling, and keeps the rest as it came.
+// any spelling, and keeps the rest as it came. An object joins the one the
+// payload has: filling in the country of an address keeps its street.
 func Fill(raw json.RawMessage, fields map[string]any) (json.RawMessage, error) {
 	payload := map[string]json.RawMessage{}
 	if len(bytes.TrimSpace(raw)) > 0 {
@@ -296,12 +297,20 @@ func Fill(raw json.RawMessage, fields map[string]any) (json.RawMessage, error) {
 		}
 	}
 	for name, value := range fields {
-		for key := range payload {
+		var held json.RawMessage
+		for key, there := range payload {
 			if PlainName(key) == PlainName(name) {
+				held = there
 				delete(payload, key)
 			}
 		}
-		encoded, err := json.Marshal(value)
+		var encoded json.RawMessage
+		var err error
+		if inside, ok := value.(map[string]any); ok {
+			encoded, err = Fill(held, inside)
+		} else {
+			encoded, err = json.Marshal(value)
+		}
 		if err != nil {
 			return nil, err
 		}

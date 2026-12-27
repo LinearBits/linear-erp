@@ -5,7 +5,6 @@ import (
 	"fmt"
 	"net/http"
 	"os"
-	"time"
 
 	"github.com/jackc/pgx/v5/pgxpool"
 	"github.com/redis/go-redis/v9"
@@ -15,6 +14,7 @@ import (
 	"github.com/LinearBits/linear-erp/internal/platform/cache"
 	"github.com/LinearBits/linear-erp/internal/platform/cluster"
 	platformcfg "github.com/LinearBits/linear-erp/internal/platform/config"
+	"github.com/LinearBits/linear-erp/internal/platform/crud"
 )
 
 // newHTTPHandlerForTest builds the production router ([buildHTTPStack]) on a
@@ -41,14 +41,11 @@ type testServer struct {
 	bus     *events.Bus
 }
 
-// startBackground runs what a deployed server does beside its requests that
-// automations depend on: the modules' own workers and the delivery of events.
-func (s *testServer) startBackground(ctx context.Context) {
-	s.core.moduleRegistry.startBackgroundModules(ctx)
-	go s.core.eventOutbox.RunPoller(ctx, s.bus, 50*time.Millisecond, 100)
-}
-
 func newTestServer(pool *pgxpool.Pool, rdb *redis.Client) (*testServer, error) {
+	// The first entity service of a kind stays for the whole process: a second
+	// server would write through those of the first, on the pool its test closed.
+	services := crud.DefaultRegistry()
+	crud.SetDefaultRegistryForTest(nil)
 	cfg, err := platformcfg.Load()
 	if err != nil {
 		return nil, fmt.Errorf("load config: %w", err)
@@ -79,6 +76,14 @@ func newTestServer(pool *pgxpool.Pool, rdb *redis.Client) (*testServer, error) {
 		stack.wsHubCancel()
 		_ = stack.impersonationAuditWriter.Shutdown(ctx)
 		_ = core.auditPool.Shutdown(ctx)
+		// The boot sets these for the whole process, on the pool the test closes
+		// next: they would refuse everything in the tests that follow.
+		crud.SetDefaultRegistryForTest(services)
+		platformauth.SetABACEvaluator(nil)
+		platformauth.SetRolePolicyLoader(nil)
+		platformauth.SetCustomRoleLoader(nil)
+		platformauth.SetUserStatusChecker(nil)
+		platformauth.SetPermissionAuditWriter(nil)
 	}
 	return &testServer{handler: stack.router, cleanup: cleanup, core: core, bus: infra.EventBus}, nil
 }

@@ -7,6 +7,7 @@ import (
 	"sync"
 
 	"github.com/LinearBits/linear-erp/internal/domain/events"
+	"github.com/LinearBits/linear-erp/internal/platform/audit"
 	"github.com/LinearBits/linear-erp/internal/platform/entitypolicy"
 	"github.com/LinearBits/linear-erp/internal/platform/extensions"
 	"github.com/LinearBits/linear-erp/internal/platform/logging"
@@ -28,6 +29,7 @@ type ServiceRegistry struct {
 	extensions *extensions.Registry
 	rules      *rulehooks.Judge
 	outbox     events.OutboxWriter
+	audit      audit.Writer
 	mu         sync.RWMutex
 }
 
@@ -81,6 +83,21 @@ func (r *ServiceRegistry) Outbox() events.OutboxWriter {
 	r.mu.RLock()
 	defer r.mu.RUnlock()
 	return r.outbox
+}
+
+// SetAudit gives the registry the audit trail for entities without a service
+// of their own.
+func (r *ServiceRegistry) SetAudit(writer audit.Writer) {
+	r.mu.Lock()
+	defer r.mu.Unlock()
+	r.audit = writer
+}
+
+// Audit returns the audit trail set by SetAudit.
+func (r *ServiceRegistry) Audit() audit.Writer {
+	r.mu.RLock()
+	defer r.mu.RUnlock()
+	return r.audit
 }
 
 var defaultRegistry = NewServiceRegistry()

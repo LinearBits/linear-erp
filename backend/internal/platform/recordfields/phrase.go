@@ -3,6 +3,9 @@ package recordfields
 import (
 	"strings"
 	"unicode"
+
+	"github.com/LinearBits/linear-erp/internal/platform/entitypolicy"
+	"github.com/LinearBits/linear-erp/internal/platform/entityregistry"
 )
 
 // acronyms are the words a name spells in capitals.
@@ -30,22 +33,61 @@ func Phrase(name string) string {
 	return strings.Join(words, " ")
 }
 
-// Noun is Phrase as it reads inside a sentence, with its article: "a sales
-// order", "an expense", "an RFQ".
-func Noun(name string) string {
-	phrase := Phrase(name)
-	if phrase == "" {
-		return ""
-	}
-	first, rest, _ := strings.Cut(phrase, " ")
+// Inside is Phrase as it reads after other words: "sales order", "POS checkout".
+func Inside(name string) string {
+	first, rest, _ := strings.Cut(Phrase(name), " ")
 	if !acronyms[strings.ToLower(first)] {
 		first = strings.ToLower(first)
 	}
-	article := "a"
-	if spokenVowel(first) {
-		article = "an"
+	return strings.TrimSpace(first + " " + rest)
+}
+
+// Noun is Inside with its article: "a sales order", "an expense", "an RFQ".
+func Noun(name string) string {
+	phrase := Inside(name)
+	if phrase == "" {
+		return ""
 	}
-	return strings.TrimSpace(article + " " + first + " " + rest)
+	first, _, _ := strings.Cut(phrase, " ")
+	article := "a "
+	if spokenVowel(first) {
+		article = "an "
+	}
+	return article + phrase
+}
+
+// Spelled is a record type with a capital where each of its words starts:
+// "SalesOrder". A type its module declared in lower case takes its words from
+// its table (sales_orders).
+func Spelled(entity string) string {
+	def, ok := entityregistry.Get(entity)
+	if !ok {
+		return entity
+	}
+	if def.CanonicalName != strings.ToLower(def.CanonicalName) {
+		return def.CanonicalName
+	}
+	var spelled strings.Builder
+	for _, word := range strings.Split(singular(strings.TrimSpace(def.TableName)), "_") {
+		if word != "" {
+			spelled.WriteString(strings.ToUpper(word[:1]) + word[1:])
+		}
+	}
+	if entitypolicy.NormalizeEntity(spelled.String()) == def.Name {
+		return spelled.String()
+	}
+	return def.CanonicalName
+}
+
+func singular(table string) string {
+	for _, ending := range []struct{ many, one string }{
+		{"ies", "y"}, {"sses", "ss"}, {"xes", "x"}, {"ches", "ch"}, {"shes", "sh"}, {"ss", "ss"}, {"s", ""},
+	} {
+		if stem, ok := strings.CutSuffix(table, ending.many); ok {
+			return stem + ending.one
+		}
+	}
+	return table
 }
 
 // spokenVowel reports whether a word is said with a vowel first: an acronym by

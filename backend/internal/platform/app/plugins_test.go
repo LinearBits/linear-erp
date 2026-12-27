@@ -1,9 +1,16 @@
 package app
 
 import (
+	"context"
+	"errors"
+	"slices"
 	"testing"
 
+	"github.com/jackc/pgx/v5"
+
+	"github.com/LinearBits/linear-erp/internal/platform/db"
 	"github.com/LinearBits/linear-erp/internal/platform/pluginkit"
+	"github.com/LinearBits/linear-erp/internal/platform/tenant"
 	"github.com/LinearBits/linear-erp/internal/suites"
 	"github.com/LinearBits/linear-erp/internal/suites/profile"
 )
@@ -64,4 +71,36 @@ func indexOf(s []string, v string) int {
 		}
 	}
 	return -1
+}
+
+// A write asks which modules are on while it holds a connection. It asks on
+// that one: writes that each waited for a second could wait for each other.
+func TestModuleSwitchesAreReadInTheTransactionOfTheirTenant(t *testing.T) {
+	var asked []string
+	at := func(name string) *mockPool {
+		return &mockPool{queryFunc: func(context.Context, string, ...any) (pgx.Rows, error) {
+			asked = append(asked, name)
+			return nil, errors.New("enough")
+		}}
+	}
+	reader := newTenantModuleReader(at("pool"))
+	own := tenant.WithScope(context.Background(), tenant.Scope{TenantID: "t1", CompanyID: "c1"})
+	inTx := db.ContextWithTx(own, &mockTx{pool: at("transaction")})
+	for _, tc := range []struct {
+		name   string
+		ctx    context.Context
+		tenant string
+		want   string
+	}{
+		{"a write of the tenant", inTx, "t1", "transaction"},
+		{"a write that asks about another tenant", inTx, "t2", "pool"},
+		{"a request without a transaction", own, "t1", "pool"},
+	} {
+		asked = nil
+		_, _ = reader.EnabledPlugins(tc.ctx, tc.tenant)
+		_, _ = reader.CompanyEnabledPlugins(tc.ctx, tc.tenant, "c1")
+		if !slices.Equal(asked, []string{tc.want, tc.want}) {
+			t.Errorf("%s: asked %v, want the %s", tc.name, asked, tc.want)
+		}
+	}
 }

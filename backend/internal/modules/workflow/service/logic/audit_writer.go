@@ -2,7 +2,9 @@ package logic
 
 import (
 	"context"
+	"errors"
 	"log/slog"
+	"strings"
 	"sync"
 	"sync/atomic"
 	"time"
@@ -280,26 +282,7 @@ func (w *asyncAuditWriter) persistBatch(batch []queuedAudit) {
 			tenant.WithScope(logging.RootContext("workflow", "logic_audit_writer"), items[0].scope),
 			w.writeTimeout,
 		)
-		if supportsBatch && len(items) > 1 {
-			execs := make([]*LogicExecution, len(items))
-			for i := range items {
-				execs[i] = items[i].ex
-			}
-			if err := batchRepo.CreateLogicExecutionsBatch(writeCtx, execs); err != nil {
-				w.errCount.Add(uint64(len(execs)))
-				logging.InfraEvent(
-					writeCtx, slog.LevelError, "workflow.logic.persist_execution_audit_batch_failed",
-					logging.ErrorAttr(err),
-					slog.Int("batch_size", len(execs)),
-					slog.String(logging.FieldFailureLocation, "workflow.logic.asyncAuditWriter.persistBatch"),
-					slog.String(logging.FieldFailureStep, "create_execution_batch"),
-					slog.String(logging.FieldErrorKind, string(logging.ErrorKindTransient)),
-					slog.String("module", "workflow"),
-					slog.String("operation", "record_logic_execution_batch"),
-				)
-			} else {
-				w.written.Add(uint64(len(execs)))
-			}
+		if supportsBatch && len(items) > 1 && w.persistTogether(writeCtx, batchRepo, items) {
 			cancel()
 			continue
 		}
@@ -323,4 +306,35 @@ func (w *asyncAuditWriter) persistBatch(batch []queuedAudit) {
 		}
 		cancel()
 	}
+}
+
+// persistTogether stores the runs of one company in one statement. It is false
+// when the database refused them for what one of them holds: each is then
+// stored by itself, so that one run does not take the others with it.
+func (w *asyncAuditWriter) persistTogether(ctx context.Context, repo BatchExecutionRepository, items []queuedAudit) bool {
+	execs := make([]*LogicExecution, len(items))
+	for i := range items {
+		execs[i] = items[i].ex
+	}
+	err := repo.CreateLogicExecutionsBatch(ctx, execs)
+	if err == nil {
+		w.written.Add(uint64(len(execs)))
+		return true
+	}
+	var refused interface{ SQLState() string }
+	if errors.As(err, &refused) && strings.HasPrefix(refused.SQLState(), "22") {
+		return false
+	}
+	w.errCount.Add(uint64(len(execs)))
+	logging.InfraEvent(
+		ctx, slog.LevelError, "workflow.logic.persist_execution_audit_batch_failed",
+		logging.ErrorAttr(err),
+		slog.Int("batch_size", len(execs)),
+		slog.String(logging.FieldFailureLocation, "workflow.logic.asyncAuditWriter.persistBatch"),
+		slog.String(logging.FieldFailureStep, "create_execution_batch"),
+		slog.String(logging.FieldErrorKind, string(logging.ErrorKindTransient)),
+		slog.String("module", "workflow"),
+		slog.String("operation", "record_logic_execution_batch"),
+	)
+	return true
 }

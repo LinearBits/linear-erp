@@ -36,6 +36,12 @@ func LintHook(jdm []byte, guide rulehooks.Guide) []LintIssue {
 			Message: fmt.Sprintf("%q does not reach this step: the step before it hands on its own results only. Turn on \"Pass input through\" there", lost.Name),
 		})
 	}
+	for _, step := range names.Apart {
+		issues = append(issues, LintIssue{
+			Code: LintUnconnectedStep, Severity: SeverityError, Table: step,
+			Message: "no arrow leads here from the request, so this step is never asked: draw one from the step before it, or delete the step",
+		})
+	}
 	issues = append(issues, lintAnswers(names, guide)...)
 	for _, table := range decisionTables(jdm) {
 		issues = append(issues, lintHitPolicy(table, LintContract{SingleResult: true})...)

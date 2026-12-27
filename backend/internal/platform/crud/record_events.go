@@ -7,6 +7,7 @@ import (
 
 	"github.com/LinearBits/linear-erp/internal/domain/events"
 	"github.com/LinearBits/linear-erp/internal/platform/logging"
+	"github.com/LinearBits/linear-erp/internal/platform/rulehooks"
 	"github.com/LinearBits/linear-erp/internal/platform/tenant"
 )
 
@@ -43,6 +44,16 @@ func (s *CRUDService) recordStatus(row map[string]any) string {
 		}
 	}
 	return ""
+}
+
+// StatusOf is the status a write of the record would go by: the field its
+// module keeps it in, or whether it is switched on.
+func StatusOf(entity string, row map[string]any) string {
+	service := &CRUDService{}
+	if configured, ok := Get(entity).(interface{ Config() EntityConfig }); ok {
+		service.cfg = configured.Config()
+	}
+	return service.recordStatus(row)
 }
 
 func activeStatus(active bool) string {
@@ -120,6 +131,7 @@ func (s *CRUDService) publishRecordUpdated(ctx context.Context, id string, befor
 		oldStatus, newStatus = "", ""
 	}
 	tenantID, companyID := s.recordScope(ctx, after)
+	ctx = rulehooks.WithBefore(ctx, before)
 	marked := false
 	publish := func(eventType events.Type) error {
 		payload := maps.Clone(after)
@@ -183,7 +195,7 @@ func (s *CRUDService) publishStatusChange(ctx context.Context, id string, before
 	}
 	maps.Copy(row, after)
 	tenantID, companyID := s.recordScope(ctx, row)
-	return s.publishEvent(ctx, eventType, tenantID, companyID, id,
+	return s.publishEvent(rulehooks.WithBefore(ctx, before), eventType, tenantID, companyID, id,
 		events.MarkRecordChange(row, events.RecordUpdated, oldStatus, newStatus))
 }
 

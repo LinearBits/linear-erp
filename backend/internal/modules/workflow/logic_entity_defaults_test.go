@@ -32,7 +32,7 @@ func TestMergeLogicEntityTags(t *testing.T) {
 func TestApplyDefaultEntityTags(t *testing.T) {
 	graph := wftypes.WorkflowGraph{Tags: []string{"custom:tag"}}
 	ApplyDefaultEntityTags(&graph, "commissions.calculate")
-	require.Equal(t, []string{"custom:tag", "entity:Employee", "entity:SalesOrder", "entity:CommissionEntry"}, graph.Tags)
+	require.Equal(t, []string{"custom:tag", "entity:Employee", "entity:Sale", "entity:Invoice", "entity:CommissionEntry"}, graph.Tags)
 
 	graph2 := wftypes.WorkflowGraph{Tags: []string{"entity:CustomEntity"}}
 	ApplyDefaultEntityTags(&graph2, "commissions.calculate")

@@ -20,8 +20,20 @@ type About struct {
 	// does not say.
 	Request []recordfields.Field
 	Loose   bool
-	// ID is the field of the request that names the record.
+	// ID is the field of the request that names the record, "" for an action
+	// whose request names none.
 	ID string
+}
+
+// Takes reports whether a rule can fill in a field of the request. It never
+// changes which record the action is about, for which company, or which call
+// this is, and it knows no secrets.
+func (a About) Takes(name string) bool {
+	if name == a.ID || slices.Contains([]string{"id", "tenant_id", "company_id", "idempotency_key"}, name) || entitypolicy.IsSecretInput(name) {
+		return false
+	}
+	_, declared := recordfields.Find(a.Request, name)
+	return declared || a.Loose
 }
 
 // Group is a set of names a rule reads together: the fields of the record
@@ -45,6 +57,8 @@ type Guide struct {
 	// under request that is not listed here may still be right.
 	Loose bool `json:"loose,omitempty"`
 
+	// takes says what else than Answers a loose action can be given.
+	takes func(name string) bool
 	// secret are the names left out for the person the guide is for.
 	secret map[string]bool
 }
@@ -56,28 +70,28 @@ func (j *Judge) Guide(ctx context.Context, hook Hook, about About) (Guide, error
 	if hook.Function != "" {
 		entity = about.Entity
 	}
-	guide := Guide{Loose: about.Loose}
+	guide := Guide{Loose: about.Loose, takes: about.Takes}
 	own, err := j.known(ctx, entity)
 	if err != nil {
 		return Guide{}, err
 	}
+	if hook.Function != "" && about.ID == "" {
+		own = nil
+	}
 	if len(own) > 0 {
-		canonical := canonicalName(entity)
-		guide.Reads = append(guide.Reads, Group{Label: recordfields.Phrase(canonical), Record: canonical, Fields: own})
+		spelled := recordfields.Spelled(entity)
+		guide.Reads = append(guide.Reads, Group{Label: recordfields.Phrase(spelled), Record: spelled, Fields: own})
 	}
 	if hook.Function != "" {
 		asked := Group{Name: FactRequest, Label: "What was asked", Fields: orNone(about.Request)}
 		if entity != "" {
-			asked.Record = canonicalName(entity)
+			asked.Record = recordfields.Spelled(entity)
 		}
 		guide.Reads = append(guide.Reads, asked)
 	} else {
 		guide.Reads = append(guide.Reads, changeGroups(hook, own)...)
 	}
-	for _, field := range own {
-		if field.Record == "" {
-			continue
-		}
+	for _, field := range connections(own, about) {
 		connected, err := j.known(ctx, field.Record)
 		if err != nil {
 			return Guide{}, err
@@ -91,6 +105,25 @@ func (j *Judge) Guide(ctx context.Context, hook Hook, about About) (Guide, error
 	guide.Reads = append(guide.Reads, userGroup, nowGroup)
 	guide.Answers = append(slices.Clone(plainAnswers), settable(hook, about, own)...)
 	return guide, nil
+}
+
+// connections are the id fields whose record a rule can read by name: those of
+// the record itself, and those an action is asked with.
+func connections(own []recordfields.Field, about About) []recordfields.Field {
+	named := slices.Concat(own, about.Request)
+	var out []recordfields.Field
+	for i, field := range named {
+		name := field.Connection()
+		if name == "" || reserved(name) || name == "tenant" || (i >= len(own) && field.Name == about.ID) {
+			continue
+		}
+		_, taken := recordfields.Find(named, name)
+		if _, twice := recordfields.Find(out, field.Name); taken || twice {
+			continue
+		}
+		out = append(out, field)
+	}
+	return out
 }
 
 // known are the fields of a record type with the ones the company added.
@@ -125,13 +158,16 @@ func canonicalName(entity string) string {
 
 // changeGroups are the names that tell a change from the record it leaves.
 func changeGroups(hook Hook, own []recordfields.Field) []Group {
-	status, _ := recordfields.Find(own, "status")
+	status, ok := recordfields.Find(own, "status")
+	if _, switched := recordfields.Find(own, "is_active"); !ok && switched {
+		status.Options = []string{"active", "inactive"}
+	}
 	moves := []recordfields.Field{
 		{Name: FactOldStatus, Label: "Status before", Kind: recordfields.Text, Options: status.Options},
 		{Name: FactNewStatus, Label: "Status after", Kind: recordfields.Text, Options: status.Options},
 	}
 	changed := recordfields.Field{Name: FactChanged, Label: "Fields that change", Kind: recordfields.Data}
-	before := Group{Name: FactBefore, Label: "Before the change", Record: canonicalName(hook.Entity), Fields: own}
+	before := Group{Name: FactBefore, Label: "Before the change", Record: recordfields.Spelled(hook.Entity), Fields: own}
 	switch hook.Moment {
 	case Update:
 		return []Group{{Label: "The change", Fields: []recordfields.Field{changed}}, before}
@@ -174,7 +210,7 @@ func settable(hook Hook, about About, own []recordfields.Field) []recordfields.F
 	}
 	if hook.Function != "" {
 		for _, field := range about.Request {
-			if field.Name != about.ID {
+			if about.Takes(field.Name) {
 				add(field)
 			}
 		}
@@ -325,8 +361,9 @@ func (g Guide) CanAnswer(name string) bool {
 	if g.secret[name] {
 		return false
 	}
-	if g.Loose && strings.HasPrefix(name, OutputSet) {
-		return true
+	if field, fills := strings.CutPrefix(name, OutputSet); fills && g.Loose {
+		column, _, _ := strings.Cut(field, ".")
+		return column != "" && (g.takes == nil || g.takes(column))
 	}
 	return slices.ContainsFunc(g.Answers, func(field recordfields.Field) bool { return field.Name == name })
 }
