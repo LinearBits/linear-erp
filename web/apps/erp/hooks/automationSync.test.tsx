@@ -56,3 +56,43 @@ it('listens on the API address and passes a change on', async () => {
   );
   unmount();
 });
+
+const stream = (body = ': connected\n\n') => new Response(body);
+
+it('reads everything again after a break in the stream', async () => {
+  vi.useFakeTimers({ shouldAdvanceTime: true });
+  const fetched = vi
+    .fn()
+    .mockResolvedValueOnce(stream())
+    .mockRejectedValueOnce(new Error('offline'))
+    .mockResolvedValueOnce(stream())
+    .mockReturnValue(new Promise(() => {}));
+  vi.stubGlobal('fetch', fetched);
+  const onEvent = vi.fn();
+  const { unmount } = renderHook(() => useAutomationChangeSync(onEvent));
+  await waitFor(() => expect(fetched).toHaveBeenCalledTimes(1));
+  expect(onEvent).not.toHaveBeenCalled();
+  await vi.advanceTimersByTimeAsync(1000);
+  expect(fetched).toHaveBeenCalledTimes(2);
+  expect(onEvent).not.toHaveBeenCalled();
+  await vi.advanceTimersByTimeAsync(2000);
+  expect(fetched).toHaveBeenCalledTimes(3);
+  await waitFor(() => expect(onEvent.mock.calls).toEqual([[{ kind: 'module' }]]));
+  // It worked again, so the next try does not wait longer than the first.
+  await vi.advanceTimersByTimeAsync(1000);
+  expect(fetched).toHaveBeenCalledTimes(4);
+  unmount();
+  vi.useRealTimers();
+});
+
+it('stops asking when this person may not listen', async () => {
+  vi.useFakeTimers({ shouldAdvanceTime: true });
+  const fetched = vi.fn().mockResolvedValue(new Response('', { status: 403 }));
+  vi.stubGlobal('fetch', fetched);
+  const { unmount } = renderHook(() => useAutomationChangeSync());
+  await waitFor(() => expect(fetched).toHaveBeenCalledTimes(1));
+  await vi.advanceTimersByTimeAsync(120_000);
+  expect(fetched).toHaveBeenCalledTimes(1);
+  unmount();
+  vi.useRealTimers();
+});

@@ -122,7 +122,8 @@ export function broadcastAutomationChange(kind: AutomationChangeKind, id?: strin
 
 /**
  * Opens an authenticated fetch SSE stream for automation catalog changes from
- * another backend replica.
+ * another backend replica. It connects again after a break, and gives up when
+ * the server says that this person may not listen.
  */
 function startAutomationEventStream(
   selection: { readonly tenantId: string; readonly companyId?: string | undefined },
@@ -131,10 +132,12 @@ function startAutomationEventStream(
   const controller = new AbortController();
   let reconnectTimer: ReturnType<typeof setTimeout> | null = null;
   let disposed = false;
+  let connectedBefore = false;
 
   const connect = async (attempt: number) => {
     if (disposed || typeof fetch === 'undefined') return;
     const bearer = currentTerminalBearerToken();
+    let next = attempt + 1;
     try {
       const res = await fetch(
         apiUrl(`/api/v1/workflow/tenants/${encodeURIComponent(selection.tenantId)}/events/stream`),
@@ -151,7 +154,13 @@ function startAutomationEventStream(
           signal: controller.signal,
         },
       );
+      if (res.status === 403) return;
       if (!res.ok || !res.body) throw new Error(`SSE ${res.status}`);
+      next = 0;
+      // Anything may have changed during the break; an app switched on or off
+      // has every page read again too.
+      if (connectedBefore) onEvent({ kind: 'module' });
+      connectedBefore = true;
       const reader = res.body.getReader();
       const decoder = new TextDecoder();
       let buffer = '';
@@ -176,9 +185,9 @@ function startAutomationEventStream(
       // Reconnect below unless unmounted.
     }
     if (!disposed) {
-      const delay = Math.min(30_000, 1000 * 2 ** Math.min(attempt, 5));
+      const delay = Math.min(30_000, 1000 * 2 ** Math.min(next, 5));
       reconnectTimer = setTimeout(() => {
-        void connect(attempt + 1);
+        void connect(next);
       }, delay);
     }
   };
