@@ -5,6 +5,7 @@ import (
 	"fmt"
 	"log/slog"
 	"math"
+	"slices"
 	"sort"
 	"strings"
 	"time"
@@ -198,8 +199,9 @@ func (s *DefaultService) AllocatePayment(ctx context.Context, req types.Allocate
 
 // CreditReturnToAccount takes a return refunded to the customer's account off
 // what the customer owes: first the sale's invoice (invoiceID), then the
-// customer's other open invoices in the return's currency, oldest due first.
-// It cannot credit more than is owed in that currency. It returns the
+// customer's other open invoices in the return's currency, in the order the
+// company's finance.payment_allocation rule names, oldest due first without
+// one. It cannot credit more than is owed in that currency. It returns the
 // customer's balance after, and runs in the caller's transaction.
 func (s *DefaultService) CreditReturnToAccount(ctx context.Context, customerID, invoiceID, returnID, currency string, amount float64) (float64, error) {
 	if amount <= 0 || math.IsNaN(amount) || math.IsInf(amount, 0) || money.Round(amount, money.MaxDecimals) <= 0 {
@@ -275,26 +277,42 @@ func (s *DefaultService) CreditReturnToAccount(ctx context.Context, customerID, 
 			open = append(open, inv)
 		}
 	}
-	sortByDue(open)
-	sort.SliceStable(open, func(i, j int) bool {
-		return crud.Stringify(open[i]["id"]) == invoiceID && crud.Stringify(open[j]["id"]) != invoiceID
-	})
 	decimals := money.Decimals(creditCurrency)
 	left := money.Round(amount, decimals)
-	for _, inv := range open {
-		if left <= 0 {
-			break
-		}
+	credit := func(inv map[string]any, plan allocationPlan) error {
 		due, err := invoiceSettlementAmount(inv, "balance_due")
-		if err != nil {
-			return 0, err
+		if err != nil || due <= 0 || plan.skips(due, left) {
+			return err
 		}
 		a, err := s.allocate(ctx, resolved.TenantID, resolved.CompanyID, inv, types.AllocationReturn, returnID,
 			math.Min(left, due), time.Now(), "")
 		if err != nil {
-			return 0, err
+			return err
 		}
 		left = money.Round(left-a.Amount, decimals)
+		return nil
+	}
+	if i := slices.IndexFunc(open, func(inv map[string]any) bool { return crud.Stringify(inv["id"]) == invoiceID }); i >= 0 {
+		if err := credit(open[i], defaultAllocationPlan); err != nil {
+			return 0, err
+		}
+		open = slices.Delete(open, i, i+1)
+	}
+	if left > 0 {
+		plan := creditAllocationPlan(ctx, allocationSource{kind: allocSourceReturn, partyType: "customer", amount: left, currency: creditCurrency}, open)
+		sortOpenItems(open, plan.strategy)
+		// A return leaves no credit on the account: what settles no other
+		// invoice in full part-pays them, in the same order.
+		for _, pass := range []allocationPlan{plan, defaultAllocationPlan} {
+			for _, inv := range open {
+				if left <= 0 {
+					break
+				}
+				if err := credit(inv, pass); err != nil {
+					return 0, err
+				}
+			}
+		}
 	}
 	if money.ToMinor(left, decimals) > 0 {
 		return 0, apperr.Validation(fmt.Sprintf("the customer owes less than the %.*f to credit to their account; refund the rest another way", decimals, amount))

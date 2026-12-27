@@ -51,10 +51,8 @@ func (s *DefaultService) issueInvoice(ctx context.Context, doc map[string]any, k
 		companyID = tenant.FromContext(ctx).CompanyID
 	}
 	now := s.deps.Now(ctx)
-	if kind == invoicekind.SalesCredit {
-		if err := s.checkCreditNoteWindow(ctx, companyID, doc, now); err != nil {
-			return err
-		}
+	if err := s.checkCreditNote(ctx, companyID, doc, kind, true); err != nil {
+		return err
 	}
 	s.fillBillPaymentTerms(ctx, doc)
 	if err := setInvoiceDates(doc, localAccountingDay(now, s.companyLocation(ctx, companyID))); err != nil {

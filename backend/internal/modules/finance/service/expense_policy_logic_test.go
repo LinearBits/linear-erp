@@ -32,12 +32,12 @@ func TestEvaluateExpensePolicy(t *testing.T) {
 	runner.Register(exec)
 	t.Cleanup(func() { runner.Register(nil) })
 
-	if _, err := evaluateExpensePolicy(context.Background(), map[string]any{"currency": "USD"}, false, 500, "travel", "employee"); err == nil || !strings.Contains(err.Error(), "missing receipt") {
+	if _, err := evaluateExpensePolicy(context.Background(), "USD", false, 500, "travel", "employee"); err == nil || !strings.Contains(err.Error(), "missing receipt") {
 		t.Fatalf("expected refusal, got %v", err)
 	}
 
 	exec.out = map[string]any{"allowed": true, "auto_approve": true, "requires_receipt": false}
-	res, err := evaluateExpensePolicy(context.Background(), map[string]any{}, true, 25, "meals", "employee")
+	res, err := evaluateExpensePolicy(context.Background(), "USD", true, 25, "meals", "employee")
 	if err != nil || !res.usedLogic || !res.autoApprove {
 		t.Fatalf("got res=%+v err=%v", res, err)
 	}

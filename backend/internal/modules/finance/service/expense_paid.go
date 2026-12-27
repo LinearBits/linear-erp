@@ -16,7 +16,9 @@ import (
 	"github.com/LinearBits/linear-erp/internal/platform/crud"
 	"github.com/LinearBits/linear-erp/internal/platform/db"
 	apperr "github.com/LinearBits/linear-erp/internal/platform/errors"
+	"github.com/LinearBits/linear-erp/internal/platform/logicinvoke"
 	"github.com/LinearBits/linear-erp/internal/platform/observability"
+	"github.com/LinearBits/linear-erp/internal/platform/plugincaps"
 	"github.com/LinearBits/linear-erp/internal/platform/tenant"
 )
 
@@ -31,8 +33,9 @@ var paidExpenseAccountTypes = map[string]string{
 // RecordPaidExpense books an expense that was already paid, in one
 // transaction: the Expense (paid, approved by the caller, who holds
 // expense:approve) and its journal (Dr expense / Cr cash or bank). There is no
-// submit/approve/reimburse round: a shop owner records what they spent. A
-// retry with the same idempotency_key returns the first recording.
+// submit/approve/reimburse round: a shop owner records what they spent. The
+// company's own expense policy may still refuse it. A retry with the same
+// idempotency_key returns the first recording.
 func (s *DefaultService) RecordPaidExpense(ctx context.Context, req types.RecordPaidExpenseRequest) (map[string]any, error) {
 	ctx, span := observability.StartServiceSpan(ctx, "service.DefaultService.RecordPaidExpense")
 	defer span.End()
@@ -157,8 +160,13 @@ func (s *DefaultService) RecordPaidExpense(ctx context.Context, req types.Record
 		if center := strings.TrimSpace(req.CostCenterID); center != "" {
 			expense["cost_center_id"] = center
 		}
-		if receipts := cleanReceiptURLs(req.ReceiptURLs); len(receipts) > 0 {
+		receipts := cleanReceiptURLs(req.ReceiptURLs)
+		if len(receipts) > 0 {
 			expense["raw_payload"].(map[string]any)["receipt_urls"] = receipts
+		}
+		hasReceipt := req.HasReceipt || len(receipts) > 0 || strings.TrimSpace(req.ReferenceNumber) != ""
+		if err := s.checkPaidExpensePolicy(txCtx, resolved, expense, hasReceipt); err != nil {
+			return err
 		}
 		credit.Credit = amount
 		created, warnings, err := s.bookPaidExpense(txCtx, resolved, expense, description, credit)
@@ -234,9 +242,22 @@ func (s *DefaultService) bookPaidExpense(
 	credit types.TransactionLedger,
 ) (map[string]any, []string, error) {
 	expenseID := fmt.Sprint(expense["id"])
-	warnings, err := s.checkBudget(txCtx, s.expenseBudgetRequest(txCtx, resolved.TenantID, resolved.CompanyID, expenseID, expense))
+	txCtx, decisions := logicinvoke.WithDecisions(txCtx)
+	check := s.expenseBudgetRequest(txCtx, resolved.TenantID, resolved.CompanyID, expenseID, expense)
+	if approver := crud.Stringify(expense["approved_by"]); approver != tenant.FromContext(txCtx).UserID && ownRule(txCtx, budgetOverageLogicKey) {
+		// Whoever approved a payout at the till answers for its budget too.
+		_, err := plugincaps.RoleLimitsForUser(plugincaps.WithSilentPermissionCheck(txCtx), s.authz, plugincaps.AuthorizeRequest{
+			UserID: approver, TenantID: resolved.TenantID, CompanyID: resolved.CompanyID,
+			Action: plugincaps.ActionApprove, Resource: "budget",
+		})
+		check.Approved = err == nil
+	}
+	warnings, err := s.checkBudget(txCtx, check)
 	if err != nil {
 		return nil, nil, err
+	}
+	if raw, ok := payloadAfterChecks(expense["raw_payload"], decisions.List(), warnings); ok {
+		expense["raw_payload"] = raw
 	}
 	created, err := s.Repo().Create(txCtx, "Expense", expense)
 	if err != nil {

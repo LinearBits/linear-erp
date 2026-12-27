@@ -184,7 +184,7 @@ func ExtendedLogicCatalog() []Entry {
 		{
 			Key:            "finance.payment_allocation",
 			Title:          "Payment allocation",
-			Description:    "How a posted payment is applied to the party's open invoices or bills: which it settles first and whether it may part-pay one. Allocating by hand picks the invoices yourself.",
+			Description:    "How a payment, a credit note or the credit of a return is put against the party's open invoices or bills: which it settles first and whether it may part-pay one. The invoice or bill it names comes before the others. Allocating by hand picks the invoices yourself.",
 			Module:         "finance",
 			Kind:           "logic",
 			Representation: "table",
@@ -192,10 +192,11 @@ func ExtendedLogicCatalog() []Entry {
   "type": "object",
   "required": ["party_type", "payment_amount"],
   "properties": {
-    "party_type": { "type": "string" },
-    "payment_amount": { "type": "number", "minimum": 0 },
-    "currency": { "type": "string" },
-    "payment_method": { "type": "string" },
+    "party_type": { "type": "string", "description": "Whose invoices it settles: a customer's, or a supplier's bills (vendor)", "examples": ["customer", "vendor"] },
+    "source": { "type": "string", "description": "What there is to apply: a payment, a credit note, or a return put on the customer's account", "examples": ["payment", "credit_note", "return"] },
+    "payment_amount": { "type": "number", "minimum": 0, "description": "How much there is to apply, in its own currency. Of a credit, what is left after the invoice it is for" },
+    "currency": { "type": "string", "description": "Its own currency, in capitals: EUR" },
+    "payment_method": { "type": "string", "description": "How it was paid. Empty for a credit", "examples": ["cash", "card", "bank_transfer", "check"] },
     "open_items": { "type": "number", "minimum": 0, "description": "Open invoices or bills of the party" },
     "open_total": { "type": "number", "minimum": 0, "description": "Their balance due, summed" }
   }
@@ -205,14 +206,14 @@ func ExtendedLogicCatalog() []Entry {
   "required": ["strategy"],
   "properties": {
     "strategy": { "type": "string", "description": "oldest_due_first, newest_first, largest_first or smallest_first" },
-    "allow_partial": { "type": "boolean", "description": "A payment that cannot settle an item in full may part-pay it" }
+    "allow_partial": { "type": "boolean", "description": "A payment that cannot settle an item in full may part-pay it. What a return gives back still part-pays the last ones, as it cannot be kept for later" }
   }
 }`),
 		},
 		{
 			Key:            "budgeting.overage_policy",
 			Title:          "Budget overage policy",
-			Description:    "Decide whether a purchase order, bill, or expense crossing a budget warning or limit is allowed, warned, requires approval, or blocked.",
+			Description:    "What happens to a purchase order, a supplier bill or an expense by how much of a budget it uses: it goes on, goes on with a warning, needs somebody who may approve budgets, or is refused. Payroll and journals count as spent, but are not held back.",
 			Module:         "budgeting",
 			Kind:           "logic",
 			Representation: "table",
@@ -220,21 +221,21 @@ func ExtendedLogicCatalog() []Entry {
   "type": "object",
   "required": ["utilization_pct"],
   "properties": {
-    "document_type": { "type": "string" },
-    "budget_amount": { "type": "number", "minimum": 0 },
-    "committed_amount": { "type": "number", "minimum": 0 },
-    "document_amount": { "type": "number", "minimum": 0 },
-    "utilization_pct": { "type": "number", "minimum": 0 },
-    "hard_stop": { "type": "boolean" }
+    "document_type": { "type": "string", "examples": ["purchase_order", "purchase_invoice", "expense"] },
+    "budget_amount": { "type": "number", "minimum": 0, "description": "What the budget line allows in its period, in the company's currency" },
+    "committed_amount": { "type": "number", "minimum": 0, "description": "What it has used already: posted, or ordered and not yet received" },
+    "document_amount": { "type": "number", "minimum": 0, "description": "What this document adds, before tax" },
+    "utilization_pct": { "type": "number", "minimum": 0, "description": "How much of the budget is used with this document, as a percentage: 110 is a tenth over" },
+    "hard_stop": { "type": "boolean", "description": "Settings refuse what goes over budget" }
   }
 }`),
 			OutputSchema: json.RawMessage(`{
   "type": "object",
   "required": ["action"],
   "properties": {
-    "action": { "type": "string", "description": "allow, warn, require_approval, or block" },
-    "warning_ratio": { "type": "number", "minimum": 0 },
-    "reason": { "type": "string" }
+    "action": { "type": "string", "description": "allow, warn (it goes on and says so), require_approval (it goes on once somebody who may approve budgets, such as a company administrator, does it or approves it), or block. Left empty, what Settings say about going over budget" },
+    "warning_ratio": { "type": "number", "minimum": 0, "description": "The share of the budget at which the budget alert is sent: 0.8" },
+    "reason": { "type": "string", "description": "Shown to the person with the warning or the refusal, and to the approvers" }
   }
 }`),
 		},
@@ -299,7 +300,7 @@ func ExtendedLogicCatalog() []Entry {
 		{
 			Key:            "finance.expense_policy",
 			Title:          "Expense policy",
-			Description:    "Validate submitted expenses against category caps, receipt requirements, and auto-approval rules.",
+			Description:    "What an expense has to meet, by category, amount, receipt and the role of who enters it: a claim that is submitted, an expense entered as already paid, and one paid from petty cash. Who approves a claim that is not approved by itself is the approval rule's to say.",
 			Module:         "finance",
 			Kind:           "logic",
 			Representation: "table",
@@ -307,21 +308,21 @@ func ExtendedLogicCatalog() []Entry {
   "type": "object",
   "required": ["amount"],
   "properties": {
-    "category": { "type": "string" },
-    "amount": { "type": "number", "minimum": 0 },
-    "has_receipt": { "type": "boolean" },
+    "category": { "type": "string", "examples": ["rent", "utilities", "supplies", "transport", "other"] },
+    "amount": { "type": "number", "minimum": 0, "description": "What it comes to, in the company's currency" },
+    "has_receipt": { "type": "boolean", "description": "A receipt is attached. A receipt number counts for an expense entered as paid or paid from petty cash" },
     "requester_role": { "type": "string" },
-    "currency": { "type": "string" }
+    "currency": { "type": "string", "description": "The company's currency, in capitals: EUR" }
   }
 }`),
 			OutputSchema: json.RawMessage(`{
   "type": "object",
   "required": ["allowed"],
   "properties": {
-    "allowed": { "type": "boolean" },
-    "requires_receipt": { "type": "boolean" },
-    "auto_approve": { "type": "boolean" },
-    "reason": { "type": "string" }
+    "allowed": { "type": "boolean", "description": "False refuses the expense" },
+    "requires_receipt": { "type": "boolean", "description": "True asks for the receipt before the expense goes on" },
+    "auto_approve": { "type": "boolean", "description": "True approves a submitted claim without an approver, within its budget. Otherwise the approval rule decides who approves it" },
+    "reason": { "type": "string", "description": "Shown to the person who asked, and to the approvers" }
   }
 }`),
 		},

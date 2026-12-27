@@ -3,12 +3,14 @@ package service
 import (
 	"context"
 	"math"
+	"slices"
 	"strings"
 	"time"
 
 	"github.com/LinearBits/linear-erp/internal/modules/finance/types"
 	"github.com/LinearBits/linear-erp/internal/pkg/invoicekind"
 	"github.com/LinearBits/linear-erp/internal/platform/crud"
+	"github.com/LinearBits/linear-erp/internal/platform/logicinvoke"
 )
 
 // applyCustomerCredits settles a customer's open sales invoices with the
@@ -109,7 +111,8 @@ func (s *DefaultService) applySupplierCredits(ctx context.Context, tenantID, com
 
 // applyCreditNoteToOpenInvoices applies what is left of a locked credit note
 // to the party's open invoices (a customer's sales invoices, a supplier's
-// bills) in its currency: the invoice it credits first, then oldest due first.
+// bills) in its currency: the invoice it credits first, then the others as the
+// company's finance.payment_allocation rule says, oldest due first without one.
 func (s *DefaultService) applyCreditNoteToOpenInvoices(ctx context.Context, tenantID, companyID, partyField, partyID, invoiceType string, note map[string]any, base string) error {
 	left, err := invoiceSettlementAmount(note, "balance_due")
 	if err != nil || left <= 0 {
@@ -131,33 +134,16 @@ func (s *DefaultService) applyCreditNoteToOpenInvoices(ctx context.Context, tena
 		}
 	}
 	sortByDue(open)
-	creditedID := strings.TrimSpace(crud.Stringify(note["credited_invoice_id"]))
-	ref := strings.TrimSpace(crud.Stringify(note["reference"]))
-	if creditedID != "" || ref != "" {
-		for i, inv := range open {
-			names := strings.TrimSpace(crud.Stringify(inv["id"])) == creditedID
-			if creditedID == "" {
-				names = strings.EqualFold(strings.TrimSpace(crud.Stringify(inv["invoice_number"])), ref)
-			}
-			if names {
-				open = append([]map[string]any{inv}, append(open[:i:i], open[i+1:]...)...)
-				break
-			}
-		}
-	}
 	noteID := crud.Stringify(note["id"])
 	on := notBeforeInvoice(time.Now(), note)
-	for _, inv := range open {
-		if left <= 0 {
-			break
-		}
+	apply := func(inv map[string]any, plan allocationPlan) error {
 		due, err := invoiceSettlementAmount(inv, "balance_due")
 		if err != nil {
 			return err
 		}
 		take := roundAlloc(math.Min(left, due), inv)
-		if take <= 0 {
-			continue
+		if take <= 0 || plan.skips(due, left) {
+			return nil
 		}
 		a, err := s.allocate(ctx, tenantID, companyID, inv, types.AllocationCreditNote, noteID, take, notBeforeInvoice(on, inv), "")
 		if err != nil {
@@ -167,8 +153,62 @@ func (s *DefaultService) applyCreditNoteToOpenInvoices(ctx context.Context, tena
 			return err
 		}
 		left = roundAlloc(left-a.Amount, note)
+		return nil
 	}
-	return nil
+	if i := creditedInvoice(open, note); i >= 0 {
+		if err := apply(open[i], defaultAllocationPlan); err != nil {
+			return err
+		}
+		open = slices.Delete(open, i, i+1)
+	}
+	if left <= 0 {
+		return nil
+	}
+	partyType := "customer"
+	if supplierID != "" {
+		partyType = "vendor"
+	}
+	ctx, decisions := logicinvoke.WithDecisions(ctx)
+	plan := creditAllocationPlan(ctx, allocationSource{kind: allocSourceCreditNote, partyType: partyType, amount: left, currency: currency}, open)
+	sortOpenItems(open, plan.strategy)
+	for _, inv := range open {
+		if left <= 0 {
+			break
+		}
+		if err := apply(inv, plan); err != nil {
+			return err
+		}
+	}
+	return s.storeCreditNoteDecisions(ctx, note, decisions)
+}
+
+// creditedInvoice is the index in open of the invoice a credit note credits
+// (credited_invoice_id, else the invoice number in its reference), -1 when it
+// is not among them.
+func creditedInvoice(open []map[string]any, note map[string]any) int {
+	creditedID := strings.TrimSpace(crud.Stringify(note["credited_invoice_id"]))
+	ref := strings.TrimSpace(crud.Stringify(note["reference"]))
+	if creditedID == "" && ref == "" {
+		return -1
+	}
+	return slices.IndexFunc(open, func(inv map[string]any) bool {
+		if creditedID != "" {
+			return strings.TrimSpace(crud.Stringify(inv["id"])) == creditedID
+		}
+		return strings.EqualFold(strings.TrimSpace(crud.Stringify(inv["invoice_number"])), ref)
+	})
+}
+
+// storeCreditNoteDecisions keeps on the credit note the rule that decided which
+// invoices it went to. A note with credit left is applied again whenever the
+// party's credits are, and is written only when that changes something.
+func (s *DefaultService) storeCreditNoteDecisions(ctx context.Context, note map[string]any, decisions *logicinvoke.Decisions) error {
+	raw, ok := logicinvoke.PayloadWithDecisions(note["raw_payload"], decisions.List())
+	if !ok || slices.Equal(logicinvoke.DecisionsFromPayload(raw), logicinvoke.DecisionsFromPayload(note["raw_payload"])) {
+		return nil
+	}
+	_, err := s.invoices.Repo().Update(ctx, "Invoice", crud.Stringify(note["id"]), map[string]any{"raw_payload": raw})
+	return err
 }
 
 // sortByDate orders documents by their date (invoice date, else creation),

@@ -217,16 +217,16 @@ func (s *DefaultService) checkSalesInvoiceDiscount(ctx context.Context, doc map[
 		reason = cmp.Or(reason, ruleWords(verdict.RejectionReason))
 	}
 	if covered {
-		return apperr.Validation(fmt.Sprintf(
+		return logicinvoke.Refused(ctx, salesDiscountApprovalLogicKey, apperr.Validation(fmt.Sprintf(
 			"This invoice needs a manager: %s. Save it as a draft for a manager to issue, or raise a sales order",
-			cmp.Or(reason, "a "+percentText(pct)+"% discount has to be approved")))
+			cmp.Or(reason, "a "+percentText(pct)+"% discount has to be approved"))))
 	}
 	if reason != "" {
 		reason = ": " + reason
 	}
-	return apperr.Validation(fmt.Sprintf(
+	return logicinvoke.Refused(ctx, salesDiscountApprovalLogicKey, apperr.Validation(fmt.Sprintf(
 		"This invoice needs a manager or administrator whose discount limit covers %s%%, and yours is %s%%%s. Save it as a draft for them to issue, or raise a sales order",
-		percentText(pct), percentText(limit), reason))
+		percentText(pct), percentText(limit), reason)))
 }
 
 // managerLevel is the role rank (rolelevel) from which a user counts as the

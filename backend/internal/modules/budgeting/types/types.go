@@ -30,6 +30,8 @@ func PluginSpec() entityplugin.Spec {
 		Uses: []pluginkit.Capability{
 			pluginkit.Capability(plugincaps.CapPurchasingCommitments),
 			pluginkit.Capability(plugincaps.CapCatalogProductReads),
+			// Whoever may approve budgets may go on past one.
+			pluginkit.Capability(plugincaps.CapAuthorization),
 		},
 		Entities: []entityplugin.EntitySpec{
 			{

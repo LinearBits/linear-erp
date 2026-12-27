@@ -5,12 +5,12 @@ import (
 	"fmt"
 	"maps"
 	"strings"
-	"time"
 
 	financedomain "github.com/LinearBits/linear-erp/internal/modules/finance/domain"
 	"github.com/LinearBits/linear-erp/internal/pkg/conv"
 	"github.com/LinearBits/linear-erp/internal/pkg/invoicekind"
 	apperr "github.com/LinearBits/linear-erp/internal/platform/errors"
+	"github.com/LinearBits/linear-erp/internal/platform/logicinvoke"
 	"github.com/LinearBits/linear-erp/internal/platform/plugincaps"
 	"github.com/LinearBits/linear-erp/internal/platform/rolelevel"
 	"github.com/LinearBits/linear-erp/internal/platform/salessettings"
@@ -26,8 +26,8 @@ import (
 //     Sales & CRM: the company default, else Net 30
 //     (salessettings.ResolvePaymentTerms);
 //   - terms it does name must be ones an invoice can fall due by;
-//   - a credit note may only credit an invoice within the company's credit
-//     note window (0 days: no limit).
+//   - a credit note must be one the company's credit note rule allows, or
+//     credit an invoice within its credit note window (checkCreditNote).
 func (s *DefaultService) applySalesInvoiceTerms(ctx context.Context, data map[string]any, kind invoicekind.Kind) error {
 	if kind != invoicekind.Sales && kind != invoicekind.SalesCredit {
 		return nil
@@ -37,7 +37,7 @@ func (s *DefaultService) applySalesInvoiceTerms(ctx context.Context, data map[st
 		return err
 	}
 	if kind == invoicekind.SalesCredit {
-		return s.checkCreditNoteWindow(ctx, resolved.CompanyID, data, s.deps.Now(ctx))
+		return s.checkCreditNote(ctx, resolved.CompanyID, data, kind, false)
 	}
 	terms := strings.TrimSpace(conv.AsString(data["payment_terms"]))
 	own := ownRule(ctx, financedomain.PaymentTermsLogicKey)
@@ -183,50 +183,6 @@ func invoiceTermDays(doc map[string]any) (int, error) {
 	return paymentTermDays(terms)
 }
 
-// checkCreditNoteWindow refuses a credit note for an invoice dated more than
-// the company's credit note window ago.
-func (s *DefaultService) checkCreditNoteWindow(ctx context.Context, companyID string, data map[string]any, now time.Time) error {
-	invoiceID := strings.TrimSpace(conv.AsString(data["credited_invoice_id"]))
-	if invoiceID == "" {
-		return nil
-	}
-	settings, err := salessettings.Load(ctx, s.Repo(), companyID)
-	if err != nil || settings.CreditNoteWindowDays <= 0 {
-		return err
-	}
-	invoice, err := s.Repo().Get(ctx, "Invoice", invoiceID)
-	if err != nil || invoice == nil {
-		// guardCreditedInvoice reports a missing invoice.
-		if apperr.IsNotFound(err) {
-			return nil
-		}
-		return err
-	}
-	dated := parseJournalDate(invoice["invoice_date"])
-	if dated.IsZero() {
-		return nil
-	}
-	today := localAccountingDay(now, s.companyLocation(ctx, companyID))
-	invoiceDay := s.accountingDay(ctx, companyID, dated, true)
-	daysOld := int(today.Sub(invoiceDay).Hours() / 24)
-	if daysOld < 0 {
-		daysOld = 0
-	}
-	if policy := evaluateCreditNotePolicy(ctx, conv.ToFloat64(data["total"]), daysOld, conv.AsString(data["reason"])); policy.usedLogic && !policy.allowed {
-		msg := "credit note is not allowed under company credit-note policy"
-		if policy.reason != "" {
-			msg += " (" + strings.ReplaceAll(policy.reason, "_", " ") + ")"
-		}
-		return apperr.Validation(msg)
-	}
-	if invoiceDay.Before(today.AddDate(0, 0, -settings.CreditNoteWindowDays)) {
-		return apperr.Validation(fmt.Sprintf(
-			"this invoice is more than %d days old; the company takes credit notes within %d days of the invoice (Settings, Sales & CRM)",
-			settings.CreditNoteWindowDays, settings.CreditNoteWindowDays))
-	}
-	return nil
-}
-
 // refuseBlockedInvoiceCustomer refuses issuing a sales invoice to a customer
 // who is blocked or archived. A POS sale's invoice was checked at the till (an
 // offline sale rung up before the block still lands).
@@ -350,10 +306,14 @@ func (s *DefaultService) checkSalesInvoiceCredit(ctx context.Context, doc map[st
 	if settings.CreditLimitAction == salessettings.CreditActionApproval && callerIsSupervisor(ctx) {
 		return nil
 	}
+	refusal := apperr.Validation("This invoice needs a supervisor: " + reason + ". Save it as a draft for a supervisor to issue, or raise a sales order")
 	if settings.CreditLimitAction == salessettings.CreditActionBlock {
-		return apperr.Validation("This invoice cannot be issued: " + reason)
+		refusal = apperr.Validation("This invoice cannot be issued: " + reason)
 	}
-	return apperr.Validation("This invoice needs a supervisor: " + reason + ". Save it as a draft for a supervisor to issue, or raise a sales order")
+	if ruled {
+		return logicinvoke.Refused(ctx, salesCreditCheckLogicKey, refusal)
+	}
+	return refusal
 }
 
 // callerIsSupervisor: the caller's role ranks supervisor or above.

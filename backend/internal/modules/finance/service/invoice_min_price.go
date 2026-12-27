@@ -13,6 +13,7 @@ import (
 	"github.com/LinearBits/linear-erp/internal/pkg/packs"
 	"github.com/LinearBits/linear-erp/internal/platform/docpricing"
 	apperr "github.com/LinearBits/linear-erp/internal/platform/errors"
+	"github.com/LinearBits/linear-erp/internal/platform/logicinvoke"
 	"github.com/LinearBits/linear-erp/internal/platform/tenant"
 )
 
@@ -117,6 +118,6 @@ func (s *DefaultService) checkSalesInvoiceMinPrice(ctx context.Context, doc map[
 	if len(reasons) == 0 {
 		return nil
 	}
-	return apperr.Validation("This invoice needs a supervisor: " + strings.Join(reasons, "; ") +
-		". Save it as a draft for a supervisor to issue, or raise a sales order")
+	return logicinvoke.Refused(ctx, minPriceGuardLogicKey, apperr.Validation("This invoice needs a supervisor: "+strings.Join(reasons, "; ")+
+		". Save it as a draft for a supervisor to issue, or raise a sales order"))
 }

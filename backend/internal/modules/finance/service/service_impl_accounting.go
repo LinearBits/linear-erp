@@ -18,6 +18,7 @@ import (
 	"github.com/LinearBits/linear-erp/internal/platform/db"
 	apperr "github.com/LinearBits/linear-erp/internal/platform/errors"
 	"github.com/LinearBits/linear-erp/internal/platform/logging"
+	"github.com/LinearBits/linear-erp/internal/platform/logicinvoke"
 	"github.com/LinearBits/linear-erp/internal/platform/observability"
 	"github.com/LinearBits/linear-erp/internal/platform/plugincaps"
 	"github.com/LinearBits/linear-erp/internal/platform/tenant"
@@ -163,12 +164,18 @@ func (s *DefaultService) ProcessInvoiceAccounting(
 		}
 
 		budgetWarnings = nil
+		budgetCtx, decisions := logicinvoke.WithDecisions(txCtx)
 		for _, req := range budgetReqs {
-			warnings, err := s.checkBudget(txCtx, req)
+			warnings, err := s.checkBudget(budgetCtx, req)
 			if err != nil {
 				return err
 			}
 			budgetWarnings = append(budgetWarnings, warnings...)
+		}
+		if raw, ok := payloadAfterChecks(lockedInvoices[0]["raw_payload"], decisions.List(), budgetWarnings); ok {
+			if _, err := s.invoices.Repo().Update(txCtx, "Invoice", invoiceID, map[string]any{"raw_payload": raw}); err != nil {
+				return fmt.Errorf("keep the bill's budget check: %w", err)
+			}
 		}
 		// A receipt's bill clears what the receipt accrued less what its other
 		// posted bills cleared. Those are read again here, in the posting

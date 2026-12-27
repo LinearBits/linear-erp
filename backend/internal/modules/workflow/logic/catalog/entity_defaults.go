@@ -41,7 +41,7 @@ var defaultEntityTypes = map[string][]string{
 	"finance.payment_allocation":    {"Payment", "Invoice"},
 	"hr.leave.policy":               {"LeaveRequest", "LeaveType"},
 	"inventory.reorder.policy":      {"Product", "ProductVariant"},
-	"budgeting.overage_policy":      {"Budget", "BudgetLine"},
+	"budgeting.overage_policy":      {"Budget", "BudgetLine", "PurchaseOrder", "Invoice", "Expense"},
 	"inventory.adjustment_policy":   {"StockAdjustment", "StockCount", "StockTransfer"},
 	"scheduling.roster_policy":      {"Schedule", "Shift"},
 	"finance.expense_policy":        {"Expense"},

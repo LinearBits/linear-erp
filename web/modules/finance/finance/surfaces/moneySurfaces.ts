@@ -18,6 +18,7 @@ import {
 } from '../lib/paymentOptions';
 import { heldForApproval } from '../lib/approvalHold';
 import { billItemsField } from '../lib/billItemsField';
+import { budgetField } from '../lib/budgetWarnings';
 import { decideExpense } from '../lib/expenseDecision';
 import { EXPENSE_PRESETS } from '../lib/expensePresets';
 import { billCreditField } from './supplierCreditsSurface';
@@ -302,6 +303,7 @@ export const billsSurface = defineEntitySurface({
     { key: 'supplier_invoice_ref', label: 'Supplier’s reference', type: 'text', column: false },
     billItemsField,
     billCreditField,
+    budgetField,
     { key: 'amount_paid', label: 'Paid', type: 'money', column: false },
     { key: 'tax', label: 'Tax', type: 'money', column: false },
     { key: 'payment_terms', label: 'Terms', type: 'text', column: false },
@@ -511,5 +513,6 @@ export const expensesSurface = defineEntitySurface({
       column: false,
       readOnly: true,
     },
+    budgetField,
   ],
 });

@@ -380,21 +380,21 @@ func (f financeFlow) creditRule() {
 		},
 	})
 	const needs = "This invoice needs a supervisor: "
-	f.says("a large invoice", bill(f.accountant, "sent", 400), "past their credit limit of 100.00 (they owe 90.00): Call before you bill more than 300. Save it as a draft for a supervisor to issue")
-	f.says("a small one of somebody who owes", bill(f.accountant, "sent", 5), needs+"Settle the last invoice first")
+	f.namesRule("a large invoice", bill(f.accountant, "sent", 400), key, "past their credit limit of 100.00 (they owe 90.00): Call before you bill more than 300. Save it as a draft for a supervisor to issue")
+	f.namesRule("a small one of somebody who owes", bill(f.accountant, "sent", 5), key, needs+"Settle the last invoice first")
 	allowed := f.must("past the limit, and the rule approves it", bill(f.accountant, "sent", 200), http.StatusCreated)
 	if row := f.read("Invoice", allowed.data["id"]); !ruledBy(row, key) {
 		f.t.Errorf("the invoice does not name the rule: %v", row["raw_payload"])
 	}
 	draft := f.must("a draft of it", bill(f.accountant, "draft", 400), http.StatusCreated).data["id"]
-	f.says("the accountant issues the draft", f.issue(f.accountant, draft), "Call before you bill more than 300")
+	f.namesRule("the accountant issues the draft", f.issue(f.accountant, draft), key, "Call before you bill more than 300")
 	f.must("a supervisor issues the draft", f.issue(f.as("supervisor"), draft), http.StatusOK)
 
 	f.put(key, rule{
 		reads: []string{"order_total"}, answers: []string{"approved", "limit_remaining", "rejection_reason"},
 		rows: [][]string{{`> available_credit`, `false`, `0`, `"Order exceeds available credit"`}, {``, `true`, `0`, `""`}},
 	})
-	f.says("a cent more than is left", f.invoice(f.accountant, "sent", other, piece(item, 1, 453.94), nil), "Order exceeds available credit")
+	f.namesRule("a cent more than is left", f.invoice(f.accountant, "sent", other, piece(item, 1, 453.94), nil), key, "Order exceeds available credit")
 	f.must("exactly what is left", f.invoice(f.accountant, "sent", other, piece(item, 1, 453.93), nil), http.StatusCreated)
 
 	f.turnOff(key)
@@ -426,11 +426,11 @@ func (f financeFlow) minPriceRule() {
 			{``, ``, ``, `true`, `90`, `""`},
 		},
 	})
-	f.says("above the product's minimum and below the rule's", bill(f.accountant, "sent", guarded, 1, 85), below)
+	f.namesRule("above the product's minimum and below the rule's", bill(f.accountant, "sent", guarded, 1, 85), key, below)
 	f.must("a price for ten", bill(f.accountant, "sent", guarded, 10, 60), http.StatusCreated)
-	f.says("a price with a digit too many", bill(f.accountant, "sent", guarded, 1, 8500), ": check the price. Save it as a draft for a supervisor to issue")
-	f.says("a price the rule does not allow for one", bill(f.accountant, "sent", free, 1, 500), "Drawings go in pairs. Save it as a draft for a supervisor to issue")
-	f.says("a minimum the product does not have", bill(f.accountant, "sent", free, 2, 30), below)
+	f.namesRule("a price with a digit too many", bill(f.accountant, "sent", guarded, 1, 8500), key, ": check the price. Save it as a draft for a supervisor to issue")
+	f.namesRule("a price the rule does not allow for one", bill(f.accountant, "sent", free, 1, 500), key, "Drawings go in pairs. Save it as a draft for a supervisor to issue")
+	f.namesRule("a minimum the product does not have", bill(f.accountant, "sent", free, 2, 30), key, below)
 	draft := f.must("a draft of it", bill(f.accountant, "draft", free, 2, 30), http.StatusCreated).data["id"]
 	f.must("a supervisor issues the draft", f.issue(f.as("supervisor"), draft), http.StatusOK)
 
@@ -439,7 +439,7 @@ func (f financeFlow) minPriceRule() {
 		reads: []string{"final_price"}, answers: []string{"allowed", "reason"},
 		rows: [][]string{{`< min_price`, `false`, `"Not under the minimum"`}, {``, `true`, `""`}},
 	})
-	f.says("three a cent under the minimum", bill(f.accountant, "sent", poster, 3, 1.09), "Not under the minimum")
+	f.namesRule("three a cent under the minimum", bill(f.accountant, "sent", poster, 3, 1.09), key, "Not under the minimum")
 	f.must("three at the minimum", bill(f.accountant, "sent", poster, 3, 1.1), http.StatusCreated)
 
 	f.turnOff(key)
@@ -470,13 +470,13 @@ func (f financeFlow) discountRule() {
 		},
 	})
 	f.must("past the seller's own limit of 15%, and the rule approves it", bill(seller, "sent", 2, 20), http.StatusCreated)
-	f.says("past what it approves", bill(seller, "sent", 2, 40), "covers 40%, and yours is 15%: Ask Mona about a discount like this. Save it as a draft")
-	f.says("within the limit, and the rule holds it on a small sale", bill(seller, "sent", 1, 10), "This invoice needs a manager: Ask Mona about a discount like this. Save it as a draft")
+	f.namesRule("past what it approves", bill(seller, "sent", 2, 40), key, "covers 40%, and yours is 15%: Ask Mona about a discount like this. Save it as a draft")
+	f.namesRule("within the limit, and the rule holds it on a small sale", bill(seller, "sent", 1, 10), key, "This invoice needs a manager: Ask Mona about a discount like this. Save it as a draft")
 	f.must("a discount anybody may give", bill(f.accountant, "sent", 2, 5), http.StatusCreated)
-	f.says("one the accountant may not", bill(f.accountant, "sent", 2, 10), "This invoice needs a manager or administrator whose discount limit covers 10%, and yours is 0%: Ask Mona")
+	f.namesRule("one the accountant may not", bill(f.accountant, "sent", 2, 10), key, "This invoice needs a manager or administrator whose discount limit covers 10%, and yours is 0%: Ask Mona")
 	f.must("one anybody may give whose limit is 25%", bill(f.as("supervisor"), "sent", 2, 10), http.StatusCreated)
 	draft := f.must("a draft of it", bill(f.accountant, "draft", 2, 20), http.StatusCreated).data["id"]
-	f.says("a supervisor's limit covers it, but the rule wants a manager", f.issue(f.as("supervisor"), draft), "This invoice needs a manager: Ask Mona about a discount like this.")
+	f.namesRule("a supervisor's limit covers it, but the rule wants a manager", f.issue(f.as("supervisor"), draft), key, "This invoice needs a manager: Ask Mona about a discount like this.")
 	f.must("a manager issues the draft", f.issue(f.as("manager"), draft), http.StatusOK)
 
 	// A table begun from the platform's says so of every discount, and means
@@ -487,7 +487,7 @@ func (f financeFlow) discountRule() {
 		rows: [][]string{{``, `true`, `false`, `"` + over + `"`}},
 	})
 	f.must("within the seller's limit", bill(seller, "sent", 2, 10), http.StatusCreated)
-	f.says("over it", bill(seller, "sent", 2, 20), "covers 20%, and yours is 15%: "+over)
+	f.namesRule("over it", bill(seller, "sent", 2, 20), key, "covers 20%, and yours is 15%: "+over)
 
 	f.turnOff(key)
 	f.must("nobody asks after the rule", bill(f.accountant, "sent", 2, 40), http.StatusCreated)

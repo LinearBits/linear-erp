@@ -5,6 +5,8 @@ import { localIsoDay } from '@erp/kit/days';
 import { formatList } from '@erp/kit/format';
 import { addAttachment, ATTACHMENT_ACCEPT } from '@erp-platform/api/attachments';
 import { callErpFunction, listEntities, type EntityPage } from '@erp-platform/api/client';
+import { ErpApiError } from '@erp-platform/api/http';
+import { ruleBehind } from '@erp-platform/api/ruleRefusal';
 import { invalidateErpResources, useErpResource } from '@erp-platform/api/useErpResource';
 import { useErpBootstrap, useErpCan } from '@erp/hooks/useErpSession';
 import { LoadFailed } from '@erp/components/CommerceBlocks';
@@ -13,6 +15,7 @@ import { ErpGrid, ErpStack } from '@erp/components/PageKit';
 import { Segments } from '@erp/components/Segments';
 import { Sheet } from '@erp/components/Sheet';
 import { useUnsavedChanges } from '@erp/components/UnsavedChanges';
+import { budgetWarnings } from '../lib/budgetWarnings';
 import { pettyApprovalNeed, type PettyApprovalNeed } from '../lib/pettyApproval';
 import { LEDGER_CACHES } from '../lib/ledgerCaches';
 import { EXPENSE_CATEGORIES } from '../lib/paymentOptions';
@@ -42,6 +45,15 @@ interface BookedExpense {
 }
 
 type FieldKey = 'amount' | 'description' | 'session' | 'tax';
+
+/**
+ * Whether the company's budget rule held the payout back. A manager's approval
+ * did not help, so the next post asks again: somebody who may approve budgets
+ * can give it.
+ */
+function heldByBudgetRule(err: unknown): boolean {
+  return err instanceof ErpApiError && ruleBehind(err.details)?.key === 'budgeting.overage_policy';
+}
 
 /** A fresh idempotency key: `crypto.randomUUID` exists only in secure contexts. */
 function newIdempotencyKey(): string {
@@ -196,6 +208,11 @@ export function DirectExpenseSheet({
     onClose();
   };
 
+  const tellBooked = (booked: BookedExpense, done: string) => {
+    toast.push(done, 'success');
+    for (const warning of budgetWarnings(booked)) toast.push(warning, 'warn');
+  };
+
   /** The money is booked by now: a receipt that fails to be kept says so and changes nothing else. */
   const keepReceipts = async (booked: BookedExpense, key: string) => {
     const id = booked?.expense?.id;
@@ -239,6 +256,9 @@ export function DirectExpenseSheet({
     setBusy(true);
     setError(null);
     setFieldError(null);
+    // The files follow once the expense is booked; the company's expense policy
+    // may ask for a receipt before that.
+    const receiptAtHand = receipts.length > 0 ? { has_receipt: true } : {};
     try {
       if (mode === 'paid') {
         const details = {
@@ -255,9 +275,10 @@ export function DirectExpenseSheet({
         const key = keyFor(details);
         const booked = await callErpFunction<BookedExpense>('recordPaidExpense', {
           ...details,
+          ...receiptAtHand,
           idempotency_key: key,
         });
-        toast.push('Paid expense booked to the ledger.', 'success');
+        tellBooked(booked, 'Paid expense booked to the ledger.');
         await keepReceipts(booked, key);
       } else {
         const details = {
@@ -275,10 +296,11 @@ export function DirectExpenseSheet({
         const key = keyFor(details);
         const booked = await callErpFunction<BookedExpense>('recordPettyCashExpense', {
           ...details,
+          ...receiptAtHand,
           idempotency_key: key,
           ...(token ? { approval_token: token } : {}),
         });
-        toast.push('Petty cash payout recorded.', 'success');
+        tellBooked(booked, 'Petty cash payout recorded.');
         await keepReceipts(booked, key);
       }
       attempt.current = null;
@@ -298,6 +320,10 @@ export function DirectExpenseSheet({
       if (wanted?.refused) dropApproval();
       if (wanted) setAsked({ need: wanted, amount, sessionId });
       else {
+        if (heldByBudgetRule(err)) {
+          setAsked(null);
+          dropApproval();
+        }
         setError(
           err instanceof Error && err.message ? err.message : 'Could not record the expense.',
         );

@@ -122,18 +122,22 @@ export function categoryTotals(
     .sort((a, b) => b.amount - a.amount || a.category.localeCompare(b.category));
 }
 
-/** Receipt files kept on an expense (`raw_payload.receipt_urls`, an array or JSON text). */
-export function receiptUrls(record: Readonly<Record<string, unknown>> | undefined): string[] {
-  let payload: unknown = record?.['raw_payload'];
+/** What a record keeps in `raw_payload`, which comes as an object or as JSON text. */
+export function rawPayload(record: object | undefined): Readonly<Record<string, unknown>> {
+  let payload: unknown = (record as Readonly<Record<string, unknown>> | undefined)?.['raw_payload'];
   if (typeof payload === 'string') {
     try {
       payload = JSON.parse(payload);
     } catch {
-      return [];
+      return {};
     }
   }
-  if (!payload || typeof payload !== 'object') return [];
-  const urls = (payload as Record<string, unknown>)['receipt_urls'];
+  return payload && typeof payload === 'object' ? (payload as Record<string, unknown>) : {};
+}
+
+/** Receipt files kept on an expense (`raw_payload.receipt_urls`). */
+export function receiptUrls(record: Readonly<Record<string, unknown>> | undefined): string[] {
+  const urls = rawPayload(record)['receipt_urls'];
   if (!Array.isArray(urls)) return [];
   return urls.filter(
     (u): u is string => typeof u === 'string' && /^(https?:\/\/|\/(?!\/))/i.test(u.trim()),

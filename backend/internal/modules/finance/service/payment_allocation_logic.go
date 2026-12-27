@@ -20,10 +20,17 @@ const (
 	allocSmallestFirst  = "smallest_first"
 )
 
-// allocationPlan is how a posted payment is applied to the party's open
-// invoices or bills: the order they are settled in and whether the payment
-// may part-pay an item it cannot settle in full (else that item is skipped
-// and the money stays unapplied, a credit on the account).
+// What is put against the open items, as finance.payment_allocation is told.
+const (
+	allocSourcePayment    = "payment"
+	allocSourceCreditNote = "credit_note"
+	allocSourceReturn     = "return"
+)
+
+// allocationPlan is how a posted payment or credit is applied to the party's
+// open invoices or bills: the order they are settled in and whether it may
+// part-pay an item it cannot settle in full (else that item is skipped and the
+// money stays unapplied, a credit on the account).
 type allocationPlan struct {
 	strategy     string
 	allowPartial bool
@@ -33,20 +40,30 @@ type allocationPlan struct {
 // rule: oldest due first, part-paying the last item the money reaches.
 var defaultAllocationPlan = allocationPlan{strategy: allocOldestDueFirst, allowPartial: true}
 
+// allocationSource is the payment or credit the rule is asked about.
+type allocationSource struct {
+	kind      string
+	partyType string
+	amount    float64
+	currency  string
+	method    string
+}
+
 // paymentAllocationPlan asks the company's finance.payment_allocation rule
-// how to apply payment to the party's open items. The decision is recorded
-// on the collector of ctx (logicinvoke.WithDecisions) like any other rule's;
-// an unpublished or failing rule leaves the default plan.
-func paymentAllocationPlan(ctx context.Context, payment map[string]any, partyType string, open []map[string]any) allocationPlan {
+// how to apply a payment or credit to the party's open items. The decision is
+// recorded on the collector of ctx (logicinvoke.WithDecisions) like any other
+// rule's; an unpublished or failing rule leaves the default plan.
+func paymentAllocationPlan(ctx context.Context, from allocationSource, open []map[string]any) allocationPlan {
 	openTotal := 0.0
 	for _, inv := range open {
 		openTotal += conv.ToFloat64(inv["balance_due"])
 	}
 	r, ok := logicinvoke.ResolveOptional(ctx, financePaymentAllocationLogicKey, map[string]any{
-		"party_type":     partyType,
-		"payment_amount": conv.ToFloat64(payment["amount"]),
-		"currency":       crud.Stringify(payment["currency"]),
-		"payment_method": crud.Stringify(payment["payment_method"]),
+		"source":         from.kind,
+		"party_type":     from.partyType,
+		"payment_amount": from.amount,
+		"currency":       from.currency,
+		"payment_method": from.method,
 		"open_items":     len(open),
 		"open_total":     openTotal,
 	})
@@ -54,6 +71,15 @@ func paymentAllocationPlan(ctx context.Context, payment map[string]any, partyTyp
 		return defaultAllocationPlan
 	}
 	return allocationPlanFromOutput(r.Output)
+}
+
+// creditAllocationPlan is paymentAllocationPlan for a credit note or a return,
+// which only a rule of the company's own decides on.
+func creditAllocationPlan(ctx context.Context, from allocationSource, open []map[string]any) allocationPlan {
+	if len(open) == 0 || !ownRule(ctx, financePaymentAllocationLogicKey) {
+		return defaultAllocationPlan
+	}
+	return paymentAllocationPlan(ctx, from, open)
 }
 
 // allocationPlanFromOutput reads a plan from what the rule answered; an
@@ -71,7 +97,7 @@ func allocationPlanFromOutput(out map[string]any) allocationPlan {
 }
 
 // skips reports whether the plan leaves an item with due open because what
-// is left of the payment cannot settle it in full.
+// is left of the payment or credit cannot settle it in full.
 func (p allocationPlan) skips(due, remaining float64) bool {
 	return !p.allowPartial && due > remaining
 }

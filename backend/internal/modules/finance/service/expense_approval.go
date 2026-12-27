@@ -9,6 +9,7 @@ import (
 	"github.com/LinearBits/linear-erp/internal/domain/events"
 	"github.com/LinearBits/linear-erp/internal/modules/finance/types" //nolint:depguard
 	"github.com/LinearBits/linear-erp/internal/pkg/conv"
+	"github.com/LinearBits/linear-erp/internal/platform/approvalchain"
 	"github.com/LinearBits/linear-erp/internal/platform/crud"
 	"github.com/LinearBits/linear-erp/internal/platform/db"
 	apperr "github.com/LinearBits/linear-erp/internal/platform/errors"
@@ -149,26 +150,11 @@ func (s *DefaultService) SubmitExpenseForApproval(
 	}
 
 	amount := expenseAmount(expense)
-
-	// Authorization decision: always derive the requester role from the
-	// authenticated context, never from the request, otherwise a low-privilege
-	// user could self-grant auto-approval.
-	requesterRole := resolved.Role
-	if requesterRole == "" {
-		if scope := tenant.FromContext(ctx); scope.Role != "" {
-			requesterRole = scope.Role
-		}
-	}
-
 	category := crud.Stringify(expense["category"])
-	var approval map[string]any
 	var updated map[string]any
-	var budgetWarnings []string
-	var policyOutcome expensePolicyResult
+	var routed expenseRoute
 	status := "pending"
 	txErr := s.withTx(ctx, func(txCtx context.Context, _ db.Tx) error {
-		budgetWarnings = nil
-		policyOutcome = expensePolicyResult{}
 		// Re-check under a row lock: a concurrent submit/approve between the
 		// read above and this write must not reset an approved expense.
 		lockedRows, _, lockErr := s.Repo().ListForUpdate(txCtx, "Expense", map[string]any{
@@ -195,32 +181,13 @@ func (s *DefaultService) SubmitExpenseForApproval(
 		if err != nil {
 			return err
 		}
-		policyAmount := amount
-		if converted, convErr := s.approvalAmount(txCtx, resolved.TenantID, resolved.CompanyID,
-			crud.Stringify(expense["currency"]), amount, conv.ToFloat64(expense["exchange_rate"]), "expense"); convErr == nil {
-			policyAmount = converted
-		}
 		txCtx, decisions := logicinvoke.WithDecisions(txCtx)
-		var policyErr error
-		hasReceipt, err := s.expenseHasReceipt(txCtx, resolved.TenantID, resolved.CompanyID, expense)
+		routed, err = s.routeExpense(txCtx, resolved, expenseID, expense)
 		if err != nil {
 			return err
 		}
-		policyOutcome, policyErr = evaluateExpensePolicy(txCtx, expense, hasReceipt, policyAmount, category, requesterRole)
-		if policyErr != nil {
-			return policyErr
-		}
-		if policyOutcome.autoApprove && (!policyOutcome.requiresReceipt || hasReceipt) {
-			approval = map[string]any{"status": "approved", "auto_approved": true}
-		} else {
-			approval, err = route.SubmitEntityApproval(txCtx, s.Repo(), "expense", expenseID, expenseReference(expense), policyAmount, requesterRole,
-				crud.Stringify(expense["created_by_id"]))
-			if err != nil {
-				return err
-			}
-		}
 		status = "pending"
-		if approvalStatus := strings.ToLower(strings.TrimSpace(crud.Stringify(approval["status"]))); approvalStatus == "approved" {
+		if approvalStatus := strings.ToLower(strings.TrimSpace(crud.Stringify(routed.approval["status"]))); approvalStatus == "approved" {
 			status = "approved"
 		}
 		// A resubmitted expense no longer carries the previous rejection. An
@@ -232,7 +199,7 @@ func (s *DefaultService) SubmitExpenseForApproval(
 		if supplierName != "" {
 			patch["supplier_name"] = supplierName
 		}
-		if raw, ok := logicinvoke.PayloadWithDecisions(expense["raw_payload"], decisions.List()); ok {
+		if raw, ok := payloadAfterChecks(expense["raw_payload"], decisions.List(), routed.budgetWarnings); ok {
 			patch["raw_payload"] = raw
 		}
 		updated, err = s.Repo().Update(txCtx, "Expense", expenseID, patch)
@@ -247,7 +214,7 @@ func (s *DefaultService) SubmitExpenseForApproval(
 			return err
 		}
 		if status == "approved" {
-			updated, budgetWarnings, err = s.finalizeExpenseApproval(txCtx, resolved, expenseID, expense, updated)
+			updated, err = s.finalizeExpenseApproval(txCtx, resolved, expenseID, expense, updated)
 			return err
 		}
 		return nil
@@ -256,21 +223,96 @@ func (s *DefaultService) SubmitExpenseForApproval(
 		return nil, txErr
 	}
 
-	usedLogic := policyOutcome.usedLogic
-	if v, ok := approval["used_logic"].(bool); ok && v {
+	usedLogic := routed.policy.usedLogic
+	if v, ok := routed.approval["used_logic"].(bool); ok && v {
 		usedLogic = true
 	}
 
 	out := map[string]any{
 		"expense":    updated,
-		"approval":   approval,
+		"approval":   routed.approval,
 		"status":     status,
 		"used_logic": usedLogic,
 	}
-	if len(budgetWarnings) > 0 {
-		out["budget_warnings"] = budgetWarnings
+	if len(routed.budgetWarnings) > 0 {
+		out["budget_warnings"] = routed.budgetWarnings
 	}
 	return out, nil
+}
+
+// expenseRoute is where a submitted expense goes: what its policy says, and who
+// approves it, or that nobody has to.
+type expenseRoute struct {
+	policy         expensePolicyResult
+	approval       map[string]any
+	budgetWarnings []string
+}
+
+// routeExpense asks the company's expense policy about a submitted expense and,
+// unless that approves it, its approval chain or rule. One that nobody has to
+// approve is then held against its budget. Where the budget rule wants an
+// approval its claimant may not give, the company administrators are asked for
+// it and the expense waits for them.
+func (s *DefaultService) routeExpense(ctx context.Context, resolved tenant.ResolvedScope, expenseID string, expense map[string]any) (expenseRoute, error) {
+	var out expenseRoute
+	base, err := s.companyBaseCurrency(ctx, resolved.TenantID, resolved.CompanyID)
+	if err != nil {
+		return out, err
+	}
+	amount, err := s.approvalAmount(ctx, resolved.TenantID, resolved.CompanyID,
+		crud.Stringify(expense["currency"]), expenseAmount(expense), conv.ToFloat64(expense["exchange_rate"]), "The expense")
+	if err != nil {
+		return out, err
+	}
+	hasReceipt, err := s.expenseHasReceipt(ctx, resolved.TenantID, resolved.CompanyID, expense)
+	if err != nil {
+		return out, err
+	}
+	role := requesterRole(ctx, resolved)
+	out.policy, err = evaluateExpensePolicy(ctx, base, hasReceipt, amount, crud.Stringify(expense["category"]), role)
+	if err != nil {
+		return out, err
+	}
+	if err := out.policy.requireReceipt(ctx, hasReceipt); err != nil {
+		return out, err
+	}
+	reference, claimant := expenseReference(expense)+out.policy.because(), crud.Stringify(expense["created_by_id"])
+	if out.policy.autoApprove && (!out.policy.requiresReceipt || hasReceipt) {
+		out.approval = map[string]any{"status": "approved", "auto_approved": true}
+	} else {
+		out.approval, err = route.SubmitEntityApproval(ctx, s.Repo(), "expense", expenseID, reference, amount, role, claimant)
+		if err != nil || !strings.EqualFold(crud.Stringify(out.approval["status"]), "approved") {
+			return out, err
+		}
+	}
+	check := s.expenseBudgetRequest(ctx, resolved.TenantID, resolved.CompanyID, expenseID, expense)
+	check.MayWait = true
+	budget, err := s.askBudget(ctx, check)
+	if err != nil {
+		return out, err
+	}
+	out.budgetWarnings = budget.Warnings
+	if !budget.NeedsApproval {
+		return out, nil
+	}
+	request, err := approvalchain.Open(ctx, s.Repo(), budgetApprovers, approvalchain.RecordExpense, expenseID, reference, amount,
+		[]string{tenant.FromContext(ctx).UserID, claimant}, time.Now())
+	if err != nil {
+		return out, err
+	}
+	out.approval = map[string]any{
+		"status": "pending", "approval_workflow": request, "approver_chain": request["required_approvers"], "used_logic": true,
+	}
+	return out, nil
+}
+
+// budgetApprovers sends an expense that the company's budget rule wants
+// approved to those who may approve budgets.
+var budgetApprovers = approvalchain.Chain{
+	ID: "rule:" + budgetOverageLogicKey, Name: "Budget rule", RecordType: approvalchain.RecordExpense, Active: true,
+	Stages: []approvalchain.Stage{{
+		Name: "Budget", Approver: approvalchain.Approver{Type: approvalchain.ApproverRole, Role: approvalchain.RoleCompanyAdmin}, RequiredApprovals: 1,
+	}},
 }
 
 // accrueApprovedExpense books an approved expense (Dr expense / Cr employee

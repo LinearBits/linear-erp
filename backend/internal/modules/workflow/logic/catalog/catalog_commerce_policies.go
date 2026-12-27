@@ -156,7 +156,7 @@ func CommercePolicyLogicCatalog() []Entry {
 		{
 			Key:            "finance.credit_note_policy",
 			Title:          "Credit note policy",
-			Description:    "Enforce credit-note window limits, high-value approvals, and auto-approval rules by credit amount, invoice age, and role.",
+			Description:    "Whether a customer may be given a credit note and who may issue it, by its amount, the age of the invoice, the reason and the role of who asks. One it neither approves by itself nor sends to a supervisor keeps to the credit note window in Settings. A supplier's credit notes are asked about only when the rule names vendor.",
 			Module:         "finance",
 			Kind:           "logic",
 			Representation: "table",
@@ -164,20 +164,24 @@ func CommercePolicyLogicCatalog() []Entry {
   "type": "object",
   "required": ["credit_amount", "days_since_invoice"],
   "properties": {
-    "credit_amount": { "type": "number", "minimum": 0 },
-    "days_since_invoice": { "type": "number", "minimum": 0 },
+    "party_type": { "type": "string", "description": "Who gives or gets the credit: customer, or vendor for a supplier's credit note", "examples": ["customer", "vendor"] },
+    "credit_amount": { "type": "number", "minimum": 0, "description": "What the credit note comes to, with tax, in its own currency" },
+    "currency": { "type": "string", "description": "Its own currency, in capitals: EUR" },
+    "base_amount": { "type": "number", "minimum": 0, "description": "What it comes to in the company's currency. Empty when there is no exchange rate for it yet" },
+    "names_invoice": { "type": "boolean", "description": "It says which invoice it is for. One that does not has no age to go by" },
+    "days_since_invoice": { "type": "number", "minimum": 0, "description": "Days since the date of the invoice it is for, 0 when it names none" },
     "requester_role": { "type": "string" },
-    "reason": { "type": "string" }
+    "reason": { "type": "string", "description": "The reason written on the credit note, in small letters", "examples": ["damaged goods", "wrong price"] }
   }
 }`),
 			OutputSchema: json.RawMessage(`{
   "type": "object",
   "required": ["allowed", "requires_approval"],
   "properties": {
-    "allowed": { "type": "boolean" },
-    "requires_approval": { "type": "boolean" },
-    "auto_approve": { "type": "boolean" },
-    "reason": { "type": "string" }
+    "allowed": { "type": "boolean", "description": "False refuses the credit note, a draft too" },
+    "requires_approval": { "type": "boolean", "description": "True when only a supervisor or above may issue it. Others save it as a draft" },
+    "auto_approve": { "type": "boolean", "description": "True when anybody who may issue credit notes issues it, also past the credit note window in Settings" },
+    "reason": { "type": "string", "description": "Shown to the person who asked" }
   }
 }`),
 		},

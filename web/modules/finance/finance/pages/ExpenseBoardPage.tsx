@@ -40,6 +40,7 @@ import { RefreshButton } from '@erp/components/RefreshButton';
 import { BreakdownList, StatTile } from '@erp/components/charts/StatParts';
 import { useViewMode } from '@erp/hooks/useScreenPref';
 import { expenseCategoryLabel as categoryLabel } from '../lib/paymentOptions';
+import { budgetWarnings } from '../lib/budgetWarnings';
 import { decideExpense } from '../lib/expenseDecision';
 import { categoryTotals, expenseMove, readExpenses, type ExpenseRow } from '../lib/expenses';
 import { expensesSurface } from '../surfaces/moneySurfaces';
@@ -191,19 +192,24 @@ export default function ExpenseBoardPage() {
     setBusy(true);
     setError(null);
     try {
+      let answer: unknown;
       if (move.fn === 'approveExpense' || move.fn === 'rejectExpense') {
         const record = recordsById.get(item.id);
-        await decideExpense(
+        answer = await decideExpense(
           item.id,
           move.fn === 'approveExpense' ? 'approved' : 'rejected',
           why,
           record ? pendingApprovalOf(record) : null,
         );
       } else {
-        await callErpFunction(move.fn, { expense_id: item.id, ...(why ? { reason: why } : {}) });
+        answer = await callErpFunction(move.fn, {
+          expense_id: item.id,
+          ...(why ? { reason: why } : {}),
+        });
       }
       for (const prefix of EXPENSE_INVALIDATES) invalidateErpResources(prefix);
       toast.push(move.done, 'success');
+      for (const warning of budgetWarnings(answer)) toast.push(warning, 'warn');
       return true;
     } catch (err) {
       setError(err instanceof Error && err.message ? err.message : 'The expense did not move.');

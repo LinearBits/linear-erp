@@ -43,7 +43,7 @@
             "outAllowed": "true",
             "outReqReceipt": "true",
             "outAuto": "false",
-            "outReason": "\"receipt_recommended\""
+            "outReason": "\"receipt_required\""
           },
           {
             "_id": "rule-default-allow",

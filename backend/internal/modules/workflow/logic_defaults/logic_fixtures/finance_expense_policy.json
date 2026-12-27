@@ -29,7 +29,7 @@
     "expected": {
       "allowed": true,
       "requires_receipt": true,
-      "reason": "receipt_recommended"
+      "reason": "receipt_required"
     }
   },
   {

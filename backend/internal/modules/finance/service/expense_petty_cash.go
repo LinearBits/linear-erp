@@ -26,8 +26,9 @@ import (
 // Cr cash on hand) and the drawer pay-out. The drawer must be the caller's own
 // open session (enforced by the POS drawer), and the payout is approved by
 // someone who may approve expenses: the caller, or another user through a
-// single-use approval token bound to the session and amount. A retry with the
-// same idempotency_key returns the first recording.
+// single-use approval token bound to the session and amount. The company's own
+// expense policy may refuse it. A retry with the same idempotency_key returns
+// the first recording.
 func (s *DefaultService) RecordPettyCashExpense(ctx context.Context, req types.RecordPettyCashExpenseRequest) (map[string]any, error) {
 	ctx, span := observability.StartServiceSpan(ctx, "service.DefaultService.RecordPettyCashExpense")
 	defer span.End()
@@ -105,11 +106,6 @@ func (s *DefaultService) RecordPettyCashExpense(ctx context.Context, req types.R
 		if registerID == "" {
 			return apperr.Validation("the POS session has no register to pay the cash from")
 		}
-		approver, err := s.approvePettyCash(txCtx, resolved, sessionID, strings.TrimSpace(req.ApprovalToken), amount, decimals)
-		if err != nil {
-			return err
-		}
-
 		expense := map[string]any{
 			"id":           expenseID,
 			"tenant_id":    resolved.TenantID,
@@ -119,7 +115,6 @@ func (s *DefaultService) RecordPettyCashExpense(ctx context.Context, req types.R
 			"description":  description,
 			"expense_date": now,
 			"status":       "paid",
-			"approved_by":  approver,
 			"paid_at":      now,
 			"paid_by":      crud.Stringify(sess["cashier_id"]),
 			"tax_amount":   money.Round(req.TaxAmount, decimals),
@@ -129,6 +124,16 @@ func (s *DefaultService) RecordPettyCashExpense(ctx context.Context, req types.R
 			},
 		}
 		setExpenseSupplier(expense, supplierID, supplierName)
+		// The company's own policy first: nobody is asked to approve a payout
+		// that it refuses.
+		if err := s.checkPaidExpensePolicy(txCtx, resolved, expense, req.HasReceipt || strings.TrimSpace(req.ReferenceNumber) != ""); err != nil {
+			return err
+		}
+		approver, err := s.approvePettyCash(txCtx, resolved, sessionID, strings.TrimSpace(req.ApprovalToken), amount, decimals)
+		if err != nil {
+			return err
+		}
+		expense["approved_by"] = approver
 		created, warnings, err := s.bookPaidExpense(txCtx, resolved, expense, description, types.TransactionLedger{
 			AccountType: "cash", Credit: amount, Notes: "Paid from the POS drawer for " + expenseReference(expense),
 		})
