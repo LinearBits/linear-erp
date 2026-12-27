@@ -29,7 +29,11 @@ func (s *Service) RecordSkippedERPTrigger(ctx context.Context, workflowID string
 }
 
 func (s *Service) ListExecutions(ctx context.Context, filter wftypes.ExecutionListFilter) (wftypes.ExecutionPage, error) {
-	return s.workflowSvc().ListExecutions(ctx, filter)
+	page, err := s.workflowSvc().ListExecutions(ctx, filter)
+	if err == nil {
+		nameRunsForReader(ctx, page.Executions)
+	}
+	return page, err
 }
 
 // GetExecution reads one run for the caller of ctx: step data the caller's own

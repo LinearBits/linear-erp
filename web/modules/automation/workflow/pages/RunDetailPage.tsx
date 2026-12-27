@@ -373,7 +373,9 @@ export default function RunDetailPage() {
           {run.parameters ? (
             <JsonBlock label="What the run started with" value={run.parameters} />
           ) : (
-            <p className={cn(chromeText.xs, 'm-0 text-ink3')}>It started with nothing.</p>
+            <p className={cn(chromeText.xs, 'm-0 text-ink3')}>
+              {run.entityId ? 'It started with this record only.' : 'It started with no data.'}
+            </p>
           )}
         </ErpSection>
       </ErpStack>

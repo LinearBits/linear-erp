@@ -106,6 +106,19 @@ describe('texts', () => {
     ]);
   });
 
+  it('offers ids after what people can read', () => {
+    const offered = textChoices({
+      ...VALUES,
+      results: [],
+      fields: [
+        { name: 'id', label: 'ID', kind: 'text' },
+        { name: 'customer_id', label: 'Customer', kind: 'record', record: 'Customer' },
+        { name: 'total', label: 'Total', kind: 'number' },
+      ],
+    }).map((choice) => choice.label);
+    expect(offered.slice(0, 4)).toEqual(['Name or number', 'Total', 'ID', 'Customer (id)']);
+  });
+
   it('reads a text with the names of its fields', () => {
     expect(
       textParts(

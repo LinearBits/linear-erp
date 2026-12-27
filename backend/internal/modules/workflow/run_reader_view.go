@@ -8,6 +8,7 @@ import (
 	wftypes "github.com/LinearBits/linear-erp/internal/modules/workflow/types"
 	"github.com/LinearBits/linear-erp/internal/platform/entitypolicy"
 	"github.com/LinearBits/linear-erp/internal/platform/plugincaps"
+	"github.com/LinearBits/linear-erp/internal/platform/recordfields"
 	"github.com/LinearBits/linear-erp/internal/platform/tenant"
 )
 
@@ -74,6 +75,7 @@ func showRunToReader(ctx context.Context, run *wftypes.WorkflowExecution) {
 			step.Inputs, step.Outputs, step.Items = nil, nil, nil
 		}
 		run.Parameters = nil
+		run.EntityName = ""
 		run.DataHidden = runDataHiddenRecord
 		run.DataHiddenReason = fmt.Sprintf("You are not allowed to view %s records, so what the steps of this run received and produced is not shown.", right.on(run.EntityType))
 		return
@@ -109,6 +111,35 @@ func showRunToReader(ctx context.Context, run *wftypes.WorkflowExecution) {
 	if changed {
 		run.DataHidden = runDataHiddenPay
 		run.DataHiddenReason = "Pay, bank and tax fields are left out of this run's step data: you do not hold the permissions to view them."
+	}
+}
+
+// nameRunsForReader leaves out the names of records that the caller of ctx may
+// not view. A context without a user or a role is the server itself.
+func nameRunsForReader(ctx context.Context, runs []wftypes.WorkflowExecution) {
+	scope := tenant.FromContext(ctx)
+	if scope.UserID == "" && scope.Role == "" {
+		return
+	}
+	hidden := map[string]bool{}
+	for i := range runs {
+		run := &runs[i]
+		if run.EntityName == "" {
+			continue
+		}
+		hide, asked := hidden[run.EntityType]
+		if !asked {
+			right := viewRightOf(run.EntityType, run.EntityID, nil)
+			hide = !right.none() && !right.heldBy(ctx)
+			if _, announced := recordfields.AnnouncedFields(run.EntityType); announced && right.none() {
+				// Seen by whoever sees the record it hangs on, which a list does not know.
+				hide = true
+			}
+			hidden[run.EntityType] = hide
+		}
+		if hide {
+			run.EntityName = ""
+		}
 	}
 }
 

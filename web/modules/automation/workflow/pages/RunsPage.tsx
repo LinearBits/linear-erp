@@ -15,7 +15,6 @@ import { RefreshButton } from '@erp/components/RefreshButton';
 import { ScrollFade } from '@erp/components/ScrollFade';
 import { Segments } from '@erp/components/Segments';
 import { useErpResource } from '@erp-platform/api/useErpResource';
-import { useErpCan } from '@erp/hooks/useErpSession';
 import { useQueryParam } from '@erp/hooks/useQueryParam';
 import { erpModulePath } from '@erp/erpPaths';
 import { recordTypeOfWorkflow } from '../lib/recordTags';
@@ -51,7 +50,6 @@ const NO_RUNS: readonly WorkflowRun[] = [];
 /** `/erp/workflow/executions`: every run of the workspace's workflows, newest first. */
 export default function RunsPage() {
   const navigate = useNavigate();
-  const mayTurnOn = useErpCan()('workflows:edit');
   const [status, setStatus] = useQueryParam<RunStatusTab>('status', '', { allowed: STATUSES });
   const [workflowId, setWorkflowId] = useQueryParam('workflow', '');
   const [entityType, setEntityType] = useQueryParam('record', '');
@@ -276,7 +274,7 @@ export default function RunsPage() {
               {firstVisit ? (
                 <EmptyStatePresentational
                   icon={ActivityIcon}
-                  title={mayTurnOn ? 'Turn on a workflow to see its runs' : 'No runs yet'}
+                  title="No runs yet"
                   description={`A run appears here each time a workflow that is on starts: when a record changes, at a set time, or when somebody starts it.${includeTest ? '' : ' Test runs show with “Include test runs”.'}`}
                 >
                   <TextLink to={erpModulePath('workflow')}>Go to workflows</TextLink>

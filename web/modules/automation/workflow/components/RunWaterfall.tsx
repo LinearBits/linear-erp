@@ -16,9 +16,8 @@ export function RunWaterfall({ waterfall }: { readonly waterfall: Waterfall }) {
   const total = formatDuration(waterfall.totalMs) || '0 s';
   return (
     <figure className="m-0 flex flex-col gap-1.5">
-      <figcaption className={cn(chromeText.xs, 'flex justify-between text-ink3')}>
-        <span>Start</span>
-        <span>{`${total} in all`}</span>
+      <figcaption className={cn(chromeText.xs, 'text-end text-ink3')}>
+        {`${total} in all`}
       </figcaption>
       <ol aria-label="When each step ran" className="flex flex-col gap-1">
         {waterfall.bars.map((bar) => {

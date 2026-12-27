@@ -116,8 +116,12 @@ func readRunRecord(ctx context.Context, env *nodes.Env) {
 		return
 	}
 	env.Record = record
+	nameRunRecord(env, record)
+}
+
+func nameRunRecord(env *nodes.Env, record map[string]any) {
 	if name := erp.RecordName(record); name != "" {
-		env.Parameters[RunRecordNameParam] = name
+		env.Parameters = mergeParameters(env.Parameters, map[string]any{RunRecordNameParam: name})
 	}
 }
 

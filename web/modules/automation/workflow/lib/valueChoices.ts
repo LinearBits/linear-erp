@@ -76,6 +76,15 @@ export function fits(
 const inText = (field: FieldChoice, words: string): string =>
   field.kind === 'record' ? `${words} (id)` : words;
 
+const isId = (field: FieldChoice): boolean =>
+  field.kind === 'record' || /(?:^|\.)id$/.test(field.name);
+
+/** A text is for people: ids come after what they can read. */
+const idsLast = (fields: readonly FieldChoice[]): readonly FieldChoice[] => [
+  ...fields.filter((field) => !isId(field)),
+  ...fields.filter(isId),
+];
+
 /** Every field of the record and of earlier steps that can stand for `target`, as template text. */
 export function valueChoices(
   { recordType, fields, results }: ReadableValues,
@@ -85,12 +94,13 @@ export function valueChoices(
     Boolean(type) && target?.kind === 'record' && sameRecordType(target.record ?? '', type);
   const labelOf = (field: FieldChoice) =>
     target?.kind === 'text' ? inText(field, field.label) : field.label;
+  const inOrder = target?.kind === 'text' ? idsLast : (list: readonly FieldChoice[]) => list;
   const own = recordTitle(recordType);
   return [
     ...(itself(recordType)
       ? [{ value: '{{entity.id}}', label: `This ${entityNoun(recordType)}`, group: own }]
       : []),
-    ...fields
+    ...inOrder(fields)
       .filter((field) => fits(field, target) && !(itself(recordType) && field.name === 'id'))
       .map((field) => ({
         value: String(writeStepValue({ from: 'field', field: field.name })),
@@ -107,7 +117,7 @@ export function valueChoices(
             },
           ]
         : []),
-      ...step.fields
+      ...inOrder(step.fields)
         .filter(
           (field) =>
             fits(field, target) && !(itself(step.recordType) && field.name === 'record.id'),

@@ -103,7 +103,7 @@ export function DesignerCanvas({
               </Panel>
             )}
             {testRun.runId && (
-              <Panel position="top-center" className="pointer-events-none">
+              <Panel position="top-center" className="pointer-events-none !mt-14">
                 <TestRunPanel
                   run={testRun.run}
                   error={testRun.error}

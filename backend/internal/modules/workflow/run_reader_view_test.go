@@ -35,7 +35,7 @@ func payAuthz(t *testing.T) policyAuthz {
 
 func payRun() *wftypes.WorkflowExecution {
 	return &wftypes.WorkflowExecution{
-		ID: "run-1", EntityType: probeEntity, EntityID: "p1",
+		ID: "run-1", EntityType: probeEntity, EntityID: "p1", EntityName: "Mona, December",
 		Parameters: map[string]any{"salary": 9000, "note": "kept"},
 		Definition: &wftypes.WorkflowGraph{Nodes: []wftypes.Node{
 			{ID: "find", Type: "erp-find-entity", Inputs: []wftypes.Parameter{{Name: "entityType", Value: "Employee"}}},
@@ -57,13 +57,44 @@ func TestShowRunToReader_HidesStepDataOfARecordTheReaderMayNotView(t *testing.T)
 	if run.DataHidden != runDataHiddenRecord || !strings.Contains(run.DataHiddenReason, probeEntity) {
 		t.Fatalf("the run must say its data is hidden and why, got %q %q", run.DataHidden, run.DataHiddenReason)
 	}
-	if run.Parameters != nil {
-		t.Fatalf("parameters must be withheld, got %v", run.Parameters)
+	if run.Parameters != nil || run.EntityName != "" {
+		t.Fatalf("parameters and the record's name must be withheld, got %v %q", run.Parameters, run.EntityName)
 	}
 	for _, step := range run.NodeExecutions {
 		if step.Inputs != nil || step.Outputs != nil || step.Items != nil || step.Status != "completed" {
 			t.Fatalf("step %s must keep its status and lose its data, got %#v", step.NodeID, step)
 		}
+	}
+}
+
+// The run list names a record only for somebody who may view it. An attachment
+// is seen by whoever sees the record it hangs on, which the list does not know.
+func TestNameRunsForReader_LeavesOutNamesOfRecordsTheReaderMayNotView(t *testing.T) {
+	usePolicyAuthz(t, payAuthz(t))
+	runs := func() []wftypes.WorkflowExecution {
+		return []wftypes.WorkflowExecution{
+			{ID: "1", EntityType: probeEntity, EntityID: "a", EntityName: "Mona"},
+			{ID: "2", EntityType: probeEntity, EntityID: "b", EntityName: "Omar"},
+			{ID: "3", EntityType: "Attachment", EntityID: "c", EntityName: "contract.pdf"},
+			{ID: "4"},
+		}
+	}
+	names := func(ctx context.Context) string {
+		listed := runs()
+		nameRunsForReader(ctx, listed)
+		var out []string
+		for _, run := range listed {
+			out = append(out, run.EntityName)
+		}
+		return strings.Join(out, ",")
+	}
+	for who, want := range map[string]string{"clerk": ",,,", "viewer": "Mona,Omar,,"} {
+		if got := names(userCtx("u-"+who, who)); got != want {
+			t.Errorf("a %s reads the names %q, want %q", who, got, want)
+		}
+	}
+	if got := names(context.Background()); got != "Mona,Omar,contract.pdf," {
+		t.Errorf("the server itself reads %q", got)
 	}
 }
 
