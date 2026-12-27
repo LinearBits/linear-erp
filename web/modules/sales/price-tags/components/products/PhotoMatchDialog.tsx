@@ -8,6 +8,7 @@ import {
   ScanBarcodeIcon,
   XIcon,
 } from 'lucide-react';
+import { useUnsavedChanges } from '@linearbits/sdk/ui';
 import { orderedProducts, useProjectStore } from '../../store/projectStore';
 import { useModalDialog } from '../../hooks/useModalDialog';
 import {
@@ -106,9 +107,14 @@ export function PhotoMatchDialog({
   const cache = useRef(new Map<File, ImportedImage>());
   const cancelled = useRef(false);
 
+  const [handPicked, setHandPicked] = useState(false);
   const working = phase.kind === 'working';
 
-  const close = () => {
+  const { guard, prompt } = useUnsavedChanges(handPicked && phase.kind === 'review', {
+    body: 'The products you picked for these photos have not been saved.',
+  });
+  const close = () => guard(leave);
+  const leave = () => {
     cancelled.current = true;
     if (phase.kind === 'finished' && phase.applied > 0) {
       onImported?.(phase.notice);
@@ -460,15 +466,16 @@ export function PhotoMatchDialog({
                                   disabled={working}
                                   aria-label={`Product for ${row.fileName}`}
                                   aria-describedby={row.note ? noteId : undefined}
-                                  onChange={(event) =>
+                                  onChange={(event) => {
+                                    setHandPicked(true);
                                     setRows((current) =>
                                       assignPhotoRow(
                                         current,
                                         row.fileIndex,
                                         event.target.value || null,
                                       ),
-                                    )
-                                  }
+                                    );
+                                  }}
                                 >
                                   <option value="">No product (skip)</option>
                                   {productOptions}
@@ -546,6 +553,7 @@ export function PhotoMatchDialog({
           )}
         </div>
       </div>
+      {prompt}
     </div>
   );
 }

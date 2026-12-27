@@ -8,6 +8,7 @@ import {
   SearchIcon,
   XIcon,
 } from 'lucide-react';
+import { useUnsavedChanges } from '@linearbits/sdk/ui';
 import type { ErpRecord } from '@erp/kit/entity';
 import { formatCount, formatMoney } from '@erp/kit/format';
 import { num, str } from '@erp/kit/supplyStock';
@@ -60,7 +61,6 @@ export function CatalogImportDialog({
 }): JSX.Element {
   const baseId = useId();
   const searchRef = useRef<HTMLInputElement>(null);
-  const dialogRef = useModalDialog<HTMLDivElement>(true, onClose, searchRef);
   const projectCurrency = useProjectStore((state) => state.settings.currency);
   const existing = useProjectStore((state) => state.products);
   const imported = useMemo(() => importedCatalogProducts(existing), [existing]);
@@ -72,6 +72,11 @@ export function CatalogImportDialog({
   const [busy, setBusy] = useState<'picked' | 'all' | null>(null);
   const [failure, setFailure] = useState<string | null>(null);
   const abortRef = useRef<AbortController | null>(null);
+  const { guard, prompt } = useUnsavedChanges(picked.size > 0 && busy === null, {
+    body: 'The products you picked have not been imported.',
+  });
+  const close = () => guard(onClose);
+  const dialogRef = useModalDialog<HTMLDivElement>(true, close, searchRef);
 
   useEffect(() => {
     const timer = window.setTimeout(() => {
@@ -172,7 +177,7 @@ export function CatalogImportDialog({
       className="dialog-backdrop"
       role="presentation"
       onClick={(event) => {
-        if (event.target === event.currentTarget && !busy) onClose();
+        if (event.target === event.currentTarget && !busy) close();
       }}
     >
       <div
@@ -200,7 +205,7 @@ export function CatalogImportDialog({
           <button
             type="button"
             className="dialog__close"
-            onClick={onClose}
+            onClick={close}
             aria-label="Close dialog"
             tabIndex={0}
             {...tooltipProps('Close', 'esc')}
@@ -412,6 +417,7 @@ export function CatalogImportDialog({
           </button>
         </div>
       </div>
+      {prompt}
     </div>
   );
 }
