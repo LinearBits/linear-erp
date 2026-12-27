@@ -1,3 +1,4 @@
+import Papa from 'papaparse';
 import { useMemo, useRef, useState, type ChangeEvent } from 'react';
 import {
   CheckCircle2Icon,
@@ -20,6 +21,7 @@ import {
 import { erpModulePath } from '@erp/erpPaths';
 import { countOf, formatCount } from '@erp/kit/format';
 import { callErpFunction, listEntities } from '@erp-platform/api/client';
+import { ErpApiError } from '@erp-platform/api/http';
 import { invalidateErpResources, useErpResource } from '@erp-platform/api/useErpResource';
 import { useCustomFields } from '@erp/hooks/useRoleView';
 import { ButtonLink } from '@erp/components/ButtonLink';
@@ -40,6 +42,9 @@ import {
   type ProductImportResult,
   type ProductImportRowOutcome,
 } from '../lib/productImport';
+
+/** A full file takes the server up to its 120 s limit; hanging up sooner would stop it halfway. */
+const IMPORT_TIMEOUT_MS = 130_000;
 
 function downloadTemplate(csv: string) {
   const blob = new Blob([csv], { type: 'text/csv;charset=utf-8' });
@@ -70,6 +75,8 @@ export default function ProductImportPage() {
   const [defaultWarehouseId, setDefaultWarehouseId] = useState('');
   const [busy, setBusy] = useState(false);
   const [result, setResult] = useState<ProductImportResult | null>(null);
+  /** The import no answer came back for: sending it again must not run it twice. */
+  const unanswered = useRef<{ readonly body: string; readonly key: string } | null>(null);
 
   const warehouses = useErpResource('entity:Warehouse:product-import', (signal) =>
     listEntities('Warehouse', { size: 100, sort: 'name', fields: ['id', 'name', 'code'], signal }),
@@ -83,7 +90,9 @@ export default function ProductImportPage() {
   ) => {
     setHeaders(nextHeaders);
     setRows(nextRows);
-    setMapping(autoMapProductHeaders(nextHeaders, own));
+    if (nextHeaders.join('\n') !== headers.join('\n')) {
+      setMapping(autoMapProductHeaders(nextHeaders, own));
+    }
     setSourceName(label);
     setResult(null);
   };
@@ -129,13 +138,22 @@ export default function ProductImportPage() {
   const runImport = async (dryRun: boolean) => {
     if (busy || items.length === 0) return;
     setBusy(true);
+    const payload = {
+      mode,
+      dry_run: dryRun,
+      ...(defaultWarehouseId ? { default_warehouse_id: defaultWarehouseId } : {}),
+      products: items,
+    };
+    const body = JSON.stringify(payload);
+    const idempotencyKey =
+      unanswered.current?.body === body ? unanswered.current.key : crypto.randomUUID();
+    unanswered.current = { body, key: idempotencyKey };
     try {
-      const res = await callErpFunction<ProductImportResult>('importProducts', {
-        mode,
-        dry_run: dryRun,
-        ...(defaultWarehouseId ? { default_warehouse_id: defaultWarehouseId } : {}),
-        products: items,
+      const res = await callErpFunction<ProductImportResult>('importProducts', payload, undefined, {
+        idempotencyKey,
+        timeoutMs: IMPORT_TIMEOUT_MS,
       });
+      unanswered.current = null;
       setResult(res);
       if (dryRun) {
         toast.push(
@@ -153,8 +171,20 @@ export default function ProductImportPage() {
           `Imported ${res.created + res.updated} products (${res.created} created, ${res.updated} updated).`,
           res.failed > 0 ? 'info' : 'success',
         );
+        const failed = new Set(res.rows.filter((r) => r.error).map((r) => r.row));
+        const left = rows.filter((_, index) => failed.has(index + 1));
+        setRows(left);
+        setCsvText(left.length > 0 ? Papa.unparse([headers, ...left].map((row) => [...row])) : '');
       }
     } catch (err) {
+      if (
+        err instanceof ErpApiError &&
+        err.status >= 400 &&
+        err.status < 500 &&
+        err.status !== 409
+      ) {
+        unanswered.current = null;
+      }
       toast.push(err instanceof Error ? err.message : 'Product import failed.', 'error');
     } finally {
       setBusy(false);
@@ -373,7 +403,7 @@ export default function ProductImportPage() {
                   loading={busy}
                   onClick={() => void runImport(false)}
                 >
-                  {`Import ${formatCount(items.length)} products`}
+                  {`Import ${countOf(items.length, 'product')}`}
                 </Btn>
               </div>
             </div>
@@ -392,6 +422,11 @@ export default function ProductImportPage() {
             }
           >
             <div className="flex flex-wrap gap-2 px-4 py-3 text-xs">
+              {!result.dry_run && rows.length > 0 && (
+                <p className={cn(chromeText.sm, 'w-full text-ink2')}>
+                  {`${countOf(rows.length, 'row')} with an error ${rows.length === 1 ? 'is' : 'are'} left above. Fix and import again.`}
+                </p>
+              )}
               <Chip tone="good" icon={null}>
                 {result.dry_run ? `Will create: ${result.created}` : `Created: ${result.created}`}
               </Chip>
