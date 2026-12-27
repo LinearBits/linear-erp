@@ -55,6 +55,7 @@ const menus: readonly ErpModuleMenu[] = [
         description:
           'Requests that need a decision: leave, stock adjustments, payroll runs, till overrides.',
         noun: 'Approval request',
+        entity: 'ApprovalWorkflow',
         resource: 'approvalworkflow',
       },
       {
@@ -62,6 +63,7 @@ const menus: readonly ErpModuleMenu[] = [
         title: 'Import history',
         description: 'Every file imported into the workspace, with how many rows made it in.',
         noun: 'Import',
+        entity: 'ImportHistory',
         resource: 'importhistory',
       },
     ],

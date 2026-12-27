@@ -256,11 +256,14 @@ export function EntityForm({
   onChangedCountChange,
   error,
   seed,
+  templateId,
 }: {
   readonly surface: ErpEntitySurface;
   readonly record: ErpRecord | null;
   /** Starting values for a new record (a duplicate of another). */
   readonly seed?: ErpRecord | null | undefined;
+  /** A new record's template, chosen before the form opened. */
+  readonly templateId?: string | undefined;
   readonly formId: string;
   readonly onSubmit: (payload: Record<string, unknown>) => void;
   /** Whether the draft differs from what the form opened with. */
@@ -454,6 +457,7 @@ export function EntityForm({
         <EntityFormTemplates
           surface={surface}
           activeId={template?.id ?? null}
+          startWith={templateId}
           kept={kept}
           onPick={applyTemplate}
           onReplaceKept={() => {

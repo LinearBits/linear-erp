@@ -117,7 +117,7 @@ describe('templates on a create form', () => {
     render(
       <EntityForm
         formId="f"
-        surface={{ ...bare, loadPresets: broken }}
+        surface={{ ...bare, id: 'offline', loadPresets: broken }}
         record={null}
         onSubmit={vi.fn()}
       />,
@@ -126,6 +126,22 @@ describe('templates on a create form', () => {
     expect(screen.queryByRole('region', { name: 'Templates' })).toBeNull();
     type('Name', 'Still works');
     expect(field('Name').value).toBe('Still works');
+  });
+
+  it('opens with the template a link asked for, once', async () => {
+    render(
+      <EntityForm
+        formId="f"
+        surface={surface}
+        record={null}
+        templateId={surface.presets![0]!.id}
+        onSubmit={vi.fn()}
+      />,
+    );
+    const chip = await screen.findByRole('button', { name: surface.presets![0]!.label });
+    expect(chip.getAttribute('aria-pressed')).toBe('true');
+    fireEvent.click(chip);
+    expect(chip.getAttribute('aria-pressed')).toBe('false');
   });
 
   it('offers no templates while editing or duplicating', () => {

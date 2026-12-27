@@ -16,8 +16,18 @@ import { rowsSpec } from './rows';
 export type RecordValues = Readonly<Record<string, unknown>>;
 
 /** Where one surface's own templates are kept. */
-export function recordTemplateSurface(surface: ErpEntitySurface): string {
+export function recordTemplateSurface(surface: Pick<ErpEntitySurface, 'entity'>): string {
   return `entity:${surface.entity}`;
+}
+
+export const TEMPLATE_PARAM = 'template';
+
+/** A create form's address with one of its templates already chosen. */
+export function withTemplate(createHref: string, templateId: string): string {
+  const [path = '', query] = createHref.split('?', 2);
+  const params = new URLSearchParams(query);
+  params.set(TEMPLATE_PARAM, templateId);
+  return `${path}?${params}`;
 }
 
 /** The company's day with the time on this device's clock. */
@@ -185,10 +195,12 @@ export function templateKeepables(
       field.type === 'date' && typeof value === 'string' && value.startsWith('@')
         ? movingDay(String(resolved[field.key]), today)
         : null;
+    // "The first of next month" is six days away only today, so such a rule shows its date.
+    const says = moving && (moving.value === value || value === '@tomorrow');
     return {
       key: field.key,
       label: field.label,
-      display: moving?.label ?? formatFieldValue(field, resolved, options),
+      display: says ? moving.label : formatFieldValue(field, resolved, options),
       keep: true,
       value,
     };

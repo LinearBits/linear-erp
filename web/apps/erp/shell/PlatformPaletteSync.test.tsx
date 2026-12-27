@@ -11,7 +11,13 @@ import {
   usePlatformPaletteCommands,
 } from '@/lib/search/platformModulePalette';
 import { resetErpSessionForTests } from '@erp-platform/api/session';
+import { resetTemplateLibrariesForTests, templateLibrary } from '@/lib/templates/templateLibrary';
+import { ERP_MODULE_MENUS } from './moduleMenu';
 import { isErpOnlyHref } from './screens';
+
+const SURFACE_WITH_SHEET = ERP_MODULE_MENUS.flatMap((menu) => menu.entities ?? []).find(
+  (entity) => entity.allowCreate && !entity.createPage,
+)!;
 
 const mock = vi.hoisted(() => ({
   navigateToAppUrl: vi.fn(),
@@ -137,6 +143,32 @@ describe('PlatformPaletteSync (unified Cmd+K module source)', () => {
     expect(sales).toBeTruthy();
     sales!.run();
     expect(mock.navigateToAppUrl).toHaveBeenCalledWith('/erp/sales');
+  });
+
+  it('opens a create form with a saved template chosen', async () => {
+    resetTemplateLibrariesForTests();
+    localStorage.clear();
+    const surface = SURFACE_WITH_SHEET;
+    const saved = templateLibrary('erp', `entity:${surface.entity}`).save({
+      title: 'Weekly box',
+      payload: { notes: 'Leave at the door' },
+    });
+    let commands: ReturnType<typeof usePlatformPaletteCommands> = [];
+    render(
+      <RuntimeProvider runtime={runtime}>
+        <PlatformPaletteSync />
+        <SnapshotProbe
+          onCommands={(c) => {
+            commands = c;
+          }}
+        />
+      </RuntimeProvider>,
+    );
+    await waitFor(() => expect(commands.some((c) => c.label.endsWith(': Weekly box'))).toBe(true));
+    commands.find((c) => c.label.endsWith(': Weekly box'))!.run();
+    expect(mock.navigateToAppUrl).toHaveBeenCalledWith(
+      expect.stringMatching(new RegExp(`^/erp/.+[?&]new=1&template=${saved.id}$`)),
+    );
   });
 
   it('makes every business rule and workflow a command that opens it', async () => {

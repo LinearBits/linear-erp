@@ -144,6 +144,15 @@ describe('keeping a record as a template', () => {
       value: '@today+30d',
     });
   });
+
+  it('shows the date of a rule that is not a distance from today', () => {
+    const shown = (end_date: string) =>
+      templateKeepables(CONTRACT, { end_date }, { today: TODAY })[0]?.display;
+    expect(shown('@monthStart+1m')).toMatch(/Jan/);
+    expect(shown('@next:monday')).toMatch(/Dec/);
+    expect(shown('@monthEnd')).toBe('End of the month you use it');
+    expect(shown('@tomorrow')).toBe('The day after you use it');
+  });
 });
 
 describe('laying a template over a form', () => {

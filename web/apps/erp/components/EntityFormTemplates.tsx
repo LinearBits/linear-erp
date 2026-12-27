@@ -1,4 +1,4 @@
-import { useMemo, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import { LayoutTemplateIcon, XIcon } from 'lucide-react';
 import { TemplateGallery } from '@linearbits/shared/templates/ui';
 import { chromeText, cn, focusRing, RADIUS_CTRL } from '@linearbits/sdk/ui';
@@ -25,12 +25,15 @@ const LINK_BTN = cn(
 export function EntityFormTemplates({
   surface,
   activeId,
+  startWith,
   kept,
   onPick,
   onReplaceKept,
 }: {
   readonly surface: ErpEntitySurface;
   readonly activeId: string | null;
+  /** Chosen as the form opens, from a link. */
+  readonly startWith?: string | undefined;
   /** Fields that kept what was typed when the template was applied. */
   readonly kept: readonly ErpEntityField[];
   readonly onPick: (template: RecordTemplate | null) => void;
@@ -44,6 +47,15 @@ export function EntityFormTemplates({
     const first = ranked.slice(0, CHIP_COUNT);
     return active && !first.includes(active) ? [...first.slice(0, CHIP_COUNT - 1), active] : first;
   }, [active, ranked]);
+  const opened = useRef(false);
+  useEffect(() => {
+    // It may still be on its way, so this waits for the list that holds it.
+    const wanted = opened.current ? undefined : ranked.find((item) => item.id === startWith);
+    if (!wanted) return;
+    opened.current = true;
+    view.library.markUsed(wanted.id);
+    onPick(wanted);
+  }, [onPick, ranked, startWith, view.library]);
   if (ranked.length === 0) {
     // Holds the bar's place, so the fields do not jump when its chunk arrives.
     return loading ? (

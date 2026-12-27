@@ -11,6 +11,7 @@ import {
   type ErpEntitySurface,
   type ErpRecord,
 } from '@erp/kit/entity';
+import { TEMPLATE_PARAM } from '@erp/kit/recordTemplates';
 import { actionWhenFields } from '@erp/kit/actionRules';
 import type { FieldValueContext } from './FieldValue';
 import {
@@ -51,6 +52,7 @@ export type SheetState =
       readonly record: ErpRecord | null;
       /** Starting values when the form duplicates another record. */
       readonly seed?: ErpRecord | undefined;
+      readonly templateId?: string | undefined;
     }
   | {
       readonly kind: 'action';
@@ -140,6 +142,7 @@ export function useEntityTableParams(surface: ErpEntitySurface, tabValues: reado
   const q = params.get('q') ?? '';
   const record = params.get('record');
   const wantsNew = params.get('new') === '1';
+  const wantedTemplate = params.get(TEMPLATE_PARAM);
   const showArchived = params.get(ARCHIVED_PARAM) === '1';
   const openedFromGrid = state?.erpRecordSheet === true;
 
@@ -170,6 +173,7 @@ export function useEntityTableParams(surface: ErpEntitySurface, tabValues: reado
     q,
     record,
     wantsNew,
+    wantedTemplate,
     showArchived,
     filterFields,
     filters,
@@ -208,7 +212,7 @@ export function useEntityTableParams(surface: ErpEntitySurface, tabValues: reado
         },
         { replace: true, state },
       ),
-    clearNew: () => update({ new: null }, false),
+    clearNew: () => update({ new: null, [TEMPLATE_PARAM]: null }, false),
     setShowArchived: (on: boolean) => update({ [ARCHIVED_PARAM]: on ? '1' : null }),
     setStatus: (value: string) =>
       update({ status: value === defaultStatus ? null : value === ALL ? ALL_PARAM : value }),

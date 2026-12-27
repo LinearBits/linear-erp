@@ -1,9 +1,6 @@
-import { useEffect, useMemo, useState } from 'react';
+import { useMemo } from 'react';
+import { useErpResource } from '@erp-platform/api/useErpResource';
 import type { ErpEntitySurface, ErpFormPreset, ErpStarterTemplate } from '@erp/kit/entity';
-
-type Loader<T> = () => Promise<readonly T[]>;
-
-const loaded = new WeakMap<Loader<never>, readonly unknown[]>();
 
 export interface SurfaceTemplates<T> {
   readonly items: readonly T[];
@@ -15,42 +12,38 @@ const NONE: readonly never[] = [];
 
 /** A surface's short list at once, with the list from its own chunk once that arrives. */
 function useLazyList<T>(
+  key: string,
   now: readonly T[] | undefined,
-  load: Loader<T> | undefined,
+  load: (() => Promise<readonly T[]>) | undefined,
 ): SurfaceTemplates<T> {
-  const [settled, setSettled] = useState<Loader<T> | null>(null);
-  const later = load && (loaded.get(load as Loader<never>) as readonly T[] | undefined);
-  useEffect(() => {
-    if (!load || loaded.has(load as Loader<never>)) return;
-    let live = true;
-    load()
-      .then((list) => loaded.set(load as Loader<never>, list))
-      // A form works without its templates; the next one to open asks again.
-      .catch(() => undefined)
-      .finally(() => {
-        if (live) setSettled(() => load);
-      });
-    return () => {
-      live = false;
-    };
-  }, [load]);
+  const later = useErpResource(load ? key : null, () => load?.() ?? Promise.resolve(NONE), {
+    unscoped: true,
+  });
   return useMemo(
     () => ({
-      items: now && later ? [...now, ...later] : (later ?? now ?? NONE),
-      loading: Boolean(load && !later && settled !== load),
+      items: now && later.data ? [...now, ...later.data] : (later.data ?? now ?? NONE),
+      loading: later.loading && !later.data,
     }),
-    [later, load, now, settled],
+    [later.data, later.loading, now],
   );
 }
 
 export function useSurfacePresets(surface: ErpEntitySurface): SurfaceTemplates<ErpFormPreset> {
-  return useLazyList(surface.presets, surface.loadPresets);
+  return useLazyList(
+    `form-presets:${surface.entity}:${surface.id}`,
+    surface.presets,
+    surface.loadPresets,
+  );
 }
 
 export function useSurfaceStarters(
   surface: ErpEntitySurface,
 ): SurfaceTemplates<ErpStarterTemplate> {
-  return useLazyList(surface.starterTemplates, surface.loadStarterTemplates);
+  return useLazyList(
+    `starter-records:${surface.entity}:${surface.id}`,
+    surface.starterTemplates,
+    surface.loadStarterTemplates,
+  );
 }
 
 export function hasStarters(surface: ErpEntitySurface): boolean {
