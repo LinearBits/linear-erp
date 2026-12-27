@@ -133,6 +133,17 @@ describe('shifts, reviews, training', () => {
       expiring: 1,
     });
   });
+  it('does not warn about a course that was completed again', () => {
+    const done = { course_name: 'Fire safety', course_code: 'FIRE', status: 'completed' };
+    const training = readMyTraining({
+      today: '2026-11-28',
+      enrollments: [
+        { ...done, id: 'new', completed_at: '2026-11-20', expires_at: '2027-11-20' },
+        { ...done, id: 'old', completed_at: '2025-12-05', expires_at: '2026-12-05' },
+      ],
+    });
+    expect(trainingAlerts(training.enrollments, training.today).expiring).toBe(0);
+  });
 });
 
 describe('profile figures', () => {
