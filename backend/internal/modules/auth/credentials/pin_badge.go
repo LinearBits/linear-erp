@@ -358,7 +358,10 @@ func (s *Service) verifyEmployeeAccess(
 		// other branches.
 		elsewhere := false
 		if uid != "" {
-			_, elsewhere, _ = s.rolesAtRegister(ctx, uid, registerID)
+			var err error
+			if _, elsewhere, err = s.rolesAtRegister(ctx, uid, registerID); err != nil {
+				return nil, apperr.Internal("read the person's roles at the register", err)
+			}
 		}
 		eligible = !elsewhere
 	}

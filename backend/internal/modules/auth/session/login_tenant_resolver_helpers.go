@@ -6,6 +6,7 @@ import (
 	"log/slog"
 	"strings"
 
+	authrepo "github.com/LinearBits/linear-erp/internal/modules/auth/repository"
 	"github.com/LinearBits/linear-erp/internal/modules/auth/types"
 
 	platformauth "github.com/LinearBits/linear-erp/internal/platform/authcore"
@@ -302,7 +303,10 @@ func (s *Service) resolveTenantAndRoleForRefresh(
 		EmployeeID: user.EmployeeID,
 	}
 	scopedCtx := tenant.WithScope(ctx, tenant.Scope{TenantID: tenantID, CompanyID: landingCompanyID})
-	ri, _ := s.userRepo.GetResolvedRoleIdentity(scopedCtx, user.ID)
+	ri, err := s.resolvedRoleIdentity(scopedCtx, user, "auth.refresh.role_resolution_failed")
+	if err != nil {
+		return nil, err
+	}
 	if ri != nil {
 		if strings.TrimSpace(ri.RoleType) != "" {
 			identity.Role = strings.TrimSpace(ri.RoleType)
@@ -325,6 +329,17 @@ func (s *Service) resolveTenantAndRoleForRefresh(
 
 	user.RoleType = identity.Role
 	return identity, nil
+}
+
+// resolvedRoleIdentity reads the user's role with its branches and further
+// roles. A failed read stops the sign-in: a token without them would carry a
+// branch-limited role with no limit. An operator holds none.
+func (s *Service) resolvedRoleIdentity(ctx context.Context, user *types.User, event string) (*authrepo.ResolvedRoleIdentity, error) {
+	ri, err := s.userRepo.GetResolvedRoleIdentity(ctx, user.ID)
+	if err != nil && !isPlatformAdminUser(user) {
+		return nil, logging.LogInfraErrorAndReturn(ctx, event, "auth.service", "resolve_role_identity", err)
+	}
+	return ri, nil
 }
 
 // applyLoginCompanyFallback sets CompanyID from the canonical landing company

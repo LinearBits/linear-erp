@@ -2,6 +2,7 @@ package session
 
 import (
 	"context"
+	"errors"
 	"testing"
 
 	authrepo "github.com/LinearBits/linear-erp/internal/modules/auth/repository"
@@ -87,6 +88,25 @@ func TestResolveTenantAndRole_UsesDefaultCompanyRoleWithoutCrossCompanyPrivilege
 	if len(repo.effectiveCompanyIDs) == 0 || repo.effectiveCompanyIDs[0] != "company-1" ||
 		len(repo.identityCompanyIDs) < 2 || repo.identityCompanyIDs[0] != "" || repo.identityCompanyIDs[1] != "company-1" {
 		t.Fatalf("role lookup scopes effective=%v identity=%v", repo.effectiveCompanyIDs, repo.identityCompanyIDs)
+	}
+}
+
+type identityReadFails struct{ companyScopedResolverRepo }
+
+func (*identityReadFails) GetResolvedRoleIdentity(context.Context, string) (*authrepo.ResolvedRoleIdentity, error) {
+	return nil, errors.New("connection reset")
+}
+
+// Without the identity the token would carry the role but not the branches it
+// is limited to, which reads as every branch.
+func TestResolveTenantAndRole_StopsWhenRoleIdentityCannotBeRead(t *testing.T) {
+	svc := newTestService(Deps{Users: &identityReadFails{}})
+	user := &authtypes.User{ID: "user-1", TenantID: "tenant-1", DefaultCompanyID: "company-1", RoleType: "cashier"}
+
+	for _, requested := range []string{"", "tenant-1"} {
+		if identity, err := svc.resolveTenantAndRole(context.Background(), user, requested, ""); err == nil {
+			t.Fatalf("requested %q: signed in as %+v without the role's branches", requested, identity)
+		}
 	}
 }
 

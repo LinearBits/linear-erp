@@ -122,7 +122,10 @@ func (s *service) VerifyDevice(
 		ClientIP:   clientIP,
 	})
 
-	whID, regName, _ := s.store.LoadRegisterLocation(ctx, device.TenantID, device.CompanyID, device.RegisterID)
+	whID, regName, err := s.store.LoadRegisterLocation(ctx, device.TenantID, device.CompanyID, device.RegisterID)
+	if err != nil {
+		return nil, logPOSSessionError(ctx, "pos_session.device.location_failed", "verify_device", "load_register_location", err)
+	}
 
 	return &types.VerifyDeviceResponse{
 		DeviceID:        device.ID,
@@ -160,7 +163,10 @@ func (s *service) CashierBundle(ctx context.Context, deviceToken string, clientI
 		return nil, err
 	}
 
-	whID, _, _ := s.store.LoadRegisterLocation(ctx, device.TenantID, device.CompanyID, device.RegisterID)
+	whID, _, err := s.store.LoadRegisterLocation(ctx, device.TenantID, device.CompanyID, device.RegisterID)
+	if err != nil {
+		return nil, logPOSSessionError(ctx, "pos_session.cashier_bundle.location_failed", "cashier_bundle", "load_register_location", err)
+	}
 	items, err := s.store.LoadCashierBundleForRegister(ctx, device.TenantID, device.CompanyID, whID, device.RegisterID)
 	if err != nil {
 		return nil, logPOSSessionError(ctx, "pos_session.cashier_bundle.load_failed", "cashier_bundle", "load_bundle", err)
