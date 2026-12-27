@@ -64,3 +64,11 @@ func Querier(ctx context.Context, pool Pool) DBTX {
 	}
 	return pool
 }
+
+// WithoutTx is ctx outside the transaction it carries, for a write that has to
+// stay when that one is undone. Such a write takes a second connection while
+// the transaction holds the first, so it must be short and must not touch rows
+// the transaction has locked.
+func WithoutTx(ctx context.Context) context.Context {
+	return context.WithValue(ctx, txContextKey{}, nil)
+}

@@ -52,14 +52,17 @@ func newTestServer(pool *pgxpool.Pool, rdb *redis.Client) (*testServer, error) {
 	}
 	cfg.FileUploadDir = os.TempDir()
 
+	// As in production, where the modules get a pool that joins the transaction
+	// of the request and refuses a second one inside it.
+	served := wrapAppPool(pool, pool)
 	infra := &Infra{
 		DB:       pool,
 		ReadDB:   pool,
 		JobsDB:   pool,
 		RDB:      rdb,
-		DBPool:   pool,
-		ReadPool: pool,
-		JobsPool: pool,
+		DBPool:   served,
+		ReadPool: served,
+		JobsPool: served,
 		Cache:    cache.New(rdb),
 		EventBus: events.NewBus(),
 		Cluster:  cluster.New(rdb, pool),
