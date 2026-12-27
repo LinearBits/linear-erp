@@ -51,6 +51,7 @@ import {
 import { boardStats, compareTasks, taskBoardFilter } from '../lib/workBoard';
 import { TaskBoard } from '../components/TaskBoard';
 import { TASK_CARD_FIELDS } from '../components/taskParts';
+import { TaskFromTemplateButton } from '../components/templates/TemplateButtons';
 
 const LIMIT = 200;
 const ALL_PROJECTS = taskBoardFilter('');
@@ -99,7 +100,7 @@ export default function WorkBoardPage() {
       listEntities('Project', {
         size: 200,
         sort: 'name',
-        fields: ['id', 'name', 'status'],
+        fields: ['id', 'name', 'status', 'client_name'],
         signal,
       }),
   );
@@ -189,6 +190,7 @@ export default function WorkBoardPage() {
       actions={
         <>
           {canCreate && !firstVisit && <NewButton noun="task" to={newTask} />}
+          {canCreate && <TaskFromTemplateButton project={project} />}
           <RefreshButton
             loading={tasks.loading}
             onClick={tasks.reload}

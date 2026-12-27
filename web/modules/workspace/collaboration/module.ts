@@ -3,6 +3,7 @@ import {
   FolderKanbanIcon,
   KanbanSquareIcon,
   LayoutDashboardIcon,
+  LayoutTemplateIcon,
   SlidersHorizontalIcon,
   UsersIcon,
 } from 'lucide-react';
@@ -64,8 +65,8 @@ const taskTemplatesSurface = defineEntitySurface({
 /**
  * Collaboration (linear-erp `domains/collaboration`): Team hub, the work
  * board by stage or by person, tasks, projects (each with its own page of
- * tasks and progress), the notifications inbox grouped by day, record or
- * kind, and preferences.
+ * tasks and progress), templates that make a task or a whole project, the
+ * notifications inbox grouped by day, record or kind, and preferences.
  */
 export default defineModule({
   id: 'collaboration',
@@ -91,6 +92,14 @@ export default defineModule({
       permission: 'tasks:view',
       backendModules: ['collaboration'],
       load: () => import('./pages/WorkBoardPage'),
+    },
+    {
+      path: 'templates',
+      title: 'Templates',
+      icon: LayoutTemplateIcon,
+      permission: 'tasks:create',
+      backendModules: ['collaboration'],
+      load: () => import('./pages/WorkTemplatesPage'),
     },
     {
       path: 'project',

@@ -26,9 +26,14 @@ import { AttachmentsPanel } from '@erp/components/AttachmentsPanel';
 import { usePageKeys } from '@erp/components/pageKeys';
 import { RefreshButton } from '@erp/components/RefreshButton';
 import { RecordLoadFailed } from '@erp/components/RecordLoadFailed';
+import { countBlanks, nextBlank } from '@erp/components/templates/textTemplate';
+import { TextTemplateBar } from '@erp/components/templates/TextTemplateBar';
+import { useTemplateFacts } from '@erp/components/templates/useTemplateFacts';
 import { ErpColumns, ErpStack, SplitView } from '@erp/components/PageKit';
 import { useUnsavedChanges } from '@erp/components/UnsavedChanges';
 import { articleBlocks } from '../lib/articleText';
+import { ARTICLE_CATEGORIES, ARTICLE_PARTS, ARTICLE_VARIABLES } from '../lib/articleParts';
+import { ARTICLE_TEMPLATES } from '../lib/articleTemplates';
 import {
   ArticleFields,
   ArticleStatusBar,
@@ -216,6 +221,17 @@ function ArticleEditor({
     el.setSelectionRange(at, at);
   };
 
+  const { facts } = useTemplateFacts();
+  const blanks = useMemo(() => countBlanks(shown), [shown]);
+  const goToBlank = () => {
+    const el = editorRef.current;
+    const spot = el && nextBlank(draft.content, el.selectionEnd);
+    if (!spot) return;
+    el.focus();
+    // Selected, so that typing replaces the blank.
+    el.setSelectionRange(spot[0], spot[1]);
+  };
+
   const save = async () => {
     if (saving || !mayWrite) return;
     if (!draft.title.trim()) {
@@ -305,6 +321,38 @@ function ArticleEditor({
           if (change.title !== undefined) setTitleError(null);
         }}
       />
+
+      {mayWrite && (
+        <div className="flex flex-wrap items-center gap-x-4 gap-y-1.5">
+          <TextTemplateBar
+            surface="knowledge-article"
+            label="Start from a structure"
+            builtIn={ARTICLE_TEMPLATES}
+            parts={ARTICLE_PARTS}
+            categories={ARTICLE_CATEGORIES}
+            variables={ARTICLE_VARIABLES}
+            facts={facts}
+            current={{ title: draft.title, category: draft.category, content: draft.content }}
+            useLabel="Use this structure"
+            quick={4}
+            openBlanks
+            onUse={(next) => {
+              setDraft((d) => ({
+                ...d,
+                title: next['title'] ?? '',
+                category: next['category'] ?? '',
+                content: next['content'] ?? '',
+              }));
+              setTitleError(null);
+            }}
+          />
+          {blanks > 0 && mode !== 'preview' && (
+            <Btn size="xs" variant="quiet" onClick={goToBlank}>
+              {`Next blank (${blanks} left)`}
+            </Btn>
+          )}
+        </div>
+      )}
 
       <ErpColumns
         from={showHistory && id ? 'xl' : 'lg'}
