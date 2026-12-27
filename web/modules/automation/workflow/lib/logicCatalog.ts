@@ -1,4 +1,10 @@
-import { schemaRuleFields, type RuleField } from './ruleFields';
+import {
+  readRuleSwitch,
+  ruleSourceOf,
+  type RuleSource,
+  type StandingRule,
+} from '@erp/components/automationStanding';
+import { isChosenInput, schemaRuleFields, type RuleField } from './ruleFields';
 import { objects, record, strings, text } from './value';
 
 /**
@@ -8,27 +14,23 @@ import { objects, record, strings, text } from './value';
  * variants, workspace defaults and the company's saved templates).
  */
 
-export type RuleSource = 'company' | 'tenant' | 'platform';
-
-/** Where a rule of the company's own stands: before a change of a record, or before an action. */
+/** When a rule is asked. The key of a rule tells whether the company made it, not this. */
 export interface RuleHook {
   /** The moment in words: "When a sales order is created". */
   readonly when: string;
+  /** The record and the moment, or the action, a rule of the company's own stands before. */
   readonly entity?: string | undefined;
   readonly moment?: string | undefined;
   readonly function?: string | undefined;
 }
 
-export interface LogicRule {
-  readonly key: string;
+export interface LogicRule extends StandingRule {
   readonly title: string;
   readonly description: string;
   readonly module: string;
   readonly kind: string;
   readonly representation: string;
   readonly status: string;
-  readonly source: RuleSource;
-  readonly published: boolean;
   readonly hasUnpublishedChanges: boolean;
   readonly tags: readonly string[];
   readonly inputs: readonly string[];
@@ -55,15 +57,8 @@ export interface LogicTemplate {
   readonly installable: boolean;
 }
 
-/** `company_override`, `tenant_override` or `platform_default` (workflow bundle constants). */
-export function sourceOf(value: string): RuleSource {
-  if (value.startsWith('company')) return 'company';
-  if (value.startsWith('tenant')) return 'tenant';
-  return 'platform';
-}
-
-/** A sample value for one property of a JSON schema, or undefined to leave it out. */
-function sampleValue(property: Record<string, unknown>, required: boolean): unknown {
+/** A sample value for one property of a JSON schema, or undefined to leave it out. `typed`: any text will do. */
+function sampleValue(property: Record<string, unknown>, typed: boolean): unknown {
   const options = Array.isArray(property['enum']) ? property['enum'] : [];
   if (options.length > 0) return options[0];
   if ('example' in property) return property['example'];
@@ -81,23 +76,23 @@ function sampleValue(property: Record<string, unknown>, required: boolean): unkn
     case 'boolean':
       return false;
     case 'string':
-      return required ? 'example' : undefined;
+      return typed ? 'example' : undefined;
     default:
       return undefined;
   }
 }
 
 /**
- * A request matching a JSON schema closely enough to start a scenario from:
- * every required field, and the optional ones with a sensible value (numbers,
- * switches and choices; free text only when required).
+ * What a rule is told in an ordinary case, by its JSON schema: every field with
+ * a sensible value (numbers, switches and choices; free text only when
+ * required). A record or a role is left for somebody to choose.
  */
 export function sampleInput(schema: unknown): Record<string, unknown> {
   const body = record(schema);
   const required = new Set(strings(body['required']));
   const out: Record<string, unknown> = {};
   for (const [field, raw] of Object.entries(record(body['properties']))) {
-    const value = sampleValue(record(raw), required.has(field));
+    const value = sampleValue(record(raw), required.has(field) && !isChosenInput(field));
     if (value !== undefined) out[field] = value;
   }
   return out;
@@ -128,6 +123,15 @@ function hookOf(raw: unknown): RuleHook | undefined {
   };
 }
 
+/** When a rule is asked, whether it is only an example, and its switch: the same in the list and on its page. */
+export const readRuleTerms = (
+  raw: Readonly<Record<string, unknown>>,
+): Pick<LogicRule, 'hook' | 'example' | 'switch'> => ({
+  hook: hookOf(raw['hook']),
+  example: raw['example'] === true,
+  switch: readRuleSwitch(raw['switch']),
+});
+
 /** A process runs through its own steps and waits; it is not decided in one evaluation. */
 export function isProcessRule(rule: Pick<LogicRule, 'kind' | 'representation'>): boolean {
   return rule.kind === 'process' || rule.representation === 'process';
@@ -143,7 +147,7 @@ export function readLogicCatalog(payload: unknown): LogicRule[] {
       kind: text(e['kind']),
       representation: text(e['representation']),
       status: text(e['status']) || 'draft',
-      source: sourceOf(text(e['source'])),
+      source: ruleSourceOf(e['source']),
       published: e['published'] === true,
       hasUnpublishedChanges: e['hasUnpublishedChanges'] === true,
       tags: strings(e['tags']),
@@ -151,7 +155,7 @@ export function readLogicCatalog(payload: unknown): LogicRule[] {
       outputs: schemaFields(e['outputSchema']),
       outputTypes: schemaTypes(e['outputSchema']),
       sample: sampleInput(e['inputSchema']),
-      hook: hookOf(e['hook']),
+      ...readRuleTerms(e),
       inputFields: schemaRuleFields(e['inputSchema']),
       outputFields: schemaRuleFields(e['outputSchema']),
     }))

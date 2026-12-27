@@ -1,8 +1,9 @@
-import { useId, useState, type FormEvent } from 'react';
+import { useId, useRef, useState, type FormEvent } from 'react';
 import { RocketIcon } from 'lucide-react';
 import { Btn, Field, Notice, TextInput } from '@linearbits/sdk/ui';
 import { erpModulePath } from '@erp/erpPaths';
 import { ButtonLink } from '@erp/components/ButtonLink';
+import { useFocusRescue } from '@erp/components/focusRescue';
 import { ErpStack } from '@erp/components/PageKit';
 import { Sheet, SheetCancel } from '@erp/components/Sheet';
 import { WhereUsedPanel } from '@erp/components/WhereUsedPanel';
@@ -22,8 +23,10 @@ export function LogicPublishSheet({
   needsApproval,
   waiting,
   switchedOff,
+  switching,
   busy,
   onGo,
+  onSwitchOn,
   onPublish,
   onClose,
 }: {
@@ -39,14 +42,21 @@ export function LogicPublishSheet({
   readonly waiting: boolean;
   /** The company switched the rule off, so publishing alone does not make it decide. */
   readonly switchedOff: boolean;
+  /** It is being switched on. */
+  readonly switching: boolean;
   readonly busy: boolean;
   readonly onGo: (problem: RuleProblem) => void;
+  /** Has the ERP ask the rule again; absent for whoever may not. */
+  readonly onSwitchOn?: (() => void) | undefined;
   /** Publishes; resolves true once it is done. */
   readonly onPublish: (summary: string) => Promise<boolean>;
   readonly onClose: () => void;
 }) {
   const formId = useId();
   const [summary, setSummary] = useState('');
+  // "Switch it on" goes away once it did its work.
+  const parts = useRef<HTMLElement>(null);
+  useFocusRescue(parts);
   const stopped = waiting || problems.some((problem) => problem.severity === 'error');
   const act = needsApproval ? 'Send for approval' : unsaved ? 'Save and publish' : 'Publish';
 
@@ -84,7 +94,7 @@ export function LogicPublishSheet({
       }
     >
       <form id={formId} onSubmit={(event) => void submit(event)}>
-        <ErpStack>
+        <ErpStack ref={parts}>
           {waiting && (
             <Notice
               badge="Waiting"
@@ -120,7 +130,18 @@ export function LogicPublishSheet({
               badge="Switched off"
               badgeTone="warning"
               title="This rule is not asked now"
-              description="What you publish decides once “Ask this rule” is on. You find that switch above the rule."
+              description={
+                onSwitchOn
+                  ? 'What you publish decides once the rule is switched on.'
+                  : 'What you publish decides once somebody who may set up workflows switches the rule on.'
+              }
+              actions={
+                onSwitchOn && (
+                  <Btn size="xs" disabled={busy} loading={switching} onClick={onSwitchOn}>
+                    Switch it on
+                  </Btn>
+                )
+              }
             />
           )}
           {unsaved && !stopped && (

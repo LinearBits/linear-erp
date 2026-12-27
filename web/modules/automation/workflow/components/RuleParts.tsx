@@ -8,12 +8,9 @@ import { ruleWhen, standingChips } from '../lib/ruleStanding';
 /** One rule in the list: when it is asked, what it is for, and whether and whose version decides. */
 export function RuleRow({
   rule,
-  asked,
   waiting,
 }: {
   readonly rule: LogicRule;
-  /** False when the company switched the rule off. */
-  readonly asked: boolean;
   /** A change of it waits for approval. */
   readonly waiting: boolean;
 }) {
@@ -37,7 +34,7 @@ export function RuleRow({
         )}
       </div>
       <span className="flex flex-wrap items-center gap-1.5">
-        {standingChips(rule, { asked, waiting }).map((chip) => (
+        {standingChips(rule, { waiting }).map((chip) => (
           <Chip key={chip.label} tone={chip.tone} icon={null}>
             {chip.label}
           </Chip>

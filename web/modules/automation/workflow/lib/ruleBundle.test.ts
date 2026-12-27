@@ -1,7 +1,8 @@
 import { describe, expect, it } from 'vitest';
 import {
+  knownSteps,
   parseRuleBundle,
-  revisionTables,
+  revisionVersion,
   runsFrom,
   standingOf,
   tablesInUse,
@@ -31,10 +32,43 @@ describe('a rule as its editor gets it', () => {
       hasUnpublishedChanges: true,
     });
     expect(bundle.source).toBe('company');
-    expect(bundle.steps.map((s) => s.tableId)).toEqual(['', 't1']);
+    expect(bundle.nodes.map((node) => node.tableId)).toEqual(['', 't1']);
+    // What the table reads is what the rule is told, unless the server says otherwise.
+    expect(bundle.tableInputs).toEqual(bundle.inputs);
+    expect([bundle.steps, bundle.standardSteps]).toEqual([[], true]);
     expect(bundle.inputs[0]).toMatchObject({ path: 'quantity', label: 'Quantity', kind: 'number' });
     expect(bundle.publishedRevisionId).toBe('r1');
     expect(parseRuleBundle(null).tables).toEqual([]);
+  });
+
+  it('reads the steps around the table, what is left out of them, and its own words', () => {
+    const line = (id: string, more: object) => ({ id, type: id, title: id, what: id, ...more });
+    const bundle = parseRuleBundle({
+      key: 'pricing.resolve',
+      source: 'company_override',
+      steps: [line('base', { optional: false }), line('qty', { table: 't1' })],
+      missingSteps: [line('list', { optional: true, without: 'Price lists do not count' })],
+      standardSteps: false,
+      graphVersion: 'v7',
+      example: true,
+      switch: { flag: 'pricing_rules', on: false, set: true },
+      hook: { when: 'When an item is priced' },
+      inputSchema: { required: ['quantity'], properties: { quantity: { type: 'number' } } },
+      tableInputSchema: { properties: { base_price: { type: 'number', title: 'Price so far' } } },
+    });
+    expect(bundle).toMatchObject({
+      standardSteps: false,
+      graphVersion: 'v7',
+      example: true,
+      switch: { flag: 'pricing_rules', on: false, set: true },
+      hook: { when: 'When an item is priced' },
+      required: ['quantity'],
+    });
+    expect(bundle.tableInputs.map((field) => field.label)).toEqual(['Price so far']);
+    expect(bundle.inputs.map((field) => field.path)).toEqual(['quantity']);
+    expect(knownSteps(bundle).map((step) => step.id)).toEqual(['base', 'qty', 'list']);
+    expect(knownSteps(null)).toEqual([]);
+    expect(standingOf(bundle)).toMatchObject({ example: true, switch: { set: true } });
   });
 
   it('tells the tables the rule reads from the ones it left behind', () => {
@@ -95,13 +129,15 @@ describe('a rule as its editor gets it', () => {
     expect(runs('platform_default', 'r1')).toBe('own');
   });
 
-  it('finds the table a published revision reads', () => {
+  it('finds the table a published revision reads, and its steps', () => {
     const content = {
       graph: { nodes: [step('qty', 'decision-table', 'b')] },
       tables: [table('a'), table('b')],
     };
-    expect(revisionTables(content).map((t) => t.id)).toEqual(['b']);
-    expect(revisionTables({ tables: [table('a')] }).map((t) => t.id)).toEqual(['a']);
-    expect(revisionTables(undefined)).toEqual([]);
+    const { tables, nodes } = revisionVersion(content);
+    expect(tables.map((t) => t.id)).toEqual(['b']);
+    expect(nodes.map((node) => node.type)).toEqual(['decision-table']);
+    expect(revisionVersion({ tables: [table('a')] }).tables.map((t) => t.id)).toEqual(['a']);
+    expect(revisionVersion(undefined)).toEqual({ tables: [], nodes: [] });
   });
 });

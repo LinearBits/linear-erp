@@ -104,7 +104,6 @@ export default function ConnectionsPage() {
   const view: ConnectionsView = {
     access,
     workflows: read.workflows,
-    switchedOff: read.switchedOff,
     complete,
   };
 
@@ -237,10 +236,10 @@ export default function ConnectionsPage() {
             />
             {tables.length > 0 && (
               <AutomationSection title="Tables of your own" count={tables.length}>
-                <AutomationNote>Workflows and rules look answers up in them.</AutomationNote>
+                <AutomationNote>Workflows look answers up in them.</AutomationNote>
                 <AutomationList label="Tables of your own">
                   {tables.map((rule) => (
-                    <RuleRow key={rule.key} rule={rule} switchedOff={read.switchedOff} />
+                    <RuleRow key={rule.key} rule={rule} />
                   ))}
                 </AutomationList>
               </AutomationSection>

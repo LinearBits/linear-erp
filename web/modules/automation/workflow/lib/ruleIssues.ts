@@ -7,9 +7,14 @@ const sentence = (message: string) => message.charAt(0).toUpperCase() + message.
 const UNREADABLE = /^(.+?)(?: for "[^"]*")? cannot be read, so it would never match \((.+)\)$/s;
 const quoted = (message: string) => /"([^"]+)"/.exec(message)?.[1] ?? '';
 
-/** The server takes "is empty" on a field with options for a value it does not have. */
-export const isFalseAlarm = (issue: LintIssue): boolean =>
-  issue.code === 'unknown_value' && issue.message.endsWith('is never ""');
+/** A message with the fields the screen has a name for called by it. */
+const byLabel = (message: string, labelOf: (path: string) => string | undefined): string =>
+  sentence(
+    message.replace(/"([^"]+)"/g, (whole, path: string) => {
+      const label = labelOf(path);
+      return label ? `“${label}”` : whole;
+    }),
+  );
 
 /** `tree` when the rule has several steps, not one table. */
 export function issueWords(issue: LintIssue, words: RuleVocabulary, tree = false): string {
@@ -42,13 +47,13 @@ export function issueWords(issue: LintIssue, words: RuleVocabulary, tree = false
         : sentence(issue.message);
     }
     case 'unknown_input':
-      return issue.message.startsWith('input column')
-        ? `Nobody tells this rule “${name}”, so a row that asks for it never fits.`
-        : sentence(issue.message);
+      return byLabel(issue.message, (path) =>
+        words.readByPath.has(path) ? readLabel(words, path) : undefined,
+      );
     case 'unknown_output':
-      return issue.message.startsWith('output column')
-        ? `Nobody reads “${name}” from this rule.`
-        : sentence(issue.message);
+      return byLabel(issue.message, (path) =>
+        words.answerByPath.has(path) ? answerLabel(words, path) : undefined,
+      );
     default:
       return sentence(issue.message);
   }

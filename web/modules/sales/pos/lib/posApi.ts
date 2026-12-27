@@ -152,17 +152,25 @@ export async function closeTill(input: {
   return typeof warning === 'string' ? warning : '';
 }
 
-/** A manager's force close (pos:approve or pos:admin): no count, the reason is recorded. */
-export async function forceCloseTill(sessionId: string, reason: string): Promise<void> {
-  await callErpFunction('sessionOperations', {
-    action: 'force_close_session',
-    session_id: sessionId,
-    updates: {
-      status: 'force_closed',
-      close_reason: 'force_closed',
-      notes: `Force closed: ${reason.trim()}`,
-    },
-  });
+/**
+ * A manager's force close (pos:approve or pos:admin): no count, the reason is recorded.
+ * Returns the closed session and what the company's close rule warns about it.
+ */
+export async function forceCloseTill(
+  sessionId: string,
+  reason: string,
+): Promise<Record<string, unknown>> {
+  return opsPayload(
+    await callErpFunction<unknown>('sessionOperations', {
+      action: 'force_close_session',
+      session_id: sessionId,
+      updates: {
+        status: 'force_closed',
+        close_reason: 'force_closed',
+        notes: `Force closed: ${reason.trim()}`,
+      },
+    }),
+  );
 }
 
 /** A float from the safe (`cash_in`) or a drop to it (`drop`) on an open till. */

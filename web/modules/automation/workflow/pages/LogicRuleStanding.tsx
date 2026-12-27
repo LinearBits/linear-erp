@@ -14,8 +14,6 @@ import {
 /** Whether a rule decides and whose version does, with the way to turn the company's off, on again, or away. */
 export function LogicRuleStanding({
   standing,
-  asked,
-  askedUnread = false,
   waiting,
   mayTurnOff,
   onTurnOn,
@@ -24,10 +22,6 @@ export function LogicRuleStanding({
   busy,
 }: {
   readonly standing: Standing;
-  /** False when the company switched the rule off; undefined while that is not known. */
-  readonly asked: boolean | undefined;
-  /** Whether it was switched off could not be read. */
-  readonly askedUnread?: boolean | undefined;
   readonly waiting: boolean;
   readonly mayTurnOff: boolean;
   /** Publishes what is written; absent when there is nothing to publish or the person may not. */
@@ -43,16 +37,13 @@ export function LogicRuleStanding({
   return (
     <div className="flex flex-wrap items-center justify-between gap-x-4 gap-y-2">
       <div className="flex min-w-0 flex-1 basis-72 flex-wrap items-center gap-2 text-sm text-ink2">
-        {standingChips(standing, { asked: asked !== false, waiting }).map((chip) => (
+        {standingChips(standing, { waiting }).map((chip) => (
           <Chip key={chip.label} tone={chip.tone} icon={null}>
             {chip.label}
           </Chip>
         ))}
         <span>
-          {asked === false
-            ? 'This rule is not asked. The ERP decides without it.'
-            : ruleRunsSentence(standing)}
-          {askedUnread && ' Whether your company switched it off could not be read.'}
+          {ruleRunsSentence(standing)}
           {waiting && (
             <>
               {' '}

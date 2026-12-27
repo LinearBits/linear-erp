@@ -80,8 +80,8 @@ describe('a rule that comes with the ERP', () => {
   it('says that the version of the ERP is an example where the ERP does not act on it', async () => {
     const TIPS = 'tips.guard_policy';
     answers({
-      'GET /logic/catalog': () => ({ entries: [entry(TIPS, 'Tips')] }),
-      [`GET /logic/${TIPS}`]: () => ({ ...CREDIT_RULE, key: TIPS }),
+      'GET /logic/catalog': () => ({ entries: [entry(TIPS, 'Tips', { example: true })] }),
+      [`GET /logic/${TIPS}`]: () => ({ ...CREDIT_RULE, key: TIPS, example: true }),
       [`GET /logic/${TIPS}/executions`]: () => ({ executions: [] }),
     });
     await openRule(`?rule=${TIPS}`);

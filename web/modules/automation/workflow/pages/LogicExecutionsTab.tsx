@@ -3,6 +3,7 @@ import { ActivityIcon } from 'lucide-react';
 import { Chip, chromeText, cn, EmptyState } from '@linearbits/sdk/ui';
 import { decisionWords } from '@erp/components/automationWords';
 import { ErpSection, ErpStack } from '@erp/components/PageKit';
+import { RuleAskedBy } from '@erp/components/RuleAskedBy';
 import { Timestamp } from '@erp/components/Timestamp';
 import { JsonBlock } from '../components/JsonBlock';
 import { ReadGate, type ReadState } from '../components/ReadGate';
@@ -13,6 +14,7 @@ import type { RecordNames } from '../decision-table/words';
 import type { LogicExecutionRow } from '../lib/logicStudio';
 import { FILL_PREFIX, unlistedField, type RuleVocabulary } from '../lib/ruleFields';
 import { matchedRows, parseRuleAnswer, wasTry } from '../lib/ruleTrials';
+import { LogicStepRuns } from './LogicStepRuns';
 import { DecidingRows, RuleAnswerValues, RuleFacts } from './LogicTryOutcome';
 import type { TriedRule } from './useRuleTry';
 
@@ -36,16 +38,23 @@ const factsOf = (value: unknown): Readonly<Record<string, unknown>> =>
     ? (value as Record<string, unknown>)
     : {};
 
+interface RunWords {
+  /** What the table of the rule reads and answers. */
+  readonly words: RuleVocabulary;
+  /** What the rule as a whole is told and answers. */
+  readonly ruleWords: RuleVocabulary;
+}
+
 function RunDetails({
   run,
   words,
+  ruleWords,
   rule,
-}: {
+}: RunWords & {
   readonly run: LogicExecutionRow;
-  readonly words: RuleVocabulary;
   readonly rule: TriedRule | null;
 }) {
-  const { result, trace } = useMemo(
+  const { result, trace, steps } = useMemo(
     () => parseRuleAnswer({ output: run.output, trace: run.trace }),
     [run],
   );
@@ -66,13 +75,14 @@ function RunDetails({
           <TraceSteps trace={trace} graph={rule?.graph ?? undefined} words={words} />
         )
       )}
-      {Object.keys(result).length > 0 && <RuleAnswerValues answer={result} words={words} />}
+      {steps.length > 0 && <LogicStepRuns steps={steps} words={words} ruleWords={ruleWords} />}
+      {Object.keys(result).length > 0 && <RuleAnswerValues answer={result} words={ruleWords} />}
       <details>
         <summary className={cn(chromeText.xs, 'cursor-pointer text-ink2')}>
           What the rule was told
         </summary>
         <div className="mt-2 space-y-2">
-          <RuleFacts facts={facts} words={words} />
+          <RuleFacts facts={facts} words={ruleWords} />
           <JsonBlock label="As the rule received it" value={facts} />
         </div>
       </details>
@@ -83,11 +93,11 @@ function RunDetails({
 function Run({
   run,
   words,
+  ruleWords,
   rule,
   names,
-}: {
+}: RunWords & {
   readonly run: LogicExecutionRow;
-  readonly words: RuleVocabulary;
   readonly rule: TriedRule | null;
   readonly names: RecordNames;
 }) {
@@ -109,6 +119,11 @@ function Run({
         {wasTry(run.trace) && (
           <span className={cn(chromeText.xs, 'text-ink3')}>A try of the draft</span>
         )}
+        {run.askedBy && (
+          <span className={cn(chromeText.xs, 'min-w-0 wrap-anywhere text-ink3')}>
+            <RuleAskedBy by={run.askedBy} />
+          </span>
+        )}
         {run.createdAt && (
           <span className={cn(chromeText.xs, 'ms-auto text-ink3')}>
             <Timestamp value={run.createdAt} />
@@ -118,7 +133,7 @@ function Run({
       {detail && <p className={cn(chromeText.sm, 'm-0 mt-1 wrap-anywhere text-ink2')}>{detail}</p>}
       <details className="mt-1">
         <summary className={cn(chromeText.xs, 'cursor-pointer text-ink2')}>Why</summary>
-        <RunDetails run={run} words={words} rule={rule} />
+        <RunDetails run={run} words={words} ruleWords={ruleWords} rule={rule} />
       </details>
     </li>
   );
@@ -132,13 +147,13 @@ export function ExecutionsTab({
   ready,
   read,
   words,
+  ruleWords,
   rule,
   example,
-}: {
+}: RunWords & {
   readonly executions: readonly LogicExecutionRow[] | undefined;
   readonly ready: boolean;
   readonly read: ReadState;
-  readonly words: RuleVocabulary;
   /** The rule as it reads now, to name the row that decided. */
   readonly rule: TriedRule | null;
   /** All there is of the rule is an example, whose answers the ERP does not act on. */
@@ -177,7 +192,14 @@ export function ExecutionsTab({
         ) : (
           <ul aria-label="What the rule decided" className="m-0 list-none divide-y divide-edge p-0">
             {executions.map((run) => (
-              <Run key={run.id} run={run} words={words} rule={rule} names={names} />
+              <Run
+                key={run.id}
+                run={run}
+                words={words}
+                ruleWords={ruleWords}
+                rule={rule}
+                names={names}
+              />
             ))}
           </ul>
         )}

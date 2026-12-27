@@ -6,8 +6,6 @@ import type { AutomationAccess } from './automationAccess';
 import {
   fetchRuleIndex,
   fetchRulePlaces,
-  fetchSwitchedOffRules,
-  hasRuleSwitch,
   isOwnRule,
   newRulePath,
   ruleState,
@@ -27,21 +25,14 @@ import {
 } from './EntityAutomationsParts';
 
 export const PLACES_KEY = `${RECORD_AUTOMATION_KEY}places`;
-export const SWITCHES_KEY = `${RECORD_AUTOMATION_KEY}switches`;
 
-export function RuleRow({
-  rule,
-  switchedOff,
-}: {
-  readonly rule: RuleIndexEntry;
-  readonly switchedOff: readonly string[] | undefined;
-}) {
-  const state = ruleState(rule, switchedOff);
+export function RuleRow({ rule }: { readonly rule: RuleIndexEntry }) {
+  const state = ruleState(rule);
   return (
     <AutomationRow
       over={rule.when && rule.when !== rule.title ? rule.when : undefined}
       title={rule.title}
-      chip={state.on !== null && <OnOffChip on={state.on} />}
+      chip={<OnOffChip on={state.on} />}
       note={state.note}
       actions={
         <ButtonLink
@@ -106,13 +97,13 @@ function RulesByPlace({
           {moments.map((moment) => {
             const rule = byKey.get(moment.key);
             return rule ? (
-              <RuleRow key={moment.key} rule={rule} switchedOff={undefined} />
+              <RuleRow key={moment.key} rule={rule} />
             ) : (
               <FreePlaceRow key={moment.key} place={moment} />
             );
           })}
           {elsewhere.map((rule) => (
-            <RuleRow key={rule.key} rule={rule} switchedOff={undefined} />
+            <RuleRow key={rule.key} rule={rule} />
           ))}
         </AutomationList>
       )}
@@ -146,8 +137,6 @@ export function RulesSection({
     fetchRuleIndex(signal, entity),
   );
   const places = useErpResource(access.editRules ? PLACES_KEY : null, fetchRulePlaces);
-  const switched = access.workflows && (rules.data ?? []).some((rule) => hasRuleSwitch(rule.key));
-  const switches = useErpResource(switched ? SWITCHES_KEY : null, fetchSwitchedOffRules);
 
   return (
     <AutomationSection title="Rules" count={rules.data?.length}>
@@ -178,7 +167,7 @@ export function RulesSection({
               ) : (
                 <AutomationList label="Your own rules">
                   {own.map((rule) => (
-                    <RuleRow key={rule.key} rule={rule} switchedOff={undefined} />
+                    <RuleRow key={rule.key} rule={rule} />
                   ))}
                 </AutomationList>
               )}
@@ -187,7 +176,7 @@ export function RulesSection({
                   <h4 className={cn(chromeText.xs, 'm-0 font-medium text-ink3')}>Built-in rules</h4>
                   <AutomationList label="Built-in rules">
                     {builtIn.map((rule) => (
-                      <RuleRow key={rule.key} rule={rule} switchedOff={switches.data} />
+                      <RuleRow key={rule.key} rule={rule} />
                     ))}
                   </AutomationList>
                 </>

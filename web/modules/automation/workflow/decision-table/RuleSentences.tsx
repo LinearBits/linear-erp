@@ -2,6 +2,7 @@ import { useState } from 'react';
 import { Btn, Chip, chromeText, cn, RADIUS_CTRL } from '@linearbits/sdk/ui';
 import { countOf } from '@erp/kit/format';
 import type { RuleVocabulary } from '../lib/ruleFields';
+import { rowMark } from './gridCells';
 import type { DecisionTableDoc } from './model';
 import { useRecordNames } from './useRecordNames';
 import { rowWords } from './words';
@@ -32,7 +33,8 @@ export function RuleSentences({
       </p>
     );
   }
-  const rows = all ? doc.rules : doc.rules.slice(0, SHOWN);
+  const decidedBelow = doc.rules.slice(SHOWN).some((row) => matched?.has(row.id));
+  const rows = all || decidedBelow ? doc.rules : doc.rules.slice(0, SHOWN);
   const hidden = doc.rules.length - rows.length;
   return (
     <div className="space-y-2">
@@ -48,9 +50,11 @@ export function RuleSentences({
           return (
             <li
               key={row.id}
+              {...rowMark(index + 1)}
+              tabIndex={-1}
               className={cn(
                 RADIUS_CTRL,
-                'flex items-start gap-2.5 border px-2.5 py-2 text-sm',
+                'flex items-start gap-2.5 border px-2.5 py-2 text-sm outline-none',
                 decided ? 'border-good/50 bg-goodbg/50' : 'border-edge bg-panel',
               )}
             >

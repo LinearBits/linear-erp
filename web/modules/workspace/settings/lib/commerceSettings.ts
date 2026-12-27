@@ -476,7 +476,7 @@ export const BOOKINGS_SETTINGS: ModuleSettingsSchema = {
           max: 100,
           unit: '% of the price',
           zeroLabel: 'No fee',
-          hint: 'When you mark an appointment as a no-show, its customer is billed this share of the price on an invoice at once. A booking without a customer, or one already paid, waits on the Bookings page for you to decide. 0 charges nothing.',
+          hint: 'When you mark an appointment as a no-show, its customer is billed this share of the price on an invoice at once. A booking without a customer, or one already paid, waits on the Bookings page for you to decide. 0 charges nothing. Your own version of the rule “Booking cancellation policy” comes first when it speaks of a no-show.',
         },
       ],
     },

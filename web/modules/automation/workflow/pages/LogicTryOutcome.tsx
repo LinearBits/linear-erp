@@ -5,6 +5,7 @@ import { ErpStack } from '@erp/components/PageKit';
 import { formatList } from '@erp/kit/format';
 import { JsonBlock } from '../components/JsonBlock';
 import { TraceSteps } from '../decision-graph/TraceSteps';
+import { decidingRows, type DecidingRow } from '../decision-table/decidingRows';
 import type { DecisionTableDoc } from '../decision-table/model';
 import { SpokenValues } from '../decision-table/SpokenValues';
 import { useRecordNames } from '../decision-table/useRecordNames';
@@ -17,10 +18,12 @@ import {
   type RuleVocabulary,
 } from '../lib/ruleFields';
 import { roleLabel } from '../lib/ruleRoles';
-import { matchedRows, type RuleTrial } from '../lib/ruleTrials';
+import { matchedRows, type RuleAnswer, type RuleTrial } from '../lib/ruleTrials';
+import { LogicStepRuns } from './LogicStepRuns';
 import type { RuleTry } from './useRuleTry';
 
-function verdictOf(trial: RuleTrial) {
+/** What a rule on a record or an action said, for the person who tries it. */
+export function verdictOf(trial: RuleTrial) {
   const roles = formatList(
     trial.roles.map((role) => roleLabel(role)),
     'or',
@@ -106,7 +109,7 @@ export function RuleAnswerValues({
       values={answer}
       fieldOf={fieldOf}
       labelOf={(path) => answerLabel(words, path)}
-      label="What the rule answers"
+      label="What the rule answered"
     />
   );
 }
@@ -175,23 +178,37 @@ export function DecidingRows({
   });
 }
 
+/** The answer came from the table alone, because a step of the rule could not do its part. */
+function OnlyTheTable({ answer }: { readonly answer: RuleAnswer }) {
+  const failed = answer.steps.find((step) => step.ended === 'failed');
+  return (
+    <p className={cn(chromeText.sm, 'm-0 text-warn')}>
+      {failed ? `The step “${failed.title}” failed` : 'A step of the rule failed'}, so only the
+      table was asked. This is not what the whole rule answers.
+    </p>
+  );
+}
+
 /** What the last try said, in words: the decision, the row that made it, and what it was told. */
 export function LogicTryOutcome({
   last,
   words,
+  ruleWords,
   stale,
   onShow,
 }: {
   readonly last: RuleTry;
   readonly words: RuleVocabulary;
+  /** The words of the rule as a whole, for a try of all its steps. */
+  readonly ruleWords: RuleVocabulary;
   /** The rule was changed since. */
   readonly stale: boolean;
-  /** Shows the rule with the rows that decided marked. */
-  readonly onShow: () => void;
+  /** Shows the rule at the row that decided, or where it starts. */
+  readonly onShow: (row?: DecidingRow) => void;
 }) {
   const { trial, answer, trace, doc, graph, whole } = last;
   const matched = useMemo(() => matchedRows(trace), [trace]);
-  const decided = graph ? trace.length > 0 : doc.rules.some((row) => matched.has(row.id));
+  const rows = useMemo(() => decidingRows(last, trace), [last, trace]);
   return (
     <div role="status" aria-label="What the rule said" className="space-y-3">
       {stale && (
@@ -200,22 +217,24 @@ export function LogicTryOutcome({
         </p>
       )}
       {trial && <TrialVerdict trial={trial} words={words} />}
+      {answer?.onlyTable && <OnlyTheTable answer={answer} />}
       {answer &&
         (answer.error ? (
           <p className={cn(chromeText.sm, 'm-0 text-bad')}>The rule failed: {answer.error}</p>
         ) : (
-          <AnswerVerdict answer={answer.result} words={words} />
+          <AnswerVerdict answer={answer.result} words={whole ? ruleWords : words} />
         ))}
-      {!graph && <DecidingRows doc={doc} matched={matched} words={words} />}
-      {(graph || whole) && trace.length > 0 && (
-        <TraceSteps trace={trace} graph={graph ?? undefined} words={words} />
+      {answer && answer.steps.length > 0 && (
+        <LogicStepRuns steps={answer.steps} tried words={words} ruleWords={ruleWords} />
       )}
-      {!stale && decided && (
+      {!graph && <DecidingRows doc={doc} matched={matched} words={words} />}
+      {graph && trace.length > 0 && <TraceSteps trace={trace} graph={graph} words={words} />}
+      {!stale && (rows.length > 0 || (graph !== null && trace.length > 0)) && (
         <Btn
           size="xs"
           variant="ghost"
           icon={<ArrowRightIcon aria-hidden="true" className="size-3 rtl:rotate-180" />}
-          onClick={onShow}
+          onClick={() => onShow(rows[0])}
         >
           Show it in the rule
         </Btn>

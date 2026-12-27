@@ -81,13 +81,22 @@ export function costCenterAction(entity: string): ErpEntityAction {
   };
 }
 
+const said = (result: unknown, field: string): string => {
+  const value = result && typeof result === 'object' ? (result as ErpRecord)[field] : null;
+  return typeof value === 'string' ? value.trim() : '';
+};
+
 /**
  * What to tell the user an action did. A save the server turned into an
- * approval request (a credit limit, discount or minimum-price hold) says so.
+ * approval request (a credit limit, discount or minimum-price hold) says so,
+ * and one that went through with a warning gives the warning.
  */
 export function actionDoneText(action: ErpEntityAction, result: unknown): string {
-  const saved = result && typeof result === 'object' ? (result as ErpRecord) : null;
-  if (saved?.['status'] !== 'pending_approval') return action.done;
-  const note = typeof saved['approval_note'] === 'string' ? saved['approval_note'].trim() : '';
-  return note ? `Sent for approval. ${note}` : 'Sent for approval';
+  const held = said(result, 'status') === 'pending_approval';
+  const note = said(result, held ? 'approval_note' : 'warning');
+  return [held ? 'Sent for approval' : action.done, note].filter(Boolean).join('. ');
 }
+
+/** A warning stands out among the messages of what went well. */
+export const actionDoneTone = (result: unknown): 'warn' | 'success' =>
+  said(result, 'warning') ? 'warn' : 'success';

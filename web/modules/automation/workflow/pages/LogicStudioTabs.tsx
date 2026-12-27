@@ -8,6 +8,7 @@ import { ReadGate, type ReadState } from '../components/ReadGate';
 import { RevisionList } from '../components/RevisionList';
 import { usePeopleNames } from '../components/usePeopleNames';
 import type { RuleVocabulary } from '../lib/ruleFields';
+import type { RuleStep } from '../lib/ruleSteps';
 import { PENDING_STATUS, type WorkflowRevision } from '../lib/workflowApi';
 import { LogicRevisionDiffSheet } from './LogicRevisionDiffSheet';
 import { LogicStudioDialogs, type VersionChoice } from './LogicStudioDialogs';
@@ -21,6 +22,7 @@ export function RevisionsTab({
   versions,
   read,
   words,
+  steps,
   needsApproval,
   replaces,
   waiting,
@@ -32,6 +34,8 @@ export function RevisionsTab({
   readonly versions: readonly WorkflowRevision[] | undefined;
   readonly read: ReadState;
   readonly words: RuleVocabulary;
+  /** The steps around the table that the rule has or could have. */
+  readonly steps: readonly RuleStep[];
   readonly needsApproval: boolean;
   /** Something is written that writing on from a version takes the place of. */
   readonly replaces: boolean;
@@ -43,7 +47,9 @@ export function RevisionsTab({
 }) {
   const [compared, setCompared] = useState<WorkflowRevision | null>(null);
   const [choice, setChoice] = useState<VersionChoice | null>(null);
-  const names = usePeopleNames((versions ?? []).map((version) => version.submittedBy));
+  const names = usePeopleNames(
+    (versions ?? []).map((version) => (version.submittedByName ? undefined : version.submittedBy)),
+  );
   const earlier = compared
     ? versions?.[versions.findIndex((version) => version.id === compared.id) + 1]
     : undefined;
@@ -121,6 +127,7 @@ export function RevisionsTab({
         revision={compared}
         earlier={earlier}
         words={words}
+        steps={steps}
         onClose={() => setCompared(null)}
       />
       <LogicStudioDialogs

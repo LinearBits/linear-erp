@@ -53,6 +53,22 @@ const CATALOG = {
       hook: { when: 'When a sales order is deleted' },
     },
     { key: 'sales.credit_check', title: 'Sales credit check', source: 'platform', published: true },
+    {
+      key: 'pricing.resolve',
+      title: 'Pricing resolution',
+      source: 'platform_default',
+      published: true,
+      example: true,
+      switch: { flag: 'pricing_rules', on: true, set: false },
+      hook: { when: 'When an item is priced' },
+    },
+    {
+      key: 'promotions.apply',
+      title: 'Promotion apply',
+      source: 'company_override',
+      published: true,
+      switch: { flag: 'promotion_rules', on: false, set: true },
+    },
   ],
 };
 const PLACES = {
@@ -69,8 +85,18 @@ const PLACES = {
     },
   ],
   actions: [
-    { key: 'action.approveSalesOrder', when: 'Before: approve sales order', record: 'SalesOrder' },
-    { key: 'action.openTill', when: 'Before: open a till', record: 'POSSession' },
+    {
+      key: 'action.approveSalesOrder',
+      title: 'Approve sales order',
+      when: 'Before a sales order is approved',
+      record: 'SalesOrder',
+    },
+    {
+      key: 'action.openTill',
+      title: 'Open till',
+      when: 'Before “Open till”',
+      record: 'POSSession',
+    },
   ],
 };
 const WORKFLOWS = {
@@ -179,17 +205,21 @@ describe('EntityAutomationsSheet', () => {
       '/erp/workflow/logic-studio?rule=record.salesorder.create',
     );
     const builtIn = within(screen.getByRole('list', { name: 'Built-in rules' }));
-    expect(builtIn.getByText('Sales credit check')).toBeTruthy();
-    expect(builtIn.getByText('Standard version')).toBeTruthy();
+    expect(builtIn.getAllByRole('listitem').map((row) => row.textContent)).toEqual([
+      'Sales credit checkOnStandard versionOpen',
+      'When an item is pricedPricing resolutionOffComes as an example: a version of your own decides once you publish itOpen',
+      'Promotion applyOffYour company switched it offOpen',
+    ]);
+    expect(callErpFunction).not.toHaveBeenCalled();
   });
 
   it('offers a rule before the actions of this record only', async () => {
     show();
     expect((await screen.findByText('Before an action')).closest('details')?.open).toBe(false);
-    expect(hrefOf('Add a rule. Before: approve sales order')).toBe(
+    expect(hrefOf('Add a rule. Before a sales order is approved')).toBe(
       '/erp/workflow/logic-studio?new=action.approveSalesOrder',
     );
-    expect(screen.queryByText('Before: open a till')).toBeNull();
+    expect(screen.queryByText('Before “Open till”')).toBeNull();
   });
 
   it('says of every workflow what starts it, whether it is on and how it last ended', async () => {
@@ -231,6 +261,45 @@ describe('EntityAutomationsSheet', () => {
       '/api/v1/workflow/tenants/t-1/executions',
       expect.objectContaining({ query: { ...about, size: 12 } }),
     );
+  });
+
+  it('tells what a built-in rule answered and who had it asked', async () => {
+    const at = '2026-12-20T10:00:00Z';
+    answers['/logic-executions'] = {
+      decisions: [
+        {
+          id: 'd-2',
+          logicKey: 'sales.credit_check',
+          title: 'Sales credit check',
+          when: 'When a sale on account is completed',
+          status: 'success',
+          answers: [
+            { field: 'approved', title: 'Approved', value: false },
+            { field: 'rejection_reason', title: 'Reason', value: 'Over the limit' },
+          ],
+          askedBy: { name: 'Mona Adel', workflowId: 'wf-1', workflowName: 'Nightly', runId: 'r-9' },
+          createdAt: at,
+        },
+        {
+          id: 'd-1',
+          logicKey: 'finance.payment_terms',
+          title: 'Finance payment terms',
+          when: 'When a sales invoice is written',
+          status: 'success',
+          answers: [{ field: 'due_days', title: 'Days to pay', value: 15 }],
+          askedBy: { userId: 'u-1', name: 'Mona Adel' },
+          createdAt: at,
+        },
+      ],
+    };
+    show({ recordId: 'o1' });
+    const decided = within(await screen.findByRole('list', { name: 'Rule decisions' }));
+    const [credit, terms] = decided.getAllByRole('listitem').map((row) => row.textContent);
+    expect(credit).toMatch(/^Sales credit checkRefusedReason: Over the limit/);
+    expect(credit).toContain('Asked by the workflow Nightly');
+    expect(hrefOf('Nightly')).toBe('/erp/workflow/executions/r-9');
+    expect(terms).toMatch(/^Finance payment termsAnsweredDays to pay: 15/);
+    expect(terms).toContain('Asked by Mona Adel');
   });
 
   it('does not pass the latest runs off as all of them', async () => {

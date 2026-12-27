@@ -1,7 +1,7 @@
 import { readFileSync } from 'node:fs';
 import { resolve } from 'node:path';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { callErpFunction, erpRequest, listEntities } from '@erp-platform/api/client';
+import { erpRequest, listEntities } from '@erp-platform/api/client';
 import { connectErpWorkspace, resetErpSessionForTests } from '@erp-platform/api/session';
 import {
   APPROVED_RECORDS,
@@ -9,7 +9,6 @@ import {
   fetchApprovalChains,
   fetchRuleIndex,
   fetchRulePlaces,
-  fetchSwitchedOffRules,
   fetchWorkflowIndex,
   isOwnRule,
   recordDecisions,
@@ -19,7 +18,6 @@ import {
 
 vi.mock('@erp-platform/api/client', () => ({
   erpRequest: vi.fn(),
-  callErpFunction: vi.fn(),
   listEntities: vi.fn(),
 }));
 
@@ -36,6 +34,8 @@ const rule = (entry: Partial<RuleIndexEntry>): RuleIndexEntry => ({
   description: '',
   source: 'platform',
   published: true,
+  example: false,
+  switch: undefined,
   unpublishedChanges: false,
   entities: [],
   when: '',
@@ -76,34 +76,82 @@ describe('the rules of the workspace', () => {
     });
   });
 
+  it('are read with their switch, and whether all there is of one is an example', async () => {
+    vi.mocked(erpRequest).mockResolvedValue({
+      data: {
+        entries: [
+          {
+            key: 'pricing.resolve',
+            source: 'platform_default',
+            published: true,
+            example: true,
+            switch: { flag: 'pricing_rules', on: false, set: true },
+          },
+        ],
+      },
+    });
+    expect((await fetchRuleIndex())[0]).toMatchObject({
+      example: true,
+      switch: { flag: 'pricing_rules', on: false, set: true },
+    });
+  });
+
   it('decide or not, and in whose version', () => {
     const own = rule({ key: 'record.salesorder.create', source: 'company', when: 'When …' });
     expect(isOwnRule(own)).toBe(true);
     expect(isOwnRule(rule({ key: 'sales.credit_check', when: 'When an order …' }))).toBe(false);
-    expect(ruleState(own, undefined)).toEqual({ on: true, note: '' });
-    expect(ruleState({ ...own, published: false }, undefined)).toEqual({
+    expect(ruleState(own)).toEqual({ on: true, note: '' });
+    expect(ruleState({ ...own, published: false })).toEqual({
       on: false,
       note: 'Not published, so it decides nothing',
     });
-    expect(ruleState({ ...own, unpublishedChanges: true }, undefined).note).toBe(
+    expect(ruleState({ ...own, unpublishedChanges: true }).note).toBe(
       'Has changes that are not published',
     );
-    expect(ruleState(rule({}), undefined)).toEqual({ on: true, note: 'Standard version' });
+    expect(ruleState(rule({}))).toEqual({ on: true, note: 'Standard version' });
+    expect(ruleState(rule({ source: 'tenant' }))).toEqual({
+      on: true,
+      note: 'The workspace’s version',
+    });
     // The company's draft changes nothing: the standard version goes on deciding.
-    expect(ruleState(rule({ source: 'company', published: false }), undefined)).toEqual({
+    expect(ruleState(rule({ source: 'company', published: false }))).toEqual({
       on: true,
       note: 'Standard version; yours is not published',
     });
-    expect(ruleState(rule({ source: 'company' }), undefined).note).toBe('Your version');
+    expect(ruleState(rule({ source: 'company' })).note).toBe('Your version');
   });
 
-  it('are off when the workflow settings switch them off, and unknown until those are read', async () => {
-    vi.mocked(callErpFunction).mockResolvedValue({ pricing_rules: false, promotion_rules: true });
-    const off = await fetchSwitchedOffRules();
-    expect(off).toEqual(['pricing.resolve']);
-    expect(ruleState(rule({ key: 'pricing.resolve' }), off).on).toBe(false);
-    expect(ruleState(rule({ key: 'promotions.apply' }), off).on).toBe(true);
-    expect(ruleState(rule({ key: 'promotions.apply' }), undefined).on).toBeNull();
+  it('decide nothing while all there is of one is an example', () => {
+    const tips = { key: 'tips.guard_policy', example: true } as const;
+    expect(ruleState(rule(tips))).toEqual({
+      on: false,
+      note: 'Comes as an example: a version of your own decides once you publish it',
+    });
+    expect(ruleState(rule({ ...tips, source: 'company', published: false }))).toEqual({
+      on: false,
+      note: 'Comes as an example; yours is not published',
+    });
+    expect(ruleState(rule({ ...tips, source: 'company' }))).toEqual({
+      on: true,
+      note: 'Your version',
+    });
+  });
+
+  it('are off when the company switched them off, and only in the standard version when nobody did', () => {
+    const own = { key: 'pricing.resolve', source: 'company' } as const;
+    const off = { switch: { flag: 'pricing_rules', on: false, set: true } };
+    expect(ruleState(rule({ ...own, ...off }))).toEqual({
+      on: false,
+      note: 'Your company switched it off',
+    });
+    const nobodySetIt = { switch: { flag: 'pricing_rules', on: false, set: false } };
+    expect(ruleState(rule({ ...own, ...nobodySetIt })).on).toBe(true);
+    expect(ruleState(rule({ key: own.key, ...nobodySetIt }))).toEqual({
+      on: false,
+      note: 'Only a version of your own is asked',
+    });
+    const on = { switch: { flag: 'pricing_rules', on: true, set: true } };
+    expect(ruleState(rule({ key: own.key, ...on })).on).toBe(true);
   });
 
   it('can stand at the places the server names', async () => {
@@ -123,7 +171,14 @@ describe('the rules of the workspace', () => {
             ],
           },
         ],
-        actions: [{ function: 'openTill', key: 'action.openTill', when: 'Before: open a till' }],
+        actions: [
+          {
+            function: 'openTill',
+            key: 'action.openTill',
+            title: 'Open till',
+            when: 'Before “Open till”',
+          },
+        ],
       },
     });
     expect(await fetchRulePlaces()).toEqual({
@@ -135,7 +190,15 @@ describe('the rules of the workspace', () => {
           moments: [{ key: 'record.salesorder.create', when: 'When a sales order is created' }],
         },
       ],
-      actions: [{ key: 'action.openTill', when: 'Before: open a till', module: '', record: '' }],
+      actions: [
+        {
+          key: 'action.openTill',
+          title: 'Open till',
+          when: 'Before “Open till”',
+          module: '',
+          record: '',
+        },
+      ],
     });
   });
 });

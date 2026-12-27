@@ -1,20 +1,19 @@
 import { useEffect, useId, useRef } from 'react';
 import { ChevronRightIcon } from 'lucide-react';
 import { chromeText, cn, focusRing } from '@linearbits/sdk/ui';
-import { isOwnRule } from '@erp/components/automationIndex';
+import { isOwnRule, ruleState } from '@erp/components/automationIndex';
 import { countOf } from '@erp/kit/format';
 import type { ConnectedRecord, FoundRecord } from '../lib/connections';
 import { ConnectedRecordDetails, type ConnectionsView } from './ConnectedRecordDetails';
 
 /** "2 rules of your own · 1 built-in rule · 1 workflow · 1 off" */
-function summaryOf(record: ConnectedRecord, switchedOff: readonly string[] | undefined): string {
+function summaryOf(record: ConnectedRecord): string {
   const places = [...record.moments, ...record.actions];
   const rules = [...places.flatMap((place) => place.rules), ...record.rules];
   const workflows = [...places.flatMap((place) => place.workflows), ...record.workflows];
   const own = rules.filter(isOwnRule);
   const off =
-    own.filter((rule) => !rule.published).length +
-    rules.filter((rule) => switchedOff?.includes(rule.key)).length +
+    rules.filter((rule) => !ruleState(rule).on).length +
     workflows.filter((workflow) => !workflow.enabled).length +
     record.chains.filter((chain) => !chain.active).length;
   return [
@@ -76,9 +75,7 @@ export function ConnectedRecordItem({
             {record.title}
           </span>
         </span>
-        <span className={cn(chromeText.xs, 'ps-5.5 text-ink3 sm:ps-0')}>
-          {summaryOf(record, view.switchedOff)}
-        </span>
+        <span className={cn(chromeText.xs, 'ps-5.5 text-ink3 sm:ps-0')}>{summaryOf(record)}</span>
         {found.length > 0 && !open && (
           <span className={cn(chromeText.xs, 'basis-full ps-5.5 text-ink2')}>
             {found.slice(0, FOUND_SHOWN).join(' · ')}

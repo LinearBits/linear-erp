@@ -12,11 +12,13 @@ import {
   stored,
 } from './ruleServer.testkit';
 import LogicStudioPage from './LogicStudioPage';
+import { keepPriceRule, PRICES, ran } from './stepRule.testkit';
 
 const ORDERS = 'record.salesorder.create';
 const RUNS = `GET /logic/${ORDERS}/executions`;
 const PATH = '/erp/workflow/logic-studio';
-const open = () => show(PATH, <LogicStudioPage />, `${PATH}?rule=${ORDERS}&tab=executions`);
+const open = (rule = ORDERS) =>
+  show(PATH, <LogicStudioPage />, `${PATH}?rule=${rule}&tab=executions`);
 const runs = () =>
   within(screen.getByRole('list', { name: 'What the rule decided' })).getAllByRole('listitem');
 
@@ -110,6 +112,72 @@ it('tells a try of the draft from what the rule decided', async () => {
     true,
     false,
   ]);
+});
+
+it('says who had it asked, with the way to the run of a workflow', async () => {
+  const by = (askedBy: Readonly<Record<string, string>>) => ({
+    askedBy,
+    trace: { revision_id: 'r1' },
+  });
+  answers({
+    [RUNS]: () => ({
+      executions: [
+        run(by({ userId: 'u1', name: 'Omar Said' })),
+        run({
+          id: 'b',
+          ...by({
+            userId: 'u1',
+            name: 'Omar Said',
+            workflowId: 'w1',
+            workflowName: 'Chase invoices',
+            runId: 'run-1',
+          }),
+        }),
+      ],
+    }),
+  });
+  await open();
+  const [person, workflow] = runs();
+  expect(person?.textContent).toContain('Asked by Omar Said');
+  expect(workflow?.textContent).toContain('Asked by the workflow Chase invoices');
+  expect(
+    screen.getByRole('link', { name: 'Chase invoices' }).getAttribute('href')?.includes('run-1'),
+  ).toBe(true);
+});
+
+it('says for a rule with several steps what each of them did', async () => {
+  keepPriceRule();
+  answers({
+    [`GET /logic/${PRICES}/executions`]: () => ({
+      executions: [
+        run({
+          logicKey: PRICES,
+          input: { quantity: 12 },
+          output: { final_price: 8.5, line_total: 102 },
+          trace: {
+            revision_id: 'r1',
+            mode: 'hybrid',
+            graph_steps: [
+              ran('in'),
+              ran('base', { changed: [{ field: 'base_price', after: 10 }] }),
+              ran('list', { changed: [{ field: 'base_price', before: 10, after: 8.5 }] }),
+              ran('breaks'),
+              ran('out'),
+            ],
+            decision_path: [],
+          },
+        }),
+      ],
+    }),
+  });
+  await open(PRICES);
+  const steps = [...screen.getByRole('list', { name: 'What each step did' }).children];
+  expect(steps.map((step) => step.textContent)).toEqual([
+    '1. Product pricePrice so far: 10',
+    '2. Price listPrice so far: 10.00 →is now 8.50',
+    '3. The tableIt changed nothing.',
+  ]);
+  expect(screen.getByText('Line total')).toBeTruthy();
 });
 
 it('does not pass a failed read off as a rule that never decided', async () => {

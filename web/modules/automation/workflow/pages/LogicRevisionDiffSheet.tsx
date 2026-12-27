@@ -3,8 +3,9 @@ import { Accordion, AccordionItem, AuditDiffViewer, chromeText, cn } from '@line
 import { ErpStack } from '@erp/components/PageKit';
 import { Sheet } from '@erp/components/Sheet';
 import { RuleChangeList } from '../decision-table/RuleChangeList';
-import { revisionTables } from '../lib/ruleBundle';
+import { revisionVersion } from '../lib/ruleBundle';
 import type { RuleVocabulary } from '../lib/ruleFields';
+import type { RuleStep } from '../lib/ruleSteps';
 import type { WorkflowRevision } from '../lib/workflowApi';
 
 const NO_CONTENT = {};
@@ -14,6 +15,7 @@ export function LogicRevisionDiffSheet({
   revision,
   earlier,
   words,
+  steps,
   onClose,
 }: {
   /** Null keeps the sheet closed. */
@@ -21,10 +23,16 @@ export function LogicRevisionDiffSheet({
   /** The version before it; absent for the first. */
   readonly earlier: WorkflowRevision | undefined;
   readonly words: RuleVocabulary;
+  /** What the steps around the table do, for a rule that has them. */
+  readonly steps: readonly RuleStep[];
   readonly onClose: () => void;
 }) {
-  const before = useMemo(() => revisionTables(earlier?.content), [earlier]);
-  const after = useMemo(() => revisionTables(revision?.content), [revision]);
+  const after = useMemo(() => revisionVersion(revision?.content), [revision]);
+  // The first version has nothing before it, so its steps are not told as new.
+  const before = useMemo(
+    () => (earlier ? revisionVersion(earlier.content) : { tables: [], nodes: after.nodes }),
+    [earlier, after],
+  );
   const name = `Version ${revision?.version ?? ''}`;
   const earlierName = earlier ? `Version ${earlier.version}` : 'Nothing';
   return (
@@ -47,6 +55,7 @@ export function LogicRevisionDiffSheet({
             before={before}
             after={after}
             words={words}
+            steps={steps}
             same="It says the same as the version before it."
           />
           <Accordion>

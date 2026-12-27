@@ -53,8 +53,6 @@ export interface ConnectionsView {
   readonly access: AutomationAccess;
   /** Every workflow of the company. */
   readonly workflows: readonly WorkflowRow[];
-  /** The built-in rules that are switched off; undefined until it is known. */
-  readonly switchedOff: readonly string[] | undefined;
   /** Every part was read, so what is not listed is not there. */
   readonly complete: boolean;
 }
@@ -62,7 +60,7 @@ export interface ConnectionsView {
 /** Everything that acts on one kind of record, by when it acts. */
 export function ConnectedRecordDetails({
   record,
-  view: { access, workflows, switchedOff, complete },
+  view: { access, workflows, complete },
 }: {
   readonly record: ConnectedRecord;
   readonly view: ConnectionsView;
@@ -85,7 +83,6 @@ export function ConnectedRecordDetails({
       happening={happening}
       recordType={record.type}
       access={access}
-      switchedOff={switchedOff}
     />
   );
   return (
@@ -122,7 +119,7 @@ export function ConnectedRecordDetails({
         <AutomationSection title="Rules the app asks" count={record.rules.length}>
           <AutomationList label={`Rules the app asks about ${records}`}>
             {record.rules.map((rule) => (
-              <RuleRow key={rule.key} rule={rule} switchedOff={switchedOff} />
+              <RuleRow key={rule.key} rule={rule} />
             ))}
           </AutomationList>
         </AutomationSection>

@@ -134,7 +134,6 @@ export function openWorkspace(): void {
     'GET /dependencies': () => ({ workflows: [] }),
     'GET /api/v1/auth/me': () => ({ id: 'me' }),
     getMyEmployeeProfile: () => null,
-    getWorkflowSettingsInfo: () => ({}),
     'list Role': () => [],
     'names User': () => [
       { id: 'me', full_name: 'Omar Said' },
@@ -364,7 +363,7 @@ export const PLACES = {
       function: 'sellMembership',
       key: 'action.sellMembership',
       title: 'Sell membership',
-      when: 'Before: sell membership',
+      when: 'Before “Sell membership”',
       module: 'memberships',
     },
   ],

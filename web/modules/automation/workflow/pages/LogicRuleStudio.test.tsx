@@ -11,7 +11,6 @@ import {
   entry,
   fails,
   follow,
-  openWorkspace,
   press,
   refuse,
   sent,
@@ -84,43 +83,57 @@ describe('the examples and the switch of a rule', () => {
     expect(cell('Row 1 Amount of the sale value').value).toBe('1');
   });
 
+  /** A rule of the ERP that the company can have asked or not. */
+  const switchable = (key: string, flag: string, over: () => object) =>
+    answers({
+      'GET /logic/catalog': () => ({ entries: [entry(key, 'Points of a sale')] }),
+      [`GET /logic/${key}`]: () => ({
+        ...CREDIT_RULE,
+        key,
+        switch: { flag, on: true, set: true },
+        ...over(),
+      }),
+      [`GET /logic/${key}/platform-default`]: () => ({ ...CREDIT_RULE, key }),
+    });
+  const ask = () => screen.getByRole<HTMLButtonElement>('switch', { name: /^Ask this rule/ });
+  const asked = () => ask().getAttribute('aria-checked') === 'true';
+
   it('stops asking the rule, and says that the version is kept', async () => {
     let on = true;
+    switchable('promotions.apply', 'promotion_rules', () => ({
+      switch: { flag: 'promotion_rules', on, set: true },
+    }));
     answers({
-      getWorkflowSettingsInfo: () => ({ pricing_rules: on }),
       setWorkflowRuleSwitches: (body) => {
-        on = body['pricing_rules'] === true;
+        on = body['promotion_rules'] === true;
         return {};
       },
     });
-    await openRule(`?rule=${PRICES}`);
-    const ask = () => screen.getByRole('switch', { name: /^Ask this rule/ });
-    expect(ask().getAttribute('aria-checked')).toBe('true');
+    await openRule('?rule=promotions.apply');
+    expect(asked()).toBe(true);
     fireEvent.click(ask());
     await settled();
-    expect(sent('setWorkflowRuleSwitches')).toEqual({ pricing_rules: false });
-    expect(ask().getAttribute('aria-checked')).toBe('false');
+    expect(sent('setWorkflowRuleSwitches')).toEqual({ promotion_rules: false });
+    expect(asked()).toBe(false);
     expect(screen.getByText('Switched off')).toBeTruthy();
     expect(said(/What you wrote is kept\./)).toBe(true);
+    expect(region('How this rule works').textContent).toContain(
+      'It is switched off now, so the ERP decides without it.',
+    );
   });
 
-  // The switch of the points rule is off until a company publishes a rule of its own.
-  it('reads the switch again once a version is published, or taken out of use', async () => {
+  // Nobody set the switch of the points rule: the ERP then asks only a version of the company's own.
+  it('asks a rule nobody switched once a version of the company is published', async () => {
     const POINTS = 'loyalty.calculate';
     let live = false;
-    const rule = () => ({
-      ...CREDIT_RULE,
-      key: POINTS,
+    switchable(POINTS, 'loyalty_rules', () => ({
+      switch: { flag: 'loyalty_rules', on: false, set: false },
       source: 'company_override',
       tables: [creditTable('t9')],
       publishedRevisionId: live ? 'r1' : '',
       hasUnpublishedChanges: !live,
-    });
+    }));
     answers({
-      'GET /logic/catalog': () => ({ entries: [entry(POINTS, 'Points of a sale')] }),
-      [`GET /logic/${POINTS}`]: rule,
-      [`GET /logic/${POINTS}/platform-default`]: () => ({ ...CREDIT_RULE, key: POINTS }),
-      getWorkflowSettingsInfo: () => ({ loyalty_rules: live }),
       [`POST /logic/${POINTS}/publish`]: () => {
         live = true;
         return { revision: { id: 'r1', status: 'published' } };
@@ -130,42 +143,74 @@ describe('the examples and the switch of a rule', () => {
         return {};
       },
     });
-    const on = () =>
-      screen.getByRole('switch', { name: /^Ask this rule/ }).getAttribute('aria-checked');
     await openRule(`?rule=${POINTS}`);
-    expect(on()).toBe('false');
+    expect(asked()).toBe(false);
+    expect(screen.getByText('Not asked')).toBeTruthy();
     expect(screen.getByText('This is what would run')).toBeTruthy();
     expect(screen.queryByText('This is what runs now')).toBeNull();
 
     await press('Publish…');
     const sheet = screen.getByRole('dialog', { name: 'Publish Points of a sale' });
-    expect(sheet.textContent).toContain('This rule is not asked now');
+    expect(sheet.textContent).not.toContain('This rule is not asked now');
     await press('Publish', sheet);
-    expect(lastToast()?.[0]).toBe('Published. It decides once “Ask this rule” is on.');
-    expect(on()).toBe('true');
-    expect(screen.queryByText('Switched off')).toBeNull();
+    expect(lastToast()?.[0]).toBe('Published. Your version decides from now on.');
+    expect(asked()).toBe(true);
+    expect(screen.queryByText('Not asked')).toBeNull();
 
     await press('Stop using your version');
     await press('Stop using it', screen.getByRole('alertdialog'));
-    expect(on()).toBe('false');
+    expect(asked()).toBe(false);
   });
 
-  it('leaves the switch to who may set it, and says when it cannot be read', async () => {
-    refuse('workflows:configure');
-    await openRule(`?rule=${PRICES}`);
-    expect(screen.getByRole<HTMLButtonElement>('switch', { name: /^Ask this rule/ }).disabled).toBe(
-      true,
-    );
-    cleanup();
-    openWorkspace();
+  it('offers to switch a rule on where it is published', async () => {
+    const PROMOTIONS = 'promotions.apply';
+    let on = false;
+    switchable(PROMOTIONS, 'promotion_rules', () => ({
+      switch: { flag: 'promotion_rules', on, set: true },
+      source: 'company_override',
+      tables: [creditTable('t9')],
+      hasUnpublishedChanges: true,
+    }));
     answers({
-      'GET /logic/catalog': () => ({ entries: [entry(PRICES, 'Price of a line')] }),
-      [`GET /logic/${PRICES}`]: () => ({ ...kept.credit, key: PRICES }),
-      getWorkflowSettingsInfo: fails('Forbidden', 403),
+      setWorkflowRuleSwitches: () => {
+        on = true;
+        return {};
+      },
+      [`POST /logic/${PROMOTIONS}/publish`]: () => ({
+        revision: { id: 'r1', status: 'published' },
+      }),
     });
-    await openRule(`?rule=${PRICES}`);
+    await openRule(`?rule=${PROMOTIONS}`);
+    await press('Publish…');
+    const sheet = screen.getByRole('dialog', { name: 'Publish Points of a sale' });
+    expect(sheet.textContent).toContain('What you publish decides once the rule is switched on.');
+    await press('Switch it on', sheet);
+    expect(sent('setWorkflowRuleSwitches')).toEqual({ promotion_rules: true });
+    expect(sheet.textContent).not.toContain('This rule is not asked now');
+    await press('Publish', sheet);
+    expect(lastToast()?.[0]).toBe('Published. Your version decides from now on.');
+  });
+
+  it('leaves the switch to who may set it, and says who can', async () => {
+    refuse('workflows:configure');
+    switchable('promotions.apply', 'promotion_rules', () => ({
+      switch: { flag: 'promotion_rules', on: false, set: true },
+      source: 'company_override',
+      tables: [creditTable('t9')],
+      hasUnpublishedChanges: true,
+    }));
+    await openRule('?rule=promotions.apply');
+    expect(ask().disabled).toBe(true);
+    expect(said(/Somebody who may set up workflows can change this\./)).toBe(true);
+    await press('Publish…');
+    const sheet = screen.getByRole('dialog', { name: 'Publish Points of a sale' });
+    expect(sheet.textContent).toContain('once somebody who may set up workflows switches');
+    expect(button('Switch it on')).toBeNull();
+  });
+
+  it('has no switch for a rule that is always asked', async () => {
+    await openRule(`?rule=${CREDIT}`);
     expect(screen.queryByRole('switch', { name: /^Ask this rule/ })).toBeNull();
-    expect(said(/Whether your company switched it off could not be read\./)).toBe(true);
   });
 });
 
@@ -177,7 +222,7 @@ describe('who may do what', () => {
     for (const name of ['Change it', 'Save', 'Publish…', 'Turn it off', 'Turn it on']) {
       expect(button(name)).toBeNull();
     }
-    expect(button('Try it')).toBeNull();
+    expect(button('Make it a tree')).toBeNull();
     kept.orders = { ...ORDER_RULE, publishedRevisionId: '' };
     await changedElsewhere('logic');
     expect(screen.getByText('Off')).toBeTruthy();

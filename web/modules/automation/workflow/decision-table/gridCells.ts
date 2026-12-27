@@ -6,8 +6,12 @@ import type { TableProblem } from './problems';
 export const cellKey = (row: number, side: ColumnSide, field: string): string =>
   `${row}|${side}|${field}`;
 
+export const ROW_MARK = 'data-rule-row';
+/** On a step of a tree that is read out. */
+export const STEP_MARK = 'data-rule-step';
+
 const rowKey = (row: number) => `${row}`;
-export const rowMark = (row: number) => ({ 'data-rule-row': rowKey(row) });
+export const rowMark = (row: number) => ({ [ROW_MARK]: rowKey(row) });
 
 /** Moves to where a problem is: its cell, its row, or the table. */
 export function goToProblem(root: HTMLElement, problem: TableProblem): void {

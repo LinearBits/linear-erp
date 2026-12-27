@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import type { ErpEntityAction } from '@erp/kit/entity';
-import { actionDoneText } from './entityActions';
+import { actionDoneText, actionDoneTone } from './entityActions';
 
 const confirm = {
   id: 'confirm',
@@ -24,5 +24,15 @@ describe('actionDoneText', () => {
         approval_note: ' Over the credit limit. ',
       }),
     ).toBe('Sent for approval. Over the credit limit.');
+  });
+
+  it('passes on what the server warns about, and marks it as a warning', () => {
+    const closed = { session: { id: 's1' }, warning: ' The drawer was not counted ' };
+    expect(actionDoneText(confirm, closed)).toBe(
+      'Sales order confirmed. The drawer was not counted',
+    );
+    expect(actionDoneTone(closed)).toBe('warn');
+    expect(actionDoneTone({ status: 'confirmed' })).toBe('success');
+    expect(actionDoneTone(undefined)).toBe('success');
   });
 });

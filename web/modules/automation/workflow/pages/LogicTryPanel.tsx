@@ -6,28 +6,27 @@ import { withArticle } from '@erp/components/automationWords';
 import { ErpColumns, ErpSection, ErpStack } from '@erp/components/PageKit';
 import { RefPicker } from '@erp/components/RefPicker';
 import { Segments } from '@erp/components/Segments';
+import { formatList } from '@erp/kit/format';
 import { Alert } from '../components/Alert';
+import type { DecidingRow } from '../decision-table/decidingRows';
 import { namesRead } from '../decision-table/namesRead';
 import type { RuleOption, RuleVocabulary } from '../lib/ruleFields';
 import { LogicTryFields } from './LogicTryFields';
 import { LogicTryForDevelopers } from './LogicTryForDevelopers';
 import { LogicTryOutcome } from './LogicTryOutcome';
-import type { RuleTrying, TriedRule } from './useRuleTry';
+import { isCurrent, type RuleTrying, type TriedRule } from './useRuleTry';
 
-/** What a record's status is kept in; one that is only switched on or off has no more. */
-const STATUS_FIELDS = ['status', 'is_active'];
 /** Moments a rule is asked at before a record is there. */
 const WITHOUT_RECORD: ReadonlySet<string> = new Set(['', 'create', 'action']);
 
 /** The fields on the form: what the rule reads, what it is usually told, and what somebody added. */
-function onForm(trying: RuleTrying, read: Iterable<string>): ReadonlySet<string> {
-  const usual = trying.moment === '' ? Object.keys(trying.values) : [];
-  const status =
-    trying.moment === 'status'
-      ? STATUS_FIELDS.find((name) => trying.fields.some((field) => field.path === name))
-      : undefined;
-  return new Set([...read, ...usual, ...trying.added, ...(status ? [status] : [])]);
-}
+const onForm = (trying: RuleTrying, read: Iterable<string>, status: string): ReadonlySet<string> =>
+  new Set([
+    ...read,
+    ...trying.usual,
+    ...trying.added,
+    ...(trying.moment === 'status' && status ? [status] : []),
+  ]);
 
 function blankHint(moment: string, noun: string): string | undefined {
   if (moment === 'create') {
@@ -47,10 +46,12 @@ export function LogicTryPanel({
   trying,
   rule,
   words,
+  ruleWords,
   roles,
   sample,
   severalSteps,
   published,
+  mayEdit,
   busy,
   onShow,
   onSave,
@@ -61,18 +62,21 @@ export function LogicTryPanel({
   /** Null while there is no rule to try. */
   readonly rule: TriedRule | null;
   readonly words: RuleVocabulary;
+  readonly ruleWords: RuleVocabulary;
   readonly roles: readonly RuleOption[];
   readonly sample: Readonly<Record<string, unknown>> | undefined;
   /** The rule has steps around its table, which can be tried together. */
   readonly severalSteps: boolean;
   readonly published: boolean;
+  /** Whoever may only look tries the rule as it is saved, and not with JSON. */
+  readonly mayEdit: boolean;
   readonly busy: boolean;
-  readonly onShow: () => void;
+  readonly onShow: (row?: DecidingRow) => void;
   readonly onSave: () => void;
   readonly onExecute: (told: Readonly<Record<string, unknown>>) => Promise<boolean>;
 }) {
   const { moment, last, error, whole } = trying;
-  const [missing, setMissing] = useState(false);
+  const [sent, setSent] = useState(false);
   const read = useMemo(() => (rule ? namesRead(rule, words) : []), [rule, words]);
   if (!rule) {
     return (
@@ -97,13 +101,15 @@ export function LogicTryPanel({
       />
     );
   }
+  const noRecord = needsRecord && trying.recordId === '';
+  const missing = trying.fields.filter((field) => trying.missing.includes(field.path));
   const submit = (event: FormEvent) => {
     event.preventDefault();
-    const incomplete = needsRecord && trying.recordId === '';
-    setMissing(incomplete);
+    const incomplete = noRecord || missing.length > 0;
+    setSent(incomplete);
     if (!incomplete) void trying.run(rule);
   };
-  const stale = last !== null && (last.doc !== rule.doc || last.graph !== rule.graph);
+  const stale = last !== null && !isCurrent(last, rule);
 
   return (
     <ErpStack>
@@ -127,9 +133,7 @@ export function LogicTryPanel({
                   label={needsRecord ? `Which ${noun}?` : `Start from ${withArticle(noun)}`}
                   required={needsRecord}
                   error={
-                    missing && trying.recordId === ''
-                      ? `Choose ${withArticle(noun)} to try the rule on.`
-                      : null
+                    sent && noRecord ? `Choose ${withArticle(noun)} to try the rule on.` : null
                   }
                 >
                   <RefPicker
@@ -170,7 +174,7 @@ export function LogicTryPanel({
               )}
               <LogicTryFields
                 fields={trying.fields}
-                shown={onForm(trying, read)}
+                shown={onForm(trying, read, words.statusField)}
                 values={trying.values}
                 roles={roles}
                 add={moment ? 'Change another field' : 'Tell it something else'}
@@ -178,6 +182,12 @@ export function LogicTryPanel({
                 onType={trying.type}
                 onAdd={trying.add}
               />
+              {sent && missing.length > 0 && (
+                <Alert tone="bad">
+                  Fill in {formatList(missing.map((field) => field.label))}. The rule cannot be
+                  asked without {missing.length === 1 ? 'it' : 'them'}.
+                </Alert>
+              )}
               <div>
                 <Btn
                   type="submit"
@@ -195,7 +205,13 @@ export function LogicTryPanel({
           {error ? (
             <Alert tone="bad">{error}</Alert>
           ) : last ? (
-            <LogicTryOutcome last={last} words={words} stale={stale} onShow={onShow} />
+            <LogicTryOutcome
+              last={last}
+              words={words}
+              ruleWords={ruleWords}
+              stale={stale}
+              onShow={onShow}
+            />
           ) : (
             <p className={cn(chromeText.sm, 'm-0 text-ink3')}>
               Try it, and you read here what the rule decides and which row decided it.
@@ -203,7 +219,7 @@ export function LogicTryPanel({
           )}
         </ErpSection>
       </ErpColumns>
-      {!moment && (
+      {!moment && mayEdit && (
         <LogicTryForDevelopers
           ruleKey={ruleKey}
           trying={trying}

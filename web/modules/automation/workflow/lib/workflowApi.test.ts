@@ -212,6 +212,45 @@ describe('workflow API', () => {
     ]);
   });
 
+  it('names who else decided about a version, and knows one that was taken back', async () => {
+    const sent = { status: 'rejected', submittedById: 'u1', submittedByName: 'Mona Adel' };
+    installFetch(() =>
+      Response.json({
+        data: {
+          revisions: [
+            { ...sent, id: 'a', rejectedById: 'u2', rejectedByName: 'Omar Said' },
+            { ...sent, id: 'b', rejectedById: 'u1', rejectedByName: 'Mona Adel' },
+            {
+              ...sent,
+              id: 'c',
+              status: 'published',
+              approvedById: 'u2',
+              approvedByName: 'Omar Said',
+            },
+            {
+              ...sent,
+              id: 'd',
+              status: 'published',
+              approvedById: 'u1',
+              approvedByName: 'Mona Adel',
+            },
+          ],
+        },
+      }),
+    );
+    const said = (await listWorkflowRevisions('w1')).map((version) => [
+      version.submittedByName,
+      version.decidedByName,
+      version.takenBack,
+    ]);
+    expect(said).toEqual([
+      ['Mona Adel', 'Omar Said', undefined],
+      ['Mona Adel', undefined, true],
+      ['Mona Adel', 'Omar Said', undefined],
+      ['Mona Adel', undefined, undefined],
+    ]);
+  });
+
   it('approves a version that waits, sends it back with the reason, or takes it back', async () => {
     const calls = installFetch((path) =>
       Response.json({ data: path.endsWith('/approve') ? { id: 'w 1', enabled: true } : {} }),

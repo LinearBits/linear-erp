@@ -12,17 +12,18 @@ import { useUnsavedChanges } from '@erp/components/UnsavedChanges';
 import { erpModulePath } from '@erp/erpPaths';
 import { ReadGate } from '../components/ReadGate';
 import { tableAsGraph } from '../decision-graph/graphEdit';
+import { rowPlace } from '../decision-table/decidingRows';
 import { draftProblems, reportProblems, type RuleProblem } from '../decision-table/ruleProblems';
 import { useRuleRoles } from '../decision-table/useRuleRoles';
 import { useStoredTable } from '../decision-table/useStoredTable';
 import { draftContent, openDocument, useTableDraft } from '../decision-table/useTableDraft';
 import { useAutomationChangeSync } from '../lib/automationCatalog';
 import { isCustomRule } from '../lib/logicCatalog';
-import { hasRuleSwitch, refreshRules, type ValidationReport } from '../lib/logicStudio';
+import { refreshRules, type ValidationReport } from '../lib/logicStudio';
 import { startTable, type NewRule } from '../lib/newRule';
-import { standingOf, tablesInUse, type RuleBundle } from '../lib/ruleBundle';
-import { hasUnpublishedWork } from '../lib/ruleStanding';
-import { DecisionTablesTab } from './DecisionTablesTab';
+import { knownSteps, standingOf, tablesInUse, type RuleBundle } from '../lib/ruleBundle';
+import { hasUnpublishedWork, isSwitchedOff, type RuleStanding } from '../lib/ruleStanding';
+import { DecisionTablesTab, type WriteFrom } from './DecisionTablesTab';
 import { RULE_EDITOR, type EditedKind } from './LogicRuleEditor';
 import { LogicPublishSheet } from './LogicPublishSheet';
 import { LogicRuleStanding } from './LogicRuleStanding';
@@ -45,9 +46,9 @@ const TAB_LABELS: Readonly<Record<StudioTab, string>> = {
   executions: 'What it decided',
 };
 
-const NOT_MADE = (ruleKey: string) => ({
+const NOT_MADE = (ruleKey: string): RuleStanding => ({
   key: ruleKey,
-  source: 'company' as const,
+  source: 'company',
   published: false,
   hasUnpublishedChanges: true,
 });
@@ -105,19 +106,24 @@ export function LogicRuleStudio({
   // Many buttons here go away once they did their work: "Change it", "Turn it off", "Publish…".
   const parts = useRef<HTMLElement>(null);
   const keepFocus = useFocusRescue(parts);
-  const actions = useLogicStudioActions({
-    ruleKey,
-    draft,
-    asked: reads.asked,
-    onReport: setReport,
-  });
+  const { words, ruleWords, running, hook } = reads;
+  const bundle = reads.bundle.data;
+  const actions = useLogicStudioActions({ ruleKey, draft, bundle, onReport: setReport });
   useAutomationChangeSync(refreshRules);
 
-  const { words, running, hook } = reads;
-  const bundle = reads.bundle.data;
   const stored = useMemo(() => storedTable(bundle), [bundle]);
   useStoredTable(draft, stored, may.edit);
-  const trying = useRuleTry({ ruleKey, words, sample: bundle?.sample });
+  const severalSteps = (bundle?.steps.length ?? 0) > 0;
+  const trying = useRuleTry({
+    ruleKey,
+    words,
+    ruleWords,
+    sample: bundle?.sample,
+    required: bundle?.required,
+    severalSteps,
+    saved: !draft.unsaved,
+    mayEdit: may.edit,
+  });
 
   const { startNew } = draft;
   const start = useCallback(() => {
@@ -165,13 +171,15 @@ export function LogicRuleStudio({
     if (draft.unsaved && blocked) setShowBlockers(true);
     else work();
   };
-  /** Opens the editor on a copy of what runs, or on a new rule. */
-  const write = (from?: { readonly name: string; readonly content: unknown }) => {
+  /** Opens the editor on a copy of what runs, as it is or as a tree, or on a new rule. */
+  const write = (from?: WriteFrom, shape?: 'tree') => {
     keepFocus(() =>
       document.getElementById(RULE_EDITOR)?.querySelector<HTMLElement>('input, select, textarea'),
     );
-    if (from) draft.startFrom(from.name, from.content);
-    else start();
+    if (!from) start();
+    else if (shape) {
+      startNew(from.name, { graph: tableAsGraph(openDocument(from.content).doc, from.name) });
+    } else draft.startFrom(from.name, from.content);
   };
   const publish = async (summary: string) => {
     const done = await actions.publish(summary);
@@ -197,26 +205,26 @@ export function LogicRuleStudio({
     return done;
   };
 
-  const runningTable = running?.tables?.[0];
-  const tried = useMemo((): TriedRule | null => {
+  const runningTable = running?.version?.tables[0];
+  const steps = (bundle?.nodes ?? []).map((node) => `${node.type} ${node.settings}`).join('\n');
+  /** The rule this page is about: what is written, or else what runs. */
+  const rule = useMemo((): TriedRule | null => {
     if (written) {
-      return {
-        doc: written.doc,
-        graph: written.graph,
-        content: () => draftContent(written),
-        saved: !draft.unsaved,
-      };
+      const { doc: table, graph: tree, locked: kept } = written;
+      const content = () => draftContent(written);
+      return { doc: table, graph: tree, locked: kept, content, saved: !draft.unsaved, steps };
     }
     if (!runningTable) return null;
     const { content } = runningTable;
-    const opened = openDocument(content);
-    return { doc: opened.doc, graph: opened.graph, content: () => content, saved: true };
-  }, [written, draft.unsaved, runningTable]);
+    return { ...openDocument(content), content: () => content, saved: true, steps };
+  }, [written, draft.unsaved, runningTable, steps]);
 
+  // Trying an unsaved rule, or one with steps, takes the right to edit it.
+  const mayTry = may.edit || (rule !== null && !severalSteps);
   const tabs: readonly SegmentOption<StudioTab>[] = STUDIO_TABS.filter(
-    (value) => value !== 'simulator' || may.edit,
+    (value) => value !== 'simulator' || mayTry,
   ).map((value) => ({ value, label: TAB_LABELS[value] }));
-  const shown = tab === 'simulator' && !may.edit ? 'tables' : tab;
+  const shown = tab === 'simulator' && !mayTry ? 'tables' : tab;
   const read = reads.bundle.error || !hook ? reads.bundle : reads.guide;
 
   return (
@@ -225,7 +233,7 @@ export function LogicRuleStudio({
       icon={SlidersIcon}
       eyebrow="Business rules"
       title={title}
-      description={[when, hook ? '' : description].filter(Boolean).join('. ')}
+      description={kind === 'built-in' && description ? description : when}
       actions={
         <>
           <ButtonLink to={erpModulePath('workflow', 'logic')}>All rules</ButtonLink>
@@ -246,8 +254,6 @@ export function LogicRuleStudio({
         <ErpStack ref={parts}>
           <LogicRuleStanding
             standing={standing}
-            asked={reads.asked}
-            askedUnread={reads.asked === undefined && Boolean(reads.settings.error)}
             waiting={waiting}
             mayTurnOff={may.publish && (!needsApproval || may.approve)}
             onTurnOn={publishable ? () => setPublishing(true) : undefined}
@@ -272,20 +278,24 @@ export function LogicRuleStudio({
             }}
             options={tabs}
           />
-          {words && shown === 'tables' && (
+          {words && ruleWords && shown === 'tables' && (
             <DecisionTablesTab
               ruleKey={ruleKey}
               kind={kind}
-              bundle={bundle ?? null}
-              running={running}
+              when={when}
+              reads={reads}
               words={words}
+              ruleWords={ruleWords}
               roles={roles}
               draft={draft}
-              asked={hasRuleSwitch(ruleKey) ? reads.asked : undefined}
+              stored={stored}
+              rule={rule}
+              standing={standing}
+              mine={written !== null}
+              unpublished={unpublished}
               mayEdit={may.edit}
               maySwitch={may.switchRules}
               mayOpenChains={chains}
-              templates={reads.ruleTemplates}
               found={found}
               blockers={blockers}
               showBlockers={showBlockers}
@@ -300,18 +310,20 @@ export function LogicRuleStudio({
               onDiscard={discard}
             />
           )}
-          {words && shown === 'simulator' && (
+          {words && ruleWords && shown === 'simulator' && (
             <LogicTryPanel
               ruleKey={ruleKey}
               trying={trying}
-              rule={tried}
+              rule={rule}
               words={words}
+              ruleWords={ruleWords}
               roles={roles}
               sample={bundle?.sample}
-              severalSteps={(bundle?.steps.length ?? 0) > 0}
+              severalSteps={severalSteps}
               published={standing.published}
+              mayEdit={may.edit}
               busy={actions.busy}
-              onShow={() => onTab('tables')}
+              onShow={(row) => (row ? go(rowPlace(row)) : onTab('tables'))}
               onSave={() => whenWritten(() => void actions.save())}
               onExecute={actions.execute}
             />
@@ -321,6 +333,7 @@ export function LogicRuleStudio({
               versions={reads.revisions.data}
               read={reads.revisions}
               words={words}
+              steps={knownSteps(bundle)}
               waiting={waiting}
               needsApproval={needsApproval === true}
               replaces={draft.unsaved || stored !== undefined}
@@ -329,13 +342,14 @@ export function LogicRuleStudio({
               actions={actions}
             />
           )}
-          {words && shown === 'executions' && (
+          {words && ruleWords && shown === 'executions' && (
             <ExecutionsTab
               executions={reads.executions.data}
               ready={reads.executions.data !== undefined}
               read={reads.executions}
               words={words}
-              rule={tried}
+              ruleWords={ruleWords}
+              rule={rule}
               example={running?.example ?? false}
             />
           )}
@@ -350,9 +364,11 @@ export function LogicRuleStudio({
         unsaved={draft.unsaved}
         needsApproval={needsApproval}
         waiting={waiting}
-        switchedOff={reads.asked === false}
+        switchedOff={isSwitchedOff(standing)}
+        switching={actions.running === 'switch' || reads.bundle.loading}
         busy={actions.running === 'publish'}
         onGo={go}
+        onSwitchOn={may.switchRules ? () => void actions.switchRule(true) : undefined}
         onPublish={publish}
         onClose={() => setPublishing(false)}
       />

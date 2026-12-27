@@ -18,8 +18,6 @@ import {
   fetchApprovalChains,
   fetchRuleIndex,
   fetchRulePlaces,
-  fetchSwitchedOffRules,
-  hasRuleSwitch,
   isOwnRule,
   sameRecordType,
   workflowDesignerPath,
@@ -35,7 +33,7 @@ import {
   AutomationSection,
   OnOffChip,
 } from './EntityAutomationsParts';
-import { PLACES_KEY, RuleRow, SWITCHES_KEY } from './EntityAutomationsRules';
+import { PLACES_KEY, RuleRow } from './EntityAutomationsRules';
 import { AutomationsSheet } from './RecordAutomationBar';
 import { useRegisteredModules } from './registryContext';
 
@@ -125,8 +123,6 @@ export function ModuleAutomations({
       : null,
     (signal) => fetchApprovalChains(signal, kinds),
   );
-  const switched = access.workflows && appRules.some((rule) => hasRuleSwitch(rule.key));
-  const switches = useErpResource(switched ? SWITCHES_KEY : null, fetchSwitchedOffRules);
 
   return (
     <div className="flex flex-col gap-5">
@@ -141,7 +137,7 @@ export function ModuleAutomations({
               ) : (
                 <AutomationList label="Rules">
                   {appRules.map((rule) => (
-                    <RuleRow key={rule.key} rule={rule} switchedOff={switches.data} />
+                    <RuleRow key={rule.key} rule={rule} />
                   ))}
                 </AutomationList>
               )

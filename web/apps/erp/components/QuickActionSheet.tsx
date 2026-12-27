@@ -5,7 +5,7 @@ import { Btn, chromeText, cn, Field, TextArea, useToast } from '@linearbits/sdk/
 import type { ErpEntityAction, ErpEntityField, ErpRecord } from '@erp/kit/entity';
 import { useActionAvailable } from '@erp/hooks/useErpActionContext';
 import { useErpCan, useErpCurrency } from '@erp/hooks/useErpSession';
-import { actionDoneText, ReasonRequired } from './entityActions';
+import { actionDoneText, actionDoneTone, ReasonRequired } from './entityActions';
 import { ErpFormError } from './ErpFormError';
 import { FieldValue } from './FieldValue';
 import { RecordAutomationBar } from './RecordAutomationBar';
@@ -91,7 +91,7 @@ export function QuickActionSheet({
     setError(null);
     try {
       const result = await action.run(record, typed.trim() ? { reason: typed.trim() } : {});
-      toast.push(actionDoneText(action, result), 'success');
+      toast.push(actionDoneText(action, result), actionDoneTone(result));
       onDone();
       onClose();
     } catch (err) {

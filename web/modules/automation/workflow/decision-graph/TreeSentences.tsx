@@ -1,11 +1,14 @@
 import { useMemo, useState } from 'react';
 import { GitForkIcon } from 'lucide-react';
 import { Btn, chromeText, cn, RADIUS_CTRL } from '@linearbits/sdk/ui';
+import { STEP_MARK } from '../decision-table/gridCells';
 import { RuleSentences } from '../decision-table/RuleSentences';
 import { answerValueWords } from '../decision-table/words';
 import { answerLabel, type RuleVocabulary } from '../lib/ruleFields';
+import { matchedRows } from '../lib/ruleTrials';
 import { branchLabel, isOtherwise, type DecisionGraph, type GraphNode } from './graph';
 import { linkFrom, stepsInOrder } from './graphEdit';
+import type { TraceStep } from './trace';
 import { TreeCanvas } from './TreeCanvas';
 import { treeWords } from './treeWords';
 
@@ -13,10 +16,12 @@ function StepBody({
   node,
   graph,
   words,
+  trace,
 }: {
   readonly node: GraphNode;
   readonly graph: DecisionGraph;
   readonly words: RuleVocabulary;
+  readonly trace: readonly TraceStep[] | undefined;
 }) {
   const nameOf = (id: string | undefined) => graph.nodes.find((n) => n.id === id)?.name;
   if (node.kind === 'switch') {
@@ -50,7 +55,12 @@ function StepBody({
   }
   if (node.kind !== 'table') return null;
   return node.table ? (
-    <RuleSentences doc={node.table} words={words} label={`${node.name} in words`} />
+    <RuleSentences
+      doc={node.table}
+      words={words}
+      label={`${node.name} in words`}
+      matched={trace && matchedRows(trace, node.id)}
+    />
   ) : (
     <p className={cn(chromeText.sm, 'm-0 text-ink3')}>
       This table can only be read as it is stored: {node.reason ?? 'its cells are computed'}.
@@ -74,9 +84,12 @@ function Onward({ node, graph }: { readonly node: GraphNode; readonly graph: Dec
 export function TreeSentences({
   graph,
   words,
+  trace,
 }: {
   readonly graph: DecisionGraph;
   readonly words: RuleVocabulary;
+  /** A run of this tree, to mark the rows that decided. */
+  readonly trace?: readonly TraceStep[] | undefined;
 }) {
   const [drawn, setDrawn] = useState(false);
   const known = useMemo(() => treeWords(graph, words), [graph, words]);
@@ -99,12 +112,14 @@ export function TreeSentences({
         {steps.map((node, index) => (
           <li
             key={node.id}
-            className={cn(RADIUS_CTRL, 'min-w-0 space-y-1.5 border border-edge p-2.5')}
+            {...{ [STEP_MARK]: node.id }}
+            tabIndex={-1}
+            className={cn(RADIUS_CTRL, 'min-w-0 space-y-1.5 border border-edge p-2.5 outline-none')}
           >
             <p className="m-0 text-sm font-medium wrap-anywhere text-ink">
               {index + 1}. {node.name}
             </p>
-            <StepBody node={node} graph={graph} words={known} />
+            <StepBody node={node} graph={graph} words={known} trace={trace} />
             <Onward node={node} graph={graph} />
           </li>
         ))}

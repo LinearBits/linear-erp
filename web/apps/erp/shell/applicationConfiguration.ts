@@ -97,13 +97,7 @@ const CONFIGURATION_RECORDS: Readonly<Record<string, readonly string[]>> = {
   tax: ['rates', 'zones'],
   templates: ['catalog', 'standard', 'partials', 'packs'],
   training: ['courses'],
-  workflow: [
-    'logic',
-    'approval-chains',
-    'decision-tables',
-    'workflow-templates',
-    'tenant-workflow-templates',
-  ],
+  workflow: ['logic', 'approval-chains', 'workflow-templates', 'tenant-workflow-templates'],
 };
 
 const backendCodes = (module: ErpModuleInfo) => moduleBackendCodes(module);

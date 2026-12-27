@@ -1,53 +1,57 @@
-import { isCustomRule, isHookRule, sampleInput, sourceOf, type RuleSource } from './logicCatalog';
+import { ruleSourceOf, type StandingRule } from '@erp/components/automationStanding';
+import {
+  isCustomRule,
+  isHookRule,
+  readRuleTerms,
+  sampleInput,
+  type RuleHook,
+} from './logicCatalog';
 import { parseDecisionTables, type DecisionTableRow } from './logicStudio';
 import { schemaRuleFields, type RuleField } from './ruleFields';
 import type { RuleStanding } from './ruleStanding';
-import { objects, record, text } from './value';
-
-/** One step of a rule that works in several, most of which the ERP does itself. */
-export interface RuleStep {
-  readonly id: string;
-  readonly name: string;
-  readonly type: string;
-  /** The table a step reads: one the company stored, or a name for the inherited one. */
-  readonly tableId: string;
-}
+import {
+  readRuleNodes,
+  readRuleSteps,
+  TABLE_STEP,
+  type RuleNode,
+  type RuleStep,
+} from './ruleSteps';
+import { record, strings, text } from './value';
 
 /**
  * A rule as its editor gets it (`GET /logic/{key}`): the company's draft when
  * it has one, else the version it inherits, and how that relates to what runs.
  */
-export interface RuleBundle {
-  readonly key: string;
+export interface RuleBundle extends Pick<StandingRule, 'key' | 'source' | 'example' | 'switch'> {
   readonly title: string;
   readonly description: string;
-  /** Whose tables these are. */
-  readonly source: RuleSource;
+  readonly hook?: RuleHook | undefined;
   readonly tables: readonly DecisionTableRow[];
+  /** The steps as they are stored, for a save to send back with `graphVersion`. */
+  readonly graph: unknown;
+  readonly graphVersion: string;
+  readonly nodes: readonly RuleNode[];
+  /** The steps around the table in the order they run; none for a rule that only asks its table. */
   readonly steps: readonly RuleStep[];
+  /** Steps of the ERP's version that this one leaves out. */
+  readonly missingSteps: readonly RuleStep[];
+  /** The steps are the ones the ERP comes with. */
+  readonly standardSteps: boolean;
   readonly inputs: readonly RuleField[];
   readonly outputs: readonly RuleField[];
+  /** What the table reads and answers, where steps before or after it work something out. */
+  readonly tableInputs: readonly RuleField[];
+  readonly tableOutputs: readonly RuleField[];
+  /** The inputs the rule cannot be asked without. */
+  readonly required: readonly string[];
   /** What the rule is told in an ordinary case. */
   readonly sample: Readonly<Record<string, unknown>>;
   /** The company's revision that decides; empty when none does. */
   readonly publishedRevisionId: string;
   /** The company's revision that waits for approval; empty when none does. */
   readonly pendingRevisionId: string;
-  /** The tables here differ from the company's revision that decides. */
+  /** What is here differs from the company's revision that decides. */
   readonly hasUnpublishedChanges: boolean;
-}
-
-const TABLE_STEP = 'decision-table';
-
-export function readRuleSteps(graph: unknown): RuleStep[] {
-  return objects<Record<string, unknown>>(record(graph)['nodes'])
-    .map((node) => ({
-      id: text(node['id']),
-      name: text(node['name']) || text(node['id']),
-      type: text(node['type']),
-      tableId: text(record(node['metadata'])['tableId']),
-    }))
-    .filter((step) => step.id !== '');
 }
 
 export function parseRuleBundle(raw: unknown): RuleBundle {
@@ -57,11 +61,20 @@ export function parseRuleBundle(raw: unknown): RuleBundle {
     key,
     title: text(body['title']) || key,
     description: text(body['description']),
-    source: sourceOf(text(body['source'])),
+    ...readRuleTerms(body),
+    source: ruleSourceOf(body['source']),
     tables: parseDecisionTables(body['tables']),
-    steps: readRuleSteps(body['graph']),
+    graph: body['graph'],
+    graphVersion: text(body['graphVersion']),
+    nodes: readRuleNodes(body['graph']),
+    steps: readRuleSteps(body['steps']),
+    missingSteps: readRuleSteps(body['missingSteps']),
+    standardSteps: body['standardSteps'] !== false,
     inputs: schemaRuleFields(body['inputSchema']),
     outputs: schemaRuleFields(body['outputSchema']),
+    tableInputs: schemaRuleFields(body['tableInputSchema'] ?? body['inputSchema']),
+    tableOutputs: schemaRuleFields(body['tableOutputSchema'] ?? body['outputSchema']),
+    required: strings(record(body['inputSchema'])['required']),
     sample: sampleInput(body['inputSchema']),
     publishedRevisionId: text(body['publishedRevisionId']),
     pendingRevisionId: text(body['pendingRevisionId']),
@@ -69,17 +82,24 @@ export function parseRuleBundle(raw: unknown): RuleBundle {
   };
 }
 
+const NO_STEPS: readonly RuleStep[] = [];
+
+/** What is known of the steps a rule has or could have. */
+export const knownSteps = (
+  bundle: Pick<RuleBundle, 'steps' | 'missingSteps'> | null | undefined,
+): readonly RuleStep[] => (bundle ? [...bundle.steps, ...bundle.missingSteps] : NO_STEPS);
+
 const INHERITED: ReadonlySet<string> = new Set(['', 'tenant-default', 'template-table']);
 const isInherited = (tableId: string) => INHERITED.has(tableId) || tableId.startsWith('platform-');
 
-type WithTables = Pick<RuleBundle, 'tables' | 'steps'>;
+type WithTables = Pick<RuleBundle, 'tables' | 'nodes'>;
 
 /** The tables the rule reads, each once, in the order of its steps. */
-export function tablesInUse({ tables, steps }: WithTables): readonly DecisionTableRow[] {
-  const readers = steps.filter((step) => step.type === TABLE_STEP);
+export function tablesInUse({ tables, nodes }: WithTables): readonly DecisionTableRow[] {
+  const readers = nodes.filter((node) => node.type === TABLE_STEP);
   if (readers.length === 0) return tables.slice(0, 1);
-  const read = readers.map((step) =>
-    isInherited(step.tableId) ? tables[0] : tables.find((table) => table.id === step.tableId),
+  const read = readers.map((node) =>
+    isInherited(node.tableId) ? tables[0] : tables.find((table) => table.id === node.tableId),
   );
   return [...new Set(read.filter((table): table is DecisionTableRow => table !== undefined))];
 }
@@ -111,7 +131,10 @@ export function runsFrom(
 
 /** Whose version runs, as the catalog would list the rule. */
 export function standingOf(
-  bundle: Pick<RuleBundle, 'key' | 'source' | 'publishedRevisionId' | 'hasUnpublishedChanges'>,
+  bundle: Pick<
+    RuleBundle,
+    'key' | 'source' | 'publishedRevisionId' | 'hasUnpublishedChanges' | 'example' | 'switch'
+  >,
 ): RuleStanding {
   const live = bundle.publishedRevisionId !== '';
   const source = live ? 'company' : bundle.source;
@@ -120,14 +143,20 @@ export function standingOf(
     source,
     published: source !== 'company' || live,
     hasUnpublishedChanges: bundle.hasUnpublishedChanges,
+    example: bundle.example,
+    switch: bundle.switch,
   };
 }
 
-/** The table and steps of a published revision's content (`{ graph, tables }`). */
-export function revisionTables(content: unknown): readonly DecisionTableRow[] {
+/** What a version of a rule stores: the tables it reads, and its steps. */
+export interface RuleVersion {
+  readonly tables: readonly DecisionTableRow[];
+  readonly nodes: readonly RuleNode[];
+}
+
+/** A revision's content (`{ graph, tables }`). */
+export function revisionVersion(content: unknown): RuleVersion {
   const body = record(content);
-  return tablesInUse({
-    tables: parseDecisionTables(body['tables']),
-    steps: readRuleSteps(body['graph']),
-  });
+  const nodes = readRuleNodes(body['graph']);
+  return { tables: tablesInUse({ tables: parseDecisionTables(body['tables']), nodes }), nodes };
 }

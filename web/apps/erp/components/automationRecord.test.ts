@@ -28,7 +28,9 @@ const run = (entry: Partial<RuleRun>): RuleRun => ({
   when: 'When a sales order is created',
   status: 'completed',
   output: { allowed: true },
+  answers: [],
   error: '',
+  askedBy: null,
   at: '2026-12-20T10:00:00Z',
   ...entry,
 });
@@ -44,12 +46,37 @@ describe('what rules decided about a record', () => {
     await expect(fetchRuleRuns('SalesOrder', 'o1')).rejects.toMatchObject({ status: 403 });
   });
 
+  it('are read with their answers and with who had the rule asked', async () => {
+    vi.mocked(erpRequest).mockResolvedValueOnce({
+      data: {
+        decisions: [
+          {
+            id: 'd-1',
+            logicKey: 'finance.payment_terms',
+            title: 'Finance payment terms',
+            when: 'When a sales invoice is written',
+            status: 'success',
+            answers: [{ field: 'due_days', title: 'Days to pay', value: 15 }],
+            askedBy: { userId: 'u-1', name: 'Mona Adel', workflowId: 'w-1' },
+            createdAt: '2026-12-20T10:00:00Z',
+          },
+          { id: 'd-2', logicKey: 'sales.credit_check', askedBy: { userId: 'u-2' } },
+        ],
+      },
+    });
+    expect(await fetchRuleRuns('Customer', 'c1')).toMatchObject([
+      {
+        key: 'finance.payment_terms',
+        answers: [{ field: 'due_days', title: 'Days to pay', value: 15 }],
+        askedBy: { name: 'Mona Adel', workflowId: 'w-1', workflowName: '', runId: '' },
+      },
+      { key: 'sales.credit_check', answers: [], askedBy: null },
+    ]);
+  });
+
   it('joins the runs the server keeps with what the record itself says', () => {
     const decisions = ruleDecisions(
-      [
-        run({}),
-        run({ id: 'd-2', key: 'sales.credit_check', title: '', when: '', output: undefined }),
-      ],
+      [run({}), run({ id: 'd-2', key: 'sales.credit_check', title: '', output: undefined })],
       storing(
         { key: 'sales.credit_check', source: 'company', revision: 4, outcome: 'manager_required' },
         { key: 'tax.determine_rate', source: 'tenant', revision: 0, outcome: 'applied' },
@@ -58,7 +85,6 @@ describe('what rules decided about a record', () => {
     );
     expect(decisions.map((d) => [d.title, d.label, d.version, d.at !== ''])).toEqual([
       ['Big orders', 'Allowed', '', true],
-      // A built-in rule's run keeps no answer: the record does.
       ['Sales credit check', 'Needs a manager', 'your version 4', true],
       ['Tax determination policy', 'Applied', 'the workspace’s version', false],
     ]);
@@ -67,8 +93,8 @@ describe('what rules decided about a record', () => {
   it('gives the record’s own answer to the latest run only', () => {
     const [latest, earlier] = ruleDecisions(
       [
-        run({ id: 'd-2', key: 'sales.credit_check', when: '', output: undefined }),
-        run({ id: 'd-1', key: 'sales.credit_check', when: '', output: undefined }),
+        run({ id: 'd-2', key: 'sales.credit_check', output: undefined }),
+        run({ id: 'd-1', key: 'sales.credit_check', output: undefined }),
       ],
       storing({ key: 'sales.credit_check', source: 'company', revision: 4, outcome: 'refused' }),
       'SalesOrder',
@@ -76,6 +102,48 @@ describe('what rules decided about a record', () => {
     expect(latest?.label).toBe('Refused');
     // What it answered before is not kept, so nothing is claimed.
     expect([earlier?.label, earlier?.version]).toEqual(['Ran', '']);
+  });
+
+  it('says what a built-in rule answered, and never that it allowed what it did not say', () => {
+    const terms = run({
+      key: 'finance.payment_terms',
+      when: 'When a sales invoice is written',
+      output: undefined,
+      answers: [{ field: 'due_days', title: 'Days to pay', value: 15 }],
+    });
+    const [answered] = ruleDecisions([terms], null, 'Customer');
+    expect(answered).toMatchObject({
+      label: 'Answered',
+      detail: 'Days to pay: 15',
+      // Where a rule stands is said of the company's own only.
+      when: '',
+    });
+    const [credit] = ruleDecisions(
+      [
+        run({
+          key: 'sales.credit_check',
+          output: undefined,
+          answers: [
+            { field: 'approved', title: 'Approved', value: false },
+            { field: 'limit_remaining', title: 'Credit left', value: 120.5 },
+          ],
+        }),
+      ],
+      storing({
+        key: 'sales.credit_check',
+        source: 'company',
+        revision: 4,
+        outcome: 'manager_required',
+      }),
+      'SalesOrder',
+    );
+    expect(credit).toMatchObject({ label: 'Needs a manager', detail: 'Credit left: 120.5' });
+    const [failed] = ruleDecisions(
+      [{ ...terms, status: 'error', error: 'It ran too long' }],
+      null,
+      'Customer',
+    );
+    expect(failed).toMatchObject({ label: 'Could not check', detail: 'It ran too long' });
   });
 
   it('reads a rule of the company’s own that found nothing against it as allowed', () => {

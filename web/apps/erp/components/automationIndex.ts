@@ -1,9 +1,20 @@
 import { erpModulePath } from '@erp/erpPaths';
 import { storedItems } from '@erp/kit/rows';
-import { callErpFunction, erpRequest, listEntities } from '@erp-platform/api/client';
+import { erpRequest, listEntities } from '@erp-platform/api/client';
 import { unwrapData } from '@erp-platform/api/http';
 import { currentSelection } from '@erp-platform/api/session';
+import {
+  isAsked,
+  isOnlyExample,
+  isOwnRule,
+  isSwitchedOff,
+  readRuleSwitch,
+  ruleRuns,
+  ruleSourceOf,
+  type StandingRule,
+} from './automationStanding';
 
+export { isOwnRule };
 export {
   newRulePath,
   newWorkflowPath,
@@ -19,19 +30,15 @@ export {
  * lists can be narrowed to the ones linked to an entity type.
  */
 
-export interface RuleIndexEntry {
-  readonly key: string;
+export interface RuleIndexEntry extends StandingRule {
   readonly title: string;
   readonly module: string;
   readonly description: string;
-  /** Whose version runs: the company's own, the workspace's, or the one built in. */
-  readonly source: 'company' | 'tenant' | 'platform';
-  readonly published: boolean;
   /** The company's draft differs from what runs, or was never published. */
   readonly unpublishedChanges: boolean;
   /** The record types it is linked to. */
   readonly entities: readonly string[];
-  /** Where a rule the company put on a record or an action stands, in words. */
+  /** When it is asked, in words. */
   readonly when: string;
 }
 
@@ -59,6 +66,8 @@ export interface RecordPlace {
 }
 
 export interface ActionPlace extends RulePlace {
+  /** What people call the action: "Convert quotation". */
+  readonly title: string;
   readonly module: string;
   /** The record type the action is about; empty when it is about none. */
   readonly record: string;
@@ -87,12 +96,6 @@ function taggedEntities(tags: unknown): string[] {
     .filter((tag): tag is string => typeof tag === 'string' && tag.startsWith(ENTITY_TAG))
     .map((tag) => tag.slice(ENTITY_TAG.length).split(':')[0] ?? '');
   return [...new Set(types.filter(Boolean))];
-}
-
-function sourceOf(value: unknown): RuleIndexEntry['source'] {
-  const source = text(value);
-  if (source.startsWith('company')) return 'company';
-  return source.startsWith('tenant') ? 'tenant' : 'platform';
 }
 
 function listOf(raw: unknown, field: string): Record<string, unknown>[] {
@@ -125,8 +128,10 @@ export async function fetchRuleIndex(
         title: text(r['title']) || text(r['name']) || key,
         module: text(r['module']) || text(r['domain']),
         description: text(r['description']),
-        source: sourceOf(r['source']),
+        source: ruleSourceOf(r['source']),
         published: r['published'] === true,
+        example: r['example'] === true,
+        switch: readRuleSwitch(r['switch']),
         unpublishedChanges: r['hasUnpublishedChanges'] === true,
         entities: taggedEntities(r['tags']),
         when:
@@ -158,68 +163,55 @@ export async function fetchRulePlaces(signal?: AbortSignal): Promise<RulePlaces>
     })),
     actions: listOf(raw, 'actions').map((a) => ({
       ...place(a),
+      title: text(a['title']) || text(a['when']),
       module: text(a['module']),
       record: text(a['record']),
     })),
   };
 }
 
-/** The built-in rules the workflow settings can turn off, each with its setting. */
-const SWITCHED_RULES: Readonly<Record<string, string>> = {
-  'pricing.resolve': 'pricing_rules',
-  'promotions.apply': 'promotion_rules',
-  'loyalty.calculate': 'loyalty_rules',
-};
-
-export const hasRuleSwitch = (ruleKey: string): boolean => Object.hasOwn(SWITCHED_RULES, ruleKey);
-
-/** A rule the company made itself: on a record, an action, or a table of its own. Nothing stands in for it while it is off. */
-export const isOwnRule = (rule: Pick<RuleIndexEntry, 'key'>): boolean =>
-  /^(record|action|custom)\./.test(rule.key);
-
-/** The rules whose switch in the workflow settings is off. */
-export async function fetchSwitchedOffRules(signal?: AbortSignal): Promise<readonly string[]> {
-  const info = await callErpFunction<Record<string, unknown> | null>(
-    'getWorkflowSettingsInfo',
-    {},
-    signal,
-  );
-  return Object.entries(SWITCHED_RULES)
-    .filter(([, setting]) => info?.[setting] === false)
-    .map(([ruleKey]) => ruleKey);
-}
-
 export interface RuleState {
-  /** Null when a switch decides it that could not be read. */
-  readonly on: boolean | null;
+  readonly on: boolean;
   readonly note: string;
 }
 
-/** Whether a rule decides now, and in whose version. `switchedOff` is undefined until it is known. */
-export function ruleState(
-  rule: RuleIndexEntry,
-  switchedOff: readonly string[] | undefined,
-): RuleState {
-  if (isOwnRule(rule)) {
-    if (!rule.published) return { on: false, note: 'Not published, so it decides nothing' };
-    return { on: true, note: rule.unpublishedChanges ? 'Has changes that are not published' : '' };
+/** Whether a rule decides now, and in whose version. */
+export function ruleState(rule: RuleIndexEntry): RuleState {
+  if (isSwitchedOff(rule)) return { on: false, note: 'Your company switched it off' };
+  const draft = rule.source === 'company';
+  if (isOnlyExample(rule)) {
+    return {
+      on: false,
+      note: draft
+        ? 'Comes as an example; yours is not published'
+        : 'Comes as an example: a version of your own decides once you publish it',
+    };
   }
-  const draftOnly = rule.source === 'company' && !rule.published;
-  const running = draftOnly || rule.published;
-  const on = !hasRuleSwitch(rule.key)
-    ? running
-    : switchedOff
-      ? running && !switchedOff.includes(rule.key)
-      : null;
-  if (draftOnly) return { on, note: 'Standard version; yours is not published' };
-  if (rule.source === 'tenant') return { on, note: 'The workspace’s version' };
-  if (rule.source === 'platform') return { on, note: 'Standard version' };
-  return {
-    on,
-    note: rule.unpublishedChanges
-      ? 'Your version, with changes that are not published'
-      : 'Your version',
-  };
+  if (!isAsked(rule)) return { on: false, note: 'Only a version of your own is asked' };
+  switch (ruleRuns(rule)) {
+    case 'nothing':
+      return { on: false, note: 'Not published, so it decides nothing' };
+    case 'workspace':
+      return { on: true, note: 'The workspace’s version' };
+    case 'erp':
+      return {
+        on: true,
+        note: draft ? 'Standard version; yours is not published' : 'Standard version',
+      };
+    case 'own':
+      if (isOwnRule(rule)) {
+        return {
+          on: true,
+          note: rule.unpublishedChanges ? 'Has changes that are not published' : '',
+        };
+      }
+      return {
+        on: true,
+        note: rule.unpublishedChanges
+          ? 'Your version, with changes that are not published'
+          : 'Your version',
+      };
+  }
 }
 
 /** The workflows (`GET canvas/documents?kind=workflow`), optionally only those for `entityType`, or for one record of it. */

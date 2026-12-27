@@ -8,6 +8,14 @@ import type { DecisionGraph, GraphEdge } from './graph';
  * switch branches taken. A step the decision never reached is absent.
  */
 
+/** One field a step gave another value. */
+export interface TraceChange {
+  readonly field: string;
+  /** Absent for a field that was not there before the step. */
+  readonly before?: unknown;
+  readonly after?: unknown;
+}
+
 export interface TraceStep {
   readonly nodeId: string;
   readonly name: string;
@@ -18,7 +26,17 @@ export interface TraceStep {
   readonly duration: string;
   readonly matchedRules: readonly string[];
   readonly branches: readonly string[];
+  readonly changed: readonly TraceChange[];
 }
+
+export const readChanges = (raw: unknown): TraceChange[] =>
+  objects<Record<string, unknown>>(raw)
+    .map(({ field, ...values }) => ({
+      field: text(field),
+      ...('before' in values ? { before: values['before'] } : {}),
+      after: values['after'],
+    }))
+    .filter((change) => change.field !== '');
 
 export interface DecisionExplanation {
   readonly result: Readonly<Record<string, unknown>>;
@@ -40,6 +58,7 @@ export function readExplanation(raw: unknown): DecisionExplanation {
       duration: text(step['duration']),
       matchedRules: strings(step['matchedRules']),
       branches: strings(step['branches']),
+      changed: readChanges(step['changed']),
     }))
     .filter((step) => step.nodeId !== '')
     .sort((a, b) => a.order - b.order);

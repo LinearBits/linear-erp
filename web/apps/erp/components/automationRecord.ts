@@ -2,14 +2,16 @@ import { humanize } from '@erp/kit/entity';
 import { callErpFunction, erpRequest } from '@erp-platform/api/client';
 import { ErpApiError, unwrapData } from '@erp-platform/api/http';
 import { currentSelection } from '@erp-platform/api/session';
-import { recordDecisions, tenantWorkflowPath } from './automationIndex';
+import { isOwnRule, recordDecisions, tenantWorkflowPath } from './automationIndex';
 import {
+  answerWords,
   decisionWords,
   outcomeWords,
   ruleName,
   runWords,
   versionWords,
   type DecisionWording,
+  type RuleAnswer,
   type RunWording,
 } from './automationWords';
 
@@ -24,6 +26,25 @@ function rowsOf(raw: unknown, field: string): Record<string, unknown>[] {
     : [];
 }
 
+/** Who had a rule asked: a person, or a workflow the reader may open. */
+export interface RuleAsker {
+  readonly name: string;
+  readonly workflowId: string;
+  readonly workflowName: string;
+  readonly runId: string;
+}
+
+export function readRuleAsker(raw: unknown): RuleAsker | null {
+  const by = (raw && typeof raw === 'object' ? raw : {}) as Record<string, unknown>;
+  const asker = {
+    name: text(by['name']),
+    workflowId: text(by['workflowId']),
+    workflowName: text(by['workflowName']),
+    runId: text(by['runId']),
+  };
+  return asker.name || asker.workflowName ? asker : null;
+}
+
 /** One stored run of a rule about a record (`GET logic-executions`). */
 export interface RuleRun {
   readonly id: string;
@@ -31,8 +52,12 @@ export interface RuleRun {
   readonly title: string;
   readonly when: string;
   readonly status: string;
+  /** What a rule of the company's own answered. */
   readonly output: unknown;
+  /** What a built-in rule answered, each answer under its name. */
+  readonly answers: readonly RuleAnswer[];
   readonly error: string;
+  readonly askedBy: RuleAsker | null;
   readonly at: string;
 }
 
@@ -67,7 +92,13 @@ export async function fetchRuleRuns(
       when: text(row['when']),
       status: text(row['status']),
       output: row['output'],
+      answers: rowsOf(row, 'answers').map((answer) => ({
+        field: text(answer['field']),
+        title: text(answer['title']) || humanize(text(answer['field'])),
+        value: answer['value'],
+      })),
       error: text(row['error']),
+      askedBy: readRuleAsker(row['askedBy']),
       at: text(row['createdAt']),
     }))
     .filter((run) => run.key !== '');
@@ -82,10 +113,22 @@ export interface RuleDecision extends DecisionWording {
   /** Whose version decided, for a decision the record itself stores. */
   readonly version: string;
   readonly revision: number;
+  readonly askedBy: RuleAsker | null;
   readonly at: string;
 }
 
 const RAN: DecisionWording = { label: 'Ran', tone: 'default', detail: '' };
+
+/** What one run decided. `outcome` is what the record says of it, for a built-in rule. */
+function runDecision(
+  run: RuleRun,
+  outcome: string | undefined,
+  labelOf: (field: string) => string,
+): DecisionWording {
+  if (run.status === 'error' || isOwnRule(run)) return decisionWords(run, labelOf);
+  const answered = run.answers.length > 0 ? answerWords(run.answers) : RAN;
+  return outcome === undefined ? answered : { ...outcomeWords(outcome), detail: answered.detail };
+}
 
 /**
  * What rules decided about a record, newest first: the runs the server keeps,
@@ -102,21 +145,15 @@ export function ruleDecisions(
   const decided = runs.map((run): RuleDecision => {
     const kept = stored.get(run.key);
     stored.delete(run.key);
-    // The server keeps the answers of the company's own rules only; what a
-    // built-in rule answered is known from the record, or not at all.
-    const answered = run.when !== '' || run.status === 'error' || !!run.output;
     return {
-      ...(answered
-        ? decisionWords(run, labelOf)
-        : kept
-          ? { ...outcomeWords(kept.outcome), detail: '' }
-          : RAN),
+      ...runDecision(run, kept?.outcome, labelOf),
       id: run.id || `${run.key}:${run.at}`,
       key: run.key,
       title: run.title || ruleName(run.key, entity),
-      when: run.when,
+      when: isOwnRule(run) ? run.when : '',
       version: kept ? versionWords(kept.source, kept.revision) : '',
       revision: kept?.revision ?? 0,
+      askedBy: run.askedBy,
       at: run.at,
     };
   });
@@ -130,6 +167,7 @@ export function ruleDecisions(
       when: '',
       version: versionWords(kept.source, kept.revision),
       revision: kept.revision,
+      askedBy: null,
       at: '',
     });
   }

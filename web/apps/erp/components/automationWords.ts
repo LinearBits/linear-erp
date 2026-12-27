@@ -1,5 +1,5 @@
 import { entityNoun, humanize } from '@erp/kit/entity';
-import { formatDateTime, formatList } from '@erp/kit/format';
+import { formatDateTime, formatList, formatPercent, formatQuantity } from '@erp/kit/format';
 import type { UiTone } from '@linearbits/sdk/ui';
 
 /**
@@ -17,7 +17,7 @@ export const BUILT_IN_RULES: Readonly<Record<string, string>> = {
   'approval.route': 'Approval routing',
   'bookings.cancellation_policy': 'Booking cancellation policy',
   'budgeting.overage_policy': 'Budget overage policy',
-  'commissions.calculate': 'Commissions Calculate',
+  'commissions.calculate': 'Commission calculation',
   'commissions.clawback_policy': 'Commission clawback policy',
   'finance.credit_note_policy': 'Credit note policy',
   'finance.expense_policy': 'Expense policy',
@@ -184,6 +184,39 @@ export function decisionWords(
   const filled = filledWords(output['set'], label);
   if (filled) return { label: 'Filled in', tone: 'accent', detail: filled };
   return { label: 'Allowed', tone: 'good', detail: message };
+}
+
+/** One answer of a built-in rule, under the name the server gives it. */
+export interface RuleAnswer {
+  readonly field: string;
+  readonly title: string;
+  readonly value: unknown;
+}
+
+/** The answers that say yes or no to what was asked. */
+const VERDICTS: ReadonlySet<string> = new Set(['allowed', 'approved', 'valid']);
+
+/** The value of an answer; empty for one only the server can name. */
+function answerValue({ field, value }: RuleAnswer): string {
+  if (typeof value === 'number') {
+    return /_(?:pct|percent)$/.test(field) ? formatPercent(value, 2) : formatQuantity(value);
+  }
+  return field.endsWith('_role') ? roleWords(value) : filledValue(value).replaceAll('_', ' ');
+}
+
+/** What a built-in rule answered about a record: "Refused", "Days to pay: 15". */
+export function answerWords(answers: readonly RuleAnswer[]): DecisionWording {
+  const verdict = answers.find(({ field }) => VERDICTS.has(field));
+  const outcome: Wording = !verdict
+    ? { label: 'Answered', tone: 'default' }
+    : isRefusal(verdict.value)
+      ? { label: 'Refused', tone: 'bad' }
+      : { label: 'Allowed', tone: 'good' };
+  const others = answers.flatMap((answer) => {
+    const words = answer === verdict ? '' : answerValue(answer);
+    return words ? [`${answer.title}: ${words}`] : [];
+  });
+  return { ...outcome, detail: others.join(' · ') };
 }
 
 /** Events whose code does not read as a sentence. */

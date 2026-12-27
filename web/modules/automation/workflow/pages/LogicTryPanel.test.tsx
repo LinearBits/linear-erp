@@ -11,6 +11,7 @@ import {
   ORDER_GUIDE,
   PLACES,
   press,
+  refuse,
   sent,
   show,
   stored,
@@ -48,7 +49,7 @@ beforeEach(() => {
     'GET /logic/catalog': () => ({
       entries: [
         own(UPDATE, 'Large orders', 'When a sales order is changed'),
-        own(SELL, 'Members only', 'Before: sell membership'),
+        own(SELL, 'Members only', 'Before “Sell membership”'),
         entry(CREDIT, 'Credit check'),
       ],
     }),
@@ -73,6 +74,24 @@ beforeEach(() => {
 afterEach(cleanup);
 
 describe('trying a rule on a record', () => {
+  it('lets somebody who may only look try the saved rule, without sending one', async () => {
+    refuse('workflowlogic:edit');
+    answers({
+      [`POST /logic/${UPDATE}/try`]: () => ({
+        answered: true,
+        allowed: false,
+        facts: {},
+        ...trace('row1'),
+      }),
+    });
+    await open(`?rule=${UPDATE}&tab=simulator`);
+    type('Which sales order?', 'so-7');
+    await press('Try it', screen.getByRole('region', { name: 'Try it on a sales order' }));
+    expect(sent(`POST /logic/${UPDATE}/try`)).toEqual({ recordId: 'so-7', changes: {} });
+    expect(outcome().textContent).toContain('Refused');
+    expect(outcome().textContent).toContain('Row 1 decided.');
+  });
+
   it('asks for the record by name, with only the fields the rule reads', async () => {
     await open(`?rule=${UPDATE}&tab=simulator`);
     expect(screen.getByRole('heading', { name: 'Try it on a sales order' })).toBeTruthy();
@@ -184,6 +203,7 @@ describe('trying a rule on a record', () => {
       [`GET /logic/${STATUS}`]: () =>
         rule(STATUS, stored('t1', 'Keep it on', ['new_status'], ['allowed'], [['', 'false']])),
       [`GET /logic/${STATUS}/guide`]: () => ({
+        statusField: 'is_active',
         reads: [
           {
             name: '',
@@ -310,6 +330,32 @@ describe('trying a rule the ERP asks', () => {
     expect(outcome().textContent).toContain('Allowed');
     expect(outcome().textContent).toContain('No');
     expect(outcome().textContent).toContain('Row 1 decided.');
+  });
+
+  it('lets somebody who may only look try it as it is saved', async () => {
+    const SIMULATE = `POST /logic/${CREDIT}/simulate`;
+    refuse('workflowlogic:edit');
+    answers({
+      [SIMULATE]: () => ({
+        fallbackUsed: false,
+        output: { allowed: false },
+        trace: { mode: 'table_only', decision_path: trace('row1').trace },
+      }),
+    });
+    await open(`?rule=${CREDIT}&tab=simulator`);
+    type('Amount', '');
+    await press('Try it', screen.getByRole('region', { name: 'Try it' }));
+    expect(screen.getByRole('alert').textContent).toContain(
+      'Fill in Amount. The rule cannot be asked without it.',
+    );
+    expect(writes()).toEqual([]);
+    type('Amount', '900');
+    await press('Try it', screen.getByRole('region', { name: 'Try it' }));
+    expect(writes()).toEqual([SIMULATE]);
+    expect(sent(SIMULATE)).toMatchObject({ input: { amount: 900 } });
+    expect(sent(SIMULATE)).not.toHaveProperty('content');
+    expect(outcome().textContent).toContain('Row 1 decided.');
+    expect(button('Ask the version in use')).toBeNull();
   });
 
   it('asks the version in use only after saying that it is no try', async () => {

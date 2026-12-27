@@ -45,11 +45,18 @@ const places: RulePlaces = {
   actions: [
     {
       key: 'action.confirmSalesOrder',
-      when: 'Before: confirm sales order',
+      title: 'Confirm sales order',
+      when: 'Before a sales order is confirmed',
       module: 'sales',
       record: 'SalesOrder',
     },
-    { key: 'action.closeDay', when: 'Before: close day', module: 'sales', record: '' },
+    {
+      key: 'action.closeDay',
+      title: 'Close day',
+      when: 'Before “Close day”',
+      module: 'sales',
+      record: '',
+    },
   ],
 };
 
@@ -177,7 +184,11 @@ describe('connect', () => {
       ['When a sales order is confirmed', [], ['ship'], '', 'sales_order.confirmed'],
     ]);
     expect(order.actions).toMatchObject([
-      { when: 'Before: confirm sales order', ruleAt: 'action.confirmSalesOrder', startsOn: '' },
+      {
+        when: 'Before a sales order is confirmed',
+        ruleAt: 'action.confirmSalesOrder',
+        startsOn: '',
+      },
     ]);
     expect(order.own).toBe(3);
   });
@@ -373,7 +384,12 @@ describe('findConnections', () => {
   it('finds records by their name or their app, and by what happens or acts', () => {
     expect(ids('warehouse')).toEqual([['Warehouse']]);
     expect(ids('order confirmed')).toEqual([
-      ['SalesOrder', 'When a sales order is confirmed', 'Thank the customer'],
+      [
+        'SalesOrder',
+        'When a sales order is confirmed',
+        'Thank the customer',
+        'Before a sales order is confirmed',
+      ],
     ]);
     expect(ids('credit')).toEqual([['SalesOrder', 'Credit check']]);
     expect(ids('thank')).toEqual([['SalesOrder', 'Thank the customer']]);

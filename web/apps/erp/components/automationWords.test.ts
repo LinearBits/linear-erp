@@ -2,6 +2,7 @@ import { readFileSync } from 'node:fs';
 import { resolve } from 'node:path';
 import { describe, expect, it } from 'vitest';
 import {
+  answerWords,
   BUILT_IN_RULES,
   decisionWords,
   outcomeWords,
@@ -116,6 +117,35 @@ describe('what a rule answered', () => {
       label: 'Could not check',
       tone: 'bad',
       detail: 'no such field',
+    });
+  });
+
+  it('names what a built-in rule answered: yes or no first, then the rest', () => {
+    const answer = (field: string, title: string, value: unknown) => ({ field, title, value });
+    expect(
+      answerWords([
+        answer('allowed', 'Allowed', false),
+        answer('restocking_fee_pct', 'Restocking fee', 12.5),
+        answer('approver_role', 'Approver role', 'store_manager'),
+        answer('action', 'What happens', 'require_approval'),
+        answer('product_id', 'Product', '0a1b2c3d-1111-4222-8333-444455556666'),
+        answer('reason', 'Reason', 'Too late'),
+      ]),
+    ).toEqual({
+      label: 'Refused',
+      tone: 'bad',
+      detail:
+        'Restocking fee: 12.5% · Approver role: store manager · What happens: require approval · Reason: Too late',
+    });
+    expect(answerWords([answer('valid', 'Allowed', true)])).toEqual({
+      label: 'Allowed',
+      tone: 'good',
+      detail: '',
+    });
+    expect(answerWords([answer('commission_amount', 'Commission', 1234.5)])).toEqual({
+      label: 'Answered',
+      tone: 'default',
+      detail: 'Commission: 1,234.5',
     });
   });
 

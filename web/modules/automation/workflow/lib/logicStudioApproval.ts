@@ -19,6 +19,8 @@ export interface PendingRuleChange {
   readonly number: number | null;
   readonly summary: string;
   readonly submittedById: string;
+  /** Empty when the server cannot say who that is. */
+  readonly submittedByName: string;
   readonly submittedAt: string;
   /** The rule as it would run: `{ graph, tables }`. */
   readonly content: unknown;
@@ -38,6 +40,7 @@ export function parsePendingChanges(raw: unknown): PendingRuleChange[] {
       number: finiteNumber(change['revisionNumber']),
       summary: saidSummary(text(change['changeSummary'])),
       submittedById: text(change['submittedById']) || text(change['createdById']),
+      submittedByName: text(change['submittedByName']),
       submittedAt: text(change['submittedAt']) || text(change['createdAt']),
       content: change['content'],
     }))

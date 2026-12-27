@@ -1,7 +1,9 @@
 import { useMemo } from 'react';
 import { Chip, chromeText, cn } from '@linearbits/sdk/ui';
 import type { DecisionTableRow } from '../lib/logicStudio';
+import type { RuleVersion } from '../lib/ruleBundle';
 import type { RuleVocabulary } from '../lib/ruleFields';
+import { stepChanges, type RuleStep } from '../lib/ruleSteps';
 import {
   recordsIn,
   ruleChanges,
@@ -50,28 +52,36 @@ function tableChanges(
   }).flat();
 }
 
+const NO_STEPS: readonly RuleStep[] = [];
+
 /** What a version of a rule changes against another one, line by line in words. */
 export function RuleChangeList({
   before,
   after,
   words,
+  steps = NO_STEPS,
   same = 'It says the same.',
 }: {
-  readonly before: readonly Table[];
-  readonly after: readonly Table[];
+  readonly before: RuleVersion;
+  readonly after: RuleVersion;
   readonly words: RuleVocabulary;
+  /** What the steps around the table do, for a rule that has them. */
+  readonly steps?: readonly RuleStep[] | undefined;
   /** What to say when nothing is different. */
   readonly same?: string | undefined;
 }) {
   const { known, records } = useMemo(() => {
-    const opened = [...before, ...after].map(({ content }) => openDocument(content));
+    const opened = [...before.tables, ...after.tables].map(({ content }) => openDocument(content));
     const all = wordsFor(words, opened);
     return { known: all, records: recordsIn(opened, all) };
   }, [before, after, words]);
   const names = useNamesOf(records);
   const changes = useMemo(
-    () => tableChanges(before, after, known, names),
-    [before, after, known, names],
+    () => [
+      ...tableChanges(before.tables, after.tables, known, names),
+      ...(steps.length > 0 ? stepChanges(before.nodes, after.nodes, steps) : []),
+    ],
+    [before, after, known, names, steps],
   );
   if (changes.length === 0) {
     return <p className={cn(chromeText.sm, 'm-0 text-ink3')}>{same}</p>;

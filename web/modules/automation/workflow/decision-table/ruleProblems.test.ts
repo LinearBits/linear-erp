@@ -114,15 +114,6 @@ describe('what the server found', () => {
     expect(found?.place).toBe('Limit, Row 1');
   });
 
-  it('drops the warning that a field with options is never empty', () => {
-    const never = issue({
-      code: 'unknown_value',
-      severity: 'warning',
-      message: 'Status is never ""',
-    });
-    expect(reportProblems(report([never], [], true), draft(), words)).toEqual([]);
-  });
-
   it('says which tables stop it, and leaves out what is not the owner’s to settle', () => {
     const check = (id: string, status: 'fail' | 'warn', detail: string) => ({
       id,

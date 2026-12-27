@@ -152,6 +152,7 @@ describe('the changes that wait for a second person', () => {
     pending = [waiting({ resourceId: TIPS, content: { tables: [tips('t1', '> 40')] } })];
     const rule = {
       key: TIPS,
+      example: true,
       inputSchema: { properties: { tip_pct: { type: 'number', title: 'Tip in percent' } } },
       outputSchema: { properties: { allowed: { type: 'boolean', title: 'Allowed' } } },
       publishedRevisionId: '',

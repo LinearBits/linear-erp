@@ -16,13 +16,18 @@ import {
   publishRule,
   requestLogicLiveRestore,
   restoreLogicRevision,
+  restoreRuleSteps,
   saveDecisionTable,
+  saveRuleSteps,
   setRuleSwitch,
   validateRule,
   type DecisionTableRow,
   type ValidationReport,
 } from '../lib/logicStudio';
-import { deleteRuleDraft, unpublishRule } from '../lib/ruleGuide';
+import { standingOf, type RuleBundle } from '../lib/ruleBundle';
+import { deleteRuleDraft, fetchRuleBundle, unpublishRule } from '../lib/ruleGuide';
+import { isOnlyExample, isSwitchedOff } from '../lib/ruleStanding';
+import { withoutStep, type StepLine } from '../lib/ruleSteps';
 import { errorMessage, isVersionConflict, type WorkflowRevision } from '../lib/workflowApi';
 
 export type StudioAction =
@@ -35,10 +40,14 @@ export type StudioAction =
   | 'restore'
   | 'live-restore'
   | 'install'
-  | 'execute';
+  | 'execute'
+  | 'steps'
+  | `step:${string}`;
 
 const CHANGED_ELSEWHERE =
   'Somebody saved this rule after you opened it. Discard your changes to see their version, then make yours again.';
+const STEPS_CHANGED_ELSEWHERE =
+  'Somebody changed the steps of this rule after you opened it. They stand here as they are now. Look at them, then try again.';
 
 /** What to say when it is done: plainly, or as something to look at. */
 type Outcome = string | readonly [message: string, tone: 'warn'];
@@ -54,19 +63,20 @@ function refusedReport(err: unknown): ValidationReport | null {
 export function useLogicStudioActions({
   ruleKey,
   draft,
-  asked,
+  bundle,
   onReport,
 }: {
   readonly ruleKey: string;
   readonly draft: TableDraft;
-  /** False when the company switched the rule off; undefined while that is not known. */
-  readonly asked: boolean | undefined;
+  /** The rule as it was read last; null for one nobody saved yet. */
+  readonly bundle: RuleBundle | null | undefined;
   /** The server's findings about the saved rule; null when they no longer hold. */
   readonly onReport: (report: ValidationReport | null) => void;
 }) {
   const toast = useToast();
   const [running, setRunning] = useState<StudioAction | null>(null);
   const own = isHookRule(ruleKey) || isCustomRule(ruleKey);
+  const switchedOff = bundle ? isSwitchedOff(bundle) : false;
 
   const perform = async (
     action: StudioAction,
@@ -148,7 +158,7 @@ export function useLogicStudioActions({
           if (outcome === 'pending') {
             return 'Sent for approval. It decides once somebody else approves it.';
           }
-          if (asked === false) return 'Published. It decides once “Ask this rule” is on.';
+          if (switchedOff) return 'Published. It decides once “Ask this rule” is on.';
           return own
             ? 'Published. The rule is on and decides from now on.'
             : 'Published. Your version decides from now on.';
@@ -210,13 +220,91 @@ export function useLogicStudioActions({
     perform(
       'switch',
       async () => {
-        await setRuleSwitch(ruleKey, on);
+        await setRuleSwitch(bundle?.switch?.flag ?? '', on);
         changed('logic', ruleKey);
         return on
-          ? 'The rule is asked again.'
+          ? 'The rule is asked from now on.'
           : 'The rule is not asked. The ERP decides without it.';
       },
       'Could not change the switch.',
+    );
+
+  /**
+   * Changes the steps of the draft. The table goes with them, so what is
+   * written there is saved first, and the steps are read again after that.
+   */
+  const changeSteps = async (change: (rule: RuleBundle) => Promise<void>): Promise<boolean> => {
+    const written = draft.unsaved;
+    if (written) await store();
+    const rule = written ? await fetchRuleBundle(ruleKey) : bundle;
+    if (!rule) throw new Error('This rule has no steps to change.');
+    try {
+      await change(rule);
+    } catch (err) {
+      if (!isVersionConflict(err)) throw err;
+      invalidateErpResources(LOGIC_KEY);
+      throw new Error(STEPS_CHANGED_ELSEWHERE, { cause: err });
+    }
+    onReport(null);
+    changed('logic', ruleKey);
+    return !written && rule.source !== 'company' && isOnlyExample(standingOf(rule));
+  };
+
+  /** What a change of the steps comes to: a draft, which for an example holds rows nobody wrote. */
+  const inTheDraft = (what: string, copied: boolean): Outcome =>
+    copied
+      ? [
+          `${what} Your draft now holds the rows of the example too: go through them before you publish it.`,
+          'warn',
+        ]
+      : `${what} It counts once you publish the rule.`;
+
+  const leaveOut = (step: StepLine) =>
+    perform(
+      `step:${step.type}`,
+      async () =>
+        inTheDraft(
+          `“${step.title}” is left out.`,
+          await changeSteps(async ({ steps, graph, graphVersion }) => {
+            // The first save of the table may have given the steps other ids.
+            const there =
+              steps.find((other) => other.id === step.id) ??
+              steps.find((other) => other.type === step.type);
+            if (there) await saveRuleSteps(ruleKey, withoutStep(graph, there.id), graphVersion);
+          }),
+        ),
+      'Could not leave the step out.',
+    );
+
+  /** Has a step the ERP comes with run again. What else is left out stays out. */
+  const putBack = (step: StepLine) =>
+    perform(
+      `step:${step.type}`,
+      async () =>
+        inTheDraft(
+          `“${step.title}” is back.`,
+          await changeSteps((rule) =>
+            restoreRuleSteps(
+              ruleKey,
+              rule.missingSteps
+                .filter((other) => other.optional && other.type !== step.type)
+                .map((other) => other.type),
+              rule.graphVersion,
+            ),
+          ),
+        ),
+      'Could not put the step back.',
+    );
+
+  const restoreSteps = () =>
+    perform(
+      'steps',
+      async () =>
+        inTheDraft(
+          'The standard steps are back.',
+          await changeSteps((rule) => restoreRuleSteps(ruleKey, [], rule.graphVersion)),
+        ),
+      'Could not put the standard steps back.',
     );
 
   const restoreRevision = (revision: WorkflowRevision) =>
@@ -241,7 +329,7 @@ export function useLogicStudioActions({
         if (waits) {
           return `Sent for approval. Version ${revision.version} decides once somebody else approves it.`;
         }
-        return asked === false
+        return switchedOff
           ? `Version ${revision.version} is published again. It decides once “Ask this rule” is on.`
           : `Version ${revision.version} decides again.`;
       },
@@ -283,6 +371,9 @@ export function useLogicStudioActions({
     deleteRule,
     removeTable,
     switchRule,
+    leaveOut,
+    putBack,
+    restoreSteps,
     restoreRevision,
     requestLiveRestore,
     installTemplate,

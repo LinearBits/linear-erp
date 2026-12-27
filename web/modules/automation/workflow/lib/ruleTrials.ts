@@ -1,7 +1,12 @@
 import { erpRequest } from '@erp-platform/api/client';
 import { unwrapData } from '@erp-platform/api/http';
-import { readExplanation, type TraceStep } from '../decision-graph/trace';
-import { record, strings, text } from './value';
+import {
+  readChanges,
+  readExplanation,
+  type TraceChange,
+  type TraceStep,
+} from '../decision-graph/trace';
+import { objects, record, strings, text } from './value';
 import { tenantPath } from './workflowApi';
 
 /** Trying a rule out: nothing is changed, sent or kept. */
@@ -60,24 +65,82 @@ export async function tryRule(ruleKey: string, request: TrialRequest): Promise<R
   );
 }
 
+/** What one step of a rule that works in several did in a run. */
+export interface StepRun {
+  readonly id: string;
+  readonly type: string;
+  readonly title: string;
+  /** `waits` for somebody to decide, which a try does not wait for. */
+  readonly ended: 'done' | 'waits' | 'failed' | 'not-reached';
+  readonly error: string;
+  readonly changed: readonly TraceChange[];
+}
+
+const WAIT_STEP = 'logic-wait-signal';
+
+const ENDS: Readonly<Record<string, StepRun['ended']>> = {
+  error: 'failed',
+  failed: 'failed',
+  waiting: 'waits',
+  skipped: 'not-reached',
+};
+
+/** What went wrong, without the code the server puts in front of it. */
+export const failureWords = (error: string): string =>
+  error.replace(/^\[\d+\]\s*(?:[a-z_]+:\s*)?/, '').trim();
+
+function readStepRuns(raw: unknown): StepRun[] {
+  return objects<Record<string, unknown>>(raw)
+    .map((step) => {
+      const type = text(step['type']);
+      const ended = ENDS[text(step['status'])] ?? 'done';
+      return {
+        id: text(step['node_id']),
+        type,
+        title: text(step['title']) || text(step['node_id']),
+        ended: ended === 'failed' && type === WAIT_STEP ? 'waits' : ended,
+        error: failureWords(text(step['error'])),
+        changed: readChanges(step['changed']),
+      };
+    })
+    .filter((step) => step.id !== '');
+}
+
 /** What a rule the ERP or a workflow asks answered to typed facts. */
 export interface RuleAnswer {
   readonly result: Values;
   readonly trace: readonly TraceStep[];
+  /** The steps around the table, for a rule that was asked with them. */
+  readonly steps: readonly StepRun[];
+  /** A step failed, so the ERP asked the table alone. */
+  readonly onlyTable: boolean;
   /** The rule could not decide, and why. */
   readonly error: string;
 }
 
+/** A step inside the table of a rule with several is named after both; what stays is its own part. */
+const inTable = (step: TraceStep): TraceStep =>
+  step.nodeId.includes('/')
+    ? {
+        ...step,
+        nodeId: step.nodeId.slice(step.nodeId.lastIndexOf('/') + 1),
+        name: step.name.split(' · ').slice(1).join(' · ') || step.name,
+      }
+    : step;
+
 /** The answer of one table (`{ result, trace }`) or of the whole rule (`{ output, trace: { decision_path } }`). */
 export function parseRuleAnswer(raw: unknown): RuleAnswer {
   const body = record(raw);
-  const steps = Array.isArray(body['trace'])
-    ? body['trace']
-    : record(body['trace'])['decision_path'];
+  const trace = record(body['trace']);
+  const attempt = record(trace['graph_attempt'])['graph_steps'];
   return {
     result: record(body['result'] ?? body['output']),
-    trace: readExplanation({ trace: steps }).trace,
-    error: text(body['error']),
+    trace: readExplanation({
+      trace: Array.isArray(body['trace']) ? body['trace'] : trace['decision_path'],
+    }).trace.map(inTable),
+    steps: readStepRuns(trace['graph_steps'] ?? trace['steps'] ?? attempt),
+    onlyTable: attempt !== undefined,
+    error: failureWords(text(body['error'])),
   };
 }
 

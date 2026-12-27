@@ -97,16 +97,12 @@ const ofRecord = (place: RecordPlace): RuleSubject => ({
   moments: place.moments,
 });
 
-/** "Before: sell membership" as the name of a choice: "Sell membership". */
-function ofAction(place: ActionPlace): RuleSubject {
-  const said = place.when.replace(/^before:?\s+/i, '');
-  return {
-    id: place.key,
-    title: said.charAt(0).toUpperCase() + said.slice(1),
-    module: place.module,
-    moments: [{ key: place.key, when: place.when }],
-  };
-}
+const ofAction = (place: ActionPlace): RuleSubject => ({
+  id: place.key,
+  title: place.title,
+  module: place.module,
+  moments: [{ key: place.key, when: place.when }],
+});
 
 export const ruleSubjects = (places: RulePlaces): readonly RuleSubject[] => [
   ...places.records.map(ofRecord),

@@ -12,13 +12,11 @@ import { ReadGate } from '../components/ReadGate';
 import { RuleChangeList } from '../decision-table/RuleChangeList';
 import { RuleInWords } from '../decision-table/RuleInWords';
 import { broadcastAutomationChange } from '../lib/automationCatalog';
-import { LOGIC_KEY, type DecisionTableRow } from '../lib/logicStudio';
+import { LOGIC_KEY } from '../lib/logicStudio';
 import { decideRuleChange, type PendingRuleChange } from '../lib/logicStudioApproval';
-import { revisionTables } from '../lib/ruleBundle';
+import { knownSteps, revisionVersion } from '../lib/ruleBundle';
 import { errorMessage } from '../lib/workflowApi';
 import { useLogicStudioReads } from './useLogicStudioReads';
-
-const NO_TABLES: readonly DecisionTableRow[] = [];
 
 /** The change against what decides now, or the whole rule where nothing does. */
 function WhatWouldChange({ change }: { readonly change: PendingRuleChange }) {
@@ -26,18 +24,20 @@ function WhatWouldChange({ change }: { readonly change: PendingRuleChange }) {
     versions: false,
     runs: false,
   });
-  const after = useMemo(() => revisionTables(change.content), [change.content]);
-  const before = running?.example ? NO_TABLES : running?.tables;
+  const after = useMemo(() => revisionVersion(change.content), [change.content]);
+  const before = running?.version;
+  const decides = !running?.example && (before?.tables.length ?? 0) > 0;
   const known = words !== undefined && (bundle.data === null || before !== undefined);
   const read = !words ? (bundle.error || !hook ? bundle : guide) : (running?.read ?? bundle);
   return (
     <ReadGate read={read} ready={known} what="what would change">
       {words &&
-        (before?.length ? (
+        (before && decides ? (
           <RuleChangeList
             before={before}
             after={after}
             words={words}
+            steps={knownSteps(bundle.data)}
             same="It says the same as what decides now."
           />
         ) : (
@@ -45,7 +45,7 @@ function WhatWouldChange({ change }: { readonly change: PendingRuleChange }) {
             <p className={cn(chromeText.sm, 'm-0 text-ink2')}>
               Nothing decides here yet. This is the whole rule:
             </p>
-            {after.map((table) => (
+            {after.tables.map((table) => (
               <RuleInWords key={table.id} content={table.content} words={words} />
             ))}
           </ErpStack>

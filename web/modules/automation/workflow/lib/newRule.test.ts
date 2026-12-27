@@ -38,9 +38,17 @@ const places = {
   actions: [
     {
       key: 'action.sellMembership',
-      when: 'Before: sell membership',
+      title: 'Sell membership',
+      when: 'Before “Sell membership”',
       module: 'memberships',
       record: 'Membership',
+    },
+    {
+      key: 'action.convertQuotation',
+      title: 'Convert quotation',
+      when: 'Before a quotation is converted',
+      module: 'sales',
+      record: 'Quotation',
     },
   ],
 };
@@ -88,7 +96,11 @@ describe('what was chosen before the editor opens', () => {
 describe('the places a rule can stand', () => {
   it('lists records with their moments and actions by their name', () => {
     const subjects = ruleSubjects(places);
-    expect(subjects.map((subject) => subject.title)).toEqual(['Sales order', 'Sell membership']);
+    expect(subjects.map((subject) => subject.title)).toEqual([
+      'Sales order',
+      'Sell membership',
+      'Convert quotation',
+    ]);
     expect(subjectOf(subjects, 'record.salesorder.status')?.title).toBe('Sales order');
     expect(subjectOf(subjects, 'record.customer.create')).toBeUndefined();
   });
@@ -100,7 +112,7 @@ describe('the places a rule can stand', () => {
   });
 
   it('says when a rule is asked', () => {
-    expect(placeWhen(places, 'action.sellMembership')).toBe('Before: sell membership');
+    expect(placeWhen(places, 'action.sellMembership')).toBe('Before “Sell membership”');
     expect(placeWhen(places, 'record.customer.create')).toBe('');
     expect(placeWhen(undefined, 'action.sellMembership')).toBe('');
   });

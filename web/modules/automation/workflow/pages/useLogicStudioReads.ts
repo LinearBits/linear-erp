@@ -5,25 +5,22 @@ import { openDocument } from '../decision-table/useTableDraft';
 import { isCustomRule, isHookRule } from '../lib/logicCatalog';
 import {
   fetchLogicTemplates,
-  fetchWorkflowSettingsInfo,
-  hasRuleSwitch,
   listLogicExecutions,
   listLogicRevisions,
   LOGIC_TEMPLATES_KEY,
   logicExecutionsKey,
   logicRevisionsKey,
-  ruleSwitchesFrom,
-  SETTINGS_INFO_KEY,
   type DecisionTableRow,
 } from '../lib/logicStudio';
 import { APPROVAL_GATE_KEY, fetchApprovalGate } from '../lib/logicStudioApproval';
 import {
-  revisionTables,
+  revisionVersion,
   runsFrom,
   standingOf,
   tablesInUse,
   type RuleBundle,
   type RunsFrom,
+  type RuleVersion,
 } from '../lib/ruleBundle';
 import { schemaVocabulary, type RuleVocabulary } from '../lib/ruleFields';
 import {
@@ -34,23 +31,29 @@ import {
   ruleGuideKey,
   standardRuleKey,
 } from '../lib/ruleGuide';
-import { isOnlyExample } from '../lib/ruleStanding';
+import { isAsked, isOnlyExample } from '../lib/ruleStanding';
 import type { ReadState } from '../components/ReadGate';
 
-/** The tables that decide today, wherever they are kept. */
+/** What decides today, wherever it is kept. */
 export interface RunningRule {
   readonly from: RunsFrom;
-  /** They are an example the rule comes with, and decide nothing. */
+  /** It is an example the rule comes with, and decides nothing. */
   readonly example: boolean;
-  /** Undefined while they are read; empty when nothing decides. */
-  readonly tables: readonly DecisionTableRow[] | undefined;
+  /** Undefined while it is read; without tables when nothing decides. */
+  readonly version: RuleVersion | undefined;
   readonly read: ReadState;
 }
 
 const NO_BUNDLE_WORDS = schemaVocabulary([], [], true);
 const NO_TABLES: readonly DecisionTableRow[] = [];
+const NOTHING_RUNS: RuleVersion = { tables: [], nodes: [] };
 
-/** The words a rule is written in: its guide's, or its schema's with what its tables add. */
+const versionOf = (bundle: RuleBundle): RuleVersion => ({
+  tables: tablesInUse(bundle),
+  nodes: bundle.nodes,
+});
+
+/** The words the table of a rule is written in: its guide's, or its schema's with what its tables add. */
 function wordsOf(
   bundle: RuleBundle | null | undefined,
   guide: RuleVocabulary | undefined,
@@ -60,11 +63,7 @@ function wordsOf(
   const listed = hook
     ? guide
     : bundle
-      ? schemaVocabulary(
-          bundle.inputs,
-          bundle.outputs,
-          isCustomRule(bundle.key) || bundle.steps.length > 0,
-        )
+      ? schemaVocabulary(bundle.tableInputs, bundle.tableOutputs, isCustomRule(bundle.key))
       : bundle === null
         ? NO_BUNDLE_WORDS
         : undefined;
@@ -89,9 +88,11 @@ export function useLogicStudioReads(
   const guide = useErpResource(hook ? ruleGuideKey(ruleKey) : null, (signal) =>
     fetchRuleGuide(ruleKey, signal),
   );
-  const from: RunsFrom | null = bundle.data ? runsFrom(bundle.data) : null;
-  const standard = useErpResource(from === 'standard' ? standardRuleKey(ruleKey) : null, (signal) =>
-    fetchStandardRule(ruleKey, signal),
+  const { data } = bundle;
+  const from: RunsFrom | null = data ? runsFrom(data) : null;
+  const standard = useErpResource(
+    from === 'standard' || data?.standardSteps === false ? standardRuleKey(ruleKey) : null,
+    (signal) => fetchStandardRule(ruleKey, signal),
   );
   const revisions = useErpResource(
     show.versions || from === 'revision' ? logicRevisionsKey(ruleKey) : null,
@@ -102,59 +103,61 @@ export function useLogicStudioReads(
   );
   const gate = useErpResource(APPROVAL_GATE_KEY, fetchApprovalGate);
   const templates = useErpResource(LOGIC_TEMPLATES_KEY, fetchLogicTemplates);
-  const settings = useErpResource(
-    hasRuleSwitch(ruleKey) ? SETTINGS_INFO_KEY : null,
-    fetchWorkflowSettingsInfo,
-  );
 
-  const { data } = bundle;
   const versions = revisions.data;
-  const runningTables = useMemo(() => {
+  const version = useMemo((): RuleVersion | undefined => {
     switch (data ? from : null) {
       case 'here':
-        return data ? tablesInUse(data) : undefined;
+        return data ? versionOf(data) : undefined;
       case 'revision': {
         const live = versions?.find((revision) => revision.id === data?.publishedRevisionId);
-        return versions && revisionTables(live?.content);
+        return versions && revisionVersion(live?.content);
       }
       case 'standard':
-        return standard.data && tablesInUse(standard.data);
+        return standard.data && versionOf(standard.data);
       default:
-        return NO_TABLES;
+        return NOTHING_RUNS;
     }
   }, [data, from, versions, standard.data]);
+  const standing = data ? standingOf(data) : undefined;
   const running: RunningRule | null = from && {
     from,
-    example: data ? isOnlyExample(standingOf(data)) : false,
-    tables: runningTables,
+    example: standing ? isOnlyExample(standing) : false,
+    version,
     read: from === 'revision' ? revisions : from === 'standard' ? standard : bundle,
   };
   const words = useMemo(
-    () => wordsOf(data, guide.data, hook, [...(data?.tables ?? []), ...(runningTables ?? [])]),
-    [data, guide.data, hook, runningTables],
+    () =>
+      wordsOf(data, guide.data, hook, [...(data?.tables ?? []), ...(version?.tables ?? NO_TABLES)]),
+    [data, guide.data, hook, version],
+  );
+  /** The words of the rule as a whole, whose steps may tell its table more than the rule is told. */
+  const ruleWords = useMemo(
+    () =>
+      data && !hook && data.steps.length > 0
+        ? schemaVocabulary(data.inputs, data.outputs, false)
+        : words,
+    [data, hook, words],
   );
   const ruleTemplates = useMemo(
     () => (templates.data ?? []).filter((template) => template.logicKey === ruleKey),
     [templates.data, ruleKey],
   );
-  /** Undefined until it is known; a rule without a switch is always asked. */
-  const asked = !hasRuleSwitch(ruleKey)
-    ? true
-    : settings.data === undefined
-      ? undefined
-      : ruleSwitchesFrom(settings.data)[ruleKey] !== false;
   return {
     hook,
     bundle,
     guide,
     words,
+    ruleWords,
+    standing,
     running,
+    standard,
     revisions,
     executions,
     gate,
     ruleTemplates,
-    settings,
-    asked,
+    /** False when the ERP does not ask the rule; a rule without a switch is always asked. */
+    asked: standing ? isAsked(standing) : true,
   };
 }
 

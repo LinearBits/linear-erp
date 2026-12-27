@@ -1,6 +1,7 @@
 import { callErpFunction, erpRequest } from '@erp-platform/api/client';
 import { unwrapData } from '@erp-platform/api/http';
 import { invalidateErpResources } from '@erp-platform/api/useErpResource';
+import { readRuleAsker, type RuleAsker } from '@erp/components/automationRecord';
 import type { AutomationChangeEvent } from '@erp/hooks/automationSync';
 import {
   readLogicCatalog,
@@ -9,21 +10,19 @@ import {
   type LogicTemplate,
 } from './logicCatalog';
 import { finiteNumber, objects, record, text } from './value';
-import { tenantPath, type WorkflowRevision } from './workflowApi';
+import { revisionPeople, tenantPath, type WorkflowRevision } from './workflowApi';
 
 /**
  * The calls behind the business rules (`/logic/{key}/…`, `/decision-tables/{id}/…`):
- * the catalog, decision tables, trying a rule out and running it, checking,
- * publishing, versions, starter templates, and the company's rule switches.
- * Readers are tolerant: a wrong shape reads as empty.
+ * the catalog, decision tables, the steps around them, trying a rule out and
+ * running it, checking, publishing, versions, starter templates, and the
+ * company's rule switches. Readers are tolerant: a wrong shape reads as empty.
  */
 
 export const LOGIC_KEY = 'workflow:logic:';
 export const LOGIC_CATALOG_KEY = `${LOGIC_KEY}catalog`;
 export const LOGIC_TEMPLATES_KEY = `${LOGIC_KEY}templates`;
 export const DECISION_TABLES_ALL_KEY = `${LOGIC_KEY}decision-tables`;
-/** The switches: publishing a rule can turn one on, so they are read again with the rules. */
-export const SETTINGS_INFO_KEY = `${LOGIC_KEY}switches`;
 
 /** For `useAutomationChangeSync` on a page about rules: reads them again when one changed elsewhere. */
 export function refreshRules({ kind }: AutomationChangeEvent): void {
@@ -48,6 +47,7 @@ export interface LogicExecutionRow {
   /** The record it was asked about; empty when it was about none. */
   readonly entityType: string;
   readonly entityId: string;
+  readonly askedBy: RuleAsker | null;
 }
 
 export interface DecisionTableColumn {
@@ -222,7 +222,8 @@ export function parseLogicRevisions(raw: unknown): WorkflowRevision[] {
         text(rev['changeSummary']) || text(rev['change_summary']) || text(rev['summary']),
       ),
       createdAt: text(rev['createdAt']) || text(rev['created_at']),
-      submittedBy: text(rev['submittedById']) || text(rev['createdById']) || undefined,
+      submittedBy: text(rev['createdById']) || undefined,
+      ...revisionPeople(rev),
       rejectionReason: text(rev['rejectionReason']) || undefined,
       ...(rev['content'] !== undefined ? { content: rev['content'] } : {}),
     };
@@ -247,33 +248,9 @@ export function parseLogicExecutions(raw: unknown): LogicExecutionRow[] {
       createdAt: text(row['createdAt']) || text(row['created_at']),
       entityType: text(row['entityType']),
       entityId: text(row['entityId']),
+      askedBy: readRuleAsker(row['askedBy']),
     }))
     .filter((row) => row.id !== '');
-}
-
-/** The rules the workflow settings can switch, each with the setting that holds its switch. */
-const RULE_SWITCH_SETTINGS: Readonly<Record<string, string>> = {
-  'pricing.resolve': 'pricing_rules',
-  'promotions.apply': 'promotion_rules',
-  'loyalty.calculate': 'loyalty_rules',
-};
-
-export const hasRuleSwitch = (ruleKey: string): boolean =>
-  Object.hasOwn(RULE_SWITCH_SETTINGS, ruleKey);
-
-/** Rule switches from the workflow settings: a rule is on unless its switch is `false`. */
-export function ruleSwitchesFrom(
-  info: Readonly<Record<string, unknown>> | null | undefined,
-): Readonly<Record<string, boolean>> {
-  const raw = record(info?.['rule_switches'] ?? info?.['switches']);
-  const stored = Object.entries(RULE_SWITCH_SETTINGS).map(
-    ([ruleKey, setting]): [string, unknown] => [ruleKey, info?.[setting]],
-  );
-  return Object.fromEntries(
-    [...stored, ...Object.entries(raw)].filter(
-      (entry): entry is [string, boolean] => typeof entry[1] === 'boolean',
-    ),
-  );
 }
 
 export async function fetchLogicCatalog(signal?: AbortSignal): Promise<LogicRule[]> {
@@ -284,16 +261,6 @@ export async function fetchLogicTemplates(signal?: AbortSignal): Promise<LogicTe
   return readLogicTemplates(
     unwrapData(await erpRequest(tenantPath('/logic/templates'), { signal })),
   );
-}
-
-/**
- * The workspace's workflow settings. A failed read rejects, so the switches
- * show the failure and a retry rather than every rule as on.
- */
-export function fetchWorkflowSettingsInfo(
-  signal?: AbortSignal,
-): Promise<Record<string, unknown> | null> {
-  return callErpFunction<Record<string, unknown> | null>('getWorkflowSettingsInfo', {}, signal);
 }
 
 export async function fetchCompanyDecisionTables(
@@ -325,7 +292,7 @@ export async function listLogicExecutions(
   );
 }
 
-/** `POST /logic/{key}/simulate` (the saved draft) or `/execute` (what is in use). The server keeps both runs. */
+/** `POST /logic/{key}/simulate` (what is saved, as a try) or `/execute` (what is in use, for real: the run is kept). */
 export async function evaluateRule(
   ruleKey: string,
   mode: EvaluateMode,
@@ -402,6 +369,30 @@ export async function saveDecisionTable(
   return { id: text(saved['id']) || tableId, version: finiteNumber(saved['version']) };
 }
 
+/**
+ * `PUT /logic/{key}/graph`: the steps of the rule's draft. `version` is the one
+ * they were read with; steps changed since answer 409.
+ */
+export async function saveRuleSteps(
+  ruleKey: string,
+  graph: unknown,
+  version: string,
+): Promise<void> {
+  await erpRequest(rulePath(ruleKey, '/graph'), { method: 'PUT', body: { graph, version } });
+}
+
+/** Puts the standard steps back into the draft, but for the ones to leave out. The rule's table stays. */
+export async function restoreRuleSteps(
+  ruleKey: string,
+  leaveOut: readonly string[],
+  version: string,
+): Promise<void> {
+  await erpRequest(rulePath(ruleKey, '/steps/reset'), {
+    method: 'POST',
+    body: { leaveOut, version },
+  });
+}
+
 export async function deleteDecisionTable(tableId: string): Promise<void> {
   await erpRequest(tablePath(tableId), { method: 'DELETE' });
 }
@@ -449,8 +440,7 @@ export async function installLogicTemplate(templateId: string): Promise<void> {
   });
 }
 
-export async function setRuleSwitch(ruleKey: string, enabled: boolean): Promise<void> {
-  const setting = RULE_SWITCH_SETTINGS[ruleKey];
-  if (!setting || !hasRuleSwitch(ruleKey)) throw new Error(`${ruleKey} has no switch.`);
-  await callErpFunction('setWorkflowRuleSwitches', { [setting]: enabled });
+/** Has a rule asked, or not. `flag` is the setting its switch is kept in. */
+export async function setRuleSwitch(flag: string, on: boolean): Promise<void> {
+  await callErpFunction('setWorkflowRuleSwitches', { [flag]: on });
 }

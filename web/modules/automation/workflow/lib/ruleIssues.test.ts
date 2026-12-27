@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import type { LintIssue } from './logicStudio';
 import { vocabulary } from './ruleFields';
-import { checkWords, isFalseAlarm, issueWords } from './ruleIssues';
+import { checkWords, issueWords } from './ruleIssues';
 
 const WORDS = vocabulary(
   [
@@ -16,7 +16,10 @@ const WORDS = vocabulary(
       fields: [{ path: 'customer.tier', label: 'Tier', kind: 'text' }],
     },
   ],
-  [{ path: 'allowed', label: 'Allowed', kind: 'yes_no' }],
+  [
+    { path: 'allowed', label: 'Allowed', kind: 'yes_no' },
+    { path: 'set.priority', label: 'Priority', kind: 'text' },
+  ],
   { hook: true },
 );
 
@@ -48,7 +51,7 @@ describe('what the server finds in a rule', () => {
     expect(
       said(
         'unconnected_step',
-        'no arrow leads here from the request, so this step is never asked: draw one from the step before it, or delete the step',
+        'nothing leads to this step, so it is never asked. Choose it as the next step of another one, or delete it',
       ),
     ).toContain('Choose it as the next step of another one, or delete it.');
   });
@@ -69,10 +72,30 @@ describe('what the server finds in a rule', () => {
     expect(
       said(
         'unreachable_field',
-        '"customer.tier" does not reach this step: the step before it hands on its own results only. Turn on "Pass input through" there',
+        '"customer.tier" does not reach this step: the step before it hands on its own results only. Turn on “Pass on what came in” there',
       ),
     ).toBe(
       '“Customer: Tier” does not reach this step. Turn on “Pass on what came in” in the step before it.',
+    );
+  });
+
+  it('suggests a field or an answer by the name it has on the screen', () => {
+    expect(
+      said(
+        'unknown_input',
+        '"custmer.tier" is not a field this rule can read. Did you mean "customer.tier"?',
+      ),
+    ).toBe('"custmer.tier" is not a field this rule can read. Did you mean “Customer: Tier”?');
+    expect(
+      said(
+        'unknown_output',
+        '"priority" is not an answer of this rule, so nobody would read it. To fill in the field, name it "set.priority"',
+      ),
+    ).toBe(
+      '"priority" is not an answer of this rule, so nobody would read it. To fill in the field, name it “Fill in Priority”',
+    );
+    expect(said('unknown_input', '"colour" is not a field this rule can read')).toBe(
+      '"colour" is not a field this rule can read',
     );
   });
 
@@ -98,12 +121,6 @@ describe('what the server finds in a rule', () => {
     );
     expect(said('brand_new', 'the rule is too long')).toBe('The rule is too long');
   });
-
-  it('takes asking for nothing in a field with options for no mistake', () => {
-    const issue = { code: 'unknown_value', severity: 'warning', table: '', row: 1 } as const;
-    expect(isFalseAlarm({ ...issue, message: 'Status is never ""' })).toBe(true);
-    expect(isFalseAlarm({ ...issue, message: 'Status is never "x"' })).toBe(false);
-  });
 });
 
 describe('a check that did not pass', () => {
@@ -126,6 +143,15 @@ describe('a check that did not pass', () => {
     expect(none).toEqual({
       message: 'The rule has no table yet. Write one and save it.',
       severity: 'error',
+      leftovers: false,
+    });
+  });
+
+  it('says which step is missing as the server does', () => {
+    const detail = 'The step “Final price” is missing: without it the rule answers no price';
+    expect(checkWords({ ...check, id: 'graph_structure', status: 'warn', detail })).toEqual({
+      message: detail,
+      severity: 'warning',
       leftovers: false,
     });
   });

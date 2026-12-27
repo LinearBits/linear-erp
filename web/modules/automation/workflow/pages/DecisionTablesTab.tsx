@@ -1,27 +1,34 @@
 import { useEffect, useRef, type ReactNode } from 'react';
 import { PencilIcon, Table2Icon } from 'lucide-react';
-import { Btn, Chip, chromeText, cn, EmptyState, Notice } from '@linearbits/sdk/ui';
+import { Btn, EmptyState, Notice } from '@linearbits/sdk/ui';
 import { ButtonLink } from '@erp/components/ButtonLink';
-import { ErpSection, ErpStack, ErpSwitch } from '@erp/components/PageKit';
+import { ErpStack, ErpSwitch, focusSectionHeading } from '@erp/components/PageKit';
 import { WhereUsedPanel } from '@erp/components/WhereUsedPanel';
 import { erpModulePath } from '@erp/erpPaths';
-import { RuleInWords } from '../decision-table/RuleInWords';
+import { rowPlace } from '../decision-table/decidingRows';
 import type { RuleProblem } from '../decision-table/ruleProblems';
 import type { TableDraft } from '../decision-table/useTableDraft';
-import type { LogicTemplate } from '../lib/logicCatalog';
 import type { DecisionTableRow } from '../lib/logicStudio';
-import { tablesInUse, tablesNotInUse, type RuleBundle, type RuleStep } from '../lib/ruleBundle';
+import { tablesNotInUse } from '../lib/ruleBundle';
 import type { RuleOption, RuleVocabulary } from '../lib/ruleFields';
+import { isSwitchedOff } from '../lib/ruleStanding';
+import type { Whose } from './LogicDecider';
 import { LogicExamples } from './LogicExamples';
+import { LogicHowItWorks } from './LogicHowItWorks';
 import { LogicLeftoverTables } from './LogicLeftoverTables';
-import { LogicRuleEditor, type EditedKind } from './LogicRuleEditor';
-import { LogicRunningRule, RunningNow } from './LogicRunningRule';
+import { LogicRuleEditor, RULE_EDITOR, type EditedKind } from './LogicRuleEditor';
+import {
+  LogicRunningRule,
+  LogicStoredDraft,
+  RULE_DRAFT,
+  RULE_RUNNING,
+  RunningNow,
+} from './LogicRunningRule';
 import type { RuleActions } from './useLogicStudioActions';
-import type { RunningRule } from './useLogicStudioReads';
-import type { RuleTry } from './useRuleTry';
+import type { RuleReads } from './useLogicStudioReads';
+import { isCurrent, type RuleTry, type TriedRule } from './useRuleTry';
 
 const APPROVAL_ROUTE = 'approval.route';
-const EDGES: ReadonlySet<string> = new Set(['logic-input', 'logic-output']);
 
 /** An approval chain is asked before the routing rule: whoever changes the rule has to know. */
 export function ChainsComeFirst({ mayOpen }: { readonly mayOpen: boolean }) {
@@ -43,46 +50,64 @@ export function ChainsComeFirst({ mayOpen }: { readonly mayOpen: boolean }) {
   );
 }
 
-/** The steps of a rule the ERP works through, with the one the table decides. */
-function Steps({ steps }: { readonly steps: readonly RuleStep[] }) {
-  const shown = steps.filter((step) => !EDGES.has(step.type));
-  if (shown.length < 2) return null;
+/** Whether the ERP asks the rule at all, for the few it can do without. */
+function AskThisRule({
+  reads: { asked, running },
+  standing,
+  maySwitch,
+  settling,
+  actions,
+}: {
+  readonly reads: RuleReads;
+  readonly standing: Whose['standing'];
+  readonly maySwitch: boolean;
+  readonly settling: boolean;
+  readonly actions: RuleActions;
+}) {
+  const said = isSwitchedOff(standing)
+    ? 'Switched off: the ERP decides without it. What you wrote is kept.'
+    : running?.example
+      ? 'Your own version decides once you publish one.'
+      : asked
+        ? 'The version in use decides.'
+        : 'The standard version is not asked. Your own version decides once you publish one.';
   return (
-    <div className="space-y-1.5">
-      <p className={cn(chromeText.sm, 'm-0 text-ink2')}>
-        The ERP works through these steps. The marked one is decided by the table here.
-      </p>
-      <ol aria-label="Steps of the rule" className="m-0 flex list-none flex-wrap gap-1.5 p-0">
-        {shown.map((step, index) => (
-          <li key={step.id}>
-            <Chip tone={step.type === 'decision-table' ? 'accent' : 'default'} icon={null}>
-              {index + 1}. {step.name}
-            </Chip>
-          </li>
-        ))}
-      </ol>
-    </div>
+    <ErpSwitch
+      label="Ask this rule"
+      hint={maySwitch ? said : `${said} Somebody who may set up workflows can change this.`}
+      checked={asked}
+      busy={actions.running === 'switch' || settling}
+      disabled={!maySwitch}
+      onChange={(on) => void actions.switchRule(on)}
+    />
   );
 }
 
+/** A table to write on from: its name and what it stores. */
+export type WriteFrom = Pick<DecisionTableRow, 'name' | 'content'>;
+
 /**
- * The rule itself. Until somebody changes it, what runs now is read out in
- * words; from then on the company's version is edited here, with what runs
- * under it. Tables no step reads are shown as what they are.
+ * The rule itself, and how it works. Until somebody changes it, what runs now
+ * is read out in words; from then on the company's version is edited here, with
+ * what runs under it. Tables no step reads are shown as what they are.
  */
 export function DecisionTablesTab({
   ruleKey,
   kind,
-  bundle,
-  running,
+  when,
+  reads,
   words,
+  ruleWords,
   roles,
   draft,
-  asked,
+  stored,
+  rule,
+  standing,
+  mine,
+  unpublished,
   mayEdit,
   maySwitch,
   mayOpenChains,
-  templates,
   found,
   blockers,
   showBlockers,
@@ -95,29 +120,30 @@ export function DecisionTablesTab({
   onSave,
   onCheck,
   onDiscard,
-}: {
+}: Whose & {
   readonly ruleKey: string;
   readonly kind: EditedKind;
-  /** Null for a rule of the company's own nobody saved yet. */
-  readonly bundle: RuleBundle | null;
-  readonly running: RunningRule | null;
+  readonly when: string;
+  readonly reads: RuleReads;
   readonly words: RuleVocabulary;
+  readonly ruleWords: RuleVocabulary;
   readonly roles: readonly RuleOption[];
   readonly draft: TableDraft;
-  /** Whether the company has the rule asked; undefined when it cannot be switched or is not known. */
-  readonly asked: boolean | undefined;
+  /** The company's table as it is on the server. */
+  readonly stored: DecisionTableRow | undefined;
+  /** The rule this page is about: what is written, or else what runs. Null when there is none. */
+  readonly rule: TriedRule | null;
   readonly mayEdit: boolean;
   readonly maySwitch: boolean;
   readonly mayOpenChains: boolean;
-  readonly templates: readonly LogicTemplate[];
   readonly found: readonly RuleProblem[];
   readonly blockers: readonly RuleProblem[];
   readonly showBlockers: boolean;
   readonly goTo: RuleProblem | null;
   readonly lastTry: RuleTry | null;
   readonly actions: RuleActions;
-  /** Opens the editor on a copy of what runs; without one, on a new rule. */
-  readonly onWrite: (from?: { readonly name: string; readonly content: unknown }) => void;
+  /** Opens the editor on a copy of what runs, or on it as a tree; without one, on a new rule. */
+  readonly onWrite: (from?: WriteFrom, shape?: 'tree') => void;
   readonly onGo: (problem: RuleProblem) => void;
   readonly onArrived: () => void;
   readonly onSave: () => void;
@@ -125,10 +151,14 @@ export function DecisionTablesTab({
   readonly onDiscard: () => void;
 }) {
   const leftovers = useRef<HTMLDivElement>(null);
+  const bundle = reads.bundle.data ?? null;
+  const { running, asked } = reads;
   const unused = bundle ? tablesNotInUse(bundle) : [];
-  const stored: DecisionTableRow | undefined =
-    bundle?.source === 'company' ? tablesInUse(bundle)[0] : undefined;
   const nothing = !stored && (running?.from ?? 'nothing') === 'nothing';
+  const settling = reads.bundle.loading;
+  const last = lastTry && isCurrent(lastTry, rule) ? lastTry : null;
+  /** What runs, for somebody who may make a version of their own of it. */
+  const toChange = mayEdit && !draft.open && !stored ? running?.version?.tables[0] : undefined;
 
   useEffect(() => {
     if (!goTo?.leftovers) return;
@@ -136,9 +166,24 @@ export function DecisionTablesTab({
     onArrived();
   }, [goTo, onArrived]);
 
-  let rule: ReactNode;
+  const showTable = () => {
+    if (toChange) onWrite(toChange);
+    else {
+      focusSectionHeading(
+        draft.open ? RULE_EDITOR : stored && running?.from !== 'here' ? RULE_DRAFT : RULE_RUNNING,
+      );
+    }
+  };
+  const makeTree = () => {
+    if (toChange) return onWrite(toChange, 'tree');
+    draft.toTree();
+    focusSectionHeading(RULE_EDITOR);
+  };
+  const mayBranch = rule !== null && !rule.graph && !rule.locked && (draft.open || toChange);
+
+  let written: ReactNode;
   if (draft.open) {
-    rule = (
+    written = (
       <>
         <LogicRuleEditor
           title={kind === 'built-in' ? 'Your version' : 'The rule'}
@@ -166,7 +211,7 @@ export function DecisionTablesTab({
       </>
     );
   } else if (nothing || !running) {
-    rule = (
+    written = (
       <EmptyState
         className="py-10"
         icon={<Table2Icon />}
@@ -190,31 +235,31 @@ export function DecisionTablesTab({
       />
     );
   } else {
-    rule = (
+    const apart = stored !== undefined && running.from !== 'here';
+    written = (
       <>
         <LogicRunningRule
           running={running}
           words={words}
           asked={asked}
           note={
-            mayEdit
-              ? stored
-                ? undefined
-                : 'Change it to make a version of your own. It decides nothing until you publish it.'
+            toChange
+              ? 'Change it to make a version of your own. It decides nothing until you publish it.'
               : undefined
           }
-          onChange={mayEdit && !stored ? (name, content) => onWrite({ name, content }) : undefined}
+          onChange={toChange && (() => onWrite(toChange))}
+          trace={apart ? undefined : last?.trace}
+          goTo={apart ? null : goTo}
+          onArrived={onArrived}
         />
-        {stored && running.from !== 'here' && (
-          <ErpSection
-            id="rule-draft"
-            title="A draft that decides nothing yet"
-            collapsible={false}
-            landmark
-            padded
-          >
-            <RuleInWords content={stored.content} words={words} label="The draft in words" />
-          </ErpSection>
+        {apart && (
+          <LogicStoredDraft
+            content={stored.content}
+            words={words}
+            trace={last?.trace}
+            goTo={goTo}
+            onArrived={onArrived}
+          />
         )}
       </>
     );
@@ -223,24 +268,41 @@ export function DecisionTablesTab({
   return (
     <ErpStack>
       {ruleKey === APPROVAL_ROUTE && <ChainsComeFirst mayOpen={mayOpenChains} />}
-      {asked !== undefined && (
-        <ErpSwitch
-          label="Ask this rule"
-          hint={
-            !asked
-              ? 'Switched off: the ERP decides without it. What you wrote is kept.'
-              : running?.example
-                ? 'Your own version decides once you publish one.'
-                : 'The version in use decides.'
-          }
-          checked={asked}
-          busy={actions.running === 'switch'}
-          disabled={!maySwitch}
-          onChange={(on) => void actions.switchRule(on)}
+      {bundle?.switch && (
+        <AskThisRule
+          reads={reads}
+          standing={standing}
+          maySwitch={maySwitch}
+          settling={settling}
+          actions={actions}
         />
       )}
-      {bundle && <Steps steps={bundle.steps} />}
-      {rule}
+      <LogicHowItWorks
+        when={when}
+        kind={kind}
+        standing={standing}
+        mine={mine}
+        unpublished={unpublished}
+        bundle={bundle}
+        rule={rule}
+        runningSteps={
+          running && !running.example && running.from !== 'here'
+            ? running.version?.nodes
+            : undefined
+        }
+        standard={reads.standard}
+        words={words}
+        ruleWords={ruleWords}
+        last={last}
+        settling={settling}
+        mayEdit={mayEdit}
+        way={draft.open ? 'go' : toChange ? 'change' : 'see'}
+        actions={actions}
+        onShow={showTable}
+        onBranch={mayBranch ? makeTree : undefined}
+        onShowRow={(row) => onGo(rowPlace(row))}
+      />
+      {written}
       <LogicLeftoverTables
         tables={unused}
         words={words}
@@ -250,7 +312,7 @@ export function DecisionTablesTab({
       />
       {mayEdit && (
         <LogicExamples
-          templates={templates}
+          templates={reads.ruleTemplates}
           busy={actions.busy}
           another={running?.example ?? false}
           replaces={draft.open || stored !== undefined}

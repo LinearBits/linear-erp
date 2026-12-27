@@ -205,6 +205,7 @@ describe('the tree editor', () => {
       duration: '',
       matchedRules: [],
       branches: branches as string[],
+      changed: [],
     }));
     edit(graph, { run: { on: graph, trace } });
     const ran = (name: string) =>

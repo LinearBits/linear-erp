@@ -107,7 +107,8 @@ describe('trying a rule', () => {
     const steps = [{ nodeId: 't', name: 'T', type: 'decisionTableNode', matchedRules: ['r'] }];
     const table = parseRuleAnswer({ result: { fee: 2 }, trace: steps });
     const whole = parseRuleAnswer({ output: { fee: 2 }, trace: { decision_path: steps } });
-    expect(table).toEqual({ result: { fee: 2 }, trace: table.trace, error: '' });
+    expect(table).toMatchObject({ result: { fee: 2 }, steps: [], error: '' });
+    expect(table.trace[0]).toMatchObject({ nodeId: 't', matchedRules: ['r'] });
     expect(whole).toEqual(table);
     expect(parseRuleAnswer({ error: 'broken' }).error).toBe('broken');
   });
@@ -124,6 +125,7 @@ describe('changes that wait for approval', () => {
             revisionNumber: 4,
             changeSummary: 'Lower limit',
             submittedById: 'u1',
+            submittedByName: 'Mona Adel',
             submittedAt: '2026-12-01T10:00:00Z',
             content: { tables: [] },
           },
@@ -138,6 +140,7 @@ describe('changes that wait for approval', () => {
         number: 4,
         summary: 'Lower limit',
         submittedById: 'u1',
+        submittedByName: 'Mona Adel',
         submittedAt: '2026-12-01T10:00:00Z',
         content: { tables: [] },
       },

@@ -26,7 +26,7 @@ function Acting({
   readonly kind: 'Rule' | 'Workflow';
   readonly title: string;
   readonly to: string;
-  readonly on: boolean | null;
+  readonly on: boolean;
   readonly note: string;
 }) {
   const Icon = kind === 'Rule' ? SparklesIcon : WorkflowIcon;
@@ -45,7 +45,7 @@ function Acting({
       >
         {title}
       </Link>
-      {on !== null && <OnOffChip on={on} />}
+      <OnOffChip on={on} />
       {note && <span className={cn(chromeText.xs, 'text-ink3')}>{note}</span>}
     </li>
   );
@@ -96,12 +96,10 @@ export function HappeningItem({
   happening,
   recordType,
   access,
-  switchedOff,
 }: {
   readonly happening: Happening;
   readonly recordType: string;
   readonly access: AutomationAccess;
-  readonly switchedOff: readonly string[] | undefined;
 }) {
   const { when, rules, workflows, ruleAt, startsOn } = happening;
   const adds: ReactNode[] = [];
@@ -135,7 +133,7 @@ export function HappeningItem({
       {busy && (
         <ul aria-label={when} className="m-0 flex list-none flex-col gap-1 p-0 ps-3">
           {rules.map((rule) => {
-            const { on, note } = ruleState(rule, switchedOff);
+            const { on, note } = ruleState(rule);
             return (
               <Acting
                 key={rule.key}

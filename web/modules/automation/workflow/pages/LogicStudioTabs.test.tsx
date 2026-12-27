@@ -68,8 +68,14 @@ beforeEach(() => {
     [`GET /logic/${ORDERS}/guide`]: () => ORDER_GUIDE,
     [`GET /logic/${ORDERS}/revisions`]: () => ({
       revisions: [
-        version(3, 'published', '> 2000'),
-        version(2, 'rejected', '> 10', { rejectionReason: 'Too low' }),
+        version(3, 'published', '> 2000', { approvedById: 'omar', approvedByName: 'Omar Said' }),
+        version(2, 'rejected', '> 10', {
+          changeSummary: '',
+          submittedByName: 'Lina Haddad',
+          rejectedById: 'omar',
+          rejectedByName: 'Omar Said',
+          rejectionReason: 'Too low',
+        }),
         version(1, 'superseded', '> 1000'),
       ],
     }),
@@ -78,11 +84,12 @@ beforeEach(() => {
 afterEach(cleanup);
 
 describe('the versions of a rule', () => {
-  it('says who sent each, and what it changed against the one before it', async () => {
+  it('says who sent each and who decided, and what it changed against the one before it', async () => {
     await open();
     const [live, sentBack] = versions();
     expect(live?.textContent).toContain('Published');
-    expect(live?.textContent).toContain('Mona Adel');
+    expect(live?.textContent).toContain('Limit 3 · by Mona Adel · approved by Omar Said');
+    expect(sentBack?.textContent).toContain('By Lina Haddad · sent back by Omar Said');
     expect(sentBack?.textContent).toContain('“Too low”');
     await press('What version 3 changed');
     const sheet = screen.getByRole('dialog', { name: 'What version 3 changed' });

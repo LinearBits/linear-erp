@@ -108,11 +108,18 @@ const PLACE_LIST: RulePlaces = {
   actions: [
     {
       key: 'action.confirmSalesOrder',
-      when: 'Before: confirm sales order',
+      title: 'Confirm sales order',
+      when: 'Before a sales order is confirmed',
       module: 'sales',
       record: 'SalesOrder',
     },
-    { key: 'action.closeDay', when: 'Before: close day', module: 'inventory', record: '' },
+    {
+      key: 'action.closeDay',
+      title: 'Close day',
+      when: 'Before “Close day”',
+      module: 'inventory',
+      record: '',
+    },
   ],
 };
 
@@ -289,6 +296,18 @@ describe('ConnectionsPage', () => {
     ]);
   });
 
+  it('counts a rule that decides nothing as off', () => {
+    const rules = RULE_LIST.map((each) =>
+      each.key === 'sales.credit_check' ? { ...each, example: true } : each,
+    );
+    mocks.reads = { ...everything(), [RULES]: { data: rules } };
+    renderPage();
+    expect(order().textContent).toContain('1 built-in rule');
+    expect(order().textContent).toContain('2 off');
+    const asked = open().getByRole('list', { name: 'Rules the app asks about sales orders' });
+    expect(asked.textContent).toContain('Credit checkOffComes as an example');
+  });
+
   it('says what acts when, whether it runs, and how to add to it', () => {
     renderPage();
     const details = open();
@@ -325,7 +344,7 @@ describe('ConnectionsPage', () => {
     const part = details.getByText('Before an action').closest('details');
     expect(part?.open).toBe(false);
     expect(
-      href(details.getByRole('link', { name: 'Add a rule. Before: confirm sales order' })),
+      href(details.getByRole('link', { name: 'Add a rule. Before a sales order is confirmed' })),
     ).toBe('/erp/workflow/logic-studio?new=action.confirmSalesOrder');
   });
 

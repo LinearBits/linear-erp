@@ -111,6 +111,41 @@ describe('logic catalog', () => {
     ).toEqual({ entity_type: 'purchase_order', amount: 100 });
   });
 
+  it('makes up no record and no role to start a scenario from', () => {
+    expect(
+      sampleInput({
+        required: ['customer_id', 'points_balance', 'approver_role'],
+        properties: {
+          customer_id: { type: 'string' },
+          points_balance: { type: 'number' },
+          approver_role: { type: 'string' },
+        },
+      }),
+    ).toEqual({ points_balance: 100 });
+  });
+
+  it('reads whether a rule comes only as an example, and the switch it has', () => {
+    const [pricing, tax] = readLogicCatalog({
+      entries: [
+        {
+          key: 'pricing.resolve',
+          title: 'Pricing resolution',
+          hook: { when: 'When an item is priced' },
+          example: true,
+          switch: { flag: 'pricing_rules', on: true, set: false },
+        },
+        { key: 'tax.determine_rate', title: 'Tax', switch: { on: true } },
+      ],
+    });
+    expect(pricing).toMatchObject({
+      hook: { when: 'When an item is priced' },
+      example: true,
+      switch: { flag: 'pricing_rules', on: true, set: false },
+    });
+    expect(tax?.example).toBe(false);
+    expect(tax?.switch).toBeUndefined();
+  });
+
   it('reads starter templates', () => {
     const templates = readLogicTemplates({
       templates: [

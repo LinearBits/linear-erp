@@ -19,14 +19,7 @@ import { useErpResource } from '@erp-platform/api/useErpResource';
 import { RuleRow } from '../components/RuleParts';
 import { useAutomationChangeSync } from '../lib/automationCatalog';
 import { groupByApp, OWN_TABLES_TITLE, ruleAppTitle, type LogicRule } from '../lib/logicCatalog';
-import {
-  fetchLogicCatalog,
-  fetchWorkflowSettingsInfo,
-  LOGIC_CATALOG_KEY,
-  refreshRules,
-  ruleSwitchesFrom,
-  SETTINGS_INFO_KEY,
-} from '../lib/logicStudio';
+import { fetchLogicCatalog, LOGIC_CATALOG_KEY, refreshRules } from '../lib/logicStudio';
 import { listPendingRuleChanges, PENDING_RULES_KEY } from '../lib/logicStudioApproval';
 import { newRuleState, type NewRule } from '../lib/newRule';
 import { countRules, filterRules, type RuleShow } from '../lib/ruleStanding';
@@ -65,10 +58,6 @@ export default function LogicCatalogPage() {
   const [adding, setAdding] = useQueryParam('new', '');
   const catalog = useErpResource(LOGIC_CATALOG_KEY, fetchLogicCatalog);
   const pending = useErpResource(PENDING_RULES_KEY, listPendingRuleChanges);
-  const switches = useErpResource(
-    may.seeSwitches ? SETTINGS_INFO_KEY : null,
-    fetchWorkflowSettingsInfo,
-  );
   useAutomationChangeSync(refreshRules);
 
   const rules = catalog.data ?? NO_RULES;
@@ -80,7 +69,6 @@ export default function LogicCatalogPage() {
     () => new Set(pending.data?.map((change) => change.ruleKey)),
     [pending.data],
   );
-  const asked = useMemo(() => ruleSwitchesFrom(switches.data), [switches.data]);
 
   if (ruleKey) return <Navigate to={ruleStudioPath(ruleKey)} replace />;
 
@@ -95,7 +83,6 @@ export default function LogicCatalogPage() {
   const reload = () => {
     catalog.reload();
     pending.reload();
-    if (may.seeSwitches) switches.reload();
   };
 
   return (
@@ -107,7 +94,7 @@ export default function LogicCatalogPage() {
       description="What the ERP asks before it saves, prices or allows something, and what it answers. Change a standard rule, or add one of your own."
       actions={
         <RefreshButton
-          loading={catalog.loading || pending.loading || switches.loading}
+          loading={catalog.loading || pending.loading}
           onClick={reload}
           updatedAt={[catalog.updatedAt, pending.updatedAt]}
         />
@@ -143,14 +130,6 @@ export default function LogicCatalogPage() {
             what="the changes that wait for approval"
             error={pending.error}
             onRetry={pending.reload}
-          />
-        )}
-        {switches.error && (
-          <PartFailed
-            quiet
-            what="which rules are switched off"
-            error={switches.error}
-            onRetry={switches.reload}
           />
         )}
         <ErpToolbar
@@ -224,12 +203,7 @@ export default function LogicCatalogPage() {
                   className="m-0 list-none divide-y divide-edge p-0"
                 >
                   {group.rules.map((rule) => (
-                    <RuleRow
-                      key={rule.key}
-                      rule={rule}
-                      asked={asked[rule.key] !== false}
-                      waiting={waiting.has(rule.key)}
-                    />
+                    <RuleRow key={rule.key} rule={rule} waiting={waiting.has(rule.key)} />
                   ))}
                 </ul>
               </ErpSection>

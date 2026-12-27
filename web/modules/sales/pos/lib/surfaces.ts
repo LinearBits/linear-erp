@@ -47,6 +47,7 @@ const MOVEMENT_TYPES: readonly ErpFieldOption[] = [
   { value: 'refund', label: 'Refund', tone: 'warn' },
   { value: 'expense', label: 'Expense', tone: 'warn' },
   { value: 'tip_payout', label: 'Tip payout', tone: 'warn' },
+  { value: 'commission_payout', label: 'Commission payout', tone: 'warn' },
   { value: 'overage', label: 'Over at close', tone: 'accent' },
   { value: 'shortage', label: 'Short at close', tone: 'bad' },
 ];

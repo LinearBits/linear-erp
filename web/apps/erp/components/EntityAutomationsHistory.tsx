@@ -20,6 +20,7 @@ import {
 } from './EntityAutomationsParts';
 import { RUNS_KEY } from './EntityAutomationsWorkflows';
 import { useEntityFields } from './registryContext';
+import { RuleAskedBy } from './RuleAskedBy';
 import { Timestamp } from './Timestamp';
 
 const SHOWN = 6;
@@ -92,6 +93,12 @@ export function DecisionsSection({
                 {decision.at && (
                   <span className="block">
                     <Timestamp value={decision.at} show="datetime" />
+                    {decision.askedBy && (
+                      <>
+                        {' · '}
+                        <RuleAskedBy by={decision.askedBy} />
+                      </>
+                    )}
                   </span>
                 )}
               </>

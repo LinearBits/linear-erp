@@ -4,11 +4,9 @@ import {
   fetchApprovalChains,
   fetchRuleIndex,
   fetchRulePlaces,
-  fetchSwitchedOffRules,
-  hasRuleSwitch,
 } from '@erp/components/automationIndex';
 import { CHAINS_KEY } from '@erp/components/EntityAutomationsApprovals';
-import { PLACES_KEY, SWITCHES_KEY } from '@erp/components/EntityAutomationsRules';
+import { PLACES_KEY } from '@erp/components/EntityAutomationsRules';
 import { useModuleTitle } from '@erp/components/registryContext';
 import { RECORD_AUTOMATION_KEY } from '@erp/hooks/automationSync';
 import { oldestRead, readTimeOf } from '@erp/kit/format';
@@ -46,8 +44,6 @@ export function useConnections() {
   const chains = useErpResource(access.chains ? `${CHAINS_KEY}all` : null, (signal) =>
     fetchApprovalChains(signal),
   );
-  const switched = (rules.data ?? NOTHING).some((rule) => hasRuleSwitch(rule.key));
-  const switches = useErpResource(switched ? SWITCHES_KEY : null, fetchSwitchedOffRules);
 
   const rows = useMemo(
     () => workflowRows(workflows.data ?? NOTHING, catalog.data),
@@ -79,7 +75,6 @@ export function useConnections() {
     access,
     connections,
     workflows: rows,
-    switchedOff: switches.data,
     /** Every part has answered, or failed. */
     ready: reads.every(({ read }) => answered(read)),
     failures: reads.flatMap(({ what, read }) => {
@@ -91,7 +86,6 @@ export function useConnections() {
     updatedAt: oldestRead(...reads.map(({ read }) => readTimeOf(read))),
     reload: () => {
       for (const { read } of reads) read.reload();
-      switches.reload();
     },
   };
 }

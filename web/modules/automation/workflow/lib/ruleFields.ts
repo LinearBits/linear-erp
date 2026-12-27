@@ -41,6 +41,8 @@ export interface RuleField {
   readonly description?: string | undefined;
   /** Values to suggest; others are right too. */
   readonly examples?: readonly string[] | undefined;
+  /** The fields of a document whose content is known, each by its whole name. */
+  readonly parts?: readonly RuleField[] | undefined;
 }
 
 export interface RuleFieldGroup {
@@ -61,6 +63,8 @@ export interface RuleVocabulary {
   readonly hook: boolean;
   /** The type of record the rule is asked about; empty when it is about none the person may open. */
   readonly about: string;
+  /** Where the record keeps its status, for a rule that is asked when that changes. */
+  readonly statusField: string;
   readonly readByPath: ReadonlyMap<string, RuleField>;
   readonly answerByPath: ReadonlyMap<string, RuleField>;
 }
@@ -98,6 +102,12 @@ const SCHEMA_RECORDS: Readonly<Record<string, string>> = {
   supplier_id: 'Vendor',
   vendor_id: 'Vendor',
   employee_id: 'Employee',
+  cashier_id: 'Employee',
+  register_id: 'Register',
+  session_id: 'CashierSession',
+  sale_id: 'Sale',
+  invoice_id: 'Invoice',
+  leave_type_id: 'LeaveType',
 };
 
 const optionsOf = (values: readonly string[]): readonly RuleOption[] =>
@@ -110,11 +120,8 @@ export function vocabulary(
     loose = false,
     hook = false,
     about = '',
-  }: {
-    readonly loose?: boolean;
-    readonly hook?: boolean;
-    readonly about?: string;
-  } = {},
+    statusField = '',
+  }: Partial<Pick<RuleVocabulary, 'loose' | 'hook' | 'about' | 'statusField'>> = {},
 ): RuleVocabulary {
   return {
     reads: reads.filter((group) => group.fields.length > 0),
@@ -122,6 +129,7 @@ export function vocabulary(
     loose,
     hook,
     about,
+    statusField,
     readByPath: new Map(reads.flatMap((g) => g.fields.map((field) => [field.path, field]))),
     answerByPath: new Map(answers.map((field) => [field.path, field])),
   };
@@ -179,10 +187,15 @@ export function parseRuleGuide(raw: unknown): RuleVocabulary {
     hook: true,
     // An action that makes a new record names its type, but no record to start from.
     about: groups.find((group) => group.name === '' && group.record)?.record ?? '',
+    statusField: text(body['statusField']),
   });
 }
 
 const isRoleName = (name: string) => name === 'role' || name.endsWith('_role');
+
+/** Whether a text input names a record or a role, which somebody chooses: no made-up text stands for one. */
+export const isChosenInput = (name: string): boolean =>
+  SCHEMA_RECORDS[name] !== undefined || isRoleName(name);
 
 function schemaKind(name: string, property: Record<string, unknown>): RuleFieldKind {
   const format = text(property['format']);
@@ -203,23 +216,34 @@ function schemaKind(name: string, property: Record<string, unknown>): RuleFieldK
   }
 }
 
-/** The fields a JSON schema declares, in its order. */
-export function schemaRuleFields(schema: unknown): RuleField[] {
+/** The server says True and False where the table and the forms say Yes and No. */
+const yesNoWords = (description: string): string =>
+  description
+    .replaceAll(/\btrue\b/gi, '“Yes”')
+    .replaceAll(/\bfalse\b/gi, '“No”')
+    .replaceAll(/\bBlank\b/g, 'Empty');
+
+/** The fields a JSON schema declares, in its order. `within` starts the names of a document's own fields. */
+export function schemaRuleFields(schema: unknown, within = ''): RuleField[] {
   return Object.entries(record(record(schema)['properties'])).map(([name, raw]) => {
     const property = record(raw);
     const kind = schemaKind(name, property);
     const options = strings(property['enum']);
     const examples = strings(property['examples']);
-    const description = text(property['description']);
+    const said = text(property['description']);
+    const description = kind === 'yes_no' ? yesNoWords(said) : said;
     const entity = kind === 'record' ? SCHEMA_RECORDS[name] : undefined;
+    const path = `${within}${name}`;
+    const parts = schemaRuleFields(property, `${path}.`);
     return {
-      path: name,
+      path,
       label: text(property['title']) || (entity ? humanize(name.slice(0, -3)) : humanize(name)),
       kind,
       ...(entity ? { record: entity } : {}),
       ...(options.length > 0 ? { options: optionsOf(options) } : {}),
       ...(examples.length > 0 ? { examples } : {}),
       ...(description ? { description } : {}),
+      ...(parts.length > 0 ? { parts } : {}),
     };
   });
 }
@@ -230,9 +254,21 @@ export function schemaVocabulary(
   outputs: readonly RuleField[],
   loose: boolean,
 ): RuleVocabulary {
-  return vocabulary([{ name: '', label: 'What the rule is told', fields: inputs }], outputs, {
-    loose,
-  });
+  const details = inputs.flatMap(({ path, label, parts }) =>
+    parts ? [{ name: path, label, fields: parts }] : [],
+  );
+  return vocabulary(
+    [
+      {
+        name: '',
+        label: 'What the rule is told',
+        fields: inputs.filter((field) => !field.parts),
+      },
+      ...details,
+    ],
+    outputs,
+    { loose },
+  );
 }
 
 /**
@@ -280,6 +316,20 @@ export function answerLabel(words: RuleVocabulary, path: string): string {
   const label =
     words.answerByPath.get(path)?.label ?? unlistedField(path.replace(FILL_PREFIX, '')).label;
   return words.hook && path.startsWith(FILL_PREFIX) ? `Fill in ${label}` : label;
+}
+
+const HOOK_ANSWERS: Readonly<Record<string, string>> = {
+  [ANSWER_ALLOWED]: '“No” refuses: it is not done. “Yes” lets it go on.',
+  [ANSWER_MESSAGE]: 'The person reads it when the rule refuses.',
+  [ANSWER_ROLE]: 'Only somebody with this role may do it. Everybody else is refused.',
+};
+
+/** What happens because of an answer; empty when nobody described it. */
+export function answerMeaning(words: RuleVocabulary, path: string): string {
+  if (!words.hook) return words.answerByPath.get(path)?.description ?? '';
+  return path.startsWith(FILL_PREFIX)
+    ? 'The field gets this value, in place of what was typed.'
+    : (HOOK_ANSWERS[path] ?? '');
 }
 
 const KIND_WORDS: Readonly<Record<RuleFieldKind, string>> = {

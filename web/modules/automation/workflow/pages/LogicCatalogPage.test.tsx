@@ -7,7 +7,6 @@ import {
   answers,
   button,
   carried,
-  callsOf,
   changedElsewhere,
   choose,
   entry,
@@ -86,7 +85,9 @@ describe('the business rules of a company', () => {
   });
 
   it('says which only come with an example, until somebody publishes one', async () => {
-    const tips = (over = {}) => ({ entries: [entry('tips.guard_policy', 'Tips', over)] });
+    const tips = (over = {}) => ({
+      entries: [entry('tips.guard_policy', 'Tips', { example: true, ...over })],
+    });
     answers({ 'GET /logic/catalog': () => tips() });
     await open();
     expect(row('Tips').textContent).toContain('Only an example');
@@ -116,7 +117,13 @@ describe('the business rules of a company', () => {
 
   it('says which are switched off and which wait for a second person', async () => {
     answers({
-      getWorkflowSettingsInfo: () => ({ pricing_rules: false }),
+      'GET /logic/catalog': () => ({
+        entries: RULES.map((rule) =>
+          rule.title === 'Price of a line'
+            ? { ...rule, switch: { flag: 'pricing_rules', on: false, set: true } }
+            : rule,
+        ),
+      }),
       'GET /logic/revisions/pending': () => [
         { id: 'r9', resourceId: 'sales.credit_check', revisionNumber: 4, content: {} },
       ],
@@ -140,21 +147,10 @@ describe('the business rules of a company', () => {
     expect(screen.getByText('No business rules')).toBeTruthy();
   });
 
-  it('says it when only the switches or the waiting changes cannot be read', async () => {
-    answers({
-      getWorkflowSettingsInfo: fails('Away.'),
-      'GET /logic/revisions/pending': fails('Away.'),
-    });
+  it('says it when only the waiting changes cannot be read', async () => {
+    answers({ 'GET /logic/revisions/pending': fails('Away.') });
     await open();
-    expect(screen.getByText(/which rules are switched off/)).toBeTruthy();
     expect(screen.getByText(/the changes that wait for approval/)).toBeTruthy();
-    expect(titles()).toHaveLength(RULES.length);
-  });
-
-  it('does not ask for the switches when the person may not see them', async () => {
-    refuse('workflows:view');
-    await open();
-    expect(callsOf('getWorkflowSettingsInfo')).toBe(0);
     expect(titles()).toHaveLength(RULES.length);
   });
 });

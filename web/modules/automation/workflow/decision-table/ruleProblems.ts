@@ -2,7 +2,7 @@ import { treeProblems, type StepProblem } from '../decision-graph/treeProblems';
 import { treeWords } from '../decision-graph/treeWords';
 import type { LintIssue, ValidationReport } from '../lib/logicStudio';
 import type { RuleVocabulary } from '../lib/ruleFields';
-import { checkWords, isFalseAlarm, issueWords } from '../lib/ruleIssues';
+import { checkWords, issueWords } from '../lib/ruleIssues';
 import { problemOf } from './literals';
 import { placeIssues, problemPlace, tableProblems, type TableProblem } from './problems';
 import { draftContent, type TableDraft } from './useTableDraft';
@@ -92,9 +92,7 @@ export function reportProblems(
   draft: Edited,
   words: RuleVocabulary,
 ): RuleProblem[] {
-  const issues = report.issues
-    .filter((issue) => !isFalseAlarm(issue))
-    .map((issue) => placed(issue, draft, words));
+  const issues = report.issues.map((issue) => placed(issue, draft, words));
   const checks = report.checks.flatMap((check) => {
     const said = checkWords(check);
     return said ? [{ place: '', ...said }] : [];

@@ -9,7 +9,5 @@ export function useRuleAccess() {
     approve: can('workflowlogic:approve') || can('config_revision:approve'),
     /** Has a rule asked, or not. */
     switchRules: can('workflows:configure'),
-    /** Sees whether a rule is asked. */
-    seeSwitches: can('workflows:view'),
   };
 }

@@ -144,7 +144,9 @@ export default function LogicChangesPage() {
   const waitingVersions = versions.data ?? [];
   const nothingWaits =
     pending.data?.length === 0 && (!seesWorkflows || versions.data?.length === 0);
-  const names = usePeopleNames(changes.map((change) => change.submittedById));
+  const names = usePeopleNames(
+    changes.map((change) => (change.submittedByName ? undefined : change.submittedById)),
+  );
   const list = useRef<HTMLDivElement>(null);
   useFocusRescue(list);
   useAutomationChangeSync(refreshWaiting);
@@ -206,7 +208,7 @@ export default function LogicChangesPage() {
                     change={change}
                     title={rule?.title ?? ruleName(change.ruleKey)}
                     when={rule ? ruleWhen(rule) : ''}
-                    sentBy={names.get(change.submittedById)}
+                    sentBy={change.submittedByName || names.get(change.submittedById)}
                     mine={isMine(change.submittedById)}
                     mayApprove={may.approve}
                     mayPublish={may.publish}

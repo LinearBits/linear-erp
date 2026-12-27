@@ -3,7 +3,9 @@ import { readLogicCatalog } from './logicCatalog';
 import {
   countRules,
   filterRules,
+  isAsked,
   isOnlyExample,
+  isSwitchedOff,
   ruleRuns,
   ruleRunsSentence,
   ruleWhen,
@@ -40,6 +42,7 @@ const rules = readLogicCatalog({
       module: 'hr',
       source: 'platform_default',
       published: true,
+      hook: { when: 'When somebody asks for leave' },
     },
     {
       key: 'record.salesorder.create',
@@ -55,7 +58,7 @@ const rules = readLogicCatalog({
       module: 'memberships',
       source: 'company_override',
       published: true,
-      hook: { when: 'Before: sell membership' },
+      hook: { when: 'Before a membership is sold' },
     },
   ],
 });
@@ -82,7 +85,12 @@ describe('what runs for a rule', () => {
   });
 
   it('does not say that an example runs', () => {
-    const tips = { key: 'tips.guard_policy', published: true, hasUnpublishedChanges: false };
+    const tips = {
+      key: 'tips.guard_policy',
+      published: true,
+      hasUnpublishedChanges: false,
+      example: true,
+    };
     const comesWithTheErp = { ...tips, source: 'platform' } as const;
     expect(isOnlyExample(comesWithTheErp)).toBe(true);
     expect(ruleRunsSentence(comesWithTheErp)).toBe(
@@ -100,14 +108,46 @@ describe('what runs for a rule', () => {
     for (const source of ['company', 'tenant'] as const) {
       expect(isOnlyExample({ ...tips, source })).toBe(false);
     }
-    expect(isOnlyExample({ ...comesWithTheErp, key: 'hr.leave.policy' })).toBe(false);
+    expect(isOnlyExample({ ...comesWithTheErp, example: undefined })).toBe(false);
+  });
+
+  it('says when the switch of a rule keeps it from being asked, and when only the standard version', () => {
+    const rule = { key: 'promotions.apply', hasUnpublishedChanges: false } as const;
+    const standard = { ...rule, source: 'platform', published: true } as const;
+    const own = { ...rule, source: 'company', published: true } as const;
+    const draft = { ...rule, source: 'company', published: false } as const;
+    const flag = 'promotion_rules';
+    const off = { switch: { flag, on: false, set: true } };
+    const nobodySetIt = { switch: { flag, on: false, set: false } };
+    const on = { switch: { flag, on: true, set: true } };
+    const first = (standing: Parameters<typeof standingChips>[0]) => standingChips(standing)[0];
+
+    for (const version of [standard, own, draft]) {
+      expect(isAsked({ ...version, ...off })).toBe(false);
+      expect(isSwitchedOff({ ...version, ...off })).toBe(true);
+      expect(first({ ...version, ...off })).toEqual({ label: 'Switched off', tone: 'warn' });
+      expect(ruleRunsSentence({ ...version, ...off })).toBe(
+        'This rule is switched off. The ERP decides without it.',
+      );
+      expect(isAsked({ ...version, ...on })).toBe(true);
+      expect(isAsked(version)).toBe(true);
+      expect(isSwitchedOff({ ...version, ...nobodySetIt })).toBe(false);
+    }
+    expect(isAsked({ ...own, ...nobodySetIt })).toBe(true);
+    expect(first({ ...own, ...nobodySetIt })?.label).toBe('Your version');
+    for (const version of [standard, draft]) {
+      expect(isAsked({ ...version, ...nobodySetIt })).toBe(false);
+      expect(first({ ...version, ...nobodySetIt })?.label).toBe('Not asked');
+      expect(ruleRunsSentence({ ...version, ...nobodySetIt })).toBe(
+        'The ERP does not ask the standard version. It asks yours once you publish one.',
+      );
+    }
   });
 
   it('says at a glance whether a rule decides, whose it is and what waits', () => {
     const labels = (key: string, more?: Parameters<typeof standingChips>[1]) =>
       standingChips(byKey(key), more).map((chip) => chip.label);
     expect(labels('pricing.resolve')).toEqual(['Your version', 'Changes not published']);
-    expect(labels('pricing.resolve', { asked: false })[0]).toBe('Switched off');
     expect(labels('sales.credit_check')).toEqual(['Standard version', 'Changes not published']);
     expect(labels('sales.credit_check', { waiting: true })).toEqual([
       'Standard version',

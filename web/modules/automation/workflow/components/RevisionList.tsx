@@ -28,7 +28,7 @@ export function RevisionList({
   className,
 }: {
   readonly revisions: readonly WorkflowRevision[];
-  /** The names of the people who sent them, by id. */
+  /** The names of the people who sent them, by id, for those the server does not name. */
   readonly names?: ReadonlyMap<string, string> | undefined;
   readonly action?: ((revision: WorkflowRevision) => ReactNode) | undefined;
   readonly className?: string | undefined;
@@ -39,7 +39,16 @@ export function RevisionList({
         const by =
           rev.submittedByName ?? (rev.submittedBy ? names?.get(rev.submittedBy) : undefined);
         const summary = changeWords(rev.summary);
-        const author = by && `${summary ? 'by' : 'By'} ${by}`;
+        const people = [
+          by && `by ${by}`,
+          rev.decidedByName &&
+            `${rev.status === 'rejected' ? 'sent back' : 'approved'} by ${rev.decidedByName}`,
+        ]
+          .filter(Boolean)
+          .join(' · ');
+        const said = summary
+          ? [summary, people].filter(Boolean).join(' · ')
+          : people.charAt(0).toUpperCase() + people.slice(1);
         return (
           <li
             key={rev.id}
@@ -66,10 +75,10 @@ export function RevisionList({
                 </Chip>
               </div>
               <p className={cn(chromeText.xs, 'mt-0.5 text-ink3')}>
-                {[summary, author].filter(Boolean).join(' · ')}
+                {said}
                 {rev.createdAt && (
                   <>
-                    {(summary || author) && ' · '}
+                    {said && ' · '}
                     <Timestamp value={rev.createdAt} />
                   </>
                 )}

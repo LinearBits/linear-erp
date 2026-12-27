@@ -75,6 +75,14 @@ describe('applicationConfiguration', () => {
     expect(app?.records.map((record) => record.href)).toContain(erpModulePath(id, path));
   });
 
+  it('leads to the tables of a rule by its rule alone', () => {
+    const configuration = applicationConfiguration(ERP_ALL_MODULES, administrator);
+    const automation = configuration.apps.find((entry) => entry.id === 'workflow');
+    const paths = automation?.records.map((record) => record.href);
+    expect(paths).toContain(erpModulePath('workflow', 'logic'));
+    expect(paths).not.toContain(erpModulePath('workflow', 'decision-tables'));
+  });
+
   it('only links shared Sales settings when the target module runs', () => {
     const enabled = new Set(['gift_cards', 'giftcards']);
     const viewer = { ...administrator, enabled };

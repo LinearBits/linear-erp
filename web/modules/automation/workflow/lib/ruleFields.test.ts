@@ -1,6 +1,8 @@
 import { describe, expect, it } from 'vitest';
 import {
   answerLabel,
+  answerMeaning,
+  isChosenInput,
   kindWords,
   parseRuleGuide,
   readLabel,
@@ -89,6 +91,13 @@ describe('the names of a rule on a record', () => {
     expect(parseRuleGuide({ reads: [customer], answers: [] }).about).toBe('');
   });
 
+  it('knows where the record keeps its status', () => {
+    expect(guide.statusField).toBe('');
+    expect(parseRuleGuide({ reads: [], statusField: 'employment_status' }).statusField).toBe(
+      'employment_status',
+    );
+  });
+
   it('leaves out a group with nothing in it', () => {
     expect(guide.reads.map((g) => g.name)).toEqual(['', '', 'before', 'customer', 'user']);
   });
@@ -99,6 +108,16 @@ describe('the names of a rule on a record', () => {
     expect(answerLabel(guide, 'require_role')).toBe('Ask for a role');
     expect(answerLabel(guide, 'set.priority')).toBe('Fill in Priority');
     expect(answerLabel(guide, 'set.due_date')).toBe('Fill in Due date');
+  });
+
+  it('says what happens with each answer', () => {
+    expect(answerMeaning(guide, 'allowed')).toBe(
+      '“No” refuses: it is not done. “Yes” lets it go on.',
+    );
+    expect(answerMeaning(guide, 'set.priority')).toBe(
+      'The field gets this value, in place of what was typed.',
+    );
+    expect(answerMeaning(guide, 'something_else')).toBe('');
   });
 
   it('says what a field holds', () => {
@@ -142,6 +161,55 @@ describe('the names of a rule that comes with the ERP', () => {
     });
     expect(inputs[3]).toMatchObject({ label: 'Customer', record: 'Customer' });
     expect(inputs[4]?.options?.map((o) => o.label)).toEqual(['Pos', 'Web']);
+  });
+
+  it('offers the fields inside a document by their whole names, in a group of their own', () => {
+    const [method, amounts] = schemaRuleFields({
+      properties: {
+        payment_method: { type: 'string', title: 'Payment method' },
+        payment_amounts: {
+          type: 'object',
+          title: 'Paid by method',
+          properties: { cash: { type: 'number', title: 'Cash', description: 'Paid in cash' } },
+        },
+      },
+    });
+    const words = schemaVocabulary([method!, amounts!], [], false);
+    expect(words.reads.map((group) => [group.label, group.fields.map((f) => f.path)])).toEqual([
+      ['What the rule is told', ['payment_method']],
+      ['Paid by method', ['payment_amounts.cash']],
+    ]);
+    expect(words.readByPath.get('payment_amounts.cash')).toMatchObject({
+      kind: 'number',
+      description: 'Paid in cash',
+    });
+    expect(readLabel(words, 'payment_amounts.cash')).toBe('Paid by method: Cash');
+  });
+
+  it('tells the inputs that are chosen from a list from the ones somebody types', () => {
+    expect(['customer_id', 'cashier_id', 'approver_role'].map(isChosenInput)).toEqual([
+      true,
+      true,
+      true,
+    ]);
+    expect(['points_balance', 'category', 'rule_id'].map(isChosenInput)).toEqual([
+      false,
+      false,
+      false,
+    ]);
+  });
+
+  it('says what an answer does in the words of the form, where Yes and No stand', () => {
+    const outputs = schemaRuleFields({
+      properties: {
+        eligible: { type: 'boolean', description: 'False refuses the return. Blank takes it.' },
+        note: { type: 'string', description: 'False is a text here' },
+      },
+    });
+    const words = schemaVocabulary([], outputs, false);
+    expect(answerMeaning(words, 'eligible')).toBe('“No” refuses the return. Empty takes it.');
+    expect(answerMeaning(words, 'note')).toBe('False is a text here');
+    expect(answerMeaning(words, 'unknown')).toBe('');
   });
 
   it('keeps an answer’s own name', () => {
