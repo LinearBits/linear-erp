@@ -4,6 +4,7 @@ package http_test
 
 import (
 	"context"
+	"maps"
 	"net/http"
 	"strings"
 	"sync"
@@ -128,6 +129,36 @@ func TestLateTicketsReachWhoCanActOnce(t *testing.T) {
 	if got := w.notices("late_ticket")[agent]; len(got) != 1 || got[0].Title != "4 tickets are late" {
 		t.Fatalf("notices = %+v", got)
 	}
+}
+
+func TestALateTicketNobodyHasReachesTheRoleOfTheCompanysOwnRule(t *testing.T) {
+	w := noticesWorld(t)
+	manager, admin, supervisor := w.member("manager"), w.member("company_admin"), w.member("supervisor")
+	late := func(subject, role string, own bool) {
+		id := w.must(http.MethodPost, "/entities/Ticket", map[string]any{"subject": subject, "priority": "urgent", "opened_at": time.Now().Add(-3 * time.Hour).Format(time.RFC3339)})["id"]
+		w.exec(`UPDATE tickets SET raw_payload = jsonb_set(raw_payload, '{sla_policy}', jsonb_build_object('escalation_role', $2::text, 'own_rule', $3::boolean)) WHERE id = $1`, id, role, own)
+		w.monitor()
+	}
+	expect := func(what string, want map[string]string) {
+		t.Helper()
+		got := map[string]string{}
+		for who, rows := range w.notices("late_ticket") {
+			got[who] = rows[0].Title
+		}
+		if !maps.Equal(got, want) {
+			t.Fatalf("%s: told %v, want %v", what, got, want)
+		}
+	}
+	late("No power", "Manager", true)
+	expect("the role of the company's own rule", map[string]string{manager: "TKT-000001 is still waiting for a reply"})
+	late("No paper", "supervisor", true)
+	expect("a role that may only read it", map[string]string{
+		manager: "2 tickets are late", admin: "TKT-000002 is still waiting for a reply", supervisor: "TKT-000002 is still waiting for a reply",
+	})
+	late("No light", "manager", false)
+	expect("the example every company starts with", map[string]string{
+		manager: "3 tickets are late", admin: "2 tickets are late", supervisor: "TKT-000002 is still waiting for a reply",
+	})
 }
 
 func (w *commsWorld) lowStock(product, name string) events.Event {

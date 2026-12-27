@@ -133,15 +133,28 @@ func (n *businessNotifier) onLate(ctx context.Context, e events.Event) error {
 	if err != nil {
 		return err
 	}
-	assignee := strings.TrimSpace(conv.AsString(row["assigned_to_id"]))
+	assignee, role := strings.TrimSpace(conv.AsString(row["assigned_to_id"])), []string{conv.AsString(e.Payload["escalation_role"])}
 	var recipients []string
 	for _, h := range holders {
-		if h.UserID == assignee || holdsRole(h, []string{conv.AsString(e.Payload["escalation_role"])}) {
+		if h.UserID == assignee || holdsRole(h, role) {
 			recipients = append(recipients, h.UserID)
 		}
 	}
-	if !slices.Contains(recipients, assignee) {
+	// Nobody has it: it goes to everybody who works on such requests, or to the
+	// role the company's own rule names when somebody of that role can act on it.
+	if own := byOwnSupportRule(row); !slices.Contains(recipients, assignee) && (len(recipients) == 0 || !own) {
 		recipients = userIDs(holders)
+		if own {
+			readers, err := n.holders(ctx, resource, plugincaps.ActionView, entity, row)
+			if err != nil {
+				return err
+			}
+			for _, h := range readers {
+				if holdsRole(h, role) {
+					recipients = append(recipients, h.UserID)
+				}
+			}
+		}
 	}
 	loc := n.location(ctx)
 	label := strings.TrimSpace(conv.AsString(row[number]))
@@ -164,6 +177,18 @@ func (n *businessNotifier) onLate(ctx context.Context, e events.Event) error {
 	}, loc, recipients)
 }
 
+// byOwnSupportRule reports whether the company's own support rule set the times
+// and the role of a request; the example every company starts with names a role
+// too.
+func byOwnSupportRule(row map[string]any) bool {
+	payload, err := conv.JSONObject(row["raw_payload"])
+	if err != nil {
+		return false
+	}
+	answer, _ := payload["sla_policy"].(map[string]any)
+	return conv.ToBool(answer["own_rule"])
+}
+
 func plural(entity string) string {
 	if entity == "SupportCase" {
 		return "cases"
@@ -171,12 +196,16 @@ func plural(entity string) string {
 	return "tickets"
 }
 
-// holdsRole reports whether one of the holder's roles is named by roles (a
-// role name or the id of a custom role).
+// holdsRole reports whether one of the holder's roles is named by roles: a role
+// name ("Store manager" is store_manager), the id of a custom role, or the
+// built-in role a custom role is based on.
 func holdsRole(h plugincaps.PermissionHolder, roles []string) bool {
+	spelled := func(name string) string {
+		return strings.ReplaceAll(strings.ToLower(strings.TrimSpace(name)), " ", "_")
+	}
 	for _, g := range tenant.FromContext(h.Ctx).Grants() {
 		for _, role := range roles {
-			if role = strings.TrimSpace(role); role != "" && (strings.EqualFold(role, g.Role) || role == g.RoleID) {
+			if name := spelled(role); name != "" && (name == spelled(g.Role) || name == spelled(g.BaseRoleType) || role == g.RoleID) {
 				return true
 			}
 		}
