@@ -7,7 +7,11 @@ import (
 )
 
 func (s *DefaultService) validatePOSCheckoutLogic(ctx context.Context, p saleParams) error {
-	result := evaluatePOSCheckoutValidate(ctx, p)
+	loyaltyRate, err := saleLoyaltyRedemptionRate(ctx, s.Repo(), p)
+	if err != nil {
+		return err
+	}
+	result := evaluatePOSCheckoutValidate(ctx, p, checkoutPayments(p, loyaltyRate))
 	if result.Valid {
 		return nil
 	}

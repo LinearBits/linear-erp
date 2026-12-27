@@ -466,37 +466,45 @@ func (e *PricingEngine) applyB2BTierDiscount(
 	return percentDiscountedPrice(basePrice, discountPct)
 }
 
-// applyMembershipTierDiscount applies the tier's discount for an active, unexpired
-// Member linked to the customer: MembershipTier.discount_percent, or what the
-// company's own membership tier rule gives that tier. Skipped when B2B already
-// adjusted the price.
+// applyMembershipTierDiscount applies the discount of the customer's membership
+// (membershipDiscountPct). Skipped when B2B already adjusted the price.
 func (e *PricingEngine) applyMembershipTierDiscount(
 	ctx context.Context,
 	tenantID, companyID, customerID string,
 	basePrice float64,
 	now time.Time,
 ) (float64, bool) {
-	if basePrice <= 0 || e.repo == nil {
+	if basePrice <= 0 {
 		return basePrice, false
+	}
+	return percentDiscountedPrice(basePrice, e.membershipDiscountPct(ctx, tenantID, companyID, customerID, now))
+}
+
+// membershipDiscountPct is the tier's discount for an active, unexpired Member
+// linked to the customer: MembershipTier.discount_percent, or what the
+// company's own membership tier rule gives that tier. 0 without one.
+func (e *PricingEngine) membershipDiscountPct(ctx context.Context, tenantID, companyID, customerID string, now time.Time) float64 {
+	if e.repo == nil {
+		return 0
 	}
 	member, ok := e.firstActiveCustomerRow(ctx, "Member", tenantID, companyID, customerID, func(member map[string]any) bool {
 		return e.membershipCurrent(ctx, companyID, member, now)
 	})
 	if !ok {
-		return basePrice, false
+		return 0
 	}
 	tierID := membershipTierID(member)
 	if tierID == "" {
-		return basePrice, false
+		return 0
 	}
 	tierRaw, err := e.getCachedEntity(ctx, "MembershipTier", tierID)
 	if err != nil || tierRaw == nil || conv.ToBool(tierRaw["archived"]) {
-		return basePrice, false
+		return 0
 	}
 	if status := strings.ToLower(strings.TrimSpace(conv.AsString(tierRaw["status"]))); status != "" && status != "active" {
-		return basePrice, false
+		return 0
 	}
-	return percentDiscountedPrice(basePrice, e.membershipRule(ctx, customerID, tierRaw).Discount(tierRaw))
+	return e.membershipRule(ctx, customerID, tierRaw).Discount(tierRaw)
 }
 
 // membershipRule asks the company's own tier rule about a customer once per

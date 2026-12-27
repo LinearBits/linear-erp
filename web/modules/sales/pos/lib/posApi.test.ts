@@ -147,6 +147,21 @@ describe('closeTill', () => {
       },
     });
   });
+
+  it('sends the second count and an approval for either till, and reads the warning back', async () => {
+    api.call.mockResolvedValue({ session: { id: 's1' }, warning: 'Short twice this week' });
+    for (const forColleague of [false, true]) {
+      await expect(
+        closeTill({ ...count, forColleague, recountConfirmed: true, approvalToken: 'tok' }),
+      ).resolves.toBe('Short twice this week');
+      expect(api.call.mock.lastCall?.[1]).toMatchObject({
+        recount_confirmed: true,
+        approval_token: 'tok',
+      });
+    }
+    api.call.mockResolvedValue({ session: { id: 's1' } });
+    await expect(closeTill({ ...count, forColleague: false })).resolves.toBe('');
+  });
 });
 
 describe('gift card lookups', () => {

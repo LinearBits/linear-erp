@@ -31,7 +31,8 @@
     "description": "Positive redemptions within the order total are allowed.",
     "input": {
       "card_value": 50,
-      "order_total": 100
+      "order_total": 100,
+      "customer_tier": "gold"
     },
     "expected": {
       "allowed": true

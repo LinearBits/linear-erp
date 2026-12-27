@@ -4,6 +4,7 @@ import type { ErpRecord } from '@erp/kit/entity';
 import { linePicksText } from '@erp/kit/trackingPicks';
 import { callErpFunction } from '@erp-platform/api/client';
 import { ErpApiError } from '@erp-platform/api/http';
+import { ruleBehind } from '@erp-platform/api/ruleRefusal';
 import { invalidateErpResources } from '@erp-platform/api/useErpResource';
 import {
   approvalNeedFrom,
@@ -37,6 +38,7 @@ import type { KitchenSettlement } from '../lib/posHospitalityApi';
 import { evaluatePosCheckoutValidate } from '../lib/posPolicies';
 import {
   buildCheckoutPayload,
+  paymentAmounts,
   tenderLines,
   type TenderEntry,
   type TenderSummary,
@@ -334,10 +336,12 @@ export function useCheckout({
       scope = captureOfflineQueueScope();
       const policy = await evaluatePosCheckoutValidate({
         itemCount: itemsInCart(lines),
-        cartTotal: totals.total,
-        paymentMethod: entries.length > 1 ? 'split' : (entries[0]?.method ?? 'cash'),
-        amountReceived: summary.paid,
+        cartTotal: roundMoney(totals.total - summary.giftCards - summary.loyalty, decimals),
+        paymentMethod: String(payload['payment_method']),
+        amountReceived: Number(payload['amount_received']),
         customerId: customerId || undefined,
+        channel: onlineOrder ? 'web' : 'pos',
+        paymentAmounts: paymentAmounts(entries, summary.change, decimals),
       });
       if (policy && !policy.valid) {
         setPayError(
@@ -384,10 +388,8 @@ export function useCheckout({
     } catch (err) {
       const refused =
         err instanceof ErpApiError &&
-        err.status >= 400 &&
-        err.status < 500 &&
-        err.status !== 408 &&
-        err.status !== 429;
+        (ruleBehind(err.details) !== null ||
+          (err.status >= 400 && err.status < 500 && err.status !== 408 && err.status !== 429));
       const message = errorText(err, 'The sale was not completed.');
       const details =
         err instanceof ErpApiError && err.details && typeof err.details === 'object'

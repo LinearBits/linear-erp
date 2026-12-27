@@ -64,7 +64,7 @@ func TestSessionPolicies_ReadTheERPRoleOfATillSession(t *testing.T) {
 		if got := exec.input["cashier_role"]; got != want {
 			t.Errorf("open policy for %s saw cashier_role %v, want %s", marker, got, want)
 		}
-		evaluatePOSSessionClosePolicy(ctx, "sess-1", 100, 100, defaultPosSettings)
+		evaluatePOSSessionClosePolicy(ctx, "sess-1", 100, 100, defaultPosSettings, posSessionCloseAttempt{})
 		if got := exec.input["cashier_role"]; got != want {
 			t.Errorf("close policy for %s saw cashier_role %v, want %s", marker, got, want)
 		}
@@ -96,7 +96,7 @@ func TestEvaluatePOSSessionClosePolicy_StartsNoProcessRun(t *testing.T) {
 	t.Cleanup(func() { process.Register(nil); runner.Register(nil) })
 
 	for range 2 {
-		out := evaluatePOSSessionClosePolicy(ctx, "sess-1", 90, 100, defaultPosSettings)
+		out := evaluatePOSSessionClosePolicy(ctx, "sess-1", 90, 100, defaultPosSettings, posSessionCloseAttempt{})
 		if out.VarianceAction != "block" || !out.RequireRecount || !out.UsedLogic {
 			t.Fatalf("close policy = %+v, want the published rule's block with a recount", out)
 		}
@@ -119,7 +119,7 @@ func TestSessionPolicies_SeeTheCompanyThresholds(t *testing.T) {
 	if got := exec.input["opening_float_approval_above"]; got != 2500.0 {
 		t.Errorf("open rule saw opening_float_approval_above %v, want 2500", got)
 	}
-	evaluatePOSSessionClosePolicy(ctx, "sess-1", 860, 1000, rules)
+	evaluatePOSSessionClosePolicy(ctx, "sess-1", 860, 1000, rules, posSessionCloseAttempt{})
 	for key, want := range map[string]float64{
 		"variance_reason_threshold": 7, "variance_approval_threshold": 300, "shortage": 140,
 	} {
@@ -127,7 +127,7 @@ func TestSessionPolicies_SeeTheCompanyThresholds(t *testing.T) {
 			t.Errorf("close rule saw %s %v, want %v", key, got, want)
 		}
 	}
-	evaluatePOSSessionClosePolicy(ctx, "sess-1", 1010, 1000, rules)
+	evaluatePOSSessionClosePolicy(ctx, "sess-1", 1010, 1000, rules, posSessionCloseAttempt{})
 	if got := exec.input["shortage"]; got != 0.0 {
 		t.Errorf("an over drawer has shortage %v, want 0", got)
 	}
@@ -154,7 +154,7 @@ func TestEvaluatePOSSessionPolicies_FailClosedOnEngineError(t *testing.T) {
 	if openOut.Allowed || !openOut.UsedLogic || openOut.RejectionReason == "" {
 		t.Fatalf("openOut = %+v, want fail-closed block", openOut)
 	}
-	closeOut := evaluatePOSSessionClosePolicy(ctx, "sess-1", 90, 100, defaultPosSettings)
+	closeOut := evaluatePOSSessionClosePolicy(ctx, "sess-1", 90, 100, defaultPosSettings, posSessionCloseAttempt{})
 	if closeOut.VarianceAction != "block" || !closeOut.UsedLogic || closeOut.RejectionReason == "" {
 		t.Fatalf("closeOut = %+v, want fail-closed block", closeOut)
 	}

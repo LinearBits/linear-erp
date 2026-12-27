@@ -169,9 +169,11 @@ func (s *DefaultService) closeSession(ctx context.Context, sessionID string, in 
 		}); err != nil {
 			return err
 		}
+		attempt := posSessionCloseAttempt{recountConfirmed: in.recountConfirmed, forced: in.force, drawerUncounted: res.drawerUncounted}
 		// The force-closing manager or supervisor holds the authority an
-		// approval carries: they are recorded as the approver, and the
-		// variance policy records but does not block.
+		// approval carries: they are recorded as the approver, and the till-close
+		// limits of Settings → POS record but do not block. A close rule of the
+		// company's own is asked.
 		if in.force && in.supersedeClosedShift {
 			if closerID == "" {
 				return apperr.Unauthorized("authenticated user is required to open a cashier session")
@@ -208,6 +210,7 @@ func (s *DefaultService) closeSession(ctx context.Context, sessionID string, in 
 					}
 				}
 			}
+			anotherManagerApproved := false
 			// A verified approval records its approver as the closer. That is
 			// how "Clear cashier sessions" closes the signed-in cashier's own
 			// drawer: the approver is someone else. A caller who already has
@@ -233,7 +236,7 @@ func (s *DefaultService) closeSession(ctx context.Context, sessionID string, in 
 						return apperr.Forbidden("a verified force-close approval is required")
 					}
 				} else {
-					closerID = approver
+					closerID, anotherManagerApproved = approver, true
 				}
 			} else if !callerCanForce {
 				return apperr.Forbidden("a verified force-close approval is required")
@@ -249,15 +252,27 @@ func (s *DefaultService) closeSession(ctx context.Context, sessionID string, in 
 				return apperr.Forbidden("you cannot force close your own session; close it with a drawer count")
 			}
 			res.approverID = closerID
+			policyCtx, decisions := logicinvoke.WithDecisions(txCtx)
+			if res.warning, err = enforcePOSSessionCloseAmounts(policyCtx, sessionID, rules, attempt, anotherManagerApproved, res.counted, expected); err != nil {
+				return err
+			}
+			closeDecisions = decisions.List()
 		} else {
 			policyCtx, decisions := logicinvoke.WithDecisions(txCtx)
-			if err := enforcePOSSessionCloseAmounts(policyCtx, sessionID, rules, in.recountConfirmed, res.approverID != "", res.counted, expected); err != nil {
+			if res.warning, err = enforcePOSSessionCloseAmounts(policyCtx, sessionID, rules, attempt, res.approverID != "", res.counted, expected); err != nil {
 				return err
 			}
 			closeDecisions = decisions.List()
 			if err := s.enforceSessionVariance(txCtx, rules, sessionID, current.CashierID, res.variance, res.approverID != "", closeNote); err != nil {
 				return err
 			}
+		}
+		if res.warning != "" {
+			notes := prevNotes
+			if closeNote != "" {
+				notes = conv.AsString(updates["notes"])
+			}
+			updates["notes"] = strings.TrimSpace(notes + "\nWarning at the close: " + res.warning)
 		}
 		res.status = "closed"
 		if in.force {
@@ -437,5 +452,5 @@ func (s *DefaultService) CloseSession(ctx context.Context, sessionID string, dat
 	if err != nil {
 		return nil, err
 	}
-	return map[string]any{"session": res.session}, nil
+	return res.answer(), nil
 }

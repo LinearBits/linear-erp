@@ -34,6 +34,13 @@ describe('POS offline queue', () => {
     expect(isLikelyOfflineError(new ErpApiError('Stock changed', 409))).toBe(false);
   });
 
+  it('never takes a company rule that could not run for a lost connection', () => {
+    const details = { rule: 'custom.age_check', rule_title: 'Age check' };
+    expect(
+      isLikelyOfflineError(new ErpApiError('The rule could not check this', 503, '', details)),
+    ).toBe(false);
+  });
+
   it('persists entries, replays them on sync, and marks 4xx refusals as conflicts', async () => {
     const sale: OfflineQueueEntry = {
       id: 'off-1',

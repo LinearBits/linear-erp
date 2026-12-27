@@ -156,6 +156,9 @@ type ProcessSaleItem struct {
 	// the server fills them in, and they are what leaves stock.
 	Components []SaleComponent `json:"components,omitempty"`
 	OpenPrice  bool            `json:"open_price,omitempty"`
+	// PriceOverride marks a line whose DiscountTotal comes from a new price
+	// the cashier typed, not from a discount.
+	PriceOverride bool `json:"price_override,omitempty"`
 	// AppointmentID charges a booking on the line: the sale bills it, so
 	// completing the booking raises no invoice.
 	AppointmentID string `json:"appointment_id,omitempty"`

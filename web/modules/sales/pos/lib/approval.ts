@@ -19,6 +19,7 @@ type ApprovalAction =
   | 'refund_deposit'
   | 'open_session'
   | 'close_session_with_variance'
+  | 'force_close_session'
   | 'cash_out'
   | 'return_window_override'
   | 'discard_offline_sale'
@@ -33,6 +34,7 @@ const TOKEN_FIELD: Readonly<Record<ApprovalAction, string>> = {
   refund_deposit: 'approval_token',
   open_session: 'approval_token',
   close_session_with_variance: 'approval_token',
+  force_close_session: 'approval_token',
   cash_out: 'approval_token',
   return_window_override: 'window_override_token',
   discard_offline_sale: 'approval_token',
@@ -47,6 +49,7 @@ const TITLES: Readonly<Record<ApprovalAction, string>> = {
   refund_deposit: 'Money paid ahead goes back',
   open_session: 'Approve opening cash',
   close_session_with_variance: 'Approve drawer difference',
+  force_close_session: 'Force-close a till',
   cash_out: 'Approve cash paid out',
   return_window_override: 'Return after the return window',
   discard_offline_sale: 'Discard an offline sale',
@@ -135,7 +138,10 @@ function needFromDetails(
   const action = details['approval_action'];
   if (!NEEDS_APPROVAL.has(reason) || !isAction(action)) return null;
   const tillControl =
-    action === 'open_session' || action === 'close_session_with_variance' || action === 'cash_out';
+    action === 'open_session' ||
+    action === 'close_session_with_variance' ||
+    action === 'force_close_session' ||
+    action === 'cash_out';
   // A return past its window is refused as a validation error (422), not a 403.
   const windowOverride = action === 'return_window_override';
   if (!tillControl && !windowOverride && status !== 403) return null;

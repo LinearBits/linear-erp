@@ -110,9 +110,16 @@ func (s *DefaultService) applyGiftCardRedemptions(ctx context.Context, p salePar
 	if len(charges) == 0 {
 		return nil
 	}
+	tier := ""
+	if ownRule(ctx, giftCardRulesLogicKey) {
+		var err error
+		if tier, err = customerLoyaltyTier(ctx, s.Repo(), p.TenantID, p.CompanyID, p.CustomerID); err != nil {
+			return err
+		}
+	}
 	for _, charge := range charges {
 		amount := charge.amount.InexactFloat64()
-		if allowed, used, reason := evaluatePromotionsGiftCardRules(ctx, amount, p.Total.InexactFloat64(), ""); used && !allowed {
+		if allowed, used, reason := evaluatePromotionsGiftCardRules(ctx, amount, p.Total.InexactFloat64(), tier); used && !allowed {
 			if reason != "" {
 				return apperr.Validation(fmt.Sprintf("gift card redemption blocked by promotion policy: %s", reason))
 			}

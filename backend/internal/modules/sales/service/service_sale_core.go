@@ -256,6 +256,9 @@ func (s *DefaultService) ProcessSaleTransaction(
 		if p, reconcileErr = checkSaleAge(p); reconcileErr != nil {
 			return reconcileErr
 		}
+		if reconcileErr = s.checkSaleTip(txCtx, p); reconcileErr != nil {
+			return reconcileErr
+		}
 		if p, reconcileErr = s.resolveSaleTendersChecked(txCtx, repo, p); reconcileErr != nil {
 			return reconcileErr
 		}

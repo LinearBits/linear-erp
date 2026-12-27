@@ -31,5 +31,5 @@ func (s *DefaultService) ForceCloseSessionFromPayload(ctx context.Context, sessi
 	if token == "" && !s.canManageSessions(ctx) && !s.canApproveSessions(ctx) {
 		return nil, apperr.Forbidden("a POS manager or supervisor approval is required to force close a session")
 	}
-	return s.forceCloseSession(ctx, sessionID, updates, token)
+	return s.forceCloseSession(ctx, sessionID, updates, token, recountConfirmed(payload))
 }

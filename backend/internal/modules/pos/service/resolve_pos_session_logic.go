@@ -21,6 +21,8 @@ type posSessionOpenPolicy struct {
 	RequireManager  bool
 	RejectionReason string
 	UsedLogic       bool
+	// Own is set when a rule the company or its workspace published answered.
+	Own bool
 }
 
 type posSessionClosePolicy struct {
@@ -28,6 +30,17 @@ type posSessionClosePolicy struct {
 	RequireRecount  bool
 	RejectionReason string
 	UsedLogic       bool
+	// Own is set when a rule the company or its workspace published answered.
+	Own bool
+}
+
+// posSessionCloseAttempt is how a till is being closed, beside its figures.
+type posSessionCloseAttempt struct {
+	recountConfirmed bool
+	forced           bool
+	// drawerUncounted: a forced close may leave the drawer uncounted. The rule
+	// then sees no difference, because none is known.
+	drawerUncounted bool
 }
 
 func evaluatePOSSessionOpenPolicy(
@@ -59,7 +72,7 @@ func evaluatePOSSessionOpenPolicy(
 		}
 	}
 
-	out := posSessionOpenPolicy{Allowed: true, UsedLogic: true}
+	out := posSessionOpenPolicy{Allowed: true, UsedLogic: true, Own: r.Source.Own()}
 	if v, ok := r.Output["allowed"].(bool); ok {
 		out.Allowed = v
 	}
@@ -77,9 +90,13 @@ func evaluatePOSSessionClosePolicy(
 	sessionID string,
 	countedCash, expectedCash float64,
 	rules posSettings,
+	attempt posSessionCloseAttempt,
 ) posSessionClosePolicy {
 	fallback := posSessionClosePolicy{VarianceAction: "allow"}
 
+	if attempt.drawerUncounted {
+		countedCash = expectedCash
+	}
 	variance := countedCash - expectedCash
 	cashierRole := tenant.PolicyRole(tenant.EffectiveRole(ctx, "cashier"))
 	// variance keeps the stored precision: two decimals would hide a 0.001 KWD variance.
@@ -90,6 +107,10 @@ func evaluatePOSSessionClosePolicy(
 		"variance":        roundSnapshotMoney(variance),
 		"cashier_role":    cashierRole,
 		"require_recount": false,
+		// Whether the cashier counted the drawer a second time and confirmed it.
+		"recount_confirmed": attempt.recountConfirmed,
+		"forced":            attempt.forced,
+		"drawer_counted":    !attempt.drawerUncounted,
 		// shortage is how much cash is missing (0 when the drawer is over).
 		"shortage": roundSnapshotMoney(math.Max(0, -variance)),
 		// The company's close rules (Settings → POS): the rule's thresholds
@@ -112,7 +133,22 @@ func evaluatePOSSessionClosePolicy(
 			UsedLogic:       true,
 		}
 	}
-	return mapSessionCloseOutput(r.Output)
+	out := mapSessionCloseOutput(r.Output)
+	out.Own = r.Source.Own()
+	return out
+}
+
+// warning is what a "warn" of the company's own rule says about a close that
+// goes through, or "". The platform's default rule says "warn" where it asks
+// for a recount and has never shown it.
+func (p posSessionClosePolicy) warning() string {
+	if !p.Own || p.VarianceAction != "warn" {
+		return ""
+	}
+	if p.RejectionReason != "" {
+		return p.RejectionReason
+	}
+	return "The company's close rule flags this close."
 }
 
 func mapSessionCloseOutput(raw map[string]any) posSessionClosePolicy {
@@ -163,8 +199,9 @@ func EvaluatePOSSessionClosePolicy(
 	sessionID string,
 	countedCash, expectedCash float64,
 	rules posSettings,
+	attempt posSessionCloseAttempt,
 ) posSessionClosePolicy {
 	ctx, span := observability.StartServiceSpan(ctx, "service.EvaluatePOSSessionClosePolicy")
 	defer span.End()
-	return evaluatePOSSessionClosePolicy(ctx, sessionID, countedCash, expectedCash, rules)
+	return evaluatePOSSessionClosePolicy(ctx, sessionID, countedCash, expectedCash, rules, attempt)
 }

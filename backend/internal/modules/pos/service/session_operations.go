@@ -145,10 +145,32 @@ func (s *DefaultService) openSession(ctx context.Context, req types.OpenSessionR
 					WithDetails(map[string]any{"reason": "cashier_has_open_session", "session_id": crud.Stringify(other["id"])})
 			}
 		}
+		// The manager approval is consumed in this transaction, so an open that
+		// fails afterwards leaves the approval usable for the retry.
+		approve := func(float float64) func() (string, error) {
+			return func() (string, error) {
+				return s.verifySessionApproval(txCtx, req.ApprovalToken, cashierID, approval.Binding{
+					Action:         approval.ActionOpenSession,
+					ResourceID:     registerID,
+					Amount:         &float,
+					AmountRequired: true,
+				})
+			}
+		}
 		// The cashier's own open session is the shift. Re-opening returns it and,
 		// when the register was closed, opens the register again. A second call
 		// is the same session, not a conflict.
 		if len(existing) > 0 && strings.EqualFold(crud.Stringify(existing[0]["cashier_id"]), cashierID) {
+			if !registerShiftActive(reg) {
+				openRules, err := s.posSettingsFor(txCtx, scope.CompanyID)
+				if err != nil {
+					return s.LogInfraError(txCtx, "session.open.settings", err)
+				}
+				float := roundSnapshotMoney(conv.ToFloat64(existing[0]["opening_balance"]))
+				if err := enforcePOSSessionReopenPolicy(txCtx, registerID, cashierID, cashierRole, float, openRules, approve(float)); err != nil {
+					return err
+				}
+			}
 			if err := markRegisterOpen(txCtx, s, registerID, reg); err != nil {
 				return err
 			}
@@ -169,22 +191,12 @@ func (s *DefaultService) openSession(ctx context.Context, req types.OpenSessionR
 				return err
 			}
 		}
-		// The manager approval is consumed in this transaction, so an open that
-		// fails afterwards leaves the approval usable for the retry.
-		approve := func() (string, error) {
-			return s.verifySessionApproval(txCtx, req.ApprovalToken, cashierID, approval.Binding{
-				Action:         approval.ActionOpenSession,
-				ResourceID:     registerID,
-				Amount:         &openingBalance,
-				AmountRequired: true,
-			})
-		}
 		openRules, err := s.posSettingsFor(txCtx, scope.CompanyID)
 		if err != nil {
 			return s.LogInfraError(txCtx, "session.open.settings", err)
 		}
 		policyCtx, decisions := logicinvoke.WithDecisions(txCtx)
-		if err := enforcePOSSessionOpenPolicy(policyCtx, registerID, cashierID, cashierRole, openingBalance, openRules, s.canApproveSessions(txCtx), approve); err != nil {
+		if err := enforcePOSSessionOpenPolicy(policyCtx, registerID, cashierID, cashierRole, openingBalance, openRules, s.canApproveSessions(txCtx), approve(openingBalance)); err != nil {
 			return err
 		}
 		if len(existing) > 0 {

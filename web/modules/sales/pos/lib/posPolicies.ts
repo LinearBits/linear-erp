@@ -113,6 +113,10 @@ export async function evaluatePosCheckoutValidate(
     readonly paymentMethod: string;
     readonly amountReceived: number;
     readonly customerId?: string | undefined;
+    /** `web` for an order from the online page. */
+    readonly channel: 'pos' | 'web';
+    /** What each payment method pays, net of change. */
+    readonly paymentAmounts: Readonly<Record<string, number>>;
   },
   signal?: AbortSignal,
 ): Promise<CheckoutPolicyResult> {
@@ -124,6 +128,8 @@ export async function evaluatePosCheckoutValidate(
       payment_method: input.paymentMethod,
       amount_received: input.amountReceived,
       customer_id: input.customerId ?? '',
+      channel: input.channel,
+      payment_amounts: input.paymentAmounts,
     },
     signal,
   );
@@ -180,6 +186,10 @@ export async function evaluatePosSessionClosePolicy(
     readonly sessionId: string;
     readonly countedCash: number;
     readonly expectedCash: number;
+    /** The drawer was counted a second time. */
+    readonly recountConfirmed?: boolean | undefined;
+    /** A supervisor closes a colleague's till. */
+    readonly forced?: boolean | undefined;
   },
   signal?: AbortSignal,
 ): Promise<SessionClosePolicyResult> {
@@ -189,6 +199,8 @@ export async function evaluatePosSessionClosePolicy(
       session_id: input.sessionId,
       counted_cash: input.countedCash,
       expected_cash: input.expectedCash,
+      ...(input.recountConfirmed ? { recount_confirmed: true } : {}),
+      ...(input.forced ? { forced: true } : {}),
     },
     signal,
   );

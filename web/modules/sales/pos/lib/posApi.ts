@@ -119,7 +119,8 @@ export async function fetchTillSummary(sessionId: string, signal?: AbortSignal) 
 /**
  * Closes a till on the counted drawer cash; the server derives expected cash and the difference.
  * A supervisor closes a colleague's (`forColleague`) in their own name: it is recorded as closed
- * for the cashier, with the same count.
+ * for the cashier, with the same count. Returns what the company's close rule warns about a close
+ * it let through, or nothing.
  */
 export async function closeTill(input: {
   readonly sessionId: string;
@@ -130,27 +131,25 @@ export async function closeTill(input: {
   readonly approvalToken?: string | undefined;
   /** The count by note and coin (`denomination_breakdown`), when the drawer was counted that way. */
   readonly breakdown?: Record<string, unknown> | undefined;
-}): Promise<void> {
+}): Promise<string> {
   const count = {
     closing_balance: input.counted,
     ...(input.notes.trim() ? { notes: input.notes.trim() } : {}),
     ...(input.breakdown ? { denomination_breakdown: input.breakdown } : {}),
   };
-  if (input.forColleague) {
-    await callErpFunction('sessionOperations', {
-      action: 'force_close_session',
-      session_id: input.sessionId,
-      updates: { ...count, status: 'force_closed', close_reason: 'closed_for_cashier' },
-    });
-    return;
-  }
-  await callErpFunction('sessionOperations', {
-    action: 'close_session',
-    session_id: input.sessionId,
-    session_update: count,
+  const res = await callErpFunction<unknown>('sessionOperations', {
+    ...(input.forColleague
+      ? {
+          action: 'force_close_session',
+          session_id: input.sessionId,
+          updates: { ...count, status: 'force_closed', close_reason: 'closed_for_cashier' },
+        }
+      : { action: 'close_session', session_id: input.sessionId, session_update: count }),
     ...(input.approvalToken ? { approval_token: input.approvalToken } : {}),
     ...(input.recountConfirmed ? { recount_confirmed: true } : {}),
   });
+  const warning = opsPayload(res)['warning'];
+  return typeof warning === 'string' ? warning : '';
 }
 
 /** A manager's force close (pos:approve or pos:admin): no count, the reason is recorded. */

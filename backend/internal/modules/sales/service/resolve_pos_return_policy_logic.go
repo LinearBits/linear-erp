@@ -2,6 +2,7 @@ package service
 
 import (
 	"context"
+	"strings"
 
 	"github.com/LinearBits/linear-erp/internal/pkg/possettings"
 
@@ -18,6 +19,41 @@ type posReturnPolicyResult struct {
 	UsedLogic        bool
 }
 
+const (
+	returnReasonChangeOfMind = "change_of_mind"
+	returnReasonOther        = "other"
+)
+
+// returnReasonCodes name the reasons the till offers, and the spellings other
+// clients send, in the word a rule compares.
+var returnReasonCodes = map[string]string{
+	"change_of_mind":        returnReasonChangeOfMind,
+	"changed_mind":          returnReasonChangeOfMind,
+	"changed_my_mind":       returnReasonChangeOfMind,
+	"customer_changed_mind": returnReasonChangeOfMind,
+	"wrong_size_or_variant": "wrong_item",
+	"wrong_item":            "wrong_item",
+	"wrong_size":            "wrong_item",
+	"wrong_variant":         "wrong_item",
+	"defective":             "defective",
+	"damaged":               "damaged",
+	"damaged_in_transit":    "damaged",
+	"not_as_described":      "not_as_described",
+	"final_sale":            "final_sale",
+}
+
+var returnReasonBreaks = strings.NewReplacer(" ", "_", "-", "_")
+
+// returnReasonCode is the return reason in one word, returnReasonOther for a
+// text somebody typed and "" for none.
+func returnReasonCode(reason string) string {
+	key := returnReasonBreaks.Replace(strings.ToLower(strings.TrimSpace(reason)))
+	if code, ok := returnReasonCodes[key]; ok || key == "" {
+		return code
+	}
+	return returnReasonOther
+}
+
 func evaluatePOSReturnPolicy(
 	ctx context.Context,
 	saleAgeDays int,
@@ -27,9 +63,15 @@ func evaluatePOSReturnPolicy(
 ) posReturnPolicyResult {
 	// The company's return rules (Settings → POS), attached by the caller.
 	rules := possettings.FromContext(ctx)
+	code := returnReasonCode(reason)
+	if code == returnReasonChangeOfMind {
+		// The return itself sends the code, so the till's preview does too.
+		reason = code
+	}
 	r := logicinvoke.Resolve(ctx, posReturnPolicyLogicKey, map[string]any{
 		"sale_age_days":                 saleAgeDays,
 		"reason":                        reason,
+		"reason_code":                   code,
 		"item_count":                    itemCount,
 		"return_value":                  returnValue,
 		"return_window_days":            rules.ReturnWindowDays,

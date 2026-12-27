@@ -10,6 +10,8 @@ import (
 // Module-local extended-logic hooks: static Go defaults (usedLogic=false) until
 // catalog keys are published — see workflow/logic/catalog (BE-068).
 
+const giftCardRulesLogicKey = "promotions.gift_card.rules"
+
 // EvaluatePromotionsGiftCardRules evaluates gift card promotion rules via logic.
 func EvaluatePromotionsGiftCardRules(ctx context.Context, cardValue, orderTotal float64) (allowed bool, usedLogic bool) {
 	allowed, usedLogic, _ = evaluatePromotionsGiftCardRules(ctx, cardValue, orderTotal, "")
@@ -19,14 +21,11 @@ func EvaluatePromotionsGiftCardRules(ctx context.Context, cardValue, orderTotal 
 func evaluatePromotionsGiftCardRules(ctx context.Context, cardValue, orderTotal float64, customerTier string) (allowed bool, usedLogic bool, reason string) {
 	ctx, span := observability.StartServiceSpan(ctx, "service.evaluatePromotionsGiftCardRules")
 	defer span.End()
-	input := map[string]any{
-		"card_value":  cardValue,
-		"order_total": orderTotal,
-	}
-	if customerTier != "" {
-		input["customer_tier"] = customerTier
-	}
-	out, ok := logicinvoke.EvaluateExtended(ctx, "promotions.gift_card.rules", input)
+	out, ok := logicinvoke.EvaluateExtended(ctx, giftCardRulesLogicKey, map[string]any{
+		"card_value":    cardValue,
+		"order_total":   orderTotal,
+		"customer_tier": customerTier,
+	})
 	if !ok {
 		return true, false, ""
 	}

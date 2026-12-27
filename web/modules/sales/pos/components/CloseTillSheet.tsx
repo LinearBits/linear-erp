@@ -215,13 +215,21 @@ export function CloseTillSheet({
   const expected = summary.data?.expectedCash ?? null;
   const difference =
     value !== null && expected !== null ? roundMoney(value - expected, decimals) : null;
+  const forColleague = holdOf(session) === 'close';
+  const recountConfirmed = recount === true;
   const closePolicy = useErpResource(
     id && value !== null && expected !== null
-      ? `pos:session-close-policy:${id}:${value}:${expected}`
+      ? `pos:session-close-policy:${id}:${value}:${expected}:${recountConfirmed}:${forColleague}`
       : null,
     (signal) =>
       evaluatePosSessionClosePolicy(
-        { sessionId: id, countedCash: value ?? 0, expectedCash: expected ?? 0 },
+        {
+          sessionId: id,
+          countedCash: value ?? 0,
+          expectedCash: expected ?? 0,
+          recountConfirmed,
+          forced: forColleague,
+        },
         signal,
       ),
   );
@@ -242,17 +250,18 @@ export function CloseTillSheet({
         setError(block);
         return;
       }
-      await closeTill({
+      const warning = await closeTill({
         sessionId: id,
-        forColleague: holdOf(session) === 'close',
+        forColleague,
         counted: value,
         approvalToken,
         notes,
-        recountConfirmed: recount === true,
+        recountConfirmed,
         breakdown: byDenomination ? breakdownOf(count, currency) : undefined,
       });
       invalidateTills();
-      toast.push('Till closed', 'success');
+      if (warning) toast.push(`Till closed. ${warning}`, 'warn');
+      else toast.push('Till closed', 'success');
       onClose();
       onClosed?.({
         ...session,
@@ -263,7 +272,10 @@ export function CloseTillSheet({
       });
     } catch (err) {
       const need = approvalNeedFrom(err);
-      if (need?.action === 'close_session_with_variance') {
+      if (
+        need?.action === 'close_session_with_variance' ||
+        need?.action === 'force_close_session'
+      ) {
         setApproval(need);
       } else if (refusalReason(err) === 'recount_required' && recount === null) {
         setRecount(false);

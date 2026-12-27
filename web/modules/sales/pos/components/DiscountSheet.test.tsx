@@ -5,8 +5,9 @@ import type { ApprovalNeed } from '../lib/approval';
 import { LineSheet } from './DiscountSheet';
 
 vi.mock('@erp/hooks/useErpSession', () => ({ useErpRole: () => 'cashier' }));
+const policy = vi.hoisted(() => ({ data: null as { requiresManagerPin: boolean } | null }));
 vi.mock('@erp-platform/api/useErpResource', () => ({
-  useErpResource: () => ({ data: { requiresManagerPin: true }, loading: false, error: null }),
+  useErpResource: () => ({ data: policy.data, loading: false, error: null }),
   invalidateErpResources: vi.fn(),
 }));
 vi.mock('./ManagerApproval', () => ({
@@ -25,7 +26,7 @@ vi.mock('./ManagerApproval', () => ({
 
 afterEach(cleanup);
 
-it('takes a line off only once a manager approved it', () => {
+function openLine(askRemoval: boolean) {
   const onRemove = vi.fn();
   render(
     <LineSheet
@@ -35,13 +36,38 @@ it('takes a line off only once a manager approved it', () => {
       currency="USD"
       decimals={2}
       pricesIncludeTax
-      askRemoval
+      askRemoval={askRemoval}
       onApply={vi.fn()}
       onRemove={onRemove}
       onClose={vi.fn()}
     />,
   );
+  return onRemove;
+}
+
+it('takes a line off only once a manager approved it', () => {
+  policy.data = { requiresManagerPin: true };
+  const onRemove = openLine(true);
   expect(onRemove).not.toHaveBeenCalled();
   fireEvent.click(screen.getByRole('button', { name: 'Manager: void_sale sess-1 100' }));
+  expect(onRemove).toHaveBeenCalledTimes(1);
+});
+
+it('takes a line off at once when the policy needs no manager', () => {
+  policy.data = { requiresManagerPin: false };
+  const onRemove = openLine(false);
+  fireEvent.click(screen.getByRole('button', { name: 'Remove line' }));
+  expect(onRemove).toHaveBeenCalledTimes(1);
+});
+
+it('says so before it takes a line off that the policy could not be asked about', () => {
+  policy.data = null;
+  const onRemove = openLine(false);
+  fireEvent.click(screen.getByRole('button', { name: 'Remove line' }));
+  expect(onRemove).not.toHaveBeenCalled();
+  expect(screen.getByRole('alert').textContent).toContain(
+    'Could not check whether removing Tea needs a manager.',
+  );
+  fireEvent.click(screen.getByRole('button', { name: 'Remove anyway' }));
   expect(onRemove).toHaveBeenCalledTimes(1);
 });

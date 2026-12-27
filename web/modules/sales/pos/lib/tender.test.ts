@@ -267,8 +267,37 @@ describe('POS split tender', () => {
     expect((payload['items'] as unknown[])[0]).toMatchObject({
       discount_total: 2,
       line_total: 18,
+      price_override: true,
       notes: 'Price override to 9.00: Chipped',
     });
+  });
+
+  it('marks a line as repriced only when a new price took something off', () => {
+    const repriced = (discount: CartLine['discount']) => {
+      const line: CartLine = { key: 'p1', productId: 'p1', name: 'Mug', quantity: 1, tax: null };
+      const totals = cartTotals([{ quantity: 1, unitPrice: 10, taxRate: 0, discount }], null, {
+        decimals: 2,
+        pricesIncludeTax: false,
+      });
+      const tenders: TenderEntry[] = [{ id: 'k', method: 'cash', amount: totals.total }];
+      const payload = buildCheckoutPayload({
+        session: { id: 's1', register_id: 'r1' },
+        customer: null,
+        lines: [{ line: { ...line, discount }, unitPrice: 10 }],
+        totals,
+        currency: 'USD',
+        decimals: 2,
+        tenders,
+        summary: summarizeTenders(totals.total, tenders, 2, usd),
+        formatAmount: usd,
+        idempotencyKey: 'k1',
+      });
+      return (payload['items'] as Record<string, unknown>[])[0]?.['price_override'];
+    };
+    expect(repriced({ kind: 'price', value: 9, reason: 'Chipped' })).toBe(true);
+    expect(repriced({ kind: 'price', value: 10, reason: 'Checked' })).toBeUndefined();
+    expect(repriced({ kind: 'percent', value: 10, reason: 'Chipped' })).toBeUndefined();
+    expect(repriced(null)).toBeUndefined();
   });
 
   it('sends references and the account amount, and refuses what the server would', () => {

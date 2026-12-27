@@ -5,6 +5,7 @@ import { ErpApiError } from '@erp-platform/api/http';
 import { invalidateErpResources } from '@erp-platform/api/useErpResource';
 import { giftCardLine } from '../lib/giftCardSale';
 import { summarizeTenders, type TenderEntry } from '../lib/tender';
+import type { OnlineOrderRef } from '../lib/parked';
 import { evaluatePosCheckoutValidate } from '../lib/posPolicies';
 import { useIdleLock } from '../lib/useIdleLock';
 import { refreshRegisterStock } from '../lib/useRegisterStock';
@@ -138,6 +139,25 @@ describe('POS transaction acknowledgement', () => {
     api.call.mockResolvedValueOnce({ sale_id: 'sale-1', total: 10 });
     await act(() => result.current.complete(tenders, summary, ''));
     expect(api.call.mock.calls[1]?.[1]).toMatchObject({ verified_age: 18 });
+  });
+
+  it('stops at a company rule that could not run: nothing is booked, or queued as if offline', async () => {
+    const onRefused = vi.fn();
+    const onSavedOffline = vi.fn();
+    const { result } = renderHook(() => useCheckout({ ...saleProps(), onRefused, onSavedOffline }));
+    const message = 'Your company’s rule "Age check" could not check this, so nothing was saved.';
+    api.call.mockRejectedValueOnce(
+      new ErpApiError(message, 503, 'service_unavailable', {
+        rule: 'custom.age_check',
+        rule_title: 'Age check',
+      }),
+    );
+    await act(() => result.current.complete(tenders, summary, ''));
+    expect(result.current.payError).toBe(message);
+    expect(result.current.unsettled).toBe(false);
+    expect(result.current.receipt).toBeNull();
+    expect(onRefused).toHaveBeenCalledTimes(1);
+    expect(onSavedOffline).not.toHaveBeenCalled();
   });
 
   it('clears the unsettled state when the server refuses the same request', async () => {
@@ -376,6 +396,49 @@ describe('POS transaction acknowledgement', () => {
     expect(api.call).not.toHaveBeenCalled();
     expect(result.current.payError).toContain('take cash or card instead');
     expect(result.current.unsettled).toBe(false);
+  });
+
+  it('asks the checkout rule about every way the sale is paid', async () => {
+    const mixed: readonly TenderEntry[] = [
+      {
+        id: 'g',
+        method: 'gift_card',
+        amount: 4,
+        cardId: 'card-1',
+        code: 'GC-1',
+        token: 'pin',
+        balance: 4,
+      },
+      { id: 'c', method: 'card', amount: 3, reference: '' },
+      { id: 'k', method: 'cash', amount: 5 },
+    ];
+    vi.mocked(evaluatePosCheckoutValidate).mockClear();
+    vi.mocked(evaluatePosCheckoutValidate).mockResolvedValueOnce({
+      valid: false,
+      rejectionReason: 'No cash above 2 today',
+      usedLogic: true,
+    });
+    const { result, rerender } = renderHook((props) => useCheckout(props), {
+      initialProps: { ...saleProps(), onlineOrder: null as OnlineOrderRef | null },
+    });
+    await act(() => result.current.complete(mixed, summarizeTenders(10, mixed, 2, money), ''));
+    expect(evaluatePosCheckoutValidate).toHaveBeenLastCalledWith(
+      expect.objectContaining({
+        cartTotal: 6,
+        paymentMethod: 'split',
+        channel: 'pos',
+        paymentAmounts: { gift_card: 4, card: 3, cash: 3 },
+      }),
+    );
+    expect(result.current.payError).toBe('No cash above 2 today');
+    expect(api.call).not.toHaveBeenCalled();
+
+    rerender({ ...saleProps(), onlineOrder: { id: 'order-1', number: 'W-1', total: 10 } });
+    api.call.mockResolvedValueOnce({ sale_id: 'sale-1', total: 10 });
+    await act(() => result.current.complete(tenders, summary, ''));
+    expect(evaluatePosCheckoutValidate).toHaveBeenLastCalledWith(
+      expect.objectContaining({ paymentMethod: 'cash', amountReceived: 10, channel: 'web' }),
+    );
   });
 
   it('sells gift cards online only: a dropped connection queues nothing and keeps the key', async () => {

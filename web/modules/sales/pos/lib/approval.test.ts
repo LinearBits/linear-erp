@@ -63,6 +63,7 @@ describe('approval needs from a refusal', () => {
   it.each([
     ['open_session', 'manager_approval_required', 422],
     ['close_session_with_variance', 'variance_approval_required', 422],
+    ['force_close_session', 'variance_approval_required', 422],
     ['cash_out', 'cash_out_approval_required', 403],
   ] as const)('reads the exact drawer approval for %s', (action, reason, status) => {
     const details = { approval_action: action, reason, resource_id: 'drawer-or-shift', amount: 11 };

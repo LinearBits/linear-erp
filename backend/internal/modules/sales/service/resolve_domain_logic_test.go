@@ -9,6 +9,7 @@ import (
 	"github.com/LinearBits/linear-erp/internal/modules/sales/types"
 
 	"github.com/LinearBits/linear-erp/internal/platform/logicengine/runner"
+	"github.com/LinearBits/linear-erp/internal/platform/plugincaps"
 	"github.com/LinearBits/linear-erp/internal/platform/tenant"
 )
 
@@ -67,7 +68,7 @@ func TestEvaluatePOSCheckoutValidate_RejectsCashShort(t *testing.T) {
 		Total:          decimal.NewFromInt(50),
 		PaymentMethod:  "cash",
 		AmountReceived: decimal.NewFromInt(40),
-	})
+	}, plugincaps.CheckoutPayments{})
 	if out.Valid {
 		t.Fatal("expected checkout validation to fail")
 	}

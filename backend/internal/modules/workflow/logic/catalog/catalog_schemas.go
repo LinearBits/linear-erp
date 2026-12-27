@@ -9,11 +9,13 @@ var pricingResolveInputSchema = json.RawMessage(`{
     "product_id": { "type": "string", "minLength": 1 },
     "variant_id": { "type": "string" },
     "quantity": { "type": "number", "exclusiveMinimum": 0 },
-    "customer_id": { "type": "string" },
-    "customer_group_id": { "type": "string" },
-    "channel": { "type": "string", "enum": ["pos", "web", "wholesale", "api"] },
-    "region": { "type": "string" },
-    "price_list_id": { "type": "string" }
+    "customer_id": { "type": "string", "description": "Empty for a walk-in customer" },
+    "customer_group_id": { "type": "string", "description": "The record of the customer's group. customer_group is its name" },
+    "customer_group": { "type": "string", "description": "The name of the customer's group as you wrote it. Empty without one", "examples": ["Wholesale"] },
+    "channel": { "type": "string", "enum": ["pos", "sales", "web", "wholesale", "api"], "description": "pos for a sale at the till and an order from the online page, sales for a quotation, a sales order or an invoice. The others come from integrations of your own" },
+    "region": { "type": "string", "description": "The customer's country as it is written on the customer, or your company's when the customer has none", "examples": ["Egypt"] },
+    "price_list_id": { "type": "string", "description": "The price list chosen for the sale, or the customer's own" },
+    "member_discount_pct": { "type": "number", "minimum": 0, "maximum": 100, "description": "What the customer's membership takes off, 0 without one. It still comes off the price of this rule, unless the table also answers customer_discount = false" }
   }
 }`)
 
@@ -24,10 +26,10 @@ var pricingResolveOutputSchema = json.RawMessage(`{
     "product_id": { "type": "string" },
     "variant_id": { "type": "string" },
     "base_price": { "type": "number" },
-    "final_price": { "type": "number", "minimum": 0 },
-    "price_source": { "type": "string" },
+    "final_price": { "type": "number", "minimum": 0, "description": "The price of one unit" },
+    "price_source": { "type": "string", "description": "Where the price comes from, in one word, such as quantity_break. Shown in the price simulator" },
     "quantity": { "type": "number" },
-    "line_total": { "type": "number", "minimum": 0 }
+    "line_total": { "type": "number", "minimum": 0, "description": "What the whole line costs: the unit price times the quantity" }
   }
 }`)
 
@@ -55,9 +57,10 @@ var loyaltyCalculateInputSchema = json.RawMessage(`{
   "required": ["amount", "customer_id"],
   "properties": {
     "customer_id": { "type": "string", "minLength": 1 },
-    "amount": { "type": "number", "minimum": 0 },
-    "customer_tier": { "type": "string" },
-    "channel": { "type": "string", "enum": ["pos", "web", "wholesale", "api"] }
+    "amount": { "type": "number", "minimum": 0, "description": "What earns points: before tax, after discounts, without what was paid with points, gift cards or store credit" },
+    "customer_tier": { "type": "string", "description": "The customer's loyalty tier, in lower case", "examples": ["bronze", "silver", "gold", "platinum"] },
+    "channel": { "type": "string", "description": "Where the customer bought: the channel of the sale, or invoice for a paid invoice", "examples": ["pos", "web", "wholesale", "api", "invoice"] },
+    "points_rate": { "type": "number", "minimum": 0, "description": "The points your loyalty program gives per unit of money" }
   }
 }`)
 
@@ -65,9 +68,9 @@ var loyaltyCalculateOutputSchema = json.RawMessage(`{
   "type": "object",
   "required": ["points_earned", "multiplier", "tier"],
   "properties": {
-    "points_earned": { "type": "number", "minimum": 0 },
-    "multiplier": { "type": "number", "minimum": 0 },
-    "tier": { "type": "string" }
+    "points_earned": { "type": "number", "minimum": 0, "description": "A fixed number of points for this purchase. Leave it empty to earn the amount times the rate of your program times the multiplier" },
+    "multiplier": { "type": "number", "minimum": 0, "description": "Multiplies the points of your program. 0 earns nothing" },
+    "tier": { "type": "string", "description": "The loyalty tier the customer is on after this purchase. Leave it empty to keep theirs. A tier your rule does not name was given by hand: only a higher one replaces it" }
   }
 }`)
 
@@ -78,8 +81,8 @@ var loyaltyValidateRedemptionInputSchema = json.RawMessage(`{
     "customer_id": { "type": "string", "minLength": 1 },
     "points_to_redeem": { "type": "number", "exclusiveMinimum": 0 },
     "points_balance": { "type": "number", "minimum": 0 },
-    "redemption_value": { "type": "number", "minimum": 0 },
-    "customer_tier": { "type": "string" }
+    "redemption_value": { "type": "number", "minimum": 0, "description": "What the points are worth in money: 0 when your loyalty program gives a point no value" },
+    "customer_tier": { "type": "string", "description": "The customer's loyalty tier, in lower case", "examples": ["bronze", "silver", "gold", "platinum"] }
   }
 }`)
 
@@ -87,7 +90,7 @@ var loyaltyValidateRedemptionOutputSchema = json.RawMessage(`{
   "type": "object",
   "required": ["valid"],
   "properties": {
-    "valid": { "type": "boolean" },
+    "valid": { "type": "boolean", "description": "False refuses the redemption and shows the reason" },
     "reason": { "type": "string" }
   }
 }`)
@@ -159,11 +162,29 @@ var posCheckoutValidateInputSchema = json.RawMessage(`{
   "required": ["item_count", "cart_total", "payment_method"],
   "properties": {
     "item_count": { "type": "number", "minimum": 0 },
-    "cart_total": { "type": "number" },
-    "payment_method": { "type": "string" },
-    "amount_received": { "type": "number", "minimum": 0 },
-    "customer_id": { "type": "string" },
-    "channel": { "type": "string", "enum": ["pos", "web", "wholesale", "api"] }
+    "cart_total": { "type": "number", "description": "What is left to pay after gift cards and loyalty points" },
+    "payment_method": { "type": "string", "description": "How the sale is paid: split when it is paid in more than one way. payment_methods and payment_amounts say which", "examples": ["cash", "card", "account_credit", "split"] },
+    "payment_methods": { "type": "array", "items": { "type": "string" }, "description": "Every way the sale is paid, gift cards and points included, such as cash and card" },
+    "payment_amounts": {
+      "type": "object",
+      "description": "What each way pays, 0 for one that is not used, such as payment_amounts.cash",
+      "properties": {
+        "cash": { "type": "number" },
+        "card": { "type": "number" },
+        "mobile_payment": { "type": "number" },
+        "bank_transfer": { "type": "number" },
+        "check": { "type": "number" },
+        "account_credit": { "type": "number" },
+        "store_credit": { "type": "number" },
+        "gift_card": { "type": "number" },
+        "loyalty_points": { "type": "number" },
+        "exchange_credit": { "type": "number" },
+        "prepaid_order": { "type": "number" }
+      }
+    },
+    "amount_received": { "type": "number", "minimum": 0, "description": "The cash handed over. For any other way to pay it is the same as cart_total" },
+    "customer_id": { "type": "string", "description": "Empty for a walk-in customer" },
+    "channel": { "type": "string", "enum": ["pos", "web", "wholesale", "api"], "description": "pos for a sale at the till, web for an order from the online page. Orders of the order desk are paid by deposits and invoices, not by this rule" }
   }
 }`)
 
@@ -181,7 +202,8 @@ var posReturnPolicyInputSchema = json.RawMessage(`{
   "required": ["sale_age_days", "reason"],
   "properties": {
     "sale_age_days": { "type": "number", "minimum": 0 },
-    "reason": { "type": "string" },
+    "reason": { "type": "string", "description": "The reason as it was chosen or typed, such as Damaged in transit; change_of_mind for a changed mind. reason_code is easier to compare" },
+    "reason_code": { "type": "string", "description": "The reason in one word; other for a text somebody typed", "examples": ["change_of_mind", "wrong_item", "defective", "damaged", "not_as_described", "other"] },
     "item_count": { "type": "number", "minimum": 0 },
     "return_value": { "type": "number", "minimum": 0 },
     "return_window_days": { "type": "number", "minimum": 1, "description": "Settings → POS: a sale older than this cannot be returned" },
@@ -263,6 +285,10 @@ var posSessionCloseInputSchema = json.RawMessage(`{
     "expected_cash": { "type": "number" },
     "variance": { "type": "number" },
     "shortage": { "type": "number", "minimum": 0, "description": "Cash missing from the drawer (0 when it is over)" },
+    "cashier_role": { "type": "string", "description": "The role of the person who closes the till" },
+    "recount_confirmed": { "type": "boolean", "description": "True once the drawer was counted a second time" },
+    "forced": { "type": "boolean", "description": "True when a manager or supervisor closes somebody else's till" },
+    "drawer_counted": { "type": "boolean", "description": "False when a till is closed without a count: the counted cash then equals the expected cash" },
     "variance_reason_threshold": { "type": "number", "minimum": 0, "description": "Settings → POS: a difference above this needs a note" },
     "variance_approval_threshold": { "type": "number", "minimum": 0, "description": "Settings → POS: a difference above this needs a supervisor" }
   }
@@ -272,8 +298,8 @@ var posSessionCloseOutputSchema = json.RawMessage(`{
   "type": "object",
   "required": ["variance_action", "require_recount"],
   "properties": {
-    "variance_action": { "type": "string", "enum": ["allow", "warn", "block"] },
-    "require_recount": { "type": "boolean" },
+    "variance_action": { "type": "string", "enum": ["allow", "warn", "block"], "description": "warn: the till closes, and the reason is shown and kept with the session. block: another person who may approve till sessions has to approve" },
+    "require_recount": { "type": "boolean", "description": "Refuse the close until the drawer was counted a second time" },
     "rejection_reason": { "type": "string" }
   }
 }`)
@@ -282,7 +308,7 @@ var posOverringPolicyInputSchema = json.RawMessage(`{
   "type": "object",
   "required": ["amount", "cashier_role", "operation"],
   "properties": {
-    "amount": { "type": "number", "minimum": 0 },
+    "amount": { "type": "number", "minimum": 0, "description": "void: what the voided sale or the removed line comes to. price_override: what new prices typed at the till take off. discount: every other discount given by hand" },
     "cashier_role": { "type": "string" },
     "operation": { "type": "string", "enum": ["void", "price_override", "discount"] },
     "void_pin_above_cashier": { "type": "number", "minimum": 0, "description": "Settings → POS: a cashier's void above this needs a manager PIN" },
@@ -295,8 +321,8 @@ var posOverringPolicyOutputSchema = json.RawMessage(`{
   "type": "object",
   "required": ["requires_manager_pin"],
   "properties": {
-    "requires_manager_pin": { "type": "boolean" },
-    "rejection_reason": { "type": "string" }
+    "requires_manager_pin": { "type": "boolean", "description": "True when somebody else has to approve it with their PIN" },
+    "rejection_reason": { "type": "string", "description": "Shown to the cashier and to whoever approves it" }
   }
 }`)
 
@@ -304,9 +330,10 @@ var salesDiscountApprovalInputSchema = json.RawMessage(`{
   "type": "object",
   "required": ["discount_pct", "role", "sale_total"],
   "properties": {
-    "discount_pct": { "type": "number", "minimum": 0 },
-    "role": { "type": "string" },
-    "sale_total": { "type": "number", "minimum": 0 }
+    "discount_pct": { "type": "number", "minimum": 0, "description": "The discount given by hand in percent, or the largest one on a line when that is more. Promotions do not count" },
+    "role": { "type": "string", "description": "The role of whoever gives the discount", "examples": ["cashier", "supervisor", "manager"] },
+    "role_limit_pct": { "type": "number", "minimum": 0, "maximum": 100, "description": "The largest discount this person may give alone: their role's, or the one in Settings → POS. 100 for an administrator" },
+    "sale_total": { "type": "number", "minimum": 0, "description": "What the sale, order or invoice comes to after the discount, in the company's currency" }
   }
 }`)
 
@@ -314,8 +341,8 @@ var salesDiscountApprovalOutputSchema = json.RawMessage(`{
   "type": "object",
   "required": ["requires_manager", "auto_approve"],
   "properties": {
-    "requires_manager": { "type": "boolean" },
-    "auto_approve": { "type": "boolean" },
-    "rejection_reason": { "type": "string" }
+    "requires_manager": { "type": "boolean", "description": "True when somebody else has to approve the discount, within this person's limit too" },
+    "auto_approve": { "type": "boolean", "description": "True when nobody has to approve it, over this person's limit too" },
+    "rejection_reason": { "type": "string", "description": "Shown to whoever gives the discount and to whoever approves it" }
   }
 }`)

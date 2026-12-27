@@ -104,6 +104,13 @@ func (s *DefaultService) planLayaway(ctx context.Context, req types.LayawayQuote
 		return nil, err
 	}
 	plan.decimals = money.Decimals(pricing.Currency)
+	forbidden, err := s.pricesTheRuleForbids(ctx, plan.order, plan.decimals)
+	if err != nil {
+		return nil, err
+	}
+	if forbidden != "" {
+		return nil, apperr.Validation(forbidden + ". These goods cannot be set aside at this price. Sell them now, and a manager can approve it.")
+	}
 	plan.today = s.companyToday(ctx)
 	total := money.Round(conv.ToFloat64(plan.order["total"]), plan.decimals)
 	if total <= 0 {

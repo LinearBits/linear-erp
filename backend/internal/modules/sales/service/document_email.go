@@ -176,6 +176,9 @@ func (s *DefaultService) draftDocumentEmail(ctx context.Context, doc paperKind, 
 				if err := checkQuotationReady(txCtx, port, out.row, s.deps.Now(txCtx)); err != nil {
 					return err
 				}
+				if err := s.refuseQuotationPrices(txCtx, out.row); err != nil {
+					return err
+				}
 			}
 		}
 		to := strings.TrimSpace(mail.to)

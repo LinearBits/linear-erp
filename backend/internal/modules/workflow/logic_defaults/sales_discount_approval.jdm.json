@@ -55,6 +55,15 @@
         ],
         "rules": [
           {
+            "_id": "rule-within-role-limit",
+            "inpPct": "<= (role_limit_pct ?? -1)",
+            "inpRole": "",
+            "inpTotal": "",
+            "outManager": "false",
+            "outAuto": "true",
+            "outReason": "\"\""
+          },
+          {
             "_id": "rule-over-role-limit",
             "inpPct": "",
             "inpRole": "",

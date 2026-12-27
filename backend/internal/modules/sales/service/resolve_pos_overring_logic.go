@@ -18,6 +18,8 @@ type posOverringPolicyResult struct {
 	RequiresManagerPin bool
 	RejectionReason    string
 	UsedLogic          bool
+	// Own is set when a rule the company published answered.
+	Own bool
 }
 
 // EvaluatePOSOverringPolicy runs pos.overring.policy via the logic engine (table/graph with JSON fallback).
@@ -56,7 +58,7 @@ func EvaluatePOSOverringPolicy(
 		return posOverringPolicyResult{UsedLogic: true, RequiresManagerPin: true}
 	}
 
-	out := posOverringPolicyResult{UsedLogic: true}
+	out := posOverringPolicyResult{UsedLogic: true, Own: r.Source.Own()}
 	if v, ok := r.Output["requires_manager_pin"].(bool); ok {
 		out.RequiresManagerPin = v
 	}

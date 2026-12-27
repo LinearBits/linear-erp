@@ -66,6 +66,22 @@
     }
   },
   {
+    "name": "cashier_cart_discount",
+    "label": "Cashier takes 80 off a cart",
+    "description": "Discounts typed on the cart or on a line, without a new price, need no PIN here: the role's own discount limit decides.",
+    "input": {
+      "amount": 80,
+      "cashier_role": "cashier",
+      "operation": "discount",
+      "void_pin_above_cashier": 500,
+      "void_pin_above_supervisor": 2000,
+      "price_override_pin_above": 100
+    },
+    "expected": {
+      "requires_manager_pin": false
+    }
+  },
+  {
     "name": "settings_raise_cashier_void_limit",
     "label": "Cashier voids 600, limit 1,000",
     "description": "With the cashier void limit raised to 1,000 in Settings → POS, a 600 void needs no PIN.",

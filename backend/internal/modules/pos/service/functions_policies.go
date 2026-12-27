@@ -6,6 +6,7 @@ import (
 	"github.com/LinearBits/linear-erp/internal/pkg/possettings"
 	"github.com/LinearBits/linear-erp/internal/platform/functions"
 	"github.com/LinearBits/linear-erp/internal/platform/plugincaps"
+	"github.com/LinearBits/linear-erp/internal/platform/tenant"
 )
 
 func registerPosPolicyFunctions(registry *functions.Registry, svc Service) {
@@ -28,7 +29,7 @@ func registerPosPolicyFunctions(registry *functions.Registry, svc Service) {
 		SaleTotal   float64 `json:"sale_total"`
 	},
 	) (any, error) {
-		result := svc.SalesPolicy().EvaluateDiscountApproval(ctx, req.DiscountPct, req.Role, req.SaleTotal)
+		result := svc.SalesPolicy().EvaluateDiscountApproval(withPreviewDiscountLimit(ctx, svc), req.DiscountPct, req.Role, req.SaleTotal)
 		return map[string]any{
 			"requires_manager": result.RequiresManager,
 			"auto_approve":     result.AutoApprove,
@@ -63,10 +64,14 @@ func registerPosPolicyFunctions(registry *functions.Registry, svc Service) {
 		PaymentMethod  string  `json:"payment_method"`
 		AmountReceived float64 `json:"amount_received"`
 		CustomerID     string  `json:"customer_id"`
+		// Channel is "web" for an online order; PaymentAmounts is what each
+		// payment method pays, net of change.
+		Channel        string             `json:"channel"`
+		PaymentAmounts map[string]float64 `json:"payment_amounts"`
 	},
 	) (any, error) {
 		result := svc.SalesPolicy().EvaluateCheckoutValidate(
-			ctx,
+			plugincaps.WithCheckoutPayments(ctx, plugincaps.CheckoutPayments{Channel: req.Channel, Amounts: req.PaymentAmounts}),
 			req.ItemCount,
 			req.CartTotal,
 			req.PaymentMethod,
@@ -102,12 +107,15 @@ func registerPosPolicyFunctions(registry *functions.Registry, svc Service) {
 		}, nil
 	}, functions.WithPermission("pos", plugincaps.ActionView), functions.WithReadOnly())
 	functions.RegisterTyped(registry, "evaluatePosSessionClosePolicy", func(ctx context.Context, req struct {
-		SessionID    string  `json:"session_id"`
-		CountedCash  float64 `json:"counted_cash"`
-		ExpectedCash float64 `json:"expected_cash"`
+		SessionID        string  `json:"session_id"`
+		CountedCash      float64 `json:"counted_cash"`
+		ExpectedCash     float64 `json:"expected_cash"`
+		RecountConfirmed bool    `json:"recount_confirmed"`
+		Forced           bool    `json:"forced"`
 	},
 	) (any, error) {
-		result := EvaluatePOSSessionClosePolicy(ctx, req.SessionID, req.CountedCash, req.ExpectedCash, previewPosSettings(ctx, svc))
+		result := EvaluatePOSSessionClosePolicy(ctx, req.SessionID, req.CountedCash, req.ExpectedCash, previewPosSettings(ctx, svc),
+			posSessionCloseAttempt{recountConfirmed: req.RecountConfirmed, forced: req.Forced})
 		return map[string]any{
 			"variance_action":  result.VarianceAction,
 			"require_recount":  result.RequireRecount,
@@ -127,4 +135,21 @@ func previewPosSettings(ctx context.Context, svc Service) posSettings {
 		}
 	}
 	return defaultPosSettings
+}
+
+// withPreviewDiscountLimit adds the limit the sale will hold the caller's
+// discount to. A limit that cannot be read is left out.
+func withPreviewDiscountLimit(ctx context.Context, svc Service) context.Context {
+	d, ok := svc.(*DefaultService)
+	if !ok || d.authz == nil {
+		return ctx
+	}
+	if tenant.IsTenantAdminRole(tenant.PolicyRole(tenant.EffectiveRole(ctx, ""))) {
+		return plugincaps.WithDiscountLimit(ctx, 100)
+	}
+	limits, err := d.authz.CheckPermissionWithLimits(plugincaps.WithSilentPermissionCheck(ctx), "sale", plugincaps.ActionCreate)
+	if err != nil {
+		return ctx
+	}
+	return plugincaps.WithDiscountLimit(ctx, limits.DiscountCap(previewPosSettings(ctx, svc).DiscountCap))
 }

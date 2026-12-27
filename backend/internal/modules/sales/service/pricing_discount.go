@@ -27,13 +27,17 @@ func percentDiscountedPrice(basePrice, discountPct float64) (float64, bool) {
 // roundDiscountedPrice rounds a percent-discounted unit price to the minor
 // units of the company currency (two decimals when the company cannot be read).
 func roundDiscountedPrice(ctx context.Context, repo plugincaps.CRUDPort, companyID string, price float64) float64 {
+	return money.Round(price, companyPriceDecimals(ctx, repo, companyID))
+}
+
+func companyPriceDecimals(ctx context.Context, repo plugincaps.CRUDPort, companyID string) int {
 	decimals := 2
 	if repo != nil && strings.TrimSpace(companyID) != "" {
 		if d, err := plugincaps.CompanyDecimals(ctx, companyCachingCRUD{repo}, companyID); err == nil {
 			decimals = d
 		}
 	}
-	return money.Round(price, decimals)
+	return decimals
 }
 
 func activeCustomerFilters(tenantID, companyID, customerID string) map[string]any {
