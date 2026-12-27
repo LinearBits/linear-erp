@@ -79,6 +79,15 @@ describe('ProductImportPage', () => {
     expect(keyOf(1)).not.toBe(keyOf(0));
   });
 
+  it('reads the Arabic names of a file Excel saved in the Windows code page', async () => {
+    paste('');
+    const bytes = [...new TextEncoder().encode('name\n'), 0xc3, 0xd1, 0xd2, 0x0a];
+    fireEvent.change(document.querySelector('input[type="file"]')!, {
+      target: { files: [new File([new Uint8Array(bytes)], 'products.csv')] },
+    });
+    await waitFor(() => expect(csv().value).toBe('name\nأرز\n'));
+  });
+
   it('waits for a large file, and tries a lost reply again under the same key', async () => {
     paste('name,sku\nMug,MUG');
     mocks.call.mockRejectedValueOnce(new ErpApiError('The connection dropped', 0));

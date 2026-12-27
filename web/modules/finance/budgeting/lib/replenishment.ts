@@ -136,7 +136,8 @@ interface DraftLine {
 
 export interface DraftGroup {
   readonly supplierId: string;
-  readonly items: readonly ReplenishmentItem[];
+  /** The warehouse the order is for; empty for none. */
+  readonly warehouseId: string;
   readonly lines: readonly DraftLine[];
   /** The longest lead time among the lines, for the order's expected day. */
   readonly leadTimeDays: number;
@@ -144,64 +145,71 @@ export interface DraftGroup {
 }
 
 /**
- * What to order of one product when several forecasts plan it. Forecasts for
- * single warehouses each plan their own stock, so their quantities add up; a
- * forecast for all warehouses plans the same stock again, so the order is the
- * larger of the two views, not their sum.
+ * What to order of one product when several forecasts plan it, by warehouse
+ * ('' for none). Two forecasts of one warehouse plan the same stock, so the
+ * larger stands; a forecast for all warehouses plans the warehouses' stock
+ * again, so only what it asks past theirs is ordered, for no warehouse.
  */
-function productQuantity(items: readonly ReplenishmentItem[]): number {
-  let everywhere = 0;
-  let byWarehouse = 0;
-  for (const item of items) {
-    if (item.warehouse_id) byWarehouse += item.suggested_quantity;
-    else everywhere = Math.max(everywhere, item.suggested_quantity);
-  }
-  return Math.max(everywhere, byWarehouse);
+function warehouseQuantities(items: readonly ReplenishmentItem[]): Map<string, number> {
+  const out = new Map<string, number>();
+  for (const item of items)
+    out.set(item.warehouse_id, Math.max(out.get(item.warehouse_id) ?? 0, item.suggested_quantity));
+  const everywhere = out.get('') ?? 0;
+  out.delete('');
+  const rest = everywhere - [...out.values()].reduce((sum, quantity) => sum + quantity, 0);
+  if (rest > 0) out.set('', rest);
+  return out;
 }
 
 /**
- * One draft purchase order per supplier for the picked items that have a
- * quantity to order and a usual supplier, one line per product (see
- * `productQuantity` for a product more than one forecast plans).
+ * One draft purchase order per supplier and warehouse for the picked items
+ * that have a quantity to order and a usual supplier, one line per product
+ * (see `warehouseQuantities`). The order names its warehouse, so the next plan
+ * counts it there.
  */
 export function draftGroups(
   items: readonly ReplenishmentItem[],
   picked: ReadonlySet<string>,
 ): DraftGroup[] {
-  const bySupplier = new Map<string, Map<string, ReplenishmentItem[]>>();
+  const products = new Map<string, ReplenishmentItem[]>();
   for (const item of items) {
     if (!picked.has(item.model_id) || !needsOrder(item) || !item.supplier_id) continue;
-    const products = bySupplier.get(item.supplier_id) ?? new Map<string, ReplenishmentItem[]>();
     products.set(item.product_id, [...(products.get(item.product_id) ?? []), item]);
-    bySupplier.set(item.supplier_id, products);
   }
-  return [...bySupplier.entries()]
-    .map(([supplierId, products]) => {
-      const planned = [...products.values()].sort((a, b) =>
-        (a[0]?.product_name ?? '').localeCompare(b[0]?.product_name ?? ''),
-      );
-      const lines = planned.flatMap((forecasts): DraftLine[] => {
-        const first = forecasts[0];
-        if (!first) return [];
-        return [
+  const planned = [...products.values()].sort((a, b) =>
+    (a[0]?.product_name ?? '').localeCompare(b[0]?.product_name ?? ''),
+  );
+  const groups = new Map<string, Omit<DraftGroup, 'value'>>();
+  for (const forecasts of planned) {
+    const first = forecasts[0];
+    if (!first) continue;
+    for (const [warehouseId, quantity] of warehouseQuantities(forecasts)) {
+      const key = `${first.supplier_id}|${warehouseId}`;
+      const group = groups.get(key);
+      groups.set(key, {
+        supplierId: first.supplier_id,
+        warehouseId,
+        lines: [
+          ...(group?.lines ?? []),
           {
             product_id: first.product_id,
             description: first.product_name,
-            quantity: productQuantity(forecasts),
+            quantity,
             unit_price: first.unit_cost,
           },
-        ];
+        ],
+        leadTimeDays: Math.max(group?.leadTimeDays ?? 0, first.lead_time_days),
       });
-      return {
-        supplierId,
-        items: planned.flat(),
-        lines,
-        leadTimeDays: Math.max(0, ...planned.flat().map((item) => item.lead_time_days)),
-        value:
-          Math.round(lines.reduce((sum, line) => sum + line.quantity * line.unit_price, 0) * 100) /
-          100,
-      };
-    })
+    }
+  }
+  return [...groups.values()]
+    .map((group) => ({
+      ...group,
+      value:
+        Math.round(
+          group.lines.reduce((sum, line) => sum + line.quantity * line.unit_price, 0) * 100,
+        ) / 100,
+    }))
     .sort((a, b) => b.value - a.value || a.supplierId.localeCompare(b.supplierId));
 }
 
@@ -244,7 +252,7 @@ export function itemWarnings(item: ReplenishmentItem): string[] {
   if (item.stale) out.push('The forecast has run out: retrain the model.');
   if (item.on_order > 0 && item.on_order_share < 1)
     out.push(
-      `Purchase orders name no warehouse: this forecast counts ${Math.round(item.on_order_share * 100)}% of what is on order, its share of the product’s forecast demand.`,
+      `Purchase orders that name no warehouse are shared: this forecast counts ${Math.round(item.on_order_share * 100)}% of them, its share of the product’s forecast demand.`,
     );
   return out;
 }
