@@ -4,6 +4,7 @@ import (
 	"context"
 	"math"
 	"testing"
+	"time"
 
 	"github.com/shopspring/decimal"
 
@@ -93,5 +94,27 @@ func TestPromotionDiscountSitsOnItsOwnLines(t *testing.T) {
 	}
 	if !decimal.NewFromFloat(got[1] + got[2] + got[3]).Equal(decimal.NewFromInt(47)) {
 		t.Fatalf("line discounts do not add up to the order discount: %v", got)
+	}
+}
+
+// A promotion that ended before an offline till synced still counts for the
+// sales it was rung up on, and for no later one.
+func TestAPromotionIsJudgedWhenAQueuedSaleWasRungUp(t *testing.T) {
+	ctx := tenant.WithScope(context.Background(), tenant.Scope{TenantID: "t1", CompanyID: "c1"})
+	repo := testutil.NewMockEntityRepository()
+	repo.Seed("Product", map[string]any{"id": "shoes", "tenant_id": "t1", "company_id": "c1", "price": 60.0})
+	repo.Seed("Promotion", map[string]any{
+		"id": "feet", "tenant_id": "t1", "company_id": "c1", "status": "active", "promotion_type": "percentage",
+		"applies_to": "all", "discount_value": 10, "ends_at": time.Now().AddDate(0, 0, -3).Format(time.RFC3339),
+	})
+	svc := &DefaultService{promos: newTestPromotionEngine(repo)}
+	for daysAgo, want := range map[int]float64{5: 6, 1: 0} {
+		at := time.Now().AddDate(0, 0, -daysAgo)
+		total, _, _, err := svc.verifySaleAppliedPromotions(withSoldAt(ctx, &at), crud.NewCRUDPort(repo), saleParams{
+			TenantID: "t1", CompanyID: "c1", Currency: "USD", AppliedPromos: []byte(`[{"promotion_id":"feet"}]`),
+		}, []types.SaleItem{{ProductID: "shoes", Quantity: 1, UnitPrice: 60}})
+		if total != want || (err == nil) != (want > 0) {
+			t.Fatalf("%d days ago: discount %v, %v; want %v", daysAgo, total, err, want)
+		}
 	}
 }
