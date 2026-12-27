@@ -15756,6 +15756,9 @@
         "case_number": {
           "type": "string"
         },
+        "category": {
+          "type": "string"
+        },
         "channel": {
           "type": "string"
         },
@@ -17215,6 +17218,9 @@
         },
         "assignee_profile_id": {
           "format": "uuid",
+          "type": "string"
+        },
+        "category": {
           "type": "string"
         },
         "channel": {

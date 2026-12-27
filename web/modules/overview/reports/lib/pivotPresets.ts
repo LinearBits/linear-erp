@@ -83,11 +83,11 @@ export const PIVOT_PRESETS: readonly PivotPreset[] = [
   ),
   pivot(
     'customers-tier',
-    'Customer spend by loyalty tier',
-    'Do your top tiers bring in the most?',
+    'Customers by loyalty tier',
+    'How are your customers spread across loyalty tiers?',
     'customers',
     'loyalty_tier',
-    { measure: 'sum:total_purchases', period: 'all' },
+    { period: 'all' },
   ),
   pivot(
     'stock-moves-warehouse',
