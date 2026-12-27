@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { ErpApiError } from '@erp-platform/api/http';
 import type { CatalogRuleSummary } from './automationCatalog';
-import { issueWords, missingSettings, refusalWords, type IssueNames } from './issueWords';
+import { issueWords, refusalWords, withMissingSettings, type IssueNames } from './issueWords';
 import type { CompanyDecisionTableSummary } from './logicStudio';
 import type { WorkflowNode, WorkflowNodeData } from './types';
 
@@ -175,11 +175,13 @@ describe('refusalWords', () => {
   });
 });
 
-describe('missingSettings', () => {
+describe('withMissingSettings', () => {
   it('words what the server does not see coming like the rest', () => {
     const approval = action('request_approval', { title: 'Approve it', approverType: 'role' });
-    const [missing] = missingSettings([approval], undefined);
+    const [missing] = withMissingSettings([], [approval], undefined);
     expect(missing).toMatchObject({ nodeId: 'n1', severity: 'warning' });
     expect(issueWords(missing!, approval, names)).toBe('“Role” is still empty. The step needs it.');
+    const told = [{ ...missing!, message: 'required input "approverRole" has no value' }];
+    expect(withMissingSettings(told, [approval], undefined)).toEqual(told);
   });
 });

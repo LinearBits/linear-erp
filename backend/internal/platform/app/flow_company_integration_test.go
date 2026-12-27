@@ -285,8 +285,8 @@ func (c *flowCompany) text(sql string, args ...any) string {
 }
 
 // offers fails unless a workflow on one of these record types, which only
-// workflows know of, is offered exactly the fields that its events carry. The
-// test has caused every kind of event of each by then.
+// workflows know of, can be published and is offered exactly the fields that
+// its events carry. The test has caused every kind of event of each by then.
 func (c *flowCompany) offers(types ...string) {
 	c.t.Helper()
 	always := []string{"id", "tenant_id", "company_id", "entity_type", "entity_name", "_actor_id",
@@ -305,5 +305,15 @@ func (c *flowCompany) offers(types ...string) {
 		if !slices.Equal(carried, offered) {
 			c.t.Errorf("%s: a workflow is offered %q and gets %q", entity, offered, carried)
 		}
+		input := func(name string, value any) map[string]any { return map[string]any{"name": name, "value": value} }
+		made := c.must("a workflow on "+entity, c.ask(http.MethodPost, c.first, c.automation("/workflows"), map[string]any{
+			"name": "On " + entity, "trigger": "erp_event",
+			"nodes": []map[string]any{
+				{"id": "start", "name": "It is new", "type": "receive-erp-event", "x": 80, "y": 160, "inputs": []map[string]any{input("eventName", "entity.created"), input("entityType", entity)}},
+				{"id": "task", "name": "Add a task", "type": "erp-create-entity", "x": 420, "y": 160, "inputs": []map[string]any{input("entityType", "Task"), input("data", map[string]any{"title": "Look at it"})}},
+			},
+			"edges": []map[string]any{{"id": "e1", "source": "start", "target": "task"}},
+		}), http.StatusCreated)
+		c.must("publish a workflow on "+entity, c.ask(http.MethodPost, c.first, c.automation("/workflows/"+fmt.Sprint(made.data["id"])+"/publish"), map[string]any{}), http.StatusOK)
 	}
 }

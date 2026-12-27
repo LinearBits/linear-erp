@@ -13,6 +13,7 @@ import (
 	wftypes "github.com/LinearBits/linear-erp/internal/modules/workflow/types"
 	apperr "github.com/LinearBits/linear-erp/internal/platform/errors"
 	"github.com/LinearBits/linear-erp/internal/platform/entitypolicy"
+	"github.com/LinearBits/linear-erp/internal/platform/recordfields"
 	"github.com/LinearBits/linear-erp/internal/platform/features"
 	"github.com/LinearBits/linear-erp/internal/platform/tenant"
 )
@@ -188,6 +189,11 @@ func entityModuleMap() map[string]string {
 			out[entitypolicy.NormalizeEntity(e.Type)] = e.Module
 		}
 	}
+	for _, a := range recordfields.Announced() {
+		if a.Module != "system" && a.Module != "auth" {
+			out[entitypolicy.NormalizeEntity(a.Type)] = a.Module
+		}
+	}
 	return out
 }
 
@@ -206,7 +212,7 @@ func moduleForEvent(eventName string) string {
 		return "support"
 	case "ticket":
 		return "tickets"
-	case "stock", "goods_receipt":
+	case "stock", "goods_receipt", "stock_count", "stock_transfer":
 		return "inventory"
 	case "payment", "bill", "invoice", "journal", "expense", "credit_note", "account", "fiscal_period":
 		return "finance"
@@ -293,9 +299,17 @@ func (s *Service) ValidateWorkflowDependencies(ctx context.Context, wf *wftypes.
 	for _, info := range erp.EntityTypes() {
 		entityByNorm[entitypolicy.NormalizeEntity(info.Type)] = info
 	}
+	// A workflow can start on these and do nothing else with one.
+	announced := make(map[string]erp.EntityTypeInfo)
+	for _, a := range recordfields.Announced() {
+		announced[entitypolicy.NormalizeEntity(a.Type)] = erp.EntityTypeInfo{Type: a.Type, Module: a.Module}
+	}
 	for _, ref := range deps.Entities {
 		norm := entitypolicy.NormalizeEntity(ref.Key)
 		info, ok := entityByNorm[norm]
+		if !ok && slices.ContainsFunc(deps.Events, func(ev EventRef) bool { return ev.NodeID == ref.NodeID }) {
+			info, ok = announced[norm]
+		}
 		if !ok {
 			issues = append(issues, wftypes.GraphIssue{
 				NodeID:   ref.NodeID,

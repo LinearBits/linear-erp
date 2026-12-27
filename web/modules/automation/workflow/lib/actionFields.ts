@@ -38,10 +38,7 @@ export function shownFields(
   });
 }
 
-/**
- * Settings a step needs because of what else is chosen in it, by step. The
- * server only notices them when the step runs.
- */
+/** Settings a step needs because of what else is chosen in it, by step. */
 export function unfinishedSettings(
   nodes: readonly WorkflowNode[],
   lifecycles: Lifecycles,

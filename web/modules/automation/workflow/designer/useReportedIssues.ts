@@ -1,7 +1,7 @@
 import { useCallback, useMemo, useState, type RefObject } from 'react';
 import { useModuleTitle } from '@erp/components/registryContext';
 import { useAutomationCatalog } from '../lib/automationCatalog';
-import { issueWords, missingSettings } from '../lib/issueWords';
+import { issueWords, withMissingSettings } from '../lib/issueWords';
 import type { WorkflowGraph, WorkflowNode } from '../lib/types';
 import type { WorkflowIssue } from '../lib/workflowApi';
 
@@ -38,14 +38,14 @@ export function useReportedIssues(
     (found?: readonly WorkflowIssue[]): number => {
       const { nodes } = graphRef.current;
       setReported((known) => ({ issues: found ?? known.issues, nodes }));
-      return (found ?? reported.issues).length + missingSettings(nodes, catalog).length;
+      return withMissingSettings(found ?? reported.issues, nodes, catalog).length;
     },
     [catalog, graphRef, reported.issues],
   );
 
   const issues = useMemo(
     () =>
-      [...reported.issues, ...missingSettings(reported.nodes, catalog)].map((issue) =>
+      withMissingSettings(reported.issues, reported.nodes, catalog).map((issue) =>
         tell(issue, reported.nodes),
       ),
     [catalog, reported, tell],

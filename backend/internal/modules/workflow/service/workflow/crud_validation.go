@@ -45,6 +45,24 @@ func (s *Service) definitionWarnings(ctx context.Context, wf *wftypes.Workflow) 
 	return s.GraphWarnings(ctx, wf.Nodes, wf.Edges)
 }
 
+// StepsThatCannotWork returns what in a workflow fails its step in every run: a
+// setting it needs that is empty, or a text that cannot be read. A draft may be
+// saved with them, and a version with one may not go live.
+func (s *Service) StepsThatCannotWork(ctx context.Context, wf *wftypes.Workflow) ([]wftypes.GraphIssue, error) {
+	found, err := s.definitionWarnings(ctx, wf)
+	if err != nil {
+		return nil, err
+	}
+	var stuck []wftypes.GraphIssue
+	for _, issue := range found {
+		if issue.Code == wftypes.IssueMissingRequiredInput || issue.Code == wftypes.IssueInvalidExpression {
+			issue.Severity = wftypes.IssueSeverityError
+			stuck = append(stuck, issue)
+		}
+	}
+	return stuck, nil
+}
+
 // invalidDefinition reports cause as a validation failure carrying one issue.
 // A cause that is already a client error keeps its own status and details.
 func invalidDefinition(cause error, issue wftypes.GraphIssue) error {

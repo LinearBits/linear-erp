@@ -179,6 +179,7 @@ func (v *graphValidator) checkNodes() {
 		v.checkDecisionTableNode(step, configured, delivered[step.ID])
 		v.checkBusinessRuleNode(step, configured)
 		v.checkRequiredInputs(step, nodeType, settings.PerItem, configured, delivered[step.ID])
+		v.checkUnfinished(step, configured, delivered[step.ID])
 		v.checkPlannedWait(step, configured)
 	}
 }
@@ -437,12 +438,40 @@ func (v *graphValidator) checkRequiredInputs(step wftypes.Node, nodeType nodes.N
 		if !def.Required || set || metaTableID || delivered[def.Name] || hasOpaqueInput(step, def.Name) || (perItem && def.Name == "item") {
 			continue
 		}
-		v.report(wftypes.GraphIssue{
-			NodeID: step.ID, Field: def.Name,
-			Code: wftypes.IssueMissingRequiredInput, Severity: wftypes.IssueSeverityWarning,
-			Message: fmt.Sprintf("required input %q has no value and nothing is connected to it", def.Name),
-			Params:  map[string]any{"input": def.Name},
-		})
+		v.missing(step, def.Name)
+	}
+}
+
+func (v *graphValidator) missing(step wftypes.Node, input string) {
+	v.report(wftypes.GraphIssue{
+		NodeID: step.ID, Field: input,
+		Code: wftypes.IssueMissingRequiredInput, Severity: wftypes.IssueSeverityWarning,
+		Message: fmt.Sprintf("required input %q has no value and nothing is connected to it", input),
+		Params:  map[string]any{"input": input},
+	})
+}
+
+// checkUnfinished warns of a setting that is needed only because of what else
+// is chosen in the step, such as the role that decides an approval.
+func (v *graphValidator) checkUnfinished(step wftypes.Node, configured map[string]any, delivered map[string]bool) {
+	instance, _ := nodes.Default.Create(step.Type)
+	checker, ok := instance.(nodes.UnfinishedChecker)
+	if !ok {
+		return
+	}
+	settings := nodes.Settings{Known: make(map[string]string, len(configured)), Later: make(map[string]bool, len(delivered))}
+	for _, p := range step.Inputs {
+		if value, set := configured[p.Name]; set && !expressions.HasTemplate(value) {
+			settings.Known[p.Name] = nodes.CoerceString(value)
+		} else {
+			settings.Later[p.Name] = set || hasOpaqueInput(step, p.Name)
+		}
+	}
+	for name := range delivered {
+		settings.Later[name] = true
+	}
+	for _, name := range checker.Unfinished(settings) {
+		v.missing(step, name)
 	}
 }
 

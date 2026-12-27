@@ -149,14 +149,19 @@ export function refusalWords(err: unknown, fallback: string, names: IssueNames):
   return first ? `${fallback} ${issueWords(first, undefined, names)}` : errorMessage(err, fallback);
 }
 
-/** The problems the server does not see coming, worded as it words its own. */
-export const missingSettings = (
+/** What the server found, and the empty settings it does not know of, worded as it words its own. */
+export const withMissingSettings = (
+  found: readonly WorkflowIssue[],
   nodes: readonly WorkflowNode[],
   catalog: Pick<AutomationCatalog, 'actions'> | undefined,
-): WorkflowIssue[] =>
-  unfinishedSettings(nodes, catalog?.actions).map((missing) => ({
-    ...missing,
-    severity: 'warning',
-    code: MISSING,
-    message: '',
-  }));
+): readonly WorkflowIssue[] => [
+  ...found,
+  ...unfinishedSettings(nodes, catalog?.actions)
+    .filter(
+      ({ nodeId, field }) =>
+        !found.some(
+          (issue) => issue.code === MISSING && issue.nodeId === nodeId && issue.field === field,
+        ),
+    )
+    .map((missing) => ({ ...missing, severity: 'warning', code: MISSING, message: '' }) as const),
+];

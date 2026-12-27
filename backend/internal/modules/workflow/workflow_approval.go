@@ -55,21 +55,22 @@ func (s *Service) submitWorkflow(ctx context.Context, id, summary string, versio
 }
 
 // mayRun refuses a workflow with a step that cannot work: a mistake in its
-// graph, or something it needs that is missing now (an app that is off, a
-// table that is gone).
+// graph, a setting that is still empty, or something it needs that is missing
+// now (an app that is off, a table that is gone).
 func (s *Service) mayRun(ctx context.Context, wf *wftypes.Workflow) error {
-	if err := s.workflowSvc().ValidateWorkflowDefinition(ctx, wf); err != nil {
+	stuck, err := s.workflowSvc().StepsThatCannotWork(ctx, wf)
+	if err != nil {
 		return err
 	}
-	missing := s.ValidateWorkflowDependencies(ctx, wf)
-	if len(missing) == 0 {
+	stuck = append(stuck, s.ValidateWorkflowDependencies(ctx, wf)...)
+	if len(stuck) == 0 {
 		return nil
 	}
-	msg := missing[0].Message
-	if len(missing) > 1 {
-		msg = fmt.Sprintf("%s (and %d more problems)", msg, len(missing)-1)
+	msg := stuck[0].Message
+	if len(stuck) > 1 {
+		msg = fmt.Sprintf("%s (and %d more problems)", msg, len(stuck)-1)
 	}
-	return workflowsvc.ValidationFailed(msg, missing)
+	return workflowsvc.ValidationFailed(msg, stuck)
 }
 
 // PublishWorkflow validates the draft workflow (graph + live module, rule,
