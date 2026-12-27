@@ -285,6 +285,8 @@ export const API_ROUTES: readonly (readonly [method: string, path: string])[] = 
   ['GET', '/api/v1/workflow/tenants/{tenantId}/logic/places'],
   ['GET', '/api/v1/workflow/tenants/{tenantId}/logic/revisions/pending'],
   ['GET', '/api/v1/workflow/tenants/{tenantId}/logic/templates'],
+  ['DELETE', '/api/v1/workflow/tenants/{tenantId}/logic/templates/{templateId}'],
+  ['PATCH', '/api/v1/workflow/tenants/{tenantId}/logic/templates/{templateId}'],
   ['POST', '/api/v1/workflow/tenants/{tenantId}/logic/templates/{templateId}/fork-tenant'],
   ['POST', '/api/v1/workflow/tenants/{tenantId}/logic/templates/{templateId}/install'],
   ['GET', '/api/v1/workflow/tenants/{tenantId}/logic/tenant-templates'],

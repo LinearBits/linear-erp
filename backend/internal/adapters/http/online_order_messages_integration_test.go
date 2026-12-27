@@ -71,7 +71,12 @@ func TestOnlineOrderGuestIsEmailedAndTexted(t *testing.T) {
 	body["minutes"] = 25
 	r.do("acceptOnlineOrder", body)
 	cairo, _ := time.LoadLocation("Africa/Cairo")
-	ready := r.now.Add(25 * time.Minute).In(cairo).Format("15:04")
+	now := r.now.In(cairo)
+	readyAt := now.Add(25 * time.Minute)
+	ready := readyAt.Format("15:04")
+	if readyAt.Day() != now.Day() {
+		ready = readyAt.Format("Mon 2 Jan, 15:04")
+	}
 	accepted := "Your order " + order.number + " is accepted"
 	r.wantMails("nour@example.com", received, accepted)
 	if m := r.box.To("nour@example.com")[1]; !strings.Contains(m.Text, "Ready about") || !strings.Contains(m.Text, ready) || !strings.Contains(m.Text, link) {

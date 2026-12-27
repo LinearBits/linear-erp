@@ -14158,6 +14158,9 @@
         "delivery_number": {
           "type": "string"
         },
+        "delivery_zone": {
+          "type": "string"
+        },
         "dispatched_at": {
           "format": "date-time",
           "type": "string"
@@ -14259,6 +14262,9 @@
         },
         "delivery_date": {
           "format": "date-time",
+          "type": "string"
+        },
+        "delivery_zone": {
           "type": "string"
         },
         "deposit_amount": {
@@ -19439,6 +19445,9 @@
         },
         "max_retries": {
           "type": "integer"
+        },
+        "name": {
+          "type": "string"
         },
         "secret": {
           "type": "string"
