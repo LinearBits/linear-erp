@@ -79,9 +79,10 @@ type Service struct {
 	providers     map[string]Provider
 	providerOrder []string
 
-	mu            sync.RWMutex
-	settlers      map[string]Settler
-	refundJobDone func(context.Context, RefundJob, Refunded) error
+	mu                 sync.RWMutex
+	settlers           map[string]Settler
+	refundJobDone      func(context.Context, RefundJob, Refunded) error
+	refundJobGivenBack func(context.Context, RefundJob) (bool, error)
 }
 
 // New returns the service. The first provider is the one a company gets when
