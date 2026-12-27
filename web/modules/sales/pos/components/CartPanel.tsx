@@ -395,7 +395,7 @@ export function CartPanel({
         {onGiftCard && giftCardBlocked && (
           <p className={cn(chromeText.xs, 'm-0 text-ink3')}>{giftCardBlocked}</p>
         )}
-        <div role="group" aria-label="Order actions" className="flex gap-1.5">
+        <div role="group" aria-label="Order actions" className="flex flex-wrap gap-1.5">
           <OrderAction
             label="Discount"
             icon={<PercentIcon aria-hidden="true" className="size-4" />}
