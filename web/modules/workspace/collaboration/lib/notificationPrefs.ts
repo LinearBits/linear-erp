@@ -87,7 +87,7 @@ export const NOTIFICATION_CATEGORIES: readonly NotificationCategory[] = [
       {
         id: 'ticket_assigned',
         label: 'Tickets given to you',
-        description: 'When a ticket or a case is assigned to you.',
+        description: 'When a ticket or a case is assigned to you, or escalated to your role.',
         typeIds: ['ticket_assigned'],
       },
       {

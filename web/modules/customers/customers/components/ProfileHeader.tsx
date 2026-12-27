@@ -25,13 +25,15 @@ const CONTACT_LINK = cn(
   'inline-flex min-h-8 items-center gap-1 rounded border border-edge bg-panel px-2 py-1 text-ink2 hover:text-ink',
 );
 
-/** Who the customer is: monogram, name, status, since when, and how to reach them. */
+/** Who the customer is: monogram, name, status, since when, their last purchase, and how to reach them. */
 export function CustomerBand({
   name,
   record,
+  lastBought,
 }: {
   readonly name: string;
   readonly record: ErpRecord;
+  readonly lastBought: string | undefined;
 }) {
   const email = text(record['email']);
   const phone = text(record['phone']);
@@ -55,10 +57,10 @@ export function CustomerBand({
         </p>
         <p className={cn(chromeText.xs, 'mt-0.5 text-ink3')}>
           Customer since <DateText value={record['created_at']} />
-          {text(record['last_purchase_date']) && (
+          {lastBought && (
             <>
               {' · last bought '}
-              <DateText value={record['last_purchase_date']} />
+              <DateText value={lastBought} />
             </>
           )}
         </p>

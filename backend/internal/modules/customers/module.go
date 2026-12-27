@@ -41,7 +41,7 @@ func NewModule(deps pluginkit.ServiceDeps, svc service.Service) *CustomersModule
 		merger:   service.NewMerger(deps, repository.NewRepository(deps.DB), svc),
 		asked:    service.NewEnquiries(deps, repository.NewRepository(deps.DB)),
 		segments: segments,
-		mailings: service.NewCampaigns(deps, repository.NewRepository(deps.DB), segments, svc),
+		mailings: service.NewCampaigns(deps, repository.NewRepository(deps.DB), segments),
 		page:     customerpage.New(deps),
 	}
 }

@@ -11,6 +11,8 @@ func TestDunningNoticeSaysWhatWasDecided(t *testing.T) {
 	company := mailqueue.Company{Name: "Corner Gym", Email: "desk@gym.test"}
 	unpaid := []unpaidInvoice{{number: "INV-7", due: day("2026-12-01"), left: "USD 49.00"}}
 	graced := dunningPolicyResult{usedLogic: true, action: dunningSuspend, graceDays: 7, hasGrace: true, notifyCustomer: true, reason: "We have waited a week"}
+	resumed := graced
+	resumed.resumeWhenPaid = true
 	for name, tc := range map[string]struct {
 		notice  dunningNotice
 		subject string
@@ -48,6 +50,11 @@ func TestDunningNoticeSaysWhatWasDecided(t *testing.T) {
 			notice:  dunningNotice{answer: graced, status: subscriptionStatusPaused, until: day("2026-12-08")},
 			subject: "Gold SUB-1 is paused",
 			says:    []string{"Your subscription is paused. It can start again once your payment reaches us.", "We have waited a week"},
+		},
+		"paused until it is paid": {
+			notice:  dunningNotice{answer: resumed, status: subscriptionStatusPaused, until: day("2026-12-08")},
+			subject: "Gold SUB-1 is paused",
+			says:    []string{"Your subscription is paused. It starts again once your payment reaches us."},
 		},
 		"cancelled, with a code for a reason": {
 			notice:  dunningNotice{answer: answered(dunningCancel, "overdue_30_days", true), status: subscriptionStatusCancelled, until: day("2026-12-01")},

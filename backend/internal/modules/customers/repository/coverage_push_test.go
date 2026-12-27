@@ -123,17 +123,8 @@ func TestPostgresRepository_ErrorPaths(t *testing.T) {
 	if _, err := repo.FindTransactionByReference(ctx, "tenant-test", "company-test", "order", "r1"); err == nil {
 		t.Fatal("expected FindTransactionByReference error")
 	}
-	if err := repo.CreateInteraction(ctx, &customertypes.CustomerInteraction{
-		ID: "i1", TenantID: "tenant-test", CompanyID: "company-test",
-		EntityType: "customer", EntityID: "c1", Channel: "call",
-	}); err == nil {
-		t.Fatal("expected CreateInteraction error")
-	}
 	if _, err := repo.ListInteractions(ctx, "tenant-test", "company-test", "customer", "c1", store.QueryOptions{}); err == nil {
 		t.Fatal("expected ListInteractions error")
-	}
-	if err := repo.DeleteInteraction(ctx, "tenant-test", "company-test", "i1"); err == nil {
-		t.Fatal("expected DeleteInteraction error")
 	}
 	if err := repo.BulkCreate(ctx, nil); err != nil {
 		t.Fatalf("BulkCreate empty: %v", err)
@@ -174,17 +165,4 @@ func TestPostgresRepository_AcquireCreditIdempotencyLock_ExecPath(t *testing.T) 
 	ctx := testutil.AdminContext(t)
 	repo := NewRepository(&queryStubPool{})
 	_ = repo.AcquireCreditIdempotencyLock(ctx, "tenant-test", "company-test", "order", "r1")
-}
-
-func TestPostgresRepository_CreateInteraction_GeneratesID(t *testing.T) {
-	ctx := testutil.AdminContext(t)
-	repo := NewRepository(&queryStubPool{})
-	i := &customertypes.CustomerInteraction{
-		TenantID: "tenant-test", CompanyID: "company-test",
-		EntityType: "customer", EntityID: "c1", Channel: "note",
-	}
-	_ = repo.CreateInteraction(ctx, i)
-	if i.ID == "" {
-		t.Fatal("expected generated id")
-	}
 }

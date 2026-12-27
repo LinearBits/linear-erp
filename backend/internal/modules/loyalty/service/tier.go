@@ -7,18 +7,13 @@ import (
 	"strings"
 
 	"github.com/LinearBits/linear-erp/internal/pkg/conv"
-	"github.com/LinearBits/linear-erp/internal/platform/crud"
 	"github.com/LinearBits/linear-erp/internal/platform/logging"
 	"github.com/LinearBits/linear-erp/internal/platform/logicengine/runner"
 	"github.com/LinearBits/linear-erp/internal/platform/membershiprule"
 	"github.com/LinearBits/linear-erp/internal/platform/pagination"
-	"github.com/LinearBits/linear-erp/internal/platform/rulehooks"
 )
 
-const (
-	entityLoyaltyAccount = "LoyaltyAccount"
-	entityMembershipTier = "MembershipTier"
-)
+const entityMembershipTier = "MembershipTier"
 
 // ruledTier is the tier the company's own points rule moves a customer to, and
 // "" when they stay. A tier the rule does not know was given by hand: it stays
@@ -55,10 +50,6 @@ func (s *DefaultService) MoveToTier(ctx context.Context, tenantID, customerID, t
 		if err != nil || strings.EqualFold(strings.TrimSpace(account.Tier), name) {
 			return err
 		}
-		before, err := s.Get(ctx, account.ID)
-		if err != nil {
-			return err
-		}
 		changed := map[string]any{"tier": name, "tier_id": nil}
 		if tierID != "" {
 			changed["tier_id"] = tierID
@@ -66,10 +57,7 @@ func (s *DefaultService) MoveToTier(ctx context.Context, tenantID, customerID, t
 		if err := publishTierChange(ctx, s.CompositeService, account.ID, changed); err != nil {
 			return err
 		}
-		if err := s.repo.SetTier(ctx, resolved.TenantID, resolved.CompanyID, customerID, name, tierID); err != nil {
-			return err
-		}
-		return crud.PublishUpdated(rulehooks.Settled(ctx), entityLoyaltyAccount, account.ID, before, changed)
+		return s.repo.SetTier(ctx, resolved.TenantID, resolved.CompanyID, customerID, name, tierID)
 	})
 	if err != nil {
 		return logLoyaltyInfraError(ctx, "loyalty.tier_move_failed", "move_to_tier", "save_tier", err,

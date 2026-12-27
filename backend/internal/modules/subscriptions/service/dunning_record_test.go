@@ -54,6 +54,17 @@ func TestDunningRecordWritesOnlyAboutSomethingNew(t *testing.T) {
 	}
 }
 
+// Only a subscription the rule paused waits to be started again.
+func TestDunningRecordResumesOnlyWhatIsPaused(t *testing.T) {
+	answer := answered(dunningSuspend, "", false)
+	answer.resumeWhenPaid = true
+	for status, want := range map[string]bool{subscriptionStatusActive: false, subscriptionStatusPaused: true} {
+		if next, _ := (dunningRecord{}).next(answer, status, day("2026-12-02")); next.ResumeWhenPaid != want {
+			t.Errorf("%s: the record is %+v, want resume_when_paid %v", status, next, want)
+		}
+	}
+}
+
 // What could not be told stays on the record until something else is told.
 func TestDunningRecordKeepsWhyNobodyWasTold(t *testing.T) {
 	first, _ := dunningRecord{}.about(day("2026-12-01")).next(answered(dunningRetry, "", false), "active", day("2026-12-02"))

@@ -149,6 +149,12 @@ describe('pivot period and measure', () => {
       aggregate: 'count',
       field: null,
     });
+    // Nothing keeps what a customer bought on their card: a pivot saved while
+    // that was offered counts the customers.
+    expect(parseMeasure('sum:total_purchases', pivotEntity('customers')!)).toEqual({
+      aggregate: 'count',
+      field: null,
+    });
     expect(measureToken({ aggregate: 'avg', field: 'tax' })).toBe('avg:tax');
     expect(measureLabel({ aggregate: 'sum', field: 'total' }, sales)).toBe('Total sale value');
     expect(measureLabel({ aggregate: 'count', field: null }, sales)).toBe('Number of till sales');

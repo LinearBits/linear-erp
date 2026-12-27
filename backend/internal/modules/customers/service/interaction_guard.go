@@ -30,9 +30,11 @@ var (
 	interactionDirections = map[string]struct{}{
 		"inbound": {}, "outbound": {}, "internal": {},
 	}
-	interactionEntities = map[string]struct{}{
-		"customer": {}, "employee": {}, "supplier": {},
+	// interactionEntities are the records an interaction can be about.
+	interactionEntities = map[string]string{
+		"customer": customerEntity, "employee": "Employee", "supplier": "Vendor",
 	}
+	errInteractionEntity = apperr.Validation("entity_type must be customer, employee, or supplier")
 )
 
 func newInteractionService(deps pluginkit.ServiceDeps) *crud.BaseService[types.CustomerInteraction] {
@@ -57,7 +59,7 @@ func normalizeInteractionCreate(ctx context.Context, data map[string]any) error 
 	}
 	entityType := strings.ToLower(strings.TrimSpace(conv.AsString(data["entity_type"])))
 	if _, ok := interactionEntities[entityType]; !ok {
-		return apperr.Validation("entity_type must be customer, employee, or supplier")
+		return errInteractionEntity
 	}
 	data["entity_type"] = entityType
 	if strings.TrimSpace(conv.AsString(data["entity_id"])) == "" {
@@ -108,15 +110,29 @@ func interactionResource(entityType string) string {
 	return ""
 }
 
-func (s *DefaultService) requireInteractionAccess(ctx context.Context, entityType, action string) error {
-	resource := interactionResource(entityType)
-	if resource == "" {
-		return nil
+// requireInteractionAccess lets the caller read the notes about a record they
+// may open, and add to those about one they may change.
+func (s *DefaultService) requireInteractionAccess(ctx context.Context, entityType, id, action string) error {
+	entity, known := interactionEntities[strings.ToLower(strings.TrimSpace(entityType))]
+	if !known {
+		return errInteractionEntity
 	}
 	if s.authz == nil {
-		return apperr.Forbidden("notes about employees and suppliers need their permissions")
+		return apperr.Forbidden("authorization is not available")
 	}
-	return s.authz.CheckPermission(ctx, resource, action)
+	if resource := interactionResource(entityType); resource != "" {
+		if err := s.authz.CheckPermission(ctx, resource, action); err != nil {
+			return err
+		}
+	}
+	row, err := s.records.Open(ctx, entity, id)
+	if err != nil {
+		return err
+	}
+	if !s.records.InScopeFor(ctx, entity, row, action) {
+		return apperr.Forbidden("your role lets you see this record but not change it")
+	}
+	return nil
 }
 
 // userDisplayName is the signed-in user's name for "logged by", when the

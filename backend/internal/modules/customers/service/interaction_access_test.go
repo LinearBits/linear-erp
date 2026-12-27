@@ -2,11 +2,14 @@ package service
 
 import (
 	"context"
+	"strings"
 	"testing"
 
 	"github.com/LinearBits/linear-erp/internal/modules/customers/types"
+	"github.com/LinearBits/linear-erp/internal/platform/entitypolicy"
 	apperr "github.com/LinearBits/linear-erp/internal/platform/errors"
 	"github.com/LinearBits/linear-erp/internal/platform/plugincaps"
+	"github.com/LinearBits/linear-erp/internal/platform/pluginkit"
 	"github.com/LinearBits/linear-erp/internal/testutil"
 	"github.com/LinearBits/linear-erp/internal/testutil/authztest"
 )
@@ -15,10 +18,28 @@ import (
 type onlyCustomers struct{ authztest.DenyAll }
 
 func (onlyCustomers) CheckPermission(_ context.Context, resource, _ string) error {
-	if resource == "customer" {
+	if strings.EqualFold(resource, "customer") {
 		return nil
 	}
 	return apperr.Forbidden("no " + resource + " permission")
+}
+
+// PassesDataScope reaches the customers of every branch but the south one.
+func (onlyCustomers) PassesDataScope(_ context.Context, _ string, row map[string]any) bool {
+	return row["branch_id"] != "south"
+}
+
+// notesDeps are the dependencies of a service that keeps notes about the given
+// customers for a caller of authz.
+func notesDeps(repo *testutil.MockEntityRepository, authz plugincaps.AuthorizationPort, customers ...map[string]any) pluginkit.ServiceDeps {
+	entitypolicy.RegisterEntitySupport("Customer", entitypolicy.SupportImplemented)
+	for _, c := range customers {
+		c["tenant_id"], c["company_id"] = "tenant-test", "company-test"
+	}
+	repo.Seed("Customer", customers...)
+	deps := customersPushDeps(repo)
+	deps.Registry.Register(plugincaps.CapAuthorization, authz)
+	return deps
 }
 
 type namedUsers struct{ plugincaps.UserLookupPort }
@@ -32,8 +53,7 @@ func (namedUsers) FindByID(_ context.Context, id string) (map[string]any, error)
 func TestInteractions_SignedByTheUserAndGatedByEntity(t *testing.T) {
 	ctx := testutil.AdminContext(t)
 	repo := testutil.NewMockEntityRepository()
-	deps := customersPushDeps(repo)
-	deps.Registry.Register(plugincaps.CapAuthorization, onlyCustomers{})
+	deps := notesDeps(repo, onlyCustomers{}, map[string]any{"id": "cust-1", "branch_id": "north"}, map[string]any{"id": "cust-2", "branch_id": "south"})
 	deps.Registry.Register(plugincaps.CapUserLookup, namedUsers{})
 	svc := NewService(deps)
 
@@ -48,6 +68,17 @@ func TestInteractions_SignedByTheUserAndGatedByEntity(t *testing.T) {
 		if _, err := svc.ListInteractions(ctx, types.ListInteractionsRequest{EntityType: entityType, EntityID: "x-1"}); !apperr.IsForbidden(err) {
 			t.Fatalf("list %s notes: %v, want forbidden", entityType, err)
 		}
+	}
+	for _, id := range []string{"cust-2", "missing"} {
+		if _, err := svc.LogInteraction(ctx, types.LogInteractionRequest{EntityType: "customer", EntityID: id, Body: "note"}); !apperr.IsNotFound(err) {
+			t.Fatalf("log a note about customer %s: %v, want not found", id, err)
+		}
+		if _, err := svc.ListInteractions(ctx, types.ListInteractionsRequest{EntityType: "customer", EntityID: id}); !apperr.IsNotFound(err) {
+			t.Fatalf("list the notes about customer %s: %v, want not found", id, err)
+		}
+	}
+	if stored, _ := repo.Count(ctx, "CustomerInteraction", nil); stored != 1 {
+		t.Fatalf("%d notes are stored, want the one about the customer in reach", stored)
 	}
 	if _, err := svc.ListInteractions(ctx, types.ListInteractionsRequest{}); err == nil {
 		t.Fatal("listing every entity's notes at once was allowed")

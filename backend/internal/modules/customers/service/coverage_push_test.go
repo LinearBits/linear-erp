@@ -13,6 +13,7 @@ import (
 	"github.com/LinearBits/linear-erp/internal/platform/pluginkit"
 	"github.com/LinearBits/linear-erp/internal/platform/store"
 	"github.com/LinearBits/linear-erp/internal/testutil"
+	"github.com/LinearBits/linear-erp/internal/testutil/authztest"
 	"github.com/LinearBits/linear-erp/internal/testutil/depstest"
 )
 
@@ -36,7 +37,7 @@ func TestDefaultService_InteractionFlows(t *testing.T) {
 		"id": "int-2", "tenant_id": "tenant-test", "company_id": "company-test",
 		"entity_type": "customer", "entity_id": "other", "channel": "email",
 	})
-	svc := NewService(customersPushDeps(repo))
+	svc := NewService(notesDeps(repo, authztest.RealAuthorizationPort(), map[string]any{"id": "cust-1"}))
 
 	if _, err := svc.LogInteraction(ctx, types.LogInteractionRequest{}); err == nil {
 		t.Fatal("expected validation error")

@@ -80,6 +80,9 @@ func (n dunningNotice) outcome() string {
 	case subscriptionStatusCancelled:
 		return "Your subscription is cancelled. What is listed below is still to be paid."
 	case subscriptionStatusPaused:
+		if n.answer.resumeWhenPaid {
+			return "Your subscription is paused. It starts again once your payment reaches us."
+		}
 		return "Your subscription is paused. It can start again once your payment reaches us."
 	case subscriptionStatusOver:
 		return "Your subscription is not renewed until your payment reaches us."

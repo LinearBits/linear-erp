@@ -13,6 +13,7 @@ import (
 	"github.com/LinearBits/linear-erp/internal/platform/crud"
 	"github.com/LinearBits/linear-erp/internal/platform/db"
 	"github.com/LinearBits/linear-erp/internal/platform/docnumber"
+	"github.com/LinearBits/linear-erp/internal/platform/entityaccess"
 	apperr "github.com/LinearBits/linear-erp/internal/platform/errors"
 	"github.com/LinearBits/linear-erp/internal/platform/journalpost"
 	"github.com/LinearBits/linear-erp/internal/platform/logging"
@@ -43,6 +44,7 @@ type DefaultService struct {
 	authz        plugincaps.AuthorizationPort
 	financePost  plugincaps.FinancePostPort
 	crud         plugincaps.CRUDPort
+	records      *entityaccess.Service
 	publish      eventPublisher
 	registry     pluginkit.ServiceRegistry
 }
@@ -161,6 +163,7 @@ func newService(deps pluginkit.ServiceDeps, custRepo customerStore) *DefaultServ
 		authz:        pluginkit.AuthorizationFromRegistry(deps.Registry),
 		financePost:  journalpost.DeferringPost(deps.Registry, deps.Outbox),
 		crud:         deps.CRUD,
+		records:      entityaccess.FromDeps(deps),
 		publish:      cs,
 		registry:     deps.Registry,
 	}
@@ -302,7 +305,7 @@ func (s *DefaultService) LogInteraction(ctx context.Context, req types.LogIntera
 	if req.EntityType == "" || req.EntityID == "" {
 		return nil, apperr.Validation("entity_type and entity_id are required")
 	}
-	if err := s.requireInteractionAccess(ctx, req.EntityType, plugincaps.ActionEdit); err != nil {
+	if err := s.requireInteractionAccess(ctx, req.EntityType, req.EntityID, plugincaps.ActionEdit); err != nil {
 		return nil, err
 	}
 	metadata := req.Metadata
@@ -370,7 +373,7 @@ func (s *DefaultService) ListInteractions(
 	if strings.TrimSpace(req.EntityType) == "" || strings.TrimSpace(req.EntityID) == "" {
 		return nil, apperr.Validation("entity_type and entity_id are required")
 	}
-	if err := s.requireInteractionAccess(ctx, req.EntityType, plugincaps.ActionView); err != nil {
+	if err := s.requireInteractionAccess(ctx, req.EntityType, req.EntityID, plugincaps.ActionView); err != nil {
 		return nil, err
 	}
 	filters := map[string]any{

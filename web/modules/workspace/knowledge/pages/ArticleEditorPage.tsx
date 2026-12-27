@@ -266,12 +266,19 @@ function ArticleEditor({
       invalidateErpResources('entity:Document:');
       invalidateErpResources('entity:DocumentVersion:');
       setSummary('');
-      toast.push(
-        kept
-          ? 'Saved. The earlier text is in the version history.'
-          : 'Saved, but the earlier version could not be kept.',
-        kept ? 'success' : 'error',
-      );
+      const reviewedAgain =
+        text(current, 'approval_status') === 'approved' &&
+        text(next, 'approval_status') === 'pending_review';
+      if (!kept) {
+        toast.push('Saved, but the earlier version could not be kept.', 'error');
+      } else if (reviewedAgain) {
+        toast.push(
+          'Saved. The article stays published while its new text waits for a review.',
+          'success',
+        );
+      } else {
+        toast.push('Saved. The earlier text is in the version history.', 'success');
+      }
     } catch (err) {
       setError(
         err instanceof ErpApiError && err.status === 412

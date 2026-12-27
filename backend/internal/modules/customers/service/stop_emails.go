@@ -12,7 +12,6 @@ import (
 	"github.com/go-chi/chi/v5"
 	"github.com/jackc/pgx/v5"
 
-	"github.com/LinearBits/linear-erp/internal/domain/events"
 	"github.com/LinearBits/linear-erp/internal/modules/customers/repository"
 	dbpkg "github.com/LinearBits/linear-erp/internal/platform/db"
 	apperr "github.com/LinearBits/linear-erp/internal/platform/errors"
@@ -140,7 +139,7 @@ func (c *Campaigns) StopEmails(ctx context.Context, secret string, stop bool) (s
 			return err
 		}
 		cards, out.Stopped = found, true
-		return c.announce(ctx, found)
+		return nil
 	})
 	if err != nil {
 		return stopEmailsPage{}, err
@@ -149,17 +148,4 @@ func (c *Campaigns) StopEmails(ctx context.Context, secret string, stop bool) (s
 		c.audit.Write(ctx, customerEntity, id, "marketing_stopped", map[string]any{"by": "the link in an email", "campaign_id": campaignID})
 	}
 	return out, nil
-}
-
-func (c *Campaigns) announce(ctx context.Context, customerIDs []string) error {
-	if c.publish == nil {
-		return nil
-	}
-	scope := tenant.FromContext(ctx)
-	for _, id := range customerIDs {
-		if err := c.publish.PublishEventTx(ctx, events.CustomerUpdated, scope.TenantID, scope.CompanyID, id, map[string]any{"id": id}); err != nil {
-			return err
-		}
-	}
-	return nil
 }

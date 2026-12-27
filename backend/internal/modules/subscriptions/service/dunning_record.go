@@ -29,6 +29,8 @@ type dunningRecord struct {
 	Reason   string `json:"reason,omitempty"`
 	// Status is what the answer made of the subscription.
 	Status string `json:"status,omitempty"`
+	// ResumeWhenPaid starts a paused subscription again once nothing is unpaid.
+	ResumeWhenPaid bool `json:"resume_when_paid,omitempty"`
 	// RetriesMade is how often the customer was asked to pay again, AskedOn the
 	// last day they were.
 	RetriesMade int    `json:"retries_made,omitempty"`
@@ -75,6 +77,7 @@ func (r dunningRecord) next(answer dunningPolicyResult, status string, today tim
 		return out, false
 	}
 	out.Action, out.Reason, out.Status = answer.action, answer.reason, status
+	out.ResumeWhenPaid = answer.resumeWhenPaid && status == subscriptionStatusPaused
 	fresh := out.Action != r.Action || out.Reason != r.Reason
 	if answer.action == dunningRetry && (fresh || r.askedLongAgo(today)) {
 		write = true

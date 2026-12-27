@@ -2,6 +2,8 @@ package service
 
 import (
 	"context"
+	"fmt"
+	"strconv"
 	"strings"
 
 	"github.com/LinearBits/linear-erp/internal/modules/loyalty/types"
@@ -48,7 +50,8 @@ func (s *DomainService) RedeemReward(ctx context.Context, data map[string]any, c
 	if cost := conv.ToFloat64(data["points_cost"]); cost > 0 {
 		customerID = strings.TrimSpace(customerID)
 		if customerID == "" {
-			return apperr.Validation("customer_id is required for a reward with a points_cost")
+			return apperr.Validation(fmt.Sprintf("this reward costs %s points; choose the customer who pays with them", strconv.FormatFloat(cost, 'f', -1, 64))).
+				WithDetails(map[string]any{"field": "customer_id"})
 		}
 		auth := pluginkit.AuthorizationFromRegistry(s.deps.Registry)
 		if err := auth.CheckPermission(ctx, "loyalty", plugincaps.ActionEdit); err != nil {

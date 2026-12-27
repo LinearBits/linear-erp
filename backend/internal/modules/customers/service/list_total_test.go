@@ -8,6 +8,7 @@ import (
 	"github.com/LinearBits/linear-erp/internal/platform/crud"
 	"github.com/LinearBits/linear-erp/internal/platform/plugincaps"
 	"github.com/LinearBits/linear-erp/internal/testutil"
+	"github.com/LinearBits/linear-erp/internal/testutil/authztest"
 )
 
 // countOnRequestCRUD answers a list's total only when the filters ask for it
@@ -26,14 +27,11 @@ func (p countOnRequestCRUD) List(ctx context.Context, entity string, filters map
 func TestListsReportTheirTotal(t *testing.T) {
 	ctx := testutil.AdminContext(t)
 	repo := testutil.NewMockEntityRepository()
-	for _, id := range []string{"c1", "c2"} {
-		repo.Seed("Customer", map[string]any{"id": id, "tenant_id": "tenant-test", "company_id": "company-test", "full_name": "Customer " + id})
-	}
 	repo.Seed("CustomerInteraction", map[string]any{
 		"id": "int-1", "tenant_id": "tenant-test", "company_id": "company-test",
 		"entity_type": "customer", "entity_id": "c1", "channel": "call", "body": "hello",
 	})
-	deps := customersPushDeps(repo)
+	deps := notesDeps(repo, authztest.RealAuthorizationPort(), map[string]any{"id": "c1"}, map[string]any{"id": "c2"})
 	deps.CRUD = countOnRequestCRUD{crud.NewCRUDPort(repo)}
 	svc := NewService(deps)
 

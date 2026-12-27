@@ -123,6 +123,9 @@ func (s *DefaultService) AwardPoints(ctx context.Context, tenantID, customerID s
 				if errors.Is(err, types.ErrInactiveAccount) {
 					return apperr.Validation("loyalty account is not active")
 				}
+				if apperr.IsClientStatus(err) {
+					return err
+				}
 				return logAwardErr(
 					ctx, "loyalty.award_account_create_failed", "create_account", err,
 					slog.String("customer_id_hash", logging.EventID(customerID)),

@@ -44,14 +44,20 @@ func NewEnquiries(deps pluginkit.ServiceDeps, store *repository.PostgresReposito
 	}
 }
 
+// enquiryReopened is the outcome that opens a closed enquiry again.
+const enquiryReopened = "open"
+
 // RegisterEnquiryFunctions registers what an enquiry's page does.
 func RegisterEnquiryFunctions(registry *functions.Registry, e *Enquiries) {
 	functions.RegisterTyped(registry, "findEnquiryCustomers", e.Likely,
 		functions.WithPermission(enquiryResource, plugincaps.ActionEdit), functions.WithReadOnly())
-	functions.RegisterTyped(registry, "convertEnquiry", e.Convert,
-		functions.WithPermission(enquiryResource, plugincaps.ActionEdit))
-	functions.RegisterTyped(registry, "settleEnquiry", e.Settle,
-		functions.WithPermission(enquiryResource, plugincaps.ActionEdit))
+	functions.RegisterTyped(registry, "convertEnquiry", e.Convert, functions.WithPermission(enquiryResource, plugincaps.ActionEdit),
+		functions.WithLifecycle(functions.Lifecycle{Entity: enquiryEntity, Verb: "convert", IDKey: "enquiry_id"}))
+	functions.RegisterTyped(registry, "settleEnquiry", e.Settle, functions.WithPermission(enquiryResource, plugincaps.ActionEdit),
+		functions.WithLifecycle(functions.Lifecycle{
+			Entity: enquiryEntity, IDKey: "enquiry_id", ReasonKey: "reason",
+			ActionKey: "outcome", Actions: []string{enquiryWon, enquiryLost, enquiryReopened},
+		}))
 	functions.RegisterTyped(registry, "listFollowUps", e.FollowUps,
 		functions.WithPermission(enquiryResource, plugincaps.ActionView), functions.WithReadOnly())
 	functions.RegisterTyped(registry, "finishFollowUp", e.Finish,
@@ -267,7 +273,7 @@ type settleEnquiryResponse struct {
 func (e *Enquiries) Settle(ctx context.Context, req settleEnquiryRequest) (settleEnquiryResponse, error) {
 	outcome, reason := strings.ToLower(strings.TrimSpace(req.Outcome)), strings.TrimSpace(req.Reason)
 	switch {
-	case outcome != enquiryWon && outcome != enquiryLost && outcome != "open":
+	case outcome != enquiryWon && outcome != enquiryLost && outcome != enquiryReopened:
 		return settleEnquiryResponse{}, apperr.Validation("outcome must be won, lost or open").WithDetails(map[string]any{"field": "outcome"})
 	case outcome == enquiryLost && reason == "":
 		return settleEnquiryResponse{}, apperr.Validation("say why it was lost").WithDetails(map[string]any{"field": "reason"})
@@ -284,10 +290,10 @@ func (e *Enquiries) Settle(ctx context.Context, req settleEnquiryRequest) (settl
 		closed := stored == enquiryWon || stored == enquiryLost
 		changes := map[string]any{"lost_reason": "", "closed_at": nil}
 		switch {
-		case outcome == "open" && !closed, outcome == stored:
+		case outcome == enquiryReopened && !closed, outcome == stored:
 			status = stored
 			return nil
-		case outcome == "open":
+		case outcome == enquiryReopened:
 			if status = enquiryContacted; conv.AsString(enquiry["quotation_id"]) != "" {
 				status = enquiryQuoted
 			}
@@ -300,7 +306,7 @@ func (e *Enquiries) Settle(ctx context.Context, req settleEnquiryRequest) (settl
 			}
 		}
 		changes["status"] = status
-		return e.write(ctx, enquiry, changes, map[string]string{enquiryWon: "won", enquiryLost: "lost", "open": "reopened"}[outcome],
+		return e.write(ctx, enquiry, changes, map[string]string{enquiryWon: "won", enquiryLost: "lost", enquiryReopened: "reopened"}[outcome],
 			map[string]any{"from": stored, "reason": changes["lost_reason"]})
 	})
 	return settleEnquiryResponse{Status: status}, err
@@ -313,7 +319,7 @@ func (e *Enquiries) write(ctx context.Context, before, changes map[string]any, a
 	if err != nil {
 		return err
 	}
-	if err := crud.PublishStatusChange(ctx, enquiryEntity, id, before, merged(merged(before, changes), stored)); err != nil {
+	if err := crud.PublishUpdated(ctx, enquiryEntity, id, before, merged(changes, stored)); err != nil {
 		return err
 	}
 	e.audit.Write(ctx, enquiryEntity, id, action, details)

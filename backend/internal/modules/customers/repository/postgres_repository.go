@@ -7,12 +7,12 @@ import (
 	"fmt"
 	"strings"
 
-	"github.com/google/uuid"
 	"github.com/jackc/pgx/v5"
 	"go.opentelemetry.io/otel/attribute"
 
 	"github.com/LinearBits/linear-erp/internal/adapters/repository/postgres"
 	customertypes "github.com/LinearBits/linear-erp/internal/modules/customers/types"
+	"github.com/LinearBits/linear-erp/internal/platform/crud"
 	"github.com/LinearBits/linear-erp/internal/platform/db"
 	apperr "github.com/LinearBits/linear-erp/internal/platform/errors"
 	"github.com/LinearBits/linear-erp/internal/platform/logging"
@@ -31,6 +31,21 @@ func NewRepository(pool db.Pool) *PostgresRepository {
 		BaseRepository: postgres.NewBaseRepository[customertypes.Customer](pool, "customers"),
 		RepoBase:       postgres.RepoBase{Pool: pool},
 	}
+}
+
+// change runs the UPDATE of one record, which returns the whole row, and
+// announces it. before is the row as it was. changed is false when the statement
+// found nothing to change.
+func (r *PostgresRepository) change(ctx context.Context, entity string, before map[string]any, query string, args ...any) (changed bool, err error) {
+	var after map[string]any
+	err = db.Querier(ctx, r.Pool).QueryRow(ctx, query, args...).Scan(&after)
+	if errors.Is(err, pgx.ErrNoRows) {
+		return false, nil
+	}
+	if err != nil {
+		return false, err
+	}
+	return true, crud.PublishUpdated(ctx, entity, crud.Stringify(after["id"]), before, after)
 }
 
 func (r *PostgresRepository) BulkCreate(ctx context.Context, items []customertypes.Customer) error {
@@ -235,17 +250,19 @@ func (r *PostgresRepository) CreateTransaction(ctx context.Context, tx *customer
 	}
 	// Typed columns feed every list/filter (the customer's history, void
 	// reversals); raw_payload keeps the reference the idempotency index covers.
-	_, err = r.Querier(ctx).Exec(ctx, `
+	var row map[string]any
+	err = r.Querier(ctx).QueryRow(ctx, `
 		INSERT INTO customer_transactions
 			(id, tenant_id, company_id, raw_payload, customer_id, transaction_type, reference_type, reference_id,
 			 payment_method, performed_by, amount, balance_after, notes, transaction_date)
-		VALUES ($1,$2,$3,$4::jsonb,$5,$6,NULLIF($7,''),NULLIF($8,''),NULLIF($9,''),NULLIF($10,''),$11,$12,NULLIF($13,''),NOW())`,
+		VALUES ($1,$2,$3,$4::jsonb,$5,$6,NULLIF($7,''),NULLIF($8,''),NULLIF($9,''),NULLIF($10,''),$11,$12,NULLIF($13,''),NOW())
+		RETURNING to_jsonb(customer_transactions)`,
 		tx.ID, tx.TenantID, tx.CompanyID, string(raw), tx.CustomerID, tx.TransactionType, tx.ReferenceType, tx.ReferenceID,
-		tx.PaymentMethod, tx.PerformedBy, tx.Amount, tx.BalanceAfter, tx.Notes)
+		tx.PaymentMethod, tx.PerformedBy, tx.Amount, tx.BalanceAfter, tx.Notes).Scan(&row)
 	if err != nil {
 		return apperr.Wrap("customer create transaction", err)
 	}
-	return nil
+	return crud.PublishCreated(ctx, "CustomerTransaction", tx.ID, row)
 }
 
 // FindTransactionByReference returns a ledger row matching reference_type/id in raw_payload.
@@ -283,37 +300,6 @@ func (r *PostgresRepository) FindTransactionByReference(
 	}
 	out.ID = id
 	return &out, nil
-}
-
-// CreateInteraction persists a new CRM touchpoint.
-func (r *PostgresRepository) CreateInteraction(ctx context.Context, i *customertypes.CustomerInteraction) error {
-	if err := r.ResolveScope(ctx, &i.TenantID, &i.CompanyID); err != nil {
-		return apperr.Wrap("customer create interaction resolve scope", err)
-	}
-	ctx, span := observability.StartSpan(ctx, "db.CreateInteraction")
-	span.SetAttributes(attribute.String("db.entity", "CustomerInteraction"), attribute.String("db.operation", "create"))
-	defer span.End()
-	if i.ID == "" {
-		i.ID = uuid.NewString()
-	}
-	meta, err := json.Marshal(i.Metadata)
-	if err != nil {
-		return apperr.Wrap("customer create interaction marshal", err)
-	}
-	_, err = r.Querier(ctx).Exec(ctx, `
-		INSERT INTO customer_interactions
-			(id, tenant_id, company_id, entity_type, entity_id, channel, direction,
-			 subject, body, outcome, follow_up_at, performed_by, performed_by_name,
-			 shared_with_customer, metadata, created_at, updated_at)
-		VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,$14,$15::jsonb,NOW(),NOW())`,
-		i.ID, i.TenantID, i.CompanyID, i.EntityType, i.EntityID, i.Channel, i.Direction,
-		i.Subject, i.Body, i.Outcome, i.FollowUpAt, i.PerformedBy, i.PerformedByName,
-		i.SharedWithCustomer, string(meta))
-	if err != nil {
-		logging.LogErrorEvent(ctx, "db.customer.create_interaction.failed", err)
-		return apperr.Wrap("customer create interaction", err)
-	}
-	return nil
 }
 
 // ListInteractions returns interactions for the given entity, newest first.
@@ -371,24 +357,6 @@ func (r *PostgresRepository) CollectionContacts(ctx context.Context, tenantID, c
 		err := row.Scan(&c.EntityID, &c.Channel, &c.CollectionOutcome, &c.PromisedDate, &c.Body, &c.PerformedByName, &c.CreatedAt)
 		return c, err
 	})
-}
-
-// DeleteInteraction soft-deletes a single interaction.
-func (r *PostgresRepository) DeleteInteraction(ctx context.Context, tenantID, companyID, id string) error {
-	if err := r.ResolveScope(ctx, &tenantID, &companyID); err != nil {
-		return apperr.Wrap("customer delete interaction resolve scope", err)
-	}
-	ctx, span := observability.StartSpan(ctx, "db.DeleteInteraction")
-	span.SetAttributes(attribute.String("db.entity", "CustomerInteraction"), attribute.String("db.operation", "delete"))
-	defer span.End()
-	_, err := r.Querier(ctx).Exec(ctx,
-		`UPDATE customer_interactions SET deleted_at=NOW(),updated_at=NOW() WHERE tenant_id=$1 AND company_id=$2 AND id=$3 AND deleted_at IS NULL`,
-		tenantID, companyID, id)
-	if err != nil {
-		logging.LogErrorEvent(ctx, "db.customer.delete_interaction.failed", err)
-		return apperr.Wrap("customer delete interaction", err)
-	}
-	return nil
 }
 
 // CustomerPageOpen reports whether the company's customer page is open.

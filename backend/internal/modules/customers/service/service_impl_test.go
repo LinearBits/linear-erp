@@ -312,10 +312,6 @@ func (s *stubCustRepo) FindTransactionByReference(
 	return s.stubTxByRef, nil
 }
 
-func (s *stubCustRepo) CreateInteraction(_ context.Context, _ *types.CustomerInteraction) error {
-	return nil
-}
-
 func (s *stubCustRepo) ListInteractions(
 	_ context.Context,
 	_, _, _, _ string,

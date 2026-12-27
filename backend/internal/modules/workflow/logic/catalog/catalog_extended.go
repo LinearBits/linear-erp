@@ -503,6 +503,7 @@ func ExtendedLogicCatalog() []Entry {
     "action": { "type": "string", "description": "retry emails the customer to pay again: at once, every week while this stays the answer, and when the reason changes. grace keeps the subscription active. suspend pauses it, cancel ends it" },
     "grace_days": { "type": "number", "minimum": 0, "description": "Days after the due date that the subscription stays active, whatever the action. Blank: suspend and cancel count at once, retry after the grace days in Settings, Finance" },
     "notify_customer": { "type": "boolean", "description": "True emails the customer what becomes of the subscription, with your reason, once for each new answer" },
+    "resume_when_paid": { "type": "boolean", "description": "With suspend: true starts the subscription again the night after its invoices are paid, and bills from that day. Blank or false: somebody resumes it" },
     "reason": { "type": "string", "description": "A sentence for that email. It also stands on the subscription, and is shown to whoever tries to resume it" }
   }
 }`),

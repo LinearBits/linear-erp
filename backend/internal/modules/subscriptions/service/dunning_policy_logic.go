@@ -23,6 +23,7 @@ type dunningPolicyResult struct {
 	graceDays      int
 	hasGrace       bool
 	notifyCustomer bool
+	resumeWhenPaid bool
 	reason         string
 	usedLogic      bool
 }
@@ -53,6 +54,9 @@ func evaluateSubscriptionDunningPolicy(ctx context.Context, failedAttempts, days
 	}
 	if notify, found := logicinvoke.BoolOutput(r.Output, "notify_customer"); found {
 		out.notifyCustomer = notify
+	}
+	if resume, found := logicinvoke.BoolOutput(r.Output, "resume_when_paid"); found {
+		out.resumeWhenPaid = resume
 	}
 	if reason, found := logicinvoke.StringOutput(r.Output, "reason"); found {
 		out.reason = reason

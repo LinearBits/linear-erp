@@ -27,8 +27,12 @@ func TestEvaluateSubscriptionDunningPolicy(t *testing.T) {
 	t.Cleanup(func() { runner.Register(nil) })
 
 	got := evaluateSubscriptionDunningPolicy(context.Background(), 3, 35, 0, 99, "monthly")
-	if !got.usedLogic || got.action != "cancel" || !got.hasGrace || got.graceDays != 0 {
+	if !got.usedLogic || got.action != "cancel" || !got.hasGrace || got.graceDays != 0 || got.resumeWhenPaid {
 		t.Fatalf("unexpected dunning result: %+v", got)
+	}
+	exec.out["resume_when_paid"] = true
+	if got := evaluateSubscriptionDunningPolicy(context.Background(), 3, 35, 0, 99, "monthly"); !got.resumeWhenPaid {
+		t.Fatalf("the rule starts it again once paid, and the result is %+v", got)
 	}
 	// The platform's table is an example: nobody is cancelled by it.
 	exec.source = "platform"

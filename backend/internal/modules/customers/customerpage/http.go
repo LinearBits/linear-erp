@@ -94,8 +94,10 @@ func (s *Service) RegisterFunctions(registry *functions.Registry) {
 	functions.RegisterTyped(registry, "replaceCustomerPageLink",
 		func(ctx context.Context, _ struct{}) (*PageSettings, error) { return s.ReplaceLink(ctx) },
 		functions.WithPermission(customers, plugincaps.ActionConfigure), functions.WithWholeCompany())
-	functions.RegisterTyped(registry, "sendCustomerPageLink", s.Send, functions.WithPermission(customers, plugincaps.ActionEdit))
+	functions.RegisterTyped(registry, "sendCustomerPageLink", s.Send, functions.WithPermission(customers, plugincaps.ActionEdit),
+		functions.WithLifecycle(functions.Lifecycle{Entity: customers, Verb: "send_page_link", IDKey: "customer_id"}))
 	functions.RegisterTyped(registry, "listCustomerPageVisits", s.List,
 		functions.WithPermission(customers, plugincaps.ActionView), functions.WithReadOnly())
-	functions.RegisterTyped(registry, "endCustomerPageVisits", s.End, functions.WithPermission(customers, plugincaps.ActionEdit))
+	functions.RegisterTyped(registry, "endCustomerPageVisits", s.End, functions.WithPermission(customers, plugincaps.ActionEdit),
+		functions.WithLifecycle(functions.Lifecycle{Entity: customers, Verb: "end_page_visits", IDKey: "customer_id"}))
 }

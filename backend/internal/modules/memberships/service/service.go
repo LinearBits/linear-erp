@@ -117,8 +117,7 @@ func text(v any) string { return strings.TrimSpace(conv.AsString(v)) }
 func dayText(day time.Time) string { return day.Format("2 Jan 2006") }
 
 // saveMember writes patch to a locked member with its audit entry, in the
-// caller's transaction, and tells the rest of the workspace when its status
-// moved.
+// caller's transaction, and announces the member as it is then.
 func (s *Service) saveMember(ctx context.Context, before, patch map[string]any, action string, about map[string]any) (map[string]any, error) {
 	id := text(before["id"])
 	after, err := s.deps.CRUD.Update(ctx, entityMember, id, patch)
@@ -133,10 +132,7 @@ func (s *Service) saveMember(ctx context.Context, before, patch map[string]any, 
 	if err := s.audit(ctx, after, action, audit.Diff(was, changed), about); err != nil {
 		return nil, err
 	}
-	if err := crud.PublishStatusChange(ctx, entityMember, id, before, after); err != nil {
-		return nil, err
-	}
-	return after, nil
+	return after, crud.PublishUpdated(ctx, entityMember, id, before, after)
 }
 
 // audit records a change to a member in the caller's transaction, so a change

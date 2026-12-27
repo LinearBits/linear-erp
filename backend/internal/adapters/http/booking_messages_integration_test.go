@@ -149,6 +149,32 @@ func TestAppointmentMailsFollowTheBooking(t *testing.T) {
 	}
 }
 
+// A company that looks at its online bookings first holds them back as drafts.
+// The customer hears its answer, whichever it is.
+func TestCustomerHearsWhatBecameOfAHeldBooking(t *testing.T) {
+	w := bookingsWorld(t, true)
+	held := func(hour int, address string, online bool) (id, day string) {
+		start := w.inDays(3, hour)
+		id = w.appointment(map[string]any{"appointment_start": start.Format(time.RFC3339), "invitee_email": address})
+		w.exec(`UPDATE appointments SET booked_online = $2 WHERE id = $1`, id, online)
+		w.must(http.MethodPut, "/entities/Appointment/"+id, map[string]any{"status": "draft"})
+		w.wantMails(address)
+		return id, dayText(start)
+	}
+	id, day := held(9, "agreed@example.com", true)
+	w.call("confirmBooking", map[string]any{"id": id})
+	w.wantMails("agreed@example.com", "Your appointment on "+day)
+
+	id, day = held(11, "declined@example.com", true)
+	w.call("cancelBooking", map[string]any{"id": id, "reason": "Fully booked"})
+	w.wantMails("declined@example.com", "Your appointment on "+day+" is cancelled")
+
+	// A draft the staff wrote was never shown to its customer.
+	id, _ = held(13, "unaware@example.com", false)
+	w.call("cancelBooking", map[string]any{"id": id})
+	w.wantMails("unaware@example.com")
+}
+
 func TestAppointmentMailsAreOffUntilSwitchedOn(t *testing.T) {
 	w := bookingsWorld(t, false)
 	start := w.inDays(3, 10)

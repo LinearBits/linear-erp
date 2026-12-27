@@ -10,10 +10,11 @@ import ArticleEditorPage from './ArticleEditorPage';
 const getEntity = vi.fn();
 const createEntity = vi.fn();
 const updateEntity = vi.fn();
+const push = vi.fn();
 
 vi.mock('@linearbits/sdk/ui', async (importOriginal) => ({
   ...(await importOriginal<typeof import('@linearbits/sdk/ui')>()),
-  useToast: () => ({ push: vi.fn() }),
+  useToast: () => ({ push: (...args: unknown[]) => push(...args) as unknown }),
 }));
 vi.mock('@erp/components/ErpPage', async (importOriginal) => ({
   ...(await importOriginal<typeof import('@erp/components/ErpPage')>()),
@@ -63,6 +64,7 @@ beforeEach(() => {
   getEntity.mockReset();
   createEntity.mockReset();
   updateEntity.mockReset();
+  push.mockReset();
   getEntity.mockResolvedValue({
     id: 'a1',
     title: 'Closing the till',
@@ -210,6 +212,30 @@ describe('ArticleEditorPage', () => {
     expect(screen.queryByRole('alertdialog')).toBeNull();
     expect(screen.getByRole('status', { name: 'Location' }).textContent).toBe(
       '/erp/knowledge/articles',
+    );
+  });
+
+  it('says that a new text of an approved article waits for a review', async () => {
+    getEntity.mockResolvedValue({
+      id: 'a1',
+      title: 'Closing the till',
+      content: 'Count the cash.',
+      approval_status: 'approved',
+      status: 'published',
+    });
+    renderAt('?id=a1');
+    await screen.findByDisplayValue('Closing the till');
+    updateEntity.mockImplementation((_entity: string, _id: string, patch: object) =>
+      Promise.resolve({ id: 'a1', approval_status: 'pending_review', ...patch }),
+    );
+    createEntity.mockResolvedValue({ id: 'v1' });
+    fireEvent.change(articleText(), { target: { value: 'Count the cash twice.' } });
+    fireEvent.click(screen.getByRole('button', { name: 'Save' }));
+    await waitFor(() =>
+      expect(push).toHaveBeenCalledWith(
+        'Saved. The article stays published while its new text waits for a review.',
+        'success',
+      ),
     );
   });
 

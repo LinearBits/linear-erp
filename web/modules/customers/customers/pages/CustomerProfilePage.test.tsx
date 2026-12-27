@@ -18,7 +18,14 @@ const answers: Record<string, unknown> = {
   },
   'entity:SalesOrder:customer360-count:': 1,
   'entity:Invoice:customer360-count:': 0,
-  'customers:lifetime:': { net: 0, purchases: 0, average: 0, refunds: 0, unconverted: [] },
+  'customers:lifetime:': {
+    net: 120,
+    purchases: 1,
+    average: 120,
+    refunds: 0,
+    unconverted: [],
+    last: '2026-11-20',
+  },
   'customers:statement:': null,
   'customers:activity:': {
     events: [
@@ -158,6 +165,7 @@ describe('CustomerProfilePage', () => {
     expect(screen.getByRole('region', { name: 'Ana Silva' })).toBeTruthy();
     const band = screen.getByRole('region', { name: 'Customer' });
     expect(band.textContent).toContain('Customer since');
+    expect(band.textContent).toMatch(/last bought .*Nov/);
     expect(band.querySelector('time')?.getAttribute('dateTime')).toBe('2025-03-01');
     expect(screen.getByText(/^Updated/)).toBeTruthy();
   });

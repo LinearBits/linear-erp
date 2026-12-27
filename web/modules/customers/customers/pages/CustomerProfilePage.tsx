@@ -309,7 +309,11 @@ function Profile({ id }: { readonly id: string }) {
           <ErasedNotice record={record} />
           <MergedNotice record={record} />
           <RecordAutomationBar entity="Customer" recordId={id} recordLabel={name} record={record} />
-          <CustomerBand name={name} record={record} />
+          <CustomerBand
+            name={name}
+            record={record}
+            lastBought={lifetimeOn ? lifetime.data?.last : undefined}
+          />
 
           <AccountStanding
             record={record}

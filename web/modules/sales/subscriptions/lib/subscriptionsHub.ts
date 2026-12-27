@@ -148,8 +148,9 @@ const objectOf = (value: unknown): Record<string, unknown> =>
     : {};
 
 /**
- * Why the company's own dunning rule left a subscription as it is, and what
- * kept the customer from hearing about it. Blank when no such rule did.
+ * Why the company's own dunning rule left a subscription as it is, whether it
+ * starts again by itself, and what kept the customer from hearing about it.
+ * Blank when no such rule did.
  */
 export function dunningNote(sub: ErpRecord): string {
   const record = objectOf(objectOf(sub['raw_payload'])['dunning']);
@@ -159,6 +160,7 @@ export function dunningNote(sub: ErpRecord): string {
     .trim();
   return [
     reason && `${reason[0]!.toUpperCase()}${reason.slice(1)}${/[.!?]$/.test(reason) ? '' : '.'}`,
+    record['resume_when_paid'] === true && 'It starts again once the customer has paid.',
     String(record['problem'] ?? '').trim(),
   ]
     .filter(Boolean)

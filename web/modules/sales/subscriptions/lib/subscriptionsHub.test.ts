@@ -117,6 +117,11 @@ describe('subscriptions hub', () => {
     expect(dunningNote(paused({ status: 'paused', reason: 'We waited two weeks.' }))).toBe(
       'We waited two weeks.',
     );
+    expect(
+      dunningNote(
+        paused({ status: 'paused', reason: 'We waited two weeks.', resume_when_paid: true }),
+      ),
+    ).toBe('We waited two weeks. It starts again once the customer has paid.');
     expect(dunningNote(paused({ status: 'active', reason: 'Unpaid for two weeks' }))).toBe('');
     expect(dunningNote(paused(null))).toBe('');
     expect(dunningNote({ id: 'y', status: 'paused' })).toBe('');

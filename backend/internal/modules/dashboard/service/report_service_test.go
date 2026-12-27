@@ -265,6 +265,7 @@ func TestRunReport_RefusesWhatItCannotRunAsAsked(t *testing.T) {
 		"unknown dataset":           {Dataset: "payroll", Measures: count},
 		"nothing to show":           {Dataset: "sales"},
 		"unknown column":            {Dataset: "sales", Columns: []types.ReportSpecColumn{{Field: "customer_email"}}},
+		"a figure nobody keeps":     {Dataset: "customers", Measures: []types.ReportSpecMeasure{{Agg: "sum", Field: "total_purchases"}}},
 		"column twice":              {Dataset: "sales", Columns: []types.ReportSpecColumn{{Field: "status"}, {Field: "status"}}},
 		"period of a text field":    {Dataset: "sales", Columns: []types.ReportSpecColumn{{Field: "status", Bucket: "month"}}, Measures: count},
 		"unknown period":            {Dataset: "sales", Columns: []types.ReportSpecColumn{{Field: "sale_date", Bucket: "decade"}}, Measures: count},
