@@ -89,6 +89,8 @@ export function RoleEditor({
       onSaved();
     } catch (err) {
       setError(errorText(err, 'Could not save the role.'));
+      // The page behind the draft reads the newer role, so that Cancel shows it.
+      if (err instanceof ErpApiError && err.status === 412) refreshRoles();
       const refused = refusedTab(err);
       if (refused) setTab(refused);
     } finally {

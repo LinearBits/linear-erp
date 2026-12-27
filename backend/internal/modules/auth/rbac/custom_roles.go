@@ -11,7 +11,9 @@ import (
 	authtypes "github.com/LinearBits/linear-erp/internal/modules/auth/types"
 	"github.com/LinearBits/linear-erp/internal/pkg/conv"
 	platformauth "github.com/LinearBits/linear-erp/internal/platform/authcore"
+	"github.com/LinearBits/linear-erp/internal/platform/crud"
 	"github.com/LinearBits/linear-erp/internal/platform/db"
+	"github.com/LinearBits/linear-erp/internal/platform/entityplugin"
 	apperr "github.com/LinearBits/linear-erp/internal/platform/errors"
 	"github.com/LinearBits/linear-erp/internal/platform/pagination"
 	"github.com/LinearBits/linear-erp/internal/platform/plugincaps"
@@ -249,6 +251,14 @@ func (s *Service) UpdateCustomRolePermissions(
 	// Wrap delete-then-insert in a transaction so a partial failure cannot leave
 	// the role with empty or incomplete permissions (security-relevant invariant).
 	doUpdate := func(txCtx context.Context) error {
+		locked, err := entityplugin.LockRow(txCtx, repo, "Role", req.RoleID)
+		if err != nil {
+			return err
+		}
+		if saved := crud.ToTimePtr(locked["updated_at"]); req.UpdatedAt != nil && saved != nil &&
+			!saved.Truncate(time.Microsecond).Equal(req.UpdatedAt.Truncate(time.Microsecond)) {
+			return apperr.PreconditionFailed("this role was changed by someone else; reload it and apply your changes again")
+		}
 		if needsBranches {
 			if err := s.refuseHoldersWithoutBranch(txCtx, req.RoleID); err != nil {
 				return err
@@ -368,6 +378,7 @@ func (s *Service) GetCustomRolePermissions(ctx context.Context, roleID string) (
 		Permissions:  entries,
 
 		BasePermissions: builtInPermissions(ctx, base),
+		UpdatedAt:       crud.ToTimePtr(role["updated_at"]),
 		CustomRoleRules: describeRoleRules(rules),
 	}, nil
 }
