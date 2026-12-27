@@ -1,7 +1,7 @@
 import { useMemo } from 'react';
 import { BookOpenIcon } from 'lucide-react';
 import { EmptyState, Skeleton } from '@linearbits/sdk/ui';
-import { humanize } from '@erp/kit/entity';
+import { useModuleTitle } from '@erp/components/registryContext';
 import { countOf, formatCount } from '@erp/kit/format';
 import { useErpResource } from '@erp-platform/api/useErpResource';
 import { KpiStripSkeleton, LoadFailed as RefreshFailed } from '@erp/components/CommerceBlocks';
@@ -49,6 +49,7 @@ export default function LogicCatalogPage() {
   const [query, setQuery] = useQueryText('q');
   const [openKey, setOpenKey] = useQueryParam('rule', '');
   const [grouped, setGrouped] = useScreenPref<boolean>('group-by-module', true);
+  const moduleTitle = useModuleTitle();
   const catalog = useErpResource(LOGIC_CATALOG_KEY, fetchLogicCatalog);
   const templates = useErpResource(LOGIC_TEMPLATES_KEY, fetchLogicTemplates);
   const rules = useMemo(() => catalog.data ?? [], [catalog.data]);
@@ -217,14 +218,14 @@ export default function LogicCatalogPage() {
             <ErpSection
               key={group.module}
               id={`logic-${group.module}`}
-              title={group.module === 'custom' ? 'Custom tables' : humanize(group.module)}
+              title={group.module === 'custom' ? 'Custom tables' : moduleTitle(group.module)}
               count={group.rules.length}
               padded
             >
               <ErpGrid
                 as="ul"
                 min={RULE_GRID_MIN}
-                label={`${group.module === 'custom' ? 'Custom tables' : humanize(group.module)} rules`}
+                label={`${group.module === 'custom' ? 'Custom tables' : moduleTitle(group.module)} rules`}
               >
                 {ruleCards(group.rules)}
               </ErpGrid>

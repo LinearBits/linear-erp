@@ -2,6 +2,7 @@
 import { cleanup, fireEvent, render, screen } from '@testing-library/react';
 import { MemoryRouter } from 'react-router-dom';
 import { afterEach, describe, expect, it, vi } from 'vitest';
+import type { PlatformModule } from '@linearbits/sdk';
 import type { AutomationCatalog } from '../lib/automationCatalog';
 
 const state = vi.hoisted(() => ({
@@ -38,10 +39,16 @@ vi.mock('@erp-platform/api/useErpResource', () => ({
   invalidateErpResources: vi.fn(),
 }));
 
+import { ErpRegistryContext } from '@erp/components/registryContext';
 import { WhereUsedPanel } from '@erp/components/WhereUsedPanel';
 import { EdgeFunctionPicker } from './EdgeFunctionPicker';
 import { EntityTypePicker } from './EntityTypePicker';
 import { LifecycleActionPicker } from './LifecycleActionPicker';
+
+const MODULES = [
+  { id: 'payroll', title: 'Payroll', backendModules: ['payroll', 'hr'] },
+  { id: 'hr', title: 'People' },
+] as unknown as readonly PlatformModule[];
 
 const SAMPLE_CATALOG: AutomationCatalog = {
   entities: [
@@ -137,15 +144,19 @@ describe('dynamic automation pickers & WhereUsedPanel', () => {
   it('filters entities by capability and flags disabled modules', () => {
     state.catalog = { data: SAMPLE_CATALOG, error: null, loading: false };
     render(
-      <EntityTypePicker
-        label="Record type"
-        required
-        value="LeaveRequest"
-        capability="any"
-        onValue={vi.fn()}
-      />,
+      <ErpRegistryContext.Provider
+        value={{ modules: MODULES, enabledModules: undefined, can: () => true }}
+      >
+        <EntityTypePicker
+          label="Record type"
+          required
+          value="LeaveRequest"
+          capability="any"
+          onValue={vi.fn()}
+        />
+      </ErpRegistryContext.Provider>,
     );
-    expect(screen.getByText(/The Hr app is turned off/i)).toBeTruthy();
+    expect(screen.getByText('The People app is turned off for this workspace.')).toBeTruthy();
   });
 
   it('cascades lifecycle actions and shows underlying function + reason hint', () => {
@@ -194,6 +205,6 @@ describe('dynamic automation pickers & WhereUsedPanel', () => {
     );
     expect(screen.getByText('VIP Checkout Router')).toBeTruthy();
     expect(screen.getByText('Live')).toBeTruthy();
-    expect(screen.getByText('Customer, SalesOrder')).toBeTruthy();
+    expect(screen.getByText('customers, sales orders')).toBeTruthy();
   });
 });

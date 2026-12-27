@@ -1,5 +1,6 @@
 import { useMemo, useState } from 'react';
 import { Field, Hint, TextInput } from '@linearbits/sdk/ui';
+import { useModuleTitle } from '@erp/components/registryContext';
 import { entityNoun, humanize } from '@erp/kit/entity';
 import { useAutomationCatalog, type CatalogEntity } from '../lib/automationCatalog';
 import { SELECT_CLS } from './fieldKit';
@@ -58,6 +59,7 @@ export function EntityTypePicker({
   const [search, setSearch] = useState('');
   const current = typeof value === 'string' ? value.trim() : '';
 
+  const moduleTitle = useModuleTitle();
   const actionEntities = useMemo(() => {
     const set = new Set<string>();
     for (const act of catalog.data?.actions ?? []) set.add(act.entityType);
@@ -73,9 +75,9 @@ export function EntityTypePicker({
     return list.filter(
       (e) =>
         e.type === current ||
-        `${e.type} ${plainName(e.type)} ${e.module}`.toLowerCase().includes(q),
+        `${e.type} ${plainName(e.type)} ${moduleTitle(e.module)}`.toLowerCase().includes(q),
     );
-  }, [catalog.data?.entities, capability, actionEntities, search, current]);
+  }, [catalog.data?.entities, capability, actionEntities, search, current, moduleTitle]);
 
   const grouped = useMemo(() => {
     const map = new Map<string, CatalogEntity[]>();
@@ -121,7 +123,7 @@ export function EntityTypePicker({
         hint={hint}
         error={
           selected && !selected.moduleEnabled
-            ? `The ${humanize(selected.module)} app is turned off for this workspace.`
+            ? `The ${moduleTitle(selected.module)} app is turned off for this workspace.`
             : unknown
               ? `${plainName(current)} records are not available here. Choose another record type.`
               : undefined
@@ -142,7 +144,7 @@ export function EntityTypePicker({
           </option>
           {unknown && <option value={current}>{plainName(current)}</option>}
           {grouped.map(([mod, entities]) => (
-            <optgroup key={mod} label={humanize(mod)}>
+            <optgroup key={mod} label={moduleTitle(mod)}>
               {entities.map((e) => (
                 <option key={e.type} value={e.type}>
                   {plainName(e.type)}
@@ -154,7 +156,9 @@ export function EntityTypePicker({
         </select>
       </Field>
       {selected && !selected.moduleEnabled && (
-        <Hint>Turn on the {humanize(selected.module)} app before you publish this workflow.</Hint>
+        <Hint>
+          Turn on the {moduleTitle(selected.module)} app before you publish this workflow.
+        </Hint>
       )}
     </>
   );

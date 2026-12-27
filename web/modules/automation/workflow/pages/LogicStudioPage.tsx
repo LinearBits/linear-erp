@@ -8,7 +8,7 @@ import { Segments, type SegmentOption } from '@erp/components/Segments';
 import { useUnsavedChanges } from '@erp/components/UnsavedChanges';
 import { useErpCan } from '@erp/hooks/useErpSession';
 import { useQueryParam } from '@erp/hooks/useQueryParam';
-import { humanize } from '@erp/kit/entity';
+import { useModuleTitle } from '@erp/components/registryContext';
 import { STARTER_SCENARIO } from '../decision-graph/graphEdit';
 import { gridToJdm } from '../decision-table/jdm';
 import { useTableDraft } from '../decision-table/useTableDraft';
@@ -47,6 +47,7 @@ const DEFAULT_SIM_INPUT = '{\n  "amount": 250,\n  "quantity": 3\n}';
  * revisions (draft restore & live rollback), recent executions, and rule switches.
  */
 export default function LogicStudioPage() {
+  const moduleTitle = useModuleTitle();
   const can = useErpCan();
   const mayEdit = can('workflowlogic:edit');
   const mayPublish = can('workflowlogic:publish');
@@ -214,7 +215,7 @@ export default function LogicStudioPage() {
                 {ruleGroups.map((group) => (
                   <optgroup
                     key={group.module}
-                    label={group.module === 'custom' ? 'Custom tables' : humanize(group.module)}
+                    label={group.module === 'custom' ? 'Custom tables' : moduleTitle(group.module)}
                   >
                     {group.rules.map((r) => (
                       <option key={r.key} value={r.key}>
