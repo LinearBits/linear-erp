@@ -17,7 +17,35 @@ This release adds 93 ERP migrations, and seven more for card payments, text mess
 
    Run it as a role that can read every workspace; row security hides the rows from any other.
 
-3. **Pin the ERP commit** in `.github/workspace-revisions.json` of the host repository.
+3. **Decide about two nightly jobs that never ran before.** The renewals of subscriptions (00:30 UTC) and the nightly depreciation (03:00 UTC) were built and never started, on any server. This release starts them, and a job that missed its time runs right after the server starts. The first run then:
+
+   - bills every active subscription whose next billing date has come: one invoice for each period that was missed (24 at most), dated today, and emailed where the company or the subscription asks for that. Somebody who billed such a subscription by hand in the meantime bills it twice.
+   - posts the depreciation of every month that is over and not posted yet, for every active schedule.
+
+   These two queries show which companies that concerns. Run them as a role that can read every workspace:
+
+   ```sql
+   SELECT tenant_id, company_id, count(*) AS subscriptions, min(next_billing_date) AS oldest
+   FROM erp.customer_subscriptions
+   WHERE status = 'active' AND NOT COALESCE(archived, false) AND NOT COALESCE(voided, false)
+     AND (next_billing_date IS NULL OR next_billing_date <= current_date)
+   GROUP BY tenant_id, company_id;
+
+   SELECT s.tenant_id, s.company_id, count(*) AS schedules,
+     min(COALESCE(e.last_month, to_char(s.start_date, 'YYYY-MM'))) AS oldest
+   FROM erp.depreciation_schedules s
+   LEFT JOIN LATERAL (
+     SELECT max(period_label) AS last_month FROM erp.depreciation_entries
+     WHERE schedule_id = s.id AND status = 'posted'
+   ) e ON true
+   WHERE s.status = 'active' AND NOT COALESCE(s.archived, false)
+     AND COALESCE(e.last_month, '') < to_char(current_date - interval '1 month', 'YYYY-MM')
+   GROUP BY s.tenant_id, s.company_id;
+   ```
+
+   When they show anything, deploy with `JOBS_ON_HOLD=subscription-renewals,depreciation-run`. Correct the next billing dates with the companies, start each job with **Run now** on the platform console's Health tab, and then take the setting away.
+
+4. **Pin the ERP commit** in `.github/workspace-revisions.json` of the host repository.
 
 ## The deploy
 
