@@ -11,10 +11,10 @@ import (
 	"github.com/LinearBits/linear-erp/internal/modules/workflow/nodes"
 	"github.com/LinearBits/linear-erp/internal/modules/workflow/nodes/erp"
 	wftypes "github.com/LinearBits/linear-erp/internal/modules/workflow/types"
-	apperr "github.com/LinearBits/linear-erp/internal/platform/errors"
 	"github.com/LinearBits/linear-erp/internal/platform/entitypolicy"
-	"github.com/LinearBits/linear-erp/internal/platform/recordfields"
+	apperr "github.com/LinearBits/linear-erp/internal/platform/errors"
 	"github.com/LinearBits/linear-erp/internal/platform/features"
+	"github.com/LinearBits/linear-erp/internal/platform/recordfields"
 	"github.com/LinearBits/linear-erp/internal/platform/tenant"
 )
 
