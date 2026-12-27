@@ -61,6 +61,18 @@ type stripeSim struct {
 	onRefund      func()
 	// refuseIntent is the one payment Stripe gives nothing back of.
 	refuseIntent string
+	// sameAs names the key a second key of the same Stripe account goes with;
+	// onVerify runs once while a key is being tried.
+	sameAs   map[string]string
+	onVerify func()
+}
+
+// account is the Stripe account a key is of.
+func (s *stripeSim) account(key string) string {
+	if first := s.sameAs[key]; first != "" {
+		return first
+	}
+	return key
 }
 
 type simSession struct {
@@ -72,7 +84,7 @@ type simSession struct {
 func newStripeSim() *stripeSim {
 	return &stripeSim{
 		keys: map[string]bool{}, sessions: map[string]*simSession{}, byKey: map[string]string{},
-		refunds: map[string]int64{}, refundKeys: map[string]string{},
+		refunds: map[string]int64{}, refundKeys: map[string]string{}, sameAs: map[string]string{},
 	}
 }
 
@@ -88,8 +100,16 @@ func (s *simSession) json() string {
 
 func (s *stripeSim) Do(_ context.Context, r *http.Request) (*http.Response, error) {
 	s.mu.Lock()
-	onRefund := s.onRefund
+	onRefund, onVerify := s.onRefund, s.onVerify
+	if r.Method == http.MethodGet && r.URL.Path == "/v1/checkout/sessions" {
+		s.onVerify = nil
+	} else {
+		onVerify = nil
+	}
 	s.mu.Unlock()
+	if onVerify != nil {
+		onVerify()
+	}
 	if onRefund != nil && r.URL.Path == "/v1/refunds" {
 		onRefund()
 	}
@@ -145,7 +165,7 @@ func (s *stripeSim) Do(_ context.Context, r *http.Request) (*http.Response, erro
 	}
 	id, action, _ := strings.Cut(strings.TrimPrefix(path, "/"), "/")
 	session := s.sessions[id]
-	if session == nil || session.key != key {
+	if session == nil || s.account(session.key) != s.account(key) {
 		return answer(404, `{"error":{"code":"resource_missing","message":"No such checkout.session"}}`)
 	}
 	switch {

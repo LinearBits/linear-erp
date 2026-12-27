@@ -143,7 +143,7 @@ func (s *Service) Start(ctx context.Context, o Order) (*Started, error) {
 	if s == nil || s.pool == nil {
 		return nil, errUnavailable
 	}
-	provider, key, err := s.ready(ctx, o.Purpose)
+	account, provider, key, err := s.ready(ctx, o.Purpose)
 	if err != nil {
 		return nil, err
 	}
@@ -153,21 +153,16 @@ func (s *Service) Start(ctx context.Context, o Order) (*Started, error) {
 		return nil, errUnavailable
 	}
 	for range 2 {
-		open, err := s.openFor(ctx, o.Purpose, o.ReferenceID)
+		expires := s.now(ctx).Add(checkoutLife).UTC().Truncate(time.Second)
+		open, err := s.begin(ctx, account, Attempt{
+			Provider: provider.Name(), Purpose: o.Purpose, ReferenceID: o.ReferenceID, Amount: o.Amount, AmountMinor: minor,
+			Currency: currency, ReturnURL: o.ReturnURL, ExpiresAt: &expires,
+		})
 		if err != nil {
 			return nil, err
 		}
 		if open == nil {
-			expires := s.now(ctx).Add(checkoutLife).UTC().Truncate(time.Second)
-			if open, err = s.insert(ctx, Attempt{
-				Provider: provider.Name(), Purpose: o.Purpose, ReferenceID: o.ReferenceID, Amount: o.Amount, AmountMinor: minor,
-				Currency: currency, ReturnURL: o.ReturnURL, ExpiresAt: &expires,
-			}); err != nil {
-				return nil, err
-			}
-			if open == nil {
-				continue
-			}
+			continue
 		}
 		// A page that is not open yet is asked for with the life it was given,
 		// and the provider wants half an hour of it.
