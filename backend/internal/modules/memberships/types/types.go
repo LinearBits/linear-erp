@@ -32,8 +32,9 @@ func PluginSpec() entityplugin.Spec {
 				AllowedStatuses: []string{"pending", "active", "inactive", "suspended"},
 				DefaultStatus:   "active",
 				RequiredFields:  []string{"customer_id"},
-				// A customer's membership, a tier's members.
-				AllowedFilterFields: []string{"customer_id", "membership_tier_id"},
+				// A customer's membership, a tier's members, the ones about to end.
+				AllowedFilterFields: []string{"customer_id", "membership_tier_id", "expires_at"},
+				AllowedSortFields:   []string{"expires_at"},
 				Transitions: []pluginkit.StatusTransition{
 					{From: "pending", To: "active"},
 					{From: "inactive", To: "active"},

@@ -7,6 +7,7 @@ import (
 	"github.com/LinearBits/linear-erp/internal/testutil/schemasql"
 
 	"github.com/LinearBits/linear-erp/internal/platform/app"
+	"github.com/LinearBits/linear-erp/internal/platform/entitypolicy"
 	"github.com/LinearBits/linear-erp/internal/platform/pluginkit"
 )
 
@@ -150,5 +151,20 @@ func TestPluginListPolicyFields_matchSchema(t *testing.T) {
 
 	if len(missing) > 0 {
 		t.Fatalf("plugin list policy fields without backing schema columns:\n%s", strings.Join(missing, "\n"))
+	}
+}
+
+// The memberships page asks for the active members that end soon, soonest first.
+func TestMembersListByTheirEnd(t *testing.T) {
+	if err := app.BootstrapPluginsForTest(); err != nil {
+		t.Fatalf("bootstrap plugins: %v", err)
+	}
+	if err := entitypolicy.ValidateFilterFields("Member", map[string]any{"status": "active", "expires_at": map[string]any{"$lt": "2026-12-01"}}); err != nil {
+		t.Fatal(err)
+	}
+	for _, field := range []string{"expires_at", "created_at"} {
+		if !entitypolicy.IsAllowedSortField("Member", field) {
+			t.Fatalf("members cannot be sorted by %s", field)
+		}
 	}
 }
