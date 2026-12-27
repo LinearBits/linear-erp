@@ -260,7 +260,7 @@ func (s *DefaultService) postBreakageJournal(
 		return err
 	}
 	if !res.Posted {
-		msg := "the expired balance of gift card " + maskCode(card.Code) + " was not recognised: the journal entry was refused"
+		msg := "the expired balance of gift card " + maskCode(card.Code) + " was not recognized: the journal entry was refused"
 		if reversal {
 			msg = "the expired balance of gift card " + maskCode(card.Code) + " was not restored: the journal entry was refused"
 		}

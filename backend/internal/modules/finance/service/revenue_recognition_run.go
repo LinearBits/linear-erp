@@ -121,7 +121,7 @@ func (s *DefaultService) recognizeRevenueLine(ctx context.Context, store revenue
 			return err
 		}
 		if err := store.MarkRevenueScheduleLineRecognized(txCtx, tenantID, companyID, line.ID, journalID); err != nil {
-			return fmt.Errorf("mark revenue schedule line recognised: %w", err)
+			return fmt.Errorf("mark revenue schedule line recognized: %w", err)
 		}
 		done = true
 		return nil

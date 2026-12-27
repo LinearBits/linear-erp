@@ -191,7 +191,7 @@ func checkComponents(ctx context.Context, tx pgx.Tx, product map[string]any, par
 		case !r.stocked:
 			return apperr.Validation(r.name + " is not kept in stock, so it cannot be a part")
 		case part.VariantID == "" && r.styled:
-			return apperr.Validation(r.name + " comes in sizes or colours: choose which one is the part")
+			return apperr.Validation(r.name + " comes in sizes or colors: choose which one is the part")
 		}
 		serial := r.serial
 		if part.VariantID != "" {

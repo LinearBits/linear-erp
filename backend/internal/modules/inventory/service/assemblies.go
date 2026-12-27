@@ -242,7 +242,7 @@ func (s *DefaultService) assemblyParts(ctx context.Context, resolved tenant.Reso
 	case !product.TrackInventory:
 		return list, apperr.Validation(product.Name + " is not kept in stock, so it cannot be made ahead")
 	case product.HasVariants && variantID == "":
-		return list, apperr.Validation(product.Name + " comes in sizes or colours: choose which one to make")
+		return list, apperr.Validation(product.Name + " comes in sizes or colors: choose which one to make")
 	case len(list.Parts) == 0:
 		return list, apperr.Validation(product.Name + " has no parts yet: open the product and fill in what it is made of")
 	}
