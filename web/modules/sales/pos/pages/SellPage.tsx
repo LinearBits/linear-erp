@@ -6,16 +6,15 @@ import { useQueryParam } from '@erp/hooks/useQueryParam';
 import { useViewMode } from '@erp/hooks/useScreenPref';
 import { isTypingTarget } from '@erp/components/pageKeys';
 import { useUnsavedChanges } from '@erp/components/UnsavedChanges';
-import { SaleAgeCheck } from '../components/AgeCheckSheet';
 import { CartPanel } from '../components/CartPanel';
 import { OnlineOrdersButton, OnlineOrdersWaiting } from '../components/OnlineOrderNotes';
-import { OnlineOrdersSheet } from '../components/OnlineOrdersSheet';
 import { OrderHead } from '../components/OrderHead';
 import { ProductSearch } from '../components/ProductSearch';
 import { RegisterBar, type RegisterStation } from '../components/RegisterBar';
 import { RegisterScreen, type RegisterView } from '../components/RegisterScreen';
-import { SellConfirm, type SellConfirming } from '../components/SellConfirm';
-import { SellPanels, type SellPanel } from '../components/SellPanels';
+import { type SellConfirming } from '../components/SellConfirm';
+import { SellOverlays } from '../components/SellOverlays';
+import { type SellPanel } from '../components/SellPanels';
 import { SoldByField } from '../components/SoldByField';
 import { TillStart } from '../components/TillPicker';
 import { AGE_ASKED, useAgeCheck } from '../components/useAgeCheck';
@@ -339,78 +338,58 @@ export default function SellPage({
   });
   const usual = useOftenSold(registerId, order.generation);
   const overlays = (
-    <>
-      <SellPanels
-        panel={panel}
-        session={picked}
-        lines={lines}
-        cartDiscount={order.discount}
-        customerId={customerId}
-        couponCode={couponCode}
-        exchangeCredit={exchangeCredit}
-        prepaid={heldFor(web.orders, order.onlineOrder)}
-        selectedTable={kitchen.table}
-        pricing={pricing}
-        checkout={checkout}
-        money={money}
-        onStartExchange={order.startExchange}
-        onSelectTable={kitchen.setTable}
-        onClearTable={() => kitchen.setTable(null)}
-        onOpenPayShare={(share) => payment.openShare(share.toFixed(decimals))}
-        onLineChange={order.changeLine}
-        onLineRemove={(key) => {
-          setQuantity(key, 0);
-          focusSearch();
-        }}
-        onWeighed={(item, quantity) => {
-          add({ ...item, quantity });
-          focusSearch();
-        }}
-        onQuantity={setQuantity}
-        units={lineUnits}
-        onPicks={(key, picks) =>
-          setLines((current) => current.map((l) => (l.key === key ? { ...l, picks } : l)))
-        }
-        stockOf={stockOf}
-        onCartDiscount={order.setDiscount}
-        online={online}
-        tips={tipsOn}
-        giftCards={giftCardsOn}
-        onAddGiftCard={(line) => setLines((current) => addToCart(current, line, 1))}
-        onAddBooking={(line) =>
-          setLines((current) =>
-            current.some((l) => l.key === line.key) ? current : addToCart(current, line, 1),
-          )
-        }
-        onNewSale={newSale}
-        onClose={() => setPanel(null)}
-        onTillClosed={(closed) => {
-          till.closed();
-          setPanel({ kind: 'z-report', session: closed });
-        }}
-        onOfflineCount={setOfflinePendingCount}
-        onlineOrders={
-          <OnlineOrdersSheet
-            online={online}
-            web={web}
-            shift={sessionId ? { registerId, sessionId } : null}
-            parking={parking}
-            inHand={order.onlineOrder}
-            onClose={() => setPanel(null)}
-          />
-        }
-      />
-      <SellConfirm
-        confirming={confirming}
-        hasExchange={exchangeCredit !== null}
-        restoreFocusTo={searchRef}
-        onDrop={(cart) => void parking.drop(cart.id)}
-        onClear={clearCart}
-        onClose={() => setConfirming(null)}
-      />
-      {asksAge && <SaleAgeCheck age={age} onConfirmed={focusSearch} />}
-      {notice}
-    </>
+    <SellOverlays
+      panel={panel}
+      picked={picked}
+      sessionId={sessionId}
+      registerId={registerId}
+      lines={lines}
+      order={order}
+      online={online}
+      tipsOn={tipsOn}
+      giftCardsOn={giftCardsOn}
+      selectedTable={kitchen.table}
+      pricing={pricing}
+      checkout={checkout}
+      lineUnits={lineUnits}
+      stockOf={stockOf}
+      web={web}
+      parking={parking}
+      confirming={confirming}
+      asksAge={asksAge}
+      age={age}
+      notice={notice}
+      money={money}
+      onOpenPayShare={(share) => payment.openShare(share.toFixed(decimals))}
+      onSetQuantity={setQuantity}
+      onWeighed={(item, quantity) => {
+        add({ ...item, quantity });
+        focusSearch();
+      }}
+      onPicks={(key, picks) =>
+        setLines((current) => current.map((l) => (l.key === key ? { ...l, picks } : l)))
+      }
+      onAddGiftCard={(line) => setLines((current) => addToCart(current, line, 1))}
+      onAddBooking={(line) =>
+        setLines((current) =>
+          current.some((l) => l.key === line.key) ? current : addToCart(current, line, 1),
+        )
+      }
+      onNewSale={newSale}
+      onSetPanel={setPanel}
+      onTillClosed={(closed) => {
+        till.closed();
+        setPanel({ kind: 'z-report', session: closed });
+      }}
+      onOfflineCount={setOfflinePendingCount}
+      onSelectTable={kitchen.setTable}
+      onClearTable={() => kitchen.setTable(null)}
+      onDropCart={(cart) => void parking.drop(cart.id)}
+      onClearCart={clearCart}
+      onCloseConfirm={() => setConfirming(null)}
+      restoreFocusTo={searchRef}
+      onFocusSearch={focusSearch}
+    />
   );
 
   if (!session) {

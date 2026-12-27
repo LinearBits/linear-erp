@@ -14,7 +14,7 @@ import {
 } from '@linearbits/sdk/ui';
 import { erpModulePath } from '@erp/erpPaths';
 import { localDayOf, localIsoDay } from '@erp/kit/days';
-import { labelFields, pickRecordLabel, type ErpRecord } from '@erp/kit/entity';
+import { labelFields, pickRecordLabel } from '@erp/kit/entity';
 import { formatDate, formatMoney, formatQuantity } from '@erp/kit/format';
 import { num, str } from '@erp/kit/supplyStock';
 import { callErpFunction, fetchEntitiesById, getEntity } from '@erp-platform/api/client';
@@ -27,111 +27,19 @@ import { LoadFailed } from '@erp/components/HubParts';
 import { ErpGrid, ErpSection, ErpStack, ErpToolbar } from '@erp/components/PageKit';
 import { useUnsavedChanges } from '@erp/components/UnsavedChanges';
 import { CardLink, CELL, TextLink } from '../components/links';
+import { PastReturnsSection, SerialPicks } from '../components/SupplierReturnParts';
 import { refreshStock } from '../lib/fields';
-
-interface ReturnResult {
-  readonly receipt_number?: string;
-  readonly value?: number;
-  readonly bill_id?: string;
-  readonly credit_note_id?: string;
-  readonly purchase_order_status?: string;
-  readonly already_returned?: boolean;
-}
-
-type Entry = { readonly quantity: string; readonly serials: readonly string[] };
-type PastReturn = ReturnType<typeof pastReturns>[number];
-type HeldLine = ReturnType<typeof heldLines>[number];
+import {
+  EMPTY_RETURN_ENTRY,
+  heldLines,
+  pastReturns,
+  roundReturnQty,
+  type HeldLine,
+  type ReturnEntry,
+  type ReturnToSupplierResult,
+} from '../lib/supplierReturn';
 
 const COLUMNS = ['Item', 'Received', 'Already returned', 'Still held', 'Send back'];
-
-const round4 = (n: number) => Math.round(n * 10_000) / 10_000;
-
-const objects = (value: unknown): ErpRecord[] =>
-  Array.isArray(value)
-    ? value.filter((v): v is ErpRecord => Boolean(v) && typeof v === 'object')
-    : [];
-
-const strings = (value: unknown): string[] =>
-  Array.isArray(value) ? value.map((v) => String(v).trim()).filter(Boolean) : [];
-
-function pastReturns(receipt: ErpRecord) {
-  const payload = receipt['raw_payload'];
-  const raw = payload && typeof payload === 'object' ? (payload as ErpRecord) : {};
-  return objects(raw['supplier_returns']).map((r) => ({
-    id: str(r['id']),
-    date: str(r['date']),
-    value: num(r['value']),
-    replace: r['replace'] === true,
-    reason: str(r['reason']),
-    billId: str(r['bill_id']),
-    creditNoteId: str(r['credit_note_id']),
-    lines: objects(r['lines']).map((l) => ({
-      line: num(l['line']),
-      quantity: num(l['quantity']),
-      serials: strings(l['serial_numbers']),
-    })),
-  }));
-}
-
-function heldLines(receipt: ErpRecord, past: readonly PastReturn[]) {
-  return objects(receipt['items']).map((item, index) => {
-    const received = num(item['quantity']);
-    const returned = num(item['returned_quantity']);
-    const serials = strings(item['serial_numbers']);
-    const gone = new Set(
-      past.flatMap((r) => r.lines.filter((l) => l.line === index).flatMap((l) => l.serials)),
-    );
-    return {
-      index,
-      poLineId: str(item['po_line_id']),
-      productId: str(item['product_id']),
-      variantId: str(item['variant_id']),
-      name: str(item['product_name']),
-      received,
-      returned,
-      held: round4(Math.max(0, received - returned)),
-      unitCost: num(item['unit_cost']),
-      tracked: serials.length > 0,
-      serials: serials.filter((s) => !gone.has(s)),
-    };
-  });
-}
-
-const EMPTY: Entry = { quantity: '', serials: [] };
-
-function SerialPicks({
-  serials,
-  picked,
-  onToggle,
-}: {
-  readonly serials: readonly string[];
-  readonly picked: readonly string[];
-  readonly onToggle: (serial: string, on: boolean) => void;
-}) {
-  return (
-    <fieldset className="mt-1.5">
-      <legend className={cn(chromeText.xs, 'text-ink3')}>
-        {`Serials going back (${picked.length} picked)`}
-      </legend>
-      <div className="flex max-h-40 flex-wrap gap-x-4 gap-y-1 overflow-y-auto">
-        {serials.map((serial) => (
-          <label
-            key={serial}
-            className={cn(chromeText.sm, 'flex items-center gap-1.5 font-mono text-ink2')}
-          >
-            <input
-              type="checkbox"
-              className="size-4 accent-[var(--accent)]"
-              checked={picked.includes(serial)}
-              onChange={(e) => onToggle(serial, e.target.checked)}
-            />
-            {serial}
-          </label>
-        ))}
-      </div>
-    </fieldset>
-  );
-}
 
 /**
  * `/erp/inventory/return-to-supplier?receipt=<id>`: goods of a posted receipt
@@ -146,7 +54,7 @@ export default function ReturnToSupplierPage() {
   const [receiptId] = useQueryParam('receipt', '');
   const today = localIsoDay();
   const [returnId, setReturnId] = useState(() => crypto.randomUUID());
-  const [entries, setEntries] = useState<ReadonlyMap<number, Entry>>(new Map());
+  const [entries, setEntries] = useState<ReadonlyMap<number, ReturnEntry>>(new Map());
   const [date, setDate] = useState(today);
   const [reason, setReason] = useState('');
   const [replace, setReplace] = useState(false);
@@ -154,7 +62,7 @@ export default function ReturnToSupplierPage() {
   const [error, setError] = useState<string | null>(null);
   const [failedTries, setFailedTries] = useState(0);
   const [saving, setSaving] = useState(false);
-  const [result, setResult] = useState<ReturnResult | null>(null);
+  const [result, setResult] = useState<ReturnToSupplierResult | null>(null);
   const formRef = useRef<HTMLElement>(null);
   const idBase = useId();
 
@@ -181,12 +89,12 @@ export default function ReturnToSupplierPage() {
     if (failedTries > 0) focusFirstInvalid(formRef.current);
   }, [failedTries]);
 
-  const entryOf = (line: HeldLine) => entries.get(line.index) ?? EMPTY;
+  const entryOf = (line: HeldLine) => entries.get(line.index) ?? EMPTY_RETURN_ENTRY;
   const quantityOf = (line: HeldLine) => {
     const entry = entryOf(line);
     return line.tracked ? entry.serials.length : Number(entry.quantity.trim() || 0);
   };
-  const setEntry = (line: HeldLine, patch: Partial<Entry>) => {
+  const setEntry = (line: HeldLine, patch: Partial<ReturnEntry>) => {
     setEntries((prev) => new Map(prev).set(line.index, { ...entryOf(line), ...patch }));
     if (problems.has(line.index))
       setProblems((prev) => new Map([...prev].filter(([i]) => i !== line.index)));
@@ -215,7 +123,8 @@ export default function ReturnToSupplierPage() {
       if (!Number.isFinite(qty) || qty < 0)
         found.set(line.index, 'Enter a quantity of zero or more.');
       else if (qty === 0) continue;
-      else if (round4(qty) !== qty) found.set(line.index, 'Use at most four decimal places.');
+      else if (roundReturnQty(qty) !== qty)
+        found.set(line.index, 'Use at most four decimal places.');
       else if (qty > line.held)
         found.set(line.index, `Only ${formatQuantity(line.held)} is still held from this line.`);
       else
@@ -252,7 +161,7 @@ export default function ReturnToSupplierPage() {
     setSaving(true);
     setError(null);
     try {
-      const done = await callErpFunction<ReturnResult>('returnToSupplier', {
+      const done = await callErpFunction<ReturnToSupplierResult>('returnToSupplier', {
         receipt_id: String(current.id ?? receiptId),
         return_id: returnId,
         ...(date && date !== today ? { returned_date: date } : {}),
@@ -549,47 +458,7 @@ export default function ReturnToSupplierPage() {
           </p>
         )}
         {body}
-        {past.length > 0 && (
-          <ErpSection title="Earlier returns" count={past.length} padded collapsible={false}>
-            <ul className="divide-y divide-edge" aria-label="Earlier returns">
-              {[...past].reverse().map((r) => (
-                <li key={r.id} className={cn(chromeText.sm, 'flex flex-wrap gap-x-3 py-1.5')}>
-                  <span className="text-ink">{formatDate(r.date)}</span>
-                  <span className="erp-num font-medium text-ink">
-                    {formatMoney(r.value, currency)}
-                  </span>
-                  <span className="text-ink2">
-                    {r.lines
-                      .map((l) => {
-                        const of = lines[l.line];
-                        return `${formatQuantity(l.quantity)} × ${of ? labelOf(of) : 'Item'}`;
-                      })
-                      .join(', ')}
-                  </span>
-                  {r.replace && (
-                    <Chip tone="accent" icon={null}>
-                      Replacement expected
-                    </Chip>
-                  )}
-                  {[
-                    r.creditNoteId
-                      ? 'Credit note raised'
-                      : r.billId
-                        ? 'Taken off the draft bill'
-                        : '',
-                    r.reason,
-                  ]
-                    .filter(Boolean)
-                    .map((note) => (
-                      <span key={note} className="text-ink3">
-                        {note}
-                      </span>
-                    ))}
-                </li>
-              ))}
-            </ul>
-          </ErpSection>
-        )}
+        <PastReturnsSection past={past} lines={lines} currency={currency} labelOf={labelOf} />
       </ErpStack>
       {prompt}
     </ErpPage>

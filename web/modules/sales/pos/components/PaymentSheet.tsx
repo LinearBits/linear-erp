@@ -9,19 +9,17 @@ import { useUnsavedChanges } from '@erp/components/UnsavedChanges';
 import { parseAmount, roundMoney } from '../lib/checkout';
 import { printerManager } from '../lib/hardware/printerManager';
 import type { IssuedGiftCard } from '../lib/giftCardSale';
+import { buildImplicitFinalTender, buildNextTenderEntry } from '../lib/paymentComposer';
 import type { TillTenders } from '../lib/posApi';
 import {
-  isReferenced,
   maxPointsFor,
   POINTS_NOT_REDEEMABLE,
   pointsRedeemable,
-  pointsValue,
-  REFERENCE_MISSING,
   summarizeTenders,
   type TenderEntry,
   type TenderSummary,
 } from '../lib/tender';
-import { paysTheRest, tillMethods, type Method, type TillAccount } from '../lib/tillMethods';
+import { tillMethods, type Method, type TillAccount } from '../lib/tillMethods';
 import {
   EXCHANGE_ENTRY,
   firstTenders,
@@ -255,84 +253,42 @@ export function PaymentSheet({
   };
 
   const addCurrent = () => {
-    if (method === 'loyalty') {
-      const n = Math.floor(Number(points || maxPoints));
-      if (!loyalty || !(n > 0)) return setProblem('Enter how many points to redeem.');
-      if (n > loyalty.points - pointsUsed) return setProblem('The customer has fewer points.');
-      return add({
-        id: nextTenderId(),
-        method: 'loyalty',
-        points: n,
-        amount: pointsValue(n, loyalty.rate, decimals),
-      });
-    }
-    if (method === 'account_credit' && accountRemaining !== null && accountRemaining <= 0) {
-      return setProblem('This customer has used all of their credit limit.');
-    }
-    const value = amount.trim() === '' ? suggested : parseAmount(amount, decimals);
-    if (value === null || value <= 0) return setProblem('Enter an amount above zero.');
-    if (method === 'store_credit') {
-      if (value > creditRemaining) {
-        return setProblem(`Store credit has only ${money(creditRemaining)} available.`);
-      }
-      if (value > leftForStored) {
-        return setProblem(`Store credit can take at most ${money(leftForStored)}.`);
-      }
-      return add({
-        id: nextTenderId(),
-        method: 'store_credit',
-        amount: value,
-        balance: storeCreditBalance,
-      });
-    }
-    if (method === 'exchange_credit' && exchangeCredit) {
-      if (value > exchangeRemaining) {
-        return setProblem(`Exchange credit has only ${money(exchangeRemaining)} available.`);
-      }
-      if (value > leftForStored) {
-        return setProblem(`Exchange credit can take at most ${money(leftForStored)}.`);
-      }
-      return add({
-        id: nextTenderId(),
-        method: 'exchange_credit',
-        amount: value,
-        balance: exchangeCredit.amount,
-        returnId: exchangeCredit.returnId,
-        originalSaleId: exchangeCredit.originalSaleId,
-      });
-    }
-    if (method === 'card') {
-      if (value > left) return setProblem(`A card can take at most ${money(left)}.`);
-      return add({ id: nextTenderId(), method: 'card', amount: value, reference });
-    }
-    if (method === 'account_credit') {
-      if (accountRemaining !== null && value > accountRemaining) {
-        return setProblem(`The credit limit leaves only ${money(accountRemaining)}.`);
-      }
-      if (value > leftForStored) {
-        return setProblem(`The account can take at most ${money(leftForStored)}.`);
-      }
-      return add({ id: nextTenderId(), method, amount: value, balance: accountLeft });
-    }
-    if (isReferenced(method)) {
-      if (!reference.trim()) return setProblem(REFERENCE_MISSING[method]);
-      if (value > left) return setProblem(`This payment can take at most ${money(left)}.`);
-      return add({ id: nextTenderId(), method, amount: value, reference });
-    }
-    add({ id: nextTenderId(), method: 'cash', amount: value });
+    const built = buildNextTenderEntry({
+      method,
+      amount,
+      reference,
+      points,
+      decimals,
+      suggested,
+      left,
+      leftForStored,
+      creditRemaining,
+      storeCreditBalance,
+      exchangeRemaining,
+      exchangeCredit,
+      accountRemaining,
+      accountLeft,
+      loyalty,
+      pointsUsed,
+      maxPoints,
+      money,
+      nextId: nextTenderId,
+    });
+    if (!built.ok) return setProblem(built.problem);
+    add(built.entry);
   };
 
   // Most ways to pay the rest need no "Add" first: what is typed (or, left empty, what is
   // left to pay) is taken as the last payment when the sale is completed.
-  const typedAmount = amount.trim() === '' ? suggested : parseAmount(amount, decimals);
-  const last: TenderEntry | null =
-    paysTheRest(method) && left > 0 && typedAmount !== null && typedAmount > 0
-      ? method === 'card' || isReferenced(method)
-        ? { id: 'last', method, amount: typedAmount, reference }
-        : method === 'account_credit'
-          ? { id: 'last', method, amount: typedAmount, balance: accountRemaining }
-          : { id: 'last', method: 'cash', amount: typedAmount }
-      : null;
+  const last = buildImplicitFinalTender({
+    method,
+    amount,
+    reference,
+    suggested,
+    left,
+    decimals,
+    accountRemaining,
+  });
   const settled = last ? [...entries, last] : entries;
   const final = last ? summarizeTenders(dueTotal, settled, decimals, money, total) : summary;
   /** The figures on screen: what was added, with the amount being typed on top. */
