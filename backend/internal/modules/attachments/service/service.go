@@ -6,6 +6,8 @@ import (
 	"context"
 	"crypto/sha256"
 	"encoding/hex"
+	"errors"
+	"fmt"
 	"io"
 	"path"
 	"strings"
@@ -272,16 +274,22 @@ func (s *Service) Purge(ctx context.Context, now time.Time) error {
 	if err != nil {
 		return err
 	}
+	var failed []error
 	for _, f := range due {
+		if ctx.Err() != nil {
+			failed = append(failed, ctx.Err())
+			break
+		}
 		scoped := tenant.WithScope(ctx, tenant.Scope{TenantID: f.TenantID, CompanyID: f.CompanyID})
 		if err := s.files.Delete(scoped, f.StorageKey); err != nil && !storage.IsNotFound(err) {
-			return err
+			failed = append(failed, fmt.Errorf("purge attachment %s: %w", f.ID, err))
+			continue
 		}
 		if err := s.repo.MarkPurged(scoped, f.TenantID, f.ID); err != nil {
-			return err
+			failed = append(failed, fmt.Errorf("mark attachment %s purged: %w", f.ID, err))
 		}
 	}
-	return nil
+	return errors.Join(failed...)
 }
 
 // CountRecordFiles implements plugincaps.AttachmentsPort.
