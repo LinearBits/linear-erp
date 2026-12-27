@@ -324,6 +324,10 @@ func (r *Runtime) ListWorkspaceRecords(ctx context.Context, profileID, verifiedE
 	if hasInternalKeys(params.Filters) {
 		return nil, &erpcontract.ClientError{Status: 400, Message: "internal filter keys starting with __ are not allowed"}
 	}
+	sortField := strings.TrimPrefix(strings.TrimSpace(params.Sort), "-")
+	if err := s.access.CheckReadableQuery(s.scoped, def.CanonicalName, params.Filters, sortField); err != nil {
+		return nil, toMCPClientError(err)
+	}
 	limit := params.Limit
 	if limit <= 0 {
 		limit = defaultERPRecordLimit
@@ -353,8 +357,7 @@ func (r *Runtime) ListWorkspaceRecords(ctx context.Context, profileID, verifiedE
 	sortExpr := strings.TrimSpace(params.Sort)
 	if query != "" || sortExpr != "" {
 		if sortExpr != "" {
-			sortCol := strings.TrimPrefix(sortExpr, "-")
-			if !entitypolicy.IsAllowedSortField(def.CanonicalName, sortCol) {
+			if !entitypolicy.IsAllowedSortField(def.CanonicalName, sortField) {
 				return nil, &erpcontract.ClientError{Status: 400, Message: "unsupported sort field for " + def.CanonicalName}
 			}
 		} else {
