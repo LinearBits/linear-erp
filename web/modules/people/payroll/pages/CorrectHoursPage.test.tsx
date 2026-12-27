@@ -79,6 +79,20 @@ describe('CorrectHoursPage', () => {
     expect(screen.getByText(/A draft pay item adds \$30\.00/)).toBeTruthy();
   });
 
+  it('asks before the tab closes over an unsaved correction', async () => {
+    callErpFunction.mockResolvedValue(PAID);
+    show(OPENED);
+    await screen.findByLabelText(/^Hours really worked/);
+    const leaving = () => {
+      const event = new Event('beforeunload', { cancelable: true });
+      window.dispatchEvent(event);
+      return event.defaultPrevented;
+    };
+    expect(leaving()).toBe(false);
+    fireEvent.change(screen.getByLabelText(/^Why/), { target: { value: 'forgot' } });
+    expect(leaving()).toBe(true);
+  });
+
   it('does not save without a reason or with hours no day has', async () => {
     callErpFunction.mockResolvedValue(PAID);
     show(OPENED);

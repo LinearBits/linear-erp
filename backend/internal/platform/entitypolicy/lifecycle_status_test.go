@@ -598,13 +598,13 @@ func TestAnActiveBenefitEnrollmentIsTerminatedBeforeItIsRemoved(t *testing.T) {
 		t.Fatalf("archive active enrolment: want terminate-first refusal, got %v", err)
 	}
 	if err := CheckGenericDelete("BenefitEnrollment", active); err == nil {
-		t.Fatal("an active enrolment must not be deleted")
+		t.Fatal("an active enrollment must not be deleted")
 	}
 	if err := CheckGenericArchive("BenefitEnrollment", map[string]any{"status": "terminated"}); err != nil {
 		t.Fatalf("archive terminated enrolment: %v", err)
 	}
 	// A save that keeps it active (a changed contribution) still passes.
 	if err := CheckGenericStatusChange("BenefitEnrollment", active, map[string]any{"status": "active"}); err != nil {
-		t.Fatalf("keeping an enrolment active: %v", err)
+		t.Fatalf("keeping an enrollment active: %v", err)
 	}
 }

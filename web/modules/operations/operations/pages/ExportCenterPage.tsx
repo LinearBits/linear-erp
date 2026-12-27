@@ -3,6 +3,7 @@ import { flushSync } from 'react-dom';
 import { DownloadIcon, FileDownIcon, SlidersHorizontalIcon } from 'lucide-react';
 import {
   Btn,
+  chromeText,
   cn,
   Field,
   INPUT_CLS,
@@ -12,11 +13,17 @@ import {
   useToast,
 } from '@linearbits/sdk/ui';
 import { exportErpEntities } from '@erp-platform/api/platformApi';
+import { pluralNoun } from '@erp/kit/actionRules';
+import { entityNoun, humanize } from '@erp/kit/entity';
 import { useErpCan } from '@erp/hooks/useErpSession';
 import { useQueryParam } from '@erp/hooks/useQueryParam';
+import { useCustomFields } from '@erp/hooks/useRoleView';
+import { AdvancedOptions } from '@erp/components/AdvancedOptions';
+import { ChoiceChecklist } from '@erp/components/ChoiceChecklist';
 import { ErpPage } from '@erp/components/ErpPage';
 import { focusFirstInvalid } from '@erp/components/ErpFormError';
 import { ErpSection, ErpStack, ErpToolbar } from '@erp/components/PageKit';
+import { useEntityFields } from '@erp/components/registryContext';
 import { downloadText } from '../lib/download';
 import {
   EXPORT_LABELS,
@@ -46,10 +53,18 @@ export default function ExportCenterPage() {
   });
   const [customEntity, setCustomEntity] = useState('');
   const [format, setFormat] = useQueryParam<ExportFormat>('format', 'csv', { allowed: FORMATS });
-  const [columnsRaw, setColumnsRaw] = useState('');
+  const [picked, setPicked] = useState<readonly string[]>([]);
   const [filtersRaw, setFiltersRaw] = useState('');
   const [filterError, setFilterError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
+
+  const recordType = customEntity.trim() || entityName;
+  const listed = useEntityFields(recordType);
+  const own = useCustomFields(recordType);
+  const columnChoices = [...listed, ...own].map((field) => ({
+    value: field.key,
+    label: field.label,
+  }));
 
   const mayExport = can('reports:view') || can('export:create') || can('settings:view');
 
@@ -60,7 +75,7 @@ export default function ExportCenterPage() {
       entity: entityName,
       customEntity,
       format,
-      columns: columnsRaw,
+      columns: picked,
       filters: filtersRaw,
     });
     if ('filterError' in built) {
@@ -82,10 +97,13 @@ export default function ExportCenterPage() {
       downloadText(res.filename, res.content, res.mimeType);
       const what = isExportable(request.entity_name)
         ? EXPORT_LABELS[request.entity_name]
-        : request.entity_name;
+        : humanize(pluralNoun(entityNoun(request.entity_name)));
       toast.push(`Exported ${what} as ${format.toUpperCase()}`, 'success');
     } catch (err) {
-      toast.push(err instanceof Error && err.message ? err.message : 'Export failed', 'error');
+      toast.push(
+        err instanceof Error && err.message ? err.message : 'Could not export. Try again.',
+        'error',
+      );
     } finally {
       setBusy(false);
     }
@@ -104,15 +122,15 @@ export default function ExportCenterPage() {
           <Notice
             badge="Access"
             badgeTone="warning"
-            title="Permission note"
-            description="Your workspace role restricts some entities; server permissions still enforce per-entity export access."
+            title="Some lists may be refused"
+            description="You can export only the lists your role can see. Ask an administrator if you need another one."
           />
         )}
         <ErpSection
           id="configure-export"
-          title="Configure export"
+          title="Choose what to download"
           icon={SlidersHorizontalIcon}
-          description="Pick what to export and the format. Leave columns and filter blank for every column and row."
+          description="The file has every row your role can see."
           landmark
           padded
         >
@@ -125,12 +143,15 @@ export default function ExportCenterPage() {
             className="max-w-2xl"
           >
             <div className="grid gap-[var(--erp-gap,0.5rem)] sm:grid-cols-2">
-              <Field label="Entity" dense>
+              <Field label="What to export" dense>
                 <select
                   className={cn(INPUT_CLS, 'erp-select')}
                   value={entityName}
                   onChange={(e) => {
-                    if (isExportable(e.target.value)) setEntityName(e.target.value);
+                    if (isExportable(e.target.value)) {
+                      setEntityName(e.target.value);
+                      setPicked([]);
+                    }
                   }}
                 >
                   {EXPORTABLE_ENTITIES.map((ent) => (
@@ -146,42 +167,60 @@ export default function ExportCenterPage() {
                   value={format}
                   onChange={(e) => setFormat(e.target.value === 'json' ? 'json' : 'csv')}
                 >
-                  <option value="csv">CSV spreadsheet</option>
-                  <option value="json">JSON records</option>
+                  <option value="csv">Spreadsheet (CSV)</option>
+                  <option value="json">JSON, for other software</option>
                 </select>
               </Field>
             </div>
-            <Field label="Or custom entity name (optional)" dense>
-              <TextInput
-                value={customEntity}
-                onChange={(e) => setCustomEntity(e.target.value)}
-                placeholder="e.g. LoyaltyAccount"
-                autoComplete="off"
-                spellCheck={false}
+            {format === 'csv' && columnChoices.length > 0 ? (
+              <ChoiceChecklist
+                legend="Columns"
+                hint="Tick the ones you want, in order. Leave them all clear for every column."
+                choices={columnChoices}
+                value={picked}
+                onChange={setPicked}
               />
-            </Field>
-            <Field label="Columns (CSV comma-separated, blank for default)" dense>
-              <TextInput
-                value={columnsRaw}
-                onChange={(e) => setColumnsRaw(e.target.value)}
-                placeholder="id, name, sku, price, updated_at"
-                autoComplete="off"
-                spellCheck={false}
-              />
-            </Field>
-            <Field label="Filter JSON (optional)" dense error={filterError}>
-              <TextArea
-                rows={3}
-                value={filtersRaw}
-                spellCheck={false}
-                onChange={(e) => {
-                  setFiltersRaw(e.target.value);
-                  setFilterError(null);
-                }}
-                placeholder='{"status": "active"}'
-                className={cn('font-mono text-xs', filterError && 'border-bad')}
-              />
-            </Field>
+            ) : (
+              <p className={cn(chromeText.xs, 'm-0 text-ink3')}>The file has every column.</p>
+            )}
+            <AdvancedOptions reveal={filterError}>
+              <ErpStack tight>
+                <Field
+                  label="Another record type"
+                  hint="Its name in the API, such as LoyaltyAccount. It is exported instead of the list above."
+                  dense
+                >
+                  <TextInput
+                    value={customEntity}
+                    onChange={(e) => {
+                      setCustomEntity(e.target.value);
+                      setPicked([]);
+                    }}
+                    placeholder="LoyaltyAccount"
+                    autoComplete="off"
+                    spellCheck={false}
+                  />
+                </Field>
+                <Field
+                  label="Filter"
+                  hint="Only rows with these values, written as JSON."
+                  dense
+                  error={filterError}
+                >
+                  <TextArea
+                    rows={3}
+                    value={filtersRaw}
+                    spellCheck={false}
+                    onChange={(e) => {
+                      setFiltersRaw(e.target.value);
+                      setFilterError(null);
+                    }}
+                    placeholder='{"status": "active"}'
+                    className={cn('font-mono text-xs', filterError && 'border-bad')}
+                  />
+                </Field>
+              </ErpStack>
+            </AdvancedOptions>
             <ErpToolbar
               label="Export"
               start={

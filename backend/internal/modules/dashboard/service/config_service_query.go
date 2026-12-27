@@ -4,9 +4,7 @@ import (
 	"context"
 	"slices"
 	"strings"
-	"time"
 
-	"github.com/LinearBits/linear-erp/internal/modules/dashboard/repository"
 	"github.com/LinearBits/linear-erp/internal/modules/dashboard/types"
 	"github.com/LinearBits/linear-erp/internal/pkg/validitywindow"
 	"github.com/LinearBits/linear-erp/internal/platform/entitypolicy"
@@ -81,34 +79,15 @@ func (s *DefaultConfigService) QueryWidgetData(ctx context.Context, req types.Qu
 		if err := s.authorizeWidgetEntity(ctx, entity); err != nil {
 			return types.QueryWidgetDataResponse{}, err
 		}
-		if req.WidgetTypeKey == "chart-timeseries" && entity == "Sale" && resolved.CompanyID != "" {
-			if scope, ok := s.revenueSeriesScope(ctx, resolved.CompanyID, req.Config); ok {
-				// Same revenue definition as the KPI and sales widgets (net of
-				// returns, company-timezone days, the caller's own sales for
-				// "own records" roles), read live.
-				tz := companyTimezone(ctx, s.crudPort, resolved.CompanyID)
-				var start, end time.Time
-				if period, _ := req.Config["period"].(string); period != "" {
-					start, end, _, _ = getPeriodRange(period, validitywindow.Location(tz))
-				} else {
-					days := 30
-					if l, ok := req.Config["limit"].(float64); ok && l > 0 {
-						days = min(int(l), 366)
-					}
-					// The last `days` company calendar days, today included:
-					// a rolling UTC window began mid-day and drew days+1 bars.
-					end = time.Now().In(validitywindow.Location(tz))
-					start = time.Date(end.Year(), end.Month(), end.Day(), 0, 0, 0, 0, end.Location()).AddDate(0, 0, 1-days)
-				}
-				daily, err := s.metrics.DailyRevenue(ctx, repository.SalesWindow{
-					TenantID: resolved.TenantID, CompanyID: resolved.CompanyID, Start: start, End: end, TZ: tz, Scope: scope,
-				})
+		if req.WidgetTypeKey == "chart-timeseries" {
+			if window, agg, ok := s.saleRevenueWindow(ctx, resolved.TenantID, resolved.CompanyID, entity, req.WidgetTypeKey, req.Config); ok {
+				daily, err := s.metrics.DailyRevenue(ctx, window)
 				if err != nil {
 					return types.QueryWidgetDataResponse{}, err
 				}
 				series := make([]map[string]any, 0, len(daily))
 				for _, d := range daily {
-					series = append(series, map[string]any{"date": d.Date, "value": d.Net})
+					series = append(series, map[string]any{"date": d.Date, "value": revenueFigure(agg, d.Net, d.Transactions)})
 				}
 				return types.QueryWidgetDataResponse{Data: series}, nil
 			}
@@ -116,45 +95,30 @@ func (s *DefaultConfigService) QueryWidgetData(ctx context.Context, req types.Qu
 		config := req.Config
 		switch req.WidgetTypeKey {
 		case "kpi-grid", "pivot-chart", "chart-timeseries":
-			if out, ok, err := s.queryWidgetTotals(ctx, req.WidgetTypeKey, resolved.CompanyID, entity, config); err != nil || ok {
+			if out, ok, err := s.queryWidgetTotals(ctx, req.WidgetTypeKey, resolved.TenantID, resolved.CompanyID, entity, config); err != nil || ok {
 				return out, err
 			}
 		case "alert-list":
 			config = alertListConfig(config)
 		}
-		return s.queryEntityList(ctx, resolved.TenantID, resolved.CompanyID, entity, config)
+		_, listed := listWidgets[req.WidgetTypeKey]
+		return s.queryEntityList(ctx, resolved.TenantID, resolved.CompanyID, entity, config, !listed)
 
 	default:
 		return types.QueryWidgetDataResponse{Data: map[string]any{}}, nil
 	}
 }
 
-// revenueSeriesScope reports a Sale time series that is exactly the
-// dashboard revenue (sum of sale totals by sale date, no extra filters), with
-// the caller's sale row scope (nil for company-wide callers). Anything else,
-// or a scope SQL cannot express, goes through the scoped entity list.
-func (s *DefaultConfigService) revenueSeriesScope(ctx context.Context, companyID string, config map[string]any) (repository.RowScope, bool) {
-	if agg, _ := config["agg"].(string); agg != "" && agg != "sum" {
-		return nil, false
-	}
-	if field, _ := config["valueField"].(string); field != "" && field != "total" {
-		return nil, false
-	}
-	if field, _ := config["dateField"].(string); field != "" && field != "created_at" && field != "sale_date" {
-		return nil, false
-	}
-	if extra, _ := config["filters"].(map[string]any); len(extra) > 0 {
-		return nil, false
-	}
-	return sqlRowScope(saleRowScope(ctx, s.auth, companyID))
-}
+// listWidgets show rows; the other widgets add rows up.
+var listWidgets = map[string]struct{}{"entity-list": {}, "alert-list": {}}
 
 // maxWidgetRows caps a widget list query.
 const maxWidgetRows = 500
 
 // widgetFilters are the rows a widget reads: its own filters, inside the
 // caller's tenant, company and row scope, narrowed to the widget's period.
-func (s *DefaultConfigService) widgetFilters(ctx context.Context, companyID, entity string, config map[string]any, cols widgetColumns) (map[string]any, error) {
+// addedUp rows also leave out the documents that count for nothing.
+func (s *DefaultConfigService) widgetFilters(ctx context.Context, companyID, entity string, config map[string]any, cols widgetColumns, addedUp bool) (map[string]any, error) {
 	filters := map[string]any{}
 	if extra, ok := config["filters"].(map[string]any); ok {
 		sanitizeFilterKeys(extra)
@@ -170,15 +134,18 @@ func (s *DefaultConfigService) widgetFilters(ctx context.Context, companyID, ent
 	if err := s.applyWidgetPeriodFilter(ctx, companyID, filters, config, cols); err != nil {
 		return nil, err
 	}
+	if addedUp {
+		countOnlyStandingDocuments(entity, filters, cols)
+	}
 	return filters, nil
 }
 
-func (s *DefaultConfigService) queryEntityList(ctx context.Context, tenantID, companyID, entity string, config map[string]any) (types.QueryWidgetDataResponse, error) {
+func (s *DefaultConfigService) queryEntityList(ctx context.Context, tenantID, companyID, entity string, config map[string]any, addedUp bool) (types.QueryWidgetDataResponse, error) {
 	cols := s.widgetColumns(ctx, entity)
 	if err := cols.refuse(config); err != nil {
 		return types.QueryWidgetDataResponse{}, err
 	}
-	filters, err := s.widgetFilters(ctx, companyID, entity, config, cols)
+	filters, err := s.widgetFilters(ctx, companyID, entity, config, cols, addedUp)
 	if err != nil {
 		return types.QueryWidgetDataResponse{}, err
 	}
@@ -248,7 +215,7 @@ func (s *DefaultConfigService) queryEntityAggregate(ctx context.Context, tenantI
 	if err := cols.refuse(config); err != nil {
 		return types.QueryWidgetDataResponse{}, err
 	}
-	filters, err := s.widgetFilters(ctx, companyID, entity, config, cols)
+	filters, err := s.widgetFilters(ctx, companyID, entity, config, cols, true)
 	if err != nil {
 		return types.QueryWidgetDataResponse{}, err
 	}
@@ -265,6 +232,14 @@ func (s *DefaultConfigService) queryEntityAggregate(ctx context.Context, tenantI
 	agg, _ := config["agg"].(string)
 	if agg == "" {
 		agg = "count"
+	}
+	window, _, revenue := s.saleRevenueWindow(ctx, tenantID, companyID, entity, "kpi-metric", config)
+	if revenue && (agg == "count" || field == "total") {
+		totals, err := s.metrics.SalesWindowTotals(ctx, window)
+		if err != nil {
+			return types.QueryWidgetDataResponse{}, err
+		}
+		return types.QueryWidgetDataResponse{Data: map[string]any{"value": revenueFigure(agg, totals.Net, totals.Count)}}, nil
 	}
 	port := s.crudPort
 	var value float64

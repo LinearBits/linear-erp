@@ -368,7 +368,7 @@ describe('cutLinesForCells on leading slots', () => {
 describe('cellOrigin', () => {
   const cell = { xMm: 7.2, yMm: 15.1, widthMm: 63.5, heightMm: 38.1 };
 
-  it('centres a smaller label inside its cell', () => {
+  it('centers a smaller label inside its cell', () => {
     expect(cellOrigin(cell, 60, 30)).toEqual({ xMm: 8.95, yMm: 19.15 });
   });
 

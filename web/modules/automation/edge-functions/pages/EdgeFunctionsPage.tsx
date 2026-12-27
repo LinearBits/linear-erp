@@ -242,7 +242,7 @@ export default function EdgeFunctionsPage() {
       icon={Code2Icon}
       eyebrow="Automation"
       title="Edge functions studio"
-      description="Author, version, and invoke custom JavaScript handlers directly inside the unified ERP runtime."
+      description="Write your own JavaScript functions, test them, and run them from workflows."
       actions={
         <>
           <ErpSwitch label="Wrap long lines" checked={wrap} onChange={setWrap} />

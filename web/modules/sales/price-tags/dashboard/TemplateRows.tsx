@@ -43,7 +43,7 @@ const REASONS: Record<
   SuggestionReason,
   { label: string; icon: typeof StarIcon; className: string }
 > = {
-  favorite: { label: 'Favourite', icon: StarIcon, className: 'is-favorite' },
+  favorite: { label: 'Favorite', icon: StarIcon, className: 'is-favorite' },
   recent: { label: 'Recently used', icon: Clock3Icon, className: 'is-recent' },
   featured: { label: 'Featured', icon: SparklesIcon, className: 'is-featured' },
 };
@@ -168,7 +168,7 @@ export const TemplatesForYou = memo(function TemplatesForYou({
           </h2>
           <p className="dash-section__sub">
             {personal
-              ? 'Your favourites and recent picks first, then our best starting points.'
+              ? 'Your favorites and recent picks first, then our best starting points.'
               : 'Hand-picked starting points. Star any template in the gallery to pin it here.'}
           </p>
         </div>

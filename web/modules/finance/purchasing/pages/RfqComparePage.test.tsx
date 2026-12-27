@@ -198,6 +198,30 @@ describe('RfqComparePage', () => {
       items: [{ product_id: 'p1', unit_price: 45 }],
     });
   });
+  it('asks whose prices these are when someone else logs that supplier first', async () => {
+    mocks.quotes = [];
+    const rerender = renderPage();
+    const price = screen.getByRole<HTMLInputElement>('spinbutton', {
+      name: 'Unit price of Chair',
+    });
+    fireEvent.change(price, { target: { value: '45' } });
+    mocks.quotes = [QUOTE];
+    rerender();
+    const supplier = screen.getByRole<HTMLSelectElement>('combobox', { name: 'Supplier' });
+    expect(supplier.value).toBe('');
+    expect(price.value).toBe('45');
+    expect(screen.getByText(/Acme Supplies already has a quote/)).toBeTruthy();
+    fireEvent.submit(price.closest('form')!);
+    expect(mocks.createEntity).not.toHaveBeenCalled();
+    fireEvent.change(supplier, { target: { value: 's2' } });
+    expect(screen.queryByText(/already has a quote/)).toBeNull();
+    mocks.createEntity.mockResolvedValueOnce({ id: 'q2' });
+    fireEvent.submit(price.closest('form')!);
+    await waitFor(() => expect(mocks.createEntity).toHaveBeenCalledOnce());
+    expect(mocks.createEntity.mock.calls[0]?.[1]).toMatchObject({ supplier_id: 's2' });
+    await waitFor(() => expect(leaving()).toBe(false));
+  });
+
   it('focuses the line without a price again on every failed submit', () => {
     renderPage();
     const submit = screen.getByRole('button', { name: 'Log quote' });

@@ -37,7 +37,7 @@ describe('PlanSummary', () => {
     }
   });
 
-  it('colours a gap by whether it helps: costs under and revenue over are good', () => {
+  it('colors a gap by whether it helps: costs under and revenue over are good', () => {
     expect(gapTile(1200, 1000, true).tone).toBe('good');
     expect(gapTile(1200, 1500, true).tone).toBe('bad');
     expect(gapTile(1200, 1000, false).tone).toBe('bad');

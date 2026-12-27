@@ -106,7 +106,7 @@ func (s *DefaultService) revenueScheduleBeforeVoid(ctx context.Context, id strin
 			amount = -amount
 		}
 		debit.Debit, credit.Credit = amount, amount
-		debit.Notes = "Recognised revenue reversed: " + noun + " " + number + " voided"
+		debit.Notes = "Recognized revenue reversed: " + noun + " " + number + " voided"
 		credit.Notes = debit.Notes
 		entries = append(entries, debit, credit)
 	}
@@ -114,7 +114,7 @@ func (s *DefaultService) revenueScheduleBeforeVoid(ctx context.Context, id strin
 		journalID, err := s.postRevenueJournal(ctx, tenantID, companyID, revenueJournal{
 			Type: "reversal", Key: documentJournalKey(voidKey, id),
 			ReferenceID: id, ReferenceNumber: number, Date: date,
-			Description: "Recognised revenue reversed for voided " + noun + " " + number,
+			Description: "Recognized revenue reversed for voided " + noun + " " + number,
 			Entries:     entries,
 		})
 		if err != nil {

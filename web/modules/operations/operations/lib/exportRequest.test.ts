@@ -5,7 +5,7 @@ const form: Parameters<typeof exportRequest>[0] = {
   entity: 'Product',
   customEntity: '',
   format: 'csv',
-  columns: '',
+  columns: [],
   filters: '',
 };
 
@@ -14,16 +14,13 @@ describe('export request', () => {
     expect(exportRequest(form)).toEqual({ request: { entity_name: 'Product', format: 'csv' } });
   });
 
-  it('prefers a custom entity and trims the column list', () => {
-    expect(
-      exportRequest({
-        ...form,
-        customEntity: '  LoyaltyAccount ',
-        format: 'json',
-        columns: ' id, name ,, sku ',
-      }),
-    ).toEqual({
-      request: { entity_name: 'LoyaltyAccount', format: 'json', columns: ['id', 'name', 'sku'] },
+  it('prefers a custom entity and sends the ticked columns of a CSV only', () => {
+    const custom = { ...form, customEntity: '  LoyaltyAccount ', columns: ['name', 'sku'] };
+    expect(exportRequest(custom)).toEqual({
+      request: { entity_name: 'LoyaltyAccount', format: 'csv', columns: ['name', 'sku'] },
+    });
+    expect(exportRequest({ ...custom, format: 'json' })).toEqual({
+      request: { entity_name: 'LoyaltyAccount', format: 'json' },
     });
   });
 
@@ -40,7 +37,7 @@ describe('export request', () => {
 
   it('refuses a filter that is not a JSON object', () => {
     expect(exportRequest({ ...form, filters: '{status' })).toEqual({
-      filterError: 'The filter is not valid JSON.',
+      filterError: 'The filter is not written correctly. Use the form {"status": "active"}.',
     });
     for (const filters of ['[1]', '"x"', '12']) {
       expect(exportRequest({ ...form, filters })).toHaveProperty('filterError');

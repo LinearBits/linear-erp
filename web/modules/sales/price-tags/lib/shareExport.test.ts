@@ -294,7 +294,7 @@ describe('shareFiles', () => {
 });
 
 describe('error helpers', () => {
-  it('recognises an AbortError by name', () => {
+  it('recognizes an AbortError by name', () => {
     expect(isAbortError(domError('AbortError'))).toBe(true);
     expect(isAbortError(domError('NotAllowedError'))).toBe(false);
     expect(isAbortError(null)).toBe(false);

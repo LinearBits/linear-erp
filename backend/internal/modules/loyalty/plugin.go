@@ -27,8 +27,9 @@ var pluginManifest = pluginkit.New("loyalty").
 	Perm("loyalty_account", "create", "read", "update", "delete", "list", "redeem").
 	Perm("loyalty_ledger", "create", "read", "update", "delete", "list").
 	Perm("loyaltyreward", "edit").
-	EntityWithPolicy("loyaltyaccount", "loyalty_accounts", pluginkit.FlagStandardIsolation).
+	EntityWithListPolicy("loyaltyaccount", "loyalty_accounts", pluginkit.FlagStandardIsolation, nil, []string{"total_points"}).
 	WithEntityLifecycle(nil, "", []string{"customer_id"}).
+	Perm("loyaltyaccount", "view").
 	EntityWithPolicy("loyaltyledger", "loyalty_ledgers", pluginkit.FlagStandardIsolation).
 	WithEntityReadOnly().
 	Perm("loyaltyledger", "edit").
@@ -39,7 +40,7 @@ var pluginManifest = pluginkit.New("loyalty").
 	// A blank create becomes active. Earn and redeem use only an active program.
 	EntityWithListPolicy("loyaltyprogram", "loyalty_programs", pluginkit.FlagStandardIsolation, []string{"is_active"}, nil).
 	WithEntityLifecycle([]string{"draft", "active", "inactive"}, "active", []string{"name"}).
-	Functions("redeemReward").
+	Functions("redeemReward", "getLoyaltyPointsOutstanding").
 	Routes("/loyalty").
 	Subscribes("sale.created", "sale.voided", "return.completed", "customer.created").
 	Extends(customerEntity, extensions.Before, extensions.After).

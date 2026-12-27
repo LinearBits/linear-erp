@@ -1,4 +1,5 @@
 import { useLayoutEffect, useMemo, useRef, useState, type ChangeEvent } from 'react';
+import { readCsvFile } from '@erp/kit/csvBytes';
 import { parseBankStatement } from '../lib/bankStatement';
 import type { StatementPreview } from './ReconciliationParts';
 
@@ -32,7 +33,7 @@ export function useBankStatementPreview(accountId: string, decimals: number) {
     selectedFile.current = selection;
     setState({ scope, preview: null, error: null });
     try {
-      const source = await file.text();
+      const source = await readCsvFile(file);
       if (activeScope.current !== activation || selectedFile.current !== selection) return;
       const parsed = parseBankStatement(source, decimals);
       if (parsed.lines.length === 0) {

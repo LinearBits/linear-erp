@@ -443,6 +443,38 @@ func TestBaseCurrencyPaymentClosesInvoiceInWeakerCurrency(t *testing.T) {
 	}
 }
 
+// An old foreign receipt settles a reopened invoice after its month closed:
+// the exchange difference is booked today instead of refusing whatever asked
+// for the settlement (a new invoice of the customer).
+func TestForeignReceiptOfAClosedMonthSettlesToday(t *testing.T) {
+	mock := testutil.NewMockEntityRepository()
+	mock.Seed("Customer", map[string]any{"id": "customer-1", "tenant_id": "t1", "company_id": "c1"})
+	mock.Seed("FiscalPeriod", map[string]any{"id": "jan", "tenant_id": "t1", "company_id": "c1", "name": "Jan",
+		"start_date": "2026-01-01", "end_date": "2026-01-31", "status": "closed"})
+	mock.Seed("Payment", map[string]any{
+		"id": "pay-1", "tenant_id": "t1", "company_id": "c1", "customer_id": "customer-1", "paid_at": "2026-01-20",
+		"payment_type": "receipt", "status": "completed", "currency": "EUR", "exchange_rate": 1.2, "amount": 100.0,
+	})
+	mock.Seed("Invoice", map[string]any{
+		"id": "inv-1", "tenant_id": "t1", "company_id": "c1", "customer_id": "customer-1", "invoice_number": "INV-1", "invoice_date": "2026-01-10",
+		"invoice_type": "sales", "status": "sent", "currency": "EUR", "exchange_rate": 1.1, "total": 100.0, "amount_paid": 0.0, "balance_due": 100.0,
+	})
+	finance := &stubFinanceRepo{journalsByKey: journaledInvoices("inv-1"),
+		accountsByType: map[string]string{"accounts_receivable": "ar", "exchange_gain_loss": "fx"}}
+	svc, ctx := newHookTestService(t, mock, finance)
+	settled, rest, err := svc.AllocatePaymentToOpenInvoices(ctx, "pay-1")
+	if err != nil || len(settled) != 1 || settled[0].Amount != 100 || rest != 0 {
+		t.Fatalf("settled = %+v, rest = %v, err = %v", settled, rest, err)
+	}
+	today := time.Now().UTC().Format(time.DateOnly)
+	if got := finance.allocations[0].AllocatedOn.Format(time.DateOnly); got != today {
+		t.Fatalf("allocated on %s, want %s", got, today)
+	}
+	if len(finance.journals) != 1 || finance.journals[0].JournalDate.Format(time.DateOnly) != today {
+		t.Fatalf("exchange journals = %+v, want one dated %s", finance.journals, today)
+	}
+}
+
 func TestAllocatePaymentToOpenInvoicesRequiresExistingParty(t *testing.T) {
 	for _, tc := range []struct {
 		name, paymentType, partyField string

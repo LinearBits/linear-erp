@@ -382,7 +382,7 @@ func TestExtendingExpiryWithoutBreakage(t *testing.T) {
 func TestCancellingAnExpiredCardWithValueIsRefused(t *testing.T) {
 	h := breakageHarness(t, fakeAuthz{manager: true})
 	err := h.svc.normalizeGiftCardUpdate(managerCtx(), "card-b", map[string]any{"status": "CANCELLED"})
-	if err == nil || !strings.Contains(err.Error(), "recognise expired balances as income first") {
+	if err == nil || !strings.Contains(err.Error(), "recognize expired balances as income first") {
 		t.Fatalf("cancel = %v", err)
 	}
 	if err := h.svc.normalizeGiftCardUpdate(managerCtx(), "card-e", map[string]any{"status": "CANCELLED"}); err != nil {

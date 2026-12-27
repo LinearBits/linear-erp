@@ -837,7 +837,8 @@
       "id",
       "name",
       "created_at",
-      "updated_at"
+      "updated_at",
+      "total_points"
     ],
     "loyaltyledger": [
       "id",
@@ -861,7 +862,8 @@
       "id",
       "name",
       "created_at",
-      "updated_at"
+      "updated_at",
+      "expires_at"
     ],
     "membershiptier": [
       "id",
@@ -2264,7 +2266,8 @@
       "entity_type",
       "entity_id",
       "employee_id",
-      "is_public"
+      "is_public",
+      "approval_status"
     ],
     "documentversion": [
       "id",
@@ -2831,7 +2834,8 @@
       "name",
       "number",
       "customer_id",
-      "membership_tier_id"
+      "membership_tier_id",
+      "expires_at"
     ],
     "membershiptier": [
       "id",
@@ -4833,6 +4837,7 @@
     "getLeaveReviewDetails",
     "getLedgerAnomalies",
     "getLowStockItems",
+    "getLoyaltyPointsOutstanding",
     "getMembershipPeriods",
     "getModuleSettings",
     "getMyApprovalRequests",
@@ -5331,6 +5336,7 @@
     "getLeaveReviewDetails",
     "getLedgerAnomalies",
     "getLowStockItems",
+    "getLoyaltyPointsOutstanding",
     "getMembershipPeriods",
     "getModuleSettings",
     "getMyApprovalRequests",
@@ -6548,6 +6554,7 @@
       "limit",
       "product_ids"
     ],
+    "getLoyaltyPointsOutstanding": [],
     "getMembershipPeriods": [
       "id"
     ],
@@ -7666,6 +7673,7 @@
     ],
     "refundOnlineInvoicePayment": [
       "amount",
+      "idempotency_key",
       "invoice_id",
       "reason"
     ],
@@ -8103,6 +8111,7 @@
       "warehouse_id"
     ],
     "saveOnlinePayments": [
+      "live",
       "pay_invoices",
       "pay_orders",
       "provider",

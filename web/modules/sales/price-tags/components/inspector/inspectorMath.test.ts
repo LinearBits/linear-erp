@@ -183,7 +183,7 @@ describe('evaluateNumericInput', () => {
   });
 });
 
-describe('hex colours', () => {
+describe('hex colors', () => {
   it('parses long, short and hashless hex', () => {
     expect(parseHex('#0B57D0')).toBe('#0b57d0');
     expect(parseHex('abc')).toBe('#aabbcc');
@@ -192,7 +192,7 @@ describe('hex colours', () => {
     expect(normalizeHex('nope')).toBe('#000000');
   });
 
-  it('reads the colour of translucent hex and rgb() values', () => {
+  it('reads the color of translucent hex and rgb() values', () => {
     expect(parseHex('ff000080')).toBeNull();
     expect(normalizeHex('rgba(0,0,0,0.45)')).toBe('#000000');
     expect(normalizeHex('rgba(255, 128, 0, 0.5)')).toBe('#ff8000');
@@ -202,7 +202,7 @@ describe('hex colours', () => {
     expect(normalizeHex('rgba(1.2.3, 0, 0)')).toBe('#000000');
   });
 
-  it("reads a colour's opacity", () => {
+  it("reads a color's opacity", () => {
     expect(colorOpacity('rgba(0,0,0,0.45)')).toBe(0.45);
     expect(colorOpacity('rgb(0 0 0 / 40%)')).toBe(0.4);
     expect(colorOpacity('#00000080')).toBeCloseTo(128 / 255);
@@ -213,7 +213,7 @@ describe('hex colours', () => {
     expect(colorOpacity('nope')).toBe(1);
   });
 
-  it('writes an opacity onto a colour, opaque colours as plain hex', () => {
+  it('writes an opacity onto a color, opaque colors as plain hex', () => {
     expect(withColorOpacity('#ff0000', 0.45)).toBe('rgba(255,0,0,0.45)');
     expect(withColorOpacity('rgba(0,0,0,0.45)', 0.2)).toBe('rgba(0,0,0,0.2)');
     expect(withColorOpacity('#00ff00', 1 / 3)).toBe('rgba(0,255,0,0.333)');
@@ -237,7 +237,7 @@ describe('hex colours', () => {
   });
 });
 
-describe('recent colours', () => {
+describe('recent colors', () => {
   it('puts the newest first without duplicates', () => {
     const list = pushRecentColor(['#111111', '#222222'], '#222222');
     expect(list).toEqual(['#222222', '#111111']);
@@ -246,7 +246,7 @@ describe('recent colours', () => {
   it('returns the same list when nothing changes', () => {
     const list = ['#111111'];
     expect(pushRecentColor(list, '#111111')).toBe(list);
-    expect(pushRecentColor(list, 'not a colour')).toBe(list);
+    expect(pushRecentColor(list, 'not a color')).toBe(list);
   });
 
   it('caps the list', () => {
@@ -261,7 +261,7 @@ describe('recent colours', () => {
     expect(normalizeRecentColors(['#ABC', 4, '#aabbcc', 'nope'])).toEqual(['#aabbcc']);
   });
 
-  it('builds brand and recent swatches without repeating brand colours', () => {
+  it('builds brand and recent swatches without repeating brand colors', () => {
     const swatches = quickSwatches(
       { primary: '#0B57D0', secondary: '#172033', accent: '#ef4444' },
       ['#0b57d0', '#123456', '#654321'],
@@ -272,7 +272,7 @@ describe('recent colours', () => {
       { color: '#172033', label: 'Brand ink' },
       { color: '#ef4444', label: 'Brand offer' },
     ]);
-    expect(swatches.recent).toEqual([{ color: '#123456', label: 'Recent colour' }]);
+    expect(swatches.recent).toEqual([{ color: '#123456', label: 'Recent color' }]);
     expect(quickSwatches(undefined, []).brand).toEqual([]);
   });
 });
@@ -335,12 +335,12 @@ describe('element naming', () => {
     expect(elementDisplayName(shape('path'))).toBe('Custom shape');
   });
 
-  it('summarises a mixed selection', () => {
+  it('summarizes a mixed selection', () => {
     const elements: LabelElement[] = [text('a'), shape('rect'), text('b')];
     expect(summarizeSelection(elements)).toBe('2 text · 1 shape');
   });
 
-  it('formats dimensions to a tenth of a millimetre', () => {
+  it('formats dimensions to a tenth of a millimeter', () => {
     expect(formatDimensions(40, 12.345)).toBe('40 × 12.3 mm');
   });
 

@@ -68,6 +68,17 @@ export function handBackFocus(
   restoreFocus(fallback?.() ?? previous);
 }
 
+/**
+ * Escape in a dialog whose fields save when left: leaves the field first, as a
+ * click on Done does. The dialog unmounts with no blur of its own.
+ */
+export function leaveFieldThen(close: () => void): () => void {
+  return () => {
+    if (document.activeElement instanceof HTMLElement) document.activeElement.blur();
+    close();
+  };
+}
+
 export function useModalDialog<T extends HTMLElement>(
   open: boolean,
   onClose: () => void,

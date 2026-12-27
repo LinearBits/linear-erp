@@ -252,7 +252,7 @@ var reportDatasets = []reportDataset{
 	},
 	{
 		key: "products", title: "Products", entity: "Product", dateField: "created_at",
-		description: "One record per product in the catalogue, with its list price and cost. For quantities in stock use stock levels.",
+		description: "One record per product in the catalog, with its list price and cost. For quantities in stock use stock levels.",
 		fields: []reportField{
 			day("created_at", "Added on"),
 			text("name", "Product"),

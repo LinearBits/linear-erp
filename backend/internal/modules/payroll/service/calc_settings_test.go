@@ -40,6 +40,43 @@ func TestBuildPayrollPreviews_UnpaidLeaveOnThe30DayBasis(t *testing.T) {
 	}
 }
 
+// Somebody on unpaid leave on every working day they are employed earns no
+// salary, whichever basis prices a single day.
+func TestBuildPayrollPreviews_AWholePeriodOfUnpaidLeavePaysNoSalary(t *testing.T) {
+	period := mustPeriod(t, "2026-06-01", "2026-06-30")
+	calendar := workCalendar{Weekend: defaultWeekend}
+	leave := func(from int) map[time.Time]string {
+		var days []time.Time
+		for d := from; d <= 30; d++ {
+			if calendar.IsWorkingDay(day(2026, 6, d)) {
+				days = append(days, day(2026, 6, d))
+			}
+		}
+		return unpaidDays(days...)
+	}
+	almost := leave(1)
+	delete(almost, day(2026, 6, 30))
+	emps := []map[string]any{
+		{"id": "whole", "salary": 4500.0, "employment_status": "active"},
+		{"id": "hired", "salary": 4500.0, "employment_status": "active", "hire_date": "2026-06-21"},
+		{"id": "almost", "salary": 4500.0, "employment_status": "active"},
+	}
+	for basis, almostCosts := range map[string]float64{hrsettings.DayBasisCalendar30: 3150, hrsettings.DayBasisWorkingDays: 4295.45} {
+		in := payrollInputs{decimals: 2, taxBrackets: testBrackets, calendar: calendar,
+			settings:    hrsettings.Settings{UnpaidLeaveDayBasis: basis},
+			unpaidLeave: approvedLeave{approved: map[string]map[time.Time]string{"whole": leave(1), "hired": leave(21), "almost": almost}},
+		}
+		previews, _ := mustPreviews(t, emps, nil, in, period)
+		costs := map[string]float64{}
+		for _, p := range previews {
+			costs[p.EmployeeID] = p.UnpaidLeaveDeduction
+		}
+		if costs["whole"] != 4500 || costs["hired"] != 1500 || costs["almost"] != almostCosts {
+			t.Errorf("%s basis deducted %v, want 4500, 1500 and %v", basis, costs, almostCosts)
+		}
+	}
+}
+
 // Hours over the daily threshold are split off and paid at the overtime rate.
 func TestApprovedTimesheetHours_SplitsDailyOvertime(t *testing.T) {
 	repo := testutil.NewMockEntityRepository()

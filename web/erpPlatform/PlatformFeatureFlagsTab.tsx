@@ -191,7 +191,7 @@ export function PlatformFeatureFlagsTab({
   return (
     <div className="grid gap-4 lg:grid-cols-[minmax(0,3fr)_minmax(0,2fr)]">
       <ErpPanel
-        title="Tenant & Platform Feature Flags"
+        title="Feature flags"
         actions={
           <div className="flex flex-wrap items-center gap-2">
             <select
@@ -267,7 +267,7 @@ export function PlatformFeatureFlagsTab({
                           {flag.category}
                         </Chip>
                         {flag.logicKey && (
-                          <span className="font-mono text-[11px] text-ink3">{flag.logicKey}</span>
+                          <span className="font-mono text-[12px] text-ink3">{flag.logicKey}</span>
                         )}
                       </div>
                       {on !== Boolean(baseline[flag.name]) && <Chip tone="warn">Changed</Chip>}
@@ -321,7 +321,7 @@ export function PlatformFeatureFlagsTab({
       </ErpPanel>
 
       {ready && (
-        <ErpPanel title="Revision Governance">
+        <ErpPanel title="Revisions">
           <div className="border-b border-edge p-3">
             <Field label="Review note / rejection reason (optional)" dense>
               <TextInput

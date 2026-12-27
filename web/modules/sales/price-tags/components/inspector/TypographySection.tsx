@@ -199,7 +199,7 @@ export function TypographySection({
               { value: 'left', title: 'Left', icon: <AlignLeftIcon size={14} /> },
               {
                 value: 'center',
-                title: 'Centre',
+                title: 'Center',
                 icon: <AlignCenterIcon size={14} />,
               },
               {
@@ -252,7 +252,7 @@ export function TypographySection({
         />
       </div>
       <ColorField
-        label="Colour"
+        label="Color"
         value={style.color}
         mixed={isMixed('color')}
         onChange={(color) => onPatch({ color })}

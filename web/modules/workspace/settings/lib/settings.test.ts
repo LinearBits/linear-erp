@@ -20,7 +20,7 @@ const catalogue = {
   ],
 };
 
-describe('app catalogue', () => {
+describe('app catalog', () => {
   it('reads roles, plan limits, and drops planned apps that are off', () => {
     const apps = readAppCatalogue(catalogue);
     expect(apps.map((a) => a.id)).toEqual(['loyalty', 'payroll', 'sales', 'tips', 'webhooks']);

@@ -24,7 +24,7 @@ import (
 // without the service may not have.
 func testPredictions(t *testing.T, ctx context.Context, db *filledDatabase) {
 	mine, other := uuid.NewString(), uuid.NewString()
-	for id, name := range map[string]string{mine: "predicted", other: "neighbour of predicted"} {
+	for id, name := range map[string]string{mine: "predicted", other: "neighbor of predicted"} {
 		_, err := db.Exec(ctx, `INSERT INTO tenants (id, name) VALUES ($1, $2)`, id, name)
 		require.NoError(t, err)
 		_, err = db.Exec(ctx, `

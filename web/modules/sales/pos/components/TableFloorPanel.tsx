@@ -1,6 +1,15 @@
 import { useState } from 'react';
 import { UtensilsCrossedIcon } from 'lucide-react';
-import { Btn, Chip, chromeText, cn, Field, Skeleton, TextInput } from '@linearbits/sdk/ui';
+import {
+  Btn,
+  Chip,
+  chromeText,
+  cn,
+  Field,
+  focusRing,
+  Skeleton,
+  TextInput,
+} from '@linearbits/sdk/ui';
 import { pickRecordLabel } from '@erp/kit/entity';
 import { listEntities } from '@erp-platform/api/client';
 import { useErpBootstrap } from '@erp/hooks/useErpSession';
@@ -130,6 +139,7 @@ export function TableFloorPanel({
                       onClose();
                     }}
                     className={cn(
+                      focusRing,
                       'flex flex-col items-start gap-1 rounded-lg border p-2.5 text-start transition-colors',
                       isSelected
                         ? 'border-[var(--eh-ink)] bg-[var(--eh-soft)]'

@@ -94,7 +94,7 @@ describe('board geometry', () => {
     expect(topAnchoredViewport({ x: 0, y: 10, width: 100 }, 400, 0, true).zoom).toBe(2.5);
   });
 
-  it('centres a focused card in the space beside the rail', () => {
+  it('centers a focused card in the space beside the rail', () => {
     const view = cardViewport(
       { x: 0, y: 0, width: 410, height: 300 },
       { width: 1084, height: 600 },

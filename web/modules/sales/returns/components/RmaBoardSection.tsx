@@ -160,7 +160,7 @@ export function RmaBoardSection({
   return (
     <>
       <ErpSection
-        title="Return authorisations"
+        title="Return authorizations"
         icon={ClipboardListIcon}
         count={data ? RMA_BOARD.reduce((sum, status) => sum + (totals[status] ?? 0), 0) : undefined}
         description="Drag a draft to Submitted, or a submitted request to Approved or Rejected; each card’s menu does the same from the keyboard. Open a card to record what arrived and settle it."

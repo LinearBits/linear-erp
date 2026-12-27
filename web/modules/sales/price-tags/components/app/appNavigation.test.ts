@@ -53,7 +53,7 @@ describe('pageFromPathname', () => {
 });
 
 describe('matchPage', () => {
-  it("recognises only the studio's routes", () => {
+  it("recognizes only the studio's routes", () => {
     expect(matchPage('/erp/price-tags')).toBe('home');
     expect(matchPage('/erp/price-tags/templates/')).toBe('templates');
     expect(matchPage('/erp/price-tags/does-not-exist')).toBeNull();
@@ -61,7 +61,7 @@ describe('matchPage', () => {
     expect(matchPage('/editor')).toBeNull();
   });
 
-  it('recognises labels only inside the ERP module', () => {
+  it('recognizes labels only inside the ERP module', () => {
     expect(matchPage('/erp/price-tags/labels')).toBe('labels');
     expect(matchPage('/price-tags/labels')).toBeNull();
   });

@@ -35,11 +35,11 @@ func (s *DefaultService) RecognizeDueRevenue(ctx context.Context, tenantID, comp
 	recognised, failed := 0, 0
 	skip := map[string]bool{}
 	for {
-		ids, err := store.DueRevenueScheduleLineIDs(ctx, tenantID, companyID, today, page+len(skip))
+		limit := page + len(skip)
+		ids, err := store.DueRevenueScheduleLineIDs(ctx, tenantID, companyID, today, limit)
 		if err != nil {
 			return recognised, fmt.Errorf("list due revenue: %w", err)
 		}
-		progressed := false
 		for _, id := range ids {
 			if skip[id] {
 				continue
@@ -58,18 +58,18 @@ func (s *DefaultService) RecognizeDueRevenue(ctx context.Context, tenantID, comp
 			}
 			if done {
 				recognised++
-				progressed = true
 			} else {
 				// Held by another run, or no longer due.
 				skip[id] = true
 			}
 		}
-		if len(ids) < page+len(skip) || !progressed {
+		// A full page always recognises or skips at least page lines, so this ends.
+		if len(ids) < limit {
 			break
 		}
 	}
 	if failed > 0 {
-		return recognised, fmt.Errorf("%d revenue schedule line(s) could not be recognised", failed)
+		return recognised, fmt.Errorf("%d revenue schedule line(s) could not be recognized", failed)
 	}
 	return recognised, nil
 }
@@ -103,7 +103,7 @@ func (s *DefaultService) recognizeRevenueLine(ctx context.Context, store revenue
 		period := line.PeriodStart.Format(time.DateOnly) + " – " + line.PeriodEnd.Format(time.DateOnly)
 		debit := types.TransactionLedger{AccountID: line.DeferredAccountID, AccountType: deferredRevenueSymbol, Debit: amount}
 		credit := types.TransactionLedger{AccountID: line.RevenueAccountID, AccountType: "revenue", Credit: amount}
-		note := "Revenue recognised for invoice " + number + " (" + period + ")"
+		note := "Revenue recognized for invoice " + number + " (" + period + ")"
 		if line.Amount < 0 {
 			debit = types.TransactionLedger{AccountID: line.RevenueAccountID, AccountType: "revenue", Debit: amount}
 			credit = types.TransactionLedger{AccountID: line.DeferredAccountID, AccountType: deferredRevenueSymbol, Credit: amount}

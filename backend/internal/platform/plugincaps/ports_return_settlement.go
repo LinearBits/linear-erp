@@ -80,7 +80,10 @@ type ReturnSettlement struct {
 	Reason               string
 	Outcome              string
 	RestockingFeePercent float64
-	Lines                []ReturnSettlementLine
+	// RestockingFeeGiven marks the fee as decided by a person: see
+	// ValidateReturnRequest.
+	RestockingFeeGiven bool
+	Lines              []ReturnSettlementLine
 
 	// A till sale's refund: how, and the open register session paying cash.
 	RefundMethod            string
@@ -106,6 +109,9 @@ type ReturnSettled struct {
 	Currency      string  `json:"currency,omitempty"`
 	Credited      float64 `json:"credited"`
 	RestockingFee float64 `json:"restocking_fee"`
+	// RestockingFeePercent is the fee that was kept: a till sale's store
+	// policy may put a fee nobody typed up.
+	RestockingFeePercent float64 `json:"restocking_fee_percent"`
 
 	ReturnID               string `json:"return_id,omitempty"`
 	ReturnNumber           string `json:"return_number,omitempty"`

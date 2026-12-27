@@ -224,9 +224,18 @@ describe('ReplenishmentPlanPage', () => {
     ]);
     // The flour has no lead time: the order carries no expected day.
     expect(state.create.mock.calls[0]?.[1]).not.toHaveProperty('expected_at');
+    expect(state.create.mock.calls[0]?.[1]).not.toHaveProperty('warehouse_id');
     // A draft counts as on order: the plan and the orders are read again.
     expect(state.invalidate).toHaveBeenCalledWith('entity:ForecastModel:replenishment');
     expect(state.invalidate).toHaveBeenCalledWith('entity:PurchaseOrder');
+  });
+
+  it('drafts what one warehouse needs for that warehouse', async () => {
+    state.plan = { ...plan, items: [item({ warehouse_id: 'north' })] };
+    show();
+    fireEvent.click(screen.getByRole('button', { name: /Draft 1 order/ }));
+    await waitFor(() => expect(state.create).toHaveBeenCalledTimes(1));
+    expect(state.create.mock.calls[0]?.[1]).toMatchObject({ warehouse_id: 'north' });
   });
 
   it('says how far it got when drafting fails part-way', async () => {

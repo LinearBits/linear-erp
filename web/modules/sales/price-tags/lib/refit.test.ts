@@ -222,7 +222,7 @@ describe('refitElements', () => {
     expect(text.frame.rotationDeg).toBe(12);
   });
 
-  it('scales a tilted box without shearing it, about its own centre', () => {
+  it('scales a tilted box without shearing it, about its own center', () => {
     const tilted = textElement({
       frame: { xMm: 10, yMm: 5, wMm: 20, hMm: 10, rotationDeg: -8 },
     });
@@ -260,7 +260,7 @@ describe('refitElements', () => {
     });
   });
 
-  it('rounds millimetres to 0.01 and points to 0.1', () => {
+  it('rounds millimeters to 0.01 and points to 0.1', () => {
     const source = textElement({
       frame: { xMm: 1, yMm: 1, wMm: 7, hMm: 7 },
       style: { ...textElement().style, sizePt: 10 },

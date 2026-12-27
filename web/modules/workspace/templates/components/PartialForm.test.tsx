@@ -37,6 +37,20 @@ describe('PartialForm', () => {
     expect(document.activeElement).toBe(name);
   });
 
+  it('asks before the tab closes over an unsaved partial', () => {
+    render(<PartialForm count={0} />);
+    const leaving = () => {
+      const event = new Event('beforeunload', { cancelable: true });
+      window.dispatchEvent(event);
+      return event.defaultPrevented;
+    };
+    expect(leaving()).toBe(false);
+    fireEvent.change(screen.getByRole('textbox', { name: /Markup/ }), {
+      target: { value: '<p>Bank</p>' },
+    });
+    expect(leaving()).toBe(true);
+  });
+
   it('keeps a partial typed while the previous one was saving', async () => {
     let finish: (value: unknown) => void = () => undefined;
     savePartial.mockImplementationOnce(() => new Promise((resolve) => (finish = resolve)));

@@ -138,7 +138,7 @@ export function SchedulePanel({
             className="py-8"
             icon={<CalendarClockIcon />}
             title="No depreciation schedules"
-            hint="Add a schedule for a capitalised asset and activate it; the period-end run posts it each month."
+            hint="Add a schedule for a capitalized asset and activate it; the period-end run posts it each month."
             action={
               createTo ? <NewButton noun="schedule" to={createTo} shortcut={false} /> : undefined
             }

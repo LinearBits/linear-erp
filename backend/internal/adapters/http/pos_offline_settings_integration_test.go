@@ -213,3 +213,49 @@ func TestQueuedSaleKeepsAPaymentSwitchedOffSince(t *testing.T) {
 	}
 	assertCompanyJournalsBalance(till.ctx, t, till.db, till.tenantID, till.companyID)
 }
+
+// A price list, a promotion or a coupon that ran out before the till found its
+// connection again still priced the sale: the customer has paid and left.
+func TestQueuedSaleKeepsPricesThatRanOutSince(t *testing.T) {
+	till := newTillFixture(t)
+	till.openedLongAgo(t)
+	exec := func(query string, args ...any) {
+		t.Helper()
+		if _, err := till.db.Exec(till.ctx, query, args...); err != nil {
+			t.Fatal(err)
+		}
+	}
+	listed, couponed := till.product(t, "Listed", 100), till.product(t, "Couponed", 100)
+	exec(`INSERT INTO price_lists (id, tenant_id, company_id, name, effective_to, raw_payload) VALUES ($1, $2, $3, 'October', now() - interval '3 days', $4)`,
+		uuid.NewString(), till.tenantID, till.companyID, map[string]any{"items": []any{map[string]any{"product_id": listed, "price": 80}}})
+	code := strings.ToUpper("gone" + uuid.NewString()[:6])
+	exec(`INSERT INTO coupons (id, tenant_id, company_id, code, discount_type, discount_value, valid_to) VALUES ($1, $2, $3, $4, 'percentage', 10, now() - interval '3 days')`,
+		uuid.NewString(), till.tenantID, till.companyID, code)
+	then, since := time.Now().AddDate(0, 0, -5), time.Now().Add(-time.Minute)
+
+	atList := till.cashSale(80, listed)
+	atList.QueuedAt = &since
+	if _, err := till.services.sales.ProcessSaleTransaction(till.scoped, atList); err == nil {
+		t.Fatal("a sale rung up at the price of a list that had ended was booked")
+	}
+	atList.QueuedAt = &then
+	if _, err := till.services.sales.ProcessSaleTransaction(till.scoped, atList); err != nil {
+		t.Fatalf("a sale rung up while the price list ran was refused: %v", err)
+	}
+
+	// The discount of a coupon that had ended counts as the cashier's own, who
+	// may give it here; one that still ran is used up.
+	for used, at := range map[float64]*time.Time{0: &since, 1: &then} {
+		req, off := till.cashSale(100, couponed), decimal.NewFromInt(10)
+		req.CouponCode, req.CouponDiscount, req.Discount = code, &off, off
+		req.Total, req.AmountReceived, req.QueuedAt = decimal.NewFromInt(90), decimal.NewFromInt(90), at
+		res, err := till.services.sales.ProcessSaleTransaction(till.scoped, req)
+		if err != nil {
+			t.Fatalf("sale with a coupon at %s: %v", at, err)
+		}
+		if n := posMoneyScalar(till.ctx, t, till.db, `SELECT count(*)::float8 FROM coupon_redemptions WHERE sale_id = $1`, res.SaleID); n != used {
+			t.Fatalf("sale at %s used the coupon %v times, want %v", at, n, used)
+		}
+	}
+	assertCompanyJournalsBalance(till.ctx, t, till.db, till.tenantID, till.companyID)
+}

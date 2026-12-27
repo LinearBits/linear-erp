@@ -123,7 +123,7 @@ describe('uploading a file', () => {
   });
 });
 
-describe('recognising records', () => {
+describe('recognizing records', () => {
   it('offers the mapped columns the server allows, best first', () => {
     expect(matchFields(customers, { full_name: 0, phone: 1 }).map((f) => f.key)).toEqual([
       'phone',

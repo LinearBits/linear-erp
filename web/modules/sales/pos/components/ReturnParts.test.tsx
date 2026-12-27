@@ -4,7 +4,13 @@ import { useState } from 'react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { measuredUnit } from '../lib/measured';
 import type { ReturnPick, SaleLine } from '../lib/returns';
-import { CardRefundConfirm, ReturnDone, ReturnLineList, ReturnPolicyNote } from './ReturnParts';
+import {
+  CardRefundConfirm,
+  RefundPreview,
+  ReturnDone,
+  ReturnLineList,
+  ReturnPolicyNote,
+} from './ReturnParts';
 
 afterEach(cleanup);
 
@@ -48,6 +54,31 @@ describe('ReturnPolicyNote', () => {
       />,
     );
     expect(container.textContent).toBe('');
+  });
+});
+
+describe('RefundPreview', () => {
+  it('shows the goods before the restocking fee, so the lines add up to the refund', () => {
+    const { container } = render(
+      <RefundPreview
+        preview={{
+          valid: true,
+          reason: '',
+          reasonCode: '',
+          issues: [],
+          subtotal: 85,
+          tax: 8.5,
+          fee: 15,
+          net: 93.5,
+          needsApproval: false,
+        }}
+        error={null}
+        money={money}
+        onRetry={vi.fn()}
+      />,
+    );
+    const amounts = [...container.querySelectorAll('dd')].map((dd) => dd.textContent);
+    expect(amounts).toEqual(['EGP 100.00', 'EGP 8.50', '−EGP 15.00', 'EGP 93.50']);
   });
 });
 

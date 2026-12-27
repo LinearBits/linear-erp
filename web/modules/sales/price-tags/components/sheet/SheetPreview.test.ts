@@ -328,7 +328,7 @@ describe('sheetNotices', () => {
     expect(fit!.detail).toContain('Choose a larger or custom page size');
   });
 
-  it('warns when crop marks would land on neighbouring designs', () => {
+  it('warns when crop marks would land on neighboring designs', () => {
     const crop = notices({ ...SHEET, cropMarks: true }, 60, 30).find(
       (notice) => notice.id === 'crop-overlap',
     );
@@ -509,10 +509,10 @@ describe('SheetPreview toolbar', () => {
     const html = renderPreview({
       marginMm: { top: 12, right: 7, bottom: 14, left: 9 },
     });
-    expect(html).toContain('aria-label="Page margins in millimetres"');
+    expect(html).toContain('aria-label="Page margins in millimeters"');
     const values = { Top: 12, Right: 7, Bottom: 14, Left: 9 };
     for (const [side, value] of Object.entries(values)) {
-      const field = input(html, `${side} margin in millimetres`);
+      const field = input(html, `${side} margin in millimeters`);
       expect(field).toContain(bounds);
       expect(field).toContain('step="0.5"');
       expect(field).toContain(`value="${value}"`);
@@ -529,7 +529,7 @@ describe('SheetPreview toolbar', () => {
 
   it('leaves margins and gaps to the label sheet while one is chosen', () => {
     const html = renderPreview({ presetId: 'a4-3x7-63x38' });
-    expect(html).not.toContain('Page margins in millimetres');
+    expect(html).not.toContain('Page margins in millimeters');
     expect(html).not.toContain('Horizontal gutter');
   });
 
@@ -565,15 +565,15 @@ describe('SheetPreview toolbar', () => {
     };
     const on = marks(renderPreview({ cropMarks: true, bleedMm: 2 }));
     expect(on.indexOf('Crop marks</button>')).toBeGreaterThan(-1);
-    expect(on.indexOf('aria-label="Bleed in millimetres"')).toBeGreaterThan(
+    expect(on.indexOf('aria-label="Bleed in millimeters"')).toBeGreaterThan(
       on.indexOf('Crop marks</button>'),
     );
-    expect(on.indexOf('aria-label="Bleed in millimetres"')).toBeLessThan(
+    expect(on.indexOf('aria-label="Bleed in millimeters"')).toBeLessThan(
       on.indexOf('Cut lines</button>'),
     );
-    expect(input(on, 'Bleed in millimetres')).toContain('value="2"');
+    expect(input(on, 'Bleed in millimeters')).toContain('value="2"');
     const off = renderPreview({ cropMarks: false });
-    expect(off).not.toContain('Bleed in millimetres');
+    expect(off).not.toContain('Bleed in millimeters');
     expect(off).not.toContain('<span>Bleed</span>');
   });
 

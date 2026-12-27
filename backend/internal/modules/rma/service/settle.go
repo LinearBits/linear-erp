@@ -92,7 +92,8 @@ func (s *Service) Settle(ctx context.Context, req settleRmaRequest) (*settleRmaR
 		number := conv.AsString(request["request_number"])
 		settled, err := port.SettleReturn(ctx, plugincaps.ReturnSettlement{
 			Source: source, RequestID: conv.AsString(request["id"]), RequestNumber: number, RequestedAt: askedAt(request),
-			Reason: conv.AsString(request["reason"]), Outcome: outcome, RestockingFeePercent: fee, Lines: plan.lines,
+			Reason: conv.AsString(request["reason"]), Outcome: outcome, RestockingFeePercent: fee, RestockingFeeGiven: req.RestockingFeePercent != nil,
+			Lines:        plan.lines,
 			RefundMethod: req.RefundMethod, RegisterID: req.RegisterID, SessionID: req.SessionID,
 			CardRefundConfirmed: req.CardRefundConfirmed, CardRefundReference: req.CardRefundReference,
 			ApprovalToken: req.ApprovalToken, WindowOverrideToken: req.WindowOverrideToken, CashRefundApprovalToken: req.CashRefundApprovalToken,
@@ -116,7 +117,7 @@ func (s *Service) Settle(ctx context.Context, req settleRmaRequest) (*settleRmaR
 		}
 		out.Request, err = s.writeRequest(ctx, request, map[string]any{
 			"status": rmatypes.StatusClosed, "resolution": outcome,
-			"restocking_fee_percent": fee, "restocking_fee": settled.RestockingFee, "credited_total": settled.Credited,
+			"restocking_fee_percent": settled.RestockingFeePercent, "restocking_fee": settled.RestockingFee, "credited_total": settled.Credited,
 			"currency":  nilIfBlank(settled.Currency),
 			"return_id": nilIfBlank(settled.ReturnID), "return_number": nilIfBlank(settled.ReturnNumber),
 			"credit_note_id": nilIfBlank(settled.CreditNoteID), "credit_note_number": nilIfBlank(settled.CreditNoteNumber),

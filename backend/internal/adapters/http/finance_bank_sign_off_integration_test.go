@@ -57,7 +57,7 @@ func TestBankSignOffChain(t *testing.T) {
 	first := map[string]any{"opening_balance": 560, "closing_balance": 840}
 	f.must("preview", f.signOff("getBankSignOff", first, &p))
 	if p.Ready || p.BookBalance != 635 || p.OutstandingTotal != -145 || p.Difference != -60 {
-		t.Fatalf("before naming the earlier cheque = %+v", p)
+		t.Fatalf("before naming the earlier check = %+v", p)
 	}
 	if err := f.signOff("completeBankSignOff", first, nil); !apperr.IsBadRequest(err) {
 		t.Fatalf("signed off with a difference: %v", err)
@@ -100,7 +100,7 @@ func TestBankSignOffChain(t *testing.T) {
 	}
 	var imported financetypes.ImportBankStatementResult
 	f.must("import", f.call(f.ctx, "importBankStatement", map[string]any{"account_id": f.account("1010"), "lines": []any{
-		map[string]any{"date": "2026-03-20", "description": "Late", "amount": 5}, map[string]any{"date": "2026-04-03", "description": "Cheque 9", "amount": -60}}}, &imported))
+		map[string]any{"date": "2026-03-20", "description": "Late", "amount": 5}, map[string]any{"date": "2026-04-03", "description": "Check 9", "amount": -60}}}, &imported))
 	if imported.Imported != 1 || imported.SignedOff != 1 {
 		t.Fatalf("import over a signed-off period = %+v", imported)
 	}
@@ -112,7 +112,7 @@ func TestBankSignOffChain(t *testing.T) {
 	// back-dated to January since then is one more thing the bank has not seen.
 	var april string
 	f.must("april line", f.db.QueryRow(f.raw, `SELECT id FROM bank_statement_lines WHERE tenant_id = $1 AND statement_date = '2026-04-03'`, f.tenantID).Scan(&april))
-	f.must("match the cheque", f.call(f.ctx, "matchBankStatementLine", map[string]any{"statement_line_id": april, "ledger_id": cheque}, nil))
+	f.must("match the check", f.call(f.ctx, "matchBankStatementLine", map[string]any{"statement_line_id": april, "ledger_id": cheque}, nil))
 	f.receive("1010", 7, "2026-01-15")
 	next := map[string]any{"statement_date": "2026-04-30", "period_start": nil, "opening_balance": nil, "closing_balance": 780}
 	f.must("preview April", f.signOff("getBankSignOff", next, &p))
@@ -139,11 +139,11 @@ func TestBankSignOffChain(t *testing.T) {
 	}
 	f.must("reopen April", f.call(f.ctx, "reopenBankSignOff", reopen, nil))
 	f.must("reopen April again", f.call(f.ctx, "reopenBankSignOff", reopen, nil))
-	f.must("unmatch the cheque", f.call(f.ctx, "unmatchBankStatementLine", map[string]any{"statement_line_id": april}, nil))
+	f.must("unmatch the check", f.call(f.ctx, "unmatchBankStatementLine", map[string]any{"statement_line_id": april}, nil))
 	if err := f.signOff("completeBankSignOff", next, nil); !apperr.IsBadRequest(err) {
 		t.Fatalf("signed off after unmatching: %v", err)
 	}
-	f.must("match the cheque again", f.call(f.ctx, "matchBankStatementLine", map[string]any{"statement_line_id": april, "ledger_id": cheque}, nil))
+	f.must("match the check again", f.call(f.ctx, "matchBankStatementLine", map[string]any{"statement_line_id": april, "ledger_id": cheque}, nil))
 	f.must("complete April anew", f.signOff("completeBankSignOff", next, nil))
 
 	rows, _, err := f.crud.List(f.ctx, "BankSignOff", map[string]any{"account_id": f.account("1010")}, 10, 0)

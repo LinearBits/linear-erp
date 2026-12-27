@@ -75,9 +75,9 @@ func lookupSaleCoupon(ctx context.Context, repo plugincaps.CRUDPort, tenantID, c
 	return pickScopedCoupon(coupons, companyID), nil
 }
 
-// saleCouponIneligibility is couponIneligibility now, in the company's timezone.
+// saleCouponIneligibility is couponIneligibility when the sale is made, in the company's timezone.
 func saleCouponIneligibility(ctx context.Context, repo plugincaps.CRUDPort, companyID string, coupon map[string]any) string {
-	return couponIneligibility(coupon, time.Now(), companyLocation(ctx, repo, companyID))
+	return couponIneligibility(coupon, sellingTime(ctx), companyLocation(ctx, repo, companyID))
 }
 
 // couponIneligibility returns why a coupon cannot be used now, or "": it must

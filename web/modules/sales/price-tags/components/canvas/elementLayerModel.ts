@@ -35,8 +35,8 @@ const DUPLICATE_DRAG_PX = 3;
 
 export const RESIZE_HANDLE_TITLE =
   PLATFORM === 'mac'
-    ? 'Drag to resize. Hold Shift to keep proportions, Option to resize from the centre, Command to skip snapping.'
-    : 'Drag to resize. Hold Shift to keep proportions, Alt to resize from the centre, Ctrl to skip snapping.';
+    ? 'Drag to resize. Hold Shift to keep proportions, Option to resize from the center, Command to skip snapping.'
+    : 'Drag to resize. Hold Shift to keep proportions, Alt to resize from the center, Ctrl to skip snapping.';
 
 /** Cmd on macOS or Ctrl elsewhere turns snapping and guides off for a drag. */
 export function snapBypassed(event: { metaKey: boolean; ctrlKey: boolean }): boolean {

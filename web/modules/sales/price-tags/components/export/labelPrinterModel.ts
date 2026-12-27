@@ -186,7 +186,7 @@ export function labelPrinterNotices(input: {
       id: 'roll-underfill',
       tone: 'info',
       title: 'Designs are smaller than the label',
-      detail: `Each ${dimensions(small)} design is centred on the ${label} label with a blank border.`,
+      detail: `Each ${dimensions(small)} design is centered on the ${label} label with a blank border.`,
       actions: fitAction(scaling, 'Fit to label', 'label'),
     });
 

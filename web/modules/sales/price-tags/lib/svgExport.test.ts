@@ -321,7 +321,7 @@ describe('SVG line rotation', () => {
     opacity: 1,
   };
 
-  it('rotates the rule about its frame centre', () => {
+  it('rotates the rule about its frame center', () => {
     const svg = labelToSvg(shapeLabel([line]));
     expect(svg).toContain('<g transform="rotate(45 30 21)"><line');
   });

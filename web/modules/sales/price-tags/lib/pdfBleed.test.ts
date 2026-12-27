@@ -120,7 +120,7 @@ describe('labelBleed', () => {
     expect(grid.columns).toBe(3);
   });
 
-  it('stops halfway to a neighbouring label on a label sheet', () => {
+  it('stops halfway to a neighboring label on a label sheet', () => {
     const sheet: SheetConfig = {
       ...PAPER,
       presetId: 'a4-3x7-63x38',
@@ -145,7 +145,7 @@ describe('labelBleed', () => {
     expect(big).toEqual({ left: 0, right: 0, top: 0, bottom: 0 });
   });
 
-  it('only stops for neighbours that exist', () => {
+  it('only stops for neighbors that exist', () => {
     // One column of butted labels: no gap between rows, none needed beside.
     const grid: SheetGrid = {
       pageWidthMm: 70,

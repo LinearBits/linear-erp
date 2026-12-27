@@ -14,7 +14,7 @@ describe('attribute templates', () => {
   it('creates a select attribute that builds variants, swatches kept', () => {
     const colour = templateAttribute(ATTRIBUTE_TEMPLATES[0]!);
     expect(colour).toMatchObject({
-      attribute_name: 'Colour',
+      attribute_name: 'Color',
       attribute_code: 'color',
       attribute_type: 'select',
       use_in_variants: true,

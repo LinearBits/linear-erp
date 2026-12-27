@@ -56,7 +56,7 @@ describe('sharedValue', () => {
     expect(sharedValue([2, 3], (n) => n)).toEqual({ value: 2, mixed: true });
   });
 
-  it('compares colours without regard to case or padding', () => {
+  it('compares colors without regard to case or padding', () => {
     expect(sharedValue(['#FF0000', ' #ff0000'], (c) => c)?.mixed).toBe(false);
   });
 });
@@ -143,7 +143,7 @@ describe('sharedShapePaint', () => {
     expect(same.gradients).toBe(2);
   });
 
-  it('reads stroke colour and width only from shapes that have an outline', () => {
+  it('reads stroke color and width only from shapes that have an outline', () => {
     const none = sharedShapePaint([shape('a'), shape('b')])!;
     expect(none.outline).toEqual({ value: false, mixed: false });
     expect(none.strokeColor).toBeNull();
@@ -209,7 +209,7 @@ describe('applyBulkStyle', () => {
     expect(applyBulkStyle(shape('s'), { opacity: 0.4 }).opacity).toBe(0.4);
   });
 
-  it('replaces a gradient when a fill colour is picked', () => {
+  it('replaces a gradient when a fill color is picked', () => {
     const next = applyBulkStyle(
       shape('s', {
         fill: '#ff0000',

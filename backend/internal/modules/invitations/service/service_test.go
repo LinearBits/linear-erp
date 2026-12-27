@@ -71,13 +71,14 @@ func (r *fakeRepo) GetByID(_ context.Context, id, companyID string) (*invtypes.I
 
 // Reissue moves the invitation to a new token, as the database does: the
 // old token no longer finds it.
-func (r *fakeRepo) Reissue(_ context.Context, id, companyID string, linkShared bool) (*invtypes.Invitation, error) {
+func (r *fakeRepo) Reissue(_ context.Context, id, companyID, invitedBy string, linkShared bool) (*invtypes.Invitation, error) {
 	for token, inv := range r.byToken {
 		if inv.ID == id && inv.CompanyID == companyID && inv.Status == "pending" {
 			delete(r.byToken, token)
 			next := *inv
 			next.Token = "reissued-token"
 			next.LinkShared = linkShared
+			next.InvitedBy = invitedBy
 			next.ExpiresAt = time.Now().Add(7 * 24 * time.Hour)
 			r.byToken[next.Token] = &next
 			r.reissued = append(r.reissued, id)

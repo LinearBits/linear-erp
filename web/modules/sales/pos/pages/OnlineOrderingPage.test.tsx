@@ -169,6 +169,16 @@ it('says what guests get while the payment account is away', () => {
 });
 
 describe('what stands in the way of saving', () => {
+  it('keeps a zero typed after the decimal point of the smallest order', () => {
+    state.page = { ...closed };
+    render(<OnlineOrderingPage />, { wrapper: MemoryRouter });
+    const smallest = screen.getByLabelText<HTMLInputElement>(/^Smallest order/);
+    fireEvent.change(smallest, { target: { value: '10.0' } });
+    expect(smallest.value).toBe('10.0');
+    fireEvent.change(smallest, { target: { value: '10.05' } });
+    expect(smallest.value).toBe('10.05');
+  });
+
   const { link: _link, table_service: _service, pay_online_ready: _ready, ...draft } = closed;
 
   it('checks the numbers and that something is offered', () => {

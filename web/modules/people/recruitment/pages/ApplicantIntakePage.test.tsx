@@ -56,7 +56,7 @@ describe('ApplicantIntakePage', () => {
   it('offers ERP application links and never links to Linear Jobs when no intake is waiting', () => {
     sessionStorage.clear();
     renderPage();
-    expect(screen.getByText('No applicant intake is waiting')).toBeTruthy();
+    expect(screen.getByText('No applicant is waiting')).toBeTruthy();
     expect(screen.queryByRole('link', { name: 'Open the résumé parser' })).toBeNull();
     expect(screen.getByRole('link', { name: 'All applications' }).getAttribute('href')).toBe(
       '/erp/recruitment/applications',

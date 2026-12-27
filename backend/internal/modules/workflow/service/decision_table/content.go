@@ -38,19 +38,25 @@ func ValidateJDM(content []byte) error {
 // jdmDocument mirrors the part of a JDM document the lint reads.
 type jdmDocument struct {
 	Nodes []jdmNode `json:"nodes"`
+	Edges []struct {
+		SourceID string `json:"sourceId"`
+		TargetID string `json:"targetId"`
+	} `json:"edges"`
 }
 
 type jdmNode struct {
+	ID      string          `json:"id"`
 	Type    string          `json:"type"`
 	Name    string          `json:"name"`
 	Content json.RawMessage `json:"content"`
 }
 
 type jdmTableContent struct {
-	HitPolicy string           `json:"hitPolicy"`
-	Inputs    []jdmField       `json:"inputs"`
-	Outputs   []jdmField       `json:"outputs"`
-	Rules     []map[string]any `json:"rules"`
+	HitPolicy   string           `json:"hitPolicy"`
+	PassThrough bool             `json:"passThrough"`
+	Inputs      []jdmField       `json:"inputs"`
+	Outputs     []jdmField       `json:"outputs"`
+	Rules       []map[string]any `json:"rules"`
 }
 
 type jdmField struct {
@@ -61,6 +67,8 @@ type jdmField struct {
 
 const (
 	jdmDecisionTableNode = "decisionTableNode"
+	jdmInputNode         = "inputNode"
+	jdmOutputNode        = "outputNode"
 	hitPolicyFirst       = "first"
 	hitPolicyCollect     = "collect"
 )
@@ -70,6 +78,19 @@ func decisionTables(jdm []byte) []jdmTable {
 	var doc jdmDocument
 	if err := json.Unmarshal(jdm, &doc); err != nil {
 		return nil
+	}
+	types := make(map[string]string, len(doc.Nodes))
+	for _, node := range doc.Nodes {
+		types[node.ID] = node.Type
+	}
+	afterStep, beforeStep := map[string]bool{}, map[string]bool{}
+	for _, edge := range doc.Edges {
+		if types[edge.SourceID] != jdmInputNode {
+			afterStep[edge.TargetID] = true
+		}
+		if types[edge.TargetID] != jdmOutputNode {
+			beforeStep[edge.SourceID] = true
+		}
 	}
 	var tables []jdmTable
 	for _, node := range doc.Nodes {
@@ -83,12 +104,18 @@ func decisionTables(jdm []byte) []jdmTable {
 		if content.HitPolicy == "" {
 			content.HitPolicy = hitPolicyFirst
 		}
-		tables = append(tables, jdmTable{Name: node.Name, jdmTableContent: content})
+		tables = append(tables, jdmTable{
+			Name: node.Name, AfterStep: afterStep[node.ID], BeforeStep: beforeStep[node.ID], jdmTableContent: content,
+		})
 	}
 	return tables
 }
 
 type jdmTable struct {
 	Name string
+	// AfterStep and BeforeStep report other steps of the document around the
+	// table: it then reads what they produced, or feeds them instead of
+	// giving the rule's result.
+	AfterStep, BeforeStep bool
 	jdmTableContent
 }

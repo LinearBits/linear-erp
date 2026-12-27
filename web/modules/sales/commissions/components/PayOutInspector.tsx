@@ -14,6 +14,8 @@ export function PayOutInspector({
   money,
   mayEdit,
   withPayroll,
+  mayPay,
+  onPayOut,
 }: {
   readonly owed: Pick<ErpResource<unknown>, 'data' | 'error' | 'reload'>;
   readonly rows: readonly SellerRow[];
@@ -22,6 +24,8 @@ export function PayOutInspector({
   readonly mayEdit: boolean;
   /** The company pays commission with payroll, so nothing is marked paid here. */
   readonly withPayroll: boolean;
+  readonly mayPay: (employeeId: string) => boolean;
+  readonly onPayOut: (employeeId: string) => void;
 }) {
   if (owed.error && !owed.data) {
     return (
@@ -58,7 +62,13 @@ export function PayOutInspector({
           }
         />
       ) : (
-        <OwedList rows={rows} names={names} money={money} />
+        <OwedList
+          rows={rows}
+          names={names}
+          money={money}
+          mayPay={(id) => mayEdit && !withPayroll && mayPay(id)}
+          onPayOut={onPayOut}
+        />
       )}
       {withPayroll && rows.length > 0 && (
         <p className={cn(chromeText.xs, 'px-1.5 pt-1.5 text-ink3')}>
@@ -69,9 +79,8 @@ export function PayOutInspector({
       )}
       {mayEdit && !withPayroll && rows.length > 0 && (
         <p className={cn(chromeText.xs, 'px-1.5 pt-1.5 text-ink3')}>
-          Mark entries paid in cash or by bank from the approved list; each posts its payment. A
-          negative adjustment comes off the same employee’s payout: mark it paid together with the
-          commission it reduces.
+          Pay out records all of somebody’s approved commission as paid, less adjustments that take
+          some back. To pay single entries, open the approved list.
         </p>
       )}
     </div>

@@ -13,7 +13,7 @@ const BLOCKS: ReadonlyArray<{ key: keyof DashboardBlocks; label: string; hint: s
   {
     key: 'suggestions',
     label: 'Templates for you',
-    hint: 'Favourite, recently used and featured designs',
+    hint: 'Favorite, recently used and featured designs',
   },
   { key: 'news', label: 'What’s new', hint: 'Recent studio updates' },
 ];

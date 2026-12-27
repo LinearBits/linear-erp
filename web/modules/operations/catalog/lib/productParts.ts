@@ -105,7 +105,7 @@ export function partProblem(
     });
     if (!part.productId) return at('item', 'Choose an item, or remove this line.');
     if (!part.variantId && needsSize(part.productId))
-      return at('item', 'Choose which size or colour it takes.');
+      return at('item', 'Choose which size or color it takes.');
     const item = `${part.productId}|${part.variantId}`;
     if (seen.has(item)) return at('item', 'This item is already on the list.');
     seen.add(item);

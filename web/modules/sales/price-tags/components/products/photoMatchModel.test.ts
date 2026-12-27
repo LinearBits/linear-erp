@@ -176,7 +176,7 @@ describe('photo import copy', () => {
     expect(productOptionLabel({ ...jeans, name: '' })).toBe('Untitled product');
   });
 
-  it('summarises the result for the undo notice', () => {
+  it('summarizes the result for the undo notice', () => {
     expect(photoImportNotice(1, [])).toBe('Added 1 product photo.');
     expect(photoImportNotice(14, ['a.jpg'])).toBe(
       'Added 14 product photos · 1 couldn’t be read (a.jpg).',

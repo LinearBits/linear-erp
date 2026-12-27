@@ -41,7 +41,7 @@ describe('b2b hub', () => {
     );
   });
 
-  it('summarises tiers with their active contracts', () => {
+  it('summarizes tiers with their active contracts', () => {
     const tiers = tierSummary(
       [
         { id: 's', name: 'Silver', discount_percent: 5, min_order_amount: 100 },

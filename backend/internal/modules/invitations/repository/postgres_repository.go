@@ -183,10 +183,11 @@ func (r *Repository) GetByID(ctx context.Context, id, companyID string) (*types.
 }
 
 // Reissue gives a pending invitation of the company in the caller's tenant a
-// fresh token and a full lifetime from now: the earlier link stops working.
+// fresh token and a full lifetime from now: the earlier link stops working, and
+// invitedBy, who sent it again, is its inviter.
 // An expired one is renewed too, and linkShared records whether the new link
 // also goes back to the inviter. Nil when no pending invitation has that id.
-func (r *Repository) Reissue(ctx context.Context, id, companyID string, linkShared bool) (*types.Invitation, error) {
+func (r *Repository) Reissue(ctx context.Context, id, companyID, invitedBy string, linkShared bool) (*types.Invitation, error) {
 	tokenBytes := make([]byte, 32)
 	if _, err := rand.Read(tokenBytes); err != nil {
 		return nil, fmt.Errorf("generate invitation token: %w", err)
@@ -195,11 +196,11 @@ func (r *Repository) Reissue(ctx context.Context, id, companyID string, linkShar
 	now := time.Now()
 	inv, err := scanInvitation(r.Querier(ctx).QueryRow(ctx,
 		`UPDATE company_invitations
-		 SET token_hash = $4, expires_at = $5, updated_at = $6, link_shared = $7
+		 SET token_hash = $4, expires_at = $5, updated_at = $6, link_shared = $7, invited_by = $8
 		 WHERE id = $1 AND company_id = $2 AND tenant_id = $3
 		   AND status = 'pending' AND deleted_at IS NULL
 		 RETURNING `+invitationColumns,
-		id, companyID, tenant.FromContext(ctx).TenantID, TokenHash(token), now.Add(invitationTTL), now, linkShared))
+		id, companyID, tenant.FromContext(ctx).TenantID, TokenHash(token), now.Add(invitationTTL), now, linkShared, invitedBy))
 	if errors.Is(err, pgx.ErrNoRows) {
 		return nil, nil
 	}

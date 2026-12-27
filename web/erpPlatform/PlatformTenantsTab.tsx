@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState, type FormEvent } from 'react';
+import { useEffect, useMemo, useState, type FormEvent, type MouseEvent } from 'react';
 import {
   ExternalLinkIcon,
   PauseCircleIcon,
@@ -9,15 +9,20 @@ import {
 } from 'lucide-react';
 import {
   Btn,
+  Button,
   Chip,
   chromeText,
   cn,
+  ConfirmDialog,
   focusRing,
   Sheet,
   TextConfirmDialog,
   TextInput,
   useToast,
 } from '@linearbits/sdk/ui';
+import { DataTable, type DataTableColumn } from '@erp/components/DataTable';
+import { humanize } from '@erp/kit/entity';
+import { formatDate } from '@erp/kit/format';
 import { navigateToAppUrl } from '@/lib/navigation/appRoute';
 import {
   assignPlatformTenantAdmin,
@@ -35,9 +40,7 @@ import {
   useErpPlatformCanManage,
   useErpPlatformIsOwner,
 } from './access';
-import { ErpPanel } from './ui';
-import { Segments } from './ui';
-import { StatTile } from './ui';
+import { DirectoryTrigger, ErpPanel, Segments, StatTile } from './ui';
 import { PlatformDeletedWorkspaces } from './PlatformDeletedWorkspaces';
 import { ProvisionTenantSheet } from './ProvisionTenantSheet';
 import { usePlatformDraft, type RegisterPlatformDraft } from './usePlatformDraft';
@@ -46,24 +49,111 @@ import type { TenantFilter } from './PlatformTenantFilter';
 type StatusFilter = 'all' | 'active' | 'suspended';
 type TypeFilter = 'all' | 'organization' | 'personal' | 'system';
 
-const DATE_FMT = new Intl.DateTimeFormat(undefined, {
-  year: 'numeric',
-  month: 'short',
-  day: 'numeric',
-});
-
-function formatDay(value?: string | null): string {
-  if (!value) return '—';
-  const d = new Date(value);
-  return Number.isNaN(d.getTime()) ? '—' : DATE_FMT.format(d);
-}
-
 function isTenantActive(t: PlatformTenantSummary): boolean {
   if (typeof t.is_active === 'boolean') return t.is_active;
   return (t.status ?? 'active') === 'active';
 }
 
 const GRANT_DISCARD_BODY = 'The new tenant admin has not been granted.';
+
+const workspaceUrl = (tenant: PlatformTenantSummary) =>
+  `/erp?tenant=${encodeURIComponent(tenant.id)}`;
+
+const plainClick = (e: MouseEvent) => !(e.metaKey || e.ctrlKey || e.shiftKey || e.altKey);
+
+const tenantColumns = (
+  open: (tenant: PlatformTenantSummary) => void,
+): readonly DataTableColumn<PlatformTenantSummary>[] => [
+  {
+    key: 'workspace',
+    header: 'Workspace',
+    wrap: true,
+    render: (tenant) => (
+      <>
+        <div className="flex items-center gap-1.5 font-medium text-ink">
+          <DirectoryTrigger label={`Inspect ${tenant.name}`} onOpen={() => open(tenant)}>
+            {tenant.name}
+          </DirectoryTrigger>
+          {tenant.tenant_type ? (
+            <Chip
+              tone={
+                tenant.tenant_type === 'personal'
+                  ? 'accent'
+                  : tenant.tenant_type === 'system'
+                    ? 'muted'
+                    : 'good'
+              }
+            >
+              {humanize(tenant.tenant_type)}
+            </Chip>
+          ) : null}
+        </div>
+        <div className="font-mono text-[12px] text-ink3">
+          {tenant.host || tenant.slug || tenant.code || tenant.id}
+        </div>
+      </>
+    ),
+  },
+  {
+    key: 'owner',
+    header: 'Owner',
+    wrap: true,
+    render: (tenant) => (
+      <>
+        <div>{tenant.owner_name || '—'}</div>
+        <div className="text-ink3">{tenant.owner_email || ''}</div>
+      </>
+    ),
+  },
+  {
+    key: 'status',
+    header: 'Status',
+    render: (tenant) => (
+      <Chip tone={isTenantActive(tenant) ? 'good' : 'warn'}>
+        {isTenantActive(tenant) ? 'Active' : 'Suspended'}
+      </Chip>
+    ),
+  },
+  { key: 'plan', header: 'Plan', render: (tenant) => tenant.subscription_plan || '—' },
+  {
+    key: 'companies',
+    header: 'Companies',
+    align: 'right',
+    render: (tenant) => tenant.company_count ?? '—',
+  },
+  { key: 'users', header: 'Users', align: 'right', render: (tenant) => tenant.user_count ?? '—' },
+  {
+    key: 'modules',
+    header: 'Modules',
+    align: 'right',
+    render: (tenant) => tenant.module_count ?? '—',
+  },
+  { key: 'created', header: 'Created', render: (tenant) => formatDate(tenant.created_at) || '—' },
+  {
+    key: 'actions',
+    header: 'Actions',
+    headerHidden: true,
+    align: 'right',
+    render: (tenant) => (
+      <a
+        href={workspaceUrl(tenant)}
+        aria-label={`Open ${tenant.name}`}
+        onClick={(e) => {
+          if (!plainClick(e)) return;
+          e.preventDefault();
+          navigateToAppUrl(workspaceUrl(tenant));
+        }}
+        className={cn(
+          chromeText.xs,
+          focusRing,
+          'inline-flex items-center gap-1 rounded px-2 py-1 font-medium text-accent hover:bg-panel2',
+        )}
+      >
+        Open <ExternalLinkIcon aria-hidden="true" className="size-3" />
+      </a>
+    ),
+  },
+];
 
 export function PlatformTenantsTab({
   onInspect,
@@ -80,7 +170,14 @@ export function PlatformTenantsTab({
   const [typeFilter, setTypeFilter] = useState<TypeFilter>('all');
   const [selectedId, setSelectedId] = useState<string | null>(null);
   const [adminEmail, setAdminEmail] = useState('');
+  const openTenant = (tenant: PlatformTenantSummary) => {
+    setSelectedId(tenant.id);
+    setArchivingId(null);
+    setSuspendingId(null);
+    setAdminEmail('');
+  };
   const [archivingId, setArchivingId] = useState<string | null>(null);
+  const [suspendingId, setSuspendingId] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
   const [provisionOpen, setProvisionOpen] = useState(false);
 
@@ -140,6 +237,7 @@ export function PlatformTenantsTab({
     try {
       await setPlatformTenantActive(tenant.id, nextActive);
       toast.push(nextActive ? `${tenant.name} reactivated` : `${tenant.name} suspended`, 'success');
+      setSuspendingId(null);
       invalidateErpResources('platform:tenants');
     } catch (err) {
       toast.push(err instanceof Error ? err.message : 'Status update failed', 'error');
@@ -189,19 +287,19 @@ export function PlatformTenantsTab({
           className="erp-platform-figures"
           aria-busy={tenants.loading}
         >
-          <StatTile label="Total Workspaces" value={String(stats.total)} />
+          <StatTile label="Total workspaces" value={String(stats.total)} />
           <StatTile label="Active" value={String(stats.active)} tone="good" />
           <StatTile
             label="Suspended"
             value={String(stats.suspended)}
             tone={stats.suspended ? 'warn' : 'neutral'}
           />
-          <StatTile label="Users / Companies" value={`${stats.users} / ${stats.companies}`} />
+          <StatTile label="Users / companies" value={`${stats.users} / ${stats.companies}`} />
         </dl>
       )}
 
       <ErpPanel
-        title="Tenants Directory"
+        title="Tenants"
         actions={
           <div className="flex flex-wrap items-center gap-2">
             <Segments
@@ -262,133 +360,15 @@ export function PlatformTenantsTab({
           }
         >
           {(visible) => (
-            <div
-              className="overflow-x-auto"
-              tabIndex={0}
-              role="region"
-              aria-label="Tenant directory"
-            >
-              <table
-                aria-label="Tenants"
-                className="erp-directory erp-directory--tenants w-full text-left text-sm"
-              >
-                <thead className="border-b border-edge bg-panel2 text-xs text-ink3 uppercase">
-                  <tr>
-                    <th scope="col" className="px-3 py-2">
-                      Workspace
-                    </th>
-                    <th scope="col" className="px-3 py-2">
-                      Owner
-                    </th>
-                    <th scope="col" className="px-3 py-2">
-                      Status
-                    </th>
-                    <th scope="col" className="px-3 py-2">
-                      Plan
-                    </th>
-                    <th scope="col" className="px-3 py-2 text-right">
-                      Companies
-                    </th>
-                    <th scope="col" className="px-3 py-2 text-right">
-                      Users
-                    </th>
-                    <th scope="col" className="px-3 py-2 text-right">
-                      Modules
-                    </th>
-                    <th scope="col" className="px-3 py-2">
-                      Created
-                    </th>
-                    <th scope="col" className="px-3 py-2 text-right">
-                      Actions
-                    </th>
-                  </tr>
-                </thead>
-                <tbody className="divide-y divide-edge">
-                  {visible.map((tenant) => {
-                    const active = isTenantActive(tenant);
-                    return (
-                      <tr
-                        key={tenant.id}
-                        onClick={() => {
-                          setSelectedId(tenant.id);
-                          setArchivingId(null);
-                          setAdminEmail('');
-                        }}
-                        className="cursor-pointer hover:bg-panel2/60"
-                      >
-                        <td className="px-3 py-2">
-                          <div className="flex items-center gap-1.5 font-medium text-ink">
-                            <button
-                              tabIndex={0}
-                              type="button"
-                              aria-haspopup="dialog"
-                              aria-label={`Inspect ${tenant.name}`}
-                              className={cn(focusRing, 'erp-directory-trigger')}
-                            >
-                              {tenant.name}
-                            </button>
-                            {tenant.tenant_type ? (
-                              <Chip
-                                tone={
-                                  tenant.tenant_type === 'personal'
-                                    ? 'accent'
-                                    : tenant.tenant_type === 'system'
-                                      ? 'muted'
-                                      : 'good'
-                                }
-                              >
-                                {tenant.tenant_type}
-                              </Chip>
-                            ) : null}
-                          </div>
-                          <div className="font-mono text-xs text-ink3">
-                            {tenant.host || tenant.slug || tenant.code || tenant.id}
-                          </div>
-                        </td>
-                        <td className="px-3 py-2 text-xs text-ink2">
-                          <div>{tenant.owner_name || '—'}</div>
-                          <div className="text-ink3">{tenant.owner_email || ''}</div>
-                        </td>
-                        <td className="px-3 py-2">
-                          <Chip tone={active ? 'good' : 'warn'}>
-                            {active ? 'Active' : 'Suspended'}
-                          </Chip>
-                        </td>
-                        <td className="px-3 py-2 text-ink2">{tenant.subscription_plan || '—'}</td>
-                        <td className="px-3 py-2 text-right tabular-nums text-ink2">
-                          {tenant.company_count ?? '—'}
-                        </td>
-                        <td className="px-3 py-2 text-right tabular-nums text-ink2">
-                          {tenant.user_count ?? '—'}
-                        </td>
-                        <td className="px-3 py-2 text-right tabular-nums text-ink2">
-                          {tenant.module_count ?? '—'}
-                        </td>
-                        <td className="px-3 py-2 text-xs text-ink3">
-                          {formatDay(tenant.created_at)}
-                        </td>
-                        <td className="px-3 py-2 text-right" onClick={(e) => e.stopPropagation()}>
-                          <a
-                            href={`/erp?tenant=${encodeURIComponent(tenant.id)}`}
-                            onClick={(e) => {
-                              if (e.metaKey || e.ctrlKey || e.shiftKey || e.altKey) return;
-                              e.preventDefault();
-                              navigateToAppUrl(`/erp?tenant=${encodeURIComponent(tenant.id)}`);
-                            }}
-                            className={cn(
-                              chromeText.xs,
-                              focusRing,
-                              'inline-flex items-center gap-1 rounded px-2 py-1 font-medium text-accent hover:bg-panel2',
-                            )}
-                          >
-                            Open <ExternalLinkIcon className="size-3" />
-                          </a>
-                        </td>
-                      </tr>
-                    );
-                  })}
-                </tbody>
-              </table>
+            <div className="erp-directory erp-directory--tenants">
+              <DataTable
+                label="Tenants"
+                columns={tenantColumns(openTenant)}
+                rows={visible}
+                rowKey={(tenant) => tenant.id}
+                empty={{ title: 'No tenants to display' }}
+                onRowActivate={openTenant}
+              />
             </div>
           )}
         </PlatformResults>
@@ -430,7 +410,7 @@ export function PlatformTenantsTab({
               </div>
               <div>
                 <div className="text-ink3">Created</div>
-                <div className="mt-1 text-ink">{formatDay(selected.created_at)}</div>
+                <div className="mt-1 text-ink">{formatDate(selected.created_at) || '—'}</div>
               </div>
               <div>
                 <div className="text-ink3">Status</div>
@@ -452,7 +432,7 @@ export function PlatformTenantsTab({
               </div>
               <div>
                 <div className="text-ink3">Last sign-in</div>
-                <div className="mt-1 text-ink">{formatDay(selected.last_login_at)}</div>
+                <div className="mt-1 text-ink">{formatDate(selected.last_login_at) || '—'}</div>
               </div>
               <div>
                 <div className="text-ink3">Countries / Currencies</div>
@@ -471,21 +451,26 @@ export function PlatformTenantsTab({
             </div>
 
             <div className="flex flex-wrap items-center gap-2">
-              <a
-                href={`/erp?tenant=${encodeURIComponent(selected.id)}`}
-                onClick={(e) => {
-                  if (e.metaKey || e.ctrlKey || e.shiftKey || e.altKey) return;
-                  e.preventDefault();
-                  guard(() => navigateToAppUrl(`/erp?tenant=${encodeURIComponent(selected.id)}`));
-                }}
-                className={cn(
-                  chromeText.sm,
-                  focusRing,
-                  'inline-flex items-center gap-1.5 rounded-[var(--radius)] bg-accent px-3 py-1.5 font-medium text-white',
-                )}
+              <Button
+                asChild
+                variant="primary"
+                size="sm"
+                className="shared-btn shared-btn--primary shared-btn--sm"
               >
-                <ExternalLinkIcon className="size-3.5" /> Open workspace
-              </a>
+                <a
+                  href={workspaceUrl(selected)}
+                  onClick={(e) => {
+                    if (!plainClick(e)) return;
+                    e.preventDefault();
+                    guard(() => navigateToAppUrl(workspaceUrl(selected)));
+                  }}
+                >
+                  <span className="shared-btn__icon">
+                    <ExternalLinkIcon aria-hidden="true" className="size-3.5" />
+                  </span>
+                  Open workspace
+                </a>
+              </Button>
               <Btn
                 size="sm"
                 variant={isTenantActive(selected) ? 'ghost' : 'primary'}
@@ -497,7 +482,10 @@ export function PlatformTenantsTab({
                     <PlayCircleIcon className="size-3.5" />
                   )
                 }
-                onClick={() => void handleToggleActive(selected)}
+                onClick={() => {
+                  if (isTenantActive(selected)) setSuspendingId(selected.id);
+                  else void handleToggleActive(selected);
+                }}
               >
                 {isTenantActive(selected) ? 'Suspend tenant' : 'Reactivate tenant'}
               </Btn>
@@ -507,7 +495,7 @@ export function PlatformTenantsTab({
               onSubmit={(e) => void handleAssignAdmin(e)}
               className="space-y-2 rounded-[var(--radius)] border border-edge p-3"
             >
-              <div className="text-xs font-semibold text-ink uppercase">Grant Tenant Admin</div>
+              <div className="text-sm font-medium text-ink">Grant tenant admin</div>
               <div className="flex gap-2">
                 <TextInput
                   aria-label="Tenant admin email"
@@ -532,7 +520,7 @@ export function PlatformTenantsTab({
             </form>
 
             <div className="space-y-2 rounded-[var(--radius)] border border-bad/30 bg-bad/5 p-3">
-              <div className="text-xs font-semibold text-bad uppercase">Archive Tenant</div>
+              <div className="text-sm font-medium text-bad">Archive tenant</div>
               <p className="text-xs text-ink2">
                 Every member loses access at once. The workspace moves to the deleted workspaces,
                 where it can be restored for a while.
@@ -549,6 +537,15 @@ export function PlatformTenantsTab({
                 Archive tenant
               </Btn>
             </div>
+            <ConfirmDialog
+              open={suspendingId === selected.id}
+              onClose={() => setSuspendingId(null)}
+              onConfirm={() => void handleToggleActive(selected)}
+              title={`Suspend ${selected.name.trim() || 'this workspace'}?`}
+              body="Every member loses access at once, until you reactivate it. Nothing is deleted."
+              confirmLabel="Suspend tenant"
+              busy={busy}
+            />
             <TextConfirmDialog
               key={selected.id}
               open={archivingId === selected.id}
@@ -557,7 +554,7 @@ export function PlatformTenantsTab({
               title={`Archive ${selected.name.trim() || 'this workspace'}?`}
               description="Every member loses access to this workspace at once."
               confirmString={selected.name}
-              confirmLabel="Confirm archive"
+              confirmLabel="Archive tenant"
               loading={busy}
             />
           </div>

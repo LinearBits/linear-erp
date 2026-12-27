@@ -5,6 +5,7 @@ import { cleanup, fireEvent, render, screen, within } from '@testing-library/rea
 import { MemoryRouter } from 'react-router-dom';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { callErpFunction, erpRequest } from '@erp-platform/api/client';
+import { ErpApiError } from '@erp-platform/api/http';
 import { connectErpWorkspace, resetErpSessionForTests } from '@erp-platform/api/session';
 import { resetErpResourcesForTests } from '@erp-platform/api/useErpResource';
 import { EntityAutomationsSheet, runEntityWorkflow } from './EntityAutomations';
@@ -124,7 +125,9 @@ describe('EntityAutomationsSheet', () => {
     vi.mocked(erpRequest).mockImplementation((async (path: string) => {
       if (!path.endsWith('/executions')) return {};
       if (failing) throw new Error('Workflow service unavailable');
-      return { executions: [{ id: 'run-87654321', status: 'completed' }] };
+      return {
+        executions: [{ id: 'run-87654321', status: 'completed', workflowName: 'Notify the buyer' }],
+      };
     }) as typeof erpRequest);
     connectErpWorkspace({ tenantId: 't-1' }, 'pad-1');
     render(
@@ -132,13 +135,13 @@ describe('EntityAutomationsSheet', () => {
         <EntityAutomationsSheet open entity="SalesOrder" recordId="o1" onClose={() => {}} />
       </MemoryRouter>,
     );
-    expect(await screen.findByText('Could not load recent executions')).toBeTruthy();
+    expect(await screen.findByText('Could not load recent runs')).toBeTruthy();
     expect(screen.getByText('Workflow service unavailable')).toBeTruthy();
     expect(screen.queryByText('No recent runs recorded for this view.')).toBeNull();
     failing = false;
     fireEvent.click(screen.getByRole('button', { name: 'Try again' }));
-    expect(await screen.findByText('Run run-8765')).toBeTruthy();
-    expect(screen.queryByText('Could not load recent executions')).toBeNull();
+    expect(await screen.findByText('Notify the buyer')).toBeTruthy();
+    expect(screen.queryByText('Could not load recent runs')).toBeNull();
   });
 
   it('shows failed workflow and rule loads as errors, not as none linked', async () => {
@@ -154,8 +157,35 @@ describe('EntityAutomationsSheet', () => {
     );
     expect(await screen.findByText('Could not load linked workflows')).toBeTruthy();
     expect(await screen.findByText('Could not load business rules')).toBeTruthy();
-    expect(screen.queryByText('No workflows target SalesOrder')).toBeNull();
-    expect(screen.queryByText('No business rules scoped to SalesOrder.')).toBeNull();
+    expect(screen.queryByText('No workflows for sales orders yet')).toBeNull();
+    expect(screen.queryByText('No business rules for sales orders.')).toBeNull();
+  });
+
+  it('shows loading, not "none", until the lists arrive', async () => {
+    vi.mocked(erpRequest).mockImplementation((() => new Promise(() => {})) as typeof erpRequest);
+    connectErpWorkspace({ tenantId: 't-1' }, 'pad-1');
+    render(
+      <MemoryRouter>
+        <EntityAutomationsSheet open entity="SalesOrder" recordId="o1" onClose={() => {}} />
+      </MemoryRouter>,
+    );
+    expect(await screen.findByRole('status', { name: 'Loading linked workflows' })).toBeTruthy();
+    expect(screen.getByRole('status', { name: 'Loading business rules' })).toBeTruthy();
+    expect(screen.getByRole('status', { name: 'Loading recent runs' })).toBeTruthy();
+    expect(screen.queryByText(/^No (workflows|business|recent)/)).toBeNull();
+  });
+
+  it('says the role cannot see the lists the server refuses', async () => {
+    vi.mocked(erpRequest).mockRejectedValue(new ErpApiError('forbidden', 403));
+    connectErpWorkspace({ tenantId: 't-1' }, 'pad-1');
+    render(
+      <MemoryRouter>
+        <EntityAutomationsSheet open entity="SalesOrder" recordId="o1" onClose={() => {}} />
+      </MemoryRouter>,
+    );
+    expect(await screen.findByText('Your role cannot see linked workflows')).toBeTruthy();
+    expect(screen.getByText('Your role cannot see business rules')).toBeTruthy();
+    expect(screen.queryByText(/^No (workflows|business|recent)/)).toBeNull();
   });
 
   it('runs a workflow with the tenant and company the server validates', async () => {

@@ -28,7 +28,6 @@ import { RefreshButton } from '@erp/components/RefreshButton';
 import { Segments } from '@erp/components/Segments';
 import { StudioQuickActions, type StudioQuickAction } from '@erp/components/StudioStatBar';
 import {
-  ENTRY_FIELDS,
   hoursBySheet,
   inWeek,
   matchesSheet,
@@ -43,13 +42,13 @@ import {
   type QueuedSheet,
   type QueueSort,
 } from '../lib/approvals';
+import { loadSheetEntries } from '../lib/sheetEntries';
 import { ApprovalDecisionSheet } from './ApprovalDecisionSheet';
 import { ApprovalKpis } from './ApprovalKpis';
 import { ApprovalQueueTable } from './ApprovalQueueTable';
 import { LoggedEntries } from './LoggedEntries';
 import { useApprovalDecisions } from './useApprovalDecisions';
 
-const ENTRY_PAGES = 10;
 const WEEKS_SHOWN = 6;
 const EMPLOYEE_REF: readonly ErpEntityField[] = [
   { key: 'employee_id', label: 'Employee', type: 'ref', refEntity: 'Employee' },
@@ -85,20 +84,11 @@ export default function TimesheetApprovalsPage() {
       { maxPages: 3 },
     ),
   );
-  // Entries cannot be filtered by timesheet on the server, so the newest are summed here.
-  const entries = useReviewResource('entity:TimesheetEntry:timesheets-approvals', (signal) =>
-    collectPages(
-      (page, size) =>
-        listEntities('TimesheetEntry', {
-          page,
-          size,
-          sort: '-created_at',
-          fields: ENTRY_FIELDS,
-          filter: { status: 'active' },
-          signal,
-        }),
-      { maxPages: ENTRY_PAGES },
-    ),
+  const sheetIds = sheets.data?.items.map((sheet) => String(sheet.id));
+  const entries = useReviewResource(
+    sheetIds ? `entity:TimesheetEntry:timesheets-approvals:${sheetIds.join()}` : null,
+    (signal) => loadSheetEntries(sheetIds ?? [], signal),
+    { keepPrevious: 'timesheets-approvals' },
   );
   const chained = useReviewResource(
     'entity:Timesheet:timesheets-approvals-chained',
@@ -280,7 +270,7 @@ export default function TimesheetApprovalsPage() {
             {(entries.data?.truncated || sheets.data?.truncated) && (
               <p role="status" className={cn(chromeText.xs, 'm-0 text-warn')}>
                 {entries.data?.truncated
-                  ? `Hours are summed from the newest ${countOf(entries.data.items.length, 'entry', 'entries')}; an older timesheet may show fewer hours than it holds.`
+                  ? `Hours are summed from ${countOf(entries.data.items.length, 'entry', 'entries')}; a timesheet may show fewer hours than it holds.`
                   : `${showingOf(queue.length, sheets.data?.total ?? queue.length, 'submitted timesheet')}, newest first.`}
               </p>
             )}

@@ -18,7 +18,7 @@ import {
 } from './sidebar-tools';
 import type { ZoneEntry } from './useEpochWorkspace';
 
-const DATE_LABEL = 'text-[10px] font-bold uppercase tracking-[.06em] text-ink3';
+const DATE_LABEL = 'text-[12px] font-bold uppercase tracking-[.06em] text-ink3';
 const HOUR_OPTIONS = Array.from({ length: 24 }, (_, hour) => (
   <option key={hour} value={hour}>
     {hour}:00
@@ -64,7 +64,7 @@ export function BatchPanel({
   return (
     <PanelShell title="Batch converter" icon={ListChecksIcon} onClose={onClose}>
       <textarea
-        className={`${FIELD} h-24 resize-none py-2 font-mono text-[11px]`}
+        className={`${FIELD} h-24 resize-none py-2 font-mono text-[12px]`}
         value={input}
         onChange={(event) => onInputChange(event.target.value)}
         placeholder={'Paste timestamps or dates, one per line\n1700000000\n2026-01-01T00:00:00Z'}
@@ -73,7 +73,7 @@ export function BatchPanel({
         spellCheck={false}
       />
       <div className="mt-2 flex items-center justify-between">
-        <span className="text-[10px] text-ink3">{showingOf(results.length, total, 'line')}</span>
+        <span className="text-[12px] text-ink3">{showingOf(results.length, total, 'line')}</span>
         <button
           tabIndex={!results.length ? -1 : 0}
           className={SIDEBAR_BUTTON}
@@ -88,7 +88,7 @@ export function BatchPanel({
         {results.map((entry, index) => (
           <li
             key={index}
-            className={`rounded-lg border px-2 py-1.5 font-mono text-[10px] ${entry.iso ? 'border-edge' : 'border-bad/40 text-bad'}`}
+            className={`rounded-lg border px-2 py-1.5 font-mono text-[12px] ${entry.iso ? 'border-edge' : 'border-bad/40 text-bad'}`}
           >
             <div className="truncate text-ink3">{entry.input}</div>
             <div className="truncate">{entry.iso ?? 'unrecognized'}</div>
@@ -134,7 +134,7 @@ export function MeetingPanel({
   );
   return (
     <PanelShell title="Meeting planner" icon={UsersIcon} onClose={onClose}>
-      <p className="text-[11px] text-ink3">
+      <p className="text-[12px] text-ink3">
         Pick up to 4 cities to compare working hours ({workStart}:00–{workEnd}:00 local).
       </p>
       <div className="mt-2 grid grid-cols-2 gap-1.5">
@@ -143,7 +143,7 @@ export function MeetingPanel({
             tabIndex={0}
             key={entry.id}
             type="button"
-            className={`truncate rounded-lg border px-2 py-1.5 text-start text-[11px] font-semibold transition ${picked.includes(entry.id) ? 'border-[var(--eh-line)] bg-[var(--eh-soft)] text-[var(--eh-ink)]' : 'border-edge bg-panel2 text-ink3'}`}
+            className={`truncate rounded-lg border px-2 py-1.5 text-start text-[12px] font-semibold transition ${picked.includes(entry.id) ? 'border-[var(--eh-line)] bg-[var(--eh-soft)] text-[var(--eh-ink)]' : 'border-edge bg-panel2 text-ink3'}`}
             aria-pressed={picked.includes(entry.id)}
             onClick={() => onToggleZone(entry.id)}
           >
@@ -152,9 +152,9 @@ export function MeetingPanel({
         ))}
       </div>
       <div className="mt-2 flex items-center gap-1.5">
-        <span className="text-[10px] text-ink3">Hours</span>
+        <span className="text-[12px] text-ink3">Hours</span>
         <select
-          className="h-7 rounded-lg border border-edge bg-panel2 px-1 text-[11px]"
+          className="h-7 rounded-lg border border-edge bg-panel2 px-1 text-[12px]"
           aria-label="Working hours start"
           value={workStart}
           onChange={(event) => onWorkStartChange(Number(event.target.value))}
@@ -163,7 +163,7 @@ export function MeetingPanel({
         </select>
         <span className="text-ink3">–</span>
         <select
-          className="h-7 rounded-lg border border-edge bg-panel2 px-1 text-[11px]"
+          className="h-7 rounded-lg border border-edge bg-panel2 px-1 text-[12px]"
           aria-label="Working hours end"
           value={workEnd}
           onChange={(event) => onWorkEndChange(Number(event.target.value))}
@@ -182,11 +182,11 @@ export function MeetingPanel({
               />
             ))}
           </div>
-          <div className="mt-1 flex justify-between text-[8px] text-ink3">
+          <div className="mt-1 flex justify-between text-[12px] text-ink3">
             <span>00:00 UTC</span>
             <span>23:00 UTC</span>
           </div>
-          <p className="mt-2 text-[11px] text-ink3">
+          <p className="mt-2 text-[12px] text-ink3">
             {overlap.some((slot) => slot.allInWindow)
               ? `Green columns work for everyone: ${overlap
                   .filter((s) => s.allInWindow)
@@ -263,7 +263,7 @@ export function AgePanel({
             {result.negative ? '−' : ''}
             {result.years}y {result.months}mo {result.days}d {result.hours}h {result.minutes}m
           </strong>
-          <small className="mt-1 block text-[10px] text-ink3">
+          <small className="mt-1 block text-[12px] text-ink3">
             {countOf(result.totalDays, 'day')} · {countOf(result.totalHours, 'hour')} ·{' '}
             {countOf(result.totalMinutes, 'minute')}
           </small>
@@ -320,7 +320,7 @@ export function BizDaysPanel({
           <strong className="block text-[20px] font-bold text-[var(--eh-ink)]">
             {countOf(result.businessDays, 'business day')}
           </strong>
-          <small className="mt-1 block text-[10px] text-ink3">
+          <small className="mt-1 block text-[12px] text-ink3">
             {countOf(result.totalDays, 'total day')} · {countOf(result.weekendDays, 'weekend day')}
           </small>
         </div>

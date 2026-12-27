@@ -16,12 +16,14 @@ import {
   useToast,
 } from '@linearbits/sdk/ui';
 import { erpModulePath } from '@erp/erpPaths';
+import { isViewersRecord } from '@erp/kit/actionRules';
 import { addDays, dayRangeLabel, localDayStart, localIsoDay } from '@erp/kit/days';
 import type { ErpEntityField, ErpRecord } from '@erp/kit/entity';
 import { countOf, formatCount, formatMoney } from '@erp/kit/format';
 import { callErpFunction, listEntities } from '@erp-platform/api/client';
 import { invalidateErpResources, useErpResource } from '@erp-platform/api/useErpResource';
 import { useErpCan, useErpCurrency } from '@erp/hooks/useErpSession';
+import { useErpViewer } from '@erp/hooks/useErpActionContext';
 import { useRefLabels } from '@erp/hooks/useRefLabels';
 import { useScreenPref, useViewMode } from '@erp/hooks/useScreenPref';
 import { ButtonLink } from '@erp/components/ButtonLink';
@@ -54,6 +56,8 @@ import { CommissionKpis } from '../components/CommissionKpis';
 import { CommissionSimulator } from '../components/CommissionSimulator';
 import { LeaderboardTable, RANKED_LIMIT, RankedLeaderboard } from '../components/Leaderboard';
 import { PayOutInspector } from '../components/PayOutInspector';
+import { PayOutSheet } from '../components/PayOutSheet';
+import { payOutOf } from '../lib/payOut';
 
 type Span = '30' | '90' | '365';
 const SPANS: readonly { value: Span; label: string }[] = [
@@ -117,7 +121,7 @@ async function loadOwed(signal: AbortSignal) {
       sort: '-created_at',
       page,
       size: PAGE,
-      fields: ['id', 'employee_id', 'entry_type', 'commission_amount', 'status'],
+      fields: ['id', 'employee_id', 'entry_type', 'commission_amount', 'status', 'payroll_item_id'],
       signal,
     });
     items.push(...batch.items);
@@ -176,6 +180,20 @@ export default function CommissionsHubPage() {
     entries.reload();
     owed.reload();
   };
+
+  const viewer = useErpViewer();
+  const [payingOut, setPayingOut] = useState<string | null>(null);
+  const payOut = payingOut ? payOutOf(owed.data?.items ?? [], payingOut) : null;
+  // Nobody pays their own commission.
+  const mayPayOut = (employeeId: string) =>
+    payOutOf(owed.data?.items ?? [], employeeId).net > 0 &&
+    !isViewersRecord(
+      { employee_id: employeeId },
+      { ...viewer, now: new Date() },
+      {
+        employees: ['employee_id'],
+      },
+    );
 
   const approvePending = async () => {
     const pendingIds = (entries.data?.rows ?? []).filter(isPending).map((r) => String(r.id));
@@ -279,6 +297,8 @@ export default function CommissionsHubPage() {
               money={money}
               mayEdit={mayEdit}
               withPayroll={payout.data?.with_payroll === true}
+              mayPay={mayPayOut}
+              onPayOut={setPayingOut}
             />
           }
         >
@@ -371,6 +391,18 @@ export default function CommissionsHubPage() {
         </SplitView>
       </ErpStack>
 
+      {payOut && (
+        <PayOutSheet
+          payOut={payOut}
+          name={names.get(payOut.employeeId) ?? 'Employee'}
+          money={money}
+          onPaid={() => {
+            invalidateErpResources('entity:CommissionEntry:');
+            reload();
+          }}
+          onClose={() => setPayingOut(null)}
+        />
+      )}
       <ConfirmDialog
         open={confirming}
         title="Approve pending commission?"

@@ -187,7 +187,7 @@ describe('DashboardPage', () => {
     await waitFor(() => expect(document.activeElement).toBe(next));
   });
 
-  it('stops arranging and lands on Customise once the last widget is hidden', async () => {
+  it('stops arranging and lands on Customize once the last widget is hidden', async () => {
     renderPage('?period=7d&arrange=1');
     for (;;) {
       const hide = screen.queryAllByRole('button', { name: /^Hide / })[0];
@@ -199,7 +199,7 @@ describe('DashboardPage', () => {
     expect(screen.getByLabelText('Query').textContent).toBe('?period=7d');
     expect(screen.getByRole('button', { name: 'Arrange' })).toHaveProperty('disabled', true);
     await waitFor(() =>
-      expect(document.activeElement).toBe(screen.getByRole('button', { name: 'Customise' })),
+      expect(document.activeElement).toBe(screen.getByRole('button', { name: 'Customize' })),
     );
   });
 
@@ -208,7 +208,7 @@ describe('DashboardPage', () => {
     renderPage('?period=7d&arrange=1');
     expect(screen.getByText('Your dashboard is empty')).toBeTruthy();
     expect(screen.getByLabelText('Query').textContent).toBe('?period=7d');
-    fireEvent.click(screen.getByRole('button', { name: 'Customise' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Customize' }));
     fireEvent.click(screen.getByRole('checkbox', { name: /Best sellers/ }));
     expect(screen.getByRole('heading', { name: 'Best sellers' })).toBeTruthy();
     expect(screen.queryByRole('group', { name: 'Best sellers (arranging)' })).toBeNull();

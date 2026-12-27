@@ -1,3 +1,4 @@
+import type { ErpEntityField } from '@erp/kit/entity';
 import { WIDGET_PAGE_OPTIONS, type WidgetInstanceRecord } from './dashboardDesigner';
 
 /**
@@ -39,10 +40,51 @@ export function defaultDateField(entity: string): string {
   return entity === 'Sale' ? 'sale_date' : 'created_at';
 }
 
-/** `spec` moved to `entity`. A date field left at the old entity's default follows to the new one's. */
-export function withEntity(spec: WidgetSpec, entity: string): WidgetSpec {
+/** Fields a widget can add up or average. */
+export const isMeasure = (field: ErpEntityField) =>
+  ['money', 'number', 'integer', 'percent'].includes(field.type);
+
+/**
+ * `spec` moved to `entity`. A date field left at the old entity's default
+ * follows to the new one's, and with `fields` (what the new entity has) a field
+ * it does not have gives way to one it does.
+ */
+export function withEntity(
+  spec: WidgetSpec,
+  entity: string,
+  fields: readonly ErpEntityField[] = [],
+): WidgetSpec {
   const untouched = !spec.dateField.trim() || spec.dateField === defaultDateField(spec.entity);
-  return { ...spec, entity, dateField: untouched ? defaultDateField(entity) : spec.dateField };
+  const dateField = untouched ? defaultDateField(entity) : spec.dateField;
+  if (fields.length === 0) return { ...spec, entity, dateField };
+
+  const has = (key: string) => fields.some((f) => f.key === key);
+  const first = (test: (field: ErpEntityField) => boolean) => fields.find(test)?.key ?? '';
+  const field = has(spec.field) ? spec.field : first((f) => f.type === 'money') || first(isMeasure);
+  const columns = splitList(spec.columns).filter(has);
+  const statusField = has(spec.statusField) ? spec.statusField : first((f) => f.type === 'enum');
+  const statuses = fields.find((f) => f.key === statusField)?.options;
+  return {
+    ...spec,
+    entity,
+    dateField: has(dateField) ? dateField : defaultDateField(entity),
+    field,
+    agg: field ? spec.agg : 'count',
+    columns: (columns.length > 0
+      ? columns
+      : fields
+          .filter((f) => f.column !== false && f.type !== 'json')
+          .slice(0, 3)
+          .map((f) => f.key)
+    ).join(','),
+    titleField: has(spec.titleField) ? spec.titleField : first((f) => f.type === 'text'),
+    statusField,
+    alertValues: statuses
+      ? splitList(spec.alertValues)
+          .filter((value) => statuses.some((option) => option.value === value))
+          .join(',')
+      : spec.alertValues,
+  };
 }
 
 /** "a, b,,c" → ["a", "b", "c"]. */

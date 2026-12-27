@@ -342,13 +342,16 @@ func (s *Stripe) Refund(ctx context.Context, secretKey string, req RefundRequest
 	}
 	if err := s.call(ctx, http.MethodPost, "/v1/refunds", secretKey, "refund-"+req.Key, form, &body); err != nil {
 		var refused *ProviderError
-		if errors.As(err, &refused) && refused.Code == "charge_already_refunded" {
+		if errors.As(err, &refused) && (refused.Code == "charge_already_refunded" || strings.Contains(refused.Message, "greater than unrefunded amount")) {
 			return nil, ErrAlreadyRefunded
 		}
 		return nil, err
 	}
-	if body.ID == "" || body.Status == "failed" || body.Status == "canceled" {
+	switch {
+	case body.ID == "":
 		return nil, errors.New("onlinepay: stripe did not make the refund")
+	case body.Status == "failed" || body.Status == "canceled":
+		return nil, refundNotMade(body.Status)
 	}
 	return &Refund{ID: body.ID, AmountMinor: body.Amount, Currency: strings.ToUpper(body.Currency), Status: body.Status}, nil
 }

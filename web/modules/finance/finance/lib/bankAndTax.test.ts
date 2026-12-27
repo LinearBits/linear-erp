@@ -171,7 +171,7 @@ describe('bank reconciliation', () => {
     ).toEqual(['l2', 'l1']);
   });
 
-  it('summarises the reconciliation', () => {
+  it('summarizes the reconciliation', () => {
     expect(
       reconciliationSummary({
         account_id: 'a',

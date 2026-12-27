@@ -9,10 +9,10 @@ import {
   Field,
   INPUT_CLS,
   Sheet,
-  focusRing,
   TextInput,
   useToast,
 } from '@linearbits/sdk/ui';
+import { DataTable } from '@erp/components/DataTable';
 import { browsePlatformEntity, exportErpEntities, fetchPlatformTenants } from './api/platformApi';
 import { usePlatformRead } from './usePlatformRead';
 import { PlatformReadNotice } from './PlatformResults';
@@ -24,8 +24,13 @@ import {
   useErpPlatformCanManage,
   useErpPlatformIsOwner,
 } from './access';
-import { ErpPanel } from './ui';
+import { DirectoryTrigger, ErpPanel } from './ui';
 import { packs as INDUSTRY_PACKS } from '@linearbits/industry-packs';
+
+function cellText(value: unknown): string {
+  if (value === null || value === undefined) return '—';
+  return (typeof value === 'object' ? JSON.stringify(value) : String(value)).slice(0, 60);
+}
 
 const COMMON_ENTITIES = [
   'Tenant',
@@ -147,7 +152,7 @@ export function PlatformDataToolsTab() {
   return (
     <div className="space-y-4">
       <div className="grid gap-4 lg:grid-cols-2">
-        <ErpPanel title="Platform CRUD & Export Engine">
+        <ErpPanel title="Browse and export records">
           <div className="flex flex-col gap-3 p-4">
             <div className="grid gap-3 sm:grid-cols-2">
               <Field label="Entity name" dense>
@@ -226,7 +231,7 @@ export function PlatformDataToolsTab() {
           </div>
         </ErpPanel>
 
-        <ErpPanel title="Industry Packs Catalog">
+        <ErpPanel title="Industry packs">
           <p className={cn(chromeText.xs, 'px-4 pt-3 text-ink2')}>
             Company admins apply these from Templates → Industry packs.
           </p>
@@ -247,7 +252,7 @@ export function PlatformDataToolsTab() {
                   {pack.requiredModules.map((m) => (
                     <span
                       key={m}
-                      className="rounded border border-edge bg-panel2 px-1.5 py-0.5 font-mono text-[10px] text-ink3"
+                      className="rounded border border-edge bg-panel2 px-1.5 py-0.5 font-mono text-[12px] text-ink3"
                     >
                       {m}
                     </span>
@@ -260,11 +265,7 @@ export function PlatformDataToolsTab() {
       </div>
 
       <ErpPanel
-        title={
-          total !== null
-            ? `${entityName} records (${rows.length} of ${total})`
-            : 'Entity inspector output'
-        }
+        title={total !== null ? `${entityName} records (${rows.length} of ${total})` : 'Records'}
       >
         <PlatformReadNotice
           read={{
@@ -286,62 +287,29 @@ export function PlatformDataToolsTab() {
             }
           />
         ) : (
-          <div
-            className="overflow-x-auto"
-            tabIndex={0}
-            role="region"
-            aria-label="Platform entity inspector table"
-          >
-            <table
-              aria-label="Entity records"
-              className="erp-directory erp-directory--inspector w-full text-left font-mono text-xs"
-            >
-              <thead className="border-b border-edge bg-panel2 text-ink3 uppercase">
-                <tr>
-                  {columns.map((col) => (
-                    <th key={col} scope="col" className="px-3 py-2">
-                      {col}
-                    </th>
-                  ))}
-                </tr>
-              </thead>
-              <tbody className="divide-y divide-edge">
-                {rows.map((row, idx) => (
-                  <tr
-                    key={String(row['id'] ?? idx)}
-                    className="cursor-pointer hover:bg-panel2/50"
-                    onClick={() => setSelected(idx)}
-                  >
-                    {columns.map((col) => {
-                      const val = row[col];
-                      const display =
-                        val === null || val === undefined
-                          ? '—'
-                          : typeof val === 'object'
-                            ? JSON.stringify(val).slice(0, 60)
-                            : String(val).slice(0, 60);
-                      return (
-                        <td key={col} className="max-w-xs truncate px-3 py-1.5 text-ink2">
-                          {col === columns[0] ? (
-                            <button
-                              tabIndex={0}
-                              type="button"
-                              aria-haspopup="dialog"
-                              aria-label={`Inspect record ${idx + 1}`}
-                              className={cn(focusRing, 'erp-directory-trigger')}
-                            >
-                              {display}
-                            </button>
-                          ) : (
-                            display
-                          )}
-                        </td>
-                      );
-                    })}
-                  </tr>
-                ))}
-              </tbody>
-            </table>
+          <div className="erp-directory erp-directory--inspector">
+            <DataTable
+              label="Entity records"
+              columns={columns.map((column) => ({
+                key: column,
+                header: column,
+                render: ({ row, index }: { row: Record<string, unknown>; index: number }) =>
+                  column === columns[0] ? (
+                    <DirectoryTrigger
+                      label={`Inspect record ${index + 1}`}
+                      onOpen={() => setSelected(index)}
+                    >
+                      {cellText(row[column])}
+                    </DirectoryTrigger>
+                  ) : (
+                    cellText(row[column])
+                  ),
+              }))}
+              rows={rows.map((row, index) => ({ row, index }))}
+              rowKey={({ row, index }) => String(row['id'] ?? index)}
+              empty={{ title: 'No records found' }}
+              onRowActivate={({ index }) => setSelected(index)}
+            />
           </div>
         )}
         {active && (active.page > 1 || active.total > 25) && (

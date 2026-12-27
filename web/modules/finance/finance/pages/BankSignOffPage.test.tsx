@@ -96,7 +96,7 @@ const preview = (more: Partial<BankSignOffPreview> = {}): BankSignOffPreview => 
       journal_id: 'j1',
       journal_number: 'JE-1',
       date: '2026-02-25',
-      description: 'Cheque 14',
+      description: 'Check 14',
       reference: '',
       amount: -60,
     },
@@ -143,7 +143,7 @@ describe('Sign off a statement', () => {
       '-$60.00',
     );
     expect(signOff().disabled).toBe(true);
-    fireEvent.click(screen.getByRole('checkbox', { name: /Cheque 14/ }));
+    fireEvent.click(screen.getByRole('checkbox', { name: /Check 14/ }));
     expect(
       screen.getByRole('table', { name: 'Ledger lines not on the statement yet' }).textContent,
     ).toContain('Receipt (booked after the statement)');

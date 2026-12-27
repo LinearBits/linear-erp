@@ -35,11 +35,16 @@ const (
 	revolutTimeout   = 15 * time.Second
 	revolutTolerance = 5 * time.Minute
 	revolutMaxMinor  = 99_999_999
+
+	// A stored key that does not say its mode is kept with one of these before it.
+	revolutSandboxMark = "sandbox:"
+	revolutLiveMark    = "live:"
 )
 
 var (
 	revolutSandboxKey = regexp.MustCompile(`^sk_(sandbox|rev_test)_[A-Za-z0-9_-]{10,250}$`)
 	revolutLiveKey    = regexp.MustCompile(`^sk_(live|rev_prod)_[A-Za-z0-9_-]{10,250}$`)
+	revolutPlainKey   = regexp.MustCompile(`^sk_[A-Za-z0-9_-]{20,250}$`)
 	revolutWhsec      = regexp.MustCompile(`^wsk_[A-Za-z0-9+/=_-]{16,250}$`)
 	revolutOrderID    = regexp.MustCompile(`^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}$`)
 	revolutCurrency   = regexp.MustCompile(`^[A-Z]{3}$`)
@@ -87,17 +92,19 @@ func (*Revolut) WebhookEvents() []string {
 func (*Revolut) CheckKey(secretKey string) (KeyInfo, error) {
 	switch {
 	case strings.HasPrefix(secretKey, "pk_"):
-		return KeyInfo{}, errors.New("this is the public key; paste the secret API key from Revolut (sk_sandbox_, sk_rev_test_, sk_live_, or sk_rev_prod_)")
+		return KeyInfo{}, errors.New("this is the public key; paste the secret API key from Revolut (it starts with sk_)")
 	case strings.HasPrefix(secretKey, "wsk_") || strings.HasPrefix(secretKey, "whsec_"):
 		return KeyInfo{}, errors.New("this is a signing secret; paste the secret API key from Revolut")
 	case strings.HasPrefix(secretKey, "sk_test_") || strings.HasPrefix(secretKey, "rk_"):
-		return KeyInfo{}, errors.New("this looks like a Stripe key; paste a Revolut Merchant API secret key (sk_sandbox_, sk_rev_test_, sk_live_, or sk_rev_prod_)")
+		return KeyInfo{}, errors.New("this looks like a Stripe key; paste a Revolut Merchant API secret key (it starts with sk_)")
 	case revolutSandboxKey.MatchString(secretKey):
 		return KeyInfo{Live: false}, nil
 	case revolutLiveKey.MatchString(secretKey):
 		return KeyInfo{Live: true}, nil
+	case revolutPlainKey.MatchString(secretKey):
+		return KeyInfo{ModeUnknown: true}, nil
 	default:
-		return KeyInfo{}, errors.New("paste a Revolut Merchant API secret key; it starts with sk_sandbox_, sk_rev_test_, sk_live_, or sk_rev_prod_")
+		return KeyInfo{}, errors.New("paste a Revolut Merchant API secret key; it starts with sk_")
 	}
 }
 
@@ -108,11 +115,23 @@ func (*Revolut) CheckWebhookSecret(secret string) error {
 	return nil
 }
 
-func (r *Revolut) rootURL(secretKey string) string {
-	if revolutSandboxKey.MatchString(secretKey) {
-		return r.sandboxBaseURL
+// KeyWithMode keeps the mode next to a key that does not say it.
+func (*Revolut) KeyWithMode(secretKey string, live bool) string {
+	if live {
+		return revolutLiveMark + secretKey
 	}
-	return r.baseURL
+	return revolutSandboxMark + secretKey
+}
+
+// endpoint is where a stored key is used, and the key as Revolut knows it.
+func (r *Revolut) endpoint(stored string) (root, secretKey string) {
+	if key, ok := strings.CutPrefix(stored, revolutSandboxMark); ok {
+		return r.sandboxBaseURL, key
+	}
+	if revolutSandboxKey.MatchString(stored) {
+		return r.sandboxBaseURL, stored
+	}
+	return r.baseURL, strings.TrimPrefix(stored, revolutLiveMark)
 }
 
 func (r *Revolut) Verify(ctx context.Context, secretKey string) error {
@@ -333,8 +352,11 @@ func (r *Revolut) Refund(ctx context.Context, secretKey string, req RefundReques
 		return nil, err
 	}
 	state := strings.ToLower(strings.TrimSpace(body.State))
-	if !revolutOrderID.MatchString(body.ID) || state == "failed" || state == "declined" || state == "cancelled" || state == "canceled" {
+	switch {
+	case !revolutOrderID.MatchString(body.ID):
 		return nil, errors.New("onlinepay: revolut did not make the refund")
+	case state == "failed" || state == "declined" || state == "cancelled" || state == "canceled":
+		return nil, refundNotMade(state)
 	}
 	amount, gotCurrency := body.amountAndCurrency()
 	if amount <= 0 {
@@ -443,11 +465,12 @@ func (r *Revolut) call(ctx context.Context, method, path, secretKey, idempotency
 		}
 		body = bytes.NewReader(encoded)
 	}
-	req, err := http.NewRequestWithContext(ctx, method, r.rootURL(secretKey)+path, body)
+	root, bearer := r.endpoint(secretKey)
+	req, err := http.NewRequestWithContext(ctx, method, root+path, body)
 	if err != nil {
 		return fmt.Errorf("onlinepay: revolut request: %w", err)
 	}
-	req.Header.Set("Authorization", "Bearer "+secretKey)
+	req.Header.Set("Authorization", "Bearer "+bearer)
 	req.Header.Set("Revolut-Api-Version", RevolutAPIVersion)
 	req.Header.Set("Accept", "application/json")
 	if bodyPayload != nil {

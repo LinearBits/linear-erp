@@ -2,9 +2,11 @@ package decision_table
 
 import (
 	"encoding/json"
+	"fmt"
 	"testing"
 
 	logicdefaults "github.com/LinearBits/linear-erp/internal/modules/workflow/logic_defaults"
+	plogic "github.com/LinearBits/linear-erp/internal/platform/logic"
 )
 
 type lintColumn struct{ id, field string }
@@ -170,5 +172,38 @@ func TestLintTable_IgnoresDocumentsItCannotRead(t *testing.T) {
 		if issues := LintTable([]byte(doc), LintContract{SingleResult: true}); len(issues) != 0 {
 			t.Fatalf("%s: expected no findings, got %+v", doc, issues)
 		}
+	}
+}
+
+// A decision graph may prepare values in one table and decide in a later step.
+// Only a table whose result is the answer has to carry the decision.
+func TestLintTable_StepsBeforeTheDecisionNeedNotDecide(t *testing.T) {
+	const doc = `{"nodes":[
+		{"id":"in","type":"inputNode","name":"Request","position":{"x":0,"y":0}},
+		{"id":"tier","type":"decisionTableNode","name":"Tier","position":{"x":0,"y":0},"content":{"hitPolicy":"first",
+			"inputs":[{"id":"i1","field":"order_total","name":"Total","type":"expression"}],"outputs":[{"id":"o1","field":"tier","name":"Tier","type":"expression"}],
+			"rules":[{"_id":"r1","i1":"> 1000","o1":"'large'"},{"_id":"r2","i1":"","o1":"'small'"}]}},
+		{"id":"decide","type":"%s","name":"Decide","position":{"x":0,"y":0},"content":%s},
+		{"id":"out","type":"outputNode","name":"Response","position":{"x":0,"y":0}}],
+	"edges":[{"id":"a","sourceId":"in","targetId":"tier","type":"edge"},{"id":"b","sourceId":"tier","targetId":"decide","type":"edge"},{"id":"c","sourceId":"decide","targetId":"out","type":"edge"}]}`
+	contract := LintContract{
+		SingleResult: true, DecisionFields: []string{"approved"},
+		InputFields: []string{"order_total"}, OutputFields: []string{"approved"},
+	}
+	table := func(output string) []byte {
+		return fmt.Appendf(nil, doc, "decisionTableNode", `{"hitPolicy":"first","inputs":[{"id":"i1","field":"tier","name":"Tier","type":"expression"}],"outputs":[{"id":"o1","field":"`+output+`","name":"Decision","type":"expression"}],"rules":[{"_id":"r1","i1":"","o1":"true"}]}`)
+	}
+	expression := fmt.Appendf(nil, doc, "expressionNode", `{"expressions":[{"id":"e","key":"approved","value":"tier == 'small'"}]}`)
+	for name, graph := range map[string][]byte{"table": table("approved"), "expression": expression} {
+		got, err := plogic.NewZen().Explain(graph, map[string]any{"order_total": 10})
+		if err != nil || got.Result["approved"] != true {
+			t.Fatalf("%s: the engine answers %+v (%v), want approved", name, got, err)
+		}
+		if issues := LintTable(graph, contract); len(issues) != 0 {
+			t.Errorf("%s: a graph that decides in its last step was refused: %+v", name, issues)
+		}
+	}
+	if got := lintCodes(LintTable(table("aproved"), contract)); len(got[LintMissingDecision]) != 1 || len(got[LintUnknownOutput]) != 1 {
+		t.Errorf("a last table without the decision must be reported once, got %v", got)
 	}
 }

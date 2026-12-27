@@ -200,7 +200,7 @@ export function CombinationsSection({
         <EmptyState
           icon={<Wand2Icon />}
           title="Pick some values"
-          hint="Each value you pick under an option multiplies the variants: 3 sizes × 2 colours make 6."
+          hint="Each value you pick under an option multiplies the variants: 3 sizes × 2 colors make 6."
         />
       ) : matrix ? (
         <div className="p-2">

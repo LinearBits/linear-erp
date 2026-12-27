@@ -140,12 +140,12 @@ func TestMatchStatementLinesConcurrently(t *testing.T) {
 func TestEarlierLinesAndRemovedStatementLines(t *testing.T) {
 	f := newCashFixture(t)
 	cheque := f.receive("1010", -80, "2026-02-26")
-	line, wrong := f.statement("1010", "2026-03-02", "Cheque 14", -80), f.statement("1010", "2026-03-09", "Not ours", 7)
+	line, wrong := f.statement("1010", "2026-03-02", "Check 14", -80), f.statement("1010", "2026-03-09", "Not ours", 7)
 	rec := f.reconciliation("1010", "2026-03-01", "2026-03-31")
 	if len(rec.LedgerLines) != 0 || len(rec.EarlierLines) != 1 || len(rec.Suggestions) != 1 || rec.Suggestions[0].LedgerID != cheque {
 		t.Fatalf("reconciliation = %+v", rec)
 	}
-	f.must("match the cheque", f.call(f.ctx, "matchBankStatementLine", map[string]any{"statement_line_id": line, "ledger_id": cheque}, nil))
+	f.must("match the check", f.call(f.ctx, "matchBankStatementLine", map[string]any{"statement_line_id": line, "ledger_id": cheque}, nil))
 	if rec = f.reconciliation("1010", "2026-03-01", "2026-03-31"); len(rec.EarlierLines) != 0 {
 		t.Fatalf("a matched line is still carried: %+v", rec.EarlierLines)
 	}

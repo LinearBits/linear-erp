@@ -19,10 +19,10 @@ import (
 // InsertRunWait records what a run that just parked waits for. It joins the
 // caller's transaction, the one that stores the run as waiting.
 func (s *WorkflowStore) InsertRunWait(ctx context.Context, w *wftypes.RunWait) error {
-	const q = `INSERT INTO workflow_run_waits (execution_id, tenant_id, company_id, node_id, approval_id, resume_at)
-		VALUES ($1, $2, $3, $4, $5, $6)`
+	const q = `INSERT INTO workflow_run_waits (execution_id, tenant_id, company_id, node_id, approval_id, resume_at, sealed_outputs)
+		VALUES ($1, $2, $3, $4, $5, $6, $7)`
 	if _, err := s.querier(ctx).Exec(ctx, q,
-		w.ExecutionID, w.TenantID, w.CompanyID, w.NodeID, nullable(w.ApprovalID), w.ResumeAt,
+		w.ExecutionID, w.TenantID, w.CompanyID, w.NodeID, nullable(w.ApprovalID), w.ResumeAt, nullable(w.SealedOutputs),
 	); err != nil {
 		logWorkflowRepoInfra(ctx, "workflow.repo.run_wait.insert_failed", "workflow.repository.WorkflowStore.InsertRunWait", "exec", err)
 		return fmt.Errorf("record run wait: %w", err)
@@ -77,7 +77,8 @@ func (s *WorkflowStore) ClaimDueRunWaits(ctx context.Context, limit int, abandon
 			DELETE FROM workflow_run_waits w USING due
 			WHERE w.execution_id = due.execution_id
 			RETURNING w.execution_id, w.tenant_id::text AS tenant_id, w.company_id, w.node_id,
-			          COALESCE(w.approval_id, '') AS approval_id, w.result, w.created_at
+			          COALESCE(w.approval_id, '') AS approval_id, w.result, w.created_at,
+			          COALESCE(w.sealed_outputs, '') AS sealed_outputs
 		), resumed AS (
 			UPDATE workflow_executions e
 			SET status = $2, ended_at = NULL, updated_at = NOW(),
@@ -86,7 +87,7 @@ func (s *WorkflowStore) ClaimDueRunWaits(ctx context.Context, limit int, abandon
 			WHERE e.id = c.execution_id AND e.status = $3 AND e.deleted_at IS NULL
 			RETURNING e.id
 		)
-		SELECT c.execution_id, c.tenant_id, c.company_id, c.node_id, c.approval_id, c.result, c.created_at
+		SELECT c.execution_id, c.tenant_id, c.company_id, c.node_id, c.approval_id, c.result, c.created_at, c.sealed_outputs
 		FROM claimed c JOIN resumed r ON r.id = c.execution_id`
 	var out []wftypes.RunWait
 	err := postgres.RunInTx(ctx, s.pool, func(tx pgx.Tx) error {
@@ -98,7 +99,7 @@ func (s *WorkflowStore) ClaimDueRunWaits(ctx context.Context, limit int, abandon
 		for rows.Next() {
 			var w wftypes.RunWait
 			var result []byte
-			if err := rows.Scan(&w.ExecutionID, &w.TenantID, &w.CompanyID, &w.NodeID, &w.ApprovalID, &result, &w.ParkedAt); err != nil {
+			if err := rows.Scan(&w.ExecutionID, &w.TenantID, &w.CompanyID, &w.NodeID, &w.ApprovalID, &result, &w.ParkedAt, &w.SealedOutputs); err != nil {
 				return err
 			}
 			if len(result) > 0 {

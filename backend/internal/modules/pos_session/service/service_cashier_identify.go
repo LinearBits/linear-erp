@@ -68,7 +68,7 @@ func (s *service) identifyAtTill(
 		if resolveErr != nil {
 			return nil, logPOSSessionError(ctx, "pos_session.badge.resolve_failed", operation, "resolve_badge", resolveErr)
 		}
-		nextUserID, matchErr := matchResolvedBadgeUser(userID, resolvedUID, "badge not recognised", "badge does not match user_id")
+		nextUserID, matchErr := matchResolvedBadgeUser(userID, resolvedUID, "badge not recognized", "badge does not match user_id")
 		if matchErr != nil {
 			return nil, matchErr
 		}

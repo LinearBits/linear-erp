@@ -57,7 +57,7 @@ const AMOUNT_LABEL: Record<AmountMethod, string> = {
   exchange_credit: 'Exchange credit to apply',
   mobile_payment: 'Amount in the wallet',
   bank_transfer: 'Amount transferred',
-  check: 'Amount on the cheque',
+  check: 'Amount on the check',
   account_credit: 'Amount to charge',
 };
 
@@ -68,7 +68,7 @@ const ADD_LABEL: Record<AmountMethod, string> = {
   exchange_credit: 'Apply exchange',
   mobile_payment: 'Add wallet payment',
   bank_transfer: 'Add transfer',
-  check: 'Add cheque',
+  check: 'Add check',
   account_credit: 'Add to account',
 };
 
@@ -76,14 +76,14 @@ const REFERENCE_FIELD: Partial<Record<AmountMethod, { label: string; placeholder
   card: { label: 'Terminal reference', placeholder: 'Approval code' },
   mobile_payment: { label: 'Transaction number', placeholder: 'From the wallet message' },
   bank_transfer: { label: 'Transfer reference', placeholder: 'From the bank message' },
-  check: { label: 'Cheque number', placeholder: 'On the cheque' },
+  check: { label: 'Check number', placeholder: 'On the check' },
 };
 
 const BEFORE_COMPLETING: Partial<Record<AmountMethod, string>> = {
   card: 'Charge the card on its terminal first, then complete the sale here.',
   mobile_payment: 'Check the money reached the shop’s wallet, then complete the sale here.',
   bank_transfer: 'Check the money reached the shop’s bank account, then complete the sale here.',
-  check: 'Check the name, the date and the amount on the cheque, then complete the sale here.',
+  check: 'Check the name, the date and the amount on the check, then complete the sale here.',
 };
 
 /**

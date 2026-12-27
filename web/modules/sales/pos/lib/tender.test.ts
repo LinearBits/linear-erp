@@ -390,7 +390,7 @@ describe('POS split tender', () => {
     ];
     const details = { tender_references: [{ method: 'check', amount: 15, reference: '0042' }] };
     expect(receiptTendersFromPayments(payments, 1, details)).toEqual([
-      { label: 'Cheque · 0042', amount: 15 },
+      { label: 'Check · 0042', amount: 15 },
       { label: 'Cash', amount: 6 },
     ]);
   });

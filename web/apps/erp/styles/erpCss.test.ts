@@ -35,6 +35,15 @@ describe('erp.css', () => {
     expect(blocksFor(selector).join()).not.toMatch(/display:\s*none/);
   });
 
+  it('keeps small text readable on pages and in side panels', () => {
+    for (const selector of ['.erp-app[data-density]', ':root .erp-overlay']) {
+      expect(blocksFor(selector).join()).toContain('--fs-xs: max(0.75rem, 12px)');
+    }
+    expect(css).toMatch(
+      /:where\(\.erp-app, \.erp-overlay\) \.text-xs \{\s*font-size: max\(0\.75rem, 12px\)/,
+    );
+  });
+
   it('draws the keyboard-cursor bar on the start edge in either direction', () => {
     expect(blocksFor(".erp-table tr[data-active='true']").join()).toContain('inset 3px 0 0');
     expect(blocksFor("[dir='rtl'] .erp-table tr[data-active='true']").join()).toContain(

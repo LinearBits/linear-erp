@@ -267,6 +267,20 @@ export function humanize(token: string): string {
   return words ? words[0]!.toUpperCase() + words.slice(1) : token;
 }
 
+/** Record types whose screens call them something else. */
+const ENTITY_NOUNS: Readonly<Record<string, string>> = { Vendor: 'supplier' };
+
+/** A record type in plain words: "sales order" from "SalesOrder". */
+export function entityNoun(entity: string): string {
+  return (
+    ENTITY_NOUNS[entity] ??
+    entity
+      .replace(/([a-z0-9])([A-Z])/g, '$1 $2')
+      .replace(/([A-Z])([A-Z][a-z])/g, '$1 $2')
+      .toLowerCase()
+  );
+}
+
 /** A form value that cannot become the field's type (malformed JSON). */
 export class FieldValueError extends Error {
   readonly field: ErpEntityField;

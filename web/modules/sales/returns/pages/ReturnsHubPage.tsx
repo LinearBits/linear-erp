@@ -141,7 +141,7 @@ export default function ReturnsHubPage() {
       icon={RotateCcwIcon}
       eyebrow="Returns"
       title="Returns"
-      description="Return authorisations waiting for review, refunds given at the till, and where each return came from."
+      description="Return authorizations waiting for review, refunds given at the till, and where each return came from."
       actions={
         <>
           <RefreshButton

@@ -1,13 +1,12 @@
 import { useState } from 'react';
 import { Btn, Field, INPUT_CLS } from '@linearbits/sdk/ui';
 import { pickRecordLabel } from '@erp/kit/entity';
-import { listEntities } from '@erp-platform/api/client';
-import { useErpResource } from '@erp-platform/api/useErpResource';
 import { LoadFailed } from '@erp/components/CommerceBlocks';
 import { ErpFormError } from '@erp/components/ErpFormError';
 import { ErpStack } from '@erp/components/PageKit';
 import { RefPicker } from '@erp/components/RefPicker';
 import { Sheet, SheetCancel } from '@erp/components/Sheet';
+import { useVariantsOf } from '../lib/useVariantsOf';
 
 /** An item that is on the shelf though the books do not expect it there. */
 export function AddFoundItemSheet({
@@ -21,16 +20,7 @@ export function AddFoundItemSheet({
   const [variantId, setVariantId] = useState('');
   const [error, setError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
-  const variants = useErpResource(
-    productId ? `entity:ProductVariant:of:${productId}` : null,
-    (signal) =>
-      listEntities('ProductVariant', {
-        size: 100,
-        sort: 'name',
-        filter: { product_id: productId },
-        signal,
-      }),
-  );
+  const variants = useVariantsOf(productId);
   const rows = (variants.data?.items ?? []).filter(
     (row) => row['is_active'] !== false && !row['archived'],
   );

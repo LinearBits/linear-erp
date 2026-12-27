@@ -87,7 +87,7 @@ describe('adjustPixels', () => {
     });
   });
 
-  it('works a few colours out by hand', () => {
+  it('works a few colors out by hand', () => {
     expect([...adjusted([[100, 50, 200]], adjust({ brightness: 1.5 }))]).toEqual([
       150, 75, 255, 255,
     ]);

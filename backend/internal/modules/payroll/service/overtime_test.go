@@ -180,7 +180,7 @@ func TestSalariedOvertimeOfALeaverPaidElsewhere(t *testing.T) {
 	period := mustPeriod(t, "2026-06-01", "2026-06-30")
 	emps := []map[string]any{{"id": "s1", "salary": 4000.0, "employment_status": "terminated", "termination_date": "2026-06-20"}}
 	comps := []map[string]any{{"id": "c", "name": "Housing", "component_type": "earning", "calculation_type": "fixed", "amount": 100.0, "is_active": true}}
-	in := payrollInputs{decimals: 2, settings: salariedOvertimeSettings(), paidElsewhere: map[string]string{"s1": "FP-1"},
+	in := payrollInputs{decimals: 2, settings: salariedOvertimeSettings(), paidElsewhere: map[string]otherSalary{"s1": {run: "FP-1"}},
 		worked: map[string][]workedHours{"s1": {{day: day(2026, 6, 15), hours: 8, multiplier: 1}, {day: day(2026, 6, 15), hours: 2, kind: overtimeHours, multiplier: 1.5}}}}
 	previews, _ := mustPreviews(t, emps, comps, in, period)
 	if len(previews) != 1 || previews[0].Gross != 60 {

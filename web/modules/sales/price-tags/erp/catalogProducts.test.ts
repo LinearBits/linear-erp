@@ -59,7 +59,7 @@ describe('catalogUnit', () => {
   it("maps the Catalog's free-text units", () => {
     expect(catalogUnit('pcs')).toBe('pc');
     expect(catalogUnit(' KG ')).toBe('kg');
-    expect(catalogUnit('Litre')).toBe('l');
+    expect(catalogUnit('Liter')).toBe('l');
     expect(catalogUnit('crate')).toBeUndefined();
     expect(catalogUnit(undefined)).toBeUndefined();
   });

@@ -116,21 +116,26 @@ describe('VariantImportPage', () => {
     fireEvent.change(screen.getByRole('textbox', { name: 'Parent product' }), {
       target: { value: 'p9' },
     });
-    fireEvent.change(csv(), { target: { value: 'name,Size,Colour,price\nTee S,S,Red,' } });
-    expect(screen.getByText('Saved as attributes of each variant: Size and Colour')).toBeTruthy();
+    fireEvent.change(csv(), { target: { value: 'name,Size,Color,price\nTee S,S,Red,' } });
+    expect(screen.getByText('Saved as attributes of each variant: Size and Color')).toBeTruthy();
     fireEvent.click(screen.getByRole('button', { name: 'Import 1 variant' }));
     await waitFor(() =>
-      expect(mocks.call).toHaveBeenCalledWith('importVariantsFromCsv', {
-        variants: [
-          {
-            product_id: 'p9',
-            name: 'Tee S',
-            sku: undefined,
-            barcode: undefined,
-            attributes: { Size: 'S', Colour: 'Red' },
-          },
-        ],
-      }),
+      expect(mocks.call).toHaveBeenCalledWith(
+        'importVariantsFromCsv',
+        {
+          variants: [
+            {
+              product_id: 'p9',
+              name: 'Tee S',
+              sku: undefined,
+              barcode: undefined,
+              attributes: { Size: 'S', Color: 'Red' },
+            },
+          ],
+        },
+        undefined,
+        { timeoutMs: 65_000 },
+      ),
     );
   });
 
@@ -171,7 +176,12 @@ describe('VariantImportPage', () => {
     fireEvent.change(csv(), { target: { value: 'name,sku\nLarge,TEE-L' } });
     fireEvent.click(screen.getByRole('button', { name: 'Import 1 variant' }));
     await waitFor(() => expect(screen.getByText('1 created')).toBeTruthy());
-    expect(mocks.call).toHaveBeenCalledWith('importVariantsFromCsv', expect.anything());
+    expect(mocks.call).toHaveBeenCalledWith(
+      'importVariantsFromCsv',
+      expect.anything(),
+      undefined,
+      expect.anything(),
+    );
     expect(
       (screen.getByRole('button', { name: 'Import 1 variant' }) as HTMLButtonElement).disabled,
     ).toBe(true);

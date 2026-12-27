@@ -45,7 +45,7 @@ var receiptLabels = map[string]map[string]string{
 		"tender_account_credit": "On account", "tender_gift_card": "Gift card",
 		"tender_loyalty": "Loyalty", "tender_exchange_credit": "Exchange credit", "tender_prepaid_order": "Paid online",
 		"tender_mobile": "Mobile", "tender_bank_transfer": "Bank transfer",
-		"tender_mobile_payment": "Mobile wallet", "tender_check": "Cheque",
+		"tender_mobile_payment": "Mobile wallet", "tender_check": "Check",
 		"order_type": "Order", "order_dine_in": "Dine in", "order_takeaway": "Takeaway", "order_delivery": "Delivery",
 		"service_charge": "Service charge", "serial_numbers": "Serial no.",
 	},

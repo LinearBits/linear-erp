@@ -78,14 +78,11 @@ function memberColumns(
 export function TopMembersPanel({
   leaders,
   state,
-  note,
   pointValue,
   currency,
 }: {
   readonly leaders: readonly ErpRecord[];
   readonly state: ReadState;
-  /** Shown under the title when the ranking covers only a sample. */
-  readonly note?: string | undefined;
   readonly pointValue: number;
   readonly currency: string | undefined;
 }) {
@@ -110,7 +107,6 @@ export function TopMembersPanel({
       icon={CrownIcon}
       landmark
       padded={!flushTable}
-      description={leaders.length > 0 ? note : undefined}
       actions={
         <>
           <ViewToggle label="Top members layout" options={VIEWS} value={view} onChange={setView} />

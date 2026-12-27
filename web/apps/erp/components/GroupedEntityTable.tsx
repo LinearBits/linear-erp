@@ -120,7 +120,7 @@ export function GroupedEntityTable({
                     >
                       <Chevron aria-hidden="true" className="size-3.5 shrink-0 text-ink3" />
                       <span>{group.label}</span>
-                      <span className="rounded-full bg-[var(--eh-soft-2)] px-1.5 py-0.25 text-[0.68rem] font-semibold text-[var(--eh-ink)] tabular-nums">
+                      <span className="rounded-full bg-[var(--eh-soft-2)] px-1.5 py-0.25 text-[12px] font-semibold text-[var(--eh-ink)] tabular-nums">
                         {group.rows.length}
                       </span>
                     </button>

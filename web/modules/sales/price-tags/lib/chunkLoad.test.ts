@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { CHUNK_LOAD_MESSAGE, importChunk, isChunkLoadError } from './chunkLoad';
 
 describe('isChunkLoadError', () => {
-  it('recognises how each engine reports a missing build file', () => {
+  it('recognizes how each engine reports a missing build file', () => {
     const messages = [
       'Failed to fetch dynamically imported module: https://x/assets/jszip-a1b2c3.js',
       'Importing a module script failed.',

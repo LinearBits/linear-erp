@@ -390,6 +390,35 @@ describe('ReturnsHubPage', () => {
     expect(within(section).getByText('Showing 2 of 40 pending refunds')).toBeTruthy();
   });
 
+  it('offers to settle by hand only a refund the card did not get', () => {
+    const refund = { amount: 25, payment_method: 'prepaid_order' };
+    pending.data = {
+      items: [
+        { ...refund, payment_id: 'p1', return_number: 'RET-1', card_refund: 'sending' },
+        { ...refund, payment_id: 'p2', return_number: 'RET-2', card_refund: 'unsure' },
+        {
+          ...refund,
+          payment_id: 'p3',
+          return_number: 'RET-3',
+          card_refund: 'refused',
+          card_problem: 'Stripe refused the refund.',
+        },
+      ],
+      total: 3,
+    };
+    render(page());
+    const rows = within(
+      screen.getByRole('list', { name: 'Pending external refunds' }),
+    ).getAllByRole('listitem');
+    const byHand = (row: HTMLElement) =>
+      within(row).queryByRole('button', { name: 'Mark refunded manually' });
+    expect(byHand(rows[0]!)).toBeNull();
+    expect(byHand(rows[1]!)).toBeNull();
+    expect(within(rows[1]!).getByText(/may already be on its way/)).toBeTruthy();
+    expect(byHand(rows[2]!)).toBeTruthy();
+    expect(within(rows[2]!).getByText('Stripe refused the refund.')).toBeTruthy();
+  });
+
   it('asks for the reference on its own field before settling a refund', () => {
     render(page());
     const sheet = openSettle();

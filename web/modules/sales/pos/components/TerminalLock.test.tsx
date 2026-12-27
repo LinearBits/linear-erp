@@ -125,7 +125,7 @@ describe('TerminalLock', () => {
   it.each([
     ['account temporarily locked', 403, /Too many wrong PINs/],
     ['PIN not enrolled', 400, /No PIN is set/],
-    ['badge not recognised', 401, /badge is not known/],
+    ['badge not recognized', 401, /badge is not known/],
     ['cashier is not assigned to this location or register', 403, /does not work at this register/],
     ['invalid PIN', 401, /PIN is not right/],
     ['PIN login is temporarily unavailable', 503, /temporarily unavailable/],

@@ -350,7 +350,7 @@ func (s *DefaultService) normalizeGiftCardUpdate(ctx context.Context, id string,
 		}
 		// An expired card's value leaves the books through breakage only.
 		if current != nil && strings.EqualFold(current.Status, "EXPIRED") && status == "CANCELLED" && current.CurrentBalance > 0.000001 {
-			return apperr.Conflict(fmt.Sprintf("the expired gift card still holds %.2f; recognise expired balances as income first, or extend its expiry so it can be spent", current.CurrentBalance))
+			return apperr.Conflict(fmt.Sprintf("the expired gift card still holds %.2f; recognize expired balances as income first, or extend its expiry so it can be spent", current.CurrentBalance))
 		}
 		data["status"] = status
 	}

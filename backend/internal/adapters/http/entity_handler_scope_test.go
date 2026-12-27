@@ -71,7 +71,7 @@ func TestPlatformAdminUnscopedAccessLevel(t *testing.T) {
 		want   slog.Level
 	}{
 		{name: "global module read", entity: "Module", action: plugincaps.ActionView, want: slog.LevelInfo},
-		{name: "unscoped tenant catalogue read", entity: "Tenant", action: plugincaps.ActionView, want: slog.LevelInfo},
+		{name: "unscoped tenant catalog read", entity: "Tenant", action: plugincaps.ActionView, want: slog.LevelInfo},
 		{name: "global module mutation", entity: "Module", action: plugincaps.ActionEdit, want: slog.LevelWarn},
 		{name: "tenant scoped read", entity: "Product", action: plugincaps.ActionView, want: slog.LevelWarn},
 	}

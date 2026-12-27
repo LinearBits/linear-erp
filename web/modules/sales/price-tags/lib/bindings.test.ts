@@ -886,7 +886,7 @@ describe('project variables', () => {
     expect(resolveBindings('{empty} {hotline}', ctx)).toBe('  19999');
   });
 
-  it('leave undefined or differently capitalised names as typed', () => {
+  it('leave undefined or differently capitalized names as typed', () => {
     expect(resolveBindings('Ask {promo}', ctx)).toBe('Ask {promo}');
     expect(resolveBindings('{Campaign}', ctx)).toBe('{Campaign}');
     expect(resolveBindings('{campaign}', { product, settings })).toBe('{campaign}');
@@ -1068,7 +1068,7 @@ describe('VAT tokens', () => {
     expect(resolveBindings('{priceExVat}', ctx)).toBe('');
   });
 
-  it('recognises the tokens and previews them with samples', () => {
+  it('recognizes the tokens and previews them with samples', () => {
     expect(usedTokens('{vatNote} {vatRate} {priceExVat} {vatAmount}')).toEqual([
       'vatNote',
       'vatRate',

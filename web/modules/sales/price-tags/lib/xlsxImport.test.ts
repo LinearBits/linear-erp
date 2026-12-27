@@ -325,7 +325,7 @@ describe('readXlsx', () => {
     expect(workbook.sheets[0]!.rows[1]).toEqual(['1.23']);
   });
 
-  it("leaves a merged cell's neighbours empty and keeps the reference gaps", async () => {
+  it("leaves a merged cell's neighbors empty and keeps the reference gaps", async () => {
     const buffer = await makeXlsx({
       shared: ['Name', 'Price'],
       sheets: [

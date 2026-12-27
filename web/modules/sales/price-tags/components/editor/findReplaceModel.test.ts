@@ -85,7 +85,7 @@ describe('current design and scope', () => {
 });
 
 describe('copy', () => {
-  it('summarises live counts', () => {
+  it('summarizes live counts', () => {
     expect(countMatches(1)).toBe('1 match');
     expect(countMatches(3)).toBe('3 matches');
     expect(matchSummary(EMPTY_FIND_RESULT, 'project')).toBe('No matches');

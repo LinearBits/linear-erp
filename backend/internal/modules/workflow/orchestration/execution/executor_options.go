@@ -38,13 +38,16 @@ type RunOptions struct {
 // whatever depends on a node that runs again) is evaluated as usual.
 //
 // The caller vouches that Nodes come from a run of this very graph and that
-// their outputs are complete: a value that was masked when the run was stored
-// would be handed to the next node as the mask.
+// their outputs are complete, or given in Outputs: a value that was masked
+// when the run was stored would be handed to the next node as the mask.
 type Resume struct {
 	// ExecutionID is the run the results come from; reused node records name it.
 	ExecutionID string
 	// Nodes are that run's node records by node id.
 	Nodes map[string]wftypes.NodeExecution
+	// Outputs are the real outputs, by node id, of the nodes whose record is
+	// masked. They feed the nodes after them; the records stay masked.
+	Outputs map[string]map[string]any
 }
 
 type runOptionsKey struct{}

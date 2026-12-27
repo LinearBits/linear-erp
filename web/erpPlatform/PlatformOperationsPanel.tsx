@@ -1,4 +1,5 @@
 import type { PlatformOperations, PlatformOperationsBacklog } from './api/platformOpsApi';
+import { formatDateTime } from '@erp/kit/format';
 import { ErpPanel } from './ui';
 
 const LATE_EVENT_SECONDS = 5 * 60;
@@ -62,7 +63,7 @@ function problems(ops: PlatformOperations): Problem[] {
     found.push({
       key: 'backup',
       title: lastGoodAt
-        ? `The newest good backup is from ${new Date(lastGoodAt).toLocaleString()}`
+        ? `The newest good backup is from ${formatDateTime(lastGoodAt)}`
         : 'There is no backup of this database',
       advice: `It should be less than ${plural(limitHours, 'hour', 'hours')} old. ${lastError ? `The last try failed: ${lastError}.` : 'No later backup has reported to this server.'}`,
     });
@@ -94,7 +95,7 @@ export function PlatformOperationsPanel({ operations }: { operations: PlatformOp
                 <ul className="space-y-0.5 text-xs text-ink2 [overflow-wrap:anywhere]">
                   {backlog.items.slice(0, NAMED).map((item) => (
                     <li key={item.id}>
-                      {item.label} · {new Date(item.since).toLocaleString()}
+                      {item.label} · {formatDateTime(item.since)}
                     </li>
                   ))}
                   {backlog.count > NAMED && (

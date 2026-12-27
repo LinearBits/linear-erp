@@ -275,7 +275,7 @@ describe('mirrorLabelData', () => {
     expect('rotationDeg' in byId(mirrored, 'price').frame).toBe(false);
   });
 
-  it('swaps left and right alignment on text and prices, keeping centred copy', () => {
+  it('swaps left and right alignment on text and prices, keeping centered copy', () => {
     const mirrored = mirrorLabelData(fixture(), context);
 
     expect(byId<TextElement>(mirrored, 'headline').style.align).toBe('right');
@@ -363,7 +363,7 @@ describe('mirrorLabelData', () => {
     expect(photo.kind === 'image' && photo.adjust?.flipH).toBe(true);
   });
 
-  it('swaps the punch hole side and keeps a centred hole and the fold line', () => {
+  it('swaps the punch hole side and keeps a centered hole and the fold line', () => {
     const mirrored = mirrorLabelData(fixture(), context);
     expect(mirrored.punchHole).toEqual({
       diameterMm: 5,

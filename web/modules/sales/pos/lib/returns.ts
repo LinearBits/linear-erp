@@ -212,10 +212,12 @@ export function validateReturnPayload(
   lines: readonly SaleLine[],
   picks: readonly ReturnPick[],
   reason: string,
+  windowToken = '',
 ): Record<string, unknown> {
   return {
     sale_id: saleId,
     reason,
+    ...(windowToken ? { approval_token: windowToken } : {}),
     items: effectivePicks(lines, picks).map(({ line, quantity }) => ({
       product_id: line.productId,
       variant_id: line.variantId,
@@ -484,7 +486,7 @@ const REFUND_LABELS: Readonly<Record<string, string>> = {
   account_credit: 'Customer account',
   mobile_payment: 'Mobile wallet',
   bank_transfer: 'Bank transfer',
-  check: 'Bank (paid by cheque)',
+  check: 'Bank (paid by check)',
 };
 
 export function refundLabel(method: string): string {

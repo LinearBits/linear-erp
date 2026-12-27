@@ -212,7 +212,7 @@ func buildBypassPool(ctx context.Context, cfg platformcfg.Config, primary *pgxpo
 	dsn := strings.TrimSpace(cfg.RLSBypassDatabaseURL)
 	if dsn == "" {
 		if cfg.AppEnv.IsProductionLike() {
-			return nil, nil, false, fmt.Errorf("RLS_BYPASS_DATABASE_URL is required in %s: cross-tenant jobs connect as a LOGIN NOSUPERUSER BYPASSRLS role, since tenant isolation honours no session setting", cfg.AppEnv)
+			return nil, nil, false, fmt.Errorf("RLS_BYPASS_DATABASE_URL is required in %s: cross-tenant jobs connect as a LOGIN NOSUPERUSER BYPASSRLS role, since tenant isolation honors no session setting", cfg.AppEnv)
 		}
 		role, err := inspectRole(ctx, primary)
 		if err != nil {

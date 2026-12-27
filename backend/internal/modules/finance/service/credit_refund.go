@@ -70,13 +70,13 @@ func (s *DefaultService) refundsAwaitingApproval(ctx context.Context, tenantID, 
 	for offset := int32(0); ; offset += pageSize {
 		page, _, err := s.payments.Repo().List(ctx, "Payment", map[string]any{
 			"tenant_id": tenantID, "company_id": companyID, rs.partyField: partyID,
-			"payment_type": rs.paymentType, "status": "pending", "__skip_total": true,
+			"payment_type": rs.paymentType, "status": "pending", "__skip_total": true, "__full_row": true,
 		}, pageSize, offset)
 		if err != nil {
 			return nil, fmt.Errorf("list refunds awaiting approval: %w", err)
 		}
 		for _, row := range page {
-			if conv.ToBool(row["voided"]) || row["voided_at"] != nil {
+			if conv.ToBool(row["voided"]) || row["voided_at"] != nil || isCardRefund(row) {
 				continue
 			}
 			currency := documentCurrency(row, base)
@@ -397,60 +397,47 @@ func (s *DefaultService) settleAndPostRefund(
 	ctx context.Context, tenantID, companyID, base, refundID, number, partyName string, in refundInput,
 	fx documentFX, accountID, subtype, method string, day time.Time, sources []refundSource, available float64, actor string,
 ) (*types.RefundCreditResponse, error) {
-	rs := in.rs
 	out := &types.RefundCreditResponse{
 		PaymentID: refundID, PaymentNumber: number, Status: "completed",
 		Amount: in.amount, Currency: in.currency, Credits: []types.RefundedCredit{},
 	}
-	baseDecimals := money.Decimals(base)
-	left := in.amount
-	var relief float64
-	for _, src := range sources {
-		if left <= 0 {
-			break
-		}
-		take := money.Round(math.Min(left, src.open), money.Decimals(in.currency))
-		if take <= 0 {
-			continue
-		}
-		if err := s.financeRepo.CreateCreditRefundAllocation(ctx, &types.CreditRefundAllocation{
-			TenantID: tenantID, CompanyID: companyID, RefundID: refundID, SourceType: src.kind, SourceID: src.id,
-			Amount: take, AllocatedOn: day, CreatedBy: actor,
-		}); err != nil {
-			return nil, fmt.Errorf("record refunded credit: %w", err)
-		}
-		if src.kind == types.AllocationCreditNote {
-			if err := s.setInvoiceSettlement(ctx, src.row, src.used+take, src.open-take, day); err != nil {
-				return nil, err
-			}
-		}
-		relief = money.Round(relief+cumulativeBase(src.used, take, src.rate, baseDecimals), baseDecimals)
-		left = money.Round(left-take, money.Decimals(in.currency))
-		out.Credits = append(out.Credits, types.RefundedCredit{Kind: src.kind, ID: src.id, Number: src.number, Amount: take})
+	credits, relief, err := s.consumeRefundSources(ctx, tenantID, companyID, base, refundID, in, day, sources, actor)
+	if err != nil {
+		return nil, err
 	}
+	out.Credits = append(out.Credits, credits...)
 	journalID, err := s.postRefundJournal(ctx, tenantID, companyID, refundID, number, partyName, in, fx, accountID, subtype, relief, day)
 	if err != nil {
 		return nil, err
 	}
 	out.JournalID = journalID
 	out.Remaining = money.Round(available-in.amount, money.Decimals(in.currency))
+	if err := s.finishRefund(ctx, tenantID, companyID, refundID, number, method, in); err != nil {
+		return nil, err
+	}
+	return out, nil
+}
 
+// finishRefund refreshes the party's balance after a posted refund and
+// publishes the payment event.
+func (s *DefaultService) finishRefund(ctx context.Context, tenantID, companyID, refundID, number, method string, in refundInput) error {
+	rs := in.rs
 	customerID, supplierID := in.partyID, ""
 	event := events.PaymentSent
 	if rs.side == types.SidePayable {
 		customerID, supplierID, event = "", in.partyID, events.PaymentReceived
 	}
 	if err := s.refreshPartyBalances(ctx, tenantID, companyID, customerID, supplierID, false); err != nil {
-		return nil, err
+		return err
 	}
 	if err := s.payments.PublishEventTx(ctx, event, tenantID, companyID, refundID, map[string]any{
 		"id": refundID, "payment_number": number, "payment_type": rs.paymentType, "direction": rs.direction,
 		"amount": in.amount, "currency": in.currency, "payment_method": method,
 		"customer_id": customerID, "supplier_id": supplierID, "reference_number": in.reference,
 	}); err != nil {
-		return nil, fmt.Errorf("publish refund event: %w", err)
+		return fmt.Errorf("publish refund event: %w", err)
 	}
-	return out, nil
+	return nil
 }
 
 // pickRefundSources keeps the credits in the refund's currency, narrowed to

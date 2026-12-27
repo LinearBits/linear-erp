@@ -213,7 +213,7 @@ const PRINT_SIZES = [
     category: 'sign',
     widthMm: 148,
     heightMm: 210,
-    description: 'Half-page sign for end caps and stacked offers. Reads from a few metres away.',
+    description: 'Half-page sign for end caps and stacked offers. Reads from a few meters away.',
   },
   {
     id: 'sign-a4',

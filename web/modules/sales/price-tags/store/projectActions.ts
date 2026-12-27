@@ -22,11 +22,19 @@ import { docFromState, useProjectStore } from './projectStore';
 // Projects and designs name their copies the same way.
 export { cleanProjectName, duplicateName };
 
-/** Asks before the open project, which storage refused to save, is replaced. */
+/** Edits the save guard holds back while another tab's version of the project stands. */
+export function hasPausedEdits(): boolean {
+  const { savePaused, dirty } = useProjectStore.getState();
+  return savePaused && dirty > 0;
+}
+
+/** Asks before the open project, whose changes are not saved, is replaced. */
 export function confirmLosingUnsaved(confirmLabel: string): Promise<boolean> {
   return requestConfirm({
     title: "Couldn't save the current project",
-    body: 'Browser storage may be full. If you go on, its unsaved changes are lost.',
+    body: hasPausedEdits()
+      ? 'It was changed or deleted somewhere else. If you go on, your changes here are lost. To keep them, choose Keep mine first.'
+      : 'Browser storage may be full. If you go on, its unsaved changes are lost.',
     confirmLabel,
     cancelLabel: 'Keep editing',
   });
@@ -36,6 +44,10 @@ function saveCurrent(): boolean {
   const state = useProjectStore.getState();
   if (isUntouchedScratch(state)) return true;
   return saveProject(docFromState(state));
+}
+
+async function mayLeaveCurrent(confirmLabel: string): Promise<boolean> {
+  return (!hasPausedEdits() && saveCurrent()) || confirmLosingUnsaved(confirmLabel);
 }
 
 /** saveProject also marks the doc as last-opened; keep that pointer put. */
@@ -64,7 +76,7 @@ export async function openProjectById(id: string): Promise<boolean> {
   if (id === currentProjectId()) return true;
   const target = loadProject(id);
   if (!target) return false;
-  if (!saveCurrent() && !(await confirmLosingUnsaved('Switch anyway'))) return false;
+  if (!(await mayLeaveCurrent('Switch anyway'))) return false;
   useProjectStore.getState().loadDoc(target);
   return true;
 }
@@ -87,7 +99,7 @@ export async function startNewProject(options?: {
   ) {
     return false;
   }
-  if (!saveCurrent() && !(await confirmLosingUnsaved('Start new anyway'))) return false;
+  if (!(await mayLeaveCurrent('Start new anyway'))) return false;
   const name = options?.name ? cleanProjectName(options.name) : '';
   useProjectStore.getState().newProject({
     sample: options?.sample,

@@ -23,7 +23,7 @@ func RegisterFunctions(registry *functions.Registry, svc *Service) {
 
 func (s *Service) ValidateEnrollmentLifecycle(_ context.Context, _ string, action string, row map[string]any) error {
 	if action == crud.LifecycleArchive && conv.AsString(row["status"]) == "active" {
-		return apperr.Conflict("end benefit coverage before archiving the enrolment")
+		return apperr.Conflict("end benefit coverage before archiving the enrollment")
 	}
 	return nil
 }
@@ -47,14 +47,14 @@ func (s *Service) TerminateEnrollment(ctx context.Context, payload map[string]an
 	err = entityplugin.WithLockedRow(ctx, s.deps, benefitstypes.EntityBenefitEnrollment, id, func(ctx context.Context, row map[string]any) error {
 		port := s.deps.CRUD
 		if conv.AsString(row["status"]) != "active" {
-			return apperr.Validation("only an active enrolment can be terminated")
+			return apperr.Validation("only an active enrollment can be terminated")
 		}
 		start, err := entityplugin.ParseDateOnly(row["enrollment_date"], "enrollment_date")
 		if err != nil {
 			return err
 		}
 		if end.Before(start) {
-			return apperr.Validation("end_date cannot be before the enrolment started")
+			return apperr.Validation("end_date cannot be before the enrollment started")
 		}
 		patch := map[string]any{
 			"status":             "terminated",

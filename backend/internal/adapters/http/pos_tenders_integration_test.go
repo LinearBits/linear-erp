@@ -100,7 +100,7 @@ func TestPOSTendersIntegration(t *testing.T) {
 	}
 	var kept string
 	if err := db.QueryRow(ctx, `SELECT raw_payload->'payment_details'->'tender_references'->0->>'reference' FROM sales WHERE id = $1`, res.SaleID).Scan(&kept); err != nil || kept != "004512" {
-		t.Fatalf("cheque number kept = %q, %v", kept, err)
+		t.Fatalf("check number kept = %q, %v", kept, err)
 	}
 
 	for _, p := range []part{{"mobile_payment", "WLT-1", 10}, {"bank_transfer", "TRX-1", 10}, {"bank_transfer", "", 10}} {
@@ -116,8 +116,8 @@ func TestPOSTendersIntegration(t *testing.T) {
 		}
 	}
 
-	if _, err := services.sales.ProcessSaleTransaction(scoped, request(1, part{"check", "", 10})); !apperr.IsClientStatus(err) || !strings.Contains(err.Error(), "cheque number") {
-		t.Fatalf("a cheque without its number = %v, want refused", err)
+	if _, err := services.sales.ProcessSaleTransaction(scoped, request(1, part{"check", "", 10})); !apperr.IsClientStatus(err) || !strings.Contains(err.Error(), "check number") {
+		t.Fatalf("a check without its number = %v, want refused", err)
 	}
 	if _, err := services.sales.ProcessSaleTransaction(scoped, request(4, part{"account_credit", "", 40})); !apperr.IsClientStatus(err) {
 		t.Fatalf("a charge past the 50 limit = %v, want refused", err)
@@ -157,7 +157,7 @@ func TestPOSTendersIntegration(t *testing.T) {
 		t.Fatalf("after the void the customer owes %v, want 30", b)
 	}
 	if after := takings(scoped); after["check"] != 0 || after["account_credit"] != 30 {
-		t.Fatalf("takings after the void = %v, want no cheque and 30 on account", after)
+		t.Fatalf("takings after the void = %v, want no check and 30 on account", after)
 	}
 	assertCompanyJournalsBalance(ctx, t, db, tenantID, companyID)
 }

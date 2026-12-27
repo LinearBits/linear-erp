@@ -145,7 +145,7 @@ function LabelNodeBody({ id, data, selected }: NodeProps) {
   const dims = `${formatMm(labelData.size.widthMm)}×${formatMm(labelData.size.heightMm)} mm`;
 
   const accessibleName = [
-    `${displayName} design, ${formatMm(labelData.size.widthMm)} by ${formatMm(labelData.size.heightMm)} millimetres`,
+    `${displayName} design, ${formatMm(labelData.size.widthMm)} by ${formatMm(labelData.size.heightMm)} millimeters`,
     product ? 'linked to a product' : null,
     productMissing ? 'its linked product was removed' : null,
     warningCount > 0 ? warningSummary(warningCount) : null,

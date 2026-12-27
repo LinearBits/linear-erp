@@ -148,7 +148,7 @@ describe('POS offline queue', () => {
     expect(result).toEqual({ synced: 1, conflicts: 0, remaining: 0, kitchenRefused: 1 });
     expect(syncSummary(result)).toEqual({
       message:
-        'Synced 1 offline transaction; the kitchen tickets of 1 booked sale could not be closed from here: bump them on the kitchen display',
+        'Synced 1 offline transaction; the kitchen tickets of 1 booked sale could not be closed from here: mark them served on the kitchen display',
       tone: 'warn',
     });
     await syncOfflineEntries('reg-1');

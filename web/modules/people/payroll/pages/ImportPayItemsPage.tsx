@@ -2,6 +2,7 @@ import { useMemo, useRef, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { FileUpIcon, ListPlusIcon } from 'lucide-react';
 import { Btn, Button, chromeText, cn, Field, Notice, useToast } from '@linearbits/sdk/ui';
+import { readCsvFile } from '@erp/kit/csvBytes';
 import { countOf, formatMoney } from '@erp/kit/format';
 import { callErpFunction } from '@erp-platform/api/client';
 import { invalidateErpResources } from '@erp-platform/api/useErpResource';
@@ -75,7 +76,7 @@ export default function ImportPayItemsPage() {
     if (!picked) return;
     try {
       setFile({
-        ...readPayItemFile(await picked.text()),
+        ...readPayItemFile(await readCsvFile(picked)),
         name: picked.name,
         importId: crypto.randomUUID(),
       });

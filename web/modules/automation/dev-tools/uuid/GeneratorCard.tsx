@@ -63,7 +63,7 @@ export function GeneratorCard({
           </button>
           <button
             tabIndex={0}
-            className="now-button nodrag inline-flex min-h-9 shrink-0 items-center justify-center gap-2 rounded-xl bg-ink px-3.5 text-[11px] font-bold text-bg shadow-lg shadow-ink/15 transition hover:-translate-y-px dark:bg-[var(--eh)]"
+            className="now-button nodrag inline-flex min-h-9 shrink-0 items-center justify-center gap-2 rounded-xl bg-ink px-3.5 text-[12px] font-bold text-bg shadow-lg shadow-ink/15 transition hover:-translate-y-px dark:bg-[var(--eh)]"
             type="button"
             onClick={() => uuid.mint()}
             aria-keyshortcuts="N"
@@ -88,7 +88,7 @@ export function GeneratorCard({
             label: entry === 'nil' ? 'Nil' : entry === 'max' ? 'Max' : entry,
             buttonProps: {
               title: VERSION_SUMMARY[entry],
-              className: `min-h-8 shrink-0 rounded-lg border px-2.5 text-[10px] font-semibold transition ${version === entry ? 'border-border-brand bg-primary-solid text-primary-solid-foreground' : 'border-border-default bg-surface-100 text-foreground-light hover:border-border-control-hover hover:bg-surface-200 hover:text-foreground'}`,
+              className: `min-h-8 shrink-0 rounded-lg border px-2.5 text-[12px] font-semibold transition ${version === entry ? 'border-border-brand bg-primary-solid text-primary-solid-foreground' : 'border-border-default bg-surface-100 text-foreground-light hover:border-border-control-hover hover:bg-surface-200 hover:text-foreground'}`,
             },
           }))}
         />
@@ -223,7 +223,7 @@ export function GeneratorCard({
           <Wand2Icon size={13} />
         </span>
         <input
-          className={`h-8 w-full min-w-0 rounded-lg border bg-panel px-2.5 font-mono text-[11px] tabular-nums outline-none transition placeholder:font-sans placeholder:text-ink3 focus:border-[var(--eh)] ${uuid.pasteError ? 'border-bad' : 'border-edge'}`}
+          className={`h-8 w-full min-w-0 rounded-lg border bg-panel px-2.5 font-mono text-[12px] tabular-nums outline-none transition placeholder:font-sans placeholder:text-ink3 focus:border-[var(--eh)] ${uuid.pasteError ? 'border-bad' : 'border-edge'}`}
           value={uuid.pasteText}
           onChange={(event) => uuid.changePasteText(event.target.value)}
           placeholder='Inspect any UUID — paste "{…}", "urn:uuid:…", or bare hex, then Enter'
@@ -245,7 +245,7 @@ export function GeneratorCard({
           role="group"
           aria-label="Recently minted identifiers"
         >
-          <span className="me-1 inline-flex shrink-0 items-center gap-1 font-sans text-[11px] uppercase tracking-[.04em] text-ink3">
+          <span className="me-1 inline-flex shrink-0 items-center gap-1 font-sans text-[12px] uppercase tracking-[.04em] text-ink3">
             <HistoryIcon size={11} /> Recent
           </span>
           {uuid.recents.map((entry) => (

@@ -458,13 +458,13 @@ test('DST transitions name the hour that actually changes', () => {
   assert.equal(repeatedHour(fall), 1);
 });
 
-test('spring forward flags the skipped run, not its neighbour', () => {
+test('spring forward flags the skipped run, not its neighbor', () => {
   assert.equal(levelOf('0 2 * * *', 'dst-skip', NY, NOW), 'warn', '02:00 does not exist on Mar 8');
   assert.equal(levelOf('0 1 * * *', 'dst-skip', NY, NOW), 'pass', '01:00 exists and fires');
   assert.equal(levelOf('0 0 * * *', 'dst-skip', NY, NOW), 'pass');
 });
 
-test('fall back flags the repeated run, not its neighbour', () => {
+test('fall back flags the repeated run, not its neighbor', () => {
   assert.equal(levelOf('0 1 * * *', 'dst-repeat', NY, NOW), 'warn', '01:00 happens twice on Nov 1');
   assert.equal(levelOf('0 0 * * *', 'dst-repeat', NY, NOW), 'pass', 'midnight happens once');
   assert.equal(levelOf('0 2 * * *', 'dst-repeat', NY, NOW), 'pass');

@@ -59,7 +59,7 @@
 
 .erp-studio-grid .erp-table thead th {
   font-family: var(--mono);
-  font-size: 0.6875rem;
+  font-size: max(0.75rem, 12px);
   font-weight: 500;
   letter-spacing: 0.05em;
   text-transform: uppercase;

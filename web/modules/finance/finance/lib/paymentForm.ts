@@ -68,7 +68,7 @@ export const METHOD: ErpEntityField = {
 /** The cheque or transfer number, kept as the payment's own reference. */
 export const REFERENCE: ErpEntityField = {
   key: 'reference_number',
-  label: 'Cheque or transfer number',
+  label: 'Check or transfer number',
   type: 'text',
   hint: 'Optional. Helps find the payment on the bank statement.',
 };

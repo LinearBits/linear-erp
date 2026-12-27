@@ -267,7 +267,7 @@ export default defineModule({
       entity: 'ProductVariant',
       title: 'Variants',
       noun: 'Variant',
-      description: 'Sizes, colours, and other versions of a product, each with its own SKU.',
+      description: 'Sizes, colors, and other versions of a product, each with its own SKU.',
       resource: 'productvariant',
       titleField: 'name',
       defaultSort: 'name',
@@ -430,7 +430,7 @@ export default defineModule({
       title: 'Attributes',
       noun: 'Attribute',
       description:
-        'Properties such as size or colour that products carry and variants are built from. Change their values under Attribute values.',
+        'Properties such as size or color that products carry and variants are built from. Change their values under Attribute values.',
       resource: 'productattribute',
       titleField: 'attribute_name',
       defaultSort: 'attribute_name',

@@ -45,7 +45,7 @@ const filterLabels = (
   ...categoryNames(other),
   ...categoryNames(own),
   arabic: 'Arabic',
-  favorites: 'Favourites',
+  favorites: 'Favorites',
   recent: 'Recent',
   custom: 'My templates',
 });
@@ -202,7 +202,7 @@ export function GalleryToolbar({
                   : 'Search labels, printers or roll sizes · ابحث'
                 : isSheet
                   ? 'Search templates · ابحث'
-                  : 'Search templates, tags or colours · ابحث'
+                  : 'Search templates, tags or colors · ابحث'
             }
             value={query}
             maxLength={120}
@@ -283,7 +283,7 @@ export function GalleryToolbar({
           'favorites',
           <>
             <StarIcon size={13} aria-hidden="true" />
-            <span>Favourites</span>
+            <span>Favorites</span>
           </>,
         )}
         {renderPill(

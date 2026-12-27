@@ -223,7 +223,7 @@ export function RevalueTool({
   return (
     <ErpStack tight>
       <p className={cn(chromeText.xs, 'text-ink3')}>
-        Books the unrealised exchange difference on open foreign-currency invoices, bills, and
+        Books the unrealized exchange difference on open foreign-currency invoices, bills, and
         unapplied payments at the rates in force on the date; it reverses the next day. Closing a
         period does this for its end.
       </p>

@@ -16,6 +16,7 @@ import (
 	"errors"
 	"fmt"
 	"math"
+	"net/http"
 	"slices"
 	"strings"
 	"time"
@@ -75,6 +76,8 @@ type Service struct {
 	deposits  pluginkit.Port[plugincaps.DepositHoldingPort]
 	pay       *onlinepay.Service
 	turnstile *captcha.Turnstile
+	// pushClient is webpush's own when nil.
+	pushClient *http.Client
 }
 
 const onlineOrderCaptchaAction = "online_order"

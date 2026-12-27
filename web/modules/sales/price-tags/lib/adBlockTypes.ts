@@ -2,11 +2,7 @@ import type { LabelBackground, LabelElement, Mm } from './types';
 import type { BrandPalette } from './brandKit';
 
 export type AdBlockKind =
-  | 'headline'
-  | 'price-lockup'
-  | 'discount-badge'
-  | 'cta-ribbon'
-  | 'fine-print';
+  'headline' | 'price-lockup' | 'discount-badge' | 'cta-ribbon' | 'fine-print';
 
 /** Wording of blocks and badges: English, Arabic, or Arabic over English. */
 export type BlockLanguage = 'en' | 'ar' | 'bilingual';
@@ -28,7 +24,7 @@ export const AD_BLOCKS: readonly AdBlockDefinition[] = [
   {
     id: 'price-lockup',
     name: 'Price lockup',
-    description: 'Was price, new price and colour panel',
+    description: 'Was price, new price and color panel',
   },
   {
     id: 'discount-badge',

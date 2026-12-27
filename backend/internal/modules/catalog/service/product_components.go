@@ -199,7 +199,7 @@ func checkComponents(ctx context.Context, tx pgx.Tx, product map[string]any, par
 			err := tx.QueryRow(ctx, `SELECT track_serial_numbers FROM product_variants
 				WHERE id = $1 AND product_id = $2 AND deleted_at IS NULL AND NOT archived FOR SHARE`, part.VariantID, part.ProductID).Scan(&own)
 			if errors.Is(err, pgx.ErrNoRows) {
-				return apperr.Validation(fmt.Sprintf("the size or colour of %s was not found", r.name))
+				return apperr.Validation(fmt.Sprintf("the size or color of %s was not found", r.name))
 			}
 			if err != nil {
 				return fmt.Errorf("load part variant: %w", err)

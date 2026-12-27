@@ -3,6 +3,7 @@ package testutil
 import (
 	"context"
 	"fmt"
+	"slices"
 	"sort"
 	"strings"
 	"time"
@@ -92,6 +93,9 @@ func (m *MockEntityRepository) applyDefaultFilters(filters map[string]any, items
 				} else if ieqVal, ok := vMap["$ieq"]; ok {
 					op = "ieq"
 					v = ieqVal
+				} else if ineVal, ok := vMap["$ine"]; ok {
+					op = "ine"
+					v = ineVal
 				} else if neVal, ok := vMap["$ne"]; ok {
 					op = "ne"
 					v = neVal
@@ -118,6 +122,17 @@ func (m *MockEntityRepository) applyDefaultFilters(filters map[string]any, items
 					}
 				}
 				if !found {
+					match = false
+					break
+				}
+			} else if op == "ine" {
+				texts, ok := v.([]string)
+				if !ok {
+					texts = []string{asString(v)}
+				}
+				if slices.ContainsFunc(texts, func(text string) bool {
+					return strings.EqualFold(strings.TrimSpace(itemVal), strings.TrimSpace(text))
+				}) {
 					match = false
 					break
 				}

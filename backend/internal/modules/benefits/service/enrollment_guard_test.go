@@ -32,10 +32,10 @@ func TestEnrollmentNamesTheEmployeeAndThePlan(t *testing.T) {
 		t.Fatalf("enrollment = %v", data)
 	}
 	if _, ok := data["end_date"]; ok {
-		t.Fatal("a new enrolment cannot set an end date")
+		t.Fatal("a new enrollment cannot set an end date")
 	}
 	if _, ok := data["termination_reason"]; ok {
-		t.Fatal("a new enrolment cannot set a termination reason")
+		t.Fatal("a new enrollment cannot set a termination reason")
 	}
 
 	repo.Seed("BenefitEnrollment", map[string]any{

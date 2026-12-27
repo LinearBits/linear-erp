@@ -58,7 +58,7 @@ describe('stepInStack', () => {
 
   const hidden = (id: string) => ({ id, hidden: true });
 
-  it('steps past hidden neighbours to the next visible one', () => {
+  it('steps past hidden neighbors to the next visible one', () => {
     // Back to front: …, was, price, footer (hidden), footer-copy, terms.
     const items = [
       { id: 'was' },
@@ -99,7 +99,7 @@ describe('stepInStack', () => {
     expect(sameOrder(stepInStack(top, ['a', 'b'], 'up'), top)).toBe(true);
   });
 
-  it('moves a hidden chosen item past a visible neighbour', () => {
+  it('moves a hidden chosen item past a visible neighbor', () => {
     const items = [hidden('a'), { id: 'b' }];
     expect(ids(stepInStack(items, ['a'], 'up'))).toEqual(['b', 'a']);
   });

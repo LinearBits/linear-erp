@@ -125,7 +125,7 @@ describe('export dialog sheet setup', () => {
     expect(gutterY).toContain('disabled');
     expect(gutterY).toContain(`value="${preset!.gutterYMm}"`);
 
-    const centre = controlMarkup(html, 'Centre the grid on the page');
+    const centre = controlMarkup(html, 'Center the grid on the page');
     expect(centre).toContain('disabled');
     expect(centre).toContain('Presets fix where the grid sits on the page');
     expect(centre).not.toContain('checked');
@@ -148,7 +148,7 @@ describe('export dialog sheet setup', () => {
     expect(gutterY).not.toContain('disabled');
     expect(gutterY).toContain('value="6"');
 
-    const centre = controlMarkup(html, 'Centre the grid on the page');
+    const centre = controlMarkup(html, 'Center the grid on the page');
     expect(centre).not.toContain('disabled');
     expect(centre).toContain('checked');
   });
@@ -893,7 +893,7 @@ describe('export dialog switches', () => {
   it('tell screen readers why a locked switch is locked', () => {
     const html = renderToStaticMarkup(
       createElement(SwitchField, {
-        label: 'Centre the grid on the page',
+        label: 'Center the grid on the page',
         hint: 'Equal white space on every side',
         checked: false,
         disabled: true,

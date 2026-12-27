@@ -1,65 +1,106 @@
 /**
  * @vitest-environment happy-dom
  */
-import { cleanup, fireEvent, render, screen } from '@testing-library/react';
+import type { ReactNode } from 'react';
+import type { PlatformModule } from '@linearbits/sdk';
+import { cleanup, fireEvent, render, screen, within } from '@testing-library/react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import { DEFAULT_WIDGET_SPEC } from '../lib/widgetSpec';
+import { ErpRegistryContext } from '@erp/components/registryContext';
+import { DEFAULT_WIDGET_SPEC, type WidgetSpec } from '../lib/widgetSpec';
 import { WidgetSourceFields } from './WidgetSourceFields';
 
 afterEach(cleanup);
 
+const modules = [
+  {
+    id: 'pos',
+    entities: [
+      {
+        entity: 'Sale',
+        fields: [
+          { key: 'sale_number', label: 'Sale', type: 'text' },
+          { key: 'sale_date', label: 'Date', type: 'datetime' },
+          { key: 'total', label: 'Total', type: 'money' },
+          { key: 'tax', label: 'Tax', type: 'money' },
+          {
+            key: 'status',
+            label: 'Status',
+            type: 'enum',
+            options: [
+              { value: 'cancelled', label: 'Cancelled' },
+              { value: 'completed', label: 'Completed' },
+            ],
+          },
+        ],
+      },
+    ],
+  },
+] as unknown as readonly PlatformModule[];
+
+function show(widgetType: string, spec: Partial<WidgetSpec> = {}) {
+  const onChange = vi.fn();
+  const wrap = ({ children }: { readonly children: ReactNode }) => (
+    <ErpRegistryContext.Provider value={{ modules, enabledModules: undefined, can: () => true }}>
+      {children}
+    </ErpRegistryContext.Provider>
+  );
+  render(
+    <WidgetSourceFields
+      widgetType={widgetType}
+      spec={{ ...DEFAULT_WIDGET_SPEC, ...spec }}
+      onChange={onChange}
+    />,
+    { wrapper: wrap },
+  );
+  return onChange;
+}
+
+const labels = (name: string) =>
+  [...screen.getByLabelText<HTMLSelectElement>(name).options].map((option) => option.text);
+
 describe('WidgetSourceFields', () => {
-  it('asks for the fields each widget type needs', () => {
-    const { rerender } = render(
-      <WidgetSourceFields widgetType="kpi-metric" spec={DEFAULT_WIDGET_SPEC} onChange={vi.fn()} />,
-    );
-    expect(screen.getByRole('group', { name: 'Data source configuration' })).toBeTruthy();
-    expect(screen.queryByLabelText('Date field')).toBeNull();
-
-    rerender(
-      <WidgetSourceFields
-        widgetType="chart-timeseries"
-        spec={DEFAULT_WIDGET_SPEC}
-        onChange={vi.fn()}
-      />,
-    );
-    expect(screen.getByLabelText('Date field')).toBeTruthy();
-    expect(screen.queryByLabelText('Chart style')).toBeNull();
-
-    rerender(
-      <WidgetSourceFields widgetType="alert-list" spec={DEFAULT_WIDGET_SPEC} onChange={vi.fn()} />,
-    );
-    expect(screen.getByLabelText('Status field')).toBeTruthy();
-    expect(screen.getByLabelText('Alert values (comma separated)')).toBeTruthy();
+  it('offers the figures the records have, by the names their lists use', () => {
+    const onChange = show('kpi-metric');
+    expect(labels('Figure to add up or average')).toEqual(['Total', 'Tax']);
+    expect(screen.queryByLabelText('Date of each point')).toBeNull();
+    fireEvent.change(screen.getByLabelText('Figure to add up or average'), {
+      target: { value: 'tax' },
+    });
+    expect(onChange).toHaveBeenCalledWith('field', 'tax');
   });
 
-  it('asks an alert list for the field its rows are named by', () => {
-    const onChange = vi.fn();
-    render(
-      <WidgetSourceFields widgetType="alert-list" spec={DEFAULT_WIDGET_SPEC} onChange={onChange} />,
-    );
-    fireEvent.change(screen.getByLabelText('Title field'), {
-      target: { value: 'po_number' },
-    });
-    expect(onChange).toHaveBeenCalledWith('titleField', 'po_number');
+  it('asks for no figure when it only counts records', () => {
+    show('kpi-metric', { agg: 'count' });
+    expect(screen.queryByLabelText('Figure to add up or average')).toBeNull();
   });
 
-  it('reports each change by its spec key', () => {
-    const onChange = vi.fn();
-    render(
-      <WidgetSourceFields
-        widgetType="entity-list"
-        spec={DEFAULT_WIDGET_SPEC}
-        onChange={onChange}
-      />,
-    );
-    fireEvent.change(screen.getByLabelText('Aggregation'), {
-      target: { value: 'avg' },
+  it('asks a chart for its date, and keeps a saved field the records no longer list', () => {
+    show('chart-timeseries', { dateField: 'closed_on' });
+    expect(labels('Date of each point')).toEqual(['Date', 'Created', 'Closed on']);
+    expect(screen.getByLabelText<HTMLSelectElement>('Date of each point').value).toBe('closed_on');
+  });
+
+  it('picks up to five columns for a list', () => {
+    const onChange = show('entity-list', { columns: 'a,b,c,total' });
+    const columns = within(screen.getByRole('group', { name: 'Columns' }));
+    expect(columns.getByLabelText<HTMLInputElement>('Total').checked).toBe(true);
+    fireEvent.click(columns.getByLabelText('Status'));
+    expect(onChange).toHaveBeenCalledWith('columns', 'a,b,c,total,status');
+    cleanup();
+    show('entity-list', { columns: 'a,b,c,d,total' });
+    expect(screen.getByLabelText<HTMLInputElement>('Status').disabled).toBe(true);
+    expect(screen.getByLabelText<HTMLInputElement>('Total').disabled).toBe(false);
+  });
+
+  it('picks the name, status and values an alert list looks for', () => {
+    const onChange = show('alert-list', { alertValues: 'cancelled' });
+    fireEvent.change(screen.getByLabelText('Name of each row'), {
+      target: { value: 'sale_number' },
     });
-    fireEvent.change(screen.getByLabelText('Columns (comma separated)'), {
-      target: { value: 'name,status' },
-    });
-    expect(onChange).toHaveBeenCalledWith('agg', 'avg');
-    expect(onChange).toHaveBeenCalledWith('columns', 'name,status');
+    expect(onChange).toHaveBeenCalledWith('titleField', 'sale_number');
+    expect(labels('Status to check')).toEqual(['Status']);
+    const values = within(screen.getByRole('group', { name: 'List records that are' }));
+    fireEvent.click(values.getByLabelText('Completed'));
+    expect(onChange).toHaveBeenCalledWith('alertValues', 'cancelled,completed');
   });
 });

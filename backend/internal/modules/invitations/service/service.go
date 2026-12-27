@@ -256,7 +256,8 @@ func (s *DefaultService) deliverInvitation(ctx context.Context, inv *invtypes.In
 // ResendInvitation sends a pending invitation again: a new link (the earlier
 // one stops working, so a lost or forwarded email is cut off) valid for a full
 // invitation lifetime. Only a caller who may grant the invitation's role may
-// hand out a working link for it.
+// hand out a working link for it; it is theirs from then on, as the first
+// inviter may have left.
 func (s *DefaultService) ResendInvitation(ctx context.Context, invitationID, companyID string) (*invtypes.CreatedInvitation, error) {
 	ctx, span := observability.StartServiceSpan(ctx, "service.DefaultService.ResendInvitation")
 	defer span.End()
@@ -276,7 +277,7 @@ func (s *DefaultService) ResendInvitation(ctx context.Context, invitationID, com
 	if _, err := checkRoles(ctx, s.userWrite, companyID, current.GivenRoles()); err != nil {
 		return nil, err
 	}
-	inv, err := s.repo.Reissue(ctx, invitationID, companyID, !s.canEmailInvitations())
+	inv, err := s.repo.Reissue(ctx, invitationID, companyID, tenant.FromContext(ctx).UserID, !s.canEmailInvitations())
 	if err != nil {
 		return nil, apperr.Wrap("resend invitation", err)
 	}

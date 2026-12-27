@@ -207,7 +207,7 @@ func (s *Service) NormalizeEnrollmentCreate(ctx context.Context, data map[string
 			return err
 		}
 		if n > 0 {
-			return apperr.Conflict("the employee already has an open enrolment in this course")
+			return apperr.Conflict("the employee already has an open enrollment in this course")
 		}
 	}
 	return nil
@@ -230,12 +230,12 @@ func (s *Service) NormalizeEnrollmentUpdate(ctx context.Context, id string, data
 		return err
 	}
 	if st := conv.AsString(stored["status"]); st != "assigned" && st != "in_progress" {
-		return apperr.Validation("a " + st + " enrolment can no longer be changed")
+		return apperr.Validation("a " + st + " enrollment can no longer be changed")
 	}
 	for _, field := range []string{"employee_id", "course_id"} {
 		if raw, ok := data[field]; ok {
 			if strings.TrimSpace(conv.AsString(raw)) != conv.AsString(stored[field]) {
-				return apperr.Validation(field + " cannot be changed; cancel this enrolment and create a new one")
+				return apperr.Validation(field + " cannot be changed; cancel this enrollment and create a new one")
 			}
 			delete(data, field)
 		}

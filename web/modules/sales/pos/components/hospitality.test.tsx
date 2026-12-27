@@ -89,6 +89,53 @@ describe('Hospitality POS components', () => {
     );
   });
 
+  it('says the modifiers did not load, and loads them again', async () => {
+    let failing = true;
+    vi.mocked(listEntities).mockImplementation(async (entity) => {
+      if (failing) throw new Error('Server down');
+      if (entity === 'POSModifierGroup')
+        return {
+          items: [{ id: 'grp-1', name: 'Temperature', selection_mode: 'single', required: true }],
+          total: 1,
+        } as never;
+      return {
+        items: [{ id: 'mod-1', group_id: 'grp-1', name: 'Medium', price_delta: 0 }],
+        total: 1,
+      } as never;
+    });
+    render(
+      <ModifierSheet
+        line={{ key: 'p1:', productId: 'p1', name: 'Steak', quantity: 1, tax: null }}
+        unitPrice={30}
+        currency="USD"
+        decimals={2}
+        onSave={vi.fn()}
+        onClose={vi.fn()}
+      />,
+    );
+    expect(await screen.findByText(/Could not load the modifiers/)).toBeTruthy();
+    failing = false;
+    fireEvent.click(screen.getByRole('button', { name: 'Try again' }));
+    expect(await screen.findByRole('button', { name: 'Medium' })).toBeTruthy();
+  });
+
+  it('does not save a line before its required choices are known', () => {
+    vi.mocked(listEntities).mockImplementation(() => new Promise(() => {}));
+    const onSave = vi.fn();
+    render(
+      <ModifierSheet
+        line={{ key: 'p1:', productId: 'p1', name: 'Steak', quantity: 1, tax: null }}
+        unitPrice={30}
+        currency="USD"
+        decimals={2}
+        onSave={onSave}
+        onClose={vi.fn()}
+      />,
+    );
+    fireEvent.click(screen.getByRole('button', { name: 'Apply' }));
+    expect(onSave).not.toHaveBeenCalled();
+  });
+
   it('calls splitCheckBySeat in SplitCheckSheet and forwards modifier_option_ids at checkout', async () => {
     vi.mocked(callErpFunction).mockResolvedValue({
       mode: 'by_seat',
@@ -365,6 +412,9 @@ describe('Hospitality POS components', () => {
         onSave={onSave}
         onClose={vi.fn()}
       />,
+    );
+    await waitFor(() =>
+      expect(screen.queryByRole('status', { name: 'Loading modifiers' })).toBeNull(),
     );
     fireEvent.change(screen.getByLabelText('Open price'), { target: { value: '12.345' } });
     fireEvent.click(screen.getByRole('button', { name: 'Apply' }));

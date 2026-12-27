@@ -1,5 +1,6 @@
-import { cn, Field, INPUT_CLS, TextInput } from '@linearbits/sdk/ui';
+import { cn, Field, INPUT_CLS } from '@linearbits/sdk/ui';
 import { ErpGrid, ErpSection, ErpSwitch } from '@erp/components/PageKit';
+import { NumberBox } from '@erp/components/NumberBox';
 import { StepNumber, StepRows } from './StepRows';
 
 interface ServiceStep {
@@ -56,34 +57,25 @@ export function LeavingSettings({
           label="Days in a month of pay"
           hint="A day of pay is a month of pay divided by this. 0: not set, so nothing counted in days can be paid out."
         >
-          <TextInput
-            type="number"
-            min="0"
-            max="31"
-            step="any"
+          <NumberBox
+            max={31}
             disabled={disabled}
-            value={String(value.leaving_month_days ?? 0)}
-            onChange={(e) => onChange('leaving_month_days', Number(e.target.value))}
+            value={value.leaving_month_days ?? 0}
+            onValue={(next) => onChange('leaving_month_days', next)}
           />
         </Field>
         <Field label="Years needed for end of service" hint="0: from the first day.">
-          <TextInput
-            type="number"
-            min="0"
-            step="any"
+          <NumberBox
             disabled={disabled}
-            value={String(value.end_of_service_min_years ?? 0)}
-            onChange={(e) => onChange('end_of_service_min_years', Number(e.target.value))}
+            value={value.end_of_service_min_years ?? 0}
+            onValue={(next) => onChange('end_of_service_min_years', next)}
           />
         </Field>
         <Field label="At most this many months of pay" hint="0: no limit.">
-          <TextInput
-            type="number"
-            min="0"
-            step="any"
+          <NumberBox
             disabled={disabled}
-            value={String(value.end_of_service_max_months ?? 0)}
-            onChange={(e) => onChange('end_of_service_max_months', Number(e.target.value))}
+            value={value.end_of_service_max_months ?? 0}
+            onValue={(next) => onChange('end_of_service_max_months', next)}
           />
         </Field>
       </ErpGrid>

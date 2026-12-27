@@ -47,8 +47,9 @@ type restaurant struct {
 	till       tillFixture
 	flags      map[string]bool
 	posOff     bool
-	guests     int      // every guest has an address of their own
-	holders    []string // who records payments, and is told about money that needs a look
+	guests     int                           // every guest has an address of their own
+	holders    []string                      // who records payments, and is told about money that needs a look
+	orderStaff []plugincaps.PermissionHolder // who sees online orders
 
 	starters, mains        string // categories
 	soup, burger, delivery string // products at 40, 100 and 15
@@ -66,10 +67,14 @@ func (f restaurantFlags) IsEnabled(_ context.Context, name string) bool { return
 // restaurantAuth lets a cashier do everything but manage somebody else's till.
 type restaurantAuth struct {
 	permissiveIntegrationAuthPort
-	told *[]string
+	told       *[]string
+	orderStaff *[]plugincaps.PermissionHolder
 }
 
 func (a restaurantAuth) PermissionHolders(ctx context.Context, req plugincaps.AuthorizeRequest) ([]plugincaps.PermissionHolder, error) {
+	if req.Resource == "pos" && a.orderStaff != nil {
+		return *a.orderStaff, nil
+	}
 	if a.told == nil {
 		return nil, plugincaps.ErrPermissionHoldersUnavailable
 	}
@@ -105,7 +110,7 @@ func newRestaurant(t *testing.T, with ...func(*pluginkit.ServiceDeps)) *restaura
 	config.AppBaseURL = "https://shop.example.com"
 	texts := companytext.New(config, r.app, audit.NullWriter{}, r.twilio).WithClock(clock)
 	r.deps = depstest.Complete(pluginkit.ServiceDeps{
-		CRUD: crudPort, Registry: newIntegrationRegistryAs(crudPort, restaurantAuth{told: &r.holders}),
+		CRUD: crudPort, Registry: newIntegrationRegistryAs(crudPort, restaurantAuth{told: &r.holders, orderStaff: &r.orderStaff}),
 		Config: config, DB: r.app, TxMgr: tx, Clock: commsClock{&r.commsWorld},
 		Mail: mailqueue.New(r.app, tx, r.box, clock), Texts: textqueue.New(r.app, tx, texts, clock), CompanyText: texts,
 		PluginEnabled: func(context.Context, string, string) (bool, error) { return !r.posOff, nil },
@@ -130,7 +135,7 @@ func newRestaurant(t *testing.T, with ...func(*pluginkit.ServiceDeps)) *restaura
 	t.Cleanup(func() { authcore.SetBranchRegisters(nil) })
 
 	clean := func() {
-		for _, table := range []string{"online_orders", "online_order_pages"} {
+		for _, table := range []string{"online_orders", "online_order_pages", "pos_push_subscriptions"} {
 			if _, err := r.db.Exec(context.Background(), `DELETE FROM `+table+` WHERE tenant_id = $1`, r.tenantID); err != nil {
 				t.Error(err)
 			}

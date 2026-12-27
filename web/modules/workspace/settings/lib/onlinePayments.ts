@@ -37,6 +37,8 @@ export interface OnlinePaymentsChange {
   readonly webhook_secret?: string;
   readonly pay_invoices?: boolean;
   readonly pay_orders?: boolean;
+  /** Which account a key is from that does not say so itself. */
+  readonly live?: boolean;
 }
 
 export const ONLINE_PAYMENTS_KEY = 'settings:online-payments';
@@ -60,9 +62,8 @@ export function providerCopy(provider: string, title?: string): ProviderCopy {
     return {
       title: name,
       keySectionDescription:
-        'In Revolut Business, open APIs, then Merchant API, and copy a Secret API key (sandbox keys start with sk_sandbox_ or sk_rev_test_; live keys start with sk_rev_prod_ or sk_live_). Saving asks Revolut whether the key works.',
-      keyHint:
-        'Starts with sk_sandbox_, sk_rev_test_, sk_rev_prod_, or sk_live_. Stored encrypted and never shown again.',
+        'In Revolut Business, open APIs, then Merchant API, and copy a Secret API key. Saving asks Revolut whether the key works.',
+      keyHint: 'It starts with sk_. It is stored encrypted and never shown again.',
       webhookSectionDescription: (n) =>
         `In ${n}, open Merchant API webhooks and add an endpoint with this address and these events. ${n} then shows a signing secret starting with wsk_: paste it here.`,
       webhookSecretHint: 'It starts with wsk_. Without it a payment cannot be confirmed.',
@@ -91,8 +92,8 @@ export function keyProblem(key: string, provider = 'stripe'): string | null {
       return 'This is a signing secret. It goes in step 2. Paste the secret API key from Revolut.';
     if (typed.startsWith('sk_test_') || typed.startsWith('rk_'))
       return 'This looks like a Stripe key. Paste a Revolut Merchant API secret key.';
-    if (!/^sk_(sandbox|rev_test|rev_prod|live)_\S+$/.test(typed))
-      return 'A Revolut secret key starts with sk_sandbox_, sk_rev_test_, sk_rev_prod_, or sk_live_.';
+    if (!/^sk_\S+$/.test(typed))
+      return 'A Revolut secret key starts with sk_. Copy it again from Revolut.';
     return null;
   }
   if (typed.startsWith('pk_'))
@@ -102,6 +103,15 @@ export function keyProblem(key: string, provider = 'stripe'): string | null {
   if (!/^(sk|rk)_(test|live)_\S+$/.test(typed))
     return 'A secret key starts with sk_ or rk_. Copy it again from Stripe.';
   return null;
+}
+
+/** True for a key that does not say whether it is from the sandbox or the live account. */
+export function keyModeUnknown(key: string, provider: string): boolean {
+  return (
+    provider === 'revolut' &&
+    keyProblem(key, provider) === null &&
+    !/^sk_(sandbox|rev_test|rev_prod|live)_/.test(key.trim())
+  );
 }
 
 export function signingSecretProblem(secret: string, provider = 'stripe'): string | null {
@@ -135,6 +145,7 @@ export const saveOnlinePayments = (change: OnlinePaymentsChange) =>
       : { webhook_secret: change.webhook_secret.trim() }),
     ...(change.pay_invoices === undefined ? {} : { pay_invoices: change.pay_invoices }),
     ...(change.pay_orders === undefined ? {} : { pay_orders: change.pay_orders }),
+    ...(change.live === undefined ? {} : { live: change.live }),
   });
 
 export const removeOnlinePayments = () => changed('removeOnlinePayments', {});

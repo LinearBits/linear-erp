@@ -9,12 +9,18 @@ import {
   TextInput,
   useToast,
 } from '@linearbits/sdk/ui';
+import type { ErpEntityField } from '@erp/kit/entity';
 import { formatMoney } from '@erp/kit/format';
+import { useRefLabels } from '@erp/hooks/useRefLabels';
 import { callErpFunction } from '@erp-platform/api/client';
 import { ButtonLink } from '@erp/components/ButtonLink';
 import { RefPicker } from '@erp/components/RefPicker';
 import { Sheet } from '@erp/components/Sheet';
 import { ruleStudioPath } from '@erp/components/automationIndex';
+
+const PROMOTION_REF: readonly ErpEntityField[] = [
+  { key: 'promotion_id', label: 'Promotion', type: 'ref', refEntity: 'Promotion' },
+];
 
 /** `applyPromotions` reply; its amounts are decimals, sent as strings. */
 interface SimulationResult {
@@ -63,6 +69,10 @@ export function PromotionSimulator({
   const result = evaluated?.asked === asked ? evaluated.result : null;
   const applied = result?.applied_promotions ?? [];
   const rejected = Object.entries(result?.rejected ?? {});
+  const promotionNames = useRefLabels(
+    PROMOTION_REF,
+    rejected.map(([id]) => ({ promotion_id: id })),
+  );
   const close = () => {
     onClose();
     setEvaluated(null);
@@ -81,7 +91,10 @@ export function PromotionSimulator({
       });
       setEvaluated({ asked, result: res });
     } catch (err) {
-      toast.push(err instanceof Error ? err.message : 'Promotion evaluation failed.', 'error');
+      toast.push(
+        err instanceof Error ? err.message : 'Could not test the cart. Try again.',
+        'error',
+      );
     } finally {
       setBusy(false);
     }
@@ -91,7 +104,7 @@ export function PromotionSimulator({
     <Sheet
       open={open}
       onClose={close}
-      title="Test promotion engine"
+      title="Test promotions"
       subtitle="Choose a product to test discounts at its catalog price. Select a customer to use their pricing."
       footer={
         <>
@@ -169,7 +182,10 @@ export function PromotionSimulator({
                   <span className="font-medium text-ink">Not applied</span>
                   {rejected.map(([promoId, reason]) => (
                     <span key={promoId}>
-                      <span className="font-mono text-ink3">{promoId.slice(0, 8)}</span>: {reason}
+                      <span className="text-ink3">
+                        {promotionNames.get(promoId) ?? 'Promotion'}
+                      </span>
+                      : {reason}
                     </span>
                   ))}
                 </div>

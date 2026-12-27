@@ -81,7 +81,7 @@ export function GalleryEmptyResults({
                 elsewhere.custom === 1 ? 'matches' : 'match'
               } it.`
             : filter === 'all'
-              ? 'Try a shorter word, a colour name, or an Arabic term.'
+              ? 'Try a shorter word, a color name, or an Arabic term.'
               : `Nothing in ${filterLabel(filter, isLabelsMode)} matches that search.`}
         </p>
         {!showingCustom ? (
@@ -134,7 +134,7 @@ export function GalleryEmptyResults({
     return (
       <GalleryEmptyState
         icon={<StarIcon size={22} />}
-        title="No favourites yet"
+        title="No favorites yet"
         actions={browseAllButton}
       >
         <p>

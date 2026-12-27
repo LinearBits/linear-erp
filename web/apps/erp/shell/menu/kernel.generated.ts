@@ -192,8 +192,7 @@ const menus: readonly ErpModuleMenu[] = [
       {
         id: 'webhook-logs',
         title: 'Webhook logs',
-        description:
-          'Complete delivery log of every outbound webhook attempt and dead-letter event.',
+        description: 'Every message sent to your webhooks, and the ones that failed for good.',
         noun: 'Delivery log',
         resource: 'settings',
         allowCreate: false,

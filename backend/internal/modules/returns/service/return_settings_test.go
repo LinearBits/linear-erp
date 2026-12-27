@@ -26,6 +26,7 @@ func TestValidateReturnFollowsTheCompanyReturnSettings(t *testing.T) {
 		{"a 10-day window refuses 15 days", map[string]any{possettings.KeyReturnWindowDays: "10"}, 15, "damaged", false, 0},
 		{"change of mind after the free days pays the fee", map[string]any{possettings.KeyReturnFeeFreeDays: "3", possettings.KeyReturnChangeOfMindFeePct: "12"}, 5, "change_of_mind", true, 12},
 		{"the POS's changed_mind is a change of mind", map[string]any{possettings.KeyReturnFeeFreeDays: "3", possettings.KeyReturnChangeOfMindFeePct: "12"}, 5, "changed_mind", true, 12},
+		{"the till's Changed mind is a change of mind", map[string]any{possettings.KeyReturnFeeFreeDays: "3", possettings.KeyReturnChangeOfMindFeePct: "12"}, 5, "Changed mind", true, 12},
 		{"change of mind within the free days pays nothing", map[string]any{possettings.KeyReturnFeeFreeDays: "7"}, 5, "change_of_mind", true, 0},
 	}
 	for _, tc := range cases {

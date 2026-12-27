@@ -67,7 +67,7 @@ func (s *DefaultService) RecognizeBreakage(ctx context.Context, tenantID string)
 	if companyID == "" {
 		return nil, apperr.Forbidden("gift card operations require company scope")
 	}
-	if err := s.requireManager(ctx, "recognising expired gift card balances as income needs a manager"); err != nil {
+	if err := s.requireManager(ctx, "recognizing expired gift card balances as income needs a manager"); err != nil {
 		return nil, err
 	}
 	res, err := s.recognizeBreakage(ctx, tenantID, companyID)
@@ -159,7 +159,7 @@ func breakageFailureReason(ctx context.Context, card *types.GiftCard, err error)
 	}
 	_ = logGiftCardInfraError(ctx, "giftcards.breakage_failed", "recognize_breakage", "recognize_card", err,
 		slog.String("gift_card_id", card.ID))
-	return "the card's expired balance could not be recognised; try again"
+	return "the card's expired balance could not be recognized; try again"
 }
 
 // recognizeCardBreakage takes the value left on one expired card to income in
@@ -187,13 +187,13 @@ func (s *DefaultService) recognizeCardBreakage(ctx context.Context, tenantID, co
 			return nil
 		}
 		entryID := uuid.New().String()
-		description := "Gift card " + maskCode(card.Code) + " expired: unused balance recognised as income"
+		description := "Gift card " + maskCode(card.Code) + " expired: unused balance recognized as income"
 		if err := s.postBreakageJournal(ctx, companyID, card, value, now, loc, false, entryID, description); err != nil {
 			return err
 		}
 		if err := s.repo.ExpireForBreakage(ctx, tenantID, card.ID); err != nil {
 			if errors.Is(err, types.ErrBreakageNotApplied) {
-				return apperr.Conflict("the gift card changed while its expired balance was being recognised; try again")
+				return apperr.Conflict("the gift card changed while its expired balance was being recognized; try again")
 			}
 			return err
 		}
@@ -206,7 +206,7 @@ func (s *DefaultService) recognizeCardBreakage(ctx context.Context, tenantID, co
 			BalanceAfter:    0,
 			ReferenceType:   breakageReference,
 			ReferenceID:     entryID,
-			Notes:           "Expired: unused balance recognised as income",
+			Notes:           "Expired: unused balance recognized as income",
 		}); err != nil {
 			return err
 		}
@@ -283,7 +283,7 @@ func (s *DefaultService) reinstateExpiredCard(ctx context.Context, tenantID stri
 		return "", err
 	}
 	if open != nil {
-		if err := s.requireManager(ctx, "this card's expired balance was recognised as income; a manager must extend its expiry to restore the balance"); err != nil {
+		if err := s.requireManager(ctx, "this card's expired balance was recognized as income; a manager must extend its expiry to restore the balance"); err != nil {
 			return "", err
 		}
 		amount := money.Round(math.Abs(open.Amount), money.Decimals(card.Currency))

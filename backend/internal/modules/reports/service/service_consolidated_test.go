@@ -1,12 +1,15 @@
 package service
 
 import (
+	"context"
+	"fmt"
 	"testing"
 
 	"github.com/stretchr/testify/require"
 
 	"github.com/LinearBits/linear-erp/internal/modules/reports/types"
 	"github.com/LinearBits/linear-erp/internal/platform/plugincaps"
+	"github.com/LinearBits/linear-erp/internal/platform/pluginkit"
 )
 
 func TestConsolidateKeepsDifferentAccountsWithOneCodeApart(t *testing.T) {
@@ -93,4 +96,19 @@ func TestEliminateTakesOutWhatBothCompaniesSay(t *testing.T) {
 	require.InDelta(t, out.TotalDebit, out.TotalCredit, 1e-9)
 	require.InDelta(t, 4000*0.19-800, lines["Exchange difference on sales between companies"].Total, 1e-9)
 	require.InDelta(t, 480, out.EliminationProfitLoss.TotalRevenue*-1, 1e-9)
+}
+
+func TestEveryCompanyOfALargeWorkspaceIsRead(t *testing.T) {
+	const others = 1100
+	repo := newMockRepo()
+	companies := []map[string]any{{"id": "z-active", "tenant_id": "t1", "name": "Head office", "currency": "USD"}}
+	for i := range others {
+		companies = append(companies, map[string]any{"id": fmt.Sprintf("c%04d", i), "tenant_id": "t1", "name": "Branch", "currency": "USD"})
+	}
+	repo.seed("Company", companies...)
+	svc := &DefaultReportService{repo: repo, deps: pluginkit.ServiceDeps{Registry: pluginkit.NewServiceRegistry()}}
+	read, unreadable, err := svc.readableCompanies(context.Background(), "t1", "z-active")
+	require.NoError(t, err)
+	require.Len(t, read, 1, "the active company is read however many there are")
+	require.Equal(t, others, unreadable, "every other company is accounted for")
 }

@@ -216,7 +216,7 @@ function centredLine(content: string, fontToken: FontToken): { doc: jsPDF; line:
 }
 
 describe('PDF characters the face lacks', () => {
-  it('prints a French price of a thousand or more tight and centred', () => {
+  it('prints a French price of a thousand or more tight and centered', () => {
     const doc = makeDoc();
     registerFaces(doc, 'archivo');
     const style = { ...DEFAULT_PRICE_STYLE, sizePt: 30, autoFit: false };
@@ -251,7 +251,7 @@ describe('PDF characters the face lacks', () => {
     expect(left).toBeCloseTo(right, 6);
   });
 
-  it('draws a soft-hyphenated word whole, centred by what it draws', () => {
+  it('draws a soft-hyphenated word whole, centered by what it draws', () => {
     const { doc, line } = centredLine('Pre\u00adorder now', 'inter');
     expect(line.glyphs).toHaveLength('Preorder now'.length);
     const width = advance(doc, 'inter', 400, 24, 'Preorder now');
@@ -502,7 +502,7 @@ describe('PDF kerning', () => {
     });
   }
 
-  it('moves each kerned pair as the screen does, in one text object, and centres the kerned line', () => {
+  it('moves each kerned pair as the screen does, in one text object, and centers the kerned line', () => {
     bindPdfKerning(kerning, runtime);
     const doc = makeDoc();
     registerFaces(doc, 'inter');
@@ -614,7 +614,7 @@ describe('PDF kerning', () => {
     expect(kernedTexts(doc)).toEqual([]);
   });
 
-  it('kerns a barcode caption and centres the kerned row', () => {
+  it('kerns a barcode caption and centers the kerned row', () => {
     bindPdfKerning(kerning, runtime);
     const doc = makeDoc();
     registerFaces(doc, 'inter');

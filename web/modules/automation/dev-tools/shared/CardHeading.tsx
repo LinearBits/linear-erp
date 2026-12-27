@@ -38,7 +38,7 @@ export function CardHeading({
       onDoubleClick={onFocus}
       title="Double-click to focus this card"
     >
-      <div>
+      <div className="min-w-0">
         <span className={`${eyebrow} ${EYEBROW}`}>
           <b className={STEP_BADGE}>{step}</b>
           {icon} {lead} <i className={ACTION_BADGE}>{action}</i>

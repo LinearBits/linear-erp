@@ -279,9 +279,9 @@ func landedCostJournalLines(totalCost float64, decimals int, capitalisedValues [
 	}
 	capitalised := money.Round(math.Min(capitalisedTotal, totalCost), decimals)
 	expensed := money.Round(totalCost-capitalised, decimals)
-	lines := plugincaps.InventoryJournalLines(capitalisedValues, accounts, capitalised, decimals, true, "Landed cost capitalised")
+	lines := plugincaps.InventoryJournalLines(capitalisedValues, accounts, capitalised, decimals, true, "Landed cost capitalized")
 	if expensed > 0 {
-		lines = append(lines, plugincaps.JournalLine{AccountID: "cost_of_goods_sold", Debit: expensed, Description: "Landed cost not capitalised into stock"})
+		lines = append(lines, plugincaps.JournalLine{AccountID: "cost_of_goods_sold", Debit: expensed, Description: "Landed cost not capitalized into stock"})
 	}
 	return append(lines, plugincaps.JournalLine{AccountID: "landed_cost_clearing", Credit: money.Round(totalCost, decimals), Description: "Landed cost clearing"})
 }

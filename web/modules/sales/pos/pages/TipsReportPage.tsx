@@ -25,6 +25,7 @@ import { useListCursor } from '@erp/components/pageKeys';
 import { businessDay } from '../lib/endOfDay';
 import { loadPages, READ_PAGE, READ_PAGES } from '../lib/loadPages';
 import { DEFAULT_SPAN, SPAN_VALUES, SPANS, type Span } from '../lib/queryParams';
+import { paymentLabel } from '../lib/tender';
 import { sortValues } from '../lib/tableSort';
 import { isVoidedTip, summarizeTips, tipsByEmployee } from '../lib/tipsReport';
 
@@ -142,7 +143,7 @@ export default function TipsReportPage() {
     {
       key: 'payment_method',
       header: 'Taken in',
-      render: (r) => <span className="capitalize">{String(r['payment_method'] ?? '') || '—'}</span>,
+      render: (r) => (r['payment_method'] ? paymentLabel(String(r['payment_method'])) : '—'),
     },
     {
       key: 'amount',

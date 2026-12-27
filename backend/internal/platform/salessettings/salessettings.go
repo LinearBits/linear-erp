@@ -330,7 +330,7 @@ func Validate(key string, value any) error {
 		}
 	case KeyGiftCardAutoBreakage:
 		if _, ok := value.(bool); !ok {
-			return apperr.Validation("recognising expired gift card balances automatically must be on or off")
+			return apperr.Validation("recognizing expired gift card balances automatically must be on or off")
 		}
 	case KeyAllowBackorders:
 		if _, ok := value.(bool); !ok {

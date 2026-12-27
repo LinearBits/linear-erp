@@ -61,7 +61,7 @@ func TestOpeningInvoicePaidMatchedSignedOffAndBounced(t *testing.T) {
 	})
 	f.must("pay the old bill", err)
 	receiptID := crud.Stringify(receipt["id"])
-	f.bankLine("1015", "2026-01-11", "Cheque in", 1000, f.paymentJournal(receiptID, false))
+	f.bankLine("1015", "2026-01-11", "Check in", 1000, f.paymentJournal(receiptID, false))
 	f.bankLine("1010", "2026-01-13", "Old Supplier", -600, f.paymentJournal(crud.Stringify(paid["id"]), false))
 	f.wantBooks("settled", "2026-01-31", map[string]float64{"1010": 4400, "1015": 1000, "1100": 300, "2000": 0})
 	f.wantReconciled("settled", "2026-01-31")
@@ -76,13 +76,13 @@ func TestOpeningInvoicePaidMatchedSignedOffAndBounced(t *testing.T) {
 	f.mustCall("completeBankSignOff", signOff("1015", map[string]any{"opening_balance": 0, "closing_balance": 1000}))
 	f.mustCall("completeBankSignOff", signOff("1010", map[string]any{"opening_balance": 5000, "closing_balance": 4400}))
 
-	_, err = f.fin.VoidPaymentAccounting(f.ctx, financetypes.VoidPaymentAccountingRequest{PaymentID: receiptID, Reason: "the cheque bounced"})
+	_, err = f.fin.VoidPaymentAccounting(f.ctx, financetypes.VoidPaymentAccountingRequest{PaymentID: receiptID, Reason: "the check bounced"})
 	f.must("bounce", err)
 	if row := f.get("Invoice", invoice); amount(row, "balance_due") != 1000 || row["status"] == "paid" {
 		t.Fatalf("the bounced debt = %v %v", row["status"], row["balance_due"])
 	}
 	f.wantBalance("bounced", "1015", "", 0)
-	f.bankLine("1015", "2026-02-03", "Cheque returned", -1000, f.paymentJournal(receiptID, true))
+	f.bankLine("1015", "2026-02-03", "Check returned", -1000, f.paymentJournal(receiptID, true))
 	february := map[string]any{"account_id": savings["id"], "statement_date": "2026-02-28", "closing_balance": 0}
 	preview := f.mustCall("getBankSignOff", february)
 	if preview["ready"] != true || amount(preview, "opening_balance") != 1000 {

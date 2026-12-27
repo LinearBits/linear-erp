@@ -136,8 +136,14 @@ func (h rfqHooks) normalizeRFQLines(ctx context.Context, data map[string]any) er
 	return storeLines(data, lines)
 }
 
-func (h rfqHooks) normalizeSuppliers(ctx context.Context, data map[string]any) error {
+// normalizeSuppliers checks that every newly invited supplier is active.
+// Those already on the RFQ (invited, nil for a new one) stay as they are.
+func (h rfqHooks) normalizeSuppliers(ctx context.Context, data map[string]any, invited any) error {
 	ids, err := decodeLines[string](data["supplier_ids"], "supplier_ids")
+	if err != nil {
+		return err
+	}
+	kept, err := decodeLines[string](invited, "supplier_ids")
 	if err != nil {
 		return err
 	}
@@ -151,8 +157,10 @@ func (h rfqHooks) normalizeSuppliers(ctx context.Context, data map[string]any) e
 		if id == "" || seen[id] {
 			continue
 		}
-		if _, err := h.activeVendor(ctx, id); err != nil {
-			return err
+		if !containsString(kept, id) {
+			if _, err := h.activeVendor(ctx, id); err != nil {
+				return err
+			}
 		}
 		seen[id] = true
 		out = append(out, id)
@@ -207,7 +215,7 @@ func (h rfqHooks) normalizeRFQCreate(ctx context.Context, data map[string]any) e
 	if err := h.normalizeRFQLines(ctx, data); err != nil {
 		return err
 	}
-	if err := h.normalizeSuppliers(ctx, data); err != nil {
+	if err := h.normalizeSuppliers(ctx, data, nil); err != nil {
 		return err
 	}
 	resolved, err := tenant.ResolveScope(ctx, conv.AsString(data["tenant_id"]), conv.AsString(data["company_id"]))
@@ -307,7 +315,7 @@ func (h rfqHooks) normalizeRFQUpdate(ctx context.Context, id string, patch map[s
 		}
 	}
 	if _, ok := patch["supplier_ids"]; ok {
-		if err := h.normalizeSuppliers(ctx, patch); err != nil {
+		if err := h.normalizeSuppliers(ctx, patch, current["supplier_ids"]); err != nil {
 			return err
 		}
 	}

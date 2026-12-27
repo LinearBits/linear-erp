@@ -314,7 +314,7 @@ export function ProductPartsTab({
                 value={variantId}
                 onChange={(event) => setVariantId(event.target.value)}
               >
-                <option value="">Every size and colour</option>
+                <option value="">Every size and color</option>
                 {sizes.data.map((row) => (
                   <option key={String(row.id)} value={String(row.id)}>
                     {`${pickRecordLabel(row)}${listOf(parts.data!, String(row.id)) ? ' (its own)' : ''}`}

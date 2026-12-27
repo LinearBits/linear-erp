@@ -290,7 +290,7 @@ export function KindFields({
       return (
         <Field
           label="Condition"
-          hint="A CEL expression on the run's data, e.g. entity.total > 1000. true and false each lead on."
+          hint="A test on the record, such as entity.total > 1000. Join a next step to true and to false."
         >
           <TextArea
             rows={3}
@@ -352,7 +352,7 @@ export function KindFields({
               }
             >
               <option value="js">JavaScript</option>
-              <option value="expression">CEL expression</option>
+              <option value="expression">Expression</option>
             </select>
           </Field>
           <Field label="Code">

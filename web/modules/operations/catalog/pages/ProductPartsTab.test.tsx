@@ -141,9 +141,9 @@ describe('ProductPartsTab', () => {
     open();
     fireEvent.click(await screen.findByRole('button', { name: 'Add part' }));
     fireEvent.change(screen.getByLabelText('Part 2 item'), { target: { value: 'shirt' } });
-    const size = await screen.findByLabelText(/Size or colour/);
+    const size = await screen.findByLabelText(/Size or color/);
     fireEvent.click(screen.getByRole('button', { name: 'Save parts' }));
-    expect(await screen.findByText('Choose which size or colour it takes.')).toBeTruthy();
+    expect(await screen.findByText('Choose which size or color it takes.')).toBeTruthy();
     fireEvent.change(size, { target: { value: 's' } });
     api.call.mockRejectedValueOnce(new Error('Shirt is sold by serial number.'));
     fireEvent.click(screen.getByRole('button', { name: 'Save parts' }));

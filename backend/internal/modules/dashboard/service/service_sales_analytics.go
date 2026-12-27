@@ -2,6 +2,7 @@ package service
 
 import (
 	"context"
+	"math"
 	"strconv"
 	"strings"
 	"time"
@@ -110,7 +111,8 @@ func (s *DefaultService) GetSalesAnalytics(ctx context.Context, req types.SalesA
 	var prevTotals plugincaps.SalesWindowTotals
 	var prevFrom, prevTo time.Time
 	if req.ComparePrevious && hasExt {
-		spanDays := int(to.Sub(from)/(24*time.Hour)) + 1
+		// Midnights are 23 or 25 hours apart where the clocks change.
+		spanDays := int(math.Round(to.Sub(from).Hours()/24)) + 1
 		prevTo = from.AddDate(0, 0, -1)
 		prevFrom = from.AddDate(0, 0, -spanDays)
 	}
