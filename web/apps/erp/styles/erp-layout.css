@@ -87,7 +87,9 @@
 .erp-app[data-density],
 :root .erp-overlay {
   --fs-xs: max(0.75rem, 12px);
-  --text-xs: max(0.75rem, 12px);
+}
+:where(.erp-app, .erp-overlay) .text-xs {
+  font-size: max(0.75rem, 12px);
 }
 
 /* Focus mode: the rail steps aside on ERP screens (the mobile drawer still opens). */

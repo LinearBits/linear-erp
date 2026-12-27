@@ -167,6 +167,7 @@ const fields: ErpSuiteFields = {
       'entity_id',
       'employee_id',
       'is_public',
+      'approval_status',
     ],
     documentversion: [
       'id',

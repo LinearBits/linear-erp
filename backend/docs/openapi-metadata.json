@@ -2264,7 +2264,8 @@
       "entity_type",
       "entity_id",
       "employee_id",
-      "is_public"
+      "is_public",
+      "approval_status"
     ],
     "documentversion": [
       "id",

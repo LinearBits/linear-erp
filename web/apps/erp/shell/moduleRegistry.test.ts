@@ -14,6 +14,7 @@ import { getExtendedFeatureFlags } from '@/lib/featureFlags/extensions';
 import { isLegacyLearnPathname, pagePath, parsePageFromPathname } from '@/lib/navigation/appRoute';
 import { JOBS_LINK_PATHS, jobsLink, type JobsLinkPage } from '@/lib/navigation/jobsRoute';
 import { ERP_PATHS } from '@erp/erpPaths';
+import { isFilterable } from '@erp/kit/filterFields';
 import { isSortable } from '@erp/kit/sortFields';
 import { filterErpModulesBySuites, isErpModuleEnabled, mergeErpModules } from './moduleMenu';
 import { ERP_ALL_MODULES, ERP_MODULES, moduleNeedsErpRuntime } from './moduleRegistry';
@@ -247,6 +248,16 @@ describe('ERP module registry', () => {
         .map((s) => `${module.id}/${s.id}: ${s.defaultSort}`),
     );
     expect(unsortable).toEqual([]);
+  });
+
+  it('splits lists into tabs only by a field the server filters on', () => {
+    const refused = ERP_MODULES.flatMap((module) =>
+      (module.entities ?? [])
+        .filter((surface) => surface.statusTabs?.length)
+        .filter((surface) => !isFilterable(surface.entity, surface.statusField ?? 'status'))
+        .map((surface) => `${module.id}/${surface.id}: ${surface.statusField ?? 'status'}`),
+    );
+    expect(refused).toEqual([]);
   });
 
   it('declares only entities and fields the ERP backend serves', () => {
