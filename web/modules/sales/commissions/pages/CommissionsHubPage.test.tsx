@@ -2,9 +2,10 @@
 import { act, cleanup, fireEvent, render, screen, within } from '@testing-library/react';
 import type { ReactNode } from 'react';
 import { MemoryRouter } from 'react-router-dom';
-import { afterEach, describe, expect, it, vi } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { DEFAULT_ERP_PREFS, updateErpPrefs } from '@erp/hooks/useErpPrefs';
 import { callErpFunction, listEntities } from '@erp-platform/api/client';
+import { invalidateErpResources } from '@erp-platform/api/useErpResource';
 import CommissionsHubPage from './CommissionsHubPage';
 
 interface Resource {
@@ -24,6 +25,8 @@ const state = vi.hoisted(() => ({
   toast: vi.fn(),
   loaders: new Map<string, (signal: AbortSignal) => unknown>(),
   denied: new Set<string>(),
+  tills: [] as Record<string, unknown>[],
+  tillAppOn: false,
 }));
 
 vi.mock('@erp-platform/api/useErpResource', () => ({
@@ -34,7 +37,9 @@ vi.mock('@erp-platform/api/useErpResource', () => ({
       ? { ...state.entries, errorStatus: null, reload: state.reloadEntries }
       : key === 'entity:CommissionEntry:hub-owed'
         ? { ...state.owed, errorStatus: null, reload: state.reloadOwed }
-        : { data: undefined, error: null, errorStatus: null, loading: false, reload: vi.fn() };
+        : key === 'entity:CashierSession:open-tills'
+          ? { ...IDLE, data: { items: state.tills }, errorStatus: null, reload: vi.fn() }
+          : { data: undefined, error: null, errorStatus: null, loading: false, reload: vi.fn() };
   },
 }));
 vi.mock('@erp-platform/api/client', () => ({
@@ -53,6 +58,10 @@ vi.mock('@erp/hooks/useErpSession', async (importOriginal) => ({
   ...(await importOriginal<typeof import('@erp/hooks/useErpSession')>()),
   useErpCan: () => (permission: string) => !state.denied.has(permission),
   useErpCurrency: () => 'USD',
+}));
+vi.mock('@erp/components/ErpRegistry', async (importOriginal) => ({
+  ...(await importOriginal<typeof import('@erp/components/ErpRegistry')>()),
+  useBackendModuleOn: () => (code: string) => code !== 'pos' || state.tillAppOn,
 }));
 vi.mock('@erp/components/ErpPage', () => ({
   ErpPage: ({ children, actions }: { children: ReactNode; actions?: ReactNode }) => (
@@ -549,6 +558,99 @@ describe('CommissionsHubPage', () => {
       expect(state.toast).toHaveBeenCalledWith('Paid Ana Ruiz $15.00.', 'success');
       expect(state.reloadOwed).toHaveBeenCalled();
       expect(screen.queryByRole('dialog', { name: 'Pay out Ana Ruiz' })).toBeNull();
+    });
+
+    describe('from a till', () => {
+      const TILL = { id: 'shift-1', register_id: 'reg-1', register_name: 'Till 1' };
+      const paid = () =>
+        vi
+          .mocked(callErpFunction)
+          .mock.calls.filter(([fn]) => fn === 'markCommissionEntriesPaid')
+          .map(([, payload]) => payload);
+      beforeEach(() => {
+        state.tillAppOn = true;
+        vi.mocked(callErpFunction)
+          .mockReset()
+          .mockResolvedValue({ results: [{ ok: true }] });
+        owe({ id: 'sale', entry_type: 'sale', commission_amount: 20 });
+      });
+      afterEach(() => {
+        state.tillAppOn = false;
+        state.tills = [];
+        state.denied.clear();
+      });
+
+      it('takes the cash out of the only open one', async () => {
+        state.tills = [TILL];
+        render(page());
+        const sheet = openPayOut();
+        await act(async () => {
+          fireEvent.click(within(sheet).getByRole('button', { name: 'Record $20.00 as paid' }));
+        });
+        expect(paid()).toEqual([
+          {
+            ids: ['sale'],
+            payment_method: 'cash',
+            register_id: 'reg-1',
+            session_id: 'shift-1',
+          },
+        ]);
+        expect(invalidateErpResources).toHaveBeenCalledWith('entity:CashierSession:');
+        expect(invalidateErpResources).toHaveBeenCalledWith('entity:CashMovement:');
+      });
+
+      it('asks which one, and pays nothing until it is chosen', async () => {
+        state.tills = [
+          TILL,
+          { ...TILL, id: 'shift-2', register_id: 'reg-2', register_name: 'Bar' },
+        ];
+        render(page());
+        const sheet = openPayOut();
+        const record = within(sheet).getByRole('button', { name: 'Record $20.00 as paid' });
+        await act(async () => {
+          fireEvent.click(record);
+        });
+        expect(within(sheet).getByText('Choose the till the cash comes out of.')).toBeTruthy();
+        expect(paid()).toEqual([]);
+        fireEvent.change(within(sheet).getByRole('combobox', { name: /Till/ }), {
+          target: { value: 'shift-2' },
+        });
+        await act(async () => {
+          fireEvent.click(record);
+        });
+        expect(paid()).toMatchObject([{ register_id: 'reg-2', session_id: 'shift-2' }]);
+      });
+
+      it('keeps saying that no till is open', async () => {
+        render(page());
+        const sheet = openPayOut();
+        await act(async () => {
+          fireEvent.click(within(sheet).getByRole('button', { name: 'Record $20.00 as paid' }));
+        });
+        expect(
+          within(sheet).getByText(/^No till is open\..* choose other cash or bank\.$/),
+        ).toBeTruthy();
+        expect(paid()).toEqual([]);
+      });
+
+      it('leaves the tills alone for other cash', async () => {
+        state.tills = [TILL];
+        render(page());
+        const sheet = openPayOut();
+        fireEvent.click(within(sheet).getByRole('button', { name: 'Other cash' }));
+        await act(async () => {
+          fireEvent.click(within(sheet).getByRole('button', { name: 'Record $20.00 as paid' }));
+        });
+        expect(paid()).toEqual([{ ids: ['sale'], payment_method: 'cash' }]);
+      });
+
+      it('is not offered to somebody who may not see tills', () => {
+        state.denied.add('cashier_sessions:view');
+        render(page());
+        const sheet = openPayOut();
+        expect(within(sheet).queryByRole('button', { name: 'Cash from a till' })).toBeNull();
+        expect(within(sheet).getByRole('button', { name: 'Cash' })).toBeTruthy();
+      });
     });
 
     it('stays open and says why when the server refuses an entry', async () => {

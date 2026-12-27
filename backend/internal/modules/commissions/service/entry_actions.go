@@ -205,20 +205,26 @@ func (s *Service) MarkCommissionEntriesPaid(ctx context.Context, in MarkCommissi
 			j.ReferenceNumber = reference
 			t.journals = append(t.journals, *j)
 		}
-		if method == "cash" && registerID != "" && sessionID != "" && e.Amount > 0 && s.posOps != nil {
+		if amount := money.Round(e.Amount, decimals); method == "cash" && registerID != "" && sessionID != "" && amount != 0 && s.posOps != nil {
 			scope := tenant.FromContext(ctx)
+			movement, reason := "commission_payout", "commission payout"
+			if amount < 0 {
+				// The person is handed the payout less what it takes back, so
+				// that much stays in the drawer.
+				movement, reason, amount = "pay_in", "commission taken back", -amount
+			}
 			t.drawerReqs = append(t.drawerReqs, plugincaps.AdjustRegisterCashOpsRequest{
 				RegisterID:      registerID,
 				SessionID:       sessionID,
-				Type:            "commission_payout",
-				Amount:          money.Round(e.Amount, decimals),
-				Reason:          "commission_payout",
+				Type:            movement,
+				Amount:          amount,
+				Reason:          reason,
 				TenantID:        scope.TenantID,
 				CompanyID:       scope.CompanyID,
 				ReferenceType:   "commission_payout",
 				ReferenceID:     e.ID,
 				ReferenceNumber: reference,
-				Notes:           "Commission payout " + e.ID,
+				Notes:           "Commission entry " + e.ID,
 				IdempotencyKey:  "commission-payout-cash:" + e.ID,
 			})
 		}
