@@ -207,4 +207,32 @@ describe('RunsPage', () => {
     fireEvent.keyDown(document.body, { key: 'Enter' });
     expect(where()).toBe('/erp/workflow/executions/r2');
   });
+
+  it('refreshes every few seconds while a run works, and once a minute while runs only wait', () => {
+    vi.useFakeTimers();
+    try {
+      mocks.page = { runs: [{ ...RUN, status: 'waiting' }], total: 1, page: 1, size: 25 };
+      renderPage();
+      vi.advanceTimersByTime(50_000);
+      expect(mocks.reload).not.toHaveBeenCalled();
+      vi.advanceTimersByTime(15_000);
+      expect(mocks.reload).toHaveBeenCalledOnce();
+      cleanup();
+      mocks.reload.mockClear();
+      mocks.page = {
+        runs: [
+          { ...RUN, status: 'waiting' },
+          { ...RUN, id: 'r2', status: 'submitted' },
+        ],
+        total: 2,
+        page: 1,
+        size: 25,
+      };
+      renderPage();
+      vi.advanceTimersByTime(5_000);
+      expect(mocks.reload).toHaveBeenCalledOnce();
+    } finally {
+      vi.useRealTimers();
+    }
+  });
 });
