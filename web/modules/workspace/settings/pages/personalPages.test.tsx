@@ -99,7 +99,7 @@ vi.mock('@erp-platform/api/client', async (importOriginal) => ({
 vi.mock('@erp-platform/api/platformApi', async (importOriginal) => ({
   ...(await importOriginal<typeof import('@erp-platform/api/platformApi')>()),
   fetchTenantIpAllowlist: vi.fn(),
-  fetchTenantBillingOverview: vi.fn(async () => ({ subscription: null, plans: [], invoices: [] })),
+  fetchTenantBillingOverview: vi.fn(async () => ({ subscription: null, plans: [] })),
   updateTenantIpAllowlist: vi.fn(async () => ({})),
   openBillingPortal: vi.fn(),
   startBillingCheckout: vi.fn(),
@@ -371,7 +371,6 @@ describe('SecurityBillingPage', () => {
     vi.mocked(fetchTenantBillingOverview).mockResolvedValueOnce({
       subscription: {},
       plans: [{ code: 'team', name: 'Team' }],
-      invoices: [],
     });
     expect(await loadBillingOverview()).toEqual({
       subscription: null,

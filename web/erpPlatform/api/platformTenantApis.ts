@@ -167,17 +167,14 @@ function unlessRefused<T>(fallback: T): (err: unknown) => T {
 export async function fetchTenantBillingOverview(signal?: AbortSignal): Promise<{
   readonly subscription: unknown;
   readonly plans: readonly unknown[];
-  readonly invoices: readonly unknown[];
 }> {
-  const [subscription, plans, invoices] = await Promise.all([
+  const [subscription, plans] = await Promise.all([
     unwrapped<unknown>('/api/v1/billing/subscription', { signal }).catch(unlessRefused(null)),
     unwrapped<readonly unknown[]>('/api/v1/billing/plans', { signal }).catch(unlessRefused([])),
-    unwrapped<readonly unknown[]>('/api/v1/billing/invoices', { signal }).catch(() => []),
   ]);
   return {
     subscription,
     plans: Array.isArray(plans) ? plans : [],
-    invoices: Array.isArray(invoices) ? invoices : [],
   };
 }
 
