@@ -119,7 +119,8 @@ func alike(a, b any) bool {
 		return also && x == y
 	}
 	if at := conv.ToTime(a); !at.IsZero() {
-		return at.Equal(conv.ToTime(b))
+		// Postgres timestamptz stores microseconds; Go on Linux emits nanoseconds.
+		return at.Truncate(time.Microsecond).Equal(conv.ToTime(b).Truncate(time.Microsecond))
 	}
 	x, _ := json.Marshal(a)
 	y, _ := json.Marshal(b)
