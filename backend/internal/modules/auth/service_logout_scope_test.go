@@ -2,6 +2,7 @@ package auth
 
 import (
 	"context"
+	"errors"
 	"testing"
 
 	"github.com/LinearBits/linear-erp/internal/modules/auth/types"
@@ -49,5 +50,22 @@ func TestLogout_UnscopedAccountsRevokeTheirSessionWithoutTenantQueries(t *testin
 				t.Fatalf("unscoped logout queried tenant entity %s", repo.lastListEntity)
 			}
 		})
+	}
+}
+
+type unreadableRefreshStore struct{ platformauth.RefreshTokenStore }
+
+func (unreadableRefreshStore) Get(context.Context, string) (*platformauth.RefreshTokenRecord, error) {
+	return nil, errors.New("connection reset")
+}
+
+// A sign-out that cannot find its session must not answer that it signed out:
+// the session would stay open.
+func TestLogout_FailsWhenTheSessionCannotBeRead(t *testing.T) {
+	users := &stubUserRepo{usersByID: map[string]*types.User{"user-1": {ID: "user-1"}}}
+	jwt := &logoutTokenRecorder{JWTManager: platformauth.NewJWTManager("test-secret-at-least-32-bytes-long", 0)}
+	svc := NewServices(testDeps(newStubEntityRepo(), users, jwt), users, WithRefreshStore(unreadableRefreshStore{newStubRefreshStore(nil)}))
+	if err := svc.Session.Logout(context.Background(), "user-1", "", "token"); err == nil {
+		t.Fatal("logout succeeded without revoking the session")
 	}
 }

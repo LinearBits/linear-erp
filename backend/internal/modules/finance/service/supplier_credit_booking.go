@@ -68,7 +68,7 @@ func (s *DefaultService) adjustCreditedAssets(ctx context.Context, resolved tena
 		}
 		cost, value = cost+sign*a.Amount, value+sign*a.Amount
 		if value < -0.00005 {
-			return apperr.Validation(fmt.Sprintf("fixed asset %s has depreciated below this credit: credit at most %.2f, or dispose of the asset", name, conv.ToFloat64(asset["current_value"])))
+			return apperr.Validation(fmt.Sprintf("fixed asset %s has depreciated below this credit: credit at most %s, or dispose of the asset", name, money.ExactText(conv.ToFloat64(asset["current_value"]))))
 		}
 		patch := map[string]any{"purchase_cost": math.Max(0, cost), "current_value": math.Max(0, value)}
 		switch {

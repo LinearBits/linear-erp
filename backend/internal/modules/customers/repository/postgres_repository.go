@@ -13,6 +13,7 @@ import (
 
 	"github.com/LinearBits/linear-erp/internal/adapters/repository/postgres"
 	customertypes "github.com/LinearBits/linear-erp/internal/modules/customers/types"
+	"github.com/LinearBits/linear-erp/internal/pkg/money"
 	"github.com/LinearBits/linear-erp/internal/platform/db"
 	apperr "github.com/LinearBits/linear-erp/internal/platform/errors"
 	"github.com/LinearBits/linear-erp/internal/platform/logging"
@@ -169,7 +170,7 @@ func (r *PostgresRepository) AdjustStoreCredit(
 		return 0, 0, apperr.Wrap("customers.adjust_store_credit.read", lerr)
 	}
 	return current, current, apperr.InsufficientBalance(fmt.Sprintf(
-		"insufficient store credit: %.2f available, %.2f requested", current, -delta))
+		"insufficient store credit: %s available, %s requested", money.ExactText(current), money.ExactText(-delta)))
 }
 
 // AcquireCreditIdempotencyLock takes a transaction-scoped advisory lock keyed on

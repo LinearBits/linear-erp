@@ -163,12 +163,14 @@ func employeeNames(ctx context.Context, port plugincaps.CRUDPort, scope rosterSc
 		return nil, nil, err
 	}
 	deptNames := map[string]string{}
-	if depts, derr := listAll(ctx, port, "Department", scope.filter(map[string]any{})); derr == nil {
-		for _, dept := range depts {
-			if id := strings.TrimSpace(conv.AsString(dept["id"])); id != "" {
-				if name := strings.TrimSpace(conv.AsString(dept["name"])); name != "" {
-					deptNames[id] = name
-				}
+	depts, err := listAll(ctx, port, "Department", scope.filter(map[string]any{}))
+	if err != nil {
+		return nil, nil, err
+	}
+	for _, dept := range depts {
+		if id := strings.TrimSpace(conv.AsString(dept["id"])); id != "" {
+			if name := strings.TrimSpace(conv.AsString(dept["name"])); name != "" {
+				deptNames[id] = name
 			}
 		}
 	}

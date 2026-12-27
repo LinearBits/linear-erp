@@ -16,3 +16,11 @@ func TestText(t *testing.T) {
 		}
 	}
 }
+
+func TestExactTextKeepsTheThirdDecimal(t *testing.T) {
+	for v, want := range map[float64]string{1: "1.00", 1.5: "1.50", 1.005: "1.005", 1234.5678: "1,234.5678", -0.125: "-0.125", 0.1 + 0.2: "0.30"} {
+		if got := ExactText(v); got != want {
+			t.Errorf("ExactText(%v) = %s, want %s", v, got, want)
+		}
+	}
+}

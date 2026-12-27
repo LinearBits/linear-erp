@@ -164,7 +164,7 @@ func (s *DefaultService) setReservationHold(
 		// plus the float remainder of 0.8 - 0.7.
 		if level.QuantityAvailable+1e-9 < delta {
 			return types.StockReservation{}, s.LogDomainError(ctx, "reservation.insufficient_stock", apperr.InsufficientStock(
-				fmt.Sprintf("insufficient available stock: have %.2f, need %.2f", level.QuantityAvailable, delta)))
+				fmt.Sprintf("insufficient available stock: have %s, need %s", plainQuantity(level.QuantityAvailable), plainQuantity(delta))))
 		}
 		release = -delta
 	case delta < -1e-9:

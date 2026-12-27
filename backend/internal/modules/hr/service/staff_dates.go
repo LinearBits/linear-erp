@@ -123,16 +123,21 @@ func (s *StaffRecords) visibleDates(ctx context.Context, dates []types.StaffDate
 	if !plugincaps.SeesPartOfCompany(ctx, s.authz(), "employee") && !plugincaps.SeesPartOfCompany(ctx, s.authz(), documentResource) {
 		return dates, nil
 	}
+	refs := make([]plugincaps.EntityRef, len(dates))
+	for i, d := range dates {
+		refs[i] = plugincaps.EntityRef{Entity: "Employee", ID: d.EmployeeID}
+	}
+	employees, err := plugincaps.GetEach(ctx, s.deps.CRUD, refs)
+	if err != nil {
+		return nil, err
+	}
 	seen := map[string]bool{}
 	out := []types.StaffDate{}
-	for _, d := range dates {
+	for i, d := range dates {
 		visible, known := seen[d.EmployeeID]
 		if !known {
-			row, err := s.deps.CRUD.Get(ctx, "Employee", d.EmployeeID)
-			if err != nil && !apperr.IsNotFound(err) {
-				return nil, err
-			}
-			visible = err == nil && row != nil && s.records.InScope(ctx, "Employee", row)
+			row := employees[refs[i]]
+			visible = row != nil && s.records.InScope(ctx, "Employee", row)
 			seen[d.EmployeeID] = visible
 		}
 		if visible {

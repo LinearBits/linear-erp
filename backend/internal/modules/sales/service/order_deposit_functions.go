@@ -216,7 +216,7 @@ func (s *DefaultService) checkDepositRefundAuthority(ctx context.Context, d *dep
 	}
 	if token = strings.TrimSpace(token); token == "" {
 		if may {
-			return refuse("approval_required", fmt.Sprintf("a refund of %.2f is over your role's limit of %.2f; a manager must approve it", amount, limits.MaxRefundAmount))
+			return refuse("approval_required", fmt.Sprintf("a refund of %s is over your role's limit of %s; a manager must approve it", money.Text(amount, d.decimals), money.Text(limits.MaxRefundAmount, d.decimals)))
 		}
 		return refuse("approval_required", "a manager or supervisor must approve this refund")
 	}
@@ -233,7 +233,7 @@ func (s *DefaultService) checkDepositRefundAuthority(ctx context.Context, d *dep
 				return refuse("approval_refused", denied)
 			}
 			if limits.MaxRefundAmount > 0 && exceedsLimit(amount, limits.MaxRefundAmount, d.decimals) {
-				return refuse("approver_limit_exceeded", fmt.Sprintf("a refund of %.2f is over the approving user's limit of %.2f; a manager must approve it", amount, limits.MaxRefundAmount))
+				return refuse("approver_limit_exceeded", fmt.Sprintf("a refund of %s is over the approving user's limit of %s; a manager must approve it", money.Text(amount, d.decimals), money.Text(limits.MaxRefundAmount, d.decimals)))
 			}
 			return nil
 		},

@@ -3,12 +3,14 @@ package workflow
 import (
 	"context"
 	"encoding/json"
+	"fmt"
 	"strings"
 
 	workflowcatalog "github.com/LinearBits/linear-erp/internal/modules/workflow/logic/catalog"
 	wftypes "github.com/LinearBits/linear-erp/internal/modules/workflow/types"
 	"github.com/LinearBits/linear-erp/internal/platform/coderevision"
 	"github.com/LinearBits/linear-erp/internal/platform/entitypolicy"
+	apperr "github.com/LinearBits/linear-erp/internal/platform/errors"
 )
 
 // FindDependencies answers "Where is this used?" for a rule, decision table,
@@ -40,7 +42,11 @@ func (s *Service) FindDependencies(ctx context.Context, kind, id string) (Depend
 		draftNodes := matchDependency(wf.Nodes, kind, id)
 		var pubNodes []string
 		if wf.PublishedRevisionID != "" && s.revs != nil {
-			if rev, rErr := s.revs.Get(ctx, wf.PublishedRevisionID); rErr == nil && rev != nil {
+			rev, rErr := s.revs.Get(ctx, wf.PublishedRevisionID)
+			if rErr != nil && !apperr.IsNotFound(rErr) {
+				return impact, fmt.Errorf("read the published version of %s: %w", wf.Name, rErr)
+			}
+			if rErr == nil && rev != nil {
 				var content struct {
 					Nodes []wftypes.Node `json:"nodes"`
 				}
