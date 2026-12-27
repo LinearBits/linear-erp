@@ -123,6 +123,38 @@ describe('training hub', () => {
   });
 });
 
+describe('summarizeTraining renewals', () => {
+  const done = (id: string, completed: string, expires: string, extra: Partial<Enrollment> = {}) =>
+    enrollment(id, { status: 'completed', completed, expires, ...extra });
+
+  it('leaves out a completion that a later one of the same course replaced', () => {
+    const summary = summarizeTraining(
+      [
+        done('expired', '2025-01-10', '2026-01-10'),
+        done('expiring', '2025-12-05', '2026-12-05'),
+        done('current', '2026-11-20', '2027-11-20'),
+      ],
+      TODAY,
+    );
+    expect(summary.expiring).toEqual([]);
+    expect(summary.expired).toBe(0);
+    expect(summary.counts.completed).toBe(3);
+  });
+
+  it('keeps one that was only assigned again, or renewed for another person or course', () => {
+    const summary = summarizeTraining(
+      [
+        done('expired', '2025-01-10', '2026-01-10'),
+        enrollment('again', { status: 'in_progress' }),
+        done('peer', '2026-11-20', '2027-11-20', { employeeId: 'e2' }),
+        done('other', '2026-11-20', '2027-11-20', { courseId: 'c2' }),
+      ],
+      TODAY,
+    );
+    expect(summary.expired).toBe(1);
+  });
+});
+
 describe('learnEnrollments', () => {
   it('lists the open and completed enrollments of LEARN courses, in progress first', () => {
     const courses = [

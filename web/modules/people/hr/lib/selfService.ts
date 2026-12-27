@@ -1,5 +1,6 @@
 import { isoDayOf } from '@erp/kit/days';
 import type { ErpRecord } from '@erp/kit/entity';
+import { renewedCompletions } from '@erp/kit/trainingRenewals';
 import { list, num, numOrNull, obj, text } from './raw';
 
 /**
@@ -254,7 +255,7 @@ export function readMyTraining(payload: unknown): {
   return { today: isoDayOf(root?.['today']) ?? '', enrollments };
 }
 
-/** Training that needs attention: overdue, or a completion lapsing within `days`. */
+/** Training that needs attention: overdue, or a completion not renewed yet lapsing within `days`. */
 export function trainingAlerts(
   enrollments: readonly MyEnrollment[],
   today: string,
@@ -263,12 +264,23 @@ export function trainingAlerts(
   const horizon = new Date(Date.parse(`${today}T00:00:00Z`) + days * 86_400_000)
     .toISOString()
     .slice(0, 10);
+  const renewed = renewedCompletions(
+    enrollments.filter((e) => e.status === 'completed'),
+    (e) => e.code || e.course,
+    (e) => e.completed,
+  );
   let overdue = 0;
   let expiring = 0;
   for (const e of enrollments) {
     if ((e.status === 'assigned' || e.status === 'in_progress') && e.due && e.due < today)
       overdue += 1;
-    if (e.status === 'completed' && e.expires && e.expires >= today && e.expires <= horizon)
+    if (
+      e.status === 'completed' &&
+      e.expires &&
+      e.expires >= today &&
+      e.expires <= horizon &&
+      !renewed(e)
+    )
       expiring += 1;
   }
   return { overdue, expiring };

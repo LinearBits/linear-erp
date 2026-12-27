@@ -2,6 +2,7 @@ import { addDays, isoDayOf } from '@erp/kit/days';
 import { humanize, type ErpRecord, type ErpTone } from '@erp/kit/entity';
 import { formatCount, formatPercent, formatQuantity } from '@erp/kit/format';
 import { sortRowsBy } from '@erp/kit/sort';
+import { renewedCompletions } from '@erp/kit/trainingRenewals';
 
 /**
  * The training hub's reading of courses and enrollments: each course's
@@ -224,7 +225,7 @@ export interface TrainingSummary {
   readonly expired: number;
 }
 
-/** Overdue soonest-due first; expiring soonest first. */
+/** Overdue soonest-due first; expiring soonest first. A renewed completion no longer expires. */
 export function summarizeTraining(
   enrollments: readonly Enrollment[],
   today: string,
@@ -232,6 +233,13 @@ export function summarizeTraining(
 ): TrainingSummary {
   const counts = emptyCounts();
   for (const e of enrollments) counts[e.status] += 1;
+  const completions = enrollments.filter((e) => e.status === 'completed');
+  const renewed = renewedCompletions(
+    completions,
+    (e) => `${e.employeeId}:${e.courseId}`,
+    (e) => e.completed,
+  );
+  const current = completions.filter((e) => !renewed(e));
   return {
     counts,
     enrolled: counts.assigned + counts.in_progress + counts.completed,
@@ -239,10 +247,10 @@ export function summarizeTraining(
     overdue: enrollments
       .filter((e) => isOverdue(e, today))
       .sort((a, b) => (a.due ?? '').localeCompare(b.due ?? '')),
-    expiring: enrollments
+    expiring: current
       .filter((e) => isExpiring(e, today, horizon))
       .sort((a, b) => (a.expires ?? '').localeCompare(b.expires ?? '')),
-    expired: enrollments.filter((e) => isExpired(e, today)).length,
+    expired: current.filter((e) => isExpired(e, today)).length,
   };
 }
 
