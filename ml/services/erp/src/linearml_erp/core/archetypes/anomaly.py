@@ -66,8 +66,8 @@ class AnomalyTask(BaseTask):
                     f"{cfg.estimator} is a {variation.problem_type} model, expected anomaly"
                 )
             model = make_pipeline(StandardScaler(), variation.build(**_estimator_params(cfg)))
-            model._linearml_engine = "sklearn-anomaly"  # type: ignore[attr-defined]
-            model._linearml_model_spec = variation.metadata()  # type: ignore[attr-defined]
+            model._linearml_engine = "sklearn-anomaly"
+            model._linearml_model_spec = variation.metadata()
             return model
         from linearml_erp.core.models import build_autoencoder
 
@@ -147,11 +147,11 @@ class AnomalyTask(BaseTask):
             import joblib
 
             model = joblib.load(path / "model.joblib")
-            model._linearml_engine = "sklearn-anomaly"  # type: ignore[attr-defined]
+            model._linearml_engine = "sklearn-anomaly"
             metadata_path = path / "model-engine.json"
             if metadata_path.is_file():
                 metadata = json.loads(metadata_path.read_text(encoding="utf-8"))
-                model._linearml_model_spec = metadata.get("model_spec", {})  # type: ignore[attr-defined]
+                model._linearml_model_spec = metadata.get("model_spec", {})
         else:
             model = _load_keras(path)
         meta = path / "threshold.json"

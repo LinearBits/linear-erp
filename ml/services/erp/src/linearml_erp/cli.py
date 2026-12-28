@@ -18,6 +18,8 @@ Examples::
 
 from __future__ import annotations
 
+from typing import Any
+
 import typer
 from rich.console import Console
 from rich.table import Table
@@ -86,20 +88,20 @@ def train(
     if hpo:
         from linearml_erp.hpo import run_hpo
 
-        result = run_hpo(
+        hpo_result = run_hpo(
             task,
             tenant=tenant,
             company=company,
             n_trials=hpo_trials,
             final_test_split=hpo_final_test_split,
         )
-        console.print(f"[green]trained+hpo[/green] {task}", result)
+        console.print(f"[green]trained+hpo[/green] {task}", hpo_result)
         return
 
     from linearml_erp.core.registry_tasks import get_task
     from linearml_erp.core.tenancy import TenantCtx
 
-    overrides = {
+    overrides: dict[str, Any] = {
         k: v
         for k, v in {
             "epochs": epochs,
@@ -186,7 +188,7 @@ def train_all(
     from linearml_erp.core.tenancy import TenantCtx
 
     ctx = TenantCtx.resolve(tenant, company)
-    overrides = {"epochs": epochs} if epochs else {}
+    overrides: dict[str, Any] = {"epochs": epochs} if epochs else {}
     names = list(all_tasks()) if all_tasks_flag else [n for n in MATURE_TASKS if n in all_tasks()]
     ok, failed = 0, 0
     for name in names:

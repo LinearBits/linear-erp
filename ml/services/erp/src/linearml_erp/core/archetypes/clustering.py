@@ -98,8 +98,8 @@ class ClusteringTask(BaseTask):
             if cfg.estimator == "clustering.agglomerative":
                 estimator = _InductiveAgglomerative(estimator)
             model = make_pipeline(StandardScaler(), estimator)
-            model._linearml_engine = "sklearn-clustering"  # type: ignore[attr-defined]
-            model._linearml_model_spec = variation.metadata()  # type: ignore[attr-defined]
+            model._linearml_engine = "sklearn-clustering"
+            model._linearml_model_spec = variation.metadata()
             return model
         from linearml_erp.core.models import build_autoencoder
 
@@ -221,11 +221,11 @@ class ClusteringTask(BaseTask):
 
         if (path / "model.joblib").is_file() and not (path / "model.keras").is_file():
             model = joblib.load(path / "model.joblib")
-            model._linearml_engine = "sklearn-clustering"  # type: ignore[attr-defined]
+            model._linearml_engine = "sklearn-clustering"
             metadata_path = path / "model-engine.json"
             if metadata_path.is_file():
                 metadata = json.loads(metadata_path.read_text(encoding="utf-8"))
-                model._linearml_model_spec = metadata.get("model_spec", {})  # type: ignore[attr-defined]
+                model._linearml_model_spec = metadata.get("model_spec", {})
             return model
         model = _load_keras(path)
         self._kmeans = joblib.load(path / "kmeans.joblib")

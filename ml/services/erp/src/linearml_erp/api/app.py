@@ -224,7 +224,7 @@ def create_app() -> Any:
     def _make_train(task_name: str):
         async def handler(req: TrainRequest, request: Request) -> dict[str, Any]:
             ctx = resolve_ctx(request, req.tenant_id, req.company_id)
-            overrides = {"epochs": req.epochs} if req.epochs else {}
+            overrides: dict[str, Any] = {"epochs": req.epochs} if req.epochs else {}
 
             def _run() -> dict[str, Any]:
                 result = get_task(task_name).run_training(

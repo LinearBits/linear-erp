@@ -230,8 +230,8 @@ class TimeSeriesForecastTask(BaseTask):
             base = variation.build(**_estimator_params(cfg))
             estimator = MultiOutputRegressor(base, n_jobs=cfg.cpu_threads)
             model = make_pipeline(StandardScaler(), estimator)
-            model._linearml_engine = "classical-forecast-direct"  # type: ignore[attr-defined]
-            model._linearml_model_spec = {  # type: ignore[attr-defined]
+            model._linearml_engine = "classical-forecast-direct"
+            model._linearml_model_spec = {
                 **variation.metadata(),
                 "name": cfg.estimator,
                 "base_model": variation.name,
@@ -385,8 +385,8 @@ class TimeSeriesForecastTask(BaseTask):
             metadata_path = path / "model-engine.json"
             if metadata_path.is_file():
                 metadata = json.loads(metadata_path.read_text(encoding="utf-8"))
-                model._linearml_engine = metadata["engine"]  # type: ignore[attr-defined]
-                model._linearml_model_spec = metadata.get("model_spec", {})  # type: ignore[attr-defined]
+                model._linearml_engine = metadata["engine"]
+                model._linearml_model_spec = metadata.get("model_spec", {})
         else:
             model = _load_keras(path)
         meta = path / "scale.json"

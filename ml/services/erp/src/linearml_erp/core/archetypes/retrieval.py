@@ -125,12 +125,13 @@ class RetrievalTask(BaseTask):
                 exc_info=exc,
             )
             self._mode = "popularity"
-            return {"top": top}, {
+            fallback_metrics: dict[str, Any] = {
                 "n_events": float(len(frame)),
                 "n_items": float(frame[self.item_col].nunique()),
                 "fallback": "popularity",
                 "score_mode": 0.0,
             }
+            return {"top": top}, fallback_metrics
 
     def predict(self, model: Any, ds: Dataset) -> Predictions:
         users = ds.frame[self.user_col].astype(str).drop_duplicates().to_numpy()

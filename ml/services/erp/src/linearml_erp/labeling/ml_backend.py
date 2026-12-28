@@ -94,7 +94,7 @@ class LinearMLBackend(LabelStudioMLBase):
                     if record[column] is None:
                         raise ValueError(f"Task data identity '{column}' must not be null")
                     continue
-                if not can_use_row_id or column in spec.all_features():
+                if not can_use_row_id or (spec is not None and column in spec.all_features()):
                     raise ValueError(f"Missing task data identity '{column}' for {self.task_name}")
                 record[column] = (
                     item["id"] if item.get("id") is not None else f"label-studio-row-{index}"

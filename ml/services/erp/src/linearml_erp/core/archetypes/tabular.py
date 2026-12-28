@@ -83,8 +83,8 @@ class TabularSupervisedTask(BaseTask):
             minimum_category_frequency=2,
         )
         model = make_pipeline(preprocessor, variation.build())
-        model._linearml_engine = "sklearn"  # type: ignore[attr-defined]
-        model._linearml_model_spec = variation.metadata()  # type: ignore[attr-defined]
+        model._linearml_engine = "sklearn"
+        model._linearml_model_spec = variation.metadata()
         return model
 
     def _evaluate_classical(self, model: Any, frame: pd.DataFrame, ds: Dataset) -> dict[str, float]:
@@ -186,8 +186,8 @@ class TabularSupervisedTask(BaseTask):
                 "selection_succeeded": float(successful),
             }
         )
-        model._linearml_engine = "sklearn"  # type: ignore[attr-defined]
-        model._linearml_model_spec = {  # type: ignore[attr-defined]
+        model._linearml_engine = "sklearn"
+        model._linearml_model_spec = {
             **selected.metadata(),
             "selection_metric": report.metric,
             "selection_score": champion.score,
@@ -322,11 +322,11 @@ class TabularSupervisedTask(BaseTask):
             import joblib
 
             model = joblib.load(path / "model.joblib")
-            model._linearml_engine = "sklearn"  # type: ignore[attr-defined]
+            model._linearml_engine = "sklearn"
             metadata_path = path / "model-engine.json"
             if metadata_path.is_file():
                 metadata = json.loads(metadata_path.read_text(encoding="utf-8"))
-                model._linearml_model_spec = metadata.get("model_spec", {})  # type: ignore[attr-defined]
+                model._linearml_model_spec = metadata.get("model_spec", {})
             return model
         return _load_keras(path)
 
