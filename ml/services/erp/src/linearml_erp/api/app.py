@@ -26,22 +26,18 @@ MAX_REQUEST_BYTES = 8 * 1024 * 1024
 
 
 def create_app() -> Any:
-    import asyncio
     from collections.abc import Callable
-    from concurrent.futures import ThreadPoolExecutor
     from contextlib import asynccontextmanager
-    from threading import BoundedSemaphore
 
     from fastapi import Depends, FastAPI, HTTPException, Request, status
-    from linearml_core.auth import make_api_key_dependency, require_production_api_key
-    from linearml_core.contracts import ServiceEndpoint, ServiceManifest, add_manifest_route
+    from linearml_core.auth import is_production as is_prod_env
+    from linearml_core.auth import make_api_key_dependency
+    from linearml_core.contracts import ServiceEndpoint, ServiceManifest
     from linearml_core.errors import error_detail
-    from linearml_core.metrics import add_metrics_route
-    from linearml_core.middleware import BodySizeLimitMiddleware, RequestIdMiddleware
-    from linearml_core.openapi import docs_urls
+    from linearml_core.predict_workers import CapacityBusyError, PredictWorkers
     from linearml_core.serving import (
         DEFAULT_PREDICT_TIMEOUT_S,
-        add_health_routes,
+        create_service_app,
     )
     from pydantic import BaseModel, Field
 
@@ -57,18 +53,7 @@ def create_app() -> Any:
     log = get_logger("linearml_erp.api")
     predictor = get_predictor()
     service_settings = get_settings()
-    is_production = service_settings.environment.strip().casefold() in {"prod", "production"}
-
-    require_production_api_key(
-        service_settings.environment,
-        service_settings.api.api_key,
-        env_name="LINEAR_ML_API__API_KEY",
-    )
-    if not service_settings.api.api_key:
-        log.warning(
-            "api.auth_disabled",
-            detail="LINEAR_ML_API__API_KEY unset — /predict and /train are UNAUTHENTICATED",
-        )
+    production_mode = is_prod_env(service_settings.environment)
     # Callable so tests can monkeypatch settings.api.api_key after create_app.
     require_api_key = make_api_key_dependency(lambda: get_settings().api.api_key)
 
@@ -93,7 +78,7 @@ def create_app() -> Any:
         cfg = get_settings().api
         header_tenant = (request.headers.get(cfg.tenant_header) or "").strip() or None
         header_company = (request.headers.get(cfg.company_header) or "").strip() or None
-        if is_production:
+        if production_mode:
             if not header_tenant:
                 raise HTTPException(
                     status_code=status.HTTP_400_BAD_REQUEST,
@@ -108,52 +93,33 @@ def create_app() -> Any:
             )
         return TenantCtx.resolve(tenant_id, company_id)
 
-    slots = {"predict": BoundedSemaphore(8), "train": BoundedSemaphore(1)}
-    workers = ThreadPoolExecutor(max_workers=9, thread_name_prefix="erp-ml")
+    worker_pools = {
+        "predict": PredictWorkers(8, thread_name_prefix="erp-ml-predict"),
+        "train": PredictWorkers(1, thread_name_prefix="erp-ml-train"),
+    }
 
     @asynccontextmanager
     async def lifespan(_app: FastAPI):
         try:
             yield
         finally:
-            workers.shutdown(wait=False, cancel_futures=True)
+            for pool in worker_pools.values():
+                pool.close()
             dispose_engine()
 
     async def run_work(operation: str, work: Callable[[], Any], timeout: float) -> Any:
-        capacity = slots[operation]
-        if not capacity.acquire(blocking=False):
+        try:
+            return await worker_pools[operation].run(work, timeout=timeout, fail_fast=True)
+        except CapacityBusyError as exc:
             raise HTTPException(
                 status_code=503,
                 detail=error_detail(f"{operation}_busy", f"{operation} capacity is busy"),
                 headers={"Retry-After": "1"},
-            )
-        try:
-            worker = workers.submit(work)
+            ) from exc
         except RuntimeError as exc:
-            capacity.release()
-            raise HTTPException(status_code=503, detail="service is shutting down") from exc
-        # HTTP cancellation cannot stop a running model; hold its slot until it exits.
-        worker.add_done_callback(lambda _future: capacity.release())
-        result = asyncio.wrap_future(worker)
-        result.add_done_callback(lambda future: None if future.cancelled() else future.exception())
-        return await asyncio.wait_for(asyncio.shield(result), timeout=timeout)
-
-    app = FastAPI(
-        title="linear-ml-erp serving",
-        version=__version__,
-        description="TensorFlow ML backend for LinearBits ERP — all 34 use-cases.",
-        lifespan=lifespan,
-        **docs_urls(service_settings.environment),
-    )
-    app.add_middleware(BodySizeLimitMiddleware, max_bytes=MAX_REQUEST_BYTES)
-    app.add_middleware(RequestIdMiddleware)
-    api_key_present = bool((service_settings.api.api_key or "").strip())
-    metrics_deps = [Depends(require_api_key)] if api_key_present else None
-    add_metrics_route(app, service="linearml-erp", dependencies=metrics_deps)
-
-    @app.get("/tasks", tags=["meta"], dependencies=[Depends(require_api_key)])
-    def tasks() -> dict[str, Any]:
-        return {"domains": by_domain(), "tasks": [get_task(n).info() for n in all_tasks()]}
+            if "cannot schedule new futures" in str(exc):
+                raise HTTPException(status_code=503, detail="service is shutting down") from exc
+            raise
 
     def _ready() -> dict[str, Any]:
         # Unlike pad, ERP trains per-tenant on demand rather than shipping
@@ -162,10 +128,24 @@ def create_app() -> Any:
         n = len(all_tasks())
         return {"ready": n > 0, "n_tasks": n}
 
-    add_health_routes(app, service="linearml-erp", ready=_ready)
-    add_manifest_route(
-        app,
-        ServiceManifest(
+    api_key_present = bool((service_settings.api.api_key or "").strip())
+    metrics_deps = [Depends(require_api_key)] if api_key_present else None
+    app = create_service_app(
+        service="linearml-erp",
+        title="linear-ml-erp serving",
+        version=__version__,
+        description="TensorFlow ML backend for LinearBits ERP — all 34 use-cases.",
+        environment=service_settings.environment,
+        api_key=lambda: get_settings().api.api_key,
+        api_key_env_name="LINEAR_ML_API__API_KEY",
+        lifespan=lifespan,
+        configure_logging=False,
+        configure_monitoring=True,
+        max_request_bytes=MAX_REQUEST_BYTES,
+        include_validation_handler=True,
+        metrics_dependencies=metrics_deps,
+        ready=_ready,
+        manifest=ServiceManifest(
             service="linearml-erp",
             version=__version__,
             application="erp",
@@ -182,6 +162,15 @@ def create_app() -> Any:
             ),
         ),
     )
+    if not service_settings.api.api_key:
+        log.warning(
+            "api.auth_disabled",
+            detail="LINEAR_ML_API__API_KEY unset — /predict and /train are UNAUTHENTICATED",
+        )
+
+    @app.get("/tasks", tags=["meta"], dependencies=[Depends(require_api_key)])
+    def tasks() -> dict[str, Any]:
+        return {"domains": by_domain(), "tasks": [get_task(n).info() for n in all_tasks()]}
 
     def _make_predict(task_name: str):
         async def handler(req: PredictRequest, request: Request) -> dict[str, Any]:

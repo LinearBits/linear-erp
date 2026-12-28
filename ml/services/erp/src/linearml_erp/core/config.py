@@ -12,6 +12,7 @@ from functools import lru_cache
 from pathlib import Path
 from typing import Self
 
+from linearml_core.config import resolve_environment
 from pydantic import BaseModel, Field, field_validator, model_validator
 from pydantic_settings import BaseSettings, SettingsConfigDict
 
@@ -121,7 +122,7 @@ class Settings(BaseSettings):
     labeling: LabelingSettings = Field(default_factory=LabelingSettings)
     api: APISettings = Field(default_factory=APISettings)
     ui: UISettings = Field(default_factory=UISettings)
-    environment: str = "development"
+    environment: str = Field(default_factory=resolve_environment)
 
     # When true, tasks fall back to synthetic data if the DB is empty/unreachable.
     # Default OFF: production must train on real ERP data and fail loudly if a

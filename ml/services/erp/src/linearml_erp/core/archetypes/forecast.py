@@ -334,9 +334,7 @@ class TimeSeriesForecastTask(BaseTask):
         batch = np.stack(windows, axis=0)
         raw_preds = np.asarray(self._forecast_predict(model, batch), dtype=float)
         if raw_preds.ndim == 1:
-            raw_preds = (
-                raw_preds[None, :] if len(windows) == 1 else raw_preds[:, None]
-            )
+            raw_preds = raw_preds[None, :] if len(windows) == 1 else raw_preds[:, None]
         elif raw_preds.shape[0] == 1 and len(windows) > 1:
             raw_preds = np.broadcast_to(raw_preds, (len(windows), raw_preds.shape[1]))
 

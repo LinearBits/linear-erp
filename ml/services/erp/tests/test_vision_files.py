@@ -58,7 +58,9 @@ def test_infer_image_paths_accepts_relative_paths_within_infer_dir(tmp_path: Pat
     non_img = infer_dir / "batch1" / "notes.txt"
     non_img.write_text("hi")
 
-    frame = pd.DataFrame({"image_path": ["batch1/apple.png", "batch1/notes.txt", "batch1/missing.png"]})
+    frame = pd.DataFrame(
+        {"image_path": ["batch1/apple.png", "batch1/notes.txt", "batch1/missing.png"]}
+    )
     paths = vision_files.infer_image_paths(frame, infer_dir)
     assert paths == [img.resolve()]
 
@@ -107,7 +109,9 @@ def test_infer_image_paths_rejects_absolute_existing_file_and_escaping_symlink(
     # Directory scan fallback must also skip escaping symlinks while keeping in-root files.
     valid = infer_dir / "good.png"
     valid.write_bytes(b"ok")
-    assert vision_files.infer_image_paths(pd.DataFrame({"index": []}), infer_dir) == [valid.resolve()]
+    assert vision_files.infer_image_paths(pd.DataFrame({"index": []}), infer_dir) == [
+        valid.resolve()
+    ]
 
 
 def test_has_images_ignores_escaping_symlinks(tmp_path: Path) -> None:

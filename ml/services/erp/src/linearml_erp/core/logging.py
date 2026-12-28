@@ -5,6 +5,7 @@ from __future__ import annotations
 import logging
 
 import structlog
+from linearml_core.auth import is_production
 
 from linearml_erp.core.config import get_settings
 
@@ -18,11 +19,9 @@ def configure_logging() -> None:
     settings = get_settings()
     level = getattr(logging, settings.log_level.upper(), logging.INFO)
     logging.basicConfig(format="%(message)s", level=level)
-    # Match pad/core: JSON in production, human console in development.
-    is_production = settings.environment.strip().casefold() in {"prod", "production"}
-    renderer = (
-        structlog.processors.JSONRenderer() if is_production else structlog.dev.ConsoleRenderer()
-    )
+    # Match pad/core: JSON in production/staging, human console in development.
+    use_json = is_production(settings.environment)
+    renderer = structlog.processors.JSONRenderer() if use_json else structlog.dev.ConsoleRenderer()
     structlog.configure(
         processors=[
             structlog.contextvars.merge_contextvars,

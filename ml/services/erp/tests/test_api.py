@@ -105,19 +105,22 @@ def test_predict_enforces_tenant(monkeypatch: object) -> None:
     assert with_body.status_code != 400
 
 
-def test_production_requires_api_key(monkeypatch: pytest.MonkeyPatch) -> None:
+@pytest.mark.parametrize("env", ["production", "staging"])
+def test_production_requires_api_key(monkeypatch: pytest.MonkeyPatch, env: str) -> None:
     from linearml_erp.core.config import get_settings
 
     settings = get_settings()
-    monkeypatch.setattr(settings, "environment", "production")
+    monkeypatch.setattr(settings, "environment", env)
     monkeypatch.setattr(settings.api, "api_key", None)
 
     with pytest.raises(RuntimeError, match="LINEAR_ML_API__API_KEY"):
         create_app()
 
 
+@pytest.mark.parametrize("env", ["production", "staging"])
 def test_production_tenant_is_required_and_header_derived(
     monkeypatch: pytest.MonkeyPatch,
+    env: str,
 ) -> None:
     from linearml_erp.core.config import get_settings
     from linearml_erp.core.tenancy import TenantCtx
@@ -130,7 +133,7 @@ def test_production_tenant_is_required_and_header_derived(
             return []
 
     settings = get_settings()
-    monkeypatch.setattr(settings, "environment", "production")
+    monkeypatch.setattr(settings, "environment", env)
     monkeypatch.setattr(settings.api, "api_key", "s3cret")
     predictor = CapturingPredictor()
     monkeypatch.setattr("linearml_erp.core.serving.get_predictor", lambda: predictor)
@@ -280,3 +283,46 @@ def test_predict_says_what_is_missing(
     response = TestClient(create_app()).post("/predict/customer.churn", json={})
     assert response.status_code == status
     assert response.json()["detail"]["code"] == code
+
+
+def test_settings_resolve_railway_staging_environment(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    from linearml_erp.core.config import Settings
+
+    for var in (
+        "LINEAR_ML_ENVIRONMENT",
+        "APP_ENV",
+        "GO_ENV",
+        "ENVIRONMENT",
+        "RAILWAY_ENVIRONMENT_NAME",
+    ):
+        monkeypatch.delenv(var, raising=False)
+    monkeypatch.setenv("RAILWAY_ENVIRONMENT", "staging")
+    assert Settings(_env_file=None).environment == "staging"
+
+
+def test_busy_predict_pool_returns_503_with_retry_after(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    from linearml_core.predict_workers import CapacityBusyError, PredictWorkers
+
+    async def always_busy(self, *_args, **_kwargs):
+        raise CapacityBusyError("worker capacity is busy")
+
+    monkeypatch.setattr(PredictWorkers, "run", always_busy)
+    with TestClient(create_app()) as client:
+        response = client.post("/predict/customer.churn", json={})
+    assert response.status_code == 503
+    assert response.headers.get("Retry-After") == "1"
+    assert response.json()["detail"]["code"] == "predict_busy"
+
+
+def test_lone_surrogate_in_json_body_returns_422_not_500() -> None:
+    with TestClient(create_app()) as client:
+        response = client.post(
+            "/predict/customer.churn",
+            content=b'{"tenant_id": "\\ud800", "limit": 0}',
+            headers={"Content-Type": "application/json"},
+        )
+    assert response.status_code == 422
