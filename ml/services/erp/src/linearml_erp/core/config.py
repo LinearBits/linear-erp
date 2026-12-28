@@ -25,7 +25,7 @@ _PG_IDENT_RE = re.compile(r"^[a-z_][a-z0-9_]{0,62}$")
 class DBSettings(BaseModel):
     """Postgres connection. Use a READ-ONLY role for the ERP database."""
 
-    url: str = "postgresql+psycopg://localhost:5432/linearbits"
+    url: str = Field(default="postgresql+psycopg://localhost:5432/linearbits", repr=False)
     ml_schema: str = "erp"  # ERP schema holds ml_* predictions/metadata tables
     connect_timeout: int = 10
     statement_timeout_ms: int = 60_000
@@ -62,7 +62,7 @@ class TenantSettings(BaseModel):
 
 class LabelingSettings(BaseModel):
     url: str = "http://localhost:8085"
-    api_key: str | None = None
+    api_key: str | None = Field(default=None, repr=False)
 
 
 class APISettings(BaseModel):
@@ -77,7 +77,7 @@ class APISettings(BaseModel):
     Accepts nested ``LINEAR_ML_API__API_KEY`` or flat ``LINEAR_ML_API_KEY`` (pad).
     """
 
-    api_key: str | None = None
+    api_key: str | None = Field(default=None, repr=False)
     # When true, /predict and /train must carry a tenant (header or body); the
     # network API refuses pooled all-tenant scoring.
     require_tenant: bool = False

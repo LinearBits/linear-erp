@@ -40,4 +40,8 @@ func TestComposeMigrationTree(t *testing.T) {
 	if dir := FindMigrationsDir(""); dir != "" {
 		assertHasBaseAndERP(t, "FindMigrationsDir(erp-only)", dir)
 	}
+
+	if _, err := ComposeMigrationTreeE(filepath.Join(t.TempDir(), "does-not-exist")); err == nil {
+		t.Fatal("expected ComposeMigrationTreeE to fail on nonexistent explicit directory")
+	}
 }

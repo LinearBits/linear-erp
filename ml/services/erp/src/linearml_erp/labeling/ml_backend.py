@@ -113,7 +113,11 @@ class LinearMLBackend(LabelStudioMLBase):
 
         results: list[dict[str, Any]] = []
         for p in preds:
-            idx = int(p.get("prediction", 0) or 0)
+            try:
+                idx = int(p.get("prediction", 0) or 0)
+            except (TypeError, ValueError):
+                log.warning("ls_backend.invalid_prediction_index", task=self.task_name)
+                continue
             choice = labels[idx] if 0 <= idx < len(labels) else str(idx)
             confidence, positive = _number(p.get("confidence")), _number(p.get("score"))
             if confidence is not None:
@@ -150,7 +154,7 @@ def _number(value: Any) -> float | None:
         number = float(value)
     except (TypeError, ValueError):
         return None
-    return None if math.isnan(number) else number
+    return None if not math.isfinite(number) else number
 
 
 def _first_value(data: dict[str, Any]) -> str:

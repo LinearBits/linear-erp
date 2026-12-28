@@ -114,13 +114,14 @@ function readErrorMessage(
 } {
   // A company's rule that could not run (503) says which one: only the company can mend it.
   const details = detailsOf(body);
-  if (isServerFailureStatus(status) && !ruleBehind(details)) {
-    return { message: SERVER_ERROR_MESSAGE };
-  }
   const record = asRecord(body);
+  const rawError = record?.['error'];
+  const nested = asRecord(rawError);
+  const requestId = firstText(record?.['request_id'], nested?.['request_id']);
+  if (isServerFailureStatus(status) && !ruleBehind(details)) {
+    return { message: SERVER_ERROR_MESSAGE, ...(requestId ? { requestId } : {}) };
+  }
   if (record) {
-    const rawError = record['error'];
-    const nested = asRecord(rawError);
     const errorText = typeof rawError === 'string' ? rawError : undefined;
     const message = firstText(
       record['detail'],
@@ -133,7 +134,6 @@ function readErrorMessage(
     );
     const code = firstText(record['code'], nested?.['code'], record['reason']);
     const fields = asRecord(record['fields']) ?? asRecord(nested?.['fields']);
-    const requestId = firstText(record['request_id'], nested?.['request_id']);
     if (message) {
       return {
         message: asSentence(message),

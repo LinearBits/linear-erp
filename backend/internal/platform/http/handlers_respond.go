@@ -17,7 +17,7 @@ import (
 
 func WriteJSON(w http.ResponseWriter, status int, payload any) {
 	if w.Header().Get("Content-Type") == "" {
-		w.Header().Set("Content-Type", "application/json")
+		w.Header().Set("Content-Type", "application/json; charset=utf-8")
 	}
 	w.WriteHeader(status)
 	if err := json.NewEncoder(w).Encode(payload); err != nil {
@@ -90,7 +90,12 @@ func buildProblemEnvelope(r *http.Request, err error) problemEnvelope {
 	status := apperr.HTTPStatus(err)
 	code := string(apperr.ToCode(err))
 	detail := apperr.ClientMessage(err)
-	hideDetail := status == http.StatusInternalServerError && !internalErrorDetail.Load()
+	// Hide internal detail on 500 and unexpected 5xx statuses (502/504/etc.)
+	// while preserving intentional 503 Service Unavailable operational messages
+	// (e.g. "redis required for idempotency" or rule refusals).
+	hideDetail := status >= http.StatusInternalServerError &&
+		status != http.StatusServiceUnavailable &&
+		!internalErrorDetail.Load()
 	if hideDetail {
 		detail = internalErrorClientMessage
 	}
@@ -171,6 +176,9 @@ func rfc7807ErrorType(code string) string {
 }
 
 func reportInternalError(r *http.Request, status int, errorCode string, err error) {
+	if r == nil {
+		return
+	}
 	observability.UpdateSentryHTTPTransaction(
 		r.Context(),
 		observability.SentryTransactionFromContext(r.Context()),

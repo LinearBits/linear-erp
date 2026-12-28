@@ -170,7 +170,7 @@ Usage page.
 
 ### Database schemas
 
-ERP tables are created by the host's modular migrations (`linear-bits/backend/db/migrations/erp/`) directly inside the unified `erp` business schema (`erp.tenants`, `erp.companies`, `erp.workspace_members`, `erp.user_roles`, `erp.ml_predictions`, and all ERP modules). The session `search_path` lists `erp` first (`erp, public`), configured automatically by [`suites`](../backend/internal/suites/tables.go) and [`db.RuntimeParams`](../backend/internal/platform/db/runtime_params.go), so queries use unqualified table names without schema drift.
+ERP tables are created by the co-located migrations in `backend/db/migrations/erp/` directly inside the unified `erp` business schema (`erp.tenants`, `erp.companies`, `erp.workspace_members`, `erp.user_roles`, `erp.ml_predictions`, and all ERP modules). The session `search_path` lists `erp` first (`erp, public`), configured automatically by [`suites`](../backend/internal/suites/tables.go) and [`db.RuntimeParams`](../backend/internal/platform/db/runtime_params.go), so queries use unqualified table names without schema drift.
 
 ## Backend structure
 

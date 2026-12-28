@@ -1,6 +1,5 @@
-// Command migrate applies the linear-pad migration tree (backend/db/migrations:
-// Pad, Jobs and the ERP) with the shared engine, the same one the Pad API runs
-// at boot, then reconciles the ERP suite layout.
+// Command migrate applies base bootstrap and co-located ERP database
+// migrations (backend/db/migrations/erp) using the shared migration engine.
 package main
 
 import (
@@ -66,7 +65,10 @@ func run() error {
 		AddSource:     cfg.AppEnv.IsDevelopment() || strings.ToLower(cfg.LogLevel) == "debug",
 	})
 
-	migFS := config.ComposeMigrationTree(config.FindMigrationsDir(cfg.MigrationsDir))
+	migFS, err := config.ComposeMigrationTreeE(config.FindMigrationsDir(cfg.MigrationsDir))
+	if err != nil {
+		return fmt.Errorf("resolve migrations: %w", err)
+	}
 	tree := migrate.Tree(migFS)
 
 	// One deadline covers the lock wait and every pending migration. A long

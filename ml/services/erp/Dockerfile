@@ -28,7 +28,7 @@ FROM base AS builder
 RUN apt-get update \
     && apt-get install -y --no-install-recommends build-essential \
     && rm -rf /var/lib/apt/lists/* \
-    && pip install --no-cache-dir 'uv==0.11.16'
+    && pip install --no-cache-dir 'uv==0.13.6'
 
 COPY --from=linearml-core /pyproject.toml /README.md /LICENSE /workspace/linear-bits/ml/packages/core/
 COPY --from=linearml-core /src /workspace/linear-bits/ml/packages/core/src

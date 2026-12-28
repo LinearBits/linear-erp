@@ -203,6 +203,24 @@ func FindMigrationsDir(explicit string) string {
 	return ""
 }
 
+// ComposeMigrationTreeE validates dir when non-empty and returns a unified
+// fs.FS containing both base bootstrap migrations and co-located ERP
+// migrations. Nonexistent or non-directory explicit paths fail loudly.
+func ComposeMigrationTreeE(dir string) (fs.FS, error) {
+	trimmed := strings.TrimSpace(dir)
+	if trimmed == "" {
+		return migrate.ComposeFS(basebootstrap.FS(), migrate.ModuleFS{Module: "erp", FS: migrations.FS()}), nil
+	}
+	info, err := os.Stat(trimmed)
+	if err != nil {
+		return nil, fmt.Errorf("MIGRATIONS_DIR %q: %w", trimmed, err)
+	}
+	if !info.IsDir() {
+		return nil, fmt.Errorf("MIGRATIONS_DIR %q is not a directory", trimmed)
+	}
+	return ComposeMigrationTree(trimmed), nil
+}
+
 // ComposeMigrationTree returns a unified fs.FS containing both base bootstrap
 // migrations and co-located ERP migrations regardless of whether dir holds
 // both, only base, only erp, or is empty.

@@ -269,6 +269,7 @@ jobs:
         with:
           python-version: '3.12'
       - run: uv lock --check
+      - run: uv lock --project tooling/labeling --check
       # Every extra but `embeddings`, which brings torch and its CUDA packages;
       # its tests skip without it.
       - run: >-
@@ -278,4 +279,6 @@ jobs:
       # ruff and pytest are in the workspace's own group, which --package leaves out.
       - run: uv sync --locked --inexact --only-group dev
       - run: uv run --no-sync ruff check .
+      - run: uv run --no-sync ruff format --check .
+      - run: uv run --no-sync mypy --ignore-missing-imports --follow-untyped-imports services/erp/src
       - run: uv run --no-sync pytest services/erp

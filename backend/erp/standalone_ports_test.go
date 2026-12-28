@@ -27,8 +27,8 @@ func TestStandalonePortsResolvesSessionAndPublishesEvent(t *testing.T) {
 		case "/api/internal/v1/auth/resolve-session":
 			w.Header().Set("Content-Type", "application/json")
 			_ = json.NewEncoder(w).Encode(map[string]any{
-				"ProfileID": "prof-1",
-				"Email":     "ada@example.com",
+				"profile_id": "prof-1",
+				"email":      "ada@example.com",
 			})
 		case "/api/internal/v1/events/erp":
 			var body map[string]any

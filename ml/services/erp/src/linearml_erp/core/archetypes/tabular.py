@@ -6,7 +6,7 @@ import json
 import math
 from pathlib import Path
 from types import SimpleNamespace
-from typing import Any, ClassVar
+from typing import Any, ClassVar, Literal, cast
 
 import numpy as np
 import pandas as pd
@@ -69,7 +69,9 @@ class TabularSupervisedTask(BaseTask):
         assert cfg.estimator
         if cfg.estimator == "auto":
             return SimpleNamespace(_linearml_engine="sklearn-auto")
-        problem_type = "regression" if self.objective == "regression" else "classification"
+        problem_type: Literal["classification", "regression"] = (
+            "regression" if self.objective == "regression" else "classification"
+        )
         zoo = default_model_zoo(seed=cfg.seed, cpu_threads=cfg.cpu_threads)
         variation = zoo.get(cfg.estimator)
         if variation.problem_type != problem_type:
@@ -114,7 +116,9 @@ class TabularSupervisedTask(BaseTask):
             raise ValueError("automatic model selection requires a non-empty validation split")
         label = ds.spec.label
         assert label, "supervised task requires a label column"
-        problem_type = "regression" if self.objective == "regression" else "classification"
+        problem_type: Literal["classification", "regression"] = (
+            "regression" if self.objective == "regression" else "classification"
+        )
         zoo = default_model_zoo(seed=cfg.seed, cpu_threads=cfg.cpu_threads)
         requested = cfg.params.get("auto_models")
         if requested is None:
@@ -147,7 +151,7 @@ class TabularSupervisedTask(BaseTask):
         if not math.isfinite(budget) or budget <= 0:
             raise ValueError("auto_budget_seconds must be a positive finite number")
         report = benchmark_holdout(
-            zoo,
+            cast(Any, zoo),
             names,
             x_train,
             train_df[label].to_numpy(),
@@ -181,7 +185,7 @@ class TabularSupervisedTask(BaseTask):
                 "engine_sklearn": 1.0,
                 "evaluation_test_rows": float(len(test_df)),
                 "evaluation_validation_rows": float(len(val_df)),
-                "selection_score": float(champion.score),
+                "selection_score": float(champion.score) if champion.score is not None else 0.0,
                 "selection_candidates": float(len(report.records)),
                 "selection_succeeded": float(successful),
             }

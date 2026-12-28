@@ -289,13 +289,10 @@ func BuildRootMiddlewareWithMode(cfg platformcfg.Config, embedded bool) func(htt
 		LogTraceparentHeader:     cfg.LogTraceparentHeader,
 		EnableHTTPSRedirect:      !embedded && cfg.HTTPSRedirectEnabled(),
 	})
-	if embedded {
-		return func(next http.Handler) http.Handler {
-			wrapped := common(next)
-			return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-				wrapped.ServeHTTP(w, r.WithContext(sharedlogging.WithScope(r.Context(), sharedlogging.ScopeERP)))
-			})
-		}
+	return func(next http.Handler) http.Handler {
+		wrapped := common(next)
+		return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+			wrapped.ServeHTTP(w, r.WithContext(sharedlogging.WithScope(r.Context(), sharedlogging.ScopeERP)))
+		})
 	}
-	return common
 }

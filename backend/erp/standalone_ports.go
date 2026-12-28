@@ -28,11 +28,15 @@ type StandalonePorts struct {
 	Client *erphttpport.Client
 }
 
-// LoadStandalonePortsConfigFromEnv reads CORE_PLATFORM_URL and
-// INTERNAL_SERVICE_JWT_SECRET from the process environment.
+// LoadStandalonePortsConfigFromEnv reads CORE_API_URL (falling back to
+// CORE_PLATFORM_URL) and INTERNAL_SERVICE_JWT_SECRET from the environment.
 func LoadStandalonePortsConfigFromEnv() StandalonePortsConfig {
+	coreURL := strings.TrimSpace(os.Getenv("CORE_API_URL"))
+	if coreURL == "" {
+		coreURL = strings.TrimSpace(os.Getenv("CORE_PLATFORM_URL"))
+	}
 	return StandalonePortsConfig{
-		CorePlatformURL:  strings.TrimSpace(os.Getenv("CORE_PLATFORM_URL")),
+		CorePlatformURL:  coreURL,
 		ServiceJWTSecret: strings.TrimSpace(os.Getenv("INTERNAL_SERVICE_JWT_SECRET")),
 	}
 }
