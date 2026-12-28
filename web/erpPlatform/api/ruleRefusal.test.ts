@@ -60,6 +60,41 @@ describe('a rule behind a refusal', () => {
     });
   });
 
+  it('keeps the words of a top-level RFC 7807 503 rule refusal', async () => {
+    const broken = 'Your company’s rule "Credit check" could not check this, so nothing was saved.';
+    const rule = { rule: 'custom.credit_check', rule_title: 'Credit check' };
+    vi.stubGlobal(
+      'fetch',
+      vi.fn(
+        async () =>
+          new Response(
+            JSON.stringify({
+              type: 'https://linearbits.com/errors/service_unavailable',
+              title: 'Service Unavailable',
+              status: 503,
+              detail: broken,
+              error: broken,
+              code: 'rule_error',
+              details: rule,
+              request_id: 'req-503',
+            }),
+            { status: 503, headers: { 'Content-Type': 'application/problem+json' } },
+          ),
+      ),
+    );
+    const err = await sendJson('/api/v1/entities/SalesOrder', { body: {} }).catch(
+      (caught: unknown) => caught,
+    );
+    expect(err).toMatchObject({
+      message: broken,
+      status: 503,
+      code: 'rule_error',
+      details: rule,
+      requestId: 'req-503',
+    });
+    expect(ruleRefusalIn(broken)).toEqual({ key: 'custom.credit_check', title: 'Credit check' });
+  });
+
   it('is only what names a rule and its title', () => {
     expect(ruleBehind(RULE)).toEqual(FOUND);
     expect(ruleBehind({ rule: 'custom.x', rule_title: '' })).toEqual({
