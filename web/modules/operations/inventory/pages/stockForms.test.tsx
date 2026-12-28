@@ -636,7 +636,7 @@ describe('QuickReceivePage', () => {
     type('Quantity', '2', 'spinbutton');
     submitForm(screen.getByRole('spinbutton', { name: 'Quantity' }));
     const again = await screen.findByRole('button', { name: 'Receive another delivery' });
-    expect(reloadIsStopped()).toBe(false);
+    await waitFor(() => expect(reloadIsStopped()).toBe(false));
     fireEvent.click(again);
     expect(screen.getByRole('textbox', { name: 'Supplier' })).toHaveProperty('value', 'v1');
     expect(reloadIsStopped()).toBe(false);
