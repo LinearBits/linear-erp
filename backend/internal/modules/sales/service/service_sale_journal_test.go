@@ -248,7 +248,7 @@ func TestPostSaleJournal_FailsWhenNothingCanTakeIt(t *testing.T) {
 func TestReverseSaleJournal_AsksFinanceToUndoTheSaleJournal(t *testing.T) {
 	requests := &fakeJournalRequests{outcome: plugincaps.JournalRequestOutcome{Cancelled: true}}
 	svc, _ := journalService(requests)
-	if err := svc.reverseSaleJournal(journalCtx(), crud.NewCRUDPort(testutil.NewMockEntityRepository()), "t1", "c1", "s1", "INV-1"); err != nil {
+	if err := svc.reverseSaleJournal(journalCtx(), crud.NewCRUDPort(testutil.NewMockEntityRepository()), "c1", "s1", "INV-1"); err != nil {
 		t.Fatal(err)
 	}
 	if len(requests.reversals) != 1 {
@@ -261,7 +261,7 @@ func TestReverseSaleJournal_AsksFinanceToUndoTheSaleJournal(t *testing.T) {
 	}
 
 	svc, outbox := journalService(nil)
-	if err := svc.reverseSaleJournal(journalCtx(), crud.NewCRUDPort(testutil.NewMockEntityRepository()), "t1", "c1", "s1", "INV-1"); err != nil {
+	if err := svc.reverseSaleJournal(journalCtx(), crud.NewCRUDPort(testutil.NewMockEntityRepository()), "c1", "s1", "INV-1"); err != nil {
 		t.Fatal(err)
 	}
 	if len(outbox.events) != 1 || outbox.events[0].Type != journalpost.EventReverseRequested {

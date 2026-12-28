@@ -247,7 +247,7 @@ func (s *Service) buildLoginResult(
 
 	s.preferences.Hydrate(ctx, user)
 	if identity != nil {
-		redirect := s.ResolveLoginRedirect(ctx, identity, user, out.TenantHost)
+		redirect := s.ResolveLoginRedirect(identity, user)
 		if len(opts) > 0 && strings.EqualFold(strings.TrimSpace(opts[0].Channel), "pos") {
 			redirect = LoginRedirect{URL: loginpos.POSPath, Surface: loginpos.SurfacePOS}
 		}

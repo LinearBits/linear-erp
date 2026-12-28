@@ -175,7 +175,7 @@ func (s *DefaultService) VoidSale(ctx context.Context, req types.VoidSaleRequest
 		if txErr := s.voidSaleTaxEntries(undo, id, reason); txErr != nil {
 			return txErr
 		}
-		if txErr := s.reverseSaleJournal(undo, repo, tenantID, companyID, id, crud.Stringify(existing["sale_number"])); txErr != nil {
+		if txErr := s.reverseSaleJournal(undo, repo, companyID, id, crud.Stringify(existing["sale_number"])); txErr != nil {
 			return txErr
 		}
 		if txErr := s.restoreVoidGiftCards(undo, tenantID, companyID, id, existing, tenders); txErr != nil {

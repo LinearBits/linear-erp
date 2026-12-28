@@ -85,7 +85,7 @@ func main() {
 		if _, ok := schemas[schemaName]; ok {
 			continue
 		}
-		schemas[schemaName] = columnsToJSONSchema(name, defaultColumns(name))
+		schemas[schemaName] = columnsToJSONSchema(name, defaultColumns())
 	}
 
 	out := filepath.Join("docs", "entity-schemas.json")
@@ -247,8 +247,7 @@ func appendColumnMeta(columnsByTable map[string][]columnMeta, table string, colu
 	return nil
 }
 
-func defaultColumns(entity string) []columnMeta {
-	_ = entity
+func defaultColumns() []columnMeta {
 	return []columnMeta{
 		{Name: "id", DataType: "uuid", Nullable: false},
 		{Name: "tenant_id", DataType: "uuid", Nullable: true},
