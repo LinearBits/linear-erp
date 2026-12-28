@@ -51,7 +51,7 @@ flowchart TB
   ml -->|"reads tables, writes ml schema"| db
 ```
 
-The host owns the migrations, the session, the web build and deployment. This repository owns the business logic, the screens, the reference data and the ML service.
+The host owns the core schemas, the session, the web build and deployment. This repository owns the business logic, the screens, the reference data, the co-located ERP migrations (`backend/db/migrations/erp/`), and the ML service. ERP can run embedded inside the unified host binary or standalone via `backend/cmd/server` and `backend/cmd/migrate`, using `backend/erp/standalone_ports.go` and `shared/erpcontract/httpport` for transport-agnostic host calls, `shared/httputil` for the unified top-level RFC 7807 `Problem` error envelope, and `shared/logging` (`ScopeERP`) for structured logging.
 
 ## Runtime contract and registration
 

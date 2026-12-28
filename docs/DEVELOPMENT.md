@@ -172,7 +172,9 @@ Before you start:
 - The database name must contain the word `test` or `integration`, such as `erp_integration_test`. Names that also contain `dev`, `staging` or `production` are refused.
 - Configure the host's [local backend](https://github.com/LinearBits/linear-bits/blob/main/docs/TESTING.md).
 
-All ERP tables live inside the unified `erp` business schema configured by the host's modular migrations (`erp/001_erp_schema.sql`).
+All ERP tables live inside the unified `erp` business schema configured by the co-located migrations in `backend/db/migrations/erp/` (registered into the shared migration engine alongside the host's core migrations).
+
+Run `make backend-lint` to run the repository's `golangci-lint` configuration. Standalone ERP execution uses `backend/cmd/migrate` and `backend/cmd/server` (`backend/erp/standalone_ports.go`).
 
 Create two disposable databases, then run from the repository root:
 
@@ -185,7 +187,7 @@ make backend-database
 make backend-test-database
 ```
 
-`make backend-database` applies the host's migrations from `../linear-bits/backend/db/migrations` and refuses any database that does not look disposable. Run it even when you create the database from a PostgreSQL template, so the database gets its own search path. The API contract suite migrates its own database.
+`make backend-database` applies the co-located ERP migrations from `backend/db/migrations/erp/` together with the host's core migrations from `../linear-bits/backend/db/migrations` and refuses any database that does not look disposable. Run it even when you create the database from a PostgreSQL template, so the database gets its own search path. The API contract suite migrates its own database.
 
 `make backend-test-database` runs [`scripts/integration-tests.mjs`](../scripts/integration-tests.mjs), which tests only the packages that have database tests, one at a time. To run less, name packages or a shard:
 
