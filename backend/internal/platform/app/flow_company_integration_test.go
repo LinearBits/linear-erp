@@ -129,14 +129,12 @@ func (c *flowCompany) ask(method, server, path string, body any) answer {
 	status, text := send(c.t, req)
 	out := answer{status: status, body: text}
 	var envelope struct {
-		Data  map[string]any `json:"data"`
-		Error struct {
-			Message string         `json:"message"`
-			Details map[string]any `json:"details"`
-		} `json:"error"`
+		Data    map[string]any `json:"data"`
+		Detail  string         `json:"detail"`
+		Details map[string]any `json:"details"`
 	}
 	if json.Unmarshal([]byte(text), &envelope) == nil {
-		out.data, out.message, out.details = envelope.Data, envelope.Error.Message, envelope.Error.Details
+		out.data, out.message, out.details = envelope.Data, envelope.Detail, envelope.Details
 	}
 	if out.data == nil {
 		_ = json.Unmarshal([]byte(text), &out.data)

@@ -61,15 +61,14 @@ jobs:
           go build ./...
           go test -v ./internal/quality -run "TestArchitecture_|TestHygiene|TestSuiteBoundaries|TestRuntimeHygiene"
           go test -short ./... -count=1
-      - name: golangci-lint (new issues only on PRs)
-        if: github.event_name == 'pull_request'
+      - name: golangci-lint
         uses: golangci/golangci-lint-action@9fae48acfc02a90574d7c304a1758ef9895495fa # v7
         with:
           version: v2.16.0
           working-directory: linear-erp/backend
           # Not `only-new-issues`: GitHub serves no diff of more than 300 files, and
-          # the action then reports every old issue as new.
-          args: --config .golangci.yml --new-from-rev=HEAD^1
+          # the action then reports every old issue as new. On push, lint full repo.
+          args: ${{ github.event_name == 'pull_request' && '--config .golangci.yml --new-from-rev=HEAD^1' || '--config .golangci.yml' }}
 
   # The tests behind the `integration` build tag on PostgreSQL 18 against the
   # unified erp schema. A test that skips for want of a database fails the job.
@@ -124,7 +123,7 @@ jobs:
         run: make backend-native
       - name: Migrate the test database
         working-directory: linear-erp
-        run: make backend-database
+        run: MIGRATIONS_DIR="$GITHUB_WORKSPACE/linear-bits/backend/db/migrations" make backend-database
       # The contract suite migrates its own database.
       - name: Create the API contract database
         env:
@@ -137,6 +136,7 @@ jobs:
         run: node scripts/integration-tests.mjs --shard="$SHARD/3"
 
   check-web-ml-arch:
+    needs: host
     runs-on: ubuntu-latest
     defaults:
       run:
@@ -149,7 +149,7 @@ jobs:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
         with:
           repository: LinearBits/linear-bits
-          ref: main
+          ref: ${{ needs.host.outputs.revision }}
           path: linear-bits
           sparse-checkout: |
             packages/arch-tools

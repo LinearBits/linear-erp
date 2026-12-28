@@ -14,6 +14,7 @@ import (
 	"github.com/jackc/pgx/v5/pgconn"
 	"github.com/jackc/pgx/v5/pgxpool"
 
+	sharedlogging "github.com/LinearBits/linear-bits/shared/logging"
 	"github.com/LinearBits/linear-bits/shared/migrate"
 
 	"github.com/LinearBits/linear-erp/internal/cli"
@@ -27,7 +28,7 @@ func main() {
 		ctx := logging.RootContext("cmd", "migrate")
 		logging.InfraEvent(
 			ctx, slog.LevelError, "cmd.migrate.exit_error",
-			logging.ErrorAttr(err),
+			logging.ErrorAttr(errors.New(sharedlogging.RedactText(err.Error()))),
 		)
 		os.Exit(1)
 	}

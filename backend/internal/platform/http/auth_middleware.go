@@ -51,12 +51,16 @@ func AuthMiddleware(jwtMgr pluginkit.TokenVerifier) func(http.Handler) http.Hand
 }
 
 func AuthMiddlewareWithSession(jwtMgr pluginkit.TokenVerifier, sessionResolver SessionClaimsResolver) func(http.Handler) http.Handler {
+	return AuthMiddlewareWithOptions(jwtMgr, sessionResolver, sessionResolver != nil)
+}
+
+func AuthMiddlewareWithOptions(jwtMgr pluginkit.TokenVerifier, sessionResolver SessionClaimsResolver, disableStandaloneAuthPaths bool) func(http.Handler) http.Handler {
 	return func(next http.Handler) http.Handler {
 		return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 			ctx := logging.WithOperation(r.Context(), "auth", "jwt.validate")
 			// Unconditional whitelist check for public/unauthenticated paths.
 			// Exact map lookup prevents path-suffix bypass attacks.
-			if isAuthExemptPathForMode(r.URL.Path, sessionResolver != nil) {
+			if isAuthExemptPathForMode(r.URL.Path, disableStandaloneAuthPaths) {
 				next.ServeHTTP(w, r)
 				return
 			}

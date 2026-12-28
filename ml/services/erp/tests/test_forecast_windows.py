@@ -25,7 +25,7 @@ def _frame(n_series: int = 2, length: int = 20) -> Dataset:
             rows.append(
                 {
                     "series_id": f"s{s}",
-                    "ds": pd.Timestamp("2024-01-01") + pd.Timedelta(days=t),
+                    "ds": pd.Timestamp("2024-01-01") + pd.Timedelta(t, unit="D"),
                     "y": float(10 * s + t),
                 }
             )
@@ -157,7 +157,7 @@ def test_predict_dates_the_forecast_from_each_series_end() -> None:
     task = _TinyForecast()
     task._scale = (0.0, 1.0)
     ds = _frame(n_series=2, length=6)
-    ds.frame.loc[ds.frame["series_id"] == "s1", "ds"] -= pd.Timedelta(days=3)
+    ds.frame.loc[ds.frame["series_id"] == "s1", "ds"] -= pd.Timedelta(3, unit="D")
     out = task.predict(_Model(), Dataset(ds.frame, ds.spec, kind="timeseries")).frame
     starts = dict(zip(out["series_id"], out["forecast_start"], strict=True))
     assert starts == {"s0": "2024-01-07", "s1": "2024-01-04"}

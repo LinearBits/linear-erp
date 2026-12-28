@@ -10,6 +10,12 @@ import (
 	"github.com/LinearBits/linear-bits/shared/erpcontract"
 	erphttpport "github.com/LinearBits/linear-bits/shared/erpcontract/httpport"
 	"github.com/LinearBits/linear-bits/shared/serviceauth"
+
+	"github.com/LinearBits/linear-erp/internal/domain/events"
+	erpapp "github.com/LinearBits/linear-erp/internal/platform/app"
+	platformauth "github.com/LinearBits/linear-erp/internal/platform/authcore"
+	platformcfg "github.com/LinearBits/linear-erp/internal/platform/config"
+	"github.com/LinearBits/linear-erp/internal/platform/tenant"
 )
 
 // StandalonePortsConfig configures HTTP clients used when Linear ERP runs as a
@@ -101,4 +107,50 @@ func (p *StandalonePorts) PublishDomainEvent(ctx context.Context, eventType, ten
 		return nil
 	}
 	return p.Client.PublishDomainEvent(ctx, eventType, tenantID, entityID, payload)
+}
+
+// OpenStandalone starts a standalone ERP Application wired to Core Platform's
+// internal HTTP API for session cookie resolution and domain event forwarding,
+// while keeping local Bearer JWT and standalone auth routes enabled.
+func OpenStandalone(cfg platformcfg.Config, ports *StandalonePorts) (*erpapp.Application, func(), error) {
+	if ports == nil || ports.Client == nil {
+		app, err := erpapp.New(cfg)
+		return app, func() {}, err
+	}
+	rt := &Runtime{
+		padSessionResolver: ports.SessionResolver(),
+		sessionCache:       newSessionClaimsCache(),
+		appBaseDomain:      strings.TrimSpace(strings.ToLower(cfg.AppBaseDomain)),
+		maxOwnedWorkspaces: cfg.MaxOwnedWorkspaces,
+	}
+	rt.unregisterRBAC = platformauth.AddRBACInvalidationListener(func(ctx context.Context, _ string) {
+		if tenantID := tenant.FromContext(ctx).TenantID; tenantID != "" {
+			rt.sessionCache.forgetTenant(tenantID)
+			return
+		}
+		rt.sessionCache.forgetAll()
+	})
+	cleanup := func() {
+		if rt.unregisterRBAC != nil {
+			rt.unregisterRBAC()
+		}
+	}
+	application, err := erpapp.NewWithOptions(cfg, erpapp.StandaloneOptions{
+		SessionResolver:          rt.resolveRequestSessionClaims,
+		AllowStandaloneAuthPaths: true,
+		DomainEventHook: func(evCtx context.Context, ev events.Event) {
+			if strings.TrimSpace(ev.TenantID) == "" || strings.TrimSpace(ev.EntityID) == "" {
+				return
+			}
+			_ = ports.PublishDomainEvent(evCtx, string(ev.Type), ev.TenantID, ev.EntityID, map[string]any{
+				"company_id": ev.CompanyID,
+			})
+		},
+	})
+	if err != nil {
+		cleanup()
+		return nil, func() {}, err
+	}
+	rt.app = application
+	return application, cleanup, nil
 }

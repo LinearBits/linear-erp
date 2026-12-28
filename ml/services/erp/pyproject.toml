@@ -126,7 +126,11 @@ explicit_package_bases = true
 [tool.pytest.ini_options]
 testpaths = ["tests"]
 addopts = "-q"
-filterwarnings = ["ignore::DeprecationWarning"]
+filterwarnings = [
+    "ignore:Setting the shape on a NumPy array has been deprecated:DeprecationWarning:joblib\\.numpy_pickle",
+    "ignore:Using `httpx` with `starlette\\.testclient` is deprecated:DeprecationWarning:starlette\\.testclient",
+    "ignore:Using `httpx` with `starlette\\.testclient` is deprecated:PendingDeprecationWarning:fastapi\\.testclient",
+]
 
 [tool.coverage.run]
 source = ["linearml_erp"]

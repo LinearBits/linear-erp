@@ -258,16 +258,29 @@ def register_models(
 
 @app.command()
 def serve(
-    # Containers set the address by environment; a --host given still wins.
+    # Containers set the address by environment; a --host/--port flag still wins.
     host: str = typer.Option("127.0.0.1", envvar="LINEAR_ML_HOST"),
-    port: int = 8093,
+    port: int = typer.Option(8093, envvar="PORT"),
     reload: bool = False,
 ) -> None:
     """Run the FastAPI serving app (loopback by default; override for containers)."""
     import uvicorn
+    from linearml_core.auth import is_production
 
+    from linearml_erp.core.config import get_settings
+    from linearml_erp.core.logging import configure_logging
+
+    configure_logging()
+    settings = get_settings()
     uvicorn.run(
-        "linearml_erp.api.app:create_app", host=host, port=port, reload=reload, factory=True
+        "linearml_erp.api.app:create_app",
+        host=host,
+        port=port,
+        reload=reload,
+        factory=True,
+        log_level=settings.log_level.lower(),
+        timeout_graceful_shutdown=20,
+        log_config=None if is_production(settings.environment) else uvicorn.config.LOGGING_CONFIG,
     )
 
 

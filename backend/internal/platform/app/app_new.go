@@ -5,9 +5,11 @@ import (
 	"fmt"
 	"log/slog"
 	"net/http"
+	"strings"
 	"time"
 
 	"github.com/LinearBits/linear-erp/internal/adapters/seed"
+	"github.com/LinearBits/linear-erp/internal/domain/events"
 	"github.com/LinearBits/linear-erp/internal/modules/platformadmin"
 	platformcfg "github.com/LinearBits/linear-erp/internal/platform/config"
 	platformhttp "github.com/LinearBits/linear-erp/internal/platform/http"
@@ -21,7 +23,21 @@ import (
 // layer, event bus, JWT auth, all domain-module services, the function
 // registry, HTTP router, and background jobs. Returns a ready-to-start
 // Application or an error if any critical resource cannot be reached.
+// StandaloneOptions supplies optional Core Platform bridges when running
+// Linear ERP as an independent server process.
+type StandaloneOptions struct {
+	SessionResolver          platformhttp.SessionClaimsResolver
+	AllowStandaloneAuthPaths bool
+	DomainEventHook          func(ctx context.Context, event events.Event)
+}
+
 func New(cfg platformcfg.Config) (application *Application, err error) {
+	return NewWithOptions(cfg, StandaloneOptions{})
+}
+
+// NewWithOptions constructs a standalone [Application] with optional Core
+// Platform session resolution and domain-event forwarding.
+func NewWithOptions(cfg platformcfg.Config, opts StandaloneOptions) (application *Application, err error) {
 	errorTrackerClose, errorTrackerErr := observability.InitErrorTracker(cfg)
 	if errorTrackerClose == nil {
 		errorTrackerClose = func(context.Context) error { return nil }
@@ -114,7 +130,19 @@ func New(cfg platformcfg.Config) (application *Application, err error) {
 	jobsPool := infra.JobsPool
 	eventBus := infra.EventBus
 
-	core, err := wireApplicationBootCore(cfg, infra)
+	if opts.DomainEventHook != nil && eventBus != nil {
+		eventBus.Subscribe("*", "core_domain_event_bridge", func(evCtx context.Context, ev events.Event) error {
+			if strings.HasPrefix(string(ev.Type), "pad.") {
+				return nil
+			}
+			opts.DomainEventHook(evCtx, ev)
+			return nil
+		})
+	}
+	core, err := wireApplicationBootCoreWithOptions(cfg, infra, coreBootOptions{
+		SessionResolver:          opts.SessionResolver,
+		AllowStandaloneAuthPaths: opts.AllowStandaloneAuthPaths,
+	})
 	if err != nil {
 		return nil, err
 	}

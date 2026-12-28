@@ -151,7 +151,7 @@ func wireModuleServicesWithOptions(
 	)
 	deps.CompanyAccess = queries
 	deps.TenantSecurity = erpsecurity.NewStore(rwPool)
-	if opts.SessionResolver != nil {
+	if opts.SessionResolver != nil && opts.HostSignInMethods != nil {
 		deps.TenantSecurity.UseHostSignIn(opts.HostSignInMethods)
 	}
 
