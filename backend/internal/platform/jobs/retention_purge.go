@@ -439,7 +439,7 @@ func purgeExpiredDocumentLocks(ctx context.Context, db dbpkg.Pool) error {
 // purgeProcessedStripeEvents deletes handled Stripe webhook events after 90
 // days; Stripe stops redelivering an event long before that.
 func purgeProcessedStripeEvents(ctx context.Context, db dbpkg.Pool) error {
-	deleted, err := execBatchedDelete(ctx, db, "billing.stripe_webhook_events", "source = 'erp' AND processed AND received_at < now() - interval '90 days'")
+	deleted, err := execBatchedDelete(ctx, db, "stripe_webhook_events", "source = 'erp' AND processed AND received_at < now() - interval '90 days'")
 	if err != nil {
 		logRetentionWarn(ctx, "job.retention.stripe_event_purge_failed", err)
 		observability.RecordBackgroundJobFailure("retention_stripe_events")

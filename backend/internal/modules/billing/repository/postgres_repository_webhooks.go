@@ -20,7 +20,7 @@ func (r *Repository) ClaimWebhookEvent(ctx context.Context, evt *types.StripeWeb
 	}
 	var insertedID string
 	err = r.Querier(ctx).QueryRow(ctx, `
-		INSERT INTO billing.stripe_webhook_events (id, event_id, source, event_type, api_version, tenant_id, payload)
+		INSERT INTO stripe_webhook_events (id, event_id, source, event_type, api_version, tenant_id, payload)
 		VALUES ($1, $2, 'erp', $3, NULLIF($4, ''), COALESCE(NULLIF($5, '')::uuid, system_tenant_id()), $6)
 		ON CONFLICT (event_id) DO NOTHING
 		RETURNING id`,
@@ -39,12 +39,12 @@ func (r *Repository) ClaimWebhookEvent(ctx context.Context, evt *types.StripeWeb
 	var processed bool
 	err = r.Querier(ctx).QueryRow(ctx, `
 		WITH reclaimed AS (
-		  UPDATE billing.stripe_webhook_events SET received_at = NOW()
+		  UPDATE stripe_webhook_events SET received_at = NOW()
 		   WHERE event_id = $1 AND NOT processed
 		     AND received_at < NOW() - INTERVAL '5 minutes'
 		  RETURNING id)
 		SELECT EXISTS (SELECT 1 FROM reclaimed),
-		       COALESCE((SELECT processed FROM billing.stripe_webhook_events WHERE event_id = $1), false)`,
+		       COALESCE((SELECT processed FROM stripe_webhook_events WHERE event_id = $1), false)`,
 		evt.StripeEventID,
 	).Scan(&claimed, &processed)
 	if err != nil {
@@ -56,7 +56,7 @@ func (r *Repository) ClaimWebhookEvent(ctx context.Context, evt *types.StripeWeb
 // MarkWebhookProcessed records that the event was handled.
 func (r *Repository) MarkWebhookProcessed(ctx context.Context, stripeEventID string) error {
 	_, err := r.Querier(ctx).Exec(ctx, `
-		UPDATE billing.stripe_webhook_events SET processed = TRUE, status = 'processed', processed_at = NOW()
+		UPDATE stripe_webhook_events SET processed = TRUE, status = 'processed', processed_at = NOW()
 		 WHERE event_id = $1`, stripeEventID)
 	if err != nil {
 		return logging.LogInfraErrorAndReturn(ctx, "billing.repo.mark_webhook_processed_failed", "billing.repository.MarkWebhookProcessed", "exec", err)
