@@ -19,6 +19,8 @@ from __future__ import annotations
 
 import math
 import os
+from decimal import Decimal
+from numbers import Integral, Real
 from typing import Any, ClassVar
 
 from linearml_erp.core.logging import get_logger
@@ -113,12 +115,37 @@ class LinearMLBackend(LabelStudioMLBase):
 
         results: list[dict[str, Any]] = []
         for p in preds:
-            try:
-                idx = int(p.get("prediction", 0) or 0)
-            except (TypeError, ValueError):
+            raw_idx = p.get("prediction", 0)
+            if raw_idx is None:
+                raw_idx = 0
+            if _is_bool(raw_idx):
                 log.warning("ls_backend.invalid_prediction_index", task=self.task_name)
                 continue
-            choice = labels[idx] if 0 <= idx < len(labels) else str(idx)
+            if isinstance(raw_idx, (float, Decimal, Real)) and not isinstance(raw_idx, Integral):
+                try:
+                    fval = float(raw_idx)
+                except (TypeError, ValueError, OverflowError):
+                    log.warning("ls_backend.invalid_prediction_index", task=self.task_name)
+                    continue
+                if not math.isfinite(fval) or not fval.is_integer():
+                    log.warning("ls_backend.invalid_prediction_index", task=self.task_name)
+                    continue
+            try:
+                idx = int(raw_idx)
+            except (TypeError, ValueError, OverflowError):
+                log.warning("ls_backend.invalid_prediction_index", task=self.task_name)
+                continue
+            if idx < 0:
+                log.warning("ls_backend.invalid_prediction_index", task=self.task_name)
+                continue
+            if 0 <= idx < len(labels):
+                choice = labels[idx]
+            else:
+                try:
+                    choice = str(idx)
+                except ValueError:
+                    log.warning("ls_backend.invalid_prediction_index", task=self.task_name)
+                    continue
             confidence, positive = _number(p.get("confidence")), _number(p.get("score"))
             if confidence is not None:
                 score = confidence
@@ -146,13 +173,20 @@ class LinearMLBackend(LabelStudioMLBase):
         return results
 
 
+def _is_bool(value: Any) -> bool:
+    if isinstance(value, bool):
+        return True
+    cls = type(value)
+    return cls.__module__.startswith("numpy") and cls.__name__ in {"bool", "bool_"}
+
+
 def _number(value: Any) -> float | None:
-    """value as a float, or None when it is missing or NaN."""
-    if value is None:
+    """value as a float, or None when it is missing, bool, or NaN."""
+    if value is None or _is_bool(value):
         return None
     try:
         number = float(value)
-    except (TypeError, ValueError):
+    except (TypeError, ValueError, OverflowError):
         return None
     return None if not math.isfinite(number) else number
 

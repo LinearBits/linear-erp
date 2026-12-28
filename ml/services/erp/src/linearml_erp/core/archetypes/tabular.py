@@ -166,6 +166,8 @@ class TabularSupervisedTask(BaseTask):
                 f"{record.model}: {record.error or record.status}" for record in report.records
             )
             raise RuntimeError(f"automatic model selection found no viable model: {failures}")
+        if champion.score is None:
+            raise RuntimeError(f"champion model {champion.model} returned no score")
 
         selected = zoo.get(champion.model)
         final_preprocessor = build_tabular_preprocessor(
@@ -185,7 +187,7 @@ class TabularSupervisedTask(BaseTask):
                 "engine_sklearn": 1.0,
                 "evaluation_test_rows": float(len(test_df)),
                 "evaluation_validation_rows": float(len(val_df)),
-                "selection_score": float(champion.score) if champion.score is not None else 0.0,
+                "selection_score": float(champion.score),
                 "selection_candidates": float(len(report.records)),
                 "selection_succeeded": float(successful),
             }

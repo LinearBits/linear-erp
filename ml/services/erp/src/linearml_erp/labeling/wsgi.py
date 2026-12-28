@@ -99,7 +99,13 @@ def main() -> None:
             "Run from the ML workspace root: "
             "uv run --project tooling/labeling python -m linearml_erp.labeling.wsgi"
         )
-    port = int(os.getenv("LABEL_STUDIO_ML_PORT", "9090"))
+    raw_port = os.getenv("LABEL_STUDIO_ML_PORT") or os.getenv("PORT") or "9090"
+    try:
+        port = int(raw_port)
+    except ValueError as exc:
+        raise SystemExit(f"Invalid port value {raw_port!r}: expected 1..65535") from exc
+    if not 1 <= port <= 65535:
+        raise SystemExit(f"Invalid port value {port}: expected 1..65535")
     log.info("ls_wsgi.start", port=port, task=os.getenv("LINEAR_ML_LS_TASK", "nlp.sentiment"))
     app.run(host="0.0.0.0", port=port)  # bound to all interfaces: container service
 

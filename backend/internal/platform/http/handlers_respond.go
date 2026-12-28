@@ -154,14 +154,21 @@ const defaultErrorTypeBaseURL = "https://errors.example.com/"
 var errorTypeBaseURL atomic.Value // string
 
 // ConfigureErrorTypeBaseURL sets the prefix of RFC 7807 problem `type` URIs.
+// When base is empty, ERP leaves shared/httputil's host-configured base URL
+// untouched so embedded ERP never overwrites Core/Learn/Jobs problem URIs.
 func ConfigureErrorTypeBaseURL(base string) {
 	base = strings.TrimSpace(base)
 	if base == "" {
-		base = defaultErrorTypeBaseURL
+		return
 	}
 	normalized := strings.TrimRight(base, "/") + "/"
 	errorTypeBaseURL.Store(normalized)
 	sharedhttputil.ConfigureErrorTypeBaseURL(normalized)
+}
+
+func resetErrorTypeBaseURL() {
+	errorTypeBaseURL.Store("")
+	sharedhttputil.ConfigureErrorTypeBaseURL("")
 }
 
 func rfc7807ErrorType(code string) string {

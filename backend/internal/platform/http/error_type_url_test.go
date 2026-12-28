@@ -3,9 +3,9 @@ package http
 import "testing"
 
 func TestRFC7807ErrorTypeUsesConfiguredBase(t *testing.T) {
-	t.Cleanup(func() { ConfigureErrorTypeBaseURL("") })
+	t.Cleanup(resetErrorTypeBaseURL)
 
-	ConfigureErrorTypeBaseURL("")
+	resetErrorTypeBaseURL()
 	if got, want := rfc7807ErrorType("not_found"), "https://errors.example.com/not_found"; got != want {
 		t.Fatalf("default type = %q, want %q", got, want)
 	}

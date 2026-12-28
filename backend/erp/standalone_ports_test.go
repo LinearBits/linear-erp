@@ -25,6 +25,17 @@ func TestStandalonePortsResolvesSessionAndPublishesEvent(t *testing.T) {
 		sawScope = r.Header.Get("X-Linear-Scope")
 		switch r.URL.Path {
 		case "/api/internal/v1/auth/resolve-session":
+			var body map[string]string
+			_ = json.NewDecoder(r.Body).Decode(&body)
+			if body["cookie"] == "lb_session=suspended" {
+				w.Header().Set("Content-Type", "application/problem+json")
+				w.WriteHeader(http.StatusForbidden)
+				_ = json.NewEncoder(w).Encode(map[string]any{
+					"code":   "forbidden",
+					"detail": "account suspended",
+				})
+				return
+			}
 			w.Header().Set("Content-Type", "application/json")
 			_ = json.NewEncoder(w).Encode(map[string]any{
 				"profile_id": "prof-1",
@@ -72,5 +83,11 @@ func TestStandalonePortsResolvesSessionAndPublishesEvent(t *testing.T) {
 	}
 	if sawEvent != "invoice.paid" {
 		t.Fatalf("published event_type = %q, want invoice.paid", sawEvent)
+	}
+
+	suspReq := httptest.NewRequestWithContext(ctx, http.MethodGet, "/", nil)
+	suspReq.Header.Set("Cookie", "lb_session=suspended")
+	if id, status, msg := ports.SessionResolver()(ctx, suspReq); id != nil || status != http.StatusForbidden || msg != "account suspended" {
+		t.Fatalf("suspended session got (%+v, %d, %q), want (nil, 403, account suspended)", id, status, msg)
 	}
 }

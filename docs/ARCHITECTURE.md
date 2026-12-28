@@ -118,21 +118,21 @@ The suite tags live in [`backend/internal/suites/profile`](../backend/internal/s
 
 A suite is a group of modules that can be built, stored and reviewed as a unit. There are seven business suites and one mandatory suite, the platform kernel. Every backend module, frontend module and database table belongs to exactly one.
 
-| Suite | Backend ID | PostgreSQL schema | Backend modules | Frontend modules |
+| Suite | Backend ID | Logical suite (unified `erp` schema) | Backend modules | Frontend modules |
 | --- | --- | --- | --- | --- |
-| Platform kernel | `kernel` | `kernel` | 8 | 3 |
-| Commerce | `commerce` | `commerce` | 10 | 9 |
-| Supply chain | `supply` | `supply` | 5 | 2 |
-| Finance | `finance` | `finance` | 4 | 4 |
-| People | `people` | `people` | 10 | 10 |
-| CRM and service | `crmops` | `crm_ops` | 11 | 9 |
-| Analytics | `analytics` | `analytics` | 3 | 4 |
-| Automation | `automation` | `automation` | 5 | 4 |
+| Platform kernel | `kernel` | `erp` (`kernel`) | 8 | 3 |
+| Commerce | `commerce` | `erp` (`commerce`) | 10 | 9 |
+| Supply chain | `supply` | `erp` (`supply`) | 5 | 2 |
+| Finance | `finance` | `erp` (`finance`) | 4 | 4 |
+| People | `people` | `erp` (`people`) | 10 | 10 |
+| CRM and service | `crmops` | `erp` (`crm_ops`) | 11 | 9 |
+| Analytics | `analytics` | `erp` (`analytics`) | 3 | 4 |
+| Automation | `automation` | `erp` (`automation`) | 5 | 4 |
 | **Total** | | | **56** | **45** |
 
 The counts differ because the two sides split work differently. One Returns screen covers the backend modules `returns` and `rma`, for example, and the backend modules `apikeys` and `billing` have no frontend module of their own.
 
-The frontend spells the CRM suite `crm-ops`. The backend ID is `crmops` and the schema is `crm_ops`. The settings that take suite names accept all three spellings.
+The frontend spells the CRM suite `crm-ops`. The backend ID is `crmops`, and its tables live in the unified `erp` schema alongside the other suites (`crm_ops` logical group). The settings that take suite names accept all three spellings.
 
 [`backend/internal/suites/catalog.go`](../backend/internal/suites/catalog.go) is the backend list. [`backend/internal/suites/tables.go`](../backend/internal/suites/tables.go) maps tables to suites. On the frontend, each `module.ts` manifest names its suite, and a manifest without one belongs to the kernel. The list of valid names is `ERP_SUITES` in `@linearbits/sdk`.
 

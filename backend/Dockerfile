@@ -14,10 +14,11 @@ COPY linear-bits/backend/shared/go.* /src/linear-bits/backend/shared/
 COPY linear-erp/backend/go.* ./
 COPY linear-bits/backend/scripts/prepare-zen-native.py /src/linear-bits/backend/scripts/prepare-zen-native.py
 COPY linear-bits/backend/shared/ /src/linear-bits/backend/shared/
-RUN --mount=type=cache,target=/go/pkg/mod \
-    python3 /src/linear-bits/backend/scripts/prepare-zen-native.py && go mod download
-
 COPY linear-erp/backend/ ./
+RUN --mount=type=cache,target=/go/pkg/mod \
+    rm -rf bin/zen-go bin/zen-native \
+ && python3 /src/linear-bits/backend/scripts/prepare-zen-native.py /src/linear-erp/backend \
+ && go mod download
 RUN --mount=type=cache,target=/go/pkg/mod \
     --mount=type=cache,target=/root/.cache/go-build \
     mkdir -p /out/bin \
@@ -29,14 +30,15 @@ RUN apt-get update \
  && apt-get install -y --no-install-recommends ca-certificates \
  && rm -rf /var/lib/apt/lists/* \
  && groupadd --system --gid 10001 linear \
- && useradd --system --uid 10001 --gid linear --home /home/linear --create-home linear
+ && useradd --system --uid 10001 --gid linear --home /home/linear --create-home linear \
+ && mkdir -p /app/uploads \
+ && chown -R 10001:10001 /app
 
 WORKDIR /app
 COPY --from=build /out/bin/erp-server /out/bin/erp-migrate /usr/local/bin/
 COPY --from=build /src/linear-erp/backend/db/migrations /app/migrations
 
-ENV PORT=8081 \
-    MIGRATIONS_DIR=/app/migrations
+ENV MIGRATIONS_DIR=/app/migrations
 
 USER 10001:10001
 EXPOSE 8081

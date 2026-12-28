@@ -44,7 +44,7 @@ func LoadStandalonePortsConfigFromEnv() StandalonePortsConfig {
 // NewStandalonePorts constructs HTTP ports for standalone ERP execution.
 func NewStandalonePorts(cfg StandalonePortsConfig) (*StandalonePorts, error) {
 	if strings.TrimSpace(cfg.CorePlatformURL) == "" {
-		return nil, errors.New("erp standalone ports: CORE_PLATFORM_URL is required")
+		return nil, errors.New("erp standalone ports: CORE_API_URL or CORE_PLATFORM_URL is required")
 	}
 	if strings.TrimSpace(cfg.ServiceJWTSecret) == "" {
 		return nil, errors.New("erp standalone ports: INTERNAL_SERVICE_JWT_SECRET is required")
@@ -82,6 +82,10 @@ func (p *StandalonePorts) SessionResolver() erpcontract.PadSessionResolver {
 		}
 		id, err := p.Client.ResolveSession(ctx, cookie)
 		if err != nil {
+			var statusErr *erphttpport.StatusError
+			if errors.As(err, &statusErr) && statusErr.Status == http.StatusForbidden {
+				return nil, http.StatusForbidden, statusErr.Message
+			}
 			return nil, http.StatusServiceUnavailable, "authentication service unavailable"
 		}
 		if id == nil {

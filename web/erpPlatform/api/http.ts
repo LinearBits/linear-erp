@@ -144,7 +144,7 @@ function readErrorMessage(
       };
     }
   }
-  return { message: `Request failed (${status})` };
+  return { message: `Request failed (${status})`, ...(requestId ? { requestId } : {}) };
 }
 
 /**
