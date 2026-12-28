@@ -5,7 +5,10 @@ import (
 	"reflect"
 	"regexp"
 	"sort"
+	"strconv"
 	"strings"
+
+	"github.com/LinearBits/linear-bits/shared/pgkit"
 
 	"github.com/LinearBits/linear-erp/internal/adapters/repository/sqlbuilder"
 	"github.com/LinearBits/linear-erp/internal/pkg/maps"
@@ -155,19 +158,20 @@ func buildCatalogBarcodeParts(v any, placeholder int) (string, []any, error) {
 	if s == "" || s == "<nil>" || sLower == "undefined" || sLower == "null" {
 		return "", nil, fmt.Errorf("empty barcode filter")
 	}
-	frag := fmt.Sprintf(
-		`(TRIM(COALESCE(barcode, '')) = $%d OR $%d = ANY(COALESCE(barcodes, '{}'::text[]))
-OR TRIM(COALESCE(packaging->>'package_barcode', '')) = $%d
+	p := pgkit.LiteralSQL(strconv.Itoa(placeholder))
+	frag := pgkit.FormatSQL(
+		`(TRIM(COALESCE(barcode, '')) = $%[1]s OR $%[1]s = ANY(COALESCE(barcodes, '{}'::text[]))
+OR TRIM(COALESCE(packaging->>'package_barcode', '')) = $%[1]s
 OR EXISTS (
   SELECT 1 FROM jsonb_array_elements(COALESCE(packaging->'additional_packages', '[]'::jsonb)) AS pkg
-  WHERE TRIM(COALESCE(pkg->>'package_barcode', pkg->>'barcode', '')) = $%d
+  WHERE TRIM(COALESCE(pkg->>'package_barcode', pkg->>'barcode', '')) = $%[1]s
 )
 OR EXISTS (
   SELECT 1 FROM jsonb_array_elements(COALESCE(packaging->'inner_packages', '[]'::jsonb)) AS pkg
-  WHERE TRIM(COALESCE(pkg->>'package_barcode', pkg->>'barcode', '')) = $%d
+  WHERE TRIM(COALESCE(pkg->>'package_barcode', pkg->>'barcode', '')) = $%[1]s
 ))`,
-		placeholder, placeholder, placeholder, placeholder, placeholder,
-	)
+		p,
+	).SQL()
 	return frag, []any{s}, nil
 }
 
@@ -190,11 +194,11 @@ func buildProductCategoryParts(v any, placeholder int) (string, []any, error) {
 			if len(ids) == 0 {
 				return "", nil, fmt.Errorf("empty category_id $in")
 			}
-			frag := fmt.Sprintf(
-				"(category_id = ANY($%d::text[]) OR EXISTS (SELECT 1 FROM jsonb_array_elements_text(COALESCE(category_ids, '[]'::jsonb)) AS elem WHERE elem = ANY($%d::text[])))",
-				placeholder,
-				placeholder,
-			)
+			p := pgkit.LiteralSQL(strconv.Itoa(placeholder))
+			frag := pgkit.FormatSQL(
+				"(category_id = ANY($%[1]s::text[]) OR EXISTS (SELECT 1 FROM jsonb_array_elements_text(COALESCE(category_ids, '[]'::jsonb)) AS elem WHERE elem = ANY($%[1]s::text[])))",
+				p,
+			).SQL()
 			return frag, []any{ids}, nil
 		}
 	}

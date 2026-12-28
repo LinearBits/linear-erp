@@ -33,6 +33,7 @@ type registerSlip struct {
 }
 
 // The payslips of one run, or the issued ones whose period ends in the range.
+//
 //nolint:gosec // G101: SQL WHERE predicate constant, not credentials.
 const registerSlipWhere = `p.tenant_id = $1::uuid AND p.company_id = $2 AND p.deleted_at IS NULL
 	AND CASE WHEN $3 <> '' THEN p.payroll_run_id = $3 AND p.status <> 'cancelled'

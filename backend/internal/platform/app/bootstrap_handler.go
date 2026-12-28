@@ -8,7 +8,8 @@ import (
 	"strings"
 
 	"github.com/go-chi/chi/v5"
-	"golang.org/x/sync/errgroup"
+
+	"github.com/LinearBits/linear-bits/shared/safe"
 
 	authtypes "github.com/LinearBits/linear-erp/internal/modules/auth/types"
 	platformauth "github.com/LinearBits/linear-erp/internal/platform/authcore"
@@ -151,34 +152,34 @@ func (h *bootstrapHandler) handleContext(w http.ResponseWriter, r *http.Request)
 		customFields  = customfields.Fields{}
 	)
 
-	g, gCtx := errgroup.WithContext(ctx)
-	g.Go(func() error {
+	g, _ := safe.NewErrGroup(ctx)
+	g.Go("bootstrap.active_modules", func(gCtx context.Context) error {
 		var err error
 		modules, err = h.loadActiveModules(gCtx)
 		return err
 	})
-	g.Go(func() error {
+	g.Go("bootstrap.tenant_modules", func(gCtx context.Context) error {
 		var err error
 		tenantModules, err = h.loadTenantModules(gCtx, tenantID)
 		return err
 	})
-	g.Go(func() error {
+	g.Go("bootstrap.plugins", func(gCtx context.Context) error {
 		var err error
 		plugins, err = h.loadPluginSummaries(gCtx, tenantID, surface)
 		return err
 	})
-	g.Go(func() error {
+	g.Go("bootstrap.user_roles", func(gCtx context.Context) error {
 		var err error
 		userRoleRows, err = h.loadUserRoleRows(gCtx, subjectIDs)
 		return err
 	})
 	if !isPlatformBootstrap {
-		g.Go(func() error {
+		g.Go("bootstrap.custom_fields", func(gCtx context.Context) error {
 			var err error
 			customFields, err = h.loadCustomFields(gCtx)
 			return err
 		})
-		g.Go(func() error {
+		g.Go("bootstrap.companies", func(gCtx context.Context) error {
 			var err error
 			companies, err = h.loadCompanies(gCtx, scope.UserID)
 			return err

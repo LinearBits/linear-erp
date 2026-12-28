@@ -1,8 +1,10 @@
 package repository
 
 import (
-	"fmt"
+	"strconv"
 	"strings"
+
+	"github.com/LinearBits/linear-bits/shared/pgkit"
 
 	"github.com/LinearBits/linear-erp/internal/platform/entitypolicy"
 )
@@ -35,7 +37,7 @@ func rewriteUserCompanyFilter(entity string, filters map[string]any) {
 // an effective role assignment in the company, or a tenant-wide role (tenant
 // admins belong to every company of their tenant).
 func userCompanyMembershipPart(placeholder int) string {
-	return fmt.Sprintf(`EXISTS (
+	return pgkit.FormatSQL(`EXISTS (
 	SELECT 1 FROM user_roles ur
 	WHERE ur.member_id = workspace_members.id
 		AND ur.tenant_id = workspace_members.tenant_id
@@ -44,6 +46,6 @@ func userCompanyMembershipPart(placeholder int) string {
 		AND (ur.status IS NULL OR BTRIM(ur.status) = '' OR LOWER(BTRIM(ur.status)) = 'active')
 		AND (ur.valid_from IS NULL OR ur.valid_from <= NOW())
 		AND (ur.expires_at IS NULL OR ur.expires_at > NOW())
-		AND (ur.company_id = $%d OR ur.company_id IS NULL OR ur.company_id = '')
-)`, placeholder)
+		AND (ur.company_id = $%s OR ur.company_id IS NULL OR ur.company_id = '')
+)`, pgkit.LiteralSQL(strconv.Itoa(placeholder))).SQL()
 }

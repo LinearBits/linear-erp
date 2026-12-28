@@ -2,8 +2,10 @@ package repository
 
 import (
 	"context"
-	"fmt"
+	"strconv"
 	"sync/atomic"
+
+	"github.com/LinearBits/linear-bits/shared/pgkit"
 
 	"github.com/LinearBits/linear-erp/internal/platform/tenant"
 )
@@ -47,12 +49,12 @@ func privateVisibilityClause(ctx context.Context, argN int) (string, []any) {
 	if f := seesAllWorkflows.Load(); f != nil && (*f)(ctx) {
 		return "", nil
 	}
-	return fmt.Sprintf(`
-		AND (workflows.created_by = $%[1]d
+	return pgkit.FormatSQL(`
+		AND (workflows.created_by = $%[1]s
 		  OR NOT EXISTS (SELECT 1 FROM workflow_shares ws
 		      WHERE ws.workflow_id = workflows.id AND ws.tenant_id = workflows.tenant_id
 		        AND ws.company_id = workflows.company_id AND ws.visibility = 'private')
 		  OR EXISTS (SELECT 1 FROM workflow_collaborators wc
 		      WHERE wc.workflow_id = workflows.id AND wc.tenant_id = workflows.tenant_id
-		        AND wc.company_id = workflows.company_id AND wc.user_id::text = $%[1]d))`, argN), []any{userID}
+		        AND wc.company_id = workflows.company_id AND wc.user_id::text = $%[1]s))`, pgkit.LiteralSQL(strconv.Itoa(argN))).SQL(), []any{userID}
 }

@@ -12,6 +12,8 @@ import (
 	"github.com/jackc/pgx/v5"
 	"github.com/jackc/pgx/v5/pgconn"
 
+	"github.com/LinearBits/linear-bits/shared/pgkit"
+
 	typedrepo "github.com/LinearBits/linear-erp/internal/adapters/repository/postgres"
 	"github.com/LinearBits/linear-erp/internal/platform/entitypolicy"
 	apperr "github.com/LinearBits/linear-erp/internal/platform/errors"
@@ -65,12 +67,16 @@ func (r *PostgresEntityRepository) prepareGet(ctx context.Context, entity, id st
 	if err != nil {
 		return "", nil, err
 	}
-	sql := fmt.Sprintf(
+	tbl, err := pgkit.QuoteTableRef(table)
+	if err != nil {
+		return "", nil, err
+	}
+	sql := pgkit.FormatSQL(
 		"SELECT row_to_json(t) FROM (SELECT %s FROM %s WHERE %s) t",
-		strings.Join(cols, ", "),
-		table,
-		where,
-	)
+		pgkit.LiteralSQL(strings.Join(cols, ", ")),
+		tbl,
+		pgkit.LiteralSQL(where),
+	).SQL()
 	return sql, args, nil
 }
 
@@ -212,13 +218,16 @@ func (r *PostgresEntityRepository) prepareCreate(ctx context.Context, entity str
 	if err != nil {
 		return nil, err
 	}
-	sql := fmt.Sprintf(
-		"INSERT INTO %s (%s) VALUES (%s) RETURNING row_to_json(%s.*)",
-		table,
-		strings.Join(cols, ", "),
-		strings.Join(vals, ", "),
-		table,
-	)
+	tbl, err := pgkit.QuoteTableRef(table)
+	if err != nil {
+		return nil, err
+	}
+	sql := pgkit.FormatSQL(
+		"INSERT INTO %[1]s (%[2]s) VALUES (%[3]s) RETURNING row_to_json(%[1]s.*)",
+		tbl,
+		pgkit.LiteralSQL(strings.Join(cols, ", ")),
+		pgkit.LiteralSQL(strings.Join(vals, ", ")),
+	).SQL()
 	if entityKey == "usersession" {
 		// User sessions are heartbeat-like writes; upsert by id avoids duplicate-key races
 		// when concurrent requests attempt to create the same session.
@@ -232,10 +241,10 @@ func (r *PostgresEntityRepository) prepareCreate(ctx context.Context, entity str
 		if len(assignments) == 0 {
 			assignments = append(assignments, "id = EXCLUDED.id")
 		}
-		sql = fmt.Sprintf(
-			"INSERT INTO %s (%s) VALUES (%s) ON CONFLICT (id) DO UPDATE SET %s RETURNING row_to_json(%s.*)",
-			table, strings.Join(cols, ", "), strings.Join(vals, ", "), strings.Join(assignments, ", "), table,
-		)
+		sql = pgkit.FormatSQL(
+			"INSERT INTO %[1]s (%[2]s) VALUES (%[3]s) ON CONFLICT (id) DO UPDATE SET %[4]s RETURNING row_to_json(%[1]s.*)",
+			tbl, pgkit.LiteralSQL(strings.Join(cols, ", ")), pgkit.LiteralSQL(strings.Join(vals, ", ")), pgkit.LiteralSQL(strings.Join(assignments, ", ")),
+		).SQL()
 	}
 	return &entityWrite{entity: entity, entityKey: entityKey, table: table, sql: sql, args: args}, nil
 }

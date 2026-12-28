@@ -6,6 +6,8 @@ import (
 	"strings"
 	"time"
 
+	"github.com/LinearBits/linear-bits/shared/pgkit"
+
 	"github.com/LinearBits/linear-erp/internal/modules/auth/types"
 
 	"github.com/jackc/pgx/v5/pgtype"
@@ -113,7 +115,7 @@ func (r *postgresUserRepository) Update(ctx context.Context, u *types.User) erro
 	u.UpdatedAt = time.Now()
 	args = append(args, u.UpdatedAt)
 	args, where := userUpdateScope(ctx, u, args)
-	q := fmt.Sprintf(`UPDATE workspace_members SET
+	q := pgkit.FormatSQL(`UPDATE workspace_members SET
 		tenant_id=$2, email=$3, full_name=$4,
 		employee_id=$5, mobile=$6, position=$7, department_name=$8,
 		hire_date=$9, avatar_url=$10, badge_id=$11, barcode=$12, employee_number=$13,
@@ -127,7 +129,7 @@ func (r *postgresUserRepository) Update(ctx context.Context, u *types.User) erro
 		view_preferences=$50, app_settings=$51, email_preferences=$52,
 		user_id=CASE WHEN linearbits_member OR lower(email)=lower($3) THEN user_id END,
 		updated_at=$53
-	WHERE %s`, where)
+	WHERE %s`, pgkit.LiteralSQL(where)).SQL()
 	_, err := r.querier(ctx).Exec(ctx, q, args...)
 	if err != nil {
 		return fmt.Errorf("update user: %w", err)
@@ -200,7 +202,7 @@ func (r *postgresUserRepository) Upsert(ctx context.Context, u *types.User) erro
 		return fmt.Errorf("upsert user: tenant scope required for update path")
 	}
 
-	q := fmt.Sprintf(`INSERT INTO workspace_members (
+	q := pgkit.FormatSQL(`INSERT INTO workspace_members (
 		id, tenant_id, email, password_hash, full_name, status,
 		employee_id, mobile, position, department_name,
 		hire_date, avatar_url, badge_id, barcode, employee_number,
@@ -233,7 +235,7 @@ func (r *postgresUserRepository) Upsert(ctx context.Context, u *types.User) erro
 		page_visits=EXCLUDED.page_visits, table_columns=EXCLUDED.table_columns, pos_config=EXCLUDED.pos_config, app_id=EXCLUDED.app_id, is_verified=EXCLUDED.is_verified, is_service=EXCLUDED.is_service, collaborator_role=EXCLUDED.collaborator_role,
 		password_reset_token=EXCLUDED.password_reset_token, password_reset_expires=EXCLUDED.password_reset_expires, password_last_changed=EXCLUDED.password_last_changed, must_change_password=EXCLUDED.must_change_password,
 		view_preferences=EXCLUDED.view_preferences, app_settings=EXCLUDED.app_settings, email_preferences=EXCLUDED.email_preferences,
-		updated_at=EXCLUDED.updated_at%s`, updateWhere)
+		updated_at=EXCLUDED.updated_at%s`, pgkit.LiteralSQL(updateWhere)).SQL()
 
 	_, err := r.querier(ctx).Exec(
 		ctx, q,

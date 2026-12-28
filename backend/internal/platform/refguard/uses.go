@@ -8,6 +8,8 @@ import (
 	"time"
 
 	"github.com/jackc/pgx/v5"
+
+	"github.com/LinearBits/linear-bits/shared/pgkit"
 )
 
 // Use is a column whose rows point at a record of some table and say when they
@@ -112,8 +114,8 @@ func Used(ctx context.Context, q Querier, uses []Use, id string, from, to time.T
 		if u.except != "" {
 			points += " AND (" + u.except + ") IS NOT TRUE"
 		}
-		parts[i] = fmt.Sprintf("SELECT '%s' WHERE EXISTS (SELECT 1 FROM %s WHERE %s AND (created_at < $2::timestamptz OR created_at > $3::timestamptz))",
-			u.Table, pgx.Identifier{u.Table}.Sanitize(), points)
+		parts[i] = pgkit.FormatSQL("SELECT '%s' WHERE EXISTS (SELECT 1 FROM %s WHERE %s AND (created_at < $2::timestamptz OR created_at > $3::timestamptz))",
+			pgkit.LiteralSQL(u.Table), pgkit.LiteralSQL(pgx.Identifier{u.Table}.Sanitize()), pgkit.LiteralSQL(points)).SQL()
 	}
 	var table string
 	err := q.QueryRow(ctx, strings.Join(parts, " UNION ALL ")+" LIMIT 1", id, from, to).Scan(&table)

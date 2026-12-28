@@ -9,11 +9,14 @@ import (
 	"strings"
 	"time"
 
+	"github.com/LinearBits/linear-bits/shared/pgkit"
+
 	"github.com/LinearBits/linear-erp/internal/adapters/repository/sqlbuilder"
 	"github.com/LinearBits/linear-erp/internal/platform/entitypolicy"
 	apperr "github.com/LinearBits/linear-erp/internal/platform/errors"
 	"github.com/LinearBits/linear-erp/internal/platform/plugincaps"
 	"github.com/LinearBits/linear-erp/internal/platform/spec"
+
 	"github.com/LinearBits/linear-erp/internal/platform/tenant"
 )
 
@@ -226,14 +229,18 @@ func (r *PostgresEntityRepository) QueryEntityData(
 		limitOffsetSQL = fmt.Sprintf(" LIMIT $%d OFFSET $%d", len(compiled.args)-1, len(compiled.args))
 	}
 
-	dataSQL := fmt.Sprintf(
+	tbl, err := pgkit.QuoteTableRef(table)
+	if err != nil {
+		return err
+	}
+	dataSQL := pgkit.FormatSQL(
 		"SELECT row_to_json(t) FROM (SELECT %s FROM %s %s ORDER BY %s%s) t",
-		colList,
-		table,
-		compiled.whereSQL,
-		sortClause,
-		limitOffsetSQL,
-	)
+		pgkit.LiteralSQL(colList),
+		tbl,
+		pgkit.LiteralSQL(compiled.whereSQL),
+		pgkit.LiteralSQL(sortClause),
+		pgkit.LiteralSQL(limitOffsetSQL),
+	).SQL()
 
 	q := r.querier(ctx)
 	rows, err := q.Query(ctx, dataSQL, compiled.args...)

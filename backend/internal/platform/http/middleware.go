@@ -197,7 +197,7 @@ func HTTPSRedirectMiddleware() func(http.Handler) http.Handler {
 				// API callers get a hard error instead, which surfaces a
 				// misconfigured edge rather than looping.
 				if r.Method != http.MethodGet && r.Method != http.MethodHead {
-					http.Error(w, "HTTPS required", http.StatusForbidden)
+					RespondError(w, r, apperr.Forbidden("HTTPS required"))
 					return
 				}
 				target := "https://" + r.Host + r.URL.RequestURI()

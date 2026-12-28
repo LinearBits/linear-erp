@@ -6,7 +6,7 @@ import (
 	"sync"
 	"time"
 
-	"golang.org/x/sync/errgroup"
+	"github.com/LinearBits/linear-bits/shared/safe"
 
 	"github.com/LinearBits/linear-erp/internal/modules/reports/types"
 	"github.com/LinearBits/linear-erp/internal/pkg/collections"
@@ -179,19 +179,19 @@ func (s *DefaultReportService) nameAccounts(ctx context.Context, accounts []Coll
 	if customers == nil {
 		return
 	}
-	var group errgroup.Group
+	group, _ := safe.NewErrGroup(ctx)
 	group.SetLimit(collectionLookups)
 	var mu sync.Mutex
 	for i := range accounts {
 		if accounts[i].PartyID == "" {
 			continue
 		}
-		group.Go(func() error {
-			info, err := customers.GetCustomer(ctx, accounts[i].PartyID)
+		group.Go("reports.collections.customer_lookup", func(gctx context.Context) error {
+			info, err := customers.GetCustomer(gctx, accounts[i].PartyID)
 			if err != nil || info == nil {
 				return nil
 			}
-			visible := s.readableCustomer(ctx, info)
+			visible := s.readableCustomer(gctx, info)
 			mu.Lock()
 			defer mu.Unlock()
 			entry := &accounts[i]

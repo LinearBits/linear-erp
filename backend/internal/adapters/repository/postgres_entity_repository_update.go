@@ -13,6 +13,8 @@ import (
 	"github.com/jackc/pgx/v5"
 	"github.com/jackc/pgx/v5/pgconn"
 
+	"github.com/LinearBits/linear-bits/shared/pgkit"
+
 	typedrepo "github.com/LinearBits/linear-erp/internal/adapters/repository/postgres"
 	"github.com/LinearBits/linear-erp/internal/pkg/entityid"
 	"github.com/LinearBits/linear-erp/internal/platform/entitypolicy"
@@ -162,13 +164,16 @@ func (r *PostgresEntityRepository) prepareUpdate(ctx context.Context, entity, id
 		args = append(args, expectedVersion)
 	}
 	where, args = appendScopedEntityWhere(where, args, entityKey, scope, !allowSoftRestore)
-	w.sql = fmt.Sprintf(
-		"UPDATE %s SET %s WHERE %s RETURNING row_to_json(%s.*)",
-		table,
-		strings.Join(assignments, ", "),
-		where,
-		table,
-	)
+	tbl, err := pgkit.QuoteTableRef(table)
+	if err != nil {
+		return nil, err
+	}
+	w.sql = pgkit.FormatSQL(
+		"UPDATE %[1]s SET %[2]s WHERE %[3]s RETURNING row_to_json(%[1]s.*)",
+		tbl,
+		pgkit.LiteralSQL(strings.Join(assignments, ", ")),
+		pgkit.LiteralSQL(where),
+	).SQL()
 	w.args, w.columns = args, keys
 	return w, nil
 }
@@ -281,7 +286,11 @@ func (r *PostgresEntityRepository) execUpdateManyChunk(
 	args = append(args, ids)
 	where := fmt.Sprintf("id = ANY($%d::text[])", len(args))
 	where, args = appendScopedEntityWhere(where, args, entityKey, scope, true)
-	sql := fmt.Sprintf("UPDATE %s SET %s WHERE %s", table, strings.Join(assignments, ", "), where)
+	tbl, err := pgkit.QuoteTableRef(table)
+	if err != nil {
+		return 0, err
+	}
+	sql := pgkit.FormatSQL("UPDATE %s SET %s WHERE %s", tbl, pgkit.LiteralSQL(strings.Join(assignments, ", ")), pgkit.LiteralSQL(where)).SQL()
 	tag, err := r.querier(ctx).Exec(ctx, sql, args...)
 	if err != nil {
 		logEntityAttrFailure(ctx, "db.entity.update_many.failed", "repository.PostgresEntityRepository.UpdateMany", "update_many", "entity", entityKey, err)
@@ -323,9 +332,13 @@ func (r *PostgresEntityRepository) refuseCompanyMove(ctx context.Context, table,
 	}
 	where, args := appendScopedEntityWhere("id = ANY($1::text[]) AND company_id IS DISTINCT FROM $2",
 		[]any{ids, companyID}, entityKey, tenant.FromContext(ctx), false)
+	tbl, err := pgkit.QuoteTableRef(table)
+	if err != nil {
+		return err
+	}
 	var moving bool
-	err := r.querier(ctx).QueryRow(ctx,
-		fmt.Sprintf(`SELECT EXISTS (SELECT 1 FROM %s WHERE %s)`, table, where), args...,
+	err = r.querier(ctx).QueryRow(ctx,
+		pgkit.FormatSQL(`SELECT EXISTS (SELECT 1 FROM %s WHERE %s)`, tbl, pgkit.LiteralSQL(where)).SQL(), args...,
 	).Scan(&moving)
 	if err != nil {
 		logging.InfraEvent(

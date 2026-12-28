@@ -10,6 +10,8 @@ import (
 	"github.com/jackc/pgx/v5"
 	"github.com/jackc/pgx/v5/pgconn"
 
+	"github.com/LinearBits/linear-bits/shared/pgkit"
+
 	"github.com/LinearBits/linear-erp/internal/platform/db"
 	apperr "github.com/LinearBits/linear-erp/internal/platform/errors"
 	"github.com/LinearBits/linear-erp/internal/platform/logging"
@@ -171,8 +173,12 @@ func (s *Store) setPublishedRevision(ctx context.Context, resourceType, resource
 		if !ok {
 			return fmt.Errorf("unknown resource type %q", resourceType)
 		}
-		q := fmt.Sprintf(`UPDATE %s SET published_revision_id = $1, draft_status = 'published', updated_at = NOW()
-			WHERE id = $2 AND tenant_id = $3 AND company_id = $4`, table)
+		tbl, err := pgkit.QuoteTableRef(table)
+		if err != nil {
+			return err
+		}
+		q := pgkit.FormatSQL(`UPDATE %s SET published_revision_id = $1, draft_status = 'published', updated_at = NOW()
+			WHERE id = $2 AND tenant_id = $3 AND company_id = $4`, tbl).SQL()
 		return exec(q, revisionID, resourceID, tenantID, companyID)
 	}
 }

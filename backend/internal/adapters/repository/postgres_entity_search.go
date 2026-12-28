@@ -4,8 +4,11 @@ import (
 	"context"
 	"encoding/json"
 	"fmt"
+	"strconv"
 	"strings"
 	"time"
+
+	"github.com/LinearBits/linear-bits/shared/pgkit"
 
 	"github.com/LinearBits/linear-erp/internal/platform/tenant"
 )
@@ -64,10 +67,14 @@ func (r *PostgresEntityRepository) SearchFiltered(
 	if err != nil {
 		return nil, err
 	}
-	sql := fmt.Sprintf(
-		"SELECT row_to_json(t) FROM (SELECT %s FROM %s %s ORDER BY %s LIMIT $%d) t",
-		strings.Join(cols, ", "), table, whereSQL, searchOrderBy(cols), len(dataArgs),
-	)
+	tbl, err := pgkit.QuoteTableRef(table)
+	if err != nil {
+		return nil, err
+	}
+	sql := pgkit.FormatSQL(
+		"SELECT row_to_json(t) FROM (SELECT %s FROM %s %s ORDER BY %s LIMIT $%s) t",
+		pgkit.LiteralSQL(strings.Join(cols, ", ")), tbl, pgkit.LiteralSQL(whereSQL), pgkit.LiteralSQL(searchOrderBy(cols)), pgkit.LiteralSQL(strconv.Itoa(len(dataArgs))),
+	).SQL()
 	rows, err := r.querier(ctx).Query(ctx, sql, dataArgs...)
 	if err != nil {
 		logEntityAttrFailure(ctx, "db.entity.search.query_failed", "repository.PostgresEntityRepository.SearchFiltered", "query", "entity", normalizeEntityKey(entity), err)

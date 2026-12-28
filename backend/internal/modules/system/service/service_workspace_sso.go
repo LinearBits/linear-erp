@@ -6,6 +6,8 @@ import (
 	"fmt"
 	"strings"
 
+	"github.com/LinearBits/linear-bits/shared/pgkit"
+
 	"github.com/LinearBits/linear-erp/internal/adapters/repository/postgres"
 	"github.com/LinearBits/linear-erp/internal/modules/system/types"
 	"github.com/LinearBits/linear-erp/internal/platform/audit"
@@ -165,7 +167,7 @@ func (s *DefaultService) UpdateTenantSsoConfig(ctx context.Context, req types.Up
 
 	var query string
 	if len(sets) > 1 {
-		query = fmt.Sprintf(`UPDATE tenants SET %s WHERE id = $1 AND deleted_at IS NULL`, strings.Join(sets, ", "))
+		query = pgkit.FormatSQL(`UPDATE tenants SET %s WHERE id = $1 AND deleted_at IS NULL`, pgkit.LiteralSQL(strings.Join(sets, ", "))).SQL()
 	}
 	secretReplaced := secretEnc != ""
 	return s.changeSsoConfig(ctx, scope.TenantID, "update", secretReplaced, query, args, secretEnc, false)

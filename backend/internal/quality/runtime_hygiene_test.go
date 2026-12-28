@@ -9,6 +9,7 @@ import (
 	"os"
 	"path/filepath"
 	"sort"
+	"strconv"
 	"strings"
 	"testing"
 )
@@ -45,6 +46,17 @@ func scanERPProductionGoFile(fset *token.FileSet, relSlash string, raw []byte) (
 	file, err := parser.ParseFile(fset, relSlash, raw, parser.ParseComments)
 	if err != nil {
 		return nil, err
+	}
+
+	for _, imp := range file.Imports {
+		if p, unquoteErr := strconv.Unquote(imp.Path.Value); unquoteErr == nil && p == "golang.org/x/sync/errgroup" {
+			out = append(out, erpHygieneViolation{
+				rule: "raw_errgroup",
+				file: relSlash,
+				line: fset.Position(imp.Pos()).Line,
+				msg:  "use shared/safe.NewErrGroup instead of raw golang.org/x/sync/errgroup",
+			})
+		}
 	}
 
 	for _, decl := range file.Decls {
@@ -224,6 +236,13 @@ func checkERPCallExpr(
 	pkg := pkgIdent.Name
 
 	switch {
+	case pkg == "http" && selName == "Error":
+		*out = append(*out, erpHygieneViolation{
+			rule: "raw_http_error",
+			file: relSlash,
+			line: line,
+			msg:  fnName + ": raw http.Error bypasses RFC 7807 Problem JSON; use platformhttp.RespondError or shared/httputil",
+		})
 	case pkg == "http" && (selName == "Get" || selName == "Post" || selName == "PostForm" || selName == "Head"):
 		*out = append(*out, erpHygieneViolation{
 			rule: "http_default_client",
@@ -297,48 +316,51 @@ func erpCallLeaksInternalError(call *ast.CallExpr) bool {
 }
 
 func TestRuntimeHygieneInvariants(t *testing.T) {
-	root := filepath.Join(erpBackendRoot(t), "internal")
+	backendRoot := erpBackendRoot(t)
 	fset := token.NewFileSet()
 	var violations []erpHygieneViolation
 
-	err := filepath.WalkDir(root, func(path string, d fs.DirEntry, walkErr error) error {
-		if walkErr != nil {
-			return walkErr
-		}
-		if d.IsDir() {
-			switch d.Name() {
-			case "vendor", "node_modules", "testdata", "testutil", "_template", ".git":
-				return filepath.SkipDir
+	for _, sub := range []string{"internal", "erp", "cmd"} {
+		root := filepath.Join(backendRoot, sub)
+		err := filepath.WalkDir(root, func(path string, d fs.DirEntry, walkErr error) error {
+			if walkErr != nil {
+				return walkErr
 			}
+			if d.IsDir() {
+				switch d.Name() {
+				case "vendor", "node_modules", "testdata", "testutil", "_template", ".git":
+					return filepath.SkipDir
+				}
+				return nil
+			}
+			if !strings.HasSuffix(path, ".go") || strings.HasSuffix(path, "_test.go") {
+				return nil
+			}
+			rel, err := filepath.Rel(root, path)
+			if err != nil {
+				return err
+			}
+			relSlash := "erp/" + sub + "/" + filepath.ToSlash(rel)
+			if strings.Contains(relSlash, "/db/sqlc/") ||
+				strings.HasSuffix(relSlash, "_generated.go") ||
+				strings.HasSuffix(relSlash, ".sql.go") ||
+				strings.HasSuffix(relSlash, ".pb.go") {
+				return nil
+			}
+			raw, err := os.ReadFile(path)
+			if err != nil {
+				return err
+			}
+			fileViolations, err := scanERPProductionGoFile(fset, relSlash, raw)
+			if err != nil {
+				return fmt.Errorf("parse %s: %w", relSlash, err)
+			}
+			violations = append(violations, fileViolations...)
 			return nil
-		}
-		if !strings.HasSuffix(path, ".go") || strings.HasSuffix(path, "_test.go") {
-			return nil
-		}
-		rel, err := filepath.Rel(root, path)
+		})
 		if err != nil {
-			return err
+			t.Fatalf("walk erp/%s: %v", sub, err)
 		}
-		relSlash := "erp/internal/" + filepath.ToSlash(rel)
-		if strings.Contains(relSlash, "/db/sqlc/") ||
-			strings.HasSuffix(relSlash, "_generated.go") ||
-			strings.HasSuffix(relSlash, ".sql.go") ||
-			strings.HasSuffix(relSlash, ".pb.go") {
-			return nil
-		}
-		raw, err := os.ReadFile(path)
-		if err != nil {
-			return err
-		}
-		fileViolations, err := scanERPProductionGoFile(fset, relSlash, raw)
-		if err != nil {
-			return fmt.Errorf("parse %s: %w", relSlash, err)
-		}
-		violations = append(violations, fileViolations...)
-		return nil
-	})
-	if err != nil {
-		t.Fatalf("walk erp/internal: %v", err)
 	}
 
 	sort.Slice(violations, func(i, j int) bool {
@@ -403,6 +425,16 @@ func TestRuntimeHygieneGateRejectsEachViolation(t *testing.T) {
 			name:     "unrecovered goroutine",
 			wantRule: "unrecovered_goroutine",
 			src:      `package p; func work() {}; func f() { go work() }`,
+		},
+		{
+			name:     "raw errgroup import",
+			wantRule: "raw_errgroup",
+			src:      `package p; import "golang.org/x/sync/errgroup"; var _ errgroup.Group`,
+		},
+		{
+			name:     "raw http.Error call",
+			wantRule: "raw_http_error",
+			src:      `package p; import "net/http"; func f(w http.ResponseWriter) { http.Error(w, "bad", http.StatusBadRequest) }`,
 		},
 	}
 

@@ -8,6 +8,8 @@ import (
 
 	"github.com/jackc/pgx/v5"
 
+	"github.com/LinearBits/linear-bits/shared/pgkit"
+
 	dbpkg "github.com/LinearBits/linear-erp/internal/platform/db"
 )
 
@@ -74,9 +76,8 @@ func removePredictions(ctx context.Context, q dbpkg.DBTX, tenantID, name string)
 	if !due {
 		return nil, errors.New("the workspace is not due to be erased")
 	}
-	// #nosec G201 -- the name comes from the database catalog and is quoted.
-	tag, err := q.Exec(ctx, fmt.Sprintf(
+	tag, err := q.Exec(ctx, pgkit.FormatSQL(
 		`DELETE FROM %[1]s WHERE ctid = ANY (ARRAY(SELECT ctid FROM %[1]s WHERE tenant_id = $1 LIMIT $2)) AND tenant_id = $1`,
-		quotedTable(name)), tenantID, eraseBatch)
+		pgkit.LiteralSQL(quotedTable(name))).SQL(), tenantID, eraseBatch)
 	return map[string]int64{name: tag.RowsAffected()}, err
 }

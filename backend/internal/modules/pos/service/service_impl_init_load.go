@@ -5,7 +5,7 @@ import (
 	"log/slog"
 	"time"
 
-	"golang.org/x/sync/errgroup"
+	"github.com/LinearBits/linear-bits/shared/safe"
 
 	"github.com/LinearBits/linear-erp/internal/modules/pos/types"
 	"github.com/LinearBits/linear-erp/internal/platform/logging"
@@ -21,20 +21,20 @@ func (s *DefaultService) loadPosInitData(
 	payload *types.PosInitPayload,
 ) error {
 	collector := &posInitCollector{payload: payload}
-	g, gctx := errgroup.WithContext(ctx)
+	g, _ := safe.NewErrGroup(ctx)
 
 	if mode.loadsEssential() {
-		g.Go(func() error { return s.loadPosProducts(gctx, resolved, query, collector) })
-		g.Go(func() error { return s.loadEntity(gctx, query, collector, posInitCategoryFetch) })
+		g.Go("pos.init.products", func(gctx context.Context) error { return s.loadPosProducts(gctx, resolved, query, collector) })
+		g.Go("pos.init.categories", func(gctx context.Context) error { return s.loadEntity(gctx, query, collector, posInitCategoryFetch) })
 		// Variants are bulk-loaded only outside paginated mode; otherwise they
 		// are fetched on-demand per product via getProductVariants.
 		if !query.paginated {
-			g.Go(func() error { return s.loadEntity(gctx, query, collector, posInitVariantFetch) })
+			g.Go("pos.init.variants", func(gctx context.Context) error { return s.loadEntity(gctx, query, collector, posInitVariantFetch) })
 		}
 	}
 	if mode.loadsSecondary() {
 		for _, fetch := range posInitSecondaryFetches {
-			g.Go(func() error { return s.loadEntity(gctx, query, collector, fetch) })
+			g.Go("pos.init."+fetch.key, func(gctx context.Context) error { return s.loadEntity(gctx, query, collector, fetch) })
 		}
 	}
 

@@ -289,6 +289,9 @@ func (r *Runtime) DescribeWorkspaceEntity(ctx context.Context, profileID, verifi
 					schema.WritableFields = append(schema.WritableFields, colName)
 				}
 			}
+			if rowsErr := rows.Err(); rowsErr != nil {
+				return nil, fmt.Errorf("read entity columns for %s: %w", def.CanonicalName, rowsErr)
+			}
 		}
 	}
 	return schema, nil

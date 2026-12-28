@@ -13,6 +13,8 @@ import (
 
 	"github.com/jackc/pgx/v5"
 
+	"github.com/LinearBits/linear-bits/shared/pgkit"
+
 	dbpkg "github.com/LinearBits/linear-erp/internal/platform/db"
 	"github.com/LinearBits/linear-erp/internal/platform/pluginkit"
 	"github.com/LinearBits/linear-erp/internal/platform/workspacedata"
@@ -143,8 +145,8 @@ func onRecord(list []personalTable, on personalTable) (string, error) {
 	entities := workspacedata.EntityNames()
 	for _, t := range list {
 		if sameEntity(entities[t.Table]) == sameEntity(on.Record) && !t.OnlyNamed && !t.OfRecords {
-			return fmt.Sprintf(`t.%s IN (SELECT t.id::text FROM %s t WHERE t.tenant_id = $1%s AND (%s))`,
-				pgx.Identifier{on.RecordColumn}.Sanitize(), t.quoted(), t.companyClause(), t.Match()), nil
+			return pgkit.FormatSQL(`t.%s IN (SELECT t.id::text FROM %s t WHERE t.tenant_id = $1%s AND (%s))`,
+				pgkit.LiteralSQL(pgx.Identifier{on.RecordColumn}.Sanitize()), pgkit.LiteralSQL(t.quoted()), pgkit.LiteralSQL(t.companyClause()), pgkit.LiteralSQL(t.Match())).SQL(), nil
 		}
 	}
 	return "", fmt.Errorf("personal data: %s hangs on %s, which nobody declares", on.Table, on.Record)
@@ -164,9 +166,9 @@ func onRecords(list []personalTable, of func(t personalTable) string) string {
 		if narrowed = of(t); narrowed == "" {
 			continue
 		}
-		conditions = append(conditions, fmt.Sprintf(
+		conditions = append(conditions, pgkit.FormatSQL(
 			`(lower(replace(t.entity_type, '_', '')) = '%s' AND t.entity_id IN (SELECT t.id::text FROM %s t WHERE t.tenant_id = $1%s AND (%s) AND (%s)))`,
-			sameEntity(entity), t.quoted(), t.companyClause(), t.Match(), narrowed))
+			pgkit.LiteralSQL(sameEntity(entity)), pgkit.LiteralSQL(t.quoted()), pgkit.LiteralSQL(t.companyClause()), pgkit.LiteralSQL(t.Match()), pgkit.LiteralSQL(narrowed)).SQL())
 	}
 	return strings.Join(conditions, " OR ")
 }

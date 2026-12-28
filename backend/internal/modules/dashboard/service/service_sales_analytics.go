@@ -7,7 +7,7 @@ import (
 	"strings"
 	"time"
 
-	"golang.org/x/sync/errgroup"
+	"github.com/LinearBits/linear-bits/shared/safe"
 
 	dashboardrepo "github.com/LinearBits/linear-erp/internal/modules/dashboard/repository"
 	"github.com/LinearBits/linear-erp/internal/modules/dashboard/types"
@@ -117,36 +117,66 @@ func (s *DefaultService) GetSalesAnalytics(ctx context.Context, req types.SalesA
 		prevFrom = from.AddDate(0, 0, -spanDays)
 	}
 
-	g, gctx := errgroup.WithContext(ctx)
+	g, _ := safe.NewErrGroup(ctx)
 	switch granularity {
 	case "hourly":
 		if hasExt {
-			g.Go(func() (err error) { out.Hourly, err = ext.HourlyRevenue(gctx, window); return err })
+			g.Go("dashboard.sales.hourly", func(gctx context.Context) (err error) { out.Hourly, err = ext.HourlyRevenue(gctx, window); return err })
 		}
-		g.Go(func() (err error) { out.Daily, err = s.metrics.DailyRevenue(gctx, window); return err })
+		g.Go("dashboard.sales.daily", func(gctx context.Context) (err error) {
+			out.Daily, err = s.metrics.DailyRevenue(gctx, window)
+			return err
+		})
 	case "weekly":
 		if hasExt {
-			g.Go(func() (err error) { out.Weekly, err = ext.WeeklyRevenue(gctx, window); return err })
+			g.Go("dashboard.sales.weekly", func(gctx context.Context) (err error) { out.Weekly, err = ext.WeeklyRevenue(gctx, window); return err })
 		}
 		if to.Sub(from) < salesAnalyticsMaxDays*24*time.Hour {
-			g.Go(func() (err error) { out.Daily, err = s.metrics.DailyRevenue(gctx, window); return err })
+			g.Go("dashboard.sales.daily", func(gctx context.Context) (err error) {
+				out.Daily, err = s.metrics.DailyRevenue(gctx, window)
+				return err
+			})
 		}
 	default:
-		g.Go(func() (err error) { out.Daily, err = s.metrics.DailyRevenue(gctx, window); return err })
+		g.Go("dashboard.sales.daily", func(gctx context.Context) (err error) {
+			out.Daily, err = s.metrics.DailyRevenue(gctx, window)
+			return err
+		})
 	}
 	if hasExt {
-		g.Go(func() (err error) { out.ByLocation, err = ext.RevenueByLocation(gctx, window); return err })
-		g.Go(func() (err error) { out.ByRegister, err = ext.RevenueByRegister(gctx, window); return err })
+		g.Go("dashboard.sales.by_location", func(gctx context.Context) (err error) {
+			out.ByLocation, err = ext.RevenueByLocation(gctx, window)
+			return err
+		})
+		g.Go("dashboard.sales.by_register", func(gctx context.Context) (err error) {
+			out.ByRegister, err = ext.RevenueByRegister(gctx, window)
+			return err
+		})
 	}
-	g.Go(func() (err error) { out.ByTender, err = s.metrics.RevenueByTender(gctx, window); return err })
-	g.Go(func() (err error) { out.ByCashier, err = s.metrics.RevenueByCashier(gctx, window); return err })
-	g.Go(func() (err error) { out.ByProduct, err = s.metrics.RevenueByProduct(gctx, window, limit); return err })
-	g.Go(func() (err error) { out.ByCategory, err = s.metrics.RevenueByCategory(gctx, window); return err })
+	g.Go("dashboard.sales.by_tender", func(gctx context.Context) (err error) {
+		out.ByTender, err = s.metrics.RevenueByTender(gctx, window)
+		return err
+	})
+	g.Go("dashboard.sales.by_cashier", func(gctx context.Context) (err error) {
+		out.ByCashier, err = s.metrics.RevenueByCashier(gctx, window)
+		return err
+	})
+	g.Go("dashboard.sales.by_product", func(gctx context.Context) (err error) {
+		out.ByProduct, err = s.metrics.RevenueByProduct(gctx, window, limit)
+		return err
+	})
+	g.Go("dashboard.sales.by_category", func(gctx context.Context) (err error) {
+		out.ByCategory, err = s.metrics.RevenueByCategory(gctx, window)
+		return err
+	})
 	if req.ComparePrevious && hasExt {
 		prevWin := window
 		prevWin.Start = prevFrom
 		prevWin.End = prevTo.AddDate(0, 0, 1)
-		g.Go(func() (err error) { prevTotals, err = ext.SalesWindowTotals(gctx, prevWin); return err })
+		g.Go("dashboard.sales.prev_totals", func(gctx context.Context) (err error) {
+			prevTotals, err = ext.SalesWindowTotals(gctx, prevWin)
+			return err
+		})
 	}
 	if err := g.Wait(); err != nil {
 		return types.SalesAnalyticsResponse{}, logging.LogInfraErrorAndReturn(ctx, "dashboard.sales_analytics.failed", "dashboard.service", "get_sales_analytics", err)

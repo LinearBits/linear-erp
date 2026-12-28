@@ -4,8 +4,12 @@ import (
 	"context"
 	"encoding/json"
 	"fmt"
+	"strconv"
 	"strings"
+
 	"time"
+
+	"github.com/LinearBits/linear-bits/shared/pgkit"
 
 	typedrepo "github.com/LinearBits/linear-erp/internal/adapters/repository/postgres"
 	"github.com/LinearBits/linear-erp/internal/platform/pagination"
@@ -291,10 +295,14 @@ func (r *PostgresEntityRepository) ListWithCursor(
 
 	fetchLimit := limit + 1
 	dataArgs := append(append([]any(nil), scopeArgs...), fetchLimit)
-	dataSQL := fmt.Sprintf(
-		`SELECT row_to_json(t) FROM (SELECT %s FROM %s %s ORDER BY id ASC LIMIT $%d) t`,
-		colList, table, whereData, len(dataArgs),
-	)
+	tbl, err := pgkit.QuoteTableRef(table)
+	if err != nil {
+		return nil, 0, 0, err
+	}
+	dataSQL := pgkit.FormatSQL(
+		`SELECT row_to_json(t) FROM (SELECT %s FROM %s %s ORDER BY id ASC LIMIT $%s) t`,
+		pgkit.LiteralSQL(colList), tbl, pgkit.LiteralSQL(whereData), pgkit.LiteralSQL(strconv.Itoa(len(dataArgs))),
+	).SQL()
 	rows, err := q.Query(ctx, dataSQL, dataArgs...)
 	if err != nil {
 		logEntityAttrFailure(ctx, eventPrefix+".query_failed", failureLocation, "query", "entity", entityKey, err)

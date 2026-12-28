@@ -5,12 +5,15 @@ import (
 	"errors"
 	"fmt"
 	"log/slog"
+	"strconv"
 	"strings"
 	"sync"
 	"time"
 
 	"github.com/jackc/pgx/v5"
 	"github.com/jackc/pgx/v5/pgconn"
+
+	"github.com/LinearBits/linear-bits/shared/pgkit"
 
 	dbpkg "github.com/LinearBits/linear-erp/internal/platform/db"
 	apperr "github.com/LinearBits/linear-erp/internal/platform/errors"
@@ -34,10 +37,10 @@ func logRetentionWarn(ctx context.Context, event string, err error) {
 const retentionDeleteBatchSize = 1000
 
 func execBatchedDelete(ctx context.Context, db dbpkg.Pool, target, whereClause string, args ...any) (int64, error) {
-	q := fmt.Sprintf(
-		"DELETE FROM %s WHERE ctid IN (SELECT ctid FROM %s WHERE %s LIMIT $%d)",
-		target, target, whereClause, len(args)+1,
-	)
+	q := pgkit.FormatSQL(
+		"DELETE FROM %[1]s WHERE ctid IN (SELECT ctid FROM %[1]s WHERE %[2]s LIMIT $%[3]s)",
+		pgkit.LiteralSQL(target), pgkit.LiteralSQL(whereClause), pgkit.LiteralSQL(strconv.Itoa(len(args)+1)),
+	).SQL()
 	batchArgs := append(append([]any(nil), args...), retentionDeleteBatchSize)
 	var total int64
 	for {

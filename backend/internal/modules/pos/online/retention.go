@@ -20,11 +20,10 @@ const (
 // which keeps it on the tills' list until somebody gives it back. ctx reads
 // across tenants: it is the retention job's.
 func ForgetGuests(ctx context.Context, pool db.Pool) error {
-	for {
-		tag, err := pool.Exec(ctx, fmt.Sprintf(`WITH old AS (
-				SELECT id FROM online_orders WHERE (finished_at < now() - interval '%[1]d days' AND phone <> '')
-					OR (finished_at IS NULL AND updated_at < now() - interval '%[1]d days')
-				ORDER BY created_at LIMIT %[2]d FOR UPDATE SKIP LOCKED
+	const forgetGuestsSQL = `WITH old AS (
+				SELECT id FROM online_orders WHERE (finished_at < now() - make_interval(days => $1) AND phone <> '')
+					OR (finished_at IS NULL AND updated_at < now() - make_interval(days => $1))
+				ORDER BY created_at LIMIT $2 FOR UPDATE SKIP LOCKED
 			), forgotten AS (
 				UPDATE online_orders o SET
 					status = CASE WHEN o.finished_at IS NULL THEN 'cancelled' ELSE o.status END,
@@ -39,7 +38,9 @@ func ForgetGuests(ctx context.Context, pool db.Pool) error {
 				UPDATE pos_kitchen_tickets t SET notes = '' FROM forgotten f
 				WHERE t.tenant_id = f.tenant_id AND t.company_id = f.company_id AND t.id = f.kitchen_ticket_id
 			)
-			SELECT 1 FROM forgotten`, contactDays, forgetBatch))
+			SELECT 1 FROM forgotten`
+	for {
+		tag, err := pool.Exec(ctx, forgetGuestsSQL, contactDays, forgetBatch)
 		if err != nil {
 			return fmt.Errorf("empty the contact details of old online orders: %w", err)
 		}

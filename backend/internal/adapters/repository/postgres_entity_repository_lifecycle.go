@@ -9,6 +9,8 @@ import (
 
 	"github.com/jackc/pgx/v5"
 
+	"github.com/LinearBits/linear-bits/shared/pgkit"
+
 	"github.com/LinearBits/linear-erp/internal/platform/entitypolicy"
 	apperr "github.com/LinearBits/linear-erp/internal/platform/errors"
 	"github.com/LinearBits/linear-erp/internal/platform/refguard"
@@ -58,13 +60,16 @@ func (r *PostgresEntityRepository) Archive(
 		args = append(args, reason)
 		sets = append(sets, fmt.Sprintf("archive_reason = $%d", len(args)))
 	}
-	sql := fmt.Sprintf(
-		"UPDATE %s SET %s WHERE %s RETURNING row_to_json(%s.*)",
-		table,
-		strings.Join(sets, ", "),
-		where,
-		table,
-	)
+	tbl, err := pgkit.QuoteTableRef(table)
+	if err != nil {
+		return nil, err
+	}
+	sql := pgkit.FormatSQL(
+		"UPDATE %[1]s SET %[2]s WHERE %[3]s RETURNING row_to_json(%[1]s.*)",
+		tbl,
+		pgkit.LiteralSQL(strings.Join(sets, ", ")),
+		pgkit.LiteralSQL(where),
+	).SQL()
 	out, err := scanSingleEntityRowJSON(entityKey, r.querier(ctx).QueryRow(ctx, sql, args...))
 	if err != nil {
 		if errors.Is(err, pgx.ErrNoRows) {
@@ -104,13 +109,16 @@ func (r *PostgresEntityRepository) Restore(ctx context.Context, entity string, i
 			sets = append(sets, column+" = NULL")
 		}
 	}
-	sql := fmt.Sprintf(
-		"UPDATE %s SET %s WHERE %s RETURNING row_to_json(%s.*)",
-		table,
-		strings.Join(sets, ", "),
-		where,
-		table,
-	)
+	tbl, err := pgkit.QuoteTableRef(table)
+	if err != nil {
+		return nil, err
+	}
+	sql := pgkit.FormatSQL(
+		"UPDATE %[1]s SET %[2]s WHERE %[3]s RETURNING row_to_json(%[1]s.*)",
+		tbl,
+		pgkit.LiteralSQL(strings.Join(sets, ", ")),
+		pgkit.LiteralSQL(where),
+	).SQL()
 	out, err := scanSingleEntityRowJSON(entityKey, r.querier(ctx).QueryRow(ctx, sql, args...))
 	if err != nil {
 		if errors.Is(err, pgx.ErrNoRows) {
@@ -165,13 +173,16 @@ func (r *PostgresEntityRepository) Void(
 		args = append(args, reason)
 		sets = append(sets, fmt.Sprintf("void_reason = $%d", len(args)))
 	}
-	sql := fmt.Sprintf(
-		"UPDATE %s SET %s WHERE %s RETURNING row_to_json(%s.*)",
-		table,
-		strings.Join(sets, ", "),
-		where,
-		table,
-	)
+	tbl, err := pgkit.QuoteTableRef(table)
+	if err != nil {
+		return nil, err
+	}
+	sql := pgkit.FormatSQL(
+		"UPDATE %[1]s SET %[2]s WHERE %[3]s RETURNING row_to_json(%[1]s.*)",
+		tbl,
+		pgkit.LiteralSQL(strings.Join(sets, ", ")),
+		pgkit.LiteralSQL(where),
+	).SQL()
 	out, err := scanSingleEntityRowJSON(entityKey, r.querier(ctx).QueryRow(ctx, sql, args...))
 	if err != nil {
 		if errors.Is(err, pgx.ErrNoRows) {
@@ -207,7 +218,11 @@ func (r *PostgresEntityRepository) HardDelete(ctx context.Context, entity string
 	if err := refguard.Default().BeforeHardDelete(ctx, r.querier(ctx), table, id); err != nil {
 		return false, err
 	}
-	sql := fmt.Sprintf("DELETE FROM %s WHERE %s", table, where)
+	tbl, err := pgkit.QuoteTableRef(table)
+	if err != nil {
+		return false, err
+	}
+	sql := pgkit.FormatSQL("DELETE FROM %s WHERE %s", tbl, pgkit.LiteralSQL(where)).SQL()
 	tag, err := r.querier(ctx).Exec(ctx, sql, args...)
 	if err != nil {
 		logEntityAttrFailure(ctx, "db.entity.hard_delete.failed", "repository.PostgresEntityRepository.HardDelete", "exec", "entity", entityKey, err)

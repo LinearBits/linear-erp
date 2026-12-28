@@ -105,8 +105,8 @@ func TestSetPublishedRevisionResourceMatrix(t *testing.T) {
 		{ResourceFeatureFlagBundle, "platform", "UPDATE platform_feature_flag_bundles"},
 		{ResourcePluginSettings, "settings-1", "UPDATE tenant_plugin_settings"},
 		{ResourceWorkflow, "wf-1", "UPDATE target_workflow"},
-		{ResourceTemplate, "tpl-1", "UPDATE templates"},
-		{ResourceDecisionTable, "dt-1", "UPDATE decision_tables"},
+		{ResourceTemplate, "tpl-1", `UPDATE "templates"`},
+		{ResourceDecisionTable, "dt-1", `UPDATE "decision_tables"`},
 	}
 	for _, tc := range cases {
 		t.Run(tc.resourceType+"/"+tc.resourceID, func(t *testing.T) {
