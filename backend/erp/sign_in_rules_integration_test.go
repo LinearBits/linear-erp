@@ -134,8 +134,8 @@ func TestWorkspaceSignInRules(t *testing.T) {
 
 	t.Run("only accepted methods open the workspace", func(t *testing.T) {
 		c.save(owner, `{"allowed_methods":["google"]}`)
-		refused := open(byPassword, http.StatusForbidden)["error"].(map[string]any)
-		require.Contains(t, refused["message"], "opens only for people who signed in with Google")
+		refused := open(byPassword, http.StatusForbidden)
+		require.Contains(t, refused["detail"], "opens only for people who signed in with Google")
 		require.Equal(t, map[string]any{"sign_in_again": "method", "accepted_methods": []any{"google"}}, refused["details"])
 		open(unsaid, http.StatusForbidden)
 		open(byGoogle, http.StatusOK)
@@ -284,8 +284,8 @@ func TestWorkspaceSignInRules(t *testing.T) {
 
 	t.Run("a sign-in counts for as long as the workspace says", func(t *testing.T) {
 		c.save(owner, `{"allowed_methods":[],"max_session_hours":2}`)
-		refused := open(byPassword, http.StatusForbidden)["error"].(map[string]any)
-		require.Contains(t, refused["message"], "sign in again every 2 hours")
+		refused := open(byPassword, http.StatusForbidden)
+		require.Contains(t, refused["detail"], "sign in again every 2 hours")
 		require.Equal(t, map[string]any{"sign_in_again": "age", "max_session_hours": 2.0}, refused["details"])
 		fresh := byPassword
 		fresh.ago = time.Minute

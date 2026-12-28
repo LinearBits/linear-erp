@@ -48,6 +48,9 @@ func openIntegrationRuntimeOn(ctx context.Context, t *testing.T, pool *pgxpool.P
 		OwnerDatabaseURL: dsn,
 		AllowedOrigins:   []string{testOrigin},
 		SharedDBPool:     pool,
+		SignInMethods: func() []string {
+			return []string{"password", "google", "github", "phone", "wallet"}
+		},
 		PadSessionResolver: func(_ context.Context, r *http.Request) (*PadIdentity, int, string) {
 			email := strings.TrimSpace(r.Header.Get("X-Test-Pad-Email"))
 			if email == "" {
