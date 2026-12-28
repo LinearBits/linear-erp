@@ -1,9 +1,10 @@
 package service
 
 import (
-	"github.com/LinearBits/linear-erp/internal/pkg/possettings"
 	"testing"
 	"time"
+
+	"github.com/LinearBits/linear-erp/internal/pkg/possettings"
 
 	"github.com/LinearBits/linear-erp/internal/platform/plugincaps"
 	"github.com/LinearBits/linear-erp/internal/testutil"

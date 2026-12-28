@@ -2,6 +2,7 @@ package erp
 
 import (
 	"github.com/LinearBits/linear-bits/shared/erpcontract"
+
 	"github.com/LinearBits/linear-erp/internal/platform/config"
 )
 

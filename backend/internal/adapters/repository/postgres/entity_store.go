@@ -8,6 +8,7 @@ import (
 	"strings"
 
 	"github.com/LinearBits/linear-bits/shared/pgkit"
+
 	"github.com/LinearBits/linear-erp/internal/pkg/entityid"
 	"github.com/LinearBits/linear-erp/internal/platform/db"
 	"github.com/LinearBits/linear-erp/internal/platform/store"

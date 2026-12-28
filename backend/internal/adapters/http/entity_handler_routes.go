@@ -186,7 +186,7 @@ func logPlatformAdminAccess(ctx context.Context, entity string, action string) {
 		logging.InfraEvent(
 			ctx, slog.LevelInfo, "authz.platform_admin.impersonated_access",
 			slog.String("entity", entity),
-			slog.String("action", string(action)),
+			slog.String("action", action),
 			slog.String("tenant_id", scope.TenantID),
 			slog.String("admin_id", scope.ImpersonatorID),
 		)
@@ -198,7 +198,7 @@ func logPlatformAdminAccess(ctx context.Context, entity string, action string) {
 		logging.InfraEvent(
 			ctx, platformAdminUnscopedAccessLevel(entity, action), "authz.platform_admin.unscoped_access",
 			slog.String("entity", entity),
-			slog.String("action", string(action)),
+			slog.String("action", action),
 			slog.String("user_id", strings.TrimSpace(scope.UserID)),
 		)
 	}

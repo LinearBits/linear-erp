@@ -3,6 +3,8 @@ package workflow
 // supplyTemplateTextsAr is the Arabic of the templates of
 // the stock room, the buyers and the suppliers; a text they share with an earlier
 // template is in builtinTemplateTextsAr.
+//
+//nolint:gosec // G101: Arabic template translations, not credentials.
 var supplyTemplateTextsAr = map[string]string{
 	"When a product runs low, ask [[approver]] whether to buy more; a yes writes the purchase request for the suggested quantity, needed within [[days]]. A buyer still places the order.": "عند انخفاض مخزون منتج يُسأل [[approver]] هل نشتري المزيد؛ وعند الموافقة يُكتب طلب شراء بالكمية المقترحة، مطلوب خلال [[days]]. ويبقى إصدار أمر الشراء لمسؤول المشتريات.",
 	"Is there a suggested quantity?":                            "هل توجد كمية مقترحة؟",

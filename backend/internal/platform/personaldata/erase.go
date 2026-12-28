@@ -11,6 +11,8 @@ import (
 
 	"github.com/jackc/pgx/v5"
 
+	"github.com/LinearBits/linear-bits/shared/pgkit"
+
 	dbpkg "github.com/LinearBits/linear-erp/internal/platform/db"
 	apperr "github.com/LinearBits/linear-erp/internal/platform/errors"
 	"github.com/LinearBits/linear-erp/internal/platform/logging"
@@ -190,17 +192,15 @@ func (s *Service) change(ctx context.Context, t personalTable, ids []string, nam
 	if len(c.sets) == 0 {
 		return nil, nil
 	}
-	// #nosec G201 -- declared by the module that owns the table; names are quoted.
-	if _, err := s.querier(ctx).Exec(ctx, fmt.Sprintf(`UPDATE %s t SET %s WHERE t.tenant_id = $1 AND t.id::text = ANY ($2)`,
-		t.quoted(), strings.Join(c.sets, ", ")), append([]any{scope(ctx), ids}, c.args...)...); err != nil {
+	if _, err := s.querier(ctx).Exec(ctx, pgkit.FormatSQL(`UPDATE %s t SET %s WHERE t.tenant_id = $1 AND t.id::text = ANY ($2)`,
+		pgkit.LiteralSQL(t.quoted()), pgkit.LiteralSQL(strings.Join(c.sets, ", "))).SQL(), append([]any{scope(ctx), ids}, c.args...)...); err != nil {
 		return nil, fmt.Errorf("erase %s: %w", t.Table, err)
 	}
 	out := []pendingRedaction{{ids: ids, fields: c.fields, called: called}}
 	if len(t.RecordHistory) == 0 {
 		return out, nil
 	}
-	// #nosec G201 -- declared by the module that owns the table; names are quoted.
-	rows, err := s.querier(ctx).Query(ctx, fmt.Sprintf(`SELECT DISTINCT t.entity_id FROM %s t WHERE t.tenant_id = $1 AND t.id::text = ANY ($2)`, t.quoted()), scope(ctx), ids)
+	rows, err := s.querier(ctx).Query(ctx, pgkit.FormatSQL(`SELECT DISTINCT t.entity_id FROM %s t WHERE t.tenant_id = $1 AND t.id::text = ANY ($2)`, pgkit.LiteralSQL(t.quoted())).SQL(), scope(ctx), ids)
 	if err != nil {
 		return nil, err
 	}

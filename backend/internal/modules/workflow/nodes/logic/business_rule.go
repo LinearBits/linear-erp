@@ -39,6 +39,7 @@ func (BusinessRuleNode) Execute(nc nodes.NodeContext) (nodes.NodeResult, error) 
 	}
 	input, err := nodes.ObjectInput(nc.Inputs["input"], "input")
 	if err != nil {
+		//nolint:nilerr // workflow node contract reports failure in NodeResult.Error
 		return nodes.NodeResult{Error: err.Error()}, nil
 	}
 	if len(input) == 0 {

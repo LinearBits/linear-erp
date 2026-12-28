@@ -81,6 +81,11 @@ The host's own parts are not covered: the Learn API's rate limits count per proc
 | Setting | Default | Effect |
 | --- | --- | --- |
 | `ERP_MAX_OWNED_WORKSPACES` | `5` | Company workspaces one person may own. |
+| `PORT` / `HTTP_PORT` | `8081` | Standalone listen port. `HTTP_PORT` takes precedence over `PORT` when both are set. |
+| `HTTP_TRUSTED_PROXY_COUNT` | `0` | Number of trusted rightmost `X-Forwarded-For` proxy hops when standalone. |
+| `ERROR_TYPE_BASE_URL` | `https://errors.example.com/` (standalone) / host-managed (embedded) | Prefix for RFC 7807 `type` URIs. Empty leaves Core's base URL unchanged when embedded. |
+| `CORE_API_URL` / `CORE_PLATFORM_URL` | unset | Core Platform private-network origin (`CORE_API_URL` takes precedence). When set together with `INTERNAL_SERVICE_JWT_SECRET`, standalone `erp-server` wires `erp.OpenStandalone` for Core cookie session resolution and domain-event forwarding alongside local JWT auth. |
+| `INTERNAL_SERVICE_JWT_SECRET` | unset | Shared HS256 secret (min 16 bytes) matching Core Platform for `/api/internal/v1/*` service tokens. |
 | `ERP_API_DOCS_ENABLED` | `false` | Serves `/docs` and `/openapi.json` on the host. `API_DOCS_ENABLED` does the same on the host and the standalone server. |
 | `POS_DEVICE_TTL_DAYS` | `30` | How long a paired till stays paired. |
 | `POS_NETWORK_PRINTER` | off (Docker shop: `true`) | Lets a till print through this server to a receipt or kitchen printer on its private network, ports 9100 to 9109. Turn it on only when the server runs inside the shop. |

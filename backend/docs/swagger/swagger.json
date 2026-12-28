@@ -26285,52 +26285,50 @@
       "ErrorEnvelope": {
         "type": "object",
         "required": [
-          "error"
+          "type",
+          "title",
+          "status",
+          "detail",
+          "error",
+          "code"
         ],
         "properties": {
+          "type": {
+            "type": "string",
+            "format": "uri-reference"
+          },
+          "title": {
+            "type": "string"
+          },
+          "status": {
+            "type": "integer"
+          },
+          "detail": {
+            "type": "string"
+          },
           "error": {
+            "type": "string"
+          },
+          "code": {
+            "type": "string"
+          },
+          "reason": {
+            "type": "string"
+          },
+          "error_code": {
+            "type": "integer"
+          },
+          "request_id": {
+            "type": "string"
+          },
+          "trace_id": {
+            "type": "string"
+          },
+          "fields": {
             "type": "object",
-            "required": [
-              "type",
-              "title",
-              "status",
-              "detail",
-              "code",
-              "message",
-              "error_code"
-            ],
-            "properties": {
-              "type": {
-                "type": "string",
-                "format": "uri-reference"
-              },
-              "title": {
-                "type": "string"
-              },
-              "status": {
-                "type": "integer"
-              },
-              "detail": {
-                "type": "string"
-              },
-              "code": {
-                "type": "string"
-              },
-              "message": {
-                "type": "string"
-              },
-              "error_code": {
-                "type": "integer"
-              },
-              "request_id": {
-                "type": "string"
-              },
-              "trace_id": {
-                "type": "string"
-              },
-              "details": {}
-            }
-          }
+            "additionalProperties": true
+          },
+          "details": {}
         }
       },
       "ProbeResponse": {

@@ -12,6 +12,7 @@ import (
 func validateDecisionTableLogicKeys(seedDataDir, profile string) error {
 	keys, err := loadManifestLogicKeys(seedDataDir)
 	if err != nil || len(keys) == 0 {
+		//nolint:nilerr // skip optional manifest validation when absent
 		return nil
 	}
 	keySet := make(map[string]struct{}, len(keys))
@@ -50,6 +51,7 @@ func validateDecisionTableLogicKeys(seedDataDir, profile string) error {
 func validateWorkflowLogicKeys(seedDataDir, profile string) error {
 	keys, err := loadManifestLogicKeys(seedDataDir)
 	if err != nil || len(keys) == 0 {
+		//nolint:nilerr // skip optional manifest validation when absent
 		return nil
 	}
 	keySet := make(map[string]struct{}, len(keys))
@@ -89,6 +91,7 @@ func validateWorkflowLogicKeys(seedDataDir, profile string) error {
 func validateTenantLogicTemplates(seedDataDir, profile string) error {
 	keys, err := loadManifestLogicKeys(seedDataDir)
 	if err != nil || len(keys) == 0 {
+		//nolint:nilerr // skip optional manifest validation when absent
 		return nil
 	}
 	keySet := make(map[string]struct{}, len(keys))
@@ -130,6 +133,7 @@ func validateTenantLogicTemplates(seedDataDir, profile string) error {
 
 func validatePlatformWorkflowTemplates(seedDataDir, profile string) error {
 	path := filepath.Join(seedDataDir, profile, "platform", "platform_workflow_templates.json")
+	//nolint:gosec // G703: local seed validation file read.
 	raw, err := os.ReadFile(path) // #nosec G304 -- dev seed path
 	if err != nil {
 		if os.IsNotExist(err) {
@@ -173,6 +177,7 @@ func validatePlatformWorkflowTemplates(seedDataDir, profile string) error {
 
 func validateTenantWorkflowTemplates(seedDataDir, profile string) error {
 	platformPath := filepath.Join(seedDataDir, profile, "platform", "platform_workflow_templates.json")
+	//nolint:gosec // G703: local seed validation platform file read.
 	platformRaw, err := os.ReadFile(platformPath) // #nosec G304 -- dev seed path
 	if err != nil {
 		if os.IsNotExist(err) {
@@ -264,6 +269,7 @@ func findManifestJSON(seedDataDir string) string {
 		filepath.Join(seedDataDir, "manifests", "logic-workflow-stub-manifest.json"),
 	}
 	for _, p := range candidates {
+		//nolint:gosec // G703: local seed validation path check.
 		if _, err := os.Stat(p); err == nil {
 			return p
 		}

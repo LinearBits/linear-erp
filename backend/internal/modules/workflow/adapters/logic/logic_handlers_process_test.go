@@ -109,14 +109,13 @@ func TestSignalLogicProcess_RejectsBodiesThatAreNotASignalRequest(t *testing.T) 
 			if len(svc.signals) != 0 {
 				t.Fatalf("the run was signalled with %+v", svc.signals)
 			}
-			errBody, _ := body["error"].(map[string]any)
-			if errBody["code"] != string(apperr.CodeBadRequest) {
+			if body["code"] != string(apperr.CodeBadRequest) {
 				t.Fatalf("error = %v, want a typed bad_request", body)
 			}
 			if tc.unknownFields != nil {
-				details, _ := errBody["details"].(map[string]any)
+				details, _ := body["details"].(map[string]any)
 				if !reflect.DeepEqual(details["unknownFields"], tc.unknownFields) {
-					t.Fatalf("error details = %v, want unknownFields %v", errBody["details"], tc.unknownFields)
+					t.Fatalf("error details = %v, want unknownFields %v", body["details"], tc.unknownFields)
 				}
 			}
 		})
@@ -166,17 +165,15 @@ func TestProcessHandlers_ReportInvalidRunStateAsConflict(t *testing.T) {
 	h := processHTTP(svc)
 
 	status, body := serveProcess(t, http.MethodPost, signalRoute, signalTarget, `{"signalName":"session.recount"}`, h.SignalLogicProcess)
-	errBody, _ := body["error"].(map[string]any)
-	details, _ := errBody["details"].(map[string]any)
-	if status != http.StatusConflict || errBody["code"] != string(apperr.CodeConflict) ||
+	details, _ := body["details"].(map[string]any)
+	if status != http.StatusConflict || body["code"] != string(apperr.CodeConflict) ||
 		details["waitSignalName"] != "approval.decision" || details["waitNodeId"] != "wait" {
 		t.Fatalf("signal: status=%d body=%v, want 409 naming the awaited step and signal", status, body)
 	}
 
 	status, body = serveProcess(t, http.MethodPost, "/tenants/{tenantId}/logic-processes/{runId}/cancel",
 		"/tenants/tenant-1/logic-processes/run-1/cancel", "", h.CancelLogicProcess)
-	errBody, _ = body["error"].(map[string]any)
-	if status != http.StatusConflict || errBody["code"] != string(apperr.CodeConflict) {
+	if status != http.StatusConflict || body["code"] != string(apperr.CodeConflict) {
 		t.Fatalf("cancel: status=%d body=%v, want 409", status, body)
 	}
 }

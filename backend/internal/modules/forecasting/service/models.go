@@ -216,16 +216,17 @@ func fitCroston(history []float64, alpha float64) modelFit {
 	n := len(history)
 	fitted := make([]float64, n)
 	first := -1
+	firstVal := 0.0
 	for t, v := range history {
 		if v > 0 {
-			first = t
+			first, firstVal = t, v
 			break
 		}
 	}
-	if first < 0 {
+	if first < 0 || first >= len(history) {
 		return modelFit{fitted: fitted, warmup: n, ahead: func(int) float64 { return 0 }}
 	}
-	size, gap := history[first], 0.0
+	size, gap := firstVal, 0.0
 	rate := func() float64 { return (1 - alpha/2) * size / gap }
 	sinceDemand, warmup := 0, n
 	for t := first + 1; t < n; t++ {

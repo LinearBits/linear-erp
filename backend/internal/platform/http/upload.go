@@ -53,6 +53,7 @@ type Upload struct {
 // Close removes the temporary file.
 func (u *Upload) Close() {
 	_ = u.File.Close()
+	//nolint:gosec // G703: removing server-created temp upload file.
 	_ = os.Remove(u.File.Name())
 }
 

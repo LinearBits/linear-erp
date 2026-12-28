@@ -166,7 +166,7 @@ func (h *AuthHandler) handleLoginError(
 		w.Header().Set("Retry-After", fmt.Sprintf("%.0f", lockErr.RetryAfter.Seconds()))
 		// Retry-After is not readable cross-origin; the login page's
 		// countdown reads the wait from the error details.
-		platformhttp.RespondError(w, r, apperr.RateLimited(err.Error()).WithDetails(map[string]any{
+		platformhttp.RespondError(w, r, apperr.RateLimited("Account temporarily locked due to too many failed attempts").WithDetails(map[string]any{
 			"retry_after_seconds": int(lockErr.RetryAfter.Seconds()),
 		}))
 		return

@@ -33,6 +33,8 @@ var platformLogicTemplateNamespace = uuid.MustParse("7839a2ba-78c6-5708-9aff-24a
 // seededPlatformLogicTemplateIDs are the ids the retired seed gave the
 // platform rows. Tenant templates (source_platform_template_id) and platform
 // revisions reference them, so the rows keep them.
+//
+//nolint:gosec // G101: template ID map, not credentials.
 var seededPlatformLogicTemplateIDs = map[string]string{
 	"pricing.resolve":             "dde048ea-d677-5d86-969c-1eeceeeb6f98",
 	"promotions.stack_policy":     "4dbe8d0d-8e13-5691-b797-98215bce1692",

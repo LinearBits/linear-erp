@@ -3,6 +3,7 @@ package nodes
 import (
 	"context"
 	"encoding/json"
+	"errors"
 	"math"
 	"reflect"
 	"testing"
@@ -284,7 +285,7 @@ func TestProgressStopsWhenTheContextIsCancelled(t *testing.T) {
 			break
 		}
 	}
-	if err != context.Canceled {
+	if !errors.Is(err, context.Canceled) {
 		t.Fatalf("Step after cancellation = %v, want context.Canceled", err)
 	}
 	// Nodes run directly, outside the executor, have no context.

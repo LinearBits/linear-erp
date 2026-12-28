@@ -2,6 +2,7 @@ package workflow
 
 import (
 	"context"
+	"errors"
 	"slices"
 	"testing"
 
@@ -273,7 +274,7 @@ func TestGetTemplate_UnknownGalleryIDIsNotFound(t *testing.T) {
 	svc.templates = workflowservice.NewTemplateService(svc.repo, func(string) string { return "" }, nil)
 	ctx := tenant.WithScope(context.Background(), tenant.Scope{TenantID: "11111111-1111-1111-1111-111111111111", CompanyID: "c1"})
 	for _, id := range []string{"platform-wf:missing", "tenant-wf:missing"} {
-		if _, err := svc.GetTemplate(ctx, id); err != errNotFound {
+		if _, err := svc.GetTemplate(ctx, id); !errors.Is(err, errNotFound) {
 			t.Fatalf("GetTemplate(%q) error = %v, want not found", id, err)
 		}
 	}

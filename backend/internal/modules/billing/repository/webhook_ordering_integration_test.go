@@ -34,7 +34,7 @@ func TestStripeUpsertOrdering_Integration(t *testing.T) {
 		_, _ = pool.Exec(c, `DELETE FROM stripe_subscriptions WHERE stripe_subscription_id = $1`, subID)
 		_, _ = pool.Exec(c, `DELETE FROM stripe_invoices WHERE stripe_invoice_id = $1`, invID)
 		_, _ = pool.Exec(c, `DELETE FROM stripe_payment_methods WHERE stripe_payment_method_id IN ($1, $2)`, pmID, detachedFirstID)
-		_, _ = pool.Exec(c, `DELETE FROM billing.stripe_webhook_events WHERE event_id = $1`, evtID)
+		_, _ = pool.Exec(c, `DELETE FROM stripe_webhook_events WHERE event_id = $1`, evtID)
 	})
 
 	t0 := time.Now().Truncate(time.Second)

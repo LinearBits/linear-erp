@@ -207,7 +207,7 @@ func TestLifecycle_UnknownOrUnpublishedRule(t *testing.T) {
 	fake := newRuleFake(t)
 	s := fake.service()
 
-	if _, err := s.ExecuteLogic(authorCtx(), "no.such.rule", ExecuteLogicRequest{RequirePublished: true}); err != errRuleNotFound {
+	if _, err := s.ExecuteLogic(authorCtx(), "no.such.rule", ExecuteLogicRequest{RequirePublished: true}); !errors.Is(err, errRuleNotFound) {
 		t.Fatalf("unknown key: want not found, got %v", err)
 	}
 	// A catalog rule with neither a company revision nor a template.
@@ -781,7 +781,7 @@ func TestRestoreDraft_RejectsARevisionOfAnotherCompanyOrRule(t *testing.T) {
 	if _, err := s.RestoreDraft(userCtx(otherCompany, "intruder"), creditCheck, revisionID); !apperr.IsNotFound(err) {
 		t.Fatalf("a revision of another company must be not found, got %v", err)
 	}
-	if _, err := s.RestoreDraft(authorCtx(), "pos.return.policy", revisionID); err != errRuleNotFound {
+	if _, err := s.RestoreDraft(authorCtx(), "pos.return.policy", revisionID); !errors.Is(err, errRuleNotFound) {
 		t.Fatalf("a revision of another rule must be not found, got %v", err)
 	}
 	other, err := s.EditorBundle(userCtx(otherCompany, "intruder"), creditCheck)

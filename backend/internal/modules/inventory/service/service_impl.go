@@ -209,7 +209,7 @@ func NewService(deps pluginkit.ServiceDeps) Service {
 
 	svc = &DefaultService{
 		deps:             deps,
-		CompositeService: (*crud.CompositeService)(cs),
+		CompositeService: cs,
 		warehouses:       crud.NewBaseService[types.Warehouse](warehouseCS),
 		stockLevels:      crud.NewBaseService[types.StockLevel](stockLevelCS),
 		movements:        crud.NewBaseService[types.StockMovement](movementCS),

@@ -189,6 +189,7 @@ func (r templateRunRules) RunBusinessRule(ctx context.Context, ruleKey string, i
 	bundle := embeddedLogicBundle(ruleKey)
 	out, err := r.svc.evaluateGoldenFixtureInput(ctx, ruleKey, bundle, input)
 	if err != nil {
+		//nolint:nilerr // rule runner contract reports failure in BusinessRuleDecision.Error
 		return nodes.BusinessRuleDecision{Error: err.Error()}, nil
 	}
 	return nodes.BusinessRuleDecision{Output: out, Source: "platform"}, nil

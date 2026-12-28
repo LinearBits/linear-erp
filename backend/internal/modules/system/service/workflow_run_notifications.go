@@ -3,8 +3,9 @@ package service
 import (
 	"context"
 	"fmt"
-	"github.com/LinearBits/linear-erp/internal/platform/notifycopy"
 	"strings"
+
+	"github.com/LinearBits/linear-erp/internal/platform/notifycopy"
 
 	"slices"
 

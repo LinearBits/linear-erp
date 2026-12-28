@@ -28,6 +28,7 @@ var celExpressionType = nodes.NodeType{
 func (CELExpressionNode) Execute(nc nodes.NodeContext) (nodes.NodeResult, error) {
 	input, err := nodes.ObjectInput(nc.Inputs["input"], "input")
 	if err != nil {
+		//nolint:nilerr // workflow node contract reports failure in NodeResult.Error
 		return nodes.NodeResult{Error: err.Error()}, nil
 	}
 	if len(input) == 0 {
@@ -50,6 +51,7 @@ func (CELExpressionNode) Execute(nc nodes.NodeContext) (nodes.NodeResult, error)
 
 	result, err := plogic.EvalRecord(nc.Ctx, expr, input)
 	if err != nil {
+		//nolint:nilerr // workflow node contract reports failure in NodeResult.Error
 		return nodes.NodeResult{Error: err.Error()}, nil
 	}
 	return nodes.NodeResult{Outputs: map[string]any{"output": result}}, nil

@@ -5,287 +5,186 @@ import (
 	"encoding/json"
 	"log/slog"
 	"strings"
+
+	sharedlogging "github.com/LinearBits/linear-bits/shared/logging"
 )
 
-// LogExtras holds mutable request-scoped fields for log enrichment (e.g. entity/action for entity REST handlers).
-// Handlers mutate it via SetRequestLogTarget; the request logger reads it in its defer.
-type LogExtras struct {
-	Entity         string
-	Action         string
-	TenantID       string
-	CompanyID      string
-	UserID         string
-	ResourceID     string
-	IdempotencyKey string
-}
+// LogExtras aliases shared/logging.LogExtras so standalone and embedded modes
+// share identical request-scoped log enrichment storage.
+type LogExtras = sharedlogging.LogExtras
 
-// Context setters
+// Context setters (delegated to shared/logging for unified context keys across
+// Core Platform, Learn, ERP, and Jobs).
 
 func WithRequestID(ctx context.Context, id string) context.Context {
-	return context.WithValue(ctx, requestIDKey, id)
+	return sharedlogging.WithRequestID(ctx, id)
 }
 
 func WithTraceID(ctx context.Context, id string) context.Context {
-	return context.WithValue(ctx, traceIDKey, id)
+	return sharedlogging.WithTraceID(ctx, id)
 }
 
-const (
-	maxTraceStateContextLen = 512
-	maxTraceStateLogLen     = 256
-)
+const maxTraceStateLogLen = 256
 
 // WithTraceState stores the W3C tracestate header value (trimmed, capped) for log correlation.
 func WithTraceState(ctx context.Context, state string) context.Context {
-	state = strings.TrimSpace(state)
-	if state == "" {
-		return ctx
-	}
-	if len(state) > maxTraceStateContextLen {
-		state = state[:maxTraceStateContextLen] + "...[truncated]"
-	}
-	return context.WithValue(ctx, traceStateKey, state)
+	return sharedlogging.WithTraceState(ctx, state)
 }
 
 func WithTenantID(ctx context.Context, id string) context.Context {
-	return context.WithValue(ctx, tenantIDKey, id)
+	return sharedlogging.WithTenantID(ctx, id)
 }
 
 func WithCompanyID(ctx context.Context, id string) context.Context {
-	return context.WithValue(ctx, companyIDKey, id)
+	return sharedlogging.WithCompanyID(ctx, id)
 }
 
 func WithUserID(ctx context.Context, id string) context.Context {
-	return context.WithValue(ctx, userIDKey, id)
+	return sharedlogging.WithUserID(ctx, id)
 }
 
 func WithModule(ctx context.Context, module string) context.Context {
-	return context.WithValue(ctx, moduleKey, module)
+	return sharedlogging.WithModule(ctx, module)
 }
 
 func WithOperationName(ctx context.Context, op string) context.Context {
-	return context.WithValue(ctx, operationKey, op)
+	return sharedlogging.WithOperationName(ctx, op)
 }
 
 func WithRequestPhase(ctx context.Context, phase string) context.Context {
-	return context.WithValue(ctx, phaseKey, phase)
+	return sharedlogging.WithRequestPhase(ctx, phase)
 }
 
 func WithImpersonator(ctx context.Context, id, role string) context.Context {
-	if id != "" {
-		ctx = context.WithValue(ctx, impersonatorIDKey, id)
-	}
-	if role != "" {
-		ctx = context.WithValue(ctx, impersonatorRoleKey, role)
-	}
-	return ctx
+	return sharedlogging.WithImpersonator(ctx, id, role)
 }
 
 func WithImpersonationReason(ctx context.Context, reason string) context.Context {
-	if reason != "" {
-		ctx = context.WithValue(ctx, impersonationReasonKey, reason)
-	}
-	return ctx
+	return sharedlogging.WithImpersonationReason(ctx, reason)
 }
 
 // WithOperation sets both module and operation on the context in one call.
 func WithOperation(ctx context.Context, module, operation string) context.Context {
-	ctx = WithModule(ctx, module)
-	ctx = WithOperationName(ctx, operation)
-	return ctx
+	return sharedlogging.WithOperation(ctx, module, operation)
 }
 
 // RootContext returns a background context with module and operation set for
 // logs that are not tied to an HTTP request (startup, jobs, infra init).
 func RootContext(module, operation string) context.Context {
-	return WithOperation(context.Background(), module, operation)
+	return sharedlogging.RootContext(module, operation)
 }
 
 // DetachedOperationContext creates a new background-rooted context for work
 // that must outlive the original request while preserving correlation and
 // audit metadata from src when present.
 func DetachedOperationContext(src context.Context, module, operation string) context.Context {
-	ctx := RootContext(module, operation)
-	if src == nil {
-		return ctx
-	}
-	ctx = PropagateAuditScope(ctx, src)
-	if requestID := RequestIDFromContext(src); requestID != "" {
-		ctx = WithRequestID(ctx, requestID)
-	}
-	if traceID := TraceIDFromContext(src); traceID != "" {
-		ctx = WithTraceID(ctx, traceID)
-	}
-	if traceState := TraceStateFromContext(src); traceState != "" {
-		ctx = WithTraceState(ctx, traceState)
-	}
-	if phase := RequestPhaseFromContext(src); phase != "" {
-		ctx = WithRequestPhase(ctx, phase)
-	}
-	if impersonatorID := ImpersonatorIDFromContext(src); impersonatorID != "" {
-		ctx = WithImpersonator(ctx, impersonatorID, ImpersonatorRoleFromContext(src))
-	}
-	return ctx
+	return sharedlogging.DetachedOperationContext(src, module, operation)
 }
 
 // WithAuditScope attaches tenant, company, and user identifiers to ctx so
 // background workers (outbox poller, job runner) emit the same structured audit
 // fields as HTTP handlers. Empty strings are skipped.
 func WithAuditScope(ctx context.Context, tenantID, companyID, userID string) context.Context {
-	if tenantID != "" {
-		ctx = WithTenantID(ctx, tenantID)
-	}
-	if companyID != "" {
-		ctx = WithCompanyID(ctx, companyID)
-	}
-	if userID != "" {
-		ctx = WithUserID(ctx, userID)
-	}
-	return ctx
+	return sharedlogging.WithAuditScope(ctx, tenantID, companyID, userID)
 }
 
 // PropagateAuditScope copies tenant/company/user identifiers from src onto dst
 // when present. Used by the job runner to inherit scope from the app lifecycle
 // context without overwriting values already set on dst.
 func PropagateAuditScope(dst, src context.Context) context.Context {
-	if dst == nil {
-		dst = RootContext("logging", "propagate_audit_scope")
-	}
-	if src == nil {
-		return dst
-	}
-	return WithAuditScope(
-		dst,
-		TenantIDFromContext(src),
-		CompanyIDFromContext(src),
-		UserIDFromContext(src),
-	)
+	return sharedlogging.PropagateAuditScope(dst, src)
 }
 
 // WithRequestLogExtras adds a mutable LogExtras to context. The request logger creates this;
 // handlers call SetRequestLogTarget to populate entity/action before the logger's defer runs.
 func WithRequestLogExtras(ctx context.Context, extras *LogExtras) context.Context {
-	return context.WithValue(ctx, logExtrasKey, extras)
+	return sharedlogging.WithRequestLogExtras(ctx, extras)
 }
 
 // WithLogger injects a pre-configured logger into the context.
 func WithLogger(ctx context.Context, logger *slog.Logger) context.Context {
-	return context.WithValue(ctx, loggerKey, logger)
+	return sharedlogging.WithLogger(ctx, logger)
 }
 
 // L returns the logger from context or the default logger. Context fields are merged
 // at record time by ContextAttrsHandler on the default handler chain.
 func L(ctx context.Context) *slog.Logger {
-	if ctx == nil {
-		return slog.Default()
-	}
-	if l, ok := ctx.Value(loggerKey).(*slog.Logger); ok && l != nil {
-		return l
-	}
-	return slog.Default()
+	return sharedlogging.L(ctx)
 }
 
 // SetRequestLogTarget sets entity and action on the log extras in ctx. Call from handlers
 // (e.g. FunctionHandler) to enrich request logs with operation context.
 func SetRequestLogTarget(ctx context.Context, entity, action string) {
-	if e, ok := ctx.Value(logExtrasKey).(*LogExtras); ok && e != nil {
-		e.Entity = entity
-		e.Action = action
-	}
+	sharedlogging.SetRequestLogTarget(ctx, entity, action)
 }
 
 func SetRequestLogIdentity(ctx context.Context, tenantID, companyID, userID string) {
-	if e, ok := ctx.Value(logExtrasKey).(*LogExtras); ok && e != nil {
-		if tenantID != "" {
-			e.TenantID = tenantID
-		}
-		if companyID != "" {
-			e.CompanyID = companyID
-		}
-		if userID != "" {
-			e.UserID = userID
-		}
-	}
+	sharedlogging.SetRequestLogIdentity(ctx, tenantID, companyID, userID)
 }
 
 // SetRequestLogResourceKeys sets optional resource and idempotency identifiers for http.request.completed.
 func SetRequestLogResourceKeys(ctx context.Context, resourceID, idempotencyKey string) {
-	if e, ok := ctx.Value(logExtrasKey).(*LogExtras); ok && e != nil {
-		if resourceID != "" {
-			e.ResourceID = resourceID
-		}
-		if idempotencyKey != "" {
-			e.IdempotencyKey = idempotencyKey
-		}
-	}
+	sharedlogging.SetRequestLogResourceKeys(ctx, resourceID, idempotencyKey)
 }
 
 // RequestResourceFromLogExtras returns resource_id and idempotency_key from log extras.
 func RequestResourceFromLogExtras(ctx context.Context) (resourceID, idempotencyKey string) {
-	if e, ok := ctx.Value(logExtrasKey).(*LogExtras); ok && e != nil {
-		return e.ResourceID, e.IdempotencyKey
-	}
-	return "", ""
+	return sharedlogging.RequestResourceFromLogExtras(ctx)
 }
 
 // GetRequestLogExtras returns entity and action from the log extras in ctx. Used by the request logger.
 func GetRequestLogExtras(ctx context.Context) (entity, action string) {
-	if e, ok := ctx.Value(logExtrasKey).(*LogExtras); ok && e != nil {
-		return e.Entity, e.Action
-	}
-	return "", ""
+	return sharedlogging.GetRequestLogExtras(ctx)
 }
 
 func RequestIdentityFromLogExtras(ctx context.Context) (tenantID, companyID, userID string) {
-	if e, ok := ctx.Value(logExtrasKey).(*LogExtras); ok && e != nil {
-		return e.TenantID, e.CompanyID, e.UserID
-	}
-	return "", "", ""
+	return sharedlogging.RequestIdentityFromLogExtras(ctx)
 }
 
 // Context getters
 
 func RequestIDFromContext(ctx context.Context) string {
-	return stringFromCtx(ctx, requestIDKey)
+	return sharedlogging.RequestIDFromContext(ctx)
 }
 
 func TraceIDFromContext(ctx context.Context) string {
-	return stringFromCtx(ctx, traceIDKey)
+	return sharedlogging.TraceIDFromContext(ctx)
 }
 
 func TraceStateFromContext(ctx context.Context) string {
-	return stringFromCtx(ctx, traceStateKey)
+	return sharedlogging.TraceStateFromContext(ctx)
 }
 
 func TenantIDFromContext(ctx context.Context) string {
-	return stringFromCtx(ctx, tenantIDKey)
+	return sharedlogging.TenantIDFromContext(ctx)
 }
 
 func CompanyIDFromContext(ctx context.Context) string {
-	return stringFromCtx(ctx, companyIDKey)
+	return sharedlogging.CompanyIDFromContext(ctx)
 }
 
 func UserIDFromContext(ctx context.Context) string {
-	return stringFromCtx(ctx, userIDKey)
+	return sharedlogging.UserIDFromContext(ctx)
 }
 
 func ModuleFromContext(ctx context.Context) string {
-	return stringFromCtx(ctx, moduleKey)
+	return sharedlogging.ModuleFromContext(ctx)
 }
 
 func OperationFromContext(ctx context.Context) string {
-	return stringFromCtx(ctx, operationKey)
+	return sharedlogging.OperationFromContext(ctx)
 }
 
 func RequestPhaseFromContext(ctx context.Context) string {
-	return stringFromCtx(ctx, phaseKey)
+	return sharedlogging.RequestPhaseFromContext(ctx)
 }
 
 func ImpersonatorIDFromContext(ctx context.Context) string {
-	return stringFromCtx(ctx, impersonatorIDKey)
+	return sharedlogging.ImpersonatorIDFromContext(ctx)
 }
 
 func ImpersonatorRoleFromContext(ctx context.Context) string {
-	return stringFromCtx(ctx, impersonatorRoleKey)
+	return sharedlogging.ImpersonatorRoleFromContext(ctx)
 }
 
 // CompactRoute shortens route paths for cleaner logs.
@@ -333,7 +232,8 @@ type ErrorEnvelope struct {
 	Fields    map[string]any
 }
 
-// ExtractErrorFromJSON parses a bounded JSON response body for the standard error envelope.
+// ExtractErrorFromJSON parses a bounded JSON response body for the unified
+// top-level RFC 7807 Problem envelope, falling back to legacy nested {"error": {...}}.
 func ExtractErrorFromJSON(body []byte) *ErrorEnvelope {
 	const maxErrorEnvelopeParse = 8 * 1024
 	const maxErrorMessageLogLen = 512
@@ -341,17 +241,26 @@ func ExtractErrorFromJSON(body []byte) *ErrorEnvelope {
 	if len(body) == 0 || len(body) > maxErrorEnvelopeParse {
 		return nil
 	}
-	var data struct {
-		Error map[string]any `json:"error"`
-	}
-	if err := json.Unmarshal(body, &data); err != nil {
+	var root map[string]any
+	if err := json.Unmarshal(body, &root); err != nil {
 		return nil
 	}
-	if len(data.Error) == 0 {
-		return nil
+
+	source := root
+	if nested, ok := root["error"].(map[string]any); ok && len(nested) > 0 {
+		source = nested
 	}
-	code, _ := data.Error["code"].(string)
-	msg, _ := data.Error["message"].(string)
+
+	code, _ := source["code"].(string)
+	msg, _ := source["detail"].(string)
+	if msg == "" {
+		msg, _ = source["message"].(string)
+	}
+	if msg == "" {
+		if errStr, ok := source["error"].(string); ok {
+			msg = errStr
+		}
+	}
 	if code == "" && msg == "" {
 		return nil
 	}
@@ -359,7 +268,7 @@ func ExtractErrorFromJSON(body []byte) *ErrorEnvelope {
 		msg = msg[:maxErrorMessageLogLen] + "...[truncated]"
 	}
 	errorCode := 0
-	switch v := data.Error["error_code"].(type) {
+	switch v := source["error_code"].(type) {
 	case int:
 		errorCode = v
 	case int32:
@@ -369,19 +278,12 @@ func ExtractErrorFromJSON(body []byte) *ErrorEnvelope {
 	case float64:
 		errorCode = int(v)
 	}
-	fields := sanitizeMap(data.Error, 0, true)
+	fields := sanitizeMap(source, 0, true)
 	return &ErrorEnvelope{
 		Code:      code,
 		Message:   msg,
 		ErrorCode: errorCode,
-		Details:   data.Error["details"] != nil,
+		Details:   source["details"] != nil,
 		Fields:    fields,
 	}
-}
-
-func stringFromCtx(ctx context.Context, key contextKey) string {
-	if v, ok := ctx.Value(key).(string); ok {
-		return v
-	}
-	return ""
 }

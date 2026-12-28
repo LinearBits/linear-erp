@@ -2,6 +2,7 @@ package workflow
 
 import (
 	"context"
+	"errors"
 	"strings"
 	"testing"
 	"time"
@@ -197,7 +198,7 @@ func TestIgnoreTriggerNotFound(t *testing.T) {
 	})
 	t.Run("other errors pass through", func(t *testing.T) {
 		other := context.Canceled
-		if err := ignoreTriggerNotFound(other); err != other {
+		if err := ignoreTriggerNotFound(other); !errors.Is(err, other) {
 			t.Fatalf("expected original error, got %v", err)
 		}
 	})

@@ -59,7 +59,7 @@ describe('BatchCodesSheet', () => {
     fireEvent.change(screen.getByRole('textbox', { name: 'How many' }), { target: { value: '2' } });
     fireEvent.click(screen.getByRole('button', { name: 'Make codes' }));
     const result = await screen.findByText('2 codes are ready.');
-    expect(document.activeElement).toBe(result);
+    await waitFor(() => expect(document.activeElement).toBe(result));
     expect(result.hasAttribute('data-erp-landing')).toBe(true);
     expect(createEntity).toHaveBeenCalledTimes(2);
   });

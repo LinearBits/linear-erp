@@ -77,7 +77,7 @@ var platformCorePackages = map[string]bool{
 
 func classifyERPTier(pkg string) erpTier {
 	switch {
-	case pkg == "internal/suites" || pkg == "assets/fonts" || strings.HasPrefix(pkg, "internal/pkg/") || pkg == "internal/pkg":
+	case pkg == "internal/suites" || pkg == "assets/fonts" || pkg == "db/migrations" || strings.HasPrefix(pkg, "internal/pkg/") || pkg == "internal/pkg":
 		return tierLeaf
 	case pkg == "internal/quality":
 		return tierSuites

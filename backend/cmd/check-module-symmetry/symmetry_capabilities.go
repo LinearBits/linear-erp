@@ -37,9 +37,12 @@ func checkDeadCapabilities(root string, deferred []string) []violation {
 	refRegisterRe := regexp.MustCompile(`RegisterCapability\([^,]+,\s*pluginkit\.([A-Za-z0-9_]+Capability)`)
 	_ = filepath.Walk(modulesDir, func(path string, info os.FileInfo, err error) error {
 		if err != nil || info.IsDir() || !strings.HasSuffix(path, ".go") {
+			//nolint:nilerr // walk callback skips unreadable entry
 			return nil
 		}
+		//nolint:gosec // G122: internal repo checker walking local source tree.
 		b, err := os.ReadFile(path)
+		//nolint:nilerr // walk callback skips unreadable entry
 		if err != nil {
 			return nil
 		}

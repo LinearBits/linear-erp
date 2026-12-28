@@ -363,6 +363,7 @@ func resolveBackendStaticFile(filePath string) string {
 				filepath.Join(absRoot, filePath),
 				filepath.Join(absRoot, "erp", filePath),
 			} {
+				//nolint:gosec // G703: static docs file lookup.
 				if info, statErr := os.Stat(candidate); statErr == nil && !info.IsDir() {
 					return candidate
 				}

@@ -188,7 +188,7 @@ func (s *defaultService) runAssistant(ctx context.Context, conv anthropicConvers
 	logLLMAudit(ctx, "anthropic.assistant", conv.lastUser, usage.TotalTokens, int(time.Since(started).Milliseconds()))
 	return &types.AssistResponse{
 		Text:     answer,
-		Model:    string(run.last.Model),
+		Model:    run.last.Model,
 		Provider: types.ProviderAnthropic,
 		Usage:    usage,
 		Steps:    steps,

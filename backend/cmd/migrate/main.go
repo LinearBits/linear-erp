@@ -1,6 +1,5 @@
-// Command migrate applies the linear-pad migration tree (backend/db/migrations:
-// Pad, Jobs and the ERP) with the shared engine, the same one the Pad API runs
-// at boot, then reconciles the ERP suite layout.
+// Command migrate applies base bootstrap and co-located ERP database
+// migrations (backend/db/migrations/erp) using the shared migration engine.
 package main
 
 import (
@@ -15,6 +14,7 @@ import (
 	"github.com/jackc/pgx/v5/pgconn"
 	"github.com/jackc/pgx/v5/pgxpool"
 
+	sharedlogging "github.com/LinearBits/linear-bits/shared/logging"
 	"github.com/LinearBits/linear-bits/shared/migrate"
 
 	"github.com/LinearBits/linear-erp/internal/cli"
@@ -28,7 +28,7 @@ func main() {
 		ctx := logging.RootContext("cmd", "migrate")
 		logging.InfraEvent(
 			ctx, slog.LevelError, "cmd.migrate.exit_error",
-			logging.ErrorAttr(err),
+			logging.ErrorAttr(errors.New(sharedlogging.RedactText(err.Error()))),
 		)
 		os.Exit(1)
 	}
@@ -66,11 +66,11 @@ func run() error {
 		AddSource:     cfg.AppEnv.IsDevelopment() || strings.ToLower(cfg.LogLevel) == "debug",
 	})
 
-	dir := config.FindMigrationsDir(cfg.MigrationsDir)
-	if dir == "" {
-		return fmt.Errorf("the migration tree (backend/db/migrations with %s.sql) was not found from %s; set MIGRATIONS_DIR", migrate.ERPBaselineVersion, workingDir())
+	migFS, err := config.ComposeMigrationTreeE(config.FindMigrationsDir(cfg.MigrationsDir))
+	if err != nil {
+		return fmt.Errorf("resolve migrations: %w", err)
 	}
-	tree := migrate.Tree(os.DirFS(dir))
+	tree := migrate.Tree(migFS)
 
 	// One deadline covers the lock wait and every pending migration. A long
 	// backfill has no statement timeout on purpose, so the deadline is generous
@@ -132,14 +132,6 @@ func pendingForDryRun(ctx context.Context, pool *pgxpool.Pool, tree *migrate.Run
 		return nil, err
 	}
 	return tree.Versions()
-}
-
-func workingDir() string {
-	wd, err := os.Getwd()
-	if err != nil {
-		return "the working directory"
-	}
-	return wd
 }
 
 func integrationMigrationGuardRequired() bool {

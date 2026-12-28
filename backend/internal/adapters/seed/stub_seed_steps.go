@@ -106,6 +106,7 @@ func discoverStubSeedSteps(seedDataDir, profile string) (map[string]SeedStep, er
 	}
 	out := make(map[string]SeedStep)
 	addStubRoot := func(stubRoot string) error {
+		//nolint:gosec // G703: local seed stub directory check.
 		info, err := os.Stat(stubRoot)
 		if err != nil {
 			if os.IsNotExist(err) {
@@ -116,6 +117,7 @@ func discoverStubSeedSteps(seedDataDir, profile string) (map[string]SeedStep, er
 		if !info.IsDir() {
 			return nil
 		}
+		//nolint:gosec // G703: local seed stub directory walk.
 		return filepath.WalkDir(stubRoot, func(path string, d fs.DirEntry, walkErr error) error {
 			if walkErr != nil {
 				return walkErr

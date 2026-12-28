@@ -76,6 +76,7 @@ func (s *Service) RunDue(ctx context.Context) (int, error) {
 			handled++
 		}
 	}
+	//nolint:nilerr // intentional fallback/not-found return
 	return handled, nil
 }
 

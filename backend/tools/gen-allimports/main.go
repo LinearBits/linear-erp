@@ -98,6 +98,7 @@ func writeAllimports(root string, modules []string) error {
 		return fmt.Errorf("render template: %w", err)
 	}
 	path := filepath.Join(root, outFile)
+	//nolint:gosec // G306: generated Go source file committed to git uses 0644.
 	if err := os.WriteFile(path, buf.Bytes(), 0o644); err != nil {
 		return fmt.Errorf("write %s: %w", path, err)
 	}

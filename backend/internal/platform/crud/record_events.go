@@ -129,6 +129,7 @@ func (s *CRUDService) asSaved(ctx context.Context, id string, written map[string
 		return nil, fmt.Errorf("read %s after its save: %w", s.cfg.EntityName, err)
 	}
 	if err != nil || len(row) == 0 {
+		//nolint:nilerr // intentional fallback/not-found return
 		return written, nil
 	}
 	return row, nil

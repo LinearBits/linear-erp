@@ -2,12 +2,13 @@ package loyalty
 
 import (
 	"context"
-	"github.com/LinearBits/linear-erp/internal/platform/logicinvoke"
-	"github.com/LinearBits/linear-erp/internal/platform/tenant"
 	"math"
 	"reflect"
 	"slices"
 	"testing"
+
+	"github.com/LinearBits/linear-erp/internal/platform/logicinvoke"
+	"github.com/LinearBits/linear-erp/internal/platform/tenant"
 
 	"github.com/LinearBits/linear-erp/internal/domain/events"
 	loyaltysvc "github.com/LinearBits/linear-erp/internal/modules/loyalty/service"

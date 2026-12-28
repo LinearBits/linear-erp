@@ -30,13 +30,8 @@ func TestIntegrationsHandler_InvokeLLM_NoAIProvider_Forbidden(t *testing.T) {
 		t.Fatalf("decode: %v", err)
 	}
 
-	errObj, ok := envelope["error"].(map[string]any)
-	if !ok {
-		t.Fatalf("expected error object in response envelope; got %v", envelope)
-	}
-
-	if errObj["code"] == nil {
-		t.Errorf("expected an error code; got %v", errObj)
+	if envelope["code"] == nil {
+		t.Errorf("expected an error code; got %v", envelope)
 	}
 }
 
@@ -57,12 +52,8 @@ func TestIntegrationsHandler_GenerateImage_NoAIProvider_Forbidden(t *testing.T) 
 	if err := json.NewDecoder(rr.Body).Decode(&envelope); err != nil {
 		t.Fatalf("decode: %v", err)
 	}
-	errObj, ok := envelope["error"].(map[string]any)
-	if !ok {
-		t.Fatalf("expected error object in response envelope; got %v", envelope)
-	}
-	if errObj["code"] == nil {
-		t.Fatalf("expected an error code; got %v", errObj)
+	if envelope["code"] == nil {
+		t.Fatalf("expected an error code; got %v", envelope)
 	}
 }
 

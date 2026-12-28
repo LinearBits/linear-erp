@@ -264,12 +264,12 @@ func TestEntityHandler_PluginGateUsesPluginNotEnabledErrorCode(t *testing.T) {
 	if recorder.Code != http.StatusForbidden {
 		t.Fatalf("status = %d, want %d", recorder.Code, http.StatusForbidden)
 	}
-	var response platformhttp.ErrorResponse
+	var response platformhttp.Problem
 	if err := json.Unmarshal(recorder.Body.Bytes(), &response); err != nil {
 		t.Fatalf("decode response: %v", err)
 	}
-	if response.Error.ErrorCode != apperr.ErrCodePluginNotEnabled {
-		t.Fatalf("error_code = %d, want %d", response.Error.ErrorCode, apperr.ErrCodePluginNotEnabled)
+	if response.ErrorCode != apperr.ErrCodePluginNotEnabled {
+		t.Fatalf("error_code = %d, want %d", response.ErrorCode, apperr.ErrCodePluginNotEnabled)
 	}
 }
 

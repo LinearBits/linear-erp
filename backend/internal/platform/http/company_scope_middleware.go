@@ -72,7 +72,7 @@ func isNilCompanyAccessQueries(q CompanyAccessQueries) bool {
 		return true
 	}
 	rv := reflect.ValueOf(q)
-	return rv.Kind() == reflect.Ptr && rv.IsNil()
+	return rv.Kind() == reflect.Pointer && rv.IsNil()
 }
 
 // ValidateCompanyScope ensures that when X-Company-ID is set, the company belongs to

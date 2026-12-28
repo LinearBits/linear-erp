@@ -1,8 +1,8 @@
 .DEFAULT_GOAL := help
-.PHONY: help backend-native backend-test backend-database backend-test-database backend-vet backend-arch web-arch ml-arch menu generated arch check
+.PHONY: help backend-native backend-test backend-database backend-test-database backend-vet backend-lint backend-arch web-arch ml-arch menu generated arch check
 
 help:
-	@echo "make backend-native | backend-vet | backend-test | backend-database | backend-test-database | backend-arch | web-arch | ml-arch | menu | generated | arch | check"
+	@echo "make backend-native | backend-vet | backend-lint | backend-test | backend-database | backend-test-database | backend-arch | web-arch | ml-arch | menu | generated | arch | check"
 
 backend-native:
 	python3 ../linear-bits/backend/scripts/prepare-zen-native.py backend
@@ -14,7 +14,7 @@ backend-test: backend-native
 backend-database: backend-native
 	@test -n "$$INTEGRATION_DATABASE_URL" || { echo "Set INTEGRATION_DATABASE_URL to an empty, disposable database." >&2; exit 1; }
 	@GOWORK=off DATABASE_URL="$$INTEGRATION_DATABASE_URL" OWNER_DATABASE_URL="$$INTEGRATION_DATABASE_URL" \
-		MIGRATE_REQUIRE_INTEGRATION_DATABASE=true MIGRATIONS_DIR="$(CURDIR)/../linear-bits/backend/db/migrations" \
+		MIGRATE_REQUIRE_INTEGRATION_DATABASE=true \
 		PLATFORM_ADMIN_EMAIL="$${PLATFORM_ADMIN_EMAIL:-admin@example.test}" \
 		go -C backend run ./cmd/migrate
 
@@ -24,6 +24,9 @@ backend-test-database: backend-native
 
 backend-vet: backend-native
 	GOWORK=off go -C backend vet ./...
+
+backend-lint: backend-native
+	cd backend && GOWORK=off golangci-lint run --config .golangci.yml ./...
 
 backend-arch: backend-native
 	GOWORK=off go -C backend test ./internal/quality/...

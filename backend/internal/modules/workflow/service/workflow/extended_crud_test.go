@@ -2,6 +2,7 @@ package workflowsvc
 
 import (
 	"context"
+	"errors"
 	"strings"
 	"testing"
 
@@ -28,7 +29,8 @@ func TestExtended_CreateResourcesRejectMissingRequiredValues(t *testing.T) {
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
 			err := tt.call()
-			appErr, ok := err.(*apperr.AppError)
+			var appErr *apperr.AppError
+			ok := errors.As(err, &appErr)
 			if !ok || appErr.Code != apperr.CodeValidation {
 				t.Fatalf("expected a validation error, got %T %v", err, err)
 			}

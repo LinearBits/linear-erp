@@ -36,11 +36,13 @@ var evaluateLinesType = nodes.NodeType{
 func (EvaluateLinesNode) Execute(nc nodes.NodeContext) (nodes.NodeResult, error) {
 	taxSvc, err := envTax(nc)
 	if err != nil {
+		//nolint:nilerr // workflow node contract reports failure in NodeResult.Error
 		return nodes.NodeResult{Error: err.Error()}, nil
 	}
 	input := nodes.ContextFromInputs(nc)
 	ctx, err := taxSvc.EvaluateDocumentLines(nodes.ExecutionContext(nc.Ctx, evaluateLinesType.ID), input)
 	if err != nil {
+		//nolint:nilerr // workflow node contract reports failure in NodeResult.Error
 		return nodes.NodeResult{Error: err.Error()}, nil
 	}
 	return nodes.NodeResult{Outputs: map[string]any{"context": ctx}}, nil
@@ -69,11 +71,13 @@ var finalizeDocumentType = nodes.NodeType{
 func (FinalizeDocumentNode) Execute(nc nodes.NodeContext) (nodes.NodeResult, error) {
 	taxSvc, err := envTax(nc)
 	if err != nil {
+		//nolint:nilerr // workflow node contract reports failure in NodeResult.Error
 		return nodes.NodeResult{Error: err.Error()}, nil
 	}
 	ctx := nodes.ContextFromInputs(nc)
 	result, err := taxSvc.FinalizeDocumentTax(nodes.ExecutionContext(nc.Ctx, finalizeDocumentType.ID), ctx)
 	if err != nil {
+		//nolint:nilerr // workflow node contract reports failure in NodeResult.Error
 		return nodes.NodeResult{Error: err.Error()}, nil
 	}
 	return nodes.NodeResult{Outputs: map[string]any{"result": result}}, nil

@@ -10,10 +10,13 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"strconv"
 	"strings"
 	"time"
 
 	"github.com/jackc/pgx/v5"
+
+	"github.com/LinearBits/linear-bits/shared/pgkit"
 
 	"github.com/LinearBits/linear-erp/internal/adapters/repository/postgres"
 	"github.com/LinearBits/linear-erp/internal/platform/db"
@@ -216,8 +219,12 @@ func (r *Repository) Update(ctx context.Context, id string, p UpdatePatch) (*Ses
 	}
 	sets = append(sets, "updated_at = now()")
 	args = append(args, id, scope.TenantID, scope.CompanyID)
-	q := fmt.Sprintf(`UPDATE interview_canvas_sessions SET %s WHERE id = $%d AND tenant_id = $%d AND COALESCE(company_id, '') = $%d RETURNING %s`,
-		strings.Join(sets, ", "), len(args)-2, len(args)-1, len(args), sessionColumns)
+	q := pgkit.FormatSQL(`UPDATE interview_canvas_sessions SET %s WHERE id = $%s AND tenant_id = $%s AND COALESCE(company_id, '') = $%s RETURNING %s`,
+		pgkit.LiteralSQL(strings.Join(sets, ", ")),
+		pgkit.LiteralSQL(strconv.Itoa(len(args)-2)),
+		pgkit.LiteralSQL(strconv.Itoa(len(args)-1)),
+		pgkit.LiteralSQL(strconv.Itoa(len(args))),
+		pgkit.LiteralSQL(sessionColumns)).SQL()
 	return scanSession(r.querier(ctx).QueryRow(ctx, q, args...))
 }
 

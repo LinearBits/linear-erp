@@ -29,7 +29,7 @@ func TestNewPoolWithCircuitBreaker(t *testing.T) {
 
 func TestErrRowScan(t *testing.T) {
 	e := errRow{err: errors.New("x")}
-	if e.Scan() != e.err {
+	if !errors.Is(e.Scan(), e.err) {
 		t.Fatal()
 	}
 }

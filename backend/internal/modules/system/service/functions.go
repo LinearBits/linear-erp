@@ -2,9 +2,10 @@ package service
 
 import (
 	"context"
-	"github.com/LinearBits/linear-erp/internal/platform/crud"
 	"log/slog"
 	"time"
+
+	"github.com/LinearBits/linear-erp/internal/platform/crud"
 
 	"github.com/LinearBits/linear-erp/internal/modules/system/types"
 	"github.com/LinearBits/linear-erp/internal/platform/logging"

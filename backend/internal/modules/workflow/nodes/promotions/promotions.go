@@ -38,11 +38,13 @@ var evaluateCartType = nodes.NodeType{
 func (EvaluateCartNode) Execute(nc nodes.NodeContext) (nodes.NodeResult, error) {
 	promos, err := envPromotions(nc)
 	if err != nil {
+		//nolint:nilerr // workflow node contract reports failure in NodeResult.Error
 		return nodes.NodeResult{Error: err.Error()}, nil
 	}
 	input := nodes.ContextFromInputs(nc)
 	ctx, err := promos.MatchCartPromotions(nodes.ExecutionContext(nc.Ctx, evaluateCartType.ID), input)
 	if err != nil {
+		//nolint:nilerr // workflow node contract reports failure in NodeResult.Error
 		return nodes.NodeResult{Error: err.Error()}, nil
 	}
 	return nodes.NodeResult{Outputs: map[string]any{"context": ctx}}, nil

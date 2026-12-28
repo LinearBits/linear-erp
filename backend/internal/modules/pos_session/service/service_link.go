@@ -96,7 +96,7 @@ func (s *service) GenerateDeviceLink(
 		RegisterName: strings.TrimSpace(req.RegisterName),
 		CompanyID:    companyID,
 		Label:        strings.TrimSpace(req.Label),
-		Method:       types.DeviceLinkMethod(req.Method),
+		Method:       req.Method,
 		PairingToken: pairingToken,
 		ExpiresAt:    now.Add(linkTTL),
 	}

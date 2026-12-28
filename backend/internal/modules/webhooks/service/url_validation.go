@@ -9,8 +9,9 @@ import (
 	"strings"
 
 	"context"
-	"github.com/LinearBits/linear-erp/internal/platform/safehttp"
 	"time"
+
+	"github.com/LinearBits/linear-erp/internal/platform/safehttp"
 )
 
 // ValidateWebhookURL rejects URLs that could be used for SSRF against internal networks.

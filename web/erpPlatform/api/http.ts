@@ -21,13 +21,26 @@ export class ErpApiError extends Error {
   readonly code: string | undefined;
   /** The server's structured `details` (e.g. `{ recount_required: true }`), when it sent any. */
   readonly details: unknown;
+  /** Per-field validation details from an RFC 7807 Problem body, when sent. */
+  readonly fields: Record<string, unknown> | undefined;
+  /** Server correlation ID from `request_id`, when sent. */
+  readonly requestId: string | undefined;
 
-  constructor(message: string, status: number, code?: string, details?: unknown) {
+  constructor(
+    message: string,
+    status: number,
+    code?: string,
+    details?: unknown,
+    fields?: Record<string, unknown>,
+    requestId?: string,
+  ) {
     super(message);
     this.name = 'ErpApiError';
     this.status = status;
     this.code = code;
     this.details = details;
+    this.fields = fields;
+    this.requestId = requestId;
   }
 }
 
@@ -68,43 +81,70 @@ function asSentence(message: string): string {
   return text.includes(' ') ? text.charAt(0).toUpperCase() + text.slice(1) : message;
 }
 
+function asRecord(value: unknown): Record<string, unknown> | undefined {
+  return value && typeof value === 'object' && !Array.isArray(value)
+    ? (value as Record<string, unknown>)
+    : undefined;
+}
+
+function firstText(...values: unknown[]): string | undefined {
+  for (const value of values) {
+    if (typeof value === 'string' && value.trim() !== '') return value;
+  }
+  return undefined;
+}
+
 function detailsOf(body: unknown): unknown {
-  const error = body && typeof body === 'object' && 'error' in body ? body.error : null;
-  return error && typeof error === 'object' && 'details' in error ? error.details : undefined;
+  const record = asRecord(body);
+  if (!record) return undefined;
+  if (record['details'] !== undefined) return record['details'];
+  const nested = asRecord(record['error']);
+  return nested?.['details'];
 }
 
 function readErrorMessage(
   body: unknown,
   status: number,
-): { message: string; code?: string; details?: unknown } {
+): {
+  message: string;
+  code?: string;
+  details?: unknown;
+  fields?: Record<string, unknown>;
+  requestId?: string;
+} {
   // A company's rule that could not run (503) says which one: only the company can mend it.
-  if (isServerFailureStatus(status) && !ruleBehind(detailsOf(body))) {
-    return { message: SERVER_ERROR_MESSAGE };
+  const details = detailsOf(body);
+  const record = asRecord(body);
+  const rawError = record?.['error'];
+  const nested = asRecord(rawError);
+  const requestId = firstText(record?.['request_id'], nested?.['request_id']);
+  if (isServerFailureStatus(status) && !ruleBehind(details)) {
+    return { message: SERVER_ERROR_MESSAGE, ...(requestId ? { requestId } : {}) };
   }
-  if (body && typeof body === 'object') {
-    const record = body as Record<string, unknown>;
-    const error = record['error'];
-    if (typeof error === 'string') {
-      const code = record['code'];
-      return { message: asSentence(error), ...(typeof code === 'string' && code ? { code } : {}) };
+  if (record) {
+    const errorText = typeof rawError === 'string' ? rawError : undefined;
+    const message = firstText(
+      record['detail'],
+      errorText,
+      nested?.['message'],
+      nested?.['detail'],
+      nested?.['title'],
+      record['message'],
+      record['title'],
+    );
+    const code = firstText(record['code'], nested?.['code'], record['reason']);
+    const fields = asRecord(record['fields']) ?? asRecord(nested?.['fields']);
+    if (message) {
+      return {
+        message: asSentence(message),
+        ...(code ? { code } : {}),
+        ...(details !== undefined ? { details } : {}),
+        ...(fields ? { fields } : {}),
+        ...(requestId ? { requestId } : {}),
+      };
     }
-    if (error && typeof error === 'object') {
-      const detail = error as Record<string, unknown>;
-      const message = [detail['message'], detail['detail'], detail['title']].find(
-        (v): v is string => typeof v === 'string' && v.trim() !== '',
-      );
-      const code = typeof detail['code'] === 'string' ? detail['code'] : undefined;
-      if (message) {
-        return {
-          message: asSentence(message),
-          ...(code ? { code } : {}),
-          ...(detail['details'] !== undefined ? { details: detail['details'] } : {}),
-        };
-      }
-    }
-    if (typeof record['message'] === 'string') return { message: asSentence(record['message']) };
   }
-  return { message: `Request failed (${status})` };
+  return { message: `Request failed (${status})`, ...(requestId ? { requestId } : {}) };
 }
 
 /**
@@ -187,10 +227,10 @@ async function send<T>(
     }
     if (!res.ok) {
       if (res.status === 401) publishSessionUnauthorized(path);
-      const { message, code, details } = readErrorMessage(body, res.status);
+      const { message, code, details, fields, requestId } = readErrorMessage(body, res.status);
       noticeSignInRefusal(headers.get('X-Tenant-ID'), res.status, message, details);
       noticeRuleRefusal(message, details);
-      throw new ErpApiError(message, res.status, code, details);
+      throw new ErpApiError(message, res.status, code, details, fields, requestId);
     }
     if (body === null) {
       throw new ErpApiError(EMPTY_RESPONSE_ERROR_MESSAGE, 502, 'invalid_response');

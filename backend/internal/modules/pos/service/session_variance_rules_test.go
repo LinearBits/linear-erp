@@ -4,9 +4,10 @@ import (
 	"context"
 	"encoding/json"
 	"errors"
-	"github.com/LinearBits/linear-erp/internal/pkg/possettings"
 	"testing"
 	"time"
+
+	"github.com/LinearBits/linear-erp/internal/pkg/possettings"
 
 	"github.com/LinearBits/linear-erp/internal/platform/approval"
 	apperr "github.com/LinearBits/linear-erp/internal/platform/errors"

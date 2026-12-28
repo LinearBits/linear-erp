@@ -202,12 +202,10 @@ func TestLoyaltyExtendsTheCustomerRecordIntegration(t *testing.T) {
 		id := f.addCustomer(t, "Sara")
 		resp := f.post(t, customFieldOwner, "/Customer/"+id+"/archive", nil)
 		var refusal struct {
-			Error struct {
-				Message string `json:"message"`
-			} `json:"error"`
+			Detail string `json:"detail"`
 		}
 		_ = json.Unmarshal(resp.Body.Bytes(), &refusal)
-		if resp.Code != http.StatusConflict || !strings.HasPrefix(refusal.Error.Message, "This customer still has 50 loyalty points.") {
+		if resp.Code != http.StatusConflict || !strings.HasPrefix(refusal.Detail, "This customer still has 50 loyalty points.") {
 			t.Fatalf("archive: %d %s", resp.Code, resp.Body.String())
 		}
 		if f.archived(ctx, t, id) {

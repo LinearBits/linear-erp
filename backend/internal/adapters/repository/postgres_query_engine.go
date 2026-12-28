@@ -8,6 +8,8 @@ import (
 	"strings"
 	"time"
 
+	"github.com/LinearBits/linear-bits/shared/pgkit"
+
 	"github.com/LinearBits/linear-erp/internal/platform/logging"
 	"github.com/LinearBits/linear-erp/internal/platform/plugincaps"
 )
@@ -141,7 +143,11 @@ func (e *QueryEngine) BuildQuery(
 		selects = append(selects, fmt.Sprintf("%s(%s) AS %s", aggFunc, field, alias))
 	}
 
-	query := fmt.Sprintf("SELECT %s FROM %s", strings.Join(selects, ", "), table)
+	tbl, err := pgkit.QuoteTableRef(table)
+	if err != nil {
+		return "", nil, err
+	}
+	query := pgkit.FormatSQL("SELECT %s FROM %s", pgkit.LiteralSQL(strings.Join(selects, ", ")), tbl).SQL()
 
 	// Build WHERE clause
 	where, args, err := e.repo.compileEntityFilterQuery(ctx, entity, filters, 1)
@@ -242,7 +248,7 @@ func (e *QueryEngine) Query(
 	}
 
 	// Use row_to_json to simplify decoding of dynamic columns
-	sql = fmt.Sprintf("SELECT row_to_json(t) FROM (%s) t", sql)
+	sql = pgkit.FormatSQL("SELECT row_to_json(t) FROM (%s) t", pgkit.LiteralSQL(sql)).SQL()
 
 	start := time.Now()
 	rows, err := e.repo.querier(ctx).Query(ctx, sql, args...)

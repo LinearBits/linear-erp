@@ -9,6 +9,8 @@ import (
 
 	"github.com/jackc/pgx/v5"
 
+	"github.com/LinearBits/linear-bits/shared/pgkit"
+
 	typedrepo "github.com/LinearBits/linear-erp/internal/adapters/repository/postgres"
 	"github.com/LinearBits/linear-erp/internal/platform/db"
 	"github.com/LinearBits/linear-erp/internal/platform/refguard"
@@ -90,8 +92,12 @@ func (r *PostgresEntityRepository) guardedUpdate(ctx context.Context, table, id 
 // rowAsWritten reads row id of table as the update's RETURNING row_to_json
 // shows it; nil when there is none (the update then reports it missing).
 func (r *PostgresEntityRepository) rowAsWritten(ctx context.Context, table, id string) (map[string]any, error) {
+	tbl, err := pgkit.QuoteTableRef(table)
+	if err != nil {
+		return nil, err
+	}
 	var raw []byte
-	err := r.querier(ctx).QueryRow(ctx, fmt.Sprintf("SELECT row_to_json(t.*) FROM %s t WHERE t.id = $1", table), id).Scan(&raw)
+	err = r.querier(ctx).QueryRow(ctx, pgkit.FormatSQL("SELECT row_to_json(t.*) FROM %s t WHERE t.id = $1", tbl).SQL(), id).Scan(&raw)
 	if errors.Is(err, pgx.ErrNoRows) {
 		return nil, nil
 	}

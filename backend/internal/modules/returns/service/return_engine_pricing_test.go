@@ -2,11 +2,12 @@ package service
 
 import (
 	"context"
-	"github.com/LinearBits/linear-erp/internal/pkg/possettings"
 	"math"
 	"strings"
 	"testing"
 	"time"
+
+	"github.com/LinearBits/linear-erp/internal/pkg/possettings"
 
 	"github.com/LinearBits/linear-erp/internal/pkg/money"
 	"github.com/LinearBits/linear-erp/internal/platform/approval"

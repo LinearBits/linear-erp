@@ -1,7 +1,6 @@
 package app
 
 import (
-	"context"
 	"testing"
 
 	"github.com/LinearBits/linear-erp/internal/platform/pluginkit"
@@ -15,7 +14,7 @@ import (
 // Requires satisfied by default-enabled or core plugins) or fresh tenants
 // would hit spurious capability denials.
 func TestDefaultEnabledSetIsDependencyConsistent(t *testing.T) {
-	host, _, err := bootstrapPlugins(context.TODO(), nil)
+	host, _, err := bootstrapPlugins(t.Context(), nil)
 	if err != nil {
 		t.Fatalf("bootstrap plugins: %v", err)
 	}

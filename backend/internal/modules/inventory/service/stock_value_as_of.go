@@ -298,6 +298,7 @@ var inventoryAccountNames = map[string]string{
 // asOf. nil when finance is not in use or the caller may not see the ledger.
 func (s *DefaultService) stockValueAccounts(ctx context.Context, scope tenant.ResolvedScope, asOf string, stock map[string]float64, decimals int) ([]types.StockValueAccount, error) {
 	if s.auth.CheckPermission(plugincaps.WithSilentPermissionCheck(ctx), "journalentry", plugincaps.ActionView) != nil {
+		//nolint:nilerr // intentional fallback/not-found return
 		return nil, nil
 	}
 	finance, ok, err := pluginkit.ResolveOptional(ctx, s.deps.Registry, pluginkit.FinanceLookupCapability)

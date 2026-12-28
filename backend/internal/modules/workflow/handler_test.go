@@ -2,6 +2,7 @@ package workflow
 
 import (
 	"encoding/json"
+	"errors"
 	"net/http"
 	"net/http/httptest"
 	"testing"
@@ -56,12 +57,10 @@ func TestWorkflowMountPublic(t *testing.T) {
 	}
 }
 
-// errorEnvelope is the part of the standard error envelope these tests read.
+// errorEnvelope is the part of the standard RFC 7807 Problem envelope these tests read.
 type errorEnvelope struct {
-	Error struct {
-		Code    string `json:"code"`
-		Message string `json:"message"`
-	} `json:"error"`
+	Code   string `json:"code"`
+	Detail string `json:"detail"`
 }
 
 func respondedError(t *testing.T, err error) (int, errorEnvelope) {
@@ -98,11 +97,11 @@ func TestRespondAPIError_KeepsTypedNotFoundMessages(t *testing.T) {
 		t.Run(tc.name, func(t *testing.T) {
 			t.Parallel()
 			status, body := respondedError(t, tc.err)
-			if status != http.StatusNotFound || body.Error.Code != string(apperr.CodeNotFound) {
-				t.Fatalf("status=%d code=%q, want a 404 not_found", status, body.Error.Code)
+			if status != http.StatusNotFound || body.Code != string(apperr.CodeNotFound) {
+				t.Fatalf("status=%d code=%q, want a 404 not_found", status, body.Code)
 			}
-			if body.Error.Message != tc.want {
-				t.Fatalf("message = %q, want %q", body.Error.Message, tc.want)
+			if body.Detail != tc.want {
+				t.Fatalf("detail = %q, want %q", body.Detail, tc.want)
 			}
 		})
 	}
@@ -114,11 +113,11 @@ func TestNamedNotFound_LeavesOtherErrorsAlone(t *testing.T) {
 	t.Parallel()
 
 	typed := apperr.NotFoundMsg("code revision not found")
-	if got := namedNotFound(typed, "workflow"); got != error(typed) {
+	if got := namedNotFound(typed, "workflow"); !errors.Is(got, typed) {
 		t.Fatalf("typed not-found was rewritten to %v", got)
 	}
 	conflict := apperr.Conflict("workflow was updated by another session")
-	if got := namedNotFound(conflict, "workflow"); got != error(conflict) {
+	if got := namedNotFound(conflict, "workflow"); !errors.Is(got, conflict) {
 		t.Fatalf("conflict was rewritten to %v", got)
 	}
 	if namedNotFound(nil, "workflow") != nil {
@@ -131,7 +130,7 @@ func TestRespondAPIError_ExpiredShareLinkIsGone(t *testing.T) {
 	t.Parallel()
 
 	status, body := respondedError(t, workflowrepo.ErrShareLinkExpired)
-	if status != http.StatusGone || body.Error.Message != "share link has expired" {
-		t.Fatalf("status=%d message=%q, want 410 share link has expired", status, body.Error.Message)
+	if status != http.StatusGone || body.Detail != "share link has expired" {
+		t.Fatalf("status=%d detail=%q, want 410 share link has expired", status, body.Detail)
 	}
 }

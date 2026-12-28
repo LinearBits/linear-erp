@@ -257,6 +257,7 @@ func (s *Service) execEdgeRecord(ctx context.Context, rec edgeFunctionRecord, pa
 	}
 	if execErr != nil {
 		res.Error = execErr.Error()
+		//nolint:nilerr // edge adapter reports failure in result.Error
 		return res, nil
 	}
 	res.Result = out

@@ -34,8 +34,9 @@ const (
 	KeyVoidPinAboveSupervisor = "void_pin_above_supervisor"
 	KeyPriceOverridePinAbove  = "price_override_pin_above"
 
-	KeyAcceptCash          = "accept_cash"
-	KeyAcceptCard          = "accept_card"
+	KeyAcceptCash = "accept_cash"
+	KeyAcceptCard = "accept_card"
+	//nolint:gosec // G101: setting key name, not credentials.
 	KeyAcceptStoreCredit   = "accept_store_credit"
 	KeyAcceptAccountCredit = "accept_account_credit"
 

@@ -287,6 +287,8 @@ func choosePreferredUserRecord(existing, candidate map[string]any) map[string]an
 
 // knownDevSeedPasswordSHA256 is SHA-256 of the historic local-dev seed password.
 // The plaintext is not compiled into this package.
+//
+//nolint:gosec // G101: SHA-256 digest constant for dev seed check.
 const knownDevSeedPasswordSHA256 = "7303ffa034ba22ee4c6140bdb795855fd9f0a2105decd03da3060872e321a786"
 
 func isKnownDevSeedPassword(password string) bool {

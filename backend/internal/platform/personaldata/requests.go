@@ -10,6 +10,8 @@ import (
 
 	"github.com/jackc/pgx/v5"
 
+	"github.com/LinearBits/linear-bits/shared/pgkit"
+
 	dbpkg "github.com/LinearBits/linear-erp/internal/platform/db"
 	apperr "github.com/LinearBits/linear-erp/internal/platform/errors"
 	"github.com/LinearBits/linear-erp/internal/platform/pluginkit"
@@ -194,9 +196,8 @@ func (s *Service) person(ctx context.Context, list []personalTable, id string, l
 		return "", false, err
 	}
 	scope := tenant.FromContext(ctx)
-	// #nosec G201 -- the names are declared by a module and quoted.
-	query := fmt.Sprintf(`SELECT COALESCE(t.%s, ''), t.anonymized_at IS NOT NULL FROM %s t WHERE t.tenant_id = $1 AND t.company_id = $2 AND t.id = $3`,
-		pgx.Identifier{table.Names[0]}.Sanitize(), table.quoted())
+	query := pgkit.FormatSQL(`SELECT COALESCE(t.%s, ''), t.anonymized_at IS NOT NULL FROM %s t WHERE t.tenant_id = $1 AND t.company_id = $2 AND t.id = $3`,
+		pgkit.LiteralSQL(pgx.Identifier{table.Names[0]}.Sanitize()), pgkit.LiteralSQL(table.quoted())).SQL()
 	if lock {
 		query += ` FOR UPDATE`
 	}

@@ -20,7 +20,7 @@ func TestHandleSetLogLevel_InvalidJSON_UsesStandardErrorShape(t *testing.T) {
 		t.Fatalf("expected 400, got %d", w.Code)
 	}
 	body := w.Body.String()
-	if !strings.Contains(body, `"error"`) || !strings.Contains(body, `"code"`) || !strings.Contains(body, `"message"`) {
+	if !strings.Contains(body, `"error"`) || !strings.Contains(body, `"code"`) || !strings.Contains(body, `"detail"`) {
 		t.Fatalf("expected standardized error shape, got: %s", body)
 	}
 }
@@ -41,7 +41,7 @@ func TestRequireJSONContentType_UsesUnsupportedMediaTypeAndErrorEnvelope(t *test
 			t.Fatalf("%s: expected 415, got %d", method, w.Code)
 		}
 		body := w.Body.String()
-		if !strings.Contains(body, `"error"`) || !strings.Contains(body, `"code"`) || !strings.Contains(body, `"message"`) {
+		if !strings.Contains(body, `"error"`) || !strings.Contains(body, `"code"`) || !strings.Contains(body, `"detail"`) {
 			t.Fatalf("%s: expected standardized error shape, got: %s", method, body)
 		}
 	}
@@ -56,27 +56,27 @@ func TestRespondError_IncludesRFC7807ProblemDetailFields(t *testing.T) {
 	if w.Code != http.StatusForbidden {
 		t.Fatalf("expected 403, got %d", w.Code)
 	}
-	if ct := w.Header().Get("Content-Type"); ct != "application/problem+json" {
+	if ct := w.Header().Get("Content-Type"); !strings.HasPrefix(ct, "application/problem+json") {
 		t.Fatalf("Content-Type = %q, want application/problem+json", ct)
 	}
 
-	var body ErrorResponse
+	var body Problem
 	if err := json.NewDecoder(w.Body).Decode(&body); err != nil {
 		t.Fatalf("decode response: %v", err)
 	}
-	if body.Error.Type == "" {
-		t.Fatal("expected error.type (RFC 7807 type URI)")
+	if body.Type == "" {
+		t.Fatal("expected type (RFC 7807 type URI)")
 	}
-	if body.Error.Title == "" {
-		t.Fatal("expected error.title (RFC 7807 title)")
+	if body.Title == "" {
+		t.Fatal("expected title (RFC 7807 title)")
 	}
-	if body.Error.Status != http.StatusForbidden {
-		t.Fatalf("expected error.status=403, got %d", body.Error.Status)
+	if body.Status != http.StatusForbidden {
+		t.Fatalf("expected status=403, got %d", body.Status)
 	}
-	if body.Error.Detail == "" {
-		t.Fatal("expected error.detail (RFC 7807 detail)")
+	if body.Detail == "" {
+		t.Fatal("expected detail (RFC 7807 detail)")
 	}
-	if body.Error.Code == "" || body.Error.Message == "" {
-		t.Fatalf("expected legacy code/message fields for clients, got code=%q message=%q", body.Error.Code, body.Error.Message)
+	if body.Code == "" || body.Error == "" {
+		t.Fatalf("expected code/error fields for clients, got code=%q error=%q", body.Code, body.Error)
 	}
 }

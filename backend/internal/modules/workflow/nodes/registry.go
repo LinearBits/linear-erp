@@ -468,7 +468,7 @@ func MustRegister(nodeType NodeType, factory NodeFactory) {
 // constructing the factory and allocating memory for pointer or value receiver implementations.
 func Register[T ExecutableNode](nodeType NodeType) {
 	t := reflect.TypeOf((*T)(nil)).Elem()
-	if t.Kind() == reflect.Ptr {
+	if t.Kind() == reflect.Pointer {
 		elemType := t.Elem()
 		MustRegister(nodeType, func() ExecutableNode {
 			return reflect.New(elemType).Interface().(ExecutableNode)

@@ -3,9 +3,10 @@ package repository
 import (
 	"context"
 	"errors"
-	"fmt"
 
 	"github.com/jackc/pgx/v5"
+
+	"github.com/LinearBits/linear-bits/shared/pgkit"
 
 	"github.com/LinearBits/linear-erp/internal/pkg/entityid"
 	apperr "github.com/LinearBits/linear-erp/internal/platform/errors"
@@ -28,11 +29,15 @@ func (r *PostgresEntityRepository) ResolveRegisterHome(ctx context.Context, regi
 	if err != nil {
 		return "", "", err
 	}
+	tbl, err := pgkit.QuoteTableRef(table)
+	if err != nil {
+		return "", "", err
+	}
 	q := r.querier(ctx)
-	sql := fmt.Sprintf(
+	sql := pgkit.FormatSQL(
 		`SELECT tenant_id::text, company_id::text FROM %s WHERE id = $1 AND tenant_id = $2 AND deleted_at IS NULL`,
-		table,
-	)
+		tbl,
+	).SQL()
 	var tenantID, companyID string
 	err = q.QueryRow(ctx, sql, registerID, scope.TenantID).Scan(&tenantID, &companyID)
 	if err != nil {

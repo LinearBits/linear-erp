@@ -101,14 +101,12 @@ func (f platformFlow) send(req *http.Request) answer {
 	status, body := send(f.t, req)
 	out := answer{status: status, body: body}
 	var envelope struct {
-		Data  map[string]any `json:"data"`
-		Error struct {
-			Message string         `json:"message"`
-			Details map[string]any `json:"details"`
-		} `json:"error"`
+		Data    map[string]any `json:"data"`
+		Detail  string         `json:"detail"`
+		Details map[string]any `json:"details"`
 	}
 	if json.Unmarshal([]byte(body), &envelope) == nil {
-		out.data, out.message, out.details = envelope.Data, envelope.Error.Message, envelope.Error.Details
+		out.data, out.message, out.details = envelope.Data, envelope.Detail, envelope.Details
 	}
 	if out.data == nil {
 		_ = json.Unmarshal([]byte(body), &out.data)

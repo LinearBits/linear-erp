@@ -38,7 +38,7 @@ func (s *DefaultWebhookService) ListDeadLetterLogs(
 
 	// Newest first, like a webhook's own log: a log's id is random.
 	page, err := s.crudPort.QueryEntityPage(ctx, webhookLogEntity, plugincaps.QueryPageParams{
-		Filters: filters, Sort: "-created_at", Limit: int32(res.Size), Offset: int32(res.Offset), IncludeTotal: true,
+		Filters: filters, Sort: "-created_at", Limit: res.Size, Offset: res.Offset, IncludeTotal: true,
 	})
 	if err != nil {
 		return types.WebhookLogsResponse{}, logging.LogInfraErrorAndReturn(ctx, "webhooks.deadletter.list_failed", "webhooks.service.ListDeadLetterLogs", "list", err)

@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+from importlib import import_module
 from pathlib import Path
 from typing import Any
 
@@ -15,7 +16,7 @@ def _save_keras(model: Any, path: Path) -> None:
 
 
 def _load_keras(path: Path) -> Any:
-    import tensorflow as tf
+    tf: Any = import_module("tensorflow")
 
     return tf.keras.models.load_model(path / "model.keras")
 

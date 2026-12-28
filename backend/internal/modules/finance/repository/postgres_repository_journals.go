@@ -3,6 +3,7 @@ package repository
 import (
 	"context"
 	"encoding/json"
+	"errors"
 	"fmt"
 	"strings"
 	"time"
@@ -275,7 +276,7 @@ func (r *PostgresRepository) GetJournalByDedupeKey(ctx context.Context, tenantID
 		  AND j.dedupe_key = $3`
 	var raw []byte
 	if err := r.Querier(ctx).QueryRow(ctx, q, tenantID, companyID, key).Scan(&raw); err != nil {
-		if err == pgx.ErrNoRows {
+		if errors.Is(err, pgx.ErrNoRows) {
 			return nil, nil
 		}
 		return nil, err

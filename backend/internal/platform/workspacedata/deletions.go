@@ -10,6 +10,8 @@ import (
 
 	"github.com/jackc/pgx/v5"
 
+	"github.com/LinearBits/linear-bits/shared/pgkit"
+
 	"github.com/LinearBits/linear-erp/internal/pkg/pgerr"
 	dbpkg "github.com/LinearBits/linear-erp/internal/platform/db"
 	apperr "github.com/LinearBits/linear-erp/internal/platform/errors"
@@ -270,9 +272,8 @@ func countRows(ctx context.Context, q dbpkg.DBTX, tenantID string, tables []tabl
 	var total int64
 	for _, t := range tables {
 		var n int64
-		// #nosec G201 -- the name comes from the database catalog and is quoted.
-		if err := q.QueryRow(ctx, fmt.Sprintf(`SELECT count(*) FROM %s WHERE tenant_id = $1`,
-			quotedTable(t.Name)), tenantID).Scan(&n); err != nil {
+		if err := q.QueryRow(ctx, pgkit.FormatSQL(`SELECT count(*) FROM %s WHERE tenant_id = $1`,
+			pgkit.LiteralSQL(quotedTable(t.Name))).SQL(), tenantID).Scan(&n); err != nil {
 			return nil, 0, fmt.Errorf("count %s: %w", t.Name, err)
 		}
 		if n > 0 {

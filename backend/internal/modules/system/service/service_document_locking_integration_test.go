@@ -4,9 +4,10 @@ package service
 
 import (
 	"context"
-	"github.com/LinearBits/linear-erp/internal/platform/entityregistry"
 	"testing"
 	"time"
+
+	"github.com/LinearBits/linear-erp/internal/platform/entityregistry"
 
 	"github.com/google/uuid"
 

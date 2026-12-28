@@ -36,9 +36,10 @@ const (
 
 // Invoice stock operations, one per plugincaps.InvoiceStockPort method.
 const (
-	OpIssueInvoice            = "issue_invoice"
-	OpRestockVoidedInvoice    = "restock_voided_invoice"
-	OpRestockCreditNote       = "restock_credit_note"
+	OpIssueInvoice         = "issue_invoice"
+	OpRestockVoidedInvoice = "restock_voided_invoice"
+	OpRestockCreditNote    = "restock_credit_note"
+	//nolint:gosec // G101: operation name constant, not credentials.
 	OpUnstockVoidedCreditNote = "unstock_voided_credit_note"
 )
 

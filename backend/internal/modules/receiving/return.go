@@ -516,7 +516,7 @@ func billItemFor(items []map[string]any, lines []receiptLine, i int) int {
 			kept++
 		}
 	}
-	if len(items) == kept && at >= 0 && at < kept && matches(items[at]) {
+	if len(items) == kept && at >= 0 && at < len(items) && matches(items[at]) {
 		return at
 	}
 	return slices.IndexFunc(items, matches)

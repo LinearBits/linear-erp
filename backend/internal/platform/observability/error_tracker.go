@@ -59,9 +59,10 @@ func InitErrorTracker(cfg config.Config) (func(context.Context) error, error) {
 		TracesSampleRate: traceRate,
 		DisableLogs:      !cfg.SentryEnableLogs,
 		AttachStacktrace: true,
-		SendDefaultPII:   false,
-		MaxBreadcrumbs:   100,
-		MaxErrorDepth:    10,
+		//nolint:staticcheck // SA1019: intentional; non-nil DataCollection defaults HTTPBodies on.
+		SendDefaultPII: false,
+		MaxBreadcrumbs: 100,
+		MaxErrorDepth:  10,
 		// The telemetry buffer's scheduler takes an event off its ring buffer
 		// before handing it to the transport; a Flush in that window finds
 		// neither and returns, losing the event at shutdown. The classic

@@ -2,6 +2,7 @@ package service
 
 import (
 	"context"
+	"errors"
 	"fmt"
 	"log/slog"
 	"time"
@@ -62,7 +63,7 @@ func findApprovedCountAfter(
 	err := tx.QueryRow(ctx, findApprovedCountAfterSQL,
 		resolved.TenantID, resolved.CompanyID, cmd.WarehouseID, cmd.ProductID, cmd.VariantID, happenedAt,
 	).Scan(&m.countID, &m.countNumber, &m.hasDifferences)
-	if err == pgx.ErrNoRows {
+	if errors.Is(err, pgx.ErrNoRows) {
 		return nil, nil
 	}
 	if err != nil {

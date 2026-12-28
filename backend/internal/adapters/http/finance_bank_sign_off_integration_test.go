@@ -5,9 +5,10 @@ package http_test
 import (
 	"testing"
 
+	"github.com/google/uuid"
+
 	financetypes "github.com/LinearBits/linear-erp/internal/modules/finance/types"
 	apperr "github.com/LinearBits/linear-erp/internal/platform/errors"
-	"github.com/google/uuid"
 )
 
 func (f *cashFixture) signOff(function string, change map[string]any, out any) error {

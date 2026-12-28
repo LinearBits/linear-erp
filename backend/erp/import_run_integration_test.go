@@ -44,7 +44,7 @@ func (im *importer) refused(want int, contains string) func(code int, body map[s
 	return func(code int, body map[string]any) {
 		im.at.Helper()
 		require.Equal(im.at, want, code, "%v", body)
-		require.Contains(im.at, deepString(body, "message"), contains, "%v", body)
+		require.Contains(im.at, body["detail"], contains, "%v", body)
 	}
 }
 

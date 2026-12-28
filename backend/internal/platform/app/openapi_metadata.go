@@ -97,7 +97,7 @@ func BuildOpenAPIMetadata() (*OpenAPIMetadata, error) {
 	}
 	publicPrefixes := collectPublicRoutePrefixes(r)
 
-	host, _, err := bootstrapPlugins(context.TODO(), nil)
+	host, _, err := bootstrapPlugins(context.Background(), nil)
 	if err != nil {
 		logging.LogInfraWarning(logging.RootContext("server", "openapi"), "server.boot.openapi_metadata_plugin_host_failed", "app.BuildOpenAPIMetadata", "bootstrap_plugins", err)
 		return nil, err

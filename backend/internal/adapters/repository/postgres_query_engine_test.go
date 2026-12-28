@@ -61,7 +61,7 @@ func TestQueryEngine_BuildQuery(t *testing.T) {
 	assert.Contains(
 		t,
 		sql,
-		"SELECT product_id AS product_id, SUM(price) AS total_price FROM product_variants WHERE deleted_at IS NULL AND archived = $1 AND company_id = $2 AND status = $3 AND tenant_id = $4",
+		`SELECT product_id AS product_id, SUM(price) AS total_price FROM "product_variants" WHERE deleted_at IS NULL AND archived = $1 AND company_id = $2 AND status = $3 AND tenant_id = $4`,
 	)
 	assert.Contains(t, sql, "GROUP BY product_id")
 	assert.Contains(t, sql, "LIMIT 20 OFFSET 5")

@@ -57,6 +57,7 @@ func (s *Service) OnEmployeeTerminated(ctx context.Context, evt events.Event) er
 		lastDay, dateErr := entityplugin.ParseDateOnly(employee["termination_date"], "termination_date")
 		status := strings.ToLower(strings.TrimSpace(conv.AsString(employee["employment_status"])))
 		if status != "terminated" && status != "resigned" && dateErr != nil {
+			//nolint:nilerr // intentional fallback/not-found return
 			return nil
 		}
 		zone, err := companyTimezone(ctx, port)

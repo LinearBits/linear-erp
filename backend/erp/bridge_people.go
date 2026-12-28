@@ -6,10 +6,11 @@ import (
 	"sort"
 	"strings"
 
+	"github.com/LinearBits/linear-bits/shared/erpcontract"
+
 	customersservice "github.com/LinearBits/linear-erp/internal/modules/customers/service"
 	hrservice "github.com/LinearBits/linear-erp/internal/modules/hr/service"
 	"github.com/LinearBits/linear-erp/internal/platform/tenant"
-	"github.com/LinearBits/linear-bits/shared/erpcontract"
 )
 
 type (

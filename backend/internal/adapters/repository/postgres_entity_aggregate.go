@@ -8,6 +8,8 @@ import (
 
 	"github.com/jackc/pgx/v5"
 
+	"github.com/LinearBits/linear-bits/shared/pgkit"
+
 	"github.com/LinearBits/linear-erp/internal/platform/entitypolicy"
 	"github.com/LinearBits/linear-erp/internal/platform/tenant"
 )
@@ -78,7 +80,15 @@ func (r *PostgresEntityRepository) prepareSum(ctx context.Context, entity, colum
 	if err != nil {
 		return "", nil, err
 	}
-	return fmt.Sprintf("SELECT COALESCE(SUM(%s),0) FROM %s %s", column, table, whereSQL), args, nil
+	colIdent, err := pgkit.Ident(column)
+	if err != nil {
+		return "", nil, err
+	}
+	tbl, err := pgkit.QuoteTableRef(table)
+	if err != nil {
+		return "", nil, err
+	}
+	return pgkit.FormatSQL("SELECT COALESCE(SUM(%s),0) FROM %s %s", colIdent, tbl, pgkit.LiteralSQL(whereSQL)).SQL(), args, nil
 }
 
 func scanSum(ctx context.Context, entity string, row pgx.Row) (float64, error) {
@@ -121,7 +131,11 @@ func (r *PostgresEntityRepository) MaxUpdatedAt(
 	if err != nil {
 		return nil, err
 	}
-	sql := fmt.Sprintf("SELECT max(updated_at) FROM %s %s", table, whereSQL)
+	tbl, err := pgkit.QuoteTableRef(table)
+	if err != nil {
+		return nil, err
+	}
+	sql := pgkit.FormatSQL("SELECT max(updated_at) FROM %s %s", tbl, pgkit.LiteralSQL(whereSQL)).SQL()
 	var t *time.Time
 	if err := r.querier(ctx).QueryRow(ctx, sql, args...).Scan(&t); err != nil {
 		if errors.Is(err, pgx.ErrNoRows) {

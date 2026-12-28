@@ -66,10 +66,12 @@ func loadRefreshCatalog(dataRoot string, steps map[string]string) (refreshCatalo
 			scopeRel := refreshScopeRel(filepath.ToSlash(rel))
 			table := refreshTableFor(scopeRel, steps)
 			var rows []map[string]any
+			//nolint:gosec // G122: local seed catalog walk.
 			data, err := os.ReadFile(path) // #nosec G304 -- walked seed catalog file
 			if err != nil {
 				return err
 			}
+			//nolint:nilerr // intentional fallback/not-found return
 			if json.Unmarshal(data, &rows) != nil {
 				return nil
 			}
@@ -188,10 +190,12 @@ func validateRefreshedBundle(bundleDir string, outputs map[string][]byte) error 
 		if d.IsDir() {
 			return os.MkdirAll(dst, 0o750)
 		}
+		//nolint:gosec // G122: local seed tree walk.
 		data, err := os.ReadFile(path) // #nosec G304 -- walked seed tree
 		if err != nil {
 			return err
 		}
+		//nolint:gosec // G703: local seed catalog sync destination.
 		return os.WriteFile(dst, data, 0o600)
 	})
 	if err != nil {

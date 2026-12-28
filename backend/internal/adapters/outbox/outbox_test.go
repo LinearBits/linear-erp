@@ -2,6 +2,7 @@ package outbox
 
 import (
 	"context"
+	"errors"
 	"testing"
 
 	dto "github.com/prometheus/client_model/go"
@@ -165,7 +166,7 @@ func TestPollAndDeliver_RespectsContextCancellation(t *testing.T) {
 	if delivered != 0 {
 		t.Fatalf("expected 0 delivered on cancelled context, got %d", delivered)
 	}
-	if err != context.Canceled {
+	if !errors.Is(err, context.Canceled) {
 		t.Fatalf("expected context.Canceled error, got %v", err)
 	}
 }

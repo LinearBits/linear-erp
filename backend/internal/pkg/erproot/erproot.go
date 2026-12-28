@@ -58,6 +58,7 @@ func discover() string {
 }
 
 func isERPRoot(dir string) bool {
+	//nolint:gosec // G703: repository root marker lookup.
 	info, err := os.Stat(filepath.Join(dir, markerPath))
 	return err == nil && info.IsDir()
 }

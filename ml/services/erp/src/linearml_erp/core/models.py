@@ -7,6 +7,7 @@ shared by the task-type base classes in ``task_types.py``.
 
 from __future__ import annotations
 
+from importlib import import_module
 from typing import Any
 
 import numpy as np
@@ -45,7 +46,7 @@ def build_tabular_dnn(
     learning_rate: float = 1e-3,
 ) -> Any:
     """Feature-columns DNN for binary/multiclass classification or regression."""
-    import tensorflow as tf
+    tf = import_module("tensorflow")
 
     keras = tf.keras
     layers = keras.layers
@@ -96,7 +97,7 @@ def build_autoencoder(n_inputs: int, latent: int = 8, learning_rate: float = 1e-
     A ``Normalization`` first layer is included so raw features can be fed in;
     adapt it on training data before ``fit``.
     """
-    import tensorflow as tf
+    tf = import_module("tensorflow")
 
     keras = tf.keras
     layers = keras.layers
@@ -116,7 +117,7 @@ def build_lstm_forecaster(
     lookback: int, horizon: int, n_features: int = 1, learning_rate: float = 1e-3
 ) -> Any:
     """LSTM seq-to-vector forecaster: (lookback, n_features) -> horizon."""
-    import tensorflow as tf
+    tf = import_module("tensorflow")
 
     keras = tf.keras
     layers = keras.layers
@@ -146,7 +147,7 @@ def build_text_classifier(
     Uses no pretrained weights so it runs fully offline; swap in a KerasNLP /
     TF Hub BERT backbone for production quality.
     """
-    import tensorflow as tf
+    tf = import_module("tensorflow")
 
     keras = tf.keras
     layers = keras.layers
@@ -175,7 +176,7 @@ def build_text_embedder(
     seq_len: int = 64,
 ) -> Any:
     """Produce L2-normalized text embeddings (offline USE-style fallback)."""
-    import tensorflow as tf
+    tf = import_module("tensorflow")
 
     keras = tf.keras
     layers = keras.layers
@@ -193,7 +194,7 @@ def build_vision_classifier(
     num_classes: int, img_size: int = 160, learning_rate: float = 1e-3
 ) -> Any:
     """MobileNetV2 transfer-learning classifier."""
-    import tensorflow as tf
+    tf = import_module("tensorflow")
 
     keras = tf.keras
     layers = keras.layers

@@ -9,6 +9,7 @@ import (
 	"strings"
 
 	"github.com/LinearBits/linear-bits/shared/erpcontract"
+
 	"github.com/LinearBits/linear-erp/internal/pkg/conv"
 	"github.com/LinearBits/linear-erp/internal/pkg/entityid"
 	erpapp "github.com/LinearBits/linear-erp/internal/platform/app"
@@ -287,6 +288,9 @@ func (r *Runtime) DescribeWorkspaceEntity(ctx context.Context, profileID, verifi
 				if writable {
 					schema.WritableFields = append(schema.WritableFields, colName)
 				}
+			}
+			if rowsErr := rows.Err(); rowsErr != nil {
+				return nil, fmt.Errorf("read entity columns for %s: %w", def.CanonicalName, rowsErr)
 			}
 		}
 	}

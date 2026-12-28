@@ -44,7 +44,7 @@ func TestPrivacyRequest(t *testing.T) {
 		return func(code int, body map[string]any) {
 			at.Helper()
 			require.Equal(at, want, code, "%v", body)
-			require.Contains(at, deepString(body, "message"), contains, "%v", body)
+			require.Contains(at, body["detail"], contains, "%v", body)
 		}
 	}
 	one := func(sql string, args ...any) string {

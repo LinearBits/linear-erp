@@ -5,8 +5,11 @@ import (
 	"encoding/json"
 	"fmt"
 	"maps"
+	"strconv"
 	"strings"
 	"time"
+
+	"github.com/LinearBits/linear-bits/shared/pgkit"
 
 	"github.com/LinearBits/linear-erp/internal/platform/entitypolicy"
 	apperr "github.com/LinearBits/linear-erp/internal/platform/errors"
@@ -347,8 +350,12 @@ func (r *PostgresEntityRepository) QueryReport(ctx context.Context, entity strin
 	}
 	limit = min(limit, reportMaxRows)
 
-	sql := fmt.Sprintf("SELECT row_to_json(t) FROM (SELECT %s FROM %s %s%s%s LIMIT %d) t",
-		parts.selectList, table, whereSQL, parts.groupBy, parts.orderBy, limit)
+	tbl, err := pgkit.QuoteTableRef(table)
+	if err != nil {
+		return nil, err
+	}
+	sql := pgkit.FormatSQL("SELECT row_to_json(t) FROM (SELECT %s FROM %s %s%s%s LIMIT %s) t",
+		pgkit.LiteralSQL(parts.selectList), tbl, pgkit.LiteralSQL(whereSQL), pgkit.LiteralSQL(parts.groupBy), pgkit.LiteralSQL(parts.orderBy), pgkit.LiteralSQL(strconv.Itoa(int(limit)))).SQL()
 
 	ctx, cancel := withListQueryTimeout(ctx)
 	defer cancel()

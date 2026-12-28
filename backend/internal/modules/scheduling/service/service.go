@@ -203,6 +203,7 @@ func companyTimezone(ctx context.Context, port plugincaps.CRUDPort) (string, err
 		return "UTC", nil
 	}
 	if _, err := time.LoadLocation(name); err != nil {
+		//nolint:nilerr // intentional fallback/not-found return
 		return "UTC", nil
 	}
 	return name, nil

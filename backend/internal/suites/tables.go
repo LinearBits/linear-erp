@@ -21,6 +21,7 @@ var tableOwners = map[string]string{
 	"platform_plans":                "billing",
 	"stripe_customers":              "billing",
 	"stripe_invoices":               "billing",
+	"stripe_webhook_events":         "billing",
 	"stripe_payment_methods":        "billing",
 	"stripe_subscriptions":          "billing",
 	"booking_pages":                 "bookings",

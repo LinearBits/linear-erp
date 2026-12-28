@@ -13,7 +13,8 @@ import (
 )
 
 const (
-	nsInvoice    = "urn:oasis:names:specification:ubl:schema:xsd:Invoice-2"
+	nsInvoice = "urn:oasis:names:specification:ubl:schema:xsd:Invoice-2"
+	//nolint:gosec // G101: OASIS UBL XML namespace URI, not credentials.
 	nsCreditNote = "urn:oasis:names:specification:ubl:schema:xsd:CreditNote-2"
 	nsAggregate  = "urn:oasis:names:specification:ubl:schema:xsd:CommonAggregateComponents-2"
 	nsBasic      = "urn:oasis:names:specification:ubl:schema:xsd:CommonBasicComponents-2"

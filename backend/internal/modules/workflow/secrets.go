@@ -86,7 +86,7 @@ func (r *Repository) GetSecret(ctx context.Context, id string) (*Secret, error) 
 	var sec Secret
 	err := r.querier(ctx).QueryRow(ctx, q, id, s.TenantID, s.CompanyID).
 		Scan(&sec.ID, &sec.Name, &sec.CreatedAt, &sec.UpdatedAt)
-	if err == pgx.ErrNoRows {
+	if errors.Is(err, pgx.ErrNoRows) {
 		return nil, errNotFound
 	}
 	if err != nil {

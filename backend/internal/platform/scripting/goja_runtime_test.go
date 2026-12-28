@@ -2,6 +2,7 @@ package scripting_test
 
 import (
 	"context"
+	"errors"
 	"testing"
 	"time"
 
@@ -36,7 +37,7 @@ func TestJSExecutor_Run(t *testing.T) {
 func TestJSExecutor_RejectsOversizedScript(t *testing.T) {
 	exec := scripting.NewJSExecutor()
 	_, err := exec.Run(context.Background(), string(make([]byte, scripting.MaxScriptBytes+1)), map[string]any{})
-	if err != scripting.ErrScriptTooLarge {
+	if !errors.Is(err, scripting.ErrScriptTooLarge) {
 		t.Fatalf("expected ErrScriptTooLarge, got %v", err)
 	}
 }
@@ -46,7 +47,7 @@ func TestJSExecutor_AbortsInfiniteLoop(t *testing.T) {
 	exec.Timeout = 50 * time.Millisecond
 
 	_, err := exec.Run(context.Background(), "while (true) {}", map[string]any{})
-	if err != scripting.ErrTimeout {
+	if !errors.Is(err, scripting.ErrTimeout) {
 		t.Fatalf("expected ErrTimeout, got %v", err)
 	}
 }
@@ -75,7 +76,7 @@ func TestJSExecutor_AbortsAllocationBomb(t *testing.T) {
 	_, err := exec.Run(context.Background(),
 		"var a = []; while (true) { a.push(new Array(100000).fill(0)); }",
 		map[string]any{})
-	if err != scripting.ErrMemoryLimit {
+	if !errors.Is(err, scripting.ErrMemoryLimit) {
 		t.Fatalf("expected ErrMemoryLimit, got %v", err)
 	}
 }
@@ -103,7 +104,7 @@ func TestJSExecutor_WithMaxScriptBytes(t *testing.T) {
 	// A script longer than the override is rejected even though it is far below
 	// the package default MaxScriptBytes.
 	_, err := exec.Run(context.Background(), "return 1234567890", map[string]any{})
-	if err != scripting.ErrScriptTooLarge {
+	if !errors.Is(err, scripting.ErrScriptTooLarge) {
 		t.Fatalf("expected ErrScriptTooLarge for oversized script under override, got %v", err)
 	}
 
@@ -134,7 +135,7 @@ func TestJSExecutor_WithSandboxConfig(t *testing.T) {
 	}))
 
 	_, err := exec.Run(context.Background(), "return 123456789012345678901234567890123", map[string]any{})
-	if err != scripting.ErrScriptTooLarge {
+	if !errors.Is(err, scripting.ErrScriptTooLarge) {
 		t.Fatalf("expected ErrScriptTooLarge under sandbox config, got %v", err)
 	}
 }
@@ -150,7 +151,7 @@ func TestJSExecutor_RunUnblocksOnParentCancel(t *testing.T) {
 	defer cancel()
 
 	_, err := exec.Run(ctx, "while (true) {}", map[string]any{})
-	if err != scripting.ErrTimeout {
+	if !errors.Is(err, scripting.ErrTimeout) {
 		t.Fatalf("expected ErrTimeout on parent cancellation, got %v", err)
 	}
 }

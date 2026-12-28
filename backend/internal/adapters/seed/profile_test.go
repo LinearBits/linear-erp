@@ -270,6 +270,7 @@ func TestProductionSeedHasNoTenantScopedRows(t *testing.T) {
 		}
 		var rows []map[string]any
 		if json.Unmarshal(data, &rows) != nil {
+			//nolint:nilerr // intentional fallback/not-found return
 			return nil
 		}
 		for _, row := range rows {

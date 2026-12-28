@@ -50,6 +50,7 @@ func (s *DefaultService) GetInvoiceQR(ctx context.Context, req InvoiceQRRequest)
 	}
 	if !settings.InvoiceQR || checkSalesDocument(paperKinds["invoice"], row) != nil ||
 		!s.records.ShowsFields(ctx, "Invoice", row, []string{"total", "tax"}) {
+		//nolint:nilerr // intentional fallback/not-found return
 		return &InvoiceQR{}, nil
 	}
 	company, err := s.Repo().Get(ctx, "Company", companyID)

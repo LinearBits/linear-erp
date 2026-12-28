@@ -54,30 +54,30 @@ func mergeContextAttrsIntoRecord(ctx context.Context, record *slog.Record) {
 	}
 
 	pairs := []struct {
-		key contextKey
 		tag string
+		get func(context.Context) string
 	}{
-		{phaseKey, FieldRequestPhase},
-		{requestIDKey, FieldRequestID},
-		{tenantIDKey, FieldTenantID},
-		{companyIDKey, FieldCompanyID},
-		{userIDKey, FieldUserID},
-		{moduleKey, FieldModule},
-		{operationKey, FieldOperation},
-		{impersonatorIDKey, FieldImpersonatorID},
-		{impersonatorRoleKey, FieldImpersonatorRole},
+		{FieldRequestPhase, RequestPhaseFromContext},
+		{FieldRequestID, RequestIDFromContext},
+		{FieldTenantID, TenantIDFromContext},
+		{FieldCompanyID, CompanyIDFromContext},
+		{FieldUserID, UserIDFromContext},
+		{FieldModule, ModuleFromContext},
+		{FieldOperation, OperationFromContext},
+		{FieldImpersonatorID, ImpersonatorIDFromContext},
+		{FieldImpersonatorRole, ImpersonatorRoleFromContext},
 	}
 	for _, p := range pairs {
-		if v := stringFromCtx(ctx, p.key); v != "" {
+		if v := p.get(ctx); v != "" {
 			attrs = append(attrs, slog.String(p.tag, v))
 		}
 	}
 
 	// Explicitly flag if this is an impersonated request for better audit visibility.
-	if stringFromCtx(ctx, impersonatorIDKey) != "" {
+	if ImpersonatorIDFromContext(ctx) != "" {
 		attrs = append(attrs, slog.Bool(FieldIsImpersonated, true))
 	}
-	if reason := stringFromCtx(ctx, impersonationReasonKey); reason != "" {
+	if reason := ImpersonationReasonFromContext(ctx); reason != "" {
 		attrs = append(attrs, slog.String(FieldImpersonationReason, reason))
 	}
 

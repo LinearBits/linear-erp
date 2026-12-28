@@ -25,30 +25,30 @@ func TestIssueVerifyRoundTrip(t *testing.T) {
 	if err != nil || c.ApproverUserID != "mgr-1" {
 		t.Fatalf("verify: %v %+v", err, c)
 	}
-	if _, err := Verify(tok, "t1", "c2", now); err != ErrScope {
+	if _, err := Verify(tok, "t1", "c2", now); !errors.Is(err, ErrScope) {
 		t.Fatalf("other company: want ErrScope, got %v", err)
 	}
-	if _, err := Verify(tok, "t1", "c1", now.Add(TTL+time.Second)); err != ErrExpired {
+	if _, err := Verify(tok, "t1", "c1", now.Add(TTL+time.Second)); !errors.Is(err, ErrExpired) {
 		t.Fatalf("expired: want ErrExpired, got %v", err)
 	}
 	tamperedSuffix := "xx"
 	if strings.HasSuffix(tok, tamperedSuffix) {
 		tamperedSuffix = "yy"
 	}
-	if _, err := Verify(tok[:len(tok)-2]+tamperedSuffix, "t1", "c1", now); err != ErrInvalid {
+	if _, err := Verify(tok[:len(tok)-2]+tamperedSuffix, "t1", "c1", now); !errors.Is(err, ErrInvalid) {
 		t.Fatalf("tampered: want ErrInvalid, got %v", err)
 	}
-	if _, err := Verify("mgr-1", "t1", "c1", now); err != ErrInvalid {
+	if _, err := Verify("mgr-1", "t1", "c1", now); !errors.Is(err, ErrInvalid) {
 		t.Fatalf("bare approver id: want ErrInvalid, got %v", err)
 	}
 }
 
 func TestNoKeyFailsClosed(t *testing.T) {
 	SetSigningSecret("")
-	if _, err := Issue("mgr-1", "t1", "c1", voidSale, time.Now()); err != ErrNoKey {
+	if _, err := Issue("mgr-1", "t1", "c1", voidSale, time.Now()); !errors.Is(err, ErrNoKey) {
 		t.Fatalf("issue without key: %v", err)
 	}
-	if _, err := Verify("a.b", "t1", "c1", time.Now()); err != ErrNoKey {
+	if _, err := Verify("a.b", "t1", "c1", time.Now()); !errors.Is(err, ErrNoKey) {
 		t.Fatalf("verify without key: %v", err)
 	}
 }

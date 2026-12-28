@@ -10,6 +10,8 @@ import (
 	"time"
 
 	"github.com/jackc/pgx/v5"
+
+	"github.com/LinearBits/linear-bits/shared/pgkit"
 )
 
 // pgRefreshSource reads a refresh's rows from a PostgreSQL database in a
@@ -88,7 +90,10 @@ func refreshScopeSQL(scope RefreshScope) (string, []any) {
 			where += " AND t.company_id IS NULL"
 		}
 	}
-	return fmt.Sprintf("SELECT to_jsonb(t)::text FROM %s t WHERE %s ORDER BY t.%s::text", table, where, key), args
+	return pgkit.FormatSQL(
+		"SELECT to_jsonb(t)::text FROM %s t WHERE %s ORDER BY t.%s::text",
+		pgkit.LiteralSQL(table), pgkit.LiteralSQL(where), pgkit.LiteralSQL(key),
+	).SQL(), args
 }
 
 func (s *pgRefreshSource) ScopeRows(ctx context.Context, scope RefreshScope) ([]map[string]any, error) {

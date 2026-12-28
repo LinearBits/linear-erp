@@ -4,10 +4,13 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"strconv"
 	"strings"
 	"time"
 
 	"github.com/jackc/pgx/v5"
+
+	"github.com/LinearBits/linear-bits/shared/pgkit"
 
 	"github.com/LinearBits/linear-erp/internal/adapters/repository/postgres"
 	wftypes "github.com/LinearBits/linear-erp/internal/modules/workflow/types"
@@ -245,7 +248,8 @@ func (s *WorkflowStore) ListExecutions(ctx context.Context, f wftypes.ExecutionL
 		if visibility != "" || strings.TrimSpace(f.Trigger) != "" {
 			from += ` JOIN workflows ON workflows.id = e.workflow_id`
 		}
-		countQ := fmt.Sprintf(`SELECT COUNT(*) FROM (SELECT 1 FROM %s%s LIMIT %d) counted`, from, where, maxCountedExecutions)
+		countQ := pgkit.FormatSQL(`SELECT COUNT(*) FROM (SELECT 1 FROM %s%s LIMIT %s) counted`,
+			pgkit.LiteralSQL(from), pgkit.LiteralSQL(where), pgkit.LiteralSQL(strconv.Itoa(maxCountedExecutions))).SQL()
 		if err := s.querier(ctx).QueryRow(ctx, countQ, args...).Scan(&page.Total); err != nil {
 			logWorkflowRepoInfra(ctx, "workflow.repo.execution.count_failed", "workflow.repository.WorkflowStore.ListExecutions", "query", err)
 			return page, fmt.Errorf("count executions: %w", err)

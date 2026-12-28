@@ -5,6 +5,7 @@ import (
 	"net/http"
 
 	sharedhttputil "github.com/LinearBits/linear-bits/shared/httputil"
+
 	apperr "github.com/LinearBits/linear-erp/internal/platform/errors"
 )
 

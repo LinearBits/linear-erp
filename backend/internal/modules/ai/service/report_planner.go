@@ -388,7 +388,7 @@ func (s *defaultService) PlanReport(ctx context.Context, req types.ReportRequest
 			logLLMAudit(ctx, "anthropic.report", req.Question, run.usage.TotalTokens, int(time.Since(started).Milliseconds()))
 			return &types.ReportResponse{
 				Title: report.title, Summary: summary, Report: report.result,
-				Model: string(run.last.Model), Provider: types.ProviderAnthropic, Usage: run.usage,
+				Model: run.last.Model, Provider: types.ProviderAnthropic, Usage: run.usage,
 			}, nil
 		}
 	}
@@ -398,7 +398,7 @@ func (s *defaultService) PlanReport(ctx context.Context, req types.ReportRequest
 		logging.InfraEvent(ctx, slog.LevelWarn, "ai.report.described_without_model", logging.ErrorAttr(err))
 		model := ""
 		if run.last != nil {
-			model = string(run.last.Model)
+			model = run.last.Model
 		}
 		return &types.ReportResponse{
 			Title: report.title, Summary: "The report ran, but its description could not be written.", Report: report.result,

@@ -2,6 +2,7 @@ package workflow
 
 import (
 	"context"
+	"errors"
 	"fmt"
 	"maps"
 	"strings"
@@ -55,7 +56,7 @@ func (s *Service) applyLogicTemplateBundle(ctx context.Context, bundle *workflow
 		if _, err := s.repo.UpsertLogicWorkflow(txCtx, bundle.Key, graph, entry.Title); err != nil {
 			return err
 		}
-		if err := s.repo.SetLogicWorkflowStatus(txCtx, bundle.Key, "draft"); err != nil && err != errNotFound {
+		if err := s.repo.SetLogicWorkflowStatus(txCtx, bundle.Key, "draft"); err != nil && !errors.Is(err, errNotFound) {
 			return err
 		}
 		return nil

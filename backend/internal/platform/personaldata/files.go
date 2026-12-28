@@ -11,6 +11,8 @@ import (
 
 	"github.com/jackc/pgx/v5"
 
+	"github.com/LinearBits/linear-bits/shared/pgkit"
+
 	"github.com/LinearBits/linear-erp/internal/platform/logging"
 	"github.com/LinearBits/linear-erp/internal/platform/storage"
 )
@@ -46,9 +48,8 @@ func (s *Service) storedFiles(ctx context.Context, t personalTable, ids []string
 		if strings.HasSuffix(col.Type, "[]") {
 			value = "unnest(" + value + ")"
 		}
-		// #nosec G201 -- declared by the module that owns the table; names are quoted.
-		rows, err := s.querier(ctx).Query(ctx, fmt.Sprintf(`SELECT COALESCE(a, '') FROM (SELECT %s::text AS a FROM %s t WHERE t.tenant_id = $1 AND t.id::text = ANY ($2)) f`,
-			value, t.quoted()), scope(ctx), ids)
+		rows, err := s.querier(ctx).Query(ctx, pgkit.FormatSQL(`SELECT COALESCE(a, '') FROM (SELECT %s::text AS a FROM %s t WHERE t.tenant_id = $1 AND t.id::text = ANY ($2)) f`,
+			pgkit.LiteralSQL(value), pgkit.LiteralSQL(t.quoted())).SQL(), scope(ctx), ids)
 		if err != nil {
 			return nil, err
 		}

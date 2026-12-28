@@ -324,6 +324,7 @@ func isTransient(err error) bool {
 // the step so concurrent runs do not retry in lockstep.
 func backoff(attempt int) time.Duration {
 	step := retryBaseDelay << (attempt - 1)
+	//nolint:gosec // G404: non-security retry jitter.
 	return step/2 + rand.N(step/2+1)
 }
 

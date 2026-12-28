@@ -71,7 +71,7 @@ func TestCreate_GlobalEntityInjectsTenantID(t *testing.T) {
 	if got["tenant_id"] != "t-tenant" {
 		t.Fatalf("expected tenant_id in returned row, got %v", got["tenant_id"])
 	}
-	if !strings.Contains(pool.lastSQL, "INSERT INTO fake_global_create_entities") {
+	if !strings.Contains(pool.lastSQL, `INSERT INTO "fake_global_create_entities"`) {
 		t.Fatalf("expected insert SQL, got %q", pool.lastSQL)
 	}
 	found := false

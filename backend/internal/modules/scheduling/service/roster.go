@@ -7,7 +7,7 @@ import (
 	"sync"
 	"time"
 
-	"golang.org/x/sync/errgroup"
+	"github.com/LinearBits/linear-bits/shared/safe"
 
 	schedulingtypes "github.com/LinearBits/linear-erp/internal/modules/scheduling/types"
 	"github.com/LinearBits/linear-erp/internal/pkg/conv"
@@ -452,15 +452,15 @@ func (s *Service) FindShiftCover(ctx context.Context, req CoverRequest) (*ShiftC
 // comes from the employee's record; a record that cannot be read leaves it
 // empty.
 func fillJobTitles(ctx context.Context, port plugincaps.CRUDPort, candidates []NamedCandidate) {
-	var group errgroup.Group
+	group, _ := safe.NewErrGroup(ctx)
 	group.SetLimit(titleLookups)
 	var mu sync.Mutex
 	for i := range candidates {
 		if candidates[i].JobTitle != "" {
 			continue
 		}
-		group.Go(func() error {
-			row, err := port.Get(ctx, "Employee", candidates[i].EmployeeID)
+		group.Go("scheduling.roster.fill_job_titles", func(gctx context.Context) error {
+			row, err := port.Get(gctx, "Employee", candidates[i].EmployeeID)
 			if err != nil || row == nil {
 				return nil
 			}

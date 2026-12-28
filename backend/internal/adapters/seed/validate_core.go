@@ -54,6 +54,7 @@ func ValidateSeedFiles(seedDataDir string, profile string) error {
 
 	profileDir := filepath.Join(seedDataDir, dataProf)
 	// Validate profile JSON files
+	//nolint:gosec // G703: local seed validation directory check.
 	if _, err := os.Stat(profileDir); os.IsNotExist(err) {
 		return fmt.Errorf("validate: profile directory not found: %s", profileDir)
 	}

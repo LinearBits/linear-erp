@@ -338,6 +338,7 @@ func (s *Store) pgCurrentDeviceEpoch(ctx context.Context, deviceID string) (uint
 		N uint64 `json:"n"`
 	}
 	if err := json.Unmarshal(raw, &payload); err != nil {
+		//nolint:nilerr // intentional fallback/not-found return
 		return 0, nil
 	}
 	return payload.N, nil

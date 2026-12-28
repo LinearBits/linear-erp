@@ -298,7 +298,8 @@ func (e payrollInputError) Error() string { return e.input + ": " + e.cause.Erro
 func (e payrollInputError) Unwrap() error { return e.cause }
 
 func failureReason(err error) string {
-	if input, ok := err.(payrollInputError); ok {
+	var input payrollInputError
+	if errors.As(err, &input) {
 		return input.input + ": " + failureReason(input.cause)
 	}
 	var appErr *apperr.AppError

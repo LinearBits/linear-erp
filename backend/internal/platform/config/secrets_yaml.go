@@ -16,6 +16,8 @@ import (
 // environment variable name.  Only keys listed here are accepted; unknown keys
 // in the YAML file are silently ignored so that operators cannot accidentally
 // inject unexpected config through the secrets file.
+//
+//nolint:gosec // G101: YAML-key-to-env-var mapping, not credentials.
 var yamlKeyToEnv = map[string]string{
 	// Database
 	"postgres_password": "POSTGRES_PASSWORD",
@@ -132,6 +134,7 @@ func loadSecretsYAML() {
 func findSecretsYAML() string {
 	// Explicit override
 	if p := strings.TrimSpace(os.Getenv("SECRETS_YAML_PATH")); p != "" {
+		//nolint:gosec // G703: configured secrets YAML file path check.
 		if _, err := os.Stat(p); err == nil {
 			return p
 		}

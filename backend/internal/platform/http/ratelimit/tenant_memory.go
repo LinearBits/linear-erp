@@ -10,6 +10,8 @@ import (
 	"sync"
 	"time"
 
+	sharedratelimit "github.com/LinearBits/linear-bits/shared/ratelimit"
+
 	"github.com/LinearBits/linear-erp/internal/platform/cluster"
 	apperr "github.com/LinearBits/linear-erp/internal/platform/errors"
 	platformhttp "github.com/LinearBits/linear-erp/internal/platform/http"
@@ -44,22 +46,16 @@ func TenantRateLimitConfig(tenantID string, defaultLimit int) int {
 	return defaultLimit
 }
 
+// TenantRateLimiter enforces bounded per-tenant request windows using
+// shared/ratelimit.Table with LRU eviction and zero background goroutines.
 type TenantRateLimiter struct {
 	mu       sync.Mutex
-	counters map[string]*rateBucket
+	counters *sharedratelimit.Table[*rateBucket]
 	rate     int
 	window   time.Duration
-	stopCh   chan struct{}
-	stopOnce sync.Once
 }
 
-const (
-	maxTenantRateLimiterBuckets = 50_000
-	// tenantRateLimiterPruneInterval controls how often the background sweeper
-	// removes expired buckets. Per-request pruning is intentionally avoided so
-	// the hot path stays O(1) under the global lock instead of O(n).
-	tenantRateLimiterPruneInterval = time.Minute
-)
+const maxTenantRateLimiterBuckets = 50_000
 
 type rateBucket struct {
 	count       int
@@ -67,49 +63,16 @@ type rateBucket struct {
 }
 
 func NewTenantRateLimiter(requestsPerMinute int) *TenantRateLimiter {
-	rl := &TenantRateLimiter{
-		counters: make(map[string]*rateBucket),
+	return &TenantRateLimiter{
+		counters: sharedratelimit.NewTable[*rateBucket](maxTenantRateLimiterBuckets),
 		rate:     requestsPerMinute,
 		window:   time.Minute,
-		stopCh:   make(chan struct{}),
 	}
-	rl.startBackgroundPrune()
-	return rl
 }
 
-// Close stops the background sweeper goroutine. Safe to call multiple times.
-func (rl *TenantRateLimiter) Close() {
-	if rl == nil {
-		return
-	}
-	rl.stopOnce.Do(func() {
-		if rl.stopCh != nil {
-			close(rl.stopCh)
-		}
-	})
-}
-
-// startBackgroundPrune sweeps expired buckets on a ticker so the per-request
-// path never has to full-scan the map. Call Close() to stop the goroutine.
-func (rl *TenantRateLimiter) startBackgroundPrune() {
-	ticker := time.NewTicker(tenantRateLimiterPruneInterval)
-	go func() {
-		defer ticker.Stop()
-		for {
-			select {
-			case <-rl.stopCh:
-				return
-			case <-ticker.C:
-				func() {
-					defer logging.Recover(logging.RootContext("ratelimit", "prune"), "ratelimit.tenant_prune")
-					rl.mu.Lock()
-					defer rl.mu.Unlock()
-					rl.pruneBucketsLocked(time.Now())
-				}()
-			}
-		}
-	}()
-}
+// Close is retained as an idempotent no-op now that TenantRateLimiter uses
+// bounded LRU eviction with no background sweeper goroutine.
+func (rl *TenantRateLimiter) Close() {}
 
 func (rl *TenantRateLimiter) Middleware(next http.Handler) http.Handler {
 	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
@@ -124,14 +87,12 @@ func (rl *TenantRateLimiter) Middleware(next http.Handler) http.Handler {
 
 		rl.mu.Lock()
 		now := time.Now()
-		bucket, exists := rl.counters[key]
-		// Lazy expiry: only the accessed bucket is reset when its window has
-		// elapsed. A background ticker handles wholesale pruning so the hot
-		// path stays O(1) instead of scanning the entire map per request.
-		if !exists || now.Sub(bucket.windowStart) > rl.window {
-			rl.evictIfAtCapLocked()
-			bucket = &rateBucket{windowStart: now}
-			rl.counters[key] = bucket
+		bucket := rl.counters.Get(key, func() *rateBucket {
+			return &rateBucket{windowStart: now}
+		})
+		if now.Sub(bucket.windowStart) > rl.window {
+			bucket.count = 0
+			bucket.windowStart = now
 		}
 
 		sharedKey := "tenant_memory:" + key
@@ -171,36 +132,6 @@ func (rl *TenantRateLimiter) Middleware(next http.Handler) http.Handler {
 		cluster.CountHit(sharedKey, rl.window)
 		next.ServeHTTP(w, r)
 	})
-}
-
-func (rl *TenantRateLimiter) pruneBucketsLocked(now time.Time) {
-	for key, bucket := range rl.counters {
-		if now.Sub(bucket.windowStart) > rl.window {
-			delete(rl.counters, key)
-		}
-	}
-}
-
-// evictIfAtCapLocked makes room for a new bucket when the map is at capacity by
-// evicting the bucket with the oldest windowStart (the one closest to expiry),
-// rather than an arbitrary map-iteration entry.
-func (rl *TenantRateLimiter) evictIfAtCapLocked() {
-	if len(rl.counters) < maxTenantRateLimiterBuckets {
-		return
-	}
-	var oldestKey string
-	var oldestStart time.Time
-	first := true
-	for key, bucket := range rl.counters {
-		if first || bucket.windowStart.Before(oldestStart) {
-			oldestKey = key
-			oldestStart = bucket.windowStart
-			first = false
-		}
-	}
-	if !first {
-		delete(rl.counters, oldestKey)
-	}
 }
 
 func extractTenantKey(r *http.Request) string {

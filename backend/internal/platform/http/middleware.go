@@ -1,6 +1,7 @@
 package http
 
 import (
+	"net"
 	"net/http"
 	"strings"
 	"time"
@@ -186,7 +187,11 @@ func RequestIDResponseMiddleware(next http.Handler) http.Handler {
 func HTTPSRedirectMiddleware() func(http.Handler) http.Handler {
 	return func(next http.Handler) http.Handler {
 		return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-			if r.TLS != nil {
+			host := r.RemoteAddr
+			if h, _, err := net.SplitHostPort(r.RemoteAddr); err == nil {
+				host = h
+			}
+			if r.TLS != nil || !IsTrustedProxyAddr(host) {
 				next.ServeHTTP(w, r)
 				return
 			}
@@ -197,10 +202,11 @@ func HTTPSRedirectMiddleware() func(http.Handler) http.Handler {
 				// API callers get a hard error instead, which surfaces a
 				// misconfigured edge rather than looping.
 				if r.Method != http.MethodGet && r.Method != http.MethodHead {
-					http.Error(w, "HTTPS required", http.StatusForbidden)
+					RespondError(w, r, apperr.Forbidden("HTTPS required"))
 					return
 				}
 				target := "https://" + r.Host + r.URL.RequestURI()
+				//nolint:gosec // G710: same-host HTTPS upgrade redirect.
 				http.Redirect(w, r, target, http.StatusMovedPermanently)
 				return
 			}

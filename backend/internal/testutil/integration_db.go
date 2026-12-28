@@ -8,11 +8,12 @@ import (
 	"testing"
 	"time"
 
-	"github.com/LinearBits/linear-erp/internal/platform/db"
-	"github.com/LinearBits/linear-erp/internal/platform/dbsafety"
 	"github.com/jackc/pgx/v5"
 	"github.com/jackc/pgx/v5/pgxpool"
 	"github.com/stretchr/testify/require"
+
+	"github.com/LinearBits/linear-erp/internal/platform/db"
+	"github.com/LinearBits/linear-erp/internal/platform/dbsafety"
 
 	"github.com/LinearBits/linear-erp/internal/suites"
 )
@@ -179,7 +180,8 @@ const rlsRoleFullyGrantedSQL = `
 // role subject to row-level security); linearbits_rls_bypass_test for
 // RLS_BYPASS_DATABASE_URL (BYPASSRLS, never a superuser, the same DML).
 const (
-	rlsTestRole       = "linearbits_rls_test"
+	rlsTestRole = "linearbits_rls_test"
+	//nolint:gosec // G101: test database role name, not credentials.
 	rlsBypassTestRole = "linearbits_rls_bypass_test"
 )
 

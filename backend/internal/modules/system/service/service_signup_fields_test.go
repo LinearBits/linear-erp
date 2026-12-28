@@ -34,7 +34,7 @@ func TestWithSignupField_TagsTheFieldTheMessageNames(t *testing.T) {
 
 func TestWithSignupField_LeavesOtherErrorsAlone(t *testing.T) {
 	forbidden := apperr.Forbidden("signup is not available on this host")
-	if got := withSignupField(forbidden); got != forbidden {
+	if got := withSignupField(forbidden); !errors.Is(got, forbidden) {
 		t.Errorf("forbidden error changed: %v", got)
 	}
 	if got := signupDetailsField(t, withSignupField(errEmailTaken)); got != "email" {

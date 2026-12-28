@@ -151,6 +151,7 @@ func (s *DefaultService) emailCustomerStatement(ctx context.Context, req EmailSa
 // when their role hides some of that.
 func (s *DefaultService) statementMailLink(ctx context.Context, st *plugincaps.FinanceCustomerStatement, to string, typed bool) (*mailLink, error) {
 	if typed && s.checkShowsCustomer(ctx, st.CustomerID) != nil {
+		//nolint:nilerr // intentional fallback/not-found return
 		return nil, nil
 	}
 	link, err := s.statementLink(ctx, st)

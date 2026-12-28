@@ -43,6 +43,7 @@ const (
 
 	FixedAssetID = "c1000010-0010-4010-8010-000000000001"
 
+	//nolint:gosec // G101: deterministic test fixture UUID, not credentials.
 	FlowAPIKeyUserID = "c1000014-0014-4014-8014-000000000002"
 	FlowWorkflowID   = "c1000014-0014-4014-8014-000000000003"
 

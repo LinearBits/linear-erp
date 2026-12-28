@@ -606,15 +606,13 @@ func TestAuthHandler_HandleRefreshToken_ReusedTokenReturnsUnauthorized(t *testin
 		t.Fatalf("expected 401, got %d: %s", w.Code, w.Body.String())
 	}
 	var response struct {
-		Error struct {
-			ErrorCode int `json:"error_code"`
-		} `json:"error"`
+		ErrorCode int `json:"error_code"`
 	}
 	if err := json.Unmarshal(w.Body.Bytes(), &response); err != nil {
 		t.Fatalf("decode response: %v", err)
 	}
-	if response.Error.ErrorCode != apperr.ErrCodeTokenExpired {
-		t.Fatalf("error_code=%d, want %d", response.Error.ErrorCode, apperr.ErrCodeTokenExpired)
+	if response.ErrorCode != apperr.ErrCodeTokenExpired {
+		t.Fatalf("error_code=%d, want %d", response.ErrorCode, apperr.ErrCodeTokenExpired)
 	}
 }
 

@@ -406,7 +406,7 @@ func RefreshTenantBundle(ctx context.Context, source RefreshSource, bundleDir st
 		key := refreshPolicyFor(files[i].table, opts).key
 		for _, row := range doc.rows {
 			static.add(files[i].table, refreshKeyString(row.values[key]))
-			refreshReferences(map[string]any(row.values), false, staticRefs)
+			refreshReferences(row.values, false, staticRefs)
 		}
 	}
 	closeRefreshReferences(merged, known, static, staticRefs, fks)

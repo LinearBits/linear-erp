@@ -127,6 +127,7 @@ func (c *Campaigns) MountReading(r chi.Router) {
 				_, _ = w.Write([]byte(line))
 				return
 			}
+			//nolint:gosec // G710: target is resolved from stored campaign link validated by c.Clicked.
 			http.Redirect(w, r, target, http.StatusFound)
 		})
 }

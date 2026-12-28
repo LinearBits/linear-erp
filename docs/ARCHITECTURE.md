@@ -17,7 +17,7 @@ How the Linear ERP suite is built, how it joins the LinearBits host, and which r
 
 ## System overview
 
-Linear ERP is a modular monolith. It has no server or web app of its own in production: the [LinearBits platform](https://github.com/LinearBits/linear-bits) compiles the Go module into its API and bundles the React modules into its web app. Both sides share one origin, one session cookie and one PostgreSQL database.
+Linear ERP is a modular monolith. It can run embedded inside the [LinearBits platform](https://github.com/LinearBits/linear-bits) (compiling the Go module into its API and bundling the React modules into its web app, sharing one origin, session cookie, and PostgreSQL database) or standalone via `backend/cmd/server` and `backend/cmd/migrate`.
 
 ```mermaid
 flowchart TB
@@ -25,7 +25,7 @@ flowchart TB
     web["Web app (Vite)"]
     api["Go API"]
     contract["shared/erpcontract"]
-    migrations["backend/db/migrations"]
+    migrations["backend/db/migrations (composed)"]
   end
   subgraph erp["linear-erp (this repository)"]
     shell["web/apps/erp<br>shell, kit, components"]
@@ -51,7 +51,7 @@ flowchart TB
   ml -->|"reads tables, writes ml schema"| db
 ```
 
-The host owns the migrations, the session, the web build and deployment. This repository owns the business logic, the screens, the reference data and the ML service.
+The host owns the core schemas, the session, the web build and deployment. This repository owns the business logic, the screens, the reference data, the co-located ERP migrations (`backend/db/migrations/erp/`), and the ML service. ERP can run embedded inside the unified host binary or standalone via `backend/cmd/server` and `backend/cmd/migrate`, using `backend/erp/standalone_ports.go` and `shared/erpcontract/httpport` for transport-agnostic host calls, `shared/httputil` for the unified top-level RFC 7807 `Problem` error envelope, and `shared/logging` (`ScopeERP`) for structured logging.
 
 ## Runtime contract and registration
 
@@ -118,21 +118,21 @@ The suite tags live in [`backend/internal/suites/profile`](../backend/internal/s
 
 A suite is a group of modules that can be built, stored and reviewed as a unit. There are seven business suites and one mandatory suite, the platform kernel. Every backend module, frontend module and database table belongs to exactly one.
 
-| Suite | Backend ID | PostgreSQL schema | Backend modules | Frontend modules |
+| Suite | Backend ID | Logical suite (unified `erp` schema) | Backend modules | Frontend modules |
 | --- | --- | --- | --- | --- |
-| Platform kernel | `kernel` | `kernel` | 8 | 3 |
-| Commerce | `commerce` | `commerce` | 10 | 9 |
-| Supply chain | `supply` | `supply` | 5 | 2 |
-| Finance | `finance` | `finance` | 4 | 4 |
-| People | `people` | `people` | 10 | 10 |
-| CRM and service | `crmops` | `crm_ops` | 11 | 9 |
-| Analytics | `analytics` | `analytics` | 3 | 4 |
-| Automation | `automation` | `automation` | 5 | 4 |
+| Platform kernel | `kernel` | `erp` (`kernel`) | 8 | 3 |
+| Commerce | `commerce` | `erp` (`commerce`) | 10 | 9 |
+| Supply chain | `supply` | `erp` (`supply`) | 5 | 2 |
+| Finance | `finance` | `erp` (`finance`) | 4 | 4 |
+| People | `people` | `erp` (`people`) | 10 | 10 |
+| CRM and service | `crmops` | `erp` (`crm_ops`) | 11 | 9 |
+| Analytics | `analytics` | `erp` (`analytics`) | 3 | 4 |
+| Automation | `automation` | `erp` (`automation`) | 5 | 4 |
 | **Total** | | | **56** | **45** |
 
 The counts differ because the two sides split work differently. One Returns screen covers the backend modules `returns` and `rma`, for example, and the backend modules `apikeys` and `billing` have no frontend module of their own.
 
-The frontend spells the CRM suite `crm-ops`. The backend ID is `crmops` and the schema is `crm_ops`. The settings that take suite names accept all three spellings.
+The frontend spells the CRM suite `crm-ops`. The backend ID is `crmops`, and its tables live in the unified `erp` schema alongside the other suites (`crm_ops` logical group). The settings that take suite names accept all three spellings.
 
 [`backend/internal/suites/catalog.go`](../backend/internal/suites/catalog.go) is the backend list. [`backend/internal/suites/tables.go`](../backend/internal/suites/tables.go) maps tables to suites. On the frontend, each `module.ts` manifest names its suite, and a manifest without one belongs to the kernel. The list of valid names is `ERP_SUITES` in `@linearbits/sdk`.
 
@@ -170,7 +170,7 @@ Usage page.
 
 ### Database schemas
 
-ERP tables are created by the host's modular migrations (`linear-bits/backend/db/migrations/erp/`) directly inside the unified `erp` business schema (`erp.tenants`, `erp.companies`, `erp.workspace_members`, `erp.user_roles`, `erp.ml_predictions`, and all ERP modules). The session `search_path` lists `erp` first (`erp, public`), configured automatically by [`suites`](../backend/internal/suites/tables.go) and [`db.RuntimeParams`](../backend/internal/platform/db/runtime_params.go), so queries use unqualified table names without schema drift.
+ERP tables are created by the co-located migrations in `backend/db/migrations/erp/` directly inside the unified `erp` business schema (`erp.tenants`, `erp.companies`, `erp.workspace_members`, `erp.user_roles`, `erp.ml_predictions`, and all ERP modules). The session `search_path` lists `erp` first (`erp, public`), configured automatically by [`suites`](../backend/internal/suites/tables.go) and [`db.RuntimeParams`](../backend/internal/platform/db/runtime_params.go), so queries use unqualified table names without schema drift.
 
 ## Backend structure
 

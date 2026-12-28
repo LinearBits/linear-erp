@@ -16,6 +16,8 @@ import (
 
 	"github.com/jackc/pgx/v5"
 
+	"github.com/LinearBits/linear-bits/shared/pgkit"
+
 	"github.com/LinearBits/linear-erp/internal/pkg/csvcell"
 	dbpkg "github.com/LinearBits/linear-erp/internal/platform/db"
 	"github.com/LinearBits/linear-erp/internal/platform/storage"
@@ -180,9 +182,8 @@ func copyTable(ctx context.Context, tx pgx.Tx, t table, scope, tenantID string, 
 			encrypted = i
 		}
 	}
-	// #nosec G201 -- names come from the database catalog and are quoted.
-	rows, err := tx.Query(ctx, fmt.Sprintf(`SELECT %s FROM %s WHERE %s = $1`,
-		strings.Join(selected, ", "), quotedTable(t.Name), scope), tenantID)
+	rows, err := tx.Query(ctx, pgkit.FormatSQL(`SELECT %s FROM %s WHERE %s = $1`,
+		pgkit.LiteralSQL(strings.Join(selected, ", ")), pgkit.LiteralSQL(quotedTable(t.Name)), pgkit.LiteralSQL(scope)).SQL(), tenantID)
 	if err != nil {
 		return entry, err
 	}

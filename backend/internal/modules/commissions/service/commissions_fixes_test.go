@@ -4,11 +4,12 @@ import (
 	"context"
 	"errors"
 	"fmt"
-	"github.com/LinearBits/linear-erp/internal/platform/logicengine/runner"
 	"reflect"
 	"strings"
 	"testing"
 	"time"
+
+	"github.com/LinearBits/linear-erp/internal/platform/logicengine/runner"
 
 	"github.com/LinearBits/linear-erp/internal/domain/events"
 	commissionstypes "github.com/LinearBits/linear-erp/internal/modules/commissions/types"

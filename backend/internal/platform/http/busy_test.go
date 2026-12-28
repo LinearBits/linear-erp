@@ -25,13 +25,13 @@ func TestRespondErrorAsksToTryAgainWhenRecordsAreBusy(t *testing.T) {
 		t.Run(name, func(t *testing.T) {
 			rec := httptest.NewRecorder()
 			RespondError(rec, httptest.NewRequest(http.MethodPost, "/", nil), err)
-			var body ErrorResponse
+			var body Problem
 			if decodeErr := json.Unmarshal(rec.Body.Bytes(), &body); decodeErr != nil {
 				t.Fatal(decodeErr)
 			}
 			// A till keeps an offline sale waiting on this status and sends it again.
-			if rec.Code != http.StatusTooManyRequests || rec.Header().Get("Retry-After") == "" || body.Error.Message != busyClientMessage {
-				t.Fatalf("answer = %d %q %+v", rec.Code, rec.Header().Get("Retry-After"), body.Error)
+			if rec.Code != http.StatusTooManyRequests || rec.Header().Get("Retry-After") == "" || body.Detail != busyClientMessage {
+				t.Fatalf("answer = %d %q %+v", rec.Code, rec.Header().Get("Retry-After"), body)
 			}
 		})
 	}

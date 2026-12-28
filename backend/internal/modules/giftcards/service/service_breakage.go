@@ -243,6 +243,7 @@ func (s *DefaultService) postBreakageJournal(
 	journalType, dedupe := "gift_card_breakage", "giftcard-breakage:"+breakageID
 	if reversal {
 		debit, credit = acctGiftCardBreakage, acctGiftCardLiability
+		//nolint:gosec // G101: journal entry note string, not credentials.
 		debitNote, creditNote = "Expired gift card balance restored", "Gift card value owed to the holder again"
 		journalType, dedupe = "gift_card_breakage_reversal", "giftcard-breakage-reversal:"+breakageID
 	}

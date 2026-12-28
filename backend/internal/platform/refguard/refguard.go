@@ -6,6 +6,7 @@ package refguard
 
 import (
 	"context"
+	"errors"
 	"fmt"
 	"regexp"
 	"slices"
@@ -15,6 +16,8 @@ import (
 
 	"github.com/jackc/pgx/v5"
 	"github.com/jackc/pgx/v5/pgconn"
+
+	"github.com/LinearBits/linear-bits/shared/pgkit"
 
 	"github.com/LinearBits/linear-erp/internal/platform/db"
 	apperr "github.com/LinearBits/linear-erp/internal/platform/errors"
@@ -247,7 +250,7 @@ func (g *Guard) CheckWrite(ctx context.Context, q Querier, table string, values 
 		var exists bool
 		// FOR KEY SHARE holds the referenced row until the write commits, as
 		// the foreign key would: a concurrent hard delete waits for it.
-		sql := fmt.Sprintf("SELECT EXISTS (SELECT 1 FROM %s WHERE %s FOR KEY SHARE)", pgx.Identifier{ref.RefTable}.Sanitize(), matchClause(ref.RefColumns, 1))
+		sql := pgkit.FormatSQL("SELECT EXISTS (SELECT 1 FROM %s WHERE %s FOR KEY SHARE)", pgkit.LiteralSQL(pgx.Identifier{ref.RefTable}.Sanitize()), pgkit.LiteralSQL(matchClause(ref.RefColumns, 1))).SQL()
 		if err := q.QueryRow(ctx, sql, args...).Scan(&exists); err != nil {
 			return fmt.Errorf("refguard: check %s.%s: %w", ref.Table, ref.Constraint, err)
 		}
@@ -307,7 +310,7 @@ func (g *Guard) CheckKeyUpdate(ctx context.Context, q Querier, table string, old
 			continue
 		}
 		var used bool
-		sql := fmt.Sprintf("SELECT EXISTS (SELECT 1 FROM %s WHERE %s)", pgx.Identifier{ref.Table}.Sanitize(), matchClause(ref.Columns, 1))
+		sql := pgkit.FormatSQL("SELECT EXISTS (SELECT 1 FROM %s WHERE %s)", pgkit.LiteralSQL(pgx.Identifier{ref.Table}.Sanitize()), pgkit.LiteralSQL(matchClause(ref.Columns, 1))).SQL()
 		if err := q.QueryRow(ctx, sql, args...).Scan(&used); err != nil {
 			return fmt.Errorf("refguard: check %s.%s on update: %w", ref.Table, ref.Constraint, err)
 		}
@@ -338,7 +341,7 @@ func (g *Guard) BeforeHardDelete(ctx context.Context, q Querier, table, id strin
 	}
 	// Lock the row first: a write that is referencing it (CheckWrite's KEY
 	// SHARE lock) commits before the checks below look for its rows.
-	if _, err := q.Exec(ctx, fmt.Sprintf("SELECT 1 FROM %s WHERE id = $1 FOR UPDATE", pgx.Identifier{bare(table)}.Sanitize()), id); err != nil {
+	if _, err := q.Exec(ctx, pgkit.FormatSQL("SELECT 1 FROM %s WHERE id = $1 FOR UPDATE", pgkit.LiteralSQL(pgx.Identifier{bare(table)}.Sanitize())).SQL(), id); err != nil {
 		return fmt.Errorf("refguard: lock %s %s: %w", table, id, err)
 	}
 	for _, ref := range refs {
@@ -353,7 +356,7 @@ func (g *Guard) BeforeHardDelete(ctx context.Context, q Querier, table, id strin
 		where := matchClause(ref.Columns, 1)
 		switch ref.OnDelete {
 		case "CASCADE":
-			_, err = q.Exec(ctx, fmt.Sprintf("DELETE FROM %s WHERE %s", child, where), values...)
+			_, err = q.Exec(ctx, pgkit.FormatSQL("DELETE FROM %s WHERE %s", pgkit.LiteralSQL(child), pgkit.LiteralSQL(where)).SQL(), values...)
 		case "SET NULL", "SET DEFAULT":
 			value := "NULL"
 			if ref.OnDelete == "SET DEFAULT" {
@@ -367,10 +370,10 @@ func (g *Guard) BeforeHardDelete(ctx context.Context, q Querier, table, id strin
 			for i, c := range cleared {
 				sets[i] = pgx.Identifier{c}.Sanitize() + " = " + value
 			}
-			_, err = q.Exec(ctx, fmt.Sprintf("UPDATE %s SET %s WHERE %s", child, strings.Join(sets, ", "), where), values...)
+			_, err = q.Exec(ctx, pgkit.FormatSQL("UPDATE %s SET %s WHERE %s", pgkit.LiteralSQL(child), pgkit.LiteralSQL(strings.Join(sets, ", ")), pgkit.LiteralSQL(where)).SQL(), values...)
 		default:
 			var used bool
-			if err = q.QueryRow(ctx, fmt.Sprintf("SELECT EXISTS (SELECT 1 FROM %s WHERE %s)", child, where), values...).Scan(&used); err == nil && used {
+			if err = q.QueryRow(ctx, pgkit.FormatSQL("SELECT EXISTS (SELECT 1 FROM %s WHERE %s)", pgkit.LiteralSQL(child), pgkit.LiteralSQL(where)).SQL(), values...).Scan(&used); err == nil && used {
 				return apperr.Conflict("this record is still in use by other records and cannot be deleted")
 			}
 		}
@@ -394,9 +397,9 @@ func referencedValues(ctx context.Context, q Querier, ref Ref, table, id string)
 		cols[i] = pgx.Identifier{c}.Sanitize()
 		dest[i] = &vals[i]
 	}
-	sql := fmt.Sprintf("SELECT %s FROM %s WHERE id = $1", strings.Join(cols, ", "), pgx.Identifier{bare(table)}.Sanitize())
+	sql := pgkit.FormatSQL("SELECT %s FROM %s WHERE id = $1", pgkit.LiteralSQL(strings.Join(cols, ", ")), pgkit.LiteralSQL(pgx.Identifier{bare(table)}.Sanitize())).SQL()
 	if err := q.QueryRow(ctx, sql, id).Scan(dest...); err != nil {
-		if err == pgx.ErrNoRows {
+		if errors.Is(err, pgx.ErrNoRows) {
 			return nil, false, nil
 		}
 		return nil, false, fmt.Errorf("refguard: read %s %s: %w", table, id, err)

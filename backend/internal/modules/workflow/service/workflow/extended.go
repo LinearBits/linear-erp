@@ -21,7 +21,7 @@ var errNothingToUpdate = apperr.Validation("nothing to update: send at least one
 // requireWorkflowValues takes field name and value pairs and reports the first
 // blank value as a validation error.
 func requireWorkflowValues(fieldsAndValues ...string) error {
-	for i := 0; i < len(fieldsAndValues); i += 2 {
+	for i := 0; i+1 < len(fieldsAndValues); i += 2 {
 		if strings.TrimSpace(fieldsAndValues[i+1]) == "" {
 			return apperr.Validation(fieldsAndValues[i] + " is required")
 		}

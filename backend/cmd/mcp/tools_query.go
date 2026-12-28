@@ -65,7 +65,7 @@ func executeRawSQL(ctx context.Context, dbPool *pgxpool.Pool, arguments json.Raw
 			}
 			rowMap := make(map[string]any)
 			for i, field := range fields {
-				rowMap[string(field.Name)] = values[i]
+				rowMap[field.Name] = values[i]
 			}
 			results = append(results, rowMap)
 		}

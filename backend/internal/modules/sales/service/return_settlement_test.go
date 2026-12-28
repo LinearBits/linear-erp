@@ -22,7 +22,7 @@ func TestManagerHasTo_SaysItOfTheStepOnScreen(t *testing.T) {
 		t.Errorf("told %+v", said)
 	}
 	for _, other := range []error{apperr.Validation("This invoice is already credited"), errors.New("no database")} {
-		if got := managerHasTo("settle this return request", other); got != other {
+		if got := managerHasTo("settle this return request", other); !errors.Is(got, other) {
 			t.Errorf("%v became %v", other, got)
 		}
 	}

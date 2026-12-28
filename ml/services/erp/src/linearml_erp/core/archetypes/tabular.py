@@ -6,7 +6,7 @@ import json
 import math
 from pathlib import Path
 from types import SimpleNamespace
-from typing import Any, ClassVar
+from typing import Any, ClassVar, Literal, cast
 
 import numpy as np
 import pandas as pd
@@ -69,7 +69,9 @@ class TabularSupervisedTask(BaseTask):
         assert cfg.estimator
         if cfg.estimator == "auto":
             return SimpleNamespace(_linearml_engine="sklearn-auto")
-        problem_type = "regression" if self.objective == "regression" else "classification"
+        problem_type: Literal["classification", "regression"] = (
+            "regression" if self.objective == "regression" else "classification"
+        )
         zoo = default_model_zoo(seed=cfg.seed, cpu_threads=cfg.cpu_threads)
         variation = zoo.get(cfg.estimator)
         if variation.problem_type != problem_type:
@@ -83,8 +85,8 @@ class TabularSupervisedTask(BaseTask):
             minimum_category_frequency=2,
         )
         model = make_pipeline(preprocessor, variation.build())
-        model._linearml_engine = "sklearn"  # type: ignore[attr-defined]
-        model._linearml_model_spec = variation.metadata()  # type: ignore[attr-defined]
+        model._linearml_engine = "sklearn"
+        model._linearml_model_spec = variation.metadata()
         return model
 
     def _evaluate_classical(self, model: Any, frame: pd.DataFrame, ds: Dataset) -> dict[str, float]:
@@ -114,7 +116,9 @@ class TabularSupervisedTask(BaseTask):
             raise ValueError("automatic model selection requires a non-empty validation split")
         label = ds.spec.label
         assert label, "supervised task requires a label column"
-        problem_type = "regression" if self.objective == "regression" else "classification"
+        problem_type: Literal["classification", "regression"] = (
+            "regression" if self.objective == "regression" else "classification"
+        )
         zoo = default_model_zoo(seed=cfg.seed, cpu_threads=cfg.cpu_threads)
         requested = cfg.params.get("auto_models")
         if requested is None:
@@ -147,7 +151,7 @@ class TabularSupervisedTask(BaseTask):
         if not math.isfinite(budget) or budget <= 0:
             raise ValueError("auto_budget_seconds must be a positive finite number")
         report = benchmark_holdout(
-            zoo,
+            cast(Any, zoo),
             names,
             x_train,
             train_df[label].to_numpy(),
@@ -162,6 +166,8 @@ class TabularSupervisedTask(BaseTask):
                 f"{record.model}: {record.error or record.status}" for record in report.records
             )
             raise RuntimeError(f"automatic model selection found no viable model: {failures}")
+        if champion.score is None:
+            raise RuntimeError(f"champion model {champion.model} returned no score")
 
         selected = zoo.get(champion.model)
         final_preprocessor = build_tabular_preprocessor(
@@ -186,8 +192,8 @@ class TabularSupervisedTask(BaseTask):
                 "selection_succeeded": float(successful),
             }
         )
-        model._linearml_engine = "sklearn"  # type: ignore[attr-defined]
-        model._linearml_model_spec = {  # type: ignore[attr-defined]
+        model._linearml_engine = "sklearn"
+        model._linearml_model_spec = {
             **selected.metadata(),
             "selection_metric": report.metric,
             "selection_score": champion.score,
@@ -322,11 +328,11 @@ class TabularSupervisedTask(BaseTask):
             import joblib
 
             model = joblib.load(path / "model.joblib")
-            model._linearml_engine = "sklearn"  # type: ignore[attr-defined]
+            model._linearml_engine = "sklearn"
             metadata_path = path / "model-engine.json"
             if metadata_path.is_file():
                 metadata = json.loads(metadata_path.read_text(encoding="utf-8"))
-                model._linearml_model_spec = metadata.get("model_spec", {})  # type: ignore[attr-defined]
+                model._linearml_model_spec = metadata.get("model_spec", {})
             return model
         return _load_keras(path)
 

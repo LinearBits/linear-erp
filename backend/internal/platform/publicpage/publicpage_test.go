@@ -81,7 +81,7 @@ func TestAVisitorIsNotToldOfTheRule(t *testing.T) {
 		h(rec, httptest.NewRequest(http.MethodPost, "/", strings.NewReader(`{}`)))
 		body := rec.Body.String()
 		assert.Equal(t, c.status, rec.Code, name)
-		assert.Contains(t, body, `"message":"`+c.want+`"`, name)
+		assert.Contains(t, body, `"detail":"`+c.want+`"`, name)
 		for _, inside := range []string{"Adel", "walk-ins", "guard", "rule_title", "turn it off"} {
 			assert.NotContains(t, body, inside, name)
 		}

@@ -60,7 +60,7 @@ func TestAuthHandler_HandleMFAConfirm_Validation(t *testing.T) {
 	if w.Code == http.StatusOK {
 		t.Fatal("expected validation error for short OTP")
 	}
-	if got := w.Body.String(); !strings.Contains(got, `"message":"code must be a 6-digit numeric code"`) {
+	if got := w.Body.String(); !strings.Contains(got, `"detail":"code must be a 6-digit numeric code"`) {
 		t.Fatalf("the person reads %s", got)
 	}
 }

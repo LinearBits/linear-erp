@@ -2,6 +2,7 @@ package execution
 
 import (
 	"context"
+	"errors"
 	"math"
 	"reflect"
 	"strings"
@@ -380,7 +381,8 @@ func TestParseNodeSettings(t *testing.T) {
 		t.Fatalf("no metadata = %+v, %v", settings, err)
 	}
 	_, err = ParseNodeSettings(map[string]string{"timeoutMs": "999999999"}, policy)
-	settingErr, ok := err.(*SettingError)
+	var settingErr *SettingError
+	ok := errors.As(err, &settingErr)
 	if !ok || settingErr.Key != "timeoutMs" || !strings.Contains(err.Error(), "600000") {
 		t.Fatalf("out-of-range timeout: %v", err)
 	}

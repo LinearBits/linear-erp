@@ -21,6 +21,7 @@ func (s *Service) PreviewExpression(_ context.Context, req wftypes.ExpressionPre
 	evalCtx := previewContext(req)
 	result, missing, err := expressions.Preview(req.Expression, evalCtx)
 	if err != nil {
+		//nolint:nilerr // preview endpoint returns syntax error in response payload
 		return &wftypes.ExpressionPreviewResponse{Error: err.Error(), Type: "error"}, nil
 	}
 	resp := &wftypes.ExpressionPreviewResponse{Result: result, Type: previewResultType(result)}

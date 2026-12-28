@@ -121,7 +121,7 @@ type configRaw struct {
 	SMTPFrom                      string `env:"SMTP_FROM"                          envDefault:"noreply@example.com"`
 	WorkspaceMailDailyLimit       int    `env:"WORKSPACE_MAIL_DAILY_LIMIT"         envDefault:"2000"`
 	MailReservedSenderNames       string `env:"MAIL_RESERVED_SENDER_NAMES"         envDefault:"ERP Escape,LinearBits"`
-	ErrorTypeBaseURL              string `env:"ERROR_TYPE_BASE_URL"                envDefault:"https://errors.example.com/"`
+	ErrorTypeBaseURL              string `env:"ERROR_TYPE_BASE_URL"                envDefault:""`
 	ResendAPIKey                  string `env:"RESEND_API_KEY"                     envDefault:""`
 	OpenAIAPIKey                  string `env:"OPENAI_API_KEY"                     envDefault:""`
 	OpenAIModel                   string `env:"OPENAI_MODEL"                       envDefault:"gpt-4o-mini"`

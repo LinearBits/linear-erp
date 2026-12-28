@@ -230,8 +230,8 @@ class TimeSeriesForecastTask(BaseTask):
             base = variation.build(**_estimator_params(cfg))
             estimator = MultiOutputRegressor(base, n_jobs=cfg.cpu_threads)
             model = make_pipeline(StandardScaler(), estimator)
-            model._linearml_engine = "classical-forecast-direct"  # type: ignore[attr-defined]
-            model._linearml_model_spec = {  # type: ignore[attr-defined]
+            model._linearml_engine = "classical-forecast-direct"
+            model._linearml_model_spec = {
                 **variation.metadata(),
                 "name": cfg.estimator,
                 "base_model": variation.name,
@@ -334,9 +334,7 @@ class TimeSeriesForecastTask(BaseTask):
         batch = np.stack(windows, axis=0)
         raw_preds = np.asarray(self._forecast_predict(model, batch), dtype=float)
         if raw_preds.ndim == 1:
-            raw_preds = (
-                raw_preds[None, :] if len(windows) == 1 else raw_preds[:, None]
-            )
+            raw_preds = raw_preds[None, :] if len(windows) == 1 else raw_preds[:, None]
         elif raw_preds.shape[0] == 1 and len(windows) > 1:
             raw_preds = np.broadcast_to(raw_preds, (len(windows), raw_preds.shape[1]))
 
@@ -387,8 +385,8 @@ class TimeSeriesForecastTask(BaseTask):
             metadata_path = path / "model-engine.json"
             if metadata_path.is_file():
                 metadata = json.loads(metadata_path.read_text(encoding="utf-8"))
-                model._linearml_engine = metadata["engine"]  # type: ignore[attr-defined]
-                model._linearml_model_spec = metadata.get("model_spec", {})  # type: ignore[attr-defined]
+                model._linearml_engine = metadata["engine"]
+                model._linearml_model_spec = metadata.get("model_spec", {})
         else:
             model = _load_keras(path)
         meta = path / "scale.json"

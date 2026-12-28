@@ -46,6 +46,7 @@ type coreBootOptions struct {
 	ExternalMailSender        platformemail.ExternalSendFunc
 	ExternalMailMessageSender platformemail.ExternalMessageFunc
 	Embedded                  bool
+	AllowStandaloneAuthPaths  bool
 }
 
 func wireApplicationBootCore(cfg platformcfg.Config, infra *Infra) (*applicationBootCore, error) {
@@ -64,7 +65,8 @@ func wireApplicationBootCoreWithOptions(cfg platformcfg.Config, infra *Infra, op
 		logging.LogInfraFailure(logging.RootContext("server", "boot"), "server.boot.jwt_init_failed", "app.New", "build_jwt_manager", err)
 		return nil, fmt.Errorf("jwt: %w", err)
 	}
-	authMW := platformhttp.AuthMiddlewareWithSession(jwtMgr, opts.SessionResolver)
+	disableStandalone := opts.Embedded || (opts.SessionResolver != nil && !opts.AllowStandaloneAuthPaths)
+	authMW := platformhttp.AuthMiddlewareWithOptions(jwtMgr, opts.SessionResolver, disableStandalone)
 	apiKeyRepo := apikeysrepo.NewRepository(dbpkg.NewReadWritePool(dbPool, readPool))
 	apiKeyVerifier := apikeys.NewVerifierAdapter(apiKeyRepo)
 	apiKeyMW := platformhttp.APIKeyMiddleware(apiKeyVerifier)

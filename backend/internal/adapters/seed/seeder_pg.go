@@ -4,6 +4,8 @@ import (
 	"encoding/json"
 	"fmt"
 	"strings"
+
+	"github.com/LinearBits/linear-bits/shared/pgkit"
 )
 
 // notNullBoolDefaultFalse lists BOOLEAN NOT NULL DEFAULT FALSE columns. Merged seed JSON uses
@@ -77,19 +79,19 @@ func buildUpsertSQL(quotedTable string, quotedCols, placeholders, updates []stri
 		conflictTarget = quoteSeedIdent(key)
 	}
 	if len(updates) == 0 {
-		return fmt.Sprintf("INSERT INTO %s (%s) VALUES (%s) ON CONFLICT (%s) DO NOTHING",
-			quotedTable, strings.Join(quotedCols, ", "), strings.Join(placeholders, ", "), conflictTarget)
+		return pgkit.FormatSQL("INSERT INTO %s (%s) VALUES (%s) ON CONFLICT (%s) DO NOTHING",
+			pgkit.LiteralSQL(quotedTable), pgkit.LiteralSQL(strings.Join(quotedCols, ", ")), pgkit.LiteralSQL(strings.Join(placeholders, ", ")), pgkit.LiteralSQL(conflictTarget)).SQL()
 	}
-	return fmt.Sprintf("INSERT INTO %s (%s) VALUES (%s) ON CONFLICT (%s) DO UPDATE SET %s",
-		quotedTable, strings.Join(quotedCols, ", "), strings.Join(placeholders, ", "), conflictTarget, strings.Join(updates, ", "))
+	return pgkit.FormatSQL("INSERT INTO %s (%s) VALUES (%s) ON CONFLICT (%s) DO UPDATE SET %s",
+		pgkit.LiteralSQL(quotedTable), pgkit.LiteralSQL(strings.Join(quotedCols, ", ")), pgkit.LiteralSQL(strings.Join(placeholders, ", ")), pgkit.LiteralSQL(conflictTarget), pgkit.LiteralSQL(strings.Join(updates, ", "))).SQL()
 }
 
 // buildInsertOnlySQL inserts a row only when its key is not there yet:
 // rerunning it never changes a row a database already has, and a clash on
 // any other unique key still fails the run.
 func buildInsertOnlySQL(quotedTable string, quotedCols, placeholders []string, keyColumn string) string {
-	return fmt.Sprintf("INSERT INTO %s (%s) VALUES (%s) ON CONFLICT (%s) DO NOTHING",
-		quotedTable, strings.Join(quotedCols, ", "), strings.Join(placeholders, ", "), quoteSeedIdent(keyColumn))
+	return pgkit.FormatSQL("INSERT INTO %s (%s) VALUES (%s) ON CONFLICT (%s) DO NOTHING",
+		pgkit.LiteralSQL(quotedTable), pgkit.LiteralSQL(strings.Join(quotedCols, ", ")), pgkit.LiteralSQL(strings.Join(placeholders, ", ")), pgkit.LiteralSQL(quoteSeedIdent(keyColumn))).SQL()
 }
 
 // toPGValue converts a Go value decoded from JSON into the correct pgx wire type for

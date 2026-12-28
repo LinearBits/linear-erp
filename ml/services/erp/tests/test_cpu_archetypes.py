@@ -59,7 +59,7 @@ def _forecast_dataset() -> Dataset:
             rows.append(
                 {
                     "series_id": f"s{series}",
-                    "ds": pd.Timestamp("2025-01-01") + pd.Timedelta(days=day),
+                    "ds": pd.Timestamp("2025-01-01") + pd.Timedelta(day, unit="D"),
                     "y": float(20 + series + 3 * np.sin(2 * np.pi * day / 7) + 0.05 * day),
                 }
             )

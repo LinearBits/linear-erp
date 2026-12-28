@@ -98,6 +98,7 @@ func main() {
 		fmt.Fprintf(os.Stderr, "encode: %v\n", err)
 		os.Exit(1)
 	}
+	//nolint:gosec // G306: generated schema JSON committed to git uses 0644.
 	if err := os.WriteFile(out, append(payload, '\n'), 0o644); err != nil {
 		fmt.Fprintf(os.Stderr, "write: %v\n", err)
 		os.Exit(1)

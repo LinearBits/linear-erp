@@ -42,7 +42,7 @@ func (s *Service) ConfirmReservation(ctx context.Context, data map[string]any) e
 		}
 		return logicinvoke.Refused(ctx, reservationsSeatingPolicyLogicKey,
 			apperr.Validation(fmt.Sprintf("A deposit of %.*f %s is due for this reservation. Take it, or let the guest book without it, then confirm.",
-				int(decimals), conv.ToFloat64(data["deposit_amount"]), currency)).
+				decimals, conv.ToFloat64(data["deposit_amount"]), currency)).
 				WithDetails(map[string]any{"reason": "deposit_due"}))
 	}
 	if err := s.applyReservationTransition(ctx, "ConfirmReservation", data, entityplugin.LifecycleTransition{

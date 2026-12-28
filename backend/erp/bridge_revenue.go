@@ -12,6 +12,8 @@ import (
 	"github.com/jackc/pgx/v5"
 	"github.com/shopspring/decimal"
 
+	"github.com/LinearBits/linear-bits/shared/erpcontract"
+
 	customersservice "github.com/LinearBits/linear-erp/internal/modules/customers/service"
 	financeservice "github.com/LinearBits/linear-erp/internal/modules/finance/service"
 	financetypes "github.com/LinearBits/linear-erp/internal/modules/finance/types"
@@ -21,7 +23,6 @@ import (
 	"github.com/LinearBits/linear-erp/internal/platform/db"
 	"github.com/LinearBits/linear-erp/internal/platform/pluginkit"
 	"github.com/LinearBits/linear-erp/internal/platform/tenant"
-	"github.com/LinearBits/linear-bits/shared/erpcontract"
 )
 
 // PlatformRevenueSource is invoices.external_source of the documents booked
@@ -462,6 +463,7 @@ func (p *platformPoster) customerFor(ctx context.Context, q pgx.Tx, r *Runtime, 
 
 func (p *platformPoster) linkableMemberUser(ctx context.Context, q pgx.Tx, profileID string) (string, error) {
 	if _, err := uuid.Parse(strings.TrimSpace(profileID)); err != nil {
+		//nolint:nilerr // intentional fallback/not-found return
 		return "", nil
 	}
 	return customersservice.FindLinkableMemberUser(ctx, q, p.company.tenantID, strings.TrimSpace(profileID))

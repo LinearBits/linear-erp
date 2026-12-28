@@ -13,9 +13,9 @@ import (
 	"sync"
 	"sync/atomic"
 	"time"
-)
 
-type contextKey string
+	sharedlogging "github.com/LinearBits/linear-bits/shared/logging"
+)
 
 const (
 	FieldRequestID           = "request_id"
@@ -37,22 +37,10 @@ const (
 	FieldImpersonationReason = "impersonation_reason"
 )
 
-const (
-	requestIDKey           contextKey = "request_id"
-	traceIDKey             contextKey = "trace_id"
-	traceStateKey          contextKey = "trace_state"
-	tenantIDKey            contextKey = "tenant_id"
-	companyIDKey           contextKey = "company_id"
-	userIDKey              contextKey = "user_id"
-	moduleKey              contextKey = "module"
-	operationKey           contextKey = "operation"
-	phaseKey               contextKey = "request_phase"
-	logExtrasKey           contextKey = "log_extras"
-	loggerKey              contextKey = "ctx_logger"
-	impersonatorIDKey      contextKey = "impersonator_id"
-	impersonatorRoleKey    contextKey = "impersonator_role"
-	impersonationReasonKey contextKey = "impersonation_reason"
-)
+// ImpersonationReasonFromContext delegates to shared/logging.
+func ImpersonationReasonFromContext(ctx context.Context) string {
+	return sharedlogging.ImpersonationReasonFromContext(ctx)
+}
 
 var (
 	serviceName = "linearbits-go-backend"

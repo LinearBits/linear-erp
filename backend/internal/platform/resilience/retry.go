@@ -7,6 +7,7 @@ import (
 	"time"
 
 	"github.com/LinearBits/linear-bits/shared/safe"
+
 	"github.com/LinearBits/linear-erp/internal/platform/logging"
 )
 
@@ -54,6 +55,7 @@ func Retry(ctx context.Context, cfg RetryConfig, fn func(ctx context.Context) er
 		}
 		// Add jitter: random value between 50% and 100% of the computed delay
 		// to prevent thundering herd on concurrent retries.
+		//nolint:gosec // G404: non-security retry jitter.
 		delay := fullDelay/2 + time.Duration(rand.Int63n(int64(fullDelay/2)+1))
 
 		lctx := logging.WithOperation(ctx, "resilience", "retry")

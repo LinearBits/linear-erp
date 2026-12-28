@@ -10,6 +10,8 @@ import (
 
 	"github.com/jackc/pgx/v5"
 
+	"github.com/LinearBits/linear-bits/shared/pgkit"
+
 	dbpkg "github.com/LinearBits/linear-erp/internal/platform/db"
 	"github.com/LinearBits/linear-erp/internal/platform/pluginkit"
 )
@@ -108,8 +110,7 @@ func Count(ctx context.Context, q dbpkg.DBTX, pair Pair) ([]Records, error) {
 			continue
 		}
 		var n int64
-		// #nosec G201 -- declared by the module that owns the table; the name is quoted.
-		if err := q.QueryRow(ctx, fmt.Sprintf(`SELECT count(*) FROM %s t WHERE t.tenant_id = @tenant AND %s`, d.quoted(), d.Match()), pair.args()).Scan(&n); err != nil {
+		if err := q.QueryRow(ctx, pgkit.FormatSQL(`SELECT count(*) FROM %s t WHERE t.tenant_id = @tenant AND %s`, pgkit.LiteralSQL(d.quoted()), pgkit.LiteralSQL(d.Match())).SQL(), pair.args()).Scan(&n); err != nil {
 			return nil, fmt.Errorf("count %s: %w", d.Table, err)
 		}
 		if n > 0 {
@@ -128,7 +129,7 @@ func Any(ctx context.Context, q dbpkg.DBTX, pair Pair) (bool, error) {
 	var parts []string
 	for _, d := range list {
 		if d.Stays == "" {
-			parts = append(parts, fmt.Sprintf(`EXISTS (SELECT 1 FROM %s t WHERE t.tenant_id = @tenant AND %s)`, d.quoted(), d.Match()))
+			parts = append(parts, pgkit.FormatSQL(`EXISTS (SELECT 1 FROM %s t WHERE t.tenant_id = @tenant AND %s)`, pgkit.LiteralSQL(d.quoted()), pgkit.LiteralSQL(d.Match())).SQL())
 		}
 	}
 	var found bool
@@ -155,9 +156,8 @@ func Move(ctx context.Context, tx dbpkg.DBTX, pair Pair) error {
 				return fmt.Errorf("make room in %s: %w", d.Table, err)
 			}
 		}
-		// #nosec G201 -- declared by the module that owns the table; the name is quoted.
-		if _, err := tx.Exec(ctx, fmt.Sprintf(`UPDATE %s t SET %s WHERE t.tenant_id = @tenant AND %s`,
-			d.quoted(), strings.Join(d.sets(), ", "), d.Match()), pair.args()); err != nil {
+		if _, err := tx.Exec(ctx, pgkit.FormatSQL(`UPDATE %s t SET %s WHERE t.tenant_id = @tenant AND %s`,
+			pgkit.LiteralSQL(d.quoted()), pgkit.LiteralSQL(strings.Join(d.sets(), ", ")), pgkit.LiteralSQL(d.Match())).SQL(), pair.args()); err != nil {
 			return fmt.Errorf("move %s: %w", d.Table, err)
 		}
 	}

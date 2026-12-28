@@ -11,7 +11,6 @@ import (
 	"time"
 
 	"github.com/jackc/pgx/v5"
-	"golang.org/x/sync/errgroup"
 
 	"github.com/LinearBits/linear-bits/shared/safe"
 
@@ -254,17 +253,17 @@ func (s *Service) dispatchOrderPush(ctx context.Context, orderID, number, orderT
 	}
 	subject := "mailto:notifications@linearbits.local"
 	scope := tenant.FromContext(ctx)
-	var group errgroup.Group
+	group, _ := safe.NewErrGroup(ctx)
 	group.SetLimit(pushesAtOnce)
 	for _, to := range targets {
-		group.Go(func() error {
-			err := webpush.Send(ctx, s.pushClient, keys, subject, to.Subscription, msg)
+		group.Go("pos.online.webpush_send", func(gctx context.Context) error {
+			err := webpush.Send(gctx, s.pushClient, keys, subject, to.Subscription, msg)
 			if errors.Is(err, webpush.ErrSubscriptionGone) {
-				_, err = s.deps.DB.Exec(ctx, `UPDATE pos_push_subscriptions SET revoked_at = now(), updated_at = now()
+				_, err = s.deps.DB.Exec(gctx, `UPDATE pos_push_subscriptions SET revoked_at = now(), updated_at = now()
 					WHERE tenant_id = $1 AND company_id = $2 AND id = $3`, scope.TenantID, scope.CompanyID, to.id)
 			}
 			if err != nil {
-				logging.InfraEvent(ctx, slog.LevelWarn, "pos.online_order.push_send_failed",
+				logging.InfraEvent(gctx, slog.LevelWarn, "pos.online_order.push_send_failed",
 					slog.String("sub_id", to.id), logging.ErrorAttr(err))
 			}
 			return nil

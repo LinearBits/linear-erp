@@ -34,6 +34,7 @@ func Refused(ctx context.Context, logicKey string, err error) error {
 	details[rulehooks.RefusedBy], details[rulehooks.RefusedByTitle] = logicKey, runner.Title(logicKey)
 	named := refusal.WithDetails(details)
 	var domain *apperr.DomainError
+	//nolint:errorlint // intentionally checks direct identity so wrapped errors stay preserved in named.Err.
 	if err != error(refusal) && !errors.As(err, &domain) {
 		// What wrapped the refusal is still found in it.
 		named.Err = err

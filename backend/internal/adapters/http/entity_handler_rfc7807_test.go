@@ -21,23 +21,21 @@ func TestEntityHandler_InvalidEntityName_ReturnsRFC7807Problem(t *testing.T) {
 		t.Fatalf("Content-Type = %q, want application/problem+json", ct)
 	}
 	var body struct {
-		Error struct {
-			Type   string `json:"type"`
-			Title  string `json:"title"`
-			Status int    `json:"status"`
-			Code   string `json:"code"`
-		} `json:"error"`
+		Type   string `json:"type"`
+		Title  string `json:"title"`
+		Status int    `json:"status"`
+		Code   string `json:"code"`
 	}
 	if err := json.Unmarshal(resp.Body.Bytes(), &body); err != nil {
 		t.Fatalf("decode: %v body=%s", err, resp.Body.String())
 	}
-	if body.Error.Status != http.StatusBadRequest {
-		t.Fatalf("error.status = %d", body.Error.Status)
+	if body.Status != http.StatusBadRequest {
+		t.Fatalf("status = %d", body.Status)
 	}
-	if body.Error.Code != string(apperr.CodeValidation) && body.Error.Code != string(apperr.CodeBadRequest) {
-		t.Fatalf("unexpected error.code %q", body.Error.Code)
+	if body.Code != string(apperr.CodeValidation) && body.Code != string(apperr.CodeBadRequest) {
+		t.Fatalf("unexpected code %q", body.Code)
 	}
-	if body.Error.Type == "" || body.Error.Title == "" {
-		t.Fatalf("missing RFC7807 type/title: %+v", body.Error)
+	if body.Type == "" || body.Title == "" {
+		t.Fatalf("missing RFC7807 type/title: %+v", body)
 	}
 }

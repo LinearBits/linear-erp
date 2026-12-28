@@ -14,7 +14,7 @@ import (
 	"github.com/LinearBits/linear-erp/internal/platform/plugincaps"
 	"github.com/LinearBits/linear-erp/internal/platform/tenant"
 
-	"golang.org/x/sync/errgroup"
+	"github.com/LinearBits/linear-bits/shared/safe"
 )
 
 // shopReader is the read side of the shop landing tiles
@@ -53,14 +53,14 @@ func (s *DefaultService) GetShopDashboard(ctx context.Context, req types.ShopDas
 	seeSales = seeSales && saleOK
 	seeInvoices = seeInvoices && invoiceOK
 
-	g, gctx := errgroup.WithContext(ctx)
+	g, _ := safe.NewErrGroup(ctx)
 	if seeSales {
 		tz := s.companyTimezone(ctx, resolved.CompanyID)
 		start, end, _, _ := getPeriodRange("today", validitywindow.Location(tz))
 		window := dashboardrepo.SalesWindow{
 			TenantID: resolved.TenantID, CompanyID: resolved.CompanyID, Start: start, End: end, TZ: tz, Scope: saleScope,
 		}
-		g.Go(func() error {
+		g.Go("dashboard.shop.sales_totals", func(gctx context.Context) error {
 			totals, err := s.shop.SalesTotals(gctx, window)
 			if err == nil {
 				out.SalesToday = &totals
@@ -69,7 +69,7 @@ func (s *DefaultService) GetShopDashboard(ctx context.Context, req types.ShopDas
 		})
 	}
 	if seeInvoices {
-		g.Go(func() error {
+		g.Go("dashboard.shop.open_invoices", func(gctx context.Context) error {
 			open, err := s.shop.OpenInvoices(gctx, resolved.TenantID, resolved.CompanyID, invoiceScope)
 			if err == nil {
 				out.OpenInvoices = &open
@@ -86,7 +86,7 @@ func (s *DefaultService) GetShopDashboard(ctx context.Context, req types.ShopDas
 		if !seeInvoices {
 			recentInvoiceScope = dashboardrepo.RowScope{"id": noRowsID}
 		}
-		g.Go(func() error {
+		g.Go("dashboard.shop.recent_activity", func(gctx context.Context) error {
 			recent, err := s.shop.RecentActivity(gctx, resolved.TenantID, resolved.CompanyID, recentSaleScope, recentInvoiceScope, req.RecentLimit)
 			if err == nil {
 				out.Recent = recent

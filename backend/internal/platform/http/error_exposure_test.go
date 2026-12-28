@@ -76,20 +76,20 @@ func TestRespondErrorHidesInternalDetailUnlessEnabled(t *testing.T) {
 			if rec.Code != tc.wantStatus {
 				t.Fatalf("status = %d, want %d", rec.Code, tc.wantStatus)
 			}
-			var body ErrorResponse
+			var body Problem
 			if err := json.Unmarshal(rec.Body.Bytes(), &body); err != nil {
 				t.Fatalf("decode: %v", err)
 			}
-			if !strings.HasPrefix(body.Error.Message, tc.wantMessage) || body.Error.Detail != body.Error.Message {
-				t.Fatalf("message = %q / detail = %q, want prefix %q", body.Error.Message, body.Error.Detail, tc.wantMessage)
+			if !strings.HasPrefix(body.Error, tc.wantMessage) || body.Detail != body.Error {
+				t.Fatalf("error = %q / detail = %q, want prefix %q", body.Error, body.Detail, tc.wantMessage)
 			}
-			if body.Error.Reason != tc.wantReason {
-				t.Fatalf("reason = %q, want %q", body.Error.Reason, tc.wantReason)
+			if body.Reason != tc.wantReason {
+				t.Fatalf("reason = %q, want %q", body.Reason, tc.wantReason)
 			}
-			if (body.Error.Details != nil) != tc.wantDetails {
-				t.Fatalf("details = %v, want present=%t", body.Error.Details, tc.wantDetails)
+			if (body.Details != nil) != tc.wantDetails {
+				t.Fatalf("details = %v, want present=%t", body.Details, tc.wantDetails)
 			}
-			if body.Error.RequestID != "req-123" {
+			if body.RequestID != "req-123" {
 				t.Fatal("request_id missing")
 			}
 			if !tc.expose && strings.Contains(rec.Body.String(), "10.0.0.5") {

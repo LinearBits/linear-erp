@@ -74,6 +74,7 @@ func jitteredBackoff(backoff time.Duration) time.Duration {
 		return backoff
 	}
 	half := backoff / 2
+	//nolint:gosec // G404: non-security retry jitter.
 	return half + time.Duration(rand.Int63n(int64(half)+1))
 }
 

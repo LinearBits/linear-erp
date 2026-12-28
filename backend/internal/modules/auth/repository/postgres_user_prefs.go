@@ -6,8 +6,11 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"strconv"
 	"strings"
 	"time"
+
+	"github.com/LinearBits/linear-bits/shared/pgkit"
 
 	"github.com/LinearBits/linear-erp/internal/modules/auth/types"
 
@@ -112,11 +115,13 @@ func buildPreferencesUpsert(tenantID, userID string, patch types.UserPreferences
 			}
 			args = append(args, *c.value)
 			n := len(args)
-			values = append(values, fmt.Sprintf(
-				"COALESCE((SELECT jsonb_object_agg(key, value) FROM jsonb_each($%d::jsonb) WHERE value <> 'null'::jsonb), '{}'::jsonb)", n))
-			sets = append(sets, fmt.Sprintf(
-				"%[1]s = (user_preferences.%[1]s - ARRAY(SELECT key FROM jsonb_each($%[2]d::jsonb) WHERE value = 'null'::jsonb)) || EXCLUDED.%[1]s",
-				c.name, n))
+			col := pgkit.LiteralSQL(c.name)
+			idx := pgkit.LiteralSQL(strconv.Itoa(n))
+			values = append(values, pgkit.FormatSQL(
+				"COALESCE((SELECT jsonb_object_agg(key, value) FROM jsonb_each($%s::jsonb) WHERE value <> 'null'::jsonb), '{}'::jsonb)", idx).SQL())
+			sets = append(sets, pgkit.FormatSQL(
+				"%[1]s = (user_preferences.%[1]s - ARRAY(SELECT key FROM jsonb_each($%[2]s::jsonb) WHERE value = 'null'::jsonb)) || EXCLUDED.%[1]s",
+				col, idx).SQL())
 		}
 	}
 	colList, valueList := "", ""

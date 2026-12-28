@@ -48,6 +48,7 @@ func (a *WorkflowExecuteAdapter) ExecuteByTrigger(ctx context.Context, req plugi
 
 	execID, err := a.start(ctx, strings.TrimSpace(req.WorkflowID), req.PayloadData, dedupeKey)
 	if err != nil {
+		//nolint:nilerr // lookup port reports failure in Errors slice
 		return plugincaps.WorkflowExecutionResult{Queued: false, Errors: []string{err.Error()}}, nil
 	}
 	return plugincaps.WorkflowExecutionResult{ExecutionID: execID, Queued: true}, nil

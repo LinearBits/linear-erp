@@ -40,7 +40,7 @@ func TestInfraEventDoesNotRaiseAnErrorForACallerThatLeft(t *testing.T) {
 		{"canceled work of a live request", context.Background(), context.Canceled, "ERROR"},
 	} {
 		var out bytes.Buffer
-		ctx := context.WithValue(tc.ctx, loggerKey, slog.New(slog.NewJSONHandler(&out, nil)))
+		ctx := WithLogger(tc.ctx, slog.New(slog.NewJSONHandler(&out, nil)))
 		LogInfraFailure(ctx, "db.list.failed", "repo", "query", tc.err)
 		if !strings.Contains(out.String(), `"level":"`+tc.want+`"`) {
 			t.Errorf("%s: %s, want %s", tc.name, strings.TrimSpace(out.String()), tc.want)

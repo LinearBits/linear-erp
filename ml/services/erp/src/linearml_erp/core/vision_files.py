@@ -53,9 +53,7 @@ def _resolve_safe_image_path(raw: object, allowed_root: Path) -> Path:
         raise ValueError(f"image_path must not contain backslashes: {raw_str!r}")
     candidate = Path(raw_str)
     if candidate.is_absolute() or candidate.anchor or ".." in candidate.parts:
-        raise ValueError(
-            f"image_path must be a relative path without '..' segments: {raw_str!r}"
-        )
+        raise ValueError(f"image_path must be a relative path without '..' segments: {raw_str!r}")
     resolved = (allowed_root / candidate).resolve()
     if not resolved.is_relative_to(allowed_root):
         raise ValueError(f"image_path escapes allowed inference directory: {raw_str!r}")
@@ -69,9 +67,7 @@ def infer_image_paths(frame: pd.DataFrame, infer_dir: Path) -> list[Path]:
         resolved_paths = [
             _resolve_safe_image_path(raw, allowed_root) for raw in frame["image_path"].tolist()
         ]
-        return [
-            p for p in resolved_paths if p.is_file() and p.suffix.lower() in IMAGE_EXTENSIONS
-        ]
+        return [p for p in resolved_paths if p.is_file() and p.suffix.lower() in IMAGE_EXTENSIONS]
     if infer_dir.is_dir():
         found: list[Path] = []
         for path in infer_dir.rglob("*"):

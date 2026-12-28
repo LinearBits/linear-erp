@@ -10,6 +10,8 @@ import (
 
 	"github.com/redis/go-redis/v9"
 
+	sharedlogging "github.com/LinearBits/linear-bits/shared/logging"
+
 	"github.com/LinearBits/linear-erp/internal/adapters/outbox"
 	"github.com/LinearBits/linear-erp/internal/adapters/repository"
 	"github.com/LinearBits/linear-erp/internal/adapters/repository/dbgen"
@@ -149,7 +151,7 @@ func wireModuleServicesWithOptions(
 	)
 	deps.CompanyAccess = queries
 	deps.TenantSecurity = erpsecurity.NewStore(rwPool)
-	if opts.SessionResolver != nil {
+	if opts.SessionResolver != nil && opts.HostSignInMethods != nil {
 		deps.TenantSecurity.UseHostSignIn(opts.HostSignInMethods)
 	}
 
@@ -287,5 +289,10 @@ func BuildRootMiddlewareWithMode(cfg platformcfg.Config, embedded bool) func(htt
 		LogTraceparentHeader:     cfg.LogTraceparentHeader,
 		EnableHTTPSRedirect:      !embedded && cfg.HTTPSRedirectEnabled(),
 	})
-	return common
+	return func(next http.Handler) http.Handler {
+		wrapped := common(next)
+		return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+			wrapped.ServeHTTP(w, r.WithContext(sharedlogging.WithScope(r.Context(), sharedlogging.ScopeERP)))
+		})
+	}
 }

@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import json
+from importlib import import_module
 from pathlib import Path
 from typing import Any, ClassVar
 
@@ -52,7 +53,7 @@ class RetrievalTask(BaseTask):
         known_users = set(frame[self.user_col].astype(str).unique())
         self._known_users = known_users
         try:
-            import tensorflow as tf
+            tf: Any = import_module("tensorflow")
             import tensorflow_recommenders as tfrs
 
             users = frame[self.user_col].astype(str).to_numpy()
@@ -125,12 +126,13 @@ class RetrievalTask(BaseTask):
                 exc_info=exc,
             )
             self._mode = "popularity"
-            return {"top": top}, {
+            fallback_metrics: dict[str, Any] = {
                 "n_events": float(len(frame)),
                 "n_items": float(frame[self.item_col].nunique()),
                 "fallback": "popularity",
                 "score_mode": 0.0,
             }
+            return {"top": top}, fallback_metrics
 
     def predict(self, model: Any, ds: Dataset) -> Predictions:
         users = ds.frame[self.user_col].astype(str).drop_duplicates().to_numpy()

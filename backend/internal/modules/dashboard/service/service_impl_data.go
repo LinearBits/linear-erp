@@ -16,7 +16,7 @@ import (
 	"github.com/LinearBits/linear-erp/internal/platform/plugincaps"
 	"github.com/LinearBits/linear-erp/internal/platform/tenant"
 
-	"golang.org/x/sync/errgroup"
+	"github.com/LinearBits/linear-bits/shared/safe"
 )
 
 func (s *DefaultService) GetDashboardData(ctx context.Context, req types.DashboardRequest) (types.DashboardDataResponse, error) {
@@ -94,29 +94,29 @@ func (s *DefaultService) GetDashboardData(ctx context.Context, req types.Dashboa
 			TenantID: resolved.TenantID, CompanyID: resolved.CompanyID, Start: start, End: end, TZ: tz, Scope: saleSQL,
 		}
 	}
-	g, gctx := errgroup.WithContext(ctx)
+	g, _ := safe.NewErrGroup(ctx)
 	// Every total counts the entity through the caller's row scope.
 	recentSales = []map[string]any{}
 	if seeProducts {
-		g.Go(func() (err error) {
+		g.Go("dashboard.data.products_count", func(gctx context.Context) (err error) {
 			productTotal, err = countEntityTotal(gctx, s.repo, "Product", withRowScope(filters, productScope))
 			return err
 		})
 	}
 	if seeCustomers {
-		g.Go(func() (err error) {
+		g.Go("dashboard.data.customers_count", func(gctx context.Context) (err error) {
 			customerTotal, err = countEntityTotal(gctx, s.repo, "Customer", withRowScope(filters, customerScope))
 			return err
 		})
 	}
 	if seeSales {
-		g.Go(func() (err error) {
+		g.Go("dashboard.data.sales_count", func(gctx context.Context) (err error) {
 			salesTotal, err = countEntityTotal(gctx, s.repo, "Sale", saleFilters)
 			return err
 		})
 		// The latest sales, newest first (an entity list is in id order). The
 		// filters are cloned: the repository narrows the map it is given.
-		g.Go(func() (err error) {
+		g.Go("dashboard.data.recent_sales", func(gctx context.Context) (err error) {
 			rows, err := s.repo.QueryEntityData(gctx, "Sale", plugincaps.QueryPageParams{
 				Filters: maps.CloneAny(saleFilters), Sort: "-created_at", Limit: 5,
 			})
@@ -127,14 +127,14 @@ func (s *DefaultService) GetDashboardData(ctx context.Context, req types.Dashboa
 		})
 	}
 	if seeInvoices {
-		g.Go(func() (err error) {
+		g.Go("dashboard.data.invoices_count", func(gctx context.Context) (err error) {
 			invoiceTotal, err = countEntityTotal(gctx, s.repo, "Invoice", withRowScope(filters, invoiceScope))
 			return err
 		})
 	}
 	// Sales orders not yet fulfilled or cancelled.
 	if seeOrders {
-		g.Go(func() (err error) {
+		g.Go("dashboard.data.orders_count", func(gctx context.Context) (err error) {
 			open := maps.CloneAny(filters)
 			open["status"] = map[string]any{"$in": []any{"pending", "confirmed", "processing"}}
 			pendingOrders, err = countEntityTotal(gctx, s.repo, "SalesOrder", withRowScope(open, orderScope))
@@ -145,17 +145,17 @@ func (s *DefaultService) GetDashboardData(ctx context.Context, req types.Dashboa
 	// method. A scope SQL cannot express leaves both empty rather than
 	// showing figures outside it.
 	if window.CompanyID != "" {
-		g.Go(func() (err error) {
+		g.Go("dashboard.data.top_products", func(gctx context.Context) (err error) {
 			topProducts, err = s.metrics.RevenueByProduct(gctx, window, 5)
 			return err
 		})
-		g.Go(func() (err error) {
+		g.Go("dashboard.data.sales_by_tender", func(gctx context.Context) (err error) {
 			salesByTender, err = s.metrics.RevenueByTender(gctx, window)
 			return err
 		})
 	}
 	// Products at or below their reorder threshold: the count and a sample.
-	g.Go(func() (err error) {
+	g.Go("dashboard.data.stock_alerts", func(gctx context.Context) (err error) {
 		stockAlerts = []map[string]any{}
 		if !productSQLOK || !seeProducts {
 			return nil

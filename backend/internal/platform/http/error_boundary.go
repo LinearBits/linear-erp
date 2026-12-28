@@ -1,6 +1,7 @@
 package http
 
 import (
+	"errors"
 	"net/http"
 
 	apperr "github.com/LinearBits/linear-erp/internal/platform/errors"
@@ -14,7 +15,7 @@ func RecoveryMiddleware(next http.Handler) http.Handler {
 	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		defer func() {
 			if rv := recover(); rv != nil {
-				if rv == http.ErrAbortHandler {
+				if rvErr, ok := rv.(error); ok && errors.Is(rvErr, http.ErrAbortHandler) {
 					// Deliberate abort of a response already in flight.
 					panic(rv)
 				}

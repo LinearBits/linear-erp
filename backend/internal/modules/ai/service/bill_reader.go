@@ -152,7 +152,7 @@ func (s *defaultService) ExtractBill(ctx context.Context, req types.BillExtractR
 
 	model := anthropicClient{service: s}.resolveModel("")
 	params := anthropic.BetaMessageNewParams{
-		Model:     anthropic.Model(model),
+		Model:     model,
 		MaxTokens: billMaxTokens,
 		System:    []anthropic.BetaTextBlockParam{{Text: billInstructions}},
 		Messages: []anthropic.BetaMessageParam{anthropic.NewBetaUserMessage(

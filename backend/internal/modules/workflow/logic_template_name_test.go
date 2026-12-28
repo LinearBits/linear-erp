@@ -2,6 +2,7 @@ package workflow
 
 import (
 	"context"
+	"errors"
 	"testing"
 
 	workflowbundle "github.com/LinearBits/linear-erp/internal/modules/workflow/logic/bundle"
@@ -32,7 +33,8 @@ func TestLogicTemplateWritesRejectMissingName(t *testing.T) {
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
 			err := tt.call()
-			appErr, ok := err.(*apperr.AppError)
+			var appErr *apperr.AppError
+			ok := errors.As(err, &appErr)
 			if !ok || appErr.Code != apperr.CodeBadRequest {
 				t.Fatalf("expected bad request, got %T %v", err, err)
 			}

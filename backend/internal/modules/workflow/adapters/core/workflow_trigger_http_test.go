@@ -153,14 +153,12 @@ func signedTriggerRequest(method, path, body string) *http.Request {
 func responseErrorCode(t *testing.T, rec *httptest.ResponseRecorder) string {
 	t.Helper()
 	var body struct {
-		Error struct {
-			Code string `json:"code"`
-		} `json:"error"`
+		Code string `json:"code"`
 	}
 	if err := json.Unmarshal(rec.Body.Bytes(), &body); err != nil {
 		t.Fatalf("response is not an error envelope: %v (body=%s)", err, rec.Body.String())
 	}
-	return body.Error.Code
+	return body.Code
 }
 
 func serve(r http.Handler, req *http.Request) *httptest.ResponseRecorder {

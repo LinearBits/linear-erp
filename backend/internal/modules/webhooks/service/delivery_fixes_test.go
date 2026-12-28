@@ -143,7 +143,7 @@ func TestSafeHTTPClient_DoesNotFollowRedirects(t *testing.T) {
 		t.Fatal("redirects must not be followed")
 	}
 	req, _ := http.NewRequest(http.MethodPost, "https://example.com/next", nil)
-	if err := c.CheckRedirect(req, []*http.Request{req}); err != http.ErrUseLastResponse {
+	if err := c.CheckRedirect(req, []*http.Request{req}); !errors.Is(err, http.ErrUseLastResponse) {
 		t.Fatalf("CheckRedirect = %v, want ErrUseLastResponse", err)
 	}
 }

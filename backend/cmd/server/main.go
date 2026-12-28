@@ -12,6 +12,7 @@ import (
 	"syscall"
 	"time"
 
+	"github.com/LinearBits/linear-erp/erp"
 	"github.com/LinearBits/linear-erp/internal/platform/app"
 	"github.com/LinearBits/linear-erp/internal/platform/buildinfo"
 	"github.com/LinearBits/linear-erp/internal/platform/config"
@@ -121,14 +122,34 @@ func run() error {
 		slog.String("elapsed", time.Since(start).String()),
 	)
 
-	// Migrations run in the separate migrate binary (start.sh) before the
-	// server starts listening. GOMAXPROCS follows the container CPU quota
-	// natively (Go 1.25+ runtime).
+	// Migrations run in the separate erp-migrate binary as a pre-deploy step
+	// before the server starts listening. GOMAXPROCS follows the container CPU
+	// quota natively (Go 1.25+ runtime).
 	appStart := time.Now()
-	application, err := app.New(cfg)
-	if err != nil {
-		return err
+	portCfg := erp.LoadStandalonePortsConfigFromEnv()
+	var (
+		application *app.Application
+		cleanupERP  = func() {}
+	)
+	switch {
+	case portCfg.CorePlatformURL != "" && portCfg.ServiceJWTSecret != "":
+		ports, pErr := erp.NewStandalonePorts(portCfg)
+		if pErr != nil {
+			return pErr
+		}
+		application, cleanupERP, err = erp.OpenStandalone(cfg, ports)
+		if err != nil {
+			return err
+		}
+	case portCfg.CorePlatformURL != "" || portCfg.ServiceJWTSecret != "":
+		return fmt.Errorf("both CORE_API_URL (or CORE_PLATFORM_URL) and INTERNAL_SERVICE_JWT_SECRET must be set together")
+	default:
+		application, err = app.New(cfg)
+		if err != nil {
+			return err
+		}
 	}
+	defer cleanupERP()
 	logging.InfraEvent(
 		ctx, slog.LevelInfo, "server.bootstrap.app_initialized",
 		slog.String("elapsed", time.Since(appStart).String()),

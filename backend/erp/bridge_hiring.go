@@ -8,6 +8,8 @@ import (
 	"strings"
 	"time"
 
+	"github.com/LinearBits/linear-bits/shared/erpcontract"
+
 	recruitmentservice "github.com/LinearBits/linear-erp/internal/modules/recruitment/service"
 	recruitmenttypes "github.com/LinearBits/linear-erp/internal/modules/recruitment/types"
 	"github.com/LinearBits/linear-erp/internal/pkg/companyday"
@@ -15,7 +17,6 @@ import (
 	"github.com/LinearBits/linear-erp/internal/platform/db"
 	"github.com/LinearBits/linear-erp/internal/platform/rulehooks"
 	"github.com/LinearBits/linear-erp/internal/platform/tenant"
-	"github.com/LinearBits/linear-bits/shared/erpcontract"
 )
 
 // JobsExternalSource marks the job postings and applications LinearBits Jobs

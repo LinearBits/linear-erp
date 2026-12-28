@@ -156,6 +156,7 @@ func (g *gate) call(
 	breaker := g.breakers.get(r.Integration, tenantID, resilience.HostKey(r.URL))
 	breakerErr := breaker.Execute(ctx, func(context.Context) error {
 		var doErr error
+		//nolint:bodyclose // caller owns and closes resp.Body when resp is returned without error.
 		if resp, doErr = client.Do(req); doErr != nil {
 			callErr = newCallError(ctx, r, doErr, timeout)
 			return breakerOutcome(ctx, callErr)
@@ -163,7 +164,13 @@ func (g *gate) call(
 		return resilience.EndpointError(nil, resp.StatusCode)
 	})
 	if errors.Is(breakerErr, resilience.ErrCircuitOpen) {
+		if resp != nil && resp.Body != nil {
+			_ = resp.Body.Close()
+		}
 		return nil, ErrCircuitOpen
+	}
+	if callErr != nil && resp != nil && resp.Body != nil {
+		_ = resp.Body.Close()
 	}
 	return resp, callErr
 }

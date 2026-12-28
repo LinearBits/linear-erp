@@ -2,9 +2,10 @@ package repository
 
 import (
 	"context"
-	apperr "github.com/LinearBits/linear-erp/internal/platform/errors"
 	"strings"
 	"testing"
+
+	apperr "github.com/LinearBits/linear-erp/internal/platform/errors"
 )
 
 func TestBuildAdvancedQuerySQL_empty(t *testing.T) {

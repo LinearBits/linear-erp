@@ -2,9 +2,9 @@ version: "2"
 sql:
   - engine: "postgresql"
     schema:
-      - "../../linear-bits/backend/db/migrations/base/001_extensions_and_ledger.sql"
-      - "../../linear-bits/backend/db/migrations/erp/001_erp_schema.sql"
-      - "../../linear-bits/backend/db/migrations/erp/002_erp_defaults.sql"
+      - "../../linear-bits/backend/shared/migrate/basebootstrap/base/001_extensions_and_ledger.sql"
+      - "db/migrations/erp/001_erp_schema.sql"
+      - "db/migrations/erp/002_erp_defaults.sql"
       # sqlc-only: drops tables whose names singularize onto another's struct
       # and puts erp.sales/erp.tenants on sqlc's public search path.
       - "db/sqlc/schema/codegen_deduplicate.sql"

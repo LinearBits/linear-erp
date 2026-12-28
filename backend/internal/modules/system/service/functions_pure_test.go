@@ -2,6 +2,7 @@ package service
 
 import (
 	"context"
+	"errors"
 	"testing"
 )
 
@@ -16,7 +17,7 @@ func TestWithTelemetry_LogsAndReturns(t *testing.T) {
 	if err != nil || got != "ok" {
 		t.Fatalf("got %q err=%v", got, err)
 	}
-	if _, err = fn(context.Background(), -1); err != errTestTelemetry {
+	if _, err = fn(context.Background(), -1); !errors.Is(err, errTestTelemetry) {
 		t.Fatalf("expected sentinel error, got %v", err)
 	}
 }

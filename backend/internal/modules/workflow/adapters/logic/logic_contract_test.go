@@ -174,8 +174,8 @@ func TestLogicErrors_AreTypedClientErrors(t *testing.T) {
 			if rec.Code != tt.wantStatus || !strings.Contains(rec.Body.String(), tt.wantInBody) {
 				t.Fatalf("status=%d body=%s", rec.Code, rec.Body.String())
 			}
-			if !strings.Contains(rec.Body.String(), `"error":{`) {
-				t.Fatalf("errors use the error envelope: %s", rec.Body.String())
+			if !strings.Contains(rec.Body.String(), `"type":`) || !strings.Contains(rec.Body.String(), `"code":`) {
+				t.Fatalf("errors use the RFC 7807 Problem envelope: %s", rec.Body.String())
 			}
 		})
 	}

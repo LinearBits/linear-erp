@@ -9,6 +9,7 @@ import (
 	"sync/atomic"
 
 	sharedhttputil "github.com/LinearBits/linear-bits/shared/httputil"
+
 	apperr "github.com/LinearBits/linear-erp/internal/platform/errors"
 	"github.com/LinearBits/linear-erp/internal/platform/logging"
 	"github.com/LinearBits/linear-erp/internal/platform/observability"
@@ -16,7 +17,7 @@ import (
 
 func WriteJSON(w http.ResponseWriter, status int, payload any) {
 	if w.Header().Get("Content-Type") == "" {
-		w.Header().Set("Content-Type", "application/json")
+		w.Header().Set("Content-Type", "application/json; charset=utf-8")
 	}
 	w.WriteHeader(status)
 	if err := json.NewEncoder(w).Encode(payload); err != nil {
@@ -58,31 +59,15 @@ func RespondJSONWithMeta(w http.ResponseWriter, status int, data any, meta map[s
 	WriteJSON(w, status, Response{Data: data, Meta: meta})
 }
 
-// ErrorResponse is the standard JSON body for API errors. Use with RespondError.
-type ErrorResponse struct {
-	Error ErrorDetails `json:"error"`
-}
-
-type ErrorDetails struct {
-	Type      string `json:"type"`
-	Title     string `json:"title"`
-	Status    int    `json:"status"`
-	Detail    string `json:"detail"`
-	Code      string `json:"code"`
-	Reason    string `json:"reason,omitempty"`
-	Message   string `json:"message"`
-	ErrorCode int    `json:"error_code"`
-	RequestID string `json:"request_id,omitempty"`
-	TraceID   string `json:"trace_id,omitempty"`
-	Details   any    `json:"details,omitempty"`
-}
+// Problem aliases the unified top-level RFC 7807 error envelope shared across
+// Core Platform, Learn, ERP, and Jobs.
+type Problem = sharedhttputil.Problem
 
 type problemEnvelope struct {
-	status int
-	body   ErrorResponse
-	err    error
-	appErr *apperr.AppError
-	busy   bool
+	problem sharedhttputil.Problem
+	err     error
+	appErr  *apperr.AppError
+	busy    bool
 }
 
 // internalErrorDetail gates whether a 500 internal_error response carries the
@@ -105,7 +90,12 @@ func buildProblemEnvelope(r *http.Request, err error) problemEnvelope {
 	status := apperr.HTTPStatus(err)
 	code := string(apperr.ToCode(err))
 	detail := apperr.ClientMessage(err)
-	hideDetail := status == http.StatusInternalServerError && !internalErrorDetail.Load()
+	// Hide internal detail on 500 and unexpected 5xx statuses (502/504/etc.)
+	// while preserving intentional 503 Service Unavailable operational messages
+	// (e.g. "redis required for idempotency" or rule refusals).
+	hideDetail := status >= http.StatusInternalServerError &&
+		status != http.StatusServiceUnavailable &&
+		!internalErrorDetail.Load()
 	if hideDetail {
 		detail = internalErrorClientMessage
 	}
@@ -113,42 +103,29 @@ func buildProblemEnvelope(r *http.Request, err error) problemEnvelope {
 	if !hideDetail {
 		reason = apperr.CanonicalReason(err)
 	}
+	problem := sharedhttputil.NewProblem(r, status, code, detail)
+	problem.Type = rfc7807ErrorType(code)
+	problem.Reason = reason
+	problem.ErrorCode = apperr.ToErrorCode(err)
 	envelope := problemEnvelope{
-		status: status,
-		body: ErrorResponse{
-			Error: ErrorDetails{
-				Type:      rfc7807ErrorType(code),
-				Title:     http.StatusText(status),
-				Status:    status,
-				Detail:    detail,
-				Code:      code,
-				Reason:    reason,
-				Message:   detail,
-				ErrorCode: apperr.ToErrorCode(err),
-				RequestID: logging.RequestIDFromContext(r.Context()),
-				TraceID:   logging.TraceIDFromContext(r.Context()),
-			},
-		},
-		err:  err,
-		busy: busy,
+		problem: problem,
+		err:     err,
+		busy:    busy,
 	}
 	if errors.As(err, &envelope.appErr) && envelope.appErr.Details != nil && !hideDetail {
-		envelope.body.Error.Details = envelope.appErr.Details
+		envelope.problem.Details = envelope.appErr.Details
 	}
 	return envelope
 }
 
 func writeProblemEnvelope(w http.ResponseWriter, r *http.Request, envelope problemEnvelope, reportInternal bool) {
-	payload := any(envelope.body)
-
-	if reportInternal && envelope.status >= http.StatusInternalServerError {
-		reportInternalError(r, envelope.status, envelope.body.Error.Code, envelope.err)
+	if reportInternal && envelope.problem.Status >= http.StatusInternalServerError {
+		reportInternalError(r, envelope.problem.Status, envelope.problem.Code, envelope.err)
 	}
-	w.Header().Set("Content-Type", "application/problem+json")
 	if envelope.busy {
 		w.Header().Set("Retry-After", "1")
 	}
-	WriteJSON(w, envelope.status, payload)
+	sharedhttputil.WriteProblem(w, r, envelope.problem)
 }
 
 // RespondError writes a consistent error response using platform/errors. If err is an
@@ -177,12 +154,21 @@ const defaultErrorTypeBaseURL = "https://errors.example.com/"
 var errorTypeBaseURL atomic.Value // string
 
 // ConfigureErrorTypeBaseURL sets the prefix of RFC 7807 problem `type` URIs.
+// When base is empty, ERP leaves shared/httputil's host-configured base URL
+// untouched so embedded ERP never overwrites Core/Learn/Jobs problem URIs.
 func ConfigureErrorTypeBaseURL(base string) {
 	base = strings.TrimSpace(base)
 	if base == "" {
-		base = defaultErrorTypeBaseURL
+		return
 	}
-	errorTypeBaseURL.Store(strings.TrimRight(base, "/") + "/")
+	normalized := strings.TrimRight(base, "/") + "/"
+	errorTypeBaseURL.Store(normalized)
+	sharedhttputil.ConfigureErrorTypeBaseURL(normalized)
+}
+
+func resetErrorTypeBaseURL() {
+	errorTypeBaseURL.Store("")
+	sharedhttputil.ConfigureErrorTypeBaseURL("")
 }
 
 func rfc7807ErrorType(code string) string {
@@ -197,6 +183,9 @@ func rfc7807ErrorType(code string) string {
 }
 
 func reportInternalError(r *http.Request, status int, errorCode string, err error) {
+	if r == nil {
+		return
+	}
 	observability.UpdateSentryHTTPTransaction(
 		r.Context(),
 		observability.SentryTransactionFromContext(r.Context()),

@@ -11,6 +11,8 @@ import (
 	"strings"
 	"time"
 
+	"github.com/LinearBits/linear-bits/shared/pgkit"
+
 	"github.com/LinearBits/linear-erp/internal/adapters/repository/postgres"
 	"github.com/LinearBits/linear-erp/internal/platform/db"
 	"github.com/LinearBits/linear-erp/internal/platform/pagination"
@@ -129,14 +131,14 @@ func (r *Repository) enqueueDeliveryChunk(ctx context.Context, items []map[strin
 			queueMaxRetries(item["max_retries"]),
 		)
 	}
-	q := fmt.Sprintf(`
+	q := pgkit.FormatSQL(`
 		INSERT INTO webhook_delivery_queue (
 			id, webhook_id, tenant_id, company_id, event, url, secret, payload, status, created_at, updated_at, next_retry_at, max_retries
 		)
 		SELECT v.id, v.webhook_id, v.tenant_id, v.company_id, v.event, v.url, v.secret, v.payload, v.status, v.created_at, v.created_at, v.created_at, v.max_retries
 		FROM (VALUES %s) AS v(id, webhook_id, tenant_id, company_id, event, url, secret, payload, status, created_at, max_retries)
 		ON CONFLICT (id) DO NOTHING
-	`, strings.Join(placeholders, ", "))
+	`, pgkit.LiteralSQL(strings.Join(placeholders, ", "))).SQL()
 	_, err := postgres.Querier(ctx, r.pool).Exec(ctx, q, args...)
 	return err
 }

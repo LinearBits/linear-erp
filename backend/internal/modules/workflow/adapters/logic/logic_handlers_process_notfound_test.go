@@ -44,8 +44,7 @@ func missingProcessHTTP(err error) *LogicHTTP {
 }
 
 func processErrorMessage(body map[string]any) string {
-	errBody, _ := body["error"].(map[string]any)
-	message, _ := errBody["message"].(string)
+	message, _ := body["detail"].(string)
 	return message
 }
 

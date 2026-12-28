@@ -150,7 +150,8 @@ func isTerminalRefreshFailure(err error) bool {
 		return true
 	}
 	for current := err; current != nil; current = errors.Unwrap(current) {
-		appErr, ok := current.(*apperr.AppError)
+		var appErr *apperr.AppError
+		ok := errors.As(current, &appErr)
 		if ok && (appErr.Status == http.StatusBadRequest || appErr.Status == http.StatusUnauthorized || appErr.Status == http.StatusForbidden) {
 			return true
 		}
@@ -163,7 +164,8 @@ func isRefreshAuthenticationError(err error) bool {
 		return true
 	}
 	for current := err; current != nil; current = errors.Unwrap(current) {
-		appErr, ok := current.(*apperr.AppError)
+		var appErr *apperr.AppError
+		ok := errors.As(current, &appErr)
 		if ok && appErr.Status == http.StatusUnauthorized && appErr.ErrorCode == apperr.ErrCodeTokenExpired {
 			return true
 		}
@@ -185,6 +187,7 @@ func (h *AuthHandler) refreshCookieOptions() (secure bool, sameSite http.SameSit
 func (h *AuthHandler) setRefreshCookieForRequest(w http.ResponseWriter, r *http.Request, token string, maxAge time.Duration) {
 	tokenName, presentName := refreshCookieNames(r)
 	secure, sameSite := h.refreshCookieOptions()
+	//nolint:gosec // G124: Secure/SameSite are configured dynamically by refreshCookieOptions.
 	http.SetCookie(w, &http.Cookie{
 		Name:     tokenName,
 		Value:    token,
@@ -194,6 +197,7 @@ func (h *AuthHandler) setRefreshCookieForRequest(w http.ResponseWriter, r *http.
 		Secure:   secure,
 		SameSite: sameSite,
 	})
+	//nolint:gosec // G124: intentional non-HttpOnly session presence indicator; no secret value.
 	http.SetCookie(w, &http.Cookie{
 		Name:     presentName,
 		Value:    "1",
@@ -209,6 +213,7 @@ func (h *AuthHandler) setRefreshCookieForRequest(w http.ResponseWriter, r *http.
 func (h *AuthHandler) clearRefreshCookieForRequest(w http.ResponseWriter, r *http.Request) {
 	tokenName, presentName := refreshCookieNames(r)
 	secure, sameSite := h.refreshCookieOptions()
+	//nolint:gosec // G124: Secure/SameSite are configured dynamically by refreshCookieOptions.
 	http.SetCookie(w, &http.Cookie{
 		Name:     tokenName,
 		Value:    "",
@@ -218,6 +223,7 @@ func (h *AuthHandler) clearRefreshCookieForRequest(w http.ResponseWriter, r *htt
 		Secure:   secure,
 		SameSite: sameSite,
 	})
+	//nolint:gosec // G124: intentional non-HttpOnly session presence indicator; no secret value.
 	http.SetCookie(w, &http.Cookie{
 		Name:     presentName,
 		Value:    "",

@@ -29,17 +29,15 @@ func failedPublishValidation() error {
 	}}
 }
 
-// errorBody is the standard error envelope.
+// errorBody is the standard RFC 7807 Problem envelope.
 type errorBody struct {
-	Error struct {
-		Code    string `json:"code"`
-		Message string `json:"message"`
-		Status  int    `json:"status"`
-		Details struct {
-			Validation   workflowlifecycle.ValidationReport `json:"validation"`
-			FailedChecks []string                           `json:"failedChecks"`
-		} `json:"details"`
-	} `json:"error"`
+	Code    string `json:"code"`
+	Detail  string `json:"detail"`
+	Status  int    `json:"status"`
+	Details struct {
+		Validation   workflowlifecycle.ValidationReport `json:"validation"`
+		FailedChecks []string                           `json:"failedChecks"`
+	} `json:"details"`
 	Data json.RawMessage `json:"data"`
 }
 
@@ -72,7 +70,7 @@ func TestRespondAPIError_ClassifiesErrors(t *testing.T) {
 			rec := httptest.NewRecorder()
 			respondAPIError(rec, httptest.NewRequest(http.MethodPost, "/", nil), tt.err)
 			body := decodeErrorBody(t, rec)
-			if rec.Code != tt.wantStatus || body.Error.Code != tt.wantCode || body.Error.Status != tt.wantStatus {
+			if rec.Code != tt.wantStatus || body.Code != tt.wantCode || body.Status != tt.wantStatus {
 				t.Fatalf("status=%d body=%s", rec.Code, rec.Body.String())
 			}
 			if len(body.Data) != 0 {
@@ -119,18 +117,18 @@ func TestPublishAndSubmit_ReportAFailedValidationTheSameWay(t *testing.T) {
 		rec := httptest.NewRecorder()
 		router.ServeHTTP(rec, httptest.NewRequest(http.MethodPost, path, nil))
 		body := decodeErrorBody(t, rec)
-		if rec.Code != http.StatusUnprocessableEntity || body.Error.Code != "validation_error" {
+		if rec.Code != http.StatusUnprocessableEntity || body.Code != "validation_error" {
 			t.Fatalf("%s: status=%d body=%s", path, rec.Code, rec.Body.String())
 		}
-		report := body.Error.Details.Validation
+		report := body.Details.Validation
 		if report.Valid || len(report.Checks) != 3 || report.Checks[1].ID != "jdm_valid" || report.Checks[1].Detail != "row 3: unknown operator" {
-			t.Fatalf("%s: the report must travel in error.details.validation: %s", path, rec.Body.String())
+			t.Fatalf("%s: the report must travel in details.validation: %s", path, rec.Body.String())
 		}
-		if got := body.Error.Details.FailedChecks; len(got) != 2 || got[0] != "jdm_valid" || got[1] != "golden_fixtures" {
+		if got := body.Details.FailedChecks; len(got) != 2 || got[0] != "jdm_valid" || got[1] != "golden_fixtures" {
 			t.Fatalf("%s: failedChecks=%v", path, got)
 		}
-		if body.Error.Message == "" {
-			t.Fatalf("%s: missing message: %s", path, rec.Body.String())
+		if body.Detail == "" {
+			t.Fatalf("%s: missing detail: %s", path, rec.Body.String())
 		}
 	}
 }

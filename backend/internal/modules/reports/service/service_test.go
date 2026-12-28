@@ -458,7 +458,7 @@ func (m *mockEntityRepo) QueryAnalytical(
 	groupBy []plugincaps.GroupOption,
 	aggregations []plugincaps.AggregationOption,
 ) ([]map[string]any, error) {
-	items, _, err := m.List(ctx, entity, filters, int32(opts.Limit), int32(opts.Offset))
+	items, _, err := m.List(ctx, entity, filters, opts.Limit, opts.Offset)
 	return items, err
 }
 

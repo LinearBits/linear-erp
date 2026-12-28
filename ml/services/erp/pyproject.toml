@@ -82,8 +82,32 @@ target-version = "py312"
 src = ["src", "tests"]
 
 [tool.ruff.lint]
-select = ["E", "F", "I", "UP", "B", "SIM", "C4", "PTH", "RUF"]
+select = [
+    "E",
+    "F",
+    "I",
+    "UP",
+    "B",
+    "SIM",
+    "C4",
+    "PTH",
+    "RUF",
+    "S108",
+    "S110",
+    "S112",
+    "S113",
+    "S301",
+    "S307",
+    "S324",
+    "S506",
+    "S602",
+    "S605",
+    "S606",
+]
 ignore = ["E501"]
+
+[tool.ruff.lint.per-file-ignores]
+"tests/**" = ["S101", "S108"]
 
 [tool.ruff.lint.isort]
 known-first-party = ["linearml_erp"]
@@ -102,7 +126,11 @@ explicit_package_bases = true
 [tool.pytest.ini_options]
 testpaths = ["tests"]
 addopts = "-q"
-filterwarnings = ["ignore::DeprecationWarning"]
+filterwarnings = [
+    "ignore:Setting the shape on a NumPy array has been deprecated:DeprecationWarning:joblib\\.numpy_pickle",
+    "ignore:Using `httpx` with `starlette\\.testclient` is deprecated:DeprecationWarning:starlette\\.testclient",
+    "ignore:Using `httpx` with `starlette\\.testclient` is deprecated:PendingDeprecationWarning:fastapi\\.testclient",
+]
 
 [tool.coverage.run]
 source = ["linearml_erp"]

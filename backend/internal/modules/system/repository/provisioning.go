@@ -4,9 +4,10 @@ import (
 	"context"
 	"errors"
 	"fmt"
-	"github.com/LinearBits/linear-erp/internal/pkg/defaultimage"
 	"strings"
 	"time"
+
+	"github.com/LinearBits/linear-erp/internal/pkg/defaultimage"
 
 	"github.com/google/uuid"
 	"github.com/jackc/pgx/v5"
