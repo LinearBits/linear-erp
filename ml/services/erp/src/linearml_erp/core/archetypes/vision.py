@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+from importlib import import_module
 from pathlib import Path
 from typing import Any, ClassVar
 
@@ -53,7 +54,7 @@ class VisionClassifierTask(BaseTask):
         return vision_files.has_images(self.labeled_dir)
 
     def _datasets(self, cfg: TaskConfig) -> tuple[Any, Any]:
-        import tensorflow as tf
+        tf: Any = import_module("tensorflow")
 
         if self._has_images():
             train = tf.keras.utils.image_dataset_from_directory(

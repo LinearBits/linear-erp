@@ -249,6 +249,7 @@ jobs:
         run: npm exec --workspace web -- vitest run --config vitest.erp.config.ts --shard="$SHARD/3"
 
   check-ml:
+    needs: host
     runs-on: ubuntu-latest
     timeout-minutes: 30
     defaults:
@@ -262,7 +263,7 @@ jobs:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
         with:
           repository: LinearBits/linear-bits
-          ref: main
+          ref: ${{ needs.host.outputs.revision }}
           path: linear-bits
           sparse-checkout: ml/packages/core
           persist-credentials: false

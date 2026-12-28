@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import json
+from importlib import import_module
 from pathlib import Path
 from typing import Any, ClassVar
 
@@ -52,7 +53,7 @@ class RetrievalTask(BaseTask):
         known_users = set(frame[self.user_col].astype(str).unique())
         self._known_users = known_users
         try:
-            import tensorflow as tf
+            tf: Any = import_module("tensorflow")
             import tensorflow_recommenders as tfrs
 
             users = frame[self.user_col].astype(str).to_numpy()

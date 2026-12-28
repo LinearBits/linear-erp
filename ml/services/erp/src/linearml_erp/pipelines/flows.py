@@ -18,20 +18,20 @@ from linearml_erp.core.tenancy import TenantCtx
 log = get_logger(__name__)
 
 try:
-    from prefect import flow, task
+    from prefect import flow as prefect_flow
+    from prefect import task as prefect_task
+
+    flow: Any = prefect_flow
+    task: Any = prefect_task
 except Exception:
 
-    def task(fn: Callable | None = None, **_: Any) -> Any:
+    def _local_decorator(fn: Callable | None = None, **_: Any) -> Any:
         def wrap(f: Callable) -> Callable:
             return f
 
         return wrap(fn) if fn else wrap
 
-    def flow(fn: Callable | None = None, **_: Any) -> Any:
-        def wrap(f: Callable) -> Callable:
-            return f
-
-        return wrap(fn) if fn else wrap
+    flow = task = _local_decorator
 
 
 def _selected_tasks(mature_only: bool, tasks: Sequence[str] | None) -> list[str]:

@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import json
+from importlib import import_module
 from pathlib import Path
 from typing import Any, ClassVar
 
@@ -109,7 +110,7 @@ class ClusteringTask(BaseTask):
         )
 
     def _encoder(self, model: Any) -> Any:
-        import tensorflow as tf
+        tf: Any = import_module("tensorflow")
 
         return tf.keras.Model(model.inputs, model.get_layer("latent").output)
 
