@@ -47,18 +47,16 @@ func (m missingSvc) DeleteFeedback(context.Context, string) error { return m.err
 func notFoundMessage(t *testing.T, rec *httptest.ResponseRecorder) string {
 	t.Helper()
 	var body struct {
-		Error struct {
-			Code    string `json:"code"`
-			Message string `json:"message"`
-		} `json:"error"`
+		Code   string `json:"code"`
+		Detail string `json:"detail"`
 	}
 	if err := json.Unmarshal(rec.Body.Bytes(), &body); err != nil {
 		t.Fatalf("decode %s: %v", rec.Body.String(), err)
 	}
-	if rec.Code != http.StatusNotFound || body.Error.Code != string(apperr.CodeNotFound) {
+	if rec.Code != http.StatusNotFound || body.Code != string(apperr.CodeNotFound) {
 		t.Fatalf("status=%d body=%s, want a 404 not_found", rec.Code, rec.Body.String())
 	}
-	return body.Error.Message
+	return body.Detail
 }
 
 // Every missing record used to be reported as "workflow not found", whatever

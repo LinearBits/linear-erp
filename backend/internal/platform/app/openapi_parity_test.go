@@ -348,24 +348,22 @@ func TestOpenAPISharedResponseSchemasMatchRuntime(t *testing.T) {
 	schemas := loadOpenAPISchemas(t)
 
 	errorEnvelope, _ := schemas["ErrorEnvelope"].(map[string]any)
-	errorEnvelopeProps, _ := errorEnvelope["properties"].(map[string]any)
-	errorDetails, _ := errorEnvelopeProps["error"].(map[string]any)
-	errorProps, _ := errorDetails["properties"].(map[string]any)
-	required, _ := errorDetails["required"].([]any)
+	errorProps, _ := errorEnvelope["properties"].(map[string]any)
+	required, _ := errorEnvelope["required"].([]any)
 	requiredSet := make(map[string]bool, len(required))
 	for _, field := range required {
 		if name, ok := field.(string); ok {
 			requiredSet[name] = true
 		}
 	}
-	for _, field := range []string{"type", "title", "status", "detail", "code", "message", "error_code"} {
+	for _, field := range []string{"type", "title", "status", "detail", "error", "code"} {
 		if !requiredSet[field] || errorProps[field] == nil {
-			t.Errorf("ErrorEnvelope.error must require documented field %q", field)
+			t.Errorf("ErrorEnvelope must require documented field %q", field)
 		}
 	}
-	for _, field := range []string{"request_id", "trace_id", "details"} {
+	for _, field := range []string{"reason", "error_code", "request_id", "trace_id", "fields", "details"} {
 		if errorProps[field] == nil {
-			t.Errorf("ErrorEnvelope.error missing runtime field %q", field)
+			t.Errorf("ErrorEnvelope missing runtime field %q", field)
 		}
 	}
 

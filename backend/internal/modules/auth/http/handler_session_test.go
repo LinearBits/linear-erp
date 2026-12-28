@@ -105,16 +105,14 @@ func TestHandleRedeemHandoffCode_RejectsPlatformAdminOnTenantHost(t *testing.T) 
 	}
 
 	var wrap struct {
-		Error struct {
-			ErrorCode int                    `json:"error_code"`
-			Details   map[string]interface{} `json:"details"`
-		} `json:"error"`
+		ErrorCode int                    `json:"error_code"`
+		Details   map[string]interface{} `json:"details"`
 	}
 	if err := json.Unmarshal(rec.Body.Bytes(), &wrap); err != nil {
 		t.Fatalf("decode response: %v", err)
 	}
-	if wrap.Error.ErrorCode != apperr.ErrCodePlatformAdminWrongSurface {
-		t.Fatalf("error_code=%d want %d", wrap.Error.ErrorCode, apperr.ErrCodePlatformAdminWrongSurface)
+	if wrap.ErrorCode != apperr.ErrCodePlatformAdminWrongSurface {
+		t.Fatalf("error_code=%d want %d", wrap.ErrorCode, apperr.ErrCodePlatformAdminWrongSurface)
 	}
 }
 

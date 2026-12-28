@@ -70,12 +70,7 @@ func TestLocalTTLCacheExpiresAtExactDeadline(t *testing.T) {
 	if _, ok := c.Get(now.Add(time.Second), "permission"); ok {
 		t.Fatal("expired permission cache entry returned")
 	}
-	c.Set(now, "permission", 1)
-	c.mu.Lock()
-	c.pruneExpiredLocked(now.Add(time.Second))
-	n := len(c.entries)
-	c.mu.Unlock()
-	if n != 0 {
-		t.Fatal("expired permission cache entry not pruned")
+	if got := c.inner.Len(); got != 0 {
+		t.Fatalf("expired permission cache entry not evicted, len=%d", got)
 	}
 }

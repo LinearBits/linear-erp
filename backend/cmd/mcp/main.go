@@ -12,6 +12,8 @@ import (
 	"strings"
 	"syscall"
 
+	"github.com/LinearBits/linear-bits/shared/safe"
+
 	"github.com/LinearBits/linear-erp/internal/platform/config"
 
 	"github.com/jackc/pgx/v5/pgxpool"
@@ -85,14 +87,14 @@ func main() {
 
 	sigChan := make(chan os.Signal, 1)
 	signal.Notify(sigChan, os.Interrupt, syscall.SIGTERM)
-	go func() {
+	safe.GoFunc("cmd.mcp.signal_listener", func() {
 		sig := <-sigChan
 		logging.InfraEvent(ctx, slog.LevelInfo, "cmd.mcp.signal_received",
 			slog.String(logging.FieldFailureLocation, "cmd.mcp.main.signal"),
 			slog.String("signal", sig.String()),
 		)
 		cancel()
-	}()
+	})
 
 	poolCfg, err := pgxpool.ParseConfig(cfg.DatabaseURL)
 	if err != nil {
@@ -134,7 +136,7 @@ func main() {
 	// Stdin is read on its own goroutine: a read cannot be interrupted, and a
 	// signal must end the process even while the client is idle.
 	requests := make(chan JSONRPCRequest)
-	go func() {
+	safe.GoFunc("cmd.mcp.stdin_reader", func() {
 		defer close(requests)
 		decoder := json.NewDecoder(bufio.NewReader(os.Stdin))
 		for {
@@ -159,7 +161,7 @@ func main() {
 				return
 			}
 		}
-	}()
+	})
 
 	for {
 		select {

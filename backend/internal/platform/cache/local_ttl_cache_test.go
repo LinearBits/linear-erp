@@ -88,26 +88,14 @@ func TestLocalTTLCache_DefaultMax(t *testing.T) {
 	}
 }
 
-func TestLocalTTLCache_PruneExpiredLocked(t *testing.T) {
+func TestLocalTTLCache_ExpiredKeyEvictedAfterTTL(t *testing.T) {
 	c := NewLocalTTLCache[string, int](time.Minute, 100)
 	t.Cleanup(c.Close)
 	now := time.Unix(5000, 0)
 	c.Set(now, "temp", 1)
 
-	c.mu.Lock()
-	c.pruneExpiredLocked(now.Add(2 * time.Minute))
-	c.mu.Unlock()
-
 	if _, ok := c.Get(now.Add(2*time.Minute), "temp"); ok {
-		t.Fatal("expected expired key removed by pruneExpiredLocked")
-	}
-}
-
-func TestLocalTTLCache_StartsBackgroundPruner(t *testing.T) {
-	c := NewLocalTTLCache[string, int](time.Minute, 100)
-	t.Cleanup(c.Close)
-	if c.stopBackground == nil {
-		t.Fatal("expected stopBackground channel for background pruner")
+		t.Fatal("expected expired key removed lazily on Get")
 	}
 }
 

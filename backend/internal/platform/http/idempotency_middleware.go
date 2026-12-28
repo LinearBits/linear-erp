@@ -316,23 +316,21 @@ func isStorableIdempotentResponse(status int, body []byte) bool {
 		return true
 	}
 	var env struct {
-		Error *struct {
-			Reason  string `json:"reason"`
-			Details *struct {
-				Reason         string `json:"reason"`
-				ApprovalAction string `json:"approval_action"`
-			} `json:"details"`
-		} `json:"error"`
+		Reason  string `json:"reason"`
+		Details *struct {
+			Reason         string `json:"reason"`
+			ApprovalAction string `json:"approval_action"`
+		} `json:"details"`
 	}
-	if json.Unmarshal(body, &env) != nil || env.Error == nil {
+	if json.Unmarshal(body, &env) != nil {
 		return true
 	}
-	reason := strings.TrimSpace(env.Error.Reason)
-	if env.Error.Details != nil {
-		if r := strings.TrimSpace(env.Error.Details.Reason); r != "" {
+	reason := strings.TrimSpace(env.Reason)
+	if env.Details != nil {
+		if r := strings.TrimSpace(env.Details.Reason); r != "" {
 			reason = r
 		}
-		if strings.TrimSpace(env.Error.Details.ApprovalAction) != "" {
+		if strings.TrimSpace(env.Details.ApprovalAction) != "" {
 			return false
 		}
 	}

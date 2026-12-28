@@ -24,11 +24,11 @@ func deniedCompanyQueries() *dbgen.Queries {
 
 func errorCodeOf(t *testing.T, rr *httptest.ResponseRecorder) string {
 	t.Helper()
-	var body ErrorResponse
+	var body Problem
 	if err := json.Unmarshal(rr.Body.Bytes(), &body); err != nil {
 		t.Fatalf("decode error envelope: %v (%s)", err, rr.Body.String())
 	}
-	return body.Error.Code
+	return body.Code
 }
 
 // Workspace-scope failures (the company the client asked to act in is not its

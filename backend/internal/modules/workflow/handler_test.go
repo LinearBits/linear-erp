@@ -56,12 +56,10 @@ func TestWorkflowMountPublic(t *testing.T) {
 	}
 }
 
-// errorEnvelope is the part of the standard error envelope these tests read.
+// errorEnvelope is the part of the standard RFC 7807 Problem envelope these tests read.
 type errorEnvelope struct {
-	Error struct {
-		Code    string `json:"code"`
-		Message string `json:"message"`
-	} `json:"error"`
+	Code   string `json:"code"`
+	Detail string `json:"detail"`
 }
 
 func respondedError(t *testing.T, err error) (int, errorEnvelope) {
@@ -98,11 +96,11 @@ func TestRespondAPIError_KeepsTypedNotFoundMessages(t *testing.T) {
 		t.Run(tc.name, func(t *testing.T) {
 			t.Parallel()
 			status, body := respondedError(t, tc.err)
-			if status != http.StatusNotFound || body.Error.Code != string(apperr.CodeNotFound) {
-				t.Fatalf("status=%d code=%q, want a 404 not_found", status, body.Error.Code)
+			if status != http.StatusNotFound || body.Code != string(apperr.CodeNotFound) {
+				t.Fatalf("status=%d code=%q, want a 404 not_found", status, body.Code)
 			}
-			if body.Error.Message != tc.want {
-				t.Fatalf("message = %q, want %q", body.Error.Message, tc.want)
+			if body.Detail != tc.want {
+				t.Fatalf("detail = %q, want %q", body.Detail, tc.want)
 			}
 		})
 	}
@@ -131,7 +129,7 @@ func TestRespondAPIError_ExpiredShareLinkIsGone(t *testing.T) {
 	t.Parallel()
 
 	status, body := respondedError(t, workflowrepo.ErrShareLinkExpired)
-	if status != http.StatusGone || body.Error.Message != "share link has expired" {
-		t.Fatalf("status=%d message=%q, want 410 share link has expired", status, body.Error.Message)
+	if status != http.StatusGone || body.Detail != "share link has expired" {
+		t.Fatalf("status=%d detail=%q, want 410 share link has expired", status, body.Detail)
 	}
 }

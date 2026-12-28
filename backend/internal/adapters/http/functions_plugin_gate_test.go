@@ -53,16 +53,14 @@ func TestFunctionGating_DisabledAppAnswersPluginNotEnabled(t *testing.T) {
 			t.Fatalf("%s: status = %d, want 403: %s", name, resp.Code, resp.Body.String())
 		}
 		var body struct {
-			Error struct {
-				ErrorCode int            `json:"error_code"`
-				Details   map[string]any `json:"details"`
-			} `json:"error"`
+			ErrorCode int            `json:"error_code"`
+			Details   map[string]any `json:"details"`
 		}
 		if err := json.Unmarshal(resp.Body.Bytes(), &body); err != nil {
 			t.Fatalf("%s: decode %s: %v", name, resp.Body.String(), err)
 		}
-		if body.Error.ErrorCode != apperr.ErrCodePluginNotEnabled || body.Error.Details["plugin_id"] != "feature_plugin" {
-			t.Fatalf("%s: error = %+v, want error_code %d naming feature_plugin", name, body.Error, apperr.ErrCodePluginNotEnabled)
+		if body.ErrorCode != apperr.ErrCodePluginNotEnabled || body.Details["plugin_id"] != "feature_plugin" {
+			t.Fatalf("%s: error = %+v, want error_code %d naming feature_plugin", name, body, apperr.ErrCodePluginNotEnabled)
 		}
 	}
 }

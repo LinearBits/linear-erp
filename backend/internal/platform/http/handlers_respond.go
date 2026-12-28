@@ -58,31 +58,15 @@ func RespondJSONWithMeta(w http.ResponseWriter, status int, data any, meta map[s
 	WriteJSON(w, status, Response{Data: data, Meta: meta})
 }
 
-// ErrorResponse is the standard JSON body for API errors. Use with RespondError.
-type ErrorResponse struct {
-	Error ErrorDetails `json:"error"`
-}
-
-type ErrorDetails struct {
-	Type      string `json:"type"`
-	Title     string `json:"title"`
-	Status    int    `json:"status"`
-	Detail    string `json:"detail"`
-	Code      string `json:"code"`
-	Reason    string `json:"reason,omitempty"`
-	Message   string `json:"message"`
-	ErrorCode int    `json:"error_code"`
-	RequestID string `json:"request_id,omitempty"`
-	TraceID   string `json:"trace_id,omitempty"`
-	Details   any    `json:"details,omitempty"`
-}
+// Problem aliases the unified top-level RFC 7807 error envelope shared across
+// Core Platform, Learn, ERP, and Jobs.
+type Problem = sharedhttputil.Problem
 
 type problemEnvelope struct {
-	status int
-	body   ErrorResponse
-	err    error
-	appErr *apperr.AppError
-	busy   bool
+	problem sharedhttputil.Problem
+	err     error
+	appErr  *apperr.AppError
+	busy    bool
 }
 
 // internalErrorDetail gates whether a 500 internal_error response carries the
@@ -113,42 +97,29 @@ func buildProblemEnvelope(r *http.Request, err error) problemEnvelope {
 	if !hideDetail {
 		reason = apperr.CanonicalReason(err)
 	}
+	problem := sharedhttputil.NewProblem(r, status, code, detail)
+	problem.Type = rfc7807ErrorType(code)
+	problem.Reason = reason
+	problem.ErrorCode = apperr.ToErrorCode(err)
 	envelope := problemEnvelope{
-		status: status,
-		body: ErrorResponse{
-			Error: ErrorDetails{
-				Type:      rfc7807ErrorType(code),
-				Title:     http.StatusText(status),
-				Status:    status,
-				Detail:    detail,
-				Code:      code,
-				Reason:    reason,
-				Message:   detail,
-				ErrorCode: apperr.ToErrorCode(err),
-				RequestID: logging.RequestIDFromContext(r.Context()),
-				TraceID:   logging.TraceIDFromContext(r.Context()),
-			},
-		},
-		err:  err,
-		busy: busy,
+		problem: problem,
+		err:     err,
+		busy:    busy,
 	}
 	if errors.As(err, &envelope.appErr) && envelope.appErr.Details != nil && !hideDetail {
-		envelope.body.Error.Details = envelope.appErr.Details
+		envelope.problem.Details = envelope.appErr.Details
 	}
 	return envelope
 }
 
 func writeProblemEnvelope(w http.ResponseWriter, r *http.Request, envelope problemEnvelope, reportInternal bool) {
-	payload := any(envelope.body)
-
-	if reportInternal && envelope.status >= http.StatusInternalServerError {
-		reportInternalError(r, envelope.status, envelope.body.Error.Code, envelope.err)
+	if reportInternal && envelope.problem.Status >= http.StatusInternalServerError {
+		reportInternalError(r, envelope.problem.Status, envelope.problem.Code, envelope.err)
 	}
-	w.Header().Set("Content-Type", "application/problem+json")
 	if envelope.busy {
 		w.Header().Set("Retry-After", "1")
 	}
-	WriteJSON(w, envelope.status, payload)
+	sharedhttputil.WriteProblem(w, r, envelope.problem)
 }
 
 // RespondError writes a consistent error response using platform/errors. If err is an
@@ -182,7 +153,9 @@ func ConfigureErrorTypeBaseURL(base string) {
 	if base == "" {
 		base = defaultErrorTypeBaseURL
 	}
-	errorTypeBaseURL.Store(strings.TrimRight(base, "/") + "/")
+	normalized := strings.TrimRight(base, "/") + "/"
+	errorTypeBaseURL.Store(normalized)
+	sharedhttputil.ConfigureErrorTypeBaseURL(normalized)
 }
 
 func rfc7807ErrorType(code string) string {

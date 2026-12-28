@@ -82,14 +82,12 @@ func TestIntegrationsHandler_SendEmail(t *testing.T) {
 			t.Fatalf("expected error status, got %d", rr.Code)
 		}
 		var env struct {
-			Error struct {
-				Message string `json:"message"`
-			} `json:"error"`
+			Detail string `json:"detail"`
 		}
 		if err := json.NewDecoder(rr.Body).Decode(&env); err != nil {
 			t.Fatal(err)
 		}
-		if env.Error.Message == "" {
+		if env.Detail == "" {
 			t.Fatalf("expected error message: %v", env)
 		}
 	})
@@ -209,14 +207,12 @@ func TestIntegrationsHandler_SendSMS(t *testing.T) {
 			t.Fatalf("expected error status, got %d", rr.Code)
 		}
 		var env struct {
-			Error struct {
-				Message string `json:"message"`
-			} `json:"error"`
+			Detail string `json:"detail"`
 		}
 		if err := json.NewDecoder(rr.Body).Decode(&env); err != nil {
 			t.Fatal(err)
 		}
-		if env.Error.Message == "" {
+		if env.Detail == "" {
 			t.Fatalf("expected error message: %v", env)
 		}
 	})

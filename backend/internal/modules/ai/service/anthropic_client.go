@@ -13,6 +13,8 @@ import (
 	"github.com/anthropics/anthropic-sdk-go/v2"
 	"github.com/anthropics/anthropic-sdk-go/v2/option"
 
+	"github.com/LinearBits/linear-bits/shared/textutil"
+
 	"github.com/LinearBits/linear-erp/internal/modules/ai/types"
 	apperr "github.com/LinearBits/linear-erp/internal/platform/errors"
 	"github.com/LinearBits/linear-erp/internal/platform/logging"
@@ -88,10 +90,7 @@ func logAPIError(ctx context.Context, location string, apiErr *anthropic.Error) 
 }
 
 func truncateForLog(text string, limit int) string {
-	if runes := []rune(text); len(runes) > limit {
-		return string(runes[:limit]) + "…"
-	}
-	return text
+	return textutil.ClipRunes(text, limit)
 }
 
 // anthropicConversation is a request in the shape the Messages API takes: the

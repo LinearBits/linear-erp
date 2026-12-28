@@ -155,12 +155,11 @@ func TestRequestLoggerMiddleware_4xxEnrichedLogs(t *testing.T) {
 	base := http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		w.Header().Set("Content-Type", "application/json")
 		w.WriteHeader(http.StatusBadRequest)
-		_ = json.NewEncoder(w).Encode(ErrorResponse{
-			Error: ErrorDetails{
-				Code:      "bad_request",
-				Message:   "entity_name is required",
-				ErrorCode: 400,
-			},
+		_ = json.NewEncoder(w).Encode(Problem{
+			Code:      "bad_request",
+			Detail:    "entity_name is required",
+			Error:     "entity_name is required",
+			ErrorCode: 400,
 		})
 	})
 	stack := chimw.RequestID(RequestLoggerMiddleware(base, RequestLoggerConfig{
@@ -209,12 +208,11 @@ func TestRequestLoggerMiddleware_5xxEnrichedLogs(t *testing.T) {
 	base := http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		w.Header().Set("Content-Type", "application/json")
 		w.WriteHeader(http.StatusInternalServerError)
-		_ = json.NewEncoder(w).Encode(ErrorResponse{
-			Error: ErrorDetails{
-				Code:      "internal_error",
-				Message:   "database connection failed",
-				ErrorCode: 5001,
-			},
+		_ = json.NewEncoder(w).Encode(Problem{
+			Code:      "internal_error",
+			Detail:    "database connection failed",
+			Error:     "database connection failed",
+			ErrorCode: 5001,
 		})
 	})
 	stack := chimw.RequestID(RequestLoggerMiddleware(base, RequestLoggerConfig{
@@ -293,12 +291,11 @@ func TestRequestLoggerMiddleware_499ClientAbortedLogsAtInfo(t *testing.T) {
 	base := http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		w.Header().Set("Content-Type", "application/json")
 		w.WriteHeader(499)
-		_ = json.NewEncoder(w).Encode(ErrorResponse{
-			Error: ErrorDetails{
-				Code:      "bad_request",
-				Message:   "request_canceled",
-				ErrorCode: 9004,
-			},
+		_ = json.NewEncoder(w).Encode(Problem{
+			Code:      "bad_request",
+			Detail:    "request_canceled",
+			Error:     "request_canceled",
+			ErrorCode: 9004,
 		})
 	})
 	stack := chimw.RequestID(RequestLoggerMiddleware(base, RequestLoggerConfig{

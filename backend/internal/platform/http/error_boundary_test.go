@@ -4,6 +4,7 @@ import (
 	"encoding/json"
 	"net/http"
 	"net/http/httptest"
+	"strings"
 	"testing"
 
 	apperr "github.com/LinearBits/linear-erp/internal/platform/errors"
@@ -46,20 +47,20 @@ func TestRecoveryMiddleware_PanicRecovered(t *testing.T) {
 	if rec.Code != http.StatusInternalServerError {
 		t.Errorf("expected 500, got %d", rec.Code)
 	}
-	if ct := rec.Header().Get("Content-Type"); ct != "application/problem+json" {
+	if ct := rec.Header().Get("Content-Type"); !strings.HasPrefix(ct, "application/problem+json") {
 		t.Errorf("Content-Type = %s, want application/problem+json", ct)
 	}
-	var body ErrorResponse
+	var body Problem
 	if err := json.NewDecoder(rec.Body).Decode(&body); err != nil {
 		t.Fatalf("decode response: %v", err)
 	}
-	if body.Error.Code != string(apperr.CodeInternal) {
-		t.Errorf("error.code = %s, want %s", body.Error.Code, apperr.CodeInternal)
+	if body.Code != string(apperr.CodeInternal) {
+		t.Errorf("code = %s, want %s", body.Code, apperr.CodeInternal)
 	}
-	if body.Error.ErrorCode != apperr.ErrCodePanic {
-		t.Errorf("error_code = %d, want %d", body.Error.ErrorCode, apperr.ErrCodePanic)
+	if body.ErrorCode != apperr.ErrCodePanic {
+		t.Errorf("error_code = %d, want %d", body.ErrorCode, apperr.ErrCodePanic)
 	}
-	if body.Error.RequestID != "req-panic" {
-		t.Errorf("request_id = %q, want req-panic", body.Error.RequestID)
+	if body.RequestID != "req-panic" {
+		t.Errorf("request_id = %q, want req-panic", body.RequestID)
 	}
 }
