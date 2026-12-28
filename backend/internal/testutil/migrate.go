@@ -3,6 +3,8 @@ package testutil
 import (
 	"context"
 	"os"
+	"path/filepath"
+	"runtime"
 	"strings"
 	"testing"
 
@@ -23,5 +25,13 @@ func MigrateDatabase(tb testing.TB, ctx context.Context, pool *pgxpool.Pool) err
 	if strings.TrimSpace(os.Getenv("PLATFORM_ADMIN_EMAIL")) == "" {
 		tb.Setenv("PLATFORM_ADMIN_EMAIL", "owner@linearbits.com")
 	}
-	return migrate.Tree(config.ComposeMigrationTree(schemasql.MigrationsDir())).Migrate(ctx, pool, migrate.Approval{})
+	dir := schemasql.MigrationsDir()
+	if os.Getenv("MIGRATIONS_DIR") == "" {
+		_, source, _, _ := runtime.Caller(0)
+		host := filepath.Join(filepath.Dir(source), "../../../../linear-bits/backend/db/migrations")
+		if _, err := os.Stat(filepath.Join(host, "identity/001_identity_schema.sql")); err == nil {
+			dir = host
+		}
+	}
+	return migrate.Tree(config.ComposeMigrationTree(dir)).Migrate(ctx, pool, migrate.Approval{})
 }
