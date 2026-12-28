@@ -138,6 +138,7 @@ func New(cfg platformcfg.Config) (application *Application, err error) {
 		ReadTimeout:       cfg.HTTPReadTimeout,
 		WriteTimeout:      cfg.HTTPWriteTimeout,
 		IdleTimeout:       cfg.HTTPIdleTimeout,
+		MaxHeaderBytes:    1 << 20,
 		// net/http logs accept/TLS and similar issues to ErrorLog; route through slog
 		// so they follow the same sinks (including OTLP) in dev and production.
 		ErrorLog: slog.NewLogLogger(slog.Default().Handler(), slog.LevelError),

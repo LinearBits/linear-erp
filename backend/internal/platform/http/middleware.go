@@ -1,6 +1,7 @@
 package http
 
 import (
+	"net"
 	"net/http"
 	"strings"
 	"time"
@@ -186,7 +187,11 @@ func RequestIDResponseMiddleware(next http.Handler) http.Handler {
 func HTTPSRedirectMiddleware() func(http.Handler) http.Handler {
 	return func(next http.Handler) http.Handler {
 		return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-			if r.TLS != nil {
+			host := r.RemoteAddr
+			if h, _, err := net.SplitHostPort(r.RemoteAddr); err == nil {
+				host = h
+			}
+			if r.TLS != nil || !IsTrustedProxyAddr(host) {
 				next.ServeHTTP(w, r)
 				return
 			}

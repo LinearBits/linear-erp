@@ -65,6 +65,7 @@ jobs:
         if: github.event_name == 'pull_request'
         uses: golangci/golangci-lint-action@9fae48acfc02a90574d7c304a1758ef9895495fa # v7
         with:
+          version: v2.16.0
           working-directory: linear-erp/backend
           # Not `only-new-issues`: GitHub serves no diff of more than 300 files, and
           # the action then reports every old issue as new.

@@ -17,7 +17,7 @@ How the Linear ERP suite is built, how it joins the LinearBits host, and which r
 
 ## System overview
 
-Linear ERP is a modular monolith. It has no server or web app of its own in production: the [LinearBits platform](https://github.com/LinearBits/linear-bits) compiles the Go module into its API and bundles the React modules into its web app. Both sides share one origin, one session cookie and one PostgreSQL database.
+Linear ERP is a modular monolith. It can run embedded inside the [LinearBits platform](https://github.com/LinearBits/linear-bits) (compiling the Go module into its API and bundling the React modules into its web app, sharing one origin, session cookie, and PostgreSQL database) or standalone via `backend/cmd/server` and `backend/cmd/migrate`.
 
 ```mermaid
 flowchart TB
@@ -25,7 +25,7 @@ flowchart TB
     web["Web app (Vite)"]
     api["Go API"]
     contract["shared/erpcontract"]
-    migrations["backend/db/migrations"]
+    migrations["backend/db/migrations (composed)"]
   end
   subgraph erp["linear-erp (this repository)"]
     shell["web/apps/erp<br>shell, kit, components"]

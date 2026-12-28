@@ -5,6 +5,14 @@
 **/.pytest_cache/
 **/.ruff_cache/
 **/.mypy_cache/
+.git/
+**/.git/
+tests/
+services/*/tests/
+tooling/*/tests/
+labeling-cache/
+dist/
+*.egg-info/
 .env
 .env.*
 **/.env

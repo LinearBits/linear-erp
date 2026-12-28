@@ -121,9 +121,9 @@ func run() error {
 		slog.String("elapsed", time.Since(start).String()),
 	)
 
-	// Migrations run in the separate migrate binary (start.sh) before the
-	// server starts listening. GOMAXPROCS follows the container CPU quota
-	// natively (Go 1.25+ runtime).
+	// Migrations run in the separate erp-migrate binary as a pre-deploy step
+	// before the server starts listening. GOMAXPROCS follows the container CPU
+	// quota natively (Go 1.25+ runtime).
 	appStart := time.Now()
 	application, err := app.New(cfg)
 	if err != nil {
