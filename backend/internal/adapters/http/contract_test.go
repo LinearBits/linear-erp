@@ -316,15 +316,13 @@ func TestFunctionContract_ValidFunctionResponseShape(t *testing.T) {
 	if err := json.Unmarshal(rec.Body.Bytes(), &resp); err != nil {
 		t.Fatalf("failed to parse response: %v", err)
 	}
-	errObj, ok := resp["error"].(map[string]any)
-	if !ok {
-		t.Fatal("error response missing 'error' object")
+	if _, ok := resp["error"].(string); !ok {
+		t.Fatalf("error response missing top-level 'error' string, got %T", resp["error"])
 	}
-	if _, hasCode := errObj["code"]; !hasCode {
-		t.Error("error object missing 'code' field")
-	}
-	if _, hasMsg := errObj["message"]; !hasMsg {
-		t.Error("error object missing 'message' field")
+	for _, field := range []string{"type", "title", "status", "detail", "code"} {
+		if _, has := resp[field]; !has {
+			t.Errorf("error response missing RFC 7807 '%s' field", field)
+		}
 	}
 }
 
@@ -348,13 +346,13 @@ func TestErrorContract_Envelope(t *testing.T) {
 		t.Fatalf("failed to parse response: %v", err)
 	}
 
-	errObj, ok := resp["error"].(map[string]any)
-	if !ok {
-		t.Fatal("error response must contain 'error' object")
+	errText, ok := resp["error"].(string)
+	if !ok || errText == "" {
+		t.Fatalf("error response must contain non-empty top-level 'error' string, got %#v", resp["error"])
 	}
-	for _, field := range []string{"code", "message"} {
-		if _, has := errObj[field]; !has {
-			t.Errorf("error object missing '%s' field", field)
+	for _, field := range []string{"type", "title", "status", "detail", "code"} {
+		if _, has := resp[field]; !has {
+			t.Errorf("error response missing RFC 7807 '%s' field", field)
 		}
 	}
 	if _, hasData := resp["data"]; hasData {

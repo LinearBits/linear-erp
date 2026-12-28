@@ -201,7 +201,7 @@ func TestOnlineRefundJobsMigrationEndsThoseGivenBackByHand(t *testing.T) {
 			q.exec(`UPDATE payments SET status = 'completed', paid_at = now(), refund_status = NULL WHERE id = $1`, b.payment)
 		}
 	}
-	files, err := filepath.Glob("../../../../../linear-bits/backend/db/migrations/erp/*_erp_pos_refund_job_claims.sql")
+	files, err := filepath.Glob("../../../db/migrations/erp/*_erp_pos_refund_job_claims.sql")
 	if err != nil || len(files) != 1 {
 		t.Fatalf("the migration: %v, %v", files, err)
 	}

@@ -12,15 +12,11 @@ import (
 	"strings"
 	"time"
 
-	"io/fs"
-
 	"github.com/jackc/pgx/v5/pgconn"
 	"github.com/jackc/pgx/v5/pgxpool"
 
 	"github.com/LinearBits/linear-bits/shared/migrate"
-	"github.com/LinearBits/linear-bits/shared/migrate/basebootstrap"
 
-	migrations "github.com/LinearBits/linear-erp/db/migrations"
 	"github.com/LinearBits/linear-erp/internal/cli"
 	"github.com/LinearBits/linear-erp/internal/platform/config"
 	"github.com/LinearBits/linear-erp/internal/platform/dbsafety"
@@ -70,19 +66,7 @@ func run() error {
 		AddSource:     cfg.AppEnv.IsDevelopment() || strings.ToLower(cfg.LogLevel) == "debug",
 	})
 
-	var migFS fs.FS
-	if dir := strings.TrimSpace(cfg.MigrationsDir); dir != "" {
-		migFS = os.DirFS(dir)
-	} else if dir := config.FindMigrationsDir(""); dir != "" {
-		diskFS := os.DirFS(dir)
-		if _, err := fs.Stat(diskFS, "base/001_extensions_and_ledger.sql"); err != nil {
-			migFS = migrate.ComposeFS(basebootstrap.FS(), migrate.ModuleFS{FS: diskFS})
-		} else {
-			migFS = diskFS
-		}
-	} else {
-		migFS = migrate.ComposeFS(basebootstrap.FS(), migrate.ModuleFS{Module: "erp", FS: migrations.FS()})
-	}
+	migFS := config.ComposeMigrationTree(config.FindMigrationsDir(cfg.MigrationsDir))
 	tree := migrate.Tree(migFS)
 
 	// One deadline covers the lock wait and every pending migration. A long

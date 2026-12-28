@@ -10,6 +10,7 @@ import (
 
 	"github.com/LinearBits/linear-bits/shared/migrate"
 
+	"github.com/LinearBits/linear-erp/internal/platform/config"
 	"github.com/LinearBits/linear-erp/internal/testutil/schemasql"
 )
 
@@ -22,5 +23,5 @@ func MigrateDatabase(tb testing.TB, ctx context.Context, pool *pgxpool.Pool) err
 	if strings.TrimSpace(os.Getenv("PLATFORM_ADMIN_EMAIL")) == "" {
 		tb.Setenv("PLATFORM_ADMIN_EMAIL", "owner@linearbits.com")
 	}
-	return migrate.Tree(os.DirFS(schemasql.MigrationsDir())).Migrate(ctx, pool, migrate.Approval{})
+	return migrate.Tree(config.ComposeMigrationTree(schemasql.MigrationsDir())).Migrate(ctx, pool, migrate.Approval{})
 }

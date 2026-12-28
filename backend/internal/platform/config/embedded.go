@@ -9,7 +9,10 @@ import (
 	"strings"
 
 	"github.com/LinearBits/linear-bits/shared/migrate"
+	"github.com/LinearBits/linear-bits/shared/migrate/basebootstrap"
 	"github.com/caarlos0/env/v11"
+
+	migrations "github.com/LinearBits/linear-erp/db/migrations"
 )
 
 // EmbeddedOptions supplies overrides from the host Linear Pad process when the
@@ -200,16 +203,37 @@ func FindMigrationsDir(explicit string) string {
 	return ""
 }
 
-// MigrationTree is the migration tree the host embedded, else the directory
-// FindMigrationsDir finds; nil when there is none.
+// ComposeMigrationTree returns a unified fs.FS containing both base bootstrap
+// migrations and co-located ERP migrations regardless of whether dir holds
+// both, only base, only erp, or is empty.
+func ComposeMigrationTree(dir string) fs.FS {
+	if strings.TrimSpace(dir) == "" {
+		return migrate.ComposeFS(basebootstrap.FS(), migrate.ModuleFS{Module: "erp", FS: migrations.FS()})
+	}
+	diskFS := os.DirFS(dir)
+	_, baseErr := fs.Stat(diskFS, "base/001_extensions_and_ledger.sql")
+	_, erpErr := fs.Stat(diskFS, migrate.ERPBaselineVersion+".sql")
+	hasBase := baseErr == nil
+	hasERP := erpErr == nil
+	switch {
+	case hasBase && hasERP:
+		return diskFS
+	case hasBase && !hasERP:
+		return migrate.ComposeFS(diskFS, migrate.ModuleFS{Module: "erp", FS: migrations.FS()})
+	case !hasBase && hasERP:
+		return migrate.ComposeFS(basebootstrap.FS(), migrate.ModuleFS{FS: diskFS})
+	default:
+		return migrate.ComposeFS(basebootstrap.FS(), migrate.ModuleFS{FS: diskFS}, migrate.ModuleFS{Module: "erp", FS: migrations.FS()})
+	}
+}
+
+// MigrationTree is the migration tree the host embedded, else the composed
+// directory FindMigrationsDir finds (falling back to embedded base+erp).
 func (c Config) MigrationTree() fs.FS {
 	if c.Migrations != nil {
 		return c.Migrations
 	}
-	if dir := FindMigrationsDir(c.MigrationsDir); dir != "" {
-		return os.DirFS(dir)
-	}
-	return nil
+	return ComposeMigrationTree(FindMigrationsDir(c.MigrationsDir))
 }
 
 // LoadMigrationConfig parses only the database, environment, and logging
