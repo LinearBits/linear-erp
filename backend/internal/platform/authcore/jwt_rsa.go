@@ -52,7 +52,7 @@ func ParseRSAPrivateKeyPEM(pemData string) (*rsa.PrivateKey, error) {
 		key, err := x509.ParsePKCS8PrivateKey(block.Bytes)
 		if err != nil {
 			logging.LogInfraWarning(logging.RootContext("platform", "auth"), "auth.jwt_rsa.private_key_parse_failed", "auth.ParseRSAPrivateKeyPEM", "parse_pkcs8", err)
-			return nil, fmt.Errorf("%w: %v", errInvalidJWTPrivateKey, err)
+			return nil, fmt.Errorf("%w: %w", errInvalidJWTPrivateKey, err)
 		}
 		rsaKey, ok := key.(*rsa.PrivateKey)
 		if !ok {
@@ -82,7 +82,7 @@ func ParseRSAPublicKeyPEM(pemData string) (*rsa.PublicKey, error) {
 	pub, err := x509.ParsePKIXPublicKey(block.Bytes)
 	if err != nil {
 		logging.LogInfraWarning(logging.RootContext("platform", "auth"), "auth.jwt_rsa.public_key_parse_failed", "auth.ParseRSAPublicKeyPEM", "parse_pkix", err)
-		return nil, fmt.Errorf("%w: %v", errInvalidJWTPublicKey, err)
+		return nil, fmt.Errorf("%w: %w", errInvalidJWTPublicKey, err)
 	}
 	rsaPub, ok := pub.(*rsa.PublicKey)
 	if !ok {

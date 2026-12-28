@@ -111,6 +111,7 @@ func main() {
 			fmt.Fprintf(os.Stderr, "marshal baseline: %v\n", err)
 			os.Exit(1)
 		}
+		//nolint:gosec // G306: baseline JSON committed to git uses 0644.
 		if err := os.WriteFile(filepath.Join(*root, *baselinePath), append(data, '\n'), 0o644); err != nil {
 			fmt.Fprintf(os.Stderr, "write baseline: %v\n", err)
 			os.Exit(1)

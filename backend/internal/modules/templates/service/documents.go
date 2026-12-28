@@ -270,6 +270,7 @@ func (s *serviceImpl) documentParty(ctx context.Context, port plugincaps.CRUDPor
 		return party, nil
 	}
 	if plugincaps.CheckEntityPermission(plugincaps.WithSilentPermissionCheck(ctx), authz, entity, plugincaps.ActionView) != nil {
+		//nolint:nilerr // intentional fallback/not-found return
 		return party, nil
 	}
 	rec, err := port.Get(ctx, entity, id)

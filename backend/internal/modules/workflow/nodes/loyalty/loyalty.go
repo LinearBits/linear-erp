@@ -37,11 +37,13 @@ var resolveContextType = nodes.NodeType{
 func (ResolveContextNode) Execute(nc nodes.NodeContext) (nodes.NodeResult, error) {
 	loyalty, err := envLoyalty(nc)
 	if err != nil {
+		//nolint:nilerr // workflow node contract reports failure in NodeResult.Error
 		return nodes.NodeResult{Error: err.Error()}, nil
 	}
 	input := nodes.ContextFromInputs(nc)
 	ctx, err := loyalty.ResolveLoyaltyContext(nodes.ExecutionContext(nc.Ctx, resolveContextType.ID), input)
 	if err != nil {
+		//nolint:nilerr // workflow node contract reports failure in NodeResult.Error
 		return nodes.NodeResult{Error: err.Error()}, nil
 	}
 	return nodes.NodeResult{Outputs: map[string]any{"context": ctx}}, nil

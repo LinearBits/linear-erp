@@ -69,9 +69,9 @@ func TestPricingTableReadsAndAnswersWhatItsStepsHandOn(t *testing.T) {
 // from publishing.
 func TestTableLint_AMistypedColumnOfARuleWithStepsIsAWarning(t *testing.T) {
 	for logicKey, columns := range map[string]struct{ asks, answers string }{
-		"pricing.resolve":         {"quantitty", "unit_prise"},
+		"pricing.resolve":         {"quantitty", "unit_prise"}, //nolint:misspell // intentional typo for lint test
 		"promotions.apply":        {"cart_totl", "max_total_discount_pc"},
-		"loyalty.calculate":       {"amuont", "multiplyer"},
+		"loyalty.calculate":       {"amuont", "multiplyer"}, //nolint:misspell // intentional typo for lint test
 		"pos.session.close":       {"variannce", "variance_acton"},
 		"pricing.min_price_guard": {"final_prise", "min_prise"},
 		"approval.route":          {"amoount", "primary_aprover_role"},

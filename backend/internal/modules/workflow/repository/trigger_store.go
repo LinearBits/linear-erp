@@ -2,6 +2,7 @@ package repository
 
 import (
 	"context"
+	"errors"
 	"time"
 
 	"github.com/LinearBits/linear-erp/internal/adapters/repository/postgres"
@@ -19,7 +20,7 @@ func (s *TriggerStore) GetEndpointTrigger(ctx context.Context, workflowID string
 	var row TriggerRow
 	err := s.querier(ctx).QueryRow(ctx, q, workflowID, scope.TenantID, scope.CompanyID).
 		Scan(&row.WorkflowID, &row.EndpointID, &row.Active, &row.CreatedAt, &row.UpdatedAt)
-	if err == pgx.ErrNoRows {
+	if errors.Is(err, pgx.ErrNoRows) {
 		return nil, NotFound()
 	}
 	if err != nil {
@@ -47,7 +48,7 @@ func (s *TriggerStore) UpsertEndpointTrigger(ctx context.Context, workflowID, en
 	var row TriggerRow
 	err := s.querier(ctx).QueryRow(ctx, q, workflowID, scope.TenantID, scope.CompanyID, endpointID, active, now, now).
 		Scan(&row.WorkflowID, &row.EndpointID, &row.Active, &row.CreatedAt, &row.UpdatedAt)
-	if err == pgx.ErrNoRows {
+	if errors.Is(err, pgx.ErrNoRows) {
 		return nil, NotFound()
 	}
 	if err != nil {

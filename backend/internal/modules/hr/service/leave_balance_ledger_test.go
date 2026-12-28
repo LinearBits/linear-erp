@@ -5,12 +5,13 @@ import (
 	"errors"
 	"testing"
 
+	"github.com/jackc/pgx/v5/pgconn"
+
 	"github.com/LinearBits/linear-erp/internal/modules/hr/types"
 	"github.com/LinearBits/linear-erp/internal/platform/db"
 	apperr "github.com/LinearBits/linear-erp/internal/platform/errors"
 	"github.com/LinearBits/linear-erp/internal/platform/tenant"
 	"github.com/LinearBits/linear-erp/internal/testutil"
-	"github.com/jackc/pgx/v5/pgconn"
 )
 
 func balanceOf(t *testing.T, repo *testutil.MockEntityRepository, ctx context.Context) (balance, used float64, rows int) {

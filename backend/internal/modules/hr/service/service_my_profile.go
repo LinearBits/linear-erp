@@ -2,10 +2,11 @@ package service
 
 import (
 	"context"
-	"github.com/LinearBits/linear-erp/internal/pkg/defaultimage"
 	"strings"
 	"unicode"
 	"unicode/utf8"
+
+	"github.com/LinearBits/linear-erp/internal/pkg/defaultimage"
 
 	"github.com/LinearBits/linear-erp/internal/modules/hr/types"
 	"github.com/LinearBits/linear-erp/internal/pkg/conv"

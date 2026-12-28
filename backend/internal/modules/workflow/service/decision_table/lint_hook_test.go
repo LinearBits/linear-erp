@@ -133,7 +133,7 @@ func TestLintHook_AnswersNobodyReads(t *testing.T) {
 	}{
 		{"a rule without an answer", "", LintNoAnswer, []string{`"allowed"`, `"set."`}},
 		{"a field without its prefix", "notes", LintUnknownOutput, []string{`name it "set.notes"`}},
-		{"a misspelled answer", "alowed", LintUnknownOutput, []string{`Did you mean "allowed"`}},
+		{"a misspelled answer", "alowed", LintUnknownOutput, []string{`Did you mean "allowed"`}}, //nolint:misspell // intentional typo for lint test
 		{"a field only its module writes", "set.total_amount", LintUnknownOutput, []string{`"set.total_amount" cannot be filled in here`}},
 	} {
 		t.Run(tc.name, func(t *testing.T) {

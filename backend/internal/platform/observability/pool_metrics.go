@@ -10,6 +10,7 @@ import (
 	"github.com/prometheus/client_golang/prometheus/promauto"
 
 	"github.com/LinearBits/linear-bits/shared/safe"
+
 	"github.com/LinearBits/linear-erp/internal/platform/logging"
 )
 

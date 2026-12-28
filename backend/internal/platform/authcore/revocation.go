@@ -62,7 +62,7 @@ func (s *RedisRevocationStore) LookupRevocationState(
 		return revoked, time.Time{}, nil
 	}
 	val, err := epochCmd.Result()
-	if err == redis.Nil {
+	if errors.Is(err, redis.Nil) {
 		return revoked, time.Time{}, nil
 	}
 	if err != nil {
@@ -149,7 +149,7 @@ func (s *RedisRevocationStore) RevokeBefore(ctx context.Context, userID string) 
 	}
 	key := redisUserEpochKeyPrefix + userID
 	val, err := s.client.Get(ctx, key).Result()
-	if err == redis.Nil {
+	if errors.Is(err, redis.Nil) {
 		return time.Time{}, nil
 	}
 	if err != nil {

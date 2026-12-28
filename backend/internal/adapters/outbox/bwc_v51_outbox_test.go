@@ -2,6 +2,7 @@ package outbox
 
 import (
 	"context"
+	"errors"
 	"testing"
 
 	"github.com/LinearBits/linear-erp/internal/domain/events"
@@ -18,7 +19,7 @@ func TestBWC407_OutboxGracefulShutdown(t *testing.T) {
 	if delivered != 0 {
 		t.Fatalf("expected 0 delivered on cancelled context, got %d", delivered)
 	}
-	if err != context.Canceled {
+	if !errors.Is(err, context.Canceled) {
 		t.Fatalf("expected context.Canceled, got %v", err)
 	}
 }

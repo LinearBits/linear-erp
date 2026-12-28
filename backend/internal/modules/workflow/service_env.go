@@ -40,7 +40,8 @@ func (b serviceEnvBuilder) Build(ctx context.Context) nodes.Env {
 const (
 	cachedWorkspaceKind = "workflow.env.workspace"
 	cachedLocaleKind    = "workflow.env.locale"
-	cachedSecretsKind   = "workflow.env.secrets"
+	//nolint:gosec // G101: cache kind identifier, not credentials.
+	cachedSecretsKind = "workflow.env.secrets"
 )
 
 type companyLocale struct{ timezone, currency string }

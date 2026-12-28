@@ -40,6 +40,7 @@ func (f *fakeStrictLimiter) TryAllow(_ context.Context, key string, _ int, _ tim
 func (f *fakeStrictLimiter) Allow(ctx context.Context, key string, limit int, window time.Duration) (bool, error) {
 	ok, err := f.TryAllow(ctx, key, limit, window)
 	if err != nil {
+		//nolint:nilerr // intentional fallback/not-found return
 		return false, nil
 	}
 	return ok, nil

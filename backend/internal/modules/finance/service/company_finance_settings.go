@@ -26,6 +26,7 @@ func (s *DefaultService) companyFinanceSettings(ctx context.Context, companyID s
 		return "", settings, err
 	}
 	if err != nil || company == nil {
+		//nolint:nilerr // intentional fallback/not-found return
 		return "", settings, nil
 	}
 	return crud.Stringify(company["currency"]), financesettings.Settings(company["settings"]), nil

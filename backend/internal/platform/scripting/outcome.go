@@ -129,10 +129,12 @@ func normalizeExport(v any) (any, error) {
 	// GAP-157: scripting exported JSON normalization.
 	sorted, err := marshalSortedKeys(out)
 	if err != nil {
+		//nolint:nilerr // intentional fallback/not-found return
 		return out, nil // best-effort: return unsorted rather than failing
 	}
 	var stable any
 	if err := json.Unmarshal(sorted, &stable); err != nil {
+		//nolint:nilerr // intentional fallback/not-found return
 		return out, nil
 	}
 	return stable, nil

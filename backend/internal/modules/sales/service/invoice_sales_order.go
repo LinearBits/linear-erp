@@ -563,6 +563,7 @@ func (s *DefaultService) activeDefaultWarehouse(ctx context.Context, order map[s
 	}
 	if err != nil || warehouse == nil || !conv.ToBool(warehouse["is_active"]) ||
 		strings.TrimSpace(conv.AsString(warehouse["company_id"])) != strings.TrimSpace(conv.AsString(order["company_id"])) {
+		//nolint:nilerr // intentional fallback/not-found return
 		return "", nil
 	}
 	return id, nil

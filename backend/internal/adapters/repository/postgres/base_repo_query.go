@@ -9,6 +9,7 @@ import (
 	"strings"
 
 	"github.com/LinearBits/linear-bits/shared/pgkit"
+
 	"github.com/LinearBits/linear-erp/internal/adapters/repository/sqlbuilder"
 	"github.com/LinearBits/linear-erp/internal/platform/logging"
 	"github.com/LinearBits/linear-erp/internal/platform/store"

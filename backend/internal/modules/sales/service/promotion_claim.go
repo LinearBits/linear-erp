@@ -98,17 +98,6 @@ func countCustomerPromotionUses(ctx context.Context, repo plugincaps.CRUDPort, t
 	})
 }
 
-// lockScopedPromotion locks the promotion row and rejects rows owned by another
-// company of the tenant.
-func lockScopedPromotion(
-	ctx context.Context,
-	repo plugincaps.CRUDPort,
-	tenantID, companyID, promotionID string,
-) (promotionRecord, error) {
-	_, rec, err := lockScopedPromotionRow(ctx, repo, tenantID, companyID, promotionID)
-	return rec, err
-}
-
 func lockScopedPromotionRow(
 	ctx context.Context,
 	repo plugincaps.CRUDPort,

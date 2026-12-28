@@ -49,6 +49,7 @@ var receiptLabels = map[string]map[string]string{
 		"order_type": "Order", "order_dine_in": "Dine in", "order_takeaway": "Takeaway", "order_delivery": "Delivery",
 		"service_charge": "Service charge", "serial_numbers": "Serial no.",
 	},
+	//nolint:gosec // G101: localized receipt labels, not credentials.
 	"ar": {
 		"receipt": "إيصال", "tax_invoice": "فاتورة ضريبية", "copy": "نسخة", "voided": "ملغاة",
 		"invoice": "رقم الفاتورة", "date": "التاريخ", "cashier": "الكاشير", "customer": "العميل",

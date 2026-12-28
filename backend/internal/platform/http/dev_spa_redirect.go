@@ -40,6 +40,7 @@ func DevSPARedirectMiddleware(enabled bool, frontendDevPort string) func(http.Ha
 			}
 			scheme := requestScheme(r)
 			target := scheme + "://" + host + ":" + port + r.URL.RequestURI()
+			//nolint:gosec // G710: dev-only redirect to same host on configured SPA port.
 			http.Redirect(w, r, target, http.StatusTemporaryRedirect)
 		})
 	}

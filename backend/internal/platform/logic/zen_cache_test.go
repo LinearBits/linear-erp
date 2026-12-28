@@ -104,7 +104,7 @@ func TestZenDecisionCache_EvictionUnderConcurrencyIsSafe(t *testing.T) {
 				res, err := entry.decision.Evaluate([]byte(`{"amount":50}`))
 				entry.release()
 				if err != nil || len(res.Result) == 0 {
-					errs <- fmt.Errorf("eval failed: %v", err)
+					errs <- fmt.Errorf("eval failed: %w", err)
 					return
 				}
 			}

@@ -228,6 +228,7 @@ func runPgDump(ctx context.Context, databaseURL string, db *pgxpool.Pool) error 
 		}
 	}
 	outDir = filepath.Clean(outDir)
+	//nolint:gosec // G703: CLI seed tool output directory.
 	if err := os.MkdirAll(outDir, 0o750); err != nil {
 		return fmt.Errorf("create backup dir: %w", err)
 	}
@@ -315,7 +316,7 @@ func versionMatchedPgDumpCandidates(major int) []string {
 
 func pgDumpClientMajor(pgDump string) (int, error) {
 	// #nosec G204 -- pgDump is a local binary path from LookPath/Stat.
-	out, err := exec.Command(pgDump, "--version").Output()
+	out, err := exec.CommandContext(context.Background(), pgDump, "--version").Output()
 	if err != nil {
 		return 0, err
 	}

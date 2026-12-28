@@ -49,7 +49,10 @@ func TestReadCtxForPool_MarksReadOnlyOnDistinctReplica(t *testing.T) {
 	readCtx := ReadCtxForPool(context.Background(), rw)
 	require.True(t, isReadOnly(readCtx))
 
-	_, _ = rw.Query(readCtx, "SELECT 1")
+	rows, _ := rw.Query(readCtx, "SELECT 1")
+	if rows != nil {
+		rows.Close()
+	}
 	require.True(t, replica.called)
 	require.True(t, isReadOnly(replica.lastCtx))
 	require.False(t, primary.called)
@@ -60,7 +63,10 @@ func TestReadCtxForPool_PrimaryWhenNotMarked(t *testing.T) {
 	replica := &recordingPool{name: "replica"}
 	rw := NewReadWritePool(primary, replica)
 
-	_, _ = rw.Query(context.Background(), "SELECT 1")
+	rows, _ := rw.Query(context.Background(), "SELECT 1")
+	if rows != nil {
+		rows.Close()
+	}
 	require.True(t, primary.called)
 	require.False(t, replica.called)
 }

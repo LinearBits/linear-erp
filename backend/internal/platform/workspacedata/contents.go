@@ -12,6 +12,8 @@ import (
 
 // leftOutTables are not part of a copy: they hold sign-in material or the
 // server's own bookkeeping, and nothing of the business.
+//
+//nolint:gosec // G101: table exclusion documentation map, not credentials.
 var leftOutTables = map[string]string{
 	"approval_token_nonces":       "one-time approval links",
 	"auth_tokens":                 "sign-in tokens",

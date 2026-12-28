@@ -4,11 +4,12 @@ import (
 	"encoding"
 	"encoding/json"
 	"fmt"
-	apperr "github.com/LinearBits/linear-erp/internal/platform/errors"
 	"net/url"
 	"reflect"
 	"slices"
 	"strings"
+
+	apperr "github.com/LinearBits/linear-erp/internal/platform/errors"
 )
 
 // The Coerce* helpers never fail: a value they cannot convert becomes the zero

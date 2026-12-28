@@ -70,7 +70,7 @@ type compiledFilterResult struct {
 
 func init() {
 	if env := os.Getenv("MAX_GROUP_CARDINALITY"); env != "" {
-		if val, err := strconv.Atoi(env); err == nil && val > 0 {
+		if val, err := strconv.ParseInt(env, 10, 32); err == nil && val > 0 {
 			maxGroupCardinality = int32(val)
 		}
 	}

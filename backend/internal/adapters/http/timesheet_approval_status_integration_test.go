@@ -10,6 +10,8 @@ import (
 	"testing"
 	"time"
 
+	"github.com/google/uuid"
+
 	adaptershttp "github.com/LinearBits/linear-erp/internal/adapters/http"
 	"github.com/LinearBits/linear-erp/internal/adapters/repository"
 	timesheetsservice "github.com/LinearBits/linear-erp/internal/modules/timesheets/service"
@@ -18,7 +20,6 @@ import (
 	"github.com/LinearBits/linear-erp/internal/platform/functions"
 	"github.com/LinearBits/linear-erp/internal/platform/pluginkit"
 	"github.com/LinearBits/linear-erp/internal/testutil"
-	"github.com/google/uuid"
 )
 
 type timesheetStatusAuthorization struct {

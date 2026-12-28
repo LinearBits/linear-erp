@@ -11,11 +11,12 @@ import (
 	"context"
 	"encoding/json"
 	"fmt"
-	"github.com/LinearBits/linear-erp/internal/platform/logging"
 	"slices"
 	"strconv"
 	"strings"
 	"sync"
+
+	"github.com/LinearBits/linear-erp/internal/platform/logging"
 
 	"github.com/LinearBits/linear-erp/internal/pkg/conv"
 	apperr "github.com/LinearBits/linear-erp/internal/platform/errors"

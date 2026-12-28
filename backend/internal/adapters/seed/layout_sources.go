@@ -62,6 +62,7 @@ func privateSeedDataDir(seedDataDir string) string {
 		workspaceRoot = filepath.Dir(workspaceRoot)
 	}
 	candidate := filepath.Join(workspaceRoot, "linear-private", "linear-erp", "backend", "db", "seed", "data")
+	//nolint:gosec // G703: internal seed source directory discovery.
 	if info, err := os.Stat(candidate); err == nil && info.IsDir() && candidate != abs {
 		return candidate
 	}

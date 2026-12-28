@@ -4,6 +4,7 @@ import (
 	"context"
 
 	"errors"
+
 	"github.com/LinearBits/linear-erp/internal/modules/sales/types"
 	apperr "github.com/LinearBits/linear-erp/internal/platform/errors"
 	"github.com/LinearBits/linear-erp/internal/platform/logging"

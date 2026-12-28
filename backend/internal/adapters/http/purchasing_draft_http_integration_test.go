@@ -6,6 +6,8 @@ import (
 	"net/http"
 	"testing"
 
+	"github.com/google/uuid"
+
 	adaptershttp "github.com/LinearBits/linear-erp/internal/adapters/http"
 	"github.com/LinearBits/linear-erp/internal/adapters/repository"
 	typedrepo "github.com/LinearBits/linear-erp/internal/adapters/repository/postgres"
@@ -17,7 +19,6 @@ import (
 	"github.com/LinearBits/linear-erp/internal/platform/plugincaps"
 	"github.com/LinearBits/linear-erp/internal/platform/pluginkit"
 	"github.com/LinearBits/linear-erp/internal/testutil"
-	"github.com/google/uuid"
 )
 
 func TestFirstPurchaseDraftHTTP(t *testing.T) {

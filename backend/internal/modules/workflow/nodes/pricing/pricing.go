@@ -67,6 +67,7 @@ var getProductBaseType = nodes.NodeType{
 func (GetProductBaseNode) Execute(nc nodes.NodeContext) (nodes.NodeResult, error) {
 	pricing, err := envPricing(nc)
 	if err != nil {
+		//nolint:nilerr // workflow node contract reports failure in NodeResult.Error
 		return nodes.NodeResult{Error: err.Error()}, nil
 	}
 	ctx := nodes.ContextFromInputs(nc)
@@ -76,6 +77,7 @@ func (GetProductBaseNode) Execute(nc nodes.NodeContext) (nodes.NodeResult, error
 	}
 	basePrice, product, cost, err := pricing.GetProductBase(nodes.ExecutionContext(nc.Ctx, getProductBaseType.ID), productID)
 	if err != nil {
+		//nolint:nilerr // workflow node contract reports failure in NodeResult.Error
 		return nodes.NodeResult{Error: err.Error()}, nil
 	}
 	next := maps.MergeAny(ctx, map[string]any{
@@ -115,6 +117,7 @@ var resolveVariantType = nodes.NodeType{
 func (ResolveVariantNode) Execute(nc nodes.NodeContext) (nodes.NodeResult, error) {
 	pricing, err := envPricing(nc)
 	if err != nil {
+		//nolint:nilerr // workflow node contract reports failure in NodeResult.Error
 		return nodes.NodeResult{Error: err.Error()}, nil
 	}
 	ctx := nodes.ContextFromInputs(nc)
@@ -125,6 +128,7 @@ func (ResolveVariantNode) Execute(nc nodes.NodeContext) (nodes.NodeResult, error
 	variantID := nodes.CoerceString(ctx["variant_id"])
 	unitPrice, err := pricing.ResolveVariantCatalogPrice(nodes.ExecutionContext(nc.Ctx, resolveVariantType.ID), product, variantID)
 	if err != nil {
+		//nolint:nilerr // workflow node contract reports failure in NodeResult.Error
 		return nodes.NodeResult{Error: err.Error()}, nil
 	}
 	next := maps.MergeAny(ctx, map[string]any{
@@ -160,11 +164,13 @@ var applyPriceListType = nodes.NodeType{
 func (ApplyPriceListNode) Execute(nc nodes.NodeContext) (nodes.NodeResult, error) {
 	pricing, err := envPricing(nc)
 	if err != nil {
+		//nolint:nilerr // workflow node contract reports failure in NodeResult.Error
 		return nodes.NodeResult{Error: err.Error()}, nil
 	}
 	ctx := nodes.ContextFromInputs(nc)
 	basePrice, _, err := latestPrice(nc.Inputs["base_price"], ctx["catalog_unit_price"], ctx["base_price"])
 	if err != nil {
+		//nolint:nilerr // workflow node contract reports failure in NodeResult.Error
 		return nodes.NodeResult{Error: err.Error()}, nil
 	}
 	listPrice, source, _, err := pricing.ApplyPriceListWithContext(
@@ -173,6 +179,7 @@ func (ApplyPriceListNode) Execute(nc nodes.NodeContext) (nodes.NodeResult, error
 		basePrice,
 	)
 	if err != nil {
+		//nolint:nilerr // workflow node contract reports failure in NodeResult.Error
 		return nodes.NodeResult{Error: err.Error()}, nil
 	}
 	next := maps.MergeAny(ctx, map[string]any{
@@ -210,16 +217,19 @@ var applyQtyBreakType = nodes.NodeType{
 func (ApplyQtyBreakNode) Execute(nc nodes.NodeContext) (nodes.NodeResult, error) {
 	pricing, err := envPricing(nc)
 	if err != nil {
+		//nolint:nilerr // workflow node contract reports failure in NodeResult.Error
 		return nodes.NodeResult{Error: err.Error()}, nil
 	}
 	ctx := nodes.ContextFromInputs(nc)
 	price, _, err := latestPrice(nc.Inputs["price"], ctx["list_price"], ctx["base_price"])
 	if err != nil {
+		//nolint:nilerr // workflow node contract reports failure in NodeResult.Error
 		return nodes.NodeResult{Error: err.Error()}, nil
 	}
 	qty := nodes.CoerceFloat64(ctx["quantity"])
 	finalPrice, applied, err := pricing.ApplyQuantityBreak(nodes.ExecutionContext(nc.Ctx, applyQtyBreakType.ID), nodes.CoerceString(ctx["product_id"]), qty, price)
 	if err != nil {
+		//nolint:nilerr // workflow node contract reports failure in NodeResult.Error
 		return nodes.NodeResult{Error: err.Error()}, nil
 	}
 	source := nodes.CoerceString(ctx["price_source"])
@@ -267,11 +277,13 @@ var applyCustomerDiscountType = nodes.NodeType{
 func (ApplyCustomerDiscountNode) Execute(nc nodes.NodeContext) (nodes.NodeResult, error) {
 	pricing, err := envPricing(nc)
 	if err != nil {
+		//nolint:nilerr // workflow node contract reports failure in NodeResult.Error
 		return nodes.NodeResult{Error: err.Error()}, nil
 	}
 	ctx := nodes.ContextFromInputs(nc)
 	price, _, err := latestPrice(nc.Inputs["price"], ctx["unit_price"], ctx["final_price"], ctx["list_price"], ctx["base_price"])
 	if err != nil {
+		//nolint:nilerr // workflow node contract reports failure in NodeResult.Error
 		return nodes.NodeResult{Error: err.Error()}, nil
 	}
 	if givenAway(ctx) {
@@ -282,6 +294,7 @@ func (ApplyCustomerDiscountNode) Execute(nc nodes.NodeContext) (nodes.NodeResult
 	}
 	discounted, source, applied, err := pricing.ApplyCustomerDiscount(nodes.ExecutionContext(nc.Ctx, applyCustomerDiscountType.ID), ctx, price)
 	if err != nil {
+		//nolint:nilerr // workflow node contract reports failure in NodeResult.Error
 		return nodes.NodeResult{Error: err.Error()}, nil
 	}
 	next := ctx
@@ -347,6 +360,7 @@ func (MinPriceGuardNode) Execute(nc nodes.NodeContext) (nodes.NodeResult, error)
 	ctx := nodes.ContextFromInputs(nc)
 	guarded, err := priceToGuard(nc, ctx)
 	if err != nil {
+		//nolint:nilerr // workflow node contract reports failure in NodeResult.Error
 		return nodes.NodeResult{Error: err.Error()}, nil
 	}
 	free := givenAway(ctx) && nc.Inputs["price"] == nil

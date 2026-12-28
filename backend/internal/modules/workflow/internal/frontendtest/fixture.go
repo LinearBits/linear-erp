@@ -88,6 +88,7 @@ func Check(t testing.TB, contract string, payload any) {
 	}
 	ctx, cancel := context.WithTimeout(t.Context(), time.Minute)
 	defer cancel()
+	//nolint:gosec // G204: internal test fixture runs local node script.
 	cmd := exec.CommandContext(ctx, "node", filepath.Join(workflow, "testdata/unified-workflow.mjs"), contract, host)
 	cmd.Dir = repo
 	cmd.Stdin = bytes.NewReader(input)

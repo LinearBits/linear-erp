@@ -40,6 +40,7 @@ func (DecisionTableNode) Execute(nc nodes.NodeContext) (nodes.NodeResult, error)
 
 	explained, err := plogic.NewZen().ExplainPath(jdm, request.input)
 	if err != nil {
+		//nolint:nilerr // workflow node contract reports failure in NodeResult.Error
 		return nodes.NodeResult{Error: err.Error()}, nil
 	}
 	result := explained.Result

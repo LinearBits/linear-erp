@@ -42,18 +42,18 @@ func TestLogAndReturnKeepsDatabaseRefusalMessageWithoutEventName(t *testing.T) {
 func TestLogModuleInfraErrorReturnsOriginal(t *testing.T) {
 	err := fmt.Errorf("lookup failed")
 	got := LogModuleInfraError(context.Background(), "giftcards", "giftcards.lookup_failed", "get_balance", "lookup_code", err)
-	if got != err {
+	if !errors.Is(got, err) {
 		t.Fatal("module infra log should return the original error")
 	}
 	canceled := context.Canceled
-	if LogModuleInfraError(context.Background(), "storage", "storage.read_failed", "upload_object", "read_body", canceled) != canceled {
+	if !errors.Is(LogModuleInfraError(context.Background(), "storage", "storage.read_failed", "upload_object", "read_body", canceled), canceled) {
 		t.Fatal("canceled error should be returned unchanged")
 	}
 }
 
 func TestLogAndReturnPreservesTypedDomainError(t *testing.T) {
 	want := apperr.Conflict("record must be archived")
-	if got := LogAndReturn(context.Background(), "crud.delete.failed", want); got != want {
+	if got := LogAndReturn(context.Background(), "crud.delete.failed", want); !errors.Is(got, want) {
 		t.Fatalf("typed domain error changed: got %v want %v", got, want)
 	}
 }

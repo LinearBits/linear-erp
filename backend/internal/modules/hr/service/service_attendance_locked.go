@@ -34,6 +34,7 @@ func (s *DefaultService) stampTimesheetLock(ctx context.Context, stored, patch m
 	att, err := attendanceFromRow(merged)
 	if err != nil || strings.TrimSpace(att.EmployeeID) == "" || att.WorkDate.IsZero() {
 		// The write's own checks refuse it and say why.
+		//nolint:nilerr // intentional fallback/not-found return
 		return nil
 	}
 	sheet, err := s.attendanceSheetOf(ctx, *att)

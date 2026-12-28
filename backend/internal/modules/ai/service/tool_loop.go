@@ -21,7 +21,7 @@ import (
 func (s *defaultService) toolParams(messages []anthropic.BetaMessageParam, instructions string, maxTokens int64) anthropic.BetaMessageNewParams {
 	model := anthropicClient{service: s}.resolveModel("")
 	params := anthropic.BetaMessageNewParams{
-		Model:     anthropic.Model(model),
+		Model:     model,
 		MaxTokens: maxTokens,
 		Messages:  messages,
 		System:    []anthropic.BetaTextBlockParam{{Text: instructions}},

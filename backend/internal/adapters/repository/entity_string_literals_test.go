@@ -53,6 +53,7 @@ func scanRepoEntityStringViolations(root string, match func(string) bool) []stri
 	var hits []string
 	_ = filepath.WalkDir(root, func(path string, info fs.DirEntry, err error) error {
 		if err != nil || info.IsDir() || !strings.HasSuffix(path, ".go") {
+			//nolint:nilerr // walk callback skips unreadable entry
 			return nil
 		}
 		if strings.HasSuffix(path, "_test.go") {
@@ -61,6 +62,7 @@ func scanRepoEntityStringViolations(root string, match func(string) bool) []stri
 		rel, _ := filepath.Rel(root, path)
 		data, err := os.ReadFile(path)
 		if err != nil {
+			//nolint:nilerr // walk callback skips unreadable entry
 			return nil
 		}
 		for i, line := range strings.Split(string(data), "\n") {

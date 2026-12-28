@@ -86,6 +86,7 @@ func PrivacyPlan() erpcontract.PrivacyPlan {
 			{Table: "erp.tickets", Column: "resolved_by_profile_id", Action: erpcontract.ErasureScrub,
 				Reason: "Support ticket stays for resolution history; clearing resolved_by_profile_id removes personal attribution."},
 		}, dashboard.PrivacyErasureRules(), workflow.PrivacyErasureRules()),
+		//nolint:gosec // G101: table documentation map, not credentials.
 		ExportExempt: map[string]string{
 			"erp.auth_tokens":            "Single-use ERP sign-in and reset tokens; never exported.",
 			"erp.auth_totp_used_steps":   "Single-use TOTP replay-prevention state; never exported.",

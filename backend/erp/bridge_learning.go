@@ -62,6 +62,7 @@ func (r *Runtime) SyncLearnCourseProgress(ctx context.Context, progress LearnCou
 	profileID := strings.TrimSpace(progress.ProfileID)
 	courseID := strings.TrimSpace(progress.CourseID)
 	if _, err := uuid.Parse(profileID); err != nil || courseID == "" {
+		//nolint:nilerr // intentional fallback/not-found return
 		return out, nil
 	}
 	if progress.StartedAt == nil && progress.CompletedAt == nil {

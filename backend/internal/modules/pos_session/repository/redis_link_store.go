@@ -256,7 +256,7 @@ func (ls *RedisLinkStore) LookupByLinkID(ctx context.Context, linkID string) (*t
 	}
 	raw, err := ls.rdb.Get(ctx, linkIDKey(linkID)).Bytes()
 	if err != nil {
-		if err == redis.Nil {
+		if errors.Is(err, redis.Nil) {
 			return nil, nil
 		}
 		return nil, err

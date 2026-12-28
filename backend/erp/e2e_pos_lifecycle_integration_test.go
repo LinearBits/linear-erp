@@ -514,10 +514,10 @@ func TestE2E_MultiWorkspaceSubdomainBulkUploadMultiLocationPOSAndReports(t *test
 	yesterday := nowUTC.AddDate(0, 0, -1)
 	twoYearsAgo := nowUTC.AddDate(-2, 0, 0)
 	for i, hist := range []struct {
-		at       time.Time
-		total    float64
-		regID    string
-		invoice  string
+		at      time.Time
+		total   float64
+		regID   string
+		invoice string
 	}{
 		{at: yesterday, total: 20.0, regID: regDowntownID, invoice: "INV-HIST-YEST"},
 		{at: twoYearsAgo, total: 100.0, regID: regMallID, invoice: "INV-HIST-2Y"},

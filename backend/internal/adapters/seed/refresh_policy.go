@@ -418,7 +418,7 @@ func closeRefreshReferences(files []*mergedRefreshFile, known map[string]bool, s
 				key := refreshKeyString(row.values[f.policy.key])
 				held.add(f.result.Table, key)
 				heldBy[key] = f.companyID
-				refreshReferences(map[string]any(row.values), false, refs)
+				refreshReferences(row.values, false, refs)
 			}
 		}
 		dangling := func(v any) bool {

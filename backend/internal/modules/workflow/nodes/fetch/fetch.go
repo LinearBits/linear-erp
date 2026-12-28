@@ -45,6 +45,7 @@ const (
 	authBasic  = "basic"
 	authAPIKey = "apiKey"
 
+	//nolint:gosec // G101: HTTP header name constant, not credentials.
 	defaultAPIKeyHeader = "X-API-Key"
 
 	encodingJSON   = "json"
@@ -91,6 +92,7 @@ var fetchType = nodes.NodeType{
 
 func (FetchNode) Execute(nc nodes.NodeContext) (nodes.NodeResult, error) {
 	request, err := buildRequest(nc)
+	//nolint:nilerr // workflow node contract reports failure in NodeResult.Error
 	if err != nil {
 		return nodes.NodeResult{Error: err.Error()}, nil
 	}

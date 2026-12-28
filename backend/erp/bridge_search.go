@@ -277,11 +277,13 @@ func (r *Runtime) searchSingleWorkspace(ctx context.Context, ws WorkspaceSummary
 			}
 		}
 	}
+	//nolint:nilerr // skip entity or search failure for caller permissions
 	return hits, nil
 }
 
 func (entity erpSearchEntity) search(ctx context.Context, repo plugincaps.CRUDPort, auth plugincaps.AuthorizationPort, access *entityaccess.Service, ws WorkspaceSummary, companyID, query string, limit int) ([]ERPSearchHit, error) {
 	if err := entityaccess.Authorize(ctx, auth, entity.name, plugincaps.ActionView); err != nil {
+		//nolint:nilerr // skip entity or search failure for caller permissions
 		return nil, nil
 	}
 	filters, err := access.ScopeFilters(ctx, entity.name, nil)

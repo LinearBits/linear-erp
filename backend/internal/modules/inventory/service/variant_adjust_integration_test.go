@@ -7,6 +7,8 @@ import (
 	"testing"
 	"time"
 
+	"github.com/google/uuid"
+
 	"github.com/LinearBits/linear-erp/internal/adapters/repository"
 	typedrepo "github.com/LinearBits/linear-erp/internal/adapters/repository/postgres"
 	"github.com/LinearBits/linear-erp/internal/domain/events"
@@ -17,7 +19,6 @@ import (
 	"github.com/LinearBits/linear-erp/internal/platform/tenant"
 	"github.com/LinearBits/linear-erp/internal/testutil"
 	"github.com/LinearBits/linear-erp/internal/testutil/depstest"
-	"github.com/google/uuid"
 )
 
 // adjustStock with a variant moves that variant's stock row; a product with

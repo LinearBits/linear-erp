@@ -11,6 +11,7 @@ import (
 	"github.com/redis/go-redis/v9"
 
 	"github.com/LinearBits/linear-bits/shared/safe"
+
 	"github.com/LinearBits/linear-erp/internal/platform/cluster"
 	"github.com/LinearBits/linear-erp/internal/platform/logging"
 )

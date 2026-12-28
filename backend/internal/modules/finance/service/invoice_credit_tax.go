@@ -96,6 +96,7 @@ func (s *DefaultService) creditedLineTaxes(ctx context.Context, tenantID, compan
 	}
 	var original []invoiceLine
 	if items := conv.ExtractItems(rows[0]["items"]); items == nil || conv.ToStruct(items, &original) != nil {
+		//nolint:nilerr // intentional fallback/not-found return
 		return nil, nil
 	}
 	discount := conv.ToFloat64(rows[0]["discount"])

@@ -388,7 +388,7 @@ func TestEveryRunSourceIsWatched(t *testing.T) {
 		}
 		row, err := live.repo.ClaimEventTriggerExecution(tenant.BypassContext(ctx), maxTenantConcurrentRuns)
 		if err != nil || row == nil {
-			return "", fmt.Errorf("claim = %v, %v", row, err)
+			return "", fmt.Errorf("claim = %v, %w", row, err)
 		}
 		return row.ID, live.svc.runQueuedERPTrigger(context.Background(), row)
 	}

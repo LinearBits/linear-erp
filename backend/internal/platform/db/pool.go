@@ -97,6 +97,7 @@ func (w *PoolWithCircuitBreaker) Query(ctx context.Context, sql string, args ...
 	var opErr error
 	cbErr := w.CB.Execute(ctx, func(ctx context.Context) error {
 		var e error
+		//nolint:sqlclosecheck // caller closes returned pgx.Rows.
 		rows, e = w.Pool.Query(ctx, sql, args...)
 		if isClientSQLError(e) {
 			opErr = e
@@ -171,6 +172,7 @@ func (w *PoolWithCircuitBreaker) QueryRow(ctx context.Context, sql string, args 
 	var opErr error
 	cbErr := w.CB.Execute(ctx, func(ctx context.Context) error {
 		var e error
+		//nolint:sqlclosecheck // caller closes returned pgx.Rows.
 		rows, e = w.Pool.Query(ctx, sql, args...)
 		if isClientSQLError(e) {
 			opErr = e

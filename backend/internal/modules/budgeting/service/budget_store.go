@@ -20,6 +20,8 @@ const ledgerPostingDateSQL = `j.journal_date`
 
 // creditNormalTypesSQL are the account types measured credit minus debit
 // (earned or owed); assets and expenses are measured debit minus credit.
+//
+//nolint:gosec // G101: SQL account type list, not credentials.
 const creditNormalTypesSQL = `('revenue', 'liability', 'equity')`
 
 const ledgerNaturalAmountSQL = `CASE

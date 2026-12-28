@@ -8,9 +8,10 @@ import (
 
 	"github.com/jackc/pgx/v5"
 
+	"github.com/LinearBits/linear-bits/shared/erpcontract"
+
 	invrepo "github.com/LinearBits/linear-erp/internal/modules/invitations/repository"
 	"github.com/LinearBits/linear-erp/internal/platform/tenant"
-	"github.com/LinearBits/linear-bits/shared/erpcontract"
 )
 
 // States an emailed invitation link can be in for the member who opened it.

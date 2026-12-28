@@ -453,6 +453,7 @@ func TestSynchronousRunSurvivesCallerDisconnect(t *testing.T) {
 				disconnect()
 				<-callerReturned
 				if ctx.Err() != nil {
+					//nolint:nilerr // intentional fallback/not-found return
 					return &wftypes.WorkflowExecution{Status: wftypes.StatusCancelled}, nil
 				}
 				return &wftypes.WorkflowExecution{Status: wftypes.StatusCompleted}, nil

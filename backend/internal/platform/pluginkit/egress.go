@@ -32,5 +32,6 @@ func NewSafeEgress(timeout time.Duration) SafeEgress {
 
 // Do applies ctx to req and sends it through the hardened client.
 func (e SafeEgress) Do(ctx context.Context, req *http.Request) (*http.Response, error) {
+	//nolint:gosec // G704: e.client enforces SSRF/DNS-rebinding checks via safehttp.NewClient.
 	return e.client.Do(req.WithContext(ctx))
 }

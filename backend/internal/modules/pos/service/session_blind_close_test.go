@@ -3,9 +3,10 @@ package service
 import (
 	"context"
 	"errors"
-	"github.com/LinearBits/linear-erp/internal/pkg/possettings"
 	"testing"
 	"time"
+
+	"github.com/LinearBits/linear-erp/internal/pkg/possettings"
 
 	"github.com/LinearBits/linear-erp/internal/modules/pos/types"
 	"github.com/LinearBits/linear-erp/internal/platform/approval"

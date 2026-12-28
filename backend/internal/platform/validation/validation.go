@@ -1,6 +1,7 @@
 package validation
 
 import (
+	"errors"
 	"fmt"
 	"net/mail"
 	"reflect"
@@ -195,7 +196,8 @@ func (ve Errors) ToError() error {
 	for i, e := range ve {
 		// The joined text is shown to the user: an AppError's Error() carries
 		// its "[code] kind:" prefix, so take the message alone.
-		if appErr, ok := e.(*apperr.AppError); ok {
+		var appErr *apperr.AppError
+		if errors.As(e, &appErr) {
 			msgs[i] = appErr.Message
 			continue
 		}

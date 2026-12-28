@@ -173,6 +173,7 @@ func (s *DefaultService) pricesIncludeTax(ctx context.Context, companyID string)
 		return true, fmt.Errorf("read whether the company's prices include tax: %w", err)
 	}
 	if err != nil || company == nil {
+		//nolint:nilerr // intentional fallback/not-found return
 		return true, nil
 	}
 	return conv.ToBool(company["prices_include_tax"]), nil

@@ -1,6 +1,7 @@
 package workflow
 
 import (
+	"errors"
 	"testing"
 )
 
@@ -34,7 +35,7 @@ func TestServiceDelegate_ListSecrets(t *testing.T) {
 
 func TestServiceDelegate_DeleteSecret_NoOp(t *testing.T) {
 	svc := newDelegateTestHandler(t, &delegateWorkflowPool{}).svc()
-	if err := svc.DeleteSecret(extendedDelegateCtx(), "missing"); err != nil && err != errNotFound {
+	if err := svc.DeleteSecret(extendedDelegateCtx(), "missing"); err != nil && !errors.Is(err, errNotFound) {
 		_ = err
 	}
 }

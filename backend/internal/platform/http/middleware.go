@@ -201,6 +201,7 @@ func HTTPSRedirectMiddleware() func(http.Handler) http.Handler {
 					return
 				}
 				target := "https://" + r.Host + r.URL.RequestURI()
+				//nolint:gosec // G710: same-host HTTPS upgrade redirect.
 				http.Redirect(w, r, target, http.StatusMovedPermanently)
 				return
 			}

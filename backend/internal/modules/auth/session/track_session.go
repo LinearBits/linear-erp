@@ -337,7 +337,7 @@ func (s *Service) findEmployeeIDWithTenantFallback(ctx context.Context, filters 
 	if scope.TenantID != "" {
 		filters["tenant_id"] = scope.TenantID
 	}
-	items, _, err := s.hr.ListEmployees(ctx, filters, int32(res1.Size), int32(res1.Offset))
+	items, _, err := s.hr.ListEmployees(ctx, filters, res1.Size, res1.Offset)
 	if err != nil {
 		logging.InfraEvent(
 			ctx, slog.LevelWarn, "auth.track_session.employee_lookup_failed",

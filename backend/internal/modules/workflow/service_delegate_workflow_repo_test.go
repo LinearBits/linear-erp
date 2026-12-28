@@ -15,7 +15,7 @@ import (
 
 func TestFirstErr_ReturnsFirst(t *testing.T) {
 	errB := errors.New("b")
-	if got := firstErr(nil, errB, errors.New("c")); got != errB {
+	if got := firstErr(nil, errB, errors.New("c")); !errors.Is(got, errB) {
 		t.Fatalf("got %v", got)
 	}
 	if firstErr(nil, nil) != nil {

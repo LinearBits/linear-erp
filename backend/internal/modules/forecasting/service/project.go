@@ -392,9 +392,11 @@ func selectModel(history []float64, base ForecastParams, horizon int, profile De
 // by parsimonyMargin. -1 for no candidates.
 func pickCandidate(candidates []Candidate) int {
 	best := -1
+	bestRMSE := 0.0
 	for i, c := range candidates {
-		if best < 0 || c.Replay.RMSE < candidates[best].Replay.RMSE*(1-parsimonyMargin) {
+		if best < 0 || c.Replay.RMSE < bestRMSE*(1-parsimonyMargin) {
 			best = i
+			bestRMSE = c.Replay.RMSE
 		}
 	}
 	return best

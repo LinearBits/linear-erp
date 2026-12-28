@@ -3,6 +3,7 @@ package einvoice
 import (
 	"bytes"
 	"encoding/xml"
+	"errors"
 	"fmt"
 	"io"
 	"regexp"
@@ -86,7 +87,7 @@ func parseXML(t *testing.T, content []byte) *xmlNode {
 	decoder, stack := xml.NewDecoder(bytes.NewReader(content)), []*xmlNode{{}}
 	for {
 		token, err := decoder.Token()
-		if err == io.EOF {
+		if errors.Is(err, io.EOF) {
 			break
 		}
 		if err != nil {

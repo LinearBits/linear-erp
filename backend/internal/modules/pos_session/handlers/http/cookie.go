@@ -62,11 +62,13 @@ func deviceIDFromToken(token string) string {
 const (
 	// deviceTokenCookieName is the cookie that carries the POS device JWT.
 	// HttpOnly + Secure + SameSite=Strict so JavaScript cannot read it.
+	//nolint:gosec // G101: cookie name constant, not credentials.
 	deviceTokenCookieName = "lb_pos_device"
 )
 
 // setDeviceTokenCookie writes the device JWT into an HttpOnly cookie.
 func setDeviceTokenCookie(w http.ResponseWriter, token string, ttl time.Duration) {
+	//nolint:gosec // G124: Secure follows isSecureEnv(); HttpOnly and SameSiteStrict are enabled.
 	http.SetCookie(w, &http.Cookie{
 		Name:     deviceTokenCookieName,
 		Value:    token,
@@ -80,6 +82,7 @@ func setDeviceTokenCookie(w http.ResponseWriter, token string, ttl time.Duration
 
 // clearDeviceTokenCookie expires the device token cookie.
 func clearDeviceTokenCookie(w http.ResponseWriter) {
+	//nolint:gosec // G124: clearing cookie; Secure follows isSecureEnv().
 	http.SetCookie(w, &http.Cookie{
 		Name:     deviceTokenCookieName,
 		Value:    "",

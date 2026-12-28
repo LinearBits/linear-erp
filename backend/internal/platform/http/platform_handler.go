@@ -166,7 +166,7 @@ func isNilTenantTarget(v any) bool {
 		return true
 	}
 	rv := reflect.ValueOf(v)
-	return rv.Kind() == reflect.Ptr && rv.IsNil()
+	return rv.Kind() == reflect.Pointer && rv.IsNil()
 }
 
 // RequireTenantContext requires X-Tenant-ID when scope has no tenant (platform admin on tenant-scoped routes).

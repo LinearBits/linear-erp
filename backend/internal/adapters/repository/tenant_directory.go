@@ -57,6 +57,7 @@ func (d *TenantDirectory) ListTenantSummaries(ctx context.Context) ([]entitystor
 func (d *TenantDirectory) TenantSubscription(ctx context.Context, tenantID string) (status string, system, found bool, err error) {
 	var id pgtype.UUID
 	if id.Scan(tenantID) != nil {
+		//nolint:nilerr // intentional fallback/not-found return
 		return "", false, false, nil
 	}
 	t, err := d.queries.GetTenantByID(ctx, id)

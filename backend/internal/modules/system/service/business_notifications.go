@@ -287,6 +287,7 @@ func (n *businessNotifier) onTaskOverdue(ctx context.Context, e events.Event) er
 	}
 	if plugincaps.CheckEntityPermission(plugincaps.WithSilentPermissionCheck(ownerCtx), n.authz, "Task", plugincaps.ActionView) != nil ||
 		!n.authz.PassesDataScope(ownerCtx, "Task", row) {
+		//nolint:nilerr // intentional fallback/not-found return
 		return nil
 	}
 	loc := n.location(ctx)

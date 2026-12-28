@@ -95,6 +95,7 @@ func (s *Service) chargeNoShow(ctx context.Context, data map[string]any) {
 			return nil
 		}
 		if err := pluginkit.AuthorizationFromRegistry(s.deps.Registry).CheckPermission(ctx, "invoice", plugincaps.ActionCreate); err != nil {
+			//nolint:nilerr // intentional fallback/not-found return
 			return nil
 		}
 		return s.chargeFee(context.WithValue(ctx, missedNowKey{}, conv.AsString(data["id"])), data, &Cancellation{Keep: fee})

@@ -2,6 +2,7 @@ package openapicontract
 
 import (
 	"bytes"
+	"context"
 	"encoding/json"
 	"io"
 	"net/http"
@@ -49,7 +50,7 @@ func (t *HandlerTransport) Execute(method, path string, body []byte) (int, []byt
 	if body != nil {
 		r = bytes.NewReader(body)
 	}
-	req := httptest.NewRequest(method, path, r)
+	req := httptest.NewRequestWithContext(context.Background(), method, path, r)
 	if t.RemoteAddr != "" {
 		req.RemoteAddr = t.RemoteAddr
 	}
@@ -79,7 +80,7 @@ func (t *HTTPTransport) Execute(method, path string, body []byte) (int, []byte, 
 	if body != nil {
 		r = bytes.NewReader(body)
 	}
-	req, err := http.NewRequest(method, strings.TrimRight(t.BaseURL, "/")+path, r)
+	req, err := http.NewRequestWithContext(context.Background(), method, strings.TrimRight(t.BaseURL, "/")+path, r)
 	if err != nil {
 		return 0, nil, err
 	}

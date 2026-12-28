@@ -150,6 +150,7 @@ func ResolveUsersJSONPath(seedDataDir string, profile string) (string, error) {
 		}
 	}
 	platformUsers := filepath.Join(seedDataDir, prof, "platform", "users.json")
+	//nolint:gosec // G703: internal seed profile path check.
 	if _, err := os.Stat(platformUsers); err == nil {
 		return platformUsers, nil
 	}

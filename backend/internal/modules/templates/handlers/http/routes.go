@@ -60,6 +60,7 @@ func (h *Routes) Mount(r chi.Router) {
 		Content string `json:"content"`
 	}) (any, error) {
 		if err := h.svc.ValidateContent(req.Content); err != nil {
+			//nolint:nilerr // validation endpoint reports invalid content in payload
 			return map[string]any{"valid": false, "error": err.Error()}, nil
 		}
 		return map[string]any{"valid": true}, nil

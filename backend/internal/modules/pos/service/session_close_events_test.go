@@ -3,10 +3,11 @@ package service
 import (
 	"context"
 	"errors"
-	"github.com/LinearBits/linear-erp/internal/pkg/possettings"
 	"regexp"
 	"testing"
 	"time"
+
+	"github.com/LinearBits/linear-erp/internal/pkg/possettings"
 
 	"github.com/LinearBits/linear-erp/internal/domain/events"
 	"github.com/LinearBits/linear-erp/internal/modules/pos/types"

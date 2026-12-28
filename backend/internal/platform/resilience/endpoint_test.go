@@ -13,7 +13,7 @@ func TestEndpointError(t *testing.T) {
 		t.Fatalf("503 = %v", err)
 	}
 	sentinel := errors.New("down")
-	if EndpointError(sentinel, 500) != sentinel {
+	if !errors.Is(EndpointError(sentinel, 500), sentinel) {
 		t.Fatal("expected the original error")
 	}
 }

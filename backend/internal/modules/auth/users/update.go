@@ -352,6 +352,7 @@ func (s *Service) UpdateUser(
 		if errors.Is(err, types.ErrEmployeeLinkConflict) || apperr.IsClientStatus(err) {
 			return nil, err
 		}
+		//nolint:gosec // G101: event metadata map, not credentials.
 		event := map[string]string{
 			"ensure_user_role": "auth.user.update_role_failed", "update_password": "auth.user.update_password_failed",
 		}[failedStep]

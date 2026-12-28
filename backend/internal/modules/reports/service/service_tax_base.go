@@ -253,6 +253,7 @@ func (s *DefaultReportService) companyDecimals(ctx context.Context, companyID st
 		return 0, fmt.Errorf("read the company's currency: %w", err)
 	}
 	if err != nil || company == nil {
+		//nolint:nilerr // intentional fallback/not-found return
 		return 2, nil
 	}
 	return money.Decimals(crud.Stringify(company["currency"])), nil

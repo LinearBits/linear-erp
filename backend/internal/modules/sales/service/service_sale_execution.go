@@ -71,10 +71,10 @@ func (s *DefaultService) createSaleRecordTyped(
 		OrderType:      p.OrderType,
 	}
 	if len(p.PaymentDetails) > 0 && string(p.PaymentDetails) != "null" {
-		sale.PaymentDetails = json.RawMessage(append(json.RawMessage(nil), p.PaymentDetails...))
+		sale.PaymentDetails = append(json.RawMessage(nil), p.PaymentDetails...)
 	}
 	if len(p.AppliedPromos) > 0 && string(p.AppliedPromos) != "null" {
-		sale.AppliedPromotions = json.RawMessage(append(json.RawMessage(nil), p.AppliedPromos...))
+		sale.AppliedPromotions = append(json.RawMessage(nil), p.AppliedPromos...)
 	}
 	// The tax per component, under raw_payload "tax_breakdown".
 	if breakdown := buildSaleTaxBreakdown(p.Items, money.Decimals(p.Currency)); breakdown != nil {

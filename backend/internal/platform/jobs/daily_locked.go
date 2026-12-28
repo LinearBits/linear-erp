@@ -163,6 +163,7 @@ func RunDailyAt(
 		d.resume = nextDailyRun(time.Now(), at)
 	} else {
 		d.ledger = pgRunLedger{db: db}
+		//nolint:gosec // G404: non-security startup jitter.
 		d.resume = time.Now().Add(dailyStartDelayMin + rand.N(dailyStartDelayMax-dailyStartDelayMin))
 	}
 	wake, unregister := registerRunnable(jobKey, &at)

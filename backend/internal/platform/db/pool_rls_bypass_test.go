@@ -41,7 +41,10 @@ func (p *routeRecorder) BeginTx(context.Context, pgx.TxOptions) (pgx.Tx, error) 
 }
 
 func runEachOperation(ctx context.Context, pool Pool) []error {
-	_, qErr := pool.Query(ctx, "SELECT 1")
+	rows, qErr := pool.Query(ctx, "SELECT 1")
+	if rows != nil {
+		rows.Close()
+	}
 	rowErr := pool.QueryRow(ctx, "SELECT 1").Scan()
 	_, execErr := pool.Exec(ctx, "SELECT 1")
 	_, beginErr := pool.BeginTx(ctx, pgx.TxOptions{})

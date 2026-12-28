@@ -16,6 +16,7 @@ import (
 	"github.com/stretchr/testify/require"
 
 	"github.com/LinearBits/linear-bits/shared/erpcontract"
+
 	"github.com/LinearBits/linear-erp/internal/platform/tenant/erpsecurity"
 )
 

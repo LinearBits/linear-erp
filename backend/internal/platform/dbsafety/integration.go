@@ -13,6 +13,8 @@ import (
 
 // DefaultSharedDevelopmentDSN identifies the shared local development database,
 // which must never be a test or migration-test target.
+//
+//nolint:gosec // G101: local dev default DSN constant.
 const DefaultSharedDevelopmentDSN = "postgres://postgres:postgres@localhost:5432/linearbits?sslmode=disable"
 
 type databaseEndpoint struct {
@@ -166,6 +168,7 @@ func parseConfig(dsn string) (*pgx.ConnConfig, error) {
 
 func validateURLDatabaseRouting(dsn, effectiveDatabase string) error {
 	parsed, err := url.Parse(strings.TrimSpace(dsn))
+	//nolint:nilerr // intentional fallback/not-found return
 	if err != nil || (parsed.Scheme != "postgres" && parsed.Scheme != "postgresql") {
 		return nil
 	}

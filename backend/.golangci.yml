@@ -6,8 +6,28 @@ run:
   modules-download-mode: readonly
 linters:
   enable:
+    - bodyclose
     - depguard
+    - errcheck
+    - errorlint
+    - gosec
+    - govet
+    - ineffassign
+    - misspell
+    - nilerr
+    - noctx
+    - rowserrcheck
+    - sqlclosecheck
+    - staticcheck
+    - unconvert
+    - unused
   settings:
+    gosec:
+      excludes:
+        - G104 # covered by errcheck
+        - G115 # integer overflow conversions audited per call site
+    staticcheck:
+      checks: ["all", "-ST*", "-QF*"]
     depguard:
       rules:
         no-direct-platformauth-outside-auth:
@@ -64,6 +84,15 @@ linters:
       - linters:
           - depguard
         path-except: internal/modules/(dashboard|tax|invitations|sales|inventory|purchasing|billing|catalog|customers|apikeys|pos_session|export|promotions|giftcards|loyalty|system|observability|pos|returns|ai|hr|manufacturing|templates|finance|workflow)/
+      - path: _test\.go
+        linters:
+          - bodyclose
+          - depguard
+          - gosec
+          - noctx
+      - linters:
+          - depguard
+        text: "internal/platform/authcore/claims"
     paths:
       - third_party$
       - builtin$

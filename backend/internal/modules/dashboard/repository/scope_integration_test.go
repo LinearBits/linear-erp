@@ -7,9 +7,10 @@ import (
 	"testing"
 	"time"
 
+	"github.com/google/uuid"
+
 	"github.com/LinearBits/linear-erp/internal/platform/db"
 	"github.com/LinearBits/linear-erp/internal/testutil"
-	"github.com/google/uuid"
 )
 
 func TestDashboardScopeOnPostgres(t *testing.T) {

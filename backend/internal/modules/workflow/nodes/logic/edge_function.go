@@ -38,6 +38,7 @@ func (EdgeFunctionNode) Execute(nc nodes.NodeContext) (nodes.NodeResult, error) 
 	}
 	payload, err := nodes.ObjectInput(nc.Inputs["payload"], "payload")
 	if err != nil {
+		//nolint:nilerr // workflow node contract reports failure in NodeResult.Error
 		return nodes.NodeResult{Error: err.Error()}, nil
 	}
 	if len(payload) == 0 {

@@ -141,6 +141,7 @@ func (s *DefaultReportService) companyAging(ctx context.Context, companyID strin
 		return nil, 0, fmt.Errorf("read the company's aging limits: %w", err)
 	}
 	if err != nil || company == nil {
+		//nolint:nilerr // intentional fallback/not-found return
 		return limits, decimals, nil
 	}
 	return financesettings.AgingBuckets(financesettings.Settings(company["settings"])),

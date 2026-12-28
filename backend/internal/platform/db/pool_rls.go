@@ -156,6 +156,7 @@ func (p *RLSPool) Query(ctx context.Context, sql string, args ...any) (pgx.Rows,
 	var rows pgx.Rows
 	err := p.executeCB(ctx, func(callCtx context.Context) error {
 		var err error
+		//nolint:sqlclosecheck // caller closes returned pgx.Rows.
 		rows, err = p.queryConn(callCtx, "query", sql, args)
 		return err
 	})
@@ -182,6 +183,7 @@ func (p *RLSPool) QueryRow(ctx context.Context, sql string, args ...any) pgx.Row
 	var rows pgx.Rows
 	err := p.executeCB(ctx, func(callCtx context.Context) error {
 		var err error
+		//nolint:sqlclosecheck // rlsConnRow.Scan closes rows.
 		rows, err = p.queryConn(callCtx, "query_row", sql, args)
 		return err
 	})

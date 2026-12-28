@@ -277,7 +277,7 @@ func (s *Service) findEmployeeWithFallback(ctx context.Context, filters map[stri
 	if scope.TenantID != "" {
 		filters["tenant_id"] = scope.TenantID
 	}
-	items, _, err := s.hr.ListEmployees(ctx, filters, int32(res1.Size), int32(res1.Offset))
+	items, _, err := s.hr.ListEmployees(ctx, filters, res1.Size, res1.Offset)
 	if err != nil && !apperr.IsClientStatus(err) {
 		return nil, logging.LogInfraErrorAndReturn(
 			ctx, "auth.credentials.employee_lookup_failed", "auth.credentials.findEmployeeWithFallback", "list_employees", err,

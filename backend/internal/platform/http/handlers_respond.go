@@ -9,6 +9,7 @@ import (
 	"sync/atomic"
 
 	sharedhttputil "github.com/LinearBits/linear-bits/shared/httputil"
+
 	apperr "github.com/LinearBits/linear-erp/internal/platform/errors"
 	"github.com/LinearBits/linear-erp/internal/platform/logging"
 	"github.com/LinearBits/linear-erp/internal/platform/observability"

@@ -149,6 +149,7 @@ func normalizeOTLPEndpoint(raw, signalPath string) (otlpHTTPEndpoint, error) {
 	if u.Scheme != "http" && u.Scheme != "https" {
 		return otlpHTTPEndpoint{}, fmt.Errorf("OTLP endpoint scheme must be http or https: %q", raw)
 	}
+	//nolint:gosec // G125: signalPath is an internal OTLP constant path segment.
 	endpointURL, err := url.JoinPath(trimmed, signalPath)
 	if err != nil {
 		return otlpHTTPEndpoint{}, fmt.Errorf("append OTLP signal path: %w", err)

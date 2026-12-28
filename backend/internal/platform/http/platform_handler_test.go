@@ -2,6 +2,7 @@ package http
 
 import (
 	"context"
+	"errors"
 	"net/http"
 	"net/http/httptest"
 	"testing"
@@ -33,7 +34,7 @@ type dbgenTenantAdapter struct {
 func (a dbgenTenantAdapter) TenantExists(ctx context.Context, id pgtype.UUID) (bool, error) {
 	_, err := a.queries.GetTenantByID(ctx, id)
 	if err != nil {
-		if err == pgx.ErrNoRows {
+		if errors.Is(err, pgx.ErrNoRows) {
 			return false, nil
 		}
 		return false, err

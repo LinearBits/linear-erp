@@ -2,6 +2,7 @@ package service
 
 import (
 	"context"
+	"errors"
 	"testing"
 
 	"github.com/LinearBits/linear-erp/internal/domain/events"
@@ -474,7 +475,8 @@ func TestDefaultService_ReserveStock_InsufficientStock(t *testing.T) {
 		t.Fatal("expected InsufficientStock error, got nil")
 	}
 	// The error must carry ErrCodeInsufficientStock (4001).
-	appErr, ok := err.(interface{ Error() string })
+	var appErr interface{ Error() string }
+	ok := errors.As(err, &appErr)
 	if !ok || appErr == nil {
 		t.Fatalf("expected an error value; got %T %v", err, err)
 	}

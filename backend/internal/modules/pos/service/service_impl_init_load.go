@@ -141,8 +141,8 @@ func (s *DefaultService) loadFilteredProducts(
 		Search:     query.search,
 		CategoryID: query.categoryID,
 		BrandID:    query.brandID,
-		Limit:      int32(query.res.Size),
-		Offset:     int32(query.res.Offset),
+		Limit:      query.res.Size,
+		Offset:     query.res.Offset,
 	})
 	if err != nil {
 		return logging.LogInfraErrorAndReturn(ctx, "pos.init_data.products_search_failed", "GetPosInitData", "search_products", err)
@@ -166,8 +166,8 @@ func (s *DefaultService) loadScopedProducts(
 	collector *posInitCollector,
 ) error {
 	result, err := s.catalogLookup.ListProducts(ctx, plugincaps.CatalogProductsQuery{
-		Limit:  int32(query.res.Size),
-		Offset: int32(query.res.Offset),
+		Limit:  query.res.Size,
+		Offset: query.res.Offset,
 	})
 	if err != nil {
 		return logging.LogInfraErrorAndReturn(ctx, "pos.init_data.products_failed", "GetPosInitData", "list_products", err)

@@ -25,7 +25,7 @@ func testDeps(
 	reg := pluginkit.NewServiceRegistry()
 	if repo != nil {
 		reg.Register(plugincaps.CapHRLookup, plugincaps.NewCRUDHRLookup(repo))
-		systemPort := plugincaps.SystemLookupPort(plugincaps.NewCRUDSystemLookup(repo))
+		systemPort := plugincaps.NewCRUDSystemLookup(repo)
 		if provider, ok := any(repo).(interface {
 			SystemLookupPort() plugincaps.SystemLookupPort
 		}); ok {

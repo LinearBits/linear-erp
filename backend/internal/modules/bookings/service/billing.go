@@ -269,6 +269,7 @@ func (s *Service) LineUnitPrice(ctx context.Context, line plugincaps.BillingLine
 // staff named for a service sold as a tracked product.
 func (s *Service) billBooking(ctx context.Context, data map[string]any, units plugincaps.UnitPick) error {
 	if alreadyBilled(data) != nil {
+		//nolint:nilerr // intentional fallback/not-found return
 		return nil
 	}
 	price, currency, productID, name, err := s.bookingPrice(ctx, data)

@@ -6,6 +6,7 @@ package refguard
 
 import (
 	"context"
+	"errors"
 	"fmt"
 	"regexp"
 	"slices"
@@ -396,7 +397,7 @@ func referencedValues(ctx context.Context, q Querier, ref Ref, table, id string)
 	}
 	sql := fmt.Sprintf("SELECT %s FROM %s WHERE id = $1", strings.Join(cols, ", "), pgx.Identifier{bare(table)}.Sanitize())
 	if err := q.QueryRow(ctx, sql, id).Scan(dest...); err != nil {
-		if err == pgx.ErrNoRows {
+		if errors.Is(err, pgx.ErrNoRows) {
 			return nil, false, nil
 		}
 		return nil, false, fmt.Errorf("refguard: read %s %s: %w", table, id, err)

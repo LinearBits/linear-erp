@@ -154,6 +154,7 @@ func (s *DefaultReportService) companyFiscalYearStart(ctx context.Context, compa
 		return 0, fmt.Errorf("read the company's fiscal year: %w", err)
 	}
 	if err != nil || company == nil {
+		//nolint:nilerr // intentional fallback/not-found return
 		return 1, nil
 	}
 	return int(conv.ToFloat64(company["fiscal_year_start"])), nil

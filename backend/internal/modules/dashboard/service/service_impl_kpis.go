@@ -124,7 +124,7 @@ func (s *DefaultService) GetKPIMetrics(ctx context.Context, req types.DashboardR
 						slog.String(logging.FieldErrorKind, string(logging.ErrorKindTransient)),
 						slog.String("tenant_id", resolved.TenantID),
 						slog.String("company_id", resolved.CompanyID),
-						slog.String("period", string(req.Period)),
+						slog.String("period", req.Period),
 						slog.String("module", "dashboard"),
 						slog.String("operation", "get_kpis"),
 					)

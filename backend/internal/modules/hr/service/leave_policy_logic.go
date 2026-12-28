@@ -124,6 +124,7 @@ func (s *DefaultService) askLeavePolicy(ctx context.Context, plan leavePlan, fil
 		}
 		out.refusal, out.deductPay = part.refusal, out.deductPay || part.deductPay
 	}
+	//nolint:nilerr // intentional fallback/not-found return
 	return out, nil
 }
 

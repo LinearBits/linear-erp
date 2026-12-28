@@ -360,6 +360,7 @@ func (s *DefaultService) journalCompletedPayment(ctx context.Context, id string)
 	}
 	if row == nil || checkGenericPayment(row) != nil ||
 		!paymentStatusPostable(crud.Stringify(row["status"])) || conv.ToBool(row["voided"]) || row["voided_at"] != nil {
+		//nolint:nilerr // intentional fallback/not-found return
 		return nil
 	}
 	_, err = s.ProcessPaymentAccounting(ctx, types.ProcessPaymentAccountingRequest{

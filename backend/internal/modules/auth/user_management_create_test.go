@@ -2,6 +2,7 @@ package auth
 
 import (
 	"context"
+	"errors"
 	"testing"
 
 	"github.com/LinearBits/linear-erp/internal/modules/auth/types" //nolint:depguard
@@ -149,7 +150,7 @@ func TestServices_CreateUserWithDetails_StoresLowerCasedEmail(t *testing.T) {
 	if _, err := svc.Users.CreateUserWithDetails(ctx, types.CreateUserWithDetailsRequest{
 		TenantID: "t1", CompanyID: "c1", Email: "JANE.DOE@example.com", Password: "StrongPassword123!",
 		FullName: "Jane Doe", Role: "read_only",
-	}); err != types.ErrEmailTaken {
+	}); !errors.Is(err, types.ErrEmailTaken) {
 		t.Fatalf("duplicate in another case: want ErrEmailTaken, got %v", err)
 	}
 

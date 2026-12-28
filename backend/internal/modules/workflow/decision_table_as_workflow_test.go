@@ -63,7 +63,7 @@ func TestWrapDecisionTableNotFound(t *testing.T) {
 		t.Fatal("success should pass through")
 	}
 	other := errors.New("db down")
-	if wrapDecisionTableNotFound(true, other) != other {
+	if !errors.Is(wrapDecisionTableNotFound(true, other), other) {
 		t.Fatal("non-not-found errors should pass through")
 	}
 }

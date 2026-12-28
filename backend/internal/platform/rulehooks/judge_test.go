@@ -465,11 +465,11 @@ func TestAnErrorAboutWhatARuleFilledInNamesTheRule(t *testing.T) {
 		t.Errorf("nothing wrong became %v", err)
 	}
 	fault := errors.New("connection lost")
-	if err := j.Unfit(ctx, hook, fault); err != fault {
+	if err := j.Unfit(ctx, hook, fault); !errors.Is(err, fault) {
 		t.Errorf("a fault of the server became %v", err)
 	}
 	refused := refusal(Rule{Key: "record.salesorder.status", Title: "Other"}, "No.")
-	if err := j.Unfit(ctx, hook, refused); err != refused {
+	if err := j.Unfit(ctx, hook, refused); !errors.Is(err, refused) {
 		t.Errorf("a refusal became %v", err)
 	}
 	err := j.Unfit(ctx, hook, apperr.Validation("priority is not valid."))

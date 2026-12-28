@@ -529,6 +529,7 @@ func (r *stringConstResolver) packageConsts(dir string) (map[string]string, erro
 	}
 
 	fset := token.NewFileSet()
+	//nolint:staticcheck // SA1019: test reads package consts directly from source dir.
 	pkgs, err := parser.ParseDir(fset, dir, func(info os.FileInfo) bool {
 		return !info.IsDir() && strings.HasSuffix(info.Name(), ".go") && !strings.HasSuffix(info.Name(), "_test.go")
 	}, 0)

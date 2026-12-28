@@ -5,6 +5,7 @@ import (
 
 	"github.com/LinearBits/linear-bits/shared/erpcontract"
 	"github.com/LinearBits/linear-bits/shared/migrate"
+
 	"github.com/LinearBits/linear-erp/db/migrations"
 )
 

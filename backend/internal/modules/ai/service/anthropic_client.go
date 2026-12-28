@@ -170,7 +170,7 @@ func supportsFallback(model string) bool {
 // model it named.
 func (c anthropicClient) params(model string, conv anthropicConversation, maxTokens int, requireModel bool) anthropic.BetaMessageNewParams {
 	params := anthropic.BetaMessageNewParams{
-		Model:     anthropic.Model(model),
+		Model:     model,
 		MaxTokens: int64(clampMaxTokens(maxTokens) + anthropicThinkingHeadroom),
 		Messages:  conv.messages,
 	}
@@ -270,7 +270,7 @@ func (c anthropicClient) send(ctx context.Context, auditName, location string, p
 	prompted := int(message.Usage.InputTokens + message.Usage.CacheCreationInputTokens + message.Usage.CacheReadInputTokens)
 	completed := int(message.Usage.OutputTokens)
 	spent := &types.GenerateResponse{
-		Model: string(message.Model), Provider: types.ProviderAnthropic,
+		Model: message.Model, Provider: types.ProviderAnthropic,
 		Usage: types.Usage{PromptTokens: prompted, CompletionTokens: completed, TotalTokens: prompted + completed},
 	}
 

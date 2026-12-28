@@ -58,6 +58,7 @@ func (s *DefaultService) postSessionFloat(ctx context.Context, companyID, sessio
 // postSessionVariance journals a close's counted variance against cash
 // over/short, idempotent on the session.
 func (s *DefaultService) postSessionVariance(ctx context.Context, companyID, sessionID, registerID string, variance float64, at time.Time) error {
+	//nolint:gosec // G101: accounting journal description, not credentials.
 	debit, credit, desc := cashAcctDrawer, cashAcctOverShort, "Cash overage at session close"
 	if variance < 0 {
 		debit, credit, desc = cashAcctOverShort, cashAcctDrawer, "Cash shortage at session close"

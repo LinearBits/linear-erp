@@ -489,8 +489,8 @@ func (m *mockRepo) QueryAnalytical(
 ) ([]map[string]any, error) {
 	res, err := m.QueryEntityPage(ctx, entity, plugincaps.QueryPageParams{
 		Filters: filters,
-		Limit:   int32(opts.Limit),
-		Offset:  int32(opts.Offset),
+		Limit:   opts.Limit,
+		Offset:  opts.Offset,
 	})
 	if err != nil {
 		return nil, err

@@ -20,6 +20,7 @@ import (
 	"github.com/stretchr/testify/require"
 
 	"github.com/LinearBits/linear-bits/shared/erpcontract"
+
 	typedrepo "github.com/LinearBits/linear-erp/internal/adapters/repository/postgres"
 	apperr "github.com/LinearBits/linear-erp/internal/platform/errors"
 	"github.com/LinearBits/linear-erp/internal/platform/tenant"

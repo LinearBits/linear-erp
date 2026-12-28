@@ -149,6 +149,7 @@ func entriesWithCostCenters(raw json.RawMessage, entries []types.TransactionLedg
 	}
 	var lines []map[string]json.RawMessage
 	if err := json.Unmarshal(raw, &lines); err != nil || len(lines) != len(entries) {
+		//nolint:nilerr // intentional fallback/not-found return
 		return raw, nil
 	}
 	for i, line := range lines {

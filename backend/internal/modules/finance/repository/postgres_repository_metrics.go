@@ -3,6 +3,7 @@ package repository
 import (
 	"context"
 	"encoding/json"
+	"errors"
 
 	"github.com/jackc/pgx/v5"
 
@@ -33,7 +34,7 @@ func (r *PostgresRepository) GetPaymentByID(
 		FROM payments p WHERE p.tenant_id = $1 AND p.company_id = $2 AND p.id = $3 AND p.deleted_at IS NULL`
 	var raw []byte
 	if err := r.Querier(ctx).QueryRow(ctx, q, tenantID, companyID, paymentID).Scan(&raw); err != nil {
-		if err == pgx.ErrNoRows {
+		if errors.Is(err, pgx.ErrNoRows) {
 			return nil, nil
 		}
 		return nil, err

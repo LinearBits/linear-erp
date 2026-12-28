@@ -39,6 +39,7 @@ func (s *Service) checkRefreshWorkspace(ctx context.Context, refreshToken, expec
 	}
 	rec, err := s.refreshStore.Get(ctx, refreshToken)
 	if err != nil || rec == nil {
+		//nolint:nilerr // intentional fallback/not-found return
 		return nil // validateRefreshToken reports it
 	}
 	if own := tenant.SanitizeID(rec.TenantID); own != "" && own != expectedTenantID {

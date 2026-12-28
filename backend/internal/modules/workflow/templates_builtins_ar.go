@@ -5,6 +5,8 @@ package workflow
 // {{ }} variables are the same in both. TestBuiltinTemplatesAreWrittenInArabic
 // fails for a text without an entry, so a new template cannot ship in one
 // language.
+//
+//nolint:gosec // G101: Arabic template translations, not credentials.
 var builtinTemplateTextsAr = map[string]string{
 	// ---------------------------------------------------------------- inventory
 	"When a product falls to its reorder point, open a reorder task; when it is nearly out, also alert the supervisors with an urgent task.": "عند وصول منتج إلى حد إعادة الطلب تُفتح مهمة لإعادة طلبه، وإذا أوشك على النفاد يُنبَّه المشرفون أيضاً مع مهمة عاجلة.",

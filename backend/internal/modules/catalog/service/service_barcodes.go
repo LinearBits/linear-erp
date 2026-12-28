@@ -2,6 +2,7 @@ package service
 
 import (
 	"context"
+	"errors"
 	"fmt"
 	"strings"
 
@@ -80,7 +81,7 @@ func (s *DefaultService) registeredBarcodeDuplicate(ctx context.Context, tenantI
 		LEFT JOIN product_variants v ON v.id = b.product_variant_id AND v.tenant_id = b.tenant_id AND v.company_id = b.company_id
 		WHERE b.tenant_id = $1 AND b.company_id = $2 AND b.barcode = $3`,
 		tenantID, companyID, code).Scan(&duplicate.ProductID, &duplicate.VariantID, &parentName, &variantName, &duplicate.SKU)
-	if err == pgx.ErrNoRows {
+	if errors.Is(err, pgx.ErrNoRows) {
 		return nil, nil
 	}
 	if err != nil {

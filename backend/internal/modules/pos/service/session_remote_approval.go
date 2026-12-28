@@ -28,25 +28,6 @@ import (
 // spend it. The approve and claim steps run under a row lock, so a request is
 // decided once and its token is handed out once.
 
-// remoteApprovalActions are the approvals a POS may request remotely. Anything
-// else (notably mfa_enrollment) is never remotely approvable.
-var remoteApprovalActions = map[string]struct{}{
-	approval.ActionVoidSale:             {},
-	approval.ActionOpenSession:          {},
-	approval.ActionCloseSession:         {},
-	approval.ActionForceCloseSession:    {},
-	approval.ActionReturnWindowOverride: {},
-	approval.ActionProcessReturn:        {},
-	approval.ActionResetGiftCardPIN:     {},
-	approval.ActionResolveOfflineReturn: {},
-	approval.ActionDiscardOfflineSale:   {},
-	approval.ActionApplyDiscount:        {},
-	approval.ActionCashRefund:           {},
-	approval.ActionRefundDeposit:        {},
-	approval.ActionPettyCash:            {},
-	approval.ActionCashOut:              {},
-}
-
 // remoteApprovalDisplayFields are the descriptive metadata keys the POS may set.
 // Who asks and for how much are not among them: the server writes those from
 // the signed-in requester and the bound amount, so an approver is never shown

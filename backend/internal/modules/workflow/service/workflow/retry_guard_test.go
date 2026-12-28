@@ -2,6 +2,7 @@ package workflowsvc
 
 import (
 	"context"
+	"errors"
 	"testing"
 
 	"github.com/LinearBits/linear-erp/internal/domain/events"
@@ -116,7 +117,8 @@ func TestConcurrentRetriesOfARunStartOneRun(t *testing.T) {
 }
 
 func asAppErr(err error, target **apperr.AppError) bool {
-	appErr, ok := err.(*apperr.AppError)
+	var appErr *apperr.AppError
+	ok := errors.As(err, &appErr)
 	*target = appErr
 	return ok
 }

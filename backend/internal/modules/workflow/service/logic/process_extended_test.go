@@ -347,8 +347,11 @@ func TestStartLogicProcessAsyncAndIdempotent(t *testing.T) {
 	}
 	if _, err := svc.StartLogicProcess(context.Background(), "table-only", StartLogicProcessRequest{}); err == nil {
 		t.Fatal("expected non-process logic key to fail")
-	} else if appErr, ok := err.(*apperr.AppError); !ok || appErr.Code != apperr.CodeBadRequest {
-		t.Fatalf("expected bad request, got %T %v", err, err)
+	} else {
+		var appErr *apperr.AppError
+		if !errors.As(err, &appErr) || appErr.Code != apperr.CodeBadRequest {
+			t.Fatalf("expected bad request, got %T %v", err, err)
+		}
 	}
 }
 

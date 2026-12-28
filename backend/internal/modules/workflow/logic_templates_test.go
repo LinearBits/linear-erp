@@ -2,6 +2,7 @@ package workflow
 
 import (
 	"context"
+	"errors"
 	"testing"
 )
 
@@ -59,7 +60,7 @@ func TestResolveLogicTemplateBundle_GraphVariant(t *testing.T) {
 func TestResolveLogicTemplateBundle_Unknown(t *testing.T) {
 	s := newUnitService()
 	_, err := s.resolveLogicTemplateBundle(context.Background(), "variant:unknown.template")
-	if err != errNotFound {
+	if !errors.Is(err, errNotFound) {
 		t.Fatalf("expected errNotFound, got %v", err)
 	}
 }

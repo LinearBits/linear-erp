@@ -204,7 +204,7 @@ func TestUnpublishFallsBackAndClosesAWaitingVersion(t *testing.T) {
 
 func TestUnpublishKnowsOnlyRulesOfTheERP(t *testing.T) {
 	_, s, _ := ownRules(t)
-	if _, err := s.Unpublish(authorCtx(), "no.such.rule"); err != errRuleNotFound {
+	if _, err := s.Unpublish(authorCtx(), "no.such.rule"); !errors.Is(err, errRuleNotFound) {
 		t.Fatalf("err = %v, want not found", err)
 	}
 	if _, err := s.ExecuteLogic(authorCtx(), orderRule, ExecuteLogicRequest{RequirePublished: true}); !apperr.IsConflict(err) || !errors.Is(err, ErrNotPublished) {

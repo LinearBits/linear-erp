@@ -52,6 +52,7 @@ func (LogicWaitSignalNode) Execute(nc nodes.NodeContext) (nodes.NodeResult, erro
 	if skipWhen := waitSetting(nc, waitSkipWhenSetting); skipWhen != "" {
 		verdict, err := plogic.EvalRecord(nodes.ExecutionContext(nc.Ctx, logicWaitSignalType.ID), skipWhen, waitContext)
 		if err != nil {
+			//nolint:nilerr // workflow node contract reports failure in NodeResult.Error
 			return nodes.NodeResult{Error: "skipWhen: " + err.Error()}, nil
 		}
 		skip, isBool := verdict.(bool)

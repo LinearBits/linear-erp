@@ -9,6 +9,7 @@ import (
 	"github.com/google/uuid"
 
 	"github.com/LinearBits/linear-bits/shared/erpcontract"
+
 	hrservice "github.com/LinearBits/linear-erp/internal/modules/hr/service"
 	"github.com/LinearBits/linear-erp/internal/platform/tenant"
 )
@@ -29,6 +30,7 @@ func (r *Runtime) SyncEmployeeCertification(ctx context.Context, cert EmployeeCe
 	}
 	profileID := strings.TrimSpace(cert.ProfileID)
 	if _, err := uuid.Parse(profileID); err != nil {
+		//nolint:nilerr // intentional fallback/not-found return
 		return 0, nil
 	}
 	slug := strings.TrimSpace(cert.CertificationSlug)
@@ -103,6 +105,7 @@ func (r *Runtime) ListEmployeeCertificationsForProfile(ctx context.Context, prof
 	}
 	profileID = strings.TrimSpace(profileID)
 	if _, err := uuid.Parse(profileID); err != nil {
+		//nolint:nilerr // intentional fallback/not-found return
 		return []EmployeeCertificationRecord{}, nil
 	}
 	rows, err := hrservice.ListEmployeeCertificationsForProfile(tenant.BypassContext(ctx), r.app.DBPool(), profileID)
@@ -121,6 +124,7 @@ func (r *Runtime) ListWorkspaceEmployeeCertifications(ctx context.Context, tenan
 	}
 	tenantID = strings.TrimSpace(tenantID)
 	if _, err := uuid.Parse(tenantID); err != nil {
+		//nolint:nilerr // intentional fallback/not-found return
 		return []EmployeeCertificationRecord{}, nil
 	}
 	scoped := tenant.WithScope(ctx, tenant.Scope{TenantID: tenantID})

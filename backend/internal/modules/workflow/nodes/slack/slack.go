@@ -20,6 +20,7 @@ const (
 	sendTimeout = 15 * time.Second
 	// sendCost is the usage one delivered message adds to a run.
 	sendCost = 10
+	//nolint:gosec // G101: env var key name, not credentials.
 	tokenKey = "SLACK_BOT_TOKEN"
 )
 

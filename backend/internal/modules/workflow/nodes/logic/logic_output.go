@@ -32,6 +32,7 @@ func (LogicOutputNode) Execute(nc nodes.NodeContext) (nodes.NodeResult, error) {
 	logicKey := metadataValue(nc, "logicKey")
 	if validator := resolveLogicValidator(nc.Env); validator != nil && logicKey != "" {
 		if err := validator.ValidateLogicOutput(logicKey, result); err != nil {
+			//nolint:nilerr // workflow node contract reports failure in NodeResult.Error
 			return nodes.NodeResult{Error: err.Error()}, nil
 		}
 	}

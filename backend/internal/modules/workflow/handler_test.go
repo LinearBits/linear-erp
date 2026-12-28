@@ -2,6 +2,7 @@ package workflow
 
 import (
 	"encoding/json"
+	"errors"
 	"net/http"
 	"net/http/httptest"
 	"testing"
@@ -112,11 +113,11 @@ func TestNamedNotFound_LeavesOtherErrorsAlone(t *testing.T) {
 	t.Parallel()
 
 	typed := apperr.NotFoundMsg("code revision not found")
-	if got := namedNotFound(typed, "workflow"); got != error(typed) {
+	if got := namedNotFound(typed, "workflow"); !errors.Is(got, typed) {
 		t.Fatalf("typed not-found was rewritten to %v", got)
 	}
 	conflict := apperr.Conflict("workflow was updated by another session")
-	if got := namedNotFound(conflict, "workflow"); got != error(conflict) {
+	if got := namedNotFound(conflict, "workflow"); !errors.Is(got, conflict) {
 		t.Fatalf("conflict was rewritten to %v", got)
 	}
 	if namedNotFound(nil, "workflow") != nil {

@@ -3,6 +3,8 @@ package workflow
 // officeTemplateTextsAr is the Arabic of the templates of
 // finance, people, support and access; a text they share with an earlier
 // template is in builtinTemplateTextsAr.
+//
+//nolint:gosec // G101: Arabic template translations, not credentials.
 var officeTemplateTextsAr = map[string]string{
 	"When a customer's invoice is overdue, open a call task; after [[first]], if it is still unpaid, send the supervisors after it; after another [[second]], ask [[approver]] whether to stop selling on credit.": "عند تأخر فاتورة عميل تُفتح مهمة اتصال؛ وبعد [[first]]، إذا بقيت غير مسددة، يُكلَّف المشرفون بمتابعتها؛ وبعد [[second]] أخرى يُسأل [[approver]] هل نوقف البيع الآجل.",
 	"First call task": "مهمة الاتصال الأول",

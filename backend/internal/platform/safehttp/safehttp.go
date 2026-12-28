@@ -33,6 +33,7 @@ import (
 	"time"
 
 	"github.com/LinearBits/linear-bits/shared/netguard"
+
 	"github.com/LinearBits/linear-erp/internal/platform/logging"
 )
 
