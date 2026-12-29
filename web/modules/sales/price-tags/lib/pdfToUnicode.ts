@@ -24,11 +24,13 @@ interface IdentityHFont {
 
 interface PutFontEvent {
   font: IdentityHFont;
+  out(line: string): void;
   putStream(options: { data: string }): void;
 }
 
 const CMAP_HEADER = '/CIDInit /ProcSet findresource begin';
 const GLYPH_TEXTS = Symbol('pricetag.glyphTexts');
+const installed = new WeakSet<jsPDF>();
 
 function utf16Hex(text: string): string {
   let hex = '';
@@ -49,11 +51,18 @@ function rewriteToUnicodeCMap(cmap: string, texts: ReadonlyMap<number, string>):
 /**
  * jsPDF's own Identity-H writer subscribes to putFont when the document is
  * created and reads the event's putStream when it runs, so this handler moves
- * ahead of it and swaps in a putStream that rewrites the CMap.
+ * ahead of it to correct the CID collection and rewrite the CMap.
  */
-function interceptToUnicode(doc: jsPDF): void {
+export function installPdfFontWriter(doc: jsPDF): void {
+  if (installed.has(doc)) return;
+  installed.add(doc);
   const events = doc.internal.events;
   const token = events.subscribe('putFont', (event: PutFontEvent) => {
+    if (event.font.encoding !== 'Identity-H') return;
+    // Identity-H is the encoding. The descendant font uses the Adobe-Identity collection.
+    const out = event.out;
+    event.out = (line) =>
+      out(line === '/Ordering (Identity-H)' ? '/Ordering (Identity)' : line);
     const texts = event.font[GLYPH_TEXTS];
     if (!texts) return;
     const putStream = event.putStream;
@@ -90,7 +99,7 @@ export function setPdfGlyphText(doc: jsPDF, toUnicode: ReadonlyMap<number, strin
       enumerable: false,
       writable: true,
     });
-    interceptToUnicode(doc);
+    installPdfFontWriter(doc);
   }
   for (const [code, text] of toUnicode) {
     const glyph = characterToGlyph.call(font.metadata, code);

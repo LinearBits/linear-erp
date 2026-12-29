@@ -44,6 +44,21 @@ function serveFonts(): () => void {
 }
 
 describe('PDF font registration', () => {
+  it('uses the Adobe-Identity collection for a Latin label with Identity-H encoding', async () => {
+    const restore = serveFonts();
+    try {
+      const pdf = await exportSingleLabelsPdf([textItem('inter', 'Coffee')], {
+        settings: DEFAULT_SETTINGS,
+      });
+      const source = await pdf.text();
+      expect(source).toContain('/Encoding /Identity-H');
+      expect(source).toContain('/Ordering (Identity)');
+      expect(source).not.toContain('/Ordering (Identity-H)');
+    } finally {
+      restore();
+    }
+  });
+
   it('registers every family and weight the artwork draws in', async () => {
     const restore = serveFonts();
     try {
