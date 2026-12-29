@@ -104,7 +104,12 @@ func run() error {
 	ctx, cancel := context.WithTimeout(context.Background(), seedTimeout)
 	defer cancel()
 
-	db, err := pgxpool.New(ctx, cfg.OwnerDSN())
+	poolConfig, err := pgxpool.ParseConfig(cfg.OwnerDSN())
+	if err != nil {
+		return fmt.Errorf("configure seed database: %w", err)
+	}
+	platformdb.ApplyDefaultRuntimeParams(poolConfig.ConnConfig.RuntimeParams, cfg.DBStatementTimeoutMs)
+	db, err := pgxpool.NewWithConfig(ctx, poolConfig)
 	if err != nil {
 		return fmt.Errorf("connect to database: %w", err)
 	}
