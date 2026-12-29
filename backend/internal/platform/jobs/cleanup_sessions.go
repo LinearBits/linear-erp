@@ -81,9 +81,14 @@ func cleanExpiredSessions(ctx context.Context, repo entitystore.EntityRepository
 				if companyID == "" {
 					companyID = scope.CompanyID
 				}
-				_ = pub.publish(ctx, events.AuthSessionTimeout, tenantID, companyID, sessionID, "UserSession", "", map[string]any{
+				if err := pub.publish(ctx, events.AuthSessionTimeout, tenantID, companyID, sessionID, "UserSession", "", map[string]any{
 					"auth_user_id": userID,
-				})
+				}); err != nil {
+					logging.InfraEvent(ctx, slog.LevelWarn, "job.session_cleanup.publish_timeout_failed",
+						slog.String("job_key", "session-cleanup"),
+						slog.String("session_id", sessionID),
+						logging.ErrorAttr(err))
+				}
 			}
 		}
 

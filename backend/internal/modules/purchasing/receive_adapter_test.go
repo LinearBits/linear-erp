@@ -94,7 +94,7 @@ func TestPurchasingReceiveSQL_LocksOrderForUpdate(t *testing.T) {
 	if !strings.Contains(applyPurchaseOrderLineSQL, "received_quantity") {
 		t.Fatal("applying a receipt must add to received_quantity")
 	}
-	if strings.Contains(applyPurchaseOrderLineSQL, "0.000001") || !strings.Contains(applyPurchaseOrderLineSQL, "$1::numeric <= quantity * (1 + $6::numeric / 100)") {
+	if strings.Contains(applyPurchaseOrderLineSQL, "0.000001") || !strings.Contains(applyPurchaseOrderLineSQL, "v.qty <= poi.quantity * (1 + $6::numeric / 100)") {
 		t.Fatal("receipts must compare exact numeric quantities, allowing only the company's over-receipt percent")
 	}
 	var _ plugincaps.PurchasingReceivePort = NewPurchasingReceivePort()
@@ -116,7 +116,8 @@ type recordingReceiptTx struct {
 }
 
 func (tx *recordingReceiptTx) Exec(_ context.Context, _ string, args ...any) (pgconn.CommandTag, error) {
-	tx.quantity = args[0].(float64)
+	qtys := args[1].([]float64)
+	tx.quantity = qtys[0]
 	return pgconn.NewCommandTag("UPDATE 1"), nil
 }
 

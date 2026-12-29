@@ -6,8 +6,10 @@ import (
 	"time"
 
 	dbpkg "github.com/LinearBits/linear-erp/internal/platform/db"
+	"github.com/LinearBits/linear-erp/internal/platform/crud"
 	"github.com/LinearBits/linear-erp/internal/platform/logging"
 	"github.com/LinearBits/linear-erp/internal/platform/observability"
+	"github.com/LinearBits/linear-erp/internal/platform/rulehooks"
 )
 
 const documentPurgeBatchSize = 1000
@@ -68,6 +70,17 @@ func PurgeDeletedDocuments(ctx context.Context, db dbpkg.Pool, retentionDays int
 				slog.String("job_key", "retention"), logging.ErrorAttr(err))
 			observability.RecordBackgroundJobFailure("retention_files")
 			return err
+		}
+		settled := rulehooks.Settled(ctx)
+		for _, docID := range docIDs {
+			if pubErr := crud.PublishDeleted(settled, "DocumentVersion", docID, map[string]any{"document_id": docID}); pubErr != nil {
+				logging.InfraEvent(ctx, slog.LevelWarn, "job.retention.announce_document_version_failed",
+					slog.String("document_id", docID), logging.ErrorAttr(pubErr))
+			}
+			if pubErr := crud.PublishDeleted(settled, "Document", docID, map[string]any{"id": docID}); pubErr != nil {
+				logging.InfraEvent(ctx, slog.LevelWarn, "job.retention.announce_document_failed",
+					slog.String("document_id", docID), logging.ErrorAttr(pubErr))
+			}
 		}
 		total += tag.RowsAffected()
 		if len(docIDs) < documentPurgeBatchSize {

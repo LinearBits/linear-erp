@@ -11,6 +11,7 @@ import (
 	"github.com/LinearBits/linear-erp/internal/modules/finance/types" //nolint:depguard
 	"github.com/LinearBits/linear-erp/internal/platform/crud"
 	"github.com/LinearBits/linear-erp/internal/platform/db"
+	"github.com/LinearBits/linear-erp/internal/platform/rulehooks"
 	apperr "github.com/LinearBits/linear-erp/internal/platform/errors"
 	"github.com/LinearBits/linear-erp/internal/platform/localepack"
 	"github.com/LinearBits/linear-erp/internal/platform/observability"
@@ -98,6 +99,9 @@ func (s *DefaultService) loadChart(ctx context.Context, tenantID, companyID stri
 			}
 			if _, err := repo.Create(txCtx, "Account", row); err != nil {
 				return fmt.Errorf("create account %s: %w", code, err)
+			}
+			if err := crud.PublishCreated(rulehooks.Settled(txCtx), "Account", id, row); err != nil {
+				return fmt.Errorf("announce account %s: %w", code, err)
 			}
 			existing[code] = id
 			out.Created++

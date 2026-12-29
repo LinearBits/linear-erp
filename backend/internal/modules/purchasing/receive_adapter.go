@@ -12,9 +12,11 @@ import (
 	"github.com/LinearBits/linear-erp/internal/pkg/inventorysettings"
 	"github.com/LinearBits/linear-erp/internal/pkg/money"
 	"github.com/LinearBits/linear-erp/internal/pkg/validate"
+	"github.com/LinearBits/linear-erp/internal/platform/crud"
 	"github.com/LinearBits/linear-erp/internal/platform/db"
 	apperr "github.com/LinearBits/linear-erp/internal/platform/errors"
 	"github.com/LinearBits/linear-erp/internal/platform/plugincaps"
+	"github.com/LinearBits/linear-erp/internal/platform/rulehooks"
 )
 
 // lockPurchaseOrderSQL locks the purchase order header a receipt posts against.
@@ -37,15 +39,17 @@ const lockPurchaseOrderLinesSQL = `SELECT id, COALESCE(product_id, ''), COALESCE
 		ORDER BY created_at, id
 		FOR UPDATE`
 
-const applyPurchaseOrderLineSQL = `UPDATE purchase_order_items
-			SET received_quantity = COALESCE(received_quantity, 0) + $1::numeric, updated_at = NOW()
-		WHERE id = $2 AND purchase_order_id = $3 AND tenant_id::text = $4 AND company_id = $5 AND deleted_at IS NULL
-				AND $1::numeric > 0 AND COALESCE(received_quantity, 0) + $1::numeric <= quantity * (1 + $6::numeric / 100)`
+const applyPurchaseOrderLineSQL = `UPDATE purchase_order_items poi
+			SET received_quantity = COALESCE(poi.received_quantity, 0) + v.qty, updated_at = NOW()
+		FROM unnest($1::text[], $2::numeric[]) AS v(id, qty)
+		WHERE poi.id = v.id AND poi.purchase_order_id = $3 AND poi.tenant_id::text = $4 AND poi.company_id = $5 AND poi.deleted_at IS NULL
+				AND v.qty > 0 AND COALESCE(poi.received_quantity, 0) + v.qty <= poi.quantity * (1 + $6::numeric / 100)`
 
-const returnPurchaseOrderLineSQL = `UPDATE purchase_order_items
-			SET received_quantity = COALESCE(received_quantity, 0) - $1::numeric, updated_at = NOW()
-		WHERE id = $2 AND purchase_order_id = $3 AND tenant_id::text = $4 AND company_id = $5 AND deleted_at IS NULL
-				AND $1::numeric > 0 AND COALESCE(received_quantity, 0) >= $1::numeric`
+const returnPurchaseOrderLineSQL = `UPDATE purchase_order_items poi
+			SET received_quantity = COALESCE(poi.received_quantity, 0) - v.qty, updated_at = NOW()
+		FROM unnest($1::text[], $2::numeric[]) AS v(id, qty)
+		WHERE poi.id = v.id AND poi.purchase_order_id = $3 AND poi.tenant_id::text = $4 AND poi.company_id = $5 AND poi.deleted_at IS NULL
+				AND v.qty > 0 AND COALESCE(poi.received_quantity, 0) >= v.qty`
 
 const applyPurchaseOrderStatusSQL = `UPDATE purchase_orders po
 		SET status = CASE WHEN open.has_open THEN 'partially_received' ELSE 'received' END,
@@ -174,14 +178,18 @@ func (p *purchasingReceivePort) ApplyPurchaseOrderReceipt(ctx context.Context, t
 	if err != nil {
 		return "", err
 	}
+	lineIDs := make([]string, 0, len(storable))
+	qtys := make([]float64, 0, len(storable))
 	for lineID, qty := range storable {
-		tag, err := q.Exec(ctx, applyPurchaseOrderLineSQL, qty, lineID, purchaseOrderID, tenantID, companyID, overReceiptPct)
-		if err != nil {
-			return "", fmt.Errorf("update purchase order line: %w", err)
-		}
-		if tag.RowsAffected() != 1 {
-			return "", apperr.Conflict("received quantity exceeds what the purchase order line has open (with the over-receipt allowance)")
-		}
+		lineIDs = append(lineIDs, lineID)
+		qtys = append(qtys, qty)
+	}
+	tag, err := q.Exec(ctx, applyPurchaseOrderLineSQL, lineIDs, qtys, purchaseOrderID, tenantID, companyID, overReceiptPct)
+	if err != nil {
+		return "", fmt.Errorf("update purchase order lines: %w", err)
+	}
+	if tag.RowsAffected() != int64(len(lineIDs)) {
+		return "", apperr.Conflict("received quantity exceeds what the purchase order line has open (with the over-receipt allowance)")
 	}
 	var status string
 	err = q.QueryRow(ctx, applyPurchaseOrderStatusSQL, purchaseOrderID, tenantID, companyID).Scan(&status)
@@ -190,6 +198,11 @@ func (p *purchasingReceivePort) ApplyPurchaseOrderReceipt(ctx context.Context, t
 	}
 	if err != nil {
 		return "", fmt.Errorf("update purchase order receipt status: %w", err)
+	}
+	if err := crud.PublishStatusChange(rulehooks.Settled(ctx), "PurchaseOrder", purchaseOrderID, nil, map[string]any{
+		"id": purchaseOrderID, "tenant_id": tenantID, "company_id": companyID, "status": status,
+	}); err != nil {
+		return "", fmt.Errorf("announce purchase order receipt: %w", err)
 	}
 	return status, nil
 }
@@ -202,18 +215,22 @@ func (p *purchasingReceivePort) ReturnPurchaseOrderReceipt(ctx context.Context, 
 	if err != nil {
 		return "", err
 	}
+	lineIDs := make([]string, 0, len(returned))
+	qtys := make([]float64, 0, len(returned))
 	for lineID, qty := range returned {
 		qty = money.Round(qty, money.MaxDecimals)
 		if strings.TrimSpace(lineID) == "" || qty <= 0 || !validate.NumericFitsScale(qty, 10, 4) {
 			return "", apperr.Validation("returned quantity must be positive, have at most four decimal places, and fit numeric(14,4)")
 		}
-		tag, err := q.Exec(ctx, returnPurchaseOrderLineSQL, qty, lineID, purchaseOrderID, tenantID, companyID)
-		if err != nil {
-			return "", fmt.Errorf("update purchase order line: %w", err)
-		}
-		if tag.RowsAffected() != 1 {
-			return "", apperr.Conflict("returned quantity exceeds what the purchase order line has received")
-		}
+		lineIDs = append(lineIDs, lineID)
+		qtys = append(qtys, qty)
+	}
+	tag, err := q.Exec(ctx, returnPurchaseOrderLineSQL, lineIDs, qtys, purchaseOrderID, tenantID, companyID)
+	if err != nil {
+		return "", fmt.Errorf("update purchase order lines: %w", err)
+	}
+	if tag.RowsAffected() != int64(len(lineIDs)) {
+		return "", apperr.Conflict("returned quantity exceeds what the purchase order line has received")
 	}
 	var status string
 	err = q.QueryRow(ctx, applyPurchaseOrderStatusSQL, purchaseOrderID, tenantID, companyID).Scan(&status)
@@ -222,6 +239,11 @@ func (p *purchasingReceivePort) ReturnPurchaseOrderReceipt(ctx context.Context, 
 	}
 	if err != nil {
 		return "", fmt.Errorf("update purchase order receipt status: %w", err)
+	}
+	if err := crud.PublishStatusChange(rulehooks.Settled(ctx), "PurchaseOrder", purchaseOrderID, nil, map[string]any{
+		"id": purchaseOrderID, "tenant_id": tenantID, "company_id": companyID, "status": status,
+	}); err != nil {
+		return "", fmt.Errorf("announce purchase order return: %w", err)
 	}
 	return status, nil
 }

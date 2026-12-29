@@ -80,6 +80,7 @@ func TestAnnounceRole(t *testing.T) {
 func TestEveryRoleChangeIsAnnounced(t *testing.T) {
 	cashier, warehouses := "cashier", []string{"w1"}
 	tillMoved := announcement{"entity.updated", "Employee", "e1", events.RecordUpdated, ""}
+	defaultCompanySet := announcement{"entity.updated", "User", "mona", events.RecordUpdated, ""}
 	given := announcement{"entity.created", "UserRole", "", events.RecordCreated, "active"}
 	replaced := announcement{"entity.created", "UserRole", "r1", events.RecordCreated, "active"}
 	ended := announcement{"entity.status_changed", "UserRole", "r1", events.RecordUpdated, "revoked"}
@@ -90,7 +91,7 @@ func TestEveryRoleChangeIsAnnounced(t *testing.T) {
 		"given": {func(ctx context.Context, s *Service) error {
 			_, err := s.AssignUserRole(ctx, authtypes.AssignUserRoleRequest{UserID: "mona", RoleType: cashier, CompanyID: "c1"})
 			return err
-		}, []announcement{given}},
+		}, []announcement{defaultCompanySet, given}},
 		"given with the account": {func(ctx context.Context, s *Service) error {
 			return s.EnsureUserRole(ctx, "samir", cashier, "t1", "c1")
 		}, []announcement{given}},
@@ -103,11 +104,11 @@ func TestEveryRoleChangeIsAnnounced(t *testing.T) {
 		"changed": {func(ctx context.Context, s *Service) error {
 			_, err := s.UpdateUserRoleAssignment(ctx, authtypes.UpdateUserRoleAssignmentRequest{AssignmentID: "r1", RoleType: &cashier})
 			return err
-		}, []announcement{replaced, tillMoved}},
+		}, []announcement{defaultCompanySet, replaced, tillMoved}},
 		"kept to one branch": {func(ctx context.Context, s *Service) error {
 			_, err := s.UpdateUserRoleAssignment(ctx, authtypes.UpdateUserRoleAssignmentRequest{AssignmentID: "r1", WarehouseIDs: &warehouses})
 			return err
-		}, []announcement{{"entity.updated", "UserRole", "r1", events.RecordUpdated, ""}}},
+		}, []announcement{defaultCompanySet, {"entity.updated", "UserRole", "r1", events.RecordUpdated, ""}}},
 		"ended": {func(ctx context.Context, s *Service) error {
 			_, err := s.RevokeUserRole(ctx, authtypes.RevokeUserRoleRequest{AssignmentID: "r1"})
 			return err

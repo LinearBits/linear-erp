@@ -21,6 +21,7 @@ import (
 	"github.com/LinearBits/linear-erp/internal/platform/logicinvoke"
 	"github.com/LinearBits/linear-erp/internal/platform/observability"
 	"github.com/LinearBits/linear-erp/internal/platform/plugincaps"
+	"github.com/LinearBits/linear-erp/internal/platform/rulehooks"
 	"github.com/LinearBits/linear-erp/internal/platform/tenant"
 )
 
@@ -193,8 +194,12 @@ func (s *DefaultService) ProcessInvoiceAccounting(
 			}
 		}
 		if fx.Foreign {
-			if _, err := s.invoices.Repo().Update(txCtx, "Invoice", invoiceID, map[string]any{"exchange_rate": fx.Rate}); err != nil {
+			ratePatch := map[string]any{"exchange_rate": fx.Rate}
+			if _, err := s.invoices.Repo().Update(txCtx, "Invoice", invoiceID, ratePatch); err != nil {
 				return fmt.Errorf("record invoice exchange rate: %w", err)
+			}
+			if err := crud.PublishUpdated(rulehooks.Settled(txCtx), "Invoice", invoiceID, invoiceRaw, ratePatch); err != nil {
+				return fmt.Errorf("announce invoice exchange rate: %w", err)
 			}
 		}
 

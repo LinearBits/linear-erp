@@ -9,8 +9,10 @@ import (
 	"github.com/google/uuid"
 
 	"github.com/LinearBits/linear-erp/internal/pkg/conv"
+	"github.com/LinearBits/linear-erp/internal/platform/crud"
 	apperr "github.com/LinearBits/linear-erp/internal/platform/errors"
 	"github.com/LinearBits/linear-erp/internal/platform/plugincaps"
+	"github.com/LinearBits/linear-erp/internal/platform/rulehooks"
 )
 
 const salePromotionClaimEntity = "SalePromotionClaim"
@@ -82,10 +84,13 @@ func claimSalePromotionUse(
 	if _, err := createRecord(ctx, repo, salePromotionClaimEntity, claim); err != nil {
 		return err
 	}
-	_, err = repo.Update(ctx, "Promotion", promotionID, map[string]any{
+	patch := map[string]any{
 		"current_uses": promo.CurrentUses + 1,
-	})
-	return err
+	}
+	if _, err = repo.Update(ctx, "Promotion", promotionID, patch); err != nil {
+		return err
+	}
+	return crud.PublishUpdated(rulehooks.Settled(ctx), "Promotion", promotionID, nil, patch)
 }
 
 func countCustomerPromotionUses(ctx context.Context, repo plugincaps.CRUDPort, tenantID, companyID, customerID, promotionID string) (int64, error) {

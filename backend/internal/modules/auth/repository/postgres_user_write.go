@@ -12,6 +12,8 @@ import (
 
 	"github.com/jackc/pgx/v5/pgtype"
 
+	"github.com/LinearBits/linear-erp/internal/platform/crud"
+	"github.com/LinearBits/linear-erp/internal/platform/rulehooks"
 	"github.com/LinearBits/linear-erp/internal/platform/tenant"
 )
 
@@ -257,7 +259,9 @@ func (r *postgresUserRepository) Upsert(ctx context.Context, u *types.User) erro
 	if err != nil {
 		return fmt.Errorf("upsert user: %w", err)
 	}
-	return nil
+	return crud.PublishCreated(rulehooks.Settled(ctx), "User", u.ID, map[string]any{
+		"id": u.ID, "tenant_id": u.TenantID, "email": u.Email, "full_name": u.FullName, "status": u.Status,
+	})
 }
 
 // UpdateMeProfile updates display name and onboarding flags (for PATCH /auth/me).
@@ -292,7 +296,9 @@ func (r *postgresUserRepository) UpdateMeProfile(
 	if err != nil {
 		return fmt.Errorf("update user profile: %w", err)
 	}
-	return nil
+	return crud.PublishUpdated(rulehooks.Settled(ctx), "User", userID, nil, map[string]any{
+		"id": userID, "full_name": displayName,
+	})
 }
 
 // UpdateLastLogin stamps the sign-in time of the user who just authenticated.

@@ -23,6 +23,7 @@ import (
 	apperr "github.com/LinearBits/linear-erp/internal/platform/errors"
 	"github.com/LinearBits/linear-erp/internal/platform/logging"
 	"github.com/LinearBits/linear-erp/internal/platform/observability"
+	"github.com/LinearBits/linear-erp/internal/platform/rulehooks"
 	"github.com/LinearBits/linear-erp/internal/platform/tenant"
 )
 
@@ -181,15 +182,23 @@ func (s *DefaultService) ProcessPaymentAccounting(
 			}
 		}
 		if fx.Foreign {
-			if _, err := s.payments.Repo().Update(txCtx, "Payment", paymentID, map[string]any{"exchange_rate": fx.Rate}); err != nil {
+			ratePatch := map[string]any{"exchange_rate": fx.Rate}
+			if _, err := s.payments.Repo().Update(txCtx, "Payment", paymentID, ratePatch); err != nil {
 				return fmt.Errorf("record payment exchange rate: %w", err)
+			}
+			if err := crud.PublishUpdated(rulehooks.Settled(txCtx), "Payment", paymentID, nil, ratePatch); err != nil {
+				return fmt.Errorf("announce payment exchange rate: %w", err)
 			}
 		}
 		if payment.PaidAt == nil || payment.PaidAt.IsZero() {
 			// Paid the day it is journaled: open items and the payments list
 			// date a payment by paid_at.
-			if _, err := s.payments.Repo().Update(txCtx, "Payment", paymentID, map[string]any{"paid_at": postingDate}); err != nil {
+			paidPatch := map[string]any{"paid_at": postingDate}
+			if _, err := s.payments.Repo().Update(txCtx, "Payment", paymentID, paidPatch); err != nil {
 				return fmt.Errorf("record payment date: %w", err)
+			}
+			if err := crud.PublishUpdated(rulehooks.Settled(txCtx), "Payment", paymentID, nil, paidPatch); err != nil {
+				return fmt.Errorf("announce payment date: %w", err)
 			}
 		}
 
@@ -420,6 +429,9 @@ func (s *DefaultService) lockPaymentInvoice(
 		}
 		if _, err := s.payments.Repo().Update(txCtx, "Payment", payment.ID, patch); err != nil {
 			return nil, fmt.Errorf("record payment party: %w", err)
+		}
+		if err := crud.PublishUpdated(rulehooks.Settled(txCtx), "Payment", payment.ID, nil, patch); err != nil {
+			return nil, fmt.Errorf("announce payment party: %w", err)
 		}
 		payment.CustomerID, payment.SupplierID = customerID, supplierID
 	}

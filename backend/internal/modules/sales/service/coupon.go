@@ -15,6 +15,7 @@ import (
 	apperr "github.com/LinearBits/linear-erp/internal/platform/errors"
 	"github.com/LinearBits/linear-erp/internal/platform/logging"
 	"github.com/LinearBits/linear-erp/internal/platform/plugincaps"
+	"github.com/LinearBits/linear-erp/internal/platform/rulehooks"
 )
 
 const couponRedemptionEntity = "CouponRedemption"
@@ -165,13 +166,14 @@ func redeemLockedCoupon(
 	if _, err := createRecord(ctx, repo, couponRedemptionEntity, redemption); err != nil {
 		return logging.LogInfraErrorAndReturn(ctx, "sales.coupon.redemption_create_failed", "sales.coupon", "redeem", err)
 	}
-	if _, err := repo.Update(ctx, "Coupon", couponID, map[string]any{
+	patch := map[string]any{
 		"current_uses": currentUses + 1,
 		"updated_at":   time.Now(),
-	}); err != nil {
+	}
+	if _, err := repo.Update(ctx, "Coupon", couponID, patch); err != nil {
 		return logging.LogInfraErrorAndReturn(ctx, "sales.coupon.update_failed", "sales.coupon", "redeem", err)
 	}
-	return nil
+	return crud.PublishUpdated(rulehooks.Settled(ctx), "Coupon", couponID, coupon, patch)
 }
 
 // checkCouponCustomerLimit applies the coupon's max_uses_per_customer (unset

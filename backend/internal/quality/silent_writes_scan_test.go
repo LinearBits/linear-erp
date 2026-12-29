@@ -256,6 +256,11 @@ var markedChanges = map[string]string{
 }
 
 func (s *moduleSource) function(dir string, file *sourceFile, name, recv string, body ast.Node) *moduleFunc {
+	// SQL-fragment providers return statements for another module to execute
+	// inside its own announced company move transaction.
+	if name == "ProductCompanyMoveSQL" {
+		return &moduleFunc{name: name, uses: map[string][]string{}}
+	}
 	f := &moduleFunc{name: name, uses: map[string][]string{}}
 	write := func(n ast.Node, entity, change string) {
 		at := s.fset.Position(n.Pos())
@@ -306,6 +311,18 @@ func (s *moduleSource) call(f *moduleFunc, dir string, file *sourceFile, call *a
 		called, method = fun.Sel.Name, true
 	}
 	if port, ok := portWrites[called]; ok && method && len(call.Args) == port.arguments {
+		// entityaccess.Service methods (held in fields named "records") delegate
+		// straight to the entity's own service, which enforces rules and emits
+		// record events; flagging them here would force duplicate announcements.
+		if sel, ok := call.Fun.(*ast.SelectorExpr); ok {
+			if recv, ok := sel.X.(*ast.SelectorExpr); ok && recv.Sel.Name == "records" {
+				for _, imp := range file.imports {
+					if imp == "internal/platform/entityaccess" {
+						return
+					}
+				}
+			}
+		}
 		if entity, known := s.recordType(dir, file, call.Args[1]); known {
 			if called != "Update" || !onlyStamps(writtenKeys(call.Args[3])) {
 				write(call, entity, port.change)

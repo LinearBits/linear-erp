@@ -206,6 +206,9 @@ func (s *DefaultService) postOpeningDocument(ctx context.Context, resolved tenan
 	if _, err := s.invoices.Repo().Create(ctx, "Invoice", row); err != nil {
 		return fmt.Errorf("save: %w", err)
 	}
+	if err := crud.PublishCreated(rulehooks.Settled(ctx), "Invoice", id, row); err != nil {
+		return fmt.Errorf("announce opening document %s: %w", doc.Number, err)
+	}
 
 	number := conv.AsString(row["invoice_number"])
 	entry.Amount, entry.Notes = doc.base, "Opening balance of "+doc.Number
@@ -300,8 +303,12 @@ func (s *DefaultService) reverseOpeningBalance(ctx context.Context, resolved ten
 		if invoiceStatusPostable(lowerStatus(doc["status"])) {
 			patch["status"], patch["voided_at"], patch["voided_by_id"], patch["void_reason"] = "voided", now, actor, reason
 		}
-		if _, err := s.invoices.Repo().Update(ctx, "Invoice", crud.Stringify(doc["id"]), patch); err != nil {
+		docID := crud.Stringify(doc["id"])
+		if _, err := s.invoices.Repo().Update(ctx, "Invoice", docID, patch); err != nil {
 			return fmt.Errorf("remove opening document %s: %w", openingInvoiceNumber(doc), err)
+		}
+		if err := crud.PublishStatusChange(rulehooks.Settled(ctx), "Invoice", docID, doc, patch); err != nil {
+			return fmt.Errorf("announce removed opening document %s: %w", openingInvoiceNumber(doc), err)
 		}
 	}
 	patch := map[string]any{"status": "reversed", "reversed_at": now, "reversed_by_id": actor, "reverse_reason": reason}

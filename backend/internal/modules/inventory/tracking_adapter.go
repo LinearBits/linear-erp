@@ -20,11 +20,13 @@ const existingSerialsSQL = `SELECT serial FROM serial_numbers
 		WHERE tenant_id::text = $1 AND company_id = $2 AND serial = ANY($3) AND deleted_at IS NULL
 		ORDER BY serial`
 
-const insertSerialSQL = `INSERT INTO serial_numbers (
+const insertSerialsBatchSQL = `INSERT INTO serial_numbers (
 					id, tenant_id, company_id, product_id, product_variant_id, warehouse_id, serial, status,
 					purchase_order_id, notes, raw_payload, created_by_id
-				) VALUES (gen_random_uuid()::text, $1::uuid, $2, $3, NULLIF($4, ''), $5, $6, 'available',
-					NULLIF($7, ''), $8, jsonb_build_object('goods_receipt_id', $9::text), NULLIF($10, ''))
+				)
+				SELECT gen_random_uuid()::text, $1::uuid, $2, v.product_id, NULLIF(v.variant_id, ''), v.warehouse_id, v.serial, 'available',
+					NULLIF($3, ''), $4, jsonb_build_object('goods_receipt_id', $5::text), NULLIF($6, '')
+				FROM unnest($7::text[], $8::text[], $9::text[], $10::text[]) AS v(product_id, variant_id, warehouse_id, serial)
 				RETURNING to_jsonb(serial_numbers)`
 
 type inventoryTrackingPort struct {
@@ -106,22 +108,53 @@ func (p *inventoryTrackingPort) RecordTracking(ctx context.Context, tenantID, co
 	}
 	q := p.q(ctx)
 	note := "Goods receipt " + head.Number
+	var productIDs, variantIDs, warehouseIDs, serials []string
 	for _, l := range lines {
 		for _, sn := range l.SerialNumbers {
-			var serial map[string]any
-			if err := q.QueryRow(ctx, insertSerialSQL,
-				tenantID, companyID, l.ProductID, l.VariantID, l.WarehouseID, sn,
-				head.PurchaseOrderID, note, head.ID, userID).Scan(&serial); err != nil {
-				var pgErr *pgconn.PgError
-				if errors.As(err, &pgErr) && pgErr.Code == "23505" {
-					return apperr.Conflict("serial number " + sn + " is already registered")
-				}
-				return fmt.Errorf("register serial number: %w", err)
+			productIDs = append(productIDs, l.ProductID)
+			variantIDs = append(variantIDs, l.VariantID)
+			warehouseIDs = append(warehouseIDs, l.WarehouseID)
+			serials = append(serials, sn)
+		}
+	}
+	if len(serials) == 0 {
+		return nil
+	}
+	rows, err := q.Query(ctx, insertSerialsBatchSQL,
+		tenantID, companyID, head.PurchaseOrderID, note, head.ID, userID,
+		productIDs, variantIDs, warehouseIDs, serials)
+	if err != nil {
+		var pgErr *pgconn.PgError
+		if errors.As(err, &pgErr) && pgErr.Code == "23505" {
+			return apperr.Conflict("one or more serial numbers are already registered")
+		}
+		return fmt.Errorf("register serial numbers: %w", err)
+	}
+	defer rows.Close()
+	var created []map[string]any
+	for rows.Next() {
+		var serial map[string]any
+		if err := rows.Scan(&serial); err != nil {
+			var pgErr *pgconn.PgError
+			if errors.As(err, &pgErr) && pgErr.Code == "23505" {
+				return apperr.Conflict("one or more serial numbers are already registered")
 			}
-			// The receipt was judged itself.
-			if err := crud.PublishCreated(rulehooks.Settled(ctx), "SerialNumber", conv.AsString(serial["id"]), serial); err != nil {
-				return err
-			}
+			return fmt.Errorf("read registered serial number: %w", err)
+		}
+		created = append(created, serial)
+	}
+	if err := rows.Err(); err != nil {
+		var pgErr *pgconn.PgError
+		if errors.As(err, &pgErr) && pgErr.Code == "23505" {
+			return apperr.Conflict("one or more serial numbers are already registered")
+		}
+		return fmt.Errorf("register serial numbers: %w", err)
+	}
+	// The receipt was judged itself.
+	settled := rulehooks.Settled(ctx)
+	for _, serial := range created {
+		if err := crud.PublishCreated(settled, "SerialNumber", conv.AsString(serial["id"]), serial); err != nil {
+			return err
 		}
 	}
 	return nil

@@ -18,6 +18,7 @@ import (
 	"github.com/LinearBits/linear-erp/internal/platform/observability"
 	"github.com/LinearBits/linear-erp/internal/platform/plugincaps"
 	"github.com/LinearBits/linear-erp/internal/platform/pluginkit"
+	"github.com/LinearBits/linear-erp/internal/platform/rulehooks"
 	"github.com/LinearBits/linear-erp/internal/platform/tenant"
 )
 
@@ -115,6 +116,11 @@ func (s *Service) TrainForecastModel(ctx context.Context, req ModelRef) (*TrainR
 			modelID, scope.TenantID, scope.CompanyID); err != nil {
 			return fmt.Errorf("delete previous forecast predictions: %w", err)
 		}
+		if err := crud.PublishDeleted(rulehooks.Settled(txCtx), forecastingtypes.EntityForecastPrediction, modelID, map[string]any{
+			"tenant_id": scope.TenantID, "company_id": scope.CompanyID, "model_id": modelID,
+		}); err != nil {
+			return fmt.Errorf("announce deleted forecast predictions: %w", err)
+		}
 		predictions := make([]map[string]any, 0, cfg.horizon)
 		for i, point := range proj.Points {
 			start := AddPeriods(current, cfg.period, i)
@@ -138,6 +144,9 @@ func (s *Service) TrainForecastModel(ctx context.Context, req ModelRef) (*TrainR
 			created, err := s.crud.Create(txCtx, forecastingtypes.EntityForecastPrediction, row)
 			if err != nil {
 				return fmt.Errorf("record forecast prediction: %w", err)
+			}
+			if err := crud.PublishCreated(rulehooks.Settled(txCtx), forecastingtypes.EntityForecastPrediction, conv.AsString(created["id"]), created); err != nil {
+				return fmt.Errorf("announce forecast prediction: %w", err)
 			}
 			predictions = append(predictions, created)
 		}

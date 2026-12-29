@@ -19,6 +19,7 @@ import (
 	"github.com/LinearBits/linear-erp/internal/platform/db"
 	apperr "github.com/LinearBits/linear-erp/internal/platform/errors"
 	"github.com/LinearBits/linear-erp/internal/platform/logging"
+	"github.com/LinearBits/linear-erp/internal/platform/rulehooks"
 	"github.com/LinearBits/linear-erp/internal/platform/tenant"
 )
 
@@ -51,8 +52,12 @@ func (s *DefaultService) refreshCustomerBalance(ctx context.Context, tenantID, c
 	if enforceCreditLimit && overLimit && rises {
 		return 0, apperr.Validation(fmt.Sprintf("The customer's balance would be %.*f, over their credit limit of %.*f. Take a payment first or raise the limit.", decimals, balance, decimals, limit))
 	}
-	if _, err := s.Repo().Update(ctx, "Customer", customerID, map[string]any{"account_balance": balance, "updated_at": time.Now()}); err != nil {
+	updated := map[string]any{"account_balance": balance, "updated_at": time.Now()}
+	if _, err := s.Repo().Update(ctx, "Customer", customerID, updated); err != nil {
 		return 0, fmt.Errorf("update customer balance: %w", err)
+	}
+	if err := crud.PublishUpdated(rulehooks.Settled(ctx), "Customer", customerID, rows[0], updated); err != nil {
+		return 0, fmt.Errorf("announce customer balance update: %w", err)
 	}
 	if overLimit && money.ToMinor(previous, decimals) <= money.ToMinor(limit, decimals) {
 		if err := events.PublishDomainEvent(ctx, s.deps.EventBus, s.deps.Outbox, events.CustomerCreditLimitExceeded, tenantID, companyID, customerID, "Customer", map[string]any{

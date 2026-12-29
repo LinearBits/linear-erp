@@ -9,8 +9,11 @@ import (
 	"fmt"
 
 	"github.com/LinearBits/linear-erp/internal/adapters/repository/postgres"
+	"github.com/LinearBits/linear-erp/internal/platform/crud"
 	"github.com/LinearBits/linear-erp/internal/platform/db"
 	"github.com/LinearBits/linear-erp/internal/platform/plugincaps"
+	"github.com/LinearBits/linear-erp/internal/platform/rulehooks"
+	"github.com/LinearBits/linear-erp/internal/platform/tenant"
 )
 
 // Port implements customers.signup and customers.loyalty_mirror over the
@@ -54,5 +57,9 @@ func (p *Port) MirrorLoyaltyBalance(ctx context.Context, b plugincaps.CustomerLo
 	); err != nil {
 		return fmt.Errorf("mirror loyalty points onto customer: %w", err)
 	}
-	return nil
+	wsCtx := tenant.WithScope(rulehooks.Settled(ctx), tenant.Scope{TenantID: b.TenantID, CompanyID: b.CompanyID})
+	return crud.PublishUpdated(wsCtx, "Customer", b.CustomerID, nil, map[string]any{
+		"id": b.CustomerID, "tenant_id": b.TenantID, "company_id": b.CompanyID,
+		"loyalty_points": b.TotalPoints, "total_points_earned": b.TotalEarned, "total_points_redeemed": b.TotalRedeemed,
+	})
 }
