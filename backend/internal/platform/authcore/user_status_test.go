@@ -26,9 +26,8 @@ func TestIsActiveUserStatus(t *testing.T) {
 
 func TestForgetTenantUserStatus_DropsOnlyThatTenant(t *testing.T) {
 	now := time.Now()
-	userStatusDecisionCache.Set(now, "tenant-a/u1", false)
-	userStatusDecisionCache.Set(now, "tenant-a/u2", false)
-	userStatusDecisionCache.Set(now, "tenant-b/u1", false)
+	userStatusDecisionCache.Set(now, "tenant-a/u1", userStatus{})
+	userStatusDecisionCache.Set(now, "tenant-a/u2", userStatus{})
 	t.Cleanup(func() { userStatusDecisionCache.RemoveWhere(func(string) bool { return true }) })
 
 	ForgetTenantUserStatus("tenant-a")

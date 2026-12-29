@@ -10,6 +10,7 @@ import (
 	"github.com/jackc/pgx/v5"
 
 	"github.com/LinearBits/linear-erp/internal/platform/audit"
+	platformauth "github.com/LinearBits/linear-erp/internal/platform/authcore"
 	apperr "github.com/LinearBits/linear-erp/internal/platform/errors"
 	"github.com/LinearBits/linear-erp/internal/platform/identity"
 	"github.com/LinearBits/linear-erp/internal/platform/logging"
@@ -116,6 +117,15 @@ func (s *Store) CheckSignIn(ctx context.Context, tenantID string, in SignIn, now
 	offered, applies := s.OfferedSignInMethods()
 	if !applies || tenantID == "" {
 		return time.Time{}, nil
+	}
+	expired, err := platformauth.HostSignInExpired(ctx, s.pool, in.UserID, tenantID, in.At)
+	if err != nil {
+		return time.Time{}, apperr.ServiceUnavailable("account status is unavailable")
+	}
+	if expired {
+		return time.Time{}, apperr.ForbiddenWithCode(apperr.ErrCodeSignInTooOld,
+			"Your account was reactivated. Sign in again to open this workspace.").
+			WithDetails(map[string]any{"sign_in_again": "age"})
 	}
 	settings, err := s.Get(ctx, tenantID)
 	if err != nil {

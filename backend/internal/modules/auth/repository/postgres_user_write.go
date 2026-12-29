@@ -143,7 +143,11 @@ func (r *postgresUserRepository) Update(ctx context.Context, u *types.User) erro
 func (r *postgresUserRepository) UpdateStatus(ctx context.Context, u *types.User) error {
 	u.UpdatedAt = time.Now()
 	args, where := userUpdateScope(ctx, u, []any{u.ID, u.Status, u.UpdatedAt})
-	if _, err := r.querier(ctx).Exec(ctx, `UPDATE workspace_members SET status=$2, updated_at=$3 WHERE `+where, args...); err != nil {
+	if _, err := r.querier(ctx).Exec(ctx, `UPDATE workspace_members
+		SET status=$2, updated_at=$3,
+		    host_sign_in_after=CASE WHEN status IS DISTINCT FROM $2 AND $2 = 'active'
+		        THEN clock_timestamp() ELSE host_sign_in_after END
+		WHERE `+where, args...); err != nil {
 		return fmt.Errorf("update user status: %w", err)
 	}
 	return nil
