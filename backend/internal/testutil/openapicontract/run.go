@@ -50,12 +50,23 @@ func (t *HandlerTransport) Execute(method, path string, body []byte) (int, []byt
 	if body != nil {
 		r = bytes.NewReader(body)
 	}
-	req := httptest.NewRequestWithContext(context.Background(), method, path, r)
+	ctx, cancel := context.WithCancel(context.Background())
+	defer cancel()
+	req := httptest.NewRequestWithContext(ctx, method, path, r)
 	if t.RemoteAddr != "" {
 		req.RemoteAddr = t.RemoteAddr
 	}
-	applyTransportHeaders(req.Header, t.Headers, path, body != nil)
+	if err := prepareRequest(req, t.Headers, body != nil); err != nil {
+		return 0, nil, err
+	}
 	rec := httptest.NewRecorder()
+	if isEventStream(path) {
+		t.Handler.ServeHTTP(streamRecorder{rec, cancel}, req)
+		if rec.Code == http.StatusOK {
+			return rec.Code, rec.Body.Bytes(), validateStream(rec.Header(), rec.Body.Bytes())
+		}
+		return rec.Code, rec.Body.Bytes(), nil
+	}
 	t.Handler.ServeHTTP(rec, req)
 	return rec.Code, rec.Body.Bytes(), nil
 }
@@ -84,14 +95,23 @@ func (t *HTTPTransport) Execute(method, path string, body []byte) (int, []byte, 
 	if err != nil {
 		return 0, nil, err
 	}
-	applyTransportHeaders(req.Header, t.Headers, path, body != nil)
+	if err := prepareRequest(req, t.Headers, body != nil); err != nil {
+		return 0, nil, err
+	}
 	resp, err := t.Client.Do(req)
 	if err != nil {
 		return 0, nil, err
 	}
 	defer resp.Body.Close()
-	raw, _ := io.ReadAll(resp.Body)
-	return resp.StatusCode, raw, nil
+	if isEventStream(path) && resp.StatusCode == http.StatusOK {
+		frame, err := readStreamFrame(resp.Body)
+		if err != nil {
+			return resp.StatusCode, nil, err
+		}
+		return resp.StatusCode, frame, validateStream(resp.Header, frame)
+	}
+	raw, err := io.ReadAll(resp.Body)
+	return resp.StatusCode, raw, err
 }
 
 // SkipFunc decides whether an operation should be skipped entirely (e.g. a
@@ -180,6 +200,12 @@ func (r *Runner) runOne(report *Report, op Operation) {
 			r.Registry.RecordCreatedID(op.EntityName, id)
 		}
 	}
+	if op.Method == http.MethodPost && op.PathTemplate == savedTemplatesPath && res.StatusCode == http.StatusOK {
+		r.Registry.RecordCreatedID("saved-template", extractCreatedID(res.Body))
+	}
+	if op.Method == http.MethodPost && op.PathTemplate == workflowPath && res.StatusCode == http.StatusCreated {
+		r.Registry.RecordCreatedID("workflow", extractCreatedID(res.Body))
+	}
 }
 
 // Result is the raw outcome of executing one Operation.
@@ -194,11 +220,21 @@ func (r *Runner) execute(op Operation) Result {
 	if op.Kind == KindFunction {
 		entityCtx = op.FunctionName
 	}
+	if op.PathTemplate == savedTemplatesPath+"/{id}" {
+		entityCtx = "saved-template"
+	}
+	if workflowFixtureStage(op) > 0 {
+		entityCtx = "workflow"
+	}
 	path := pathParamPattern.ReplaceAllStringFunc(op.PathTemplate, func(token string) string {
 		name := strings.TrimSuffix(strings.TrimPrefix(token, "{"), "}")
 		return r.Registry.ResolvePathParam(name, entityCtx)
 	})
-	path += SynthesizeQuery(op.Spec, r.Registry)
+	if op.PathTemplate == workflowTenantPath+"/dependencies" {
+		path += "?kind=entity&id=Task"
+	} else {
+		path += SynthesizeQuery(op.Spec, r.Registry)
+	}
 
 	body := ProbeRequestBody(op)
 	if body == nil && (op.Method == http.MethodPost || op.Method == http.MethodPatch || op.Method == http.MethodPut) {
@@ -282,6 +318,9 @@ func lifecycleOrder(op Operation, dependencyRanks map[string]int) lifecycleSortK
 		return lifecycleSortKey{kind: 1, key: op.FunctionName}
 	}
 	if op.Kind == KindOther {
+		if stage := workflowFixtureStage(op); stage > 0 {
+			return lifecycleSortKey{kind: 2, stage: stage, key: op.PathTemplate}
+		}
 		return lifecycleSortKey{kind: 2, key: op.PathTemplate}
 	}
 	key := normalizeEntityLookup(op.EntityName)

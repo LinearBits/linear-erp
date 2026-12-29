@@ -227,7 +227,7 @@ func collectionTotals(items []types.OpenItemRow, company *collectionCompany) []t
 // customer is written to once a day at each stage.
 func (s *DefaultService) SendCollectionNotice(ctx context.Context, req types.CollectionNoticeRequest) (*types.CollectionNotice, error) {
 	if s.deps.EmailSvc == nil || !s.deps.EmailSvc.Available() {
-		return nil, apperr.NotImplemented("Email delivery is not configured")
+		return nil, apperr.ServiceUnavailable("Email delivery is not configured")
 	}
 	company, err := s.collectionCompany(ctx, time.Now())
 	if err != nil {

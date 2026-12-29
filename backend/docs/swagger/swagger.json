@@ -5531,6 +5531,16 @@
                 }
               }
             }
+          },
+          "503": {
+            "description": "A required service, such as email delivery, is unavailable",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            }
           }
         }
       }
@@ -8415,6 +8425,16 @@
                 }
               }
             }
+          },
+          "429": {
+            "description": "Too many authentication requests. Retry after the rate limit resets.",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            }
           }
         }
       }
@@ -8467,6 +8487,16 @@
                 }
               }
             }
+          },
+          "429": {
+            "description": "Too many authentication requests. Retry after the rate limit resets.",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            }
           }
         }
       }
@@ -8502,6 +8532,16 @@
           },
           "401": {
             "description": "Invalid credentials",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Too many authentication requests. Retry after the rate limit resets.",
             "content": {
               "application/problem+json": {
                 "schema": {
@@ -8561,6 +8601,16 @@
                 }
               }
             }
+          },
+          "429": {
+            "description": "Too many authentication requests. Retry after the rate limit resets.",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            }
           }
         }
       }
@@ -8606,6 +8656,16 @@
           },
           "401": {
             "description": "Invalid credentials",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Too many authentication requests. Retry after the rate limit resets.",
             "content": {
               "application/problem+json": {
                 "schema": {
@@ -8784,6 +8844,16 @@
                 }
               }
             }
+          },
+          "429": {
+            "description": "Too many authentication requests. Retry after the rate limit resets.",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            }
           }
         }
       }
@@ -8819,6 +8889,16 @@
           },
           "401": {
             "description": "Invalid credentials",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Too many authentication requests. Retry after the rate limit resets.",
             "content": {
               "application/problem+json": {
                 "schema": {
@@ -11587,24 +11667,36 @@
           "content": {
             "application/json": {
               "schema": {
-                "$ref": "#/components/schemas/ModuleRequestBody"
-              }
-            }
-          }
-        },
-        "responses": {
-          "200": {
-            "description": "OK",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Envelope"
+                "type": "object",
+                "required": [
+                  "action"
+                ],
+                "properties": {
+                  "action": {
+                    "type": "string",
+                    "enum": [
+                      "in",
+                      "out"
+                    ]
+                  },
+                  "pin": {
+                    "type": "string"
+                  },
+                  "user_id": {
+                    "type": "string"
+                  },
+                  "badge_id": {
+                    "type": "string"
+                  }
                 }
               }
             }
           },
-          "201": {
-            "description": "Created",
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "OK",
             "content": {
               "application/json": {
                 "schema": {
@@ -11623,6 +11715,26 @@
               }
             }
           },
+          "403": {
+            "description": "The till cannot clock staff in this workspace",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Invalid action or PIN",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            }
+          },
           "503": {
             "description": "Module dependency unavailable",
             "content": {
@@ -11633,7 +11745,24 @@
               }
             }
           }
-        }
+        },
+        "parameters": [
+          {
+            "name": "lb_pos_device",
+            "in": "cookie",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "X-POS-Device-Fingerprint",
+            "in": "header",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ]
       }
     },
     "/api/v1/public/public-settings": {
@@ -13278,7 +13407,7 @@
           "Modules"
         ],
         "summary": "Modules REST endpoint",
-        "description": "Module REST route `/api/v1/templates/saved`.",
+        "description": "Save a private or company-shared form template. Supply its current version to update it.",
         "security": [
           {
             "bearerAuth": []
@@ -13288,7 +13417,47 @@
           "content": {
             "application/json": {
               "schema": {
-                "$ref": "#/components/schemas/TemplatePartialRequest"
+                "type": "object",
+                "required": [
+                  "surface_key",
+                  "title",
+                  "payload",
+                  "visibility"
+                ],
+                "properties": {
+                  "id": {
+                    "type": "string"
+                  },
+                  "surface_key": {
+                    "type": "string"
+                  },
+                  "title": {
+                    "type": "string",
+                    "maxLength": 120
+                  },
+                  "description": {
+                    "type": "string",
+                    "maxLength": 500
+                  },
+                  "category": {
+                    "type": "string",
+                    "maxLength": 80
+                  },
+                  "payload": {
+                    "type": "object",
+                    "additionalProperties": true
+                  },
+                  "visibility": {
+                    "type": "string",
+                    "enum": [
+                      "private",
+                      "company"
+                    ]
+                  },
+                  "expected_version": {
+                    "type": "integer"
+                  }
+                }
               }
             }
           },
@@ -13297,16 +13466,6 @@
         "responses": {
           "200": {
             "description": "OK",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Envelope"
-                }
-              }
-            }
-          },
-          "201": {
-            "description": "Created",
             "content": {
               "application/json": {
                 "schema": {
@@ -13336,7 +13495,7 @@
             }
           },
           "422": {
-            "description": "Template partial validation failed",
+            "description": "Invalid saved template",
             "content": {
               "application/problem+json": {
                 "schema": {
@@ -13374,7 +13533,59 @@
           "content": {
             "application/json": {
               "schema": {
-                "$ref": "#/components/schemas/TemplatePartialRequest"
+                "type": "object",
+                "required": [
+                  "items"
+                ],
+                "properties": {
+                  "items": {
+                    "type": "array",
+                    "maxItems": 100,
+                    "items": {
+                      "type": "object",
+                      "required": [
+                        "surface_key",
+                        "title",
+                        "payload",
+                        "visibility"
+                      ],
+                      "properties": {
+                        "id": {
+                          "type": "string"
+                        },
+                        "surface_key": {
+                          "type": "string"
+                        },
+                        "title": {
+                          "type": "string",
+                          "maxLength": 120
+                        },
+                        "description": {
+                          "type": "string",
+                          "maxLength": 500
+                        },
+                        "category": {
+                          "type": "string",
+                          "maxLength": 80
+                        },
+                        "payload": {
+                          "type": "object",
+                          "additionalProperties": true
+                        },
+                        "visibility": {
+                          "type": "string",
+                          "enum": [
+                            "private",
+                            "company"
+                          ]
+                        },
+                        "expected_version": {
+                          "type": "integer"
+                        }
+                      }
+                    }
+                  }
+                }
               }
             }
           },
@@ -13383,16 +13594,6 @@
         "responses": {
           "200": {
             "description": "OK",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Envelope"
-                }
-              }
-            }
-          },
-          "201": {
-            "description": "Created",
             "content": {
               "application/json": {
                 "schema": {
@@ -13422,7 +13623,7 @@
             }
           },
           "422": {
-            "description": "Template partial validation failed",
+            "description": "Invalid template import",
             "content": {
               "application/problem+json": {
                 "schema": {
@@ -13450,35 +13651,15 @@
           "Modules"
         ],
         "summary": "Modules REST endpoint",
-        "description": "Module REST route `/api/v1/templates/saved/{id}`.",
+        "description": "Delete a saved form template by its ID.",
         "security": [
           {
             "bearerAuth": []
           }
         ],
-        "requestBody": {
-          "content": {
-            "application/json": {
-              "schema": {
-                "$ref": "#/components/schemas/TemplatePartialRequest"
-              }
-            }
-          },
-          "required": true
-        },
         "responses": {
           "200": {
             "description": "OK",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Envelope"
-                }
-              }
-            }
-          },
-          "201": {
-            "description": "Created",
             "content": {
               "application/json": {
                 "schema": {
@@ -13507,8 +13688,8 @@
               }
             }
           },
-          "422": {
-            "description": "Template partial validation failed",
+          "404": {
+            "description": "The saved template does not exist or is not visible to this member",
             "content": {
               "application/problem+json": {
                 "schema": {
@@ -13527,7 +13708,17 @@
               }
             }
           }
-        }
+        },
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ]
       }
     },
     "/api/v1/templates/standard": {
@@ -16584,8 +16775,38 @@
                 }
               }
             }
+          },
+          "401": {
+            "description": "Authentication required",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "The tenant or permission does not match the request",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            }
           }
-        }
+        },
+        "parameters": [
+          {
+            "name": "tenantId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ]
       }
     },
     "/api/v1/workflow/tenants/{tenantId}/decision-tables": {
@@ -17036,8 +17257,71 @@
                 }
               }
             }
+          },
+          "400": {
+            "description": "A supported kind and ID are required",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Authentication required",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "The tenant or permission does not match the request",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            }
           }
-        }
+        },
+        "parameters": [
+          {
+            "name": "tenantId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "kind",
+            "in": "query",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "enum": [
+                "entity",
+                "rule",
+                "decision_table",
+                "edge_function",
+                "module"
+              ]
+            }
+          },
+          {
+            "name": "id",
+            "in": "query",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ]
       }
     },
     "/api/v1/workflow/tenants/{tenantId}/events/stream": {
@@ -17054,16 +17338,46 @@
         ],
         "responses": {
           "200": {
-            "description": "OK",
+            "description": "Server-sent events, starting with a connected comment",
             "content": {
-              "application/json": {
+              "text/event-stream": {
                 "schema": {
-                  "$ref": "#/components/schemas/Envelope"
+                  "type": "string"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Authentication required",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "The tenant or permission does not match the request",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
                 }
               }
             }
           }
-        }
+        },
+        "parameters": [
+          {
+            "name": "tenantId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ]
       }
     },
     "/api/v1/workflow/tenants/{tenantId}/executions": {
@@ -23588,15 +23902,8 @@
           }
         ],
         "responses": {
-          "200": {
-            "description": "OK",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Envelope"
-                }
-              }
-            }
+          "204": {
+            "description": "Workflow deleted"
           },
           "401": {
             "description": "Unauthorized",
@@ -23854,8 +24161,56 @@
                 }
               }
             }
+          },
+          "401": {
+            "description": "Authentication required",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "The tenant or permission does not match the request",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Workflow not found",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            }
           }
-        }
+        },
+        "parameters": [
+          {
+            "name": "tenantId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ]
       }
     },
     "/api/v1/workflow/tenants/{tenantId}/workflows/{id}/enabled": {
@@ -24260,6 +24615,102 @@
               "application/json": {
                 "schema": {
                   "$ref": "#/components/schemas/Envelope"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Invalid request body",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Authentication required",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "The tenant or permission does not match the request",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Workflow not found",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "The draft changed or has a pending revision",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "The workflow cannot be published",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            }
+          }
+        },
+        "parameters": [
+          {
+            "name": "tenantId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "version": {
+                    "type": "string",
+                    "format": "date-time"
+                  },
+                  "changeSummary": {
+                    "type": "string"
+                  }
                 }
               }
             }

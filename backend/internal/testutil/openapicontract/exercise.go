@@ -36,6 +36,12 @@ func ProbeRequestBody(op Operation) []byte {
 		return nil
 	case isBillingWebhookPath(op.PathTemplate):
 		return []byte(BillingWebhookProbeBody)
+	case op.PathTemplate == "/api/v1/public/pos/sessions/clock":
+		return []byte(`{"action":"in"}`)
+	case op.PathTemplate == savedTemplatesPath:
+		return []byte(`{"surface_key":"customers","title":"Contract probe","visibility":"private","payload":{"name":"Sample customer"}}`)
+	case op.PathTemplate == workflowPath:
+		return []byte(`{"name":"Contract probe","trigger":"manual","kind":"workflow","runtime":"worker","nodes":[{"id":"start","type":"receive-scheduled-trigger","name":"Start","position":{"x":0,"y":0},"inputs":[{"name":"scheduleExpression","value":"manual-execution"}],"data":{"_studioKind":"trigger"}}],"edges":[]}`)
 	case op.Kind == KindFunction && op.FunctionName == "deleteUser":
 		// An empty deleteUser payload intentionally defaults to the current actor.
 		// Target the guaranteed-missing probe UUID so the sweep cannot delete its

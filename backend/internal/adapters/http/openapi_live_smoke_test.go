@@ -29,11 +29,11 @@ func TestOpenAPILiveSmoke(t *testing.T) {
 
 	client := &http.Client{Timeout: liveSmokeTimeout}
 
-	token := liveLogin(t, client, baseURL)
+	login := liveLogin(t, client, baseURL)
 	authHeaders := map[string]string{
-		"Authorization": "Bearer " + token,
+		"Authorization": "Bearer " + login.AccessToken,
 		"Content-Type":  "application/json",
-		"X-Company-ID":  seed.DevNoorCompanyID(),
+		"X-Company-ID":  login.User.DefaultCompanyID,
 	}
 
 	liveGET(t, client, baseURL+"/api/v1/bootstrap/context", authHeaders, http.StatusOK)
@@ -71,14 +71,14 @@ func TestOpenAPILiveSmoke(t *testing.T) {
 	liveGET(
 		t,
 		client,
-		fmt.Sprintf("%s/api/v1/workflow/tenants/%s/workflows", baseURL, seed.DevTenantUUID()),
+		fmt.Sprintf("%s/api/v1/workflow/tenants/%s/workflows", baseURL, login.User.TenantID),
 		authHeaders,
 		http.StatusOK,
 	)
 	liveGET(
 		t,
 		client,
-		fmt.Sprintf("%s/api/v1/workflow/tenants/%s/canvas/templates", baseURL, seed.DevTenantUUID()),
+		fmt.Sprintf("%s/api/v1/workflow/tenants/%s/canvas/templates", baseURL, login.User.TenantID),
 		authHeaders,
 		http.StatusOK,
 	)
@@ -89,7 +89,15 @@ func TestOpenAPILiveSmoke(t *testing.T) {
 	}, http.StatusOK)
 }
 
-func liveLogin(t *testing.T, client *http.Client, baseURL string) string {
+type liveSession struct {
+	AccessToken string `json:"access_token"`
+	User        struct {
+		TenantID         string `json:"tenant_id"`
+		DefaultCompanyID string `json:"default_company_id"`
+	} `json:"user"`
+}
+
+func liveLogin(t *testing.T, client *http.Client, baseURL string) liveSession {
 	t.Helper()
 	password := strings.TrimSpace(os.Getenv("SEED_DEV_USER_PASSWORD"))
 	if password == "" {
@@ -125,21 +133,19 @@ func liveLogin(t *testing.T, client *http.Client, baseURL string) string {
 
 	raw, _ := io.ReadAll(resp.Body)
 	if resp.StatusCode != http.StatusOK {
-		t.Fatalf("login status=%d body=%s", resp.StatusCode, string(raw))
+		t.Fatalf("login status=%d", resp.StatusCode)
 	}
 
 	var envelope struct {
-		Data struct {
-			AccessToken string `json:"access_token"`
-		} `json:"data"`
+		Data liveSession `json:"data"`
 	}
 	if err := json.Unmarshal(raw, &envelope); err != nil {
-		t.Fatalf("decode login response: %v body=%s", err, string(raw))
+		t.Fatalf("decode login response: %v", err)
 	}
-	if envelope.Data.AccessToken == "" {
-		t.Fatalf("login response missing access_token body=%s", string(raw))
+	if envelope.Data.AccessToken == "" || envelope.Data.User.TenantID == "" || envelope.Data.User.DefaultCompanyID == "" {
+		t.Fatal("login response missing access token, tenant or default company")
 	}
-	return envelope.Data.AccessToken
+	return envelope.Data
 }
 
 func liveGET(t *testing.T, client *http.Client, url string, headers map[string]string, wantStatus int) {
