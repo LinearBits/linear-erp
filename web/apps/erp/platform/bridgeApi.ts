@@ -126,7 +126,7 @@ export function erpEmailGate(error: unknown): ErpEmailGate | null {
   if (code === 'email_required' || code === 'email_unverified') return code;
   const message = typeof error === 'string' ? error : error instanceof Error ? error.message : '';
   if (/email address is required/i.test(message)) return 'email_required';
-  if (/verify your email/i.test(message)) return 'email_unverified';
+  if (/verify your email|^account not activated$/i.test(message)) return 'email_unverified';
   return null;
 }
 

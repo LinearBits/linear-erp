@@ -55,7 +55,7 @@ afterEach(() => {
 });
 
 it('offers email confirmation and a retry before a new account can create a workspace', () => {
-  api.error = 'verify your email address before opening ERP workspaces';
+  api.error = 'account not activated';
   render(
     <MemoryRouter>
       <TenantOnboardingPage />
