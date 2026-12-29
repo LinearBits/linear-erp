@@ -92,6 +92,7 @@ export function HeatmapGrid({
                       {onSelectCell ? (
                         <button
                           type="button"
+                          tabIndex={0}
                           aria-label={ariaLabel}
                           title={ariaLabel}
                           onClick={() => onSelectCell(row.id, col, val)}
