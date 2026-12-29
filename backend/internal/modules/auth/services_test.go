@@ -28,6 +28,17 @@ import (
 	"github.com/LinearBits/linear-erp/internal/platform/tenant"
 )
 
+func TestServices_MFAConfirmationRequiresSetup(t *testing.T) {
+	user := &types.User{ID: "user-1", TenantID: "tenant-1"}
+	repo := &stubUserRepo{usersByID: map[string]*types.User{user.ID: user}}
+	svc := NewServices(testDeps(newStubEntityRepo(), repo, nil), repo)
+
+	_, err := svc.MFA.Confirm(context.Background(), user.ID, "123456")
+	if apperr.HTTPStatus(err) != http.StatusUnprocessableEntity {
+		t.Fatalf("confirm without setup should return a validation error, got %v", err)
+	}
+}
+
 func TestServices_Login(t *testing.T) {
 	ctx := context.Background()
 	hash, _ := bcrypt.GenerateFromPassword([]byte("pass123"), bcrypt.DefaultCost)
