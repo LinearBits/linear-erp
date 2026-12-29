@@ -1,0 +1,243 @@
+import { useEffect, useRef, useState, type KeyboardEvent, type ReactNode } from 'react';
+import { cn, useToast } from '@linearbits/sdk/ui';
+import {
+  isFieldEditable,
+  isRecordLocked,
+  type ErpEntityField,
+  type ErpEntitySurface,
+  type ErpRecord,
+} from '@erp/kit/entity';
+import { updateEntity } from '@erp-platform/api/client';
+import { undoableEdit } from '@erp/hooks/undoableEdit';
+import { useErpUndo } from '@erp/hooks/useErpUndo';
+import { errorText } from './useEntityTableParams';
+
+const INLINE_EDIT_TYPES = new Set(['text', 'number', 'money', 'email', 'phone', 'select', 'status', 'boolean']);
+
+export function canInlineEditField(
+  surface: ErpEntitySurface,
+  field: ErpEntityField,
+  record: ErpRecord,
+  mayEdit: boolean,
+  rowsHeld: boolean,
+): boolean {
+  if (!mayEdit || rowsHeld || record.archived === true) return false;
+  if (typeof record.id !== 'string' || !record.id) return false;
+  if (field.key === 'id' || field.readOnly) return false;
+  if (!INLINE_EDIT_TYPES.has(field.type)) return false;
+  if (isRecordLocked(surface, record)) return false;
+  return isFieldEditable(surface, field, record);
+}
+
+function initialDraft(field: ErpEntityField, value: unknown): string {
+  if (field.type === 'boolean') return value ? 'true' : 'false';
+  if (value === null || value === undefined) return '';
+  return String(value);
+}
+
+function parseDraft(field: ErpEntityField, draft: string): { ok: true; value: unknown } | { ok: false; error: string } {
+  if (field.type === 'boolean') return { ok: true, value: draft === 'true' };
+  if (field.type === 'number' || field.type === 'money') {
+    const trimmed = draft.trim();
+    if (trimmed === '') return { ok: true, value: field.required ? 0 : null };
+    const n = Number(trimmed);
+    if (!Number.isFinite(n)) return { ok: false, error: `${field.label} must be a valid number.` };
+    return { ok: true, value: n };
+  }
+  const trimmed = draft.trim();
+  if (field.required && trimmed === '') return { ok: false, error: `${field.label} is required.` };
+  return { ok: true, value: trimmed };
+}
+
+/**
+ * Spreadsheet-grade inline quick-edit wrapper for table cells.
+ * Single-click continues to open the record; double-click or pressing `e`/`F2`
+ * while focused opens an inline editor with optimistic version check (412),
+ * rule-refusal messaging, and undo toast.
+ */
+export function SpreadsheetCell({
+  surface,
+  field,
+  record,
+  mayEdit,
+  rowsHeld,
+  onSaved,
+  children,
+}: {
+  readonly surface: ErpEntitySurface;
+  readonly field: ErpEntityField;
+  readonly record: ErpRecord;
+  readonly mayEdit: boolean;
+  readonly rowsHeld: boolean;
+  readonly onSaved: () => void;
+  readonly children: ReactNode;
+}) {
+  const toast = useToast();
+  const { pushUndo, versions } = useErpUndo();
+  const editable = canInlineEditField(surface, field, record, mayEdit, rowsHeld);
+  const [editing, setEditing] = useState(false);
+  const [saving, setSaving] = useState(false);
+  const [draft, setDraft] = useState('');
+  const inputRef = useRef<HTMLInputElement | HTMLSelectElement | null>(null);
+
+  useEffect(() => {
+    if (editing) inputRef.current?.focus();
+  }, [editing]);
+
+  if (!editable) return <>{children}</>;
+
+  const start = () => {
+    setDraft(initialDraft(field, record[field.key]));
+    setEditing(true);
+  };
+
+  const cancel = () => {
+    if (!saving) setEditing(false);
+  };
+
+  const commit = async () => {
+    if (saving || typeof record.id !== 'string') return;
+    const parsed = parseDraft(field, draft);
+    if (!parsed.ok) {
+      toast.push(parsed.error, 'error');
+      return;
+    }
+    const previousValue = record[field.key];
+    if (Object.is(parsed.value, previousValue) || String(parsed.value ?? '') === String(previousValue ?? '')) {
+      setEditing(false);
+      return;
+    }
+    setSaving(true);
+    try {
+      const expected = typeof record['updated_at'] === 'string' ? record['updated_at'] : undefined;
+      const saved = await updateEntity(surface.entity, record.id, { [field.key]: parsed.value }, expected);
+      onSaved();
+      setEditing(false);
+      const label = `Updated ${field.label}`;
+      toast.push(label, 'success');
+      pushUndo({
+        label,
+        ...undoableEdit({
+          versions,
+          entity: surface.entity,
+          id: record.id,
+          edited: record,
+          saved,
+          before: { [field.key]: previousValue },
+          after: { [field.key]: parsed.value },
+          onWritten: onSaved,
+        }),
+      });
+    } catch (err) {
+      const status = (err as { status?: number } | null)?.status;
+      if (status === 412) {
+        toast.push('This record changed elsewhere. Reload and try again.', 'error');
+      } else {
+        toast.push(errorText(err, `Could not update ${field.label.toLowerCase()}.`), 'error');
+      }
+      setEditing(false);
+    } finally {
+      setSaving(false);
+    }
+  };
+
+  const onInputKeyDown = (event: KeyboardEvent<HTMLElement>) => {
+    event.stopPropagation();
+    if (event.key === 'Escape') {
+      event.preventDefault();
+      cancel();
+    } else if (event.key === 'Enter') {
+      event.preventDefault();
+      void commit();
+    }
+  };
+
+  if (editing) {
+    const controlCls =
+      'w-full min-w-[5rem] rounded-[var(--radius-sm)] border border-[var(--eh-line,var(--accent))] bg-panel px-1.5 py-0.5 text-sm text-ink focus:outline-none';
+    const fieldType: string = field.type;
+    if (fieldType === 'select' || fieldType === 'status') {
+      return (
+        <select
+          ref={(el) => {
+            inputRef.current = el;
+          }}
+          aria-label={`Edit ${field.label}`}
+          disabled={saving}
+          value={draft}
+          className={controlCls}
+          onClick={(e) => e.stopPropagation()}
+          onChange={(e) => setDraft(e.target.value)}
+          onBlur={() => void commit()}
+          onKeyDown={onInputKeyDown}
+        >
+          {(field.options ?? [])
+            .filter((o) => o.selectable !== false || o.value === draft)
+            .map((opt) => (
+              <option key={opt.value} value={opt.value}>
+                {opt.label}
+              </option>
+            ))}
+        </select>
+      );
+    }
+    if (field.type === 'boolean') {
+      return (
+        <select
+          ref={(el) => {
+            inputRef.current = el;
+          }}
+          aria-label={`Edit ${field.label}`}
+          disabled={saving}
+          value={draft}
+          className={controlCls}
+          onClick={(e) => e.stopPropagation()}
+          onChange={(e) => setDraft(e.target.value)}
+          onBlur={() => void commit()}
+          onKeyDown={onInputKeyDown}
+        >
+          <option value="true">Yes</option>
+          <option value="false">No</option>
+        </select>
+      );
+    }
+    return (
+      <input
+        ref={(el) => {
+          inputRef.current = el;
+        }}
+        type={field.type === 'number' || field.type === 'money' ? 'number' : 'text'}
+        step={field.type === 'money' || field.type === 'number' ? 'any' : undefined}
+        aria-label={`Edit ${field.label}`}
+        disabled={saving}
+        value={draft}
+        className={cn(controlCls, (field.type === 'number' || field.type === 'money') && 'text-right tabular-nums')}
+        onClick={(e) => e.stopPropagation()}
+        onChange={(e) => setDraft(e.target.value)}
+        onBlur={() => void commit()}
+        onKeyDown={onInputKeyDown}
+      />
+    );
+  }
+
+  return (
+    <span
+      data-inline-editable={field.key}
+      title="Double-click or press E to edit"
+      onDoubleClick={(event) => {
+        event.stopPropagation();
+        start();
+      }}
+      onKeyDown={(event) => {
+        if (event.key === 'F2' || (event.key.toLowerCase() === 'e' && !event.metaKey && !event.ctrlKey && !event.altKey)) {
+          event.preventDefault();
+          event.stopPropagation();
+          start();
+        }
+      }}
+      className="inline-block max-w-full cursor-text rounded-[2px] hover:outline hover:outline-1 hover:outline-dashed hover:outline-edge2"
+    >
+      {children}
+    </span>
+  );
+}

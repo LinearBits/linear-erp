@@ -56,6 +56,9 @@ func init() {
 		if files, err := storage.ForConfig(deps.Config); err == nil {
 			options = append(options, aiservice.WithFiles(files))
 		}
+		if deps.DB != nil {
+			options = append(options, aiservice.WithPredictions(aiservice.NewPredictionReader(deps.DB)))
+		}
 		// "Today" in a prompt is the company's day, as in the ERP's reports.
 		options = append(options, aiservice.WithCompanyZone(func(ctx context.Context) *time.Location {
 			companyID := strings.TrimSpace(tenant.FromContext(ctx).CompanyID)
@@ -100,6 +103,9 @@ func (m *AIModule) RegisterRoutes(r any) {
 		}
 		if bills, ok := m.svc.(types.BillReader); ok {
 			routes.WithBills(bills)
+		}
+		if m.deps.DB != nil {
+			routes.WithPredictions(aiservice.NewPredictionReader(m.deps.DB))
 		}
 		routes.Mount(r)
 	})

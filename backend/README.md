@@ -31,7 +31,7 @@ The Go module `github.com/LinearBits/linear-erp`. The LinearBits host links it i
 | `load-tests/` | A [k6](https://k6.io/) smoke test for a standalone server |
 | `scripts/` | Helper scripts for running a command in each module and for listing silent returns |
 
-Migrations are not here. They live in the host, in `../linear-bits/backend/db/migrations`.
+ERP database migrations live in `db/migrations/erp/` (composed with the host's core migrations in `../linear-bits/backend/db/migrations`).
 
 Data from the add-ons is embedded in `internal/platform/localepack/egypt.json` and `internal/platform/industrypacks/packs.json`. Change the [add-on](../addons/README.md), not these files.
 

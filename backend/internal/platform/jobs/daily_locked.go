@@ -197,7 +197,9 @@ func (d *dailyJob) look(ctx context.Context, manual bool) {
 	d.resume = now.Add(dailyLookInterval)
 	slot := latestDailyRun(now, d.at)
 	if d.ledger == nil {
-		_ = d.runJob(ctx)
+		if err := d.runJob(ctx); err != nil {
+			recordJobLockFailure(ctx, d.key, err, nil)
+		}
 		d.resume = slot.AddDate(0, 0, 1)
 		return
 	}

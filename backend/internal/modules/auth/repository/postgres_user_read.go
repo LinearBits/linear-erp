@@ -14,8 +14,10 @@ import (
 
 	"github.com/LinearBits/linear-erp/internal/adapters/repository/postgres"
 	"github.com/LinearBits/linear-erp/internal/pkg/conv"
+	"github.com/LinearBits/linear-erp/internal/platform/crud"
 	apperr "github.com/LinearBits/linear-erp/internal/platform/errors"
 	"github.com/LinearBits/linear-erp/internal/platform/logging"
+	"github.com/LinearBits/linear-erp/internal/platform/rulehooks"
 	"github.com/LinearBits/linear-erp/internal/platform/tenant"
 )
 
@@ -263,7 +265,12 @@ func (r *postgresUserRepository) SetDeveloperMode(ctx context.Context, userID st
 	_, err := r.querier(ctx).Exec(ctx, `
 		UPDATE workspace_members SET developer_mode = $1, updated_at = NOW() WHERE id = $2
 	`, enabled, uid)
-	return err
+	if err != nil {
+		return err
+	}
+	return crud.PublishUpdated(rulehooks.Settled(ctx), "User", uid, nil, map[string]any{
+		"id": uid, "developer_mode": enabled,
+	})
 }
 
 // ResolveTenantForUser returns the tenant_id from the user's most recently created

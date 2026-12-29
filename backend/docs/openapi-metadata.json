@@ -4877,6 +4877,7 @@
     "getPlatformDeletedWorkspaceContents",
     "getPlatformDeletedWorkspaces",
     "getPlatformIntegrationStatus",
+    "getPlatformMetricsSummary",
     "getPlatformTenants",
     "getPlatformUsers",
     "getPosFeatureSwitches",
@@ -5376,6 +5377,7 @@
     "getPlatformDeletedWorkspaceContents",
     "getPlatformDeletedWorkspaces",
     "getPlatformIntegrationStatus",
+    "getPlatformMetricsSummary",
     "getPlatformTenants",
     "getPlatformUsers",
     "getPosFeatureSwitches",
@@ -6689,6 +6691,7 @@
     ],
     "getPlatformDeletedWorkspaces": [],
     "getPlatformIntegrationStatus": [],
+    "getPlatformMetricsSummary": [],
     "getPlatformTenants": [],
     "getPlatformUsers": [
       "filters",

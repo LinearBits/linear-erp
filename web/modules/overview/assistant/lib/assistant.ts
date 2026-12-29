@@ -26,11 +26,51 @@ export interface AssistantStep {
   readonly partial?: boolean | undefined;
 }
 
+export interface AssistantCallout {
+  readonly title: string;
+  readonly detail: string;
+  readonly severity: 'info' | 'warn' | 'bad';
+  readonly metric?: string | undefined;
+  readonly target_path?: string | undefined;
+}
+
+export interface AssistantProposal {
+  readonly title: string;
+  readonly description: string;
+  readonly entity?: string | undefined;
+  readonly target_path: string;
+  readonly prefill?: Readonly<Record<string, string>> | undefined;
+}
+
 export interface AssistantAnswer {
   readonly text: string;
   readonly model: string;
   readonly provider: string;
   readonly steps: readonly AssistantStep[];
+  readonly callouts?: readonly AssistantCallout[] | undefined;
+  readonly proposals?: readonly AssistantProposal[] | undefined;
+}
+
+const SAFE_ERP_PATH = /^\/erp\/[a-z0-9][a-z0-9/_-]{0,120}$/;
+
+/** Returns a safe relative ERP href with optional prefill params, or null when invalid. */
+export function safeProposalHref(
+  targetPath: string | undefined,
+  prefill?: Readonly<Record<string, string>>,
+): string | null {
+  if (!targetPath) return null;
+  const trimmed = targetPath.trim();
+  if (trimmed.includes('..') || trimmed.includes('//') || !SAFE_ERP_PATH.test(trimmed)) {
+    return null;
+  }
+  if (!prefill || Object.keys(prefill).length === 0) return trimmed;
+  const params = new URLSearchParams();
+  for (const [k, v] of Object.entries(prefill).slice(0, 12)) {
+    const key = k.trim();
+    if (key && /^[a-zA-Z0-9_]+$/.test(key)) params.set(key, v);
+  }
+  const qs = params.toString();
+  return qs ? `${trimmed}?${qs}` : trimmed;
 }
 
 export interface ChatTurn {
@@ -121,9 +161,10 @@ export function conversationFor(
 
 /** A first question per topic, the most useful ones first. */
 const STARTERS: readonly (readonly [topic: string, question: string])[] = [
+  ['ml_predictions', 'Spot any ML anomalies, churn risks, or unusual scores right now?'],
   ['collections_worklist', 'Which customers should we chase for payment first?'],
   ['cash_forecast', 'Will we run short of cash in the next 13 weeks?'],
-  ['sales_analytics', 'How do sales this month compare with last month?'],
+  ['sales_analytics', 'Compare this month’s sales with stock risks and unpaid invoices.'],
   ['customer_insights', 'Which good customers are slipping away?'],
   ['replenishment_plan', 'What do we need to order this week?'],
   ['profit_and_loss', 'What was our profit last month, and what drove it?'],

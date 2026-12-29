@@ -25,14 +25,17 @@ import {
 } from '../components/app/appNavigation';
 import { installGlobalErrorHandlers } from '../components/app/globalErrors';
 import { LocalOnlyNotice } from '../components/app/LocalOnlyNotice';
+import { ProjectConflictMergeSheet } from '../components/app/ProjectConflictMergeSheet';
 import { TabConflictBanner } from '../components/app/TabConflictBanner';
 import { TooltipHost } from '../components/app/useTooltip';
 import { CatalogImportProvider } from '../erp/CatalogImportProvider';
 import { useProjectStore } from '../store/projectStore';
 import { RouteErrorBoundary, RouteFallback } from './RouteError';
 import {
+  applyMergedConflict,
   bootStudio,
   conflictState,
+  loadConflictPair,
   resolveConflict,
   studioAutosave,
   subscribeConflictState,
@@ -73,6 +76,7 @@ export function StudioFrame({
       : null;
   });
   const [slot, setSlot] = useState<HTMLElement | null>(null);
+  const [merging, setMerging] = useState(false);
   const routeRef = useRef<HTMLDivElement>(null);
   const subscribeConflict = useCallback(
     (listener: () => void) => subscribeConflictState(listener, runtime),
@@ -123,18 +127,42 @@ export function StudioFrame({
     routeRef.current?.focus({ preventScroll: true });
   };
 
+  const mergePair = merging && conflict?.kind === 'changed' ? loadConflictPair() : null;
+
   const banner = conflict ? (
-    <TabConflictBanner
-      kind={conflict.kind}
-      keepFailed={keepFailed}
-      onReload={() => {
-        resolveConflict('reload', () => navigateTo('home', undefined, runtime), runtime);
-        focusPage();
-      }}
-      onKeepMine={() => {
-        if (resolveConflict('keep', () => undefined, runtime)) focusPage();
-      }}
-    />
+    <>
+      <TabConflictBanner
+        kind={conflict.kind}
+        keepFailed={keepFailed}
+        onMerge={conflict.kind === 'changed' ? () => setMerging(true) : undefined}
+        onReload={() => {
+          setMerging(false);
+          resolveConflict('reload', () => navigateTo('home', undefined, runtime), runtime);
+          focusPage();
+        }}
+        onKeepMine={() => {
+          setMerging(false);
+          if (resolveConflict('keep', () => undefined, runtime)) focusPage();
+        }}
+      />
+      {mergePair && (
+        <ProjectConflictMergeSheet
+          local={mergePair.local}
+          remote={mergePair.remote}
+          onClose={() => setMerging(false)}
+          onKeepCopy={() => {
+            setMerging(false);
+            if (resolveConflict('keep', () => undefined, runtime)) focusPage();
+          }}
+          onApply={(merged) => {
+            if (applyMergedConflict(merged, runtime)) {
+              setMerging(false);
+              focusPage();
+            }
+          }}
+        />
+      )}
+    </>
   ) : (
     <LocalOnlyNotice />
   );

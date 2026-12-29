@@ -14,6 +14,7 @@ import (
 
 type Module struct {
 	svc   types.Service
+	saved types.SavedTemplateService
 	authz plugincaps.AuthorizationPort
 	pluginkit.NoOpMethods
 }
@@ -35,7 +36,12 @@ func init() {
 		if deps.EntityCRUD != nil {
 			deps.EntityCRUD.Register("TemplatePartial", templateservice.NewTemplatePartialService(deps))
 		}
-		return NewModule(svc, pluginkit.AuthorizationFromRegistry(deps.Registry))
+		authz := pluginkit.AuthorizationFromRegistry(deps.Registry)
+		m := NewModule(svc, authz)
+		if deps.DB != nil {
+			m.saved = templateservice.NewSavedTemplates(templatesrepo.NewSavedTemplateStore(deps.DB), authz)
+		}
+		return m
 	})
 }
 
@@ -44,6 +50,6 @@ func (m *Module) Name() string { return "templates" }
 func (m *Module) RegisterRoutes(router any) {
 	r := pluginkit.MustChiRouter(router, "templates")
 	r.Route("/templates", func(r chi.Router) {
-		templateshttp.NewRoutes(m.svc, m.authz).Mount(r)
+		templateshttp.NewRoutes(m.svc, m.authz).WithSavedTemplates(m.saved).Mount(r)
 	})
 }

@@ -14,6 +14,7 @@ import (
 	apperr "github.com/LinearBits/linear-erp/internal/platform/errors"
 	"github.com/LinearBits/linear-erp/internal/platform/localepack"
 	"github.com/LinearBits/linear-erp/internal/platform/observability"
+	"github.com/LinearBits/linear-erp/internal/platform/rulehooks"
 	"github.com/LinearBits/linear-erp/internal/platform/tenant"
 )
 
@@ -98,6 +99,9 @@ func (s *DefaultService) loadChart(ctx context.Context, tenantID, companyID stri
 			}
 			if _, err := repo.Create(txCtx, "Account", row); err != nil {
 				return fmt.Errorf("create account %s: %w", code, err)
+			}
+			if err := crud.PublishCreated(rulehooks.Settled(txCtx), "Account", id, row); err != nil {
+				return fmt.Errorf("announce account %s: %w", code, err)
 			}
 			existing[code] = id
 			out.Created++

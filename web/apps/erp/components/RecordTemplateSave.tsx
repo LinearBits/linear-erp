@@ -24,6 +24,7 @@ export function RecordTemplateSave({
   defaults,
   wording,
   editing = null,
+  onUpdateServer,
   onClose,
 }: {
   readonly surface: ErpEntitySurface;
@@ -34,6 +35,9 @@ export function RecordTemplateSave({
   /** What the form's template says for the values it still fills in, before their dates were worked out. */
   readonly wording?: RecordValues | undefined;
   readonly editing?: RecordTemplate | null | undefined;
+  readonly onUpdateServer?:
+    | ((template: RecordTemplate, title: string, payload: Record<string, unknown>) => Promise<boolean>)
+    | undefined;
   readonly onClose: () => void;
 }) {
   const toast = useToast();
@@ -61,6 +65,19 @@ export function RecordTemplateSave({
       fields={values}
       suggestedTitle={typeof title === 'string' ? title : undefined}
       onSave={({ title: name, keys }) => {
+        if (editing?.serverId && onUpdateServer) {
+          void onUpdateServer(editing, name, pickValues(values, keys))
+            .then((ok) => {
+              if (ok) toast.push(`Saved “${name}”`, 'success');
+            })
+            .catch((err) => {
+              toast.push(
+                err instanceof Error ? err.message : 'Could not update shared template.',
+                'error',
+              );
+            });
+          return;
+        }
         const library = templateLibrary('erp', recordTemplateSurface(surface));
         const before = library.getState().items.find((item) => item.id === editing?.id);
         const saved = library.save<RecordValues>({

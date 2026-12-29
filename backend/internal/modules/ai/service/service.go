@@ -39,6 +39,8 @@ type defaultService struct {
 	quota    QuotaStore
 	// erp is how the assistant reads the ERP for the signed-in user.
 	erp ERPAccess
+	// predictions gives the assistant read-only access to erp.ml_predictions.
+	predictions *PredictionReader
 	// files holds the uploaded files documents are read from; nil when the
 	// server gave the service none.
 	files storage.Storage
@@ -55,6 +57,12 @@ type Option func(*defaultService)
 // the assistant has nothing to look up and answers nobody.
 func WithERPAccess(access ERPAccess) Option {
 	return func(s *defaultService) { s.erp = access.WithDefaults() }
+}
+
+// WithPredictions gives the assistant read-only access to stored ML
+// predictions (erp.ml_predictions) under tenant RLS.
+func WithPredictions(reader *PredictionReader) Option {
+	return func(s *defaultService) { s.predictions = reader }
 }
 
 // WithCompanyZone tells the service how to find the time zone of the company

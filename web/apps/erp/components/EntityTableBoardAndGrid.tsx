@@ -26,6 +26,8 @@ import { noMatchesEmpty } from './HubParts';
 import { LoadingOpacity } from './LoadingOpacity';
 import { MobileEntityCardList, useIsNarrowViewport } from './MobileEntityCardList';
 import { RowContextMenu, type RowContextMenuState } from './RowContextMenu';
+import { useColumnWidths } from './useColumnWidths';
+import { useTableGridNav } from './useTableGridNav';
 import { OTHER_BOARD_STATUS, PAGE_SIZE, PAGE_SIZES } from './useEntityTableParams';
 import { writeTextToClipboard } from './CopyButton';
 
@@ -243,6 +245,12 @@ export function EntityTableBoardAndGrid({
   const isFiltered = Boolean(q || Object.keys(filters).length > 0 || isStatusFiltered);
   const columnSig = `${shownFields.map((f) => f.key).join(',')}:${rows.length}:${mode}:${groupByField?.key ?? ''}`;
   usePinnedTableColumns(tableWrapRef, pinnedCount, mayBulk, columnSig);
+  useColumnWidths(
+    tableWrapRef,
+    shownFields.map((f) => f.key),
+    columnSig,
+  );
+  useTableGridNav(tableWrapRef, mode === 'table' && !rowsHeld);
   const effectiveMode: 'table' | 'cards' | 'board' =
     mode === 'table' && !explicitView && isNarrow ? 'cards' : mode;
   const onOpenDetail = rowsHeld ? ignore : openDetail;
@@ -381,7 +389,8 @@ export function EntityTableBoardAndGrid({
       ) : groupByField && rows.length > 0 ? (
         <LoadingOpacity loading={resourceLoading}>
           <div
-            className="erp-studio-grid"
+            className={cn('erp-studio-grid', rows.length > 80 && 'erp-studio-grid--virtual')}
+            data-virtualized={rows.length > 80 ? 'true' : undefined}
             ref={tableWrapRef}
             onMouseOver={cellCopy.onMouseOver}
             onMouseLeave={cellCopy.onMouseLeave}
@@ -406,7 +415,8 @@ export function EntityTableBoardAndGrid({
       ) : (
         <LoadingOpacity loading={resourceLoading && rows.length > 0}>
           <div
-            className="erp-studio-grid"
+            className={cn('erp-studio-grid', rows.length > 80 && 'erp-studio-grid--virtual')}
+            data-virtualized={rows.length > 80 ? 'true' : undefined}
             ref={tableWrapRef}
             onMouseOver={cellCopy.onMouseOver}
             onMouseLeave={cellCopy.onMouseLeave}

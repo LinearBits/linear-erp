@@ -17,6 +17,7 @@ import (
 	platformhttp "github.com/LinearBits/linear-erp/internal/platform/http"
 	"github.com/LinearBits/linear-erp/internal/platform/jobs"
 	"github.com/LinearBits/linear-erp/internal/platform/logging"
+	"github.com/LinearBits/linear-erp/internal/platform/observability"
 	"github.com/LinearBits/linear-erp/internal/platform/plugincaps"
 	"github.com/LinearBits/linear-erp/internal/platform/pluginkit"
 	"github.com/LinearBits/linear-erp/internal/platform/tenant"
@@ -139,6 +140,14 @@ func RegisterFunctions(registry *functions.Registry, db appdb.Pool, auditWriter 
 			}
 			scope := tenant.FromContext(ctx)
 			return repo.AuditLogs(tenant.BypassContext(ctx), scope.TenantID, req.Actions, req.Since, req.Before, beforeID, limit)
+		}),
+		functions.WithPermission("platform_admin", plugincaps.ActionView),
+		functions.WithReadOnly(),
+	)
+
+	functions.RegisterTyped(registry, "getPlatformMetricsSummary",
+		platformOnly(func(ctx context.Context, _ struct{}) (any, error) {
+			return observability.GatherSummary(), nil
 		}),
 		functions.WithPermission("platform_admin", plugincaps.ActionView),
 		functions.WithReadOnly(),

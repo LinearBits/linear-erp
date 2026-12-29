@@ -13,9 +13,12 @@ import (
 	"github.com/jackc/pgx/v5"
 
 	"github.com/LinearBits/linear-erp/internal/pkg/pgerr"
+	"github.com/LinearBits/linear-erp/internal/platform/crud"
 	"github.com/LinearBits/linear-erp/internal/platform/entitlements"
 	"github.com/LinearBits/linear-erp/internal/platform/identity"
 	"github.com/LinearBits/linear-erp/internal/platform/pluginkit"
+	"github.com/LinearBits/linear-erp/internal/platform/rulehooks"
+	"github.com/LinearBits/linear-erp/internal/platform/tenant"
 )
 
 // Repository is the system data access: tenants, companies and settings plus
@@ -161,6 +164,13 @@ func (r *PostgresRepository) ProvisioningOwnerAccount(ctx context.Context, email
 		}
 		return "", fmt.Errorf("create workspace owner account: %w", err)
 	}
+	if tenant.FromContext(ctx).TenantID != "" {
+		if err := crud.PublishCreated(rulehooks.Settled(ctx), "User", userID, map[string]any{
+			"id": userID, "email": email, "full_name": name, "status": "active",
+		}); err != nil {
+			return "", fmt.Errorf("announce workspace owner account: %w", err)
+		}
+	}
 	return userID, nil
 }
 
@@ -219,6 +229,13 @@ func (r *PostgresRepository) CreateWorkspace(ctx context.Context, w NewWorkspace
 	); err != nil {
 		return fmt.Errorf("create company: %w", err)
 	}
+	wsCtx := tenant.WithScope(rulehooks.Settled(ctx), tenant.Scope{TenantID: w.TenantID, CompanyID: w.CompanyID})
+	if err := crud.PublishCreated(wsCtx, "Company", w.CompanyID, map[string]any{
+		"id": w.CompanyID, "tenant_id": w.TenantID, "name": w.Name, "code": code,
+		"currency": w.Currency, "timezone": w.Timezone, "is_active": true,
+	}); err != nil {
+		return fmt.Errorf("announce company creation: %w", err)
+	}
 	return nil
 }
 
@@ -267,14 +284,23 @@ func (r *PostgresRepository) LinkWorkspaceOwnerProfile(ctx context.Context, user
 }
 
 func (r *PostgresRepository) AttachOwnerToTenant(ctx context.Context, userID, tenantID, companyID string) error {
+	wsCtx := tenant.WithScope(rulehooks.Settled(ctx), tenant.Scope{TenantID: tenantID, CompanyID: companyID})
 	// The signup role goes first: an account cannot join a tenant while a role
 	// row still names it (users_role_assignment_scope_trg), and the owner is a
 	// tenant_admin from here on.
-	if _, err := r.Querier(ctx).Exec(ctx,
+	retireTag, err := r.Querier(ctx).Exec(ctx,
 		`DELETE FROM user_roles WHERE member_id = $1 AND tenant_id IS NULL AND role_type = 'setup_admin'`,
 		userID,
-	); err != nil {
+	)
+	if err != nil {
 		return fmt.Errorf("retire signup role: %w", err)
+	}
+	if retireTag.RowsAffected() > 0 {
+		if err := crud.PublishDeleted(wsCtx, "UserRole", userID, map[string]any{
+			"member_id": userID, "role_type": "setup_admin",
+		}); err != nil {
+			return fmt.Errorf("announce retired signup role: %w", err)
+		}
 	}
 	tag, err := r.Querier(ctx).Exec(ctx, `
 		UPDATE workspace_members SET
@@ -294,11 +320,17 @@ func (r *PostgresRepository) AttachOwnerToTenant(ctx context.Context, userID, te
 	if tag.RowsAffected() == 0 {
 		return fmt.Errorf("attach owner to tenant: %w", ErrOwnerTenantConflict)
 	}
+	if err := crud.PublishUpdated(wsCtx, "User", userID, nil, map[string]any{
+		"id": userID, "tenant_id": tenantID, "default_tenant_id": tenantID, "default_company_id": companyID,
+	}); err != nil {
+		return fmt.Errorf("announce owner tenant attachment: %w", err)
+	}
 	return nil
 }
 
 func (r *PostgresRepository) EnsureTenantAdminRoleTenantScope(ctx context.Context, userID, tenantID string, now time.Time) error {
-	_, err := r.Querier(ctx).Exec(ctx, `
+	roleID := uuid.New().String()
+	tag, err := r.Querier(ctx).Exec(ctx, `
 		INSERT INTO user_roles (id, member_id, tenant_id, company_id, role_type, base_role_type, role_name, is_active, status, assigned_date, created_at, updated_at)
 		SELECT $1, $2, $3, NULL, 'tenant_admin', 'tenant_admin', 'Tenant Admin', true, 'active', $4, $4, $4
 		WHERE NOT EXISTS (
@@ -306,16 +338,25 @@ func (r *PostgresRepository) EnsureTenantAdminRoleTenantScope(ctx context.Contex
 			WHERE member_id = $2 AND tenant_id = $3 AND company_id IS NULL
 			  AND role_type = 'tenant_admin' AND deleted_at IS NULL AND COALESCE(is_active, true) = true
 		)`,
-		uuid.New().String(), userID, tenantID, now,
+		roleID, userID, tenantID, now,
 	)
 	if err != nil {
 		return fmt.Errorf("create tenant-scoped admin role: %w", err)
+	}
+	if tag.RowsAffected() == 1 {
+		wsCtx := tenant.WithScope(rulehooks.Settled(ctx), tenant.Scope{TenantID: tenantID})
+		if err := crud.PublishCreated(wsCtx, "UserRole", roleID, map[string]any{
+			"id": roleID, "member_id": userID, "tenant_id": tenantID, "role_type": "tenant_admin", "is_active": true, "status": "active",
+		}); err != nil {
+			return fmt.Errorf("announce tenant-scoped admin role: %w", err)
+		}
 	}
 	return nil
 }
 
 func (r *PostgresRepository) EnsureCompanyAdminRoleCompanyScope(ctx context.Context, userID, tenantID, companyID string, now time.Time) error {
-	_, err := r.Querier(ctx).Exec(ctx, `
+	roleID := uuid.New().String()
+	tag, err := r.Querier(ctx).Exec(ctx, `
 		INSERT INTO user_roles (id, member_id, tenant_id, company_id, role_type, base_role_type, role_name, is_active, status, assigned_date, created_at, updated_at)
 		SELECT $1, $2, $3, $4, 'company_admin', 'company_admin', 'Company Admin', true, 'active', $5, $5, $5
 		WHERE NOT EXISTS (
@@ -323,10 +364,18 @@ func (r *PostgresRepository) EnsureCompanyAdminRoleCompanyScope(ctx context.Cont
 			WHERE member_id = $2 AND company_id = $4
 			  AND deleted_at IS NULL AND COALESCE(is_active, true) = true
 		)`,
-		uuid.New().String(), userID, tenantID, companyID, now,
+		roleID, userID, tenantID, companyID, now,
 	)
 	if err != nil {
 		return fmt.Errorf("create company membership role: %w", err)
+	}
+	if tag.RowsAffected() == 1 {
+		wsCtx := tenant.WithScope(rulehooks.Settled(ctx), tenant.Scope{TenantID: tenantID, CompanyID: companyID})
+		if err := crud.PublishCreated(wsCtx, "UserRole", roleID, map[string]any{
+			"id": roleID, "member_id": userID, "tenant_id": tenantID, "company_id": companyID, "role_type": "company_admin", "is_active": true, "status": "active",
+		}); err != nil {
+			return fmt.Errorf("announce company membership role: %w", err)
+		}
 	}
 	return nil
 }
@@ -349,6 +398,13 @@ func (r *PostgresRepository) LinkOwnerEmployee(ctx context.Context, userID, empl
 		`UPDATE workspace_members SET employee_id = $2, updated_at = NOW() WHERE id = $1`, userID, employeeID,
 	); err != nil {
 		return fmt.Errorf("link owner employee: %w", err)
+	}
+	if tenant.FromContext(ctx).TenantID != "" {
+		if err := crud.PublishUpdated(rulehooks.Settled(ctx), "User", userID, nil, map[string]any{
+			"id": userID, "employee_id": employeeID,
+		}); err != nil {
+			return fmt.Errorf("announce owner employee link: %w", err)
+		}
 	}
 	return nil
 }

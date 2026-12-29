@@ -1,5 +1,6 @@
 import { Link } from 'react-router-dom';
 import { ArrowRightIcon, LayersIcon } from 'lucide-react';
+import { Btn } from '@linearbits/sdk/ui';
 import { openAuthDialog } from '@/platform/session/authDialogStore';
 import { ERP_PATHS } from '@erp/erpPaths';
 import { ErpLiveWorkflowDemo } from './ErpLiveWorkflowDemo';
@@ -57,15 +58,15 @@ export function PublicHomePage({ embedded = false }: { readonly embedded?: boole
                 </>
               ) : (
                 <>
-                  <button
-                    tabIndex={0}
+                  <Btn
                     type="button"
+                    variant="primary"
                     onClick={() => openAuthDialog({ tab: 'login', source: 'erp-home-hero' })}
-                    className="lb-btn lb-btn--primary"
+                    className="lb-btn lb-btn--primary focus-visible:outline-none"
                   >
                     <span>Sign in to Linear ERP</span>
                     <ArrowRightIcon className="size-4" aria-hidden="true" />
-                  </button>
+                  </Btn>
                   {action && (
                     <Link to={action.to} className="lb-btn lb-btn--ghost">
                       {action.label}

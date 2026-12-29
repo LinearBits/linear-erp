@@ -240,6 +240,19 @@ export interface ErpResource<T> {
   readonly previous?: boolean | undefined;
 }
 
+/** Returned by `useErpResource`; adds optimistic mutation while keeping `ErpResource<T>` covariant. */
+export interface ErpResourceHandle<T> extends ErpResource<T> {
+  /**
+   * Applies an immediate optimistic value for this key, runs `commit`, and
+   * automatically restores the previous cache entry if `commit` rejects.
+   */
+  readonly mutateOptimistic: <R = T | void>(
+    next: T | ((previous: T | undefined) => T),
+    commit: () => Promise<R>,
+    options?: { readonly revalidate?: boolean },
+  ) => Promise<R>;
+}
+
 interface HeldAnswer {
   readonly scope: string;
   readonly group: string;
@@ -262,8 +275,10 @@ export function useErpResource<T>(
   options: {
     readonly unscoped?: boolean;
     readonly keepPrevious?: string | undefined;
+    readonly refetchIntervalMs?: number | undefined;
+    readonly enabled?: boolean | undefined;
   } = {},
-): ErpResource<T> {
+): ErpResourceHandle<T> {
   const runtime = useAppRuntime();
   const store = getStore(runtime);
   const unscoped = options.unscoped === true;
@@ -323,6 +338,56 @@ export function useErpResource<T>(
     cancelRead(store, full);
     start(store, full, loadRef.current);
   }, [store, full]);
+  const refetchIntervalMs = options.refetchIntervalMs;
+  useEffect(() => {
+    if (!full || !refetchIntervalMs || refetchIntervalMs <= 0) return;
+    const id = window.setInterval(() => {
+      if (typeof document !== 'undefined' && document.hidden) return;
+      if (!store.inflight.has(full)) start(store, full, loadRef.current);
+    }, refetchIntervalMs);
+    return () => window.clearInterval(id);
+  }, [store, full, refetchIntervalMs]);
+  const mutateOptimistic = useCallback(
+    async <R = T | void>(
+      next: T | ((previous: T | undefined) => T),
+      commit: () => Promise<R>,
+      opts: { readonly revalidate?: boolean } = {},
+    ): Promise<R> => {
+      if (!full) return commit();
+      cancelRead(store, full);
+      const snapshot = store.entries.get(full);
+      const previousData = snapshot?.data as T | undefined;
+      const optimisticData =
+        typeof next === 'function' ? (next as (prev: T | undefined) => T)(previousData) : next;
+      const now = Date.now();
+      write(store, full, {
+        data: optimisticData,
+        error: null,
+        loading: false,
+        at: now,
+        okAt: snapshot?.okAt ?? now,
+        lastError: null,
+        lastErrorStatus: null,
+      });
+      try {
+        const result = await commit();
+        if (opts.revalidate !== false) {
+          store.stale.add(full);
+          start(store, full, loadRef.current);
+        }
+        return result;
+      } catch (err) {
+        if (snapshot) {
+          write(store, full, snapshot);
+        } else {
+          store.entries.delete(full);
+          for (const listener of store.listeners.get(full) ?? []) listener();
+        }
+        throw err;
+      }
+    },
+    [store, full],
+  );
   const group = options.keepPrevious;
   const answered = useRef<HeldAnswer | null>(null);
   const failed = entry.error !== null || entry.lastError !== null;
@@ -347,6 +412,7 @@ export function useErpResource<T>(
     errorStatus: entry.errorStatus ?? null,
     loading: full !== null && entry.loading,
     reload,
+    mutateOptimistic,
     updatedAt: held ? held.okAt : entry.okAt,
     lastError: entry.lastError,
     lastErrorStatus: entry.lastErrorStatus,

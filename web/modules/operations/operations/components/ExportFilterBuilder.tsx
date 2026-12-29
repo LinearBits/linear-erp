@@ -66,7 +66,10 @@ export function ExportFilterBuilder({
         <button
           tabIndex={0}
           type="button"
-          className={cn(chromeText.xs, 'text-accent underline-offset-2 hover:underline')}
+          className={cn(
+            chromeText.xs,
+            'rounded text-accent underline-offset-2 hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent/70',
+          )}
           onClick={() => onToggleRawJson(!useRawJson)}
         >
           {useRawJson ? 'Use filter builder' : 'Write filter as JSON'}

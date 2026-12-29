@@ -322,4 +322,47 @@ describe('AssistantPage', () => {
     render(<AssistantPage />);
     expect(screen.getByText('Could not reach the assistant')).toBeTruthy();
   });
+
+  it('renders ML citation badge, anomaly callouts, and safe draft proposals', async () => {
+    state.ask = vi.fn<Ask>().mockResolvedValue({
+      ...owed,
+      steps: [{ tool: 'ml_predictions', title: 'ML predictions', ok: true, input: { task: 'anomaly.ap_anomaly' } }],
+      callouts: [
+        {
+          title: 'AP anomaly on Bill B-9',
+          detail: 'Scored 0.91 compared with baseline.',
+          severity: 'bad',
+          metric: '91% score',
+          target_path: '/erp/finance/bills',
+        },
+      ],
+      proposals: [
+        {
+          title: 'Review bill B-9',
+          description: 'Confirm duplicate risk before payment.',
+          entity: 'Bill',
+          target_path: '/erp/finance/bills',
+          prefill: { ref: 'B-9' },
+        },
+        {
+          title: 'Unsafe external link',
+          description: 'Must not expose href.',
+          target_path: 'https://evil.example/steal',
+        },
+      ],
+    });
+    render(<AssistantPage />);
+    typeQuestion('Spot anomalies');
+    fireEvent.click(screen.getByText('Ask'));
+
+    await waitFor(() => expect(screen.getByLabelText('Anomalies')).toBeTruthy());
+    expect(screen.getByText('ML · ML predictions · task anomaly.ap_anomaly')).toBeTruthy();
+    expect(screen.getByText('AP anomaly on Bill B-9')).toBeTruthy();
+    expect(screen.getByText('91% score')).toBeTruthy();
+    const proposals = within(screen.getByLabelText('Suggested actions'));
+    expect(proposals.getAllByText('Draft · not executed')).toHaveLength(2);
+    const draftLinks = proposals.getAllByRole('link', { name: 'Open draft' });
+    expect(draftLinks).toHaveLength(1);
+    expect(draftLinks[0]?.getAttribute('href')).toBe('/erp/finance/bills?ref=B-9');
+  });
 });

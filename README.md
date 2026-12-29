@@ -268,7 +268,7 @@ These are the settings you are most likely to need. [Configuration](docs/CONFIGU
 | [`scripts/`](scripts/README.md) | Web architecture check and generators |
 | [`docs/`](docs/README.md) | Guides and images |
 
-Database migrations live in the host, in `linear-bits/backend/db/migrations`.
+Database migrations for ERP live in `backend/db/migrations/erp/` (composed with the host's core migrations in `linear-bits/backend/db/migrations`).
 
 ## Documentation
 

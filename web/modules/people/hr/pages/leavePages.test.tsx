@@ -37,13 +37,44 @@ const reads = vi.hoisted(() => new Map<string, unknown>());
 const call = vi.hoisted(() => vi.fn((..._args: unknown[]) => Promise.resolve({})));
 
 vi.mock('@erp-platform/api/useErpResource', async () => {
-  const { useState } = await import('react');
+  const { useEffect, useState } = await import('react');
   return {
     invalidateErpResources: () => undefined,
-    useErpResource: (key: string | null) => {
+    useErpResource: (key: string | null, load?: (signal: AbortSignal) => Promise<unknown>) => {
       const [reload] = useState(() => () => undefined);
+      const [live, setLive] = useState<{
+        key: string | null;
+        data: unknown;
+        error: string | null;
+      }>({ key: null, data: undefined, error: null });
+      const isLive = Boolean(key && load && key.startsWith('hr:leave-preview:'));
+      useEffect(() => {
+        if (!isLive || !key || !load) return undefined;
+        const controller = new AbortController();
+        void load(controller.signal).then(
+          (data) => {
+            if (!controller.signal.aborted) setLive({ key, data, error: null });
+          },
+          (err: unknown) => {
+            if (!controller.signal.aborted) {
+              setLive({ key, data: undefined, error: err instanceof Error ? err.message : 'err' });
+            }
+          },
+        );
+        return () => controller.abort();
+        // eslint-disable-next-line react-hooks/exhaustive-deps
+      }, [key, isLive]);
       if (key === null)
         return { data: undefined, error: null, errorStatus: null, loading: false, reload };
+      if (isLive) {
+        return {
+          data: live.key === key ? live.data : undefined,
+          error: live.key === key ? live.error : null,
+          errorStatus: null,
+          loading: live.key !== key,
+          reload,
+        };
+      }
       if (state.failing && key.startsWith(state.failing))
         return { data: undefined, error: 'Server down', errorStatus: 503, loading: false, reload };
       const match = [...reads.keys()].find((prefix) => key.startsWith(prefix));

@@ -12,7 +12,7 @@ var pluginManifest = pluginkit.New("platformadmin").
 	// The tenant list's employee counts, when HR runs.
 	Uses(pluginkit.Capability(plugincaps.CapHRAccounts)).
 	Perm("platform_admin", "view", "admin").
-	Functions("getSystemHealth", "getPlatformTenants", "getPlatformAuditLogs", "getPlatformAccessRows", "platformDeleteTenant", "platformSetTenantActive", "platformRunJob",
+	Functions("getSystemHealth", "getPlatformMetricsSummary", "getPlatformTenants", "getPlatformAuditLogs", "getPlatformAccessRows", "platformDeleteTenant", "platformSetTenantActive", "platformRunJob",
 		"getPlatformDeletedWorkspaces", "getPlatformDeletedWorkspaceContents", "platformRestoreTenant", "platformHoldWorkspaceErasure").
 	Build()
 

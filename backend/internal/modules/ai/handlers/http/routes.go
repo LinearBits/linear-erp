@@ -5,6 +5,7 @@ import (
 	"fmt"
 	"io"
 	"net/http"
+	"strconv"
 	"strings"
 	"unicode/utf8"
 
@@ -28,13 +29,26 @@ const maxChatMessageBytes = 4096
 // than a typed message.
 const maxAssistantAnswerBytes = 16 * 1024
 
+// PredictionProvider reads ML predictions stored in erp.ml_predictions.
+type PredictionProvider interface {
+	List(ctx context.Context, task, entityType, entityID string, limit int) ([]aitypes.PredictionRecord, error)
+	Summary(ctx context.Context) ([]aitypes.PredictionTaskSummary, error)
+}
+
 // Routes mounts the AI HTTP handlers.
 type Routes struct {
-	svc       aitypes.Service
-	assistant aitypes.Assistant
-	reports   aitypes.ReportPlanner
-	bills     aitypes.BillReader
-	authz     plugincaps.AuthorizationPort
+	svc         aitypes.Service
+	assistant   aitypes.Assistant
+	reports     aitypes.ReportPlanner
+	bills       aitypes.BillReader
+	predictions PredictionProvider
+	authz       plugincaps.AuthorizationPort
+}
+
+// WithPredictions attaches read-only ML prediction endpoints (/ai/predictions).
+func (h *Routes) WithPredictions(predictions PredictionProvider) *Routes {
+	h.predictions = predictions
+	return h
 }
 
 // WithBills adds the route that reads a supplier bill off an uploaded file.
@@ -181,4 +195,42 @@ func (h *Routes) Mount(r interface {
 		}
 		return h.svc.Chat(ctx, req)
 	}))
+	if h.predictions != nil {
+		r.Get("/predictions", func(w http.ResponseWriter, req *http.Request) {
+			ctx := req.Context()
+			logging.SetRequestLogTarget(ctx, "ai", "predictions")
+			if platformhttp.UserFromContext(ctx) == nil {
+				platformhttp.RespondError(w, req, apperr.Unauthorized("not authenticated"))
+				return
+			}
+			if err := h.authz.CheckPermission(ctx, "ai", plugincaps.ActionView); err != nil {
+				platformhttp.RespondError(w, req, err)
+				return
+			}
+			q := req.URL.Query()
+			limit := 50
+			if raw := strings.TrimSpace(q.Get("limit")); raw != "" {
+				if n, err := strconv.Atoi(raw); err == nil && n > 0 && n <= 200 {
+					limit = n
+				}
+			}
+			rows, err := h.predictions.List(ctx, q.Get("task"), q.Get("entity_type"), q.Get("entity_id"), limit)
+			if err != nil {
+				platformhttp.RespondError(w, req, err)
+				return
+			}
+			platformhttp.RespondJSON(w, http.StatusOK, map[string]any{"predictions": rows, "count": len(rows)})
+		})
+		r.Get("/predictions/summary", platformhttp.HandleJSONNoBody(platformhttp.HandleJSONOptions{
+			Resource: "ai", Action: plugincaps.ActionView,
+			LogModule: "ai", LogAction: "predictions_summary",
+			Auth: h.authz,
+		}, func(ctx context.Context, _ *http.Request) (any, error) {
+			rows, err := h.predictions.Summary(ctx)
+			if err != nil {
+				return nil, err
+			}
+			return map[string]any{"tasks": rows, "count": len(rows)}, nil
+		}))
+	}
 }

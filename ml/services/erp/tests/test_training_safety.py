@@ -77,7 +77,7 @@ class _TinyTask(BaseTask):
 
 
 class _ScaffoldTask(_TinyTask):
-    name = "anomaly.ap_anomaly"
+    name = "vision.image_tagging"
 
 
 @pytest.fixture

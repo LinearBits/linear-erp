@@ -177,10 +177,12 @@ func StartRetentionJobs(ctx context.Context, db dbpkg.Pool, cfg RetentionConfig,
 					return purgeOldSoftDeletes(lockCtx, db, effectiveSoftDeleteRetentionDays, log)
 				}})
 			}
-			_ = recordRun(lockCtx, db, "retention", by, func() error {
+			if err := recordRun(lockCtx, db, "retention", by, func() error {
 				result = executeRetentionSubjobs(subjobs)
 				return result.err
-			})
+			}); err != nil {
+				log.WarnContext(lockCtx, "job.retention.record_run_failed", slog.String("job_key", "retention"), logging.ErrorAttr(err))
+			}
 		})
 		result = addRetentionFailure(result, "lock", lockErr)
 		if !ran && lockErr == nil {

@@ -8,6 +8,7 @@ import (
 
 	templatetypes "github.com/LinearBits/linear-erp/internal/modules/templates/types"
 	"github.com/LinearBits/linear-erp/internal/pkg/templateengine"
+	apperr "github.com/LinearBits/linear-erp/internal/platform/errors"
 	platformhttp "github.com/LinearBits/linear-erp/internal/platform/http"
 	"github.com/LinearBits/linear-erp/internal/platform/logging"
 	"github.com/LinearBits/linear-erp/internal/platform/plugincaps"
@@ -16,7 +17,15 @@ import (
 
 type Routes struct {
 	svc   templatetypes.Service
+	saved templatetypes.SavedTemplateService
 	authz plugincaps.AuthorizationPort
+}
+
+// WithSavedTemplates mounts /templates/saved routes for private and
+// company-shared saved record templates.
+func (h *Routes) WithSavedTemplates(saved templatetypes.SavedTemplateService) *Routes {
+	h.saved = saved
+	return h
 }
 
 // NewRoutes returns the template routes gated by authz.
@@ -79,6 +88,57 @@ func (h *Routes) Mount(r chi.Router) {
 		}
 		return partial, nil
 	}))
+	if h.saved != nil {
+		r.Get("/saved", h.handleListSavedTemplates)
+		r.Post("/saved", platformhttp.HandleJSON(platformhttp.HandleJSONOptions{
+			LogModule: "templates", LogAction: "save_saved_template",
+			Auth: h.authz, MaxBodyBytes: 96 * 1024,
+		}, func(ctx context.Context, req templatetypes.SaveSavedTemplateRequest) (any, error) {
+			return h.saved.SaveSavedTemplate(ctx, req)
+		}))
+		r.Post("/saved/import", platformhttp.HandleJSON(platformhttp.HandleJSONOptions{
+			LogModule: "templates", LogAction: "import_saved_templates",
+			Auth: h.authz, MaxBodyBytes: 512 * 1024,
+		}, func(ctx context.Context, req templatetypes.ImportSavedTemplatesRequest) (any, error) {
+			items, err := h.saved.ImportSavedTemplates(ctx, req)
+			if err != nil {
+				return nil, err
+			}
+			return map[string]any{"items": items, "count": len(items)}, nil
+		}))
+		r.Delete("/saved/{id}", h.handleDeleteSavedTemplate)
+	}
+}
+
+func (h *Routes) handleListSavedTemplates(w http.ResponseWriter, r *http.Request) {
+	logging.SetRequestLogTarget(r.Context(), "templates", "list_saved_templates")
+	if platformhttp.UserFromContext(r.Context()) == nil {
+		platformhttp.RespondError(w, r, apperr.Unauthorized("not authenticated"))
+		return
+	}
+	items, err := h.saved.ListSavedTemplates(r.Context(), r.URL.Query().Get("surface"))
+	if err != nil {
+		platformhttp.RespondError(w, r, err)
+		return
+	}
+	if items == nil {
+		items = []templatetypes.SavedTemplate{}
+	}
+	platformhttp.RespondJSONWithMeta(w, http.StatusOK, items, map[string]any{"total": len(items)})
+}
+
+func (h *Routes) handleDeleteSavedTemplate(w http.ResponseWriter, r *http.Request) {
+	logging.SetRequestLogTarget(r.Context(), "templates", "delete_saved_template")
+	if platformhttp.UserFromContext(r.Context()) == nil {
+		platformhttp.RespondError(w, r, apperr.Unauthorized("not authenticated"))
+		return
+	}
+	id := chi.URLParam(r, "id")
+	if err := h.saved.DeleteSavedTemplate(r.Context(), id); err != nil {
+		platformhttp.RespondError(w, r, err)
+		return
+	}
+	platformhttp.RespondJSON(w, http.StatusOK, map[string]any{"deleted": true, "id": id})
 }
 
 func (h *Routes) handleListPartials(w http.ResponseWriter, r *http.Request) {

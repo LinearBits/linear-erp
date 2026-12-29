@@ -27,10 +27,7 @@ MATURE_TASKS: tuple[str, ...] = (
     "ops.delivery_eta",
     "people.attrition",
     "forecasting.stockout_prediction",
-)
-
-# Archetype-complete but SQL not yet production-validated (21 tasks).
-SCAFFOLD_TASKS: tuple[str, ...] = (
+    # Promoted December 2026 (live PG18 EXPLAIN verified against erp schema)
     "anomaly.ap_anomaly",
     "anomaly.payment_fraud",
     "anomaly.pos_fraud",
@@ -48,6 +45,10 @@ SCAFFOLD_TASKS: tuple[str, ...] = (
     "pricing.promo_uplift",
     "recommendations.next_best_offer",
     "recommendations.reorder_timing",
+)
+
+# Image-dataset vision tasks (no ERP SQL query; require labeled image corpora).
+SCAFFOLD_TASKS: tuple[str, ...] = (
     "vision.image_tagging",
     "vision.invoice_ocr",
     "vision.produce_recognition",

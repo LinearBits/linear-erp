@@ -38,7 +38,13 @@ def test_mature_and_scaffold_partition_registry() -> None:
     scaffolds = set(SCAFFOLD_TASKS)
     assert not (mature & scaffolds)
     assert mature | scaffolds == registry
-    assert len(scaffolds) == 21
+    assert len(mature) == 30
+    assert scaffolds == {
+        "vision.image_tagging",
+        "vision.invoice_ocr",
+        "vision.produce_recognition",
+        "vision.qc_vision",
+    }
 
 
 def test_hpo_tasks_have_fail_closed_acceptance_policies() -> None:

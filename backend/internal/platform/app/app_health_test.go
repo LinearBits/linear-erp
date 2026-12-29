@@ -29,10 +29,14 @@ func TestOperatorRoutesByRuntimeMode(t *testing.T) {
 		{"standalone version on loopback", standalone, "/version", "127.0.0.1:49152", "", http.StatusOK},
 		{"standalone workers on loopback", standalone, "/workerz", "127.0.0.1:49152", "", http.StatusOK},
 		{"embedded workers on loopback", embedded, "/workerz", "127.0.0.1:49152", "", http.StatusOK},
+		{"embedded metrics on loopback", embedded, "/metrics", "127.0.0.1:49152", "", http.StatusOK},
 		{"embedded version absent", embedded, "/version", "127.0.0.1:49152", "", http.StatusNotFound},
 		{"remote workers with user token", embedded, "/workerz", "", "user-token", http.StatusNotFound},
+		{"remote metrics without token", embedded, "/metrics", "", "", http.StatusNotFound},
+		{"remote metrics with user token", embedded, "/metrics", "", "user-token", http.StatusNotFound},
 		{"remote version without token", standalone, "/version", "", "", http.StatusNotFound},
 		{"remote workers with ops token", embedded, "/workerz", "", opsToken, http.StatusOK},
+		{"remote metrics with ops token", embedded, "/metrics", "", opsToken, http.StatusOK},
 		{"remote version with ops token", standalone, "/version", "", opsToken, http.StatusOK},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
@@ -44,8 +48,11 @@ func TestOperatorRoutesByRuntimeMode(t *testing.T) {
 			if err != nil || status != tc.want {
 				t.Fatalf("GET %s: status=%d error=%v, want=%d; body=%s", tc.path, status, err, tc.want, body)
 			}
-			if status == http.StatusOK && !json.Valid(body) {
+			if status == http.StatusOK && tc.path != "/metrics" && !json.Valid(body) {
 				t.Fatalf("GET %s returned invalid JSON: %s", tc.path, body)
+			}
+			if status == http.StatusOK && tc.path == "/metrics" && len(body) == 0 {
+				t.Fatalf("GET %s returned empty metrics payload", tc.path)
 			}
 		})
 	}

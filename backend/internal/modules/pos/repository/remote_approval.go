@@ -8,6 +8,7 @@ import (
 	"github.com/jackc/pgx/v5"
 
 	"github.com/LinearBits/linear-erp/internal/modules/pos/types"
+	"github.com/LinearBits/linear-erp/internal/platform/crud"
 	"github.com/LinearBits/linear-erp/internal/platform/db"
 	apperr "github.com/LinearBits/linear-erp/internal/platform/errors"
 )
@@ -33,7 +34,11 @@ func (r *PostgresRepository) CreateRemoteApproval(ctx context.Context, tenantID,
 	if err != nil {
 		return apperr.Wrap("pos.create_remote_approval", err)
 	}
-	return nil
+	return crud.PublishCreated(ctx, "ApprovalWorkflow", req.ID, map[string]any{
+		"id": req.ID, "tenant_id": tenantID, "company_id": companyID,
+		"entity_type": posApprovalEntityType, "entity_id": req.ID,
+		"status": "pending", "created_by_id": req.RequesterUserID,
+	})
 }
 
 // LockRemoteApproval row-locks a POS remote approval request (FOR UPDATE,
@@ -95,5 +100,8 @@ func (r *PostgresRepository) UpdateRemoteApproval(ctx context.Context, tenantID,
 	if tag.RowsAffected() == 0 {
 		return apperr.NotFound("ApprovalWorkflow", req.ID)
 	}
-	return nil
+	return crud.PublishStatusChange(ctx, "ApprovalWorkflow", req.ID, nil, map[string]any{
+		"id": req.ID, "tenant_id": tenantID, "company_id": companyID,
+		"entity_type": posApprovalEntityType, "entity_id": req.ID, "status": req.Status,
+	})
 }

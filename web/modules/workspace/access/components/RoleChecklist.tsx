@@ -97,7 +97,12 @@ export function BranchesField({
     return (
       <p role="alert" className={cn(chromeText.xs, 'text-bad')}>
         {`The branches could not load. ${error} `}
-        <button type="button" tabIndex={0} className="underline" onClick={reload}>
+        <button
+          type="button"
+          tabIndex={0}
+          className="rounded underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent/70"
+          onClick={reload}
+        >
           Try again
         </button>
       </p>

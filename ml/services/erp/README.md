@@ -114,7 +114,7 @@ uv sync --package linearml-erp --extra api
 | | `produce_recognition` | Produce at the till | Scaffold |
 | | `qc_vision` | Visual defects | Scaffold |
 
-**Mature** (13) means the task's SQL is checked against the ERP schema. The nightly flow and `train-all` run only these. **Scaffold** (21) means the model and steps are complete, but the SQL still needs checking against your tables. A scaffold candidate is not promoted unless you pass `--promote-scaffold`. The lists are in [`maturity.py`](src/linearml_erp/core/maturity.py).
+**Mature** (30) means the task's SQL is checked against the ERP schema. The nightly flow and `train-all` run only these. **Scaffold** (4) holds the image-dataset vision tasks, which have no ERP SQL query and require labeled image corpora. A scaffold candidate is not promoted unless you pass `--promote-scaffold`. The lists are in [`maturity.py`](src/linearml_erp/core/maturity.py).
 
 ## Commands
 
@@ -125,7 +125,7 @@ Prefix each with `uv run linear-ml-erp`. Add `--help` to a command for its optio
 | `list` | Lists the tasks by domain |
 | `info <task>` | Shows one task's features and settings |
 | `train <task>` | Trains, evaluates and registers a candidate. Useful options: `--epochs`, `--batch-size`, `--estimator`, `--cpu-threads`, `--hpo` |
-| `train-all` | Trains the 13 mature tasks. `--all` trains all 34. Exits with 1 when one fails |
+| `train-all` | Trains the 30 mature tasks. `--all` trains all 34. Exits with 1 when one fails |
 | `score <task>` | Predicts for the latest data and stores the result. `--no-write` only shows it |
 | `monitor <task>` | Compares current data with the training data and reports drift |
 | `export <task>` | Exports a vision model for a device, as TFLite. `--fmt tfjs` needs the `tensorflowjs` package, which no extra installs |

@@ -5,6 +5,7 @@
 package service
 
 import (
+	"log/slog"
 	"net/http"
 	"strconv"
 
@@ -169,6 +170,7 @@ func (h *ObservabilityHandler) handleQueryInsights(w http.ResponseWriter, r *htt
 			var seqScan, idxScan int64
 			if err := seqRows.Scan(&relname, &seqScan, &idxScan); err != nil {
 				// B3-15: count scan errors rather than silently skipping.
+				slog.WarnContext(ctx, "observability: failed to scan sequential-scan insight row", "error", err)
 				warningCount++
 				continue
 			}
@@ -182,9 +184,11 @@ func (h *ObservabilityHandler) handleQueryInsights(w http.ResponseWriter, r *htt
 			})
 		}
 		if err := seqRows.Err(); err != nil {
+			slog.WarnContext(ctx, "observability: sequential-scan insights cursor failed", "error", err)
 			warningCount++
 		}
 	} else {
+		slog.WarnContext(ctx, "observability: sequential-scan insights query failed", "error", err)
 		warningCount++
 	}
 
@@ -204,6 +208,7 @@ func (h *ObservabilityHandler) handleQueryInsights(w http.ResponseWriter, r *htt
 			var dead, live int64
 			if err := deadRows.Scan(&relname, &dead, &live); err != nil {
 				// B3-15: count scan errors.
+				slog.WarnContext(ctx, "observability: failed to scan dead-row bloat insight row", "error", err)
 				warningCount++
 				continue
 			}
@@ -219,9 +224,11 @@ func (h *ObservabilityHandler) handleQueryInsights(w http.ResponseWriter, r *htt
 			})
 		}
 		if err := deadRows.Err(); err != nil {
+			slog.WarnContext(ctx, "observability: dead-row bloat insights cursor failed", "error", err)
 			warningCount++
 		}
 	} else {
+		slog.WarnContext(ctx, "observability: dead-row bloat insights query failed", "error", err)
 		warningCount++
 	}
 
@@ -240,28 +247,44 @@ func (h *ObservabilityHandler) handleQueryInsights(w http.ResponseWriter, r *htt
 }
 
 // handleIndexSuggestions — GET /observability/index-suggestions
-// Returns tables with high sequential-scan load and no/few indexes.
+// Returns concrete unindexed foreign-key columns (ordered by scan and parent
+// write pressure) rather than dumping every column of a table.
 func (h *ObservabilityHandler) handleIndexSuggestions(w http.ResponseWriter, r *http.Request) {
 	ctx := r.Context()
 
 	rows, err := h.deps.DB.Query(ctx, `
+		WITH fk_cols AS (
+			SELECT
+				c.conrelid,
+				c.conname,
+				c.conkey,
+				string_agg(a.attname, ', ' ORDER BY k.ord) AS columns
+			FROM pg_constraint c
+			JOIN unnest(c.conkey) WITH ORDINALITY AS k(attnum, ord) ON true
+			JOIN pg_attribute a ON a.attrelid = c.conrelid AND a.attnum = k.attnum AND NOT a.attisdropped
+			WHERE c.contype = 'f'
+			GROUP BY c.conrelid, c.conname, c.conkey
+		)
 		SELECT
-			t.relname                          AS table_name,
-			COALESCE(string_agg(a.attname, ', ' ORDER BY a.attnum), '')  AS columns,
-			t.seq_scan,
-			COALESCE(t.idx_scan, 0)
-		FROM pg_stat_user_tables t
-		JOIN pg_class c ON c.oid = t.relid AND c.relkind = 'r'
-		JOIN pg_attribute a ON a.attrelid = c.oid AND a.attnum > 0 AND NOT a.attisdropped
-		WHERE t.seq_scan > 500
+			t.relname                  AS table_name,
+			fk.columns                 AS columns,
+			COALESCE(t.seq_scan, 0)    AS seq_scan,
+			COALESCE(t.idx_scan, 0)    AS idx_scan,
+			fk.conname                 AS constraint_name
+		FROM fk_cols fk
+		JOIN pg_stat_user_tables t ON t.relid = fk.conrelid
+		WHERE t.schemaname IN ('erp', 'public')
 		  AND NOT EXISTS (
-				SELECT 1 FROM pg_index i
-				JOIN pg_class ic ON ic.oid = i.indexrelid
-				WHERE i.indrelid = c.oid AND NOT i.indisprimary
+				SELECT 1
+				FROM pg_index i
+				WHERE i.indrelid = fk.conrelid
+				  AND i.indisvalid
+				  AND i.indisready
+				  AND (i.indkey::smallint[])[0:array_length(fk.conkey, 1) - 1] = fk.conkey
 		  )
-		GROUP BY t.relid, t.relname, t.seq_scan, t.idx_scan
-		ORDER BY t.seq_scan DESC
-		LIMIT 15
+		ORDER BY (COALESCE(t.seq_scan, 0) + COALESCE(t.n_tup_upd, 0) + COALESCE(t.n_tup_del, 0)) DESC,
+		         t.relname, fk.columns
+		LIMIT 25
 	`)
 	if err != nil {
 		platformhttp.RespondError(w, r, apperr.Internal("index suggestion query failed", err))
@@ -273,12 +296,19 @@ func (h *ObservabilityHandler) handleIndexSuggestions(w http.ResponseWriter, r *
 	for rows.Next() {
 		var s obstypes.IndexSuggestion
 		var seqScan, idxScan int64
-		if err := rows.Scan(&s.TableName, &s.Columns, &seqScan, &idxScan); err != nil {
+		var constraintName string
+		if err := rows.Scan(&s.TableName, &s.Columns, &seqScan, &idxScan, &constraintName); err != nil {
 			platformhttp.RespondError(w, r, apperr.Internal("index suggestion row scan failed", err))
 			return
 		}
-		s.Reason = "Table has " + strconv.FormatInt(seqScan, 10) + " sequential scans and no secondary indexes."
-		s.EstGain = "high"
+		s.Reason = "Foreign key " + constraintName + " has no leading valid index (" + strconv.FormatInt(seqScan, 10) + " seq scans, " + strconv.FormatInt(idxScan, 10) + " index scans)."
+		if seqScan >= 1000 {
+			s.EstGain = "high"
+		} else if seqScan >= 100 {
+			s.EstGain = "medium"
+		} else {
+			s.EstGain = "low"
+		}
 		suggestions = append(suggestions, s)
 	}
 	if err := rows.Err(); err != nil {

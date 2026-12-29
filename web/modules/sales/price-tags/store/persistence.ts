@@ -242,6 +242,8 @@ export interface AutosaveHandle {
   reloadStored(): boolean;
   /** Saves this tab's version under a new id and resumes autosave on it. */
   keepMine(name?: string): boolean;
+  /** Replaces the stored copy with an object-level merged document and resumes autosave. */
+  applyMerged(doc: ProjectDoc): boolean;
 }
 
 function firstStoredProject(excludeId: string): ProjectDoc | null {
@@ -470,6 +472,26 @@ export function startAutosave(runtime: AppRuntime = currentAppRuntime()): Autosa
       lastSaved = state.dirty;
       setConflict(null, true);
       useProjectStore.setState({ meta });
+      return true;
+    },
+    applyMerged(merged) {
+      const state = useProjectStore.getState();
+      const wasPausedId = persistence?.pausedProjectId ?? null;
+      if (persistence) persistence.pausedProjectId = null;
+      const ok = saveProject(merged, runtime);
+      useProjectStore.getState().setSaveFailed(!ok);
+      if (!ok) {
+        if (persistence) persistence.pausedProjectId = wasPausedId;
+        return false;
+      }
+      if (timer) clearTimeout(timer);
+      timer = null;
+      rememberOpenedDoc(merged.meta, persistence);
+      lastSavedDocId = merged.meta.id;
+      lastSaved = state.dirty;
+      setConflict(null, true);
+      useProjectStore.getState().loadDoc(merged);
+      lastSaved = useProjectStore.getState().dirty;
       return true;
     },
   };

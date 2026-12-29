@@ -1,8 +1,6 @@
 import { useRef, useState, type FormEvent } from 'react';
-import { useQuery } from '@tanstack/react-query';
 import { CopyIcon, Link2Icon, Trash2Icon, UserPlusIcon } from 'lucide-react';
-import { useAppRuntime } from '@/lib/runtime/RuntimeContext';
-import { LIVE_QUERY } from '@erp-platform/api/liveQuery';
+import { useErpResource } from '@erp-platform/api/useErpResource';
 import {
   Btn,
   chromeText,
@@ -62,34 +60,32 @@ export function ShareSheet({
     readonly id: string;
     readonly message: string;
   } | null>(null);
-  const [attempt, setAttempt] = useState(0);
+  const [openSeq, setOpenSeq] = useState(0);
   const [busy, setBusy] = useState(false);
   const [adding, setAdding] = useState(false);
   const [email, setEmail] = useState('');
   const [role, setRole] = useState<ShareRole>('viewer');
   const [lifetime, setLifetime] = useState<LinkLifetime>('7d');
-  const { queryClient } = useAppRuntime();
   const id = workflow?.id ?? '';
-  const sharingKey = ['erp', 'workflow', 'sharing', id, attempt];
-  const sharingQuery = useQuery(
-    {
-      queryKey: sharingKey,
-      queryFn: ({ signal }) => getSharing(id, signal),
-      enabled: Boolean(id),
-      ...LIVE_QUERY,
-    },
-    queryClient,
-  );
-  const settings = sharingQuery.data ?? null;
   const [openId, setOpenId] = useState(id);
+  let activeSeq = openSeq;
   if (openId !== id) {
     setOpenId(id);
+    if (id) {
+      activeSeq = openSeq + 1;
+      setOpenSeq(activeSeq);
+    }
     setSaveError(null);
     setEmail('');
     setRole('viewer');
   }
-  const loadError = sharingQuery.isError
-    ? errorMessage(sharingQuery.error, 'Could not read the sharing.')
+  const sharingQuery = useErpResource<ShareSettings>(
+    id ? `workflow:sharing:${id}:${activeSeq}` : null,
+    (signal) => getSharing(id, signal),
+  );
+  const settings = sharingQuery.data ?? null;
+  const loadError = sharingQuery.error
+    ? errorMessage(new Error(sharingQuery.error), 'Could not read the sharing.')
     : null;
   const error = saveError?.id === id ? saveError.message : null;
   const peopleRef = useRef<HTMLUListElement>(null);
@@ -104,7 +100,7 @@ export function ShareSheet({
     setSaveError(null);
     try {
       const next = await change();
-      if (queryClient.getQueryState(sharingKey)) queryClient.setQueryData(sharingKey, next);
+      void sharingQuery.mutateOptimistic(next, () => Promise.resolve(next), { revalidate: false });
       if (done) toast.push(done, 'success');
       return true;
     } catch (err) {
@@ -154,7 +150,7 @@ export function ShareSheet({
           <LoadFailed
             title="The sharing could not be read"
             error={loadError}
-            onRetry={() => setAttempt((n) => n + 1)}
+            onRetry={() => sharingQuery.reload()}
           />
         ) : (
           <ErpStack tight aria-busy="true">

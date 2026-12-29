@@ -14,6 +14,7 @@ import (
 	"github.com/LinearBits/linear-erp/internal/platform/crud"
 	"github.com/LinearBits/linear-erp/internal/platform/docnumber"
 	apperr "github.com/LinearBits/linear-erp/internal/platform/errors"
+	"github.com/LinearBits/linear-erp/internal/platform/rulehooks"
 	"github.com/LinearBits/linear-erp/internal/platform/tenant"
 )
 
@@ -339,11 +340,15 @@ func (s *DefaultService) numberWithholdingCertificate(ctx context.Context, tenan
 	if err != nil {
 		return fmt.Errorf("withholding certificate number: %w", err)
 	}
-	if _, err := s.payments.Repo().Update(ctx, "Payment", payment.ID, map[string]any{
+	patch := map[string]any{
 		"withholding_certificate_number": number,
 		"withholding_certificate_date":   s.accountingDay(ctx, companyID, on, true).Format(time.DateOnly),
-	}); err != nil {
+	}
+	if _, err := s.payments.Repo().Update(ctx, "Payment", payment.ID, patch); err != nil {
 		return fmt.Errorf("record withholding certificate: %w", err)
+	}
+	if err := crud.PublishUpdated(rulehooks.Settled(ctx), "Payment", payment.ID, nil, patch); err != nil {
+		return fmt.Errorf("announce withholding certificate: %w", err)
 	}
 	return nil
 }

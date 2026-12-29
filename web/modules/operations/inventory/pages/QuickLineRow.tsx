@@ -113,7 +113,10 @@ export function QuickLineRow({
                 type="button"
                 tabIndex={0}
                 onClick={() => variants.reload()}
-                className={cn(chromeText.xs, 'shrink-0 underline text-ink2 hover:text-ink')}
+                className={cn(
+                  chromeText.xs,
+                  'shrink-0 rounded underline text-ink2 hover:text-ink focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent/70',
+                )}
               >
                 Retry
               </button>

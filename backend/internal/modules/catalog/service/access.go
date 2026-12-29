@@ -119,7 +119,9 @@ func (s *DefaultService) requireRollbackAllowed(ctx context.Context, entity stri
 	}
 	var previous map[string]any
 	if len(rev.PreviousData) > 0 {
-		_ = json.Unmarshal(rev.PreviousData, &previous)
+		if err := json.Unmarshal(rev.PreviousData, &previous); err != nil {
+			return apperr.Internal("decode revision snapshot for rollback check", err)
+		}
 	}
 	changes := map[string]any{}
 	for field, value := range previous {

@@ -18,6 +18,7 @@ import type { DataTableColumn } from './DataTable';
 import type { ErpBoardColumn } from './ErpBoard';
 import { FieldValue, type FieldValueContext } from './FieldValue';
 import { PendingApprovalLink } from './PendingApprovalLink';
+import { SpreadsheetCell } from './SpreadsheetCell';
 import { errorText, NUMERIC, OTHER_BOARD_STATUS } from './useEntityTableParams';
 
 const ARCHIVED = { kind: 'archived', label: 'Archived', tone: 'warn' } as const;
@@ -109,15 +110,29 @@ export function useEntityTablePresentation({
       header: field.label,
       align: NUMERIC.has(field.type) ? ('right' as const) : ('left' as const),
       sortable: isSortable(surface.entity, field.key),
-      render: (record: ErpRecord) =>
-        index === 0 && record.archived === true ? (
-          <span className="inline-flex max-w-full items-center gap-1.5">
+      render: (record: ErpRecord) => {
+        const value =
+          index === 0 && record.archived === true ? (
+            <span className="inline-flex max-w-full items-center gap-1.5">
+              <FieldValue field={field} record={record} context={context} />
+              <ArchivedBadge state={ARCHIVED} />
+            </span>
+          ) : (
             <FieldValue field={field} record={record} context={context} />
-            <ArchivedBadge state={ARCHIVED} />
-          </span>
-        ) : (
-          <FieldValue field={field} record={record} context={context} />
-        ),
+          );
+        return (
+          <SpreadsheetCell
+            surface={surface}
+            field={field}
+            record={record}
+            mayEdit={mayEdit}
+            rowsHeld={rowsHeld}
+            onSaved={invalidateAfterWrite}
+          >
+            {value}
+          </SpreadsheetCell>
+        );
+      },
     })),
     ...(actions.length
       ? [
@@ -220,7 +235,7 @@ export function useEntityTablePresentation({
   };
   const footer =
     totals.length > 0 && rows.length > 1 ? (
-      <tr>
+      <tr className="sticky bottom-0 z-[2] border-t border-edge2 bg-panel/95 backdrop-blur-sm">
         <th
           scope="row"
           className={cn(

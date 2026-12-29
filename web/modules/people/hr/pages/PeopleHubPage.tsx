@@ -19,6 +19,7 @@ import { useErpCan, useErpCurrency } from '@erp/hooks/useErpSession';
 import { ButtonLink } from '@erp/components/ButtonLink';
 import { ErpPage } from '@erp/components/ErpPage';
 import { CustomWidgetsSection } from '@erp/components/customWidgets/CustomWidgetsSection';
+import { MlInsightsPanel } from '@erp/components/charts/MlInsightsPanel';
 import { ErpColumns, ErpSection, ErpStack } from '@erp/components/PageKit';
 import { RefreshButton } from '@erp/components/RefreshButton';
 import { BreakdownList, StatTile, StatTileSkeleton } from '@erp/components/charts/StatParts';
@@ -460,6 +461,7 @@ export default function PeopleHubPage() {
           )}
         </ErpColumns>
 
+        <MlInsightsPanel title="People ML signals" taskPrefixes={['hr.', 'churn.', 'people.']} />
         <CustomWidgetsSection dashboardKey="hr" currency={currency} />
       </ErpStack>
     </ErpPage>

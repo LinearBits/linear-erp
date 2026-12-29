@@ -1,8 +1,6 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
-import { useQuery } from '@tanstack/react-query';
 import { FileCode2Icon, SaveIcon } from 'lucide-react';
 import { Btn, cn, Field, INPUT_CLS, TextInput, useToast } from '@linearbits/sdk/ui';
-import { useAppRuntime } from '@/lib/runtime/RuntimeContext';
 import { createEntity, getEntity, listEntities, updateEntity } from '@erp-platform/api/client';
 import { ErpApiError } from '@erp-platform/api/http';
 import { invalidateErpResources, useErpResource } from '@erp-platform/api/useErpResource';
@@ -133,18 +131,11 @@ export default function DocumentDesignerPage() {
     setLoadedFor(templateId);
   }, [loaded.data, templateId, loadedFor, category, version, edited]);
 
-  const { queryClient } = useAppRuntime();
   // `?from=`: start from a copy, unless typing or another template got there first.
   const copyOf = templateId ? '' : fromParam;
-  const sourceQuery = useQuery(
-    {
-      queryKey: ['erp', 'templates', 'copy-source', copyOf],
-      queryFn: ({ signal }) => loadCopySource(copyOf, signal),
-      enabled: copyOf !== '',
-      staleTime: Infinity,
-      retry: false,
-    },
-    queryClient,
+  const sourceQuery = useErpResource(
+    copyOf ? `templates:copy-source:${copyOf}` : null,
+    (signal) => loadCopySource(copyOf, signal),
   );
   useEffect(() => {
     const source = sourceQuery.data;
@@ -322,7 +313,7 @@ export default function DocumentDesignerPage() {
             quiet
             what="the layout to copy"
             error={errorText(sourceQuery.error, 'The server did not answer.')}
-            onRetry={() => void sourceQuery.refetch()}
+            onRetry={() => sourceQuery.reload()}
           />
         )}
         {templates.error && (

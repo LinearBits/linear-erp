@@ -26,6 +26,7 @@ import { RefreshButton } from '@erp/components/RefreshButton';
 import { ScheduleReportLink } from '@erp/components/ScheduleReportLink';
 import { ReportCsvButton } from '@erp/components/ReportCsvButton';
 import { StatTile } from '@erp/components/charts/StatParts';
+import { HeatmapGrid } from '@erp/components/charts/HeatmapGrid';
 import { useScreenPref } from '@erp/hooks/useScreenPref';
 import {
   agingTotals,
@@ -302,6 +303,30 @@ export function AgingReportView({ side }: { readonly side: OpenItemSide }) {
             )}
             {error && (
               <CompactLoadFailed quiet what="part of the report" error={error} onRetry={reload} />
+            )}
+            {shown.length > 0 && (
+              <ErpSection
+                title="Aging heatmap"
+                description="Top open balances concentrated by overdue bucket. Select any cell to inspect that party."
+                padded
+                defaultCollapsed={shown.length > 20}
+              >
+                <HeatmapGrid
+                  title={`${copy.title} intensity`}
+                  columns={labels}
+                  tone={side === 'receivable' ? 'warn' : 'bad'}
+                  rows={shown.slice(0, 12).map((row) => ({
+                    id: row.partyId || 'none',
+                    label: row.partyName,
+                    values: row.buckets,
+                  }))}
+                  formatValue={money}
+                  onSelectCell={(partyId) => {
+                    const target = shown.find((r) => (r.partyId || 'none') === partyId);
+                    if (target) openParty(target);
+                  }}
+                />
+              </ErpSection>
             )}
             <ErpSection
               id="by-party"

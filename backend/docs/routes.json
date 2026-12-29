@@ -32,6 +32,14 @@
     "pattern": "/api/v1/ai/chat"
   },
   {
+    "method": "GET",
+    "pattern": "/api/v1/ai/predictions"
+  },
+  {
+    "method": "GET",
+    "pattern": "/api/v1/ai/predictions/summary"
+  },
+  {
     "method": "POST",
     "pattern": "/api/v1/ai/report"
   },
@@ -846,6 +854,22 @@
   {
     "method": "POST",
     "pattern": "/api/v1/templates/render"
+  },
+  {
+    "method": "GET",
+    "pattern": "/api/v1/templates/saved"
+  },
+  {
+    "method": "POST",
+    "pattern": "/api/v1/templates/saved"
+  },
+  {
+    "method": "POST",
+    "pattern": "/api/v1/templates/saved/import"
+  },
+  {
+    "method": "DELETE",
+    "pattern": "/api/v1/templates/saved/{id}"
   },
   {
     "method": "GET",

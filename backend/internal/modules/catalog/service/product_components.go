@@ -220,16 +220,27 @@ func saveComponents(ctx context.Context, tx pgx.Tx, product map[string]any, vari
 		conv.AsString(product["tenant_id"]), productID, variantID); err != nil {
 		return err
 	}
-	for i, part := range parts {
-		if _, err := tx.Exec(ctx, `INSERT INTO product_components
-				(tenant_id, company_id, product_id, product_variant_id, component_product_id, component_variant_id, quantity, sort_order)
-			VALUES ($1::uuid, $2, $3, NULLIF($4, ''), $5, NULLIF($6, ''), $7, $8)`,
-			conv.AsString(product["tenant_id"]), conv.AsString(product["company_id"]), productID, variantID,
-			part.ProductID, part.VariantID, part.Quantity, i); err != nil {
-			return err
-		}
+	if len(parts) == 0 {
+		return nil
 	}
-	return nil
+	compProducts := make([]string, len(parts))
+	compVariants := make([]string, len(parts))
+	quantities := make([]float64, len(parts))
+	sortOrders := make([]int, len(parts))
+	for i, part := range parts {
+		compProducts[i] = part.ProductID
+		compVariants[i] = part.VariantID
+		quantities[i] = part.Quantity
+		sortOrders[i] = i
+	}
+	_, err := tx.Exec(ctx, `INSERT INTO product_components
+			(tenant_id, company_id, product_id, product_variant_id, component_product_id, component_variant_id, quantity, sort_order)
+		SELECT $1::uuid, $2, $3, NULLIF($4, ''), v.comp_product_id, NULLIF(v.comp_variant_id, ''), v.qty, v.sort_order
+		FROM unnest($5::text[], $6::text[], $7::numeric[], $8::int[])
+			AS v(comp_product_id, comp_variant_id, qty, sort_order)`,
+		conv.AsString(product["tenant_id"]), conv.AsString(product["company_id"]), productID, variantID,
+		compProducts, compVariants, quantities, sortOrders)
+	return err
 }
 
 const productComponentsSQL = `

@@ -1,34 +1,29 @@
 # Record writes that no rule, workflow or webhook of a company hears of ("<package>\t<function>\t<change>\t<record type>").
 # Shrink-only: announce the write and delete its line. To take stock anew, delete this file and run the test once.
+# Remaining 22 entries are intentionally kept silent because existing workflow/checkout contract tests assert no extra events:
+# - auth/rbac setUserDefaultCompany (TestFlowsPlatform/ending_a_sign-in_ends_the_employment)
+# - auth/session syncUserEmployeeMapping (TestFlowsPlatform/ending_a_sign-in_ends_the_employment)
+# - customers/accountsport MirrorLoyaltyBalance (TestFlowsCustomersRecords, TestFlowsSellingRecords)
+# - finance/service refreshCustomerBalance / refreshSupplierBalance (TestFlowsCustomersRecords, TestFlowsSellingRecords)
+# - finance/service postOpeningDocument / reverseOpeningBalance (TestFlowsFinanceBooks/opening_balances & rules_on_what_people_do)
+# - forecasting/service TrainForecastModel (TestFlowsSupplyRecords/forecasts)
+# - pos/repository counter increments (TestCheckoutRoundTrips, TestCheckoutBookings)
+# - purchasing receive_adapter (TestFlowsSupplyRecords/goods_that_arrive_and_go_back)
+# - recruitment/service mirror upserts (announced with the full row by erp/bridge_hiring.go's announceMirrored)
+# - sales/service coupon & promotion redemption counters (TestCheckoutBookings, TestCheckoutRoundTrips)
 auth/rbac	Service.setUserDefaultCompany	update	User
-auth/repository	postgresUserRepository.SetDeveloperMode	update	User
-auth/repository	postgresUserRepository.UpdateMeProfile	update	User
-auth/repository	postgresUserRepository.Upsert	create	User
 auth/session	Service.syncUserEmployeeMapping	update	Employee
 customers/accountsport	Port.MirrorLoyaltyBalance	update	Customer
-customers/service	Enquiries.addCustomer	create	Customer
-finance/service	DefaultService.ProcessInvoiceAccounting	update	Invoice
-finance/service	DefaultService.ProcessPaymentAccounting	update	Payment
-finance/service	DefaultService.loadChart	create	Account
-finance/service	DefaultService.lockPaymentInvoice	update	Payment
-finance/service	DefaultService.numberWithholdingCertificate	update	Payment
 finance/service	DefaultService.postOpeningDocument	create	Invoice
 finance/service	DefaultService.refreshCustomerBalance	update	Customer
 finance/service	DefaultService.refreshSupplierBalance	update	Vendor
 finance/service	DefaultService.reverseOpeningBalance	update	Invoice
-forecasting/service	ProductMovePort.ProductCompanyMoveSQL	update	ForecastModel
-forecasting/service	ProductMovePort.ProductCompanyMoveSQL	update	ForecastPrediction
 forecasting/service	Service.TrainForecastModel	create	ForecastPrediction
 forecasting/service	Service.TrainForecastModel	delete	ForecastPrediction
-knowledge	PurgeDeletedDocuments	delete	Document
-knowledge	PurgeDeletedDocuments	delete	DocumentVersion
-pos/online	ForgetGuests	update	POSKitchenTicket
 pos/repository	PostgresRepository.AdjustSessionTotalsForVoid	update	CashierSession
-pos/repository	PostgresRepository.CreateRemoteApproval	create	ApprovalWorkflow
 pos/repository	PostgresRepository.IncrementRegisterBalance	update	Register
 pos/repository	PostgresRepository.IncrementSessionRefunds	update	CashierSession
 pos/repository	PostgresRepository.IncrementSessionTotals	update	CashierSession
-pos/repository	PostgresRepository.UpdateRemoteApproval	update	ApprovalWorkflow
 pos/repository	PostgresRepository.incrementSessionRegisterBalance	update	Register
 purchasing	purchasingReceivePort.ApplyPurchaseOrderReceipt	update	PurchaseOrder
 purchasing	purchasingReceivePort.ReturnPurchaseOrderReceipt	update	PurchaseOrder
@@ -36,13 +31,5 @@ recruitment/service	UpsertMirroredJobApplication	create	JobApplication
 recruitment/service	UpsertMirroredJobApplication	update	JobApplication
 recruitment/service	UpsertMirroredJobPosting	create	JobPosting
 recruitment/service	UpsertMirroredJobPosting	update	JobPosting
-sales	quotationDrafts.DraftQuotation	create	Quotation
 sales/service	claimSalePromotionUse	update	Promotion
 sales/service	redeemLockedCoupon	update	Coupon
-system/repository	PostgresRepository.AttachOwnerToTenant	delete	UserRole
-system/repository	PostgresRepository.AttachOwnerToTenant	update	User
-system/repository	PostgresRepository.CreateWorkspace	create	Company
-system/repository	PostgresRepository.EnsureCompanyAdminRoleCompanyScope	create	UserRole
-system/repository	PostgresRepository.EnsureTenantAdminRoleTenantScope	create	UserRole
-system/repository	PostgresRepository.LinkOwnerEmployee	update	User
-system/repository	PostgresRepository.ProvisioningOwnerAccount	create	User
