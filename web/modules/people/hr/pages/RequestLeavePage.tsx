@@ -1,8 +1,5 @@
 import { useEffect, useRef, useState, type FormEvent } from 'react';
-import { useQuery } from '@tanstack/react-query';
 import { useNavigate, useSearchParams } from 'react-router-dom';
-import { useAppRuntime } from '@/lib/runtime/RuntimeContext';
-import { LIVE_QUERY } from '@erp-platform/api/liveQuery';
 import { CalendarPlusIcon, SendIcon } from 'lucide-react';
 import {
   Btn,
@@ -111,7 +108,6 @@ export default function RequestLeavePage() {
         ? `${erpModulePath('hr', 'profile')}?id=${encodeURIComponent(employee)}&tab=leave`
         : erpModulePath('hr', 'leave-requests');
 
-  const { queryClient } = useAppRuntime();
   const [debouncedKey, setDebouncedKey] = useState('');
   useEffect(() => {
     if (!previewable) {
@@ -126,32 +122,27 @@ export default function RequestLeavePage() {
   const currentKey = previewable
     ? JSON.stringify([employeeId, leaveTypeId, startDate, endDate])
     : '';
-  const previewQuery = useQuery(
-    {
-      queryKey: ['erp', 'hr', 'leave-preview', debouncedKey],
-      queryFn: ({ signal }) => {
-        const [emp = '', typeId = '', start = '', end = ''] = JSON.parse(debouncedKey) as string[];
-        return callErpFunction<LeavePreview>(
-          'previewLeaveRequest',
-          {
-            ...(emp ? { employee_id: emp } : {}),
-            leave_type_id: typeId,
-            start_date: `${start}T00:00:00Z`,
-            end_date: `${end}T00:00:00Z`,
-          },
-          signal,
-        );
-      },
-      enabled: Boolean(previewable && debouncedKey && debouncedKey === currentKey),
-      ...LIVE_QUERY,
+  const previewActive = Boolean(previewable && debouncedKey && debouncedKey === currentKey);
+  const previewQuery = useErpResource<LeavePreview>(
+    previewActive ? `hr:leave-preview:${debouncedKey}` : null,
+    (signal) => {
+      const [emp = '', typeId = '', start = '', end = ''] = JSON.parse(debouncedKey) as string[];
+      return callErpFunction<LeavePreview>(
+        'previewLeaveRequest',
+        {
+          ...(emp ? { employee_id: emp } : {}),
+          leave_type_id: typeId,
+          start_date: `${start}T00:00:00Z`,
+          end_date: `${end}T00:00:00Z`,
+        },
+        signal,
+      );
     },
-    queryClient,
   );
-  const shownPreview =
-    previewable && debouncedKey === currentKey ? (previewQuery.data ?? null) : null;
+  const shownPreview = previewActive ? (previewQuery.data ?? null) : null;
   const shownRefusal =
-    previewable && debouncedKey === currentKey && previewQuery.isError
-      ? errorText(previewQuery.error, 'These dates could not be checked.')
+    previewActive && previewQuery.error
+      ? errorText(new Error(previewQuery.error), 'These dates could not be checked.')
       : null;
 
   const submit = async (event: FormEvent) => {

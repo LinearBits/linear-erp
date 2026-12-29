@@ -1,7 +1,5 @@
-import { useCallback, useState } from 'react';
-import { useQuery } from '@tanstack/react-query';
-import { useAppRuntime } from '@/lib/runtime/RuntimeContext';
-import { LIVE_QUERY } from '@erp-platform/api/liveQuery';
+import { useCallback } from 'react';
+import { useErpResource } from '@erp-platform/api/useErpResource';
 import { ErpApiError } from '@erp-platform/api/http';
 import { ensureReactFlowCssLoaded } from '@/shell/erpHostSeam';
 import { errorMessage, getWorkflow, type WorkflowDocument } from '../lib/workflowApi';
@@ -15,33 +13,31 @@ type DocumentLoad =
 const LOADING = { status: 'loading' } as const;
 
 export function useWorkflowDocument(workflowId: string, epoch: number) {
-  const { queryClient } = useAppRuntime();
-  const [attempt, setAttempt] = useState(0);
   const enabled = Boolean(workflowId) && epoch > 0;
-  const query = useQuery(
-    {
-      queryKey: ['erp', 'workflow', 'document', workflowId, epoch, attempt],
-      queryFn: ({ signal }) =>
-        Promise.all([getWorkflow(workflowId, signal), ensureReactFlowCssLoaded()]).then(
-          ([doc]) => doc,
-        ),
-      enabled,
-      ...LIVE_QUERY,
-    },
-    queryClient,
+  const resource = useErpResource<WorkflowDocument>(
+    enabled ? `workflow:document:${workflowId}:${epoch}` : null,
+    (signal) =>
+      Promise.all([getWorkflow(workflowId, signal), ensureReactFlowCssLoaded()]).then(
+        ([doc]) => doc,
+      ),
   );
-  const reload = useCallback(() => setAttempt((n) => n + 1), []);
+  const reload = useCallback(() => resource.reload(), [resource]);
 
   let load: DocumentLoad = LOADING;
-  if (enabled && query.isSuccess) {
-    load = { status: 'ready', doc: query.data };
-  } else if (enabled && query.isError) {
-    const err = query.error;
+  if (enabled && resource.data !== undefined && !resource.loading) {
+    load = { status: 'ready', doc: resource.data };
+  } else if (enabled && resource.error !== null) {
     load =
-      err instanceof ErpApiError && err.status === 404
+      resource.errorStatus === 404
         ? { status: 'missing' }
-        : { status: 'error', message: errorMessage(err, 'Could not open this workflow.') };
+        : {
+            status: 'error',
+            message: errorMessage(
+              new ErpApiError(resource.error, resource.errorStatus ?? 0),
+              'Could not open this workflow.',
+            ),
+          };
   }
 
-  return { load, attempt, reload };
+  return { load, attempt: resource.updatedAt ?? 0, reload };
 }

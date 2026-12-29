@@ -47,6 +47,7 @@ import { visibleWidgets } from '../lib/dashboardLayout';
 import { salesReportLink } from '../lib/dashboardWidgets';
 import { DashboardTemplatesDialog } from '../components/DashboardTemplatesDialog';
 import { CustomWidgetsSection } from '@erp/components/customWidgets/CustomWidgetsSection';
+import { MlInsightsPanel } from '@erp/components/charts/MlInsightsPanel';
 import type { SalesContext } from '../components/SalesWidgets';
 import { WidgetBoard } from '../components/WidgetBoard';
 import { WidgetCatalogSheet } from '../components/WidgetCatalogSheet';
@@ -434,6 +435,7 @@ export default function DashboardPage() {
         )}
         <StudioQuickActions actions={quickActions} label="Dashboard quick actions" />
         {body}
+        <MlInsightsPanel title="ML insights" />
         <CustomWidgetsSection period={period} currency={currency} />
       </ErpStack>
       <WidgetCatalogSheet

@@ -20,6 +20,7 @@ import { chromeText, cn, EmptyState, focusRing } from '@linearbits/sdk/ui';
 import { hueForCategory } from '@linearbits/sdk';
 import { ErpPage } from '@erp/components/ErpPage';
 import { CustomWidgetsSection } from '@erp/components/customWidgets/CustomWidgetsSection';
+import { MlInsightsPanel } from '@erp/components/charts/MlInsightsPanel';
 import { NoMatches, SearchField } from '@erp/components/HubParts';
 import { usePageKeys } from '@erp/components/pageKeys';
 import { matchTerms } from '@erp/kit/termSearch';
@@ -255,6 +256,7 @@ export default function ReportsOverviewPage() {
           </ErpSection>
         )}
 
+        <MlInsightsPanel title="Scored ML predictions" />
         <CustomWidgetsSection dashboardKey="reports" currency={currency} />
       </ErpStack>
     </ErpPage>

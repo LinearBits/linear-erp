@@ -16,6 +16,7 @@ import { ButtonLink } from '@erp/components/ButtonLink';
 import { DataTable } from '@erp/components/DataTable';
 import { ErpPage } from '@erp/components/ErpPage';
 import { CustomWidgetsSection } from '@erp/components/customWidgets/CustomWidgetsSection';
+import { MlInsightsPanel } from '@erp/components/charts/MlInsightsPanel';
 import { HubLink, LoadFailed } from '@erp/components/HubParts';
 import { ErpColumns, ErpSection, ErpStack } from '@erp/components/PageKit';
 import { PanelBoundary } from '@erp/components/PanelBoundary';
@@ -485,6 +486,7 @@ export default function FinanceDashboardPage() {
           </ErpStack>
         </ErpColumns>
 
+        <MlInsightsPanel title="Finance ML signals" taskPrefixes={['anomaly.', 'forecast.cash']} />
         <CustomWidgetsSection dashboardKey="finance" currency={currency} />
       </ErpStack>
     </ErpPage>
