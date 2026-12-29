@@ -256,7 +256,7 @@ export function PairSheet({
                 }}
                 className={cn(
                   chromeText.xs,
-                  'inline-flex h-8 items-center justify-center gap-1.5 rounded-[calc(var(--radius)-2px)] px-2 font-medium transition-colors',
+                  'inline-flex h-8 items-center justify-center gap-1.5 rounded-[calc(var(--radius)-2px)] px-2 font-medium transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent/70',
                   active ? 'bg-surface-200 text-ink shadow-xs' : 'text-ink3 hover:text-ink',
                   live && 'opacity-60',
                 )}

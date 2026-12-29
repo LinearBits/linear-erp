@@ -318,7 +318,7 @@ export default function AppsPage() {
                 aria-pressed={state === key}
                 className={cn(
                   chromeText.xs,
-                  'inline-flex min-h-8 items-center gap-1.5 rounded-md border px-2.5 font-medium pointer-coarse:min-h-11',
+                  'inline-flex min-h-8 items-center gap-1.5 rounded-md border px-2.5 font-medium focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent/70 pointer-coarse:min-h-11',
                   state === key
                     ? 'border-edge bg-panel2 text-ink'
                     : 'border-transparent text-ink2 hover:bg-panel2',
