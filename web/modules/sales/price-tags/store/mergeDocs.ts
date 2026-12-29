@@ -53,7 +53,7 @@ function summarizeNodeDiff(local: LabelNodeShape, remote: LabelNodeShape): strin
 function summarizeProductDiff(local: Product, remote: Product): string {
   const parts: string[] = [];
   if (local.name !== remote.name) parts.push('name');
-  if (local.priceMinor !== remote.priceMinor) parts.push('price');
+  if (local.price !== remote.price) parts.push('price');
   if (local.sku !== remote.sku) parts.push('SKU');
   if (local.barcode !== remote.barcode) parts.push('barcode');
   return parts.length > 0 ? `changed: ${parts.join(', ')}` : 'fields changed';
@@ -196,7 +196,6 @@ export function applyMergeChoices(
   const useLocalSettings = settingsChoice === 'local';
 
   const localNodes = new Map(local.nodes.map((n) => [n.id, n]));
-  const remoteNodes = new Map(remote.nodes.map((n) => [n.id, n]));
   const mergedNodes: LabelNodeShape[] = [];
   const seenNodes = new Set<string>();
 

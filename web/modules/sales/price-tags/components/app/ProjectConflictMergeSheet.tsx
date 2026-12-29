@@ -102,10 +102,10 @@ export function ProjectConflictMergeSheet({
           <div className="flex items-center justify-between gap-2 border-b border-edge bg-panel2/50 px-4 py-2">
             <span className={cn(chromeText.xs, 'text-ink2')}>Bulk choice</span>
             <div className="flex items-center gap-1.5">
-              <Btn type="button" variant="outline" size="sm" onClick={() => setAll('local')}>
+              <Btn type="button" variant="ghost" size="sm" onClick={() => setAll('local')}>
                 Keep all mine
               </Btn>
-              <Btn type="button" variant="outline" size="sm" onClick={() => setAll('remote')}>
+              <Btn type="button" variant="ghost" size="sm" onClick={() => setAll('remote')}>
                 Take all server
               </Btn>
             </div>
@@ -130,7 +130,7 @@ export function ProjectConflictMergeSheet({
                             ? 'warn'
                             : item.status === 'local-only'
                               ? 'good'
-                              : 'neutral'
+                              : 'muted'
                         }
                       >
                         {STATUS_LABEL[item.status]}
@@ -150,7 +150,7 @@ export function ProjectConflictMergeSheet({
                           key={opt.id}
                           type="button"
                           size="sm"
-                          variant={active ? 'primary' : 'outline'}
+                          variant={active ? 'primary' : 'ghost'}
                           aria-pressed={active}
                           onClick={() => setChoice(item.key, opt.id)}
                         >
@@ -166,7 +166,7 @@ export function ProjectConflictMergeSheet({
         </div>
 
         <div className="flex flex-wrap items-center justify-between gap-2 border-t border-edge bg-panel2/40 px-4 py-3">
-          <Btn type="button" variant="outline" size="sm" onClick={onKeepCopy}>
+          <Btn type="button" variant="ghost" size="sm" onClick={onKeepCopy}>
             <CopyPlusIcon aria-hidden="true" className="size-3.5" />
             Save as copy instead
           </Btn>

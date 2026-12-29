@@ -19,15 +19,14 @@ function makeNode(id: string, name: string, x = 0): LabelNodeShape {
   };
 }
 
-function makeProduct(id: string, name: string, priceMinor: number): Product {
+function makeProduct(id: string, name: string, price: number): Product {
   return {
     id,
     name,
     sku: `SKU-${id}`,
     barcode: '',
-    priceMinor,
-    currency: 'USD',
-  } as Product;
+    price,
+  };
 }
 
 describe('price-tags object-level merge', () => {
@@ -97,6 +96,6 @@ describe('price-tags object-level merge', () => {
       'Local only',
     ]);
     expect(merged.nodes[1]?.id).toBe('dup-1');
-    expect(merged.products.p1?.priceMinor).toBe(450);
+    expect(merged.products.p1?.price).toBe(450);
   });
 });

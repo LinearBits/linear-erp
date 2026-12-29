@@ -220,15 +220,6 @@ export interface ErpResource<T> {
   readonly errorStatus: number | null;
   readonly loading: boolean;
   readonly reload: () => void;
-  /**
-   * Applies an immediate optimistic value for this key, runs `commit`, and
-   * automatically restores the previous cache entry if `commit` rejects.
-   */
-  readonly mutateOptimistic: <R = T | void>(
-    next: T | ((previous: T | undefined) => T),
-    commit: () => Promise<R>,
-    options?: { readonly revalidate?: boolean },
-  ) => Promise<R>;
   /** When the data on screen was last read successfully (epoch ms); null before the first success. */
   readonly updatedAt?: number | null | undefined;
   /**
@@ -247,6 +238,19 @@ export interface ErpResource<T> {
    * key's first read runs: show it, but offer nothing that acts on it.
    */
   readonly previous?: boolean | undefined;
+}
+
+/** Returned by `useErpResource`; adds optimistic mutation while keeping `ErpResource<T>` covariant. */
+export interface ErpResourceHandle<T> extends ErpResource<T> {
+  /**
+   * Applies an immediate optimistic value for this key, runs `commit`, and
+   * automatically restores the previous cache entry if `commit` rejects.
+   */
+  readonly mutateOptimistic: <R = T | void>(
+    next: T | ((previous: T | undefined) => T),
+    commit: () => Promise<R>,
+    options?: { readonly revalidate?: boolean },
+  ) => Promise<R>;
 }
 
 interface HeldAnswer {
@@ -274,7 +278,7 @@ export function useErpResource<T>(
     readonly refetchIntervalMs?: number | undefined;
     readonly enabled?: boolean | undefined;
   } = {},
-): ErpResource<T> {
+): ErpResourceHandle<T> {
   const runtime = useAppRuntime();
   const store = getStore(runtime);
   const unscoped = options.unscoped === true;

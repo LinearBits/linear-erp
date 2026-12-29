@@ -21,15 +21,14 @@ function makeNode(id: string, name: string): LabelNodeShape {
   };
 }
 
-function makeProduct(id: string, name: string, priceMinor: number): Product {
+function makeProduct(id: string, name: string, price: number): Product {
   return {
     id,
     name,
     sku: `SKU-${id}`,
     barcode: '',
-    priceMinor,
-    currency: 'USD',
-  } as Product;
+    price,
+  };
 }
 
 afterEach(cleanup);
@@ -73,7 +72,7 @@ describe('ProjectConflictMergeSheet', () => {
     expect(onApply).toHaveBeenCalledTimes(1);
     const merged = onApply.mock.calls[0]![0] as ProjectDoc;
     expect(merged.nodes.map((n) => n.data.name)).toEqual(['Server label', 'My label (mine)']);
-    expect(merged.products.p1?.priceMinor).toBe(450);
+    expect(merged.products.p1?.price).toBe(450);
 
     fireEvent.click(screen.getByRole('button', { name: /save as copy instead/i }));
     expect(onKeepCopy).toHaveBeenCalledTimes(1);

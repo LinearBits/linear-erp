@@ -61,7 +61,6 @@ export function PublicHomePage({ embedded = false }: { readonly embedded?: boole
                   <Btn
                     type="button"
                     variant="primary"
-                    size="md"
                     onClick={() => openAuthDialog({ tab: 'login', source: 'erp-home-hero' })}
                     className="lb-btn lb-btn--primary"
                   >

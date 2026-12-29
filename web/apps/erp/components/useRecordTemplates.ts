@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useMemo, useState } from 'react';
-import type { TemplateDefinition } from '@linearbits/shared/templates';
+import type { SavedTemplate, TemplateDefinition } from '@linearbits/shared/templates';
 import { useRankedTemplates, useTemplateGalleryActions, useTemplateLibrary } from '@/lib/templates';
 import type { ErpEntitySurface, ErpFormPreset } from '@erp/kit/entity';
 import { useErpCompany } from '@erp/hooks/useErpSession';
@@ -31,6 +31,8 @@ export interface RecordTemplate extends TemplateDefinition<RecordValues> {
   /** Server optimistic version (when stored in erp.saved_templates). */
   readonly serverVersion?: number | undefined;
 }
+
+interface SavedRecordTemplate extends SavedTemplate<RecordValues>, RecordTemplate {}
 
 function fromPreset(preset: ErpFormPreset): RecordTemplate {
   return {
@@ -72,7 +74,7 @@ export function useRecordTemplates(surface: ErpEntitySurface) {
     }
   }, [stored.library, stored.saved, surface]);
 
-  const serverTemplates = useMemo<RecordTemplate[]>(
+  const serverTemplates = useMemo<SavedRecordTemplate[]>(
     () =>
       serverRows.map((row) => {
         const { values, leftOut } = readSavedValues(surface, row.payload, companyId);
@@ -81,6 +83,9 @@ export function useRecordTemplates(surface: ErpEntitySurface) {
           serverId: row.id,
           serverVersion: row.version,
           visibility: row.visibility,
+          surface: surfaceKey,
+          createdAt: row.created_at,
+          updatedAt: row.updated_at,
           title: row.title,
           description: row.description || undefined,
           category: row.category || undefined,
@@ -88,10 +93,10 @@ export function useRecordTemplates(surface: ErpEntitySurface) {
           leftOut: leftOut.map((field) => field.label),
         };
       }),
-    [companyId, serverRows, surface],
+    [companyId, serverRows, surface, surfaceKey],
   );
 
-  const localTemplates = useMemo<RecordTemplate[]>(
+  const localTemplates = useMemo<SavedRecordTemplate[]>(
     () =>
       stored.saved.map((item) => {
         const { values, leftOut } = readSavedValues(surface, item.payload, companyId);
@@ -172,7 +177,9 @@ export function useRecordTemplates(surface: ErpEntitySurface) {
       try {
         await saveServerSavedTemplate({
           id: template.serverId,
-          expected_version: template.serverVersion,
+          ...(template.serverVersion !== undefined
+            ? { expected_version: template.serverVersion }
+            : {}),
           surface_key: surfaceKey,
           title: nextTitle,
           description: template.description ?? '',

@@ -95,7 +95,7 @@ export function EntityFormTemplates({
           <LayoutTemplateIcon aria-hidden="true" className="size-3.5 text-[var(--eh-ink)]" />
           Start from a template
           {sharedCount > 0 && (
-            <Chip tone="neutral">
+            <Chip tone="muted">
               <UsersIcon aria-hidden="true" className="size-3" />
               {sharedCount} shared
             </Chip>
@@ -224,7 +224,7 @@ export function EntityFormTemplates({
                     <span className={cn(chromeText.xs, 'inline-flex min-w-0 items-center gap-1.5 text-ink')}>
                       <UsersIcon aria-hidden="true" className="size-3.5 shrink-0 text-ink3" />
                       <span className="truncate font-medium">{template.title}</span>
-                      <Chip tone="neutral">Shared</Chip>
+                      <Chip tone="muted">Shared</Chip>
                     </span>
                     <Btn
                       type="button"
@@ -256,12 +256,12 @@ export function EntityFormTemplates({
                   >
                     <span className={cn(chromeText.xs, 'inline-flex min-w-0 items-center gap-1.5 text-ink')}>
                       <span className="truncate font-medium">{template.title}</span>
-                      <Chip tone="neutral">Personal</Chip>
+                      <Chip tone="muted">Personal</Chip>
                     </span>
                     <Btn
                       type="button"
                       size="sm"
-                      variant="outline"
+                      variant="ghost"
                       disabled={sharing}
                       aria-label={`Share ${template.title} with company`}
                       onClick={() => {

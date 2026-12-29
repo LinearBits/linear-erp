@@ -23,7 +23,7 @@ export function canInlineEditField(
 ): boolean {
   if (!mayEdit || rowsHeld || record.archived === true) return false;
   if (typeof record.id !== 'string' || !record.id) return false;
-  if (field.key === 'id' || field.readOnly || field.hidden) return false;
+  if (field.key === 'id' || field.readOnly) return false;
   if (!INLINE_EDIT_TYPES.has(field.type)) return false;
   if (isRecordLocked(surface, record)) return false;
   return isFieldEditable(surface, field, record);
@@ -155,7 +155,8 @@ export function SpreadsheetCell({
   if (editing) {
     const controlCls =
       'w-full min-w-[5rem] rounded-[var(--radius-sm)] border border-[var(--eh-line,var(--accent))] bg-panel px-1.5 py-0.5 text-sm text-ink focus:outline-none';
-    if (field.type === 'select' || field.type === 'status') {
+    const fieldType: string = field.type;
+    if (fieldType === 'select' || fieldType === 'status') {
       return (
         <select
           ref={(el) => {

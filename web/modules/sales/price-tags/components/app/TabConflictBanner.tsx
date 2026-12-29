@@ -26,7 +26,7 @@ export function TabConflictBanner({
   keepFailed: boolean;
   onReload(): void;
   onKeepMine(): void;
-  onMerge?: () => void;
+  onMerge?: (() => void) | undefined;
 }): JSX.Element {
   const copy = COPY[kind];
   return (
@@ -40,12 +40,12 @@ export function TabConflictBanner({
       </p>
       <div className="tab-conflict__actions">
         {kind === 'changed' && onMerge && (
-          <Btn type="button" variant="outline" size="sm" onClick={onMerge}>
+          <Btn type="button" variant="ghost" size="sm" onClick={onMerge}>
             <GitMergeIcon size={14} aria-hidden="true" />
             Compare &amp; merge
           </Btn>
         )}
-        <Btn type="button" variant="outline" size="sm" onClick={onReload}>
+        <Btn type="button" variant="ghost" size="sm" onClick={onReload}>
           <RotateCwIcon size={14} aria-hidden="true" />
           Reload
         </Btn>

@@ -313,7 +313,7 @@ export default function DocumentDesignerPage() {
             quiet
             what="the layout to copy"
             error={errorText(sourceQuery.error, 'The server did not answer.')}
-            onRetry={() => void sourceQuery.refetch()}
+            onRetry={() => sourceQuery.reload()}
           />
         )}
         {templates.error && (
