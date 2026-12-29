@@ -5,7 +5,12 @@ import { MemoryRouter } from 'react-router-dom';
 import { afterEach, expect, it, vi } from 'vitest';
 import { TenantOnboardingPage } from './TenantOnboardingPage';
 
-const api = vi.hoisted(() => ({ check: vi.fn(), create: vi.fn(), reload: vi.fn() }));
+const api = vi.hoisted(() => ({
+  check: vi.fn(),
+  create: vi.fn(),
+  reload: vi.fn(),
+  error: null as string | null,
+}));
 vi.mock('./PublicSiteFrame', () => ({
   PublicSiteFrame: ({ children }: { children: ReactNode }) => children,
 }));
@@ -14,10 +19,18 @@ vi.mock('../erpRuntime', () => ({
 }));
 vi.mock('@erp/hooks/useErpWorkspaces', () => ({
   usePadAccountId: () => ({ id: 'example-account', loading: false }),
-  useErpWorkspaces: () => ({ data: {}, loading: false, reload: api.reload }),
+  useErpWorkspaces: () => ({
+    data: api.error ? undefined : {},
+    error: api.error,
+    loading: false,
+    reload: api.reload,
+  }),
 }));
 vi.mock('@erp/platform/publicApi', () => ({ checkTenantHostAvailability: api.check }));
-vi.mock('@erp/platform/bridgeApi', () => ({ provisionErpWorkspace: api.create }));
+vi.mock('@erp/platform/bridgeApi', async (importOriginal) => ({
+  ...(await importOriginal<typeof import('@erp/platform/bridgeApi')>()),
+  provisionErpWorkspace: api.create,
+}));
 
 function setup() {
   render(
@@ -37,7 +50,22 @@ function setup() {
 
 afterEach(() => {
   cleanup();
+  api.error = null;
   vi.resetAllMocks();
+});
+
+it('offers email confirmation and a retry before a new account can create a workspace', () => {
+  api.error = 'verify your email address before opening ERP workspaces';
+  render(
+    <MemoryRouter>
+      <TenantOnboardingPage />
+    </MemoryRouter>,
+  );
+  expect(screen.getByText('Confirm your email to open company workspaces')).toBeTruthy();
+  expect(screen.getByRole('button', { name: 'Resend activation email' })).toBeTruthy();
+  expect(screen.queryByText(/provisioning is currently disabled/)).toBeNull();
+  fireEvent.click(screen.getByRole('button', { name: 'Try again' }));
+  expect(api.reload).toHaveBeenCalledOnce();
 });
 
 it('ignores a late answer about the previous workspace and only submits the visible values', async () => {
