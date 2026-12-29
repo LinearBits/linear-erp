@@ -126,7 +126,7 @@ export function PublicProductOverviewPage() {
                 aria-pressed={category === cat.key}
                 onClick={() => setCategory(cat.key)}
                 className={cn(
-                  'rounded-full border px-3 py-1 text-xs font-medium transition-colors',
+                  'rounded-full border px-3 py-1 text-xs font-medium transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent/70',
                   category === cat.key
                     ? 'border-border-brand bg-surface-100 font-semibold text-foreground'
                     : 'border-border-muted bg-studio text-foreground-light hover:text-foreground',

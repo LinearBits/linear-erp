@@ -98,26 +98,32 @@ export function ErpLiveWorkflowDemo({ signedIn }: { readonly signedIn: boolean }
 
       <div className="space-y-3.5 p-4 sm:p-5">
         <div className="grid grid-cols-3 gap-2">
-          <div className="rounded-lg border border-border-default bg-surface-75 p-2.5">
+          <div className="flex flex-col justify-between rounded-lg border border-border-default bg-surface-75 p-2.5">
             <p className="text-[12px] font-medium text-foreground-lighter">Store A / B Stock</p>
-            <p className="mt-1 text-base font-bold tabular-nums text-foreground">
-              {state.stockA} / {state.stockB}
-            </p>
-            <p className="text-[12px] text-foreground-light">Multi-location</p>
+            <div>
+              <p className="mt-1 text-base font-bold tabular-nums text-foreground">
+                {state.stockA} / {state.stockB}
+              </p>
+              <p className="text-[12px] text-foreground-light">Multi-location</p>
+            </div>
           </div>
-          <div className="rounded-lg border border-border-default bg-surface-75 p-2.5">
+          <div className="flex flex-col justify-between rounded-lg border border-border-default bg-surface-75 p-2.5">
             <p className="text-[12px] font-medium text-foreground-lighter">Cash Balance</p>
-            <p className="mt-1 text-base font-bold tabular-nums text-foreground">
-              ${state.cash.toLocaleString()}
-            </p>
-            <p className="text-[12px] text-foreground-light">Live treasury</p>
+            <div>
+              <p className="mt-1 text-base font-bold tabular-nums text-foreground">
+                ${state.cash.toLocaleString()}
+              </p>
+              <p className="text-[12px] text-foreground-light">Live treasury</p>
+            </div>
           </div>
-          <div className="rounded-lg border border-border-default bg-surface-75 p-2.5">
+          <div className="flex flex-col justify-between rounded-lg border border-border-default bg-surface-75 p-2.5">
             <p className="text-[12px] font-medium text-foreground-lighter">Ledger Journals</p>
-            <p className="mt-1 text-base font-bold tabular-nums text-accent">
-              #{state.ledgerEntries}
-            </p>
-            <p className="text-[12px] text-foreground-light">Balanced</p>
+            <div>
+              <p className="mt-1 text-base font-bold tabular-nums text-accent">
+                #{state.ledgerEntries}
+              </p>
+              <p className="text-[12px] text-foreground-light">Balanced</p>
+            </div>
           </div>
         </div>
 

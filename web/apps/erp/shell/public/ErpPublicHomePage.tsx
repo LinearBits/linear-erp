@@ -62,7 +62,7 @@ export function PublicHomePage({ embedded = false }: { readonly embedded?: boole
                     type="button"
                     variant="primary"
                     onClick={() => openAuthDialog({ tab: 'login', source: 'erp-home-hero' })}
-                    className="lb-btn lb-btn--primary"
+                    className="lb-btn lb-btn--primary focus-visible:outline-none"
                   >
                     <span>Sign in to Linear ERP</span>
                     <ArrowRightIcon className="size-4" aria-hidden="true" />

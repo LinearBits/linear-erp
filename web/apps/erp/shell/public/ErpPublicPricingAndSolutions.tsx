@@ -121,26 +121,31 @@ export function PublicPricingPage() {
           </div>
 
           <section className="space-y-3">
-            <h2 className="text-lg font-bold text-foreground">Compare plans</h2>
+            <div className="flex items-baseline justify-between gap-2">
+              <h2 className="text-lg font-bold text-foreground">Compare plans</h2>
+              <span className={cn(chromeText.xs, 'text-foreground-lighter sm:hidden')}>
+                Swipe to compare →
+              </span>
+            </div>
             <div
               className="lb-card overflow-x-auto"
               tabIndex={0}
               role="region"
               aria-label="Pricing comparison"
             >
-              <table className="w-full text-left text-sm">
+              <table className="w-full min-w-[32rem] text-left text-sm">
                 <thead className="border-b border-border-default bg-surface-75 text-xs uppercase text-foreground-lighter">
                   <tr>
-                    <th scope="col" className="px-4 py-3">
+                    <th scope="col" className="min-w-[11rem] px-4 py-3">
                       Feature
                     </th>
-                    <th scope="col" className="px-4 py-3">
+                    <th scope="col" className="whitespace-nowrap px-4 py-3">
                       Starter
                     </th>
-                    <th scope="col" className="px-4 py-3">
+                    <th scope="col" className="whitespace-nowrap px-4 py-3">
                       Growth
                     </th>
-                    <th scope="col" className="px-4 py-3">
+                    <th scope="col" className="whitespace-nowrap px-4 py-3">
                       Enterprise
                     </th>
                   </tr>
@@ -150,7 +155,7 @@ export function PublicPricingPage() {
                     <tr key={row.label}>
                       <td className="px-4 py-2.5 font-medium text-foreground">{row.label}</td>
                       {([row.starter, row.growth, row.enterprise] as const).map((cell, i) => (
-                        <td key={i} className="px-4 py-2.5 text-foreground-light">
+                        <td key={i} className="whitespace-nowrap px-4 py-2.5 text-foreground-light">
                           {typeof cell === 'boolean' ? (cell ? 'Included' : '—') : cell}
                         </td>
                       ))}
