@@ -118,9 +118,17 @@ export function ComposerForm({
   // A new quotation or invoice picks its currency; until the choices are known
   // it is not saved in one nobody chose.
   const currencyUnknown = kinds.length > 0 && kind !== 'SalesOrder' && company === undefined;
+  const pricing = draft.lines.find((line) => !line.manualPrice && line.pricing)?.pricing;
+  const priceReason =
+    pricing === 'pending'
+      ? 'Checking product prices…'
+      : pricing === 'unavailable'
+        ? 'Enter a price for each product whose price could not be loaded.'
+        : null;
   const reason = missing
     ? `${missing} to ${editing ? 'save' : 'create'} it.`
-    : (discountError(draft.lines) ??
+    : (priceReason ??
+      discountError(draft.lines) ??
       (currencyUnknown ? `The company's currencies must load before you create it.` : null));
   const blocked = reason !== null || (editing !== null && !dirty);
   const allowed = (field: ErpEntityField) => {
@@ -262,7 +270,10 @@ export function ComposerForm({
                   <select
                     className={cn(INPUT_CLS, 'erp-select')}
                     value={draft.currency}
-                    onChange={(e) => set({ currency: e.target.value })}
+                    onChange={(e) => {
+                      set({ currency: e.target.value });
+                      model.requote(draft.customerId, draft.lines, e.target.value === currency);
+                    }}
                   >
                     {currencies.map((code) => (
                       <option key={code} value={code}>
@@ -369,6 +380,7 @@ export function ComposerForm({
         isSaving={saving}
         saveDisabled={blocked}
         onDiscard={() => {
+          model.resetQuotes();
           setDraft(start);
           setLaid(null);
           custom.reset();

@@ -48,6 +48,7 @@ export interface LineDraft {
   readonly discountPercent: boolean;
   /** The price was typed: a new quote (customer, quantity, variant) no longer replaces it. */
   readonly manualPrice: boolean;
+  readonly pricing?: 'pending' | 'unavailable' | undefined;
   /** The line as it was saved, for what the form does not show (its warehouse, booking, units). */
   readonly stored?: Readonly<Record<string, unknown>>;
 }
