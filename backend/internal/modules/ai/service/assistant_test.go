@@ -275,7 +275,7 @@ func TestAssist_LooksTheFiguresUpAsTheCallerAndAnswers(t *testing.T) {
 	// Offered: what the caller may read, in the catalogue's order. The
 	// function that is not read-only and the ones this process does not
 	// register are left out.
-	if got := toolNames(body); !slices.Equal(got, []string{"profit_and_loss", "receivables_aging", "collections_worklist", "low_stock"}) {
+	if got := toolNames(body); !slices.Equal(got, []string{"profit_and_loss", "receivables_aging", "collections_worklist", "low_stock", "flag_anomaly", "propose_action"}) {
 		t.Fatalf("tools offered = %v", got)
 	}
 	tools, _ := body["tools"].([]any)
@@ -311,13 +311,13 @@ func TestAssist_OffersOnlyWhatTheCallerMayRead(t *testing.T) {
 		return toolNames((*calls)[0].body)
 	}
 
-	if got := offered(t, newERPFixture(), grants{"invoice:view": true}); !slices.Equal(got, []string{"receivables_aging", "collections_worklist"}) {
+	if got := offered(t, newERPFixture(), grants{"invoice:view": true}); !slices.Equal(got, []string{"receivables_aging", "collections_worklist", "flag_anomaly", "propose_action"}) {
 		t.Fatalf("with invoice rights only: %v", got)
 	}
 	// An app turned off for the workspace takes its lookups with it.
 	erp := newERPFixture()
 	erp.disabled["reports"] = true
-	if got := offered(t, erp, everything); !slices.Equal(got, []string{"low_stock"}) {
+	if got := offered(t, erp, everything); !slices.Equal(got, []string{"low_stock", "flag_anomaly", "propose_action"}) {
 		t.Fatalf("with reports off: %v", got)
 	}
 

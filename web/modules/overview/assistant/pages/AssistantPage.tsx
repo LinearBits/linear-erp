@@ -1,5 +1,7 @@
 import { useEffect, useRef, useState, type FormEvent, type KeyboardEvent } from 'react';
 import {
+  AlertTriangleIcon,
+  ArrowUpRightIcon,
   CheckIcon,
   CopyIcon,
   CornerDownLeftIcon,
@@ -9,6 +11,7 @@ import {
   SparklesIcon,
   SquareIcon,
 } from 'lucide-react';
+import { Link, useInRouterContext } from 'react-router-dom';
 import { Btn, Chip, chromeText, cn, EmptyState, TextArea } from '@linearbits/sdk/ui';
 import { useErpResource, type ErpResource } from '@erp-platform/api/useErpResource';
 import { useErpSession } from '@erp/hooks/useErpSession';
@@ -22,9 +25,12 @@ import {
   conversationFor,
   fetchAssistantStatus,
   MAX_QUESTION_BYTES,
+  safeProposalHref,
   starterQuestions,
   stepDetail,
   type AssistantAnswer,
+  type AssistantCallout,
+  type AssistantProposal,
   type AssistantStatus,
   type AssistantStep,
   type ChatTurn,
@@ -100,6 +106,128 @@ function CopyAnswer({ text }: { readonly text: string }) {
   );
 }
 
+function SafeRouteAction({
+  href,
+  label,
+}: {
+  readonly href: string;
+  readonly label: string;
+}) {
+  const inRouter = useInRouterContext();
+  if (inRouter) {
+    return (
+      <Link
+        to={href}
+        className={cn(
+          chromeText.xs,
+          'inline-flex items-center gap-1 rounded-[var(--radius-sm)] border border-edge bg-panel px-2.5 py-1 font-medium text-ink transition-colors hover:border-edge2 hover:bg-panel2',
+        )}
+      >
+        {label}
+        <ArrowUpRightIcon aria-hidden="true" className="size-3.5" />
+      </Link>
+    );
+  }
+  return (
+    <a
+      href={href}
+      className={cn(
+        chromeText.xs,
+        'inline-flex items-center gap-1 rounded-[var(--radius-sm)] border border-edge bg-panel px-2.5 py-1 font-medium text-ink transition-colors hover:border-edge2 hover:bg-panel2',
+      )}
+    >
+      {label}
+      <ArrowUpRightIcon aria-hidden="true" className="size-3.5" />
+    </a>
+  );
+}
+
+function Callouts({ callouts }: { readonly callouts?: readonly AssistantCallout[] | undefined }) {
+  if (!callouts || callouts.length === 0) return null;
+  return (
+    <div aria-label="Anomalies" className="flex flex-col gap-2">
+      {callouts.map((callout, index) => {
+        const href = safeProposalHref(callout.target_path);
+        const tone =
+          callout.severity === 'bad' ? 'bad' : callout.severity === 'warn' ? 'warn' : 'muted';
+        return (
+          <div
+            key={`${callout.title}-${index}`}
+            className={cn(
+              'flex flex-col gap-1.5 rounded-[var(--radius)] border p-3',
+              callout.severity === 'bad'
+                ? 'border-bad/40 bg-bad/5'
+                : callout.severity === 'warn'
+                  ? 'border-warn/40 bg-warn/5'
+                  : 'border-edge bg-panel2/50',
+            )}
+          >
+            <div className="flex flex-wrap items-center justify-between gap-2">
+              <span className="inline-flex items-center gap-1.5 text-sm font-semibold text-ink">
+                <AlertTriangleIcon aria-hidden="true" className="size-4 shrink-0 text-warn" />
+                {callout.title}
+              </span>
+              <div className="flex items-center gap-1.5">
+                {callout.metric && (
+                  <Chip tone={tone} icon={null}>
+                    {callout.metric}
+                  </Chip>
+                )}
+                {href && <SafeRouteAction href={href} label="Inspect" />}
+              </div>
+            </div>
+            <p className={cn(chromeText.xs, 'm-0 text-ink2')}>{callout.detail}</p>
+          </div>
+        );
+      })}
+    </div>
+  );
+}
+
+function Proposals({ proposals }: { readonly proposals?: readonly AssistantProposal[] | undefined }) {
+  if (!proposals || proposals.length === 0) return null;
+  return (
+    <div aria-label="Suggested actions" className="flex flex-col gap-2">
+      {proposals.map((proposal, index) => {
+        const href = safeProposalHref(proposal.target_path, proposal.prefill);
+        const entries = Object.entries(proposal.prefill ?? {});
+        return (
+          <div
+            key={`${proposal.title}-${index}`}
+            className="flex flex-col gap-2 rounded-[var(--radius)] border border-edge bg-panel2/60 p-3"
+          >
+            <div className="flex flex-wrap items-center justify-between gap-2">
+              <div className="flex flex-wrap items-center gap-2">
+                <span className="text-sm font-semibold text-ink">{proposal.title}</span>
+                <Chip tone="muted" icon={null}>
+                  Draft · not executed
+                </Chip>
+                {proposal.entity && (
+                  <Chip tone="muted" icon={null}>
+                    {proposal.entity}
+                  </Chip>
+                )}
+              </div>
+              {href && <SafeRouteAction href={href} label="Open draft" />}
+            </div>
+            <p className={cn(chromeText.xs, 'm-0 text-ink2')}>{proposal.description}</p>
+            {entries.length > 0 && (
+              <dl className="m-0 flex flex-wrap gap-x-4 gap-y-1">
+                {entries.map(([k, v]) => (
+                  <div key={k} className={cn(chromeText.xs, 'inline-flex gap-1 text-ink3')}>
+                    <dt className="font-medium text-ink2">{k}:</dt>
+                    <dd className="m-0">{v}</dd>
+                  </div>
+                ))}
+              </dl>
+            )}
+          </div>
+        );
+      })}
+    </div>
+  );
+}
+
 function Sources({ steps }: { readonly steps: readonly AssistantStep[] }) {
   if (steps.length === 0) {
     return (
@@ -115,10 +243,11 @@ function Sources({ steps }: { readonly steps: readonly AssistantStep[] }) {
         <li className={cn(chromeText.xs, 'text-ink3')}>Read from</li>
         {steps.map((step, index) => {
           const detail = stepDetail(step);
+          const prefix = step.tool === 'ml_predictions' ? 'ML · ' : '';
           return (
             <li key={`${step.tool}-${index}`}>
               <Chip tone={stepTone(step)} icon={null}>
-                {detail ? `${step.title} · ${detail}` : step.title}
+                {detail ? `${prefix}${step.title} · ${detail}` : `${prefix}${step.title}`}
               </Chip>
             </li>
           );
@@ -312,6 +441,8 @@ function AssistantSession({ status }: { readonly status: ErpResource<AssistantSt
                     {exchange.answer && (
                       <>
                         <p className="m-0 whitespace-pre-wrap text-ink">{exchange.answer.text}</p>
+                        <Callouts callouts={exchange.answer.callouts} />
+                        <Proposals proposals={exchange.answer.proposals} />
                         <Sources steps={exchange.answer.steps} />
                         <CopyAnswer text={exchange.answer.text} />
                       </>

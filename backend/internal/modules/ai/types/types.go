@@ -97,13 +97,35 @@ type AssistStep struct {
 	Partial bool `json:"partial,omitempty"`
 }
 
+// AssistCallout highlights an anomaly, outlier, overdue spike, margin drop, or
+// ML risk score discovered during an assistant run.
+type AssistCallout struct {
+	Title      string `json:"title"`
+	Detail     string `json:"detail"`
+	Severity   string `json:"severity"` // info, warn, bad
+	Metric     string `json:"metric,omitempty"`
+	TargetPath string `json:"target_path,omitempty"`
+}
+
+// AssistProposal is a safe, non-mutating draft action the user may review and
+// open inside the ERP. The assistant never executes writes itself.
+type AssistProposal struct {
+	Title       string            `json:"title"`
+	Description string            `json:"description"`
+	Entity      string            `json:"entity,omitempty"`
+	TargetPath  string            `json:"target_path"`
+	Prefill     map[string]string `json:"prefill,omitempty"`
+}
+
 // AssistResponse is the assistant's answer and what it read to give it.
 type AssistResponse struct {
-	Text     string       `json:"text"`
-	Model    string       `json:"model"`
-	Provider string       `json:"provider"`
-	Usage    Usage        `json:"usage"`
-	Steps    []AssistStep `json:"steps"`
+	Text      string           `json:"text"`
+	Model     string           `json:"model"`
+	Provider  string           `json:"provider"`
+	Usage     Usage            `json:"usage"`
+	Steps     []AssistStep     `json:"steps"`
+	Callouts  []AssistCallout  `json:"callouts,omitempty"`
+	Proposals []AssistProposal `json:"proposals,omitempty"`
 }
 
 // AssistTopic is one thing the assistant can look up for the caller.
