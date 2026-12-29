@@ -117,8 +117,8 @@ func registerHealthChecksWithMode(
 		}
 	}))
 	router.With(ops).Get("/startupz", platformhttp.StartupHandler(db, migrations))
+	router.With(ops).Handle("/metrics", observability.MetricsHandler())
 	if !embedded {
 		router.With(ops).Get("/version", platformhttp.VersionHandler())
-		router.With(ops).Handle("/metrics", observability.MetricsHandler())
 	}
 }

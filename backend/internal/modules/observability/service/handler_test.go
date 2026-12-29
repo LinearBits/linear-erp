@@ -147,14 +147,12 @@ func (r *observabilityTestRows) TypeMap() *pgtype.Map { return pgtype.NewMap() }
 func TestHandleIndexSuggestionsScansProjectedColumns(t *testing.T) {
 	pool := &observabilityTestPool{
 		queryFn: func(_ context.Context, sql string, _ ...any) (pgx.Rows, error) {
-			selectStart := strings.Index(sql, "SELECT")
-			fromStart := strings.Index(sql, "FROM pg_stat_user_tables")
-			if selectStart < 0 || fromStart < 0 || strings.Count(sql[selectStart:fromStart], "t.relname") != 1 {
-				return nil, errors.New("index suggestion projection contains duplicate table columns")
+			if !strings.Contains(sql, "pg_constraint") || !strings.Contains(sql, "contype = 'f'") {
+				return nil, errors.New("expected index suggestions to inspect unindexed foreign keys")
 			}
 			return &observabilityTestRows{
-				columns: []string{"table_name", "columns", "seq_scan", "idx_scan"},
-				rows:    [][]any{{"orders", "tenant_id, created_at", int64(725), int64(0)}},
+				columns: []string{"table_name", "columns", "seq_scan", "idx_scan", "constraint_name"},
+				rows:    [][]any{{"orders", "customer_id", int64(1250), int64(0), "orders_customer_id_fkey"}},
 			}, nil
 		},
 	}
@@ -174,8 +172,11 @@ func TestHandleIndexSuggestionsScansProjectedColumns(t *testing.T) {
 		t.Fatalf("decode response: %v", err)
 	}
 	suggestions := body.Data
-	if len(suggestions) != 1 || suggestions[0].TableName != "orders" || suggestions[0].Columns != "tenant_id, created_at" {
+	if len(suggestions) != 1 || suggestions[0].TableName != "orders" || suggestions[0].Columns != "customer_id" {
 		t.Fatalf("unexpected suggestions: %#v", suggestions)
+	}
+	if !strings.Contains(suggestions[0].Reason, "orders_customer_id_fkey") || suggestions[0].EstGain != "high" {
+		t.Fatalf("unexpected suggestion metadata: %#v", suggestions[0])
 	}
 }
 

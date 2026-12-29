@@ -210,7 +210,7 @@ func grantRuntimeSchemaDMLFromOwner(ctx context.Context, ownerDSN, runtimeDSN st
 }
 
 // Handler returns the ERP chi HTTP router serving /api/v1/*, /api/platform/*,
-// /openapi.json, /docs, /workerz, and /startupz, wrapped so embedded requests
+// /openapi.json, /docs, /workerz, /startupz, and /metrics, wrapped so embedded requests
 // inherit Pad's edge-verified client IP resolution.
 func (r *Runtime) Handler() http.Handler {
 	if r == nil || r.app == nil {
