@@ -65,6 +65,9 @@ describe('erpEmailGate', () => {
       'email_required',
     );
     expect(erpEmailGate('account suspended')).toBeNull();
+    expect(erpEmailGate(new ErpApiError('account not activated', 403, 'forbidden'))).toBe(
+      'email_unverified',
+    );
     expect(erpEmailGate(null)).toBeNull();
   });
 });

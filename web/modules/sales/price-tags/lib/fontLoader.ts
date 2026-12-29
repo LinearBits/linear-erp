@@ -3,6 +3,7 @@ import { createRuntimeToken, type AppRuntime } from '@/lib/runtime/appRuntimeTyp
 import { currentAppRuntime } from '@/lib/runtime/currentAppRuntime';
 import type { FontToken, FontWeight, ResolvedLabel } from './types';
 import { cssFontFileFor, getFont, pdfFontFileFor } from './fonts';
+import { installPdfFontWriter } from './pdfToUnicode';
 
 const WEIGHTS: readonly FontWeight[] = [400, 700];
 
@@ -88,6 +89,7 @@ export async function registerPdfFonts(
   const trackedDoc = doc as FontTrackedDoc;
   let done = trackedDoc[REGISTERED_FONTS];
   if (!done) {
+    installPdfFontWriter(doc);
     done = new Set<string>();
     Object.defineProperty(trackedDoc, REGISTERED_FONTS, {
       value: done,

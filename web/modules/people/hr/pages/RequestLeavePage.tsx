@@ -50,7 +50,8 @@ export default function RequestLeavePage() {
   const [params] = useSearchParams();
   const from = params.get('from');
   // The server lets only HR book somebody else's leave (`leaveSubject`).
-  const hr = useErpCan()('employees:edit');
+  const can = useErpCan();
+  const hr = can('employees:edit');
   const ownLeave = useErpResource(hr ? null : 'hr:my-leave', loadMyLeave);
   const [initial] = useState(() => ({
     employeeId: params.get('employee') ?? '',
@@ -102,7 +103,7 @@ export default function RequestLeavePage() {
     body: 'The leave request has not been sent.',
   });
   const backTo = (employee: string) =>
-    from === 'me'
+    from === 'me' || !can('employees:view')
       ? erpModulePath('hr', 'me')
       : from === 'profile' && employee
         ? `${erpModulePath('hr', 'profile')}?id=${encodeURIComponent(employee)}&tab=leave`

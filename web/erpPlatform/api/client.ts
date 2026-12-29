@@ -489,12 +489,12 @@ export async function callErpFunction<T>(
   return keptFunction(name) ? keptRead(`${name}:${JSON.stringify(payload)}`, call) : call();
 }
 
-/** What the signed-in session may open and do (`/api/v1/bootstrap/context`). */
+/** The shell needs built-in services as well as the tenant app catalog to gate screens. */
 export async function fetchErpBootstrap(signal?: AbortSignal): Promise<ErpBootstrap> {
   return readBootstrap(
     await keptRead('bootstrap', async () =>
       unwrapData<Record<string, unknown> | null>(
-        await erpRequest('/api/v1/bootstrap/context', { signal, query: { surface: 'tenant' } }),
+        await erpRequest('/api/v1/bootstrap/context', { signal }),
       ),
     ),
   );

@@ -439,6 +439,14 @@ describe('LeaveApprovalsPage', () => {
 });
 
 describe('RequestLeavePage', () => {
+  it('returns a self-service employee to Me when opening Request leave directly', () => {
+    state.denied.add('employees:view');
+    state.denied.add('employees:edit');
+    show(<RequestLeavePage />, '/request');
+    fireEvent.click(screen.getByRole('button', { name: 'Cancel' }));
+    expect(address()).toBe('/erp/hr/me');
+  });
+
   it('leaves at once when nothing was typed', () => {
     show(<RequestLeavePage />, '/request?from=me');
     fireEvent.click(screen.getByRole('button', { name: 'Cancel' }));

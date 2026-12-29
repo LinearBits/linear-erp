@@ -245,13 +245,14 @@ describe('ERP client', () => {
   });
 
   it('reads tenant enablement from bootstrap plugins (both id spellings), not the module catalog', async () => {
-    installFetch(() =>
+    const calls = installFetch(() =>
       Response.json({
         data: {
           modules: [{ id: 'uuid-1', code: 'tips', is_active: true }],
           plugins: [
             { id: 'sales', enabled: true, core: true },
             { id: 'finance', enabled: true },
+            { id: 'edge_functions', enabled: true, shopRole: 'provider' },
             { id: 'tips', enabled: false },
           ],
           companies: [
@@ -270,7 +271,13 @@ describe('ERP client', () => {
     );
     connectErpWorkspace({ tenantId: 't1' }, 'pad-user-1');
     const bootstrap = await fetchErpBootstrap();
-    expect([...bootstrap.enabledModules].sort()).toEqual(['accounting', 'finance', 'sales']);
+    expect(calls[0]?.path).toBe('/api/v1/bootstrap/context');
+    expect([...bootstrap.enabledModules].sort()).toEqual([
+      'accounting',
+      'edge_functions',
+      'finance',
+      'sales',
+    ]);
     expect(bootstrap.companies).toEqual([
       {
         id: 'c1',

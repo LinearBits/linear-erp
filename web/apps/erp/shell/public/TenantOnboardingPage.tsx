@@ -12,10 +12,11 @@ import { countryHere } from '@erp-platform/businessCountries';
 import { openAuthDialog } from '@/platform/session/authDialogStore';
 import { ERP_PATHS } from '@erp/erpPaths';
 import { useErpWorkspaces, usePadAccountId } from '@erp/hooks/useErpWorkspaces';
-import { provisionErpWorkspace } from '@erp/platform/bridgeApi';
+import { erpEmailGate, provisionErpWorkspace } from '@erp/platform/bridgeApi';
 import { checkTenantHostAvailability } from '@erp/platform/publicApi';
 import { buildWorkspaceSubdomainUrl, isIPAddress } from '@erp/platform/workspaceSubdomain';
 import { useWorkspaceCreation } from '../erpRuntime';
+import { ErpEmailGateNotice } from '../ErpEmailGateNotice';
 import { GuestAccessPanel } from './GuestAccessPanel';
 
 const hostRefusal = (host: string, reason?: string | undefined): string =>
@@ -114,6 +115,7 @@ export function TenantOnboardingPage() {
   };
 
   const { canCreate, selfServe } = useWorkspaceCreation(directory.data);
+  const gate = erpEmailGate(directory.error);
   const selfServeBlocked = account.id ? !canCreate : !selfServe;
 
   return (
@@ -151,12 +153,30 @@ export function TenantOnboardingPage() {
             </Btn>
           </div>
         </div>
+      ) : account.id && !createdTenantId && gate ? (
+        <div className="mt-6">
+          <ErpEmailGateNotice gate={gate} onRetry={directory.reload} />
+        </div>
+      ) : account.id && !createdTenantId && directory.error ? (
+        <Notice
+          className="mt-6"
+          badge="Unavailable"
+          badgeTone="warning"
+          title="Could not list your ERP workspaces"
+          description={directory.error}
+          actions={<Btn onClick={directory.reload}>Try again</Btn>}
+        />
       ) : selfServeBlocked && !createdTenantId ? (
         <div className="mt-6 space-y-4">
           <Notice
             badge="Restricted"
             badgeTone="warning"
-            title="Self-service workspace provisioning is currently disabled"
+            title={
+              directory.data?.ownedWorkspaceCount === directory.data?.maxOwnedWorkspaces &&
+              directory.data?.maxOwnedWorkspaces
+                ? 'You’ve reached your workspace limit'
+                : 'Self-service workspace provisioning is currently disabled'
+            }
             description="Ask a workspace owner for an invitation, open an existing workspace, or request a demo."
           />
           <div className="flex flex-wrap gap-2">
