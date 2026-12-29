@@ -13,10 +13,13 @@ Pure string/parse checks — no database required.
 
 from __future__ import annotations
 
+import os
 import re
+import uuid
 
 import pytest
 from sqlalchemy import text
+from sqlalchemy.dialects import postgresql
 
 from linearml_erp.core.maturity import MATURE_TASKS
 from linearml_erp.core.registry_tasks import all_tasks
@@ -168,3 +171,27 @@ def test_cashflow_sums_amounts_in_the_company_currency() -> None:
     assert "THEN p.exchange_rate" in sql
     assert "FROM exchange_rates r" in sql
     assert "CASE WHEN bool_and(net IS NOT NULL) THEN sum(net) END AS y" in sql
+
+
+@pytest.mark.skipif(
+    not os.getenv("INTEGRATION_DATABASE_URL"),
+    reason="requires INTEGRATION_DATABASE_URL pointing at a migrated ERP Postgres database",
+)
+@pytest.mark.parametrize("name", MATURE_TASKS)
+def test_mature_task_sql_explains_on_postgres(name: str) -> None:
+    """Every mature task's SQL must compile and EXPLAIN cleanly against the live erp schema."""
+    import psycopg
+
+    dsn = os.environ["INTEGRATION_DATABASE_URL"].replace("postgresql+psycopg://", "postgresql://")
+    dialect = postgresql.dialect(paramstyle="pyformat")
+    queries = _all_queries_for(name)
+    assert queries, f"{name} is marked mature but defines no SQL query"
+    with psycopg.connect(dsn) as conn:
+        for _attr, sql in queries:
+            compiled = str(text(sql).compile(dialect=dialect))
+            with conn.transaction(), conn.cursor() as cur:
+                cur.execute("SET LOCAL search_path TO erp, public")
+                cur.execute(
+                    "EXPLAIN " + compiled,
+                    {"tenant_id": str(uuid.uuid4()), "company_id": "company-check"},
+                )

@@ -59,7 +59,7 @@ quality = ["mypy>=1.10", "types-requests"]
 # API/CLI can install and list tasks without pulling in TensorFlow at all.
 # Install both with: --extra all --extra tf
 all = [
-    "linearml-erp[api,ui,orchestration,vector,polars,monitoring,embeddings,hpo]",
+    "linearml-erp[api,ui,orchestration,vector,polars,monitoring,hpo]",
 ]
 
 [project.scripts]

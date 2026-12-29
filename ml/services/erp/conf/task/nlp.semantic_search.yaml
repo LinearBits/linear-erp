@@ -6,3 +6,9 @@ learning_rate: 0.001
 val_split: 0.2
 test_split: 0.1
 seed: 42
+acceptance_min_metrics:
+  dim: 384.0
+promotion_metric: dim
+promotion_direction: maximize
+promotion_min_delta: 0.0
+promotion_require_acceptance: true
