@@ -75,7 +75,10 @@ export function ProjectConflictMergeSheet({
       <div className="flex max-h-[85vh] w-full max-w-2xl flex-col overflow-hidden rounded-[var(--radius-lg)] border border-edge bg-panel shadow-xl">
         <div className="flex items-start justify-between gap-3 border-b border-edge px-4 py-3">
           <div className="flex items-start gap-2.5">
-            <GitMergeIcon aria-hidden="true" className="mt-0.5 size-4 shrink-0 text-[var(--eh-ink)]" />
+            <GitMergeIcon
+              aria-hidden="true"
+              className="mt-0.5 size-4 shrink-0 text-[var(--eh-ink)]"
+            />
             <div>
               <h2 id="pt-merge-title" className="m-0 text-sm font-semibold text-ink">
                 Compare &amp; merge project changes

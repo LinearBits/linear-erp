@@ -133,9 +133,8 @@ export default function DocumentDesignerPage() {
 
   // `?from=`: start from a copy, unless typing or another template got there first.
   const copyOf = templateId ? '' : fromParam;
-  const sourceQuery = useErpResource(
-    copyOf ? `templates:copy-source:${copyOf}` : null,
-    (signal) => loadCopySource(copyOf, signal),
+  const sourceQuery = useErpResource(copyOf ? `templates:copy-source:${copyOf}` : null, (signal) =>
+    loadCopySource(copyOf, signal),
   );
   useEffect(() => {
     const source = sourceQuery.data;

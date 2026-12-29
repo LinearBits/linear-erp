@@ -36,9 +36,7 @@ export function StackedBarChart({
 
   const totals = useMemo(
     () =>
-      categories.map((_, ci) =>
-        series.reduce((sum, s) => sum + Math.max(0, s.values[ci] ?? 0), 0),
-      ),
+      categories.map((_, ci) => series.reduce((sum, s) => sum + Math.max(0, s.values[ci] ?? 0), 0)),
     [categories, series],
   );
   const maxTotal = useMemo(() => Math.max(1, ...totals), [totals]);
@@ -49,7 +47,10 @@ export function StackedBarChart({
         <figcaption className={cn(chromeText.xs, 'font-medium text-ink2')}>{title}</figcaption>
         <div className="flex flex-wrap gap-2">
           {series.map((s) => (
-            <span key={s.id} className={cn(chromeText.xs, 'inline-flex items-center gap-1 text-ink3')}>
+            <span
+              key={s.id}
+              className={cn(chromeText.xs, 'inline-flex items-center gap-1 text-ink3')}
+            >
               <span
                 aria-hidden="true"
                 className="size-2 rounded-[2px]"
@@ -77,7 +78,9 @@ export function StackedBarChart({
           const rowContent = (
             <div className="flex w-full flex-col gap-1">
               <div className="flex items-center justify-between gap-2">
-                <span className={cn(chromeText.xs, 'truncate font-medium text-ink')}>{category}</span>
+                <span className={cn(chromeText.xs, 'truncate font-medium text-ink')}>
+                  {category}
+                </span>
                 <span className={cn(chromeText.xs, 'shrink-0 tabular-nums text-ink2')}>
                   {formatValue(total)}
                 </span>

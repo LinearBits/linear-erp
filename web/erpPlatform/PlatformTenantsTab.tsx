@@ -38,12 +38,7 @@ import {
 } from './access';
 import { ErpPanel, Segments, StatTile } from './ui';
 import { PlatformDeletedWorkspaces } from './PlatformDeletedWorkspaces';
-import {
-  isTenantActive,
-  plainClick,
-  tenantColumns,
-  workspaceUrl,
-} from './platformTenantColumns';
+import { isTenantActive, plainClick, tenantColumns, workspaceUrl } from './platformTenantColumns';
 import { ProvisionTenantSheet } from './ProvisionTenantSheet';
 import { usePlatformDraft, type RegisterPlatformDraft } from './usePlatformDraft';
 import type { TenantFilter } from './PlatformTenantFilter';

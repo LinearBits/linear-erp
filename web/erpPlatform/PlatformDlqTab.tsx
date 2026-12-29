@@ -27,7 +27,10 @@ export function PlatformDlqTab({
   readonly canManage: boolean;
   readonly pendingFor: (resource: PlatformMutationSpec['resource'], id: string | null) => boolean;
   readonly onMutate: (spec: PlatformMutationSpec) => Promise<void>;
-  readonly onConfirmRemoval: (question: ConfirmOptions, spec: PlatformMutationSpec) => Promise<void>;
+  readonly onConfirmRemoval: (
+    question: ConfirmOptions,
+    spec: PlatformMutationSpec,
+  ) => Promise<void>;
 }) {
   const dlq = usePlatformRead('platform:dlq', fetchPlatformDlq);
   return (

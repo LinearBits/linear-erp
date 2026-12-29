@@ -53,9 +53,7 @@ export function PlatformDemosTab({
                     resource: 'platform:demos',
                     id: item.id,
                     execute: () => setDemoRequestHandled(item.id, !item.handled),
-                    success: item.handled
-                      ? 'Demo request reopened'
-                      : 'Demo request marked handled',
+                    success: item.handled ? 'Demo request reopened' : 'Demo request marked handled',
                     failure: 'Could not update demo request',
                   })
                 }

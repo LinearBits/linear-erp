@@ -326,7 +326,14 @@ describe('AssistantPage', () => {
   it('renders ML citation badge, anomaly callouts, and safe draft proposals', async () => {
     state.ask = vi.fn<Ask>().mockResolvedValue({
       ...owed,
-      steps: [{ tool: 'ml_predictions', title: 'ML predictions', ok: true, input: { task: 'anomaly.ap_anomaly' } }],
+      steps: [
+        {
+          tool: 'ml_predictions',
+          title: 'ML predictions',
+          ok: true,
+          input: { task: 'anomaly.ap_anomaly' },
+        },
+      ],
       callouts: [
         {
           title: 'AP anomaly on Bill B-9',

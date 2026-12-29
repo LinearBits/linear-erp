@@ -1,14 +1,6 @@
 import { useState, type FormEvent } from 'react';
 import { MegaphoneIcon, Trash2Icon } from 'lucide-react';
-import {
-  Btn,
-  Chip,
-  cn,
-  Field,
-  INPUT_CLS,
-  TextArea,
-  TextInput,
-} from '@linearbits/sdk/ui';
+import { Btn, Chip, cn, Field, INPUT_CLS, TextArea, TextInput } from '@linearbits/sdk/ui';
 import { humanize } from '@erp/kit/entity';
 import type { ConfirmOptions } from '@/lib/chrome/confirmDialogStore';
 import {
@@ -30,7 +22,10 @@ export function PlatformAnnouncementsTab({
   readonly canManage: boolean;
   readonly pendingFor: (resource: PlatformMutationSpec['resource'], id: string | null) => boolean;
   readonly onMutate: (spec: PlatformMutationSpec) => Promise<void>;
-  readonly onConfirmRemoval: (question: ConfirmOptions, spec: PlatformMutationSpec) => Promise<void>;
+  readonly onConfirmRemoval: (
+    question: ConfirmOptions,
+    spec: PlatformMutationSpec,
+  ) => Promise<void>;
 }) {
   const [title, setTitle] = useState('');
   const [message, setMessage] = useState('');

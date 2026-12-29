@@ -106,13 +106,7 @@ function CopyAnswer({ text }: { readonly text: string }) {
   );
 }
 
-function SafeRouteAction({
-  href,
-  label,
-}: {
-  readonly href: string;
-  readonly label: string;
-}) {
+function SafeRouteAction({ href, label }: { readonly href: string; readonly label: string }) {
   const inRouter = useInRouterContext();
   if (inRouter) {
     return (
@@ -184,7 +178,11 @@ function Callouts({ callouts }: { readonly callouts?: readonly AssistantCallout[
   );
 }
 
-function Proposals({ proposals }: { readonly proposals?: readonly AssistantProposal[] | undefined }) {
+function Proposals({
+  proposals,
+}: {
+  readonly proposals?: readonly AssistantProposal[] | undefined;
+}) {
   if (!proposals || proposals.length === 0) return null;
   return (
     <div aria-label="Suggested actions" className="flex flex-col gap-2">

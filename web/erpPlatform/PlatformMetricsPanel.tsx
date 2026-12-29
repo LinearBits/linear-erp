@@ -96,7 +96,11 @@ export function PlatformMetricsPanel() {
                     id: 'secondary',
                     label: '4xx · Workflows · Payments',
                     color: 'var(--warn, #d97706)',
-                    values: [m.http_4xx_total, m.workflow_failures_total, m.business_payments_received_total],
+                    values: [
+                      m.http_4xx_total,
+                      m.workflow_failures_total,
+                      m.business_payments_received_total,
+                    ],
                   },
                   {
                     id: 'errors',
@@ -121,10 +125,18 @@ export function PlatformMetricsPanel() {
                   <table className="w-full border-collapse text-left text-xs">
                     <thead>
                       <tr className="border-b border-edge text-ink3">
-                        <th scope="col" className="py-1 pr-2 font-medium">Route</th>
-                        <th scope="col" className="py-1 px-2 text-right font-medium">p95</th>
-                        <th scope="col" className="py-1 px-2 text-right font-medium">Count</th>
-                        <th scope="col" className="py-1 pl-2 text-right font-medium">5xx</th>
+                        <th scope="col" className="py-1 pr-2 font-medium">
+                          Route
+                        </th>
+                        <th scope="col" className="py-1 px-2 text-right font-medium">
+                          p95
+                        </th>
+                        <th scope="col" className="py-1 px-2 text-right font-medium">
+                          Count
+                        </th>
+                        <th scope="col" className="py-1 pl-2 text-right font-medium">
+                          5xx
+                        </th>
                       </tr>
                     </thead>
                     <tbody className="divide-y divide-edge/60">
