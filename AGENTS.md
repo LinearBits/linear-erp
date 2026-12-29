@@ -40,3 +40,11 @@ This repository owns the Linear ERP suite:
 - Test only against local or disposable databases, never production data.
 - Commit verified progress frequently after each completed milestone (rather than leaving large uncommitted diffs across sessions or phases).
 - Preserve unrelated work. Never commit secrets, `backend/bin/`, or prepared native archives.
+
+## Cross-repo engineering standards
+
+Follow the canonical [LinearBits cross-repo standards](https://github.com/LinearBits/.github/blob/main/standards/INDEX.md) (local sibling path: `../.github/standards/INDEX.md`).
+
+- Before any non-trivial change or refactor (>1 file, core/shared code, public contract, DB schema, or dependency), read `LLM-PLAYBOOK.md` and write the pre-refactor Change Contract.
+- Follow the matching `languages/*.md` guide, `ARCHITECTURE-AND-EXTENSIBILITY.md`, `LOGGING-ERRORS-AND-OBSERVABILITY.md`, and `CANONICAL-LIBRARIES.md`.
+- Repo-specific rules in this file narrow or override org defaults only where explicitly stated. Never add unapproved libraries, bypass extension points, or drive-by rewrite unrelated files.
