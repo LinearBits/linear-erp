@@ -61,8 +61,7 @@ export function installPdfFontWriter(doc: jsPDF): void {
     if (event.font.encoding !== 'Identity-H') return;
     // Identity-H is the encoding. The descendant font uses the Adobe-Identity collection.
     const out = event.out;
-    event.out = (line) =>
-      out(line === '/Ordering (Identity-H)' ? '/Ordering (Identity)' : line);
+    event.out = (line) => out(line === '/Ordering (Identity-H)' ? '/Ordering (Identity)' : line);
     const texts = event.font[GLYPH_TEXTS];
     if (!texts) return;
     const putStream = event.putStream;
