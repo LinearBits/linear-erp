@@ -122,6 +122,7 @@ export function StackedBarChart({
               {onSelectCategory ? (
                 <button
                   type="button"
+                  tabIndex={0}
                   onMouseEnter={() => setActive(ci)}
                   onMouseLeave={() => setActive(null)}
                   onFocus={() => setActive(ci)}

@@ -101,6 +101,7 @@ export function MultiSeriesChart({
               <button
                 key={item.id}
                 type="button"
+                tabIndex={0}
                 aria-pressed={!off}
                 onClick={() => toggle(item.id)}
                 className={cn(
