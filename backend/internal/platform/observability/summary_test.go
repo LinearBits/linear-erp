@@ -7,9 +7,9 @@ import (
 	dto "github.com/prometheus/client_model/go"
 )
 
-func strPtr(s string) *string    { return &s }
-func f64Ptr(v float64) *float64  { return &v }
-func u64Ptr(v uint64) *uint64    { return &v }
+func strPtr(s string) *string   { return &s }
+func f64Ptr(v float64) *float64 { return &v }
+func u64Ptr(v uint64) *uint64   { return &v }
 
 func TestSummarizeMetricFamilies(t *testing.T) {
 	now := time.Date(2026, 12, 29, 9, 0, 0, 0, time.UTC)

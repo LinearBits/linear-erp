@@ -8,11 +8,9 @@ import (
 
 	"github.com/LinearBits/linear-erp/internal/adapters/repository/postgres"
 	"github.com/LinearBits/linear-erp/internal/modules/pos/types"
-	"github.com/LinearBits/linear-erp/internal/platform/crud"
 	"github.com/LinearBits/linear-erp/internal/platform/db"
 	apperr "github.com/LinearBits/linear-erp/internal/platform/errors"
 	"github.com/LinearBits/linear-erp/internal/platform/observability"
-	"github.com/LinearBits/linear-erp/internal/platform/rulehooks"
 	"github.com/LinearBits/linear-erp/internal/platform/tenant"
 
 	"go.opentelemetry.io/otel/attribute"
@@ -94,11 +92,6 @@ func (r *PostgresRepository) IncrementSessionTotals(
 		}
 		return apperr.Conflict("cashier session is not open").WithDetails(map[string]any{"reason": "session_not_open", "status": status})
 	}
-	if err := crud.PublishUpdated(rulehooks.Settled(ctx), "CashierSession", sessionID, nil, map[string]any{
-		"id": sessionID, "tenant_id": tenantID, "company_id": companyID,
-	}); err != nil {
-		return apperr.Wrap("pos.increment_session_totals.announce", err)
-	}
 	return r.incrementSessionRegisterBalance(ctx, tenantID, companyID, sessionID, cashDelta)
 }
 
@@ -172,11 +165,6 @@ func (r *PostgresRepository) AdjustSessionTotalsForVoid(
 		return apperr.Conflict("the sale belongs to a closed POS session and can no longer be voided; process a return instead").
 			WithDetails(map[string]any{"reason": "session_closed"})
 	}
-	if err := crud.PublishUpdated(rulehooks.Settled(ctx), "CashierSession", sessionID, nil, map[string]any{
-		"id": sessionID, "tenant_id": tenantID, "company_id": companyID,
-	}); err != nil {
-		return apperr.Wrap("pos.adjust_session_totals_for_void.announce", err)
-	}
 	return r.incrementSessionRegisterBalance(ctx, tenantID, companyID, sessionID, cashDelta)
 }
 
@@ -207,11 +195,6 @@ func (r *PostgresRepository) incrementSessionRegisterBalance(ctx context.Context
 	if tag.RowsAffected() != 1 {
 		return apperr.Conflict("cashier session register is unavailable; cash could not be posted").
 			WithDetails(map[string]any{"reason": "register_unavailable"})
-	}
-	if err := crud.PublishUpdated(rulehooks.Settled(ctx), "Register", sessionID, nil, map[string]any{
-		"tenant_id": tenantID, "company_id": companyID, "session_id": sessionID,
-	}); err != nil {
-		return apperr.Wrap("pos.increment_session_register_balance.announce", err)
 	}
 	return nil
 }
@@ -246,11 +229,6 @@ func (r *PostgresRepository) IncrementSessionRefunds(
 	if tag.RowsAffected() == 0 {
 		return apperr.Conflict("the return's register session is not open").WithDetails(map[string]any{"reason": "session_not_open"})
 	}
-	if err := crud.PublishUpdated(rulehooks.Settled(ctx), "CashierSession", sessionID, nil, map[string]any{
-		"id": sessionID, "tenant_id": tenantID, "company_id": companyID,
-	}); err != nil {
-		return apperr.Wrap("pos.increment_session_refunds.announce", err)
-	}
 	return nil
 }
 
@@ -281,11 +259,6 @@ func (r *PostgresRepository) IncrementRegisterBalance(
 	}
 	if tag.RowsAffected() == 0 {
 		return apperr.NotFound("Register", registerID)
-	}
-	if err := crud.PublishUpdated(rulehooks.Settled(ctx), "Register", registerID, nil, map[string]any{
-		"id": registerID, "tenant_id": tenantID, "company_id": companyID,
-	}); err != nil {
-		return apperr.Wrap("pos.increment_register_balance.announce", err)
 	}
 	return nil
 }

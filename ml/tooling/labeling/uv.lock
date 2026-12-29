@@ -1079,7 +1079,6 @@ requires-dist = [
     { name = "pydantic-settings", specifier = ">=2.10,<3" },
     { name = "safetensors", marker = "extra == 'embeddings'", specifier = ">=0.4,<1" },
     { name = "seaborn", marker = "extra == 'workbench'", specifier = ">=0.13,<1" },
-    { name = "sentence-transformers", marker = "extra == 'embeddings'", specifier = ">=3,<6" },
     { name = "uvicorn", extras = ["standard"], specifier = ">=0.35,<1" },
 ]
 provides-extras = ["tracking", "monitoring", "embeddings", "hpo", "workbench"]
@@ -1129,7 +1128,7 @@ requires-dist = [
     { name = "linearml-core", editable = "../../../../linear-bits/ml/packages/core" },
     { name = "linearml-core", extras = ["embeddings"], marker = "extra == 'embeddings'", editable = "../../../../linear-bits/ml/packages/core" },
     { name = "linearml-core", extras = ["hpo"], marker = "extra == 'hpo'", editable = "../../../../linear-bits/ml/packages/core" },
-    { name = "linearml-erp", extras = ["api", "ui", "orchestration", "vector", "polars", "monitoring", "embeddings", "hpo"], marker = "extra == 'all'", editable = "../../services/erp" },
+    { name = "linearml-erp", extras = ["api", "ui", "orchestration", "vector", "polars", "monitoring", "hpo"], marker = "extra == 'all'", editable = "../../services/erp" },
     { name = "mlflow", specifier = ">=3.18,<4" },
     { name = "mypy", marker = "extra == 'quality'", specifier = ">=1.10" },
     { name = "numpy", specifier = ">=2" },

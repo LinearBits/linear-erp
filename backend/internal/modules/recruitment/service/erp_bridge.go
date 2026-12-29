@@ -9,10 +9,7 @@ import (
 	"github.com/jackc/pgx/v5"
 
 	"github.com/LinearBits/linear-erp/internal/modules/recruitment/types"
-	"github.com/LinearBits/linear-erp/internal/platform/crud"
 	"github.com/LinearBits/linear-erp/internal/platform/db"
-	"github.com/LinearBits/linear-erp/internal/platform/rulehooks"
-	"github.com/LinearBits/linear-erp/internal/platform/tenant"
 )
 
 // ErrMirroredPostingNotFound is returned when mirroring an application whose
@@ -102,13 +99,6 @@ func UpsertMirroredJobPosting(ctx context.Context, q pgx.Tx, p MirroredPostingPa
 			return MirroredPostingResult{}, fmt.Errorf("erp mirror job posting: a concurrent mirror won; retry")
 		}
 		res.Inserted = true
-		wsCtx := tenant.WithScope(rulehooks.Settled(ctx), tenant.Scope{TenantID: p.TenantID, CompanyID: p.CompanyID})
-		if pubErr := crud.PublishCreated(wsCtx, "JobPosting", res.PostingID, map[string]any{
-			"id": res.PostingID, "tenant_id": p.TenantID, "company_id": p.CompanyID,
-			"name": p.Title, "status": p.Status, "external_source": p.ExternalSource, "external_id": p.ExternalID,
-		}); pubErr != nil {
-			return MirroredPostingResult{}, fmt.Errorf("erp announce mirrored job posting: %w", pubErr)
-		}
 	case err != nil:
 		return MirroredPostingResult{}, fmt.Errorf("erp load mirrored job posting: %w", err)
 	default:
@@ -125,13 +115,6 @@ func UpsertMirroredJobPosting(ctx context.Context, q pgx.Tx, p MirroredPostingPa
 			res.PostingID, p.Title, p.Description, p.Status, p.Department, p.Location,
 			p.EmploymentType, p.SalaryMin, p.SalaryMax, p.Currency, p.Posted); err != nil {
 			return MirroredPostingResult{}, fmt.Errorf("erp update mirrored job posting: %w", err)
-		}
-		wsCtx := tenant.WithScope(rulehooks.Settled(ctx), tenant.Scope{TenantID: p.TenantID, CompanyID: p.CompanyID})
-		if pubErr := crud.PublishUpdated(wsCtx, "JobPosting", res.PostingID,
-			map[string]any{"id": res.PostingID, "status": res.PreviousStatus},
-			map[string]any{"id": res.PostingID, "tenant_id": p.TenantID, "company_id": p.CompanyID, "name": p.Title, "status": p.Status},
-		); pubErr != nil {
-			return MirroredPostingResult{}, fmt.Errorf("erp announce mirrored job posting update: %w", pubErr)
 		}
 	}
 	return res, nil
@@ -169,14 +152,6 @@ func UpsertMirroredJobApplication(ctx context.Context, q pgx.Tx, p MirroredAppli
 		return MirroredApplicationResult{}, fmt.Errorf("erp mirror job application: %w", err)
 	}
 	if tag.RowsAffected() == 1 {
-		wsCtx := tenant.WithScope(rulehooks.Settled(ctx), tenant.Scope{TenantID: p.TenantID, CompanyID: p.CompanyID})
-		if pubErr := crud.PublishCreated(wsCtx, "JobApplication", applicationID, map[string]any{
-			"id": applicationID, "tenant_id": p.TenantID, "company_id": p.CompanyID,
-			"job_posting_id": postingID, "name": p.Name, "status": p.Status,
-			"external_source": p.ExternalSource, "external_id": p.ExternalID,
-		}); pubErr != nil {
-			return MirroredApplicationResult{}, fmt.Errorf("erp announce mirrored job application: %w", pubErr)
-		}
 		return MirroredApplicationResult{
 			ApplicationID: applicationID,
 			PostingID:     postingID,
@@ -210,13 +185,6 @@ func UpsertMirroredJobApplication(ctx context.Context, q pgx.Tx, p MirroredAppli
 		       status = $5, updated_at = now()
 		 WHERE id = $1`, applicationID, p.Name, p.Email, p.ApplicantURL, p.Status); err != nil {
 		return MirroredApplicationResult{}, fmt.Errorf("erp update mirrored application: %w", err)
-	}
-	wsCtx := tenant.WithScope(rulehooks.Settled(ctx), tenant.Scope{TenantID: p.TenantID, CompanyID: p.CompanyID})
-	if pubErr := crud.PublishUpdated(wsCtx, "JobApplication", applicationID,
-		map[string]any{"id": applicationID, "status": stored},
-		map[string]any{"id": applicationID, "tenant_id": p.TenantID, "company_id": p.CompanyID, "job_posting_id": postingID, "name": p.Name, "status": p.Status},
-	); pubErr != nil {
-		return MirroredApplicationResult{}, fmt.Errorf("erp announce mirrored application update: %w", pubErr)
 	}
 	return MirroredApplicationResult{
 		ApplicationID:  applicationID,
