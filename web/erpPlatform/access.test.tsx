@@ -7,6 +7,7 @@ import { afterEach, describe, expect, it, vi } from 'vitest';
 vi.mock('./api/platformApi', async (importOriginal) => ({
   ...(await importOriginal<typeof import('./api/platformApi')>()),
   fetchPlatformSystemHealth: vi.fn().mockResolvedValue({ database: 'ok', jobs: [] }),
+  fetchPlatformMetricsSummary: vi.fn().mockResolvedValue(null),
   fetchPlatformLogLevel: vi.fn().mockResolvedValue({ level: 'info' }),
   fetchObservabilityInsights: vi.fn().mockResolvedValue({}),
   fetchPlatformDlq: vi.fn().mockResolvedValue([

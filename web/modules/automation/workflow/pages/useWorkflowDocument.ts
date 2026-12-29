@@ -1,4 +1,4 @@
-import { useCallback } from 'react';
+import { useCallback, useId, useState } from 'react';
 import { useErpResource } from '@erp-platform/api/useErpResource';
 import { ErpApiError } from '@erp-platform/api/http';
 import { ensureReactFlowCssLoaded } from '@/shell/erpHostSeam';
@@ -13,15 +13,17 @@ type DocumentLoad =
 const LOADING = { status: 'loading' } as const;
 
 export function useWorkflowDocument(workflowId: string, epoch: number) {
+  const mountId = useId();
+  const [attempt, setAttempt] = useState(0);
   const enabled = Boolean(workflowId) && epoch > 0;
   const resource = useErpResource<WorkflowDocument>(
-    enabled ? `workflow:document:${workflowId}:${epoch}` : null,
+    enabled ? `workflow:document:${workflowId}:${epoch}:${mountId}:${attempt}` : null,
     (signal) =>
       Promise.all([getWorkflow(workflowId, signal), ensureReactFlowCssLoaded()]).then(
         ([doc]) => doc,
       ),
   );
-  const reload = useCallback(() => resource.reload(), [resource]);
+  const reload = useCallback(() => setAttempt((n) => n + 1), []);
 
   let load: DocumentLoad = LOADING;
   if (enabled && resource.data !== undefined && !resource.loading) {
@@ -39,5 +41,5 @@ export function useWorkflowDocument(workflowId: string, epoch: number) {
           };
   }
 
-  return { load, attempt: resource.updatedAt ?? 0, reload };
+  return { load, attempt, reload };
 }
