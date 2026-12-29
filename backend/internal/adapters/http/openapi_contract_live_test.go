@@ -34,7 +34,14 @@ func TestOpenAPIContractLive(t *testing.T) {
 		t.Skip("OPENAPI_LIVE_BASE_URL not set; start backend with a seeded DB and re-run make test-openapi-contract-live")
 	}
 
-	client := &http.Client{Timeout: 30 * time.Second}
+	// The contract describes the first response, including the unsubscribe
+	// redirect. Following it would test a different site and forward the token.
+	client := &http.Client{
+		Timeout: 30 * time.Second,
+		CheckRedirect: func(*http.Request, []*http.Request) error {
+			return http.ErrUseLastResponse
+		},
+	}
 	token := liveLogin(t, client, baseURL)
 
 	host, _, err := app.BootstrapPluginHostForTest(nil)
