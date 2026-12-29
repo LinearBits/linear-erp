@@ -111,12 +111,17 @@ export function EntityFormTemplates({
                 void importPersonalToCompany()
                   .then((count) => {
                     if (count > 0) {
-                      push(`Shared ${count} personal template${count === 1 ? '' : 's'} with your company.`, 'success');
+                      push(
+                        `Shared ${count} personal template${count === 1 ? '' : 's'} with your company.`,
+                        'success',
+                      );
                     }
                   })
                   .catch((err) => {
                     push(
-                      err instanceof Error ? err.message : 'Could not share templates with your company.',
+                      err instanceof Error
+                        ? err.message
+                        : 'Could not share templates with your company.',
                       'error',
                     );
                   });
@@ -221,7 +226,12 @@ export function EntityFormTemplates({
                     key={template.id}
                     className="flex items-center justify-between gap-2 rounded-[var(--radius-sm)] border border-edge bg-panel2/50 px-2.5 py-1.5"
                   >
-                    <span className={cn(chromeText.xs, 'inline-flex min-w-0 items-center gap-1.5 text-ink')}>
+                    <span
+                      className={cn(
+                        chromeText.xs,
+                        'inline-flex min-w-0 items-center gap-1.5 text-ink',
+                      )}
+                    >
                       <UsersIcon aria-hidden="true" className="size-3.5 shrink-0 text-ink3" />
                       <span className="truncate font-medium">{template.title}</span>
                       <Chip tone="muted">Shared</Chip>
@@ -235,10 +245,14 @@ export function EntityFormTemplates({
                       onClick={() => {
                         if (!template.serverId) return;
                         void removeServerTemplate(template.serverId)
-                          .then(() => push(`Removed shared template “${template.title}”.`, 'success'))
+                          .then(() =>
+                            push(`Removed shared template “${template.title}”.`, 'success'),
+                          )
                           .catch((err) =>
                             push(
-                              err instanceof Error ? err.message : 'Could not remove shared template.',
+                              err instanceof Error
+                                ? err.message
+                                : 'Could not remove shared template.',
                               'error',
                             ),
                           );
@@ -254,7 +268,12 @@ export function EntityFormTemplates({
                     key={template.id}
                     className="flex items-center justify-between gap-2 rounded-[var(--radius-sm)] border border-edge bg-panel px-2.5 py-1.5"
                   >
-                    <span className={cn(chromeText.xs, 'inline-flex min-w-0 items-center gap-1.5 text-ink')}>
+                    <span
+                      className={cn(
+                        chromeText.xs,
+                        'inline-flex min-w-0 items-center gap-1.5 text-ink',
+                      )}
+                    >
                       <span className="truncate font-medium">{template.title}</span>
                       <Chip tone="muted">Personal</Chip>
                     </span>
@@ -267,7 +286,8 @@ export function EntityFormTemplates({
                       onClick={() => {
                         void shareToCompany(template)
                           .then((ok) => {
-                            if (ok) push(`Shared “${template.title}” with your company.`, 'success');
+                            if (ok)
+                              push(`Shared “${template.title}” with your company.`, 'success');
                           })
                           .catch((err) =>
                             push(

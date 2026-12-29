@@ -12,7 +12,16 @@ import { undoableEdit } from '@erp/hooks/undoableEdit';
 import { useErpUndo } from '@erp/hooks/useErpUndo';
 import { errorText } from './useEntityTableParams';
 
-const INLINE_EDIT_TYPES = new Set(['text', 'number', 'money', 'email', 'phone', 'select', 'status', 'boolean']);
+const INLINE_EDIT_TYPES = new Set([
+  'text',
+  'number',
+  'money',
+  'email',
+  'phone',
+  'select',
+  'status',
+  'boolean',
+]);
 
 export function canInlineEditField(
   surface: ErpEntitySurface,
@@ -35,7 +44,10 @@ function initialDraft(field: ErpEntityField, value: unknown): string {
   return String(value);
 }
 
-function parseDraft(field: ErpEntityField, draft: string): { ok: true; value: unknown } | { ok: false; error: string } {
+function parseDraft(
+  field: ErpEntityField,
+  draft: string,
+): { ok: true; value: unknown } | { ok: false; error: string } {
   if (field.type === 'boolean') return { ok: true, value: draft === 'true' };
   if (field.type === 'number' || field.type === 'money') {
     const trimmed = draft.trim();
@@ -103,14 +115,22 @@ export function SpreadsheetCell({
       return;
     }
     const previousValue = record[field.key];
-    if (Object.is(parsed.value, previousValue) || String(parsed.value ?? '') === String(previousValue ?? '')) {
+    if (
+      Object.is(parsed.value, previousValue) ||
+      String(parsed.value ?? '') === String(previousValue ?? '')
+    ) {
       setEditing(false);
       return;
     }
     setSaving(true);
     try {
       const expected = typeof record['updated_at'] === 'string' ? record['updated_at'] : undefined;
-      const saved = await updateEntity(surface.entity, record.id, { [field.key]: parsed.value }, expected);
+      const saved = await updateEntity(
+        surface.entity,
+        record.id,
+        { [field.key]: parsed.value },
+        expected,
+      );
       onSaved();
       setEditing(false);
       const label = `Updated ${field.label}`;
@@ -211,7 +231,10 @@ export function SpreadsheetCell({
         aria-label={`Edit ${field.label}`}
         disabled={saving}
         value={draft}
-        className={cn(controlCls, (field.type === 'number' || field.type === 'money') && 'text-right tabular-nums')}
+        className={cn(
+          controlCls,
+          (field.type === 'number' || field.type === 'money') && 'text-right tabular-nums',
+        )}
         onClick={(e) => e.stopPropagation()}
         onChange={(e) => setDraft(e.target.value)}
         onBlur={() => void commit()}
@@ -229,7 +252,10 @@ export function SpreadsheetCell({
         start();
       }}
       onKeyDown={(event) => {
-        if (event.key === 'F2' || (event.key.toLowerCase() === 'e' && !event.metaKey && !event.ctrlKey && !event.altKey)) {
+        if (
+          event.key === 'F2' ||
+          (event.key.toLowerCase() === 'e' && !event.metaKey && !event.ctrlKey && !event.altKey)
+        ) {
           event.preventDefault();
           event.stopPropagation();
           start();

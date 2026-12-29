@@ -190,11 +190,7 @@ export function ErpPlatformConsole({
         )}
 
         {tab === 'demos' && (
-          <PlatformDemosTab
-            canManage={canManage}
-            pendingFor={pendingFor}
-            onMutate={runMutation}
-          />
+          <PlatformDemosTab canManage={canManage} pendingFor={pendingFor} onMutate={runMutation} />
         )}
       </div>
     </ErpPlatformAccessProvider>

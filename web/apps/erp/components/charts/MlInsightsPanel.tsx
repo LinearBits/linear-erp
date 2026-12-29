@@ -93,8 +93,10 @@ export function MlInsightsPanel({
       <div className="grid grid-cols-1 gap-2 sm:grid-cols-2 lg:grid-cols-3">
         {tasks.slice(0, 6).map((item) => {
           const maxScore = typeof item.max_score === 'number' ? item.max_score : null;
-          const pct = maxScore !== null ? Math.round(Math.max(0, Math.min(1, maxScore)) * 100) : null;
-          const tone = pct !== null && pct >= 80 ? 'bad' : pct !== null && pct >= 55 ? 'warn' : 'muted';
+          const pct =
+            maxScore !== null ? Math.round(Math.max(0, Math.min(1, maxScore)) * 100) : null;
+          const tone =
+            pct !== null && pct >= 80 ? 'bad' : pct !== null && pct >= 55 ? 'warn' : 'muted';
           return (
             <div
               key={item.task}
@@ -125,7 +127,11 @@ export function MlInsightsPanel({
                   <div
                     className={cn(
                       'h-full rounded-full transition-[width] motion-reduce:transition-none',
-                      tone === 'bad' ? 'bg-bad' : tone === 'warn' ? 'bg-warn' : 'bg-[var(--eh-ink,var(--ink))]',
+                      tone === 'bad'
+                        ? 'bg-bad'
+                        : tone === 'warn'
+                          ? 'bg-warn'
+                          : 'bg-[var(--eh-ink,var(--ink))]',
                     )}
                     style={{ width: `${pct}%` }}
                   />

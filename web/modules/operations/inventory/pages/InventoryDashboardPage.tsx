@@ -407,7 +407,10 @@ export default function InventoryDashboardPage() {
           <LowStockPanel low={low} canOpenProduct={can('product:view')} />
         </ErpColumns>
 
-        <MlInsightsPanel title="Inventory ML signals" taskPrefixes={['forecast.demand', 'inventory.', 'anomaly.']} />
+        <MlInsightsPanel
+          title="Inventory ML signals"
+          taskPrefixes={['forecast.demand', 'inventory.', 'anomaly.']}
+        />
         <CustomWidgetsSection dashboardKey="inventory" currency={currency} />
       </ErpStack>
     </ErpPage>

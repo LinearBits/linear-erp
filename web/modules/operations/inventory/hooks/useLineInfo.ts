@@ -15,9 +15,7 @@ export function useLineInfo(warehouseId: string, lines: SheetLines) {
   );
   const missingKey = missing.map((line) => line.key).join(',');
   const query = useErpResource<ReadonlyMap<string, LineInfo>>(
-    warehouseId !== '' && missing.length > 0
-      ? `count-lines:${warehouseId}:${missingKey}`
-      : null,
+    warehouseId !== '' && missing.length > 0 ? `count-lines:${warehouseId}:${missingKey}` : null,
     (signal) => loadLineInfo(warehouseId, missing, signal),
   );
   const found = query.data;

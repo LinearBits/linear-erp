@@ -36,7 +36,11 @@ export function RecordTemplateSave({
   readonly wording?: RecordValues | undefined;
   readonly editing?: RecordTemplate | null | undefined;
   readonly onUpdateServer?:
-    | ((template: RecordTemplate, title: string, payload: Record<string, unknown>) => Promise<boolean>)
+    | ((
+        template: RecordTemplate,
+        title: string,
+        payload: Record<string, unknown>,
+      ) => Promise<boolean>)
     | undefined;
   readonly onClose: () => void;
 }) {

@@ -51,10 +51,7 @@ export function MultiSeriesChart({
   const [focused, setFocused] = useState(false);
   const [keyIndex, setKeyIndex] = useState(0);
 
-  const visible = useMemo(
-    () => series.filter((item) => !hidden.has(item.id)),
-    [hidden, series],
-  );
+  const visible = useMemo(() => series.filter((item) => !hidden.has(item.id)), [hidden, series]);
   const maxValue = useMemo(() => {
     let peak = 0;
     for (const s of visible) {
@@ -164,7 +161,10 @@ export function MultiSeriesChart({
               aria-valuetext={
                 labels[Math.min(keyIndex, lastIndex)]
                   ? `${labels[Math.min(keyIndex, lastIndex)]}: ${visible
-                      .map((s) => `${s.label} ${formatValue(s.values[Math.min(keyIndex, lastIndex)] ?? 0)}`)
+                      .map(
+                        (s) =>
+                          `${s.label} ${formatValue(s.values[Math.min(keyIndex, lastIndex)] ?? 0)}`,
+                      )
                       .join(', ')}`
                   : ''
               }
@@ -206,9 +206,7 @@ export function MultiSeriesChart({
                   : '';
               return (
                 <g key={s.id}>
-                  {areaPath && (
-                    <path d={areaPath} style={{ fill: s.color }} opacity={0.1} />
-                  )}
+                  {areaPath && <path d={areaPath} style={{ fill: s.color }} opacity={0.1} />}
                   <path
                     d={linePath}
                     fill="none"
@@ -255,12 +253,12 @@ export function MultiSeriesChart({
                 {visible.map((s) => (
                   <p
                     key={s.id}
-                    className={cn(chromeText.xs, 'm-0 flex items-center gap-1.5 whitespace-nowrap text-ink')}
+                    className={cn(
+                      chromeText.xs,
+                      'm-0 flex items-center gap-1.5 whitespace-nowrap text-ink',
+                    )}
                   >
-                    <span
-                      className="size-1.5 rounded-full"
-                      style={{ backgroundColor: s.color }}
-                    />
+                    <span className="size-1.5 rounded-full" style={{ backgroundColor: s.color }} />
                     <span className="text-ink3">{s.label}:</span>
                     <span className="font-semibold tabular-nums">
                       {formatValue(s.values[active] ?? 0)}
@@ -281,7 +279,11 @@ export function MultiSeriesChart({
               className={cn(
                 chromeText.tight,
                 'absolute whitespace-nowrap text-ink3',
-                idx === 0 ? 'translate-x-0' : idx === lastIndex ? '-translate-x-full' : '-translate-x-1/2',
+                idx === 0
+                  ? 'translate-x-0'
+                  : idx === lastIndex
+                    ? '-translate-x-full'
+                    : '-translate-x-1/2',
               )}
               style={{ left: `${xFor(idx)}%` }}
             >

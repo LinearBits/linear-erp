@@ -81,7 +81,10 @@ export function useColumnWidths(
         const startW = th.getBoundingClientRect().width;
         let currentW = startW;
         const onMove = (moveEv: PointerEvent) => {
-          currentW = Math.max(MIN_WIDTH, Math.min(MAX_WIDTH, Math.round(startW + (moveEv.clientX - startX))));
+          currentW = Math.max(
+            MIN_WIDTH,
+            Math.min(MAX_WIDTH, Math.round(startW + (moveEv.clientX - startX))),
+          );
           th.style.width = `${currentW}px`;
           th.style.minWidth = `${currentW}px`;
         };

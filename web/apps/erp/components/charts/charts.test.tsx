@@ -16,7 +16,13 @@ describe('ERP SVG chart kit', () => {
         description="Monthly comparison"
         labels={['Jan', 'Feb', 'Mar']}
         series={[
-          { id: 'rev', label: 'Revenue', color: 'var(--good)', values: [100, 150, 200], fill: true },
+          {
+            id: 'rev',
+            label: 'Revenue',
+            color: 'var(--good)',
+            values: [100, 150, 200],
+            fill: true,
+          },
           { id: 'cost', label: 'Cost', color: 'var(--bad)', values: [80, 90, 110] },
         ]}
         formatValue={(v) => `$${v}`}

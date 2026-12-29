@@ -59,7 +59,10 @@ export function HeatmapGrid({
                 <th
                   key={col}
                   scope="col"
-                  className={cn(chromeText.xs, 'min-w-[4.5rem] px-1 text-right font-medium text-ink3')}
+                  className={cn(
+                    chromeText.xs,
+                    'min-w-[4.5rem] px-1 text-right font-medium text-ink3',
+                  )}
                 >
                   {col}
                 </th>
@@ -77,7 +80,8 @@ export function HeatmapGrid({
                 </th>
                 {columns.map((col, ci) => {
                   const val = row.values[ci] ?? 0;
-                  const pct = val <= 0 ? 0 : Math.min(82, Math.max(12, Math.round((val / maxVal) * 82)));
+                  const pct =
+                    val <= 0 ? 0 : Math.min(82, Math.max(12, Math.round((val / maxVal) * 82)));
                   const bg =
                     val <= 0
                       ? 'var(--panel2)'

@@ -41,7 +41,11 @@ afterEach(cleanup);
 
 describe('SpreadsheetCell', () => {
   it('saves inline edit on Enter with expected updated_at and pushes Undo', async () => {
-    mocks.updateEntity.mockResolvedValue({ id: 'p1', name: 'Renamed', updated_at: '2026-12-29T02:00:00Z' });
+    mocks.updateEntity.mockResolvedValue({
+      id: 'p1',
+      name: 'Renamed',
+      updated_at: '2026-12-29T02:00:00Z',
+    });
     const onSaved = vi.fn();
     render(
       <SpreadsheetCell
