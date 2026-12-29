@@ -339,6 +339,58 @@ export async function savePlatformPlan(plan: PlatformPlan, create = false): Prom
   return callErpPlatformFunction<PlatformPlan>('platformSavePlan', { ...plan, create });
 }
 
+export interface RouteLatencySummary {
+  readonly method: string;
+  readonly path: string;
+  readonly count: number;
+  readonly avg_ms: number;
+  readonly p95_ms: number;
+  readonly errors_5xx: number;
+}
+
+export interface PlatformMetricsSummary {
+  readonly collected_at?: string;
+  readonly http_requests_total: number;
+  readonly http_5xx_total: number;
+  readonly http_4xx_total: number;
+  readonly http_in_flight: number;
+  readonly http_p95_ms: number;
+  readonly http_p99_ms: number;
+  readonly top_slow_routes?: readonly RouteLatencySummary[];
+  readonly db_queries_total: number;
+  readonly db_query_errors_total: number;
+  readonly db_p95_ms: number;
+  readonly audit_submitted: number;
+  readonly audit_dropped: number;
+  readonly audit_written: number;
+  readonly audit_failed: number;
+  readonly audit_queue_depth: number;
+  readonly audit_queue_capacity: number;
+  readonly job_failures_total: number;
+  readonly workflow_failures_total: number;
+  readonly webhook_failures_total: number;
+  readonly domain_events_total: number;
+  readonly ws_clients: number;
+  readonly event_bus_backpressure: number;
+  readonly redis_ready: boolean;
+  readonly business_sales_total: number;
+  readonly business_returns_total: number;
+  readonly business_payments_received_total: number;
+  readonly goroutines: number;
+  readonly resident_memory_bytes: number;
+}
+
+export async function fetchPlatformMetricsSummary(
+  signal?: AbortSignal,
+): Promise<PlatformMetricsSummary | null> {
+  const res = await callErpPlatformFunction<PlatformMetricsSummary>(
+    'getPlatformMetricsSummary',
+    {},
+    { read: true, signal },
+  );
+  return res ?? null;
+}
+
 export async function fetchPlatformSystemHealth(
   signal?: AbortSignal,
 ): Promise<PlatformSystemHealth> {

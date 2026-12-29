@@ -46,6 +46,7 @@ export {
   fetchPlatformDlq,
   fetchPlatformLogLevel,
   fetchPlatformLogicTemplates,
+  fetchPlatformMetricsSummary,
   fetchPlatformPlans,
   fetchPlatformSystemHealth,
   fetchPlatformSystemSettings,
@@ -65,8 +66,10 @@ export {
 export type {
   PlatformAnnouncement,
   PlatformAuditLogRow,
+  PlatformMetricsSummary,
   PlatformPlan,
   PlatformTenantSummary,
+  RouteLatencySummary,
 } from './platformOpsApi';
 export {
   browsePlatformEntity,

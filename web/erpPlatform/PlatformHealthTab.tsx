@@ -6,6 +6,7 @@ import { humanize } from '@erp/kit/entity';
 import { formatDateTime } from '@erp/kit/format';
 import { formatRelativeTimestamp } from '@erp/components/TimestampInfo';
 import { runPlatformJob, type PlatformBackup } from './api/platformOpsApi';
+import { PlatformMetricsPanel } from './PlatformMetricsPanel';
 import { PlatformOperationsPanel } from './PlatformOperationsPanel';
 import { PlatformReadNotice, PlatformResults } from './PlatformResults';
 import { usePlatformRead } from './usePlatformRead';
@@ -216,6 +217,7 @@ export function PlatformHealthTab() {
         {health.data?.operations?.backup && <BackupTile backup={health.data.operations.backup} />}
       </dl>
       {health.data?.operations && <PlatformOperationsPanel operations={health.data.operations} />}
+      <PlatformMetricsPanel />
       <ErpPanel
         title="Background jobs"
         actions={
@@ -246,6 +248,7 @@ export function PlatformHealthTab() {
                 health.reload();
                 logLevel.reload();
                 observability.reload();
+                invalidateErpResources('platform:metrics-summary');
               }}
             >
               Refresh
