@@ -351,6 +351,46 @@ describe('OrderComposerPage', () => {
     });
   });
 
+  it('waits for the latest price before saving a product line', async () => {
+    let resolvePrice!: (price: Record<string, unknown>) => void;
+    const latest = new Promise<Record<string, unknown>>((resolve) => {
+      resolvePrice = resolve;
+    });
+    callErpFunction.mockResolvedValueOnce({ final_price: '10' }).mockReturnValueOnce(latest);
+    renderComposer();
+    const submit = screen.getByRole<HTMLButtonElement>('button', { name: 'Create quotation' });
+    fireEvent.change(screen.getByRole('combobox', { name: 'Product' }), {
+      target: { value: 'boxed-product' },
+    });
+    fireEvent.change(screen.getByRole('spinbutton', { name: /^Qty/ }), { target: { value: '2' } });
+    expect(submit.disabled).toBe(true);
+    fireEvent.submit(submit.closest('form')!);
+    expect(createEntity).not.toHaveBeenCalled();
+    resolvePrice({ final_price: '15' });
+    await waitFor(() => expect(submit.disabled).toBe(false));
+    fireEvent.click(submit);
+    await waitFor(() => expect(createEntity).toHaveBeenCalledOnce());
+    expect(createEntity.mock.lastCall?.[1]).toMatchObject({
+      items: [{ quantity: 2, unit_price: 15 }],
+    });
+  });
+
+  it('requires a manual price when the catalog price could not be loaded', async () => {
+    callErpFunction.mockRejectedValueOnce(new Error('Price unavailable'));
+    renderComposer();
+    fireEvent.change(screen.getByRole('combobox', { name: 'Product' }), {
+      target: { value: 'boxed-product' },
+    });
+    const submit = screen.getByRole<HTMLButtonElement>('button', { name: 'Create quotation' });
+    await screen.findByText(/Enter a price for each product/);
+    expect(submit.disabled).toBe(true);
+    fireEvent.change(screen.getByLabelText('Unit price'), { target: { value: '9' } });
+    expect(submit.disabled).toBe(false);
+    fireEvent.click(submit);
+    await waitFor(() => expect(createEntity).toHaveBeenCalledOnce());
+    expect(createEntity.mock.lastCall?.[1]).toMatchObject({ items: [{ unit_price: 9 }] });
+  });
+
   it('says why it cannot create the document yet', () => {
     renderComposer();
     const submit = screen.getByRole<HTMLButtonElement>('button', { name: 'Create quotation' });
@@ -455,7 +495,9 @@ describe('OrderComposerPage', () => {
     fireEvent.change(screen.getByRole('combobox', { name: 'Variant' }), {
       target: { value: 'variant' },
     });
-    fireEvent.click(screen.getByRole('button', { name: 'Create invoice' }));
+    const submit = screen.getByRole<HTMLButtonElement>('button', { name: 'Create invoice' });
+    await waitFor(() => expect(submit.disabled).toBe(false));
+    fireEvent.click(submit);
 
     await waitFor(() => expect(createEntity).toHaveBeenCalledOnce());
     expect(createEntity).toHaveBeenCalledWith(

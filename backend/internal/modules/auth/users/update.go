@@ -17,6 +17,7 @@ import (
 	"github.com/LinearBits/linear-erp/internal/modules/auth/types" //nolint:depguard
 	"github.com/LinearBits/linear-erp/internal/pkg/conv"
 	"github.com/LinearBits/linear-erp/internal/pkg/pgerr"
+	platformauth "github.com/LinearBits/linear-erp/internal/platform/authcore"
 	"github.com/LinearBits/linear-erp/internal/platform/db"
 	platformemail "github.com/LinearBits/linear-erp/internal/platform/email"
 	"github.com/LinearBits/linear-erp/internal/platform/entitlements"
@@ -362,6 +363,7 @@ func (s *Service) UpdateUser(
 		return nil, logging.LogInfraErrorAndReturn(ctx, event, "auth.service", failedStep, err)
 	}
 	if !strings.EqualFold(strings.TrimSpace(before.Status), strings.TrimSpace(user.Status)) {
+		s.afterCommit(ctx, func() { platformauth.ForgetUserStatus(userID) })
 		s.audit.Write(auditscope.ContextForAudit(ctx, user), "Auth", user.ID, "user_status_changed", map[string]any{
 			"previous_status": before.Status,
 			"status":          user.Status,

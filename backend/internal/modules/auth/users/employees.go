@@ -131,6 +131,8 @@ func (s *Service) syncEmployeeLogin(ctx context.Context, employeeID, employmentS
 	})
 	if deactivated {
 		s.afterCommit(ctx, func() { s.revokeLinkedUserSessions(ctx, linkedUser.ID, employeeID) })
+	} else {
+		s.afterCommit(ctx, func() { platformauth.ForgetUserStatus(linkedUser.ID) })
 	}
 	return nil
 }

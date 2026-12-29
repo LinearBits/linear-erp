@@ -15,8 +15,11 @@ import (
 	"github.com/LinearBits/linear-erp/internal/adapters/repository/postgres"
 	authrepo "github.com/LinearBits/linear-erp/internal/modules/auth/repository"
 	"github.com/LinearBits/linear-erp/internal/modules/auth/types" //nolint:depguard
+	platformauth "github.com/LinearBits/linear-erp/internal/platform/authcore"
 	"github.com/LinearBits/linear-erp/internal/platform/crud"
+	apperr "github.com/LinearBits/linear-erp/internal/platform/errors"
 	"github.com/LinearBits/linear-erp/internal/platform/tenant"
+	"github.com/LinearBits/linear-erp/internal/platform/tenant/erpsecurity"
 	"github.com/LinearBits/linear-erp/internal/testutil"
 )
 
@@ -71,8 +74,27 @@ func TestSavingAProfileDoesNotUndoASuspension(t *testing.T) {
 	require.Equal(t, "suspended", status)
 
 	users.on = false
+	checker := platformauth.NewDBUserStatusChecker(platformauth.NewPoolDBTX(testutil.OpenIntegrationRLSDBPool(t, ctx)))
+	t.Cleanup(func() { platformauth.ForgetUserStatus(userID) })
+	checkAccess := func(want bool) {
+		t.Helper()
+		active, err := checker.IsUserActive(ctx, userID, tenantID)
+		require.NoError(t, err)
+		require.Equal(t, want, active)
+	}
+	checkAccess(false)
+	security := erpsecurity.NewStore(testutil.OpenIntegrationRLSDBPool(t, ctx))
+	security.UseHostSignIn(nil)
+	oldSignIn := erpsecurity.SignIn{UserID: userID, Method: "password", At: time.Now().Add(-time.Hour)}
 	_, status = saved(types.UpdateUserRequest{Status: "active"})
 	require.Equal(t, "active", status, "an administrator can open the account again")
+	checkAccess(true)
+	_, err = security.CheckSignIn(ctx, tenantID, oldSignIn, time.Now())
+	require.True(t, apperr.IsForbidden(err), "a suspended session must not revive on reactivation")
+	oldSignIn.At = time.Now()
+	_, err = security.CheckSignIn(ctx, tenantID, oldSignIn, time.Now())
+	require.NoError(t, err)
 	_, status = saved(types.UpdateUserRequest{Status: "inactive"})
 	require.Equal(t, "inactive", status)
+	checkAccess(false)
 }

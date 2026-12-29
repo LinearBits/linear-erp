@@ -7,6 +7,7 @@ import (
 	"time"
 
 	platformcache "github.com/LinearBits/linear-erp/internal/platform/cache"
+	"github.com/LinearBits/linear-erp/internal/platform/db"
 	"github.com/LinearBits/linear-erp/internal/platform/identity"
 	"github.com/LinearBits/linear-erp/internal/platform/logging"
 	"github.com/LinearBits/linear-erp/internal/platform/tenant"
@@ -23,8 +24,13 @@ const (
 
 var userStatusDecisionCache = newUserStatusCache()
 
-func newUserStatusCache() *platformcache.LocalTTLCache[string, bool] {
-	return platformcache.NewLocalTTLCache[string, bool](userStatusCacheTTL, userStatusCacheMaxEntries)
+type userStatus struct {
+	active          bool
+	hostSignInAfter *time.Time
+}
+
+func newUserStatusCache() *platformcache.LocalTTLCache[string, userStatus] {
+	return platformcache.NewLocalTTLCache[string, userStatus](userStatusCacheTTL, userStatusCacheMaxEntries)
 }
 
 // ForgetTenantUserStatus drops this process's cached active/inactive decisions
@@ -104,14 +110,27 @@ func NewDBUserStatusChecker(db DBTX) UserStatusChecker {
 // IsUserActive reports whether the user exists in tenantID, is active, and the
 // tenant itself is live (not deleted, deactivated or archived).
 func (c *dbUserStatusChecker) IsUserActive(ctx context.Context, userID, tenantID string) (bool, error) {
+	status, err := c.lookup(ctx, userID, tenantID)
+	return status.active, err
+}
+
+// HostSignInExpired uses the same membership lookup as the active-user check.
+// A host session can outlive an ERP suspension and is shared across workspaces.
+func HostSignInExpired(ctx context.Context, pool db.Pool, userID, tenantID string, signedInAt time.Time) (bool, error) {
+	checker := dbUserStatusChecker{db: NewPoolDBTX(pool)}
+	status, err := checker.lookup(ctx, userID, tenantID)
+	return status.hostSignInAfter != nil && signedInAt.Before(*status.hostSignInAfter), err
+}
+
+func (c *dbUserStatusChecker) lookup(ctx context.Context, userID, tenantID string) (userStatus, error) {
 	if c == nil || c.db == nil || strings.TrimSpace(userID) == "" {
-		return true, nil
+		return userStatus{active: true}, nil
 	}
 
 	now := time.Now()
 	cacheKey := tenantID + "/" + userID
-	if active, ok := userStatusDecisionCache.Get(now, cacheKey); ok {
-		return active, nil
+	if cached, ok := userStatusDecisionCache.Get(now, cacheKey); ok {
+		return cached, nil
 	}
 
 	// The query runs in the token's tenant; tenantless accounts are platform
@@ -127,7 +146,7 @@ func (c *dbUserStatusChecker) IsUserActive(ctx context.Context, userID, tenantID
 		        u.tenant_id IS NULL OR EXISTS (
 		          SELECT 1 FROM tenants t
 		           WHERE t.id = u.tenant_id AND t.deleted_at IS NULL AND COALESCE(t.is_active, TRUE)
-		             AND NOT COALESCE(t.archived, FALSE))
+		             AND NOT COALESCE(t.archived, FALSE)), u.host_sign_in_after
 		   FROM workspace_members u
 		  WHERE u.id = $1 AND u.deleted_at IS NULL
 		    AND u.tenant_id IS NOT DISTINCT FROM NULLIF($2, '')::uuid`,
@@ -135,29 +154,30 @@ func (c *dbUserStatusChecker) IsUserActive(ctx context.Context, userID, tenantID
 	)
 	if err != nil {
 		logging.LogInfraFailure(ctx, "auth.user_status.query_failed", "auth.dbUserStatusChecker.IsUserActive", "query", err)
-		return false, err
+		return userStatus{}, err
 	}
 	defer rows.Close()
 	if !rows.Next() {
 		if err := rows.Err(); err != nil {
 			logging.LogInfraFailure(ctx, "auth.user_status.rows_failed", "auth.dbUserStatusChecker.IsUserActive", "rows_err", err)
-			return false, err
+			return userStatus{}, err
 		}
 		// Do not cache "not found" — avoids pinning a false negative if the
 		// row is momentarily unreadable (e.g. replica lag) rather than truly gone.
-		return false, nil
+		return userStatus{}, nil
 	}
 	var status string
 	var tenantLive bool
-	if err := rows.Scan(&status, &tenantLive); err != nil {
+	var signInAfter *time.Time
+	if err := rows.Scan(&status, &tenantLive, &signInAfter); err != nil {
 		logging.LogInfraFailure(ctx, "auth.user_status.scan_failed", "auth.dbUserStatusChecker.IsUserActive", "scan", err)
-		return false, err
+		return userStatus{}, err
 	}
 	if err := rows.Err(); err != nil {
 		logging.LogInfraFailure(ctx, "auth.user_status.rows_failed", "auth.dbUserStatusChecker.IsUserActive", "rows_err", err)
-		return false, err
+		return userStatus{}, err
 	}
-	active := IsActiveUserStatus(status) && tenantLive
-	userStatusDecisionCache.Set(now, cacheKey, active)
-	return active, nil
+	result := userStatus{active: IsActiveUserStatus(status) && tenantLive, hostSignInAfter: signInAfter}
+	userStatusDecisionCache.Set(now, cacheKey, result)
+	return result, nil
 }

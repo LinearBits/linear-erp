@@ -34,8 +34,15 @@ func TestOpenAPIContractLive(t *testing.T) {
 		t.Skip("OPENAPI_LIVE_BASE_URL not set; start backend with a seeded DB and re-run make test-openapi-contract-live")
 	}
 
-	client := &http.Client{Timeout: 30 * time.Second}
-	token := liveLogin(t, client, baseURL)
+	// The contract describes the first response, including the unsubscribe
+	// redirect. Following it would test a different site and forward the token.
+	client := &http.Client{
+		Timeout: 30 * time.Second,
+		CheckRedirect: func(*http.Request, []*http.Request) error {
+			return http.ErrUseLastResponse
+		},
+	}
+	login := liveLogin(t, client, baseURL)
 
 	host, _, err := app.BootstrapPluginHostForTest(nil)
 	if err != nil {
@@ -56,8 +63,8 @@ func TestOpenAPIContractLive(t *testing.T) {
 		t.Fatal("openapi contract engine expanded zero operations; check spec/metadata paths")
 	}
 
-	tenantID := seed.DevTenantUUID()
-	companyID := seed.DevNoorCompanyID()
+	tenantID := login.User.TenantID
+	companyID := login.User.DefaultCompanyID
 	registry := openapicontract.NewRegistry(map[string]string{
 		"tenantID":   tenantID,
 		"tenantId":   tenantID,
@@ -75,7 +82,7 @@ func TestOpenAPIContractLive(t *testing.T) {
 			Client:  client,
 			BaseURL: baseURL,
 			Headers: map[string]string{
-				"Authorization": "Bearer " + token,
+				"Authorization": "Bearer " + login.AccessToken,
 				"X-Company-ID":  companyID,
 			},
 		},

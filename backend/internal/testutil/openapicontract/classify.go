@@ -36,7 +36,6 @@ var softAcceptableStatuses = map[int]bool{
 	http.StatusNotFound:            true,
 	http.StatusConflict:            true,
 	http.StatusUnprocessableEntity: true,
-	http.StatusTooManyRequests:     true,
 }
 
 // softAcceptable5xxStatuses are 5xx statuses that legitimately mean "this
@@ -56,6 +55,9 @@ var softAcceptable5xxStatuses = map[int]bool{
 func Classify(op Operation, res Result) (Outcome, string) {
 	if res.Err != nil {
 		return OutcomeHard, "transport error: " + res.Err.Error()
+	}
+	if res.StatusCode == http.StatusTooManyRequests {
+		return OutcomeHard, "rate limit prevented the contract probe from reaching the handler"
 	}
 	if isGenericReadOnlyCreate(op) {
 		switch res.StatusCode {

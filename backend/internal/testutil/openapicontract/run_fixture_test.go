@@ -3,9 +3,54 @@ package openapicontract
 import (
 	"encoding/json"
 	"errors"
+	"image/png"
 	"net/http"
+	"net/http/httptest"
 	"testing"
 )
+
+func TestRateLimitedProbeDoesNotCountAsCoverage(t *testing.T) {
+	op := Operation{DocumentedStatuses: map[int]bool{http.StatusTooManyRequests: true}}
+	if outcome, _ := Classify(op, Result{StatusCode: http.StatusTooManyRequests}); outcome != OutcomeHard {
+		t.Fatalf("a throttled request counted as %s", outcome)
+	}
+}
+
+func TestContractTransportsUploadBillsAndStopAfterTheFirstEvent(t *testing.T) {
+	handler := http.HandlerFunc(func(w http.ResponseWriter, req *http.Request) {
+		switch req.URL.Path {
+		case "/api/v1/ai/bill/files":
+			file, _, err := req.FormFile("file")
+			if err != nil {
+				t.Error(err)
+				return
+			}
+			defer file.Close()
+			if _, err := png.Decode(file); err != nil {
+				t.Error(err)
+			}
+			w.WriteHeader(http.StatusOK)
+		case "/api/v1/workflow/tenants/example/events/stream":
+			w.Header().Set("Content-Type", "text/event-stream")
+			_, _ = w.Write([]byte(": connected\n\n"))
+			w.(http.Flusher).Flush()
+			<-req.Context().Done()
+		}
+	})
+	server := httptest.NewServer(handler)
+	defer server.Close()
+	for _, transport := range []Transport{
+		&HandlerTransport{Handler: handler},
+		&HTTPTransport{Client: server.Client(), BaseURL: server.URL},
+	} {
+		if code, _, err := transport.Execute(http.MethodPost, "/api/v1/ai/bill/files", []byte("{}")); err != nil || code != http.StatusOK {
+			t.Fatalf("bill upload: %d, %v", code, err)
+		}
+		if code, _, err := transport.Execute(http.MethodGet, "/api/v1/workflow/tenants/example/events/stream", nil); err != nil || code != http.StatusOK {
+			t.Fatalf("event stream: %d, %v", code, err)
+		}
+	}
+}
 
 func TestRunnerPreparesEntityCollectionCreates(t *testing.T) {
 	runner := Runner{

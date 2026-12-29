@@ -165,6 +165,7 @@ func NewServices(deps pluginkit.ServiceDeps, userRepo authrepo.UserRepository, o
 	s.MFA = mfa.NewService(mfa.Deps{
 		Users:       userRepo,
 		Preferences: s.Preferences,
+		RateLimiter: o.rateLimiter,
 		Secrets:     secretbox.NewWithRotation(deps.Config.EncryptionKey, deps.Config.EncryptionKeysPrevious, "mfa-secrets"),
 		Steps:       o.totpSteps,
 		Audit:       auditWriter,

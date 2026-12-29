@@ -26,7 +26,7 @@ export function useComposerLines({
 }) {
   const focusLine = useRef<string | null>(null);
   const productInputs = useRef(new Map<string, HTMLInputElement>());
-  const quoteSeq = useRef(new Map<string, number>());
+  const quoteSeq = useRef(new Map<string, symbol>());
   const toast = useToast();
   const units = useItemUnits(lines.map((l) => ({ product: l.productId, variant: l.variantId })));
 
@@ -42,9 +42,14 @@ export function useComposerLines({
   };
 
   const quote = (line: LineDraft, customer: string, prices = listPrices) => {
-    if (!line.productId) return;
-    const seq = (quoteSeq.current.get(line.id) ?? 0) + 1;
+    if (!line.productId) {
+      quoteSeq.current.delete(line.id);
+      update(line.id, { pricing: undefined });
+      return;
+    }
+    const seq = Symbol();
     quoteSeq.current.set(line.id, seq);
+    update(line.id, { pricing: prices && !line.manualPrice ? 'pending' : undefined });
     let failed = false;
     void Promise.all([
       prices
@@ -64,6 +69,7 @@ export function useComposerLines({
         : getEntity('Product', line.productId).catch(() => null),
     ]).then(([price, product]) => {
       if (quoteSeq.current.get(line.id) !== seq) return;
+      quoteSeq.current.delete(line.id);
       if (failed && !line.manualPrice) {
         const name = line.productName || String(product?.['name'] ?? '') || 'this product';
         toast.push(`Could not read the price of ${name}. Check the price on its line.`, 'error');
@@ -75,6 +81,7 @@ export function useComposerLines({
             ? l
             : {
                 ...l,
+                pricing: prices && (failed || !Number.isFinite(unit)) ? 'unavailable' : undefined,
                 ...(product ? { productName: String(product['name'] ?? '') } : {}),
                 ...(!l.manualPrice && Number.isFinite(unit)
                   ? { unitPrice: line.unit ? unitsIn(unit, line.unit.units) : unit }
@@ -89,6 +96,7 @@ export function useComposerLines({
     lines,
     /** What each product can be entered in. */
     units,
+    resetQuotes: () => quoteSeq.current.clear(),
     update,
     change: (line: LineDraft, patch: Partial<LineDraft>) => {
       update(line.id, patch);
@@ -104,6 +112,7 @@ export function useComposerLines({
       setLines((prev) => [...prev, line]);
     },
     remove: (index: number) => {
+      quoteSeq.current.delete(lines[index]!.id);
       const next = lines[index + 1] ?? lines[index - 1];
       focusLine.current = next?.id ?? null;
       setLines((prev) => prev.filter((_, i) => i !== index));

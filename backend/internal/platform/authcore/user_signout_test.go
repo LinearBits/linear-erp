@@ -9,8 +9,8 @@ import (
 // tells the other replicas to do the same.
 func TestSignOutUserEverywhere(t *testing.T) {
 	now := time.Now()
-	userStatusDecisionCache.Set(now, "t1/u1", true)
-	userStatusDecisionCache.Set(now, "t1/u2", true)
+	userStatusDecisionCache.Set(now, "t1/u1", userStatus{active: true})
+	userStatusDecisionCache.Set(now, "t1/u2", userStatus{active: true})
 	t.Cleanup(func() { userStatusDecisionCache.RemoveWhere(func(string) bool { return true }) })
 
 	var disconnected, broadcast []string

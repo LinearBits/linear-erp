@@ -57,6 +57,7 @@ vi.mock('@/lib/navigation/appRoute', async (importOriginal) => ({
   navigateToAppUrl: state.navigateToAppUrl,
 }));
 
+import { AppHeaderProvider, useAppHeaderState } from '@/shell/AppHeaderContext';
 import {
   PublicHomePage,
   PublicModulePage,
@@ -110,6 +111,23 @@ describe('Unified ERP LandingShell navigation', () => {
     );
   });
 
+  it('suppresses the host AppHeader when showHeader is false', () => {
+    function HeaderProbe() {
+      const { variant } = useAppHeaderState();
+      return <output data-testid="header-variant">{variant}</output>;
+    }
+    render(
+      <AppHeaderProvider>
+        <HeaderProbe />
+        <MemoryRouter initialEntries={['/erp/interview/tok-1']}>
+          <PublicSiteFrame showHeader={false}>Interview room</PublicSiteFrame>
+        </MemoryRouter>
+      </AppHeaderProvider>,
+    );
+    expect(screen.getByTestId('header-variant').textContent).toBe('none');
+    expect(screen.getByRole('main').id).toBe('main-content');
+  });
+
   it('routes cross-product pillar links through navigateToAppUrl', () => {
     render(
       <MemoryRouter initialEntries={['/erp/site']}>
@@ -127,9 +145,9 @@ describe('Unified ERP LandingShell navigation', () => {
 function renderHome() {
   return render(
     <MemoryRouter initialEntries={['/erp/site']}>
-      <main aria-label="Home">
+      <div>
         <PublicHomePage embedded />
-      </main>
+      </div>
     </MemoryRouter>,
   );
 }

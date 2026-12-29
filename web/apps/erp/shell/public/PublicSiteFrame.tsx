@@ -20,6 +20,7 @@ import {
 import { chromeText, cn, Field, TextArea, TextInput, useToast } from '@linearbits/sdk/ui';
 import { navigateToAppUrl } from '@/lib/navigation/appRoute';
 import { useAuthOptional } from '@/platform/session/authContext';
+import { useAppHeader } from '@/shell/AppHeaderContext';
 import { LandingShell } from '@/shell/landing/LandingShell';
 import type { LandingCrumb, LandingSubNavItem } from '@/shell/landing/LandingBreadcrumb';
 import { LandingLink } from '@/shell/landing/LandingPrimitives';
@@ -91,6 +92,7 @@ export function PublicSiteFrame({
 }) {
   const { pathname } = useLocation();
   const navigate = useNavigate();
+  useAppHeader({ variant: 'none', enabled: !showHeader });
 
   if (!showHeader) {
     return (
@@ -98,7 +100,9 @@ export function PublicSiteFrame({
         key={pathname}
         className="erp-root flex h-full min-h-0 min-w-0 flex-1 flex-col overflow-y-auto overscroll-contain bg-studio text-foreground"
       >
-        <div className="min-w-0 grow shrink-0">{children}</div>
+        <main id="main-content" tabIndex={-1} className="min-w-0 grow shrink-0 outline-none">
+          {children}
+        </main>
       </div>
     );
   }
