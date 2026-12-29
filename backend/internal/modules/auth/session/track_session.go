@@ -17,11 +17,9 @@ import (
 
 	"github.com/LinearBits/linear-erp/internal/modules/auth/types" //nolint:depguard
 	"github.com/LinearBits/linear-erp/internal/platform/audit"
-	"github.com/LinearBits/linear-erp/internal/platform/crud"
 	apperr "github.com/LinearBits/linear-erp/internal/platform/errors"
 	"github.com/LinearBits/linear-erp/internal/platform/logging"
 	"github.com/LinearBits/linear-erp/internal/platform/pagination"
-	"github.com/LinearBits/linear-erp/internal/platform/rulehooks"
 	"github.com/LinearBits/linear-erp/internal/platform/tenant"
 )
 
@@ -397,17 +395,13 @@ func (s *Service) syncUserEmployeeMapping(ctx context.Context, user *types.User,
 		}
 		user.EmployeeID = employeeID
 	}
-	patch := map[string]any{
+	if _, err := s.crud.Update(ctx, "Employee", employeeID, map[string]any{
 		"user_id": user.ID,
-	}
-	if _, err := s.crud.Update(ctx, "Employee", employeeID, patch); err != nil {
+	}); err != nil {
 		if apperr.IsNotFound(err) || apperr.IsForbidden(err) || errors.Is(err, pgx.ErrNoRows) {
 			return nil
 		}
 		return apperr.Internal("sync employee user link", err)
-	}
-	if err := crud.PublishUpdated(rulehooks.Settled(ctx), "Employee", employeeID, nil, patch); err != nil {
-		return apperr.Internal("announce employee user link", err)
 	}
 	return nil
 }

@@ -18,6 +18,7 @@ var templatesManifest = pluginkit.New("templates").
 	EntityWithListPolicy("template", "templates", pluginkit.FlagStandardIsolation, []string{"category"}, []string{"updated_at"}).
 	EntityWithPolicy("templatepartial", "template_partials", pluginkit.FlagStandardIsolation).
 	WithEntityReadOnly().
+	PersonalData(personalData...).
 	Routes("/templates").
 	Build()
 

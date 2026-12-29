@@ -14,7 +14,6 @@ import (
 	"github.com/LinearBits/linear-erp/internal/platform/crud"
 	"github.com/LinearBits/linear-erp/internal/platform/db"
 	apperr "github.com/LinearBits/linear-erp/internal/platform/errors"
-	"github.com/LinearBits/linear-erp/internal/platform/rulehooks"
 	"github.com/LinearBits/linear-erp/internal/platform/tenant"
 )
 
@@ -36,13 +35,8 @@ func (s *DefaultService) refreshSupplierBalance(ctx context.Context, tenantID, c
 	if err != nil {
 		return err
 	}
-	updated := map[string]any{"current_balance": money.Round(balance, decimals), "updated_at": time.Now()}
-	if _, err := s.Repo().Update(ctx, "vendor", supplierID, updated); err != nil && !apperr.IsNotFound(err) {
+	if _, err := s.Repo().Update(ctx, "vendor", supplierID, map[string]any{"current_balance": money.Round(balance, decimals), "updated_at": time.Now()}); err != nil && !apperr.IsNotFound(err) {
 		return fmt.Errorf("update supplier balance: %w", err)
-	} else if err == nil {
-		if pubErr := crud.PublishUpdated(rulehooks.Settled(ctx), "Vendor", supplierID, rows[0], updated); pubErr != nil {
-			return fmt.Errorf("announce supplier balance update: %w", pubErr)
-		}
 	}
 	s.invalidatePartyCache(ctx, "Vendor", tenantID, companyID, supplierID)
 	return nil

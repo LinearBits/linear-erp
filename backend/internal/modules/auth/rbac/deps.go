@@ -5,11 +5,9 @@ import (
 
 	authrepo "github.com/LinearBits/linear-erp/internal/modules/auth/repository"
 	platformaudit "github.com/LinearBits/linear-erp/internal/platform/audit"
-	"github.com/LinearBits/linear-erp/internal/platform/crud"
 	"github.com/LinearBits/linear-erp/internal/platform/db"
 	"github.com/LinearBits/linear-erp/internal/platform/logging"
 	"github.com/LinearBits/linear-erp/internal/platform/plugincaps"
-	"github.com/LinearBits/linear-erp/internal/platform/rulehooks"
 	"github.com/LinearBits/linear-erp/internal/platform/tenant"
 )
 
@@ -60,8 +58,5 @@ func (s *Service) setUserDefaultCompany(ctx context.Context, userID, companyID s
 		updates["default_tenant_id"] = tenant.FromContext(ctx).TenantID
 	}
 	_, err := s.crud.Update(ctx, "User", userID, updates)
-	if err != nil {
-		return err
-	}
-	return crud.PublishUpdated(rulehooks.Settled(ctx), "User", userID, nil, updates)
+	return err
 }

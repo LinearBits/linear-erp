@@ -12,11 +12,9 @@ import (
 	"github.com/LinearBits/linear-erp/internal/pkg/inventorysettings"
 	"github.com/LinearBits/linear-erp/internal/pkg/money"
 	"github.com/LinearBits/linear-erp/internal/pkg/validate"
-	"github.com/LinearBits/linear-erp/internal/platform/crud"
 	"github.com/LinearBits/linear-erp/internal/platform/db"
 	apperr "github.com/LinearBits/linear-erp/internal/platform/errors"
 	"github.com/LinearBits/linear-erp/internal/platform/plugincaps"
-	"github.com/LinearBits/linear-erp/internal/platform/rulehooks"
 )
 
 // lockPurchaseOrderSQL locks the purchase order header a receipt posts against.
@@ -199,11 +197,6 @@ func (p *purchasingReceivePort) ApplyPurchaseOrderReceipt(ctx context.Context, t
 	if err != nil {
 		return "", fmt.Errorf("update purchase order receipt status: %w", err)
 	}
-	if err := crud.PublishStatusChange(rulehooks.Settled(ctx), "PurchaseOrder", purchaseOrderID, nil, map[string]any{
-		"id": purchaseOrderID, "tenant_id": tenantID, "company_id": companyID, "status": status,
-	}); err != nil {
-		return "", fmt.Errorf("announce purchase order receipt: %w", err)
-	}
 	return status, nil
 }
 
@@ -239,11 +232,6 @@ func (p *purchasingReceivePort) ReturnPurchaseOrderReceipt(ctx context.Context, 
 	}
 	if err != nil {
 		return "", fmt.Errorf("update purchase order receipt status: %w", err)
-	}
-	if err := crud.PublishStatusChange(rulehooks.Settled(ctx), "PurchaseOrder", purchaseOrderID, nil, map[string]any{
-		"id": purchaseOrderID, "tenant_id": tenantID, "company_id": companyID, "status": status,
-	}); err != nil {
-		return "", fmt.Errorf("announce purchase order return: %w", err)
 	}
 	return status, nil
 }
