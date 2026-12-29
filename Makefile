@@ -14,6 +14,7 @@ backend-test: backend-native
 backend-database: backend-native
 	@test -n "$$INTEGRATION_DATABASE_URL" || { echo "Set INTEGRATION_DATABASE_URL to an empty, disposable database." >&2; exit 1; }
 	@GOWORK=off DATABASE_URL="$$INTEGRATION_DATABASE_URL" OWNER_DATABASE_URL="$$INTEGRATION_DATABASE_URL" \
+		MIGRATIONS_DIR="$${MIGRATIONS_DIR:-$(abspath ../linear-bits/backend/db/migrations)}" \
 		MIGRATE_REQUIRE_INTEGRATION_DATABASE=true \
 		PLATFORM_ADMIN_EMAIL="$${PLATFORM_ADMIN_EMAIL:-admin@example.test}" \
 		go -C backend run ./cmd/migrate
