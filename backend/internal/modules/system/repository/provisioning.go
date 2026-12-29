@@ -164,10 +164,12 @@ func (r *PostgresRepository) ProvisioningOwnerAccount(ctx context.Context, email
 		}
 		return "", fmt.Errorf("create workspace owner account: %w", err)
 	}
-	if err := crud.PublishCreated(rulehooks.Settled(ctx), "User", userID, map[string]any{
-		"id": userID, "email": email, "full_name": name, "status": "active",
-	}); err != nil {
-		return "", fmt.Errorf("announce workspace owner account: %w", err)
+	if tenant.FromContext(ctx).TenantID != "" {
+		if err := crud.PublishCreated(rulehooks.Settled(ctx), "User", userID, map[string]any{
+			"id": userID, "email": email, "full_name": name, "status": "active",
+		}); err != nil {
+			return "", fmt.Errorf("announce workspace owner account: %w", err)
+		}
 	}
 	return userID, nil
 }
@@ -282,19 +284,23 @@ func (r *PostgresRepository) LinkWorkspaceOwnerProfile(ctx context.Context, user
 }
 
 func (r *PostgresRepository) AttachOwnerToTenant(ctx context.Context, userID, tenantID, companyID string) error {
+	wsCtx := tenant.WithScope(rulehooks.Settled(ctx), tenant.Scope{TenantID: tenantID, CompanyID: companyID})
 	// The signup role goes first: an account cannot join a tenant while a role
 	// row still names it (users_role_assignment_scope_trg), and the owner is a
 	// tenant_admin from here on.
-	if _, err := r.Querier(ctx).Exec(ctx,
+	retireTag, err := r.Querier(ctx).Exec(ctx,
 		`DELETE FROM user_roles WHERE member_id = $1 AND tenant_id IS NULL AND role_type = 'setup_admin'`,
 		userID,
-	); err != nil {
+	)
+	if err != nil {
 		return fmt.Errorf("retire signup role: %w", err)
 	}
-	if err := crud.PublishDeleted(rulehooks.Settled(ctx), "UserRole", userID, map[string]any{
-		"member_id": userID, "role_type": "setup_admin",
-	}); err != nil {
-		return fmt.Errorf("announce retired signup role: %w", err)
+	if retireTag.RowsAffected() > 0 {
+		if err := crud.PublishDeleted(wsCtx, "UserRole", userID, map[string]any{
+			"member_id": userID, "role_type": "setup_admin",
+		}); err != nil {
+			return fmt.Errorf("announce retired signup role: %w", err)
+		}
 	}
 	tag, err := r.Querier(ctx).Exec(ctx, `
 		UPDATE workspace_members SET
@@ -314,7 +320,6 @@ func (r *PostgresRepository) AttachOwnerToTenant(ctx context.Context, userID, te
 	if tag.RowsAffected() == 0 {
 		return fmt.Errorf("attach owner to tenant: %w", ErrOwnerTenantConflict)
 	}
-	wsCtx := tenant.WithScope(rulehooks.Settled(ctx), tenant.Scope{TenantID: tenantID, CompanyID: companyID})
 	if err := crud.PublishUpdated(wsCtx, "User", userID, nil, map[string]any{
 		"id": userID, "tenant_id": tenantID, "default_tenant_id": tenantID, "default_company_id": companyID,
 	}); err != nil {
@@ -394,10 +399,12 @@ func (r *PostgresRepository) LinkOwnerEmployee(ctx context.Context, userID, empl
 	); err != nil {
 		return fmt.Errorf("link owner employee: %w", err)
 	}
-	if err := crud.PublishUpdated(rulehooks.Settled(ctx), "User", userID, nil, map[string]any{
-		"id": userID, "employee_id": employeeID,
-	}); err != nil {
-		return fmt.Errorf("announce owner employee link: %w", err)
+	if tenant.FromContext(ctx).TenantID != "" {
+		if err := crud.PublishUpdated(rulehooks.Settled(ctx), "User", userID, nil, map[string]any{
+			"id": userID, "employee_id": employeeID,
+		}); err != nil {
+			return fmt.Errorf("announce owner employee link: %w", err)
+		}
 	}
 	return nil
 }
