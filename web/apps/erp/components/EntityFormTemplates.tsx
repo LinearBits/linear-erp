@@ -1,6 +1,6 @@
 import { Suspense, useEffect, useMemo, useRef, useState } from 'react';
-import { LayoutTemplateIcon, XIcon } from 'lucide-react';
-import { chromeText, cn, focusRing, RADIUS_CTRL } from '@linearbits/sdk/ui';
+import { LayoutTemplateIcon, Share2Icon, Trash2Icon, UsersIcon, XIcon } from 'lucide-react';
+import { Btn, Chip, chromeText, cn, focusRing, RADIUS_CTRL, useToast } from '@linearbits/sdk/ui';
 import { nounInSentence, type ErpEntityField, type ErpEntitySurface } from '@erp/kit/entity';
 import { formatList } from '@erp/kit/format';
 import { elsewhereNote } from '@erp/kit/savedTemplates';
@@ -34,7 +34,22 @@ export function EntityFormTemplates({
   readonly onPick: (template: RecordTemplate | null) => void;
   readonly onReplaceKept: () => void;
 }) {
-  const { view, gallery, ranked, loading } = useRecordTemplates(surface);
+  const {
+    view,
+    gallery,
+    ranked,
+    loading,
+    sharing,
+    personalCount,
+    sharedCount,
+    personalTemplates,
+    sharedTemplates,
+    shareToCompany,
+    importPersonalToCompany,
+    removeServerTemplate,
+    updateServerTemplate,
+  } = useRecordTemplates(surface);
+  const { push } = useToast();
   const [browsing, setBrowsing] = useState(false);
   const [editing, setEditing] = useState<RecordTemplate | null>(null);
   const active = ranked.find((item) => item.id === activeId) ?? null;
@@ -79,16 +94,49 @@ export function EntityFormTemplates({
         >
           <LayoutTemplateIcon aria-hidden="true" className="size-3.5 text-[var(--eh-ink)]" />
           Start from a template
+          {sharedCount > 0 && (
+            <Chip tone="neutral">
+              <UsersIcon aria-hidden="true" className="size-3" />
+              {sharedCount} shared
+            </Chip>
+          )}
         </span>
-        <button
-          tabIndex={0}
-          type="button"
-          onClick={() => setBrowsing(true)}
-          className={LINK_BTN}
-          aria-haspopup="dialog"
-        >
-          {ranked.length > chips.length ? `See all ${ranked.length}` : 'Manage'}
-        </button>
+        <div className="flex items-center gap-1.5">
+          {personalCount > 0 && (
+            <button
+              tabIndex={0}
+              type="button"
+              disabled={sharing}
+              onClick={() => {
+                void importPersonalToCompany()
+                  .then((count) => {
+                    if (count > 0) {
+                      push(`Shared ${count} personal template${count === 1 ? '' : 's'} with your company.`, 'success');
+                    }
+                  })
+                  .catch((err) => {
+                    push(
+                      err instanceof Error ? err.message : 'Could not share templates with your company.',
+                      'error',
+                    );
+                  });
+              }}
+              className={LINK_BTN}
+            >
+              <Share2Icon aria-hidden="true" className="mr-0.5 inline size-3" />
+              Share personal
+            </button>
+          )}
+          <button
+            tabIndex={0}
+            type="button"
+            onClick={() => setBrowsing(true)}
+            className={LINK_BTN}
+            aria-haspopup="dialog"
+          >
+            {ranked.length > chips.length ? `See all ${ranked.length}` : 'Manage'}
+          </button>
+        </div>
       </div>
       <div className="flex flex-wrap gap-1.5">
         {chips.map((template) => {
@@ -112,6 +160,9 @@ export function EntityFormTemplates({
               )}
             >
               <span className="truncate">{template.title}</span>
+              {template.visibility === 'company' && (
+                <UsersIcon aria-hidden="true" className="size-3 shrink-0 opacity-70" />
+              )}
               {selected && <XIcon aria-hidden="true" className="size-3 shrink-0" />}
             </button>
           );
@@ -156,6 +207,84 @@ export function EntityFormTemplates({
               gridClassName="@3xl:grid-cols-2"
             />
           </Suspense>
+          {(personalTemplates.length > 0 || sharedTemplates.length > 0) && (
+            <section
+              aria-label="Company template sharing"
+              className="mt-4 border-t border-edge pt-3"
+            >
+              <h3 className={cn(chromeText.xs, 'm-0 mb-2 font-semibold text-ink2')}>
+                Company sharing
+              </h3>
+              <ul className="m-0 flex list-none flex-col gap-1.5 p-0">
+                {sharedTemplates.map((template) => (
+                  <li
+                    key={template.id}
+                    className="flex items-center justify-between gap-2 rounded-[var(--radius-sm)] border border-edge bg-panel2/50 px-2.5 py-1.5"
+                  >
+                    <span className={cn(chromeText.xs, 'inline-flex min-w-0 items-center gap-1.5 text-ink')}>
+                      <UsersIcon aria-hidden="true" className="size-3.5 shrink-0 text-ink3" />
+                      <span className="truncate font-medium">{template.title}</span>
+                      <Chip tone="neutral">Shared</Chip>
+                    </span>
+                    <Btn
+                      type="button"
+                      size="sm"
+                      variant="ghost"
+                      disabled={sharing || !template.serverId}
+                      aria-label={`Remove shared template ${template.title}`}
+                      onClick={() => {
+                        if (!template.serverId) return;
+                        void removeServerTemplate(template.serverId)
+                          .then(() => push(`Removed shared template “${template.title}”.`, 'success'))
+                          .catch((err) =>
+                            push(
+                              err instanceof Error ? err.message : 'Could not remove shared template.',
+                              'error',
+                            ),
+                          );
+                      }}
+                    >
+                      <Trash2Icon aria-hidden="true" className="size-3.5" />
+                      Remove
+                    </Btn>
+                  </li>
+                ))}
+                {personalTemplates.map((template) => (
+                  <li
+                    key={template.id}
+                    className="flex items-center justify-between gap-2 rounded-[var(--radius-sm)] border border-edge bg-panel px-2.5 py-1.5"
+                  >
+                    <span className={cn(chromeText.xs, 'inline-flex min-w-0 items-center gap-1.5 text-ink')}>
+                      <span className="truncate font-medium">{template.title}</span>
+                      <Chip tone="neutral">Personal</Chip>
+                    </span>
+                    <Btn
+                      type="button"
+                      size="sm"
+                      variant="outline"
+                      disabled={sharing}
+                      aria-label={`Share ${template.title} with company`}
+                      onClick={() => {
+                        void shareToCompany(template)
+                          .then((ok) => {
+                            if (ok) push(`Shared “${template.title}” with your company.`, 'success');
+                          })
+                          .catch((err) =>
+                            push(
+                              err instanceof Error ? err.message : 'Could not share template.',
+                              'error',
+                            ),
+                          );
+                      }}
+                    >
+                      <Share2Icon aria-hidden="true" className="size-3.5" />
+                      Share
+                    </Btn>
+                  </li>
+                ))}
+              </ul>
+            </section>
+          )}
         </Sheet>
       )}
       {editing && (
@@ -163,6 +292,7 @@ export function EntityFormTemplates({
           <RecordTemplateSave
             surface={surface}
             editing={editing}
+            onUpdateServer={editing.serverId ? updateServerTemplate : undefined}
             onClose={() => setEditing(null)}
           />
         </Suspense>

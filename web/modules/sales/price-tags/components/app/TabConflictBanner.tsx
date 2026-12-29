@@ -1,4 +1,5 @@
-import { CopyPlusIcon, RotateCwIcon, TriangleAlertIcon } from 'lucide-react';
+import { CopyPlusIcon, GitMergeIcon, RotateCwIcon, TriangleAlertIcon } from 'lucide-react';
+import { Btn } from '@linearbits/sdk/ui';
 import type { TabConflictKind } from '../../store/persistence';
 import './tabConflictBanner.css';
 import type { JSX } from 'react';
@@ -6,7 +7,7 @@ import type { JSX } from 'react';
 const COPY: Record<TabConflictKind, { title: string; hint: string }> = {
   changed: {
     title: 'This project was changed in another tab or on another device.',
-    hint: 'Saving here is paused. Reload shows the latest version; Keep mine saves yours as a copy.',
+    hint: 'Saving here is paused. Compare & merge label by label, reload the latest version, or save yours as a copy.',
   },
   deleted: {
     title: 'This project was deleted in another tab.',
@@ -19,11 +20,13 @@ export function TabConflictBanner({
   keepFailed,
   onReload,
   onKeepMine,
+  onMerge,
 }: {
   kind: TabConflictKind;
   keepFailed: boolean;
   onReload(): void;
   onKeepMine(): void;
+  onMerge?: () => void;
 }): JSX.Element {
   const copy = COPY[kind];
   return (
@@ -36,19 +39,20 @@ export function TabConflictBanner({
         </span>
       </p>
       <div className="tab-conflict__actions">
-        <button tabIndex={0} type="button" className="button button--small" onClick={onReload}>
+        {kind === 'changed' && onMerge && (
+          <Btn type="button" variant="outline" size="sm" onClick={onMerge}>
+            <GitMergeIcon size={14} aria-hidden="true" />
+            Compare &amp; merge
+          </Btn>
+        )}
+        <Btn type="button" variant="outline" size="sm" onClick={onReload}>
           <RotateCwIcon size={14} aria-hidden="true" />
           Reload
-        </button>
-        <button
-          tabIndex={0}
-          type="button"
-          className="button button--small button--primary"
-          onClick={onKeepMine}
-        >
+        </Btn>
+        <Btn type="button" variant="primary" size="sm" onClick={onKeepMine}>
           <CopyPlusIcon size={14} aria-hidden="true" />
           Keep mine
-        </button>
+        </Btn>
       </div>
     </div>
   );

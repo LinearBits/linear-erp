@@ -122,6 +122,7 @@ var tableOwners = map[string]string{
 	"tenant_plugin_settings":        "system",
 	"tenant_settings":               "system",
 	"tax_rate_history":              "tax",
+	"saved_templates":               "templates",
 	"workspace_deletions":           "system",
 	"privacy_requests":              "system",
 	"privacy_settings":              "system",

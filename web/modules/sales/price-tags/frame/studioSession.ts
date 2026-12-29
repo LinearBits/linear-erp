@@ -3,12 +3,14 @@ import {
   flushOnUnload,
   listProjects,
   loadInitialDoc,
+  loadProject,
   startAutosave,
   type AutosaveHandle,
   type TabConflict,
 } from '../store/persistence';
+import type { ProjectDoc } from '../lib/types';
 import { duplicateName } from '../store/projectActions';
-import { useProjectStore } from '../store/projectStore';
+import { docFromState, useProjectStore } from '../store/projectStore';
 
 /**
  * The studio's lifetime state, shared by every studio page: the open project
@@ -121,4 +123,20 @@ export function resolveConflict(
   const kept = handle.keepMine(copyName);
   if (!kept) publish(session, { ...session.state, keepFailed: true });
   return kept;
+}
+
+export function loadConflictPair(): { local: ProjectDoc; remote: ProjectDoc } | null {
+  const local = docFromState(useProjectStore.getState());
+  const remote = loadProject(local.meta.id);
+  if (!remote) return null;
+  return { local, remote };
+}
+
+export function applyMergedConflict(merged: ProjectDoc, runtime: AppRuntime): boolean {
+  const session = getSession(runtime);
+  const handle = session.autosave;
+  if (!handle) return false;
+  const ok = handle.applyMerged(merged);
+  if (!ok) publish(session, { ...session.state, keepFailed: true });
+  return ok;
 }

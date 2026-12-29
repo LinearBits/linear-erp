@@ -101,6 +101,9 @@ func (m *AIModule) RegisterRoutes(r any) {
 		if bills, ok := m.svc.(types.BillReader); ok {
 			routes.WithBills(bills)
 		}
+		if m.deps.DB != nil {
+			routes.WithPredictions(aiservice.NewPredictionReader(m.deps.DB))
+		}
 		routes.Mount(r)
 	})
 }
