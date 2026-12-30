@@ -1,22 +1,21 @@
 import { useRef, useState, type ReactNode } from 'react';
 import { ClipboardCheckIcon } from 'lucide-react';
-import { EmptyState, useToast } from '@linearbits/sdk/ui';
+import { EmptyState, INPUT_CLS, cn, useToast } from '@linearbits/sdk/ui';
+import { matchTerms } from '@erp/kit/termSearch';
+import { NoMatches, SearchField } from '@erp/components/HubParts';
+import { useReviewResource } from '@erp/components/useReviewResource';
 import { ruleName } from '@erp/components/automationWords';
 import { ButtonLink } from '@erp/components/ButtonLink';
 import { LoadFailed as PartFailed } from '@erp/components/CommerceBlocks';
 import { ErpPage } from '@erp/components/ErpPage';
 import { useFocusRescue } from '@erp/components/focusRescue';
-import { ErpSection, ErpStack, ErpSwitch } from '@erp/components/PageKit';
+import { ErpSection, ErpStack, ErpSwitch, ErpToolbar } from '@erp/components/PageKit';
 import { RefreshButton } from '@erp/components/RefreshButton';
 import { erpModulePath } from '@erp/erpPaths';
 import type { AutomationChangeEvent } from '@erp/hooks/automationSync';
 import { useErpViewer } from '@erp/hooks/useErpActionContext';
 import { useErpCan } from '@erp/hooks/useErpSession';
-import {
-  invalidateErpResources,
-  useErpResource,
-  type ErpResource,
-} from '@erp-platform/api/useErpResource';
+import { invalidateErpResources, type ErpResource } from '@erp-platform/api/useErpResource';
 import { ReadGate } from '../components/ReadGate';
 import { usePeopleNames } from '../components/usePeopleNames';
 import { refreshWorkflows, useAutomationChangeSync } from '../lib/automationCatalog';
@@ -133,20 +132,53 @@ export default function LogicChangesPage() {
   const editsWorkflows = can('workflows:edit');
   const viewer = useErpViewer();
   const isMine = (sender: string | undefined) => Boolean(viewer.userId) && viewer.userId === sender;
-  const pending = useErpResource(PENDING_RULES_KEY, listPendingRuleChanges);
-  const versions = useErpResource(
+  const [query, setQuery] = useState('');
+  const [queue, setQueue] = useState('');
+  const [oldest, setOldest] = useState(false);
+  const pending = useReviewResource(PENDING_RULES_KEY, listPendingRuleChanges);
+  const versions = useReviewResource(
     seesWorkflows ? WAITING_WORKFLOWS_KEY : null,
     listWaitingWorkflows,
   );
-  const catalog = useErpResource(LOGIC_CATALOG_KEY, fetchLogicCatalog);
-  const gate = useErpResource(APPROVAL_GATE_KEY, fetchApprovalGate);
-  const changes = pending.data ?? [];
-  const waitingVersions = versions.data ?? [];
+  const catalog = useReviewResource(LOGIC_CATALOG_KEY, fetchLogicCatalog);
+  const gate = useReviewResource(APPROVAL_GATE_KEY, fetchApprovalGate);
+  const allChanges = pending.data ?? [];
+  const allVersions = versions.data ?? [];
   const nothingWaits =
     pending.data?.length === 0 && (!seesWorkflows || versions.data?.length === 0);
   const names = usePeopleNames(
-    changes.map((change) => (change.submittedByName ? undefined : change.submittedById)),
+    allChanges.map((change) => (change.submittedByName ? undefined : change.submittedById)),
   );
+  const matches = matchTerms(query);
+  const includesSender = (id: string | undefined) =>
+    !queue || (queue === 'mine' ? isMine(id) : Boolean(id) && !isMine(id));
+  const titleOf = (key: string) =>
+    catalog.data?.find((rule) => rule.key === key)?.title ?? ruleName(key);
+  const changes = allChanges.filter(
+    (change) =>
+      includesSender(change.submittedById) &&
+      matches(
+        titleOf(change.ruleKey),
+        change.summary,
+        change.submittedByName || names.get(change.submittedById) || '',
+      ),
+  );
+  const waitingVersions = allVersions.filter(
+    ({ name, revision }) =>
+      includesSender(revision.submittedBy) &&
+      matches(name, revision.summary, revision.submittedByName ?? ''),
+  );
+  if (oldest) {
+    changes.sort((a, b) => a.submittedAt.localeCompare(b.submittedAt));
+    waitingVersions.sort((a, b) => a.revision.createdAt.localeCompare(b.revision.createdAt));
+  }
+  const canDecideRules = !pending.loading && !pending.error && !pending.lastError;
+  const canDecideVersions = !versions.loading && !versions.error && !versions.lastError;
+  const filteredOut =
+    !nothingWaits &&
+    changes.length === 0 &&
+    waitingVersions.length === 0 &&
+    (allChanges.length > 0 || allVersions.length > 0);
   const list = useRef<HTMLDivElement>(null);
   useFocusRescue(list);
   useAutomationChangeSync(refreshWaiting);
@@ -172,21 +204,57 @@ export default function LogicChangesPage() {
           <RefreshButton
             loading={pending.loading || versions.loading || catalog.loading || gate.loading}
             onClick={reload}
-            updatedAt={pending.updatedAt}
+            updatedAt={seesWorkflows ? [pending.updatedAt, versions.updatedAt] : pending.updatedAt}
           />
         </>
       }
     >
       <ErpStack>
+        {allChanges.length + allVersions.length > 0 && (
+          <ErpToolbar
+            label="Review changes"
+            start={
+              <>
+                <SearchField
+                  label="Search changes"
+                  placeholder="Name, change or sender"
+                  value={query}
+                  onChange={setQuery}
+                />
+                <select
+                  className={cn(INPUT_CLS, 'erp-select max-w-full')}
+                  aria-label="Submitted by"
+                  value={queue}
+                  onChange={(event) => setQueue(event.target.value)}
+                >
+                  <option value="">All submissions</option>
+                  <option value="mine">Sent by me</option>
+                  <option value="others">Sent by others</option>
+                </select>
+                <ErpSwitch label="Oldest first" checked={oldest} onChange={setOldest} />
+              </>
+            }
+          />
+        )}
+        {filteredOut && (
+          <NoMatches
+            title="No matching changes"
+            hint="Try another sender or search."
+            onClear={() => {
+              setQuery('');
+              setQueue('');
+            }}
+          />
+        )}
         {[pending, versions].map(
           (read, index) =>
             read.data &&
-            read.error && (
+            (read.lastError || read.error) && (
               <PartFailed
                 key={index}
                 quiet
                 what="the latest changes"
-                error={read.error}
+                error={read.lastError ?? read.error}
                 onRetry={read.reload}
               />
             ),
@@ -206,12 +274,12 @@ export default function LogicChangesPage() {
                   <LogicWaitingChange
                     key={change.id}
                     change={change}
-                    title={rule?.title ?? ruleName(change.ruleKey)}
+                    title={titleOf(change.ruleKey)}
                     when={rule ? ruleWhen(rule) : ''}
                     sentBy={change.submittedByName || names.get(change.submittedById)}
                     mine={isMine(change.submittedById)}
-                    mayApprove={may.approve}
-                    mayPublish={may.publish}
+                    mayApprove={canDecideRules && may.approve}
+                    mayPublish={canDecideRules && may.publish}
                     startsOpen={index === 0}
                   />
                 );
@@ -230,8 +298,8 @@ export default function LogicChangesPage() {
                     key={waiting.revision.id}
                     waiting={waiting}
                     mine={isMine(waiting.revision.submittedBy)}
-                    mayApprove={editsWorkflows && may.approve}
-                    mayPublish={editsWorkflows && may.publish}
+                    mayApprove={canDecideVersions && editsWorkflows && may.approve}
+                    mayPublish={canDecideVersions && editsWorkflows && may.publish}
                     startsOpen={index === 0}
                   />
                 ))}
@@ -261,7 +329,14 @@ export default function LogicChangesPage() {
           padded
         >
           <ReadGate read={gate} ready={gate.data !== undefined} what="who has to approve">
-            {gate.data && <SecondPerson gate={gate.data} />}
+            {gate.data && (
+              <SecondPerson
+                gate={{
+                  ...gate.data,
+                  canChange: gate.data.canChange && !gate.loading && !gate.lastError && !gate.error,
+                }}
+              />
+            )}
           </ReadGate>
         </ErpSection>
       </ErpStack>
