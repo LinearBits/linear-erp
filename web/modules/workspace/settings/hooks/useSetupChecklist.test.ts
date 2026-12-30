@@ -15,14 +15,12 @@ it('finds an opening adjustment on a later posted page without querying its unin
     hasMore: true,
     items: [{ id: 'a', adjustment_type: 'count' }],
   };
-  list
-    .mockResolvedValueOnce(page)
-    .mockResolvedValueOnce({
-      ...page,
-      page: 2,
-      hasMore: false,
-      items: [{ id: 'b', adjustment_type: 'opening' }],
-    });
+  list.mockResolvedValueOnce(page).mockResolvedValueOnce({
+    ...page,
+    page: 2,
+    hasMore: false,
+    items: [{ id: 'b', adjustment_type: 'opening' }],
+  });
   expect(await hasPostedOpeningStock(new AbortController().signal)).toBe(1);
   expect(list.mock.calls.map(([, args]) => [args?.page, args?.filter])).toEqual([
     [1, { status: 'posted' }],
