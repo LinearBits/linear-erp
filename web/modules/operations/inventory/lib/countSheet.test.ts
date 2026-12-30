@@ -86,4 +86,18 @@ describe('count sheet', () => {
     expect(index.has('ABC-1')).toBe(false);
     expect(codeIndex(undefined).size).toBe(0);
   });
+
+  it('rejects ambiguous scan codes and keeps repeated aliases for the same item usable', () => {
+    const index = codeIndex(
+      new Map([
+        [
+          'p1|',
+          { codes: ['sku', 'SKU', 'ABC'], packs: [{ name: 'Pack', units: 2, barcode: 'ABC' }] },
+        ],
+        ['p2|', { codes: [' abc '] }],
+      ]),
+    );
+    expect(index.get('sku')).toEqual({ key: 'p1|', pack: null });
+    expect(index.get('abc')).toBeNull();
+  });
 });

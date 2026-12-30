@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { useCallback, useMemo, useRef, useState } from 'react';
 import { Navigate, useNavigate, useParams } from 'react-router-dom';
 import { ClipboardCheckIcon, EyeOffIcon, ListChecksIcon } from 'lucide-react';
 import { chromeText, cn, EmptyState, Skeleton, useToast } from '@linearbits/sdk/ui';
@@ -26,18 +26,11 @@ import { useCountScan, type ScanNote } from '../hooks/useCountScan';
 import { useCountSheet, type LineEntry } from '../hooks/useCountSheet';
 import { useLineFocus } from '../hooks/useLineFocus';
 import { useLineInfo } from '../hooks/useLineInfo';
-import {
-  addedTogether,
-  shownEntries,
-  shownPacks,
-  unsavedCount,
-  type SheetLine,
-} from '../lib/countSession';
+import { addedTogether, shownEntries, shownPacks, type SheetLine } from '../lib/countSession';
 import { packCountEntry } from '../lib/countPacks';
 import {
   codeIndex,
   fillBlankCounts,
-  filterCountLines,
   lineKey,
   parseCounted,
   summarizeCount,
@@ -49,7 +42,7 @@ import { AddFoundItemSheet } from './AddFoundItemSheet';
 import type { LineActions } from './CountLineRow';
 import { COUNT_TYPE_LABEL } from './CountReviewParts';
 import { BlankLinesSheet, FinishCountPanel, SavedNote, type BlankLines } from './CountSheetForm';
-import { CountProgress, CountSheetTable, CountSheetToolbar, SHOWN_STEP } from './CountSheetParts';
+import { CountProgress, CountSheetTable, CountSheetToolbar } from './CountSheetParts';
 import { CountUnitsSheet } from './CountUnitsSheet';
 
 const LOADING_INFO: LineInfo = {
@@ -61,7 +54,7 @@ const LOADING_INFO: LineInfo = {
   unit: '',
   packs: [],
 };
-const VIEWS: readonly CountView[] = ['', 'uncounted', 'differences'];
+const VIEWS: readonly CountView[] = ['', 'uncounted', 'differences', 'issues'];
 
 const byShelf = new Intl.Collator(undefined, { numeric: true, sensitivity: 'base' });
 
@@ -98,9 +91,8 @@ export default function CountSheetPage() {
   const [rawView, setView] = useQueryParam<CountView>('view', '', { allowed: VIEWS });
   const [query, setQuery] = useState('');
   const [scan, setScan] = useState('');
+  const [locateOnly, setLocateOnly] = useState(false);
   const [scanNote, setScanNote] = useState<ScanNote | null>(null);
-  const [flash, setFlash] = useState<string | null>(null);
-  const [shown, setShown] = useState(SHOWN_STEP);
   const [typedNotes, setTypedNotes] = useState<string | null>(null);
   const [confirmFill, setConfirmFill] = useState(false);
   const [adding, setAdding] = useState(false);
@@ -121,22 +113,22 @@ export default function CountSheetPage() {
   const all = useMemo(() => [...lines.values()].sort(shelfOrder(info.info)), [lines, info.info]);
   const entries = useMemo(() => shownEntries(lines, drafts), [lines, drafts]);
   const packCounts = useMemo(() => shownPacks(lines, drafts), [lines, drafts]);
-  const byCode = useMemo(() => codeIndex(info.info), [info.info]);
+  const byCode = useMemo(
+    () => codeIndex(new Map([...info.info].filter(([key]) => lines.has(key)))),
+    [info.info, lines],
+  );
   const summary = useMemo(() => summarizeCount(all, entries), [all, entries]);
   const infoOf = useCallback(
     (line: SheetLine): LineInfo => info.info.get(line.key) ?? LOADING_INFO,
     [info.info],
   );
-  const visible = useMemo(
-    () =>
-      filterCountLines(all, entries, view, query, (line) => {
-        const item = info.info.get(line.key) ?? LOADING_INFO;
-        return `${item.name} ${item.variant} ${item.sku} ${item.bin}`;
-      }) as SheetLine[],
-    [all, entries, view, query, info.info],
-  );
-  const { unsaved, stuck } = unsavedCount(drafts);
-  const { register, scrollTo, focusLine, moveFrom, onKeyDown } = useLineFocus(visible);
+  const focus = useLineFocus(all, entries, drafts, info.info, view, query, () => {
+    setQuery('');
+    setView(null);
+  });
+  const { register, moveFrom, onKeyDown, lastLine, show, issues, visible } = focus;
+  const unsaved = drafts.size;
+  const stuck = issues.size;
   const { guard, prompt } = useUnsavedChanges(unsaved > 0 || typedNotes !== null, {
     title: 'Leave the count?',
     body:
@@ -161,21 +153,6 @@ export default function CountSheetPage() {
     },
   );
 
-  useEffect(() => {
-    if (!flash) return;
-    const timer = window.setTimeout(() => setFlash(null), 1200);
-    return () => window.clearTimeout(timer);
-  }, [flash]);
-
-  const show = (key: string) => {
-    setFlash(key);
-    if (!visible.some((line) => line.key === key)) {
-      setQuery('');
-      setView(null);
-    }
-    window.requestAnimationFrame(() => scrollTo(key));
-  };
-
   const latest = {
     lines,
     drafts,
@@ -192,7 +169,10 @@ export default function CountSheetPage() {
 
   // One set of handlers for every row, so typing on a line redraws that line only.
   const lineActions = useMemo<LineActions>(() => {
-    const again = (key: string, entry: LineEntry) => change(new Map([[key, entry]]));
+    const again = (key: string, entry: LineEntry) => {
+      lastLine.current = key;
+      change(new Map([[key, entry]]));
+    };
     return {
       onEntry: (key, raw) => again(key, { raw }),
       onPacks: (key, packs) => again(key, { raw: packCountEntry(packs), packs }),
@@ -225,7 +205,7 @@ export default function CountSheetPage() {
       onKeyDown: (event, key) => current.current.onKeyDown(event, key),
       registerInput: (key, el) => current.current.register(key, el),
     };
-  }, [change, discard]);
+  }, [change, discard, lastLine]);
 
   const { addItem, onScan } = useCountScan({
     countId: id,
@@ -264,18 +244,11 @@ export default function CountSheetPage() {
   const finish = async (blankLines?: BlankLines) => {
     setError(null);
     if (stuck > 0) {
-      const line = all.find((l) => {
-        const draft = drafts.get(l.key);
-        return draft && (draft.state !== 'waiting' || parseCounted(draft.raw) === null);
-      });
+      const line = all.find((l) => issues.has(l.key));
       setError(
         `${countOf(stuck, 'line')} ${stuck === 1 ? 'is' : 'are'} not saved. Settle ${stuck === 1 ? 'it' : 'them'} first.`,
       );
-      if (line) {
-        setQuery('');
-        setView(null);
-        window.requestAnimationFrame(() => focusLine(line.key));
-      }
+      if (line) show(line.key, true);
       return;
     }
     const blank = summary.lines - summary.counted;
@@ -425,16 +398,29 @@ export default function CountSheetPage() {
                   scan={scan}
                   onScanChange={setScan}
                   onScan={() => {
-                    void onScan(scan.trim());
+                    void onScan(scan.trim(), locateOnly);
                     setScan('');
                   }}
                   canScan={lines.size === 0 || info.info.size > 0}
+                  locateOnly={locateOnly}
+                  onLocateOnly={(value) => {
+                    setLocateOnly(value);
+                    setScanNote(null);
+                  }}
+                  issues={issues.size}
+                  onNextBlank={focus.nextBlank}
                   query={query}
-                  onQueryChange={setQuery}
+                  onQueryChange={(value) => {
+                    focus.resetStart();
+                    setQuery(value);
+                  }}
                   summary={summary}
                   view={view}
                   blind={blind}
-                  onViewChange={(next) => setView(next)}
+                  onViewChange={(next) => {
+                    focus.resetStart();
+                    setView(next);
+                  }}
                   onFillBlanks={() => setConfirmFill(true)}
                   onAddItem={() => setAdding(true)}
                 />
@@ -473,7 +459,8 @@ export default function CountSheetPage() {
             ) : (
               <CountSheetTable
                 lines={visible}
-                shown={shown}
+                start={focus.first}
+                shown={focus.shown}
                 view={view}
                 query={query}
                 entries={entries}
@@ -481,15 +468,17 @@ export default function CountSheetPage() {
                 drafts={drafts}
                 people={people}
                 self={viewer.userId ?? ''}
-                flash={flash}
+                flash={focus.flash}
                 blind={blind}
                 closed={closed}
                 infoOf={infoOf}
                 lineActions={lineActions}
-                onShowMore={() => setShown(shown + SHOWN_STEP)}
+                onShowMore={focus.showMore}
+                onShowEarlier={focus.showEarlier}
                 onShowAll={
                   query || view
                     ? () => {
+                        focus.resetStart();
                         setQuery('');
                         setView(null);
                       }

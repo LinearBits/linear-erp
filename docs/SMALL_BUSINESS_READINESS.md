@@ -35,6 +35,10 @@ selling when the connection drops. `[x]` is done and checked, `[ ]` is open.
 - [x] 22. Order from a supplier, approve, receive, and bill
 - [x] 23. The receive screen, transfer and count screens pass type checks
 
+On a stock count, **Locate only** lets you scan a barcode to find its line without
+changing the quantity. **Next blank** moves to the next uncounted item in shelf order.
+Use **Issues** to find invalid quantities and resolve conflicting counts before finishing.
+
 ## Selling
 
 In **Point of sale → Device pairing**, select **Terminal QR** to open the till on another
