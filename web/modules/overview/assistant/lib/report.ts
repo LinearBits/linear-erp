@@ -1,4 +1,4 @@
-import { toCsv } from '@erp/kit/csv';
+import { toCsv, toTsv } from '@erp/kit/csv';
 import { isoDayOf } from '@erp/kit/days';
 import { humanize } from '@erp/kit/entity';
 import { formatCount, formatMoney, formatQuantity } from '@erp/kit/format';
@@ -235,8 +235,9 @@ export function cellText(
 }
 
 /** The report as CSV: raw numbers and ISO days, so a spreadsheet can use them. */
-export function reportCsv(report: ReportResult): string {
-  return toCsv(
+export function reportCsv(report: ReportResult, spreadsheet = false): string {
+  const encode = spreadsheet ? toTsv : toCsv;
+  return encode(
     report.columns.map((column) => column.title),
     report.rows.map((row) =>
       report.columns.map((column) => {
