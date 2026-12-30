@@ -112,6 +112,9 @@ On Home, press `/` to find a screen. Choose a category to narrow the directory a
 Press Enter to open the first result or pin a screen directly from its result. Escape clears
 the search and category.
 
+In Dashboard → Advisors, search by a finding or example, select a business area, and export
+the visible findings. A failed check appears in the dashboard widget and the detailed report.
+
 ### Record details
 
 In a record sheet or review queue, search by field name or displayed value. Pin a field
