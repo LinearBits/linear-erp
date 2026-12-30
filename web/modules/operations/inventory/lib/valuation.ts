@@ -47,7 +47,10 @@ export function normalizeValuation(raw: unknown): ValuationReport {
     const quantity = num(row['quantity']);
     const unitCost = num(row['unit_cost']);
     const negative = row['negative_stock'] === true || quantity < 0;
-    const missingCost = row['cost_unknown'] === true || (quantity !== 0 && unitCost === 0);
+    const missingCost =
+      typeof row['cost_unknown'] === 'boolean'
+        ? row['cost_unknown']
+        : quantity !== 0 && unitCost === 0;
     return {
       productId: str(row['product_id']),
       productName: str(row['product_name']) || 'Product unavailable',

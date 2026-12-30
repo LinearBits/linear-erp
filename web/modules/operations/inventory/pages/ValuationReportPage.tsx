@@ -15,7 +15,7 @@ import {
 } from '@linearbits/sdk/ui';
 import { erpModulePath } from '@erp/erpPaths';
 import { addDays, dayMediumLabel, isIsoDay, localIsoDay } from '@erp/kit/days';
-import { countOf, formatCount, formatMoney, formatQuantity } from '@erp/kit/format';
+import { countOf, formatCount, formatMoney } from '@erp/kit/format';
 import { sortRowsBy } from '@erp/kit/sort';
 import { plural } from '@/lib/utils/plural';
 import { callErpFunction } from '@erp-platform/api/client';
@@ -55,6 +55,7 @@ const STATUS_CHIP: Record<
   negative: { label: 'Negative stock', tone: 'bad' },
 };
 const STATUSES: readonly ('' | ValuationRow['status'])[] = ['', 'valued', 'no_cost', 'negative'];
+const quantityFormat = new Intl.NumberFormat(undefined, { maximumFractionDigits: 4 });
 const SORT_KEYS = {
   product: (r: ValuationRow) => r.productName,
   warehouse: (r: ValuationRow) => r.warehouseName,
@@ -121,6 +122,14 @@ export default function ValuationReportPage() {
   const byWarehouse = useMemo(() => (data ? valueByWarehouse(data.rows) : []), [data]);
   const counts = useMemo(() => countByStatus(data?.rows ?? []), [data]);
   const money = (value: number) => formatMoney(value, currency);
+  const unitPrice = useMemo(
+    () =>
+      new Intl.NumberFormat(undefined, {
+        ...(/^[A-Z]{3}$/i.test(currency ?? '') ? { style: 'currency', currency } : {}),
+        maximumFractionDigits: 4,
+      }),
+    [currency],
+  );
   const peak = Math.max(1, ...byWarehouse.map((w) => w.value));
   const filteredValue = useMemo(() => rows.reduce((s, r) => s + r.value, 0), [rows]);
   const filtered = Boolean(query || warehouseId || status || productId || issue);
@@ -188,7 +197,7 @@ export default function ValuationReportPage() {
       sortable: true,
       header: 'On hand',
       align: 'right',
-      render: (r) => <span className="erp-num">{formatQuantity(r.quantity)}</span>,
+      render: (r) => <span className="erp-num">{quantityFormat.format(r.quantity)}</span>,
     },
     {
       key: 'unitCost',
@@ -196,7 +205,7 @@ export default function ValuationReportPage() {
       header: 'Unit cost',
       align: 'right',
       render: (r) => (
-        <span className="erp-num">{needsCost(r) ? 'Unknown' : money(r.unitCost)}</span>
+        <span className="erp-num">{needsCost(r) ? 'Unknown' : unitPrice.format(r.unitCost)}</span>
       ),
     },
     {
@@ -402,7 +411,7 @@ export default function ValuationReportPage() {
                               />
                             </span>
                             <span className={cn(chromeText.xs, 'mt-1 block text-ink3')}>
-                              {`${formatQuantity(w.quantity)} ${plural(w.quantity, 'unit')} · ${countOf(w.lines, 'line')}`}
+                              {`${quantityFormat.format(w.quantity)} ${plural(w.quantity, 'unit')} · ${countOf(w.lines, 'line')}`}
                             </span>
                           </button>
                         </li>

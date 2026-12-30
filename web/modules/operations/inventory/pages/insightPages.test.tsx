@@ -1128,6 +1128,40 @@ describe('LowStockPage', () => {
 });
 
 describe('ValuationReportPage', () => {
+  it('distinguishes recorded free stock from unknown cost and displays four-decimal rates', () => {
+    reads['entity:StockLevel:valuation'] = {
+      data: normalizeValuation({
+        rows: [
+          {
+            product_id: 'p1',
+            product_name: 'Free',
+            quantity: 2,
+            unit_cost: 0,
+            cost_unknown: false,
+          },
+          {
+            product_id: 'p2',
+            product_name: 'Bulk',
+            quantity: 1000.0123,
+            unit_cost: 0.004,
+            total_value: 4,
+            cost_unknown: false,
+          },
+          { product_id: 'p3', product_name: 'Legacy', quantity: 1, unit_cost: 0 },
+        ],
+      }),
+      error: null,
+    };
+    show(ValuationReportPage, '/erp/inventory/valuation');
+    const table = screen.getByRole('table', { name: /Stock valuation/ });
+    expect(within(table).getByText('Unknown')).toBeTruthy();
+    expect(within(table).getByText('$0.004')).toBeTruthy();
+    expect(within(table).getByText('1,000.0123')).toBeTruthy();
+    fireEvent.change(screen.getByLabelText('Review stock'), { target: { value: 'cost' } });
+    expect(within(table).getByText('Legacy')).toBeTruthy();
+    expect(within(table).queryByText('Free')).toBeNull();
+  });
+
   it('finds missing costs even on negative lines and focuses the same product across warehouses', () => {
     reads['entity:StockLevel:valuation'] = {
       data: normalizeValuation({
