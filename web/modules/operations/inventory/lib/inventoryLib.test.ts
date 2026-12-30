@@ -443,9 +443,20 @@ describe('receiving', () => {
     expect(
       buildQuickReceivePayload({ ...base, lines: [{ ...line, entry: EMPTY_ENTRY }] }),
     ).toMatchObject({ ok: false, field: 'quantity', line: 'k' });
+    expect(
+      buildQuickReceivePayload({
+        ...base,
+        trackingOf: () => ({ serial: true, batch: false }),
+        lines: ['a', 'b'].map((key) => ({
+          ...line,
+          key,
+          entry: { ...EMPTY_ENTRY, serials: 'SN-7' },
+        })),
+      }),
+    ).toMatchObject({ ok: false, field: 'serials', line: 'b' });
     expect(buildQuickReceivePayload({ ...base, lines: [{ ...line, productId: '' }] })).toEqual({
       ok: false,
-      error: 'Add at least one item.',
+      error: 'Line 1: choose an item or remove this line.',
       field: 'item',
       line: 'k',
     });

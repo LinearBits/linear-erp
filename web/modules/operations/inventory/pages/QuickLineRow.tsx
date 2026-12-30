@@ -28,6 +28,7 @@ export function QuickLineRow({
   canRemove,
   onChange,
   onRemove,
+  onDuplicate,
   onDefaultCost,
   itemRef,
   problemAt,
@@ -42,6 +43,7 @@ export function QuickLineRow({
   readonly canRemove: boolean;
   readonly onChange: (patch: Partial<QuickLine>) => void;
   readonly onRemove: () => void;
+  readonly onDuplicate: () => void;
   readonly onDefaultCost: (cost: number | null) => void;
   /** Takes the line's item finder, so a new line can be focused. */
   readonly itemRef?: Ref<HTMLInputElement> | undefined;
@@ -91,7 +93,9 @@ export function QuickLineRow({
               className={INPUT_CLS}
               value={line.variantId}
               disabled={variants.loading || Boolean(variants.error) || variantRows.length === 0}
-              onChange={(e) => onChange({ variantId: e.target.value, entry: EMPTY_ENTRY })}
+              onChange={(e) =>
+                onChange({ variantId: e.target.value, entry: EMPTY_ENTRY, unitCost: '' })
+              }
             >
               <option value="">
                 {variants.loading
@@ -162,6 +166,18 @@ export function QuickLineRow({
           onClick={onRemove}
         />
       </div>
+      {line.productId && (
+        <Btn
+          type="button"
+          size="xs"
+          variant="quiet"
+          className="self-start"
+          aria-label={`Duplicate ${label.toLowerCase()}`}
+          onClick={onDuplicate}
+        >
+          Duplicate item
+        </Btn>
+      )}
       {!tracked.serial && units.length > 0 && (
         <div className={cn(chromeText.xs, 'flex flex-wrap items-center gap-2 text-ink3')}>
           Counted in

@@ -16,12 +16,14 @@ import { CardLink } from './links';
 export function ReceivedPanel({
   message,
   receiptId,
+  billId,
   warnings,
   againLabel,
   onAgain,
 }: {
   readonly message: string;
   readonly receiptId: string | undefined;
+  readonly billId?: string | undefined;
   readonly warnings?: readonly string[] | undefined;
   readonly againLabel: string;
   readonly onAgain: () => void;
@@ -64,7 +66,24 @@ export function ReceivedPanel({
               Add freight and duty
             </CardLink>
           )}
-          <CardLink to={erpModulePath('inventory', 'receipts')}>Goods receipts</CardLink>
+          {can('goodsreceipt:view') && (
+            <CardLink
+              to={
+                receiptId
+                  ? `${erpModulePath('inventory', 'receipts')}?record=${encodeURIComponent(receiptId)}`
+                  : erpModulePath('inventory', 'receipts')
+              }
+            >
+              {receiptId ? 'Open receipt' : 'Goods receipts'}
+            </CardLink>
+          )}
+          {billId && can('invoice:view') && (
+            <CardLink
+              to={`${erpModulePath('finance', 'bills')}?record=${encodeURIComponent(billId)}`}
+            >
+              Open supplier bill
+            </CardLink>
+          )}
           <CardLink to={ruleStudioPath('receiving.variance_policy')}>Variance policy</CardLink>
           <Btn variant="quiet" onClick={onAgain}>
             {againLabel}

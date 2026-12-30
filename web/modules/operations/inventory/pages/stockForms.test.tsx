@@ -652,8 +652,25 @@ describe('QuickReceivePage', () => {
     );
   });
 
+  it('duplicates an item without its quantity and restores a removed line', () => {
+    show(QuickReceivePage, url);
+    type('Line 1 item', 'p1');
+    type('Quantity', '2', 'spinbutton');
+    fireEvent.click(screen.getByRole('button', { name: 'Duplicate line 1' }));
+    expect(screen.getByRole('textbox', { name: 'Line 2 item' })).toHaveProperty('value', 'p1');
+    expect(screen.getAllByRole('spinbutton', { name: 'Quantity' })[1]).toHaveProperty('value', '');
+    fireEvent.click(screen.getByRole('button', { name: 'Remove line 1' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Undo removal' }));
+    expect(screen.getAllByRole('spinbutton', { name: 'Quantity' })[0]).toHaveProperty('value', '2');
+  });
+
   it('receives at the default cost and hands focus to the receipt', async () => {
-    callErpFunction.mockResolvedValue({ receipt_number: 'GR-5', receipt_id: 'r5', total: 6 });
+    callErpFunction.mockResolvedValue({
+      receipt_number: 'GR-5',
+      receipt_id: 'r5',
+      bill_id: 'b5',
+      total: 6,
+    });
     show(QuickReceivePage, url);
     type('Supplier', 'v1');
     type('Warehouse', 'w1');
@@ -661,6 +678,12 @@ describe('QuickReceivePage', () => {
     type('Quantity', '2', 'spinbutton');
     submitForm(screen.getByRole('spinbutton', { name: 'Quantity' }));
     await waitFor(() => expect(document.activeElement?.textContent).toContain('GR-5 posted'));
+    expect(screen.getByRole('link', { name: 'Open receipt' }).getAttribute('href')).toBe(
+      '/erp/inventory/receipts?record=r5',
+    );
+    expect(screen.getByRole('link', { name: 'Open supplier bill' }).getAttribute('href')).toBe(
+      '/erp/finance/bills?record=b5',
+    );
     expect(document.activeElement?.hasAttribute('data-erp-landing')).toBe(true);
     expect(callErpFunction).toHaveBeenCalledWith(
       'quickReceive',
