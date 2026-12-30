@@ -1,7 +1,9 @@
 import { useState, type FormEvent } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { ShoppingBasketIcon } from 'lucide-react';
-import { Btn, Field, TextArea, TextInput, useToast } from '@linearbits/sdk/ui';
+import { Btn, chromeText, cn, Field, TextArea, TextInput, useToast } from '@linearbits/sdk/ui';
+import { addDays, localIsoDay, monthEnd } from '@erp/kit/days';
+import { countOf } from '@erp/kit/format';
 import { ErpFormError } from '@erp/components/ErpFormError';
 import { ErpPage } from '@erp/components/ErpPage';
 import { ErpSection, ErpStack } from '@erp/components/PageKit';
@@ -10,7 +12,7 @@ import { useUnsavedChanges } from '@erp/components/UnsavedChanges';
 import { erpModulePath } from '@erp/erpPaths';
 import { DraftLines } from '../components/DraftLines';
 import { PurchaseTemplateBar } from '../components/PurchaseTemplateBar';
-import { useDraftLines } from '../components/useDraftLines';
+import { useDraftLines, validDraftQuantity } from '../components/useDraftLines';
 import { createRecordOnce } from '../lib/createPurchaseDraft';
 import { errorText } from '../lib/format';
 import { REQUEST_STARTS } from '../lib/purchaseTemplateList';
@@ -30,6 +32,8 @@ export default function NewRequestPage() {
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
   const ready = draft.ready === lines.length;
+  const today = localIsoDay();
+  const invalidQuantity = lines.some((line) => !validDraftQuantity(line.quantity));
   useUnsavedChanges(
     Boolean(
       warehouse ||
@@ -95,6 +99,16 @@ export default function NewRequestPage() {
               }}
             />
             <DraftLines draft={draft} />
+            {draft.repeated && (
+              <div className="flex flex-wrap items-center gap-2">
+                <span className={cn(chromeText.sm, 'text-ink2')}>
+                  Some products repeat with the same variant.
+                </span>
+                <Btn type="button" variant="quiet" size="sm" onClick={draft.mergeRepeatedItems}>
+                  Combine quantities
+                </Btn>
+              </div>
+            )}
             <ErpSection title="Details" padded>
               <div className="grid gap-3 sm:grid-cols-2">
                 <Field label="For warehouse">
@@ -106,14 +120,44 @@ export default function NewRequestPage() {
                     onChange={setWarehouse}
                   />
                 </Field>
-                <Field label="Needed by">
-                  <TextInput
-                    name="needed_by"
-                    type="date"
-                    value={neededBy}
-                    onChange={(event) => setNeededBy(event.target.value)}
-                  />
-                </Field>
+                <div>
+                  <Field label="Needed by">
+                    <TextInput
+                      name="needed_by"
+                      type="date"
+                      value={neededBy}
+                      onChange={(event) => setNeededBy(event.target.value)}
+                    />
+                  </Field>
+                  <div
+                    role="group"
+                    aria-label="Needed by shortcuts"
+                    className="mt-1 flex flex-wrap gap-1"
+                  >
+                    {[
+                      { label: 'Tomorrow', day: addDays(today, 1) },
+                      { label: 'In 7 days', day: addDays(today, 7) },
+                      { label: 'Month end', day: monthEnd(today) },
+                      { label: 'Clear date', day: '' },
+                    ].map(({ label, day }) => (
+                      <Btn
+                        key={label}
+                        type="button"
+                        size="xs"
+                        variant="quiet"
+                        disabled={day === neededBy}
+                        onClick={() => setNeededBy(day)}
+                      >
+                        {label}
+                      </Btn>
+                    ))}
+                  </div>
+                  {neededBy && neededBy < today && (
+                    <p role="status" className={cn(chromeText.sm, 'text-warn')}>
+                      This date has already passed.
+                    </p>
+                  )}
+                </div>
               </div>
               <Field label="Notes for the buyer" className="mt-3">
                 <TextArea
@@ -126,10 +170,15 @@ export default function NewRequestPage() {
               </Field>
             </ErpSection>
             {error && <ErpFormError>{error}</ErpFormError>}
-            <div>
+            <div className="flex flex-wrap items-center gap-3">
               <Btn type="submit" variant="primary" disabled={busy || !ready}>
                 {busy ? 'Sending…' : 'Send request'}
               </Btn>
+              <span role="status" className={cn(chromeText.sm, 'text-ink2')}>
+                {invalidQuantity
+                  ? 'Enter quantities from 0.0001 to 9,999,999,999.9999 with up to four decimal places.'
+                  : `${draft.ready} of ${countOf(lines.length, 'line')} ready`}
+              </span>
             </div>
           </ErpStack>
         </fieldset>

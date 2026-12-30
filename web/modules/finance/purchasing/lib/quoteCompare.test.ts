@@ -82,6 +82,38 @@ describe('quote comparison', () => {
     expect(c.cheapestId).toBe('q2');
   });
 
+  it('excludes rejected, expired and missing prices while preserving a genuine zero', () => {
+    const lines = rfqLines(rfq);
+    const expired = {
+      ...quotes[1]!,
+      id: 'expired',
+      items: [{ product_id: 'p1', unit_price: 0.01 }],
+    };
+    const rejected = { ...quotes[0]!, id: 'rejected', status: 'rejected', total_amount: 1 };
+    const missing = {
+      id: 'missing',
+      items: [
+        { product_id: 'p1', unit_price: null },
+        { product_id: 'p2', product_variant_id: 'v1', unit_price: ' ' },
+      ],
+    };
+    const free = {
+      ...quotes[0]!,
+      id: 'free',
+      total_amount: 0,
+      items: [
+        { product_id: 'p1', unit_price: 0 },
+        { product_id: 'p2', product_variant_id: 'v1', unit_price: '0' },
+      ],
+    };
+    const result = compareQuotes(lines, [expired, rejected, missing, quotes[0]!], '2026-11-28');
+    expect(result.bestPrice.get('p1|')).toBe(2);
+    expect(result.columns.map((col) => col.cheapestLines)).toEqual([0, 0, 0, 2]);
+    expect(result.cheapestId).toBe('q1');
+    expect(result.fastestId).toBe('');
+    expect(compareQuotes(lines, [free, quotes[0]!], '2026-11-28').cheapestId).toBe('free');
+  });
+
   it('builds a new quotation’s items or names the line without a price', () => {
     const lines = rfqLines(rfq);
     expect(quotationItems(lines, { 'p1|': '2', 'p2|v1': '' })).toEqual({ missing: 'p2|v1' });

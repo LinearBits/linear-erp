@@ -4,6 +4,7 @@ import type { ComponentType, ReactNode } from 'react';
 import { MemoryRouter } from 'react-router-dom';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { resetErpResourcesForTests } from '@erp-platform/api/useErpResource';
+import { addDays, localIsoDay } from '@erp/kit/days';
 import NewRequestPage from './NewRequestPage';
 import RequestPage from './RequestPage';
 
@@ -166,6 +167,38 @@ describe('RequestPage', () => {
     );
     expect(screen.getByRole('spinbutton', { name: 'Quantity of Cola' })).toBeTruthy();
   });
+});
+
+it('validates quantities and combines duplicate products before sending a request', async () => {
+  api.listEntities.mockResolvedValue({ items: [], total: 0 });
+  api.createEntity.mockResolvedValue({ id: 'r1' });
+  show(NewRequestPage);
+  const send = screen.getByRole('button', { name: 'Send request' });
+  const today = localIsoDay();
+  const deadline = screen.getByLabelText<HTMLInputElement>('Needed by');
+  fireEvent.click(screen.getByRole('button', { name: 'Tomorrow' }));
+  expect(deadline.value).toBe(addDays(today, 1));
+  fireEvent.change(deadline, { target: { value: addDays(today, -1) } });
+  expect(screen.getByText('This date has already passed.')).toBeTruthy();
+  fireEvent.click(screen.getByRole('button', { name: 'In 7 days' }));
+  fireEvent.click(screen.getByRole('button', { name: 'Add line' }));
+  const products = screen.getAllByRole('textbox', { name: 'Product' });
+  const quantities = screen.getAllByRole('spinbutton', { name: 'Quantity' });
+  for (const product of products) fireEvent.change(product, { target: { value: 'p1' } });
+  fireEvent.change(quantities[0]!, { target: { value: '0.1' } });
+  fireEvent.change(quantities[1]!, { target: { value: '0.20001' } });
+  expect(send).toHaveProperty('disabled', true);
+  expect(screen.getByText(/up to four decimal places/)).toBeTruthy();
+  fireEvent.change(quantities[1]!, { target: { value: '0.2' } });
+  const merge = await screen.findByRole('button', { name: 'Combine quantities' });
+  fireEvent.click(merge);
+  expect(screen.getByText('1 of 1 line ready')).toBeTruthy();
+  fireEvent.submit(send.closest('form')!);
+  await waitFor(() => expect(api.createEntity).toHaveBeenCalledOnce());
+  expect(api.createEntity.mock.calls[0]).toMatchObject([
+    'PurchaseRequest',
+    { needed_by: addDays(today, 7), items: [{ product_id: 'p1', quantity: 0.3 }] },
+  ]);
 });
 
 it('sends a new request with its lines, warehouse and day', async () => {

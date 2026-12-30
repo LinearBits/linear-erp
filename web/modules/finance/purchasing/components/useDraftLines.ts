@@ -19,6 +19,13 @@ const newLine = () => ({
 });
 type DraftLine = ReturnType<typeof newLine>;
 
+export const validDraftQuantity = (quantity: string) => {
+  const value = Number(quantity);
+  return value >= 0.0001 && value < 1e10 && value === Number(value.toFixed(4));
+};
+
+const itemKey = (line: DraftLine) => JSON.stringify([line.product, line.variant]);
+
 /** Whether nobody touched a line since it was added, or put in by a template (`laid`). */
 function untouched(line: DraftLine, laid: DraftLine | undefined): boolean {
   const was = laid ?? newLine();
@@ -111,8 +118,7 @@ export function useDraftLines(
       (line.unit && !line.pack) ||
       !variants.data ||
       variants.error ||
-      !(Number(line.quantity) >= 0.0001) ||
-      !Number.isFinite(Number(line.quantity))
+      !validDraftQuantity(line.quantity)
     )
       return false;
     if (
@@ -138,6 +144,25 @@ export function useDraftLines(
     const line = newLine();
     setLines((current) => [...current, line]);
     return line.key;
+  };
+  const repeated =
+    kind === 'rfq' && ready === lines.length && new Set(lines.map(itemKey)).size < lines.length;
+  const mergeRepeatedItems = () => {
+    if (!repeated) return;
+    setRemoved(null);
+    setLines((current) => {
+      const merged = new Map<string, DraftLine>();
+      for (const line of current) {
+        const key = itemKey(line);
+        const existing = merged.get(key);
+        if (!existing) merged.set(key, line);
+        else {
+          const total = Number(existing.quantity) + Number(line.quantity);
+          merged.set(key, { ...existing, quantity: String(Number(total.toFixed(4))) });
+        }
+      }
+      return [...merged.values()];
+    });
   };
   const remove = (index: number) => {
     const line = rows[index];
@@ -182,6 +207,8 @@ export function useDraftLines(
     productIds,
     update,
     add,
+    repeated,
+    mergeRepeatedItems,
     remove,
     removed,
     restore,

@@ -78,8 +78,11 @@ export function quotePrices(quote: ErpRecord): Map<string, number> {
   for (const item of list(quote['items'])) {
     const productId = str(item['product_id']);
     if (!productId) continue;
-    const price = Number(item['unit_price']);
-    if (Number.isFinite(price)) out.set(keyOf(productId, str(item['product_variant_id'])), price);
+    const raw = item['unit_price'];
+    if (typeof raw !== 'number' && !(typeof raw === 'string' && raw.trim())) continue;
+    const price = Number(raw);
+    if (Number.isFinite(price) && price >= 0)
+      out.set(keyOf(productId, str(item['product_variant_id'])), price);
   }
   return out;
 }
@@ -94,6 +97,8 @@ export interface QuoteColumn {
   readonly priced: number;
   readonly leadTime: number | null;
   readonly expired: boolean;
+  /** Current quotes can compete on individual lines, even when incomplete. */
+  readonly current: boolean;
   /** Lines on which it is the cheapest (ties count for each). */
   readonly cheapestLines: number;
 }
@@ -119,6 +124,9 @@ export function compareQuotes(
   const bestPrice = new Map<string, number>();
   const base = quotes.map((quote) => {
     const prices = quotePrices(quote);
+    const validUntil = str(quote['valid_until']).slice(0, 10);
+    const expired = Boolean(validUntil) && validUntil < today;
+    const current = !expired && str(quote['status']) !== 'rejected';
     let total = 0;
     let priced = 0;
     for (const line of lines) {
@@ -127,10 +135,9 @@ export function compareQuotes(
       priced += 1;
       total += price * line.quantity;
       const best = bestPrice.get(line.key);
-      if (best === undefined || price < best) bestPrice.set(line.key, price);
+      if (current && (best === undefined || price < best)) bestPrice.set(line.key, price);
     }
     const lead = quote['lead_time_days'];
-    const validUntil = str(quote['valid_until']).slice(0, 10);
     // The server's total rounds each line to the currency, as the award's
     // order does; the sum here is only a fallback.
     const stated = quote['total_amount'];
@@ -142,23 +149,32 @@ export function compareQuotes(
       prices,
       total: Number.isFinite(serverTotal) ? serverTotal : Math.round(total * 10_000) / 10_000,
       priced,
-      leadTime: lead === null || lead === undefined || lead === '' ? null : num(lead),
-      expired: Boolean(validUntil) && validUntil < today,
+      leadTime:
+        lead !== null &&
+        lead !== undefined &&
+        String(lead).trim() &&
+        Number.isInteger(Number(lead)) &&
+        Number(lead) >= 0
+          ? Number(lead)
+          : null,
+      expired,
+      current,
     };
   });
   const columns: QuoteColumn[] = base.map((col) => ({
     ...col,
-    cheapestLines: lines.filter((line) => {
-      const price = col.prices.get(line.key);
-      return price !== undefined && price === bestPrice.get(line.key);
-    }).length,
+    cheapestLines: col.current
+      ? lines.filter((line) => {
+          const price = col.prices.get(line.key);
+          return price !== undefined && price === bestPrice.get(line.key);
+        }).length
+      : 0,
   }));
-  // An expired quote can no longer be taken up: it is never the pick.
   const complete = columns.filter(
-    (c) => c.priced === lines.length && lines.length > 0 && !c.expired,
+    (c) => c.priced === lines.length && lines.length > 0 && c.current,
   );
   const byTotal = [...complete].sort((a, b) => a.total - b.total);
-  const timed = columns.filter((c) => c.leadTime !== null && !c.expired);
+  const timed = complete.filter((c) => c.leadTime !== null);
   const fastest = [...timed].sort((a, b) => (a.leadTime ?? 0) - (b.leadTime ?? 0))[0];
   return {
     lines,
