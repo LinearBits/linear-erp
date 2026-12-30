@@ -59,7 +59,7 @@ export function overlappingShifts(shifts: readonly ErpRecord[]): ReadonlySet<str
   for (const shift of shifts) {
     if (text(shift, 'status').toLowerCase() === 'cancelled') continue;
     const employee = text(shift, 'employee_id');
-    if (!employee || instant(shift, 'shift_start') === null) continue;
+    if (!employee || shiftHours(shift) === 0) continue;
     const list = byEmployee.get(employee);
     if (list) list.push(shift);
     else byEmployee.set(employee, [shift]);

@@ -79,6 +79,18 @@ describe('week rota', () => {
     expect([...overlappingShifts(shifts)].sort()).toEqual(['s1', 's2']);
   });
 
+  it('does not count missing or reversed end times as overlaps', () => {
+    const shift = shifts[0]!;
+    const inside = { ...shift, shift_start: shifts[1]!['shift_start'] };
+    expect(
+      overlappingShifts([
+        shift,
+        { ...inside, id: 'missing', shift_end: null },
+        { ...inside, id: 'reversed', shift_end: shift['shift_start'] },
+      ]).size,
+    ).toBe(0);
+  });
+
   it('lays the week out per person and day', () => {
     const days = weekDays(weekStart(new Date(2026, 10, 23)));
     const rows = buildRota(shifts, days);

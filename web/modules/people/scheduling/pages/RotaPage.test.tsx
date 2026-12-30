@@ -137,6 +137,20 @@ function loadWeek() {
 const currentSearch = () => screen.getByRole('status', { name: 'Location' }).textContent;
 
 describe('RotaPage', () => {
+  it('jumps to a chosen week and filters the grid without changing weekly totals', () => {
+    loadWeek();
+    renderRota('/erp/scheduling/rota?week=2026-11-25&q=cashier');
+    expect(screen.getByText('Cashier')).toBeTruthy();
+    expect(screen.getByText('1 of 2 shifts shown')).toBeTruthy();
+    expect(screen.getByText('16 h')).toBeTruthy();
+    fireEvent.click(screen.getByText('Overlaps only'));
+    expect(screen.getByText('No shifts match these filters.')).toBeTruthy();
+    fireEvent.click(screen.getByText('Clear shift filters'));
+    expect(screen.getByText('Cashier')).toBeTruthy();
+    fireEvent.change(screen.getByLabelText('Jump to week'), { target: { value: '2026-12-01' } });
+    expect(currentSearch()).toBe('?week=2026-12-01');
+  });
+
   it("reads the shifts starting on the company's days of the week it lays out", () => {
     // Tokyo is UTC+9 and keeps no daylight saving time.
     setCompanyTimeZone('Asia/Tokyo');

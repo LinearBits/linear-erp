@@ -8,23 +8,33 @@ import {
   UsersIcon,
   type LucideIcon,
 } from 'lucide-react';
-import { announce, Btn, cn, EmptyState, INPUT_CLS, Notice, Skeleton } from '@linearbits/sdk/ui';
-import { addDays, dayRangeLabel, localDayStart, localIsoDay } from '@erp/kit/days';
+import {
+  announce,
+  Btn,
+  cn,
+  EmptyState,
+  INPUT_CLS,
+  Notice,
+  Skeleton,
+  TextInput,
+} from '@linearbits/sdk/ui';
+import { addDays, dayRangeLabel, isIsoDay, localDayStart, localIsoDay } from '@erp/kit/days';
 import { collectPages } from '@erp/kit/collectPages';
 import { formatFieldValue } from '@erp/kit/entity';
-import { countOf, formatCount } from '@erp/kit/format';
+import { countOf, formatCount, formatDateTime } from '@erp/kit/format';
 import { listEntities } from '@erp-platform/api/client';
 import { useErpResource } from '@erp-platform/api/useErpResource';
 import { useErpCan } from '@erp/hooks/useErpSession';
-import { useQueryParam } from '@erp/hooks/useQueryParam';
+import { useQueryParam, useQueryText } from '@erp/hooks/useQueryParam';
 import { useRefLabels } from '@erp/hooks/useRefLabels';
 import { useScreenPref } from '@erp/hooks/useScreenPref';
 import { ButtonLink } from '@erp/components/ButtonLink';
 import { ErpPage } from '@erp/components/ErpPage';
 import { LoadFailed as CompactLoadFailed, KpiStripSkeleton } from '@erp/components/CommerceBlocks';
-import { KpiRow, LoadFailed, NoMatches } from '@erp/components/HubParts';
+import { KpiRow, LoadFailed, NoMatches, SearchField } from '@erp/components/HubParts';
 import { NewButton } from '@erp/components/NewButton';
-import { ErpStack, ErpToolbar } from '@erp/components/PageKit';
+import { ErpStack, ErpSwitch, ErpToolbar } from '@erp/components/PageKit';
+import { ReportCsvButton } from '@erp/components/ReportCsvButton';
 import { PeriodStepper } from '@erp/components/PeriodStepper';
 import { RecordAutomationBar } from '@erp/components/RecordAutomationBar';
 import { RefreshButton } from '@erp/components/RefreshButton';
@@ -43,6 +53,7 @@ import {
   overlappingShifts,
   peakHour,
   schedulesInWeek,
+  shiftHours,
   shiftsStartingIn,
   weekDays,
 } from '../lib/rota';
@@ -83,6 +94,8 @@ export default function RotaPage() {
   const days = useMemo(() => weekDays(start), [start]);
   const today = localIsoDay();
   const [scheduleId, setScheduleId] = useQueryParam('schedule', '');
+  const [query, setQuery] = useQueryText('q');
+  const [conflicts, setConflicts] = useQueryParam<'' | '1'>('overlaps', '', { allowed: ['', '1'] });
   const [view, setView] = useScreenPref<StatusView>('shifts', 'live', {
     allowed: STATUS_VIEW_IDS,
   });
@@ -130,9 +143,27 @@ export default function RotaPage() {
   );
   const weekShifts = useMemo(() => rows.flatMap((r) => [...r.days.values()].flat()), [rows]);
   const overlaps = useMemo(() => overlappingShifts(weekShifts), [weekShifts]);
-  const cover = useMemo(() => dayCoverage(rows, days), [rows, days]);
   const hourly = useMemo(() => hourlyCoverage(scoped, days), [scoped, days]);
   const refs = useRefLabels(EMPLOYEE_REF, weekShifts);
+  const term = query.trim().toLowerCase();
+  const filtered = Boolean(term || conflicts);
+  const visibleShifts = useMemo(() => {
+    if (!filtered) return weekShifts;
+    return weekShifts.filter((shift) => {
+      if (conflicts && !overlaps.has(String(shift.id))) return false;
+      const employee = refs.get(String(shift['employee_id'])) ?? '';
+      return [employee, shift['role'], shift['location']].some((value) =>
+        String(value ?? '')
+          .toLowerCase()
+          .includes(term),
+      );
+    });
+  }, [weekShifts, refs, term, conflicts, overlaps, filtered]);
+  const visibleRows = useMemo(
+    () => (filtered ? buildRota(visibleShifts, days) : rows),
+    [filtered, visibleShifts, days, rows],
+  );
+  const cover = useMemo(() => dayCoverage(visibleRows, days), [visibleRows, days]);
   const totalHours = rows.reduce((sum, r) => sum + r.hours, 0);
   const drafts = weekShifts.filter((s) => statusOf(s) === 'draft').length;
   const shiftRecord = openShift ? (all.find((s) => s.id === openShift) ?? null) : null;
@@ -268,6 +299,15 @@ export default function RotaPage() {
                 todayLabel="This week"
                 shortcuts
               />
+              <TextInput
+                type="date"
+                aria-label="Jump to week"
+                value={days[0]!}
+                onChange={(event) => {
+                  if (isIsoDay(event.target.value)) setWeek(event.target.value, { push: true });
+                }}
+                className="w-40 max-w-full"
+              />
               <select
                 aria-label="Schedule"
                 title="Schedule"
@@ -371,15 +411,83 @@ export default function RotaPage() {
               />
             ) : (
               <>
-                <RotaTable
-                  rows={rows}
-                  days={days}
-                  today={today}
-                  cover={cover}
-                  overlaps={overlaps}
-                  names={refs}
-                  onOpen={setOpenShift}
+                <ErpToolbar
+                  label="Find shifts"
+                  start={
+                    <>
+                      <SearchField
+                        label="Search shifts"
+                        placeholder="Employee, role or location"
+                        value={query}
+                        onChange={setQuery}
+                        onClear={() => setQuery('')}
+                        className="w-60 max-w-full"
+                        slashFocus
+                      />
+                      <ErpSwitch
+                        label="Overlaps only"
+                        checked={Boolean(conflicts)}
+                        onChange={(checked) => setConflicts(checked ? '1' : '')}
+                      />
+                      {filtered && (
+                        <span role="status" className="text-sm text-ink3">
+                          {formatCount(visibleShifts.length)} of{' '}
+                          {countOf(weekShifts.length, 'shift')} shown
+                        </span>
+                      )}
+                    </>
+                  }
+                  end={
+                    <ReportCsvButton
+                      title={`Rota ${days[0]}`}
+                      label="Download shifts"
+                      csvOnly
+                      disabled={refreshing || !visibleShifts.length || Boolean(shifts.error)}
+                      header={[
+                        'Employee',
+                        'Role',
+                        'Location',
+                        'Start',
+                        'End',
+                        'Hours',
+                        'Status',
+                        'Overlap',
+                      ]}
+                      rows={() =>
+                        visibleShifts.map((shift) => [
+                          refs.get(String(shift['employee_id'])) ?? '',
+                          String(shift['role'] ?? ''),
+                          String(shift['location'] ?? ''),
+                          formatDateTime(shift['shift_start']),
+                          formatDateTime(shift['shift_end']),
+                          statusOf(shift) === 'cancelled' ? 0 : shiftHours(shift),
+                          statusOf(shift),
+                          overlaps.has(String(shift.id)) ? 'Yes' : 'No',
+                        ])
+                      }
+                    />
+                  }
                 />
+                {visibleRows.length === 0 ? (
+                  <NoMatches
+                    hint="No shifts match these filters."
+                    clearLabel="Clear shift filters"
+                    onClear={() => {
+                      setQuery('');
+                      setConflicts('');
+                    }}
+                  />
+                ) : (
+                  <RotaTable
+                    rows={visibleRows}
+                    days={days}
+                    today={today}
+                    cover={cover}
+                    overlaps={overlaps}
+                    names={refs}
+                    onOpen={setOpenShift}
+                  />
+                )}
                 <CoverageHeatmap cover={hourly} peak={peakHour(hourly)} />
               </>
             )}
