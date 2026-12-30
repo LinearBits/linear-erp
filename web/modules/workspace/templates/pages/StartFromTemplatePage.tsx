@@ -1,14 +1,14 @@
 import { useEffect, useMemo, useState } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
 import { PlusIcon, SparklesIcon } from 'lucide-react';
-import { chromeText, cn, EmptyStatePresentational, focusRing } from '@linearbits/sdk/ui';
+import { chromeText, cn, EmptyStatePresentational, focusRing, Pager } from '@linearbits/sdk/ui';
 import { Field, INPUT_CLS } from '@linearbits/design/ui/formControls';
 import { useMediaQuery } from '@/lib/utils/useMediaQuery';
 import { countOf, formatCount } from '@erp/kit/format';
 import { nounInSentence } from '@erp/kit/entity';
 import { withTemplate } from '@erp/kit/templateLinks';
 import { matchTerms } from '@erp/kit/termSearch';
-import { useQueryParam } from '@erp/hooks/useQueryParam';
+import { useQueryParam, useQueryText } from '@erp/hooks/useQueryParam';
 import { ButtonLink } from '@erp/components/ButtonLink';
 import { ErpPage, ErpPanel } from '@erp/components/ErpPage';
 import { NoMatches, SearchField } from '@erp/components/HubParts';
@@ -19,8 +19,8 @@ import { useRecordTemplates, type RecordTemplate } from '@erp/components/useReco
 import { useTemplateDirectory, type ListedKind } from '../hooks/useTemplateDirectory';
 
 const COLUMNS = '16rem minmax(0, 1fr)';
-/** Enough to scan; a longer list means the search needs another word. */
-const MAX_FOUND = 60;
+const PAGE_SIZE = 60;
+const SOURCES = ['mine', 'built-in'] as const;
 
 /** One kind's templates, with everything the form's own list can do. */
 function KindTemplates({
@@ -150,34 +150,56 @@ function KindList({
 function FoundTemplates({
   kinds,
   query,
+  source,
+  app,
+  pageParam,
+  onPage,
+  onOpen,
   onClear,
 }: {
   readonly kinds: readonly ListedKind[];
   readonly query: string;
+  readonly source: string;
+  readonly app: string;
+  readonly pageParam: string;
+  readonly onPage: (page: number) => void;
+  readonly onOpen: () => void;
   readonly onClear: () => void;
 }) {
   const found = useMemo(() => {
     const matches = matchTerms(query);
-    return kinds.flatMap((kind) =>
-      kind.templates
-        .filter((item) =>
-          matches(
-            item.title,
-            item.description ?? '',
-            item.category ?? '',
-            kind.surface.title,
-            kind.surface.noun,
-            kind.module.title,
-          ),
-        )
-        .map((template) => ({ kind, template })),
-    );
-  }, [kinds, query]);
+    return kinds
+      .filter((kind) => !app || kind.module.id === app)
+      .flatMap((kind) =>
+        kind.templates
+          .filter(
+            (item) =>
+              (!source || item.own === (source === 'mine')) &&
+              matches(
+                item.title,
+                item.description ?? '',
+                item.category ?? '',
+                kind.surface.title,
+                kind.surface.noun,
+                kind.module.title,
+              ),
+          )
+          .map((template) => ({ kind, template })),
+      );
+  }, [kinds, query, source, app]);
+  const pageCount = Math.ceil(found.length / PAGE_SIZE);
+  const requested = Number(pageParam);
+  const page =
+    Number.isSafeInteger(requested) && requested > 1
+      ? Math.min(requested - 1, Math.max(0, pageCount - 1))
+      : 0;
+  const start = page * PAGE_SIZE;
+  const visible = found.slice(start, start + PAGE_SIZE);
   return (
     <>
       <p role="status" className={cn(chromeText.xs, 'm-0 text-ink3')}>
-        {found.length > MAX_FOUND
-          ? `The first ${MAX_FOUND} of ${formatCount(found.length)}. Add a word to narrow it down.`
+        {pageCount > 1
+          ? `${formatCount(start + 1)}–${formatCount(start + visible.length)} of ${formatCount(found.length)} templates`
           : found.length > 0
             ? `${countOf(found.length, 'template')} found`
             : ''}
@@ -185,15 +207,16 @@ function FoundTemplates({
       {found.length === 0 ? (
         <NoMatches
           query={query}
-          hint="Try a kind of record, an app, or a word from the template."
+          hint="Try a different app, source or search term."
           onClear={onClear}
         />
       ) : (
         <ul className="m-0 grid list-none grid-cols-1 gap-2 p-0 sm:grid-cols-2 xl:grid-cols-3">
-          {found.slice(0, MAX_FOUND).map(({ kind, template }) => (
+          {visible.map(({ kind, template }) => (
             <li key={`${kind.key}:${template.id}`} className="min-w-0">
               <Link
                 to={withTemplate(kind.createHref, template.id)}
+                onClick={onOpen}
                 className={cn(
                   focusRing,
                   'flex h-full flex-col gap-0.5 rounded-[var(--radius)] border border-edge bg-panel px-3 py-2 no-underline transition-colors hover:border-edge2 motion-reduce:transition-none',
@@ -214,6 +237,9 @@ function FoundTemplates({
           ))}
         </ul>
       )}
+      {pageCount > 1 && (
+        <Pager page={page} pageCount={pageCount} label="Template pages" onPageChange={onPage} />
+      )}
     </>
   );
 }
@@ -226,8 +252,25 @@ function FoundTemplates({
 export default function StartFromTemplatePage() {
   const { kinds, loading, refresh } = useTemplateDirectory();
   const [kindParam, setKindParam] = useQueryParam('kind', '');
-  const [query, setQuery] = useState('');
-  const kind = kinds.find((item) => item.key === kindParam) ?? kinds[0];
+  const [query, setQuery, applied] = useQueryText('q', { resets: ['page'] });
+  const [, writeQuery] = useQueryParam('q', '');
+  const [source, setSource] = useQueryParam<'' | (typeof SOURCES)[number]>('source', '', {
+    allowed: SOURCES,
+  });
+  const [app, setApp] = useQueryParam('app', '');
+  const [pageParam, setPage] = useQueryParam('page', '');
+  const kind = kindParam ? kinds.find((item) => item.key === kindParam) : kinds[0];
+  const apps = useMemo(
+    () => new Map(kinds.map((item) => [item.module.id, item.module.title])),
+    [kinds],
+  );
+  const searching = Boolean(query.trim() || app || source);
+  const clearFilters = () => {
+    setQuery('');
+    setSource(null);
+    setApp(null);
+    setPage(null);
+  };
   const total = kinds.reduce((sum, item) => sum + item.templates.length, 0);
   return (
     <ErpPage
@@ -237,19 +280,47 @@ export default function StartFromTemplatePage() {
       title="Start from a template"
       description="Pick a ready-made record and change what you need, instead of filling in an empty form."
     >
-      {kind ? (
+      {kinds.length > 0 ? (
         <ErpStack>
           <ErpToolbar
             label="Find a template"
             start={
-              <SearchField
-                label="Search every template"
-                value={query}
-                onChange={setQuery}
-                onClear={() => setQuery('')}
-                className="w-full max-w-sm"
-                slashFocus
-              />
+              <>
+                <SearchField
+                  label="Search every template"
+                  value={query}
+                  onChange={setQuery}
+                  onClear={() => setQuery('')}
+                  className="w-full max-w-sm"
+                  slashFocus
+                />
+                <select
+                  aria-label="App"
+                  className={cn(INPUT_CLS, 'erp-select w-auto')}
+                  value={app}
+                  onChange={(event) => setApp(event.target.value, { resets: ['page'] })}
+                >
+                  <option value="">All apps</option>
+                  {app && !apps.has(app) && <option value={app}>Unavailable app</option>}
+                  {[...apps].map(([id, title]) => (
+                    <option key={id} value={id}>
+                      {title}
+                    </option>
+                  ))}
+                </select>
+                <select
+                  aria-label="Template source"
+                  className={cn(INPUT_CLS, 'erp-select w-auto')}
+                  value={source}
+                  onChange={(event) =>
+                    setSource(event.target.value as typeof source, { resets: ['page'] })
+                  }
+                >
+                  <option value="">All sources</option>
+                  <option value="mine">My templates</option>
+                  <option value="built-in">Built-in templates</option>
+                </select>
+              </>
             }
             end={
               <span className={cn(chromeText.sm, 'text-ink2')} aria-busy={loading || undefined}>
@@ -259,13 +330,34 @@ export default function StartFromTemplatePage() {
               </span>
             }
           />
-          {query.trim() ? (
-            <FoundTemplates kinds={kinds} query={query} onClear={() => setQuery('')} />
-          ) : (
+          {searching ? (
+            <FoundTemplates
+              kinds={kinds}
+              query={query}
+              source={source}
+              app={app}
+              pageParam={query === applied ? pageParam : ''}
+              onOpen={() => {
+                if (query !== applied) writeQuery(query, { resets: ['page'] });
+              }}
+              onPage={(page) => {
+                if (query !== applied) writeQuery(query);
+                setPage(page ? String(page + 1) : null, { push: true });
+              }}
+              onClear={clearFilters}
+            />
+          ) : kind ? (
             <ErpColumns template={COLUMNS}>
               <KindList kinds={kinds} active={kind.key} onChoose={setKindParam} />
               <KindTemplates key={kind.key} kind={kind} onFirstSaved={refresh} />
             </ErpColumns>
+          ) : (
+            <NoMatches
+              title="This record type is unavailable"
+              hint="Choose a record type you can create."
+              onClear={() => setKindParam(null)}
+              clearLabel="Show available types"
+            />
           )}
         </ErpStack>
       ) : (
